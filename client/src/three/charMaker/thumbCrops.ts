@@ -44,6 +44,10 @@ export function pieceView(slot: string, id: string): PieceView {
   if (slot === 'hat' || slot === 'body') return { crop: 'head', yaw: THUMB_YAW };
   if (slot === 'hair') return { crop: 'head', yaw: BACK_HAIR.has(id) ? -1.05 : THUMB_YAW };
   if (slot === 'bottoms' || slot === 'shoes') return { crop: 'legs', yaw: THUMB_YAW };
+  // EI-R2: wings, capes and packs are seen from behind over the shoulder; a staff rises over the head; spectacles on the face.
+  if (slot === 'back') return { crop: 'full', yaw: Math.PI - 0.6 };
+  if (slot === 'hand') return { crop: 'full', yaw: THUMB_YAW };
+  if (slot === 'face') return { crop: 'head', yaw: THUMB_YAW };
   if (BACK_PIECES.has(id)) return { crop: 'outfit', yaw: Math.PI - 0.6 };
   return { crop: LONG.has(id) ? 'outfit' : 'body', yaw: THUMB_YAW };
 }

@@ -9,11 +9,12 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 
-async function control(coming: { on: boolean }) {
+async function control(coming: { on: boolean }, pass?: (s: { x: number; y: number }) => boolean) {
   const { createPourControl } = await import('./pourControl.ts');
   let t = 0;
   const log: string[] = [];
   const c = createPourControl({
+    ...(pass ? { passTap: pass } : {}),
     stands: () => [{ standUid: 7, screen: { x: 100, y: 100 }, zoom: 1 }],
     taps: () => [{ standUid: 7, slot: 0, drink: 'root_ale', mugs: 5 }],
     drinkName: (id) => id,
@@ -36,7 +37,11 @@ describe('CR5: a press on the way to the tap is held for the pour, never cancels
     const coming = { on: true };
     const { c, log, at } = await control(coming);
     expect(c.claims({ x: 0, y: 0 })).toBe(true);
+    vi.useFakeTimers();
     c.down({ x: 300, y: 500 });
+    expect(log).toEqual([]); // the line waits until the press is clearly a hold (a quick tap may go through)
+    vi.advanceTimersByTime(200);
+    vi.useRealTimers();
     expect(log).toEqual(['early']);
     expect(c.pressing).toBe(false); // nothing fills on the way
     at(400);
@@ -73,8 +78,57 @@ describe('CR5: a press on the way to the tap is held for the pour, never cancels
     expect(log).toContain('end 1000');
   });
 
+  it('COLD READER round 2: a quick tap on the way to the tap on a clear target goes through and says nothing', async () => {
+    const coming = { on: true };
+    const taps: string[] = [];
+    const { c, log } = await control(coming, (s) => (taps.push(`${s.x},${s.y}`), true));
+    vi.useFakeTimers();
+    c.down({ x: 300, y: 500 });
+    c.up({ x: 300, y: 500 });
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
+    expect(taps).toEqual(['300,500']);
+    expect(log).toEqual([]); // no 'Walking to the tap' line
+    coming.on = false;
+    c.wait(7, 'root_ale');
+    expect(c.pressing).toBe(false);
+  });
   it('nothing coming and nothing waiting: no claim (the press walks or acts as usual)', async () => {
     const { c } = await control({ on: false });
     expect(c.claims({ x: 0, y: 0 })).toBe(false);
+  });
+});
+
+describe('COLD READER round 2: a quick tap on a clear target while the pour waits', () => {
+  it('goes through: no mug is poured, no Hold to pour, the pour still waits', async () => {
+    const { c, log } = await control({ on: false }, () => true);
+    c.wait(7, 'root_ale');
+    c.down({ x: 110, y: 100 }); // next to the stand (the barrel beside the tap used to pour a short mug)
+    c.up({ x: 110, y: 100 });
+    expect(log.filter((l) => l.startsWith('end') || l === 'away')).toEqual([]);
+    expect(c.waiting).not.toBeNull();
+    expect(c.pressing).toBe(false);
+  });
+  it('not a clear target: a quick tap at the stand pours as before, away from it says Hold to pour', async () => {
+    const { c, log, at } = await control({ on: false }, () => false);
+    c.wait(7, 'root_ale');
+    c.down({ x: 400, y: 400 });
+    at(90);
+    c.up({ x: 400, y: 400 });
+    expect(log).toContain('away');
+    c.down({ x: 100, y: 100 });
+    at(150);
+    c.up({ x: 100, y: 100 });
+    expect(log.some((l) => l.startsWith('end'))).toBe(true);
+  });
+  it('a hold (no tapAt) always pours, passTap is not asked', async () => {
+    let asked = 0;
+    const { c, log, at } = await control({ on: false }, () => (asked++, true));
+    c.wait(7, 'root_ale');
+    c.down({ x: 400, y: 400 });
+    at(1000);
+    c.up();
+    expect(asked).toBe(0);
+    expect(log).toContain('end 1000');
   });
 });

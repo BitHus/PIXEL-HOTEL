@@ -39,8 +39,13 @@ export interface PourControlHooks {
    * walks away and cancels it); the fill starts only when the avatar stands at the tap (wait()) and the press is still down.
    */
   coming?: () => boolean;
-  /** CR5: a press went down while the avatar still walks to the tap (say 'Walking to the tap...'). */
+  /** CR5: a press went down while the avatar still walks to the tap (say 'Walking to the tap...'). Said once the press lasts POUR_AWAY_TAP_MS. */
   onEarly?: () => void;
+  /**
+   * COLD READER round 2: a quick TAP (up(tapAt)) while the pour waits or the avatar walks to the tap is offered here first; true = it was
+   * a tap on a clear target and acted as a normal room tap (nothing is poured, no 'Hold to pour').
+   */
+  passTap?: (screen: Point) => boolean;
   now?: () => number;
   /** Smooth pour: the skill bonuses (shorter time to a full mug). */
   skills?: () => Bonuses | undefined;
@@ -53,6 +58,12 @@ export function createPourControl(h: PourControlHooks) {
   let raf = 0;
   /** CR5: a press that went down while the avatar walked to the tap; the pour begins at wait() if it is still down. */
   let early: 'pointer' | 'key' | null = null;
+  /** The 'Walking to the tap' line waits until the early press is clearly a hold (a quick tap may go through: passTap). */
+  let earlyTimer: ReturnType<typeof setTimeout> | undefined;
+  const clearEarly = (): void => {
+    early = null;
+    clearTimeout(earlyTimer);
+  };
 
   const nearest = (screen: Point): { spot: StandSpot; side: 0 | 1 } | null => {
     let best: { spot: StandSpot; d: number } | null = null;
@@ -103,7 +114,7 @@ export function createPourControl(h: PourControlHooks) {
 
   // Backups: a release anywhere, losing focus, hiding the page, all end the press (the camera control also sends pointer up/cancel).
   const stopPointer = (): void => {
-    if (early === 'pointer') early = null;
+    if (early === 'pointer') clearEarly();
     if (press?.source === 'pointer') end();
   };
   window.addEventListener('pointerup', stopPointer);
@@ -128,7 +139,7 @@ export function createPourControl(h: PourControlHooks) {
       waiting = { standUid, item };
       // CR5: the press that went down on the way is still held: the fill starts now, at the tap.
       const held = early;
-      early = null;
+      clearEarly();
       if (held && !h.blocked()) begin(standUid, 0, held, true);
     },
     /** True while a pour is waited for. */
@@ -148,7 +159,8 @@ export function createPourControl(h: PourControlHooks) {
         // CR5: on the way to the tap: keep the press, pour when the avatar arrives.
         if (h.coming?.()) {
           early = 'pointer';
-          h.onEarly?.();
+          clearTimeout(earlyTimer);
+          earlyTimer = setTimeout(() => early === 'pointer' && h.onEarly?.(), POUR_AWAY_TAP_MS);
         }
         return;
       }
@@ -165,12 +177,24 @@ export function createPourControl(h: PourControlHooks) {
       }
     },
     holdEnd(): void {
-      if (early === 'key') early = null;
+      if (early === 'key') clearEarly();
       if (press?.source === 'key') end();
     },
-    /** The pointer ended (camera control: pointer up, cancel or a second finger). */
-    up(): void {
-      if (early === 'pointer') early = null;
+    /**
+     * The pointer ended (camera control: pointer up, cancel or a second finger). tapAt = it was a quick still TAP there (by the events'
+     * own stamps): a tap on a clear target goes through (passTap) and pours nothing.
+     */
+    up(tapAt?: Point): void {
+      const was = early === 'pointer' || press?.source === 'pointer';
+      if (early === 'pointer') clearEarly();
+      if (was && tapAt && h.passTap?.(tapAt)) {
+        if (press?.source === 'pointer') {
+          press = null;
+          cancelAnimationFrame(raf);
+          h.onFill(0, 0);
+        }
+        return;
+      }
       end();
     },
     /** Nothing to pour any more (the guest left, the tap emptied, a panel opened, another room): no API call, nothing is taken. */
@@ -178,7 +202,7 @@ export function createPourControl(h: PourControlHooks) {
       const was = press !== null || waiting !== null;
       press = null;
       waiting = null;
-      early = null;
+      clearEarly();
       cancelAnimationFrame(raf);
       void was;
     },

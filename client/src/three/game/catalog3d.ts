@@ -3,7 +3,7 @@
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
   blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
-  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
+  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
   ownedClothing,
   wardrobeSpares,
@@ -72,6 +72,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     seeds(seed: Parameters<GameAPI['buySeeds']>[0], qty: number): Promise<GainList | null>;
     blocks(id: string, qty: number): Promise<GainList | null>;
     hat(id: string): Promise<boolean>;
+    /** EI-R2: one more copy of a tailor piece. */
+    clothes(id: string): Promise<boolean>;
     style(kind: StyleKind, id: string): Promise<boolean>;
     gear(id: ShopGearId): Promise<GainList | null>;
   }
@@ -80,6 +82,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     seeds: (seed, qty) => api.buySeeds(seed, qty),
     blocks: (id, qty) => api.buyBlocks(id, qty),
     hat: (id) => api.buyHat(id),
+    clothes: (id) => api.buyClothes(id),
     style: (kind, id) => api.buyStyle(kind, id),
     gear: (id) => api.buyGear(id),
   };
@@ -88,6 +91,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     seeds: async (seed, qty) => (await api.buyAtStall(stall, 'seeds', seed, qty))?.gains ?? null,
     blocks: async (id, qty) => (await api.buyAtStall(stall, 'blocks', id, qty))?.gains ?? null,
     hat: async (id) => (await api.buyAtStall(stall, 'hats', id)) !== null,
+    clothes: async (id) => (await api.buyAtStall(stall, 'clothes', id)) !== null,
     style: async (kind, id) => (await api.buyAtStall(stall, 'styles', `${kind}:${id}`)) !== null,
     gear: async (id) => (await api.buyAtStall(stall, 'gear', id))?.gains ?? null,
   });
@@ -103,6 +107,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       seeds: async (seed, qty) => ok(await c.seeds(seed, qty)),
       blocks: async (id, qty) => ok(await c.blocks(id, qty)),
       hat: async (id) => ok(await c.hat(id)),
+      clothes: async (id) => ok(await c.clothes(id)),
       style: async (kind, id) => ok(await c.style(kind, id)),
       gear: async (id) => ok(await c.gear(id)),
     };
@@ -168,6 +173,16 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.hat(id);
       toast(ok ? `${c.name} is yours.` : `Not enough ${moneyWords()}.`);
+      await h.refresh();
+    },
+    // EI-R2 THE TAILOR: clothes are counted items (buy a second copy to wear one and trade the other later).
+    buyClothes: async (id: string): Promise<void> => {
+      const c = getClothing(id);
+      const price = tailorPrice(id);
+      if (!c || price === null) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      const ok = await call.clothes(id);
+      toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
     },
     buyStyle: async (kind: StyleKind, id: string): Promise<void> => {

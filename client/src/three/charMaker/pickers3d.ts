@@ -13,7 +13,7 @@ export interface Pickers3d {
   setLook(look: AvatarLook, unlocked?: readonly string[]): void;
 }
 
-const CROP: Record<TabDef['id'], Crop> = { body: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body' };
+const CROP: Record<TabDef['id'], Crop> = { body: 'head', top: 'body', bottoms: 'legs', shoes: 'legs', hat: 'head', outer: 'body', back: 'full', hand: 'full', face: 'head' };
 
 export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d {
   const tabs = el('div', 'cm3d-tabs');
@@ -73,7 +73,8 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
     const l = look;
     const t = tabsFor(unlocked).find((x) => x.id === tab);
     if (!l || !t) return;
-    if (t.slot) {
+    // EI-R2: a slot with nothing owned but a colour row (Shoes) shows only the colours (no lone None tile).
+    if (t.slot && (!t.color || optionsFor(t.slot, unlocked).length > 0)) {
       const slot = t.slot;
       const field = SLOT_FIELD[slot];
       const now = (l[field] as string | undefined) ?? '';
@@ -81,7 +82,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
       for (const o of optionsFor(slot, unlocked)) {
         const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
-        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' ? pieceView(slot, o.id).crop : CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
+        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' || slot === 'back' || slot === 'hand' ? pieceView(slot, o.id).crop : CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
       }
       body.appendChild(grid);
     }

@@ -91,6 +91,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let wait: BrewWait | null = null;
   /** F7a: on the castle square, the travel line + hint of the current step (shared squareGuide; null = the step's own line). */
   let square: SquareTravelLine | null = null;
+  /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
+  let override: string | null = null;
   /** The auto-unfolded card folds (timer ran out or the player acted); a card the player opened stays. */
   const autoFold = (): void => {
     window.clearTimeout(foldTimer);
@@ -231,7 +233,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     }
     const bonus = openBonus(state);
     // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
-    const line = square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
+    const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
     text.textContent = line;
     waitLine.hidden = wait === null;
     waitLine.textContent = wait?.line ?? '';
@@ -297,6 +299,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     setSquare(line: SquareTravelLine | null): void {
       if (line === square) return;
       square = line;
+      if (last) draw();
+    },
+    /** LS3: a line in place of the step's own (null = the step's line); called every frame, redraws only when it changes. */
+    setOverride(line: string | null): void {
+      if (line === override) return;
+      override = line;
       if (last) draw();
     },
     /** UI PASS 1 Dec: a panel opened: the unfolded card (hint, next steps, Skip) folds so it never covers the panel's title and tabs. */

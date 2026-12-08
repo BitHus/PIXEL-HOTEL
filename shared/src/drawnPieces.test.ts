@@ -40,8 +40,9 @@ describe('drawn pieces', () => {
     expect(isDrawn('top', START_LOOK.top)).toBe(true);
     expect(LOOK_COLORS.skin).toContain(START_LOOK.skin);
   });
-  it('arrangeState (every load and commit) maps a saved look', () => {
+  // EI-R2: the 3D game draws every piece; a load keeps the look as saved (the 2D tunic swap undressed 3D players).
+  it('arrangeState (every load and commit) keeps a saved look', () => {
     const s = createNewPlayer();
-    expect(arrangeState({ ...s, look: old }).look).toMatchObject({ hairStyle: 'short', top: 'tunic', bottoms: 'trousers' });
+    expect(arrangeState({ ...s, look: old }).look).toEqual(old);
   });
 });

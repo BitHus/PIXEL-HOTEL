@@ -12,6 +12,7 @@ import { ramp4, type Look } from '../people/look3d.ts';
 import { BlockyBuilder } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
+import { BACK, FACE, HAND, SHOES } from '../people/blocky/slots.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
 import { C, ca, co, cy, ext, rb, sp, to, type Part } from './charmGeo.ts';
@@ -20,7 +21,7 @@ import { meshes } from './dishCharms3d.ts';
 const PI = Math.PI;
 
 /** The clothing slots that have a garment model (hair has none in 3D). */
-export const GARMENT_SLOTS = ['top', 'bottoms', 'hat', 'outer'] as const;
+export const GARMENT_SLOTS = ['top', 'bottoms', 'hat', 'outer', 'back', 'hand', 'face', 'shoes'] as const;
 /** How far the front is turned away from square-on to the camera (radians): the front reads, a sliver of the left side shows. */
 const SIDE_TURN = 0.38;
 /** The muted tone of the doll FORM under bottoms and hats (legs, the bare head). */
@@ -73,6 +74,11 @@ function build(id: string, skin: PaletteName): BlockyBuilder | null {
   else if (c.slot === 'bottoms' && BOTTOMS[id]) BOTTOMS[id]!(f, L);
   else if (c.slot === 'hat' && HATS[id]) HATS[id]!.build(f, ...two(HATS[id]!.fallback));
   else if (c.slot === 'outer' && OUTER[id]) OUTER[id]!(f, ...two(['walnut', 'gold']));
+  // EI-R2 new slots (people/blocky/slots.ts): the piece on its own bones, no body.
+  else if (c.slot === 'back' && BACK[id]) BACK[id]!(f, ...two(['walnut', 'gold']));
+  else if (c.slot === 'hand' && HAND[id]) HAND[id]!(f, ...two(['walnut', 'gold']));
+  else if (c.slot === 'face' && FACE[id]) FACE[id]!(f, ...two(['walnut', 'gold']));
+  else if (c.slot === 'shoes' && SHOES[id]) SHOES[id]!(f, ...two(['walnut', 'tan']));
   else return null;
   return f;
 }

@@ -1,0 +1,11 @@
+{
+  "_help": "EI-R2 OUTFIT SETS (docs/PLAN-EVERYTHING-ITEM.md 5.5, shared/src/clothingSets.ts). A set = 3 to 5 pieces, ONE per slot, each earned or found on its own. Wearing every piece = a LOOKS-ONLY extra (a sparkle at the feet in the set's colour, the set's name on the card); never a stat, never gems. OWNER OPEN: the piece lists (Crypt Knight pauldrons and the Brewmaster keg pack arrive with EI-A3).",
+  "sets": [
+    { "id": "brewmaster", "name": "Brewmaster", "color": "orange", "loop": "tavern", "pieces": ["tavern_keeper_hat", "apron", "tankard", "clogs"] },
+    { "id": "crypt_knight", "name": "Crypt Knight", "color": "silver", "loop": "crypt", "pieces": ["knight_helm", "tabard", "short_cape", "breeches"] },
+    { "id": "lake_angler", "name": "Lake Angler", "color": "sky", "loop": "lake", "pieces": ["fisher_hat", "hoodie", "long_scarf", "clogs"] },
+    { "id": "deep_miner", "name": "Deep Miner", "color": "gold", "loop": "mine", "pieces": ["miner_lamp_cap", "overalls", "hand_lantern", "bedroll_pack"] },
+    { "id": "harvest_hand", "name": "Harvest Hand", "color": "lime", "loop": "farm", "pieces": ["straw_hat", "smock", "patched", "belt"] },
+    { "id": "hedge_witch", "name": "Hedge Witch", "color": "orchid", "loop": "packs", "pieces": ["pointed_hat", "moonweave", "orb_staff", "moth_wings"] }
+  ]
+}

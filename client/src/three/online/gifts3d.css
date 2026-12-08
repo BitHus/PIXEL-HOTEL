@@ -1,18 +1,20 @@
 /* L20 GIFTS (online/gifts3d.ts): the gift picker, the confirm and the gift box, one Lantern Dark (.ui-panel) card under the top bar.
-   Layout only; the artist may restyle. Rank colours come from lantern.css (--rank-*). Touch targets 44 px. */
+   Placement, buttons and the close disc are shared with the other online cards (onlineCards3d.css). ONLINE POLISH 8 Dec (ui): every
+   thing shows its REAL bag icon in a rank-framed slot (#ui .slot.rank-*, the bag's look); the picker is a grid of icon tiles; the box
+   lists icon + line with Open (candle) / Send back. Touch targets 44 px. */
 .gf3d-panel {
   position: fixed;
   left: 50%;
-  top: calc(64px + env(safe-area-inset-top));
   transform: translateX(-50%);
   z-index: 41;
   width: min(340px, calc(100vw - 16px));
-  max-height: calc(100vh - 160px);
+  max-height: calc(100vh - var(--oc-top, 66px) - 96px);
   overflow-y: auto;
+  box-sizing: border-box;
   padding: 8px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   font-family: var(--font);
   pointer-events: auto;
 }
@@ -25,38 +27,95 @@
 
 .gf3d-title {
   flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ui-accent, #feae34);
+  font-size: 16px;
+  letter-spacing: 0.5px;
+  overflow-wrap: anywhere;
 }
 
+.gf3d-note {
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* The picker: icon tiles, 4 a row at 360 px. */
 .gf3d-list {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(70px, 1fr));
   gap: 6px;
 }
+
+#ui .gf3d-panel .gf3d-pick.btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  min-height: 84px;
+  padding: 6px 2px;
+  background: rgba(24, 20, 37, 0.45);
+}
+
+.gf3d-pick-name {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* The icon slot: the bag's slot look (dark cell, rank edge); never a button of its own. */
+#ui .gf3d-icon.slot {
+  flex: 0 0 48px;
+  width: 48px;
+  min-width: 48px;
+  height: 48px;
+  min-height: 48px;
+  cursor: inherit;
+  pointer-events: none;
+}
+#ui .gf3d-icon.slot .slot-icon {
+  inset: 6px;
+}
+
+/* One gift (confirm and box): icon + its line. */
+.gf3d-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.gf3d-line {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 14px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.gf3d-line[data-rank='common'] { color: var(--ui-text, #ead4aa); }
 
 .gf3d-row {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 4px 0;
+  gap: 6px;
+  padding: 8px;
+  border-radius: var(--r-s, 8px);
+  background: rgba(24, 20, 37, 0.5);
 }
 
-.gf3d-acts,
+.gf3d-acts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.gf3d-acts > :only-child { grid-column: 1 / -1; }
+
 .gf3d-switch {
   display: flex;
-  gap: 6px;
+  gap: 8px;
   align-items: center;
-  flex-wrap: wrap;
-}
-
-.gf3d-panel .btn {
-  min-height: 44px;
-}
-
-.gf3d-line[data-rank='common'],
-.gf3d-pick[data-rank='common'] {
-  color: var(--rank-common, inherit);
-}
-
-.gf3d-note {
-  opacity: 0.85;
+  justify-content: space-between;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-lit, #3a4466);
 }

@@ -29,6 +29,8 @@ export interface StallBuys {
   buyBlock(id: string): Promise<void>;
   buyStyle(kind: StyleKind, id: string): Promise<void>;
   buyHat(id: string): Promise<void>;
+  /** EI-R2: one more copy of a tailor piece (The Loose Thread). */
+  buyClothes(id: string): Promise<void>;
   buyPotion(id: string): Promise<void>;
   openPack(pack: PackType): Promise<void>;
   openForge(): void;
@@ -57,6 +59,7 @@ function iconOf(r: StallRow): string {
     case 'furniture':
       return furnitureIconUrl(r.id);
     case 'hats':
+    case 'clothes':
       return clothingIconUrl(r.id);
     case 'gear':
       return potionIconUrl(r.id as never);
@@ -75,7 +78,7 @@ const NOTE: Record<StallId, string> = {
   plank_peg: 'Goes into your bag. Place it from Build mode at home.',
   hoop_stave: 'Goes into your bag. Bar pieces, taps and the kitchen work anywhere in your tavern.',
   chip_chisel: 'Blocks go into your bag. A floor or wall is yours forever: put it on a room from the Room panel at home.',
-  loose_thread: 'A hat is yours forever. Wear it from the Avatar panel.',
+  loose_thread: 'A hat is yours forever. Clothes are counted: every copy is yours to wear or trade. Wear them from Menu, then Avatar.',
   square_anvil: 'Potions go with you into the dungeon and the mine.',
   odd_shelf: 'Goes into your bag. The claw cabinet stands in your tavern.',
   parcel_counter: 'Every parcel shows what it may hold and the odds before you buy. Paid only with coins earned in play.',
@@ -116,6 +119,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     else if (r.kind === 'furniture') await b.buyItem(r.id);
     else if (r.kind === 'blocks') await b.buyBlock(r.id);
     else if (r.kind === 'hats') await b.buyHat(r.id);
+    else if (r.kind === 'clothes') await b.buyClothes(r.id);
     else if (r.kind === 'gear') await b.buyPotion(r.id);
     else if (r.kind === 'styles') {
       const [kind, id] = r.id.split(':') as [StyleKind, string];

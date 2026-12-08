@@ -11,7 +11,8 @@ const TABLE = { hair: HAIR, top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER
 
 describe('3D avatar parts', () => {
   it('has a 3D part for every clothing id', () => {
-    const missing = CLOTHING.filter((c) => !(c.id in TABLE[c.slot])).map((c) => `${c.slot}:${c.id}`);
+    // EI-R2: the old body has no back / hand / face / shoes slot (it is off: BLOCKY_CHARACTERS); the blocky doll draws those.
+    const missing = CLOTHING.filter((c) => c.slot in TABLE && !(c.id in TABLE[c.slot as keyof typeof TABLE])).map((c) => `${c.slot}:${c.id}`);
     expect(missing).toEqual([]);
   });
 

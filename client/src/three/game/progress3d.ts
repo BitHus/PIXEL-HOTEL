@@ -36,6 +36,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { PEEK_IDLE, peekSafeRect, peekShift, peekStep } from './guidePeek.ts';
+import { FIRST_GUEST_WAIT_LINE, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
@@ -688,6 +689,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   };
   /** The order card to point at: a ready one first (carry it), else a waiting one (pour it); null = none in the learning strip. */
   let v2PointCard: HTMLElement | null = null;
+  /** LS3: the last tavern view read for the first-guest wait, and when. */
+  let fgView: FirstGuestView | null = null;
+  let fgAt = 0;
   const pointCard = (): HTMLElement | null =>
     ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="ready"]') ??
     ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="waiting"]');
@@ -730,6 +734,15 @@ export function setupProgress3d(h: Progress3dHooks) {
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
     setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? step.id : null, v2HasSeed);
     v2Card.setSquare(there?.line ?? null);
+    // LS3 (live smoke 8 Dec): until the first guest orders, the pour step says to wait and pins nothing (the pinned tap stand opened the
+    // Taps panel). The tavern view is read twice a second while the pour step shows in the tavern.
+    const inTavernNow = h.roomKind() === 'shop' && !inRealm && h.runOn() === null;
+    if (step?.id === 'pour' && inTavernNow && now - fgAt > 500) {
+      fgAt = now;
+      void api.getTavern().then((t) => (fgView = t));
+    }
+    const fgWait = firstGuestWaiting(step?.id ?? null, inTavernNow, fgView);
+    v2Card.setOverride(fgWait ? FIRST_GUEST_WAIT_LINE : null);
     if (v2On()) {
       const at = squarePointerAt(there, h.menuOpen() ? 'menu' : panels.open);
       // TOWN MAP slice 1: on the square Worlds opens the town map; the pointer then sits on its way out (the tavern door pin or the Travel map button).
@@ -745,7 +758,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
     }
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
-    const target = there?.target ?? step?.target ?? waitStep?.target ?? null;
+    const target = fgWait ? null : (there?.target ?? step?.target ?? waitStep?.target ?? null);
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     const dom = spot?.kind === 'dom' ? spot.el : null;
     if (dom !== hlDom) {

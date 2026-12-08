@@ -59,6 +59,8 @@ export * from './npcTalk.ts';
 export * from './economy.ts';
 export * from './clothing.ts';
 export * from './wardrobe.ts';
+export * from './clothingSets.ts';
+export * from './tailorStall.ts';
 export * from './emotes.ts';
 export * from './firstTen.ts';
 export {
@@ -231,6 +233,7 @@ export * from './guideFirstSeed.ts';
 export * from './landDeed.ts';
 export * from './squareFestival.ts';
 export * from './townMap.ts';
+export * from './townPark.ts';
 export * from './townLook.ts';
 export * from './townLife.ts';
 export * from './townGrade.ts';

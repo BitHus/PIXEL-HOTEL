@@ -1,0 +1,18 @@
+// LIVE SMOKE 8 DEC LS3: on a fresh game the guide said "Pour ale" and pinned the tap stand before any guest had ordered, so a tap on the
+// pinned stand opened the Taps loading panel instead of a pour. Until the very first order shows (and nothing was served yet) the pour
+// step says to wait for the first guest and points at nothing. Pure.
+
+export const FIRST_GUEST_WAIT_LINE = 'Wait for your first guest: they come in and order in a moment';
+
+export interface FirstGuestView {
+  guests: readonly { phase: string; order: unknown }[];
+  tray: readonly unknown[];
+  renown: { renown: number };
+}
+
+/** True while the pour step waits for the first order of a new tavern (in the tavern, nothing served, no order, nothing on the tray). */
+export function firstGuestWaiting(stepId: string | null, inTavern: boolean, view: FirstGuestView | null): boolean {
+  if (stepId !== 'pour' || !inTavern || !view) return false;
+  if (view.renown.renown > 0 || view.tray.length > 0) return false;
+  return !view.guests.some((g) => (g.phase === 'order' || g.phase === 'bar_wait') && g.order !== null);
+}

@@ -1,6 +1,7 @@
 // WATCH THE SQUARE (owner L20): the ONE in-place offer 'Pick a name so others can see you' while watching the square or the Grand Hotel
 // without a name. Shown once per device (WATCH_OFFER_KEY), never again after Pick or Not now; it also goes away when watching stops.
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes wo3d-* (watchOffer3d.css).
+import './onlineCards3d.css';
 import './watchOffer3d.css';
 import { el, textButton } from '../../ui/dom.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -43,8 +44,8 @@ export function createWatchOffer3d(d: { ui: HTMLElement; storage: SaveStorage; p
       const pick = textButton('Pick a name', () => {
         hide();
         d.pick();
-      }, 'wo3d-pick');
-      const later = textButton('Not now', () => hide(), 'wo3d-later');
+      }, 'wo3d-pick oc-primary');
+      const later = textButton('Not now', () => hide(), 'wo3d-later oc-quiet');
       box.append(el('span', 'wo3d-text', WATCH_OFFER_TEXT), pick, later);
       for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation());
       d.ui.append(box);

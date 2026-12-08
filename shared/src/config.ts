@@ -116,6 +116,8 @@ export const GUEST_PATIENCE_WARN_MS = 35_000;
 export const FIRST_GUESTS_PATIENT = 3;
 /** CR7: a tavern with at least this much renown is past its first guests (old saves from before the served counts; 3 serves give 30+). */
 export const FIRST_GUESTS_RENOWN = 30;
+/** LS3 (live smoke 8 Dec): the very first guest of a new tavern (nothing served yet) orders within this many ms of sitting down (not 3 to 6 s): the guide waits for it. */
+export const FIRST_ORDER_AFTER_MS = 1_000;
 /** When the tavern's appeal is at least REMARK_APPEAL_MIN, small talk at the table is a remark about the room ("What a lovely tavern!") with this chance. */
 export const GUEST_ROOM_REMARK_CHANCE = 0.3;
 /** A guest eats or drinks for this long, ms. */
@@ -234,3 +236,4 @@ export * from './config/trophies.ts';
 export * from './config/showcase.ts';
 export * from './config/pondCharm.ts';
 export * from './config/staging.ts';
+export * from './config/clothes.ts';

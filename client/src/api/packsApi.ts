@@ -3,6 +3,7 @@
 
 import {
   buyHat,
+  buyClothes,
   openPack,
   PACK_HINT,
   type PackOpenResult,
@@ -19,6 +20,13 @@ export const packsApi = {
 
   async buyHat(h: LocalGameAPI, hatId: string): Promise<boolean> {
     const next = buyHat(h.state, hatId, h.now());
+    if (!next) return false;
+    h.commit(next);
+    return true;
+  },
+
+  async buyClothes(h: LocalGameAPI, id: string): Promise<boolean> {
+    const next = buyClothes(h.state, id, h.now());
     if (!next) return false;
     h.commit(next);
     return true;

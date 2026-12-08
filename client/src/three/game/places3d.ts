@@ -5,7 +5,7 @@
 import { seatHeight } from '../tavern/guestPose.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
+  CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
   suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -27,6 +27,8 @@ import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT } from '../square/squareFlag.ts';
 import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
+import { lakeName, parkOn } from '../square/parkFlag.ts';
+import { stageOpen } from './stageStore.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -130,7 +132,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   /** The place the view shows now (after a switch): its ribbon words. */
   const keyNow = (): PlaceKey =>
     visit?.inside ? 'visit' : carnival?.inGrounds ? 'carnival' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
-  const titleNow = (): string => placeTitle(keyNow());
+  const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : placeTitle(keyNow()));
 
   /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
   const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (carnival?.inGrounds ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
@@ -297,6 +299,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, () => goSquare());
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
+    park: parkOn(),
     go: goPlace,
     myRoom: () => goPlace('hotel'),
     rooms: () => hotel?.source.rows() ?? [],
@@ -362,6 +365,8 @@ export function setupPlaces3d(h: Places3dHooks) {
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
       // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
       ...(h.carnival ? { goCarnival: () => void enterCarnival() } : {}),
+      // L2e TOWN PARK: the west road walks into the park (the lakeside room) once the lake is discovered (staged step 'lake').
+      ...(parkOn() ? { park: () => stageOpen('lake'), goPark: () => void enterPark() } : {}),
     });
     if (h.carnival) {
       const hud = h.square.hudForSquare;
@@ -374,6 +379,18 @@ export function setupPlaces3d(h: Places3dHooks) {
         ...(h.carnival.bagChanged ? { bagChanged: h.carnival.bagChanged } : {}),
       });
     }
+  }
+  /** L2e TOWN PARK: from the square's west road into the park = the lakeside room (the square's props go inside open()). */
+  async function enterPark(): Promise<void> {
+    if (busy) return;
+    const id = (await api.getPlayer()).lakesideRoomId;
+    const room = id === undefined ? null : await api.getRoom(id);
+    await openKind('lakeside', true, room ? parkArrival(room) : undefined);
+  }
+  /** L2e: out of the park by its south gate, back onto the square by the west road. */
+  function leavePark(): void {
+    if (busy || !square) return;
+    void square.enter('park');
   }
   /** L2c: from the town onto the carnival grounds. The square's props go first (showData only swaps the room view). */
   async function enterCarnival(): Promise<void> {
@@ -434,6 +451,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
     carnival: (): Carnival3d | null => carnival,
     enterCarnival,
+    /** L2e TOWN PARK (null while the park or the square is off): the park's gate back to the square; e2e walks the road with enterPark. */
+    leavePark: (): (() => void) | null => (parkOn() && h.square ? leavePark : null),
+    enterPark,
     /** TESTER 7 DEC H1: a data place (square, carnival, Grand Hotel room, visit) is in now; e2e and tests read it. */
     dataPlaceIn,
     /** True while the player is in an away place (the realm). */

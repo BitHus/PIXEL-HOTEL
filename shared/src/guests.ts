@@ -28,6 +28,7 @@ import {
   BAR_PATIENCE_WARN_MS,
   BUILD_CELL,
   CUSTOMER_ENTER_PAUSE_MS,
+  CUSTOMER_FIRST_ID,
   CUSTOMER_SPEED_VARIATION,
   CUSTOMER_WALK_SPEED,
   GUEST_EAT_MAX_MS,
@@ -37,6 +38,8 @@ import {
   GUEST_GROUP_WEIGHTS,
   GUEST_NO_MENU_MAX_MS,
   GUEST_NO_MENU_MIN_MS,
+  FIRST_ORDER_AFTER_MS,
+  MENU_FACE_TOLERANCE,
   GUEST_NO_SEAT_MS,
   GUEST_ORDER_AFTER_MAX_MS,
   GUEST_ORDER_AFTER_MIN_MS,
@@ -476,6 +479,9 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
 
   // CR7: while the tavern is still learning (fewer than FIRST_GUESTS_PATIENT served) the waiting guests keep their patience.
   const learning = firstGuestsPatient(s.player.seen, s.tavern.renown);
+  // LS3 (live smoke 8 Dec): the very first guest of a new tavern (renown 0: nothing served yet) orders FIRST_ORDER_AFTER_MS after sitting down
+  // (the rng roll stays, so the streams do not shift).
+  const orderAfter = (c: Guest, rolled: number): number => (c.id === CUSTOMER_FIRST_ID && s.tavern.renown === 0 ? Math.min(rolled, FIRST_ORDER_AFTER_MS) : rolled);
   for (const c0 of all) {
     let c = c0;
     if (c.path.length > 0) {
@@ -541,11 +547,11 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
     } else if (c.phase === 'to_bar') {
       const bar = spotOf(c);
-      c = bar ? { ...c, x: bar.x, y: bar.y, facing: bar.facing, phase: 'bar_wait', waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) } : leave(c);
+      c = bar ? { ...c, x: bar.x, y: bar.y, facing: bar.facing, phase: 'bar_wait', waitMs: orderAfter(c, between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS)) } : leave(c);
       if (bar) sayOut(c, 'bar_guest', 'bar'); // 3g
       changed = true;
     } else if (c.phase === 'to_seat' && seat) {
-      c = { ...c, x: seat.x, y: seat.y, facing: seat.facing, seated: true, phase: 'settle', waitMs: between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS) };
+      c = { ...c, x: seat.x, y: seat.y, facing: seat.facing, seated: true, phase: 'settle', waitMs: orderAfter(c, between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS)) };
       changed = true;
       // FG1: sitting down, the first of a group may remark on the menu (its own rng stream by guest id; never a regular, visitor or odd guest).
       if (w.playerHere && c.groupId === c.id && !c.regular && !c.visitor && !specialArriveLine(c)) {
@@ -568,8 +574,11 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const wished = reg ? wishOffers(reg, pool) : c.visitor ? visitorOffers(c.visitor, pool, craved) : [];
         const wishLine = c.visitor && wished.length === 0 ? visitorWishLine(c.visitor, c.id) : null;
         if (wishLine) events.push({ t: 'say', guestId: c.id, text: wishLine });
-        const wishChoice = wished.length > 0 ? chooseOrder(wished, c.tolerance, rng) : null;
-        const choice = wishChoice?.order ? wishChoice : chooseCraved(tasteOffers(pool, rng, bonusesOf(s.player)), craved, c.tolerance, rng);
+        // LS3 (live smoke 8 Dec): before the first serve (renown 0) nobody refuses a price the Menu panel shows as fine (the first guest
+        // used to shrug at root ale and walk out, so a new player waited half a minute for an order).
+        const tol = s.tavern.renown === 0 ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance;
+        const wishChoice = wished.length > 0 ? chooseOrder(wished, tol, rng) : null;
+        const choice = wishChoice?.order ? wishChoice : chooseCraved(tasteOffers(pool, rng, bonusesOf(s.player)), craved, tol, rng);
         const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
         if (choice?.order && taken) {
           s = taken;

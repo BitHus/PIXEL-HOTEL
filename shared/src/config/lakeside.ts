@@ -183,3 +183,8 @@ export const LAKE_FISH_FLEE_SPEED = 70;
 export const LAKE_LEAF_FALL_MS = 3200;
 export const LAKE_LEAF_FALL_PX = 56;
 export const LAKE_LEAF_GAP_MS = 6000;
+/** L2e TOWN PARK slice 1 (docs/PLAN-TOWN-PARK.md): the lakeside is dressed as the town park and its west road on the castle square walks
+ * there (and its south gate back). Kill switch; `?park=0` / `?park=1` per page (townPark.ts parkOnOf). Rules and save data unchanged. */
+export const TOWN_PARK_ENABLED = false;
+/** The park's name where the lakeside was called 'Lake and woods' (Travel pin, ribbon, cards) while the park is on. */
+export const TOWN_PARK_NAME = 'Town park';

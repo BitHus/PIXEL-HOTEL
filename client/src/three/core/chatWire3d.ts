@@ -35,9 +35,9 @@ export function wireChat3d(bus: ChatBus, popups: GainPopups, toast: Toast): Toas
 }
 
 /** The emote wheel (game/emotes3d.ts) and 2.19 THE CHAT DRAWER (core/chatDrawer3d.ts): it slides down from under the top bar; a typed line becomes your bubble (later: the lobby). */
-export function setupChatEmotes3d(bus: ChatBus, d: Omit<Emotes3dDeps, 'said'> & { panels: Panels; canOpenChat(): boolean }) {
+export function setupChatEmotes3d(bus: ChatBus, d: Omit<Emotes3dDeps, 'said'> & { panels: Panels; canOpenChat(): boolean; chatLive?(): boolean }) {
   const emotes = setupEmotes3d({ ...d, said: (kind, text) => bus.post({ kind, who: 'You', text }) });
   bus.setOutbox((text) => emotes.bubble(text));
-  const chat = createChatDrawer({ ui: d.ui, bus, canOpen: d.canOpenChat, openWheel: () => emotes.open() });
+  const chat = createChatDrawer({ ui: d.ui, bus, canOpen: d.canOpenChat, openWheel: () => emotes.open(), ...(d.chatLive ? { live: d.chatLive } : {}) });
   return { emotes, chat };
 }

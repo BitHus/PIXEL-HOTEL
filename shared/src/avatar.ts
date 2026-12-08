@@ -21,6 +21,13 @@ export interface AvatarLook {
   hat?: string;
   /** An outer layer (clothing id of slot 'outer': belt, tabard, cloak; SG3c); missing or empty = none. Only an owned piece is allowed. */
   outer?: string;
+  /** EI-R2 (docs/PLAN-EVERYTHING-ITEM.md 5.3): optional pieces of the new slots; missing or empty = none. Only owned pieces (lookAllowed).
+   *  back = cape, wings, pack; hand = held in the LEFT hand (lantern, tankard, staff); face = spectacles; shoesStyle = a shoe piece
+   *  (look.shoes stays the plain shoe colour). Optional fields: old saves need no migration. */
+  back?: string;
+  hand?: string;
+  face?: string;
+  shoesStyle?: string;
 }
 
 export type AvatarState = 'idle' | 'walk' | 'sit' | 'lie';

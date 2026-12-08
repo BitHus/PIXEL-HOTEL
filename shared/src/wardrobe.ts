@@ -30,13 +30,17 @@ export function wardrobeSpares(p: Pick<Player, 'wardrobe'>): Record<string, numb
   return out;
 }
 
-/** The clothing ids the look wears as items (top, bottoms, hat, outer; underclothes and hair are not items). */
-export function wornClothing(look: Pick<AvatarLook, 'top' | 'bottoms' | 'hat' | 'outer'>): string[] {
-  return [look.top, look.bottoms, look.hat ?? '', look.outer ?? ''].filter((id) => id !== UNDERCLOTHES);
+/** The look fields that hold a worn ITEM (EI-R2: back, hand, face and shoesStyle too). */
+export type WornFields = 'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' | 'face' | 'shoesStyle';
+export const WORN_FIELDS: readonly WornFields[] = ['top', 'bottoms', 'hat', 'outer', 'back', 'hand', 'face', 'shoesStyle'];
+
+/** The clothing ids the look wears as items (top, bottoms, hat, outer, back, hand, face, shoes; underclothes and hair are not items). */
+export function wornClothing(look: Pick<AvatarLook, 'top' | 'bottoms'> & Partial<Pick<AvatarLook, WornFields>>): string[] {
+  return WORN_FIELDS.map((f) => look[f] ?? '').filter((id) => id !== UNDERCLOTHES);
 }
 
 /** How many copies of a piece may leave the wardrobe (a trade): all but the worn copy. "Take it off first" for that one. */
-export function freeCopies(p: Pick<Player, 'wardrobe'>, look: Pick<AvatarLook, 'top' | 'bottoms' | 'hat' | 'outer'>, id: string): number {
+export function freeCopies(p: Pick<Player, 'wardrobe'>, look: Pick<AvatarLook, 'top' | 'bottoms'> & Partial<Pick<AvatarLook, WornFields>>, id: string): number {
   return Math.max(0, clothingCount(p, id) - (wornClothing(look).includes(id) ? 1 : 0));
 }
 
@@ -65,7 +69,7 @@ export function migrateWardrobe(player: Record<string, unknown>, look: unknown):
   for (const id of STARTER_WARDROBE) wardrobe[id] = Math.max(1, wardrobe[id] ?? 0);
   if (typeof look === 'object' && look !== null) {
     const l = look as Record<string, unknown>;
-    for (const field of ['top', 'bottoms', 'hat', 'outer'] as const) {
+    for (const field of WORN_FIELDS) {
       const id = l[field];
       if (typeof id === 'string' && id !== UNDERCLOTHES && getClothing(id)) wardrobe[id] = Math.max(1, wardrobe[id] ?? 0);
     }

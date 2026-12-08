@@ -38,7 +38,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
 import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapesFor, type Room } from './room.ts';
-import { STARTER_WARDROBE, cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
+import { cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
 import { emptyLakeside } from './woodcut.ts';
 import { emptyTavern } from './tavern.ts';
 import { getDrinkType, getFoodType } from './materials.ts';
@@ -51,7 +51,7 @@ const BAR_PIECE = 'bar';
 const LEGACY_STOVE_SPOT: Record<string, { x: number; y: number }> = {
   square_shop: { x: 160, y: 384 }, long: { x: 96, y: 640 }, l_shape: { x: 160, y: 512 }, plus: { x: 128, y: 384 }, wide_hall: { x: 160, y: 320 },
 };
-import { drawnLook } from './drawnPieces.ts';
+import { starterGrant } from './tailorStall.ts';
 import { footprintCenter } from './placing.ts';
 import { STASH_PIECE, stashSpot } from './stashStart.ts';
 import { barStart, type StartVariant } from './startBar.ts';
@@ -217,8 +217,9 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
     tavern: { ...emptyTavern(config.shopRoomId, at), menu: startMenu(), taps: [{ standUid: stand.uid, slot: 0, drink: TAVERN_START_DRINK, mugs: getDrinkType(TAVERN_START_DRINK).mugs }] },
     playerCreated: false,
   };
-  // EI-R1: the start clothes (every free top and bottoms + the tunic) are real wardrobe copies, given through the same 'start' entry.
-  const state = applyChange(empty, { reason: 'start', gems: config.gems, materials: config.materials, addClothing: [...STARTER_WARDROBE] }, at);
+  // EI-R1: the start clothes are real wardrobe copies, given through the same 'start' entry. EI-R2: only the top and bottoms picked in
+  // the maker (tailorStall.ts starterGrant); the other starter pieces are a few gems each at the tailor (The Loose Thread).
+  const state = applyChange(empty, { reason: 'start', gems: config.gems, materials: config.materials, addClothing: starterGrant(config.look) }, at);
   if (!state) throw new Error('bad new player config');
   // The start furniture (counter, stall table) is in the Book from the start.
   let seen = state.player.seen;
@@ -264,7 +265,9 @@ export function addShopStartItems(state: GameState): GameState {
 /** The state with its hotbar and bag layout matched to its inventory (bag.ts arrangeSlots). */
 export function arrangeState(state: GameState): GameState {
   const l = arrangeForInventory({ hotbar: state.hotbar, bag: state.bag }, state.items, state.player.materials);
-  return { ...state, hotbar: l.hotbar, bag: l.bag, look: drawnLook(state.look) };
+  // EI-R2: the look is kept as saved. Before, drawnLook (a 2D-only limit: CH1 layer PNGs) turned every top but the tunic and jerkin
+  // into the tunic and every bottoms into trousers on each load, so 3D players lost what they wore. The frozen 2D team page copes.
+  return { ...state, hotbar: l.hotbar, bag: l.bag };
 }
 
 /**

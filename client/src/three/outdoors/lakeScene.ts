@@ -8,6 +8,8 @@ import { ball, box, cyl, hex, mat, matLook, reducedMotion, U } from '../kit.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import type { World } from '../world.ts';
 import { Fireflies, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
+import { parkOn } from '../square/parkFlag.ts';
+import { buildParkDress } from './parkDress3d.ts';
 
 /** The water surface height (units); the pond floor dips below it. */
 export const WATER_Y = -0.14;
@@ -217,7 +219,10 @@ export function buildLakeWorld(room: Room): World {
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
   const radius = islandAround(group, w, h, 0);
-  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ));
+  // L2e TOWN PARK: the park keeps its hedges, benches and lamps free of the ring's trees (a wider clear strip round the room).
+  const park = parkOn() ? buildParkDress(group, room.w, room.h, doorX(room)) : null;
+  const clear = park ? 1.1 : 0;
+  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !(clear > 0 && x > -clear && x < w + clear && z > -clear && z < h + clear));
   group.add(forest(outside.filter((s) => s.k > 0.7).map((s) => ({ x: s.x, z: s.z, s: 0.7 + s.k * 0.5 })), 9));
   group.add(tuftMesh(outside.filter((s) => s.k <= 0.7)));
   // Tufts on the land inside (not on sand or water).
@@ -260,6 +265,7 @@ export function buildLakeWorld(room: Room): World {
       fireflies.group.visible = n;
       dragonflies.group.visible = !n;
       if (lantern) lantern.intensity = n ? 4 : 0;
+      park?.night(n);
     },
   };
 }

@@ -13,7 +13,7 @@ import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, onCarnivalTownExit, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
+  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId, type TownPin,
   ownedClothing,
   wardrobeSpares,
@@ -56,6 +56,10 @@ export interface Square3dHooks {
   goTavern(): void;
   /** L2c: onto the carnival grounds by the town road that leads there (absent = the carnival is off: the road stays a road for later). */
   goCarnival?(): void;
+  /** L2e TOWN PARK: true while the west road to the park is open (park on + the lake discovered); with goPark, stepping on it opens the park. */
+  park?(): boolean;
+  /** L2e: into the town park (the lakeside room) by the west road. */
+  goPark?(): void;
   /** The catalog's buy flows (confirm first, then one GameAPI call). */
   buys: StallBuys;
   /** CS4: the buys of one stall (through GameAPI.buyAtStall). */
@@ -82,6 +86,8 @@ export function setupSquare3d(h: Square3dHooks) {
   let tavernArmed = false;
   /** L2c: the road to the carnival grounds, armed the same way (coming back from the grounds never sends you there again). */
   let carnivalArmed = false;
+  /** L2e: the road to the town park, armed the same way. */
+  let parkArmed = false;
   let life: SquareLife3d | null = null;
   /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
@@ -131,14 +137,21 @@ export function setupSquare3d(h: Square3dHooks) {
     goExit: (id) => {
       h.panels.close();
       // L2c: with the carnival on its road is an open exit: the walk ends on the road cells and update() below enters the grounds.
-      const to = townExitWalk(id, !!h.goCarnival);
+      const to = townExitWalk(id, !!h.goCarnival, parkRoad());
       if (!to) return;
+      if (h.goPark && parkRoad() && onParkTownExit(to) && onParkTownExit(me.pos)) return void h.goPark();
       if (h.goCarnival && onCarnivalTownExit(to) && onCarnivalTownExit(me.pos)) return void h.goCarnival(); // already standing on the road
       walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
     carnival: () => !!h.goCarnival,
+    park: () => parkRoad(),
   });
+
+  /** L2e: the park's road is open now (re-asked each time: the lake step can open during a visit). */
+  function parkRoad(): boolean {
+    return !!h.goPark && h.park?.() === true;
+  }
 
   function walkThen(to: Point, then: (() => void) | null): void {
     void api.walk(to).then((path) => {
@@ -256,6 +269,13 @@ export function setupSquare3d(h: Square3dHooks) {
           h.goCarnival();
         } else if (!atRoad) carnivalArmed = true;
       }
+      if (h.goPark) {
+        const atPark = onParkTownExit(me.pos);
+        if (atPark && parkArmed && parkRoad()) {
+          parkArmed = false;
+          h.goPark();
+        } else if (!atPark) parkArmed = true;
+      }
     },
     leave() {
       stalls?.dispose();
@@ -297,9 +317,9 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   /** Onto the square: by the south arch (the Travel pin) or out of the Grand Hotel's front door. */
-  async function enter(from: 'arch' | 'hotel' | 'carnival' = 'arch'): Promise<void> {
+  async function enter(from: 'arch' | 'hotel' | 'carnival' | 'park' = 'arch'): Promise<void> {
     const next = squareScene();
-    const at = from === 'hotel' ? squareHotelArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : squareArrival();
+    const at = from === 'hotel' ? squareHotelArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : squareArrival();
     const viewItems = squareViewItems(next);
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v = await api.getSquare();
@@ -315,6 +335,7 @@ export function setupSquare3d(h: Square3dHooks) {
     hotelArmed = false;
     tavernArmed = false;
     carnivalArmed = false;
+    parkArmed = false;
     const parent = view.group.parent ?? view.group;
     stalls = buildStalls(parent, v);
     if (v.festival?.snow) {
@@ -326,7 +347,7 @@ export function setupSquare3d(h: Square3dHooks) {
       toast(v.festival.line);
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
-    me.c.face(from === 'hotel' ? YAW.down : from === 'carnival' ? YAW.left : YAW.up);
+    me.c.face(from === 'hotel' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
     h.hudForSquare(true);
   }
 

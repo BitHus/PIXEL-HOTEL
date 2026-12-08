@@ -1,0 +1,25 @@
+{
+  "stats": {
+    "before-lake-day": {
+      "calls": 125,
+      "tris": 34893
+    },
+    "before-lake-night": {
+      "calls": 127,
+      "tris": 35105
+    },
+    "after-park-day": {
+      "calls": 130,
+      "tris": 43017
+    },
+    "after-park-night": {
+      "calls": 130,
+      "tris": 43353
+    },
+    "after-park-wide": {
+      "calls": 136,
+      "tris": 43613
+    }
+  },
+  "errors": []
+}

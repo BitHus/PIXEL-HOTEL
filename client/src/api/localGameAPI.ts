@@ -382,6 +382,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async debugGoldFurni(gold: number): Promise<GoldExchangeView> { return goldApi.debugGoldFurni(this, gold); }
   async openPack(packId: string): Promise<PackOpenResult | null> { return packsApi.openPack(this, packId); }
   async buyHat(hatId: string): Promise<boolean> { return packsApi.buyHat(this, hatId); }
+  async buyClothes(id: string): Promise<boolean> { return packsApi.buyClothes(this, id); }
   async emote(kind: string): Promise<ActiveEmote | null> { return roomsApi.emote(this, kind); }
   async currentEmote(): Promise<ActiveEmote | null> { return roomsApi.currentEmote(this); }
   async useItem(uid: number): Promise<UseResult | null> { return usableApi.useItem(this, uid); }

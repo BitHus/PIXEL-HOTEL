@@ -29,7 +29,7 @@ import {
   upgradeRoom,
   buildCellar,
   lookAllowed,
-  drawnLook,
+  tidyLook,
   buildWalkGrid,
   confirmPlacing,
   getFurnitureType,
@@ -175,8 +175,9 @@ export const roomsApi = {
 
   async setLook(h: LocalGameAPI, look: AvatarLook): Promise<AvatarLook> {
     // Free or unlocked clothing and colours from the lists only (step 7b).
-    const drawn = drawnLook(look);
-    if (lookAllowed(drawn, ownedClothing(h.state.player))) h.commit({ ...h.state, look: { ...drawn } });
+    // EI-R2: no drawnLook here any more (a 2D-only limit that swapped 3D tops for the tunic); empty optional slots are left out.
+    const next = tidyLook(look);
+    if (lookAllowed(next, ownedClothing(h.state.player))) h.commit({ ...h.state, look: next });
     return { ...h.state.look };
   },
 

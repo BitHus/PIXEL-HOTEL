@@ -38,6 +38,8 @@ export interface TownMapHooks {
   travel(): void;
   /** L2c: true while the carnival is on for this page (absent = off: its road stays a grey road for later). */
   carnival?(): boolean;
+  /** L2e TOWN PARK: true while the park's road is open (park on + the lake discovered); absent = a grey road for later. */
+  park?(): boolean;
 }
 
 export interface TownMap3d {
@@ -616,14 +618,15 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
 
   function draw(): void {
     const fair = h.carnival?.() === true;
-    const v = townMap(fair);
+    const park = h.park?.() === true;
+    const v = townMap(fair, park);
     aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
     cols = v.w > 0 ? v.w : cols;
     stallCount = v.pins.filter((p) => p.kind === 'stall').length;
     zoom = 0;
     centreMe = true;
     const fest = townFestivalMarks(squareFestival());
-    exits = townExits(v.exits, fair);
+    exits = townExits(v.exits, fair, park);
     const me = townHere(h.me());
     here.style.left = `${me.x}%`;
     here.style.top = `${me.y}%`;

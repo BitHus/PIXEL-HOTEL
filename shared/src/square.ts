@@ -25,10 +25,11 @@ import { STYLE_TYPES, stylePrice } from './styles.ts';
 import { goodOpen, unlocked } from './staging.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
 import { clothingCount } from './wardrobe.ts';
+import { TAILOR_GOODS, tailorPrice } from './tailorStall.ts';
 
 export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter' | 'hook_kettle' | 'tinker_rack' | 'bolt_bobbin';
 /** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
-export type GoodsKind = 'seeds' | 'furniture' | 'blocks' | 'styles' | 'hats' | 'gear' | 'packs';
+export type GoodsKind = 'seeds' | 'furniture' | 'blocks' | 'styles' | 'hats' | 'gear' | 'packs' | 'clothes';
 
 export interface SellSpec {
   kind: GoodsKind;
@@ -424,6 +425,8 @@ function allOfKind(kind: GoodsKind): string[] {
       return GEAR_TYPES.map((g) => g.id);
     case 'packs':
       return PACK_TYPES.map((p) => p.id);
+    case 'clothes':
+      return [...TAILOR_GOODS];
   }
 }
 
@@ -451,7 +454,7 @@ export function stallOfItem(kind: GoodsKind, id: string): StallId | null {
 
 /** Every thing the catalog sells today (kind + id): each one belongs to exactly one stall (square.test.ts). */
 export function everythingForSale(): { kind: GoodsKind; id: string }[] {
-  return (['seeds', 'furniture', 'blocks', 'styles', 'hats', 'gear', 'packs'] as const).flatMap((kind) => allOfKind(kind).map((id) => ({ kind, id })));
+  return (['seeds', 'furniture', 'blocks', 'styles', 'hats', 'gear', 'packs', 'clothes'] as const).flatMap((kind) => allOfKind(kind).map((id) => ({ kind, id })));
 }
 
 /** The catalog's own price of a thing (a stall never has a price table). */
@@ -473,6 +476,8 @@ export function goodsPrice(kind: GoodsKind, id: string): number {
       return GEAR_TYPES.find((g) => g.id === id)?.price ?? 0;
     case 'packs':
       return PACK_TYPES.find((p) => p.id === id)?.gemPrice ?? 0;
+    case 'clothes':
+      return tailorPrice(id) ?? 0;
   }
 }
 
@@ -495,7 +500,8 @@ export function goodsName(kind: GoodsKind, id: string): { name: string; rank: Ra
       const s = STYLE_TYPES.find((x) => styleKeyOf(x.kind, x.id) === id);
       return { name: s?.name ?? id, rank: 'common' };
     }
-    case 'hats': {
+    case 'hats':
+    case 'clothes': {
       const c = getClothing(id);
       return { name: c?.name ?? id, rank: c?.rank ?? 'common' };
     }
@@ -527,6 +533,9 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
       return { owned: p.potions, have: false };
     case 'packs':
       return { owned: 0, have: false };
+    // EI-R2: clothes are counted items: buy as many copies as you like (each one tradeable later).
+    case 'clothes':
+      return { owned: clothingCount(p, id), have: false };
   }
 }
 

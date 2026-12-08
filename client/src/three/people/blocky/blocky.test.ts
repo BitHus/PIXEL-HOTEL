@@ -13,10 +13,12 @@ import { BLOCKY_DOLL_VARIANT, dollFace, DOLLS, HEAD_BOTTOM, headFrontZ } from '.
 import { BlockyBuilder, restPositions } from './builder.ts';
 import { BOTTOMS, OUTER, TOPS } from './clothes.ts';
 import { HATS } from './hats.ts';
+import { BACK, FACE, HAND, SHOES } from './slots.ts';
 
-const TABLE = { top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER } as const;
+// EI-R2: the new slots back / hand / face / shoes (people/blocky/slots.ts).
+const TABLE = { top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER, back: BACK, hand: HAND, face: FACE, shoes: SHOES } as const;
 type Slot = keyof typeof TABLE;
-const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer' } as const;
+const FIELD = { top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer', back: 'back', hand: 'hand', face: 'face', shoes: 'shoesStyle' } as const;
 const SLOTS = Object.keys(TABLE) as Slot[];
 
 const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
@@ -108,7 +110,8 @@ describe('blocky avatar', () => {
       for (const bottoms of worst('bottoms')) {
         for (const hat of hats) {
           for (const outer of outers) {
-            const n = tris({ ...base(), top, bottoms, hat, outer, apron: true });
+            // EI-R2: plus the heaviest back, hand, face and shoe piece.
+            const n = tris({ ...base(), top, bottoms, hat, outer, apron: true, back: worst('back')[0], hand: worst('hand')[0], face: worst('face')[0], shoesStyle: worst('shoes')[0] });
             if (n > max) {
               max = n;
               at = [top, bottoms, hat, outer].join('+');

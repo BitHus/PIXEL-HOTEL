@@ -8,7 +8,7 @@ import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
 import { placeTravelLabels } from './travelLabels.ts';
-import type { StageId } from '@pixel-hotel/shared';
+import { TOWN_PARK_NAME, type StageId } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
@@ -43,6 +43,9 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
   dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight, open chests' },
 };
 
+/** L2e TOWN PARK: while the park is on the lakeside pin is the town park, on the board just west of the castle square. */
+const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 30, y: 24, status: 'By the castle square: fish and chop wood' };
+
 const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
 
 /** The Grand Hotel pin's live state (H2): its status line and whether the player is in it. Absent = Coming soon. */
@@ -55,11 +58,11 @@ export interface GrandPin {
 export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
 
 /** The pins for these cards. W3: in one-world mode the land and the farm pins are gone (the tavern's back door opens the land). Flag off: every card shows. */
-export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true): Pin[] {
+export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
-    const l = LAYOUT[id];
+    const l = id === 'lakeside' && park ? PARK_PIN : LAYOUT[id];
     if (oneWorld && (id === 'realm' || id === 'farm')) continue;
     const stage = PIN_STAGE[id];
     if (stage && !open(stage)) continue;
@@ -127,6 +130,8 @@ export interface TravelMapOptions {
   grand?: { status(): string; here(): boolean; go(): void };
   /** CS1: the castle square pin (flag on). Absent = no pin. */
   square?: { status(): string; here(): boolean; go(): void };
+  /** L2e TOWN PARK: the lakeside pin reads 'Town park' and sits by the square. */
+  park?: boolean;
 }
 
 export interface TravelMap {
@@ -207,7 +212,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   }
 
   function mapTab(): HTMLElement[] {
-    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen);
+    const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true);
     const board = el('div', 'tm-board');
     const art = boardArt();
     if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();

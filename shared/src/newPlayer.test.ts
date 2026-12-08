@@ -74,7 +74,7 @@ describe('createNewPlayer (brief section 9)', () => {
 
   it('writes the start gems and materials to the ledger', () => {
     expect(s.ledger).toEqual([
-      { id: 1, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, gemsDelta: 100, materials: { wood: 4, cloth: 2 }, clothing: Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])) },
+      { id: 1, at: 1234, playerId: s.player.id, reason: 'start', goldDelta: 0, gemsDelta: 100, materials: { wood: 4, cloth: 2 }, clothing: { [START_LOOK.top]: 1, [START_LOOK.bottoms]: 1 } },
     ]);
   });
 });
@@ -87,12 +87,12 @@ describe('a new player from character creation (step 7b)', () => {
     const config = configForChoice(choice)!;
     const s = createNewPlayer(config, 5);
     expect(s.player.name).toBe('Ada Lovely 7');
-    expect(s.look).toEqual({ ...look, hairStyle: 'long', top: 'tunic', bottoms: 'trousers' }); // CH1: only drawn pieces
+    expect(s.look).toEqual(look); // EI-R2: the 3D game draws every piece (the CH1 2D tunic swap is gone)
     expect(s.rooms.find((r) => r.id === s.player.hotelRoomId)).toMatchObject({ shape: 'l_shape', level: 1, kind: 'hotel' });
     expect(s.rooms.find((r) => r.id === s.player.shopRoomId)).toMatchObject({ shape: 'square_shop', level: 1, kind: 'shop' }); // the tavern is always the one fixed shape
-    // EI-R1: the start clothes are real wardrobe copies (one each), given in the 'start' ledger entry.
-    expect(s.player.wardrobe).toEqual(Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])));
-    expect(s.ledger[0]).toMatchObject({ reason: 'start', clothing: Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1])) });
+    // EI-R1 + EI-R2: the picked top and bottoms are real wardrobe copies (one each), given in the 'start' ledger entry; the rest are at the tailor.
+    expect(s.player.wardrobe).toEqual({ vest: 1, skirt: 1 });
+    expect(s.ledger[0]).toMatchObject({ reason: 'start', clothing: { vest: 1, skirt: 1 } });
     expect(s.playerCreated).toBe(false); // the API sets it once the player is made
   });
 

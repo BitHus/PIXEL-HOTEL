@@ -32,6 +32,7 @@ import { createStick3d } from './stick3d.ts';
 import { secondFingerOnClaim } from './gestures.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
+import { type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
 
 /** The move settings: 'Move with' (null = auto) and CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE: the Settings row or ?controls=place). */
 export interface MoveModes3d {
@@ -152,7 +153,9 @@ export interface InputRouter3dHooks {
   forgive: TapForgive3d;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
-  pour: { claims(at: Screen): boolean; down(at: Screen): void; up(): void };
+  pour: { claims(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
+  /** COLD READER round 2: hands the pour a pass-through, so a quick tap on a clear target acts as a room tap (tavern/pourPass.ts). */
+  pourPass?: (fn: (at: Screen, waitedGuest: number | null) => boolean) => void;
   /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
   glass?: { on(): boolean; tap(at: Screen): boolean };
   /** F8 player card (online/playerCard3d.ts): a tap on another player in a live space opens the card. */
@@ -204,6 +207,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   };
   /** The normal room tap (set where attachInput is wired below); a quick stick tap in a room uses it too (AUDIT 2 DEC). */
   let roomTap: (at: Screen) => void = () => {};
+  /** COLD READER round 2: the next room tap uses the exact hit (no forgiveness), set by the pour's pass-through. */
+  let exactNext = false;
   const stick = createStick3d(h.canvas, h.ui, {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
     mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
@@ -286,7 +291,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     release: (at, tap) => {
       const rn = h.runOn();
       if (rn) return rn.release(at, tap);
-      if (owner === 'pour') h.pour.up();
+      if (owner === 'pour') h.pour.up(tap ? at : undefined);
       if (owner === 'paint') paint.release(at, tap);
       if (owner === 'build') build.release(at, tap);
       if (owner === 'blocks') blocks.release();
@@ -317,7 +322,7 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
       if (h.people?.tap(rayAt(at).ray)) return;
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
-      const exact = blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
+      const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
       const r = rayAt(exact ? at : forgive.aim(at));
       const ground = view.groundPoint(r);
       if (seatedNow() && tapsSelf(r)) return standUp();
@@ -375,6 +380,39 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (rn) rn.zoom(f);
       else rig.zoomEased(f, pinch);
     },
+  });
+  // COLD READER round 2 (tavern/pourPass.ts): while a pour waits, a quick tap on a clear target is a normal room tap. The target is the
+  // forgiving pick, except that a real hit on another piece wins over the tap stand (the pour makes the stand 'urgent', and the barrel
+  // stands right beside it); that piece is then used exactly.
+  h.pourPass?.((at, waitedGuest) => {
+    if (panels.open !== null || view.room.kind !== 'shop') return false;
+    const c = forgive.choose(at);
+    const hit = view.pick(rayAt(at));
+    let target: PourPassTarget = null;
+    let exact = false;
+    if (c === 'exact' && hit) target = { kind: 'item', typeId: hit.typeId };
+    else if (c && c !== 'exact') {
+      const ref = c.cand.ref;
+      if (ref.kind === 'guest') target = { kind: 'guest', id: ref.id };
+      else if (ref.item.typeId === 'tap_stand' && hit && hit.typeId !== 'tap_stand' && forgive.candidates().some((x) => x.ref.kind === 'item' && x.ref.item.uid === hit.uid)) {
+        target = { kind: 'item', typeId: hit.typeId };
+        exact = true;
+      } else target = { kind: 'item', typeId: ref.item.typeId };
+    }
+    let standPx: number | null = null;
+    for (const x of forgive.candidates()) {
+      if (x.ref.kind !== 'item' || x.ref.item.typeId !== 'tap_stand') continue;
+      const d = Math.hypot(at.x - (x.bounds.x + x.bounds.w / 2), at.y - (x.bounds.y + x.bounds.h / 2));
+      standPx = standPx === null ? d : Math.min(standPx, d);
+    }
+    if (!pourPasses(target, waitedGuest, standPx)) return false;
+    exactNext = exact;
+    try {
+      roomTap(at);
+    } finally {
+      exactNext = false;
+    }
+    return true;
   });
   return { stick, stickWalk };
 }

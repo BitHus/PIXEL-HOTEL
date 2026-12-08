@@ -92,8 +92,8 @@ describe('TP1 trophies: data', () => {
       claw: 16,
       splice_recipes: 45,
       splice_seeds: 49,
-      hats: 13,
-      wardrobe: 26,
+      hats: 14, // EI-R2: + the pointed hat
+      wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff
       landmarks: 7,
       lanterns: 5,
     });
@@ -275,7 +275,8 @@ function obtainable(id: string, path: readonly string[] = []): boolean {
 }
 function clothingObtainable(id: string): boolean {
   const c = CLOTHING.find((x) => x.id === id)!;
-  if (c.free || c.starter || (c.pack !== false && c.slot !== 'hat')) return true;
+  // EI-R2: every non-free piece without `pack: false` is a pack prize (the pointed hat too); tailor pieces are sold on the square.
+  if (c.free || c.starter || c.pack !== false || c.source === 'tailor') return true;
   if (sourceOf(id).includes('Splicing')) return true;
   const round2 = DUNGEON_ROUND === 2;
   return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || ((c.source === 'loot' || c.source === 'boss') && round2);

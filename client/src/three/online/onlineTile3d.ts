@@ -113,6 +113,8 @@ export interface Online3d {
   card: PlayerCard3d;
   /** L20: gifts (null without the visits hooks). */
   gifts: Gifts3d | null;
+  /** S3: live chat is usable now (the server has PB_CHAT and we are in a shared space); the chat bar shows while true. */
+  readonly chatOn: boolean;
   /** Every frame (frame loop ticks). */
   tick(now: number): void;
 }
@@ -344,7 +346,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const g = gate();
     if (g === 'signed_out' || g === 'guest') {
       goingOnline = true;
-      d.toast('Make an account or log in. Then choose a public name, and you meet other players in the square and the Grand Hotel');
+      d.toast('Make an account, then pick a name to meet other players');
       d.openAccount();
       return;
     }
@@ -506,6 +508,9 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     },
     get watching() {
       return watching;
+    },
+    get chatOn() {
+      return chat.on && socket.ready && joined !== null && store.space === joined;
     },
     tick,
     visit,

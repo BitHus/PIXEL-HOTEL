@@ -28,6 +28,8 @@ export const squareApi = {
       }
       case 'hats':
         return (await h.buyHat(id)) ? { gains: [], first: false } : null;
+      case 'clothes':
+        return (await h.buyClothes(id)) ? { gains: [], first: false } : null;
       case 'styles': {
         const [k, sid] = id.split(':') as [StyleKind, string];
         return (await h.buyStyle(k, sid ?? '')) ? { gains: [], first: false } : null;

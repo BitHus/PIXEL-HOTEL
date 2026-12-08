@@ -11,10 +11,17 @@ import type { Icon } from './icons.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Rank } from './types.ts';
 
-export type ClothingSlot = 'hair' | 'top' | 'bottoms' | 'hat' | 'outer';
+export type ClothingSlot = 'hair' | 'top' | 'bottoms' | 'hat' | 'outer' | 'back' | 'hand' | 'face' | 'shoes';
+
+/** EI-R2 (docs/PLAN-EVERYTHING-ITEM.md 5.3): the four slots added on 8 Dec. Each is an OPTIONAL look field (missing or '' = nothing worn),
+ *  so old saves fit without a migration. 'shoes' keeps the old colour field look.shoes; the shoe PIECE is look.shoesStyle. */
+export const NEW_SLOTS = ['back', 'hand', 'face', 'shoes'] as const;
+/** Slots that may be left empty (no underclothes, nothing drawn). */
+export const OPTIONAL_SLOTS = ['hat', 'outer', 'back', 'hand', 'face', 'shoes'] as const;
+export type OptionalSlot = (typeof OPTIONAL_SLOTS)[number];
 
 /** Where a hat comes from (step 9g-1); the unlock events grant it through the ledger (addClothing). */
-export type HatSource = 'catalog' | 'book' | 'fish' | 'loot' | 'splice' | 'boss' | 'sunken' | 'mine';
+export type HatSource = 'catalog' | 'book' | 'fish' | 'loot' | 'splice' | 'boss' | 'sunken' | 'mine' | 'tailor' | 'pack';
 
 export interface ClothingType {
   id: string;
@@ -36,6 +43,8 @@ export interface ClothingType {
   unlock?: string;
   /** Hats (U1/C17): which hair layers the hat covers. Missing = none. */
   hides?: 'none' | 'front' | 'all';
+  /** EI-R2: sold at the tailor (The Loose Thread on the castle square) for gems (tailorStall.ts tailorPrice); every copy is one more item. */
+  tailor?: boolean;
 }
 
 export const CLOTHING = clothingData as ClothingType[];
@@ -64,7 +73,7 @@ export function selectableClothing(slot: ClothingSlot, owned: readonly string[] 
 }
 
 /** The look's field for a clothing slot. */
-export const SLOT_FIELD = { hair: 'hairStyle', top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer' } as const;
+export const SLOT_FIELD = { hair: 'hairStyle', top: 'top', bottoms: 'bottoms', hat: 'hat', outer: 'outer', back: 'back', hand: 'hand', face: 'face', shoes: 'shoesStyle' } as const;
 
 /** The hats (step 9g-1), in data order. */
 export const HATS = CLOTHING.filter((c) => c.slot === 'hat');
@@ -87,7 +96,12 @@ export function hatWearable(id: string, owned: readonly string[]): boolean {
 export function lookAllowed(look: AvatarLook, owned: readonly string[] = STARTER_WARDROBE): boolean {
   const styleOk = (slot: ClothingSlot): boolean => ((slot === 'top' || slot === 'bottoms') && look[SLOT_FIELD[slot]] === UNDERCLOTHES) || selectableClothing(slot, owned).some((c) => c.id === look[SLOT_FIELD[slot]]);
   const hatOk = !look.hat || hatWearable(look.hat, owned);
-  const outerOk = !look.outer || selectableClothing('outer', owned).some((c) => c.id === look.outer);
+  // Optional slots (outer and the EI-R2 back / hand / face / shoes): empty, or an owned piece of that slot.
+  const optOk = (slot: Exclude<OptionalSlot, 'hat'>): boolean => {
+    const id = look[SLOT_FIELD[slot]];
+    return !id || selectableClothing(slot, owned).some((c) => c.id === id);
+  };
+  const outerOk = optOk('outer') && optOk('back') && optOk('hand') && optOk('face') && optOk('shoes');
   const colorOk = (list: readonly number[], v: number): boolean => list.includes(v);
   return (
     styleOk('hair') &&
@@ -101,6 +115,16 @@ export function lookAllowed(look: AvatarLook, owned: readonly string[] = STARTER
     colorOk(LOOK_COLORS.bottoms, look.legs) &&
     colorOk(LOOK_COLORS.shoes, look.shoes)
   );
+}
+
+/** A copy of the look without empty optional fields (hat, outer, back, hand, face, shoesStyle: '' or missing = nothing worn). */
+export function tidyLook(look: AvatarLook): AvatarLook {
+  const out: AvatarLook = { ...look };
+  for (const slot of OPTIONAL_SLOTS) {
+    const f = SLOT_FIELD[slot];
+    if (!out[f]) delete out[f];
+  }
+  return out;
 }
 
 /**

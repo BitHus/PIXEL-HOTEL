@@ -614,3 +614,8 @@ export const outerColors = (id: string): [PaletteName, PaletteName] => fixedColo
 Object.assign(HAIR, { pigtails: HAIR.braids!, bowl: HAIR.bob!, fluffy: HAIR.curly!, side_swept: HAIR.short! });
 Object.assign(TOPS, { smock: TOPS.tunic!, striped_shirt: TOPS.long_sleeve!, kirtle: TOPS.tunic!, doublet: TOPS.long_sleeve! });
 Object.assign(BOTTOMS, { patched: BOTTOMS.trousers!, striped_hose: BOTTOMS.trousers! });
+// EI-R2 pieces: the old Blender body (BLOCKY_CHARACTERS off) draws its nearest piece; it has no back / hand / face / shoes slot.
+Object.assign(TOPS, { poncho: TOPS.tunic! });
+Object.assign(BOTTOMS, { bell_skirt: BOTTOMS.skirt! });
+Object.assign(HATS, { pointed_hat: HATS.feather_cap! });
+Object.assign(OUTER, { long_scarf: OUTER.belt!, ruff: OUTER.tabard! });

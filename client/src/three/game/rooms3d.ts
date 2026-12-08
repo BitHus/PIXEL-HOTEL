@@ -110,7 +110,9 @@ export function setupRooms3d(h: Rooms3dHooks) {
     startPaint: () => void paint.start(),
     refresh: h.refresh,
   });
-  const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh() });
+  // L2e TOWN PARK: the park's south gate walks back onto the square (null while the park or the square is off).
+  const toTown = places.leavePark();
+  const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}) });
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
   return { places, paint, roomPanel, lake };

@@ -1,6 +1,6 @@
 // 3D: a game AvatarLook (palette indices, clothing ids) as the look of the 3D figure (pure): the UNCHANGED clothing ids per
 // slot plus 4-colour ramps (light, base, shade, deep) from shared/data/ramps.json, all Endesga 32 names.
-import { getClothing, PALETTE_NAMES, rampFor, UNDERCLOTHES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
+import { getClothing, PALETTE_NAMES, rampFor, UNDERCLOTHES, wornSet, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 
 export type Ramp4 = readonly [PaletteName, PaletteName, PaletteName, PaletteName];
 
@@ -20,6 +20,13 @@ export interface Look {
   shoes: Ramp4;
   hat?: string;
   outer?: string;
+  /** EI-R2 new slots (clothing ids): back, LEFT hand, face, a shoe piece (shoesStyle; `shoes` above stays the boot colour ramp). */
+  back?: string;
+  hand?: string;
+  face?: string;
+  shoesStyle?: string;
+  /** EI-R2: a whole outfit set is worn (clothingSets.ts wornSet): the looks-only extra in this colour. */
+  setColor?: PaletteName;
   /** A waist apron over the clothes (the waiter), unless an outer piece is worn. */
   apron?: boolean;
   held?: HeldId;
@@ -65,6 +72,12 @@ export function lookOf(look: AvatarLook, apron = false): Look {
   };
   if (look.hat) out.hat = look.hat;
   if (look.outer) out.outer = look.outer;
+  if (look.back) out.back = look.back;
+  if (look.hand) out.hand = look.hand;
+  if (look.face) out.face = look.face;
+  if (look.shoesStyle) out.shoesStyle = look.shoesStyle;
+  const set = wornSet(look);
+  if (set) out.setColor = set.color;
   return out;
 }
 
@@ -76,5 +89,5 @@ export function fixedColors(id: string, fallback: [PaletteName, PaletteName]): [
 
 /** A stable cache key of a look (identical looks share one baked geometry). */
 export function lookKey(l: Look): string {
-  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : ''].join('|');
+  return [l.skin.join('.'), l.hair.join('.'), l.hairStyle, l.top, l.topColor.join('.'), l.bottoms, l.legsColor.join('.'), l.shoes.join('.'), l.hat ?? '', l.outer ?? '', l.apron ? 'A' : '', l.back ?? '', l.hand ?? '', l.face ?? '', l.shoesStyle ?? '', l.setColor ?? ''].join('|');
 }

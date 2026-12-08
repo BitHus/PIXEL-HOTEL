@@ -12,6 +12,7 @@ import type { Facing3, Part } from './avatarParts.ts';
 export const HAT_IDS = [
   'straw_hat', 'wool_cap', 'cook_cap', 'feather_cap', 'tavern_keeper_hat', 'fisher_hat',
   'skull_cap', 'flower_crown', 'knight_helm', 'gold_crown', 'sunken_crown_hat', 'miner_lamp_cap', 'hood_coif',
+  'pointed_hat', // EI-R2 (frozen 2D team page: plain boxes)
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -77,6 +78,9 @@ function build(id: HatId, f: Facing3): Part[] {
     case 'miner_lamp_cap':
       return [[x0, -64, w, 7, c(9)], [x0 + 1, -65, w - 2, 2, c(10)], [x0 - 1, -58, w + 2, 2, c(1)],
         ...(back ? [] : side ? [[fr - 3, -65, 4, 4, c(22)] as Part, [fr, -64, 2, 2, c(11)] as Part] : [[cx - 2, -66, 5, 5, c(22)] as Part, [cx - 1, -65, 3, 3, c(11)] as Part])];
+    case 'pointed_hat':
+      // EI-R2: a wide brim and a tall point bent back, a gold band.
+      return [[x0 - 3, -58, w + 6, 2, c(23)], [x0 + 1, -63, w - 2, 5, c(23)], [x0 + 3, -68, w - 6, 5, c(23)], [cx - 1, -72, 3, 4, c(23)], [cx + 1, -74, 2, 2, c(23)], [x0 + 1, -61, w - 2, 1, c(10)]];
   }
 }
 

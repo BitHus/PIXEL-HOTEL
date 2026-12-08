@@ -130,7 +130,8 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     name.addEventListener('keydown', (e) => e.key === 'Enter' && next.click());
     const foot1 = el('div', 'cm3d-foot');
     foot1.append(next);
-    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body);
+    // EI-R2: the maker GIVES the top and legs you pick (real wardrobe items); the other start pieces wait at the tailor.
+    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', 'The top and legs you pick are yours to keep.'));
 
     // Step 2
     const step2 = el('div', 'cm3d-page');

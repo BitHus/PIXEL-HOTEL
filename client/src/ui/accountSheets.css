@@ -40,6 +40,9 @@
   margin: 8px 0 4px;
   font-family: var(--font);
 }
+/* LS2 (live smoke 8 Dec): the Account panel's name + password fields used Arial and stuck out past the panel edge (width 100% plus
+   padding without border-box); same box and font as the sheets. The password field's dark look is in lantern.css. */
+.account-panel .name-input,
 .account-sheet .name-input {
   display: block;
   box-sizing: border-box;

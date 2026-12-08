@@ -193,9 +193,12 @@ export function parseLook(v: unknown): AvatarLook | null {
   if (!colour(v.skin) || !colour(v.hair) || !colour(v.shirt) || !colour(v.legs) || !colour(v.shoes)) return null;
   if (!clothingOk(v.hairStyle, 'hair', false) || !clothingOk(v.top, 'top', false) || !clothingOk(v.bottoms, 'bottoms', false)) return null;
   if (!clothingOk(v.hat, 'hat', true) || !clothingOk(v.outer, 'outer', true)) return null;
+  // EI-R2: the new optional slots (an older client sends none of them).
+  if (!clothingOk(v.back, 'back', true) || !clothingOk(v.hand, 'hand', true) || !clothingOk(v.face, 'face', true) || !clothingOk(v.shoesStyle, 'shoes', true)) return null;
   const look: AvatarLook = { skin: v.skin, hair: v.hair, hairStyle: v.hairStyle as string, top: v.top as string, shirt: v.shirt, bottoms: v.bottoms as string, legs: v.legs, shoes: v.shoes };
   if (typeof v.hat === 'string' && v.hat !== '') look.hat = v.hat;
   if (typeof v.outer === 'string' && v.outer !== '') look.outer = v.outer;
+  for (const f of ['back', 'hand', 'face', 'shoesStyle'] as const) if (typeof v[f] === 'string' && v[f] !== '') look[f] = v[f] as string;
   return look;
 }
 

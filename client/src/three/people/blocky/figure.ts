@@ -15,6 +15,7 @@ import { BlockyBuilder } from './builder.ts';
 import { buildHands, buildHead } from './body.ts';
 import { BOTTOMS, buildShoes, buildWaistApron, OUTER, TOPS } from './clothes.ts';
 import { HATS } from './hats.ts';
+import { BACK, buildNewSlots, FACE, HAND, SHOES } from './slots.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { RefLru } from './refLru.ts';
 
@@ -38,6 +39,11 @@ export function blockyPartsMissing(L: Look): string[] {
   if (!BOTTOMS[L.bottoms]) out.push(`bottoms:${L.bottoms}`);
   if (L.hat && !HATS[L.hat]) out.push(`hat:${L.hat}`);
   if (L.outer && !OUTER[L.outer]) out.push(`outer:${L.outer}`);
+  // EI-R2 new slots.
+  if (L.back && !BACK[L.back]) out.push(`back:${L.back}`);
+  if (L.hand && !HAND[L.hand]) out.push(`hand:${L.hand}`);
+  if (L.face && !FACE[L.face]) out.push(`face:${L.face}`);
+  if (L.shoesStyle && !SHOES[L.shoesStyle]) out.push(`shoes:${L.shoesStyle}`);
   return out;
 }
 
@@ -47,7 +53,10 @@ export const FLOOR_ROBES: ReadonlySet<string> = new Set(['ember_robe']);
 export function buildBlocky(f: BlockyBuilder, L: Look): void {
   buildHead(f, L);
   buildHands(f, L);
-  buildShoes(f, L);
+  // EI-R2: a shoe piece replaces the plain coloured boots.
+  const shoe = L.shoesStyle ? SHOES[L.shoesStyle] : undefined;
+  if (shoe && L.shoesStyle) shoe(f, ...fixedColors(L.shoesStyle, ['walnut', 'tan']));
+  else buildShoes(f, L);
   // Bottoms before tops (a waist apron clears the widest hem of both); the top draws torso and sleeves.
   // EI-A1: a floor-length robe hides whatever bottoms are worn: plain legs under it (no hidden kilt or bell costs triangles).
   (FLOOR_ROBES.has(L.top) ? BOTTOMS.trousers : BOTTOMS[L.bottoms])?.(f, L);
@@ -63,6 +72,8 @@ export function buildBlocky(f: BlockyBuilder, L: Look): void {
     const [a, b] = fixedColors(L.outer, ['walnut', 'gold']);
     OUTER[L.outer]!(f, a, b);
   } else if (L.apron) buildWaistApron(f);
+  // EI-R2: back, hand and face pieces and the set extra (people/blocky/slots.ts).
+  buildNewSlots(f, L, (id) => fixedColors(id, ['walnut', 'gold']));
 }
 
 const NO_HAIR: Look['hair'] = ['ink', 'ink', 'ink', 'ink'];

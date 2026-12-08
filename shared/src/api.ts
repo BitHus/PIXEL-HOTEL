@@ -703,6 +703,8 @@ export interface GameAPI extends RealmGameAPI {
   openPack(packId: string): Promise<PackOpenResult | null>;
   /** Buys a catalog hat for gold (step 9g-1, baseValue * 3) and unlocks it. Null = not sold, already owned or not enough gold. */
   buyHat(hatId: string): Promise<boolean>;
+  /** EI-R2 THE TAILOR: buys ONE more copy of a tailor piece for gems (tailorStall.ts tailorPrice). False = not sold there or too few gems. */
+  buyClothes(id: string): Promise<boolean>;
   /**
    * Plays an emote (step 9g-1): { kind, untilMs } (the game clock). Transient, never saved. Null = unknown kind or the avatar is not standing still.
    * Walking or sitting ends it: `currentEmote()` then gives null.

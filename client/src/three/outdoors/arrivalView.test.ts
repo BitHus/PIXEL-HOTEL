@@ -90,3 +90,20 @@ describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening 
     expect(arrivalKeepsZoom({ ...room, id: 1 })).toBe(false);
   });
 });
+
+describe('L2e side-road arrival on the square', () => {
+  it('back from the park (west road) frames the road into town with you, not the far fountain', async () => {
+    const { parkTownArrival } = await import('@pixel-hotel/shared');
+    const { sideRoadAhead } = await import('./arrivalView.ts');
+    const room = squareRoom();
+    const at = parkTownArrival()!;
+    const ahead = sideRoadAhead(at)!;
+    expect(ahead.x).toBeGreaterThan(at.x / U);
+    const pts = arrivalPoints(room, at)!;
+    const xs = pts.map((p) => p.x);
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(12);
+    // The usual arrivals (arch spots, the hotel door) keep the fountain frame.
+    expect(sideRoadAhead(squareArrival())).toBeNull();
+    for (const p of squareArrivalSpots()) expect(sideRoadAhead(p)).toBeNull();
+  });
+});

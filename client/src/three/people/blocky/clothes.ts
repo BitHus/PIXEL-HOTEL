@@ -633,3 +633,45 @@ export function buildWaistApron(f: F): void {
   f.box('hips', P.torsoW * 0.76, h, 0.026, 'cream', 0, 0.03 - h / 2, z, { r: 0.012, flat: true, rx });
   f.box('hips', 0.13, Math.min(0.07, h * 0.4), 0.014, 'sand', 0.07, 0.03 - h * 0.45, z + 0.019, { s: 0, rx });
 }
+
+// ---------- EI-R2 new pieces: simple honest models (EI-A2 polishes them) ----------
+// Every piece leaves the plain doll outline somewhere (plan 5.2 outline rule): the poncho over the arms, the bell skirt's hem,
+// the scarf tail, the ruff wider than the head. Commons take the player's colour; the rare ruff has fixed colours + a sheen trim.
+Object.assign(TOPS, {
+  poncho: (f: F, L: Look) => {
+    const T = L.topColor;
+    const P = f.P;
+    torso(f, T[1]);
+    sleeves(f, T[2], T[1]);
+    // A square cone over the shoulders and arms (wider than the arms), a dark fringe band and a neck hole.
+    f.span('chest', P.torsoW + 0.34, P.torsoH * 0.18, P.torsoH + 0.02, P.torsoD + 0.15, T[1], 0, 0, { r: 0.08, top: 0.08, bot: 0.02, s: 1, taperTop: 0.5 });
+    f.span('chest', P.torsoW + 0.36, P.torsoH * 0.18 - 0.012, P.torsoH * 0.18 + 0.035, P.torsoD + 0.17, T[3], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
+    for (const x of [-0.12, 0, 0.12]) dot(f, T[0], 0.045, x, P.torsoH * 0.5, 0.07);
+  },
+} satisfies Record<string, Part>);
+
+Object.assign(BOTTOMS, {
+  bell_skirt: (f: F, L: Look) => {
+    const B = L.legsColor;
+    legs(f, L.skin[1], L.skin[1], -0.035);
+    // A wide bell to just above the shoes, two bands near the hem.
+    hem(f, B[1], 0.8, 1.75, B[3]);
+    f.span('skirt', (f.P.torsoW - 0.012) * 1.55, -(f.P.hipY + 0.02) * 0.55, -(f.P.hipY + 0.02) * 0.5, (f.P.torsoD - 0.006) * 1.55, B[0], 0, 0, { r: 0.1, top: 0.01, bot: 0.01, s: 1 });
+  },
+} satisfies Record<string, Part>);
+
+Object.assign(OUTER, {
+  long_scarf: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    // A thick roll round the neck and a long tail hanging down the front, swaying with the cape bone's walk lift.
+    f.span('chest', P.torsoW * P.taper + 0.07, P.torsoH - 0.07, P.torsoH + 0.02, P.torsoD * P.taper + 0.08, a, 0, 0, { r: 0.045, s: 1 });
+    f.box('chest', 0.1, P.torsoH + 0.1, 0.035, a, 0.09, P.torsoH * 0.42 - 0.05, frontZ(f, P.torsoH * 0.5) + 0.03, { r: 0.02, s: 1, rz: 0.06 });
+    for (const y of [0.05, 0.13]) f.box('chest', 0.104, 0.03, 0.04, b, 0.09, P.torsoH * 0.42 - 0.05 - (P.torsoH + 0.1) / 2 + y, frontZ(f, 0) + 0.03, { s: 0, rz: 0.06 });
+  },
+  ruff: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    // A white pleated disc wider than the head under the chin (rare: the outline rule) on a deeper ribbon layer with a sheen.
+    f.span('chest', P.headW + 0.16, P.torsoH - 0.085, P.torsoH - 0.035, P.headD + 0.14, b, 0, 0, { r: 0.2, top: 0.01, bot: 0.02, s: 1, kind: 'sheen' });
+    f.span('chest', P.headW + 0.1, P.torsoH - 0.045, P.torsoH + 0.02, P.headD + 0.08, a, 0, 0, { r: 0.2, top: 0.03, bot: 0.02, s: 2 });
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

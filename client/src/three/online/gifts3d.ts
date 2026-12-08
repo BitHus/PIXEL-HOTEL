@@ -5,11 +5,28 @@
 // each gift Open (server claim -> GameAPI.giftReceive, once per id -> ack) or Refuse (back to the giver); a switch 'Gifts from others'.
 // An opened gift that was not acknowledged yet (a crash, a lost answer) is finished by itself at the next look. No free text anywhere.
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes gf3d-* (gifts3d.css); a gift line carries data-rank.
+import './onlineCards3d.css';
 import './gifts3d.css';
 import { giftErrorText, giftFacts, newGiftKey, type GameAPI, type GiftItem, type GiftView } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
+import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { iconBox } from '../../ui/panelShell.ts';
 import { GIFT_POLL_MS, GIFT_RETRY_MS, giftLine, giftName, giftTileLabel, newGiftIds, sendOutcome } from './giftsModel.ts';
+
+/** ONLINE POLISH 8 Dec: the thing's real bag icon in a rank-framed slot (the same picture as the bag), or a plain slot for an unknown id. */
+function giftIcon(item: GiftItem, cls = ''): HTMLElement {
+  const rank = giftFacts(item)?.rank ?? 'common';
+  let url = '';
+  try {
+    url = item.kind === 'material' ? materialIconUrl(item.id, rank) : furnitureIconUrl(item.typeId, rank);
+  } catch {
+    url = '';
+  }
+  const box = url ? iconBox(url, `gf3d-icon rank-${rank} ${cls}`) : el('div', `slot gf3d-icon rank-${rank} ${cls}`);
+  box.setAttribute('aria-hidden', 'true');
+  return box;
+}
 
 export interface Gifts3dDeps {
   ui: HTMLElement;
@@ -77,9 +94,13 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     panel = p;
     return p;
   }
+  /** One gift line: the icon slot + the text (the text keeps its own span so e2e reads it whole). */
   const line = (item: GiftItem, text: string): HTMLElement => {
-    const row = el('div', 'gf3d-line', text);
+    const row = el('div', 'gf3d-item');
     row.dataset.rank = giftFacts(item)?.rank ?? 'common';
+    const t = el('div', 'gf3d-line', text);
+    t.dataset.rank = row.dataset.rank;
+    row.append(giftIcon(item), t);
     return row;
   };
 
@@ -110,8 +131,13 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     if (items.length === 0) p.append(el('div', 'gf3d-note', 'Nothing in your bag can be a gift yet (common things only).'));
     const list = el('div', 'gf3d-list');
     for (const item of items) {
-      const b = textButton(giftName(item), () => confirm(name, item), 'gf3d-pick');
+      // A tile: the bag icon in its rank frame over the name (the accessible name stays the thing's name).
+      const b = el('button', 'btn gf3d-pick');
+      b.type = 'button';
+      b.addEventListener('click', () => confirm(name, item));
       b.dataset.rank = giftFacts(item)?.rank ?? 'common';
+      b.setAttribute('aria-label', giftName(item));
+      b.append(giftIcon(item), el('span', 'gf3d-pick-name', giftName(item)));
       list.append(b);
     }
     p.append(list);
@@ -133,7 +159,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
         } finally {
           busy = false;
         }
-      }, 'gf3d-send'),
+      }, 'gf3d-send oc-primary'),
       textButton('Cancel', () => close(), 'gf3d-cancel'),
     );
     p.append(acts);
@@ -193,7 +219,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
           } finally {
             busy = false;
           }
-        }, 'gf3d-open'),
+        }, 'gf3d-open oc-primary'),
       );
       if (!g.returned) {
         acts.append(

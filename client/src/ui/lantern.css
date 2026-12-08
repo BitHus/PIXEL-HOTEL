@@ -490,6 +490,7 @@
 
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel .catalog-search-input,
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel input[type='text'],
+:is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel input[type='password'],
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel input[type='search'],
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel input:not([type]),
 :is(.panel-frame, .confirm-panel, .paint-bar, .emote-menu, .charmaker-panel, .newgame-frame, .run-drawer, .fish-bar).ui-panel select,

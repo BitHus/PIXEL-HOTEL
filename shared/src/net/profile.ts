@@ -6,7 +6,7 @@
 
 import type { AvatarLook } from '../avatar.ts';
 import { bookTotal } from '../book.ts';
-import { getClothing } from '../clothing.ts';
+import { getClothing, SLOT_FIELD } from '../clothing.ts';
 import { FISH_TYPES } from '../fish.ts';
 import type { GameState } from '../gameState.ts';
 import { rankInfo, renownRankOf, RENOWN_NO_RANK_NAME, RENOWN_RANKS } from '../renown.ts';
@@ -40,7 +40,7 @@ export interface PublicProfile {
 
 /** One worn piece for the card: slot, id, name and rank (from clothing.json, never from the save). Hair draws nothing in 3D: left out. */
 export interface WornPiece {
-  slot: 'hat' | 'outer' | 'top' | 'bottoms';
+  slot: 'hat' | 'outer' | 'top' | 'bottoms' | 'back' | 'hand' | 'face' | 'shoes';
   id: string;
   name: string;
   rank: Rank;
@@ -48,8 +48,8 @@ export interface WornPiece {
 
 export function wornPieces(look: AvatarLook): WornPiece[] {
   const out: WornPiece[] = [];
-  for (const slot of ['hat', 'outer', 'top', 'bottoms'] as const) {
-    const id = look[slot];
+  for (const slot of ['hat', 'back', 'outer', 'top', 'bottoms', 'hand', 'face', 'shoes'] as const) {
+    const id = look[SLOT_FIELD[slot]];
     const c = id ? getClothing(id) : undefined;
     if (c && c.slot === slot) out.push({ slot, id: c.id, name: c.name, rank: c.rank });
   }

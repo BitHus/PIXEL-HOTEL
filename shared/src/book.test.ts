@@ -30,7 +30,8 @@ describe('the seen list (Player.seen, step 9e)', () => {
   it('a new player has seen what they start with', () => {
     const s = fresh();
     // EI-R1: the start clothes are real copies, given through the ledger, so they are in the Book too (no clothes tab: no reward moves).
-    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bar_stool', 'brewing_barrel', 'chair', 'cloth', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', ...STARTER_WARDROBE].sort());
+    // EI-R2: only the picked top and bottoms (the default look's).
+    expect(Object.keys(s.player.seen).sort()).toEqual(['bar', 'bar_stool', 'brewing_barrel', 'chair', 'cloth', 'register', 'serving_hatch', 'stove', 'table', 'tap_stand', 'wood', s.look.top, s.look.bottoms].sort());
     expect(s.player.seen.wood).toEqual({ count: 4, firstSeenAt: 1000 });
     expect(s.player.seen.bar).toEqual({ count: 6, firstSeenAt: 1000 }); // MODULAR BAR: six bar pieces
     expect(s.player.bookRewards).toEqual([]);

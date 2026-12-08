@@ -362,8 +362,10 @@ async function start(): Promise<void> {
       else panels.show('travel');
     },
   });
-  // The emote wheel and the chat drawer (core/chatWire3d.ts).
+  // The emote wheel and the chat drawer (core/chatWire3d.ts). chatLive is bound once online exists (S3 live chat shows the bar).
+  const chatLive = { on: (): boolean => false };
   const { emotes, chat } = setupChatEmotes3d(chatBus, {
+    chatLive: () => chatLive.on(),
     ui, panels, me, toast,
     column: ui.querySelector<HTMLElement>('.hud3d-col'),
     night: () => tavern.store.view.night !== null,
@@ -380,6 +382,7 @@ async function start(): Promise<void> {
     wave: () => emotes.play('wave'),
     visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
   });
+  if (online) chatLive.on = () => online.chatOn;
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
@@ -404,6 +407,7 @@ async function start(): Promise<void> {
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
+    pourPass: (fn) => tavern.pour.setPassTap(fn),
     ...(glass ? { glass } : {}),
     ...(online ? { people: online.card } : {}),
     hint: stickHint,
@@ -419,7 +423,7 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now)],
+    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled()],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

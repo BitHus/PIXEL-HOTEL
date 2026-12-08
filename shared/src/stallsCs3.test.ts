@@ -25,7 +25,8 @@ describe('CS3 stalls: what each sells', () => {
     expect(stallGoods('hoop_stave').every((g) => g.kind === 'furniture')).toBe(true);
     for (const id of ['bar', 'tap_stand', 'brewing_barrel', 'stove', 'prep_table']) expect(stallOfItem('furniture', id)).toBe('hoop_stave');
     expect(new Set(stallGoods('chip_chisel').map((g) => g.kind))).toEqual(new Set(['blocks', 'styles']));
-    expect(stallGoods('loose_thread').every((g) => g.kind === 'hats')).toBe(true);
+    // EI-R2: the weaver is the tailor too: hats + clothes (tailorStall.ts).
+    expect(new Set(stallGoods('loose_thread').map((g) => g.kind))).toEqual(new Set(['hats', 'clothes']));
     expect(stallGoods('square_anvil').map((g) => g.id)).toEqual(['health_potion']);
     expect(stallGoods('parcel_counter').every((g) => g.kind === 'packs')).toBe(true);
     expect(STALLS.find((s) => s.id === 'square_anvil')!.opens).toBe('forge');

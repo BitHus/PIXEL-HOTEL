@@ -11,7 +11,7 @@ import { createBaitTray } from './baitRowTray3d.ts';
 import * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, bobberState, CHOP_REACH_PX, FISH_TICK_MS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
-  isPaletteName, nearestPondCast, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
+  isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type Rank, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
@@ -59,6 +59,8 @@ export interface Lake3dHooks {
   popups: GainPopups;
   /** The bag and the Book changed. */
   afterChange(): void;
+  /** L2e TOWN PARK: stepping onto the park's south gate (the door cells) walks back onto the castle square. Absent = no gate (park off). */
+  toTown?(): void;
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
@@ -524,6 +526,10 @@ export function setupLake3d(h: Lake3dHooks) {
     });
   };
 
+  /** L2e: the lakeside room as entered (the gate's cells) and the gate's arming. */
+  let parkRoom: Room | null = null;
+  let gateArmed = false;
+
   const place: Place3d & {
     press(s: Screen, ray: THREE.Raycaster, ground: Point | null): boolean;
     move(s: Screen, ray: THREE.Raycaster, ground: Point | null): void;
@@ -600,6 +606,8 @@ export function setupLake3d(h: Lake3dHooks) {
     async enter(room: Room) {
       if (room.kind !== 'lakeside') return;
       active = true;
+      parkRoom = room;
+      gateArmed = false;
       arrivedAt = null;
       stirred = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
@@ -655,6 +663,11 @@ export function setupLake3d(h: Lake3dHooks) {
       }
       // Tapping elsewhere while the line waits to be cast: the walk is cancelled.
       if (casting) stopFishing();
+      // L2e: a tap on the gate while standing on it (arrived there with the line in) goes back to the square.
+      if (ground && h.toTown && parkRoom && onParkGate(parkRoom, ground) && onParkGate(parkRoom, me.pos) && !me.c.walking) {
+        h.toTown();
+        return true;
+      }
       return false;
     },
     update(dt, t) {
@@ -662,6 +675,14 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active) return;
       const dtMs = dt * 1000;
       hold.tick();
+      // L2e TOWN PARK: the south gate, armed once the avatar stood off it (arriving next to it never sends you away).
+      if (h.toTown && parkRoom) {
+        const onGate = onParkGate(parkRoom, me.pos);
+        if (onGate && gateArmed && session === null && !casting) {
+          gateArmed = false;
+          h.toTown();
+        } else if (!onGate) gateArmed = true;
+      }
       checkTray(performance.now());
       if (axeUntil > 0 && performance.now() > axeUntil && !session && !casting) {
         axeUntil = 0;

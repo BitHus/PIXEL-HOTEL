@@ -24,9 +24,9 @@ export function pieceRarity(id: string | undefined): ClothRarity {
   return rank ? CLOTH_RARITY[rank] : 'none';
 }
 /** The strongest effect word a look wears. */
-export function lookRarity(L: Pick<Look, 'top' | 'bottoms' | 'hat' | 'outer'>): ClothRarity {
+export function lookRarity(L: Pick<Look, 'top' | 'bottoms' | 'hat' | 'outer'> & Partial<Pick<Look, 'back' | 'hand' | 'face' | 'shoesStyle'>>): ClothRarity {
   let best = 0;
-  for (const id of [L.top, L.bottoms, L.hat, L.outer]) best = Math.max(best, ORDER.indexOf(pieceRarity(id)));
+  for (const id of [L.top, L.bottoms, L.hat, L.outer, L.back, L.hand, L.face, L.shoesStyle]) best = Math.max(best, ORDER.indexOf(pieceRarity(id)));
   return ORDER[best]!;
 }
 

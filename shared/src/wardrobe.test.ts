@@ -134,7 +134,8 @@ describe('EI-R1 migration 54 -> 55 loses nothing', () => {
   });
 
   it('a migrated save that later traded a start piece away does not get it back on a second run', () => {
-    const s = createNewPlayer(undefined, 1);
+    // EI-R2: a new player holds only the picked pieces, so give the t-shirt first, then trade it away.
+    const s = applyChange(createNewPlayer(undefined, 1), { reason: 'debug', addClothing: ['t_shirt'] }, 1)!;
     const gone = applyChange(s, { reason: 'debug', removeClothing: { t_shirt: 1 } }, 2)!;
     expect(migrateWardrobe(gone.player as unknown as Record<string, unknown>, gone.look)).toEqual(gone.player);
   });
@@ -157,10 +158,11 @@ describe('EI-R1 pack pools and odds (owner L19 Q6)', () => {
 
   it('what the card lists is exactly what can come', () => {
     const rare = packOdds(getPack('rare_clothes')!);
-    expect(rare.find((r) => r.rank === 'legendary')!.items.map((i) => i.id)).toEqual(['ember_robe']);
-    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['moonweave', 'wayfarer_cloak']);
+    // EI-R2: the new pack pieces (moth wings, orb staff; poncho, bell skirt, bedroll pack, scarf; ruff, lantern, cape, pointed hat).
+    expect(rare.find((r) => r.rank === 'legendary')!.items.map((i) => i.id).sort()).toEqual(['ember_robe', 'moth_wings']);
+    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['moonweave', 'orb_staff', 'wayfarer_cloak']);
     const common = packOdds(getPack('common_clothes')!);
-    expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'hoodie', 'overalls']);
-    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'jerkin', 'kilt']);
+    expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'bedroll_pack', 'bell_skirt', 'hoodie', 'long_scarf', 'overalls', 'poncho']);
+    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'hand_lantern', 'jerkin', 'kilt', 'pointed_hat', 'ruff', 'short_cape']);
   });
 });

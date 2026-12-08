@@ -10,15 +10,17 @@ import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { clothingCount, ownedClothing } from './wardrobe.ts';
 
-const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine'];
+const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'pack'];
+/** EI-R2: the ONE hat that is a pack prize (the Rare Clothes pack; plan 5.7). */
+const PACK_HATS = ['pointed_hat'];
 
 describe('hat data', () => {
-  it('has 13 unique hats with a rank, a source and an unlock hint, none free, none in packs', () => {
-    expect(HATS.length).toBe(13);
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(13);
+  it('has 14 unique hats with a rank, a source and an unlock hint, none free, only the pointed hat in packs', () => {
+    expect(HATS.length).toBe(14);
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(14);
     for (const h of HATS) {
       expect(h.free).toBe(false);
-      expect(h.pack).toBe(false);
+      expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));
       expect(RANKS).toContain(h.rank);
       expect(HAT_SOURCES).toContain(h.source);
       expect(h.unlock && h.unlock.length > 0).toBe(true);
@@ -26,14 +28,15 @@ describe('hat data', () => {
     }
     expect(SLOT_FIELD.hat).toBe('hat');
   });
-  it('keeps hats out of the clothes pack pools', () => {
+  it('keeps hats out of the clothes pack pools (EI-R2: but the pointed hat)', () => {
     const ids = packPool('clothing').map((i) => i.id);
-    for (const h of HATS) expect(ids).not.toContain(h.id);
-    for (const o of CLOTHING.filter((c) => c.slot === 'outer')) expect(ids).not.toContain(o.id);
-    // EI-R1: hair and the tunic left the packs too (`pack: false`).
-    expect(ids.length).toBe(CLOTHING.filter((c) => !c.free && c.slot !== 'hat' && c.slot !== 'outer' && c.slot !== 'hair' && c.id !== 'tunic').length);
+    for (const h of HATS) expect(ids.includes(h.id)).toBe(PACK_HATS.includes(h.id));
+    // The splice outer pieces stay out; EI-R2 adds the scarf and the ruff as pack outers.
+    for (const o of CLOTHING.filter((c) => c.slot === 'outer' && c.source === 'splice')) expect(ids).not.toContain(o.id);
+    // EI-R1: hair and the tunic left the packs too (`pack: false`); EI-R2: tailor pieces are not pack prizes.
+    expect(ids.length).toBe(CLOTHING.filter((c) => !c.free && c.pack !== false && c.slot !== 'hair' && c.id !== 'tunic').length);
     for (const p of PACK_TYPES.filter((x) => x.pool === 'clothing')) {
-      for (const row of packOdds(p)) for (const it of row.items) expect(HATS.some((h) => h.id === it.id)).toBe(false);
+      for (const row of packOdds(p)) for (const it of row.items) expect(HATS.some((h) => h.id === it.id && !PACK_HATS.includes(h.id))).toBe(false);
     }
   });
   it('catalog hats cost baseValue * 3, others are not sold', () => {

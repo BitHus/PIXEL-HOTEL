@@ -228,3 +228,13 @@ export const HATS: Record<string, HatDef> = {
     f.ball('head', 0.036, b, 0, y + 0.02, hd + g + 0.012, 1, 1.15, 0.6, 2, { kind: 'glow' });
   } },
 };
+
+// EI-R2 (simple honest model, EI-A2 polishes): the pointed hat, rare: a wide brim and a tall cone that bends back (it leaves the
+// doll outline above the head), a gold band with a sheen.
+HATS.pointed_hat = { hides: 'front', fallback: ['dusk', 'gold'], build: (f, a, b) => {
+  const y = seat(f) + 0.03;
+  brim(f, a, 0.13);
+  slab(f, a, -0.08, y, y + 0.14, { top: 0.03, taperTop: 0.7 }, -0.015);
+  f.spike('head', 0.36, 0.42, 0.34, a, 0, y + 0.12, -0.03, { rx: -0.32 });
+  slab(f, b, -0.075, y + 0.02, y + 0.07, { taperTop: 0.96, kind: 'sheen' }, -0.015);
+} };

@@ -145,7 +145,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - Forge: 3 ore -> 1 bar for a fee; bars make swords (copper 5-7, iron 7-9, mithril 9-12), armor (-1 / -2 / -3 damage), steel pickaxe, steel axe, fishing rods (forge.json); each piece replaces the one before. (full: docs/BRIEF.md MOVED-FORGE)
 
 10d. LAKESIDE
-- Lakeside (kind 'lakeside', one level, not buildable): organic pond (LAKE_LEVELS), 5-cell pier, 8 trees; woodcutting 5 hits, 400 ms cooldown, 2-3 wood, regrows in 5 min real time. (full: docs/BRIEF.md MOVED-LAKE)
+- Lakeside (kind 'lakeside', one level, not buildable): organic pond (LAKE_LEVELS), 5-cell pier, 8 trees; woodcutting 5 hits, 400 ms cooldown, 2-3 wood, regrows in 5 min real time. TOWN PARK (L2e slice 1, TOWN_PARK_ENABLED OFF, try ?park=1): the lakeside IS the park, same room/rules/save; reached on foot by the castle square's WEST ROAD (open once staged step 'lake' is open), its south gate walks back (shared/src/townPark.ts). (full: docs/BRIEF.md MOVED-LAKE)
 - Fishing: tap the water, walk to the nearest cast spot BY PATH, cast, tap while the bobber is UNDER the water (a tap before the dip = 'early'), then THE REEL (hold to push the catch box right); one pure step function (50 ms ticks, shared/src/fishing.ts), catches in fish.json, Player.fishRecords is display only. (full: docs/BRIEF.md MOVED-FISHING)
 
 11. NETWORK (step 10 onward)

@@ -2,7 +2,7 @@
 // Every hair, top, bottoms, hat, outer and role, plus the poses, seen with the game camera (orthographic 2:1 iso, yaw 45, 30 down).
 // ?turn=0..3 ?zoom=N ?night=1 ?rows=hair,top,bottoms,hat,outer,role,pose,dolls,scene ?guest=N (base look) ?yaw=deg ?pitch=deg
 import * as THREE from 'three';
-import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES, type PaletteName } from '@pixel-hotel/shared';
+import { CLOTHING, getFurnitureType, guestLook, PALETTE_NAMES, type AvatarLook, type PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { Character, type Gesture, type Look } from '../character.ts';
 import { lookOf, ramp4 } from './look3d.ts';
@@ -193,7 +193,9 @@ if (rowsWanted.includes('audit')) {
 }
 // EI-A1 RARITY LADDER: ?rows=ei = the 7 pack pieces after a plain doll, each front + back (label = id and rank);
 // &sil=1 = black shapes on a light ground (the outline test), labels hidden.
-if (rowsWanted.includes('ei')) {
+// EI-R2: ?rows=r2 = the same layout for the 14 new pieces (back / hand / face / shoes + poncho, bell skirt, scarf, ruff, pointed hat)
+// and two full outfit sets (the set extra sparkles at the feet).
+if (rowsWanted.includes('ei') || rowsWanted.includes('r2')) {
   const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
   const doll: Look = lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi('forest'), legs: pi('dusk'), shoes: pi('walnut'), hairStyle: 'short', top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined });
   const ic = (id: string) => ramp4((CLOTHING.find((k) => k.id === id)?.icon?.colors?.[0] ?? 'forest') as PaletteName);
@@ -207,6 +209,18 @@ if (rowsWanted.includes('ei')) {
     ['moonweave', { ...doll, top: 'long_sleeve', topColor: ramp4('cream'), bottoms: 'moonweave', legsColor: ic('moonweave') }],
     ['ember_robe', { ...doll, top: 'ember_robe', topColor: ic('ember_robe') }],
   ];
+  if (rowsWanted.includes('r2')) {
+    pieces.length = 1;
+    for (const id of ['bedroll_pack', 'short_cape', 'moth_wings', 'tankard', 'hand_lantern', 'orb_staff', 'spectacles', 'clogs', 'pointed_shoes']) {
+      const slot = CLOTHING.find((k) => k.id === id)!.slot;
+      pieces.push([id, { ...doll, [slot === 'shoes' ? 'shoesStyle' : slot]: id } as Look]);
+    }
+    pieces.push(['poncho', { ...doll, top: 'poncho', topColor: ic('poncho') }], ['bell_skirt', { ...doll, bottoms: 'bell_skirt', legsColor: ic('bell_skirt') }]);
+    pieces.push(['long_scarf', { ...doll, outer: 'long_scarf' }], ['ruff', { ...doll, outer: 'ruff' }], ['pointed_hat', { ...doll, hat: 'pointed_hat' }]);
+    const setLook = (ids: Partial<AvatarLook>): Look => lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi('forest'), legs: pi('dusk'), shoes: pi('walnut'), hairStyle: 'short', top: 't_shirt', bottoms: 'trousers', ...ids });
+    pieces.push(['hedge_witch set', setLook({ hat: 'pointed_hat', bottoms: 'moonweave', hand: 'orb_staff', back: 'moth_wings' })]);
+    pieces.push(['brewmaster set', setLook({ hat: 'tavern_keeper_hat', top: 'apron', hand: 'tankard', shoesStyle: 'clogs' })]);
+  }
   // Laid out along the camera's right vector, so the row is straight on screen; front = a 3/4 turn as in play, back = behind.
   const camYaw = (Number(params.get('yaw') ?? 45) * Math.PI) / 180;
   const backs = params.get('back') !== '0';

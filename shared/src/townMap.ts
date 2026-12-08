@@ -3,6 +3,7 @@
 // (each with the point a tap walks to) and the four exits. Data lives in shared/data/stalls.json (square.town). Pure: no time, no rng.
 import { CARNIVAL_EXIT_TO, townExitCells } from './carnivalGrounds.ts';
 import { BUILD_CELL, CARNIVAL_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
+import { PARK_EXIT_TO } from './townPark.ts';
 import {
   buildingCols, buildingRows, getStall, isCanalWater, lineCells, onBridge, SQUARE_BOARD_CELL, squareArchRect, squareHotelDoorRect, squareScene, squareTavernDoorRect, STALL_D, STALL_W,
   STALLS, stallFront, stallOpen, TOWN, type StallId, type TownCanal, type TownDistrict, type TownExit, type TownGround, type TownStreet,
@@ -155,7 +156,7 @@ export function townPin(id: string): TownPin | null {
 }
 
 /** Everything the TOWN MAP panel draws, in cells. `carnival` as in townExits (the carnival's road shows open only while it is on). */
-export function townMap(carnival: boolean = CARNIVAL_ENABLED): TownMapView {
+export function townMap(carnival: boolean = CARNIVAL_ENABLED, park = false): TownMapView {
   const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: STALL_W, h: STALL_D } }));
   const looks = townFacades();
   const buildings = TOWN.buildings.map((b, i) => ({
@@ -166,7 +167,7 @@ export function townMap(carnival: boolean = CARNIVAL_ENABLED): TownMapView {
   return {
     w: SQUARE_W, h: SQUARE_H, streets: TOWN.streets.map((x) => ({ ...x, pts: x.pts.map((q) => [q[0], q[1]] as [number, number]) })), districts: TOWN.districts.map((d) => ({ ...d, rects: d.rects.map((x) => ({ ...x })) })),
     canal: TOWN.canal ? { ...TOWN.canal, pts: TOWN.canal.pts.map((q) => [q[0], q[1]] as [number, number]), bridges: TOWN.canal.bridges.map((x) => ({ ...x })) } : null,
-    plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, props, pins: townPins(), exits: townExits(TOWN.exits, carnival),
+    plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, props, pins: townPins(), exits: townExits(TOWN.exits, carnival, park),
   };
 }
 
@@ -193,8 +194,10 @@ export const isCarnivalExit = (e: Pick<TownExitView, 'to'>): boolean => e.to ===
 /** TM5: the exits of the data, made safe for the map: any number, any id; a missing / unknown `dir` becomes the nearest town edge, a
  * missing label the id, the spot is clamped onto the town. Entries without an id or a spot are dropped.
  * L2c: `carnival` = the carnival is on for this page (client: carnivalOn()): the exit with `to: 'carnival'` is then OPEN and reads
- * 'Carnival'; while off it stays exactly what the data says (a grey road for later). */
-export function townExits(list: readonly unknown[] = TOWN.exits, carnival: boolean = CARNIVAL_ENABLED): TownExitView[] {
+ * 'Carnival'; while off it stays exactly what the data says (a grey road for later).
+ * L2e TOWN PARK: `park` = the park's road is open now (park on + staged step 'lake' open, townPark.ts parkRoadOpen): the exit with
+ * `to: 'park'` is then OPEN; while false it stays exactly what the data says. */
+export function townExits(list: readonly unknown[] = TOWN.exits, carnival: boolean = CARNIVAL_ENABLED, park = false): TownExitView[] {
   const out: TownExitView[] = [];
   const seen = new Set<string>();
   for (const raw of list) {
@@ -211,7 +214,7 @@ export function townExits(list: readonly unknown[] = TOWN.exits, carnival: boole
     const to = typeof e.to === 'string' && e.to !== '' ? { to: e.to } : {};
     const fair = carnival && to.to === CARNIVAL_EXIT_TO;
     const label = fair ? CARNIVAL_EXIT_LABEL : typeof e.label === 'string' && e.label.trim() !== '' ? e.label.trim() : e.id;
-    out.push({ id: e.id, label, col, row, dir, open: fair || e.open === true, ...walk, ...to });
+    out.push({ id: e.id, label, col, row, dir, open: fair || (park && to.to === PARK_EXIT_TO) || e.open === true, ...walk, ...to });
   }
   return out;
 }
@@ -229,8 +232,8 @@ export function exitWalk(e: TownExitView): Point | null {
 }
 
 /** Where an open exit walks to (room px), by id. Null = unknown or a road for later. `carnival` as in townExits. */
-export function townExitWalk(id: string, carnival: boolean = CARNIVAL_ENABLED): Point | null {
-  const e = townExits(TOWN.exits, carnival).find((x) => x.id === id);
+export function townExitWalk(id: string, carnival: boolean = CARNIVAL_ENABLED, park = false): Point | null {
+  const e = townExits(TOWN.exits, carnival, park).find((x) => x.id === id);
   return e ? exitWalk(e) : null;
 }
 

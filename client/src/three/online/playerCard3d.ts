@@ -4,6 +4,7 @@
 // look show at once (the space already knows them); the rest comes from the server's public profile ({ t: 'profile' }, a whitelist
 // built from the stored save: shared/src/net/profile.ts). No free-text bio, no gift (owner question open). No rules here.
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes pc3d-* (playerCard3d.css); worn pieces carry data-rank for the rank colours.
+import './onlineCards3d.css';
 import './playerCard3d.css';
 import {
   achievementText, parsePublicProfile, rankTitle, wornPieces, type AvatarLook, type ChatReportKind, type LiveServerMessage, type PublicProfile,
@@ -154,7 +155,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     top.append(dollBox, head, x);
     const feats = el('ul', 'pc3d-feats');
     const acts = el('div', 'pc3d-acts');
-    const wave = textButton('Wave', () => d.wave(), 'pc3d-wave');
+    const wave = textButton('Wave', () => d.wave(), 'pc3d-wave oc-primary');
     const visit = textButton('Visit room', () => {
       const p = profile;
       if (!p || !d.visit) return;
@@ -168,7 +169,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
       d.gift(m.name);
     }, 'pc3d-gift');
     const mute = textButton('Mute', () => shown !== null && d.socket.mute(shown, !muted.has(shown)), 'pc3d-mute');
-    const report = textButton('Report', () => shown !== null && askKind(shown), 'pc3d-report');
+    const report = textButton('Report', () => shown !== null && askKind(shown), 'pc3d-report oc-quiet');
     acts.append(wave);
     if (d.visit) acts.append(visit);
     if (d.gift) acts.append(gift);

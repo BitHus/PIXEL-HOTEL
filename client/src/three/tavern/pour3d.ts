@@ -57,6 +57,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   let lastAnchor: { x: number; y: number } | null = null;
   let phase: PourPhase = 'idle';
   let size = { half: 0, height: 0 };
+  /** COLD READER round 2: the room tap a quick tap may go through to (set by the input router: setPassTap). */
+  let passTap: ((at: { x: number; y: number }, waitedGuest: number | null) => boolean) | null = null;
   const touch = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 
   const box = document.createElement('div');
@@ -129,7 +131,10 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
     glug: (pitch) => audio3d.sfx('pourTick', pitch),
     toast: h.toast,
-    onTapAway: () => h.toast('Hold to pour.'),
+    // COLD READER round 2: say plainly why a quick tap near the tap did nothing.
+    onTapAway: () => h.toast('Hold your finger down to pour: let go when the mug is in the green.'),
+    // COLD READER round 2: a quick tap on a clear target (a station, another guest, floor away from the tap) acts as a normal tap.
+    passTap: (s) => passTap?.(s, waitFor?.guestId ?? null) ?? false,
     // CR5 (cold reader 8 Dec): a press while the avatar still walks to the tap is kept for the pour; the fill starts at the tap.
     coming: () => waitFor === null && (h.coming?.() ?? false),
     onEarly: () => h.toast('Walking to the tap... keep holding to pour.'),
@@ -152,6 +157,10 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
 
   return {
     control,
+    /** COLD READER round 2: the input router's pass-through for quick taps on a clear target (pourPass.ts). */
+    setPassTap(fn: (at: { x: number; y: number }, waitedGuest: number | null) => boolean): void {
+      passTap = fn;
+    },
     get waiting(): boolean {
       return waitFor !== null;
     },

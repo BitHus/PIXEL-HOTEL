@@ -73,6 +73,20 @@ function squarePoints(pts: THREE.Vector3[], essential: boolean): void {
   }
 }
 
+/** L2e: an arrival within this many cells of the west or east town edge is a side-road arrival (the park's road, the carnival's). */
+export const SQUARE_SIDE_ARRIVAL_CELLS = 5;
+/** L2e: how far into town (cells) the side-road frame looks. */
+const SIDE_AHEAD_CELLS = 5;
+
+/** L2e: the point (units) SIDE_AHEAD_CELLS into town from a side-road arrival, or null for every other arrival. */
+export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: number } | null {
+  const c = at.x / BUILD_CELL;
+  const z = at.y / U;
+  if (c < SQUARE_SIDE_ARRIVAL_CELLS) return { x: (at.x + SIDE_AHEAD_CELLS * BUILD_CELL) / U, z };
+  if (c > SQUARE_W - SQUARE_SIDE_ARRIVAL_CELLS) return { x: (at.x - SIDE_AHEAD_CELLS * BUILD_CELL) / U, z };
+  return null;
+}
+
 /** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls). */
 export function arrivalKeepsZoom(room: Room): boolean {
   return isSquareRoomId(room.id);
@@ -140,7 +154,11 @@ export function arrivalPoints(room: Room, at: { x: number; y: number }, essentia
     }
   } else if (isSquareRoomId(room.id)) {
     // SQ2 (was TESTER 3 DEC EVENING #7: fountain + two stalls): the square's first view shows the fountain and the castle front with you.
-    squarePoints(pts, essential);
+    // L2e: coming back by a side road (the park's west road, the carnival's east road) the fountain is too far for a phone frame: the
+    // view frames a stretch of the road ahead of you, into town, instead (you were framed off-screen at the zoom floor).
+    const ahead = sideRoadAhead(at);
+    if (ahead) corners(pts, ahead.x, ahead.z, 1, 1);
+    else squarePoints(pts, essential);
   } else return null;
   if (pts.length === 0) return null;
   const x = at.x / U;

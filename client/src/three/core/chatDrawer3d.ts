@@ -21,6 +21,8 @@ export interface ChatDrawerHooks {
   openWheel(): void;
   /** Is chat on at all (owner 1 Dec: online players only)? Default: CHAT_OFFLINE_ENABLED. Off = the peek and sheet are hidden and Enter does nothing. */
   enabled?(): boolean;
+  /** CHAT PROOF 8 Dec: S3 live chat is on now (a shared space while the server has PB_CHAT). Read again by syncEnabled(). */
+  live?(): boolean;
 }
 
 export interface ChatDrawer {
@@ -28,6 +30,8 @@ export interface ChatDrawer {
   readonly isOpen: boolean;
   open(focus?: boolean): void;
   close(): void;
+  /** CHAT PROOF 8 Dec: shows or hides the bar when live chat turns on or off (joining / leaving a space); cheap, call it every frame. */
+  syncEnabled(): void;
 }
 
 /** The grip under the open sheet (CSS px): part of the slide, so the sheet hides fully above the wrapper. */
@@ -102,9 +106,11 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
   dot.hidden = true;
   handle.append(el('span', 'ch3d-grip'), dot);
   h.ui.append(wrap, handle);
-  const on = (): boolean => (h.enabled ? h.enabled() : CHAT_OFFLINE_ENABLED || e2eChat());
-  wrap.hidden = !on();
-  handle.hidden = !on();
+  // CHAT PROOF 8 Dec: the bar was decided ONCE at start, so a live space with PB_CHAT on never showed it (nobody could type).
+  const on = (): boolean => (h.enabled ? h.enabled() : CHAT_OFFLINE_ENABLED || e2eChat()) || (h.live?.() ?? false);
+  let shown = on();
+  wrap.hidden = !shown;
+  handle.hidden = !shown;
   const canOpen = (): boolean => on() && h.canOpen();
 
   /** Centres the handle in the top bar's free gap (the gem pill grows with the number, the chip is fixed). */
@@ -244,5 +250,15 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     },
     open,
     close: () => d.close(),
+    syncEnabled() {
+      const now = on();
+      if (now === shown) return;
+      shown = now;
+      if (!now && d.isOpen) d.close();
+      wrap.hidden = !now;
+      handle.hidden = !now;
+      if (now) placeHandle();
+      else dot.hidden = true;
+    },
   };
 }
