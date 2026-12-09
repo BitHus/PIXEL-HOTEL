@@ -37,6 +37,8 @@ export interface LiveChat {
   left: (c: ChatConn, spaceId: string, t: number) => void;
   /** An emptied room space: its context lines go. */
   dropSpace: (id: string) => void;
+  /** AU-11: forget report-limiter keys older than their window (the hub's prune tick). */
+  sweep: (t: number) => void;
 }
 
 export function createLiveChat(deps: {
@@ -60,6 +62,9 @@ export function createLiveChat(deps: {
   };
 
   return {
+    sweep(t) {
+      reportsPerAccount.sweep(t);
+    },
     chat(c, m, t) {
       if (c.accountId === null) return;
       if (!deps.chatOn()) return send(c, { t: 'chat_refused', reason: 'off' });

@@ -57,3 +57,13 @@ describe('LF1 welcome letter for a new save', () => {
     expect(checkLetters([WELCOME_LETTER])).toEqual([]);
   });
 });
+
+describe('AU-9 the 10 Dec letter (9 Dec release)', () => {
+  it('is in the real data and never arrives before 10 Dec', () => {
+    expect(UPDATE_LETTERS.some((x) => x.id === '2026-12-10')).toBe(true);
+    expect(letterToShow(UPDATE_LETTERS, '2026-12-04', '2026-12-09')).toBeNull();
+    expect(letterToShow(UPDATE_LETTERS, '2026-12-04', '2026-12-10')?.id).toBe('2026-12-10');
+    expect(letterToShow(UPDATE_LETTERS, '2026-12-10', '2026-12-13')).toBeNull();
+    expect(checkLetters(UPDATE_LETTERS)).toEqual([]);
+  });
+});

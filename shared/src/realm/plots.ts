@@ -6,6 +6,7 @@
 import { REALM_PLOT_POOL_GAP, REALM_POND_PLOT, REALM_POND_RIM, REALM_SHAFT_PLOT, REALM_TAVERN_PLOT } from '../config/realm.ts';
 import { world2 } from './gen2/world.ts';
 import { realmWindow } from './grid.ts';
+import { platePlots } from './plate.ts';
 import { surfacePoolOf } from './terrain.ts';
 
 /** A rectangle of columns: x0, z0 inclusive, w across (x), d deep (z). */
@@ -50,6 +51,8 @@ export function tavernPlot(land: PlotLand): TavernPlots {
     const w = world2(land.seed);
     return { tavern: { ...w.tavern }, door: { ...w.door }, shaft: { ...w.shaft }, pond: { ...w.pond } };
   }
+  // GEN 3 (plate.ts): the tavern on the north edge of the start window; no shaft house, no seeded pond (empty plots at the doorstep).
+  if (land.gen === 3) return platePlots();
   const win = realmWindow(land.size);
   const cx = win.x0 + Math.floor(land.size / 2);
   const cz = win.z0 + Math.floor(land.size / 2);
@@ -90,7 +93,8 @@ export function protectedPlot(land: PlotLand, x: number, z: number): ProtectedPl
   if (inPlot(p.shaft, x, z)) return 'shaft';
   // W6: the pond's RIM (REALM_POND_RIM columns round it) is protected too, so its cast cells stay put.
   const R = REALM_POND_RIM;
-  if (inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z)) return 'pond';
+  // GEN 3: an empty pond plot (no seeded pond) has no rim.
+  if (p.pond.w > 0 && inPlot({ x0: p.pond.x0 - R, z0: p.pond.z0 - R, w: p.pond.w + 2 * R, d: p.pond.d + 2 * R }, x, z)) return 'pond';
   if (inWilds(land, x, z)) return 'wilds';
   return null;
 }

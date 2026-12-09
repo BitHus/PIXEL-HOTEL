@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import type { Guest } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { guestLook3dOf } from './regularLook3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf } from './guestPose.ts';
@@ -78,7 +78,7 @@ export class GuestViews3d {
       seen.add(g.id);
       let v = this.views.get(g.id);
       if (!v) {
-        const c = new Character(guestLook3d(g.look, this.winter), { x: g.x, y: g.y }, g.speed);
+        const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
         v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null };
         this.views.set(g.id, v);

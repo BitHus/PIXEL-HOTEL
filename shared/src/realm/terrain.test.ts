@@ -91,6 +91,6 @@ describe('realm terrain gen 1', () => {
     expect(deep).toBeGreaterThan(0);
   });
   it('refuses an unknown generator', () => {
-    expect(() => baseCell(3, 1, 0, 0, 0)).toThrow();
+    expect(() => baseCell(4, 1, 0, 0, 0)).toThrow(); // gen 3 = the plate (plate.ts)
   });
 });

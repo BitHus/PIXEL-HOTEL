@@ -23,7 +23,7 @@ import { pixelIconUrl } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
 import { hubCoverUrl, packCoverUrl } from './shopArt.ts';
 import { fitHubColumns, hubCrumbs, hubGrid, hubInfoBar, hubTile, type HubPicture } from './tileHub.ts';
-import { stylePreviewUrl } from '../render/styleArt.ts';
+import { stylePreviewUrl } from '../render/stylePaint.ts';
 
 export interface ShopHubOptions extends CatalogOptions {
   /** The running season that has a stall (its tile shows first, with the accent frame); null = none. Asked at every redraw. */

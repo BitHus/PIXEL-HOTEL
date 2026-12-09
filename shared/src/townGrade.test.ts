@@ -106,6 +106,13 @@ describe('SQ6 snowy town (Midwinter)', () => {
     expect(townGradeAt(0, null, true)).toEqual(townGradeAt(0));
     expect(townGradeAt(12, 'night', true)).toEqual(townGradeAt(12, 'night'));
   });
+  it('MW1: snowy dusk light is cooler (snow never reads as orange sand), the sky and the pools stay the same', () => {
+    const dusk = townGradeAt(19.5);
+    const snowDusk = townGradeAt(19.5, null, true);
+    expect(snowDusk.hemi[2] - snowDusk.hemi[0]).toBeGreaterThan(dusk.hemi[2] - dusk.hemi[0]);
+    expect(snowDusk.sky).toEqual(dusk.sky);
+    expect(snowDusk.pools).toBe(dusk.pools);
+  });
 });
 
 describe('SQ6 sky reads as day or night by its red channel', () => {

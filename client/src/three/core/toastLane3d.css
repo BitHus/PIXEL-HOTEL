@@ -18,7 +18,7 @@
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud.toast-chip .toast-text {
     -webkit-line-clamp: 1;
     line-clamp: 1;
-    font-size: 12px;
+    font-size: var(--fs-xs);
     line-height: 16px;
   }
 }

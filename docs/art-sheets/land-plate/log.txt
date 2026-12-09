@@ -1,0 +1,15 @@
+before: gen 2
+before cost {"calls":53,"triangles":48109,"meshes":37,"shown":10,"buildMs":{"last":0.10000000149011612,"max":0.5},"chunk":{"mode":"worker","queued":0,"workerMs":{"last":0.3999999985098839,"max":2.900000002235174}}}
+shot before-land-412
+trial grid {"gen":3,"x0":20,"z0":20,"size":24}
+feet {"x":32.5,"y":1,"z":25.5}
+trial cost arrival zoom {"calls":14,"triangles":19342,"meshes":0,"shown":0,"buildMs":{"last":0,"max":0},"chunk":{"mode":"worker","queued":0,"workerMs":{"last":0.09999999776482582,"max":0.7999999970197678}}}
+shot plate-day-412
+trial cost zoomed out {"calls":14,"triangles":19342,"meshes":0,"shown":0,"buildMs":{"last":0,"max":0},"chunk":{"mode":"worker","queued":0,"workerMs":{"last":0.09999999776482582,"max":0.7999999970197678}}}
+shot plate-wide-412
+trial cost widest {"calls":14,"triangles":19342,"meshes":0,"shown":0,"buildMs":{"last":0,"max":0},"chunk":{"mode":"worker","queued":0,"workerMs":{"last":0.09999999776482582,"max":0.7999999970197678}}}
+shot plate-widest-412
+shot plate-night-412
+device save unchanged by the trial: true (8865 chars)
+after reload: gen 2
+errors 1: pageerror SecurityError: Failed to read the 'localStorage' property from 'Window': Access is denied for this document.

@@ -91,6 +91,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'market_trade_sign', 'market_barrel_seat',
   // C5 showcase pieces (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/showcase.ts)
   'curio_shelf', 'best_catch_plaque',
+  // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
+  'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
   // EI-R2 new clothes (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes)
   'poncho', 'bell_skirt', 'long_scarf', 'bedroll_pack', 'ruff', 'hand_lantern', 'short_cape', 'pointed_hat', 'orb_staff', 'moth_wings',
   'tankard', 'spectacles', 'clogs', 'pointed_shoes',

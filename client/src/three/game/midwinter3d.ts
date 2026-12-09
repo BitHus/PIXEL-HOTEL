@@ -34,11 +34,36 @@ export interface Midwinter3dHooks {
 /** The plain words of a task (pure, tested through the card). */
 export function midwinterTaskText(t: MidwinterTask): string {
   if (t.id === 'serve') return `Serve something warm to ${t.need} guests (warm drinks and hot dishes count)`;
-  if (t.id === 'lanterns') return `Light the ${t.need} lanterns by your realm doorstep (walk up, tap)`;
-  return 'Fell a tree in your realm for a pine bough';
+  if (t.id === 'lanterns') return `Light the ${t.need} lanterns by your tavern door on Your land (walk up, tap)`;
+  return 'Fell a tree on Your land for a pine bough';
 }
 
 const dateText = (ms: number): string => new Date(ms).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+/** MW8: the end moment in the player's own time ("Wed 6 Jan, 01:00"). */
+const localEnd = (ms: number): string =>
+  new Date(ms).toLocaleString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** MW4: what is left in the bag after the end (one line, the card and the end toast). */
+export const MIDWINTER_LEFTOVER_LINE = 'Left-over Midwinter tickets and pine boughs stay in your bag as keepsakes of Midwinter Lights 2026.';
+
+/** MW3: the card line while a new save's land is not open yet ('' = nothing waits). Pure. */
+export function midwinterLandLine(w: MidwinterView['landWaits']): string {
+  if (!w) return '';
+  return `The lanterns and the pine bough wait for Your land: it opens at ${w.need} tavern renown (you have ${w.renown}). Serving and the stall work now.`;
+}
+
+/** MW8: the one-time warning (device key, so it says it once). */
+const WARN_KEY = 'pb-midwinter-warned-2026';
+const ENDED_KEY = 'pb-midwinter-ended-2026';
+function once(key: string): boolean {
+  try {
+    if (localStorage.getItem(key) === '1') return false;
+    localStorage.setItem(key, '1');
+  } catch {
+    // no storage: say it this session only
+  }
+  return true;
+}
 
 export function setupMidwinter3d(h: Midwinter3dHooks) {
   const { api, panels, toast } = h;
@@ -56,12 +81,26 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
 
+  let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView): void => {
-    const shown = v.enabled && (v.open || v.canClaim);
+    // MW3: a new staged save sees the tile once its land is open (before that only the lantern + bough tasks could not be done).
+    const shown = v.enabled && (v.open || v.canClaim) && v.landWaits === null;
     tile.style.display = shown ? '' : 'none';
-    if (v.enabled && v.open) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
+    if (v.enabled && v.open && v.landWaits === null) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
+    // MW8: one warning in the last day, the end in the player's own time.
+    if (v.endsSoon && v.landWaits === null && once(WARN_KEY))
+      toast(`Midwinter Lights ends ${localEnd(v.endMs)} (your time). Trade your tickets at the stall before then.`);
+    // MW4: the event closed while the game ran (or this is the first look after it): say once what happens to the leftovers.
+    if (v.ended && v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)) && once(ENDED_KEY)) toast(`Midwinter Lights has ended. ${MIDWINTER_LEFTOVER_LINE}`);
+    wasOpen = v.open;
     // The end day is the last day IN the window (endMs is the first ms after it).
-    intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}. No rush and nothing sold for coins or money: do it at your own pace.`;
+    const land = midwinterLandLine(v.landWaits);
+    if (v.ended) {
+      intro.textContent = `Midwinter Lights has ended.${v.canClaim ? ' Your reward is waiting: take it below.' : ''} ${MIDWINTER_LEFTOVER_LINE}`;
+    } else {
+      const soon = v.endsSoon ? ` It ends ${localEnd(v.endMs)} (your time).` : '';
+      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for coins or money: do it at your own pace.${land ? ` ${land}` : ''}`;
+    }
     tasks.replaceChildren(
       ...v.tasks.map((t) => {
         const row = el('div', `mw-task${t.done ? ' done' : ''}`);
@@ -74,7 +113,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       const ins = Object.entries(d.inputs).map(([m, n]) => `${n} ${getMaterialType(m as never).name.toLowerCase()}`).join(' + ');
       return `${d.name} (${ins})`;
     });
-    recipe.textContent = drinks.length > 0 ? `Festive recipe at the brewing barrel while the festival runs: ${drinks.join(', ')}. Every realm tree you fell now gives a pine bough.` : '';
+    recipe.textContent = drinks.length > 0 && v.open ? `Festive recipe at the brewing barrel while the festival runs: ${drinks.join(', ')}. Every tree you fell on Your land now gives a pine bough.` : '';
     const names = [...v.rewards.furniture.map((id) => getFurnitureType(id).name), ...Object.entries(v.rewards.materials).map(([id, n]) => `${n > 1 ? `${n} x ` : ''}${getMaterialType(id as never).name}`)];
     reward.replaceChildren(
       el('div', 'catalog-name', `Reward: ${names.join(' + ')}`),

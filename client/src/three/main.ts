@@ -19,6 +19,7 @@ import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
+import { installCrashGuard } from './core/crashGuard3d.ts';
 import { setCameraSnap } from './core/cameraPrefs.ts';
 import { setupRotateControl3d } from './core/rotateControl3d.ts';
 import { createCameraRig } from './core/cameraRig.ts';
@@ -37,6 +38,7 @@ import { runStickOn } from './core/moveMode.ts';
 import { Particles3d, readEffects } from './core/particles3d.ts';
 import { addLamps, createStage } from './core/stage.ts';
 import { prefixedStorage } from './core/storage3d.ts';
+import { plateTrialOn, plateTrialState, sandboxStorage, trialEnv } from './core/plateTrial.ts';
 import { setupBlockPlay3d } from './game/blockPlay3d.ts';
 import { startStepTimings } from './game/stepTimings3d.ts';
 import { setupBag3d } from './game/bag3d.ts';
@@ -87,13 +89,17 @@ async function start(): Promise<void> {
   audio3d.setPlace('title');
   await runTitle3d(); // the 3D title screen (title/): Play, coins, ease in; ?notitle skips
   // A new 3D save opens the 3D character maker first (charMaker/).
-  const storage3d = prefixedStorage(browserStorage());
+  // LAND PLATE TRIAL (?plate=1, core/plateTrial.ts): the game reads the real save but writes only to memory; cloud and online stay off.
+  const plateTrial = plateTrialOn();
+  const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
   startStepTimings(storage3d, performance.now()); // 2.1
   const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
   const { api } = game;
+  installCrashGuard(() => api.flushSave()); // AD4 NO SILENT CRASH: after the start a real error shows one calm Reload card (core/crashGuard3d.ts)
+  if (plateTrial) api.commit(plateTrialState(api.state)); // the plate replaces the realm in memory (sandbox: never on the device)
   api.startClock();
   setCameraSnap(loadPrefs(storage3d).cameraSnap); // FREE ROTATION: Free (default) / Snap to quarters, read before any camera exists
   api.pickupFilter = loadPrefs(storage3d).pickup; // PICKUP FILTER: the device setting (Settings: Pick up)
@@ -380,7 +386,7 @@ async function start(): Promise<void> {
   // HUD CUT (owner 2 Dec): the emote wheel opens from a Menu tile (and T, and the chat drawer's wheel button); its round button is hidden (hud3d.css).
   hud.addToMenu('emotes', 'Emotes', 'Emotes and phrases (T)', () => emotes.open());
   // ONLINE (online/onlineTile3d.ts, owner 7 Dec late): part of every cloud-save build (VITE_CLOUD_SAVE=1 + VITE_SERVER_URL); else null and nothing is added.
-  const online = setupOnline3d({ env: import.meta.env as Record<string, string>, storage: storage3d, openAccount: () => { if (panels.open !== 'account') panels.toggle('account'); }, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, toScreen, plates: names.plates,
+  const online = setupOnline3d({ env: trialEnv(import.meta.env) as Record<string, string>, storage: storage3d, openAccount: () => { if (panels.open !== 'account') panels.toggle('account'); }, scene: stage.scene, me, look: self.look, roomId: () => view.room.id, away: () => mine.active || crypt.active || realm.active, addToMenu: hud.addToMenu, toast, chat: chatBus, toScreen, plates: names.plates,
     // S2: visit a suite by public name (online/visit3d.ts) + the own suite as a live room.
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
@@ -389,7 +395,7 @@ async function start(): Promise<void> {
   if (online) chatLive.on = () => online.chatOn;
   // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
   const bigCatch = setupBigCatch3d({
-    api, ui, scene: stage.scene, env: import.meta.env as Record<string, string>, storage: storage3d, toast,
+    api, ui, scene: stage.scene, env: trialEnv(import.meta.env) as Record<string, string>, storage: storage3d, toast,
     inPark: () => view.room.kind === 'lakeside' && !mine.active && !crypt.active && !realm.active,
     splash: (x, y, z, n) => particles.burst('foam', x, y, z, n, [0.86, 0.94, 1]),
     sound: () => audio3d.sfx('splash'),

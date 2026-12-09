@@ -38,7 +38,7 @@ import { gemImg, panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon } from './pixelIcons.ts';
 import { setRank } from './rank.ts';
 import { drawPacks, type PacksData } from './packsView.ts';
-import { stylePreviewUrl } from '../render/styleArt.ts';
+import { stylePreviewUrl } from '../render/stylePaint.ts';
 import { moneyWords } from './moneyWord.ts';
 import { BANNER_LINES, catalogBannerUrl } from './shopArt.ts';
 

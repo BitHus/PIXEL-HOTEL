@@ -114,3 +114,21 @@ export const REALM_POND_CAST_REACH = 1.3;
 /** PROPOSAL (owner may change): CATCH-RATE GATE: a pond bite waits this much longer than a lake bite, so fish per hour from the pond stay
  * below the lakeside's (balancePond.test.ts). 1.25 = about 20% fewer bites per hour of waiting. Never under 1. */
 export const REALM_POND_WAIT_MULT = 1.25;
+
+// ---------- GEN 3: YOUR PLATE (docs/PLAN-LAND-PLATE.md S1; shared/src/realm/plate.ts) ----------
+/** FLAG (off): new realms stay REALM_GEN. The trial ?plate=1 shows a plate in a SANDBOX (client three/core/plateTrial.ts: nothing is
+ * written to the device or the cloud). Switching new games or old saves to the plate is slice S3 (SAVE bump + migration), not this flag. */
+export const REALM_PLATE_ENABLED = false;
+/** The plate's generator number (RealmTerrain.gen). */
+export const REALM_GEN_PLATE = 3;
+/** PROPOSAL: the widest a plate can grow (columns per side); the footprint is this square. */
+export const REALM_PLATE_MAX = 64;
+/** PROPOSAL: a new plate's window (columns per side, centred in the footprint). */
+export const REALM_PLATE_START = 24;
+/** PROPOSAL: a plate grows in rings of this many columns (4 on each side); the look's tile seams fall on every ring edge. */
+export const REALM_PLATE_RING = 8;
+/** PROPOSAL: the highest y a block may be placed at on a plate (build y 1..16). */
+export const REALM_PLATE_BUILD_TOP = 16;
+/** OWNER Q3 (no digging, recommended): breakable dirt layers on top of the plate. 0 = the plate (y 0, never breaks) is the ground and the
+ * stand level is y 1. Raising it puts that many dirt layers at y 1..N (stand level N + 1) and changes the golden hash (a new generator). */
+export const REALM_PLATE_DIG_LAYERS = 0;

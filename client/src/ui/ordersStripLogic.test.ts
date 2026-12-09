@@ -66,6 +66,7 @@ describe('FIRST MINUTES: chip cards with a verb line', () => {
     expect(chipVerb(chip(1, 'root_ale', 'ready', 'bar'), 'Root ale')).toBe('Tap here to hand it over');
     expect(chipVerb(chip(1, 'root_ale', 'ready', 'table'), 'Root ale')).toBe('Tap here to carry it over');
     expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'Something cold?' }, 'Root ale')).toBe('Guess the order: tap here');
+    expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'The usual, please.', usual: true }, 'Root ale')).toBe('The usual: tap here'); // F5-1
     for (const s of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipVerb(chip(1, 'x', s), 'Spiced turnip soup').length).toBeLessThanOrEqual(40);
   });
 });

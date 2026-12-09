@@ -15,6 +15,7 @@ import { U } from '../kit.ts';
 import { hourOverrideFrom } from '../realm/skyLook.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
+import { bakedGlow } from './squareBake.ts';
 
 export type Rgb = readonly [number, number, number];
 export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
@@ -177,11 +178,26 @@ export function townHour(): number | null {
   return lifeFlags().sky ? localHourOf(Date.now(), -new Date().getTimezoneOffset()) : null;
 }
 
-/** SQ6: the grade the town eases toward: the stage's night toggle wins; by day the hour (if any) picks dawn / day / dusk / night. */
+/** MW1 (owner 9 Dec): the square follows the CLOCK like the land: with an hour (the sky clock, on by default, or ?hour=H) the hour picks
+ * dawn / day / dusk / night, whatever the stage's own night toggle says (the stage starts at night for the approved indoor look). Only
+ * without a clock (?life=0) the stage's toggle picks the honey day or the night. */
 export function townTarget(stageNight: boolean, hour: number | null, snow = false): TownGrade {
   if (hour === null) return townGradeAt(0, stageNight ? 'night' : 'day', snow);
-  return townGradeAt(hour, stageNight ? 'night' : null, snow);
+  return townGradeAt(hour, null, snow);
 }
+
+/** MW1: the stage's tone-mapping exposure by its toggle (stage.ts setNight: 1.25 night, 1 day). The town grade's day rows are tuned for
+ * exposure 1 and its night row for 1.25, so the light intensities are scaled by want / have (no renderer access needed). */
+export const STAGE_EXPOSURE = { night: 1.25, day: 1 } as const;
+/** The exposure a grade wants: day 1, night 1.25, in between by how dark it is (its pool strength). */
+export const gradeExposure = (pools: number): number => STAGE_EXPOSURE.day + (STAGE_EXPOSURE.night - STAGE_EXPOSURE.day) * Math.max(0, Math.min(1, pools));
+/** MW1: the baked glow (lamp glass, lit windows, braziers, festival bulbs) burns at this share by full daylight, 1 at night: lamps read as
+ * unlit amber glass by day, the Midwinter bulbs still read as colour. */
+export const GLOW_DAY_SHARE = 0.5;
+
+/** MW1: how dark the square shows right now (0 day .. 1 night), null while no square is open. squareWorld3d.ts gives it to the water. */
+let shownDark: number | null = null;
+export const townDarkNow = (): number | null => shownDark;
 
 /** The root of the scene graph above `from`. */
 function rootOf(from: THREE.Object3D): THREE.Object3D {
@@ -277,16 +293,21 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
         ? { ...target, sky: ease(cur.sky, target.sky, k), hemi: ease(cur.hemi, target.hemi, k), ground: ease(cur.ground, target.ground, k), sun: ease(cur.sun, target.sun, k), hemiI: cur.hemiI + (target.hemiI - cur.hemiI) * k, sunI: cur.sunI + (target.sunI - cur.sunI) * k, pools: cur.pools + (target.pools - cur.pools) * k }
         : target;
       cur = c;
+      const dark = Math.max(0, Math.min(1, c.pools));
       if (saved && hemi && sun) {
         const h = hemi as THREE.HemisphereLight;
         const s = sun as THREE.DirectionalLight;
+        // MW1: the stage keeps its own exposure (night 1.25 by default); the lights make up the difference to what this grade wants.
+        const ex = gradeExposure(dark) / (stageNight ? STAGE_EXPOSURE.night : STAGE_EXPOSURE.day);
         sky.setRGB(c.sky[0], c.sky[1], c.sky[2], THREE.SRGBColorSpace);
         h.color.setRGB(c.hemi[0], c.hemi[1], c.hemi[2], THREE.SRGBColorSpace);
         h.groundColor.setRGB(c.ground[0], c.ground[1], c.ground[2], THREE.SRGBColorSpace);
-        h.intensity = c.hemiI;
+        h.intensity = c.hemiI * ex;
         s.color.setRGB(c.sun[0], c.sun[1], c.sun[2], THREE.SRGBColorSpace);
-        s.intensity = c.sunI;
+        s.intensity = c.sunI * ex;
       }
+      shownDark = dark;
+      bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);
       const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
       mat.opacity = Math.min(1, c.pools) * flick;
       if (wetMat) wetMat.opacity = (c.pools > 0.5 ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
@@ -294,6 +315,8 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     },
     dispose() {
       restore();
+      shownDark = null;
+      bakedGlow.color.setScalar(1);
       group.removeFromParent();
       for (const o of owned) o.dispose();
     },

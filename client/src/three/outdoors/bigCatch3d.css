@@ -177,7 +177,7 @@
   box-shadow: 0 0 0 2px #181425, inset 0 0 0 3px #b86f50;
 }
 #ui .bc3d-reel-label { font-size: 16px; font-weight: bold; line-height: 1; }
-#ui .bc3d-reel-hint { font-size: 11px; line-height: 1; margin-bottom: 10px; color: #3e2731; }
+#ui .bc3d-reel-hint { font-size: var(--fs-2xs); line-height: 1; margin-bottom: 10px; color: #3e2731; }
 #ui .bc3d-card .bc3d-reel.held {
   transform: scale(0.94);
   background: radial-gradient(circle at 38% 30%, #ffffff 0%, #fee761 40%, #feae34 100%);

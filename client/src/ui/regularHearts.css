@@ -1,0 +1,87 @@
+/* RG2 FRIENDSHIP HEARTS (artist 9 Dec): the regulars' heart row (ui/regularHearts.ts) in the Book cards and over a regular's head,
+   and the story lines in the Book sheet (.regular-story). One look: crisp pixel hearts, red with a gold rim and an ink drop shadow
+   when full; an empty heart is a dim socket with a steel rim. Over the head the full hearts pop in one after another when they show. */
+.regular-hearts {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  line-height: 1;
+  vertical-align: middle;
+}
+.regular-heart {
+  flex: none;
+  image-rendering: pixelated;
+}
+.regular-heart.full {
+  filter: drop-shadow(0 1px 0 #181425);
+}
+.regular-heart.full path {
+  fill: #e43b44;
+  stroke: #feae34;
+}
+.regular-heart.empty path {
+  fill: rgba(24, 20, 37, 0.6);
+  stroke: #8b9bb4;
+}
+
+/* Over the head (name tag): the row sits after the name; the full hearts pop in left to right each time it shows. */
+.regular-tag .regular-hearts {
+  padding-left: 4px;
+  margin-left: 4px;
+  border-left: 1px solid rgba(254, 174, 52, 0.35);
+}
+.regular-tag .regular-heart {
+  width: 11px !important;
+  height: 10px !important;
+  margin: 0 !important;
+}
+.regular-tag .regular-heart.full {
+  animation: regular-heart-pop 0.36s cubic-bezier(0.3, 1.6, 0.6, 1) both;
+}
+.regular-tag .regular-heart:nth-child(2) { animation-delay: 0.07s; }
+.regular-tag .regular-heart:nth-child(3) { animation-delay: 0.14s; }
+.regular-tag .regular-heart:nth-child(4) { animation-delay: 0.21s; }
+.regular-tag .regular-heart:nth-child(5) { animation-delay: 0.28s; }
+@keyframes regular-heart-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  70% { transform: scale(1.25); opacity: 1; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+/* In the Book: the hearts get their own line under the card status, a little bigger. */
+.book-regular .book-status .regular-hearts {
+  display: flex;
+  justify-content: center;
+  margin-top: 4px;
+}
+.book-regular .regular-heart {
+  width: 14px !important;
+  height: 12px !important;
+  margin: 0 !important;
+}
+.book-regular.unseen .regular-hearts { opacity: 0.5; }
+
+/* The story steps in the Book sheet: told lines are small quoted cards with a gold thread on the left; the closing hint is the same
+   card, dimmer (it has no quote marks). */
+.regular-story {
+  position: relative;
+  margin: 6px 0 0 !important;
+  padding: 7px 10px 7px 14px !important;
+  border-radius: 8px;
+  background: rgba(104, 56, 108, 0.28);
+  border-left: 3px solid #feae34;
+  color: #ead4aa;
+  font-size: var(--fs-sm);
+  line-height: 1.4;
+  text-align: left;
+  box-sizing: border-box;
+  width: auto;
+  max-width: none;
+  align-self: stretch;
+}
+.regular-story:first-of-type { margin-top: 10px !important; }
+.regular-story:not(:has(+ .regular-story)) { margin-bottom: 4px !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  .regular-tag .regular-heart.full { animation: none; }
+}

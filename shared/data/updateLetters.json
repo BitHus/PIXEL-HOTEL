@@ -19,12 +19,26 @@
       "doodle": "leaf",
       "lines": [
         "Midwinter Lights begins tomorrow, 15 December, and runs to 5 January: snow on the rooftops, lantern light outside, and the tavern as warm as ever.",
-        "Serve something warm to five guests, light the three lanterns by your realm doorstep and fell a tree for a pine bough: a lantern string and a 2026 stamp are yours to keep.",
+        "Serve something warm to five guests, light the three lanterns by your tavern door on Your land and fell a tree there for a pine bough: a lantern string and a 2026 stamp are yours to keep.",
         "While the festival runs, every order you serve earns a Midwinter ticket; warm ones earn a little more, and a quick run of serves earns a bonus.",
         "Wren Hollybright keeps a small Midwinter stall on the festival card: trade your tickets for limited winter decor marked Midwinter Lights 2026.",
         "Pinewarm cider joins the brewing barrel for the festival: two carrots and a pine bough."
       ],
       "ps": "P.S. Quill tried to wear the lantern string as a scarf. The lanterns did not enjoy it."
+    },
+    {
+      "id": "2026-12-10",
+      "title": "Seeds, a road and a great hall",
+      "seal": "leaf",
+      "doodle": "leaf",
+      "lines": [
+        "Every block seed is now a shiny little pip in its own colours and pattern, and it grows its own tree with real blocks in the crown.",
+        "Splice far enough and a road leads up to two legendary blocks, Hearthstar and Moonwell; the Book's splice page shows the way.",
+        "The castle gate on the square is open: walk into the great hall, sit at the feast tables and say hello to Edda the steward.",
+        "Your regulars dress in their own clothes now, tell you their story as you become friends, and once you know them well they just order 'the usual'.",
+        "Tap anyone on the square and they will have something to say about you and your tavern."
+      ],
+      "ps": "P.S. Quill tried to plant a seed in his nest. It grew a very confused tree."
     },
     {
       "id": "2026-12-04",

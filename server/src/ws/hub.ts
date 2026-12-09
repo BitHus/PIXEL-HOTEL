@@ -344,6 +344,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       lastPrune = t;
       pruneChat(db, t);
       upgradesPerIp.sweep(t);
+      chat.sweep(t); // AU-11: the chat report limiter
     }
     for (const c of [...conns]) {
       // 7 Dec open use: a logged-out, expired, banned or deleted account is dropped; a reset public name is asked again.

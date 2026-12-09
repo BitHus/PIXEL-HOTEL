@@ -107,7 +107,7 @@ body:not(.in-mine3d) #ui .fb3d-mine {
   left: -2px;
   top: -4px;
   font-family: var(--font), sans-serif;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: #fff;
   text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
   pointer-events: none;
@@ -166,8 +166,8 @@ body:not(.in-mine3d) #ui .fb3d-mine {
   background: rgba(24, 20, 37, 0.82);
   box-shadow: 0 0 0 1px rgba(254, 174, 52, 0.45);
   font-family: var(--font), sans-serif;
-  font-size: 11px;
-  line-height: 12px;
+  font-size: var(--fs-2xs);
+  line-height: 13px;
   white-space: nowrap;
   text-align: center;
   color: #fee761;

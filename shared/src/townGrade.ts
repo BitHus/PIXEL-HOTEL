@@ -32,6 +32,15 @@ export const TOWN_GRADE: Readonly<Record<TownGradeKey, GradeRow>> = {
   night: { sky: ['ink', 'night', 0.6], hemi: ['steel', 'orchid', 0.15], ground: ['walnut', 'night', 0.45], hemiI: 1.45, sun: ['silver', 'steel', 0.3], sunI: 1.0, pools: 1 },
 };
 
+/** MW1 SNOWY TOWN LIGHT (Midwinter): the warm rows above turn snow into orange sand at dusk. Under snow the LIGHT parts are cooler (a
+ * blue-violet shade from the sky, the low sun stays golden-rose, so dusk is still golden on the lit sides only); sky colours and the glow
+ * pools stay the rows' own; night is unchanged. */
+export const TOWN_SNOW_GRADE: Readonly<Partial<Record<TownGradeKey, Omit<GradeRow, 'sky' | 'pools'>>>> = {
+  dawn: { hemi: ['orchid', 'white', 0.6], ground: ['slate', 'steel', 0.45], hemiI: 1.5, sun: ['rose', 'cream', 0.4], sunI: 1.7 },
+  day: { hemi: ['sky', 'cream', 0.7], ground: ['oak', 'slate', 0.55], hemiI: 1.7, sun: ['gold', 'white', 0.7], sunI: 2.4 },
+  dusk: { hemi: ['steel', 'silver', 0.35], ground: ['slate', 'dusk', 0.5], hemiI: 1.45, sun: ['orange', 'gold', 0.45], sunI: 1.6 },
+};
+
 /** The key hours (local, 0..24): night holds until 5, dawn peaks 6.5, honey day 8.5 to 17, dusk peaks 19.5, night from 21.5. */
 export const TOWN_GRADE_KEYS: readonly { h: number; key: TownGradeKey }[] = [
   { h: 5, key: 'night' },
@@ -72,8 +81,9 @@ const lerpRgb = (a: TownRgb, b: TownRgb, t: number): TownRgb => [lerp(a[0], b[0]
 const mixOf = (m: Mix): TownRgb => lerpRgb(hexRgb(paletteColor(m[0])), hexRgb(paletteColor(m[1])), m[2]);
 
 /** One look as colours (sRGB 0..1). */
-export function townGradeRow(key: TownGradeKey): Omit<TownGrade, 'key' | 'from' | 'to' | 't'> {
-  const r = TOWN_GRADE[key];
+export function townGradeRow(key: TownGradeKey, snow = false): Omit<TownGrade, 'key' | 'from' | 'to' | 't'> {
+  const w = snow ? TOWN_SNOW_GRADE[key] : undefined;
+  const r: GradeRow = w ? { ...TOWN_GRADE[key], ...w } : TOWN_GRADE[key];
   return { sky: mixOf(r.sky), hemi: mixOf(r.hemi), ground: mixOf(r.ground), hemiI: r.hemiI, sun: mixOf(r.sun), sunI: r.sunI, pools: r.pools };
 }
 
@@ -104,8 +114,8 @@ export function townGradeAt(hour: number, override: 'night' | 'day' | null = nul
       break;
     }
   }
-  const A = townGradeRow(from);
-  const B = townGradeRow(to);
+  const A = townGradeRow(from, snow);
+  const B = townGradeRow(to, snow);
   const dim = snow ? 1 - (1 - TOWN_SNOW_LIGHT) * (1 - Math.min(1, lerp(A.pools, B.pools, t))) : 1;
   return {
     key: t < 0.5 ? from : to,

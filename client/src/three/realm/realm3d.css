@@ -56,8 +56,8 @@ body.in-realm3d .em3d-btn {
   grid-template-rows: auto auto;
   align-content: center;
   gap: 0;
-  font-size: 11px;
-  line-height: 12px;
+  font-size: var(--fs-2xs);
+  line-height: 13px;
 }
 #ui .rl3d .rl3d-icon {
   width: 28px;

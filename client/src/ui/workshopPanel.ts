@@ -45,7 +45,7 @@ import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
-import { stylePreviewUrl } from '../render/styleArt.ts';
+import { stylePreviewUrl } from '../render/stylePaint.ts';
 import { moneyWords } from './moneyWord.ts';
 import { createWorkshopBench } from './workshopBench.ts';
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';

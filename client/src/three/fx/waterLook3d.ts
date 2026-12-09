@@ -65,23 +65,26 @@ export const WATER_LOOK_GLSL = `
       wGlow += vec3(0.25, 0.18, 0.05) * smoothstep(0.7, 1.0, tw);
     } else if (wKind > 1.5) {
       // The sparkle ring where falls land: white flecks that twinkle in and out.
+      // WT2: a soft few flecks over the same water, not a white crackle ring.
       float s = sin(p.x * 9.7 + t * 3.1) * sin(p.y * 8.3 - t * 2.6);
-      float s2 = sin((p.x + p.y) * 6.3 - t * 4.2);
-      float f = max(smoothstep(0.45, 0.95, s), smoothstep(0.82, 1.0, s2));
-      diffuseColor.rgb = mix(uShallow * 1.2, vec3(1.0), f);
-      diffuseColor.a = 0.18 + 0.72 * f;
-      wGlow += vec3(0.3, 0.35, 0.4) * f * (0.3 + 0.5 * uNight);
+      float f = smoothstep(0.6, 0.98, s);
+      vec3 ring = mix(uShallow, uDeep, 0.35);
+      ring = mix(ring, ring * vec3(0.5, 0.62, 0.95), uNight * 0.45);
+      diffuseColor.rgb = mix(ring, vec3(0.93, 0.97, 1.0), f * 0.6);
+      diffuseColor.a = 0.1 + 0.45 * f;
+      wGlow += vec3(0.3, 0.35, 0.4) * f * 0.3 * uNight;
     } else if (wKind > 0.5) {
-      // A falling stream: pale streaks running down, brighter where the water is thick.
+      // A falling stream: WT2: the SAME water as the pool under it (its main colour) with soft paler streaks running down.
       float run = sin(vWaterPos.y * 13.0 + t * 8.0 + (p.x + p.y) * 17.0);
-      diffuseColor.rgb = mix(uShallow * 1.15, vec3(1.0), smoothstep(-0.2, 0.9, run) * 0.8);
-      diffuseColor.a = 0.9;
-      wGlow += uShallow * 0.12 * uNight;
+      vec3 fall = mix(uShallow, uDeep, 0.35) * 1.08;
+      fall = mix(fall, fall * vec3(0.5, 0.62, 0.95), uNight * 0.45);
+      diffuseColor.rgb = mix(fall, vec3(0.93, 0.97, 1.0), smoothstep(0.3, 1.0, run) * 0.35);
+      diffuseColor.a = 0.82;
+      wGlow += uShallow * 0.08 * uNight;
     } else {
       float top = step(0.99, wShade);
-      // The depth tint in soft bands (three steps, blended half way: stylised, never a hard terrace).
+      // The depth tint: WT2 (owner 9 Dec, "strangely divided" water): one smooth fade, no bands (the old three half-steps read as stripes).
       float dp = smoothstep(0.0, 1.0, clamp(wDeep, 0.0, 1.0));
-      dp = mix(dp, floor(dp * 3.0 + 0.5) / 3.0, 0.35);
       vec3 col = mix(uShallow, uDeep, dp);
       float a = mix(uAlpha.x, uAlpha.y, dp);
       // A calm shimmer: two slow crossing waves.
@@ -91,10 +94,11 @@ export const WATER_LOOK_GLSL = `
       float cx = sin(p.x * 3.3 + sin(p.y * 2.1 + t * 0.7) * 1.4 + t * 0.3);
       float cz = sin(p.y * 3.1 + sin(p.x * 1.9 - t * 0.6) * 1.4 - t * 0.25);
       float net = 1.0 - min(abs(cx), abs(cz));
-      col = mix(col, uShallow * 1.3 + 0.06, smoothstep(0.9, 1.0, net) * (1.0 - dp) * 0.4 * (1.0 - uNight * 0.7) * top);
+      // WT2: quieter (0.4 -> 0.14, streaks 0.22 -> 0.1): calm water, not a patchwork of light shapes.
+      col = mix(col, uShallow * 1.3 + 0.06, smoothstep(0.9, 1.0, net) * (1.0 - dp) * 0.14 * (1.0 - uNight * 0.7) * top);
       // Slow soft light streaks drifting across (more over the deep).
       float s = sin(dot(p, vec2(0.9, 0.55)) * 3.4 + t * 0.55 + sin(p.y * 1.1 - t * 0.35) * 1.6);
-      col = mix(col, uGlint, smoothstep(0.82, 0.97, s) * (0.35 + 0.65 * dp) * 0.22 * top);
+      col = mix(col, uGlint, smoothstep(0.82, 0.97, s) * (0.35 + 0.65 * dp) * 0.1 * top);
       // Night: cooler and deeper.
       col = mix(col, col * vec3(0.5, 0.62, 0.95), uNight * 0.45);
       col *= wShade;
@@ -103,7 +107,7 @@ export const WATER_LOOK_GLSL = `
       float foam = (1.0 - smoothstep(0.03, edge, wShore)) * top;
       float lap = 0.5 + 0.5 * sin(t * 0.8 + (p.x - p.y) * 0.7);
       float ringAt = edge + 0.06 + 0.1 * lap;
-      foam = max(foam, (1.0 - smoothstep(0.0, 0.045, abs(wShore - ringAt))) * 0.35 * top);
+      foam = max(foam, (1.0 - smoothstep(0.0, 0.045, abs(wShore - ringAt))) * 0.12 * top); // WT2: a faint second ring (was 0.35)
       vec3 fc = mix(vec3(0.93, 0.97, 1.0), vec3(0.6, 0.72, 0.92), uNight);
       col = mix(col, fc, foam * 0.85);
       a = mix(a, 0.96, foam);
@@ -142,7 +146,7 @@ export function tagWater<T extends THREE.Object3D>(o: T): T {
 }
 
 /** The shared water material for one site (see the file head). One per place; every mesh of that place may share it. */
-export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; calm?: boolean; side?: THREE.Side; wave?: number } = {}): WaterLook {
+export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; calm?: boolean; side?: THREE.Side; wave?: number; foam?: number } = {}): WaterLook {
   const tone: WaterTone = WATER_TONES[opts.tone ?? 'clear'];
   const calm0 = opts.calm ?? prefersReducedMotion();
   const wave = opts.wave ?? 0;
@@ -156,7 +160,7 @@ export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; c
     uDeep: { value: mixTone(tone.deep) },
     uGlint: { value: mixTone(tone.glint) },
     uAlpha: { value: new THREE.Vector2(tone.alpha[0], tone.alpha[1]) },
-    uFoamW: { value: tone.foam },
+    uFoamW: { value: opts.foam ?? tone.foam }, // WT2: a narrow water (the town canal, 2 wide) asks for a thinner line
   };
   const material = new THREE.MeshStandardMaterial({
     color: 0xffffff,

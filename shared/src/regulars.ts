@@ -16,6 +16,7 @@ import { addSeen } from './seen.ts';
 import { nightActive } from './tavernNight.ts';
 import type { TavernState } from './tavern.ts';
 import type { SeenMap } from './types.ts';
+import type { RegularLookData } from './regularsStory.ts';
 
 export interface Regular {
   id: string;
@@ -28,6 +29,14 @@ export interface Regular {
   /** The seed of their look (guestLook), so a regular always looks the same. */
   lookSeed: number;
   lines: { arrive: string[]; fav: string[]; plain: string[] };
+  /** RG2 (regularsStory.ts): their own clothes, favourite seat types (+ how the Book says it), requests in order, five story steps, the keepsake.
+   *  Optional: the errand regular-lites (errands.ts) have none of them. */
+  look?: RegularLookData;
+  seats?: string[];
+  seatName?: string;
+  asks?: string[];
+  story?: string[];
+  keepsake?: string;
 }
 
 export const REGULARS: readonly Regular[] = (data as { regulars: Regular[] }).regulars;

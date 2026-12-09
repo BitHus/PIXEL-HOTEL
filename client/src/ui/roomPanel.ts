@@ -7,7 +7,7 @@ import { BUILD_CELL, CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_
 import { ROOM_NAMES } from './infoPanel.ts';
 import { el, textButton } from './dom.ts';
 import { panelShell } from './panelShell.ts';
-import { stylePreviewUrl } from '../render/styleArt.ts';
+import { stylePreviewUrl } from '../render/stylePaint.ts';
 import { moneyWords } from './moneyWord.ts';
 
 export interface RoomHooks {

@@ -19,6 +19,8 @@ export const FOUNTAIN_WATER = {
   basinY: 0.38, basinR: 2.2, bowlY: 1.585, bowlR: 1.2, topY: 2.305, topR: 0.6,
   fallR: 1.3, topFallR: 0.68, fallW: 0.2, falls: 4, jets: 4, jetFrom: 2.1, jetTo: 1.45, jetPeak: 0.62, coins: 9,
 } as const;
+/** WT2: the town's foam line (blocks): thin, only at the banks (the shared 'clear' tone's 0.3 covered a third of the 2-wide canal). */
+export const TOWN_FOAM = 0.12;
 /** The canal's surface lies this far above its bed plate. */
 export const CANAL_SURFACE_LIFT = 0.1;
 
@@ -39,28 +41,52 @@ interface Buf {
   idx: number[];
 }
 
-/** The canal's surface: one quad per open water cell; a corner is 'bank' when any of the four cells round it is not water. Pure. */
-export function canalSurface(y: number, buf: Buf = { pos: [], water: [], idx: [] }): Buf {
-  const wet = (c: number, r: number): boolean => canalCells().has(`${c},${r}`);
-  // The town's edge (the water gate, the south arch) is no bank: the water runs on under the wall.
-  const bank = (c: number, r: number): number => {
-    for (const [dc, dr] of [[0, 0], [-1, 0], [0, -1], [-1, -1]] as const) {
-      const cc = c + dc;
-      const rr = r + dr;
-      if (rr < 0 || rr >= SQUARE_H || cc < 0 || cc >= SQUARE_W) continue;
-      if (!wet(cc, rr)) return 1;
+/** WT2: each canal cell is split into CANAL_SUB x CANAL_SUB quads so the bank distance is smooth (owner 9 Dec: "the river was strangely
+ * divided": one quad per cell with a 0 / 1 corner drew a triangle of foam at every step of the bend). */
+export const CANAL_SUB = 2;
+/** WT2: the bank distance is measured up to this many blocks (the canal is 2 wide: its middle is 1). */
+const SHORE_CAP = 3;
+
+/** WT2: the true distance (blocks) from a point to the nearest dry cell next to the canal, capped. The town's edge (the water gate, the
+ * south arch) is no bank: the water runs on under the wall. Pure. */
+export function canalShore(x: number, z: number, wet: (c: number, r: number) => boolean): number {
+  let best = SHORE_CAP;
+  const c0 = Math.floor(x);
+  const r0 = Math.floor(z);
+  for (let rr = r0 - SHORE_CAP; rr <= r0 + SHORE_CAP; rr++) {
+    for (let cc = c0 - SHORE_CAP; cc <= c0 + SHORE_CAP; cc++) {
+      if (rr < 0 || rr >= SQUARE_H || cc < 0 || cc >= SQUARE_W || wet(cc, rr)) continue;
+      const dx = Math.max(cc - x, 0, x - (cc + 1));
+      const dz = Math.max(rr - z, 0, z - (rr + 1));
+      best = Math.min(best, Math.hypot(dx, dz));
     }
-    return 0;
-  };
-  for (const k of canalCells()) {
+  }
+  return best;
+}
+
+/** The canal's surface: CANAL_SUB^2 quads per open water cell, each vertex carrying its true distance to the bank (canalShore). Pure. */
+export function canalSurface(y: number, buf: Buf = { pos: [], water: [], idx: [] }): Buf {
+  const cells = canalCells();
+  const wet = (c: number, r: number): boolean => cells.has(`${c},${r}`);
+  const n = CANAL_SUB;
+  for (const k of cells) {
     const [c, r] = k.split(',').map(Number) as [number, number];
     if (!canalHole(c, r)) continue;
     const b = buf.pos.length / 3;
-    for (const [dc, dr] of [[0, 0], [0, 1], [1, 1], [1, 0]] as const) {
-      buf.pos.push(c + dc, y, r + dr);
-      buf.water.push(1 - bank(c + dc, r + dr), 0);
+    for (let j = 0; j <= n; j++) {
+      for (let i = 0; i <= n; i++) {
+        const x = c + i / n;
+        const z = r + j / n;
+        buf.pos.push(x, y, z);
+        buf.water.push(canalShore(x, z, wet), 0);
+      }
     }
-    buf.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const a = b + j * (n + 1) + i;
+        buf.idx.push(a, a + n + 1, a + n + 2, a, a + n + 2, a + 1);
+      }
+    }
   }
   return buf;
 }
@@ -182,9 +208,11 @@ export function createTownWater(fountain: { x: number; z: number } | null): Town
       vDecl: 'attribute vec2 aWater;\nvarying vec2 vWater;',
       vBody: 'vWater = aWater;',
       fDecl: 'varying vec2 vWater;',
-      fBody: 'wKind = vWater.y;\n    wShore = vWater.x;\n    wDeep = clamp(vWater.x * 0.9, 0.0, 1.0);',
+      // WT2: ONE calm water: the canal, the basin and both bowls reach the same main colour a short way from their bank (a soft fade, never
+      // a deep-blue middle in one bowl and teal in the next).
+      fBody: 'wKind = vWater.y;\n    wShore = vWater.x;\n    wDeep = smoothstep(0.0, 1.0, vWater.x) * 0.6;',
     },
-    { tone: 'clear', side: THREE.DoubleSide },
+    { tone: 'clear', side: THREE.DoubleSide, foam: TOWN_FOAM },
   );
   const material = look.material;
   const mesh = tagWater(new THREE.Mesh(geo, material));

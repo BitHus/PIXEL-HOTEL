@@ -15,6 +15,8 @@ import {
   isWarmServe,
   lightMidwinterLantern,
   midwinterBoughs,
+  midwinterEndsSoon,
+  midwinterServeLine,
   midwinterLanternSpots,
   midwinterOf,
   midwinterOpen,
@@ -171,5 +173,35 @@ describe('save', () => {
     const old = { ...fresh() };
     delete old.events;
     expect(midwinterOf(old)).toEqual({ served: 0, lit: [], boughs: 0, claimed: false });
+  });
+});
+
+describe('MW2/MW3/MW4/MW8 card and toast facts', () => {
+  const staged = (renown: number): GameState => {
+    const s = fresh();
+    return { ...s, player: { ...s.player, staged: true }, tavern: { ...s.tavern, renown } };
+  };
+
+  it('MW2: the serve line says tickets and the warm count', () => {
+    expect(midwinterServeLine({ tickets: 2, warm: 3, need: 5 })).toBe('+2 Midwinter tickets, warm serves 3 of 5.');
+    expect(midwinterServeLine({ tickets: 1, warm: null, need: 5 })).toBe('+1 Midwinter ticket.');
+    expect(midwinterServeLine({ tickets: 2, warm: 5, need: 5 })).toBe('+2 Midwinter tickets, warm serves 5 of 5, done!');
+    expect(midwinterServeLine({ tickets: 0, warm: null, need: 5 })).toBe('');
+  });
+
+  it('MW3: a staged save before the land waits; at the land renown or an old save nothing waits', () => {
+    expect(midwinterView(staged(20), IN).landWaits).toEqual({ renown: 20, need: 80 });
+    expect(midwinterView(staged(80), IN).landWaits).toBeNull();
+    const old = fresh();
+    expect(midwinterView({ ...old, player: { ...old.player, staged: undefined } }, IN).landWaits).toBeNull();
+  });
+
+  it('MW4 + MW8: ended after the window, ends soon only in its last day, never by a forced look', () => {
+    expect(midwinterView(fresh(), MIDWINTER_END_MS).ended).toBe(true);
+    expect(midwinterView(fresh(), IN).ended).toBe(false);
+    expect(midwinterEndsSoon(MIDWINTER_END_MS - 3_600_000)).toBe(true);
+    expect(midwinterEndsSoon(MIDWINTER_END_MS - 2 * 86_400_000)).toBe(false);
+    expect(midwinterEndsSoon(MIDWINTER_END_MS)).toBe(false);
+    expect(midwinterView(fresh(), BEFORE, true).endsSoon).toBe(false);
   });
 });

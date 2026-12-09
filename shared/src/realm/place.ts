@@ -11,6 +11,7 @@ import type { Player } from '../types.ts';
 import { chunkOf, storeChunk } from './codec.ts';
 import { isSolid, kindIndex, kindOf, setCell, type RealmCell, type RealmGrid } from './grid.ts';
 import { isStairKind, placedKind } from './kinds.ts';
+import { realmBuildTop } from './plate.ts';
 import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
@@ -79,7 +80,7 @@ export const realmReachBonus = (player: Player): number => Math.max(0, blockReac
  * stairs (on a stair's top), support (nothing solid next to it), reach. `body` null = no reach and no body check (tests, the server's own).
  */
 export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, bonus = 0): RealmProblem | null {
-  if (cell.y >= g.h) return 'too_high';
+  if (cell.y >= g.h || cell.y > realmBuildTop(g.gen)) return 'too_high'; // GEN 3: the plate builds up to REALM_PLATE_BUILD_TOP
   if (protectedPlot(g, cell.x, cell.z)) return 'protected';
   const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
   if (open) return open;

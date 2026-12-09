@@ -2,7 +2,7 @@
 // palette is the realm's own, append-only list of kinds: the fixed base kinds first (REALM_BASE_PALETTE), then blocks.json ids
 // ("<id>", stairs "<id>@<0-3>"). The grid always spans the full REALM_MAX x REALM_H x REALM_MAX footprint; only the centred window of
 // `size` columns is playable: outside it every read is air (and below y 0 bedrock, so no bottom faces are drawn).
-import { REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX } from '../config/realm.ts';
+import { REALM_GEN_PLATE, REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX, REALM_PLATE_MAX } from '../config/realm.ts';
 
 /** The base kinds, always the first palette entries in this order (gen 1 terrain uses only these). */
 export const REALM_BASE_PALETTE: readonly string[] = ['air', 'bedrock', 't:stone', 't:dirt', 'grass', 'lava'];
@@ -66,8 +66,9 @@ export interface RealmGrid {
 export const REALM_BASE_PALETTE_2: readonly string[] = [...REALM_BASE_PALETTE, ...REALM_GEN2_KINDS];
 /** The base palette a generator's terrain uses (a saved realm's palette starts with it). */
 export const basePaletteOf = (gen: number): readonly string[] => (gen === 2 ? REALM_BASE_PALETTE_2 : REALM_BASE_PALETTE);
-/** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 the island. */
-export const footprintOf = (gen: number): { w: number; d: number } => (gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : { w: REALM_MAX, d: REALM_MAX });
+/** The footprint (columns along x and z) of a generator: gen 1 the REALM_MAX square, gen 2 the island, gen 3 (the plate) REALM_PLATE_MAX. */
+export const footprintOf = (gen: number): { w: number; d: number } =>
+  gen === 2 ? { w: REALM_ISLAND_W, d: REALM_ISLAND_H } : gen === REALM_GEN_PLATE ? { w: REALM_PLATE_MAX, d: REALM_PLATE_MAX } : { w: REALM_MAX, d: REALM_MAX };
 
 /** The playable window of a land of `size` columns, centred in the footprint (default gen 1's REALM_MAX; x1, z1 exclusive). */
 export function realmWindow(size: number, foot: { w: number; d: number } = { w: REALM_MAX, d: REALM_MAX }): { x0: number; z0: number; x1: number; z1: number } {

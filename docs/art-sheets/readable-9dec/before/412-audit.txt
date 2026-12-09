@@ -1,0 +1,133 @@
+412 01-hud-tavern: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 01-hud-tavern: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 02-menu: btn.gm3d-x "✗" fs0 c1.5
+412 02-menu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 02-menu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-01-Quests: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-01-Quests: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-01-Quests: btn.panel-close "✗" fs0 c1.5
+412 03-tile-02-Skills: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-02-Skills: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skills-tier.locked "Ring 2: spend 3 points on th" fs13.6 c9.6 op0.60
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skills-tier.locked "Ring 3: spend 7 points on th" fs13.6 c9.6 op0.60
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: skill-locked-tag "Locked" fs11.52 c8.5 op0.90
+412 03-tile-02-Skills: btn.panel-close "✗" fs0 c1.5
+412 03-tile-03-Book: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-03-Book: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-03-Book: tab-name "Food and crops" fs13 c6.4 OFF
+412 03-tile-03-Book: book-reward-step "25%" fs14 c6.0 op0.55
+412 03-tile-03-Book: SPAN "40" fs14 c9.6 op0.55
+412 03-tile-03-Book: book-reward-step "50%" fs14 c6.0 op0.55
+412 03-tile-03-Book: SPAN "100" fs14 c9.6 op0.55
+412 03-tile-03-Book: book-reward-step "75%" fs14 c6.0 op0.55
+412 03-tile-03-Book: SPAN "220" fs14 c9.6 op0.55
+412 03-tile-03-Book: book-reward-step "100%" fs14 c6.0 op0.55
+412 03-tile-03-Book: SPAN "500" fs14 c9.6 op0.55
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: book-name "???" fs14 c9.6 op0.60
+412 03-tile-03-Book: book-sub.book-status "Not found yet" fs13 c9.6 op0.60
+412 03-tile-03-Book: btn.panel-close "✗" fs0 c1.5
+412 03-tile-05-Workshop: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-05-Workshop: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-05-Workshop: catalog-name.rank-name "Bone chair" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, 1 seat, appeal 2" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Skull lamp" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, light, appeal 4" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Coffin table" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, surface, appeal 6" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Wall torch" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, light, appeal 4" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Bone throne" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, 1 seat, appeal 12" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name "Crypt flagstones" fs16 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-sub "Floor, yours forever" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name "Bone wall" fs16 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-sub "Wall, yours forever" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Slime jar" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, appeal 5" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: catalog-name.rank-name "Bat wing fan" fs16 c1.5 op0.70
+412 03-tile-05-Workshop: catalog-sub "Furniture, appeal 5" fs15 c9.6 op0.70
+412 03-tile-05-Workshop: btn.panel-close "✗" fs0 c1.5
+412 03-tile-06-Emotes: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-06-Emotes: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-06-Emotes: btn.em3d-x "✗" fs0 c1.5
+412 03-tile-06-Emotes: em3d-cap "Wave" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Dance 1" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Laugh" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Cheer" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Blow kiss" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Jump" fs11 c9.6
+412 03-tile-06-Emotes: em3d-cap "Sleep" fs11 c9.6
+412 03-tile-07-Photo: btn.photo-x "✗" fs0 c1.2
+412 03-tile-08-Avatar: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-08-Avatar: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-08-Avatar: btn.panel-close "✗" fs0 c1.5
+412 03-tile-09-Room: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-09-Room: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-09-Room: btn.panel-close "✗" fs0 c1.5
+412 03-tile-10-Board: btn.panel-close "✗" fs0 c1.5
+412 03-tile-10-Board: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-10-Board: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-11-Settings: btn.gm3d-x "✗" fs0 c1.5
+412 03-tile-11-Settings: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 03-tile-11-Settings: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-catalog: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-catalog: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-catalog: btn.panel-close "✗" fs0 c1.5
+412 04-build: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-build: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-worlds: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-worlds: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-worlds: tm-row-name "Mine tunnel" fs15 c9.6 op0.70
+412 04-worlds: tm-row-sub "Opens at level 3" fs12 c9.6 op0.59
+412 04-worlds: lock-tag "Locked" fs13 c7.5 op0.70
+412 04-worlds: btn.panel-close "✗" fs0 c1.5
+412 04-bag: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 04-bag: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-brew: btn "Brew" fs15 c8.9 op0.50
+412 05-brew: btn "Brew" fs15 c8.9 op0.50
+412 05-brew: btn "Brew" fs15 c8.9 op0.50
+412 05-brew: btn "Brew" fs15 c8.9 op0.50
+412 05-brew: btn "Brew" fs15 c8.9 op0.50
+412 05-brew: btn.panel-close "✗" fs0 c1.5
+412 05-brew: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-brew: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-stove: btn "Cook" fs15 c8.9 op0.50
+412 05-stove: btn "Cook" fs15 c8.9 op0.50
+412 05-stove: btn "Cook" fs15 c8.9 op0.50
+412 05-stove: btn.panel-close "✗" fs0 c1.5
+412 05-stove: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-stove: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-taps: btn.panel-close "✗" fs0 c1.5
+412 05-taps: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-taps: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-barmenu: btn.panel-close "✗" fs0 c1.5
+412 05-barmenu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 05-barmenu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 06-welcome: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 06-welcome: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 07-welcome-then-menu: btn.gm3d-x "✗" fs0 c1.5
+412 07-welcome-then-menu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 07-welcome-then-menu: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 08-welcome-then-catalog: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 08-welcome-then-catalog: orders-verb "Wants Root ale: tap here" fs13 c1.0
+412 08-welcome-then-catalog: btn.panel-close "✗" fs0 c1.5

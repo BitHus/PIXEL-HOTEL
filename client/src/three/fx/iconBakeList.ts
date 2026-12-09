@@ -178,6 +178,8 @@ export const FURNITURE_ICONS: readonly string[] = [
   'market_trade_sign', 'market_barrel_seat',
   // C5 showcase pieces (models/showcase.ts; bake: --set=furniture --only=curio_shelf / best_catch_plaque)
   'curio_shelf', 'best_catch_plaque',
+  // RG2 regulars' keepsakes (models/keepsakes.ts; bake: --set=furniture --only=keepsake_)
+  'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

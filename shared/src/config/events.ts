@@ -18,6 +18,8 @@ export const MIDWINTER_LANTERN_REACH = 2;
 export const MIDWINTER_BOUGH_GOAL = 1;
 /** Boughs a felled realm tree gives while the event runs. */
 export const MIDWINTER_BOUGHS_PER_TREE = 1;
+/** MW8: the card and one toast warn this long before the window ends (UI only, no economy number). */
+export const MIDWINTER_WARN_MS = 24 * 60 * 60 * 1000;
 
 // EV3 EVENT TICKETS (owner 3 Dec: a plain bag item, no wallet field, NO visible earn cap; the limit is the event stall's small stock + prices,
 // shared/data/midwinter.json shop). Earned by serving while Midwinter Lights runs (events/midwinterTickets.ts). PROPOSALS.

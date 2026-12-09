@@ -38,6 +38,7 @@ const TIGHT_CULL = /^town-(q\d|block-|back-|scape-)/;
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
+import { townDarkNow } from './townNight3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
@@ -427,11 +428,14 @@ export function buildSquareWorld(room: Room): World {
       if (water) {
         // WT1: the shared water look stands still under reduced motion (drawn, not moving).
         water.setCalm(reducedMotion());
+        // MW1: the canal follows the town's clock grade (townNight3d.ts) while the square's life runs; else the stage's toggle.
+        const d = townDarkNow();
+        if (d !== null) water.night(d);
         water.update(tt);
       }
     },
     night(n: boolean) {
-      water?.night(n);
+      if (townDarkNow() === null) water?.night(n);
     },
   };
 }

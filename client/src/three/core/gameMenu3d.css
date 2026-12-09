@@ -198,9 +198,9 @@
 
 #ui .gm3d-opt-hint {
   font-family: var(--font), sans-serif;
-  font-size: 12px;
-  line-height: 14px;
-  opacity: 0.75;
+  font-size: var(--fs-xs);
+  line-height: 16px;
+  opacity: 0.85;
 }
 
 #ui .gm3d-settings .btn {

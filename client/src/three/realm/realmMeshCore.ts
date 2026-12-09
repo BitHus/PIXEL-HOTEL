@@ -53,6 +53,8 @@ export interface ChunkSlab {
   cz: number;
   h: number;
   cells: Uint8Array;
+  /** LAND PLATE S2: the first level drawn (a gen 3 plate draws its y 0 itself, plate3d.ts). Absent = 0. The cells below still shade (AO). */
+  from?: number;
 }
 
 export interface PackedMesh {
@@ -139,7 +141,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
   const get = (x: number, y: number, z: number): number => (y < 0 ? BEDROCK : y >= h ? AIR : cells[(y * SLAB_W + (z - z0 + 1)) * SLAB_W + (x - x0 + 1)]!);
   const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1);
   const occ = (x: number, y: number, z: number): number => (opaque(get(x, y, z)) ? 1 : 0);
-  for (let y = 0; y < h; y++)
+  for (let y = s.from ?? 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
       for (let x = x0; x < x0 + CHUNK_W; x++) {
         const id = get(x, y, z);

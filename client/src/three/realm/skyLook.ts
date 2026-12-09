@@ -26,6 +26,16 @@ export const SKY_TABLE: Readonly<Record<SkyKey, SkyRow>> = {
   dusk: { sky: ['plum', 'dusk', 0.5], hemi: ['orchid', 'steel', 0.5], ground: ['walnut', 'outline', 0.5], hemiI: 1.7, sun: ['orange', 'rose', 0.5], sunI: 1.3 },
 };
 
+/** MW6 SNOW LIGHT (Midwinter on the land): snow is the palest ground, so the warm rows above turn it into orange sand at golden hour and
+ * dusk and into one white sheet at noon. Under snow the LIGHT parts of each row are cooler and a little softer (blue shade from the sky,
+ * a peach-rose low sun, never gold); the sky colours stay the rows' own. Night is unchanged (it already reads well). */
+export const SNOW_LIGHT: Readonly<Partial<Record<SkyKey, Omit<SkyRow, 'sky'>>>> = {
+  dawn: { hemi: ['orchid', 'white', 0.6], ground: ['slate', 'steel', 0.5], hemiI: 1.55, sun: ['rose', 'white', 0.45], sunI: 1.35 },
+  day: { hemi: ['sky', 'white', 0.7], ground: ['slate', 'silver', 0.5], hemiI: 1.75, sun: ['cream', 'white', 0.5], sunI: 1.95 },
+  golden: { hemi: ['silver', 'cream', 0.45], ground: ['steel', 'tan', 0.35], hemiI: 1.6, sun: ['skin', 'gold', 0.3], sunI: 1.75 },
+  dusk: { hemi: ['steel', 'silver', 0.4], ground: ['slate', 'dusk', 0.5], hemiI: 1.5, sun: ['rose', 'skin', 0.4], sunI: 1.05 },
+};
+
 /** How grey the sky turns, how much the sun weakens and how wet the ground reads at full weather (amount 1). */
 export const WEATHER_MOOD: Readonly<Record<Weather, { grey: number; greyTo: PaletteName; sunCut: number; hemiCut: number; wet: number }>> = {
   clear: { grey: 0, greyTo: 'steel', sunCut: 0, hemiCut: 0, wet: 0 },
@@ -71,11 +81,16 @@ export interface SkyLook {
 
 /**
  * The look of a sky state: the table rows from -> to blended by ambient.t, then the weather mood by weatherAmount. `daySky` = a season's
- * day sky (Midwinter) in place of the day row's sky colour.
+ * day sky (Midwinter) in place of the day row's sky colour. `snowy` = the land lies under snow (MW6: the SNOW_LIGHT rows light it).
  */
-export function skyLook(s: SkyState, daySky: Rgb | null = null): SkyLook {
-  const a = SKY_TABLE[s.ambient.from];
-  const b = SKY_TABLE[s.ambient.to];
+export function skyLook(s: SkyState, daySky: Rgb | null = null, snowy = false): SkyLook {
+  const rowOf = (k: SkyKey): SkyRow => {
+    const r = SKY_TABLE[k];
+    const w = snowy ? SNOW_LIGHT[k] : undefined;
+    return w ? { ...w, sky: r.sky } : r;
+  };
+  const a = rowOf(s.ambient.from);
+  const b = rowOf(s.ambient.to);
   const t = Math.max(0, Math.min(1, s.ambient.t));
   const skyOf = (k: SkyKey, r: SkyRow): Rgb => (k === 'day' && daySky ? daySky : mixOf(r.sky));
   const mood = WEATHER_MOOD[s.weather];

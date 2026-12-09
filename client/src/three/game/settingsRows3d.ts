@@ -21,6 +21,7 @@ import { MOVE_MODE_LABEL, thumbsChoice } from '../core/moveMode.ts';
 import { type EffectsLevel, type Particles3d, readEffects, writeEffects } from '../core/particles3d.ts';
 import { nextQualityPref, qualityRowLabel } from '../core/quality3d.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
+import { crashCount, problemReport } from '../core/crashGuard3d.ts';
 import { setupSaveFile3d } from '../core/saveFile3d.ts';
 import { WORLD_MODE_KEY, type WorldMode } from './oneWorld.ts';
 import { timingsText } from './stepTimings3d.ts';
@@ -219,6 +220,10 @@ export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, s
   const stats = setupDebugStats3d(renderer, menu);
   setupSaveFile3d(menu, storage, halt);
   // 2.1 STEP TIMINGS: when each guide step ticked and the first pour (this session, else the last one).
+  // AD4: the last errors of this page (memory only) for the player to copy and send by hand; the game sends nothing.
+  menu.addSetting(() => `Copy a problem report (${crashCount()} errors)`, () => {
+    void navigator.clipboard?.writeText(problemReport()).then(() => toast('Problem report copied.'), () => toast('Could not copy here.'));
+  }, 'Copies a short list of the last errors on this page, to send to us yourself if something broke', 'Debug');
   menu.addSetting(() => 'Step timings: tap to show', () => toast(timingsText()), 'How long into the session each first-steps step ticked, and the first pour (a debug list, device only)', 'Debug');
   watchContextLoss3d(renderer.domElement);
   // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.

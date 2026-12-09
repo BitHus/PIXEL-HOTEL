@@ -116,6 +116,17 @@ export const REGULARS_ENABLED = true;
 export const REGULAR_FAV_GEMS = 2;
 /** ... and this many for a dish or drink of their taste. */
 export const REGULAR_TASTE_GEMS = 1;
+// RG2 REGULARS REFRESH + F5-1 THE USUAL (regularsStory.ts). Friendship pays NO money: hearts, story steps and one bound keepsake only.
+/** Friendship points for one heart each (points = visits + REGULAR_REQUEST_POINTS x requests served + usuals poured right). 5 hearts = the whole story. */
+export const REGULAR_HEART_STEPS = [1, 4, 8, 13, 20] as const;
+/** A request served is worth this many friendship points. */
+export const REGULAR_REQUEST_POINTS = 3;
+/** From this many hearts a regular orders "the usual" (no ticket; the player pours from memory). */
+export const REGULAR_USUAL_HEARTS = 3;
+/** ... and only when guests can order at least this many things now (with one thing on the menu there is nothing to remember). */
+export const REGULAR_USUAL_MIN_OFFERS = 2;
+/** A regular with hearts asks for their next request on every n-th visit ("now and then"). */
+export const REGULAR_REQUEST_EVERY = 2;
 
 // D-TR1 WAITING BENCH + DOOR LINE (docs/RESEARCH-DEEP-TRAVELLERS-REST.md D-TR1). queue.ts. PROPOSAL numbers, OWNER OPEN. No money of its own.
 /** Kill switch: guests who find no free seat wait in a line by the door (TavernWorld.doorLine overrides it per step; older rules tests run without it). */

@@ -37,6 +37,8 @@ export function pondOf(land: PondLand): RealmPond {
   const p = tavernPlot(land).pond;
   let level = Number.POSITIVE_INFINITY;
   for (let z = p.z0; z < p.z0 + p.d; z++) for (let x = p.x0; x < p.x0 + p.w; x++) level = Math.min(level, groundAt(land.gen, land.seed, x, z));
+  // GEN 3: an empty pond plot (the plate has no seeded pond): its level is the ground at its corner, so nothing reads an endless level.
+  if (!Number.isFinite(level)) level = groundAt(land.gen, land.seed, p.x0, p.z0);
   return { ...p, level };
 }
 

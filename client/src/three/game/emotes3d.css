@@ -69,7 +69,7 @@
   font-family: var(--font), sans-serif;
 }
 #ui .em3d-disc .pixel-icon { width: 24px; height: 24px; image-rendering: pixelated; }
-#ui .em3d-cap { font-size: 10px; line-height: 1; }
+#ui .em3d-cap { font-size: var(--fs-2xs); line-height: 1; white-space: nowrap; }
 #ui .em3d-says {
   display: grid;
   grid-template-columns: 1fr 1fr;

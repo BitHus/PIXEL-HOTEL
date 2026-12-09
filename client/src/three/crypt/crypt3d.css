@@ -51,7 +51,7 @@ body.in-crypt3d .guide-pointer {
 .crypt3d-hp-text {
   position: absolute;
   inset: 0;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 16px;
   text-align: center;
 }

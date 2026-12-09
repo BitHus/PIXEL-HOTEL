@@ -59,7 +59,7 @@
 
 .gf3d-pick-name {
   max-width: 100%;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1.2;
   text-align: center;
   overflow-wrap: anywhere;

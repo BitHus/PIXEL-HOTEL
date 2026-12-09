@@ -271,8 +271,8 @@
 }
 #ui .online-visit .online-door-hint {
   color: var(--ui-muted, #8b9bb4);
-  font-size: 12px;
-  line-height: 15px;
+  font-size: var(--fs-xs);
+  line-height: 16px;
 }
 #ui .online-visit .online-door-pick[aria-pressed='true'] {
   background: rgba(254, 174, 52, 0.14);

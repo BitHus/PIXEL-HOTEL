@@ -28,6 +28,7 @@ import type { InputRouter3d } from './inputRouter3d.ts';
 import { FOLLOW_DEADZONE } from './isoCamera.ts';
 import { runStickOn } from './moveMode.ts';
 import { townAvatar } from '../square/townFade3d.ts';
+import { frameFailed, frameOk, markStarted } from './crashGuard3d.ts';
 import { createAvatarXray } from './avatarXray3d.ts';
 import type { Particles3d } from './particles3d.ts';
 import type { Stage } from './stage.ts';
@@ -76,10 +77,22 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
   };
+  // AD4 NO SILENT CRASH (core/crashGuard3d.ts): a throwing frame is caught and noted; frames that keep failing raise the Reload card.
   stage.renderer.setAnimationLoop((now: number) => {
+    try {
+      frame(now);
+      frameOk();
+    } catch (e) {
+      frameFailed(e);
+    }
+  });
+  function frame(now: number): void {
     // SAFE LOAD: a second frame means the first one ran through: the game started, so the save it came from becomes the backup.
     h.stats.frame(now);
-    if (++frames === 2) api.confirmStarted();
+    if (++frames === 2) {
+      api.confirmStarted();
+      markStarted();
+    }
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
     const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
     last = now;
@@ -147,5 +160,5 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     xray.update(me.c.root, townAvatar() !== null && me.c.root.visible);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
     stage.renderer.render(stage.scene, rig.camera);
-  });
+  }
 }

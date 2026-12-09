@@ -4,13 +4,21 @@
      --lh      line height of running text (never under 1.35)
      --pad     padding inside panels and cards     --gap   gap between rows, cards and buttons
    ui.css and skin.css use var(--fs-xs|sm|md); new CSS must too (no raw font-size under 14 px on a phone).
-   The values below are the DEFAULT = desktop; the phone class is the roomy one (the owner: text too tight on a phone). */
+   The values below are the DEFAULT = desktop; the phone class is the roomy one (the owner: text too tight on a phone).
+   READABLE 9 DEC (F15, pixel font stays): THE TYPE SCALE, smallest to biggest:
+     --fs-2xs  counters, stamps, key caps, tiny tags (11 desktop, 12 tablet / phone: the floor, nothing smaller on a phone)
+     --fs-xs   captions, sub lines, hints        --fs-sm  small body        --fs-md  second-level body   --fs  body
+     --fs-lg   card and row titles (18)          --fs-xl  panel titles (20)
+   A raw font-size in px is only for icon glyphs and decorative marks (sparkles, arrows), never for words or numbers. */
 
 :root {
   --fs: 16px;
+  --fs-lg: 18px;
+  --fs-xl: 20px;
   --fs-md: 14px;
   --fs-sm: 13px;
   --fs-xs: 12px;
+  --fs-2xs: 11px;
   --lh: 1.35;
   --pad: 6px;
   --gap: 6px;
@@ -21,6 +29,7 @@
   --fs-md: 15px;
   --fs-sm: 14px;
   --fs-xs: 13px;
+  --fs-2xs: 12px;
   --lh: 1.4;
   --pad: 8px;
   --gap: 8px;
@@ -31,6 +40,7 @@
   --fs-md: 15px;
   --fs-sm: 14px;
   --fs-xs: 13px;
+  --fs-2xs: 12px;
   --lh: 1.45;
   --pad: 8px;
   --gap: 8px;

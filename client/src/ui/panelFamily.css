@@ -133,7 +133,7 @@
   transform: translate(var(--dx), calc(var(--dy) + 1px));
 }
 #ui .em3d .em3d-cap {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   margin-top: 2px;
 }
 #ui .em3d .em3d-say.btn {

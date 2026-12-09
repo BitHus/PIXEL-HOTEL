@@ -46,6 +46,8 @@ body.photo-mode #ui > *:not(.photo-ui):not(.toast) {
 }
 #ui .photo-chips {
   display: flex;
+  flex-wrap: wrap; /* READABLE 9 DEC: at 360 'Top-down' ran off the edge; the chips wrap and centre instead of scrolling */
+  justify-content: center;
   gap: 6px;
   max-width: 100%;
   overflow-x: auto;

@@ -4,7 +4,7 @@
 
 import { STYLE_TYPES, styleKey } from '@pixel-hotel/shared';
 import { el, textButton, typing } from './dom.ts';
-import { stylePreviewUrl } from '../render/styleArt.ts';
+import { stylePreviewUrl } from '../render/stylePaint.ts';
 
 export interface PaintBarHooks {
   onBrush(styleId: string): void;

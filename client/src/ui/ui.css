@@ -2746,7 +2746,7 @@
   right: 1px;
   bottom: 0;
   font-family: var(--font), sans-serif;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 1;
   color: #fee761;
   text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;

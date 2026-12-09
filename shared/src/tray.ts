@@ -66,6 +66,8 @@ export interface OrderChip {
   where: 'bar' | 'table';
   /** 2.13: an unguessed riddle: what the guest said (the item stays hidden; a tap opens the guess). Absent = a plain order. */
   riddle?: string;
+  /** F5-1: the open riddle is a regular's "the usual" (no ticket; the chip says so). Absent = no. */
+  usual?: true;
 }
 
 /**
@@ -100,6 +102,7 @@ export function ordersStrip(t: Pick<TavernState, 'guests' | 'tray' | 'serveQueue
       state: ready ? 'ready' : g.id === pouringId ? 'pouring' : t.serveQueue.includes(g.id) ? 'queued' : 'waiting',
       where: g.kind2 === 'bar' ? 'bar' : 'table',
       ...(riddle ? { riddle } : {}),
+      ...(riddle && g.order.riddle?.usual !== undefined ? { usual: true as const } : {}),
     });
   }
   return chips;

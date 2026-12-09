@@ -8,6 +8,7 @@
 import { Assets, Rectangle, Texture } from 'pixi.js';
 import { FURNITURE_TYPES, type Facing } from '@pixel-hotel/shared';
 import { neededFacings, parseSpritePath, plantComplete, stripFrameCount, stripFrameX, stripId, type SpriteKind } from './spriteIndex.ts';
+import { setSpriteLookup } from './spriteLookup.ts';
 
 const URLS = import.meta.glob('../assets/sprites/*/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 
@@ -79,6 +80,17 @@ export function spriteTexture(kind: SpriteKind, id: string, variant = ''): Textu
 export function spriteUrl(kind: SpriteKind, id: string, variant = ''): string | null {
   return pick(kind, id, variant)?.url ?? null;
 }
+
+// AD2: the PixiJS-free HTML helpers (ui/itemIcon.ts, render/stylePaint.ts) reach this store through spriteLookup.ts.
+setSpriteLookup({
+  url: (kind, id, variant) => spriteUrl(kind as SpriteKind, id, variant),
+  image: (kind, id, variant) => {
+    const tex = spriteTexture(kind as SpriteKind, id, variant);
+    if (!tex) return null;
+    const { x, y, width, height } = tex.frame;
+    return { src: tex.source.resource as CanvasImageSource, x, y, width, height };
+  },
+});
 
 const frameCache = new Map<string, Texture[] | null>();
 

@@ -6,7 +6,8 @@
 //   a pick = api.guessRiddle (the order becomes that item and is queued like a tap on any guest) + a toast (right / not quite);
 // - the 'whole_round' event: the table cheers, a foam burst over each head, one toast.
 import * as THREE from 'three';
-import { DRINK_TYPES, FOOD_TYPES, getMaterialType, riddleOpen, type GameAPI, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
+import { DRINK_TYPES, FOOD_TYPES, getMaterialType, regularOf, riddleOpen, usualReply, type GameAPI, type MaterialId, type TavernClientEvent } from '@pixel-hotel/shared';
+import { USUAL_HOW, USUAL_TITLE, usualChipTitle, usualGuessText } from './regularsText.ts';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox, panelShell } from '../../ui/panelShell.ts';
@@ -70,10 +71,13 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
   async function pick(item: MaterialId): Promise<void> {
     const id = current;
     if (id === null) return;
+    // F5-1 THE USUAL: a pick for a regular's usual answers with their reply (warm, or a laugh and the ticket).
+    const usual = store.view.guests.find((g) => g.id === id)?.order?.riddle;
     const r = await api.guessRiddle(id, item);
     panels.close();
     current = null;
     if (!r) toast('That cannot be served now.');
+    else if (usual?.usual !== undefined) toast(usualGuessText(usualReply(r.hit, id), r.hit, usual.answer));
     else toast(guessLine(item, r.hit, r.tip));
     await store.refresh();
   }
@@ -103,6 +107,9 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
       const choices = await api.riddleChoices(guestId);
       if (choices.length === 0) return false;
       current = guestId;
+      const usualOf = regularOf(g.order!.riddle!.usual);
+      shell.title.textContent = usualOf ? `${USUAL_TITLE}: ${usualOf.name}` : 'A riddle';
+      how.textContent = usualOf ? USUAL_HOW : RIDDLE_HOW;
       draw(g.order!.riddle!.text, choices);
       panels.show('riddle');
       return true;
@@ -126,7 +133,8 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
             q.style.pointerEvents = 'none';
             chip.append(q);
           }
-          chip.title = riddleChipTitle(g.order!.riddle!.text);
+          const usualOf = regularOf(g.order!.riddle!.usual);
+          chip.title = usualOf ? usualChipTitle(usualOf.name) : riddleChipTitle(g.order!.riddle!.text);
           chip.dataset.riddle = '1';
         } else if (has) {
           has.remove();

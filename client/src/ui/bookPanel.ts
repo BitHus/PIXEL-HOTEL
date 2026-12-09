@@ -11,6 +11,8 @@ import {
   BOOK_TAB_NAMES,
   PALETTE,
   REGULARS,
+  HEARTS_MAX,
+  friendView,
   regularsMet,
   regularVisits,
   RANK_NAMES,
@@ -70,6 +72,8 @@ import {
 import './bookTrophies.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
+import { friendFacts, friendStatus, storyLines } from './bookRegularsText.ts';
+import { heartRow } from './regularHearts.ts';
 import { furnitureIconUrl, materialIconUrl } from './itemIcon.ts';
 import { panelShell, tabBar } from './panelShell.ts';
 import { pixelIcon, pixelIconUrl, type IconName } from './pixelIcons.ts';
@@ -345,10 +349,15 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       tappable(c, `regular:${r.id}`, () => [sheetHead(url, '???', r.id, null), factList([{ label: 'Met', value: 'Not yet' }, loves])]);
       return c;
     }
-    c.append(el('div', 'book-name', r.name), el('div', 'book-count book-status', `Visits ${visits}`));
+    // RG2: hearts on the card; the sheet adds the friendship facts and the story steps told so far.
+    const f = friendView(p.seen, r);
+    const status = el('div', 'book-count book-status', friendStatus(f));
+    status.append(heartRow(f.hearts, HEARTS_MAX));
+    c.append(el('div', 'book-name', r.name), status);
     tappable(c, `regular:${r.id}`, () => [
       sheetHead(url, r.name, r.id, null),
-      factList([{ label: 'Who', value: r.role }, { label: 'Visits', value: String(visits) }, loves, { label: 'Also likes', value: r.tastes.map(nameOfItem).join(', ') }]),
+      factList([{ label: 'Who', value: r.role }, { label: 'Visits', value: String(visits) }, loves, { label: 'Also likes', value: r.tastes.map(nameOfItem).join(', ') }, ...friendFacts(f)]),
+      ...storyLines(f).map((line) => el('div', 'panel-info regular-story', line)),
     ]);
     return c;
   };
@@ -356,7 +365,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
-    head.replaceChildren(el('div', 'catalog-name', 'Regulars'), line, el('div', 'panel-info', 'Locals who come back for their favourite. Keep it on the menu and they tip a little more.'));
+    head.replaceChildren(el('div', 'catalog-name', 'Regulars'), line, el('div', 'panel-info', 'Locals who come back for their favourite. Serve them well and they become friends, tell you their story and leave you a keepsake.'));
     grid.replaceChildren(...REGULARS.map((r) => regularCard(r, p)));
     mark(tab);
   };

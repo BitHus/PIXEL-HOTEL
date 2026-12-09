@@ -14,7 +14,7 @@ import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
-import { guestLook3d } from '../people/guestDress3d.ts';
+import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
 import { dishCollectedText } from './kitchenText.ts';
@@ -167,7 +167,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     who: (id) => {
       const g = store.view.guests.find((x) => x.id === id);
       if (!g) return null;
-      const l = guestLook3d(g.look);
+      const l = guestLook3dOf(g);
       return { skin: paletteColor(l.skin[1]), shirt: paletteColor(l.topColor[1]) };
     },
     onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),

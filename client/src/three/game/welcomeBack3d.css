@@ -14,6 +14,8 @@
   gap: 8px;
 }
 #ui .welcome-back[hidden] { display: none; }
+/* T4: a panel opened by key (the press outside closes it, welcomeBack3d.ts) never has the card on top of it. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .welcome-back { display: none; }
 #ui .welcome-back .welcome-lines { display: flex; flex-direction: column; gap: 6px; }
 #ui .welcome-back .welcome-line {
   min-height: 44px;
@@ -22,8 +24,8 @@
   padding: 6px 10px;
   font: inherit;
   font-family: var(--font);
-  font-size: 13px;
-  line-height: 17px;
+  font-size: var(--fs-sm);
+  line-height: 18px;
   text-align: left;
   color: var(--ui-text, #f4e9d0);
   background: var(--ui-cell, #262b44);

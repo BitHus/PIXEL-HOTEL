@@ -124,7 +124,7 @@
   opacity: 0.55;
 }
 #ui .inv3d-tab-n {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--ui-muted, #8b9bb4);
 }
 #ui .inv3d-tab-n:empty {
@@ -172,7 +172,7 @@
   gap: 6px;
   padding: 6px 2px 0;
   font-family: var(--font);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.04em;
   text-transform: uppercase;
   color: var(--ui-muted, #8b9bb4);
@@ -362,7 +362,7 @@
   line-height: 1.1;
 }
 #ui .inv3d-sort-k {
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   color: var(--ui-muted, #8b9bb4);
 }
 #ui .inv3d-sort-v {

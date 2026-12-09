@@ -21,6 +21,7 @@ import { makeEnemy } from './dungeon/generate.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
+import { isKeepsake } from './keepsakeIds.ts';
 import { CATCH_TYPES } from './fish.ts';
 import { clothingCount } from './wardrobe.ts';
 
@@ -117,7 +118,7 @@ describe('the Book (step 9e)', () => {
     const keys = BOOK_TABS.flatMap((t) => bookEntries(t).map((e) => e.key));
     expect(new Set(keys).size).toBe(keys.length);
     for (const m of MATERIAL_TYPES) expect(keys).toContain(m.id);
-    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money) and the trophies (TP1) are not in the Book
+    for (const f of FURNITURE_TYPES.filter((x) => !['round_table', 'counter', 'counter_ext'].includes(x.id) && !isGoldPiece(x.id) && !isTrophy(x.id) && !isKeepsake(x.id))) expect(keys).toContain(f.id); // the retired round table, the old bar pieces, the gold pieces (money), the trophies (TP1) and the regulars' keepsakes (RG2) are not in the Book
     expect(bookEntries('food').every((e) => ['seed', 'crop', 'food', 'drink'].includes(MATERIAL_TYPES.find((m) => m.id === e.id)!.group))).toBe(true);
     expect(bookEntries('enemies').map((e) => e.id)).toEqual(['slime', 'bat', 'skeleton', 'mimic', 'bone_king']);
     for (const e of bookEntries('enemies')) expect(e.drops).toHaveLength(4);

@@ -32,6 +32,8 @@ export interface Riddle {
   hit?: boolean;
   /** The riddle tip inside the order's coins (a hit). */
   tip?: number;
+  /** F5-1 THE USUAL (regularsStory.ts): the regular's id when this is "the usual" (no clues, no tip; a miss shows the ticket). */
+  usual?: string;
 }
 
 interface TagWords {

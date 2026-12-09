@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -466,7 +466,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
         haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)
         // CR8 (cold reader 8 Dec: 'what did I earn' was unclear, the coins come later): while the tavern is new, say when the coins come.
-        if (store.view.renown.renown < ORDERS_LEARN_RENOWN) toast(isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.');
+        {
+          // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
+          const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
+          const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
+          const say = [learn, mw].filter((s) => s !== '').join(' ');
+          if (say !== '') toast(say);
+        }
         void store.refresh();
         break;
       case 'unhappy':

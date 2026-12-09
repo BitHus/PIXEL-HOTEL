@@ -9,7 +9,7 @@
 // CS4: a stall's buys may go through GameAPI.buyAtStall (hooks.buysAt). CS5 THE ODD SHELF: Pim's fixed claw cabinet + this week's shelf of
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
 import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
-import { stylePreviewUrl } from '../../render/styleArt.ts';
+import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';

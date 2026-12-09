@@ -25,7 +25,7 @@
   border: 2px solid #3e2731; box-shadow: 0 2px 0 #3e2731;
 }
 #ui .hotel-lift .hl-label { font-size: 15px; line-height: 18px; }
-#ui .hotel-lift .hl-sub { font-size: 12px; line-height: 15px; opacity: 0.85; }
+#ui .hotel-lift .hl-sub { font-size: var(--fs-xs); line-height: 16px; opacity: 0.85; }
 #ui .hotel-lift .hl-row.current { background: #feae34; color: #181425; cursor: default; }
 #ui .hotel-lift .hl-row.current .hl-key { background: #fee761; box-shadow: 0 0 10px #fee761; }
 

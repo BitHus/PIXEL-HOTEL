@@ -1,7 +1,6 @@
 // The 'bare' floor and wall styles (brief section 5): plain, dull and a bit boring on purpose.
 // Nicer styles arrive in step 7.
 
-import { Texture } from 'pixi.js';
 import { FLOOR_TEXTURE_SIZE, PALETTE } from '@pixel-hotel/shared';
 import { desaturate, shade } from './colors.ts';
 
@@ -26,8 +25,8 @@ const SPECKS: ReadonlyArray<[number, number, number]> = [
   [26, 52, 1.04], [44, 58, 0.93], [60, 49, 1.05], [17, 61, 0.95],
 ];
 
-/** A 64x64 seamless texture: one flat grey-brown with a few barely visible specks. */
-export function createBareFloorTexture(): Texture {
+/** A 64x64 seamless canvas: one flat grey-brown with a few barely visible specks (AD2: a canvas, no PixiJS; styleArt.ts makes the texture). */
+export function createBareFloorCanvas(): HTMLCanvasElement {
   const size = FLOOR_TEXTURE_SIZE;
   const canvas = document.createElement('canvas');
   canvas.width = size;
@@ -40,5 +39,5 @@ export function createBareFloorTexture(): Texture {
     ctx.fillStyle = shade(BARE_FLOOR_BASE, f);
     ctx.fillRect(x, y, 1, 1);
   }
-  return Texture.from(canvas);
+  return canvas;
 }

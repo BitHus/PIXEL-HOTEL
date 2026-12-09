@@ -78,7 +78,7 @@
   white-space: nowrap;
   padding: 3px 8px;
   font-family: var(--font);
-  font-size: 12px;
+  font-size: var(--fs-xs);
   color: var(--outline, #3e2731);
   background: var(--candle, #fee761);
   border: 2px solid var(--outline, #3e2731);

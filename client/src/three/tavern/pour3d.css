@@ -17,6 +17,12 @@
 #ui .pour3d-grade[hidden] {
   display: none;
 }
+/* RG2 fix (9 Dec): the gauge ('Hold anywhere to pour') sat at z-index 30 over an open Book or any side panel; a press there goes to the
+   panel anyway (pour3d blocked()), so the gauge and the grade word hide while a panel is open, like the 2D .pour-hint (skin.css). */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d-grade {
+  display: none !important;
+}
 #ui .pour3d-cue {
   min-height: 30px;
   box-sizing: border-box;

@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { squareScene } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { TOWN_POOL_CAP } from '@pixel-hotel/shared';
-import { createTownNight, housePools, isNightSky, nightPools, poolGeometry, puddlePools, TAVERN_DOOR, townTarget, WINDOW_EVERY } from './townNight3d.ts';
+import { createTownNight, GLOW_DAY_SHARE, gradeExposure, housePools, isNightSky, nightPools, poolGeometry, puddlePools, STAGE_EXPOSURE, TAVERN_DOOR, townDarkNow, townTarget, WINDOW_EVERY } from './townNight3d.ts';
+import { bakedGlow } from './squareBake.ts';
 
 describe('town night pools (TN1)', () => {
   const scene = squareScene();
@@ -49,8 +50,10 @@ describe('town night pools (TN1)', () => {
     const col = poolGeometry(nightPools(scene)).getAttribute('color');
     for (let i = 0; i < col.count * 3; i++) expect(col.array[i]!).toBeLessThanOrEqual(TOWN_POOL_CAP + 1e-6);
   });
-  it('SQ6: the stage night toggle wins over the hour; no hour = honey day or night', () => {
-    expect(townTarget(true, 12).key).toBe('night');
+  it('MW1: the hour wins over the stage night toggle (the square follows the clock); no hour = honey day or night', () => {
+    expect(townTarget(true, 12).key).toBe('day');
+    expect(townTarget(true, 19.5).key).toBe('dusk');
+    expect(townTarget(true, 23).key).toBe('night');
     expect(townTarget(false, null).key).toBe('day');
     expect(townTarget(true, null).key).toBe('night');
     expect(townTarget(false, 6.5).key).toBe('dawn');
@@ -81,5 +84,24 @@ describe('town night pools (TN1)', () => {
     expect((sc.background as THREE.Color).getHex()).toBe(dayBg.getHex());
     expect(hemi.color.getHex()).toBe(new THREE.Color('#fff4e0').getHex());
     expect(hemi.intensity).toBe(1.7);
+    expect(townDarkNow()).toBeNull();
+    expect(bakedGlow.color.r).toBe(1);
+  });
+  it('MW1: by a clock day under the stage night, the lights make up for the night exposure, the glow dims, the dark signal is 0', () => {
+    const sc = new THREE.Scene();
+    const hemi = new THREE.HemisphereLight('#6f7fc4', '#2a1a24', 1.5);
+    const sun = new THREE.DirectionalLight('#8ea4ff', 1.1);
+    sc.add(hemi, sun);
+    sc.background = new THREE.Color('#141a33');
+    const parent = new THREE.Group();
+    sc.add(parent);
+    const n = createTownNight(parent, scene, 48, false, () => true, 36, () => 12.5);
+    n.update(0.016, 0, true);
+    expect(n.night).toBe(false);
+    expect(townDarkNow()).toBe(0);
+    expect(bakedGlow.color.r).toBeCloseTo(GLOW_DAY_SHARE);
+    expect(sun.intensity).toBeCloseTo(townTarget(false, 12.5).sunI / STAGE_EXPOSURE.night);
+    expect(gradeExposure(1)).toBe(STAGE_EXPOSURE.night);
+    n.dispose();
   });
 });

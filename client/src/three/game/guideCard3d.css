@@ -96,7 +96,7 @@
 #ui .g2-step.now { box-shadow: inset 0 0 0 1px #feae34; }
 #ui .g2-step.sel { background: rgba(254, 174, 52, 0.25); }
 #ui .g2-step:not(.now):not(.ready):not(.sel) { opacity: 0.6; }
-#ui .g2-step-s { flex: none; font-size: 11px; opacity: 0.8; }
+#ui .g2-step-s { flex: none; font-size: var(--fs-2xs); opacity: 0.85; }
 /* The mark on a HUD button target (hotbar, gem pill, menu, Worlds, Catalog): ui/guideGlow.css (GUIDE PULSE 9 Dec: the control itself breathes
    a glow that follows its own shape; the old box-shadow glow was a SQUARE round the round discs). */
 @keyframes g2-pulse { 50% { transform: scale(1.25); } }

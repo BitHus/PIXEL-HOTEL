@@ -182,7 +182,7 @@
 .first-ten .first-ten-meta { display: flex; align-items: center; gap: 6px; }
 .first-ten.ui-panel .first-ten-pips { max-width: none; flex: 1 1 auto; flex-wrap: nowrap; }
 .first-ten.ui-panel .first-ten-pips i { width: 4px; height: 4px; flex: none; }
-.first-ten.ui-panel .first-ten-count { display: block; padding: 0; font-size: 11px; line-height: 1; color: var(--ui-muted, #8b9bb4); }
+.first-ten.ui-panel .first-ten-count { display: block; padding: 0; font-size: var(--fs-2xs); line-height: 1; color: var(--ui-muted, #8b9bb4); }
 .first-ten.ui-panel .first-ten-count { color: var(--ui-accent, #fee761); }
 @media (max-width: 680px) {
   .first-ten.ui-panel { width: auto; max-width: none; }

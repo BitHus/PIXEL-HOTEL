@@ -55,6 +55,14 @@ function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void 
 /** SQ1: how far north of its data row the festival board stands (its posts land on the middle of the wide fountain's sit rim). */
 const SIGN_BACK = 0.6;
 
+/** MW7: the board stood on the FRONT rim, right across the statue from the camera; it now stands on the BACK rim (the data row mirrored
+ * through the fountain's middle), so the statue stands in front of it and the words show above its head. No fountain = the old place. */
+function signZ(f: SquareFestival): number {
+  const front = f.sign.row - SIGN_BACK;
+  const fr = fountainRect();
+  return fr ? 2 * (fr.r + fr.h / 2) - front : front;
+}
+
 /** The festival board on the fountain's front rim (TOWN MAP slice 1; it hung on the well's roof before): two tall posts standing on the rim,
  * a board (its words are the stalls' sign atlas row), pine ends. */
 function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void {
@@ -95,11 +103,11 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
 export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   festivalSwags().forEach((s, i) => swag(t, f, s.x0, s.x1, s.z, s.y, s.sag, i));
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
-  board(t, f, f.sign.col, f.sign.row - SIGN_BACK);
+  board(t, f, f.sign.col, signZ(f));
   if (f.snow) snowCaps(t, w, wallH, lamps);
 }
 
 /** The festival board's plane: where the stalls' sign atlas row is drawn (stalls3d.ts). World units. */
 export function festivalSignPose(f: SquareFestival): { x: number; y: number; z: number; w: number; h: number } {
-  return { x: f.sign.col, y: 2.97, z: f.sign.row - SIGN_BACK + 0.01, w: 1.5, h: 0.4 };
+  return { x: f.sign.col, y: 2.97, z: signZ(f) + 0.01, w: 1.5, h: 0.4 };
 }

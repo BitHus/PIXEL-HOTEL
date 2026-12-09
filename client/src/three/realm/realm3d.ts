@@ -15,6 +15,7 @@ import {
   parseRealmKey,
   protectedPlot,
   REALM_CHUNK,
+  REALM_GEN_PLATE,
   type ProtectedPlotName,
   R_LAVA,
   realmBlockId,
@@ -92,6 +93,7 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import { createRealmCamera } from './realmCamera.ts';
 import { createGroundDecals, type GroundDecals } from './groundDecals3d.ts';
 import { createChunks, type ChunkView } from './realmChunks.ts';
+import { createPlate3d, type Plate3d } from './plate3d.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
@@ -418,6 +420,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   let grid: RealmGrid | null = null;
   let realm: RealmState | null = null;
   let chunks: ChunkView | null = null;
+  /** LAND PLATE S2: the studded plate + its sky under a gen 3 land (null on every other generator). */
+  let plate: Plate3d | null = null;
   /** ST3-4: tufts, flowers and pebbles on the ground (one merged mesh per chunk). */
   let decals: GroundDecals | null = null;
   let decalHosts = '';
@@ -543,7 +547,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const clockState = skyAt(hour, localDayKey(nowMs, skyTz), grid.seed, { season: season ? 'midwinter' : null, override: nightForced ? 'night' : null });
     const state: SkyState = skyWeather ? { ...clockState, weather: skyWeather.weather, weatherAmount: skyWeather.amount } : clockState;
     rareNow = rareCritterNow(grid.seed, localDayKey(nowMs, skyTz), hour, state, season ? 'midwinter' : null); // WA3
-    const look = skyLook(state, season ? hexRgb(paletteColor(season.sky)) : null);
+    const look = skyLook(state, season ? hexRgb(paletteColor(season.sky)) : null, (season?.snow ?? 0) > 0); // MW6: snow light
     skyNow = { state, look };
     const srgb = THREE.SRGBColorSpace;
     (scene.background as THREE.Color).setRGB(look.sky[0], look.sky[1], look.sky[2], srgb);
@@ -587,6 +591,15 @@ export function setupRealm3d(h: Realm3dHooks) {
     grid = gridOf(r);
     gridFrom = r;
     chunks = createChunks(grid, looks);
+    if (plate) {
+      scene.remove(plate.group);
+      plate.dispose();
+      plate = null;
+    }
+    if (grid.gen === REALM_GEN_PLATE) {
+      plate = createPlate3d({ x0: grid.x0, z0: grid.z0, size: grid.size }, { studs: h.stage.quality.tier !== 'low' });
+      scene.add(plate.group);
+    }
     applySeason();
     scene.add(chunks.group);
     decals = createGroundDecals(grid, chunks.cut, REALM_CHUNK);
@@ -1451,7 +1464,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync(portal ? { scene, grid, cut: chunks.cut, feet, dt } : null);
+      h.shaftHouse?.sync(portal && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt } : null); // a plate has no shaft house
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;
@@ -1484,6 +1497,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       lastFeet.y = feet.y;
       lastFeet.z = feet.z;
       const r = h.stage.renderer;
+      plate?.frame(cam.camera, scene.background as THREE.Color);
       r.render(scene, cam.camera);
       if (statsOn) hud.stats(`realm\ndraw calls ${r.info.render.calls}\ntriangles ${r.info.render.triangles}\nchunk meshes ${chunks.shown} / ${chunks.meshCount}\nwater meshes ${water?.stats().shown ?? 0} / ${water?.stats().meshes ?? 0}\nculled ${view.asked - view.kept} of ${view.asked}\nrebuild last ${chunks.buildMs.last.toFixed(2)} ms\nrebuild max ${chunks.buildMs.max.toFixed(2)} ms`);
     },

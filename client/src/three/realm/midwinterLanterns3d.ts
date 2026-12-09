@@ -36,7 +36,7 @@ interface Lantern {
 
 const WORDS: Record<string, string> = {
   closed: 'The Midwinter lanterns wait for the festival.',
-  outside: 'Walk into your realm first.',
+  outside: 'Walk onto Your land first.',
   unknown: 'This lantern is not part of the festival.',
 };
 

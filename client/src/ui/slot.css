@@ -47,7 +47,7 @@
 #ui .slot-n,
 #ui .slot-key {
   position: absolute;
-  font-size: 12px;
+  font-size: var(--fs-xs);
   line-height: 1;
   text-shadow: var(--ui-hud-text-shadow, 0 1px 0 #181425, 1px 0 0 #181425, 0 -1px 0 #181425, -1px 0 0 #181425);
   pointer-events: none;

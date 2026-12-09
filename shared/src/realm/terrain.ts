@@ -18,6 +18,7 @@ import {
   REALM_POOL_R,
 } from '../config/realm.ts';
 import { cell2, ground2, world2 } from './gen2/world.ts';
+import { plateCell, plateChunk, plateGround, platePlots } from './plate.ts';
 import { getCell, isSolid, R_AIR, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, type RealmCell, type RealmGrid, topSolid } from './grid.ts';
 
 /** A small seeded rng (mulberry32). */
@@ -83,7 +84,7 @@ function featuresOf(seed: number): Features {
 }
 
 function checkGen(gen: number): void {
-  if (gen !== 1 && gen !== 2) throw new Error(`unknown realm generator ${gen}`);
+  if (gen !== 1 && gen !== 2 && gen !== 3) throw new Error(`unknown realm generator ${gen}`);
 }
 
 function inPool(f: Features, x: number, z: number): boolean {
@@ -94,6 +95,7 @@ function inPool(f: Features, x: number, z: number): boolean {
 export function groundAt(gen: number, seed: number, x: number, z: number): number {
   checkGen(gen);
   if (gen === 2) return ground2(world2(seed), x, z);
+  if (gen === 3) return plateGround(); // GEN 3: the plate (plate.ts)
   const f = featuresOf(seed);
   if (inPool(f, x, z)) return REALM_GROUND_Y - 1;
   const dMid = Math.hypot(x + 0.5 - MID, z + 0.5 - MID);
@@ -131,6 +133,7 @@ function cellIn(f: Features, top: number, pool: boolean, x: number, y: number, z
 export function baseCell(gen: number, seed: number, x: number, y: number, z: number): number {
   checkGen(gen);
   if (gen === 2) return cell2(world2(seed), x, y, z);
+  if (gen === 3) return plateCell(x, y, z);
   if (y < 0) return R_BEDROCK;
   if (x < 0 || z < 0 || x >= REALM_MAX || z >= REALM_MAX || y >= REALM_H) return R_AIR;
   const f = featuresOf(seed);
@@ -141,6 +144,7 @@ export function baseCell(gen: number, seed: number, x: number, y: number, z: num
 export function makeBaseChunk(gen: number, seed: number, cx: number, cz: number): Uint8Array {
   checkGen(gen);
   const C = REALM_CHUNK;
+  if (gen === 3) return plateChunk(cx, cz);
   const out = new Uint8Array(C * REALM_H * C);
   if (gen === 2) {
     const w = world2(seed);
@@ -179,8 +183,10 @@ export function nearLava(g: RealmGrid, x: number, y: number, z: number): boolean
 
 /** The free stand spot nearest the window's middle that is not hot (the realm's first spawn). */
 export function findSpawn(g: RealmGrid): RealmCell {
-  const cx = g.x0 + Math.floor(g.size / 2);
-  const cz = g.z0 + Math.floor(g.size / 2);
+  // GEN 3: the search starts at the plate's doorstep (the tavern front is on the north edge, not round the middle).
+  const door = g.gen === 3 ? platePlots().door : null;
+  const cx = door ? door.x : g.x0 + Math.floor(g.size / 2);
+  const cz = door ? door.z : g.z0 + Math.floor(g.size / 2);
   for (let r = 0; r < g.size; r++)
     for (let z = cz - r; z <= cz + r; z++)
       for (let x = cx - r; x <= cx + r; x++) {

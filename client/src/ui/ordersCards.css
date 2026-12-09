@@ -541,3 +541,9 @@
   /* Pouring without motion: the plate shows a half-full glass of ale. */
   #ui .orders-strip.ev .orders-chip[data-state='pouring']::after { background-position: 0 70%, 0 0; }
 }
+
+/* TESTER 9 DEC T3: Grab all / Serve all float 10 px above the row (34 px tall): while one shows, a toast over the row moves up by that
+   lane, so 'Perfect pour! Now tap the guest who wants it.' is never cut off under the button. */
+#ui:has(.orders-strip.ev:not([hidden]) .orders-bulk:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
+  margin-bottom: 48px;
+}

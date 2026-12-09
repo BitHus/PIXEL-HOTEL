@@ -729,8 +729,9 @@ export const tavernApi = {
       const spot = serveStops(h.state, task.guestId)?.table;
       const d = deliverOrder(h.state, h.rng, task.guestId, h.now());
       if (d && spot) {
-        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1: a warm serve counts for Midwinter Lights
-        h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
+        const mw = eventsApi.served(h, d.state, d.item); // EV3-1: a warm serve counts for Midwinter Lights
+        h.commit(mw.state);
+        h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot, ...(mw.note ? { midwinter: mw.note } : {}) });
         if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip }); // GP2
         if (d.pairing) h.emitTavern({ t: 'pairing', drink: d.pairing.drink, dish: d.pairing.dish }); // GP3-10
         tavernApi.deliverySays(h, d);
@@ -743,8 +744,9 @@ export const tavernApi = {
       const spot = guest ? { x: guest.x, y: guest.y } : null;
       const d = handOver(h.state, h.rng, task.guestId);
       if (d && spot) {
-        h.commit(eventsApi.served(h, d.state, d.item)); // EV3-1
-        h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot });
+        const mw = eventsApi.served(h, d.state, d.item); // EV3-1
+        h.commit(mw.state);
+        h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot, ...(mw.note ? { midwinter: mw.note } : {}) });
         tavernApi.deliverySays(h, d);
       }
       h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });

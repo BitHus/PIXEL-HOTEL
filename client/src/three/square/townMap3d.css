@@ -93,7 +93,7 @@
 #ui .town-map .tw-tip {
   position: absolute; z-index: 4; box-sizing: border-box; padding: 3px 8px; border-radius: 6px; pointer-events: none; white-space: nowrap;
   background: #181425; color: #ead4aa; border: 1px solid #feae34; box-shadow: 0 2px 0 rgba(24, 20, 37, 0.5);
-  font-family: var(--font), sans-serif; font-size: 12px; line-height: 16px;
+  font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px;
 }
 #ui .town-map .tw-tip[hidden] { display: none; }
 
@@ -141,7 +141,7 @@
 #ui .town-map .tw-legend-sample .tw-pin .tw-dot { width: 14px; height: 14px; }
 #ui .town-map .tw-legend-sample .tw-arrow { width: 20px; height: 20px; font-size: 13px; }
 #ui .town-map .tw-legend-svg { display: inline-flex; }
-#ui .town-map .tw-legend-word { font-family: var(--font), sans-serif; font-size: 12px; line-height: 15px; color: var(--ui-text-dim, #b4bcd0); }
+#ui .town-map .tw-legend-word { font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px; color: var(--ui-text-dim, #b4bcd0); }
 
 #ui .town-map .tw-note { margin: 0 4px; font-size: 13px; line-height: 17px; color: var(--ui-text-dim, #b4bcd0); text-align: center; }
 #ui .town-map .tw-travel { min-height: 44px; font-family: var(--font), sans-serif; }

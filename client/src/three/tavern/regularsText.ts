@@ -1,5 +1,5 @@
 // G4 REGULARS (3D): the words of the regulars' toast, name tag and Menu fold (pure, tested in regularsText.test.ts). The rules are shared/src/regulars.ts.
-import { getMaterialType, isMaterialId, type Regular, type RegularRow } from '@pixel-hotel/shared';
+import { getFurnitureType, getMaterialType, HEARTS_MAX, isMaterialId, type Regular, type RegularRow } from '@pixel-hotel/shared';
 
 const itemName = (id: string): string => (isMaterialId(id) ? getMaterialType(id).name : id);
 
@@ -24,4 +24,42 @@ export function regularsFoldTitle(rows: readonly RegularRow[]): string {
 export function regularRowText(row: RegularRow): string {
   const who = row.met ? `${row.name}, ${row.role.toLowerCase()}` : '???';
   return `${who}: loves ${itemName(row.favourite)}${row.favOnMenu ? ' (on the menu)' : ''}`;
+}
+
+// ---------- RG2 REGULARS REFRESH + F5-1 THE USUAL ----------
+const furnName = (id: string): string => {
+  try {
+    return getFurnitureType(id).name;
+  } catch {
+    return id;
+  }
+};
+
+/** The toast when a regular's friendship grows a heart. */
+export function heartsUpText(r: Regular, hearts: number): string {
+  return hearts >= HEARTS_MAX ? `${r.name} is a true friend now: ${hearts} of ${HEARTS_MAX} hearts.` : `${r.name} likes you more: ${hearts} of ${HEARTS_MAX} hearts.`;
+}
+
+/** The toast when a regular told the next step of their story. */
+export function storyStepText(r: Regular, step: number, total: number): string {
+  return step >= total ? `${r.name} told you the end of their story. Read it in the Book.` : `${r.name} told you a bit more (${step} of ${total}). Read it in the Book.`;
+}
+
+/** The toast when the keepsake went into the bag. */
+export function keepsakeText(r: Regular, keepsake: string): string {
+  return `${r.name} gave you a keepsake: ${furnName(keepsake)}. It is in your bag.`;
+}
+
+/** The guess sheet of "the usual". */
+export const USUAL_TITLE = 'The usual';
+export const USUAL_HOW = 'Pick it from memory. A wrong pick just shows their ticket.';
+
+/** The orders strip chip's hover title for a usual. */
+export function usualChipTitle(name: string): string {
+  return `${name} wants the usual. Tap to pick it.`;
+}
+
+/** The toast after a pick: their reply, then what it is. */
+export function usualGuessText(reply: string, hit: boolean, item: string): string {
+  return hit ? `"${reply}" ${itemName(item)} it is.` : `"${reply}" They want ${itemName(item)}.`;
 }

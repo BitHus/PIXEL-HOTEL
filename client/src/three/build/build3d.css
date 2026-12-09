@@ -44,8 +44,8 @@
 
 #ui .float-bar.docked .fb-word {
   font-family: var(--font), sans-serif;
-  font-size: 11px;
-  line-height: 12px;
+  font-size: var(--fs-2xs);
+  line-height: 13px;
   white-space: nowrap;
 }
 

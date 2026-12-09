@@ -23,7 +23,7 @@
   background: var(--ui-accent);
   color: var(--ui-bg, #1a1020);
   font-family: var(--font), sans-serif;
-  font-size: 11px;
+  font-size: var(--fs-2xs);
   line-height: 16px;
   text-transform: uppercase;
 }

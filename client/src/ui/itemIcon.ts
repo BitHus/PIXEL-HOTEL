@@ -4,8 +4,9 @@
 // per item in phase 4.
 
 import { COIN_ICON, GEM_ICON, type Icon, KEY_ICON, getClothing, getFurnitureType, getMaterialType, isMaterialId, getPiece, getGear, type GearId, type MaterialId, type Rank, type ShopGearId } from '@pixel-hotel/shared';
-import { iconDataUrl } from '../render/drawIcon.ts';
-import { spriteTexture, spriteUrl } from '../render/spriteStore.ts';
+import { iconDataUrl } from '../render/iconCanvas.ts';
+// AD2: PixiJS-free lookups; the 2D sprite store registers itself there (the 3D page never loads it).
+import { spriteImageOf, spriteUrlOf as spriteUrl } from '../render/spriteLookup.ts';
 import { fitInSlot, trimBounds } from '../render/iconTrim.ts';
 
 // docs/PLAN-ART-UPGRADE.md section 0: every function that knows the item's ID first asks the sprite store for assets/sprites/icons/<id>.png (a block
@@ -31,14 +32,13 @@ const thumbs = new Map<string, string | null>();
 
 /** The front (down) sprite of a furniture type, trimmed and fitted in a 32 px slot (nearest), as a data URL; null when it has no sprite or no canvas. */
 function furnitureSpriteThumb(typeId: string): string | null {
-  const tex = spriteTexture('furniture', typeId, 'down');
+  const tex = spriteImageOf('furniture', typeId, 'down');
   if (!tex) return null;
   const hit = thumbs.get(typeId);
   if (hit !== undefined) return hit;
   let url: string | null = null;
   try {
-    const src = tex.source.resource as CanvasImageSource;
-    const { x, y, width, height } = tex.frame;
+    const { src, x, y, width, height } = tex;
     const a = document.createElement('canvas');
     a.width = width;
     a.height = height;

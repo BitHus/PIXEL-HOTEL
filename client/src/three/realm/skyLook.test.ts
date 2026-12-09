@@ -79,6 +79,19 @@ describe('LW7 sky look (3D)', () => {
     expect(skyLook({ ...night, weather: 'clear', weatherAmount: 0 }, white).sky).not.toEqual(white);
   });
 
+  it('MW6: under snow the golden hour and dusk light is cooler (less gold, more blue), the sky colour and the night stay the same', () => {
+    const at = (k: 'golden' | 'dusk' | 'night') => ({ phase: k, ambient: { from: k, to: k, t: 0 }, light: 0.5, sunElevationDeg: 10, sunAzimuthDeg: 250, weather: 'clear' as const, weatherAmount: 0 });
+    for (const k of ['golden', 'dusk'] as const) {
+      const plain = skyLook(at(k));
+      const snow = skyLook(at(k), null, true);
+      expect(snow.sky).toEqual(plain.sky);
+      expect(snow.hemi[2] - snow.hemi[0]).toBeGreaterThan(plain.hemi[2] - plain.hemi[0]);
+      expect(snow.sun[2]).toBeGreaterThan(plain.sun[2]);
+      expect(snow.sunI).toBeLessThanOrEqual(plain.sunI);
+    }
+    expect(skyLook(at('night'), null, true)).toEqual(skyLook(at('night')));
+  });
+
   it('the shadow light never jumps at sunrise or sunset and never comes from below SUN_MIN_EL', () => {
     for (const [el0, az0, el1, az1] of [
       [0.01, 270.01, -0.01, 270.02], // sunset

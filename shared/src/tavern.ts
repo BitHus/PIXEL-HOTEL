@@ -77,6 +77,8 @@ export interface GuestOrder {
   riddle?: Riddle;
   /** GP2 THE WHOLE ROUND: the group tip inside `coins` (wholeRound.ts). Absent = none. */
   round?: number;
+  /** RG2: a regular ordered their open request (regularsStory.ts); served = a friendship step. Absent = no. */
+  request?: true;
 }
 
 export interface Guest {

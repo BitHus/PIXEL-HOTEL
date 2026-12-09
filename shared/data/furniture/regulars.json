@@ -1,0 +1,459 @@
+[
+  {
+    "id": "keepsake_flour_barrel",
+    "name": "Hob's flour barrel",
+    "category": "farm_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 53,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -13,
+          "dy": -3,
+          "w": 26,
+          "d": 26,
+          "z": 0,
+          "h": 24,
+          "color": 4
+        }
+      ]
+    },
+    "icon": {
+      "shape": "barrel",
+      "colors": [
+        "cream",
+        "oak",
+        "white"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "farm_barrel",
+    "tint": "cream"
+  },
+  {
+    "category": "suite_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "inCatalog": false,
+    "id": "keepsake_washing_basket",
+    "name": "Maudie's washing basket",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 36,
+    "baseValue": 0,
+    "rank": "rare",
+    "icon": {
+      "shape": "box",
+      "colors": [
+        "oak",
+        "white",
+        "sky"
+      ]
+    },
+    "art": {
+      "boxes": [
+        {
+          "dx": -12,
+          "dy": -4,
+          "w": 24,
+          "d": 24,
+          "z": 0,
+          "h": 8,
+          "color": 3
+        },
+        {
+          "dx": -9,
+          "dy": -1,
+          "w": 18,
+          "d": 18,
+          "z": 8,
+          "h": 2,
+          "color": 7
+        },
+        {
+          "dx": -12,
+          "dy": -4,
+          "w": 24,
+          "d": 24,
+          "z": 0,
+          "h": 2,
+          "color": 4
+        }
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "pet_basket",
+    "tint": "white",
+    "placeFree": true
+  },
+  {
+    "id": "keepsake_lucky_net",
+    "name": "Tam's lucky net",
+    "category": "lake_furniture",
+    "theme": "lake",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 48,
+    "d": 4,
+    "height": 47,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -22,
+          "dy": 0,
+          "w": 44,
+          "d": 1,
+          "z": 14,
+          "h": 26,
+          "color": 31
+        },
+        {
+          "dx": -22,
+          "dy": 0,
+          "w": 44,
+          "d": 1,
+          "z": 22,
+          "h": 2,
+          "color": 4
+        },
+        {
+          "dx": -22,
+          "dy": 0,
+          "w": 44,
+          "d": 1,
+          "z": 30,
+          "h": 2,
+          "color": 4
+        },
+        {
+          "dx": -24,
+          "dy": 0,
+          "w": 48,
+          "d": 4,
+          "z": 40,
+          "h": 3,
+          "color": 5
+        }
+      ]
+    },
+    "icon": {
+      "shape": "net",
+      "colors": [
+        "sky",
+        "tan",
+        "navy"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "fishing_net",
+    "tint": "sky"
+  },
+  {
+    "id": "keepsake_work_lamp",
+    "light": {
+      "radius": 96,
+      "color": 10,
+      "flicker": 1
+    },
+    "name": "Bess's work lamp",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 28,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -11,
+          "dy": -5,
+          "w": 21,
+          "d": 21,
+          "z": 0,
+          "h": 2,
+          "color": 6
+        },
+        {
+          "dx": -3,
+          "dy": -13,
+          "w": 5,
+          "d": 5,
+          "z": 2,
+          "h": 6,
+          "color": 5
+        },
+        {
+          "dx": -4,
+          "dy": -13,
+          "w": 8,
+          "d": 5,
+          "z": 8,
+          "h": 2,
+          "color": 2
+        },
+        {
+          "dx": -1,
+          "dy": -15,
+          "w": 3,
+          "d": 1,
+          "z": 9,
+          "h": 3,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "lamp",
+      "colors": [
+        "rust",
+        "butter",
+        "oak"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "lamp",
+    "tint": "rust"
+  },
+  {
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "sittable": false,
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "rank": "rare",
+    "inCatalog": false,
+    "id": "keepsake_mine_lantern",
+    "name": "Gorran's mine lantern",
+    "appeal": 0,
+    "w": 24,
+    "d": 4,
+    "height": 37,
+    "blocks": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "light": {
+      "radius": 96,
+      "color": 11,
+      "flicker": 0.5
+    },
+    "baseValue": 0,
+    "art": {
+      "boxes": [
+        {
+          "dx": -5,
+          "dy": 0,
+          "w": 10,
+          "d": 2,
+          "z": 18,
+          "h": 16,
+          "color": 10
+        },
+        {
+          "dx": -3,
+          "dy": 0,
+          "w": 6,
+          "d": 4,
+          "z": 22,
+          "h": 10,
+          "color": 11
+        },
+        {
+          "dx": -6,
+          "dy": 0,
+          "w": 12,
+          "d": 4,
+          "z": 16,
+          "h": 2,
+          "color": 10
+        },
+        {
+          "dx": -2,
+          "dy": 0,
+          "w": 4,
+          "d": 3,
+          "z": 32,
+          "h": 2,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "lamp",
+      "colors": [
+        "steel",
+        "gold",
+        "orange"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "brass_wall_lantern",
+    "tint": "gold"
+  },
+  {
+    "id": "keepsake_herb_posy",
+    "name": "Linnet's herb posy",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 24,
+    "d": 4,
+    "height": 44,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -1,
+          "dy": 0,
+          "w": 2,
+          "d": 2,
+          "z": 38,
+          "h": 4,
+          "color": 6
+        },
+        {
+          "dx": -8,
+          "dy": 0,
+          "w": 4,
+          "d": 2,
+          "z": 14,
+          "h": 22,
+          "color": 12
+        },
+        {
+          "dx": -2,
+          "dy": 0,
+          "w": 4,
+          "d": 2,
+          "z": 10,
+          "h": 26,
+          "color": 13
+        },
+        {
+          "dx": 4,
+          "dy": 0,
+          "w": 4,
+          "d": 2,
+          "z": 14,
+          "h": 22,
+          "color": 7
+        },
+        {
+          "dx": -6,
+          "dy": 0,
+          "w": 12,
+          "d": 2,
+          "z": 30,
+          "h": 3,
+          "color": 1
+        }
+      ]
+    },
+    "icon": {
+      "shape": "leaf",
+      "colors": [
+        "green",
+        "orchid",
+        "forest"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "spice_bundle",
+    "tint": "green"
+  }
+]

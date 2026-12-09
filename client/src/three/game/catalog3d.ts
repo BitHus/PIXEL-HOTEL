@@ -17,7 +17,7 @@ import { createPackFlow } from '../../ui/packOpening.ts';
 import { gearEffect } from '../../ui/workshopPanel.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { stylePreviewUrl } from '../../render/styleArt.ts';
+import { stylePreviewUrl } from '../../render/stylePaint.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';

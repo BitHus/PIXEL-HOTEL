@@ -6,6 +6,7 @@ import { RENOWN_RANKS } from './renown.ts';
 import { isClawPrize } from './claw.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
+import { isKeepsake } from './keepsakeIds.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -141,6 +142,7 @@ export function sourceOf(id: string): string {
   if (MIDWINTER_IDS.includes(id)) parts.unshift(midwinterData.label);
   if (id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) parts.push('Retired (old saves)');
   if (isTrophy(id)) parts.push('Trophies'); // TP1: a full set's trophy (never a Book entry)
+  if (isKeepsake(id)) parts.push("A regular's story"); // RG2: the end of a regular's story (shown on their Regulars page, never a Furniture entry)
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }
 
@@ -165,7 +167,7 @@ export function bookEntries(tab: BookTab): BookEntry[] {
     return ENEMY_TABLES.map((t) => ({ key: enemyKey(t), id: t, kind: 'enemy' as const, name: ENEMY_NAMES[t], rank: ENEMY_RANKS[t], source: t === 'mimic' ? 'Dungeon chests' : 'Dungeon', drops: getLootTable(t).drops.map((d) => d.item) }));
   }
   // GOLD AS FURNITURE: coin pieces are money, not finds (minted from wallet gold, off until the server owns it): never in the Book. TP1: nor are trophies.
-  if (tab === 'furniture') return FURNITURE_TYPES.filter((f) => f.id !== RETIRED_TABLE && !RETIRED_BAR_TYPES.includes(f.id) && !isGoldPiece(f.id) && !isTrophy(f.id)).map((f) => ({ key: f.id, id: f.id, kind: 'furniture' as const, name: f.name, rank: f.rank, source: sourceOf(f.id) }));
+  if (tab === 'furniture') return FURNITURE_TYPES.filter((f) => f.id !== RETIRED_TABLE && !RETIRED_BAR_TYPES.includes(f.id) && !isGoldPiece(f.id) && !isTrophy(f.id) && !isKeepsake(f.id)).map((f) => ({ key: f.id, id: f.id, kind: 'furniture' as const, name: f.name, rank: f.rank, source: sourceOf(f.id) }));
   if (tab === 'fish') {
     return CATCH_TYPES.map((c) => ({ key: c.id, id: c.id, kind: 'material' as const, name: c.name, rank: c.rank, source: sourceOf(c.id), ...(c.kind === 'fish' ? { cm: { min: c.minCm ?? 0, max: c.maxCm ?? 0 } } : {}) }));
   }

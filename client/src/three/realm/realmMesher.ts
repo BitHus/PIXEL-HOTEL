@@ -6,7 +6,7 @@
 // OW1: the face maths live in realmMeshCore.ts (pure, shared with the mesh worker realmMeshWorker.ts); this file reads the grid into a
 // padded SLAB and a LOOK TABLE (chunkSlab, lookTable) and keeps the grid helpers (touchedChunks, rayBlock).
 import { stairSteps } from '../blocks/stairGeo.ts';
-import { getCell, inside, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, type RealmGrid } from '@pixel-hotel/shared';
+import { getCell, inside, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, REALM_GEN_PLATE, type RealmGrid } from '@pixel-hotel/shared';
 import { AO, type ChunkSlab, LAVA_TOP, type LookTable, type MeshArrays, meshSlab, SLAB_W } from './realmMeshCore.ts';
 
 export { AO, LAVA_TOP, type MeshArrays };
@@ -63,7 +63,8 @@ export function chunkSlab(r: RealmGrid, cx: number, cz: number): ChunkSlab {
         cells.set(r.cells.subarray(from, from + SLAB_W), row);
       } else for (let dx = 0; dx < SLAB_W; dx++) cells[row + dx] = getCell(r, x0 + dx, y, z);
     }
-  return { cx, cz, h: r.h, cells };
+  // LAND PLATE S2: a gen 3 plate draws its y 0 as the studded plate (plate3d.ts), not as blocks.
+  return r.gen === REALM_GEN_PLATE ? { cx, cz, h: r.h, cells, from: 1 } : { cx, cz, h: r.h, cells };
 }
 
 /** The faces of column chunk (cx, cz) over the full height: `solid` = every block (stairs too), `lava` = the lava (world coordinates). */

@@ -11,7 +11,7 @@ import { townGroundGeometry } from './townGround3d.ts';
 import { chimneyTop, facadeBox, houseBounds, houseFacade } from './townHouses3d.ts';
 import { hazeAt, LAND_REACH, LAND_Y, townLandGeometry } from './townBackdrop3d.ts';
 import { PROP_KINDS, washingLine } from './townProps3d.ts';
-import { canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
+import { CANAL_SUB, canalSurface, createTownWater, FOUNTAIN_WATER, townWaterBuffer } from './townWater3d.ts';
 import { booth, BOOTHS, COUNTER_BACK, COUNTER_FRONT, COUNTER_H, MARK_KINDS, SELLER_CLEAR } from './stallBooths3d.ts';
 import { IDLE_LOOK_MS, PAIR_CHAT_MS, PAIR_HEAR_PX, standerSeed } from './squareLife3d.ts';
 
@@ -337,17 +337,19 @@ describe('owner 4 Dec: every stall is its own booth', () => {
 });
 
 describe('owner 4 Dec: real water', () => {
-  it('the canal surface is one quad per open water cell, under the quay edge, with banks marked; decks are not water', () => {
+  it('the canal surface is CANAL_SUB^2 quads per open water cell (WT2), under the quay edge, with a smooth bank distance; decks are not water', () => {
     const buf = canalSurface(WATER_Y + 0.1);
     let open = 0;
     for (let r = 0; r < SQUARE_H; r++) for (let c = 0; c < SQUARE_W; c++) if (canalHole(c, r)) open++;
     expect(open).toBeGreaterThan(40);
-    expect(buf.idx.length).toBe(open * 6);
-    expect(buf.pos.length).toBe(open * 12);
+    const n = CANAL_SUB;
+    expect(buf.idx.length).toBe(open * n * n * 6);
+    expect(buf.pos.length).toBe(open * (n + 1) * (n + 1) * 3);
     for (let i = 1; i < buf.pos.length; i += 3) expect(buf.pos[i]).toBeLessThan(0);
     const banks = buf.water.filter((_v, i) => i % 2 === 0);
-    expect(banks.some((v) => v === 1)).toBe(true);
     expect(banks.some((v) => v === 0)).toBe(true);
+    expect(banks.some((v) => v >= 0.99)).toBe(true);
+    expect(banks.every((v) => v >= 0 && v <= 3)).toBe(true);
   });
 
   it('SQ1: the fountain adds a basin, two bowls, falls from both bowls, four jets, a sparkle ring and coins; the whole is ONE animated mesh, and ice (no mesh) in a snowy festival is the caller\'s choice', () => {

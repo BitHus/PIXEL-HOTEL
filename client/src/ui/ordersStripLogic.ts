@@ -91,8 +91,8 @@ export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' 
 }
 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
-export function chipVerb(c: Pick<OrderChip, 'state' | 'where' | 'riddle'>, name: string): string {
-  if (c.riddle !== undefined && c.state === 'waiting') return 'Guess the order: tap here';
+export function chipVerb(c: Pick<OrderChip, 'state' | 'where' | 'riddle' | 'usual'>, name: string): string {
+  if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
   if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';
   if (c.state === 'pouring') return 'Hold anywhere to pour';
   if (c.state === 'queued') return 'Going to the tap...';

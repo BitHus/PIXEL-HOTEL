@@ -1,4 +1,15 @@
 {
+  "_rg2": "RG2 (regularsStory.ts): look = their own clothes (colours by palette name, common / rare pieces only), seats = favourite seat types (first free one wins), asks = requests in order, story = 5 steps (one per heart), keepsake = the bound piece at the end (furniture/regulars.json).",
+  "usual": {
+    "ask": ["The usual, please.", "You know what I like.", "Same as always?"],
+    "right": ["You remembered! Bless you.", "Spot on. Like always.", "That's the one. You know me."],
+    "wrong": ["Ha! Not quite. Here's my ticket.", "Oh, you! Look, I wrote it down.", "Close-ish! The ticket, then."]
+  },
+  "request": {
+    "ask": ["Could you make {item} one day?", "I'd love some {item} sometime.", "Any chance of {item}?"],
+    "order": ["Oh, {item}! I asked for that!", "You made {item}! For me?"],
+    "thanks": ["Just what I asked for. Thank you.", "You listened. That means a lot."]
+  },
   "regulars": [
     {
       "id": "hob_wicket",
@@ -7,6 +18,18 @@
       "favourite": "root_ale",
       "tastes": ["roasted_turnip", "potato_stew"],
       "lookSeed": 4101,
+      "look": { "skin": "skin", "top": "smock", "shirt": "cream", "bottoms": "baggy", "legs": "walnut", "shoes": "walnut", "hat": "wool_cap", "outer": "belt", "shoesStyle": "clogs" },
+      "seats": ["bench", "driftwood_bench", "trestle_bench", "feast_long_bench"],
+      "seatName": "a bench",
+      "asks": ["potato_stew", "carrot_cider", "hearty_hotpot"],
+      "story": [
+        "The mill was my dad's. The wheel still squeaks his name.",
+        "I grind for the whole valley. Nobody thanks the flour.",
+        "My wheel stopped last spring. I sat by it and cried.",
+        "A girl from the farms fixed it with a hairpin. We laughed for an hour.",
+        "She bakes with my flour now. Here, take Dad's old flour barrel."
+      ],
+      "keepsake": "keepsake_flour_barrel",
       "lines": {
         "arrive": ["Flour in my hair, thirst in my throat.", "The wheel can turn without me a while."],
         "fav": ["Root ale. The mill can wait.", "Just how I like it. Bless you."],
@@ -20,6 +43,18 @@
       "favourite": "roasted_turnip",
       "tastes": ["potato_stew", "carrot_cider"],
       "lookSeed": 4202,
+      "look": { "skin": "tan", "top": "kirtle", "shirt": "plum", "bottoms": "bell_skirt", "legs": "dusk", "shoes": "outline", "hat": "hood_coif", "outer": "long_scarf" },
+      "seats": ["sofa", "cushion_bench", "chair"],
+      "seatName": "a soft sofa",
+      "asks": ["carrot_soup", "sweetmead", "pumpkin_pie"],
+      "story": [
+        "I wash for half the town. I know all their secrets.",
+        "A shirt came in with a map sewn into the hem.",
+        "I followed the map to the old well. Only a key down there.",
+        "The key opened my mother's chest. Letters, all of them to me.",
+        "She wrote every week and never sent one. Keep my washing basket."
+      ],
+      "keepsake": "keepsake_washing_basket",
       "lines": {
         "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done."],
         "fav": ["Roast turnip! You remembered.", "Warm and crisp. Just right."],
@@ -33,6 +68,18 @@
       "favourite": "grilled_perch",
       "tastes": ["carp_stew", "eel_pie", "briar_beer"],
       "lookSeed": 4303,
+      "look": { "skin": "oak", "top": "striped_shirt", "shirt": "navy", "bottoms": "shorts", "legs": "pine", "shoes": "ink", "hat": "fisher_hat", "back": "bedroll_pack" },
+      "seats": ["driftwood_bench", "market_barrel_seat", "bench"],
+      "seatName": "the driftwood bench",
+      "asks": ["root_ale", "carp_stew", "potato_stew"],
+      "story": [
+        "I tie up boats all day. Never been out on one.",
+        "Truth is, deep water scares me silly.",
+        "Last week I rowed to the reeds. My knees shook the whole way.",
+        "Yesterday I rowed right across. I saw the lake at dawn.",
+        "Next I'll catch my own perch. Keep my old net, for luck."
+      ],
+      "keepsake": "keepsake_lucky_net",
       "lines": {
         "arrive": ["Smell of the lake? Sorry. It sticks.", "Boats are tied. Belly's empty."],
         "fav": ["Perch off the grill. Perfect.", "Tastes like the pier at dawn."],
@@ -46,6 +93,18 @@
       "favourite": "carrot_cider",
       "tastes": ["carrot_soup", "pumpkin_pie"],
       "lookSeed": 4404,
+      "look": { "skin": "sand", "top": "apron", "shirt": "rust", "bottoms": "trousers", "legs": "night", "shoes": "oak", "face": "spectacles", "outer": "belt", "shoesStyle": "pointed_shoes" },
+      "seats": ["chair", "lord_chair", "gilded_chair"],
+      "seatName": "a chair with a back",
+      "asks": ["roasted_turnip", "pumpkin_pie", "root_ale"],
+      "story": [
+        "I've mended boots for every guard at the castle.",
+        "One pair came back with a note inside. It said: thank you.",
+        "I keep every note. A whole drawer of them now.",
+        "It was the same guard every time. Twelve years of notes!",
+        "He asked me to dance at the fair. I said yes! Take my work lamp."
+      ],
+      "keepsake": "keepsake_work_lamp",
       "lines": {
         "arrive": ["Twelve boots mended. One cider earned.", "My thumbs need a rest."],
         "fav": ["Carrot cider. Sweet as new soles.", "That's the one. Thank you."],
@@ -59,6 +118,18 @@
       "favourite": "pumpkin_stout",
       "tastes": ["hearty_hotpot", "beet_stew"],
       "lookSeed": 4505,
+      "look": { "skin": "walnut", "top": "jerkin", "shirt": "slate", "bottoms": "patched", "legs": "outline", "shoes": "outline", "hat": "miner_lamp_cap", "hand": "tankard" },
+      "seats": ["hearth_stool", "bar_stool", "bench"],
+      "seatName": "a stool near the fire",
+      "asks": ["root_ale", "potato_stew", "carrot_cider"],
+      "story": [
+        "Forty years in the mine. I know every seam by its smell.",
+        "Deep down I found a stone that hummed. I told no one.",
+        "I hid it in an old shaft. Then the shaft fell in.",
+        "My grandson dug it out last week. It still hums.",
+        "He wants to mine like me. Keep my old lantern. It knows the way."
+      ],
+      "keepsake": "keepsake_mine_lantern",
       "lines": {
         "arrive": ["Forty years under. Now I sit.", "Mind the dust. It's mine."],
         "fav": ["Pumpkin stout. Dark as a seam.", "Now that's worth the climb up."],
@@ -72,6 +143,18 @@
       "favourite": "nettle_wine",
       "tastes": ["leek_broth", "pickled_beets", "sweetmead"],
       "lookSeed": 4606,
+      "look": { "skin": "skin", "top": "poncho", "shirt": "green", "bottoms": "skirt", "legs": "forest", "shoes": "oak", "hat": "feather_cap", "shoesStyle": "clogs" },
+      "seats": ["vine_bench", "bench", "chair"],
+      "seatName": "a bench by the plants",
+      "asks": ["carrot_soup", "root_ale", "roasted_turnip"],
+      "story": [
+        "I pick herbs before the dew dries. That's the best time.",
+        "There's a hollow oak where the best nettles grow.",
+        "Someone else picks there too. They leave me a flower each time.",
+        "I hid and waited. It was the old beekeeper, shy as a hare.",
+        "We pick together now. Hang this posy on your wall for me."
+      ],
+      "keepsake": "keepsake_herb_posy",
       "lines": {
         "arrive": ["Muddy boots, full basket. Hello!", "The hedges were kind today."],
         "fav": ["Nettle wine! Green and bright.", "Exactly what the woods ordered."],

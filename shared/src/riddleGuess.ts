@@ -10,6 +10,7 @@ import { activeCravings } from './cravings.ts';
 import type { GameState } from './gameState.ts';
 import { makeOrder } from './guests.ts';
 import { answerRiddle, riddleOpen } from './riddle.ts';
+import { noteUsualRight, usualHit } from './regularsStory.ts';
 import { menuOffers, type GuestOrder } from './tavern.ts';
 import type { MaterialId } from './types.ts';
 
@@ -32,6 +33,15 @@ export function guessRiddle(state: GameState, guestId: number, item: string, at:
   const others = state.tavern.guests.filter((x) => x.id !== guestId);
   const offer = menuOffers(state, others).find((o) => o.id === item);
   if (!offer) return null;
+  // F5-1 THE USUAL: right (any tier of their usual) = the order as it was, a friendship point; wrong = a laugh, the ticket shows (the order
+  // stays THEIR usual, nothing lost). Never a riddle tip or renown: friendship pays no money.
+  if (riddle.usual !== undefined) {
+    const hit = usualHit(riddle.answer, offer.id);
+    const order: GuestOrder = { ...g.order!, riddle: { ...riddle, guess: offer.id, hit } };
+    const guests = state.tavern.guests.map((x) => (x.id === guestId ? { ...x, order } : x));
+    const seen = hit ? noteUsualRight(state.player.seen, riddle.usual, at) : state.player.seen;
+    return { state: { ...state, player: { ...state.player, seen }, tavern: { ...state.tavern, guests } }, hit, tip: 0 };
+  }
   const base = makeOrder(offer, menuOffers(state, others), riddle.seat, activeCravings(state.tavern.renown, at));
   const { hit, tipExtra } = answerRiddle(riddle, offer.id, offer.price);
   const renown = (base.renown ?? 0) + (hit ? RIDDLE_RENOWN : 0);

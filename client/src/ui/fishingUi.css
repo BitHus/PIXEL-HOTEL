@@ -272,7 +272,7 @@
   animation: fx-tail 420ms steps(4, end) infinite;
 }
 .fx-catch .fx-catch-title {
-  font-size: 12px;
+  font-size: var(--fs-xs);
   letter-spacing: 2px;
   color: var(--wood);
 }

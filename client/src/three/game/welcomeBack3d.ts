@@ -61,6 +61,15 @@ export function setupWelcomeBack3d(h: WelcomeBack3dHooks) {
     card.hidden = true;
   };
   ok.addEventListener('click', close);
+  // TESTER 9 DEC T4: the card stayed on top of the Menu and the Catalog opened behind it. A press anywhere outside the card (the Menu
+  // disc, a HUD button, the world) puts it away, like Thanks; the press itself still does its own thing.
+  document.addEventListener(
+    'pointerdown',
+    (e) => {
+      if (!card.hidden && !card.contains(e.target as Node)) close();
+    },
+    { capture: true },
+  );
 
   const draw = (lines: readonly AwayLine[], extra: readonly WelcomeExtra[] = []): void => {
     const extras = extra.map((x) => {

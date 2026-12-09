@@ -17,7 +17,9 @@ import {
   MIDWINTER_LANTERNS,
   MIDWINTER_SERVE_GOAL,
   MIDWINTER_START_MS,
+  MIDWINTER_WARN_MS,
 } from '../config.ts';
+import { stageFacts, stageStep, unlockedFrom } from '../staging.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import { getDrinkType, isDrinkId } from '../materials.ts';
@@ -98,6 +100,15 @@ export interface MidwinterView {
   canClaim: boolean;
   rewards: { furniture: string[]; materials: Record<string, number> };
   recipes: string[];
+  /** MW4: the window is over (real clock, never by a debug override; a forced look is not "ended"). */
+  ended: boolean;
+  /** MW8: the event runs and ends within MIDWINTER_WARN_MS (real clock only). */
+  endsSoon: boolean;
+  /**
+   * MW3: a NEW staged save whose land is not open yet: the lantern and bough tasks wait for it (null = nothing waits). The card hides its
+   * Menu tile while this is set (tickets, the stall and the warm serve still work from minute one).
+   */
+  landWaits: { renown: number; need: number } | null;
 }
 
 const EMPTY: MidwinterProgress = { served: 0, lit: [], boughs: 0, claimed: false };
@@ -138,6 +149,35 @@ export function noteMidwinterServe(state: GameState, item: MaterialId, at: numbe
   const p = midwinterOf(state);
   if (p.claimed || p.served >= MIDWINTER_SERVE_GOAL) return state;
   return withMidwinter(state, { ...p, served: p.served + 1 });
+}
+
+/** MW2: what one serve did for the event (tickets paid, the warm task ticked to `warm` of MIDWINTER_SERVE_GOAL, or null = not ticked). */
+export interface MidwinterServeNote {
+  tickets: number;
+  warm: number | null;
+  need: number;
+}
+
+/** MW2: the short toast line for a serve's event gains ('' = nothing to say). Pure. */
+export function midwinterServeLine(n: MidwinterServeNote): string {
+  const parts: string[] = [];
+  if (n.tickets > 0) parts.push(`+${n.tickets} Midwinter ticket${n.tickets === 1 ? '' : 's'}`);
+  if (n.warm !== null) parts.push(n.warm >= n.need ? `warm serves ${n.warm} of ${n.need}, done!` : `warm serves ${n.warm} of ${n.need}`);
+  if (parts.length === 0) return '';
+  const s = parts.join(', ');
+  return `${s.charAt(0).toUpperCase()}${s.slice(1)}${s.endsWith('!') ? '' : '.'}`;
+}
+
+/** MW3: the land gate of a staged save (null = the land is open, or the save is not staged). */
+export function midwinterLandWaits(state: GameState): { renown: number; need: number } | null {
+  const facts = stageFacts(state);
+  if (unlockedFrom(facts).includes('land')) return null;
+  return { renown: facts.renown, need: stageStep('land').renown };
+}
+
+/** MW8: the event runs (real window, not forced) and ends within MIDWINTER_WARN_MS. */
+export function midwinterEndsSoon(at: number): boolean {
+  return midwinterOpen(at) && MIDWINTER_END_MS - at <= MIDWINTER_WARN_MS;
 }
 
 /**
@@ -229,6 +269,9 @@ export function midwinterView(state: GameState, at: number, force = false): Midw
     canClaim: MIDWINTER_ENABLED && done && !p.claimed,
     rewards: { furniture: [...MIDWINTER.rewards.furniture], materials: { ...MIDWINTER.rewards.materials } },
     recipes: [...MIDWINTER.recipes],
+    ended: MIDWINTER_ENABLED && at >= MIDWINTER_END_MS,
+    endsSoon: midwinterEndsSoon(at),
+    landWaits: midwinterLandWaits(state),
   };
 }
 

@@ -5,10 +5,11 @@ import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { MARK, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { regularOf, regularRows, regularVisits } from '@pixel-hotel/shared';
+import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, storyTold } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { regularArrivalText, regularRowText, regularsFoldTitle, regularTagText } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularRowText, regularsFoldTitle, regularTagText, storyStepText } from './regularsText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Regulars3dHooks {
@@ -40,6 +41,8 @@ function crown(): SVGSVGElement {
 
 /** The gap between an order mark and the name above it (CSS px). */
 const NAME_OVER_MARK_PX = 3;
+/** RG2: how long the hearts show over a regular's head when they walk in or grow a heart (ms). */
+export const HEARTS_SHOW_MS = 4500;
 const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:11px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
@@ -50,6 +53,21 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   /** Guest ids already greeted with a toast this session (one toast per visit). */
   const greeted = new Set<number>();
   let first = true;
+  /** RG2: per guest id, until when the hearts show over the head (performance.now ms). */
+  const heartsUntil = new Map<number, number>();
+  /** RG2: what we last knew of each regular (hearts, story steps told, keepsake given), to toast a change once. */
+  const knowNow = (id: string) => {
+    const r = regularOf(id)!;
+    const seen = h.store.player.seen;
+    return { hearts: regularHearts(seen, id), told: storyTold(seen, r), keepsake: keepsakeGiven(seen, r) };
+  };
+  const known = new Map(REGULARS.map((r) => [r.id, knowNow(r.id)] as const));
+  const showHearts = (guestId: number, regId: string): void => {
+    const tag = tags.get(guestId);
+    if (!tag) return;
+    tag.querySelector('.regular-hearts')?.replaceWith(heartRow(regularHearts(h.store.player.seen, regId), HEARTS_MAX));
+    heartsUntil.set(guestId, performance.now() + HEARTS_SHOW_MS);
+  };
 
   const sync = (): void => {
     const here = h.store.view.guests.filter((g) => g.regular && g.phase !== 'leave');
@@ -58,6 +76,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       if (!ids.has(id)) {
         tag.remove();
         tags.delete(id);
+        heartsUntil.delete(id);
       }
     }
     for (const g of here) {
@@ -66,9 +85,14 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       if (!tags.has(g.id)) {
         const tag = el('div', 'regular-tag');
         tag.style.cssText = TAG_CSS;
-        tag.append(crown(), el('span', 'regular-name', regularTagText(r)));
+        const hearts = heartRow(regularHearts(h.store.player.seen, r.id), HEARTS_MAX);
+        hearts.style.display = 'none';
+        hearts.style.marginLeft = '4px';
+        tag.append(crown(), el('span', 'regular-name', regularTagText(r)), hearts);
         tags.set(g.id, tag);
         layer.append(tag);
+        // RG2: walking in, their hearts show a moment (not for those already inside when the view first loads).
+        if (!first) showHearts(g.id, r.id);
       }
       // The toast once per visit; regulars already inside when the tavern view first loads (a reload) are not announced.
       if (!greeted.has(g.id)) {
@@ -76,6 +100,17 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         // CR8 (cold reader 8 Dec: "Hob Wicket is back" on the very first day): no regular toasts while the tavern is new (first minutes focus).
         if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN) h.toast(regularArrivalText(r, regularVisits(h.store.player.seen, r.id)));
       }
+    }
+    // RG2: a heart, a story step or the keepsake since the last change: one toast each, and the hearts show over their head.
+    for (const r of REGULARS) {
+      const was = known.get(r.id)!;
+      const now = knowNow(r.id);
+      if (now.hearts === was.hearts && now.told === was.told && now.keepsake === was.keepsake) continue;
+      known.set(r.id, now);
+      if (now.hearts > was.hearts && now.hearts > 1) h.toast(heartsUpText(r, now.hearts));
+      if (now.told > was.told) h.toast(storyStepText(r, now.told, r.story?.length ?? 0));
+      if (now.keepsake && !was.keepsake && r.keepsake) h.toast(keepsakeText(r, r.keepsake));
+      for (const g of here) if (g.regular === r.id) showHearts(g.id, r.id);
     }
     first = false;
   };
@@ -114,6 +149,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         const mark = placedMarkOf(markThing('guest', id));
         const y = mark ? Math.min(p.y, mark.y - MARK.order / 2 - NAME_OVER_MARK_PX) : p.y;
         tag.style.display = '';
+        const hearts = tag.querySelector<HTMLElement>('.regular-hearts');
+        if (hearts) hearts.style.display = (heartsUntil.get(id) ?? 0) > performance.now() ? '' : 'none';
         tag.style.left = `${Math.round(mark ? mark.x : p.x)}px`;
         tag.style.top = `${Math.round(y)}px`;
       }

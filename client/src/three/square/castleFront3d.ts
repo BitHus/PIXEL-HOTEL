@@ -180,8 +180,19 @@ function gatehouse(p: THREE.Object3D, gx: number): void {
   // SQ10: open = the portcullis raised into the arch head (only its spiked foot shows) and the warm hall glowing at the end of the passage.
   const foot = gateOpen ? GATE_SPRING - 0.15 : 0;
   if (gateOpen) {
-    plate(p, GATE_W * 0.56, GATE_SPRING * 0.72, mat('orange', 1.2), gx, 0, zf + 0.004);
-    plate(p, GATE_W * 0.4, GATE_SPRING * 0.6, mat('butter', 1.3), gx, 0, zf + 0.006);
+    // MW7: a passage with depth, not one flat orange box: a softer warm round-headed passage, its dark floor, a bright round-headed far
+    // doorway of the hall at the end, two crimson hall banners hanging in the passage (a dozen baked triangles, no extra draw call).
+    const warm = mat('orange', 0.9);
+    plate(p, GATE_W * 0.72, GATE_SPRING, warm, gx, 0, zf + 0.004);
+    disc(p, GATE_W * 0.36, warm, gx, GATE_SPRING, zf + 0.004, 8);
+    plate(p, GATE_W * 0.72, 0.2, 'walnut', gx, 0, zf + 0.006);
+    const far = mat('butter', 1.3);
+    plate(p, 0.56, 1.35, far, gx, 0.2, zf + 0.007);
+    disc(p, 0.28, far, gx, 1.55, zf + 0.007, 8);
+    for (const s of [-1, 1]) {
+      plate(p, 0.2, 0.78, 'crimson', gx + s * 0.5, 1.5, zf + 0.008);
+      plate(p, 0.2, 0.06, 'gold', gx + s * 0.5, 2.22, zf + 0.009);
+    }
   }
   const bars: [number, number][] = [];
   for (let i = 0; i < 5; i++) bars.push([gx - 0.8 + i * 0.4, 0]);
@@ -271,6 +282,12 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
   plate(p, dw, 2.05, warm, dx, 0, zf + 0.006);
   const head = disc(p, dw / 2, warm, dx, 2.05, zf + 0.006, 8);
   head.scale.y = 0.42;
+  // MW7: depth inside the lit door (was one flat orange shape): the hall floor with a crimson runner, a brighter round-headed inner arch.
+  plate(p, dw, 0.16, 'walnut', dx, 0, zf + 0.007);
+  plate(p, dw * 0.3, 0.16, 'crimson', dx, 0, zf + 0.0075);
+  const inner = mat('butter', 1.3);
+  plate(p, dw * 0.42, 1.25, inner, dx, 0.16, zf + 0.008);
+  disc(p, dw * 0.21, inner, dx, 1.41, zf + 0.008, 8);
   for (let k = 0; k < 5; k++) {
     const a = Math.PI * (k / 4);
     tilted(p, 0.42, 0.24, k === 2 ? 'sand' : k % 2 ? 'silver' : 'steel', dx + Math.cos(a) * (dw / 2 + 0.12), 2.05 + Math.sin(a) * (dw * 0.21 + 0.1), zf + 0.01, a - Math.PI / 2);

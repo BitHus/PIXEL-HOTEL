@@ -21,6 +21,8 @@ export * from './hoeRow.ts';
 export * from './drops.ts';
 // W1 = the tavern plot rule.
 export * from './plots.ts';
+// LAND PLATE S1 = gen 3, your own flat plate (flag REALM_PLATE_ENABLED off, trial ?plate=1 in a sandbox).
+export * from './plate.ts';
 // W6 = the pond by the tavern (water kind, cast cells, the pond's water type).
 export * from './pond.ts';
 export * from './pondFish.ts';
