@@ -197,3 +197,5 @@
 
 /* T1 (tester 9 Dec): the panel rule above set display:flex and showed the hidden card. */
 .first-ten.ui-panel[hidden] { display: none; }
+/* progress3d.css forces display:flex !important on the compact card: hidden must still win. */
+#ui .first-ten.compact.ui-panel[hidden] { display: none !important; }

@@ -53,6 +53,8 @@ interface View {
   seed: number;
   /** W-B8: the ripe count tag (a real sprite in this group; the plant proxies are instanced, so it is not a child of root). */
   tag: THREE.Sprite | null;
+  /** The drawn plant in world units, for taps on its crown or trunk. */
+  box: THREE.Box3;
 }
 
 export class RealmPlants3d {
@@ -125,7 +127,7 @@ export class RealmPlants3d {
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
         this.group.add(tag);
       }
-      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag });
+      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root) });
       this.parts.add(root);
     }
     for (const [host, v] of this.views) {
@@ -160,6 +162,19 @@ export class RealmPlants3d {
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
     this.links = new THREE.LineSegments(geo, linkMat);
     this.group.add(this.links);
+  }
+
+  /** The nearest plant the ray goes through: its host cell and the distance along the ray. */
+  pickPlant(ray: THREE.Ray): { x: number; y: number; z: number; dist: number } | null {
+    let best: { x: number; y: number; z: number; dist: number } | null = null;
+    const at = new THREE.Vector3();
+    for (const [host, v] of this.views) {
+      if (!ray.intersectBox(v.box, at)) continue;
+      const dist = at.distanceTo(ray.origin);
+      const c = parseRealmKey(host);
+      if (c && (!best || dist < best.dist)) best = { x: c.x, y: c.y, z: c.z, dist };
+    }
+    return best;
   }
 
   /** A punch on an unripe plant: it shakes. */

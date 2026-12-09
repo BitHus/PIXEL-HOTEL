@@ -1142,6 +1142,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
+    plantAt: (ray) => plants.pickPlant(ray),
     canvas: h.stage.canvas,
     toast,
     grid: () => grid,

@@ -90,6 +90,8 @@ export interface RealmInputHooks {
   realm(): RealmState | null;
   walker(): RealmWalker | null;
   camera: VoxelCamera;
+  /** The plant a ray goes through (its drawn shape stands above its host block). */
+  plantAt?(ray: THREE.Ray): { x: number; y: number; z: number; dist: number } | null;
   fx(): RealmFx | null;
   stick(): StickVec;
   moveMode(): MoveMode;
@@ -203,7 +205,17 @@ export function createRealmInput3d(h: RealmInputHooks) {
     ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera.camera);
     const o = ray.ray.origin;
     const d = ray.ray.direction;
-    return rayBlock(g, [o.x, o.y, o.z], [d.x, d.y, d.z], 400, cutAway);
+    const block = rayBlock(g, [o.x, o.y, o.z], [d.x, d.y, d.z], 400, cutAway);
+    // A tap on a plant's crown or trunk means that plant, not the ground behind it (fist and seeds only).
+    const kind = toolKind(tool);
+    if (kind !== 'fist' && kind !== 'seed') return block;
+    const plant = h.plantAt?.(ray.ray);
+    if (!plant) return block;
+    if (block) {
+      const face = new THREE.Vector3(block.x + 0.5 + block.n[0] / 2, block.y + 0.5 + block.n[1] / 2, block.z + 0.5 + block.n[2] / 2);
+      if (face.sub(o).dot(d) < plant.dist) return block;
+    }
+    return { x: plant.x, y: plant.y, z: plant.z, n: [0, 1, 0] };
   }
 
   /** A stairs block rises away from the avatar (shared stairFacingFrom on the avatar's point). */
