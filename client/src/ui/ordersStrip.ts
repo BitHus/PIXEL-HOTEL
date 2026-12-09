@@ -1,19 +1,28 @@
 // The ORDERS STRIP (COD-1, owner playtest 2): at the top of the screen one chip per open order (drink or dish icon, a patience bar,
 // a state: waiting, queued, ready). Tap a chip = the same as tapping that guest: the avatar goes to pour it, or carries the ready mug
 // there. A small tray counter shows the mugs on the waiter's tray with a button to put them back in the bag.
-// The data comes from the pure rule shared/src/tray.ts ordersStrip(); this file only draws it (minimal, the UI worker styles it).
+// The data comes from the pure rule shared/src/tray.ts ordersStrip(); this file only draws it. ORDERS UI 9 DEC: the everyday row (after the
+// first-minutes cards) draws each order as a small card (ordersCards.css): the drink or dish on a plate with a patience ring, the guest's
+// face, a state look (waiting / going / pouring / ready / hurry), a wooden tray with sockets, a celebration when an order is served.
 
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, chipTitle, chipVerb, showGrabAll, showServeAll } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, perfectReady, showGrabAll, showServeAll } from './ordersStripLogic.ts';
 import './ordersStrip.css';
+import './ordersCards.css';
 
 export interface OrdersStrip {
   /** Draws these chips and the tray; an empty list with an empty tray hides the strip. */
-  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn): void;
+  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[]): void;
   /** Hides the strip (not in the tavern). */
   hide(): void;
+}
+
+/** ORDERS UI 9 DEC: who waits, as their doll colours (CSS colours of the skin and the top). Look only. */
+export interface OrderWho {
+  skin: string;
+  shirt: string;
 }
 
 /** FIRST MINUTES: while the tavern is new each chip is a card with a verb line (ordersStripLogic chipVerb); name = the item's name. */
@@ -35,6 +44,8 @@ export function createOrdersStrip(
      */
     onChipPress?: (guestId: number) => boolean;
     onChipRelease?: () => void;
+    /** ORDERS UI 9 DEC: the waiting guest's doll colours for the face on their card (asked once per card); null = a plain face. */
+    who?: (guestId: number) => OrderWho | null;
   },
 ): OrdersStrip {
   const root = el('div', 'orders-strip');
@@ -50,6 +61,7 @@ export function createOrdersStrip(
   const trayIcons = el('span', 'orders-tray-icons');
   const putBack = el('button', 'orders-putback', 'Put back');
   putBack.type = 'button';
+  putBack.setAttribute('aria-label', 'Put the tray back in the bag');
   putBack.title = 'Put the mugs on the tray back in the bag';
   putBack.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -75,8 +87,17 @@ export function createOrdersStrip(
   moreEl.hidden = true;
   root.append(chipsEl, moreEl, grabBtn, serveBtn, trayEl);
   const CHIP_CAP: Record<string, number> = { phone: 4, tablet: 5, desktop: 6 };
-  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; item: MaterialId }>();
-  let trayKey = '';
+  const shown = new Map<number, { button: HTMLButtonElement; img: HTMLImageElement; bar: HTMLElement; badge: HTMLElement; verb: HTMLElement; item: MaterialId; state: OrderChip['state'] }>();
+  const reduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+  /** ORDERS UI 9 DEC: a card whose guest is gone stays a moment (served = a little celebration, else it fades), then folds away. */
+  const leave = (button: HTMLButtonElement, served: boolean): void => {
+    if (wasLearning || reduced() || !button.isConnected) return button.remove();
+    button.classList.add('leaving', served ? 'served' : 'gone');
+    button.removeAttribute('data-guest');
+    button.disabled = true;
+    window.setTimeout(() => button.remove(), served ? 900 : 520);
+  };
+  let trayKey = '-'; // never a real key: the first sync draws the sockets of an empty tray too
   let lastChips: readonly OrderChip[] = [];
   let wasLearning = false;
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
@@ -88,7 +109,7 @@ export function createOrdersStrip(
     if (id !== null) h.onChip(id);
   });
   return {
-    sync(allChips, tray, learn) {
+    sync(allChips, tray, learn, trayPerfect) {
       // CR8 (cold reader 8 Dec): the wide learn cards never shrink to chips UNDER the thumb: the switch waits until no order shows.
       const learning = learn?.on === true || (wasLearning && allChips.length > 0);
       wasLearning = learning;
@@ -99,18 +120,24 @@ export function createOrdersStrip(
       serveBtn.hidden = !showServeAll(allChips);
       setH();
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
-      const cap = learning ? ORDERS_LEARN_CAP : (CHIP_CAP[document.documentElement.dataset.size ?? 'desktop'] ?? 7);
+      const size = document.documentElement.dataset.size ?? 'desktop';
+      // ORDERS UI 9 DEC: on a phone the everyday cards that fit beside the tray (cardsThatFit), so the row never scrolls.
+      const cap = learning ? ORDERS_LEARN_CAP : size === 'phone' ? cardsThatFit(innerWidth - 24, allChips.length) : (CHIP_CAP[size] ?? 7);
       const hidden = Math.max(0, allChips.length - cap);
       moreEl.hidden = hidden === 0;
       moreEl.textContent = `+${hidden}`;
       moreEl.title = `${hidden} more open orders`;
       const chips = allChips.slice(0, cap);
       const ids = new Set(chips.map((c) => c.guestId));
+      const still = new Set(allChips.map((c) => c.guestId));
       for (const [id, s] of shown) {
         if (ids.has(id)) continue;
-        s.button.remove();
+        // Gone from the tavern = the leave animation; only pushed past the cap = away at once.
+        if (still.has(id)) s.button.remove();
+        else leave(s.button, s.state === 'ready');
         shown.delete(id);
       }
+      const stars = perfectReady(chips, tray, trayPerfect ?? []);
       chips.forEach((c, index) => {
         let s = shown.get(c.guestId);
         if (!s) {
@@ -125,7 +152,22 @@ export function createOrdersStrip(
           track.appendChild(bar);
           const badge = el('span', 'orders-where');
           const verb = el('span', 'orders-verb');
-          button.append(img, track, badge, verb);
+          // ORDERS UI 9 DEC: the guest's blocky face (doll colours, a mouth that follows their patience) and the state mark.
+          const face = el('span', 'orders-face');
+          face.setAttribute('aria-hidden', 'true');
+          const look = h.who?.(c.guestId) ?? null;
+          if (look) {
+            face.style.setProperty('--skin', look.skin);
+            face.style.setProperty('--shirt', look.shirt);
+          }
+          face.append(el('span', 'orders-face-eyes'), el('span', 'orders-face-mouth'), el('span', 'orders-face-drop'));
+          const mark = el('span', 'orders-mark');
+          mark.setAttribute('aria-hidden', 'true');
+          button.append(img, track, badge, verb, face, mark);
+          button.classList.add('arriving');
+          button.addEventListener('animationend', (e) => {
+            if (e.animationName === 'orders-card-in') button.classList.remove('arriving');
+          });
           // CR5: a hold on the chip pours while a pour waits (or the avatar walks to the tap for it); no item card on order chips.
           let pressed = false;
           let swallow = false;
@@ -157,7 +199,7 @@ export function createOrdersStrip(
             }
             h.onChip(c.guestId);
           });
-          s = { button, img, bar, badge, verb, item: c.item };
+          s = { button, img, bar, badge, verb, item: c.item, state: c.state };
           img.src = materialIconUrl(c.item);
           shown.set(c.guestId, s);
         }
@@ -166,8 +208,13 @@ export function createOrdersStrip(
           s.img.src = materialIconUrl(c.item);
         }
         // Keep the DOM in chip order (least patience first) without rebuilding the buttons.
-        if (chipsEl.children[index] !== s.button) chipsEl.insertBefore(s.button, chipsEl.children[index] ?? null);
+        // (Leaving cards stay in the row while they fold; they do not count.)
+        const live = [...chipsEl.children].filter((x) => !x.classList.contains('leaving'));
+        if (live[index] !== s.button) chipsEl.insertBefore(s.button, live[index] ?? null);
+        s.state = c.state;
         s.button.dataset.state = c.state;
+        s.button.dataset.mood = chipMood(c.patience, c.urgent);
+        s.button.classList.toggle('perfect', stars.has(c.guestId));
         s.button.dataset.guest = String(c.guestId); // K1 slice 6: the 3D craving star finds the chip's guest
         s.button.classList.toggle('urgent', c.urgent);
         s.button.style.setProperty('--p', String(Math.round(c.patience * 100)));
@@ -179,20 +226,31 @@ export function createOrdersStrip(
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = !learning;
       });
-      const key = tray.join(',');
+      // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
+      // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows
+      // while orders do, so nothing jumps when the first mug lands.
+      const key = tray.map((m, i) => `${m}${trayPerfect?.[i] === true ? '*' : ''}`).join(',');
       if (key !== trayKey) {
+        const before = trayKey === '' || trayKey === '-' ? 0 : trayKey.split(',').length;
         trayKey = key;
         trayIcons.replaceChildren();
-        for (const item of tray) {
-          const img = el('img');
+        tray.forEach((item, i) => {
+          const img = el('img', 'orders-mug');
           img.alt = '';
           img.draggable = false;
           img.src = materialIconUrl(item);
           img.dataset.item = item;
+          if (trayPerfect?.[i] === true) img.classList.add('perfect');
+          if (i >= before && !reduced()) img.classList.add('landed');
           trayIcons.appendChild(img);
-        }
+        });
+        for (let i = tray.length; i < TRAY_MAX; i++) trayIcons.appendChild(el('span', 'orders-socket'));
       }
-      trayEl.hidden = tray.length === 0;
+      root.classList.toggle('ev', !learning);
+      trayEl.hidden = tray.length === 0 && (learning || allChips.length === 0);
+      trayEl.classList.toggle('empty', tray.length === 0);
+      trayEl.classList.toggle('full', tray.length >= TRAY_MAX);
+      putBack.hidden = tray.length === 0;
       trayEl.dataset.count = `${tray.length}/${TRAY_MAX}`;
     },
     hide() {

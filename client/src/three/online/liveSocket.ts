@@ -145,6 +145,11 @@ export class LiveSocket {
     if (this.hello) this.raw({ t: 'profile', sid });
   }
 
+  /** OPEN DOORS: ask the listed rooms open now (answer: { t: 'doors' }; the server drops one asked within LIVE_DOORS_GAP_MS). */
+  doors(): void {
+    if (this.hello && !this.watching) this.raw({ t: 'doors' });
+  }
+
   /** True after the server's hello (requests are sent). */
   get ready(): boolean {
     return this.hello;

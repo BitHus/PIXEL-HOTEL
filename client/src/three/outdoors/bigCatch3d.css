@@ -1,0 +1,203 @@
+/* L2e S3 THE BIG CATCH (outdoors/bigCatch3d.ts), artist look 9 Dec: ONE compact Lantern Dark card under the top bar while in the park
+   (fin mark + title, one line, the meter / shared reel bar) and, while the Old One is up, a big round candle REEL disc on the right in
+   thumb reach (bigCatch3d placeReel puts it above the hotbar and the bait tray, never over either; the stick lives on the left).
+   Phases: .bc3d-filling (still water, a teal meter), .bc3d-rising (the card wakes: amber rope bar with running stripes, the disc
+   pulses), .bc3d-landed (a gold cheer pop + shine sweep), .bc3d-gone (dimmed). var(--font) only; touch targets 44 px+;
+   prefers-reduced-motion = no pulse, spin, stripes or pop. */
+#ui .bc3d-card {
+  --bc-top: calc(66px + env(safe-area-inset-top));
+  position: fixed;
+  left: 0;
+  right: 0;
+  margin: 0 auto;
+  top: var(--bc-top);
+  z-index: 40;
+  width: min(300px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 8px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  border-radius: 14px;
+  background:
+    radial-gradient(120% 60% at 50% 120%, rgba(18, 78, 137, 0.55), transparent 70%),
+    linear-gradient(180deg, #2c3352 0%, var(--ui-bg, #262b44) 60%, #1d2138 100%);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 0 0 3px rgba(58, 68, 102, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 14px rgba(0, 0, 0, 0.4);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  pointer-events: auto;
+  animation: bc3d-in 220ms ease-out;
+}
+/* the guide card under the player chip: the card waits below it (the guide's line is never covered) */
+#ui:has(.g2.ui-panel:not([hidden])) .bc3d-card { --bc-top: calc(110px + env(safe-area-inset-top)); }
+/* opacity only: a transform on the card would make the fixed Reel disc follow the card for a moment */
+@keyframes bc3d-in { from { opacity: 0; } to { opacity: 1; } }
+
+#ui .bc3d-head { display: flex; align-items: center; gap: 8px; }
+/* the fin mark: a dark sail fin cutting a little teal wave, in a round slate disc */
+#ui .bc3d-mark {
+  flex: none;
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #3a4466, #262b44 72%);
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 0 0 2px #0099db;
+  overflow: hidden;
+}
+#ui .bc3d-mark::before {
+  content: '';
+  position: absolute;
+  left: 7px;
+  bottom: 8px;
+  width: 12px;
+  height: 13px;
+  background: #181425;
+  clip-path: polygon(0 100%, 45% 0, 62% 30%, 70% 22%, 100% 100%);
+}
+#ui .bc3d-mark::after {
+  content: '';
+  position: absolute;
+  left: -2px;
+  right: -2px;
+  bottom: 0;
+  height: 9px;
+  background: #0099db;
+  border-top: 2px solid #2ce8f5;
+  border-radius: 40% 40% 0 0;
+}
+#ui .bc3d-title {
+  font-size: 15px;
+  font-weight: bold;
+  line-height: 1.15;
+  color: var(--ui-gold, #fee761);
+  text-shadow: 0 1px 0 #181425;
+}
+#ui .bc3d-text {
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--ui-text, #ead4aa);
+}
+
+/* the meter / the shared reel bar */
+#ui .bc3d-bar {
+  position: relative;
+  height: 14px;
+  border-radius: 7px;
+  background: #181425;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.6), 0 0 0 1px #3a4466;
+  overflow: hidden;
+}
+#ui .bc3d-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #2ce8f5 0%, #0099db 45%, #124e89 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition: width 0.25s linear;
+}
+
+/* RISING: the card wakes; the bar is the rope (candle amber, running stripes = the pull) */
+#ui .bc3d-card.bc3d-rising {
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 0 0 3px #f77622, inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 6px 18px rgba(247, 118, 34, 0.35);
+}
+#ui .bc3d-rising .bc3d-mark { box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 0 0 2px #feae34; }
+#ui .bc3d-rising .bc3d-fill {
+  background:
+    repeating-linear-gradient(115deg, rgba(255, 255, 255, 0.22) 0 6px, transparent 6px 12px),
+    linear-gradient(180deg, #fee761 0%, #feae34 50%, #f77622 100%);
+  background-size: 24px 100%, 100% 100%;
+  animation: bc3d-rope 0.6s linear infinite;
+}
+@keyframes bc3d-rope { to { background-position: 24px 0, 0 0; } }
+
+/* LANDED: a gold pop and a shine sweep across the card */
+#ui .bc3d-card.bc3d-landed {
+  box-shadow: 0 0 0 1px var(--ui-line, #181425), 0 0 0 3px #feae34, inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 0 22px rgba(254, 231, 97, 0.45);
+  animation: bc3d-cheer 520ms cubic-bezier(0.2, 1.6, 0.4, 1);
+  overflow: hidden;
+}
+#ui .bc3d-card.bc3d-landed::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255, 255, 255, 0.35) 48%, transparent 66%);
+  transform: translateX(-100%);
+  animation: bc3d-shine 900ms 150ms ease-out forwards;
+  pointer-events: none;
+}
+#ui .bc3d-landed .bc3d-fill { background: linear-gradient(180deg, #fee761 0%, #feae34 60%, #f77622 100%); }
+@keyframes bc3d-cheer { 0% { transform: scale(0.92); } 100% { transform: none; } }
+@keyframes bc3d-shine { to { transform: translateX(100%); } }
+
+/* GONE: the water goes still */
+#ui .bc3d-card.bc3d-gone { opacity: 0.88; }
+#ui .bc3d-gone .bc3d-title { color: var(--ui-muted, #8b9bb4); }
+
+/* THE REEL DISC: right thumb, above the hotbar and the bait tray (bottom set by placeReel) */
+#ui .bc3d-card .bc3d-reel {
+  position: fixed;
+  right: calc(14px + env(safe-area-inset-right));
+  bottom: 170px;
+  z-index: 41;
+  width: 96px;
+  height: 96px;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  border-radius: 50%;
+  display: grid;
+  grid-template-rows: 1fr auto auto;
+  justify-items: center;
+  align-items: end;
+  background: radial-gradient(circle at 38% 30%, #fee761 0%, #feae34 46%, #f77622 100%);
+  box-shadow: 0 0 0 2px #181425, inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 rgba(190, 74, 47, 0.55), 0 5px 12px rgba(0, 0, 0, 0.45);
+  color: #181425;
+  font-family: var(--font);
+  text-shadow: none;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+  animation: bc3d-call 1.4s ease-in-out infinite;
+}
+#ui .bc3d-card .bc3d-reel[hidden] { display: none; }
+#ui .bc3d-reel-wheel {
+  align-self: center;
+  margin-top: 10px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, #feae34 0 5px, #181425 5px 7px, transparent 7px),
+    conic-gradient(#733e39 0 20deg, transparent 20deg 60deg, #733e39 60deg 80deg, transparent 80deg 120deg, #733e39 120deg 140deg, transparent 140deg 180deg, #733e39 180deg 200deg, transparent 200deg 240deg, #733e39 240deg 260deg, transparent 260deg 300deg, #733e39 300deg 320deg, transparent 320deg),
+    #e4a672;
+  box-shadow: 0 0 0 2px #181425, inset 0 0 0 3px #b86f50;
+}
+#ui .bc3d-reel-label { font-size: 16px; font-weight: bold; line-height: 1; }
+#ui .bc3d-reel-hint { font-size: 11px; line-height: 1; margin-bottom: 10px; color: #3e2731; }
+#ui .bc3d-card .bc3d-reel.held {
+  transform: scale(0.94);
+  background: radial-gradient(circle at 38% 30%, #ffffff 0%, #fee761 40%, #feae34 100%);
+  box-shadow: 0 0 0 2px #181425, inset 0 2px 0 rgba(255, 255, 255, 0.5), 0 0 0 6px rgba(254, 231, 97, 0.35), 0 0 22px rgba(254, 174, 52, 0.7);
+  animation: none;
+}
+#ui .bc3d-reel.held .bc3d-reel-wheel { animation: bc3d-spin 0.45s linear infinite; }
+@keyframes bc3d-spin { to { transform: rotate(-360deg); } }
+@keyframes bc3d-call {
+  0%, 100% { box-shadow: 0 0 0 2px #181425, inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 rgba(190, 74, 47, 0.55), 0 5px 12px rgba(0, 0, 0, 0.45), 0 0 0 0 rgba(254, 174, 52, 0.55); }
+  50% { box-shadow: 0 0 0 2px #181425, inset 0 2px 0 rgba(255, 255, 255, 0.45), inset 0 -4px 0 rgba(190, 74, 47, 0.55), 0 5px 12px rgba(0, 0, 0, 0.45), 0 0 0 10px rgba(254, 174, 52, 0); }
+}
+#ui .bc3d-card .bc3d-reel:focus-visible { outline: 2px solid #ead4aa; outline-offset: 3px; }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .bc3d-card,
+  #ui .bc3d-card.bc3d-landed,
+  #ui .bc3d-card .bc3d-reel,
+  #ui .bc3d-rising .bc3d-fill,
+  #ui .bc3d-reel.held .bc3d-reel-wheel { animation: none; }
+  #ui .bc3d-card.bc3d-landed::after { display: none; }
+  #ui .bc3d-fill { transition: none; }
+}

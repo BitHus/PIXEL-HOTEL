@@ -1,0 +1,293 @@
+// L2e TOWN PARK slice 2, the LOOK part (docs/PLAN-TOWN-PARK.md S2): PARK_FOLK townsfolk stroll the park (in by the south gate, to the
+// pier, a bench or a spot on the grass, out again), they sit on the benches, four ducks swim the pond, and the BENCHES TAKE A SITTER: the
+// player taps one (pickBench) and the place (game/lakePlay3d.ts) walks there and sits. What the folk do next and where the ducks swim is
+// pure (parkLife.ts); they walk the lakeside's own walk grid (shared buildWalkGrid + findPath). Look only: no save, no rules, no network.
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildWalkGrid, doorX, findPath, guestLook, type PaletteName, type Point, type Room } from '@pixel-hotel/shared';
+import { Character } from '../character.ts';
+import { hex, U } from '../kit.ts';
+import { cullDolls } from '../square/squareQuadrants.ts';
+import { townLook3d } from '../square/townDress3d.ts';
+import { DUCKS, duckAt, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, type ParkLeg, type ParkLegKind } from './parkLife.ts';
+import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
+
+/** The pond's surface height (units; lakeScene WATER_Y, kept here so this file does not pull the scene in). */
+const DUCK_Y = -0.14;
+/** Who holds a seat: a townsfolk's index, ME (the player), REMOTE (another player online, S2) or nobody. */
+const ME = -2;
+const NOBODY = -1;
+const REMOTE = -3;
+
+export interface ParkBenchPick {
+  bench: number;
+  /** The seat to take (the free one nearest the tap, or the player's own), null = both taken by townsfolk. */
+  seat: ParkSeat | null;
+  index: number | null;
+}
+
+export interface ParkLife3d {
+  readonly group: THREE.Group;
+  readonly seats: readonly ParkSeat[];
+  /** The bench under a ray (its tap box), or null. */
+  pickBench(ray: THREE.Raycaster): ParkBenchPick | null;
+  /** The player takes seat i (townsfolk then leave it alone) or gives it back (null). */
+  claim(i: number | null): void;
+  /** Who holds each seat now (a townsfolk index, -2 the player, -3 another player online, -1 nobody): e2e and debug. */
+  owners(): readonly number[];
+  /** S2 ONLINE: the seats other players hold now (every frame): a townsfolk on one gets up, nobody else takes it until it is free. */
+  remote(held: ReadonlySet<number>): void;
+  update(dt: number, t: number, reduced: boolean): void;
+  dispose(): void;
+}
+
+interface Folk {
+  c: Character;
+  who: number;
+  n: number;
+  leg: ParkLeg;
+  phase: 'walk' | 'stay' | 'hidden';
+  /** ms left to stay (or to stay out of sight). */
+  wait: number;
+  seat: number;
+  /** The floor point the next walk plans from (the stand cell of a seat, the gate when coming back in, else where it stands). */
+  anchor: Point;
+}
+
+const px = (p: ParkSpot): Point => ({ x: p.x * U, y: p.z * U });
+const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
+
+/** One duck, merged and vertex coloured: a round body, a tail tip, the head and a beak. Adults: a cream body, a green head. */
+function duckGeometry(body: PaletteName, head: PaletteName): THREE.BufferGeometry {
+  const parts: [THREE.BufferGeometry, PaletteName][] = [];
+  parts.push([new THREE.SphereGeometry(1, 8, 6).scale(0.16, 0.1, 0.24).translate(0, 0.06, 0), body]);
+  parts.push([new THREE.ConeGeometry(0.07, 0.14, 5).rotateX(-Math.PI / 2 - 0.5).translate(0, 0.12, -0.24), body]);
+  parts.push([new THREE.SphereGeometry(0.085, 7, 5).translate(0, 0.21, 0.15), head]);
+  parts.push([new THREE.BoxGeometry(0.06, 0.025, 0.09).translate(0, 0.2, 0.25), 'orange']);
+  const c = new THREE.Color();
+  const geos = parts.map(([g, tone]) => {
+    const n = g.index ? g.toNonIndexed() : g;
+    if (n !== g) g.dispose();
+    c.set(hex(tone));
+    const col = new Float32Array(n.attributes.position!.count * 3);
+    for (let i = 0; i < col.length; i += 3) col.set([c.r, c.g, c.b], i);
+    n.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    n.deleteAttribute('uv');
+    return n;
+  });
+  const geo = mergeGeometries(geos, false) ?? new THREE.BufferGeometry();
+  for (const g of geos) g.dispose();
+  return geo;
+}
+
+/** The park's life for the lakeside room (the park is on): add `group` to the place, call update every frame, dispose on leave. */
+export function createParkLife(room: Room, day: number): ParkLife3d {
+  const plan = parkPlan(room.w / U, room.h / U, doorX(room) / U);
+  const grid = buildWalkGrid(room, []);
+  const group = new THREE.Group();
+  group.name = 'park-life';
+  const owner: number[] = plan.seats.map(() => NOBODY);
+  const owned: { dispose(): void }[] = [];
+
+  // ---------- Bench tap boxes (invisible) ----------
+  const hitMat = new THREE.MeshBasicMaterial({ visible: false });
+  const hitGeo = new THREE.BoxGeometry(1.5, 1.0, 0.9);
+  owned.push(hitMat, hitGeo);
+  const hits = new THREE.Group();
+  plan.benches.forEach((b, i) => {
+    const m = new THREE.Mesh(hitGeo, hitMat);
+    m.position.set(b.x, 0.5, b.z);
+    m.rotation.y = b.yaw;
+    m.userData.bench = i;
+    hits.add(m);
+  });
+  group.add(hits);
+
+  // ---------- Ducks: adults and ducklings, one instanced mesh each ----------
+  const adultGeo = duckGeometry('cream', 'forest');
+  const chickGeo = duckGeometry('butter', 'butter');
+  const duckMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 });
+  owned.push(adultGeo, chickGeo, duckMat);
+  const adults = DUCKS.map((d, i) => ({ d, i })).filter((o) => o.d.size >= 0.9);
+  const chicks = DUCKS.map((d, i) => ({ d, i })).filter((o) => o.d.size < 0.9);
+  const adultMesh = new THREE.InstancedMesh(adultGeo, duckMat, adults.length);
+  const chickMesh = new THREE.InstancedMesh(chickGeo, duckMat, chicks.length);
+  for (const m of [adultMesh, chickMesh]) {
+    m.name = 'park-ducks';
+    m.frustumCulled = false;
+    group.add(m);
+  }
+  const mx = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const up = new THREE.Vector3(0, 1, 0);
+  const sc = new THREE.Vector3();
+  const at = new THREE.Vector3();
+  const placeDucks = (t: number): void => {
+    for (const [mesh, list] of [[adultMesh, adults], [chickMesh, chicks]] as const) {
+      list.forEach(({ d, i }, k) => {
+        const p = duckAt(d, t);
+        at.set(p.x, DUCK_Y + Math.sin(t * 2.1 + i * 1.7) * 0.012, p.z);
+        q.setFromAxisAngle(up, p.yaw + Math.sin(t * 1.3 + i) * 0.08);
+        sc.setScalar(d.size);
+        mesh.setMatrixAt(k, mx.compose(at, q, sc));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    }
+  };
+  placeDucks(0);
+
+  // ---------- Townsfolk ----------
+  const route = (from: Point, to: Point): Point[] => findPath(grid, from, to) ?? [from, to];
+  const freeSeat = (k: number): number => {
+    const free = owner.map((o, i) => (o === NOBODY ? i : -1)).filter((i) => i >= 0);
+    return free.length ? free[k % free.length]! : -1;
+  };
+  const folk: Folk[] = Array.from({ length: PARK_FOLK }, (_, who) => {
+    const seed = Math.abs(day * 7 + who * 131) % 50_000;
+    const speed = PARK_FOLK_SPEED[0] + parkHash(day, who, 5) * (PARK_FOLK_SPEED[1] - PARK_FOLK_SPEED[0]);
+    const c = new Character(townLook3d(guestLook(4000 + seed), seed), px(plan.outside), speed, 700 + who);
+    c.root.traverse((o) => void (o.castShadow = false));
+    group.add(c.root);
+    cullDolls(c.root);
+    const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, anchor: px(plan.gateIn) };
+    // The opening picture: one already on a bench, one at the pier, the third walks in soon.
+    const first = parkFirstLeg(who);
+    if (first === 'bench') {
+      const i = freeSeat(who * 3 + 1);
+      if (i >= 0) {
+        const s = plan.seats[i]!;
+        owner[i] = who;
+        f.seat = i;
+        f.anchor = px(s.stand);
+        c.sit(px(s), s.yaw, PARK_SEAT_Y);
+        f.wait = 9_000;
+      }
+    } else if (first === 'pier') {
+      const s = plan.stops[1]!;
+      c.pos = px(s);
+      f.anchor = px(s);
+      c.face(yawTo(c.pos, px(s.look)));
+      c.root.rotation.y = yawTo(c.pos, px(s.look));
+      f.wait = 7_000;
+    } else {
+      c.root.visible = false;
+      f.phase = 'hidden';
+      f.wait = 4_000;
+    }
+    return f;
+  });
+
+  /** Starts the next leg of a townsfolk: where to, by which way, what to do on arrival. */
+  const nextLeg = (f: Folk): void => {
+    if (f.seat >= 0 && owner[f.seat] === f.who) owner[f.seat] = NOBODY;
+    f.seat = NOBODY;
+    let leg = parkLeg(day, f.who, f.n++);
+    let kind: ParkLegKind = leg.kind;
+    // Coming back in from the road: never straight out again.
+    if (f.phase === 'hidden' && kind === 'out') kind = 'stroll';
+    const seatI = kind === 'bench' ? freeSeat(leg.k) : -1;
+    if (kind === 'bench' && seatI < 0) kind = 'stroll';
+    leg = { ...leg, kind };
+    f.leg = leg;
+    const lead: Point[] = [];
+    if (f.phase === 'hidden') {
+      // In from the road beyond the gate.
+      f.c.pos = px(plan.outside);
+      f.c.root.visible = true;
+      lead.push(px(plan.outside));
+      f.anchor = px(plan.gateIn);
+    }
+    const from = f.anchor;
+    let path: Point[];
+    let arrive: () => void;
+    if (kind === 'bench') {
+      const s = plan.seats[seatI]!;
+      owner[seatI] = f.who;
+      f.seat = seatI;
+      path = [...route(from, px(s.stand)), px(s)];
+      arrive = () => {
+        f.c.sit(px(s), s.yaw, PARK_SEAT_Y);
+        f.anchor = px(s.stand);
+        f.phase = 'stay';
+        f.wait = leg.wait;
+      };
+    } else if (kind === 'out') {
+      path = [...route(from, px(plan.gateIn)), px(plan.outside)];
+      arrive = () => {
+        f.c.root.visible = false;
+        f.phase = 'hidden';
+        f.wait = leg.wait;
+      };
+    } else {
+      const stops = kind === 'pier' ? plan.stops.slice(0, 2) : plan.stops.slice(2);
+      const s = stops[leg.k % stops.length]!;
+      path = route(from, px(s));
+      arrive = () => {
+        f.anchor = px(s);
+        f.c.face(yawTo(f.c.pos, px(s.look)));
+        f.phase = 'stay';
+        f.wait = leg.wait;
+      };
+    }
+    f.phase = 'walk';
+    // The figure walks from where it is (a seat, the road): the plan's first point is its floor anchor.
+    f.c.walk([f.c.pos, ...lead.slice(1), ...path], arrive);
+  };
+
+  let tAt = 0;
+  return {
+    group,
+    seats: plan.seats,
+    pickBench(ray) {
+      const hit = ray.intersectObject(hits, true)[0];
+      if (!hit) return null;
+      const bench = hit.object.userData.bench as number;
+      const list = plan.seats.map((s, i) => ({ s, i })).filter((o) => o.s.bench === bench);
+      const mine = list.find((o) => owner[o.i] === ME);
+      if (mine) return { bench, seat: mine.s, index: mine.i };
+      const free = list.filter((o) => owner[o.i] === NOBODY);
+      if (free.length === 0) return { bench, seat: null, index: null };
+      const p = hit.point;
+      free.sort((a, b) => Math.hypot(a.s.x - p.x, a.s.z - p.z) - Math.hypot(b.s.x - p.x, b.s.z - p.z));
+      return { bench, seat: free[0]!.s, index: free[0]!.i };
+    },
+    owners: () => [...owner],
+    claim(i) {
+      for (let k = 0; k < owner.length; k++) if (owner[k] === ME) owner[k] = NOBODY;
+      if (i !== null && i >= 0 && i < owner.length && owner[i] === NOBODY) owner[i] = ME;
+    },
+    remote(held) {
+      for (let i = 0; i < owner.length; i++) {
+        const o = owner[i]!;
+        if (held.has(i)) {
+          if (o === REMOTE || o === ME) continue; // the server settles a race with the own avatar
+          const f = o >= 0 ? folk.find((x) => x.who === o) : undefined;
+          owner[i] = REMOTE;
+          if (f && f.seat === i) {
+            f.seat = NOBODY;
+            nextLeg(f);
+          }
+        } else if (o === REMOTE) owner[i] = NOBODY;
+      }
+    },
+    update(dt, t, reduced) {
+      if (!reduced) tAt = t;
+      placeDucks(tAt);
+      const ms = dt * 1000;
+      for (const f of folk) {
+        if (f.phase === 'walk') {
+          f.c.update(dt, t);
+          continue;
+        }
+        f.wait -= ms;
+        if (f.phase === 'stay') f.c.update(dt, t);
+        if (f.wait <= 0) nextLeg(f);
+      }
+    },
+    dispose() {
+      for (const f of folk) f.c.dispose();
+      for (const o of owned) o.dispose();
+      group.removeFromParent();
+    },
+  };
+}

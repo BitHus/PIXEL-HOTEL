@@ -159,7 +159,7 @@ export interface InputRouter3dHooks {
   /** C1 Lantern Glass: while on, a tap shows an info card and a press never punches or walks. */
   glass?: { on(): boolean; tap(at: Screen): boolean };
   /** F8 player card (online/playerCard3d.ts): a tap on another player in a live space opens the card. */
-  people?: { tap(ray: THREE.Ray): boolean };
+  people?: { tap(ray: THREE.Ray): boolean; under?(ray: THREE.Ray): boolean };
   /** TWO THUMBS: the first-time stick hint (core/stickHint3d.ts) counts the stick's use. */
   hint?: { engaged(): void; pushed(ms: number): void };
 }
@@ -271,7 +271,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       } else if (build.press(at)) owner = 'build';
       else if (view.room.kind === 'lakeside') {
         const r = rayAt(at);
-        if (lake.press(at, r, view.groundPoint(r))) owner = 'lake';
+        // L2e S2 ONLINE: a press on another player (the park is live) is theirs (the card on the tap), never the tree behind them.
+        if (!h.people?.under?.(r.ray) && lake.press(at, r, view.groundPoint(r))) owner = 'lake';
       } else if (blocks.press(at)) owner = 'blocks';
       // FREE LOOK: pouring, punching or fishing is acting: a look around eases back onto the avatar (building keeps the view).
       if (owner !== null && owner !== 'build') rig.acted();

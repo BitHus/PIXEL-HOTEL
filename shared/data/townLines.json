@@ -49,5 +49,32 @@
     "square_anvil": ["Hot from the forge!", "Potions and tools, step up!"],
     "odd_shelf": ["Odd things for odd folk!", "Something new on the shelf this week."],
     "parcel_counter": ["Parcels in, parcels out!", "Anything to send today?"]
+  },
+  "plaza": {
+    "crier": {
+      "open": [
+        "Hear ye! The square is open and the fountain runs clear.",
+        "Hear ye! Sellers are at their stalls, come and look.",
+        "Hear ye! The Grand Hotel welcomes guests at the castle gate.",
+        "Hear ye! Mind the carts, and wave to your neighbours.",
+        "Hear ye! The notice board has news of the town."
+      ],
+      "craving": [
+        "Hear ye! This week the guests crave {drink} and {dish}.",
+        "Hear ye! Taverns in town pour {drink} this week.",
+        "Hear ye! The town talks of {dish} this week."
+      ],
+      "festival": [
+        "Hear ye! The town keeps {festival}!",
+        "Hear ye! Banners are up for {festival}."
+      ]
+    },
+    "busker": [
+      "A song for the square!",
+      "This one is about the old mill.",
+      "Thank you, friend. Stay a while.",
+      "The fountain keeps the beat.",
+      "A tune for the evening."
+    ]
   }
 }

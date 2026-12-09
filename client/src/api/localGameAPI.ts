@@ -51,7 +51,7 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
-import { stageView, type StageView } from '@pixel-hotel/shared';
+import { stageView, townToday, unlocked, type StageView, type TodayExtras, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
@@ -69,6 +69,7 @@ import { pageWaterFlag, pageWeatherFlag } from './wateringFlag.ts';
 import { WATERING_ENABLED, type RealmChunkList, type Weather } from '@pixel-hotel/shared';
 import type { GiftItem, GiftOut } from '@pixel-hotel/shared';
 import { giftsApi } from './giftsApi.ts';
+import { bigCatchApi, type BigCatchLocal } from './bigCatchApi.ts';
 import type { DailyFindView, ForageView, RealmFindResult, RealmForageResult } from '@pixel-hotel/shared';
 import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
@@ -425,6 +426,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async wipeCrumbs(key: string): Promise<boolean> { return tavernApi.wipeCrumbs(this, key); }
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }
+  async getTownToday(extras: TodayExtras = {}): Promise<TownToday> { return townToday(this.state, this.now(), unlocked(this.state, stagingOn()), extras, this.seasonForce); }
+  async getBigCatch(): Promise<BigCatchLocal> { return bigCatchApi.getBigCatch(this); }
+  async bigCatchReel(pulls: number) { return bigCatchApi.bigCatchReel(this, pulls); }
+  async claimBigCatch(day: number, online: boolean) { return bigCatchApi.claimBigCatch(this, day, online); }
   async buyAtStall(stall: StallId, kind: GoodsKind, id: string, qty?: number): Promise<StallBuyResult | null> { return squareApi.buyAtStall(this, stall, kind, id, qty); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }

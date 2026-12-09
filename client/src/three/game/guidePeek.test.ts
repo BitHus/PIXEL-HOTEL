@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PEEK_IDLE, PEEK_WINDOW_MS, type PeekState, peekStep } from './guidePeek.ts';
+import { PEEK_EASE_MAX_MS, PEEK_IDLE, PEEK_WINDOW_MS, PEEK_ZOOM_MIN, type PeekState, peekEase, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 
 /** Runs frames of 16 ms; `busy(t)` says if the avatar walks / a finger is down at time t. Returns how many frames were allowed to nudge. */
 function run(s: PeekState, key: string | null, from: number, to: number, busy: (t: number) => boolean = () => false): { state: PeekState; nudges: number } {
@@ -58,5 +58,48 @@ describe('guide peek once (owner bug: the screen locks on a filled barrel)', () 
     const b = peekStep(a.state, 'tap', 316, true);
     expect(b.state.done).toBe(true);
     expect(run(b.state, 'tap', 332, 5000).nudges).toBe(0);
+  });
+});
+
+describe('peekZoom (R2-2: the barrel off screen at 360 after the first serve)', () => {
+  const r = { x: 20, y: 120, w: 208, h: 500 };
+  it('a pair that fits needs no zoom', () => {
+    expect(peekZoom({ x: 150, y: 300 }, { x: 60, y: 400 }, r)).toBe(1);
+  });
+  it('the 360 case (avatar x 144, barrel x 387) zooms out so both then fit, never below PEEK_ZOOM_MIN', () => {
+    const t = { x: 387, y: 234 };
+    const a = { x: 144, y: 470 };
+    const f = peekZoom(t, a, r);
+    expect(f).toBeLessThan(1);
+    expect(f).toBeGreaterThanOrEqual(PEEK_ZOOM_MIN);
+    // Zoom about the screen middle scales the distances by f: the pair then fits and peekShift moves the view (not 0, 0).
+    const mid = { x: 180, y: 390 };
+    const z = (p: { x: number; y: number }) => ({ x: mid.x + (p.x - mid.x) * f, y: mid.y + (p.y - mid.y) * f });
+    const sh = peekShift(z(t), z(a), r, true);
+    expect(Math.abs(sh.dx) + Math.abs(sh.dy)).toBeGreaterThan(0);
+    const tx = z(t).x + sh.dx;
+    const ax = z(a).x + sh.dx;
+    expect(tx).toBeLessThanOrEqual(r.x + r.w);
+    expect(ax).toBeGreaterThanOrEqual(r.x);
+  });
+  it('a target far across the square (would need more than PEEK_ZOOM_MIN) does not zoom: the edge arrow points instead', () => {
+    expect(peekZoom({ x: 900, y: 100 }, { x: 60, y: 600 }, r)).toBe(1);
+  });
+});
+
+describe('peekEase (R3-5)', () => {
+  it('is a share 0..1 for normal frames', () => {
+    expect(peekEase(16, 8)).toBeCloseTo(1 - Math.exp(-0.128), 6);
+    expect(peekEase(0, 8)).toBe(0);
+  });
+  it('never goes negative or past the long-frame cap (a first frame earlier than the last time)', () => {
+    expect(peekEase(-501, 8)).toBe(0);
+    expect(peekEase(5000, 8)).toBeCloseTo(peekEase(PEEK_EASE_MAX_MS, 8), 9);
+    expect(peekEase(Number.NaN, 8)).toBe(0);
+    for (const dt of [-1e6, -1, 0, 1, 50, 99, 100, 1e6]) {
+      const k = peekEase(dt, 8);
+      expect(k).toBeGreaterThanOrEqual(0);
+      expect(k).toBeLessThan(1);
+    }
   });
 });

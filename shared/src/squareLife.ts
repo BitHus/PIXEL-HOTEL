@@ -210,9 +210,10 @@ export interface SquareFolk {
   speed: number;
 }
 
-/** Who browses today: 4 to 6 townsfolk, the same for everyone on a day. Looks only (they never buy, never pay). */
-export function squareFolk(day: number): SquareFolk[] {
-  const n = SQUARE_FOLK_MIN + (hash(`folk|${day}`) % (SQUARE_FOLK_MAX - SQUARE_FOLK_MIN + 1));
+/** Who browses today: 4 to 6 townsfolk, the same for everyone on a day. Looks only (they never buy, never pay). SQ9: `count` asks for a
+ * fixed pool instead (plazaHours.ts: the hour table says how many of it are out); figure i is the same either way. */
+export function squareFolk(day: number, count?: number): SquareFolk[] {
+  const n = count ?? SQUARE_FOLK_MIN + (hash(`folk|${day}`) % (SQUARE_FOLK_MAX - SQUARE_FOLK_MIN + 1));
   return Array.from({ length: n }, (_, i) => {
     const h = hash(`folk|${day}|${i}`);
     return { look: 1000 + (h % 50_000), speed: 56 + (h % 17) };

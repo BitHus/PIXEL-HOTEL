@@ -809,7 +809,7 @@
         },
         {
           "id": "west",
-          "label": "West road",
+          "label": "Town park",
           "col": 0,
           "row": 22,
           "dir": "left",
@@ -1504,16 +1504,6 @@
           ]
         },
         {
-          "id": "gate_guard",
-          "cells": [
-            [
-              22,
-              34
-            ]
-          ],
-          "face": "right"
-        },
-        {
           "id": "tavern_regular",
           "cells": [
             [
@@ -1523,7 +1513,28 @@
           ],
           "face": "down"
         }
-      ]
+      ],
+      "hourLife": {
+        "note": "SQ9 PLAZA LIFE BY THE HOUR (shared/src/plazaHours.ts): where the hour roles stand, in cells (looks only). guards = the two town gate guards flanking the south arch (they took over the old gate_guard stander); crier = the town crier by the castle gate; busker = the evening busker south of the fountain. The lamplighter walks the plaza lamps; rim sitters use the fountain rim seats.",
+        "guards": [
+          [
+            22,
+            34
+          ],
+          [
+            25,
+            34
+          ]
+        ],
+        "crier": [
+          24,
+          2
+        ],
+        "busker": [
+          22,
+          23
+        ]
+      }
     },
     "items": [
       {

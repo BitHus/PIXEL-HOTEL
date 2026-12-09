@@ -29,6 +29,8 @@ import type { CommissionBoard, CommissionRefusal } from './commissions.ts';
 import type { WeekCravings } from './cravings.ts';
 import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
 import type { GoodsKind, SquareView, StallId } from './square.ts';
+import type { TodayExtras, TownToday } from './squareBoardToday.ts';
+import type { BigCatchView } from './bigCatch.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
 import type { RatsRound } from './cellarRats.ts';
@@ -615,6 +617,14 @@ export interface GameAPI extends RealmGameAPI {
   renameSignature(): Promise<SignatureView | null>;
   /** CS1 THE CASTLE SQUARE (read only): every stall, its seller and, for an open stall, its goods at the catalog's own prices. Buying stays buyCatalog / buySeeds / ... */
   getSquare(): Promise<SquareView>;
+  /** JOB 9 THE SQUARE'S TODAY BOARD (squareBoardToday.ts, read only): everyone's today, each line only once staged discovery opened its thing; extras = live numbers the client knows (open doors, players around). */
+  getTownToday(extras?: TodayExtras): Promise<TownToday>;
+  /** L2e S3 THE BIG CATCH (bigCatch.ts; off unless BIG_CATCH_ENABLED or ?bigcatch=1): the SOLO meter of this save (own fish + NPC anglers), own fish today, today's claim taken, landings so far. Online the server's view wins (cloudApi bigCatchState). */
+  getBigCatch(): Promise<{ on: boolean; view: BigCatchView; fishToday: number; claimed: boolean; landed: number }>;
+  /** L2e S3: own pulls into the SOLO bar while the Old One is up (the allowance drops the rest); null = off or nothing taken. */
+  bigCatchReel(pulls: number): Promise<{ took: number; landed: boolean; view: BigCatchView } | null>;
+  /** L2e S3: the keepsake claim of event `day` (first landing = the keepsake item, ledger 'big_catch'; once per day). online = the server already said yes; solo = this save's own meter decides. Null = refused or claimed. */
+  claimBigCatch(day: number, online: boolean): Promise<{ keepsake: boolean; landed: number } | null>;
   /** CS4 THE STALL BUY (the seam for P5): refuses a thing the stall does not sell now (square.ts stallOfItem; the Odd Shelf also this week's
    * shelf) or a stall that is not open, then runs the SAME rule as the catalog buy (buyCatalog / buySeeds / buyBlocks / buyStyle / buyHat /
    * buyGear: same price, same ledger reason). qty is for seeds and blocks (else 1). Packs are not bought here: they open with openPack. */

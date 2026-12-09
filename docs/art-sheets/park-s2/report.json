@@ -1,0 +1,49 @@
+{
+  "checks": {
+    "S2 sit on a park bench by a real tap": {
+      "bench": [
+        14.5,
+        12.47
+      ],
+      "seated": true,
+      "pos": {
+        "x": 473.6,
+        "y": 397.76000000000005
+      }
+    },
+    "S2 a floor tap gets up and walks (seated, pos before, pos after)": [
+      false,
+      {
+        "x": 473.6,
+        "y": 397.76000000000005
+      },
+      {
+        "x": 464,
+        "y": 272
+      }
+    ],
+    "S2 park folk (visible, seated)": {
+      "groups": 6,
+      "shown": 3
+    }
+  },
+  "stats": {
+    "after-day": {
+      "calls": 135,
+      "tris": 45092
+    },
+    "after-night": {
+      "calls": 141,
+      "tris": 46811
+    },
+    "after-day-later": {
+      "calls": 138,
+      "tris": 46443
+    },
+    "after-wide": {
+      "calls": 147,
+      "tris": 47055
+    }
+  },
+  "errors": []
+}

@@ -124,6 +124,7 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   midwinter_ticket: ['ks_ticket_midwinter', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   midwinter_stamp_2026: ['ks_stamp', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   pine_bough: ['ks_bough', { d: C.forest, m: C.green, l: C.lime, a: C.red }],
+  old_one_scale: ['ks_old_scale', { d: C.navy, m: C.sky, l: C.cyan, a: C.silver }],
 };
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */

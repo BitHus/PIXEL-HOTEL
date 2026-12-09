@@ -9,6 +9,10 @@
 // WATCH THE SQUARE (owner L20): no account, a guest, or no public name yet = the square and the Grand Hotel entrance are WATCHED
 // read-only (LiveSocket.watch, only while /api/health says PB_WATCH): the others are drawn without names, nothing is sent, no card;
 // a refusal or a drop holds it WATCH_HOLD_MS (no loop). ONE in-place offer 'Pick a name so others can see you' (once per device).
+// TOWN PARK (L2e S2): while the park is on, the lakeside is the live space 'park' (members and watchers, as the square) ONLY while
+// /api/health lists PB_PARK (asked at most once a minute while in the park): an older server never gets the id. Bench seats are FIXED
+// seats (sit LIVE_FIXED_SEAT_UID + index); the own walk onto a seat is not sent (the sit carries it); seats held by others go to the
+// park's townsfolk and bench taps through onlineLinks().parkSeatsHeld.
 import type * as THREE from 'three';
 import {
   liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
@@ -25,8 +29,10 @@ import { createLiveChat3d } from './liveChat3d.ts';
 import { FINAL_ERRORS, LiveSocket, type SocketLike } from './liveSocket.ts';
 import { onlineConfig, type OnlineEnv } from './onlineConfig.ts';
 import {
-  emoteIdFromLabel, liveSpaceForRoom, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, quietInRoom, REMOTE_DRAW_MAX, REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
+  emoteIdFromLabel, heldFixedSeats, liveSpaceForRoom, onFixedSeat, onlineErrorText, onlineGate, onlineStatusText, onlineTileLabel, parkOnByHealth, quietInRoom, REMOTE_DRAW_MAX,
+  REMOTE_DRAW_MAX_PHONE, seatUidAt, WalkThrottle,
 } from './onlineSpace.ts';
+import { parkOn } from '../square/parkFlag.ts';
 import { createPlayerCard3d, type PlayerCard3d } from './playerCard3d.ts';
 import { PresenceStore } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
@@ -36,11 +42,17 @@ import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
+import { setOnlineLinks } from './onlineLinks.ts';
+import { applyDoors, doorsAskDue, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
+import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 
 /** The stored session is read again at most this often (ms): a sign in / out in the Account panel is seen within it. */
 const SESSION_READ_MS = 500;
 /** A stop this far from the last walk target is sent as a walk to where the avatar stands (px). */
 const STOP_SEND_PX = 4;
+/** L2e S2: /api/health is asked for PB_PARK at most this often while in the park (ms); a park refusal holds the park this long. */
+const PARK_HEALTH_MS = 60_000;
 /** The own public name is asked again at most this often while unknown (ms). */
 const OWN_NAME_RETRY_MS = 15_000;
 
@@ -117,6 +129,14 @@ export interface Online3d {
   readonly chatOn: boolean;
   /** Every frame (frame loop ticks). */
   tick(now: number): void;
+  /** JOB 6 OPEN DOORS: the list card (null without the visits hooks). openDoors() = false while the list is not usable (off, not a member). */
+  doors: OpenDoors3d | null;
+  openDoors(): boolean;
+  /** JOB 6: the square Today board's live numbers (open doors, other players on the square). */
+  todayExtras(): TodayExtras;
+  /** JOB 6: the open doors known now (empty while off or not asked) and a visit from a row (house rules first). */
+  doorRows(): OpenDoor[];
+  visitDoor(name: string): Promise<boolean>;
 }
 
 export function setupOnline3d(d: Online3dDeps): Online3d | null {
@@ -239,9 +259,33 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       });
   }
   const offer = createWatchOffer3d({ ui: d.visits?.ui ?? document.body, storage: d.storage, pick: () => tapTile() });
+  // JOB 6 OPEN DOORS (server PB_DOORS): the list asked from the square / the Grand Hotel entrance and its card (made below).
+  let doorsState = newDoorsState();
+  let doorsCard: OpenDoors3d | null = null;
+  const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
+  async function visitDoor(name: string): Promise<boolean> {
+    if (!visit || !(await rules.ensure())) return false;
+    return visit.visit(name);
+  }
+  function openDoorsNow(): boolean {
+    if (!doorsCard || !doorsMember() || doorsState.on === false) return false;
+    doorsCard.open();
+    return true;
+  }
+  function askDoors(now: number, wanted: boolean): void {
+    if (!doorsAskDue(doorsState, { member: doorsMember(), joined, now, wanted })) return;
+    doorsState = { ...doorsState, askedAt: now };
+    socket.doors();
+  }
 
   socket.onMessage((m) => {
     store.apply(m, performance.now());
+    if (m.t === 'doors') {
+      doorsState = applyDoors(doorsState, m, performance.now());
+      if (!doorsState.on && doorsCard?.isOpen) doorsCard.close();
+      doorsCard?.refresh();
+      return;
+    }
     if (watching) {
       // A watcher is silent: no toasts; a refusal holds watching for a while (never a reconnect loop).
       if (m.t === 'error') stopWatch(true);
@@ -273,6 +317,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
         d.toast(onlineErrorText(m.code));
         void visit?.leave();
       } else if (m.code === 'idle') {
+        leaveSpace();
+      } else if (m.code === 'space_closed' && joined === 'park') {
+        // L2e S2: the park was switched off on the server: out of it quietly, ask again later (the square and rooms are not touched).
+        parkServerOn = false;
+        parkHeldUntil = performance.now() + PARK_HEALTH_MS;
         leaveSpace();
       } else if (!(joined?.startsWith('room:') && quietInRoom(m.code))) d.toast(onlineErrorText(m.code));
     }
@@ -309,7 +358,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   d.me.follow = (path, arrive = null, ring = false) => {
     const end = path[path.length - 1];
     wake();
-    if (joined && end) walks.push(end);
+    if (joined && end && !onFixedSeat(defFor(joined), end)) walks.push(end);
     follow(path, arrive, ring);
   };
   const sit = d.me.sit.bind(d.me);
@@ -356,7 +405,35 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     else panel.open();
   }
   const liveSpaceNow = (): LiveSpaceId | null =>
-    liveSpaceForRoom(d.roomId(), d.away(), { visitKey: visit?.key ?? null, ownKey, ownSuite: d.shown().room.kind === 'hotel' });
+    liveSpaceForRoom(d.roomId(), d.away(), {
+      visitKey: visit?.key ?? null,
+      ownKey,
+      ownSuite: d.shown().room.kind === 'hotel',
+      park: parkShown() && parkServerOn === true && performance.now() >= parkHeldUntil,
+    });
+  // L2e S2: the town park (the lakeside while the park is on) and the server's PB_PARK (health), asked at most once a minute there.
+  let parkServerOn: boolean | null = null;
+  let parkAsking = false;
+  let parkAskedAt = -Infinity;
+  let parkHeldUntil = 0;
+  const parkShown = (): boolean => parkOn() && !d.away() && d.shown().room.kind === 'lakeside';
+  function askParkHealth(now: number): void {
+    const base = cfg?.baseUrl;
+    if (!base || parkAsking || now - parkAskedAt < PARK_HEALTH_MS || !parkShown()) return;
+    parkAsking = true;
+    parkAskedAt = now;
+    void fetch(`${base}/api/health`)
+      .then((r) => r.json())
+      .then((h: unknown) => {
+        parkServerOn = parkOnByHealth(h);
+      })
+      .catch(() => {
+        parkServerOn = false;
+      })
+      .finally(() => {
+        parkAsking = false;
+      });
+  }
   /** The own public name (the host joins the own suite's space; no name = no join). Asked while unknown, at most every OWN_NAME_RETRY_MS. */
   function askOwnName(now: number): void {
     if (nameKnown !== 'unknown' || now - ownAskedAt < OWN_NAME_RETRY_MS) return;
@@ -406,12 +483,15 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     nameOffered = false;
     ownAskedAt = -Infinity;
     if (!s.token) nameCard.close();
+    doorsState = newDoorsState();
+    doorsCard?.close();
     syncTile();
   }
 
   function tick(now: number): void {
     readSession(now);
     gifts?.tick(now);
+    askParkHealth(now);
     const ready = gate() === 'ready';
     if (ready) askOwnName(now);
     const want = ready && nameKnown !== 'none' && !idleOut ? liveSpaceNow() : null;
@@ -430,6 +510,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       syncTile();
     }
     if (!joined) return watchTick(now);
+    if (store.space === joined) askDoors(now, doorsCard?.isOpen ?? false);
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;
@@ -446,7 +527,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   function watchTick(now: number): void {
     const space = liveSpaceNow();
     const g = gate();
-    const wantsSpace = mayWatch(g, nameKnown) && (space === 'square' || space === 'hotel');
+    const wantsSpace = mayWatch(g, nameKnown) && (space === 'square' || space === 'hotel' || space === 'park');
     if (watchHealthDue({ wantsSpace, asking: watchAsking, askedAt: watchAskedAt, now })) askWatchHealth(now);
     // A watch socket that dropped (the server closed it, a network blip) holds a while, like a refusal.
     if (watching && socket.status === 'stopped') stopWatch(true);
@@ -495,9 +576,19 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
           },
           choose: () => nameCard.open(),
         },
+        openDoors: () => openDoorsNow(),
       })
     : null;
   if (panel) afterName.push(() => panel.isOpen && panel.open());
+  // JOB 6: the open doors card (tap a row = the same visit by name as typing it, house rules first).
+  doorsCard = v && visit
+    ? createOpenDoors3d({
+        ui: v.ui,
+        rows: () => (doorsState.on === null ? null : doorsState.rows),
+        ask: () => askDoors(performance.now(), true),
+        visit: (name) => visitDoor(name),
+      })
+    : null;
   syncTile();
   const api: Online3d = {
     socket,
@@ -516,7 +607,28 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     visit,
     card,
     gifts,
+    doors: doorsCard,
+    openDoors: () => openDoorsNow(),
+    doorRows: () => (doorsState.on === true && doorsMember() ? doorsState.rows : []),
+    visitDoor,
+    todayExtras() {
+      const around = store.space === 'square' ? store.avatars(performance.now()).filter((a) => !a.self).length : 0;
+      return todayExtrasOf(doorsState, around);
+    },
   };
+  // JOB 6: the places (notice board, Today board) and the welcome card reach online through these late links.
+  setOnlineLinks({
+    openDoors: api.openDoors,
+    todayExtras: api.todayExtras,
+    doorRows: api.doorRows,
+    visitDoor,
+    giftsWaiting: async () => (gifts ? gifts.waiting() : null),
+    openGifts: () => gifts?.openBox(),
+    parkSeatsHeld: () => {
+      const here = joined ?? watching;
+      return here === 'park' && store.space === 'park' ? heldFixedSeats(store.avatars(performance.now())) : new Set<number>();
+    },
+  });
   if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __phOnline: api });
   return api;
 }

@@ -193,6 +193,7 @@ export function setupBuild3d(h: Build3dHooks) {
   const build = createBuildMode(h.ui, {
     onChange: (on) => {
       if (!on) {
+        autoBuild = false;
         placer.cancel();
         menu.close();
         focus = null;
@@ -208,9 +209,15 @@ export function setupBuild3d(h: Build3dHooks) {
     onPlace: () =>
       void placer.place().then((ok) => {
         if (!ok && placer.active && !placer.valid) toast('It does not fit there.');
+        // COLD READER round 3: placing that OPENED build mode (a first buy, a bag or hotbar piece) ends it when the piece is down, so the
+        // next tap walks again (a new player was left in build mode after the wall step and could not walk out to the square).
+        if (ok && autoBuild && !placer.active) build.set(false);
       }),
     onRotate: () => placer.rotate(),
-    onCancel: () => placer.cancel(),
+    onCancel: () => {
+      placer.cancel();
+      if (autoBuild) build.set(false);
+    },
     docked: true, // RUN 3D-1 #12: at the bottom edge with words, not over the room
   });
   const menu = createItemMenu(h.ui, {
@@ -308,12 +315,16 @@ export function setupBuild3d(h: Build3dHooks) {
       toast(`No ${type.name} left in the bag.`);
       return false;
     }
+    const wasBuilding = build.on;
     build.set(true);
+    autoBuild = !wasBuilding;
     // TESTER 7 DEC MED-1: a new ghost that starts outside the free view (a wall piece on a back wall above the HUD) is eased into view.
     ghostFocus = performance.now() + GHOST_FOCUS_MS;
     return true;
   };
   let ghostFocus = 0;
+  /** Cold reader round 3: build mode was switched on by startPlacing (not by the player): it ends with that placing. */
+  let autoBuild = false;
 
   /** A press: the drag that is going on (null = the press is not ours). */
   let drag: { from: Screen; uid: number | null; moved: boolean; offset: Point; typeId: string } | null = null;

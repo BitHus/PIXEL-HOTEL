@@ -237,3 +237,4 @@ export * from './config/showcase.ts';
 export * from './config/pondCharm.ts';
 export * from './config/staging.ts';
 export * from './config/clothes.ts';
+export * from './config/bigCatch.ts';

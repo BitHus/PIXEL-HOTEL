@@ -246,6 +246,8 @@ export type BaseMaterialId =
   | 'carnival_token'
   // RT2 TODAY'S CRYPT (dungeon/dailyRun.ts): the first clear of a day's crypt gives one; shards make fixed crypt decor (recipes.json).
   | 'crypt_shard'
+  // L2e S3 THE BIG CATCH (bigCatch.ts): the keepsake everyone who helped land the Old One gets once.
+  | 'old_one_scale'
   // L14c: the legendary carnival prizes, tiny follower pets (bag items for now; the follower art and rig come later).
   | 'pet_ember_mouse'
   | 'pet_lantern_moth'
@@ -431,6 +433,8 @@ export type LedgerReason =
   | 'display'
   // L20 GIFTS (net/gift.ts): one common thing out of the giver's bag (and back if it could not be delivered), and into the receiver's bag.
   | 'gift'
+  // L2e S3 THE BIG CATCH (bigCatch.ts): the keepsake of the first landing of the Old One a player took part in (no gems, no gold).
+  | 'big_catch'
   | 'debug';
 
 export interface LedgerEntry {
@@ -471,6 +475,23 @@ export interface GiftOut {
   to: string;
   item: GiftItem;
   at: number;
+}
+/** L2e S3 THE BIG CATCH, the save side (bigCatch.ts). `solo` = today's meter and event without the server (a BigCatchDay, plain data). */
+export interface PlayerBigCatch {
+  solo?: {
+    day: number;
+    fish: number;
+    lastFishAt: number;
+    start: number | null;
+    bar: number;
+    barAt: number;
+    landedAt: number | null;
+    reelers: Record<string, { pulls: number; at: number }>;
+  };
+  /** UTC days whose keepsake claim was taken (at most BIG_CATCH_CLAIMED_KEEP, newest last). */
+  claimed: number[];
+  /** Landings of the Old One this player took part in (the card line). */
+  landed: number;
 }
 export interface PlayerGifts {
   claimed: number[];
@@ -541,6 +562,9 @@ export interface Player {
   /** L20 GIFTS (optional, no SAVE bump; net/gift.ts): server gift ids already put in this bag (exactly once per save) and gifts taken out of the
    *  bag but not yet confirmed by the server (sent again until the server answers, refunded if it refuses). Missing = none. */
   gifts?: PlayerGifts;
+  /** L2e S3 THE BIG CATCH (optional, no SAVE bump; bigCatch.ts): the solo meter of today (not signed in), the event days whose keepsake
+   *  was claimed, and how many landings of the Old One this player took part in. Missing = none. */
+  bigCatch?: PlayerBigCatch;
   /**
    * STAGED DISCOVERY (optional, no SAVE bump; staging.ts): true = this save started with staged discovery (createNewPlayer sets it), so places
    * and side features open one at a time. Missing = an older save: everything stays open.

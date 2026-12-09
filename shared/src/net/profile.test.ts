@@ -79,6 +79,15 @@ describe('public profile (F8 player card)', () => {
     expect(profileAchievements({ ...fresh, player: { ...fresh.player, seen: {} } })).toEqual([]);
   });
 
+  it('L2e S3: landing the Old One leads the card; an old client skips nothing it knows', () => {
+    const s = richState();
+    const a = profileAchievements({ ...s, player: { ...s.player, bigCatch: { claimed: [1, 2], landed: 2 } } });
+    expect(a[0]).toEqual({ kind: 'oldone', times: 2 });
+    expect(a.length).toBe(PROFILE_ACHIEVEMENTS_MAX);
+    expect(achievementText({ kind: 'oldone', times: 1 })).toBe('Helped land the Old One');
+    expect(achievementText({ kind: 'oldone', times: 2 })).toBe('Helped land the Old One 2 times');
+  });
+
   it('worn pieces: hat, outer, top, bottoms named with their rank; hair left out', () => {
     const w = wornPieces({ ...START_LOOK, top: 'jerkin', bottoms: 'kilt' });
     expect(w.map((x) => x.slot)).toEqual(['top', 'bottoms']);

@@ -41,6 +41,7 @@ import { createTownWater } from './townWater3d.ts';
 import { buildFountain, plazaBench } from './fountain3d.ts';
 import { buildCastleFront, castleWallGaps, WING } from './castleFront3d.ts';
 import { cone, shell, tube } from './townPieces3d.ts';
+import { bakeTodayBoard } from './squareBoard3d.ts';
 import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeason3d.ts';
 
 /** The wall's height and the merlons on top (world units). */
@@ -90,6 +91,13 @@ function exitPost(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
   box(p, 0.12, 1.7, 0.12, 'walnut', x, 0, z, 0);
   box(p, 0.9, 0.3, 0.06, 'oak', x + dir * 0.3, 1.25, z, 0);
   box(p, 0.24, 0.24, 0.07, 'gold', x + dir * 0.7, 1.25, z, 0);
+}
+
+/** L2e: the park road's mark on its exit board (both faces): a cream patch with a green crown on a brown trunk. */
+function parkSign(p: THREE.Object3D, x: number, z: number, dir: 1 | -1): void {
+  box(p, 0.42, 0.26, 0.08, 'cream', x + dir * 0.22, 1.27, z, 0);
+  box(p, 0.05, 0.1, 0.1, 'walnut', x + dir * 0.22, 1.29, z, 0);
+  box(p, 0.2, 0.13, 0.1, 'green', x + dir * 0.22, 1.37, z, 0);
 }
 
 /** The notice board (CS2 fills it): two posts, a board with papers, a little roof. */
@@ -272,6 +280,8 @@ export function buildSquareWorld(room: Room): World {
       box(t, 0.84, 0.12, z1 - z0 + 0.1, 'silver', sx, 1.1, (z0 + z1) / 2, 0);
     }
     exitPost(t, e.dir === 'left' ? 0.4 : w - 0.4, gap0 - 0.2, e.dir === 'left' ? -1 : 1);
+    // L2e TOWN PARK sign: the park road's board carries a little painted tree on a cream patch (baked: 0 draw calls, 36 tris).
+    if (e.to === 'park') parkSign(t, e.dir === 'left' ? 0.4 : w - 0.4, gap0 - 0.2, e.dir === 'left' ? -1 : 1);
   }
   // The SOUTH WALL with battlements and the arch (the way back to the Travel map).
   const archL = SQUARE_ARCH_COL - 1;
@@ -300,6 +310,8 @@ export function buildSquareWorld(room: Room): World {
   const water = snowy ? null : createTownWater(f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : null);
   if (water) group.add(water.mesh);
   noticeBoard(t, SQUARE_BOARD_CELL.col + 1, SQUARE_BOARD_CELL.row + 0.7);
+  // JOB 9: the Today board strapped to the plaza lamp south-east of the fountain (squareBoard3d.ts; baked, in the lamp's own cell).
+  bakeTodayBoard(t, snowy);
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
   let banners = 0;

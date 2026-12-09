@@ -32,6 +32,12 @@ export function giftTileLabel(waiting: number): string {
   return waiting > 0 ? `Gifts (${waiting})` : 'Gifts';
 }
 
+/** JOB 6: the welcome-back card's gift line, or null when nothing waits. */
+export function giftAwayLine(waiting: number): string | null {
+  if (!Number.isInteger(waiting) || waiting <= 0) return null;
+  return waiting === 1 ? 'A gift is waiting in your gift box.' : `${waiting} gifts are waiting in your gift box.`;
+}
+
 /** New gifts since the last look (ids not seen before), for one toast. */
 export function newGiftIds(seen: ReadonlySet<number>, box: readonly GiftView[]): number[] {
   return box.filter((g) => !seen.has(g.id)).map((g) => g.id);

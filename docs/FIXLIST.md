@@ -1,3 +1,6 @@
+## OWNER 9 Dec
+- [x] Everyday serving UI bottom left looked boring after the tutorial (beer icons, tray, patience): redone as order cards + wooden tray + serve celebration (ui, ORDERS UI 9 DEC, NOTES). Not yet seen on a real phone.
+
 ## OWNER 8 Dec
 - [ ] CASTLE BACK is a bare box (the camera rotates, so you see it); check every town building from all sides. With the SQ6 artist.
 - [ ] 360x780: the guide card draws over the title of tall dialogs (crypt door, mine lift). S.
@@ -14,9 +17,16 @@ NOT SEEN: real phone, Firefox, other players in the square, account / cloud save
 ## COLD READER ROUND 2 (coder 8 Dec, stopped at usage 95%)
 - [x] R2-1 taps during a waiting pour / walk to the tap act on clear targets (pourPass.ts). Seen 360x780 real touch (e2e/_cr2_probe.mjs).
 - [x] LS3 rule part: first guest orders at once and never refuses before the first serve (firstOrder.test.ts).
-- [ ] LS3 guide part: 'Wait for your first guest' line + no tap-stand pin (firstGuestWait.ts) is wired, typechecks, NOT seen on screen (probe still read 'Pour ale'): check progress3d v2FrameMarks fgWait / h.roomKind().
-- [ ] R2-2 360x780: after the first serve the barrel stays off screen (x 387 of 360) for 8 s while the step is Brew ale: the v2 peek (progress3d peekFrame keepAvatar) does not move because avatar + barrel do not fit; frame the next target (zoom out or drop keepAvatar for tavern stations).
-- [ ] R2-3 square reach by REAL touch (door walk + Worlds disc) not proven; R2-4 7-step replay at 412 + 360 not run; e2e/coldreader.spec.ts not extended (helpers e2e/_cr2_lib.mjs, e2e/_cr2_probe.mjs).
+- [x] (fix 9 Dec coder round 3: the folded pill showed the step label; now 'Wait for a guest', seen at 360 real touch) LS3 guide part: 'Wait for your first guest' line + no tap-stand pin (firstGuestWait.ts) is wired, typechecks, NOT seen on screen (probe still read 'Pour ale'): check progress3d v2FrameMarks fgWait / h.roomKind().
+- [x] (fix 9 Dec: guidePeek peekZoom, one zoom-out per tavern target; barrel x 387 -> 230 at 360) R2-2 360x780: after the first serve the barrel stays off screen (x 387 of 360) for 8 s while the step is Brew ale: the v2 peek (progress3d peekFrame keepAvatar) does not move because avatar + barrel do not fit; frame the next target (zoom out or drop keepAvatar for tavern stations).
+- [x] (9 Dec: front door now steps out to the square; out 2-4 taps, back by the facade door 4-5 taps, 412 + 360 real touch; 7 steps replayed at both sizes, e2e/_cr3_replay.mjs) R2-3 square reach by REAL touch (door walk + Worlds disc) not proven; R2-4 7-step replay at 412 + 360 not run; e2e/coldreader.spec.ts not extended (helpers e2e/_cr2_lib.mjs, e2e/_cr2_probe.mjs).
+- [x] R3-1 (fix 9 Dec) the Decorate step marked the REGISTER: now the Catalog button (or the Bag when a wall piece waits).
+- [x] R3-2 (fix 9 Dec) a first buy left build mode ON after Place: taps did not walk any more (build3d autoBuild).
+- [x] R3-3 (fix 9 Dec) the tavern front door led nowhere though the guide says to step out through it (game/tavernFrontDoor.ts).
+- [x] R3-4 (fix 9 Dec) after the guide finished, the OLD first-steps card ('Pinch with two fingers to zoom 10/21') came up on the square.
+- [ ] R3-5 [MED] a new player's FIRST VIEW at 360 and 412 leaves the avatar off screen left (also on HEAD f9ded15a; NOTES COLD READER ROUND 3).
+- [ ] R3-6 [LOW] 'There is no way to the bar.' toast seen once at 360 after several cancelled pours (cause not found; serveGuest also returns false when the tap is empty, then two toasts).
+- [ ] R3-7 [LOW] the square entry from the front door is the south ARCH, not the tavern facade (square3d enter has no 'tavern' arrival; square owner).
 
 ## TESTER COLD READER 8 DEC (uncommitted tree as it was, production build on 5357, Playwright Chromium 412x915 touch dpr 2 via CDP touch events (real taps, holds, drags), fresh save twice, no hooks; plus one 412x915 MOUSE pass for comparison; shots docs/art-sheets/cold-reader-8dec/, run 1 = 01..68, run 2 = r2-*, mouse = m-*)
 VERDICT: FIX FIRST. A newcomer cannot get from the square to the tavern without the map, and in the tavern only the order cards work: the brew step could not be done by touch at all.

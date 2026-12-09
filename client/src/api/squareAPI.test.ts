@@ -1,6 +1,6 @@
 // CS1 THE CASTLE SQUARE through the GameAPI: getSquare is read only; a stall buy is the catalog's own buy (same price, same ledger reason).
 import { describe, expect, it } from 'vitest';
-import { START_GEMS, applyChange, catalogPrice, createNewPlayer, everythingForSale, goodsPrice, oddPool, oddShelf, saveKey, stallOfItem, toSaveText, weekIndexOf, type GameState } from '@pixel-hotel/shared';
+import { START_GEMS, allOpen, applyChange, catalogPrice, createNewPlayer, everythingForSale, goodsPrice, oddPool, oddShelf, saveKey, stallOfItem, toSaveText, weekIndexOf, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -49,6 +49,20 @@ describe('GameAPI getSquare', () => {
   });
 });
 
+describe('GameAPI buyAtStall: the tailor stage (EI-R2)', () => {
+  it('a new player cannot buy clothes at the tailor until the tailor stage opens; an older save can', async () => {
+    const neu = open(fresh(500));
+    expect(await neu.buyAtStall('loose_thread', 'clothes', 'spectacles')).toBeNull();
+    expect(neu.snapshot().player.wallet.gems).toBe(500);
+    const s = fresh(500);
+    const old = open(allOpen(s));
+    expect(await old.buyAtStall('loose_thread', 'clothes', 'spectacles')).not.toBeNull();
+    const ripe = open({ ...s, tavern: { ...s.tavern, renown: 185 } });
+    expect(await ripe.buyAtStall('loose_thread', 'clothes', 'spectacles')).not.toBeNull();
+    expect(ripe.snapshot().player.wardrobe?.spectacles).toBe(1);
+  });
+});
+
 /** The catalog's own buy reasons (a stall buy writes exactly these). */
 const BUY_REASONS: readonly string[] = ['catalog', 'seeds', 'style', 'potion'];
 
@@ -86,7 +100,8 @@ describe('GameAPI buyAtStall (CS4: the stall seam for P5)', () => {
   });
 
   it('SINK GATE: buying every good at the stall that sells it: every buy entry costs, none pays gems or gold', async () => {
-    const api = open(fresh(10_000_000));
+    // An older save (everything open): a NEW staged player cannot buy the tailor's clothes yet (the test below).
+    const api = open(allOpen(fresh(10_000_000)));
     for (const g of everythingForSale()) {
       if (g.kind === 'packs') continue;
       const n = api.snapshot().ledger.length;

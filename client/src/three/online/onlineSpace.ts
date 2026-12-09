@@ -3,7 +3,7 @@
 // follows its server position, which seat a sit spot belongs to, and the tile texts. The renderer (remoteAvatars3d.ts) and the
 // wiring (onlineTile3d.ts) only call these.
 import {
-  EMOTE_ID_LABELS, HOTEL_LOBBY_ID, LIVE_SPACE_MAX, parseSpaceId, SQUARE_ROOM_ID, seatSpots, VISIT_ROOM_ID, type EmoteId, type LiveErrorCode, type LiveSpaceDef, type LiveSpaceId, type Point,
+  EMOTE_ID_LABELS, HOTEL_LOBBY_ID, LIVE_FIXED_SEAT_UID, LIVE_SPACE_MAX, parseSpaceId, SQUARE_ROOM_ID, seatSpots, VISIT_ROOM_ID, type EmoteId, type LiveErrorCode, type LiveSpaceDef, type LiveSpaceId, type Point,
 } from '@pixel-hotel/shared';
 
 /** S2: the visited room shown now (its public name key, or null) and the player's own public name key + whether the own suite is shown. */
@@ -11,6 +11,9 @@ export interface RoomPresence {
   visitKey: string | null;
   ownKey: string | null;
   ownSuite: boolean;
+  /** L2e S2: the room shown is the town park (the lakeside while the park is on) AND the server has PB_PARK (an older server refuses
+   * the 'park' id, so the client never joins it before /api/health says so). */
+  park?: boolean;
 }
 
 /**
@@ -24,6 +27,7 @@ export function liveSpaceForRoom(roomId: number, away: boolean, rooms: RoomPrese
   if (roomId === HOTEL_LOBBY_ID) return 'hotel';
   if (roomId === VISIT_ROOM_ID) return rooms?.visitKey ? parseSpaceId(`room:${rooms.visitKey}`) : null;
   if (rooms?.ownSuite && rooms.ownKey && roomId >= 0) return parseSpaceId(`room:${rooms.ownKey}`);
+  if (rooms?.park) return 'park';
   return null;
 }
 
@@ -117,6 +121,11 @@ export function remoteMove(cur: Point, target: Point): 'snap' | 'walk' | 'stay' 
 /** The furniture uid of a seat spot in the space (the own avatar sat there): the piece whose seat `index` lies on that spot; null = none. */
 export function seatUidAt(def: LiveSpaceDef, spot: Point & { index?: number }): number | null {
   if (typeof spot.index !== 'number') return null;
+  if (def.seats) {
+    // L2e S2 park benches: FIXED seats (no furniture), sent as LIVE_FIXED_SEAT_UID + the seat index.
+    const f = def.seats[spot.index];
+    return f && Math.abs(f.x - spot.x) < 1 && Math.abs(f.y - spot.y) < 1 ? LIVE_FIXED_SEAT_UID : null;
+  }
   for (const item of def.items) {
     let type: ReturnType<LiveSpaceDef['lookup']> | undefined;
     try {
@@ -158,6 +167,8 @@ export function onlineErrorText(code: LiveErrorCode): string {
       return 'Wait a moment, then try again';
     case 'no_member':
       return 'That player is not here any more';
+    case 'seat_taken':
+      return 'Someone sits there already';
     default:
       return `Online: ${code.replace(/_/g, ' ')}`;
   }
@@ -189,4 +200,23 @@ export function onlineStatusText(gate: OnlineGate, status: 'off' | 'connecting' 
   if (!inSpace) return `Online as ${name}. Go to the castle square or the Grand Hotel entrance to meet others.`;
   if (status === 'open') return `Online as ${name}. Others here can see you.`;
   return `Online as ${name}: connecting...`;
+}
+
+/** L2e S2: is this point a FIXED seat of the space (a park bench seat, off the walk grid)? The own walk onto it is not sent as a walk
+ * (the server would refuse a target off the map): the sit that follows carries it. */
+export function onFixedSeat(def: LiveSpaceDef | null, p: Point): boolean {
+  return !!def?.seats?.some((f) => Math.abs(f.x - p.x) < 1 && Math.abs(f.y - p.y) < 1);
+}
+
+/** L2e S2: did the server's health flags open the live park (PB_WS + PB_PRESENCE + PB_PARK)? */
+export function parkOnByHealth(health: unknown): boolean {
+  const flags = (health as { flags?: unknown } | null)?.flags;
+  return Array.isArray(flags) && ['PB_WS', 'PB_PRESENCE', 'PB_PARK'].every((f) => flags.includes(f));
+}
+
+/** L2e S2: the seat indexes of a fixed-seat space held by OTHER players now (the townsfolk and the own avatar keep off them). */
+export function heldFixedSeats(list: readonly { self: boolean; seated: boolean; seat: { uid: number; index: number } | null }[]): Set<number> {
+  const out = new Set<number>();
+  for (const a of list) if (!a.self && a.seated && a.seat && a.seat.uid === LIVE_FIXED_SEAT_UID) out.add(a.seat.index);
+  return out;
 }

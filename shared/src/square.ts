@@ -210,6 +210,12 @@ export interface TownLine {
   from: [number, number];
   to: [number, number];
 }
+/** SQ9 PLAZA LIFE BY THE HOUR: the cells of the two castle gate guards, the town crier and the evening busker (looks only). */
+export interface TownHourLife {
+  guards: [number, number][];
+  crier: [number, number];
+  busker: [number, number];
+}
 /** TM10: townsfolk who stand and talk (pairs) or idle (alone); looks only. `cells` = where each stands, `face` = the way a lone one looks. */
 export interface TownStander {
   id: string;
@@ -227,6 +233,8 @@ export interface TownData {
   props: TownProp[];
   lines: TownLine[];
   standers: TownStander[];
+  /** SQ9: where the hour roles stand (plazaHours.ts), cells; absent = none of those roles. */
+  hourLife: TownHourLife | null;
 }
 
 interface RawBuilding extends Partial<TownBuilding> {
@@ -276,6 +284,7 @@ export const TOWN: Readonly<TownData> = {
   props: rawTown.props ?? [],
   lines: rawTown.lines ?? [],
   standers: rawTown.standers ?? [],
+  hourLife: rawTown.hourLife ?? null,
 };
 /** The notice board's top-left cell and the errand asker's cell. */
 export const SQUARE_BOARD_CELL: Readonly<{ col: number; row: number }> = data.square.board;

@@ -634,44 +634,103 @@ export function buildWaistApron(f: F): void {
   f.box('hips', 0.13, Math.min(0.07, h * 0.4), 0.014, 'sand', 0.07, 0.03 - h * 0.45, z + 0.019, { s: 0, rx });
 }
 
-// ---------- EI-R2 new pieces: simple honest models (EI-A2 polishes them) ----------
-// Every piece leaves the plain doll outline somewhere (plan 5.2 outline rule): the poncho over the arms, the bell skirt's hem,
-// the scarf tail, the ruff wider than the head. Commons take the player's colour; the rare ruff has fixed colours + a sheen trim.
+// ---------- EI-R2 new pieces, EI-A2 redo (artist 9 Dec) ----------
+// Every piece leaves the plain doll outline somewhere (plan 5.2 outline rule) and reads at phone size: the poncho's wide cone
+// over the arms with a V point and a fringe, the bell skirt's flare with pleats and a light hem, the scarf's fat roll and a tail
+// flung back past the arm, the ruff's pleated ring wider than the head. Commons take the player's colour; the rare ruff has fixed
+// colours + a SHEEN ribbon and pendant.
+const fringe = (f: F, c: PaletteName, xs: readonly number[], y: number, z: number, dir: 1 | -1, rx = 0): void => {
+  const tri: [number, number][] = [[-0.024 * dir, 0], [0, -0.06], [0.024 * dir, 0]];
+  for (const x of xs) f.add('chest', flatPoly(tri), c, x, y, z, { ry: dir > 0 ? 0 : Math.PI, rx: dir * rx });
+};
 Object.assign(TOPS, {
   poncho: (f: F, L: Look) => {
     const T = L.topColor;
     const P = f.P;
+    const h = P.torsoH;
     torso(f, T[1]);
     sleeves(f, T[2], T[1]);
-    // A square cone over the shoulders and arms (wider than the arms), a dark fringe band and a neck hole.
-    f.span('chest', P.torsoW + 0.34, P.torsoH * 0.18, P.torsoH + 0.02, P.torsoD + 0.15, T[1], 0, 0, { r: 0.08, top: 0.08, bot: 0.02, s: 1, taperTop: 0.5 });
-    f.span('chest', P.torsoW + 0.36, P.torsoH * 0.18 - 0.012, P.torsoH * 0.18 + 0.035, P.torsoD + 0.17, T[3], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
-    for (const x of [-0.12, 0, 0.12]) dot(f, T[0], 0.045, x, P.torsoH * 0.5, 0.07);
+    // A wide cone over the shoulders and arms (past the arms: the outline), a light and a deep stripe near its hem.
+    const w = P.torsoW + 0.4;
+    const d = P.torsoD + 0.18;
+    const y0 = -0.07;
+    const y1 = h + 0.025;
+    f.span('chest', w, y0, y1, d, T[1], 0, 0, { r: 0.08, top: 0.09, bot: 0.02, s: 1, taperTop: 0.5 });
+    const at = (y: number): number => 1 - 0.5 * ((y - y0) / (y1 - y0));
+    f.span('chest', w * at(y0 + 0.06) + 0.014, y0 + 0.045, y0 + 0.075, d * at(y0 + 0.06) + 0.014, T[0], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
+    f.span('chest', w + 0.012, y0 - 0.006, y0 + 0.03, d + 0.012, T[3], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
+    // The V point front and back: a diamond hanging under the hem, leaning with the cone.
+    const lean = Math.atan2((d / 2) * 0.5, y1 - y0);
+    for (const dir of [1, -1] as const) {
+      f.box('chest', 0.2, 0.2, 0.03, T[1], 0, y0 - 0.02, dir * (d / 2 - 0.02), { s: 0, rz: Math.PI / 4, rx: -dir * lean });
+      f.box('chest', 0.07, 0.07, 0.034, T[3], 0, y0 - 0.1, dir * (d / 2 - 0.035), { s: 0, rz: Math.PI / 4, rx: -dir * lean });
+      fringe(f, T[3], [-0.32, -0.22, -0.12, 0.12, 0.22, 0.32], y0 - 0.004, dir * (d / 2 + 0.008), dir);
+    }
   },
 } satisfies Record<string, Part>);
 
 Object.assign(BOTTOMS, {
   bell_skirt: (f: F, L: Look) => {
     const B = L.legsColor;
+    const P = f.P;
     legs(f, L.skin[1], L.skin[1], -0.035);
-    // A wide bell to just above the shoes, two bands near the hem.
-    hem(f, B[1], 0.8, 1.75, B[3]);
-    f.span('skirt', (f.P.torsoW - 0.012) * 1.55, -(f.P.hipY + 0.02) * 0.55, -(f.P.hipY + 0.02) * 0.5, (f.P.torsoD - 0.006) * 1.55, B[0], 0, 0, { r: 0.1, top: 0.01, bot: 0.01, s: 1 });
+    // A deep waistband, a wide bell to just above the shoes with a light hem, and soft pleats running down it (shade colour).
+    const LEN = 0.9;
+    const FL = 1.62;
+    f.span('hips', P.torsoW + 0.024, -0.03, 0.05, P.torsoD + 0.024, B[3], 0, 0, { r: 0.08, top: 0.012, bot: 0.012, s: 1 });
+    hem(f, B[1], LEN, FL, B[0]);
+    const hh = (P.hipY + 0.02) * LEN;
+    const yMid = 0.035 - hh * 0.55;
+    const W = (P.torsoW - 0.012) * FL;
+    const halfW = (W / 2) * (1 / FL + (1 - 1 / FL) * 0.55);
+    const zMid = hemZ(f, LEN, FL, yMid);
+    const slope = Math.atan2((W / 2) * (1 - 1 / FL), hh);
+    for (const t of [-1.0, -0.5, 0, 0.5, 1.0, Math.PI - 0.55, Math.PI + 0.55]) {
+      const x = Math.sin(t) * (halfW + 0.008);
+      const z = Math.cos(t) * (zMid + 0.008);
+      f.box('skirt', 0.036, hh * 0.72, 0.03, B[2], x, yMid - 0.01, z, { s: 0, rz: Math.sin(t) * slope, rx: -Math.cos(t) * slope });
+    }
   },
 } satisfies Record<string, Part>);
 
 Object.assign(OUTER, {
   long_scarf: (f: F, a: PaletteName, b: PaletteName) => {
     const P = f.P;
-    // A thick roll round the neck and a long tail hanging down the front, swaying with the cape bone's walk lift.
-    f.span('chest', P.torsoW * P.taper + 0.07, P.torsoH - 0.07, P.torsoH + 0.02, P.torsoD * P.taper + 0.08, a, 0, 0, { r: 0.045, s: 1 });
-    f.box('chest', 0.1, P.torsoH + 0.1, 0.035, a, 0.09, P.torsoH * 0.42 - 0.05, frontZ(f, P.torsoH * 0.5) + 0.03, { r: 0.02, s: 1, rz: 0.06 });
-    for (const y of [0.05, 0.13]) f.box('chest', 0.104, 0.03, 0.04, b, 0.09, P.torsoH * 0.42 - 0.05 - (P.torsoH + 0.1) / 2 + y, frontZ(f, 0) + 0.03, { s: 0, rz: 0.06 });
+    const h = P.torsoH;
+    // A fat knitted roll round the neck (wider than the shoulders' top) with a knot at the throat.
+    f.span('chest', P.torsoW * P.taper + 0.13, h - 0.1, h + 0.035, P.torsoD * P.taper + 0.13, a, 0, 0, { r: 0.065, s: 1 });
+    f.ball('chest', 0.06, a, 0.07, h - 0.09, frontZ(f, h) + 0.06, 1.2, 1, 0.8, 1);
+    // The front tail hanging past the belt: two cream stripes and a cream fringe.
+    const tl = h + 0.08;
+    const ty = h - 0.1 - tl / 2;
+    const tz = frontZ(f, h * 0.4) + 0.04;
+    f.box('chest', 0.12, tl, 0.035, a, 0.1, ty, tz, { s: 0, rz: 0.05, rx: lean(f) });
+    for (const dy of [0.03, 0.1]) f.box('chest', 0.124, 0.03, 0.04, b, 0.1, ty - tl / 2 + dy, tz, { s: 0, rz: 0.05, rx: lean(f) });
+    fringe(f, b, [0.065, 0.1, 0.135], ty - tl / 2 + 0.005, tz + 0.02, 1);
+    // The back tail flung over the left shoulder on the cape bone (it lifts with the walk), angling out past the arm.
+    f.box('cape', 0.12, 0.44, 0.035, a, -0.25, -0.16, -0.02, { s: 0, rz: -0.8 });
+    for (const t of [-0.08, 0.0]) f.box('cape', 0.124, 0.03, 0.04, b, -0.25 - Math.sin(0.8) * (t - 0.1), -0.16 + Math.cos(0.8) * (t - 0.1), -0.02, { s: 0, rz: -0.8 });
   },
   ruff: (f: F, a: PaletteName, b: PaletteName) => {
     const P = f.P;
-    // A white pleated disc wider than the head under the chin (rare: the outline rule) on a deeper ribbon layer with a sheen.
-    f.span('chest', P.headW + 0.16, P.torsoH - 0.085, P.torsoH - 0.035, P.headD + 0.14, b, 0, 0, { r: 0.2, top: 0.01, bot: 0.02, s: 1, kind: 'sheen' });
-    f.span('chest', P.headW + 0.1, P.torsoH - 0.045, P.torsoH + 0.02, P.headD + 0.08, a, 0, 0, { r: 0.2, top: 0.03, bot: 0.02, s: 2 });
+    const y = P.torsoH - 0.03;
+    // A plum ribbon band with a SHEEN under a ring of 12 white pleat lobes that stands out past the head (rare: the outline
+    // rule) and a plum pendant with a sheen under the chin.
+    // A thick white millstone disc wider than the head, its top fluted by 12 pale silver pleat lines (one flat strip each), on a
+    // plum ribbon rim as wide as the disc (its dark underside: the ruff stands off a cream card or a pale shirt).
+    const rx = P.headW / 2 + 0.12;
+    const rz = P.headD / 2 + 0.1;
+    f.span('chest', rx * 2 + 0.01, y - 0.085, y - 0.035, rz * 2 + 0.01, b, 0, 0, { r: 0.24, top: 0.012, bot: 0.012, s: 1, kind: 'sheen' });
+    f.span('chest', rx * 2, y - 0.05, y + 0.05, rz * 2, a, 0, 0, { r: 0.24, top: 0.045, bot: 0.045, s: 1 });
+    for (let i = 0; i < 12; i++) {
+      const t = (i / 12) * Math.PI * 2 + Math.PI / 12;
+      // in the flat plane (rx -90 degrees): plane (x, y) = world (x, -z); radial = (sin t, -cos t), across = (cos t, sin t)
+      const [ux, uy, vx, vy] = [Math.sin(t), -Math.cos(t), Math.cos(t), Math.sin(t)];
+      const r0 = P.headW / 2 - 0.08;
+      const r1 = Math.hypot(rx * Math.sin(t), rz * Math.cos(t)) - 0.01;
+      const pt = (r: number, w: number): [number, number] => [ux * r + vx * w, uy * r + vy * w];
+      f.add('chest', flatPoly([pt(r0, -0.012), pt(r0, 0.012), pt(r1, 0.02), pt(r1, -0.02)]), 'silver', 0, y + 0.052, 0, { rx: -Math.PI / 2 });
+    }
+    f.ball('chest', 0.05, b, 0, y - 0.1, rz - 0.04, 1, 1.3, 0.8, 1, { kind: 'sheen' });
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

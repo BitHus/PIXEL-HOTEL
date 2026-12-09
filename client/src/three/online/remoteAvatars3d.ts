@@ -5,7 +5,7 @@
 // are pooled (a hidden Character gets a new look instead of a new skeleton). Name plates come from people/nameplate3d.ts through
 // plateSource (kind 'player': they fade in when near). No rules here: positions come from the server, decisions from onlineSpace.ts.
 import * as THREE from 'three';
-import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_WALK_SPEED, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
+import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_FIXED_SEAT_UID, LIVE_WALK_SPEED, PARK_SEAT_Y, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { emoteLook } from '../game/emotes3dModel.ts';
@@ -143,7 +143,11 @@ export class RemoteAvatars3d {
     const seatKey = a.seated && a.seat ? `${a.seat.uid}:${a.seat.index}` : '';
     if (seatKey !== e.seatKey) {
       e.seatKey = seatKey;
-      if (seatKey && a.seat) {
+      const fixed = a.seat && def?.seats && a.seat.uid === LIVE_FIXED_SEAT_UID ? def.seats[a.seat.index] : undefined;
+      if (seatKey && fixed) {
+        // L2e S2: a park bench seat (no furniture): the bench's own yaw and seat height.
+        c.sit({ x: fixed.x, y: fixed.y }, fixed.yaw, PARK_SEAT_Y);
+      } else if (seatKey && a.seat) {
         const item = def?.items.find((i) => i.uid === a.seat!.uid);
         c.sit({ x: a.x, y: a.y }, YAW[a.facing], seatHeight(item?.typeId));
       } else if (c.seated) c.seated = false;

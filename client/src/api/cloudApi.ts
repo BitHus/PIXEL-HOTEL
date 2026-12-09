@@ -5,7 +5,7 @@
 
 import {
   API_PATHS, isVisitResponse, type ApiErrorCode, type BlockRequest, type PublicRoomsPage, type ReportRequest, type ShareRequest,
-  type ShareRow, type VisitResponse, type GiftItem, type GiftView,
+  type ShareRow, type VisitResponse, type GiftItem, type GiftView, parseBigCatchView, type BigCatchView,
 } from '@pixel-hotel/shared';
 import { CLOUD_SESSION_KEY, type CloudConfig } from './cloudSave.ts';
 import type { SaveStorage } from './saveStorage.ts';
@@ -36,6 +36,14 @@ export interface CloudApi {
   giftAck(id: number): Promise<CloudApiResult<true>>;
   giftRefuse(id: number): Promise<CloudApiResult<true>>;
   giftSettings(off: boolean): Promise<CloudApiResult<boolean>>;
+  /** L2e S3 THE BIG CATCH (server/src/bigCatch.ts, flag PB_BIGCATCH): the shared meter and event (on false = the server has it off). */
+  bigCatchState(): Promise<CloudApiResult<{ on: boolean; view: BigCatchView | null; claimed: boolean }>>;
+  /** L2e S3: the save's fish TOTAL of today (a resend counts nothing); the fish counted now. */
+  bigCatchFish(day: number, total: number): Promise<CloudApiResult<{ counted: number; view: BigCatchView }>>;
+  /** L2e S3: one batch of pulls (1..20) into the shared bar. */
+  bigCatchReel(pulls: number): Promise<CloudApiResult<{ took: number; landed: boolean; view: BigCatchView }>>;
+  /** L2e S3: the server's yes for the keepsake claim of `day` (then LocalGameAPI claimBigCatch(day, true)). */
+  bigCatchClaim(day: number): Promise<CloudApiResult<number>>;
 }
 
 export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: typeof fetch = (...a) => fetch(...a)): CloudApi {
@@ -127,6 +135,29 @@ export function createCloudApi(cfg: CloudConfig, storage: SaveStorage, fetchFn: 
     async giftSettings(off) {
       const r = await call('/api/gifts/settings', 'POST', { off }, (b): b is { off: boolean } => isObj(b) && typeof b.off === 'boolean');
       return r.ok ? { ok: true, value: r.value.off } : r;
+    },
+    async bigCatchState() {
+      const r = await call('/api/bigcatch', 'GET', undefined, (b): b is { on: boolean; view: unknown; claimed: boolean } => isObj(b) && typeof b.on === 'boolean' && typeof b.claimed === 'boolean');
+      if (!r.ok) return r;
+      const view = r.value.view === null ? null : parseBigCatchView(r.value.view);
+      if (r.value.on && !view) return { ok: false, error: 'bad_answer' };
+      return { ok: true, value: { on: r.value.on, view, claimed: r.value.claimed } };
+    },
+    async bigCatchFish(day, total) {
+      const r = await call('/api/bigcatch/fish', 'POST', { day, total }, (b): b is { counted: number; view: unknown } => isObj(b) && typeof b.counted === 'number');
+      const view = r.ok ? parseBigCatchView(r.value.view) : null;
+      if (!r.ok) return r;
+      return view ? { ok: true, value: { counted: r.value.counted, view } } : { ok: false, error: 'bad_answer' };
+    },
+    async bigCatchReel(pulls) {
+      const r = await call('/api/bigcatch/reel', 'POST', { pulls }, (b): b is { took: number; landed: boolean; view: unknown } => isObj(b) && typeof b.took === 'number' && typeof b.landed === 'boolean');
+      const view = r.ok ? parseBigCatchView(r.value.view) : null;
+      if (!r.ok) return r;
+      return view ? { ok: true, value: { took: r.value.took, landed: r.value.landed, view } } : { ok: false, error: 'bad_answer' };
+    },
+    async bigCatchClaim(day) {
+      const r = await call('/api/bigcatch/claim', 'POST', { day }, (b): b is { day: number } => isObj(b) && typeof b.day === 'number');
+      return r.ok ? { ok: true, value: r.value.day } : r;
     },
   };
 }

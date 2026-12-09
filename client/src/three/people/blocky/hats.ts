@@ -94,16 +94,17 @@ export const HATS: Record<string, HatDef> = {
     feather(f, 'red', 'crimson', -hw - 0.045, y + 0.2, -0.05, 0.5);
     f.ball('head', 0.034, 'gold', -hw - 0.04, y + 0.045, 0.02, 0.8, 1, 1, 1, { kind: 'metal' });
   } },
+  // EI-A2: the hidden back panel and the cowl one segment, the thin face rims plain (budget room for the new slots, same look).
   hood_coif: { hides: 'all', fallback: ['green', 'pine'], build: (f, a, b) => {
     const { hw, hd, t, d } = dims(f);
     const P = f.P;
     // Top, back and two cheeks make the hood; a darker rim frames the face; a cowl lies over the shoulders.
     slab(f, a, 0.045, t - 0.115, t + 0.05, { r: P.headR + 0.045, top: 0.15, bot: 0.03, s: 2 }, -0.006);
-    f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.15, top: 0.05, bot: 0.06, s: 2 });
+    f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.15, top: 0.05, bot: 0.06, s: 1 });
     for (const sx of [-1, 1]) f.span('head', 0.1, -0.005, t - 0.08, d + 0.052, a, sx * (hw - 0.004), 0.002, { r: 0.046, top: 0.02, bot: 0.046, s: 1 });
     f.box('head', P.headW - 0.1, 0.034, 0.05, b, 0, t - 0.115, hd + 0.028, { r: 0.016, s: 1 });
-    for (const sx of [-1, 1]) f.box('head', 0.034, t - 0.14, 0.05, b, sx * (hw - 0.052), t / 2 - 0.045, hd + 0.016, { r: 0.016, s: 1 });
-    f.span('head', P.torsoW + 0.1, -0.115, 0.03, P.torsoD + 0.12, b, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 2, taperTop: 0.82 });
+    for (const sx of [-1, 1]) f.box('head', 0.034, t - 0.14, 0.05, b, sx * (hw - 0.052), t / 2 - 0.045, hd + 0.016, { r: 0.016, s: 0 });
+    f.span('head', P.torsoW + 0.1, -0.115, 0.03, P.torsoD + 0.12, b, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.82 });
     f.spike('head', 0.2, 0.2, 0.14, a, 0, t - 0.09, -hd - 0.05, { rx: -2.0 });
   } },
   tavern_keeper_hat: { hides: 'front', fallback: ['walnut', 'gold'], build: (f, a, b) => {
@@ -161,7 +162,7 @@ export const HATS: Record<string, HatDef> = {
     f.box('head', hw * 1.5, 0.12, 0.03, b, 0, 0.245 * k, front - 0.008, { r: 0.014, s: 1, kind: 'metal' });
     f.box('head', hw * 1.25, 0.042, 0.02, 'ink', 0, 0.245 * k, front + 0.008, { s: 0 });
     f.box('head', 0.036, 0.15, 0.02, 'ink', 0, 0.12 * k, front + 0.002, { s: 0 });
-    f.box('head', 0.07, 0.11, hd * 1.7, b, 0, t + 0.055, -0.02, { r: 0.035, s: 2, kind: 'metal' });
+    f.box('head', 0.07, 0.11, hd * 1.7, b, 0, t + 0.055, -0.02, { r: 0.035, s: 1, kind: 'metal' }); // EI-A2: s1 (budget room)
     for (const sx of [-1, 1]) {
       f.ball('head', 0.034, b, sx * (hw + 0.045), 0.245 * k, 0.07, 0.7, 1, 1, 1, { kind: 'metal' });
       f.add('head', oval(0.022, 0.022, 6), 'ink', sx * 0.09, 0.1 * k, front + 0.006);
@@ -229,12 +230,23 @@ export const HATS: Record<string, HatDef> = {
   } },
 };
 
-// EI-R2 (simple honest model, EI-A2 polishes): the pointed hat, rare: a wide brim and a tall cone that bends back (it leaves the
-// doll outline above the head), a gold band with a sheen.
+// EI-R2, EI-A2 redo (artist 9 Dec): the pointed hat, rare (dusk + gold). A wide drooping brim, a tall crown BENT in three
+// sections (back and to the side, the witch-hat point that leaves the doll outline far above the head), a gold band with a SHEEN
+// and a square buckle, a gold star charm hanging at the tip.
+const hatStar = (s: number) => flatPoly([[0, 0], ...[0, 1, 2, 3, 4, 5, 6, 7, 8].map((i): [number, number] => {
+  const t = (i / 8) * Math.PI * 2 + Math.PI / 2;
+  const r = i % 2 ? s * 0.42 : s;
+  return [Math.cos(t) * r, Math.sin(t) * r];
+})]);
 HATS.pointed_hat = { hides: 'front', fallback: ['dusk', 'gold'], build: (f, a, b) => {
+  const { hd } = dims(f);
   const y = seat(f) + 0.03;
-  brim(f, a, 0.13);
-  slab(f, a, -0.08, y, y + 0.14, { top: 0.03, taperTop: 0.7 }, -0.015);
-  f.spike('head', 0.36, 0.42, 0.34, a, 0, y + 0.12, -0.03, { rx: -0.32 });
-  slab(f, b, -0.075, y + 0.02, y + 0.07, { taperTop: 0.96, kind: 'sheen' }, -0.015);
+  brim(f, a, 0.17, 0.04, -0.1);
+  slab(f, a, -0.1, y, y + 0.17, { top: 0.02, taperTop: 0.68 }, -0.02);
+  f.box('head', 0.37, 0.2, 0.33, a, 0.015, y + 0.25, -0.05, { r: 0.07, top: 0.02, bot: 0.02, s: 1, taperTop: 0.56, rx: -0.22, rz: -0.1 });
+  f.spike('head', 0.22, 0.27, 0.2, a, 0.04, y + 0.33, -0.08, { rx: -0.7, rz: -0.55 });
+  slab(f, b, -0.095, y + 0.012, y + 0.062, { taperTop: 0.97, kind: 'sheen' }, -0.02);
+  f.box('head', 0.1, 0.075, 0.02, b, 0, y + 0.037, hd - 0.09, { s: 0, kind: 'sheen' });
+  f.box('head', 0.05, 0.035, 0.024, a, 0, y + 0.037, hd - 0.09, { s: 0 });
+  for (const ry of [0, Math.PI]) f.add('head', hatStar(0.06), b, 0.2, y + 0.45, -0.24, { ry, kind: 'metal' });
 } };

@@ -8,6 +8,7 @@ import { getClothing, type ClothingSlot } from '../clothing.ts';
 import { EMOTE_IDS, type EmoteId } from '../emotes.ts';
 import { PALETTE } from '../palette.ts';
 import type { Facing, Point } from '../types.ts';
+import type { OpenDoor } from './doors.ts';
 import type { PublicProfile } from './profile.ts';
 import { utf8Bytes } from './protocol.ts';
 
@@ -53,9 +54,9 @@ export const LIVE_WATCH_PER_IP = 2;
 export const LIVE_WATCH_IDLE_MS = 15 * 60_000;
 /** One `watch` (space change) per this many ms per socket; a faster one is dropped quietly. */
 export const LIVE_WATCH_GAP_MS = 2_000;
-/** The spaces a watcher may see (never a player room). */
-export type LiveWatchSpace = 'square' | 'hotel';
-export const isWatchSpace = (v: unknown): v is LiveWatchSpace => v === 'square' || v === 'hotel';
+/** The spaces a watcher may see (never a player room). 'park' (L2e S2) only while the server has PB_PARK. */
+export type LiveWatchSpace = 'square' | 'hotel' | 'park';
+export const isWatchSpace = (v: unknown): v is LiveWatchSpace => v === 'square' || v === 'hotel' || v === 'park';
 
 // ---------- S3 chat (server switch PB_CHAT, default OFF) ----------
 
@@ -86,14 +87,15 @@ export type ChatRefusal = 'off' | 'not_in_space' | 'filtered' | 'slow' | 'repeat
 
 // ---------- spaces ----------
 
-/** A shared space: the castle square, the Grand Hotel (lobby), or a visited room (`room:<public name key>`, S2). */
-export type LiveSpaceId = 'square' | 'hotel' | `room:${string}`;
+/** A shared space: the castle square, the Grand Hotel (lobby), the town park (L2e S2, server flag PB_PARK; an older server refuses
+ * the id, so a client joins it only while /api/health lists PB_PARK), or a visited room (`room:<public name key>`, S2). */
+export type LiveSpaceId = 'square' | 'hotel' | 'park' | `room:${string}`;
 
 /** Room keys are public names in lower case: letters, digits, spaces, 1 to 24 characters. */
 const ROOM_KEY = /^[a-z0-9][a-z0-9 ]{0,23}$/;
 
 export function parseSpaceId(v: unknown): LiveSpaceId | null {
-  if (v === 'square' || v === 'hotel') return v;
+  if (v === 'square' || v === 'hotel' || v === 'park') return v;
   if (typeof v === 'string' && v.startsWith('room:') && ROOM_KEY.test(v.slice(5))) return v as LiveSpaceId;
   return null;
 }
@@ -133,7 +135,9 @@ export type LiveClientMessage =
   /** S3: report a member (and optionally one of its lines); the server keeps the last lines of the space. */
   | { t: 'report'; sid: number; kind: ChatReportKind; lineId?: number }
   /** F8 PLAYER CARD: the public profile of a member in my space (net/profile.ts). */
-  | { t: 'profile'; sid: number };
+  | { t: 'profile'; sid: number }
+  /** OPEN DOORS (PB_DOORS): the listed rooms open now (net/doors.ts); one per LIVE_DOORS_GAP_MS. Members only (a watcher may not ask). */
+  | { t: 'doors' };
 
 // ---------- server -> client ----------
 
@@ -169,7 +173,9 @@ export type LiveServerMessage =
   /** S3: your report was stored. */
   | { t: 'reported'; sid: number }
   /** F8: the public profile of member sid (a whitelist built from the stored save; net/profile.ts). */
-  | { t: 'profile'; sid: number; profile: PublicProfile };
+  | { t: 'profile'; sid: number; profile: PublicProfile }
+  /** OPEN DOORS: on false = PB_DOORS is off (rows empty). Rows: public name + people inside, nothing else (net/doors.ts). */
+  | { t: 'doors'; on: boolean; rows: OpenDoor[] };
 
 // ---------- validation ----------
 
@@ -238,6 +244,8 @@ export function parseClientMessage(text: string): LiveClientMessage | null {
       return isInt(v.sid, 1, 2 ** 31) && typeof v.on === 'boolean' ? { t: 'mute', sid: v.sid, on: v.on } : null;
     case 'profile':
       return isInt(v.sid, 1, 2 ** 31) ? { t: 'profile', sid: v.sid } : null;
+    case 'doors':
+      return { t: 'doors' };
     case 'report': {
       if (!isInt(v.sid, 1, 2 ** 31) || typeof v.kind !== 'string' || !(CHAT_REPORT_KINDS as readonly string[]).includes(v.kind)) return null;
       if (v.lineId !== undefined && !isInt(v.lineId, 1, Number.MAX_SAFE_INTEGER)) return null;

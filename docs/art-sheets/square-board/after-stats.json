@@ -1,0 +1,11 @@
+{
+  "stats": {
+    "after-arrival-412": {
+      "calls": 83,
+      "tris": 55150
+    },
+    "after-panel-all-open-412-tapOpened": true,
+    "after-panel-all-open-360-tapOpened": true
+  },
+  "errors": []
+}

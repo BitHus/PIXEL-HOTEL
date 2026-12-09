@@ -5,6 +5,7 @@
 // Achievements are structured data (no text from the save); the client words them with achievementText. Pure.
 
 import type { AvatarLook } from '../avatar.ts';
+import { bigCatchLanded } from '../bigCatch.ts';
 import { bookTotal } from '../book.ts';
 import { getClothing, SLOT_FIELD } from '../clothing.ts';
 import { FISH_TYPES } from '../fish.ts';
@@ -25,7 +26,9 @@ export type ProfileAchievement =
   | { kind: 'mine'; depth: number }
   | { kind: 'catch'; fish: string; cm: number }
   | { kind: 'daily'; clears: number }
-  | { kind: 'king' };
+  | { kind: 'king' }
+  // L2e S3 THE BIG CATCH: landings of the Old One this player took part in (bigCatch.ts bigCatchLanded). Older clients skip the kind.
+  | { kind: 'oldone'; times: number };
 
 export interface PublicProfile {
   /** The claimed public name (never the username). */
@@ -64,6 +67,8 @@ const FISH_IDS: ReadonlySet<string> = new Set<string>(FISH_TYPES.map((f) => f.id
 export function profileAchievements(state: GameState): ProfileAchievement[] {
   const p = state.player;
   const out: ProfileAchievement[] = [];
+  const oldOne = bigCatchLanded(state);
+  if (oldOne > 0) out.push({ kind: 'oldone', times: Math.min(oldOne, 1_000_000) });
   const book = bookTotal(p.seen ?? {}, p.splicesFound ?? []).percent;
   if (book >= 1) out.push({ kind: 'book', percent: book });
   if (Number.isInteger(p.mineDeepest) && p.mineDeepest >= 2) out.push({ kind: 'mine', depth: Math.min(p.mineDeepest, 99) });
@@ -107,6 +112,8 @@ export function achievementText(a: ProfileAchievement): string {
       return a.clears === 1 ? "Cleared Today's Crypt" : `Cleared Today's Crypt ${a.clears} times`;
     case 'king':
       return 'Faced the Bone King';
+    case 'oldone':
+      return a.times === 1 ? 'Helped land the Old One' : `Helped land the Old One ${a.times} times`;
   }
 }
 
@@ -131,6 +138,8 @@ function parseAchievement(v: unknown): ProfileAchievement | null {
       return isInt(v.clears, 1, 1_000_000) ? { kind: 'daily', clears: v.clears } : null;
     case 'king':
       return { kind: 'king' };
+    case 'oldone':
+      return isInt(v.times, 1, 1_000_000) ? { kind: 'oldone', times: v.times } : null;
     default:
       return null;
   }

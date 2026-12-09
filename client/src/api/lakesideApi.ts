@@ -1,7 +1,9 @@
 // LocalGameAPI helpers: lakeside. Each method takes the API instance first and does what the
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
+import { bigCatchApi } from './bigCatchApi.ts';
 import {
+  getCatchType,
   awardPondRenown,
   gainsSince,
   CHOP_REACH_PX,
@@ -113,6 +115,7 @@ export const lakesideApi = {
         if (res) {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);
+          if (!h.inRealm && getCatchType(next.catchId).kind === 'fish') bigCatchApi.onFish(h); // L2e S3: a park pond fish fills the big catch meter
           caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}) };
           // WG8b: a record (or a first) out of your own pond earns its renown once.
           if (caught.home && caught.record) {

@@ -168,6 +168,20 @@ const MIGRATIONS: readonly string[] = [
    CREATE INDEX gifts_box ON gifts(receiver_id, state);
    CREATE INDEX gifts_day ON gifts(giver_id, created_at);
    ALTER TABLE accounts ADD COLUMN gifts_off INTEGER NOT NULL DEFAULT 0;`,
+  // 9: L2e S3 THE BIG CATCH (flag PB_BIGCATCH, server/src/bigCatch.ts). big_catch_days = the shared meter + event of one UTC day (JSON of
+  // shared bigCatch.ts BigCatchDay); big_catch_players = per account and day the fish counted (abuse cap) and the keepsake claim. Additive.
+  `CREATE TABLE big_catch_days (
+     day INTEGER PRIMARY KEY,
+     state TEXT NOT NULL,
+     changed_at INTEGER NOT NULL
+   );
+   CREATE TABLE big_catch_players (
+     day INTEGER NOT NULL,
+     account_id INTEGER NOT NULL REFERENCES accounts(id) ON DELETE CASCADE,
+     fish INTEGER NOT NULL DEFAULT 0,
+     claimed INTEGER NOT NULL DEFAULT 0,
+     PRIMARY KEY (day, account_id)
+   );`,
 ];
 
 /** The newest schema version (the number of migrations). */

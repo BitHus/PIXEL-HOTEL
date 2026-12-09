@@ -45,6 +45,8 @@ export interface Gifts3d {
   openBox(): void;
   close(): void;
   tick(now: number): void;
+  /** JOB 6: gifts waiting in the box (looks once if not looked yet; waits up to WAIT_READY_MS for the sign in); null = no gifts here. */
+  waiting(): Promise<number | null>;
   /** e2e: the last box seen. */
   readonly box: readonly GiftView[];
 }
@@ -73,6 +75,9 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     showTile(serverOn && d.ready());
     const label = tile.querySelector('.gm3d-label');
     if (label) label.textContent = giftTileLabel(box.length);
+    // JOB 6: the tile's red dot (it shows on the Menu button too, core/hudBadges.ts) while a gift waits.
+    const dot = tile.querySelector<HTMLElement>('.new-dot');
+    if (dot) dot.hidden = !(serverOn && d.ready()) || box.length === 0;
   };
 
   function close(): void {
@@ -179,7 +184,15 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     if (!quiet || r === 'added') d.toast(`${giftName(c.value.item)} is in your bag`);
   }
 
-  async function refresh(now: number): Promise<void> {
+  /** One look at a time (the poll, a tap and the welcome card's ask share it). */
+  let looking: Promise<void> | null = null;
+  function refresh(now: number): Promise<void> {
+    looking ??= refreshNow(now).finally(() => {
+      looking = null;
+    });
+    return looking;
+  }
+  async function refreshNow(now: number): Promise<void> {
     polledAt = now;
     const r = await d.cloud.giftBox();
     if (!r.ok) return;
@@ -266,8 +279,17 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       }
       if (now - polledAt >= GIFT_POLL_MS) void refresh(now);
     },
+    async waiting() {
+      for (let waited = 0; !d.ready() && waited < WAIT_READY_MS; waited += 250) await new Promise((r) => setTimeout(r, 250));
+      if (!d.ready()) return null;
+      if (polledAt === -Infinity || looking) await refresh(performance.now());
+      return serverOn ? box.length : null;
+    },
     get box() {
       return box;
     },
   };
 }
+
+/** How long the welcome card's gift line waits for the signed-in account to be known (ms). */
+const WAIT_READY_MS = 5_000;

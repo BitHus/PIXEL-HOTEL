@@ -7,7 +7,7 @@
 // Dev bake only (fx/iconBake.ts, obj 'wear:<id>', `node e2e/tools/icon-bake.mjs --set=clothes --live <port>`).
 import * as THREE from 'three';
 import { getClothing, paletteColor, type PaletteName } from '@pixel-hotel/shared';
-import { ISO_YAW0 } from '../core/isoCamera.ts';
+import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { ramp4, type Look } from '../people/look3d.ts';
 import { BlockyBuilder } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
@@ -37,6 +37,8 @@ interface GarmentView {
   lift?: number;
   form?: PaletteName | 'none';
   fullHead?: boolean;
+  /** EI-A2: a turn about the view axis (radians, + = counter-clockwise on screen), for long thin pieces. */
+  roll?: number;
 }
 export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   skull_cap: { turn: 0.25, lift: -0.2 },
@@ -44,6 +46,12 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   flower_crown: { turn: 0, lift: 0.3 },
   hood_coif: { turn: 0.35, lift: -0.4 },
   cloak: { turn: 0.3, lift: -0.45 },
+  // EI-A2: the staff lies across the square (a thin upright stick was a line at 32 px), shoes from the side (the point and the
+  // clog toe are their read), the ruff from above (edge on it was a white line)
+  orb_staff: { turn: 0.38, roll: -0.75 },
+  clogs: { turn: 1.35, lift: -0.25 },
+  pointed_shoes: { turn: 1.0, lift: -0.2 },
+  ruff: { turn: 0.3, lift: -0.12 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {
@@ -153,10 +161,11 @@ function beltCharm(): THREE.Group {
 export const LEGWEAR_IDS = ['trousers', 'shorts', 'patched', 'breeches', 'baggy', 'striped_hose'] as const;
 function legwearCharm(id: string): THREE.Group {
   const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['navy', 'sky'];
-  const A = paletteColor(an!), B = paletteColor(bn!);
+  // EI-A2: breeches are OAK buckskin on the doll (cream read as bare skin, EI-A1), so the picture is too
+  const A = paletteColor(id === 'breeches' ? 'oak' : an!), B = paletteColor(bn!);
   const seam = C.ink;
   const short = id === 'breeches';
-  const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' ? 0.44 : 0.54;
+  const wide = id === 'baggy' ? 0.66 : id === 'striped_hose' ? 0.44 : id === 'breeches' ? 0.62 : 0.54;
   const len = id === 'shorts' ? 0.6 : short ? 0.78 : 1.5;
   const top = 0.38; // where the legs part
   const parts: Part[] = [
@@ -189,10 +198,12 @@ function legwearCharm(id: string): THREE.Group {
       parts.push({ geo: rb(wide + 0.06, 0.07, 0.46, 0.03), c: B, p: [cuffX, ankle + 0.16, 0], r: [0, 0, rz] });
     }
     if (id === 'breeches') {
-      // a crimson garter with a gold button under the knee, a white stocking below it
-      parts.push({ geo: rb(wide + 0.04, 0.12, 0.46, 0.05), c: C.wine, p: [cuffX, ankle + 0.02, 0], r: [0, 0, rz] });
-      parts.push({ geo: sp(0.06), c: C.amber, p: [cuffX + sx * (wide / 2 + 0.01), ankle + 0.02, 0.12] });
-      parts.push({ geo: rb(wide * 0.62, 0.62, 0.32, 0.1), c: C.white, p: [cuffX + sx * 0.03, ankle - 0.36, 0], r: [0, 0, rz] });
+      // EI-A2, as on the doll: a crimson cavalry stripe down the outer side, a wide splayed tan boot cuff over the knee, a tall
+      // walnut boot shaft below it with a gold strap
+      parts.push({ geo: rb(0.08, len * 0.8, 0.44, 0.03), c: C.wine, p: [x + sx * (wide / 2 + 0.02), mid + 0.04, 0.0], r: [0, 0, rz] });
+      parts.push({ geo: rb(wide * 0.74, 0.72, 0.36, 0.1), c: C.walnut, p: [cuffX + sx * 0.03, ankle - 0.38, 0], r: [0, 0, rz] });
+      parts.push({ geo: rb(wide + 0.2, 0.2, 0.5, 0.06), c: B, p: [cuffX + sx * 0.02, ankle - 0.04, 0], r: [0, 0, rz - sx * 0.12] });
+      parts.push({ geo: rb(wide * 0.78, 0.07, 0.38, 0.02), c: C.amber, p: [cuffX + sx * 0.035, ankle - 0.5, 0], r: [0, 0, rz] });
     }
     if (id === 'striped_hose') {
       for (let k = 0; k < 4; k++) {
@@ -336,6 +347,11 @@ export function garmentModel(id: string): THREE.Group | null {
   const slot = getClothing(id)?.slot;
   tilt.setRotationFromAxisAngle(new THREE.Vector3(Math.cos(ISO_YAW0 + 0.12), 0, -Math.sin(ISO_YAW0 + 0.12)), liftOf(id, slot));
   g.add(tilt);
+  const roll = GARMENT_VIEWS[id]?.roll;
+  if (roll) {
+    const o = cameraOffset(ISO_YAW0, 20, ISO_PITCH);
+    g.setRotationFromAxisAngle(new THREE.Vector3(o.x, o.y, o.z).normalize(), roll);
+  }
   g.name = `wear:${id}`;
   return g;
 }

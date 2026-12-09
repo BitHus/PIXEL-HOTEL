@@ -3,7 +3,7 @@
 // what to broadcast, so it is tested without a network (space.test.ts). The hub (hub.ts) sends the answers.
 
 import {
-  facingFor, LIVE_EMOTE_GAP_MS, LIVE_SPACE_MAX, liveSitWalk, liveWalk, positionOnPath, type AvatarLook, type EmoteId, type Facing, type LiveErrorCode,
+  facingFor, LIVE_EMOTE_GAP_MS, LIVE_SPACE_MAX, liveFloorFrom, liveSitWalk, liveWalk, positionOnPath, type AvatarLook, type EmoteId, type Facing, type LiveErrorCode,
   type LiveMember, type LiveSpaceDef, type Point,
 } from '@pixel-hotel/shared';
 
@@ -76,9 +76,12 @@ export class LiveSpace {
   walk(sid: number, to: Point, now: number): SpaceResult<{ path: Point[]; at: number }> {
     const m = this.members.get(sid);
     if (!m) return { ok: false, code: 'not_in_space' };
-    const from = positionOnPath(m.path, m.at, now);
-    const path = liveWalk(this.def, from, to);
-    if (!path) return { ok: false, code: 'bad_path' };
+    const at = positionOnPath(m.path, m.at, now);
+    // L2e S2: up from a park bench (a FIXED seat off the walk grid): the walk plans from the stand cell in front, the seat leads it.
+    const from = liveFloorFrom(this.def, at, m.seat);
+    const walked = liveWalk(this.def, from, to);
+    if (!walked) return { ok: false, code: 'bad_path' };
+    const path = from === at ? walked : [at, ...walked];
     m.path = path;
     m.at = now;
     m.seat = null;
@@ -91,10 +94,11 @@ export class LiveSpace {
     const m = this.members.get(sid);
     if (!m) return { ok: false, code: 'not_in_space' };
     for (const o of this.members.values()) if (o.sid !== sid && o.seat && o.seat.uid === uid && o.seat.index === index) return { ok: false, code: 'seat_taken' };
-    const from = positionOnPath(m.path, m.at, now);
+    const at = positionOnPath(m.path, m.at, now);
+    const from = liveFloorFrom(this.def, at, m.seat);
     const w = liveSitWalk(this.def, from, uid, index);
     if (!w) return { ok: false, code: 'no_seat' };
-    m.path = w.path;
+    m.path = from === at ? w.path : [at, ...w.path];
     m.at = now;
     m.seat = { uid, index };
     m.facing = w.spot.facing;

@@ -1,0 +1,40 @@
+// OPEN DOORS, the pure client part (PLAN-NEXT-8DEC job 6; server flag PB_DOORS): when to ask the server, what an answer leaves, and the
+// Today board's live numbers. Asked only by a member (signed-in account with a public name) standing in the square or the Grand Hotel
+// entrance: every DOORS_POLL_MS, or at once (after LIVE_DOORS_GAP_MS) when a list opens; an answer 'off' waits DOORS_OFF_WAIT_MS.
+import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS, parseOpenDoors, type LiveSpaceId, type OpenDoor, type TodayExtras } from '@pixel-hotel/shared';
+
+export interface DoorsState {
+  /** null = not asked yet; false = the server has PB_DOORS off. */
+  on: boolean | null;
+  rows: OpenDoor[];
+  askedAt: number;
+  offUntil: number;
+}
+
+export const newDoorsState = (): DoorsState => ({ on: null, rows: [], askedAt: -Infinity, offUntil: 0 });
+
+/** The spaces the list is asked from (the places where people meet). */
+export const doorsSpace = (joined: LiveSpaceId | null): boolean => joined === 'square' || joined === 'hotel';
+
+/** Ask now? `wanted` = a list is open on screen (ask as soon as the server allows). */
+export function doorsAskDue(s: DoorsState, o: { member: boolean; joined: LiveSpaceId | null; now: number; wanted: boolean }): boolean {
+  if (!o.member || !doorsSpace(o.joined) || o.now < s.offUntil) return false;
+  return o.now - s.askedAt >= (o.wanted ? LIVE_DOORS_GAP_MS : DOORS_POLL_MS);
+}
+
+/** The state after a server answer (rows checked again on the client). */
+export function applyDoors(s: DoorsState, m: { on: unknown; rows: unknown }, now: number): DoorsState {
+  const on = m.on === true;
+  return { on, rows: on ? parseOpenDoors(m.rows) : [], askedAt: s.askedAt, offUntil: on ? 0 : now + DOORS_OFF_WAIT_MS };
+}
+
+/** The square Today board's live numbers: open doors (only while the list is on) and other players in the square now. */
+export function todayExtrasOf(s: DoorsState, around: number): TodayExtras {
+  const x: TodayExtras = {};
+  if (s.on === true && s.rows.length > 0) x.doorsOpen = s.rows.length;
+  if (Number.isInteger(around) && around > 0) x.playersAround = around;
+  return x;
+}
+
+/** The empty-list line. */
+export const DOORS_EMPTY_TEXT = 'No doors on the list right now. Open yours from the Online card (Your door: Open, on the list).';

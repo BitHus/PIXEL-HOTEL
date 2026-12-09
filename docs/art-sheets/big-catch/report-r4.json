@@ -1,0 +1,88 @@
+{
+  "checks": {
+    "wired (bigCatch hook, card shown in the park)": {
+      "hook": true,
+      "card": true
+    },
+    "Old One shown while rising": true,
+    "Old One gone after the landing": true,
+    "card hidden off the park": true,
+    "Today board catch line": "kin pie this week.The lake stirs2 of 40 fish landed today.✗",
+    "360 rects (reel, card, hotbar, tray)": {
+      "reel": {
+        "x": 250,
+        "y": 574,
+        "w": 96,
+        "h": 96
+      },
+      "card": {
+        "x": 30,
+        "y": 110,
+        "w": 300,
+        "h": 102
+      },
+      "hotbar": null,
+      "tray": null
+    },
+    "360 reel clear of hotbar / tray, right half, lower 45%": {
+      "hotbar": true,
+      "tray": true,
+      "right": true,
+      "low": true
+    },
+    "360 Reel held (class)": true,
+    "360 on the pier: reel vs bait tray": {
+      "reel": {
+        "x": 250,
+        "y": 462,
+        "w": 96,
+        "h": 96
+      },
+      "tray": {
+        "x": 90,
+        "y": 572,
+        "w": 180,
+        "h": 82
+      },
+      "clear": true
+    },
+    "reduced motion: the Old One holds still": {
+      "a": [
+        12.1,
+        -0.2899999999999998,
+        5.1
+      ],
+      "b": [
+        12.1,
+        -0.2899999999999998,
+        5.1
+      ],
+      "still": true
+    }
+  },
+  "stats": {
+    "parkWithout": {
+      "calls": 126,
+      "tris": 44828
+    },
+    "parkWithOldOne": {
+      "calls": 134,
+      "tris": 47723
+    },
+    "sameFrame": {
+      "on": {
+        "calls": 134,
+        "tris": 47723
+      },
+      "off": {
+        "calls": 130,
+        "tris": 46259
+      }
+    },
+    "oldOneOnly": {
+      "meshes": 4,
+      "tris": 1464
+    }
+  },
+  "errors": []
+}

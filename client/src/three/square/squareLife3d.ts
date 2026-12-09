@@ -3,8 +3,9 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, readingMs, squareFolk, squareGrid,
-  squareHotelDoorRect, squarePath, type NoticeState, type Point, type SquareScene, type StallId,
+  barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS,
+  plazaFolkPool, plazaHourAt, plazaSpots, readingMs, rimSitter, squareFolk, squareGrid, squareHotelDoorRect, squarePath, TOWN_DAY_HOUR, TOWN_NIGHT_HOUR, type CrierNews, type NoticeState, type PlazaHour, type Point,
+  type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
@@ -15,8 +16,10 @@ import { cullDolls } from './squareQuadrants.ts';
 import { DollLod } from './dollLod3d.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
-import { createTownNight } from './townNight3d.ts';
+import { createTownNight, townHour } from './townNight3d.ts';
 import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
+import { RIM_SEAT_Y } from './fountainSeats3d.ts';
+import { createPlazaRoles } from './plazaRoles3d.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -28,6 +31,10 @@ export interface TownLifeHooks {
   greet?(id: StallId): void;
   /** Market sound hook: a seller calls out, or two townsfolk chat. Not wired to audio yet. */
   cue?(kind: 'bark' | 'chatter'): void;
+  /** SQ9: the local hour the square shows (null = no clock: the stage's day or night); default = townHour() (?hour=H, the sky clock). */
+  hour?(): number | null;
+  /** SQ9: what the town crier knows (this week's craving once your guests crave things, the festival); absent = plain town news. */
+  news?(): CrierNews;
 }
 
 /** How often the square looks for who notices you (ms). */
@@ -56,6 +63,10 @@ interface Folk {
   /** TN3: the crate slot it carries while it walks (-1 = nothing in the hands), and the bench it sits on (-1 = none). */
   crate: number;
   bench: number;
+  /** SQ9: the fountain rim seat it sits on (-1 = none); out by the hour table (false = it walks off and hides); hidden now. */
+  rim: number;
+  on: boolean;
+  gone: boolean;
 }
 
 /** TM10 (docs/PLAN-TOWN-CITY.md 7): a townsfolk who stands (a talking pair's half, or an idler). Looks only. */
@@ -133,7 +144,8 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
 
   const grid = squareGrid(scene);
   const stops = folkStops();
-  const folk: Folk[] = squareFolk(day).map((f, i) => {
+  // SQ9: the day's pool is as big as the busiest hour; the hour table (plazaHours.ts) says how many of it are out now.
+  const folk: Folk[] = squareFolk(day, plazaFolkPool()).map((f, i) => {
     // Spread them out: each starts at its own stop of the day.
     const start = folkNext(day, i, -1, -1).stop;
     const c = new Character(townLook3d(guestLook(f.look), f.look + i), { ...stops[start]!.at }, f.speed, 200 + i);
@@ -143,7 +155,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root); // TM3: townsfolk out of view are not drawn
-    return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0, crate: -1, bench: -1 };
+    return { c, i, step: 0, stop: start, wait: 1500 + i * 900, arrived: 0, crate: -1, bench: -1, rim: -1, on: true, gone: false };
   });
 
   // TM10: the standers of the town data: talking pairs (they face each other) and idlers (a guard, a regular, a sweeper ...).
@@ -206,6 +218,73 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   const benchFront = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 1.5) * BUILD_CELL });
   const benchSeat = (b: (typeof benches)[number]): Point => ({ x: (b.col + (b.w ?? 2) / 2) * BUILD_CELL, y: (b.row + 0.56) * BUILD_CELL });
 
+  // SQ9 PLAZA LIFE BY THE HOUR: the hour roles (gate guards, crier, busker, lamplighter), the fountain rim seats, the ways in and out.
+  const spots = plazaSpots(scene, grid);
+  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null } });
+  const rimTaken = new Set<number>();
+  const crateFree = new Set(Array.from({ length: CARRY_SLOTS }, (_, k) => k));
+  let row: PlazaHour | null = null;
+  let hourT = 0;
+  let sweeping = true;
+  const hourNow = (): number => (town.hour ? town.hour() : townHour()) ?? (night.night ? TOWN_NIGHT_HOUR : TOWN_DAY_HOUR);
+  const exitFor = (f: Folk, from: Point | null): Point => {
+    if (spots.exits.length === 0) return { ...f.c.pos };
+    if (!from) return spots.exits[f.i % spots.exits.length]!;
+    return spots.exits.reduce((a, b) => (Math.hypot(a.x - from.x, a.y - from.y) <= Math.hypot(b.x - from.x, b.y - from.y) ? a : b));
+  };
+
+  /** Applies an hour row: who walks, who sits, the roles. `instant` = the square just opened (no walking in or out). */
+  function applyHour(r: PlazaHour, instant: boolean): void {
+    row = r;
+    roles.set(r, instant);
+    sweeping = r.sweeper;
+    if (!sweeping) critters.broom(null);
+    for (const f of folk) {
+      const want = f.i < r.walkers;
+      if (instant) {
+        f.on = want;
+        f.gone = !want;
+        f.c.root.visible = want;
+        if (!want) {
+          f.c.stop();
+          standUp(f);
+        }
+        continue;
+      }
+      if (want === f.on) continue;
+      f.on = want;
+      if (want && f.gone) {
+        // Out of the arch or the hotel door, then on to a stop.
+        f.gone = false;
+        f.c.pos = { ...exitFor(f, null) };
+        f.c.root.visible = true;
+        f.wait = 400 + f.i * 700;
+      } else if (!want && !f.c.walking) f.wait = Math.min(f.wait, 600);
+    }
+  }
+
+  /** Up from a bench or the rim: out onto the cell in front of it. */
+  function standUp(f: Folk): void {
+    if (f.bench >= 0) {
+      f.c.pos = benchFront(seats[f.bench]!);
+      f.c.seated = false;
+      seatTaken.delete(f.bench);
+      f.bench = -1;
+    }
+    if (f.rim >= 0) {
+      f.c.pos = { ...spots.rim[f.rim]!.approach };
+      f.c.seated = false;
+      rimTaken.delete(f.rim);
+      f.rim = -1;
+    }
+    if (f.crate >= 0) {
+      f.c.carry(false);
+      critters.carry(f.crate, null);
+      crateFree.add(f.crate);
+      f.crate = -1;
+    }
+  }
+
   /** A stander's small idle: a pair chats (a line, its answer, now and then a laugh); an idler looks round and back. */
   function idle(st: Stander): void {
     const k = st.n++;
@@ -257,15 +336,22 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     const me = town.me?.();
     if (!me) return;
     const sellers = town.sellers?.() ?? [];
+    const busk = roles.busker();
     const who = [
       ...sellers.map((s) => ({ key: s.id as string, at: s.at })),
-      ...folk.filter((f) => !f.c.walking).map((f) => ({ key: `folk:${f.i}`, at: f.c.pos })),
+      ...folk.filter((f) => f.on && !f.gone && !f.c.walking).map((f) => ({ key: `folk:${f.i}`, at: f.c.pos })),
       // TM10: idlers notice you too (a pair is busy talking).
       ...standers.filter((x) => !x.mate).map((x) => ({ key: x.key, at: x.c.pos })),
+      // SQ9: the evening busker says a line when you stop by.
+      ...(busk ? [{ key: 'busker', at: busk.pos }] : []),
     ];
     const r = noticeStep(notice, who, me, now);
     notice = r.state;
     if (r.noticed === null) return;
+    if (r.noticed === 'busker') {
+      roles.busk(now);
+      return;
+    }
     const seller = sellers.find((s) => s.id === r.noticed);
     if (seller) {
       town.greet?.(seller.id);
@@ -288,33 +374,62 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   function next(f: Folk): void {
-    // Up from a bench: step out to the cell in front of it first.
-    if (f.bench >= 0) {
-      f.c.pos = benchFront(seats[f.bench]!);
-      f.c.seated = false;
-      seatTaken.delete(f.bench);
-      f.bench = -1;
+    // Up from a bench or the rim: step out to the cell in front of it first.
+    standUp(f);
+    if (!f.on) {
+      // SQ9: its hour is over: out by the nearest way, then gone until the table wants it again.
+      const out = exitFor(f, f.c.pos);
+      const path = squarePath(scene, f.c.pos, out, grid);
+      const hide = (): void => {
+        f.gone = true;
+        f.c.root.visible = false;
+      };
+      if (!path || path.length < 2) hide();
+      else f.c.walk([{ ...f.c.pos }, ...path.slice(1)], hide);
+      return;
     }
     const n = folkNext(day, f.i, f.step++, f.stop);
+    // SQ9: an evening rim sitter takes a free seat on the fountain rim (facing out) and stays a while.
+    const r = row ?? plazaHourAt(TOWN_DAY_HOUR);
+    let rimPick = -1;
+    if (rimSitter(r, f.i, f.step) && spots.rim.length > 0) {
+      for (let k = 0; k < spots.rim.length && rimPick < 0; k++) {
+        const idx = (f.i * 3 + f.step + k) % spots.rim.length;
+        if (!rimTaken.has(idx)) rimPick = idx;
+      }
+    }
     // TN3: every third trip a townsfolk sits down on a free bench instead, and some walks carry a crate to the next stop.
     const pickBench = seats.findIndex((_b, k) => !seatTaken.has(k) && (k + f.i + f.step) % seats.length === 0);
-    const sit = pickBench >= 0 && (f.i + f.step) % 3 === 1;
-    const to: Point = sit ? benchFront(seats[pickBench]!) : stops[n.stop]!.at;
+    const sit = rimPick < 0 && pickBench >= 0 && (f.i + f.step) % 3 === 1;
+    const to: Point = rimPick >= 0 ? spots.rim[rimPick]!.approach : sit ? benchFront(seats[pickBench]!) : stops[n.stop]!.at;
     const path = squarePath(scene, f.c.pos, to, grid);
-    f.wait = sit ? 9000 + (f.i * 1700) % 5000 : n.waitMs;
+    f.wait = rimPick >= 0 ? 24_000 + ((f.i * 3700) % 16_000) : sit ? 9000 + (f.i * 1700) % 5000 : n.waitMs;
     if (!path || path.length < 2) {
       f.stop = n.stop;
       return;
     }
-    if (!sit) f.stop = n.stop;
-    f.crate = !sit && f.i % 2 === 0 && f.step % 2 === 0 && f.i / 2 < CARRY_SLOTS ? f.i / 2 : -1;
-    if (f.crate >= 0) f.c.carry(true);
+    if (!sit && rimPick < 0) f.stop = n.stop;
+    // SQ9: the hour sets how many walks carry a crate (early: most; night: none), one of the CARRY_SLOTS crates each.
+    const slot = !sit && rimPick < 0 && carriesCrate(r, f.i, f.step) ? (crateFree.values().next().value ?? -1) : -1;
+    f.crate = slot;
+    if (f.crate >= 0) {
+      crateFree.delete(f.crate);
+      f.c.carry(true);
+    }
     if (sit) seatTaken.add(pickBench);
+    if (rimPick >= 0) rimTaken.add(rimPick);
     f.c.walk([{ ...f.c.pos }, ...path.slice(1)], () => {
       if (f.crate >= 0) {
         f.c.carry(false);
         critters.carry(f.crate, null);
+        crateFree.add(f.crate);
         f.crate = -1;
+      }
+      if (rimPick >= 0) {
+        const s = spots.rim[rimPick]!;
+        f.rim = rimPick;
+        f.c.sit(s.seat, YAW[s.face], RIM_SEAT_Y);
+        return;
       }
       if (sit) {
         f.bench = pickBench;
@@ -328,9 +443,11 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   parent.add(group);
-  const dolls = [...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c)];
+  const dolls = [...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c), ...roles.dolls];
   const lods = dolls.map((c) => new DollLod(c));
   // SQ3: the townsfolk's contact shadows are ONE instanced mesh (dollShadows3d.ts).
+  // SQ9: the hour's people stand in place from the first frame (no walking in on opening).
+  applyHour(plazaHourAt(hourNow()), true);
   const shadows = mergeDollShadows(group, dolls.map((c) => c.root));
   return {
     pick(ray) {
@@ -354,8 +471,16 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       bubbles.update(now);
       asker?.update(dt, t);
       const reduced = reducedMotion();
+      // SQ9: the hour table, read at once on opening (everybody in place) and then every PLAZA_HOUR_CHECK_MS (walk in / out).
+      hourT += dt * 1000;
+      if (row === null || hourT >= PLAZA_HOUR_CHECK_MS) {
+        hourT = 0;
+        const r = plazaHourAt(hourNow());
+        if (r !== row) applyHour(r, row === null);
+      }
+      roles.update(dt, t, now, reduced);
       for (const st of standers) {
-        if (st === sweeper) {
+        if (st === sweeper && sweeping) {
           // TN3: the sweeper works the cobbles in front of it: the body turns a little each way, the broom swings on the ground.
           const sw = reduced ? 0 : Math.sin(now / 340) * 0.45;
           st.c.face(st.home + sw * 0.5);
@@ -366,7 +491,14 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
         }
         st.c.update(dt, t);
       }
+      const me = town.me?.() ?? null;
       for (const f of folk) {
+        if (f.gone) continue;
+        // SQ9: a sitter makes room when you come to its seat (the square's seat rule does not know the townsfolk).
+        if (me && (f.rim >= 0 || f.bench >= 0)) {
+          const seat = f.rim >= 0 ? spots.rim[f.rim]!.seat : benchSeat(seats[f.bench]!);
+          if (Math.hypot(me.x - seat.x, me.y - seat.y) < BUILD_CELL * 0.9) f.wait = 0;
+        }
         if (!f.c.walking) {
           f.wait -= dt * 1000;
           if (f.wait <= 0) next(f);
@@ -384,6 +516,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       night.dispose();
       shadows.dispose();
       critters.dispose();
+      roles.dispose();
       asker?.dispose();
       for (const st of standers) st.c.dispose();
       for (const f of folk) f.c.dispose();

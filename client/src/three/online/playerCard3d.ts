@@ -36,6 +36,8 @@ export interface PlayerCardDeps {
 export interface PlayerCard3d {
   /** A room tap: opens the card when it hits another player; true = the tap was used. */
   tap(ray: THREE.Ray): boolean;
+  /** Another player is under the ray now (a press there is not a chop or a cast: the tap opens the card). */
+  under(ray: THREE.Ray): boolean;
   open(sid: number): void;
   close(): void;
   readonly isOpen: boolean;
@@ -213,6 +215,9 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
       if (sid === null) return false;
       open(sid);
       return true;
+    },
+    under(ray) {
+      return d.inSpace() && d.socket.ready && d.pick(ray) !== null;
     },
     open,
     close,

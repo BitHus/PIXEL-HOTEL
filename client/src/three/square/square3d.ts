@@ -14,10 +14,11 @@ import { U } from '../kit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
   carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
-  type FurnitureItem, type GameAPI, type Point, type Room, type SquareScene, type StallId, type TownPin,
+  type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StallId, type TownPin,
   ownedClothing,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
+import type { CrierNews } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Place3d } from '../game/places3d.ts';
@@ -26,6 +27,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { YAW } from '../core/facing.ts';
 import { createBoardPanel } from './boardPanel3d.ts';
+import { todayBoardFront, todayBoardHit, todayBoardMid, type TodayBoardHit } from './squareBoard3d.ts';
+import { createTodayPanel, TODAY_PANEL_ID, type TodayDoors } from './squareBoardPanel3d.ts';
 import { createErrandPanel } from './errandPanel3d.ts';
 import { hitsPlazaSeat, seatTap } from './fountainSeats3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
@@ -71,6 +74,10 @@ export interface Square3dHooks {
   sunFollow?(at: { x: number; z: number } | null): void;
   /** Optional market sound hook (a seller calls out, two townsfolk chat); not wired yet. */
   townCue?(kind: 'bark' | 'chatter'): void;
+  /** JOB 9: live numbers for the Today board (open doors, players around); absent = those lines stay off. */
+  todayExtras?(): TodayExtras;
+  /** JOB 6: the open doors as rows under the board's doors line (tap = visit; all = the full list card); null / absent = no rows. */
+  todayDoors?(): TodayDoors | null;
 }
 
 export function setupSquare3d(h: Square3dHooks) {
@@ -93,6 +100,9 @@ export function setupSquare3d(h: Square3dHooks) {
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
   /** CS7: the festival line shows once per page (not on every visit). */
   let festivalSaid = '';
+  /** JOB 9 THE TODAY BOARD on the plaza lamp by the fountain (squareBoard3d.ts) and its panel (squareBoardPanel3d.ts). */
+  let todayHit: TodayBoardHit | null = null;
+  const today = createTodayPanel({ ui: h.ui, panels: h.panels, today: (x) => api.getTownToday(x), ...(h.todayExtras ? { extras: h.todayExtras } : {}), ...(h.todayDoors ? { doors: h.todayDoors } : {}) });
   const board = createBoardPanel({ ui: h.ui, panels: h.panels, board: async () => (await api.getSquare()).board });
   const errand = createErrandPanel({
     ui: h.ui,
@@ -176,12 +186,19 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   const place: Place3d = {
-    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || hitsPlazaSeat(ray, scene)),
+    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene)),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
       if (hit) {
         void talk(hit);
+        return true;
+      }
+      if (todayHit?.pick(ray)) {
+        walkThen(todayBoardFront(), () => {
+          me.c.face(YAW.up);
+          void today.open();
+        });
         return true;
       }
       const spot = life?.pick(ray) ?? null;
@@ -282,24 +299,29 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls = null;
       life?.dispose();
       life = null;
+      todayHit?.dispose();
+      todayHit = null;
       snow?.dispose();
       snow = null;
       scene = null;
       setTownAvatar(null);
       h.sunFollow?.(null);
       h.hudForSquare(false);
-      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();
+      if (h.panels.open === 'stall' || h.panels.open === 'squareBoard' || h.panels.open === TODAY_PANEL_ID || h.panels.open === 'squareErrand' || h.panels.open === 'townMap') h.panels.close();
     },
   };
 
   addTownSound(place, { pos: () => me.pos, panelOpen: () => h.panels.open !== null }); // SQ8 TOWN SOUND (townSound3d.ts)
 
   /** THE STARTING TOWN life: sellers call out and townsfolk wave as you pass (squareLife3d.ts); cue = the optional market sound hook. */
+  let crierNews: CrierNews = { craving: null, festival: null };
   const townHooks: TownLifeHooks = {
     me: () => me.pos,
     sellers: () => stalls?.sellers() ?? [],
     greet: (id) => stalls?.greet(id),
     ...(h.townCue ? { cue: h.townCue } : {}),
+    // SQ9: the town crier tells this week's craving (once your guests crave things) and the festival (informs only).
+    news: () => crierNews,
   };
 
   /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
@@ -324,6 +346,7 @@ export function setupSquare3d(h: Square3dHooks) {
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v = await api.getSquare();
     setSquareFestival(v.festival);
+    crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v.festival?.name ?? null };
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {
       if (!scene) guard.exit();
@@ -347,6 +370,8 @@ export function setupSquare3d(h: Square3dHooks) {
       toast(v.festival.line);
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    todayHit?.dispose();
+    todayHit = todayBoardHit(parent);
     me.c.face(from === 'hotel' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
     h.hudForSquare(true);
   }
@@ -361,6 +386,9 @@ export function setupSquare3d(h: Square3dHooks) {
     talk,
     /** CS2: the notice board's panel (e2e; a tap on the board walks there first). */
     openBoard: (): Promise<void> => board.open(),
+    /** JOB 9: the Today board's panel (e2e; a tap on the board walks there first) and the board's middle in world units (e2e screen point). */
+    openToday: (): Promise<void> => today.open(),
+    todayBoardAt: () => todayBoardMid(),
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
     openTownMap: (): void => townMap.open(),
     /** The arch's middle (e2e: walk out to the Travel map). */

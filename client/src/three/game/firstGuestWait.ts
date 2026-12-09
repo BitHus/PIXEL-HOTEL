@@ -3,6 +3,8 @@
 // step says to wait for the first guest and points at nothing. Pure.
 
 export const FIRST_GUEST_WAIT_LINE = 'Wait for your first guest: they come in and order in a moment';
+/** The folded guide pill's short label while the first guest has not ordered (round 3: the pill kept saying 'Pour ale'). */
+export const FIRST_GUEST_WAIT_SHORT = 'Wait for a guest';
 
 export interface FirstGuestView {
   guests: readonly { phase: string; order: unknown }[];

@@ -5,7 +5,7 @@
 //   node --import tsx server/src/adminCli.ts delete-user <username> --yes
 //   node --import tsx server/src/adminCli.ts cleanup-guests [days] [--dry-run]   (L8: guests without play for `days` days, default PB_GUEST_INACTIVE_DAYS)
 //   node --import tsx server/src/adminCli.ts tester <username> on|off        (S0 online test: the tester gate; 'testers' lists them)
-//   node --import tsx server/src/adminCli.ts flag <PB_WS|PB_PRESENCE|PB_CHAT|PB_POUCH|PB_TRADE|PB_WATCH|PB_GIFTS> on|off|env   (runtime switch; env = drop the row)
+//   node --import tsx server/src/adminCli.ts flag <PB_WS|PB_PRESENCE|PB_CHAT|PB_POUCH|PB_TRADE|PB_WATCH|PB_GIFTS|PB_DOORS|PB_BIGCATCH|PB_PARK> on|off|env   (runtime switch; env = drop the row)
 //   node --import tsx server/src/adminCli.ts flags                            (every flag: env, table, effective)
 // MODERATION (7 Dec, open public use; docs/OPS.md MODERATION):
 //   node --import tsx server/src/adminCli.ts online                           (who is on the live socket now, and where)

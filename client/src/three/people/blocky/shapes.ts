@@ -177,6 +177,18 @@ export function oval(w: number, h: number, sides: number, from = 0, to = Math.PI
   return flatPoly(pts);
 }
 
+/** EI-A2: a flat ring facing +z (spectacle rims): `sides` quads between the outer and inner radius (2 triangles each). */
+export function ring(rOut: number, rIn: number, sides: number): THREE.BufferGeometry {
+  const n = new THREE.Vector3(0, 0, 1);
+  const at = (i: number, r: number): V => {
+    const a = (i / sides) * Math.PI * 2;
+    return { p: new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, 0), n };
+  };
+  const tris: V[][] = [];
+  for (let i = 0; i < sides; i++) tris.push([at(i, rIn), at(i, rOut), at(i + 1, rOut)], [at(i, rIn), at(i + 1, rOut), at(i + 1, rIn)]);
+  return fromTris(tris);
+}
+
 /** A curved flat stroke facing +z: width w, bend (+ = a smile: the ends rise above the middle), thickness t, soft ends. */
 export function curve(w: number, bend: number, t: number, segs = 4): THREE.BufferGeometry {
   const n = new THREE.Vector3(0, 0, 1);

@@ -61,3 +61,12 @@
   text-shadow: none;
   font-family: var(--font), sans-serif;
 }
+/* JOB 6 GIFT LINE (ui 9 Dec): the 'A gift is waiting' line leads the list in the candle colour, a warm wash and a chevron: it opens the box. */
+#ui .welcome-back .welcome-extra {
+  justify-content: space-between;
+  gap: 8px;
+  color: var(--ui-accent, #feae34);
+  background: rgba(254, 174, 52, 0.12);
+  box-shadow: inset 3px 0 0 var(--ui-accent, #feae34), 0 0 0 1px rgba(254, 174, 52, 0.55);
+}
+#ui .welcome-back .welcome-extra::after { content: '\203A'; font-size: 20px; line-height: 1; }

@@ -46,6 +46,15 @@ export function roomSpaceFor(db: Db): (id: LiveSpaceId, accountId: number) => Li
   };
 }
 
+/**
+ * LiveHubDeps.listedHosts (OPEN DOORS): of these online accounts, the ones whose suite door is LISTED ('Open, on the list'; a plain
+ * 'open' door stays name-only and is never listed). The hub still checks each one with roomOpen for the asker (blocks) and the mutes.
+ */
+export function listedHostsFor(db: Db): (online: readonly number[]) => Set<number> {
+  const q = db.prepare("SELECT 1 FROM room_shares WHERE account_id = ? AND kind = 'hotel' AND visibility = 'listed' LIMIT 1");
+  return (online) => new Set(online.filter((id) => q.get(id) !== undefined));
+}
+
 /** LiveHubDeps.roomOpen: may this account still be in that room (the sweep ejects when not: door closed, blocked, name gone). */
 export function roomOpenFor(db: Db): (id: LiveSpaceId, accountId: number) => boolean {
   return (id, accountId) => roomAccess(db, id, accountId) !== null;

@@ -1,6 +1,6 @@
 // L20 GIFTS, the pure client part: retry vs refund of a send, texts.
 import { describe, expect, it } from 'vitest';
-import { giftLine, giftName, giftTileLabel, newGiftIds, sendOutcome } from './giftsModel.ts';
+import { giftAwayLine, giftLine, giftName, giftTileLabel, newGiftIds, sendOutcome } from './giftsModel.ts';
 
 describe('gifts model', () => {
   it('a lost or busy answer is sent again with the same key; a real no is refunded', () => {
@@ -15,5 +15,11 @@ describe('gifts model', () => {
     expect(giftTileLabel(0)).toBe('Gifts');
     expect(giftTileLabel(2)).toBe('Gifts (2)');
     expect(newGiftIds(new Set([1]), [g, { ...g, id: 2 }])).toEqual([2]);
+  });
+
+  it('the welcome-back gift line', () => {
+    expect(giftAwayLine(0)).toBeNull();
+    expect(giftAwayLine(1)).toBe('A gift is waiting in your gift box.');
+    expect(giftAwayLine(3)).toBe('3 gifts are waiting in your gift box.');
   });
 });

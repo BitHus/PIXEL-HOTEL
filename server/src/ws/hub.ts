@@ -11,10 +11,17 @@
 // square or the Grand Hotel. Never a member (nobody sees it, no DB row), only watch / leave / ping allowed (anything else closes it), gets
 // the space's messages through watcherView (names blanked, no chat / profiles). Own caps: config.watchMax on the server, config.watchPerIp
 // per client IP, one space change per LIVE_WATCH_GAP_MS, closed LIVE_WATCH_IDLE_MS after its last watch message.
+// OPEN DOORS (PB_DOORS + PB_PRESENCE, PLAN-NEXT-8DEC job 6): a member asks { t: 'doors' } (one per LIVE_DOORS_GAP_MS, faster = dropped,
+// and it does not count as an action for the idle drop); the answer lists online hosts whose suite door is LISTED and that the asker may
+// visit (roomOpen: not blocked), never one either side muted; rows = public name + people inside (shared net/doors.ts pickOpenDoors).
+// TOWN PARK (L2e S2, PB_PARK + PB_PRESENCE): 'park' is a data space like the square (the lakeside walk grid, ten bench seats); joining
+// or watching it while PB_PARK is off = space_closed, and the sweep empties it when the flag goes off. Chat, cards, mutes, reports as in
+// the square (they follow c.space).
 
 import {
   LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
   LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, newChatGate, parseClientMessage, watcherView, type ChatGateState,
+  LIVE_DOORS_GAP_MS, liveRoomId, pickOpenDoors, type DoorHost,
   takeToken, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
 } from '@pixel-hotel/shared';
 import type { IncomingMessage, Server } from 'node:http';
@@ -47,6 +54,8 @@ export interface LiveHubDeps {
   roomSpace?: (id: LiveSpaceId, accountId: number) => LiveSpaceDef | null;
   /** S2: may this account (still) be in that room space? Checked on every join of a room that is already live and by the sweep (a closed door or a block ejects). Not set = roomSpace decides. */
   roomOpen?: (id: LiveSpaceId, accountId: number) => boolean;
+  /** OPEN DOORS: of these online accounts, the ones whose suite door is on the list (roomSpace.ts listedHostsFor). Not set = no list. */
+  listedHosts?: (online: readonly number[]) => Set<number>;
 }
 
 interface Conn {
@@ -70,6 +79,8 @@ interface Conn {
   watcher: boolean;
   watch: LiveSpace | null;
   watchedAt: number;
+  /** OPEN DOORS: when this socket last asked for the list. */
+  doorsAt: number;
 }
 
 export interface LiveHub {
@@ -97,7 +108,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   // F8 player card: the public profile of a member in the same space (ws/profile.ts).
   const profiles = createLiveProfiles({ db, conns: () => conns, send: (c, m) => send(c as Conn, m), roomOpen: deps.roomOpen });
 
-  const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH'): boolean => isOn(db, config.flagEnv, f);
+  const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
     if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
   };
@@ -113,7 +124,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   };
   /** WATCH: start watching (first message) or move to another watched space. */
   const watch = (c: Conn, m: Extract<LiveClientMessage, { t: 'watch' }>, t: number): void => {
-    if (!on('PB_WATCH') || !on('PB_PRESENCE')) return refuse(c, 'space_closed', LIVE_CLOSE.off);
+    if (!on('PB_WATCH') || !on('PB_PRESENCE') || (m.space === 'park' && !on('PB_PARK'))) return refuse(c, 'space_closed', LIVE_CLOSE.off);
     if (!c.watcher) {
       if (m.v < LIVE_PROTOCOL_VERSION) return refuse(c, 'too_old');
       let all = 0;
@@ -168,6 +179,24 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     return s;
   };
 
+  /** OPEN DOORS: the listed rooms open now for this member (public name + inside only). */
+  const doors = (c: Conn, accountId: number, t: number): void => {
+    if (t - c.doorsAt < LIVE_DOORS_GAP_MS) return; // a fast asker is dropped quietly
+    c.doorsAt = t;
+    if (!on('PB_DOORS') || !on('PB_PRESENCE') || !deps.listedHosts) return send(c, { t: 'doors', on: false, rows: [] });
+    const online = new Map<number, Conn>();
+    for (const o of conns) if (o.accountId !== null && !o.watcher && o.accountId !== accountId && o.name !== '') online.set(o.accountId, o);
+    const hosts: DoorHost[] = [];
+    for (const id of deps.listedHosts([...online.keys()])) {
+      const h = online.get(id);
+      if (!h) continue;
+      const space = liveRoomId(h.name);
+      const hidden = !space || c.mutes.has(id) || h.mutes.has(accountId) || !roomOk(space, accountId);
+      hosts.push({ accountId: id, name: h.name, inside: space ? (spaces.get(space)?.size ?? 0) : 0, hidden });
+    }
+    send(c, { t: 'doors', on: true, rows: pickOpenDoors(hosts, accountId) });
+  };
+
   const handle = (c: Conn, m: LiveClientMessage, t: number): void => {
     if (c.accountId === null) {
       if (c.watcher) {
@@ -204,7 +233,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       case 'ping':
         return send(c, { t: 'pong', at: t });
       case 'join': {
-        if (!on('PB_PRESENCE')) return send(c, { t: 'error', code: 'space_closed' });
+        if (!on('PB_PRESENCE') || (m.space === 'park' && !on('PB_PARK'))) return send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
         const s = spaceFor(m.space, c.accountId);
         if (!s) return send(c, { t: 'error', code: 'no_space' });
@@ -242,6 +271,8 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         return chat.report(c, m, t);
       case 'profile':
         return profiles.profile(c, m.sid, t);
+      case 'doors':
+        return doors(c, c.accountId, t);
     }
   };
 
@@ -249,7 +280,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const t = now();
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
-      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t,
+      ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, doorsAt: -Infinity,
     };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
@@ -264,7 +295,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (tk.ok) send(c, { t: 'error', code: 'bad_message' }); // a rate drop is silent
         return;
       }
-      if (msg.t !== 'ping') c.acted = at;
+      if (msg.t !== 'ping' && msg.t !== 'doors') c.acted = at; // asking the doors list is not an action (idle drop)
       try {
         handle(c, msg, at);
       } catch (e) {
@@ -307,6 +338,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const t = now();
     const wsOn = on('PB_WS');
     const presenceOn = on('PB_PRESENCE');
+    const parkOff = !on('PB_PARK');
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
       pruneChat(db, t);
@@ -318,7 +350,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       if (!wsOn) refuse(c, 'space_closed', LIVE_CLOSE.off);
       else if (c.watcher) {
         // WATCH: off with its switch (or presence), idle after LIVE_WATCH_IDLE_MS without a watch message, silent like any socket.
-        if (!presenceOn || !on('PB_WATCH')) refuse(c, 'space_closed', LIVE_CLOSE.off);
+        if (!presenceOn || !on('PB_WATCH') || (parkOff && c.watch?.def.id === 'park')) refuse(c, 'space_closed', LIVE_CLOSE.off);
         else if (t - c.watchedAt > LIVE_WATCH_IDLE_MS) refuse(c, 'idle', LIVE_CLOSE.idle);
         else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
       } else if (c.accountId === null && t - c.opened > LIVE_AUTH_MS) refuse(c, 'unauthorized', LIVE_CLOSE.silent);
@@ -326,7 +358,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       else if (check?.ok && check.name !== c.name) refuse(c, 'no_public_name');
       else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
       else if (t - c.acted > LIVE_IDLE_MS) refuse(c, 'idle', LIVE_CLOSE.idle);
-      else if (!presenceOn && c.space) {
+      else if ((!presenceOn || (parkOff && c.space?.def.id === 'park')) && c.space) {
         send(c, { t: 'error', code: 'space_closed' });
         leaveSpace(c);
       } else if (c.space && c.accountId !== null && isRoom(c.space.def.id) && !roomOk(c.space.def.id, c.accountId)) {

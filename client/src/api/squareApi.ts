@@ -1,6 +1,6 @@
 // LocalGameAPI helper: CS4 THE STALL BUY (docs/PLAN-CASTLE-SQUARE.md 5.4). The seam the server (P5) takes over: a stall refuses what it does
 // not sell now, then the SAME catalog rule runs through the API's own method (same price, same ledger reason, same quests, Book and xp).
-import { getStall, stallOpen, stallSellsNow, weekIndexOf, type GoodsKind, type SeedId, type ShopGearId, type StallBuyResult, type StallId, type StyleKind } from '@pixel-hotel/shared';
+import { getStall, stallGoodOpen, stallOpen, stallSellsNow, weekIndexOf, type GoodsKind, type SeedId, type ShopGearId, type StallBuyResult, type StallId, type StyleKind } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const squareApi = {
@@ -8,6 +8,8 @@ export const squareApi = {
     const s = getStall(stall);
     if (!s || !stallOpen(s) || kind === 'packs') return null;
     if (!stallSellsNow(stall, kind, id, weekIndexOf(h.now()))) return null;
+    // EI-R2: the tailor's clothes (and claw / showcase pieces) sell only once their stage is open (shared staging.ts stallGoodOpen; the same default switch as the stall rows in square.ts goodsRows).
+    if (!stallGoodOpen(h.state, kind, id)) return null;
     const n = Math.max(1, Math.floor(qty));
     switch (kind) {
       case 'furniture': {

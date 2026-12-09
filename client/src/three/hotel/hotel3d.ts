@@ -18,6 +18,7 @@ import { buildHotelProps, type HotelHit, type HotelProps } from './hotelScene3d.
 import { createLiftSheet } from './lift3d.ts';
 import { buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
+import { onlineLinks } from '../online/onlineLinks.ts';
 
 export interface Hotel3dHooks {
   api: GameAPI;
@@ -172,6 +173,8 @@ export function setupHotel3d(h: Hotel3dHooks) {
         life?.talk('teller', me.pos);
         return;
       case 'hotel_notice_board':
+        // JOB 6: online with the list on, the board is the OPEN DOORS list (rooms open now, tap one to walk in).
+        if (onlineLinks()?.openDoors()) return;
         return toast('House rules: be kind, wave back, no selling. The rest of the board opens soon.');
       case 'portrait_frame': {
         const ids = source.portraits(Math.floor(Date.now() / 86_400_000));

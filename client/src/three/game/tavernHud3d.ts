@@ -19,7 +19,16 @@ import { setupTrade3d } from './trade3d.ts';
 import { setupGoldExchange3d } from '../ui/goldExchange3d.ts';
 import { setupUpdateLetter3d } from './updateLetter3d.ts';
 import { saveStartMs } from '@pixel-hotel/shared';
-import { setupWelcomeBack3d } from './welcomeBack3d.ts';
+import { setupWelcomeBack3d, type WelcomeExtra } from './welcomeBack3d.ts';
+import { giftAwayLine } from '../online/giftsModel.ts';
+import { onlineLinks } from '../online/onlineLinks.ts';
+
+/** JOB 6: the welcome-back card's gift line (online/onlineLinks.ts; nothing in a solo build or without gifts). */
+async function giftAwayExtra(): Promise<WelcomeExtra[]> {
+  const links = onlineLinks();
+  const text = links ? giftAwayLine((await links.giftsWaiting()) ?? 0) : null;
+  return links && text ? [{ text, open: () => links.openGifts() }] : [];
+}
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
 import { setupTryNext3d } from './tryNext3d.ts';
@@ -123,7 +132,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       return start === null ? null : api.now() - start;
     },
   });
-  const welcome = setupWelcomeBack3d({ gate: letter.gate, api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
+  const welcome = setupWelcomeBack3d({ gate: letter.gate, extra: giftAwayExtra, api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(import.meta.env as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu });
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.

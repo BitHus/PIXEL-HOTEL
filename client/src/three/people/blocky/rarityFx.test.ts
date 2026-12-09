@@ -166,3 +166,39 @@ describe('EI-A1 rarity ladder (clothes)', () => {
     console.info(`[EI-A1 tris] ${rows.join(' | ')}`);
   });
 });
+
+// EI-A2: the 14 EI-R2 pieces (back / hand / face / shoes + poncho, bell skirt, scarf, ruff, pointed hat) follow the same ladder.
+const A2: [string, keyof Look][] = [
+  ['bedroll_pack', 'back'], ['short_cape', 'back'], ['moth_wings', 'back'], ['tankard', 'hand'], ['hand_lantern', 'hand'], ['orb_staff', 'hand'],
+  ['spectacles', 'face'], ['clogs', 'shoesStyle'], ['pointed_shoes', 'shoesStyle'], ['poncho', 'top'], ['bell_skirt', 'bottoms'], ['long_scarf', 'outer'],
+  ['ruff', 'outer'], ['pointed_hat', 'hat'],
+];
+describe('EI-A2 new slot pieces on the rarity ladder', () => {
+  const on = (id: string, field: keyof Look): Look => ({ ...plain(), [field]: id });
+  it('each carries its rank effect and no other', () => {
+    for (const [id, field] of A2) {
+      const pcs = built(on(id, field)).pieces;
+      const n = (k: string): number => pcs.filter((p) => p.kind === k).length;
+      const fx = pieceRarity(id);
+      expect(n('sheen') > 0, `${id} sheen`).toBe(fx === 'sheen');
+      if (fx === 'twinkle') expect(n('spark'), id).toBeGreaterThanOrEqual(2);
+      if (fx === 'twinkle') expect(n('spark'), id).toBeLessThanOrEqual(4);
+      if (fx !== 'twinkle' && fx !== 'radiant') expect(n('spark'), id).toBe(0);
+      expect(n('ember') > 0, `${id} embers`).toBe(fx === 'radiant');
+      expect(n('ember'), id).toBeLessThanOrEqual(EMBER_MAX);
+      if (fx === 'radiant') expect(n('glow'), id).toBeGreaterThanOrEqual(10);
+    }
+  });
+  it('OUTLINE RULE: rare 0.1, ultra rare 0.2, legendary a third of the shape; every piece changes the outline a little', () => {
+    const got = A2.map(([id, field]) => [id, best(on(id, field))] as const);
+    console.info(`[EI-A2 outline] ${got.map(([id, o]) => `${id} far ${o.far.toFixed(2)} area ${(o.area * 100).toFixed(0)}%`).join(' | ')}`);
+    for (const [id, o] of got) {
+      const fx = pieceRarity(id);
+      if (fx === 'sheen') expect(o.far, id).toBeGreaterThanOrEqual(OUTLINE_RULE.rare);
+      if (fx === 'twinkle') expect(o.far, id).toBeGreaterThanOrEqual(OUTLINE_RULE.ultra);
+      if (fx === 'radiant') expect(o.area, id).toBeGreaterThanOrEqual(OUTLINE_RULE.legendaryArea);
+      // commons too: readable on a phone means the black shape changes somewhere (a face piece lies inside the head)
+      if (id !== 'spectacles') expect(o.far, id).toBeGreaterThan(0.03);
+    }
+  });
+});

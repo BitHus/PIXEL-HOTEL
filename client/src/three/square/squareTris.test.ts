@@ -81,7 +81,7 @@ interface Built {
 }
 
 describe('castle square triangle budget', () => {
-  const build = async (force: string | null): Promise<Built> => {
+  const build = async (force: string | null, hour?: number): Promise<Built> => {
     const base = applyChange({ ...createNewPlayer(undefined, 0), playerCreated: true }, { reason: 'debug', gems: 500 }, 0)!;
     const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(base, 0) }), () => 1000, () => 0.5).api;
     const festival = squareFestivalAt(Date.UTC(2026, 6, 15), force);
@@ -90,7 +90,8 @@ describe('castle square triangle budget', () => {
     const world = buildSquareWorld(squareRoom());
     parent.add(world.group);
     const stalls = buildStalls(parent, { ...(await api.getSquare()), festival });
-    const life = buildSquareLife(parent, squareScene(), 1, null, {});
+    // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).
+    const life = buildSquareLife(parent, squareScene(), 1, null, hour === undefined ? {} : { hour: () => hour });
     setSquareFestival(null);
     parent.updateMatrixWorld(true);
     return {
@@ -181,6 +182,18 @@ describe('castle square triangle budget', () => {
     expect(w.winterPhone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
   }, 120_000);
 
+  it('SQ9: the other hours of the plaza table (morning crier, evening busker + rim, dusk lamplighter, night guards) stay under the caps', async () => {
+    for (const hour of [8, 17.5, 19.5, 23]) {
+      const b = await build(null, hour);
+      const phone = worst(b, SCREENS.phone);
+      console.info('square tris hour', hour, { whole: b.tris, calls: b.calls, phone });
+      expect(b.tris).toBeLessThan(WHOLE_CAPS.plain);
+      expect(b.calls).toBeLessThanOrEqual(CALLS_CAP);
+      expect(phone.tris).toBeLessThan(SQ3_PHONE_ROOM);
+      expect(phone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
+    }
+  }, 240_000);
+
   it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
@@ -253,6 +266,8 @@ const PHONE_CALLS_CAP = 63;
 /** SQ3: the phone's worst plain window after the budget room (36.4k measured): the target was 38k or less. */
 // SQ4 CASTLE FRONT (7 Dec, same tree, before -> after): whole 82,055 -> 81,350, phone worst 36,743 -> 36,587, calls 105 -> 105 (the gatehouse,
 // keep and guest wing cost 1.27k; the old box keep, hotel door, wall banners, bunting and the Baker's house it replaced paid for it).
+// SQ9 PLAZA LIFE BY THE HOUR (9 Dec, same tree, before -> after at the busiest hour, midday): whole 82,746 -> 84,622, phone worst 37,727 ->
+// 37,228, most calls of any phone window 58 -> 59; the hour table keeps the dolls about as many as before (guards hold no sword by day).
 const SQ3_PHONE_ROOM = 38_000;
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

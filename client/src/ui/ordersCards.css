@@ -1,0 +1,543 @@
+/* ORDERS UI 9 DEC (owner: "in the tutorial the ui has been really taken care of slowly, but the normal beer icons and ui left under corner with the
+   tavern gameplay after looks boring"). The EVERYDAY orders row (.orders-strip.ev = not the first-minutes learn cards, ordersStrip.ts):
+   - each order is a small plum-wood CARD (same family as the learn cards and the catalog card: 1 px ink ring, lit top edge, 2 px ink drop):
+     the drink or dish big on a dark plate, the patience as a thick ring around it (green / candle / red by mood), the waiting guest's blocky
+     FACE in their own skin and shirt colours (the mouth follows the patience; a sweat drop when they called out), the seat badge, a state mark;
+   - states read by colour AND motion: waiting = calm wood, going = candle dashes + walking dots, pouring = ale rises inside the card,
+     ready = green card that breathes + check (gold star = a perfect pour, it tips), hurry = red card that wiggles now and then;
+   - the tray is a wooden TRAY with TRAY_MAX sockets: mugs drop in, empty sockets show the room left; Put back is a small disc;
+   - a served card pops (gold check, coin sparks) and folds away; a guest who left fades grey; new cards grow in. Nothing jumps: cards
+     fold their width, the tray always shows while orders do, Grab all / Serve all float above the row.
+   Sizes match ordersStripLogic.ts (CARD_PITCH 56 = card 50 + gap 6, TRAY_BLOCK_W 180, MORE_BADGE_W 30). Touch: every card 50 x 64
+   (plus the 6 px gap), mugs 44 x 44, Put back 44 hit. prefers-reduced-motion: no motion at all (ordersStrip.ts also skips the leave and land steps). */
+
+/* The face and the mark exist only in the everyday row; the learn cards stay as they are. */
+.orders-face,
+.orders-mark { display: none; }
+
+/* ---- the row ---- */
+#ui .orders-strip.ev[class] {
+  gap: 0;
+  padding: 0;
+  align-items: flex-end;
+  overflow: visible;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+:root[data-size='phone'] #ui .orders-strip.ev[class][class] {
+  left: var(--edge);
+  right: auto;
+  transform: none;
+  bottom: calc(var(--bottom-clear) + 6px);
+  max-width: calc(100vw - 2 * var(--edge));
+  overflow: visible;
+  justify-content: flex-start;
+}
+#ui .orders-strip.ev .orders-chips { display: flex; align-items: flex-end; gap: 0; overflow: visible; }
+
+/* ---- the card ---- */
+#ui .orders-strip.ev .orders-chip {
+  --ring: #63c74d;
+  position: relative;
+  display: block;
+  flex: none;
+  width: 50px;
+  height: 64px;
+  margin: 0 6px 0 0;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, #4d3541 0%, #3b2a33 46%, #2a1f2b 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 228, 190, 0.28), 0 0 0 1px #181425, 0 2px 0 #181425;
+  opacity: 1;
+  filter: none;
+  animation: none;
+  overflow: visible;
+  transform-origin: 50% 100%;
+  transition: transform 0.12s ease-out;
+  -webkit-tap-highlight-color: transparent;
+}
+#ui .orders-strip.ev .orders-chip:active { transform: translateY(1px) scale(0.97); }
+#ui .orders-strip.ev .orders-chip[data-mood='meh'] { --ring: #feae34; }
+#ui .orders-strip.ev .orders-chip[data-mood='cross'] { --ring: #e43b44; }
+/* The patience ring: thick, around the plate, empties clockwise. */
+#ui .orders-strip.ev .orders-chip::before {
+  content: '';
+  position: absolute;
+  inset: auto;
+  left: 4px;
+  top: 3px;
+  width: 42px;
+  height: 42px;
+  border: 0;
+  border-radius: 50%;
+  background: conic-gradient(var(--ring) calc(var(--p, 100) * 1%), rgba(24, 20, 37, 0.9) 0);
+  box-shadow: 0 0 0 1px #181425;
+  opacity: 1;
+}
+/* The plate the drink stands on: a dark well with a soft light from the top left. */
+#ui .orders-strip.ev .orders-chip::after {
+  content: '';
+  position: absolute;
+  inset: auto;
+  left: 8px;
+  top: 7px;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 38% 30%, #4a5580 0%, #2c3252 48%, #181425 100%);
+  box-shadow: inset 0 0 0 1px rgba(24, 20, 37, 0.9);
+}
+#ui .orders-strip.ev .orders-chip > img {
+  position: absolute;
+  left: 9px;
+  top: 7px;
+  z-index: 1;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 2px 0 rgba(24, 20, 37, 0.55));
+  transform-origin: 50% 80%;
+}
+#ui .orders-strip.ev .orders-patience,
+#ui .orders-strip.ev .orders-verb { display: none; }
+
+/* POLISH 9 DEC (manager: crowded edges): face and seat live in a FOOTER row inside the card, under the ring; nothing pokes out
+   sideways, so a card never touches its neighbour and the ring stays whole. The seat (stool = bar, table = table) lower right. */
+#ui .orders-strip.ev .orders-chip[data-where] .orders-where {
+  z-index: 2;
+  top: 47px;
+  left: auto;
+  right: 6px;
+  bottom: auto;
+  width: 16px;
+  min-width: 16px;
+  height: 16px;
+  background-color: transparent;
+  background-size: 16px 16px;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  filter: drop-shadow(0 1px 0 #181425);
+}
+
+/* The guest's face, lower left: a blocky rounded head in their skin colour over a band of their shirt colour. */
+#ui .orders-strip.ev .orders-face {
+  display: block;
+  position: absolute;
+  z-index: 2;
+  left: 6px;
+  top: 47px;
+  bottom: auto;
+  width: 18px;
+  height: 12px;
+  border-radius: 5px;
+  background: var(--skin, #e4a672);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    inset 0 -2px 0 rgba(24, 20, 37, 0.2),
+    0 0 0 1px #181425,
+    0 3px 0 0 var(--shirt, #5a6988),
+    0 3px 0 1px #181425;
+  pointer-events: none;
+}
+#ui .orders-strip.ev .orders-face-eyes {
+  position: absolute;
+  left: 4px;
+  top: 4px;
+  width: 3px;
+  height: 3px;
+  border-radius: 1px;
+  background: #181425;
+  box-shadow: 7px 0 0 #181425;
+}
+#ui .orders-strip.ev .orders-face-mouth {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  width: 6px;
+  height: 2px;
+  box-sizing: content-box;
+  border-bottom: 2px solid #181425;
+  border-radius: 0 0 4px 4px;
+}
+#ui .orders-strip.ev .orders-chip[data-mood='meh'] .orders-face-mouth { top: 8px; height: 0; border-radius: 0; }
+#ui .orders-strip.ev .orders-chip[data-mood='cross'] .orders-face-mouth {
+  top: 8px;
+  border-bottom: 0;
+  border-top: 2px solid #181425;
+  border-radius: 4px 4px 0 0;
+}
+#ui .orders-strip.ev .orders-face-drop { display: none; }
+#ui .orders-strip.ev .orders-chip.urgent .orders-face-drop {
+  display: block;
+  position: absolute;
+  right: -6px;
+  top: -2px;
+  width: 5px;
+  height: 7px;
+  border-radius: 50% 50% 50% 50% / 60% 60% 40% 40%;
+  background: #2ce8f5;
+  box-shadow: 0 0 0 1px #124e89;
+  animation: orders-drip 1.4s ease-in infinite;
+}
+
+/* The state mark, upper left (the craving star keeps the upper right). */
+#ui .orders-strip.ev .orders-mark {
+  position: absolute;
+  z-index: 3;
+  left: -4px;
+  top: -4px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #181425, inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  pointer-events: none;
+}
+
+/* ---- states ---- */
+/* Going to the tap: candle dashes round the card and three walking dots. */
+#ui .orders-strip.ev .orders-chip[data-state='queued'] {
+  background:
+    repeating-linear-gradient(135deg, rgba(254, 174, 52, 0.16) 0 6px, transparent 6px 12px),
+    linear-gradient(180deg, #4d3541 0%, #3b2a33 46%, #2a1f2b 100%);
+  box-shadow: inset 0 0 0 2px rgba(254, 174, 52, 0.75), inset 0 1px 0 rgba(255, 228, 190, 0.28), 0 0 0 1px #181425, 0 2px 0 #181425;
+}
+#ui .orders-strip.ev .orders-chip[data-state='queued'] .orders-mark {
+  display: block;
+  background:
+    radial-gradient(circle, #2a160c 0 1.5px, transparent 2px) 3px 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #2a160c 0 1.5px, transparent 2px) 7px 50% / 4px 4px no-repeat,
+    radial-gradient(circle, #2a160c 0 1.5px, transparent 2px) 11px 50% / 4px 4px no-repeat,
+    #feae34;
+  animation: orders-walk 0.9s steps(3) infinite;
+}
+/* Pouring: a candle-lit card, and ale rises in the plate behind the mug (foam line on top), like the glass filling at the tap. */
+#ui .orders-strip.ev .orders-chip[data-state='pouring'] {
+  background: linear-gradient(180deg, #6a4a3a 0%, #4d3541 46%, #2a1f2b 100%);
+  box-shadow: inset 0 0 0 2px #feae34, inset 0 1px 0 rgba(255, 228, 190, 0.28), 0 0 0 1px #181425, 0 2px 0 #181425, 0 0 10px 1px rgba(254, 174, 52, 0.55);
+}
+#ui .orders-strip.ev .orders-chip[data-state='pouring'] .orders-mark {
+  display: block;
+  background: #feae34;
+}
+/* A falling drop of ale (the tap is running). */
+#ui .orders-strip.ev .orders-chip[data-state='pouring'] .orders-mark::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 6px;
+  height: 9px;
+  border-radius: 50% 50% 50% 50% / 35% 35% 65% 65%;
+  background: #fff3c4;
+  box-shadow: 0 0 0 1px #2a160c;
+  animation: orders-drip 0.8s ease-in infinite;
+}
+#ui .orders-strip.ev .orders-chip[data-state='pouring']::after {
+  background:
+    linear-gradient(to top, #be4a2f 0%, #f7a531 42%, #fff3c4 45%, #fff3c4 49%, transparent 50%, transparent 100%) 0 0 / 100% 200% no-repeat,
+    radial-gradient(circle at 38% 30%, #4a5580 0%, #2c3252 48%, #181425 100%);
+  animation: orders-fill 1.3s ease-in infinite;
+}
+/* Ready on the tray: carry it over. A green card that breathes, a check; a perfect pour = a gold star (it tips). */
+#ui .orders-strip.ev .orders-chip[data-state='ready'] {
+  background: linear-gradient(180deg, #b8f08a 0%, #7fd55e 45%, #3e8948 100%);
+  box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.75), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #181425;
+  animation: orders-ready-glow 1.1s ease-in-out infinite alternate;
+}
+#ui .orders-strip.ev .orders-chip[data-state='ready'] > img { animation: orders-ready-hop 1.1s ease-in-out infinite alternate; }
+#ui .orders-strip.ev .orders-chip[data-state='ready'] .orders-mark {
+  display: block;
+  background: #3e8948;
+}
+#ui .orders-strip.ev .orders-chip[data-state='ready'] .orders-mark::before {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 3px;
+  width: 4px;
+  height: 8px;
+  border: solid #f4ffe6;
+  border-width: 0 2px 2px 0;
+  transform: rotate(40deg);
+}
+#ui .orders-strip.ev .orders-chip.perfect[data-state='ready'] .orders-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 0;
+  background: linear-gradient(180deg, #fff3c4 0%, #ffd34a 45%, #f7a531 100%);
+  clip-path: polygon(50% 0, 63% 34%, 100% 38%, 71% 61%, 81% 100%, 50% 79%, 19% 100%, 29% 61%, 0 38%, 37% 34%);
+  box-shadow: none;
+  animation: orders-star 1.6s ease-in-out infinite;
+}
+#ui .orders-strip.ev .orders-chip.perfect[data-state='ready'] .orders-mark::before { display: none; }
+/* Hurry (the guest called out, still not poured): a red card that wiggles now and then, a ! mark. */
+#ui .orders-strip.ev .orders-chip.urgent:not([data-state='ready']) {
+  background: linear-gradient(180deg, #7a2a36 0%, #5a1f2b 50%, #3b1622 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 190, 190, 0.3), inset 0 0 0 2px rgba(228, 59, 68, 0.85), 0 0 0 1px #181425, 0 2px 0 #181425, 0 0 10px 1px rgba(228, 59, 68, 0.5);
+  animation: orders-hurry 1.6s ease-in-out infinite;
+}
+#ui .orders-strip.ev .orders-chip.urgent:not([data-state='ready']) .orders-mark {
+  display: block;
+  background: #e43b44;
+}
+#ui .orders-strip.ev .orders-chip.urgent:not([data-state='ready']) .orders-mark::before {
+  content: '!';
+  position: absolute;
+  inset: 0;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 18px;
+  text-align: center;
+  color: #fff6e0;
+}
+#ui .orders-strip.ev .orders-chip.urgent:not([data-state='ready'])::before { animation: orders-ring-throb 0.8s ease-in-out infinite alternate; }
+/* A riddle (riddle3d.ts puts a '?' over the plate): the '?' in cream on the dark plate. */
+#ui .orders-strip.ev .orders-chip[data-riddle] .riddle-q {
+  z-index: 1;
+  top: 10px !important;
+  font-family: var(--font), sans-serif;
+  color: #ffd34a;
+  text-shadow: 0 2px 0 #181425;
+  width: 50px;
+}
+
+/* ---- arriving and leaving (nothing jumps: the width folds) ---- */
+#ui .orders-strip.ev .orders-chip.arriving { animation: orders-card-in 0.42s cubic-bezier(0.2, 0.9, 0.3, 1.25) both; }
+#ui .orders-strip.ev .orders-chip.leaving { pointer-events: none; overflow: visible; }
+#ui .orders-strip.ev .orders-chip.leaving.gone { animation: orders-card-gone 0.5s ease-in both; }
+#ui .orders-strip.ev .orders-chip.leaving.served { animation: orders-card-served 0.9s ease-out both; }
+#ui .orders-strip.ev .orders-chip.leaving.served > img { animation: orders-served-icon 0.9s ease-out both; }
+/* The served burst: the patience ring becomes a ring of gold coin sparks, the mark a big gold check. */
+#ui .orders-strip.ev .orders-chip.leaving.served::before {
+  background: none;
+  box-shadow:
+    0 -26px 0 -19px #ffd34a, 18px -18px 0 -19px #fff3c4, 26px 0 0 -19px #feae34, 18px 18px 0 -19px #ffd34a,
+    -18px 18px 0 -19px #feae34, -26px 0 0 -19px #fff3c4, -18px -18px 0 -19px #ffd34a, 0 26px 0 -19px #fff3c4;
+  animation: orders-sparks 0.7s ease-out both;
+}
+#ui .orders-strip.ev .orders-chip.leaving.served .orders-mark {
+  display: block;
+  left: 13px;
+  top: 12px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  clip-path: none;
+  background: #63c74d;
+  box-shadow: 0 0 0 2px #f4ffe6, 0 0 0 3px #181425;
+  animation: orders-check-pop 0.9s ease-out both;
+}
+#ui .orders-strip.ev .orders-chip.leaving.served .orders-mark::before {
+  content: '';
+  display: block;
+  position: absolute;
+  left: 8px;
+  top: 3px;
+  width: 6px;
+  height: 12px;
+  border: solid #f4ffe6;
+  border-width: 0 3px 3px 0;
+  transform: rotate(40deg);
+}
+#ui .orders-strip.ev .orders-chip.leaving.served.perfect .orders-mark { background: #f7a531; }
+#ui .orders-strip.ev .orders-chip.leaving .orders-where,
+#ui .orders-strip.ev .orders-chip.leaving .orders-face-drop { display: none; }
+
+/* ---- the +N badge: a small stack of cards ---- */
+#ui .orders-strip.ev .orders-more:not([hidden]) {
+  flex: none;
+  align-self: flex-end;
+  width: 24px;
+  height: 52px;
+  margin: 0 6px 4px 0;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #4d3541 0%, #2a1f2b 100%);
+  box-shadow: 0 0 0 1px #181425, 3px -3px 0 -1px #3b2a33, 3px -3px 0 0 #181425;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  font-weight: 400;
+  color: #ead4aa;
+  writing-mode: horizontal-tb;
+}
+
+/* ---- the tray ---- */
+#ui .orders-strip.ev .orders-tray {
+  position: relative;
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  height: 54px;
+  margin: 0 0 3px 0;
+  padding: 0 4px 0 6px;
+  border: 0;
+  border-radius: 22px;
+  background:
+    linear-gradient(180deg, rgba(255, 226, 180, 0.18) 0 2px, transparent 2px),
+    repeating-linear-gradient(90deg, rgba(24, 20, 37, 0) 0 22px, rgba(24, 20, 37, 0.1) 22px 23px),
+    linear-gradient(180deg, #c27a56 0%, #a0603f 50%, #7e4636 100%);
+  box-shadow: inset 0 0 0 3px #733e39, inset 0 4px 0 rgba(255, 220, 180, 0.32), inset 0 -4px 0 rgba(24, 20, 37, 0.35), 0 0 0 1px #181425, 0 3px 0 #181425;
+}
+#ui .orders-strip.ev .orders-tray[hidden] { display: none; }
+/* An empty tray waits quietly (its sockets say how many mugs fit). */
+#ui .orders-strip.ev .orders-tray.empty { opacity: 0.72; }
+#ui .orders-strip.ev .orders-tray-icons {
+  display: flex;
+  align-items: flex-end;
+  gap: 0;
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+#ui .orders-strip.ev .orders-tray-icons img.orders-mug,
+#ui .orders-strip.ev .orders-socket {
+  box-sizing: border-box;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 8px 7px 6px;
+  flex: none;
+}
+#ui .orders-strip.ev .orders-tray-icons img.orders-mug {
+  border-radius: 10px;
+  image-rendering: pixelated;
+  filter: drop-shadow(0 3px 0 rgba(24, 20, 37, 0.45));
+  transform-origin: 50% 90%;
+}
+#ui .orders-strip.ev .orders-tray-icons img.orders-mug:active { transform: scale(0.92); }
+#ui .orders-strip.ev .orders-tray-icons img.orders-mug.perfect {
+  background: radial-gradient(circle at 50% 58%, rgba(255, 211, 74, 0.75) 0 9px, rgba(255, 211, 74, 0) 15px);
+  filter: drop-shadow(0 3px 0 rgba(24, 20, 37, 0.45)) drop-shadow(0 0 2px #fff3c4);
+}
+#ui .orders-strip.ev .orders-tray-icons img.orders-mug.landed { animation: orders-mug-land 0.42s cubic-bezier(0.3, 0.7, 0.4, 1.3) both; }
+/* An empty socket: a ring stain on the wood (room for one more). */
+#ui .orders-strip.ev .orders-socket { position: relative; display: block; pointer-events: none; }
+#ui .orders-strip.ev .orders-socket::before {
+  content: '';
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 10px;
+  height: 9px;
+  border-radius: 50%;
+  background: rgba(58, 30, 26, 0.45);
+  box-shadow: inset 0 0 0 2px rgba(255, 220, 180, 0.22);
+}
+/* Put back: a small disc with a cream turn-back arrow (the words stay for screen readers). */
+#ui .orders-strip.ev .orders-putback {
+  position: relative;
+  flex: none;
+  width: 30px;
+  min-width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0 0 0 4px;
+  padding: 0;
+  font-size: 0;
+  color: transparent;
+  border: 0;
+  border-radius: 50%;
+  background:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M6 3 2 7l4 4' fill='none' stroke='%23ead4aa' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='M2.6 7H10a4 4 0 0 1 0 8H7' fill='none' stroke='%23ead4aa' stroke-width='2.2' stroke-linecap='round'/%3E%3C/svg%3E") center / 16px 16px no-repeat,
+    linear-gradient(180deg, #4d3541 0%, #2a1f2b 100%);
+  box-shadow: 0 0 0 1px #181425, inset 0 1px 0 rgba(255, 228, 190, 0.3), 0 2px 0 #181425;
+}
+#ui .orders-strip.ev .orders-putback[hidden] { display: none; }
+#ui .orders-strip.ev .orders-putback::after { content: ''; position: absolute; inset: -7px; }
+#ui .orders-strip.ev .orders-putback:active { transform: scale(0.94); }
+
+/* ---- Grab all / Serve all float above the row (no width, no jump) ---- */
+#ui .orders-strip.ev .orders-bulk:not([hidden]) {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  min-height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 17px;
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  color: #2a160c;
+  background: linear-gradient(180deg, #ffd37a 0%, #feae34 100%);
+  box-shadow: inset 0 2px 0 rgba(255, 246, 224, 0.8), inset 0 0 0 2px #c47a1c, 0 0 0 1px #181425, 0 2px 0 #5b3216;
+  animation: orders-card-pop 0.3s ease-out both;
+}
+#ui .orders-strip.ev .orders-bulk.grab-all { left: 0; }
+#ui .orders-strip.ev .orders-bulk.serve-all { right: 0; --ring: #3e8948; background: linear-gradient(180deg, #b8f08a 0%, #63c74d 100%); box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.8), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #1f4a2a; }
+#ui .orders-strip.ev .orders-bulk::after { inset: -5px -2px; }
+
+/* ---- motion ---- */
+@keyframes orders-card-in {
+  0% { width: 0; margin-right: 0; opacity: 0; transform: translateY(18px) scale(0.4); }
+  55% { width: 50px; margin-right: 6px; opacity: 1; transform: translateY(-5px) scale(1.08); }
+  100% { width: 50px; margin-right: 6px; opacity: 1; transform: none; }
+}
+@keyframes orders-card-gone {
+  0% { width: 50px; margin-right: 6px; opacity: 1; transform: none; filter: none; }
+  55% { width: 50px; margin-right: 6px; opacity: 0.35; transform: translateY(8px) scale(0.88); filter: grayscale(1) brightness(0.8); }
+  100% { width: 0; margin-right: 0; opacity: 0; transform: translateY(12px) scale(0.6); filter: grayscale(1); }
+}
+@keyframes orders-card-served {
+  0% { width: 50px; margin-right: 6px; transform: none; filter: brightness(1); }
+  14% { transform: translateY(-3px) scale(1.14); filter: brightness(1.45); }
+  40% { width: 50px; margin-right: 6px; transform: translateY(-6px) scale(1.06); opacity: 1; filter: brightness(1.1); }
+  72% { width: 50px; margin-right: 6px; opacity: 0; transform: translateY(-16px) scale(0.85); }
+  100% { width: 0; margin-right: 0; opacity: 0; transform: translateY(-16px) scale(0.6); }
+}
+@keyframes orders-served-icon {
+  0% { transform: none; opacity: 1; }
+  30% { transform: translateY(-10px) scale(1.25); opacity: 1; }
+  60% { transform: translateY(-18px) scale(0.9); opacity: 0; }
+  100% { opacity: 0; }
+}
+@keyframes orders-sparks {
+  0% { transform: scale(0.35); opacity: 1; }
+  70% { opacity: 1; }
+  100% { transform: scale(1.35); opacity: 0; }
+}
+@keyframes orders-check-pop {
+  0% { transform: scale(0); }
+  25% { transform: scale(1.3); }
+  40% { transform: scale(1); }
+  100% { transform: scale(1); }
+}
+@keyframes orders-card-pop { from { opacity: 0; transform: translateY(6px) scale(0.8); } to { opacity: 1; transform: none; } }
+@keyframes orders-fill { 0% { background-position: 0 0%, 0 0; } 85% { background-position: 0 96%, 0 0; } 100% { background-position: 0 96%, 0 0; } }
+@keyframes orders-walk { 0% { background-position: 3px 60%, 7px 50%, 11px 50%, 0 0; } 33% { background-position: 3px 50%, 7px 60%, 11px 50%, 0 0; } 66% { background-position: 3px 50%, 7px 50%, 11px 60%, 0 0; } 100% { background-position: 3px 50%, 7px 50%, 11px 50%, 0 0; } }
+@keyframes orders-ready-glow {
+  from { box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.75), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #181425; }
+  to { box-shadow: inset 0 2px 0 rgba(246, 255, 224, 0.75), inset 0 0 0 2px #3e8948, 0 0 0 1px #181425, 0 2px 0 #181425, 0 0 12px 3px rgba(150, 240, 120, 0.75); }
+}
+@keyframes orders-ready-hop { from { transform: none; } to { transform: translateY(-3px) scale(1.06); } }
+@keyframes orders-star { 0%, 100% { transform: rotate(0) scale(1); } 50% { transform: rotate(14deg) scale(1.15); } }
+@keyframes orders-hurry {
+  0%, 62%, 100% { transform: none; }
+  68% { transform: rotate(-5deg); }
+  76% { transform: rotate(4deg); }
+  84% { transform: rotate(-3deg); }
+  92% { transform: rotate(1deg); }
+}
+@keyframes orders-ring-throb { from { box-shadow: 0 0 0 1px #181425; } to { box-shadow: 0 0 0 1px #181425, 0 0 8px 2px rgba(228, 59, 68, 0.9); } }
+@keyframes orders-drip { 0% { transform: translateY(0); opacity: 1; } 70% { transform: translateY(5px); opacity: 1; } 100% { transform: translateY(7px); opacity: 0; } }
+@keyframes orders-mug-land { 0% { transform: translateY(-22px) scale(0.7); opacity: 0; } 60% { transform: translateY(2px) scale(1.08, 0.92); opacity: 1; } 100% { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .orders-strip.ev .orders-chip,
+  #ui .orders-strip.ev .orders-chip > img,
+  #ui .orders-strip.ev .orders-chip::before,
+  #ui .orders-strip.ev .orders-chip::after,
+  #ui .orders-strip.ev .orders-mark,
+  #ui .orders-strip.ev .orders-mark::before,
+  #ui .orders-strip.ev .orders-face-drop,
+  #ui .orders-strip.ev .orders-tray-icons img.orders-mug,
+  #ui .orders-strip.ev .orders-bulk { animation: none !important; transition: none !important; }
+  /* Pouring without motion: the plate shows a half-full glass of ale. */
+  #ui .orders-strip.ev .orders-chip[data-state='pouring']::after { background-position: 0 70%, 0 0; }
+}

@@ -5,7 +5,7 @@
   "squareTravel": {
     "tavern": {"text":"Walk to your tavern's lit door","hint":"Walk up the street past the fountain, then follow the arrow to the lit door under the hanging sign by the castle wall and step in: your first guest is waiting. Lost? Tap Worlds, then the Your tavern pin."},
     "realm": {"text":"Open Worlds and travel to your land","hint":"Tap the Worlds button, then the Your land pin."},
-    "lakeside": {"text":"Open Worlds and travel to the lake","hint":"Tap the Worlds button, then the Lake and woods pin."}
+    "lakeside": {"text":"Walk to the town park","hint":"Walk out of the castle square by the west road, or tap Worlds, then the Town park pin."}
   },
   "_landDoor": "W8 YOUR LAND, one-world mode only (the land has no Worlds pin there): the card line + hint of a land step while the player is indoors. text at most 8 words.",
   "landDoor": {"text":"Go out the door to your land","hint":"Walk through your tavern's door: your land lies right outside."},
@@ -32,7 +32,7 @@
     {"id":"fishing","movedTo":"lake","text":"Catch a fish at the lakeside","target":{"kind":"cell","where":"water_edge"},"force":false,"skippable":false,"percent":64,"gift":5,"hint":"Open Worlds, go to the lakeside and tap the water.","needs":["harvest_clay"],"event":"fish_caught"},
     {"id":"home","available":false,"text":"Build a home with a bed","target":{"kind":"plot","plot":"home"},"force":false,"skippable":false,"percent":68,"gift":5,"hint":"Build a door and four walls, then put a bed inside.","needs":["splice_planks"],"event":"home_built"},
     {"id":"spend_gems","movedTo":"square","text":"Spend coins on a pack or piece","target":{"kind":"hudButton","button":"gems"},"force":false,"skippable":false,"percent":72,"gift":null,"hint":"Tap your coins at the top to open the catalog.","needs":["pour"],"event":"gems_spent"},
-    {"id":"decorate","text":"Hang a piece on the tavern wall","target":{"kind":"building","building":"tavern","object":"back_wall"},"force":false,"skippable":false,"percent":75,"gift":null,"hint":"Pick a wall piece and hang it on the back wall.","needs":["enter_tavern"],"event":"wall_piece_hung"},
+    {"id":"decorate","text":"Hang a piece on the tavern wall","target":{"kind":"building","building":"tavern","object":"back_wall"},"force":false,"skippable":false,"percent":75,"gift":null,"hint":"Catalog, Furniture, On the wall: buy a piece, then tap the back wall to hang it.","needs":["enter_tavern"],"event":"wall_piece_hung"},
     {"id":"square","text":"Walk out to the castle square","target":{"kind":"hudButton","button":"worlds"},"force":false,"skippable":false,"percent":78,"gift":null,"hint":"Step out through your tavern door (or tap Worlds, then Castle Square). Stalls sell seeds and pieces, and other players walk there.","needs":["pour"],"event":"square_visited"},
     {"id":"cellar","movedTo":"cellar","text":"Dig the cellar under the tavern","target":{"kind":"hudButton","button":"menu"},"force":false,"skippable":false,"percent":80,"gift":5,"hint":"At level 2: Menu, Room, build the cellar (300 coins).","needs":["enter_tavern"],"event":"cellar_built"},
     {"id":"mine_shaft","movedTo":"mine","text":"Enter the mine from Worlds","target":{"kind":"hudButton","button":"worlds"},"force":false,"skippable":false,"percent":85,"gift":5,"hint":"Reach level 3, then open Worlds and pick the mine.","needs":["enter_tavern"],"event":"mine_found"},

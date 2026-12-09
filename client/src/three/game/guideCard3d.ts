@@ -93,6 +93,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let square: SquareTravelLine | null = null;
   /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
   let override: string | null = null;
+  /** LS3 round 3: the folded pill's short label for the override (the pill showed the step's own "Pour ale"). */
+  let overrideShort: string | null = null;
   /** The auto-unfolded card folds (timer ran out or the player acted); a card the player opened stays. */
   const autoFold = (): void => {
     window.clearTimeout(foldTimer);
@@ -243,7 +245,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
     // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
     const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
-    short.textContent = !square && tavernStep && awayFromTavern() ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
+    short.textContent = override !== null && !square && overrideShort !== null ? overrideShort : !square && tavernStep && awayFromTavern() ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('g2-ready', !dot.hidden);
@@ -302,9 +304,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       if (last) draw();
     },
     /** LS3: a line in place of the step's own (null = the step's line); called every frame, redraws only when it changes. */
-    setOverride(line: string | null): void {
-      if (line === override) return;
+    setOverride(line: string | null, shortLabel: string | null = null): void {
+      if (line === override && shortLabel === overrideShort) return;
       override = line;
+      overrideShort = shortLabel;
       if (last) draw();
     },
     /** UI PASS 1 Dec: a panel opened: the unfolded card (hint, next steps, Skip) folds so it never covers the panel's title and tabs. */

@@ -34,6 +34,19 @@ export function peekStep(s: PeekState, key: string | null, now: number, busy: bo
   return { state: cur.since === since ? cur : { ...cur, since }, allow: true };
 }
 
+/** The longest frame step (ms) one peek nudge eases over. */
+export const PEEK_EASE_MAX_MS = 100;
+
+/**
+ * R3-5 (cold reader round 3, 9 Dec): the share (0..1) of the gap one frame of `dtMs` eases, at `rate` per second. dtMs is clamped to
+ * 0..PEEK_EASE_MAX_MS: the first frame's rAF time can be EARLIER than the performance.now() the last time was set from, and a negative
+ * step gave k = 1 - e^4 = -54, a nudge of hundreds of px the wrong way (a new player's avatar off screen left).
+ */
+export function peekEase(dtMs: number, rate: number): number {
+  const dt = Math.min(PEEK_EASE_MAX_MS, Math.max(0, Number.isFinite(dtMs) ? dtMs : 0));
+  return 1 - Math.exp((-dt / 1000) * rate);
+}
+
 // PEEK FRAME (TESTER 4 DEC DAY #1: the tavern-door mark sat half clipped on the right screen edge, under the HUD column, and the avatar
 // was out of view). The peek now frames the target INSIDE a safe rect: below the top bar and the guide card (plus room for the arrow),
 // above the bottom lane, PEEK_HUD_GAP px left of the right HUD column; and when the avatar and the target fit in that rect together it
@@ -101,4 +114,25 @@ export function peekShift(target: { x: number; y: number }, avatar: { x: number;
     if (keepAvatar) return { dx: 0, dy: 0 };
   }
   return { dx: axisShift(target.x, target.x, x0, x1), dy: axisShift(target.y, target.y, y0, y1) };
+}
+
+// R2-2 (cold reader round 2, 8 Dec): at 360x780 after the first serve the brew step's barrel stayed off screen (x 387 of 360): the
+// avatar and the barrel did not fit in the safe rect together, so the keepAvatar peek did not move at all. A tavern station target
+// may now ZOOM OUT a little (once per target) so both fit, never below PEEK_ZOOM_MIN of the zoom it had. Pure numbers (CSS px).
+
+/** The least zoom factor a peek may use (0.6 = the view shows at most 1 / 0.6 = 1.67x more). */
+export const PEEK_ZOOM_MIN = 0.6;
+/** Share of the safe rect the zoomed pair may fill (a little air round both). */
+export const PEEK_ZOOM_FILL = 0.92;
+
+/**
+ * The zoom factor (PEEK_ZOOM_MIN..1) that lets the target and the avatar (with PEEK_AVATAR_PAD) fit in `r` together: 1 = they fit
+ * already, or they would not fit even at PEEK_ZOOM_MIN (then the edge arrow points the way, as before).
+ */
+export function peekZoom(target: { x: number; y: number }, avatar: { x: number; y: number }, r: PeekRect): number {
+  const spanX = Math.abs(target.x - avatar.x) + PEEK_AVATAR_PAD;
+  const spanY = Math.abs(target.y - avatar.y) + PEEK_AVATAR_PAD;
+  if (spanX <= r.w && spanY <= r.h) return 1;
+  const f = Math.min(r.w / spanX, r.h / spanY) * PEEK_ZOOM_FILL;
+  return f >= PEEK_ZOOM_MIN ? f : 1;
 }

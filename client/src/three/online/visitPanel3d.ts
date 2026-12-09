@@ -6,6 +6,7 @@ import type { GameAPI } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
 import type { Visit3d } from './visit3d.ts';
+import './onlineCards3d.css';
 
 export interface VisitPanelDeps {
   ui: HTMLElement;
@@ -20,6 +21,8 @@ export interface VisitPanelDeps {
   status?: () => string;
   /** ON-NAME: the own public name (null = none yet) and the card to choose it; absent = no name row. */
   name?: { get(): Promise<string | null>; choose(): void };
+  /** JOB 6: opens the open doors list; false = not usable now (the button then hides). Absent = no button. */
+  openDoors?: () => boolean;
 }
 
 /** The toast of a door change that failed. */
@@ -28,6 +31,19 @@ export function doorErrorText(error: string): string {
   if (error === 'network') return 'No connection to the server';
   if (error === 'unauthorized') return 'Sign in first (Menu, Account)';
   return 'The door cannot be changed now';
+}
+
+/** JOB 6: the door's state after the 'Your door:' buttons. */
+export function doorNowText(visibility: string): string {
+  if (visibility === 'listed') return '(open, on the list)';
+  return visibility === 'open' ? '(open, name only)' : '(closed now)';
+}
+
+/** JOB 6: the toast after a door change. */
+export function doorToastText(visibility: 'listed' | 'open' | 'closed'): string {
+  if (visibility === 'listed') return 'Your door is open and on the Open doors list while you are online';
+  if (visibility === 'open') return 'Your door is open: players who know your public name can visit';
+  return 'Your door is closed: visitors leave within a few seconds';
 }
 
 export interface VisitPanel3d {
@@ -41,28 +57,35 @@ export interface VisitPanel3d {
 export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   const el = document.createElement('div');
   el.className = 'ui-panel online-visit';
-  el.style.cssText = 'position:absolute;left:50%;top:64px;transform:translateX(-50%);z-index:40;padding:12px;display:none;flex-direction:column;gap:8px;min-width:260px;max-width:92vw;';
+  // Place, width and look: onlineCards3d.css (under the top bar; below the guide card while it shows).
+  el.style.display = 'none';
+  el.setAttribute('role', 'dialog');
+  el.setAttribute('aria-label', 'Online');
   el.innerHTML = `
-    <div class="online-visit-head" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <strong>Online</strong>
-      <button type="button" class="online-visit-x" aria-label="Close" style="min-width:44px;min-height:44px">X</button>
+    <div class="online-visit-head">
+      <strong class="online-visit-title">Online</strong>
+      <button type="button" class="btn online-visit-x" aria-label="Close">×</button>
     </div>
-    <p class="online-visit-status" style="margin:0;max-width:340px"></p>
-    <div class="online-people" style="display:flex;flex-direction:column;gap:4px;max-height:40vh;overflow:auto"></div>
-    <div class="online-visit-me" style="display:none;gap:8px;align-items:center">
+    <p class="online-visit-status"></p>
+    <div class="online-people"></div>
+    <div class="online-visit-me" style="display:none">
       <span class="online-visit-me-text"></span>
-      <button type="button" class="online-visit-choose" style="min-height:44px">Choose your public name</button>
+      <button type="button" class="btn online-visit-choose">Choose your public name</button>
     </div>
-    <span class="online-visit-label">Visit a player's room by public name:</span>
-    <form class="online-visit-form" style="display:flex;gap:8px">
-      <input class="online-visit-name" maxlength="16" autocomplete="off" placeholder="Public name" aria-label="Public name" style="flex:1;min-height:44px" />
-      <button type="submit" class="online-visit-go" style="min-height:44px">Visit</button>
-    </form>
-    <button type="button" class="online-visit-leave" style="min-height:44px;display:none">Leave this room</button>
-    <div class="online-visit-door" style="display:flex;gap:8px;align-items:center">
-      <span>Your door:</span>
-      <button type="button" data-door="open" style="min-height:44px">Open</button>
-      <button type="button" data-door="closed" style="min-height:44px">Closed</button>
+    <button type="button" class="btn oc-primary online-visit-doors" style="display:none">Open doors now</button>
+    <div class="online-visit-sec">
+      <span class="online-visit-label">Visit a player's room by public name:</span>
+      <form class="online-visit-form">
+        <input class="online-visit-name" maxlength="16" autocomplete="off" placeholder="Public name" aria-label="Public name" />
+        <button type="submit" class="btn online-visit-go">Visit</button>
+      </form>
+      <button type="button" class="btn online-visit-leave" style="display:none">Leave this room</button>
+    </div>
+    <div class="online-visit-sec online-visit-door" role="group" aria-label="Your door">
+      <span class="online-visit-label">Your door:</span>
+      <button type="button" class="btn online-door-pick" data-door="listed" aria-pressed="false"><span class="online-door-name">Open, on the list</span><span class="online-door-hint">On the Open doors list while you are online</span></button>
+      <button type="button" class="btn online-door-pick" data-door="open" aria-pressed="false"><span class="online-door-name">Open, name only</span><span class="online-door-hint">Only players who know your public name</span></button>
+      <button type="button" class="btn online-door-pick" data-door="closed" aria-pressed="false"><span class="online-door-name">Closed</span><span class="online-door-hint">Nobody can come in</span></button>
       <span class="online-visit-door-now"></span>
     </div>`;
   d.ui.appendChild(el);
@@ -88,12 +111,16 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     const p = await d.api.getPlayer();
     const r = await d.cloud.myRooms();
     const row = r.ok ? r.value.find((x) => x.roomId === p.hotelRoomId) : undefined;
-    doorNow.textContent = !r.ok ? '' : row && row.visibility !== 'closed' ? '(open now)' : '(closed now)';
+    doorNow.textContent = !r.ok ? '' : doorNowText(row?.visibility ?? 'closed');
+    // The chosen door reads as the lit choice (onlineCards3d.css [aria-pressed]).
+    const now = r.ok ? (row?.visibility ?? 'closed') : null;
+    for (const b of el.querySelectorAll<HTMLButtonElement>('[data-door]')) b.setAttribute('aria-pressed', String(b.dataset.door === now));
   }
   const open = (): void => {
     isOpen = true;
     el.style.display = 'flex';
     leaveBtn.style.display = d.visit.key ? '' : 'none';
+    doorsBtn.style.display = d.openDoors ? '' : 'none';
     leaveBtn.textContent = d.visit.key ? `Leave ${d.visit.owner}'s room` : 'Leave this room';
     refresh();
     void showDoor();
@@ -111,6 +138,12 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
     refresh();
   }
   chooseBtn.addEventListener('click', () => d.name?.choose());
+  const doorsBtn = q<HTMLButtonElement>('.online-visit-doors');
+  doorsBtn.addEventListener('click', () => {
+    if (!d.openDoors) return;
+    close();
+    if (!d.openDoors()) d.toast('The open doors list is not open right now');
+  });
 
   q<HTMLButtonElement>('.online-visit-x').addEventListener('click', close);
   q<HTMLFormElement>('.online-visit-form').addEventListener('submit', (e) => {
@@ -128,13 +161,13 @@ export function createVisitPanel3d(d: VisitPanelDeps): VisitPanel3d {
   });
   for (const b of el.querySelectorAll<HTMLButtonElement>('[data-door]')) {
     b.addEventListener('click', () => {
-      const visibility = b.dataset.door === 'open' ? 'open' : 'closed';
+      const visibility = b.dataset.door === 'listed' ? 'listed' : b.dataset.door === 'open' ? 'open' : 'closed';
       void (async () => {
-        if (visibility === 'open' && d.rules && !(await d.rules.ensure())) return;
+        if (visibility !== 'closed' && d.rules && !(await d.rules.ensure())) return;
         const p = await d.api.getPlayer();
         const r = await d.cloud.share({ roomId: p.hotelRoomId, visibility });
         if (!r.ok) return d.toast(doorErrorText(r.error));
-        d.toast(visibility === 'open' ? 'Your door is open: players who know your public name can visit' : 'Your door is closed: visitors leave within a few seconds');
+        d.toast(doorToastText(visibility));
         void showDoor();
       })();
     });

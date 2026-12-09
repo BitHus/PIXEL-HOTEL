@@ -18,6 +18,8 @@ import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
+import { withFrontDoor } from './tavernFrontDoor.ts';
+import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { carnivalOn } from '../../api/carnivalFlag.ts';
 import { setupRoom3d } from './room3d.ts';
 import type { RoomDrops3d } from './roomDrops3d.ts';
@@ -80,7 +82,14 @@ export function setupRooms3d(h: Rooms3dHooks) {
       await roomPanel.refresh();
     },
   });
-  places.register(['shop'], h.tavern);
+  // COLD READER round 3: the tavern's front door steps out onto the castle square (game/tavernFrontDoor.ts).
+  places.register(['shop'], withFrontDoor(h.tavern, {
+    room: () => view.room,
+    me: () => me.pos,
+    walking: () => me.c.walking,
+    active: () => squareEnabled() && !build.build.on && panels.open === null,
+    leave: () => askGoSquare(),
+  }));
   // The cellar: its keg racks first (tap = walk over, then the Cask panel), then seats.
   places.register(['cellar'], h.tavern.casks.cellarPlace(places.seats));
   /** The same room came back changed (a style, painted cells): redraw it in place, no room switch. */

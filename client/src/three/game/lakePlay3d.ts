@@ -29,6 +29,9 @@ import { guideEvent } from './guideEvents3d.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { createParkLife, type ParkLife3d } from '../outdoors/parkLife3d.ts';
+import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
+import { onlineLinks } from '../online/onlineLinks.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -64,6 +67,8 @@ export interface Lake3dHooks {
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
+/** S2 ONLINE: no seats held by others (solo, outside the live park). */
+const NO_SEATS: ReadonlySet<number> = new Set();
 
 /** W6: a cast into the realm pond: the realm scene, its grid, where the avatar stands, the tapped water column and the realm's walk. */
 export interface PondCast {
@@ -119,7 +124,13 @@ export function setupLake3d(h: Lake3dHooks) {
     readAt = performance.now();
   };
   const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
-    let o: THREE.Object3D | null = ray.intersectObjects(trees.map((t) => t.root), true)[0]?.object ?? null;
+    // L2e check 9 Dec: three.js rays also hit HIDDEN meshes: a felled tree's hidden crown stood over the water and ate the cast tap
+    // ('This tree grows back'). Only a hit whose whole chain is visible counts (the stump or sapling still does).
+    const shown = (x: THREE.Object3D | null): boolean => {
+      for (let p = x; p; p = p.parent) if (!p.visible) return false;
+      return true;
+    };
+    let o: THREE.Object3D | null = ray.intersectObjects(trees.map((t) => t.root), true).find((hit) => shown(hit.object))?.object ?? null;
     while (o && o.userData.tree === undefined) o = o.parent;
     if (o) return o.userData.tree as number;
     return ground ? treeAt(ground) : null;
@@ -529,6 +540,43 @@ export function setupLake3d(h: Lake3dHooks) {
   /** L2e: the lakeside room as entered (the gate's cells) and the gate's arming. */
   let parkRoom: Room | null = null;
   let gateArmed = false;
+  /** L2e S2: the park's townsfolk, ducks and benches (park on only), and the bench seat the avatar is on or walking to. */
+  let life: ParkLife3d | null = null;
+  let bench: { seat: ParkSeat; index: number; sat: boolean } | null = null;
+  const seatPx = (s: ParkSeat): Point => ({ x: s.x * U, y: s.z * U });
+  const leaveBench = (): void => {
+    bench = null;
+    life?.claim(null);
+  };
+  /** S2: a tap on a park bench: walk to the cell in front of the seat, step onto it and sit (look only; the API keeps the floor cell). */
+  const tapBench = async (ray: THREE.Raycaster): Promise<boolean> => {
+    const pick = life?.pickBench(ray) ?? null;
+    if (!pick) return false;
+    if (!pick.seat || pick.index === null) {
+      toast('This bench is full.');
+      return true;
+    }
+    if (bench?.sat && bench.index === pick.index) return true;
+    if (casting || session) stopFishing();
+    const seat = pick.seat;
+    const index = pick.index;
+    const stand = { x: seat.stand.x * U, y: seat.stand.z * U };
+    const path = await api.walk(stand);
+    const end = path?.[path.length - 1];
+    if (!path || !end || Math.hypot(end.x - stand.x, end.y - stand.y) > U) {
+      toast('There is no way to that bench.');
+      return true;
+    }
+    bench = { seat, index, sat: false };
+    life?.claim(index);
+    me.follow([...path, seatPx(seat)], () => {
+      if (bench?.index !== index) return;
+      // S2 ONLINE: the seat index goes along, so a live park sends it as a FIXED seat (onlineTile3d seatUidAt).
+      me.sit(Object.assign(seatPx(seat), { index }), seat.yaw, PARK_SEAT_Y);
+      bench.sat = true;
+    }, true);
+    return true;
+  };
 
   const place: Place3d & {
     press(s: Screen, ray: THREE.Raycaster, ground: Point | null): boolean;
@@ -538,6 +586,8 @@ export function setupLake3d(h: Lake3dHooks) {
     waterAt(p: Point | null): boolean;
     /** 3D STICK IN ROOMS: the stick or the keys moved the avatar: a cast or a reel stops (the player walked away). */
     walkedAway(): void;
+    /** S2 ONLINE (e2e, debug): who holds each park bench seat (folk index, -2 me, -3 another player, -1 nobody); null outside the park. */
+    parkSeatOwners(): readonly number[] | null;
     /** W6 POND: the realm's hook (see the header). */
     readonly pond: {
       /** A line is out or on its way from a pond bank. */
@@ -597,8 +647,15 @@ export function setupLake3d(h: Lake3dHooks) {
     get fishing() {
       return session !== null || casting;
     },
+    parkSeatOwners: () => life?.owners() ?? null,
     walkedAway() {
       if (active && (session !== null || casting)) stopFishing();
+      // S2: up from a park bench by the stick or the keys: step back onto the floor cell first (the stick then steers from there).
+      if (bench) {
+        const b = bench;
+        leaveBench();
+        if (b.sat && me.c.seated) me.c.walk([{ ...me.pos }, { x: b.seat.stand.x * U, y: b.seat.stand.z * U }]);
+      }
     },
     waterAt(p) {
       return p !== null && treeAt(p) === null && isWater(p);
@@ -612,6 +669,14 @@ export function setupLake3d(h: Lake3dHooks) {
       stirred = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
+      // L2e S2: the park's life (townsfolk, ducks, sittable benches) while the park is on (the gate hook says so).
+      life?.dispose();
+      life = null;
+      bench = null;
+      if (h.toTown) {
+        life = createParkLife(room, Math.floor(Date.now() / 86_400_000));
+        group.add(life.group);
+      }
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
       arrivedAt = { x: me.pos.x, y: me.pos.y };
@@ -622,6 +687,9 @@ export function setupLake3d(h: Lake3dHooks) {
       stopFishing();
       hold.stop();
       active = false;
+      life?.dispose();
+      life = null;
+      bench = null;
       document.body.classList.remove('in-lake3d');
       tray.show(false);
       show.update(1e9, 0);
@@ -656,6 +724,11 @@ export function setupLake3d(h: Lake3dHooks) {
         if (left !== null) toast(`This tree grows back in ${Math.max(1, Math.ceil(left / 60_000))} min.`);
         return true;
       }
+      // L2e S2: a park bench (it stands outside the walk area, so only its tap box finds it).
+      if (life && life.pickBench(ray)) {
+        void tapBench(ray);
+        return true;
+      }
       if (ground && place.waterAt(ground)) {
         if (casting) stopFishing();
         void tapWater(ground);
@@ -682,6 +755,14 @@ export function setupLake3d(h: Lake3dHooks) {
           gateArmed = false;
           h.toTown();
         } else if (!onGate) gateArmed = true;
+      }
+      // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
+      life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
+      life?.update(dt, t, prefersReducedMotion());
+      if (bench && ((bench.sat && !me.c.seated) || (!bench.sat && !me.c.walking && !me.c.seated))) {
+        // Stood up on the seat itself (a tap on the avatar): step back onto the floor cell in front, never stand inside the bench.
+        if (bench.sat && !me.c.walking) me.c.walk([{ ...me.pos }, { x: bench.seat.stand.x * U, y: bench.seat.stand.z * U }]);
+        leaveBench();
       }
       checkTray(performance.now());
       if (axeUntil > 0 && performance.now() > axeUntil && !session && !casting) {

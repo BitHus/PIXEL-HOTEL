@@ -71,6 +71,7 @@ import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 import { setupOnline3d } from './online/onlineTile3d.ts';
+import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -337,6 +338,7 @@ async function start(): Promise<void> {
     roomItems: () => view.items,
     itemTop: (uid) => view.topOf(uid),
     nudge: (dx, dy) => rig.pan(dx, dy, true),
+    zoomOut: (f) => rig.zoomEased(f),
     guestTop: () => tavern.guideGuest(),
     walking: () => me.c.walking,
     buildOn: () => build.build.on,
@@ -383,6 +385,13 @@ async function start(): Promise<void> {
     visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
   });
   if (online) chatLive.on = () => online.chatOn;
+  // L2e S3 THE BIG CATCH (outdoors/bigCatchWire3d.ts; flag OFF, ?bigcatch=1): the park card, the Old One in the pond, the Today board line.
+  const bigCatch = setupBigCatch3d({
+    api, ui, scene: stage.scene, env: import.meta.env as Record<string, string>, storage: storage3d, toast,
+    inPark: () => view.room.kind === 'lakeside' && !mine.active && !crypt.active && !realm.active,
+    splash: (x, y, z, n) => particles.burst('foam', x, y, z, n, [0.86, 0.94, 1]),
+    sound: () => audio3d.sfx('splash'),
+  });
   await inventory.refresh();
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
@@ -417,13 +426,13 @@ async function start(): Promise<void> {
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer } });
+  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
 
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled()],
+    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

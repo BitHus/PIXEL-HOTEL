@@ -12,12 +12,13 @@ import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { flagsOn, isOn } from './flags.ts';
 import { ackGift, claimGift, giftBox, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
+import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
 import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { clientIp as realClientIp } from './clientIp.ts';
 import { attachLiveHub, type LiveHub } from './ws/hub.ts';
-import { roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
+import { listedHostsFor, roomOpenFor, roomSpaceFor } from './ws/roomSpace.ts';
 import { addReport, claimPublicName, getPublicName, listMyRooms, listPublic, normalizeCode, PUBLIC_PAGE_MAX, refreshShares, setBlock, setShare, visitByCode, visitByName } from './rooms.ts';
 import { getSave, getSaveMeta, putSave } from './saves.ts';
 
@@ -97,6 +98,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
   const sharePerAccount = new RateLimiter(10, 60_000);
   /** L20 GIFTS: every gift request per account (box, send, open, ack, refuse, switch). */
   const giftPerAccount = new RateLimiter(30, 60_000);
+  /** L2e S3 BIG CATCH: every big catch request per account (a poll every 2 s + a reel batch a second while the Old One is up fits). */
+  const bigCatchPerAccount = new RateLimiter(150, 60_000);
   const nameClaimPerAccount = new RateLimiter(5, 3_600_000);
   const nameClaimPerIp = new RateLimiter(20, 3_600_000);
   // Delete my account asks the password again: throttled like login (5 per minute per IP, 10 per hour per account), right or wrong.
@@ -363,6 +366,30 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       }
     }
 
+    // L2e S3 THE BIG CATCH (flag PB_BIGCATCH, server/src/bigCatch.ts). Off: the state answers { on: false }, the rest 403 'off'.
+    if (path.startsWith('/api/bigcatch')) {
+      if (!bigCatchPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
+      const on = isOn(db, config.flagEnv, 'PB_BIGCATCH');
+      const fail = (error: BigCatchError): never => {
+        throw new HttpError(error === 'off' ? 403 : error === 'bad_request' ? 400 : 409, error);
+      };
+      if (path === '/api/bigcatch' && method === 'GET') return send(res, 200, bigCatchState(db, who.accountId, on, t), origin);
+      if (!on) fail('off');
+      const body = method === 'POST' ? parseJson(await readBody(req, SMALL_BODY_MAX)) : {};
+      if (path === '/api/bigcatch/fish' && method === 'POST') {
+        const r = reportBigCatchFish(db, who.accountId, body, t);
+        return r.ok ? send(res, 200, { counted: r.counted, view: r.view }, origin) : fail(r.error);
+      }
+      if (path === '/api/bigcatch/reel' && method === 'POST') {
+        const r = reelBigCatchPulls(db, who.accountId, body, t);
+        return r.ok ? send(res, 200, { took: r.took, landed: r.landed, view: r.view }, origin) : fail(r.error);
+      }
+      if (path === '/api/bigcatch/claim' && method === 'POST') {
+        const r = claimBigCatch(db, who.accountId, body, t);
+        return r.ok ? send(res, 200, { day: r.day }, origin) : fail(r.error);
+      }
+    }
+
     if (path === '/api/visit/report' && method === 'POST') {
       if (!reportPerAccount.take(me, t)) throw new HttpError(429, 'rate_limited');
       const r = addReport(db, who.accountId, parseJson(await readBody(req, SMALL_BODY_MAX)), t);
@@ -425,6 +452,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     const t = now();
     for (const l of [registerAll, registerPerIp, loginPerIp, loginPerName, savePerAccount, generalPerIp, visitMissPerAccount, visitMissPerIp, visitPerAccount, reportPerAccount, sharePerAccount, nameClaimPerAccount, nameClaimPerIp, deletePerIp, deletePerAccount, guestCreatePerIp, guestCreatePerIpDay, guestSessionPerIp, guestSessionPerDevice, upgradePerAccount, upgradePerIp, recoverPerIp, recoverPerName]) l.sweep(t);
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
+    bigCatchPerAccount.sweep(t);
+    pruneBigCatch(db, t); // L2e S3: big catch rows older than a week
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {
       lastGuestCleanup = t;
@@ -445,7 +474,7 @@ export function createApiServer(deps: AppDeps): Server {
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
   // S2: a visited suite is a live space room:<public name key> (ws/roomSpace.ts); a test may pass its own hooks.
-  const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db), roomOpen: roomOpenFor(deps.db), ...deps });
+  const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db), roomOpen: roomOpenFor(deps.db), listedHosts: listedHostsFor(deps.db), ...deps });
   hubs.set(server, hub);
   // Upgraded sockets are not the http server's any more: end them first, or close() would wait for them.
   const close = server.close.bind(server);

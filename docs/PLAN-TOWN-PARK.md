@@ -9,6 +9,17 @@ moves or changes: the park is the same room with the same rules (CLAUDE.md 10d),
 by its WEST ROAD (town.exits west, `to: 'park'`), like the carnival's east road. The park's south gate walks you back onto the square.
 No SAVE bump in any slice below unless named.
 
+## STATUS 9 Dec
+S1 ON for everyone (TOWN_PARK_ENABLED true, ?park=0 off), texts say Town park, a park sign on the square's west road board. S2 LOOK built:
+townsfolk stroll and sit, ducks, the player sits on the benches (NOTES L2e TOWN PARK ON + slice 2). S2 ONLINE and S3 not built.
+S2 ONLINE BUILT 9 Dec (server flag PB_PARK OFF; NOTES L2e TOWN PARK S2 ONLINE; proof e2e/online/park.online.ts). It was: the park as a SHARED space like the square: (1) server: 'park' in the live space list (the
+square's presence path in server/src/ws: space id, cap, idle drop, the same public-name rule and PB_WATCH watch-only), positions validated
+against the lakeside walk grid (shared buildWalkGrid of the lakeside room; seats = parkPlan seats, a 'sit' state with a seat index); (2)
+client: the park joins the live spaces (online presence client: enter / leave on enterPark / leavePark, the place key 'lakeside' while the
+park is on), other players drawn with the square's remote dolls and the player card; a remote sitter takes the seat (parkLife3d claim must
+learn remote owners), fishing / chopping stay solo (no shared trees or fish yet); (3) budget: remote dolls count against the park's
+calls (S2 look = 135-141 calls at 412x915). A two-browser proof like e2e/online/live-real.online.ts.
+
 ## STATUS 8 Dec
 S1 BUILT behind TOWN_PARK_ENABLED = false (manager wrap-up); try it with ?park=1. To switch on: set the flag true AND change the texts back to the park: stalls.json west exit label 'Town park', staging.json lake card (title Town park, how: walk out by the west road), guideV2.json squareTravel.lakeside (walk to the town park). Open in S1: a park sign at the square's west road (squareWorld3d exit post; square tris cap), benches cannot be sat on (S2), not seen on a real phone.
 

@@ -3,7 +3,7 @@
 // can be opened is a button (the commission board); the rest are plain lines. One card per open; Settings has an off switch.
 // The last-seen time lives on the device (the 3D page's own storage), not in the save: no SAVE bump.
 
-import type { AwayLine } from '@pixel-hotel/shared';
+import { AWAY_CARD_ENABLED, AWAY_MIN_GAP_MS, type AwayLine } from '@pixel-hotel/shared';
 import type { GameAPI } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
@@ -24,6 +24,14 @@ export interface WelcomeBack3dHooks {
   now?: () => number;
   /** Resolves when the update letter is done: the welcome card never shows at the same time. */
   gate?: () => Promise<void>;
+  /** JOB 6: extra lines from outside the save (gifts waiting on the server); each a button that opens its thing. Asked after the gate. */
+  extra?: () => Promise<WelcomeExtra[]>;
+}
+
+/** A welcome line from outside the save (JOB 6: 'A gift is waiting in your gift box.' opens the gift box). */
+export interface WelcomeExtra {
+  text: string;
+  open(): void;
 }
 
 export function readLastSeen(storage: SaveStorage): number {
@@ -54,8 +62,18 @@ export function setupWelcomeBack3d(h: WelcomeBack3dHooks) {
   };
   ok.addEventListener('click', close);
 
-  const draw = (lines: readonly AwayLine[]): void => {
+  const draw = (lines: readonly AwayLine[], extra: readonly WelcomeExtra[] = []): void => {
+    const extras = extra.map((x) => {
+      const b = el('button', 'btn welcome-line welcome-go welcome-extra', x.text);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        close();
+        x.open();
+      });
+      return b;
+    });
     list.replaceChildren(
+      ...extras,
       ...lines.map((l) => {
         if (!h.canGo(l.go)) return el('div', 'welcome-line', l.text);
         const b = el('button', 'btn welcome-line welcome-go', l.text);
@@ -76,10 +94,13 @@ export function setupWelcomeBack3d(h: WelcomeBack3dHooks) {
     stamp();
     if (off || last <= 0 || !card.hidden) return;
     const s = await h.api.getAwaySummary(last, tz());
-    if (!s.show) return;
+    // JOB 6: a long enough gap with only a gift waiting still gets the card (the gift line alone).
+    const longGap = AWAY_CARD_ENABLED && s.gapMs >= AWAY_MIN_GAP_MS;
+    if (!s.show && !(longGap && h.extra)) return;
     await h.gate?.();
-    if (!card.hidden) return;
-    draw(s.lines);
+    const extra = longGap && h.extra ? await h.extra().catch(() => []) : [];
+    if (!card.hidden || (!s.show && extra.length === 0)) return;
+    draw(s.show ? s.lines : [], extra);
     card.hidden = false;
   }
 

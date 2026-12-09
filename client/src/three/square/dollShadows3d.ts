@@ -31,10 +31,16 @@ export function mergeDollShadows(parent: THREE.Object3D, roots: readonly THREE.O
   parent.add(mesh);
   const inv = new THREE.Matrix4();
   const m = new THREE.Matrix4();
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const sync = (): void => {
     parent.updateWorldMatrix(true, false);
     inv.copy(parent.matrixWorld).invert();
     shadows.forEach((s, i) => {
+      // SQ9: a doll that is out of the hour (its root hidden) leaves no shadow.
+      if (s.parent && !s.parent.visible) {
+        mesh.setMatrixAt(i, ZERO);
+        return;
+      }
       s.updateWorldMatrix(true, false);
       mesh.setMatrixAt(i, m.multiplyMatrices(inv, s.matrixWorld));
     });

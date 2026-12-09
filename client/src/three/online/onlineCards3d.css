@@ -71,3 +71,235 @@
     translate: 0 -6px;
   }
 }
+
+/* OPEN DOORS (ui, 9 Dec): the open doors list card (od3d, online/openDoors3d.ts) and the Online card (online-visit, visitPanel3d.ts) join
+   the family: centred under the top bar, below the guide card while it shows (360x780: the list covered the guide line), scrolls inside
+   when tall, ghost buttons, one candle primary, round close disc. The three door choices are one stacked group: the chosen one is lit
+   ([aria-pressed=true], set from the server's answer), each with a one-line hint of who can come in. */
+#ui :is(.od3d, .online-visit) {
+  --oc-top: calc(66px + env(safe-area-inset-top));
+  position: absolute;
+  left: 50%;
+  top: var(--oc-top);
+  transform: translateX(-50%);
+  z-index: 40;
+  box-sizing: border-box;
+  width: min(360px, calc(100vw - 24px));
+  max-height: calc(100dvh - var(--oc-top) - var(--bottom-clear, 64px) - 8px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 12px;
+  flex-direction: column;
+  gap: 8px;
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 14px;
+  line-height: 1.3;
+}
+#ui:has(.g2.ui-panel:not([hidden])) :is(.od3d, .online-visit) {
+  --oc-top: calc(110px + env(safe-area-inset-top));
+}
+#ui :is(.od3d-head, .online-visit-head) {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+#ui :is(.od3d-title, .online-visit-title) {
+  color: var(--ui-accent, #feae34);
+  font-size: 16px;
+  font-weight: normal;
+}
+#ui :is(.od3d-lead, .online-visit-status) {
+  margin: 0;
+}
+#ui :is(.od3d-note, .online-visit-door-now, .online-people-head) {
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 13px;
+}
+#ui .od3d-note {
+  padding: 8px 2px;
+}
+
+/* Buttons: the family ghost look (no .btn needed for the people row's Mute / Report). */
+#ui :is(.od3d, .online-visit) button {
+  min-height: 44px;
+  padding: 4px 10px;
+  background: none;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s, 8px);
+  box-shadow: 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  text-shadow: none;
+  font-family: var(--font);
+  font-size: 14px;
+  cursor: pointer;
+}
+@media (hover: hover) {
+  #ui :is(.od3d, .online-visit) button:hover:not(:disabled):not(.oc-primary):not([aria-pressed='true']) {
+    background: rgba(58, 68, 102, 0.6);
+  }
+}
+#ui :is(.od3d, .online-visit) button:active:not(:disabled) {
+  transform: translateY(1px);
+}
+#ui :is(.od3d, .online-visit) button.oc-primary {
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line, #181425);
+  color: var(--ui-line, #181425);
+}
+#ui :is(.od3d-x, .online-visit-x).btn {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--ui-cell, #181425);
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* The open doors rows: a dark slot per room, name left, a walk-in chevron right. */
+#ui .od3d-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+#ui .od3d-row.btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  text-align: left;
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 1px rgba(254, 174, 52, 0.45);
+}
+#ui .od3d-row.btn::after {
+  content: '\203A';
+  color: var(--ui-accent, #feae34);
+  font-size: 20px;
+  line-height: 1;
+}
+
+/* The Online card: people list, own name row, sections split by a faint line. */
+#ui .online-visit .online-people {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 30vh;
+  overflow: auto;
+}
+#ui .online-visit .online-people:empty {
+  display: none;
+}
+#ui .online-visit .online-people-row {
+  min-height: 32px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--ui-cell, #181425);
+}
+#ui .online-visit .online-visit-me {
+  gap: 8px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--ui-text, #ead4aa);
+}
+#ui .online-visit .online-visit-sec {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(58, 68, 102, 0.7);
+}
+#ui .online-visit .online-visit-label {
+  color: var(--ui-accent, #feae34);
+  font-size: 13px;
+}
+#ui .online-visit .online-visit-form {
+  display: flex;
+  gap: 8px;
+}
+#ui .online-visit .online-visit-name {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--r-s, 8px);
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.5), 0 0 0 1px var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa);
+  font-family: var(--font);
+  font-size: 16px;
+}
+#ui .online-visit .online-visit-name::placeholder {
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .online-visit .online-visit-name:focus-visible {
+  outline: 2px solid var(--ui-accent, #feae34);
+  outline-offset: 1px;
+}
+#ui .online-visit .online-visit-go {
+  flex: none;
+  min-width: 64px;
+}
+
+/* YOUR DOOR: three stacked choices, a radio dot left, name + hint; the chosen one is lit. */
+#ui .online-visit .online-door-pick {
+  display: grid;
+  grid-template-columns: 18px 1fr;
+  column-gap: 10px;
+  align-items: center;
+  padding: 6px 10px;
+  text-align: left;
+  background: var(--ui-cell, #181425);
+}
+#ui .online-visit .online-door-pick::before {
+  content: '';
+  grid-row: 1 / span 2;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 2px var(--ui-lit, #3a4466);
+}
+#ui .online-visit .online-door-name {
+  font-size: 14px;
+  line-height: 18px;
+}
+#ui .online-visit .online-door-hint {
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 12px;
+  line-height: 15px;
+}
+#ui .online-visit .online-door-pick[aria-pressed='true'] {
+  background: rgba(254, 174, 52, 0.14);
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34);
+}
+#ui .online-visit .online-door-pick[aria-pressed='true']::before {
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 0 0 3px var(--ui-cell, #181425), 0 0 0 2px var(--ui-accent, #feae34);
+}
+#ui .online-visit .online-door-pick[aria-pressed='true'] .online-door-name {
+  color: var(--ui-accent, #feae34);
+}
+#ui .online-visit .online-visit-door-now:empty {
+  display: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #ui :is(.od3d, .online-visit) {
+    animation: oc3d-in 140ms steps(3, end);
+  }
+}
+/* A tall card scrolls as a whole: no part (the people box) is squeezed; long hints wrap inside the choice. */
+#ui :is(.od3d, .online-visit) > * {
+  flex-shrink: 0;
+}
+#ui .online-visit .online-door-pick > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

@@ -23,6 +23,8 @@ import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
 import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
 import { setupSquare3d, type Square3d } from '../square/square3d.ts';
+import { onlineLinks } from '../online/onlineLinks.ts';
+import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT } from '../square/squareFlag.ts';
 import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
@@ -362,6 +364,13 @@ export function setupPlaces3d(h: Places3dHooks) {
       ...(h.square.buysAt ? { buysAt: h.square.buysAt } : {}),
       gems: h.gold,
       hudForSquare: h.square.hudForSquare,
+      // JOB 6: the Today board's live lines (open doors, players around) from online (online/onlineLinks.ts; solo = none).
+      // L2e S3: + the big catch meter (outdoors/bigCatchWire3d.ts; flag off = nothing).
+      todayExtras: () => ({ ...(onlineLinks()?.todayExtras() ?? {}), ...bigCatchToday() }),
+      todayDoors: () => {
+        const l = onlineLinks();
+        return l ? { rows: l.doorRows(), visit: (name: string) => void l.visitDoor(name), all: () => l.openDoors() } : null;
+      },
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
       // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
       ...(h.carnival ? { goCarnival: () => void enterCarnival() } : {}),

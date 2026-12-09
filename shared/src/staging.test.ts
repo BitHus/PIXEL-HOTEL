@@ -4,7 +4,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { goodsRows } from './square.ts';
 import {
-  ALWAYS_OPEN, STAGE_IDS, STAGE_LADDER, isUnlocked, nextStage, parseStageSeen, allOpen, furnitureStage, goodOpen, stageCardsDue, stageFacts, stageView, stagingOnOf, unlocked, unlockedFrom, validateStaging, type StageFacts,
+  ALWAYS_OPEN, STAGE_IDS, STAGE_LADDER, isUnlocked, nextStage, parseStageSeen, allOpen, furnitureStage, goodOpen, stallGoodOpen, stageCardsDue, stageFacts, stageView, stagingOnOf, unlocked, unlockedFrom, validateStaging, type StageFacts,
 } from './staging.ts';
 import stagingData from '../data/staging.json';
 import type { GameState } from './gameState.ts';
@@ -136,5 +136,21 @@ describe('staged discovery: claw and showcase goods', () => {
     expect(unlocked({ ...s, items: [...s.items, { ...item, typeId: 'best_catch_plaque' }] })).toContain('showcase');
     expect(furnitureStage('bar')).toBeNull();
     expect(goodOpen('seeds', 'turnip_seed', [])).toBe(true);
+  });
+});
+
+describe('staged discovery: the tailor gate on a stall BUY (EI-R2)', () => {
+  it('a new player cannot buy clothes or a locked claw cabinet; hats and plain goods sell', () => {
+    const s = fresh();
+    expect(stallGoodOpen(s, 'clothes', 'spectacles')).toBe(false);
+    expect(stallGoodOpen(s, 'furniture', 'claw_cabinet')).toBe(false);
+    expect(stallGoodOpen(s, 'hats', 'straw_hat')).toBe(true);
+    expect(stallGoodOpen(s, 'seeds', 'turnip_seed')).toBe(true);
+  });
+  it('the tailor opens at its renown, an older save has it open, and the switch off opens everything', () => {
+    const s = fresh();
+    expect(stallGoodOpen(withRenown(s, 185), 'clothes', 'spectacles')).toBe(true);
+    expect(stallGoodOpen(allOpen(s), 'clothes', 'spectacles')).toBe(true);
+    expect(stallGoodOpen(s, 'clothes', 'spectacles', false)).toBe(true);
   });
 });

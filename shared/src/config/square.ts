@@ -10,6 +10,12 @@ export const SHOP_PACKS_ONLY = false;
 export const SQUARE_FRONT_TABLE = 6;
 /** Townsfolk browsing at once (CS2). */
 export const SQUARE_FOLK_MAX = 6;
+/** SQ9: the town crier calls when you are this close (px) and then at most once per PLAZA_CRIER_GAP_MS while you stay (informs only). */
+export const PLAZA_CRIER_HEAR_PX = 6 * 32;
+export const PLAZA_CRIER_GAP_MS = 30_000;
+/** SQ9: the lamplighter lingers this long at each plaza lamp (ms); the hour table is read again this often (ms). */
+export const PLAZA_LAMP_WAIT_MS = 2_600;
+export const PLAZA_HOUR_CHECK_MS = 1_000;
 /** Draw-call budget of the square scene on a phone (measured with ?stats, NOTES CASTLE SQUARE CS1). */
 export const SQUARE_DRAW_CALL_MAX = 120;
 /** The square in cells (a fixed data room, not buildable, never saved). TOWN MAP slice 1 (docs/PLAN-TOWN-MAP.md): 22 x 14 grew to a walled town. */

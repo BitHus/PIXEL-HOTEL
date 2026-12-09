@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  cookMs, getDrinkType, getMaterialType, ordersStrip, prepBonus, stashPieces, stepPrice, tapCapOf, tapStands,
+  cookMs, getDrinkType, getMaterialType, ordersStrip, paletteColor, prepBonus, stashPieces, stepPrice, tapCapOf, tapStands,
   type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -14,6 +14,7 @@ import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { guestLook3d } from '../people/guestDress3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
 import { dishCollectedText } from './kitchenText.ts';
@@ -162,6 +163,13 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     onChip: (id) => h.serveTap(id),
     onChipPress: (id) => h.chipPress?.(id) ?? false,
     onChipRelease: () => h.chipRelease?.(),
+    // ORDERS UI 9 DEC: the face on an order card wears the guest's own skin and top colours (look only).
+    who: (id) => {
+      const g = store.view.guests.find((x) => x.id === id);
+      if (!g) return null;
+      const l = guestLook3d(g.look);
+      return { skin: paletteColor(l.skin[1]), shirt: paletteColor(l.topColor[1]) };
+    },
     onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),
     onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
     onPutBack: () =>
@@ -208,7 +216,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     sync(pouringId) {
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
-      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name });
+      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true));
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

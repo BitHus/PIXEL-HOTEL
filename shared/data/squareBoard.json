@@ -1,0 +1,34 @@
+{
+  "_help": "THE SQUARE'S TODAY BOARD (shared/src/squareBoardToday.ts, PLAN-NEXT-8DEC job 9): the titles of its lines, the rumour templates (RT7: one a day about a thing that is open for you; {twist} {seam} {depth} {finds} {drink} {dish} are filled in) and the line a newcomer reads while nothing is open yet. Informs only: nothing here pays or takes anything.",
+  "titles": {
+    "festival": "In town today",
+    "crypt": "Today's crypt",
+    "seam": "Today's seam",
+    "finds": "On your land",
+    "craving": "This week's craving",
+    "trip": "Your next trip",
+    "rumour": "Heard at the fountain",
+    "doors": "Open doors",
+    "catch": "The lake stirs",
+    "around": "Around the square"
+  },
+  "rumours": {
+    "crypt": [
+      "They say the crypt is odd today: {twist}.",
+      "A guard swears he heard it from a gravedigger: {twist} down in the crypt."
+    ],
+    "seam": [
+      "Miners swear there is {seam} at depth {depth} today.",
+      "The lift boy whispers: depth {depth}, and bring a good pickaxe."
+    ],
+    "finds": [
+      "Something glints out on your land. {finds} things to find today.",
+      "A shepherd saw {finds} odd things on your land this morning."
+    ],
+    "craving": [
+      "Everyone at the well wants {drink} this week.",
+      "The baker says the whole street craves {dish} this week."
+    ]
+  },
+  "empty": "Serve guests at your tavern: as it grows, the town has more to tell you here."
+}

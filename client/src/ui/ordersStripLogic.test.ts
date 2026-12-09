@@ -1,9 +1,35 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, chipTitle, chipVerb, ordersLearning, showGrabAll, showServeAll } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
+
+describe('orders cards 9 Dec (look only)', () => {
+  it('mood follows patience and the call-out', () => {
+    expect(chipMood(1, false)).toBe('happy');
+    expect(chipMood(0.56, false)).toBe('happy');
+    expect(chipMood(0.55, false)).toBe('meh');
+    expect(chipMood(0.3, false)).toBe('meh');
+    expect(chipMood(0.25, false)).toBe('cross');
+    expect(chipMood(0.9, true)).toBe('cross');
+  });
+  it('cards that fit next to the tray: 3 at 412 px (388 free), 2 at 360 px (336 free), 4 from 428 px, never under 2', () => {
+    expect(cardsThatFit(388, 4)).toBe(3);
+    expect(cardsThatFit(388, 6)).toBe(3);
+    expect(cardsThatFit(404, 4)).toBe(4);
+    expect(cardsThatFit(336, 3)).toBe(2);
+    expect(cardsThatFit(336, 5)).toBe(2);
+    expect(cardsThatFit(120, 5)).toBe(2);
+    expect(cardsThatFit(2000, 9, 6)).toBe(6);
+  });
+  it('perfect mugs star the ready orders of their item, one each, in strip order', () => {
+    const chips = [chip(1, 'root_ale', 'ready'), chip(2, 'root_ale', 'ready'), chip(3, 'carrot_cider', 'ready'), chip(4, 'root_ale', 'waiting')];
+    expect([...perfectReady(chips, ['root_ale', 'root_ale', 'carrot_cider'], [false, true, false])]).toEqual([1]);
+    expect([...perfectReady(chips, ['root_ale', 'carrot_cider'], [true, true])]).toEqual([1, 3]);
+    expect(perfectReady(chips, [], []).size).toBe(0);
+  });
+});
 
 describe('orders strip logic', () => {
   it('Grab all needs 2 idle orders of one item', () => {

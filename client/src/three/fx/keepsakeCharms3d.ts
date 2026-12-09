@@ -4,7 +4,7 @@
 // accent (k.a), light top-left (the bake rig), no outline, no podium, chunky parts. 'face' = turned to the camera, 'stand' = upright.
 // Bake: node e2e/tools/icon-bake.mjs --set=misc --live <port> (iconBakeList KEEPSAKE_CHARMS).
 import * as THREE from 'three';
-import { C, ca, co, cy, ext, line, rb, sp, star, to, xf, type Part, type Ramp, type Shape } from './charmGeo.ts';
+import { arc, C, ca, co, cy, ext, line, rb, sp, star, to, xf, type Part, type Ramp, type Shape } from './charmGeo.ts';
 
 const PI = Math.PI;
 type Pt = readonly [number, number];
@@ -331,6 +331,34 @@ function shell(k: Ramp): Part[] {
     { geo: sp(0.12), c: C.white, p: [-0.42, 0.36, 0.2], s: [1.3, 0.7, 0.4] },
   ];
 }
+/** OLD ONE'S SCALE (L2e S3 big catch keepsake): one big old scale of the park pond's Old One, a broad fan wider than tall (a gently
+ *  bowed root edge on top, a round free edge below): growth rings around the focus, three grooves up to the root, a lit sheen
+ *  upper-left, a row of pale spines along the free edge, a silver rim gleam (the accent) and a white glint. Deep water blues. */
+function oldScalePts(): [number, number][] {
+  return [...arc(0, 0.02, 0.8, PI * 0.85, PI * 2.15, 30), ...arc(0, -1.0, 1.55, 1.11, PI - 1.11, 10).slice(1, -1)];
+}
+function oldScale(k: Ramp): Part[] {
+  const fy = -0.02; // the focus
+  const ring = (R: number, z: number): Part => ({ geo: to(R, 0.032, PI * 0.8), c: k.d, p: [0, fy, z], r: [0, 0, PI * 0.1] });
+  const out: Part[] = [
+    { geo: ext(oldScalePts(), 0.14, 0.07), c: k.d },
+    { geo: ext(xf(oldScalePts(), 0.87, 0, 0.0), 0.14, 0.07), c: k.m, p: [0, 0, 0.05] },
+    { geo: sp(0.3), c: k.l, p: [-0.3, 0.2, 0.19], s: [1.2, 0.8, 0.22], r: [0, 0, 0.3] },
+    ring(0.24, 0.22),
+    ring(0.46, 0.22),
+    ...line(-0.04, fy, -0.36, 0.5, 0.026, k.d, 0.22),
+    ...line(0, fy, 0, 0.56, 0.026, k.d, 0.22),
+    ...line(0.04, fy, 0.36, 0.5, 0.026, k.d, 0.22),
+    { geo: to(0.76, 0.045, PI * 0.45), c: A(k, C.silver), p: [0, 0.02, 0.2], r: [0, 0, PI * 1.02] },
+    { geo: sp(0.08), c: C.white, p: [-0.42, 0.34, 0.26], s: [1.3, 0.8, 0.4] },
+  ];
+  // the spines of the free edge: small pale bumps just inside the round bottom
+  for (let i = 0; i < 7; i++) {
+    const a = PI * 1.2 + (i / 6) * PI * 0.6;
+    out.push({ geo: sp(0.05), c: k.l, p: [Math.cos(a) * 0.66, 0.02 + Math.sin(a) * 0.66, 0.21], s: [1, 1, 0.5] });
+  }
+  return out;
+}
 /** GLASS BOTTLE: a sea-glass bottle, lit side, a cork and a rolled note (accent) inside. */
 function glassBottle(k: Ramp): Part[] {
   return [
@@ -407,4 +435,5 @@ export const KEEPSAKE_SHAPES: Record<string, Shape> = {
   ks_bottle: { pose: 'stand', turn: 0.5, parts: glassBottle },
   ks_pearl: { pose: 'stand', turn: 0.9, parts: pearl },
   ks_crown: { pose: 'stand', turn: 0.9, parts: sunkenCrown },
+  ks_old_scale: { pose: 'face', roll: 0.25, parts: oldScale },
 };

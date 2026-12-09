@@ -138,6 +138,12 @@ export function goodOpen(kind: string, id: string, open: readonly StageId[]): bo
   return st === null || open.includes(st);
 }
 
+/** EI-R2: may this good be BOUGHT at a stall now? The same gate as what the stalls show (goodOpen), so a hidden good can never be bought
+ * by a stale panel or a crafted call: clothes wait for the tailor stage, claw / showcase furniture for theirs. */
+export function stallGoodOpen(state: GameState, kind: string, id: string, enabled: boolean = STAGING_ENABLED): boolean {
+  return goodOpen(kind, id, unlocked(state, enabled));
+}
+
 /** The same save as an older one (no Player.staged): everything open. For tests of other systems that need the whole game. */
 export function allOpen(state: GameState): GameState {
   const { staged: _staged, ...player } = state.player;

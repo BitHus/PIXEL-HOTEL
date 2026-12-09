@@ -4,6 +4,7 @@
 
 import type { AvatarLook } from '../avatar.ts';
 import type { GiftError } from './gift.ts';
+import type { BigCatchError } from '../bigCatch.ts';
 import type { RoomKind } from '../room.ts';
 import type { Facing } from '../types.ts';
 import type { GuestErrorCode } from './guest.ts';
@@ -82,6 +83,8 @@ export type ApiErrorCode =
   | 'server_full'
   /** L20 GIFTS (net/gift.ts). */
   | GiftError
+  /** L2e S3 THE BIG CATCH (bigCatch.ts, server/src/bigCatch.ts). */
+  | BigCatchError
   | GuestErrorCode;
 
 export interface ApiError {

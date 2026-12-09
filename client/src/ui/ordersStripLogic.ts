@@ -43,6 +43,53 @@ export function ordersLearning(renown: number): boolean {
   return renown < ORDERS_LEARN_RENOWN;
 }
 
+/**
+ * ORDERS UI 9 DEC (owner: "the normal beer icons and ui left under corner ... looks boring"): the guest's mood on the everyday order card,
+ * read from the patience the strip already shows (look only, no rule): happy while over half is left, meh down to a quarter, cross below
+ * that or once the guest called out (urgent).
+ */
+export type ChipMood = 'happy' | 'meh' | 'cross';
+export function chipMood(patience: number, urgent: boolean): ChipMood {
+  if (urgent || patience <= 0.25) return 'cross';
+  return patience > 0.55 ? 'happy' : 'meh';
+}
+
+/** Everyday card sizes on a phone (CSS px; ordersCards.css uses the same numbers): one card + its gap, the tray block, the +N badge. */
+export const CARD_PITCH = 56;
+export const TRAY_BLOCK_W = 180;
+export const MORE_BADGE_W = 30;
+
+/**
+ * How many everyday cards fit next to the tray in `width` CSS px (the rest is the +N badge), between 2 and `max`. Measured instead of a
+ * fixed count, so a 360 px phone never scrolls the row and a card never hides under the tray.
+ */
+export function cardsThatFit(width: number, total: number, max = 4): number {
+  const room = width - TRAY_BLOCK_W;
+  const all = Math.floor(room / CARD_PITCH);
+  if (total <= all) return Math.max(2, Math.min(max, all));
+  return Math.max(2, Math.min(max, Math.floor((room - MORE_BADGE_W) / CARD_PITCH)));
+}
+
+/**
+ * Which ready cards get the gold 'perfect' star: the tray's perfect mugs go to the ready orders of their item in strip order (the serve
+ * takes a perfect mug first, shared tray.ts takeMug), so the star says 'this one tips'. Returns the guest ids.
+ */
+export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' | 'state'>[], tray: readonly MaterialId[], perfect: readonly boolean[]): Set<number> {
+  const left = new Map<MaterialId, number>();
+  tray.forEach((item, i) => {
+    if (perfect[i] === true) left.set(item, (left.get(item) ?? 0) + 1);
+  });
+  const out = new Set<number>();
+  for (const c of chips) {
+    if (c.state !== 'ready') continue;
+    const n = left.get(c.item) ?? 0;
+    if (n <= 0) continue;
+    left.set(c.item, n - 1);
+    out.add(c.guestId);
+  }
+  return out;
+}
+
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
 export function chipVerb(c: Pick<OrderChip, 'state' | 'where' | 'riddle'>, name: string): string {
   if (c.riddle !== undefined && c.state === 'waiting') return 'Guess the order: tap here';
