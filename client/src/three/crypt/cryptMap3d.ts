@@ -4,13 +4,14 @@
 // between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import type { DungeonRun } from '@pixel-hotel/shared';
+import { moodPropLook, type DecorProp, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
 import { hex, pixelTexture, reducedMotion } from '../kit.ts';
 import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
@@ -261,6 +262,11 @@ export class CryptMap3d {
   /** RT2 DARK FLOOR (cryptLook.ts): floor and walls sink into the fog around you (off on a plain floor: max 0, uniforms only). */
   private readonly dim = fadeUniforms(CRYPT_LOOK.dim.near, CRYPT_LOOK.dim.far, CRYPT_LOOK.dim.max);
   private look: Readonly<CryptLook> = CRYPT_LOOK;
+  /** RT4 FLOOR MOODS (cryptMood.ts): this floor's mood (floor tint, fire colour, flame tint, prop swaps, scatter decor). */
+  private mood: FloorMood | null = null;
+  private readonly poolWall = new THREE.Color('#c08040');
+  private readonly poolFloor = new THREE.Color('#c07030');
+  private readonly flameTint = new THREE.Color(1, 1, 1);
   private readonly glows: { m: THREE.MeshStandardMaterial; base: number }[] = [];
 
   constructor(parent: THREE.Object3D) {
@@ -314,7 +320,16 @@ export class CryptMap3d {
   setFloor(run: DungeonRun): void {
     const m = run.map;
     this.setLook(cryptLook(run));
-    this.puddles.setFloor(m, { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) });
+    // RT4: the floor's mood (look only): fire light and pool colour, flame tint, more or fewer puddles, swapped and scattered props.
+    const mood = moodOf(run);
+    this.mood = mood;
+    const plain = mood.id === 'old_crypt';
+    this.poolWall.set(plain ? '#c08040' : mood.fire).multiplyScalar(plain ? 1 : 0.72);
+    this.poolFloor.set(plain ? '#c07030' : mood.fire).multiplyScalar(plain ? 1 : 0.66);
+    this.flameTint.setRGB(mood.flame[0], mood.flame[1], mood.flame[2]);
+    for (const l of this.lights) l.color.set(mood.fire);
+    const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
+    this.puddles.setFloor(m, start, mood.puddles);
     this.cols = m.cols;
     this.group.remove(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
     this.floor.dispose();
@@ -342,8 +357,9 @@ export class CryptMap3d {
     this.gateGroup.clear();
     this.gates = [];
     const byChunk = new Map<string, Chunk>();
-    for (const d of m.decor ?? []) {
-      const look = propLook(d.kind);
+    const scatter: DecorProp[] = moodScatter(m, mood, start).map((s, i) => ({ id: -1 - i, kind: s.look, c: s.c, r: s.r, solid: false }));
+    for (const d of [...(m.decor ?? []), ...scatter]) {
+      const look = moodPropLook(mood, propLook(d.kind)) as PropLook;
       // FIXLIST S-11: a banner with a wall to the north hangs ON that wall (instanced, dropped with the wall when it is cut away).
       if (look === 'banner' && wallNorth(m, d.c, d.r) && this.wallBanners.length < 16) {
         this.wallBanners.push({ c: d.c, r: d.r, navy: cellHash(d.c, d.r, 1) % 2 === 0 });
@@ -443,7 +459,8 @@ export class CryptMap3d {
         this.floor.setMatrixAt(n, this.m);
         const h = 0.82 + (cellHash(f.c, f.r, 2) % 5) * 0.05;
         const tone = FLOOR_TONES[cellHash(Math.floor(f.c / 3), Math.floor(f.r / 3), 9) % FLOOR_TONES.length]!;
-        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * h, tone[1] * h, tone[2] * h));
+        const ft = this.mood?.floorTint ?? [1, 1, 1];
+        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * h * ft[0], tone[1] * h * ft[1], tone[2] * h * ft[2]));
         n++;
       }
       this.floor.count = n;
@@ -457,7 +474,7 @@ export class CryptMap3d {
         const r = (wall ? 4.2 : 3.4) * this.look.pool;
         this.m.compose(this.v.set(f.x, 0.075, f.z + (wall ? 0.55 : 0)), this.q, this.s.set(r, 1, r));
         this.pools.setMatrixAt(pn, this.m);
-        this.pools.setColorAt(pn++, this.tint.set(wall ? '#c08040' : '#c07030').multiplyScalar(this.look.pool));
+        this.pools.setColorAt(pn++, this.tint.copy(wall ? this.poolWall : this.poolFloor).multiplyScalar(this.look.pool));
       }
       this.pools.count = pn;
       this.pools.instanceMatrix.needsUpdate = true;
@@ -496,7 +513,9 @@ export class CryptMap3d {
         const mesh = isLow ? this.lowWalls : this.walls;
         const i = mesh === this.walls ? n++ : low++;
         mesh.setMatrixAt(i, this.m);
-        mesh.setColorAt(i, this.tint.setScalar(0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05));
+        const wt = this.mood?.floorTint ?? [1, 1, 1];
+        const ws = 0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05;
+        mesh.setColorAt(i, this.tint.setRGB(ws * wt[0], ws * wt[1], ws * wt[2]));
       }
       this.walls.count = n;
       this.lowWalls.count = low;
@@ -536,7 +555,9 @@ export class CryptMap3d {
         const h = GHOST_H + (cellHash(c, r, 4) % 3) * 0.05;
         this.m.compose(this.v.set(x, 0, z), this.q, this.s.set(1, h, 1));
         this.ghosts.setMatrixAt(gn, this.m);
-        this.ghosts.setColorAt(gn++, this.tint.setScalar(0.8 + (cellHash(c, r, 6) % 4) * 0.06));
+        const gt = this.mood?.floorTint ?? [1, 1, 1];
+        const gs = 0.8 + (cellHash(c, r, 6) % 4) * 0.06;
+        this.ghosts.setColorAt(gn++, this.tint.setRGB(gs * gt[0], gs * gt[1], gs * gt[2]));
       }
       this.ghosts.count = gn;
       for (const mesh of [this.walls, this.lowWalls, this.lips, this.ghosts]) {
@@ -614,10 +635,12 @@ export class CryptMap3d {
       const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
       const low = this.look.flame;
       this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
+      this.flames.setColorAt(n, this.flameTint);
       this.flames.setMatrixAt(n++, this.m);
     }
     this.flames.count = n;
     this.flames.instanceMatrix.needsUpdate = true;
+    if (this.flames.instanceColor) this.flames.instanceColor.needsUpdate = true;
     const near = this.fires.filter((f) => seen.has(f.cell)).sort((a, b) => Math.hypot(a.x - avatar.x, a.z - avatar.z) - Math.hypot(b.x - avatar.x, b.z - avatar.z));
     this.lights.forEach((l, i) => {
       const f = near[i];

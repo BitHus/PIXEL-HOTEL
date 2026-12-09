@@ -52,6 +52,12 @@ export function accountMessage(error: string): string {
   return 'Something went wrong. Try again later.';
 }
 
+/** AU-4: the one quiet line when the AUTOMATIC cloud save stopped (cloudAutoSync onNotSaving). */
+export function cloudNotSavingText(error: string): string {
+  const why = accountMessage(error).replace(/ Your game is safe on this device\.?$/, '');
+  return `Cloud save is not saving. ${why} Your game is safe on this device.`;
+}
+
 /** "19 Nov 2026, 14:05" in the player's own time zone. */
 export function saveTime(at: number | null): string {
   if (at === null || !Number.isFinite(at) || at <= 0) return 'never';

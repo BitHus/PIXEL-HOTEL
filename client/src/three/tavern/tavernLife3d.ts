@@ -191,9 +191,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
       else arcTo(guestId);
     } else if (store.view.serveQueue.length >= SERVE_QUEUE_MAX) toast(`${SERVE_QUEUE_MAX} orders are waiting to be carried already.`);
-    else if (!(await api.serveGuest(guestId))) toast('There is no way to the bar.');
+    else {
+      // R3-6: an empty tap / stash already said so by its own event toast (tap_empty / stash_empty): no second, wrong toast.
+      emptySaid = false;
+      if (!(await api.serveGuest(guestId)) && !emptySaid) toast('There is no way to the bar.');
+    }
     await store.refresh();
   }
+  /** R3-6: set by the tap_empty / stash_empty events (emitted inside serveGuest, before it answers). */
+  let emptySaid = false;
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
   const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last) => h.nightChip?.(ms, last) });
@@ -470,10 +476,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'tap_empty':
         pour.stop();
+        emptySaid = true;
         toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
         void store.refresh();
         break;
       case 'stash_empty':
+        emptySaid = true;
         toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`, { label: 'Stash', run: () => panels.openStash() });
         void store.refresh();
         break;

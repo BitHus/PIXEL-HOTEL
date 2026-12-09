@@ -10,6 +10,10 @@ export const CLOUD_AUTOSYNC_MS = 5000;
 export const CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS = 10 * 60_000;
 /** Wait after a rate limit or a network failure before trying again. */
 export const CLOUD_AUTOSYNC_RETRY_MS = 30_000;
+/** AU-4: wait after a refusal that needs the player (wrong device clock, damaged or too big save, logged out) before trying again. */
+export const CLOUD_AUTOSYNC_STOPPED_RETRY_MS = 5 * 60_000;
+/** AU-4: this many network / server failures in a row (about 2 minutes) = tell the player the cloud is not saving. */
+export const CLOUD_AUTOSYNC_FAILS_BEFORE_NOTICE = 4;
 
 export interface AutoSyncDeps {
   cloud: Pick<CloudSave, 'username' | 'pushIfAhead'>;
@@ -21,6 +25,11 @@ export interface AutoSyncDeps {
   onBehind?(): void;
   /** The server is older than this client (too_new): say so once (until an upload works again); local progress is untouched. */
   onTooNew?(): void;
+  /**
+   * AU-4: the automatic cloud save is NOT saving (bad_time = a device clock ahead of the server, bad_state, too_large, invalid,
+   * unauthorized ..., or the server unreachable for a while): say so once with the error code, until an upload works again.
+   */
+  onNotSaving?(error: string): void;
 }
 
 export interface CloudAutoSync {
@@ -36,6 +45,12 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
   let again = false;
   let warned = false;
   let warnedTooNew = false;
+  let warnedStopped = false;
+  let fails = 0;
+  const stopped = (error: string): void => {
+    if (!warnedStopped) deps.onNotSaving?.(error);
+    warnedStopped = true;
+  };
 
   const schedule = (ms: number): void => {
     if (timer !== null) deps.clearTimer(timer);
@@ -65,15 +80,26 @@ export function createCloudAutoSync(deps: AutoSyncDeps): CloudAutoSync {
           schedule(CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS);
           return;
         }
-        if (r.error === 'network' || r.error === 'rate_limited' || r.error === 'server_error') schedule(CLOUD_AUTOSYNC_RETRY_MS);
-        return; // unauthorized, too_large, invalid...: the Account panel shows it on the next Sync now
+        if (r.error === 'network' || r.error === 'rate_limited' || r.error === 'server_error' || /^http_5\d\d$/.test(r.error)) {
+          fails++;
+          if (fails >= CLOUD_AUTOSYNC_FAILS_BEFORE_NOTICE) stopped(r.error);
+          schedule(CLOUD_AUTOSYNC_RETRY_MS);
+          return;
+        }
+        // AU-4: bad_time (a fast device clock), bad_state, too_large, invalid, unauthorized ...: tell once and try again now and
+        // then, so a fixed clock or a new login starts saving again without a reload.
+        stopped(r.error);
+        schedule(CLOUD_AUTOSYNC_STOPPED_RETRY_MS);
+        return;
       }
+      fails = 0;
       if (r.action === 'behind') {
         if (!warned) deps.onBehind?.();
         warned = true;
       } else if (r.action === 'uploaded') {
         warned = false;
         warnedTooNew = false;
+        warnedStopped = false;
       }
     } finally {
       busy = false;

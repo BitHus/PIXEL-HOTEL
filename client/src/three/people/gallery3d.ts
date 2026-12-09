@@ -195,7 +195,7 @@ if (rowsWanted.includes('audit')) {
 // &sil=1 = black shapes on a light ground (the outline test), labels hidden.
 // EI-R2: ?rows=r2 = the same layout for the 14 new pieces (back / hand / face / shoes + poncho, bell skirt, scarf, ruff, pointed hat)
 // and two full outfit sets (the set extra sparkles at the feet).
-if (rowsWanted.includes('ei') || rowsWanted.includes('r2')) {
+if (rowsWanted.includes('ei') || rowsWanted.includes('r2') || rowsWanted.includes('ids')) {
   const pi = (n: string): number => PALETTE_NAMES.indexOf(n as PaletteName);
   const doll: Look = lookOf({ ...guestLook(3), skin: pi('skin'), hair: pi('walnut'), shirt: pi('forest'), legs: pi('dusk'), shoes: pi('walnut'), hairStyle: 'short', top: 't_shirt', bottoms: 'trousers', hat: undefined, outer: undefined });
   const ic = (id: string) => ramp4((CLOTHING.find((k) => k.id === id)?.icon?.colors?.[0] ?? 'forest') as PaletteName);
@@ -209,6 +209,16 @@ if (rowsWanted.includes('ei') || rowsWanted.includes('r2')) {
     ['moonweave', { ...doll, top: 'long_sleeve', topColor: ramp4('cream'), bottoms: 'moonweave', legsColor: ic('moonweave') }],
     ['ember_robe', { ...doll, top: 'ember_robe', topColor: ic('ember_robe') }],
   ];
+  // EI-A2 r3 review: ?rows=ids&ids=a,b,c = the same layout for any clothing ids (each on the plain doll, in its icon colour)
+  if (rowsWanted.includes('ids')) {
+    pieces.length = 1;
+    for (const id of (params.get('ids') ?? '').split(',').filter(Boolean)) {
+      const slot = CLOTHING.find((k) => k.id === id)?.slot;
+      if (slot === 'top') pieces.push([id, { ...doll, top: id, topColor: ic(id) }]);
+      else if (slot === 'bottoms') pieces.push([id, { ...doll, bottoms: id, legsColor: ic(id) }]);
+      else if (slot) pieces.push([id, { ...doll, [slot === 'shoes' ? 'shoesStyle' : slot]: id } as Look]);
+    }
+  }
   if (rowsWanted.includes('r2')) {
     pieces.length = 1;
     for (const id of ['bedroll_pack', 'short_cape', 'moth_wings', 'tankard', 'hand_lantern', 'orb_staff', 'spectacles', 'clogs', 'pointed_shoes']) {
@@ -231,7 +241,7 @@ if (rowsWanted.includes('ei') || rowsWanted.includes('r2')) {
       const s = p * (backs ? 84 : 46) + v * 38;
       const at = { x: s * rx, y: s * rz };
       const c = new Character(look, at, 40, p + v);
-      const ry = camYaw - 0.45 + v * Math.PI;
+      const ry = camYaw - 0.45 + v * Math.PI + Number(params.get('dturn') ?? 0); // EI-A2 r3: &dturn=rad turns every doll (side views)
       c.face(ry);
       c.root.rotation.y = ry;
       scene.add(c.root);

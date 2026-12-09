@@ -64,6 +64,12 @@ export const SPLICE_BONUS_MS = 60_000;
 export const SPLICE_BONUS_CHANCE = 0.25;
 /** Chance that a harvest also gives the seed back. */
 export const SEED_BACK_CHANCE = 0.3;
+/**
+ * LR1b (owner 9 Dec, shorter legendary road): a BLOCK SPLICE harvest gives its NEW seed with this chance (plus Seed keeper points, at most
+ * SPLICE_BLOCK_SEED_MAX), never sure. Higher than SEED_BACK_CHANCE: a splice costs two seeds, so it can never loop (at most 1 seed out).
+ */
+export const SPLICE_BLOCK_SEED_CHANCE = 0.4;
+export const SPLICE_BLOCK_SEED_MAX = 0.8;
 /** Basic terrain blocks (blocks.json `basic: true`): a harvest always gives this many of its own seed back (owner 30 Nov, K2: they multiply). */
 export const BASIC_SEED_GUARANTEED = 1;
 /** Basic terrain: the chance of ONE extra seed on top of the guaranteed one (Seed keeper adds to it, at most BASIC_SEED_EXTRA_MAX). */

@@ -38,6 +38,13 @@ const LEET: Readonly<Record<string, string>> = {
   '0': 'o', '1': 'i', '3': 'e', '4': 'a', '5': 's', '7': 't', '8': 'b', '9': 'g', '@': 'a', $: 's', '!': 'i', '|': 'i', '€': 'e',
 };
 
+/** Lower case with look-alike letters and accents folded to a-z (Cyrillic о -> o, é -> e); other characters kept as they are. */
+export function foldLookalikes(s: string): string {
+  let out = '';
+  for (const ch of s.normalize('NFKD').replace(/\p{M}/gu, '')) out += LOOKALIKE[ch] ?? LOOKALIKE[ch.toLowerCase()] ?? ch.toLowerCase();
+  return out;
+}
+
 const collapse = (s: string): string => s.replace(/(.)\1+/g, '$1');
 const squash = (s: string): string => collapse(s.replace(/[^a-z]/g, ''));
 

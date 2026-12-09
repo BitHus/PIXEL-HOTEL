@@ -102,6 +102,18 @@ export function arrivalFree(room: Room, width: number, height: number): FreeArea
   return { ...a, h: Math.max(a.h, height - a.y - FREE_BOTTOM) };
 }
 
+/** R3-7: the own avatar's middle stays at least this far (CSS px) inside the free area's sides on an arrival frame that does not fit. */
+export const ARRIVAL_SIDE_PAD = 48;
+
+/** The sideways pan (CSS px, like a finger drag) that brings screen x `x` inside [free.x + pad, free.x + free.w - pad]; 0 = already in. */
+export function sideKeep(x: number, free: { x: number; w: number }, pad: number): number {
+  const lo = free.x + Math.min(pad, free.w / 2);
+  const hi = free.x + free.w - Math.min(pad, free.w / 2);
+  if (x < lo) return lo - x;
+  if (x > hi) return hi - x;
+  return 0;
+}
+
 /**
  * Frames the arrival in `room` (the avatar at `at`, world px) on `rig` inside `free`; false = this room has no arrival frame. SQ2: when the
  * whole set does not fit at the zoom floor (a short phone on the square), the essential points (you + the fountain) are moved back into
@@ -113,6 +125,10 @@ export function frameArrival(rig: CameraRig, room: Room, at: { x: number; y: num
   const fit = rig.frame(pts, free, ARRIVAL_MAX_ZOOM);
   const must = fit < rig.camera.zoom - 1e-6 ? arrivalPoints(room, at, true) : null;
   if (!must) return true;
+  // R3-7: out of the tavern door (east, col 35) you and the fountain do not fit side by side at the zoom floor: you stay in sideways too.
+  const me = rig.toScreen(new THREE.Vector3(at.x / U, 0.8, at.y / U));
+  const side = sideKeep(me.x, free, ARRIVAL_SIDE_PAD);
+  if (side !== 0) rig.pan(side, 0, true);
   let top = Infinity;
   let bottom = -Infinity;
   const s = { x: 0, y: 0 };

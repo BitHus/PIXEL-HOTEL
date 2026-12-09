@@ -12,7 +12,7 @@ import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
 import { createApiServer } from './http.ts';
 import {
   addChatReport, adminChatMute, chatMutedUntil, closeReports, formatReport, listOnline, listReports, liveSessionCheck, loadMutes, logChat, markOffline,
-  markOnline, markSpace, pruneChat, resetPublicName, setMute,
+  auditPublicNames, markOnline, markSpace, pruneChat, resetPublicName, setMute,
 } from './moderation.ts';
 import { RateLimiter } from './rateLimit.ts';
 import { claimPublicName } from './rooms.ts';
@@ -201,5 +201,21 @@ describe('open public use: register caps over HTTP', () => {
     const codes: number[] = [];
     for (let i = 0; i < 4; i++) codes.push((await reg(base, `Forge${i}`, `6.6.6.${i}, 10.0.0.9`)).status);
     expect(codes).toEqual([201, 201, 201, 429]);
+  });
+});
+
+describe('AU-1 / AU-2 name-audit (names claimed before the 9 Dec rules)', () => {
+  it('lists staff / NPC names, non A-Z names and later look-alikes; plain unique names stay off the list', async () => {
+    const db = openDb(':memory:');
+    const ids = await Promise.all(['Ann', 'Ben', 'Cas', 'Dee', 'Eve'].map((n) => acc(db, n)));
+    const set = db.prepare('UPDATE accounts SET public_name = ?, public_name_key = ? WHERE id = ?');
+    const names = ['Admin', 'Bob Brewer', 'B0b Brewer', 'Zoë', 'Fine Name'];
+    names.forEach((n, i) => set.run(n, n.toLowerCase(), ids[i]));
+    expect(auditPublicNames(db)).toEqual([
+      { username: 'Ann', publicName: 'Admin', why: 'reserved' },
+      { username: 'Cas', publicName: 'B0b Brewer', why: 'lookalike', like: 'Bob Brewer' },
+      { username: 'Dee', publicName: 'Zoë', why: 'chars' },
+    ]);
+    db.close();
   });
 });

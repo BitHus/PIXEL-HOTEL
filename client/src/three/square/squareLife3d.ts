@@ -13,7 +13,6 @@ import { reducedMotion, U } from '../kit.ts';
 import { weatherOverrideFrom } from '../realm/skyLook.ts';
 import { townLook3d } from './townDress3d.ts';
 import { cullDolls } from './squareQuadrants.ts';
-import { DollLod } from './dollLod3d.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { createTownBubbles } from './townBubbles3d.ts';
 import { createTownNight, townHour } from './townNight3d.ts';
@@ -37,6 +36,11 @@ export interface TownLifeHooks {
   news?(): CrierNews;
 }
 
+/** TK1: a tap within this many world units of a townsperson's body line counts as a tap on them (tap forgiveness). */
+export const FOLK_TAP_RADIUS = 0.55;
+/** TK1: points up the body (world units above the feet) for the tap test. */
+const FOLK_TAP_Y = [0.25, 0.85, 1.45] as const;
+
 /** How often the square looks for who notices you (ms). */
 const NOTICE_EVERY_MS = 250;
 /** Yaw toward a point (models face +z = 'down', y down). */
@@ -45,8 +49,11 @@ const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y
 export interface SquareLife3d {
   /** The notice board or the hotel door under a ray, or null. */
   pick(ray: THREE.Raycaster): SquareSpot | null;
-  /** SQ3: townsfolk farther than ~14 cells from your ground point (cells) draw their far figure (dollLod3d.ts). */
-  lod(me: { x: number; z: number }): void;
+  /** TK1 THE TOWN KNOWS YOU: the townsperson under a ray (a browsing walker, a stander, an hour role; never the errand asker, a seller or
+   *  a hidden one), with tap forgiveness (FOLK_TAP_RADIUS around the body), or null. say() turns it to you and shows a bubble. */
+  pickFolk(ray: THREE.Raycaster): { say(text: string): void } | null;
+  /** TK1 (e2e): the feet of the townsfolk that can be tapped now (px). */
+  folkAt(): Point[];
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -444,18 +451,62 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
 
   parent.add(group);
   const dolls = [...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c), ...roles.dolls];
-  const lods = dolls.map((c) => new DollLod(c));
   // SQ3: the townsfolk's contact shadows are ONE instanced mesh (dollShadows3d.ts).
   // SQ9: the hour's people stand in place from the first frame (no walking in on opening).
   applyHour(plazaHourAt(hourNow()), true);
   const shadows = mergeDollShadows(group, dolls.map((c) => c.root));
+  // TK1: who can be tapped for a line (the asker has its own errand tap box; sellers are the stalls' taps).
+  const talkers = [
+    ...folk.map((f) => ({ c: f.c, f, st: null as Stander | null })),
+    ...standers.map((st) => ({ c: st.c, f: null as Folk | null, st })),
+    ...roles.dolls.map((c) => ({ c, f: null as Folk | null, st: null as Stander | null })),
+  ];
+  const wp = new THREE.Vector3();
+  const shown = (o: THREE.Object3D): boolean => {
+    for (let x: THREE.Object3D | null = o; x && x !== parent; x = x.parent) if (!x.visible) return false;
+    return true;
+  };
   return {
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.spot as SquareSpot | undefined) ?? null;
     },
-    lod(me) {
-      for (const d of lods) d.set(me);
+    folkAt() {
+      return talkers.filter((t) => !t.f?.gone && shown(t.c.root)).map((t) => ({ ...t.c.pos }));
+    },
+    pickFolk(ray) {
+      let best: (typeof talkers)[number] | null = null;
+      let bestD = Infinity;
+      for (const t of talkers) {
+        if (t.f?.gone || !shown(t.c.root)) continue;
+        t.c.root.getWorldPosition(wp);
+        const baseY = wp.y;
+        for (const y of FOLK_TAP_Y) {
+          wp.y = baseY + y;
+          if (ray.ray.distanceSqToPoint(wp) > FOLK_TAP_RADIUS * FOLK_TAP_RADIUS) continue;
+          const along = ray.ray.origin.distanceTo(wp);
+          if (along < bestD) {
+            bestD = along;
+            best = t;
+          }
+        }
+      }
+      if (!best) return null;
+      const t = best;
+      return {
+        say(text: string) {
+          const me = town.me?.() ?? null;
+          if (me && !t.c.walking) {
+            const yaw = yawTo(t.c.pos, me);
+            t.c.face(yaw);
+            t.c.root.rotation.y = yaw;
+          }
+          // A standing walker lingers while it talks; an idler waits before its next look round (a pair keeps its own rhythm).
+          if (t.f && !t.f.c.walking) t.f.wait = Math.max(t.f.wait, readingMs(text));
+          if (t.st && !t.st.mate) t.st.wait = Math.max(t.st.wait, readingMs(text));
+          bubbles.say(t.c.root, text, now);
+        },
+      };
     },
     update(dt, t) {
       now += dt * 1000;

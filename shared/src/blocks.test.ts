@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, getBlockType, type BlockType } from './blockTypes.ts';
-import { approachSpot, blockDrops, blockProblem, crackStage, hitBlock, hitsNow, inReach, isBlockSeed, placeBlock, roomBlocksProblem, type BlockContext } from './blocks.ts';
-import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_DROP_MULT, GEM_RANK_MULT, ROOM_BLOCKS_ENABLED } from './config.ts';
+import { approachSpot, blockDrops, blockProblem, canPickUpBlock, crackStage, hitBlock, hitsNow, inReach, isBlockSeed, isPreciousBlock, pickUpBlock, placeBlock, roomBlocksProblem, type BlockContext } from './blocks.ts';
+import { BLOCK_DROPS, PRECIOUS_PICKUP_BEFORE_MS, BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS, BLOCK_REACH, BUILD_CELL, GEM_DROP_MULT, GEM_RANK_MULT, ROOM_BLOCKS_ENABLED } from './config.ts';
 import { buyBlocks, blockPrice, upgradeRoom } from './economy.ts';
 import { behindPoint, behindReachable, doorReachesMiddle, getFurnitureType, roomBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -33,9 +33,10 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 35 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass), hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(35);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(35);
+  it('has 40 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks), hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(40);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(40);
+    expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);
     for (const b of BLOCK_TYPES) {
@@ -280,17 +281,26 @@ describe('drops (rng passed in)', () => {
     expect(blockDrops(getBlockType('dirt'), seq(0.99, 0.01, 0.99)).materials).toEqual({ dirt_seed: 1 });
     expect(blockDrops(getBlockType('dirt'), seq(0.1, 0.01, 0.99)).materials).toEqual({ dirt: 1, dirt_seed: 1 });
   });
-  it('30 Nov (K2): a block broken in a room pays no gems, whatever the rank or the rolls (blockGemDrop stays for data, the rule never calls it)', () => {
-    // planks (common): block 0.5 hit, seed none, wood 0.05 hit; lucky gem rolls after that change nothing.
-    expect(blockDrops(getBlockType('planks'), seq(0.5, 0.99, 0.05, 0, 0))).toEqual({ materials: { planks: 1, wood: 1 }, gems: 0 });
+  it('LR1 (owner 9 Dec): a ROOM break rolls block, seed, gems (and extras) each on its own: nothing, gems, a seed, the block or a mix', () => {
+    // planks (common): block 0.1 < 0.14 hit, no seed roll fails, gem 0.01 < 0.06 hit (1 gem), wood 0.01 hit.
+    expect(blockDrops(getBlockType('planks'), seq(0.1, 0.99, 0.01, 0, 0.01), { gems: true })).toEqual({ materials: { planks: 1, wood: 1 }, gems: 1 });
+    expect(blockDrops(getBlockType('planks'), seq(0.99, 0.99, 0.99, 0.99), { gems: true })).toEqual({ materials: {}, gems: 0 });
+    // without `gems` (the realm) no gem roll is made
     for (const b of BLOCK_TYPES) expect(blockDrops(b, seq(0, 0, 0, 0, 0)).gems, b.id).toBe(0);
   });
-  it('rarer blocks drop more gems, up to 12 (x GEM_DROP_MULT) for legendary (the max per rank is in config BLOCK_DROPS)', () => {
-    expect(blockGemDrop('common', seq(0, 0.99))).toBe(2 * GEM_DROP_MULT);
-    expect(blockGemDrop('rare', seq(0, 0.99))).toBe(4 * GEM_DROP_MULT);
-    expect(blockGemDrop('ultra_rare', seq(0, 0.99))).toBe(8 * GEM_DROP_MULT);
-    expect(blockGemDrop('legendary', seq(0, 0.99))).toBe(12 * GEM_DROP_MULT);
+  it('LR1: rarer blocks drop bigger gem piles: common 1, rare 2-4, ultra rare 6-10, legendary 20-30 (real gems, no GEM_DROP_MULT)', () => {
+    expect(blockGemDrop('common', seq(0, 0.99))).toBe(1);
+    expect(blockGemDrop('rare', seq(0, 0.99))).toBe(4);
+    expect(blockGemDrop('ultra_rare', seq(0, 0.99))).toBe(10);
+    expect(blockGemDrop('legendary', seq(0, 0.99))).toBe(30);
     expect(blockGemDrop('legendary', seq(0.99, 0))).toBe(0);
+    expect(blockDrops(getBlockType('hearthstar'), seq(0, 0, 0, 0), { gems: true })).toEqual({ materials: { hearthstar_seed: 1 }, gems: 20 });
+  });
+  it('LR1: a legendary block NEVER comes back whole from a break (only its seed, 1 in 10); an ultra rare one rarely', () => {
+    expect(BLOCK_DROPS.legendary.block).toBe(0);
+    expect(BLOCK_DROPS.legendary.seed).toBeLessThanOrEqual(0.1);
+    expect(BLOCK_DROPS.ultra_rare.block).toBeLessThan(0.1);
+    for (const r of ['common', 'rare', 'ultra_rare', 'legendary'] as const) expect(BLOCK_DROPS[r].block, r).toBeLessThan(1);
   });
   it('gem pieces add up and use the colour of their tier', () => {
     for (let n = 0; n <= 25; n++) expect(gemPieces(n).reduce((a, p) => a + p.value, 0)).toBe(n);
@@ -308,17 +318,18 @@ describe('drops (rng passed in)', () => {
     const id = s0.player.hotelRoomId;
     const s1 = put(s0, id, 3, 3, 'planks');
     // Planks take 3 hits; here a soft copy so one hit breaks it (the rolls are what is tested).
-    const r = hitBlock(s1, id, 3, 3, 1000, 0, seq(0.5, 0.99, 0.05, 0.01, 0), null, (b) => ({ ...getBlockType(b), hardness: 1 }));
+    const r = hitBlock(s1, id, 3, 3, 1000, 0, seq(0.1, 0.99, 0.01, 0, 0.01), null, (b) => ({ ...getBlockType(b), hardness: 1 }));
     expect(r).toMatchObject({ ok: true, kind: 'broken' });
     if (!r.ok) return;
-    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems); // no gems from a room block (30 Nov)
+    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems + 1); // LR1: a room break may pay gems again
     expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_break', materials: { planks: 1, wood: 1 } });
-    expect(r.state.ledger.at(-1)?.gemsDelta ?? 0).toBe(0);
+    expect(r.state.ledger.at(-1)?.gemsDelta ?? 0).toBe(1);
     expect(r.state.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(r.state.player.wallet.gems);
     expect(ledgerMaterials(r.state).planks).toBe(r.state.player.materials.planks);
     expect(gainsSince(s1, r.state)).toEqual([
       { itemId: 'planks', count: 1, rank: 'common' },
       { itemId: 'wood', count: 1, rank: 'common' },
+      { itemId: 'gems', count: 1, rank: 'common' },
     ]);
   });
   it('place then break many times never creates or loses blocks', () => {
@@ -406,5 +417,57 @@ describe('W4: no new blocks in rooms (one-world mode)', () => {
     const crack = hitBlock(one, id, 3, 3, 10_000, 0, seq(0.99), null); // dirt: 2 hits (WG10 follow-up)
     const hit = crack.ok ? hitBlock(crack.state, id, 3, 3, 10_000 + BLOCK_HIT_COOLDOWN_MS, 10_000, seq(0.99), null) : crack;
     expect(hit.ok && hit.kind).toBe('broken');
+  });
+});
+
+describe('LR1 PICK UP (build mode): a placed block back WHOLE, no reward', () => {
+  it('common and rare: the top block goes back to the bag, nothing else (no seed, no gems), one block_return entry', () => {
+    const s0 = rich();
+    const id = s0.player.hotelRoomId;
+    const s1 = put(put(applyChange(s0, { reason: 'debug', materials: { glass: 1 } }, 0)!, id, 3, 3, 'planks'), id, 3, 3, 'glass');
+    const r = pickUpBlock(s1, id, 3, 3, 5000, null);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(blockInCell(hotel(r.state), 3, 3)?.id).toBe('planks');
+    expect(r.state.player.materials.glass).toBe((s1.player.materials.glass ?? 0) + 1);
+    expect(r.state.player.wallet.gems).toBe(s1.player.wallet.gems);
+    expect(r.state.ledger.at(-1)).toMatchObject({ reason: 'block_return', materials: { glass: 1 } });
+    expect(ledgerMaterials(r.state).glass).toBe(r.state.player.materials.glass);
+  });
+  it('place + pick up can never make anything (the bag ends where it started)', () => {
+    let s = rich();
+    const id = s.player.hotelRoomId;
+    const start = s.player.materials.planks ?? 0;
+    for (let i = 0; i < 25; i++) {
+      s = put(s, id, 4, 4, 'planks');
+      const r = pickUpBlock(s, id, 4, 4, 6000 + i, null);
+      if (!r.ok) throw new Error(r.problem);
+      s = r.state;
+    }
+    expect(s.player.materials.planks ?? 0).toBe(start);
+    expect(s.player.wallet.gems).toBe(rich().player.wallet.gems);
+  });
+  it('precious blocks (ultra rare, legendary) have NO pick-up once placed: break it or it stays', () => {
+    expect(isPreciousBlock('hearthstar')).toBe(true);
+    expect(isPreciousBlock('cinder_block')).toBe(true);
+    expect(isPreciousBlock('glass')).toBe(false);
+    const s0 = rich();
+    const id = s0.player.hotelRoomId;
+    const given = applyChange(s0, { reason: 'debug', materials: { hearthstar: 1 } }, PRECIOUS_PICKUP_BEFORE_MS + 1)!;
+    const placed = placeBlock(given, id, 5, 5, 'hearthstar', PRECIOUS_PICKUP_BEFORE_MS + 1, free);
+    if (!placed.ok) throw new Error(placed.problem);
+    expect(pickUpBlock(placed.state, id, 5, 5, PRECIOUS_PICKUP_BEFORE_MS + 2, null)).toEqual({ ok: false, problem: 'precious' });
+  });
+  it('one-time protection: a precious block placed before the LR1 version and never hit since may still be picked up', () => {
+    expect(canPickUpBlock({ id: 'cinder_block', hitAt: PRECIOUS_PICKUP_BEFORE_MS - 1 })).toBe(true);
+    expect(canPickUpBlock({ id: 'cinder_block', hitAt: PRECIOUS_PICKUP_BEFORE_MS })).toBe(false);
+    expect(canPickUpBlock({ id: 'planks', hitAt: PRECIOUS_PICKUP_BEFORE_MS + 99 })).toBe(true);
+  });
+  it('refuses: nothing there, a plant on top, out of reach', () => {
+    const s0 = rich();
+    const id = s0.player.hotelRoomId;
+    expect(pickUpBlock(s0, id, 3, 3, 1, null)).toEqual({ ok: false, problem: 'no_block' });
+    const s1 = put(s0, id, 3, 3, 'planks');
+    expect(pickUpBlock(s1, id, 3, 3, 1, { x: 3 * BUILD_CELL + 16 + (BLOCK_REACH + 3) * BUILD_CELL, y: 3 * BUILD_CELL + 16 })).toEqual({ ok: false, problem: 'reach' });
   });
 });

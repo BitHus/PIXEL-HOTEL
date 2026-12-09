@@ -34,16 +34,40 @@ export const TERRAIN_HARDNESS: Readonly<Record<string, number>> = { grass: 2, 't
 /** A half-broken block heals (its hits reset) when it was not hit for this long. */
 export const BLOCK_HEAL_MS = 6000;
 /**
- * What a broken block drops, by the block's rank (Growtopia style: every part is its own roll, so a break gives the
- * block, the seed, both, gems, or nothing). block = chance the block itself comes back, seed = chance of its seed,
- * gem = chance of gems and gemMin..gemMax = how many (both included). BG9 tunes these.
+ * LR1 BREAK TABLE (owner 9 Dec, docs/PLAN-LEGENDARY-SPLICE.md 8; replaces "room blocks pay no gems"): what a block broken in a ROOM drops, by
+ * the block's rank. Every part is its OWN roll (Growtopia style), so a break gives nothing, gems, a seed, the block, or any mix; nothing and
+ * gems are the usual outcomes, nothing is ever guaranteed. block = chance the block itself comes back, seed = chance of its seed, gem = chance
+ * of gems and gemMin..gemMax = how many REAL gems (no GEM_DROP_MULT: these are the final amounts). The gem chances are LOW on purpose: the
+ * ECON-1 wallet gate (466 / 570 / 785 gems a mixed hour, +-15%) had almost no room at the new stage, so breaking stays a minor source
+ * (about 2-3% of the wallet hour) and GEMS.harvest went back from 0.30 to 0.25 (its raise only paid for the block gems taken away 30 Nov). Precious blocks (ultra rare, legendary)
+ * almost never come back: a legendary block returns only as a seed (1 in 10). The seed chance of common blocks is capped by the K2 gate
+ * (basic lineage <= maxBasicSeedRatio). Numbers chosen by the coder within the gates (owner 9 Dec: "you may choose them all").
  */
 export const BLOCK_DROPS = {
-  common: { block: 0.6, seed: 0.05, gem: 0.05, gemMin: 1, gemMax: 2 },
-  rare: { block: 0.5, seed: 0.08, gem: 0.1, gemMin: 2, gemMax: 4 },
-  ultra_rare: { block: 0.45, seed: 0.08, gem: 0.15, gemMin: 4, gemMax: 8 },
-  legendary: { block: 0.4, seed: 0.06, gem: 0.5, gemMin: 7, gemMax: 12 },
+  common: { block: 0.14, seed: 0.11, gem: 0.06, gemMin: 1, gemMax: 1 },
+  rare: { block: 0.14, seed: 0.08, gem: 0.08, gemMin: 2, gemMax: 4 },
+  ultra_rare: { block: 0.07, seed: 0.06, gem: 0.1, gemMin: 6, gemMax: 10 },
+  legendary: { block: 0, seed: 0.1, gem: 0.33, gemMin: 20, gemMax: 30 },
 } as const;
+/**
+ * The REALM (B1) keeps its own break table (the table rooms used before LR1): terrain digging is not part of the LR1 change and pays no gems
+ * (realm/punch.ts, REALM_TERRAIN_GEMS). gem / gemMin / gemMax are not used there.
+ */
+export const REALM_BLOCK_DROPS = {
+  common: { block: 0.6, seed: 0.05, gem: 0, gemMin: 0, gemMax: 0 },
+  rare: { block: 0.5, seed: 0.08, gem: 0, gemMin: 0, gemMax: 0 },
+  ultra_rare: { block: 0.45, seed: 0.08, gem: 0, gemMin: 0, gemMax: 0 },
+  legendary: { block: 0.4, seed: 0.06, gem: 0, gemMin: 0, gemMax: 0 },
+} as const;
+/** LR1: PRECIOUS blocks (these ranks) have no safe pick-up once placed: breaking is the only way back (owner 9 Dec, the old diamond rooms). */
+export const PRECIOUS_RANKS = ['ultra_rare', 'legendary'] as const;
+/**
+ * LR1 ONE-TIME PROTECTION for old saves: a precious block placed BEFORE this time (ms UTC; its BlockCell.hitAt, which is the place time
+ * until the first hit) may still be picked up whole, until it is hit once. 10 Dec 2026 00:00 UTC. OWNER OPEN.
+ */
+export const PRECIOUS_PICKUP_BEFORE_MS = Date.UTC(2026, 11, 10);
+/** LR1 (client feel): a precious block is only punched by a LONG press: the first hit lands after holding this long (ms; a short tap never breaks it). */
+export const PRECIOUS_HOLD_MS = 700;
 /** Gem pieces on the ground: a drop is split into the biggest pieces first. Each value has its own colour (palette name). */
 export const GEM_TIERS = [
   { value: 10, colors: ['red', 'rose'] },
@@ -56,8 +80,8 @@ export const GEM_TIERS = [
  */
 export const GEMS = {
   block: { chance: 0.15, min: 1, max: 2 },
-  /** Harvesting a grown CROP, drink, furniture or clothes plant (step BG6; a block-seed harvest pays no gems since 30 Nov). 0.25 -> 0.30 compensates the gems blocks no longer pay. */
-  harvest: { chance: 0.3, min: 1, max: 2 },
+  /** Harvesting a grown CROP, drink, furniture or clothes plant (step BG6; a block-seed harvest pays no gems since 30 Nov). 0.25 -> 0.30 (30 Nov, room blocks paid nothing) -> 0.25 (LR1 9 Dec: room breaks pay gems again). */
+  harvest: { chance: 0.25, min: 1, max: 2 },
   /** A harvested spliced plant (the result's rank). */
   splice: { chance: 0.3, min: 1, max: 2 },
   /** A dungeon chest (wooden = common, golden = rare). */
@@ -87,7 +111,7 @@ export const GEMS = {
 /** The chance of the tavern gem tip is GEMS.tavern.chance times this, by the rank of the drink or dish ordered (never over 1). */
 export const TAVERN_GEM_CHANCE_MULT = { common: 1, rare: 2.5, ultra_rare: 5, legendary: 10 } as const;
 /** The rank an enemy counts as for its gems (a mimic and the boss have their own sources). */
-export const ENEMY_GEM_RANK = { slime: 'common', bat: 'common', skeleton: 'rare', bone_king: 'ultra_rare', twin_ooze: 'common', ooze_bit: 'common', ash_bowman: 'rare', laser_sentinel: 'rare' } as const;
+export const ENEMY_GEM_RANK = { slime: 'common', bat: 'common', skeleton: 'rare', bone_king: 'ultra_rare', twin_ooze: 'common', ooze_bit: 'common', ash_bowman: 'rare', laser_sentinel: 'rare', wickling: 'common', tomb_ram: 'rare' } as const;
 /** The rank a mine rock counts as for its gems. */
 export const ROCK_GEM_RANK = { copper: 'common', iron: 'rare', mithril: 'ultra_rare' } as const;
 /** The rank of a Book tier (25 / 50 / 75 / 100 %) for its gems. */

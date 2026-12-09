@@ -52,6 +52,9 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   clogs: { turn: 1.35, lift: -0.25 },
   pointed_shoes: { turn: 1.0, lift: -0.2 },
   ruff: { turn: 0.3, lift: -0.12 },
+  // EI-A2 r4: the moth wings spread flat toward the camera (all four wings and both eyes), the poncho front-on (its V of stripes)
+  moth_wings: { turn: 0, lift: -0.5 },
+  poncho: { turn: 0, lift: -0.45 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {
@@ -124,12 +127,12 @@ export function garmentPieces(id: string): BlockyBuilder | null {
 }
 
 const mats = new Map<string, THREE.Material>();
-function matFor(kind: 'matte' | 'metal' | 'glow'): THREE.Material {
+function matFor(kind: 'matte' | 'metal' | 'glow' | 'wing'): THREE.Material {
   let m = mats.get(kind);
   if (!m) {
     m = kind === 'glow'
       ? new THREE.MeshBasicMaterial({ vertexColors: true })
-      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'metal' ? 0.45 : 0.8, metalness: kind === 'metal' ? 0.25 : 0 });
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: kind === 'metal' ? 0.45 : 0.8, metalness: kind === 'metal' ? 0.25 : 0, side: kind === 'wing' ? THREE.DoubleSide : THREE.FrontSide });
     mats.set(kind, m);
   }
   return m;
@@ -334,7 +337,7 @@ export function garmentModel(id: string): THREE.Group | null {
     const f = garmentPieces(id);
     if (!f) return null;
     const { geo, mats: kinds } = f.bake();
-    const own = kinds.map((k) => matFor(k === BLOCKY_MATS.metal ? 'metal' : k === BLOCKY_MATS.glow ? 'glow' : 'matte'));
+    const own = kinds.map((k) => matFor(k === BLOCKY_MATS.metal ? 'metal' : k === BLOCKY_MATS.glow ? 'glow' : k === BLOCKY_MATS.wing ? 'wing' : 'matte'));
     mesh = new THREE.Mesh(geo, own.length === 1 ? own[0]! : own);
   }
   const g = new THREE.Group();

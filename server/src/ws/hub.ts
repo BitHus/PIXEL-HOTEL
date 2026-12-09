@@ -157,6 +157,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     s.leave(c.sid);
     if (c.accountId !== null) markSpace(db, c.accountId, c.sid, null);
     broadcast(s, { t: 'left', sid: c.sid });
+    chat.left(c, s.def.id, now()); // AU-3: still reportable / mutable for a few minutes
     if (s.size === 0 && s.def.id.startsWith('room:')) {
       spaces.delete(s.def.id); // the data spaces (square, hotel) stay
       chat.dropSpace(s.def.id);

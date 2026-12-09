@@ -223,5 +223,30 @@
     "a": "cinder_block_seed",
     "b": "clay_seed",
     "result": "call_bell_seed"
+  },
+  {
+    "a": "cinder_block_seed",
+    "b": "amber_block_seed",
+    "result": "sunstone_seed"
+  },
+  {
+    "a": "cinder_block_seed",
+    "b": "lantern_block_seed",
+    "result": "starcore_seed"
+  },
+  {
+    "a": "frost_brick_seed",
+    "b": "glass_seed",
+    "result": "tidestone_seed"
+  },
+  {
+    "a": "sunstone_seed",
+    "b": "starcore_seed",
+    "result": "hearthstar_seed"
+  },
+  {
+    "a": "tidestone_seed",
+    "b": "starcore_seed",
+    "result": "moonwell_seed"
   }
 ]

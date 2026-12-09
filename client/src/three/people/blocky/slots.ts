@@ -12,7 +12,9 @@ import type { BoneName } from '../rig3d.ts';
 import type { BlockyBuilder, PartOpts } from './builder.ts';
 import { faceLines } from './proportions.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
-import { flatPoly, oval, ring } from './shapes.ts';
+import { capeSpec } from './clothes.ts';
+import { addDrape, wingGrid, wingSpot, type WingForm } from './drape.ts';
+import { flatPoly, oval, ring, sheet } from './shapes.ts';
 
 type F = BlockyBuilder;
 type Piece = (f: F, a: PaletteName, b: PaletteName) => void;
@@ -26,21 +28,20 @@ const shinLen = (f: F): number => {
   return f.P.hipY - 0.02 - thigh;
 };
 
-/** A flat sheet seen from both sides (flatPoly is one-sided): `pts` = the outline facing +z (a fan from the first point, so it
- *  must be star-shaped round it); the back face is the mirror, set `gap` behind. */
-function sheet(f: F, bone: BoneName, pts: readonly Pt[], c: PaletteName, x: number, y: number, z: number, o: PartOpts = {}, gap = 0.006): void {
-  f.add(bone, flatPoly(pts), c, x, y, z, o);
-  const back = flatPoly(pts.map(([px, py]) => [-px, py] as const));
-  back.translate(0, 0, gap);
-  f.add(bone, back, c, x, y, z, { ...o, ry: (o.ry ?? 0) + PI });
-}
-const mirror = (pts: readonly Pt[], sx: number): Pt[] => pts.map(([x, y]) => [x * sx, y]);
-const shrink = (pts: readonly Pt[], k: number, dx: number, dy: number): Pt[] => pts.map(([x, y]) => [x * k + dx, y * k + dy]);
-
 // ---------- BACK ----------
-/** Moth wing outlines (right side, x outward from the spine, y up; fans from the root). */
-const UPPER_WING: Pt[] = [[0, 0], [0.14, -0.02], [0.42, 0.12], [0.7, 0.38], [0.86, 0.64], [0.84, 0.84], [0.7, 0.93], [0.48, 0.86], [0.24, 0.6], [0.06, 0.22]];
-const LOWER_WING: Pt[] = [[0, 0], [0.08, -0.02], [0.28, -0.13], [0.42, -0.3], [0.45, -0.44], [0.37, -0.53], [0.24, -0.45], [0.06, -0.18]];
+/** LANTERN-MOTH WING outlines (right wing; ribs from the root at (0, 0), x outward, y up, leading edge first). EI-A2 r4: a real
+ *  moth shape, not a paddle: a FOREWING that sweeps up and out to a rounded apex with a waisted outer edge, and a HINDWING whose
+ *  lower edge is scalloped and ends in a tail. Tops stay below the head top; the tails end above the ankles. */
+const FORE: Pt[] = [[0.2, 0.2], [0.46, 0.33], [0.72, 0.4], [0.9, 0.38], [0.93, 0.27], [0.84, 0.14], [0.8, 0.0], [0.62, -0.1], [0.3, -0.09]];
+const HIND: Pt[] = [[0.44, 0.05], [0.62, -0.05], [0.68, -0.19], [0.63, -0.3], [0.62, -0.39], [0.53, -0.43], [0.5, -0.53], [0.44, -0.56], [0.36, -0.47], [0.25, -0.47], [0.1, -0.28]];
+/** Colour bands along every rib: butter heart, orange field, dark margin. */
+const WING_BANDS = [0, 0.48, 0.84, 1];
+/** The forewings cup FORWARD (their tips come round beside the big head, so both show from the front and from behind); the
+ *  hindwings cup and sweep BACK (they show broad from the side, where the forewings are a crescent). */
+const FORE_FORM: WingForm = { cup: -0.34, flute: 0.026, lean: 0.22 };
+const HIND_FORM: WingForm = { cup: 0.34, flute: 0.02 };
+/** The eye spot on the forewing (in the part that shows beside the head). */
+const WING_EYE: Pt = [0.66, 0.2];
 
 /** BACK: what rises above the shoulders or spreads past the arms (a keg behind the body is invisible from the front). */
 export const BACK: Record<string, Piece> = {
@@ -68,46 +69,42 @@ export const BACK: Record<string, Piece> = {
   short_cape: (f, a, b) => {
     const P = f.P;
     const h = P.torsoH;
-    f.span('chest', P.torsoW + 0.44, h * 0.16, h + 0.035, P.torsoD + 0.17, a, 0, -0.012, { r: 0.12, top: 0.1, bot: 0.03, s: 1, taperTop: 0.48 });
-    f.span('chest', P.torsoW + 0.46, h * 0.16 - 0.012, h * 0.16 + 0.034, P.torsoD + 0.19, b, 0, -0.012, { r: 0.12, top: 0.012, bot: 0.012, s: 1, kind: 'sheen' });
-    // the open front: a dark parting from the clasp down to the hem
-    f.box('chest', 0.03, h * 0.7, 0.03, 'outline', 0, h * 0.52, (P.torsoD + 0.17) / 2 - 0.035, { s: 0, rx: -0.45 });
-    const len = P.torsoH + P.hipY * 0.55;
-    f.span('cape', P.torsoW + 0.36, -len, 0.02, 0.05, a, 0, -0.03, { r: 0.025, s: 1, taperTop: 0.62 });
-    f.span('cape', P.torsoW + 0.37, -len - 0.004, -len + 0.045, 0.056, b, 0, -0.03, { s: 0 });
+    // r4 (the flat capelet with a gold band read as a TRAY with a rim): CLOTH. A shoulder capelet falls from under the head over
+    // the arms in soft folds to a wavy hem (open at the throat, where the shirt shows), and the cape itself hangs behind to the
+    // hips on the cape bone (it swings with the walk). Crimson outside, a darker lining inside, a narrow gold hem (SHEEN).
+    addDrape(f, 'chest', { a0: -2.62, a1: 2.62, top: { rx: 0.2, rz: 0.16, y: h + 0.02 }, hem: { rx: P.torsoW / 2 + 0.2, rz: P.torsoD / 2 + 0.13, y: h * 0.4 }, folds: 5, depth: 0.04, rows: [0, 0.5, 0.86, 1], billow: 0.03 }, a, 'rust', b, 'sheen');
+    addDrape(f, 'cape', capeSpec(f, P.torsoH + P.hipY * 0.55, 0.2, 3, 0.045, 0.9), a, 'rust', b, 'sheen');
     // the clasp: two gold discs joined by a chain at the throat
     for (const [, sx] of SIDES) f.add('chest', oval(0.07, 0.07, 6), b, sx * 0.1, h - 0.06, P.torsoD / 2 + 0.065, { rx: -0.3, kind: 'metal' });
     f.box('chest', 0.2, 0.018, 0.012, b, 0, h - 0.075, P.torsoD / 2 + 0.06, { s: 0, kind: 'metal' });
   },
-  // legendary (butter + orange): LANTERN-MOTH WINGS, a shape no other piece has. Four glowing wings on the cape bone (they lift
-  // with the walk): the upper pair rises over the head and spreads far past the arms, a cyan eye spot on each, orange rims; two
-  // feathered antennae over the head; up to 6 motes rising (radiant) and two glints on the wing tips.
+  // legendary (butter + orange): LANTERN-MOTH WINGS, a shape no other piece has. EI-A2 r4: four wings that grow from ONE point
+  // between the shoulders (a fuzzy cream thorax hides the joint). Each is a cupped, fluted SHEET (drape.ts wingGrid) in three
+  // colour bands that follow its outline (butter heart, orange field, walnut margin); the forewings carry an ink / cyan EYE. Forewings and hindwings sweep back at different angles and curve, so no view sees them edge-on as a line. They softly
+  // fold and open (rarityFx.ts addWingFold: the tips bend more than the roots; reduced motion = still), lift with the walk
+  // (cape bone), glow a little ('wing' kind, two-sided) and 4 motes rise (radiant).
   moth_wings: (f, a, b) => {
-    const z = -0.03;
+    // the moth's fuzzy body: it carries the wing roots back past the deep doll head (a wing root on the spine ran INSIDE the head)
+    f.ball('cape', 0.07, 'cream', 0, -0.08, -0.1, 1, 1.5, 1.6, 1);
     for (const [, sx] of SIDES) {
-      const o: PartOpts = { ry: sx * 0.06, rx: -0.1 };
-      const up = mirror(UPPER_WING, sx);
-      const lo = mirror(LOWER_WING, sx);
-      sheet(f, 'cape', up, b, sx * 0.04, -0.03, z, { ...o, kind: 'glow' });
-      sheet(f, 'cape', shrink(up, 0.8, sx * 0.05, 0.07), a, sx * 0.04, -0.03, z + 0.004, { ...o, kind: 'glow' }, 0.014);
-      sheet(f, 'cape', lo, b, sx * 0.04, -0.06, z, { ...o, kind: 'glow' });
-      // the eye spot on the upper wing (both faces), drawn in the wing's own plane
-      sheet(f, 'cape', ovalPts(0.09, 7).map(([x, y]): Pt => [sx * 0.54 + x, 0.56 + y]), 'cyan', sx * 0.04, -0.03, z + 0.009, { ...o, kind: 'glow' }, 0.026);
-      // an antenna: a thin walnut stalk curving up and out over the head with a feathered butter tip
-      f.box('cape', 0.024, 0.72, 0.024, 'walnut', sx * 0.15, 0.4, -0.02, { s: 0, rz: -sx * 0.32, rx: -0.12 });
-      sheet(f, 'cape', [[0, -0.07], [0.05, 0], [0, 0.08], [-0.05, 0]], a, sx * 0.27, 0.76, -0.06, { kind: 'glow' });
-      f.add('cape', glintGeo(0.06, sx > 0 ? 1 : 2), 'white', sx * 0.78, 0.88, -0.2, { kind: 'spark' });
+      const fo: PartOpts = { ry: sx * 0.28, rx: -0.12, kind: 'wing' };
+      const ho: PartOpts = { ry: sx * 0.15, rx: 0.06, kind: 'wing' };
+      const at = [sx * 0.02, -0.06, -0.16] as const;
+      const fore = wingGrid(FORE, WING_BANDS, FORE_FORM, sx);
+      const hind = wingGrid(HIND, WING_BANDS, HIND_FORM, sx);
+      ([a, b, 'plum'] as const).forEach((c, k) => {
+        f.add('cape', sheet(hind, k, k + 1), c, at[0], at[1], -0.08, ho);
+        f.add('cape', sheet(fore, k, k + 1), c, ...at, fo);
+      });
+      const spot = (c: PaletteName, p: Pt, r: number, n: number, off: number): void => {
+        for (const g of wingSpot(p, r, r, n, FORE_FORM, sx, off)) f.add('cape', g, c, ...at, fo);
+      };
+      spot('ink', WING_EYE, 0.105, 6, 0.012);
+      spot('cyan', WING_EYE, 0.07, 5, 0.02);
     }
-    for (let i = 0; i < 6; i++) f.add('cape', emberGeo(0.024, i), i % 2 ? 'butter' : 'white', (i - 2.5) * 0.22, 0.1 + (i % 3) * 0.18, -0.2, { kind: 'ember' });
+    for (let i = 0; i < 4; i++) f.add('cape', emberGeo(0.024, i), i % 2 ? 'butter' : 'white', (i - 1.5) * 0.3, 0.05 + (i % 2) * 0.2, -0.22, { kind: 'ember' });
   },
 };
-
-/** The points of a small oval (no centre). */
-function ovalPts(r: number, n: number): Pt[] {
-  const out: Pt[] = [];
-  for (let i = 0; i < n; i++) out.push([Math.cos((i / n) * PI * 2) * r, Math.sin((i / n) * PI * 2) * r]);
-  return out;
-}
 
 // ---------- HAND ----------
 /** HAND: held in the LEFT hand (hand bone space: the hand hangs down along -y, the figure faces +z; the fist is at y -0.03). The
@@ -128,15 +125,16 @@ export const HAND: Record<string, Piece> = {
   // rare (gold + orange): a hand lantern hanging from the fist by a bail: a gold roof with a SHEEN, four gold posts round warm
   // glowing panes, a dark base, a gold ring on top.
   hand_lantern: (f, a, b) => {
-    const y = -0.22;
-    f.box('handL', 0.016, 0.05, 0.016, 'walnut', 0, -0.06, 0, { s: 0 });
-    f.box('handL', 0.15, 0.18, 0.15, b, 0, y, 0, { s: 0, kind: 'glow' });
-    f.box('handL', 0.08, 0.11, 0.155, 'butter', 0, y - 0.01, 0, { s: 0, kind: 'glow' });
-    for (const [px, pz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) f.box('handL', 0.02, 0.19, 0.02, a, px * 0.078, y, pz * 0.078, { s: 0, kind: 'metal' });
-    f.box('handL', 0.19, 0.04, 0.19, 'walnut', 0, y - 0.105, 0, { s: 0 });
-    f.box('handL', 0.2, 0.03, 0.2, a, 0, y + 0.103, 0, { s: 0, kind: 'sheen' });
-    f.spike('handL', 0.2, 0.1, 0.2, a, 0, y + 0.115, 0, { kind: 'sheen' });
-    f.ball('handL', 0.03, a, 0, y + 0.22, 0, 1, 1, 0.5, 1, { kind: 'metal' });
+    // r3 (a square box read as a little gold house at the feet): a ROUND glowing lantern held up close under the fist, at knee
+    // height: a soft butter glass globe in an orange glow, gold bands round it, a gold cap with a SHEEN and a ring.
+    const y = -0.17;
+    f.box('handL', 0.016, 0.03, 0.016, 'walnut', 0, -0.05, 0, { s: 0 });
+    f.box('handL', 0.17, 0.17, 0.17, 'butter', 0, y, 0, { r: 0.075, s: 1, kind: 'glow' });
+    f.box('handL', 0.13, 0.19, 0.13, b, 0, y, 0, { r: 0.05, s: 0, kind: 'glow' });
+    for (const dy of [-0.075, 0.075]) f.box('handL', 0.18, 0.025, 0.18, a, 0, y + dy, 0, { s: 0, kind: 'metal' });
+    f.spike('handL', 0.17, 0.075, 0.17, a, 0, y + 0.087, 0, { kind: 'sheen' });
+    f.box('handL', 0.14, 0.03, 0.14, 'walnut', 0, y - 0.095, 0, { s: 0 });
+    f.ball('handL', 0.03, a, 0, y + 0.17, 0, 1, 1, 0.5, 1, { kind: 'metal' });
   },
   // ultra rare (cyan + oak): a tall staff leaning out past the head, a gold claw of three prongs cradling a big GLOWING orb with a
   // white core, three star glints round it (twinkle), a sky ribbon under the claw.
@@ -188,7 +186,9 @@ export const SHOES: Record<string, Piece> = {
       f.span(`shin${s}`, w, y + 0.03, y + 0.14, w + 0.16, a, 0, 0.07, { r: 0.07, top: 0.05, bot: 0.012, s: 1 });
       f.box(`shin${s}`, w * 0.8, 0.07, 0.12, a, 0, y + 0.11, 0.2 + w / 2 - 0.05, { r: 0.03, s: 0, rx: -0.6 });
       f.box(`shin${s}`, w + 0.012, 0.045, 0.06, b, 0, y + 0.11, 0.07, { s: 0 });
-      f.box(`shin${s}`, w + 0.008, 0.03, w + 0.166, 'walnut', 0, y + 0.015, 0.07, { s: 0 });
+      // r3: a painted red flower dot on the raised toe (the clog's read at phone size; the dark sole went to pay for it)
+      f.add(`shin${s}`, oval(0.06, 0.05, 6), 'red', 0, y + 0.125, 0.19 + w / 2 - 0.02, { rx: -0.6 });
+      f.add(`shin${s}`, oval(0.025, 0.025, 4), 'butter', 0, y + 0.127, 0.195 + w / 2 - 0.015, { rx: -0.6 });
     }
   },
   // common (crimson + night): soft shoes with a LONG point curling up at the tip, a night cuff and a night pompom on the tip.

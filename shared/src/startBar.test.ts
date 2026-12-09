@@ -135,12 +135,13 @@ describe('START BEHIND YOUR BAR: the guide and the first evening', () => {
     expect(parseFirstEvening('{"stage":"evening","served":-3,"gems":"x"}')).toEqual(FIRST_EVENING_NEW);
   });
 
-  it('the texts fit the chip, say "first night" and say the realm comes later', () => {
+  it('the texts fit the chip, say "first night" and say your land comes later', () => {
     expect(START_BAR_TEXT.lines.length).toBeGreaterThan(FIRST_EVENING_GUESTS);
     for (const line of START_BAR_TEXT.lines) expect(line.trim().split(/\s+/).length).toBeLessThanOrEqual(GUIDE_V2_TEXT_MAX_WORDS);
     expect(START_BAR_TEXT.card.title.toLowerCase()).toContain('first night');
     expect(START_BAR_TEXT.land.note).toContain('land behind the tavern');
-    expect(START_BAR_TEXT.land.later.toLowerCase()).toContain('realm');
+    expect(START_BAR_TEXT.land.later.toLowerCase()).toContain('your own land'); // AU-7: the game says "Your land", never 'realm'
+    expect(START_BAR_TEXT.land.later.toLowerCase()).not.toContain('realm');
     const all = JSON.stringify(START_BAR_TEXT).toLowerCase();
     expect(all).not.toMatch(/\binn\b/); // player-facing text says tavern
   });

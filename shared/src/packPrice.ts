@@ -3,10 +3,10 @@
 
 import type { PackType } from './packs.ts';
 
-/** The pack the price line is shown on (the Basic Seeds Pack, the seed seller's pack). */
+/** The pack the price line is shown on (the Block Seeds Pack, the seed seller's pack). */
 export const PRICE_LINE_PACK = 'basic_seeds';
 
-/** "Same price for everyone today: 240 gems" on the Basic Seeds Pack card; null for every other pack.
+/** "Same price for everyone today: 240 gems" on the Block Seeds Pack card; null for every other pack.
  *  The client passes its money-word formatter (client/src/ui/moneyWord.ts moneyText) so the card says "coins" like the rest. */
 export function samePriceLine(
   pack: Pick<PackType, 'id' | 'gemPrice'>,

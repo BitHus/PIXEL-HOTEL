@@ -5,6 +5,7 @@ import { getClothing, type PaletteName } from '@pixel-hotel/shared';
 import { ramp4, type Look, type Ramp4 } from '../look3d.ts';
 import type { MatKind } from '../rig3d.ts';
 import type { BlockyBuilder } from './builder.ts';
+import { addDrape, addDrapeBands, drapeBackZ, type DrapeSpec } from './drape.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
 import { flatPoly, oval } from './shapes.ts';
 
@@ -157,12 +158,27 @@ const star4 = (s: number) => {
 };
 /** A flame tongue (base on y 0, tip at h, leaning a little to the side). */
 const flame = (w: number, h: number, lean = 0.2) => flatPoly([[0, 0], [w / 2, 0], [w * 0.42, h * 0.42], [w * lean, h], [-w * 0.3, h * 0.5], [-w / 2, 0]]);
-/** The long cape on the cape bone (it lifts while walking). */
-const cape = (f: F, c: PaletteName, lining: PaletteName): void => {
+/** Where the body's middle is in the cape bone's space (the bone sits just behind the shoulders). */
+const capeCz = (f: F): number => (f.P.torsoD * f.P.taper) / 2 + 0.025;
+/** EI-A2 r4: a cape as CLOTH hanging from the shoulders (drape.ts): narrow and close at the top, flaring to a wavy hem `len`
+ *  below, `wide` = how far the hem stands out past the body. On the cape bone (it lifts while walking). */
+export const capeSpec = (f: F, len: number, wide: number, folds: number, depth: number, trimAt = 0.86): DrapeSpec => {
   const P = f.P;
-  const len = P.torsoH + P.hipY * 0.62;
-  f.span('cape', P.torsoW + 0.16, -len, 0.02, 0.055, c, 0, -0.012, { r: 0.027, s: 1, taperTop: 0.76 });
-  f.span('cape', P.torsoW + 0.17, -len - 0.005, -len + 0.05, 0.062, lining, 0, -0.012, { s: 0 });
+  const back = (P.torsoD * P.taper) / 2;
+  return {
+    a0: -0.9,
+    a1: 0.9,
+    top: { rx: (P.torsoW * P.taper) / 2 + 0.09, rz: back + 0.03, y: 0.02 },
+    hem: { rx: P.torsoW / 2 + wide, rz: back + 0.03 + wide * 0.55, y: -len },
+    folds,
+    depth,
+    cz: capeCz(f),
+    rows: [0, trimAt, 1],
+  };
+};
+/** The long cape of the cloaks: the outside in c, a hem band and the inside in the lining colour. */
+const cape = (f: F, c: PaletteName, lining: PaletteName): void => {
+  addDrape(f, 'cape', capeSpec(f, f.P.torsoH + f.P.hipY * 0.62, 0.15, 3, 0.04), c, lining, lining);
 };
 
 /** Light cloth colours: a white piece on them would vanish. */
@@ -297,8 +313,8 @@ export const TOPS: Record<string, Part> = {
     // The cloak (navy, lined dusk): wide at the hem, narrow at the shoulders, a deep lining band along the hem.
     const C = ramp4('navy');
     const len = P.torsoH + P.hipY * 0.95;
-    f.span('cape', P.torsoW + 0.4, -len, 0.02, 0.06, C[1], 0, -0.02, { r: 0.03, s: 1, taperTop: 0.52 });
-    f.span('cape', P.torsoW + 0.41, -len - 0.004, -len + 0.06, 0.066, T[1], 0, -0.02, { s: 0 });
+    const cloth = capeSpec(f, len, 0.2, 3, 0.05, 0.88);
+    addDrape(f, 'cape', cloth, C[1], T[1], T[1]);
     drapes(f, C[1], 'silver', 'metal');
     // The hood: a soft cowl behind the head whose long point (liripipe) droops back over the crown and shows above it.
     if (!L.hat) {
@@ -315,9 +331,11 @@ export const TOPS: Record<string, Part> = {
     for (const sx of [-1, 1]) dot(f, 'gold', 0.06, sx * 0.085, h - 0.105, 0.05, 'metal');
     f.add('chest', star4(0.05), 'silver', 0, h - 0.105, frontZ(f, h - 0.1) + 0.06, { rx: lean(f), kind: 'metal' });
     glint(f, 'chest', 'cyan', 0.085, 0.47, 0, h - 0.105, frontZ(f, h - 0.1) + 0.075);
-    f.add('cape', star4(0.1), 'cyan', 0, -len * 0.45, -0.02 - 0.036, { ry: Math.PI, kind: 'glow' });
-    glint(f, 'cape', 'white', 0.09, 0.81, 0, -len * 0.45, -0.07);
-    glint(f, 'cape', 'cyan', 0.06, 0.29, 0.2, -len * 0.85, -0.07);
+    // the star stitched on the back lies on the cloth's middle fold (tilted with its fall)
+    const fall = Math.atan2(cloth.hem.rz - cloth.top.rz + cloth.depth, len);
+    f.add('cape', star4(0.1), 'cyan', 0, -len * 0.45, drapeBackZ(cloth, 0.45) - 0.008, { ry: Math.PI, rx: fall, kind: 'glow' });
+    glint(f, 'cape', 'white', 0.09, 0.81, 0, -len * 0.45, drapeBackZ(cloth, 0.45) - 0.04);
+    glint(f, 'cape', 'cyan', 0.06, 0.29, 0.2, -len * 0.85, drapeBackZ(cloth, 0.85) - 0.04);
   },
   // EI-A1 (legendary, RADIANT): fixed orange + gold. A shape no other piece has: a floor-length A-line robe, BELL SLEEVES
   // hanging wide, and a FLAME COLLAR whose tongues rise beside the head. Steady glow (hem flames, collar, chest gem, cuffs) and
@@ -650,22 +668,29 @@ Object.assign(TOPS, {
     const h = P.torsoH;
     torso(f, T[1]);
     sleeves(f, T[2], T[1]);
-    // A wide cone over the shoulders and arms (past the arms: the outline), a light and a deep stripe near its hem.
-    const w = P.torsoW + 0.4;
-    const d = P.torsoD + 0.18;
-    const y0 = -0.07;
-    const y1 = h + 0.025;
-    f.span('chest', w, y0, y1, d, T[1], 0, 0, { r: 0.08, top: 0.09, bot: 0.02, s: 1, taperTop: 0.5 });
-    const at = (y: number): number => 1 - 0.5 * ((y - y0) / (y1 - y0));
-    f.span('chest', w * at(y0 + 0.06) + 0.014, y0 + 0.045, y0 + 0.075, d * at(y0 + 0.06) + 0.014, T[0], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
-    f.span('chest', w + 0.012, y0 - 0.006, y0 + 0.03, d + 0.012, T[3], 0, 0, { r: 0.08, top: 0.01, bot: 0.01, s: 1 });
-    // The V point front and back: a diamond hanging under the hem, leaning with the cone.
-    const lean = Math.atan2((d / 2) * 0.5, y1 - y0);
-    for (const dir of [1, -1] as const) {
-      f.box('chest', 0.2, 0.2, 0.03, T[1], 0, y0 - 0.02, dir * (d / 2 - 0.02), { s: 0, rz: Math.PI / 4, rx: -dir * lean });
-      f.box('chest', 0.07, 0.07, 0.034, T[3], 0, y0 - 0.1, dir * (d / 2 - 0.035), { s: 0, rz: Math.PI / 4, rx: -dir * lean });
-      fringe(f, T[3], [-0.32, -0.22, -0.12, 0.12, 0.22, 0.32], y0 - 0.004, dir * (d / 2 + 0.008), dir);
-    }
+    // EI-A2 r4 (two flat diamond boards read as hard plates): ONE square blanket worn cornerwise, as real cloth (drape.ts). It
+    // falls from under the head as a soft tent: corners low at the front and back and out over the arms, edges sagging between
+    // them, woven stripes following the hem (a light band and a deep border): a V of stripes from the front, the back and the side.
+    const side = Math.sin;
+    addDrapeBands(
+      f,
+      'chest',
+      {
+        a0: -Math.PI,
+        a1: Math.PI,
+        ths: Array.from({ length: 17 }, (_, i) => -Math.PI + (i * Math.PI) / 8),
+        top: { rx: 0.25, rz: 0.17, y: h + 0.02 },
+        hem: { rx: P.torsoW / 2 + 0.22, rz: P.torsoD / 2 + 0.2, y: -0.15 },
+        // a diamond in plan (corners front, back and over the arms) whose edges sag in; the arm corners hang less low
+        hemAt: (th) => ({ k: (1 - 0.1 * side(2 * th) ** 2) / (Math.abs(Math.sin(th)) + Math.abs(Math.cos(th))) ** 0.8, dy: 0.3 * side(th) ** 2 + 0.07 * side(2 * th) ** 2 }),
+        folds: 0,
+        depth: 0,
+        rows: [0, 0.3, 0.56, 0.72, 0.88, 1],
+        billow: 0.07,
+      },
+      [T[1], T[1], T[0], T[1], T[3]],
+      T[2],
+    );
   },
 } satisfies Record<string, Part>);
 

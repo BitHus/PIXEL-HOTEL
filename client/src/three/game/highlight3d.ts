@@ -1,5 +1,5 @@
 // GUIDE V2 HIGHLIGHT (C2, PLAN-HUD-TUTORIAL-REDO part C): the 3D mark of the tutorial's current target: a glowing outlined box (same look as the target
-// ghost of blockPlay3d: translucent fill + edges) or a flat ring on a floor cell, with a bouncing arrow above it. A HUD button target gets the CSS class
+// ghost of blockPlay3d: translucent fill + edges) or a flat ring on a floor cell, (GUIDE PULSE 9 Dec: no arrow above it any more). A HUD button target gets the CSS class
 // .g2-hl instead (a pulsing outline). WORLD MARKS (owner 4 Dec): a STATION target (a placed piece) is not drawn here while a mark layer has
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
@@ -141,22 +141,19 @@ export function createHighlight3d(parent: THREE.Object3D) {
   const lines = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edge);
   box.add(fillMesh, lines);
   const ringMat = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
-  const ring = new THREE.Mesh(new THREE.RingGeometry(0.36, 0.42, 32), ringMat);
+  const ring = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.44, 40), ringMat);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
-  const arrowMat = new THREE.MeshBasicMaterial({ color: 0xfeae34, depthTest: false });
-  const arrow = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.27, 4), arrowMat);
-  arrow.rotation.x = Math.PI; // the point looks down
-  for (const o of [fillMesh, lines, ring, arrow]) o.renderOrder = 20;
-  group.add(box, ring, arrow);
+  // GUIDE PULSE (owner 9 Dec, ui/guideGlow.css): ONE signal: the breathing floor ring OR the breathing box, no bouncing arrow on top.
+  for (const o of [fillMesh, lines, ring]) o.renderOrder = 20;
+  group.add(box, ring);
+  const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   parent.add(group);
   let baseY = 0;
-  let boxOn = false;
   return {
     place(x: number, y: number, z: number, asBox: boolean): void {
       group.position.set(x, y, z);
       baseY = y;
-      boxOn = asBox;
       box.visible = asBox;
       box.position.y = -BLOCK_H / 2;
       ring.visible = !asBox;
@@ -170,10 +167,11 @@ export function createHighlight3d(parent: THREE.Object3D) {
     },
     tick(nowMs: number): void {
       if (!group.visible) return;
-      const s = nowMs / 1000;
-      arrow.position.y = (boxOn ? 0.45 : 0.6) + Math.abs(Math.sin(s * 4)) * 0.16;
-      ring.scale.setScalar(1 + 0.06 * Math.sin(s * 5));
-      fill.opacity = 0.2 + 0.14 * (0.5 + 0.5 * Math.sin(s * 5));
+      // A slow breath (1.6 s, as the HUD glow); reduced motion = steady.
+      const b = still ? 0.5 : 0.5 + 0.5 * Math.sin((nowMs / 1600) * Math.PI * 2);
+      ring.scale.setScalar(0.94 + 0.14 * b);
+      ringMat.opacity = 0.65 + 0.3 * b;
+      fill.opacity = 0.18 + 0.18 * b;
       group.position.y = baseY;
     },
     dispose(): void {

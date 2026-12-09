@@ -89,6 +89,12 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
     odds.appendChild(line);
   }
   card.appendChild(odds);
+  // LR1 FAIRNESS (odds shown): a rare legendary roll also in plain words, per PACK (all its rolls).
+  const leg = packOdds(pack).find((r) => r.rank === 'legendary');
+  if (leg && leg.percent > 0) {
+    const perPack = 1 - (1 - leg.percent / 100) ** pack.rolls;
+    card.appendChild(el('div', 'catalog-sub pack-note pack-legendary', `Legendary: about 1 in ${Math.max(1, Math.round(1 / perPack))} packs.`));
+  }
 
   const miss = piecesMissing(d.unlocked, pack);
   if (miss.total > 0) {

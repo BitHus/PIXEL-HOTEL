@@ -14,6 +14,7 @@ import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { guideDots, guideShort } from './guideDots.ts';
 import './guideCard3d.css';
+import '../../ui/guideGlow.css';
 
 let moveModeOf: () => MoveMode = () => 'both';
 /** main.ts hands over the active move mode (core/moveMode.ts) so the walking steps name the right control. */

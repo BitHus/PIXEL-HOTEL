@@ -177,6 +177,32 @@ export function oval(w: number, h: number, sides: number, from = 0, to = Math.PI
   return flatPoly(pts);
 }
 
+/** EI-A2 r4: a SHEET through a grid of points grid[i][j] (cloth, wings): the quads of rows j0..j1 only, so the colour bands of ONE
+ *  surface are separate pieces that share its smooth normals (computed from the whole grid). It faces along (i step) x (j step);
+ *  flip = the other way (a LINING is the same points flipped: back-face culling shows one or the other, never a gap). A row of
+ *  equal points (a fan's centre) is fine: its slivers are dropped. 2 triangles per quad. */
+export function sheet(grid: readonly (readonly THREE.Vector3[])[], j0 = 0, j1 = grid[0]!.length - 1, flip = false): THREE.BufferGeometry {
+  const ni = grid.length;
+  const nj = grid[0]!.length;
+  const at = (i: number, j: number): THREE.Vector3 => grid[Math.min(ni - 1, Math.max(0, i))]![Math.min(nj - 1, Math.max(0, j))]!;
+  const du = new THREE.Vector3();
+  const dv = new THREE.Vector3();
+  const normal = (i: number, j: number): THREE.Vector3 => {
+    du.subVectors(at(i + 1, j), at(i - 1, j));
+    dv.subVectors(at(i, j + 1), at(i, j - 1));
+    const n = new THREE.Vector3().crossVectors(du, dv);
+    // a fan centre (all points of the row equal): the normal of the next row out
+    if (n.length() < 1e-9) return j + 1 < nj ? normal(i, j + 1) : n.set(0, 0, 1);
+    return n.normalize().multiplyScalar(flip ? -1 : 1);
+  };
+  const v = (i: number, j: number): V => ({ p: grid[i]![j]!, n: normal(i, j) });
+  const tris: V[][] = [];
+  for (let i = 0; i < ni - 1; i++) {
+    for (let j = j0; j < j1; j++) tris.push([v(i, j), v(i + 1, j), v(i + 1, j + 1)], [v(i, j), v(i + 1, j + 1), v(i, j + 1)]);
+  }
+  return fromTris(tris);
+}
+
 /** EI-A2: a flat ring facing +z (spectacle rims): `sides` quads between the outer and inner radius (2 triangles each). */
 export function ring(rOut: number, rIn: number, sides: number): THREE.BufferGeometry {
   const n = new THREE.Vector3(0, 0, 1);

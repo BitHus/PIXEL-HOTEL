@@ -13,9 +13,10 @@ import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareScene, squareViewItems, stallFront,
+  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StallId, type TownPin,
   ownedClothing,
+  castleGateMid, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -39,6 +40,7 @@ import { createTownMap3d } from './townMap3d.ts';
 import { setTownAvatar } from './townFade3d.ts';
 import { addTownSound } from './townSound3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
+import { setCastleGateOpen } from './castleFront3d.ts';
 
 export interface Square3dHooks {
   api: GameAPI;
@@ -63,6 +65,10 @@ export interface Square3dHooks {
   park?(): boolean;
   /** L2e: into the town park (the lakeside room) by the west road. */
   goPark?(): void;
+  /** SQ10: true while the castle gate is open (hall on + its staged step); with goCastle, stepping onto the gate walks into the great hall. */
+  castleOpen?(): boolean;
+  /** SQ10: into the castle's great hall through the gate. */
+  goCastle?(): void;
   /** The catalog's buy flows (confirm first, then one GameAPI call). */
   buys: StallBuys;
   /** CS4: the buys of one stall (through GameAPI.buyAtStall). */
@@ -95,6 +101,10 @@ export function setupSquare3d(h: Square3dHooks) {
   let carnivalArmed = false;
   /** L2e: the road to the town park, armed the same way. */
   let parkArmed = false;
+  /** SQ10: the castle gate, armed the same way (coming out of the hall never sends you back in). */
+  let castleArmed = false;
+  /** SQ10: the shut gate's line is said once per visit. */
+  let gateSaid = false;
   let life: SquareLife3d | null = null;
   /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
@@ -185,8 +195,16 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
 
+  /** SQ10: stepping onto the castle gate: into the great hall while it is open, else one calm line per visit (the portcullis is down). */
+  function gateStep(): void {
+    if (h.castleOpen?.()) return void h.goCastle?.();
+    if (gateSaid) return;
+    gateSaid = true;
+    toast('The portcullis is down. The great hall opens as your tavern grows.');
+  }
+
   const place: Place3d = {
-    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene)),
+    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
@@ -230,6 +248,12 @@ export function setupSquare3d(h: Square3dHooks) {
         else walkThen(into, null);
         return true;
       }
+      // TK1 THE TOWN KNOWS YOU: a tap on a townsperson = one line about you (never walks you away).
+      const folk = life?.pickFolk(ray) ?? null;
+      if (folk) {
+        void townTalk(folk);
+        return true;
+      }
       if (h.seats.tap(ray, ground)) return true;
       // SQ1: a tap on the fountain sits you on its rim (the side you tapped), a tap on a plaza bench on the bench (shared seat rule, guard).
       const seat = seatTap(ray, scene);
@@ -249,15 +273,18 @@ export function setupSquare3d(h: Square3dHooks) {
         h.goHotel();
         return true;
       }
+      // SQ10: a tap on (or just behind) the castle gate walks onto it; standing on it already steps through.
+      const gate = h.goCastle ? castleGateMid() : null;
+      if (gate && (onCastleGate(ground) || (ground.y < gate.y && Math.abs(ground.x - gate.x) < 48))) {
+        if (onCastleGate(me.pos) && !me.c.walking) gateStep();
+        else walkThen(gate, null);
+        return true;
+      }
       walkThen(ground, null);
       return true;
     },
     update(dt, t) {
       if (!scene) return;
-      // SQ3: far dolls and far stall goods draw cheaper (squareLod.ts).
-      const meAt = { x: me.pos.x / U, z: me.pos.y / U };
-      stalls?.lod(meAt);
-      life?.lod(meAt);
       stalls?.update(dt, t);
       life?.update(dt, t);
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
@@ -285,6 +312,13 @@ export function setupSquare3d(h: Square3dHooks) {
           carnivalArmed = false;
           h.goCarnival();
         } else if (!atRoad) carnivalArmed = true;
+      }
+      if (h.goCastle) {
+        const atGate = onCastleGate(me.pos);
+        if (atGate && castleArmed) {
+          castleArmed = false;
+          gateStep();
+        } else if (!atGate) castleArmed = true;
       }
       if (h.goPark) {
         const atPark = onParkTownExit(me.pos);
@@ -325,6 +359,16 @@ export function setupSquare3d(h: Square3dHooks) {
   };
 
   /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
+  /** TK1: the last line said (never twice in a row) and a tap counter for the pick's seed. */
+  let talkLast: string | null = null;
+  let talkN = 0;
+  async function townTalk(folk: { say(text: string): void }): Promise<void> {
+    const facts = await api.getTownTalk();
+    const line = townTalkLine(facts, (talkN++ * 7919) ^ Math.floor(Date.now() / 1000), talkLast);
+    talkLast = line.id;
+    folk.say(line.text);
+  }
+
   async function refreshErrand(): Promise<void> {
     if (!scene) return;
     life?.dispose();
@@ -339,9 +383,11 @@ export function setupSquare3d(h: Square3dHooks) {
   }
 
   /** Onto the square: by the south arch (the Travel pin) or out of the Grand Hotel's front door. */
-  async function enter(from: 'arch' | 'hotel' | 'carnival' | 'park' = 'arch'): Promise<void> {
+  async function enter(from: 'arch' | 'hotel' | 'tavern' | 'carnival' | 'park' | 'castle' = 'arch'): Promise<void> {
     const next = squareScene();
-    const at = from === 'hotel' ? squareHotelArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : squareArrival();
+    // SQ10: the portcullis is up while the great hall is open to you (baked into the square's static mesh: set before the world is built).
+    setCastleGateOpen(!!h.goCastle && h.castleOpen?.() === true);
+    const at = from === 'hotel' ? squareHotelArrival() : from === 'tavern' ? squareTavernArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : from === 'castle' ? (castleSquareArrival() ?? squareArrival()) : squareArrival();
     const viewItems = squareViewItems(next);
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v = await api.getSquare();
@@ -359,6 +405,8 @@ export function setupSquare3d(h: Square3dHooks) {
     tavernArmed = false;
     carnivalArmed = false;
     parkArmed = false;
+    castleArmed = false;
+    gateSaid = false;
     const parent = view.group.parent ?? view.group;
     stalls = buildStalls(parent, v);
     if (v.festival?.snow) {
@@ -372,7 +420,7 @@ export function setupSquare3d(h: Square3dHooks) {
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
     todayHit?.dispose();
     todayHit = todayBoardHit(parent);
-    me.c.face(from === 'hotel' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
+    me.c.face(from === 'hotel' || from === 'tavern' || from === 'castle' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
     h.hudForSquare(true);
   }
 
@@ -386,9 +434,17 @@ export function setupSquare3d(h: Square3dHooks) {
     talk,
     /** CS2: the notice board's panel (e2e; a tap on the board walks there first). */
     openBoard: (): Promise<void> => board.open(),
+    /** SQ10: the errand panel (the great hall's errand post opens it). */
+    openErrand: (): Promise<void> => errand.open(),
     /** JOB 9: the Today board's panel (e2e; a tap on the board walks there first) and the board's middle in world units (e2e screen point). */
     openToday: (): Promise<void> => today.open(),
     todayBoardAt: () => todayBoardMid(),
+    /** TK1 (e2e): the feet of the townsfolk that can be tapped for a line now (px). */
+    townFolkAt: (): Point[] => life?.folkAt() ?? [],
+    /** TK1 (e2e): the id of the last town line said (null = none yet) and how many were said. */
+    get townTalkSaid(): { id: string | null; n: number } {
+      return { id: talkLast, n: talkN };
+    },
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
     openTownMap: (): void => townMap.open(),
     /** The arch's middle (e2e: walk out to the Travel map). */

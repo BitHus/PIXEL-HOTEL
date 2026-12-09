@@ -11,7 +11,7 @@
 import { innDoorSpotRects } from './innDoors.ts';
 import { blockHitCooldownOf, blockReachOf, bonusesOf } from './skillRules.ts';
 import { kitchenZone } from './kitchen.ts';
-import { GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, BLOCK_STACK_MAX, BUILD_CELL, ROOM_BLOCKS_ENABLED } from './config.ts';
+import { GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, PRECIOUS_PICKUP_BEFORE_MS, PRECIOUS_RANKS, BLOCK_STACK_MAX, BUILD_CELL, ROOM_BLOCKS_ENABLED } from './config.ts';
 import { isSeedId } from './materials.ts';
 import { seedGrows } from './seeds.ts';
 import { getBlockType, isBlockId, type BlockCell, type BlockLookup, type BlockType } from './blockTypes.ts';
@@ -57,6 +57,7 @@ export type BlockProblem =
   | 'nothing_happens' // splicing: this pair makes nothing (or the same seed twice); the seeds stay in the bag
   | 'already_spliced' // the cell already holds two seeds
   | 'ripe' // splicing: the plant is already fully grown, harvest it first
+  | 'precious' // LR1: an ultra rare or legendary block has no safe pick-up once placed (break it, or it stays)
   | 'not_here'; // W4: one-world mode, new blocks and block seeds go on your land, not in a room (ROOM_BLOCKS_ENABLED / BlockContext.roomBlocks)
 
 /** Who is where: the avatars standing still (cells that stay free) and the one who places or hits. */
@@ -269,20 +270,59 @@ export interface BlockDrops {
   gems: number;
 }
 
+/** A break table by rank (BLOCK_DROPS for rooms, REALM_BLOCK_DROPS for the realm). */
+export type BreakTable = Readonly<Record<BlockType['rank'], { block: number; seed: number; gem: number; gemMin: number; gemMax: number }>>;
+
 /**
- * What a broken block gives, each part its own roll (so: block, seed, both, gems, or nothing), by the block's
- * rank (BLOCK_DROPS). Rolls in order: block, seed, each extra drop. No gems since 30 Nov (K2).
+ * What a broken block gives, each part its own roll (so: nothing, gems, the seed, the block, or any mix), by the block's rank. Rolls in
+ * order: block, seed, then (only with `gems`) the gem chance and its amount, then each extra drop. LR1 (owner 9 Dec): a ROOM break pays gems
+ * (BLOCK_DROPS, real amounts); the realm passes its own table and no gems.
  */
-export function blockDrops(type: BlockType, rng: Rng): BlockDrops {
-  const t = BLOCK_DROPS[type.rank];
+export function blockDrops(type: BlockType, rng: Rng, opts: { table?: BreakTable; gems?: boolean } = {}): BlockDrops {
+  const t = (opts.table ?? BLOCK_DROPS)[type.rank];
   const materials: Partial<Record<MaterialId, number>> = {};
   const add = (id: MaterialId): void => {
     materials[id] = (materials[id] ?? 0) + 1;
   };
   if (rng() < t.block) add(type.id);
   if (type.seedId && rng() < t.seed) add(type.seedId);
+  let gems = 0;
+  if (opts.gems && rng() < t.gem) gems = t.gemMin + Math.floor(rng() * (t.gemMax - t.gemMin + 1));
   for (const d of type.drops) if (rng() < d.chance) add(d.item);
-  return { materials, gems: 0 }; // 30 Nov (K2): blocks broken in a room pay no gems (every block there was placed or grown by the player)
+  return { materials, gems };
+}
+
+/** LR1: true for a PRECIOUS block (ultra rare, legendary): no safe pick-up once placed. */
+export function isPreciousBlock(id: string): boolean {
+  return isBlockId(id) && (PRECIOUS_RANKS as readonly string[]).includes(getBlockType(id).rank);
+}
+
+/** LR1: may the top block of a cell be picked up whole? Common and rare: yes. Precious: only an old save's block never hit since (PRECIOUS_PICKUP_BEFORE_MS). */
+export function canPickUpBlock(cell: Pick<BlockCell, 'id' | 'hitAt'>): boolean {
+  return !isPreciousBlock(cell.id) || cell.hitAt < PRECIOUS_PICKUP_BEFORE_MS;
+}
+
+/**
+ * LR1 PICK UP (build mode): the TOP block of a cell goes back to the bag WHOLE, nothing else: no seed, no gems, no drops, no xp (ledger
+ * 'block_return', one block). It only reverses a placement, so it can never make anything. Refused: 'not_owner', 'no_block', 'planted' (a
+ * plant stands on it), 'reach', 'precious' (an ultra rare or legendary block: breaking is the only way back; old saves: canPickUpBlock).
+ */
+export function pickUpBlock(state: GameState, roomId: number, c: number, r: number, at: number, from: Point | null): PlaceBlockResult {
+  const room = roomOf(state, roomId);
+  if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
+  const cell = blockInCell(room, c, r);
+  if (!cell || !isBlockId(cell.id)) return { ok: false, problem: 'no_block' };
+  if (plantInCell(room, c, r)) return { ok: false, problem: 'planted' };
+  if (from && !inReach(from, c, r, blockReachOf(bonusesOf(state.player)))) return { ok: false, problem: 'reach' };
+  if (!canPickUpBlock(cell)) return { ok: false, problem: 'precious' };
+  const key = blockKey(c, r);
+  const blocks = { ...room.blocks };
+  const rest = stackPop(blockStack(room, c, r));
+  if (rest.length > 0) blocks[key] = rest;
+  else delete blocks[key];
+  const paid = applyChange(withRoom(state, { ...room, blocks }), { reason: 'block_return', materials: { [cell.id]: 1 }, note: `pickup ${cell.id}@${key}` }, at);
+  if (!paid) return { ok: false, problem: 'no_block' };
+  return { ok: true, state: paid };
 }
 
 export type HitBlockResult =
@@ -325,7 +365,7 @@ export function hitBlock(
     const blocks = { ...room.blocks, [key]: [...stackPop(blockStack(room, c, r)), { ...cell, hits, hitAt: at }] };
     return { ok: true, kind: 'cracked', state: withRoom(state, { ...room, blocks }), hits, hardness };
   }
-  const drops = blockDrops(type, rng);
+  const drops = blockDrops(type, rng, { gems: true }); // LR1: a room break may pay gems (BLOCK_DROPS)
   const blocks = { ...room.blocks };
   const rest = stackPop(blockStack(room, c, r)); // ST1: only the TOP block breaks
   if (rest.length > 0) blocks[key] = rest;

@@ -6,7 +6,7 @@
 import { BLOCK_TYPES, getBlockType, isPaletteName, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 
-export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell'] as const;
+export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];

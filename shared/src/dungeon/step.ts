@@ -70,6 +70,7 @@ import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts'
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
@@ -84,6 +85,9 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
   if (e.mimic) return 'mimic';
   // The Twin Ooze and its small ones are slimes for drops and the Book.
   if (e.kind === 'twin_ooze' || e.kind === 'ooze_bit') return 'slime';
+  // 3.2b: the Wickling drops and counts as a slime, the Tomb Ram as a skeleton, until they get their own table and Book entry (OWNER OPEN).
+  if (e.kind === 'wickling') return 'slime';
+  if (e.kind === 'tomb_ram') return 'skeleton';
   // L7: the Ash Bowman and the Laser Sentinel drop and count as skeletons until they get their own table and Book entry (OWNER OPEN).
   return e.kind === 'ash_bowman' || e.kind === 'laser_sentinel' ? 'skeleton' : e.kind;
 }
@@ -685,6 +689,8 @@ function deeper(r: DungeonRun): void {
     plan = d.plan;
     r.dodge = resetDodge(r.dodge, d.emitters);
   }
+  // 3.2b: the next floor's Wicklings and Tomb Rams (own rng; only a run started with the flag).
+  if (r.mobs && !digPlan && r.place === 'crypt') plan = applyNewMobs(plan, r.seed, r.floor + 1);
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
   r.floor += 1;
@@ -849,6 +855,8 @@ function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): vo
 function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   // L7: the Ash Bowman and the Laser Sentinel have their own tick (ranged.ts).
   if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
+  // 3.2b: the Wickling and the Tomb Ram have their own tick (newMobs.ts); they walk with the usual chase.
+  if (isNewMobKind(e.kind)) return newMobTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) });
   const p = r.player;
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);
@@ -873,6 +881,14 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
     return;
   }
+  chase(r, e, grid, rng);
+}
+
+/** The usual chase: notice the player within ENEMY_CHASE_RANGE, walk at the kind's speed (straight with a free line, else a path). */
+function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
+  const p = r.player;
+  const stats = ENEMIES[e.kind];
+  const d = distance(e, p);
   if (d > ENEMY_CHASE_RANGE) {
     e.path = [];
     return;

@@ -6,6 +6,7 @@
 // later). "New!" marks what was first seen since the Book was last opened.
 
 import {
+  legendaryRoad,
   BOOK_TABS,
   BOOK_TAB_NAMES,
   PALETTE,
@@ -140,6 +141,25 @@ function iconUrl(e: Pick<BookEntry, 'kind' | 'id'>): string {
 
 function nameOfItem(id: string): string {
   return isMaterialId(id) ? getMaterialType(id).name : getFurnitureType(id).name;
+}
+
+/**
+ * LR1 THE LEGENDARY ROAD (shared legendaryRoad.ts): the goal page of the Splice tab. The two legendary blocks show from day one as '???';
+ * a step is '?' until one of its two seeds was seen, then its clue; once made, its name and pair. Plain rows (art hook: book-road classes).
+ */
+function roadBox(p: { seen: Readonly<Record<string, unknown>>; splicesFound: readonly string[] }): HTMLElement {
+  const box = el('div', 'panel-info book-road');
+  box.appendChild(el('div', 'book-road-title', 'Legendary road: two seeds a step, four steps up'));
+  for (const n of legendaryRoad(p)) {
+    const row = el('div', `book-road-step book-road-${n.state}`);
+    const name = n.name ?? (n.goal ? '??? (legendary block)' : n.state === 'hidden' ? '?' : '???');
+    const label = rankName('span', 'book-road-name', `${'*'.repeat(n.depth)} ${name}`, n.seed);
+    row.appendChild(label);
+    if (n.pair) row.appendChild(el('span', 'book-road-pair', ` = ${nameOfItem(n.pair[0])} + ${nameOfItem(n.pair[1])}`));
+    else if (n.clue) row.appendChild(el('span', 'book-road-clue', ` "${n.clue}"`));
+    box.appendChild(row);
+  }
+  return box;
 }
 
 export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, percent: number) => void, opts: BookPanelOptions = {}): BookPanel {
@@ -544,6 +564,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const stamps = stampsLine(tabStamps(p.seen, tab));
     for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
+    if (tab === 'splice') head.appendChild(roadBox(p));
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
     if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));

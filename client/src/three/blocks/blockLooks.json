@@ -1,5 +1,5 @@
 {
-  "_doc": "3D block looks (client/src/three/blocks/blockLooks.ts). One line per block id; every field is optional. pattern: planks brick stone tile glass metal leaves cloth glow soil straw crystal rune plain. overlay: moss speckle veins frost bands. Colours are palette names (default: the block's icon colours). An id with no line gets a look from its name and icon colours.",
+  "_doc": "3D block looks (client/src/three/blocks/blockLooks.ts). One line per block id; every field is optional. pattern: planks brick stone tile glass metal leaves cloth glow soil straw crystal rune plain chime cushion bell; sunburst starfield tide hearth moon = the five legendary road blocks. overlay: moss speckle veins frost bands. Colours are palette names (default: the block's icon colours). An id with no line gets a look from its name and icon colours.",
   "dirt": { "pattern": "soil", "top": "oak" },
   "clay": { "pattern": "plain", "overlay": "bands" },
   "thatch": { "pattern": "straw", "top": "butter" },
@@ -27,6 +27,11 @@
   "lava_glass": { "pattern": "glow", "base": "red", "detail": "orange", "glow": 1.1, "light": true },
   "quartz": { "pattern": "crystal", "top": "white", "opacity": 0.8, "glow": 0.2 },
   "obsidian": { "pattern": "stone", "overlay": "speckle", "shine": 0.8 },
+  "sunstone": { "pattern": "sunburst", "base": "orange", "detail": "gold", "top": "orange", "glow": 0.6, "opacity": 0.9, "shine": 0.8, "light": true },
+  "starcore": { "pattern": "starfield", "base": "night", "detail": "butter", "top": "night", "glow": 0.55, "shine": 0.85 },
+  "tidestone": { "pattern": "tide", "base": "navy", "detail": "cyan", "top": "navy", "glow": 0.25, "shine": 0.7 },
+  "hearthstar": { "pattern": "hearth", "base": "gold", "detail": "butter", "top": "gold", "glow": 0.55, "shine": 0.9, "light": true },
+  "moonwell": { "pattern": "moon", "base": "navy", "detail": "silver", "top": "navy", "glow": 0.8, "shine": 0.95, "light": true },
   "red_glass": { "pattern": "glass", "base": "red", "detail": "rose", "top": "rose", "mortar": "ink", "opacity": 0.55 },
   "orange_glass": { "pattern": "glass", "base": "orange", "detail": "butter", "top": "butter", "mortar": "ink", "opacity": 0.55 },
   "yellow_glass": { "pattern": "glass", "base": "gold", "detail": "butter", "top": "butter", "mortar": "ink", "opacity": 0.55 },

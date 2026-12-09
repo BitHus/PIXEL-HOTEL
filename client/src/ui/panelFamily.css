@@ -1,0 +1,196 @@
+/* POLISH 9 DEC (ui, owner: "polishing, make it better"; ROADMAP LF10 + LF5, POLISH-AUDIT-7DEC #6 / #7). 3D page only (styles3d.ts loads it
+   last). One panel family: every side panel and confirm card wears the Menu's plum-night card (rounded, 1 px lit top, ink ring, hard
+   drop) instead of the PixelLab wood-and-iron frame; on a phone the panel is centred (max 396 px, like the Menu) instead of hugging the
+   left edge with a strip of world on the right; the X sits INSIDE the card's top-right corner. The tan leftovers (Settings rows, the
+   emote wheel and phrases, the photo controls) become plum cards and ink pills. Look only: no markup change, no rule. */
+
+/* ---------- 1. The frame: the Menu's card ---------- */
+#ui :is(.panel-frame, .confirm-panel).ui-panel.ui-panel {
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-m);
+  background: var(--ui-bg);
+  background-clip: border-box;
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 3px 0 rgba(24, 20, 37, 0.55), 0 10px 24px rgba(24, 20, 37, 0.35);
+  image-rendering: auto;
+  padding: 8px 10px 10px;
+}
+
+/* The X: the same round disc, inside the corner (it hung on the iron corner plate). */
+#ui :is(.panel-frame, .confirm-panel).ui-panel .panel-close {
+  top: 2px;
+  right: 2px;
+}
+
+/* The title row leaves room for the X and reads as the Menu's header: candle title, one hairline under it. */
+#ui .panel-frame.ui-panel > .panel-title.plate {
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  margin: 0 0 6px;
+  padding: 2px 48px 4px 2px;
+  font-size: 20px;
+  letter-spacing: 0.5px;
+  box-shadow: 0 1px 0 rgba(254, 174, 52, 0.55);
+}
+
+/* ---------- 2. Phone: the panel is centred, at most the Menu's width ---------- */
+@media (max-width: 680px) {
+  #ui .panel:not(.bag) {
+    left: max(8px, calc((100vw - 396px) / 2), env(safe-area-inset-left));
+    right: max(8px, calc((100vw - 396px) / 2), env(safe-area-inset-right));
+    width: auto;
+    transform-origin: top center;
+  }
+}
+
+/* ---------- 3. Help fold: the lone '?' scroll on its own row becomes a labelled chip ---------- */
+#ui .panel-frame.ui-panel .help-fold > summary.help-q {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  height: 44px;
+  margin: 4px 0;
+  padding: 0 12px 0 4px;
+  white-space: nowrap;
+  filter: none;
+  border-radius: var(--r-full);
+  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  box-shadow: inset 0 0 0 1px var(--ui-lit);
+  color: var(--ui-muted);
+  font-family: var(--font), sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  cursor: pointer;
+  list-style: none;
+}
+#ui .panel-frame.ui-panel .help-fold > summary.help-q .pixel-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+#ui .panel-frame.ui-panel .help-fold > .help-q::-webkit-details-marker {
+  display: none;
+}
+#ui .panel-frame.ui-panel .help-fold > .help-q::after {
+  content: 'How it works';
+}
+#ui .panel-frame.ui-panel .help-fold[open] > .help-q {
+  color: var(--ui-accent);
+  box-shadow: inset 0 0 0 1px var(--ui-accent);
+}
+#ui .panel-frame.ui-panel .help-fold[open] > .help-q::after {
+  content: 'Hide help';
+}
+
+/* ---------- 4. LF5 tan out: Settings rows ---------- */
+#ui .gm3d .gm3d-settings .btn {
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s);
+  background: var(--ui-card);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  text-shadow: none;
+}
+#ui .gm3d .gm3d-settings .btn.on {
+  box-shadow: inset 0 0 0 2px var(--ui-accent), var(--ui-ring), var(--ui-drop);
+}
+#ui .gm3d .gm3d-settings .btn:active:not(:disabled) {
+  transform: translateY(1px);
+}
+#ui .gm3d .gm3d-opt {
+  padding-left: 10px;
+  padding-right: 10px;
+}
+#ui .gm3d .gm3d-opt-hint {
+  color: var(--ui-muted);
+  opacity: 1;
+}
+#ui .gm3d .gm3d-backbtn.btn {
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-full);
+  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  text-shadow: none;
+}
+
+/* ---------- 5. LF5 tan out: the emote wheel and the phrases ---------- */
+#ui .em3d .em3d-disc.btn {
+  border: 0;
+  border-image: none;
+  border-radius: 50%;
+  background: var(--ui-card);
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  text-shadow: none;
+}
+#ui .em3d .em3d-disc.btn:active:not(:disabled) {
+  transform: translate(var(--dx), calc(var(--dy) + 1px));
+}
+#ui .em3d .em3d-cap {
+  font-size: 11px;
+  margin-top: 2px;
+}
+#ui .em3d .em3d-say.btn {
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-full);
+  background: var(--ui-well, rgba(24, 20, 37, 0.55));
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream);
+  text-shadow: none;
+}
+#ui .em3d .em3d-say.btn:active:not(:disabled) {
+  transform: scale(0.96);
+}
+#ui .em3d .em3d-x.btn {
+  width: 45px;
+  height: 45px;
+  min-width: 45px;
+  padding: 0;
+  border: 0;
+  border-image: none;
+  box-shadow: none;
+  font-size: 0;
+  color: transparent;
+  text-shadow: none;
+  background: url('../assets/ui/close_x.png') center / 31px 31px no-repeat;
+  image-rendering: pixelated;
+}
+
+/* ---------- 6. LF5 tan out: photo mode controls (ink pills on the world, the chosen one candle) ---------- */
+#ui .photo-ui :is(.photo-chip, .photo-side, .photo-shutter, .photo-x).btn {
+  border: 0;
+  border-image: none;
+  background: rgba(24, 20, 37, 0.78);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 1px var(--ui-line), 0 2px 0 rgba(24, 20, 37, 0.55);
+  color: var(--ui-cream);
+  text-shadow: none;
+}
+#ui .photo-ui :is(.photo-chip, .photo-side).btn {
+  border-radius: var(--r-full);
+}
+#ui .photo-ui .photo-chip.btn.on {
+  background: var(--ui-accent);
+  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line), 0 2px 0 rgba(24, 20, 37, 0.55);
+  color: var(--ui-ink);
+}
+#ui .photo-ui .photo-shutter.btn {
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ui-cream), 0 2px 0 rgba(24, 20, 37, 0.55);
+}
+#ui .photo-ui .photo-x.btn {
+  font-size: 0;
+  color: transparent;
+  background: url('../assets/ui/close_x.png') center / 31px 31px no-repeat;
+  box-shadow: none;
+  image-rendering: pixelated;
+}
+#ui .photo-ui :is(.photo-chip, .photo-side, .photo-shutter).btn:active:not(:disabled) {
+  transform: scale(0.96);
+}

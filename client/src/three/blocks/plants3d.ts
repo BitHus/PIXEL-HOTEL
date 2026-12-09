@@ -10,6 +10,8 @@ import { HARVEST_POP_MS, harvestPop } from './harvestPop.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from './ripeTag.ts';
 import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } from './plantLooks.ts';
 import { cropModelForSeed } from './cropModels3d.ts';
+import { seedTreeModel } from './seedTrees3d.ts';
+import { InstancedParts } from '../realm/instancedParts.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
@@ -147,6 +149,13 @@ export function plantModel(seed: string, stage: 'sprout' | 'small' | 'full'): TH
   }
   if (!t) {
     const look = plantLook(seed as never);
+    if (look.form === 'blockbud') {
+      // SEED TREES 9 DEC: a block seed grows its own patterned tree (seedTrees3d.ts), true size per stage
+      t = seedTreeModel(seed, stage);
+      t.scale.setScalar(PLANT_SCALE);
+      templates.set(key, t);
+      return t.clone();
+    }
     t = stage === 'sprout' ? sproutModel(look.form, look) : fullModel(look.form, look);
     t.scale.setScalar((PLANT_SCALE * STAGE_BOOST[stage] * stageScale(stage)) / (stage === 'sprout' && look.form !== 'crystal' && look.form !== 'mushroom' ? stageScale('sprout') : 1));
     templates.set(key, t);
@@ -160,19 +169,36 @@ interface PlantView {
   ripe: boolean;
   shake: number;
   glint: THREE.Mesh | null;
+  /** The ripe count tag (a real sprite in the group: the plant proxies are instanced, so it is not a child of root). */
+  tag: THREE.Sprite | null;
   c: number;
   r: number;
 }
 
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
+let spliceTemplate: THREE.Group | null = null;
+/** The splice marker (a stake with a ball), one template, cloned (shared geometry: instanced). */
+function spliceMarker(): THREE.Group {
+  if (!spliceTemplate) {
+    spliceTemplate = new THREE.Group();
+    cyl(spliceTemplate, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
+    ball(spliceTemplate, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
+  }
+  return spliceTemplate.clone();
+}
+const invGroup = new THREE.Matrix4();
+const localRay = new THREE.Raycaster();
 
+/** SEED TREES 9 DEC: the plants are PROXIES (never in the scene) drawn by InstancedParts like the realm's (realm/realmPlants3d.ts): one
+ *  InstancedMesh per (geometry, material) of a seed and stage, so a full farm of 80 trees costs a few draw calls per kind, not 3 per plant. */
 export class PlantLayer3d {
   readonly group = new THREE.Group();
   private readonly views = new Map<string, PlantView>();
   private room: Room | null = null;
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
+  private readonly parts = new InstancedParts(this.group);
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
@@ -193,37 +219,40 @@ export class PlantLayer3d {
       const key = `${plant.seed}:${s.stage}:${s.spliced}:${y}`;
       const had = this.views.get(cell);
       if (had?.key === key) continue;
-      if (had) this.group.remove(had.root);
+      if (had) this.drop(had);
       const root = new THREE.Group();
       root.position.set(c + 0.5, y, r + 0.5);
       root.rotation.y = ((c * 7 + r * 13) % 8) * 0.4; // a little variety
       root.userData.cell = cell;
       root.add(plantModel(plant.seed, s.stage));
-      if (s.spliced) {
-        cyl(root, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
-        ball(root, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
-      }
+      if (s.spliced) root.add(spliceMarker());
       let glint: THREE.Mesh | null = null;
+      let tag: THREE.Sprite | null = null;
       if (s.ripe) {
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
         glint.position.set(0.2, 0.88, 0);
         root.add(glint);
-        const tag = ripeTagText(plant, now);
-        if (tag) {
-          const sp = ripeTagSprite(tag);
-          sp.position.set(0, RIPE_TAG_Y, 0);
-          root.add(sp);
+        const text = ripeTagText(plant, now);
+        if (text) {
+          tag = ripeTagSprite(text);
+          tag.position.set(c + 0.5, y + RIPE_TAG_Y, r + 0.5);
+          this.group.add(tag);
         }
       }
-      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, c, r });
-      this.group.add(root);
+      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, tag, c, r });
+      this.parts.add(root);
     }
     for (const [cell, v] of this.views) {
       if (keep.has(cell)) continue;
-      this.group.remove(v.root);
+      this.drop(v);
       this.views.delete(cell);
     }
     this.setLinks(room);
+  }
+
+  private drop(v: PlantView): void {
+    this.parts.remove(v.root);
+    if (v.tag) this.group.remove(v.tag);
   }
 
   /** GP3-7 companion rows: a thin line low between two partner plants side by side (shared farmCompanions.ts companionLinks). */
@@ -262,13 +291,20 @@ export class PlantLayer3d {
     const v = this.views.get(`${c},${r}`);
     if (!v) return;
     const ghost = v.root.clone();
-    this.group.add(ghost);
+    this.parts.add(ghost);
     this.pops.push({ mesh: ghost, age: 0, baseY: ghost.position.y });
   }
 
-  /** The cell of the plant under a ray, or null. */
+  /** The cell of the plant under a ray, or null (the proxies live in the group's space: the ray is moved there first). */
   pick(ray: THREE.Raycaster): { c: number; r: number } | null {
-    const hit = ray.intersectObjects([...this.views.values()].map((v) => v.root), true)[0];
+    this.group.updateMatrixWorld();
+    invGroup.copy(this.group.matrixWorld).invert();
+    localRay.ray.copy(ray.ray).applyMatrix4(invGroup);
+    localRay.near = ray.near;
+    localRay.far = ray.far;
+    const roots = [...this.views.values()].map((v) => v.root);
+    for (const r of roots) r.updateMatrixWorld(true);
+    const hit = localRay.intersectObjects(roots, true)[0];
     let o: THREE.Object3D | null = hit?.object ?? null;
     while (o && o.userData.cell === undefined) o = o.parent;
     if (!o) return null;
@@ -300,14 +336,20 @@ export class PlantLayer3d {
       p.mesh.position.y = p.baseY + pose.lift;
       p.mesh.scale.set(pose.sx, pose.sy, pose.sx);
       if (p.age >= HARVEST_POP_MS) {
-        this.group.remove(p.mesh);
+        this.parts.remove(p.mesh);
         this.pops.splice(i, 1);
       }
     }
+    this.parts.sync();
   }
 
   count(): number {
     return this.views.size;
+  }
+
+  /** Instanced meshes drawn now (perf, tests). */
+  get drawn(): number {
+    return this.parts.drawn;
   }
 
   /** FV1: every plant as a ring candidate (the base of its model in world units; growRing.growMarks picks the near ones). */

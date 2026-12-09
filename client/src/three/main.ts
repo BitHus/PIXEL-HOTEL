@@ -176,6 +176,8 @@ async function start(): Promise<void> {
     freeRect: () => freeArea(innerWidth, innerHeight),
     // AF5: a dust puff at the foot of a piece just placed (no camera move: never shake in the tavern).
     placed: (f) => particles.burst('dust', f.x, 0.05, f.z),
+    // LR1: a build-mode tap on a block picks it up whole (common and rare; precious blocks refuse).
+    pickBlock: (s) => blocks.pickUpAt(s),
   });
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);

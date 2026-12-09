@@ -20,6 +20,10 @@ import type { GiftItem, GiftOut, PlayerGifts, Rank } from '../types.ts';
 export const GIFT_DAILY_MAX = 1;
 /** An unopened gift goes back to the giver's box after this long (ms). */
 export const GIFT_EXPIRE_MS = 14 * 86_400_000;
+/** AU-5: handled gift rows (opened and acknowledged, or refused) are deleted on the server after this long (ms). */
+export const GIFT_DONE_KEEP_MS = 30 * 86_400_000;
+/** AU-5: the sender shown for a gift whose giver deleted the account (the name is wiped from the row). */
+export const GIFT_FORMER_GIVER = 'a former player';
 /** Unopened gifts in one box at most (past it a new gift is refused 'box_full'). */
 export const GIFT_BOX_MAX = 20;
 /** Server gift ids remembered as already received per save (older ones are acknowledged and never handed out again). */

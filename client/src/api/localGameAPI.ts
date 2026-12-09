@@ -29,7 +29,7 @@ import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/sh
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
-import { seasonForceFrom, squareView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
+import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
 import { memoryStorage, type SaveStorage } from './saveStorage.ts';
@@ -51,7 +51,7 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
-import { stageView, townToday, unlocked, type StageView, type TodayExtras, type TownToday } from '@pixel-hotel/shared';
+import { stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
@@ -59,6 +59,7 @@ import { visitorsApi } from './visitorsApi.ts';
 import { errandsApi } from './errandsApi.ts';
 import { ratsApi } from './ratsApi.ts';
 import { squareApi } from './squareApi.ts';
+import { castleApi } from './castleApi.ts';
 import { eventsApi } from './eventsApi.ts';
 import { realmApi } from './realmApi.ts';
 import { realmForageApi } from './realmForageApi.ts';
@@ -329,6 +330,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async placeBlock(c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> { return blocksFarmApi.placeBlock(this, c, r, blockId, facing); }
   async undoBlockLine(cells: readonly UndoCell[], blockId: string): Promise<{ room: Room; returned: number } | null> { return blocksFarmApi.undoBlockLine(this, cells, blockId); }
   async rotateBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.rotateBlock(this, c, r); }
+  async pickUpBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.pickUpBlock(this, c, r); }
   async hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r, sweep); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
   async upgradeRoom(roomId: number): Promise<Room | null> { return roomsApi.upgradeRoom(this, roomId); }
@@ -427,6 +429,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async renameSignature(): Promise<SignatureView | null> { return tavernApi.renameSignature(this); }
   async getSquare(): Promise<SquareView> { return squareView(this.state, this.now(), this.seasonForce); }
   async getTownToday(extras: TodayExtras = {}): Promise<TownToday> { return townToday(this.state, this.now(), unlocked(this.state, stagingOn()), extras, this.seasonForce); }
+  async getTownTalk(): Promise<TownTalkFacts> { return townTalkFacts(this.state, this.now(), unlocked(this.state, stagingOn())); }
+  async getCastle(tzOffsetMin: number): Promise<CastleView> { return castleApi.getCastle(this, tzOffsetMin); }
   async getBigCatch(): Promise<BigCatchLocal> { return bigCatchApi.getBigCatch(this); }
   async bigCatchReel(pulls: number) { return bigCatchApi.bigCatchReel(this, pulls); }
   async claimBigCatch(day: number, online: boolean) { return bigCatchApi.claimBigCatch(this, day, online); }

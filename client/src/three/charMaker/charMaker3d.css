@@ -565,16 +565,14 @@
 }
 .cm3d-tab:active { transform: scale(0.96); }
 .cm3d-tab:focus-visible { outline: 2px solid var(--ui-accent); outline-offset: 2px; }
+/* Cold reader round 3 (9 Dec): at 412 the panel is about 290 px inside; with the EI-R2 slots (Back, Hand, Face) the one scrolling row
+   cut the last tab in half under the fade and newcomers did not find it. The pills now WRAP onto a second row: every tab is whole. */
 .cm3d-avatar-panel .cm3d-tabs {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 6px;
-  padding: 0 24px 2px 8px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  overscroll-behavior-x: contain;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0, #000 8px, #000 calc(100% - 24px), transparent 100%);
+  padding: 0 4px 2px;
+  overflow: visible;
 }
 .cm3d-avatar-panel .cm3d-tab {
   flex: 0 0 auto;

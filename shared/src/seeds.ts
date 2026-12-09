@@ -62,6 +62,11 @@ export function isStarterSeed(seed: SeedId): boolean {
   return block !== undefined && !block.spliceOnly;
 }
 
+/** LR1: true for the seed of a `specialOnly` block (the road's cores and legendaries): only its own recipe in splice.json makes it. */
+export function isSpecialOnlySeed(seed: SeedId): boolean {
+  return BLOCK_TYPES.some((b) => b.seedId === seed && b.specialOnly === true);
+}
+
 /** True if this seed may take part in a splice: not legendary and not marked noSplice. */
 export function isSpliceable(seed: SeedId): boolean {
   if (seedRank(seed) === 'legendary') return false;

@@ -22,6 +22,9 @@ describe('blocky wiring switches', () => {
     // L7: the Ash Bowman and the Laser Sentinel draw as their own mobs.
     expect(mobKindOf({ kind: 'ash_bowman', mimic: false }, false)).toBe('ash_bowman');
     expect(mobKindOf({ kind: 'laser_sentinel', mimic: false }, false)).toBe('laser_sentinel');
+    // 3.2b: the Wickling and the Tomb Ram (?mobs=1) draw as their own modelled mobs.
+    expect(mobKindOf({ kind: 'wickling', mimic: false }, false)).toBe('wickling');
+    expect(mobKindOf({ kind: 'tomb_ram', mimic: false }, false)).toBe('tomb_ram');
   });
 
   it('poses: hurt falls off, move and wind-up are clamped', () => {

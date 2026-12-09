@@ -41,11 +41,11 @@ export function gemPieces(amount: number): GemPiece[] {
   return out;
 }
 
-/** The gems a broken block drops: its own table by rank (BLOCK_DROPS), 0 most of the time. */
+/** The gems a broken ROOM block drops: its own table by rank (BLOCK_DROPS, LR1: REAL amounts, no GEM_DROP_MULT), 0 most of the time. Same roll as blocks.ts blockDrops. */
 export function blockGemDrop(rank: Rank, rng: Rng): number {
   const t = BLOCK_DROPS[rank];
   if (rng() >= t.gem) return 0;
-  return dropAmount(t.gemMin + Math.floor(rng() * (t.gemMax - t.gemMin + 1)));
+  return t.gemMin + Math.floor(rng() * (t.gemMax - t.gemMin + 1));
 }
 
 /** The chance (0 to 1) that a happy guest who ordered something of this rank leaves a gem. */

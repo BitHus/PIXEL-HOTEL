@@ -63,10 +63,27 @@ function limb(a: THREE.Vector3, b: THREE.Vector3, r: number, radial = 4): THREE.
 
 /** THE SHARED PLINTH: a low walnut foot, rounded square (4-sided lathe turned to face front), bevelled, a metal name plate on the front. */
 export function plinth(s: SoftPart, metal: Metal): void {
+  // TROPHIES 9 DEC RANK TRIM (owner: rare things must LOOK rare): the plinth itself climbs with the rank, so the rank reads before the topper.
+  // Every plate carries a jewel in the UI's rank colour (lantern.css --rank-*): rare sky, ultra rare orchid; legendary a red one on gold.
+  // rare (bronze) = plain walnut + plate + jewel; ultra rare (silver) = + a silver band round the lip; legendary (gold) = a CRIMSON velvet
+  // cushion top, gold bands at lip AND foot. +8 / +16 / +24 tris.
+  const legend = metal === 'gold';
   const foot = lathe([[0, 0], [0.47, 0], [0.48, 0.13], [0.43, 0.17], [0.4, 0.24], [0.37, PLINTH_TOP], [0, PLINTH_TOP]], 4).rotateY(Math.PI / 4);
-  s.add(foot, (c, n) => (n.y > 0.6 ? (c.y > 0.2 ? 'oak' : 'walnut') : n.y < -0.5 ? 'outline' : 'walnut'));
+  const cushion: Paint = (_c, n) => (n.dot(lightIn(0)) > 0.75 ? 'red' : 'crimson');
+  s.add(foot, (c, n) => (n.y > 0.6 ? (c.y > 0.2 ? (legend ? call(cushion, c, n) : 'oak') : 'walnut') : n.y < -0.5 ? 'outline' : 'walnut'));
   // the name plate (bevel lit at its top)
   s.add(new THREE.BoxGeometry(0.34, 0.075, 0.03), metalPaint(metal, 0, 0.9), [0, 0.07, 0.335]);
+  // the jewel on the plate, facing the camera
+  const lit: PaletteName = legend ? 'white' : metal === 'silver' ? 'rose' : 'cyan';
+  const body: PaletteName = legend ? 'red' : metal === 'silver' ? 'orchid' : 'sky';
+  s.add(new THREE.OctahedronGeometry(1, 0), (_c, n) => (n.dot(lightIn(0)) > 0.5 ? lit : body), [0, 0.07, 0.362], [0, 0, 0], [0.052, 0.05, 0.026]);
+  if (metal === 'bronze') return;
+  // a metal band standing proud of the sloped lip (4-sided like the plinth, open: 8 tris)
+  const band = (y0: number, y1: number, r0: number, r1: number): void => {
+    s.add(new THREE.CylinderGeometry(r1, r0, y1 - y0, 4, 1, true).rotateY(Math.PI / 4), metalPaint(metal, 0, 0.85), [0, (y0 + y1) / 2, 0]);
+  };
+  band(0.165, 0.232, 0.447, 0.418);
+  if (legend) band(0.0, 0.03, 0.493, 0.495);
 }
 
 /** One topper, turned by yaw: its own SoftPart so its paint sees the light in its own frame. */

@@ -2,11 +2,12 @@
 // cap, the receiver's switch, blocks and mutes, blocked items, and the HTTP routes behind PB_GIFTS.
 import type { AddressInfo } from 'node:net';
 import Database from 'better-sqlite3';
-import { GIFT_DAILY_MAX, GIFT_EXPIRE_MS } from '@pixel-hotel/shared';
+import { GIFT_DAILY_MAX, GIFT_DONE_KEEP_MS, GIFT_EXPIRE_MS, GIFT_FORMER_GIVER } from '@pixel-hotel/shared';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadConfig } from './config.ts';
 import { migrate, openDb, SCHEMA_VERSION, type Db } from './db.ts';
-import { ackGift, claimGift, expireGifts, giftBox, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
+import { deleteAccount } from './admin.ts';
+import { ackGift, claimGift, expireGifts, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { createApiServer } from './http.ts';
 import { claimPublicName, setBlock } from './rooms.ts';
 import { setMute } from './moderation.ts';
@@ -24,6 +25,7 @@ function freshDb(): { db: Db; a: number; b: number; c: number } {
   return { db, a: mk('anna'), b: mk('bob'), c: mk('cleo') };
 }
 const KEY = 'key0000000000001';
+const DAY = 86_400_000;
 
 describe('migration 8', () => {
   it('an older database keeps its accounts and gets the gifts table and the switch (default on)', () => {
@@ -110,6 +112,26 @@ describe('open exactly once, refuse, expire', () => {
     expect(expireGifts(db, now + GIFT_EXPIRE_MS + 1)).toBe(2);
     expect(giftBox(db, a, now).gifts).toHaveLength(1);
     expect(giftBox(db, b, now).gifts).toHaveLength(0);
+  });
+  it('AU-5: deleting the giver wipes its name from gifts still in a box and removes its handled rows; old handled rows are pruned', () => {
+    const { db, a, b, c } = freshDb();
+    const s1 = sendGift(db, a, { to: 'Bob Inn', item: TURNIP, key: KEY }, true, now);
+    const s2 = sendGift(db, a, { to: 'Cleo Inn', item: TURNIP, key: 'key0000000000002' }, true, now + DAY);
+    if (!s1.ok || !s2.ok) throw new Error('send');
+    claimGift(db, c, s2.id, now + DAY);
+    ackGift(db, c, s2.id, now + DAY); // done
+    expect(deleteAccount(db, 'anna')).toEqual({ ok: true });
+    expect(giftBox(db, b, now).gifts).toMatchObject([{ id: s1.id, from: GIFT_FORMER_GIVER }]);
+    expect(db.prepare('SELECT COUNT(*) AS n FROM gifts WHERE id = ?').get(s2.id)).toEqual({ n: 0 });
+    expect(JSON.stringify(db.prepare('SELECT * FROM gifts').all())).not.toContain('anna');
+    // pruning: a done row is kept GIFT_DONE_KEEP_MS after its last change, then deleted; a pending one never
+    const s3 = sendGift(db, b, { to: 'Cleo Inn', item: TURNIP, key: 'key0000000000003' }, true, now);
+    if (!s3.ok) throw new Error('send');
+    claimGift(db, c, s3.id, now);
+    ackGift(db, c, s3.id, now);
+    expect(pruneGifts(db, now + GIFT_DONE_KEEP_MS - 1)).toBe(0);
+    expect(pruneGifts(db, now + GIFT_DONE_KEEP_MS + 1)).toBe(1);
+    expect(db.prepare("SELECT id FROM gifts WHERE state = 'pending'").all()).toEqual([{ id: s1.id }]);
   });
   it('the box never shows the giver account or username, only the public name', () => {
     const { db, a, b } = freshDb();

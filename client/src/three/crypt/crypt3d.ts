@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, useTarget, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, moodLine, useTarget, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -31,6 +31,8 @@ import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createCryptHud3d } from './cryptHud3d.ts';
 import { askCryptRun } from './dailyCryptCard.ts';
 import { CRYPT_LOOK, cryptLook, twistChip } from './cryptLook.ts';
+import { moodFog, moodOf } from './cryptMood.ts';
+import { CryptMotes3d } from './cryptMotes3d.ts';
 import { createFightButtons3d } from './fightButtons3d.ts';
 import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
@@ -105,13 +107,19 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
   const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
   let torchPower = CRYPT_LOOK.torch;
-  /** RT2: the light and the HUD chip of this run's twist (a plain run = the values above). */
+  /** RT2: the light and the HUD chip of this run's twist (a plain run = the values above). RT4: the floor's mood colours the fog,
+   *  the sky light and the particles (cryptMood.ts; the Old Crypt mood = RT1's values exactly). */
   function applyLook(r: DungeonRun): void {
     const look = cryptLook(r);
-    (scene.background as THREE.Color).set(look.fog);
-    fogged.color.set(look.fog);
-    hemi.intensity = look.hemi;
+    const mood = moodOf(r);
+    const fogHex = moodFog(mood, look.dark);
+    (scene.background as THREE.Color).set(fogHex);
+    fogged.color.set(fogHex);
+    hemi.color.set(mood.sky);
+    hemi.groundColor.set(mood.ground);
+    hemi.intensity = look.hemi * mood.hemi;
     moon.intensity = look.moon;
+    motes.setKind(mood.motes, { x: r.player.x / U, z: r.player.y / U });
     torch.distance = look.torchReach;
     torchPower = look.torch;
     hud.twist(twistChip(r));
@@ -119,6 +127,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   scene.add(hemi, moon, moon.target, torch);
   const map = new CryptMap3d(scene);
   const mobs = new CryptMobs3d(scene);
+  /** RT4: the mood's floating motes (one Points draw call). */
+  const motes = new CryptMotes3d(scene);
   // L7 DODGE ENEMIES (?dodge=1): aim lines, warning lines, beams, arrows (nothing to draw in a run without the flag).
   const dodgeFx = new DodgeFx3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
@@ -269,6 +279,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.hold('sword');
     me.setRunMode(true);
     newFloor(r);
+    // RT4: the first floor's mood line (deeper floors say it with the stairs toast).
+    if (!paused) toast(moodLine(moodOf(r), r.floor));
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
@@ -373,6 +385,20 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'beam_fire':
           dodgeFx.cue(e.t, clockS);
           break;
+        // 3.2b NEW MONSTERS (?mobs=1): the ram's charge drums off, it runs into a wall (dazed: hit it now), a Wickling pops.
+        case 'charge':
+          dodgeFx.cue('charge', clockS);
+          break;
+        case 'dazed':
+          hud.float('dazed!', 'xp', enemyPoint(e.enemyId));
+          shake = Math.max(shake, 0.1);
+          break;
+        case 'burst':
+          mobs.kill(e.enemyId);
+          dodgeFx.cue('burst', clockS);
+          hud.float('pop!', e.hit ? 'hurt' : 'miss', () => screenOf(new THREE.Vector3(e.x / U, 0.8, e.y / U)));
+          shake = Math.max(shake, e.hit ? 0.16 : 0.08);
+          break;
         case 'no_target':
           if (clockS - noTargetAt > 1.5) toast('No enemy in reach.');
           noTargetAt = clockS;
@@ -412,7 +438,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           hud.float(e.healed > 0 ? `+${e.healed}` : 'yum', 'heal', avatarAt(1.9));
           break;
         case 'stairs':
-          toast(e.healed > 0 ? `Floor ${e.floor}. The stairs healed ${e.healed} hp.` : `Floor ${e.floor}.`);
+          // RT4: the new floor's mood line, then the heal.
+          toast(e.healed > 0 ? `${moodLine(moodOf(r), e.floor)} The stairs healed ${e.healed} hp.` : moodLine(moodOf(r), e.floor));
           h.sfx?.('door');
           break;
         case 'level_up':
@@ -676,6 +703,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const g = rig.ground();
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });
+      motes.update(dt, t, { x: ax, z: az }, prefersReducedMotion());
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       dodgeFx.update(t, r, fog.lit, prefersReducedMotion());
       // TWO THUMBS: the facing (stick, else the drawn movement), the ACTION word and the target ring.

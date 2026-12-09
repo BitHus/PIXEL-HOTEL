@@ -1,0 +1,15 @@
+{
+  "goals": ["hearthstar_seed", "moonwell_seed"],
+  "steps": [
+    { "seed": "glass_seed", "a": "planks_seed", "b": "stone_seed", "depth": 1 },
+    { "seed": "lantern_block_seed", "a": "clay_seed", "b": "thatch_seed", "depth": 1 },
+    { "seed": "cinder_block_seed", "a": "glass_seed", "b": "lantern_block_seed", "depth": 2 },
+    { "seed": "amber_block_seed", "a": "clay_seed", "b": "glass_seed", "depth": 2 },
+    { "seed": "frost_brick_seed", "a": "glass_seed", "b": "thatch_seed", "depth": 2 },
+    { "seed": "sunstone_seed", "a": "cinder_block_seed", "b": "amber_block_seed", "depth": 3, "clue": "Cinders of the fire, held in honey light." },
+    { "seed": "starcore_seed", "a": "cinder_block_seed", "b": "lantern_block_seed", "depth": 3, "clue": "Cinders of the deep, with a lantern's light." },
+    { "seed": "tidestone_seed", "a": "frost_brick_seed", "b": "glass_seed", "depth": 3, "clue": "Brick of ice, and glass as clear as water." },
+    { "seed": "hearthstar_seed", "a": "sunstone_seed", "b": "starcore_seed", "depth": 4, "clue": "A sun in the hand, a star at the heart." },
+    { "seed": "moonwell_seed", "a": "tidestone_seed", "b": "starcore_seed", "depth": 4, "clue": "The tide, under a star." }
+  ]
+}

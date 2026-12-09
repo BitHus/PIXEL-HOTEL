@@ -24,6 +24,8 @@ import {
   boughtBlockGemReturn,
   walletBiggestShare,
   walletGemsPerHour,
+  blockFarmGemsPerHour,
+  mixedBySource,
   expectedSpares,
   focusedGems,
   hoursToAfford,
@@ -51,7 +53,7 @@ import { seededRng } from './rng.ts';
 import { SPLICE_RECIPES } from './splice.ts';
 import { allRecipes, categoryWeights } from './spliceRule.ts';
 import { SEED_CATEGORIES, seedCategory } from './seedCategory.ts';
-import { allSeedIds, isSpliceable, isStarterSeed, seedGrows, seedRank } from './seeds.ts';
+import { allSeedIds, isSpecialOnlySeed, isSpliceable, isStarterSeed, seedGrows, seedRank } from './seeds.ts';
 import { packPool } from './packs.ts';
 import { biggestXpShare, focusedCommonFarmXp, hoursToLevel, mixedXpPerHour, xpBySource, XP_STAGES } from './balanceXp.ts';
 import { LEVEL_TOTAL_XP, MAX_LEVEL } from './levels.ts';
@@ -72,11 +74,24 @@ describe('the seed loop is closed', () => {
     }
     for (const b of BLOCK_TYPES.filter((x) => !isBasicTerrain(x.id))) expect(seedHarvestReturn(b.id), b.id).toBe(SEED_BACK_CHANCE);
   });
-  it('K2: no gems from room blocks or block-seed harvests in the maths either', () => {
-    for (const b of BLOCK_TYPES) {
-      expect(gemsPerBreak(b.rank)).toBe(0);
-      expect(seedLineageGems(b.id)).toBe(0);
+  it('LR1 (owner 9 Dec): room breaks pay gems again, rarer = bigger piles, and breaking stays a MINOR gem source in every mixed hour', () => {
+    expect(gemsPerBreak('common')).toBeLessThan(gemsPerBreak('rare'));
+    expect(gemsPerBreak('rare')).toBeLessThan(gemsPerBreak('ultra_rare'));
+    expect(gemsPerBreak('ultra_rare')).toBeLessThan(gemsPerBreak('legendary'));
+    for (const st of STAGES) {
+      const blocks = mixedBySource(st).get('block') ?? 0;
+      expect(blocks / walletGemsPerHour(st), st).toBeLessThanOrEqual(BALANCE_TARGETS.maxBreakGemShare);
     }
+    // the exploit ceiling (1800 breaks an hour on endless basic blocks) is still under a quarter of a new player's mixed wallet hour
+    expect(blockFarmGemsPerHour(true)).toBeLessThan(walletGemsPerHour('new') * 0.25);
+  });
+  it('LR1: no endless loop: every non-basic lineage dies out (ratio < 1, so its gems are finite) and a legendary never comes back whole', () => {
+    for (const b of BLOCK_TYPES.filter((x) => !isBasicTerrain(x.id))) {
+      expect(seedRatio(b.id), b.id).toBeLessThan(1);
+      expect(Number.isFinite(seedLineageGems(b.id)), b.id).toBe(true);
+    }
+    expect(seedRatio('hearthstar')).toBeLessThan(0.5);
+    expect(seedLineageGems('hearthstar')).toBeLessThan(40);
   });
   it('ECON-1: a block bought with gems and punched until it is gone gives back only a small part of its price', () => {
     expect(boughtBlockGemReturn()).toBeLessThanOrEqual(BALANCE_TARGETS.maxBoughtBlockGemReturn);
@@ -361,7 +376,7 @@ describe('SG2 splice gate: every pair of the general rule', () => {
   it('9. distribution: every result seed of the pool is made by at least 2 pairs and no category strays more than 8 points from its weight', () => {
     const made = new Map<string, number>();
     for (const x of all) made.set(x.result, (made.get(x.result) ?? 0) + 1);
-    const pool = allSeedIds().filter((s) => !isStarterSeed(s) && isSpliceable(s));
+    const pool = allSeedIds().filter((s) => !isStarterSeed(s) && isSpliceable(s) && !isSpecialOnlySeed(s)); // LR1: road seeds come only from their own recipe
     for (const s of pool) expect(made.get(s) ?? 0, s).toBeGreaterThanOrEqual(2);
     const general = all.filter((x) => !x.special);
     // Only categories that HAVE a pool seed can be hit; until SG3 fills the pools the weights are renormalised over those (every category with 3+ seeds per rank 0..2 means all).

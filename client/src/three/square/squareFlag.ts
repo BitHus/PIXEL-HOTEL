@@ -39,8 +39,13 @@ export function shopPacksOnly(): boolean {
 
 /** CS4: "Go to the square" from Find it or the Build pieces list: places3d listens (only while the square is on). */
 export const SQUARE_GO_EVENT = 'pb-square-go';
-export function askGoSquare(): void {
-  globalThis.dispatchEvent?.(new Event(SQUARE_GO_EVENT));
+/** R3-7: `from` 'tavern' = out of the tavern's front door: you arrive in front of the tavern facade (shared squareTavernArrival), not at the arch. */
+export function askGoSquare(from: 'arch' | 'tavern' = 'arch'): void {
+  globalThis.dispatchEvent?.(new CustomEvent(SQUARE_GO_EVENT, { detail: from }));
+}
+/** The `from` of a SQUARE_GO_EVENT ('arch' for anything else). */
+export function squareGoFrom(e: Event): 'arch' | 'tavern' {
+  return (e as CustomEvent<unknown>).detail === 'tavern' ? 'tavern' : 'arch';
 }
 
 /** The Debug row: the stored device choice. */

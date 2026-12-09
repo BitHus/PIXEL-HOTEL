@@ -396,7 +396,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   for each room), dungeon gear and potions (section 10), dungeon key 10 gold, seeds and farm
   upgrades (section 10b), smelting fees (section 10c).
 - Gem sink (step BG8, prices BG9): packs are bought with gems (config PACKS; the contents are shared/data/packs.json). Packs in
-  v1: Random Blocks (5 blocks, 40 gems), Basic Seeds (5 seeds, 30), Common Clothes (3 pieces, 75) and Rare Clothes (3 pieces,
+  v1: Random Blocks (5 blocks, 40 gems), Basic Seeds (5 seeds, 30; now the Block Seeds Pack, block seeds only, MOVED-GEMSINK), Common Clothes (3 pieces, 75) and Rare Clothes (3 pieces,
   225). Targets (config BALANCE_TARGETS): the first pack within 45 minutes of a new game (about 25), a Common Clothes Pack
   about an hour and a Rare Clothes Pack about 3.5 hours (K2: was 3) of mixed play at level 3. A
   roll picks a rank first (RANK_WEIGHTS times the pack's multiplier, as for loot), then an item of that rank in the
@@ -849,6 +849,17 @@ CLAUDE.md keeps a short form of each and points here as MOVED-<tag>.
 - KITCHEN ZONE (T1, now the ANNEX above): per tavern shape and level a cell rectangle (shared/data/roomShapes.json `kitchen`, OUTSIDE the main floor, open to the tavern; levels 2 and 3 grow it). Staff only like behind the bar: guests never walk or sit there (npcGrid, tavernSeats); the owner may build in it. Shown as a faint tint while placing and in the Room panel.
 
 ### MOVED-BLOCKS
+- LR1 BREAKING AND PICKING UP (owner 9 Dec, docs/PLAN-LEGENDARY-SPLICE.md 8; replaces "room blocks pay no gems"): a block broken in a ROOM rolls
+  each part on its own (blocks.ts blockDrops, config BLOCK_DROPS, real gem amounts): block back / seed / gem chance x pile = common 0.14 / 0.11 / 0.06 x 1,
+  rare 0.14 / 0.08 / 0.08 x 2-4, ultra rare 0.07 / 0.06 / 0.10 x 6-10, legendary 0 / 0.10 / 0.33 x 20-30. Nothing at all is the usual result (common
+  72%, rare 73%, ultra 79%, legendary 60%). Expected per break: gems 0.06 / 0.24 / 0.8 / 8.25; seeds per block punched until gone 0.13 / 0.09 / 0.065 / 0.10.
+  A basic seed's whole loop = 1.48 seeds (gate 1.1..1.5), every other lineage dies out (ratio < 1); breaking is about 2-4% of the wallet hour (gate
+  maxBreakGemShare 6%); GEMS.harvest 0.30 -> 0.25 (its raise only paid for the block gems taken away 30 Nov). The REALM keeps its old table
+  (REALM_BLOCK_DROPS, terrain pays no gems). PICK UP (GameAPI pickUpBlock, build mode: a tap on a block): the TOP block of a cell goes back to the bag
+  whole, ledger 'block_return', no seed, no gems, nothing else (place + pick up never makes anything). PRECIOUS blocks (ultra rare, legendary) have
+  NO pick-up ('precious'): one clear question before placing ('Once placed you can only break it, and you will probably lose it'), never in a hold-line,
+  and a punch needs a long press (PRECIOUS_HOLD_MS 700 before the first hit, the hit bar shows). One-time protection: a precious block placed before
+  PRECIOUS_PICKUP_BEFORE_MS (10 Dec 2026 UTC) and never hit since keeps its pick-up (its BlockCell.hitAt, no save change).
 - BLOCKS (BG5, ST1): Room.blocks = a foreground layer, a STACK of 1 to BLOCK_STACK_MAX (3, config) blocks per cell, bottom first (shared/data/blocks.json, items
   in the bag and hotbar). A block goes on top of the stack (cell problem 'stack_full' at the max); a punch hits and breaks only the TOP block; a plant needs a single
   bottom block ('stacked' otherwise). Never on the door zone, off the floor, on floor furniture, plants, or
@@ -939,7 +950,7 @@ CLAUDE.md keeps a short form of each and points here as MOVED-<tag>.
 
 ### MOVED-GEMSINK
 - GEM SINK (BG8, numbers BG9): packs cost gems (config PACKS; shared/data/packs.json; pure openPack in shared/src/packs.ts):
-  Random Blocks 320, Basic Seeds 240 (5 rolls each), Common Clothes 600, Rare Clothes 1800 (3 rolls; code numbers, the old 40 / 30 / 75 / 225 were stale). Rank first (RANK_WEIGHTS times
+  Random Blocks 320, Block Seeds 240 (5 rolls each; id basic_seeds; owner 9 Dec: BLOCK seeds only, the 8 common + 3 rare non-splice block seeds, odds still 88.2 / 11.8; food seeds come from the seed stall, chests and splicing), Common Clothes 600, Rare Clothes 1800 (3 rolls; code numbers, the old 40 / 30 / 75 / 225 were stale). Rank first (RANK_WEIGHTS times
   the pack's multiplier), then an item. EI-R1 (owner L19 Q6): hair and the tunic are out of the clothes pools (`pack: false`); Common Clothes rolls common 80 / rare 20 (multipliers 1 / 0.9375; was 88.2 / 11.8), Rare Clothes rare 70 / ultra rare 25 / legendary 5 (multipliers 3.5 / 50/9 / 10; was 80 / 18 / 2). Every copy is a wardrobe item (Player.wardrobe; extra copies show as spares) and stays in the bag (no selling since 18 Nov). GEM INCOME (BG9, config GEMS + BLOCK_DROPS, targets BALANCE_TARGETS): a mixed hour gives about 55 gems
   (new player), 70 (level 3), 100 (level 8); no source over 50% (K2, 30 Nov: blocks broken in a room and block-seed harvests pay NO gems, crop harvest gems 0.30; mixed hour now 419 / 497 / 675 gems, ECON-1 units); first pack about 25 min, Common Clothes about 1.1 h, Rare Clothes
   about 3.5 h at level 3. Closed loops: seed ratio of every NON-basic block seed under 0.85 (the ten basic terrain blocks, blocks.json `basic`, multiply: 1.1 harvest only, at most 1.5 lineage), gold per gem through catalog blocks at least 30,
@@ -978,6 +989,20 @@ CLAUDE.md keeps a short form of each and points here as MOVED-<tag>.
   furniture and styles are crafted (shared/data/recipes.json), never in the catalog.
 
 ### MOVED-FARM
+- LR1 BLOCK SPLICES AND THE LEGENDARY ROAD (owner 9 Dec, docs/PLAN-LEGENDARY-SPLICE.md 8): a spliced plant whose new seed grows a BLOCK gives that
+  block (SEED_YIELD of the result's rank, Bountiful too) and the new seed only by chance (LR1b: spliceBlockSeedChanceOf, SPLICE_BLOCK_SEED_CHANCE 0.4,
+  Seed keeper up to SPLICE_BLOCK_SEED_MAX 0.8; plain harvests keep SEED_BACK_CHANCE 0.3), no gems (like every
+  block-seed harvest); break the blocks for more seed chances. Drink, dish, crop, furniture and clothes splices keep giving the new seed (one). HarvestRoll
+  gains resultQty. THE ROAD (shared/data/legendaryRoad.json, legendaryRoad.ts): glass (planks + stone), lantern block (clay + thatch), cinder (glass +
+  lantern), amber (clay + glass), frost brick (glass + thatch); LR1b (owner 9 Dec, shorter road, four steps): SUNSTONE
+  (cinder + amber), STARCORE (cinder + lantern), TIDESTONE (frost brick + glass) = ultra rare cores; HEARTHSTAR (Sunstone + Starcore) and MOONWELL
+  (Tidestone + Starcore) = the two legendary BLOCKS (12 h splice). The 5 new seeds are `specialOnly` (only their own recipe; the general rule's pool
+  skips them, no hashed pair moved). The Random Blocks Pack rolls them too (rankWeights legendary 0.4 = 0.2% a roll, about 1 pack in 100; the card
+  says so). Book > Splice shows the road: the goals as '???', a step '?' until one parent was seen, then its clue, then name + pair. Simulated
+  (`npm run simulate:legendary`, 400 runs, 80 farm cells): a keen player (plants 1.3 x the expected need) = Hearthstar about 210 splices, 550
+  blocks broken, 310 basic seeds, about 1.8 h hands-on (Moonwell 160 / 420 / 245, 1.4 h); days from the first planting: 0.8 if harvested the moment
+  it is ripe, 2.0 (Moonwell 1.2; 90%: 2.0) visiting 4 times a day, 3.0 (Moonwell 2.5; 90%: 3.0) twice a day. Planting only the expected need: about
+  90 splices, 0.8 h hands-on, 2.0 / 3.0 days (90%: 2.2 / 4.5). The days are set by the chain (21 min + 3 h + 3 h + 12 h splices), not by luck.
 - Outdoor room (kind 'farm', 3 levels, open from the start), FREE-FORM since BG6: no fixed plots and, since K1, nothing
   fixed at all (the cooking pot is gone). SOIL = floor cells painted 'soil' (new farm: a 6 x 2 patch; the player paints
   or removes soil for free, Room > Paint soil). Soil is for FOOD crops: every other seed (block, ore, drink, furniture, clothing, style) is planted on any BLOCK cell

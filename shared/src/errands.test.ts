@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CARNIVAL_TICKET_PER_QUEST } from './config.ts';
-import { ERRANDS, errandDone, errandOffer, errandRegulars, handInErrand } from './errands.ts';
+import { CARNIVAL_TICKET_PER_QUEST, ERRAND_TICKET_HANDINS_MAX } from './config.ts';
+import { ERRAND_SOURCES, ERRANDS, errandAskable, errandDone, errandOffer, errandRegulars, errandView, handInErrand } from './errands.ts';
+import { STAGE_IDS, unlocked } from './staging.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -96,5 +97,64 @@ describe('L14b carnival tickets from errands (carnival.ts carnivalTicketsForErra
     expect(entry.furnitureUids).toHaveLength(1);
     expect(r.state.player.wallet).toEqual(s.player.wallet);
     expect(handInErrand(r.state, e.id, T0 + 1, true)).toBeNull();
+  });
+});
+
+describe('TK2 twenty askers, only what the save can get', () => {
+  const OPEN: readonly string[] = ['start', ...STAGE_IDS];
+
+  it('about twenty askers, each ask is a thing its place gives, gifts stay small decor', () => {
+    expect(ERRANDS.length).toBeGreaterThanOrEqual(18);
+    for (const k of Object.keys(ERRAND_SOURCES)) expect(OPEN, k).toContain(k);
+    for (const e of ERRANDS) {
+      const from = ERRAND_SOURCES[e.needs ?? 'start'];
+      expect(from, `${e.id} needs ${e.needs}`).toBeDefined();
+      for (const m of Object.keys(e.ask)) expect(from, `${e.id} asks ${m}`).toContain(m);
+      // The gift stays the size of the first three errands' gifts (plant 4, lamp 6, sign 25): small catalog decor, never a coin.
+      const g = getFurnitureType(e.gift);
+      expect(g.baseValue, e.id).toBeLessThanOrEqual(25);
+      expect(g.inCatalog === false, e.id).toBe(false);
+    }
+    // Variety: asks come from at least five places, no material asked by more than four askers.
+    expect(new Set(ERRANDS.map((e) => e.needs ?? 'start')).size).toBeGreaterThanOrEqual(5);
+    const count: Record<string, number> = {};
+    for (const e of ERRANDS) for (const m of Object.keys(e.ask)) count[m] = (count[m] ?? 0) + 1;
+    expect(Math.max(...Object.values(count))).toBeLessThanOrEqual(4);
+    expect(new Set(ERRANDS.map((e) => e.regular.lookSeed)).size).toBe(ERRANDS.length);
+    expect(new Set(ERRANDS.map((e) => e.name)).size).toBe(ERRANDS.length);
+  });
+
+  it('a new staged save is only asked for start things; every place opens its askers', () => {
+    const s = createNewPlayer(undefined, T0 - 1);
+    const open = unlocked(s);
+    for (let d = 0; d < ERRANDS.length * 2; d++) {
+      const e = errandOffer(s.player.seen, T0 + d * DAY, open);
+      expect(e?.needs, e?.id).toBeUndefined();
+      expect(errandView(s, T0 + d * DAY, open)?.id).toBe(e?.id);
+    }
+    // All open: over enough days every asker shows up once.
+    const seen = new Set<string>();
+    for (let d = 0; d < ERRANDS.length; d++) seen.add(errandOffer(s.player.seen, T0 + d * DAY)!.id);
+    expect(seen.size).toBe(ERRANDS.length);
+    for (const e of ERRANDS) expect(errandAskable(e, e.needs ? [e.needs] : [])).toBe(true);
+  });
+
+  it('when every start errand is done a fresh save has no asker until a place opens', () => {
+    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5 } }, T0)!;
+    for (const e of ERRANDS.filter((x) => !x.needs)) s = handInErrand(s, e.id, T0)!.state;
+    expect(errandOffer(s.player.seen, T0 + DAY, unlocked(s))).toBeNull();
+    expect(errandOffer(s.player.seen, T0 + DAY, ['lake'])?.needs).toBe('lake');
+  });
+
+  it('tickets: only the first ERRAND_TICKET_HANDINS_MAX errands of a save add one (carnival on)', () => {
+    let s = applyChange(createNewPlayer(undefined, T0 - 1), { reason: 'debug', materials: { wood: 20, cloth: 5, turnip: 20, potato: 20, carrot: 20, pumpkin: 5, root_ale: 5, roasted_turnip: 5, potato_stew: 5 } }, T0)!;
+    let total = 0;
+    for (const e of ERRANDS.filter((x) => !x.needs)) {
+      const r = handInErrand(s, e.id, T0, true)!;
+      total += r.tickets;
+      s = r.state;
+      expect(r.state.player.wallet).toEqual(createNewPlayer(undefined, T0 - 1).player.wallet);
+    }
+    expect(total).toBe(ERRAND_TICKET_HANDINS_MAX * CARNIVAL_TICKET_PER_QUEST);
   });
 });

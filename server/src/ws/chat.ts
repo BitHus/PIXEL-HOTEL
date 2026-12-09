@@ -3,9 +3,10 @@
 // shared/src/net/liveChat.ts). A refused line goes to NO ONE ('chat_refused' to the sender only). A sent line is logged (chat_log, 7 days,
 // no IPs) and broadcast to the space except to members who muted the speaker. Mute = the player's own list (player_mutes, persists).
 // Report = a row in reports with the last LIVE_CHAT_CONTEXT lines of the space; 3 reporters in 24 h auto-mute the target 10 minutes.
+// AU-3: a member who just LEFT stays reportable and mutable by its old sid for LIVE_REPORT_LEFT_MS (memory only: sid, account, name, time).
 
 import {
-  chatGate, LIVE_CHAT_CONTEXT, LIVE_REPORTS_PER_MIN, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
+  chatGate, LIVE_CHAT_CONTEXT, LIVE_LEFT_KEEP_MAX, LIVE_REPORT_LEFT_MS, LIVE_REPORTS_PER_MIN, type ChatGateState, type LiveClientMessage, type LiveServerMessage,
 } from '@pixel-hotel/shared';
 import type { Db } from '../db.ts';
 import { addChatReport, chatMutedUntil, logChat, setMute, type ContextLine } from '../moderation.ts';
@@ -32,6 +33,8 @@ export interface LiveChat {
   report: (c: ChatConn, m: Extract<LiveClientMessage, { t: 'report' }>, t: number) => void;
   /** After a join: tell the joiner which members it muted, and tell members who muted the joiner. */
   joined: (c: ChatConn) => void;
+  /** AU-3: a member left this space (remembered LIVE_REPORT_LEFT_MS for report and mute). */
+  left: (c: ChatConn, spaceId: string, t: number) => void;
   /** An emptied room space: its context lines go. */
   dropSpace: (id: string) => void;
 }
@@ -45,10 +48,15 @@ export function createLiveChat(deps: {
   const { db, send } = deps;
   const recent = new Map<string, Line[]>();
   const reportsPerAccount = new RateLimiter(LIVE_REPORTS_PER_MIN, 60_000);
+  /** AU-3: per space, members who left lately (bounded: LIVE_LEFT_KEEP_MAX per space, LIVE_REPORT_LEFT_MS each). */
+  const gone = new Map<string, { sid: number; accountId: number; at: number }[]>();
 
-  const findInSpace = (c: ChatConn, sid: number): ChatConn | null => {
-    for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space !== null && o.space === c.space) return o;
-    return null;
+  /** A member of the reporter's space now, or one that left it less than LIVE_REPORT_LEFT_MS ago. */
+  const findInSpace = (c: ChatConn, sid: number, t: number): { sid: number; accountId: number } | null => {
+    for (const o of deps.conns()) if (o.sid === sid && o !== c && o.accountId !== null && o.space !== null && o.space === c.space) return { sid: o.sid, accountId: o.accountId };
+    if (!c.space || sid === c.sid) return null;
+    const g = gone.get(c.space.def.id)?.find((x) => x.sid === sid && t - x.at <= LIVE_REPORT_LEFT_MS);
+    return g && g.accountId !== c.accountId ? { sid: g.sid, accountId: g.accountId } : null;
   };
 
   return {
@@ -74,8 +82,8 @@ export function createLiveChat(deps: {
 
     mute(c, m, t) {
       if (c.accountId === null) return;
-      const o = findInSpace(c, m.sid);
-      if (!o || o.accountId === null) return send(c, { t: 'error', code: 'no_member' });
+      const o = findInSpace(c, m.sid, t);
+      if (!o) return send(c, { t: 'error', code: 'no_member' });
       if (!setMute(db, c.accountId, o.accountId, m.on, t)) return send(c, { t: 'error', code: 'bad_message' });
       if (m.on) c.mutes.add(o.accountId);
       else c.mutes.delete(o.accountId);
@@ -84,8 +92,8 @@ export function createLiveChat(deps: {
 
     report(c, m, t) {
       if (c.accountId === null || !c.space) return send(c, { t: 'error', code: 'not_in_space' });
-      const o = findInSpace(c, m.sid);
-      if (!o || o.accountId === null) return send(c, { t: 'error', code: 'no_member' });
+      const o = findInSpace(c, m.sid, t);
+      if (!o) return send(c, { t: 'error', code: 'no_member' });
       if (!reportsPerAccount.take(String(c.accountId), t)) return; // quiet: a report flood is dropped
       const id = c.space.def.id;
       const lines = recent.get(id) ?? [];
@@ -105,8 +113,17 @@ export function createLiveChat(deps: {
       }
     },
 
+    left(c, spaceId, t) {
+      if (c.accountId === null) return;
+      const list = (gone.get(spaceId) ?? []).filter((x) => x.sid !== c.sid && t - x.at <= LIVE_REPORT_LEFT_MS);
+      list.push({ sid: c.sid, accountId: c.accountId, at: t });
+      if (list.length > LIVE_LEFT_KEEP_MAX) list.splice(0, list.length - LIVE_LEFT_KEEP_MAX);
+      gone.set(spaceId, list);
+    },
+
     dropSpace(id) {
       recent.delete(id);
+      gone.delete(id);
     },
   };
 }

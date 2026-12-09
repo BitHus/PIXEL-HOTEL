@@ -191,6 +191,27 @@ describe('S3 chat on the hub', () => {
     expect(muted.reason).toBe('muted');
     expect(muted.until).toBe(now - 2_000 + 10 * 60_000); // from the 3rd report (say() moved the clock 2 s after it)
   });
+
+  it('AU-3: a speaker who LEFT can still be reported and muted by its old sid for 5 minutes, then no_member', async () => {
+    await start();
+    const a = await joined('Alice');
+    const b = await joined('Bobby');
+    const c = await joined('Carla');
+    await say(a.c, 'you are all silly');
+    const line = await chatOf(b.c, 'you are all silly');
+    a.c.send({ t: 'leave' });
+    await b.c.next('left', (m) => (m as Extract<LiveServerMessage, { t: 'left' }>).sid === a.sid);
+    now += 60_000;
+    b.c.send({ t: 'report', sid: a.sid, kind: 'rude', lineId: line.lineId });
+    expect(await b.c.next('reported')).toEqual({ t: 'reported', sid: a.sid });
+    expect(listReports(db)[0]).toMatchObject({ kind: 'chat:rude', target: 'Alice', note: 'you are all silly' });
+    b.c.send({ t: 'mute', sid: a.sid, on: true });
+    expect(await b.c.next('mute_state')).toEqual({ t: 'mute_state', sid: a.sid, on: true });
+    // the leaver cannot report itself through the list, and after the window the sid is gone
+    now += 5 * 60_000;
+    c.c.send({ t: 'report', sid: a.sid, kind: 'rude' });
+    expect(await c.c.next('error')).toEqual({ t: 'error', code: 'no_member' });
+  });
 });
 
 describe('7 Dec open use on the hub', () => {

@@ -69,7 +69,7 @@ const scenes = [
   ['hub-season', '?season=midwinter', []],
   ['packs', '', [tile('Packs')]],
   ['pack-random_blocks', '', [tile('Packs'), tile('Random Blocks')]],
-  ['pack-basic_seeds', '', [tile('Packs'), tile('Basic Seeds')]],
+  ['pack-basic_seeds', '', [tile('Packs'), tile('Block Seeds')]],
   ['pack-common_clothes', '', [tile('Packs'), tile('Common Clothes')]],
   ['pack-rare_clothes', '', [tile('Packs'), tile('Rare Clothes')]],
   ['packsonly', '?packsonly=1', []],

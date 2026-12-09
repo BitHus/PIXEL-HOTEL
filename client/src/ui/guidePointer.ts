@@ -1,10 +1,12 @@
-// ONBOARD-1: the animated pointer of the first-steps guide: a pulsing ring with a bobbing arrow over the exact thing to tap or hold.
+// ONBOARD-1: the pointer of the first-steps guide. GUIDE PULSE (owner 9 Dec, ui/guideGlow.css): ONE signal at a time: a button or card
+// glows ITSELF (class guide-self, following its own shape, no frame laid over it); a world point gets a soft round ring (no arrow); a target
+// off screen gets the edge arrow alone.
 // It only draws; game/guideWorld.ts says where. It never takes the pointer (CSS pointer-events none) and goes calm under Reduce effects.
 
 import type { Point } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import './guide.css';
-import './highlight.css';
+import './guideGlow.css';
 
 /** Ring size around a target box: the box plus 8 px, at least 44 (touch size), at most 120 so a wide panel card stays a frame, not a wall. */
 export function ringSize(w: number, h: number): { w: number; h: number } {
@@ -36,8 +38,8 @@ export interface GuidePointer {
 export function createGuidePointer(parent: HTMLElement, calm: () => boolean): GuidePointer {
   const root = el('div', 'guide-pointer');
   root.setAttribute('aria-hidden', 'true');
-  // R16: the ring is the shared highlight (highlight.css): four hollow cream corner brackets, sized to the target, 2 step breathing.
-  const ring = el('div', 'guide-ring pk-hl pk-hl-pulse');
+  // GUIDE PULSE (9 Dec): a soft ROUND ring for a world point only (the R16 square corner brackets are gone from the guide).
+  const ring = el('div', 'guide-ring');
   const hand = el('div', 'guide-hand');
   // A1c: the arrow is a small inline SVG (outline + fill), not CSS border triangles. R16: cream fill, tan shade on the right, stepped tip; no yellow.
   hand.innerHTML = '<svg viewBox="-1 -1 17 20" width="16" height="20" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0H11V8H15V10H13V12H11V14H10V16H9V18H6V16H5V14H4V12H2V10H0V8H4Z" fill="#ead4aa" stroke="#181425" stroke-width="2" stroke-linejoin="miter"/><rect x="8" y="1" width="3" height="8" fill="#e4a672"/></svg>';
@@ -51,6 +53,16 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
   let scrolled: HTMLElement | null = null;
   let lsize = '';
   let flip = false;
+  /** The control that glows itself (placeOn), null = none. */
+  let marked: HTMLElement | null = null;
+  const mark = (t: HTMLElement | null): void => {
+    if (t !== marked) {
+      marked?.classList.remove('guide-self', 'guide-self-calm');
+      t?.classList.add('guide-self');
+      marked = t;
+    }
+    marked?.classList.toggle('guide-self-calm', calm());
+  };
   const set = (p: Point | null, size?: { w: number; h: number }): void => {
     if (p === null || !Number.isFinite(p.x) || !Number.isFinite(p.y)) {
       if (shown) {
@@ -113,12 +125,21 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
     }
   };
   return {
-    place: set,
+    place(p) {
+      mark(null);
+      set(p);
+    },
     placeOn(t) {
-      if (!t || t.offsetParent === null) return set(null);
+      if (!t || t.offsetParent === null) {
+        mark(null);
+        return set(null);
+      }
       const r = t.getBoundingClientRect();
       const o = parent.getBoundingClientRect();
-      if (r.width === 0 || r.height === 0) return set(null);
+      if (r.width === 0 || r.height === 0) {
+        mark(null);
+        return set(null);
+      }
       // RUN 12: a card scrolled out of its panel list (the wall step pointed at the screen bottom): scroll it into view once per target.
       if (scrolled !== t) {
         scrolled = t;
@@ -127,13 +148,19 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
       // A1d: the exact centre of the button's own box (the old +8 px pushed the ring off it), measured against the layer's inner box (border and CSS scale included).
       const sx = parent.offsetWidth > 0 ? o.width / parent.offsetWidth : 1;
       const sy = parent.offsetHeight > 0 ? o.height / parent.offsetHeight : 1;
-      set(
-        { x: (r.left - o.left - parent.clientLeft * sx + r.width / 2) / (sx || 1), y: (r.top - o.top - parent.clientTop * sy + r.height / 2) / (sy || 1) },
-        ringSize(r.width / (sx || 1), r.height / (sy || 1)),
-      );
+      const at = { x: (r.left - o.left - parent.clientLeft * sx + r.width / 2) / (sx || 1), y: (r.top - o.top - parent.clientTop * sy + r.height / 2) / (sy || 1) };
+      const w = parent.clientWidth;
+      const h = parent.clientHeight;
+      // On screen: the control glows itself (guideGlow.css), nothing is drawn over it. Off screen: the edge arrow alone points the way.
+      if (w > 0 && h > 0 && (at.x < 0 || at.x > w || at.y < 0 || at.y > h)) {
+        mark(null);
+        return set(at, ringSize(r.width / (sx || 1), r.height / (sy || 1)));
+      }
+      mark(t);
+      set(null);
     },
     get visible() {
-      return shown;
+      return shown || marked !== null;
     },
   };
 }

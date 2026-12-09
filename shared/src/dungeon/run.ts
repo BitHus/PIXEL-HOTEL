@@ -24,6 +24,7 @@ import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyNewMobs } from './newMobs.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -164,6 +165,10 @@ export interface Enemy {
   aim?: { dx: number; dy: number };
   /** L7: the bowman's aim line stopped following the player (the last BOWMAN_LOCK_MS of its wind-up). */
   aimLocked?: boolean;
+  /** 3.2b TOMB RAM (newMobs.ts): a charge going on: px still to run along aim, whether it ends on a wall (then dazed), whether it hit already. */
+  charge?: { leftPx: number; wall: boolean; hit: boolean };
+  /** 3.2b TOMB RAM: ms it stays dazed after running into a wall (it does nothing). */
+  dazedMs?: number;
 }
 
 /** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */
@@ -365,6 +370,10 @@ export type RunEvent =
   | { t: 'beam_end'; id: number; cut: boolean }
   /** Q10: the attack button found no enemy within ATTACK_AUTO_REACH. */
   | { t: 'no_target' }
+  /** 3.2b: a Wickling burst at its point (hit = it hurt the player) and is gone; a Tomb Ram started its charge / ran into a wall. */
+  | { t: 'burst'; enemyId: number; x: number; y: number; hit: boolean }
+  | { t: 'charge'; enemyId: number }
+  | { t: 'dazed'; enemyId: number; ms: number }
   /** TWO THUMBS: the 'use' input found no chest or open exit within ACTION_USE_REACH. */
   | { t: 'no_use' }
   | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean }
@@ -428,6 +437,8 @@ export interface DungeonRun {
   manualExit?: boolean;
   /** L7 DODGE ENEMIES (ranged.ts): arrows, beams and laser room eyes. Set only when the run was started with the flag; missing = none. */
   dodge?: DodgeState;
+  /** 3.2b NEW MONSTERS (newMobs.ts): set only when the run was started with the flag: every floor gets Wicklings and Tomb Rams. */
+  mobs?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
@@ -518,6 +529,8 @@ export interface NewRunOptions {
   skills?: Bonuses;
   /** L7 DODGE ENEMIES (crypt only): true or an object = the run gets bowmen, sentinels and a laser room; slow = the 'slower telegraphs' option. */
   dodge?: boolean | { slow?: boolean };
+  /** 3.2b NEW MONSTERS (crypt only): true = every floor gets Wicklings and Tomb Rams (newMobs.ts applyNewMobs). */
+  mobs?: boolean;
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
   daily?: { day: number; twist: string };
 }
@@ -534,13 +547,16 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const round = o.round ?? DUNGEON_ROUND;
   // RT2: a daily run's floor gets its twist (no rng: the layout's rolls stay as they are).
   const twist = o.daily ? getDailyTwist(o.daily.twist) : null;
-  const floor1 = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  const plain = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
+  const floor1 = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
+  const mobs = o.mobs ? { mobs: true as const } : {};
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
-  if (!o.dodge) return { ...runFrom(o, floor1, round, 'crypt'), ...daily };
+  if (!o.dodge) return { ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs };
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
   const d = applyDodge(floor1, o.seed, 1);
   const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
-  return { ...runFrom(o, d.plan, round, 'crypt'), ...daily, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
+  return { ...runFrom(o, d.plan, round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

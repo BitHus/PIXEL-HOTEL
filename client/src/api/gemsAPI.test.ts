@@ -8,6 +8,7 @@ import {
   GEMS_GAIN_ID,
   GEM_RANK_MULT,
   GEMS,
+  BLOCK_DROPS,
   GEM_DROP_MULT,
   SEED_GROW_MS,
   START_GEMS,
@@ -128,7 +129,7 @@ describe('gems come back in the gains list of every source', () => {
     ledgerAdds(api);
   });
 
-  it('breaking a block pays no gems since 30 Nov (K2), the ledger still adds up', async () => {
+  it('LR1: breaking a room block may pay gems (BLOCK_DROPS, at most the common pile), the ledger still adds up', async () => {
     t = 1000;
     const s = applyChange(fresh(), { reason: 'debug', materials: { dirt: 3 } }, 0)!;
     const api = open(s);
@@ -142,7 +143,8 @@ describe('gems come back in the gains list of every source', () => {
     }
     expect(r.kind).toBe('broken');
     if (r.kind !== 'broken') return;
-    expect(gemsIn(r.gains)).toBe(0);
+    expect(gemsIn(r.gains)).toBeGreaterThanOrEqual(0);
+    expect(gemsIn(r.gains)).toBeLessThanOrEqual(BLOCK_DROPS.common.gemMax);
     ledgerAdds(api);
   });
 

@@ -1,5 +1,6 @@
 // SQ9 PLAZA LIFE BY THE HOUR (docs/PLAN-SQUARE-POLISH.md SQ9, = LW15): who is out on the castle square at an hour. Early the sweeper
-// works and carriers bring crates; midday is the full market (5 walkers + the crier = SQUARE_FOLK_MAX; SQ-Q3's 8 does not fit the triangle caps); in the evening a
+// works and carriers bring crates; midday is the full market (3 walkers + the crier; BOX NPCS 9 DEC, owner "maybe fewer NPCs?": about a third fewer strollers than SQ9's 5, so every
+// doll can be the real doll at any zoom and online players have room); in the evening a
 // BUSKER plays south of the fountain and people sit on the fountain RIM; at dusk the LAMPLIGHTER walks the plaza lamps; at night the
 // square is quiet and the two GATE GUARDS at the south arch hold lanterns (they salute once a visit as you pass). A town CRIER by the castle gate tells this week's craving and the festival by day:
 // it INFORMS only (no price, no hurry, pays nothing; plazaHours.test.ts bans the words). Looks only: nothing here pays, stores or sells.
@@ -42,11 +43,11 @@ const row = (key: PlazaKey, from: number, walkers: number, o: Partial<Omit<Plaza
  * dolls on the square stay what they were before SQ9; the two guards took the old gate_guard stander's place + one). */
 export const PLAZA_HOURS: readonly PlazaHour[] = [
   row('night', 0, 1, { lantern: true }),
-  row('early', 5, 3, { carry: 0.7, sweeper: true, lantern: true }),
-  row('morning', 7.5, 4, { carry: 0.5, sweeper: true, crier: true }),
-  row('midday', 10, 5, { rim: 1, carry: 0.2, crier: true }),
-  row('evening', 17, 4, { rim: 3, busker: true }),
-  row('dusk', 18.5, 3, { rim: 2, busker: true, lamplighter: true }),
+  row('early', 5, 2, { carry: 0.7, sweeper: true, lantern: true }),
+  row('morning', 7.5, 3, { carry: 0.5, sweeper: true, crier: true }),
+  row('midday', 10, 3, { rim: 1, carry: 0.2, crier: true }),
+  row('evening', 17, 3, { rim: 2, busker: true }),
+  row('dusk', 18.5, 2, { rim: 1, busker: true, lamplighter: true }),
   row('night', 21.5, 1, { lantern: true }),
 ];
 

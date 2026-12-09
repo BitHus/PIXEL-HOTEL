@@ -57,6 +57,79 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   switch (look.pattern) {
+    // LEGENDARY ROAD 9 DEC: the five precious blocks each get their own emblem face (precious blocks must look it).
+    case 'sunburst': {
+      // sunstone: a sun with 8 rays on warm glass
+      const c = S / 2 - 0.5;
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
+          const ray = Math.abs(Math.sin(Math.atan2(dy, dx) * 4)) < 0.22 && r > 6 && r < 14;
+          if (ray) { g.fillStyle = detail; g.fillRect(x, y, 1, 1); }
+          if (r < 6) { g.fillStyle = r < 3 ? hex('white') : r < 5 ? hex('butter') : detail; g.fillRect(x, y, 1, 1); }
+        }
+      break;
+    }
+    case 'starfield': {
+      // starcore: night glass with a field of tiny stars and one bright four-point star at the heart
+      speckle(g, rnd, shade(detail, -0.1), 10);
+      speckle(g, rnd, hex('white'), 4);
+      g.fillStyle = detail;
+      g.fillRect(15, 6, 2, 20);
+      g.fillRect(6, 15, 20, 2);
+      g.fillRect(13, 12, 6, 8);
+      g.fillRect(12, 13, 8, 6);
+      g.fillStyle = hex('white');
+      g.fillRect(14, 14, 4, 4);
+      break;
+    }
+    case 'tide': {
+      // tidestone: three rolling waves with foam on the crests
+      for (let x = 0; x < S; x++)
+        for (const y0 of [6, 16, 26]) {
+          const y = Math.round(y0 + Math.sin((x / S) * Math.PI * 4) * 2.5);
+          g.fillStyle = detail;
+          g.fillRect(x, y, 1, 2);
+          g.fillStyle = shade(base, 0.2);
+          g.fillRect(x, y + 2, 1, 1);
+          if (Math.sin((x / S) * Math.PI * 4) > 0.85) { g.fillStyle = hex('white'); g.fillRect(x, y - 1, 1, 1); }
+        }
+      break;
+    }
+    case 'hearth': {
+      // hearthstar: a gold frame round a radiant eight-point star with a white heart
+      g.fillStyle = detail;
+      g.fillRect(3, 3, S - 6, 2);
+      g.fillRect(3, S - 5, S - 6, 2);
+      g.fillRect(3, 3, 2, S - 6);
+      g.fillRect(S - 5, 3, 2, S - 6);
+      const c = S / 2 - 0.5;
+      for (let y = 6; y < S - 6; y++)
+        for (let x = 6; x < S - 6; x++) {
+          const dx = x - c, dy = y - c, r = Math.hypot(dx, dy);
+          const a = Math.atan2(dy, dx);
+          const edge = 3.5 + 6 * Math.pow(Math.abs(Math.cos(a * 4)), 6);
+          if (r < edge) { g.fillStyle = r < 2.6 ? hex('white') : r < 4.4 ? hex('butter') : hex('orange'); g.fillRect(x, y, 1, 1); }
+        }
+      break;
+    }
+    case 'moon': {
+      // moonwell: a silver crescent over still water rings, two small stars
+      const cx = 15.5, cy = 12.5;
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const r1 = Math.hypot(x - cx, y - cy);
+          const r2 = Math.hypot(x - cx - 3, y - cy + 2);
+          if (r1 < 7.5 && r2 > 6.5) { g.fillStyle = r1 < 6 ? detail : hex('white'); g.fillRect(x, y, 1, 1); }
+          const ring = Math.hypot((x - 15.5) / 1.8, y - 26);
+          if (Math.abs(ring - 3) < 0.6 || Math.abs(ring - 5.6) < 0.6) { g.fillStyle = shade(base, 0.35); g.fillRect(x, y, 1, 1); }
+        }
+      g.fillStyle = hex('white');
+      for (const [x, y] of [[5, 5], [26, 8], [7, 18]] as const) { g.fillRect(x, y, 1, 1); }
+      g.fillStyle = detail;
+      g.fillRect(25, 18, 1, 1);
+      break;
+    }
     case 'planks':
       for (let row = 0; row < 4; row++) {
         g.fillStyle = shade(base, (rnd() - 0.5) * 0.22);

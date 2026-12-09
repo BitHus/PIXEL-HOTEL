@@ -52,6 +52,12 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   amber_block: ['bubble', 'butter', 'white', 'none'],
   song_block: ['star', 'gold', 'butter', 'none'],
   spring_cushion: ['star', 'gold', 'butter', 'none'],
+  // LEGENDARY ROAD 9 DEC: these five wear their own emblem face (blockTextures sunburst / starfield / tide / hearth / moon): only a glint here
+  sunstone: ['glint', 'butter', 'white', 'embers'],
+  starcore: ['glint', 'butter', 'white', 'sparks'],
+  tidestone: ['glint', 'cyan', 'white', 'sparks'],
+  hearthstar: ['glint', 'butter', 'white', 'embers'],
+  moonwell: ['glint', 'silver', 'white', 'sparks'],
 };
 
 const cache = new Map<string, RareFx | null>();

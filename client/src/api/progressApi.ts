@@ -39,9 +39,16 @@ import {
   isStarterDay,
   type DayInfo,
   landJobWhere,
+  unlocked,
 } from '@pixel-hotel/shared';
 import { lifeFlags } from './lifeFlags.ts';
+import { stagingOn } from './stageFlag.ts';
 import { trophiesOn, trophyFlags } from './trophyFlag.ts';
+
+/** Trophies are on for this page AND (staged discovery) open for this save: a new staged save waits for its ladder step. */
+function trophiesShown(h: LocalGameAPI): boolean {
+  return trophiesOn() && unlocked(h.state, stagingOn()).includes('trophies');
+}
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). LF8: a save's first days use the starter pool. */
@@ -62,11 +69,11 @@ export const progressApi = {
 
   // TP1 TROPHIES: read-only rows; nothing is granted on read (a full set shows READY, the player takes it).
   async getTrophies(h: LocalGameAPI): Promise<TrophyRow[]> {
-    return trophiesOn() ? trophyList(h.state, trophyFlags()) : [];
+    return trophiesShown(h) ? trophyList(h.state, trophyFlags()) : [];
   },
 
   async claimTrophy(h: LocalGameAPI, id: string): Promise<{ ok: true; typeId: string } | null> {
-    if (!trophiesOn()) return null;
+    if (!trophiesShown(h)) return null;
     const next = claimTrophy(h.state, id, h.now(), trophyFlags());
     if (!next) return null;
     const added = next.items.find((i) => !h.state.items.some((o) => o.uid === i.uid));

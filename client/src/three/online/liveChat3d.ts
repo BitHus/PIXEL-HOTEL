@@ -78,6 +78,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   function apply(m: LiveServerMessage, now: number): void {
     if (m.t === 'hello') return askHealth();
     const was = model.on;
+    if (m.t === 'left') model.noteLeft(m.sid, d.store.avatars(now).find((a) => a.sid === m.sid)?.name ?? null, now); // AU-3
     const said = model.apply(m, d.store.you, now);
     if (said) d.bus.post({ kind: 'say', who: said.who, text: said.text });
     if (m.t === 'chat_refused' && m.reason !== 'off') {
@@ -128,32 +129,42 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     head.className = 'online-people-head';
     head.textContent = others.length === 0 ? 'Nobody else here yet.' : `Here now (${others.length}):`;
     box.append(head);
-    for (const a of others.slice(0, 30)) {
-      const row = document.createElement('div');
-      row.className = 'online-people-row';
-      row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
-      const name = document.createElement('span');
-      name.textContent = a.name;
-      name.style.flex = '1';
-      row.append(name);
-      if (model.on) {
-        const muted = model.isMuted(a.sid);
-        const mute = document.createElement('button');
-        mute.type = 'button';
-        mute.className = 'online-people-mute';
-        mute.style.minHeight = '44px';
-        mute.textContent = muted ? 'Unmute' : 'Mute';
-        mute.addEventListener('click', () => d.socket.mute(a.sid, !muted));
-        const report = document.createElement('button');
-        report.type = 'button';
-        report.className = 'online-people-report';
-        report.style.minHeight = '44px';
-        report.textContent = model.reported(a.sid) ? 'Reported' : 'Report';
-        report.addEventListener('click', () => askKind(row, a.sid));
-        row.append(mute, report);
-      }
-      box.append(row);
+    for (const a of others.slice(0, 30)) box.append(personRow(a));
+    // AU-3: someone who said something nasty and walked off can still be muted or reported for a few minutes.
+    const gone = model.on ? model.leftLately(now).filter((g) => !others.some((a) => a.sid === g.sid)) : [];
+    if (gone.length > 0) {
+      const head2 = document.createElement('span');
+      head2.className = 'online-people-head';
+      head2.textContent = 'Left a moment ago:';
+      box.append(head2);
+      for (const g of gone) box.append(personRow(g));
     }
+  }
+  function personRow(a: { sid: number; name: string }): HTMLElement {
+    const row = document.createElement('div');
+    row.className = 'online-people-row';
+    row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
+    const name = document.createElement('span');
+    name.textContent = a.name;
+    name.style.flex = '1';
+    row.append(name);
+    if (model.on) {
+      const muted = model.isMuted(a.sid);
+      const mute = document.createElement('button');
+      mute.type = 'button';
+      mute.className = 'online-people-mute';
+      mute.style.minHeight = '44px';
+      mute.textContent = muted ? 'Unmute' : 'Mute';
+      mute.addEventListener('click', () => d.socket.mute(a.sid, !muted));
+      const report = document.createElement('button');
+      report.type = 'button';
+      report.className = 'online-people-report';
+      report.style.minHeight = '44px';
+      report.textContent = model.reported(a.sid) ? 'Reported' : 'Report';
+      report.addEventListener('click', () => askKind(row, a.sid));
+      row.append(mute, report);
+    }
+    return row;
   }
   /** Report: one tap on the reason sends it (the reason is the confirm). */
   function askKind(row: HTMLElement, sid: number): void {

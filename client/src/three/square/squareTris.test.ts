@@ -15,6 +15,8 @@ import { setSquareFestival } from './squareFestival3d.ts';
 import { frustumOf, LONG_SPAN, OUTSKIRTS, OUTSKIRTS_MARGIN, TOWN_COLS, TOWN_ROWS, windowCamera } from './squareQuadrants.ts';
 import { BACKDROP_PARTS } from './townBackdrop3d.ts';
 import { squareRoom } from '@pixel-hotel/shared';
+import { spanZoomFloor } from '../core/isoCamera.ts';
+import { squareZoomSpan } from '../outdoors/arrivalView.ts';
 
 const drawn = (o: THREE.Object3D): o is THREE.Mesh => (o as THREE.Mesh).isMesh && ((o as THREE.Mesh).material as THREE.Material).visible !== false;
 /** SQ3: the renderer skips an object that (or whose parent) is hidden (the tight box cull, the near / far switch). */
@@ -72,8 +74,7 @@ const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ widt
 interface Built {
   parent: THREE.Group;
   world: THREE.Group;
-  /** SQ3: what the game does each frame: the near / far switch by your ground point, the tight box cull by the camera. */
-  lod(me: { x: number; z: number }): void;
+  /** SQ3: what the game does each frame: the tight box cull by the camera (BOX NPCS 9 DEC: no near / far switch any more). */
   cull(cam: THREE.Camera): void;
   tris: number;
   calls: number;
@@ -89,18 +90,14 @@ describe('castle square triangle budget', () => {
     const parent = new THREE.Group();
     const world = buildSquareWorld(squareRoom());
     parent.add(world.group);
-    const stalls = buildStalls(parent, { ...(await api.getSquare()), festival });
+    buildStalls(parent, { ...(await api.getSquare()), festival });
     // SQ9: the plaza's people by the hour (plazaHours.ts); no hour = no clock here = the honey day (midday, the busiest hour).
-    const life = buildSquareLife(parent, squareScene(), 1, null, hour === undefined ? {} : { hour: () => hour });
+    buildSquareLife(parent, squareScene(), 1, null, hour === undefined ? {} : { hour: () => hour });
     setSquareFestival(null);
     parent.updateMatrixWorld(true);
     return {
       parent,
       world: world.group,
-      lod: (me) => {
-        stalls.lod(me);
-        life.lod(me);
-      },
       cull: (cam) => world.cull!(cam),
       tris: triangles(parent),
       calls: calls(parent),
@@ -109,31 +106,30 @@ describe('castle square triangle budget', () => {
   };
 
   /** The worst window over every walkable cell and a full turn of the camera. */
-  const worst = (b: Built, aspect: number): { tris: number; calls: number; at: string; maxCalls: number } => {
+  const worst = (b: Built, aspect: number, zoom = PLAY_ZOOM, every = 1): { tris: number; calls: number; at: string; maxCalls: number; dolls: number } => {
     const grid = squareGrid(squareScene());
     let top = { tris: 0, calls: 0, at: '' };
     /** SQ3: the most draw calls of ANY window (not only of the one with the most triangles). */
     let maxCalls = 0;
-    // The far figures are made at the first far switch: switch everything far once, then collect what can draw.
-    b.lod({ x: 1e6, z: 1e6 });
     const meshes: THREE.Mesh[] = [];
     b.parent.traverse((o) => {
       if (drawn(o)) meshes.push(o);
     });
-    for (let r = 0; r < grid.rows; r++)
-      for (let c = 0; c < grid.cols; c++) {
+    let dolls = 0;
+    for (let r = 0; r < grid.rows; r += every)
+      for (let c = 0; c < grid.cols; c += every) {
         if (grid.blocked[r * grid.cols + c]) continue;
-        b.lod({ x: c + 0.5, z: r + 0.5 });
-        b.lod({ x: c + 0.5, z: r + 0.5 }); // a second look: the near / far band settles on this spot as it would while you stand there
         for (const yaw of YAWS) {
-          const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, PLAY_ZOOM, aspect);
+          const cam = windowCamera({ x: c + 0.5, z: r + 0.5 }, yaw, zoom, aspect);
           b.cull(cam);
-          const w = windowCount(meshes, frustumOf(cam));
+          const f = frustumOf(cam);
+          const w = windowCount(meshes, f);
           if (w.tris > top.tris) top = { ...w, at: `cell ${c},${r} yaw ${Math.round((yaw * 180) / Math.PI)}` };
           maxCalls = Math.max(maxCalls, w.calls);
+          dolls = Math.max(dolls, meshes.filter((m) => (m as THREE.SkinnedMesh).isSkinnedMesh && shown(m) && f.intersectsObject(m)).length);
         }
       }
-    return { ...top, maxCalls };
+    return { ...top, maxCalls, dolls };
   };
 
   it('plain and midwinter stay under the budget (whole town, worst camera window, draw calls)', async () => {
@@ -192,6 +188,21 @@ describe('castle square triangle budget', () => {
       expect(phone.tris).toBeLessThan(SQ3_PHONE_ROOM);
       expect(phone.maxCalls).toBeLessThanOrEqual(PHONE_CALLS_CAP);
     }
+  }, 240_000);
+
+  it('BOX NPCS 9 DEC: zoomed all the way out on a phone (412 x 915, 360 x 780) the worst window stays under the caps', async () => {
+    const out: Record<string, unknown> = {};
+    for (const hour of [undefined, 17.5]) {
+      const b = await build(null, hour);
+      for (const [name, sw, sh] of [['412x915', 412, 915], ['360x780', 360, 780]] as const) {
+        const zoom = spanZoomFloor(squareZoomSpan(), sw, sh);
+        const w = worst(b, sw / sh, zoom, 3);
+        out[`${hour ?? 'midday'} ${name} z${zoom.toFixed(2)}`] = w;
+        expect(w.tris).toBeLessThan(ZOOMED_OUT_CAPS.tris);
+        expect(w.maxCalls).toBeLessThanOrEqual(ZOOMED_OUT_CAPS.calls);
+      }
+    }
+    console.info('square zoomed out', out);
   }, 240_000);
 
   it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
@@ -268,6 +279,14 @@ const PHONE_CALLS_CAP = 63;
 // keep and guest wing cost 1.27k; the old box keep, hotel door, wall banners, bunting and the Baker's house it replaced paid for it).
 // SQ9 PLAZA LIFE BY THE HOUR (9 Dec, same tree, before -> after at the busiest hour, midday): whole 82,746 -> 84,622, phone worst 37,727 ->
 // 37,228, most calls of any phone window 58 -> 59; the hour table keeps the dolls about as many as before (guards hold no sword by day).
-const SQ3_PHONE_ROOM = 38_000;
+// BOX NPCS 9 DEC (owner: no box people; same tree, before -> after): the 6-box far figures and the far stall bakes are gone (every doll on
+// screen is the real doll, every stall shows all its goods) and the strollers went 5 -> 3 at midday (plazaHours.ts). Whole town 84,612 ->
+// 81,630, calls 106 -> 104; phone worst window at play zoom midday 37,228 -> 37,910, evening 37,015 -> 39,359 (busker, rim sitters and the
+// full stalls by the fountain), most calls of any phone window 59 -> 56. So the room grows by 2k (still well under the 45k phone cap).
+const SQ3_PHONE_ROOM = 40_000;
+/** BOX NPCS 9 DEC: the worst window ZOOMED ALL THE WAY OUT on a phone (the square's zoom floor, SQ2 squareZoomSpan: zoom 0.54 at 412 x 915
+ * and 360 x 780; a doll is then still ~32-38 CSS px tall, far too big for a box stand-in). Never tested before; with the box figures it
+ * measured 47.9k-50.9k / at most 76 calls, now ~50.3k-52.2k / at most 70 calls. */
+const ZOOMED_OUT_CAPS = { tris: 54_000, calls: 72 };
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

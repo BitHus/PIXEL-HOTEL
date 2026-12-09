@@ -77,3 +77,27 @@ if (mode === 'shots') {
   await sharp({ create: { width: W, height: y, channels: 4, background: '#262b44' } }).composite(parts).png().toFile(tag);
   console.log('sheet', tag, W, y);
 }
+if (mode === 'audit') {
+  // r3 review of every wearable: node ei-a2-shots.mjs audit <out.png> <slot>  (gallery ?rows=audit: front / side / back per piece)
+  const [, , slot] = process.argv.slice(2);
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const page = await (await browser.newContext({ viewport: { width: 1600, height: 1200 } })).newPage();
+  page.on('pageerror', (e) => console.log('ERR', String(e)));
+  await page.goto(`http://localhost:${port}/three-avatars.html?rows=audit&slot=${slot}&per=4&zoom=100&cx=7.2&cz=7.03&yaw=0`);
+  await page.waitForTimeout(5000);
+  await page.screenshot({ path: out });
+  await browser.close();
+}
+if (mode === 'review') {
+  // r3 review: node ei-a2-shots.mjs review <out.png> <id,id,...> [extra query]   (front + back of each piece, game camera, close)
+  const [, , list, extra = ''] = process.argv.slice(2);
+  const n = list.split(',').length + 1;
+  const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] });
+  const z = Number(process.env.ZOOM ?? 72);
+  const page = await (await browser.newContext({ viewport: { width: Math.min(2400, Math.round((110 + n * 190) * z / 72)), height: Math.round(300 * z / 72) } })).newPage();
+  page.on('pageerror', (e) => console.log('ERR', String(e)));
+  await page.goto(`http://localhost:${port}/three-avatars.html?rows=ids&ids=${list}&zoom=${z}&lbl=1&${centre(((n - 1) / 2) * STEP + 0.6)}${extra}`);
+  await page.waitForTimeout(4500);
+  await page.screenshot({ path: out });
+  await browser.close();
+}

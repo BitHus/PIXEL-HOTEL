@@ -1,8 +1,9 @@
 {
   "_help": "STAGED DISCOVERY (shared/src/staging.ts). A new player sees the tavern, the castle square, their hotel room (and the Grand Hotel) and going online. Each entry below unlocks when the tavern's renown reaches `renown` (about 10-13 per guest served, so it follows serving, never waiting days) AND the player level reaches `level` (default 1), or at once when the save shows the thing was already used (first walk-in through a door counts). Order = the order of the New cards (one card at a time). title + line = the New card; how = what to do first (the guide steps that moved out of the first-steps guide). Old saves (no Player.staged) keep everything open.",
   "ladder": [
-    { "id": "land", "renown": 80, "title": "Your land", "line": "A plot of your own: blocks, seeds and crops for the bar.", "how": "Open Worlds and pick Your land. Hold to punch dirt until a seed drops, plant it on a block, punch the grown plant to harvest." },
+    { "id": "land", "renown": 80, "title": "Your land", "line": "A plot of your own: blocks, seeds and crops for the bar.", "how": "Open Worlds and pick Your land. Hold to punch dirt until a seed drops, plant it on a block, punch the grown plant to harvest. With a seed selected, tap a young plant to splice." },
     { "id": "commissions", "renown": 150, "title": "The commission board", "line": "Townsfolk post requests at your tavern. Hand in what they ask for coins and renown.", "how": "Open Menu, then Board." },
+    { "id": "castle", "renown": 170, "title": "The great hall", "line": "The castle gate is open: a warm hall with long tables, the steward with your quests, the great notice board and the herald with the town news.", "how": "Walk up Castle walk on the castle square and through the castle gate." },
     { "id": "tailor", "renown": 185, "title": "The tailor", "line": "Sela at The Loose Thread now sells clothes as well as hats: the other start pieces for a few coins, and tankards, spectacles and clogs. New slots too: back, hand, face and shoes.", "how": "Walk to The Loose Thread on the castle square. Wear what you buy from Menu, then Avatar." },
     { "id": "lake", "renown": 220, "title": "Town park", "line": "A park next to the castle square: fish in its pond, chop trees for wood, sit on a bench.", "how": "Walk out of the castle square by the west road (or open Worlds and pick Town park). Tap the water to cast, tap at the dip, hold to keep the fish in the box." },
     { "id": "workshop", "renown": 300, "title": "The workshop", "line": "Craft furniture and tools from what you gather.", "how": "Open Menu, then Workshop." },
@@ -15,6 +16,7 @@
     { "id": "claw", "renown": 950, "title": "The tavern claw", "line": "A daily pile of cute prizes. Skill only: three free tries a day.", "how": "Find the claw machine in your tavern." },
     { "id": "showcase", "renown": 1100, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or plaque.", "how": "Place a showcase piece and fill it." },
     { "id": "bench", "renown": 1250, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },
+    { "id": "trophies", "renown": 1300, "title": "Trophies", "line": "Fill a whole collection set in the Book and take its trophy: a decor piece to show off in your rooms.", "how": "Open Menu, Book, then the Trophies tab." },
     { "id": "bardsBeat", "renown": 1400, "title": "The bard's beat", "line": "A bard drops by: tap along to the beat for the room's cheer.", "how": "Wait for the bard in your tavern." }
   ]
 }

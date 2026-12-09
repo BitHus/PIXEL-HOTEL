@@ -13,6 +13,7 @@
 //   node --import tsx server/src/adminCli.ts report-done <id> [id...]         (mark handled; they leave the 'reports' list)
 //   node --import tsx server/src/adminCli.ts chat-mute <username> <minutes>   (0 = lift)
 //   node --import tsx server/src/adminCli.ts reset-name <username>            (clears the public name; the player must pick a new one)
+//   node --import tsx server/src/adminCli.ts name-audit                       (AU-1/2, read only: names claimed before 9 Dec that are staff / NPC names, non A-Z or look-alikes)
 // A password is read from stdin (one line, never from argv, so it stays out of the process list and shell history).
 import { createInterface } from 'node:readline';
 import { deleteAccount, setBan, setPassword } from './admin.ts';
@@ -21,12 +22,12 @@ import { openDb } from './db.ts';
 import { isServerFlag } from './flagNames.ts';
 import { listFlags, setFlag } from './flags.ts';
 import { cleanupGuests, countGuests, expiredGuests } from './guests.ts';
-import { adminChatMute, closeReports, formatReport, listOnline, listReports, resetPublicName } from './moderation.ts';
+import { adminChatMute, auditPublicNames, closeReports, formatReport, listOnline, listReports, resetPublicName } from './moderation.ts';
 import { listTesters, setTester } from './testers.ts';
 
 const [cmd, username, ...rest] = process.argv.slice(2);
 const usage = (): never => {
-  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags | online | reports [all] [limit] | report-done <id...> | chat-mute <username> <minutes> | reset-name <username>');
+  console.error('usage: adminCli.ts set-password <username> | ban <username> <days> <reason> | unban <username> | delete-user <username> --yes | cleanup-guests [days] [--dry-run] | tester <username> on|off | testers | flag <name> on|off|env | flags | online | reports [all] [limit] | report-done <id...> | chat-mute <username> <minutes> | reset-name <username> | name-audit');
   process.exit(2);
 };
 const config = loadConfig();
@@ -74,6 +75,15 @@ if (cmd === 'reports') {
   for (const r of list) console.log(`${formatReport(r)}
 `);
   console.log(list.length === 0 ? (all ? 'no reports' : 'no new reports') : `${list.length} ${all ? 'reports' : 'NEW reports'} (mark handled: report-done <id> ...)`);
+  process.exit(0);
+}
+if (cmd === 'name-audit') {
+  const db = openDb(config.dbPath);
+  const list = auditPublicNames(db);
+  db.close();
+  // Player text is untrusted: printed through JSON.stringify (quotes, escapes).
+  for (const r of list) console.log(`${r.username.padEnd(18)} ${JSON.stringify(r.publicName).padEnd(20)} ${r.why}${r.like ? ` (looks like ${JSON.stringify(r.like)})` : ''}`);
+  console.log(list.length === 0 ? 'no public names to look at' : `${list.length} name(s) a new claim would refuse (clear one: reset-name <username>)`);
   process.exit(0);
 }
 if (cmd === 'report-done') {

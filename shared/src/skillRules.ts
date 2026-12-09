@@ -15,6 +15,8 @@ import {
   POUR_FULL_MS,
   PREP_BONUS,
   SEED_BACK_CHANCE,
+  SPLICE_BLOCK_SEED_CHANCE,
+  SPLICE_BLOCK_SEED_MAX,
   BASIC_SEED_EXTRA_CHANCE,
   BASIC_SEED_EXTRA_MAX,
   SPLICE_BONUS_MS,
@@ -167,6 +169,8 @@ export const inputsKept = (inputs: Partial<Record<string, number>>, b: Bonuses |
 export const growMsScaled = (ms: number, b?: Bonuses): number => (b?.growMsPct ? Math.max(10_000, Math.round(effective(ms, 'growMsPct', b))) : ms);
 /** Seed keeper: the chance the seed comes back. */
 export const seedBackChanceOf = (b?: Bonuses): number => Math.min(0.95, SEED_BACK_CHANCE + (b?.seedBackPts ?? 0) / 100);
+/** LR1b: the chance a BLOCK splice harvest gives its new seed (never 1). */
+export const spliceBlockSeedChanceOf = (b?: Bonuses): number => Math.min(SPLICE_BLOCK_SEED_MAX, SPLICE_BLOCK_SEED_CHANCE + (b?.seedBackPts ?? 0) / 100);
 /** Basic terrain seeds (K2): the chance of ONE extra seed on top of the guaranteed one; Seed keeper adds to it, capped at BASIC_SEED_EXTRA_MAX. */
 export const basicSeedExtraChanceOf = (b?: Bonuses): number => Math.min(BASIC_SEED_EXTRA_MAX, BASIC_SEED_EXTRA_CHANCE + (b?.seedBackPts ?? 0) / 100);
 /** Strong fist: the block / plant hit cooldown (ms), never under 100. */

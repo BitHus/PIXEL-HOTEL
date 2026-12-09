@@ -98,14 +98,15 @@ export const HATS: Record<string, HatDef> = {
   hood_coif: { hides: 'all', fallback: ['green', 'pine'], build: (f, a, b) => {
     const { hw, hd, t, d } = dims(f);
     const P = f.P;
-    // Top, back and two cheeks make the hood; a darker rim frames the face; a cowl lies over the shoulders.
-    slab(f, a, 0.045, t - 0.115, t + 0.05, { r: P.headR + 0.045, top: 0.15, bot: 0.03, s: 2 }, -0.006);
-    f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.15, top: 0.05, bot: 0.06, s: 1 });
-    for (const sx of [-1, 1]) f.span('head', 0.1, -0.005, t - 0.08, d + 0.052, a, sx * (hw - 0.004), 0.002, { r: 0.046, top: 0.02, bot: 0.046, s: 1 });
-    f.box('head', P.headW - 0.1, 0.034, 0.05, b, 0, t - 0.115, hd + 0.028, { r: 0.016, s: 1 });
-    for (const sx of [-1, 1]) f.box('head', 0.034, t - 0.14, 0.05, b, sx * (hw - 0.052), t / 2 - 0.045, hd + 0.016, { r: 0.016, s: 0 });
-    f.span('head', P.torsoW + 0.1, -0.115, 0.03, P.torsoD + 0.12, b, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.82 });
-    f.spike('head', 0.2, 0.2, 0.14, a, 0, t - 0.09, -hd - 0.05, { rx: -2.0 });
+    // EI-A2 r3 (it read as a green box with a square hole): a soft HOOD that rises to a rounded peak over the crown, round cheeks,
+    // one thin darker brow roll over the face, a long LIRIPIPE tail drooping from the peak down the back, and the cowl.
+    slab(f, a, 0.05, t - 0.13, t + 0.12, { r: P.headR + 0.08, top: 0.2, bot: 0.03, s: 2, taperTop: 0.62 }, -0.03);
+    f.span('head', P.headW + 0.09, -0.01, t - 0.05, hd + 0.05, a, 0, -hd / 2 - 0.032, { r: 0.18, top: 0.08, bot: 0.06, s: 1 });
+    for (const sx of [-1, 1]) f.span('head', 0.11, -0.005, t - 0.08, d + 0.052, a, sx * (hw - 0.006), 0.002, { r: 0.055, top: 0.05, bot: 0.05, s: 1 });
+    f.box('head', P.headW - 0.08, 0.032, 0.05, b, 0, t - 0.125, hd + 0.03, { s: 0, rx: -0.15 });
+    f.span('head', P.torsoW + 0.12, -0.115, 0.03, P.torsoD + 0.13, a, 0, -0.012, { r: 0.15, top: 0.07, bot: 0.02, s: 1, taperTop: 0.8 });
+    f.box('head', 0.1, 0.34, 0.06, a, 0, t - 0.3, -hd - 0.06, { s: 0, rx: -0.18 });
+    f.spike('head', 0.1, 0.12, 0.06, a, 0, t - 0.47, -hd - 0.03, { rx: Math.PI - 0.18 });
   } },
   tavern_keeper_hat: { hides: 'front', fallback: ['walnut', 'gold'], build: (f, a, b) => {
     const y = seat(f) + 0.035;

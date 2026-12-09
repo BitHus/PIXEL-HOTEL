@@ -43,8 +43,9 @@ export const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b[0], i])) as 
 export const HIP_Y = 0.5;
 
 /** EI-A1: sheen / spark / ember are the clothing rarity kinds (blocky/rarityFx.ts); the old body draws them as metal / glow. */
-export type MatKind = 'matte' | 'metal' | 'glow' | 'sheen' | 'spark' | 'ember';
-const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember'];
+/** EI-A2 r3: 'wing' = lit + softly self-lit moth wings that fold and open (blocky/rarityFx.ts addWingFold); the old body draws it matte. */
+export type MatKind = 'matte' | 'metal' | 'glow' | 'sheen' | 'spark' | 'ember' | 'wing';
+const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing'];
 
 const metalMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.5 });
 const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true });
@@ -56,6 +57,7 @@ export const AVATAR_MATS: Record<MatKind, THREE.Material> = {
   sheen: metalMat,
   spark: glowMat,
   ember: glowMat,
+  wing: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0, side: THREE.DoubleSide }),
 };
 
 interface Piece {

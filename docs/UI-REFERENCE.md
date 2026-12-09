@@ -344,6 +344,11 @@ One close style for every panel: the round dark-disc X art (ui/close.css), 45 px
 ## Tutorial card and Packs (19 Nov)
 First-steps card, hint chip and guide pointer are styled in client/src/ui/guideCard.css (loaded after declutter.css): dark chip with a stepped 2 px frame (the 24 px PixelLab 9-slice is too heavy for a one-line chip), quest icon, text, tiny progress dots, step count (hidden on phone), 44 px Skip. Pointer ring and arrow are inline crispEdges SVG (guidePointer.ts), no glow. Packs: first button of the More grid (data-more-label Packs, gem badge) and a gem-badged Packs tab; the button fires window event 'catalog-tab' (detail 'packs') after opening the Catalog. Pack card order: head (icon, name, gem price), full-width Buy, contents with rank odds. packsCards.css.
 
+## GUIDE HIGHLIGHT RULE (owner 9 Dec, wins over the R16 corner brackets above)
+- The control the guide means calls attention ITSELF: a soft breathing gold glow that follows its OWN shape (filter: drop-shadow traces the disc, pill, pin or card; 1.6 s, a 5% swell, the wide hotbar only glows). Never a square frame, corner brackets, box-shadow box, extra ring or arrow laid over a control. One file: client/src/ui/guideGlow.css (.g2-hl, .g2-glow, .guide-self); guarded by client/src/ui/guideGlow.test.ts.
+- ONE signal at a time: a glowing control gets no arrow, bounce or pulsing dot next to it (the guide disc's ready rim is steady). World targets in 3D: a breathing round floor ring or breathing box, no arrow above; a target off screen: the edge arrow alone. The first-guest order card glows, no arrow over it.
+- Stuck (#ui.g2-stuck): the same glow, wider and faster. Reduced motion: a steady soft glow, nothing moves.
+
 ## 3D HUD (30 Nov, docs/PLAN-3D-UI.md; three.html only, the 2D layout above stays for 2D)
 - The room fills the screen; the HUD is a thin rim, no strips, no frames. Fixed camera angle: nothing to turn, no turn buttons.
 - TOP BAR: left the player chip (your own 3D head in a round dark disc with a green xp ring, then "Lv N"; tap = Avatar). Right: the OPEN / SHUT sign (tavern only), the gem pill (gem icon + number; tap = Catalog), a gold pill only while there is gold, the Menu disc. All 44 px or more.

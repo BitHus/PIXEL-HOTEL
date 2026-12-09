@@ -38,6 +38,7 @@ export * from './config/carnival.ts';
 export * from './config/sweep.ts';
 export * from './config/bardBeat.ts';
 export * from './config/dodge.ts';
+export * from './config/newMobs.ts';
 export * from './config/bench.ts';
 export * from './config/dailyCrypt.ts';
 
@@ -238,3 +239,4 @@ export * from './config/pondCharm.ts';
 export * from './config/staging.ts';
 export * from './config/clothes.ts';
 export * from './config/bigCatch.ts';
+export * from './config/castle.ts';

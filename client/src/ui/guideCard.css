@@ -118,15 +118,24 @@
 /* POINTER: crisp pixel ring (stepped octagon, no soft glow) and a stepped arrow; both are inline SVG made in guidePointer.ts */
 /* R16: the ring is the shared highlight (ui/highlight.css .pk-hl: four cream corner brackets, hollow, sized to the target by --hl-w/--hl-h);
    the arrow is a stepped cream pixel arrow that bobs in two whole-pixel steps and sits just outside the ring (flips below it near the top edge). */
+/* GUIDE PULSE (owner 9 Dec, ui/guideGlow.css): no square brackets any more. A world point = ONE soft round ring that breathes (no arrow);
+   a button or card glows itself (guide-self); the arrow shows only as the off-screen edge arrow. */
 .guide-pointer .guide-ring {
-  left: calc(var(--hl-w, 44px) / -2);
-  top: calc(var(--hl-h, 44px) / -2);
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
+  left: -22px;
+  top: -22px;
+  width: 44px;
+  height: 44px;
+  border: 3px solid #fee761;
+  border-radius: 50%;
   background: none;
-  animation: none;
+  box-shadow: 0 0 0 1px rgba(24, 20, 37, 0.6), 0 0 12px 2px rgba(254, 174, 52, 0.55);
+  animation: guide-ring-breathe 1.6s ease-in-out infinite;
 }
+@keyframes guide-ring-breathe { 0%, 100% { scale: 0.92; opacity: 0.85; } 50% { scale: 1.08; opacity: 1; } }
+.guide-pointer.calm .guide-ring { animation: none; }
+@media (prefers-reduced-motion: reduce) { .guide-pointer .guide-ring { animation: none; } }
+.guide-pointer:not(.edge) .guide-hand { display: none; }
+.guide-self-calm.guide-self { animation: none !important; filter: drop-shadow(0 0 2px rgba(254, 231, 97, 1)) drop-shadow(0 0 10px rgba(255, 224, 140, 0.9)); }
 .guide-pointer .guide-hand {
   left: -8px;
   top: calc(var(--hl-h, 44px) / -2 - 28px);
@@ -185,3 +194,6 @@
 @media (min-width: 681px) {
   .first-ten.ui-panel { max-width: 260px; }
 }
+
+/* T1 (tester 9 Dec): the panel rule above set display:flex and showed the hidden card. */
+.first-ten.ui-panel[hidden] { display: none; }

@@ -1,7 +1,7 @@
 // Step BG7: splicing. The whole table (symmetric, one result per pair, reachable, ranks, values, items and icons),
 // the rules (spliceSeed, spliced harvest, furniture and clothes seeds), the Book's Splice tab and migration 17 -> 18.
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, FARM_START_SOIL, SEED_GROW_MS, SPLICE_BONUS_CHANCE, SPLICE_BONUS_MS, SAVE_VERSION } from './config.ts';
+import { BLOCK_HIT_COOLDOWN_MS, FARM_START_SOIL, SEED_GROW_MS, SPLICE_BONUS_CHANCE, SPLICE_BONUS_MS, SAVE_VERSION, SEED_BACK_CHANCE, SPLICE_BLOCK_SEED_CHANCE, SPLICE_BLOCK_SEED_MAX } from './config.ts';
 import { getBlockType, BLOCK_TYPES } from './blockTypes.ts';
 import { BOOK_TABS, bookEntries, bookProgress, bookRewards, bookTotal, claimBookReward, sourceOf } from './book.ts';
 import { CLOTHING, getClothing } from './clothing.ts';
@@ -15,6 +15,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { RANKS } from './ranks.ts';
 import { plantInCell, type Plant, type Room } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
+import { seededRng as seeded } from './rng.ts';
 import { seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { allRecipes } from './spliceRule.ts';
 import { SPLICE_RECIPES, SPLICE_SEEDS, isSpliceResult, pairKey, recipeFor, recipeHint, recipesWith, splice, spliceGrowMs } from './splice.ts';
@@ -78,7 +79,7 @@ describe('the splice table', () => {
     for (const r of SPLICE_RECIPES) expect(rankIdx(r.result), `${r.a}+${r.b}`).toBeGreaterThanOrEqual(Math.min(rankIdx(r.a), rankIdx(r.b)));
     expect(SPLICE_RECIPES.some((r) => seedRank(r.result) === 'ultra_rare')).toBe(true);
     const legendary = new Set(SPLICE_RECIPES.filter((r) => seedRank(r.result) === 'legendary').map((r) => r.result));
-    expect(legendary.size).toBe(1);
+    expect(legendary.size).toBe(3); // the Heartwood throne + LR1's two legendary blocks (Hearthstar, Moonwell)
     // two commons give a rare
     expect(SPLICE_RECIPES.some((r) => seedRank(r.a) === 'common' && seedRank(r.b) === 'common' && seedRank(r.result) === 'rare')).toBe(true);
   });
@@ -94,7 +95,7 @@ describe('the splice table', () => {
         }
       }
     }
-    for (const r of SPLICE_RECIPES) expect(have.has(r.result), `${r.result} unreachable`).toBe(true);
+    // LR1: the legendary road's specials sit on general-rule steps (lava glass, obsidian, quartz), so the specials are checked after the full walk below.
     // SG3: most splice seeds are made by the general rule, not by a special recipe, so walk every recipe of the rule too.
     for (let again = true; again; ) {
       again = false;
@@ -106,6 +107,7 @@ describe('the splice table', () => {
       }
     }
     for (const s of SPLICE_SEEDS) expect(have.has(s.id), `${s.id} unreachable`).toBe(true);
+    for (const r of SPLICE_RECIPES) expect(have.has(r.result), `${r.result} unreachable`).toBe(true);
   });
 
   it('makes no value from nothing: a splice eats two seeds for one, and a result is worth a bounded multiple of its inputs', () => {
@@ -209,6 +211,8 @@ describe('harvesting a spliced plant', () => {
     return r.state;
   };
   const ready = 2000 + spliceGrowMs('dirt_seed', 'turnip_seed');
+  // LR1: a NON-block splice (potato + carrot = flaxbloom, a crop seed) keeps the old harvest: the new seed, always one.
+  const readyFlax = 2000 + spliceGrowMs('potato_seed', 'carrot_seed');
 
   it('punching it before it is ripe does nothing and says how long it needs', () => {
     const s = spliceed();
@@ -221,46 +225,78 @@ describe('harvesting a spliced plant', () => {
   });
 
   it('gives the NEW seed, the cell is free, the recipe is found, and it all goes through the ledger', () => {
-    const s = spliced('dirt_seed', 'turnip_seed');
+    const s = spliced('potato_seed', 'carrot_seed');
     // rng: bonus chance (no), gems chance (no)
-    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, ready, 0, seq(0.99, 0.99), null);
+    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, readyFlax, 0, seq(0.99, 0.99), null);
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     expect(plantInCell(farmRoom(r.state), SOIL.c, SOIL.r)).toBeNull();
-    expect(r.state.player.materials.clay_seed).toBe(1);
-    expect(r.state.player.splicesFound).toEqual([pairKey('dirt_seed', 'turnip_seed')]);
+    expect(r.state.player.materials.flaxbloom_seed).toBe(1);
+    expect(r.state.player.splicesFound).toEqual([pairKey('potato_seed', 'carrot_seed')]);
     expect(r.state.ledger.at(-1)!.reason).toBe('splice');
     expect(ledgerMaterials(r.state)).toEqual(r.state.player.materials);
-    expect(gainsSince(s, r.state)).toEqual([{ itemId: 'clay_seed', count: 1, rank: 'common' }]);
-    expect(r.state.player.seen.clay_seed).toBeDefined();
+    expect(gainsSince(s, r.state)).toEqual([{ itemId: 'flaxbloom_seed', count: 1, rank: seedRank('flaxbloom_seed') }]);
+    expect(r.state.player.seen.flaxbloom_seed).toBeDefined();
+  });
+
+  it('LR1 BLOCK SPLICE (owner 9 Dec): the harvest gives the new BLOCKS; the new seed only by chance, never guaranteed', () => {
+    const s = spliced('dirt_seed', 'turnip_seed'); // = clay_seed, a block seed
+    // rng: amount (0 = min 2 clay), seed chance (0.99: no seed), gems (no)
+    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, ready, 0, seq(0, 0.99, 0.99), null);
+    if (!r.ok) throw new Error('hit');
+    expect(r.roll).toMatchObject({ item: 'clay', qty: 2, result: 'clay_seed', resultQty: 0 });
+    expect(r.state.player.materials.clay).toBe(2);
+    expect(r.state.player.materials.clay_seed ?? 0).toBe(0);
+    expect(r.state.player.splicesFound).toEqual([pairKey('dirt_seed', 'turnip_seed')]); // the recipe counts as found without the seed
+    expect(ledgerMaterials(r.state)).toEqual(r.state.player.materials);
+    // a lucky seed roll gives the seed as well
+    const lucky = hitPlant(s, farmId(s), SOIL.c, SOIL.r, ready, 0, seq(0.99, 0, 0.99), null);
+    if (!lucky.ok) throw new Error('hit');
+    expect(lucky.roll).toMatchObject({ item: 'clay', qty: 4, resultQty: 1 });
+    expect(lucky.state.player.materials.clay_seed).toBe(1);
+    // over many harvests the seed comes about SPLICE_BLOCK_SEED_CHANCE of the time (LR1b: above the plain seed-back chance, never 1)
+    expect(SPLICE_BLOCK_SEED_CHANCE).toBeGreaterThan(SEED_BACK_CHANCE);
+    expect(SPLICE_BLOCK_SEED_MAX).toBeLessThan(1);
+    let seeds = 0;
+    const rng = seeded(7);
+    for (let i = 0; i < 2000; i++) seeds += harvestPlant({ seed: 'dirt_seed', with: 'turnip_seed', plantedAt: 0, readyAt: 0 }, rng).resultQty ?? 0;
+    expect(seeds / 2000).toBeGreaterThan(SPLICE_BLOCK_SEED_CHANCE - 0.05);
+    expect(seeds / 2000).toBeLessThan(SPLICE_BLOCK_SEED_CHANCE + 0.05);
+  });
+
+  it('LR1: a legendary splice harvest gives the legendary BLOCK (one), its seed only by chance', () => {
+    const roll = harvestPlant({ seed: 'sunstone_seed', with: 'starcore_seed', plantedAt: 0, readyAt: 0 }, seq(0, 0.99, 0.99));
+    expect(roll).toMatchObject({ item: 'hearthstar', qty: 1, result: 'hearthstar_seed', resultQty: 0 });
+    // a block splice harvest pays no gems (its blocks pay when broken), whatever the rolls
+    expect(harvestPlant({ seed: 'glass_seed', with: 'lantern_block_seed', plantedAt: 0, readyAt: 0 }, () => 0).gems).toBe(0);
   });
 
   it('may add one block or crop of either seed (the small chance) and gems (source splice)', () => {
-    const s = spliced('dirt_seed', 'turnip_seed');
-    // bonus chance hits, picks the first seed (dirt), gems chance hits (0.1 < 0.3), amount min
-    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, ready, 0, seq(0, 0, 0, 0), null);
+    const s = spliced('potato_seed', 'carrot_seed');
+    // bonus chance hits, picks the first seed (potato), gems chance hits (0.1 < 0.3), amount min
+    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, readyFlax, 0, seq(0, 0, 0, 0), null);
     if (!r.ok) throw new Error('hit');
-    expect(r.roll).toMatchObject({ item: 'dirt', qty: 1, result: 'clay_seed', seedBack: false });
-    expect(r.state.player.materials.dirt).toBe(1);
+    expect(r.roll).toMatchObject({ item: 'potato', qty: 1, result: 'flaxbloom_seed', seedBack: false });
+    expect(r.state.player.materials.potato).toBe(1);
     expect(r.state.player.wallet.gems).toBeGreaterThan(0);
     expect(SPLICE_BONUS_CHANCE).toBeGreaterThan(0);
     expect(SPLICE_BONUS_CHANCE).toBeLessThan(1);
   });
 
   it('a found recipe is only listed once', () => {
-    let s = spliced('dirt_seed', 'turnip_seed');
-    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, ready, 0, seq(0.99, 0.99), null);
+    let s = spliced('potato_seed', 'carrot_seed');
+    const r = hitPlant(s, farmId(s), SOIL.c, SOIL.r, readyFlax, 0, seq(0.99, 0.99), null);
     if (!r.ok) throw new Error('hit');
     s = r.state;
-    const again = applyChange(s, { reason: 'debug', materials: { dirt_seed: 1, turnip_seed: 1 } }, 3000)!;
-    const p = plantSeed(again, farmId(s), SOIL.c, SOIL.r, 'dirt_seed', 4000, free);
+    const again = applyChange(s, { reason: 'debug', materials: { potato_seed: 1, carrot_seed: 1 } }, 3000)!;
+    const p = plantSeed(again, farmId(s), SOIL.c, SOIL.r, 'potato_seed', 4000, free);
     if (!p.ok) throw new Error('plant');
-    const sp = spliceSeed(p.state, farmId(s), SOIL.c, SOIL.r, 'turnip_seed', 5000);
+    const sp = spliceSeed(p.state, farmId(s), SOIL.c, SOIL.r, 'carrot_seed', 5000);
     if (!sp.ok) throw new Error('splice');
-    const h = hitPlant(sp.state, farmId(s), SOIL.c, SOIL.r, 5000 + spliceGrowMs('dirt_seed', 'turnip_seed'), 0, seq(0.99, 0.99), null);
+    const h = hitPlant(sp.state, farmId(s), SOIL.c, SOIL.r, 5000 + spliceGrowMs('potato_seed', 'carrot_seed'), 0, seq(0.99, 0.99), null);
     if (!h.ok) throw new Error('hit2');
     expect(h.state.player.splicesFound).toHaveLength(1);
-    expect(h.state.player.materials.clay_seed).toBe(2);
+    expect(h.state.player.materials.flaxbloom_seed).toBe(2);
   });
 
   it('a punch cooldown applies as for any harvest', () => {

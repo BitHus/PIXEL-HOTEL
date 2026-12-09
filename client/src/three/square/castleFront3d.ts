@@ -34,6 +34,12 @@ export const WING = { half: 2.9, h: 5.0, front: 0.16 } as const;
 /** The gate opening: width and the height where the round head starts. */
 const GATE_W = 2.0;
 const GATE_SPRING = 2.3;
+/** SQ10: the portcullis is UP while the great hall is open to this player (set by square3d.ts before the square's world is built). */
+let gateOpen = false;
+export function setCastleGateOpen(on: boolean): void {
+  gateOpen = on;
+}
+export const castleGateOpen = (): boolean => gateOpen;
 /** Height of the wall braziers on the drum towers' fronts. */
 export const BRAZIER_Y = 1.75;
 
@@ -171,14 +177,20 @@ function gatehouse(p: THREE.Object3D, gx: number): void {
   // The gate: a dark opening with a round head, deep jambs and a ring of voussoirs; the portcullis hangs DOWN in it (shut until SQ10).
   plate(p, GATE_W, GATE_SPRING, 'outline', gx, 0, zf);
   disc(p, GATE_W / 2, 'outline', gx, GATE_SPRING, zf, 8);
+  // SQ10: open = the portcullis raised into the arch head (only its spiked foot shows) and the warm hall glowing at the end of the passage.
+  const foot = gateOpen ? GATE_SPRING - 0.15 : 0;
+  if (gateOpen) {
+    plate(p, GATE_W * 0.56, GATE_SPRING * 0.72, mat('orange', 1.2), gx, 0, zf + 0.004);
+    plate(p, GATE_W * 0.4, GATE_SPRING * 0.6, mat('butter', 1.3), gx, 0, zf + 0.006);
+  }
   const bars: [number, number][] = [];
   for (let i = 0; i < 5; i++) bars.push([gx - 0.8 + i * 0.4, 0]);
   for (const [bx] of bars) {
     const top = GATE_SPRING + Math.sqrt(Math.max(0, 1 - ((bx - gx) / (GATE_W / 2)) ** 2)) * (GATE_W / 2) - 0.08;
-    plate(p, 0.08, top, 'dusk', bx, 0.12, zf + 0.01);
-    poly(p, 'dusk', [[bx - 0.06, 0.12, zf + 0.01], [bx + 0.06, 0.12, zf + 0.01], [bx, 0, zf + 0.01]], [0, 0, 1]);
+    plate(p, 0.08, top - foot, 'dusk', bx, foot + 0.12, zf + 0.01);
+    poly(p, 'dusk', [[bx - 0.06, foot + 0.12, zf + 0.01], [bx + 0.06, foot + 0.12, zf + 0.01], [bx, foot, zf + 0.01]], [0, 0, 1]);
   }
-  for (const y of [0.55, 1.2, 1.85, 2.5]) plate(p, GATE_W - 0.08, 0.08, 'dusk', gx, y, zf + 0.012);
+  for (const y of [0.55, 1.2, 1.85, 2.5]) if (y > foot) plate(p, GATE_W - 0.08, 0.08, 'dusk', gx, y, zf + 0.012);
   for (const s of [-1, 1]) {
     openBox(p, 0.32, GATE_SPRING, 0.3, s < 0 ? 'silver' : 'steel', gx + s * (GATE_W / 2 + 0.16), 0, front + 0.15);
   }

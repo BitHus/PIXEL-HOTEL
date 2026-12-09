@@ -5,7 +5,7 @@
 // file cannot see whether the giver really had the thing; it checks everything else (common only, never bound, 1 a day, the receiver's
 // switch, blocks and mutes, box size). Shared rules: shared/src/net/gift.ts.
 import {
-  GIFT_BOX_MAX, GIFT_DAILY_MAX, GIFT_EXPIRE_MS, giftBlocked, isGiftKey, parseGiftItem, type GiftError, type GiftItem, type GiftView,
+  GIFT_BOX_MAX, GIFT_DAILY_MAX, GIFT_DONE_KEEP_MS, GIFT_EXPIRE_MS, giftBlocked, isGiftKey, parseGiftItem, type GiftError, type GiftItem, type GiftView,
 } from '@pixel-hotel/shared';
 import type { Db } from './db.ts';
 import { cleanPublicName, getPublicName, isBlocked } from './rooms.ts';
@@ -72,6 +72,11 @@ export function expireGifts(db: Db, now: number): number {
   const old = db.prepare("SELECT id, giver_id FROM gifts WHERE state = 'pending' AND returned = 0 AND created_at < ?").all(now - GIFT_EXPIRE_MS) as { id: number; giver_id: number | null }[];
   for (const g of old) flipBack(db, g.id, g.giver_id, now);
   return old.length;
+}
+
+/** AU-5: handled gift rows (done or refused) older than GIFT_DONE_KEEP_MS are deleted (minute sweep in http.ts). */
+export function pruneGifts(db: Db, now: number): number {
+  return db.prepare("DELETE FROM gifts WHERE state IN ('done', 'refused') AND changed_at < ?").run(now - GIFT_DONE_KEEP_MS).changes;
 }
 
 function flipBack(db: Db, id: number, giverId: number | null, now: number): void {

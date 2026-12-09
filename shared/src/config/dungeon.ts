@@ -37,7 +37,7 @@ export const PLAYER_BASE_DEFENSE = 0;
 export const PLAYER_DUNGEON_SPEED = 80;
 export const PLAYER_ATTACK_COOLDOWN_MS = 350;
 
-export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king' | 'twin_ooze' | 'ooze_bit' | 'ash_bowman' | 'laser_sentinel';
+export type EnemyKind = 'slime' | 'skeleton' | 'bat' | 'bone_king' | 'twin_ooze' | 'ooze_bit' | 'ash_bowman' | 'laser_sentinel' | 'wickling' | 'tomb_ram';
 
 export interface EnemyStats {
   hp: number;
@@ -63,6 +63,10 @@ export const ENEMIES: Record<EnemyKind, EnemyStats> = {
    *  attackEveryMs = the rest after a shot; windupMs = the aim line / the warning line. The sentinel never moves. */
   ash_bowman: { hp: 8, hitMin: 3, hitMax: 4, attackEveryMs: 2200, speed: 56, randomMoveChance: 0, xp: 6, windupMs: 700 },
   laser_sentinel: { hp: 14, hitMin: 4, hitMax: 5, attackEveryMs: 2400, speed: 0, randomMoveChance: 0, xp: 7, windupMs: 800 },
+  /** 3.2b NEW MONSTERS (config/newMobs.ts; PROPOSAL numbers, PLAN-CONTROLS-MOBS B5, OWNER OPEN; only in runs started with ?mobs=1). Wickling: hit = the burst, it is gone after it.
+   *  Tomb Ram: windupMs = the paw before the charge, hit = the charge, attackEveryMs = the rest after a charge, speed = its walk (the charge has its own). */
+  wickling: { hp: 3, hitMin: 6, hitMax: 8, attackEveryMs: 0, speed: 70, randomMoveChance: 0, xp: 4, windupMs: 1200 },
+  tomb_ram: { hp: 18, hitMin: 5, hitMax: 7, attackEveryMs: 2000, speed: 40, randomMoveChance: 0, xp: 8, windupMs: 1000 },
   bone_king: { hp: 60, hitMin: 5, hitMax: 8, attackEveryMs: 1500, speed: 54, randomMoveChance: 0, xp: 40, windupMs: 900 },
 };
 export const TWIN_OOZE_SPLIT_COUNT = 2;

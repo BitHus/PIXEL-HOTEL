@@ -30,6 +30,8 @@ import type { WeekCravings } from './cravings.ts';
 import type { CalendarWeek, WeeklyRoundUp } from './tavernCalendar.ts';
 import type { GoodsKind, SquareView, StallId } from './square.ts';
 import type { TodayExtras, TownToday } from './squareBoardToday.ts';
+import type { TownTalkFacts } from './townTalk.ts';
+import type { CastleView } from './castle.ts';
 import type { BigCatchView } from './bigCatch.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
@@ -491,6 +493,12 @@ export interface GameAPI extends RealmGameAPI {
   /** STYLE 7: turns the stair on top of a cell one step clockwise (free). 'placed' with the room, or refused ('no_block', 'reach' = walk). */
   rotateBlock(c: number, r: number): Promise<BlockResult>;
   /**
+   * LR1 PICK UP (build mode): the TOP block of a cell of the current room goes back to the bag WHOLE: no seed, no gems, no drops (ledger
+   * 'block_return'). 'placed' with the room, or refused: 'no_block', 'planted', 'precious' (ultra rare and legendary blocks have no safe
+   * pick-up once placed: breaking is the only way back; a block placed before 10 Dec 2026 and never hit since still may).
+   */
+  pickUpBlock(c: number, r: number): Promise<BlockResult>;
+  /**
    * One punch at the block in a cell (cooldown BLOCK_HIT_COOLDOWN_MS; the last hit breaks it). GP3-5: the forged pickaxe needs fewer hits
    * and (iron / steel, `sweep` on = the default) also hits the line of blocks behind the cell (shared sweepHit.ts).
    */
@@ -619,6 +627,10 @@ export interface GameAPI extends RealmGameAPI {
   getSquare(): Promise<SquareView>;
   /** JOB 9 THE SQUARE'S TODAY BOARD (squareBoardToday.ts, read only): everyone's today, each line only once staged discovery opened its thing; extras = live numbers the client knows (open doors, players around). */
   getTownToday(extras?: TodayExtras): Promise<TownToday>;
+  /** TK1 THE TOWN KNOWS YOU (townTalk.ts, read only): what the townsfolk know about you (only from places staged discovery opened); the client picks a line with townTalkLine. */
+  getTownTalk(): Promise<TownTalkFacts>;
+  /** SQ10 THE CASTLE GREAT HALL (castle.ts castleView, read only): which hall things show and which have something for you (a dot). Pays nothing, no timers. */
+  getCastle(tzOffsetMin: number): Promise<CastleView>;
   /** L2e S3 THE BIG CATCH (bigCatch.ts; off unless BIG_CATCH_ENABLED or ?bigcatch=1): the SOLO meter of this save (own fish + NPC anglers), own fish today, today's claim taken, landings so far. Online the server's view wins (cloudApi bigCatchState). */
   getBigCatch(): Promise<{ on: boolean; view: BigCatchView; fishToday: number; claimed: boolean; landed: number }>;
   /** L2e S3: own pulls into the SOLO bar while the Old One is up (the allowance drops the rest); null = off or nothing taken. */

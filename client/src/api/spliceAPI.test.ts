@@ -47,15 +47,17 @@ describe('splicing through the GameAPI', () => {
     // Not ripe yet: punching leaves it alone.
     t += BLOCK_HIT_COOLDOWN_MS + 1;
     expect(await until(() => api.hitPlant(3, 2))).toMatchObject({ kind: 'unripe' });
-    // Wait for it, harvest: the new seed (clay) and the recipe.
+    // Wait for it, harvest (LR1 block splice): clay BLOCKS, the clay seed only by chance, and the recipe.
     t += spliceGrowMs('dirt_seed', 'turnip_seed') + 1;
     const h = await until(() => api.hitPlant(3, 2));
     expect(h).toMatchObject({ kind: 'harvested', recipe: pairKey('dirt_seed', 'turnip_seed') });
     if (h.kind !== 'harvested') return;
-    expect(h.gains.find((g) => g.itemId === 'clay_seed')?.count).toBe(1);
+    expect(h.gains.find((g) => g.itemId === 'clay')?.count ?? 0).toBeGreaterThanOrEqual(2);
+    const seed = h.gains.find((g) => g.itemId === 'clay_seed')?.count ?? 0;
+    expect(seed).toBeLessThanOrEqual(1);
     const after = await api.getPlayer();
     expect(after.splicesFound).toEqual([pairKey('dirt_seed', 'turnip_seed')]);
-    expect(after.materials.clay_seed).toBe(1);
+    expect(after.materials.clay_seed ?? 0).toBe(seed);
   });
 });
 

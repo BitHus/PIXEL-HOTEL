@@ -42,6 +42,7 @@ import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
 import '../../ui/bookLand.css';
+import '../../ui/bookRoad.css';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { trophiesOn } from '../../api/trophyFlag.ts';
 import { createTrophies3d } from './trophies3d.ts';

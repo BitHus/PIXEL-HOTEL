@@ -13,6 +13,9 @@ export const CARNIVAL_WEEKEND_DAYS: readonly number[] = [6, 0];
 /** L14b: carnival tickets a finished quest / board request / errand adds (a plain bag item 'carnival_ticket'; never gems or gold).
  *  Wired: quests (questBoard claimQuest), commission hand-ins (commissions handIn), errands (errands handInErrand), each in the reward's own ledger entry. */
 export const CARNIVAL_TICKET_PER_QUEST = 1;
+/** TK2: only the FIRST this-many errands a save finishes add carnival tickets (errands went 3 -> 20; the ticket supply from errands stays
+ *  what it was with 3: no new gem income through carnival prizes). */
+export const ERRAND_TICKET_HANDINS_MAX = 3;
 /** L14b: tickets one game costs. */
 export const CARNIVAL_TICKETS_PER_GAME = 1;
 

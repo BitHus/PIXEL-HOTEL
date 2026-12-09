@@ -1,11 +1,11 @@
-// CS6 PRICE LINE: the card line shows the pack's own price, only on the Basic Seeds Pack; the seed seller says a price line.
+// CS6 PRICE LINE: the card line shows the pack's own price, only on the Block Seeds Pack; the seed seller says a price line.
 import { describe, expect, it } from 'vitest';
 import { PACK_TYPES, getPack } from './packs.ts';
 import { PRICE_LINE_PACK, samePriceLine } from './packPrice.ts';
 import { SQUARE_LINES } from './squareLife.ts';
 
-describe('the Basic Seeds Pack price line', () => {
-  it('shows the pack price on the Basic Seeds Pack card', () => {
+describe('the Block Seeds Pack price line', () => {
+  it('shows the pack price on the Block Seeds Pack card', () => {
     const seeds = getPack(PRICE_LINE_PACK)!;
     expect(samePriceLine(seeds)).toBe(`Same price for everyone today: ${seeds.gemPrice} gems`);
   });

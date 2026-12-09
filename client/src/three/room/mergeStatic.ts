@@ -143,9 +143,12 @@ function paint(geo: THREE.BufferGeometry, c: THREE.Color): void {
 }
 
 /** A copy of `src` placed by `matrix`, non-indexed, with only the attributes in `keep` (uv filled with zeros when kept but missing). */
-function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolean): THREE.BufferGeometry {
+function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolean, keepColor = false): THREE.BufferGeometry {
   const geo = src.index ? src.toNonIndexed() : src.clone();
-  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && (!keepUv || (name !== 'normal' && name !== 'uv'))) geo.deleteAttribute(name);
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && !(keepColor && name === 'color') && (!keepUv || (name !== 'normal' && name !== 'uv'))) geo.deleteAttribute(name);
+  // TROPHIES 9 DEC: a vertex-colour material (softBake pieces: the trophies) keeps its tones; dropping them drew the piece BLACK in rooms.
+  // A geometry without colours under such a material gets white, so the batch's attributes always match.
+  if (keepColor && !geo.attributes.color) geo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 3).fill(1), 3));
   if (keepUv && !geo.attributes.uv) geo.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((geo.attributes.position as THREE.BufferAttribute).count * 2), 2));
   geo.applyMatrix4(matrix);
   return geo;
@@ -166,7 +169,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     const src = o.geometry as THREE.BufferGeometry;
     const mat = o.material as THREE.Material;
     m.multiplyMatrices(inv, o.matrixWorld);
-    const geo = placed(lite ? liteLook(src) : src, m, true);
+    const geo = placed(lite ? liteLook(src) : src, m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
     // Lite: the shadow goes to the proxy, so casting and non-casting parts of one material share a batch.
     const cast = o.castShadow && !(lite && !(mat as THREE.MeshStandardMaterial).transparent);
     if (lite && o.castShadow && !(mat as THREE.MeshStandardMaterial).transparent) {

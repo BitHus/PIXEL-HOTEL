@@ -93,6 +93,36 @@ describe('claiming the public name', () => {
     }
     expect((await claim(b, 'BOBBY'.slice(0, 3) + 'by')).status).toBe(200); // own login name (any case) is the user's choice
   });
+  it('AU-1: refuses staff and game-character names, also spaced or with digits for letters', async () => {
+    const a = await register('Alice');
+    for (const bad of ['Admin', 'Ad min', 'Adm1n', 'PocketBarrel', 'Pocket Barrel', 'Moderator 7', 'Support', 'Quill', 'Wenna', 'Edda Quillon']) {
+      tick(3_600_001);
+      const r = await claim(a, bad);
+      expect(r.status, bad).toBe(400);
+      expect(await r.json()).toEqual({ error: 'bad_public_name' });
+    }
+  });
+  it('AU-2: a new name is plain A-Z; a look-alike of an existing name counts as taken; old names keep working', async () => {
+    const a = await register('Alice');
+    const b = await register('Bobby');
+    const c = await register('Carla');
+    expect((await claim(a, 'Bob Brewer')).status).toBe(200);
+    for (const look of ['B0b Brewer', 'BobBrewer', 'Bob Brevver']) {
+      tick(3_600_001);
+      const r = await claim(b, look);
+      expect(r.status, look).toBe(409);
+      expect(await r.json()).toEqual({ error: 'public_name_taken' });
+    }
+    tick(3_600_001);
+    expect((await claim(b, 'Bоb Cooper')).status).toBe(400); // Cyrillic o
+    // A name claimed before the rule (other script) still exists, is still visited, and blocks its plain look-alike.
+    db.prepare("UPDATE accounts SET public_name = 'Zoë', public_name_key = 'zoë' WHERE username = 'Carla'").run();
+    expect(cleanPublicName('Zoë')).toBe('Zoë');
+    tick(3_600_001);
+    expect((await claim(b, 'Zoe')).status).toBe(409);
+    expect((await claim(b, 'Zoe Two')).status).toBe(200);
+    void c;
+  });
   it('is rate limited (5 per hour per account)', async () => {
     const a = await register('Alice');
     for (let i = 0; i < 5; i++) await claim(a, 'x');

@@ -11,7 +11,7 @@
 import { SPLICE_RANK_CAP, SPLICE_SALT, SPLICE_UP_ONE_IN } from './config.ts';
 import rulesData from '../data/spliceRules.json';
 import { SEED_CATEGORIES, seedCategory, type SeedCategory } from './seedCategory.ts';
-import { allSeedIds, isSpliceable, isStarterSeed, seedRank } from './seeds.ts';
+import { allSeedIds, isSpecialOnlySeed, isSpliceable, isStarterSeed, seedRank } from './seeds.ts';
 import { SPLICE_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
 import type { Rank, SeedId } from './types.ts';
 
@@ -45,7 +45,7 @@ function poolOf(category: SeedCategory, rank: number): SeedId[] {
   if (!POOL) {
     POOL = new Map();
     for (const id of allSeedIds()) {
-      if (isStarterSeed(id) || !isSpliceable(id)) continue;
+      if (isStarterSeed(id) || !isSpliceable(id) || isSpecialOnlySeed(id)) continue; // LR1: road seeds come from their recipe only
       const k = `${seedCategory(id)}:${RANK_INDEX[seedRank(id)]}`;
       POOL.set(k, [...(POOL.get(k) ?? []), id]);
     }
@@ -56,7 +56,7 @@ function poolOf(category: SeedCategory, rank: number): SeedId[] {
 /** SG6: every seed the general rule can hand out (the pool: not a starter, splice-able, rank at most SPLICE_RANK_CAP), sorted by id. */
 export function poolResultSeeds(): SeedId[] {
   return allSeedIds()
-    .filter((id) => !isStarterSeed(id) && isSpliceable(id) && RANK_INDEX[seedRank(id)] <= CAP_INDEX)
+    .filter((id) => !isStarterSeed(id) && isSpliceable(id) && !isSpecialOnlySeed(id) && RANK_INDEX[seedRank(id)] <= CAP_INDEX)
     .sort();
 }
 

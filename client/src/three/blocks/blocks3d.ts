@@ -63,6 +63,11 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
   return out;
 }
 
+/** SEED TREES 9 DEC: the side material of a block id (the ripe seed tree carries small copies of its real block). */
+export function blockSideMaterial(id: string): THREE.MeshStandardMaterial {
+  return materialsOf(blockLook(id))[0]!;
+}
+
 interface IdMesh {
   mesh: THREE.InstancedMesh;
   key: string;

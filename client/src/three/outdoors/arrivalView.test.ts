@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, TOWN } from '@pixel-hotel/shared';
+import { BUILD_CELL, squareArrival, squareArrivalSpots, squareRoom, squareScene, squareTavernArrival, TOWN } from '@pixel-hotel/shared';
 import { createCameraRig } from '../core/cameraRig.ts';
 import { U } from '../kit.ts';
-import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from './arrivalView.ts';
+import { arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, sideKeep, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from './arrivalView.ts';
 
 describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening #7)', () => {
   const room = squareRoom();
@@ -36,6 +36,35 @@ describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening 
     expect(squareZoomSpan()).toBeGreaterThanOrEqual((48 * BUILD_CELL) / U);
     expect(squareZoomSpan()).toBeLessThanOrEqual((56 * BUILD_CELL) / U);
   });
+
+  it('R3-7 sideKeep: the sideways pan that brings a screen x inside the padded free area', () => {
+    const free = { x: 10, w: 300 };
+    expect(sideKeep(100, free, 48)).toBe(0);
+    expect(sideKeep(0, free, 48)).toBe(58);
+    expect(sideKeep(500, free, 48)).toBe(310 - 48 - 500);
+    expect(sideKeep(-1000, { x: 0, w: 40 }, 48)).toBe(1020);
+  });
+
+  for (const [w, h] of [[412, 915], [360, 780], [1280, 800]] as const) {
+    for (const yaw of [SQUARE_ARRIVAL_YAW, Math.PI / 4]) {
+      it(`R3-7: out of the tavern door at ${w} x ${h} (yaw ${yaw.toFixed(2)}) you are inside the free area`, () => {
+        const rig = createCameraRig({ x: 24, z: 18 });
+        rig.setSize(w, h);
+        rig.setZoomSpan(squareZoomSpan());
+        rig.faceYaw(yaw);
+        const free = arrivalFree(room, w, h);
+        const t = squareTavernArrival();
+        expect(frameArrival(rig, room, t, free)).toBe(true);
+        for (const y of [0, 1.8]) {
+          const s = rig.toScreen(new THREE.Vector3(t.x / U, y, t.y / U));
+          expect(s.x).toBeGreaterThanOrEqual(free.x);
+          expect(s.x).toBeLessThanOrEqual(free.x + free.w);
+          expect(s.y).toBeGreaterThanOrEqual(free.y - 1);
+          expect(s.y).toBeLessThanOrEqual(free.y + free.h + 1);
+        }
+      });
+    }
+  }
 
   for (const [w, h] of [[412, 915], [360, 780]] as const) {
     it(`at ${w} x ${h} the first view shows you, the fountain and Gate street up to the castle inside the free area (zoom at the floor or above)`, () => {

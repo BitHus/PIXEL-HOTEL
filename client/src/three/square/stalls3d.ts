@@ -14,8 +14,6 @@ import { sellerLook } from './townDress3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
-import { capGoods, farNext, groundDist } from './squareLod.ts';
-import { DollLod } from './dollLod3d.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
@@ -45,26 +43,8 @@ export interface Stalls3d {
   greet(id: StallId): void;
   /** The sellers standing behind open counters (town life: who calls out as you pass). */
   sellers(): { id: StallId; at: Point; root: THREE.Object3D }[];
-  /** SQ3: near / far by your ground point (cells): far sellers draw the far figure, far stalls their capped goods. */
-  lod(me: { x: number; z: number }): void;
   update(dt: number, t: number): void;
   dispose(): void;
-}
-
-/** SQ3: one open stall's two bakes (far = null when it has no more goods than the cap). */
-interface StallLod {
-  at: { x: number; z: number };
-  near: THREE.Mesh;
-  far: THREE.Mesh | null;
-  isFar: boolean;
-}
-
-/** The size of one goods piece for the far cap: its box volume. */
-function volumeOf(o: THREE.Object3D): number {
-  const b = new THREE.Box3().setFromObject(o);
-  if (b.isEmpty()) return 0;
-  const s = b.getSize(new THREE.Vector3());
-  return s.x * s.y * s.z;
 }
 
 /** A "setting up" stall: the frame, a cloth over the counter, crates stacked in front of the shelf, a rolled-up awning. */
@@ -244,8 +224,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const isOpen = (s: StallDef): boolean => view.stalls.find((v) => v.id === s.id)?.open ?? false;
   const glows: THREE.BufferGeometry[] = [];
   const sellers = new Map<StallId, Character>();
-  const sellerLods: DollLod[] = [];
-  const lods: StallLod[] = [];
   const culled: THREE.Object3D[] = [];
   const greetAt = new Map<StallId, number>();
   const at = (s: StallDef): { x: number; z: number } => ({ x: (s.cell.c * BUILD_CELL) / U, z: (s.cell.r * BUILD_CELL) / U });
@@ -278,21 +256,16 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
     if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
     stallYardClutter(tpl, s);
-    const goodsFrom = tpl.children.length;
     if (s.id === 'seed_barrow') seedGoods(tpl);
     else if (s.id === 'plank_peg') carpenterGoods(tpl);
     else GOODS[s.id]?.(tpl);
     const b = bake(tpl);
-    // SQ3 BUDGET ROOM: a second bake for far away (squareLod.ts): only the FAR_GOODS_CAP biggest goods stay.
-    const goods = tpl.children.slice(goodsFrom);
-    const keep = new Set(capGoods(goods.map(volumeOf)));
-    goods.forEach((g, i) => void (g.visible = keep.has(i)));
-    const farBake = goods.length > keep.size ? bake(tpl) : null;
-    farBake?.glow?.dispose();
+    // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
+    // so a stall far from you is no smaller on screen).
     freeTemplate(tpl);
     const p = at(s);
     if (b.solid) {
-      // The stall's holder: the tight box cull (squareCull.ts) shows or hides it; the near / far switch picks its child.
+      // The stall's holder: the tight box cull (squareCull.ts) shows or hides it.
       const holder = new THREE.Group();
       holder.position.set(p.x, 0, p.z);
       const m = new THREE.Mesh(b.solid, bakedSolid);
@@ -300,18 +273,8 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       m.receiveShadow = true;
       holder.add(m);
       owned.push(b.solid);
-      let far: THREE.Mesh | null = null;
-      if (farBake?.solid) {
-        far = new THREE.Mesh(farBake.solid, bakedSolid);
-        far.castShadow = true;
-        far.receiveShadow = true;
-        far.visible = false;
-        holder.add(far);
-        owned.push(farBake.solid);
-      }
       group.add(holder);
       culled.push(holder);
-      lods.push({ at: { x: p.x + STALL_W / 2, z: p.z + STALL_D / 2 }, near: m, far, isFar: false });
     }
     if (b.glow) {
       b.glow.translate(p.x, 0, p.z);
@@ -326,7 +289,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       group.add(c.root);
       cullDolls(c.root); // TM3: a seller out of view is not drawn
       sellers.set(s.id, c);
-      sellerLods.push(new DollLod(c));
     } catch (e) {
       console.warn('stall seller look', s.seller.role, e);
     }
@@ -398,16 +360,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   for (const o of culled) cull?.add(o, true);
   return {
     group,
-    lod(me) {
-      for (const d of sellerLods) d.set(me);
-      for (const l of lods) {
-        const f = farNext(l.isFar, groundDist(me, l.at));
-        if (f === l.isFar || !l.far) continue;
-        l.isFar = f;
-        l.near.visible = !f;
-        l.far.visible = f;
-      }
-    },
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.stall as StallId | undefined) ?? null;

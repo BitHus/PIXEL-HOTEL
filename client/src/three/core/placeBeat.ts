@@ -15,7 +15,7 @@ export const PLACE_READY_MAX_MS = 2500;
 export const PLACE_FADE_MAX_MS = PLACE_FADE_OUT_MS + PLACE_READY_MAX_MS + 1000;
 
 /** Every place a switch can land in: a room kind, or a place that is not a saved room. */
-export type PlaceKey = RoomKind | 'square' | 'carnival' | 'grand' | 'realm' | 'mine' | 'crypt' | 'visit';
+export type PlaceKey = RoomKind | 'square' | 'castle' | 'carnival' | 'grand' | 'realm' | 'mine' | 'crypt' | 'visit';
 
 const TITLES: Record<PlaceKey, string> = {
   shop: 'Your tavern',
@@ -24,6 +24,7 @@ const TITLES: Record<PlaceKey, string> = {
   lakeside: 'Lake and woods',
   cellar: 'The cellar',
   square: 'Castle Square',
+  castle: 'The great hall',
   carnival: 'Carnival grounds',
   grand: 'Grand Hotel',
   realm: 'Your land',

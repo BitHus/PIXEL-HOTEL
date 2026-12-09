@@ -39,6 +39,21 @@ describe('mergeStatic (3D draw calls)', () => {
     expect(mergeInto(staticMeshes(src), into)).toHaveLength(1);
     expect(src.children).toHaveLength(2);
   });
+  it('a vertex-colour material keeps its colours in the batch (trophies were drawn black in rooms); a part without colours gets white', () => {
+    const vc = new THREE.MeshStandardMaterial({ vertexColors: true });
+    const src = new THREE.Group();
+    const a = box(vc, 1);
+    const g = a.geometry as THREE.BufferGeometry;
+    g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position!.count * 3).fill(0.5), 3));
+    src.add(a, box(vc, 3));
+    src.updateMatrixWorld(true);
+    const out = mergeInto(staticMeshes(src), new THREE.Group());
+    expect(out).toHaveLength(1);
+    const col = (out[0]!.geometry as THREE.BufferGeometry).getAttribute('color');
+    expect(col).toBeDefined();
+    expect(col.getX(0)).toBeCloseTo(0.5);
+    expect(col.getX(col.count - 1)).toBeCloseTo(1);
+  });
 });
 
 describe('lite merge (GH-NEXT, the Grand Hotel)', () => {

@@ -48,6 +48,8 @@ export function startRun(
   dodge?: boolean | { slow?: boolean },
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (dailyRun.ts startDailyRun passes that day's seed); missing = a random run. */
   daily?: { day: number; twist: string },
+  /** 3.2b NEW MONSTERS: the page's ?mobs=1 trial flag; missing or false = a run as always. */
+  mobs?: boolean,
 ): { state: GameState; run: DungeonRun } {
   let s = state;
   if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gems: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
@@ -58,7 +60,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}) });
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}) });
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 

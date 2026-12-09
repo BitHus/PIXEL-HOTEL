@@ -8,7 +8,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
 import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
 import { createAccountPanel } from '../../ui/accountPanel.ts';
-import { accountMessage } from '../../ui/accountText.ts';
+import { accountMessage, cloudNotSavingText } from '../../ui/accountText.ts';
 import { askUpgrade } from '../../ui/accountUpgradeSheet.ts';
 import { DELETE_TEXT, GUEST_DELETE_TEXT, PRIVACY_URL } from '../../ui/deleteAccountFlow.ts';
 import { askDeleteAccount } from '../../ui/deleteAccountSheet.ts';
@@ -77,6 +77,7 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     clearTimer: d.clearTimer ?? ((h) => window.clearTimeout(h as number)),
     onBehind: () => d.toast('The cloud has a newer save: open Menu > Account and choose Sync now.'),
     onTooNew: () => d.toast('Server is updating. Your game is saved on this device; it will try again later.'),
+    onNotSaving: (error) => d.toast(cloudNotSavingText(error)), // AU-4
   });
   const rawSet = d.storage.set.bind(d.storage);
   d.storage.set = (key, value) => {

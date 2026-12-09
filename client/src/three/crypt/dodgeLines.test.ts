@@ -63,6 +63,18 @@ describe('L7 dodge lines (draw plan)', () => {
     expect(lines[0]!.k).toBe(1);
   });
 
+  it('3.2b: a pawing Tomb Ram shows its locked lane as a warning line toward the player; none while it walks', () => {
+    const base = runWith([]);
+    const proto = { mimic: false, hp: 99, maxHp: 99, windupMs: 0, cooldownMs: 0, path: [], repathMs: 0 };
+    let r: DungeonRun = { ...base, enemies: [{ ...proto, id: 1, kind: 'tomb_ram', x: base.player.x + 4 * U, y: base.player.y }] };
+    expect(dodgeLines(r, () => 0)).toEqual([]);
+    r = advance(r, 1);
+    const lines = dodgeLines(r, (x) => windupProgressOf(r, x));
+    expect(lines.map((l) => l.kind)).toEqual(['warn']);
+    expect(lines[0]!.x2).toBeLessThan(r.player.x / U);
+    expect(DODGE_CUES.charge.length).toBeGreaterThan(0);
+  });
+
   it('dashes: whole spans inside the line, marching with the offset', () => {
     expect(dashSpans(1, 0.3, 0.2)).toEqual([[0, 0.3], [0.5, 0.8]]);
     const moved = dashSpans(1, 0.3, 0.2, 0.1);
@@ -84,7 +96,8 @@ describe('L7 dodge lines (draw plan)', () => {
 
   it('every tell has its own sound cue', () => {
     const tunes = Object.values(DODGE_CUES).map((t) => JSON.stringify(t));
-    expect(new Set(tunes).size).toBe(4);
+    expect(tunes.length).toBe(6); // 4 L7 tells + 3.2b charge and burst
+    expect(new Set(tunes).size).toBe(tunes.length);
     for (const t of Object.values(DODGE_CUES)) for (const [hz, ms] of t) expect(hz > 100 && ms > 20).toBe(true);
   });
 });

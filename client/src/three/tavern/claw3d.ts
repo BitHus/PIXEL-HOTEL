@@ -28,8 +28,11 @@ import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { reportMinigame } from '../carnival/minigameBus.ts';
-import { hex, matLook, U } from '../kit.ts';
+import { hex, matLook, reducedMotion, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts';
+import { rb } from '../models/chunky.ts';
+import { clawSignMat } from '../models/chunky5.ts';
+import { clawHead, PILE_COLORS } from '../models/clawParts.ts';
 import './claw3d.css';
 import { CLAW_HOW, actionLabel, gripLine, outcomeText, refusalText, specialLine, stageHint, triesLine, type ClawStage } from './clawText.ts';
 
@@ -45,8 +48,15 @@ export interface Claw3dHooks {
 /** Units per case cell in the close-up scene. */
 const S = 0.42;
 const CASE_H = 1.25;
-/** The claw's rod length (scene units) for the swing tilt. */
-const ROD = 0.9;
+/** Claw redesign 9 Dec (look only): the head's scale, how far under the hub a held prize hangs, the gantry height. */
+const HEAD = 1.55;
+const HANG = 0.3;
+const TOP = CASE_H - 0.06;
+/** A tiny stable hash (filler ball jitter): the pile looks the same every frame and every open. */
+const hash = (a: number, b: number): number => {
+  const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return s - Math.floor(s);
+};
 const RING_COLOR: Record<Rank, 'cream' | 'silver' | 'gold' | 'magenta'> = { common: 'cream', rare: 'silver', ultra_rare: 'gold', legendary: 'magenta' };
 const tz = (): number => new Date().getTimezoneOffset();
 const ease = (t: number): number => (t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2);
@@ -70,7 +80,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const meterText = el('div', 'claw-meter-text');
   meter.append(meterFill, meterLine, meterText);
   meter.hidden = true;
-  const action = el('button', 'btn claw-drop', 'START');
+  const action = el('button', 'btn primary claw-drop', 'START');
   action.type = 'button';
   const earn = el('div', 'catalog-sub claw-earn', 'Extra tries come from night cards, commissions and renown.');
   const result = el('div', 'claw-result');
@@ -98,7 +108,20 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const camera = new THREE.PerspectiveCamera(36, 1, 0.1, 40);
   const pile = new THREE.Group();
   const claw = new THREE.Group();
-  const prongs: THREE.Group[] = [];
+  let head = clawHead(matLook('silver', { rough: 0.3, metal: 0.6 }));
+  const steel = matLook('steel', { rough: 0.4, metal: 0.6 });
+  const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 1, 6), steel);
+  const bridge = new THREE.Group();
+  const carriage = new THREE.Group();
+  /** Bulbs along the front lip (one instanced mesh, colours chase) and the win confetti (one instanced mesh). */
+  let bulbs: THREE.InstancedMesh | null = null;
+  const BULB_ON = [new THREE.Color(hex('butter')), new THREE.Color(hex('orange')), new THREE.Color(hex('rose'))];
+  const BULB_OFF = new THREE.Color(hex('walnut'));
+  let winAt = -1e9;
+  const CONF_N = 44;
+  const confetti = new THREE.InstancedMesh(new THREE.PlaneGeometry(0.085, 0.055), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }), CONF_N);
+  const conf = Array.from({ length: CONF_N }, () => ({ p: new THREE.Vector3(), v: new THREE.Vector3(), r: 0, s: 0 }));
+  let confAt = -1e9;
   const shadow = new THREE.Mesh(new THREE.CircleGeometry(0.11, 24), new THREE.MeshBasicMaterial({ color: hex('night'), transparent: true, opacity: 0.45, depthWrite: false }));
   const guide = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 1, 6), new THREE.MeshBasicMaterial({ color: hex('butter'), transparent: true, opacity: 0.55 }));
   const prizeObjs = new Map<number, THREE.Group>();
@@ -118,77 +141,188 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     scene.add(lamp);
     const W = w * S;
     const D = d * S;
-    // Cabinet: wooden base under the floor, a felt floor, glass walls and a top frame.
-    const wood = matLook('walnut', { rough: 0.85 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(W + 0.16, 0.5, D + 0.16), wood);
-    base.position.set(W / 2, -0.25, D / 2);
+    // Claw redesign 9 Dec: the same cabinet as in the room, seen from the player's spot: a crimson body with a gold band and a
+    // bulb lip, oak corner posts, a LIT plum back wall with stars, glass sides with glints, a brass gantry (side rails, a bridge
+    // and a red carriage that ride with the claw) and the CLAW marquee on top.
+    const brassM = matLook('gold', { rough: 0.35, metal: 0.5 });
+    const glossRed = matLook('crimson', { rough: 0.22, metal: 0.05 });
+    rb(scene, W + 0.3, 0.55, D + 0.3, glossRed, W / 2, -0.58, D / 2, 0.08);
+    rb(scene, W + 0.32, 0.05, D + 0.32, brassM, W / 2, -0.06, D / 2, 0.02);
     const floor = new THREE.Mesh(new THREE.BoxGeometry(W, 0.02, D), matLook('crimson', { rough: 1 }));
     floor.position.set(W / 2, -0.01, D / 2);
-    const glassM = matLook('sky', { rough: 0.1, opacity: 0.16 });
-    (glassM as THREE.MeshStandardMaterial).depthWrite = false;
-    const back = new THREE.Mesh(new THREE.BoxGeometry(W, CASE_H, 0.02), glassM);
-    back.position.set(W / 2, CASE_H / 2, 0);
-    const left = new THREE.Mesh(new THREE.BoxGeometry(0.02, CASE_H, D), glassM);
-    left.position.set(0, CASE_H / 2, D / 2);
-    const right = left.clone();
-    right.position.x = W;
-    // The top: an open wooden frame (a lid would hide the claw from the camera).
-    const oak = matLook('oak', { rough: 0.8 });
-    const top = new THREE.Group();
-    for (const [w0, d0, x0, z0] of [[W + 0.16, 0.08, W / 2, 0], [0.08, D, 0, D / 2], [0.08, D, W, D / 2]] as const) {
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(w0, 0.08, d0), oak);
-      bar.position.set(x0, CASE_H + 0.04, z0);
-      top.add(bar);
+    scene.add(floor);
+    // The back wall: plum, softly lit, a diamond lattice and small stars (canvas, nearest filter).
+    const backTex = (() => {
+      const c = document.createElement('canvas');
+      c.width = 96;
+      c.height = 48;
+      const g = c.getContext('2d')!;
+      g.fillStyle = '#3e2731';
+      g.fillRect(0, 0, 96, 48);
+      g.fillStyle = '#68386c';
+      for (let y = 0; y < 48; y += 8) for (let x = (y / 8) % 2 ? 4 : 0; x < 96; x += 8) g.fillRect(x + 3, y + 3, 2, 2);
+      for (const [x, y] of [[12, 10], [44, 6], [78, 12], [28, 30], [64, 26], [88, 36]] as const) {
+        g.fillStyle = '#feae34';
+        g.fillRect(x, y - 2, 1, 5);
+        g.fillRect(x - 2, y, 5, 1);
+        g.fillStyle = '#fee761';
+        g.fillRect(x, y, 1, 1);
+      }
+      const t = new THREE.CanvasTexture(c);
+      t.magFilter = THREE.NearestFilter;
+      t.minFilter = THREE.NearestFilter;
+      t.generateMipmaps = false;
+      t.colorSpace = THREE.SRGBColorSpace;
+      return t;
+    })();
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(W, CASE_H), new THREE.MeshStandardMaterial({ map: backTex, emissiveMap: backTex, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.4, roughness: 0.8 }));
+    back.position.set(W / 2, CASE_H / 2, -0.01);
+    scene.add(back);
+    // Glass sides (with two glints each) and four oak posts with brass ball tops.
+    const glassM = matLook('sky', { rough: 0.1, opacity: 0.14 });
+    const shine = matLook('white', { rough: 0.1, opacity: 0.35, glow: 0.4 });
+    for (const x of [0, W]) {
+      const side = new THREE.Mesh(new THREE.BoxGeometry(0.02, CASE_H, D), glassM);
+      side.position.set(x, CASE_H / 2, D / 2);
+      scene.add(side);
+      for (const [z0, len, wd] of [[0.3, 0.5, 0.05], [0.55, 0.3, 0.025]] as const) {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(wd, len), shine);
+        s.position.set(x + (x === 0 ? 0.015 : -0.015), CASE_H * 0.55, D * z0);
+        s.rotation.set(0, Math.PI / 2, 0.55);
+        scene.add(s);
+      }
     }
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(W, 0.03, 0.05), matLook('gold', { rough: 0.4, metal: 0.5 }));
-    rail.position.set(W / 2, CASE_H - 0.05, D / 2);
-    rail.name = 'rail';
-    scene.add(base, floor, back, left, right, top, rail);
-    // Chute: a dark hole with a brass rim.
+    const oak = matLook('oak', { rough: 0.7 });
+    for (const x of [0, W]) for (const z of [0, D]) {
+      rb(scene, 0.09, CASE_H + 0.06, 0.09, oak, x, -0.04, z, 0.03);
+      const k = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 7), brassM);
+      k.position.set(x, CASE_H + 0.08, z);
+      scene.add(k);
+    }
+    // The top frame (back and sides only: a lid would hide the claw), a light strip and the marquee above the back.
+    rb(scene, W + 0.1, 0.08, 0.09, oak, W / 2, CASE_H, 0, 0.03);
+    for (const x of [0, W]) rb(scene, 0.09, 0.08, D, oak, x, CASE_H, D / 2, 0.03);
+    rb(scene, W * 0.6, 0.3, 0.06, matLook('walnut', { rough: 0.7 }), W / 2, CASE_H + 0.02, -0.03, 0.04);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.52, W * 0.52 * (26 / 64)), clawSignMat());
+    sign.position.set(W / 2, CASE_H + 0.24, 0.05);
+    scene.add(sign);
+    // The gantry: two brass rails along the depth, a bridge across that rides in depth, a red carriage on it.
+    for (const x of [0.06, W - 0.06]) rb(scene, 0.05, 0.04, D, brassM, x, TOP - 0.02, D / 2, 0.015);
+    bridge.clear();
+    rb(bridge, W - 0.1, 0.035, 0.06, brassM, W / 2, -0.018, 0, 0.015);
+    carriage.clear();
+    rb(carriage, 0.13, 0.08, 0.11, matLook('red', { rough: 0.25 }), 0, -0.07, 0, 0.03);
+    scene.add(bridge, carriage, cable);
+    // The front lip: a row of bulbs whose colours chase (instanced: one draw call).
+    const nB = Math.max(6, Math.round(W / 0.14));
+    bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.03, 8, 6), new THREE.MeshBasicMaterial(), nB);
+    const mtx = new THREE.Matrix4();
+    for (let i = 0; i < nB; i++) {
+      mtx.makeTranslation(-0.1 + ((W + 0.2) * (i + 0.5)) / nB, -0.12, D + 0.16);
+      bulbs.setMatrixAt(i, mtx);
+      bulbs.setColorAt(i, BULB_ON[i % 3]!);
+    }
+    scene.add(bulbs);
+    // Chute: a dark hole, a low clear wall and a red rim.
     if (v) {
-      const hole = new THREE.Mesh(new THREE.CylinderGeometry(v.chuteR * S, v.chuteR * S, 0.03, 28), matLook('night', { rough: 1 }));
+      const r = v.chuteR * S;
+      const hole = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.03, 28), matLook('ink', { rough: 1 }));
       hole.position.set(v.chute.x * S, 0.0, v.chute.z * S);
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(v.chuteR * S, 0.018, 6, 28), matLook('gold', { rough: 0.4, metal: 0.5 }));
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.14, 28, 1, true), matLook('cyan', { rough: 0.1, opacity: 0.25 }));
+      wall.position.copy(hole.position).setY(0.07);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(r, 0.02, 6, 28), matLook('red', { rough: 0.25 }));
       rim.rotation.x = Math.PI / 2;
-      rim.position.copy(hole.position).setY(0.02);
-      scene.add(hole, rim);
+      rim.position.copy(hole.position).setY(0.14);
+      scene.add(hole, wall, rim);
     }
     shadow.rotation.x = -Math.PI / 2;
-    scene.add(pile, shadow, guide);
-    // The claw: a rod, a hub and three prongs on pivots.
+    confetti.visible = false;
+    confetti.frustumCulled = false;
+    scene.add(pile, shadow, guide, confetti);
+    // The claw: the shared jointed head (models/clawParts.ts), scaled for the close-up.
     claw.clear();
-    prongs.length = 0;
-    const metal = matLook('silver', { rough: 0.35, metal: 0.6 });
-    const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 1.2, 8), metal);
-    rod.position.y = 0.72;
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 0.09, 12), matLook('gold', { rough: 0.4, metal: 0.5 }));
-    hub.position.y = 0.1;
-    claw.add(rod, hub);
-    for (let i = 0; i < 3; i++) {
-      const pivot = new THREE.Group();
-      pivot.rotation.y = (i / 3) * Math.PI * 2;
-      pivot.position.y = 0.08;
-      const arm = new THREE.Group();
-      arm.position.x = 0.07;
-      const a = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.16, 0.03), metal);
-      a.position.set(0.02, -0.07, 0);
-      const tip = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.02, 0.03), metal);
-      tip.position.set(-0.01, -0.15, 0);
-      arm.add(a, tip);
-      pivot.add(arm);
-      claw.add(pivot);
-      prongs.push(arm);
-    }
-    claw.scale.setScalar(1.6);
+    head = clawHead(matLook('silver', { rough: 0.3, metal: 0.6 }));
+    claw.add(head.group);
+    claw.scale.setScalar(HEAD);
     scene.add(claw);
-    camera.position.set(W / 2, 3.3, D + 2.1);
-    camera.lookAt(W / 2, 0.45, D / 2 + 0.1);
+    camera.position.set(W / 2, 3.1, D + 2.2);
+    camera.lookAt(W / 2, 0.7, D / 2 + 0.05);
   }
 
   /** Prong opening: 1 = wide open, 0 = closed. */
-  const setOpen = (o: number): void => {
-    for (const p of prongs) p.rotation.z = -0.15 - 0.55 * o;
-  };
+  const setOpen = (o: number): void => head.setOpen(o);
+
+  /** Head at (xs, y, zs), carriage at depth cz (scene units): the bridge and the carriage ride along, the cable joins them. */
+  function rig(xs: number, y: number, zs: number, cz: number): void {
+    claw.position.set(xs, y, zs);
+    const top = TOP - 0.1;
+    const yb = y + 0.1 * HEAD;
+    const dy = Math.max(0.01, top - yb);
+    const dz = cz - zs;
+    claw.rotation.x = -Math.atan2(zs - cz, dy + 0.3);
+    bridge.position.set(0, TOP, cz);
+    carriage.position.set(xs, TOP, cz);
+    cable.position.set(xs, (top + yb) / 2, (cz + zs) / 2);
+    cable.scale.y = Math.hypot(dy, dz);
+    cable.rotation.x = Math.atan2(dz, dy);
+    shadow.position.set(xs, 0.008, zs);
+    guide.position.set(xs, y / 2, zs);
+    guide.scale.y = Math.max(0.01, y);
+  }
+
+  /** The win burst: confetti from the chute (skipped with reduced motion). */
+  function burst(): void {
+    winAt = performance.now();
+    if (reducedMotion() || !v) return;
+    confAt = winAt;
+    const c = new THREE.Color();
+    conf.forEach((q, i) => {
+      q.p.set(v!.chute.x * S, 0.15, v!.chute.z * S);
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.4 + Math.random() * 0.6;
+      q.v.set(Math.cos(a) * sp * 0.7 + 0.25, 1.5 + Math.random() * 0.8, Math.sin(a) * sp * 0.4 - 0.15);
+      q.r = Math.random() * 6;
+      q.s = 0.7 + Math.random() * 0.6;
+      confetti.setColorAt(i, c.set(hex(PILE_COLORS[i % PILE_COLORS.length]!)));
+    });
+    if (confetti.instanceColor) confetti.instanceColor.needsUpdate = true;
+    confetti.visible = true;
+  }
+
+  const CONF_MS = 2400;
+  const tmpM = new THREE.Matrix4();
+  const tmpQ = new THREE.Quaternion();
+  const tmpE = new THREE.Euler();
+  const tmpS = new THREE.Vector3();
+  /** Per frame: the bulbs chase (they flash after a win; still with reduced motion) and the confetti falls. */
+  function lights(now: number): void {
+    if (bulbs) {
+      const still = reducedMotion();
+      const won = now - winAt < 1400;
+      const step = Math.floor(now / (won ? 90 : 260));
+      for (let i = 0; i < bulbs.count; i++) {
+        const on = still ? true : won ? step % 2 === 0 : (i + step) % 3 !== 0;
+        bulbs.setColorAt(i, on ? BULB_ON[(i + (won && !still ? step : 0)) % 3]! : BULB_OFF);
+      }
+      if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+    }
+    if (!confetti.visible) return;
+    const t = (now - confAt) / 1000;
+    if (t * 1000 > CONF_MS) {
+      confetti.visible = false;
+      return;
+    }
+    conf.forEach((q, i) => {
+      const x = q.p.x + q.v.x * t;
+      const y = q.p.y + q.v.y * t - 1.1 * t * t;
+      const z = q.p.z + q.v.z * t;
+      tmpQ.setFromEuler(tmpE.set(q.r + t * 7, q.r * 2 + t * 5, 0));
+      const k = Math.max(0, Math.min(1, (1 - t / (CONF_MS / 1000)) * 3.3)) * q.s;
+      tmpM.compose(tmpS.set(x, Math.max(0.01, y), z), tmpQ, new THREE.Vector3(k, k, k));
+      confetti.setMatrixAt(i, tmpM);
+    });
+    confetti.instanceMatrix.needsUpdate = true;
+  }
 
   const ring = (r: number, color: THREE.ColorRepresentation, opacity: number, width: number): THREE.Mesh => {
     const m = new THREE.Mesh(new THREE.RingGeometry(Math.max(0.001, r * S - width), Math.max(0.002, r * S), 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity, depthWrite: false }));
@@ -198,15 +332,42 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   };
 
   function buildPile(): void {
+    for (const o of pile.children) if (o instanceof THREE.InstancedMesh) o.geometry.dispose();
     pile.clear();
     prizeObjs.clear();
     if (!v) return;
+    // A plump pile (decor, never a prize): bright filler balls everywhere EXCEPT inside a prize's reach ring and the chute,
+    // so the rings and the prizes stay readable. One instanced mesh; a stable hash, so the pile never jumps.
+    const free = (x: number, z: number, r: number): boolean =>
+      v!.prizes.every((p) => Math.hypot(p.x - x, p.z - z) > p.reach + r + 0.06) && Math.hypot(v!.chute.x - x, v!.chute.z - z) > v!.chuteR + r + 0.08;
+    const balls: [number, number, number, number][] = [];
+    for (let z = 0.18; z < caseD - 0.1; z += 0.33) {
+      for (let x = 0.18; x < caseW - 0.1; x += 0.33) {
+        const jx = x + (hash(x, z) - 0.5) * 0.16;
+        const jz = z + (hash(z, x) - 0.5) * 0.16;
+        const r = 0.12 + hash(x * 3, z * 7) * 0.05;
+        if (!free(jx, jz, r)) continue;
+        // A mound: higher toward the back wall.
+        balls.push([jx, r * 0.7 + (1 - jz / caseD) * 0.08 / S, jz, r]);
+      }
+    }
+    if (balls.length) {
+      const fill = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 7), matLook('white', { rough: 0.3, metal: 0.02 }), balls.length);
+      const mtx = new THREE.Matrix4();
+      const c = new THREE.Color();
+      balls.forEach(([x, y, z, r], i) => {
+        mtx.makeScale(r * S, r * S, r * S).setPosition(x * S, y * S, z * S);
+        fill.setMatrixAt(i, mtx);
+        fill.setColorAt(i, c.set(hex(PILE_COLORS[(i * 5 + 3) % PILE_COLORS.length]!)));
+      });
+      pile.add(fill);
+    }
     for (const p of v.prizes) {
       const g = new THREE.Group();
       const t = getFurnitureType(p.id);
       const m = furnitureModel(p.id, t.w, t.d);
       const size = Math.max(t.w, t.d, t.height) / U;
-      m.scale.setScalar((0.95 * S) / Math.max(0.5, size));
+      m.scale.setScalar((1.08 * S) / Math.max(0.5, size));
       if (t.wall) m.rotation.x = -0.5; // a flat prize leans back on the pile
       g.add(m);
       // Outer ring = the prong reach (closes on it), inner ring = it HOLDS (both drawn: no hidden odds).
@@ -221,11 +382,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   const clawY = (): number => CASE_H - 0.15;
   /** The claw hangs over (x, z) with a swing offset `sw` (cells) along z; the shadow marks where it would land. */
   function placeClaw(y = clawY(), x = pos.x, z = pos.z, sw = 0): void {
-    claw.position.set(x * S, y, (z + sw) * S);
-    claw.rotation.x = Math.atan2(sw * S, ROD);
-    shadow.position.set(x * S, 0.008, (z + sw) * S);
-    guide.position.set(x * S, y / 2, (z + sw) * S);
-    guide.scale.y = Math.max(0.01, y);
+    rig(x * S, y, (z + sw) * S, z * S);
   }
 
   /** The live claw during a try (the same motion the rule replays, shared clawMotion). */
@@ -253,6 +410,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     const now = performance.now();
     stepTry(now);
     anim?.(now);
+    lights(now);
     renderer.render(scene, camera);
     raf = panels.open === 'claw' ? requestAnimationFrame(frame) : 0;
   }
@@ -287,11 +445,14 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     action.textContent = actionLabel(stage, v);
     action.disabled = stage === 'busy' || (stage === 'idle' && ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0));
     action.classList.toggle('live', stage === 'x' || stage === 'z' || stage === 'swing');
+    action.dataset.stage = stage;
+    view.dataset.stage = stage;
     hint.textContent = stageHint(stage);
     hint.hidden = hint.textContent === '';
     prizeList.replaceChildren(
       ...v.prizes.map((p) => {
         const row = el('div', `claw-prize${p.helped ? ' helped' : ''}`);
+        row.style.setProperty('--rank', hex(RING_COLOR[p.rank]));
         tipItem(row, p.id);
         row.append(
           rarityNameEl(getFurnitureType(p.id).name, p.rank),
@@ -322,6 +483,8 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     if (stage === 'idle') {
       if ((v.free <= 0 && v.tokens <= 0) || v.prizes.length === 0) return;
       result.replaceChildren();
+      result.classList.remove('win', 'miss');
+      view.classList.remove('win', 'miss');
       meter.hidden = true;
       stage = 'x';
       stageAt = now;
@@ -408,7 +571,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
     // The claw lands where the rule says (the same point the shadow showed at the drop).
     const swingAtDrop = land.z - pos.z;
     pos = { x: land.x, z: land.z };
-    const floorY = target ? 0.3 : 0.26;
+    const floorY = target ? 0.44 : 0.4;
     const phases: Phase[] = [
       { name: 'down', ms: 700 },
       { name: 'close', ms: 300 },
@@ -452,8 +615,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
         if (p.name === 'down') {
           setOpen(1);
           // The swing settles as it goes down (it landed where the shadow was).
-          placeClaw(clawY() + (floorY - clawY()) * k, land.x, land.z, 0);
-          claw.rotation.x = Math.atan2(swingAtDrop * S * (1 - k), ROD);
+          rig(land.x * S, clawY() + (floorY - clawY()) * k, land.z * S, (land.z - swingAtDrop * (1 - k)) * S);
         } else if (p.name === 'close') {
           sound('close', () => audio3d.claw('close'));
           setOpen(1 - k * (target ? 0.8 : 1));
@@ -480,7 +642,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
           if ((won || lifted) && target && from) {
             // The prize swings in under the claw's hub as it rises (an off-centre grab hangs crooked).
             const in1 = Math.min(1, k * 2);
-            target.position.set(from.x + (cx - from.x) * in1, y - 0.2, from.z + (cz - from.z) * in1);
+            target.position.set(from.x + (cx - from.x) * in1, y - HANG, from.z + (cz - from.z) * in1);
             target.rotation.z = lifted ? Math.sin(t * 0.05) * 0.25 * k : 0;
           }
         } else if (p.name === 'slip' && target) {
@@ -491,20 +653,18 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
           placeClaw(y0 + (clawY() - y0) * k, land.x, land.z, 0);
           const fall = Math.min(1, (t / p.ms) * 1.6);
           const to = slideTo ?? from ?? new THREE.Vector3(cx, 0, cz);
-          target.position.set(cx + (to.x - cx) * fall, Math.max(intoChute ? -0.3 * fall : 0, (y0 - 0.2) * (1 - fall * fall)), cz + (to.z - cz) * fall);
+          target.position.set(cx + (to.x - cx) * fall, Math.max(intoChute ? -0.3 * fall : 0, (y0 - HANG) * (1 - fall * fall)), cz + (to.z - cz) * fall);
           target.rotation.z = fall * 1.2;
         } else if (p.name === 'carry' && target) {
           const x = cx + (chute.x - cx) * k;
           const z = cz + (chute.z - cz) * k;
-          claw.position.set(x, clawY(), z);
-          claw.rotation.x = 0;
-          shadow.position.set(x, 0.008, z);
-          guide.position.set(x, clawY() / 2, z);
-          target.position.set(x, clawY() - 0.2 + Math.sin(k * Math.PI * 3) * 0.01, z);
+          rig(x, clawY(), z, z);
+          target.position.set(x, clawY() - HANG + Math.sin(k * Math.PI * 3) * 0.01, z);
         } else if (p.name === 'drop' && target) {
           setOpen(k);
-          target.position.set(chute.x, clawY() - 0.2 - (clawY() + 0.2) * k * k, chute.z);
+          target.position.set(chute.x, clawY() - HANG - (clawY() + HANG) * k * k, chute.z);
           sound('thud', () => window.setTimeout(() => audio3d.claw('chute'), 250));
+          if (k > 0.85) sound('burst', burst);
         } else if (p.name === 'open') {
           setOpen(k);
         }
@@ -531,7 +691,14 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
   }
 
   function showResult(o: ClawOutcome, prize: string | null, gains: GainList): void {
+    // The win / miss moment (look only): the result card and the view frame light up gold, or a soft red nudge.
+    result.classList.remove('win', 'miss');
+    view.classList.remove('win', 'miss');
+    void result.offsetWidth; // restart the CSS animation
+    result.classList.add(prize ? 'win' : 'miss');
+    view.classList.add(prize ? 'win' : 'miss');
     if (prize) {
+      if (performance.now() - winAt > 2000) burst();
       const t = getFurnitureType(prize);
       result.replaceChildren(el('span', '', o.kind === 'chute' ? 'Into the chute: ' : 'Got it: '), rarityNameEl(t.name, t.rank), el('span', '', '. It is in your bag.'));
       popups.show(gains);

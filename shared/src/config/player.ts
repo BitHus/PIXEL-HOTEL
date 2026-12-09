@@ -102,7 +102,7 @@ export const HINTS = [
   'Earn coins in your tavern: tap a guest who waits with an order to serve them, then tap the coins they leave. Your 7 root ale are already on a tap, so guests can order at once. Brew more at the barrel and load the tap again (tap the tap stand on the bar), or cook a roasted turnip at the stove. Tap the register for the menu.',
   'Tap the Dungeon button for a run: chests and slimes give coins (they become coins) and loot to cook, brew, craft and build with.',
   'Open the Map and go to your farm. Buy turnip seeds in the Catalog (Seeds), pick them in the hotbar, tap a soil cell to plant, and punch the plant when it is fully grown (about 2 minutes). Punching blocks, plants and chests, and catching fish, drop coins.',
-  'Coins buy packs. With 240 coins open the Catalog, the Packs tab, and open a Basic Seeds Pack: its odds are on the card.',
+  'Coins buy packs. With 240 coins open the Catalog, the Packs tab, and open a Block Seeds Pack (block seeds only; food seeds are sold at the seed stall): its odds are on the card.',
   'Level 3: the mine is open! Open the Map and go mining. Smelt the ore into bars at the Workshop (Forge).',
   'Splice: plant one seed, then use a different seed on the same planted cell. Some pairs make a brand new seed (see the Book, Splice tab).',
 ] as const;

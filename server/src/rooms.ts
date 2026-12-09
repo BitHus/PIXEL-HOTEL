@@ -2,7 +2,7 @@
 // 6-character visit code; 'public' also lists the room on the Rooms board. A visitor only ever gets the stored ROOM VIEW (roomView.ts), which the
 // server builds from the host's accepted save, never from anything a client says about a room. Block and report are stored for later moderation.
 
-import { publicNameAllowed, readSave, type GameState } from '@pixel-hotel/shared';
+import { newPublicNameProblem, publicNameAllowed, publicNameSkeleton, readSave, type GameState } from '@pixel-hotel/shared';
 import { randomInt } from 'node:crypto';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import type { Db } from './db.ts';
@@ -245,12 +245,17 @@ export type ClaimResult = { ok: true; name: string } | { ok: false; error: 'bad_
  */
 export function claimPublicName(db: Db, accountId: number, v: unknown): ClaimResult {
   const name = cleanPublicName(v);
-  if (!name) return { ok: false, error: 'bad_public_name' };
+  // AU-1 / AU-2: a NEW name is plain A-Z / digits / spaces and never a staff or game-character name (names claimed before stay).
+  if (!name || newPublicNameProblem(name) !== null) return { ok: false, error: 'bad_public_name' };
   const key = publicNameKey(name);
+  const skel = publicNameSkeleton(name);
   return db.transaction((): ClaimResult => {
     if (getPublicName(db, accountId) !== null) return { ok: false, error: 'public_name_set' };
     const clash = db.prepare('SELECT 1 FROM accounts WHERE id != ? AND (public_name_key = ? OR lower(username) = ?)').get(accountId, key, key);
     if (clash) return { ok: false, error: 'public_name_taken' };
+    // AU-2 look-alikes ("B0b" next to "Bob"): compare skeletons. A scan, not an index: claims are rare (once per account, rate limited).
+    const others = db.prepare('SELECT public_name AS n FROM accounts WHERE id != ? AND public_name IS NOT NULL').all(accountId) as { n: string }[];
+    if (others.some((o) => publicNameSkeleton(o.n) === skel)) return { ok: false, error: 'public_name_taken' };
     try {
       db.prepare('UPDATE accounts SET public_name = ?, public_name_key = ? WHERE id = ?').run(name, key, accountId);
     } catch {

@@ -87,7 +87,8 @@ export class DodgeFx3d {
   update(t: number, run: DungeonRun, lit: ReadonlySet<number>, reduced: boolean): void {
     this.n = 0;
     const cols = run.map.cols;
-    if (!run.dodge) {
+    // 3.2b: a ?mobs=1 run has no dodge state but its Tomb Rams draw their lane here too.
+    if (!run.dodge && !run.mobs) {
       if (this.bars.count + this.arrows.count + this.eyes.count > 0) this.clear();
       return;
     }
@@ -120,7 +121,7 @@ export class DodgeFx3d {
     // Arrows: the rule's position, flown on between two ticks at the arrow's own speed; a short floor mark under each (its shadow line).
     let na = 0;
     const alive = new Set<number>();
-    for (const s of run.dodge.shots ?? []) {
+    for (const s of run.dodge?.shots ?? []) {
       alive.add(s.id);
       let seen = this.seen.get(s.id);
       if (!seen || seen.x !== s.x || seen.y !== s.y) this.seen.set(s.id, (seen = { x: s.x, y: s.y, at: t }));
@@ -139,9 +140,9 @@ export class DodgeFx3d {
 
     // The laser room's wall eyes: a small crystal at the start of each line; it swells while its beam charges.
     let ne = 0;
-    for (const em of run.dodge.emitters ?? []) {
+    for (const em of run.dodge?.emitters ?? []) {
       if (ne >= EYES || !lit.has(Math.floor(em.y1 / U) * cols + Math.floor((em.x1 + 1) / U))) continue;
-      const beam = run.dodge.beams.find((b) => b.ownerId === -em.id);
+      const beam = run.dodge?.beams.find((b) => b.ownerId === -em.id);
       const k = beam ? Math.min(1, Math.max(0, (run.timeMs - beam.warnAt) / Math.max(1, beam.fireAt - beam.warnAt))) : 0;
       this.q.setFromAxisAngle(this.up, reduced ? 0 : t * (1 + 3 * k));
       const s = 1 + 0.6 * k;

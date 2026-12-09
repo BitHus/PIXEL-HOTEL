@@ -10,3 +10,4 @@ import '../ui/declutter.css';
 import '../ui/ob3.css';
 import '../ui/rarity.css';
 import '../ui/stashPanel.css';
+import '../ui/panelFamily.css';

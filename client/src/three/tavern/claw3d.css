@@ -3,13 +3,67 @@
   flex: none;
 }
 
+/* Claw redesign 9 Dec: the view is the cabinet's window: a crimson frame with a gold inner line, a bulb row across the top that
+   chases (still with reduced motion), and a gold pulse on a win / a soft red nudge on a miss. */
 #ui .claw-view {
   position: relative;
   width: 100%;
-  height: clamp(190px, 34vh, 300px);
-  border-radius: var(--r-s);
+  height: clamp(250px, 42vh, 360px);
+  border-radius: var(--r-m, 12px);
   overflow: hidden;
-  background: radial-gradient(ellipse at 50% 30%, #5a3a2e, #1e1418);
+  background: radial-gradient(ellipse at 50% 35%, #68386c, #3e2731 60%, #181425);
+  box-shadow: inset 0 0 0 3px #a22633, inset 0 0 0 4px #feae34, 0 0 0 1px #181425, 0 2px 0 #181425;
+}
+
+#ui .claw-view::before {
+  content: '';
+  position: absolute;
+  z-index: 1;
+  left: 10px;
+  right: 10px;
+  top: 6px;
+  height: 6px;
+  pointer-events: none;
+  background: radial-gradient(circle, #fee761 0 2px, transparent 3px) 0 0 / 14px 6px repeat-x;
+  filter: drop-shadow(0 0 2px #feae34);
+  animation: claw-bulbs 0.9s steps(2) infinite;
+}
+
+@keyframes claw-bulbs {
+  to {
+    background-position: 14px 0;
+  }
+}
+
+#ui .claw-view.win {
+  animation: claw-win 0.5s ease-out 3;
+}
+
+@keyframes claw-win {
+  0%,
+  100% {
+    box-shadow: inset 0 0 0 3px #a22633, inset 0 0 0 4px #feae34, 0 0 0 1px #181425, 0 2px 0 #181425;
+  }
+  40% {
+    box-shadow: inset 0 0 0 3px #fee761, inset 0 0 18px 6px rgba(254, 231, 97, 0.55), 0 0 0 2px #feae34, 0 0 16px #feae34;
+  }
+}
+
+#ui .claw-view.miss {
+  animation: claw-miss 0.36s ease-in-out 1;
+}
+
+@keyframes claw-miss {
+  0%,
+  100% {
+    transform: none;
+  }
+  25% {
+    transform: translateX(-4px);
+  }
+  75% {
+    transform: translateX(4px);
+  }
 }
 
 #ui .claw-canvas {
@@ -21,12 +75,14 @@
 /* F1b: the stage hint over the view (1 / 3 ... 3 / 3). */
 #ui .claw-hint {
   position: absolute;
+  z-index: 1;
   left: 50%;
-  top: 8px;
+  bottom: 10px;
   transform: translateX(-50%);
-  padding: 3px 10px;
-  border-radius: var(--r-s);
-  background: rgba(24, 20, 37, 0.72);
+  padding: 4px 12px;
+  border-radius: var(--r-full, 999px);
+  background: rgba(24, 20, 37, 0.82);
+  box-shadow: 0 0 0 1px #feae34;
   color: #fee761;
   white-space: nowrap;
   pointer-events: none;
@@ -55,6 +111,8 @@
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  text-align: center;
+  color: #feae34;
 }
 
 #ui .claw-earn {
@@ -96,7 +154,8 @@
   text-shadow: 0 1px 0 #181425;
 }
 
-#ui .claw-drop {
+/* One big arcade button: candle START, gold STOP, red DROP (the colour says the stage before the words do). */
+#ui .claw-panel .claw-drop {
   width: 100%;
   min-height: 64px;
   margin-top: 6px;
@@ -104,10 +163,28 @@
   letter-spacing: 1px;
   touch-action: manipulation;
   user-select: none;
+  border-radius: var(--r-full, 999px);
+  box-shadow: inset 0 2px 0 #fee761, inset 0 -4px 0 rgba(24, 20, 37, 0.35), 0 0 0 2px #181425, 0 3px 0 #181425;
+}
+
+#ui .claw-panel .claw-drop:active:not(:disabled) {
+  transform: translateY(2px) scale(0.98);
+  box-shadow: inset 0 2px 0 #fee761, inset 0 -2px 0 rgba(24, 20, 37, 0.35), 0 0 0 2px #181425, 0 1px 0 #181425;
+}
+
+#ui .claw-panel .claw-drop[data-stage='x'],
+#ui .claw-panel .claw-drop[data-stage='z'] {
+  background: #fee761;
+  color: #181425;
+}
+
+#ui .claw-panel .claw-drop[data-stage='swing'] {
+  background: #e43b44;
+  color: #ffffff;
+  box-shadow: inset 0 2px 0 #f6757a, inset 0 -4px 0 rgba(24, 20, 37, 0.35), 0 0 0 2px #181425, 0 3px 0 #181425;
 }
 
 #ui .claw-drop.live {
-  box-shadow: 0 0 0 2px #fee761;
   animation: claw-live 0.6s ease-in-out infinite alternate;
 }
 
@@ -130,21 +207,67 @@
   color: var(--ui-text);
 }
 
+#ui .claw-result.win,
+#ui .claw-result.miss {
+  padding: 8px 12px;
+  border-radius: var(--r-m, 12px);
+  text-align: center;
+}
+
+/* The win card: plum with a candle-gold ring and glow (rank-coloured names stay readable, the gold legendary too), a pop in. */
+#ui .claw-result.win {
+  background: linear-gradient(#68386c, #3e2731);
+  color: #fee761;
+  box-shadow: inset 0 0 0 2px #feae34, 0 0 0 1px #181425, 0 0 16px rgba(254, 174, 52, 0.55);
+  animation: claw-pop 0.42s cubic-bezier(0.2, 1.6, 0.4, 1) 1;
+}
+
+#ui .claw-result.miss {
+  background: rgba(24, 20, 37, 0.6);
+  box-shadow: inset 0 0 0 1px #733e39;
+}
+
+@keyframes claw-pop {
+  from {
+    transform: scale(0.7);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+/* The prizes: a two-column list of small cards, a rank-colour lip on the left. */
 #ui .claw-prizes {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 10px;
-  margin: 4px 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin: 6px 0;
 }
 
 #ui .claw-prize {
-  padding: 2px 6px;
-  border-radius: var(--r-s);
-  background: rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: column;
+  padding: 5px 8px;
+  border-radius: var(--r-s, 8px);
+  background: rgba(59, 42, 51, 0.85);
+  box-shadow: inset 3px 0 0 var(--rank, #ead4aa), 0 0 0 1px #181425;
+  line-height: 1.25;
 }
 
 #ui .claw-prize.helped {
-  box-shadow: 0 0 0 1px #fee761;
+  box-shadow: inset 3px 0 0 var(--rank, #ead4aa), 0 0 0 1px #fee761;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #ui .claw-view::before,
+  #ui .claw-view.win,
+  #ui .claw-view.miss,
+  #ui .claw-drop.live,
+  #ui .claw-result.win {
+    animation: none;
+  }
 }
 
 #ui .claw-grip {

@@ -31,7 +31,7 @@ const MIN_CONTRAST = 1.5;
  *  (fx/seedPodCharms3d.ts darkBlock). */
 const KNOWN_DARK: string[] = [];
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
-const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_seed', 'moon_membrane', 'thatch', 'thatch_rug'];
+const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'moon_membrane', 'thatch', 'thatch_rug'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

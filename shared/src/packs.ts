@@ -13,7 +13,7 @@ import { clothingCount } from './wardrobe.ts';
 import { gainsSince, type GainList } from './gains.ts';
 import type { GameState } from './gameState.ts';
 import type { Icon } from './icons.ts';
-import { CROP_TYPES, getMaterialType } from './materials.ts';
+import { getMaterialType } from './materials.ts';
 import { RANKS, rankFallback, rankWeights, rollRank } from './ranks.ts';
 import type { MaterialId, Player, Rank, Rng } from './types.ts';
 
@@ -55,11 +55,15 @@ export interface PackItem {
   rank: Rank;
 }
 
-/** Everything a pool holds: all blocks; the crop seeds and block seeds; the clothing that is not free and not `pack: false` (EI-R1: no hair, no tunic). */
+/**
+ * Everything a pool holds: all blocks; the BLOCK seeds that are not splice-only (owner 9 Dec: the seeds pack holds block seeds
+ * only, food seeds come from the seed stall, drops and splicing); the clothing that is not free and not `pack: false` (EI-R1: no hair, no tunic).
+ */
 export function packPool(pool: PackPool): PackItem[] {
-  if (pool === 'blocks') return BLOCK_TYPES.filter((b) => !b.spliceOnly && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
+  // LR1: the two legendary blocks are spliceOnly but inPack (the pack's legendary weight).
+  if (pool === 'blocks') return BLOCK_TYPES.filter((b) => (!b.spliceOnly || b.inPack === true) && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
   if (pool === 'seeds') {
-    const seeds: MaterialId[] = [...CROP_TYPES.filter((c) => !c.spliceOnly).map((c) => c.seed as MaterialId), ...BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly ? [b.seedId] : []))];
+    const seeds: MaterialId[] = BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly ? [b.seedId] : []));
     return seeds.map((id) => {
       const m = getMaterialType(id);
       return { kind: 'material', id, name: m.name, rank: m.rank };

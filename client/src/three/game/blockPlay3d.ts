@@ -5,13 +5,14 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, isPreciousBlock, PRECIOUS_HOLD_MS, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
+import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { mayPunchNow } from './punchToggle3d.ts';
 import { fieldCard3dFor } from './fieldCard3d.ts';
@@ -242,6 +243,25 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const before = room;
     const was = blockStack(room, c, r);
     const wasSeed = plantInCell(room, c, r)?.seed ?? null;
+    // LR1 PRECIOUS BLOCKS (ultra rare, legendary): ONE clear question before placing (no safe pick-up afterwards), never in a hold-line;
+    // a punch needs a LONG press (the first hit waits PRECIOUS_HOLD_MS, the hit bar shows meanwhile), so a tap never breaks one.
+    if (kind === 'place' && id && !isSeedId(id) && isPreciousBlock(id)) {
+      if (o.line) {
+        toast('Precious blocks go one at a time: tap to place it.');
+        return 'stop';
+      }
+      if (!o.tries && !(await askPrecious(id))) return 'stop';
+      if (!room || room.id !== before.id) return 'stop';
+    }
+    const preciousTop = kind === 'hit' && !wasSeed && was.length > 0 && isPreciousBlock(was[was.length - 1]!.id) ? was[was.length - 1]! : null;
+    if (preciousTop && performance.now() - pressAt < PRECIOUS_HOLD_MS) {
+      preciousWait = true;
+      const t = getBlockType(preciousTop.id);
+      label.show(`${c},${r}`, t.name, 0, t.hardness, performance.now(), t.rank);
+      labelAt = { c, r };
+      return holdAt ? 'retry' : 'stop';
+    }
+    if (preciousTop) preciousWait = false;
     // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
@@ -407,6 +427,19 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     // BREAK ROW (owner bug 4 Dec): after a break the pointer may not move at all; the hold looks under it itself.
     aim: () => (holdAt ? holdTargetAt(holdAt) : null),
   });
+  /** LR1: when the current press went down (a precious block waits PRECIOUS_HOLD_MS from here), and whether it was still waiting at release. */
+  let pressAt = 0;
+  let preciousWait = false;
+  /** LR1: the one clear question before a precious block goes down. */
+  const askPrecious = async (id: string): Promise<boolean> =>
+    (await confirmBuy(h.ui, {
+      title: 'Place a precious block?',
+      name: getBlockType(id).name,
+      detail: 'Once placed you can only break it, and you will probably lose it. Precious blocks cannot be picked up again.',
+      price: null,
+      noPrice: true,
+      yes: 'Place it',
+    })) === true;
   /** Where the held press is now (press / move), for BREAK ROW; null = no press. */
   let holdAt: Screen | null = null;
   let lineCell = '';
@@ -562,11 +595,37 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (id !== null && room?.kind === 'lakeside') toast('Blocks and seeds do not go on the lakeside. Try the farm, the tavern or your room.');
       return true;
     },
+    /**
+     * LR1 PICK UP (build mode): the top block under a screen point goes back to the bag WHOLE (no seed, no gems): common and rare only;
+     * a precious block (ultra rare, legendary) says it can only be broken. True = a block was under the point (the tap is used).
+     */
+    pickUpAt(s: Screen): boolean {
+      if (!room || room.kind === 'lakeside') return false;
+      const at = cellAt(s);
+      if (!at || at.on !== 'block') return false;
+      const { c, r } = at;
+      const top = blockInCell(room, c, r);
+      void api.pickUpBlock(c, r).then((res) => {
+        if (res.kind === 'placed') {
+          if (top) blocks.breakFx(c, r, top.id, Math.max(0, blockStack(room ?? res.room, c, r).length - 1));
+          setRoom(res.room);
+          h.roomChanged(res.room);
+          h.bagChanged();
+          toast(top ? ['Back in your bag: ', { name: getBlockType(top.id).name, rank: getBlockType(top.id).rank }, '.'] : 'Back in your bag.');
+        } else if (res.kind === 'refused') {
+          if (res.problem === 'precious') toast('A precious block cannot be picked up. Only breaking it frees it, and it will probably be lost.');
+          else if (res.problem === 'planted') toast('Something grows on it: harvest the plant first.');
+        }
+      });
+      return true;
+    },
     /** A press: a block or plant under it is hit at once and again while held. True = the press is ours. */
     press(s: Screen): boolean {
       const t = holdTargetAt(s);
       if (!t) return false;
       holdAt = s;
+      pressAt = performance.now();
+      preciousWait = false;
       hold.start(t);
       return true;
     },
@@ -580,6 +639,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     release(): void {
       holdAt = null;
       hold.stop();
+      if (preciousWait) {
+        preciousWait = false;
+        label.hide();
+        toast('A precious block: press and HOLD to break it (it will probably be lost).');
+      }
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */
     tap(s: Screen): boolean {

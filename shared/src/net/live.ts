@@ -76,6 +76,10 @@ export const LIVE_AUTOMUTE_WINDOW_MS = 86_400_000;
 export const LIVE_AUTOMUTE_MS = 10 * 60_000;
 /** Reports per socket per minute; mutes kept per account. */
 export const LIVE_REPORTS_PER_MIN = 5;
+/** AU-3: a member who LEFT the space can still be reported or muted by the members there for this long (by its old sid; server memory only, no text kept). */
+export const LIVE_REPORT_LEFT_MS = 5 * 60_000;
+/** AU-3: at most this many recently-left members are remembered per space (oldest dropped). */
+export const LIVE_LEFT_KEEP_MAX = 30;
 export const LIVE_MUTES_MAX = 500;
 /** Raw chat text longer than this is a bad message (the filter cuts to CHAT_TEXT_MAX characters later). */
 export const LIVE_CHAT_RAW_MAX = 600;

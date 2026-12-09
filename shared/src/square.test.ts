@@ -10,7 +10,7 @@ import { allOpen } from './staging.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
-  squareLookup, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
+  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
 } from './square.ts';
 import { folkStops, squareView } from './squareLife.ts';
 import { planSit, seatSpots } from './seats.ts';
@@ -18,6 +18,7 @@ import { onPlaza } from './townMap.ts';
 import { STYLE_TYPES, stylePrice } from './styles.ts';
 import { GEAR_TYPES } from './gear.ts';
 import { PACK_TYPES } from './packs.ts';
+import { squareTavernDoorSpot } from './squareStart.ts';
 
 const state = () => allOpen(createNewPlayer(undefined, 0));
 
@@ -183,6 +184,19 @@ describe('castle square room (CS1)', () => {
       const f = stallFront(s.id)!;
       expect(squarePath(sc, squareArrival(), f, grid), s.id).not.toBeNull();
     }
+  });
+
+  it('R3-7: out of the tavern front door you stand on open cobbles in front of the tavern facade, off the door strip, with a way to the arch', () => {
+    const sc = squareScene();
+    const grid = squareGrid(sc);
+    const a = squareTavernArrival();
+    const door = squareTavernDoorSpot();
+    expect(onSquareTavernDoor(a)).toBe(false);
+    expect(Math.abs(a.x / BUILD_CELL - door.x)).toBeLessThanOrEqual(0.5);
+    expect(a.y / BUILD_CELL - door.z).toBeGreaterThan(0);
+    expect(a.y / BUILD_CELL - door.z).toBeLessThanOrEqual(2.5);
+    for (const dc of [-1, 0]) expect(grid.blocked[Math.floor(a.y / BUILD_CELL) * grid.cols + Math.floor(a.x / BUILD_CELL) + dc]).toBeFalsy();
+    expect(squarePath(sc, a, squareArrival(), grid)).not.toBeNull();
   });
 
   it('TESTER 4 DEC DAY 3 #2: the arrival stands on open cobbles, clear of the south wall and the house rows by the arch', () => {

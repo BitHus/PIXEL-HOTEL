@@ -186,7 +186,8 @@ describe('EI-A2 new slot pieces on the rarity ladder', () => {
       if (fx !== 'twinkle' && fx !== 'radiant') expect(n('spark'), id).toBe(0);
       expect(n('ember') > 0, `${id} embers`).toBe(fx === 'radiant');
       expect(n('ember'), id).toBeLessThanOrEqual(EMBER_MAX);
-      if (fx === 'radiant') expect(n('glow'), id).toBeGreaterThanOrEqual(10);
+      // radiant: glowing pieces (the moth wings' own self-lit 'wing' kind counts: lit so they show their volume)
+      if (fx === 'radiant') expect(n('glow') + n('wing'), id).toBeGreaterThanOrEqual(10);
     }
   });
   it('OUTLINE RULE: rare 0.1, ultra rare 0.2, legendary a third of the shape; every piece changes the outline a little', () => {

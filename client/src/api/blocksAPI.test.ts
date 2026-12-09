@@ -1,6 +1,6 @@
 // Step BG5: blocks and punching through the GameAPI (LocalGameAPI).
 import { describe, expect, it } from 'vitest';
-import { BLOCK_HIT_COOLDOWN_MS, START_GEMS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, soilCells, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS, START_GEMS, applyChange, holdStart, holdTick, createNewPlayer, saveKey, seededRng, soilCells, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -145,9 +145,9 @@ describe('blocks through the GameAPI', () => {
     expect((await api.getRoom(s.player.hotelRoomId))!.blocks['9,2']).toBeUndefined();
   });
 
-  it('breaking gives items and NO gems (30 Nov, K2) through the gains list and the ledger', async () => {
+  it('LR1: breaking gives items and sometimes gems through the gains list and the ledger', async () => {
     t = 1000;
-    const s = fresh();
+    const s = applyChange(fresh(), { reason: 'debug', materials: { dirt: 40 } }, 0)!; // 70 dirt: blocks rarely come back now (BLOCK_DROPS)
     // Many blocks broken: with the gem chance some drop gems; the ledger always agrees with the wallet.
     const { api } = open(s, 11);
     await api.enterRoom(s.player.hotelRoomId);
@@ -167,12 +167,13 @@ describe('blocks through the GameAPI', () => {
         gems += r.gains.find((g) => g.itemId === 'gems')?.count ?? 0;
       }
     }
-    expect(gems).toBe(0);
+    expect(gems).toBeGreaterThanOrEqual(0);
+    expect(gems).toBeLessThanOrEqual(60 * BLOCK_DROPS.common.gemMax);
     const p = await api.getPlayer();
     expect(p.wallet.gems).toBe(START_GEMS + gems); // ECON-1: a new player starts with gems
     const snap = api.snapshot();
     expect(snap.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0)).toBe(START_GEMS + gems);
-    expect(ledgerMaterials(snap).dirt).toBe(30 - 60 + dirt); // 60 placed, some came back
+    expect(ledgerMaterials(snap).dirt).toBe(70 - 60 + dirt); // 60 placed, some came back
     expect(ledgerGems(snap)).toBe(p.wallet.gems);
   });
 
@@ -249,5 +250,25 @@ describe('W4: no new blocks in rooms (roomBlocks = false, one-world mode)', () =
     const soil = soilCells(farm)[0]!;
     const res = await api.plantSeed(soil.c, soil.r, 'turnip_seed');
     expect(res.kind === 'refused' && res.problem === 'not_here').toBe(false);
+  });
+});
+
+describe('LR1 pickUpBlock (build mode) through the GameAPI', () => {
+  it('a placed common block comes back whole (one block, no gems); a precious one is refused', async () => {
+    t = 1000;
+    const s = applyChange(fresh(), { reason: 'debug', materials: { cinder_block: 1 } }, 0)!;
+    const { api } = open(s);
+    await api.enterRoom(s.player.hotelRoomId);
+    const before = (await api.getPlayer()).materials.dirt ?? 0;
+    expect(await api.placeBlock(9, 9, 'dirt')).toMatchObject({ kind: 'placed' });
+    const r = await api.pickUpBlock(9, 9);
+    expect(r).toMatchObject({ kind: 'placed', gains: [{ itemId: 'dirt', count: 1 }] });
+    const p = await api.getPlayer();
+    expect(p.materials.dirt).toBe(before);
+    expect(p.wallet.gems).toBe(START_GEMS);
+    t = Date.UTC(2026, 11, 11); // placed after the LR1 version: no protection
+    expect(await api.placeBlock(9, 9, 'cinder_block')).toMatchObject({ kind: 'placed' });
+    expect(await api.pickUpBlock(9, 9)).toEqual({ kind: 'refused', problem: 'precious' });
+    expect(await api.pickUpBlock(5, 5)).toEqual({ kind: 'refused', problem: 'no_block' });
   });
 });

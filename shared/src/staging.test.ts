@@ -61,6 +61,7 @@ describe('staged discovery: a NEW player', () => {
     expect(unlocked({ ...s, player: { ...s.player, biggest: { trout: 30 } } })).toEqual(['lake']);
     expect(unlocked({ ...s, player: { ...s.player, seen: { 'enemy:slime': { count: 1, firstSeenAt: 0 } } } })).toEqual(['crypt']);
     expect(unlocked({ ...s, player: { ...s.player, cellarRoomId: 9 } })).toEqual(['cellar']);
+    expect(unlocked({ ...s, player: { ...s.player, seen: { ...s.player.seen, trophy_fish: { count: 1, firstSeenAt: 0 } } } })).toEqual(['trophies']);
   });
   it('renown and level only grow, so nothing once open ever closes (property)', () => {
     fc.assert(

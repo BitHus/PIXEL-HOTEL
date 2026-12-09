@@ -50,4 +50,19 @@ describe('live chat model (S3 client)', () => {
     expect(chatRefusalText('slow', undefined, 0)).toMatch(/Slow/);
     for (const k of REPORT_KINDS) expect(REPORT_LABELS[k].length).toBeGreaterThan(0);
   });
+
+  it('AU-3: a member who left stays in the left-lately list (name, last line) for 5 minutes, newest first', () => {
+    const m = new LiveChatModel();
+    m.apply(line(4, 40, 'nasty'), 1, 0);
+    m.noteLeft(4, null, 1_000); // no presence name: the chat name is used
+    m.apply({ t: 'left', sid: 4 }, 1, 1_000);
+    m.noteLeft(5, 'Quiet One', 2_000);
+    expect(m.leftLately(3_000)).toEqual([{ sid: 5, name: 'Quiet One' }, { sid: 4, name: 'P4' }]);
+    expect(m.lastLineId(4)).toBe(40);
+    m.noteLeft(6, null, 2_000); // never spoke, no name: not listed
+    expect(m.leftLately(3_000)).toHaveLength(2);
+    expect(m.leftLately(1_000 + 5 * 60_000 + 1)).toEqual([{ sid: 5, name: 'Quiet One' }]);
+    m.apply({ t: 'space_state', space: 'square', members: [], at: 0 } as never, 1, 4_000);
+    expect(m.leftLately(4_000)).toEqual([]);
+  });
 });

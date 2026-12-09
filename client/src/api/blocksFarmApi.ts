@@ -11,6 +11,9 @@ import {
   bonusesOf,
   placeBlock,
   rotateStair,
+  pickUpBlock,
+  blockInCell,
+  rankOf,
   undoRoomLine,
   type Room,
   type UndoCell,
@@ -83,6 +86,16 @@ export const blocksFarmApi = {
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };
     h.commitBlocks(res.state);
     return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: [] };
+  },
+
+  /** LR1 PICK UP (build mode): the top block back to the bag whole, no reward; precious blocks refuse ('precious'). No reach (build mode never walks). */
+  async pickUpBlock(h: LocalGameAPI, c: number, r: number): Promise<BlockResult> {
+    const room = h.room();
+    const id = blockInCell(room, c, r)?.id;
+    const res = pickUpBlock(h.state, room.id, c, r, h.now(), null);
+    if (!res.ok) return { kind: 'refused', problem: res.problem };
+    h.commitBlocks(res.state);
+    return { kind: 'placed', room: h.roomById(room.id)!, c, r, gains: id ? [{ itemId: id, count: 1, rank: rankOf(id) }] : [] };
   },
 
   async hitBlock(h: LocalGameAPI, c: number, r: number, sweep = true): Promise<BlockResult> {

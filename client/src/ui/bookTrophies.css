@@ -162,9 +162,20 @@
   opacity: 0.7;
 }
 
-/* The Pocket Barrel steps: three boxes (5 / 10 / All) in the header. */
+/* The Pocket Barrel steps: three boxes (5 / 10 / All) in the header. #ui: the 3D Book head forces 4 columns (hud3d.css), which left the
+   3 badges hugging the left while the 'Pocket Barrels' label sat right (9 Dec fix): 3 columns, label on its own line over the badges. */
+#ui .book-rewards.trophy-barrels,
 .book-rewards.trophy-barrels {
   grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.book-progress:has(+ .trophy-barrels) {
+  flex-wrap: wrap;
+}
+.book-progress:has(+ .trophy-barrels) .book-total {
+  flex-basis: 100%;
+  text-align: center;
+  margin-top: 2px;
+  opacity: 0.85;
 }
 .trophy-barrels .book-reward-gold {
   font-size: var(--fs-xs);

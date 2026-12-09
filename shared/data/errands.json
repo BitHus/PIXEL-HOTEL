@@ -1,4 +1,13 @@
 {
+  "_help": "TK2 (errands.ts): one asker a day by UTC day, each errand once per save. needs = the staged place (staging.ts StageId) whose things are asked; no needs = things a new save can get (start bag, seed stall, barrel, stove). sources = what each place can give; the test checks every ask against its place. Gifts stay small decor (no coins).",
+  "sources": {
+    "start": ["wood", "cloth", "turnip", "potato", "carrot", "pumpkin", "root_ale", "carrot_cider", "roasted_turnip", "potato_stew", "carrot_soup"],
+    "land": ["dirt", "dirt_seed"],
+    "lake": ["wood", "mudfin", "reed_minnow", "pebble_perch", "grilled_perch"],
+    "crypt": ["slime_gel", "bone", "bone_dust", "wood", "cloth"],
+    "mine": ["copper_ore", "coal"],
+    "cellar": ["root_ale_aged"]
+  },
   "errands": [
     {
       "id": "errand_pell",
@@ -37,6 +46,238 @@
       "regular": {
         "id": "osk_marlow", "name": "Osk Marlow", "role": "Shepherd", "favourite": "roasted_turnip", "tastes": ["root_ale", "potato_stew"], "lookSeed": 5303,
         "lines": { "arrive": ["Sheep are folded. I am free.", "The ram sends his thanks."], "fav": ["Turnip, hot. Just so.", "Better than mutton."], "plain": ["Aye, that will do.", "Kind enough."] }
+      }
+    },
+    {
+      "id": "errand_tilda",
+      "name": "Tilda Crane",
+      "role": "Baker",
+      "ask": { "potato": 3 },
+      "askLine": "I want to try a potato bread. Three potatoes would do it.",
+      "thanks": "Tilda's note: 'The bread rose! I owe you a crust. And a visit.'",
+      "gift": "crate",
+      "regular": {
+        "id": "tilda_crane", "name": "Tilda Crane", "role": "Baker", "favourite": "potato_stew", "tastes": ["root_ale", "roasted_turnip"], "lookSeed": 5404,
+        "lines": { "arrive": ["Ovens are cooling. My turn to sit.", "Flour on my sleeves again."], "fav": ["Stew and bread, the best pair.", "Oh, that is proper stew."], "plain": ["Very nice, thank you.", "That hits the spot."] }
+      }
+    },
+    {
+      "id": "errand_aldo",
+      "name": "Aldo Grey",
+      "role": "Night watchman",
+      "ask": { "root_ale": 2 },
+      "askLine": "Long nights on the wall. Two mugs of root ale would warm the watch.",
+      "thanks": "Aldo's note: 'The watch drank to your name. I will come by when my shift ends.'",
+      "gift": "lamp",
+      "regular": {
+        "id": "aldo_grey", "name": "Aldo Grey", "role": "Night watchman", "favourite": "root_ale", "tastes": ["potato_stew"], "lookSeed": 5505,
+        "lines": { "arrive": ["All quiet on the wall.", "Off watch. Ale, please."], "fav": ["Root ale. The watch's friend.", "That warms a cold night."], "plain": ["It will do.", "Thanks, keeper."] }
+      }
+    },
+    {
+      "id": "errand_merry",
+      "name": "Merry Fallow",
+      "role": "Seamstress",
+      "ask": { "roasted_turnip": 2 },
+      "askLine": "I sewed through lunch again. Two roasted turnips, if you have them?",
+      "thanks": "Merry's note: 'Fed and sewing again. Save me a seat by the fire.'",
+      "gift": "plant",
+      "regular": {
+        "id": "merry_fallow", "name": "Merry Fallow", "role": "Seamstress", "favourite": "roasted_turnip", "tastes": ["carrot_soup", "root_ale"], "lookSeed": 5606,
+        "lines": { "arrive": ["My needle needs a rest.", "What a cosy room."], "fav": ["Roasted just right.", "Crisp at the edges. Lovely."], "plain": ["Thank you kindly.", "Nice and warm."] }
+      }
+    },
+    {
+      "id": "errand_jory",
+      "name": "Jory Pike",
+      "role": "Stable boy",
+      "ask": { "carrot": 3 },
+      "askLine": "The mayor's pony will not move without carrots. Three, please!",
+      "thanks": "Jory's note: 'The pony trots again. I will come and say thanks myself.'",
+      "gift": "barrel",
+      "regular": {
+        "id": "jory_pike", "name": "Jory Pike", "role": "Stable boy", "favourite": "carrot_soup", "tastes": ["roasted_turnip"], "lookSeed": 5707,
+        "lines": { "arrive": ["I smell of hay. Sorry.", "The pony says hello."], "fav": ["Carrot soup! The pony is jealous.", "Best soup in town."], "plain": ["Thanks!", "That is good."] }
+      }
+    },
+    {
+      "id": "errand_cobb",
+      "name": "Cobb Hartle",
+      "role": "Roofer",
+      "ask": { "potato_stew": 1 },
+      "askLine": "Up on the roofs since dawn. A bowl of potato stew would set me right.",
+      "thanks": "Cobb's note: 'Best stew I had all year. Your roof is safe with me.'",
+      "gift": "shelf",
+      "regular": {
+        "id": "cobb_hartle", "name": "Cobb Hartle", "role": "Roofer", "favourite": "potato_stew", "tastes": ["root_ale", "carrot_cider"], "lookSeed": 5808,
+        "lines": { "arrive": ["Feet on the ground for once.", "No ladders in here, good."], "fav": ["Stew. Thick as mortar.", "Now that is a meal."], "plain": ["Fine stuff.", "Aye, thanks."] }
+      }
+    },
+    {
+      "id": "errand_dunstan",
+      "name": "Dunstan Moss",
+      "role": "Old soldier",
+      "ask": { "pumpkin": 1 },
+      "askLine": "My granddaughter wants a pumpkin for the fair. Just the one.",
+      "thanks": "Dunstan's note: 'She carved a grin on it. Mine is just as big. See you soon.'",
+      "gift": "shop_rug",
+      "regular": {
+        "id": "dunstan_moss", "name": "Dunstan Moss", "role": "Old soldier", "favourite": "root_ale", "tastes": ["pumpkin_pie", "potato_stew"], "lookSeed": 5909,
+        "lines": { "arrive": ["At ease. I am off duty for good.", "A chair with a back. Bliss."], "fav": ["Ale like in the old days.", "Ah. That is the one."], "plain": ["It will serve.", "Thank you, young one."] }
+      }
+    },
+    {
+      "id": "errand_ivy",
+      "name": "Ivy Wendle",
+      "role": "Potter",
+      "needs": "land",
+      "ask": { "dirt": 6 },
+      "askLine": "My clay pit is empty. Six blocks of dirt from your land would help.",
+      "thanks": "Ivy's note: 'New pots are drying in the sun. I will bring one to show you.'",
+      "gift": "plant",
+      "regular": {
+        "id": "ivy_wendle", "name": "Ivy Wendle", "role": "Potter", "favourite": "carrot_cider", "tastes": ["roasted_turnip"], "lookSeed": 6010,
+        "lines": { "arrive": ["Mud on my hands, sorry.", "The wheel can wait."], "fav": ["Cider! Sweet as summer.", "Oh, I like this one."], "plain": ["Lovely.", "Thanks."] }
+      }
+    },
+    {
+      "id": "errand_rafe",
+      "name": "Rafe Coll",
+      "role": "Gardener",
+      "needs": "land",
+      "ask": { "dirt_seed": 2 },
+      "askLine": "I want to grow a dirt hedge. Odd, I know. Two dirt seeds?",
+      "thanks": "Rafe's note: 'The hedge is sprouting. Folk stare. I love it. See you at the bar.'",
+      "gift": "market_crate_stack",
+      "regular": {
+        "id": "rafe_coll", "name": "Rafe Coll", "role": "Gardener", "favourite": "carrot_soup", "tastes": ["potato_stew", "root_ale"], "lookSeed": 6111,
+        "lines": { "arrive": ["The hedge says hello.", "Weeding done. Thirsty."], "fav": ["Carrots from the earth. Perfect.", "A gardener's soup."], "plain": ["Very good.", "Thank you."] }
+      }
+    },
+    {
+      "id": "errand_nan",
+      "name": "Nan Gilly",
+      "role": "Fishwife",
+      "needs": "lake",
+      "ask": { "pebble_perch": 1 },
+      "askLine": "My stall needs one pebble perch to look proper. The park pond has them.",
+      "thanks": "Nan's note: 'A fine perch! My stall looks proper now. I will come for a drink.'",
+      "gift": "market_barrel_seat",
+      "regular": {
+        "id": "nan_gilly", "name": "Nan Gilly", "role": "Fishwife", "favourite": "grilled_perch", "tastes": ["root_ale"], "lookSeed": 6212,
+        "lines": { "arrive": ["Stall's packed up. Feet up.", "I smell of fish. You will live."], "fav": ["Grilled perch! You know your fish.", "Cooked just so."], "plain": ["Not bad at all.", "Thanks, dear."] }
+      }
+    },
+    {
+      "id": "errand_hal",
+      "name": "Hal Brenn",
+      "role": "Woodcarver",
+      "needs": "lake",
+      "ask": { "wood": 6 },
+      "askLine": "I want to carve a bench for the square. Six pieces of wood from the park?",
+      "thanks": "Hal's note: 'The bench is done. Sit on it some time. I will sit at your bar.'",
+      "gift": "bench",
+      "regular": {
+        "id": "hal_brenn", "name": "Hal Brenn", "role": "Woodcarver", "favourite": "root_ale", "tastes": ["roasted_turnip", "carrot_soup"], "lookSeed": 6313,
+        "lines": { "arrive": ["Shavings in my beard again.", "Nice chairs. Who made them?"], "fav": ["Good ale, good grain.", "Just what I wanted."], "plain": ["Fine.", "Thanks, keeper."] }
+      }
+    },
+    {
+      "id": "errand_otti",
+      "name": "Otti Marsh",
+      "role": "Cat keeper",
+      "needs": "lake",
+      "ask": { "mudfin": 2 },
+      "askLine": "My cats are cross with me. Two mudfins would win them back.",
+      "thanks": "Otti's note: 'The cats purr again. Seven of them. I need a quiet drink.'",
+      "gift": "rug",
+      "regular": {
+        "id": "otti_marsh", "name": "Otti Marsh", "role": "Cat keeper", "favourite": "carrot_cider", "tastes": ["grilled_perch"], "lookSeed": 6414,
+        "lines": { "arrive": ["No cats in here? Good.", "Cat hair everywhere. Sorry."], "fav": ["Cider, no cats. Heaven.", "So sweet."], "plain": ["Nice.", "Thank you."] }
+      }
+    },
+    {
+      "id": "errand_gwen",
+      "name": "Gwen Tallow",
+      "role": "Candle maker",
+      "needs": "lake",
+      "ask": { "grilled_perch": 1 },
+      "askLine": "I forgot to eat while the wax set. One grilled perch, if you cook it?",
+      "thanks": "Gwen's note: 'Fed and the candles are perfect. I will light one at your bar.'",
+      "gift": "lamp",
+      "regular": {
+        "id": "gwen_tallow", "name": "Gwen Tallow", "role": "Candle maker", "favourite": "grilled_perch", "tastes": ["root_ale", "potato_stew"], "lookSeed": 6515,
+        "lines": { "arrive": ["Wax on my fingers again.", "Your candles burn well."], "fav": ["Perch! Just like I asked.", "Golden and crisp."], "plain": ["Good, thanks.", "Lovely."] }
+      }
+    },
+    {
+      "id": "errand_edric",
+      "name": "Edric Vane",
+      "role": "Apothecary",
+      "needs": "crypt",
+      "ask": { "slime_gel": 3 },
+      "askLine": "Slime gel makes a fine salve. Three blobs from the crypt, please.",
+      "thanks": "Edric's note: 'The salve is ready. Sore knees all over town thank you.'",
+      "gift": "table",
+      "regular": {
+        "id": "edric_vane", "name": "Edric Vane", "role": "Apothecary", "favourite": "carrot_cider", "tastes": ["carrot_soup"], "lookSeed": 6616,
+        "lines": { "arrive": ["My work room smells of herbs. This smells better.", "One drink. For my health."], "fav": ["Cider. Good for the blood.", "Just the cure."], "plain": ["Healthy enough.", "Thank you."] }
+      }
+    },
+    {
+      "id": "errand_brannoc",
+      "name": "Brannoc Hale",
+      "role": "Gravedigger",
+      "needs": "crypt",
+      "ask": { "bone": 3 },
+      "askLine": "Bones keep turning up in the wrong places. Bring three back from the crypt?",
+      "thanks": "Brannoc's note: 'All tidy again. A quiet thanks from a quiet man.'",
+      "gift": "bar_stool",
+      "regular": {
+        "id": "brannoc_hale", "name": "Brannoc Hale", "role": "Gravedigger", "favourite": "root_ale", "tastes": ["potato_stew"], "lookSeed": 6717,
+        "lines": { "arrive": ["Quiet in here. I like quiet.", "Spade's by the door."], "fav": ["Root ale. Good and plain.", "Mm."], "plain": ["Fine.", "Thanks."] }
+      }
+    },
+    {
+      "id": "errand_greta",
+      "name": "Greta Flint",
+      "role": "Smith's apprentice",
+      "needs": "mine",
+      "ask": { "copper_ore": 3 },
+      "askLine": "The smith wants me to make my first pot. Three copper ore?",
+      "thanks": "Greta's note: 'My first pot! A bit lumpy. The smith smiled. I will come and celebrate.'",
+      "gift": "crate",
+      "regular": {
+        "id": "greta_flint", "name": "Greta Flint", "role": "Smith's apprentice", "favourite": "carrot_cider", "tastes": ["roasted_turnip", "potato_stew"], "lookSeed": 6818,
+        "lines": { "arrive": ["My arms ache from the hammer.", "Off the anvil at last."], "fav": ["Cold cider after a hot forge.", "Ahh, that is good."], "plain": ["Thanks!", "Nice one."] }
+      }
+    },
+    {
+      "id": "errand_tobin",
+      "name": "Tobin Soot",
+      "role": "Chimney sweep",
+      "needs": "mine",
+      "ask": { "coal": 2 },
+      "askLine": "Granny's stove went cold. Two lumps of coal from the mine would fix it.",
+      "thanks": "Tobin's note: 'Granny's stove is hot again. She says you are a dear.'",
+      "gift": "mug_shelf",
+      "regular": {
+        "id": "tobin_soot", "name": "Tobin Soot", "role": "Chimney sweep", "favourite": "root_ale", "tastes": ["roasted_turnip"], "lookSeed": 6919,
+        "lines": { "arrive": ["Your chimney draws well.", "Do not mind the soot."], "fav": ["Root ale washes the soot down.", "Just right."], "plain": ["Good, ta.", "Thanks."] }
+      }
+    },
+    {
+      "id": "errand_brindle",
+      "name": "Mother Brindle",
+      "role": "Old alewife",
+      "needs": "cellar",
+      "ask": { "root_ale_aged": 1 },
+      "askLine": "I brewed for fifty years. Let me taste one of your cellar ales.",
+      "thanks": "Mother Brindle's note: 'Not bad at all, young one. I will come and judge the rest.'",
+      "gift": "sign",
+      "regular": {
+        "id": "mother_brindle", "name": "Mother Brindle", "role": "Old alewife", "favourite": "root_ale", "tastes": ["potato_stew", "carrot_cider"], "lookSeed": 7020,
+        "lines": { "arrive": ["Let me see how you pour.", "In my day the mugs were bigger."], "fav": ["That is a proper ale.", "You learn fast."], "plain": ["Hm. Passable.", "Could be worse."] }
       }
     }
   ]

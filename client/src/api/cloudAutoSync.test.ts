@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS, CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS, createCloudAutoSync } from './cloudAutoSync.ts';
+import { cloudNotSavingText } from '../ui/accountText.ts';
+import {
+  CLOUD_AUTOSYNC_FAILS_BEFORE_NOTICE, CLOUD_AUTOSYNC_MS, CLOUD_AUTOSYNC_RETRY_MS, CLOUD_AUTOSYNC_STOPPED_RETRY_MS, CLOUD_AUTOSYNC_TOO_NEW_RETRY_MS, createCloudAutoSync,
+} from './cloudAutoSync.ts';
 import type { PushResult } from './cloudSave.ts';
 
 /** Fake timers: run() fires every timer due by `at`. */
@@ -108,7 +111,7 @@ describe('cloud auto sync', () => {
     await a.flush();
     expect(told).toBe(2);
   });
-  it('retries later after a network failure or a rate limit, not after a refusal', async () => {
+  it('retries soon after a network failure or a rate limit, much later after a refusal', async () => {
     const c = clock();
     const f = fakeCloud([{ ok: false, error: 'network' }, { ok: false, error: 'too_large' }]);
     const a = createCloudAutoSync({ cloud: f.cloud, localText: () => 'SAVE', ...c });
@@ -116,6 +119,44 @@ describe('cloud auto sync', () => {
     expect(c.pending()).toEqual([CLOUD_AUTOSYNC_RETRY_MS]);
     await c.advance(CLOUD_AUTOSYNC_RETRY_MS);
     expect(f.pushed).toHaveLength(2);
-    expect(c.pending()).toEqual([]);
+    expect(c.pending()).toEqual([CLOUD_AUTOSYNC_STOPPED_RETRY_MS]);
+  });
+  it('AU-4: a refused upload (fast device clock) is told ONCE, changes do not hammer the server, a fixed clock saves again', async () => {
+    const c = clock();
+    const badTime: PushResult = { ok: false, error: 'bad_time' };
+    const f = fakeCloud([badTime, badTime, { ok: true, action: 'uploaded' }, badTime]);
+    const told: string[] = [];
+    const a = createCloudAutoSync({ cloud: f.cloud, localText: () => 'SAVE', ...c, onNotSaving: (e) => told.push(e) });
+    await a.flush();
+    expect(told).toEqual(['bad_time']);
+    for (let i = 0; i < 50; i++) {
+      a.changed(); // the game keeps saving
+      await c.advance(1000);
+    }
+    expect(f.pushed).toHaveLength(1); // waits CLOUD_AUTOSYNC_STOPPED_RETRY_MS, not every 5 s
+    await c.advance(CLOUD_AUTOSYNC_STOPPED_RETRY_MS);
+    expect(f.pushed).toHaveLength(2);
+    expect(told).toEqual(['bad_time']);
+    await c.advance(CLOUD_AUTOSYNC_STOPPED_RETRY_MS); // clock fixed: uploads
+    expect(f.pushed).toHaveLength(3);
+    await a.flush(); // wrong again later: told again
+    expect(told).toEqual(['bad_time', 'bad_time']);
+  });
+  it('AU-4: the server unreachable for about 2 minutes is told once', async () => {
+    const c = clock();
+    const net: PushResult = { ok: false, error: 'network' };
+    const f = fakeCloud(Array.from({ length: CLOUD_AUTOSYNC_FAILS_BEFORE_NOTICE + 2 }, () => net));
+    const told: string[] = [];
+    const a = createCloudAutoSync({ cloud: f.cloud, localText: () => 'SAVE', ...c, onNotSaving: (e) => told.push(e) });
+    await a.flush();
+    for (let i = 1; i < CLOUD_AUTOSYNC_FAILS_BEFORE_NOTICE - 1; i++) await c.advance(CLOUD_AUTOSYNC_RETRY_MS);
+    expect(told).toEqual([]);
+    await c.advance(CLOUD_AUTOSYNC_RETRY_MS);
+    await c.advance(CLOUD_AUTOSYNC_RETRY_MS);
+    expect(told).toEqual(['network']);
+  });
+  it('AU-4: the notice text says it is not saving and why, and that the game is safe', () => {
+    expect(cloudNotSavingText('bad_time')).toBe('Cloud save is not saving. This device clock looks wrong. Fix the date and time, then try again. Your game is safe on this device.');
+    expect(cloudNotSavingText('network')).toBe('Cloud save is not saving. Could not reach the server. Your game is safe on this device.');
   });
 });

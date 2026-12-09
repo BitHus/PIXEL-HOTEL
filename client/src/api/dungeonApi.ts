@@ -42,6 +42,7 @@ import {
 } from '@pixel-hotel/shared';
 import { caveMineDebug } from './caveDebug.ts';
 import { dodgeRunOption } from './dodgeFlag.ts';
+import { newMobsRunOption } from './mobsFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 export const dungeonApi = {
@@ -59,7 +60,7 @@ export const dungeonApi = {
     // RT2 TODAY'S CRYPT: that day's seed and twist (null while the kill switch is off); never the L7 trial (the same floors for everyone).
     const r = opts.daily
       ? startDailyRun(h.state, h.now(), lunch)
-      : startRun(h.state, rngInt(h.rng, 1, 2 ** 31 - 1), h.now(), undefined, lunch, dodgeRunOption()); // L7: ?dodge=1 trial (off = a run as always)
+      : startRun(h.state, rngInt(h.rng, 1, 2 ** 31 - 1), h.now(), undefined, lunch, dodgeRunOption(), undefined, newMobsRunOption()); // L7 ?dodge=1, 3.2b ?mobs=1 trials (off = a run as always)
     if (!r) return null;
     // The dungeon hint is done once the player goes in.
     h.commit({ ...h.hintDone(r.state, DUNGEON_HINT), run: r.run });

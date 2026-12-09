@@ -12,7 +12,7 @@ import { BONE_INDEX, BONES, type BoneName, type MatKind } from '../rig3d.ts';
 import { BLOCKY, faceLines, type Proportions } from './proportions.ts';
 import { prism, roundedBox, spike, type RoundSpec } from './shapes.ts';
 
-const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember'];
+const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing'];
 
 /** Rest position of every bone relative to its parent. */
 export function restPositions(P: Proportions = BLOCKY): Record<BoneName, [number, number, number]> {

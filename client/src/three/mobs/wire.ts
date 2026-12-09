@@ -16,6 +16,8 @@ export function mobKindOf(e: Pick<Enemy, 'kind' | 'mimic'>, mine: boolean): MobK
     case 'ooze_bit': return 'twin_ooze';
     case 'ash_bowman': return 'ash_bowman';
     case 'laser_sentinel': return 'laser_sentinel';
+    case 'wickling': return 'wickling';
+    case 'tomb_ram': return 'tomb_ram';
     default: return 'rattlebones';
   }
 }

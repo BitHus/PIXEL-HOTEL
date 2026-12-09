@@ -1,8 +1,8 @@
 // REALM START YIELD (B1 S2, the realm's balance gate; docs/PLAN-REALM-B1.md 4 + decision e): what digging out the WHOLE start land gives at
-// the expected drop rates (BLOCK_DROPS by the block a terrain kind breaks as), how long it takes at the punch cooldown, and the gems it pays
+// the expected drop rates (REALM_BLOCK_DROPS by the block a terrain kind breaks as), how long it takes at the punch cooldown, and the gems it pays
 // (REALM_TERRAIN_GEMS per terrain break: 0 in B1). balanceRealm.test.ts holds the gems under one hour of mixed play (balance.ts
 // mixedGemsPerHour('new')), so a later terrain gem source cannot outpay play. Pure (the terrain is seeded).
-import { BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
+import { REALM_BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
 import { REALM_GEN, REALM_H, REALM_TERRAIN_GEMS } from './config/realm.ts';
 import { getBlockType } from './blockTypes.ts';
 import { getMaterialType } from './materials.ts';
@@ -57,7 +57,7 @@ function yieldOf(gen: number, seed: number, win: { x0: number; z0: number; x1: n
         const id = realmBlockId(kind);
         if (!id || !isTerrainKind(kind)) continue;
         const type = getBlockType(id);
-        const t = BLOCK_DROPS[type.rank];
+        const t = REALM_BLOCK_DROPS[type.rank];
         cells++;
         hits += hitsForKind(realmHardness(kind) ?? type.hardness, kind, tier) / line; // W-B8: per-kind hardness; WG10: a ToolKit by family
         gems += REALM_TERRAIN_GEMS;

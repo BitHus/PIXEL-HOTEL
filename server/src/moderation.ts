@@ -3,7 +3,8 @@
 // typed is UNTRUSTED: the admin views print it through plainForAdmin (control, bidi and zero-width characters gone, length capped).
 
 import {
-  LIVE_AUTOMUTE_MS, LIVE_AUTOMUTE_REPORTS, LIVE_AUTOMUTE_WINDOW_MS, LIVE_CHAT_LOG_MS, LIVE_MUTES_MAX, plainForAdmin, type ChatReportKind,
+  LIVE_AUTOMUTE_MS, LIVE_AUTOMUTE_REPORTS, LIVE_AUTOMUTE_WINDOW_MS, LIVE_CHAT_LOG_MS, LIVE_MUTES_MAX, newPublicNameProblem, plainForAdmin,
+  publicNameSkeleton, type ChatReportKind,
 } from '@pixel-hotel/shared';
 import { sha256 } from './accounts.ts';
 import type { Db } from './db.ts';
@@ -139,6 +140,33 @@ export function resetPublicName(db: Db, username: unknown): { ok: true; old: str
   const old = (db.prepare('SELECT public_name AS n FROM accounts WHERE id = ?').get(id) as { n: string | null }).n;
   db.prepare('UPDATE accounts SET public_name = NULL, public_name_key = NULL WHERE id = ?').run(id);
   return { ok: true, old };
+}
+
+export interface NameAuditRow {
+  username: string;
+  publicName: string;
+  /** reserved = a staff or game-character name; chars = letters outside A-Z; lookalike = same skeleton as `like` (claimed earlier). */
+  why: 'reserved' | 'chars' | 'lookalike';
+  like?: string;
+}
+
+/**
+ * AU-1 / AU-2: the public names claimed BEFORE the 9 Dec rules that a new claim would now refuse (read only; `adminCli name-audit`).
+ * The admin decides per row; `reset-name <username>` clears one and the player picks a new name.
+ */
+export function auditPublicNames(db: Db): NameAuditRow[] {
+  const rows = db.prepare('SELECT username, public_name AS n FROM accounts WHERE public_name IS NOT NULL ORDER BY id').all() as { username: string; n: string }[];
+  const out: NameAuditRow[] = [];
+  const first = new Map<string, string>();
+  for (const r of rows) {
+    const problem = newPublicNameProblem(r.n);
+    if (problem) out.push({ username: r.username, publicName: r.n, why: problem });
+    const skel = publicNameSkeleton(r.n);
+    const earlier = first.get(skel);
+    if (earlier !== undefined) out.push({ username: r.username, publicName: r.n, why: 'lookalike', like: earlier });
+    else first.set(skel, r.n);
+  }
+  return out;
 }
 
 export interface ReportView {

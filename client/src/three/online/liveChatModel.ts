@@ -2,7 +2,7 @@
 // flags at every hello, and off again on a chat_refused 'off'), the last line of every member (for the bubble over the head and for a
 // report's lineId), who I muted (the server's mute_state), and the texts for refusals and reports. The server owns every rule
 // (filter, slow mode, repeat, mutes, auto-mute); this only shows what it says.
-import { CHAT_REPORT_KINDS, readingMs, type ChatRefusal, type ChatReportKind, type LiveServerMessage } from '@pixel-hotel/shared';
+import { CHAT_REPORT_KINDS, LIVE_REPORT_LEFT_MS, readingMs, type ChatRefusal, type ChatReportKind, type LiveServerMessage } from '@pixel-hotel/shared';
 
 /** The words on the Report buttons. */
 export const REPORT_LABELS: Record<ChatReportKind, string> = {
@@ -50,6 +50,9 @@ export interface SaidLine {
   until: number;
 }
 
+/** At most this many 'left a moment ago' rows. */
+const LEFT_LIST_MAX = 10;
+
 /** The chat state of the joined space. */
 export class LiveChatModel {
   /** The server has chat on (PB_CHAT). False = everything chat stays hidden. */
@@ -57,6 +60,27 @@ export class LiveChatModel {
   private readonly said = new Map<number, SaidLine>();
   private readonly muted = new Set<number>();
   private readonly reportedSids = new Set<number>();
+  /** Names of members who spoke (from their chat lines), for the 'left a moment ago' list. */
+  private readonly names = new Map<number, string>();
+  /** AU-3: members who left this space lately (still reportable / mutable for LIVE_REPORT_LEFT_MS; the server checks again). */
+  private readonly gone = new Map<number, { name: string; lineId: number | undefined; at: number }>();
+
+  /** AU-3: call BEFORE apply() of a 'left' message: remembers the leaver (name from the presence store, else from its chat lines). */
+  noteLeft(sid: number, name: string | null, now: number): void {
+    const n = name ?? this.names.get(sid);
+    if (!n) return;
+    this.gone.set(sid, { name: n, lineId: this.said.get(sid)?.lineId, at: now });
+    for (const [k, g] of this.gone) if (now - g.at > LIVE_REPORT_LEFT_MS) this.gone.delete(k);
+    while (this.gone.size > LEFT_LIST_MAX) this.gone.delete(this.gone.keys().next().value as number);
+  }
+
+  /** AU-3: who left a moment ago (newest first), for Mute / Report on the Online card. */
+  leftLately(now: number): { sid: number; name: string }[] {
+    return [...this.gone]
+      .filter(([, g]) => now - g.at <= LIVE_REPORT_LEFT_MS)
+      .reverse()
+      .map(([sid, g]) => ({ sid, name: g.name }));
+  }
 
   /**
    * Applies a server message. Returns the line to log ({ who, text }) for an incoming chat line from someone else, else null.
@@ -66,6 +90,8 @@ export class LiveChatModel {
     switch (m.t) {
       case 'space_state':
         this.said.clear();
+        this.gone.clear();
+        this.names.clear();
         return null;
       case 'left':
         this.said.delete(m.sid);
@@ -74,6 +100,7 @@ export class LiveChatModel {
         if (m.sid === you || this.muted.has(m.sid)) return null;
         this.on = true;
         this.said.set(m.sid, { lineId: m.lineId, text: m.text, until: now + readingMs(m.text) });
+        this.names.set(m.sid, m.name);
         return { who: m.name, text: m.text, sid: m.sid };
       case 'chat_refused':
         if (m.reason === 'off') this.on = false;
@@ -100,7 +127,7 @@ export class LiveChatModel {
 
   /** The last line of a member (for a report), or undefined. */
   lastLineId(sid: number): number | undefined {
-    return this.said.get(sid)?.lineId;
+    return this.said.get(sid)?.lineId ?? this.gone.get(sid)?.lineId;
   }
 
   isMuted(sid: number): boolean {
@@ -114,5 +141,7 @@ export class LiveChatModel {
   /** Leaving the space (or chat going off): lines and bubbles go; mutes stay (the server keeps them per account and re-sends them). */
   clear(): void {
     this.said.clear();
+    this.gone.clear();
+    this.names.clear();
   }
 }

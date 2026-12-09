@@ -1,0 +1,70 @@
+{
+  "stats": {
+    "412-arrival": {
+      "calls": 61,
+      "tris": 59486
+    },
+    "412-wide": {
+      "calls": 62,
+      "tris": 59498
+    },
+    "360-arrival": {
+      "calls": 61,
+      "tris": 59486
+    },
+    "360-wide": {
+      "calls": 62,
+      "tris": 59498
+    }
+  },
+  "results": {
+    "412-walkedIn": true,
+    "412-steward": {
+      "tapped": true,
+      "panel": "Quests",
+      "ok": true
+    },
+    "412-board": {
+      "tapped": true,
+      "panel": "Notice board",
+      "ok": true
+    },
+    "412-errand": {
+      "tapped": true,
+      "panel": "Errand",
+      "ok": true
+    },
+    "412-herald": {
+      "tapped": true,
+      "panel": null,
+      "ok": true
+    },
+    "412-sit": true,
+    "412-walkedOut": true,
+    "360-walkedIn": true,
+    "360-steward": {
+      "tapped": true,
+      "panel": "Quests",
+      "ok": true
+    },
+    "360-board": {
+      "tapped": true,
+      "panel": "Notice board",
+      "ok": true
+    },
+    "360-errand": {
+      "tapped": true,
+      "panel": "Errand",
+      "ok": true
+    },
+    "360-herald": {
+      "tapped": true,
+      "panel": null,
+      "ok": true
+    },
+    "360-sit": true,
+    "360-walkedOut": true,
+    "staged-inHall": false
+  },
+  "errors": []
+}

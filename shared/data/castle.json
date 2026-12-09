@@ -1,0 +1,93 @@
+{
+  "_help": "SQ10 THE CASTLE GREAT HALL (docs/PLAN-SQUARE-POLISH.md SQ10, shared/src/castle.ts). A public DATA room through the castle gate: negative id, never saved, nothing here pays (SQ-Q4: it opens panels that already exist). Cells: col,row = TOP-LEFT cell of a piece; the door is bottom centre (door = its middle column line, 2 cells wide). types = hall-only pieces (never in the catalog, the Book, appeal or a save; drawn by client/src/three/castle/hallProps3d.ts); the long tables and benches are hall types too (cheap low-poly models; you sit on the benches: seats + facings as a registered bench). opens = what a tap on the piece opens (quests | board | errand | herald | book), stage = the staged-discovery step it waits for (absent = always). figures = the hall's people (looks only; front = the cell you talk from). The thrones are decor (SQ-Q5).",
+  "w": 18,
+  "h": 12,
+  "door": 9,
+  "floorStyle": "stone_tiles",
+  "wallStyle": "plaster",
+  "types": [
+    { "id": "hall_hearth", "name": "Great hearth", "w": 3, "d": 1, "height": 96 },
+    { "id": "hall_dais", "name": "The dais and the thrones", "w": 6, "d": 2, "height": 72 },
+    { "id": "hall_board", "name": "The great notice board", "w": 2, "d": 1, "height": 80, "opens": "board" },
+    { "id": "hall_errand_post", "name": "The errand post", "w": 1, "d": 1, "height": 64, "opens": "errand" },
+    { "id": "hall_steward_desk", "name": "The steward's desk", "w": 2, "d": 1, "height": 40, "opens": "quests" },
+    { "id": "hall_herald_stand", "name": "The herald's stand", "w": 2, "d": 1, "height": 48, "opens": "herald" },
+    { "id": "hall_lectern", "name": "The stamp lectern", "w": 1, "d": 1, "height": 44, "opens": "book", "stage": "book" },
+    { "id": "hall_armor", "name": "Suit of armour", "w": 1, "d": 1, "height": 72 },
+    { "id": "hall_pillar", "name": "Stone pillar", "w": 1, "d": 1, "height": 120 },
+    { "id": "hall_table", "name": "Long feast table", "w": 4, "d": 1, "height": 26 },
+    { "id": "hall_bench", "name": "Hall bench", "w": 2, "d": 1, "height": 15, "facings": ["down", "right", "up", "left"], "seats": [{ "dx": -16, "dy": -16, "pose": "sit" }, { "dx": 16, "dy": -16, "pose": "sit" }] }
+  ],
+  "items": [
+    { "typeId": "hall_hearth", "col": 1, "row": 0 },
+    { "typeId": "hall_armor", "col": 5, "row": 0 },
+    { "typeId": "hall_dais", "col": 6, "row": 0 },
+    { "typeId": "hall_armor", "col": 12, "row": 0 },
+    { "typeId": "hall_board", "col": 14, "row": 0 },
+    { "typeId": "hall_errand_post", "col": 16, "row": 0 },
+    { "typeId": "hall_pillar", "col": 2, "row": 2 },
+    { "typeId": "hall_pillar", "col": 15, "row": 2 },
+    { "typeId": "hall_pillar", "col": 2, "row": 9 },
+    { "typeId": "hall_pillar", "col": 15, "row": 9 },
+    { "typeId": "hall_steward_desk", "col": 0, "row": 5 },
+    { "typeId": "hall_herald_stand", "col": 16, "row": 5 },
+    { "typeId": "hall_lectern", "col": 16, "row": 8 },
+    { "typeId": "hall_table", "col": 4, "row": 4, "facing": "down" },
+    { "typeId": "hall_table", "col": 10, "row": 4, "facing": "down" },
+    { "typeId": "hall_table", "col": 4, "row": 8, "facing": "down" },
+    { "typeId": "hall_table", "col": 10, "row": 8, "facing": "down" },
+    { "typeId": "hall_bench", "col": 4, "row": 3, "facing": "down" },
+    { "typeId": "hall_bench", "col": 6, "row": 3, "facing": "down" },
+    { "typeId": "hall_bench", "col": 10, "row": 3, "facing": "down" },
+    { "typeId": "hall_bench", "col": 12, "row": 3, "facing": "down" },
+    { "typeId": "hall_bench", "col": 4, "row": 5, "facing": "up" },
+    { "typeId": "hall_bench", "col": 6, "row": 5, "facing": "up" },
+    { "typeId": "hall_bench", "col": 10, "row": 5, "facing": "up" },
+    { "typeId": "hall_bench", "col": 12, "row": 5, "facing": "up" },
+    { "typeId": "hall_bench", "col": 4, "row": 7, "facing": "down" },
+    { "typeId": "hall_bench", "col": 6, "row": 7, "facing": "down" },
+    { "typeId": "hall_bench", "col": 10, "row": 7, "facing": "down" },
+    { "typeId": "hall_bench", "col": 12, "row": 7, "facing": "down" },
+    { "typeId": "hall_bench", "col": 4, "row": 9, "facing": "up" },
+    { "typeId": "hall_bench", "col": 6, "row": 9, "facing": "up" },
+    { "typeId": "hall_bench", "col": 10, "row": 9, "facing": "up" },
+    { "typeId": "hall_bench", "col": 12, "row": 9, "facing": "up" }
+  ],
+  "fronts": {
+    "hall_board": { "col": 14, "row": 1 },
+    "hall_errand_post": { "col": 16, "row": 1 },
+    "hall_steward_desk": { "col": 1, "row": 6 },
+    "hall_herald_stand": { "col": 16, "row": 6 },
+    "hall_lectern": { "col": 16, "row": 9 }
+  },
+  "figures": [
+    {
+      "id": "steward", "name": "Edda Quillon", "role": "Steward", "col": 0.5, "row": 4, "face": "down", "opens": "quests",
+      "look": { "skin": "sand", "top": "doublet", "topColor": "navy", "bottoms": "trousers", "legs": "night", "shoes": "outline", "hat": "feather_cap", "outer": "tabard" },
+      "lines": ["The castle keeps a list of jobs. Here they are.", "Small jobs, done well. That is how a town runs.", "Take your time. The list waits for you."]
+    },
+    {
+      "id": "herald", "name": "Pip Trumbell", "role": "Herald", "col": 16.5, "row": 4, "face": "down", "opens": "herald",
+      "look": { "skin": "tan", "top": "jerkin", "topColor": "crimson", "bottoms": "striped_hose", "legs": "gold", "shoes": "walnut", "hat": "feather_cap", "outer": "tabard" },
+      "lines": ["Hear ye! The news of the town, fresh today.", "Festivals, fairs and feasts: I call them all.", "Your stamps are kept in the Book. Ask at the lectern."]
+    },
+    {
+      "id": "guard_w", "name": "Rolf Ashby", "role": "Hall guard", "col": 7, "row": 10, "face": "down",
+      "look": { "skin": "skin", "top": "jerkin", "topColor": "steel", "bottoms": "breeches", "legs": "slate", "shoes": "outline", "hat": "knight_helm", "outer": "tabard" },
+      "lines": ["Welcome to the great hall.", "Mind the step by the dais.", "Sit where you like. The benches are for everyone."]
+    },
+    {
+      "id": "guard_e", "name": "Mae Holloway", "role": "Hall guard", "col": 10, "row": 10, "face": "down",
+      "look": { "skin": "cream", "top": "jerkin", "topColor": "steel", "bottoms": "breeches", "legs": "slate", "shoes": "outline", "hat": "knight_helm", "outer": "tabard" },
+      "lines": ["The hearth is lit all day.", "The thrones are for looking at, friend.", "The notice board is on the far wall."]
+    }
+  ],
+  "lines": {
+    "throne": "The thrones are for the old kings. Lovely to look at, not for sitting.",
+    "hearth": "The great hearth crackles. It warms the whole hall.",
+    "armor": "An old suit of armour, polished to a shine.",
+    "noErrand": "No errand is pinned up today.",
+    "noEvent": "No festival today. The herald calls the next one when it comes.",
+    "bookLater": "Stamps go in your Book."
+  }
+}

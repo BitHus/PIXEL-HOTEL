@@ -4,7 +4,13 @@ import { checkPublicName, publicNameErrorText } from './publicNameCard3d.ts';
 describe('ON-NAME public name card (pure part)', () => {
   it('cleans spaces like the server and keeps 3-16 letters, digits, spaces', () => {
     expect(checkPublicName('  Ada   Barrel ')).toEqual({ ok: true, name: 'Ada Barrel' });
-    expect(checkPublicName('Zoë 42')).toEqual({ ok: true, name: 'Zoë 42' });
+    expect(checkPublicName('Zoe 42')).toEqual({ ok: true, name: 'Zoe 42' });
+  });
+  it('AU-1 / AU-2: refuses look-alike letters and staff or game names before asking the server', () => {
+    expect(checkPublicName('Zoë 42')).toEqual({ ok: false, why: 'chars' });
+    expect(checkPublicName('Bоb')).toEqual({ ok: false, why: 'chars' });
+    expect(checkPublicName('Ad min')).toEqual({ ok: false, why: 'reserved' });
+    expect(publicNameErrorText('reserved')).toContain('staff');
   });
   it('refuses short, long and odd characters before asking the server', () => {
     expect(checkPublicName('ab')).toEqual({ ok: false, why: 'short' });

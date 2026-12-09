@@ -213,6 +213,8 @@ export interface FurnitureItem {
 export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' | 'brick' | 'lantern_block' | 'mossy_stone' | 'cinder_block'
   | 'sandstone' | 'hay_bale' | 'wicker' | 'copper_plate' | 'rich_soil' | 'marble' | 'frost_brick' | 'rune_stone' | 'amber_block' | 'lava_glass' | 'quartz' | 'obsidian'
   | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell'
+  // LR1 the legendary road: three ultra rare cores and the two legendary blocks.
+  | 'sunstone' | 'starcore' | 'tidestone' | 'hearthstar' | 'moonwell'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

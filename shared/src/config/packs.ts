@@ -28,6 +28,8 @@ export const BALANCE_TARGETS = {
   maxWalletSourceShare: 0.5,
   /** A seed ratio (seeds from one planted block seed) stays under this: seeds never make themselves forever. */
   maxSeedRatio: 0.85,
+  /** LR1 (owner 9 Dec): room breaks pay gems again, but stay a MINOR source: at most this share of the whole wallet's mixed hour. */
+  maxBreakGemShare: 0.06,
   /** K2 (owner 30 Nov): BASIC TERRAIN block seeds (blocks.json basic) multiply: harvest only (no block punched) returns at least this many seeds per seed planted ... */
   minBasicSeedReturn: 1.1,
   /** ... and the full lineage (every block punched until gone) at most this many. Splicing never multiplies (two seeds in, one out). */

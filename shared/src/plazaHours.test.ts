@@ -43,6 +43,21 @@ describe('SQ9 the hour table', () => {
     expect(plazaHourAt(23).walkers).toBeLessThanOrEqual(Math.min(...PLAZA_HOURS.map((r) => r.walkers)));
   });
 
+  it('BOX NPCS 9 DEC: about a third fewer strollers than SQ9 (owner: "maybe fewer NPCs?"), never more than 3 out', () => {
+    // Hour-weighted strollers over a day (SQ9 had 75: 5 at midday); daytime 7.5 h to 21.5 h had 60.
+    const weighted = (from: number, to: number): number => {
+      let n = 0;
+      for (let h = from; h < to; h += 0.25) n += plazaHourAt(h).walkers * 0.25;
+      return n;
+    };
+    expect(plazaFolkPool()).toBeLessThanOrEqual(3);
+    expect(weighted(0, 24)).toBeLessThanOrEqual(75 * 0.7);
+    expect(weighted(7.5, 21.5)).toBeLessThanOrEqual(60 * 0.67);
+    // Still lively: somebody strolls at every hour, more by day than at night.
+    for (const r of PLAZA_HOURS) expect(r.walkers, r.key).toBeGreaterThan(0);
+    expect(plazaHourAt(12).walkers).toBeGreaterThan(plazaHourAt(23).walkers);
+  });
+
   it('the roles keep their hours: sweeper early, crier by day, busker evening, lamplighter at dusk, lanterns at night', () => {
     expect(plazaHourAt(6).sweeper).toBe(true);
     expect(plazaHourAt(14).sweeper).toBe(false);

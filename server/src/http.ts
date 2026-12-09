@@ -11,7 +11,7 @@ import { authenticate, checkLogin, createSession, endSession, hashIp, registerAc
 import type { ServerConfig } from './config.ts';
 import type { Db } from './db.ts';
 import { flagsOn, isOn } from './flags.ts';
-import { ackGift, claimGift, giftBox, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
+import { ackGift, claimGift, giftBox, pruneGifts, refuseGift, sendGift, setGiftsOff } from './gifts.ts';
 import { bigCatchState, claimBigCatch, pruneBigCatch, reelBigCatchPulls, reportBigCatchFish, type BigCatchError } from './bigCatch.ts';
 import { isTester } from './testers.ts';
 import { cleanupGuests, createGuest, deleteGuestOwn, guestByDevice, recoverAccount, upgradeGuest } from './guests.ts';
@@ -454,6 +454,8 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
     db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(t);
     bigCatchPerAccount.sweep(t);
     pruneBigCatch(db, t); // L2e S3: big catch rows older than a week
+    giftPerAccount.sweep(t); // AU-11
+    pruneGifts(db, t); // AU-5: handled gift rows older than 30 days
     // THE GUEST CLEANUP, once a day while guests are on (also by hand: adminCli.ts cleanup-guests).
     if (config.guestAccounts && t - lastGuestCleanup >= 86_400_000) {
       lastGuestCleanup = t;

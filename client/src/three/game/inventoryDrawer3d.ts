@@ -414,9 +414,20 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     slotsEl.replaceChildren(...slots);
   }
 
+  // LF9 (polish 9 Dec): the sheet is as tall as its items need (at least FIT_MIN, at most the screen's span): a few items no longer sit
+  // over a half-empty sheet, and more of the world stays in view. Measured on the laid-out sheet (it keeps its layout while hidden).
+  const FIT_MIN = 260;
+  const fitSpan = (): number => {
+    const last = grid.lastElementChild as HTMLElement | null;
+    if (!last || sheet.offsetHeight === 0) return 0;
+    const items = last.offsetTop + last.offsetHeight - grid.offsetTop + 8;
+    return sheet.offsetHeight - grid.clientHeight + items;
+  };
   const lifted = (): number => {
     const bar = h.hotbar.offsetHeight || 52;
-    return inventorySpan(innerHeight, bar, TOP_CLEAR);
+    const full = inventorySpan(innerHeight, bar, TOP_CLEAR);
+    const fit = fitSpan();
+    return fit > 0 ? Math.min(full, Math.max(FIT_MIN, Math.round(fit))) : full;
   };
   const d = createDrawer({
     side: 'bottom',

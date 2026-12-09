@@ -21,7 +21,7 @@ import spliceData from '../data/splice.json';
 import stallsData from '../data/stalls.json';
 import { midwinterTicketGate, MIDWINTER_GATE_SERVES, carnivalTicketGate, CARNIVAL_GATE_TICKETS, CARNIVAL_INFLOW_DAYS } from './balanceFaucets.ts';
 import carnivalData from '../data/carnival.json';
-import { CARNIVAL_GEM_CAP, CARNIVAL_GEMS_PER_DAY_MAX, CARNIVAL_GEMS_PER_TICKET_MAX, CARNIVAL_TICKET_PER_QUEST } from './config/carnival.ts';
+import { CARNIVAL_GEM_CAP, CARNIVAL_GEMS_PER_DAY_MAX, CARNIVAL_GEMS_PER_TICKET_MAX, CARNIVAL_TICKET_PER_QUEST, ERRAND_TICKET_HANDINS_MAX } from './config/carnival.ts';
 import { AXE_COOLDOWN_MS, TREE_HITS } from './config/lakeside.ts';
 import { AXE_TREE_HITS, HOE_ROW } from './config/sweep.ts';
 import { FARM_START_SOIL } from './config.ts';
@@ -426,7 +426,9 @@ describe('L2c carnival tickets: a game pays nothing, a token is one roll, gem pr
     expect(r.questTicketsPerDay).toBeGreaterThan(0);
     expect(r.commissionTicketsPerDay).toBe(COMMISSION_HANDINS_PER_DAY * CARNIVAL_TICKET_PER_QUEST);
     expect(r.ticketsPerDay).toBe(r.questTicketsPerDay + r.commissionTicketsPerDay);
-    expect(r.errandTicketsEver).toBe(errandsData.errands.length * CARNIVAL_TICKET_PER_QUEST);
+    // TK2: 20 errands, but only the first ERRAND_TICKET_HANDINS_MAX of a save add tickets (the supply of the three-errand days).
+    expect(r.errandTicketsEver).toBe(Math.min(errandsData.errands.length, ERRAND_TICKET_HANDINS_MAX) * CARNIVAL_TICKET_PER_QUEST);
+    expect(r.errandTicketsEver).toBeLessThanOrEqual(3 * CARNIVAL_TICKET_PER_QUEST);
     // A fully played day: every ticket of the fullest day won and rolled stays under the day gate; all errands together stay under it too.
     expect(r.gemsPerDay).toBeCloseTo(r.gemsPerTicket * r.ticketsPerDay, 9);
     expect(r.gemsPerDay).toBeLessThanOrEqual(CARNIVAL_GEMS_PER_DAY_MAX);

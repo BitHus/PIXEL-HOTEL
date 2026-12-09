@@ -4,6 +4,7 @@
 
 import type { AvatarLook } from '../avatar.ts';
 import type { GiftError } from './gift.ts';
+import { foldLookalikes } from './chatFilter.ts';
 import type { BigCatchError } from '../bigCatch.ts';
 import type { RoomKind } from '../room.ts';
 import type { Facing } from '../types.ts';
@@ -69,6 +70,51 @@ export function passwordProblem(pw: unknown): PasswordProblem | null {
   if (pw.length < PASSWORD_MIN) return 'password_short';
   if (utf8Bytes(pw) > PASSWORD_MAX_BYTES) return 'password_long';
   if (/^(.)\1+$/.test(pw) || COMMON_PASSWORDS.includes(pw.toLowerCase())) return 'password_common';
+  return null;
+}
+
+// --- AU-1 / AU-2 (audit 9 Dec): rules for a NEW public name (the name over the head). Names claimed before stay valid. ---
+/** Staff words: refused as the whole name or as any word of it (after spacing and digit-for-letter folding). */
+const PUBLIC_NAME_STAFF_WORDS: readonly string[] = [
+  ...RESERVED_USERNAMES, 'admins', 'moderators', 'mods', 'official', 'gamemaster', 'developer', 'devteam', 'pocket barrel', 'quill',
+];
+/** Refused anywhere inside the name ("TheAdmin", "Pocket Barrel 2", "Ad min"). */
+const PUBLIC_NAME_STAFF_INSIDE: readonly string[] = ['admin', 'moderator', 'pocketbarrel', 'official'];
+/** Game characters (stall sellers shared/data/stalls.json, hall figures castle.json, Quill): refused as the WHOLE name only. */
+export const PUBLIC_NAME_NPC_NAMES: readonly string[] = [
+  'quill', 'wenna', 'odo', 'marthe', 'dunn', 'sela', 'bram', 'pim', 'tilly', 'morwen', 'ned', 'hessa',
+  'edda', 'edda quillon', 'pip', 'pip trumbell', 'rolf', 'rolf ashby', 'mae', 'mae holloway',
+];
+/** A NEW public name uses plain letters A-Z, digits and spaces only (AU-2: no look-alike letters from other scripts). */
+export const PUBLIC_NAME_NEW_RE = /^[A-Za-z0-9 ]+$/;
+
+const FOLD: Record<string, string> = { '0': 'o', '1': 'i', l: 'i', '2': 'z', '3': 'e', '4': 'a', '5': 's', '6': 'g', '7': 't', '8': 'b', '9': 'g' };
+
+/**
+ * The look-alike key of a name: lower case, spaces gone, digits read as letters, l = i = 1, rn = m, vv = w.
+ * Two names with the same skeleton look the same ("Bob" / "B0b", "Bill" / "BiII"); also the key for reserved words.
+ */
+export function publicNameSkeleton(name: string): string {
+  let s = foldLookalikes(name).replace(/[^a-z0-9]/g, '');
+  s = [...s].map((c) => FOLD[c] ?? c).join('');
+  return s.replace(/rn/g, 'm').replace(/vv/g, 'w');
+}
+
+export type NewPublicNameProblem = 'chars' | 'reserved';
+
+/** Extra rules for a NEW public name on top of the server's cleanPublicName (length, chat filter). Null = fine. */
+export function newPublicNameProblem(name: string): NewPublicNameProblem | null {
+  if (!PUBLIC_NAME_NEW_RE.test(name)) return 'chars';
+  const words = name.split(' ').filter((w) => w !== '');
+  const forms = (s: string): string[] => [publicNameSkeleton(s), publicNameSkeleton(s.replace(/[0-9]/g, ''))].filter((f) => f !== '');
+  const whole = forms(name);
+  const perWord = words.flatMap(forms);
+  const staff = new Set(PUBLIC_NAME_STAFF_WORDS.map(publicNameSkeleton));
+  if ([...whole, ...perWord].some((f) => staff.has(f))) return 'reserved';
+  const inside = PUBLIC_NAME_STAFF_INSIDE.map(publicNameSkeleton);
+  if (whole.some((f) => inside.some((w) => f.includes(w)))) return 'reserved';
+  const npc = new Set(PUBLIC_NAME_NPC_NAMES.map(publicNameSkeleton));
+  if (whole.some((f) => npc.has(f))) return 'reserved';
   return null;
 }
 

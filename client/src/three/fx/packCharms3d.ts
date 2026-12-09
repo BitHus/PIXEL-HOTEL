@@ -3,7 +3,11 @@
 // Baked square by the dev page with ?set=packs (node e2e/tools/icon-bake.mjs --set=packs <port>) to art-src only; then
 // e2e/tools/pack-cover-compose.mjs puts each subject on the fixed 4:5 cover (256 x 320 = 2x the 128 x 160 card well) with a soft glow in
 // the pack's colour and writes client/src/assets/ui/shop/pack_<id>.png. Never squeezed: the subject keeps its square, the cover its 4:5.
+import * as THREE from 'three';
+import type { Rank } from '@pixel-hotel/shared';
+import { ISO_YAW0 } from '../core/isoCamera.ts';
 import { C, arc, cy, ext, line, rb, sp, star, to, xf, type Part, type Shape } from './charmGeo.ts';
+import { seedPipModel } from './seedPodCharms3d.ts';
 import type { BakeItem } from './iconBakeList.ts';
 
 // ---- RARE CLOTHES: a fancy plum coat on a brass hanger rising out of a velvet-lined chest, a feathered hat on the hook, two sparkles ----
@@ -119,39 +123,49 @@ function randomBlocks(): Part[] {
   return out;
 }
 
-// ---- BASIC SEEDS: a burlap sack, rope tied, open top full of seeds with two sprouts, seeds spilled in front, a sprout in a soil mound ----
-const LEAF: readonly [number, number][] = [...arc(0, -0.2, 0.28, 0.75, 2.39, 7), ...arc(0, 0.2, 0.28, -2.39, -0.75, 7)];
-function sprout(x: number, y: number, z: number, h: number, lean: number): Part[] {
-  return [
-    { geo: cy(0.04, 0.05, h, 8), c: C.green, p: [x, y + h / 2, z], r: [0, 0, lean] },
-    { geo: ext(xf(LEAF, 0.9), 0.05, 0.02), c: C.lime, p: [x - 0.16 - lean * h, y + h - 0.02, z], r: [0, 0, 0.5] },
-    { geo: ext(xf(LEAF, 0.75), 0.05, 0.02), c: C.green, p: [x + 0.14 - lean * h, y + h + 0.04, z], r: [0, 0, -0.55] },
-  ];
-}
-function basicSeeds(): Part[] {
+// ---- BLOCK SEEDS PACK (9 Dec: the pack holds block seeds only): a round oak bowl heaped with the new SEED PIPS (fx/seedPip3d.ts), each
+// in its own two colours and pattern, one pip spilled in front. The bowl is plain parts; the pips are real pip models (PACK_EXTRAS),
+// so the cover shows exactly the seeds the pack gives. ----
+const BOWL: readonly [number, number][] = [[0, -0.62], [0.52, -0.62], [0.74, -0.52], [0.88, -0.3], [0.94, -0.1], [0.9, -0.06], [0.82, -0.24], [0.66, -0.44], [0, -0.5]];
+function blockSeeds(): Part[] {
   const out: Part[] = [
-    { geo: sp(0.68), c: C.sand, p: [-0.12, -0.42, 0], s: [1.05, 0.95, 0.92] },
-    { geo: cy(0.36, 0.5, 0.36, 24), c: C.sand, p: [-0.12, 0.22, 0] },
-    { geo: to(0.4, 0.1), c: C.tan, p: [-0.12, 0.42, 0], r: [Math.PI / 2, 0, 0] },
-    { geo: cy(0.34, 0.34, 0.04, 24), c: C.walnut, p: [-0.12, 0.44, 0] },
-    // the rope round the neck and its loose end
-    { geo: to(0.42, 0.045), c: C.walnut, p: [-0.12, 0.14, 0], r: [Math.PI / 2, 0, 0] },
-    ...line(0.22, 0.12, 0.36, -0.12, 0.04, C.walnut, 0.3),
-    // a cream patch with a green leaf stamped on the front
-    { geo: rb(0.42, 0.36, 0.06, 0.06), c: C.cream, p: [-0.16, -0.42, 0.62], r: [-0.12, 0, 0.06] },
-    { geo: ext(xf(LEAF, 0.55), 0.03, 0.01), c: C.green, p: [-0.16, -0.42, 0.67], r: [-0.12, 0, 0.8] },
+    { geo: new THREE.LatheGeometry(BOWL.map(([r, y]) => new THREE.Vector2(r, y)), 32), c: C.oak, p: [0, -0.3, 0] },
+    // the rim band and the dark inside under the heap
+    { geo: to(0.9, 0.05), c: C.walnut, p: [0, -0.38, 0], r: [Math.PI / 2, 0, 0] },
+    { geo: cy(0.82, 0.82, 0.04, 32), c: C.walnut, p: [0, -0.42, 0] },
+    // two wood grain hoops on the front of the bowl
+    { geo: to(0.86, 0.018, Math.PI), c: C.sand, p: [0, -0.56, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
+    { geo: to(0.7, 0.018, Math.PI), c: C.sand, p: [0, -0.76, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
+    // three little feet
+    ...[0.6, 2.7, 4.8].map((a): Part => ({ geo: sp(0.1), c: C.walnut, p: [Math.cos(a) * 0.4, -0.94, Math.sin(a) * 0.4], s: [1, 0.6, 1] })),
+    // soil crumbs and a dropped leaf on the ground in front
+    ...([[0.72, 0.68], [0.56, 0.86], [0.92, 0.5]] as const).map(([x, z]): Part => ({ geo: sp(0.06), c: C.walnut, p: [x, -0.96, z], s: [1.2, 0.6, 1] })),
+    { geo: sp(0.12), c: C.lime, p: [-0.7, -0.98, 0.62], s: [1, 0.25, 0.55], r: [0, 0.6, 0] },
   ];
-  // seeds in the opening
-  for (const [x, z, c] of [[-0.26, 0.08, C.oak], [0.0, -0.1, C.cream], [-0.04, 0.16, C.tan], [-0.3, -0.14, C.sand]] as [number, number, string][]) {
-    out.push({ geo: sp(0.075), c, p: [x, 0.48, z], s: [1.3, 0.8, 1] });
-  }
-  out.push(...sprout(-0.2, 0.46, 0, 0.42, 0.12), ...sprout(0.02, 0.46, -0.06, 0.3, -0.18));
-  // spilled seeds on the ground in front right, and a sprout in a soil mound
-  for (const [x, z, r, c] of [[0.5, 0.62, 0.4, C.oak], [0.66, 0.4, -0.3, C.cream], [0.36, 0.82, 1.1, C.tan], [0.78, 0.74, 0.2, C.sand], [0.56, 0.98, -0.6, C.oak]] as [number, number, number, string][]) {
-    out.push({ geo: sp(0.08), c, p: [x, -1.02, z], s: [1.35, 0.75, 1], r: [0, r, 0] });
-  }
-  out.push({ geo: sp(0.3), c: C.walnut, p: [0.78, -1.04, 0.1], s: [1.2, 0.45, 1] }, ...sprout(0.78, -0.94, 0.1, 0.26, 0.1));
   return out;
+}
+/** The pips in and by the bowl: [seed id, rank, x, y, z, scale, roll]. */
+const PIPS: readonly [string, Rank, number, number, number, number, number][] = [
+  ['stone_seed', 'common', -0.42, -0.06, -0.28, 0.46, 0.25],
+  ['brick_seed', 'common', 0.06, 0.0, -0.42, 0.46, -0.1],
+  ['glass_seed', 'rare', 0.48, -0.06, -0.24, 0.46, -0.3],
+  ['dirt_seed', 'common', -0.56, -0.18, 0.28, 0.46, 0.35],
+  ['lava_glass_seed', 'common', -0.1, -0.14, 0.32, 0.48, 0.05],
+  ['frost_brick_seed', 'common', 0.42, -0.18, 0.34, 0.46, -0.35],
+  ['quartz_seed', 'common', -0.02, 0.32, -0.08, 0.5, -0.05],
+  ['planks_seed', 'common', 0.86, -0.86, 0.66, 0.4, -1.1],
+];
+function blockSeedsPips(turn: number): THREE.Object3D {
+  const g = new THREE.Group();
+  for (const [id, rank, x, y, z, s, roll] of PIPS) {
+    const pip = seedPipModel(id, rank);
+    pip.scale.setScalar(s);
+    pip.position.set(x, y, z);
+    // each pip faces the camera (the cover turns the whole subject by `turn`)
+    pip.rotation.set(0, ISO_YAW0 - turn, roll);
+    g.add(pip);
+  }
+  return g;
 }
 
 /** The pack cover subjects (ids prefixed pk_). 'stand' with a small turn: the front reads, the top and one side show. */
@@ -159,8 +173,11 @@ export const PACK_SHAPES: Readonly<Record<string, Shape>> = {
   pk_rare_clothes: { pose: 'stand', turn: 0.8, parts: () => rareClothes() },
   pk_common_clothes: { pose: 'stand', turn: 0.8, parts: () => commonClothes() },
   pk_random_blocks: { pose: 'stand', turn: 0.5, parts: () => randomBlocks() },
-  pk_basic_seeds: { pose: 'stand', turn: 0.5, parts: () => basicSeeds() },
+  pk_basic_seeds: { pose: 'stand', turn: 0.5, parts: () => blockSeeds() },
 };
+
+/** Real models added to a cover's parts by the bake (fx/iconBake.ts), given the subject's turn: the Block Seeds pack's pips. */
+export const PACK_EXTRAS: Readonly<Record<string, (turn: number) => THREE.Object3D>> = { pk_basic_seeds: (turn) => blockSeedsPips(turn - 0.12) };
 
 /** Square subject bake size (px): baked a bit bigger than the cover, then trimmed and fitted DOWN (never up) by pack-cover-compose.mjs. */
 export const PACK_SUBJECT_SIZE = 320;

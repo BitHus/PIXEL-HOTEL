@@ -71,6 +71,9 @@ import type { Rank, SeedId } from './types.ts';
 
 const mean = (min: number, max: number): number => (min + max) / 2;
 
+/** LR1: breaks per hour of a FOCUSED block hour (the 'blocks' activity: place, punch, about 1 break per 6 s). */
+export const BLOCK_FARM_BREAKS_PER_HOUR = 600;
+
 // ---------- Gems per event ----------
 
 /** Expected gems of one event of a source whose thing has this rank (the closed form of gemDrop). */
@@ -80,8 +83,9 @@ export function gemsPerEvent(source: GemSource, rank: Rank): number {
 }
 
 /** Expected gems of one block broken in a room: 0 since 30 Nov (K2; blocks there were placed or grown by the player, blockDrops pays no gems). The rank is kept for the call sites. */
-export function gemsPerBreak(_rank: Rank): number {
-  return 0;
+export function gemsPerBreak(rank: Rank): number {
+  const t = BLOCK_DROPS[rank]; // LR1 (owner 9 Dec): a room break pays gems again, real amounts (no GEM_DROP_MULT)
+  return t.gem * mean(t.gemMin, t.gemMax);
 }
 
 /**
@@ -117,13 +121,15 @@ export function seedRatio(blockId: string): number {
   return harvestYield(rank) * l.seeds + seedHarvestReturn(blockId);
 }
 
-/** Gems from ONE planted block seed over all its generations: 0 since 30 Nov (K2: room blocks and block-seed harvests pay no gems). */
+/** Gems from ONE planted block seed over all its generations (LR1 rules below). */
+// LR1 (owner 9 Dec): a block-seed harvest still pays none; every block punched pays gemsPerBreak. A seed that does not multiply (ratio
+// under 1) sums its dying lineage. A BASIC seed multiplies (ratio over 1), so its lineage never ends: only TIME bounds it, and that time
+// is the 'blocks' line of the mixed hour (blockFarmGemsPerHour, gated in balance.test.ts); here a basic seed counts ONE generation.
 export function seedLineageGems(blockId: string): number {
-  if (isBlockId(blockId)) return 0;
   const rank = getBlockType(blockId)!.rank;
-  const perCycle = harvestYield(rank) * blockLineage(rank).gems + gemsPerEvent('harvest', rank);
+  const perCycle = harvestYield(rank) * blockLineage(rank).gems;
   const r = seedRatio(blockId);
-  return r < 1 ? perCycle / (1 - r) : Infinity;
+  return r < 1 ? perCycle / (1 - r) : perCycle;
 }
 
 // ---------- Activities (ASSUMED rates) ----------
@@ -170,7 +176,7 @@ export function activities(stage: Stage): Activity[] {
   const blockMix: Mix = stage === 'new' ? [['common', 9], ['rare', 1]] : stage === 'level3' ? [['common', 13], ['rare', 6], ['ultra_rare', 1]] : [['common', 10], ['rare', 7], ['ultra_rare', 3]];
   const harvestMix: Mix = stage === 'new' ? c : stage === 'level3' ? [['common', 7], ['rare', 3]] : [['common', 80], ['rare', 17], ['ultra_rare', 3]];
   const out: Activity[] = [
-    { id: 'blocks', label: 'Punching blocks (hand-fed: place, punch, 1 break per 6 s)', lines: [{ source: 'block', perHour: 600, mix: blockMix, note: 'blocks broken' }] },
+    { id: 'blocks', label: 'Punching blocks (hand-fed: place, punch, 1 break per 6 s)', lines: [{ source: 'block', perHour: BLOCK_FARM_BREAKS_PER_HOUR, mix: blockMix, note: 'blocks broken' }] },
     {
       id: 'farm',
       label: 'Farm (plant, wait, punch the ripe plant)',
@@ -288,6 +294,15 @@ export function hoursToAfford(price: number, stage: Stage): number {
  */
 export const BLOCK_BREAKS_CEILING_PER_HOUR = 1800;
 
+
+/**
+ * LR1: gems per hour of a player who ONLY punches common blocks (fed by the endless basic seed lineage or realm dirt) at the focused rate,
+ * or (ceiling) at BLOCK_BREAKS_CEILING_PER_HOUR.
+ */
+export function blockFarmGemsPerHour(ceiling = false): number {
+  return (ceiling ? BLOCK_BREAKS_CEILING_PER_HOUR : BLOCK_FARM_BREAKS_PER_HOUR) * gemsPerBreak('common');
+}
+
 /** Gems per block you BUY (catalog dirt, planks, stone, glass), when it is placed and punched until it is gone. */
 export function gemsPerBoughtBlock(blockId: string): number {
   return blockLineage(getBlockType(blockId)!.rank).gems;
@@ -370,9 +385,9 @@ export { getPack };
 
 // ---------- Splicing ----------
 
-/** The seeds a player can hold without splicing: the ones a pack can give (crop seeds and block seeds). */
+/** The seeds a player can hold without splicing: the plain crop seeds (seed stall, chests) and the block seeds the seeds pack gives. */
 export function starterSeeds(): Set<SeedId> {
-  return new Set(packPool('seeds').map((i) => i.id as SeedId));
+  return new Set([...CROP_TYPES.filter((c) => !c.spliceOnly).map((c) => c.seed as SeedId), ...packPool('seeds').map((i) => i.id as SeedId)]);
 }
 
 /** Gold a seed costs to get (crop seeds: the shop price; block and other seeds: their baseValue). */

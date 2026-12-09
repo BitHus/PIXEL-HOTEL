@@ -67,6 +67,11 @@ export interface Build3dHooks {
   freeRect(): { x: number; y: number; w: number; h: number };
   /** AF5: a piece was just placed from the bag (not moved): the world point (units) at its foot for a dust puff. Optional. */
   placed?(foot: { x: number; z: number }): void;
+  /**
+   * LR1 PICK UP BLOCKS: a build-mode tap that hit no furniture tries the block under the pointer (blockPlay3d pickUpAt: common and rare
+   * blocks go back to the bag whole, precious ones say why not). True = a block was under the pointer. Optional.
+   */
+  pickBlock?(s: Screen): boolean;
 }
 
 /** Where the pointer aims a ghost: the 2D point the placing rules want, and (FP1, wall pieces on a side or front wall) the wall side with the height of the piece's middle (px). */
@@ -441,6 +446,7 @@ export function setupBuild3d(h: Build3dHooks) {
       }
       if (!build.on) return false;
       const sel = menu.uid;
+      if (sel === null && h.pickBlock?.(s)) return true;
       if (sel !== null) {
         const item = view.item(sel);
         const p = item ? aim(s, item.typeId, new Set([sel])) : null;

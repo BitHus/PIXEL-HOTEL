@@ -51,10 +51,11 @@ describe('W-B8 balance gates: faster terrain is building material, never money',
     }
   });
 
-  it('the seed loop stays closed-bounded: lineage <= 1.5, harvest-only >= 1.1, zero lineage gems (grow time does not enter)', () => {
+  it('the seed loop stays closed-bounded: lineage <= 1.5, harvest-only >= 1.1; LR1: one generation pays only the break gems of its blocks (grow time does not enter)', () => {
     for (const b of BASIC) {
       expect(seedRatio(b.id), b.id).toBeLessThanOrEqual(BALANCE_TARGETS.maxBasicSeedRatio);
-      expect(seedLineageGems(b.id), b.id).toBe(0);
+      expect(seedRatio(b.id), b.id).toBeGreaterThanOrEqual(1);
+      expect(seedLineageGems(b.id), b.id).toBeLessThan(1); // a basic seed's own blocks: well under one gem
     }
   });
 

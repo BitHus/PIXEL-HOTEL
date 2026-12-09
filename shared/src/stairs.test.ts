@@ -207,7 +207,7 @@ describe('placing, turning and breaking stairs', () => {
     const far = { x: (c + 10.5) * BUILD_CELL, y: (r + 0.5) * BUILD_CELL };
     expect(rotateStair(placed.state, room.id, c, r, { from: far })).toEqual({ ok: false, problem: 'reach' });
   });
-  it('a punch breaks a stair like any block and it can drop itself; no gems from placed blocks', () => {
+  it('a punch breaks a stair like any block and it can drop itself; LR1: gems by the break table (rng 0 = the gem roll hits, 1 gem)', () => {
     const s0 = rich();
     const room = hotel(s0);
     const { c, r } = spot(room);
@@ -224,7 +224,7 @@ describe('placing, turning and breaking stairs', () => {
     expect(last!.ok && last!.kind).toBe('broken');
     expect(blockStack(hotel(state), c, r)).toEqual([]);
     expect(last!.ok && last!.kind === 'broken' && last!.drops.materials.plank_stairs).toBe(1);
-    expect(last!.ok && last!.kind === 'broken' && last!.drops.gems).toBe(0);
+    expect(last!.ok && last!.kind === 'broken' && last!.drops.gems).toBe(1);
   });
   it('stairFacingFrom: the stair rises away from the avatar', () => {
     const at = (c: number, r: number) => ({ x: (c + 0.5) * BUILD_CELL, y: (r + 0.5) * BUILD_CELL });

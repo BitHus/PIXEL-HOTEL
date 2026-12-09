@@ -66,6 +66,9 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     // The Workshop's Bench tab (ui/workshopPanel.ts tabBar) waits for the bench.
     const bench = h.ui.ownerDocument.querySelector<HTMLElement>('.tab-btn[aria-label="Bench"]');
     if (bench) bench.hidden = !stageOpen('bench');
+    // The Book's Trophies tab (ui/bookPanel.ts) waits for its ladder step (the API gives no rows before it either).
+    const trophyTab = h.ui.ownerDocument.querySelector<HTMLElement>('.tab-btn[aria-label="Trophies"]');
+    if (trophyTab) trophyTab.hidden = !stageOpen('trophies');
   };
 
   async function refresh(): Promise<void> {

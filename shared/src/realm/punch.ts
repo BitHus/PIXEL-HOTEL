@@ -3,7 +3,7 @@
 // BLOCK_HEAL_MS like a room BlockCell. The last hit rolls blockDrops by the block it breaks as (terrain dirt and grass = dirt) and writes a
 // 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
 // (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
-import { BLOCK_HEAL_MS } from '../config/blocks.ts';
+import { BLOCK_HEAL_MS, REALM_BLOCK_DROPS } from '../config/blocks.ts';
 import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
 import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
 import { getBlockType } from '../blockTypes.ts';
@@ -71,7 +71,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   if (hits < hardness) {
     return { ok: true, kind: 'cracked', state: { ...state, realm: { ...state.realm, cracks: { ...cracks, [key]: { hits, hitAt: at } } } }, cell, hits, hardness };
   }
-  const rolled = blockDrops(getBlockType(blockId), rng);
+  const rolled = blockDrops(getBlockType(blockId), rng, { table: REALM_BLOCK_DROPS }); // LR1: the realm keeps its old table, no gems
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
   const drops: BlockDrops = { materials: rolled.materials, gems };
   const ground = opts.ground !== false;

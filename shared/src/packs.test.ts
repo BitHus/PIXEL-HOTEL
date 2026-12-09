@@ -14,6 +14,7 @@ import { PACK_TYPES, copiesOwned, getPack, openPack, packOdds, packPool, piecesM
 import { RANKS } from './ranks.ts';
 import { readSave, toSaveText } from './save.ts';
 import { seededRng } from './rng.ts';
+import { seedFamily } from './seedFamily.ts';
 import { ledgerGold, ledgerMaterials } from './testState.ts';
 import { ownedClothing, wardrobeSpares } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
@@ -59,7 +60,16 @@ describe('the pack data', () => {
 
   it('the pools have something for every rank the packs can roll (nothing falls through by accident)', () => {
     for (const rank of RANKS) expect(packPool('clothing').some((i) => i.rank === rank)).toBe(true);
-    expect(packPool('blocks').length).toBe(BLOCK_TYPES.filter((b) => !b.spliceOnly && !b.crafted).length); // SG3a: splice-only blocks never come from a pack; SH4: nor crafted stained glass
+    expect(packPool('blocks').length).toBe(BLOCK_TYPES.filter((b) => (!b.spliceOnly || b.inPack) && !b.crafted).length); // SG3a: splice-only blocks never come from a pack (LR1: except inPack); SH4: nor crafted stained glass
+  });
+  it('LR1: the Random Blocks Pack rolls a legendary block 0.2% a roll (Hearthstar or Moonwell, half each), about 1 pack in 100; the cores never', () => {
+    const p = PACK_TYPES.find((x) => x.id === 'random_blocks')!;
+    const leg = packOdds(p).find((r) => r.rank === 'legendary')!;
+    expect(leg.percent).toBeCloseTo(0.2, 2);
+    expect(leg.items.map((i) => i.id).sort()).toEqual(['hearthstar', 'moonwell']);
+    expect(1 - (1 - leg.percent / 100) ** p.rolls).toBeCloseTo(0.01, 3);
+    expect(packPool('blocks').some((i) => ['sunstone', 'starcore', 'tidestone'].includes(i.id))).toBe(false);
+    expect(packPool('seeds').some((i) => i.rank === 'legendary')).toBe(false);
   });
 });
 
@@ -118,7 +128,21 @@ describe('openPack: the odds over many packs', () => {
     expect(blocks.finds.every((f) => f.kind === 'material' && BLOCK_TYPES.some((b) => b.id === f.id))).toBe(true);
     expect(sum(blocks.state) - sum(before)).toBe(PACKS.random_blocks.rolls);
     const seeds = openPack(withGems(2000), 'basic_seeds', seededRng(6), 2)!;
-    expect(seeds.finds.every((f) => f.id.endsWith('_seed') || f.id === 'glowcap_spore')).toBe(true);
+    expect(seeds.finds.every((f) => seedFamily(f.id) === 'block')).toBe(true);
+  });
+
+  it('the seeds pack (id basic_seeds, owner 9 Dec) is the Block Seeds Pack: only block seeds, never a food seed, no splice-only seed', () => {
+    const pack = getPack('basic_seeds')!;
+    expect(pack.name).toBe('Block Seeds Pack');
+    const pool = packPool(pack.pool);
+    expect(pool.length).toBeGreaterThan(0);
+    for (const i of pool) expect(seedFamily(i.id), i.id).toBe('block');
+    for (const b of BLOCK_TYPES) if (b.seedId) expect(pool.some((i) => i.id === b.seedId), b.seedId).toBe(!b.spliceOnly);
+    for (const row of packOdds(pack)) for (const i of row.items) expect(seedFamily(i.id), i.id).toBe('block');
+    expect(PACKS.basic_seeds).toEqual({ gemPrice: 240, rolls: 5 });
+    expect(pack.rankWeights).toEqual({ common: 1, rare: 0.5, ultra_rare: 0, legendary: 0 });
+    const many = openPack(withGems(1_000_000), 'basic_seeds', seededRng(77), 2)!;
+    for (const f of many.finds) expect(seedFamily(f.id), f.id).toBe('block');
   });
 });
 

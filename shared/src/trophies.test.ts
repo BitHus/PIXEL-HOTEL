@@ -82,7 +82,7 @@ describe('TP1 trophies: data', () => {
       brews: 10,
       cellar: 30,
       dishes: 45,
-      blocks: 35,
+      blocks: 40, // LR1: + sunstone, starcore, tidestone, hearthstar, moonwell
       forester: 4,
       dyes: 8,
       enemies: 5,
@@ -90,7 +90,7 @@ describe('TP1 trophies: data', () => {
       carpenter: 48, // C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
       market: 69, // TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
-      splice_recipes: 45,
+      splice_recipes: 50, // LR1: + the 5 road recipes
       splice_seeds: 49,
       hats: 14, // EI-R2: + the pointed hat
       wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff
@@ -322,9 +322,11 @@ describe('TP1 trophies: guards', () => {
     expect(tavernAppeal(tavern, placed)).toBe(tavernAppeal(tavern, s.items));
   });
 
-  it('the kill switch: off by default, ?trophies=1 turns it on for the page', () => {
-    expect(TROPHIES_ENABLED).toBe(false);
-    expect(trophiesEnabledOf(null)).toBe(false);
+  it('the kill switch: on (owner 9 Dec), ?trophies=0 turns it off for the page', () => {
+    expect(TROPHIES_ENABLED).toBe(true);
+    expect(trophiesEnabledOf(null)).toBe(true);
+    expect(trophiesEnabledOf(null, false)).toBe(false);
+    expect(trophiesEnabledOf('0')).toBe(false);
     expect(trophiesEnabledOf('1')).toBe(true);
     expect(trophiesEnabledOf('0', true)).toBe(false);
   });

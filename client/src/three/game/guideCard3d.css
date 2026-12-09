@@ -97,13 +97,10 @@
 #ui .g2-step.sel { background: rgba(254, 174, 52, 0.25); }
 #ui .g2-step:not(.now):not(.ready):not(.sel) { opacity: 0.6; }
 #ui .g2-step-s { flex: none; font-size: 11px; opacity: 0.8; }
-/* The mark on a HUD button target (hotbar, gem pill, menu). */
-#ui .g2-hl, .g2-hl, #ui .g2-glow, .g2-glow { outline: 0; animation: g2-btn-glow 1.1s ease-in-out infinite; }
-/* OWNER 4 Dec: the button itself glows (warm light + a small swell), no frame on top of it. */
-@keyframes g2-btn-glow { 0%, 100% { box-shadow: 0 0 6px 1px rgba(254, 174, 52, 0.55); filter: brightness(1); transform: scale(1); } 50% { box-shadow: 0 0 18px 6px rgba(255, 224, 140, 0.95); filter: brightness(1.25); transform: scale(1.07); } }
+/* The mark on a HUD button target (hotbar, gem pill, menu, Worlds, Catalog): ui/guideGlow.css (GUIDE PULSE 9 Dec: the control itself breathes
+   a glow that follows its own shape; the old box-shadow glow was a SQUARE round the round discs). */
 @keyframes g2-pulse { 50% { transform: scale(1.25); } }
-@keyframes g2-glow { 50% { outline-color: #fff6e0; } }
-@media (prefers-reduced-motion: reduce) { #ui .g2-dot, .g2-hl, .g2-glow { animation: none; box-shadow: 0 0 14px 4px rgba(255, 224, 140, 0.9); } }
+@media (prefers-reduced-motion: reduce) { #ui .g2-dot { animation: none; } }
 body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: none !important; }
 /* START-UP PASS (ui 3 Dec, docs/ART-ONE-WORLD-LOOK.md D5/D6): the guide card was a square box with square ghost buttons (hard frames).
    Now r12 with the D6 surface; the round button is a HUD disc; Hint / Skip are .ui-chip-style pills (40 px, 44 px hit); the step rows r8.
@@ -160,36 +157,15 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
   width: auto;
   height: auto;
   background: none;
-  box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 10px 2px rgba(254, 174, 52, 0.55);
+  box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 8px 1px rgba(254, 174, 52, 0.45);
   pointer-events: none;
-  animation: g2-ready-glow 1.6s ease-in-out infinite;
+  /* GUIDE PULSE (9 Dec): a STEADY rim (a status: a step can be done), never a pulse: the one thing that breathes is the control to tap. */
+  animation: none;
 }
-@keyframes g2-ready-glow { 50% { box-shadow: 0 0 0 2px #fee761, 0 0 16px 4px rgba(255, 224, 140, 0.8); } }
-@media (prefers-reduced-motion: reduce) { #ui .g2-dot { animation: none; box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 12px 3px rgba(254, 174, 52, 0.7); } }
 /* TESTER 4 DEC DAY #5: Hint / Try next / Skip are 44 px tall (were 40); no mark of any kind sits on their words. */
 #ui .g2.ui-panel .g2-row .btn::before { content: none; }
-/* S-8 (4 Dec eve): the corner discs are drawn by a round background on a rectangular button, so a box-shadow glow was a see-through square.
-   On a disc the glow is a drop-shadow (follows the round shape) plus a ring made by a pseudo element. */
-#ui .hud3d-col .icon-btn.g2-glow, #ui .side-buttons .icon-btn.g2-glow { animation: g2-disc-glow 1.1s ease-in-out infinite; box-shadow: none; transform: none; position: relative; }
-#ui .hud3d-col .icon-btn.g2-glow::before, #ui .side-buttons .icon-btn.g2-glow::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: 0;
-  width: var(--disc, 44px);
-  height: var(--disc, 44px);
-  margin-left: calc(var(--disc, 44px) / -2);
-  box-sizing: border-box;
-  border: 3px solid #fee761;
-  border-radius: 50%;
-  pointer-events: none;
-}
-@keyframes g2-disc-glow { 0%, 100% { filter: drop-shadow(0 0 4px rgba(254, 174, 52, 0.7)); } 50% { filter: drop-shadow(0 0 10px rgba(255, 224, 140, 1)); } }
-@media (prefers-reduced-motion: reduce) { #ui .hud3d-col .icon-btn.g2-glow, #ui .side-buttons .icon-btn.g2-glow { animation: none; filter: drop-shadow(0 0 8px rgba(255, 224, 140, 0.9)); } }
-/* STUCK (owner 8 Dec, progress3d.ts #ui.g2-stuck after GUIDE_STUCK_MS without guide progress): the marked button glows bigger and faster. */
-#ui.g2-stuck .g2-hl, #ui.g2-stuck .g2-glow { animation: g2-btn-stuck 0.7s ease-in-out infinite; }
-@keyframes g2-btn-stuck { 0%, 100% { box-shadow: 0 0 10px 3px rgba(254, 174, 52, 0.8); filter: brightness(1.1); transform: scale(1.04); } 50% { box-shadow: 0 0 28px 10px rgba(255, 236, 170, 1); filter: brightness(1.4); transform: scale(1.14); } }
-@media (prefers-reduced-motion: reduce) { #ui.g2-stuck .g2-hl, #ui.g2-stuck .g2-glow { animation: none; box-shadow: 0 0 24px 8px rgba(255, 236, 170, 1); } }
+/* S-8 disc ring + the STUCK box-shadow swell (owner 8 Dec): replaced by ui/guideGlow.css (GUIDE PULSE 9 Dec, one shape-following glow;
+   #ui.g2-stuck = the same glow wider and faster). */
 /* FOCUS (owner 8 Dec, progress3d.ts #ui.g2-focus until the first guest is served): red dots, chat dot, quest card and event flags wait. */
 #ui.g2-focus .new-dot,
 #ui.g2-focus .ch3d-dot,
@@ -207,4 +183,4 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui.g2-hide-hotbar .punch-toggle3d,
 #ui.g2-hide-hotbar .hotbar-bag { display: none !important; }
 /* A stuck player: the off-screen edge arrow grows and glows too (ui/guidePointer.ts .edge). */
-#ui.g2-stuck .guide-pointer.edge .guide-hand { scale: 1.5; filter: drop-shadow(0 0 8px rgba(255, 236, 170, 1)); }
+#ui.g2-stuck .guide-pointer.edge .guide-hand { scale: 1.3; filter: drop-shadow(0 0 8px rgba(255, 236, 170, 1)); }

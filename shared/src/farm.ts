@@ -7,7 +7,7 @@
 // never harmed. Everything that changes the bag or the wallet goes through ledger.applyChange. Pure.
 
 import { BASIC_SEED_GUARANTEED, BUILD_CELL, PLANT_ROOMS, PLANT_SPROUT_SHARE, SEED_YIELD, SPLICE_BONUS_CHANCE, SOIL_STYLE, WATER_HARVEST_GEMS } from './config.ts';
-import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf } from './skillRules.ts';
+import { blockReachOf, bonusesOf, growMsScaled, harvestQtyOf, blockHitCooldownOf, plantCapOf, seedBackChanceOf, basicSeedExtraChanceOf, spliceBlockSeedChanceOf } from './skillRules.ts';
 import type { Bonuses } from './stats.ts';
 import { cellProblem, inReach, roomOf, withRoom, type BlockContext, type BlockProblem } from './blocks.ts';
 import { getBlockType, isBasicTerrain, isBlockId } from './blockTypes.ts';
@@ -168,20 +168,35 @@ export interface HarvestRoll {
   /** Seeds that come back: 0 or 1 for most seeds; basic terrain gives BASIC_SEED_GUARANTEED + a chance of one more (K2). */
   seedQty: number;
   gems: number;
-  /** A spliced plant: the NEW seed it gives, and the pair key of the recipe (the Book's found list). */
+  /** A spliced plant: the NEW seed of the recipe (also when only its blocks came), and the pair key of the recipe (the Book's found list). */
   result: SeedId | null;
   recipe: string | null;
+  /**
+   * LR1: how many of the `result` SEED really come: 1 for a drink, furniture, clothes or crop splice (as before); for a BLOCK splice 0 or 1
+   * by chance (spliceBlockSeedChanceOf, SPLICE_BLOCK_SEED_CHANCE: the seed is NEVER guaranteed; `item` x `qty` are then the result's blocks). Absent = 1 when result is set.
+   */
+  resultQty?: number;
 }
 
 /**
  * What a fully grown plant gives. Plain plant: rolls in this order: the amount (blocks, crops, goods; furniture and
  * clothes are always one), the seed back, the gems. A spliced plant gives its NEW seed (one), a small chance
  * (SPLICE_BONUS_CHANCE) of one block or crop of either seed (rolls: the chance, which of the two), and gems
- * (source 'splice', the result's rank). Clothes already owned (`owned` = ids with a wardrobe copy) always give the seed back (nothing is wasted).
+ * (source 'splice', the result's rank). LR1 BLOCK SPLICES (owner 9 Dec, Growtopia loop): when the new seed grows a BLOCK, the harvest
+ * gives that BLOCK (SEED_YIELD of the result's rank, Bountiful too) and the new seed only by chance (spliceBlockSeedChanceOf, never sure);
+ * rolls: the amount, the seed; NO gems (a block harvest never pays: its blocks pay when broken). Break the blocks for more seed chances. Clothes already owned (`owned` = ids with a wardrobe copy) always give the seed back (nothing is wasted).
  */
 export function harvestPlant(plant: Plant, rng: Rng, owned: readonly string[] = [], skills?: Bonuses): HarvestRoll {
   if (plant.with) {
     const result = recipeFor(plant.seed, plant.with)?.result ?? null;
+    const made = result ? seedGrows(result) : null;
+    if (result && made && made.kind === 'material' && isBlockId(made.id)) {
+      const y = SEED_YIELD[seedRank(result)];
+      const qty = harvestQtyOf(rngInt(rng, y.min, y.max), skills, rng);
+      const resultQty = rng() < spliceBlockSeedChanceOf(skills) ? 1 : 0;
+      // Like every block-seed harvest (30 Nov), a block splice harvest pays NO gems: its blocks pay when broken (BLOCK_DROPS).
+      return { item: made.id, qty, furniture: null, clothing: null, seedBack: false, seedQty: 0, gems: 0, result, recipe: pairKey(plant.seed, plant.with), resultQty };
+    }
     let item: MaterialId | null = null;
     if (rng() < SPLICE_BONUS_CHANCE) {
       const g = seedGrows(rng() < 0.5 ? plant.seed : plant.with);
@@ -277,7 +292,8 @@ export interface HarvestWhere {
 export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll, at: number, where: HarvestWhere): GameState | null {
   const materials: Partial<Record<MaterialId, number>> = {};
   if (roll.item && roll.qty > 0) materials[roll.item] = roll.qty;
-  if (roll.result) materials[roll.result] = (materials[roll.result] ?? 0) + 1;
+  const resultQty = roll.result ? (roll.resultQty ?? 1) : 0;
+  if (roll.result && resultQty > 0) materials[roll.result] = (materials[roll.result] ?? 0) + resultQty;
   if (roll.seedQty > 0) materials[plant.seed] = (materials[plant.seed] ?? 0) + roll.seedQty;
   const reason: LedgerReason = roll.result ? 'splice' : 'harvest';
   const paid = applyChange(
@@ -300,7 +316,9 @@ export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll
   let done = grantXp(where.remove({ ...paid, player }), { t: 'harvest', rank: seedRank(plant.seed) }, at);
   if (where.pop) done = where.pop(done, materials, reason);
   // (A result still lying on a floor, not picked up yet, is not a first any more.)
-  if (roll.result && state.player.seen[roll.result] === undefined && !dropLying(state, roll.result)) done = grantXp(done, { t: 'splice_first' }, at);
+  // LR1: a block splice counts as a first when neither its seed nor its block was seen (nor lies on a floor).
+  const firstOf = roll.result ? [roll.result, ...(roll.resultQty !== undefined && roll.item ? [roll.item] : [])] : [];
+  if (roll.result && firstOf.every((id) => state.player.seen[id] === undefined && !dropLying(state, id))) done = grantXp(done, { t: 'splice_first' }, at);
   return done;
 }
 

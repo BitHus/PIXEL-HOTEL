@@ -756,6 +756,15 @@ export function squareTavernDoorRect(): Rect {
   return { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: d.w * BUILD_CELL, h: BUILD_CELL };
 }
 
+/**
+ * R3-7 (cold reader round 3): where you appear coming out of YOUR TAVERN's front door: one cell clear in front of the facade's door strip
+ * (squareTavernDoorRect; its middle is squareStart.ts squareTavernDoorSpot), facing the street; never on the strip itself.
+ */
+export function squareTavernArrival(): Point {
+  const r = squareTavernDoorRect();
+  return { x: r.x + r.w / 2, y: r.y + r.h + BUILD_CELL + BUILD_CELL / 2 };
+}
+
 export function onSquareTavernDoor(p: Point): boolean {
   const r = squareTavernDoorRect();
   return p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h;

@@ -7,7 +7,8 @@ import { matLook, U } from '../kit.ts';
 import { furnitureModel } from '../models.ts'; // lazy use only (inside claw()); the import cycle is fine at load time
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
 import { fatCandle, rb, sph, tankard } from './chunky.ts';
-import { cyX, disc, dot, ex } from './chunky2.ts';
+import { cyX, disc, dot, ex, starPts } from './chunky2.ts';
+import { clawHead, PILE_COLORS } from './clawParts.ts';
 
 const WALL = -0.06;
 const gloss = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.16, metal: 0.04 });
@@ -191,68 +192,157 @@ function stairRunner(g: THREE.Group, w: number, d: number): void {
 }
 
 // ---- the claw cabinet ----
-/** S-15: the marquee says CLAW (a small canvas, lit like the glowing bar it replaces). */
+/** Claw redesign 9 Dec: the marquee face, hand-set PIXEL letters CLAW (no font needed) in candle gold on plum, a ring of painted
+ *  bulbs. Shared by the cabinet and the close-up panel. */
 let clawSign: THREE.Material | null = null;
-function clawSignMat(): THREE.Material {
+const SIGN_GLYPHS: Record<string, string[]> = {
+  C: ['.###.', '#...#', '#....', '#....', '#....', '#...#', '.###.'],
+  L: ['#....', '#....', '#....', '#....', '#....', '#....', '#####'],
+  A: ['.###.', '#...#', '#...#', '#####', '#...#', '#...#', '#...#'],
+  W: ['#...#', '#...#', '#...#', '#.#.#', '#.#.#', '##.##', '#...#'],
+};
+export function clawSignMat(): THREE.Material {
   if (clawSign) return clawSign;
   if (typeof document === 'undefined') return matLook('butter', {}); // node tests have no canvas
   const c = document.createElement('canvas');
-  c.width = 128;
-  c.height = 32;
+  c.width = 64;
+  c.height = 26;
   const g = c.getContext('2d')!;
-  g.fillStyle = '#fee761';
-  g.fillRect(0, 0, 128, 32);
-  g.fillStyle = '#181425';
-  g.font = 'bold 30px monospace';
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillText('CLAW', 64, 17);
+  g.fillStyle = '#3e2731';
+  g.fillRect(0, 0, 64, 26);
+  g.fillStyle = '#68386c';
+  g.fillRect(2, 2, 60, 22);
+  // Bulbs round the edge: gold and cream by turns.
+  for (let x = 2; x < 62; x += 5) for (const y of [0, 24]) { g.fillStyle = (x + y) % 2 ? '#fee761' : '#ead4aa'; g.fillRect(x, y, 2, 2); }
+  for (let y = 5; y < 22; y += 5) for (const x of [0, 62]) { g.fillStyle = y % 2 ? '#fee761' : '#ead4aa'; g.fillRect(x, y, 2, 2); }
+  // CLAW: 5 x 7 glyphs at 2 px a cell, an ink drop shadow, then candle gold with a lit top row.
+  const word = 'CLAW';
+  const x0 = Math.round((64 - (word.length * 10 + (word.length - 1) * 3)) / 2);
+  for (const [pass, col] of [[1, '#181425'], [0, '#feae34']] as const) {
+    [...word].forEach((ch, i) => {
+      SIGN_GLYPHS[ch]!.forEach((row, ry) => {
+        [...row].forEach((cell, rx) => {
+          if (cell !== '#') return;
+          g.fillStyle = pass === 0 && ry < 2 ? '#fee761' : col;
+          g.fillRect(x0 + i * 13 + rx * 2 + pass, 6 + ry * 2 + pass, 2, 2);
+        });
+      });
+    });
+  }
   const t = new THREE.CanvasTexture(c);
   t.magFilter = THREE.NearestFilter;
+  t.minFilter = THREE.NearestFilter;
+  t.generateMipmaps = false;
   t.colorSpace = THREE.SRGBColorSpace;
-  clawSign = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.3, roughness: 0.6 });
+  clawSign = new THREE.MeshStandardMaterial({ map: t, emissiveMap: t, emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.55, roughness: 0.6 });
   return clawSign;
 }
-/** S-15: the real prize models (shrunk) lie in the case, the same pieces the close-up panel shows. */
-const CLAW_SHOWN: readonly { id: string; x: number; z: number; rot: number }[] = [
-  { id: 'claw_plush_mouse', x: -0.42, z: 0.08, rot: 0.5 },
-  { id: 'claw_plush_frog', x: -0.02, z: -0.1, rot: -0.4 },
-  { id: 'claw_mini_mug', x: 0.36, z: 0.12, rot: 0.2 },
-  { id: 'claw_plush_cat', x: 0.62, z: -0.08, rot: -0.6 },
+/** S-15: the real prize models (shrunk) sit on top of the pile, the same pieces the close-up panel shows. */
+const CLAW_SHOWN: readonly { id: string; x: number; z: number; rot: number; y: number }[] = [
+  { id: 'claw_plush_mouse', x: -0.2, z: 0.1, rot: 0.5, y: 0.1 },
+  { id: 'claw_plush_frog', x: 0.18, z: -0.12, rot: -0.4, y: 0.14 },
+  { id: 'claw_mini_mug', x: 0.48, z: 0.14, rot: 0.2, y: 0.06 },
+  { id: 'claw_plush_cat', x: 0.66, z: -0.1, rot: -0.6, y: 0.08 },
+];
+/** Filler balls of the pile (decor): x (share of the half width), z, y, radius. A mound, higher in the middle. */
+const CLAW_FILL: readonly [number, number, number, number][] = [
+  [-0.05, -0.2, 0.06, 0.07], [0.12, 0.05, 0.07, 0.075], [0.3, -0.18, 0.08, 0.07], [0.35, 0.12, 0.05, 0.065], [0.55, -0.02, 0.06, 0.07],
+  [0.72, 0.16, 0.04, 0.06], [0.78, -0.2, 0.05, 0.065], [-0.02, 0.2, 0.04, 0.06], [0.2, 0.24, 0.03, 0.055], [0.05, -0.02, 0.1, 0.065],
+  [0.42, -0.04, 0.11, 0.06], [-0.28, -0.16, 0.04, 0.06], [0.62, -0.18, 0.1, 0.055], [0.86, 0.02, 0.03, 0.06],
 ];
 function claw(m: THREE.Group, w: number, d: number): void {
   const W = w * 0.94, D = d * 0.9;
-  rb(m, W, 1.05, D, 'crimson', 0, 0, 0, 0.08);
-  rb(m, W * 0.98, 0.08, D * 0.98, 'oak', 0, 1.05, 0, 0.04);
-  rb(m, W * 0.32, 0.4, 0.06, 'night', -W * 0.28, 0.24, D / 2 + 0.01, 0.04);
-  rb(m, W * 0.32, 0.07, 0.08, brass(), -W * 0.28, 0.68, D / 2 + 0.01, 0.03);
-  rb(m, 0.24, 0.12, 0.08, 'walnut', W * 0.28, 0.78, D / 2 + 0.01, 0.04);
-  rb(m, 0.2, 0.26, 0.1, 'walnut', W * 0.28, 0.4, D / 2 + 0.02, 0.05);
-  sph(m, 0.1, 'orange', W * 0.28, 0.72, D / 2 + 0.12);
-  disc(m, 0.07, 0.05, 'gold', W * 0.12, 0.5, D / 2 + 0.06, 10);
-  rb(m, W * 0.96, 1.1, D * 0.92, glass('sky', 0.22), 0, 1.13, 0, 0.03);
-  for (const x of [-1, 1]) for (const z of [-1, 1]) rb(m, 0.12, 1.12, 0.12, 'oak', (x * W * 0.96) / 2, 1.13, (z * D * 0.92) / 2, 0.04);
-  rb(m, W * 0.9, 0.07, D * 0.85, 'crimson', 0, 1.13, 0, 0.03);
+  const F = D / 2; // the front face
+  // ---- the body: walnut plinth, a crimson cabinet with a gold band, a jutting control deck ----
+  rb(m, W, 0.12, D, 'walnut', 0, 0, 0, 0.05);
+  rb(m, W * 0.97, 0.9, D * 0.94, gloss('crimson'), 0, 0.1, 0, 0.09);
+  rb(m, W * 0.985, 0.07, D * 0.955, brass(), 0, 0.2, 0, 0.03);
+  rb(m, W * 0.985, 0.07, D * 0.955, brass(), 0, 0.86, 0, 0.03);
+  // Front, left: the prize chute door (a dark mouth in a brass frame with a red flap that hangs half open).
+  rb(m, 0.5, 0.44, 0.06, brass(), -W * 0.27, 0.32, F - 0.01, 0.05);
+  rb(m, 0.4, 0.34, 0.06, 'ink', -W * 0.27, 0.37, F + 0.005, 0.04);
+  const flap = rb(m, 0.38, 0.16, 0.04, gloss('red'), -W * 0.27, 0.53, F + 0.06, 0.03);
+  flap.rotation.x = -0.5;
+  // Front, right: a brass coin plate with a glowing slot and a big star badge.
+  rb(m, 0.26, 0.3, 0.05, brass(), W * 0.27, 0.42, F, 0.05);
+  rb(m, 0.05, 0.16, 0.03, glow('orange', 1.6), W * 0.27, 0.49, F + 0.035, 0.015);
+  ex(m, starPts(0.11, 0.05), 0.04, gloss('butter'), W * 0.05, 0.54, F + 0.01, 0.012);
+  // The control deck: an oak ledge, a fat joystick with a red ball, a big candle button and a small green one.
+  rb(m, W * 0.97, 0.1, 0.34, 'oak', 0, 0.96, F - 0.08, 0.05);
+  rb(m, W * 0.97, 0.04, 0.06, 'tan', 0, 1.03, F + 0.04, 0.015);
+  cy(m, 0.09, 0.11, 0.04, 'ink', -W * 0.22, 1.06, F + 0.0, 12);
+  rod(m, [-W * 0.22, 1.06, F], [-W * 0.22 + 0.04, 1.24, F + 0.02], 0.022, iron('silver'), 6);
+  sph(m, 0.075, gloss('red'), -W * 0.22 + 0.045, 1.27, F + 0.025);
+  cy(m, 0.12, 0.13, 0.04, brass(), W * 0.12, 1.06, F + 0.0, 16);
+  cy(m, 0.1, 0.1, 0.05, gloss('orange'), W * 0.12, 1.09, F + 0.0, 16);
+  cy(m, 0.065, 0.07, 0.035, brass(), W * 0.32, 1.06, F + 0.0, 12);
+  cy(m, 0.05, 0.05, 0.04, gloss('lime'), W * 0.32, 1.085, F + 0.0, 12);
+  // ---- the glass case on top ----
+  const cb = 1.06; // case bottom
+  const ch = 1.06; // case height
+  const cd = D * 0.82;
+  const cz = -0.06;
+  rb(m, W * 0.94, 0.06, cd, 'oak', 0, cb, cz, 0.02);
+  // A lit back panel (plum with a soft glow) so the case reads as a lit arcade box, day and night.
+  rb(m, W * 0.88, ch * 0.92, 0.04, matLook('plum', { rough: 0.6, glow: 0.75 }), 0, cb + 0.05, cz - cd / 2 + 0.05, 0.02);
+  // A warm light strip under the front of the roof (the case glows at night).
+  rb(m, W * 0.86, 0.035, 0.05, glow('butter', 1.6), 0, cb + ch - 0.05, cz + cd / 2 - 0.06, 0.012);
+  for (let i = 0; i < 5; i++) ex(m, starPts(0.05, 0.022), 0.015, glow('butter', 1.6), -W * 0.36 + i * W * 0.18, cb + 0.75 + (i % 2) * 0.12, cz - cd / 2 + 0.075, 0.006);
+  // The pile: a crimson felt mound, bright filler balls, the real prize models on top.
+  rb(m, W * 0.88, 0.08, cd * 0.92, 'crimson', 0, cb + 0.05, cz, 0.03);
+  CLAW_FILL.forEach(([fx, fz, fy, r], i) => dot(m, r, gloss(PILE_COLORS[i % 5]!), fx * (W / 2), cb + 0.13 + fy, cz + fz * (cd / 0.75) * 0.5));
   for (const pz of CLAW_SHOWN) {
     let t;
     try { t = getFurnitureType(pz.id); } catch { t = undefined; }
     if (!t) continue;
     const prize = furnitureModel(pz.id, t.w, t.d);
-    prize.scale.setScalar(0.33 / Math.max(0.33, t.w / U, t.d / U, t.height / U));
-    prize.position.set(pz.x * (W / 1.9), 1.205, pz.z);
+    prize.scale.setScalar(0.4 / Math.max(0.33, t.w / U, t.d / U, t.height / U));
+    prize.position.set(pz.x * (W / 2), cb + 0.13 + pz.y, cz + pz.z);
     prize.rotation.y = pz.rot;
     m.add(prize);
   }
-  rb(m, W * 0.9, 0.1, 0.1, brass(), 0, 2.1, 0, 0.04);
-  rod(m, [0.1, 2.1, 0], [0.1, 1.74, 0], 0.035, iron('silver'), 6);
-  cy(m, 0.1, 0.12, 0.12, brass(), 0.1, 1.64, 0, 12);
-  for (const a of [0, 2.1, 4.2]) rod(m, [0.1 + Math.cos(a) * 0.08, 1.64, Math.sin(a) * 0.08], [0.1 + Math.cos(a) * 0.17, 1.46, Math.sin(a) * 0.17], 0.03, iron('silver'), 5);
-  rb(m, W, 0.16, D, 'oak', 0, 2.22, 0, 0.06);
-  rb(m, W * 0.72, 0.3, 0.1, 'walnut', 0, 2.38, D * 0.25, 0.05);
-  rb(m, W * 0.62, 0.18, 0.05, glow('butter', 0.6), 0, 2.44, D * 0.25 + 0.06, 0.03);
-  const face = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.58, 0.15), clawSignMat());
-  face.position.set(0, 2.44 + 0.09, D * 0.25 + 0.092);
+  // The chute well (front left inside): a clear wall and a brass rim.
+  cy(m, 0.14, 0.14, 0.02, 'ink', -W * 0.34, cb + 0.13, cz + cd * 0.18, 14);
+  cy(m, 0.15, 0.15, 0.17, glass('cyan', 0.22), -W * 0.34, cb + 0.06, cz + cd * 0.18, 14);
+  cy(m, 0.155, 0.155, 0.025, gloss('red'), -W * 0.34, cb + 0.23, cz + cd * 0.18, 14);
+  // Glass: one pane box, four rounded oak posts with brass ball tops, two glints on the front pane.
+  rb(m, W * 0.93, ch, cd * 0.97, glass('sky', 0.16), 0, cb + 0.005, cz, 0.02);
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    rb(m, 0.11, ch + 0.04, 0.11, 'oak', (x * W * 0.94) / 2, cb, cz + (z * cd) / 2, 0.04);
+  }
+  const shine = matLook('white', { rough: 0.1, opacity: 0.4, glow: 0.4 });
+  for (const [gx, gw, gh] of [[-0.45, 0.05, 0.5], [-0.33, 0.025, 0.32], [0.5, 0.04, 0.36]] as const) {
+    const s = bx(m, gw, gh, 0.005, shine, gx * W, cb + 0.38, cz + cd / 2 + 0.01, 0);
+    s.rotation.z = -0.6;
+  }
+  // ---- the gantry and the claw ----
+  for (const x of [-1, 1]) rb(m, 0.06, 0.06, cd * 0.86, brass(), (x * W * 0.84) / 2, cb + ch - 0.1, cz + 0.02, 0.02);
+  const hx = -0.1;
+  const hz = cz + 0.1;
+  rb(m, W * 0.86, 0.05, 0.07, brass(), 0, cb + ch - 0.12, hz, 0.02);
+  rb(m, 0.14, 0.1, 0.12, gloss('red'), hx, cb + ch - 0.16, hz, 0.03);
+  rod(m, [hx, cb + ch - 0.16, hz], [hx, cb + 0.72, hz], 0.014, iron('steel'), 5);
+  const head = clawHead();
+  head.setOpen(0.75);
+  head.group.position.set(hx, cb + 0.66, hz);
+  head.group.scale.setScalar(1.45);
+  m.add(head.group);
+  // The right side: a big gold star badge.
+  const side = ex(m, starPts(0.16, 0.07), 0.04, gloss('butter'), W * 0.485 + 0.005, 0.52, 0, 0.012);
+  side.rotation.y = Math.PI / 2;
+  // ---- the crown: a walnut roof, the CLAW marquee board ringed with lit bulbs, a gold star crest ----
+  rb(m, W, 0.14, D * 0.9, 'oak', 0, cb + ch, cz + 0.02, 0.05);
+  rb(m, W * 0.96, 0.04, D * 0.86, brass(), 0, cb + ch + 0.14, cz + 0.02, 0.02);
+  const mz = F * 0.35;
+  rb(m, W * 0.78, 0.44, 0.1, 'walnut', 0, cb + ch + 0.12, mz, 0.08);
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.66, W * 0.66 * (26 / 64)), clawSignMat());
+  face.position.set(0, cb + ch + 0.34, mz + 0.052);
   m.add(face);
+  for (let i = 0; i < 9; i++) {
+    const x = (-0.5 + i / 8) * W * 0.72;
+    dot(m, 0.03, glow(i % 2 ? 'butter' : 'orange', 1.6), x, cb + ch + 0.56, mz + 0.03);
+  }
+  ex(m, starPts(0.1, 0.045), 0.05, brass(), 0, cb + ch + 0.7, mz, 0.015);
 }
 
 // ---- SH13 feast table + bench ----

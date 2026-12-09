@@ -14,7 +14,7 @@ import { iron } from '../models/common.ts';
 import { dropFlames } from '../kit.ts';
 import { shapeOf, type Ramp } from './iconCharms3d.ts';
 import { HUD_BAKE, HUD_CANDIDATES, HUD_SHAPES } from './hudCharms3d.ts';
-import { PACK_BAKE, PACK_SHAPES } from './packCharms3d.ts';
+import { PACK_BAKE, PACK_EXTRAS, PACK_SHAPES } from './packCharms3d.ts';
 import { HUB_BAKE, HUB_SHAPES } from './hubCharms3d.ts';
 import { cropProduce } from '../blocks/cropModels3d.ts';
 import { seedSack } from './seedSackCharm3d.ts';
@@ -121,6 +121,9 @@ function build(item: BakeItem): THREE.Group {
     if (p.s) mesh.scale.set(...p.s);
     inner.add(mesh);
   }
+  // 9 Dec: a cover with real models on top of its parts (the Block Seeds pack's pips)
+  const extra = PACK_EXTRAS[item.shape];
+  if (extra) inner.add(extra(shape.turn ?? 0));
   const g = new THREE.Group();
   if (shape.pose === 'face') {
     const isTool = ['pickaxe', 'axe', 'shovel', 'sword', 'hammer', 'rod', 'rodcharm'].includes(item.shape);

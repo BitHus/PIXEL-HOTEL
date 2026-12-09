@@ -392,7 +392,7 @@ describe('S2 visited rooms are live spaces room:<public name key>', () => {
     await a.c.next('space_state');
     const others: Client[] = [];
     for (let i = 0; i < LIVE_ROOM_MAX; i++) {
-      const v = await player(`V${String.fromCharCode(97 + i)}x`);
+      const v = await player(`V${'abcdefghjkmnpqrstuwxyz'[i]}x`); // no i / l pair: those public names look alike (AU-2)
       const s = await signedIn(v.token);
       others.push(s.c);
       join(s.c, 'room:ann pub');

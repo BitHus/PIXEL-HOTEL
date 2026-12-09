@@ -26,8 +26,10 @@ import { setupSquare3d, type Square3d } from '../square/square3d.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
-import { SQUARE_GO_EVENT } from '../square/squareFlag.ts';
+import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
 import { setupCarnival3d, type Carnival3d } from '../carnival/carnival3d.ts';
+import { setupCastle3d, type Castle3d } from '../castle/castle3d.ts';
+import { hallOn } from '../castle/hallFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { lakeName, parkOn } from '../square/parkFlag.ts';
 import { stageOpen } from './stageStore.ts';
@@ -124,26 +126,29 @@ export function setupPlaces3d(h: Places3dHooks) {
   let square: Square3d | null = null;
   /** L2c THE CARNIVAL GROUNDS (carnival/carnival3d.ts): set up below when its flag and the square are on. */
   let carnival: Carnival3d | null = null;
+  /** SQ10 THE CASTLE GREAT HALL (castle/castle3d.ts): set up below when its flag and the square are on. */
+  let castle: Castle3d | null = null;
   /** ONLINE S2: a visited room (online/visit3d.ts) while one is shown; set by attachVisit. */
   let visit: VisitPlace3d | null = null;
   const current = (): Place3d =>
-    visit?.inside ? visit.place : carnival?.inGrounds ? carnival.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
+    visit?.inside ? visit.place : carnival?.inGrounds ? carnival.place : castle?.inHall ? castle.place : square?.inSquare ? square.place : hotel && isPublicRoomId(view.room.id) ? hotel.place : placeOf(view.room.kind);
 
   // POLISH 7 DEC P1: every place switch fades through dusk and names the place on a ribbon (core/placeBeat3d.ts).
   const beat = h.beat ?? createPlaceBeat(h.ui);
   /** The place the view shows now (after a switch): its ribbon words. */
   const keyNow = (): PlaceKey =>
-    visit?.inside ? 'visit' : carnival?.inGrounds ? 'carnival' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
+    visit?.inside ? 'visit' : carnival?.inGrounds ? 'carnival' : castle?.inHall ? 'castle' : square?.inSquare ? 'square' : hotel && isPublicRoomId(view.room.id) ? 'grand' : view.room.kind;
   const titleNow = (): string => (keyNow() === 'lakeside' ? lakeName() : placeTitle(keyNow()));
 
   /** A data place (no saved room under it) is in now: the castle square, the carnival grounds, a Grand Hotel public room, a visit. */
-  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (carnival?.inGrounds ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
+  const dataPlaceIn = (): boolean => (visit?.inside ?? false) || (carnival?.inGrounds ?? false) || (castle?.inHall ?? false) || (square?.inSquare ?? false) || (hotel?.inHotel ?? false);
   /** Out of every data place: their props go, their guards end and the api is the real one again. */
   function exitDataPlaces(): void {
     visit?.exit();
     hotel?.exit();
     square?.exit();
     carnival?.exit();
+    castle?.exit();
   }
 
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
@@ -291,14 +296,15 @@ export function setupPlaces3d(h: Places3dHooks) {
     void hotel?.enterLobby();
   };
   /** Onto the castle square by its south arch (leaves the realm first). */
-  const goSquare = (): void => {
+  const goSquareFrom = (from: 'arch' | 'tavern'): void => {
     panels.close();
     const there = away();
-    if (there) return leaveThen(there, () => square?.enter());
-    void square?.enter();
+    if (there) return leaveThen(there, () => square?.enter(from));
+    void square?.enter(from);
   };
-  // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare).
-  if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, () => goSquare());
+  const goSquare = (): void => goSquareFrom('arch');
+  // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare); R3-7: the tavern front door arrives at the facade.
+  if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => goSquareFrom(squareGoFrom(e)));
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     park: parkOn(),
@@ -374,9 +380,21 @@ export function setupPlaces3d(h: Places3dHooks) {
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
       // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
       ...(h.carnival ? { goCarnival: () => void enterCarnival() } : {}),
+      // SQ10: the castle gate walks into the great hall once its staged step is open (portcullis down before).
+      ...(hallOn() ? { castleOpen: () => stageOpen('castle'), goCastle: () => void enterCastle() } : {}),
       // L2e TOWN PARK: the west road walks into the park (the lakeside room) once the lake is discovered (staged step 'lake').
       ...(parkOn() ? { park: () => stageOpen('lake'), goPark: () => void enterPark() } : {}),
     });
+    if (hallOn()) {
+      castle = setupCastle3d({
+        api, panels, toast, view, me, seats,
+        show: showData,
+        goSquare: () => void square?.enter('castle'),
+        hudForPublic: h.square.hudForSquare,
+        openBoard: () => void square?.openBoard(),
+        openErrand: () => void square?.openErrand(),
+      });
+    }
     if (h.carnival) {
       const hud = h.square.hudForSquare;
       carnival = setupCarnival3d({
@@ -400,6 +418,13 @@ export function setupPlaces3d(h: Places3dHooks) {
   function leavePark(): void {
     if (busy || !square) return;
     void square.enter('park');
+  }
+  /** SQ10: from the square's castle gate into the great hall (the square's props go first: showData only swaps the room view). */
+  async function enterCastle(): Promise<void> {
+    if (!castle || busy) return;
+    const wasSquare = square?.inSquare ?? false;
+    if (wasSquare) square?.exit();
+    if (!(await castle.enter()) && wasSquare) void square?.enter('castle');
   }
   /** L2c: from the town onto the carnival grounds. The square's props go first (showData only swaps the room view). */
   async function enterCarnival(): Promise<void> {
@@ -460,6 +485,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** L2c: the carnival grounds (null while the carnival is off); e2e uses it. */
     carnival: (): Carnival3d | null => carnival,
     enterCarnival,
+    /** SQ10: the great hall (null while the hall or the square is off); e2e uses it. */
+    castle: (): Castle3d | null => castle,
+    enterCastle,
     /** L2e TOWN PARK (null while the park or the square is off): the park's gate back to the square; e2e walks the road with enterPark. */
     leavePark: (): (() => void) | null => (parkOn() && h.square ? leavePark : null),
     enterPark,

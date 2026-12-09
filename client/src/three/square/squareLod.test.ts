@@ -1,58 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import * as THREE from 'three';
-import { capGoods, FAR_CELLS, FAR_GOODS_CAP, FAR_HYST, farNext, groundDist, shadowReach } from './squareLod.ts';
+import { readdirSync, readFileSync } from 'node:fs';
+import { shadowReach } from './squareLod.ts';
 import { BoxCull, boxOf } from './squareCull.ts';
 import { frustumOf, windowCamera } from './squareQuadrants.ts';
-
-describe('SQ3 near / far switch', () => {
-  it('goes far past FAR_CELLS and only comes back inside the band', () => {
-    expect(farNext(false, FAR_CELLS - 0.01)).toBe(false);
-    expect(farNext(false, FAR_CELLS + 0.01)).toBe(true);
-    // In the band it keeps what it was: no popping at the edge.
-    expect(farNext(true, FAR_CELLS - FAR_HYST / 2)).toBe(true);
-    expect(farNext(false, FAR_CELLS - FAR_HYST / 2)).toBe(false);
-    expect(farNext(true, FAR_CELLS - FAR_HYST - 0.01)).toBe(false);
-    expect(farNext(false, Number.NaN)).toBe(true);
-  });
-
-  it('a doll wobbling on the edge switches at most once', () => {
-    fc.assert(
-      fc.property(fc.array(fc.double({ min: -FAR_HYST * 0.45, max: FAR_HYST * 0.45, noNaN: true }), { minLength: 2, maxLength: 60 }), (wobble) => {
-        let far = false;
-        let flips = 0;
-        for (const w of wobble) {
-          const next = farNext(far, FAR_CELLS - FAR_HYST / 2 + w);
-          if (next !== far) flips++;
-          far = next;
-        }
-        return flips <= 1;
-      }),
-    );
-  });
-
-  it('measures on the ground', () => {
-    expect(groundDist({ x: 0, z: 0 }, { x: 3, z: 4 })).toBe(5);
-  });
-});
-
-describe('SQ3 far goods cap', () => {
-  it('keeps the biggest, in their first order, ties by order', () => {
-    expect(capGoods([5, 1, 9, 3], 2)).toEqual([0, 2]);
-    expect(capGoods([1, 1, 1, 1], 2)).toEqual([0, 1]);
-    expect(capGoods([2, 3], 6)).toEqual([0, 1]);
-    expect(capGoods([1, Number.NaN, 4], 1)).toEqual([2]);
-  });
-
-  it('never keeps more than the cap, and every index is real and unique', () => {
-    fc.assert(
-      fc.property(fc.array(fc.double({ min: 0, max: 10, noNaN: true }), { maxLength: 40 }), (sizes) => {
-        const kept = capGoods(sizes);
-        return kept.length === Math.min(sizes.length, FAR_GOODS_CAP) && new Set(kept).size === kept.length && kept.every((i, k) => i >= 0 && i < sizes.length && (k === 0 || i > kept[k - 1]!));
-      }),
-    );
-  });
-});
 
 describe('SQ3 tight box cull', () => {
   it('a caster box grows toward its shadow (+x, -z) by its height', () => {
@@ -97,5 +49,23 @@ describe('SQ3 tight box cull', () => {
       }),
       { numRuns: 200 },
     );
+  });
+});
+
+describe('BOX NPCS 9 DEC: no box people', () => {
+  it('no square or people code swaps a doll for a box figure or hides goods by distance', () => {
+    for (const dir of ['../square', '../people', '../outdoors', '../online']) {
+      const url = new URL(`${dir}/`, import.meta.url);
+      let names: string[] = [];
+      try {
+        names = readdirSync(url).filter((n) => n.endsWith('.ts') && !n.endsWith('.test.ts'));
+      } catch {
+        continue;
+      }
+      for (const n of names) {
+        const src = readFileSync(new URL(n, url), 'utf8');
+        expect(/farFigure|DollLod|capGoods/.test(src), `${dir}/${n}`).toBe(false);
+      }
+    }
   });
 });

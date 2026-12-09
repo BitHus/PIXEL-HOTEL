@@ -39,6 +39,13 @@ export interface BlockType {
   soilHost?: boolean;
   /** True = only splicing makes this block's seed (not in the packs, step SG1). */
   spliceOnly?: boolean;
+  /**
+   * LR1 LEGENDARY ROAD: true = this block's seed comes ONLY from its hand-made recipe (splice.json); the general splice rule never hands it
+   * out (spliceRule.ts poolOf), so no hashed pair moves and no other pair makes a core or a legendary.
+   */
+  specialOnly?: boolean;
+  /** LR1: true = the Random Blocks Pack may roll this block although it is spliceOnly (the two legendary blocks, at the pack's legendary weight). */
+  inPack?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;
   /** W-B8: a basic terrain block's own grow time, ms (BASIC_GROW_MS_MIN..MAX, config/farm.ts); absent = SEED_GROW_MS by rank. */

@@ -3,6 +3,7 @@
 // (ui/houseRulesGate.ts), then cloudApi.claimPublicName. The server decides (3-16 letters, digits, spaces; chat filter; unique; once);
 // the local check only gives a quicker, clearer text. Lantern Dark sheet (account-sheet classes, ui/accountSheets.css).
 import '../../ui/accountSheets.css';
+import { newPublicNameProblem } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { HouseRulesGate } from '../../ui/houseRulesGate.ts';
@@ -12,11 +13,13 @@ export const PUBLIC_NAME_MIN_LEN = 3;
 export const PUBLIC_NAME_MAX_LEN = 16;
 
 /** The typed name in its stored form, or a reason it can never pass (before asking the server). */
-export function checkPublicName(text: string): { ok: true; name: string } | { ok: false; why: 'short' | 'long' | 'chars' } {
+export function checkPublicName(text: string): { ok: true; name: string } | { ok: false; why: 'short' | 'long' | 'chars' | 'reserved' } {
   const s = text.trim().replace(/\s+/g, ' ');
   if (s.length < PUBLIC_NAME_MIN_LEN) return { ok: false, why: 'short' };
   if (s.length > PUBLIC_NAME_MAX_LEN) return { ok: false, why: 'long' };
-  if (!/^[\p{L}\p{N} ]+$/u.test(s)) return { ok: false, why: 'chars' };
+  // AU-1 / AU-2: plain A-Z, digits, spaces; never a staff or game-character name (shared newPublicNameProblem, the server's rule).
+  const problem = newPublicNameProblem(s);
+  if (problem) return { ok: false, why: problem };
   return { ok: true, name: s };
 }
 
@@ -28,7 +31,9 @@ export function publicNameErrorText(error: string): string {
     case 'long':
       return `At most ${PUBLIC_NAME_MAX_LEN} letters, digits or spaces`;
     case 'chars':
-      return 'Only letters, digits and spaces';
+      return 'Only letters A to Z, digits and spaces';
+    case 'reserved':
+      return 'That name belongs to the game or its staff. Try another one';
     case 'public_name_taken':
       return 'That name is taken. Try another one';
     case 'bad_public_name':
@@ -141,7 +146,7 @@ export function createPublicNameCard(d: PublicNameCardDeps): PublicNameCard {
     form.append(field, msg, buttons);
     box.append(
       el('h2', 'panel-title plate', 'Your public name'),
-      el('p', 'panel-note', 'Other players see this name over your head and use it to visit your room. 3 to 16 letters, digits or spaces.'),
+      el('p', 'panel-note', 'Other players see this name over your head and use it to visit your room. 3 to 16 letters (A to Z), digits or spaces.'),
       el('p', 'panel-note', 'Never use your real name. You choose it once: it cannot be changed later.'),
       form,
     );

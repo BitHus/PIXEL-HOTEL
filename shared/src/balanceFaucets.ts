@@ -31,7 +31,7 @@ import { carnivalTickets, carnivalTokens, carnivalWinScore, drawCarnivalPrize, f
 import { CARNIVAL_BOOTHS } from './carnivalGrounds.ts';
 import { carnivalOdds } from './carnivalPrizes.ts';
 import { QUEST_DATA } from './questBoard.ts';
-import { CHEER_RING, PARTY_REST_MS, SHOP_TICK_MS } from './config.ts';
+import { CHEER_RING, ERRAND_TICKET_HANDINS_MAX, PARTY_REST_MS, SHOP_TICK_MS } from './config.ts';
 import { noteCheer } from './houseCheer.ts';
 import { liveCrumbs, wipeCrumbs } from './tableTidy.ts';
 import { renameSignature } from './signature.ts';
@@ -562,12 +562,12 @@ export function carnivalInflow(carnival: boolean): { commissionMaxDay: number; c
 }
 
 /** The most carnival tickets one day can bring in, by source, from the caps of the systems that give them (flag forced ON). Errands are
- * one-time (each once per save), so they are listed apart and are not part of the daily number (like the one-time achievements). */
+ * one-time (each once per save; TK2: only the first ERRAND_TICKET_HANDINS_MAX add tickets), so they are listed apart and are not part of the daily number (like the one-time achievements). */
 export function carnivalTicketsPerDayMax(): { quests: number; commissions: number; perDay: number; errandsEver: number } {
   // The most quest rewards one day can hold: the dailies plus the largest event's quests (achievements are one-time, not a daily supply).
   const quests = (QUEST_DATA.dailyCount + Math.max(0, ...QUEST_DATA.events.map((e) => e.quests.length))) * carnivalTicketsForQuest(true);
   const commissions = COMMISSION_HANDINS_PER_DAY * carnivalTicketsForCommission(true);
-  return { quests, commissions, perDay: quests + commissions, errandsEver: ERRANDS.length * carnivalTicketsForErrand(true) };
+  return { quests, commissions, perDay: quests + commissions, errandsEver: Math.min(ERRANDS.length, ERRAND_TICKET_HANDINS_MAX) * carnivalTicketsForErrand(true) };
 }
 
 export const CARNIVAL_GATE_TICKETS = 2000;
