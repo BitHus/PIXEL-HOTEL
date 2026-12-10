@@ -44,15 +44,22 @@ export function hotbarBare(inv: Pick<Inventory, 'hotbar' | 'materials' | 'furnit
  * selected slot (`selected`, when it holds an item), else the LAST slot (slot 1 stays). `evict` = the stack that goes back to the bag.
  */
 export interface HotbarPut {
+  /** The item sits in a hidden slot: move it from here. */
+  from?: number;
   slot: number;
   move: boolean;
   evict: string | null;
 }
 
-export function hotbarPutSlot(hotbar: readonly (string | null)[], id: string, selected: number | null, reserve = 0): HotbarPut | null {
+export function hotbarPutSlot(hotbar: readonly (string | null)[], id: string, selected: number | null, reserve = 0, visible = hotbar.length): HotbarPut | null {
   if (hotbar.length === 0) return null;
   const at = hotbar.indexOf(id);
-  if (at >= 0) return { slot: at, move: false, evict: null };
+  if (at >= 0 && at < visible) return { slot: at, move: false, evict: null };
+  // A narrow phone hides the last slot: put things only where the player can see them (tester B1, 10 Dec).
+  if (visible < hotbar.length) {
+    const seen = hotbarPutSlot(hotbar.slice(0, visible), id, selected, reserve);
+    return seen && at >= 0 ? { ...seen, from: at } : seen;
+  }
   const free = hotbar.flatMap((x, i) => (x === null ? [i] : []));
   if (free.length > Math.max(0, reserve)) return { slot: free[0]!, move: true, evict: null };
   const filled = (i: number | null): i is number => i !== null && i >= 0 && i < hotbar.length && hotbar[i] !== null;

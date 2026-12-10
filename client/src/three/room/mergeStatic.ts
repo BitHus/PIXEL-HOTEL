@@ -13,7 +13,19 @@ export interface MergeOptions {
   lite?: boolean;
   /** TOWN 10 DEC: the palette batch alone (plain lit colours share one vertex-colour material), without the lite rounding or shadow proxy. */
   palette?: boolean;
+  /**
+   * HOTEL 10 DEC: split the batch into square tiles of this many units (by each source mesh's centre), so the camera's frustum culls
+   * the off-screen part of a big room (a phone sees about a third of the lobby). Only a batch of CHUNK_MIN_TRIS or more is split
+   * (the palette batches: the bulk of the triangles), so small materials cost no extra draw calls. Same picture; the shadow proxy stays one mesh.
+   */
+  chunk?: number;
 }
+
+/** HOTEL 10 DEC: the tile size of a chunked room batch (units). */
+// OFF (0): measured 10 Dec, the extra draw calls broke the tavern budget test and the lobby triangles did not drop enough; kept for a later try.
+export const ROOM_CHUNK = 0;
+/** A merged batch smaller than this many triangles stays one mesh even when chunked. */
+export const CHUNK_MIN_TRIS = 4000;
 
 /** The meshes under root that may be merged. */
 export function staticMeshes(root: THREE.Object3D): THREE.Mesh[] {
@@ -164,39 +176,59 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
   const lite = opts.lite === true;
   into.updateMatrixWorld(true);
   const inv = into.matrixWorld.clone().invert();
-  const groups = new Map<string, { mat: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[] }>();
+  const groups = new Map<string, { mat: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[]; tiles: string[] }>();
   const proxies = new Map<THREE.Side, THREE.BufferGeometry[]>();
   const m = new THREE.Matrix4();
   for (const o of meshes) {
     const src = o.geometry as THREE.BufferGeometry;
     const mat = o.material as THREE.Material;
     m.multiplyMatrices(inv, o.matrixWorld);
-    const geo = placed(lite ? liteLook(src) : src, m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
+    // HOTEL 10 DEC: a baked model carries its one-segment look as geometry.userData.lite (models/common.ts bake).
+    const liteSrc = (src.userData.lite as THREE.BufferGeometry | undefined) ?? liteLook(src);
+    const geo = placed(lite ? liteSrc : src, m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
     // Lite: the shadow goes to the proxy, so casting and non-casting parts of one material share a batch.
     const cast = o.castShadow && !(lite && !(mat as THREE.MeshStandardMaterial).transparent);
     if (lite && o.castShadow && !(mat as THREE.MeshStandardMaterial).transparent) {
       let list = proxies.get(mat.side);
       if (!list) proxies.set(mat.side, (list = []));
-      list.push(placed(shadowShape(src), m, false));
+      list.push(placed(shadowShape(liteSrc), m, false));
     }
     const finish = lite || opts.palette === true ? paletteFinish(mat) : null;
     if (finish) paint(geo, (mat as THREE.MeshStandardMaterial).color);
     const drawn = finish ? paletteMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;
+    let tile = '';
+    if (opts.chunk) {
+      if (!src.boundingSphere) src.computeBoundingSphere();
+      const c = src.boundingSphere!.center.clone().applyMatrix4(m);
+      tile = `:${Math.floor(c.x / opts.chunk)},${Math.floor(c.z / opts.chunk)}`;
+    }
     const key = `${drawn.uuid}:${cast}:${o.receiveShadow}`;
     let g = groups.get(key);
-    if (!g) groups.set(key, (g = { mat: drawn, cast, receive: o.receiveShadow, geos: [] }));
+    if (!g) groups.set(key, (g = { mat: drawn, cast, receive: o.receiveShadow, geos: [], tiles: [] }));
     g.geos.push(geo);
+    g.tiles.push(tile);
   }
   const out: THREE.Mesh[] = [];
   for (const g of groups.values()) {
-    const merged = mergeGeometries(g.geos, false);
+    // Only a big batch is split into tiles (a small one would cost draw calls and save little).
+    const tris = g.geos.reduce((n, x) => n + (x.attributes.position as THREE.BufferAttribute).count / 3, 0);
+    const parts = new Map<string, THREE.BufferGeometry[]>();
+    g.geos.forEach((x, i) => {
+      const t = tris >= CHUNK_MIN_TRIS ? g.tiles[i]! : '';
+      let list = parts.get(t);
+      if (!list) parts.set(t, (list = []));
+      list.push(x);
+    });
+    for (const geos of parts.values()) {
+      const merged = mergeGeometries(geos, false);
+      if (!merged) continue;
+      const mesh = new THREE.Mesh(merged, g.mat);
+      mesh.castShadow = g.cast && !(g.mat as THREE.MeshStandardMaterial).transparent;
+      mesh.receiveShadow = g.receive;
+      into.add(mesh);
+      out.push(mesh);
+    }
     for (const x of g.geos) x.dispose();
-    if (!merged) continue;
-    const mesh = new THREE.Mesh(merged, g.mat);
-    mesh.castShadow = g.cast && !(g.mat as THREE.MeshStandardMaterial).transparent;
-    mesh.receiveShadow = g.receive;
-    into.add(mesh);
-    out.push(mesh);
   }
   for (const [side, geos] of proxies) {
     const merged = mergeGeometries(geos, false);

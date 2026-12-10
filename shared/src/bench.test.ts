@@ -65,7 +65,7 @@ describe('GP3-3 near-miss words', () => {
   });
   it('nothing comes of it', () => {
     expect(read({})).toMatchObject({ hint: 'none', near: null });
-    expect(read({ copper_ore: 3 })).toMatchObject({ hint: 'none', near: null });
+    expect(read({ pine_bough: 3 })).toMatchObject({ hint: 'none', near: null }); // MI-5: ore is a workshop input now; pine_bough is in no recipe
   });
   it('the words never name a recipe or a material', () => {
     fc.assert(
@@ -93,7 +93,7 @@ describe('SH7 + GP3-3 records', () => {
     const p = { ...player(), benchFound: ['bone_chair'] };
     const q = recordBench(p, read({ bone: 5, wood: 2 }));
     expect(q.benchMisses?.bone_chair).toBeUndefined();
-    expect(recordBench(p, read({ copper_ore: 3 }))).toBe(p);
+    expect(recordBench(p, read({ pine_bough: 3 }))).toBe(p);
   });
 
   it(`the silhouette shows after ${BENCH_SILHOUETTE_TRIES} misses toward one recipe, never after a find`, () => {

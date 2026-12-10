@@ -7,7 +7,11 @@ import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { FOOD_TYPES, type FoodType } from './materials.ts';
-import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES } from './moreItems.ts';
+import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES, MI4_FLOORS, MI4_WALLS, MINER_LODGE_PIECES } from './moreItems.ts';
+import { getMaterialType } from './materials.ts';
+import { ROOM_THEMES } from './roomThemes.ts';
+import { isStyleUnlocked } from './economy.ts';
+import { STYLE_TYPES, findStyle } from './styles.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { stallOfItem } from './square.ts';
 import { seedGrows } from './seeds.ts';
@@ -140,5 +144,80 @@ describe('MI collections grow, rewards do not (plan rule 8, CODER CHECK)', () =>
     expect(trophyState(later, set)).toBe('taken');
     expect(claimTrophy(later, 'dishes', 8000)).toBeNull();
     expect(later.items.filter((i) => i.typeId === 'trophy_dishes')).toHaveLength(1);
+  });
+});
+
+describe("MI-5 Miner's Lodge (ore, bars and coal get a second sink)", () => {
+  it('12 workshop pieces, appeal = the median of their rank, worth no more than their inputs, every recipe eats mine goods', () => {
+    expect(MINER_LODGE_PIECES).toHaveLength(12);
+    const mine = new Set(['copper_ore', 'iron_ore', 'mithril_ore', 'coal', 'copper_bar', 'iron_bar', 'mithril_bar', 'crystal', 'copper_plate']);
+    for (const id of MINER_LODGE_PIECES) {
+      const t = getFurnitureType(id);
+      expect(t.appeal, id).toBe(APPEAL[t.rank]);
+      expect(t.inCatalog, id).toBe(false);
+      expect(t.theme, id).toBe('mine');
+      expect(stallOfItem('furniture', id), id).toBeNull();
+      const rs = RECIPES.filter((r) => r.makes === id);
+      expect(rs, id).toHaveLength(1);
+      expect(rs[0]!.station, id).toBe('carpentry');
+      expect(rs[0]!.makesKind, id).toBe('furniture');
+      const cost = Object.entries(rs[0]!.inputs).reduce((a, [m, n]) => a + getMaterialType(m as MaterialId).baseValue * (n ?? 0), 0);
+      expect(t.baseValue, id).toBeLessThanOrEqual(cost);
+      if (!['pit_prop_shelf', 'split_geode'].includes(id)) expect(Object.keys(rs[0]!.inputs).some((m) => mine.has(m)), id).toBe(true);
+    }
+    expect(MINER_LODGE_PIECES.filter((id) => getFurnitureType(id).rank === 'ultra_rare')).toEqual(['ore_sampler', 'mithril_lantern']);
+    expect(getFurnitureType('canary_cage')).toMatchObject({ use: 'music', tune: 'canary_chirp' });
+    expect(getFurnitureType('pot_belly_stove').use).toBe('fire');
+    expect(getFurnitureType('minecart_bench').seats).toHaveLength(2);
+  });
+
+  it('crafting the ore sampler only eats materials (no gems, no gold) and gives one piece', () => {
+    const s = fresh();
+    const inputs = getRecipe('ore_sampler').inputs;
+    const rich: GameState = { ...s, player: { ...s.player, materials: { ...s.player.materials, ...inputs } } };
+    const next = craft(getRecipe('ore_sampler'), rich, 3000)!;
+    expect(next.player.wallet).toEqual(rich.player.wallet);
+    expect(next.items.filter((i) => i.typeId === 'ore_sampler')).toHaveLength(1);
+    for (const m of Object.keys(inputs)) expect(next.player.materials[m as MaterialId] ?? 0, m).toBe(s.player.materials[m as MaterialId] ?? 0);
+  });
+
+  it("room theme Miner's Lodge names only lodge pieces", () => {
+    const card = ROOM_THEMES.find((t) => t.id === 'miners_lodge')!;
+    expect(card).toMatchObject({ name: "Miner's Lodge", badge: 'Deep Digger' });
+    for (const n of card.needs) for (const id of n.anyOf) expect(MINER_LODGE_PIECES, id).toContain(id);
+  });
+});
+
+describe('MI-4 Floors and Walls', () => {
+  it('6 floors + 6 walls, appeal like every style today, commons at Chip & Chisel, the rest from one style recipe each', () => {
+    const ids = [...MI4_FLOORS.map((id) => ['floor', id] as const), ...MI4_WALLS.map((id) => ['wall', id] as const)];
+    expect(ids).toHaveLength(12);
+    const sold = ['basket_oak', 'checker_tiles', 'plank_batten', 'fieldstone'];
+    for (const [kind, id] of ids) {
+      const s = findStyle(kind, id)!;
+      expect(s, id).toBeDefined();
+      expect(s.appeal, id).toBe(4);
+      expect(STYLE_TYPES.filter((x) => x.kind === kind && x.id === id), id).toHaveLength(1);
+      const rs = RECIPES.filter((r) => r.makes === id && r.makesKind === kind);
+      if (sold.includes(id)) {
+        expect(s.inCatalog, id).toBe(true);
+        expect(stallOfItem('styles', `${kind}:${id}`), id).toBe('chip_chisel');
+        expect(rs, id).toHaveLength(0);
+      } else {
+        expect(s.inCatalog, id).toBe(false);
+        expect(rs, id).toHaveLength(1);
+        expect(rs[0]!.station ?? 'crafting', id).toBe('crafting');
+      }
+    }
+  });
+
+  it('a style recipe unlocks once and only eats materials', () => {
+    const s = fresh();
+    const r = getRecipe('night_sky_plaster');
+    const rich: GameState = { ...s, player: { ...s.player, materials: { ...s.player.materials, crystal: 4, blue_dye: 4, black_dye: 2 } } };
+    const next = craft(r, rich, 4000)!;
+    expect(isStyleUnlocked(next, 'wall', 'night_sky_plaster')).toBe(true);
+    expect(next.player.wallet).toEqual(rich.player.wallet);
+    expect(craft(r, next, 4001)).toBeNull();
   });
 });

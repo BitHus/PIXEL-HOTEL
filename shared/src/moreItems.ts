@@ -9,6 +9,16 @@ export const BEDCHAMBER_PIECES: readonly string[] = [
   'rocking_chair', 'folding_screen', 'warming_pan', 'box_bed', 'starcanopy_bed',
 ];
 
+/** MI-5 MINER'S LODGE: the 12 workshop pieces (shared/data/furniture/minerLodge.json + recipesMinerLodge.json, theme 'mine'). */
+export const MINER_LODGE_PIECES: readonly string[] = [
+  'minecart_bench', 'pit_prop_shelf', 'pick_rack', 'coal_scuttle',
+  'ore_cart', 'pot_belly_stove', 'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
+];
+
+/** MI-4 FLOORS AND WALLS: 6 floors + 6 walls (styles.json); the catalog ones sell at Chip & Chisel, the rest are style recipes. */
+export const MI4_FLOORS: readonly string[] = ['basket_oak', 'checker_tiles', 'rush_matting', 'slate_flags', 'blue_glaze_tiles', 'garden_pavers'];
+export const MI4_WALLS: readonly string[] = ['plank_batten', 'fieldstone', 'green_wainscot', 'ivy_brick', 'copper_panels', 'night_sky_plaster'];
+
 /** MI-2: the 10 fish dishes. */
 export const FISH_KITCHEN_DISHES: readonly string[] = [
   'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot',

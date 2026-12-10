@@ -3,7 +3,7 @@
 // so they are drawn with the model and follow it; this only sets their local transform each frame. Look only: no rule, no state, nothing
 // is given or taken. A piece switched off (item.on false) rests its offStill parts; reduced motion or the low quality tier = all still.
 import * as THREE from 'three';
-import { isRareFindPiece, type FurnitureItem } from '@pixel-hotel/shared';
+import { isRareFindPiece, MINER_LODGE_PIECES, type FurnitureItem } from '@pixel-hotel/shared';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { reducedMotion } from '../kit.ts';
 import type { LiveRecipe } from '../models/rareFinds.ts';
@@ -79,7 +79,7 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
   const update = (now: number): void => {
     if (h.view.items !== seen) {
       seen = h.view.items;
-      mine = seen.filter((i) => isRareFindPiece(i.typeId));
+      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId)); // MI-5: the lodge's live parts too
     }
     if (mine.length === 0) return;
     const allStill = reducedMotion() || activeQuality()?.tier === 'low';

@@ -71,3 +71,12 @@ describe('hotbarPutSlot (bag 10 Dec: tap in the bag = onto the hotbar)', () => {
     expect(hotbarPutSlot([], 'x', null)).toBeNull();
   });
 });
+
+describe('hotbarPutSlot with a hidden last slot (narrow phone)', () => {
+  it('never puts a thing in the hidden slot', () => {
+    expect(hotbarPutSlot(['a', 'b', 'c', 'd', 'e', null], 'x', null, 0, 5)).toEqual({ slot: 4, move: true, evict: 'e' });
+  });
+  it('brings a thing out of the hidden slot', () => {
+    expect(hotbarPutSlot(['a', null, null, null, null, 'x'], 'x', null, 0, 5)).toEqual({ slot: 1, move: true, evict: null, from: 5 });
+  });
+});

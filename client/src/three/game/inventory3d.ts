@@ -4,7 +4,7 @@
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarPutSlot, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
+  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
@@ -279,6 +279,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
   /** The held tools keep the hotbar's last empty slots. */
   const toolReserve = (): number => h.toolSlots?.().length ?? 0;
+  /** Under 389 px the 6th slot is hidden (punchToggle3d.css). */
+  const visibleSlots = (): number => (window.matchMedia('(max-width: 388px)').matches ? HOTBAR_SLOTS - 1 : HOTBAR_SLOTS);
   /** After a stack landed on the hotbar: its slot is picked; a block or seed goes into the hand (a toast says why not). */
   function pickOnBar(id: string): void {
     const i = inv.hotbar.indexOf(id);
@@ -304,7 +306,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
    */
   async function putOnBar(e: { id: string; hotbar: number | null }): Promise<void> {
     const pickedSlot = selected !== null && !toolAt.has(selected) ? selected : null;
-    const put = hotbarPutSlot(inv.hotbar, e.id, pickedSlot, toolReserve());
+    const put = hotbarPutSlot(inv.hotbar, e.id, pickedSlot, toolReserve(), visibleSlots());
     if (!put) return;
     if (put.move) {
       if (put.evict !== null) {
@@ -313,8 +315,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         inv = await api.getInventory();
       }
       const area = isMaterialId(e.id) ? 'materials' : 'furniture';
-      const index = inv.bag[area].indexOf(e.id);
-      if (index < 0 || !(await api.moveSlot({ area, index }, { area: 'hotbar', index: put.slot }))) {
+      const index = put.from ?? inv.bag[area].indexOf(e.id);
+      const from: Parameters<typeof api.moveSlot>[0] = put.from === undefined ? { area, index } : { area: 'hotbar' as const, index };
+      if (index < 0 || !(await api.moveSlot(from, { area: 'hotbar', index: put.slot }))) {
         await refresh();
         return toast('That cannot go on the hotbar.');
       }

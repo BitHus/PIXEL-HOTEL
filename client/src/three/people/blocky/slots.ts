@@ -121,6 +121,72 @@ export const HAND: Record<string, Piece> = {
     f.add('handL', flatPoly([[0, 0], [0.05, -0.02], [0.1, -0.16], [0.06, -0.18]]), 'sky', cx + 0.03, cy - 0.06, 0.06, { ry: 0.3 });
     for (let i = 0; i < 2; i++) f.add('handL', glintGeo(0.055, i + 3), 'white', cx + (i ? 0.15 : -0.14), cy + 0.14 + i * 0.12, 0.05, { kind: 'spark' });
   },
+  // ---- MI-3 (10 Dec): hand props that read from across the room ----
+  // common (oak + sand): a big wooden LADLE held up like a sceptre: an oak handle rising from the fist, a deep sand bowl on top
+  // tipped toward the camera, a dark rim so the bowl reads as a cup.
+  wooden_ladle: (f, a, b) => {
+    const x = -0.14;
+    const lean = 0.3;
+    f.box('handL', 0.05, 0.46, 0.05, a, x - Math.sin(lean) * 0.15, Math.cos(lean) * 0.15, 0.04, { s: 0, rz: lean });
+    const tx = x - Math.sin(lean) * 0.44;
+    const ty = Math.cos(lean) * 0.44;
+    f.ball('handL', 0.14, b, tx, ty, 0.08, 1, 0.6, 1, 2, { rx: 0.35 });
+    f.add('handL', ring(0.14, 0.1, 9), 'walnut', tx, ty + 0.04, 0.14, { rx: -0.9 });
+    f.ball('handL', 0.03, a, x + 0.01, -0.1, 0.02, 1, 1, 1, 1);
+  },
+  // common (butter + oak): a tall BROOM, bristles down by the feet: an oak handle past the shoulder, a wide butter straw head in
+  // two tiers with an oak binding, leaning out from the body.
+  broom: (f, a, b) => {
+    const o: PartOpts = { rz: 0.1 };
+    const at = (h: number): [number, number] => [-0.12 - Math.sin(0.1) * h, Math.cos(0.1) * h];
+    const [mx, my] = at(0.3);
+    f.box('handL', 0.045, 0.8, 0.045, b, mx, my, 0.02, { s: 0, ...o });
+    const [hx, hy] = at(-0.1);
+    f.box('handL', 0.27, 0.22, 0.1, a, hx, hy - 0.06, 0.02, { r: 0.03, s: 1, taperTop: 0.4, ...o });
+    f.box('handL', 0.12, 0.05, 0.1, b, hx, hy + 0.03, 0.02, { s: 0, ...o });
+    for (const dx of [-0.09, 0, 0.09]) f.box('handL', 0.05, 0.07, 0.08, 'sand', hx + dx, hy - 0.19, 0.03, { s: 0, ...o });
+  },
+  // rare (oak + cream): a LANDING NET: a long oak pole leaning out, a big round hoop (SHEEN rim) with a cream net bag hanging
+  // from it, a knot of green weed in the bag (it has seen water).
+  landing_net: (f, a, b) => {
+    const lean = 0.2;
+    const at = (h: number): [number, number] => [-0.1 - Math.sin(lean) * h, Math.cos(lean) * h];
+    const [mx, my] = at(0.25);
+    f.box('handL', 0.045, 0.78, 0.045, a, mx, my, 0.02, { s: 0, rz: lean });
+    const [cx, cy] = at(0.78);
+    f.add('handL', ring(0.19, 0.16, 12), a, cx, cy, 0.03, { rz: lean, kind: 'sheen' });
+    f.spike('handL', 0.3, 0.26, 0.08, b, cx, cy + 0.03, 0.02, { rz: PI + lean });
+    f.ball('handL', 0.05, 'green', cx + 0.03, cy - 0.13, 0.05, 1.3, 0.7, 1, 1);
+  },
+  // rare (rose + green): a BOUQUET held up at the chest: green stems in a cream paper cone tied with a gold SHEEN ribbon, a fat
+  // dome of rose, orchid, butter and white blooms with green leaves poking out.
+  bouquet: (f, a, b) => {
+    const x = -0.13;
+    const y = 0.1;
+    f.spike('handL', 0.17, 0.26, 0.12, 'cream', x, y + 0.12, 0.05, { rz: PI });
+    f.box('handL', 0.13, 0.04, 0.1, 'gold', x, y - 0.03, 0.05, { s: 0, kind: 'sheen' });
+    f.ball('handL', 0.04, 'gold', x + 0.06, y - 0.06, 0.1, 1, 1.4, 1, 1, { kind: 'sheen' });
+    const blooms: [PaletteName, number, number, number][] = [[a, 0, 0.21, 0.06], ['orchid', -0.08, 0.17, 0.05], ['butter', 0.08, 0.18, 0.06], ['white', -0.03, 0.27, 0.02], [a, 0.06, 0.26, 0.01], ['orchid', 0.0, 0.18, 0.13]];
+    for (const [c, dx, dy, dz] of blooms) f.ball('handL', 0.065, c, x + dx, y + dy, 0.05 + dz, 1, 1, 1, 1);
+    for (const [sx, r] of [[-1, 0.6], [1, -0.6]] as const) f.spike('handL', 0.06, 0.14, 0.02, b, x + sx * 0.11, y + 0.13, 0.05, { rz: r });
+  },
+  // ultra rare (orange + walnut): an EMBER TORCH raised beside the head: a walnut haft, an iron cup bound with straps, a tall
+  // three-tongue flame (orange round a butter core, self-lit) and three white glints dancing round it.
+  ember_torch: (f, a, b) => {
+    const lean = 0.24;
+    const at = (h: number): [number, number] => [-0.1 - Math.sin(lean) * h, Math.cos(lean) * h];
+    const [mx, my] = at(0.2);
+    f.box('handL', 0.06, 0.62, 0.06, b, mx, my, 0.02, { s: 0, rz: lean });
+    const [cx, cy] = at(0.52);
+    f.box('handL', 0.14, 0.1, 0.14, 'steel', cx, cy, 0.02, { r: 0.03, s: 0, rz: lean, taperBot: 0.7, kind: 'metal' });
+    const [fx, fy] = at(0.6);
+    f.ball('handL', 0.1, a, fx, fy + 0.04, 0.02, 1, 1.1, 1, 1, { kind: 'glow' });
+    f.spike('handL', 0.17, 0.3, 0.15, a, fx, fy + 0.06, 0.02, { rz: lean, kind: 'glow' });
+    f.spike('handL', 0.09, 0.2, 0.08, 'red', fx + 0.06, fy + 0.02, 0.03, { rz: lean - 0.5, kind: 'glow' });
+    f.spike('handL', 0.09, 0.18, 0.08, 'red', fx - 0.07, fy + 0.02, 0.01, { rz: lean + 0.5, kind: 'glow' });
+    f.ball('handL', 0.06, 'butter', fx - 0.01, fy + 0.08, 0.06, 1, 1.3, 1, 1, { kind: 'glow' });
+    for (let i = 0; i < 3; i++) f.add('handL', glintGeo(0.05, 20 + i), 'white', fx + [-0.15, 0.13, -0.04][i]!, fy + [0.22, 0.3, 0.44][i]!, 0.04, { kind: 'spark' });
+  },
 };
 
 // ---------- FACE ----------
@@ -136,6 +202,49 @@ export const FACE: Record<string, Piece> = {
       f.add('head', oval(0.03, 0.03, 4), b, sx * F.eyeX - 0.045, F.eyeY + 0.045, z + 0.002);
     }
     f.box('head', F.eyeX * 2 - 0.17, 0.02, 0.014, a, 0, F.eyeY + 0.02, z, { s: 0, kind: 'metal' });
+  },
+  // ---- MI-3 (10 Dec) ----
+  // common (outline + walnut): a black EYE PATCH with a gold stud over the right eye, its walnut strap running up across the brow to the left temple.
+  eye_patch: (f, a, b) => {
+    const F = faceLines(f.P);
+    const z = f.P.headD / 2 + 0.014;
+    f.add('head', oval(0.13, 0.11, 8), a, F.eyeX, F.eyeY, z + 0.004);
+    f.add('head', oval(0.04, 0.04, 5), 'gold', F.eyeX, F.eyeY, z + 0.007, { kind: 'metal' });
+    f.box('head', f.P.headW * 0.92, 0.03, 0.016, b, 0, F.eyeY + 0.07, z - 0.004, { s: 0, rz: -0.32 });
+  },
+  // common (red + cream): a red KERCHIEF tied over nose and mouth (bandit or baker), a point hanging below the chin, cream dots.
+  kerchief_mask: (f, a, b) => {
+    const F = faceLines(f.P);
+    const z = f.P.headD / 2 + 0.014;
+    const w = F.eyeX + 0.15;
+    const top = F.eyeY - 0.07;
+    f.add('head', flatPoly([[-w, top], [-w * 0.9, top - 0.12], [0, top - 0.26], [w * 0.9, top - 0.12], [w, top]]), a, 0, 0, z);
+    for (const [dx, dy] of [[-0.12, -0.05], [0.1, -0.06], [0, -0.15], [-0.05, -0.02]] as const) f.add('head', oval(0.035, 0.035, 5), b, dx, top + dy, z + 0.003);
+  },
+  // rare (gold + cyan): a gold MONOCLE ring round the right eye with a cyan SHEEN lens glint, its gold chain looping down the
+  // cheek to the collar.
+  monocle: (f, a, b) => {
+    const F = faceLines(f.P);
+    const z = f.P.headD / 2 + 0.016;
+    f.add('head', ring(0.1, 0.07, 10), a, F.eyeX, F.eyeY, z, { kind: 'metal' });
+    f.add('head', oval(0.04, 0.03, 5), b, F.eyeX - 0.04, F.eyeY + 0.045, z + 0.003, { kind: 'sheen' });
+    f.box('head', 0.02, F.eyeY - 0.02, 0.014, a, F.eyeX + 0.08, (F.eyeY - 0.06) / 2, z - 0.006, { s: 0, rz: 0.18, kind: 'metal' });
+  },
+  // ultra rare (plum + gold): a FEAST HALF-MASK: a plum band over both eyes with butter eye holes (they read as the eyes), swept wing tips
+  // past the cheeks, a gold brow line, a fan of orchid and magenta PLUMES rising high from the left temple, two glints.
+  half_mask: (f, a, b) => {
+    const P = f.P;
+    const F = faceLines(P);
+    const z = P.headD / 2 + 0.016;
+    const w = P.headW / 2 + 0.1;
+    f.add('head', flatPoly([[0, F.eyeY - 0.07], [F.eyeX + 0.1, F.eyeY - 0.09], [w, F.eyeY + 0.03], [w - 0.02, F.eyeY + 0.13], [F.eyeX, F.eyeY + 0.1], [0, F.eyeY + 0.07]]), a, 0, 0, z);
+    f.add('head', flatPoly([[0, F.eyeY - 0.07], [0, F.eyeY + 0.07], [-F.eyeX, F.eyeY + 0.1], [-w + 0.02, F.eyeY + 0.13], [-w, F.eyeY + 0.03], [-F.eyeX - 0.1, F.eyeY - 0.09]]), a, 0, 0, z);
+    for (const [, sx] of SIDES) f.add('head', oval(0.075, 0.065, 6), 'butter', sx * F.eyeX, F.eyeY, z + 0.003);
+    f.box('head', w * 2 - 0.06, 0.025, 0.012, b, 0, F.eyeY + 0.1, z + 0.003, { s: 0, kind: 'metal' });
+    const px = -P.headW / 2 + 0.04;
+    const py = F.eyeY + 0.12;
+    for (const [c, r, h] of [['orchid', 0.5, 0.42], ['magenta', 0.2, 0.5], ['orchid', -0.08, 0.4]] as const) f.spike('head', 0.09, h, 0.03, c, px, py, z - 0.02, { rz: r });
+    for (let i = 0; i < 2; i++) f.add('head', glintGeo(0.045, 30 + i), 'white', [w + 0.06, -P.headW / 2 - 0.2][i]!, F.eyeY + [0.2, 0.5][i]!, z + 0.02, { kind: 'spark' });
   },
 };
 
@@ -166,6 +275,57 @@ export const SHOES: Record<string, Piece> = {
       f.spike(`shin${s}`, 0.05, 0.09, 0.04, a, 0, y + 0.06, 0.25 + w / 2, { rx: 0.5 });
       f.ball(`shin${s}`, 0.03, b, 0, y + 0.14, 0.3 + w / 2, 1, 1, 1, 1);
       f.box(`shin${s}`, w + 0.012, 0.03, w + 0.012, b, 0, y + 0.1, 0.0, { s: 0 });
+    }
+  },
+  // ---- MI-3 (10 Dec) ----
+  // common (walnut + tan): plain good LEATHER BOOTS: a round toe a little past the foot, a shaft halfway up the shin and a wide
+  // turned-down tan cuff (the cuff is what reads on a phone), a dark heel.
+  leather_boots: (f, a, b) => {
+    const y = -shinLen(f);
+    const w = f.P.legW + 0.03;
+    for (const [s] of SIDES) {
+      f.span(`shin${s}`, w, y, y + 0.1, w + 0.1, a, 0, 0.045, { r: 0.05, top: 0.04, bot: 0.012, s: 1 });
+      f.span(`shin${s}`, w, y + 0.08, y + 0.2, w, a, 0, 0, { r: 0.04, s: 0 });
+      f.span(`shin${s}`, w + 0.09, y + 0.19, y + 0.26, w + 0.09, b, 0, 0, { r: 0.03, s: 0 });
+      f.box(`shin${s}`, w * 0.9, 0.03, 0.07, 'outline', 0, y + 0.012, -0.03, { s: 0 });
+    }
+  },
+  // common (sand + oak): ROPE SANDALS: a thick oak sole longer and wider than the foot, sand rope straps crossing over the toes and
+  // the instep, a rope wound round the ankle.
+  rope_sandals: (f, a, b) => {
+    const y = -shinLen(f);
+    const w = f.P.legW + 0.04;
+    for (const [s] of SIDES) {
+      f.span(`shin${s}`, w + 0.02, y, y + 0.035, w + 0.14, b, 0, 0.055, { r: 0.04, top: 0.01, bot: 0.01, s: 1 });
+      f.span(`shin${s}`, w - 0.02, y + 0.03, y + 0.08, w + 0.06, a, 0, 0.045, { r: 0.04, s: 0 });
+      for (const [dz, r] of [[0.14, 0.5], [0.06, -0.5]] as const) f.box(`shin${s}`, w + 0.01, 0.03, 0.035, a, 0, y + 0.07, dz, { s: 0, ry: r });
+      f.box(`shin${s}`, w + 0.012, 0.04, w + 0.012, a, 0, y + 0.13, 0, { s: 0 });
+    }
+  },
+  // rare (rust + gold): tall oxblood RIDING BOOTS to the knee with a wide flared cuff over it (past the leg), a gold SHEEN buckle on the
+  // strap and a gold spur sticking out behind the heel.
+  riding_boots: (f, a, b) => {
+    const y = -shinLen(f);
+    const w = f.P.legW + 0.03;
+    for (const [s] of SIDES) {
+      f.span(`shin${s}`, w, y, y + 0.1, w + 0.1, a, 0, 0.045, { r: 0.05, top: 0.04, bot: 0.012, s: 1 });
+      f.span(`shin${s}`, w, y + 0.08, -0.04, w, a, 0, 0, { r: 0.04, s: 0 });
+      f.span(`shin${s}`, w + 0.2, -0.07, 0.07, w + 0.12, a, 0, 0, { r: 0.03, s: 0, taperBot: 0.6 });
+      f.box(`shin${s}`, 0.05, 0.045, 0.02, b, 0, y + 0.17, w / 2 + 0.012, { s: 0, kind: 'sheen' });
+      f.spike(`shin${s}`, 0.04, 0.17, 0.04, b, 0, y + 0.05, -w / 2 - 0.01, { rx: -PI / 2, kind: 'metal' });
+    }
+  },
+  // ultra rare (gold + magenta): GILDED SLIPPERS: magenta velvet, a LONG gold toe that sweeps forward and curls
+  // up into a hook with a little gold bell on the tip; glints round the feet.
+  gilded_slippers: (f, a, b) => {
+    const y = -shinLen(f);
+    const w = f.P.legW + 0.014;
+    for (const [s, sx] of SIDES) {
+      f.span(`shin${s}`, w, y, y + 0.1, w + 0.08, b, 0, 0.035, { r: 0.045, top: 0.045, bot: 0.012, s: 1 });
+      f.spike(`shin${s}`, w * 0.85, 0.44, 0.08, a, 0, y + 0.035, 0.07 + w / 2, { rx: PI / 2 - 0.1, kind: 'metal' });
+      f.spike(`shin${s}`, 0.06, 0.18, 0.05, a, 0, y + 0.08, 0.5 + w / 2, { rx: -0.3, kind: 'metal' });
+      f.ball(`shin${s}`, 0.05, 'butter', 0, y + 0.25, 0.47 + w / 2, 1, 1, 1, 1, { kind: 'metal' });
+      f.add(`shin${s}`, glintGeo(0.04, 40 + (sx > 0 ? 1 : 0)), 'white', sx * 0.1, y + 0.2, 0.38 + w / 2, { kind: 'spark' });
     }
   },
 };

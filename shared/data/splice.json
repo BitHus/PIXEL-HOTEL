@@ -338,5 +338,10 @@
     "a": "cushion_bench_seed",
     "b": "moonweave_seed",
     "result": "starcanopy_bed_seed"
+  },
+  {
+    "a": "honeybloom_seed",
+    "b": "flaxbloom_seed",
+    "result": "bouquet_seed"
   }
 ]

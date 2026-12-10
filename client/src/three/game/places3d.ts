@@ -4,6 +4,7 @@
 // places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
 import { seatHeight } from '../tavern/guestPose.ts';
 import { BED_SEAT_TOP, BED_TOP } from '../models/bedchamber.ts';
+import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
@@ -115,7 +116,7 @@ export function setupPlaces3d(h: Places3dHooks) {
         me.follow(r.path, () =>
           r.seat.pose === 'lie'
             ? me.lie(r.seat, YAW[r.seat.facing], BED_TOP[item.typeId])
-            : me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId) ?? BED_SEAT_TOP[item.typeId]),
+            : me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId) ?? BED_SEAT_TOP[item.typeId] ?? MINER_SEAT_TOP[item.typeId]),
         );
       });
       return true;

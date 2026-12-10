@@ -9,7 +9,13 @@
     "crypt_flagstones": { "pattern": "flagstones", "colors": ["slate", "dusk", "night"] },
     "grass": { "pattern": "grass", "colors": ["green", "forest", "lime"] },
     "soil": { "pattern": "soil", "colors": ["walnut", "rust", "outline"] },
-    "lake_pebbles": { "pattern": "pebbles", "colors": ["sand", "silver", "tan"] }
+    "lake_pebbles": { "pattern": "pebbles", "colors": ["sand", "silver", "tan"] },
+    "basket_oak": { "pattern": "basket", "colors": ["oak", "walnut", "tan"] },
+    "checker_tiles": { "pattern": "checker", "colors": ["cream", "sand", "tan"] },
+    "rush_matting": { "pattern": "rush", "colors": ["sand", "tan", "oak"] },
+    "slate_flags": { "pattern": "slate", "colors": ["slate", "dusk", "night"] },
+    "blue_glaze_tiles": { "pattern": "glaze", "colors": ["navy", "sky", "cream"] },
+    "garden_pavers": { "pattern": "pavers", "colors": ["silver", "steel", "forest"] }
   },
   "wall": {
     "bare": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] },
@@ -18,7 +24,13 @@
     "brick": { "pattern": "brick", "colors": ["rust", "clay", "sand"] },
     "bone_wall": { "pattern": "bone", "colors": ["cream", "slate", "night"] },
     "hedge": { "pattern": "hedge", "colors": ["forest", "green", "lime"] },
-    "reed_wall": { "pattern": "reed", "colors": ["lime", "green", "tan"] }
+    "reed_wall": { "pattern": "reed", "colors": ["lime", "green", "tan"] },
+    "plank_batten": { "pattern": "batten", "colors": ["oak", "tan", "walnut"] },
+    "fieldstone": { "pattern": "fieldstone", "colors": ["silver", "steel", "slate"] },
+    "green_wainscot": { "pattern": "wainscot", "colors": ["forest", "cream", "oak"] },
+    "ivy_brick": { "pattern": "ivy", "colors": ["rust", "sand", "green"] },
+    "copper_panels": { "pattern": "copper", "colors": ["orange", "rust", "butter"] },
+    "night_sky_plaster": { "pattern": "nightsky", "colors": ["navy", "sky", "butter"] }
   },
   "kindBare": {
     "shop": { "floor": { "pattern": "planks", "colors": ["walnut", "ink", "walnut"] }, "wall": { "pattern": "plaster", "colors": ["sand", "tan", "oak"] } },

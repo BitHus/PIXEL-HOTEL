@@ -7,6 +7,8 @@
 import recipeData from '../data/recipes.json';
 // MI-1 SNUG BEDCHAMBER: its 4 workshop pieces in their own file (shared/data/recipesBedchamber.json).
 import bedchamberRecipes from '../data/recipesBedchamber.json';
+// MI-4 FLOORS AND WALLS (8 style recipes, Crafting tab) + MI-5 MINER'S LODGE (12 carpentry pieces): shared/data/recipesMinerLodge.json.
+import minerLodgeRecipes from '../data/recipesMinerLodge.json';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { styleKey } from './newPlayer.ts';
@@ -27,7 +29,7 @@ export interface Recipe {
   inputs: Partial<Record<MaterialId, number>>;
 }
 
-export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[])];
+export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[])];
 
 /** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
 export function makesItem(recipe: Recipe): boolean {

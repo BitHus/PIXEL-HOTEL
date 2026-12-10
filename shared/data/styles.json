@@ -14,5 +14,17 @@
   {"id": "bone_wall", "kind": "wall", "name": "Bone wall", "baseValue": 35, "inCatalog": false, "appeal": 4},
   {"id": "hedge", "kind": "wall", "name": "Hedge", "baseValue": 0, "inCatalog": false, "appeal": 0},
   {"id": "lake_pebbles", "kind": "floor", "name": "Lake pebbles", "baseValue": 30, "inCatalog": false, "appeal": 4},
-  {"id": "reed_wall", "kind": "wall", "name": "Reed wall", "baseValue": 30, "inCatalog": false, "appeal": 4}
+  {"id": "reed_wall", "kind": "wall", "name": "Reed wall", "baseValue": 30, "inCatalog": false, "appeal": 4},
+  {"id": "basket_oak", "kind": "floor", "name": "Basket-weave oak", "baseValue": 14, "inCatalog": true, "appeal": 4},
+  {"id": "checker_tiles", "kind": "floor", "name": "Checker tiles", "baseValue": 14, "inCatalog": true, "appeal": 4},
+  {"id": "rush_matting", "kind": "floor", "name": "Rush matting", "baseValue": 18, "inCatalog": false, "appeal": 4},
+  {"id": "slate_flags", "kind": "floor", "name": "Slate flags", "baseValue": 30, "inCatalog": false, "appeal": 4},
+  {"id": "blue_glaze_tiles", "kind": "floor", "name": "Blue-glaze tiles", "baseValue": 32, "inCatalog": false, "appeal": 4},
+  {"id": "garden_pavers", "kind": "floor", "name": "Garden pavers", "baseValue": 30, "inCatalog": false, "appeal": 4},
+  {"id": "plank_batten", "kind": "wall", "name": "Plank and batten", "baseValue": 12, "inCatalog": true, "appeal": 4},
+  {"id": "fieldstone", "kind": "wall", "name": "Fieldstone", "baseValue": 14, "inCatalog": true, "appeal": 4},
+  {"id": "green_wainscot", "kind": "wall", "name": "Green wainscot", "baseValue": 18, "inCatalog": false, "appeal": 4},
+  {"id": "ivy_brick", "kind": "wall", "name": "Ivy brick", "baseValue": 30, "inCatalog": false, "appeal": 4},
+  {"id": "copper_panels", "kind": "wall", "name": "Copper panels", "baseValue": 32, "inCatalog": false, "appeal": 4},
+  {"id": "night_sky_plaster", "kind": "wall", "name": "Night-sky plaster", "baseValue": 45, "inCatalog": false, "appeal": 4}
 ]

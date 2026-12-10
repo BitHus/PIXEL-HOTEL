@@ -41,7 +41,7 @@ describe('FP1 data: which types are placed free', () => {
       expect(T(id).placeFree, id).toBe(true);
     }
     expect(FURNITURE_TYPES.filter((t) => t.wall && !t.placeFree).map((t) => t.id)).toEqual([]);
-    expect(FURNITURE_TYPES.filter((t) => t.placeFree).length).toBe(108); // MI-1: + night_candle, warming_pan; RF: + ringbearer_hand, prospector_pan, gilded_vault_door, jewel_window; RG2: + 5 regulars' keepsakes (the flour barrel is floor furniture); TP1: + 25 trophies (22 sets + 3 Pocket Barrels); TW0: + market_scales, market_lantern_sign; C5: + curio_shelf, best_catch_plaque; RT2: + shard_lantern, shard_reliquary
+    expect(FURNITURE_TYPES.filter((t) => t.placeFree).length).toBe(116); // MI-5: + 8 lodge pieces (pick_rack, coal_scuttle, deep_lamp, split_geode, canary_cage, winch, ore_sampler, mithril_lantern); MI-1: + night_candle, warming_pan; RF: + ringbearer_hand, prospector_pan, gilded_vault_door, jewel_window; RG2: + 5 regulars' keepsakes (the flour barrel is floor furniture); TP1: + 25 trophies (22 sets + 3 Pocket Barrels); TW0: + market_scales, market_lantern_sign; C5: + curio_shelf, best_catch_plaque; RT2: + shard_lantern, shard_reliquary
   });
 
   it('furniture, seats, stations, surfaces and rugs stay on the grid', () => {

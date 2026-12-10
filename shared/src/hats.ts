@@ -23,6 +23,10 @@ export function buyHat(state: GameState, id: string, at: number): GameState | nu
 export const SKULL_CAP_KILLS = 5;
 /** Mine visits that earn the miner lamp cap. */
 export const MINER_CAP_VISITS = 10;
+/** MI-3: different kinds of fish caught (Book) that earn the landing net (OWNER OPEN). */
+export const LANDING_NET_KINDS = 8;
+/** MI-3: Bone King kills that earn the ember torch (the first one gives the knight helm; OWNER OPEN). */
+export const EMBER_TORCH_KINGS = 3;
 
 /**
  * The event hats the player has earned from what the game already remembers (Player.seen, mineVisits), owned or not:
@@ -37,6 +41,9 @@ export function earnedHats(p: Pick<Player, 'seen' | 'mineVisits'>): string[] {
   if (seenCount(p.seen, enemyKey('bone_king')) >= 1) out.push('knight_helm');
   if (isSeen(p.seen, 'sunken_crown')) out.push('sunken_crown_hat');
   if (p.mineVisits >= MINER_CAP_VISITS) out.push('miner_lamp_cap');
+  // MI-3: two hand pieces are deeds too (same once-per-account grant, reason 'deed')
+  if (FISH_TYPES.filter((f) => isSeen(p.seen, f.id)).length >= LANDING_NET_KINDS) out.push('landing_net');
+  if (seenCount(p.seen, enemyKey('bone_king')) >= EMBER_TORCH_KINGS) out.push('ember_torch');
   return out;
 }
 

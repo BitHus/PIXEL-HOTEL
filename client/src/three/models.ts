@@ -27,6 +27,7 @@ import { SHARD_DECOR_MODELS } from './models/shardDecor.ts';
 import { KEEPSAKE_MODELS } from './models/keepsakes.ts';
 import { RARE_FIND_MODELS } from './models/rareFinds.ts';
 import { BEDCHAMBER_MODELS } from './models/bedchamber.ts';
+import { MINER_LODGE_MODELS } from './models/minerLodge.ts';
 
 export { barrel } from './models/barrel.ts';
 
@@ -40,7 +41,7 @@ const HAND_MADE_OLD: Record<string, Build> = { ...TAVERN_MODELS, ...KITCHEN_MODE
 const SHOW_OLD = typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('old') === '1';
 
 /** Every hand-made model by furniture type id; the round 1 + 2 chunky rebuilds (models/chunky.ts, chunky2.ts; docs/ART-FURNITURE-3D.md) win over the older builds. */
-export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS, ...MARKET_MODELS, ...SHOWCASE_MODELS, ...SHARD_DECOR_MODELS, ...KEEPSAKE_MODELS, ...RARE_FIND_MODELS, ...BEDCHAMBER_MODELS };
+export const HAND_MADE: Record<string, Build> = SHOW_OLD ? HAND_MADE_OLD : { ...HAND_MADE_OLD, ...CHUNKY_MODELS, ...CHUNKY2_MODELS, ...CHUNKY3_MODELS, ...CHUNKY4_MODELS, ...CHUNKY5_MODELS, ...MIDWINTER_MODELS, ...TROPHY_MODELS, ...MARKET_MODELS, ...SHOWCASE_MODELS, ...SHARD_DECOR_MODELS, ...KEEPSAKE_MODELS, ...RARE_FIND_MODELS, ...BEDCHAMBER_MODELS, ...MINER_LODGE_MODELS };
 
 /** EV3 soft tint: the opaque, non-glowing materials of a reused model lean TINT_AMOUNT toward the tint colour. One clone per material, so the draw calls stay as flat as the plain model. */
 const TINT_AMOUNT = 0.32;

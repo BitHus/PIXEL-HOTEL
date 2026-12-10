@@ -8,7 +8,7 @@ import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
-import { type MergeOptions, mergeInto, staticMeshes } from './mergeStatic.ts';
+import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
@@ -228,7 +228,9 @@ export class RoomView3d {
 
   /** GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite: one-segment rounding + a coarse shadow proxy (mergeStatic.ts). L5: the tavern too. */
   private lite(): MergeOptions {
-    return { lite: isPublicRoomId(this.room.id) || this.room.kind === 'shop' };
+    // HOTEL 10 DEC: the own hotel room too, and lite batches are split into ROOM_CHUNK tiles (frustum culling).
+    const lite = isPublicRoomId(this.room.id) || this.room.kind === 'shop' || this.room.kind === 'hotel';
+    return lite ? { lite, chunk: ROOM_CHUNK } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */

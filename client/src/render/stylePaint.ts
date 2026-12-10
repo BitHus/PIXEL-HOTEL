@@ -208,9 +208,20 @@ export function wallCanvas(id: string): HTMLCanvasElement {
   return c;
 }
 
+let previewFallback: ((kind: 'floor' | 'wall', id: string) => string | null) | null = null;
+/** MI-4: the 3D page registers its own style painter for previews of styles the 2D painter does not know. */
+export function registerStylePreview(fn: (kind: 'floor' | 'wall', id: string) => string | null): void {
+  previewFallback = fn;
+}
+
 /** A small preview of a style for the catalog and the room panel (data URL): its sprite PNG when the 2D store has one, else the code art. */
 export function stylePreviewUrl(kind: 'floor' | 'wall', id: string): string {
   const url = spriteUrlOf(kind === 'floor' ? 'floors' : 'walls', id);
   if (url) return url;
+  // MI-4: a style with no 2D painter (the 2D game is frozen) shows its 3D look (three/room/styleLooks.ts registers itself).
+  if (!(kind === 'floor' ? FLOORS[id] : WALLS[id]) && previewFallback) {
+    const own = previewFallback(kind, id);
+    if (own) return own;
+  }
   return (kind === 'floor' ? floorCanvas(id) : wallCanvas(id)).toDataURL();
 }

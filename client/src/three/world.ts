@@ -5,7 +5,7 @@ import { innDoorCells } from './room/doorCells.ts';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
 import { fatBarrel } from './models/chunky.ts';
-import { mergeStatic } from './room/mergeStatic.ts';
+import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { lookFor, styleMaterial } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
@@ -429,7 +429,8 @@ export function buildWorld(room: Room): World {
 
   // GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite (one-segment rounding, a coarse shadow proxy; room/mergeStatic.ts).
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
-  const lite = { lite: isPublicRoomId(room.id) || tavern };
+  // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' ? { lite: true, chunk: ROOM_CHUNK } : { lite: false };
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   mergeStatic(front, lite);

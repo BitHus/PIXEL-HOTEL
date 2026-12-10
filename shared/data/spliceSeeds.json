@@ -747,5 +747,23 @@
       "kind": "furniture",
       "id": "starcanopy_bed"
     }
+  },
+  {
+    "id": "bouquet_seed",
+    "name": "Bouquet seed",
+    "rank": "rare",
+    "baseValue": 12,
+    "specialOnly": true,
+    "icon": {
+      "shape": "seed",
+      "colors": [
+        "rose",
+        "green"
+      ]
+    },
+    "grows": {
+      "kind": "clothing",
+      "id": "bouquet"
+    }
   }
 ]

@@ -61,6 +61,17 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // poncho front-on (its V of stripes)
   moth_wings: { turn: 0, lift: -0.5, noFx: true },
   poncho: { turn: 0, lift: -0.45 },
+  // MI-3: shoes from the side (cuff, spur, curled toe), long hand props across the square, the plumed mask a little turned
+  leather_boots: { turn: 1.2, lift: -0.2 },
+  rope_sandals: { turn: 1.0, lift: -0.35 },
+  riding_boots: { turn: 1.4, lift: -0.3 },
+  gilded_slippers: { turn: 1.2, lift: -0.2 },
+  broom: { turn: 0.38, roll: -0.75 },
+  landing_net: { turn: 0.3, roll: -0.6 },
+  ember_torch: { turn: 0.3, roll: -0.5 },
+  half_mask: { turn: 0, lift: -0.55 },
+  eye_patch: { turn: 0, lift: -0.55 },
+  kerchief_mask: { turn: 0, lift: -0.55 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {

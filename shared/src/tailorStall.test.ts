@@ -130,7 +130,7 @@ describe('EI-R2 packs with the new pieces (odds per rank unchanged)', () => {
     expect(common.map((r) => [r.rank, Math.round(r.percent)])).toEqual([['common', 80], ['rare', 20]]);
     expect(rare.map((r) => [r.rank, Math.round(r.percent)])).toEqual([['rare', 70], ['ultra_rare', 25], ['legendary', 5]]);
     expect(rare.find((r) => r.rank === 'legendary')!.items.map((i) => i.id).sort()).toEqual(['ember_robe', 'moth_wings']);
-    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['moonweave', 'orb_staff', 'wayfarer_cloak']);
+    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['gilded_slippers', 'half_mask', 'moonweave', 'orb_staff', 'wayfarer_cloak']);
     for (const row of [...common, ...rare]) for (const i of row.items) expect(getClothing(i.id)!.slot).not.toBe('hair');
   });
 });

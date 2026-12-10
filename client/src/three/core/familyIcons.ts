@@ -107,12 +107,18 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   // MI-1 Snug Bedchamber (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/bedchamber.ts) + its splice seed (fx/seedPodCharms3d.ts)
   'straw_pallet', 'nightstand', 'night_candle', 'linen_press', 'washstand', 'patchwork_rug', 'blanket_chest',
   'rocking_chair', 'folding_screen', 'warming_pan', 'box_bed', 'starcanopy_bed', 'starcanopy_bed_seed',
+  // MI-5 Miner's Lodge (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/minerLodge.ts)
+  'minecart_bench', 'pit_prop_shelf', 'pick_rack', 'coal_scuttle', 'ore_cart', 'pot_belly_stove',
+  'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
   // MI-2 Fish Kitchen (fx/dishCharms3d.ts, --set=dish)
   'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot', 'catfish_chowder', 'glowgill_broth',
   'frostfin_on_leeks', 'peppered_pike', 'sturgeon_roast',
   // EI-R2 new clothes (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes)
   'poncho', 'bell_skirt', 'long_scarf', 'bedroll_pack', 'ruff', 'hand_lantern', 'short_cape', 'pointed_hat', 'orb_staff', 'moth_wings',
   'tankard', 'spectacles', 'clogs', 'pointed_shoes',
+  // MI-3 hands, feet and faces (same bake) + the bouquet seed
+  'leather_boots', 'rope_sandals', 'riding_boots', 'gilded_slippers', 'eye_patch', 'kerchief_mask', 'monocle', 'half_mask', 'wooden_ladle', 'broom',
+  'landing_net', 'bouquet', 'ember_torch', 'bouquet_seed',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

@@ -33,6 +33,7 @@ import trophyFurnitureData from '../data/furniture/trophies.json';
 import regularsFurnitureData from '../data/furniture/regulars.json';
 import rareFindsFurnitureData from '../data/furniture/rareFinds.json';
 import bedchamberFurnitureData from '../data/furniture/bedchamber.json';
+import minerLodgeFurnitureData from '../data/furniture/minerLodge.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -70,6 +71,8 @@ export const FURNITURE_TYPES = [
   ...(rareFindsFurnitureData as FurnitureType[]),
   // MI-1 SNUG BEDCHAMBER (docs/PLAN-MORE-ITEMS-10DEC.md): 12 hotel-room pieces, 3 new beds (stalls, workshop, one splice seed; bedchamber.ts).
   ...(bedchamberFurnitureData as FurnitureType[]),
+  // MI-5 MINER'S LODGE: 12 workshop pieces that eat ore, bars and coal (recipesMinerLodge.json; models/minerLodge.ts).
+  ...(minerLodgeFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

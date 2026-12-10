@@ -78,6 +78,19 @@
         { "label": "a rug", "anyOf": ["patchwork_rug", "rug", "thatch_rug", "swirl_rug"], "count": 1 },
         { "label": "a press or a screen", "anyOf": ["linen_press", "folding_screen"], "count": 1 }
       ]
+    },
+    {
+      "id": "miners_lodge",
+      "name": "Miner's Lodge",
+      "badge": "Deep Digger",
+      "blurb": "A warm stove, a cart or a bench, picks on the wall, a mine lamp and a stone worth showing.",
+      "needs": [
+        { "label": "a pot-belly stove", "anyOf": ["pot_belly_stove"], "count": 1 },
+        { "label": "a cart or a bench", "anyOf": ["ore_cart", "minecart_bench"], "count": 1 },
+        { "label": "a pick rack", "anyOf": ["pick_rack"], "count": 1 },
+        { "label": "a mine lamp", "anyOf": ["deep_lamp", "mithril_lantern"], "count": 1 },
+        { "label": "the sampler or a geode", "anyOf": ["ore_sampler", "split_geode"], "count": 1 }
+      ]
     }
   ]
 }

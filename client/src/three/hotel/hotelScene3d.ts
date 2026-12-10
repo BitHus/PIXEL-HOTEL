@@ -8,7 +8,7 @@ import { YAW } from '../core/facing.ts';
 import { dropFlames, hex, reducedMotion, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import { DESK_TOP, hotelModel, landingDoorway } from '../models/hotel.ts';
-import { mergeInto, mergeStatic } from '../room/mergeStatic.ts';
+import { mergeInto, mergeStatic, ROOM_CHUNK } from '../room/mergeStatic.ts';
 import { itemPose3d, WALL_FACE } from '../room/itemPose.ts';
 import { plateAtlas, plateFace } from './plates3d.ts';
 
@@ -110,8 +110,8 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     if (o instanceof THREE.Mesh) o.castShadow = false;
   });
   // GH-NEXT: lite merge (one-segment rounding; the floor pieces cast through one coarse shadow proxy, room/mergeStatic.ts).
-  mergeStatic(floor, { lite: true });
-  mergeStatic(wall, { lite: true });
+  mergeStatic(floor, { lite: true, chunk: ROOM_CHUNK });
+  mergeStatic(wall, { lite: true, chunk: ROOM_CHUNK });
   // Merged meshes own their geometry (the template buffers left with the originals).
   for (const g of [floor, wall]) g.traverse((o) => o instanceof THREE.Mesh && o.material !== hitMat && !o.userData.dynamic && owned.push(o.geometry));
 

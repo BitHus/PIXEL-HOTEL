@@ -172,7 +172,13 @@ const A2: [string, keyof Look][] = [
   ['bedroll_pack', 'back'], ['short_cape', 'back'], ['moth_wings', 'back'], ['tankard', 'hand'], ['hand_lantern', 'hand'], ['orb_staff', 'hand'],
   ['spectacles', 'face'], ['clogs', 'shoesStyle'], ['pointed_shoes', 'shoesStyle'], ['poncho', 'top'], ['bell_skirt', 'bottoms'], ['long_scarf', 'outer'],
   ['ruff', 'outer'], ['pointed_hat', 'hat'],
+  // MI-3 (10 Dec): hands, feet and faces
+  ['leather_boots', 'shoesStyle'], ['rope_sandals', 'shoesStyle'], ['riding_boots', 'shoesStyle'], ['gilded_slippers', 'shoesStyle'],
+  ['eye_patch', 'face'], ['kerchief_mask', 'face'], ['monocle', 'face'], ['half_mask', 'face'],
+  ['wooden_ladle', 'hand'], ['broom', 'hand'], ['landing_net', 'hand'], ['bouquet', 'hand'], ['ember_torch', 'hand'],
 ];
+/** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
+const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);
 describe('EI-A2 new slot pieces on the rarity ladder', () => {
   const on = (id: string, field: keyof Look): Look => ({ ...plain(), [field]: id });
   it('each carries its rank effect and no other', () => {
@@ -195,11 +201,11 @@ describe('EI-A2 new slot pieces on the rarity ladder', () => {
     console.info(`[EI-A2 outline] ${got.map(([id, o]) => `${id} far ${o.far.toFixed(2)} area ${(o.area * 100).toFixed(0)}%`).join(' | ')}`);
     for (const [id, o] of got) {
       const fx = pieceRarity(id);
-      if (fx === 'sheen') expect(o.far, id).toBeGreaterThanOrEqual(OUTLINE_RULE.rare);
+      if (fx === 'sheen' && !INSIDE_HEAD.has(id)) expect(o.far, id).toBeGreaterThanOrEqual(OUTLINE_RULE.rare);
       if (fx === 'twinkle') expect(o.far, id).toBeGreaterThanOrEqual(OUTLINE_RULE.ultra);
       if (fx === 'radiant') expect(o.area, id).toBeGreaterThanOrEqual(OUTLINE_RULE.legendaryArea);
       // commons too: readable on a phone means the black shape changes somewhere (a face piece lies inside the head)
-      if (id !== 'spectacles') expect(o.far, id).toBeGreaterThan(0.03);
+      if (!INSIDE_HEAD.has(id)) expect(o.far, id).toBeGreaterThan(0.03);
     }
   });
 });

@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { flame, mat, matLook, U } from '../kit.ts';
+import { liteLook } from '../room/mergeStatic.ts';
 
 export type C = PaletteName | THREE.Material;
 /** Builds a model into g, facing +z, centred on a w x d footprint (cells), floor at y = 0. */
@@ -160,6 +161,10 @@ function bake(raw: THREE.Group): THREE.Group {
   raw.updateMatrixWorld(true);
   const live = takeLive(raw);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  // HOTEL 10 DEC: the same parts with one-segment rounding (room/mergeStatic.ts liteLook), kept on the merged geometry as
+  // userData.lite so a lite room batch draws the light look of a BAKED model too (before, only loose rounded boxes got it).
+  const liteByMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+  let liteDiffers = false;
   const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
   const v = new THREE.Vector3();
   raw.traverse((o) => {
@@ -170,19 +175,35 @@ function bake(raw: THREE.Group): THREE.Group {
     }
     if (!(o instanceof THREE.Mesh)) return;
     const src = o.geometry as THREE.BufferGeometry;
-    const geo = src.index ? src.toNonIndexed() : src.clone();
-    src.dispose();
     const keepColor = (o.material as THREE.MeshStandardMaterial).vertexColors === true; // softBake parts (trophies) carry their tones as vertex colours
-    for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color')) geo.deleteAttribute(name);
-    geo.applyMatrix4(o.matrixWorld);
+    const prep = (from: THREE.BufferGeometry): THREE.BufferGeometry => {
+      const geo = from.index ? from.toNonIndexed() : from.clone();
+      for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && name !== 'uv' && !(keepColor && name === 'color')) geo.deleteAttribute(name);
+      geo.applyMatrix4(o.matrixWorld);
+      return geo;
+    };
+    const geo = prep(src);
+    const liteSrc = liteLook(src);
+    if (liteSrc !== src) liteDiffers = true;
+    const liteGeo = liteSrc !== src ? prep(liteSrc) : geo.clone();
+    src.dispose();
     const list = byMat.get(o.material as THREE.Material) ?? [];
     list.push(geo);
     byMat.set(o.material as THREE.Material, list);
+    const liteList = liteByMat.get(o.material as THREE.Material) ?? [];
+    liteList.push(liteGeo);
+    liteByMat.set(o.material as THREE.Material, liteList);
   });
   const out = new THREE.Group();
   for (const [material, geos] of byMat) {
     const merged = mergeGeometries(geos, false);
     for (const g of geos) g.dispose();
+    const liteGeos = liteByMat.get(material) ?? [];
+    if (merged && liteDiffers) {
+      const liteMerged = mergeGeometries(liteGeos, false);
+      if (liteMerged && liteMerged.attributes.position!.count < merged.attributes.position!.count) merged.userData.lite = liteMerged;
+    }
+    for (const g of liteGeos) g.dispose();
     if (!merged) continue;
     const mesh = new THREE.Mesh(merged, material);
     const see = !(material as THREE.MeshStandardMaterial).transparent;

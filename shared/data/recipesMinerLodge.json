@@ -1,0 +1,22 @@
+[
+  {"id": "minecart_bench", "makes": "minecart_bench", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 4, "copper_bar": 1}},
+  {"id": "pit_prop_shelf", "makes": "pit_prop_shelf", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 6, "planks": 2}},
+  {"id": "pick_rack", "makes": "pick_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 2, "copper_bar": 1, "planks": 1}},
+  {"id": "coal_scuttle", "makes": "coal_scuttle", "makesKind": "furniture", "station": "carpentry", "inputs": {"coal": 6, "copper_plate": 2}},
+  {"id": "ore_cart", "makes": "ore_cart", "makesKind": "furniture", "station": "carpentry", "inputs": {"iron_bar": 2, "planks": 4, "copper_ore": 3}},
+  {"id": "pot_belly_stove", "makes": "pot_belly_stove", "makesKind": "furniture", "station": "carpentry", "inputs": {"iron_bar": 3, "coal": 4, "stone": 2}},
+  {"id": "deep_lamp", "makes": "deep_lamp", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_bar": 1, "glass": 1, "coal": 1}},
+  {"id": "split_geode", "makes": "split_geode", "makesKind": "furniture", "station": "carpentry", "inputs": {"crystal": 2, "stone": 4}},
+  {"id": "canary_cage", "makes": "canary_cage", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_bar": 2, "cloth": 1, "planks": 1}},
+  {"id": "winch", "makes": "winch", "makesKind": "furniture", "station": "carpentry", "inputs": {"iron_bar": 2, "wood": 4, "cloth": 1, "planks": 2}},
+  {"id": "ore_sampler", "makes": "ore_sampler", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_ore": 3, "iron_ore": 3, "mithril_ore": 3, "planks": 2}},
+  {"id": "mithril_lantern", "makes": "mithril_lantern", "makesKind": "furniture", "station": "carpentry", "inputs": {"mithril_bar": 2, "glass": 2}},
+  {"id": "slate_flags", "makes": "slate_flags", "makesKind": "floor", "inputs": {"stone": 8, "coal": 2}},
+  {"id": "blue_glaze_tiles", "makes": "blue_glaze_tiles", "makesKind": "floor", "inputs": {"clay": 8, "blue_dye": 1}},
+  {"id": "garden_pavers", "makes": "garden_pavers", "makesKind": "floor", "inputs": {"mossy_stone": 6, "stone": 4}},
+  {"id": "rush_matting", "makes": "rush_matting", "makesKind": "floor", "inputs": {"thatch": 8}},
+  {"id": "green_wainscot", "makes": "green_wainscot", "makesKind": "wall", "inputs": {"planks": 6, "green_dye": 1}},
+  {"id": "ivy_brick", "makes": "ivy_brick", "makesKind": "wall", "inputs": {"brick": 8, "moss_block": 2}},
+  {"id": "copper_panels", "makes": "copper_panels", "makesKind": "wall", "inputs": {"copper_plate": 6}},
+  {"id": "night_sky_plaster", "makes": "night_sky_plaster", "makesKind": "wall", "inputs": {"crystal": 2, "blue_dye": 2, "black_dye": 1}}
+]

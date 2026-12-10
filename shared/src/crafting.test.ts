@@ -12,7 +12,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { findStyle } from './styles.ts';
 import type { GameState } from './gameState.ts';
 import type { MaterialId } from './types.ts';
-import { BEDCHAMBER_PIECES } from './moreItems.ts';
+import { BEDCHAMBER_PIECES, MINER_LODGE_PIECES } from './moreItems.ts';
 
 function withMaterials(m: Partial<Record<MaterialId, number>>): GameState {
   const s = createNewPlayer();
@@ -24,7 +24,9 @@ describe('recipes (section 10)', () => {
     expect(recipesAt('crafting').map((r) => r.id)).toEqual(['bone_chair', 'skull_lamp', 'coffin_table', 'wall_torch', 'bone_throne', 'crypt_flagstones', 'bone_wall', 'slime_jar', 'bat_wing_fan', 'skull_trophy', 'mimic_chest', 'kings_banner', 'shard_lantern', 'shard_reliquary', 'shard_obelisk', 'fish_tank', 'mounted_fish', 'fishing_net', 'shell_lamp', 'driftwood_bench', 'anchor', 'pearl_chandelier', 'sunken_throne', 'lake_pebbles', 'reed_wall', 'spice_bundle', 'antler_mount',
       'jelly_settle', 'gumball_chair', 'gumdrop_lamp', 'glazed_table', 'swirl_rug', 'sugarglass_vase', 'twin_lanterns', 'bonbon_shelf', 'lollipop_lamp', 'sweetheart_settle', 'table_for_two', 'grand_jelly_throne',
       // RF rare finds (rareFinds.ts)
-      'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts', 'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak', 'best_catch_plaque']);
+      'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts', 'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak', 'best_catch_plaque',
+      // MI-4 floors and walls (recipesMinerLodge.json)
+      'slate_flags', 'blue_glaze_tiles', 'garden_pavers', 'rush_matting', 'green_wainscot', 'ivy_brick', 'copper_panels', 'night_sky_plaster']);
     expect(getRecipe('coffin_table').inputs).toEqual({ bone: 12, wood: 4, cloth: 2 });
     expect(getRecipe('bone_throne').inputs).toEqual({ throne_piece: 5 });
     expect(getRecipe('crypt_flagstones')).toMatchObject({ makesKind: 'floor', inputs: { bone: 8, crystal: 2 } });
@@ -69,7 +71,7 @@ describe('carpentry (step M-A, MA-1)', () => {
 
   it('has the 12 pieces of PLAN-1B with fixed ids and cell sizes, not in the catalog, one recipe each', () => {
     // MI-1 SNUG BEDCHAMBER adds 4 carpentry pieces of its own (moreItems.test.ts); the PLAN-1B 12 stay as they are.
-    const plan1b = recipesAt('carpentry').filter((r) => !BEDCHAMBER_PIECES.includes(r.makes));
+    const plan1b = recipesAt('carpentry').filter((r) => !BEDCHAMBER_PIECES.includes(r.makes) && !MINER_LODGE_PIECES.includes(r.makes)); // MI-5: + 12 lodge pieces
     expect(plan1b.map((r) => r.id)).toEqual(IDS);
     expect(plan1b.map((r) => r.makes)).toEqual(IDS);
     expect(cells('plank_stool')).toEqual([1, 1]);

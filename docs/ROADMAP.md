@@ -16,6 +16,7 @@ Follows docs/PLAN-NEXT-8DEC.md (owner "all good ideas"): no new systems for two 
 6. One look for every panel. (LF10; a worker is on it) M. OWNER: before / after.
 7. [x] All text easy to read on a phone, pixel font stays. (F15) M. No. [9 Dec ui READABLE: type scale --fs-2xs..--fs-xl in ui/sizes.css, no word under 12 px on a phone in the everyday panels; open: Book tabs still scroll, crypt/mine/realm/online cards not walked by eye.]
 8. The tavern fills the phone screen and looks full: more tables and light, camera follows serving. (LF4, FG2) M. OWNER: look.
+   - [ ] TAVERN LOOK REWORK (owner 10 Dec: kitchen + cellar not nice, rework the whole tavern): PLAN DONE docs/PLAN-TAVERN-LOOK-10DEC.md (free room shell, no cell taken, no SAVE bump); build slices 0 (missing shots: furnished + cellar), 1 kitchen, 2 timber frame + light pools, 3 hearth / windows / back bar, 4 cellar, 5 doors + polish. OWNER: look after slice 1 (kitchen floor colour).
 9. [x] The town knows you: tap anyone, they talk about your tavern, rank and catch. (TK1) M. No. [9 Dec DONE on the castle square; park, great hall and regulars in the street (TK1 c) and the rank banner (TK1 d) not built.]
 10. [x] A daily errand in town: from 3 askers to about 20. (TK2) M. No. [9 Dec DONE: 20 askers, stage-gated asks.]
 11. Castle great hall: walk in, sit, quests and notice board. (SQ10; a worker is on it) L. No.
