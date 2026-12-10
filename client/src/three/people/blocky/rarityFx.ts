@@ -156,24 +156,25 @@ export function addSheen(sh: { uniforms: Record<string, { value: unknown }>; ver
     );
 }
 
-/** Where the moth wings hinge (model space z, behind the shoulders) and how far they fold back (radians, at the tips). */
-export const WING_HINGE_Z = -0.3;
-export const WING_FOLD = 0.26;
-/** EI-A2 r4 MOTH WINGS (rim.ts 'wing' kind): every wing vertex turns round a vertical hinge behind the spine, each side the other
- *  way and the TIPS more than the roots (a soft bend, not a door on a hinge), so the wings slowly fold back and open a little
- *  past rest (before skinning: the cape bone still carries them); reduced motion = still, open. The wings also light themselves a
- *  little (a lantern moth) but keep their lit shading, so their curve and flutes read. */
-export function addWingFold(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
+/** How much of a wing is its OWN light instead of the room's (a lantern moth: its colours stay rich under any lamp), and how long one shimmer takes to run root to tip (s). */
+export const WING_GLOW = 0.76;
+export const WING_SHIMMER_S = 3.2;
+/** WINGS 10 DEC (rim.ts 'wing' kind): the wings MOVE on their own bones now (pose3d.ts wingPose; the old shader fold is gone). The
+ *  material lights the blades a little from inside with a slow breath, and a pale shimmer band runs out along them every few
+ *  seconds; they keep their lit shading, so the facets read. Reduced motion: steady glow, no shimmer. */
+export function addWingGlow(sh: { uniforms: Record<string, { value: unknown }>; vertexShader: string; fragmentShader: string }): void {
   sh.uniforms.uFxTime = fxTime;
   sh.uniforms.uFxMotion = fxMotion;
-  const hz = WING_HINGE_Z.toFixed(3);
-  // a slow breath: mostly open, a gentle close, a small over-opening (-0.4 .. 1 of the fold)
-  const ang = `float wingP = sin(uFxTime * 1.3);\n  float wingA = sign(position.x) * uFxMotion * ${WING_FOLD.toFixed(3)} * (0.3 + 0.7 * wingP) * (0.35 + 0.65 * smoothstep(0.0, 0.6, abs(position.x)));\n  float wingC = cos(wingA);\n  float wingS = sin(wingA);`;
+  // vWingS = how far out along the wing (bind pose, before the bones move it): the shimmer runs from the roots to the tips
   sh.vertexShader = sh.vertexShader
-    .replace('#include <common>', '#include <common>\nuniform float uFxTime;\nuniform float uFxMotion;')
-    .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>\n  ${ang}\n  objectNormal = vec3(objectNormal.x * wingC + objectNormal.z * wingS, objectNormal.y, -objectNormal.x * wingS + objectNormal.z * wingC);`)
-    .replace('#include <begin_vertex>', `#include <begin_vertex>\n  float wingZ = transformed.z - (${hz});\n  transformed = vec3(transformed.x * wingC + wingZ * wingS, transformed.y, -transformed.x * wingS + wingZ * wingC + (${hz}));`);
-  sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight += diffuseColor.rgb * 0.34;\n#include <opaque_fragment>');
+    .replace('#include <common>', '#include <common>\nvarying float vWingS;')
+    .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vWingS = abs(position.x);');
+  sh.fragmentShader = sh.fragmentShader
+    .replace('#include <common>', '#include <common>\nuniform float uFxTime;\nuniform float uFxMotion;\nvarying float vWingS;')
+    .replace(
+      '#include <opaque_fragment>',
+      `float wgK = vWingS - (fract(uFxTime / ${WING_SHIMMER_S.toFixed(1)}) * 2.0 - 0.4);\n  float wgB = exp(-wgK * wgK / 0.012) * uFxMotion;\n  float wgP = 0.5 + 0.5 * sin(uFxTime * 1.7) * uFxMotion;\n  outgoingLight = mix(outgoingLight, diffuseColor.rgb * (0.86 + 0.14 * wgP), ${WING_GLOW.toFixed(2)}) + vec3(1.0, 0.9, 0.6) * wgB * 0.16;\n#include <opaque_fragment>`,
+    );
 }
 
 /** The new material kinds (glints, embers); 'sheen' is built in rim.ts on the rimmed metal. */

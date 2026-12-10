@@ -106,3 +106,7 @@ body.in-mine3d #ui .bait-sheet,
 #ui.inv3d-on .bait-sheet,
 #ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .bait-tray,
 #ui:has(.panel:not(.bag):not(.ch3d-body):not([hidden]):not(.panel-leaving)) .bait-sheet { display: none !important; }
+
+/* FISHING 10 Dec: the small second line of the fish bar (fishBar.ts note): the pond's Book tally while waiting, the kind of fight in the reel. */
+#ui .fish-note { margin-top: -4px; font: 12px/1.25 var(--font); color: var(--ui-muted, #8b9bb4); }
+#ui .fish-bar[data-phase='reel'] .fish-note { color: #fee761; }

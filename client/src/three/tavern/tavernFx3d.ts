@@ -6,7 +6,7 @@ import { gemStacks, machineStates, PALETTE, PALETTE_NAMES, stashPieces, type Mac
 import { gemLookOf } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { itemColor } from '../core/itemColor.ts';
-import { PRESETS, type Particles3d } from '../core/particles3d.ts';
+import { PRESETS, type Particles3d, type Preset } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
@@ -14,6 +14,8 @@ const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
 const COIN_PIECES_MAX = 6;
 const COIN_RISE_S = 0.8;
+/** TAVERN 10 DEC KITCHEN: a cooking pan spits: tiny hot sparks that hop up and fall back (per second on a cooking stove, before the Effects level). */
+const SPIT: Preset = { count: 2.2, life: [0.25, 0.45], speed: [0.1, 0.35], rise: [0.5, 0.9], gravity: 3.2, size: [0.035, 0.02], color: [1, 0.72, 0.3], spread: 0.12 };
 
 export class TavernFx3d {
   /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
@@ -22,7 +24,7 @@ export class TavernFx3d {
   private coinSeq = 0;
 
   /** AF3: where steam rises (a cooking stove, a ready dish, a hatch with plates) and how often (puffs per second, before the Effects level). */
-  private steam = new Map<number, { x: number; y: number; z: number; rate: number; acc: number }>();
+  private steam = new Map<number, { x: number; y: number; z: number; rate: number; acc: number; spit: number }>();
   /** AF4: the tap being poured (its top, the drink colour, how full the mug is 0..1), or null. */
   private pouring: { x: number; y: number; z: number; color: [number, number, number]; fill: number; acc: number } | null = null;
 
@@ -61,12 +63,13 @@ export class TavernFx3d {
   private findSteam(view: TavernView, states: Map<number, MachineState>): void {
     const out: typeof this.steam = new Map();
     // The puff counters carry over (this runs more than once a second; a reset would starve the emitter).
-    const add = (uid: number, top: THREE.Vector3, rate: number): void => void out.set(uid, { x: top.x, y: top.y + 0.05, z: top.z, rate, acc: this.steam.get(uid)?.acc ?? 0 });
+    const add = (uid: number, top: THREE.Vector3, rate: number, spit = false): void =>
+      void out.set(uid, { x: top.x, y: top.y + 0.05, z: top.z, rate, acc: this.steam.get(uid)?.acc ?? 0, spit: spit ? Math.max(0, this.steam.get(uid)?.spit ?? 0) : -1 });
     for (const item of this.room.items) {
       if (item.typeId !== 'stove') continue;
       const st = states.get(item.uid);
       const top = st ? this.room.topOf(item.uid) : null;
-      if (top) add(item.uid, top.setY(Math.min(top.y, 1.2)), st === 'ready' ? PRESETS.steam.count : PRESETS.steam.count * 0.6);
+      if (top) add(item.uid, top.setY(Math.min(top.y, 1.2)), st === 'ready' ? PRESETS.steam.count : PRESETS.steam.count * 0.6, st === 'cooking');
     }
     for (const piece of stashPieces(this.room.items, view.roomId)) {
       if (!view.stash.some((s) => s.pieceUid === piece.uid && s.plates > 0)) continue;
@@ -136,6 +139,12 @@ export class TavernFx3d {
       while (s.acc >= 1) {
         s.acc -= 1;
         pt.one(PRESETS.steam, s.x, s.y, s.z);
+      }
+      if (s.spit < 0) continue;
+      s.spit += SPIT.count * scale * dt;
+      while (s.spit >= 1) {
+        s.spit -= 1;
+        pt.one(SPIT, s.x, s.y - 0.02, s.z);
       }
     }
     const p = this.pouring;

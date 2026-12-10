@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AWAY_ORDERS_MAX, FURNITURE_TYPES, footprintRect, getFurnitureType, SAVE_BACKUP_KEY, countInInventory, saveKey, toSaveText, createNewPlayer, GEMS, GEM_DROP_MULT } from '@pixel-hotel/shared';
+import { AWAY_ORDERS_MAX, BEDCHAMBER_PIECES, FURNITURE_TYPES, footprintRect, getFurnitureType, SAVE_BACKUP_KEY, countInInventory, saveKey, toSaveText, createNewPlayer, GEMS, GEM_DROP_MULT } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -11,7 +11,8 @@ const clock = (): number => t;
 async function filledGame() {
   const storage = memoryStorage();
   const { api } = LocalGameAPI.open(storage, clock);
-  api.debugGiveFurniture(FURNITURE_TYPES.filter((t) => t.category === 'home_furniture' && t.inCatalog).map((t) => t.id));
+  // The 12 original home items (the MI-1 bedchamber pieces are left out).
+  api.debugGiveFurniture(FURNITURE_TYPES.filter((t) => t.category === 'home_furniture' && t.inCatalog && !BEDCHAMBER_PIECES.includes(t.id)).map((t) => t.id));
   return { storage, api };
 }
 
@@ -78,7 +79,7 @@ describe('LocalGameAPI', () => {
     expect(await api.sit(table.uid)).toBeNull();
   });
 
-  it('the bag: hotbar and bag slots, a placed hotbar type keeps its slot, materials stay out of the hotbar', async () => {
+  it('the bag: hotbar and bag slots, a placed-out hotbar type leaves its slot, materials stay out of the hotbar', async () => {
     const { api } = await filledGame();
     await api.enterRoom(1);
     let inv = await api.getInventory();
@@ -90,14 +91,15 @@ describe('LocalGameAPI', () => {
     inv = await api.getInventory();
     expect(inv.hotbar[3]).toBe('chair');
     expect(inv.bag.furniture[0]).toBeNull();
-    // Place the only chair: the hotbar slot keeps it (dimmed), and Pick up brings it back there.
+    // Place the only chair: its hotbar slot empties (bag 10 Dec: no ghost of what you last had); Pick up brings it back to the bag.
     const chair = inv.furniture.find((i) => i.typeId === 'chair')!;
     await api.placeItem(chair.uid, { center: { x: 100, y: 100 }, facing: 'down', snap: true });
-    expect((await api.getInventory()).hotbar[3]).toBe('chair');
+    expect((await api.getInventory()).hotbar[3]).toBeNull();
     await api.pickUpItem(chair.uid);
     inv = await api.getInventory();
-    expect(inv.hotbar[3]).toBe('chair');
-    expect(inv.bag.furniture.includes('chair')).toBe(false);
+    expect(inv.hotbar[3]).toBeNull();
+    expect(inv.bag.furniture.includes('chair')).toBe(true);
+    await api.moveSlot({ area: 'furniture', index: inv.bag.furniture.indexOf('chair') }, { area: 'hotbar', index: 3 });
     // Materials cannot go in the hotbar.
     expect(await api.moveSlot({ area: 'materials', index: 0 }, { area: 'hotbar', index: 0 })).toBeNull();
     // Sort packs the tab in catalog order; hotbarToBag puts the chair in the first free slot.

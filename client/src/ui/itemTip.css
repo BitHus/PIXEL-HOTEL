@@ -1,0 +1,36 @@
+/* BAG 10 DEC: the HOLD FILL of the item tip (ui/itemTip.ts). While a finger holds an item slot still, a warm candle-gold wash rises from
+   the slot's bottom edge over the rest of the hold; the card opens when it is full. Inside the slot, never over its neighbours. */
+.tip-anchor {
+  position: relative;
+}
+.tip-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: 3;
+  background: linear-gradient(to top, rgba(254, 174, 52, 0.55), rgba(254, 231, 97, 0.35));
+  box-shadow: inset 0 0 0 2px rgba(254, 231, 97, 0.9);
+  transform-origin: 50% 100%;
+  transform: scaleY(0);
+  animation: tip-fill-rise var(--tip-fill-ms, 330ms) linear forwards;
+}
+@keyframes tip-fill-rise {
+  to {
+    transform: scaleY(1);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tip-fill {
+    animation: none;
+    transform: none;
+    background: rgba(254, 174, 52, 0.3);
+  }
+}
+/* A hold on an item never opens the phone's own image / text menu (iOS callout, text selection). */
+[data-tip-item],
+[data-tip-item] img {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}

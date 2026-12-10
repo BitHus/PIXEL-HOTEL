@@ -13,6 +13,7 @@ import { BlockyBuilder } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
 import { BACK, FACE, HAND, SHOES } from '../people/blocky/slots.ts';
+import { buildLanternWings } from '../people/blocky/wings.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
 import { C, ca, co, cy, ext, rb, sp, to, type Part } from './charmGeo.ts';
@@ -20,6 +21,8 @@ import { meshes } from './dishCharms3d.ts';
 
 const PI = Math.PI;
 
+/** WINGS 10 DEC: in the bag picture the wings' upper fans are raised by this (degrees), so the wide pair fills the square. */
+const WING_ICON_RAISE = 30;
 /** The clothing slots that have a garment model (hair has none in 3D). */
 export const GARMENT_SLOTS = ['top', 'bottoms', 'hat', 'outer', 'back', 'hand', 'face', 'shoes'] as const;
 /** How far the front is turned away from square-on to the camera (radians): the front reads, a sliver of the left side shows. */
@@ -39,6 +42,8 @@ interface GarmentView {
   fullHead?: boolean;
   /** EI-A2: a turn about the view axis (radians, + = counter-clockwise on screen), for long thin pieces. */
   roll?: number;
+  /** WINGS 10 DEC: leave the motes and glints out (moving effects: in a still they are stray specks that shrink the piece). */
+  noFx?: boolean;
 }
 export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   skull_cap: { turn: 0.25, lift: -0.2 },
@@ -52,8 +57,9 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   clogs: { turn: 1.35, lift: -0.25 },
   pointed_shoes: { turn: 1.0, lift: -0.2 },
   ruff: { turn: 0.3, lift: -0.12 },
-  // EI-A2 r4: the moth wings spread flat toward the camera (all four wings and both eyes), the poncho front-on (its V of stripes)
-  moth_wings: { turn: 0, lift: -0.5 },
+  // WINGS 10 DEC: the wings spread flat toward the camera (the bind pose), without their motes (they made the picture small); the
+  // poncho front-on (its V of stripes)
+  moth_wings: { turn: 0, lift: -0.5, noFx: true },
   poncho: { turn: 0, lift: -0.45 },
 };
 
@@ -86,6 +92,7 @@ function build(id: string, skin: PaletteName): BlockyBuilder | null {
   else if (c.slot === 'hat' && HATS[id]) HATS[id]!.build(f, ...two(HATS[id]!.fallback));
   else if (c.slot === 'outer' && OUTER[id]) OUTER[id]!(f, ...two(['walnut', 'gold']));
   // EI-R2 new slots (people/blocky/slots.ts): the piece on its own bones, no body.
+  else if (id === 'moth_wings') buildLanternWings(f, WING_ICON_RAISE);
   else if (c.slot === 'back' && BACK[id]) BACK[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'hand' && HAND[id]) HAND[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'face' && FACE[id]) FACE[id]!(f, ...two(['walnut', 'gold']));
@@ -120,7 +127,8 @@ export function garmentPieces(id: string): BlockyBuilder | null {
   const skinOn = new Set<string>(a.pieces.filter((p, i) => p.color !== b.pieces[i]!.color).map((p) => p.bone));
   // a bare leg is left out, so a sock or cuff on its shin would float under the hem: a shin goes too when its leg showed skin
   const floats = (bone: string): boolean => /^shin[LR]$/.test(bone) && (skinOn.has(bone) || skinOn.has(`thigh${bone.slice(4)}`));
-  const keep = a.pieces.filter((p, i) => p.color === b.pieces[i]!.color && !floats(p.bone));
+  const fx = (kind: string): boolean => !!view?.noFx && (kind === 'ember' || kind === 'spark');
+  const keep = a.pieces.filter((p, i) => p.color === b.pieces[i]!.color && !floats(p.bone) && !fx(p.kind));
   a.pieces.length = 0;
   a.pieces.push(...keep);
   return a.pieces.length ? a : null;

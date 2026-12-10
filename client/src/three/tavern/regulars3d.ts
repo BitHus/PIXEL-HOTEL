@@ -5,7 +5,8 @@ import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { MARK, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, storyTold } from '@pixel-hotel/shared';
+import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold } from '@pixel-hotel/shared';
+import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -43,7 +44,7 @@ function crown(): SVGSVGElement {
 const NAME_OVER_MARK_PX = 3;
 /** RG2: how long the hearts show over a regular's head when they walk in or grow a heart (ms). */
 export const HEARTS_SHOW_MS = 4500;
-const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:11px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
+const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   const layer = el('div', 'regular-tags');
@@ -143,7 +144,9 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
           tag.style.display = 'none';
           continue;
         }
-        head.y += 0.35;
+        // "The usual" (or a riddle): the '?' floats over the head instead of an order mark; the name sits above the '?'.
+        const asking = riddleOpen(h.store.view.guests.find((g) => g.id === id)?.order ?? null);
+        head.y += asking ? RIDDLE_MARK_TOP : 0.35;
         const p = h.toScreen(head);
         // WORLD MARKS (4 Dec): a guest's order mark hangs over the same head: the name sits just above it, never on it.
         const mark = placedMarkOf(markThing('guest', id));

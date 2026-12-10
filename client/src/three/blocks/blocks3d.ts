@@ -39,7 +39,7 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
   const had = lookMats.get(look.key);
   if (had) return had;
   const f = lookFaces(look);
-  const make = (map: THREE.Texture): THREE.MeshStandardMaterial => {
+  const make = (map: THREE.Texture, glowMap?: THREE.Texture): THREE.MeshStandardMaterial => {
     const m = new THREE.MeshStandardMaterial({ map, roughness: 1 - look.shine * 0.7, metalness: look.pattern === 'metal' ? 0.6 : 0 });
     if (look.opacity < 1) {
       m.transparent = true;
@@ -50,13 +50,13 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
     }
     if (look.glow > 0) {
       m.emissive = new THREE.Color('#ffffff');
-      m.emissiveMap = map;
+      m.emissiveMap = glowMap ?? map; // MORE BLOCKS 10 DEC: a glowOnly look glows only in its light colours
       m.emissiveIntensity = look.glow;
     }
     return m;
   };
-  const side = make(f.side);
-  const top = make(f.top);
+  const side = make(f.side, f.glowSide);
+  const top = make(f.top, f.glowTop);
   // BoxGeometry groups: +x, -x, +y (top), -y, +z, -z.
   const out = [side, side, top, side, side, side];
   lookMats.set(look.key, out);

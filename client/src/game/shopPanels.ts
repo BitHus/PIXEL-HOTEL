@@ -115,7 +115,7 @@ export async function setupShopPanels(g: G6) {
       const h = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!h || price === null) return;
-      const sure = await confirmBuy(ui, { name: h.name, detail: 'A hat: yours forever. Wear it in the Avatar panel.', price, image: clothingIconUrl(id), gold: st.walletGold });
+      const sure = await confirmBuy(ui, { name: h.name, detail: 'A hat: one more copy in your wardrobe. Wear it in the Avatar panel.', price, image: clothingIconUrl(id), gold: st.walletGold });
       if (!sure) return;
       const ok = await api.buyHat(id);
       toast(ok ? `${h.name}: wear it in the Avatar panel.` : 'Not enough gems.');

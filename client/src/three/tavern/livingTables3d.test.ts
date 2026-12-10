@@ -23,7 +23,8 @@ describe('LivingTables3d', () => {
   it('pools: the same model object comes back, and nothing is pickable', () => {
     const scene = new THREE.Scene();
     const t = new LivingTables3d(scene);
-    const root = scene.children[0]!;
+    // TAVPERF: the pooled models live off the scene (the drawn layer is one merged batch of them).
+    const root = (t as unknown as { hold: THREE.Group }).hold;
     t.sync([guest(1, 'eat')], []);
     const first = root.children[0]!;
     t.sync([], []);
@@ -33,5 +34,7 @@ describe('LivingTables3d', () => {
     first.updateMatrixWorld(true);
     const ray = new THREE.Raycaster(new THREE.Vector3(0, 5, 0), new THREE.Vector3(0, -1, 0));
     expect(ray.intersectObject(first, true)).toHaveLength(0);
+    t.drawn.updateMatrixWorld(true);
+    expect(new THREE.Raycaster(new THREE.Vector3(100 / 32, 5, 100 / 32), new THREE.Vector3(0, -1, 0)).intersectObject(t.drawn, true)).toHaveLength(0);
   });
 });

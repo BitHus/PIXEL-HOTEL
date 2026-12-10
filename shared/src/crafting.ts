@@ -5,6 +5,8 @@
 // Workshop's Dye tub tab, station 'dye'), `qty` of them per craft, in the SAME ledger entry that takes the inputs.
 
 import recipeData from '../data/recipes.json';
+// MI-1 SNUG BEDCHAMBER: its 4 workshop pieces in their own file (shared/data/recipesBedchamber.json).
+import bedchamberRecipes from '../data/recipesBedchamber.json';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { styleKey } from './newPlayer.ts';
@@ -25,7 +27,7 @@ export interface Recipe {
   inputs: Partial<Record<MaterialId, number>>;
 }
 
-export const RECIPES = recipeData as Recipe[];
+export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[])];
 
 /** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
 export function makesItem(recipe: Recipe): boolean {

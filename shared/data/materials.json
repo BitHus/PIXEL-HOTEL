@@ -10,7 +10,7 @@
   {"id": "copper_bar", "name": "Copper bar", "baseValue": 18, "color": 9, "rank": "common", "icon": {"shape": "bar", "colors": ["orange", "gold"]}},
   {"id": "iron_bar", "name": "Iron bar", "baseValue": 30, "color": 20, "rank": "rare", "icon": {"shape": "bar", "colors": ["silver", "steel"]}},
   {"id": "mithril_bar", "name": "Mithril bar", "baseValue": 55, "color": 18, "rank": "ultra_rare", "icon": {"shape": "bar", "colors": ["cyan", "sky"]}},
-  {"id": "gem", "name": "Gem", "baseValue": 60, "color": 28, "rank": "ultra_rare", "icon": {"shape": "gem", "colors": ["orchid", "rose"]}},
+  {"id": "gem", "name": "Rough jewel","baseValue": 60, "color": 28, "rank": "ultra_rare", "icon": {"shape": "gem", "colors": ["orchid", "rose"]}},
   {"id": "slime_gel", "name": "Slime gel", "baseValue": 5, "color": 12, "rank": "common", "icon": {"shape": "blob", "colors": ["lime", "green"]}},
   {"id": "sticky_core", "name": "Sticky core", "baseValue": 16, "color": 13, "rank": "rare", "icon": {"shape": "orb", "colors": ["green", "forest"]}},
   {"id": "royal_jelly", "name": "Royal jelly", "baseValue": 45, "color": 11, "rank": "ultra_rare", "icon": {"shape": "blob", "colors": ["butter", "gold"]}},

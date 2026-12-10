@@ -126,7 +126,7 @@ describe('the Book (step 9e)', () => {
 
   it('says where things come from, and nothing is "Unknown"', () => {
     expect(sourceOf('slime_gel')).toBe('Drops from: Slime');
-    expect(sourceOf('kings_heart')).toBe('Drops from: Bone King');
+    expect(sourceOf('kings_heart')).toBe("Drops from: Bone King, Makes: King's heart bell jar"); // RF: a rare find names its piece
     expect(sourceOf('chair')).toBe('Catalog');
     expect(sourceOf('bone_chair')).toBe('Dungeon chests, Crafted');
     expect(sourceOf('slime_jar')).toBe('Crafted');
@@ -220,7 +220,7 @@ describe('the Book (step 9e)', () => {
     const mats = bookEntries('materials').map((e) => e.id);
     for (const id of ['wood', 'resin', 'amber', 'golden_acorn']) expect(mats).toContain(id);
     expect(sourceOf('resin')).toBe('Woodcutting');
-    expect(sourceOf('golden_acorn')).toBe('Woodcutting');
+    expect(sourceOf('golden_acorn')).toBe('Woodcutting, Makes: Golden oak'); // RF
     expect(sourceOf('wood')).toBe('Dungeon chests, Woodcutting');
     expect(sourceOf('mudfin')).toBe('Fishing');
     expect(sourceOf('fish_tank')).toBe('Crafted');

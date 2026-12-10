@@ -82,7 +82,7 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       if (t.optional) grid.appendChild(tile('None', now === '', null, () => set(withPiece(l, slot, ''))));
       for (const o of optionsFor(slot, unlocked)) {
         const rankColor = o.rank === 'common' ? '' : (PALETTE[RANK_COLORS[o.rank]] ?? '');
-        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' || slot === 'back' || slot === 'hand' ? pieceView(slot, o.id).crop : CROP[t.id]), () => set(withPiece(l, slot, o.id)), rankColor));
+        grid.appendChild(tile(o.name, now === o.id, thumbOf(thumbLook(withPiece(l, slot, o.id), slot), slot === 'top' || slot === 'outer' || slot === 'back' || slot === 'hand' ? pieceView(slot, o.id).crop : CROP[t.id], slot === 'back' ? pieceView(slot, o.id).yaw : undefined), () => set(withPiece(l, slot, o.id)), rankColor));
       }
       body.appendChild(grid);
     }

@@ -68,6 +68,11 @@ export interface Build3dHooks {
   /** AF5: a piece was just placed from the bag (not moved): the world point (units) at its foot for a dust puff. Optional. */
   placed?(foot: { x: number; z: number }): void;
   /**
+   * CLAW 10 DEC: true while the room view is NOT on screen (your land, the mine, a crypt run). Placing then would put the ghost in the hidden
+   * room (an invisible ghost under the land, build mode with that room's Pieces list) and a Place would land the piece in that other room.
+   */
+  away?(): boolean;
+  /**
    * LR1 PICK UP BLOCKS: a build-mode tap that hit no furniture tries the block under the pointer (blockPlay3d pickUpAt: common and rare
    * blocks go back to the bag whole, precious ones say why not). True = a block was under the pointer. Optional.
    */
@@ -305,6 +310,10 @@ export function setupBuild3d(h: Build3dHooks) {
   /** Starts placing a bag item of this type (from the hotbar, the bag or a first purchase). */
   const startPlacing = (typeId: string): boolean => {
     const type = getFurnitureType(typeId);
+    if (h.away?.()) {
+      toast(`${type.name} goes in a room: walk into your tavern or your room to place it.`);
+      return false;
+    }
     if (!fitsRoomKind(type, view.room)) {
       toast(`${type.name} cannot go in this room.`);
       return false;

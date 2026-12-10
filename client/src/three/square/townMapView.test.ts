@@ -47,7 +47,7 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
     expect(townZoomT(2, 1, 1)).toBe(0); // a broken range never throws
   });
 
-  it('the font grows from 11 px at the opening zoom to 18 px at the largest, never outside 11..20, in whole px', () => {
+  it('the font grows from 12 px at the opening zoom to 18 px at the largest, never outside 12..20, in whole px', () => {
     const open = townZoomLook(1, 1, 4, 11);
     expect(open.font).toBe(TOWN_FONT.min);
     expect(open.bigFont).toBe(TOWN_FONT.bigMin);
@@ -60,7 +60,7 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
     for (let z = 0.5; z <= 6; z += 0.05) {
       const l = townZoomLook(z, 1, 4, 11);
       expect(Number.isInteger(l.font) && Number.isInteger(l.bigFont)).toBe(true);
-      expect(l.font).toBeGreaterThanOrEqual(11);
+      expect(l.font).toBeGreaterThanOrEqual(12);
       expect(l.bigFont).toBeLessThanOrEqual(20);
       expect(l.font).toBeGreaterThanOrEqual(last); // never shrinks while zooming in
       expect(l.labelH).toBe(townLabelH(l.font));

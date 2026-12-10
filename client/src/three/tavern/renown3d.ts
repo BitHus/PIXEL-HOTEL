@@ -1,7 +1,7 @@
 // K1 slice 4 THE RENOWN LADDER (3D): a renown row in the bar's Menu panel (rank name + thin bar; tap = the Renown panel), the Renown panel
 // (rank, bar, the next 3 unlocks: stacked on a phone, three cards in a row on PC) and the rank-up toast with Collect.
 // Every number comes from the GameAPI (TavernView.renown, claimRenownRank); the rules are shared/src/renown.ts.
-import { getFurnitureType, RENOWN_RANKS, type GameAPI, type RenownView } from '@pixel-hotel/shared';
+import { clawPouchFullText, getFurnitureType, RENOWN_RANKS, type GameAPI, type RenownView } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -42,7 +42,8 @@ export function setupRenown3d(ui: HTMLElement, h: Renown3dHooks) {
     const r = await api.claimRenownRank(rank);
     if (!r) return toast('That rank cannot be collected yet.');
     const k = RENOWN_RANKS.find((x) => x.rank === rank);
-    toast(r.gift ? `Collected: ${getFurnitureType(r.gift).name} is in your bag.` : `Rank ${rank}: ${k?.name ?? ''} collected.`);
+    const got = r.gift ? `Collected: ${getFurnitureType(r.gift).name} is in your bag.` : `Rank ${rank}: ${k?.name ?? ''} collected.`;
+    toast(r.tokensLost ? `${got} ${clawPouchFullText(r.tokensLost)}` : got); // AD7 #9: a full token pouch is said
     h.bagChanged?.();
     await store.refresh();
   }

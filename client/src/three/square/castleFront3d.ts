@@ -278,16 +278,30 @@ function guestWing(p: THREE.Object3D, dx: number, doorW: number, snow: boolean):
   const dw = Math.max(1.8, doorW - 0.1);
   const lit0 = mat('orange', 1.2);
   plate(p, dw + 0.36, 2.2, 'steel', dx, 0, zf + 0.002);
-  const warm = mat('orange', 1.1);
+  // MW7 (10 Dec): the opening still read as one flat bright yellow block on a phone (orange 1.1 + butter 1.3 bloom together into one
+  // yellow): a dimmer warm passage like the castle gate's (orange 0.6), dark reveals down both jambs and a dark lintel so the opening has
+  // sides and a top, a smaller and softer far doorway, a lantern hanging in the passage.
+  const warm = mat('orange', 0.6);
   plate(p, dw, 2.05, warm, dx, 0, zf + 0.006);
   const head = disc(p, dw / 2, warm, dx, 2.05, zf + 0.006, 8);
   head.scale.y = 0.42;
-  // MW7: depth inside the lit door (was one flat orange shape): the hall floor with a crimson runner, a brighter round-headed inner arch.
-  plate(p, dw, 0.16, 'walnut', dx, 0, zf + 0.007);
-  plate(p, dw * 0.3, 0.16, 'crimson', dx, 0, zf + 0.0075);
-  const inner = mat('butter', 1.3);
-  plate(p, dw * 0.42, 1.25, inner, dx, 0.16, zf + 0.008);
-  disc(p, dw * 0.21, inner, dx, 1.41, zf + 0.008, 8);
+  for (const s of [-1, 1]) plate(p, dw * 0.14, 2.05, 'dusk', dx + s * (dw / 2 - dw * 0.07), 0, zf + 0.0065);
+  plate(p, dw, 0.14, 'dusk', dx, 1.95, zf + 0.0065);
+  // The hall floor with a crimson runner, the far round-headed doorway.
+  // (the floor seen in perspective: a tall walnut band with the runner running up into the far door).
+  plate(p, dw * 0.8, 0.3, 'walnut', dx, 0, zf + 0.007);
+  plate(p, dw * 0.22, 0.3, 'crimson', dx, 0, zf + 0.0075);
+  for (const s of [-1, 1]) plate(p, 0.035, 0.3, 'gold', dx + s * dw * 0.11, 0, zf + 0.0078);
+  const inner = mat('butter', 0.85);
+  plate(p, dw * 0.28, 0.95, inner, dx, 0.3, zf + 0.008);
+  disc(p, dw * 0.14, inner, dx, 1.25, zf + 0.008, 8);
+  // The passage lantern hangs beside the far door, dark iron round a small gold glass (it reads on the orange, not on the butter).
+  for (const s of [-1, 1]) {
+    const lx = dx + s * dw * 0.22;
+    plate(p, 0.03, 0.4, 'night', lx, 1.5, zf + 0.009);
+    plate(p, 0.22, 0.28, 'night', lx, 1.24, zf + 0.009);
+    plate(p, 0.14, 0.2, mat('gold', 1.4), lx, 1.28, zf + 0.0095);
+  }
   for (let k = 0; k < 5; k++) {
     const a = Math.PI * (k / 4);
     tilted(p, 0.42, 0.24, k === 2 ? 'sand' : k % 2 ? 'silver' : 'steel', dx + Math.cos(a) * (dw / 2 + 0.12), 2.05 + Math.sin(a) * (dw * 0.21 + 0.1), zf + 0.01, a - Math.PI / 2);

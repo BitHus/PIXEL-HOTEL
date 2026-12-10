@@ -16,6 +16,7 @@ import { hourOverrideFrom } from '../realm/skyLook.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
+import { outskirtHouses } from './townOutskirts.ts';
 
 export type Rgb = readonly [number, number, number];
 export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
@@ -215,7 +216,8 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   const map = glowTexture();
   const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
   const owned: { dispose(): void }[] = [map, mat];
-  const pools = nightPools(scene);
+  // TOWN 10 DEC (tester L5): the houses outside the walls spill window light too (they stood dark at night); same quads, no extra call.
+  const pools = [...nightPools(scene), ...outskirtHouses(w, rows, TOWN.exits).flatMap((o, i) => housePools(o.b, 200 + i))];
   const halves = [pools.filter((p) => p.x < w / 2), pools.filter((p) => p.x >= w / 2)];
   const meshes = halves.map((list, i) => {
     const geo = poolGeometry(list);
@@ -242,25 +244,72 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   }
   parent.add(group);
 
-  // SQ6 HOUR GRADE: the stage's lights (found once) and its sky. The stage writes a NEW sky colour object on every day / night switch, so
-  // a sky that is not ours means "the stage switched": read night or day from it, keep its values for the way out, put ours in.
-  const sc = rootOf(parent) as THREE.Scene;
+  // SQ6 HOUR GRADE (TOWN 10 DEC: its own piece, createHourGrade, so the town park grades by the same clock).
+  const snow = squareFestival()?.snow ?? false;
+  const grade = createHourGrade(parent, hour, snow);
+
+  return {
+    get night() {
+      return grade.dark > 0.5;
+    },
+    update(dt, t, reduced) {
+      grade.update(dt);
+      const c = grade.grade!;
+      const dark = grade.dark;
+      shownDark = dark;
+      bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);
+      const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
+      mat.opacity = Math.min(1, c.pools) * flick;
+      if (wetMat) wetMat.opacity = (c.pools > 0.5 ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
+      for (const m of meshes) m.visible = m.name === 'town-puddles' ? true : mat.opacity > 0.01;
+    },
+    dispose() {
+      grade.restore();
+      shownDark = null;
+      bakedGlow.color.setScalar(1);
+      group.removeFromParent();
+      for (const o of owned) o.dispose();
+    },
+  };
+}
+
+/** SQ6 HOUR GRADE as its own piece (TOWN 10 DEC: the square and the town park share it). While updated it puts the hour's sky, sky /
+ *  ground light and sun over the stage's (found from `anchor`'s scene once it is in one), eased in; restore() gives the stage its own back.
+ *  The stage writes a NEW sky colour object on every day / night switch, so a sky that is not ours means "the stage switched": read night or
+ *  day from it, keep its values for the way out, put ours in. */
+export interface HourGrade {
+  /** 0 day .. 1 night (the grade's pool strength) as shown now; before the first update the stage's toggle. */
+  readonly dark: number;
+  /** The grade shown now (null before the first update). */
+  readonly grade: TownGrade | null;
+  update(dt: number): void;
+  restore(): void;
+}
+
+export function createHourGrade(anchor: THREE.Object3D, hour: () => number | null = townHour, snow = false): HourGrade {
+  let sc: THREE.Scene | null = null;
   let hemi: THREE.HemisphereLight | null = null;
   let sun: THREE.DirectionalLight | null = null;
-  sc.traverse((o) => {
-    if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
-    if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
-  });
   const sky = new THREE.Color();
-  // A snowy festival (Midwinter) dims the daylight (townGrade TOWN_SNOW_LIGHT).
-  const snow = squareFestival()?.snow ?? false;
   let stageNight = true;
   let saved: { bg: THREE.Scene['background']; hemi: THREE.Color; ground: THREE.Color; hemiI: number; sun: THREE.Color; sunI: number } | null = null;
   let cur: TownGrade | null = null;
 
+  function find(): void {
+    if (sc) return;
+    const root = rootOf(anchor);
+    if (!(root as THREE.Scene).isScene) return;
+    sc = root as THREE.Scene;
+    sc.traverse((o) => {
+      if (!hemi && (o as THREE.HemisphereLight).isHemisphereLight) hemi = o as THREE.HemisphereLight;
+      if (!sun && (o as THREE.DirectionalLight).isDirectionalLight) sun = o as THREE.DirectionalLight;
+    });
+  }
+
   function adopt(): void {
-    const bg = sc.background;
-    if (bg === sky || !(bg instanceof THREE.Color) || !hemi || !sun) return;
+    find();
+    const bg = sc?.background;
+    if (!sc || bg === sky || !(bg instanceof THREE.Color) || !hemi || !sun) return;
     const h = hemi as THREE.HemisphereLight;
     const s = sun as THREE.DirectionalLight;
     stageNight = isNightSky(bg);
@@ -268,24 +317,16 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
     sc.background = sky;
   }
 
-  function restore(): void {
-    if (!saved || !hemi || !sun) return;
-    if (sc.background === sky) sc.background = saved.bg;
-    (hemi as THREE.HemisphereLight).color.copy(saved.hemi);
-    (hemi as THREE.HemisphereLight).groundColor.copy(saved.ground);
-    (hemi as THREE.HemisphereLight).intensity = saved.hemiI;
-    (sun as THREE.DirectionalLight).color.copy(saved.sun);
-    (sun as THREE.DirectionalLight).intensity = saved.sunI;
-    saved = null;
-  }
-
   const ease = (a: TownRgb, b: TownRgb, k: number): TownRgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
 
   return {
-    get night() {
-      return (cur?.pools ?? 0) > 0.5;
+    get dark() {
+      return Math.max(0, Math.min(1, cur ? cur.pools : stageNight ? 1 : 0));
     },
-    update(dt, t, reduced) {
+    get grade() {
+      return cur;
+    },
+    update(dt) {
       adopt();
       const target = townTarget(stageNight, hour(), snow);
       const k = cur ? 1 - Math.exp(-Math.max(0, dt) / EASE_S) : 1;
@@ -306,19 +347,16 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
         s.color.setRGB(c.sun[0], c.sun[1], c.sun[2], THREE.SRGBColorSpace);
         s.intensity = c.sunI * ex;
       }
-      shownDark = dark;
-      bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);
-      const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
-      mat.opacity = Math.min(1, c.pools) * flick;
-      if (wetMat) wetMat.opacity = (c.pools > 0.5 ? 0.9 : 0.35) * (reduced ? 1 : 0.9 + 0.1 * Math.sin(t * 3.4));
-      for (const m of meshes) m.visible = m.name === 'town-puddles' ? true : mat.opacity > 0.01;
     },
-    dispose() {
-      restore();
-      shownDark = null;
-      bakedGlow.color.setScalar(1);
-      group.removeFromParent();
-      for (const o of owned) o.dispose();
+    restore() {
+      if (!saved || !hemi || !sun || !sc) return;
+      if (sc.background === sky) sc.background = saved.bg;
+      (hemi as THREE.HemisphereLight).color.copy(saved.hemi);
+      (hemi as THREE.HemisphereLight).groundColor.copy(saved.ground);
+      (hemi as THREE.HemisphereLight).intensity = saved.hemiI;
+      (sun as THREE.DirectionalLight).color.copy(saved.sun);
+      (sun as THREE.DirectionalLight).intensity = saved.sunI;
+      saved = null;
     },
   };
 }

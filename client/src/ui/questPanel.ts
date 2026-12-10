@@ -113,6 +113,8 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     }
     // LW2 LAND JOBS: where the job is, from the API ("north-east of your door"), under the text while it is open.
     if (r.where && !r.claimed) main.append(el('div', 'quest-row-where', r.where));
+    // AD7 #7: a finished goal of yesterday (or of an event that just ended) waits one more day.
+    if (r.late) main.append(el('div', 'quest-row-where', r.kind === 'event' ? 'The event has ended: take it today.' : 'From yesterday: take it today.'));
     // A one-step quest needs no bar: its state says it all.
     if (r.target > 1) {
       const meter = el('div', 'quest-meter');
@@ -153,9 +155,11 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
       }
       if (board.daily.length === 0) list.append(empty('quest', 'No goals today', 'New goals come with the next day.'));
       else {
-        list.append(tally('Today', board.daily.filter((r) => r.claimed).length, board.daily.length));
+        const today = board.daily.filter((r) => !r.late);
+        list.append(tally('Today', today.filter((r) => r.claimed).length, today.length));
         for (const r of sorted(board.daily)) list.appendChild(rowEl(r));
-        list.append(el('div', 'panel-info quest-note', 'Three small goals a day. Skip any day: nothing is lost, and what you leave comes back with the next day.'));
+        // AD7 #7: the promise says only what is true (a missed day costs nothing; a finished goal waits one more day).
+        list.append(el('div', 'panel-info quest-note', 'Three small goals a day. Missed days cost nothing, and a goal you finished but did not take waits one more day.'));
       }
     } else if (tab === 'events') {
       if (!board.event) list.append(empty('worlds', 'No event right now', 'Events come with the seasons.'));

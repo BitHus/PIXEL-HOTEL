@@ -160,3 +160,56 @@ body.in-mine3d .guide-pointer {
   line-height: 14px;
   pointer-events: none;
 }
+
+/* MINE 10 Dec: down the ladder: black at once, then the new depth fades in under its name (never blocks a tap). */
+.mine3d-descend {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding-top: 28vh;
+  gap: 6px;
+  background: #07060c;
+  pointer-events: none;
+  font-family: var(--font);
+  color: #fff;
+  text-shadow: 1px 1px 0 #181425, -1px 1px 0 #181425, 1px -1px 0 #181425, -1px -1px 0 #181425;
+  opacity: 0;
+}
+
+.mine3d-descend.go {
+  animation: mine3d-descend 1.8s ease-out forwards;
+}
+
+.mine3d-descend-text {
+  font-size: var(--fs-lg, 22px);
+}
+
+.mine3d-descend-sub {
+  font-size: var(--fs-sm, 14px);
+  color: #feae34;
+}
+
+@keyframes mine3d-descend {
+  0% {
+    opacity: 1;
+    background: #07060c;
+  }
+  30% {
+    opacity: 1;
+    background: rgba(7, 6, 12, 0.9);
+  }
+  100% {
+    opacity: 0;
+    background: rgba(7, 6, 12, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mine3d-descend.go {
+    animation-duration: 0.6s;
+  }
+}

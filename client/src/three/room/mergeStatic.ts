@@ -11,6 +11,8 @@ import { flames } from '../kit.ts';
 export interface MergeOptions {
   /** Lite merge: one-segment rounding + a coarse shadow proxy (see the header). */
   lite?: boolean;
+  /** TOWN 10 DEC: the palette batch alone (plain lit colours share one vertex-colour material), without the lite rounding or shadow proxy. */
+  palette?: boolean;
 }
 
 /** The meshes under root that may be merged. */
@@ -177,7 +179,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
       if (!list) proxies.set(mat.side, (list = []));
       list.push(placed(shadowShape(src), m, false));
     }
-    const finish = lite ? paletteFinish(mat) : null;
+    const finish = lite || opts.palette === true ? paletteFinish(mat) : null;
     if (finish) paint(geo, (mat as THREE.MeshStandardMaterial).color);
     const drawn = finish ? paletteMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;
     const key = `${drawn.uuid}:${cast}:${o.receiveShadow}`;

@@ -7,7 +7,7 @@
 // leaving the tavern, closing the sign or an offline catch-up ends the night early (the card still shows). The bell rests NIGHT_REST_MS from the start.
 
 import { CLAW_TOKENS_NIGHT, NIGHT_ARRIVAL_MULT, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
-import { addClawTokens } from './claw.ts';
+import { addClawTokens, clawTokensOver } from './claw.ts';
 import { HOUSE_CHEER_ENABLED } from './config/houseCheer.ts';
 import { cheerOf } from './houseCheer.ts';
 import type { GameState } from './gameState.ts';
@@ -53,6 +53,8 @@ export interface TavernNight {
   rats?: 'done';
   /** D-TR2: the house cheer (houseCheer.ts cheerOf) when the night ended; set only when guests had left a mark. Optional, no SAVE bump. */
   cheer?: number;
+  /** AD7 #9: claw tokens the night earned that the full pouch could not hold (set at the end, only when > 0). Optional, no SAVE bump. */
+  tokensLost?: number;
   /** Set once the night is over: the card shows until the player closes it (dismissNightCard). */
   ended?: NightEnd;
 }
@@ -120,8 +122,10 @@ export function endNight(state: GameState, why: NightEnd): GameState {
 function closeNight(t: TavernState, ended: TavernNight): TavernState {
   // D-TR2: the card keeps how the house cheer stood at the end (only when some guest left a mark).
   const cheered = HOUSE_CHEER_ENABLED && (t.cheer?.length ?? 0) > 0 ? { ...ended, cheer: cheerOf(t.cheer) } : ended;
-  const next = { ...t, night: cheered };
-  return ended.served > 0 ? addClawTokens(next, CLAW_TOKENS_NIGHT) : next;
+  if (ended.served <= 0) return { ...t, night: cheered };
+  // AD7 #9: a full pouch keeps the card honest: the tokens it could not hold are noted for the card's line.
+  const lost = clawTokensOver(t.claw, CLAW_TOKENS_NIGHT);
+  return addClawTokens({ ...t, night: lost > 0 ? { ...cheered, tokensLost: lost } : cheered }, CLAW_TOKENS_NIGHT);
 }
 
 /** The phase change a night step made (for the 'night' event), or null. */
@@ -204,8 +208,10 @@ export interface NightCard {
   ended: NightEnd;
   /** K1 slice 4: renown earned during the night. */
   renown: number;
-  /** F1: tavern tokens the card earned for the claw (0 when nobody paid). */
+  /** F1: tavern tokens the card earned for the claw and KEPT (0 when nobody paid). */
   tokens: number;
+  /** AD7 #9: earned tokens the full pouch could not hold (absent = none). */
+  tokensLost?: number;
   /** G4 REGULARS: ids of the regulars who came in (regulars.ts nightRegularsLine makes the line). */
   regulars: string[];
   /** 2.7 WHY LINES (tavernNightWhy.ts nightWhyLines makes the sentences): orders per item, what ran dry, who left unhappy. */
@@ -222,7 +228,8 @@ export function nightCard(t: Pick<TavernState, 'night'>): NightCard | null {
   const n = t.night;
   if (!n || n.ended === undefined) return null;
   return {
-    served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? CLAW_TOKENS_NIGHT : 0, regulars: n.regulars ?? [],
+    served: n.served, gems: n.gems, tips: n.tips, extra: n.extra, perfect: n.perfect, bestSeat: n.bestSeat, playedMs: NIGHT_MS - n.leftMs, ended: n.ended, renown: n.renown ?? 0, tokens: n.served > 0 ? Math.max(0, CLAW_TOKENS_NIGHT - (n.tokensLost ?? 0)) : 0, regulars: n.regulars ?? [],
+    ...(n.tokensLost ? { tokensLost: n.tokensLost } : {}),
     sold: n.sold ?? {}, ranOut: n.ranOut ?? [], leftUnhappy: n.leftUnhappy ?? {},
     ...(n.songs ? { songs: n.songs } : {}),
     ...(n.cheer !== undefined ? { cheer: n.cheer } : {}),

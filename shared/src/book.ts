@@ -7,6 +7,7 @@ import { isClawPrize } from './claw.ts';
 import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
+import { isRareFindPiece, rareFindMakesLine } from './rareFinds.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -114,7 +115,7 @@ export function sourceOf(id: string): string {
   const material = MATERIAL_TYPES.find((m) => m.id === id);
   if (material?.group === 'seed' && id !== 'glowcap_spore' && !isSpliceResult(id) && CROP_TYPES.some((c) => c.seed === id && c.seedPrice !== null)) parts.push('Catalog');
   if (material?.group === 'seed' && BLOCK_TYPES.some((b) => b.seedId === id)) parts.push('Punching blocks');
-  if (isSaplingId(id)) parts.push('Felling trees in your realm'); // WG1
+  if (isSaplingId(id)) parts.push('Felling trees on your land'); // WG1
   if (isSpliceResult(id) || FURNITURE_GROWN.has(id) || CLOTHING_GROWN.has(id) || (material?.group === 'seed' && (SPLICE_SEEDS.some((s) => s.id === id) || CROP_TYPES.some((c) => c.seed === id && c.spliceOnly)))) parts.push('Splicing');
   if (material?.group === 'crop') parts.push('Farm');
   if (material?.group === 'food') parts.push('Cooked');
@@ -126,7 +127,11 @@ export function sourceOf(id: string): string {
   }
   const furniture = FURNITURE_TYPES.find((f) => f.id === id);
   if (furniture?.inCatalog) parts.push('Catalog');
-  if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
+  // RF: a rare-find piece says where its star comes from; the find itself names the piece it makes.
+  if (isRareFindPiece(id)) parts.push('Crafted from a rare find');
+  else if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
+  const makes = rareFindMakesLine(id);
+  if (makes) parts.push(makes);
   if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');

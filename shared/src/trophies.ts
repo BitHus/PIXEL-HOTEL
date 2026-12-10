@@ -22,6 +22,7 @@ import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import { LANTERN_HUNT_COUNT, lanternsFound } from './realm/lanternHunt.ts';
 import { LIFE_FLAGS_DEFAULT } from './realm/lifeFlags.ts';
+import { isRareFindPiece } from './rareFinds.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { enemyKey } from './seen.ts';
 import { isTrophy } from './trophyIds.ts';
@@ -118,7 +119,8 @@ function rawMembers(rule: TrophyRule): string[] {
     case 'enemy':
       return [...ENEMY_TABLES];
     case 'craft':
-      return FURNITURE_TYPES.filter((f) => RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === f.id)).map((f) => f.id);
+      // RF: the 12 rare-find pieces need a legendary or ultra rare star each; they are not part of the Carpenter set (a later set of their own).
+      return FURNITURE_TYPES.filter((f) => !isRareFindPiece(f.id) && RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === f.id)).map((f) => f.id);
     case 'catalog':
       return FURNITURE_TYPES.filter((f) => f.inCatalog).map((f) => f.id);
     case 'claw':

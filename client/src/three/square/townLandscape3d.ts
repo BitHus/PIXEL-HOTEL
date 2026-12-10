@@ -154,6 +154,40 @@ function ribbon(t: THREE.Object3D, a: Pt, b: Pt, wa: number, wb: number, m: THRE
   t.add(new THREE.Mesh(g, m));
 }
 
+/** The unit side normal at point i of a path: the mean of the two pieces that meet there (a mitre), the piece's own at either end. */
+function jointNormal(p: readonly Pt[], i: number): Pt {
+  const side = (a: Pt, b: Pt): Pt => {
+    const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+    return { x: -(b.z - a.z) / len, z: (b.x - a.x) / len };
+  };
+  const before = i > 0 ? side(p[i - 1]!, p[i]!) : null;
+  const after = i + 1 < p.length ? side(p[i]!, p[i + 1]!) : null;
+  if (!before) return after!;
+  if (!after) return before;
+  const mx = before.x + after.x;
+  const mz = before.z + after.z;
+  const len = Math.hypot(mx, mz) || 1;
+  // Keep the band its width through the bend (1 / cos of half the turn), never more than 1.6x.
+  const k = Math.min(1.6, 1 / Math.max(0.01, (mx / len) * after.x + (mz / len) * after.z));
+  return { x: (mx / len) * k, z: (mz / len) * k };
+}
+
+/** Piece i of a band along path p (half width hw), its ends on the mitred joints, so neighbouring pieces meet without gaps or overlaps. */
+function joinedRibbon(t: THREE.Object3D, p: readonly Pt[], i: number, hw: number, m: THREE.Material, y: number): void {
+  const a = p[i]!;
+  const b = p[i + 1]!;
+  const na = jointNormal(p, i);
+  const nb = jointNormal(p, i + 1);
+  const v = [
+    a.x + na.x * hw, y, a.z + na.z * hw, b.x + nb.x * hw, y, b.z + nb.z * hw, b.x - nb.x * hw, y, b.z - nb.z * hw,
+    a.x + na.x * hw, y, a.z + na.z * hw, b.x - nb.x * hw, y, b.z - nb.z * hw, a.x - na.x * hw, y, a.z - na.z * hw,
+  ];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(v, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(Array.from({ length: 6 }, () => [0, 1, 0]).flat(), 3));
+  t.add(new THREE.Mesh(g, m));
+}
+
 function slab(t: THREE.Object3D, w: number, hh: number, d: number, m: THREE.Material, x: number, y: number, z: number, ry = 0): void {
   const q = new THREE.Mesh(new THREE.BoxGeometry(w, hh, d), m);
   q.position.set(x, y + hh / 2, z);
@@ -286,12 +320,14 @@ export function buildLandscape(t: THREE.Group, w: number, h: number, exits: read
 
   // ---- THE RIVER: a pale bank and the water on it, a little paler with distance.
   {
+    // TOWN 10 DEC (tester L5): ONE water colour (it alternated cyan / sky per piece: hard blocks of two blues) and the pieces meet on a
+    // shared mitred joint, so the river bends as one band instead of overlapping rectangles.
     const p = riverPath(w, h);
     for (let i = 0; i + 1 < p.length; i++) {
       const mid = { x: (p[i]!.x + p[i + 1]!.x) / 2, z: (p[i]!.z + p[i + 1]!.z) / 2 };
       const f = hz(mid.x, mid.z);
-      ribbon(t, p[i]!, p[i + 1]!, 1.75, 1.75, tint(snow ? 'white' : 'sand', f * 0.9, snow), 0.007);
-      ribbon(t, p[i]!, p[i + 1]!, 1.15, 1.15, tint(snow ? 'steel' : i % 2 ? 'cyan' : 'sky', f * 0.9 + 0.04, snow), 0.009);
+      joinedRibbon(t, p, i, 1.75, tint(snow ? 'white' : 'sand', f * 0.9, snow), 0.007);
+      joinedRibbon(t, p, i, 1.15, tint(snow ? 'steel' : 'sky', f * 0.9 + 0.04, snow), 0.009);
     }
   }
 

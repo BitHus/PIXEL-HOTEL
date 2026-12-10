@@ -3,7 +3,7 @@
 // 3 deep); a cell whose four corners are all water (2+) is a WATER cell and blocks walking (the pier cells do not); the shore
 // cells (some corners water, some land) stay walkable. The cast spots are the free cells next to the water and the pier. Pure.
 
-import { CAST_AIM_WEIGHT, CAST_MIN_PX, CAST_REACH_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, TREE_FOOTPRINT } from './config.ts';
+import { CAST_AIM_WEIGHT, CAST_MIN_PX, CAST_REACH_PX, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_TREES, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
 import { cellCenter, cellAt, isCellFree, pathCosts, type NavGrid } from './nav.ts';
 import type { Room } from './room.ts';
 import type { Point, Rect } from './types.ts';
@@ -220,6 +220,27 @@ export function nearestCastSpot(grid: NavGrid, from: Point, target: Point): Poin
  * so the bobber never sits on the avatar.
  */
 export function bobberPoint(spot: Point, target: Point): Point {
+  return clearOfPier(spot, castPoint(spot, target));
+}
+
+/**
+ * FIXLIST FI-4: a bobber within PIER_CLEAR_PX of the pier's edge (where its posts stand) moves straight out from the pier to that
+ * distance, when that point is still water and at most PIER_CLEAR_PX nearer the avatar than min(CAST_MIN_PX, where it was) (a cast
+ * from the shore toward the pier then lands just short of it: never at the feet). Otherwise it stays.
+ */
+export function clearOfPier(spot: Point, p: Point): Point {
+  const pier = LAKE_PIER;
+  const nx = Math.min(Math.max(p.x, pier.x), pier.x + pier.w);
+  const ny = Math.min(Math.max(p.y, pier.y), pier.y + pier.h);
+  const d = Math.hypot(p.x - nx, p.y - ny);
+  if (d >= PIER_CLEAR_PX || d < 0.01) return p;
+  const q = { x: nx + ((p.x - nx) / d) * PIER_CLEAR_PX, y: ny + ((p.y - ny) / d) * PIER_CLEAR_PX };
+  const before = Math.hypot(p.x - spot.x, p.y - spot.y);
+  const after = Math.hypot(q.x - spot.x, q.y - spot.y);
+  return isWater(q) && after >= Math.min(CAST_MIN_PX, before) - PIER_CLEAR_PX ? q : p;
+}
+
+function castPoint(spot: Point, target: Point): Point {
   const w = nearestWaterPoint(target);
   const d = Math.hypot(w.x - spot.x, w.y - spot.y);
   if (d >= CAST_MIN_PX) return w;

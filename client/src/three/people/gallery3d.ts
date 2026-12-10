@@ -278,6 +278,28 @@ if (rowsWanted.includes('pose')) {
     { name: 'sad', look: base, act: (c) => c.setMood('sad') },
   ]);
 }
+// WINGS 10 DEC: ?rows=wings = the wings in motion, far enough apart to read: idle, walking a small circle at the game speed, seated, star jump.
+if (rowsWanted.includes('wings')) {
+  const look: Look = { ...base, back: 'moth_wings' };
+  const acts: [string, (c: Character) => void][] = [
+    ['idle', () => {}],
+    ['walk', (c) => { c.speed = 128; const o = { ...c.pos }; c.walk(Array.from({ length: 2400 }, (_, k) => ({ x: o.x + Math.sin(k / 12) * 26, y: o.y + 26 - Math.cos(k / 12) * 26 }))); }],
+    ['sit', (c) => c.sit(c.pos, 0)],
+    ['jump', (c) => c.gesture('jump')],
+  ];
+  acts.forEach(([name, act], i) => {
+    const c = new Character(look, { x: i * 104, y: row * 80 }, 40, i + 2);
+    act(c);
+    scene.add(c.root);
+    people.push(c);
+    const el = document.createElement('div');
+    el.className = 'lbl';
+    el.textContent = name;
+    lblRoot.appendChild(el);
+    labels.push({ el, at: new THREE.Vector3((i * 104) / 32, 0, (row * 80) / 32 + 0.6) });
+  });
+  row++;
+}
 // O20 TOOLS: ?rows=tools = every held tool idle (shoulder rest) and walking; ?rows=strike&tool=pickaxe&ms=400&face=deg = the hold
 // plus 6 frozen frames of one strike (wind-up 60%, top, strike 60%, impact, recoil, return 50%), per row one facing.
 const frozen: { c: Character; ms: number; dur: number; before?: boolean }[] = [];
@@ -374,6 +396,9 @@ if (params.get('sil') === '1') {
     });
   }
 }
+// WINGS 10 DEC: &wear=back:moth_wings puts a piece on EVERY doll of the page (poses, seats, the bed), to see it move and sit.
+const wearAll = params.get('wear')?.split(':');
+if (wearAll?.length === 2) for (const c of people) c.setLook({ ...c.look, [wearAll[0]!]: wearAll[1] });
 if (params.get('lbl') === '0') lblRoot.style.display = 'none';
 
 const PITCH = Number(params.get('pitch') ?? 30) * (Math.PI / 180);

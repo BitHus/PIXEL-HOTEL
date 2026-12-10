@@ -4,7 +4,7 @@
 // the rules are shared/src/commissions.ts.
 import { guideEvent } from '../game/guideEvents3d.ts';
 import * as THREE from 'three';
-import { doorZoneRect, type CommissionBoard, type GameAPI, type Room } from '@pixel-hotel/shared';
+import { clawPouchFullText, doorZoneRect, type CommissionBoard, type GameAPI, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -94,8 +94,9 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
     draw(await api.getCommissionBoard(tz()));
   }
 
-  async function after(gems: number, renown: number, tickets = 0): Promise<void> {
-    toast(handInToast(gems, renown, tickets));
+  async function after(gems: number, renown: number, tickets = 0, tokensLost = 0): Promise<void> {
+    // AD7 #9: a full claw token pouch is said in the same toast.
+    toast(tokensLost > 0 ? `${handInToast(gems, renown, tickets)} ${clawPouchFullText(tokensLost)}` : handInToast(gems, renown, tickets));
     h.bagChanged?.();
     await store.refresh();
     await refresh();
@@ -107,7 +108,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
       toast(refusalText(r.refused) ?? 'That cannot be handed in now.');
       return refresh();
     }
-    await after(r.gems, r.renown, r.tickets);
+    await after(r.gems, r.renown, r.tickets, r.tokensLost);
   }
 
   all.addEventListener('click', () =>
@@ -116,7 +117,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
         toast('Nothing to hand in yet: make what the board asks for first.');
         return refresh();
       }
-      await after(r.gems, r.renown, r.tickets);
+      await after(r.gems, r.renown, r.tickets, r.tokensLost);
     }),
   );
 

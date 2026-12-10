@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -51,6 +51,7 @@ class Audio3d {
   private reelStep = 0;
   /** K1 slice 3: a tavern night runs: the murmur swells. */
   private nightOn = false;
+  private kitchenNow = { cooking: false, brewing: false };
   private readonly voices = new VoiceLimiter();
   private readonly clock = new AmbienceClock();
   private ambience = true;
@@ -282,6 +283,8 @@ class Audio3d {
       : c === 'gull' ? gullCry(Math.random)
       : c === 'creak' ? millCreak(Math.random)
       : c === 'hum' ? stoneHum(Math.random)
+      : c === 'sizzle' ? sizzle(Math.random)
+      : c === 'bubble' ? bubble(Math.random)
       : cricket(Math.random);
     const factor = ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME);
     if (factor <= 0) return;
@@ -325,6 +328,17 @@ class Audio3d {
   /** The title Play: a short shower of coins. */
   coinBurst(): void {
     for (let i = 0; i < 6; i++) window.setTimeout(() => this.sfx('titleCoins', 0.2 + i * 0.12), 40 + i * 85);
+  }
+
+  /** TAVERN 10 DEC: what the kitchen is doing (tavernLife3d, on every view refresh): a cooking stove sizzles, a working barrel bubbles. */
+  kitchen(cooking: boolean, brewing: boolean): void {
+    this.kitchenNow = { cooking, brewing };
+  }
+
+  /** TAVERN 10 DEC: mugs meet in a toast (n mugs); the whole room's toast round also cheers. */
+  toast(n: number, round: boolean): void {
+    this.cue(toastClink(n, Math.random), { key: 'toastClink', gapMs: 400 });
+    if (round) window.setTimeout(() => this.cheer(), 220);
   }
 
   /** Every tavern event (tavernLife3d onTavern). */
@@ -432,7 +446,7 @@ class Audio3d {
     if (this.ambience && this.sound && !document.hidden) {
       this.updateZone(dt);
       if (this.isNight() !== this.bedNight) this.applyAmbience(); // dusk and dawn change the wind
-      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight(), zone: this.zone }, Math.min(dt, 0.25) * 1000, Math.random);
+      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight(), zone: this.zone, kitchen: this.kitchenNow }, Math.min(dt, 0.25) * 1000, Math.random);
       for (const c of due) this.ambient(c);
     }
   }

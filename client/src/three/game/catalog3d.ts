@@ -170,9 +170,9 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: yours forever.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.hat(id);
-      toast(ok ? `${c.name} is yours.` : `Not enough ${moneyWords()}.`);
+      toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
     },
     // EI-R2 THE TAILOR: clothes are counted items (buy a second copy to wear one and trade the other later).

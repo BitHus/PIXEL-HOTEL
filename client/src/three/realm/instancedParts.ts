@@ -95,6 +95,7 @@ export class InstancedParts {
     im.frustumCulled = false;
     im.count = 0;
     im.name = m.name;
+    im.renderOrder = m.renderOrder; // S4: the ripe tag billboards draw over the plants like the sprites did
     this.parent.add(im);
     return im;
   }

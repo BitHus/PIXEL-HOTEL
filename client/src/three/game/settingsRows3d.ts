@@ -2,7 +2,7 @@
 // the wiring where they used to be added, so every group keeps its row order (Effects: Effects; Controls: Welcome back card, Quick break,
 // Controls, Move with; Debug: World mode, before the start-bar rows). Device prefs only (api/prefs.ts, storage), no game rules.
 import type * as THREE from 'three';
-import { HOE_ENABLED, MINE_CAVES_ENABLED, SWEEP_ENABLED } from '@pixel-hotel/shared';
+import { CASTLE_SQUARE_ENABLED, HOE_ENABLED, MINE_CAVES_ENABLED, SWEEP_ENABLED } from '@pixel-hotel/shared';
 import { caveMineDebug, setCaveMineDebug } from '../../api/caveDebug.ts';
 import { previewName } from '../../api/previewStorage.ts';
 import { setSquareDebug, squareDebug } from '../square/squareFlag.ts';
@@ -77,26 +77,33 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
   if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('A test copy of the game. Its saves are separate from the live game.'), 'A test build of a work branch. Your live save is not touched');
   menu.addSetting(() => `Show update letters: ${h.letter.off() ? 'off' : 'on'}`, () => h.letter.setOff(!h.letter.off()), 'Quill the post-pigeon brings a short letter when the game has news', 'Controls');
   menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
-  menu.addSetting(
-    () => `World: ${h.worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
-    () => {
-      if (storage.get(WORLD_MODE_KEY) === 'one') storage.remove(WORLD_MODE_KEY);
-      else storage.set(WORLD_MODE_KEY, 'one');
-      h.toast('Reload the page to switch the world mode.');
-    },
-    'Trial: the tavern back door leads into your realm and a door there leads back (same as ?world=one). Applies after a reload.',
-    'Debug',
-  );
+  // AD7 #8: the one-world trial is retired from Settings (the land plate replaces it): the row only shows on a device still in it, so
+  // that player can switch back (?world=one keeps working for a test).
+  if (h.worldMode === 'one' || storage.get(WORLD_MODE_KEY) === 'one') {
+    menu.addSetting(
+      () => `World: ${h.worldMode === 'one' ? 'One world (trial)' : 'Worlds panel'}`,
+      () => {
+        if (storage.get(WORLD_MODE_KEY) === 'one') storage.remove(WORLD_MODE_KEY);
+        else storage.set(WORLD_MODE_KEY, 'one');
+        h.toast('Reload the page to switch the world mode.');
+      },
+      'Trial: the tavern back door leads onto your land and a door there leads back (same as ?world=one). Applies after a reload.',
+      'Debug',
+    );
+  }
   // CS1 THE CASTLE SQUARE: a Debug toggle (device only) while the live flag CASTLE_SQUARE_ENABLED stays off; same as ?square=1.
-  menu.addSetting(
-    () => `Castle square: ${squareDebug() ? 'on' : 'off'}`,
-    () => {
-      setSquareDebug(!squareDebug());
-      h.toast('Reload the page to show or hide the castle square.');
-    },
-    'Trial: the market square with its stalls on the Travel map (same as ?square=1). Applies after a reload.',
-    'Debug',
-  );
+  // AD7 #8: the square is on for everyone, so the row (it said "off") only shows while the live flag is off.
+  if (!CASTLE_SQUARE_ENABLED) {
+    menu.addSetting(
+      () => `Castle square: ${squareDebug() ? 'on' : 'off'}`,
+      () => {
+        setSquareDebug(!squareDebug());
+        h.toast('Reload the page to show or hide the castle square.');
+      },
+      'Trial: the market square with its stalls on the Travel map (same as ?square=1). Applies after a reload.',
+      'Debug',
+    );
+  }
   let quickBreak = loadPrefs(storage).quickBreak;
   menu.addSetting(
     () => `Quick break: ${quickBreak ? 'on' : 'off'}`,
@@ -104,7 +111,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       quickBreak = !quickBreak;
       savePrefs(storage, { ...loadPrefs(storage), quickBreak });
     },
-    'Realm blocks break in half the hits (never paid; a setting for comfort)',
+    'Land blocks break in half the hits (never paid; a setting for comfort)',
     'Controls',
   );
   // SERVING LOOP 4 DEC ONE-TAP CARRY (owner YES, trial, default off; ?autocarry=1 forces it on): the poured mug goes straight to the
@@ -138,7 +145,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       savePrefs(storage, { ...loadPrefs(storage), cameraSnap: cameraSnap() });
       if (cameraSnap()) h.snapNow();
     },
-    'Free: turn the room to any angle (two-finger twist, right-drag, the rotate buttons, Z / C). Snap: a turn settles on the nearest quarter view',
+    'Free: turn the room to any angle (two-finger twist, right-drag, Z / C). Snap: a turn settles on the nearest quarter view',
     'Controls',
   );
   // ST3-3 NAMEPLATES: Names: Near / All / Off (default Near).

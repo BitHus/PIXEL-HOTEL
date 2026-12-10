@@ -2,7 +2,7 @@
 // air above (RealmState.plants keyed by the host "x,y,z"); food crops need a soil host (dirt, grass, rich soil); bedrock and lava never host;
 // at most REALM_PLANT_CAP plants. Growth, splicing and the harvest reuse the farm's pure parts (farm.ts harvestPlant / harvestToState,
 // splice.ts); the ledger reasons are the room ones ('plant', 'splice', 'harvest'), notes "<seed>@realm@x,y,z". Plants do not block walking.
-import { REALM_PLANT_CAP } from '../config/realm.ts';
+import { REALM_GEN_PLATE, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from '../farm.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -24,9 +24,36 @@ import { plantRealmTree, realmTreeAt, realmTreeTrunkAt } from './trees.ts';
 import { isSaplingId } from '../treeData.ts';
 import { ownedClothing } from '../wardrobe.ts';
 import type { RealmBody } from './walk.ts';
-import { inWilds } from './plots.ts';
+import { inWilds, protectedPlot } from './plots.ts';
 
 const above = (c: RealmCell): RealmCell => ({ x: c.x, y: c.y + 1, z: c.z });
+
+/** LAND PLATE S4: a plant is a CROP (its first seed is a food seed) or a SEED TREE (every other seed); a splice keeps the first seed's kind. */
+export const isRealmCrop = (plant: Pick<Plant, 'seed'>): boolean => isFoodSeed(plant.seed);
+
+/** Crops and seed trees of a realm (the plate's two caps). */
+export function realmPlantCounts(plants: Readonly<Record<string, Plant>>): { crops: number; trees: number } {
+  let crops = 0;
+  let trees = 0;
+  for (const p of Object.values(plants)) if (isRealmCrop(p)) crops++;
+  else trees++;
+  return { crops, trees };
+}
+
+/**
+ * The plant caps. A PLATE (gen 3) counts crops (REALM_PLATE_CROP_CAP) and seed trees (REALM_PLATE_SEED_TREE_CAP) apart: a food seed is
+ * refused 'too_many_plants' when the crops are full, any other seed 'too_many_seed_trees' when the trees are; without a seed only a full
+ * plate refuses. Every other land keeps ONE cap for all plants (REALM_PLANT_CAP), as before.
+ */
+export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, gen: number, seed: SeedId | null): RealmProblem | null {
+  if (gen !== REALM_GEN_PLATE) return Object.keys(plants).length >= REALM_PLANT_CAP ? 'too_many_plants' : null;
+  const n = realmPlantCounts(plants);
+  const cropsFull = n.crops >= REALM_PLATE_CROP_CAP;
+  const treesFull = n.trees >= REALM_PLATE_SEED_TREE_CAP;
+  if (seed === null) return cropsFull && treesFull ? 'too_many_plants' : null;
+  if (isFoodSeed(seed)) return cropsFull ? 'too_many_plants' : null;
+  return treesFull ? 'too_many_seed_trees' : null;
+}
 
 /**
  * Why `seed` cannot be planted on `host` now (null = it can). Without a seed only the host is judged. `body` null = no reach check.
@@ -35,14 +62,19 @@ export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGri
   if (!inside(g, host.x, host.y, host.z)) return 'outside';
   if (host.y + 1 >= g.h) return 'too_high';
   if (inWilds(g, host.x, host.z)) return 'protected'; // GEN 2: the wilds grow their own (plots.ts inWilds)
+  // LAND PLATE S4: nothing grows inside the tavern front's footprint (the plate there is open ground; older lands unchanged)
+  if (g.gen === REALM_GEN_PLATE && protectedPlot(g, host.x, host.z)) return 'protected';
   const idx = getCell(g, host.x, host.y, host.z);
   if (!isSolid(g, host.x, host.y, host.z)) return 'no_block';
-  if (idx === R_BEDROCK) return 'no_soil';
+  // LAND PLATE S4: the plate itself (y 0) hosts seed trees; food crops still need a soil block you place (needs_soil below)
+  const plate = g.gen === REALM_GEN_PLATE;
+  if (idx === R_BEDROCK && !(plate && host.y === 0)) return 'no_soil';
   const kind = kindOf(g, host.x, host.y, host.z);
   if (isStairKind(kind)) return 'stairs';
   if (realm.plants[realmKey(host)] || getCell(g, host.x, host.y + 1, host.z) !== R_AIR) return 'taken';
   if (seed !== null && isFoodSeed(seed) && !realmSoilHost(kind)) return 'needs_soil';
-  if (Object.keys(realm.plants).length >= REALM_PLANT_CAP) return 'too_many_plants';
+  const capped = realmPlantCapProblem(realm.plants, g.gen, seed);
+  if (capped) return capped;
   if (body && !inRealmReach(feetCell(body), host, bonus)) return 'reach';
   return null;
 }

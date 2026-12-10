@@ -11,7 +11,7 @@ import { seasonLeaf } from './townSeason3d.ts';
 import { facadeLook, type PaletteName, type TownExit } from '@pixel-hotel/shared';
 import { box, cyl, hex } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
-import { bakeParts, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
+import { bakeParts, bakedGlow, bakedSolid, freeTemplate, joinBaked } from './squareBake.ts';
 import { buildLandscape, landBlocked, roadSeed, roadSway } from './townLandscape3d.ts';
 import { houseFacade } from './townHouses3d.ts';
 import { OUTSKIRT_GAP, outskirtHouses, type OutskirtHouse } from './townOutskirts.ts';
@@ -276,13 +276,16 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
   const out: THREE.Mesh[] = [];
   const scape = new THREE.Group();
   const outskirts = outskirtHouses(w, h, exits);
+  // TOWN 10 DEC (tester L5): the outskirt houses' window glass was dropped at the bake, so they stood dark at night. It is ONE glow mesh
+  // now (bakedGlow: the town grade dims it by day and lights it with the dark, like the houses inside the walls).
+  const glows: THREE.BufferGeometry[] = [];
   for (const side of BACKDROP_SIDES) {
     const extra = new THREE.Group();
     const t = sideTemplate(side, w, h, exits, snow, extra, outskirts);
     scape.add(extra);
     const baked = bakeParts(t);
     freeTemplate(t);
-    baked.glow?.dispose();
+    if (baked.glow) glows.push(baked.glow);
     const along = side === 'north' || side === 'south';
     const len = along ? w : h;
     const bins: THREE.BufferGeometry[][] = Array.from({ length: BACKDROP_PARTS }, () => []);
@@ -300,6 +303,15 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
       m.receiveShadow = true;
       out.push(m);
     });
+  }
+  const glowGeo = joinBaked(glows);
+  if (glowGeo) {
+    glowGeo.computeBoundingSphere();
+    const m = new THREE.Mesh(glowGeo, bakedGlow);
+    m.name = 'town-back-glow';
+    m.castShadow = false;
+    m.receiveShadow = false;
+    out.push(m);
   }
   // THE LANDSCAPE (townLandscape3d.ts) and the plots' furrows and fences: ONE template, baked into SCAPE_BINS meshes by where the part lies
   // (north / south / the two sides), each culled on its own, no shadows. They are not part of the sides above (the side caps stay as they were).

@@ -97,6 +97,34 @@ export function partyCheer(rng: Rng): CuePart[] {
   return parts;
 }
 
+/** TAVERN 10 DEC TOAST: `n` mugs meet (2..8): glassy clinks a few ms apart (no two the same pitch) over one wooden knock. */
+export function toastClink(n: number, rng: Rng): CuePart[] {
+  const k = Math.max(2, Math.min(8, Math.round(n)));
+  const parts: CuePart[] = [{ t: 'tone', wave: 'sine', f0: 170, f1: 105, s: 0.07, g: 0.05 }];
+  for (let i = 0; i < k; i++) {
+    const hz = 1900 + rng() * 900;
+    const d = i * (0.025 + rng() * 0.02);
+    parts.push({ t: 'tone', wave: 'triangle', f0: hz, f1: hz * 0.995, s: 0.14, g: 0.04 / Math.sqrt(k / 2), delay: d });
+  }
+  return parts;
+}
+
+/** TAVERN 10 DEC KITCHEN: a pan on a cooking stove sizzles (a soft high hiss that fades, sometimes a little spit). */
+export function sizzle(rng: Rng): CuePart[] {
+  const parts: CuePart[] = [{ t: 'hiss', s: 0.45 + rng() * 0.4, g: 0.018 + rng() * 0.01, filter: 'highpass', freq: 3800 + rng() * 1500 }];
+  if (rng() < 0.4) parts.push({ t: 'hiss', s: 0.03, g: 0.03, filter: 'bandpass', freq: 5200, at: 0.1 + rng() * 0.3 });
+  return parts;
+}
+
+/** TAVERN 10 DEC KITCHEN: a brewing barrel bubbles: one or two low round "blub"s. */
+export function bubble(rng: Rng): CuePart[] {
+  const n = rng() < 0.5 ? 1 : 2;
+  return Array.from({ length: n }, (_, i) => {
+    const hz = 140 + rng() * 70;
+    return { t: 'tone' as const, wave: 'sine' as const, f0: hz, f1: hz * 1.9, s: 0.07, g: 0.035, delay: i * (0.12 + rng() * 0.1) };
+  });
+}
+
 /** A soft guest laugh: three falling "ha" pulses. */
 export function laugh(rng: Rng): CuePart[] {
   const hz = 240 + rng() * 120;

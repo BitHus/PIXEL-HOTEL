@@ -8,7 +8,10 @@ import { strikeEase, strikePhase, strikeTiming } from './strike.ts';
 import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
-export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | EmoteGesture;
+/** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
+export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | EmoteGesture;
+/** TAVERN 10 DEC: one toast's length (s): up 0.3, the clink at about 0.6, down from 1.2. */
+export const TOAST_POSE_S = 1.6;
 export type ActionGesture = 'swing' | 'chop' | 'punch';
 
 /** How long one action plays (ms): call character.gesture(g, ACTION_MS[g]) on every hit, dig or punch. */
@@ -45,6 +48,8 @@ export interface PoseIn {
   gdur?: number;
   /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
   amp?: number;
+  /** WINGS 10 DEC: 0..1 how much the figure is in the air (a jump or a fall): worn wings beat fast. Unknown = 0. */
+  air?: number;
 }
 
 export interface Joint {
@@ -52,7 +57,7 @@ export interface Joint {
   y: number;
   z: number;
 }
-export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'armR', 'foreR', 'handR', 'skirt', 'cape'] as const;
+export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'armR', 'foreR', 'handR', 'skirt', 'cape', 'wingL', 'wingL2', 'wingL3', 'wingR', 'wingR2', 'wingR3'] as const;
 export type JointName = (typeof JOINTS)[number];
 
 export interface Pose {
@@ -188,6 +193,68 @@ function pulse(t: number, period: number, seed: number): number {
   return s > 0.55 ? Math.min(1, (s - 0.55) / 0.25) : 0;
 }
 
+/** WINGS 10 DEC: the wing bones (rig3d.ts wingL / wingR = the whole wing, 2 = the outer upper fan at the wrist, 3 = the lower fan).
+ *  At rest (all 0) a wing lies flat and open behind the back; + sweep folds it back round the vertical hinge, lift raises the tip,
+ *  fan opens (+) or closes (-) the upper fan, tuck lifts the lower fan. Idle = a slow breath with the tips trailing and now and then
+ *  a quick shiver; walking = a beat every two steps (from the stride, so it never slides); in the air, cheering, jumping or dancing
+ *  = a fast wide beat; seated = folded back and gathered, the lower fan lifted off the seat; lying = flat; knocked down = drooped. */
+export const WING_SWEEP = 0.42;
+function wingPose(o: Pose, p: PoseIn): void {
+  const t = p.t;
+  const s = p.seed;
+  let sweep = WING_SWEEP;
+  let lift = 0;
+  let fan = 0;
+  let tuck = 0;
+  let lag = 0;
+  if (p.gesture === 'death') {
+    sweep = 1.2;
+    lift = -0.4;
+    fan = -0.5;
+    tuck = 0.15;
+  } else if (p.state === 'lie') {
+    // gathered down along the body, so nothing pokes out of the sides of a bed
+    sweep = 0;
+    lift = -0.55;
+    fan = -0.8;
+    tuck = 0.2;
+  } else if (p.state === 'sit') {
+    const b = Math.sin(t * 1.3 + s);
+    sweep = 1.02 + b * 0.05;
+    lift = 0.06;
+    fan = -0.4 + b * 0.03;
+    tuck = 0.8;
+    lag = 0.1;
+  } else {
+    const w = p.walkMix;
+    const b = Math.sin(t * 1.7 + s);
+    const shiver = pulse(t, 5.5, s + 1) * Math.sin(t * 21);
+    const f = Math.sin(p.phase * 0.5);
+    sweep = WING_SWEEP + (b * 0.17 + shiver * 0.1) * (1 - w) + (0.1 + f * 0.42) * w;
+    lift = b * 0.05 * (1 - w) + f * 0.1 * w;
+    lag = Math.sin(t * 1.7 + s - 0.9) * 0.14 * (1 - w) + Math.sin(p.phase * 0.5 - 1) * 0.3 * w;
+    fan = Math.sin(t * 1.7 + s - 0.5) * 0.06 * (1 - w) - 0.05 * w;
+    tuck = -Math.sin(t * 1.7 + s - 1.2) * 0.06 * (1 - w) + Math.sin(p.phase * 0.5 - 1.4) * 0.12 * w;
+  }
+  const g = p.gesture;
+  const dance = g === 'dance1' || g === 'dance2' || g === 'dance3' || g === 'dance4';
+  const lively = p.state === 'lie' || g === 'death' ? 0 : Math.max(Math.min(1, Math.max(0, p.air ?? 0)), g === 'cheer' || g === 'jump' ? 1 : dance ? 0.6 : 0);
+  if (lively > 0) {
+    const q = Math.sin(t * 15);
+    sweep += (0.5 + q * 0.5 - sweep) * lively;
+    lift += (0.2 - q * 0.16 - lift) * lively;
+    lag += (Math.sin(t * 15 - 1.1) * 0.34 - lag) * lively;
+    fan += (0.12 - fan) * lively;
+    tuck += (Math.sin(t * 15 - 1.6) * 0.2 - tuck) * lively;
+  }
+  o.rot.wingR = j(0, sweep, lift);
+  o.rot.wingL = j(0, -sweep, -lift);
+  o.rot.wingR2 = j(0, lag, fan);
+  o.rot.wingL2 = j(0, -lag, -fan);
+  o.rot.wingR3 = j(0, lag * 0.8, tuck);
+  o.rot.wingL3 = j(0, -lag * 0.8, -tuck);
+}
+
 export function poseFor(p: PoseIn): Pose {
   const o = blank();
   const r = o.rot;
@@ -300,6 +367,29 @@ export function poseFor(p: PoseIn): Pose {
       r.head.x = p.gesture === 'drink' ? -up * 0.25 : up * 0.06;
       break;
     }
+    case 'talk': {
+      // TAVERN 10 DEC table talk: the right hand tells the story, the head nods along (seeded so two talkers never move in step).
+      const s = p.seed;
+      r.armR.x = -0.55 + Math.sin(t * 4.1 + s) * 0.2;
+      r.foreR.x = -1.1 + Math.sin(t * 5.3 + s * 1.7) * 0.35;
+      r.armR.z = 0.3 + Math.sin(t * 3.2 + s) * 0.12;
+      r.armR.y = -0.2;
+      r.head.x = Math.sin(t * 7.5 + s) * 0.07;
+      r.head.z = Math.sin(t * 2.1 + s) * 0.06;
+      break;
+    }
+    case 'toast': {
+      // TAVERN 10 DEC: the mug goes up and in (0.3 s), a small forward bump at the clink, down from 1.2 s (TOAST_POSE_S).
+      const gt = p.gt ?? 0;
+      const k = gt < 0.3 ? gt / 0.3 : gt < 1.2 ? 1 : Math.max(0, 1 - (gt - 1.2) / (TOAST_POSE_S - 1.2));
+      const bump = gt > 0.5 && gt < 0.75 ? Math.sin(((gt - 0.5) / 0.25) * Math.PI) : 0;
+      r.armR.x = -1.85 * k - bump * 0.18;
+      r.foreR.x = -0.45 * k;
+      r.armR.z = 0.15;
+      r.armR.y = -0.3 * k;
+      r.head.x = -0.12 * k;
+      break;
+    }
     case 'swing': {
       // One play over its time (it loops while the gesture is held without a time).
       const dur = p.gdur ?? ACTION_MS.swing / 1000;
@@ -340,6 +430,7 @@ export function poseFor(p: PoseIn): Pose {
       if (isEmoteGesture(p.gesture) && p.state !== 'lie') applyEmote(o, p.gesture, p.gt ?? 0, p.state === 'sit');
       break;
   }
+  wingPose(o, p);
   return o;
 }
 
@@ -391,6 +482,11 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     f.mouth = 'smile';
   } else if (gesture === 'eat') {
     f.mouth = Math.sin(t * 14) > 0 ? 'o' : 'flat';
+  } else if (gesture === 'talk') {
+    f.mouth = Math.sin(t * 16) > 0.1 ? 'o' : 'smile';
+  } else if (gesture === 'toast') {
+    f.joy = true;
+    f.mouth = 'smile';
   } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch') {
     f.mouth = 'o';
     f.brow = -0.25;

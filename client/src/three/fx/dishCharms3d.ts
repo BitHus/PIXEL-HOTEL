@@ -213,6 +213,44 @@ const FIXED: Readonly<Record<string, Build>> = {
   hearty_hotpot: (g) => { const v = pot(); add(g, [...v.parts, ...surface(v, C.oak, C.sand, [C.orange, C.sand, C.green])], crop('brown_cap', 0.55, at(0.1, -0.25, v.top - 0.05)), crop('leek', 0.75, at(-0.2, 0.3, v.top - 0.05), -0.5)); },
   sunmelon_tart: (g) => { add(g, [...tart(C.butter, C.white), ...[[0.3, 0.2], [-0.2, 0.3], [0.05, -0.35]].map(([f, r], i): Part => ({ geo: cy(0.22, 0.22, 0.06, 3), c: i % 2 ? C.lime : C.amber, p: at(f!, r!, 0.3), r: [0, i, 0] })), { geo: sp(0.1), c: C.wine, p: at(0, 0, 0.34) }]); },
   honeyed_roots: (g) => { const v = plate(); add(g, [...v.parts, ...glazeDrips(v.top + 0.25)], crop('honey_root', 1.0, at(0, -0.2, v.top), 0.3), crop('carrot', 0.8, at(-0.15, 0.3, v.top + 0.05), -1.0)); },
+  // MI-2 FISH KITCHEN: each dish shows its own fish (the bag fish, same-model rule) on its own vessel.
+  mudfin_fritters: (g) => {
+    const v = plate();
+    add(g, [...v.parts, ...[[0.3, -0.35], [-0.3, -0.3], [0.05, 0.4], [-0.35, 0.3]].map(([f, r]): Part => ({ geo: sp(0.24), c: C.amber, p: at(f!, r!, v.top + 0.14), s: [1.2, 0.7, 1] })), ...garnish(v)],
+      fish('mudfin', 0.95, at(0.1, 0, v.top + 0.3), 0.2));
+  },
+  minnow_skewers: (g) => {
+    const v = plate(C.green);
+    add(g, [...v.parts, ...[-0.28, 0.28].map((r): Part => ({ geo: cy(0.03, 0.03, 1.9, 8), c: C.sand, p: at(0, r, v.top + 0.22), r: [0, ISO_YAW0 + 0.12 + PI / 2, PI / 2 - 0.25] }))],
+      fish('reed_minnow', 0.75, at(-0.35, -0.28, v.top + 0.32), 0.1), fish('reed_minnow', 0.75, at(0.35, -0.28, v.top + 0.32), 0.1), fish('reed_minnow', 0.75, at(0, 0.28, v.top + 0.32), -0.1));
+  },
+  goby_crisps: (g) => {
+    const v = bowl();
+    add(g, [...v.parts, { geo: cap(0.7, 1), c: C.butter, p: [0, v.top - 0.04, 0], s: [1, 0.35, 1] }, ...[[0.25, 0.3], [-0.3, 0.2], [0.05, -0.35]].map(([f, r]): Part => ({ geo: new THREE.BoxGeometry(0.22, 0.05, 0.16), c: C.amber, p: at(f!, r!, v.top + 0.18), r: [0.4, f!, 0.3] }))],
+      fish('dune_goby', 0.9, at(-0.1, 0, v.top + 0.42), -0.5));
+  },
+  smoked_dace: (g) => {
+    const v = plate(C.rust);
+    add(g, [...v.parts, ...[[0.35, 0.35], [0.4, -0.3]].map(([f, r]): Part => ({ geo: to(0.14, 0.05), c: C.orchid, p: at(f!, r!, v.top + 0.04), r: [PI / 2, 0, 0] })), { geo: sp(0.1), c: C.silver, p: at(-0.3, 0.45, v.top + 0.5), s: [1.6, 1, 1] }],
+      fish('silver_dace', 1.35, at(-0.05, -0.05, v.top + 0.34), 0.1));
+  },
+  loach_leek_pot: (g) => { const v = pot(); add(g, [...v.parts, ...surface(v, C.green, C.lime, [C.tan, C.cream])], fish('pond_loach', 1.0, at(-0.1, 0.15, v.top + 0.35), -PI / 2 + 0.5), crop('leek', 0.75, at(0.1, -0.3, v.top - 0.05), 0.6)); },
+  catfish_chowder: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.cream, C.white, [C.sand, C.forest, C.sand])], fish('moss_catfish', 1.0, at(-0.15, 0.1, v.top + 0.38), -PI / 2 + 0.35)); },
+  glowgill_broth: (g) => { const v = bowl(); add(g, [...v.parts, ...surface(v, C.night, C.butter, [C.cream])], fish('glowgill', 0.95, at(-0.1, 0.15, v.top + 0.36), -PI / 2 + 0.4), crop('brown_cap', 0.5, at(0.1, -0.35, v.top - 0.04), 0.3)); },
+  frostfin_on_leeks: (g) => {
+    const v = plate(C.sky);
+    add(g, [...v.parts, ...[[-0.35, 0.1], [-0.1, 0.1], [0.15, 0.1], [0.4, 0.1]].map(([f, r]): Part => ({ geo: ca(0.07, 0.5), c: C.lime, p: at(f!, r!, v.top + 0.06), r: [PI / 2, ISO_YAW0, 0] }))],
+      fish('frostfin_char', 1.4, at(0.05, -0.05, v.top + 0.35), 0.1));
+  },
+  peppered_pike: (g) => {
+    const v = plate();
+    add(g, [...v.parts, ...[[0.4, 0.4], [-0.4, 0.35], [0.45, -0.4], [-0.15, 0.5]].map(([f, r]): Part => ({ geo: sp(0.05), c: C.ink, p: at(f!, r!, v.top + 0.05) }))],
+      fish('stripe_pike', 1.5, at(0.05, 0, v.top + 0.33), 0.12), crop('pepper', 0.55, at(-0.35, -0.45, v.top), 0.4));
+  },
+  sturgeon_roast: (g) => {
+    const v = plate(C.plum);
+    add(g, [...v.parts, ...glazeDrips(v.top + 0.25), ...garnish(v)], fish('glass_sturgeon', 1.6, at(0.05, 0, v.top + 0.36), 0.12), crop('honey_root', 0.6, at(-0.3, 0.45, v.top), 0.3));
+  },
 };
 
 /** The free-slot templates: root_pot / root_roast / fruit_glaze / fish_pie + member. */
@@ -240,7 +278,7 @@ function slotDish(id: string, g: THREE.Group): boolean {
   return true;
 }
 
-const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+)$/;
+const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+|mudfin_fritters|minnow_skewers|smoked_dace|frostfin_on_leeks|peppered_pike|sturgeon_roast)$/;
 /** The dish charm model for a food id, or null. */
 export function dishModel(id: string): THREE.Group | null {
   const g = new THREE.Group();

@@ -86,6 +86,12 @@ export class OwnAvatar3d {
     this.c.sit(at, yaw, seatY);
   }
 
+  /** MI-1: lies in a bed (a 'lie' seat): `at` = the middle of the body, head toward yaw + pi, bedY = the mattress top. */
+  lie(at: Point, yaw: number, bedY?: number): void {
+    this.ring.visible = false;
+    this.c.lie(at, yaw, bedY);
+  }
+
   /** The tray in the hands: up to TRAY_MAX mugs or dishes (empty = hands free). Hidden during a run (setRunMode). */
   setTray(items: readonly MaterialId[]): void {
     this.trayItems = [...items];

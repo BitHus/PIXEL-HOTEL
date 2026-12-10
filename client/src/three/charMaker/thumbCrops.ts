@@ -6,7 +6,7 @@ import { BLOCKY, type Proportions } from '../people/blocky/proportions.ts';
 import { chestAt, headMidAt, headTopAt } from '../people/blocky/heights.ts';
 
 /** outfit (clothing r1) = feet to shoulders: long robes, dresses, cloaks and tabards that the body crop cut off at the hem. */
-export type Crop = 'head' | 'body' | 'legs' | 'full' | 'outfit';
+export type Crop = 'head' | 'body' | 'legs' | 'full' | 'outfit' | 'wide';
 
 /** Room over the bare head for the tallest hats, as a share of the head height (heights.ts HAT_ROOM). */
 const HAT_ROOM = 0.45;
@@ -22,6 +22,8 @@ export function cropFor(crop: Crop, P: Proportions = BLOCKY): { y: number; h: nu
     return { y: shoulders * 0.5, h: Math.max(shoulders * 1.25, (P.armX + P.armW) * 2.9) };
   }
   const top = headTopAt(P, hip) + P.headH * HAT_ROOM;
+  // WINGS 10 DEC: wide = the whole figure with room for a spread pair of wings (about 0.95 a side)
+  if (crop === 'wide') return { y: top / 2 - 0.08, h: Math.max(top * 1.1, WING_VIEW) };
   return { y: top / 2, h: top * 1.1 };
 }
 
@@ -39,13 +41,16 @@ const LONG = new Set(['tunic', 'smock', 'kirtle', 'wayfarer_cloak', 'ember_robe'
 const BACK_HAIR = new Set(['long', 'ponytail', 'top_knot', 'braids']);
 /** Pieces that are worn on the back: seen from behind over the shoulder. */
 const BACK_PIECES = new Set(['cloak']);
+/** WINGS 10 DEC: back pieces far wider than the doll get the wide crop; WING_VIEW = its view size (world units). */
+const WIDE_BACK = new Set(['moth_wings']);
+const WING_VIEW = 2.15;
 
 export function pieceView(slot: string, id: string): PieceView {
   if (slot === 'hat' || slot === 'body') return { crop: 'head', yaw: THUMB_YAW };
   if (slot === 'hair') return { crop: 'head', yaw: BACK_HAIR.has(id) ? -1.05 : THUMB_YAW };
   if (slot === 'bottoms' || slot === 'shoes') return { crop: 'legs', yaw: THUMB_YAW };
   // EI-R2: wings, capes and packs are seen from behind over the shoulder; a staff rises over the head; spectacles on the face.
-  if (slot === 'back') return { crop: 'full', yaw: Math.PI - 0.6 };
+  if (slot === 'back') return WIDE_BACK.has(id) ? { crop: 'wide', yaw: Math.PI } : { crop: 'full', yaw: Math.PI - 0.6 };
   if (slot === 'hand') return { crop: 'full', yaw: THUMB_YAW };
   if (slot === 'face') return { crop: 'head', yaw: THUMB_YAW };
   if (BACK_PIECES.has(id)) return { crop: 'outfit', yaw: Math.PI - 0.6 };

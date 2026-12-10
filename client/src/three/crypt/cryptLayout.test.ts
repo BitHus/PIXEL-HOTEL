@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
-import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
+import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, evenLowRuns, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -97,6 +97,29 @@ describe('crypt 3D layout', () => {
     expect(capLips(CRYPT_WALL_FRONT, [CRYPT_WALL_STUB, 'floor', 'floor', CRYPT_WALL_FRONT])).toEqual([true, true, true, false]);
     expect(capLips(CRYPT_WALL_STUB, [CRYPT_WALL_FRONT, CRYPT_WALL_STUB, null, 'floor'])).toEqual([false, false, false, true]);
     expect(SIDES).toHaveLength(4);
+  });
+
+  it('FIXLIST CX-9: a gap of one or two full walls inside a low run drops low (one cap); longer gaps, open ends and floor stay', () => {
+    const F = CRYPT_WALL_H;
+    const L = CRYPT_WALL_FRONT;
+    const S = CRYPT_WALL_STUB;
+    const cols = 10;
+    // Row 0: L F L F F L F F F L (gaps of 1, 2, then 3). Index = column.
+    const row = [L, F, L, F, F, L, F, F, F, L];
+    const out = evenLowRuns(new Map(row.map((h, c) => [c, h])), cols);
+    expect([...out.values()]).toEqual([L, L, L, L, L, L, F, F, F, L]);
+    // The lower end wins (a stub end keeps the gap at stub height: never taller than either end).
+    expect(evenLowRuns(new Map([[0, S], [10, F], [20, L]]), cols).get(10)).toBe(S);
+    // A missing cell (floor or rock) breaks the run; a full wall with low on one side only stays full.
+    expect(evenLowRuns(new Map([[0, L], [1, F], [3, L]]), cols).get(1)).toBe(F);
+    expect(evenLowRuns(new Map([[0, L], [1, F]]), cols).get(1)).toBe(F);
+    // Never wraps a row end.
+    expect(evenLowRuns(new Map([[9, L], [10, F], [11, L]]), cols).get(10)).toBe(F);
+    // A vertical run (one column, rows 0..2) evens too.
+    expect(evenLowRuns(new Map([[3, L], [13, F], [23, L]]), cols).get(13)).toBe(L);
+    expect(evenLowRuns(new Map([[8, L], [9, F], [10, L]]), cols).get(9)).toBe(F);
+    // Never raises a wall.
+    for (const [k, h] of out) expect(h).toBeLessThanOrEqual(row[k]!);
   });
 
   it('FIXLIST S-11: a banner hangs on a wall only when the block north of it is not floor', () => {

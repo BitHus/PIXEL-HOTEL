@@ -48,6 +48,10 @@ import { MineMap3d } from './mineMap3d.ts';
 import { MineMobs3d } from './mineMobs3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
 import { stepToward } from './mineReach.ts';
+import { MineFx3d } from './mineFx3d.ts';
+import { CaveDress3d } from './caveDress3d.ts';
+import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
+import { nodeLook } from './mineLayout.ts';
 
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy (CSS px). */
@@ -96,11 +100,12 @@ export interface Mine3dHooks {
   done(result: RunResult): void | Promise<void>;
 }
 
-interface Chip {
-  mesh: THREE.Mesh;
-  v: THREE.Vector3;
-  age: number;
-}
+/** MINE 10 Dec: at most one "Something glints" toast per this many ms (the sparkle still shows for every rare node). */
+const SIGHTING_TOAST_MS = 6000;
+/** Ore nodes checked for twinkles per frame (the nearest lit ones). */
+const TWINKLE_NODES = 40;
+/** Grit specks per second over a cracking cave-in tile. */
+const DRIZZLE_RATE = 14;
 
 export function setupMine3d(h: Mine3dHooks) {
   const { api, me, toast } = h;
@@ -110,6 +115,13 @@ export function setupMine3d(h: Mine3dHooks) {
   const lantern = new THREE.PointLight(hex('butter'), 7, 9, 1.3);
   scene.add(hemi, lantern);
   const map = new MineMap3d(scene);
+  // MINE 10 Dec: the cave dressing (stalagmites, mushrooms, timber, lantern posts, the camp) and the effects layers (chips, dust, sparks).
+  const dress = new CaveDress3d(scene);
+  const fx = new MineFx3d(scene);
+  /** Cave-in tile states seen last frame (fallenSince), the rare nodes already sparkled on this depth, the last sighting toast. */
+  const hazardSeen = new Map<number, string>();
+  const announced = new Set<number>();
+  let sightingToastAt = -Infinity;
   const mobs = new MineMobs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
@@ -195,7 +207,6 @@ export function setupMine3d(h: Mine3dHooks) {
   let home: { x: number; y: number } | null = null;
   let disp = { x: 0, y: 0 };
   let shake = 0;
-  const chips: Chip[] = [];
   /** The press: a held dig (cell), a walk, or a tap-only enemy. */
   // RUN 3D-3 #3: imAt = the screen point where the held dig last picked its block; ia = a block dug on the way to an unreachable one (#8).
   let press: { kind: 'dig' | 'walk' | 'enemy'; cell: number | null; enemy: number | null; at: Screen; aimAt: Screen; via: number | null } | null = null;
@@ -269,9 +280,15 @@ export function setupMine3d(h: Mine3dHooks) {
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols) });
   }
 
-  function newFloor(r: DungeonRun): void {
+  function newFloor(r: DungeonRun, deeper = false): void {
     fog.reset();
     map.setFloor(r);
+    dress.setFloor(r);
+    fx.clear();
+    hazardSeen.clear();
+    announced.clear();
+    // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
+    if (deeper) hud.descend(r.floor);
     mobs.clear();
     trail.reset();
     renderClock.reset();
@@ -368,7 +385,7 @@ export function setupMine3d(h: Mine3dHooks) {
     const before = run;
     if (!before || !active) return;
     run = u.run;
-    if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run);
+    if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run, u.run.floor > before.floor);
     else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
@@ -402,26 +419,38 @@ export function setupMine3d(h: Mine3dHooks) {
         showLabel(r, e.cell);
         faceCell(e.cell);
         void waitImpact(hitMs).then(() => {
+          if (!active) return;
           map.punch(e.cell);
           if (cave && h.block) h.block('hit', kind, progress);
           else h.sfx?.('punch');
-          spawnChips(e.cell, kind, 4);
+          spawnChips(e.cell, kind, 5);
           nudgeToCell(e.cell, 'dig'); // AF10: a whisper toward the rock, a faint tick
           haptic('hit');
         });
       } else if (e.t === 'dig_broken') {
         if (label.key === String(e.cell)) label.hide();
-        me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() }); // O20 (the break puff is not delayed yet)
-        spawnChips(e.cell, e.kind, 10);
-        if (r.dig?.cave && h.block) h.block('break', e.kind, 1);
-        else h.sfx?.('break');
+        // O20 + MINE 10 Dec: the rock stays standing until the pickaxe lands, THEN it bursts (sound, chunks, dust, the nudge).
+        const hitMs = me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        const cave = !!r.dig?.cave;
+        if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
-        // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
-        nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
-        haptic('break');
+        const floorN = r.map.n;
+        void waitImpact(hitMs).then(() => {
+          map.unlinger(e.cell);
+          if (!active || run?.map.n !== floorN) return;
+          map.punch(e.cell);
+          breakBurst(e.cell, e.kind);
+          if (cave && h.block) h.block('break', e.kind, 1);
+          else h.sfx?.('break');
+          // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
+          nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
+          haptic('break');
+        });
       } else if (e.t === 'ladder_found') {
         map.revealLadder();
         shake = Math.max(shake, 0.1);
+        // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
+        fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
         toast('You found the ladder down!');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
@@ -511,19 +540,74 @@ export function setupMine3d(h: Mine3dHooks) {
     nudge = nextNudge(nudge, kind, cx - disp.x, cy - disp.y, clockS, prefersReducedMotion());
   }
 
+  /** The chip colours of a kind: mostly the rock, some of the detail (the ore's colour). */
+  function chipColors(kind: MineBlockId): string[] {
+    const look = mineBlockLook(kind);
+    return [hex(look.base), hex(look.base), hex(look.detail)];
+  }
+
+  /** A hit: chips fly away from the avatar (J4) off the rock's face, with a little grit (MINE 10 Dec: pooled, no mesh per chip). */
   function spawnChips(cell: number, kind: MineBlockId | '', n: number): void {
     if (!run || !kind) return;
-    const look = mineBlockLook(kind);
     const cx = (cell % run.map.cols) + 0.5;
     const cz = Math.floor(cell / run.map.cols) + 0.5;
-    // The chips fly away from the avatar (J4).
     const away = Math.atan2(cx - disp.x / U, cz - disp.y / U);
-    for (let i = 0; i < n; i++) {
-      const mesh = new THREE.Mesh(chipGeo, new THREE.MeshStandardMaterial({ color: hex(i % 3 ? look.base : look.detail), roughness: 1 }));
-      mesh.position.set(cx, 0.6, cz);
-      const a = away + (i / n - 0.5) * 2.2;
-      chips.push({ mesh, v: new THREE.Vector3(Math.sin(a) * 1.8, 2.2 + (i % 4) * 0.5, Math.cos(a) * 1.8), age: 0 });
-      scene.add(mesh);
+    // From the side facing the avatar, a little above the middle of the rock.
+    fx.chips(cx - Math.sin(away) * 0.3, Math.max(0.3, map.nodeTop(cell) * 0.7), cz - Math.cos(away) * 0.3, away, chipColors(kind), n);
+  }
+
+  /** MINE 10 Dec: a node breaks: chunks and dust; ore also throws sparks in its rank colour (rare ore more). */
+  function breakBurst(cell: number, kind: MineBlockId): void {
+    if (!run) return;
+    const cx = (cell % run.map.cols) + 0.5;
+    const cz = Math.floor(cell / run.map.cols) + 0.5;
+    const h0 = map.nodeTop(cell);
+    fx.burst(cx, cz, h0, chipColors(kind), 12);
+    const sp = oreSparkle(kind);
+    if (sp) fx.sparkle(cx, h0 * 0.8, cz, sp.color, sp.rate >= 1 ? 16 : 6, sp.rate >= 1 ? 1.1 : 0.7);
+  }
+
+  /**
+   * MINE 10 Dec, per frame (look only): lit ore TWINKLES by rank (rare in its rank colour, more often); a RARE node seen for the first
+   * time sparkles once (+ a "Something glints" toast at most every SIGHTING_TOAST_MS); grit DRIZZLES over a cracking cave-in tile; a
+   * tile that just FELL drops its rocks (whether or not you stood on it) and shakes the camera by distance.
+   */
+  function caveMoments(r: DungeonRun, dt: number, ax: number, az: number): void {
+    const d = r.dig;
+    if (!d?.cave) return;
+    const cols = r.map.cols;
+    const lit: number[] = [];
+    for (const cell of fog.lit) if (d.kinds[cell] && d.kinds[cell] !== 'bedrock') lit.push(cell);
+    if (lit.length > TWINKLE_NODES) lit.sort((a, b) => Math.hypot((a % cols) + 0.5 - ax, Math.floor(a / cols) + 0.5 - az) - Math.hypot((b % cols) + 0.5 - ax, Math.floor(b / cols) + 0.5 - az));
+    for (const cell of lit.slice(0, TWINKLE_NODES)) {
+      const sp = oreSparkle(d.kinds[cell] as MineBlockId);
+      if (!sp || Math.random() > sp.rate * dt) continue;
+      const n = nodeLook(cell);
+      const a = Math.random() * Math.PI * 2;
+      const rr = 0.18 + Math.random() * 0.18;
+      fx.twinkle((cell % cols) + 0.5 + Math.sin(a) * rr, n.h * (0.55 + Math.random() * 0.45), Math.floor(cell / cols) + 0.5 + Math.cos(a) * rr, sp.color, sp.size);
+    }
+    const fresh = newRareSightings(r, fog.lit, announced);
+    for (const cell of fresh) {
+      announced.add(cell);
+      const kind = d.kinds[cell] as MineBlockId;
+      const sp = oreSparkle(kind);
+      fx.sparkle((cell % cols) + 0.5, nodeLook(cell).h, Math.floor(cell / cols) + 0.5, sp?.color ?? hex('white'), 14, 0.8);
+      const now = performance.now();
+      if (now - sightingToastAt > SIGHTING_TOAST_MS) {
+        sightingToastAt = now;
+        toast(sightingLine(kind));
+        haptic('hit');
+      }
+    }
+    for (const hz of d.hazards) if (hz.state === 'cracking' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE);
+    for (const cell of fallenSince(r, hazardSeen)) {
+      if (!fog.seen.has(cell)) continue;
+      const x = (cell % cols) + 0.5;
+      const z = Math.floor(cell / cols) + 0.5;
+      fx.rockfall(x, z, chipColors('stone'));
+      shake = Math.max(shake, fallShake(Math.hypot(x - ax, z - az)));
+      if (h.block && Math.hypot(x - ax, z - az) < 8) h.block('break', 'stone', 1);
     }
   }
 
@@ -570,8 +654,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
     label.hide();
-    for (const c of chips) scene.remove(c.mesh);
-    chips.length = 0;
+    fx.clear();
     me.c.hold(null);
     me.c.gesture(null);
     me.setApron(true);
@@ -794,20 +877,13 @@ export function setupMine3d(h: Mine3dHooks) {
       lantern.position.set(ax + g.x * 0.7, 2.3, az + g.z * 0.7);
       lantern.distance = (lightPx / U) * 1.35;
       lantern.intensity = 6.5 + Math.sin(t * 9) * 0.25 + Math.sin(t * 23) * 0.15;
-      for (let i = chips.length - 1; i >= 0; i--) {
-        const c = chips[i]!;
-        c.age += dt;
-        c.v.y -= 9 * dt;
-        c.mesh.position.addScaledVector(c.v, dt);
-        if (c.mesh.position.y < 0.04) {
-          c.mesh.position.y = 0.04;
-          c.v.multiplyScalar(0.4);
-        }
-        if (c.age > 0.6) {
-          scene.remove(c.mesh);
-          chips.splice(i, 1);
-        }
-      }
+      // MINE 10 Dec: dressing, ore twinkles, rare sightings, the cave-in drizzle and rockfall, then the effects move.
+      const reduced = prefersReducedMotion();
+      fx.setReduced(reduced);
+      dress.refresh(fog.seen);
+      dress.update(t, reduced);
+      caveMoments(r, dt, ax, az);
+      fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).
       rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));
       if (shake > 0) {
@@ -842,8 +918,6 @@ export function setupMine3d(h: Mine3dHooks) {
     seen: () => fog.seen,
   };
 }
-
-const chipGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
 
 /** The 2D run screens still carry the retired .frame class: give them the Lantern Dark look (lantern.css .confirm-panel.ui-panel). */
 export function skinPanels(ui: HTMLElement): void {

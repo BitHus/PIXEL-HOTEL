@@ -55,7 +55,17 @@
     "cap_skewers": ["warm", "savoury"],
     "hearty_hotpot": ["warm", "savoury"],
     "sunmelon_tart": ["cold", "sweet"],
-    "honeyed_roots": ["warm", "sweet"]
+    "honeyed_roots": ["warm", "sweet"],
+    "mudfin_fritters": ["warm", "savoury"],
+    "minnow_skewers": ["warm", "savoury"],
+    "goby_crisps": ["warm", "savoury"],
+    "smoked_dace": ["cold", "savoury"],
+    "loach_leek_pot": ["warm", "savoury"],
+    "catfish_chowder": ["warm", "savoury"],
+    "glowgill_broth": ["warm", "savoury"],
+    "frostfin_on_leeks": ["cold", "savoury"],
+    "peppered_pike": ["warm", "savoury"],
+    "sturgeon_roast": ["warm", "savoury"]
   },
   "templates": {
     "root_pot": ["warm", "savoury"],

@@ -7,7 +7,7 @@ import type { FurnitureType, Point, Rect } from './types.ts';
 export const SMALL_DECOR_MAX_HEIGHT = 49;
 
 /** One-cell low pieces that still stay on the grid: heavy things and pieces with a job (the cat's basket, the bard's stool, the step). */
-export const PLACE_FREE_NEVER: ReadonlySet<string> = new Set(['anvil', 'anchor', 'stone_planter', 'step_block', 'pet_basket', 'bard_stool']);
+export const PLACE_FREE_NEVER: ReadonlySet<string> = new Set(['anvil', 'anchor', 'stone_planter', 'step_block', 'pet_basket', 'bard_stool', 'washstand']); // MI-1: the washstand is bedroom furniture (it stands on its cell)
 /** Pieces placed free although the rule of thumb says no (none today; the list keeps the rule honest). */
 export const PLACE_FREE_ALSO: ReadonlySet<string> = new Set<string>([]);
 

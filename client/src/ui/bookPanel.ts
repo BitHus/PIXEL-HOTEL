@@ -149,16 +149,16 @@ function nameOfItem(id: string): string {
 
 /**
  * LR1 THE LEGENDARY ROAD (shared legendaryRoad.ts): the goal page of the Splice tab. The two legendary blocks show from day one as '???';
- * a step is '?' until one of its two seeds was seen, then its clue; once made, its name and pair. Plain rows (art hook: book-road classes).
+ * a step is 'not found yet' until one of its two seeds was seen, then its clue too; once made, its name and pair. Plain rows (art hook: book-road classes).
  */
 function roadBox(p: { seen: Readonly<Record<string, unknown>>; splicesFound: readonly string[] }): HTMLElement {
   const box = el('div', 'panel-info book-road');
   box.appendChild(el('div', 'book-road-title', 'Legendary road: two seeds a step, four steps up'));
   for (const n of legendaryRoad(p)) {
     const row = el('div', `book-road-step book-road-${n.state}`);
-    const name = n.name ?? (n.goal ? '??? (legendary block)' : n.state === 'hidden' ? '?' : '???');
-    const label = rankName('span', 'book-road-name', `${'*'.repeat(n.depth)} ${name}`, n.seed);
-    row.appendChild(label);
+    // TESTER 10 DEC L1: plain words (the pixel font turned '*' into dots and a glowing '???' into '999'); no rarity glow until found.
+    const text = `Step ${n.depth}: ${n.name ?? (n.goal ? 'a legendary block' : 'not found yet')}`;
+    row.appendChild(n.name ? rankName('span', 'book-road-name', text, n.seed) : el('span', 'book-road-name', text));
     if (n.pair) row.appendChild(el('span', 'book-road-pair', ` = ${nameOfItem(n.pair[0])} + ${nameOfItem(n.pair[1])}`));
     else if (n.clue) row.appendChild(el('span', 'book-road-clue', ` "${n.clue}"`));
     box.appendChild(row);

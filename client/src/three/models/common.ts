@@ -121,9 +121,44 @@ export function fire(p: THREE.Object3D, x: number, y: number, z: number, size: n
   p.add(o);
 }
 
+/** True when `a` is `o` or one of its parents. */
+function under(o: THREE.Object3D, a: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === a) return true;
+  return false;
+}
+
+/**
+ * RF LIVE PARTS (rare finds, models/rareFinds.ts): a subtree marked userData.live (a floating pearl, a turning diamond, a beating
+ * heart) is baked on its own (one mesh per material, in its own frame, so it turns round its own origin) and kept as a CHILD of the
+ * model with userData.dynamic = true: every clone shares its buffers, the room batch never merges it (mergeStatic.ts), and
+ * room/rareFindLife3d.ts moves it. Its userData (the motion recipe) is kept. Flames never go inside a live part.
+ */
+function takeLive(raw: THREE.Group): THREE.Group[] {
+  const lives: THREE.Object3D[] = [];
+  raw.traverse((o) => {
+    if (o !== raw && o.userData.live && !lives.some((l) => under(o, l))) lives.push(o);
+  });
+  return lives.map((l) => {
+    const m = l.matrixWorld.clone();
+    l.removeFromParent();
+    l.position.set(0, 0, 0);
+    l.quaternion.identity();
+    l.scale.set(1, 1, 1);
+    const data = l.userData;
+    l.userData = {}; // (the inner bake must not take it again)
+    const inner = new THREE.Group();
+    inner.add(l);
+    const b = bake(inner);
+    b.userData = { ...data, dynamic: true };
+    m.decompose(b.position, b.quaternion, b.scale);
+    return b;
+  });
+}
+
 /** Merges a built group into one mesh per material and lists its flames. */
 function bake(raw: THREE.Group): THREE.Group {
   raw.updateMatrixWorld(true);
+  const live = takeLive(raw);
   const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
   const v = new THREE.Vector3();
@@ -155,6 +190,7 @@ function bake(raw: THREE.Group): THREE.Group {
     mesh.receiveShadow = true;
     out.add(mesh);
   }
+  for (const l of live) out.add(l);
   out.userData.fires = fires;
   return out;
 }

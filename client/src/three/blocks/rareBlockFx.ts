@@ -58,6 +58,16 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   tidestone: ['glint', 'cyan', 'white', 'sparks'],
   hearthstar: ['glint', 'butter', 'white', 'embers'],
   moonwell: ['glint', 'silver', 'white', 'sparks'],
+  // MORE BLOCKS 10 DEC: the seven new rares (steady) and the two glowing ultra rares (they breathe and give off motes)
+  leaded_window: ['glint', 'white', 'white', 'none'],
+  flower_bed: ['star', 'rose', 'butter', 'none'],
+  toadstool: ['bubble', 'white', 'rose', 'none'],
+  gift_box: ['star', 'butter', 'white', 'none'],
+  banner_block: ['star', 'gold', 'butter', 'none'],
+  star_lantern: ['star', 'butter', 'white', 'none'],
+  firefly_hedge: ['glint', 'butter', 'white', 'none'],
+  glowshroom: ['bubble', 'cyan', 'white', 'motes'],
+  aurora_glass: ['glint', 'white', 'cyan', 'sparks'],
 };
 
 const cache = new Map<string, RareFx | null>();

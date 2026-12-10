@@ -6,6 +6,7 @@ import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
+import { runTopLane } from '../core/runTopLane3d.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -18,6 +19,8 @@ export interface MineHud3d {
   rope(frac: number | null): void;
   /** 3.1 TRIP LINE: "This trip: Iron sword: 3 of 5 bars" under the depth (null = hidden). */
   trip(text: string | null): void;
+  /** MINE 10 Dec: down the ladder: the screen comes up out of black with "Depth N" (a new deepest says so). */
+  descend(depth: number): void;
 }
 
 export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
@@ -48,12 +51,22 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const money = oneRunMoney(bar.el);
   // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
   const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;
-  ui.append(top, arrow);
+  // MINE 10 Dec: the descend veil (black, fades out over the new depth) with its caption.
+  const veil = el('div', 'mine3d-descend');
+  const veilText = el('div', 'mine3d-descend-text');
+  const veilSub = el('div', 'mine3d-descend-sub');
+  veil.append(veilText, veilSub);
+  veil.hidden = true;
+  ui.append(top, arrow, veil);
+  // FIXLIST CX-8: a run toast sits under the top column (Goal line), never over it.
+  runTopLane(ui, top);
   top.hidden = true;
   let deepestEver = 1;
   let shownFloor = 1;
+  let veilTimer = 0;
+  // MINE 10 Dec: "Deepest" only when it says something (deeper than here), so the line stays short on a phone.
   const depthText = (): void => {
-    depth.textContent = `Mine depth ${shownFloor} · Deepest: ${Math.max(deepestEver, shownFloor)}`;
+    depth.textContent = deepestEver > shownFloor ? `Mine depth ${shownFloor} · Deepest: ${deepestEver}` : `Mine depth ${shownFloor}`;
   };
 
   return {
@@ -103,6 +116,24 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trip(text) {
       tripLine.hidden = !text;
       tripLine.textContent = text ?? '';
+    },
+    descend(n) {
+      const record = n > deepestEver;
+      if (record) deepestEver = n;
+      depthText();
+      veilText.textContent = `Depth ${n}`;
+      veilSub.textContent = record ? 'Deeper than ever before' : '';
+      veilSub.hidden = !record;
+      veil.hidden = false;
+      // Restart the fade (a quick second ladder replays it).
+      veil.classList.remove('go');
+      void veil.offsetWidth;
+      veil.classList.add('go');
+      window.clearTimeout(veilTimer);
+      veilTimer = window.setTimeout(() => {
+        veil.hidden = true;
+        veil.classList.remove('go');
+      }, 1900);
     },
   };
 }

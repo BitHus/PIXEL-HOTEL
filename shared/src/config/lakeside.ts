@@ -70,6 +70,8 @@ export const CAST_REACH_PX = 24;
 export const CAST_AIM_WEIGHT = 0.5;
 /** The bobber lands at least this far from the avatar (a cast goes out into the lake; more than the avatar is tall, so it is not hidden behind it), px. */
 export const CAST_MIN_PX = 80;
+/** FIXLIST FI-4: the bobber lands at least this far from the pier's edge (its posts stand on the edge), px. Look only: no catch odds or timing. */
+export const PIER_CLEAR_PX = 16;
 /** The fishing session runs in fixed ticks, like the dungeon, ms (finer than the dungeon's 100: the reel is a moving bar). */
 export const FISH_TICK_MS = 50;
 /** The bobber floats this long before a bite (random between), ms. */

@@ -82,6 +82,8 @@ export * from './xp.ts';
 export * from './gear.ts';
 export * from './crafting.ts';
 export * from './bench.ts';
+export * from './rareFinds.ts';
+export * from './moreItems.ts';
 export * from './dungeon/index.ts';
 export * from './realm/index.ts';
 export * from './farmLayout.ts';

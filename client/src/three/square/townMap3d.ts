@@ -236,7 +236,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const widths = new Map<string, number>();
   const ruler = el('span', 'tw-label tw-ruler');
   const measure = (text: string, big: boolean): number => {
-    const font = big ? (look?.bigFont ?? 13) : (look?.font ?? 11);
+    const font = big ? (look?.bigFont ?? 13) : (look?.font ?? 12);
     const key = `${font}${big ? 'B' : 's'}${text}`;
     const known = widths.get(key);
     if (known !== undefined) return known;

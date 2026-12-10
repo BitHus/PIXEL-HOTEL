@@ -26,6 +26,9 @@ Visits later: read-only, door setting, one heart per visitor per day, max 8 visi
 120 draw calls / 90k tris. Main risk: seed trees (80 plants of 12 kinds = 197 calls today); merge them in slice 4.
 
 ## Slices
+STATUS 10 Dec: S1, S2, S4 BUILT (flag off, trial ?plate=1); S3 next. S4: seed trees on the plate (y 0) or any block, food crops need a placed
+soil block, nothing grows in the tavern footprint, a built basin holds poured water, caps REALM_PLATE_CROP_CAP 120 + REALM_PLATE_SEED_TREE_CAP 60
+(plate only, OWNER OPEN); client PlantBatch merges still plants: full plate (180 plants, every kind) 58-66 calls / 64-69k tris (was 215-227).
 S1 plate generator (M, shared, flag off) -> S2 plate look (M) -> S4 farm + tree budget (M) -> S3 migration (M) -> S5 growth + show (S-M) -> S6 visits (L).
 
 ## Owner questions (recommendation)

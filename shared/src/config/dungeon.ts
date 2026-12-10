@@ -261,3 +261,5 @@ export const ROUTE_LEN_MAX = 70;
 /** How often the layout is drawn again when a floor breaks a rule (loop, route length). */
 export const DUNGEON_LAYOUT_ATTEMPTS = 300;
 
+/** CRYPT 10 DEC LANDMARK WAKE (look only, shared/src/dungeon/landmarkWake.ts): the floor's landmark wakes when the avatar comes within this many blocks of it (a whisper, a glow, the stairs arrow shows). */
+export const LANDMARK_WAKE_BLOCKS = 1.8;

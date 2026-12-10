@@ -9,6 +9,8 @@ import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import type { World } from '../world.ts';
 import { Fireflies, Flyers, forest, hash2, instanced, islandAround, placeAt, ringSpots, tuftMesh } from './outdoorKit.ts';
 import { parkOn } from '../square/parkFlag.ts';
+import { mergeInto, mergeStatic, paletteFinish } from '../room/mergeStatic.ts';
+import { createHourGrade, townHour } from '../square/townNight3d.ts';
 import { buildParkDress } from './parkDress3d.ts';
 
 /** The water surface height (units); the pond floor dips below it. */
@@ -243,6 +245,26 @@ export function buildLakeWorld(room: Room): World {
   group.add(dragonflies.group, fireflies.group);
   let isNight = true;
   const boat = group.children.find((o) => o.userData.bob === true);
+  // TOWN 10 DEC (FI-5): the same picture in fewer draw calls: the rowboat's planks are one mesh, and the plain-coloured loose pieces
+  // (rocks, lantern post and cap, the island ring, side and underside) share one vertex-colour mesh per shadow flag.
+  if (boat) mergeStatic(boat, { palette: true });
+  const loose = group.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh && !(o instanceof THREE.InstancedMesh) && o !== ground && o !== water && paletteFinish(o.material as THREE.Material) !== null);
+  mergeInto(loose, group, { palette: true });
+  for (const o of loose) o.removeFromParent();
+
+  // TOWN 10 DEC: the TOWN PARK follows the same clock as the castle square (square/townNight3d.ts createHourGrade): walking the west
+  // road from a sunny square no longer lands in the evening. Lamps, pools, fireflies and the water ease with the dark; leaving the park
+  // gives the stage its own light back. No clock (sky clock off and no ?hour) = the stage's night toggle as before.
+  const grade = park && townHour() !== null ? createHourGrade(group, townHour) : null;
+  if (grade) group.addEventListener('removed', () => grade.restore());
+  let lastT = -1;
+  let gradeNight: boolean | null = null;
+  const applyNight = (n: boolean): void => {
+    isNight = n;
+    fireflies.group.visible = n;
+    dragonflies.group.visible = !n;
+    if (lantern) lantern.intensity = n ? 4 : 0;
+  };
 
   return {
     group,
@@ -250,6 +272,20 @@ export function buildLakeWorld(room: Room): World {
     windowGlass: new THREE.MeshStandardMaterial(),
     cutaway() {},
     animate(t) {
+      if (grade && park) {
+        grade.update(lastT < 0 ? 0 : Math.min(0.25, Math.max(0, t - lastT)));
+        lastT = t;
+        const dark = grade.dark;
+        look.setNight(dark);
+        park.dusk(dark);
+        if (lantern) lantern.intensity = 4 * dark;
+        const n = dark > 0.5;
+        if (n !== gradeNight) {
+          gradeNight = n;
+          applyNight(n);
+          if (lantern) lantern.intensity = 4 * dark;
+        }
+      }
       look.setCalm(reducedMotion());
       look.update(t);
       if (boat) {
@@ -260,11 +296,10 @@ export function buildLakeWorld(room: Room): World {
       else dragonflies.update(t);
     },
     night(n) {
-      isNight = n;
+      // With the hour grade the clock leads (animate); the stage toggle only feeds the grade.
+      if (grade) return;
+      applyNight(n);
       look.setNight(n);
-      fireflies.group.visible = n;
-      dragonflies.group.visible = !n;
-      if (lantern) lantern.intensity = n ? 4 : 0;
       park?.night(n);
     },
   };

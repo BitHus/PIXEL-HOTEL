@@ -7,8 +7,7 @@ import type { Guest, MaterialId, Mess } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
-import { itemModel } from '../room/itemModel.ts';
-import { setCarryEmpty } from './carryModels3d.ts';
+import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 import { servedItem } from './guestPose.ts';
 
 /** How far in front of a seated guest the item lies (world units), at a table and on the bar. */
@@ -35,12 +34,42 @@ const poolKey = (item: MaterialId, empty: boolean): string => `${item}:${empty ?
 
 export class LivingTables3d {
   private readonly root = new THREE.Group();
+  /**
+   * TAVPERF 10 DEC: the pooled models are placed here, OFF the scene; what is drawn is ONE merged batch of them all (carryModels3d.ts
+   * mergeBaked: a mesh per material + one shadow proxy), rebuilt only when what lies on the tables changes (signature), never per frame.
+   * Before, every mug drew 11 meshes twice (main + shadow pass): 3 mugs were 66 draw calls.
+   */
+  private readonly hold = new THREE.Group();
+  private readonly batch = new THREE.Group();
+  private batchSig = '';
   private readonly templates = new Map<string, THREE.Group>();
   private readonly free = new Map<string, THREE.Group[]>();
   private readonly shown = new Map<string, Shown>();
+  /** TAVERN 10 DEC: guests whose mug is up in the hand for a toast (their table mug is hidden meanwhile). */
+  private readonly lifted = new Set<number>();
 
   constructor(scene: THREE.Scene) {
+    this.root.add(this.batch);
     scene.add(this.root);
+  }
+
+  /** The merged layer that is drawn (tests: the draw-call budget). */
+  get drawn(): THREE.Object3D {
+    return this.batch;
+  }
+
+  /** Re-merges the batch when an item came, went, moved or was lifted (a signature of what shows). */
+  private rebatch(): void {
+    let sig = '';
+    for (const [k, s] of this.shown) sig += `${k}:${s.key}:${s.m.visible ? 1 : 0}:${s.m.position.x},${s.m.position.y},${s.m.position.z},${s.m.rotation.y}|`;
+    if (sig === this.batchSig) return;
+    this.batchSig = sig;
+    for (const c of [...this.batch.children]) {
+      (c as THREE.Mesh).geometry?.dispose();
+      this.batch.remove(c);
+    }
+    this.hold.updateMatrixWorld(true);
+    mergeBaked([...this.shown.values()].map((s) => s.m), this.batch);
   }
 
   setVisible(on: boolean): void {
@@ -52,8 +81,8 @@ export class LivingTables3d {
     const key = poolKey(item, empty);
     let t = this.templates.get(key);
     if (!t) {
-      t = itemModel(item);
-      if (empty) setCarryEmpty(t, true);
+      // TAVPERF 10 DEC: the BAKED look (carryModels3d.ts bakedCarryModel: a few draw calls instead of 8 to 14 per mug or plate).
+      t = bakedCarryModel(item, empty);
       t.traverse((o) => {
         o.raycast = noRaycast;
       });
@@ -72,12 +101,12 @@ export class LivingTables3d {
         o.raycast = noRaycast;
       });
     }
-    this.root.add(m);
+    this.hold.add(m);
     return m;
   }
 
   private give(s: Shown): void {
-    this.root.remove(s.m);
+    this.hold.remove(s.m);
     const list = this.free.get(s.key) ?? [];
     list.push(s.m);
     this.free.set(s.key, list);
@@ -113,7 +142,18 @@ export class LivingTables3d {
       }
       s.m.position.set(w.x, w.y, w.z);
       s.m.rotation.y = w.spin;
+      s.m.visible = !(k.startsWith('g') && this.lifted.has(Number(k.slice(1))));
     }
+    this.rebatch();
+  }
+
+  /** TAVERN 10 DEC: guest `id` lifts the mug off the table for a toast (up) or puts it back. */
+  lift(id: number, up: boolean): void {
+    if (up) this.lifted.add(id);
+    else this.lifted.delete(id);
+    const s = this.shown.get(`g${id}`);
+    if (s) s.m.visible = !up;
+    this.rebatch();
   }
 
   /** Items on show. */

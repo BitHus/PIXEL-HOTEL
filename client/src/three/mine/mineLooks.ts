@@ -2,6 +2,7 @@
 // makeLook, so a new kind costs one optional data line) and the light of a cave type (its mineCaves.json light hint). Pure; no rules.
 import { getMineBlock, isPaletteName, type CaveLight, type MineBlockId, type PaletteName } from '@pixel-hotel/shared';
 import { makeLook, type BlockLook, type BlockLookEntry } from '../blocks/blockLooks.ts';
+import type { DressTable } from './caveDress.ts';
 import data from './mineLooks.json';
 
 export interface CaveLightLook {
@@ -25,6 +26,9 @@ export function mineBlockLook(id: MineBlockId): BlockLook {
   }
   return look;
 }
+
+/** MINE 10 Dec: the cave dressing table (mineLooks.json "dress", per mineCaves.json id; caveDress.ts dressPlan). */
+export const CAVE_DRESS = data.dress as unknown as DressTable;
 
 /** The light of a cave with this hint, or null (dark caves have none). */
 export function caveLightLook(light: CaveLight): CaveLightLook | null {

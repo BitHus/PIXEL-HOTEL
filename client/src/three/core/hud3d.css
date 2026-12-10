@@ -440,7 +440,8 @@ body.in-mine3d .btn.open-sign {
 @media (max-width: 680px) {
   html body.in-crypt3d #ui .toast.toast.ui-hud:not([hidden]),
   html body.in-mine3d #ui .toast.toast.ui-hud:not([hidden]) {
-    top: calc(84px + env(safe-area-inset-top));
+    /* FIXLIST CX-8: under the run's top column (core/runTopLane3d.ts writes --run-top-end), never over the Goal line or twist chip. */
+    top: max(calc(84px + env(safe-area-inset-top)), calc(var(--run-top-end, 0px) + 6px));
     bottom: auto;
     left: 8px;
     right: auto;

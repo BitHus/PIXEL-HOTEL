@@ -122,8 +122,10 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   });
 
   // ---------- what the player has ----------
-  const isOwned = (g: HubGood): boolean => (g.kind === 'style' ? unlocked.includes(styleKey(...(g.id.split(':') as [StyleKind, string]))) : g.kind === 'hat' ? packsData.unlocked.includes(g.id) : false);
-  const ownCount = (g: HubGood): number => (g.kind === 'furniture' || g.kind === 'block' || g.kind === 'seed' ? (owned[g.id] ?? 0) : 0);
+  const isOwned = (g: HubGood): boolean => (g.kind === 'style' ? unlocked.includes(styleKey(...(g.id.split(':') as [StyleKind, string]))) : false);
+  // AU-6: a hat is a counted wardrobe copy (never 'Owned'; the card shows how many you hold).
+  const ownCount = (g: HubGood): number =>
+    g.kind === 'furniture' || g.kind === 'block' || g.kind === 'seed' ? (owned[g.id] ?? 0) : g.kind === 'hat' && packsData.unlocked.includes(g.id) ? 1 + (packsData.spares[g.id] ?? 0) : 0;
   const purse = (g: HubGood): number => (g.kind === 'pack' ? packsData.gems : gems);
 
   /** ONE line that explains the thing. */
@@ -142,7 +144,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const crop = CROP_TYPES.find((c) => c.seed === g.id);
       return crop ? `Sow it in farm soil: grown in ${growText(crop)}. Buy 1 or ${SEED_PACK}.` : 'Sow it in farm soil.';
     }
-    if (g.kind === 'hat') return 'A hat: yours forever. Wear it in the Avatar panel.';
+    if (g.kind === 'hat') return 'A hat: one more copy in your wardrobe. Wear it from Menu, then Avatar.';
     const pack = PACK_TYPES.find((p) => p.id === g.id);
     return `Gives ${pack?.rolls ?? 0} things. What is inside and the odds are on the card above.`;
   };

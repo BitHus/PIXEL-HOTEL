@@ -71,7 +71,18 @@ describe('cues are soft, finite and short', () => {
     ['bird', C.birdChirp(r)],
     ['cricket', C.cricket(r)],
     ['ripeChime', C.ripeChime()],
+    ['toastClink', C.toastClink(8, r)],
+    ['sizzle', C.sizzle(r)],
+    ['bubble', C.bubble(r)],
   ];
+  it('TAVERN 10 DEC: a bigger toast has more clinks (2..8), each quieter, all under half a second', () => {
+    const two = C.toastClink(1, () => 0.5);
+    const eight = C.toastClink(20, () => 0.5);
+    expect(two.length).toBe(3);
+    expect(eight.length).toBe(9);
+    expect(eight[1]!.g).toBeLessThan(two[1]!.g);
+    expect(cueMs(eight)).toBeLessThanOrEqual(500);
+  });
   for (const [name, parts] of all) {
     it(name, () => {
       sane(parts);

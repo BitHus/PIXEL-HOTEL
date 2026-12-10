@@ -5,7 +5,7 @@ import type { AvatarLook } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { lookKey, lookOf, type Look } from '../people/look3d.ts';
 
-import { type Crop, cropFor } from './thumbCrops.ts';
+import { type Crop, cropFor, THUMB_YAW } from './thumbCrops.ts';
 
 export type { Crop };
 const SIZE = 96;
@@ -31,20 +31,22 @@ function setup(): NonNullable<typeof r> {
 }
 
 /** A data URL of the look seen from the front-left, cropped to the part that matters for the choice. */
-export function thumbOf(look: AvatarLook, crop: Crop): string {
-  return thumbOfLook(lookOf(look), crop);
+export function thumbOf(look: AvatarLook, crop: Crop, yaw = THUMB_YAW): string {
+  return thumbOfLook(lookOf(look), crop, yaw);
 }
 
 /** The same picture for a ready 3D look (an NPC role: the castle square's seller portraits). */
-export function thumbOfLook(l: Look, crop: Crop): string {
-  const k = `${lookKey(l)}#${crop}`;
+export function thumbOfLook(l: Look, crop: Crop, yaw = THUMB_YAW): string {
+  const k = `${lookKey(l)}#${crop}${yaw === THUMB_YAW ? '' : `@${yaw.toFixed(2)}`}`;
   const hit = cache.get(k);
   if (hit) return hit;
   const { renderer, scene, camera } = setup();
   const c = new Character(l, { x: 0, y: 0 }, 0, 3);
-  c.root.rotation.y = -0.45;
+  // WINGS 10 DEC: yaw = the piece's own view (thumbCrops.ts pieceView: back pieces from behind over the shoulder)
+  c.face(yaw);
+  c.root.rotation.y = yaw;
   c.update(1, 0);
-  c.root.rotation.y = -0.45;
+  c.root.rotation.y = yaw;
   scene.add(c.root);
   // The crop follows the chosen figure (doll or the old body): fixed numbers cut the doll's face in half (owner bug 2 Dec).
   const { y, h } = cropFor(crop);

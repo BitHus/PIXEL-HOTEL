@@ -7,7 +7,7 @@
 export type HapticKind =
   | 'pay' | 'payRich' | 'perfect' | 'window' | 'serve'
   | 'harvest' | 'break' | 'hit' | 'hurt'
-  | 'bite' | 'catch' | 'craft' | 'buy' | 'levelUp';
+  | 'bite' | 'tug' | 'catch' | 'craft' | 'buy' | 'levelUp';
 
 /** One pulse (ms) or an on / off / on pattern (ms) per moment. */
 export const HAPTIC_PATTERN: Record<HapticKind, number | readonly number[]> = {
@@ -21,6 +21,8 @@ export const HAPTIC_PATTERN: Record<HapticKind, number | readonly number[]> = {
   hit: 8,
   hurt: 24,
   bite: 20,
+  // FISHING 10 Dec: the fish starts a burst in the reel (light, skipped with reduced motion).
+  tug: 10,
   catch: [18, 40, 24],
   craft: 18,
   buy: 14,
@@ -31,7 +33,7 @@ export const HAPTIC_MAX_PULSE_MS = 30;
 /** At most one buzz per this many ms (big moments excepted). */
 export const HAPTIC_GAP_MS = 120;
 /** Small and frequent: skipped with reduced motion. */
-export const HAPTIC_LIGHT: ReadonlySet<HapticKind> = new Set(['hit', 'break', 'harvest', 'window']);
+export const HAPTIC_LIGHT: ReadonlySet<HapticKind> = new Set(['hit', 'break', 'harvest', 'window', 'tug']);
 /** Big moments: never swallowed by the gap. */
 export const HAPTIC_BIG: ReadonlySet<HapticKind> = new Set(['catch', 'levelUp']);
 /** Device storage key of Settings > Effects 'Vibration: on / off' (default on). */

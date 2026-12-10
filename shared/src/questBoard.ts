@@ -11,6 +11,7 @@ import { carnivalTicketsForQuest } from './carnival.ts';
 import { CARNIVAL_ENABLED } from './config.ts';
 import { grantXp } from './xp.ts';
 import { entryDead, entryMade } from './ledgerFold.ts';
+import type { StageId } from './staging.ts';
 
 export type QuestMeasure = 'count' | 'made';
 export interface QuestDef {
@@ -40,6 +41,37 @@ export interface DailyPoolOpts {
   finds?: boolean;
   /** LF8: a starter day (isStarterDay): the pool is QUEST_DATA.starter, things the guide taught; `land` and `finds` do not apply then. */
   starter?: boolean;
+  /**
+   * AD7 #2 STAGED DISCOVERY: the staged things this save shows (staging.ts unlocked), passed ONLY for a staged save (undefined = all open,
+   * the picks of before). A daily or event quest whose place is not open yet is swapped for one the player can do (questOpen).
+   */
+  open?: readonly StageId[];
+}
+
+/**
+ * AD7 #2: the places a ledger reason can happen in (any one open is enough: trees fall and fish bite in the park AND on the land).
+ * A reason not listed happens in the tavern, the square or the hotel, which are always open.
+ */
+const REASON_PLACES: Readonly<Record<string, readonly StageId[]>> = {
+  dungeon_bank: ['crypt'],
+  mine_bank: ['mine'],
+  craft: ['workshop'],
+  fish: ['lake', 'land'],
+  chop: ['lake', 'land'],
+  plant: ['land'],
+  harvest: ['land'],
+  splice: ['land'],
+  block_break: ['land'],
+  wild_find: ['land'],
+};
+
+/** AD7 #2: can this quest be done with these staged things open? Area 'land' needs the land; every reason needs one of its places open. */
+export function questOpen(q: QuestDef, open: readonly StageId[]): boolean {
+  if (q.area === 'land' && !open.includes('land')) return false;
+  return q.reasons.every((r) => {
+    const places = REASON_PLACES[r];
+    return !places || places.some((p) => open.includes(p));
+  });
 }
 
 /** The daily pool for these options (area 'land' only with `land`, a `needs: 'finds'` quest only with `finds` too; the starter pool on a starter day). */
@@ -156,7 +188,19 @@ function pickDay(pool: readonly QuestDef[], dayKey: string, recent: ReadonlySet<
  * is left out (inside a DAILY_BLOCK_DAYS block). Pure: only the date and the level go in. Missing a day costs nothing.
  */
 export function dailyQuests(dayKey: string, level: number, opts: DailyPoolOpts = {}): QuestDef[] {
-  // The history chain uses the WHOLE pool (level-free), so a level-up never re-rolls the day; a quest the player cannot do yet is swapped at the end.
+  return dailySlots(dayKey, level, opts).map((s) => s.quest);
+}
+
+/** One daily slot: its quest and (staged saves only) the slot's fixed stand-in, the quest it shows while its own place is locked. */
+export interface DailySlot {
+  quest: QuestDef;
+  standIn: QuestDef | null;
+}
+
+/** dailyQuests with each slot's stand-in (AD7 #2). Same rule; the stand-ins never depend on what is open, so a slot's stand-in is fixed all day. */
+export function dailySlots(dayKey: string, level: number, opts: DailyPoolOpts = {}): DailySlot[] {
+  // The history chain uses the WHOLE pool (level-free, stage-free), so a level-up or a newly opened place never re-rolls the day; a quest the
+  // player cannot do yet is swapped at the end.
   const pool = dailyPool(opts);
   const idx = dayIndex(dayKey);
   const start = idx - (((idx % DAILY_BLOCK_DAYS) + DAILY_BLOCK_DAYS) % DAILY_BLOCK_DAYS);
@@ -168,16 +212,22 @@ export function dailyQuests(dayKey: string, level: number, opts: DailyPoolOpts =
     out = pickDay(pool, key, recent);
     history.push(out.map((q) => q.id));
   }
-  if (out.every((q) => (q.minLevel ?? 1) <= level)) return out;
-  const spare = shuffled(pool, dayKey).filter((q) => (q.minLevel ?? 1) <= level && !out.includes(q));
-  const result = out.map((q) => ((q.minLevel ?? 1) <= level ? q : null));
+  // AD7 #2: slot i's stand-in = the i-th quest every save can do (no staged place), in a fixed order for the day, never one already picked.
+  const open = opts.open;
+  const standIns = open ? shuffled(pool.filter((q) => questOpen(q, [])), `${dayKey}|stand-in`).filter((q) => !out.includes(q)) : [];
+  const slots = out.map((q, i) => ({ q, standIn: open ? (standIns[i] ?? null) : null }));
+  const firstPass = slots.map((s) => (!open || questOpen(s.q, open) ? s.q : s.standIn));
+  const can = (q: QuestDef | null): boolean => q !== null && (q.minLevel ?? 1) <= level;
+  if (firstPass.every(can)) return firstPass.map((q, i) => ({ quest: q!, standIn: slots[i]!.standIn }));
+  const spare = shuffled(pool, dayKey).filter((q) => (q.minLevel ?? 1) <= level && (!open || questOpen(q, open)) && !out.includes(q) && !firstPass.includes(q));
+  const result = firstPass.map((q) => (can(q) ? q : null));
   for (let i = 0; i < result.length; i++) {
     if (result[i]) continue;
     const pick = spare.find((s) => !result.some((r) => r?.area === s.area)) ?? spare[0];
     if (pick) spare.splice(spare.indexOf(pick), 1);
     result[i] = pick ?? null;
   }
-  return result.filter((q): q is QuestDef => q !== null);
+  return result.flatMap((q, i) => (q ? [{ quest: q, standIn: slots[i]!.standIn }] : []));
 }
 
 /** The event running on a day key, with the key of the day this run of it began (claims are per run, so it can come back next year). */
@@ -240,6 +290,8 @@ export interface QuestRow {
   ready: boolean;
   /** LW2: a land job's direction line ("north-east of your door"; filled by the API from realm/landJobs.ts landJobWhere). */
   where?: string;
+  /** AD7 #7: a row of yesterday (a daily) or of an event that just ended, done and not taken yet: it waits one more day. */
+  late?: boolean;
 }
 
 /** LW2: the quest id of a daily claim id ('daily:YYYY-MM-DD:<id>'), or null for other rows. */
@@ -265,23 +317,63 @@ function hintRows(state: GameState): QuestRow[] {
   return HINTS.map((text, i) => ({ claimId: `first_${i}`, kind: 'achievement' as const, text, progress: state.hintsDone > i ? 1 : 0, target: 1, gems: 0, claimed: state.hintsDone > i, ready: false }));
 }
 
+/** The daily rows of one day. AD7 #2: a staged slot whose place just opened keeps its stand-in when the stand-in is already done or taken
+ * and the slot's own quest has not been started (opening a place never takes away a finished goal). */
+function dailyRows(state: GameState, d: DayInfo, pool: DailyPoolOpts): QuestRow[] {
+  const until = d.startMs + 86_400_000;
+  const mk = (q: QuestDef): QuestRow => row(state, 'daily', `daily:${d.key}:${q.id}`, q, d.startMs, until);
+  return dailySlots(d.key, state.player.level, pool).map((s) => {
+    const own = mk(s.quest);
+    if (!s.standIn || s.standIn === s.quest || own.claimed || own.progress > 0) return own;
+    const stand = mk(s.standIn);
+    return stand.ready || stand.claimed ? stand : own;
+  });
+}
+
+/** The local day before `day` (its key and midnight; a 23 or 25 hour day is fine: only the key and its start are used). */
+function dayBefore(day: DayInfo): DayInfo {
+  const key = new Date(Date.parse(`${day.key}T00:00:00Z`) - 86_400_000).toISOString().slice(0, 10);
+  return { key, startMs: day.startMs - 86_400_000 };
+}
+
+/** An event's rows for the run that began on startKey (AD7 #2: a staged save sees only the quests it can do; a taken one always shows). */
+function eventRows(state: GameState, ev: EventDef, startKey: string, day: DayInfo, open: readonly StageId[] | undefined): QuestRow[] {
+  // The event counts from the local day it began; the zone is taken from today's start (day.startMs is local midnight).
+  return ev.quests
+    .map((q) => ({ q, r: row(state, 'event', `event:${ev.id}:${startKey}:${q.id}`, q, eventStartMs(startKey, day)) }))
+    .filter(({ q, r }) => !open || questOpen(q, open) || r.claimed || r.ready)
+    .map(({ r }) => r);
+}
+
 export function questBoard(state: GameState, day: DayInfo, pool: DailyPoolOpts = {}): QuestBoard {
-  const level = state.player.level;
-  const daily = dailyQuests(day.key, level, pool).map((q) => row(state, 'daily', `daily:${day.key}:${q.id}`, q, day.startMs, day.startMs + 86_400_000));
+  const today = dailyRows(state, day, pool);
+  // AD7 #7: yesterday's dailies that were DONE but not taken wait one more day (a finish at night is claimed in the morning).
+  const yday = dayBefore(day);
+  const yPool = pool.starter === undefined ? pool : { ...pool, starter: isStarterDay(state, yday) };
+  const late = dailyRows(state, yday, yPool)
+    .filter((r) => r.ready)
+    .map((r) => ({ ...r, late: true }));
+  const daily = [...today, ...late];
   const active = activeEvent(day.key);
-  const event = active
-    ? {
-        id: active.event.id,
-        name: active.event.name,
-        blurb: active.event.blurb,
-        twist: active.event.twist,
-        // The event counts from the local day it began; the zone is taken from today's start (day.startMs is local midnight).
-        rows: active.event.quests.map((q) => row(state, 'event', `event:${active.event.id}:${active.startKey}:${q.id}`, q, eventStartMs(active.startKey, day))),
-      }
+  let event: QuestBoard['event'] = active
+    ? { id: active.event.id, name: active.event.name, blurb: active.event.blurb, twist: active.event.twist, rows: eventRows(state, active.event, active.startKey, day, pool.open) }
     : null;
+  // AD7 #7: an event that ended yesterday keeps its done, untaken rows for one more day.
+  const ended = activeEvent(yday.key);
+  if (ended && ended.event.id !== active?.event.id) {
+    const rows = eventRows(state, ended.event, ended.startKey, day, pool.open)
+      .filter((r) => r.ready)
+      .map((r) => ({ ...r, late: true }));
+    if (rows.length > 0) event = event ? { ...event, rows: [...event.rows, ...rows] } : { id: ended.event.id, name: ended.event.name, blurb: ended.event.blurb, twist: ended.event.twist, rows };
+  }
   const achievements = [...hintRows(state), ...QUEST_DATA.achievements.map((q) => row(state, 'achievement', `ach:${q.id}`, q, 0))];
   const ready = [...daily, ...(event?.rows ?? []), ...achievements].filter((r) => r.ready).length;
   return { daily, event, achievements, ready };
+}
+
+/** AD7 #1: the board without the old 2D first-run hint rows (first_*; never claimable, so nothing to take is lost). The 3D Quests panel uses it. */
+export function withoutHintRows(board: QuestBoard): QuestBoard {
+  return { ...board, achievements: board.achievements.filter((r) => !r.claimId.startsWith('first_')) };
 }
 
 function eventStartMs(startKey: string, day: DayInfo): number {
@@ -298,11 +390,12 @@ export function claimQuest(state: GameState, claimId: string, day: DayInfo, at: 
   const tickets = carnivalTicketsForQuest(carnival);
   const paid = applyChange(state, { reason: 'quest', gems: target.gems, ...(tickets > 0 ? { materials: { carnival_ticket: tickets } } : {}), note: claimId }, at);
   if (!paid) return null;
-  // Only dated claims two or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim kept).
+  // Only dated claims three or more days older than today are dropped (day indices; a clock or zone flip back to a recent day finds its claim
+  // kept; AD7 #7: three, as yesterday's rows are claimable today and the board of the day after still lists them).
   const today = dayIndex(day.key);
   const keep = (id: string): boolean => {
     const m = /^daily:(\d{4}-\d{2}-\d{2}):/.exec(id);
-    return !m || dayIndex(m[1]!) > today - 2;
+    return !m || dayIndex(m[1]!) > today - 3;
   };
   // SK-2: xp for every quest or achievement reward taken.
   return grantXp({ ...paid, quests: { ...paid.quests, claimed: [...claimedOf(paid).filter(keep), claimId] } }, { t: 'claim' }, at);

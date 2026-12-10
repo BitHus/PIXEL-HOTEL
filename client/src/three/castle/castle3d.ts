@@ -171,6 +171,8 @@ export function setupCastle3d(h: Castle3dHooks) {
     const next = castleScene(v && v.staged ? v.open : null);
     const items = castleViewItems(next);
     const at = castleArrival();
+    // MW7: dressed for Midwinter while the season look is on (the tavern's garland and the square's festival read the same switch).
+    const winter = (await api.getSeason().catch(() => null)) !== null;
     guard.enter(next, () => me.pos, { lookup: castleLookup, viewItems: items, anchor: at });
     if (!(await h.show(next.room, items, at))) {
       if (!scene) guard.exit();
@@ -181,7 +183,7 @@ export function setupCastle3d(h: Castle3dHooks) {
     sinceCheck = 0;
     const parent = view.group.parent ?? view.group;
     props?.dispose();
-    props = buildHallProps(parent, next);
+    props = buildHallProps(parent, next, winter);
     life?.dispose();
     life = buildHallLife(parent);
     me.c.face(YAW.up);

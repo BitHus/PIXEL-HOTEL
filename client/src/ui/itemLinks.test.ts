@@ -1,3 +1,4 @@
+import { RARE_FINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
@@ -19,6 +20,14 @@ describe('itemLinks', () => {
     expect(itemLinks('bone').foundIn.some((l) => l.note === 'Crypt')).toBe(true);
     expect(itemLinks('coal').foundIn.some((l) => l.note === 'dig')).toBe(true);
     expect(itemLinks('mudfin').foundIn[0]?.text).toBe('Fishing at the lake');
+  });
+  it('RF: each of the 12 rare finds says where it is used: its own piece (Workshop)', () => {
+    for (const { find, piece } of RARE_FINDS) {
+      const line = itemLinks(find).usedIn.find((l) => l.id === piece);
+      expect(line, find).toBeDefined();
+      expect(line?.note?.startsWith('Workshop')).toBe(true);
+      expect(itemLinks(piece).madeFrom[0]?.note).toBe('Workshop');
+    }
   });
   it('is cached and has no duplicate lines', () => {
     expect(itemLinks('wood')).toEqual(itemLinks('wood'));

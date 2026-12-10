@@ -65,6 +65,19 @@
         { "label": "a stone pillar", "anyOf": ["brick_pillar"], "count": 1 },
         { "label": "a mug shelf", "anyOf": ["mug_shelf", "shelf"], "count": 1 }
       ]
+    },
+    {
+      "id": "snug_bedchamber",
+      "name": "Snug Bedchamber",
+      "badge": "Sound Sleeper",
+      "blurb": "A bed, a nightstand with a little light, a rug and somewhere for your things.",
+      "needs": [
+        { "label": "a bed", "anyOf": ["bed", "straw_pallet", "box_bed", "starcanopy_bed"], "count": 1 },
+        { "label": "a nightstand", "anyOf": ["nightstand"], "count": 1 },
+        { "label": "a night light", "anyOf": ["night_candle", "lamp", "candle_stand"], "count": 1 },
+        { "label": "a rug", "anyOf": ["patchwork_rug", "rug", "thatch_rug", "swirl_rug"], "count": 1 },
+        { "label": "a press or a screen", "anyOf": ["linen_press", "folding_screen"], "count": 1 }
+      ]
     }
   ]
 }

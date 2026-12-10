@@ -36,7 +36,8 @@ export function canVibrate(): boolean {
 
 /** Buzz for a moment (nothing when off, unsupported or too soon after the last buzz). */
 export function haptic(kind: HapticKind): void {
-  if (!canVibrate()) return;
+  // Before the first tap the browser blocks a buzz and logs a console error (a loaded save can pay or level up at once): stay quiet.
+  if (!canVibrate() || navigator.userActivation?.hasBeenActive === false) return;
   const now = performance.now();
   const p = hapticPattern(kind, vibrationOn(), reducedMotion(), lastAt, now);
   if (p === 0) return;

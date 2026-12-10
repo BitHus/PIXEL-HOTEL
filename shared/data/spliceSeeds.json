@@ -729,5 +729,23 @@
       "kind": "furniture",
       "id": "iron_brazier"
     }
+  },
+  {
+    "id": "starcanopy_bed_seed",
+    "name": "Starcanopy bed seed",
+    "rank": "ultra_rare",
+    "baseValue": 30,
+    "specialOnly": true,
+    "icon": {
+      "shape": "seed",
+      "colors": [
+        "navy",
+        "orchid"
+      ]
+    },
+    "grows": {
+      "kind": "furniture",
+      "id": "starcanopy_bed"
+    }
   }
 ]

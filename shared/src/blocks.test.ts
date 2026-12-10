@@ -33,9 +33,9 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 40 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks), hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(40);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(40);
+  it('has 64 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks + 24 MORE BLOCKS 10 DEC), hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(64);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(64);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);

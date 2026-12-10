@@ -69,8 +69,8 @@
    font itself changes (crisp), the shared label rule gets the same line heights. */
 #ui .town-map .tw-labels { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 #ui .town-map .tw-label {
-  position: absolute; box-sizing: border-box; height: var(--tw-lh, 13px); padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
-  font-family: var(--font), sans-serif; font-size: var(--tw-font, 11px); line-height: var(--tw-lh, 13px); white-space: nowrap; pointer-events: none;
+  position: absolute; box-sizing: border-box; height: var(--tw-lh, 14px); padding: 0 4px; border-radius: 4px; background: rgba(24, 20, 37, 0.82); color: #ead4aa;
+  font-family: var(--font), sans-serif; font-size: var(--tw-font, 12px); line-height: var(--tw-lh, 14px); white-space: nowrap; pointer-events: none;
 }
 #ui .town-map .tw-label.big { height: var(--tw-bigh, 16px); font-size: var(--tw-bigfont, 13px); line-height: var(--tw-bigh, 16px); }
 #ui .town-map .tw-label.exit { color: #feae34; }

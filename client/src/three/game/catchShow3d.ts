@@ -16,11 +16,16 @@ export interface CatchInfo {
   record?: boolean;
   /** 'first' = first catch of the species, 'record' = a new best (the card says which). */
   recordKind?: 'first' | 'record';
+  /** FISHING 10 Dec: one more line under the size (the old best a record beat, the Book tally of a first catch). */
+  extra?: string;
 }
 
 const SHOW_MS = 2500;
 const BIG_MS = 4000;
 const SPARKS = 14;
+/** FISHING 10 Dec (rare things must look rare): sparks and stay per rank; rare gets a small burst, ultra rare a full one, legendary the banner too. */
+const RANK_SPARKS: Record<Rank, number> = { common: 0, rare: 6, ultra_rare: 12, legendary: SPARKS };
+const RANK_MS: Record<Rank, number> = { common: SHOW_MS, rare: 3000, ultra_rare: 3600, legendary: BIG_MS };
 
 const pal = (n: string | undefined, fallback: PaletteName): PaletteName => (n && PALETTE_NAMES.includes(n as PaletteName) ? (n as PaletteName) : fallback);
 
@@ -101,11 +106,12 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const sc = Math.max(0.45, Math.min(1.1, 0.4 + len / 150)) * (big ? 1.15 : 1);
       fishObj.scale.setScalar(sc);
       root.add(fishObj);
-      if (big) {
+      const nSparks = RANK_SPARKS[c.rank];
+      if (nSparks > 0) {
         sparkMat = new THREE.MeshBasicMaterial({ color: rankHex });
-        for (let i = 0; i < SPARKS; i++) {
+        for (let i = 0; i < nSparks; i++) {
           const s = new THREE.Mesh(sparkGeo, sparkMat);
-          s.userData.a = (i / SPARKS) * Math.PI * 2;
+          s.userData.a = (i / nSparks) * Math.PI * 2;
           s.userData.v = 1.2 + (i % 3) * 0.5;
           sparks.push(s);
           root.add(s);
@@ -113,7 +119,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       }
       const w = c.cm !== null ? fishWeightG(c.id, c.cm) : null;
       const el = document.createElement('div');
-      el.className = `catch-show${big ? ' big' : ''}`;
+      el.className = `catch-show rk-card-${c.rank}${big ? ' big' : ''}${c.record ? ' record' : ''}`;
       el.style.setProperty('--rank-color', rankHex);
       const rk = document.createElement('div');
       rk.className = `catch-rank rk-${c.rank}`;
@@ -131,11 +137,17 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         el.append(bn);
       }
       el.append(rk, nm, st);
+      if (c.extra) {
+        const ex = document.createElement('div');
+        ex.className = 'catch-extra';
+        ex.textContent = c.extra;
+        el.append(ex);
+      }
       h.ui.appendChild(el);
       card = el;
       age = 0;
-      life = big ? BIG_MS : SHOW_MS;
-      burst = big ? 1 : 0;
+      life = RANK_MS[c.rank] + (c.extra ? 600 : 0);
+      burst = nSparks > 0 ? 1 : 0;
       root.visible = true;
     },
     update(dtMs: number, t: number): void {

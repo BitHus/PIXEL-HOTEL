@@ -11,7 +11,9 @@ import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
 import { DRINK_CHARMS } from '../fx/iconBakeList.ts';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mat } from '../kit.ts';
+import { clusterShape, paletteFinish, SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 
 export type DrinkVessel = 'glass' | 'pint' | 'goblet' | 'flask';
 export type DishShape = 'bowl' | 'pie' | 'skewer' | 'fish' | 'roast' | 'heap';
@@ -269,6 +271,174 @@ export function carryModel(item: MaterialId): THREE.Group {
   return g;
 }
 
+// ---- TAVPERF 10 DEC: baked copies (the phone budget, 120 draw calls / 90k triangles) ----
+// A carry model is 8 to 14 small meshes; a busy tavern showed 3 mugs on tables = 66 draw calls (main pass + shadow pass). A BAKED copy
+// draws the same picture with a few calls: the plain lit colours move into the vertices and share ONE vertex-colour material per finish
+// (room/mergeStatic.ts paletteFinish: roughness, metalness, side; the colour is the same linear value three uses), anything else
+// (the see-through glass, the steam, a glowing drink) merges per material, and the whole model casts its shadow through ONE proxy on the
+// shadow-only layer, its corners snapped to the shadow-map texel grid (clusterShape: the outline moves less than one texel).
+// A baked model is FIXED: hidden parts (an empty leftover's contents) are left out, so setCarryEmpty does not apply to it.
+
+const bakeMats = new Map<string, THREE.MeshStandardMaterial>();
+function bakeMaterial(finish: string, like: THREE.MeshStandardMaterial): THREE.MeshStandardMaterial {
+  let m = bakeMats.get(finish);
+  if (!m) {
+    m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: like.roughness, metalness: like.metalness, side: like.side, flatShading: like.flatShading, fog: like.fog });
+    bakeMats.set(finish, m);
+  }
+  return m;
+}
+const proxyMats = new Map<THREE.Side, THREE.Material>();
+function proxyMaterial(side: THREE.Side): THREE.Material {
+  let m = proxyMats.get(side);
+  if (!m) proxyMats.set(side, (m = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side })));
+  return m;
+}
+
+/** The attributes a material reads besides position and normal (a map reads uv, vertexColors reads color). */
+function extraOf(m: THREE.Material): string[] {
+  const s = m as THREE.MeshStandardMaterial;
+  return [...(s.map ? ['uv'] : []), ...(s.vertexColors ? ['color'] : [])];
+}
+
+/** A placed, non-indexed copy with position + normal (+ `keep`) (+ a flat colour when `paint` is given). */
+function bakedPart(src: THREE.BufferGeometry, matrix: THREE.Matrix4, paint: THREE.Color | null, normals = true, keep: readonly string[] = []): THREE.BufferGeometry {
+  const geo = src.index ? src.toNonIndexed() : src.clone();
+  for (const name of Object.keys(geo.attributes)) if (name !== 'position' && !(normals && name === 'normal') && !keep.includes(name)) geo.deleteAttribute(name);
+  if (normals && !geo.attributes.normal) geo.computeVertexNormals();
+  if (paint) {
+    const n = (geo.attributes.position as THREE.BufferAttribute).count;
+    const a = new Float32Array(n * 3);
+    for (let i = 0; i < n; i++) {
+      a[i * 3] = paint.r;
+      a[i * 3 + 1] = paint.g;
+      a[i * 3 + 2] = paint.b;
+    }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(a, 3));
+  }
+  geo.applyMatrix4(matrix);
+  return geo;
+}
+
+/** Bakes `src` (its visible meshes, in its own space) into a new group with the same name: see the block comment above. */
+export function bakeCarry(src: THREE.Object3D): THREE.Group {
+  src.updateMatrixWorld(true);
+  const inv = src.matrixWorld.clone().invert();
+  const out = new THREE.Group();
+  out.name = src.name;
+  const groups = new Map<string, { mat: THREE.Material; geos: THREE.BufferGeometry[] }>();
+  const shadows = new Map<THREE.Side, THREE.BufferGeometry[]>();
+  const m4 = new THREE.Matrix4();
+  src.traverseVisible((o) => {
+    const mesh = o as THREE.Mesh;
+    if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+    const mat = mesh.material as THREE.Material;
+    if (!mat.visible) return;
+    m4.multiplyMatrices(inv, mesh.matrixWorld);
+    const finish = paletteFinish(mat);
+    const drawn = finish ? bakeMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;
+    let g = groups.get(drawn.uuid);
+    if (!g) groups.set(drawn.uuid, (g = { mat: drawn, geos: [] }));
+    g.geos.push(bakedPart(mesh.geometry, m4, finish ? (mat as THREE.MeshStandardMaterial).color : null, true, finish ? [] : extraOf(mat)));
+    if (mesh.castShadow) {
+      let list = shadows.get(mat.side);
+      if (!list) shadows.set(mat.side, (list = []));
+      list.push(bakedPart(mesh.geometry, m4, null, false));
+    }
+  });
+  for (const g of groups.values()) {
+    const merged = mergeGeometries(g.geos, false);
+    // Parts that cannot merge (different attributes) stay apart: the same picture, a call each.
+    for (const geo of merged ? [merged] : g.geos) out.add(new THREE.Mesh(geo, g.mat));
+    if (merged) for (const x of g.geos) x.dispose();
+  }
+  for (const [side, geos] of shadows) {
+    const merged = mergeGeometries(geos, false);
+    for (const x of geos) x.dispose();
+    if (!merged) continue;
+    const proxy = new THREE.Mesh(clusterShape(merged), proxyMaterial(side));
+    merged.dispose();
+    proxy.castShadow = true;
+    proxy.userData.shadowProxy = true;
+    proxy.layers.set(SHADOW_ONLY_LAYER);
+    out.add(proxy);
+  }
+  return out;
+}
+
+const baked = new Map<string, THREE.Group>();
+/**
+ * TAVPERF: a BAKED copy of carryModel(item) (empty = the leftover look), for the tables and the tray. Built once per look; every call
+ * returns a clone that shares its geometry and materials. Not pickable by itself (callers decide).
+ */
+export function bakedCarryModel(item: MaterialId, empty = false): THREE.Group {
+  const key = `${item}:${empty ? 'e' : 'f'}`;
+  let t = baked.get(key);
+  if (!t) {
+    const src = carryModel(item);
+    if (empty) setCarryEmpty(src, true);
+    t = bakeCarry(src);
+    baked.set(key, t);
+  }
+  return t.clone(true);
+}
+
+/**
+ * TAVPERF: merges BAKED models (bakedCarryModel clones; world matrices current) into `into` (in into's space): one mesh per material and
+ * one shadow proxy per side, so a whole table layer of mugs and plates costs a handful of draw calls whatever the count. Only visible
+ * models and parts count. Returns the meshes made (the caller disposes their geometry on the next rebuild).
+ */
+export function mergeBaked(models: readonly THREE.Object3D[], into: THREE.Object3D): THREE.Mesh[] {
+  into.updateMatrixWorld(true);
+  const inv = into.matrixWorld.clone().invert();
+  const groups = new Map<string, { mat: THREE.Material; proxy: boolean; geos: THREE.BufferGeometry[] }>();
+  const m4 = new THREE.Matrix4();
+  for (const root of models) {
+    if (!root.visible) continue;
+    root.traverseVisible((o) => {
+      const mesh = o as THREE.Mesh;
+      if (!mesh.isMesh || Array.isArray(mesh.material)) return;
+      const proxy = mesh.userData.shadowProxy === true;
+      const mat = mesh.material as THREE.Material;
+      const key = `${mat.uuid}:${proxy}`;
+      let g = groups.get(key);
+      if (!g) groups.set(key, (g = { mat, proxy, geos: [] }));
+      m4.multiplyMatrices(inv, mesh.matrixWorld);
+      g.geos.push((mesh.geometry as THREE.BufferGeometry).clone().applyMatrix4(m4));
+    });
+  }
+  const out: THREE.Mesh[] = [];
+  for (const g of groups.values()) {
+    const merged = mergeGeometries(g.geos, false);
+    for (const x of merged ? g.geos : []) x.dispose();
+    for (const geo of merged ? [merged] : g.geos) {
+      const mesh = new THREE.Mesh(geo, g.mat);
+      if (g.proxy) {
+        mesh.castShadow = true;
+        mesh.userData.shadowProxy = true;
+        mesh.layers.set(SHADOW_ONLY_LAYER);
+      }
+      mesh.raycast = () => {};
+      into.add(mesh);
+      out.push(mesh);
+    }
+  }
+  return out;
+}
+
+/** Draw calls of a model: the main pass (meshes the camera sees) and the shadow pass (meshes that cast). Tests and the budget. */
+export function drawCalls(o: THREE.Object3D): { main: number; shadow: number } {
+  let main = 0;
+  let shadow = 0;
+  o.traverseVisible((c) => {
+    const mesh = c as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    if (!mesh.layers.isEnabled(SHADOW_ONLY_LAYER) && (mesh.material as THREE.Material).visible) main++;
+    if (mesh.castShadow) shadow++;
+  });
+  return { main, shadow };
+}
+
 /** An empty leftover (a drunk mug, an eaten plate): hides the drink, the food and the steam, keeps the vessel. */
 export function setCarryEmpty(g: THREE.Object3D, empty: boolean): void {
   g.traverse((o) => {
@@ -291,20 +461,41 @@ export function waiterTray(): THREE.Group {
     const grip = put(g, new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), 'tan', sx * 0.4, 0.045, 0);
     grip.rotation.x = Math.PI / 2;
   }
-  return g;
+  // TAVPERF: baked (5 meshes x main + shadow pass = 10 draw calls -> 2): the same look.
+  return bakeCarry(g);
 }
 
-/** Fills a tray group (child 0 = the tray) with up to 3 items laid out by trayLayout. */
+/**
+ * Fills a tray group (child 0 = the tray) with up to 3 items laid out by trayLayout. TAVPERF: the items stay as children (placed, for
+ * whoever reads them) but are not drawn themselves: ONE merged load (mergeBaked, child 'tray-load' of the tray) draws them all.
+ */
 export function fillTray(tray: THREE.Group, items: readonly MaterialId[]): void {
   for (const child of [...tray.children].slice(1)) tray.remove(child);
+  const base = tray.children[0];
+  const old = base?.getObjectByName('tray-load');
+  if (old) {
+    old.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+    old.removeFromParent();
+  }
   const spots = trayLayout(items.length);
-  items.slice(0, 3).forEach((item, i) => {
-    const m = carryModel(item);
+  const models = items.slice(0, 3).map((item, i) => {
+    const m = bakedCarryModel(item); // TAVPERF: the baked copy (same look, a few draw calls)
     m.scale.setScalar(trayScale(item));
     const at = spots[i]!;
     m.position.set(at.x, TRAY_DECK_Y, at.z);
     tray.add(m);
+    return m;
   });
+  if (!base || !models.length) return;
+  // Merge in the tray's space (detached copies; the tray model stands at the group's origin), then hide the separate copies.
+  const load = new THREE.Group();
+  load.name = 'tray-load';
+  const space = new THREE.Group();
+  space.add(...models.map((m) => m.clone()));
+  space.updateMatrixWorld(true);
+  mergeBaked(space.children, load);
+  base.add(load);
+  for (const m of models) m.visible = false;
 }
 
 /** Triangles of a model (tests, CH8 budget). */

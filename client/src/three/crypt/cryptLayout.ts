@@ -192,6 +192,42 @@ export function capLips(h: number, next: readonly ('floor' | number | null)[]): 
   return next.map((n) => n === 'floor' || (typeof n === 'number' && n < h - 0.01));
 }
 
+/** CX-9: the longest stretch of full walls between two low walls of one straight run that drops low too. */
+export const LOW_GAP_MAX = 2;
+
+/**
+ * FIXLIST CX-9: a run of low walls broken by one or two full-height blocks read as many separate slabs on the far side of the screen.
+ * Along each straight run (x and z), a gap of at most LOW_GAP_MAX drawn full walls with a low wall on BOTH ends drops to the lower of
+ * the two ends, so the run gets ONE continuous cap. Only ever lowers a wall (never hides more). `heights` = drawn wall height by
+ * row-major cell index; a new map is returned. Pure.
+ */
+export function evenLowRuns(heights: ReadonlyMap<number, number>, cols: number, maxGap = LOW_GAP_MAX): Map<number, number> {
+  const out = new Map(heights);
+  for (const [k, h] of heights) {
+    if (!lowWall(h)) continue;
+    const c = k % cols;
+    for (const [dc, dr] of [
+      [1, 0],
+      [0, 1],
+    ] as const) {
+      const gap: number[] = [];
+      for (let i = 1; i <= maxGap + 1; i++) {
+        const nc = c + dc * i;
+        if (nc >= cols) break;
+        const nk = k + (dr * cols + dc) * i;
+        const nh = heights.get(nk);
+        if (nh === undefined) break; // floor, rock or an undrawn wall ends the run
+        if (lowWall(nh)) {
+          if (gap.length > 0) for (const g of gap) out.set(g, Math.min(out.get(g) ?? nh, h, nh));
+          break;
+        }
+        gap.push(nk);
+      }
+    }
+  }
+  return out;
+}
+
 /** True when the block north of (c, r) is not floor (a wall banner hangs there, on the wall face seen from the room). */
 export function wallNorth(m: DungeonMap, c: number, r: number): boolean {
   return !isFloor(m, c, r - 1);

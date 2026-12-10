@@ -84,12 +84,16 @@ describe('carryModels3d', () => {
       for (let j = i + 1; j < 3; j++) expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.z - spots[j]!.z)).toBeGreaterThanOrEqual(2 * r - 0.02);
     for (const s of spots) expect(Math.abs(s.x) + r).toBeLessThanOrEqual(0.4);
     const tray = waiterTray();
+    // The tray itself (TAVPERF: measured before it carries the merged load of its items).
+    expect(triangles(tray)).toBeLessThanOrEqual(800);
     const g = new THREE.Group();
     g.add(tray);
     fillTray(g, ['root_ale', 'potato_stew', 'glowcap_tonic'] as MaterialId[]);
     expect(g.children).toHaveLength(4);
     fillTray(g, ['root_ale'] as MaterialId[]);
     expect(g.children).toHaveLength(2);
-    expect(triangles(tray)).toBeLessThanOrEqual(800);
+    // TAVPERF: the items are drawn by ONE merged load under the tray (the copies hide), refilled, never stacked.
+    expect(tray.children.filter((c) => c.name === 'tray-load')).toHaveLength(1);
+    expect(g.children.slice(1).every((c) => !c.visible)).toBe(true);
   });
 });

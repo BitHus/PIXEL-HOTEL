@@ -79,6 +79,9 @@
   box-shadow: 0 0 6px 1px var(--candle, #feae34);
 }
 .book-road-goal .book-road-name {
+  /* TESTER 10 DEC L1: no shadow or glow under clipped-gradient letters (it smeared them). */
+  text-shadow: none !important;
+  filter: none !important;
   color: var(--butter, #fee761);
   background: linear-gradient(90deg, var(--candle, #feae34) 0%, #fff 45%, var(--candle, #feae34) 60%, var(--butter, #fee761) 100%);
   background-size: 300% 100%;

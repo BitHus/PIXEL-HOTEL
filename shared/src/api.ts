@@ -608,13 +608,13 @@ export interface GameAPI extends RealmGameAPI {
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
   closeNightCard(): Promise<void>;
   /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */
-  claimRenownRank(rank: number): Promise<{ gift: string | null } | null>;
+  claimRenownRank(rank: number): Promise<{ gift: string | null; tokensLost?: number } | null>;
   /** K1 slice 5: the commission board for the local day (tzOffsetMin = Date.getTimezoneOffset()); empty slots and slots filled on an earlier day are rolled first. */
   getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard>;
   /** K1 slice 5: hands one request in from the bag (gems, ledger 'commission', + renown), or why not. */
-  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number } | { refused: CommissionRefusal }>;
+  handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }>;
   /** K1 slice 5: hands in every request the bag and today's cap allow. */
-  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number }>;
+  handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }>;
   /** K1 slice 6: the cravings chalkboard: this week and the next two (shown from renown rank 2; open = the pay counts). */
   getCravings(): Promise<{ open: boolean; fromRank: number; weeks: WeekCravings[] }>;
   /** D-TR7 + EE6: the tavern calendar wall (CALENDAR_WEEKS weeks of cravings + festivals) and last week's round-up line; read only. */
@@ -723,7 +723,7 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step BG8: packs bought with gems ----------
   /** Opens a pack for gems. Null = unknown pack or not enough gems (nothing changes). */
   openPack(packId: string): Promise<PackOpenResult | null>;
-  /** Buys a catalog hat for gold (step 9g-1, baseValue * 3) and unlocks it. Null = not sold, already owned or not enough gold. */
+  /** Buys ONE more copy of a catalog hat (step 9g-1, baseValue * 3; AU-6: counted like clothes, a second copy is a spare). False = not sold or too few coins. */
   buyHat(hatId: string): Promise<boolean>;
   /** EI-R2 THE TAILOR: buys ONE more copy of a tailor piece for gems (tailorStall.ts tailorPrice). False = not sold there or too few gems. */
   buyClothes(id: string): Promise<boolean>;

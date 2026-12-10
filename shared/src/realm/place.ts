@@ -35,7 +35,8 @@ export type RealmProblem =
   | 'planted' // the block carries a plant: harvest it first
   | 'no_soil' // nothing grows on this (bedrock)
   | 'needs_soil' // a food crop needs dirt, grass or rich soil
-  | 'too_many_plants' // REALM_PLANT_CAP reached
+  | 'too_many_plants' // REALM_PLANT_CAP reached (a plate: REALM_PLATE_CROP_CAP crops)
+  | 'too_many_seed_trees' // LAND PLATE S4: REALM_PLATE_SEED_TREE_CAP seed trees on a plate
   | 'no_plant'
   | 'unripe'
   | 'nothing_happens'

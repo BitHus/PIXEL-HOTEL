@@ -66,7 +66,7 @@ export interface StallRow {
   name: string;
   price: number;
   rank: Rank;
-  /** How many the player has now (bag pieces, seeds, potions; 1 for an unlocked hat or style). */
+  /** How many the player has now (bag pieces, seeds, potions, hat and clothes copies; 1 for an unlocked style). */
   owned: number;
   canAfford: boolean;
   /** Hats and styles: already yours (cannot be bought twice). */
@@ -534,10 +534,9 @@ function ownedOf(state: GameState, kind: GoodsKind, id: string): { owned: number
       const have = p.unlockedStyles.includes(id);
       return { owned: have ? 1 : 0, have };
     }
-    case 'hats': {
-      const have = clothingCount(p, id) > 0;
-      return { owned: have ? 1 : 0, have };
-    }
+    // AU-6: hats are counted copies like clothes (a second copy can always be bought).
+    case 'hats':
+      return { owned: clothingCount(p, id), have: false };
     case 'gear':
       return { owned: p.potions, have: false };
     case 'packs':

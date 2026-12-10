@@ -15,6 +15,12 @@ const MATERIAL: Record<string, BlockMaterial> = {
   // MINE CAVES (slice 2): the mine's node kinds (stone, dirt and clay are above / below).
   coal: 'stone', bedrock: 'stone', copper: 'metal', iron: 'metal', mithril: 'metal', gold_vein: 'metal', crystal: 'glass', diamond: 'glass',
   stone: 'stone', brick: 'stone', mossy_stone: 'stone', marble: 'stone', obsidian: 'stone',
+  // MORE BLOCKS 10 DEC
+  roof_tiles: 'stone', slate_roof: 'stone', cobblestone: 'stone', castle_stone: 'stone',
+  half_timber: 'wood', birch_planks: 'wood', oak_log: 'wood', wood_shingles: 'wood', herringbone: 'wood', lattice: 'wood', gift_box: 'wood', banner_block: 'wood', toadstool: 'wood',
+  hedge_block: 'leaf', firefly_hedge: 'leaf', moss_block: 'leaf', flower_bed: 'leaf', woven_rug: 'leaf', gingerbread: 'sand',
+  snow_block: 'soil', glowshroom: 'soil',
+  leaded_window: 'glass', star_lantern: 'glass', aurora_glass: 'glass',
 };
 
 export function blockMaterial(id: string): BlockMaterial {

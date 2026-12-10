@@ -116,8 +116,10 @@ describe('EI-R2 the tailor (The Loose Thread)', () => {
     const rows = stallStock('loose_thread', rich());
     const clogs = rows.find((r) => r.kind === 'clothes' && r.id === 'clogs')!;
     expect(clogs).toMatchObject({ price: tailorPrice('clogs'), have: false, owned: 0, canAfford: true, dayLeft: null });
-    // Hats are still there and still one-time.
-    expect(rows.some((r) => r.kind === 'hats' && r.id === 'straw_hat')).toBe(true);
+    // AU-6: hats are counted copies too: never 'have', the row shows the copies held and a second copy can be bought.
+    expect(rows.find((r) => r.kind === 'hats' && r.id === 'straw_hat')).toMatchObject({ have: false, owned: 0, canAfford: true });
+    const withHat = applyChange(rich(), { reason: 'debug', addClothing: ['straw_hat', 'straw_hat'] }, 0)!;
+    expect(stallStock('loose_thread', withHat).find((r) => r.kind === 'hats' && r.id === 'straw_hat')).toMatchObject({ have: false, owned: 2, canAfford: true });
   });
 });
 

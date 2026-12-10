@@ -58,11 +58,11 @@ describe('furniture data', () => {
 
   it('has the 12 home types, in the catalog, common, and only the rug does not block', () => {
     const home = FURNITURE_TYPES.filter((t) => t.category === 'home_furniture' && t.inCatalog);
-    expect(home).toHaveLength(12);
+    expect(home).toHaveLength(19); // MI-1: + 7 bedchamber stall pieces
     for (const t of home) {
       expect(t.inCatalog).toBe(true);
       expect(t.rank).toBe('common');
-      expect(t.blocks).toBe(t.id !== 'rug');
+      expect(t.blocks).toBe(t.id !== 'rug' && t.id !== 'patchwork_rug');
       expect(t.facings.length).toBeGreaterThan(0);
     }
     expect(T('bed').placeIn).toBe('hotel');

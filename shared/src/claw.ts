@@ -107,6 +107,23 @@ export function addClawTokens<T extends { claw?: ClawState }>(t: T, n: number): 
   return tokens === c.tokens ? t : { ...t, claw: { ...c, tokens } };
 }
 
+/** AD7 #9: how many of `n` earned tokens the pouch cannot hold (CLAW_TOKEN_CAP); addClawTokens drops these, the player is told. */
+export function clawTokensOver(claw: ClawState | undefined, n: number): number {
+  if (!(n > 0)) return 0;
+  return Math.max(0, (claw ?? NO_CLAW).tokens + Math.floor(n) - CLAW_TOKEN_CAP);
+}
+
+/** AD7 #9: the tokens of `earned` that did not reach the pouch between two states (0 = all kept). */
+export function clawTokensLostBy(before: Pick<GameState, 'tavern'>, after: Pick<GameState, 'tavern'>, earned: number): number {
+  if (!(earned > 0)) return 0;
+  return Math.max(0, Math.floor(earned) - (clawOf(after).tokens - clawOf(before).tokens));
+}
+
+/** AD7 #9: the line that tells the player a token was not kept (the pouch is full). */
+export function clawPouchFullText(lost: number): string {
+  return `Your claw token pouch is full (${CLAW_TOKEN_CAP}): ${lost === 1 ? 'one token was' : `${lost} tokens were`} not kept. Play the claw to make room.`;
+}
+
 /** The day that counts: today, or a later day already seen (a clock moved back never refills the free tries or the pile). */
 export function clawDayKey(state: Pick<GameState, 'tavern'>, todayKey: string): string {
   const c = clawOf(state);

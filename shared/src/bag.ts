@@ -2,8 +2,8 @@
 // hotbar (HOTBAR_SLOTS furniture slots), the bag's Furniture tab and the bag's Materials tab
 // (BAG_SLOTS each). A slot holds a type id; the count comes from the inventory itself
 // (furniture items with roomId null, player.materials). Every type the player has sits in
-// exactly one slot: in the hotbar or in the bag, never both. A hotbar slot keeps its type when
-// the last one is placed (shown dimmed), so a picked-up item goes back there. Pure functions.
+// exactly one slot: in the hotbar or in the bag, never both. A hotbar slot empties when its stack
+// is gone (BAG 10 DEC; it used to keep a dimmed ghost). Pure functions.
 
 import { BAG_SLOTS, HOTBAR_SLOTS } from './config.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -85,22 +85,15 @@ function arrangeTab(slots: readonly (string | null)[], present: readonly string[
  */
 export function arrangeSlots(layout: SlotLayout, furnitureIds: readonly string[], materialIds: readonly string[]): SlotLayout {
   const seen = new Set<string>();
+  // BAG 10 DEC (owner: "I don't like that you see what you last had"): the hotbar holds only what the player PUT there and still has.
+  // Nothing jumps in by itself any more, and a stack that is used up or placed leaves its slot (no dimmed ghost of the last one).
+  const have = new Set([...furnitureIds, ...materialIds]);
   const hotbar = Array.from({ length: HOTBAR_SLOTS }, (_, i) => {
     const id = layout.hotbar[i] ?? null;
-    if (id === null || !fitsArea('hotbar', id) || seen.has(id)) return null;
+    if (id === null || !fitsArea('hotbar', id) || seen.has(id) || !have.has(id)) return null;
     seen.add(id);
     return id;
   });
-  // A seed or block type the player gets for the first time goes into a free hotbar slot (to plant or place it), if
-  // there is one and it is not in the bag already.
-  const inBag = new Set(layout.bag.materials);
-  for (const id of materialIds) {
-    if (!hotbarMaterial(id) || seen.has(id) || inBag.has(id)) continue;
-    const free = hotbar.indexOf(null);
-    if (free < 0) break;
-    hotbar[free] = id;
-    seen.add(id);
-  }
   return {
     hotbar,
     bag: {

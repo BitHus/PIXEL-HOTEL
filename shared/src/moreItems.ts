@@ -1,0 +1,16 @@
+// MI MORE OF WHAT WE HAVE (docs/PLAN-MORE-ITEMS-10DEC.md): the ids of each content batch, for tests and the client (models, icons,
+// looks). Pure data, no rule: every piece and dish runs through the existing rules (catalog / stalls, workshop recipes, splicing, stove).
+// MI-1 SNUG BEDCHAMBER: shared/data/furniture/bedchamber.json + recipesBedchamber.json + one special splice (starcanopy_bed_seed).
+// MI-2 FISH KITCHEN: ten rows at the end of shared/data/food.json, each cooks a fish that had no dish of its own.
+
+/** MI-1: the 12 bedchamber pieces (4 beds incl. the old 'bed' are lie seats; 3 of them are new). */
+export const BEDCHAMBER_PIECES: readonly string[] = [
+  'straw_pallet', 'nightstand', 'night_candle', 'linen_press', 'washstand', 'patchwork_rug', 'blanket_chest',
+  'rocking_chair', 'folding_screen', 'warming_pan', 'box_bed', 'starcanopy_bed',
+];
+
+/** MI-2: the 10 fish dishes. */
+export const FISH_KITCHEN_DISHES: readonly string[] = [
+  'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot',
+  'catfish_chowder', 'glowgill_broth', 'frostfin_on_leeks', 'peppered_pike', 'sturgeon_roast',
+];

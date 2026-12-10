@@ -48,6 +48,8 @@ import { setupDartsSwipe3d } from './game/dartsSwipe3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupShowcasePanel3d } from './game/showcasePanel3d.ts';
 import { setupShowcase3d } from './room/showcase3d.ts';
+import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
+import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
@@ -168,8 +170,11 @@ async function start(): Promise<void> {
     void inventory.refresh();
     void tavern.store.refresh();
   };
+  /** CLAW 10 DEC: the room view is off screen (land, mine, crypt run): set once the runs exist (below). */
+  let roomAway = (): boolean => false;
   const build = setupBuild3d({
     api, scene: stage.scene, ui, view, toast, rayAt, toScreen, itemsChanged,
+    away: () => roomAway(),
     viewCentre: () => view.groundPoint(rayAt({ x: innerWidth / 2, y: innerHeight / 2 })) ?? { x: me.pos.x, y: me.pos.y },
     showBackWalls: () => rig.showBackWalls(),
     setPlacing: (on) => invRef?.setPlacing(on),
@@ -297,6 +302,7 @@ async function start(): Promise<void> {
   });
   const { mine, crypt, realm } = runs;
   realmRef = realm;
+  roomAway = () => mine.active || crypt.active || realm.active;
   // Owner 7 Dec: Respawn in the Menu, on the land only.
   const respawnTile = hud.addToMenu('leave', 'Respawn', 'Respawn: back to your doorstep', () => void realm.respawn());
   realm.onActive((on) => {
@@ -323,6 +329,10 @@ async function start(): Promise<void> {
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
   const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });
+  // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
+  const rareFindLife = setupRareFindLife3d({ view });
+  // MI-1: the Starcanopy's drifting stars and the rocking chair (rocks while you sit in it) (room/bedchamberLife3d.ts; look only).
+  const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
   // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
   const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });
@@ -440,7 +450,8 @@ async function start(): Promise<void> {
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
-    ticks: [() => showcaseThings.update(), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now)],
+    viewFocus: () => lake.focus(),
+    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

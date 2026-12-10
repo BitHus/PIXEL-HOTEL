@@ -133,3 +133,95 @@ body.in-crypt3d .guide-pointer {
   color: #2ce8f5;
   font-size: 16px;
 }
+
+/* CRYPT 10 DEC: the hp bar's lost chunk (pale, drains after a beat), the boss bar and the stairs veil. */
+.crypt3d-hp-lag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  height: 100%;
+  background: #f6757a;
+  transition: width 0.45s ease-out;
+}
+
+.crypt3d-hp-fill {
+  position: relative;
+}
+
+.crypt3d-boss {
+  margin-top: 6px;
+  width: min(260px, calc(100vw - 2 * var(--edge, 10px) - 120px));
+}
+
+.crypt3d-boss[hidden] {
+  display: none;
+}
+
+.crypt3d-boss-name {
+  font-size: var(--fs-sm, 14px);
+  color: #feae34;
+}
+
+.crypt3d-boss-bar {
+  height: 10px;
+  margin-top: 2px;
+  border-radius: 5px;
+  background: rgba(24, 20, 37, 0.8);
+  box-shadow: 0 0 0 1px #733e39;
+  overflow: hidden;
+}
+
+.crypt3d-boss-fill {
+  height: 100%;
+  background: linear-gradient(#e43b44, #a22633);
+  transition: width 0.25s;
+}
+
+.crypt3d-veil {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: #0d0b14;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.5s ease-out;
+  font-family: var(--font);
+  color: #fff;
+  text-align: center;
+  padding: 0 24px;
+}
+
+.crypt3d-veil.on {
+  opacity: 1;
+  transition: opacity 0.22s ease-in;
+}
+
+.crypt3d-veil-title {
+  font-size: var(--fs-xl, 24px);
+  color: #feae34;
+}
+
+.crypt3d-veil-line {
+  font-size: var(--fs-sm, 14px);
+  color: #c0cbdc;
+  max-width: 300px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crypt3d-veil,
+  .crypt3d-veil.on {
+    transition: none;
+  }
+}
+
+/* The boss bar sits on its own line right under the hp bar (above the floor title, clear of the toast lane). */
+#ui .crypt3d-boss {
+  order: -1;
+  flex-basis: 100%;
+  margin-top: 0;
+}

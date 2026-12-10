@@ -1,6 +1,18 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, bubbleBandAlpha, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, bubbleAnchorX, bubbleBandAlpha, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+
+describe('NB5 a bubble at the screen edge slides inward', () => {
+  it('stays centred in the open and slides in at both edges', () => {
+    expect(bubbleAnchorX(200, 160, 400)).toBe(0.5);
+    for (const x of [30, 380]) {
+      const left = x - bubbleAnchorX(x, 160, 400) * 160;
+      expect(left).toBeGreaterThanOrEqual(6);
+      expect(left + 160).toBeLessThanOrEqual(394);
+    }
+    expect(bubbleAnchorX(-20, 160, 400)).toBe(0.5); // the figure is off the screen
+  });
+});
 
 describe('town bubble wrap', () => {
   it('keeps every word, in order, lines within the width', () => {

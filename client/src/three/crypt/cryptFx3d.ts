@@ -1,0 +1,225 @@
+// CRYPT 10 DEC FEEL (look only, no rule): (1) KILL SHARDS: a killed enemy bursts into chunky shards in its own colour that hop, tumble,
+// bounce once and sink (ONE instanced mesh for every burst: 1 draw call, none while empty) plus a flat dust ring on the floor;
+// (2) LIGHT PILLARS: a soft additive column + floor ring that rises and fades (an opened chest: gold, gilded = taller; a woken
+// landmark: cool blue). A small pool (3), each piece hidden when idle (0 draw calls). Never a new light (no shader recompiles).
+import * as THREE from 'three';
+import type { EnemyKind } from '@pixel-hotel/shared';
+import { hex } from '../kit.ts';
+
+/** The most shards alive at once (older bursts give way). */
+const SHARD_MAX = 72;
+/** Shards per burst (the Bone King gets twice). */
+const SHARDS_PER_KILL = 9;
+const SHARD_LIFE_S = 0.85;
+const GRAVITY = 14;
+const RING_S = 0.42;
+const PILLAR_S = 1.6;
+
+/** The burst colours per enemy kind (two tones: body and a lighter chip). */
+export const SHARD_TONES: Record<EnemyKind, readonly [string, string]> = {
+  slime: [hex('lime'), hex('green')],
+  twin_ooze: [hex('green'), hex('lime')],
+  ooze_bit: [hex('lime'), hex('green')],
+  skeleton: [hex('cream'), hex('silver')],
+  bone_king: [hex('cream'), hex('gold')],
+  bat: [hex('plum'), hex('orchid')],
+  ash_bowman: [hex('steel'), hex('clay')],
+  laser_sentinel: [hex('slate'), hex('red')],
+  wickling: [hex('orange'), hex('butter')],
+  tomb_ram: [hex('walnut'), hex('sand')],
+};
+
+/** The shard state at `age` s from a start velocity (units): ballistic, one damped bounce on the floor, then it sinks. Pure. */
+export function shardAt(vx: number, vy: number, vz: number, age: number): { x: number; y: number; z: number; s: number } {
+  const tHit = (2 * vy) / GRAVITY;
+  let x = vx * age;
+  let z = vz * age;
+  let y: number;
+  if (age <= tHit) y = vy * age - 0.5 * GRAVITY * age * age;
+  else {
+    const a = age - tHit;
+    const vy2 = vy * 0.3;
+    y = Math.max(0, vy2 * a - 0.5 * GRAVITY * a * a);
+    x = vx * tHit + vx * 0.35 * a;
+    z = vz * tHit + vz * 0.35 * a;
+  }
+  const k = age / SHARD_LIFE_S;
+  const s = k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
+  return { x, y, z, s };
+}
+
+interface Shard {
+  ox: number;
+  oy: number;
+  oz: number;
+  vx: number;
+  vy: number;
+  vz: number;
+  spin: number;
+  size: number;
+  age: number;
+  color: THREE.Color;
+}
+
+interface Pillar {
+  col: THREE.Mesh;
+  ring: THREE.Mesh;
+  age: number;
+  life: number;
+  tall: number;
+}
+
+/** A soft column: bright at the floor, black (= nothing, additive) at the top. Open ended. */
+function pillarGeo(): THREE.BufferGeometry {
+  const g = new THREE.CylinderGeometry(0.34, 0.46, 1, 14, 4, true).translate(0, 0.5, 0);
+  const pos = g.getAttribute('position');
+  const c = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const v = Math.max(0, 1 - pos.getY(i)) ** 1.6;
+    c[i * 3] = c[i * 3 + 1] = c[i * 3 + 2] = v;
+  }
+  g.setAttribute('color', new THREE.BufferAttribute(c, 3));
+  return g;
+}
+
+export class CryptFx3d {
+  private readonly shards: Shard[] = [];
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly dust: { mesh: THREE.Mesh; age: number }[] = [];
+  private readonly pillars: Pillar[] = [];
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly e = new THREE.Euler();
+  private readonly v = new THREE.Vector3();
+  private readonly sc = new THREE.Vector3();
+  private readonly dustGeo = new THREE.RingGeometry(0.2, 0.34, 20).rotateX(-Math.PI / 2);
+
+  constructor(private readonly parent: THREE.Object3D) {
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), SHARD_MAX);
+    this.mesh.count = 0;
+    this.mesh.frustumCulled = false;
+    this.mesh.setColorAt(0, new THREE.Color(1, 1, 1));
+    parent.add(this.mesh);
+    const geo = pillarGeo();
+    const ringGeo = new THREE.RingGeometry(0.3, 0.62, 28).rotateX(-Math.PI / 2);
+    for (let i = 0; i < 3; i++) {
+      const col = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      const ring = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+      col.visible = ring.visible = false;
+      col.renderOrder = ring.renderOrder = 3;
+      parent.add(col, ring);
+      this.pillars.push({ col, ring, age: 0, life: 0, tall: 1 });
+    }
+  }
+
+  /** A kill: shards in the enemy's colours from its body (units), flung away from the blow (dx, dz). */
+  kill(kind: EnemyKind, at: { x: number; y: number; z: number }, dx: number, dz: number, reduced: boolean): void {
+    const tones = SHARD_TONES[kind] ?? [hex('silver'), hex('steel')];
+    const big = kind === 'bone_king';
+    const n = reduced ? 4 : SHARDS_PER_KILL * (big ? 2 : 1);
+    const d = Math.hypot(dx, dz) || 1;
+    for (let i = 0; i < n; i++) {
+      if (this.shards.length >= SHARD_MAX) this.shards.shift();
+      const a = (i / n) * Math.PI * 2 + (i % 3) * 0.4;
+      const out = 1.1 + (i % 4) * 0.35;
+      this.shards.push({
+        ox: at.x,
+        oy: Math.max(0.2, at.y * 0.6),
+        oz: at.z,
+        vx: Math.cos(a) * out + (dx / d) * 1.2,
+        vy: 2.6 + (i % 5) * 0.45,
+        vz: Math.sin(a) * out + (dz / d) * 1.2,
+        spin: 6 + (i % 4) * 3,
+        size: (big ? 0.16 : 0.11) + (i % 3) * 0.03,
+        age: 0,
+        color: new THREE.Color(tones[i % 2]!),
+      });
+    }
+    const ring = new THREE.Mesh(this.dustGeo, new THREE.MeshBasicMaterial({ color: tones[0], transparent: true, opacity: 0.55, depthWrite: false }));
+    ring.position.set(at.x, 0.04, at.z);
+    this.parent.add(ring);
+    this.dust.push({ mesh: ring, age: 0 });
+  }
+
+  /** A light pillar at a floor point (units): gold for a chest (tall 1, gilded 1.4), cool for a landmark. */
+  pillar(at: { x: number; z: number }, color: string, tall = 1): void {
+    const p = this.pillars.reduce((a, b) => (a.life <= 0 ? a : b.life <= 0 ? b : a.age / a.life > b.age / b.life ? a : b));
+    p.age = 0;
+    p.life = PILLAR_S * (0.8 + tall * 0.2);
+    p.tall = tall;
+    (p.col.material as THREE.MeshBasicMaterial).color.set(color);
+    (p.ring.material as THREE.MeshBasicMaterial).color.set(color);
+    p.col.position.set(at.x, 0.02, at.z);
+    p.ring.position.set(at.x, 0.05, at.z);
+    p.col.visible = p.ring.visible = true;
+  }
+
+  clear(): void {
+    this.shards.length = 0;
+    this.mesh.count = 0;
+    for (const d of this.dust) {
+      (d.mesh.material as THREE.Material).dispose();
+      this.parent.remove(d.mesh);
+    }
+    this.dust.length = 0;
+    for (const p of this.pillars) {
+      p.life = 0;
+      p.col.visible = p.ring.visible = false;
+    }
+  }
+
+  update(dt: number): void {
+    let n = 0;
+    for (let i = this.shards.length - 1; i >= 0; i--) {
+      const s = this.shards[i]!;
+      s.age += dt;
+      if (s.age >= SHARD_LIFE_S) {
+        this.shards.splice(i, 1);
+        continue;
+      }
+      const p = shardAt(s.vx, s.vy, s.vz, s.age);
+      this.v.set(s.ox + p.x, s.oy + p.y + s.size * 0.5, s.oz + p.z);
+      this.e.set(s.age * s.spin, s.age * s.spin * 0.7, 0);
+      this.q.setFromEuler(this.e);
+      this.sc.setScalar(Math.max(0.001, s.size * p.s));
+      this.m.compose(this.v, this.q, this.sc);
+      this.mesh.setMatrixAt(n, this.m);
+      this.mesh.setColorAt(n, s.color);
+      n++;
+    }
+    this.mesh.count = n;
+    if (n > 0) {
+      this.mesh.instanceMatrix.needsUpdate = true;
+      if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    }
+    for (let i = this.dust.length - 1; i >= 0; i--) {
+      const d = this.dust[i]!;
+      d.age += dt;
+      const k = d.age / RING_S;
+      d.mesh.scale.setScalar(1 + k * 2.4);
+      (d.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.55 * (1 - k));
+      if (k >= 1) {
+        (d.mesh.material as THREE.Material).dispose();
+        this.parent.remove(d.mesh);
+        this.dust.splice(i, 1);
+      }
+    }
+    for (const p of this.pillars) {
+      if (p.life <= 0) continue;
+      p.age += dt;
+      const k = p.age / p.life;
+      if (k >= 1) {
+        p.life = 0;
+        p.col.visible = p.ring.visible = false;
+        continue;
+      }
+      // Rises fast (0.15), holds, fades; the ring spreads.
+      const up = Math.min(1, k / 0.15);
+      const fade = k < 0.4 ? 1 : 1 - (k - 0.4) / 0.6;
+      p.col.scale.set(1 - k * 0.25, (1.6 + p.tall * 1.4) * up, 1 - k * 0.25);
+      (p.col.material as THREE.MeshBasicMaterial).opacity = 0.75 * fade;
+      p.ring.scale.setScalar(0.7 + k * 1.6);
+      (p.ring.material as THREE.MeshBasicMaterial).opacity = 0.6 * fade;
+    }
+  }
+}

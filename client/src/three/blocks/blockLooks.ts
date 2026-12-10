@@ -6,9 +6,12 @@
 import { BLOCK_TYPES, getBlockType, isPaletteName, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 
-export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon'] as const;
+export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
+  // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
+  'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',
+  'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands'] as const;
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -23,6 +26,8 @@ export interface BlockLookEntry {
   opacity?: number;
   light?: boolean;
   shine?: number;
+  /** MORE BLOCKS 10 DEC: only these palette colours of a face glow (an emissive mask), so the lights glow and the rest stays matte. */
+  glowOnly?: string[];
 }
 
 export interface BlockLook {
@@ -46,6 +51,8 @@ export interface BlockLook {
   shine: number;
   /** Rarity effect: rare a sheen, ultra rare twinkles, legendary twinkles and glows a little. */
   rarity: 'none' | 'sheen' | 'twinkle' | 'radiant';
+  /** MORE BLOCKS 10 DEC: the palette colours that glow (emissive mask); empty = the whole face glows by glow (as before). */
+  glowOnly: PaletteName[];
   /** Blocks with the same key share a texture, a material and an instanced mesh. */
   key: string;
 }
@@ -93,8 +100,9 @@ export function makeLook(id: string, name: string, colors: readonly string[], ra
   const opacity = e?.opacity ?? (pattern === 'glass' ? 0.55 : 1);
   const light = e?.light ?? false;
   const shine = Math.min(1, (e?.shine ?? (pattern === 'metal' || pattern === 'glass' || pattern === 'crystal' ? 0.7 : 0.1)) + (rarity === 'none' ? 0 : 0.15));
-  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity].join('|');
-  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, key };
+  const glowOnly = (e?.glowOnly ?? []).filter(isPaletteName);
+  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity, glowOnly.join('+')].join('|');
+  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, key };
 }
 
 const cache = new Map<string, BlockLook>();

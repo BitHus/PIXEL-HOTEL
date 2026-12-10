@@ -18,5 +18,6 @@ export { CAVE_GEOM, caveNodeFill, caveOreShare, generateCaveFloor, isRockKind, t
 export { getMineCave, MINE_CAVES, type CaveLight, type MineCaveType } from './mineCaves.ts';
 export * from './placement.ts';
 export { isSolidProp, SOLID_PROPS } from './themes.ts';
+export { floorLandmark, landmarkNear, landmarkWhisper } from './landmarkWake.ts';
 export * from './floorMood.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';

@@ -228,7 +228,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
 
   const hatCard = (id: string): HTMLElement => {
     const h = HATS.find((x) => x.id === id)!;
-    return kind('hat', card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', packsData.unlocked.includes(id), () => hooks.buyHat(id), id));
+    return kind('hat', card(clothingIconUrl(id), h.name, hatCatalogPrice(id) ?? 0, 'Hat', false, () => hooks.buyHat(id), id, packsData.unlocked.includes(id) ? 1 + (packsData.spares[id] ?? 0) : 0)); // AU-6: counted copies
   };
 
   const draw = (): void => {

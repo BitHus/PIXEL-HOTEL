@@ -43,7 +43,7 @@ describe('SQ10 the great hall: triangle and draw-call budget', () => {
     for (const t of CASTLE.types) expect(HALL_MODEL_IDS, t.id).toContain(t.id);
   });
 
-  it(`the whole hall stays under ${CASTLE_TRIS_MAX} triangles and ${CASTLE_DRAW_CALL_MAX} draw calls`, () => {
+  for (const winter of [false, true]) it(`the whole hall${winter ? ' dressed for Midwinter (MW7)' : ''} stays under ${CASTLE_TRIS_MAX} triangles and ${CASTLE_DRAW_CALL_MAX} draw calls`, () => {
     const scene = castleScene();
     const parent = new THREE.Group();
     const world = buildWorld(scene.room);
@@ -61,7 +61,7 @@ describe('SQ10 the great hall: triangle and draw-call budget', () => {
     parent.add(furn);
     // RoomView3d batches a public room's pieces lite (one-segment rounding, palette batch, a shadow proxy): the same here.
     mergeStatic(furn, { lite: true });
-    const props = buildHallProps(parent, scene);
+    const props = buildHallProps(parent, scene, winter);
     const own = count(props.group);
     let people = { tris: 0, calls: 0 };
     try {
@@ -75,10 +75,15 @@ describe('SQ10 the great hall: triangle and draw-call budget', () => {
     }
     const all = count(parent);
     const n = { tris: all.tris + people.tris, calls: all.calls + people.calls };
-    console.log(`great hall: room ${room.tris} / ${room.calls}, furniture ${count(furn).tris} / ${count(furn).calls}, hall pieces ${own.tris} / ${own.calls}, people ${people.tris} / ${people.calls}; whole ${n.tris} triangles, ${n.calls} draw calls`);
+    console.log(`great hall${winter ? ' (Midwinter)' : ''}: room ${room.tris} / ${room.calls}, furniture ${count(furn).tris} / ${count(furn).calls}, hall pieces ${own.tris} / ${own.calls}, people ${people.tris} / ${people.calls}; whole ${n.tris} triangles, ${n.calls} draw calls`);
     expect(n.tris).toBeLessThanOrEqual(CASTLE_TRIS_MAX);
     expect(n.calls).toBeLessThanOrEqual(CASTLE_DRAW_CALL_MAX);
     expect(own.tris).toBeGreaterThan(3000); // a real hall, not an empty room
+    // Every piece stands inside the hall (MW7: a NaN position once hid the whole dressing).
+    const b = new THREE.Box3().setFromObject(props.group);
+    for (const v of [b.min.x, b.min.z, b.max.x, b.max.z]) expect(Number.isFinite(v)).toBe(true);
+    expect(b.min.x).toBeGreaterThanOrEqual(-0.5);
+    expect(b.max.x).toBeLessThanOrEqual(scene.room.w / 32 + 0.5);
     props.dispose();
   });
 });

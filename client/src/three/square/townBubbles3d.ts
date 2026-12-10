@@ -114,6 +114,14 @@ export function bubbleBandAlpha(topY: number, band: number = BUBBLE_GUIDE_BAND_P
   return Math.max(0, Math.min(1, (topY - band + 24) / 24));
 }
 
+/** NB5: the sprite's anchor (0..1 across the bubble; 0.5 = centred over the head) that keeps a bubble `width` px wide inside a
+ *  `screen` px wide view when its figure stands at `x`. A figure off the screen keeps the centred bubble; the tail stays on the bubble. */
+export function bubbleAnchorX(x: number, width: number, screen: number, margin = 6): number {
+  if (!(width > 0) || x < 0 || x > screen || width + 2 * margin > screen) return 0.5;
+  const left = Math.max(margin, Math.min(screen - margin - width, x - width / 2));
+  return Math.max(0.06, Math.min(0.94, (x - left) / width));
+}
+
 const topV = new THREE.Vector3();
 
 export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
@@ -146,6 +154,12 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
         band = bubbleBandAlpha(((1 - topV.y) / 2) * renderer.domElement.clientHeight);
       }
       mat.opacity = b.alpha * bubbleZoomAlpha(px) * band;
+      // NB5: a bubble at the screen edge slides inward instead of being cut.
+      if (o.isOrthographicCamera) {
+        const el = renderer.domElement;
+        topV.copy(sprite.position).project(camera);
+        sprite.center.x = bubbleAnchorX(((topV.x + 1) / 2) * el.clientWidth, (sprite.scale.x * el.clientHeight * o.zoom) / (o.top - o.bottom), el.clientWidth);
+      }
     };
     pool.push(b);
   }

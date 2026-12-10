@@ -117,8 +117,10 @@ describe('weekly front table (CS2, CQ3)', () => {
     const v = squareView(fresh(), AT);
     const peg = v.stalls.find((s) => s.id === 'plank_peg')!;
     const w = weekIndexOf(AT);
-    expect(peg.front.map((r) => r.id)).toEqual(frontTable('plank_peg', w));
-    expect(peg.next.map((r) => r.id)).toEqual(frontTable('plank_peg', w + 1));
+    // A good a staged save has not discovered yet (e.g. the curio shelf) is not in its rows, so it is not spotlit either (MI-1 moved the rotation onto one).
+    const shown = (ids: string[]): string[] => ids.filter((id) => peg.rows.some((r) => r.id === id));
+    expect(peg.front.map((r) => r.id)).toEqual(shown(frontTable('plank_peg', w)));
+    expect(peg.next.map((r) => r.id)).toEqual(shown(frontTable('plank_peg', w + 1)));
     for (const r of [...peg.front, ...peg.next]) expect(peg.rows.find((x) => x.id === r.id)?.price).toBe(r.price);
     // A week later the spotlight moved on by one week, for everyone.
     const later = squareView(fresh(), AT + 7 * 86_400_000).stalls.find((s) => s.id === 'plank_peg')!;

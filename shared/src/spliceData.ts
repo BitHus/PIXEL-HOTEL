@@ -18,6 +18,8 @@ export interface SpliceSeedType {
   grows: SeedGrows;
   /** True = this seed never takes part in a splice (step SG1). */
   noSplice?: boolean;
+  /** MI-1: only its own SPECIAL recipe (splice.json) makes it; it never joins the general rule's pools (so that rule's results stay frozen). */
+  specialOnly?: boolean;
 }
 
 /** One recipe: a + b = result (order does not matter). */

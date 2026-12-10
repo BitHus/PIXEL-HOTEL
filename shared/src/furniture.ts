@@ -31,6 +31,8 @@ import eventFurnitureData from '../data/furniture/events.json';
 import feastFurnitureData from '../data/furniture/feast.json';
 import trophyFurnitureData from '../data/furniture/trophies.json';
 import regularsFurnitureData from '../data/furniture/regulars.json';
+import rareFindsFurnitureData from '../data/furniture/rareFinds.json';
+import bedchamberFurnitureData from '../data/furniture/bedchamber.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -64,6 +66,10 @@ export const FURNITURE_TYPES = [
   ...(trophyFurnitureData as FurnitureType[]),
   // RG2 REGULARS: one bound keepsake per finished regular story (inCatalog false, noDrop, appeal 0, baseValue 0; regularsStory.ts).
   ...(regularsFurnitureData as FurnitureType[]),
+  // RF RARE FINDS (docs/PLAN-RARE-FINDS-10DEC.md): 12 crafted decor pieces, each with one rare find as its star (inCatalog false; rareFinds.ts).
+  ...(rareFindsFurnitureData as FurnitureType[]),
+  // MI-1 SNUG BEDCHAMBER (docs/PLAN-MORE-ITEMS-10DEC.md): 12 hotel-room pieces, 3 new beds (stalls, workshop, one splice seed; bedchamber.ts).
+  ...(bedchamberFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

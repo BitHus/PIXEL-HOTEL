@@ -3,7 +3,7 @@
 // once (setPeopleRim) without new materials or draw calls. Soft by design: it only lifts the silhouette edge, never a hard outline.
 import * as THREE from 'three';
 import { AVATAR_MATS } from '../rig3d.ts';
-import { addSheen, addWingFold, FX_MATS } from './rarityFx.ts';
+import { addSheen, addWingGlow, FX_MATS } from './rarityFx.ts';
 
 /** Rim colours by place feel (warm indoors, cool in the crypt and mine). */
 export const RIM_WARM = '#ffd9a0';
@@ -41,6 +41,17 @@ function rimmed(base: THREE.Material, extra?: typeof addSheen, extraKey = 'sheen
   return m;
 }
 
+function wingMat(base: THREE.Material): THREE.Material {
+  const m = rimmed(base, undefined, 'wing');
+  const rim = m.onBeforeCompile;
+  m.onBeforeCompile = (sh, r) => {
+    rim.call(m, sh, r);
+    addWingGlow(sh);
+  };
+  m.customProgramCacheKey = () => 'peopleWing2';
+  return m;
+}
+
 /** The figure materials by kind: AVATAR_MATS with the rim on the lit ones (built once, shared by every person); EI-A1 adds the
  *  rarity kinds: sheen (the rimmed metal with the 4 s sweep), spark (glints) and ember (rising embers), blocky/rarityFx.ts. */
 export const BLOCKY_MATS: typeof AVATAR_MATS = {
@@ -50,6 +61,7 @@ export const BLOCKY_MATS: typeof AVATAR_MATS = {
   sheen: rimmed(AVATAR_MATS.metal, addSheen),
   spark: FX_MATS.spark,
   ember: FX_MATS.ember,
-  // EI-A2 r3: the moth wings (lit + softly self-lit, they fold and open; rarityFx.ts addWingFold)
-  wing: rimmed(AVATAR_MATS.wing, addWingFold, 'wing'),
+  // WINGS 10 DEC: the moth wings carry their own light (rarityFx.ts addWingGlow), applied AFTER the rim so the people rim and the
+  // warm fills do not wash their colours out to pink under the tavern lamps; their own bones move them.
+  wing: wingMat(AVATAR_MATS.wing),
 };

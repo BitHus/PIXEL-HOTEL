@@ -10,6 +10,7 @@ import { YAW } from '../core/facing.ts';
 import { bl, brass, bx, cy, glow, instance, iron, mug } from '../models/common.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { itemPose3d } from '../room/itemPose.ts';
+import { dressHallMidwinter } from './hallMidwinter3d.ts';
 import { HALL_TABLE_TOP, hallModel } from './hallModels.ts';
 
 /** What a tap on a hall piece means (castle3d.ts acts on it). */
@@ -72,8 +73,8 @@ function runner(p: THREE.Object3D, x: number, z0: number, z1: number): void {
   for (let z = z0 + 1; z < z1 - 0.5; z += 2) bx(p, 0.5, 0.014, 0.08, 'gold', x, 0.004, z, 0);
 }
 
-/** Builds the hall's pieces under `parent`. */
-export function buildHallProps(parent: THREE.Object3D, scene: CastleScene): HallProps {
+/** Builds the hall's pieces under `parent`. `winter` = the Midwinter dressing (MW7, hallMidwinter3d.ts; only while the season look is on). */
+export function buildHallProps(parent: THREE.Object3D, scene: CastleScene, winter = false): HallProps {
   const group = new THREE.Group();
   group.name = 'hallProps';
   const floor = new THREE.Group();
@@ -130,6 +131,16 @@ export function buildHallProps(parent: THREE.Object3D, scene: CastleScene): Hall
   // The runner up the aisle: from the door to the dais step.
   const room = scene.room;
   runner(floor, room.w / U / 2, 2.05, room.h / U);
+  // MW7: the Midwinter dressing bakes into the same merge (only its new colours add draw calls).
+  if (winter) {
+    const dress = new THREE.Group();
+    floor.add(dress);
+    dressHallMidwinter(dress, wall, scene, HALL_TABLE_TOP);
+    // Small pieces cast no shadow (the shadow pass stays in the hall's budget, like QUIET_SHADOW).
+    dress.traverse((o) => {
+      if (o instanceof THREE.Mesh) o.castShadow = false;
+    });
+  }
 
   // The ready marks: a small gold gem that bobs (one mesh each, drawn only while shown; nothing counts down).
   const markGeo = new THREE.OctahedronGeometry(0.14, 0);

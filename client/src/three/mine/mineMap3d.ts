@@ -5,13 +5,13 @@
 // low dark rims round the floor (merged per chunk), nodes = low rocks / ore / crystals (caveNodes.ts), the LADDER instead of the portal,
 // a glint on the ladder rock while the hint is on, a warm pool of light at the avatar. Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
+import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { buildLadder, buildPool, buildRimChunk, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
-import { CUT_H, caveFloorCells, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
+import { CUT_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
@@ -218,6 +218,7 @@ export class MineMap3d {
     this.ladder.light.intensity = 0;
     this.ladderAge = null;
     this.ladderFresh = false;
+    this.lingering.clear();
     for (const [id, n] of this.cave ? nodeCounts(run) : kindCounts(run)) {
       const look = mineBlockLook(id);
       const mesh = this.cave ? instanced(nodeGeometry(id, look), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
@@ -255,6 +256,13 @@ export class MineMap3d {
     if (cave) {
       // CAVE MODE: nodes (low rocks, hashed yaw / scale), floor under every non-bedrock cell, rims merged per chunk.
       const nodes = nodeCells(run, seen);
+      // MINE 10 Dec: a node broken by the rule keeps standing until the pickaxe lands (linger), then bursts.
+      for (const [cell, id] of this.lingering) {
+        if (run.dig?.kinds[cell] || !seen.has(cell)) continue;
+        let list = nodes.get(id);
+        if (!list) nodes.set(id, (list = []));
+        list.push(cell);
+      }
       for (const [id, k] of this.kinds) {
         k.cells = nodes.get(id) ?? [];
         k.cells.forEach((cell, i) => this.placeNode(k.mesh, i, cell, cols, 1));
@@ -361,7 +369,10 @@ export class MineMap3d {
     const n = nodeLook(cell);
     this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
     this.q.setFromAxisAngle(UP, n.yaw);
-    this.s.set(n.scale * (1 + (1 - sq) * 0.6), n.h * sq, n.scale * (1 + (1 - sq) * 0.6));
+    // MINE 10 Dec: rocks vary more: a hashed stretch along one ground axis (long, round or squat), so no two read as the same stone.
+    const stretch = 0.82 + cellHash(cell, 5) * 0.36;
+    const wide = (1 + (1 - sq) * 0.6) * n.scale;
+    this.s.set(wide * stretch, n.h * sq, wide / Math.sqrt(stretch));
     this.m.compose(this.v, this.q, this.s);
     mesh.setMatrixAt(i, this.m);
     this.q.identity();
@@ -385,6 +396,25 @@ export class MineMap3d {
     this.punches.set(cell, 0);
   }
 
+  /** MINE 10 Dec: cells whose node the rule broke but that stay drawn until the pickaxe's impact (cell -> kind). */
+  private readonly lingering = new Map<number, MineBlockId>();
+
+  /** Keeps a broken node standing (until unlinger): the break lands with the strike, not before it. */
+  linger(cell: number, kind: MineBlockId): void {
+    this.lingering.set(cell, kind);
+    this.key = '';
+  }
+
+  /** The strike landed: the node goes (the caller bursts it). */
+  unlinger(cell: number): void {
+    if (this.lingering.delete(cell)) this.key = '';
+  }
+
+  /** The look height of a node (world units; for effects on its top). */
+  nodeTop(cell: number): number {
+    return this.cave ? nodeLook(cell).h : WALL_H;
+  }
+
   /** The cell of the drawn block under a ray (null = none). */
   pick(ray: THREE.Raycaster): number | null {
     const meshes = [...this.kinds.values()].filter((k) => k.mesh.count > 0).map((k) => k.mesh);
@@ -400,7 +430,7 @@ export class MineMap3d {
     const cols = run.map.cols;
     for (const [cell, age] of this.punches) {
       const next = age + dtS * 1000;
-      const k = this.kinds.get(run.dig?.kinds[cell] as MineBlockId);
+      const k = this.kinds.get((run.dig?.kinds[cell] || this.lingering.get(cell)) as MineBlockId);
       const i = k ? k.cells.indexOf(cell) : -1;
       if (k && i >= 0) {
         const f = Math.min(1, next / 140);
@@ -458,8 +488,10 @@ export class MineMap3d {
     // The cave-in tell: the tile flashes while it cracks.
     const cracking = (run.dig?.hazards ?? []).filter((h) => h.state === 'cracking').slice(0, MAX_HAZARDS);
     cracking.forEach((h, i) => {
+      // MINE 10 Dec: the crack spreads from the middle and beats faster as the fall nears (the tell reads as a countdown).
+      const k = 1 - Math.min(1, h.crackMs / DIG_CAVEIN_TELL_MS);
       this.v.set(h.c + 0.5, 0.03, h.r + 0.5);
-      this.s.setScalar(0.85 + 0.15 * Math.sin(t * 30));
+      this.s.setScalar((0.55 + 0.45 * k) * (0.9 + 0.1 * Math.sin(t * (18 + 40 * k))));
       this.m.compose(this.v, this.q, this.s);
       this.tells.setMatrixAt(i, this.m);
     });

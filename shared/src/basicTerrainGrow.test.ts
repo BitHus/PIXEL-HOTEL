@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { seedLineageGems, seedRatio } from './balance.ts';
 import { basicFarmCeiling, basicFarmRate } from './balanceFaucets.ts';
 import { BLOCK_TYPES, isBasicTerrain } from './blockTypes.ts';
-import { BALANCE_TARGETS, BASIC_GROW_MS_MAX, BASIC_GROW_MS_MIN, PLANTS_ROOM_CAP, REALM_PLANT_CAP, SEED_GROW_MS } from './config.ts';
+import { BALANCE_TARGETS, BASIC_GROW_MS_MAX, BASIC_GROW_MS_MIN, PLANTS_ROOM_CAP, REALM_PLANT_CAP, REALM_PLATE_SEED_TREE_CAP, SEED_GROW_MS } from './config.ts';
 import { harvestPlant } from './farm.ts';
 import { seedGrowMs } from './seeds.ts';
 import type { Bonuses } from './stats.ts';
@@ -47,7 +47,7 @@ describe('W-B8 balance gates: faster terrain is building material, never money',
         expect(harvestPlant({ seed, plantedAt: 0, readyAt: 0 }, roll).gems, b.id).toBe(0);
         expect(harvestPlant({ seed, plantedAt: 0, readyAt: 0 }, roll, [], allSkills).gems, b.id).toBe(0);
       }
-      for (const cap of [REALM_PLANT_CAP, PLANTS_ROOM_CAP.farm]) expect(basicFarmRate(b.id, cap).gemsPerHour, b.id).toBe(0);
+      for (const cap of [REALM_PLANT_CAP, REALM_PLATE_SEED_TREE_CAP, PLANTS_ROOM_CAP.farm]) expect(basicFarmRate(b.id, cap).gemsPerHour, b.id).toBe(0); // S4: the plate's seed tree cap too
     }
   });
 

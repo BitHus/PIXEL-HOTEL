@@ -377,7 +377,8 @@
             "brass_wall_lantern",
             "hanging_lantern",
             "iron_chandelier",
-            "wall_clock"
+            "wall_clock",
+            "night_candle"
           ]
         }
       ],
@@ -415,7 +416,8 @@
             "banner",
             "window_curtains",
             "stair_runner",
-            "pet_basket"
+            "pet_basket",
+            "patchwork_rug"
           ]
         }
       ],

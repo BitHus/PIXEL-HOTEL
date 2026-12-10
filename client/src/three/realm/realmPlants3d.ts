@@ -4,6 +4,9 @@
 // OW4: the plant groups are PROXIES (never in the scene) drawn by InstancedParts: one InstancedMesh per (geometry, material) of a kind
 // and stage, so 100 turnips cost the draw calls of one. plantModel clones share their template's geometry; the splice marker and the
 // glint are shared too.
+// LAND PLATE S4: STILL plants are baked into PlantBatch (one merged mesh per material family and region: a full plate in budget); only a
+// shaking or popping plant, the ripe glints and the ripe tags (billboards, one instanced plane per text) stay in InstancedParts. A ripe
+// plant no longer bobs (it glints and shows its tag); the pick box stays per plant, so a tap on a crown or trunk still means that plant.
 import * as THREE from 'three';
 import { companionLinks, parseRealmKey, realmKeyNeighbours, type Plant } from '@pixel-hotel/shared';
 import { ball, cyl, hex, mat } from '../kit.ts';
@@ -13,6 +16,10 @@ import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
+import { PlantBatch } from './plantBatch.ts';
+
+/** S4: ?plantbatch=0 draws every plant through InstancedParts as before (a kill switch and the before / after measure). */
+const PLANT_BATCH_ON = typeof location === 'undefined' || !/[?&]plantbatch=0/.test(location.search);
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
@@ -44,15 +51,34 @@ export function plantIsWet(plant: Plant, stage: string): boolean {
   return plant.watered !== undefined && plant.watered === stage;
 }
 
+const boards = new Map<string, { geo: THREE.PlaneGeometry; mat: THREE.MeshBasicMaterial }>();
+/** S4: the ripe tag as a camera-facing plane (shared geometry and material per text: instanced, one call per text, not one per plant). */
+function tagBoard(text: string): THREE.Group {
+  let b = boards.get(text);
+  if (!b) {
+    const s = ripeTagSprite(text);
+    const map = (s.material as THREE.SpriteMaterial).map;
+    b = { geo: new THREE.PlaneGeometry(s.scale.x, s.scale.y), mat: new THREE.MeshBasicMaterial({ map, transparent: true, depthTest: true, depthWrite: false, fog: false }) };
+    boards.set(text, b);
+  }
+  const g = new THREE.Group();
+  const m = new THREE.Mesh(b.geo, b.mat);
+  m.renderOrder = 15;
+  g.add(m);
+  return g;
+}
+
 interface View {
   root: THREE.Group;
+  /** The ripe glint's own proxy (instanced; the root is baked). */
+  glintRoot: THREE.Group | null;
   key: string;
   ripe: boolean;
   shake: number;
   glint: THREE.Mesh | null;
   seed: number;
-  /** W-B8: the ripe count tag (a real sprite in this group; the plant proxies are instanced, so it is not a child of root). */
-  tag: THREE.Sprite | null;
+  /** W-B8: the ripe count tag (S4: a billboard proxy in InstancedParts, turned to the camera every frame). */
+  tag: THREE.Group | null;
   /** The drawn plant in world units, for taps on its crown or trunk. */
   box: THREE.Box3;
 }
@@ -64,6 +90,9 @@ export class RealmPlants3d {
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
   private readonly parts = new InstancedParts(this.group);
+  private readonly batch = new PlantBatch(this.group);
+  /** S4: the camera the ripe tags face (realm3d sets it; null = tags keep their last turn). */
+  camera: THREE.Camera | null = null;
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
@@ -78,8 +107,17 @@ export class RealmPlants3d {
   }
 
   /** OW4: plant proxies shown and instanced meshes drawn (perf, e2e). */
-  get counts(): { plants: number; drawn: number } {
-    return { plants: this.views.size, drawn: this.parts.drawn };
+  get counts(): { plants: number; drawn: number; batched: number; batchMeshes: number; batchTris: number } {
+    const b = this.batch.stats;
+    return { plants: this.views.size, drawn: this.parts.drawn + b.meshes, batched: b.proxies, batchMeshes: b.meshes, batchTris: b.triangles };
+  }
+
+  /** Takes a view's proxies out of both drawers. */
+  private unshow(host: string, v: View): void {
+    this.parts.remove(v.root);
+    this.batch.drop(host);
+    if (v.glintRoot) this.parts.remove(v.glintRoot);
+    if (v.tag) this.parts.remove(v.tag);
   }
 
   /** FV1: every plant as a ring candidate (the base of its model in world units; growRing.growMarks picks the near ones). */
@@ -104,10 +142,7 @@ export class RealmPlants3d {
       const key = `${plant.seed}:${s.stage}:${s.spliced}:${wet}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
-      if (had) {
-        this.parts.remove(had.root);
-        if (had.tag) this.group.remove(had.tag);
-      }
+      if (had) this.unshow(host, had);
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
@@ -115,25 +150,30 @@ export class RealmPlants3d {
       if (s.spliced) root.add(spliceMarker());
       if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
+      let glintRoot: THREE.Group | null = null;
       if (s.ripe) {
+        glintRoot = new THREE.Group();
+        glintRoot.position.copy(root.position);
+        glintRoot.rotation.copy(root.rotation);
         glint = new THREE.Mesh(glintGeo, mat('butter', 1.6));
         glint.position.set(0.2, 0.88, 0);
-        root.add(glint);
+        glintRoot.add(glint);
+        this.parts.add(glintRoot);
       }
       const text = ripeTagText(plant, now);
-      let tag: THREE.Sprite | null = null;
+      let tag: THREE.Group | null = null;
       if (text) {
-        tag = ripeTagSprite(text);
+        tag = tagBoard(text);
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
-        this.group.add(tag);
+        this.parts.add(tag);
       }
-      this.views.set(host, { root, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root) });
-      this.parts.add(root);
+      this.views.set(host, { root, glintRoot, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root) });
+      if (PLANT_BATCH_ON) this.batch.put(host, root);
+      else this.parts.add(root);
     }
     for (const [host, v] of this.views) {
       if (plants[host]) continue;
-      this.parts.remove(v.root);
-      if (v.tag) this.group.remove(v.tag);
+      this.unshow(host, v);
       this.views.delete(host);
     }
     this.setLinks(plants);
@@ -180,7 +220,13 @@ export class RealmPlants3d {
   /** A punch on an unripe plant: it shakes. */
   shake(host: string): void {
     const v = this.views.get(host);
-    if (v) v.shake = SHAKE_MS;
+    if (!v) return;
+    // S4: a shaking plant leaves the batch for the instanced drawer until it is still again
+    if (v.shake <= 0 && PLANT_BATCH_ON) {
+      this.batch.setHidden(host, true);
+      this.parts.add(v.root);
+    }
+    v.shake = SHAKE_MS;
   }
 
   /** A harvest: the old plant pops up and away (call before set() with the new plants). */
@@ -194,16 +240,22 @@ export class RealmPlants3d {
 
   update(dtS: number, t: number, now: number): void {
     if (now - this.checkedAt >= RECHECK_MS) this.set(this.plants, now);
-    for (const v of this.views.values()) {
+    const q = this.camera?.quaternion;
+    for (const [host, v] of this.views) {
       const model = v.root.children[0];
-      if (!model) continue;
-      if (v.shake > 0) {
+      if (model && v.shake > 0) {
         v.shake = Math.max(0, v.shake - dtS * 1000);
         model.rotation.z = Math.sin(v.shake * 0.06) * 0.22 * (v.shake / SHAKE_MS);
-      } else if (v.ripe) {
-        model.position.y = Math.abs(Math.sin(t * 2.6 + v.seed)) * 0.03;
-        model.rotation.z = Math.sin(t * 1.3 + v.seed) * 0.04;
-      } else model.rotation.z = Math.sin(t * 1.1 + v.seed * 0.7) * 0.03;
+        if (v.shake <= 0) {
+          // still again: back into the batch
+          model.rotation.z = 0;
+          if (PLANT_BATCH_ON) {
+            this.parts.remove(v.root);
+            this.batch.setHidden(host, false);
+          }
+        }
+      }
+      if (v.tag && q) v.tag.quaternion.copy(q);
       if (v.glint) {
         v.glint.rotation.y = t * 3;
         v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.seed)) * 0.6);
@@ -221,11 +273,12 @@ export class RealmPlants3d {
       }
     }
     this.parts.sync();
+    this.batch.sync();
   }
 
   clear(): void {
     this.parts.clear();
-    for (const v of this.views.values()) if (v.tag) this.group.remove(v.tag);
+    this.batch.clear();
     this.pops.length = 0;
     this.views.clear();
     this.plants = {};

@@ -25,6 +25,11 @@ describe('ambience scenes', () => {
     expect(cuesFor({ scene: 'tavern', crowd: 0.2, night: false })).toEqual(['crackle', 'chatter']);
     expect(cuesFor({ scene: 'tavern', crowd: 0.5, night: false })).toContain('laugh');
   });
+  it('TAVERN 10 DEC: a cooking stove sizzles, a working barrel bubbles, only in the tavern', () => {
+    expect(cuesFor({ scene: 'tavern', crowd: 0, night: false, kitchen: { cooking: true, brewing: false } })).toEqual(['crackle', 'sizzle']);
+    expect(cuesFor({ scene: 'tavern', crowd: 0, night: false, kitchen: { cooking: false, brewing: true } })).toEqual(['crackle', 'bubble']);
+    expect(cuesFor({ scene: 'outdoor', crowd: 0, night: false, kitchen: { cooking: true, brewing: true } })).toEqual(['wind', 'bird']);
+  });
   it('birds by day, crickets by night', () => {
     expect(cuesFor({ scene: 'outdoor', crowd: 0, night: false })).toEqual(['wind', 'bird']);
     expect(cuesFor({ scene: 'outdoor', crowd: 0, night: true })).toEqual(['wind', 'cricket']);

@@ -28,6 +28,12 @@ export interface Riddle3dHooks {
   particles?: Particles3d;
 }
 
+/** The '?' sprite: its centre over the head, its bob and its size (world units); TOP = its highest point (name tags sit above it). */
+const Q_LIFT = 0.55;
+const Q_BOB = 0.06;
+const Q_SIZE = 0.42;
+export const RIDDLE_MARK_TOP = Q_LIFT + Q_BOB + Q_SIZE / 2;
+
 let qTexture: THREE.CanvasTexture | null = null;
 /** The '?' marker texture (made once, on first use). */
 function questionTexture(): THREE.CanvasTexture {
@@ -175,12 +181,12 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
         let s = marks.get(id);
         if (!s) {
           s = new THREE.Sprite(new THREE.SpriteMaterial({ map: questionTexture(), depthTest: false, transparent: true }));
-          s.scale.setScalar(0.42);
+          s.scale.setScalar(Q_SIZE);
           s.renderOrder = 10;
           marks.set(id, s);
           root.add(s);
         }
-        s.position.set(head.x, head.y + 0.55 + Math.sin(t * 3 + id) * 0.06, head.z);
+        s.position.set(head.x, head.y + Q_LIFT + Math.sin(t * 3 + id) * Q_BOB, head.z);
       }
       if (current !== null && panels.open === 'riddle' && !want.has(current)) panels.close();
     },

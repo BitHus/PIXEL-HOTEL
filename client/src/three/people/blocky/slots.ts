@@ -11,10 +11,11 @@ import type { Look } from '../look3d.ts';
 import type { BoneName } from '../rig3d.ts';
 import type { BlockyBuilder, PartOpts } from './builder.ts';
 import { faceLines } from './proportions.ts';
-import { emberGeo, glintGeo } from './rarityFx.ts';
+import { glintGeo } from './rarityFx.ts';
 import { capeSpec } from './clothes.ts';
-import { addDrape, wingGrid, wingSpot, type WingForm } from './drape.ts';
-import { flatPoly, oval, ring, sheet } from './shapes.ts';
+import { addDrape } from './drape.ts';
+import { flatPoly, oval, ring } from './shapes.ts';
+import { buildLanternWings } from './wings.ts';
 
 type F = BlockyBuilder;
 type Piece = (f: F, a: PaletteName, b: PaletteName) => void;
@@ -29,20 +30,6 @@ const shinLen = (f: F): number => {
 };
 
 // ---------- BACK ----------
-/** LANTERN-MOTH WING outlines (right wing; ribs from the root at (0, 0), x outward, y up, leading edge first). EI-A2 r4: a real
- *  moth shape, not a paddle: a FOREWING that sweeps up and out to a rounded apex with a waisted outer edge, and a HINDWING whose
- *  lower edge is scalloped and ends in a tail. Tops stay below the head top; the tails end above the ankles. */
-const FORE: Pt[] = [[0.2, 0.2], [0.46, 0.33], [0.72, 0.4], [0.9, 0.38], [0.93, 0.27], [0.84, 0.14], [0.8, 0.0], [0.62, -0.1], [0.3, -0.09]];
-const HIND: Pt[] = [[0.44, 0.05], [0.62, -0.05], [0.68, -0.19], [0.63, -0.3], [0.62, -0.39], [0.53, -0.43], [0.5, -0.53], [0.44, -0.56], [0.36, -0.47], [0.25, -0.47], [0.1, -0.28]];
-/** Colour bands along every rib: butter heart, orange field, dark margin. */
-const WING_BANDS = [0, 0.48, 0.84, 1];
-/** The forewings cup FORWARD (their tips come round beside the big head, so both show from the front and from behind); the
- *  hindwings cup and sweep BACK (they show broad from the side, where the forewings are a crescent). */
-const FORE_FORM: WingForm = { cup: -0.34, flute: 0.026, lean: 0.22 };
-const HIND_FORM: WingForm = { cup: 0.34, flute: 0.02 };
-/** The eye spot on the forewing (in the part that shows beside the head). */
-const WING_EYE: Pt = [0.66, 0.2];
-
 /** BACK: what rises above the shoulders or spreads past the arms (a keg behind the body is invisible from the front). */
 export const BACK: Record<string, Piece> = {
   // common (oak + forest): an oak pack with a fat forest bedroll strapped ACROSS its top. The roll is wider than the big head, so
@@ -78,32 +65,10 @@ export const BACK: Record<string, Piece> = {
     for (const [, sx] of SIDES) f.add('chest', oval(0.07, 0.07, 6), b, sx * 0.1, h - 0.06, P.torsoD / 2 + 0.065, { rx: -0.3, kind: 'metal' });
     f.box('chest', 0.2, 0.018, 0.012, b, 0, h - 0.075, P.torsoD / 2 + 0.06, { s: 0, kind: 'metal' });
   },
-  // legendary (butter + orange): LANTERN-MOTH WINGS, a shape no other piece has. EI-A2 r4: four wings that grow from ONE point
-  // between the shoulders (a fuzzy cream thorax hides the joint). Each is a cupped, fluted SHEET (drape.ts wingGrid) in three
-  // colour bands that follow its outline (butter heart, orange field, walnut margin); the forewings carry an ink / cyan EYE. Forewings and hindwings sweep back at different angles and curve, so no view sees them edge-on as a line. They softly
-  // fold and open (rarityFx.ts addWingFold: the tips bend more than the roots; reduced motion = still), lift with the walk
-  // (cape bone), glow a little ('wing' kind, two-sided) and 4 motes rise (radiant).
-  moth_wings: (f, a, b) => {
-    // the moth's fuzzy body: it carries the wing roots back past the deep doll head (a wing root on the spine ran INSIDE the head)
-    f.ball('cape', 0.07, 'cream', 0, -0.08, -0.1, 1, 1.5, 1.6, 1);
-    for (const [, sx] of SIDES) {
-      const fo: PartOpts = { ry: sx * 0.28, rx: -0.12, kind: 'wing' };
-      const ho: PartOpts = { ry: sx * 0.15, rx: 0.06, kind: 'wing' };
-      const at = [sx * 0.02, -0.06, -0.16] as const;
-      const fore = wingGrid(FORE, WING_BANDS, FORE_FORM, sx);
-      const hind = wingGrid(HIND, WING_BANDS, HIND_FORM, sx);
-      ([a, b, 'plum'] as const).forEach((c, k) => {
-        f.add('cape', sheet(hind, k, k + 1), c, at[0], at[1], -0.08, ho);
-        f.add('cape', sheet(fore, k, k + 1), c, ...at, fo);
-      });
-      const spot = (c: PaletteName, p: Pt, r: number, n: number, off: number): void => {
-        for (const g of wingSpot(p, r, r, n, FORE_FORM, sx, off)) f.add('cape', g, c, ...at, fo);
-      };
-      spot('ink', WING_EYE, 0.105, 6, 0.012);
-      spot('cyan', WING_EYE, 0.07, 5, 0.02);
-    }
-    for (let i = 0; i < 4; i++) f.add('cape', emberGeo(0.024, i), i % 2 ? 'butter' : 'white', (i - 1.5) * 0.3, 0.05 + (i % 2) * 0.2, -0.22, { kind: 'ember' });
-  },
+  // legendary (butter + orange): LANTERN-MOTH WINGS, a shape no other piece has. WINGS 10 DEC (wings.ts): a fan of thick faceted
+  // blades on three bones a side (they beat, trail and gather: pose3d.ts wingPose), a glowing lantern at each wrist, glow beads on
+  // the tips, a cyan drop on each tail, rising motes; the blades light themselves and a shimmer runs out along them.
+  moth_wings: (f) => buildLanternWings(f),
 };
 
 // ---------- HAND ----------

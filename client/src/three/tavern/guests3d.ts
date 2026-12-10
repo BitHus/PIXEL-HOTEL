@@ -8,6 +8,8 @@ import { guestLook3dOf } from './regularLook3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf } from './guestPose.ts';
+import type { Gesture } from '../character.ts';
+import { CLINK_AT_S, tableLife } from './tableLife.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
@@ -35,7 +37,21 @@ interface GuestView {
   c: Character;
   pathKey: string;
   doing: 'drink' | 'eat' | null;
+  /** TAVERN 10 DEC: a short one-off (served cheer, hello and goodbye wave, an answer to the player) over the table beat until `until` (s). */
+  moment: { g: Gesture; until: number } | null;
+  /** The gesture the figure plays now (moment, else table beat, else eat / drink). */
+  shown: Gesture | null;
+  /** The seat's facing while seated (the table turn is added to it), null = not seated. */
+  seatYaw: number | null;
+  phase: Guest['phase'];
+  /** True while the figure holds its mug up for a toast (the table's mug is hidden meanwhile). */
+  toasting: boolean;
 }
+
+/** TAVERN 10 DEC moments (ms): a served guest's small cheer, the hello at the door, the goodbye wave. */
+export const SERVED_CHEER_MS = 900;
+export const HELLO_WAVE_MS = 1100;
+export const BYE_WAVE_MS = 1500;
 
 export class GuestViews3d {
   private readonly views = new Map<number, GuestView>();
@@ -44,6 +60,13 @@ export class GuestViews3d {
   seatY: (uid: number) => number | undefined = () => undefined;
   /** Midwinter Lights: some guests come in warm clothes (set by the tavern while the season is on; guests already shown keep their look). */
   winter = false;
+  /** TAVERN 10 DEC: a guest lifts (true) or puts back (false) the mug on the table for a toast (the tavern hides the table's mug). */
+  onToastHold: (id: number, up: boolean) => void = () => {};
+  /** TAVERN 10 DEC: mugs meet over (x, y) world px: `n` mugs, `round` = the whole room's toast round. */
+  onClink: (x: number, y: number, n: number, round: boolean) => void = () => {};
+  private guests: readonly Guest[] = [];
+  private now = 0;
+  private readonly rung = new Set<string>();
 
   constructor(scene: THREE.Scene) {
     scene.add(this.root);
@@ -80,16 +103,23 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null };
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false };
         this.views.set(g.id, v);
+        // TAVERN 10 DEC: a hello wave from the door.
+        if (g.phase === 'enter' || g.phase === 'line') this.momentOf(v, 'wave', HELLO_WAVE_MS);
       }
+      // TAVERN 10 DEC: a happy guest waves goodbye as they get up (one who called out or frowned just goes).
+      if (g.phase === 'leave' && v.phase !== 'leave' && moodOf(g) !== 'sad') this.momentOf(v, 'wave', BYE_WAVE_MS);
+      v.phase = g.phase;
       this.pose(v, g);
       v.c.setMood(moodOf(g));
-      const doing = gestureOf(g);
-      if (doing !== v.doing) v.c.gesture((v.doing = doing));
+      v.doing = gestureOf(g);
+      if (!g.seated) v.seatYaw = null;
     }
+    this.guests = guests;
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
+      if (v.toasting) this.onToastHold(id, false);
       this.root.remove(v.c.root);
       v.c.dispose();
       this.views.delete(id);
@@ -110,6 +140,7 @@ export class GuestViews3d {
     v.pathKey = '';
     const far = Math.hypot(c.pos.x - p.at.x, c.pos.y - p.at.y) > 2;
     if (p.kind === 'sit') {
+      v.seatYaw = p.yaw;
       if (c.seated && !far) return;
       const y = g.seat ? this.seatY(g.seat.uid) : undefined;
       if (far) c.walk([c.pos, p.at], () => c.sit(p.at, p.yaw, y));
@@ -127,6 +158,8 @@ export class GuestViews3d {
   /** Animates walking; `avatar` = the own avatar's feet (world px). The order marks are the world mark family's (tavernMarks.ts, drawn by core/worldMarks3d.ts). */
   update(dt: number, t: number, avatar: { x: number; y: number } | null = null): void {
     const ease = Math.min(1, dt * GAP_RATE);
+    this.now = t;
+    this.tableBeats(t);
     for (const v of this.views.values()) {
       v.c.update(dt, t);
       const r = v.c.root;
@@ -138,6 +171,46 @@ export class GuestViews3d {
         r.position.x += v.off.x / U;
         r.position.z += v.off.y / U;
       }
+    }
+  }
+
+  private momentOf(v: GuestView, g: Gesture, ms: number): void {
+    v.moment = { g, until: this.now + ms / 1000 };
+  }
+
+  /** TAVERN 10 DEC: a guest was just served: a small cheer before the first sip. */
+  served(id: number): void {
+    const v = this.views.get(id);
+    if (v) this.momentOf(v, 'cheer', SERVED_CHEER_MS);
+  }
+
+  /**
+   * TAVERN 10 DEC TABLE LIFE (tableLife.ts): who plays what now. A moment wins, then the table beat (talk, laugh, toast with the mug in
+   * hand), else eating or drinking; seated guests turn their shoulders toward whom they talk to. A toast rings its clink once.
+   */
+  private tableBeats(t: number): void {
+    const life = tableLife(this.guests, t);
+    for (const [id, v] of this.views) {
+      if (v.moment && t >= v.moment.until) v.moment = null;
+      const beat = life.beats.get(id);
+      const want: Gesture | null = v.moment?.g ?? beat?.g ?? v.doing;
+      if (want !== v.shown) {
+        v.c.gesture((v.shown = want));
+        const up = want === 'toast';
+        if (up !== v.toasting) {
+          v.toasting = up;
+          v.c.hold(up ? 'mug' : null);
+          this.onToastHold(id, up);
+        }
+      }
+      if (v.c.seated && v.seatYaw !== null) v.c.face(v.seatYaw + (beat?.turn ?? 0));
+    }
+    if (!this.root.visible) return;
+    for (const k of life.toasts) {
+      if (this.rung.has(k.key) || t - k.startS < CLINK_AT_S) continue;
+      this.rung.add(k.key);
+      if (this.rung.size > 64) this.rung.delete(this.rung.values().next().value!);
+      this.onClink(k.x, k.y, k.n, k.round);
     }
   }
 
@@ -180,7 +253,7 @@ export class GuestViews3d {
       .map((v) => ({ v, d: Math.hypot(v.c.pos.x - from.x, v.c.pos.y - from.y) }))
       .filter((o) => o.d <= range)
       .sort((a, b) => a.d - b.d);
-    for (const o of near.slice(0, count)) o.v.c.gesture(g, 1600);
+    for (const o of near.slice(0, count)) this.momentOf(o.v, g, 1600);
   }
 
   get count(): number {

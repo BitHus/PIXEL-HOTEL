@@ -44,6 +44,25 @@ export function restPositions(P: Proportions = BLOCKY): Record<BoneName, [number
     mouthSad: [0, F.mouthY, fz],
     cape: [0, P.torsoH - 0.03, -(P.torsoD * P.taper) / 2 - 0.025],
     skirt: [0, 0.02, 0],
+    ...wingRest(P),
+  };
+}
+
+/** WINGS 10 DEC: where the wrist (bone 2) and the lower fan (bone 3) hinge, in the wing root's space (right wing; x out, y up). */
+export const WING_WRIST: readonly [number, number] = [0.38, 0.17];
+export const WING_LOW: readonly [number, number] = [0.06, -0.03];
+/** The wing bones at rest: the roots sit mid-back and BEHIND the deep doll head (a wing on the spine ran inside the head), the wings
+ *  lie flat in the root's x / y plane (pinned open: the icon view); the pose sweeps them back (pose3d.ts wingPose). */
+function wingRest(P: Proportions): Record<'wingL' | 'wingL2' | 'wingL3' | 'wingR' | 'wingR2' | 'wingR3', [number, number, number]> {
+  const y = P.torsoH * 0.76;
+  const z = -Math.max(P.headD / 2 + 0.03, (P.torsoD * P.taper) / 2 + 0.1);
+  return {
+    wingL: [-0.05, y, z],
+    wingL2: [-WING_WRIST[0], WING_WRIST[1], 0],
+    wingL3: [-WING_LOW[0], WING_LOW[1], 0],
+    wingR: [0.05, y, z],
+    wingR2: [WING_WRIST[0], WING_WRIST[1], 0],
+    wingR3: [WING_LOW[0], WING_LOW[1], 0],
   };
 }
 

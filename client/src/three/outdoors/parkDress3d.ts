@@ -13,6 +13,8 @@ import { parkPlan, type ParkPlan } from './parkPlan.ts';
 export interface ParkDress {
   group: THREE.Group;
   night(n: boolean): void;
+  /** TOWN 10 DEC: the park follows the town's hour grade: lamps and their pools fade in with the dark (0 day .. 1 night). */
+  dusk(dark: number): void;
 }
 
 function bench(p: THREE.Object3D, x: number, z: number, yaw: number): void {
@@ -178,6 +180,13 @@ export function buildParkDress(parent: THREE.Object3D, roomW: number, roomH: num
     night(n) {
       glass.emissiveIntensity = n ? 2.2 : 0.25;
       pools.visible = n;
+      (pools.material as THREE.MeshBasicMaterial).opacity = 0.75;
+    },
+    dusk(dark) {
+      const k = Math.max(0, Math.min(1, dark));
+      glass.emissiveIntensity = 0.25 + (2.2 - 0.25) * k;
+      (pools.material as THREE.MeshBasicMaterial).opacity = 0.75 * k;
+      pools.visible = k > 0.02;
     },
   };
 }

@@ -8,6 +8,7 @@
 //   current tier highlighted, the next one with its bars and a Forge button. On a phone the two
 //   parts stack.
 // - Dye tub (SH1 + SH4, 3 Dec): crops (and coal) -> one of eight dyes; 4 clear glass + 1 dye -> 4 stained glass blocks. Items go into the bag.
+// - RF (10 Dec): the Crafting tab ends with a 'Rare finds' header: the 12 pieces made around one rare find each (shared/src/rareFinds.ts).
 // - Bench (SH7 + GP3-3, 7 Dec; only with the benchTry hook): free-form discovery grid, ui/workshopBench.ts.
 
 import { rankName } from './rank.ts';
@@ -25,6 +26,8 @@ import {
   type GearPiece,
   type GearSlot,
   recipesAt,
+  isRareFindPiece,
+  rareFindsReady,
   findStyle,
   getFurnitureType,
   getMaterialType,
@@ -177,7 +180,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return i;
   };
 
-  const recipeRow = (r: Recipe, p: Player): HTMLElement => {
+  const recipeRow = (r: Recipe, p: Player, ready: readonly string[] = []): HTMLElement => {
     const row = el('div', 'catalog-row');
     const icon = img(recipeIconUrl(r));
     const info = el('div', 'catalog-info');
@@ -200,7 +203,16 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const btns = el('div', 'make-btns');
     btns.append(b);
     if (!makesStyle(r) && most > 1) btns.append(textButton(`Max (${most})`, () => hooks.craft(r, most), 'make-max'));
-    row.append(iconSlot(icon), info, btns);
+    const slot = iconSlot(icon);
+    // RF: a rare-find piece whose star you hold and never made: a small dot in its rank colour on the picture.
+    if (ready.includes(r.makes)) {
+      const dot = el('span', 'rare-find-dot');
+      dot.title = 'You hold its rare find';
+      Object.assign(dot.style, { position: 'absolute', top: '2px', right: '2px', width: '9px', height: '9px', borderRadius: '50%', background: `var(--rank-${getFurnitureType(r.makes).rank}, #feae34)`, boxShadow: '0 0 0 1px #1b1020' });
+      slot.style.position = 'relative';
+      slot.append(dot);
+    }
+    row.append(slot, info, btns);
     return row;
   };
 
@@ -293,7 +305,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       bench.draw(list, p);
     } else if (tab === 'crafting') {
       list.append(el('div', 'panel-info', 'Make crypt and lake furniture and styles from the materials you bring back.'));
-      for (const r of recipesAt('crafting')) list.append(recipeRow(r, p));
+      const all = recipesAt('crafting');
+      for (const r of all.filter((x) => !isRareFindPiece(x.id))) list.append(recipeRow(r, p));
+      // RF RARE FINDS: the 12 pieces made around one rare find each, under their own header (shared/src/rareFinds.ts).
+      const ready = rareFindsReady(p.materials, p.seen);
+      list.append(el('h3', 'rare-finds-head', 'Rare finds'), el('div', 'panel-info', 'Each rare find from the crypt, the mine or a golden tree is the heart of one special piece. Decor only: it makes your rooms shine.'));
+      for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', `Turn blocks into furniture. No ${moneyWords()} and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.`));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));

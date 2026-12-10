@@ -66,7 +66,8 @@ function studsGeometry(colour: string): THREE.BufferGeometry {
     [0.18, 0.78, 0.18, 0.11], [-0.2, 0.7, 0.14, 0.1], [0.02, 0.9, -0.12, 0.09], [0.26, 0.55, -0.2, 0.08], [-0.24, 0.6, -0.22, 0.09], [-0.02, 0.62, 0.34, 0.08],
   ];
   for (const [x, y, z, r] of spots) {
-    const g = new THREE.OctahedronGeometry(r, 0);
+    // MINE 10 Dec: studs a quarter bigger, so an ore rock reads as ore from the default zoom on a phone.
+    const g = new THREE.OctahedronGeometry(r * 1.25, 0);
     g.scale(1, 0.85, 1);
     g.rotateY(hashAt(x, y, z, 13) * 3);
     g.translate(x, y, z);

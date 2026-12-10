@@ -10,7 +10,7 @@ import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, evenLowRuns,ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
@@ -498,7 +498,7 @@ export class CryptMap3d {
       let n = 0;
       let low = 0;
       const cols = this.cols;
-      const heights = new Map<number, number>();
+      const raw = new Map<number, number>();
       this.lowCells.clear();
       for (const w of this.wallsAt) {
         let near = false;
@@ -506,15 +506,22 @@ export class CryptMap3d {
         if (!near) continue;
         const cut = wallCut(w.c + 0.5, w.r + 0.5, avatar.x, avatar.z, g);
         const h = cut ? CRYPT_WALL_STUB : frontWall(run.map, w.c, w.r, g) ? CRYPT_WALL_FRONT : CRYPT_WALL_H + (cellHash(w.c, w.r, 4) % 3) * 0.04;
-        heights.set(w.r * cols + w.c, h);
-        this.m.compose(this.v.set(w.c + 0.5, 0, w.r + 0.5), this.q, this.s.set(1, h, 1));
+        raw.set(w.r * cols + w.c, h);
+      }
+      // FIXLIST CX-9: a low run broken by one or two full blocks drops low as one piece (one continuous cap per run).
+      const heights = evenLowRuns(raw, cols);
+      const wt = this.mood?.floorTint ?? [1, 1, 1];
+      for (const [k, h] of heights) {
+        const c = k % cols;
+        const r = (k - c) / cols;
+        this.m.compose(this.v.set(c + 0.5, 0, r + 0.5), this.q, this.s.set(1, h, 1));
         const isLow = lowWall(h);
-        if (isLow) this.lowCells.add(w.r * cols + w.c);
+        if (isLow) this.lowCells.add(k);
         const mesh = isLow ? this.lowWalls : this.walls;
         const i = mesh === this.walls ? n++ : low++;
         mesh.setMatrixAt(i, this.m);
-        const wt = this.mood?.floorTint ?? [1, 1, 1];
-        const ws = 0.85 + (cellHash(w.c, w.r, 6) % 4) * 0.05;
+        // CX-9: low walls share ONE shade (the per-block shade made every cap its own slab); full walls keep their stone variety.
+        const ws = isLow ? 0.92 : 0.85 + (cellHash(c, r, 6) % 4) * 0.05;
         mesh.setColorAt(i, this.tint.setRGB(ws * wt[0], ws * wt[1], ws * wt[2]));
       }
       this.walls.count = n;

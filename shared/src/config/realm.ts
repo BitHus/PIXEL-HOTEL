@@ -132,3 +132,9 @@ export const REALM_PLATE_BUILD_TOP = 16;
 /** OWNER Q3 (no digging, recommended): breakable dirt layers on top of the plate. 0 = the plate (y 0, never breaks) is the ground and the
  * stand level is y 1. Raising it puts that many dirt layers at y 1..N (stand level N + 1) and changes the golden hash (a new generator). */
 export const REALM_PLATE_DIG_LAYERS = 0;
+/** S4 OWNER OPEN (plan proposal): food crops on a PLATE at most (plates only; other realms keep REALM_PLANT_CAP for all plants). Equal to
+ * REALM_PLANT_CAP, so the crop gem ceiling (balanceFarm.test.ts) cannot grow. */
+export const REALM_PLATE_CROP_CAP = 120;
+/** S4 OWNER OPEN (plan proposal): SEED TREES on a plate at most (every plant that is not a food crop: block, furniture, clothes, drink and
+ * dish splice seeds), counted apart from the crops. Block-seed harvests pay no gems (LR1); the client batch keeps a full plate in budget. */
+export const REALM_PLATE_SEED_TREE_CAP = 60;

@@ -1,5 +1,5 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
-import { getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
+import { CLAW_TOKEN_CAP, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 /**
@@ -51,6 +51,8 @@ export function nightCardRows(card: NightCard, seatName: string | null): [string
     ['Renown', `+${card.renown}`],
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);
+  // AD7 #9: a full token pouch is said, never dropped silently.
+  else if ((card.tokensLost ?? 0) > 0) rows.push(['Claw tries', `pouch full (${CLAW_TOKEN_CAP})`]);
   // G4 REGULARS: who of the six locals came in tonight.
   const regs = (card.regulars ?? []).map((id) => regularOf(id)?.name).filter((n): n is string => !!n);
   if (regs.length > 0) rows.push(['Regulars', regs.join(', ')]);

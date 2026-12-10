@@ -81,16 +81,16 @@ describe('TP1 trophies: data', () => {
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
       brews: 10,
       cellar: 30,
-      dishes: 45,
-      blocks: 40, // LR1: + sunstone, starcore, tidestone, hearthstar, moonwell
+      dishes: 55, // MI-2: + 10 fish dishes
+      blocks: 64, // LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
       enemies: 5,
       spoils: 21,
-      carpenter: 48, // C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
-      market: 69, // TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
+      carpenter: 52, // MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
+      market: 76, // MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
-      splice_recipes: 50, // LR1: + the 5 road recipes
+      splice_recipes: 68, // MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
       hats: 14, // EI-R2: + the pointed hat
       wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff
@@ -232,7 +232,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(164); // TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
+    expect(bookEntries('furniture')).toHaveLength(188); // MI-1: + 12 bedchamber pieces; RF: + 12 rare-find pieces; TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));
     const before = bookTotal(full.player.seen, full.player.splicesFound);

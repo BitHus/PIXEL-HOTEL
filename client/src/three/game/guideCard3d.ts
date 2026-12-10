@@ -13,6 +13,7 @@ import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { guideDots, guideShort } from './guideDots.ts';
+import { GUIDE_CHEER_MS } from './guideFocus.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
 
@@ -96,6 +97,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let override: string | null = null;
   /** LS3 round 3: the folded pill's short label for the override (the pill showed the step's own "Pour ale"). */
   let overrideShort: string | null = null;
+  /** TUTORIAL 10 DEC CHEER: the happy word shown for a finished step (null = none). */
+  let cheerText: string | null = null;
+  let cheerWordNow = '';
+  let cheerGems = 0;
+  let cheerTimer = 0;
+  let enterTimer = 0;
   /** The auto-unfolded card folds (timer ran out or the player acted); a card the player opened stays. */
   const autoFold = (): void => {
     window.clearTimeout(foldTimer);
@@ -265,6 +272,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';
+    if (cheerText !== null) {
+      text.textContent = cheerText;
+      short.textContent = cheerText;
+    }
+    card.classList.toggle('g2-cheer', cheerText !== null);
     list.replaceChildren();
     if (open && phase === 'free') {
       for (const n of guideV2Next(state)) {
@@ -310,6 +322,33 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       override = line;
       overrideShort = shortLabel;
       if (last) draw();
+    },
+    /** TUTORIAL 10 DEC CHEER: a step was finished: the happy word shows for GUIDE_CHEER_MS, then the next step slides in. */
+    cheer(word: string): void {
+      window.clearTimeout(cheerTimer);
+      window.clearTimeout(enterTimer);
+      card.classList.remove('g2-enter');
+      // Restart the one-shot animations when two steps finish close together.
+      card.classList.remove('g2-cheer');
+      void card.offsetWidth;
+      cheerText = word;
+      cheerWordNow = word;
+      cheerGems = 0;
+      if (last) draw();
+      cheerTimer = window.setTimeout(() => {
+        cheerText = null;
+        card.classList.add('g2-enter');
+        if (last) draw();
+        enterTimer = window.setTimeout(() => card.classList.remove('g2-enter'), 450);
+      }, GUIDE_CHEER_MS);
+    },
+    /** The step's gift joins the cheer ('Nice! +10 coins'; gifts that land together add up); false = no cheer showing (the caller toasts it). */
+    cheerGift(gems: number, unit: string): boolean {
+      if (cheerText === null || card.hidden) return false;
+      cheerGems += gems;
+      cheerText = `${cheerWordNow} +${cheerGems} ${unit}`;
+      if (last) draw();
+      return true;
     },
     /** UI PASS 1 Dec: a panel opened: the unfolded card (hint, next steps, Skip) folds so it never covers the panel's title and tabs. */
     fold(): void {

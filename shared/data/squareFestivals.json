@@ -11,7 +11,7 @@
       "banner": { "cloth": ["forest", "crimson"], "band": "gold", "emblem": "white" },
       "snow": true,
       "tree": { "col": 21, "row": 1 },
-      "line": "Midwinter Lights is on: warm drinks, lanterns and the event card in the Menu."
+      "line": "Midwinter Lights is on: warm drinks, lanterns and its stall in the Catalog."
     }
   ]
 }

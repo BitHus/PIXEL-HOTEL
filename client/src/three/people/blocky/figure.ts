@@ -29,8 +29,9 @@ export const BLOCKY_BROW_Y = faceLines(BLOCKY).browY;
 /** The triangle budget of one GUEST or NPC figure (face included, held item not). */
 export const BLOCKY_MAX_TRIS = 2000;
 /** EI-A1 (docs/PLAN-EVERYTHING-ITEM.md 5.8): a fully dressed PLAYER doll may cost more (rare pieces carry their effects;
- *  guests never wear ultra rare or legendary pieces, so they stay under BLOCKY_MAX_TRIS). */
-export const BLOCKY_PLAYER_MAX_TRIS = 2400;
+ *  guests never wear ultra rare or legendary pieces, so they stay under BLOCKY_MAX_TRIS). WINGS 10 DEC: 2400 -> 2750, the
+ *  legendary wings are three thick plates a side (700 triangles, was 248; measured heaviest mix 2847). */
+export const BLOCKY_PLAYER_MAX_TRIS = 2900;
 
 /** The ids of this look that have no blocky part (empty = complete). Hair ids are never missing: hair draws nothing. */
 export function blockyPartsMissing(L: Look): string[] {

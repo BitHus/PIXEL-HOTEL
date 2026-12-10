@@ -23,10 +23,10 @@ describe('arrangeSlots', () => {
     expect(l.bag.furniture).toEqual(tab(null, null, 'table'));
   });
 
-  it('keeps positions; types that are gone leave the bag but keep their hotbar slot', () => {
-    const l = arrangeSlots(layout(hot(null, 'bed'), tab(null, 'rug', null, 'chair'), tab('wood', 'cloth')), ['chair'], ['cloth']);
-    expect(l.hotbar).toEqual(hot(null, 'bed'));
-    expect(l.bag.furniture).toEqual(tab(null, null, null, 'chair'));
+  it('keeps positions; types that are gone leave the bag AND the hotbar (bag 10 Dec: no ghost slot)', () => {
+    const l = arrangeSlots(layout(hot(null, 'bed', 'chair'), tab(null, 'rug', null, 'chair'), tab('wood', 'cloth')), ['chair'], ['cloth']);
+    expect(l.hotbar).toEqual(hot(null, null, 'chair'));
+    expect(l.bag.furniture).toEqual(tab());
     expect(l.bag.materials).toEqual(tab(null, 'cloth'));
   });
 
@@ -91,14 +91,20 @@ describe('sort and stack', () => {
 
 describe('seeds in the hotbar (step 9b)', () => {
   const empty = { hotbar: Array<string | null>(HOTBAR_SLOTS).fill(null), bag: emptyBag() };
-  it('a new seed type goes into a free hotbar slot; crops and food go to the Materials tab', () => {
+  it('a new seed type goes to the Materials tab like crops and food (bag 10 Dec: nothing jumps onto the hotbar)', () => {
     const l = arrangeSlots(empty, ['chair'], ['wood', 'turnip_seed', 'turnip', 'potato_stew']);
-    expect(l.hotbar[0]).toBe('turnip_seed');
-    expect(l.bag.materials.slice(0, 3)).toEqual(['wood', 'turnip', 'potato_stew']);
+    expect(l.hotbar).toEqual(hot());
+    expect(l.bag.materials.slice(0, 4)).toEqual(['wood', 'turnip_seed', 'turnip', 'potato_stew']);
     expect(l.bag.furniture[0]).toBe('chair');
   });
+  it('a used-up seed leaves its hotbar slot', () => {
+    const on = moveSlot(arrangeSlots(empty, [], ['turnip_seed']), { area: 'materials', index: 0 }, { area: 'hotbar', index: 3 })!;
+    expect(arrangeSlots(on, [], ['turnip_seed']).hotbar[3]).toBe('turnip_seed');
+    expect(arrangeSlots(on, [], []).hotbar).toEqual(hot());
+  });
   it('seeds move between the hotbar and the Materials tab; other materials never go in the hotbar', () => {
-    const l = arrangeSlots(empty, ['chair'], ['wood', 'turnip_seed']);
+    const l = moveSlot(arrangeSlots(empty, ['chair'], ['wood', 'turnip_seed']), { area: 'materials', index: 1 }, { area: 'hotbar', index: 0 })!;
+    expect(l.hotbar[0]).toBe('turnip_seed');
     const back = hotbarToBag(l, 0)!;
     expect(back.hotbar[0]).toBeNull();
     expect(back.bag.materials).toContain('turnip_seed');
@@ -115,8 +121,10 @@ describe('seeds in the hotbar (step 9b)', () => {
 });
 
 describe('blocks in the hotbar (step BG5)', () => {
-  it('a new block type goes into a free hotbar slot, like a seed, and can go back to the bag', () => {
-    const layout = arrangeSlots({ hotbar: Array(6).fill(null), bag: { furniture: [], materials: [] } }, [], ['wood', 'dirt']);
+  it('a block can go onto the hotbar, like a seed, and back to the bag', () => {
+    const bagged = arrangeSlots({ hotbar: Array(6).fill(null), bag: { furniture: [], materials: [] } }, [], ['wood', 'dirt']);
+    expect(bagged.hotbar[0]).toBeNull();
+    const layout = moveSlot(bagged, { area: 'materials', index: bagged.bag.materials.indexOf('dirt') }, { area: 'hotbar', index: 0 })!;
     expect(layout.hotbar[0]).toBe('dirt');
     expect(layout.bag.materials).toContain('wood');
     expect(fitsArea('hotbar', 'dirt')).toBe(true);

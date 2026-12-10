@@ -5,6 +5,7 @@ import type { DungeonRun } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
+import { runTopLane } from '../core/runTopLane3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -30,7 +31,14 @@ export interface CryptHud3d {
   twist(text: string | null): void;
   /** TESTER 4 DEC DAY 3 #6: the screen points of the unopened chests in view; a corner disc over one goes see-through. */
   loot(pts: readonly { x: number; y: number }[]): void;
+  /** CRYPT 10 DEC: the boss bar (name + hp share) under the hp while the boss was seen and lives; null = hidden. */
+  boss(b: { name: string; frac: number } | null): void;
+  /** CRYPT 10 DEC STAIRS VEIL: the screen goes dark (`title` + `line` in the middle) or clears again (null). */
+  veil(v: { title: string; line: string } | null): void;
 }
+
+/** CRYPT 10 DEC: the hp bar's pale "lost" chunk waits this long, then shrinks to the new hp. */
+const HP_LAG_MS = 260;
 
 const FLOAT_S = 0.9;
 
@@ -40,17 +48,33 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const hpBar = el('div', 'crypt3d-hp');
   const hpFill = el('div', 'crypt3d-hp-fill');
   const hpText = el('span', 'crypt3d-hp-text');
-  hpBar.append(hpFill, hpText);
+  // CRYPT 10 DEC: a hit leaves a pale chunk that drains after HP_LAG_MS (you SEE how much that blow took).
+  const hpLag = el('div', 'crypt3d-hp-lag');
+  hpBar.append(hpLag, hpFill, hpText);
+  let hpShare = -1;
+  let lagTimer = 0;
+  const bossBox = el('div', 'crypt3d-boss');
+  const bossName = el('div', 'crypt3d-boss-name');
+  const bossBar = el('div', 'crypt3d-boss-bar');
+  const bossFill = el('div', 'crypt3d-boss-fill');
+  bossBar.append(bossFill);
+  bossBox.append(bossName, bossBar);
+  bossBox.hidden = true;
+  const veilEl = el('div', 'crypt3d-veil');
+  const veilTitle = el('div', 'crypt3d-veil-title');
+  const veilLine = el('div', 'crypt3d-veil-line');
+  veilEl.append(veilTitle, veilLine);
   const tripLine = el('div', 'crypt3d-floor run3d-trip');
   tripLine.hidden = true;
   const twistChip = el('div', 'crypt3d-twist');
   const twistText = el('span', 'crypt3d-twist-text');
   twistChip.append(el('span', 'crypt3d-twist-mark'), twistText);
   twistChip.hidden = true;
-  top.append(floor, twistChip, tripLine, hpBar);
+  top.append(floor, twistChip, tripLine, hpBar, bossBox);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
-  ui.append(top, layer);
+  ui.append(top, layer, veilEl);
+  runTopLane(ui, top); // FIXLIST CX-8: a run toast sits under this column, never over the Goal line or the twist chip
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'crypt');
@@ -71,6 +95,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       if (!on) arrowEl.hidden = true;
       document.body.classList.toggle('in-crypt3d', on);
       if (!on) {
+        bossBox.hidden = true;
+        veilEl.classList.remove('on');
+        hpShare = -1;
         for (const f of floats) f.node.remove();
         floats.length = 0;
       }
@@ -78,7 +105,16 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     refresh(run) {
       const p = run.player;
       floor.textContent = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
-      hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;
+      const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
+      hpFill.style.width = `${share * 100}%`;
+      if (share < hpShare) {
+        window.clearTimeout(lagTimer);
+        lagTimer = window.setTimeout(() => (hpLag.style.width = `${share * 100}%`), HP_LAG_MS);
+      } else if (share !== hpShare) {
+        window.clearTimeout(lagTimer);
+        hpLag.style.width = `${share * 100}%`;
+      }
+      hpShare = share;
       hpBar.classList.toggle('low', p.hp <= p.maxHp * 0.3);
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
@@ -93,6 +129,20 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     },
     loot(pts) {
       clearLoot(pts);
+    },
+    boss(b) {
+      bossBox.hidden = !b;
+      if (!b) return;
+      if (bossName.textContent !== b.name) bossName.textContent = b.name;
+      bossFill.style.width = `${Math.max(0, Math.min(1, b.frac)) * 100}%`;
+    },
+    veil(v) {
+      if (v) {
+        veilTitle.textContent = v.title;
+        veilLine.textContent = v.line;
+      }
+      veilEl.classList.toggle('on', !!v);
+      veilEl.setAttribute('aria-hidden', v ? 'false' : 'true');
     },
     twist(text) {
       twistChip.hidden = !text;

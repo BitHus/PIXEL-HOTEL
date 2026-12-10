@@ -2,8 +2,9 @@
 // The hotbar row is the drawer's PEEK and stays as it is; a grab handle sits on its top edge. Drag the handle (or swipe up on the hotbar
 // with a finger), tap the Bag button or press I: a Lantern Dark sheet slides up under the hotbar, which rides on its top edge. In it: tabs
 // (All, Blocks, Seeds, Food & drink, Furniture, Clothes, Other), a search field, a dense grid of icons with counts and rank borders, and
-// the picked item's line with its actions (Place / Hold, Hotbar or To bag, Card, Drop). Drag the handle down, tap outside, Escape or I
-// closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
+// the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
+// seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
+// card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
 import { HOTBAR_SLOTS, getMaterialType, isMaterialId, seedFamily, SEED_FAMILY_LABEL, sortBySeedFamily, type MaterialId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el, typing } from '../../ui/dom.ts';
@@ -54,10 +55,14 @@ export interface InventoryDrawerHooks {
   changed(open: boolean): void;
   /** Furniture: start placing it (the drawer closes). */
   place(id: string): void;
-  /** A block or seed: hold it (the drawer closes); false = this place does not take it. */
-  hold(id: string): boolean;
-  /** Put a bag stack into hotbar slot `slot` (0-based). */
+  /** BAG 10 DEC: a tap on a furniture piece, block or seed: onto the hotbar (hotbarPutSlot) and picked; a block or seed into the hand. */
+  use(e: InvEntry): void;
+  /** Put a stack (from the bag or another hotbar slot) into hotbar slot `slot` (0-based). */
   toHotbar(e: InvEntry, slot: number): void;
+  /** BAG 10 DEC: a hold or right-click opened an item card (the one-time hint goes). */
+  inspected?(): void;
+  /** BAG 10 DEC: has this device inspected an item yet (false = the hint line names the gesture)? */
+  inspectKnown?(): boolean;
   /** Move a hotbar stack back to the bag. */
   toBag(e: InvEntry): void;
   /** The item card. */
@@ -68,8 +73,6 @@ export interface InventoryDrawerHooks {
   canDrop(id: string): boolean;
   /** Is this furniture placeable in the room now (dims the cell otherwise)? */
   usable(id: string): boolean;
-  /** The hotbar shows that it is waiting for a slot. */
-  choosing(on: boolean): void;
 }
 
 export interface InventoryDrawer {
@@ -78,9 +81,6 @@ export interface InventoryDrawer {
   open(): void;
   close(): void;
   toggle(): void;
-  /** True while a stack waits for a hotbar slot (the hotbar's tap goes to assignTo). */
-  readonly assigning: boolean;
-  assignTo(slot: number): void;
   /** New stacks (after any inventory change). */
   refresh(entries: readonly InvEntry[]): void;
 }
@@ -145,7 +145,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   sortBtn2.type = 'button';
   head.append(sortBtn2);
   const grid = el('div', 'inv3d-grid');
-  attachItemTip(grid, h.ui);
+  attachItemTip(grid, h.ui, () => {
+    h.inspected?.();
+    drawInfo();
+  });
   const empty = el('div', 'inv3d-empty');
   const info = el('div', 'inv3d-info');
   sheet.append(head, rowEl, grid, info);
@@ -162,7 +165,6 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   let query = '';
   let entries: readonly InvEntry[] = [];
   let picked: string | null = null;
-  let assign: InvEntry | null = null;
   let dragId: string | null = null;
   // SH2 / SH3: the per-device marks (guarded: a blocked storage just means nothing is remembered).
   let stored: string | null = null;
@@ -230,12 +232,6 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     saveMeta();
   };
 
-  const setAssign = (e: InvEntry | null): void => {
-    assign = e;
-    h.choosing(e !== null);
-    drawInfo();
-  };
-
   const button = (label: string, title: string, on: () => void, cls = ''): HTMLButtonElement => {
     const b = el('button', `btn small inv3d-act ${cls}`.trim(), label);
     b.type = 'button';
@@ -244,21 +240,25 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     return b;
   };
 
+  /** BAG 10 DEC: the idle line; until this device inspected an item it also names the gesture (once learned, it goes). */
+  const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function idleHint(): string {
+    if (h.inspectKnown?.() !== false) return 'Tap an item to put it on the hotbar.';
+    return finePointer() ? 'Tap an item: onto the hotbar. Right-click it: what it is.' : 'Tap an item: onto the hotbar. Hold it: what it is.';
+  }
+
   function drawInfo(): void {
     const e = entries.find((x) => x.id === picked);
     if (!e) {
-      info.replaceChildren(el('span', 'inv3d-hint', entries.length === 0 ? 'Your bag is empty.' : 'Tap an item to see what you can do with it.'));
-      return;
-    }
-    if (assign && assign.id === e.id) {
-      info.replaceChildren(rarityNameEl(e.name, e.rank), el('span', 'inv3d-hint', ': tap a hotbar slot (1 to 6).'), button('Cancel', 'Keep it where it is', () => setAssign(null), 'quiet'));
+      info.replaceChildren(el('span', 'inv3d-hint', entries.length === 0 ? 'Your bag is empty.' : idleHint()));
       return;
     }
     const icon = el('img', 'inv3d-info-icon');
     icon.src = iconOf(e);
     icon.alt = '';
     const words = el('span', 'inv3d-info-words');
-    const sub = e.kind === 'clothes' ? `spare x${e.count}` : `x${e.count}${e.kind === 'material' ? `, worth ${getMaterialType(e.id as MaterialId).baseValue} gems each` : ''}`;
+    const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
+    const sub = e.kind === 'clothes' ? `spare x${e.count}` : `x${e.count}${e.kind === 'material' ? `, worth ${getMaterialType(e.id as MaterialId).baseValue} gems each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? (h.next?.(e.id) ?? null) : null;
@@ -271,15 +271,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }, 'primary');
       b.disabled = e.count === 0 || !h.usable(e.id);
       acts.append(b);
-    } else if (isHoldable(e)) {
-      const b = button('Hold', e.tab === 'seeds' ? 'Hold the seed to plant it' : 'Hold the block to build with it', () => {
-        if (h.hold(e.id)) d.close();
-      }, 'primary');
-      b.disabled = e.count === 0;
-      acts.append(b);
     }
-    if (e.hotbar !== null) acts.append(button('To bag', 'Take it off the hotbar', () => h.toBag(e)));
-    else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it in a hotbar slot', () => setAssign(e)));
+    if (e.hotbar !== null) acts.append(button('Off hotbar', 'Take it off the hotbar (back into the bag)', () => h.toBag(e)));
+    else if (hotbarable(e) && e.bagSlot) acts.append(button('Hotbar', 'Put it on the hotbar', () => h.use(e)));
     const fav = isFavourite(meta, e.id);
     const heart = button(fav ? '♥ Kept' : '♡ Keep', fav ? 'Favourite: it is never dropped or traded by mistake (tap to undo)' : 'Mark as favourite: it is never dropped or traded by mistake', () => {
       meta = toggleFavourite(meta, e.id);
@@ -343,7 +337,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       c.classList.toggle('picked', e.id === picked);
       c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
-        picked = picked === e.id ? null : e.id;
+        // BAG 10 DEC: a furniture piece, block or seed goes onto the hotbar and is picked (tap again: stays); other things just pick.
+        picked = hotbarable(e) ? e.id : picked === e.id ? null : e.id;
         looked(e);
         if (c.classList.contains('could-try')) {
           c.classList.remove('could-try');
@@ -351,10 +346,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         }
         c.querySelector('.inv3d-new')?.remove();
         c.classList.remove('is-new');
-        if (assign && assign.id !== picked) setAssign(null);
         for (const o of grid.querySelectorAll('.inv3d-cell.picked')) o.classList.remove('picked');
         if (picked) c.classList.add('picked');
         drawInfo();
+        if (hotbarable(e)) h.use(e);
       });
       return c;
     });
@@ -381,24 +376,23 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const slots: HTMLElement[] = [];
     for (let i = 0; i < HOTBAR_SLOTS; i++) {
       const e = entries.find((x) => x.hotbar === i);
-      const label = e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`;
+      const label = e ? `Hotbar ${i + 1}: ${e.name} (tap to take it off)` : `Hotbar ${i + 1}: empty`;
       const s = buildSlot({
         cls: 'inv3d-slot', icon: e ? iconOf(e) : null, rank: e?.rank ?? null, count: e?.count ?? 0, alwaysCount: e?.kind === 'material',
         label, key: String(i + 1),
       });
       s.dataset.slot = String(i);
       if (e) s.classList.toggle('picked', e.id === picked);
+      s.title = label;
+      // BAG 10 DEC: a filled slot here = tap to take it off; an empty slot takes the picked furniture, block or seed (moves it there).
       const target = picked ? entries.find((x) => x.id === picked) : undefined;
-      s.classList.toggle('ready', (assign !== null || (target !== undefined && hotbarable(target) && target.bagSlot !== null)) );
+      s.classList.toggle('ready', !e && target !== undefined && hotbarable(target));
+      s.classList.toggle('removable', e !== undefined);
       s.addEventListener('click', () => {
-        const chosen = assign ?? (picked ? entries.find((x) => x.id === picked) : undefined);
-        if (chosen && chosen.bagSlot && hotbarable(chosen)) {
-          setAssign(null);
-          h.toHotbar(chosen, i);
-        } else if (e) {
-          picked = picked === e.id ? null : e.id;
-          draw();
-        }
+        if (e) {
+          if (picked === e.id) picked = null;
+          h.toBag(e);
+        } else if (target && hotbarable(target)) h.toHotbar(target, i);
       });
       s.addEventListener('dragover', (ev) => {
         if (dragId) ev.preventDefault();
@@ -407,7 +401,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         ev.preventDefault();
         const d2 = entries.find((x) => x.id === dragId);
         dragId = null;
-        if (d2 && d2.bagSlot) h.toHotbar(d2, i);
+        if (d2 && hotbarable(d2)) h.toHotbar(d2, i);
       });
       slots.push(s);
     }
@@ -448,10 +442,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     },
     changed(open) {
       h.bagButton.classList.toggle('on', open);
-      if (!open) {
-        setAssign(null);
-        find.blur();
-      } else draw();
+      if (!open) find.blur();
+      else draw();
       h.changed(open);
     },
   });
@@ -483,20 +475,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     open: () => d.open(),
     close: () => d.close(),
     toggle: () => d.toggle(),
-    get assigning() {
-      return assign !== null;
-    },
-    assignTo(slot) {
-      const e = assign;
-      setAssign(null);
-      if (e) h.toHotbar(e, slot);
-    },
     refresh(next) {
       entries = next;
       meta = applyGains(meta, next, firstGains);
       firstGains = false;
       saveMeta();
-      if (assign && !entries.some((e) => e.id === assign?.id && e.bagSlot)) setAssign(null);
       draw();
     },
   };

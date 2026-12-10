@@ -283,6 +283,13 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     const item = view.pick(ray);
     if (!item) return false;
     const type = getFurnitureType(item.typeId);
+    // MI-1 NEW LOOK (no rule, no state): a tap on the washstand gives a little splash of water over the basin.
+    if (item.typeId === 'washstand') {
+      const top = topOf(item.uid);
+      if (top) sparks(top.clone().setY(top.y - 0.25), 'sky', 8);
+      h.sfx('pourWater');
+      return true;
+    }
     if (!isUsable(type) || hasSeats(type)) return false;
     use(item);
     return true;

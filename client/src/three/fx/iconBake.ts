@@ -238,7 +238,7 @@ for (const n of (skillsData as { nodes: { icon: string; branch: string }[] }).no
 const SET = q.get('set');
 /** ICONS R12 dev: ?set=furnall&ids=a,b bakes only those furniture types. */
 const IDS = q.get('ids')?.split(',');
-const list = (SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY));
+const list = (SET === 'beer' ? beerVariants() : SET === 'hud' ? [...HUD_BAKE] : SET === 'hudcand' ? [...HUD_CANDIDATES] : SET === 'packs' ? [...PACK_BAKE] : SET === 'hub' ? [...HUB_BAKE] : SET === 'furnall' ? furnitureReview(FURNITURE_TYPES.map((t) => t.id).filter((id) => !IDS || IDS.includes(id))) : bakeList(nodeBranch).filter((it) => !SET || it.group === SET)).filter((it) => !ONLY || it.out.includes(ONLY)).filter((it) => !IDS || SET === 'furnall' || IDS.some((id) => it.out.endsWith('/' + id + '.png'))); // MI: --ids also picks icons of the other sets
 const result: Record<string, Record<number, string>> = {};
 for (const it of list) result[it.out] = bake(it);
 const show = document.getElementById('show')!;

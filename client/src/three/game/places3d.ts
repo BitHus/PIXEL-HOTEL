@@ -3,6 +3,7 @@
 // lie, for the hotel room and the cellar), and later the farm and the lakeside (a folder with a setupX() that returns a Place3d, then
 // places.register(['farm'], place)). Travel: walking onto an Inn door spot (suite - tavern - garden, the cellar), or the Worlds panel.
 import { seatHeight } from '../tavern/guestPose.ts';
+import { BED_SEAT_TOP, BED_TOP } from '../models/bedchamber.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
@@ -110,7 +111,12 @@ export function setupPlaces3d(h: Places3dHooks) {
       if (!item || getFurnitureType(item.typeId).seats.length === 0) return false;
       void api.sit(item.uid, ground ?? undefined).then((r) => {
         if (!r) return toast('That seat cannot be reached.');
-        me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId)));
+        // MI-1: a bed's seat is a 'lie' seat: lie down on the mattress (the beds used to seat you in the middle).
+        me.follow(r.path, () =>
+          r.seat.pose === 'lie'
+            ? me.lie(r.seat, YAW[r.seat.facing], BED_TOP[item.typeId])
+            : me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId) ?? BED_SEAT_TOP[item.typeId]),
+        );
       });
       return true;
     },

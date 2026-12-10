@@ -10,6 +10,11 @@ describe('first minutes HUD reveal', () => {
   it('a stuck player gets the Worlds disc back, also before the first serve', () => {
     expect(hudReveal(g(['walk']), 'pour', true).worlds).toBe(true);
   });
+  it('inside the tavern a stuck player gets no Worlds disc (every tavern step is in that room)', () => {
+    expect(hudReveal(g([]), 'walk', true, true).worlds).toBe(false);
+    expect(hudReveal(g(['walk', 'pour']), 'cook', true, true).worlds).toBe(false);
+    expect(hudReveal(g(['walk', 'pour', 'brew', 'cook', 'prices', 'decorate']), 'square', true, true).worlds).toBe(true);
+  });
   it('after the first serve the parts come one at a time: hotbar + compass, then Catalog / Build / letter at the wall step, then Worlds at the square step', () => {
     const brew = hudReveal(g(['walk', 'pour']), 'brew', false);
     expect(brew).toEqual({ worlds: false, shop: false, letter: false, hotbar: true, compass: true });

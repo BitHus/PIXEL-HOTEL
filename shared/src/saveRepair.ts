@@ -55,6 +55,12 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
     const rooms = keep(next.rooms, isObj) as Obj[];
     next.rooms = layers ? rooms.map((r) => repairLayers(r, (n) => (dropped += n))) : rooms;
   }
+  // CLAW 10 DEC: placed pieces nothing can draw come back to the bag, and uids stay unique (current shape only, nothing is dropped).
+  if (layers && Array.isArray(next.items) && Array.isArray(next.rooms)) {
+    const fixed = repairPlacement(next.items, next.rooms, next.nextUid);
+    next.items = fixed.items;
+    if (fixed.nextUid !== next.nextUid) next.nextUid = fixed.nextUid;
+  }
   // REALM S2: only in the current shape (the realm exists from SAVE 52 on).
   if (layers) {
     const realm = repairRealm(next.realm, next.player);
@@ -62,6 +68,39 @@ export function repairState(state: unknown, layers: boolean): { state: unknown; 
     dropped += realm.dropped;
   }
   return { state: next, dropped };
+}
+
+/**
+ * CLAW 10 DEC (owner: "claw prizes disappear when I place them"): a piece is drawn only in the room its roomId names and, on a top, only
+ * while the piece under it stands in that same room. A piece in a room that does not exist, or on a piece that is gone or elsewhere, can
+ * never be seen: it goes back to the BAG (same uid, nothing lost). A uid used twice makes a move or place change BOTH entries (the
+ * placing rules map by uid), so every later copy gets a fresh uid; nextUid always stays above every uid. Pure; unchanged lists are kept.
+ */
+export function repairPlacement(items: unknown[], rooms: unknown[], nextUid: unknown): { items: unknown[]; nextUid: unknown } {
+  const roomIds = new Set(rooms.filter(isObj).map((r) => r.id));
+  const byUid = new Map<unknown, Obj>();
+  for (const i of items) if (isObj(i) && !byUid.has(i.uid)) byUid.set(i.uid, i);
+  let top = typeof nextUid === 'number' && Number.isInteger(nextUid) ? nextUid : 1;
+  for (const i of items) if (isObj(i) && typeof i.uid === 'number' && Number.isInteger(i.uid)) top = Math.max(top, i.uid + 1);
+  const seen = new Set<unknown>();
+  let changed = false;
+  const toBag = (i: Obj): Obj => {
+    const { rot: _rot, wallSide: _side, z: _z, ...rest } = i;
+    return { ...rest, roomId: null, x: 0, y: 0, onItemUid: null };
+  };
+  const out = items.map((i) => {
+    if (!isObj(i)) return i;
+    let item = i;
+    if (seen.has(item.uid)) item = { ...item, uid: top++ };
+    seen.add(item.uid);
+    const placed = typeof item.roomId === 'number';
+    const under = item.onItemUid === null || item.onItemUid === undefined ? null : byUid.get(item.onItemUid);
+    const lost = placed && (!roomIds.has(item.roomId) || (item.onItemUid !== null && item.onItemUid !== undefined && (!under || under === i || under.roomId !== item.roomId)));
+    if (lost) item = toBag(item);
+    if (item !== i) changed = true;
+    return item;
+  });
+  return { items: changed ? out : items, nextUid: top };
 }
 
 function repairLayers(room: Obj, count: (n: number) => void): Obj {

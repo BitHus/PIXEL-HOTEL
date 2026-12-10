@@ -32,7 +32,7 @@ export const STOCK_WORDS: Readonly<Partial<Record<RealmProblem, string>>> = {
   empty: 'You have none of that fish.',
   too_small: `Too small to hold fish: ${REALM_FISH_MIN_SURFACE} water squares or more.`,
   no_water: 'Stand at the edge of a pond first.',
-  outside: 'Stand at the edge of a pond in your realm.',
+  outside: 'Stand at the edge of a pond on your land.',
 };
 
 export function setupPondPanel3d(h: PondPanel3dHooks) {
@@ -91,7 +91,7 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
     const [v, tavern]: [PondStockView | null, Awaited<ReturnType<GameAPI['getTavern']>>] = await Promise.all([api.getPondStock(), api.getTavern()]);
     garden.textContent = tavern.garden ? pondCharmLine(tavern.garden) : '';
     if (!v) {
-      head.textContent = 'Stand at the edge of a pond (6 water squares or more) in your realm.';
+      head.textContent = 'Stand at the edge of a pond (6 water squares or more) on your land.';
       swim.replaceChildren();
       bagList.replaceChildren();
       return false;

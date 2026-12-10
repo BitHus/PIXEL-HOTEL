@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { BUILD_CELL, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_POND_DECOR, LAKE_TREES, CAST_MIN_PX, CAST_REACH_PX, TREE_FOOTPRINT } from './config.ts';
+import { BUILD_CELL, LAKE_CELL, LAKE_LEVELS, LAKE_PIER, LAKE_POND_DECOR, LAKE_TREES, CAST_MIN_PX, CAST_REACH_PX, PIER_CLEAR_PX, TREE_FOOTPRINT } from './config.ts';
 import { doorPoint, doorReachesMiddle, roomBlockers } from './furniture.ts';
 import { fixedBlockers } from './farmLayout.ts';
 import {
-  bobberPoint, castSpots, cellCorners, distToWater, isPierCell, isWater, isWaterCell, lakeBlockers, LAKE_COLS, LAKE_ROWS, nearestCastSpot, nearestWaterPoint,
+  bobberPoint, castSpots, clearOfPier, cellCorners, distToWater, isPierCell, isWater, isWaterCell, lakeBlockers, LAKE_COLS, LAKE_ROWS, nearestCastSpot, nearestWaterPoint,
   treeAt, treeRect, treeStand, TREE_COUNT, waterRects,
 } from './lakeLayout.ts';
 import { buildNavGrid, cellAt, findPath, isCellFree, pathCosts } from './nav.ts';
@@ -220,6 +220,26 @@ describe('casting (A3: the nearest spot by path, never round the pond)', () => {
     expect(Math.hypot(b.x - onPier.x, b.y - onPier.y)).toBeGreaterThanOrEqual(CAST_MIN_PX - 0.001);
     // A far tap keeps the tapped water point.
     expect(bobberPoint(onPier, { x: 480, y: 100 })).toEqual({ x: 480, y: 100 });
+  });
+
+  it('FIXLIST FI-4: a tap right beside the pier lands the bobber PIER_CLEAR_PX out from its posts, still in the water', () => {
+    const P = LAKE_PIER;
+    const toPier = (b: { x: number; y: number }): number =>
+      Math.hypot(Math.max(P.x - b.x, 0, b.x - (P.x + P.w)), Math.max(P.y - b.y, 0, b.y - (P.y + P.h)));
+    let checked = 0;
+    for (const spot of castSpots(grid)) {
+      for (let x = P.x + 8; x < P.x + P.w; x += 24) {
+        for (const tap of [{ x, y: P.y - 3 }, { x, y: P.y + P.h + 3 }]) {
+          if (!isWater(tap)) continue;
+          const b = bobberPoint(spot, tap);
+          expect(isWater(b), `${spot.x},${spot.y} -> ${tap.x},${tap.y}`).toBe(true);
+          expect(toPier(b), `${spot.x},${spot.y} -> ${tap.x},${tap.y}`).toBeGreaterThanOrEqual(PIER_CLEAR_PX - 0.001);          checked++;
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(20);
+    // Far from the pier nothing moves.
+    expect(clearOfPier({ x: 100, y: 100 }, { x: 480, y: 100 })).toEqual({ x: 480, y: 100 });
   });
 
   it('the lakeside takes no furniture (not buildable in v1) and cannot be upgraded or restyled', () => {

@@ -2,6 +2,7 @@
 // fireflies). Code-made models only, colours from kit.ts. No rules here.
 import * as THREE from 'three';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
+import { mergeStatic } from '../room/mergeStatic.ts';
 
 
 /** A stable 0..1 hash of two integers (the same cell always gets the same tuft, flower, lily pad). */
@@ -23,6 +24,12 @@ export function leafyTree(s = 1, tone = 0): THREE.Group {
   ball(crown, 0.45 * s, 'forest', 0.38 * s, 1.2 * s, 0.2 * s, 1);
   ball(crown, 0.42 * s, tone % 3 ? 'lime' : 'green', -0.3 * s, 1.85 * s, -0.1 * s, 1);
   t.add(crown);
+  // TOWN 10 DEC (FI-5): the same picture in 2 draw calls instead of 5 (crown blobs share one vertex-colour mesh, the trunk one mesh);
+  // the crown stays its own group (it sways, the tree shakes and falls).
+  mergeStatic(crown, { palette: true });
+  crown.userData.dynamic = true;
+  mergeStatic(t);
+  delete crown.userData.dynamic;
   return t;
 }
 
@@ -128,25 +135,33 @@ export class Flyers {
 /** Fireflies: small glowing dots that drift and blink (shown at night). */
 export class Fireflies {
   readonly group = new THREE.Group();
-  private readonly dots: { m: THREE.Mesh; x: number; z: number; ph: number }[] = [];
+  private readonly dots: { x: number; z: number; ph: number }[] = [];
+  /** TOWN 10 DEC (FI-5): ONE instanced mesh for every dot (was one mesh each: 18-22 draw calls). */
+  private readonly mesh: THREE.InstancedMesh;
+  private readonly mx = new THREE.Matrix4();
 
   constructor(area: { x0: number; z0: number; x1: number; z1: number }, n: number, salt = 0) {
     const geo = new THREE.SphereGeometry(0.035, 6, 4);
+    this.mesh = new THREE.InstancedMesh(geo, mat('butter', 3), Math.max(1, n));
+    this.mesh.count = n;
+    // The dots drift over the whole area: never culled by the (start) bounding sphere.
+    this.mesh.frustumCulled = false;
     for (let i = 0; i < n; i++) {
-      const m = new THREE.Mesh(geo, mat('butter', 3));
       const x = area.x0 + hash2(i, 1, salt) * (area.x1 - area.x0);
       const z = area.z0 + hash2(i, 2, salt) * (area.z1 - area.z0);
-      this.dots.push({ m, x, z, ph: i * 2.1 });
-      this.group.add(m);
+      this.dots.push({ x, z, ph: i * 2.1 });
     }
+    this.update(0);
+    this.group.add(this.mesh);
   }
 
   update(t: number): void {
-    for (const d of this.dots) {
+    this.dots.forEach((d, i) => {
       const p = fireflyPose(t, d.ph);
-      d.m.position.set(d.x + p.dx, p.dy, d.z + p.dz);
-      d.m.scale.setScalar(p.glow);
-    }
+      this.mx.makeScale(p.glow, p.glow, p.glow).setPosition(d.x + p.dx, p.dy, d.z + p.dz);
+      this.mesh.setMatrixAt(i, this.mx);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
   }
 }
 

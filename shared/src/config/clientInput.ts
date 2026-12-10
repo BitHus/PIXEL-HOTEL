@@ -19,8 +19,10 @@ export const TAP_MAX_MOVE_PX = 8;
 export const TAP_MAX_MS = 300;
 /** A press held this long without moving is a long press (opens the item menu, step 4b). */
 export const LONG_PRESS_MS = 500;
-/** 3.15b EUI5: an item slot or row held still this long opens its item card (the tip). */
-export const ITEM_TIP_MS = 350;
+/** 3.15b EUI5: an item slot or row held still this long opens its item card (the tip). BAG 10 DEC (owner: phone = hold about a second): 450. */
+export const ITEM_TIP_MS = 450;
+/** BAG 10 DEC: the hold fill on a held item slot starts after this many ms (a quick tap never flashes it). */
+export const ITEM_TIP_FILL_DELAY_MS = 120;
 
 // ---------- Debug tools (step 3) ----------
 /** Blockers mode: drawn rectangles smaller than this (px, either side) are dropped. */

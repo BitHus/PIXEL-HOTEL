@@ -40,6 +40,7 @@ import {
   type DayInfo,
   landJobWhere,
   unlocked,
+  stageView,
 } from '@pixel-hotel/shared';
 import { lifeFlags } from './lifeFlags.ts';
 import { stagingOn } from './stageFlag.ts';
@@ -52,7 +53,11 @@ function trophiesShown(h: LocalGameAPI): boolean {
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 /** LW2: the daily pool of this page (land jobs only with the flag or ?life=1, and only on the gen 2 island). LF8: a save's first days use the starter pool. */
-const poolOf = (h: LocalGameAPI, day: DayInfo) => ({ ...dailyPoolOf(h.state, lifeFlags()), starter: isStarterDay(h.state, day) });
+// AD7 #2: a staged save passes what it shows (stageView open), so a daily or event quest of a place not open yet is swapped.
+const poolOf = (h: LocalGameAPI, day: DayInfo) => {
+  const v = stageView(h.state, stagingOn());
+  return { ...dailyPoolOf(h.state, lifeFlags()), starter: isStarterDay(h.state, day), ...(v.staged ? { open: v.open } : {}) };
+};
 
 export const progressApi = {
   async bookOpened(h: LocalGameAPI): Promise<void> {

@@ -116,6 +116,11 @@ export class CryptMobs3d {
     return v ? new THREE.Vector3(v.x, v.top, v.z) : null;
   }
 
+  /** CRYPT 10 DEC: true while the enemy is drawn (lit and in sight). */
+  shown(id: number): boolean {
+    return this.mobs.get(id)?.root.visible ?? false;
+  }
+
   /** The visible enemy drawn nearest a screen point within `px` (CSS px). */
   enemyAt(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number): Enemy | null {
     let best: Enemy | null = null;

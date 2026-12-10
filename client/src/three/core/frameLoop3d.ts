@@ -59,6 +59,8 @@ export interface FrameLoop3dHooks {
   emotes: Emotes3d;
   /** Jobs that run every frame in every place, before the draw (the guides: game/progress3d.ts tick). */
   ticks: readonly ((now: number) => void)[];
+  /** FISHING 10 Dec: a point (world x, z) the standing view eases to (the lake: between the angler and the bobber), null = none. */
+  viewFocus?(): { x: number; z: number } | null;
 }
 
 export function startFrameLoop3d(h: FrameLoop3dHooks): void {
@@ -110,6 +112,9 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       return runTicks(now);
     }
     if (crypt.active) {
+      // FIXLIST CX-7: the Bone King and tall skeletons hid the avatar fully: the same see-through silhouette as behind the square's
+      // roofs (one extra draw call; it paints only where something nearer covers the doll). Set before the crypt draws this frame.
+      xray.update(me.c.root, me.c.root.visible);
       crypt.frame(dt, t);
       return runTicks(now);
     }
@@ -134,7 +139,9 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     homeAt.at.x = me.c.root.position.x;
     homeAt.at.z = me.c.root.position.z;
     homeAt.hold = build.busy;
-    rig.update(dt, follow ? avatarAt : null, FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
+    // FISHING 10 Dec: standing with a line out, the view eases to frame the angler AND the bobber (no slack: it centres on the pair).
+    const focus = follow ? null : (h.viewFocus?.() ?? null);
+    rig.update(dt, follow ? avatarAt : focus, focus ? 0 : FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight), homeAt);
     runTicks(now); // after the camera step; a guide peek nudge lands before the marks below project
     const g = rig.ground();
     places.current.update(dt, t, Math.atan2(g.x, g.z));

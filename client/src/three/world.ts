@@ -103,12 +103,63 @@ function trees(p: THREE.Object3D, spots: { x: number; z: number; s: number }[]):
 }
 
 /** One floor cell box (top at y 0) with world-based UVs: a 64 px floor texture covers 2 x 2 cells, seamless across cells. */
-function floorCell(c: number, r: number): THREE.BufferGeometry {
+function floorCell(c: number, r: number, on: (c: number, r: number) => boolean): THREE.BufferGeometry {
   const g = new THREE.BoxGeometry(1, 0.2, 1).translate(c + 0.5, -0.1, r + 0.5);
   const pos = g.attributes.position as THREE.BufferAttribute;
   const uv = g.attributes.uv as THREE.BufferAttribute;
   for (let i = 0; i < pos.count; i++) uv.setXY(i, pos.getX(i) / 2, -pos.getZ(i) / 2);
+  return hiddenFacesOff(g, c, r, on);
+}
+
+/**
+ * TAVPERF 10 DEC: a floor-cell box (a tile, a foundation block) without the faces nobody can see: the BOTTOM (the camera always looks down
+ * on a room) and every SIDE that touches the same box of the next floor cell (inside the floor, covered on both sides). The top and the
+ * room's outer sides stay. The start tavern's floor and foundation drop about 4,000 triangles. Exported for the tests.
+ */
+export function hiddenFacesOff(g: THREE.BoxGeometry, c: number, r: number, on: (c: number, r: number) => boolean): THREE.BufferGeometry {
+  // BoxGeometry's faces in order: +x, -x, +y (top), -y (bottom), +z, -z.
+  const hide = [on(c + 1, r), on(c - 1, r), false, true, on(c, r + 1), on(c, r - 1)];
+  const idx = g.index!;
+  const keep: number[] = [];
+  g.groups.forEach((gr, i) => {
+    if (!hide[i]) for (let k = gr.start; k < gr.start + gr.count; k++) keep.push(idx.getX(k));
+  });
+  g.setIndex(keep);
+  g.clearGroups();
   return g;
+}
+
+/** The tavern chimney's smoke puffs. */
+const SMOKE_PUFFS = 9;
+interface ChimneySmoke {
+  mesh: THREE.InstancedMesh;
+  /** Each puff's opacity (0.32 fresh, 0 when it is gone). */
+  alpha: THREE.InstancedBufferAttribute;
+}
+
+/**
+ * TAVPERF 10 DEC: the chimney's smoke puffs as ONE instanced mesh (9 draw calls -> 1, the tavern's phone budget): the same silver lit
+ * see-through balls, each puff's fade rides an instance attribute that scales the material's opacity in the shader. Exported for the tests.
+ */
+export function chimneySmoke(n: number): ChimneySmoke {
+  const mat = new THREE.MeshStandardMaterial({ color: hex('silver'), transparent: true, depthWrite: false });
+  mat.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float puffAlpha;\nvarying float vPuffAlpha;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvPuffAlpha = puffAlpha;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vPuffAlpha;')
+      .replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.a *= vPuffAlpha;');
+  };
+  mat.customProgramCacheKey = () => 'chimneySmoke';
+  const geo = new THREE.IcosahedronGeometry(0.22, 1);
+  const alpha = new THREE.InstancedBufferAttribute(new Float32Array(n), 1);
+  geo.setAttribute('puffAlpha', alpha);
+  const mesh = new THREE.InstancedMesh(geo, mat, n);
+  // The puffs move every frame: no stale bounds (one call, always drawn when the room is).
+  mesh.frustumCulled = false;
+  mesh.raycast = () => {};
+  return { mesh, alpha };
 }
 
 /**
@@ -197,11 +248,13 @@ export function buildWorld(room: Room): World {
       if (!on(c, r)) continue;
       // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
       const style = floorStyleAt(room, c, r);
-      const tile = new THREE.Mesh(floorCell(c, r), styleMaterial('floor', lookFor('floor', style, room.kind)));
+      const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', lookFor('floor', style, room.kind)));
       tile.receiveShadow = true;
       floorGroup.add(tile);
-      // Foundation under the cell (never seen from above: no shadow).
-      box(stat, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0).castShadow = false;
+      // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom and inner sides.
+      const base = box(stat, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0);
+      base.geometry = hiddenFacesOff(base.geometry as THREE.BoxGeometry, c, r, on);
+      base.castShadow = false;
       for (const [dx, dz] of [[0, -1], [0, 1], [-1, 0], [1, 0]] as const) {
         if (on(c + dx, r + dz)) continue;
         const x = c + 0.5 + dx * 0.5;
@@ -236,7 +289,7 @@ export function buildWorld(room: Room): World {
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const hz = doorZ - 2.6;
-  const smoke: THREE.Mesh[] = [];
+  let smoke: ChimneySmoke | null = null;
   if (tavern) {
     const hearth = new THREE.Group();
     hearth.position.set(0.34, 0, hz);
@@ -270,12 +323,8 @@ export function buildWorld(room: Room): World {
     fire.position.set(0.9, 0.7, 0);
     hearth.add(fire);
     stat.add(hearth);
-    for (let i = 0; i < 9; i++) {
-      const m = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22, 1), new THREE.MeshStandardMaterial({ color: hex('silver'), transparent: true, depthWrite: false }));
-      m.userData.phase = i / 9;
-      group.add(m);
-      smoke.push(m);
-    }
+    smoke = chimneySmoke(SMOKE_PUFFS);
+    group.add(smoke.mesh);
   }
 
   // The island.
@@ -374,6 +423,9 @@ export function buildWorld(room: Room): World {
   group.add(flies);
   const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
   const m4 = new THREE.Matrix4();
+  const puffAt = new THREE.Vector3();
+  const puffSize = new THREE.Vector3();
+  const puffTurn = new THREE.Quaternion();
 
   // GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite (one-segment rounding, a coarse shadow proxy; room/mergeStatic.ts).
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
@@ -401,11 +453,16 @@ export function buildWorld(room: Room): World {
     },
     animate(t) {
       sign.rotation.x = Math.sin(t * 1.3) * 0.09;
-      for (const m of smoke) {
-        const k = (t * 0.14 + (m.userData.phase as number)) % 1;
-        m.position.set(0.26 + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
-        m.scale.setScalar(0.5 + k * 1.3);
-        (m.material as THREE.MeshStandardMaterial).opacity = 0.32 * (1 - k);
+      if (smoke) {
+        for (let i = 0; i < SMOKE_PUFFS; i++) {
+          const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;
+          puffAt.set(0.26 + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
+          puffSize.setScalar(0.5 + k * 1.3);
+          smoke.mesh.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
+          smoke.alpha.setX(i, 0.32 * (1 - k));
+        }
+        smoke.mesh.instanceMatrix.needsUpdate = true;
+        smoke.alpha.needsUpdate = true;
       }
       sway(t);
       for (const [i, d] of fly.entries()) {

@@ -69,6 +69,14 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'braids_seed', 'tabard_seed', 'cloak_seed', 'kilt_seed', 'wayfarer_cloak_seed', 'moonweave_seed', 'top_knot_seed', 'hearth_stool_seed', 'cask_table_seed', 'trestle_bench_seed', 'rug_runner_seed', 'candle_stand_seed',
   'banner_stand_seed', 'candelabra_seed', 'wine_rack_seed', 'hunters_table_seed', 'cushion_bench_seed', 'coat_rack_seed', 'lord_chair_seed', 'feast_table_seed', 'iron_brazier_seed', 'oak_sapling', 'birch_sapling', 'pine_sapling',
   'willow_sapling', 'rowan_sapling',
+  // MORE BLOCKS 10 DEC (e2e/_blk10_bake.mjs: the R13 block bake + the seed pod charms): the 24 new blocks and their seeds
+  'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block', 'slate_roof', 'wood_shingles', 'castle_stone',
+  'herringbone', 'lattice', 'moss_block', 'gingerbread', 'woven_rug', 'leaded_window', 'flower_bed', 'toadstool', 'gift_box', 'banner_block',
+  'star_lantern', 'firefly_hedge', 'glowshroom', 'aurora_glass',
+  'roof_tiles_seed', 'cobblestone_seed', 'half_timber_seed', 'birch_planks_seed', 'oak_log_seed', 'hedge_block_seed', 'snow_block_seed',
+  'slate_roof_seed', 'wood_shingles_seed', 'castle_stone_seed', 'herringbone_seed', 'lattice_seed', 'moss_block_seed', 'gingerbread_seed',
+  'woven_rug_seed', 'leaded_window_seed', 'flower_bed_seed', 'toadstool_seed', 'gift_box_seed', 'banner_block_seed', 'star_lantern_seed',
+  'firefly_hedge_seed', 'glowshroom_seed', 'aurora_glass_seed',
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
   'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
   'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',
@@ -93,6 +101,15 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'curio_shelf', 'best_catch_plaque',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
+  // RF rare finds (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/rareFinds.ts)
+  'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts',
+  'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak',
+  // MI-1 Snug Bedchamber (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/bedchamber.ts) + its splice seed (fx/seedPodCharms3d.ts)
+  'straw_pallet', 'nightstand', 'night_candle', 'linen_press', 'washstand', 'patchwork_rug', 'blanket_chest',
+  'rocking_chair', 'folding_screen', 'warming_pan', 'box_bed', 'starcanopy_bed', 'starcanopy_bed_seed',
+  // MI-2 Fish Kitchen (fx/dishCharms3d.ts, --set=dish)
+  'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot', 'catfish_chowder', 'glowgill_broth',
+  'frostfin_on_leeks', 'peppered_pike', 'sturgeon_roast',
   // EI-R2 new clothes (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes)
   'poncho', 'bell_skirt', 'long_scarf', 'bedroll_pack', 'ruff', 'hand_lantern', 'short_cape', 'pointed_hat', 'orb_staff', 'moth_wings',
   'tankard', 'spectacles', 'clogs', 'pointed_shoes',

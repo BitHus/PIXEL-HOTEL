@@ -248,5 +248,95 @@
     "a": "tidestone_seed",
     "b": "starcore_seed",
     "result": "moonwell_seed"
+  },
+  {
+    "a": "roof_tiles_seed",
+    "b": "stone_seed",
+    "result": "slate_roof_seed"
+  },
+  {
+    "a": "roof_tiles_seed",
+    "b": "planks_seed",
+    "result": "wood_shingles_seed"
+  },
+  {
+    "a": "cobblestone_seed",
+    "b": "brick_seed",
+    "result": "castle_stone_seed"
+  },
+  {
+    "a": "birch_planks_seed",
+    "b": "planks_seed",
+    "result": "herringbone_seed"
+  },
+  {
+    "a": "birch_planks_seed",
+    "b": "thatch_seed",
+    "result": "lattice_seed"
+  },
+  {
+    "a": "hedge_block_seed",
+    "b": "dirt_seed",
+    "result": "moss_block_seed"
+  },
+  {
+    "a": "snow_block_seed",
+    "b": "hay_bale_seed",
+    "result": "gingerbread_seed"
+  },
+  {
+    "a": "oak_log_seed",
+    "b": "flaxbloom_seed",
+    "result": "woven_rug_seed"
+  },
+  {
+    "a": "half_timber_seed",
+    "b": "glass_seed",
+    "result": "leaded_window_seed"
+  },
+  {
+    "a": "hedge_block_seed",
+    "b": "rich_soil_seed",
+    "result": "flower_bed_seed"
+  },
+  {
+    "a": "oak_log_seed",
+    "b": "mossy_stone_seed",
+    "result": "toadstool_seed"
+  },
+  {
+    "a": "woven_rug_seed",
+    "b": "snow_block_seed",
+    "result": "gift_box_seed"
+  },
+  {
+    "a": "woven_rug_seed",
+    "b": "castle_stone_seed",
+    "result": "banner_block_seed"
+  },
+  {
+    "a": "snow_block_seed",
+    "b": "lantern_block_seed",
+    "result": "star_lantern_seed"
+  },
+  {
+    "a": "hedge_block_seed",
+    "b": "lantern_block_seed",
+    "result": "firefly_hedge_seed"
+  },
+  {
+    "a": "toadstool_seed",
+    "b": "glowcap_spore",
+    "result": "glowshroom_seed"
+  },
+  {
+    "a": "star_lantern_seed",
+    "b": "frost_brick_seed",
+    "result": "aurora_glass_seed"
+  },
+  {
+    "a": "cushion_bench_seed",
+    "b": "moonweave_seed",
+    "result": "starcanopy_bed_seed"
   }
 ]

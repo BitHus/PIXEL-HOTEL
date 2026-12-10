@@ -58,6 +58,9 @@ import {
   pourGrade,
   bonusesOf,
   claimRank,
+  clawTokensLostBy,
+  CLAW_TOKENS_RANK,
+  CLAW_TOKENS_COMMISSION,
   activeCravings,
   commissionBoard,
   awaySummary,
@@ -313,11 +316,12 @@ export const tavernApi = {
   },
 
   /** K1 slice 4: collects a reached renown rank (renown.ts claimRank). */
-  async claimRenownRank(h: LocalGameAPI, rank: number): Promise<{ gift: string | null } | null> {
+  async claimRenownRank(h: LocalGameAPI, rank: number): Promise<{ gift: string | null; tokensLost?: number } | null> {
     const r = claimRank(h.state, rank, h.now());
     if ('refused' in r) return null;
+    const lost = clawTokensLostBy(h.state, r.state, CLAW_TOKENS_RANK); // AD7 #9: a full pouch is told, never silent
     h.commit(r.state);
-    return { gift: r.gift };
+    return { gift: r.gift, ...(lost > 0 ? { tokensLost: lost } : {}) };
   },
 
   /** K1 slice 5: the commission board (commissions.ts); rolls empty and yesterday's filled slots first (saved). */
@@ -328,18 +332,20 @@ export const tavernApi = {
     return structuredClone(commissionBoard(h.state, day));
   },
 
-  async handInCommission(h: LocalGameAPI, slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number } | { refused: CommissionRefusal }> {
+  async handInCommission(h: LocalGameAPI, slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> {
     // L14b: with the carnival on for this page, the hand-in also adds its carnival tickets (same ledger entry, reason 'commission').
     const r = handIn(h.state, slot, dayInfo(h.now(), tzOffsetMin).key, h.now(), h.carnivalOn);
     if ('refused' in r) return r;
+    const lost = clawTokensLostBy(h.state, r.state, CLAW_TOKENS_COMMISSION); // AD7 #9
     h.commit(r.state);
-    return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}) };
+    return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
   },
 
-  async handInAllCommissions(h: LocalGameAPI, tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number }> {
+  async handInAllCommissions(h: LocalGameAPI, tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> {
     const r = handInAll(h.state, dayInfo(h.now(), tzOffsetMin).key, h.now(), h.carnivalOn);
+    const lost = clawTokensLostBy(h.state, r.state, r.slots.length * CLAW_TOKENS_COMMISSION); // AD7 #9
     if (r.slots.length > 0) h.commit(r.state);
-    return { gems: r.gems, renown: r.renown, slots: r.slots, ...(r.tickets > 0 ? { tickets: r.tickets } : {}) };
+    return { gems: r.gems, renown: r.renown, slots: r.slots, ...(r.tickets > 0 ? { tickets: r.tickets } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
   },
 
   /** K1 slice 6: the cravings chalkboard (cravings.ts, weeks from Monday 00:00 UTC). */

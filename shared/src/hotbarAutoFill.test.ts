@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { hotbarAutoFill, hotbarBare, hotbarNewFill, hotbarUseMove } from './hotbarAutoFill.ts';
+import { hotbarAutoFill, hotbarBare, hotbarPutSlot } from './hotbarAutoFill.ts';
 import { createNewPlayer } from './newPlayer.ts';
 
 const inv = (hotbar: (string | null)[], bagMat: (string | null)[], materials: Record<string, number>) =>
@@ -46,60 +46,28 @@ describe('hotbarBare (LF9 / I2c)', () => {
   });
 });
 
-describe('hotbarNewFill (owner 5 Dec)', () => {
-  const f = (typeId: string, roomId: number | null = null) => ({ uid: 1, typeId, ownerId: 1, roomId, x: 0, y: 0, facing: 'down', onItemUid: null });
-  const bagInv = (hotbar: (string | null)[], bagFurn: (string | null)[], bagMat: (string | null)[], materials: Record<string, number>, furniture: unknown[] = []) =>
-    ({ hotbar, materials, furniture, bag: { furniture: bagFurn, materials: bagMat } }) as never;
-
-  it('the first time on a device marks everything owned as seen and moves nothing', () => {
-    const r = hotbarNewFill(bagInv(['dirt', null], ['bench'], ['turnip_seed', 'wood'], { dirt: 2, turnip_seed: 1, wood: 4 }, [f('bench')]), null);
-    expect(r.move).toBeNull();
-    expect([...r.seen].sort()).toEqual(['bench', 'dirt', 'turnip_seed']);
+describe('hotbarPutSlot (bag 10 Dec: tap in the bag = onto the hotbar)', () => {
+  const bar = (...ids: (string | null)[]): (string | null)[] => [...ids, ...Array<null>(6 - ids.length).fill(null)];
+  it('already on the hotbar: its own slot, nothing moves', () => {
+    expect(hotbarPutSlot(bar('chair', 'dirt'), 'dirt', null)).toEqual({ slot: 1, move: false, evict: null });
   });
-  it('a new furniture piece goes to the first free slot and is seen', () => {
-    const r = hotbarNewFill(bagInv(['dirt', null, null], [null, 'claw_toy_blocks'], [], { dirt: 2 }, [f('claw_toy_blocks')]), ['dirt']);
-    expect(r.move).toEqual({ from: { area: 'furniture', index: 1 }, slot: 1 });
-    expect(r.seen).toContain('claw_toy_blocks');
+  it('takes the first free slot', () => {
+    expect(hotbarPutSlot(bar('chair', null, 'dirt'), 'stone', 0)).toEqual({ slot: 1, move: true, evict: null });
   });
-  it('a new seed or block goes too, a plain material never', () => {
-    const r = hotbarNewFill(bagInv([null], [], ['wood', 'clay'], { wood: 3, clay: 1 }), []);
-    expect(r.move).toEqual({ from: { area: 'materials', index: 1 }, slot: 0 });
-    expect(hotbarNewFill(bagInv([null], [], ['wood'], { wood: 3 }), []).move).toBeNull();
+  it('keeps the reserved tool slots free while it can', () => {
+    expect(hotbarPutSlot(bar('a', 'b', 'c', 'd'), 'x', null, 1)).toEqual({ slot: 4, move: true, evict: null });
+    // Only the reserved slot is free: replace the selected slot, else the last filled one.
+    expect(hotbarPutSlot(bar('a', 'b', 'c', 'd', 'e'), 'x', 1, 1)).toEqual({ slot: 1, move: true, evict: 'b' });
+    expect(hotbarPutSlot(bar('a', 'b', 'c', 'd', 'e'), 'x', null, 1)).toEqual({ slot: 4, move: true, evict: 'e' });
   });
-  it('a thing seen before stays in the bag (the player moved it there)', () => {
-    expect(hotbarNewFill(bagInv([null, null], ['bench'], [], {}, [f('bench')]), ['bench']).move).toBeNull();
+  it('a full bar replaces the selected slot, else the last slot', () => {
+    const full = ['a', 'b', 'c', 'd', 'e', 'f'];
+    expect(hotbarPutSlot(full, 'x', 2)).toEqual({ slot: 2, move: true, evict: 'c' });
+    expect(hotbarPutSlot(full, 'x', null)).toEqual({ slot: 5, move: true, evict: 'f' });
+    expect(hotbarPutSlot(full, 'x', 9)).toEqual({ slot: 5, move: true, evict: 'f' });
   });
-  it('a bag slot with no unplaced piece or an empty count does not move', () => {
-    expect(hotbarNewFill(bagInv([null], ['bench'], ['clay'], { clay: 0 }, [f('bench', 2)]), []).move).toBeNull();
-  });
-  it('keeps the reserved slots free and still marks the new ids seen', () => {
-    const r = hotbarNewFill(bagInv(['dirt', null], ['bench'], [], { dirt: 1 }, [f('bench')]), ['dirt'], 1);
-    expect(r.move).toBeNull();
-    expect(r.seen).toContain('bench');
-  });
-  it('a full hotbar moves nothing; the new id is seen, so it never jumps in later', () => {
-    const full = hotbarNewFill(bagInv(['dirt'], ['bench'], [], { dirt: 1 }, [f('bench')]), ['dirt']);
-    expect(full.move).toBeNull();
-    expect(hotbarNewFill(bagInv([null], ['bench'], [], {}, [f('bench')]), full.seen).move).toBeNull();
-  });
-  it('several new things arrive one move per call', () => {
-    const a = hotbarNewFill(bagInv([null, null], ['bench', 'chair'], [], {}, [f('bench'), f('chair')]), []);
-    expect(a.move).toEqual({ from: { area: 'furniture', index: 0 }, slot: 0 });
-    const b = hotbarNewFill(bagInv(['bench', null], [null, 'chair'], [], {}, [f('bench'), f('chair')]), a.seen);
-    expect(b.move).toEqual({ from: { area: 'furniture', index: 1 }, slot: 1 });
-  });
-});
-
-describe('hotbarUseMove (owner 5 Dec)', () => {
-  const l = (hotbar: (string | null)[], bagFurn: (string | null)[], bagMat: (string | null)[] = []) => ({ hotbar, bag: { furniture: bagFurn, materials: bagMat } }) as never;
-  it('a bag stack takes the first free slot', () => {
-    expect(hotbarUseMove(l(['dirt', null], [null, 'bench']), 'bench')).toEqual({ from: { area: 'furniture', index: 1 }, slot: 1 });
-    expect(hotbarUseMove(l([null], [], ['clay']), 'clay')).toEqual({ from: { area: 'materials', index: 0 }, slot: 0 });
-  });
-  it('is null on the hotbar already, not in the bag, a full hotbar or only reserved slots', () => {
-    expect(hotbarUseMove(l(['bench', null], []), 'bench')).toBeNull();
-    expect(hotbarUseMove(l([null], []), 'bench')).toBeNull();
-    expect(hotbarUseMove(l(['dirt'], ['bench']), 'bench')).toBeNull();
-    expect(hotbarUseMove(l(['dirt', null], ['bench']), 'bench', 1)).toBeNull();
+  it('an all-reserved empty bar still takes the first slot; an empty list = null', () => {
+    expect(hotbarPutSlot(bar(), 'x', null, 6)).toEqual({ slot: 0, move: true, evict: null });
+    expect(hotbarPutSlot([], 'x', null)).toBeNull();
   });
 });

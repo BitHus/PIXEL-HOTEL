@@ -1,0 +1,6 @@
+[
+  {"id": "rocking_chair", "makes": "rocking_chair", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 4, "cloth": 2}},
+  {"id": "folding_screen", "makes": "folding_screen", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 3, "cloth": 3, "red_dye": 1}},
+  {"id": "warming_pan", "makes": "warming_pan", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_bar": 2, "planks": 1}},
+  {"id": "box_bed", "makes": "box_bed", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 8, "cloth": 4, "iron_bar": 1}}
+]

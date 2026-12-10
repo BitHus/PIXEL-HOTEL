@@ -1,0 +1,808 @@
+[
+  {
+    "id": "moonveil_screen",
+    "name": "Moonveil screen",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 7,
+    "w": 64,
+    "d": 32,
+    "height": 70,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down",
+      "right",
+      "up",
+      "left"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 130,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "light": {
+      "radius": 96,
+      "color": 17,
+      "flicker": 0.2
+    },
+    "use": "toggle",
+    "art": {
+      "boxes": [
+        {
+          "dx": -30,
+          "dy": -12,
+          "w": 60,
+          "d": 6,
+          "z": 0,
+          "h": 23,
+          "color": 5
+        },
+        {
+          "dx": -27,
+          "dy": -11,
+          "w": 54,
+          "d": 4,
+          "z": 0,
+          "h": 55,
+          "color": 20
+        }
+      ]
+    },
+    "icon": {
+      "shape": "banner",
+      "colors": [
+        "silver",
+        "walnut",
+        "sky"
+      ]
+    }
+  },
+  {
+    "id": "nightpearl_orrery",
+    "name": "Nightpearl orrery",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 12,
+    "w": 32,
+    "d": 32,
+    "height": 100,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 380,
+    "rank": "legendary",
+    "inCatalog": false,
+    "light": {
+      "radius": 112,
+      "color": 16,
+      "flicker": 0.1
+    },
+    "use": "toggle",
+    "art": {
+      "boxes": [
+        {
+          "dx": -7,
+          "dy": -9,
+          "w": 14,
+          "d": 14,
+          "z": 0,
+          "h": 77,
+          "color": 20
+        },
+        {
+          "dx": -9,
+          "dy": -11,
+          "w": 18,
+          "d": 18,
+          "z": 0,
+          "h": 32,
+          "color": 24
+        }
+      ]
+    },
+    "icon": {
+      "shape": "orb",
+      "colors": [
+        "night",
+        "gold",
+        "silver"
+      ]
+    }
+  },
+  {
+    "id": "ringbearer_hand",
+    "name": "Ringbearer's hand",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 6,
+    "w": 32,
+    "d": 32,
+    "height": 40,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 90,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "light": {
+      "radius": 72,
+      "color": 11,
+      "flicker": 0.6
+    },
+    "use": "fire",
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -8,
+          "w": 16,
+          "d": 16,
+          "z": 0,
+          "h": 7,
+          "color": 22
+        },
+        {
+          "dx": -5,
+          "dy": -10,
+          "w": 10,
+          "d": 8,
+          "z": 0,
+          "h": 10,
+          "color": 21
+        },
+        {
+          "dx": -1,
+          "dy": -12,
+          "w": 2,
+          "d": 2,
+          "z": 0,
+          "h": 26,
+          "color": 2
+        }
+      ]
+    },
+    "icon": {
+      "shape": "ring",
+      "colors": [
+        "gold",
+        "slate",
+        "green"
+      ]
+    }
+  },
+  {
+    "id": "ancestor_shrine",
+    "name": "Ancestor's shrine",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 12,
+    "w": 64,
+    "d": 32,
+    "height": 96,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 300,
+    "rank": "legendary",
+    "inCatalog": false,
+    "light": {
+      "radius": 112,
+      "color": 18,
+      "flicker": 0.4
+    },
+    "use": "fire",
+    "art": {
+      "boxes": [
+        {
+          "dx": -30,
+          "dy": -2,
+          "w": 60,
+          "d": 28,
+          "z": 0,
+          "h": 30,
+          "color": 22
+        },
+        {
+          "dx": -20,
+          "dy": -10,
+          "w": 40,
+          "d": 16,
+          "z": 0,
+          "h": 32,
+          "color": 21
+        },
+        {
+          "dx": -8,
+          "dy": -14,
+          "w": 16,
+          "d": 10,
+          "z": 0,
+          "h": 72,
+          "color": 2
+        }
+      ]
+    },
+    "icon": {
+      "shape": "skull",
+      "colors": [
+        "cream",
+        "cyan",
+        "gold"
+      ]
+    }
+  },
+  {
+    "id": "gilded_vault_door",
+    "name": "Gilded vault door",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 7,
+    "w": 64,
+    "d": 4,
+    "height": 60,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 130,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -30,
+          "dy": 0,
+          "w": 60,
+          "d": 2,
+          "z": 0,
+          "h": 58,
+          "color": 22
+        },
+        {
+          "dx": -22,
+          "dy": 0,
+          "w": 44,
+          "d": 3,
+          "z": 0,
+          "h": 26,
+          "color": 21
+        },
+        {
+          "dx": -5,
+          "dy": 0,
+          "w": 10,
+          "d": 4,
+          "z": 0,
+          "h": 25,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "key",
+      "colors": [
+        "gold",
+        "steel",
+        "slate"
+      ]
+    }
+  },
+  {
+    "id": "greedy_guts",
+    "name": "Greedy guts",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 12,
+    "w": 64,
+    "d": 32,
+    "height": 48,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down",
+      "right",
+      "up",
+      "left"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 340,
+    "rank": "legendary",
+    "inCatalog": false,
+    "light": {
+      "radius": 80,
+      "color": 7,
+      "flicker": 0.3
+    },
+    "art": {
+      "boxes": [
+        {
+          "dx": -26,
+          "dy": -4,
+          "w": 52,
+          "d": 24,
+          "z": 0,
+          "h": 9,
+          "color": 10
+        },
+        {
+          "dx": -6,
+          "dy": 0,
+          "w": 12,
+          "d": 2,
+          "z": 0,
+          "h": 46,
+          "color": 7
+        }
+      ]
+    },
+    "icon": {
+      "shape": "heart",
+      "colors": [
+        "crimson",
+        "gold",
+        "butter"
+      ]
+    }
+  },
+  {
+    "id": "royal_bone_harp",
+    "name": "Royal bone harp",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 4,
+    "w": 32,
+    "d": 32,
+    "height": 72,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 60,
+    "rank": "rare",
+    "inCatalog": false,
+    "use": "music",
+    "tune": "bard_ballad",
+    "art": {
+      "boxes": [
+        {
+          "dx": -10,
+          "dy": -8,
+          "w": 20,
+          "d": 14,
+          "z": 0,
+          "h": 23,
+          "color": 22
+        },
+        {
+          "dx": -8,
+          "dy": -12,
+          "w": 4,
+          "d": 4,
+          "z": 0,
+          "h": 25,
+          "color": 11
+        },
+        {
+          "dx": -4,
+          "dy": -12,
+          "w": 12,
+          "d": 2,
+          "z": 0,
+          "h": 58,
+          "color": 2
+        }
+      ]
+    },
+    "icon": {
+      "shape": "bone",
+      "colors": [
+        "butter",
+        "crimson",
+        "gold"
+      ]
+    }
+  },
+  {
+    "id": "kings_heart_jar",
+    "name": "King's heart bell jar",
+    "category": "crypt_furniture",
+    "theme": "crypt",
+    "placeIn": "both",
+    "appeal": 14,
+    "w": 32,
+    "d": 32,
+    "height": 110,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 420,
+    "rank": "legendary",
+    "inCatalog": false,
+    "light": {
+      "radius": 120,
+      "color": 26,
+      "flicker": 0.3
+    },
+    "art": {
+      "boxes": [
+        {
+          "dx": -10,
+          "dy": -10,
+          "w": 20,
+          "d": 20,
+          "z": 0,
+          "h": 36,
+          "color": 10
+        },
+        {
+          "dx": -9,
+          "dy": -10,
+          "w": 18,
+          "d": 18,
+          "z": 0,
+          "h": 37,
+          "color": 19
+        },
+        {
+          "dx": -5,
+          "dy": -14,
+          "w": 10,
+          "d": 10,
+          "z": 0,
+          "h": 86,
+          "color": 26
+        }
+      ]
+    },
+    "icon": {
+      "shape": "jar",
+      "colors": [
+        "magenta",
+        "gold",
+        "plum"
+      ]
+    }
+  },
+  {
+    "id": "jewel_window",
+    "name": "Jewel rose window",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 7,
+    "w": 64,
+    "d": 4,
+    "height": 62,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": true,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 150,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -28,
+          "dy": 0,
+          "w": 56,
+          "d": 2,
+          "z": 0,
+          "h": 60,
+          "color": 22
+        },
+        {
+          "dx": -22,
+          "dy": 0,
+          "w": 44,
+          "d": 3,
+          "z": 0,
+          "h": 27,
+          "color": 28
+        },
+        {
+          "dx": -6,
+          "dy": 0,
+          "w": 12,
+          "d": 4,
+          "z": 0,
+          "h": 26,
+          "color": 19
+        }
+      ]
+    },
+    "icon": {
+      "shape": "gem",
+      "colors": [
+        "orchid",
+        "rose",
+        "steel"
+      ]
+    }
+  },
+  {
+    "id": "prospector_pan",
+    "name": "Prospector's lucky pan",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 4,
+    "w": 32,
+    "d": 32,
+    "height": 28,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "freeOnSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 80,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -8,
+          "dy": -8,
+          "w": 16,
+          "d": 16,
+          "z": 0,
+          "h": 2,
+          "color": 22
+        },
+        {
+          "dx": -5,
+          "dy": -14,
+          "w": 10,
+          "d": 6,
+          "z": 0,
+          "h": 8,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "coin",
+      "colors": [
+        "gold",
+        "orange",
+        "slate"
+      ]
+    }
+  },
+  {
+    "id": "diamond_prism",
+    "name": "Diamond prism",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 8,
+    "w": 32,
+    "d": 32,
+    "height": 80,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 200,
+    "rank": "ultra_rare",
+    "inCatalog": false,
+    "light": {
+      "radius": 96,
+      "color": 19,
+      "flicker": 0
+    },
+    "use": "toggle",
+    "art": {
+      "boxes": [
+        {
+          "dx": -7,
+          "dy": -9,
+          "w": 14,
+          "d": 14,
+          "z": 0,
+          "h": 26,
+          "color": 2
+        },
+        {
+          "dx": -7,
+          "dy": -12,
+          "w": 14,
+          "d": 10,
+          "z": 0,
+          "h": 58,
+          "color": 18
+        }
+      ]
+    },
+    "icon": {
+      "shape": "gem",
+      "colors": [
+        "white",
+        "cyan",
+        "silver"
+      ]
+    }
+  },
+  {
+    "id": "golden_oak",
+    "name": "Golden oak",
+    "category": "home_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 12,
+    "w": 32,
+    "d": 32,
+    "height": 84,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": false,
+    "wall": false,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 330,
+    "rank": "legendary",
+    "inCatalog": false,
+    "light": {
+      "radius": 104,
+      "color": 10,
+      "flicker": 0.2
+    },
+    "art": {
+      "boxes": [
+        {
+          "dx": -9,
+          "dy": -10,
+          "w": 18,
+          "d": 16,
+          "z": 0,
+          "h": 26,
+          "color": 1
+        },
+        {
+          "dx": -3,
+          "dy": -12,
+          "w": 6,
+          "d": 6,
+          "z": 0,
+          "h": 66,
+          "color": 4
+        },
+        {
+          "dx": -14,
+          "dy": -18,
+          "w": 28,
+          "d": 14,
+          "z": 0,
+          "h": 19,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "plant",
+      "colors": [
+        "gold",
+        "oak",
+        "butter"
+      ]
+    }
+  }
+]

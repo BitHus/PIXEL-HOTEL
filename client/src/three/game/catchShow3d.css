@@ -28,3 +28,17 @@
 /* Phone: under the guide line (top bar + the folded card), never over it (RUN 3D-5 #15). */
 @media (max-width: 680px) { .catch-show { top: calc(env(safe-area-inset-top, 0px) + 116px); } }
 .catch-banner { font-size: 1.3em; font-weight: bold; letter-spacing: 0.12em; color: var(--rank-color); }
+/* FISHING 10 Dec: the old best / Book line; rare things look rare (a soft glow from rare up, a slow shine from ultra rare up); a new
+   record gets a gold ribbon edge. */
+.catch-extra { margin-top: 3px; font-size: 0.78em; color: #fee761; }
+.catch-show.rk-card-rare { box-shadow: 0 0 10px color-mix(in srgb, var(--rank-color) 60%, transparent); }
+.catch-show.rk-card-ultra_rare,
+.catch-show.rk-card-legendary { animation: catch-pop 220ms ease-out both, catch-shine 1.6s ease-in-out 220ms infinite; }
+.catch-show.record { border-style: double; border-width: 4px; }
+@keyframes catch-shine {
+  0%, 100% { box-shadow: 0 0 8px var(--rank-color); }
+  50% { box-shadow: 0 0 22px var(--rank-color); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .catch-show.rk-card-ultra_rare, .catch-show.rk-card-legendary { animation: catch-pop 220ms ease-out both; box-shadow: 0 0 16px var(--rank-color); }
+}

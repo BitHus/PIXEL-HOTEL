@@ -117,8 +117,10 @@ describe('castle square stalls (CS1)', () => {
     expect(stallStock('plank_peg', broke).every((r) => !r.canAfford)).toBe(true);
     const hats = stallStock('loose_thread', { ...s, player: { ...s.player, wardrobe: { ...s.player.wardrobe, straw_hat: 1 } } });
     const straw = hats.find((r) => r.id === 'straw_hat')!;
-    expect(straw.have).toBe(true);
-    expect(straw.canAfford).toBe(false);
+    // AU-6: a hat held is a counted copy; a second copy can be bought (affordable when the purse holds its price).
+    expect(straw.have).toBe(false);
+    expect(straw.owned).toBe(1);
+    expect(straw.canAfford).toBe(s.player.wallet.gems >= straw.price);
   });
 
   it('front table: a weekly spotlight of distinct goods, the same for every player', () => {

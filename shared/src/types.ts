@@ -215,6 +215,10 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'plank_stairs' | 'oak_stairs' | 'song_block' | 'spring_cushion' | 'call_bell'
   // LR1 the legendary road: three ultra rare cores and the two legendary blocks.
   | 'sunstone' | 'starcore' | 'tidestone' | 'hearthstar' | 'moonwell'
+  // MORE BLOCKS 10 DEC (owner "more blocks and items"): building sets, nature, cosy and festive, two glowing ultra rares (docs/NOTES.md MORE BLOCKS 10 DEC).
+  | 'roof_tiles' | 'cobblestone' | 'half_timber' | 'birch_planks' | 'oak_log' | 'hedge_block' | 'snow_block'
+  | 'slate_roof' | 'wood_shingles' | 'castle_stone' | 'herringbone' | 'lattice' | 'moss_block' | 'gingerbread' | 'woven_rug'
+  | 'leaded_window' | 'flower_bed' | 'toadstool' | 'gift_box' | 'banner_block' | 'star_lantern' | 'firefly_hedge' | 'glowshroom' | 'aurora_glass'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';
@@ -276,7 +280,9 @@ export type SpliceSeedId =
   | 'sweetmead_seed' | 'nettle_wine_seed' | 'briar_beer_seed' | 'frost_cider_seed' | 'ember_stout_seed' | 'moonmilk_porter_seed'
   | 'belt_seed' | 'apron_seed' | 'braids_seed' | 'tabard_seed' | 'cloak_seed' | 'kilt_seed' | 'wayfarer_cloak_seed' | 'moonweave_seed' | 'top_knot_seed'
   | 'hearth_stool_seed' | 'cask_table_seed' | 'trestle_bench_seed' | 'rug_runner_seed' | 'candle_stand_seed' | 'banner_stand_seed' | 'candelabra_seed'
-  | 'wine_rack_seed' | 'hunters_table_seed' | 'cushion_bench_seed' | 'coat_rack_seed' | 'lord_chair_seed' | 'feast_table_seed' | 'iron_brazier_seed';
+  | 'wine_rack_seed' | 'hunters_table_seed' | 'cushion_bench_seed' | 'coat_rack_seed' | 'lord_chair_seed' | 'feast_table_seed' | 'iron_brazier_seed'
+  // MI-1: the Starcanopy bed (special recipe only).
+  | 'starcanopy_bed_seed';
 /** WG1: the realm's tree kinds (shared/data/trees.json); a tree is an entity on a host block, never voxels (shared/src/realm/trees.ts). */
 export type TreeKindId = 'oak' | 'birch' | 'pine' | 'willow' | 'rowan';
 /** WG1: a SAPLING is a seed item (`<tree>_sapling`): planted in the realm it grows a tree entity, never a block plant. */
@@ -286,6 +292,9 @@ export type CropId = 'turnip' | 'potato' | 'carrot' | 'pumpkin' | 'glowcap'
   | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root';
 export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin_pie' | 'glowcap_broth' | 'grilled_perch' | 'carp_stew' | 'eel_pie'
   | 'pickled_beets' | 'beet_stew' | 'leek_broth' | 'onion_tart' | 'pepper_roast' | 'berry_pudding' | 'cap_skewers' | 'hearty_hotpot' | 'sunmelon_tart' | 'honeyed_roots'
+  // MI-2 FISH KITCHEN (docs/PLAN-MORE-ITEMS-10DEC.md): ten dishes from fish that had no dish.
+  | 'mudfin_fritters' | 'minnow_skewers' | 'goby_crisps' | 'smoked_dace' | 'loach_leek_pot' | 'catfish_chowder' | 'glowgill_broth'
+  | 'frostfin_on_leeks' | 'peppered_pike' | 'sturgeon_roast'
   | SlotFoodId;
 /** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
 export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;

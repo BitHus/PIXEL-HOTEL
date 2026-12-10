@@ -9,11 +9,13 @@ import { enemyKey, isSeen, seenCount } from './seen.ts';
 import type { Player } from './types.ts';
 import { clothingCount } from './wardrobe.ts';
 
-/** Buys a catalog hat for baseValue * 3 gold and unlocks it. Null = not sold, already owned, or not enough gold. */
+/**
+ * Buys ONE copy of a catalog hat for baseValue * 3 (AU-6, owner L18 EVERYTHING IS AN ITEM): hats are counted wardrobe copies like
+ * the tailor's clothes (EI-R1), so a second buy adds a spare to trade later. Null = not sold or not enough coins.
+ */
 export function buyHat(state: GameState, id: string, at: number): GameState | null {
   const price = hatCatalogPrice(id);
   if (price === null || !getClothing(id)) return null;
-  if (clothingCount(state.player, id) > 0) return null;
   return applyChange(state, { reason: 'catalog', gems: -price, addClothing: [id], note: `hat ${id}` }, at);
 }
 

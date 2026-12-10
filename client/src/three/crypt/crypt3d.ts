@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, moodLine, useTarget, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -38,8 +38,10 @@ import { nearestOnScreen } from './cryptLayout.ts';
 import { buildDrop } from './cryptModels.ts';
 import { CryptMap3d } from './cryptMap3d.ts';
 import { CryptMobs3d } from './cryptMobs3d.ts';
+import { CryptFx3d } from './cryptFx3d.ts';
+import { bossBar } from './cryptBeats.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
-import { playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
+import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
@@ -131,6 +133,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const motes = new CryptMotes3d(scene);
   // L7 DODGE ENEMIES (?dodge=1): aim lines, warning lines, beams, arrows (nothing to draw in a run without the flag).
   const dodgeFx = new DodgeFx3d(scene);
+  /** CRYPT 10 DEC: kill shards + dust, chest / landmark light pillars (cryptFx3d.ts). */
+  const fx = new CryptFx3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -183,6 +187,21 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let abandoned = false;
   /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
   let trip: TripCard | null = null;
+  /** CRYPT 10 DEC LANDMARK WAKE (shared landmarkWake.ts): this floor's landmark and whether it woke (memory only, per floor). */
+  let landmark: DecorProp | null = null;
+  let woken = false;
+  /** CRYPT 10 DEC: the boss was seen on this floor (the intro played; the bar shows while it lives). */
+  let bossSeen = false;
+  /** CRYPT 10 DEC: the avatar's draw-only knock when hurt (clock s, unit direction away from the foe). */
+  let hurtAt = -9;
+  let hurtDir = { x: 0, z: 0 };
+  let veilTimer = 0;
+  /** CRYPT 10 DEC STAIRS VEIL: dark with a title, cleared after `ms` (a later call replaces the timer). */
+  const veilFor = (title: string, line: string, ms: number): void => {
+    hud.veil({ title, line });
+    window.clearTimeout(veilTimer);
+    veilTimer = window.setTimeout(() => hud.veil(null), ms);
+  };
 
   let run: DungeonRun | null = null;
   let active = false;
@@ -251,6 +270,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     map.setFloor(r);
     mobs.clear();
     dodgeFx.clear();
+    fx.clear();
+    landmark = floorLandmark(r.map);
+    woken = false;
+    bossSeen = false;
+    hud.boss(null);
     trail.reset();
     renderClock.reset();
     mobTrails.clear();
@@ -316,8 +340,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const before = run;
     if (!before || !active) return;
     run = u.run;
-    if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) newFloor(u.run);
-    else sample(u.run);
+    if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) {
+      newFloor(u.run);
+      // CRYPT 10 DEC STAIRS VEIL: the new floor fades in under its number and mood name (the veil went dark at 'Go deeper').
+      if (!prefersReducedMotion()) veilFor(`Floor ${u.run.floor}`, moodOf(u.run).name, 650);
+    } else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
     hud.refresh(u.run);
@@ -364,8 +391,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           haptic('hurt');
           // AF10: pushed away from the enemy that hit (no direction known = the old shake).
           const foe = r.enemies.find((x) => x.id === e.enemyId);
-          if (foe) nudge = nextNudge(nudge, 'hurt', disp.x - foe.x, disp.y - foe.y, clockS, prefersReducedMotion());
-          else shake = Math.max(shake, 0.14);
+          if (foe) {
+            nudge = nextNudge(nudge, 'hurt', disp.x - foe.x, disp.y - foe.y, clockS, prefersReducedMotion());
+            // CRYPT 10 DEC: the avatar is knocked back a little (draw only; the rule's position is untouched).
+            const d = Math.hypot(disp.x - foe.x, disp.y - foe.y) || 1;
+            if (!prefersReducedMotion()) {
+              hurtAt = clockS;
+              hurtDir = { x: (disp.x - foe.x) / d, z: (disp.y - foe.y) / d };
+            }
+          } else shake = Math.max(shake, 0.14);
           break;
         }
         case 'enemy_miss':
@@ -409,6 +443,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'kill': {
           const at = enemyPoint(e.enemyId);
+          // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
+          const body = mobs.where(e.enemyId);
+          if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
           h.sfx?.('break');
@@ -422,7 +459,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           map.openChest(e.chestId);
           h.sfx?.('collect');
           const c = map.chestAt(e.chestId);
-          if (c) burst(c, 8);
+          if (c) {
+            burst(c, 8);
+            // CRYPT 10 DEC: a gold light pillar rises out of it (a gilded chest: taller).
+            fx.pillar(c, '#feae34', r.chests.find((x) => x.id === e.chestId)?.kind === 'golden' ? 1.5 : 1);
+          }
           break;
         }
         case 'mimic':
@@ -491,9 +532,15 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
     void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes: trip?.exitNotes(r.bag) }).then((choice) => {
-      halted = false;
-      pendingMs = 0;
-      input({ t: 'choose_exit', choice });
+      // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
+      const go = (): void => {
+        halted = false;
+        pendingMs = 0;
+        input({ t: 'choose_exit', choice });
+      };
+      if (choice !== 'deeper' || prefersReducedMotion()) return go();
+      veilFor(`Floor ${r.floor + 1}`, 'Down the stairs...', 1600);
+      window.setTimeout(go, 240);
     });
   }
 
@@ -523,6 +570,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
     dodgeFx.clear();
+    fx.clear();
+    window.clearTimeout(veilTimer);
+    hud.boss(null);
     for (const c of coins) scene.remove(c.mesh);
     coins.length = 0;
     me.c.hold(null);
@@ -686,9 +736,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const rt = renderClock.step(realMs, r.timeMs, r.carryMs, DUNGEON_TICK_MS);
       const lp = trail.at(rt) ?? r.player;
       disp = { x: lp.x, y: lp.y };
-      if (Math.hypot(disp.x - me.c.pos.x, disp.y - me.c.pos.y) > 0.05) {
+      const kb = knockOffset(hurtAt, hurtDir.x, hurtDir.z, t);
+      const drawn = { x: disp.x + kb.x * U, y: disp.y + kb.z * U };
+      if (Math.hypot(drawn.x - me.c.pos.x, drawn.y - me.c.pos.y) > 0.05) {
         me.c.speed = 1e6;
-        me.c.walk([me.c.pos, { ...disp }]);
+        me.c.walk([me.c.pos, drawn]);
       }
       me.update(dt, t);
       // Q9: the roll reads as a quick squash-and-stretch dash (the position comes from the rule's ticks).
@@ -714,7 +766,27 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const tgt = thumbsOn ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
       const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
       ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());
-      const exitAt = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
+      // CRYPT 10 DEC LANDMARK WAKE: walking up to the floor's landmark wakes it once: its line, a cool light pillar, and the stairs
+      // arrow from then on (the way down before the stairs were seen). Look only.
+      if (landmark && !woken && r.status === 'active' && landmarkNear(landmark, disp.x, disp.y, U)) {
+        woken = true;
+        toast(landmarkWhisper(r.seed, r.floor, landmark.kind));
+        fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 1.2);
+        h.sfx?.('door');
+        haptic('hit');
+      }
+      // CRYPT 10 DEC BOSS: the first sight of the boss shakes the room and names it; its bar shows while it lives.
+      const boss = bossBar(r, (id) => mobs.shown(id));
+      if (boss && !bossSeen) {
+        bossSeen = true;
+        toast(`${boss.name} rises!`);
+        shake = Math.max(shake, 0.24);
+        flashScreen(h.ui, 160, 'hurt');
+        haptic('hurt');
+      }
+      hud.boss(bossSeen ? bossBar(r, () => true) : null);
+      fx.update(dt);
+      const exitAt = woken || (r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c));
       hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
       // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.
       hud.loot(r.chests.filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U))).map((c) => screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U))));

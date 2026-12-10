@@ -20,6 +20,7 @@ const CAP = 8 + ARRIVAL.birds * 3 + 2;
 /** I2a: device memory: the first punch happened, the punch glow is over for good. */
 const PUNCH_GLOW_KEY = 'pb_realm_punchglow';
 const DONE_LINE = 'Your land! The signpost by the door points the way.';
+const NO_SIGN_LINE = 'Your land!';
 
 export interface RealmArrivalHooks {
   parent: THREE.Object3D;
@@ -169,7 +170,7 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
     shot = null;
     if (birds && !birds.still) birds.lift = performance.now();
     else birds = null; // reduced motion: the cut ends the perched birds too
-    h.toast(DONE_LINE);
+    h.toast(sign ? DONE_LINE : NO_SIGN_LINE); // TESTER 10 DEC L4: the plate has no signpost: never name one that is not there
   }
 
   function setCard(arms: readonly SignArm[]): void {

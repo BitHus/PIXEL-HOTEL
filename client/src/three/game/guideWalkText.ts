@@ -4,7 +4,7 @@ import type { MoveMode } from '../core/moveMode.ts';
 /** The walking step (id 'walk') says what the active mode does; other steps keep their data text. */
 export function walkLine(stepId: string, mode: MoveMode, dataText: string): string {
   if (stepId !== 'walk') return dataText;
-  return mode === 'joystick' ? 'Drag the stick to walk' : mode === 'both' ? 'Tap or use the stick to walk' : dataText;
+  return mode === 'joystick' ? 'Drag the stick to walk' : mode === 'both' ? 'Tap the floor to walk' : dataText; // TUTORIAL 10 DEC: no stick shows until a thumb drags
 }
 /** side = where the stick is (TWO THUMBS 'Left-handed': on the right). */
 export function walkHint(stepId: string, mode: MoveMode, dataHint: string, side: 'left' | 'right' = 'left'): string {

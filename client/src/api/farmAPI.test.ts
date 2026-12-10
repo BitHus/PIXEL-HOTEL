@@ -46,11 +46,12 @@ describe('the farm through the GameAPI', () => {
     const farmRoom = await api.enterRoom(p.farmRoomId);
     expect(farmRoom.room).toMatchObject({ kind: 'farm', floorStyle: 'grass', wallStyle: 'hedge' });
     expect(await api.getFarm()).toMatchObject({ ripe: 0, growing: 0, free: 12 });
-    // Seeds from the catalog go into the hotbar.
+    // Seeds from the catalog go into the bag (bag 10 Dec: nothing jumps onto the hotbar by itself).
     expect(await api.buySeeds('turnip_seed', 5)).toEqual([{ itemId: 'turnip_seed', count: 5, rank: 'common' }]);
     expect(await api.buySeeds('potato_seed', 3)).not.toBeNull();
     const inv = await api.getInventory();
-    expect(inv.hotbar.slice(0, 2)).toEqual(['turnip_seed', 'potato_seed']);
+    expect(inv.hotbar.slice(0, 2)).toEqual([null, null]);
+    expect(inv.bag.materials).toEqual(expect.arrayContaining(['turnip_seed', 'potato_seed']));
     expect((await api.getPlayer()).wallet.gems).toBe(100 - 20 - 18);
     // Plant: the soil patch is cells (2..7, 2..3). A far cell walks the avatar closer first.
     for (const c of [2, 3, 4]) expect(await plantAt(api, c, 2, 'turnip_seed')).toMatchObject({ kind: 'planted' });

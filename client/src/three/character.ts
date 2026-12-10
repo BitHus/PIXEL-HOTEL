@@ -55,6 +55,9 @@ export class Character {
   private heldId: HeldId | null = null;
   private heldObj: THREE.Object3D | null = null;
   private now = 0;
+  /** WINGS 10 DEC: 0..1 in the air (from how fast groundY changes: a jump or a fall), eased; worn wings beat fast (pose3d wingPose). */
+  private air = 0;
+  private lastGroundY = 0;
   private readonly cur: Pose = { rot: Object.fromEntries(JOINTS.map((n) => [n, { x: 0, y: 0, z: 0 }])) as Pose['rot'], hip: { x: 0, y: 0, z: 0 } };
   readonly seed: number;
   /** Where it is, in the game's world px. */
@@ -265,8 +268,11 @@ export class Character {
     turn = Math.atan2(Math.sin(turn), Math.cos(turn));
     this.root.rotation.y += turn * Math.min(1, dt * 14);
     if (t >= this.gestUntil) this.gesture(null);
+    const vy = dt > 0 ? Math.abs(this.groundY - this.lastGroundY) / dt : 0;
+    this.lastGroundY = this.groundY;
+    this.air += ((vy > 1.2 ? 1 : 0) - this.air) * Math.min(1, dt * 8);
 
-    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: this.heldId === 'sword', gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp });
+    const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: this.heldId === 'sword', gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
     for (const n of JOINTS) {
       const a = this.cur.rot[n];
       const b = target.rot[n];

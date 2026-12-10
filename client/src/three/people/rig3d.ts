@@ -35,6 +35,14 @@ export const BONES = [
   ['mouthSad', 7, 0, 0.125, 0.258],
   ['cape', 6, 0, 0.44, -0.2],
   ['skirt', 1, 0, 0.02, 0],
+  // WINGS 10 DEC: three bones a side (root = the whole wing, 2 = the outer upper fan from the wrist, 3 = the lower fan). Added at
+  // the END so every older index stays; the blocky rest positions are builder.ts restPositions (wingRest).
+  ['wingL', 6, -0.05, 0.24, -0.3],
+  ['wingL2', 24, -0.38, 0.17, 0],
+  ['wingL3', 24, -0.06, -0.03, 0],
+  ['wingR', 6, 0.05, 0.24, -0.3],
+  ['wingR2', 27, 0.38, 0.17, 0],
+  ['wingR3', 27, 0.06, -0.03, 0],
 ] as const;
 
 export type BoneName = (typeof BONES)[number][0];
@@ -43,7 +51,7 @@ export const BONE_INDEX = Object.fromEntries(BONES.map((b, i) => [b[0], i])) as 
 export const HIP_Y = 0.5;
 
 /** EI-A1: sheen / spark / ember are the clothing rarity kinds (blocky/rarityFx.ts); the old body draws them as metal / glow. */
-/** EI-A2 r3: 'wing' = lit + softly self-lit moth wings that fold and open (blocky/rarityFx.ts addWingFold); the old body draws it matte. */
+/** EI-A2 r3: 'wing' = lit + softly self-lit moth wings (blocky/rarityFx.ts addWingGlow; their own bones move them); the old body draws it matte. */
 export type MatKind = 'matte' | 'metal' | 'glow' | 'sheen' | 'spark' | 'ember' | 'wing';
 const KINDS: MatKind[] = ['matte', 'metal', 'glow', 'sheen', 'spark', 'ember', 'wing'];
 

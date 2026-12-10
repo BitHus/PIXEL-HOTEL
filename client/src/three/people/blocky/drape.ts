@@ -1,7 +1,7 @@
 // EI-A2 r4 SOFT CLOTH AND WINGS (owner 9 Dec: the wings were 'very flat, tall and strange'; the manager: the wings read as
 // ping-pong paddles, the short cape as a tray with a gold rim). Capes were tapered BOXES (hard plates) and the wings puffed
 // polygons. Both are now curved SHEETS (shapes.ts sheet): a cape hangs from the shoulders as a cone of cloth whose folds grow
-// toward a wavy hem, with a lining on its inside; a wing is a fan of ribs from ONE root, cupped and fluted, in colour bands.
+// toward a wavy hem, with a lining on its inside. (WINGS 10 DEC: the wings left this file; they are solid blades on their own bones, wings.ts.)
 // Pure geometry (grids of points); the pieces are placed by clothes.ts and slots.ts.
 import * as THREE from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
@@ -108,39 +108,4 @@ export function addDrape(f: BlockyBuilder, bone: BoneName, o: DrapeSpec, c: Pale
 export function drapeBackZ(o: DrapeSpec, v: number): number {
   const g = drapeGrid({ ...o, rows: [v] });
   return g[Math.floor(g.length / 2)]![0]!.z;
-}
-
-// ---------- wings ----------
-export interface WingForm {
-  /** Cup: the wing curves back by cup x (x^2 + 0.3 y^2) from the root, mostly along its span, so it is never a flat board. */
-  cup: number;
-  /** Flute: every other rib is raised / sunk by this much at the margin (soft ridges, a ruffled edge). */
-  flute: number;
-  /** Lean: the part above the root curls back by lean x y^2 (a bowl: seen edge-on from the side it is a crescent, not a line). */
-  lean?: number;
-}
-/** How a wing curves at (x, y) from its root. */
-export const wingZ = (x: number, y: number, form: WingForm): number => -form.cup * (x * x + 0.3 * y * y) - (form.lean ?? 0) * Math.max(0, y) ** 2;
-
-/** A wing as a FAN of ribs from its root at (0, 0): `ribs` = the outline from the leading to the trailing edge (right wing, x
- *  out, y up), `bands` = shares along every rib where the colour changes (0 .. 1). sx -1 mirrors it (the left wing). */
-export function wingGrid(ribs: readonly Pt[], bands: readonly number[], form: WingForm, sx: number): Grid {
-  return ribs.map(([x, y], i) =>
-    bands.map((t) => new THREE.Vector3(x * t * sx, y * t, wingZ(x * t, y * t, form) + form.flute * t * (i % 2 ? 1 : -1))),
-  );
-}
-
-/** A round spot lying ON a wing at c (both faces: one disc just in front of the sheet, one just behind), n corners. */
-export function wingSpot(c: Pt, rx: number, ry: number, n: number, form: WingForm, sx: number, off: number): THREE.BufferGeometry[] {
-  return [off, -off].map((dz) => {
-    const z = (x: number, y: number): number => wingZ(x, y, form) + dz;
-    const grid: Grid = [];
-    for (let i = 0; i <= n; i++) {
-      const a = (i / n) * Math.PI * 2;
-      const x = c[0] + Math.cos(a) * rx;
-      const y = c[1] + Math.sin(a) * ry;
-      grid.push([new THREE.Vector3(c[0] * sx, c[1], z(c[0], c[1])), new THREE.Vector3(x * sx, y, z(x, y))]);
-    }
-    return sheet(grid);
-  });
 }

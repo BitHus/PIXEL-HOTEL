@@ -68,6 +68,10 @@ const PAY_CHIP_DELAY_MS = 420;
 /** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
 const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
 const SERVED_FOAM_Y = 0.95;
+/** TAVERN 10 DEC: how high over the table the toasting mugs meet (world units). */
+const TOAST_MEET_Y = 1.35;
+/** TAVERN 10 DEC: how often (s) the kitchen tells the sound what it does (a cooking stove sizzles, a working barrel bubbles). */
+const KITCHEN_SOUND_S = 1;
 
 export interface TavernLifeHooks {
   api: GameAPI;
@@ -103,9 +107,18 @@ const TALK_NEAR_PX = 256;
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
+  let kitchenSoundAt = -Infinity;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
   const tables = new LivingTables3d(h.scene);
+  // TAVERN 10 DEC TABLE LIFE (tableLife.ts): a toast lifts the table's mug into the hand; where mugs meet they clink, foam flies, and the
+  // whole room's toast round throws a few gold flecks and cheers. Looks and sound only.
+  guests.onToastHold = (id, up) => tables.lift(id, up);
+  guests.onClink = (x, y, n, round) => {
+    audio3d.toast(n, round);
+    h.particles?.burst('foam', x / U, TOAST_MEET_Y, y / U, 3 + n);
+    if (round) h.particles?.confetti(x / U, TOAST_MEET_Y + 0.3, y / U, 8 + n * 2, PERFECT_FLECKS);
+  };
   const payNotes = new PayNoteMemo();
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room, h.particles);
@@ -464,6 +477,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       case 'served':
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
+        guests.served(e.guestId); // TAVERN 10 DEC: a small cheer before the first sip
         haptic('serve'); // HF1: a soft tick as the mug lands (the pay buzz follows when the coins reach the pill)
         // CR8 (cold reader 8 Dec: 'what did I earn' was unclear, the coins come later): while the tavern is new, say when the coins come.
         {
@@ -640,6 +654,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     update(dt: number, t: number, cameraYaw: number): void {
       guests.update(dt, t, me.pos);
+      if (t - kitchenSoundAt >= KITCHEN_SOUND_S) {
+        kitchenSoundAt = t;
+        const now = Date.now();
+        const here = !h.ui.classList.contains('away-from-tavern');
+        audio3d.kitchen(here && store.view.cooks.some((c) => !cookReady(c, now)), here && store.view.brews.some((b) => !brewReady(b, now)));
+      }
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
       garland.update(cameraYaw);

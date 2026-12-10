@@ -8,7 +8,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { BOOK_REWARDS } from './book.ts';
 import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
-import { clothingCount, ownedClothing } from './wardrobe.ts';
+import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
 
 const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'pack'];
 /** EI-R2: the ONE hat that is a pack prize (the Rare Clothes pack; plan 5.7). */
@@ -59,12 +59,17 @@ describe('wearing and buying hats', () => {
     expect(lookAllowed({ ...state.look, top: '', bottoms: '' }, [])).toBe(true);
     expect(lookAllowed({ ...state.look, hat: 'nonsense' }, ['nonsense'])).toBe(false);
   });
-  it('buys a catalog hat once, for gold', () => {
+  it('buys a catalog hat as a counted copy (AU-6: a second buy is a spare)', () => {
     const rich = { ...state, player: { ...state.player, wallet: { ...state.player.wallet, gems: 100 } } };
     const bought = buyHat(rich, 'wool_cap', 1)!;
     expect(bought.player.wallet.gems).toBe(40);
     expect(clothingCount(bought.player, 'wool_cap')).toBe(1);
-    expect(buyHat(bought, 'wool_cap', 2)).toBeNull();
+    expect(buyHat(bought, 'wool_cap', 2)).toBeNull(); // 40 < 60: not enough coins
+    const second = buyHat({ ...bought, player: { ...bought.player, wallet: { ...bought.player.wallet, gems: 60 } } }, 'wool_cap', 2)!;
+    expect(second.player.wallet.gems).toBe(0);
+    expect(clothingCount(second.player, 'wool_cap')).toBe(2);
+    expect(wardrobeSpares(second.player).wool_cap).toBe(1);
+    expect(second.ledger.filter((l) => l.reason === 'catalog' && l.note === 'hat wool_cap')).toHaveLength(2);
     expect(buyHat(rich, 'feather_cap', 1)).toBeNull(); // 180 > 100 gold
     expect(buyHat(rich, 'gold_crown', 1)).toBeNull(); // not sold
   });

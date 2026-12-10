@@ -1,0 +1,10 @@
+{
+  "note": "CRYPT 10 DEC LANDMARK WAKE (look only, shared/src/dungeon/landmarkWake.ts): the line the floor's landmark says when it wakes, per landmark kind; the pick is seeded by the run seed and the floor (everyone on today's crypt hears the same). After the line the stairs arrow shows. Original lines, short (reading pace).",
+  "lines": {
+    "fountain": ["The water stirs and points the way down.", "A cold drop falls: the stairs are not far.", "The basin hums. Deeper, it says."],
+    "statue": ["The old guardian turns its stone head toward the stairs.", "The statue's eyes light up. Go on, keeper.", "Stone lips move: the way down is there."],
+    "brazier_big": ["The great fire flares and leans toward the stairs.", "The flames rise and whisper of the way down.", "Sparks drift off, all the same way."],
+    "pillar_ring": ["The old pillars ring like a bell. Follow the sound.", "Runes glow on the ring of stones.", "The circle wakes and the air pulls toward the stairs."],
+    "sarcophagus": ["The lid grinds. Someone inside points the way.", "A dry voice from the stone: deeper, deeper.", "The old knight's coffin sighs. The stairs are near."]
+  }
+}

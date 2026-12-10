@@ -157,7 +157,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   taken: 'Something is already in that spot: pick the next one.',
   avatar: 'You are standing there.',
   empty: 'None left in the bag.',
-  unknown: 'That cannot go into the realm.',
+  unknown: 'That cannot go on your land.',
   reach: 'Too far: walk closer.',
   stairs: 'Nothing fits on top of stairs.',
   support: 'A block needs a block next to it.',
@@ -165,7 +165,8 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   planted: 'Harvest the plant on it first.',
   no_soil: 'Nothing grows on that.',
   needs_soil: 'This seed needs dirt, grass or rich soil.',
-  too_many_plants: 'Your realm cannot hold more plants.',
+  too_many_plants: 'Your land cannot hold more plants.',
+  too_many_seed_trees: 'Your land cannot hold more seed trees.',
   nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
   already_spliced: 'This plant already holds two seeds.',
   ripe: 'It is ripe: punch it to harvest.',
@@ -177,7 +178,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   regrowing: 'That stump is still growing back.',
   growing: 'That tree is still growing.',
   tree_space: 'Too close to another tree.',
-  too_many_trees: 'Your realm cannot hold more planted trees.',
+  too_many_trees: 'Your land cannot hold more planted trees.',
   // WG4 water (a punch on a block that holds water in; the bucket's own refusals are realmWater3d.ts WATER_REFUSALS)
   holds_water: WATER_REFUSALS.holds_water,
 };
@@ -299,6 +300,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   const cam = createRealmCamera(new THREE.Vector3());
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
   const plants = new RealmPlants3d(scene);
+  plants.camera = cam.camera; // LAND PLATE S4: the ripe tags face it
   // FV1 GROW RING on the land: the same station-timer ring over plants near the avatar (blocks/growRing.ts).
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
@@ -651,7 +653,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const v = await api.enterRealm();
     const tavernName = h.portal?.() ? (await api.getPlayer()).innName || 'Your Tavern' : '';
     if (!v) {
-      toast('Your realm cannot be entered now.');
+      toast('Your land cannot be entered now.');
       return false;
     }
     realm = v.realm;
@@ -1540,6 +1542,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       toys: () => toys.list(),
       /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */
       rares: () => rares.stats(),
+      /** LAND PLATE S4: plants drawn, baked into the batch, merged meshes and their triangles. */
+      plants: () => plants.counts,
       /** Re-reads the saved realm into the drawn land and toys. A test that calls api.realmPlace DIRECTLY (not a tap) must call this first:
        *  only the tap path refreshes the client grid (tester 3 Dec B 4: that was why far toys were missing from toys()). */
       resync: async (): Promise<void> => {

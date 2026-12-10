@@ -98,3 +98,41 @@ describe('SAFE LOAD: readSave with broken input', () => {
     );
   });
 });
+
+describe('CLAW 10 DEC: placed pieces nothing can draw come back to the bag, uids stay unique', () => {
+  const prize = (uid: number, roomId: number | null, onItemUid: number | null = null) => ({ uid, typeId: 'claw_plush_mouse', ownerId: 1, roomId, x: 200, y: 300, facing: 'down', onItemUid, rot: 45 });
+  it('a piece in a room that does not exist goes to the bag (same uid, nothing dropped)', () => {
+    const uid = base().nextUid;
+    const r = loaded(broken((s) => s.items.push(prize(uid, 999))));
+    expect(r.dropped).toBe(0);
+    const it = r.state.items.find((i) => i.uid === uid)!;
+    expect(it).toMatchObject({ typeId: 'claw_plush_mouse', roomId: null, x: 0, y: 0, onItemUid: null });
+    expect(it.rot).toBeUndefined();
+  });
+  it('a piece on a top that is gone or in another room goes to the bag; a good rider stays', () => {
+    const s0 = base();
+    const shop = s0.player.shopRoomId;
+    const bar = s0.items.find((i) => i.roomId === shop && i.typeId === 'bar')!;
+    const uid = s0.nextUid;
+    const hotel = s0.rooms.find((rm) => rm.kind === 'hotel')!.id;
+    const r = loaded(broken((s) => s.items.push(prize(uid, shop, 99999), prize(uid + 1, hotel, bar.uid), prize(uid + 2, shop, bar.uid))));
+    expect(r.state.items.find((i) => i.uid === uid)!.roomId).toBeNull();
+    expect(r.state.items.find((i) => i.uid === uid + 1)!.roomId).toBeNull();
+    expect(r.state.items.find((i) => i.uid === uid + 2)).toMatchObject({ roomId: shop, onItemUid: bar.uid });
+  });
+  it('a uid used twice: the later copy gets a fresh uid above all others; nextUid is never at or below a used uid', () => {
+    const s0 = base();
+    const r = loaded(broken((s) => {
+      s.items.push(prize(s0.items[0]!.uid, null));
+      s.nextUid = 3;
+    }));
+    const uids = r.state.items.map((i) => i.uid);
+    expect(new Set(uids).size).toBe(uids.length);
+    expect(r.state.nextUid).toBeGreaterThan(Math.max(...uids));
+    expect(r.state.items.filter((i) => i.typeId === 'claw_plush_mouse')).toHaveLength(1);
+    expect(r.state.items.length).toBe(s0.items.length + 1);
+  });
+  it('a good save comes back unchanged', () => {
+    expect(loaded(toSaveText(base(), 1000)).state).toEqual(base());
+  });
+});

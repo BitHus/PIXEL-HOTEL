@@ -7,7 +7,7 @@
 import type { SoundZone } from '../../audio/ambienceMix.ts';
 
 export type AmbienceScene = 'tavern' | 'outdoor';
-export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum';
+export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble';
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
@@ -23,6 +23,8 @@ export interface AmbienceState {
   night: boolean;
   /** LW4: the area zone while the flag is on and the island has one; undefined / null = the plain outdoor cues. */
   zone?: SoundZone | null;
+  /** TAVERN 10 DEC: a stove is cooking (pans sizzle) / a brewing barrel is working (it bubbles). */
+  kitchen?: { cooking: boolean; brewing: boolean };
 }
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
@@ -37,6 +39,8 @@ export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
   gull: [5000, 14000],
   creak: [6000, 15000],
   hum: [9000, 20000],
+  sizzle: [1600, 4200],
+  bubble: [2200, 6000],
 };
 
 /** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
@@ -45,6 +49,8 @@ export function cuesFor(s: AmbienceState): AmbientCue[] {
     const out: AmbientCue[] = ['crackle'];
     if (s.crowd > 0) out.push('chatter');
     if (s.crowd >= 0.3) out.push('laugh');
+    if (s.kitchen?.cooking) out.push('sizzle');
+    if (s.kitchen?.brewing) out.push('bubble');
     return out;
   }
   if (s.scene === 'outdoor' && s.zone) return zoneCues(s.zone, s.night);

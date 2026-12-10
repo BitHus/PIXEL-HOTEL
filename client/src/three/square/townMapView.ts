@@ -46,7 +46,7 @@ export function townOpenScroll(view: { w: number; h: number }, stage: { w: numbe
 // the key places). `t` = where the zoom stands between the opening zoom (0) and the largest (1), on a log scale (zoom steps multiply).
 
 /** Label font px at the opening zoom and at the largest zoom (small words: stalls, exits, You; big words: your tavern, the Grand Hotel). */
-export const TOWN_FONT = { min: 11, max: 18, bigMin: 13, bigMax: 20 } as const;
+export const TOWN_FONT = { min: 12,max: 18, bigMin: 13, bigMax: 20 } as const;
 /** How much the pins and exit arrows grow at the largest zoom (1 = no growth). */
 export const TOWN_PIN_GROW = 1.35;
 /** TESTER 4 DEC DAY 2 #6: the opening view carried NO stall names (only aria labels), so a pin read as a blank dot. Now the opening

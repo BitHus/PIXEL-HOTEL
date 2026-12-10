@@ -34,6 +34,8 @@ export interface FishBar {
   show(on: boolean): void;
   /** The bobber state: phase and the fish's rank (its colour on the catch bar), and the reel while a fish is hooked. */
   set(phase: FishPhase, rank: Rank, reel?: ReelView, feedback?: { catching: boolean; draining: boolean; tension: number }): void;
+  /** FISHING 10 Dec: a small second line under the text ('' = hidden): the pond's Book tally while waiting, the kind of fight in the reel. */
+  note(text: string): void;
 }
 
 const TEXT: Record<FishPhase, string> = {
@@ -52,6 +54,8 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   stop.setAttribute('aria-label', 'Stop fishing');
   const head = el('div', 'fish-head');
   head.append(text, stop);
+  const noteEl = el('div', 'fish-note');
+  noteEl.hidden = true;
 
   // The track: the catch box and the fish.
   const track = el('div', 'fish-track');
@@ -87,7 +91,7 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
   tap.addEventListener('click', (e) => e.preventDefault());
   tap.addEventListener('contextmenu', (e) => e.preventDefault());
 
-  root.append(head, track, meter, tap);
+  root.append(head, noteEl, track, meter, tap);
   parent.appendChild(root);
 
   const keyHold = (e: KeyboardEvent, on: boolean): void => {
@@ -145,6 +149,10 @@ export function createFishBar(parent: HTMLElement, hooks: FishBarHooks): FishBar
       track.classList.toggle('catching', f.catching);
       track.classList.toggle('draining', f.draining);
       track.style.setProperty('--tension', f.tension.toFixed(2));
+    },
+    note(t) {
+      if (noteEl.textContent !== t) noteEl.textContent = t;
+      noteEl.hidden = t === '';
     },
   };
 }
