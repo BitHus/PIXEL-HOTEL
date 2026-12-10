@@ -1,3 +1,12 @@
+## OWNER 10 DEC EVENING (next session, FIRST)
+- [ ] OW-1 [HIGH] The off-screen guide arrow is suddenly very big and ugly.
+- [ ] OW-2 [HIGH] Stuck at "cook turnip": nothing explains the next step (owner thinks: tap the kitchen). Reproduce as a cold reader.
+- [ ] OW-3 [HIGH] Beer order UI to the bottom CENTRE, reachable with either thumb on a phone.
+- [ ] OW-4 [HIGH] FIRST HOUR / tutorial rework: the most important part of the game.
+- [ ] OW-5 YOUR LAND without NPCs, much more attention.
+- [ ] OW-6 PLAN FIRST: farming + fishing live in My Land (taught in the tutorial), online versions in the other worlds, retire the farm room (brief rule change + safe migration).
+- Owner: no set prices yet.
+
 ## TESTER 10 DEC B (new batch) (LIVE 96f2594c, touch emulation 412x915 + 360x780, websockets blocked; stopped early on usage)
 PROVEN OK: a save made with the build of ed677337 (9 Dec: placed + bagged claw prizes, 3 hats + one worn, wings owned, blocks, seeds, 6 filled hotbar slots) loads on live with no difference in coins, materials, wardrobe, items or hotbar; tap in the bag = hotbar; hold = item card; a claw prize and a dirt block placed by touch stay after a reload; no page errors.
 - HIGH B1 (widths under 389 px, e.g. 360): the hidden 6th hotbar slot takes bag taps. Repro: bar full (6 items), nothing picked, 360x780: open the bag, tap another item: it goes into slot 6 (display:none, punchToggle3d.css:64-70), the visible bar does not change, the picked thing is invisible, the item it replaced goes back to the bag; the card says "hotbar slot 6". Also with 5 filled slots the tap fills the hidden one. An old 6th item is not visible at 360. Fix direction: hotbarPutSlot gets the visible slot count. Shot docs/art-sheets/tester-10dec-b/360-bag-tap-claw_toy_castle.png
