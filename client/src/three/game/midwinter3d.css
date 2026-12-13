@@ -23,6 +23,17 @@
   text-align: center;
   color: #feae34;
 }
+/* MIDWINTER 13 DEC: an open task shows an empty ring (the pixel font drew its bullet as a 2 px speck on phones). */
+#ui .midwinter-panel .mw-task:not(.done):not(.mw-stall-row) .mw-mark {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px;
+  box-sizing: border-box;
+  border: 2px solid #feae34;
+  border-radius: 50%;
+  font-size: 0;
+}
 #ui .midwinter-panel .mw-text {
   flex: 1;
 }

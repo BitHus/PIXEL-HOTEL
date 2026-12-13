@@ -49,7 +49,18 @@ function bowl(p: THREE.Object3D, outer: number, inner: number, foot: number, dro
   const lipY = 0.02;
   lathe(p, [[foot, -drop], [outer, lipY]], sides, 'silver', x, y, z);
   lathe(p, [[outer, lipY], [inner, lipY]], sides, 'white', x, y, z);
-  flat(p, inner, sides, snow ? 'white' : 'navy', x, y - (snow ? 0.01 : depth), z, -Math.PI / 2);
+  flat(p, inner, sides, snow ? 'cyan' : 'navy', x, y - (snow ? 0.01 : depth), z, -Math.PI / 2);
+  // MIDWINTER 13 DEC: the ice is pale blue (a white disc made the whole fountain one snowy blob), with a snow drift at its back.
+  if (snow) flat(p, inner * 0.55, 8, 'white', x - inner * 0.22, y - 0.004, z - inner * 0.3);
+}
+
+/** MIDWINTER 13 DEC: a fringe of icicles under a frozen lip (the falls' place), long and short by turns, pale ice and snow by turns. */
+function icicles(p: THREE.Object3D, r: number, y: number, n: number, long: number, x: number, z: number): void {
+  for (let k = 0; k < n; k++) {
+    const a = ((k + 0.5) * Math.PI * 2) / n;
+    const h = k % 2 ? long * 0.6 : long;
+    cone(p, 0.05, h, k % 3 ? 'silver' : 'white', x + Math.sin(a) * r, y - h, z + Math.cos(a) * r, 4).rotation.x = Math.PI;
+  }
 }
 
 const BLOOMS: readonly PaletteName[] = ['rose', 'butter', 'white', 'orchid', 'red', 'orange'];
@@ -92,7 +103,12 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   tube(p, R.inner * s, R.inner * s, R.top - W.basinY + 0.08, 'slate', x, W.basinY - 0.08, z, 12);
   // The basin floor under the water: dark, with the pale ring where the falls land (the water mesh sparkles over it).
   flat(p, R.inner * s, 12, snow ? 'silver' : 'navy', x, W.basinY - 0.06, z);
-  if (snow) flat(p, R.inner * s - 0.05, 12, 'white', x, W.basinY - 0.01, z);
+  if (snow) {
+    flat(p, R.inner * s - 0.05, 12, 'cyan', x, W.basinY - 0.01, z);
+    // Snow drifts on the ice on the sunlit (top-left) side: one in the bowls' shadow read as a grey hole.
+    flat(p, 0.7 * s, 7, 'white', x - 1.2 * s, W.basinY - 0.005, z - 0.9 * s);
+    flat(p, 0.5 * s, 6, 'white', x - 0.9 * s, W.basinY - 0.005, z + 1.35 * s);
+  }
   // The fluted column and the BIG BOWL, then a slim stem and the small TOP BOWL. SQ 13 DEC (owner: "the water at the top"): both bowls
   // are OPEN (a stone lathe: outer wall, lip, inner wall, floor) so their water discs show; they were solid cylinders whose caps lay over
   // the water. The falls are full soft water curtains from each lip (townWater3d.ts waterCurtain).
@@ -100,15 +116,10 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   bowl(p, (W.bowlR + W.lip) * s, W.bowlR * s, 0.42, 0.33, 0.04, 12, x, W.bowlY, z, snow);
   tube(p, 0.16, 0.24, W.topY - W.bowlY - 0.12, 'steel', x, W.bowlY - 0.04, z, 6);
   bowl(p, W.topR + W.topLip, W.topR, 0.24, 0.24, 0.04, 10, x, W.topY, z, snow);
-  // Midwinter: icicles hang from both bowls' lips (open water falls in the water mesh instead).
+  // Midwinter: icicle fringes hang from both bowls' lips where the falls would be (open water falls in the water mesh instead).
   if (snow) {
-    for (let k = 0; k < 4; k++) {
-      const a = Math.PI / 4 + (k * Math.PI) / 2;
-      const rb = (W.bowlR + W.lip) * s;
-      const rt = W.topR + W.topLip;
-      cone(p, 0.05, 0.45, 'white', x + Math.sin(a) * rb, W.bowlY - 0.45, z + Math.cos(a) * rb, 4).rotation.x = Math.PI;
-      cone(p, 0.04, 0.3, 'white', x + Math.cos(a) * rt, W.topY - 0.3, z + Math.sin(a) * rt, 4).rotation.x = Math.PI;
-    }
+    icicles(p, (W.bowlR + W.lip) * s, W.bowlY + 0.02, 14, 0.5, x, z);
+    icicles(p, W.topR + W.topLip, W.topY + 0.02, 10, 0.34, x, z);
   }
   // THE STATUE on a stone drum that stands out of the top bowl's water (lighter bronze, fountainStatue3d.ts), turned to the first view.
   // The drum is wide enough for the coat's flare and the barrel, so the statue stands on stone and the water shows all round it.
