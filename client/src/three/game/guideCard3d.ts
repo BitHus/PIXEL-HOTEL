@@ -27,6 +27,8 @@ let handOf: () => 'left' | 'right' = () => 'left';
 export function setGuideHand(f: () => 'left' | 'right'): void {
   handOf = f;
 }
+/** TURN STEP (13 Dec): a touch screen names the two-finger twist, a mouse the right-drag and Z / C. */
+const touchNow = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 export interface GuideCard3dHooks {
   skipOne(): void;
   skipAll(): void;
@@ -62,6 +64,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const waitLine = el('span', 'g2-wait');
   waitLine.hidden = true;
   const head = el('span', 'g2-head');
+  // TURN STEP: a small gesture hint beside the line (two dots that twist on a phone, a turning arrow on a PC); shown only on that step.
+  const gesture = el('i', 'g2-gesture');
+  gesture.setAttribute('aria-hidden', 'true');
+  gesture.append(el('i', 'g2-gesture-a'), el('i', 'g2-gesture-b'));
+  gesture.hidden = true;
   head.append(text);
   const main = el('span', 'g2-main');
   main.append(head, waitLine, dotsRow);
@@ -79,7 +86,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const row = el('div', 'g2-row');
   row.append(hintBtn, tryBtn, skipBtn);
   more.append(row, hintLine, list);
-  card.append(btn, short, main, more);
+  card.append(btn, gesture, short, main, more);
   ui.appendChild(card);
 
   let open = false;
@@ -243,8 +250,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     }
     const bonus = openBonus(state);
     // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
-    const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text) : 'Nothing to do right now');
+    const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text, touchNow()) : 'Nothing to do right now');
     text.textContent = line;
+    gesture.hidden = !(cur?.id === 'turn' && override === null && square === null && cheerText === null);
+    gesture.classList.toggle('g2-gesture-touch', touchNow());
+    card.classList.toggle('g2-turn', !gesture.hidden);
     waitLine.hidden = wait === null;
     waitLine.textContent = wait?.line ?? '';
     waitLine.classList.toggle('ready', wait?.ready === true);
@@ -254,6 +264,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
     const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
     short.textContent = override !== null && !square && overrideShort !== null ? overrideShort : !square && tavernStep && awayFromTavern() ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
+    // TURN STEP: the folded pill names the device's gesture too (the 8-word line shows only in the open card).
+    if (!gesture.hidden) short.textContent = touchNow() ? 'Twist to turn' : 'Right-drag to turn';
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('g2-ready', !dot.hidden);
@@ -268,7 +280,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     tryBtn.hidden = !['pour', 'brew', 'cook'].every((id) => state.done.includes(id) || state.skipped.includes(id));
     skipBtn.title = 'Tap: skip this step. Hold: skip all the first steps.';
     // TESTER 3 DEC 2: a blank hint (missing or only spaces) never shows: no Hint button, no empty hint box.
-    const hintText = (square ? square.hint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf()) : '')?.trim() ?? '';
+    const hintText = (square ? square.hint : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.hint : cur ? walkHint(cur.id, moveModeOf(), guideV2Hint(cur.id), handOf(), touchNow()) : '')?.trim() ?? '';
     hintLine.hidden = !(open && hintOn && hintText !== '');
     hintLine.textContent = hintText;
     hintBtn.hidden = hintText === '';
@@ -284,7 +296,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         // S-9: only the step on the card is 'now' (gold); another doable step is 'ready', the rest 'later'.
         const b = el('button', `g2-step${isCur && n.canDoNow ? ' now' : ''}${n.canDoNow && !isCur ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
-        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text)), el('span', 'g2-step-s', isCur && n.canDoNow ? 'now' : n.canDoNow ? 'ready' : 'later'));
+        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text, touchNow())), el('span', 'g2-step-s', isCur && n.canDoNow ? 'now' : n.canDoNow ? 'ready' : 'later'));
         b.addEventListener('click', () => {
           h.pick(n.canDoNow ? n.step.id : null);
           if (n.canDoNow) {

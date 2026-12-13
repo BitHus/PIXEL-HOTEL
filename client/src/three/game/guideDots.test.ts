@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, GUIDE_V2_STEPS } from '@pixel-hotel/shared';
 import { GUIDE_DOTS_PER_CHAPTER, guideDots, guideShort } from './guideDots.ts';
 
-const shown = GUIDE_V2_STEPS.filter((s) => s.available !== false);
+const shown = GUIDE_V2_STEPS.filter((s) => s.available !== false && s.movedTo === undefined); // the steps the card shows (cut steps moved to New cards)
 
 describe('guideDots (LF6: dots, never a percent)', () => {
   it('a new guide: the first chapter, step 1 is now', () => {

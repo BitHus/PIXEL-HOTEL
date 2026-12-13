@@ -4,9 +4,9 @@
 //   Menu: every drink and dish the player owns or has set, each with an On/Off switch, a price stepper (- / +) and the stock;
 //         out of stock = off the menu. The price hint (one of the four faces and a short line) sits under the price; the last
 //         prices guests paid show beside it. An empty menu says how to fill it (brew, cook).
-// The rules (step, switch, hint) are in shared/src/menuEdit.ts; this file only draws them.
+// The rules (the switch) are in shared/src/menuEdit.ts; this file only draws them. NO PRICE SETTING (owner 13 Dec): the price shows as plain information.
 
-import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, priceHint, priceCeiling, getMaterialType, riddleOpen, type Guest, type MenuRowView, type MaterialId, type Tap } from '@pixel-hotel/shared';
+import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, getMaterialType, riddleOpen, type Guest, type MenuRowView, type MaterialId, type Tap } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { attachItemTip, tipItem } from './itemTip.ts';
 import { materialIconUrl } from './itemIcon.ts';
@@ -23,8 +23,6 @@ export interface MenuHooks {
   serve(guestId: number): void;
   /** Switch a drink or dish on or off. */
   toggle(id: MaterialId, on: boolean): void;
-  /** One tap of - (dir -1) or + (dir 1) on a price. */
-  step(id: MaterialId, dir: 1 | -1): void;
   /** Open the Taps panel (step T1: drinks are served from the taps). */
   openTaps(): void;
 }
@@ -89,18 +87,13 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
 
   const menuRow = (r: MenuRowView): HTMLElement[] => {
     const row = el('div', `catalog-row menu-row${r.on && r.stock > 0 ? '' : ' off'}`);
-    const hint = priceHint(r.price, r.baseValue);
     const info = el('div', 'catalog-info');
     const price = el('div', 'menu-price');
-    const minus = textButton('-', () => hooks.step(r.id, -1), 'cook-step');
-    const plus = textButton('+', () => hooks.step(r.id, 1), 'cook-step');
-    minus.disabled = r.price <= 1;
-    plus.disabled = r.price >= priceCeiling(r.baseValue);
     const num = el('span', 'menu-price-num');
     num.append(pixelIcon('gem-small'), el('b', '', String(r.price)));
     num.title = `${r.price} ${moneyWords()}`;
-    price.append(minus, num, plus);
-    // DECLUTTER: a row is icon, name (+ the stock as a number), price stepper, switch. The explanation, mood face, stock gauge and
+    price.append(num);
+    // DECLUTTER: a row is icon, name (+ the stock as a number), its price (information only), switch. The explanation, mood face, stock gauge and
     // the last prices show only for the FOCUSED row (tap the row; a second tap folds it).
     info.append(rankName('div', 'catalog-name', `${getMaterialType(r.id).name} ×${r.stock}`, r.id));
     const sw = textButton(r.on ? 'On' : 'Off', () => hooks.toggle(r.id, !r.on), `menu-switch${r.on ? ' on' : ''}`);
@@ -117,14 +110,11 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
       draw();
     });
     if (focus !== r.id) return [row];
-    const hintLine = el('div', 'catalog-sub menu-hint');
-    hintLine.append(pixelIcon(hint.face), el('span', '', ` ${hint.text}`));
     const last = r.history.slice(-MENU_HISTORY_LENGTH);
     const detail = el('div', 'menu-detail');
     detail.append(
       ...(isDrinkId(r.id) ? [mugGauge(Math.min(r.stock, TAP_CAP))] : []),
       el('div', 'catalog-sub', r.stock === 0 ? (isDrinkId(r.id) ? 'Not on a tap: load it to serve it.' : 'Out of stock: it is off the menu until you have more.') : `Worth ${r.baseValue} ${moneyWords()}.${isDrinkId(r.id) ? ` ${r.stock} on tap.` : ''}`),
-      hintLine,
       el('div', 'catalog-sub', last.length > 0 ? `Guests paid: ${last.join(', ')}` : 'Nobody paid for it yet.'),
     );
     return [row, detail];

@@ -42,7 +42,7 @@ const BACK_HAIR = new Set(['long', 'ponytail', 'top_knot', 'braids']);
 /** Pieces that are worn on the back: seen from behind over the shoulder. */
 const BACK_PIECES = new Set(['cloak']);
 /** WINGS 10 DEC: back pieces far wider than the doll get the wide crop; WING_VIEW = its view size (world units). */
-const WIDE_BACK = new Set(['moth_wings']);
+const WIDE_BACK = new Set(['moth_wings', 'greenleaf_wings', 'dusk_wings']);
 const WING_VIEW = 2.15;
 
 export function pieceView(slot: string, id: string): PieceView {

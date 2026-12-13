@@ -156,6 +156,7 @@ export interface Mess {
 
 export interface MenuEntry {
   on: boolean;
+  /** NO PRICE SETTING (owner 13 Dec): always the default (the thing's baseValue). A save may still hold an old custom price: it is ignored. */
   price: number;
 }
 
@@ -304,14 +305,17 @@ export function defaultMenuEntry(id: MaterialId): MenuEntry {
   return { on: materialGroup(id) === 'drink', price: getMaterialType(id).baseValue };
 }
 
+/** The player's on / off choice; the price is ALWAYS the default (owner 13 Dec: no price setting; an old saved price is ignored). */
 export function menuEntry(tavern: TavernState, id: MaterialId): MenuEntry {
-  return tavern.menu[id] ?? defaultMenuEntry(id);
+  const d = defaultMenuEntry(id);
+  const saved = tavern.menu[id];
+  return saved && typeof saved.on === 'boolean' ? { on: saved.on, price: d.price } : d;
 }
 
-/** Puts a drink or dish on or off the menu and / or sets its price. Null if it is not servable or the price is not valid. */
-export function setMenu(state: GameState, id: string, change: Partial<MenuEntry>): GameState | null {
+/** Puts a drink or dish on or off the menu (the only menu choice; prices are fixed, owner 13 Dec). Null if it is not servable. */
+export function setMenu(state: GameState, id: string, change: { on?: boolean }): GameState | null {
   if (!isServable(id)) return null;
-  const entry = { ...menuEntry(state.tavern, id), ...change };
+  const entry = { ...menuEntry(state.tavern, id), ...(change.on === undefined ? {} : { on: change.on }) };
   if (!validPrice(entry.price) || typeof entry.on !== 'boolean') return null;
   return withTavern(state, { menu: { ...state.tavern.menu, [id]: { on: entry.on, price: entry.price } } });
 }

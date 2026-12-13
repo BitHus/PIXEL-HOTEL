@@ -357,18 +357,27 @@ describe('owner 4 Dec: real water', () => {
     const canal = townWaterBuffer(null);
     const all = townWaterBuffer({ x: 24, z: 19 });
     const kinds = all.water.filter((_v, i) => i % 2 === 1);
-    // Streams and jets (kind 1): 4 corners a fall, 2 x 5 points a jet (4 segments).
-    expect(kinds.filter((v) => v === 1).length).toBe(F.falls * 2 * 4 + F.jets * 10);
-    expect(kinds.filter((v) => v === 2).length).toBe(24);
+    // Curtains and jets (kind 1): SQ 13 DEC two full curtains (segs x (rows + 1) points, topSegs x rows), 2 x 5 points a jet (4 segments).
+    expect(kinds.filter((v) => v === 1).length).toBe(F.segs * (F.rows + 1) + F.topSegs * F.rows + F.jets * 10);
+    expect(kinds.filter((v) => v === 2).length).toBe(24 + 20);
     expect(kinds.filter((v) => v === 3).length).toBe(F.coins * 4);
-    // Triangles: discs 12 + 10 + 8, falls 2 each, jets 8 each, the sparkle ring 24, coins 2 each (about 120: the water mesh stays tiny).
-    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(12 + 10 + 8 + F.falls * 2 * 2 + F.jets * 8 + 24 + F.coins * 2);
+    // Triangles: discs 12 + 12 + 10, curtains 2 a quad, jets 8 each, two sparkle rings, coins 2 each (the mesh stays tiny).
+    const tris = 12 + 12 + 10 + 2 * (F.segs * F.rows + F.topSegs * (F.rows - 1)) + F.jets * 8 + 24 + 20 + F.coins * 2;
+    expect(all.idx.length / 3 - canal.idx.length / 3).toBe(tris);
+    expect(tris).toBeLessThan(260);
     expect(F.bowlY).toBeGreaterThan(F.basinY + 0.5);
     expect(F.topY).toBeGreaterThan(F.bowlY + 0.5);
-    // The jets start inside the basin and land short of the big bowl's falls; the top bowl sits inside the big one.
+    // The jets start inside the basin and land outside the big curtain's foot; the top bowl (and its curtain's foot) sits inside the big
+    // bowl's water, and the statue's drum leaves an open water ring in the top bowl.
     expect(F.jetFrom).toBeLessThan(F.basinR);
-    expect(F.jetTo).toBeGreaterThan(F.bowlR);
-    expect(F.topR).toBeLessThan(F.bowlR);
+    expect(F.jetTo).toBeGreaterThan(F.bowlR + F.lip + F.curtainGap + F.flare);
+    expect(F.topR + F.topLip + F.curtainGap + F.topFlare).toBeLessThan(F.bowlR);
+    expect(F.topR - F.drumR).toBeGreaterThan(0.25);
+    // A curtain's points carry 1 + the drop share (the town material softens it toward the foot); plain surfaces stay under 1 at the lip.
+    const shares = all.water.filter((_v, i) => i % 2 === 0 && all.water[i + 1] === 1 && all.water[i]! >= 1);
+    expect(shares.length).toBe(F.segs * (F.rows + 1) + F.topSegs * F.rows);
+    expect(Math.min(...shares)).toBe(1);
+    expect(Math.max(...shares)).toBe(2);
     // Every fountain point stays inside the fountain's 6 x 6 footprint (3 cells from its middle) and above the ground.
     for (let i = canal.pos.length; i < all.pos.length; i += 3) {
       expect(Math.hypot(all.pos[i]! - 24, all.pos[i + 2]! - 19)).toBeLessThan(2.95);

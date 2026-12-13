@@ -947,7 +947,10 @@ body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
 #ui.inv3d-on .service-tags,
 #ui.inv3d-on .regular-tags,
 body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .service-tags,
-body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags {
+body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
+/* T13-1: outside the tavern rooms (own room, Grand Hotel, square, park) no tavern name tag shows. */
+#ui.away-from-tavern .regular-tags,
+#ui.away-from-tavern .visitor-tags {
   visibility: hidden;
 }
 

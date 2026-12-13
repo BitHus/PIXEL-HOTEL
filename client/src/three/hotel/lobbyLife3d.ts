@@ -10,6 +10,7 @@ import { YAW } from '../core/facing.ts';
 import { reducedMotion, U } from '../kit.ts';
 import { ramp4, type HeldId } from '../people/look3d.ts';
 import { mergeDollShadows } from '../square/dollShadows3d.ts';
+import { cullDolls } from '../square/squareQuadrants.ts';
 import { createTownBubbles } from '../square/townBubbles3d.ts';
 
 /** How close (px) you must come before a standing staff member turns to you. */
@@ -87,6 +88,8 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
     // Contact shadows only (a doll in the shadow-map pass costs about 1.4k triangles: the lobby's budget, NOTES GRAND HOTEL 7 DEC).
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
+    // HOTEL 13 DEC: a figure out of view is not drawn (skinned dolls are never frustum-culled by default; the square's TM3 padded bounds).
+    cullDolls(c.root);
     const hit = new THREE.Mesh(hitGeo, hitMat);
     hit.userData.figure = def.id;
     hits.add(hit);

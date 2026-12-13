@@ -5,10 +5,9 @@ import { menuRemark, menuTalkCases, menuTalkRng, type MenuTalkMoment } from './m
 import { NPC_LINES } from './npcTalk.ts';
 import { seededRng } from './rng.ts';
 import { refillTaps, runTavern, serveAll, tidy, withAle } from './tavernTest.ts';
-import { setMenu } from './tavern.ts';
 import type { MaterialId } from './types.ts';
 
-const MOMENTS: MenuTalkMoment[] = ['menu_varied', 'menu_thin', 'menu_dear', 'menu_cheap'];
+const MOMENTS: MenuTalkMoment[] = ['menu_varied', 'menu_thin']; // owner 13 Dec: no price setting, so no dear / cheap remarks
 const offer = (id: string, price = 10, baseValue = 10) => ({ id: id as MaterialId, price, baseValue });
 
 describe('menu talks back (FG1)', () => {
@@ -28,15 +27,14 @@ describe('menu talks back (FG1)', () => {
     expect(menuTalkCases([offer('a'), offer('b'), offer('c'), offer('d')])).toEqual(['menu_varied']);
   });
 
-  it('knows a price far from normal', () => {
-    expect(menuTalkCases([offer('a', 13), offer('b', 10)])).toEqual(['menu_dear']);
-    expect(menuTalkCases([offer('a', 12), offer('b', 8)])).toEqual([]);
-    expect(menuTalkCases([offer('a', 7), offer('b', 10)])).toEqual(['menu_cheap']);
-    expect(menuTalkCases([offer('a', 20), offer('b', 5)])).toEqual(['menu_dear', 'menu_cheap']);
+  it('NO PRICE SETTING (owner 13 Dec): a price never makes a remark, and the dear / cheap lines are gone', () => {
+    expect(menuTalkCases([offer('a', 20), offer('b', 5)])).toEqual([]);
+    expect(Object.keys(NPC_LINES)).not.toContain('menu_dear');
+    expect(Object.keys(NPC_LINES)).not.toContain('menu_cheap');
   });
 
   it('is rare, only says true things and never repeats a line at once', () => {
-    const offers = [offer('a', 20), offer('b', 5)];
+    const offers = [offer('root_ale')];
     let lastLines = {};
     let said = 0;
     const heard = new Set<string>();
@@ -51,7 +49,7 @@ describe('menu talks back (FG1)', () => {
       expect(r.lastLines[r.moment]).not.toBe(before[r.moment]);
       lastLines = r.lastLines;
     }
-    expect([...heard].sort()).toEqual(['menu_cheap', 'menu_dear']);
+    expect([...heard].sort()).toEqual(['menu_thin']);
     expect(said / 4000).toBeGreaterThan(TALK_CHANCE.menu * 0.8);
     expect(said / 4000).toBeLessThan(TALK_CHANCE.menu * 1.2);
   });
@@ -70,9 +68,8 @@ describe('menu talks back (FG1)', () => {
     expect(n / 2000).toBeLessThan(TALK_CHANCE.menu * 1.25);
   });
 
-  it('is heard in a running tavern with a one-drink menu and a dear price, now and then', () => {
-    let s = refillTaps(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 300 } }, 0)!, 0);
-    s = setMenu(s, 'root_ale', { price: 8 })!;
+  it('is heard in a running tavern with a one-drink menu, now and then', () => {
+    const s = refillTaps(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 300 } }, 0)!, 0);
     const lines = new Set<string>(MOMENTS.flatMap((m) => NPC_LINES[m]));
     let heard = 0;
     let arrivals = 0;

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CASTLE_SQUARE_ENABLED } from './config.ts';
-import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Step, tickGuideV2 } from './guideV2.ts';
+import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Step, skipTurnStep, tickGuideV2 } from './guideV2.ts';
 import { isShown } from './guideV2.ts';
 import { BUILD_CELL } from './config.ts';
 import { onSquareTavernDoor } from './square.ts';
@@ -57,7 +57,8 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('F7: a fresh save after the first walk, standing on the square, is led to the tavern door (no "Hold to pour")', () => {
-    const afterWalk = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
+    // TURN STEP (13 Dec): on the square (away from the tavern) the turn step gives way at once (turnStepLapses away).
+    const afterWalk = skipTurnStep(tickGuideV2(GUIDE_V2_NEW, 'walk').state);
     const step = guideV2Current(afterWalk);
     expect(step?.id).toBe('pour'); // the thirsty traveller step: its own line says "Hold to pour", useless on the square
     const g = squareGuide(step, true, false);
@@ -115,7 +116,7 @@ describe('START IN THE TOWN (square start)', () => {
       expect(squareGuide(st, true, true), id).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
     }
     expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([]); // GUIDE CUT: the land chapter is the land's New card
-    for (const id of ['walk', 'pour', 'brew', 'cook', 'prices', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);
+    for (const id of ['walk', 'pour', 'brew', 'cook', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);
   });
 
   it('W8 travelGuide: on the square it is squareGuide, for every step', () => {
@@ -151,10 +152,10 @@ describe('START IN THE TOWN (square start)', () => {
     expect(LAND_DOOR_LINE.hint.length).toBeGreaterThan(0);
   });
 
-  it('GUIDE CUT: after the tavern loop a player in the tavern goes on to prices (no land trip in the guide)', () => {
-    const s = ['walk', 'guest_served', 'brew_started', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+  it('GUIDE CUT: after the tavern loop a player in the tavern goes on to the wall piece (no land trip, no price step: owner 13 Dec)', () => {
+    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
-    expect(step?.id).toBe('prices');
+    expect(step?.id).toBe('decorate');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
   });
 

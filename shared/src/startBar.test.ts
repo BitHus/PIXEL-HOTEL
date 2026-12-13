@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { BAR_START_FIRST_GUEST_MS, BAR_START_PIECES, FIRST_EVENING_GUESTS, GUIDE_V2_TEXT_MAX_WORDS, SAVE_VERSION } from './config.ts';
 import { behindAllReachable, behindPoint, getFurnitureType, roomBlockers } from './furniture.ts';
-import { guideV2Current, guideV2Phase, openBonus } from './index.ts';
+import { guideV2Current, guideV2Phase, openBonus, skipTurnStep } from './index.ts';
 import { DEFAULT_NEW_PLAYER, configForChoice, createNewPlayer } from './newPlayer.ts';
 import { floorStyleAt, roomAnnex } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
@@ -96,7 +96,9 @@ describe('START BEHIND YOUR BAR: the guide and the first evening', () => {
   it('the guide starts at the tap with the thirsty traveller', () => {
     const g = barStartGuide();
     expect(guideV2Phase(g)).toBe('free');
-    expect(guideV2Current(g)?.id).toBe('pour');
+    // TURN STEP (13 Dec): the turn step comes first; it gives way by itself once the first guest waits (turnStepLapses).
+    expect(guideV2Current(g)?.id).toBe('turn');
+    expect(guideV2Current(skipTurnStep(g))?.id).toBe('pour');
     expect(openBonus(g)?.stepId).toBe('pour');
   });
 

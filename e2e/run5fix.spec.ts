@@ -42,7 +42,7 @@ test('run5 fixes', async ({ page }) => {
   if (phone && text === 'Tap the register') {
     expect(text).toBe('Tap the register');
     await card.click(); await page.waitForTimeout(300);
-    expect(await card.locator('.first-ten-text').textContent()).toContain('serve, set prices, sell');
+    expect(await card.locator('.first-ten-text').textContent()).toContain('serve and choose what is on it');
   }
   // 2. Touch sizes.
   const skip = await card.locator('.first-ten-skip').boundingBox();

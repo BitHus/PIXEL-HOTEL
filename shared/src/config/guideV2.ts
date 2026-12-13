@@ -13,6 +13,12 @@ export const GUIDE_V2_SKIP_HOLD_MS = 700;
 /** FIXLIST tester 3 Dec evening #4: the hold-open (I2d) shows the card unfolded this long per new step, then it folds itself
  *  (also at once when the player acts in the world); the next step unfolds it again until the first pour (client reads it). */
 export const GUIDE_V2_AUTO_FOLD_MS = 5000;
+/** TURN STEP (owner 13 Dec: "you can tap to walk, but also turn with the screen"): the guide step right after the walk. */
+export const GUIDE_TURN_STEP = 'turn';
+/** The view must turn this far in all (radians, about 30 degrees) to tick the turn step. */
+export const GUIDE_TURN_RAD = Math.PI / 6;
+/** The turn step never blocks: it gives way (skipped, no gift) after this long on the card, or at once when a guest waits. */
+export const GUIDE_TURN_LAPSE_MS = 20_000;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
 /** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide

@@ -90,7 +90,7 @@ describe('TP1 trophies: data', () => {
       carpenter: 64, // MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
       market: 76, // MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
-      splice_recipes: 69, // MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
+      splice_recipes: 70, // MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
       hats: 14, // EI-R2: + the pointed hat
       wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff

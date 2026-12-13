@@ -30,6 +30,7 @@ export function guideDots(s: GuideV2State, curId: string | null): GuideDots {
 /** The folded pill's 2 to 3 words per step (the card line is up to 8 words). */
 const SHORT: Readonly<Record<string, string>> = {
   walk: 'Walk around',
+  turn: 'Turn the view',
   land_walk: 'Go outside',
   punch: 'Punch a block',
   pickup_place: 'Pick it up',
@@ -47,7 +48,6 @@ const SHORT: Readonly<Record<string, string>> = {
   pour: 'Pour ale',
   brew: 'Brew ale',
   cook: 'Cook a dish',
-  prices: 'Set prices',
   fishing: 'Catch a fish',
   home: 'Build a home',
   spend_gems: 'Buy a piece',

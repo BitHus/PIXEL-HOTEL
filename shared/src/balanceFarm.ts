@@ -24,7 +24,6 @@ import { harvestPlant } from './farm.ts';
 import { boostPlant, companionsOf } from './farmCompanions.ts';
 import { houseBonus } from './houseBonus.ts';
 import { CROP_TYPES, DRINK_TYPES, FOOD_TYPES } from './materials.ts';
-import { priceCeiling } from './menuEdit.ts';
 import type { Plant } from './room.ts';
 import { isFoodSeed, seedGrowMs, seedRank } from './seeds.ts';
 import type { SeedId } from './types.ts';
@@ -103,9 +102,9 @@ export function waterGemsCeiling(seed: SeedId, cap: number, harvestGems: boolean
 
 // ---------- FV8 qualityValue ----------
 
-/** Every menu price the stepper can reach at its top (drinks and dishes at priceCeiling). */
+/** Every menu price there is (owner 13 Dec, no price setting: each drink and dish sells at its baseValue). */
 export function menuTopPrices(): number[] {
-  return [...DRINK_TYPES, ...FOOD_TYPES].map((t) => priceCeiling(t.baseValue));
+  return [...DRINK_TYPES, ...FOOD_TYPES].map((t) => t.baseValue);
 }
 
 /**

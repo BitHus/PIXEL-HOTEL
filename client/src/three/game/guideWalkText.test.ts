@@ -14,4 +14,15 @@ describe('guide walk text', () => {
     expect(walkHint('walk', 'both', 'h', 'right')).toContain('on the right');
     expect(walkHint('walk', 'joystick', 'h', 'right')).toContain('right side');
   });
+  it('TURN STEP: the line names the control of the device, at most 8 words', () => {
+    const phone = walkLine('turn', 'both', 'Turn the view to look around', true);
+    const pc = walkLine('turn', 'both', 'Turn the view to look around', false);
+    expect(phone).toContain('two fingers');
+    expect(pc).toContain('Right-drag');
+    expect(pc).toContain('Z / C');
+    for (const l of [phone, pc]) expect(l.split(/\s+/).length).toBeLessThanOrEqual(8);
+    expect(walkHint('turn', 'tap', 'h', 'left', true)).toContain('twist');
+    expect(walkHint('turn', 'tap', 'h', 'left', false)).toContain('right mouse button');
+    expect(walkLine('walk', 'both', 'x', true)).toBe('Tap the floor to walk');
+  });
 });

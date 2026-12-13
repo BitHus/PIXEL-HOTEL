@@ -16,6 +16,8 @@ export interface PeekState {
   since: number | null;
   /** This key has had its peek: no more nudges until the key changes. */
   done: boolean;
+  /** CAM 13 DEC: this key already had its ONE second peek (after a walk carried its target fully off screen). Absent = not yet. */
+  again?: boolean;
 }
 
 export const PEEK_IDLE: PeekState = { key: null, since: null, done: false };
@@ -24,13 +26,21 @@ export const PEEK_IDLE: PeekState = { key: null, since: null, done: false };
  * One frame: `key` = the explicit guide target's key (null = nothing may peek), `busy` = the avatar walks, a finger or button is down or a
  * run is on. Returns the next state and whether this frame may nudge the view.
  */
-export function peekStep(s: PeekState, key: string | null, now: number, busy: boolean): { state: PeekState; allow: boolean } {
+export function peekStep(s: PeekState, key: string | null, now: number, busy: boolean, needed = true, offScreen = false): { state: PeekState; allow: boolean } {
   if (key === null) return { state: s.key === null ? s : PEEK_IDLE, allow: false };
-  const cur = key === s.key ? s : { key, since: null, done: false };
+  const base: PeekState = key === s.key ? s : { key, since: null, done: false };
+  // CAM 13 DEC (412 trace h17): the cook step peeked while the avatar stood by the barrel, then the serve walk carried it to the table
+  // and the stove sat off the right edge for good. A key whose target is FULLY off screen while the avatar stands gets ONE more peek
+  // (never a third: the 4 Dec lock, where the view was pulled back after every walk, cannot come back).
+  const cur: PeekState = base.done && !base.again && offScreen && !busy && needed ? { key, since: null, done: false, again: true } : base;
   if (cur.done) return { state: cur, allow: false };
   if (busy) return { state: cur.since === null ? cur : { ...cur, done: true }, allow: false };
+  // CAM 13 DEC: a target already in view does not use up its one peek (the stove beside the barrel was "peeked" with no move, then the
+  // serve walk carried the avatar away and the stove stayed off screen for the rest of the cook step). The window starts at the first
+  // still frame that NEEDS a move.
+  if (!needed && cur.since === null) return { state: cur, allow: false };
   const since = cur.since ?? now;
-  if (now - since > PEEK_WINDOW_MS) return { state: { key, since, done: true }, allow: false };
+  if (now - since > PEEK_WINDOW_MS) return { state: { ...cur, since, done: true }, allow: false };
   return { state: cur.since === since ? cur : { ...cur, since }, allow: true };
 }
 
@@ -75,6 +85,18 @@ export interface PeekSafeInput {
   arrow: number;
   /** Side margin. */
   side: number;
+}
+
+/**
+ * CAM 13 DEC (the stove off the right edge at 412 during the cook step): the right HUD column's left edge counts only its VISIBLE
+ * buttons. While the guide runs, HUD REVEAL hides Catalog / Build / Worlds with visibility: hidden, but the column box kept its 60 px
+ * width, so the safe rect still lost 60 + PEEK_HUD_GAP px on the right and a stove that could share the view with the avatar (after a
+ * small zoom-out) never peeked. null = no visible button (no column on screen).
+ */
+export function hudColumnLeft(buttons: readonly { left: number; width: number; height: number; visible: boolean }[]): number | null {
+  let left: number | null = null;
+  for (const b of buttons) if (b.visible && b.width > 0 && b.height > 0) left = left === null ? b.left : Math.min(left, b.left);
+  return left;
 }
 
 /** The rect a peeked target must end inside (never narrower or lower than 40 px, so a tiny screen still has a spot). */

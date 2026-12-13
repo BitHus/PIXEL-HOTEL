@@ -19,6 +19,11 @@ export const MINER_LODGE_PIECES: readonly string[] = [
 export const MI4_FLOORS: readonly string[] = ['basket_oak', 'checker_tiles', 'rush_matting', 'slate_flags', 'blue_glaze_tiles', 'garden_pavers'];
 export const MI4_WALLS: readonly string[] = ['plank_batten', 'fieldstone', 'green_wainscot', 'ivy_brick', 'copper_panels', 'night_sky_plaster'];
 
+/** MI-6 ON YOUR BACK: the 8 back pieces (clothing.json; deeds in hats.ts, the wings' special splice in splice.json). */
+export const MI6_BACK_PIECES: readonly string[] = [
+  'seed_basket', 'quiver', 'fish_basket', 'ore_hod', 'buckler', 'pilgrim_cape', 'greenleaf_wings', 'dusk_wings',
+];
+
 /** MI-2: the 10 fish dishes. */
 export const FISH_KITCHEN_DISHES: readonly string[] = [
   'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot',

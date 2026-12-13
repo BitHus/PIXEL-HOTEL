@@ -7,6 +7,8 @@ import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { flames } from '../kit.ts';
+import { ISO_PITCH } from '../core/isoCamera.ts';
+import { hasLean, hiddenIn, keepTriangles, leanLook, leanShadow, type Solid, solidOf } from '../models/leanTwin.ts';
 
 export interface MergeOptions {
   /** Lite merge: one-segment rounding + a coarse shadow proxy (see the header). */
@@ -19,11 +21,33 @@ export interface MergeOptions {
    * (the palette batches: the bulk of the triangles), so small materials cost no extra draw calls. Same picture; the shadow proxy stays one mesh.
    */
   chunk?: number;
+  /**
+   * HOTEL 13 DEC LEAN (implies lite; the Grand Hotel's public rooms): the same picture with fewer triangles: baked models drop the
+   * triangles hidden inside their own solid parts and cast through part-by-part shadow stand-ins (models/leanTwin.ts), and every
+   * front-side face that points down more steeply than the fixed camera tilt can ever see (DOWN_CULL_NY) goes.
+   */
+  lean?: boolean;
 }
+
+/** HOTEL 13 DEC kill switch: false = a lean merge is a plain lite merge again (the before / after shots were made with it). */
+export const LEAN_ENABLED = true;
+
+/** A front face whose normal points down more than this (y of the unit normal) is never seen: the camera looks down at ISO_PITCH from any yaw. */
+export const DOWN_CULL_NY = -Math.cos(ISO_PITCH) - 0.03;
 
 /** HOTEL 10 DEC: the tile size of a chunked room batch (units). */
 // OFF (0): measured 10 Dec, the extra draw calls broke the tavern budget test and the lobby triangles did not drop enough; kept for a later try.
 export const ROOM_CHUNK = 0;
+/**
+ * HOTEL 13 DEC: the direction TO the rooms' sun (core/stage.ts SUN_OFFSET { x: -14, y: 24 - centre.y, z: 10 }, the stage's centre.y = 0.6 (main.ts); it moves with
+ * its target, never turns). A lean shadow stand-in keeps only its faces turned away from it (hotel/lobbyBudget.test.ts reads stage.ts).
+ */
+export const LEAN_SUN = new THREE.Vector3(-14, 24 - 0.6, 10).normalize();
+/**
+ * HOTEL 13 DEC: the tile size (units) of a LEAN batch (the Grand Hotel), whatever ROOM_CHUNK says. Measured (hotel/lobbyBudget.test.ts,
+ * worst phone window): 0 = 97k triangles / 95 calls, 4 = 86k / 114, 6 = 89k / 102 (a 3 x 3 grid over the lobby), 8 = 91k / 107.
+ */
+export const LEAN_CHUNK = 6;
 /** A merged batch smaller than this many triangles stays one mesh even when chunked. */
 export const CHUNK_MIN_TRIS = 4000;
 
@@ -173,9 +197,32 @@ function placed(src: THREE.BufferGeometry, matrix: THREE.Matrix4, keepUv: boolea
  * shadow proxies are added to `into` too, marked userData.shadowProxy, but not returned).
  */
 export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, opts: MergeOptions = {}): THREE.Mesh[] {
-  const lite = opts.lite === true;
+  const lean = opts.lean === true && LEAN_ENABLED;
+  const lite = opts.lite === true || lean;
+  // A lean room is split into tiles the camera's frustum can drop (a phone sees about a third of the lobby).
+  const chunk = opts.chunk || (lean ? LEAN_CHUNK : 0);
   into.updateMatrixWorld(true);
   const inv = into.matrixWorld.clone().invert();
+  const normals = new THREE.Matrix3().getNormalMatrix(into.matrixWorld);
+  const [ab, ac, nrm] = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
+  // Lean: the loose solid parts of the batch (not baked models: those hide their own insides) hide what lies inside them.
+  const solids = lean ? looseSolids(meshes, inv) : [];
+  const awayFromSun = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): boolean => {
+    nrm.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).applyMatrix3(normals);
+    const len = nrm.length();
+    return len < 1e-12 || nrm.dot(LEAN_SUN) / len <= 1e-3;
+  };
+  /** The mesh being placed has a front-side material (only then is a down-facing face never seen). */
+  let front = false;
+  // Never seen at the fixed tilt (a down-facing front face, world space), or inside another solid of the batch.
+  const seen = (a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): boolean => {
+    nrm.crossVectors(ab.subVectors(b, a), ac.subVectors(c, a)).applyMatrix3(normals);
+    const len = nrm.length();
+    if (front && len >= 1e-12 && nrm.y / len < DOWN_CULL_NY) return false;
+    if (solids.length === 0) return true;
+    const near = solids.filter((x) => x.at.distanceToSquared(a) < x.r2 || x.at.distanceToSquared(b) < x.r2 || x.at.distanceToSquared(c) < x.r2).map((x) => x.solid);
+    return !hiddenIn(near, a, b, c);
+  };
   const groups = new Map<string, { mat: THREE.Material; cast: boolean; receive: boolean; geos: THREE.BufferGeometry[]; tiles: string[] }>();
   const proxies = new Map<THREE.Side, THREE.BufferGeometry[]>();
   const m = new THREE.Matrix4();
@@ -185,22 +232,44 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     m.multiplyMatrices(inv, o.matrixWorld);
     // HOTEL 10 DEC: a baked model carries its one-segment look as geometry.userData.lite (models/common.ts bake).
     const liteSrc = (src.userData.lite as THREE.BufferGeometry | undefined) ?? liteLook(src);
-    const geo = placed(lite ? liteSrc : src, m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
+    const leanSrc = lean ? leanLook(src) : null;
+    let geo = placed(leanSrc ?? (lite ? liteSrc : src), m, true, (mat as THREE.MeshStandardMaterial).vertexColors === true);
+    front = mat.side === THREE.FrontSide;
+    if (lean && m.determinant() > 0 && (front || solids.length > 0)) {
+      const kept = keepTriangles(geo, seen);
+      if (kept) {
+        geo.dispose();
+        geo = kept;
+      }
+    }
     // Lite: the shadow goes to the proxy, so casting and non-casting parts of one material share a batch.
     const cast = o.castShadow && !(lite && !(mat as THREE.MeshStandardMaterial).transparent);
     if (lite && o.castShadow && !(mat as THREE.MeshStandardMaterial).transparent) {
       let list = proxies.get(mat.side);
       if (!list) proxies.set(mat.side, (list = []));
-      list.push(placed(shadowShape(liteSrc), m, false));
+      const part = lean ? leanShadow(src, clusterShape) : undefined;
+      if (part !== null) {
+        let proxy = placed(part ?? shadowShape(liteSrc), m, false);
+        // Lean: a front-side stand-in is drawn into the shadow map by its BACK faces (three's PCF shadow side), so the faces turned to the
+        // sun never reach the map: they go (the same map, about half the triangles).
+        if (lean && mat.side === THREE.FrontSide && m.determinant() > 0) {
+          const kept = keepTriangles(proxy, awayFromSun);
+          if (kept) {
+            proxy.dispose();
+            proxy = kept;
+          }
+        }
+        if ((proxy.attributes.position as THREE.BufferAttribute).count > 0) list.push(proxy);
+      }
     }
     const finish = lite || opts.palette === true ? paletteFinish(mat) : null;
     if (finish) paint(geo, (mat as THREE.MeshStandardMaterial).color);
     const drawn = finish ? paletteMaterial(finish, mat as THREE.MeshStandardMaterial) : mat;
     let tile = '';
-    if (opts.chunk) {
+    if (chunk) {
       if (!src.boundingSphere) src.computeBoundingSphere();
       const c = src.boundingSphere!.center.clone().applyMatrix4(m);
-      tile = `:${Math.floor(c.x / opts.chunk)},${Math.floor(c.z / opts.chunk)}`;
+      tile = `:${Math.floor(c.x / chunk)},${Math.floor(c.z / chunk)}`;
     }
     const key = `${drawn.uuid}:${cast}:${o.receiveShadow}`;
     let g = groups.get(key);
@@ -241,6 +310,23 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
     proxy.layers.set(SHADOW_ONLY_LAYER);
     proxy.raycast = () => {};
     into.add(proxy);
+  }
+  return out;
+}
+
+/** HOTEL 13 DEC lean: the loose (not baked) convex opaque parts of a batch, in the batch's space, with a bounding ball to skip far ones. */
+function looseSolids(meshes: readonly THREE.Mesh[], inv: THREE.Matrix4): { solid: Solid; at: THREE.Vector3; r2: number }[] {
+  const out: { solid: Solid; at: THREE.Vector3; r2: number }[] = [];
+  const m = new THREE.Matrix4();
+  for (const o of meshes) {
+    const g = o.geometry as THREE.BufferGeometry;
+    if (hasLean(g)) continue;
+    m.multiplyMatrices(inv, o.matrixWorld);
+    const solid = solidOf(g, m, o.material as THREE.Material);
+    if (!solid) continue;
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const ball = g.boundingSphere!.clone().applyMatrix4(m);
+    out.push({ solid, at: ball.center, r2: ball.radius * ball.radius });
   }
   return out;
 }

@@ -104,12 +104,12 @@ describe('the menu through the GameAPI (step 9t C)', () => {
     expect(rows.find((r) => r.id === 'roasted_turnip')?.on).toBe(false);
     rows = (await api.setMenuEntry('roasted_turnip', { on: true }))!;
     expect(rows.find((r) => r.id === 'roasted_turnip')?.on).toBe(true);
-    rows = (await api.setMenuEntry('roasted_turnip', { price: 20 }))!;
-    expect(rows.find((r) => r.id === 'roasted_turnip')).toMatchObject({ on: true, price: 20 });
-    expect(await api.setMenuEntry('roasted_turnip', { price: 0 })).toBeNull();
+    // NO PRICE SETTING (owner 13 Dec): the price is the default (the dish's value) and no API path changes it.
+    const row = rows.find((r) => r.id === 'roasted_turnip')!;
+    expect(row.price).toBe(row.baseValue);
     expect(await api.setMenuEntry('turnip', { on: true })).toBeNull();
     // It is saved: the next call (and a reload) has the same menu.
-    expect((await api.getMenu()).find((r) => r.id === 'roasted_turnip')).toMatchObject({ on: true, price: 20 });
+    expect((await api.getMenu()).find((r) => r.id === 'roasted_turnip')).toMatchObject({ on: true, price: row.baseValue });
   });
 
   it('a dish cooked at the stove shows up on the menu list and can go on', async () => {

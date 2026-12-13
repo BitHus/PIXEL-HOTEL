@@ -154,6 +154,11 @@ export class Character {
     return this.path.length > 0;
   }
 
+  /** GW-1: the points it still walks to (read only; the tavern guests' spacing rule reads it). */
+  get route(): readonly Point[] {
+    return this.path;
+  }
+
   /** Turns (eased) to this yaw while standing. */
   face(yaw: number): void {
     this.heading = yaw;
@@ -240,7 +245,8 @@ export class Character {
   update(dt: number, t: number): void {
     this.now = t;
     let left = this.speed * dt;
-    const moving = this.path.length > 0;
+    // GW-1: a walker held still (speed eased to about 0, e.g. a tavern guest giving way) stands instead of freezing mid-stride.
+    const moving = this.path.length > 0 && this.speed > 1;
     let moved = 0;
     while (left > 0 && this.path.length > 0) {
       const to = this.path[0]!;

@@ -162,7 +162,7 @@ describe('EI-R1 pack pools and odds (owner L19 Q6)', () => {
     expect(rare.find((r) => r.rank === 'legendary')!.items.map((i) => i.id).sort()).toEqual(['ember_robe', 'moth_wings']);
     expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['gilded_slippers', 'half_mask', 'moonweave', 'orb_staff', 'wayfarer_cloak']);
     const common = packOdds(getPack('common_clothes')!);
-    expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'bedroll_pack', 'bell_skirt', 'hoodie', 'long_scarf', 'overalls', 'poncho']);
-    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'hand_lantern', 'jerkin', 'kilt', 'monocle', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape']);
+    expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'bedroll_pack', 'bell_skirt', 'hoodie', 'long_scarf', 'overalls', 'poncho', 'quiver']);
+    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'hand_lantern', 'jerkin', 'kilt', 'monocle', 'pilgrim_cape', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape']);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { PEEK_EASE_MAX_MS, PEEK_IDLE, PEEK_WINDOW_MS, PEEK_ZOOM_MIN, type PeekState, peekEase, peekShift, peekStep, peekZoom } from './guidePeek.ts';
+import { freeArea } from '../core/freeArea.ts';
+import { hudColumnLeft, PEEK_EASE_MAX_MS, PEEK_IDLE, PEEK_WINDOW_MS, PEEK_ZOOM_MIN, type PeekState, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 
 /** Runs frames of 16 ms; `busy(t)` says if the avatar walks / a finger is down at time t. Returns how many frames were allowed to nudge. */
 function run(s: PeekState, key: string | null, from: number, to: number, busy: (t: number) => boolean = () => false): { state: PeekState; nudges: number } {
@@ -53,6 +54,49 @@ describe('guide peek once (owner bug: the screen locks on a filled barrel)', () 
     expect(run(walking.state, 'step:brew', 2000, 3000).nudges).toBeGreaterThan(0);
   });
 
+  it('CAM 13 DEC REPRO (412x915 trace r7): a target already in view keeps its peek for when a walk carries it off screen', () => {
+    // The cook step opened beside the barrel: the stove was in view (needed false) for 2.5 s, then the serve walk took the avatar to the
+    // table (stove x 485 of 412). Before: the still moment used the one peek and the stove stayed off screen. Now the peek waits.
+    let s = PEEK_IDLE;
+    for (let t = 0; t < 2500; t += 16) s = peekStep(s, 'step:cook', t, false, false).state;
+    expect(s.since).toBeNull();
+    s = run(s, 'step:cook', 2500, 6000, () => true).state;
+    expect(s.done).toBe(false);
+    let nudges = 0;
+    for (let t = 6000; t < 9000; t += 16) {
+      const r = peekStep(s, 'step:cook', t, false, true);
+      s = r.state;
+      if (r.allow) nudges++;
+    }
+    expect(nudges).toBeGreaterThan(0);
+    expect(s.done).toBe(true);
+  });
+
+  it('CAM 13 DEC (trace h17): a target carried fully off screen by a walk gets ONE more peek, never a third', () => {
+    let s = run(PEEK_IDLE, 'step:cook', 0, 1000).state; // peeked beside the barrel
+    s = run(s, 'step:cook', 1000, 3000, () => true).state; // the serve walk
+    expect(s.done).toBe(true);
+    // standing at the table, the stove off the edge: one more peek
+    let nudges = 0;
+    for (let t = 3000; t < 6000; t += 16) {
+      const r = peekStep(s, 'step:cook', t, false, true, true);
+      s = r.state;
+      if (r.allow) nudges++;
+    }
+    expect(nudges).toBeGreaterThan(0);
+    expect(s).toMatchObject({ done: true, again: true });
+    // walk away again: never a third peek, even fully off screen (the 4 Dec lock stays fixed)
+    s = run(s, 'step:cook', 6000, 7000, () => true).state;
+    for (let t = 7000; t < 12000; t += 16) {
+      const r = peekStep(s, 'step:cook', t, false, true, true);
+      s = r.state;
+      expect(r.allow).toBe(false);
+    }
+    // a target only outside the safe rect (on screen) never re-arms
+    const t2 = run(PEEK_IDLE, 'k', 0, 2000).state;
+    expect(peekStep(t2, 'k', 3000, false, true, false).allow).toBe(false);
+  });
+
   it('a press during the peek ends it at once', () => {
     const a = run(PEEK_IDLE, 'tap', 0, 300);
     const b = peekStep(a.state, 'tap', 316, true);
@@ -100,6 +144,39 @@ describe('peekEase (R3-5)', () => {
       const k = peekEase(dt, 8);
       expect(k).toBeGreaterThanOrEqual(0);
       expect(k).toBeLessThan(1);
+    }
+  });
+});
+
+describe('CAM 13 DEC: the cook-step stove off the right edge at 412 x 915 (probe trace f8 / r7)', () => {
+  // Measured in the browser (probe g11-g13): avatar (mid body) at x 141 y 418, stove at x 485 y 337 (screen 412 wide); the HUD column
+  // box 352..404 with ALL its buttons (Worlds, Catalog, Build) hidden by HUD REVEAL (visibility: hidden); the guide card pinned (cardBottom 0).
+  const rect = (hudLeft: number | null) => peekSafeRect({ free: freeArea(412, 915), cardBottom: 0, hudLeft, arrow: 64, side: 24 });
+  const avatar = { x: 141, y: 418 };
+  const stove = { x: 485, y: 337 };
+  it('REPRO: with the hidden column counted the safe rect ends at x 280 and the stove needs the zoom floor (or cannot peek at all)', () => {
+    const r = rect(352);
+    expect(r.x + r.w).toBe(280);
+    expect(peekShift(stove, avatar, r, true)).toEqual({ dx: 0, dy: 0 });
+    const f = peekZoom(stove, avatar, r);
+    expect(f === 1 || f < PEEK_ZOOM_MIN + 0.02).toBe(true);
+  });
+  it('the hidden buttons do not count; the stove then zooms out once and both end inside the safe rect', () => {
+    const hidden = [352, 352, 352].map((left) => ({ left, width: 44, height: 44, visible: false }));
+    expect(hudColumnLeft(hidden)).toBeNull();
+    expect(hudColumnLeft([...hidden, { left: 360, width: 44, height: 44, visible: true }])).toBe(360);
+    expect(hudColumnLeft([{ left: 0, width: 0, height: 0, visible: true }])).toBeNull();
+    const r = rect(hudColumnLeft(hidden));
+    const f = peekZoom(stove, avatar, r);
+    expect(f).toBeLessThan(1);
+    expect(f).toBeGreaterThan(0.8); // a gentle zoom-out, far from the floor
+    const mid = { x: 206, y: 457 };
+    const z = (p: { x: number; y: number }) => ({ x: mid.x + (p.x - mid.x) * f, y: mid.y + (p.y - mid.y) * f });
+    const sh = peekShift(z(stove), z(avatar), r, true);
+    for (const p of [z(stove), z(avatar)]) {
+      expect(p.x + sh.dx).toBeLessThanOrEqual(r.x + r.w + 0.01);
+      expect(p.x + sh.dx).toBeGreaterThanOrEqual(r.x - 0.01);
+      expect(p.x + sh.dx).toBeLessThan(412);
     }
   });
 });

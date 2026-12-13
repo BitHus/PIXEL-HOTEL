@@ -16,7 +16,7 @@ import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
-  LAND_DEED_KEY, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
+  LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
@@ -38,7 +38,7 @@ import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateTarget } from './decorateTarget.ts';
 import { BAG_WALL_LINE, BAG_WALL_SHORT, SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
-import { PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
+import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -95,6 +95,8 @@ export interface Progress3dHooks {
   nudge(dx: number, dy: number): void;
   /** R2-2: eases the zoom goal by factor f (below 1 = zoom out); a tavern station peek uses it once so the avatar and the target fit. */
   zoomOut?(f: number): void;
+  /** TURN STEP (13 Dec): the room camera's yaw now (radians); missing = the turn step only lapses. */
+  yaw?(): number;
   walking(): boolean;
   buildOn(): boolean;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
@@ -428,8 +430,14 @@ export function setupProgress3d(h: Progress3dHooks) {
    *  the safe rect: under the top bar / guide card, above the bottom, PEEK_HUD_GAP left of the right HUD column. */
   const peekRect = (cardBottom: number) => {
     const col = ui.querySelector<HTMLElement>('.hud3d-col');
-    const cr = col && col.offsetParent !== null ? col.getBoundingClientRect() : null;
-    const hudLeft = cr && cr.width > 0 ? cr.left : null;
+    // CAM 13 DEC: only the column's VISIBLE buttons count (HUD REVEAL hides some with visibility: hidden during the guide).
+    const hudLeft =
+      col && col.offsetParent !== null
+        ? hudColumnLeft([...col.querySelectorAll<HTMLElement>('button, .icon-btn')].map((b) => {
+            const r = b.getBoundingClientRect();
+            return { left: r.left, width: r.width, height: r.height, visible: getComputedStyle(b).visibility === 'visible' };
+          }))
+        : null;
     return peekSafeRect({ free: freeArea(innerWidth, innerHeight), cardBottom, hudLeft, arrow: PEEK_ARROW, side: PEEK_SIDE });
   };
   const avatarScreen = (): { x: number; y: number } => {
@@ -635,7 +643,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (deedSeen && !guideV2CanDoNow(v2, 'land_walk')) return; // nothing left to learn from where the avatar stands
     const view = await api.getRealm();
     if (!(h.inRealm?.() ?? false) || !onOwnLand(view.realm, view.body.x, view.body.z)) return;
-    if (landDeedDue(deedSeen ? '1' : null, true) && panels.open === null) {
+    // CAM 13 DEC (360x780): the deed card and a New card ("Your land") overlapped: one at a time, the deed waits for Got it.
+    const newCardUp = ui.querySelector('.stage3d:not([hidden])') !== null;
+    if (landDeedDue(deedSeen ? '1' : null, true) && panels.open === null && !newCardUp) {
       deedSeen = true;
       v2Store.set(LAND_DEED_KEY, '1');
       deed.show();
@@ -788,6 +798,23 @@ export function setupProgress3d(h: Progress3dHooks) {
       void api.getTavern().then((t) => (fgView = t));
     }
     const fgWait = firstGuestWaiting(step?.id ?? null, inTavernNow, fgView);
+    // TURN STEP (owner 13 Dec): right after the walk the guide asks for a real turn of the view (about 30 degrees, any way: twist, right-
+    // drag, Z / C). It never blocks: it gives way (skipped, no gift) when a guest waits, away from the tavern, or after GUIDE_TURN_LAPSE_MS.
+    if (v2On() && guideV2CanDoNow(v2, GUIDE_TURN_STEP)) {
+      const yaw = h.yaw?.();
+      if (yaw !== undefined) {
+        if (turnYaw !== null) turnAcc = turnAdd(turnAcc, turnYaw, yaw);
+        turnYaw = yaw;
+      }
+      if (!covered) turnShownMs += dt;
+      const guestWaiting = ui.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null;
+      if (turnedEnough(turnAcc)) v2Event('view_turned');
+      else if (turnStepLapses(v2, { shownMs: turnShownMs, guestWaiting, away: !inTavernNow })) v2Set(skipTurnStep(v2), 0);
+    } else {
+      turnYaw = null;
+      turnAcc = 0;
+      turnShownMs = 0;
+    }
     // TUTORIAL 10 DEC (guideFocus.ts): one thing to press. A waiting learning order card wins over a later tavern step; the decorate
     // step with the wall piece already in the bag teaches the bag (tap the piece, then Place).
     v2ServeFirst = v2On() && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
@@ -823,7 +850,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
     const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
-    const target = fgWait || v2ServeFirst ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? waitStep?.target ?? null);
+    const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? waitStep?.target ?? null);
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     // One signal: while a control inside the bag drawer glows, the bag button under it does not.
     const dom = spot?.kind === 'dom' && panelDom === null ? spot.el : null;
@@ -846,29 +873,37 @@ export function setupProgress3d(h: Progress3dHooks) {
     const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? null;
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
-    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0);
+    const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
+    const card = v2Card.el.getBoundingClientRect();
+    const cardBottom = v2Card.isOpen ? card.bottom : 0;
+    const { dx, dy } = peekFrame(s, cardBottom, true);
+    // R2-2: a tavern station that cannot share the view with the avatar (the barrel at 360 after the first serve) zooms out ONCE per
+    // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
+    // CAM 13 DEC: the one second peek of a key (target fully off screen after a walk) may zoom once more too.
+    const zoomKey = peekKey === null ? null : `${peekKey}#${peekV2.key === peekKey && (peekV2.done || peekV2.again === true) ? 2 : 1}`;
+    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? peekZoom(s, avatarScreen(), peekRect(cardBottom)) : 1;
+    // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
+    const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
+    const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen);
     peekV2 = pk.state;
     if (!pk.allow) {
       v2At = now;
       return;
     }
-    const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
-    const card = v2Card.el.getBoundingClientRect();
-    const cardBottom = v2Card.isOpen ? card.bottom : 0;
-    // R2-2: a tavern station that cannot share the view with the avatar (the barrel at 360 after the first serve) zooms out ONCE per
-    // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
-    if (inTavernNow && peekKey !== null && peekZoomKey !== peekKey && h.zoomOut) {
-      peekZoomKey = peekKey;
-      const f = peekZoom(s, avatarScreen(), peekRect(cardBottom));
-      if (f < 1) h.zoomOut(f);
+    if (zoomF < 1 && h.zoomOut) {
+      peekZoomKey = zoomKey;
+      h.zoomOut(zoomF);
     }
-    const { dx, dy } = peekFrame(s, cardBottom, true);
     // R3-5: the frame time can be EARLIER than v2At (performance.now() at setup): peekEase clamps, a negative step flung the view away.
     const k = peekEase(now - v2At, PEEK_RATE);
     if (Math.abs(dx) + Math.abs(dy) > 1) h.nudge(dx * k, dy * k);
     v2At = now;
   };
   let v2At = performance.now();
+  /** TURN STEP: the last yaw seen, how far the view turned in all, and the played time the step has been on the card. */
+  let turnYaw: number | null = null;
+  let turnAcc = 0;
+  let turnShownMs = 0;
   /** R2-2: the peek key that already had its zoom-out (one per target). */
   let peekZoomKey: string | null = null;
   let v2StuckKey = '';
@@ -880,7 +915,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null, guideOn: () => v2On() });
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On() });
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

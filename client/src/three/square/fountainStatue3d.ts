@@ -57,7 +57,7 @@ export function fountainStatue(p: THREE.Object3D, x: number, y: number, z: numbe
   s.add(new THREE.CylinderGeometry(0.14, 0.13, 0.26, 8), (_c, n) => (n.y > 0.6 ? 'butter' : 'gold'), [hand.x, hand.y + 0.1, hand.z]);
   s.add(bean(0.16, 0.08, 0.16, 6, 3), 'white', [hand.x, hand.y + 0.24, hand.z]);
   limb(s, new THREE.Vector3(-0.27, 0.9, 0), new THREE.Vector3(-0.42, 0.56, 0.06), 0.08);
-  s.add(new THREE.CylinderGeometry(0.19, 0.19, 0.48, 8), (_c, n) => (n.y > 0.6 ? 'sand' : n.dot(LIT) > 0.5 ? 'tan' : 'oak'), [-0.5, 0.24, 0.08]);
+  s.add(new THREE.CylinderGeometry(0.17, 0.17, 0.48, 8), (_c, n) => (n.y > 0.6 ? 'sand' : n.dot(LIT) > 0.5 ? 'tan' : 'oak'), [-0.44, 0.24, 0.06]); // SQ 13 DEC: tucked in, it stands on the drum
   const m = s.mesh(softMat(0.6, 0.3), heightShade(0, 1.9, 0.9, 1.08));
   m.position.set(x, y, z);
   m.rotation.y = yaw;

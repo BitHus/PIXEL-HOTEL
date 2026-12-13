@@ -1,0 +1,327 @@
+// TAVERN LOOK 13 DEC, SLICE 1 THE KITCHEN (docs/PLAN-TAVERN-LOOK-10DEC.md K1-K7): the tavern's kitchen annex gets kitchen architecture
+// for free, built from the annex rectangle alone: a stone COOKING HEARTH with a brick hood and chimney in the north wall (fire, cauldron,
+// spit roast), a BREAD OVEN with a wood store, a POT RAIL with copper pans, two PLANK SHELVES with crocks and a cheese, pegs with sacks,
+// onions and garlic, hams, sausages and herbs hung high, stone posts at the mouth and a kerb in the floor. It never takes a cell (S2):
+// every part is in the wall (at most SHELL_DEPTH into the room), outward through it, or hangs above head height. Look only.
+import * as THREE from 'three';
+import type { PaletteName } from '@pixel-hotel/shared';
+import { cyl, hex, mat } from '../../kit.ts';
+import { archTop, cord, disc, lump, SHELL_DEPTH, slab, wallFrame, YieldBatch } from './shellKit.ts';
+
+/** The annex in units (cells): x0..x1 west to east, z0..z1 north to south. */
+export interface AnnexUnits {
+  x0: number;
+  z0: number;
+  x1: number;
+  z1: number;
+}
+
+/** A flame the world draws (instanced): base point and size. */
+export interface ShellFlame {
+  x: number;
+  y: number;
+  z: number;
+  s: number;
+}
+
+/** Where the kitchen's wall pieces go along the north wall (pure): the hearth's three columns and the pot rail's span (units). */
+export interface KitchenLayout {
+  /** The north-wall columns the cooking hearth stands in (its wall pieces start at HEARTH_LINTEL_Y), or [] when no stretch is wide enough. */
+  hearth: number[];
+  /** The pot rail's x span, or null. */
+  rail: [number, number] | null;
+}
+
+/**
+ * The layout of the north wall (pure). doorCols = north-wall columns an Inn door stands in (the cellar door): nothing goes there. The
+ * hearth takes three columns of the widest free stretch: against the west wall when that stretch starts there and has under 5 cells
+ * (a snug corner hearth), else centred in it. The pot rail takes the free span beside the hearth (else the widest left), RAIL_MIN to 1.8.
+ */
+export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[]): KitchenLayout {
+  const free = (c: number): boolean => c >= a.x0 && c < a.x1 && !doorCols.includes(c);
+  const runs = (used: readonly number[]): [number, number][] => {
+    const out: [number, number][] = [];
+    for (let c = a.x0; c < a.x1; c++) {
+      if (!free(c) || used.includes(c)) continue;
+      const s0 = c;
+      while (c + 1 < a.x1 && free(c + 1) && !used.includes(c + 1)) c++;
+      out.push([s0, c + 1]);
+    }
+    return out.sort((p, q) => q[1] - q[0] - (p[1] - p[0]) || p[0] - q[0]);
+  };
+  const widest = runs([])[0];
+  let hearth: number[] = [];
+  if (widest && widest[1] - widest[0] >= 3) {
+    const w = widest[1] - widest[0];
+    const c0 = widest[0] === a.x0 && w < 5 ? widest[0] : widest[0] + Math.floor((w - 3) / 2);
+    hearth = [c0, c0 + 1, c0 + 2];
+  }
+  // The pot rail: the free stretch next to the hearth first (pans by the fire), else the widest one left.
+  const rest = runs(hearth);
+  const byHearth = rest.find((r) => hearth.includes(r[0] - 1) || hearth.includes(r[1]));
+  const left = byHearth ?? rest[0];
+  let rail: [number, number] | null = null;
+  if (left) {
+    // Keep clear of the hearth's stone surround (0.2) and of doors and corners (0.15).
+    const x0 = left[0] + (hearth.includes(left[0] - 1) ? 0.25 : 0.15);
+    const x1 = left[1] - (hearth.includes(left[1]) ? 0.25 : 0.15);
+    if (x1 - x0 >= RAIL_MIN) {
+      const mid = (x0 + x1) / 2;
+      const half = Math.min(0.9, (x1 - x0) / 2);
+      rail = [mid - half, mid + half];
+    }
+  }
+  return { hearth, rail };
+}
+
+/** The shortest pot rail worth hanging (units). */
+export const RAIL_MIN = 0.55;
+
+/** Height of the hearth's stone lintel: the wall pieces over the hearth start here. */
+export const HEARTH_LINTEL_Y = 1.25;
+
+export interface KitchenShellParts {
+  /** The north wall group (normal 0,-1), the west wall group (-1,0), the east wall group (1,0) and the static group. */
+  north: THREE.Group;
+  west: THREE.Group;
+  east: THREE.Group;
+  stat: THREE.Group;
+  /** Lit glass (the windows' material): embers and the oven mouth share it (no new draw call). */
+  glass: THREE.Material;
+}
+
+export interface KitchenShell {
+  flames: ShellFlame[];
+  light: THREE.PointLight;
+  /** Shelves, pans and hung food on both walls (chunks tagged 'north' / 'west'): finish after the walls' mergeStatic. */
+  yields: YieldBatch;
+}
+
+/** Builds the kitchen shell into the given groups (layout from kitchenLayout). */
+export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenShellParts): KitchenShell {
+  const north = wallFrame(p.north, 0, -1, 0, a.z0); // local x = world x, local z = world z - z0 (into the room)
+  const west = wallFrame(p.west, -1, 0, a.x0, 0); // local x = -world z, local z = world x - x0
+  const yields = new YieldBatch();
+  const cx = lay.hearth.length ? lay.hearth[0]! + 1.5 : null;
+  const flames = cx === null ? [] : hearth(north, cx, p.glass, yields);
+  // The bread oven and its herbs stand at the north end of the WEST wall (the north wall is the hearth's and the cellar door's).
+  const oz = a.z0 + 0.95;
+  oven(west, -oz, p.glass);
+  herbs(yields.chunk(west, 'west'), -oz);
+  if (lay.rail) potRail(yields.chunk(north, 'north'), lay.rail[0], lay.rail[1]);
+  shelves(yields, west, a);
+  // Small details cast no shadow (the proxy budget): only the masses (firebox, hood, chimney, oven) do.
+  for (const fr of [north, west]) fr.traverse((o) => {
+    if (!(o instanceof THREE.Mesh) || o.userData.dynamic) return;
+    const g = o.geometry as THREE.BufferGeometry;
+    g.computeBoundingBox();
+    const sz = g.boundingBox!.getSize(new THREE.Vector3()).multiply(o.scale);
+    if (Math.max(sz.x, sz.y, sz.z) < 0.7) o.castShadow = false;
+  });
+  // The mouth: an oak post at each corner where the annex meets the tavern's back wall (no lintel: it would hide the staff, S4).
+  slab(p.west, 0.26, 2.3, 0.26, 'walnut', a.x0, 0, a.z1);
+  slab(p.east, 0.26, 2.3, 0.26, 'walnut', a.x1, 0, a.z1);
+  // The kerb: a flat stone strip in the floor along the annex mouth (a decal: walkable, takes no cell).
+  slab(p.stat, a.x1 - a.x0, 0.018, 0.16, 'tan', (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
+  // The fire's own warm light, low from the back wall (no shadow: a point shadow renders every caster six more times).
+  const light = new THREE.PointLight(hex('orange'), cx === null ? 5 : 9, 6.5, 1.4);
+  if (cx === null) light.position.set(a.x0 + 0.6, 0.7, oz);
+  else light.position.set(cx, 0.75, a.z0 + 0.5);
+  p.stat.add(light);
+  return { flames: flames.map((f) => ({ x: f.x, y: f.y, z: f.z + a.z0, s: f.s })), light, yields };
+}
+
+/** K1 THE COOKING HEARTH: a stone surround on the wall face, the firebox OUTWARD behind the wall, a stepped brick hood and chimney. */
+function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch): ShellFlame[] {
+  const H = HEARTH_LINTEL_Y;
+  // Firebox (outward, v < 0): sooty inner skin, brick outer shell, side walls, roof, ash bed.
+  slab(f, 2.5, H, 0.05, 'outline', cx, 0, -0.72);
+  slab(f, 2.9, H + 0.15, 0.12, 'oak', cx, 0, -0.81);
+  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.27, 0, -0.45);
+  slab(f, 2.9, 0.16, 0.8, 'oak', cx, H, -0.5);
+  slab(f, 2.4, 0.06, 0.62, 'walnut', cx, 0, -0.42).castShadow = false;
+  // The fire: three logs on glowing embers (the windows' lit glass), two flames (drawn instanced by the world).
+  slab(f, 1.5, 0.05, 0.42, glass, cx, 0.04, -0.38);
+  for (const [dx, dz, turn] of [[-0.35, -0.42, 0.25], [0.3, -0.36, -0.2], [0, -0.48, 0.05]] as const) {
+    const log = cyl(f, 0.075, 0.075, 0.9, 'walnut', cx + dx, 0.12, dz, 6);
+    log.rotation.set(0, turn, Math.PI / 2);
+    log.position.y = 0.13;
+  }
+  // The crane and the cauldron (left), the spit with a roast (right): inside the firebox.
+  slab(f, 0.05, 0.9, 0.05, 'dusk', cx - 1.12, 0.2, -0.3);
+  slab(f, 0.8, 0.05, 0.05, 'dusk', cx - 0.75, 1.05, -0.3);
+  slab(f, 0.03, 0.3, 0.03, 'dusk', cx - 0.45, 0.76, -0.3);
+  cyl(f, 0.27, 0.2, 0.3, 'outline', cx - 0.45, 0.44, -0.32, 8);
+  cyl(f, 0.29, 0.29, 0.04, 'walnut', cx - 0.45, 0.72, -0.32, 8);
+  cyl(f, 0.24, 0.24, 0.02, 'clay', cx - 0.45, 0.75, -0.32, 8).castShadow = false;
+  for (const dx of [0.15, 1.0]) slab(f, 0.04, 0.62, 0.04, 'dusk', cx + dx, 0, -0.25);
+  const spit = cyl(f, 0.02, 0.02, 1.0, 'dusk', cx + 0.58, 0.58, -0.25, 4);
+  spit.rotation.z = Math.PI / 2;
+  spit.position.y = 0.6;
+  lump(f, 0.26, 0.15, 0.15, 'oak', cx + 0.58, 0.6, -0.25);
+  // The stone surround on the wall face: quoined jambs, a lintel, an oak mantel with three pewter mugs (mugs yield, the mantel stays).
+  const D = SHELL_DEPTH;
+  for (const s of [-1, 1]) {
+    const jx = cx + s * 1.42;
+    slab(f, 0.46, H, 0.2 + D - 0.02, 'tan', jx, 0, (D - 0.02 - 0.2) / 2);
+    const blocks: [number, number, number, PaletteName][] = [[0, 0.42, 0.5, 'sand'], [0.44, 0.4, 0.4, 'oak'], [0.86, 0.38, 0.52, 'sand']];
+    for (const [y0, h, w, c] of blocks) slab(f, w, h - 0.03, 0.03, c, jx + s * (0.5 - w) * 0.25, y0 + 0.015, D - 0.02);
+  }
+  slab(f, 3.3, 0.22, 0.2 + D - 0.02, 'tan', cx, H, (D - 0.02 - 0.2) / 2);
+  slab(f, 3.0, 0.03, 0.03, 'sand', cx, H + 0.1, D - 0.02);
+  slab(f, 3.5, 0.15, 0.2 + D, 'walnut', cx, H + 0.22, D / 2 - 0.1);
+  const mugs = y.chunk(f, 'north');
+  for (const dx of [-1.25, -1.05, 1.15]) {
+    cyl(mugs, 0.06, 0.06, 0.13, 'silver', cx + dx, H + 0.37, 0.12, 8);
+    slab(mugs, 0.03, 0.07, 0.04, 'silver', cx + dx + 0.075, H + 0.4, 0.12);
+  }
+  cyl(mugs, 0.05, 0.05, 0.16, 'cream', cx + 0.85, H + 0.37, 0.12, 6);
+  // The hood: two brick courses stepping in, a soot stain over the opening, the chimney breast up through the roof line.
+  const h1 = H + 0.37;
+  slab(f, 3.0, 2.3 - h1 - 0.25, 0.2 + D - 0.04, 'oak', cx, h1, (D - 0.04 - 0.2) / 2);
+  slab(f, 1.9, 0.2, 0.02, 'walnut', cx, h1, D - 0.03);
+  slab(f, 2.2, 0.25, 0.2 + D - 0.12, 'oak', cx, 2.05, (D - 0.12 - 0.2) / 2);
+  for (let r = 0; r < 2; r++)
+    for (let i = 0; i < 5; i++) {
+      const x = cx - 1.2 + i * 0.55 + (r % 2) * 0.27;
+      if (x > cx + 1.3) continue;
+      slab(f, 0.46, 0.11, 0.02, 'tan', x, h1 + 0.03 + r * 0.14, D - 0.03);
+    }
+  for (let i = 0; i < 4; i++) slab(f, 0.44, 0.1, 0.02, 'tan', cx - 0.8 + i * 0.53, 2.12, D - 0.11);
+  // Chimney breast above the wall top (outward, seen over the roof line from the room and from the island).
+  slab(f, 1.3, 1.05, 0.95, 'oak', cx, 2.3, -0.32);
+  slab(f, 1.5, 0.12, 1.1, 'tan', cx, 3.35, -0.32);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) slab(f, 0.5, 0.12, 0.02, 'tan', cx - 0.3 + i * 0.6 - (r % 2) * 0.25, 2.42 + r * 0.3, 0.16);
+  return [
+    { x: cx - 0.2, y: 0.1, z: -0.4, s: 0.3 },
+    { x: cx + 0.35, y: 0.1, z: -0.45, s: 0.22 },
+  ];
+}
+
+/** K2 THE BREAD OVEN: a stone front with an arched top on the wall face, a glowing mouth, a log store; the dome sits outside the wall. */
+function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
+  const D = SHELL_DEPTH;
+  slab(f, 1.2, 0.42, 0.2 + D, 'tan', ox, 0, D / 2 - 0.1);
+  slab(f, 0.84, 0.28, 0.02, 'outline', ox, 0.07, D - 0.012);
+  for (const [dx, dy] of [[-0.24, 0.13], [0, 0.11], [0.24, 0.14], [-0.12, 0.24], [0.13, 0.25]] as const) disc(f, 0.075, 0.03, 'oak', ox + dx, dy, D - 0.02, 6);
+  slab(f, 1.2, 0.04, 0.2 + D, 'sand', ox, 0.42, D / 2 - 0.1);
+  slab(f, 1.1, 0.4, 0.2 + D - 0.04, 'sand', ox, 0.46, D / 2 - 0.12);
+  archTop(f, 0.55, 0.2 + D - 0.04, 'sand', ox, 0.86, D / 2 - 0.12);
+  // The mouth: a dark arch with embers at its sill.
+  slab(f, 0.44, 0.24, 0.02, 'outline', ox, 0.52, D - 0.03);
+  archTop(f, 0.22, 0.02, 'outline', ox, 0.76, D - 0.03, 6);
+  slab(f, 0.36, 0.05, 0.02, glass, ox, 0.53, D - 0.015);
+  slab(f, 0.56, 0.05, 0.05, 'oak', ox, 0.47, D - 0.03);
+  // The dome outside the wall.
+  const dome = new THREE.Mesh(new THREE.SphereGeometry(0.7, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), mat('tan'));
+  dome.position.set(ox, 0.6, -0.75);
+  dome.castShadow = true;
+  dome.receiveShadow = true;
+  f.add(dome);
+  slab(f, 1.45, 0.6, 1.0, 'tan', ox, 0, -0.72);
+}
+
+/** K3 THE POT RAIL: an iron bar on two brackets with copper pans, a pot, a ladle and a sieve (round shapes, never boxes). */
+function potRail(c: THREE.Group, x0: number, x1: number): void {
+  if (x1 - x0 < RAIL_MIN - 0.01) return;
+  const Y = 1.8;
+  slab(c, x1 - x0, 0.045, 0.045, 'dusk', (x0 + x1) / 2, Y, 0.2);
+  for (const x of [x0 + 0.05, x1 - 0.05]) slab(c, 0.04, 0.04, 0.2, 'dusk', x, Y, 0.1);
+  // A short rail hangs fewer things: small pan + ladle, then a pot, then the big pan.
+  const kinds = x1 - x0 >= 1.3 ? ['big', 'pot', 'small', 'ladle'] : x1 - x0 >= 0.8 ? ['small', 'pot', 'ladle'] : ['small', 'ladle'];
+  const step = (x1 - x0 - 0.1) / kinds.length;
+  kinds.forEach((k, i) => {
+    const x = x0 + 0.05 + step * (i + 0.5);
+    // copper = clay, handles oak, pewter = silver
+    if (k === 'big') {
+      disc(c, 0.17, 0.04, 'clay', x, Y - 0.42, 0.16);
+      slab(c, 0.04, 0.24, 0.03, 'oak', x, Y - 0.26, 0.16);
+    } else if (k === 'pot') {
+      cyl(c, 0.12, 0.1, 0.2, 'clay', x, Y - 0.42, 0.17, 8);
+      slab(c, 0.18, 0.03, 0.03, 'dusk', x, Y - 0.2, 0.17);
+      cord(c, x, Y, Y - 0.2, 0.17, 'dusk');
+    } else if (k === 'small') {
+      disc(c, 0.12, 0.035, 'clay', x, Y - 0.3, 0.16);
+      slab(c, 0.03, 0.17, 0.03, 'oak', x, Y - 0.19, 0.16);
+    } else {
+      slab(c, 0.025, 0.38, 0.025, 'silver', x, Y - 0.36, 0.18);
+      cyl(c, 0.06, 0.04, 0.06, 'silver', x, Y - 0.42, 0.18, 6);
+    }
+  });
+}
+
+/** K5 (north): herb bundles hung from the wall plate above the oven. */
+function herbs(c: THREE.Group, ox: number): void {
+  const cols: PaletteName[] = ['forest', 'green', 'forest'];
+  cols.forEach((col, i) => {
+    const x = ox - 0.35 + i * 0.35;
+    cord(c, x, 2.2, 2.08, 0.14, 'tan');
+    const b = cyl(c, 0.07, 0.02, 0.24, col, x, 1.84, 0.14, 5);
+    b.rotation.z = (i - 1) * 0.12;
+  });
+}
+
+/** K4 + K5 (west wall): two plank shelves with crocks, jars, a cheese and bowls; pegs with sacks, onions and garlic; hams and sausages. */
+function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits): void {
+  // local x = -world z: shelves from world z 1.8 to 3.45 (above the barrel), pegs from z 3.65 to 4.85 (the oven has the north end).
+  const D = 0.26;
+  const s0 = -(a.z0 + 3.45);
+  const s1 = -(a.z0 + 1.8);
+  const sc = (s0 + s1) / 2;
+  const sw = s1 - s0;
+  for (const yy of [1.15, 1.6]) {
+    const c = y.chunk(f, 'west');
+    slab(c, sw, 0.06, D, 'walnut', sc, yy, D / 2);
+    for (const x of [s0 + 0.15, s1 - 0.15]) slab(c, 0.05, 0.16, D - 0.04, 'walnut', x, yy - 0.16, (D - 0.04) / 2);
+  }
+  // Lower shelf: crocks, a green bottle, a cheese wheel, a stack of bowls.
+  const low = y.chunk(f, 'west');
+  const t = 1.21;
+  cyl(low, 0.1, 0.09, 0.2, 'cream', s0 + 0.25, t, 0.13, 8);
+  cyl(low, 0.07, 0.07, 0.03, 'walnut', s0 + 0.25, t + 0.2, 0.13, 8);
+  cyl(low, 0.08, 0.08, 0.16, 'tan', s0 + 0.5, t, 0.13, 8);
+  cyl(low, 0.05, 0.05, 0.17, 'forest', s0 + 0.74, t, 0.13, 6);
+  cyl(low, 0.02, 0.02, 0.07, 'forest', s0 + 0.74, t + 0.17, 0.13, 4);
+  cyl(low, 0.12, 0.12, 0.08, 'butter', s0 + 1.05, t, 0.13, 8);
+  slab(low, 0.08, 0.075, 0.01, 'gold', s0 + 1.09, t + 0.002, 0.25);
+  for (let i = 0; i < 3; i++) cyl(low, 0.11 - i * 0.004, 0.08, 0.04, 'oak', s0 + 1.45, t + i * 0.04, 0.13, 8);
+  // Upper shelf: jars, a red bottle, two plates on edge, a little crock.
+  const up = y.chunk(f, 'west');
+  const u = 1.66;
+  cyl(up, 0.07, 0.07, 0.15, 'cream', s0 + 0.22, u, 0.13, 8);
+  cyl(up, 0.06, 0.06, 0.12, 'sand', s0 + 0.42, u, 0.13, 8);
+  cyl(up, 0.045, 0.045, 0.18, 'crimson', s0 + 0.62, u, 0.13, 6);
+  cyl(up, 0.018, 0.018, 0.06, 'crimson', s0 + 0.62, u + 0.18, 0.13, 4);
+  for (const dx of [0.95, 1.18]) disc(up, 0.12, 0.02, 'cream', s0 + dx, u + 0.12, 0.06);
+  cyl(up, 0.08, 0.07, 0.12, 'tan', s0 + 1.55, u, 0.13, 8);
+  // Pegs with two sacks, an onion string and a garlic braid.
+  const p0 = -(a.z0 + 4.85);
+  const p1 = -(a.z0 + 3.65);
+  const pegs = y.chunk(f, 'west');
+  slab(pegs, p1 - p0, 0.08, 0.05, 'walnut', (p0 + p1) / 2, 1.42, 0.025);
+  for (const [x, sx] of [[p0 + 0.28, 0.2], [p0 + 0.62, 0.17]] as const) {
+    lump(pegs, sx, 0.27, 0.14, 'tan', x, 1.08, 0.14, 1);
+    slab(pegs, 0.1, 0.05, 0.1, 'oak', x, 1.33, 0.12);
+  }
+  const strings: [number, PaletteName][] = [[p0 + 0.95, 'clay'], [p0 + 1.2, 'cream']];
+  for (const [x, col] of strings) {
+    cord(pegs, x, 1.46, 0.9, 0.08, 'tan');
+    for (let i = 0; i < 4; i++) lump(pegs, 0.065, 0.06, 0.06, col, x + (i % 2 ? 0.04 : -0.04), 1.32 - i * 0.12, 0.1);
+  }
+  // Hung high from the wall plate: two hams and a string of sausages.
+  const hung = y.chunk(f, 'west');
+  for (const [x, kind] of [[-(a.z0 + 3.8), 'ham'], [-(a.z0 + 4.3), 'sausage'], [-(a.z0 + 4.8), 'ham']] as const) {
+    if (kind === 'ham') {
+      cord(hung, x, 2.22, 2.02, 0.13, 'tan');
+      lump(hung, 0.12, 0.17, 0.1, 'oak', x, 1.86, 0.13, 1);
+      lump(hung, 0.08, 0.06, 0.07, 'rose', x, 1.73, 0.15);
+      cyl(hung, 0.03, 0.03, 0.06, 'cream', x, 2.0, 0.13, 5);
+    } else {
+      for (let i = 0; i < 3; i++) {
+        const s = cyl(hung, 0.04, 0.04, 0.16, 'rust', x + (i - 1) * 0.12, 1.96 - Math.abs(i - 1) * 0.06, 0.12, 6);
+        s.rotation.z = (i - 1) * 0.5;
+      }
+      slab(hung, 0.36, 0.02, 0.02, 'tan', x, 2.14, 0.12);
+    }
+  }
+}

@@ -13,6 +13,7 @@ import type { BlockyBuilder, PartOpts } from './builder.ts';
 import { faceLines } from './proportions.ts';
 import { glintGeo } from './rarityFx.ts';
 import { capeSpec } from './clothes.ts';
+import { BACK_MI6 } from './backPieces.ts';
 import { addDrape } from './drape.ts';
 import { flatPoly, oval, ring } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
@@ -69,6 +70,8 @@ export const BACK: Record<string, Piece> = {
   // blades on three bones a side (they beat, trail and gather: pose3d.ts wingPose), a glowing lantern at each wrist, glow beads on
   // the tips, a cyan drop on each tail, rising motes; the blades light themselves and a shimmer runs out along them.
   moth_wings: (f) => buildLanternWings(f),
+  // MI-6 ON YOUR BACK (backPieces.ts): seed basket, quiver, fish basket, ore hod, buckler, pilgrim's cape, greenleaf + dusk wings
+  ...BACK_MI6,
 };
 
 // ---------- HAND ----------

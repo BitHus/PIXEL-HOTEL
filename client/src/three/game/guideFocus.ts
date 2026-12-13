@@ -14,7 +14,7 @@ export const BAG_WALL_LINE = 'Open your bag, tap the piece, then Place';
 export const BAG_WALL_SHORT = 'Open your bag';
 
 /** The tavern steps after the first serve that wait while a learning order card asks to be served. */
-const SERVE_FIRST_STEPS: readonly string[] = ['brew', 'cook', 'prices', 'decorate'];
+const SERVE_FIRST_STEPS: readonly string[] = ['brew', 'cook', 'decorate']; // owner 13 Dec: no price step (no price setting at all)
 
 /** True = the guide steps aside for the waiting order card (in the tavern, a later tavern step, a learning card waiting). */
 export function serveFirstNow(stepId: string | null, inTavern: boolean, learnCardWaiting: boolean): boolean {
@@ -59,8 +59,7 @@ export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: n
 
 /**
  * The control to mark inside an open panel or the bag drawer, per step: the first selector that finds a visible element wins.
- * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; prices = the bar
- * panel's Menu tab, then the first price +; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
+ * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
  * wall piece (progress3d knows its id).
  */
 export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null): readonly string[] {
@@ -69,8 +68,6 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
       return ['.brewing-panel button.primary:not(:disabled)'];
     case 'cook':
       return ['.cooking-panel button.primary:not(:disabled)', '.stash-panel .stash-dish'];
-    case 'prices':
-      return ['.menu-panel.menu-tab-serve .tab-btn[aria-label="Menu"]', '.menu-panel:not(.menu-tab-serve) .menu-price .cook-step:last-child:not(:disabled)'];
     case 'decorate':
       return ['.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)', ...(wallCell ? [wallCell] : [])];
     default:

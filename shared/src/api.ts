@@ -597,7 +597,7 @@ export interface GameAPI extends RealmGameAPI {
   startBrew(barrelUid: number, drink: DrinkId): Promise<boolean>;
   /** The Menu panel's rows: every drink and dish the player owns or has set (on or off, price, stock, last prices). */
   getMenu(): Promise<MenuRowView[]>;
-  /** Puts a drink or dish on or off the menu and / or sets its price (whole gold). The new rows, or null = refused. */
+  /** Puts a drink or dish on or off the menu (owner 13 Dec: prices are fixed at the default, nothing sets them). The new rows, or null = refused. */
   /** OA-14: flips the OPEN / CLOSED sign of the tavern (closed = no new guests, the ones inside finish). Returns the new state (true = open). */
   setTavernOpen(open: boolean): Promise<boolean>;
   /**
@@ -673,7 +673,7 @@ export interface GameAPI extends RealmGameAPI {
   getClaw(tzOffsetMin: number): Promise<ClawView>;
   /** F1b: one try = the three press times (ClawInput, clawMotion.ts clawLanding): a free try first, then a token; the outcome is pure skill (claw.ts clawGrab). A won prize goes to the bag (ledger 'claw'). */
   playClaw(input: ClawInput, tzOffsetMin: number): Promise<{ outcome: ClawOutcome; prize: string | null; paidWith: 'free' | 'token'; gains: GainList; view: ClawView } | { refused: ClawRefusal }>;
-  setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null>;
+  setMenuEntry(id: string, change: { on?: boolean }): Promise<MenuRowView[] | null>;
   /** Step T1: moves qty mugs of one drink from the bag onto a tap (a whole number from 1; the tap holds at most TAP_CAP of ONE drink). False = refused. */
   loadTap(standUid: number, slot: number, drink: DrinkId, qty: number): Promise<boolean>;
   /** Step T1: gives mugs back to the bag (qty, or 'all'). False = refused (an empty tap, too many). */

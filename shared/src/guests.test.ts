@@ -9,7 +9,8 @@ import { NPC_LINES } from './npcTalk.ts';
 import { seededRng } from './rng.ts';
 import { readSave, toSaveText } from './save.ts';
 import { loadTap, stockFor } from './taps.ts';
-import { clearDish, collectCoins, openOrders, pickUpOrder, requestServe, seatKey, setMenu, tavernSeats } from './tavern.ts';
+import { clearDish, collectCoins, menuEntry, openOrders, pickUpOrder, requestServe, seatKey, setMenu, tavernSeats } from './tavern.ts';
+import { getMaterialType } from './materials.ts';
 import { refillTaps, runTavern, serveAll, tavernWorld, tidy, legacyStart, withAle, withItem, withLongTable } from './tavernTest.ts';
 import { ledgerGems, ledgerMaterials } from './testState.ts';
 
@@ -202,26 +203,16 @@ describe('guests: the order and serve chain (step 9t)', () => {
     expect(clearDish(paid.state, mess.id)!.tavern.mess.some((m) => m.id === mess.id)).toBe(false);
   });
 
-  it('a too high price: the guest orders nothing, shows a face and leaves', () => {
-    const s0 = setMenu(withAle(), 'root_ale', { price: 40 })!;
+  it('NO PRICE SETTING (owner 13 Dec): an old save with a custom price sells at the default price, nobody refuses it', () => {
+    const w = withAle();
+    const s0 = { ...w, tavern: { ...w.tavern, menu: { ...w.tavern.menu, root_ale: { on: true, price: 40 } } } };
+    const base = getMaterialType('root_ale').baseValue;
+    expect(menuEntry(s0.tavern, 'root_ale').price).toBe(base);
+    expect(setMenu(s0, 'root_ale', { on: true })!.tavern.menu.root_ale).toEqual({ on: true, price: base });
     const events: TavernEvent[] = [];
-    const s = runTavern(s0, 0, 3 * MIN, seededRng(3), true, (_x, e) => void events.push(...e));
-    expect(events.find((e) => e.t === 'refuse')).toMatchObject({ item: 'root_ale', reaction: 'frown' });
-    expect(events.some((e) => e.t === 'order')).toBe(false);
-    expect(ale(s)).toBe(6);
-    expect(s.tavern.mess).toEqual([]);
-  });
-
-  it('a guest who finds one drink too dear orders the cheaper one', () => {
-    let s0 = applyChange(withAle(), { reason: 'debug', materials: { glowcap_tonic: 4 } }, 0)!;
-    s0 = loadTap(s0, s0.items.find((i) => i.typeId === 'tap_stand')!.uid, 1, 'glowcap_tonic', 4, 0)!;
-    s0 = setMenu(s0, 'glowcap_tonic', { price: 90 })!;
-    const events: TavernEvent[] = [];
-    runTavern(s0, 0, 15 * MIN, seededRng(13), true, (x, e) => (events.push(...e), tidy(serveAll(x, seededRng(1)), 0)));
-    const orders = events.filter((e) => e.t === 'order');
-    expect(orders.length).toBeGreaterThan(3);
-    expect(orders.every((e) => e.t === 'order' && e.item === 'root_ale')).toBe(true);
-    expect(orders.some((e) => e.t === 'order' && e.refused === 'glowcap_tonic')).toBe(true);
+    runTavern(s0, 0, 3 * MIN, seededRng(3), true, (_x, e) => void events.push(...e));
+    expect(events.some((e) => e.t === 'refuse')).toBe(false);
+    expect(events.some((e) => e.t === 'order')).toBe(true);
   });
 
   it('the patience timer: a guest who waits about 90 s leaves unhappy, pays nothing, and the mug goes back', () => {

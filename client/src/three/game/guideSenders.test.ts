@@ -7,8 +7,8 @@ import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2P
 
 const CLIENT_SENDERS = [
   'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'drop_picked', 'fish_caught', 'gems_spent',
-  'guest_served', 'land_entered', 'mine_found', 'plant_harvested', 'plant_planted', 'planks_gained', 'prices_set', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'square_visited', 'stone_seed_gained',
-  'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'walk', 'wall_piece_hung',
+  'guest_served', 'land_entered', 'mine_found', 'plant_harvested', 'plant_planted', 'planks_gained', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'square_visited', 'stone_seed_gained',
+  'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'view_turned', 'walk', 'wall_piece_hung',
 ];
 
 function sentInSource(): string[] {
@@ -46,9 +46,10 @@ describe('tutorial reachability in the 3D client', () => {
     expect(guideV2Percent(s)).toBe(100);
     expect([...seen].sort()).toEqual(GUIDE_V2_STEPS.filter(guideV2Shown).map((x) => x.id).sort());
   });
-  it('the first guest comes right after the forced steps (the realm seed steps wait for it)', () => {
+  it('the first guest comes right after the forced steps and the turn step (the realm seed steps wait for it)', () => {
     const s = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
-    expect(guideV2Current(s)?.id).toBe('pour');
+    expect(guideV2Current(s)?.id).toBe('turn'); // TURN STEP (13 Dec): it gives way by itself once a guest waits (turnStepLapses)
+    expect(guideV2Current(tickGuideV2(s, 'view_turned').state)?.id).toBe('pour');
   });
   it('GUIDE CUT: the W8 land chapter left the guide, its senders stay (the steps may come back)', () => {
     const chapter = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];

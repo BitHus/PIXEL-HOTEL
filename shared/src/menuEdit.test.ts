@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyChange } from './ledger.ts';
-import { EMPTY_MENU_HELP, menuIsEmpty, priceCeiling, priceHint, priceStep, stepMenuPrice, stepPrice, toggleMenu } from './menuEdit.ts';
+import { EMPTY_MENU_HELP, menuIsEmpty, toggleMenu } from './menuEdit.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { menuEntry, menuOffers, menuRows } from './tavern.ts';
 import { loadTap, unloadTap } from './taps.ts';
@@ -11,13 +11,9 @@ const fresh = (): GameState => createNewPlayer(undefined, 1000);
 const give = (s: GameState, m: Record<string, number>): GameState => applyChange(s, { reason: 'debug', materials: m }, 1000)!;
 
 describe('the Menu panel rules (step 9t C)', () => {
-  it('the stepper moves by 10% of the baseValue, at least 1, between 1 and 3 x the baseValue', () => {
-    expect(priceStep(9)).toBe(1);
-    expect(priceStep(140)).toBe(14);
-    expect(stepPrice(9, 9, 1)).toBe(10);
-    expect(stepPrice(1, 9, -1)).toBe(1);
-    expect(stepPrice(priceCeiling(9), 9, 1)).toBe(27);
-    expect(stepPrice(100, 140, -1)).toBe(86);
+  it('NO PRICE SETTING (owner 13 Dec): the menu rules have no price stepper or price hint', async () => {
+    const m = await import('./menuEdit.ts');
+    for (const gone of ['priceStep', 'stepPrice', 'priceCeiling', 'stepMenuPrice', 'priceHint']) expect(gone in m, gone).toBe(false);
   });
 
   it('on/off: drinks start on, dishes start off (a new game has the early dish roasted turnip on, S3); the switch flips and is saved in the menu', () => {
@@ -33,14 +29,10 @@ describe('the Menu panel rules (step 9t C)', () => {
     expect(toggleMenu(s, 'turnip')).toBeNull(); // a crop is not servable
   });
 
-  it('the price stepper changes the price on the menu; the entry keeps its on/off', () => {
+  it('a switch keeps the default price', () => {
     let s = give(fresh(), { root_ale: 3 });
-    s = stepMenuPrice(s, 'root_ale', 1)!;
-    s = stepMenuPrice(s, 'root_ale', 1)!;
-    expect(menuEntry(s.tavern, 'root_ale')).toEqual({ on: true, price: 11 });
-    for (let i = 0; i < 40; i++) s = stepMenuPrice(s, 'root_ale', -1)!;
-    expect(menuEntry(s.tavern, 'root_ale').price).toBe(1);
-    expect(stepMenuPrice(s, 'turnip', 1)).toBeNull();
+    s = toggleMenu(s, 'root_ale')!;
+    expect(menuEntry(s.tavern, 'root_ale')).toEqual({ on: false, price: 9 });
   });
 
   it('out of stock means off the menu (guests cannot order it), though the row stays when it was set', () => {
@@ -61,8 +53,4 @@ describe('the Menu panel rules (step 9t C)', () => {
     expect(menuRows(s).find((r) => r.id === 'root_ale')).toMatchObject({ stock: 3, on: false });
   });
 
-  it('the price hint shows the four faces from cheap to too high', () => {
-    expect([priceHint(2, 10).face, priceHint(10, 10).face, priceHint(12, 10).face, priceHint(30, 10).face]).toEqual(['big_smile', 'smile', 'shrug', 'frown']);
-    expect(priceHint(10, 10).text.length).toBeGreaterThan(10);
-  });
 });

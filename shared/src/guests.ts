@@ -27,6 +27,7 @@ import {
   BAR_PATIENCE_MS,
   BAR_PATIENCE_WARN_MS,
   BUILD_CELL,
+  GUEST_BODY_PX,
   CUSTOMER_ENTER_PAUSE_MS,
   CUSTOMER_FIRST_ID,
   CUSTOMER_SPEED_VARIATION,
@@ -34,6 +35,7 @@ import {
   GUEST_EAT_MAX_MS,
   GUEST_EAT_MIN_MS,
   GUEST_GROUP_GAP_PX,
+  GUEST_LOOK_PX,
   GUEST_GROUP_STAGGER_MS,
   GUEST_GROUP_WEIGHTS,
   GUEST_NO_MENU_MAX_MS,
@@ -70,9 +72,10 @@ import { pourTip } from './pour.ts';
 import type { Bonuses } from './stats.ts';
 import { awayOrdersMaxOf, bonusesOf, guestIntervalScaled, guestMaxOf, guestPatienceOf, offlineMaxMsOf } from './skillRules.ts';
 import { returnTray, takeMug } from './tray.ts';
-import { guestLook, outsidePoint, rollGuestKind, rollTolerance } from './guestLook.ts';
+import { guestLook, rollGuestKind, rollTolerance } from './guestLook.ts';
 import { kitchenZone } from './kitchen.ts';
 import { guestZones, npcGrid, npcPath } from './npcNav.ts';
+import { enterSpot, exitOutside, isOutside, leaveSpot, pathPasses, routeAround, sidestepPoint, steppingAside, waitOutside, walkSpacing, type SpacingBody } from './guestSpacing.ts';
 import { doorPoint } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { tavernGemDrop } from './gems.ts';
@@ -218,6 +221,13 @@ function newGuest(id: number, groupId: number, rng: Rng, at: Point, seat: Tavern
     ...(bar ? { kind2: 'bar' as const, barSpot: { barUid: bar.barUid, c: bar.cell.c, r: bar.cell.r } } : {}),
   };
 }
+
+/** GW-1: a guest for the spacing rule (guestSpacing.ts). */
+export function bodyOf(c: Guest): SpacingBody {
+  return { id: c.id, x: c.x, y: c.y, path: c.path, speed: c.speed, seated: c.seated };
+}
+
+const samePath = (a: readonly Point[], b: readonly Point[]): boolean => a.length === b.length && a.every((p, i) => p.x === b[i]!.x && p.y === b[i]!.y);
 
 function withTavern(state: GameState, tavern: Partial<TavernState>): GameState {
   return { ...state, tavern: { ...state.tavern, ...tavern } };
@@ -382,7 +392,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const b = c.barSpot;
     return spotList.find((p) => p.barUid === b.barUid && p.cell.c === b.c && p.cell.r === b.r);
   };
-  const exit = (from: Point): Point[] => [...npcPath(g, from, door), outsidePoint(w.room)];
+  // GW-1: where the guests stand still now (inside, not seated): walks go round them (guestSpacing.ts routeAround). Read at the step's start.
+  const standingAt = (c: Point & { id: number }): Point[] =>
+    s.tavern.guests.filter((o) => o.id !== c.id && o.path.length === 0 && !o.seated && !isOutside(w.room, o)).map((o) => ({ x: o.x, y: o.y }));
+  /** GW-1: the way to a point inside, round standing guests, ending on the point itself. */
+  const routeTo = (c: Guest, to: Point): Point[] => [...routeAround(g, c, to, standingAt(c)), { x: to.x, y: to.y }];
+  // GW-1: out through the door's left lane (the right one is the way in).
+  const exit = (from: Guest): Point[] => [...routeAround(g, from, leaveSpot(w.room), standingAt(from)), exitOutside(w.room)];
   const sayOut = (c: Guest, moment: NpcMoment, talk: TalkMoment | 'always'): void => {
     const r = maybeSay(s.tavern.lastLines, moment, talk === 'always' ? 1 : talkChance(talk, c.kind), rng);
     if (!r) return;
@@ -427,13 +443,18 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
     }
     if (n > 0 && (picks || barPicks || w.playerHere)) {
-      const out = outsidePoint(w.room);
       let id = s.tavern.nextGuestId;
       const first = id;
       const group: Guest[] = [];
+      // GW-1: the group waits OUTSIDE in a column below the door's in-lane, a body apart (behind anyone still waiting there), and each walks
+      // in when their turn comes (the enter step below): never two on one spot at the door.
+      // (the column goes in front first: doorFree)
+      const back = here.filter((o) => o.phase === 'enter' && isOutside(w.room, o)).reduce((m, o) => Math.max(m, o.y), -Infinity);
+      const from = back === -Infinity ? 0 : Math.round((back - waitOutside(w.room, 0).y) / GUEST_GROUP_GAP_PX) + 1;
       for (let k = 0; k < n; k++) {
-        const c = newGuest(id--, first, rng, { x: out.x, y: out.y + k * GUEST_GROUP_GAP_PX }, picks?.[k] ?? null, barPicks?.[k]);
-        group.push({ ...c, path: [door], waitMs: CUSTOMER_ENTER_PAUSE_MS + k * GUEST_GROUP_STAGGER_MS });
+        const c = newGuest(id--, first, rng, waitOutside(w.room, from + k), picks?.[k] ?? null, barPicks?.[k]);
+        const turn = CUSTOMER_ENTER_PAUSE_MS + k * GUEST_GROUP_STAGGER_MS;
+        group.push({ ...c, path: [], waitMs: turn });
       }
       // C6 / GT9 / FH3: a lone table guest while the player is here may be this week's notable, the botanist or the house critic (visitors.ts; no rng).
       // NC-1: other guests with the right id are odd characters (guestKinds.ts; cosmetic). Both before the regulars, who skip a visitor.
@@ -492,10 +513,52 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   // LS3 (live smoke 8 Dec): the very first guest of a new tavern (renown 0: nothing served yet) orders FIRST_ORDER_AFTER_MS after sitting down
   // (the rng roll stays, so the streams do not shift).
   const orderAfter = (c: Guest, rolled: number): number => (c.id === CUSTOMER_FIRST_ID && s.tavern.renown === 0 ? Math.min(rolled, FIRST_ORDER_AFTER_MS) : rolled);
+  // GW-1: who follows, holds or steps aside this step (guestSpacing.ts; from the positions at the step's start, so the order of the list does not matter).
+  const bodies = all.map(bodyOf);
+  const spacing = walkSpacing(bodies);
+  const enterAt = enterSpot(w.room);
+  /** GW-1: nobody else stands on the in-lane spot or is walking in, and nobody waits outside nearer the door: this one may come in. */
+  const doorFree = (c: Guest): boolean =>
+    !all.some(
+      (o) =>
+        o.id !== c.id &&
+        (Math.hypot(o.x - enterAt.x, o.y - enterAt.y) < GUEST_BODY_PX || (o.phase === 'enter' && o.path.length > 0) || (o.phase === 'enter' && isOutside(w.room, o) && o.y < c.y)),
+    );
   for (const c0 of all) {
     let c = c0;
     if (c.path.length > 0) {
-      const r = walkAvatar(guestAvatar(c, w.room.id), c.path, dtMs, c.speed);
+      let factor = 1;
+      if (!isOutside(w.room, c) && c.phase !== 'enter') {
+        // GW-1: someone now stands on the way (the line, the door pause, a bar guest): go round them when there is room.
+        const standing = standingAt(c);
+        if (pathPasses(c, c.path, standing, GUEST_LOOK_PX)) {
+          const path = c.phase === 'leave' ? exit(c) : routeTo(c, c.path[c.path.length - 1]!);
+          if (!samePath(path, c.path)) {
+            c = { ...c, path };
+            changed = true;
+          }
+        }
+      }
+      const call = spacing.get(c.id);
+      if (call && call.factor < 1) {
+        factor = call.factor;
+        const o = call.side && call.by !== null ? bodies.find((b) => b.id === call.by) : undefined;
+        if (o) {
+          const me = bodyOf(c);
+          // Walked at by someone who came in first: step aside when there is room (already stepping aside: walk on), else pass (unavoidable).
+          const side = steppingAside(me, o) ? null : sidestepPoint(g, me, o, bodies);
+          if (side) {
+            c = { ...c, path: [side, ...c.path] };
+            changed = true;
+          }
+          factor = 1;
+        }
+      }
+      if (factor <= 0) {
+        out.push(c);
+        continue;
+      }
+      const r = walkAvatar(guestAvatar(c, w.room.id), c.path, dtMs, c.speed * factor);
       c = { ...c, x: r.avatar.x, y: r.avatar.y, facing: r.avatar.facing, path: r.path };
       if (c.path.length > 0) {
         out.push(c);
@@ -527,6 +590,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       c = leave(c);
       changed = true;
+    } else if (c.phase === 'enter' && isOutside(w.room, c)) {
+      // GW-1: waiting outside for their turn; then in through the in-lane once nobody stands there (the hello pause follows on the spot).
+      c = { ...c, waitMs: c.waitMs - dtMs };
+      if (c.waitMs <= CUSTOMER_ENTER_PAUSE_MS && doorFree(c)) {
+        c = { ...c, waitMs: Math.max(0, c.waitMs), path: [{ x: enterAt.x, y: enterAt.y }] };
+        changed = true;
+      }
     } else if (c.phase === 'enter') {
       c = { ...c, waitMs: c.waitMs - dtMs };
       if (c.waitMs <= 0) {
@@ -546,13 +616,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         } else if (special) events.push({ t: 'say', guestId: c.id, text: special });
         else if (!bar && c.groupId === c.id) sayOut(c, all.some((o) => o.groupId === c.id && o.id !== c.id) ? 'arrive_group' : 'arrive', 'arrive');
         if (bar) {
-          c = { ...c, phase: 'to_bar', waitMs: 0, path: [...npcPath(g, c, bar), { x: bar.x, y: bar.y }] };
+          c = { ...c, phase: 'to_bar', waitMs: 0, path: routeTo(c, bar) };
         } else if (seat) {
-          c = { ...c, phase: 'to_seat', waitMs: 0, path: [...npcPath(g, c, seat), { x: seat.x, y: seat.y }] };
+          c = { ...c, phase: 'to_seat', waitMs: 0, path: routeTo(c, seat) };
         } else if (lineCount < lineMax()) {
           // D-TR1: no seat, but the line has room: wait by the door (or on a waiting bench) for a seat.
           const spot = lineOf()[lineCount++]!;
-          c = { ...c, seat: null, phase: 'line', lineMs: 0, waitMs: 0, path: [...npcPath(g, c, spot), { x: spot.x, y: spot.y }] };
+          c = { ...c, seat: null, phase: 'line', lineMs: 0, waitMs: 0, path: routeTo(c, spot) };
           delete c.barSpot;
           delete c.kind2;
         } else {
@@ -715,7 +785,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       if (free) {
         claimed.add(seatKey(free));
         const { lineMs: _l, ...rest } = c;
-        c = { ...rest, phase: 'to_seat', seat: { uid: free.uid, index: free.index }, seated: false, path: [...npcPath(g, c, free), { x: free.x, y: free.y }] };
+        c = { ...rest, phase: 'to_seat', seat: { uid: free.uid, index: free.index }, seated: false, path: routeTo(c, free) };
         lineGone++;
         lineCount--;
         changed = true;
@@ -729,7 +799,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         changed = true;
       } else if (Math.abs(c.x - spot.x) >= 1 || Math.abs(c.y - spot.y) >= 1) {
         // The line moved up (or the places changed): walk to the new place.
-        c = { ...c, lineMs, seated: false, path: [...npcPath(g, c, spot), { x: spot.x, y: spot.y }] };
+        c = { ...c, lineMs, seated: false, path: routeTo(c, spot) };
         changed = true;
       } else {
         if (c.seated !== spot.seated || c.facing !== spot.facing) changed = true;
@@ -768,7 +838,8 @@ export function repathGuests(state: GameState, w: TavernWorld): GameState {
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
   const guests = state.tavern.guests.map((c): Guest => {
     if (c.path.length === 0) return c;
-    if (c.phase === 'leave') return { ...c, path: [...npcPath(g, c, doorPoint(w.room)), outsidePoint(w.room)] };
+    // GW-1: out through the door's left lane; one already outside walks on.
+    if (c.phase === 'leave') return isOutside(w.room, c) ? c : { ...c, path: [...npcPath(g, c, leaveSpot(w.room)), exitOutside(w.room)] };
     const seat = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
     if (c.phase === 'to_seat' && seat) return { ...c, path: [...npcPath(g, c, seat), { x: seat.x, y: seat.y }] };
     // D-TR1: a line guest walks on to the same place (the next step moves them if the line's places changed).

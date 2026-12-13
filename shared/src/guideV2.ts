@@ -12,6 +12,9 @@ import {
   GUIDE_V2_PERCENT_MAX,
   GUIDE_V2_SEED_STEP,
   GUIDE_V2_TEXT_MAX_WORDS,
+  GUIDE_TURN_LAPSE_MS,
+  GUIDE_TURN_RAD,
+  GUIDE_TURN_STEP,
   GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
 import type { FirstTenState } from './firstTen.ts';
@@ -81,6 +84,8 @@ export interface GuideV2State {
   bonus: string[];
   /** Step ids whose gift a run before a replay paid already (never paid twice). */
   paid?: string[];
+  /** TURN STEP (13 Dec): true = a run that knows the turn step. A stored run without it that is past the walk skips it (never shown to existing players). */
+  turnStep?: true;
 }
 
 export interface GuideV2Next {
@@ -158,7 +163,7 @@ export function guideV2Step(id: string): GuideV2Step | undefined {
 
 // ---------- state ----------
 
-export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [] };
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true };
 export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [], bonus: [] };
 export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [], bonus: [] };
 
@@ -169,6 +174,17 @@ export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: t
 export function guideV2FromOld(old: FirstTenState | null): GuideV2State {
   if (old && !old.active) return { ...GUIDE_V2_LEGACY_DONE };
   return { ...GUIDE_V2_NEW, done: [], skipped: [], bonus: [] };
+}
+
+/**
+ * TURN STEP (13 Dec): a stored run from before the turn step (no `turnStep` mark) that is past the walk has it skipped (no gift, never
+ * shown); one still before the walk is a new run and gets the mark. A marked or inactive run is unchanged.
+ */
+export function withTurnStep(s: GuideV2State): GuideV2State {
+  if (s.turnStep === true || !s.active) return s;
+  if (!isResolved(s, 'walk')) return { ...s, turnStep: true };
+  const skipped = isResolved(s, GUIDE_TURN_STEP) ? s.skipped : GUIDE_V2_IDS.filter((k) => k === GUIDE_TURN_STEP || s.skipped.includes(k));
+  return { ...s, skipped, turnStep: true };
 }
 
 /**
@@ -193,7 +209,8 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
     const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
     const paid = list(o.paid);
-    const state: GuideV2State = { active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}) };
+    const marked = o.turnStep === true ? { turnStep: true as const } : {};
+    const state = withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked });
     // A stored run whose every shown step is resolved (steps hidden since it was saved) ends here.
     return state.active ? finish(state).state : state;
   } catch {
@@ -317,7 +334,7 @@ const bonusPaid = (s: GuideV2State, st: GuideV2Step): boolean => [st.id, ...(st.
 /** "First steps" replay: a fresh run that remembers which gifts and bonus were paid, so a replay never pays gems twice. */
 export function replayGuideV2(s: GuideV2State): GuideV2State {
   const paid = GUIDE_V2_IDS.filter((id) => s.paid?.includes(id) || s.done.includes(id));
-  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}) };
+  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true };
 }
 
 /** What the bonus event pays (the thirsty traveller): the step it sits in must be doable now and not paid before. Pays the gems once; the step itself does not tick. */
@@ -365,6 +382,30 @@ export function skipForced(s: GuideV2State): GuideV2State {
   const forced = GUIDE_V2_STEPS.filter((st) => st.force && isShown(st) && st.skippable && !isResolved(s, st.id));
   if (forced.length === 0) return s;
   return finish({ ...s, skipped: GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || forced.some((f) => f.id === k)) }).state;
+}
+
+// ---------- TURN STEP (owner 13 Dec) ----------
+
+/** The turn step gives way (never blocks): it can be done now and a guest waits, the player is away from the tavern, or it has been on
+ *  the card GUIDE_TURN_LAPSE_MS. The client then skips it (skipTurnStep). */
+export function turnStepLapses(s: GuideV2State, i: { shownMs: number; guestWaiting: boolean; away: boolean }): boolean {
+  return canDoNow(s, GUIDE_TURN_STEP) && (i.guestWaiting || i.away || i.shownMs >= GUIDE_TURN_LAPSE_MS);
+}
+
+/** Skips the turn step (resolved, no gift); unchanged when it cannot be done now. */
+export function skipTurnStep(s: GuideV2State): GuideV2State {
+  return skip(s, GUIDE_TURN_STEP);
+}
+
+/** How far the view turned in all: `acc` plus the shorter angle from `fromYaw` to `toYaw` (radians, never negative). */
+export function turnAdd(acc: number, fromYaw: number, toYaw: number): number {
+  const d = Math.atan2(Math.sin(toYaw - fromYaw), Math.cos(toYaw - fromYaw));
+  return Number.isFinite(d) ? acc + Math.abs(d) : acc;
+}
+
+/** True once the view turned far enough to tick the turn step (event 'view_turned'). */
+export function turnedEnough(acc: number): boolean {
+  return acc >= GUIDE_TURN_RAD;
 }
 
 /** Every shown step resolved = the guide ends by itself. */

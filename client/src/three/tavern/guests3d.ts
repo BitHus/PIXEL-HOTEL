@@ -1,7 +1,7 @@
 // 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), and the mug or plate in front of a guest who
 // was served. The small order mark above a guest who wants something is the WORLD MARK FAMILY's (tavernMarks.ts + core/worldMarks3d.ts; markSpot here). The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
-import type { Guest } from '@pixel-hotel/shared';
+import { walkSpacing, type Guest, type SpacingBody } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
@@ -17,6 +17,8 @@ export const GUEST_PICK_PX = 26;
 export const GUEST_BODY_GAP_PX = 18;
 /** How fast that side step eases in and out (per second). */
 const GAP_RATE = 10;
+/** GW-1: how fast a figure eases to the pace the spacing rule asks (per second): holding, following and walking on stay smooth. */
+const PACE_RATE = 8;
 
 /** The draw offset (world px) that keeps a guest at `pos` GUEST_BODY_GAP_PX from the avatar; zero when far enough or seated. */
 export function guestGapOffset(pos: { x: number; y: number }, avatar: { x: number; y: number } | null, seated: boolean): { x: number; y: number } {
@@ -46,6 +48,9 @@ interface GuestView {
   phase: Guest['phase'];
   /** True while the figure holds its mug up for a toast (the table's mug is hidden meanwhile). */
   toasting: boolean;
+  /** GW-1: the guest's own walking speed (px/s) and the eased share of it the figure walks at now (0 = holds still). */
+  speed: number;
+  pace: number;
 }
 
 /** TAVERN 10 DEC moments (ms): a served guest's small cheer, the hello at the door, the goodbye wave. */
@@ -103,7 +108,7 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false };
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false, speed: g.speed, pace: 1 };
         this.views.set(g.id, v);
         // TAVERN 10 DEC: a hello wave from the door.
         if (g.phase === 'enter' || g.phase === 'line') this.momentOf(v, 'wave', HELLO_WAVE_MS);
@@ -160,6 +165,7 @@ export class GuestViews3d {
     const ease = Math.min(1, dt * GAP_RATE);
     this.now = t;
     this.tableBeats(t);
+    this.spacing(dt);
     for (const v of this.views.values()) {
       v.c.update(dt, t);
       const r = v.c.root;
@@ -171,6 +177,24 @@ export class GuestViews3d {
         r.position.x += v.off.x / U;
         r.position.z += v.off.y / U;
       }
+    }
+  }
+
+  /**
+   * GW-1: the figures follow, hold and give way by the game's own spacing rule (shared guestSpacing.ts walkSpacing) on where they are DRAWN,
+   * so two figures never walk into each other between the game's guest updates. A step aside arrives as a new path from the game.
+   */
+  private spacing(dt: number): void {
+    const bodies: SpacingBody[] = [];
+    for (const [id, v] of this.views) bodies.push({ id, x: v.c.pos.x, y: v.c.pos.y, path: v.c.route, speed: v.speed, seated: v.c.seated });
+    const calls = walkSpacing(bodies);
+    for (const [id, v] of this.views) {
+      const call = calls.get(id);
+      const want = !call || call.side ? 1 : call.factor;
+      // Slowing down eases quicker than speeding up again (so a hold lands a body apart, the walk on starts soft).
+      v.pace += (want - v.pace) * Math.min(1, dt * (want < v.pace ? PACE_RATE * 2 : PACE_RATE));
+      if (want === 0 && v.pace < 0.02) v.pace = 0;
+      v.c.speed = v.speed * v.pace;
     }
   }
 

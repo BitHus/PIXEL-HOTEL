@@ -21,7 +21,7 @@ describe('tutorial 10 Dec guide focus', () => {
     expect(cookTarget('cook', null, true)).toBeNull();
   });
   it('every shown tavern step after the first serve has a panel mark; lines stay at most 8 words', () => {
-    for (const id of ['brew', 'cook', 'prices', 'decorate']) {
+    for (const id of ['brew', 'cook', 'decorate']) {
       expect(GUIDE_V2_STEPS.some((s) => s.id === id && s.available !== false && s.movedTo === undefined)).toBe(true);
       expect(panelMarkSelectors(id).length).toBeGreaterThan(0);
     }

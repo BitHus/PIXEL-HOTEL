@@ -6,6 +6,7 @@
 import type * as THREE from 'three';
 import { STALL_D, type PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
+import { boxFaces, plate } from './townPieces3d.ts';
 
 const TOP = 0.82;
 const FRONT = STALL_D - 0.5;
@@ -40,10 +41,11 @@ export function cooperGoods(t: THREE.Object3D): void {
   barrel(t, 2.6, 0.12, 0.82, 0.24, 0.5);
 }
 
-/** A block cube with a darker top rim. */
+/** A block cube with its own top colour: four sides and a top plate (SQ 13 DEC: 10 triangles, was two whole boxes, 24; the bottom never
+ * shows). */
 function cube(t: THREE.Object3D, s: number, side: PaletteName, top: PaletteName, x: number, y: number, z: number): void {
-  box(t, s, s, s, side, x, y, z, 0);
-  box(t, s * 0.98, 0.02, s * 0.98, top, x, y + s, z, 0);
+  boxFaces(t, s, s, s, side, x, y, z, [0, 1, 4, 5]);
+  plate(t, s, s, top, x, y + s, z, 'y');
 }
 
 /** Chip & Chisel (the block mason): block stacks on the counter, floor and wall samples on the shelf, a mallet and chisel, a stone pile. */
@@ -56,22 +58,20 @@ export function masonGoods(t: THREE.Object3D): void {
   cube(t, s, 'slate', 'steel', 0.41, TOP + s * 2, FRONT);
   cube(t, s, 'clay', 'green', 2.48, TOP, FRONT);
   cube(t, s, 'rust', 'clay', 2.7, TOP, FRONT);
-  box(t, s, s, 0.05, mat('sky'), 2.59, TOP + s, FRONT, 0);
+  // SQ 13 DEC: the glass block is a whole cube (a 0.05 thin pane read as a stray flat picture).
+  cube(t, s, 'sky', 'white', 2.59, TOP + s, FRONT);
   // A little stair block.
   box(t, 0.2, 0.1, 0.2, 'oak', 2.15, TOP, FRONT + 0.05, 0);
   box(t, 0.2, 0.1, 0.1, 'oak', 2.15, TOP + 0.1, FRONT, 0);
-  // Shelf: floor swatches (wood, stone, red cloth) and wall swatches (plaster, panels, brick) leaning on the back.
-  const swatch = (c: PaletteName, line: PaletteName, x: number, y: number): void => {
-    box(t, 0.36, 0.36, 0.04, c, x, y, 0.2, 0);
-    box(t, 0.36, 0.03, 0.045, line, x, y + 0.12, 0.2, 0);
-    box(t, 0.36, 0.03, 0.045, line, x, y + 0.24, 0.2, 0);
+  // Shelf: little stacks of real block cubes (SQ 13 DEC, owner: "that little card at the stall": the old flat striped floor and wall
+  // swatches leaning on the back read as stray pictures from the square). Each stack shows its top and its front.
+  const stack = (x: number, y: number, tones: readonly (readonly [PaletteName, PaletteName])[]): void => {
+    tones.forEach(([side, top], i) => cube(t, 0.17, side, top, x + (i === 1 ? 0.19 : 0), y + (i === 2 ? 0.17 : 0), 0.24));
   };
-  swatch('oak', 'walnut', 0.5, SHELF[0]);
-  swatch('slate', 'steel', 1.0, SHELF[0]);
-  swatch('crimson', 'red', 1.5, SHELF[0]);
-  swatch('cream', 'sand', 0.5, SHELF[1]);
-  swatch('walnut', 'oak', 1.0, SHELF[1]);
-  swatch('rust', 'cream', 1.5, SHELF[1]);
+  stack(0.36, SHELF[0], [['oak', 'tan'], ['walnut', 'oak'], ['tan', 'sand']]);
+  stack(1.12, SHELF[0], [['slate', 'steel'], ['steel', 'silver']]);
+  stack(0.36, SHELF[1], [['rust', 'clay'], ['clay', 'sand'], ['crimson', 'red']]);
+  stack(1.12, SHELF[1], [['cream', 'white'], ['silver', 'white']]);
   // Mallet and chisel on the shelf's right end.
   box(t, 0.22, 0.12, 0.12, 'oak', 2.25, SHELF[0], 0.26, 0);
   box(t, 0.04, 0.04, 0.3, 'walnut', 2.25, SHELF[0] + 0.04, 0.42, 0);
@@ -185,10 +185,13 @@ export function parcelGoods(t: THREE.Object3D): void {
   // Clothes: two cloth bundles (common, rare).
   parcel(t, 0.3, 0.14, 0.22, 'plum', 'gold', 2.2, TOP, FRONT);
   parcel(t, 0.26, 0.12, 0.2, 'gold', 'crimson', 2.62, TOP, FRONT + 0.03);
-  // The card stand: every parcel's card (contents and odds) is there to read.
-  box(t, 0.04, 0.16, 0.04, 'walnut', 1.12, TOP, FRONT + 0.2, 0);
-  const card = box(t, 0.26, 0.18, 0.02, 'cream', 1.12, TOP + 0.12, FRONT + 0.2, 0);
-  card.rotation.x = -0.3;
+  // The odds board: every parcel's contents and odds are there to read. SQ 13 DEC: a small framed chalk slate on two feet (a thin cream
+  // card on a stick read as a stray flat picture).
+  const bz = FRONT + 0.2;
+  for (const dx of [-0.11, 0.11]) box(t, 0.04, 0.06, 0.1, 'walnut', 1.12 + dx, TOP, bz, 0);
+  box(t, 0.32, 0.24, 0.05, 'walnut', 1.12, TOP + 0.05, bz, 0);
+  plate(t, 0.26, 0.18, 'night', 1.12, TOP + 0.08, bz + 0.027);
+  for (const [w, y] of [[0.18, 0.18], [0.14, 0.13]] as const) plate(t, w, 0.02, 'cream', 1.12, TOP + y, bz + 0.03);
   // Shelf stacks of brown-paper parcels.
   const papers: PaletteName[] = ['tan', 'sand', 'clay', 'tan'];
   papers.forEach((c, i) => parcel(t, 0.34, 0.2, 0.26, c, 'cream', 0.5 + i * 0.55, SHELF[0], 0.26));

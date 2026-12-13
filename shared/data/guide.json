@@ -4,7 +4,7 @@
     { "id": "zoom", "target": { "kind": "none" }, "text": "Welcome! {Zoom} to zoom in and out. Then tap the floor to walk.", "short": "{Zoom} to zoom" },
     { "id": "walk", "target": { "kind": "floor" }, "text": "{Tap} the floor to walk there.", "short": "{Tap} the floor to walk" },
     { "id": "holdwalk", "target": { "kind": "floor" }, "text": "Now press and {hold} the floor and move: your avatar keeps following.", "short": "Press and hold the floor" },
-    { "id": "menu", "target": { "kind": "furniture", "typeId": "register" }, "text": "{Tap} the register on the bar to open the menu: serve and set prices.", "short": "{Tap} the register" },
+    { "id": "menu", "target": { "kind": "furniture", "typeId": "register" }, "text": "{Tap} the register on the bar to open the menu: serve and choose what is on it.", "short": "{Tap} the register" },
     { "id": "pour", "target": { "kind": "stand" }, "text": "A guest wants a drink. {Tap} the guest, then {hold} the tap stand until the mug is full.", "short": "Serve a drink: {tap} the guest" },
     { "id": "serve", "target": { "kind": "guest" }, "text": "{Tap} the guest who waits to bring them the mug.", "short": "Bring the guest the mug" },
     { "id": "coins", "target": { "kind": "none" }, "text": "The guest eats, then pays: the coins fly into your register by themselves.", "short": "Wait for the guest to pay" },

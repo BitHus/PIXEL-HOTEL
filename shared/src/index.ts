@@ -66,7 +66,7 @@ export * from './firstTen.ts';
 export {
   GUIDE_V2_IDS, GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, GUIDE_V2_OFF, GUIDE_V2_STEPS, bonusGuideV2, canDoNow as guideV2CanDoNow, currentStep as guideV2Current, forcedCurrent as guideV2Forced,
   guideV2Finished, guideV2ForPlayer, guideV2FromOld, guideV2Hint, guideV2HoldOpen, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
-  isShown as guideV2Shown, nextAfterDone as guideV2NextAfterDone, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2,
+  isShown as guideV2Shown, nextAfterDone as guideV2NextAfterDone, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, withTurnStep,
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
 export * from './guideStock.ts';
@@ -175,6 +175,7 @@ export * from './makeMax.ts';
 export * from './machineState.ts';
 export * from './menuEdit.ts';
 export * from './guests.ts';
+export * from './guestSpacing.ts';
 export * from './blockTypes.ts';
 export * from './blocks.ts';
 export * from './blockUndo.ts';

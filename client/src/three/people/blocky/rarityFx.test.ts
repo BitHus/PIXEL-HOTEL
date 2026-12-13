@@ -176,6 +176,9 @@ const A2: [string, keyof Look][] = [
   ['leather_boots', 'shoesStyle'], ['rope_sandals', 'shoesStyle'], ['riding_boots', 'shoesStyle'], ['gilded_slippers', 'shoesStyle'],
   ['eye_patch', 'face'], ['kerchief_mask', 'face'], ['monocle', 'face'], ['half_mask', 'face'],
   ['wooden_ladle', 'hand'], ['broom', 'hand'], ['landing_net', 'hand'], ['bouquet', 'hand'], ['ember_torch', 'hand'],
+  // MI-6 (13 Dec): on your back
+  ['seed_basket', 'back'], ['quiver', 'back'], ['fish_basket', 'back'], ['ore_hod', 'back'], ['buckler', 'back'], ['pilgrim_cape', 'back'],
+  ['greenleaf_wings', 'back'], ['dusk_wings', 'back'],
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);

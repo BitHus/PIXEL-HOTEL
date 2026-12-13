@@ -12,6 +12,7 @@ import { ramp4, type Look } from '../people/look3d.ts';
 import { BlockyBuilder } from '../people/blocky/builder.ts';
 import { BOTTOMS, OUTER, TOPS } from '../people/blocky/clothes.ts';
 import { HATS } from '../people/blocky/hats.ts';
+import { BACK_MI6_ICON } from '../people/blocky/backPieces.ts';
 import { BACK, FACE, HAND, SHOES } from '../people/blocky/slots.ts';
 import { buildLanternWings } from '../people/blocky/wings.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
@@ -72,6 +73,15 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   half_mask: { turn: 0, lift: -0.55 },
   eye_patch: { turn: 0, lift: -0.55 },
   kerchief_mask: { turn: 0, lift: -0.55 },
+  // MI-6: the wings spread flat toward the camera like the moth wings (no glints); packs from behind over the shoulder
+  greenleaf_wings: { turn: 0, lift: -0.5, noFx: true },
+  dusk_wings: { turn: 0, lift: -0.5, noFx: true },
+  seed_basket: { turn: PI - 0.5, lift: -0.2 },
+  quiver: { turn: PI - 0.4, lift: -0.2 },
+  fish_basket: { turn: PI - 0.5, lift: -0.2 },
+  ore_hod: { turn: PI - 0.5, lift: -0.25 },
+  buckler: { turn: PI, lift: -0.3 },
+  pilgrim_cape: { turn: PI - 0.6, lift: -0.3 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {
@@ -104,6 +114,7 @@ function build(id: string, skin: PaletteName): BlockyBuilder | null {
   else if (c.slot === 'outer' && OUTER[id]) OUTER[id]!(f, ...two(['walnut', 'gold']));
   // EI-R2 new slots (people/blocky/slots.ts): the piece on its own bones, no body.
   else if (id === 'moth_wings') buildLanternWings(f, WING_ICON_RAISE);
+  else if (BACK_MI6_ICON[id]) BACK_MI6_ICON[id]!(f, ...two(['green', 'lime']));
   else if (c.slot === 'back' && BACK[id]) BACK[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'hand' && HAND[id]) HAND[id]!(f, ...two(['walnut', 'gold']));
   else if (c.slot === 'face' && FACE[id]) FACE[id]!(f, ...two(['walnut', 'gold']));

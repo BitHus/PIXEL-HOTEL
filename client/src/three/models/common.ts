@@ -6,6 +6,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { PALETTE_NAMES, type FurnitureType, type PaletteName } from '@pixel-hotel/shared';
 import { flame, mat, matLook, U } from '../kit.ts';
 import { liteLook } from '../room/mergeStatic.ts';
+import { type LeanPart, registerLean } from './leanTwin.ts';
 
 export type C = PaletteName | THREE.Material;
 /** Builds a model into g, facing +z, centred on a w x d footprint (cells), floor at y = 0. */
@@ -165,6 +166,8 @@ function bake(raw: THREE.Group): THREE.Group {
   // userData.lite so a lite room batch draws the light look of a BAKED model too (before, only loose rounded boxes got it).
   const liteByMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
   let liteDiffers = false;
+  const parts: LeanPart[] = [];
+  const partsByMat = new Map<THREE.Material, LeanPart[]>();
   const fires: { x: number; y: number; z: number; size: number; light: number; range: number }[] = [];
   const v = new THREE.Vector3();
   raw.traverse((o) => {
@@ -193,6 +196,12 @@ function bake(raw: THREE.Group): THREE.Group {
     const liteList = liteByMat.get(o.material as THREE.Material) ?? [];
     liteList.push(liteGeo);
     liteByMat.set(o.material as THREE.Material, liteList);
+    // HOTEL 13 DEC: the part as it was (its parameters and place) for the LEAN twin (leanTwin.ts), computed only if a lean merge asks.
+    const part: LeanPart = { geo: src, matrix: o.matrixWorld.clone(), material: o.material as THREE.Material };
+    parts.push(part);
+    const own = partsByMat.get(o.material as THREE.Material) ?? [];
+    own.push(part);
+    partsByMat.set(o.material as THREE.Material, own);
   });
   const out = new THREE.Group();
   for (const [material, geos] of byMat) {
@@ -205,6 +214,7 @@ function bake(raw: THREE.Group): THREE.Group {
     }
     for (const g of liteGeos) g.dispose();
     if (!merged) continue;
+    registerLean(merged, (merged.userData.lite as THREE.BufferGeometry | undefined) ?? merged, parts, partsByMat.get(material) ?? []);
     const mesh = new THREE.Mesh(merged, material);
     const see = !(material as THREE.MeshStandardMaterial).transparent;
     mesh.castShadow = see;

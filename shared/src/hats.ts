@@ -27,6 +27,14 @@ export const MINER_CAP_VISITS = 10;
 export const LANDING_NET_KINDS = 8;
 /** MI-3: Bone King kills that earn the ember torch (the first one gives the knight helm; OWNER OPEN). */
 export const EMBER_TORCH_KINGS = 3;
+/** MI-6: fish caught in all (every catch of a fish kind in the Book counts) that earn the fish basket (OWNER OPEN). */
+export const FISH_BASKET_CATCHES = 15;
+/** MI-6: mine visits that earn the ore hod (the miner lamp cap comes at MINER_CAP_VISITS; OWNER OPEN). */
+export const ORE_HOD_VISITS = 25;
+/** MI-6: mimics (the golden chests that bite) killed that earn the buckler (OWNER OPEN). */
+export const BUCKLER_MIMICS = 3;
+/** MI-6: Bone King kills that earn the dusk wings (1 = knight helm, 3 = ember torch; OWNER OPEN). */
+export const DUSK_WINGS_KINGS = 5;
 
 /**
  * The event hats the player has earned from what the game already remembers (Player.seen, mineVisits), owned or not:
@@ -44,6 +52,11 @@ export function earnedHats(p: Pick<Player, 'seen' | 'mineVisits'>): string[] {
   // MI-3: two hand pieces are deeds too (same once-per-account grant, reason 'deed')
   if (FISH_TYPES.filter((f) => isSeen(p.seen, f.id)).length >= LANDING_NET_KINDS) out.push('landing_net');
   if (seenCount(p.seen, enemyKey('bone_king')) >= EMBER_TORCH_KINGS) out.push('ember_torch');
+  // MI-6: four back pieces are deeds too
+  if (FISH_TYPES.reduce((n, f) => n + seenCount(p.seen, f.id), 0) >= FISH_BASKET_CATCHES) out.push('fish_basket');
+  if (p.mineVisits >= ORE_HOD_VISITS) out.push('ore_hod');
+  if (seenCount(p.seen, enemyKey('mimic')) >= BUCKLER_MIMICS) out.push('buckler');
+  if (seenCount(p.seen, enemyKey('bone_king')) >= DUSK_WINGS_KINGS) out.push('dusk_wings');
   return out;
 }
 

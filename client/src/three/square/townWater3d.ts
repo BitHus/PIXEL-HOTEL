@@ -9,15 +9,21 @@
 // big bowl and the small top bowl, falls from both bowls, four arcing JETS from the basin's edge toward the middle, a SPARKLE ring where
 // the falls land and a few COIN glints on the basin floor. Kinds per vertex (aWater.y): 0 a surface, 1 a falling stream or jet, 2 the
 // sparkle ring, 3 a coin. Still one mesh, one draw call.
+// SQ 13 DEC: the falls are full soft CURTAINS (an open ring of water from each bowl's lip to the pool under it) and both bowls are open
+// (fountain3d.ts); the old four flat strips per bowl are gone.
 import * as THREE from 'three';
 import { canalCells, SQUARE_H, SQUARE_W } from '@pixel-hotel/shared';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import { canalHole, WATER_Y } from './townCanal3d.ts';
 
 /** The fountain's water (local to its middle; world units = cells): the basin disc inside the rim, the upper bowl, the falls. */
+/** SQ 13 DEC (owner: "the water at the top", "the water in the middle"): the bowls are open with a stone lip (`lip`, `topLip` wide) and
+ * the falls are full water CURTAINS from just outside each lip, flaring out a little as they drop (`flare`); `segs` round, `rows` down. */
 export const FOUNTAIN_WATER = {
-  basinY: 0.38, basinR: 2.2, bowlY: 1.585, bowlR: 1.2, topY: 2.305, topR: 0.6,
-  fallR: 1.3, topFallR: 0.68, fallW: 0.2, falls: 4, jets: 4, jetFrom: 2.1, jetTo: 1.45, jetPeak: 0.62, coins: 9,
+  basinY: 0.38, basinR: 2.2, bowlY: 1.585, bowlR: 1.2, topY: 2.305, topR: 0.8,
+  lip: 0.14, topLip: 0.1, drumR: 0.46, drumH: 0.16,
+  curtainGap: 0.025, flare: 0.26, topFlare: 0.1, segs: 12, topSegs: 10, rows: 3,
+  jets: 4, jetFrom: 2.12, jetTo: 1.84, jetPeak: 0.42, coins: 9,
 } as const;
 /** WT2: the town's foam line (blocks): thin, only at the banks (the shared 'clear' tone's 0.3 covered a third of the 2-wide canal). */
 export const TOWN_FOAM = 0.12;
@@ -104,16 +110,29 @@ export function waterDisc(buf: Buf, x: number, y: number, z: number, r: number, 
   for (let i = 0; i < sides; i++) buf.idx.push(b, b + 1 + i, b + 1 + ((i + 1) % sides));
 }
 
-/** A falling stream: an upright quad of width w from y1 down to y0, facing outward from (cx, cz). Pure. */
-export function waterFall(buf: Buf, cx: number, cz: number, angle: number, radius: number, w: number, y0: number, y1: number): void {
+/** SQ 13 DEC: a falling water CURTAIN, a full open ring round (cx, cz): it leaves a bowl's lip at radius r1, height y1, and falls to y0,
+ * bending out like thrown water (the radius grows by `flare` x the square root of the drop; rows bunch up near the lip where it bends).
+ * Kind 1 (the falling-stream look); aWater.x = 1 + the drop share (0 at the lip, 1 at the foot), so the town material softens the curtain
+ * toward its foot and gives it streaks (createTownWater). segs x rows quads. Pure. */
+export function waterCurtain(buf: Buf, cx: number, cz: number, r1: number, flare: number, y0: number, y1: number, segs: number, rows: number): void {
   const b = buf.pos.length / 3;
-  const x = cx + Math.sin(angle) * radius;
-  const z = cz + Math.cos(angle) * radius;
-  const tx = Math.cos(angle) * (w / 2);
-  const tz = -Math.sin(angle) * (w / 2);
-  buf.pos.push(x - tx, y0, z - tz, x + tx, y0, z + tz, x + tx, y1, z + tz, x - tx, y1, z - tz);
-  for (let i = 0; i < 4; i++) buf.water.push(0, 1);
-  buf.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+  for (let j = 0; j <= rows; j++) {
+    const u = (j / rows) ** 2;
+    const r = r1 + flare * Math.sqrt(u);
+    const y = y1 + (y0 - y1) * u;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      buf.pos.push(cx + Math.sin(a) * r, y, cz + Math.cos(a) * r);
+      buf.water.push(1 + u, 1);
+    }
+  }
+  for (let j = 0; j < rows; j++) {
+    for (let i = 0; i < segs; i++) {
+      const a = b + j * segs + i;
+      const n = b + j * segs + ((i + 1) % segs);
+      buf.idx.push(a, a + segs, n + segs, a, n + segs, n);
+    }
+  }
 }
 
 /** SQ1: an arcing JET, a ribbon (w wide, flat to the ground) from radius r0 at the water up over `peak` and down at radius r1, along the
@@ -178,14 +197,20 @@ export function townWaterBuffer(fountain: { x: number; z: number } | null): Buf 
     const F = FOUNTAIN_WATER;
     const { x, z } = fountain;
     waterDisc(buf, x, F.basinY, z, F.basinR, 12);
-    waterDisc(buf, x, F.bowlY, z, F.bowlR, 10);
-    waterDisc(buf, x, F.topY, z, F.topR, 8);
-    // The big bowl spills into the basin, the top bowl into the big bowl (turned half a step: the falls never stand in one line).
-    for (let k = 0; k < F.falls; k++) waterFall(buf, x, z, Math.PI / 4 + (k * Math.PI * 2) / F.falls, F.fallR, F.fallW, F.basinY, F.bowlY - 0.04);
-    for (let k = 0; k < F.falls; k++) waterFall(buf, x, z, (k * Math.PI * 2) / F.falls, F.topFallR, F.fallW * 0.7, F.bowlY, F.topY - 0.03);
-    // The jets rise between the rim's seats (the seats sit on the four sides), a little off the falls so they never overlap.
-    for (let k = 0; k < F.jets; k++) waterJet(buf, x, z, Math.PI / 4 + (k * Math.PI * 2) / F.jets + 0.3, F.jetFrom, F.jetTo, F.basinY, F.jetPeak, 0.09);
-    sparkleRing(buf, x, F.basinY + 0.004, z, F.fallR - 0.22, F.fallR + 0.32, 12);
+    waterDisc(buf, x, F.bowlY, z, F.bowlR, 12);
+    // The top bowl's water (its middle is under the statue's drum).
+    waterDisc(buf, x, F.topY, z, F.topR, 10);
+    // SQ 13 DEC: the big bowl spills into the basin and the top bowl into the big bowl as full soft curtains, each from just outside its
+    // stone lip (was four thin flat strips that read as one broken cyan bar).
+    const lipB = F.bowlR + F.lip + F.curtainGap;
+    const lipT = F.topR + F.topLip + F.curtainGap;
+    waterCurtain(buf, x, z, lipB, F.flare, F.basinY, F.bowlY + 0.02, F.segs, F.rows);
+    waterCurtain(buf, x, z, lipT, F.topFlare, F.bowlY, F.topY + 0.02, F.topSegs, F.rows - 1);
+    // The jets rise between the rim's seats (the seats sit on the four sides) and land just outside the big curtain.
+    for (let k = 0; k < F.jets; k++) waterJet(buf, x, z, Math.PI / 4 + (k * Math.PI * 2) / F.jets + 0.3, F.jetFrom, F.jetTo, F.basinY, F.jetPeak, 0.13);
+    // Sparkle where each curtain lands (the basin's ring and a small one in the big bowl).
+    sparkleRing(buf, x, F.basinY + 0.004, z, lipB + F.flare - 0.16, lipB + F.flare + 0.24, 12);
+    sparkleRing(buf, x, F.bowlY + 0.004, z, lipT + F.topFlare - 0.06, F.bowlR - 0.02, 10);
     coinGlints(buf, x, F.basinY + 0.002, z, 0.95, 2.0, F.coins);
   }
   return buf;
@@ -215,6 +240,31 @@ export function createTownWater(fountain: { x: number; z: number } | null): Town
     { tone: 'clear', side: THREE.DoubleSide, foam: TOWN_FOAM },
   );
   const material = look.material;
+  // SQ 13 DEC: the fountain's CURTAINS (kind 1 with aWater.x >= 1, see waterCurtain) after the shared look: bright and nearly solid at the
+  // lip, softer toward the foot, with standing ribbons round the ring (the shared look's streaks run down through them) and a white
+  // foam skirt where they land. The plain falls of other places keep the shared look untouched (their aWater.x is 0).
+  const centre = new THREE.Vector2(fountain?.x ?? 0, fountain?.z ?? 0);
+  const shared = material.onBeforeCompile;
+  material.onBeforeCompile = (sh, r) => {
+    shared.call(material, sh, r);
+    sh.uniforms.uFountainC = { value: centre };
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform vec2 uFountainC;')
+      .replace(
+        'totalEmissiveRadiance += wGlow;',
+        `totalEmissiveRadiance += wGlow;
+  if (vWater.y > 0.5 && vWater.y < 1.5 && vWater.x > 0.5) {
+    float cu = clamp(vWater.x - 1.0, 0.0, 1.0);
+    vec2 d = vWaterPos.xz - uFountainC;
+    float ang = atan(d.y, d.x);
+    float rib = 0.5 + 0.5 * sin(ang * 23.0 + sin(ang * 5.0) * 1.7);
+    float lipGlow = 1.0 - smoothstep(0.0, 0.18, cu);
+    float skirt = smoothstep(0.82, 1.0, cu);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.93, 0.97, 1.0), (lipGlow * 0.45 + skirt * 0.5 + rib * 0.08) * (1.0 - uNight * 0.5));
+    diffuseColor.a = mix(0.88, 0.5, cu) * (0.8 + 0.2 * rib) + skirt * 0.25;
+  }`,
+      );
+  };
   const mesh = tagWater(new THREE.Mesh(geo, material));
   mesh.name = 'town-water';
   mesh.receiveShadow = true;

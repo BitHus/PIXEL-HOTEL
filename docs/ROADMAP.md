@@ -25,14 +25,18 @@ Follows docs/PLAN-NEXT-8DEC.md (owner "all good ideas"): no new systems for two 
 14. Wardrobe panel: your clothes with counts, rank frames and set progress; one or two legendary blocks that really shine. (EI-U1, LB1) M. OWNER: block source (default build, 11 Dec).
 15. Show off more: pick the badges on your player card, and trophies you can place. (C12, TP4) M. [9 Dec: trophies ON (owner "trophies may go on"; TROPHIES_ENABLED true, ?trophies=0 off; staged ladder step 'trophies' at renown 1300). Placeable already as onSurface decor (bar, tables); LEFT: TP4 trophy shelf, own 3D trophy models (they draw a placeholder), badges.]
 
+## TOWN AND TAVERN TOGETHER (owner 13 Dec; order chosen by the manager)
+1. [ ] CS-1 outer ring of the square (FIXLIST CS-1; waiting for the owner choice: landscape recommended).
+2. [ ] TW-NPC right after CS-1, same files: now and then a townsperson walks from the square to your tavern door, goes in and arrives inside as a guest; more when open and busy, a passer-by looks at the sign when closed; sometimes a happy guest walks out. Looks only: no change to guest rate or money. Needs GW-1 (guests never overlap) first.
+
 ## MORE OF WHAT WE HAVE MI (owner 10 Dec: "focus on more blocks and items, more of what we already have"; plan docs/PLAN-MORE-ITEMS-10DEC.md: counts of today, 13 rules, 14 batches of 8-13 ORIGINAL items, each for ONE worker in one go; existing sources only, no new money, no SAVE bump, all numbers PROPOSALS; the 24 new blocks and the 12 rare finds (RF) are other workers and not repeated)
 - [x] MB MORE BLOCKS (coder 10 Dec, NOTES MORE BLOCKS 10 DEC): 24 new blocks (building sets, nature, cosy and festive, 4 glowing), 7 catalog starters (in both block packs) + 17 splice-only with ONE hand-made recipe each (always a new seed in, so no existing pair moves), own face textures, seed pips + trees, icons, rare fx. OWNER OPEN: the values, hardness and ranks.
 - [x] MI-1 SNUG BEDCHAMBER (done 10 Dec, NOTES MI-1 + MI-2): 12 hotel-room pieces (4 beds; today the game has ONE) + room theme. M. data+art. Q no.
 - [x] MI-2 FISH KITCHEN (done 10 Dec, NOTES MI-1 + MI-2): 10 dishes from the 19 fish that have no use; nothing dearer than today per rank. S. shared data. Q no. First batch also checks: a claimed Book step / trophy is never paid twice when a collection grows.
-- [ ] MI-3 HANDS, FEET AND FACES: 13 clothes for the thinnest slots (shoes 2, face 1, hand 3 today); tailor, packs, deeds, splice, Bone King. M. data+art. Q no.
-- [ ] MI-4 FLOORS AND WALLS: 6 floors + 6 walls (stall and workshop). S-M. art. Q no.
-- [ ] MI-5 MINER'S LODGE: 12 mine-theme pieces (0 today), all workshop recipes that eat ore, bars and coal + room theme. M. data+art. Q no.
-- [ ] MI-6 ON YOUR BACK: 8 back pieces (3 today): packs, shield, long cape, two ultra rare wings. M. art. Q owner: a legendary pair waits for RL1.
+- [x] MI-3 HANDS, FEET AND FACES (done 10 Dec, NEWS 10 Dec): 13 clothes for the thinnest slots (shoes 2, face 1, hand 3 today); tailor, packs, deeds, splice, Bone King. M. data+art. Q no.
+- [x] MI-4 FLOORS AND WALLS (done 10 Dec, NEWS 10 Dec): 6 floors + 6 walls (stall and workshop). S-M. art. Q no.
+- [x] MI-5 MINER'S LODGE (done 10 Dec, NEWS 10 Dec): 12 mine-theme pieces (0 today), all workshop recipes that eat ore, bars and coal + room theme. M. data+art. Q no.
+- [x] MI-6 ON YOUR BACK (done 13 Dec, NOTES MI-6): 8 back pieces (3 today): packs, shield, long cape, two ultra rare wings. M. art. Q owner: a legendary pair waits for RL1.
 - [ ] MI-7 FISHER'S REST: 12 lake pieces from flotsam (old boot, driftwood, shell, bottle) + room theme. M. data+art. Q no.
 - [ ] MI-8 FIELD AND CASK: 6 crops, 4 drinks, 6 dishes inside today's price bands. M. shared data+art. Q no. Not at the same time as MI-2.
 - [ ] MI-9 CLAW PILE, SECOND SHELF: 12 new prizes (16 today), decor only. M. data+art. Q no.

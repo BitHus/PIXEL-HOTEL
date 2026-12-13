@@ -386,6 +386,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   (the price reactions cheap / fair / high / too high with the face, "What a lovely tavern!", table talk, toasts, order_wait,
   unhappy, thanks, no_seat, no_menu). At least 6 lines per moment, at most 40 characters, never the same line twice in a row per
   moment; a chance per moment (config TALK_CHANCE; chatty more, hurried less). Bubbles follow the reading-pace rule.
+- NO PRICE SETTING (owner 13 Dec, OWNER-DECISIONS L21; wins over the price lines below): every drink and dish sells at its default price (its baseValue); there is no price stepper, no price hint and no GameAPI path that changes a price (setMenuEntry takes only on/off); an old save's custom price is ignored (MenuEntry.price is always the default; no SAVE bump); the dear / cheap menu remarks are gone. Choosing WHAT is on the menu stays.
 - Price feedback (this is how the player learns the menu prices): a guest has a tolerance in [0.8, 1.4] and orders when the price
   is at most baseValue * tolerance. Bought at price <= 0.7 * baseValue * tolerance: big smile (too cheap). Bought at a higher
   price: smile (fair). Refused at price <= 1.15 * baseValue * tolerance: shrug (a bit high). Refused above that: frown (too
@@ -420,7 +421,7 @@ FurnitureItem: { uid, typeId, ownerId, roomId (null = in inventory), x, y, facin
   brewing barrel from crops in real time. (Step S1 removed the market corner and its customers; the stall table, shelves and cases are decor.) Away rule: at most 3 guests sit with an open
   order and they do not walk off. Part C: tap a brewing barrel (the avatar walks next to it) = the Brewing panel (a card per recipe in drinks.json with inputs and what you own,
   time, mugs, value; one brew per barrel; more barrels = more at once; a ready brew is collected by the tap); tap the bar = the Menu panel (tabs Serve and Menu: On/Off,
-  a price stepper of 10% of the baseValue between 1 and 3 x, stock, the price face and a hint; out of stock = off the menu; an empty menu says how to fill it).
+  the price as information (fixed at the baseValue, L21: no price setting), stock; out of stock = off the menu; an empty menu says how to fill it).
   Tavern texts say Tavern; old saves get one intro toast (introSeen), new games a short line. Details: STEP 9t and 9t C in the notes.
   STEP T1 (the bar with taps, the register and the kitchen; NOTES T1): tap the REGISTER on the bar = the bar's panel (Serve / Menu / Sell) and collected coins fly into it; tap a TAP STAND = the
   Taps panel (2 taps per stand, each holds one brewed drink, at most 12 mugs; Load from the bag by a number or Fill, Unload gives them back; ledger reason 'tap'). A drink is on the menu only while
@@ -895,7 +896,7 @@ CLAUDE.md keeps a short form of each and points here as MOVED-<tag>.
 ### MOVED-TAVERN-GUESTS
 - TAVERN (9t, done; S1 retired the loot shop): the shop room is the tavern (kind 'shop', same room id; the counter is the bar). BAR GUESTS (TF; OFF since 19 Nov, owner: config BAR_GUESTS_ENABLED = false; when on:) about 30% of single guests stand at a spot in front of the bar instead of sitting (drinks only, 60 s patience, drink 6-10 s on the spot, coins and mug ON THE BAR, a +5% speed tip when handed over within 20 s); you pour as usual and tap the guest or its chip (or Serve all) to hand the mug over from the staff side; the orders strip chips show a bar or table badge, a pouring state and Grab all / Serve all. GUESTS (alone,
   pairs, groups of 3 (OWN-4: the members of a group walk in ONE BY ONE, GUEST_GROUP_STAGGER_MS apart; the rate is unchanged), every 45 s * 100 / (100 + appeal), never more than seats) sit at a table, order from the MENU (tap the bar: Serve and
-  Menu tabs; each drink or dish On/Off with a price stepper; price rule = tolerance + the four faces; out of stock = off), you tap the guest:
+  Menu tabs; each drink or dish On/Off at its fixed default price (L21); price rule = tolerance + the four faces; out of stock = off), you tap the guest:
   the avatar carries the order from the bar (queue of 3), the guest eats 20 to 40 s and leaves coins + an empty mug that are COLLECTED
   AUTOMATICALLY (owner 17 Nov: same ledger reason, coin fx and popups still play; old piles in saves stay tappable; pouring, serving, buying stay manual; unserved after 90 s = unhappy). Drinks: BREWING BARREL (tap it: Brewing panel, one brew at a time, real time, tap to
   collect) and TAPS (T1, below). Dishes: the stove (K1). Away: at most 3 seated orders; offline catch-up only fills seats (looks back at most 8 h).

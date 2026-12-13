@@ -291,7 +291,7 @@ export const tavernApi = {
     return tavernApi.menuRowViews(h);
   },
 
-  async setMenuEntry(h: LocalGameAPI, id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null> {
+  async setMenuEntry(h: LocalGameAPI, id: string, change: { on?: boolean }): Promise<MenuRowView[] | null> {
     const next = setMenu(h.state, id, change);
     if (!next) return null;
     h.commit(next);

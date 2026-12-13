@@ -86,10 +86,21 @@ export const FIRST_GUEST_DELAY_MS = 8_000;
 export const GUEST_MAX = 8;
 /** How often guests come alone, as a pair, or as a group of 3 (weights). */
 export const GUEST_GROUP_WEIGHTS = [5, 4, 2] as const;
-/** The members of a group walk in this far behind each other, px. */
-export const GUEST_GROUP_GAP_PX = 16;
+/** The members of a group wait outside the door this far behind each other, px (GW-1: at least a body width, was 16). */
+export const GUEST_GROUP_GAP_PX = 32;
 /** OWN-4 (b): the members of a pair or group come in ONE BY ONE, this far apart (ms), so the door never shows a batch. The average guest rate is unchanged. */
 export const GUEST_GROUP_STAGGER_MS = 4000;
+/** GW-1 (13 Dec): a guest's body width on the floor, px (the 3D doll's head is about 0.7 units = 22 px): two standing or walking guests keep at least this far apart. */
+export const GUEST_BODY_PX = 24;
+/** GW-1: the door has two lanes, this far left and right of its middle: guests come IN on the right cell and go OUT on the left one, px. */
+export const GUEST_DOOR_LANE_PX = 16;
+/** GW-1: a guest walking behind another slows down over this distance before stopping at GUEST_BODY_PX, px. */
+export const GUEST_FOLLOW_EASE_PX = 20;
+/** GW-1: guests look this far ahead (px) and this long ahead (ms) for someone they would bump into. */
+export const GUEST_LOOK_PX = 96;
+export const GUEST_LOOK_MS = 900;
+/** GW-1: a guest who gives way to someone walking straight at them steps this far aside, px. */
+export const GUEST_SIDESTEP_PX = 28;
 /**
  * A seat is a tavern seat when a table (a surface item, or the bar) is at most this far from the
  * seat's centre, px. On the 32 px cell grid (BG1) that is a stool on a cell right next to a table
@@ -171,11 +182,7 @@ export const BAR_SHARE_ASSUMED = 0.3;
 export const AWAY_ORDERS_MAX = 3;
 /** The menu panel shows this many last prices paid per drink or dish. */
 export const MENU_HISTORY_LENGTH = 5;
-/** The Menu panel's price stepper moves by this share of the item's baseValue (at least 1 gold). */
-export const MENU_PRICE_STEP = 0.1;
-/** The stepper stops at this multiple of the baseValue (guests never pay that much; the panel says so). */
-export const MENU_PRICE_MAX_MULT = 3;
-/** The Menu panel's face for a price: the guest with the middle tolerance of CUSTOMER_TOLERANCE_MIN..MAX. */
+/** The face of a fair price: the guest with the middle tolerance of CUSTOMER_TOLERANCE_MIN..MAX. */
 export const MENU_FACE_TOLERANCE = 1.1;
 
 

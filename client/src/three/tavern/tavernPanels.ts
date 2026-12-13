@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  cookMs, getDrinkType, getMaterialType, ordersStrip, paletteColor, prepBonus, stashPieces, stepPrice, tapCapOf, tapStands,
+  cookMs, getDrinkType, getMaterialType, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -141,20 +141,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     menuRows = await api.getMenu();
     drawMenu();
   };
-  const changeMenu = async (id: MaterialId, change: { on?: boolean; price?: number }): Promise<void> => {
+  // NO PRICE SETTING (owner 13 Dec): the only menu choice is on / off; every sale is at the default price.
+  const changeMenu = async (id: MaterialId, change: { on?: boolean }): Promise<void> => {
     const rows = await api.setMenuEntry(id, change);
     if (!rows) return toast('That did not work.');
     menuRows = rows;
-    if (change.price !== undefined) guideEvent('prices_set');
     drawMenu();
   };
   const menu = createMenuPanel(ui, {
     serve: (guestId) => h.serveTap(guestId),
     toggle: (id, on) => void changeMenu(id, { on }),
-    step: (id, dir) => {
-      const row = menuRows.find((r) => r.id === id);
-      if (row) void changeMenu(id, { price: stepPrice(row.price, row.baseValue, dir) });
-    },
     openTaps: () => tp.openTaps(),
   });
   panels.add('menu', menu.el);

@@ -765,5 +765,23 @@
       "kind": "clothing",
       "id": "bouquet"
     }
+  },
+  {
+    "id": "greenleaf_wings_seed",
+    "name": "Greenleaf wings seed",
+    "rank": "ultra_rare",
+    "baseValue": 30,
+    "specialOnly": true,
+    "icon": {
+      "shape": "seed",
+      "colors": [
+        "forest",
+        "lime"
+      ]
+    },
+    "grows": {
+      "kind": "clothing",
+      "id": "greenleaf_wings"
+    }
   }
 ]

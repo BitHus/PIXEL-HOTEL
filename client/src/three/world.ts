@@ -2,14 +2,20 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
-import { ball, box, cyl, flame, hex, mat, U } from './kit.ts';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomAnnex, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
+import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
-import { lookFor, styleMaterial } from './room/styleLooks.ts';
+import { buildKitchenShell, HEARTH_LINTEL_Y, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
+import { shellOn } from './room/shell/shellFlags.ts';
+import type { YieldBox } from './room/shell/shellKit.ts';
+import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
 const LOW = 0.12;
+/** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
+const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };
 
 interface Wall {
   group: THREE.Group;
@@ -29,6 +35,8 @@ export interface World {
   night?(on: boolean): void;
   /** Optional, every frame before drawing: hide static parts the camera cannot see (SQ3: the castle square's tight box cull). */
   cull?(camera: THREE.Camera): void;
+  /** Optional (TAVERN LOOK 13 DEC, plan S3): the room shell's shelves and pans step aside for these placed wall items (world boxes). */
+  shellYield?(items: readonly YieldBox[]): void;
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -49,10 +57,48 @@ function wallUppers(room: Room): THREE.Material[] {
   return [styleMaterial('wall', look)];
 }
 
-function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false): void {
+/** TAVERN LOOK 13 DEC: a kitchen wall piece (stone footing, limewash, no rail) and a piece over the cooking hearth (only above its lintel). */
+interface PieceLook {
+  kitchen?: boolean;
+  /** The piece starts at this height (the hearth below it is the shell's). */
+  cutBelow?: number;
+}
+
+/** Footing stones a little proud of a kitchen wall's stone band (width, height, x, y, colour), varied by the piece index. */
+const FOOTING_STONES: readonly (readonly [number, number, number, number, PaletteName])[][] = [
+  [[0.34, 0.2, -0.24, 0.08, 'sand'], [0.28, 0.18, 0.2, 0.42, 'oak']],
+  [[0.3, 0.22, 0.1, 0.12, 'oak'], [0.36, 0.17, -0.18, 0.47, 'sand']],
+  [[0.26, 0.2, 0.28, 0.3, 'sand'], [0.32, 0.19, -0.3, 0.5, 'tan']],
+];
+
+function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: number, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], trim: PaletteName, doorway = false, look: PieceLook = {}): void {
   const group = new THREE.Group();
   group.position.set(x, 0, z);
   group.rotation.y = Math.atan2(-nx, -nz);
+  if (look.cutBelow) {
+    box(group, 1.02, WALL_H - look.cutBelow, 0.18, uppers[i % uppers.length]!, 0, look.cutBelow, -0.1, 0);
+    box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
+    p.add(group);
+    return;
+  }
+  if (look.kitchen) {
+    // Kitchen: a rough stone footing (warm tan stone, a few stones proud) under limewash; no wooden rail.
+    box(group, 1.02, 0.8, 0.22, 'tan', 0, 0, -0.09, 0);
+    box(group, 1.02, 0.04, 0.24, 'oak', 0, 0.78, -0.08, 0);
+    for (const [w, h, sx, sy, c] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h, 0.03, c, sx, sy, 0.02, 0);
+    box(group, 1.02, WALL_H - 0.8, 0.18, uppers[i % uppers.length]!, 0, 0.8, -0.1, 0);
+    box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
+    if (i % 3 === 0 && !doorway) box(group, 0.16, WALL_H, 0.26, trim, -0.5, 0, -0.08);
+    if (hasWindow && !doorway) {
+      box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
+      box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
+      box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
+      box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
+      box(group, 0.82, 0.08, 0.34, 'tan', 0, 1.0, -0.04, 0);
+    }
+    p.add(group);
+    return;
+  }
   // Local +z points into the room. The upper part is a plain box: its faces carry the style texture (32 px per cell).
   box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
@@ -228,8 +274,16 @@ export function buildWorld(room: Room): World {
   const doorCx = doorX(room) / U;
   const doorZ = doorY(room) / U;
   const uppers = wallUppers(room);
-  const doorCells = innDoorCells(room);
   const trim: PaletteName = cellar ? 'dusk' : 'walnut';
+  // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
+  const shell = shellOn();
+  const ax = tavern && shell ? roomAnnex(room) : null;
+  const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
+  const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
+  const doorCells = innDoorCells(room);
+  const layout = annex ? kitchenLayout(annex, [...doorCells].map((k) => k.split(',').map(Number)).filter(([, r]) => r === annex.z0).map(([c]) => c!)) : null;
+  const hearthCols = layout?.hearth ?? [];
+  const kitchenUppers = room.wallStyle === 'bare' ? [mat('cream')] : uppers;
   // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
   const dirs = new Map<string, Wall>();
   const dirGroup = (nx: number, nz: number): THREE.Group => {
@@ -248,7 +302,9 @@ export function buildWorld(room: Room): World {
       if (!on(c, r)) continue;
       // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
       const style = floorStyleAt(room, c, r);
-      const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', lookFor('floor', style, room.kind)));
+      // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
+      const look = !shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : lookFor('floor', style, room.kind);
+      const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       floorGroup.add(tile);
       // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom and inner sides.
@@ -260,7 +316,13 @@ export function buildWorld(room: Room): World {
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, dz === -1 && doorCells.has(`${c},${r}`));
+        const doorway = dz === -1 && doorCells.has(`${c},${r}`);
+        if (inAnnex(c, r)) {
+          // Kitchen walls: the north and west walls carry the hearth, oven, pans and shelves (no windows there); the east wall keeps its.
+          const hearthCut = dz === -1 && hearthCols.includes(c);
+          const win = dx === 1 && wallPieceHasWindow(room.kind, n);
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, win, glass, kitchenUppers, trim, doorway, hearthCut ? { cutBelow: HEARTH_LINTEL_Y } : doorway ? {} : { kitchen: true });
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway);
         n++;
       }
     }
@@ -284,12 +346,15 @@ export function buildWorld(room: Room): World {
     cyl(sign, 0.13, 0.13, 0.12, 'gold', -0.04, -0.72, 0.01).rotation.x = Math.PI / 2;
     box(front, 1.1, 0.1, 0.1, 'ink', doorCx + 1.5, 1.9, doorZ + 0.55);
     front.add(sign);
+    // TAVERN LOOK 13 DEC: the swinging sign's parts as ONE palette batch (4 + 4 draw calls -> 1 + 1), room for the kitchen shell.
+    if (shell) mergeStatic(sign, { palette: true });
   }
   box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const hz = doorZ - 2.6;
   let smoke: ChimneySmoke | null = null;
+  const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
   if (tavern) {
     const hearth = new THREE.Group();
     hearth.position.set(0.34, 0, hz);
@@ -317,7 +382,11 @@ export function buildWorld(room: Room): World {
     box(hearth, 0.86, 0.16, 2.1, 'walnut', 0.06, 1.25, 0);
     box(hearth, 0.46, 1.8, 0.9, 'clay', -0.08, 1.4, 0, 0.08);
     bricks(0.15, 1.4, 0, 'z', 0.9, 1.8); // chimney front
-    for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) flame(hearth, 0.36, 0.16, z, s);
+    // TAVERN LOOK 13 DEC: with the shell on, the hearth's flames join the kitchen fire's in ONE instanced flame mesh (3 draw calls -> 1).
+    for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
+      if (shell) fireSpots.push({ x: 0.34 + 0.36, y: 0.16, z: hz + z, s, kitchen: false });
+      else flame(hearth, 0.36, 0.16, z, s);
+    }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
     const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
     fire.position.set(0.9, 0.7, 0);
@@ -326,6 +395,25 @@ export function buildWorld(room: Room): World {
     smoke = chimneySmoke(SMOKE_PUFFS);
     group.add(smoke.mesh);
   }
+  // TAVERN LOOK 13 DEC SLICE 1: the kitchen annex's architecture (room/shell/kitchenShell.ts): never a cell, merged into the wall batches.
+  let kitchen: KitchenShell | null = null;
+  if (annex) {
+    kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass });
+    for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
+  }
+  /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */
+  const FIRE_BASE = 0.2;
+  const fires = fireSpots.length ? flameInstanced(FIRE_BASE, fireSpots.length) : null;
+  if (fires) {
+    fires.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    fires.frustumCulled = false;
+    fires.raycast = () => {};
+    const at = new THREE.Matrix4();
+    fireSpots.forEach((f, i) => fires.setMatrixAt(i, at.compose(new THREE.Vector3(f.x, f.y, f.z), new THREE.Quaternion(), new THREE.Vector3().setScalar(f.s / FIRE_BASE))));
+    group.add(fires);
+  }
+  const kitchenWall: THREE.Group | null = annex ? dirGroup(0, -1) : null;
+  let isNight = true;
 
   // The island.
   const cx = room.w / U / 2;
@@ -430,11 +518,13 @@ export function buildWorld(room: Room): World {
   // GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite (one-segment rounding, a coarse shadow proxy; room/mergeStatic.ts).
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' ? { lite: true, chunk: ROOM_CHUNK } : { lite: false };
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') } : { lite: false };
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   mergeStatic(front, lite);
   for (const w of dirs.values()) mergeStatic(w.group, lite);
+  // The kitchen's shelves, pans and hung food: ONE yielding mesh for both walls, made after the walls' merge (plan S3, S5).
+  kitchen?.yields.finish(group);
   const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
   const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
   /** POLISH 7 DEC P2: the first cut-away after the room is built snaps (no full-height front wall easing down on the arrival frame). */
@@ -451,9 +541,33 @@ export function buildWorld(room: Room): World {
         w.group.scale.y += (target - w.group.scale.y) * (settled ? Math.min(1, dt * 9) : 1);
       }
       settled = true;
+      if (kitchen) {
+        kitchen.yields.setLowered('north', dirGroup(0, -1).scale.y < 0.6);
+        kitchen.yields.setLowered('west', dirGroup(-1, 0).scale.y < 0.6);
+      }
+    },
+    night(on) {
+      isNight = on;
+    },
+    shellYield(items) {
+      kitchen?.yields.yieldTo(items);
     },
     animate(t) {
       sign.rotation.x = Math.sin(t * 1.3) * 0.09;
+      if (fires) {
+        // The kitchen fire hides while its wall is cut away (the hearth folds down with it).
+        const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;
+        const still = reducedMotion();
+        fireSpots.forEach((f, i) => {
+          const k = f.kitchen && !kitchenUp ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
+          puffAt.set(f.x, f.y, f.z);
+          puffSize.set(f.s / FIRE_BASE, k * 1.08, f.s / FIRE_BASE);
+          if (k === 0) puffSize.setScalar(0);
+          fires.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
+        });
+        fires.instanceMatrix.needsUpdate = true;
+      }
+      if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
       if (smoke) {
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;

@@ -101,6 +101,7 @@
     "glowshroom_seed": ["checks", "night", "cyan", "parasol"],
     "aurora_glass_seed": ["zigzag", "pine", "lime", "bulb"],
     "starcanopy_bed_seed": ["bricks", "navy", "butter", "puff"],
-    "bouquet_seed": ["plaid", "rose", "green", "gumdrop"]
+    "bouquet_seed": ["plaid", "rose", "green", "gumdrop"],
+    "greenleaf_wings_seed": ["zigzag", "forest", "lime", "puff"]
   }
 }

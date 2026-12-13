@@ -195,7 +195,7 @@ describe('RUN 5: phone short lines', () => {
     }
     expect(guideText('menu', true, true)).toBe('Tap the register');
     expect(guideText('menu', false, true)).toBe('Click the register');
-    expect(guideText('menu', true)).toContain('serve and set prices');
+    expect(guideText('menu', true)).toContain('serve and choose what is on it');
   });
 });
 

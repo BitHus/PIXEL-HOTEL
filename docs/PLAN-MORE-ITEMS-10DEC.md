@@ -186,6 +186,8 @@ Why: the mine has ZERO furniture and ore has one sink (the forge). Every piece i
 Extra: room theme "Miner's Lodge" (a stove, a cart or bench, a rack, a mine lamp, the sampler or geode), badge "Deep Digger".
 
 ### MI-6 ON YOUR BACK (clothes, back slot, 8 pieces, M, art heavy)
+BUILT 13 Dec (NOTES MI-6). Deviations: the buckler is a DEED (3 mimics killed: a mimic IS a golden chest; adding clothes to the golden chest loot table would have moved the dungeon loot weights); the travelling cape is named "Pilgrim's cape" (pilgrim_cape: "Travelling cloak" is taken); fish basket = 15 fish caught, ore hod = 25 mine visits, dusk wings = 5 Bone King kills; greenleaf wings = flower crown seed + hopvine seed (special recipe). Falling leaf and ore twinkle motion: not built (the ore hod has a sheen lump).
+
 Why: the most wanted clothes in Growtopia and Pixel Worlds sit on the back, and we have 3 (one pair of wings). Each piece must rise above the shoulders or spread past the arms (PLAN-EVERYTHING-ITEM).
 
 | Item | Rank | Source | Why | Reaction |

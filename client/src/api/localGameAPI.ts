@@ -415,7 +415,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async collectBrew(barrelUid: number): Promise<{ drink: MaterialId; mugs: number; gains: GainList } | null> { return tavernApi.collectBrew(this, barrelUid); }
   async startBrew(barrelUid: number, drink: DrinkId): Promise<boolean> { return tavernApi.startBrew(this, barrelUid, drink); }
   async getMenu(): Promise<MenuRowView[]> { return tavernApi.getMenu(this); }
-  async setMenuEntry(id: string, change: { on?: boolean; price?: number }): Promise<MenuRowView[] | null> { return tavernApi.setMenuEntry(this, id, change); }
+  async setMenuEntry(id: string, change: { on?: boolean }): Promise<MenuRowView[] | null> { return tavernApi.setMenuEntry(this, id, change); }
   async setTavernOpen(open: boolean): Promise<boolean> { return tavernApi.setTavernOpen(this, open); }
   async ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> { return tavernApi.ringBell(this); }
   async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }

@@ -119,6 +119,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   // MI-3 hands, feet and faces (same bake) + the bouquet seed
   'leather_boots', 'rope_sandals', 'riding_boots', 'gilded_slippers', 'eye_patch', 'kerchief_mask', 'monocle', 'half_mask', 'wooden_ladle', 'broom',
   'landing_net', 'bouquet', 'ember_torch', 'bouquet_seed',
+  // MI-6 on your back (same bake) + the greenleaf wings seed
+  'seed_basket', 'quiver', 'fish_basket', 'ore_hod', 'buckler', 'pilgrim_cape', 'greenleaf_wings', 'dusk_wings', 'greenleaf_wings_seed',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

@@ -11,6 +11,7 @@ import { buildDoors } from './doors3d.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
+import { staffFacingYaw } from './staffFacing.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -141,7 +142,7 @@ export class RoomView3d {
     for (const item of this.items) {
       keep.add(item.uid);
       const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
-      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}`;
+      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);
@@ -150,7 +151,9 @@ export class RoomView3d {
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
       model.position.set(p.x, p.y, p.z);
       const side = type.wall ? wallSideOf(item) : 'back';
-      model.rotation.y = type.wall ? WALL_YAW[side] : freeYaw(YAW[item.facing], item.rot);
+      // TAVERN LOOK 13 DEC: the register on a bar turns its keys and window to the staff side (staffFacing.ts; look only).
+      const staffYaw = type.wall ? null : staffFacingYaw(item.typeId, under);
+      model.rotation.y = type.wall ? WALL_YAW[side] : freeYaw(staffYaw ?? YAW[item.facing], item.rot);
       model.userData.uid = item.uid;
       // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
       if (hasOnOff(type)) markGlowParts(model);
@@ -168,6 +171,15 @@ export class RoomView3d {
     this.fadeLast.x = Number.NaN;
     this.rebuildBatch();
     this.applyVisibility();
+    this.shellYield();
+  }
+
+  /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
+  private shellYield(): void {
+    if (!this.world.shellYield) return;
+    this.group.updateMatrixWorld(true);
+    const boxes = [...this.models.values()].filter((m) => m.wall).map((m) => new THREE.Box3().setFromObject(m.model, true));
+    this.world.shellYield(boxes.filter((b) => !b.isEmpty()).map((b) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z })));
   }
 
   /** A model leaves the room for good: its flames leave the shared flicker list (kit.flames), its glow material copies are freed. */
@@ -230,7 +242,9 @@ export class RoomView3d {
   private lite(): MergeOptions {
     // HOTEL 10 DEC: the own hotel room too, and lite batches are split into ROOM_CHUNK tiles (frustum culling).
     const lite = isPublicRoomId(this.room.id) || this.room.kind === 'shop' || this.room.kind === 'hotel';
-    return lite ? { lite, chunk: ROOM_CHUNK } : { lite };
+    // HOTEL 13 DEC: the Grand Hotel (lobby, landings) also merges LEAN (hidden faces gone, part-by-part shadows; same picture).
+    const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing';
+    return lite ? { lite, lean, chunk: ROOM_CHUNK } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */

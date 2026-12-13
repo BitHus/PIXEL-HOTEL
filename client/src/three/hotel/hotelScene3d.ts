@@ -110,8 +110,8 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
     if (o instanceof THREE.Mesh) o.castShadow = false;
   });
   // GH-NEXT: lite merge (one-segment rounding; the floor pieces cast through one coarse shadow proxy, room/mergeStatic.ts).
-  mergeStatic(floor, { lite: true, chunk: ROOM_CHUNK });
-  mergeStatic(wall, { lite: true, chunk: ROOM_CHUNK });
+  mergeStatic(floor, { lite: true, lean: true, chunk: ROOM_CHUNK });
+  mergeStatic(wall, { lite: true, lean: true, chunk: ROOM_CHUNK });
   // Merged meshes own their geometry (the template buffers left with the originals).
   for (const g of [floor, wall]) g.traverse((o) => o instanceof THREE.Mesh && o.material !== hitMat && !o.userData.dynamic && owned.push(o.geometry));
 

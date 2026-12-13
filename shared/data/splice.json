@@ -343,5 +343,10 @@
     "a": "honeybloom_seed",
     "b": "flaxbloom_seed",
     "result": "bouquet_seed"
+  },
+  {
+    "a": "flower_crown_seed",
+    "b": "hopvine_seed",
+    "result": "greenleaf_wings_seed"
   }
 ]

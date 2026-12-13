@@ -86,8 +86,13 @@ describe('NOTHING TO SERVE, NOBODY COMES (owner 4 Dec)', () => {
 
   it('the kill switch (waitForMenu false) brings back the old arrivals', () => {
     let s = bare();
-    for (let t = SHOP_TICK_MS; t <= 5 * MIN; t += SHOP_TICK_MS) s = stepTavern(s, { ...tavernWorld(s), waitForMenu: false }, SHOP_TICK_MS, seededRng(t), t).state;
-    expect(s.tavern.guests.length).toBeGreaterThan(0);
+    // GW-1: guests now come in one by one through the door's in-lane, so count everyone who came (not who happens to be inside at 5 min).
+    let came = 0;
+    for (let t = SHOP_TICK_MS; t <= 5 * MIN; t += SHOP_TICK_MS) {
+      s = stepTavern(s, { ...tavernWorld(s), waitForMenu: false }, SHOP_TICK_MS, seededRng(t), t).state;
+      came = Math.max(came, s.tavern.guests.length);
+    }
+    expect(came).toBeGreaterThan(0);
   });
 
   it('offline catch-up seats nobody when nothing can be ordered, and leaves the clock at 0', () => {

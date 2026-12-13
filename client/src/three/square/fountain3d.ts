@@ -3,7 +3,7 @@
 // plinth, the wide basin whose broad pale RIM is a seat (8 seats in the shared seat rule: the four square_rim pieces of the data, seats on
 // the ring 2.2 to 2.95 from the middle, facing out), a fluted column carrying the big bowl, a small top bowl, and on it the lighter bronze
 // brewer (fountainStatue3d.ts). Clipped bushes with blooms fill the footprint's four corners. All the open water (basin, bowls, falls, the
-// four arcing jets, the sparkle ring, the coin glints) is the town's ONE water mesh (townWater3d.ts); in a snowy festival the water is
+// four arcing jets, the sparkle rings, the coin glints) is the town's ONE water mesh (townWater3d.ts); in a snowy festival the water is
 // baked ice here instead. Built from open tubes, flat rings and plates (no hidden caps): about 1k triangles with the statue, baked with
 // the town (squareBake.ts): no draw call of its own. Original code-built art. No rules here.
 import * as THREE from 'three';
@@ -25,11 +25,31 @@ function ring(p: THREE.Object3D, r0: number, r1: number, sides: number, tone: Pa
   p.add(m);
 }
 
-/** A flat disc lying at height y. */
-function flat(p: THREE.Object3D, r: number, sides: number, tone: PaletteName, x: number, y: number, z: number): void {
-  const m = new THREE.Mesh(new THREE.CircleGeometry(r, sides).rotateX(-Math.PI / 2), mat(tone));
+/** A flat disc lying at height y (start -PI/2 puts its corners on a lathe's). */
+function flat(p: THREE.Object3D, r: number, sides: number, tone: PaletteName, x: number, y: number, z: number, start = 0): void {
+  const m = new THREE.Mesh(new THREE.CircleGeometry(r, sides, start).rotateX(-Math.PI / 2), mat(tone));
   m.position.set(x, y, z);
   p.add(m);
+}
+
+/** A lathe piece (profile [r, y] bottom to top, so its faces point out and up), flat-faceted like the rest of the low-poly town. */
+function lathe(p: THREE.Object3D, pts: readonly [number, number][], sides: number, tone: PaletteName, x: number, y: number, z: number): void {
+  const g = new THREE.LatheGeometry(pts.map(([r, h]) => new THREE.Vector2(r, h)), sides).toNonIndexed();
+  g.computeVertexNormals();
+  const m = new THREE.Mesh(g, mat(tone));
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  p.add(m);
+}
+
+/** SQ 13 DEC: an OPEN stone bowl whose water line is at y: the outer wall flares from the foot (radius `foot`, `drop` below) to the lip
+ * (`outer`), a pale lip ring down to `inner` and a dark floor `depth` under the water (a shallow bowl: no inner wall needed). One
+ * continuous profile (the pieces share the lathe's corners, so their edges meet). Snow: an ice disc at the water line instead. */
+function bowl(p: THREE.Object3D, outer: number, inner: number, foot: number, drop: number, depth: number, sides: number, x: number, y: number, z: number, snow: boolean): void {
+  const lipY = 0.02;
+  lathe(p, [[foot, -drop], [outer, lipY]], sides, 'silver', x, y, z);
+  lathe(p, [[outer, lipY], [inner, lipY]], sides, 'white', x, y, z);
+  flat(p, inner, sides, snow ? 'white' : 'navy', x, y - (snow ? 0.01 : depth), z, -Math.PI / 2);
 }
 
 const BLOOMS: readonly PaletteName[] = ['rose', 'butter', 'white', 'orchid', 'red', 'orange'];
@@ -73,29 +93,33 @@ export function buildFountain(p: THREE.Object3D, f: CellRect, snow = false): voi
   // The basin floor under the water: dark, with the pale ring where the falls land (the water mesh sparkles over it).
   flat(p, R.inner * s, 12, snow ? 'silver' : 'navy', x, W.basinY - 0.06, z);
   if (snow) flat(p, R.inner * s - 0.05, 12, 'white', x, W.basinY - 0.01, z);
-  // The fluted column and the BIG BOWL (its stone lip shows round the water disc), then a slim stem and the small TOP BOWL.
-  cyl(p, 0.36, 0.5, W.bowlY - 0.3 - W.basinY + 0.06, 'steel', x, W.basinY - 0.06, z, 8);
-  cyl(p, (W.bowlR + 0.16) * s, 0.42, 0.34, 'silver', x, W.bowlY - 0.33, z, 10);
-  flat(p, W.bowlR * s, 10, snow ? 'white' : 'navy', x, W.bowlY - 0.02, z);
-  cyl(p, 0.16, 0.24, W.topY - W.bowlY - 0.2, 'steel', x, W.bowlY - 0.02, z, 6);
-  cyl(p, W.topR + 0.12, 0.24, 0.24, 'silver', x, W.topY - 0.24, z, 8);
-  flat(p, W.topR, 8, snow ? 'white' : 'navy', x, W.topY - 0.02, z);
+  // The fluted column and the BIG BOWL, then a slim stem and the small TOP BOWL. SQ 13 DEC (owner: "the water at the top"): both bowls
+  // are OPEN (a stone lathe: outer wall, lip, inner wall, floor) so their water discs show; they were solid cylinders whose caps lay over
+  // the water. The falls are full soft water curtains from each lip (townWater3d.ts waterCurtain).
+  tube(p, 0.36, 0.5, W.bowlY - 0.3 - W.basinY + 0.06, 'steel', x, W.basinY - 0.06, z, 8); // open: both ends are hidden
+  bowl(p, (W.bowlR + W.lip) * s, W.bowlR * s, 0.42, 0.33, 0.04, 12, x, W.bowlY, z, snow);
+  tube(p, 0.16, 0.24, W.topY - W.bowlY - 0.12, 'steel', x, W.bowlY - 0.04, z, 6);
+  bowl(p, W.topR + W.topLip, W.topR, 0.24, 0.24, 0.04, 10, x, W.topY, z, snow);
   // Midwinter: icicles hang from both bowls' lips (open water falls in the water mesh instead).
   if (snow) {
     for (let k = 0; k < 4; k++) {
       const a = Math.PI / 4 + (k * Math.PI) / 2;
-      cone(p, 0.05, 0.45, 'white', x + Math.sin(a) * W.fallR * s, W.bowlY - 0.8, z + Math.cos(a) * W.fallR * s, 4).rotation.x = Math.PI;
-      cone(p, 0.04, 0.3, 'white', x + Math.cos(a) * W.topFallR, W.topY - 0.55, z + Math.sin(a) * W.topFallR, 4).rotation.x = Math.PI;
+      const rb = (W.bowlR + W.lip) * s;
+      const rt = W.topR + W.topLip;
+      cone(p, 0.05, 0.45, 'white', x + Math.sin(a) * rb, W.bowlY - 0.45, z + Math.cos(a) * rb, 4).rotation.x = Math.PI;
+      cone(p, 0.04, 0.3, 'white', x + Math.cos(a) * rt, W.topY - 0.3, z + Math.sin(a) * rt, 4).rotation.x = Math.PI;
     }
   }
-  // THE STATUE on a short drum in the top bowl (lighter bronze, fountainStatue3d.ts), turned to the first view.
-  cyl(p, 0.26, 0.3, 0.14, 'steel', x, W.topY - 0.02, z, 6);
-  fountainStatue(p, x, W.topY + 0.12, z, Math.PI / 4, 0.86);
+  // THE STATUE on a stone drum that stands out of the top bowl's water (lighter bronze, fountainStatue3d.ts), turned to the first view.
+  // The drum is wide enough for the coat's flare and the barrel, so the statue stands on stone and the water shows all round it.
+  tube(p, W.drumR, W.drumR + 0.04, W.drumH + 0.06, 'steel', x, W.topY - 0.06, z, 8);
+  flat(p, W.drumR, 8, 'silver', x, W.topY + W.drumH, z);
+  fountainStatue(p, x, W.topY + W.drumH, z, Math.PI / 4, 0.8);
   // The footprint's corners (outside the round plinth): a clipped bush each with a few blooms on top (plates: 2 triangles a bloom).
   for (const [dx, dz] of [[1, 1], [-1, 1], [1, -1], [-1, -1]] as const) {
     const cx = x + dx * (f.w / 2 - 0.42);
     const cz = z + dz * (f.h / 2 - 0.42);
-    cyl(p, 0.3, 0.36, 0.42, snow ? 'white' : 'green', cx, 0, cz, 6);
+    tube(p, 0.3, 0.36, 0.42, snow ? 'white' : 'green', cx, 0, cz, 6); // its top hides under the cone
     cone(p, 0.31, 0.16, snow ? 'white' : 'forest', cx, 0.42, cz, 6);
     if (snow) continue;
     for (let k = 0; k < 3; k++) {

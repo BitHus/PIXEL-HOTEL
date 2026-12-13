@@ -12,6 +12,7 @@ import { furnitureModel } from '../models.ts';
 import { YAW } from '../core/facing.ts';
 import { freeYaw, itemPose3d, WALL_YAW } from '../room/itemPose.ts';
 import { surfaceY } from '../room/roomView.ts';
+import { staffFacingYaw } from '../room/staffFacing.ts';
 
 export interface Placer3dHooks {
   room(): Room;
@@ -218,7 +219,7 @@ export class Placer3d {
     const lift = under ? surfaceY(under.typeId) : null;
     const p = itemPose3d(room, plan, type, lift);
     ghost.position.set(p.x, p.y, p.z);
-    ghost.rotation.y = type.wall ? WALL_YAW[plan.wallSide ?? 'back'] : freeYaw(YAW[plan.facing], plan.rot);
+    ghost.rotation.y = type.wall ? WALL_YAW[plan.wallSide ?? 'back'] : freeYaw(staffFacingYaw(s.typeId, under) ?? YAW[plan.facing], plan.rot);
     // The plate: the footprint on the floor or surface, or the part of the wall it covers.
     this.plate.material = plan.ok ? PLATE_OK : PLATE_BAD;
     if (type.wall && plan.wallSide) {

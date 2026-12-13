@@ -282,7 +282,9 @@ export type SpliceSeedId =
   | 'hearth_stool_seed' | 'cask_table_seed' | 'trestle_bench_seed' | 'rug_runner_seed' | 'candle_stand_seed' | 'banner_stand_seed' | 'candelabra_seed'
   | 'wine_rack_seed' | 'hunters_table_seed' | 'cushion_bench_seed' | 'coat_rack_seed' | 'lord_chair_seed' | 'feast_table_seed' | 'iron_brazier_seed'
   // MI-1: the Starcanopy bed (special recipe only).
-  | 'starcanopy_bed_seed';
+  | 'starcanopy_bed_seed'
+  // MI-6: the Greenleaf wings (special recipe only).
+  | 'greenleaf_wings_seed';
 /** WG1: the realm's tree kinds (shared/data/trees.json); a tree is an entity on a host block, never voxels (shared/src/realm/trees.ts). */
 export type TreeKindId = 'oak' | 'birch' | 'pine' | 'willow' | 'rowan';
 /** WG1: a SAPLING is a seed item (`<tree>_sapling`): planted in the realm it grows a tree entity, never a block plant. */

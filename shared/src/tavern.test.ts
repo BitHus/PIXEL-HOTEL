@@ -54,30 +54,30 @@ describe('the menu (step 9t)', () => {
     expect(menuOffers(s)).toEqual([{ id: 'root_ale', price: 9, baseValue: 9, stock: 6 }]);
   });
 
-  it('the player puts things on and off the menu and sets a price each', () => {
+  it('the player puts things on and off the menu; every price is the default (owner 13 Dec: no price setting)', () => {
     let s = applyChange(withAle(), { reason: 'debug', materials: { potato_stew: 2 } }, 0)!;
-    s = setMenu(s, 'potato_stew', { on: true, price: 25 })!;
+    s = setMenu(s, 'potato_stew', { on: true })!;
     s = addToStash(withHatch(s), 'potato_stew', 0)!.state; // 3e: dishes are served from the food stash
-    s = setMenu(s, 'root_ale', { price: 12 })!;
-    expect(menuOffers(s).map((o) => [o.id, o.price]).sort()).toEqual([['potato_stew', 25], ['root_ale', 12]]);
+    const base = (id: string) => menuRows(s).find((r) => r.id === id)!.baseValue;
+    expect(menuOffers(s).map((o) => [o.id, o.price]).sort()).toEqual([['potato_stew', base('potato_stew')], ['root_ale', base('root_ale')]]);
     s = setMenu(s, 'root_ale', { on: false })!;
     expect(menuOffers(s).map((o) => o.id)).toEqual(['potato_stew']);
-    expect(menuEntry(s.tavern, 'root_ale')).toEqual({ on: false, price: 12 });
-    expect(setMenu(s, 'root_ale', { price: 0 })).toBeNull();
-    expect(setMenu(s, 'root_ale', { price: 2.5 })).toBeNull();
+    expect(menuEntry(s.tavern, 'root_ale')).toEqual({ on: false, price: 9 });
+    // a price smuggled into the change (an old client) changes nothing
+    expect(setMenu(s, 'root_ale', { on: false, price: 30 } as { on: boolean })!.tavern.menu.root_ale).toEqual({ on: false, price: 9 });
     expect(setMenu(s, 'wood', { on: true })).toBeNull();
   });
 
   it('out of stock is off the menu: a dish keeps its row at stock 0; a drink with no mug on a tap is not a row at all (step T1)', () => {
-    let s = setMenu(withAle(), 'root_ale', { price: 10 })!;
+    let s = setMenu(withAle(), 'root_ale', { on: true })!;
     s = unloadTap(s, s.items.find((i) => i.typeId === 'tap_stand')!.uid, 0, 'all', 0)!;
     expect(menuOffers(s)).toEqual([]);
     expect(menuRows(s)).toEqual([]);
-    s = setMenu(s, 'roasted_turnip', { on: true, price: 14 })!;
+    s = setMenu(s, 'roasted_turnip', { on: true })!;
     expect(menuRows(s)).toEqual([{ id: 'roasted_turnip', price: 14, baseValue: 14, stock: 0, on: true }]);
-    // The price chosen for the ale is still there when it goes back on a tap.
+    // The ale's choice is still there when it goes back on a tap.
     s = loadTap(s, s.items.find((i) => i.typeId === 'tap_stand')!.uid, 0, 'root_ale', 2, 0)!;
-    expect(menuRows(s).find((r) => r.id === 'root_ale')).toMatchObject({ price: 10, stock: 2 });
+    expect(menuRows(s).find((r) => r.id === 'root_ale')).toMatchObject({ price: 9, stock: 2, on: true });
   });
 
   it('the price rule: fair = smile, cheap = big smile, too high = something cheaper or nothing', () => {

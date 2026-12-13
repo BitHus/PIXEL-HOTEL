@@ -4,7 +4,7 @@
 import {
   REACTION_BUBBLE_MS, getFurnitureType, type FurnitureItem, type Point, kitchenZone, SERVE_QUEUE_MAX, seatKey,
   tavernSeats, type Guest, STOVE_REACH_PX, BARREL_REACH_PX, CASK_REACH_PX, cookOf, cookReady, cookMs, getFoodType, footprintCenter,
-  brewOf, brewReady, getDrinkType, type DrinkId, stepPrice, TAVERN_INTRO_OLD, type MenuRowView, type MaterialId,
+  brewOf, brewReady, getDrinkType, type DrinkId, TAVERN_INTRO_OLD, type MenuRowView, type MaterialId,
   getMaterialType, isDrinkId, prepBonus, tapStands, registerPoint, worldToScreen, pourTip,
   guestsTrayCanServe, ordersStrip as ordersStripData, nothingOrderable, caskSlotsOf, tapCapOf,
   BAR_GUESTS_ENABLED, BUILD_CELL, stashPieces, type FoodId, barSpots, barTopPoint, buildNavGrid, guestZones, npcGrid, roomBlockers,
@@ -559,7 +559,7 @@ export async function setupTavernLife(g: G9) {
     menuRowsNow = await api.getMenu();
     menuPanel.update(openOrdersNow(), menuRowsNow, st.tavern.serveQueue, st.tavern.taps);
   }
-  const changeMenu = async (id: MaterialId, change: { on?: boolean; price?: number }): Promise<void> => {
+  const changeMenu = async (id: MaterialId, change: { on?: boolean }): Promise<void> => {
     const rows = await api.setMenuEntry(id, change);
     if (!rows) {
       toast('That did not work.');
@@ -572,10 +572,6 @@ export async function setupTavernLife(g: G9) {
   const menuPanel = createMenuPanel(ui, {
     serve: (guestId) => void serveTap(guestId).then(() => refreshMenu()),
     toggle: (id, on) => void changeMenu(id, { on }),
-    step: (id, dir) => {
-      const row = menuRowsNow.find((r) => r.id === id);
-      if (row) void changeMenu(id, { price: stepPrice(row.price, row.baseValue, dir) });
-    },
     openTaps: () => standTap(),
   });
   panels.add('menu', menuPanel.el);
