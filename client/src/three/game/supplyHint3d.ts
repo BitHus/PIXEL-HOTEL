@@ -1,0 +1,92 @@
+// A4 OUT OF SUPPLY LINE (docs/PLAN-FIRST-HOUR-13DEC.md "THE CLIFF"): in the tavern, when nothing can be served and nothing brews or cooks,
+// ONE plain line under the top bar names the missing thing and where it comes from ("Out of turnips: grow more on your land"). The rule is
+// shared/src/supplyHint.ts; this file only asks the API every POLL_MS and shows the line. Quiet while a panel, the menu, a run, the
+// first-steps guide card or a New card is on screen. A tap hides that same line until the missing thing changes. No save, no money.
+import './supplyHint3d.css';
+import { supplyHint, type GameAPI, type SupplyHint } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { stageOpen } from './stageStore.ts';
+
+export interface SupplyHint3dHooks {
+  api: GameAPI;
+  ui: HTMLElement;
+  /** True while the avatar is in the tavern (not on a run, not on the land). */
+  inTavern(): boolean;
+  /** True while a panel or the menu is open or a run is on. */
+  busy(): boolean;
+  /** Optional: true while the first-steps guide runs (else the guide card on screen counts). */
+  guideOn?(): boolean;
+}
+
+export interface SupplyHint3d {
+  tick(now: number): void;
+  /** e2e: the line now (null = none shown). */
+  shown(): string | null;
+}
+
+const POLL_MS = 2000;
+
+/** The line to show for a hint, or null: a tapped-away hint stays away until its kind or item changes. */
+export function supplyLineOf(h: SupplyHint | null, dismissed: string | null): string | null {
+  if (!h) return null;
+  return keyOf(h) === dismissed ? null : h.line;
+}
+
+export const keyOf = (h: SupplyHint): string => `${h.kind}:${h.item ?? ''}`;
+
+export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
+  const line = el('button', 'ui-panel supply3d');
+  line.type = 'button';
+  line.hidden = true;
+  line.setAttribute('aria-live', 'polite');
+  h.ui.append(line);
+  let hint: SupplyHint | null = null;
+  let dismissed: string | null = null;
+  let at = -Infinity;
+  let asking = false;
+  line.addEventListener('click', () => {
+    if (hint) dismissed = keyOf(hint);
+    line.hidden = true;
+  });
+
+  const visible = (sel: string): boolean => {
+    const e = h.ui.querySelector<HTMLElement>(sel);
+    return !!e && !e.hidden && e.offsetParent !== null;
+  };
+  const quiet = (): boolean => !h.inTavern() || h.busy() || (h.guideOn ? h.guideOn() : visible('.g2.ui-panel')) || visible('.stage3d.ui-panel');
+
+  async function ask(): Promise<void> {
+    if (asking) return;
+    asking = true;
+    try {
+      const [p, tv] = await Promise.all([h.api.getPlayer(), h.api.getTavern()]);
+      hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      if (hint === null) dismissed = null; // stock came back: the next shortage may speak again
+    } catch {
+      hint = null;
+    } finally {
+      asking = false;
+    }
+  }
+
+  return {
+    tick(now: number): void {
+      if (!h.inTavern()) {
+        line.hidden = true;
+        return;
+      }
+      if (now - at >= POLL_MS) {
+        at = now;
+        void ask();
+      }
+      const text = quiet() ? null : supplyLineOf(hint, dismissed);
+      if (text === null) {
+        line.hidden = true;
+        return;
+      }
+      if (line.textContent !== text) line.textContent = text;
+      line.hidden = false;
+    },
+    shown: () => (line.hidden ? null : line.textContent),
+  };
+}

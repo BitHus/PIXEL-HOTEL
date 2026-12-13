@@ -1,7 +1,7 @@
 ## OWNER 10 DEC EVENING (next session, FIRST)
-- [ ] OW-1 [HIGH] The off-screen guide arrow is suddenly very big and ugly.
-- [ ] OW-2 [HIGH] Stuck at "cook turnip": nothing explains the next step (owner thinks: tap the kitchen). Reproduce as a cold reader.
-- [ ] OW-3 [HIGH] Beer order UI to the bottom CENTRE, reachable with either thumb on a phone.
+- [x] OW-1 (fixed 13 Dec: small 28 px edge chip at the screen edge, no growth when stuck; NOTES GUIDE 13 DEC) [HIGH] The off-screen guide arrow is suddenly very big and ugly.
+- [x] OW-2 (fixed 13 Dec: the cook step card names each press: stove + Cook, the wait with seconds, take the dish, the serving hatch; NOTES GUIDE 13 DEC) [HIGH] Stuck at "cook turnip": nothing explains the next step (owner thinks: tap the kitchen). Reproduce as a cold reader.
+- [x] OW-3 [HIGH] Beer order UI to the bottom CENTRE, reachable with either thumb on a phone. (13 Dec ui: phone row centred just above the hotbar, learn cards too; desktop was already centred; shots docs/art-sheets/orders-13dec/; NOT SEEN on a real phone)
 - [ ] OW-4 [HIGH] FIRST HOUR / tutorial rework: the most important part of the game.
 - [ ] OW-5 YOUR LAND without NPCs, much more attention.
 - [ ] OW-6 PLAN FIRST: farming + fishing live in My Land (taught in the tutorial), online versions in the other worlds, retire the farm room (brief rule change + safe migration).
@@ -10,8 +10,8 @@
 ## TESTER 10 DEC B (new batch) (LIVE 96f2594c, touch emulation 412x915 + 360x780, websockets blocked; stopped early on usage)
 PROVEN OK: a save made with the build of ed677337 (9 Dec: placed + bagged claw prizes, 3 hats + one worn, wings owned, blocks, seeds, 6 filled hotbar slots) loads on live with no difference in coins, materials, wardrobe, items or hotbar; tap in the bag = hotbar; hold = item card; a claw prize and a dirt block placed by touch stay after a reload; no page errors.
 - HIGH B1 (widths under 389 px, e.g. 360): the hidden 6th hotbar slot takes bag taps. Repro: bar full (6 items), nothing picked, 360x780: open the bag, tap another item: it goes into slot 6 (display:none, punchToggle3d.css:64-70), the visible bar does not change, the picked thing is invisible, the item it replaced goes back to the bag; the card says "hotbar slot 6". Also with 5 filled slots the tap fills the hidden one. An old 6th item is not visible at 360. Fix direction: hotbarPutSlot gets the visible slot count. Shot docs/art-sheets/tester-10dec-b/360-bag-tap-claw_toy_castle.png
-- MED B2: while placing in the tavern with orders waiting, the order chips (and a toast) cover the lower half of Place / Rotate / Cancel (412x915, bag > piece > Place). Shot docs/art-sheets/tester-10dec-b/412-place-1-ghost.png
-- MED B3: guest order mugs draw ON TOP of the "New" card text (existing staged save, first load, "The tailor" card; 6 mugs over the text at 360). Shot docs/art-sheets/tester-10dec-b/360-load-1.png
+- [x] (13 Dec ui: the orders row hides while a docked Place / item bar shows; a phone toast sits above that bar) MED B2: while placing in the tavern with orders waiting, the order chips (and a toast) cover the lower half of Place / Rotate / Cancel (412x915, bag > piece > Place). Shot docs/art-sheets/tester-10dec-b/412-place-1-ghost.png
+- [x] (13 Dec ui: the world marks hide while the New card shows, like under the start card) MED B3: guest order mugs draw ON TOP of the "New" card text (existing staged save, first load, "The tailor" card; 6 mugs over the text at 360). Shot docs/art-sheets/tester-10dec-b/360-load-1.png
 NOT SEEN: new game to first guest and guide steps (run cut), mine, crypt, fishing, town park, Midwinter + great hall, new blocks, bedroom bed, rare-find piece, wings worn, speed. No e2e spec written for B1.
 
 ## WINGS 10 DEC (artist; owner 10 Dec: "the wings deserve more attention, they were mediocre"; NOTES WINGS 10 DEC; sheets docs/art-sheets/wings-10dec/)

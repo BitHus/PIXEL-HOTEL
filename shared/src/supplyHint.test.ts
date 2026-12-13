@@ -1,0 +1,52 @@
+// A4 OUT OF SUPPLY LINE: supplyHint.ts.
+import { describe, expect, it } from 'vitest';
+import type { SupplyInput } from './supplyHint.ts';
+import { cropPlural, missingCrop, supplyHint } from './supplyHint.ts';
+import { createNewPlayer } from './newPlayer.ts';
+
+const empty: SupplyInput['tavern'] = { taps: [], tray: [], stash: [], brews: [], cooks: [] };
+const inp = (materials: SupplyInput['materials'], tavern: Partial<SupplyInput['tavern']> = {}, landOpen = true): SupplyInput => ({ materials, tavern: { ...empty, ...tavern }, landOpen });
+
+describe('supplyHint', () => {
+  it('the cliff: nothing in the bag, nothing on the taps = "Out of turnips: grow more on your land"', () => {
+    const h = supplyHint(inp({}));
+    expect(h).toEqual({ kind: 'grow', item: 'turnip', line: 'Out of turnips: grow more on your land' });
+    expect(h!.line.split(' ').length).toBeLessThanOrEqual(8);
+  });
+  it('names the real missing thing: with turnips but no potatoes the brew and the roast are both near; the nearest recipe wins', () => {
+    // roasted turnip needs 1 turnip: with 1 turnip it can be cooked, so the line says cook.
+    expect(supplyHint(inp({ turnip: 1 }))?.kind).toBe('cook');
+    // root ale needs 2 turnips + 1 potato: with 2 potatoes and no turnips, turnips are missing.
+    expect(missingCrop({ potato: 2 })).toBe('turnip');
+    expect(missingCrop({ turnip: 5 })).not.toBe('turnip');
+  });
+  it('no line while anything can be served or is on its way', () => {
+    expect(supplyHint(inp({}, { taps: [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 3 }] }))).toBeNull();
+    expect(supplyHint(inp({}, { tray: [{ item: 'root_ale' }] }))).toBeNull();
+    expect(supplyHint(inp({}, { stash: [{ pieceUid: 1, slot: 0, dish: 'roasted_turnip', plates: 1 }] }))).toBeNull();
+    expect(supplyHint(inp({ root_ale: 1 }))).toBeNull();
+    expect(supplyHint(inp({ roasted_turnip: 2 }))).toBeNull();
+    expect(supplyHint(inp({}, { brews: [{ barrelUid: 1, drink: 'root_ale', readyAt: 9 }] }))).toBeNull();
+    expect(supplyHint(inp({}, { cooks: [{ stoveUid: 1, food: 'roasted_turnip', qty: 1, readyAt: 9 }] }))).toBeNull();
+  });
+  it('can brew = start a brew; seeds in the bag = plant them; land not open = the seed stall', () => {
+    expect(supplyHint(inp({ turnip: 2, potato: 1 }))?.kind).toBe('brew');
+    expect(supplyHint(inp({ turnip_seed: 3 }))).toEqual({ kind: 'plant', item: 'turnip', line: 'Out of turnips: plant seeds on your land' });
+    expect(supplyHint(inp({}, {}, false))).toEqual({ kind: 'buy', item: 'turnip', line: 'Out of turnips: buy seeds in the square' });
+  });
+  it('every line is at most 8 words', () => {
+    for (const m of [{}, { turnip: 1 }, { turnip: 2, potato: 1 }, { turnip_seed: 1 }]) for (const land of [true, false]) {
+      const h = supplyHint(inp(m, {}, land));
+      if (h) expect(h.line.split(' ').length).toBeLessThanOrEqual(8);
+    }
+  });
+  it('a brand-new player has stock: no line', () => {
+    const s = createNewPlayer();
+    expect(supplyHint({ materials: s.player.materials, tavern: s.tavern, landOpen: false })).toBeNull();
+  });
+  it('plurals', () => {
+    expect(cropPlural('Turnip')).toBe('turnips');
+    expect(cropPlural('Potato')).toBe('potatoes');
+    expect(cropPlural('Berry')).toBe('berries');
+  });
+});

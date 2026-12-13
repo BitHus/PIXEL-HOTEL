@@ -158,14 +158,16 @@
   .orders-strip > * { flex: 0 1 auto; min-width: 0; }
 }
 
-/* RUN 14 #1 (phone): the row no longer sits in the bottom CENTRE, where the avatar stands in the first view and after a walk to the bar (it covered torso and legs).
-   It hugs the LEFT edge just above the hotbar and stops short of the middle (the avatar column); more chips scroll sideways inside that width. */
+/* OW-3 (owner 10 Dec: "beer order UI to the bottom CENTRE, reachable with either thumb"): on a phone the row sits CENTRED just above the
+   hotbar, where a left or a right thumb reaches it (it hugged the left edge since RUN 14 #1, a 2D worry: the 3D camera keeps the avatar
+   in the middle of the screen, far above this row). Order cards, the tray and the carry tap all live in this one band; the pour is a hold
+   anywhere, so the thumb never crosses the screen. The row is as wide as its cards (ordersStrip.ts caps them to the width). */
 :root[data-size='phone'] #ui .orders-strip[class] {
-  left: var(--edge);
-  transform: none;
+  left: 50%;
+  transform: translateX(-50%);
   bottom: calc(var(--bottom-clear) + 6px);
-  max-width: calc(50vw - var(--edge));
-  justify-content: flex-start;
+  max-width: calc(100vw - 2 * var(--edge));
+  justify-content: center;
 }
 
 /* FIRST MINUTES (owner 8 Dec: the bare icons confused new players): while the tavern is new (.learn, ordersStripLogic ordersLearning) each chip

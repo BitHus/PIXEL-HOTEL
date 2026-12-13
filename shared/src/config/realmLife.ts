@@ -12,6 +12,10 @@ export const LAND_JOBS_ENABLED = true;
 export const AREA_SOUND_ENABLED = true;
 /** LW7 SKY CLOCK + WEATHER (realm/sky.ts skyAt): the land sky follows the real local hour (owner YES 4 Dec; the night toggle overrides). Looks only. */
 export const SKY_CLOCK_ENABLED = true;
+/** A6 LAND CALM (owner 13 Dec "YOUR LAND without NPCs, much more attention", docs/PLAN-FIRST-HOUR-13DEC.md): the land's PEOPLE (LW9 road
+ * folk: the carter, the angler and the tavern guests walking the road; realm/realmRoadFolk3d.ts). false = nobody on your land; the animals,
+ * fireflies and fish stay (REALM_LIFE_ENABLED). `?life=1` still shows them for that page. Draw only: no quest, find, guide step or Book row reads them. */
+export const REALM_FOLK_ENABLED = false;
 
 // ---------- LW7 SKY CLOCK + WEATHER (realm/sky.ts; outdoors only, the indoor light rig never reads it; weather never hurts) ----------
 

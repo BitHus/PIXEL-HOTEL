@@ -14,10 +14,25 @@ export function ringSize(w: number, h: number): { w: number; h: number } {
   return { w: s(w), h: s(h) };
 }
 
-/** Distance (css px) the edge arrow keeps from the screen edge, and extra room for the top card and the bottom hotbar. */
-const EDGE_MARGIN = 56;
+/** The HUD bands (css px) a world target hides under: the top bar and the bottom hotbar (edgeOff). */
 const EDGE_TOP = 40;
 const EDGE_BOTTOM = 60;
+/**
+ * OW-1: where the small edge arrow sits (its centre, css px): EDGE_SIDE from the left / right edge (the 28 px disc + a small gap), never
+ * above EDGE_CLAMP_TOP (top bar + guide pill) or below h - EDGE_CLAMP_BOTTOM (order strip + hotbar). The old 56 px margin put it over the bar.
+ */
+export const EDGE_SIDE = 22;
+export const EDGE_CLAMP_TOP = 118;
+export const EDGE_CLAMP_BOTTOM = 150;
+
+/** OW-1: the edge arrow's spot inside the layer (w x h) for a target p off screen, and its turn (deg; 0 = pointing down) toward p. */
+export function edgeSpot(p: Point, w: number, h: number): { x: number; y: number; rot: number } {
+  const x = Math.min(Math.max(p.x, EDGE_SIDE), Math.max(EDGE_SIDE, w - EDGE_SIDE));
+  const top = Math.min(EDGE_CLAMP_TOP, h / 2);
+  const y = Math.min(Math.max(p.y, top), Math.max(top, h - EDGE_CLAMP_BOTTOM));
+  const rot = (Math.atan2(-(p.x - x), p.y - y) * 180) / Math.PI;
+  return { x, y, rot };
+}
 
 /**
  * SQ2 (FIXLIST tester day 1 #1, #3): a world target counts as OFF screen (the edge arrow points the way) when it lies outside the screen
@@ -76,17 +91,14 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
     const w = parent.clientWidth;
     const h = parent.clientHeight;
     // RUN 12: a target OFF the screen (the camera lock centres the avatar, the bar can lie left of the view): no ring half cut off, an arrow at the edge pointing the way.
-    const m = EDGE_MARGIN;
     // placeOn (a HUD button) may sit in the HUD bands: only a world point (place) is tested against them.
     const off = size ? w > 0 && h > 0 && (p.x < 0 || p.x > w || p.y < 0 || p.y > h) : edgeOff(p, w, h);
     let px = p.x;
     let py = p.y;
     let rot = 0;
     if (off) {
-      px = Math.min(Math.max(p.x, m), Math.max(m, w - m));
-      py = Math.min(Math.max(p.y, m + EDGE_TOP), Math.max(m + EDGE_TOP, h - m - EDGE_BOTTOM));
       // The arrow normally points DOWN (0 deg); it turns to point from the clamped spot toward the real target.
-      rot = (Math.atan2(-(p.x - px), p.y - py) * 180) / Math.PI;
+      ({ x: px, y: py, rot } = edgeSpot(p, w, h));
     }
     if (off !== edge) {
       root.classList.toggle('edge', off);

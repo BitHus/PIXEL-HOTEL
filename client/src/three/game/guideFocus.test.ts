@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_STEPS } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, SERVE_FIRST_LINE, cheerWord, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('steps aside for a waiting learning order only in the tavern, only on the later tavern steps', () => {
@@ -32,5 +32,43 @@ describe('tutorial 10 Dec guide focus', () => {
   it('cheer words vary step to step', () => {
     expect(cheerWord(1)).not.toBe(cheerWord(2));
     expect(cheerWord(-3)).toBe(cheerWord(0));
+  });
+});
+
+describe('OW-2 the cook step says every press', () => {
+  const now = 100_000;
+  it('the phase follows the stove and the bag (state only: right again after a closed panel or a reload)', () => {
+    expect(cookPhase([], now, false)).toBe('start');
+    expect(cookPhase([{ readyAt: now + 5000 }], now, false)).toBe('cooking');
+    expect(cookPhase([{ readyAt: now }], now, false)).toBe('ready');
+    expect(cookPhase([{ readyAt: now + 9000 }, { readyAt: now - 1 }], now, false)).toBe('ready');
+    // a dish in the bag goes out first, whatever the stove does
+    expect(cookPhase([], now, true)).toBe('stock');
+    expect(cookPhase([{ readyAt: now - 1 }], now, true)).toBe('stock');
+  });
+  it('every phase has a short plain line naming what to tap or that it waits', () => {
+    const phases: CookPhase[] = ['start', 'cooking', 'ready', 'stock'];
+    for (const p of phases) {
+      const l = cookLine(p, [{ readyAt: now + 12_400 }], now);
+      expect(l.line.split(/\s+/).length).toBeLessThanOrEqual(8);
+      expect(l.short.length).toBeLessThanOrEqual(16);
+    }
+    expect(cookLine('start', [], now).line).toMatch(/stove.*Cook/);
+    expect(cookLine('cooking', [{ readyAt: now + 12_400 }], now).short).toBe('Cooking: 13 s');
+    expect(cookLine('cooking', [{ readyAt: now + 10 }], now).line).toContain('1 s'); // never "0 s" while still cooking
+    expect(cookLine('ready', [], now).line).toMatch(/stove/);
+    expect(cookLine('stock', [], now).line).toMatch(/serving hatch/);
+  });
+  it('the mark agrees with the line: stove until the dish is in the bag, then the hatch', () => {
+    const own = GUIDE_V2_STEPS.find((s) => s.id === 'cook')!.target;
+    for (const [cooks, dish] of [
+      [[], false],
+      [[{ readyAt: now + 1 }], false],
+      [[{ readyAt: now - 1 }], false],
+    ] as const) {
+      expect(cookPhase(cooks, now, dish)).not.toBe('stock');
+      expect(cookTarget('cook', own, dish)).toMatchObject({ object: 'stove' });
+    }
+    expect(cookTarget('cook', own, cookPhase([], now, true) === 'stock')).toMatchObject({ object: 'serving_hatch' });
   });
 });

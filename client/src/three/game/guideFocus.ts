@@ -30,6 +30,34 @@ export function cookTarget(stepId: string | null, own: GuideV2Target | null, dis
 }
 
 /**
+ * OW-2 (owner 10 Dec: "stuck at cook turnip, nothing explains the next step"): the cook step is FOUR presses apart in time (Cook at the
+ * stove, wait, take the dish from the stove, stock it in the serving hatch) but the card said "Cook a dish" through all of them. The phase
+ * comes from state only (the stove batches, the bag, the clock), so it is right again after closing a panel midway or a reload.
+ * stock = a cooked dish waits in the bag; ready = a batch is done on the stove; cooking = a batch is on the fire; start = nothing yet.
+ */
+export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
+export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: number, dishInBag: boolean): CookPhase {
+  if (dishInBag) return 'stock';
+  if (cooks.some((c) => c.readyAt <= now)) return 'ready';
+  return cooks.length > 0 ? 'cooking' : 'start';
+}
+/** The card line + pill word per cook phase (at most 8 words); `cooking` counts down the first batch's seconds. */
+export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: number }[], now: number): { line: string; short: string } {
+  switch (phase) {
+    case 'start':
+      return { line: 'Tap the stove, then press Cook', short: 'Tap the stove' };
+    case 'cooking': {
+      const s = Math.max(1, Math.ceil((Math.min(...cooks.map((c) => c.readyAt)) - now) / 1000));
+      return { line: `It cooks by itself: ready in ${s} s`, short: `Cooking: ${s} s` };
+    }
+    case 'ready':
+      return { line: 'Done! Tap the stove to take the dish', short: 'Take the dish' };
+    case 'stock':
+      return { line: 'Tap the serving hatch, then the dish', short: 'To the hatch' };
+  }
+}
+
+/**
  * The control to mark inside an open panel or the bag drawer, per step: the first selector that finds a visible element wins.
  * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; prices = the bar
  * panel's Menu tab, then the first price +; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a

@@ -92,7 +92,8 @@
 
 /* RUN 12: the target is off screen: no ring, the arrow turns (--edge-rot, set in guidePointer.ts) toward it and stays inside the view. */
 .guide-pointer.edge .guide-ring { display: none; }
+/* OW-1: it turns round its OWN middle (the old 50% 50px origin swung the disc up to 36 px off its spot, away from the screen edge). */
 .guide-pointer.edge .guide-hand {
-  transform-origin: 50% 50px;
+  transform-origin: 50% 50%;
   rotate: var(--edge-rot, 0deg);
 }

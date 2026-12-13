@@ -76,6 +76,7 @@ import { setupNameplates3d } from './people/nameplateWire3d.ts';
 import { buildSquareWorld } from './square/squareWorld3d.ts';
 import { setupOnline3d } from './online/onlineTile3d.ts';
 import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
+import { setupSupplyHint3d } from './game/supplyHint3d.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -446,12 +447,14 @@ async function start(): Promise<void> {
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
   if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
 
+  // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
+  const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now)],
+    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

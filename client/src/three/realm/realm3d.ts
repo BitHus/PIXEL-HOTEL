@@ -315,7 +315,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
   const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes
   // LW9 GUESTS ON THE PATH + ROAD FOLK (?life=1, look only): reads the tavern's sign and guest timer every ROAD_TAVERN_POLL_MS.
-  const roadFolk = new RealmRoadFolk3d(scene, { toScreen: (p) => cam.toScreen(p) });
+  // A6 LAND CALM (owner 13 Dec): no people on your land unless REALM_FOLK_ENABLED or ?life=1 (lifeFlags().folk); the animals stay.
+  const roadFolk = new RealmRoadFolk3d(scene, { toScreen: (p) => cam.toScreen(p) }, lifeFlags().life && lifeFlags().folk);
   critters.extra = (b) => roadFolk.fill(b);
   let roadTavernAt = -Infinity;
   const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)

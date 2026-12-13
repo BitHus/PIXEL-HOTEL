@@ -7,11 +7,11 @@ describe('client lifeFlags', () => {
   it('defaults to the config values (all on, sky included) and caches the read', () => {
     setLifeFlagsForTest(null);
     const f = lifeFlags();
-    expect(f).toEqual({ life: true, finds: true, jobs: true, sound: true, sky: true });
+    expect(f).toEqual({ life: true, finds: true, jobs: true, sound: true, sky: true, folk: false });
     expect(lifeFlags()).toBe(f);
   });
   it('a test override carries the sky flag', () => {
-    setLifeFlagsForTest({ life: false, finds: false, jobs: false, sound: false, sky: true });
+    setLifeFlagsForTest({ life: false, finds: false, jobs: false, sound: false, sky: true, folk: false });
     expect(lifeFlags().sky).toBe(true);
   });
 });

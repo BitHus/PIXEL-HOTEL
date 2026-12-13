@@ -37,7 +37,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateTarget } from './decorateTarget.ts';
-import { BAG_WALL_LINE, BAG_WALL_SHORT, SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, BAG_WALL_SHORT, SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -624,6 +624,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** TUTORIAL 10 DEC: the wall piece's id in the bag (its drawer cell glows in the decorate step) and a cooked dish in the bag (polled). */
   let v2WallId: string | null = null;
   let v2Dish = false;
+  /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
+  let v2Cooks: readonly { readyAt: number }[] = [];
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
   // Standing there ticks the land_walk step (a state, like the cellar: sent on every poll) and shows the deed card once per device.
   const deed = createDeedCard3d(ui);
@@ -661,6 +663,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (v2Last.brews >= 0 && t.brews.length > v2Last.brews) v2Event('brew_started');
     v2Last.brews = t.brews.length;
     v2Brews = t.brews;
+    v2Cooks = t.cooks;
     const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
     if (v2Last.walls >= 0 && walls > v2Last.walls) v2Event('wall_piece_hung');
     v2Last.walls = walls;
@@ -789,9 +792,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     // step with the wall piece already in the bag teaches the bag (tap the piece, then Place).
     v2ServeFirst = v2On() && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
     const bagWall = !v2ServeFirst && step?.id === 'decorate' && v2BagWall && inTavernNow;
+    // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
+    const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
+    const cookNow = !v2ServeFirst && cookPh !== null && inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null;
     v2Card.setOverride(
-      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : bagWall ? BAG_WALL_LINE : null,
-      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : bagWall ? BAG_WALL_SHORT : null,
+      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : bagWall ? BAG_WALL_LINE : (cookNow?.line ?? null),
+      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : bagWall ? BAG_WALL_SHORT : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id) : null;
@@ -838,7 +844,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? null;
-    const peekKey = explicit ? `${step?.id ?? ''}:${JSON.stringify(explicit)}` : null;
+    // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
+    const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0);
     peekV2 = pk.state;
     if (!pk.allow) {
@@ -873,7 +880,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => v2On() || panels.open !== null || h.menuOpen() || h.runOn() !== null });
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null, guideOn: () => v2On() });
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

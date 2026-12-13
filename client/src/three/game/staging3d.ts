@@ -1,15 +1,18 @@
 // STAGED DISCOVERY in the 3D client (owner 8 Dec "fewer things but more fun"; rules shared/src/staging.ts, ladder shared/data/staging.json).
 // No rules here: it asks api.getStaging() now and then, keeps the answer in stageStore.ts (the Travel map reads it), hides the Menu tiles of
 // things that are not open yet, and shows ONE "New" card at a time for a thing that just opened (title, one line, what to do first, Got it).
-// A New card waits while the first-steps guide runs, a panel or the menu is open, or a run is on: nothing competes with the guide's step.
+// A New card waits while a panel or the menu is open, a run is on or an order waits; the first-steps guide holds it back only until the first
+// pour is served, and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
-import { parseStageSeen, stageCardsDue, stageStep, type GameAPI, type StageId } from '@pixel-hotel/shared';
+import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type StageId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageOpen } from './stageStore.ts';
 
 export const STAGE_SEEN_KEY = 'pixel-hotel.stage-seen';
+/** A3: when the last New card was closed (Date.now ms, device storage): one card per gap, also across reloads. */
+export const STAGE_CARD_AT_KEY = 'pixel-hotel.stage-card-at';
 
 /** The Menu tiles (data-tile) of staged things. */
 export const TILE_STAGE: Readonly<Record<string, StageId>> = { workshop: 'workshop', book: 'book', skills: 'skills', commissions: 'commissions' };
@@ -18,8 +21,12 @@ export interface Staging3dHooks {
   api: GameAPI;
   ui: HTMLElement;
   store: SaveStorage;
-  /** True while the first-steps guide still runs, a panel or the menu is open, or a run is on: no card then. */
+  /** True while a panel or the menu is open or a run is on (older wiring also counts the guide here): no card then. */
   busy(): boolean;
+  /** A3: true while the first-steps guide runs; it holds cards back only until the first pour is served. Absent = false. */
+  guideOn?(): boolean;
+  /** The device clock (ms); tests pass their own. Default Date.now. */
+  clock?(): number;
 }
 
 export interface Staging3d {
@@ -36,6 +43,11 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let due: StageId[] = [];
   let at = -Infinity;
   let asking = false;
+  const clock = h.clock ?? (() => Date.now());
+  const storedAt = Number(h.store.get(STAGE_CARD_AT_KEY));
+  let lastAt: number | null = Number.isFinite(storedAt) && storedAt > 0 ? storedAt : null;
+  let served = 0;
+  let orderWaiting = false;
 
   const card = el('div', 'ui-panel stage3d');
   card.hidden = true;
@@ -54,6 +66,8 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (showing === null) return;
     seen = [...seen, showing];
     h.store.set(STAGE_SEEN_KEY, seen.join(','));
+    lastAt = clock();
+    h.store.set(STAGE_CARD_AT_KEY, String(lastAt));
     showing = null;
     card.hidden = true;
   });
@@ -81,22 +95,31 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       if (v.staged && v.open.length === 0 && seen.length > 0) {
         seen = [];
         h.store.set(STAGE_SEEN_KEY, '');
+        lastAt = null;
+        h.store.set(STAGE_CARD_AT_KEY, '');
       }
       due = stageCardsDue(v.staged, v.open, seen);
       hideTiles();
+      // A3: only read the tavern and the served count while a card is due or showing (cheap otherwise).
+      if (showing !== null || due.some((id) => !seen.includes(id))) {
+        const [tv, p] = await Promise.all([h.api.getTavern(), h.api.getPlayer()]);
+        orderWaiting = tv.guests.some((g) => g.phase === 'order' && g.order !== null);
+        served = servedTotal(p.seen ?? {});
+      }
     } finally {
       asking = false;
     }
   }
 
+  const canShow = (): boolean => stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting, busy: h.busy() });
+
   const showNext = (): void => {
     if (showing !== null) {
-      if (h.busy()) card.hidden = true; // a panel or the guide came back: the card waits, it is not lost
-      else card.hidden = false;
+      card.hidden = !canShow(); // a panel, the guide or an order came back: the card waits, it is not lost
       return;
     }
     const next = due.find((id) => !seen.includes(id));
-    if (!next || h.busy()) return;
+    if (!next || !canShow()) return;
     const s = stageStep(next);
     showing = next;
     title.textContent = s.title;

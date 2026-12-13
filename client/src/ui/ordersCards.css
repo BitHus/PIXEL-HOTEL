@@ -25,14 +25,15 @@
   border: 0;
   box-shadow: none;
 }
+/* OW-3 (owner 10 Dec): bottom CENTRE above the hotbar on a phone (ordersStrip.css OW-3 note): either thumb reaches cards and tray. */
 :root[data-size='phone'] #ui .orders-strip.ev[class][class] {
-  left: var(--edge);
+  left: 50%;
   right: auto;
-  transform: none;
+  transform: translateX(-50%);
   bottom: calc(var(--bottom-clear) + 6px);
   max-width: calc(100vw - 2 * var(--edge));
   overflow: visible;
-  justify-content: flex-start;
+  justify-content: center;
 }
 #ui .orders-strip.ev .orders-chips { display: flex; align-items: flex-end; gap: 0; overflow: visible; }
 
@@ -546,4 +547,17 @@
    lane, so 'Perfect pour! Now tap the guest who wants it.' is never cut off under the button. */
 #ui:has(.orders-strip.ev:not([hidden]) .orders-bulk:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
   margin-bottom: 48px;
+}
+
+/* TESTER 10 DEC B2: while placing or moving a piece (the docked Place / Rotate / Cancel bar or the item menu, three/build/build3d.css)
+   the orders row steps away (the hotbar does too; nothing can be served mid-placing), and on a phone a toast sits ABOVE the docked bar
+   (it was lifted onto the bar by the orders row rule), so no order card and no toast covers the bar's buttons. */
+#ui:has(.float-bar.docked:not([hidden])) .orders-strip {
+  display: none !important;
+}
+@media (max-width: 680px) {
+  #ui:has(.float-bar.docked:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not(.toast-top) {
+    bottom: calc(var(--bottom-clear) + 52px + 92px);
+    margin-bottom: 0;
+  }
 }

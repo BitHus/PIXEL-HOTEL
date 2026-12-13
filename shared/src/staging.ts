@@ -4,7 +4,7 @@
 // allows, or at once when the save shows it was already used (a first walk-in through a door). Nothing is deleted, nothing is ever taken
 // back (renown and level never drop, used stays used). An older save (no Player.staged) keeps everything open. No SAVE bump.
 import stagingData from '../data/staging.json';
-import { STAGING_ENABLED } from './config/staging.ts';
+import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGING_ENABLED } from './config/staging.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
 import { STARTER_WARDROBE } from './clothing.ts';
@@ -114,6 +114,34 @@ export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId)
 export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[]): StageId[] {
   if (!staged) return [];
   return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id));
+}
+
+/** What the New-card timing reads (plain data; the client fills it each frame). */
+export interface StageCardMoment {
+  /** Now (ms, any clock that also stamped `lastAt`). */
+  now: number;
+  /** When the last New card was closed (Got it), same clock; null = none yet. */
+  lastAt: number | null;
+  /** The first-steps guide is still running. */
+  guideOn: boolean;
+  /** Orders handed over so far (firstGuests.ts servedTotal). */
+  served: number;
+  /** A seated guest's order waits to be served. */
+  orderWaiting: boolean;
+  /** A panel or the menu is open, or a run is on. */
+  busy: boolean;
+}
+
+/**
+ * A3 NEW CARDS NEVER STARVE, NEVER FLOOD (docs/PLAN-FIRST-HOUR-13DEC.md): may a New card show now? Never while a panel / menu / run is on or
+ * an order waits; the guide holds cards back only until the first pour is served (STAGE_CARD_AFTER_SERVED), not for the whole guide; and
+ * at most one card per STAGE_CARD_GAP_MS since the last one was closed. Also true for a card already showing (false = it hides and waits).
+ */
+export function stageCardNow(m: StageCardMoment, gapMs: number = STAGE_CARD_GAP_MS): boolean {
+  if (m.busy || m.orderWaiting) return false;
+  if (m.guideOn && m.served < STAGE_CARD_AFTER_SERVED) return false;
+  if (m.lastAt !== null && m.now >= m.lastAt && m.now - m.lastAt < gapMs) return false;
+  return true;
 }
 
 /** The next locked step (for a "next up" line): its id and the renown still to earn; null when all are open or the save is not staged. */

@@ -1,0 +1,46 @@
+// A3 NEW CARDS NEVER STARVE, NEVER FLOOD (docs/PLAN-FIRST-HOUR-13DEC.md): staging.ts stageCardNow.
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS } from './config/staging.ts';
+import { type StageCardMoment, stageCardNow } from './staging.ts';
+
+const calm: StageCardMoment = { now: 1_000_000, lastAt: null, guideOn: false, served: 5, orderWaiting: false, busy: false };
+
+describe('stageCardNow', () => {
+  it('the gap is a few minutes and the guide only holds cards until the first pour', () => {
+    expect(STAGE_CARD_GAP_MS).toBeGreaterThanOrEqual(60_000);
+    expect(STAGE_CARD_AFTER_SERVED).toBe(1);
+  });
+  it('shows the first card when nothing is going on', () => {
+    expect(stageCardNow(calm)).toBe(true);
+  });
+  it('never while an order waits, a panel / menu / run is on', () => {
+    expect(stageCardNow({ ...calm, orderWaiting: true })).toBe(false);
+    expect(stageCardNow({ ...calm, busy: true })).toBe(false);
+  });
+  it('the guide holds cards back only until the first pour is served (never starve)', () => {
+    expect(stageCardNow({ ...calm, guideOn: true, served: 0 })).toBe(false);
+    expect(stageCardNow({ ...calm, guideOn: true, served: 1 })).toBe(true);
+    expect(stageCardNow({ ...calm, guideOn: false, served: 0 })).toBe(true);
+  });
+  it('one card per gap, counted from the last Got it (never flood)', () => {
+    const lastAt = calm.now;
+    expect(stageCardNow({ ...calm, lastAt, now: lastAt + 1 })).toBe(false);
+    expect(stageCardNow({ ...calm, lastAt, now: lastAt + STAGE_CARD_GAP_MS - 1 })).toBe(false);
+    expect(stageCardNow({ ...calm, lastAt, now: lastAt + STAGE_CARD_GAP_MS })).toBe(true);
+    expect(stageCardNow({ ...calm, lastAt, now: lastAt + 10 }, 5)).toBe(true);
+  });
+  it('a clock that went backwards never blocks cards for good', () => {
+    expect(stageCardNow({ ...calm, lastAt: calm.now + 999_999 })).toBe(true);
+  });
+  it('property: within one gap after a card at most that one card shows; after the gap a calm moment always shows', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: 10 ** 9 }), fc.integer({ min: 0, max: 3 * STAGE_CARD_GAP_MS }), fc.boolean(), fc.integer({ min: 0, max: 50 }), (lastAt, dt, guideOn, served) => {
+        const m: StageCardMoment = { now: lastAt + dt, lastAt, guideOn, served, orderWaiting: false, busy: false };
+        const ok = stageCardNow(m);
+        if (dt < STAGE_CARD_GAP_MS) expect(ok).toBe(false);
+        else expect(ok).toBe(!(guideOn && served < STAGE_CARD_AFTER_SERVED));
+      }),
+    );
+  });
+});
