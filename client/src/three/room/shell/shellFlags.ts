@@ -13,3 +13,10 @@ export function shellOnFrom(search: string): boolean {
 export function shellOn(): boolean {
   return typeof location === 'undefined' ? true : shellOnFrom(location.search);
 }
+
+/** CELLAR 13 DEC: the tavern merges lean (same picture, fewer triangles); `?lean=0` draws it the plain lite way for a pixel comparison. */
+export function tavernLeanOn(): boolean {
+  if (typeof location === 'undefined') return true;
+  const raw = new URLSearchParams(location.search).get('lean');
+  return raw === null || !OFF_WORDS.includes(raw.trim().toLowerCase());
+}

@@ -7,15 +7,19 @@ import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from '
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
+import { buildCellarShell, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
-import { shellOn } from './room/shell/shellFlags.ts';
-import type { YieldBox } from './room/shell/shellKit.ts';
+import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
+import { type PoolDisc, poolGeometry, poolMaterial, type YieldBox } from './room/shell/shellKit.ts';
+import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
 
 const WALL_H = 2.3;
 const LOW = 0.12;
 /** The kitchen tiles' look before TAVERN LOOK 13 DEC (shown under ?shell=0). */
 const OLD_KITCHEN_TILES: StyleLook = { pattern: 'tiles', colors: ['slate', 'steel', 'dusk'] };
+/** The bare cellar's look before CELLAR 13 DEC (shown under ?shell=0). */
+const OLD_CELLAR: Record<'floor' | 'wall', StyleLook> = { floor: { pattern: 'flagstones', colors: ['slate', 'dusk', 'outline'] }, wall: { pattern: 'stone', colors: ['slate', 'dusk', 'steel'] } };
 
 interface Wall {
   group: THREE.Group;
@@ -37,6 +41,8 @@ export interface World {
   cull?(camera: THREE.Camera): void;
   /** Optional (TAVERN LOOK 13 DEC, plan S3): the room shell's shelves and pans step aside for these placed wall items (world boxes). */
   shellYield?(items: readonly YieldBox[]): void;
+  /** Optional (TAVERN LOOK 13 DEC slice 2, plan L1 / T2): the warm light pools of the placed tables and stations (room/shell/lightPoolPlan.ts). */
+  shellPools?(spots: readonly PoolSpot[]): void;
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -53,13 +59,17 @@ export function registerShapeWorld(shape: string, build: (room: Room) => World):
 /** Wall upper-part materials: the tavern's bare wall alternates sand / tan, a style (or the hotel and cellar interior) is one textured material. */
 function wallUppers(room: Room): THREE.Material[] {
   if (room.wallStyle === 'bare' && room.kind === 'shop') return [mat('sand'), mat('tan')];
-  const look = lookFor('wall', room.wallStyle, room.kind);
+  const look = room.kind === 'cellar' && room.wallStyle === 'bare' && !shellOn() ? OLD_CELLAR.wall : lookFor('wall', room.wallStyle, room.kind);
   return [styleMaterial('wall', look)];
 }
 
 /** TAVERN LOOK 13 DEC: a kitchen wall piece (stone footing, limewash, no rail) and a piece over the cooking hearth (only above its lintel). */
 interface PieceLook {
   kitchen?: boolean;
+  /** TAVERN LOOK 13 DEC slice 2 (plan A1, A2, A6): a tavern piece in the timber frame: brick footing, wall plate, posts, braces, sconces. */
+  frame?: boolean;
+  /** CELLAR 13 DEC: a cellar piece: a rough stone footing, no wooden rail, no pilaster (the shell's ribs stand there). */
+  cellar?: boolean;
   /** The piece starts at this height (the hearth below it is the shell's). */
   cutBelow?: number;
 }
@@ -99,6 +109,20 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
     p.add(group);
     return;
   }
+  if (look.cellar) {
+    box(group, 1.02, 0.42, 0.22, 'dusk', 0, 0, -0.09, 0);
+    box(group, 1.02, 0.04, 0.24, 'night', 0, 0.4, -0.08, 0);
+    for (const [w, h, sx, sy, c] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, c === 'oak' ? 'walnut' : 'slate', sx, sy * 0.55, 0.02, 0);
+    box(group, 1.02, WALL_H - 0.42, 0.18, uppers[i % uppers.length]!, 0, 0.42, -0.1, 0);
+    box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
+    p.add(group);
+    return;
+  }
+  if (look.frame) {
+    framePiece(group, i, hasWindow, glass, uppers, doorway);
+    p.add(group);
+    return;
+  }
   // Local +z points into the room. The upper part is a plain box: its faces carry the style texture (32 px per cell).
   box(group, 1.02, 0.75, 0.2, trim, 0, 0, -0.1, 0);
   box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
@@ -114,6 +138,42 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
     box(group, 0.82, 0.08, 0.34, 'oak', 0, 1.0, -0.04);
   }
   p.add(group);
+}
+
+/**
+ * TAVERN LOOK 13 DEC SLICE 2: a bar-room wall piece in the TIMBER FRAME (plan A1, A2, A6): a clay brick footing under the walnut band,
+ * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
+ * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
+ */
+function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean): void {
+  box(group, 1.02, 0.3, 0.21, 'clay', 0, 0, -0.095, 0);
+  for (const [w, sx, sy] of [[0.3, -0.3, 0.04], [0.26, 0.12, 0.04], [0.28, -0.1, 0.16], [0.24, 0.34, 0.16]] as const) box(group, w, 0.1, 0.02, (i + sx * 10) % 3 > 1 ? 'oak' : 'rust', sx + ((i % 2) * 0.08 - 0.04), sy, 0.02, 0);
+  box(group, 1.02, 0.45, 0.2, 'walnut', 0, 0.3, -0.1, 0);
+  box(group, 1.02, WALL_H - 0.75, 0.18, uppers[i % uppers.length]!, 0, 0.75, -0.1, 0);
+  if (!doorway) box(group, 1.04, 0.1, 0.26, 'oak', 0, 0.74, -0.08, 0);
+  box(group, 1.04, 0.2, 0.3, 'walnut', 0, WALL_H - 0.18, -0.07, 0);
+  if (i % 3 === 0 && !doorway) {
+    box(group, 0.24, WALL_H, 0.28, 'walnut', -0.5, 0, -0.07, 0);
+    box(group, 0.32, 0.24, 0.3, 'tan', -0.5, 0, -0.06, 0);
+    if (!hasWindow) {
+      const brace = box(group, 0.82, 0.1, 0.06, 'walnut', 0, 0, 0.0, 0);
+      brace.position.set(-0.13, 1.78, 0.0);
+      brace.rotation.z = 0.68;
+    }
+    if (i % 6 === 0) {
+      box(group, 0.05, 0.05, 0.2, 'dusk', -0.5, 1.48, 0.15, 0);
+      box(group, 0.14, 0.03, 0.14, 'dusk', -0.5, 1.48, 0.22, 0);
+      cyl(group, 0.04, 0.045, 0.12, 'cream', -0.5, 1.51, 0.22, 6);
+      box(group, 0.035, 0.07, 0.035, glass, -0.5, 1.63, 0.22, 0);
+    }
+  }
+  if (hasWindow && !doorway) {
+    box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
+    box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
+    box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
+    box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
+    box(group, 0.82, 0.08, 0.34, 'oak', 0, 1.0, -0.04);
+  }
 }
 
 /** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
@@ -283,6 +343,8 @@ export function buildWorld(room: Room): World {
   const doorCells = innDoorCells(room);
   const layout = annex ? kitchenLayout(annex, [...doorCells].map((k) => k.split(',').map(Number)).filter(([, r]) => r === annex.z0).map(([c]) => c!)) : null;
   const hearthCols = layout?.hearth ?? [];
+  // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
+  const cellarShellOn = cellar && shell;
   const kitchenUppers = room.wallStyle === 'bare' ? [mat('cream')] : uppers;
   // Walls that face the same way lower together (cutaway), so they share one merged group per direction.
   const dirs = new Map<string, Wall>();
@@ -303,7 +365,7 @@ export function buildWorld(room: Room): World {
       // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
       const style = floorStyleAt(room, c, r);
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
-      const look = !shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : lookFor('floor', style, room.kind);
+      const look = !shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : lookFor('floor', style, room.kind);
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       floorGroup.add(tile);
@@ -322,7 +384,7 @@ export function buildWorld(room: Room): World {
           const hearthCut = dz === -1 && hearthCols.includes(c);
           const win = dx === 1 && wallPieceHasWindow(room.kind, n);
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, win, glass, kitchenUppers, trim, doorway, hearthCut ? { cutBelow: HEARTH_LINTEL_Y } : doorway ? {} : { kitchen: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway);
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
     }
@@ -412,6 +474,27 @@ export function buildWorld(room: Room): World {
     fireSpots.forEach((f, i) => fires.setMatrixAt(i, at.compose(new THREE.Vector3(f.x, f.y, f.z), new THREE.Quaternion(), new THREE.Vector3().setScalar(f.s / FIRE_BASE))));
     group.add(fires);
   }
+  let vault: CellarShell | null = null;
+  if (cellarShellOn) {
+    const northDoors = [...doorCells].map((k) => k.split(',').map(Number)).filter(([, r]) => r === 0).map(([c]) => c!).sort((a, b) => a - b);
+    const spans: [number, number][] = northDoors.length ? [[northDoors[0]!, northDoors[northDoors.length - 1]! + 1]] : [];
+    const lay = cellarLayout(cols, rows, room.level, spans, [[doorCx - 1, doorCx + 1]]);
+    vault = buildCellarShell(cols, rows, lay, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group });
+  }
+  // TAVERN LOOK 13 DEC SLICE 2 (plan L1, L5, T2): warm light POOLS on the floor, one additive mesh: the hearth, the door, the kitchen
+  // fire (fixed) and every table and station (shellPools, from the room view on each item change). Dimmer by day.
+  const fixedPools: PoolDisc[] = [];
+  let pools: THREE.Mesh | null = null;
+  if (tavern && shell) {
+    fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
+    fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
+    if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
+    pools = new THREE.Mesh(poolGeometry(fixedPools), poolMaterial());
+    pools.renderOrder = 1;
+    pools.raycast = () => {};
+    pools.frustumCulled = false;
+    group.add(pools);
+  }
   const kitchenWall: THREE.Group | null = annex ? dirGroup(0, -1) : null;
   let isNight = true;
 
@@ -419,7 +502,8 @@ export function buildWorld(room: Room): World {
   const cx = room.w / U / 2;
   const cz = room.h / U / 2;
   const radius = Math.hypot(cx, cz) + 3.4;
-  cyl(stat, radius, radius - 0.4, 0.5, 'forest', cx, -1.15, cz, 40).castShadow = false;
+  // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
+  cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
   cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
   cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
   // TESTER 4 DEC DAY 3 #9: the island's rim read as a hard black line against the flat void. A soft HAZE RING lies just over the rim in
@@ -450,6 +534,20 @@ export function buildWorld(room: Room): World {
     // FIXLIST S-14: the scatter read as loose gems floating in the night void (faceted 20-triangle balls; the flowers hung 0.06 above
     // the grass). Now every piece is plainly rooted: rocks are low, rounded boulders half sunk in the grass, flowers stand on a stem,
     // tufts are three grass blades growing out of the ground.
+    if (cellarShellOn) {
+      // Earth: half-sunk stones and a few roots instead of grass, flowers and pines.
+      if (i % 3 === 0) {
+        const r = 0.12 + rnd() * 0.26;
+        const rock = ball(outside, r, i % 2 ? 'walnut' : 'dusk', x, r * 0.1, z, 1);
+        rock.scale.set(1, 0.45, 0.8);
+        rock.rotation.y = rnd() * Math.PI;
+      } else if (i % 7 === 1) {
+        const root = cyl(outside, 0.03, 0.05, 0.5 + rnd() * 0.4, 'walnut', x, 0, z, 5);
+        root.rotation.set(Math.PI / 2 - 0.15, rnd() * Math.PI, 0);
+        root.castShadow = false;
+      }
+      continue;
+    }
     if (i % 7 === 0 && d > radius - 2.6) treeSpots.push({ x, z, s: 0.7 + rnd() * 0.6 });
     else if (i % 11 === 0) {
       const r = 0.2 + rnd() * 0.2;
@@ -476,7 +574,7 @@ export function buildWorld(room: Room): World {
   const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
   let lastStone = doorZ;
   for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
-    box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
+    box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, cellarShellOn ? 'dusk' : 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
     lastStone = z;
   }
   if (isPublicRoomId(room.id) && lastStone > doorZ) {
@@ -501,14 +599,14 @@ export function buildWorld(room: Room): World {
     pool.raycast = () => {};
     group.add(pool);
   }
-  fatBarrel(outside, doorCx - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
-  fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
+  if (!cellarShellOn) fatBarrel(outside, doorCx - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
+  if (!cellarShellOn) fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
   const sway = trees(outside, treeSpots);
 
   // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
   const flies = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.03, 1), mat('butter', 3), 26);
   flies.frustumCulled = false;
-  group.add(flies);
+  if (!cellarShellOn) group.add(flies);
   const fly = Array.from({ length: 26 }, () => ({ a: rnd() * 7, d: radius * (0.65 + rnd() * 0.3), h: 0.3 + rnd() * 2, s: 0.05 + rnd() * 0.1 }));
   const m4 = new THREE.Matrix4();
   const puffAt = new THREE.Vector3();
@@ -518,13 +616,16 @@ export function buildWorld(room: Room): World {
   // GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite (one-segment rounding, a coarse shadow proxy; room/mergeStatic.ts).
   // L5 (tester 7 Dec): the tavern, the first room every player sees, merges lite too.
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
-  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') } : { lite: false };
+  // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
+  const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn } : { lite: false };
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   mergeStatic(front, lite);
   for (const w of dirs.values()) mergeStatic(w.group, lite);
   // The kitchen's shelves, pans and hung food: ONE yielding mesh for both walls, made after the walls' merge (plan S3, S5).
   kitchen?.yields.finish(group);
+  vault?.yields.finish(group);
+  vault?.tips.finish(group);
   const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
   const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
   /** POLISH 7 DEC P2: the first cut-away after the room is built snaps (no full-height front wall easing down on the arrival frame). */
@@ -545,12 +646,27 @@ export function buildWorld(room: Room): World {
         kitchen.yields.setLowered('north', dirGroup(0, -1).scale.y < 0.6);
         kitchen.yields.setLowered('west', dirGroup(-1, 0).scale.y < 0.6);
       }
+      if (vault) {
+        for (const [tag, nx, nz] of [['north', 0, -1], ['west', -1, 0], ['east', 1, 0], ['south', 0, 1]] as const) {
+          const low = (dirs.get(`${nx},${nz}`)?.group.scale.y ?? 1) < 0.6;
+          vault.yields.setLowered(tag, low);
+          vault.tips.setLowered(tag, low);
+        }
+      }
     },
     night(on) {
       isNight = on;
     },
+    shellPools(spots) {
+      if (!pools) return;
+      const tone = { gold: new THREE.Color(hex('gold')), orange: new THREE.Color(hex('orange')) };
+      pools.geometry.dispose();
+      pools.geometry = poolGeometry([...fixedPools, ...spots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s, color: tone[p.tone] }))]);
+    },
     shellYield(items) {
       kitchen?.yields.yieldTo(items);
+      vault?.yields.yieldTo(items);
+      vault?.tips.yieldTo(items);
     },
     animate(t) {
       sign.rotation.x = Math.sin(t * 1.3) * 0.09;
@@ -566,6 +682,12 @@ export function buildWorld(room: Room): World {
           fires.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
         });
         fires.instanceMatrix.needsUpdate = true;
+      }
+      if (pools) (pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.3;
+      if (vault) {
+        const k = isNight ? 1 : 0.5;
+        vault.lights.forEach((l, i) => (l.intensity = (i === 0 ? 5 : 4) * flameFactor(1.1 + i * 2.7, t * 1.2, reducedMotion()) * k));
+        (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
       if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
       if (smoke) {

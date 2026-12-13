@@ -27,6 +27,8 @@ export interface MergeOptions {
    * front-side face that points down more steeply than the fixed camera tilt can ever see (DOWN_CULL_NY) goes.
    */
   lean?: boolean;
+  /** CELLAR 13 DEC: a lean batch stays ONE mesh per material (no LEAN_CHUNK tiles): the tavern is small and short of draw calls, not triangles. */
+  untiled?: boolean;
 }
 
 /** HOTEL 13 DEC kill switch: false = a lean merge is a plain lite merge again (the before / after shots were made with it). */
@@ -200,7 +202,7 @@ export function mergeInto(meshes: readonly THREE.Mesh[], into: THREE.Object3D, o
   const lean = opts.lean === true && LEAN_ENABLED;
   const lite = opts.lite === true || lean;
   // A lean room is split into tiles the camera's frustum can drop (a phone sees about a third of the lobby).
-  const chunk = opts.chunk || (lean ? LEAN_CHUNK : 0);
+  const chunk = opts.untiled ? 0 : opts.chunk || (lean ? LEAN_CHUNK : 0);
   into.updateMatrixWorld(true);
   const inv = into.matrixWorld.clone().invert();
   const normals = new THREE.Matrix3().getNormalMatrix(into.matrixWorld);

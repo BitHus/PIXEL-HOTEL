@@ -12,6 +12,8 @@ import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeS
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { staffFacingYaw } from './staffFacing.ts';
+import { tavernLeanOn } from './shell/shellFlags.ts';
+import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 
 /** Surface height when the models do not name one (world units). */
@@ -172,6 +174,7 @@ export class RoomView3d {
     this.rebuildBatch();
     this.applyVisibility();
     this.shellYield();
+    this.world.shellPools?.(lightPoolPlan(this.items, this.room.id));
   }
 
   /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
@@ -241,10 +244,12 @@ export class RoomView3d {
   /** GH-NEXT: the Grand Hotel's shared rooms (public ids) merge lite: one-segment rounding + a coarse shadow proxy (mergeStatic.ts). L5: the tavern too. */
   private lite(): MergeOptions {
     // HOTEL 10 DEC: the own hotel room too, and lite batches are split into ROOM_CHUNK tiles (frustum culling).
-    const lite = isPublicRoomId(this.room.id) || this.room.kind === 'shop' || this.room.kind === 'hotel';
+    const lite = isPublicRoomId(this.room.id) || this.room.kind === 'shop' || this.room.kind === 'hotel' || (this.room.kind === 'cellar' && tavernLeanOn());
     // HOTEL 13 DEC: the Grand Hotel (lobby, landings) also merges LEAN (hidden faces gone, part-by-part shadows; same picture).
-    const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing';
-    return lite ? { lite, lean, chunk: ROOM_CHUNK } : { lite };
+    // CELLAR 13 DEC: the tavern's furniture merges lean too, untiled (its budget is short of draw calls, not triangles).
+    const tavern = (this.room.kind === 'shop' || this.room.kind === 'cellar') && tavernLeanOn();
+    const lean = this.room.shape === 'grand_lobby' || this.room.shape === 'grand_landing' || tavern;
+    return lite ? { lite, lean, chunk: ROOM_CHUNK, untiled: tavern } : { lite };
   }
 
   /** Rebuilds all merged item meshes (after items or the hidden set change; never per frame). */

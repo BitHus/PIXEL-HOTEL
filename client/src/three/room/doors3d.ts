@@ -2,7 +2,9 @@
 // doorway the shared data names (innDoorSpots). Only a picture and a tap target; walking onto the spot is how a door is used (game/places3d.ts).
 import * as THREE from 'three';
 import { innDoorSpots, isPublicRoomId, type Room } from '@pixel-hotel/shared';
-import { box, cyl, U } from '../kit.ts';
+import { box, cyl, mat, U } from '../kit.ts';
+import { archTop } from './shell/shellKit.ts';
+import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
 
@@ -17,6 +19,13 @@ export function buildDoors(room: Room): THREE.Group {
     const w = (d.w * 32) / U;
     g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
     g.userData.doorId = d.id;
+    // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
+    if (shellOn() && d.id.includes('cellar')) {
+      cellarDoor(g, w);
+      mergeStatic(g, lite);
+      group.add(g);
+      continue;
+    }
     // Frame posts and lintel stand a little out of the wall; the door itself is flush with it.
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', -w / 2 + 0.12, 0, 0.06);
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', w / 2 - 0.12, 0, 0.06);
@@ -32,4 +41,33 @@ export function buildDoors(room: Room): THREE.Group {
     group.add(g);
   }
   return group;
+}
+
+/** CELLAR 13 DEC: the cellar stair door: stone jambs and a round arch (tan voussoirs), planks under iron bands with studs, a ring pull,
+ * a key on a nail beside it, a worn stone step in front. Same size and spot as every Inn door (the tap target is the group). */
+function cellarDoor(g: THREE.Group, w: number): void {
+  const H = DOOR_H - 0.55;
+  const R = w / 2 - 0.16;
+  for (const s of [-1, 1]) {
+    box(g, 0.22, H, 0.16, 'tan', s * (w / 2 - 0.13), 0, 0.06, 0);
+    for (const y of [0.3, 0.85]) box(g, 0.26, 0.2, 0.17, 'sand', s * (w / 2 - 0.13), y, 0.065, 0);
+  }
+  archTop(g, R + 0.2, 0.12, 'tan', 0, H, 0.03, 10);
+  archTop(g, R, 0.03, 'outline', 0, H, 0.085, 10);
+  // The door: planks filling the arch, iron bands, studs and a ring.
+  box(g, w - 0.44, H, 0.05, 'outline', 0, 0, 0.02, 0);
+  for (let i = 0; i < 4; i++) box(g, (w - 0.44) / 4 - 0.03, H, 0.06, 'walnut', -w / 2 + 0.22 + ((w - 0.44) / 4) * (i + 0.5), 0, 0.03, 0.01);
+  archTop(g, R - 0.04, 0.07, 'walnut', 0, H, 0.085, 10);
+  for (const y of [0.35, 1.05]) {
+    box(g, w - 0.44, 0.08, 0.08, 'dusk', 0, y, 0.06, 0);
+    for (let i = 0; i < 4; i++) box(g, 0.04, 0.04, 0.03, 'steel', -w / 2 + 0.32 + ((w - 0.64) / 3) * i, y + 0.02, 0.105, 0);
+  }
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.016, 4, 10), mat('slate'));
+  ring.position.set(w / 4, 0.72, 0.11);
+  g.add(ring);
+  box(g, 0.03, 0.03, 0.06, 'dusk', w / 2 + 0.12, 1.1, 0.04, 0);
+  cyl(g, 0.035, 0.035, 0.015, 'gold', w / 2 + 0.12, 0.97, 0.08, 8).rotation.x = Math.PI / 2;
+  box(g, 0.025, 0.12, 0.015, 'gold', w / 2 + 0.12, 0.84, 0.08, 0);
+  // A worn stone step: the spot you walk onto.
+  box(g, w - 0.3, 0.04, 0.6, 'slate', 0, 0, 0.45, 0.02);
 }

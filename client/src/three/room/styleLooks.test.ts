@@ -15,7 +15,7 @@ describe('3D style looks', () => {
     expect(lookFor('floor', 'zzz')).toEqual(lookFor('floor', 'bare'));
   });
   it('hotel and cellar have their own bare interior', () => {
-    expect(lookFor('wall', 'bare', 'cellar').pattern).toBe('stone');
+    expect(lookFor('wall', 'bare', 'cellar').pattern).toBe('fieldstone');
     expect(lookFor('floor', 'bare', 'cellar').pattern).toBe('flagstones');
     expect(lookFor('wall', 'bare', 'hotel')).not.toEqual(lookFor('wall', 'bare', 'shop'));
     for (const k of ['hotel', 'cellar'] as const) for (const kind of ['floor', 'wall'] as const) expect(validLook(kind, lookFor(kind, 'bare', k))).toBe(true);

@@ -30,7 +30,8 @@ export function slab(p: THREE.Object3D, w: number, h: number, d: number, c: Pale
 export function archTop(p: THREE.Object3D, r: number, d: number, c: PaletteName, x: number, y: number, z: number, sides = 8): THREE.Mesh {
   const g = new THREE.CylinderGeometry(r, r, d, sides, 1, false, -Math.PI / 2, Math.PI);
   const m = new THREE.Mesh(g, mat(c));
-  m.rotation.x = Math.PI / 2;
+  // -PI/2 turns the half disc UP (with +PI/2 it hung down under its line: the oven and niche tops were hidden; fixed 13 Dec).
+  m.rotation.x = -Math.PI / 2;
   m.position.set(x, y, z);
   m.castShadow = true;
   m.receiveShadow = true;
@@ -87,6 +88,9 @@ export class YieldBatch {
   private items: readonly YieldBox[] = [];
   private readonly lowered = new Set<string>();
 
+  /** `material` (CELLAR 13 DEC): another vertex-colour material, e.g. unlit for candle tips that glow. */
+  constructor(private readonly material: THREE.Material = YIELD_MAT) {}
+
   /** A new chunk under `frame` (build props into it in the frame's local space); `tag` names its wall (setLowered). */
   chunk(frame: THREE.Object3D, tag = ''): THREE.Group {
     const g = new THREE.Group();
@@ -132,7 +136,7 @@ export class YieldBatch {
     for (const g of geos) g.dispose();
     this.rest = (merged.attributes.position as THREE.BufferAttribute).array.slice() as Float32Array;
     this.hidden = this.ranges.map(() => false);
-    const mesh = new THREE.Mesh(merged, YIELD_MAT);
+    const mesh = new THREE.Mesh(merged, this.material);
     mesh.castShadow = false;
     mesh.receiveShadow = true;
     mesh.userData.shellYield = true;
@@ -191,4 +195,44 @@ export class YieldBatch {
 /** True when two boxes overlap by more than `slack` on every axis. */
 export function overlaps(a: YieldBox, b: YieldBox, slack = 0): boolean {
   return a.minX < b.maxX - slack && b.minX < a.maxX - slack && a.minY < b.maxY - slack && b.minY < a.maxY - slack && a.minZ < b.maxZ - slack && b.minZ < a.maxZ - slack;
+}
+
+/** A warm light pool on the floor (units, strength 0..1, its colour). */
+export interface PoolDisc {
+  x: number;
+  z: number;
+  r: number;
+  s: number;
+  color: THREE.Color;
+}
+
+/**
+ * TAVERN LOOK 13 DEC slice 2 (plan L1): every pool as ONE flat geometry facing up at y 0.014, for an ADDITIVE white vertex-colour
+ * material: the vertex colour is the pool's colour times its strength at the centre and black at the rim (black adds nothing).
+ */
+export function poolGeometry(spots: readonly PoolDisc[], segments = 20): THREE.BufferGeometry {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const idx: number[] = [];
+  for (const p of spots) {
+    const base = pos.length / 3;
+    pos.push(p.x, 0.014, p.z);
+    col.push(p.color.r * p.s, p.color.g * p.s, p.color.b * p.s);
+    for (let i = 0; i <= segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      pos.push(p.x + Math.cos(a) * p.r, 0.014, p.z + Math.sin(a) * p.r);
+      col.push(0, 0, 0);
+    }
+    for (let i = 1; i <= segments; i++) idx.push(base, base + i + 1, base + i);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
+}
+
+/** The additive material for poolGeometry (no depth write, drawn after the floor). */
+export function poolMaterial(): THREE.MeshBasicMaterial {
+  return new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false });
 }

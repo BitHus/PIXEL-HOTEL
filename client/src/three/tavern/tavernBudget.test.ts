@@ -29,7 +29,8 @@ const PERSON = { calls: 5, tris: 2_500 };
  * lighter (walls ~21k, furniture batch ~11k, shadow proxies ~17k) this guard holds what was achieved so it cannot creep; lower it to
  * TRIS_MAX when the room is trimmed.
  */
-const TRIS_GUARD = 100_000;
+// CELLAR 13 DEC: the tavern merges LEAN (world.ts, roomView.ts lite()): 98.6k -> 75.0k, so the guard is the phone cap again.
+const TRIS_GUARD = TRIS_MAX;
 /** Measured live extras at a busy moment (contact shadows, a sparkle pool, tags, the commission board's own meshes, glow sprites). */
 const LIVE = { calls: 14, tris: 3_000 };
 
