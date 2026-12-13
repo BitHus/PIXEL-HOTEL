@@ -4,30 +4,33 @@
    >= 13 px, body 14 px / 1.3. Selectors, aria-labels and e2e hooks are unchanged. */
 #ui .letter-pix { image-rendering: pixelated; display: block; }
 
-/* Quill: flaps in from the left edge, hovers while the letter drops, flies off right (animationend removes him). */
+/* MB-3 (13 Dec): Quill is a baked charm (fx/mailCharms3d.ts): body, a near wing that flaps, a far wing behind (darker, out of phase),
+   the sealed letter hanging under his feet. The flight path is set by game/updateLetter3d.ts fly() (Web Animations, aimed at the disc). */
 #ui .letter-bird {
   position: fixed;
-  top: 30%;
+  top: 0;
   left: 0;
   z-index: 38;
+  width: 72px;
+  height: 72px;
   pointer-events: none;
-  animation: letter-fly 2.4s ease-in-out forwards;
+  will-change: transform;
 }
-#ui .letter-bird .letter-pix:first-child { position: relative; }
+#ui .letter-bird img { position: absolute; display: block; pointer-events: none; user-select: none; }
+#ui .letter-bird-body { left: 0; top: 0; width: 72px; height: 72px; filter: drop-shadow(0 3px 2px rgba(24, 20, 37, 0.35)); }
+/* the wing root sits on his shoulder (the wing picture's left middle) */
 #ui .letter-bird .letter-wing {
-  position: absolute;
-  left: 8px;
+  left: 30px;
   top: 14px;
-  transform-origin: 80% 90%;
-  animation: letter-flap 0.28s steps(2, jump-none) infinite alternate;
+  width: 44px;
+  height: 44px;
+  transform-origin: 14% 52%;
+  animation: letter-flap 0.26s ease-in-out infinite alternate;
 }
-@keyframes letter-fly {
-  0% { transform: translate(-90px, 20px); }
-  35% { transform: translate(calc(50vw - 32px), -8px); }
-  62% { transform: translate(calc(50vw - 32px), 0); }
-  100% { transform: translate(calc(100vw + 90px), -40px); }
-}
-@keyframes letter-flap { from { transform: rotate(-35deg); } to { transform: rotate(30deg); } }
+#ui .letter-bird .letter-wing-far { left: 26px; top: 8px; width: 38px; height: 38px; filter: brightness(0.72); animation-delay: -0.13s; }
+#ui .letter-carry { left: 16px; top: 54px; width: 30px; height: 30px; transform: rotate(-8deg); transition: opacity 0.12s; }
+#ui .letter-carry.letter-carry-gone { opacity: 0; }
+@keyframes letter-flap { from { transform: rotate(-38deg); } to { transform: rotate(26deg); } }
 
 /* ---------- LF1 (review 4 Dec #1): the waiting letter is ONE 44 px night disc in the LEFT column ----------
    Under the guide lane (game/updateLetter3d.ts placeEnv sets `top` under the guide card and a left quest chip; this is the fallback),
@@ -93,7 +96,9 @@ body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hi
   background: #feae34;
   box-shadow: 0 0 0 2px #181425;
 }
-#ui .letter-env-paper .letter-pix { border-radius: 50%; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.45); }
+#ui .letter-env-paper .letter-env-art { display: block; width: 32px; height: 32px; pointer-events: none; }
+/* MB-1: in the layout but empty until Quill brings the letter (see deliver) */
+#ui .letter-env.letter-env-await { opacity: 0; pointer-events: none; }
 #ui .letter-env:active .letter-env-paper { transform: translateY(1px); box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466), 0 1px 0 #181425; }
 #ui .letter-env:focus-visible { outline: none; }
 #ui .letter-env:focus-visible .letter-env-paper { box-shadow: inset 0 0 0 1px var(--ui-line, #3a4466), 0 0 0 3px #feae34; }

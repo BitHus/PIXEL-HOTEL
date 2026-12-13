@@ -190,6 +190,33 @@
   pointer-events: auto;
 }
 
+/* CH-1 (ui 13 Dec, owner's desktop shot): the sheet is only as tall as its lines (at most the drawer span), so one line is a small box,
+   not a big empty one; an empty log says so; the bottom grip is a TAB joined to the box (it hung loose under it). */
+#ui .ch3d-body { height: auto; max-height: var(--ch-span); }
+#ui .ch3d-log { flex: 0 1 auto; min-height: 44px; }
+#ui .ch3d-log:empty::before {
+  content: attr(data-empty);
+  display: block;
+  padding: 6px 0;
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 13px;
+}
+#ui .ch3d-pull { position: relative; margin-top: -1px; padding-top: 6px; }
+#ui .ch3d-pull::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 8px;
+  right: 8px;
+  height: 20px;
+  border-radius: 0 0 10px 10px;
+  background: var(--ui-bg-solid, #262b44);
+  box-shadow: 0 2px 0 rgba(24, 20, 37, 0.45);
+}
+#ui .ch3d-pull .ch3d-grip { margin-top: 1px; }
+/* The tab only while the sheet is open (closed, the whole sheet is slid up out of the clipping wrapper anyway). */
+#ui:not(.ch3d-on) .ch3d-pull::before { visibility: hidden; }
+
 /* A run (mine, crypt) owns the screen: no chat there. */
 body.in-mine3d #ui .ch3d,
 body.in-crypt3d #ui .ch3d,

@@ -51,14 +51,19 @@ const e2eChat = (): boolean => {
 export const isUnreadLine = (l: ChatLine, me = 'You'): boolean => (l.kind === 'say' || l.kind === 'emote') && !!l.who && l.who !== me;
 
 /**
- * Where the handle sits (CSS px): centred in the gap between the player chip's right edge and the top bar's left edge, `HANDLE_W` wide
- * at most and `HANDLE_MIN_W` at least (4 px clear of both); null when even that does not fit (the handle then hides).
+ * Where the handle sits (CSS px): in the gap between the player chip's right edge and the top bar's left edge, `HANDLE_W` wide at most
+ * and `HANDLE_MIN_W` at least (4 px clear of both); null when even that does not fit (the handle then hides). CH-1 (13 Dec): with
+ * `over` (the middle of the chat sheet) it sits right above the sheet as far as the gap allows (on a wide screen it floated at the top
+ * centre, far from the box); without it, centred in the gap.
  */
-export function handleSlot(chipRight: number, topLeft: number): { left: number; width: number } | null {
+export function handleSlot(chipRight: number, topLeft: number, over?: number): { left: number; width: number } | null {
   const gap = topLeft - chipRight - 8;
   if (gap < HANDLE_MIN_W) return null;
   const width = Math.min(HANDLE_W, gap);
-  return { left: Math.round(chipRight + 4 + (gap - width) / 2), width };
+  const lo = chipRight + 4;
+  const hi = lo + gap - width;
+  const left = over === undefined ? lo + (gap - width) / 2 : Math.min(hi, Math.max(lo, over - width / 2));
+  return { left: Math.round(left), width };
 }
 
 const whoText = (l: ChatLine): string => (l.who ? `${l.who}: ` : '');
@@ -119,7 +124,8 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     const top = h.ui.querySelector('.hud3d-top');
     const cr = chip?.getBoundingClientRect();
     const tr = top?.getBoundingClientRect();
-    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8);
+    const wr = wrap.getBoundingClientRect();
+    const slot = handleSlot(cr && cr.width > 0 ? cr.right : 56, tr && tr.width > 0 ? tr.left : innerWidth - 8, wr.width > 0 ? wr.left + wr.width / 2 : undefined);
     handle.classList.toggle('ch3d-nofit', slot === null);
     if (!slot) return;
     handle.style.left = `${slot.left}px`;
@@ -143,6 +149,8 @@ export function createChatDrawer(h: ChatDrawerHooks): ChatDrawer {
     return p;
   };
   for (const l of h.bus.lines) log.append(lineEl(l));
+  // CH-1: an empty log says so (CSS :empty), and the sheet is only as tall as its lines (chatDrawer3d.css), never a big empty box.
+  log.dataset.empty = 'No messages yet. Say hello!';
 
   h.bus.on((l) => {
     const atEnd = log.scrollHeight - log.scrollTop - log.clientHeight < 24;

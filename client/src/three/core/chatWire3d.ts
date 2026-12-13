@@ -18,6 +18,11 @@ const itemName = (id: string): string | null => {
   }
 };
 
+/** CH-1 (13 Dec): device and save housekeeping ('Your save was updated to the new version...', backups, loading) is a toast only, never
+ *  a chat line: the chat is for people and the tavern's big moments. */
+const HOUSEKEEPING = /\b(save|saved|saves|backup|version|loaded|reload)\b/i;
+export const chatWorthyToast = (text: string): boolean => !HOUSEKEEPING.test(text);
+
 /** Wraps the popups' show and returns the toast that also posts its good lines to the bus (assign it back to hud.toast). */
 export function wireChat3d(bus: ChatBus, popups: GainPopups, toast: Toast): Toast {
   const showGains = popups.show.bind(popups);
@@ -28,7 +33,8 @@ export function wireChat3d(bus: ChatBus, popups: GainPopups, toast: Toast): Toas
   };
   const mirrored: Toast = (text, action) => {
     toast(text, action);
-    if (toastKind(toastPlain(text)).tone === 'good') bus.post({ kind: 'system', text: toastPlain(text) });
+    const plain = toastPlain(text);
+    if (toastKind(plain).tone === 'good' && chatWorthyToast(plain)) bus.post({ kind: 'system', text: plain });
   };
   mirrored.clear = toast.clear;
   return mirrored;

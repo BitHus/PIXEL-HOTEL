@@ -987,12 +987,12 @@ VERDICT: READY (no blocker). Works: new staged save + old save at 16 Dec (tavern
 NOT SEEN: a real phone, Firefox, ?stats triangle/call numbers of the Midwinter square at 360, the 14 Dec letter opened (queue shows Welcome first), warm serve ticking 'serve' 5/5 by real play (state edit used for the finished card), placing a stall piece in a room, Pinewarm cider sold to a guest, sound, a second tavern visit after the end with guests ordering the cider, the square/herald for a NEW staged save at renown 170.
 
 ## OWNER 13 DEC: MAIL BIRD (queued, next free worker)
-- [ ] MB-1 New account: the mail bird shows up although there is no mail.
-- [ ] MB-2 The bird does not always fly to the mail.
-- [ ] MB-3 The art of the bird and the mail is not pretty enough yet.
-- [ ] SG-1 The OPEN / CLOSED sign (top bar, tavern) floats loose and looks random: make it a hanging sign, with the hangers going up to the top edge.
-- [ ] CH-1 Chat on desktop looks odd (screenshot Desktop "Schermafbeelding 2026-12-13 172606.png"): the pull handle floats at top centre far from the box, a second bar hangs loose under the box, a big mostly empty box, and a system line ("Your save was updated...") sits in chat.
-- [ ] GM-1 Gained gems fly to the gem pill at the top; on each hit the number counts up and the gem icon in front of it does a small animation. (Some of this exists since 4 Dec "gem beat + pill count-up": check every way of gaining gems, and whether it is visible on desktop and phone.)
+- [x] MB-1 New account: the mail bird shows up although there is no mail.
+- [x] MB-2 The bird does not always fly to the mail.
+- [x] MB-3 The art of the bird and the mail is not pretty enough yet.
+- [x] SG-1 The OPEN / CLOSED sign (top bar, tavern) floats loose and looks random: make it a hanging sign, with the hangers going up to the top edge.
+- [x] CH-1 Chat on desktop looks odd (screenshot Desktop "Schermafbeelding 2026-12-13 172606.png"): the pull handle floats at top centre far from the box, a second bar hangs loose under the box, a big mostly empty box, and a system line ("Your save was updated...") sits in chat.
+- [x] GM-1 Gained gems fly to the gem pill at the top; on each hit the number counts up and the gem icon in front of it does a small animation. (Some of this exists since 4 Dec "gem beat + pill count-up": check every way of gaining gems, and whether it is visible on desktop and phone.)
 - [ ] CS-1 (waiting for owner choice) Outer ring of the castle square: not nice (roads that do not connect, a random row of flat houses against the wall). Proposed: town in a landscape (no houses outside, every road leads somewhere, moat, meadow, orchard, forest edge); other options: castle on the sea, mountains.
 - [x] GW-1 (FIXED 13 Dec coder: door IN / OUT lanes, group waits outside in a column and comes in one by one, walkers follow / hold / step aside, standing guests walked round; shared/src/guestSpacing.ts, 8.4% -> 0.01% of moments; NOTES GW-1. NOT SEEN on a real phone; side-by-side walking for pairs not built, they come one behind the other) Tavern guests walk into and through each other when they come in. Pairs arriving together are nice now and then, but never overlapping (keep them side by side or one behind the other; also at the door, in queues and at seats).
 - [ ] KS-1 The cash register on the bar faces the wrong way (still). With the tavern rework.

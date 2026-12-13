@@ -1,4 +1,4 @@
-// UPDATE LETTER ART: tiny original pixel pictures drawn by code on canvases (no image files): Quill the post-pigeon, his wing, the wax seals,
+// UPDATE LETTER ART: tiny original pixel pictures drawn by code on canvases (no image files): the wax seals,
 // the doodles and the bundle of past letters. Maps are rows of characters; '.' is clear. Nearest-neighbour (CSS image-rendering: pixelated).
 
 type Pal = Record<string, string>;
@@ -22,34 +22,7 @@ export function pix(rows: readonly string[], pal: Pal, scale: number): HTMLCanva
   return c;
 }
 
-const BIRD_PAL: Pal = { k: '#181425', g: '#8b9bb4', l: '#c0cbdc', w: '#ead4aa', y: '#feae34', r: '#e43b44', p: '#68386c', e: '#ffffff' };
-/** Quill: a round blocky pigeon in profile, facing right, with a little satchel. */
-const BIRD = [
-  '.........kkkk...',
-  '........kllllk..',
-  '.......kllleekyy',
-  '.......kllrekyy.',
-  '.......klllllk..',
-  '..kkkkkpppplk...',
-  '.kggggglpppplk..',
-  'kgggggglllllk...',
-  'kgggggglwwwlk...',
-  '.kgggggglllk....',
-  '..kkkkkkkkk.....',
-  '....yy..yy......',
-  '....y...y.......',
-];
-const WING = [
-  '...kkkk.....',
-  '..kggggk....',
-  '.kgggggggk..',
-  'kgggggggggk.',
-  '.kgggggggk..',
-  '..kkgggk....',
-  '....kkk.....',
-];
-export const birdBody = (scale: number): HTMLCanvasElement => pix(BIRD, BIRD_PAL, scale);
-export const birdWing = (scale: number): HTMLCanvasElement => pix(WING, BIRD_PAL, scale);
+// MB-3 (13 Dec): Quill and the waiting letter are baked charms now (fx/mailCharms3d.ts, assets/ui/icons/mail_*.png); the pixel pigeon is gone.
 
 const GLYPHS: Record<string, readonly string[]> = {
   mug: ['.#.#.#..', '#######.', '#####.##', '#####.#.', '#####.#.', '#####.##', '#####...', '.####...'],

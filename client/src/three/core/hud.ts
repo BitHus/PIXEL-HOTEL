@@ -20,7 +20,10 @@ import { weekIndexOf } from '@pixel-hotel/shared';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { countUpMs, countUpValue } from '../fx/gemBeat.ts';
 import './hud3d.css';
+import './hangSign3d.css';
 
+/** GM-1: how long a rise of the gem total waits for its source's own fly() before the HUD flies it itself (ms). */
+const GAIN_WAIT_MS = 260;
 const countReduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 import './toastLane3d.css';
 
@@ -210,6 +213,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       return;
     }
     if (want <= gemShown) return; // money still in the air: hold the number, it counts up on landing
+    hopGem();
     cancelAnimationFrame(countRaf);
     const from = gemShown;
     const start = performance.now();
@@ -223,22 +227,73 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     };
     step();
   };
+  // GM-1 (13 Dec): on EVERY arrival (each count-up start in showGems) the gem icon in front of the number hops; the pill's kick and the
+  // clink stay in fx/moneyFly3d.ts.
+  const hopGem = (): void => {
+    const icon = gems.b.querySelector<HTMLElement>('.pixel-icon, img');
+    if (!icon || countReduced() || typeof icon.animate !== 'function') return;
+    icon.animate(
+      [
+        { transform: 'none' },
+        { transform: 'translateY(-5px) scale(1.18) rotate(-8deg)', offset: 0.35 },
+        { transform: 'translateY(1px) scale(0.96, 1.04)', offset: 0.7 },
+        { transform: 'none' },
+      ],
+      { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
+    );
+  };
   money.onLand(showGems);
+  // GM-1: a gem gain that nobody flew (a commission, a deed, a gift, a Book step, any later source) still flies into the pill: when the
+  // total rises with nothing in the air, wait GAIN_WAIT_MS for the source's own fly(); whatever is still unflown then flies from the
+  // middle of the screen (where the avatar stands) and the number counts up as it lands.
+  let gainTimer = 0;
+  let gainSum = 0;
+  const raiseGems = (g: number): void => {
+    const rise = g - gemTarget;
+    gemTarget = g;
+    if (gemShown === null || rise <= 0 || countReduced() || (money.pending() > 0 && gainTimer === 0) || !money.canFly()) {
+      showGems();
+      return;
+    }
+    gainSum += rise;
+    window.clearTimeout(gainTimer);
+    gainTimer = window.setTimeout(() => {
+      gainTimer = 0;
+      const unseen = Math.min(gainSum, gemTarget - (gemShown ?? gemTarget)) - money.pending();
+      gainSum = 0;
+      if (unseen >= 1 && money.canFly()) money.fly({ x: innerWidth / 2, y: Math.round(innerHeight * 0.45) }, unseen);
+      showGems();
+    }, GAIN_WAIT_MS);
+  };
 
   let nightOn = false;
-  const setOpen =(open: boolean): void => {
-    signBtn.replaceChildren(pixelIcon(open ? HUD_ICON.open : HUD_ICON.shut));
+  // SG-1 (13 Dec): a real HANGING SIGN, two chains up to the top edge of the screen and a wooden board with the word on it
+  // (hangSign3d.css); it swings a little when it turns. Same button, same tap / hold.
+  signBtn.classList.add('hang-sign');
+  const board = el('span', 'hang-board');
+  const word = el('span', 'hang-word', 'OPEN');
+  board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), word);
+  signBtn.append(board);
+  let signOpen: boolean | null = null;
+  const setOpen = (open: boolean): void => {
+    if (signOpen !== null && signOpen !== open) {
+      board.classList.remove('hang-swing');
+      void board.offsetWidth; // restart the swing
+      board.classList.add('hang-swing');
+    }
+    signOpen = open;
+    word.textContent = open ? 'OPEN' : 'CLOSED';
     signBtn.classList.toggle('on', open);
-    signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is SHUT: tap to open';
+    signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is CLOSED: tap to open';
   };
+  board.addEventListener('animationend', () => board.classList.remove('hang-swing'));
   setOpen(true);
   return {
     toast: createToast(ui),
     info,
     menu,
     setGold(g) {
-      gemTarget = g;
-      showGems();
+      raiseGems(g);
     },
     setTradeGold(g) {
       gold.text.textContent = String(g);

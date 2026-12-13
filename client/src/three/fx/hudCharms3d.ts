@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { C, arc, cy, ext, rb, sp, to, xf, type Part, type Shape, type V3 } from './charmGeo.ts';
 import { TAB_CHARMS, type BakeItem } from './iconBakeList.ts';
 import { HUD_SHAPES_R15 } from './hudCharmsMenu3d.ts';
+import { MAIL_SHAPES } from './mailCharms3d.ts';
 
 const R = (d: string, m: string, l: string): { d: string; m: string; l: string } => ({ d, m, l });
 
@@ -196,6 +197,7 @@ export const HUD_SHAPES: Readonly<Record<string, Shape>> = {
   hud_cog: { pose: 'face', roll: 0.1, parts: () => cog() },
   hud_account: { pose: 'face', parts: () => account() },
   ...HUD_SHAPES_R15,
+  ...MAIL_SHAPES,
 };
 
 const IRON = R(C.slate, C.steel, C.silver);
@@ -228,6 +230,8 @@ export const HUD_BAKE: readonly BakeItem[] = [
   hud('punch', 'hud_fist'), hud('jump', 'hud_jump'), hud('dodge', 'hud_dodge'), hud('more', 'hud_more'),
   // R15: the rest of the emote wheel, so its five discs match the smile
   hud('big_smile', 'hud_big_smile'), hud('sleep', 'hud_moon'), hud('heart', TAB_CHARMS.heart![0], TAB_CHARMS.heart![1]),
+  // MB-3 (13 Dec): Quill the post-pigeon (body + a separate flapping wing) and the sealed letter (game/updateLetter3d.ts)
+  hud('mail_bird', 'mail_bird'), hud('mail_wing', 'mail_wing'), hud('mail_letter', 'mail_letter'),
 ];
 /** R14 dev only (art-src, never shipped): the guide candidate that lost the 24 px silhouette test. */
 export const HUD_CANDIDATES: readonly BakeItem[] = [{ out: 'ui/icons/firststeps_steps.png', shape: 'hud_steps', ramp: NONE, size: 64, group: 'action' }];

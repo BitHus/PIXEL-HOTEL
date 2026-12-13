@@ -14,6 +14,14 @@ describe('chat bar handle (owner 2 Dec)', () => {
     expect(handleSlot(56, 112)).toEqual({ left: 60, width: 48 });
     expect(handleSlot(56, 107)).toBeNull();
   });
+  it('CH-1: sits right above the chat sheet as far as the gap allows', () => {
+    // desktop 1920: chip ends at 110, the top bar starts at 1660, the sheet's middle is at 248
+    expect(handleSlot(110, 1660, 248)).toEqual({ left: 204, width: 88 });
+    // the sheet's middle left of the gap: as far left as allowed (4 px clear of the chip)
+    expect(handleSlot(56, 225, 30)).toEqual({ left: 60, width: 88 });
+    // right of the gap: as far right as allowed (4 px clear of the top bar)
+    expect(handleSlot(56, 225, 400)).toEqual({ left: 133, width: 88 });
+  });
   it('lights the unread dot only for other people saying or emoting', () => {
     const l = (kind: 'say' | 'emote' | 'system' | 'rare' | 'guest', who?: string) => ({ id: 1, at: 0, kind, text: 'hi', ...(who ? { who } : {}) });
     expect(isUnreadLine(l('say', 'Mira'))).toBe(true);
