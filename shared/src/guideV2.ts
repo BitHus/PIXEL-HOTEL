@@ -14,6 +14,7 @@ import {
   GUIDE_V2_PERCENT_MAX,
   GUIDE_V2_SEED_STEP,
   GUIDE_V2_TEXT_MAX_WORDS,
+  GUIDE_TURN_FAIR_MS,
   GUIDE_TURN_LAPSE_MS,
   GUIDE_TURN_RAD,
   GUIDE_TURN_STEP,
@@ -414,10 +415,10 @@ export function skipForced(s: GuideV2State): GuideV2State {
 
 // ---------- TURN STEP (owner 13 Dec) ----------
 
-/** The turn step gives way (never blocks): it can be done now and a guest waits, the player is away from the tavern, or it has been on
+/** The turn step gives way (never blocks): it can be done now and a guest waits (after GUIDE_TURN_FAIR_MS on the card, T13B-2), the player is away from the tavern, or it has been on
  *  the card GUIDE_TURN_LAPSE_MS. The client then skips it (skipTurnStep). */
 export function turnStepLapses(s: GuideV2State, i: { shownMs: number; guestWaiting: boolean; away: boolean }): boolean {
-  return canDoNow(s, GUIDE_TURN_STEP) && (i.guestWaiting || i.away || i.shownMs >= GUIDE_TURN_LAPSE_MS);
+  return canDoNow(s, GUIDE_TURN_STEP) && ((i.guestWaiting && i.shownMs >= GUIDE_TURN_FAIR_MS) || i.away || i.shownMs >= GUIDE_TURN_LAPSE_MS);
 }
 
 /** Skips the turn step (resolved, no gift); unchanged when it cannot be done now. */

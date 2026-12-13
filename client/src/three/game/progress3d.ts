@@ -36,8 +36,8 @@ import { setupStaging3d } from './staging3d.ts';
 import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { decorateTarget } from './decorateTarget.ts';
-import { BAG_WALL_LINE, BAG_WALL_SHORT, SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { decorateLine, decoratePhase, decorateTarget } from './decorateTarget.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -99,6 +99,8 @@ export interface Progress3dHooks {
   yaw?(): number;
   walking(): boolean;
   buildOn(): boolean;
+  /** T13B-1: the ghost being placed (its type and whether it fits), null = none. */
+  placing?(): { typeId: string; valid: boolean } | null;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
   runOn(): 'crypt' | 'mine' | null;
   /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land has no pin of its own. */
@@ -751,7 +753,12 @@ export function setupProgress3d(h: Progress3dHooks) {
   const findPanelMark = (stepId: string): HTMLElement | null => {
     const wallCell = v2WallId ? `.inv3d .inv3d-grid [data-id="${CSS.escape(v2WallId)}"]` : null;
     for (const sel of panelMarkSelectors(stepId, wallCell)) {
-      const e = ui.querySelector<HTMLElement>(sel) ?? document.querySelector<HTMLElement>(sel);
+      let e: HTMLElement | null = null;
+      try {
+        e = ui.querySelector<HTMLElement>(sel) ?? document.querySelector<HTMLElement>(sel);
+      } catch {
+        continue; // a selector this browser cannot read (:has on an old one): the next mark
+      }
       if (e && e.getClientRects().length > 0 && getComputedStyle(e).visibility === 'visible') return e;
     }
     return null;
@@ -761,7 +768,13 @@ export function setupProgress3d(h: Progress3dHooks) {
   let fgAt = 0;
   const pointCard = (): HTMLElement | null =>
     ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="ready"]') ??
-    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="waiting"]');
+    // T13B-9: while a pour is going on its card keeps the glow (it jumped to the other guest's 'tap here' card mid-pour).
+    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="pouring"]') ??
+    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="queued"]') ??
+    ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="waiting"]') ??
+    // T13B-6 (tester 13 Dec B): after the learning cards a guest went red and LEFT while the guide kept pointing at the stove: a
+    // drink order about to run out (urgent) is served first too (a dish order: the cook step's own line is already the way to serve it).
+    ([...ui.querySelectorAll<HTMLElement>('.orders-strip:not([hidden]) .orders-chip.urgent')].find((c) => isDrinkId(c.dataset.item ?? '')) ?? null);
   const v2FrameMarks = (now: number): void => {
     hl.tick(now);
     // FIRST HOUR A2: the barrel step steps aside while the ale still brews (the cook step leads meanwhile); the card does the same.
@@ -834,16 +847,20 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     // TUTORIAL 10 DEC (guideFocus.ts): one thing to press. A waiting learning order card wins over a later tavern step; the decorate
     // step with the wall piece already in the bag teaches the bag (tap the piece, then Place).
-    v2ServeFirst = v2On() && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
-    const bagWall = !v2ServeFirst && step?.id === 'decorate' && v2BagWall && inTavernNow;
+    // T13B-1: the decorate step's sub-state (buy / bag / close Build / tap a wall / press Place); a ghost being placed wins over SERVE FIRST
+    // (the order cards hide in build mode, so "Serve your waiting guests" would point at nothing); T13B-4: so does an open panel (its marks lead).
+    const ghost = h.placing?.() ?? null;
+    const decPh = step?.id === 'decorate' ? decoratePhase({ bagHasWallPiece: v2BagWall, buildOn: h.buildOn(), placing: ghost ? { wall: getFurnitureType(ghost.typeId).wall === true, valid: ghost.valid } : null }) : null;
+    v2ServeFirst = v2On() && ghost === null && panels.open === null && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
+    const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow) ? decorateLine(decPh) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
     const cookNow = !v2ServeFirst && cookPh !== null && inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null;
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     v2Card.setOverride(
-      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : bagWall ? BAG_WALL_LINE : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
-      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : bagWall ? BAG_WALL_SHORT : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
+      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
+      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id) : null;
@@ -869,7 +886,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
     const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
-    const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? waitStep?.target ?? null);
+    const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy') ?? waitStep?.target ?? null);
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     // One signal: while a control inside the bag drawer glows, the bag button under it does not.
     const dom = spot?.kind === 'dom' && panelDom === null ? spot.el : null;
@@ -889,7 +906,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) v2Edge = { x: scr.x, y: scr.y };
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
-    const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, v2BagWall) ?? null;
+    const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy') ?? null;
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
@@ -934,7 +951,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On() });
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs });
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.
@@ -952,6 +969,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     workshop.setTab('forge');
     panels.show('workshop');
   };
+  window.addEventListener('forge-open', openForge); // T13B-7: Try next's tool goal (tryNext3d.ts)
   return { onPlayer, guide, refreshHint, tick, openForge, steps: FIRST_TEN_STEPS.length };
 }
 

@@ -142,7 +142,9 @@ export function createFirstTenGuide(parent: HTMLElement, storage: SaveStorage, t
       const due = firstTenToastDue(state, step, waiting);
       state = next;
       save();
-      if (due) toast(firstTenFinished(state) ? FIRST_TEN_ALL_DONE_TEXT : FIRST_TEN_DONE_TEXT);
+      // T13B-13: in 3D while the V2 guide runs (#ui.g2-on) it cheers itself ("Great!"): the old "Nice, that is one more done." stays quiet.
+      const v2On = compact && (parent.closest('.g2-on') ?? document.querySelector('#ui.g2-on')) !== null;
+      if (due && !v2On) toast(firstTenFinished(state) ? FIRST_TEN_ALL_DONE_TEXT : FIRST_TEN_DONE_TEXT);
       draw();
     },
     tip(tip) {

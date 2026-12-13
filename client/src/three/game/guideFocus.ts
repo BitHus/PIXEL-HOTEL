@@ -73,7 +73,17 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     case 'cook':
       return ['.cooking-panel button.primary:not(:disabled)', '.stash-panel .stash-dish'];
     case 'decorate':
-      return ['.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)', ...(wallCell ? [wallCell] : [])];
+      // T13B-1: the ghost of the wall piece fits = the docked Place button glows.
+      // T13B-4: inside the Catalog: Buy (a wall piece picked), else a wall piece card, else the On the wall tile, else Furniture.
+      return [
+        '.place-bar:not([hidden]) .ok:not(:disabled)',
+        '.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)',
+        ...(wallCell ? [wallCell] : []),
+        '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)',
+        '.hub-card[data-wall]:not(.poor):not(.owned)',
+        '.hub-tile[aria-label^="On the wall"]',
+        '.hub-tile[aria-label^="Furniture"]',
+      ];
     default:
       return [];
   }
@@ -86,3 +96,15 @@ export function cheerWord(doneCount: number): string {
 }
 /** How long the cheer shows on the pill (ms): short and happy, never in the way of the next step. */
 export const GUIDE_CHEER_MS = 1600;
+
+/** The aside line in the step list (a barrel step while the ale still brews; shared guideBrewWait BREW_STILL_LINE has the same words). */
+export const LIST_ASIDE_LINE = 'Your ale is still brewing';
+/**
+ * T13B-5 (tester 13 Dec B): one row of the open card's step list. The list said "Your ale is ready: tap the barrel ... ready" while the
+ * card counted "Ale brewing: 5:50": a step that steps aside says it still brews and is 'later'; otherwise S-9 ('now' only on the card's
+ * step, another doable step 'ready', the rest 'later').
+ */
+export function listRow(text: string, canDoNow: boolean, isCur: boolean, aside: boolean): { text: string; status: 'now' | 'ready' | 'later' } {
+  if (aside) return { text: LIST_ASIDE_LINE, status: 'later' };
+  return { text, status: isCur && canDoNow ? 'now' : canDoNow ? 'ready' : 'later' };
+}

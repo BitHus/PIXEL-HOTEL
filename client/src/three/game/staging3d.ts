@@ -25,6 +25,9 @@ export interface Staging3dHooks {
   busy(): boolean;
   /** A3: true while the first-steps guide runs; it holds cards back only until the first pour is served. Absent = false. */
   guideOn?(): boolean;
+  /** T13B-8: how long the guide's current step has been on the card (played ms): a NEW card waits STAGE_CARD_GUIDE_QUIET_MS after a step change
+   *  (one task at a time); a card already up stays. Absent = no hold. */
+  guideStepAgeMs?(): number;
   /** The device clock (ms); tests pass their own. Default Date.now. */
   clock?(): number;
 }
@@ -111,7 +114,10 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     }
   }
 
-  const canShow = (): boolean => stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting, busy: h.busy() });
+  const canShow = (fresh = false): boolean => {
+    const age = fresh ? h.guideStepAgeMs?.() : undefined;
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
+  };
 
   const showNext = (): void => {
     if (showing !== null) {
@@ -119,7 +125,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       return;
     }
     const next = due.find((id) => !seen.includes(id));
-    if (!next || !canShow()) return;
+    if (!next || !canShow(true)) return;
     const s = stageStep(next);
     showing = next;
     title.textContent = s.title;

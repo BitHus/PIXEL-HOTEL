@@ -46,7 +46,8 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'travel') {
       panels.show('travel');
       toast('Your plants wait in the farm: pick it on the map.');
-    } else panels.show(g.go);
+    } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
+    else panels.show(g.go);
   };
 
   async function refresh(): Promise<void> {

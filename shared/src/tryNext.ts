@@ -14,7 +14,7 @@ export const TRY_NEXT_BAR_BONUS = 0.15;
 
 export type TryNextLoop = 'commission' | 'brew' | 'cook' | 'plant' | 'quest' | 'book' | 'gear';
 /** Where Go leads: a panel, the travel map, or just a hint when the thing stands in the tavern. */
-export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'travel' | 'tavern';
+export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern';
 
 /** Fixed loop order: the tie-break (the tavern loops first). */
 const LOOP_ORDER: readonly TryNextLoop[] = ['commission', 'brew', 'cook', 'quest', 'plant', 'book', 'gear'];
@@ -147,8 +147,10 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
     .sort((a, c) => a.need / a.b.total - c.need / c.b.total || a.need - c.need)[0];
   if (book) add({ loop: 'book', go: 'book', atBar: false, remaining: book.need === 0 ? 0.03 : Math.min(0.95, 0.25 + book.need * 0.1), title: book.need === 0 ? 'Take a Book reward' : `Next Book page: ${book.b.name}`, why: book.need === 0 ? `${book.b.name} reached ${book.b.nextPercent}%: the reward waits.` : `${plural(book.need, 'more find')} to ${book.b.nextPercent}% of ${book.b.name}.` });
 
-  const gear = f.gear.slice().sort((a, b) => a.missing / a.total - b.missing / b.total)[0];
-  if (gear) add({ loop: 'gear', go: 'workshop', atBar: false, remaining: gear.missing === 0 ? 0.04 : Math.min(0.95, 0.3 + 0.6 * (gear.missing / gear.total)), title: gear.missing === 0 ? `Forge the ${gear.name.toLowerCase()}` : `Next tool: ${gear.name.toLowerCase()}`, why: gear.missing === 0 ? 'You have every bar for it.' : `${plural(gear.missing, 'bar')} short.` });
+  // T13B-7 (tester 13 Dec B): only a tool with at least one of its bars in the bag (no bars = the mine is still far off for a newcomer),
+  // and Go opens the Workshop on its FORGE tab (it opened Crafting: no pickaxe there).
+  const gear = f.gear.filter((g) => g.missing < g.total).sort((a, b) => a.missing / a.total - b.missing / b.total)[0];
+  if (gear) add({ loop: 'gear', go: 'forge', atBar: false, remaining: gear.missing === 0 ? 0.04 : Math.min(0.95, 0.3 + 0.6 * (gear.missing / gear.total)), title: gear.missing === 0 ? `Forge the ${gear.name.toLowerCase()}` : `Next tool: ${gear.name.toLowerCase()}`, why: gear.missing === 0 ? 'You have every bar for it.' : `${plural(gear.missing, 'bar')} short.` });
 
   return out;
 }

@@ -10,3 +10,6 @@ export const STAGING_ENABLED = true;
 export const STAGE_CARD_GAP_MS = 3 * 60_000;
 /** A3: the first-steps guide holds New cards back only until this many orders were served (the first pour); after that they never starve. */
 export const STAGE_CARD_AFTER_SERVED = 1;
+/** T13B-8 (tester 13 Dec B): while the guide runs, a New card waits until the guide's current step has been on the card this long (played
+ *  time), so a card never lands on the moment a step asks for a tap ("Your land" came with "Tap the barrel"). OWNER OPEN. */
+export const STAGE_CARD_GUIDE_QUIET_MS = 20_000;

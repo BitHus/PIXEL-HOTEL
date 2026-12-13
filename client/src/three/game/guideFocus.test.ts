@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_V2_STEPS } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { BREW_STILL_LINE, GUIDE_V2_STEPS } from '@pixel-hotel/shared';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('steps aside for a waiting learning order only in the tavern, only on the later tavern steps', () => {
@@ -70,5 +70,15 @@ describe('OW-2 the cook step says every press', () => {
       expect(cookTarget('cook', own, dish)).toMatchObject({ object: 'stove' });
     }
     expect(cookTarget('cook', own, cookPhase([], now, true) === 'stock')).toMatchObject({ object: 'serving_hatch' });
+  });
+});
+
+describe('T13B-5 the step list never calls a brewing barrel ready', () => {
+  it('an aside step says it still brews and is later; the rest as before', () => {
+    expect(listRow('Your ale is ready: tap the barrel', true, false, true)).toEqual({ text: LIST_ASIDE_LINE, status: 'later' });
+    expect(listRow('Your ale is ready: tap the barrel', true, false, false)).toEqual({ text: 'Your ale is ready: tap the barrel', status: 'ready' });
+    expect(listRow('Cook a dish', true, true, false).status).toBe('now');
+    expect(listRow('Cook a dish', false, false, false).status).toBe('later');
+    expect(LIST_ASIDE_LINE).toBe(BREW_STILL_LINE);
   });
 });

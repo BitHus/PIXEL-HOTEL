@@ -237,6 +237,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     const c = el('button', `shop-card hub-card${has ? ' owned' : poor ? ' poor' : ''}${picked?.key === g.key ? ' on' : ''}`);
     c.type = 'button';
     c.dataset.kind = g.kind;
+    // T13B-4: the guide's decorate step marks a wall piece inside the catalog (game/guideFocus.ts panelMarkSelectors).
+    if (g.kind === 'furniture' && getFurnitureType(g.id).wall === true) c.dataset.wall = '1';
     c.setAttribute('aria-pressed', String(picked?.key === g.key));
     if (g.rank !== null) {
       setRank(c, g.id);

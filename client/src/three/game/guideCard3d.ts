@@ -13,7 +13,7 @@ import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { guideDots, guideShort } from './guideDots.ts';
-import { GUIDE_CHEER_MS } from './guideFocus.ts';
+import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
 
@@ -295,10 +295,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     if (open && phase === 'free') {
       for (const n of guideV2Next(state)) {
         const isCur = n.step.id === cur?.id;
-        // S-9: only the step on the card is 'now' (gold); another doable step is 'ready', the rest 'later'.
-        const b = el('button', `g2-step${isCur && n.canDoNow ? ' now' : ''}${n.canDoNow && !isCur ? ' ready' : ''}${isCur ? ' sel' : ''}`);
+        // S-9: only the step on the card is 'now' (gold); another doable step is 'ready', the rest 'later'. T13B-5: a step that steps
+        // aside (the barrel while the ale still brews) says so and is 'later', never 'Your ale is ready ... ready'.
+        const row = listRow(walkLine(n.step.id, moveModeOf(), n.step.text, touchNow()), n.canDoNow, isCur, aside.includes(n.step.id));
+        const b = el('button', `g2-step${row.status === 'now' ? ' now' : ''}${row.status === 'ready' ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
-        b.append(el('span', 'g2-step-t', walkLine(n.step.id, moveModeOf(), n.step.text, touchNow())), el('span', 'g2-step-s', isCur && n.canDoNow ? 'now' : n.canDoNow ? 'ready' : 'later'));
+        b.append(el('span', 'g2-step-t', row.text), el('span', 'g2-step-s', row.status));
         b.addEventListener('click', () => {
           h.pick(n.canDoNow ? n.step.id : null);
           if (n.canDoNow) {

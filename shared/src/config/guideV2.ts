@@ -19,6 +19,9 @@ export const GUIDE_TURN_STEP = 'turn';
 export const GUIDE_TURN_RAD = Math.PI / 6;
 /** The turn step never blocks: it gives way (skipped, no gift) after this long on the card, or at once when a guest waits. */
 export const GUIDE_TURN_LAPSE_MS = 20_000;
+/** T13B-2 (tester 13 Dec B): a waiting guest lapses the turn step only after it was on the card this long (the first guest came about 15 s
+ *  in, before a slow reader's first walk, and the step went at once; guests are never unhappy before the first serves). OWNER OPEN. */
+export const GUIDE_TURN_FAIR_MS = 8_000;
 /** FIRST HOUR A2 (13 Dec): the steps after the brew: collect the finished brew at the barrel, then load the mugs on a tap. */
 export const GUIDE_COLLECT_STEP = 'collect_brew';
 export const GUIDE_LOAD_STEP = 'load_tap';

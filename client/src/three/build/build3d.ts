@@ -9,7 +9,7 @@
 // dragged piece shows above the thumb (freeAim.ts liftedPoint). Furniture on the grid behaves as before.
 import { U } from '../kit.ts';
 import * as THREE from 'three';
-import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, sidePoint, WALL_BAND, type FurnitureItem, type ItemsResult, type Point, type Room, type SideWall } from '@pixel-hotel/shared';
+import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot, type FurnitureItem, type ItemsResult, type Point, type Room, type SideWall } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
 import { createItemMenu } from '../../ui/itemMenu.ts';
 import { createPlaceBar } from '../../ui/placeBar.ts';
@@ -322,8 +322,19 @@ export function setupBuild3d(h: Build3dHooks) {
     let at = h.viewCentre();
     if (type.wall) {
       if (!view.backWallsShow) h.showBackWalls();
+      // T13B-1: start where the piece FITS and, when a wall shows, on screen (the old clamp could start it red on a door wall, off screen).
+      const area = edgeArea(innerWidth, innerHeight);
+      const seen = (p: Point): boolean => {
+        const band = bandOf(view.room, p);
+        if (!band) return false;
+        const floor = (band.y + band.h) / U;
+        const s = h.toScreen(new THREE.Vector3(p.x / U, floor - p.y / U, floor));
+        return s.x >= area.x + GHOST_FOCUS_EDGE_PX && s.x <= area.x + area.w - GHOST_FOCUS_EDGE_PX && s.y >= area.y + GHOST_FOCUS_EDGE_PX && s.y <= area.y + area.h - GHOST_FOCUS_EDGE_PX;
+      };
+      const spot = wallStartSpot(view.room, all, typeId, at, seen);
       const band = bandOf(view.room, at);
-      if (band) at = { x: Math.min(band.x + band.w - type.w / 2, Math.max(band.x + type.w / 2, at.x)), y: band.y + band.h / 2 };
+      if (spot) at = spot;
+      else if (band) at = { x: Math.min(band.x + band.w - type.w / 2, Math.max(band.x + type.w / 2, at.x)), y: band.y + band.h / 2 };
     }
     if (!placer.startNew(typeId, at)) {
       toast(`No ${type.name} left in the bag.`);

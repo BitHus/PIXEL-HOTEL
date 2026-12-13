@@ -55,3 +55,5 @@
 #ui .tab-btn[hidden] {
   display: none;
 }
+/* T13B-8 (tester 13 Dec B): while the guide shows, its pill (56 + 44 px) lay over the card's top-left: the card starts under the pill. */
+#ui.g2-on .stage3d.ui-panel { top: calc(56px + 44px + 10px + env(safe-area-inset-top)); }

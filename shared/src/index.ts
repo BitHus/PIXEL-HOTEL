@@ -18,6 +18,7 @@ export * from './wallFaces.ts';
 export * from './freePlace.ts';
 export * from './tableSpots.ts';
 export * from './placing.ts';
+export * from './wallStart.ts';
 export * from './seats.ts';
 export * from './standUp.ts';
 export * from './materials.ts';

@@ -27,7 +27,7 @@ export interface HighlightCtx {
 /** furniture `object` of a building target -> the placed piece's type id. */
 const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', tap_stand: 'tap_stand', stove: 'stove', register: 'register', back_wall: 'register', serving_hatch: 'serving_hatch' };
 /** hudButton `button` -> a selector in the HUD. */
-const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]', worlds: '#ui button[title^="Worlds: travel"]' };
+const BUTTON_SELECTOR: Record<string, string> = { hotbar: '#ui [data-area="hotbar"]', gems: '#ui .hud3d-gems', menu: '#ui .gm3d-btn', catalog: '#ui button[aria-label^="Catalog"]', worlds: '#ui button[title^="Worlds: travel"]', build: '#ui button[aria-label^="Build"]' };
 
 /** The HUD element of a hudButton target (null = not there or hidden). */
 export function hudButtonEl(button: string): HTMLElement | null {

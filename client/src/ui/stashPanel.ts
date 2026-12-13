@@ -26,7 +26,7 @@ export interface StashPanel {
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
-  const shell = panelShell(parent, 'workshop-panel taps-panel stash-panel', 'Food stash');
+  const shell = panelShell(parent, 'workshop-panel taps-panel stash-panel', 'Serving hatch'); // T13B-13: the guide says "To the hatch": the panel has the same name
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];

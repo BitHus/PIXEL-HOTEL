@@ -56,4 +56,11 @@ describe('tryNext', () => {
     expect(b[0]!.nextPercent).not.toBeNull();
     for (const g of gearFacts([], {})) expect(g.missing).toBe(g.total);
   });
+  it('T13B-7: a tool goal goes to the FORGE, and only once a bar for it is in the bag (a newcomer with no bars is not sent to far things)', () => {
+    expect(tryNext({ ...base, gear: [{ name: 'Copper pickaxe', missing: 3, total: 3 }] })).toEqual([]);
+    const g = tryNext({ ...base, gear: [{ name: 'Copper pickaxe', missing: 1, total: 3 }] });
+    expect(g[0]!.go).toBe('forge');
+    expect(g[0]!.title).toBe('Next tool: copper pickaxe');
+    expect(tryNext({ ...base, gear: [{ name: 'Copper pickaxe', missing: 0, total: 3 }] })[0]!.go).toBe('forge');
+  });
 });

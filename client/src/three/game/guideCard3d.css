@@ -225,3 +225,8 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2-gesture.g2-gesture-touch { box-shadow: none; }
 @keyframes g2-twist { 0% { transform: rotate(0deg); } 60% { transform: rotate(150deg); } 100% { transform: rotate(180deg); } }
 @media (prefers-reduced-motion: reduce) { #ui .g2-gesture { animation: none; } }
+/* T13B-3 (tester 13 Dec B, 412 + 360): the gesture is a third child of the folded pill (max 200 px), so "Twist to turn" wrapped UNDER the
+   round button. On the turn step the pill stays one line (button, gesture, words) and may grow a little; the words shrink before wrapping. */
+#ui .g2.pinned.g2-turn.ui-panel { flex-wrap: nowrap; max-width: min(240px, calc(100vw - 16px - 72px)); }
+#ui .g2.pinned.g2-turn .g2-short { flex: 0 1 auto; }
+#ui .g2.pinned.g2-turn .g2-gesture { margin: 0; }

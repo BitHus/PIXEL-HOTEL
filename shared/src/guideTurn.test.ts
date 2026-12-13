@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GUIDE_TURN_LAPSE_MS, GUIDE_TURN_RAD, GUIDE_TURN_STEP } from './config.ts';
+import { GUIDE_TURN_FAIR_MS, GUIDE_TURN_LAPSE_MS, GUIDE_TURN_RAD, GUIDE_TURN_STEP } from './config.ts';
 import { canDoNow, currentStep, GUIDE_V2_NEW, guideV2Step, parseGuideV2, skipTurnStep, tick, tickGuideV2, turnAdd, turnedEnough, turnStepLapses, withTurnStep } from './guideV2.ts';
 
 // TURN STEP (owner 13 Dec: "you can tap to walk, but also that you can turn with the screen").
@@ -22,7 +22,11 @@ describe('guide turn step', () => {
     expect(turnStepLapses(walked(), calm)).toBe(false);
     expect(turnStepLapses(walked(), { ...calm, shownMs: GUIDE_TURN_LAPSE_MS - 1 })).toBe(false);
     expect(turnStepLapses(walked(), { ...calm, shownMs: GUIDE_TURN_LAPSE_MS })).toBe(true);
-    expect(turnStepLapses(walked(), { ...calm, guestWaiting: true })).toBe(true);
+    // T13B-2: a guest that already waits (it came while a slow reader read the walk step) never lapses it before a fair look
+    expect(turnStepLapses(walked(), { ...calm, guestWaiting: true })).toBe(false);
+    expect(turnStepLapses(walked(), { ...calm, guestWaiting: true, shownMs: GUIDE_TURN_FAIR_MS - 1 })).toBe(false);
+    expect(turnStepLapses(walked(), { ...calm, guestWaiting: true, shownMs: GUIDE_TURN_FAIR_MS })).toBe(true);
+    expect(GUIDE_TURN_FAIR_MS).toBeLessThan(GUIDE_TURN_LAPSE_MS);
     expect(turnStepLapses(walked(), { ...calm, away: true })).toBe(true);
     // before the walk or once resolved it never lapses
     expect(turnStepLapses(GUIDE_V2_NEW, { ...calm, guestWaiting: true })).toBe(false);

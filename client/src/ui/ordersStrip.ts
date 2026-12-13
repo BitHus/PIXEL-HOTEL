@@ -217,6 +217,7 @@ export function createOrdersStrip(
         s.button.classList.toggle('perfect', stars.has(c.guestId));
         s.button.dataset.guest = String(c.guestId); // K1 slice 6: the 3D craving star finds the chip's guest
         s.button.classList.toggle('urgent', c.urgent);
+        s.button.dataset.item = c.item; // T13B-6: the guide points at an urgent DRINK order (game/progress3d.ts pointCard)
         s.button.style.setProperty('--p', String(Math.round(c.patience * 100)));
         s.bar.style.width = `${Math.round(c.patience * 100)}%`;
         s.button.dataset.where = c.where;

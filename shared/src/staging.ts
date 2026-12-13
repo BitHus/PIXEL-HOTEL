@@ -4,7 +4,7 @@
 // allows, or at once when the save shows it was already used (a first walk-in through a door). Nothing is deleted, nothing is ever taken
 // back (renown and level never drop, used stays used). An older save (no Player.staged) keeps everything open. No SAVE bump.
 import stagingData from '../data/staging.json';
-import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGING_ENABLED } from './config/staging.ts';
+import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS, STAGING_ENABLED } from './config/staging.ts';
 import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
 import { STARTER_WARDROBE } from './clothing.ts';
@@ -130,6 +130,8 @@ export interface StageCardMoment {
   orderWaiting: boolean;
   /** A panel or the menu is open, or a run is on. */
   busy: boolean;
+  /** T13B-8: how long the guide's current step has been on the card (played ms); absent = unknown (no hold). */
+  guideStepAgeMs?: number;
 }
 
 /**
@@ -140,6 +142,7 @@ export interface StageCardMoment {
 export function stageCardNow(m: StageCardMoment, gapMs: number = STAGE_CARD_GAP_MS): boolean {
   if (m.busy || m.orderWaiting) return false;
   if (m.guideOn && m.served < STAGE_CARD_AFTER_SERVED) return false;
+  if (m.guideOn && m.guideStepAgeMs !== undefined && m.guideStepAgeMs < STAGE_CARD_GUIDE_QUIET_MS) return false;
   if (m.lastAt !== null && m.now >= m.lastAt && m.now - m.lastAt < gapMs) return false;
   return true;
 }

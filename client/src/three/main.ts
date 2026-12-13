@@ -362,6 +362,7 @@ async function start(): Promise<void> {
     guestTop: () => tavern.guideGuest(),
     walking: () => me.c.walking,
     buildOn: () => build.build.on,
+    placing: () => (build.placer.active && build.placer.typeId ? { typeId: build.placer.typeId, valid: build.placer.valid } : null),
     runOn: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : null),
     // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
     // F7a: places.away() is a boolean (the old `=== null` was never true, so the square guide never ran).
