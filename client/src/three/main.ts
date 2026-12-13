@@ -333,7 +333,7 @@ async function start(): Promise<void> {
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
   const rareFindLife = setupRareFindLife3d({ view });
   // MI-1: the Starcanopy's drifting stars and the rocking chair (rocks while you sit in it) (room/bedchamberLife3d.ts; look only).
-  const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, at: me.c.pos }) });
+  const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, lying: me.c.lying, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
   // TAP FORGIVENESS (game/tapForgive3d.ts): a near miss aims at the nearest usable thing (NOTES 3D TAP FORGIVENESS).
   const forgive = setupTapForgive3d({ view, rayAt, toScreen, tavern: () => (view.room.kind === 'shop' ? tavern.store.view : null), pourWaiting: () => tavern.pour.waiting });

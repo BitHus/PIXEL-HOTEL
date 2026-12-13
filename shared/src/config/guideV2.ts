@@ -19,6 +19,11 @@ export const GUIDE_TURN_STEP = 'turn';
 export const GUIDE_TURN_RAD = Math.PI / 6;
 /** The turn step never blocks: it gives way (skipped, no gift) after this long on the card, or at once when a guest waits. */
 export const GUIDE_TURN_LAPSE_MS = 20_000;
+/** FIRST HOUR A2 (13 Dec): the steps after the brew: collect the finished brew at the barrel, then load the mugs on a tap. */
+export const GUIDE_COLLECT_STEP = 'collect_brew';
+export const GUIDE_LOAD_STEP = 'load_tap';
+/** FIRST HOUR A5: this long after the guide ends (its cheer and toast first), the Try next panel opens by itself if nothing else is open (client). */
+export const GUIDE_END_TRYNEXT_MS = 1800;
 /** The bar's top value. */
 export const GUIDE_V2_PERCENT_MAX = 100;
 /** RUN 3D-5 #18: a player at this level or above whose guide has not moved at all (no step done or skipped: the device had no guide

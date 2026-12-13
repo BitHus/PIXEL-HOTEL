@@ -16,8 +16,8 @@ import {
   CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
-  LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
-  GUIDE_FIRST_SEED_KEY, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
+  GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -555,7 +555,12 @@ export function setupProgress3d(h: Progress3dHooks) {
       });
     }
     if (before.active && guideV2Finished(next)) {
-      toast('Guide complete: you know the whole path!');
+      // FIRST HOUR A5: the end of the guide is no cliff: Try next opens (tryNext3d.ts hears 'trynext-open'), unless a panel is up; the toast keeps the way in.
+      const tryNext = (): void => void window.dispatchEvent(new CustomEvent('trynext-open'));
+      toast('You run a tavern now! See what to try next.', { label: 'Try next', run: tryNext });
+      window.setTimeout(() => {
+        if (panels.open === null && !h.menuOpen()) tryNext();
+      }, GUIDE_END_TRYNEXT_MS);
       // Cold reader round 3: the old first-steps card ('Pinch with two fingers to zoom 10/21') came up on the square right after the
       // new guide finished; a finished V2 guide ends the old one too (as guideVeteran does).
       if (guide.state.active) guide.skip();
@@ -625,6 +630,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2CookAsked = false;
   let v2BrewAsked = false;
   let v2Brews: readonly { readyAt: number }[] = [];
+  let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
   /** Cold reader round 3: a wall piece waits in the bag (the decorate step then points at the Bag, else at the Catalog; polled). */
@@ -669,9 +675,15 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (run !== v2Last.run && run === 'crypt') v2Event('crypt_entered');
     v2Last.run = run;
     const [p, inv, t] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern()]);
-    if (v2Last.brews >= 0 && t.brews.length < v2Last.brews) v2Event('brew_collected');
+    // FIRST HOUR A2: a brew that left its barrel is collected, also when Again started a new one before this poll (same count).
+    const brewAts = t.brews.map((b) => b.readyAt);
+    if (v2Last.brews >= 0 && (t.brews.length < v2Last.brews || v2BrewAts.some((at) => !brewAts.includes(at)))) v2Event('brew_collected');
     if (v2Last.brews >= 0 && t.brews.length > v2Last.brews) v2Event('brew_started');
     v2Last.brews = t.brews.length;
+    v2BrewAts = brewAts;
+    // NEVER A DEAD END: a collect or a load the guide missed (a reload, a closed tab) ticks from state.
+    const drinksInBag = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isDrinkId(id));
+    for (const e of barrelStateEvents(v2, t.brews.length, drinksInBag)) v2Event(e);
     v2Brews = t.brews;
     v2Cooks = t.cooks;
     const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
@@ -691,7 +703,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
     if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
     // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
-    if (!v2CookAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'cook') {
+    if (!v2CookAsked && (v2Picked ?? guideV2CurrentAside(v2, barrelStepsAside(v2, v2Brews, Date.now()))?.id) === 'cook') {
       v2CookAsked = true;
       void api.ensureTutorialCookSupplies().then(() => h.refresh());
     }
@@ -752,7 +764,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     ui.querySelector<HTMLElement>('.orders-strip.learn:not([hidden]) .orders-chip[data-state="waiting"]');
   const v2FrameMarks = (now: number): void => {
     hl.tick(now);
-    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2Current(v2)) : null;
+    // FIRST HOUR A2: the barrel step steps aside while the ale still brews (the cook step leads meanwhile); the card does the same.
+    const aside = v2On() ? barrelStepsAside(v2, v2Brews, Date.now()) : [];
+    v2Card.setAside(aside);
+    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2CurrentAside(v2, aside)) : null;
     // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
     // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
     // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).
@@ -781,7 +796,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // F7 (4 Dec): a TAVERN step needs no trip: its target is the tavern door in the town (at = 'door': no HUD glow, the 3D mark below stands on it).
     // I2b BREW WAIT: the barrel's countdown on the card; once ready and nothing else can be done, the barrel is the mark.
     const wait: BrewWait | null = v2On() ? guideBrewWait(v2, v2Brews, Date.now()) : null;
-    v2Card.setWait(wait);
+    // A2: on the barrel step a ready wait line would repeat the step's own line ("Your ale is ready: tap the barrel").
+    const barrelStep = step?.id === GUIDE_COLLECT_STEP;
+    v2Card.setWait(barrelStep && wait?.ready ? null : wait);
     const waitStep = !step && brewWaitPoints(wait, null) && wait?.target ? { target: wait.target } : null;
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at Worlds and the Your land pin (never in a run).
     const inRealm = h.inRealm?.() ?? false;
@@ -822,9 +839,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
     const cookNow = !v2ServeFirst && cookPh !== null && inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null;
+    // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
+    const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     v2Card.setOverride(
-      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : bagWall ? BAG_WALL_LINE : (cookNow?.line ?? null),
-      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : bagWall ? BAG_WALL_SHORT : (cookNow?.short ?? null),
+      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : bagWall ? BAG_WALL_LINE : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
+      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : bagWall ? BAG_WALL_SHORT : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id) : null;

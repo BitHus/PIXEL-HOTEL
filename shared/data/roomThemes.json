@@ -91,6 +91,19 @@
         { "label": "a mine lamp", "anyOf": ["deep_lamp", "mithril_lantern"], "count": 1 },
         { "label": "the sampler or a geode", "anyOf": ["ore_sampler", "split_geode"], "count": 1 }
       ]
+    },
+    {
+      "id": "fishers_rest",
+      "name": "Fisher's Rest",
+      "badge": "Old Salt",
+      "blurb": "Rods on the wall, a rope seat, a float lamp, a boat shelf or a hammock and a catch worth showing.",
+      "needs": [
+        { "label": "a rod rack", "anyOf": ["rod_rack"], "count": 1 },
+        { "label": "a rope seat", "anyOf": ["rope_stool", "driftwood_bench"], "count": 1 },
+        { "label": "a float lamp", "anyOf": ["buoy_lamp", "shell_lamp"], "count": 1 },
+        { "label": "a boat shelf or a hammock", "anyOf": ["boat_shelf", "net_hammock"], "count": 1 },
+        { "label": "a mounted catch", "anyOf": ["mounted_fish", "best_catch_plaque"], "count": 1 }
+      ]
     }
   ]
 }

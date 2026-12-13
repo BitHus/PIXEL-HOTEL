@@ -7,6 +7,8 @@
 // after the first pour and the first dish. build_tavern is DELETED: a stored state that names it (or any id the data no longer has) just loses that id.
 import guideV2Data from '../data/guideV2.json';
 import {
+  GUIDE_COLLECT_STEP,
+  GUIDE_LOAD_STEP,
   GUIDE_V2_FORCED_STEPS,
   GUIDE_V2_NEXT_MAX,
   GUIDE_V2_PERCENT_MAX,
@@ -86,6 +88,8 @@ export interface GuideV2State {
   paid?: string[];
   /** TURN STEP (13 Dec): true = a run that knows the turn step. A stored run without it that is past the walk skips it (never shown to existing players). */
   turnStep?: true;
+  /** FIRST HOUR A2 (13 Dec): true = a run that knows the barrel + tap steps. A stored run without it that is past the brew skips them. */
+  barrelSteps?: true;
 }
 
 export interface GuideV2Next {
@@ -163,7 +167,7 @@ export function guideV2Step(id: string): GuideV2Step | undefined {
 
 // ---------- state ----------
 
-export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true };
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true };
 export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [], bonus: [] };
 export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [], bonus: [] };
 
@@ -185,6 +189,20 @@ export function withTurnStep(s: GuideV2State): GuideV2State {
   if (!isResolved(s, 'walk')) return { ...s, turnStep: true };
   const skipped = isResolved(s, GUIDE_TURN_STEP) ? s.skipped : GUIDE_V2_IDS.filter((k) => k === GUIDE_TURN_STEP || s.skipped.includes(k));
   return { ...s, skipped, turnStep: true };
+}
+
+/** The barrel + tap steps (FIRST HOUR A2), in path order. */
+export const GUIDE_BARREL_STEPS: readonly string[] = [GUIDE_COLLECT_STEP, GUIDE_LOAD_STEP];
+
+/**
+ * FIRST HOUR A2 (13 Dec): a stored run from before the barrel + tap steps (no `barrelSteps` mark) that is past the brew has them
+ * skipped (no gift, never shown: existing players are not bothered); one still before the brew gets the mark and meets them.
+ */
+export function withBarrelSteps(s: GuideV2State): GuideV2State {
+  if (s.barrelSteps === true || !s.active) return s;
+  if (!isResolved(s, 'brew')) return { ...s, barrelSteps: true };
+  const skipped = GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || (GUIDE_BARREL_STEPS.includes(k) && !isResolved(s, k)));
+  return { ...s, skipped, barrelSteps: true };
 }
 
 /**
@@ -209,8 +227,8 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
     const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
     const paid = list(o.paid);
-    const marked = o.turnStep === true ? { turnStep: true as const } : {};
-    const state = withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked });
+    const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}) };
+    const state = withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked }));
     // A stored run whose every shown step is resolved (steps hidden since it was saved) ends here.
     return state.active ? finish(state).state : state;
   } catch {
@@ -293,6 +311,16 @@ export function currentStep(s: GuideV2State): GuideV2Step | null {
 }
 
 /**
+ * FIRST HOUR A2: the step to highlight now, with the steps in `aside` stepping back (the barrel step while the ale still brews): the
+ * first doable step not aside; when only aside steps are doable, the first of them (never "nothing" while something can be done).
+ */
+export function currentStepAside(s: GuideV2State, aside: readonly string[]): GuideV2Step | null {
+  if (aside.length === 0 || forcedCurrent(s)) return currentStep(s);
+  const doable = GUIDE_V2_STEPS.filter((st) => canDoNow(s, st.id));
+  return doable.find((st) => !aside.includes(st.id)) ?? doable[0] ?? null;
+}
+
+/**
  * The bar, 0 to 100 (owner 30 Nov: skipped steps count): the weights (gap to the step before) of the RESOLVED steps as a share of the weights of the steps
  * that count (shown, or resolved already), so the bar still reaches 100 while some steps are hidden. A done-for-good old save shows 100.
  */
@@ -334,7 +362,7 @@ const bonusPaid = (s: GuideV2State, st: GuideV2Step): boolean => [st.id, ...(st.
 /** "First steps" replay: a fresh run that remembers which gifts and bonus were paid, so a replay never pays gems twice. */
 export function replayGuideV2(s: GuideV2State): GuideV2State {
   const paid = GUIDE_V2_IDS.filter((id) => s.paid?.includes(id) || s.done.includes(id));
-  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true };
+  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true, barrelSteps: true };
 }
 
 /** What the bonus event pays (the thirsty traveller): the step it sits in must be doable now and not paid before. Pays the gems once; the step itself does not tick. */

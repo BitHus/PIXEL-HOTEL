@@ -14,7 +14,7 @@ export const BAG_WALL_LINE = 'Open your bag, tap the piece, then Place';
 export const BAG_WALL_SHORT = 'Open your bag';
 
 /** The tavern steps after the first serve that wait while a learning order card asks to be served. */
-const SERVE_FIRST_STEPS: readonly string[] = ['brew', 'cook', 'decorate']; // owner 13 Dec: no price step (no price setting at all)
+const SERVE_FIRST_STEPS: readonly string[] = ['brew', 'collect_brew', 'load_tap', 'cook', 'decorate']; // owner 13 Dec: no price step (no price setting at all)
 
 /** True = the guide steps aside for the waiting order card (in the tavern, a later tavern step, a learning card waiting). */
 export function serveFirstNow(stepId: string | null, inTavern: boolean, learnCardWaiting: boolean): boolean {
@@ -66,6 +66,10 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
   switch (stepId) {
     case 'brew':
       return ['.brewing-panel button.primary:not(:disabled)'];
+    case 'collect_brew':
+      return ['.brewing-panel .collect-btn'];
+    case 'load_tap':
+      return ['.taps-panel .tap-refill', '.taps-panel .tap-load:not(:disabled)'];
     case 'cook':
       return ['.cooking-panel button.primary:not(:disabled)', '.stash-panel .stash-dish'];
     case 'decorate':

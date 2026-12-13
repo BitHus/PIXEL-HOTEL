@@ -94,6 +94,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const taps = createTapsPanel(ui, {
     load: (standUid, slot, drink, qty) =>
       void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
+        if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
         toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap. Guests can order it now.` : 'That did not fit on the tap.');
         await after();
       }),
@@ -104,6 +105,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
     refillAll: () =>
       void api.refillAll('taps').then(async (n) => {
+        if (n > 0) guideEvent('tap_loaded');
         toast(n > 0 ? `Refilled: ${n} mug${n === 1 ? '' : 's'} on the taps.` : 'Nothing to refill: brew more first.');
         await after();
       }),

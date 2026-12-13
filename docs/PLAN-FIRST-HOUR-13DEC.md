@@ -38,10 +38,10 @@ Risks: crate is new item-touching code (keep C2 and C3 apart); gen 1 lands have 
 ## Build slices
 A. No owner decision, no SAVE bump
 - A1 cook step lines: new shared/src/guideCookWait.ts + test (like guideBrewWait.ts); progress3d.ts, guideCard3d.ts, guideFocus.ts, guideV2.json.
-- A2 barrel + tap steps: guideV2.json, tavern/tavernPanels.ts, guide tests.
+- A2 barrel + tap steps: guideV2.json, tavern/tavernPanels.ts, guide tests. DONE 13 Dec (NEWS; order today: brew, collect_brew, load_tap, cook, the barrel step steps aside while brewing).
 - A3 New cards never starve or flood: pure `stageCardNow` in shared/src/staging.ts (waits for the guide only until the first pour; one per gap; never while an order waits); game/staging3d.ts.
 - A4 out-of-turnips line: new shared/src/supplyHint.ts + test (reads guideStock.ts), small client module, one line in progress3d.ts.
-- A5 guide end card opens Try next ('trynext-open').
+- A5 guide end card opens Try next ('trynext-open'). DONE 13 Dec as a toast + auto-open (no separate end card).
 - A6 land calm: flag in shared/src/config/realmLife.ts, shared/src/realm/lifeFlags.ts, realm/realm3d.ts; road folk off, animals stay.
 
 B. Land chapter (needs Q1, Q2, Q5)

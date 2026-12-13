@@ -22,6 +22,13 @@
   pointer-events: none;
 }
 .orders-strip[hidden] { display: none; }
+/* T13-6 (tester 13 Dec, 412x915): on a phone a side panel (Travel, Taps, ...) covers the screen, and the order cards showed through its
+   last rows. While one is open (not the bag drawer) the row steps out of sight; it comes back as the panel closes (the same rule as the
+   name tags, hud3d.css). */
+:root[data-size='phone'] #ui:has(.panel:not(.bag):not([hidden]):not(.panel-leaving)) .orders-strip {
+  visibility: hidden;
+  pointer-events: none;
+}
 @media (max-width: 700px) {
   .orders-strip { top: calc(var(--info-h) + 2 * var(--edge)); }
 }

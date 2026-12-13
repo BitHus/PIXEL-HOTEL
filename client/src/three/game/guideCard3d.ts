@@ -2,7 +2,7 @@
 // current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a 2-3 word pill). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
-  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2Current, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, openBonus,
+  GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2CurrentAside, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, openBonus,
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -98,6 +98,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let foldTimer = 0;
   /** I2b: the first brew's countdown (shared guideBrewWait); shown under the line while a brew runs. */
   let wait: BrewWait | null = null;
+  /** FIRST HOUR A2: steps that step aside now (shared barrelStepsAside: the barrel step while the ale still brews). */
+  let aside: readonly string[] = [];
   /** F7a: on the castle square, the travel line + hint of the current step (shared squareGuide; null = the step's own line). */
   let square: SquareTravelLine | null = null;
   /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
@@ -226,7 +228,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
 
   function drawCard(state: GuideV2State, picked: string | null): void {
     const phase = guideV2Phase(state);
-    const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2Current(state) ?? guideV2Next(state, 1)[0]?.step ?? null;
+    const cur = (picked ? guideV2Next(state, 99).find((n) => n.step.id === picked)?.step : null) ?? guideV2Forced(state) ?? guideV2CurrentAside(state, aside) ?? guideV2Next(state, 1)[0]?.step ?? null;
     // I2d (owner 3 Dec): until the first pour the card unfolds itself, only in the tavern (TESTER 3 DEC 2: never on the land, square or
     // lake). TESTER 3 DEC EVENING #4: it held open as a big list through the pour and the serve; now it unfolds once per NEW step and
     // folds itself after GUIDE_V2_AUTO_FOLD_MS or at the player's first world press (guideAutoFold.ts).
@@ -320,6 +322,12 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     setWait(w: BrewWait | null): void {
       if ((w?.line ?? null) === (wait?.line ?? null)) return;
       wait = w;
+      if (last) draw();
+    },
+    /** FIRST HOUR A2: the steps that step aside now (called every frame; redraws only when the list changes). */
+    setAside(ids: readonly string[]): void {
+      if (ids.join(',') === aside.join(',')) return;
+      aside = ids;
       if (last) draw();
     },
     /** F7a: the square's travel line for the current step (called every frame; redraws only when it changes). */

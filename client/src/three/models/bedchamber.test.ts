@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { HAND_MADE, furnitureModel } from '../models.ts';
 import { BEDCHAMBER_MODELS, BED_SEAT_TOP, BED_TOP } from './bedchamber.ts';
 import { modelStats } from './common.ts';
+import { lidShown } from '../room/bedchamberLife3d.ts';
 
 const liveParts = (g: THREE.Object3D): THREE.Object3D[] => {
   const out: THREE.Object3D[] = [];
@@ -53,6 +54,19 @@ describe('MI-1 Snug Bedchamber: every piece has its own chunky model', () => {
       if (t.seats.some((s) => s.pose === 'lie')) expect(BED_TOP[t.id], t.id).toBeGreaterThan(0.2);
       if (t.seats.some((s) => s.pose === 'sit')) expect(BED_SEAT_TOP[t.id], t.id).toBeGreaterThan(0.2);
     }
+  });
+
+  it('T13-2: the box bed roof is a lid that hides while the own avatar lies in that bed (and only then)', () => {
+    const lids = liveParts(furnitureModel('box_bed', 64, 96));
+    expect(lids.map((l) => l.userData.bed)).toEqual(['lid']);
+    expect(lids[0]!.userData.dynamic).toBe(true);
+    // the lid holds the roof: its top is the model's top
+    const top = new THREE.Box3().setFromObject(furnitureModel('box_bed', 64, 96)).max.y;
+    expect(new THREE.Box3().setFromObject(lids[0]!).max.y).toBeCloseTo(top, 3);
+    const bed = { x: 320, y: 320, facing: 'down' as const, typeId: 'box_bed' };
+    expect(lidShown(bed, { lying: true, at: { x: 320, y: 272 } })).toBe(false); // the lie seat (dy -48)
+    expect(lidShown(bed, { lying: false, at: { x: 320, y: 272 } })).toBe(true);
+    expect(lidShown(bed, { lying: true, at: { x: 600, y: 600 } })).toBe(true); // lying in another bed
   });
 
   it('no pure-black surface', () => {

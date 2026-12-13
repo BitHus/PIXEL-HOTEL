@@ -60,7 +60,9 @@ describe('lights from furniture data', () => {
       // MI-1 Snug Bedchamber (shared/data/furniture/bedchamber.json)
       'night_candle', 'starcanopy_bed',
       // MI-5 Miner's Lodge (shared/data/furniture/minerLodge.json)
-      'pot_belly_stove', 'deep_lamp', 'split_geode', 'ore_sampler', 'mithril_lantern'].sort());
+      'pot_belly_stove', 'deep_lamp', 'split_geode', 'ore_sampler', 'mithril_lantern',
+      // MI-7 Fisher's Rest (shared/data/furniture/fishersRest.json)
+      'buoy_lamp', 'pearl_table'].sort());
     for (const t of FURNITURE_TYPES) {
       if (!t.light) continue;
       expect(PALETTE[t.light.color]).toBeDefined();

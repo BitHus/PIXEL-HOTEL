@@ -153,7 +153,7 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('GUIDE CUT: after the tavern loop a player in the tavern goes on to the wall piece (no land trip, no price step: owner 13 Dec)', () => {
-    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('decorate');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();

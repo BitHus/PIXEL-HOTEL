@@ -47,6 +47,8 @@ const SHORT: Readonly<Record<string, string>> = {
   enter_tavern: 'Enter the tavern',
   pour: 'Pour ale',
   brew: 'Brew ale',
+  collect_brew: 'Tap the barrel',
+  load_tap: 'Load the tap',
   cook: 'Cook a dish',
   fishing: 'Catch a fish',
   home: 'Build a home',

@@ -8,7 +8,7 @@ import { GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current, guideV2Finished, guideV2P
 const CLIENT_SENDERS = [
   'block_placed', 'block_punched', 'brew_collected', 'brew_started', 'cellar_built', 'clay_harvested', 'crypt_entered', 'dish_stocked', 'drop_picked', 'fish_caught', 'gems_spent',
   'guest_served', 'land_entered', 'mine_found', 'plant_harvested', 'plant_planted', 'planks_gained', 'quests_opened', 'board_opened', 'craving_seen', 'rich_soil_spliced', 'seed_gained', 'splice_done', 'square_visited', 'stone_seed_gained',
-  'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'view_turned', 'walk', 'wall_piece_hung',
+  'tap_loaded', 'tavern_entered', 'traveller_served', 'tree_chopped', 'turnip_planted', 'view_turned', 'walk', 'wall_piece_hung',
 ];
 
 function sentInSource(): string[] {

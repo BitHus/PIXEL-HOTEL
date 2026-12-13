@@ -15,6 +15,12 @@ export const MINER_LODGE_PIECES: readonly string[] = [
   'ore_cart', 'pot_belly_stove', 'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
 ];
 
+/** MI-7 FISHER'S REST: the 12 workshop pieces that eat flotsam (shared/data/furniture/fishersRest.json + recipesFishersRest.json, theme 'lake'). */
+export const FISHERS_REST_PIECES: readonly string[] = [
+  'rod_rack', 'rope_stool', 'buoy_lamp', 'boot_planter', 'bait_barrel', 'smoke_rack', 'shell_chime',
+  'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',
+];
+
 /** MI-4 FLOORS AND WALLS: 6 floors + 6 walls (styles.json); the catalog ones sell at Chip & Chisel, the rest are style recipes. */
 export const MI4_FLOORS: readonly string[] = ['basket_oak', 'checker_tiles', 'rush_matting', 'slate_flags', 'blue_glaze_tiles', 'garden_pavers'];
 export const MI4_WALLS: readonly string[] = ['plank_batten', 'fieldstone', 'green_wainscot', 'ivy_brick', 'copper_panels', 'night_sky_plaster'];

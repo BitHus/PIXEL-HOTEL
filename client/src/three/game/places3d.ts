@@ -5,6 +5,7 @@
 import { seatHeight } from '../tavern/guestPose.ts';
 import { BED_SEAT_TOP, BED_TOP } from '../models/bedchamber.ts';
 import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
+import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
@@ -115,8 +116,8 @@ export function setupPlaces3d(h: Places3dHooks) {
         // MI-1: a bed's seat is a 'lie' seat: lie down on the mattress (the beds used to seat you in the middle).
         me.follow(r.path, () =>
           r.seat.pose === 'lie'
-            ? me.lie(r.seat, YAW[r.seat.facing], BED_TOP[item.typeId])
-            : me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId) ?? BED_SEAT_TOP[item.typeId] ?? MINER_SEAT_TOP[item.typeId]),
+            ? me.lie(r.seat, YAW[r.seat.facing], BED_TOP[item.typeId] ?? FISHER_LIE_TOP[item.typeId])
+            : me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId) ?? BED_SEAT_TOP[item.typeId] ?? MINER_SEAT_TOP[item.typeId] ?? FISHER_SEAT_TOP[item.typeId]),
         );
       });
       return true;

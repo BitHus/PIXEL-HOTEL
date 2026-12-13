@@ -7,7 +7,7 @@ import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { FOOD_TYPES, type FoodType } from './materials.ts';
-import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES, MI4_FLOORS, MI4_WALLS, MINER_LODGE_PIECES } from './moreItems.ts';
+import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES, FISHERS_REST_PIECES, MI4_FLOORS, MI4_WALLS, MINER_LODGE_PIECES } from './moreItems.ts';
 import { getMaterialType } from './materials.ts';
 import { ROOM_THEMES } from './roomThemes.ts';
 import { isStyleUnlocked } from './economy.ts';
@@ -32,7 +32,7 @@ describe('MI-1 Snug Bedchamber', () => {
       expect(FURNITURE_TYPES.filter((x) => x.id === id), id).toHaveLength(1);
     }
     const beds = FURNITURE_TYPES.filter((t) => t.seats.some((s) => s.pose === 'lie')).map((t) => t.id).sort();
-    expect(beds).toEqual(['bed', 'box_bed', 'starcanopy_bed', 'straw_pallet']);
+    expect(beds).toEqual(['bed', 'box_bed', 'net_hammock', 'starcanopy_bed', 'straw_pallet']); // MI-7: + the net hammock
     expect(getFurnitureType('rocking_chair').seats).toEqual([{ dx: 0, dy: -14, pose: 'sit' }]);
     expect(getFurnitureType('blanket_chest').seats).toHaveLength(2);
     expect(getFurnitureType('linen_press').use).toBe('mirror');
@@ -219,5 +219,56 @@ describe('MI-4 Floors and Walls', () => {
     expect(isStyleUnlocked(next, 'wall', 'night_sky_plaster')).toBe(true);
     expect(next.player.wallet).toEqual(rich.player.wallet);
     expect(craft(r, next, 4001)).toBeNull();
+  });
+});
+
+describe("MI-7 Fisher's Rest (flotsam gets a use)", () => {
+  const FLOTSAM = new Set(['driftwood', 'old_boot', 'shell', 'glass_bottle', 'pearl']);
+  it('12 workshop pieces, appeal = the median of their rank, worth no more than their inputs, every recipe eats lake goods', () => {
+    expect(FISHERS_REST_PIECES).toHaveLength(12);
+    for (const id of FISHERS_REST_PIECES) {
+      const t = getFurnitureType(id);
+      expect(FURNITURE_TYPES.filter((x) => x.id === id), id).toHaveLength(1);
+      expect(t.appeal, id).toBe(APPEAL[t.rank]);
+      expect(t.inCatalog, id).toBe(false);
+      expect(t.theme, id).toBe('lake');
+      expect(stallOfItem('furniture', id), id).toBeNull();
+      const rs = RECIPES.filter((r) => r.makes === id);
+      expect(rs, id).toHaveLength(1);
+      expect(rs[0]!.station, id).toBe('carpentry');
+      expect(rs[0]!.makesKind, id).toBe('furniture');
+      const cost = Object.entries(rs[0]!.inputs).reduce((a, [m, n]) => a + getMaterialType(m as MaterialId).baseValue * (n ?? 0), 0);
+      expect(t.baseValue, id).toBeLessThanOrEqual(cost);
+      // Flotsam, or (the smoke rack) a fish: the lake pays for its own corner.
+      expect(Object.keys(rs[0]!.inputs).some((m) => FLOTSAM.has(m) || m === 'silver_dace'), id).toBe(true);
+    }
+    // Every flotsam kind has at least one use now.
+    for (const f of FLOTSAM) expect(FISHERS_REST_PIECES.some((id) => (getRecipe(id).inputs[f as MaterialId] ?? 0) > 0), f).toBe(true);
+    expect(FISHERS_REST_PIECES.filter((id) => getFurnitureType(id).rank === 'ultra_rare')).toEqual(['pearl_table']);
+    expect(getFurnitureType('pearl_table').light).toBeDefined();
+    expect(getFurnitureType('shell_chime')).toMatchObject({ use: 'music', tune: 'shell_chime' });
+    expect(getFurnitureType('tide_clock').use).toBe('clock');
+    expect(getFurnitureType('buoy_lamp').use).toBe('toggle');
+    expect(getFurnitureType('rope_stool').seats).toEqual([{ dx: 0, dy: -16, pose: 'sit' }]);
+    expect(getFurnitureType('net_hammock').seats).toEqual([{ dx: 0, dy: -48, pose: 'lie' }]);
+    expect(getFurnitureType('boat_shelf')).toMatchObject({ surface: true, top: { h: 54 } });
+  });
+
+  it('crafting the mother-of-pearl table only eats materials (no gems, no gold) and gives one piece', () => {
+    const s = fresh();
+    const inputs = getRecipe('pearl_table').inputs;
+    const rich: GameState = { ...s, player: { ...s.player, materials: { ...s.player.materials, ...inputs } } };
+    const next = craft(getRecipe('pearl_table'), rich, 3000)!;
+    expect(next.player.wallet).toEqual(rich.player.wallet);
+    expect(next.items.filter((i) => i.typeId === 'pearl_table')).toHaveLength(1);
+    for (const m of Object.keys(inputs)) expect(next.player.materials[m as MaterialId] ?? 0, m).toBe(s.player.materials[m as MaterialId] ?? 0);
+    expect(craft(getRecipe('pearl_table'), next, 4000)).toBeNull();
+  });
+
+  it("room theme Fisher's Rest (badge Old Salt) names lake pieces only", () => {
+    const card = ROOM_THEMES.find((t) => t.id === 'fishers_rest')!;
+    expect(card).toMatchObject({ name: "Fisher's Rest", badge: 'Old Salt' });
+    for (const n of card.needs) for (const id of n.anyOf) expect(['lake', 'home_furniture'].includes(getFurnitureType(id).theme) || FISHERS_REST_PIECES.includes(id), id).toBe(true);
+    for (const n of card.needs) expect(n.anyOf.some((id) => FISHERS_REST_PIECES.includes(id)) || n.label === 'a mounted catch', n.label).toBe(true);
   });
 });

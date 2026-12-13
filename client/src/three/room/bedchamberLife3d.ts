@@ -42,7 +42,7 @@ function liveParts(model: THREE.Object3D): Part[] {
   if (!parts) {
     parts = [];
     model.traverse((o) => {
-      if (o.userData.live !== true || (o.userData.bed !== 'rock' && o.userData.bed !== 'drift')) return;
+      if (o.userData.live !== true || (o.userData.bed !== 'rock' && o.userData.bed !== 'drift' && o.userData.bed !== 'lid')) return;
       parts!.push({ o, kind: o.userData.bed as BedLive['bed'], base: { y: o.position.y, rx: o.rotation.x, ry: o.rotation.y } });
     });
     partsOf.set(model, parts);
@@ -52,8 +52,13 @@ function liveParts(model: THREE.Object3D): Part[] {
 
 export interface BedchamberLifeHooks {
   view: RoomView3d;
-  /** The own avatar: seated or not, and where (world px). */
-  me(): { seated: boolean; at: Point };
+  /** The own avatar: seated or not, lying or not, and where (world px). */
+  me(): { seated: boolean; lying?: boolean; at: Point };
+}
+
+/** Pure, T13-2: the box bed's roof (lid) shows unless the own avatar lies in this bed. */
+export function lidShown(item: Pick<FurnitureItem, 'x' | 'y' | 'facing' | 'typeId'>, me: { lying?: boolean; at: Point }): boolean {
+  return !(me.lying === true && seatedIn(item, me.at));
 }
 
 /** Each frame: moves the live parts of the bedchamber pieces shown in the room. */
@@ -66,7 +71,7 @@ export function setupBedchamberLife3d(h: BedchamberLifeHooks): { update(now: num
   const update = (now: number): void => {
     if (h.view.items !== seen) {
       seen = h.view.items;
-      mine = seen.filter((i) => i.roomId !== null && (i.typeId === 'starcanopy_bed' || i.typeId === 'rocking_chair') && BEDCHAMBER_PIECES.includes(i.typeId));
+      mine = seen.filter((i) => i.roomId !== null && (i.typeId === 'starcanopy_bed' || i.typeId === 'rocking_chair' || i.typeId === 'box_bed') && BEDCHAMBER_PIECES.includes(i.typeId));
     }
     if (mine.length === 0) return;
     const dt = last ? Math.min(0.1, (now - last) / 1000) : 0;
@@ -86,6 +91,10 @@ export function setupBedchamberLife3d(h: BedchamberLifeHooks): { update(now: num
         rockK.set(item.uid, k);
       }
       for (const part of liveParts(model)) {
+        if (part.kind === 'lid') {
+          part.o.visible = lidShown(item, me);
+          continue;
+        }
         const p = bedPose(part.kind, tt, k);
         part.o.rotation.x = part.base.rx + p.rotX;
         part.o.rotation.y = part.base.ry + p.rotY;

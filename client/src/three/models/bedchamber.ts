@@ -22,8 +22,9 @@ const ORCHID_TRIM = 'orchid'; // ultra rare trim
 /** How a bedchamber live part moves (room/bedchamberLife3d.ts reads it from userData). */
 export interface BedLive {
   live: true;
-  /** 'drift' = turns slowly and bobs (canopy stars); 'rock' = the whole chair rocks while the own avatar sits in it. */
-  bed: 'drift' | 'rock';
+  /** 'drift' = turns slowly and bobs (canopy stars); 'rock' = the whole chair rocks while the own avatar sits in it;
+   *  'lid' = the box bed's roof, hidden while the own avatar lies inside (T13-2: the roof hid the sleeper completely). */
+  bed: 'drift' | 'rock' | 'lid';
 }
 
 /** A live group at (x, y, z). */
@@ -244,11 +245,16 @@ function boxBed(g: THREE.Group, w: number, d: number): void {
   bx(g, w * 1.0, 0.05, d * 0.975, SKY_TRIM, 0, 0.06, 0, 0.01);
   rb(g, w * 0.98, H, 0.14, 'oak', 0, 0, back + 0.08, 0.05); // back
   for (const s of [-1, 1]) rb(g, 0.14, H, d * 0.96, 'oak', s * (w / 2 - 0.08), 0, 0, 0.05); // sides
-  rb(g, w * 0.98, 0.18, d * 0.98, 'walnut', 0, H, 0, 0.06); // roof
+  // T13-2: the roof, its front valance and the corner knobs are ONE live part (lid): room/bedchamberLife3d.ts hides it while the own
+  // avatar lies inside, so the sleeper shows from the tilted camera (the roof covered all of it; only the blanket's edge showed).
+  const lid = live(g, 0, 0, 0, 'lid');
+  rb(lid, w * 0.98, 0.18, d * 0.98, 'walnut', 0, H, 0, 0.06); // roof
+  rb(lid, w * 0.96, 0.16, 0.06, 'walnut', 0, H - 0.18, d / 2 - 0.06, 0.03); // carved valance under the roof front
+  for (const s of [-1, 1]) for (const z of [back + 0.08, d / 2 - 0.08]) dot(lid, 0.07, brass(), s * (w / 2 - 0.08), H + 0.22, z); // gilded knobs
   // The bed inside.
   rb(g, w * 0.82, 0.18, d * 0.86, 'cream', 0, 0.3, 0.02, 0.07);
   rb(g, w * 0.84, 0.1, d * 0.5, 'crimson', 0, 0.46, d * 0.18, 0.05);
-  rb(g, w * 0.84, 0.04, 0.1, 'butter', 0, 0.52, d * 0.18 - d * 0.25, 0.02);
+  rb(g, w * 0.84, 0.04, 0.1, 'cream', 0, 0.52, d * 0.18 - d * 0.25, 0.02); // T13-2: cream like the sheet (the lid's own draw call stays inside 10)
   rb(g, w * 0.5, 0.14, 0.4, 'white', 0, 0.46, back + 0.45, 0.07);
   // A small shelf on the back wall with a candle (no light of its own).
   bx(g, w * 0.4, 0.05, 0.18, 'oak', w * 0.18, 1.4, back + 0.22, 0.01);
@@ -265,9 +271,6 @@ function boxBed(g: THREE.Group, w: number, d: number): void {
     const hw = ex(g, [[0, -0.12], [0.14, 0.03], [0.09, 0.12], [0, 0.07], [-0.09, 0.12], [-0.14, 0.03]], 0.02, 'crimson', s * (w / 2 - 0.03), 1.7, 0.1, 0.01);
     hw.rotation.y = s * Math.PI / 2;
   }
-  // A carved valance under the roof front and gilded knobs on the corners.
-  rb(g, w * 0.96, 0.16, 0.06, 'walnut', 0, H - 0.18, d / 2 - 0.06, 0.03);
-  for (const s of [-1, 1]) for (const z of [back + 0.08, d / 2 - 0.08]) dot(g, 0.07, brass(), s * (w / 2 - 0.08), H + 0.22, z);
 }
 
 // ---- STARCANOPY BED (ultra rare): a moon-silver bed with white sheets and a star-sewn quilt, four gilded posts with star finials, a

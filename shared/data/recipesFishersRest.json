@@ -1,0 +1,14 @@
+[
+  {"id": "rod_rack", "makes": "rod_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"driftwood": 2, "wood": 2, "planks": 1}},
+  {"id": "rope_stool", "makes": "rope_stool", "makesKind": "furniture", "station": "carpentry", "inputs": {"driftwood": 2, "cloth": 1, "planks": 1}},
+  {"id": "buoy_lamp", "makes": "buoy_lamp", "makesKind": "furniture", "station": "carpentry", "inputs": {"glass_bottle": 1, "driftwood": 1, "glass": 1}},
+  {"id": "boot_planter", "makes": "boot_planter", "makesKind": "furniture", "station": "carpentry", "inputs": {"old_boot": 1, "dirt": 2}},
+  {"id": "bait_barrel", "makes": "bait_barrel", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 4, "driftwood": 1, "planks": 1}},
+  {"id": "smoke_rack", "makes": "smoke_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 4, "silver_dace": 2, "planks": 1}},
+  {"id": "shell_chime", "makes": "shell_chime", "makesKind": "furniture", "station": "carpentry", "inputs": {"shell": 2, "cloth": 1, "glass": 1}},
+  {"id": "boat_shelf", "makes": "boat_shelf", "makesKind": "furniture", "station": "carpentry", "inputs": {"driftwood": 6, "wood": 4, "planks": 2}},
+  {"id": "net_hammock", "makes": "net_hammock", "makesKind": "furniture", "station": "carpentry", "inputs": {"cloth": 4, "driftwood": 2, "planks": 2}},
+  {"id": "ship_in_bottle", "makes": "ship_in_bottle", "makesKind": "furniture", "station": "carpentry", "inputs": {"glass_bottle": 1, "driftwood": 1, "cloth": 1, "glass": 1}},
+  {"id": "tide_clock", "makes": "tide_clock", "makesKind": "furniture", "station": "carpentry", "inputs": {"shell": 2, "copper_bar": 1, "planks": 1}},
+  {"id": "pearl_table", "makes": "pearl_table", "makesKind": "furniture", "station": "carpentry", "inputs": {"pearl": 1, "shell": 4, "driftwood": 4, "planks": 2}}
+]

@@ -37,7 +37,7 @@ Follows docs/PLAN-NEXT-8DEC.md (owner "all good ideas"): no new systems for two 
 - [x] MI-4 FLOORS AND WALLS (done 10 Dec, NEWS 10 Dec): 6 floors + 6 walls (stall and workshop). S-M. art. Q no.
 - [x] MI-5 MINER'S LODGE (done 10 Dec, NEWS 10 Dec): 12 mine-theme pieces (0 today), all workshop recipes that eat ore, bars and coal + room theme. M. data+art. Q no.
 - [x] MI-6 ON YOUR BACK (done 13 Dec, NOTES MI-6): 8 back pieces (3 today): packs, shield, long cape, two ultra rare wings. M. art. Q owner: a legendary pair waits for RL1.
-- [ ] MI-7 FISHER'S REST: 12 lake pieces from flotsam (old boot, driftwood, shell, bottle) + room theme. M. data+art. Q no.
+- [x] MI-7 FISHER'S REST (done 13 Dec, NOTES MI-7): 12 lake pieces from flotsam (old boot, driftwood, shell, bottle) + room theme. M. data+art. Q no.
 - [ ] MI-8 FIELD AND CASK: 6 crops, 4 drinks, 6 dishes inside today's price bands. M. shared data+art. Q no. Not at the same time as MI-2.
 - [ ] MI-9 CLAW PILE, SECOND SHELF: 12 new prizes (16 today), decor only. M. data+art. Q no.
 - [ ] MI-10 FOUR OUTFITS: Woodsman, Wandering Bard, Market Peddler, Greenfinger (12 new pieces, looks-only set bonus). M. data+art. Q no. After MI-3 and MI-6.

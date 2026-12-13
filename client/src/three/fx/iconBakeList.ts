@@ -189,6 +189,9 @@ export const FURNITURE_ICONS: readonly string[] = [
   // MI-5 Miner's Lodge (models/minerLodge.ts; bake: --set=furniture --ids=<the 12>)
   'minecart_bench', 'pit_prop_shelf', 'pick_rack', 'coal_scuttle', 'ore_cart', 'pot_belly_stove',
   'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
+  // MI-7 Fisher's Rest (models/fishersRest.ts; bake: --set=furniture --ids=<the 12>)
+  'rod_rack', 'rope_stool', 'buoy_lamp', 'boot_planter', 'bait_barrel', 'smoke_rack',
+  'shell_chime', 'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

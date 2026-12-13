@@ -204,6 +204,7 @@ Why: the most wanted clothes in Growtopia and Pixel Worlds sit on the back, and 
 OWNER OPEN: a third legendary back piece ("Sunfeather wings") waits for the rare ladder (ROADMAP RL1), not in this batch.
 
 ### MI-7 FISHER'S REST (furniture, lake theme, 12 pieces, M)
+BUILT 13 Dec (NOTES MI-7). Deviations: every carpentry recipe needs a block (bench rule), so planks / glass / dirt were added (rod rack, rope stool, buoy lamp, bait barrel, smoke rack, boat shelf, hammock, ship, tide clock, table); boot planter = old boot 1 + dirt 2; shell chime = shell 2 + cloth 1 + glass 1 (not shell 3); the net hammock is 32 x 96 along the depth like every bed (the lie pose lies along z), hotel only like the beds; the hammock sways, the avatar on it does not; the badge Old Salt is the room theme badge (no separate badge system).
 Why: the lake has 10 pieces and flotsam (old boot, driftwood, shell, glass bottle) piles up with almost no use.
 
 | Item | Rank | Size | Workshop recipe | Why | Use / reaction |

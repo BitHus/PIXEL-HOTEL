@@ -74,6 +74,16 @@ export function cleanPetName(raw: string): string | null {
   return name;
 }
 
+/** A piece that burns (a wick or a flame): lit and snuffed. Anything else that toggles (an orrery, a geode, a prism, a winch) wakes and rests. */
+const FLAME_WORDS = /\b(candles?|candelabra|lamp|lantern|torch|sconce|chandelier|brazier|wick)\b/i;
+
+/** T13-5 (tester 13 Dec: "You snuff the nightpearl orrery."): the line of a toggled piece, by whether it burns. */
+export function toggleUseText(name: string, on: boolean): string {
+  const n = name.toLowerCase();
+  if (FLAME_WORDS.test(name)) return on ? `You light the ${n}.` : `You snuff the ${n}.`;
+  return on ? `The ${n} comes alive.` : `The ${n} goes still.`;
+}
+
 /**
  * Uses a placed piece. Null = refused (no such item, not placed in a room, nothing to use). `minuteOfDay` is the local time of day (the
  * client passes it), `rng` is for pastimes and the cat's name. Returns the new state and what happened.
@@ -89,7 +99,7 @@ export function useItem(state: GameState, uid: number, minuteOfDay: number, rng:
       const text =
         type.use === 'fire'
           ? on ? 'The fire crackles back to life.' : 'You bank the fire down to embers.'
-          : on ? `You light the ${type.name.toLowerCase()}.` : `You snuff the ${type.name.toLowerCase()}.`;
+          : toggleUseText(type.name, on);
       return { state: { ...state, items: state.items.map((i) => (i.uid === uid ? { ...i, on } : i)) }, result: { kind: type.use, on, text } };
     }
     case 'music': {
