@@ -26,6 +26,13 @@ import { chipAt, chipLookOf, chipText, flyMs, PAY_POP_MS, payPopAt, tipActive, t
 const SMALL_GEMS = import.meta.glob('../../assets/ui/icons/gem-small*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const smallGemUrl = (denom: number): string | undefined =>
   Object.entries(SMALL_GEMS).find(([p]) => p.endsWith(denom === 1 ? '/gem-small.png' : `/gem-small-${denom}.png`))?.[1];
+// T13B-14 (tester 13 Dec B: "the flying money (a 5) is a green bar, not the blue gem of the pill"): the gems of the pay beat fly as the
+// pill's OWN gem (ui/icons/gem.png, core/hudIcons HUD_ICON.gems), so what lands is what the pill shows; the sprite size still grows with
+// the piece (FLY_GEM_PX) and the clink keeps its pitch. Run pickups (no juice) keep their denomination gem.
+const PILL_GEM = import.meta.glob('../../assets/ui/icons/gem.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
+const pillGemUrl = (): string | undefined => Object.values(PILL_GEM)[0];
+/** The look of the pill's gem (the blue 1): the pill's glow on a landing of the pay beat. */
+const PILL_LOOK = chipLookOf(1);
 
 export interface FlyOpts {
   /** This money carries a perfect-pour tip (else the last markTip() within TIP_MARK_MS counts): a big, rich beat. */
@@ -128,9 +135,9 @@ const POP_COLOR = hex('gold');
 const POP_SHADOW = `${OUTLINE_TEXT}, 0 0 8px ${hex('cyan')}99`;
 
 /** Paints a gem box in a look at `px` CSS px (default: the look's own fly size). */
-function paintGem(gem: HTMLElement, look: ChipLook, px = FLY_GEM_PX[look.denom]): void {
+function paintGem(gem: HTMLElement, look: ChipLook, px = FLY_GEM_PX[look.denom], pill = false): void {
   const g = gem.style;
-  const url = smallGemUrl(look.denom);
+  const url = pill ? (pillGemUrl() ?? smallGemUrl(1)) : smallGemUrl(look.denom);
   g.width = g.height = `${Math.round(px)}px`;
   // the baked gem; without the PNG (tests) the R1 fallback: lit table on top, then the pavilion lit left / shaded right
   g.background = url
@@ -309,7 +316,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
       labelBeat(b);
     } else {
       s.text.hidden = true;
-      paintGem(s.gem, s.look);
+      paintGem(s.gem, s.look, undefined, juice);
     }
     place(s.node, from.x, from.y, 0.6, burst ? 0 : 1);
   };
@@ -333,7 +340,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
       if (first && b.kind !== 'small') haptic(b.kind === 'big' ? 'payRich' : 'pay');
     } else if (first) audio3d.moneyIn(look.clinks, look.pitch);
     b.landings++;
-    kickPill(b.kind, first, look);
+    kickPill(b.kind, first, juice ? PILL_LOOK : look);
     // GS1: this piece pays its own value (the pill counts up piece by piece) plus any money that found no sprite
     const owed = carried + b.unsettled;
     b.unsettled = 0;

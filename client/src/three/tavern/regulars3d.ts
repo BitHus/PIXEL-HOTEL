@@ -3,7 +3,7 @@
 // whether it is on the menu now). No rules here: guests carry Guest.regular, visits are Player.seen (shared/src/regulars.ts).
 import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
-import { MARK, markThing } from '../core/worldMarks.ts';
+import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
 import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
@@ -44,6 +44,9 @@ function crown(): SVGSVGElement {
 const NAME_OVER_MARK_PX = 3;
 /** RG2: how long the hearts show over a regular's head when they walk in or grow a heart (ms). */
 export const HEARTS_SHOW_MS = 4500;
+/** T13B-14: a tag's height (CSS px: 12 px text + padding) and how often the top bar's bottom is read (ms). */
+const TAG_H_PX = 18;
+const BAND_READ_MS = 500;
 const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
@@ -51,6 +54,17 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   layer.style.cssText = 'position:absolute;inset:0;z-index:12;pointer-events:none;overflow:hidden';
   ui.append(layer);
   const tags = new Map<number, HTMLElement>();
+  /** T13B-14 (tester 13 Dec B: a regular's name tag sat over the OPEN sign): the top bar's bottom, read twice a second like the world marks. */
+  let band = 0;
+  let bandAt = -Infinity;
+  const bandBottom = (now: number): number => {
+    if (now - bandAt >= BAND_READ_MS) {
+      bandAt = now;
+      const top = document.querySelector<HTMLElement>('.hud3d-top');
+      band = top && top.offsetParent !== null ? top.getBoundingClientRect().bottom : 0;
+    }
+    return band;
+  };
   /** Guest ids already greeted with a toast this session (one toast per visit). */
   const greeted = new Set<number>();
   let first = true;
@@ -151,6 +165,11 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         // WORLD MARKS (4 Dec): a guest's order mark hangs over the same head: the name sits just above it, never on it.
         const mark = placedMarkOf(markThing('guest', id));
         const y = mark ? Math.min(p.y, mark.y - MARK.order / 2 - NAME_OVER_MARK_PX) : p.y;
+        // Under the top bar (the OPEN sign, the gem pill) a tag hides, as the order marks do (worldMarks placeMark, MARK_HUD_PAD).
+        if (y - TAG_H_PX < bandBottom(performance.now()) + MARK_HUD_PAD) {
+          tag.style.display = 'none';
+          continue;
+        }
         tag.style.display = '';
         const hearts = tag.querySelector<HTMLElement>('.regular-hearts');
         if (hearts) hearts.style.display = (heartsUntil.get(id) ?? 0) > performance.now() ? '' : 'none';

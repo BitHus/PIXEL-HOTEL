@@ -11,9 +11,9 @@
 // The 3D view calls walkSpacing on its drawn figures every frame (guests3d.ts) so the figures hold and follow the same way.
 
 import { BUILD_CELL, CUSTOMER_OUTSIDE_PX, GUEST_BODY_PX, GUEST_DOOR_LANE_PX, GUEST_FOLLOW_EASE_PX, GUEST_GROUP_GAP_PX, GUEST_LOOK_MS, GUEST_LOOK_PX, GUEST_SIDESTEP_PX } from './config.ts';
-import { cellAt, isCellFree, type NavGrid } from './nav.ts';
+import { cellAt, cellCenter, findPath, isCellFree, type NavGrid } from './nav.ts';
 import { npcPath } from './npcNav.ts';
-import { doorX, doorY, type Room } from './room.ts';
+import { doorX, doorY, doorZoneRect, type Room } from './room.ts';
 import type { Point } from './types.ts';
 
 // ---------- The door lanes ----------
@@ -268,4 +268,41 @@ export function routeAround(grid: NavGrid, from: Point, to: Point, standing: rea
   const b = plain[plain.length - 1];
   if (!a || !b || Math.hypot(a.x - b.x, a.y - b.y) > 1) return plain;
   return alt;
+}
+
+// ---------- Where the own avatar comes in ----------
+
+/** T13B-10: how far (cells) round the door anchor the start spot is looked for. */
+const START_SEARCH_CELLS = 5;
+
+/**
+ * T13B-10 (tester 13 Dec B: the avatar stood on the door mat and the first guest walked in on top of it): where the own avatar stands on
+ * coming into the tavern. The free cell centre nearest `anchor` (the door spot) that is out of the door zone, reached from the anchor on
+ * the player's `grid`, and a cell apart from every way a guest walks: in by the door's in-lane to each of `targets` (seats, bar spots)
+ * and out again by the out-lane (`guestGrid` = the guests' grid). No such cell = `anchor` (as before). Pure.
+ */
+export function doorStartSpot(room: Room, grid: NavGrid, guestGrid: NavGrid, targets: readonly Point[], anchor: Point): Point {
+  const zone = doorZoneRect(room);
+  const inAt = enterSpot(room);
+  const outAt = leaveSpot(room);
+  const ways: Point[][] = [[waitOutside(room, 0), inAt], [outAt, exitOutside(room)]];
+  for (const t of targets) {
+    ways.push([inAt, ...npcPath(guestGrid, inAt, t), t]);
+    ways.push([t, ...npcPath(guestGrid, t, outAt), outAt]);
+  }
+  const clear = (q: Point): boolean =>
+    ways.every((w) => w.every((b, i) => i === 0 || segDist(q, w[i - 1]!, b) >= BUILD_CELL));
+  const home = cellAt(grid, anchor);
+  const cells: { p: Point; d: number }[] = [];
+  for (let r = home.r - START_SEARCH_CELLS; r <= home.r + START_SEARCH_CELLS; r++) {
+    for (let c = home.c - START_SEARCH_CELLS; c <= home.c + START_SEARCH_CELLS; c++) {
+      if (!isCellFree(grid, c, r)) continue;
+      const p = cellCenter(grid, c, r);
+      if (p.x > zone.x && p.x < zone.x + zone.w && p.y > zone.y && p.y < zone.y + zone.h) continue;
+      cells.push({ p, d: Math.hypot(p.x - anchor.x, p.y - anchor.y) });
+    }
+  }
+  cells.sort((a, b) => a.d - b.d || a.p.y - b.p.y || a.p.x - b.p.x);
+  for (const { p } of cells) if (clear(p) && findPath(grid, anchor, p)) return p;
+  return anchor;
 }

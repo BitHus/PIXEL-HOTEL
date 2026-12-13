@@ -3,7 +3,7 @@
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor } from './isoCamera.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
 import { YawCtl } from './yawCtl.ts';
 import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
@@ -108,6 +108,20 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     actedSince = false;
     recentring = false;
   };
+  /**
+   * T13B-11 (tester 13 Dec B: a twist with the avatar off centre, just in by the door, swung it off screen until the compass was tapped):
+   * a yaw the PLAYER turns (twist, drag, keys, compass) turns round the own avatar, so it keeps its screen spot; a free look (the player
+   * looks elsewhere) and an ease back still turn round the view's middle. A place's own yaw, a frame or a jump turn no pivot.
+   */
+  let pivotTurn = false;
+  const swing = (before: number): void => {
+    const d = yawCtl.yaw - before;
+    if (!pivotTurn || d === 0 || !home || look.on || recentring) return;
+    shown = turnAbout(shown, home, d);
+    target = turnAbout(target, home, d);
+    const v = turnAbout(shownVel, { x: 0, z: 0 }, d);
+    shownVel = { x: v.x, z: v.z };
+  };
   let w = 1;
   let h = 1;
   /** SQ2: the place's ground span cap (the zoom floor) and its first-view yaw (null = none / the usual one). */
@@ -153,17 +167,22 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     camera,
     turn(dir) {
       follow();
+      pivotTurn = true;
       yawCtl.nudge(dir, cameraSnap());
       keep();
     },
     spin(dir) {
       follow();
+      pivotTurn = true;
       yawCtl.spin(dir, cameraSnap());
       if (dir === 0) keep();
     },
     rotate(rad) {
       follow();
+      pivotTurn = true;
+      const y = yawCtl.yaw;
       yawCtl.rotate(rad, performance.now());
+      swing(y);
       place();
     },
     rotateEnd() {
@@ -172,6 +191,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     resetYaw() {
       follow();
+      pivotTurn = true;
       yawCtl.reset(homeYaw ?? ISO_YAW0);
       keep();
       if (look.on) {
@@ -196,7 +216,10 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     drag(dx) {
       follow();
+      pivotTurn = true;
+      const y = yawCtl.yaw;
       yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());
+      swing(y);
       place();
     },
     dragEnd() {
@@ -258,7 +281,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
           panSpeed = { x: 0, y: 0 };
         }
       }
+      const y0 = yawCtl.yaw;
       yawCtl.update(dtS);
+      swing(y0);
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
         const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
@@ -296,6 +321,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     showBackWalls() {
       follow();
+      pivotTurn = true;
       yawCtl.showBackWalls();
       keep();
     },
@@ -332,6 +358,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       const t = -c.y / f.y;
       c.add(f.clone().multiplyScalar(t));
       endLook();
+      pivotTurn = false;
       target = { x: c.x, z: c.z };
       shown = { ...target };
       shownVel = { x: 0, z: 0 };
@@ -349,12 +376,14 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       if (v === null && ownYaw !== null) {
         // The session yaw: the own one from before the square, or a newer one another camera (the land, a run) wrote meanwhile.
         ownYaw = null;
+        pivotTurn = false;
         yawCtl.face(sessionYaw());
         place();
       }
     },
     faceYaw(v) {
       follow();
+      pivotTurn = false;
       if (ownYaw === null) ownYaw = sessionYaw();
       yawCtl.face(v);
       place();
@@ -364,6 +393,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     jumpTo(p) {
       endLook();
+      pivotTurn = false;
       target = { ...p };
       shown = { ...p };
       shownVel = { x: 0, z: 0 };

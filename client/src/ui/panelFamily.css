@@ -15,6 +15,11 @@
   image-rendering: auto;
   padding: 8px 10px 10px;
 }
+/* T13B-12 (tester 13 Dec B): a confirm sits ON other cards (the catalog); at 92% night their text showed through its see-through Cancel
+   row, so a confirm card is solid night. */
+#ui .confirm-panel.ui-panel.ui-panel {
+  background: var(--ui-bg-solid);
+}
 
 /* The X: the same round disc, inside the corner (it hung on the iron corner plate). */
 #ui :is(.panel-frame, .confirm-panel).ui-panel .panel-close {

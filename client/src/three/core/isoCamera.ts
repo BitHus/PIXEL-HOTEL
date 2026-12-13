@@ -36,6 +36,18 @@ export function cameraOffset(yaw: number, dist: number = ISO_DISTANCE, pitch: nu
   return { x: Math.sin(yaw) * flat, y: Math.sin(pitch) * dist, z: Math.cos(yaw) * flat };
 }
 
+/**
+ * T13B-11: where the camera target goes when the yaw turns by `d` with `pivot` (the own avatar) kept on its screen spot: the target
+ * swings round the pivot the same way the camera offset turns (cameraOffset(yaw + d) = this rotation of cameraOffset(yaw)).
+ */
+export function turnAbout(target: Vec2, pivot: Vec2, d: number): Vec2 {
+  const x = target.x - pivot.x;
+  const z = target.z - pivot.z;
+  const c = Math.cos(d);
+  const s = Math.sin(d);
+  return { x: pivot.x + x * c + z * s, z: pivot.z + z * c - x * s };
+}
+
 /** One step of a critically damped spring from angle `now` (turning at `vel` rad/s) toward `goal`. Exact, so any frame time is stable. */
 export function springAngle(now: number, vel: number, goal: number, dtS: number, w = TURN_SPRING): { yaw: number; vel: number } {
   const x = now - goal;

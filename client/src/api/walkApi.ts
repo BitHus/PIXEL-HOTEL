@@ -22,6 +22,14 @@ import {
   HOTEL_WALK_SPEED,
   bonusesOf,
   walkSpeedIn,
+  barSpots,
+  buildNavGrid,
+  doorStartSpot,
+  guestZones,
+  kitchenZone,
+  npcGrid,
+  roomBlockers,
+  tavernSeats,
 } from '@pixel-hotel/shared';
 import { finitePoint, type WalkState } from './apiShared.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
@@ -124,17 +132,27 @@ export const walkApi = {
   doorWalk(h: LocalGameAPI): WalkState {
     const room = h.room();
     const p = h.state.player;
+    const door = { x: doorX(room), y: doorY(room) - AVATAR_START_FROM_BOTTOM };
     const avatar: Avatar = {
       id: p.id,
       name: p.name,
       look: { ...h.state.look },
       roomId: room.id,
-      x: doorX(room),
-      y: doorY(room) - AVATAR_START_FROM_BOTTOM,
+      ...(room.id === h.state.tavern.roomId ? walkApi.tavernStart(h, door) : door),
       facing: 'up',
       state: 'idle',
     };
     return { avatar, path: [], at: h.now(), sitOn: null, seated: null };
+  },
+
+  /** T13B-10: in the tavern the avatar comes in beside the door, off the guests' ways in and out (shared doorStartSpot). */
+  tavernStart(h: LocalGameAPI, door: Point): Point {
+    const room = h.room();
+    const items = h.state.items;
+    const grid = buildNavGrid(room, roomBlockers(room, items));
+    const guests = npcGrid(grid, guestZones(items, room));
+    const targets: Point[] = [...tavernSeats(items, room.id, kitchenZone(room)), ...barSpots(items, room, guests)].map((t) => ({ x: t.x, y: t.y }));
+    return doorStartSpot(room, grid, guests, targets, door);
   },
 
   /** Where avatars stand still in the current room: the own avatar, and the tavern's guests. */

@@ -1,14 +1,19 @@
 // GW-1 (owner 13 Dec): tavern guests never walk into each other.
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { GUEST_BODY_PX, GUEST_GROUP_STAGGER_MS, SHOP_TICK_MS } from './config.ts';
+import { AVATAR_START_FROM_BOTTOM, GUEST_BODY_PX, GUEST_GROUP_STAGGER_MS, SHOP_TICK_MS } from './config.ts';
+import { barSpots } from './barSpots.ts';
+import { roomBlockers } from './furniture.ts';
+import { kitchenZone } from './kitchen.ts';
+import { guestZones, npcGrid } from './npcNav.ts';
+import { tavernSeats } from './tavern.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern } from './guests.ts';
-import { enterSpot, exitOutside, isOutside, leaveSpot, routeAround, sidestepPoint, waitOutside, walkSpacing, type SpacingBody } from './guestSpacing.ts';
+import { doorStartSpot, enterSpot, exitOutside, isOutside, leaveSpot, routeAround, sidestepPoint, waitOutside, walkSpacing, type SpacingBody } from './guestSpacing.ts';
 import { applyChange } from './ledger.ts';
-import { buildNavGrid } from './nav.ts';
+import { buildNavGrid, cellAt, isCellFree } from './nav.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { doorZoneRect } from './room.ts';
+import { doorX, doorY, doorZoneRect } from './room.ts';
 import { seededRng } from './rng.ts';
 import { refillTaps, serveAll, tavernWorld, tidy, withAle, withLongTable } from './tavernTest.ts';
 
@@ -170,5 +175,46 @@ describe('GW-1 in the guest step', () => {
       }
     }
     expect(seen).toBe(1);
+  });
+});
+
+describe('T13B-10 the own avatar comes into the tavern off the guests\' ways', () => {
+  const startOf = (s: GameState) => {
+    const room = roomOf(s);
+    const grid = buildNavGrid(room, roomBlockers(room, s.items));
+    const g = npcGrid(grid, guestZones(s.items, room));
+    const targets = [...tavernSeats(s.items, room.id, kitchenZone(room)), ...barSpots(s.items, room, g)].map((t) => ({ x: t.x, y: t.y }));
+    return doorStartSpot(room, grid, g, targets, { x: doorX(room), y: doorY(room) - AVATAR_START_FROM_BOTTOM });
+  };
+
+  it('stands out of the door zone, on free floor, a body from both door lanes', () => {
+    for (const s of [createNewPlayer(undefined, 0), withLongTable(withAle())]) {
+      const room = roomOf(s);
+      const p = startOf(s);
+      const zone = doorZoneRect(room);
+      expect(p.x > zone.x && p.x < zone.x + zone.w && p.y > zone.y && p.y < zone.y + zone.h).toBe(false);
+      for (const q of [enterSpot(room), leaveSpot(room)]) expect(Math.hypot(p.x - q.x, p.y - q.y)).toBeGreaterThanOrEqual(GUEST_BODY_PX);
+      const grid = buildNavGrid(room, roomBlockers(room, s.items));
+      const c = cellAt(grid, p);
+      expect(isCellFree(grid, c.c, c.r)).toBe(true);
+    }
+  });
+
+  it('property: guests coming, eating and going never walk over the spot (before: 4.9 px in the live first minute)', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 1, max: 10_000 }), fc.boolean(), (seed, legacy) => {
+        let s = applyChange(legacy ? withLongTable(withAle()) : createNewPlayer(undefined, 0), { reason: 'debug', materials: { root_ale: 300 } }, 0)!;
+        const p = startOf(s);
+        const rng = seededRng(seed);
+        let closest = Infinity;
+        for (let t = SHOP_TICK_MS; t <= 4 * MIN; t += SHOP_TICK_MS) {
+          s = stepTavern(s, tavernWorld(s, true), SHOP_TICK_MS, rng, t).state;
+          if (t % 3000 === 0) s = tidy(serveAll(refillTaps(s, t), seededRng(t)), t);
+          for (const g of s.tavern.guests) if (!g.seated) closest = Math.min(closest, Math.hypot(g.x - p.x, g.y - p.y));
+        }
+        expect(closest).toBeGreaterThanOrEqual(GUEST_BODY_PX);
+      }),
+      { numRuns: 12 },
+    );
   });
 });
