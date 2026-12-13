@@ -30,8 +30,18 @@ export function decoratePhase(v: DecorateView): DecoratePhase {
   return v.buildOn ? 'leave_build' : 'bag';
 }
 
-/** The card line + pill word per phase (at most 8 words); null = the step's own line (buy). */
-export function decorateLine(phase: DecoratePhase): { line: string; short: string } | null {
+/** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */
+export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag', short: 'Go to the tavern' } as const;
+
+/** True when the step's line is the 'go into the tavern' one: a piece in the bag (no ghost out) while away from the tavern. */
+export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {
+  return !inTavern && (phase === 'bag' || phase === 'leave_build');
+}
+
+/** The card line + pill word per phase (at most 8 words); null = the step's own line (buy). Away from the tavern (T13C-2) a piece in
+ *  the bag says go inside. */
+export function decorateLine(phase: DecoratePhase, inTavern = true): { line: string; short: string } | null {
+  if (decorateAway(phase, inTavern)) return DECORATE_AWAY;
   switch (phase) {
     case 'buy':
       return null;
@@ -50,8 +60,10 @@ export function decorateLine(phase: DecoratePhase): { line: string; short: strin
 
 /** The target the guide marks for this step: the decorate step by its phase; every other step keeps its own. While a ghost is out the
  *  ghost itself is the thing (and the Place button glows as a panel mark): no HUD or world mark. */
-export function decorateTarget(stepId: string | null, own: GuideV2Target | null, phase: DecoratePhase): GuideV2Target | null {
+export function decorateTarget(stepId: string | null, own: GuideV2Target | null, phase: DecoratePhase, inTavern = true): GuideV2Target | null {
   if (stepId !== 'decorate' || own === null) return own;
+  // T13C-2: away from the tavern the bag is no use (the piece only goes up there): no HUD mark, the card says go inside.
+  if (decorateAway(phase, inTavern)) return null;
   switch (phase) {
     case 'buy':
       return CATALOG;

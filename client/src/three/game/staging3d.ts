@@ -41,6 +41,12 @@ export interface Staging3d {
 
 const POLL_MS = 1500;
 
+/** T13C-4: does the guide step's quiet time (STAGE_CARD_GUIDE_QUIET_MS) hold this card back? A new card and a card waiting off screen: yes;
+ *  a card the player is reading: no (it never vanishes because the step moved on). */
+export function holdsStepQuiet(showing: boolean, hidden: boolean): boolean {
+  return !showing || hidden;
+}
+
 export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let seen: StageId[] = parseStageSeen(h.store.get(STAGE_SEEN_KEY));
   let due: StageId[] = [];
@@ -121,7 +127,10 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const showNext = (): void => {
     if (showing !== null) {
-      card.hidden = !canShow(); // a panel, the guide or an order came back: the card waits, it is not lost
+      // A panel, the guide or an order came back: the card waits, it is not lost. T13C-4 (tester 13 Dec C): a WAITING card comes back
+      // like a new one (the guide step's quiet time too): it hid for the barrel's panel, the step moved on, and it popped up beside the
+      // new step at once. A card on screen stays.
+      card.hidden = !canShow(holdsStepQuiet(true, card.hidden === true));
       return;
     }
     const next = due.find((id) => !seen.includes(id));

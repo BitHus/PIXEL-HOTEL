@@ -7,7 +7,11 @@ import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { FOOD_TYPES, type FoodType } from './materials.ts';
-import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES, FISHERS_REST_PIECES, MI4_FLOORS, MI4_WALLS, MINER_LODGE_PIECES } from './moreItems.ts';
+import { BEDCHAMBER_PIECES, FISH_KITCHEN_DISHES, FISHERS_REST_PIECES, MI4_FLOORS, MI4_WALLS, MI8_CROPS, MI8_DISHES, MI8_DRINKS, MINER_LODGE_PIECES } from './moreItems.ts';
+import { buySeeds } from './farm.ts';
+import { collectBrew, startBrew } from './brewing.ts';
+import { collectCook, startCook } from './cooking.ts';
+import { CROP_TYPES, DRINK_TYPES } from './materials.ts';
 import { getMaterialType } from './materials.ts';
 import { ROOM_THEMES } from './roomThemes.ts';
 import { isStyleUnlocked } from './economy.ts';
@@ -270,5 +274,99 @@ describe("MI-7 Fisher's Rest (flotsam gets a use)", () => {
     expect(card).toMatchObject({ name: "Fisher's Rest", badge: 'Old Salt' });
     for (const n of card.needs) for (const id of n.anyOf) expect(['lake', 'home_furniture'].includes(getFurnitureType(id).theme) || FISHERS_REST_PIECES.includes(id), id).toBe(true);
     for (const n of card.needs) expect(n.anyOf.some((id) => FISHERS_REST_PIECES.includes(id)) || n.label === 'a mounted catch', n.label).toBe(true);
+  });
+});
+
+describe('MI-8 Field and Cask (6 crops, 4 drinks, 6 dishes)', () => {
+  const GROW: Record<Rank, number> = { common: 2, rare: 20, ultra_rare: 180, legendary: 720 };
+  it('6 crops: barley and cabbage sell at the Seed Barrow, the other four come from ONE special splice each (never the general pools)', () => {
+    const crops = MI8_CROPS.map((id) => CROP_TYPES.find((c) => c.id === id)!);
+    expect(crops.every(Boolean)).toBe(true);
+    expect(crops.map((c) => [c.id, c.rank, c.baseValue])).toEqual([
+      ['barley', 'common', 12], ['cabbage', 'common', 14], ['parsnip', 'common', 13],
+      ['butter_squash', 'rare', 30], ['hedge_plum', 'rare', 32], ['emberroot', 'ultra_rare', 46],
+    ]);
+    for (const c of crops) expect(c.growMinutes, c.id).toBe(GROW[c.rank]);
+    expect(stallOfItem('seeds', 'barley_seed')).toBe('seed_barrow');
+    expect(stallOfItem('seeds', 'cabbage_seed')).toBe('seed_barrow');
+    const s = fresh();
+    const bought = buySeeds(s, 'barley_seed' as SeedId, 2, 2000)!;
+    expect(s.player.wallet.gems - bought.player.wallet.gems).toBe(10);
+    expect(buySeeds(s, 'cabbage_seed' as SeedId, 1, 2000)!.player.wallet.gems).toBe(s.player.wallet.gems - 6);
+    const special: [string, string, string][] = [
+      ['barley_seed', 'carrot_seed', 'parsnip_seed'], ['cabbage_seed', 'pumpkin_seed', 'butter_squash_seed'],
+      ['barley_seed', 'berry_seed', 'hedge_plum_seed'], ['parsnip_seed', 'pepper_seed', 'emberroot_seed'],
+    ];
+    const NEW = new Set(MI8_CROPS.map((id) => `${id}_seed`));
+    for (const [a, b, out] of special) {
+      expect(spliceResult(a as SeedId, b as SeedId), out).toBe(out);
+      expect(spliceResult(b as SeedId, a as SeedId), out).toBe(out);
+      // a NEW seed on one side: no pair that existed before MI-8 changed its result
+      expect(NEW.has(a) || NEW.has(b), out).toBe(true);
+      expect(buySeeds(s, out as SeedId, 1, 2000), out).toBeNull();
+      expect(stallOfItem('seeds', out), out).toBeNull();
+    }
+    for (const id of NEW) expect(poolResultSeeds(), id).not.toContain(id);
+    expect(seedGrows('emberroot_seed' as SeedId)).toEqual({ kind: 'material', id: 'emberroot' });
+  });
+
+  it('4 drinks and 6 dishes inside the price, effect and time band of their rank: the best menu earns what it earned', () => {
+    const OLD_DR = DRINK_TYPES.filter((d) => !MI8_DRINKS.includes(d.id) && d.event === undefined);
+    for (const id of MI8_DRINKS) {
+      const d = DRINK_TYPES.find((x) => x.id === id)!;
+      const same = OLD_DR.filter((x) => x.rank === d.rank);
+      expect(same.length, id).toBeGreaterThan(0);
+      expect(d.baseValue, id).toBeLessThanOrEqual(Math.max(...same.map((x) => x.baseValue)));
+      expect(d.tip, id).toBeLessThanOrEqual(Math.max(...same.map((x) => x.tip)));
+      expect(d.mugs, id).toBeGreaterThanOrEqual(Math.min(...same.map((x) => x.mugs)));
+      expect(d.mugs, id).toBeLessThanOrEqual(Math.max(...same.map((x) => x.mugs)));
+      expect(d.minutes, id).toBeGreaterThanOrEqual(Math.min(...same.map((x) => x.minutes)));
+      expect(d.minutes, id).toBeLessThanOrEqual(Math.max(...same.map((x) => x.minutes)));
+      expect(Object.keys(d.inputs).some((k) => MI8_CROPS.includes(k)), id).toBe(true);
+    }
+    const OLD = FOOD_TYPES.filter((f) => !MI8_DISHES.includes(f.id) && !/^(root_pot|root_roast|fruit_glaze|fish_pie)_/.test(f.id));
+    for (const id of MI8_DISHES) {
+      const d = FOOD_TYPES.find((f) => f.id === id)!;
+      expect(Object.keys(d.inputs).some((k) => MI8_CROPS.includes(k)), id).toBe(true);
+      expect(d.baseValue, id).toBeLessThanOrEqual(Math.max(...OLD.filter((f) => f.rank === d.rank).map((f) => f.baseValue)));
+      const sameKind = OLD.filter((f) => f.rank === d.rank && f.effect.kind === d.effect.kind);
+      expect(sameKind.length, id).toBeGreaterThan(0);
+      expect(d.effect.amount, id).toBeLessThanOrEqual(Math.max(...sameKind.map((f) => f.effect.amount)));
+      const times = OLD.filter((f) => f.rank === d.rank).map((f) => f.cookMs ?? 0);
+      expect(d.cookMs, id).toBeGreaterThanOrEqual(Math.min(...times));
+      expect(d.cookMs, id).toBeLessThanOrEqual(Math.max(...times));
+    }
+    // Dearest per rank stays: dishes 30 / 58 / 70, drinks 14 / 22 / 32.
+    const top = (list: readonly { rank: Rank; baseValue: number }[], r: Rank): number => Math.max(...list.filter((x) => x.rank === r).map((x) => x.baseValue));
+    expect((['common', 'rare', 'ultra_rare'] as Rank[]).map((r) => top(FOOD_TYPES.filter((f) => !/^(root_pot|root_roast|fruit_glaze|fish_pie)_/.test(f.id)), r))).toEqual([30, 58, 70]);
+    expect((['common', 'rare', 'ultra_rare'] as Rank[]).map((r) => top(DRINK_TYPES.filter((d) => d.event === undefined), r))).toEqual([14, 22, 32]);
+  });
+
+  it('every new drink brews and every new dish cooks through the real rules (crops in, mugs / dishes out, no gems)', () => {
+    const s0 = fresh();
+    const barrel = s0.items.find((i) => i.typeId === 'brewing_barrel')!.uid;
+    const stove = s0.items.find((i) => i.typeId === 'stove')!.uid;
+    const start = collectBrew(s0, barrel, 10 * 60_000)?.state ?? s0; // the start barrel's ale out first
+    const stock: GameState = { ...start, player: { ...start.player, materials: { ...start.player.materials, barley: 20, cabbage: 10, parsnip: 10, butter_squash: 10, hedge_plum: 10, emberroot: 10, turnip: 10, beet: 10, leek: 10, onion: 10, potato: 10 } } };
+    let t = 20 * 60_000;
+    for (const id of MI8_DRINKS) {
+      const d = DRINK_TYPES.find((x) => x.id === id)!;
+      const on = startBrew(stock, barrel, id, t);
+      expect(on, id).not.toBeNull();
+      const got = collectBrew(on!, barrel, t + d.minutes * 60_000)!;
+      expect(got, id).not.toBeNull();
+      expect(got.mugs, id).toBe(d.mugs);
+      expect(got.state.player.wallet, id).toEqual(stock.player.wallet);
+      t += 1000;
+    }
+    for (const id of MI8_DISHES) {
+      const f = FOOD_TYPES.find((x) => x.id === id)!;
+      const on = startCook(stock, stove, id, 2, t);
+      expect(on, id).not.toBeNull();
+      const got = collectCook(on!, stove, t + 2 * (f.cookMs ?? 0) + 1)!;
+      expect(got, id).not.toBeNull();
+      expect(got.qty, id).toBeGreaterThanOrEqual(2);
+      expect(got.state.player.wallet, id).toEqual(stock.player.wallet);
+    }
   });
 });

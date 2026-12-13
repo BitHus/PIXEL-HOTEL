@@ -270,7 +270,9 @@ export type OreId = 'copper_ore' | 'iron_ore' | 'mithril_ore';
 export type BarId = 'copper_bar' | 'iron_bar' | 'mithril_bar';
 /** Farm goods (section 10b, step 9b): seeds (crops.json), crops (crops.json) and food (food.json). */
 export type CropSeedId = 'turnip_seed' | 'potato_seed' | 'carrot_seed' | 'pumpkin_seed' | 'glowcap_spore'
-  | 'beet_seed' | 'leek_seed' | 'onion_seed' | 'pepper_seed' | 'berry_seed' | 'brown_cap_seed' | 'sunmelon_seed' | 'honey_root_seed';
+  | 'beet_seed' | 'leek_seed' | 'onion_seed' | 'pepper_seed' | 'berry_seed' | 'brown_cap_seed' | 'sunmelon_seed' | 'honey_root_seed'
+  // MI-8 FIELD AND CASK
+  | 'barley_seed' | 'cabbage_seed' | 'parsnip_seed' | 'butter_squash_seed' | 'hedge_plum_seed' | 'emberroot_seed';
 /** Every block has a seed (step BG6): `<block id>_seed`; planted, it grows blocks. */
 export type BlockSeedId = `${BlockId}_seed`;
 /** Seeds that only splicing makes (step BG7, shared/data/spliceSeeds.json): they grow drinks, furniture, clothes and rarer goods. */
@@ -291,12 +293,16 @@ export type TreeKindId = 'oak' | 'birch' | 'pine' | 'willow' | 'rowan';
 export type SaplingId = `${TreeKindId}_sapling`;
 export type SeedId = CropSeedId | BlockSeedId | SpliceSeedId | SaplingId;
 export type CropId = 'turnip' | 'potato' | 'carrot' | 'pumpkin' | 'glowcap'
-  | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root';
+  | 'beet' | 'leek' | 'onion' | 'pepper' | 'berry' | 'brown_cap' | 'sunmelon' | 'honey_root'
+  // MI-8 FIELD AND CASK
+  | 'barley' | 'cabbage' | 'parsnip' | 'butter_squash' | 'hedge_plum' | 'emberroot';
 export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin_pie' | 'glowcap_broth' | 'grilled_perch' | 'carp_stew' | 'eel_pie'
   | 'pickled_beets' | 'beet_stew' | 'leek_broth' | 'onion_tart' | 'pepper_roast' | 'berry_pudding' | 'cap_skewers' | 'hearty_hotpot' | 'sunmelon_tart' | 'honeyed_roots'
   // MI-2 FISH KITCHEN (docs/PLAN-MORE-ITEMS-10DEC.md): ten dishes from fish that had no dish.
   | 'mudfin_fritters' | 'minnow_skewers' | 'goby_crisps' | 'smoked_dace' | 'loach_leek_pot' | 'catfish_chowder' | 'glowgill_broth'
   | 'frostfin_on_leeks' | 'peppered_pike' | 'sturgeon_roast'
+  // MI-8 FIELD AND CASK: six dishes from the new crops.
+  | 'barley_broth' | 'parsnip_mash' | 'stuffed_cabbage' | 'squash_bake' | 'plum_dumplings' | 'emberroot_roast'
   | SlotFoodId;
 /** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
 export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;
@@ -317,7 +323,9 @@ export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /** The tavern's drinks (step 9t, shared/data/drinks.json): brewed in a barrel, served by the mug. */
 /** The drinks drinks.json brews (fresh). */
 export type BaseDrinkId = 'root_ale' | 'carrot_cider' | 'pumpkin_stout' | 'glowcap_tonic'
-  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter' | 'pinewarm_cider';
+  | 'sweetmead' | 'nettle_wine' | 'briar_beer' | 'frost_cider' | 'ember_stout' | 'moonmilk_porter' | 'pinewarm_cider'
+  // MI-8 FIELD AND CASK
+  | 'barley_bitter' | 'harvest_porter' | 'plum_wine' | 'emberroot_toddy';
 /** How far a drink has ripened in a cask (step K2): fresh is the plain drink. */
 export type DrinkTier = 'aged' | 'vintage' | 'reserve';
 /** A drink item: the plain drink, or its aged / vintage tier (`root_ale_aged`, built from drinks.json by materials.ts). */

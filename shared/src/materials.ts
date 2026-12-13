@@ -37,6 +37,8 @@ export interface CropType {
   rank: Rank;
   /** True = only splicing makes this seed (not in the packs or the catalog, step SG1). */
   spliceOnly?: boolean;
+  /** MI-8: true = only its own special recipe (splice.json) makes the seed; the frozen general rule's pools never hand it out. */
+  specialOnly?: boolean;
   /** True = the seed never takes part in a splice. */
   noSplice?: boolean;
 }

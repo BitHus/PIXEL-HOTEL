@@ -76,12 +76,12 @@ describe('TP1 trophies: data', () => {
       fish: 12,
       flotsam: 6,
       land_fish: 10, // WA4: the fish that bite only in their place / weather / hour
-      crops: 13,
+      crops: 19, // MI-8: + barley, cabbage, parsnip, butter squash, hedge plum, emberroot
       ores: 8,
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
-      brews: 10,
-      cellar: 30,
-      dishes: 55, // MI-2: + 10 fish dishes
+      brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
+      cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks
+      dishes: 61, // MI-8: + 6 field dishes; MI-2: + 10 fish dishes
       blocks: 64, // LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
@@ -90,7 +90,7 @@ describe('TP1 trophies: data', () => {
       carpenter: 76, // MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
       market: 76, // MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
-      splice_recipes: 70, // MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
+      splice_recipes: 74, // MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
       hats: 14, // EI-R2: + the pointed hat
       wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff

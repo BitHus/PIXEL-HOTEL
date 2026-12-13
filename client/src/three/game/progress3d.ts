@@ -36,7 +36,7 @@ import { setupStaging3d } from './staging3d.ts';
 import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { decorateLine, decoratePhase, decorateTarget } from './decorateTarget.ts';
+import { decorateAway, decorateLine, decoratePhase, decorateTarget } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
@@ -750,9 +750,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2ServeFirst = false;
   /** TUTORIAL 10 DEC PANEL MARKS: the control glowing inside an open panel or the bag drawer. */
   let panelDom: HTMLElement | null = null;
-  const findPanelMark = (stepId: string): HTMLElement | null => {
+  const findPanelMark = (stepId: string, away: boolean): HTMLElement | null => {
     const wallCell = v2WallId ? `.inv3d .inv3d-grid [data-id="${CSS.escape(v2WallId)}"]` : null;
-    for (const sel of panelMarkSelectors(stepId, wallCell)) {
+    for (const sel of panelMarkSelectors(stepId, wallCell, v2BagWall, away)) {
       let e: HTMLElement | null = null;
       try {
         e = ui.querySelector<HTMLElement>(sel) ?? document.querySelector<HTMLElement>(sel);
@@ -852,7 +852,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const ghost = h.placing?.() ?? null;
     const decPh = step?.id === 'decorate' ? decoratePhase({ bagHasWallPiece: v2BagWall, buildOn: h.buildOn(), placing: ghost ? { wall: getFurnitureType(ghost.typeId).wall === true, valid: ghost.valid } : null }) : null;
     v2ServeFirst = v2On() && ghost === null && panels.open === null && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
-    const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow) ? decorateLine(decPh) : null;
+    // T13C-2: away from the tavern a piece waiting in the bag says go inside (it only goes up there).
+    const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow || decorateAway(decPh, inTavernNow)) ? decorateLine(decPh, inTavernNow || ghost !== null) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
     const cookNow = !v2ServeFirst && cookPh !== null && inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null;
@@ -863,7 +864,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
-    const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id) : null;
+    const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id, !inTavernNow) : null;
     if (inPanel !== panelDom) {
       panelDom?.classList.remove('g2-hl');
       inPanel?.classList.add('g2-hl');
@@ -886,7 +887,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
     const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
-    const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy') ?? waitStep?.target ?? null);
+    const inTavernDeco = inTavernNow || ghost !== null;
+    const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
     // One signal: while a control inside the bag drawer glows, the bag button under it does not.
     const dom = spot?.kind === 'dom' && panelDom === null ? spot.el : null;
@@ -906,7 +908,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) v2Edge = { x: scr.x, y: scr.y };
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
-    const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy') ?? null;
+    const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null;
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));

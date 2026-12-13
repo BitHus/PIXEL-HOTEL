@@ -35,3 +35,9 @@ export const FISH_KITCHEN_DISHES: readonly string[] = [
   'mudfin_fritters', 'minnow_skewers', 'goby_crisps', 'smoked_dace', 'loach_leek_pot',
   'catfish_chowder', 'glowgill_broth', 'frostfin_on_leeks', 'peppered_pike', 'sturgeon_roast',
 ];
+
+/** MI-8 FIELD AND CASK: 6 crops (crops.json; barley and cabbage sell at the Seed Barrow, the other four come from their own special
+ *  splice only), 4 drinks (drinks.json) and 6 dishes (food.json) from them. */
+export const MI8_CROPS: readonly string[] = ['barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
+export const MI8_DRINKS: readonly string[] = ['barley_bitter', 'harvest_porter', 'plum_wine', 'emberroot_toddy'];
+export const MI8_DISHES: readonly string[] = ['barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast'];

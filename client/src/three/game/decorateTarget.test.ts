@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { decorateLine, decoratePhase, decorateTarget, type DecoratePhase } from './decorateTarget.ts';
+import { panelMarkSelectors } from './guideFocus.ts';
 
 const wall = { kind: 'building', building: 'tavern', object: 'back_wall' } as const;
 
@@ -7,6 +8,21 @@ describe('decorateTarget (cold reader round 3: the wall step marked the register
   it('no wall piece in the bag: the Catalog button; one in the bag: the Bag', () => {
     expect(decorateTarget('decorate', wall, 'buy')).toEqual({ kind: 'hudButton', button: 'catalog' });
     expect(decorateTarget('decorate', wall, 'bag')).toEqual({ kind: 'hudButton', button: 'hotbar' });
+  });
+  it('T13C-2: away from the tavern a piece in the bag says go inside, marks no HUD button, and the Catalog Buy stops glowing', () => {
+    expect(decorateLine('bag', false)?.short).toBe('Go to the tavern');
+    expect(decorateLine('leave_build', false)?.line).toMatch(/tavern/);
+    expect(decorateTarget('decorate', wall, 'bag', false)).toBeNull();
+    expect(decorateTarget('decorate', wall, 'buy', false)).toEqual({ kind: 'hudButton', button: 'catalog' });
+    // In the tavern nothing changes.
+    expect(decorateLine('bag', true)?.short).toBe('Open your bag');
+    expect(decorateTarget('decorate', wall, 'bag', true)).toEqual({ kind: 'hudButton', button: 'hotbar' });
+    // The Catalog marks (Buy, a wall card, the tiles) only while no wall piece is in the bag: the glow asked for a second banner.
+    const buy = '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)';
+    expect(panelMarkSelectors('decorate', null, false)).toContain(buy);
+    expect(panelMarkSelectors('decorate', null, true)).not.toContain(buy);
+    expect(panelMarkSelectors('decorate', null, true).some((s) => s.includes('hub-'))).toBe(false);
+    expect(panelMarkSelectors('decorate', null, true, true)).toEqual([]);
   });
   it('other steps and no target keep what they had', () => {
     const barrel = { kind: 'building', building: 'tavern', object: 'brewing_barrel' } as const;

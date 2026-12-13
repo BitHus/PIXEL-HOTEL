@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CROP_TYPES as CROPS } from '@pixel-hotel/shared';
-import { CROP_MODEL_IDS, CROP_TRI_BUDGET, cropModel, cropOfSeedModel, type CropStage } from './cropModels3d.ts';
+import { CROP_MODEL_IDS, CROP_TRI_BUDGET, cropModel, cropOfSeedModel, GLOWING, type CropStage } from './cropModels3d.ts';
 
 const STAGES: CropStage[] = ['sprout', 'small', 'full'];
 
@@ -30,7 +30,7 @@ describe('FV2 crop models', () => {
       const s = STAGES.map((st) => stats(cropModel(id, st)!));
       for (const [i, x] of s.entries()) {
         expect(x.tris, `${id} ${STAGES[i]}`).toBeLessThanOrEqual(CROP_TRI_BUDGET);
-        expect(x.calls, `${id} ${STAGES[i]}`).toBeLessThanOrEqual(id === 'glowcap' && i === 2 ? 2 : 1);
+        expect(x.calls, `${id} ${STAGES[i]}`).toBeLessThanOrEqual(GLOWING[`${id}:${STAGES[i]}`] ? 2 : 1);
         expect(x.reach, `${id} ${STAGES[i]}`).toBeLessThan(0.4);
       }
       expect(s[0]!.reach, `${id} sprout smaller than growing`).toBeLessThan(s[1]!.reach);

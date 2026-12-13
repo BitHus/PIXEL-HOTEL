@@ -35,10 +35,15 @@ function spots(room: Room, items: readonly FurnitureItem[], typeId: string): { x
   return out;
 }
 
-/** Vertices the room draws (merged batches and loose meshes; shadow-only proxies do not count). */
+/** Vertices the room's ITEMS draw (merged batches and loose meshes; shadow-only proxies do not count). The building is left out: it may be
+ *  rebuilt round a wall item (T13C-1, the kitchen hearth gives way), which changes its own vertex count. */
 function drawnVerts(view: RoomView3d): number {
   let n = 0;
+  const world = view.world.group;
   view.group.traverse((o) => {
+    let p: THREE.Object3D | null = o;
+    while (p && p !== world) p = p.parent;
+    if (p === world) return;
     if (o instanceof THREE.Mesh && !o.userData.shadowProxy && o.visible) n += (o.geometry as THREE.BufferGeometry).attributes.position!.count;
   });
   return n;

@@ -111,8 +111,9 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
         text.classList.toggle('open', opened.has(r.claimId));
       });
     }
-    // LW2 LAND JOBS: where the job is, from the API ("north-east of your door"), under the text while it is open.
-    if (r.where && !r.claimed) main.append(el('div', 'quest-row-where', r.where));
+    // LW2 LAND JOBS: where the job is, from the API ("north-east of your door"), under the text while it is open. SO1-5: a READY job is
+    // done (the API's where-line already points at the NEXT find), so beside Claim it says nothing.
+    if (r.where && !r.claimed && !r.ready) main.append(el('div', 'quest-row-where', r.where));
     // AD7 #7: a finished goal of yesterday (or of an event that just ended) waits one more day.
     if (r.late) main.append(el('div', 'quest-row-where', r.kind === 'event' ? 'The event has ended: take it today.' : 'From yesterday: take it today.'));
     // A one-step quest needs no bar: its state says it all.

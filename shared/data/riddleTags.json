@@ -65,7 +65,17 @@
     "glowgill_broth": ["warm", "savoury"],
     "frostfin_on_leeks": ["cold", "savoury"],
     "peppered_pike": ["warm", "savoury"],
-    "sturgeon_roast": ["warm", "savoury"]
+    "sturgeon_roast": ["warm", "savoury"],
+    "barley_bitter": ["cold", "bitter"],
+    "harvest_porter": ["cold", "sweet", "dark"],
+    "plum_wine": ["cold", "sharp"],
+    "emberroot_toddy": ["warm", "sweet"],
+    "barley_broth": ["warm", "savoury"],
+    "parsnip_mash": ["warm", "sweet"],
+    "stuffed_cabbage": ["warm", "savoury"],
+    "squash_bake": ["warm", "sweet"],
+    "plum_dumplings": ["warm", "sweet"],
+    "emberroot_roast": ["warm", "savoury"]
   },
   "templates": {
     "root_pot": ["warm", "savoury"],
@@ -86,6 +96,12 @@
     "pumpkin": ["orchard", "orange"],
     "sunmelon": ["orchard", "honeyed"],
     "glowcap": ["woods", "glowing"],
-    "brown_cap": ["woods"]
+    "brown_cap": ["woods"],
+    "barley": ["ground"],
+    "cabbage": ["ground", "green"],
+    "parsnip": ["ground"],
+    "butter_squash": ["orchard", "orange"],
+    "hedge_plum": ["orchard"],
+    "emberroot": ["ground", "red", "hot"]
   }
 }

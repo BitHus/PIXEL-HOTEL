@@ -26,7 +26,12 @@ export interface CellarLayout {
   bays: CellarBay[];
   /** The stair lantern's along-wall spot on the north wall (beside the Inn door), or null without a door there. */
   lantern: number | null;
+  /** T13C-1: a cobweb in the north-west / north-east corner (false where a wall item hangs there). */
+  webs: [boolean, boolean];
 }
+
+/** How far a corner cobweb reaches along the north wall (units). */
+const WEB_REACH = 0.6;
 
 /** Rib (pilaster) width and the least inner width of a bay that holds anything. */
 export const RIB_W = 0.34;
@@ -43,9 +48,11 @@ function stretches(len: number, doors: readonly [number, number][]): { a: number
   let at = 0;
   let corner = true;
   for (const [d0, d1] of [...doors].sort((p, q) => p[0] - q[0])) {
-    if (d0 > at) out.push({ a: at, b: d0, aCorner: corner, bCorner: false });
-    at = d1;
-    corner = false;
+    if (d0 > at) {
+      out.push({ a: at, b: d0, aCorner: corner, bCorner: false });
+      corner = false;
+    } else if (d0 <= 0) corner = false;
+    at = Math.max(at, d1);
   }
   if (len > at) out.push({ a: at, b: len, aCorner: corner, bCorner: true });
   return out;
@@ -57,18 +64,29 @@ function stretches(len: number, doors: readonly [number, number][]): { a: number
  * `level` great casks (north bays farthest from the stair first, the third on the west wall), one bottle rack on a north bay (with a niche
  * under it), then niches on the west and east bays until 3 (level 1) or 4 (levels 2-3); the rest are plain.
  */
-export function cellarLayout(w: number, h: number, level: number, northDoors: readonly [number, number][], southDoors: readonly [number, number][]): CellarLayout {
+export function cellarLayout(
+  w: number,
+  h: number,
+  level: number,
+  northDoors: readonly [number, number][],
+  southDoors: readonly [number, number][],
+  items: Partial<Record<CellarWall, readonly [number, number][]>> = {},
+): CellarLayout {
   const ribs: CellarLayout['ribs'] = [];
   const bays: CellarBay[] = [];
-  const walls: [CellarWall, number, readonly [number, number][]][] = [['north', w, northDoors], ['west', h, []], ['east', h, []], ['south', w, southDoors]];
+  // T13C-1: the player's wall items are gaps like doors: no rib, arch, cask, niche or rack is built across one (the shell gives way).
+  const gaps = (wall: CellarWall, doors: readonly [number, number][]): [number, number][] => [...doors, ...(items[wall] ?? [])];
+  const walls: [CellarWall, number, readonly [number, number][]][] = [['north', w, gaps('north', northDoors)], ['west', h, gaps('west', [])], ['east', h, gaps('east', [])], ['south', w, gaps('south', southDoors)]];
   for (const [wall, len, doors] of walls) {
     for (const s of stretches(len, doors)) {
       const a = s.a + (s.aCorner ? RIB_W / 2 : 0.25);
       const b = s.b - (s.bCorner ? RIB_W / 2 : 0.25);
       if (b - a < BAY_MIN + RIB_W) {
         // Too short for a bay: one rib at the corner end only (a stub of wall beside a door).
-        if (s.aCorner) ribs.push({ wall, at: a });
-        else if (s.bCorner) ribs.push({ wall, at: b });
+        // (T13C-1: only when the rib's impost fits before the gap, so it never cuts into a wall item or a door.)
+        const half = (RIB_W + 0.1) / 2;
+        if (s.aCorner && a + half <= s.b + 1e-9) ribs.push({ wall, at: a });
+        else if (s.bCorner && b - half >= s.a - 1e-9) ribs.push({ wall, at: b });
         continue;
       }
       const n = Math.max(1, Math.round((b - a) / BAY_AIM));
@@ -110,7 +128,9 @@ export function cellarLayout(w: number, h: number, level: number, northDoors: re
   }
   // The lantern hangs on the rib just east of the stair door.
   const lantern = door ? (ribs.filter((r) => r.wall === 'north' && r.at > door[1]).sort((p, q) => p.at - q.at)[0]?.at ?? null) : null;
-  return { ribs, bays, lantern };
+  // The cobwebs in the two north corners (static, high): none where a wall item hangs in that corner.
+  const cornerFree = (c0: number, c1: number): boolean => !(items.north ?? []).some(([a, b]) => a < c1 && b > c0);
+  return { ribs, bays, lantern, webs: [cornerFree(0, WEB_REACH), cornerFree(w - WEB_REACH, w)] };
 }
 
 export interface CellarShellParts {
@@ -184,8 +204,8 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     lump(moss, 0.18, 0.08, 0.04, 'forest', x + s * 0.2, 0.22, 0.04);
     lump(moss, 0.12, 0.06, 0.035, 'pine', x - s * 0.15, 0.3, 0.035);
   }
-  web(frames.north, 0.02, 1);
-  web(frames.north, w - 0.02, -1);
+  if (lay.webs[0]) web(frames.north, 0.02, 1);
+  if (lay.webs[1]) web(frames.north, w - 0.02, -1);
   const eastRib = lay.ribs.filter((r) => r.wall === 'east').sort((a, b) => a.at - b.at)[1];
   if (eastRib) {
     const c = yields.chunk(frames.east, 'east');

@@ -192,6 +192,28 @@ export class YieldBatch {
 }
 
 
+/** How close to a wall line an item's near face must be to count as hanging on it (units). */
+export const WALL_REACH = 0.5;
+
+/**
+ * T13C-1 (tester 13 Dec C): the along-wall spans of the player's wall items on one wall (world boxes, units). `wall` = which way the wall
+ * faces out (north: the line z = `line`, spans in x; west: x = `line`, spans in z; ...), clipped to [from, to]. A box whose near face is
+ * within WALL_REACH of the line counts, so a side-wall item close to the corner counts too (better too careful than a sign in the fire).
+ */
+export function wallSpans(items: readonly YieldBox[], wall: 'north' | 'south' | 'west' | 'east', line: number, from: number, to: number): [number, number][] {
+  const out: [number, number][] = [];
+  for (const b of items) {
+    const near = wall === 'north' ? b.minZ - line : wall === 'south' ? line - b.maxZ : wall === 'west' ? b.minX - line : line - b.maxX;
+    const far = wall === 'north' ? line - b.maxZ : wall === 'south' ? b.minZ - line : wall === 'west' ? line - b.maxX : b.minX - line;
+    if (near > WALL_REACH || far > WALL_REACH) continue;
+    const along = wall === 'north' || wall === 'south' ? [b.minX, b.maxX] : [b.minZ, b.maxZ];
+    const s0 = Math.max(from, along[0]!);
+    const s1 = Math.min(to, along[1]!);
+    if (s1 > s0) out.push([s0, s1]);
+  }
+  return out;
+}
+
 /** True when two boxes overlap by more than `slack` on every axis. */
 export function overlaps(a: YieldBox, b: YieldBox, slack = 0): boolean {
   return a.minX < b.maxX - slack && b.minX < a.maxX - slack && a.minY < b.maxY - slack && b.minY < a.maxY - slack && a.minZ < b.maxZ - slack && b.minZ < a.maxZ - slack;

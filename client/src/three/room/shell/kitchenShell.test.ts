@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createRoom, roomAnnex } from '@pixel-hotel/shared';
 import { innDoorCells } from '../doorCells.ts';
-import { buildKitchenShell, kitchenLayout, RAIL_MIN, type AnnexUnits } from './kitchenShell.ts';
+import { buildKitchenShell, HEARTH_SPILL, kitchenLayout, RAIL_MIN, type AnnexUnits } from './kitchenShell.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
 import { shellOnFrom } from './shellFlags.ts';
 
@@ -120,6 +120,24 @@ describe('TAVERN LOOK kitchen shell', () => {
     expect(westHidden).toBeLessThan(boxes.length); // the north wall's pans stay
     k.yields.setLowered('west', false);
     expect(k.yields.hiddenCount).toBe(0);
+  });
+
+  it('T13C-1: the hearth (mantel included) never stands over a wall item on its wall; no items = the old layout', () => {
+    for (const shape of SHAPES)
+      for (const level of [1, 2, 3] as const) {
+        const { a, doors } = annexOf(shape, level);
+        expect(kitchenLayout(a, doors, []), `${shape} ${level}`).toEqual(kitchenLayout(a, doors));
+        for (let x = a.x0; x < a.x1; x += 0.25)
+          for (const w of [0.75, 1, 1.25, 2]) {
+            const span: [number, number] = [x, x + w];
+            const lay = kitchenLayout(a, doors, [span]);
+            if (!lay.hearth.length) continue;
+            const h0 = lay.hearth[0]! - HEARTH_SPILL;
+            const h1 = lay.hearth[2]! + 1 + HEARTH_SPILL;
+            expect(span[1] <= h0 + 1e-9 || span[0] >= h1 - 1e-9, `${shape} ${level} item ${span} hearth ${lay.hearth}`).toBe(true);
+            for (const c of lay.hearth) expect(doors).not.toContain(c);
+          }
+      }
   });
 
   it('?shell=0 turns the shell off', () => {

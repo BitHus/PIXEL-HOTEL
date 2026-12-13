@@ -116,7 +116,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     put: (dish) =>
       void api.addToStash(dish as FoodId).then(async (n) => {
         if (n > 0) guideEvent('dish_stocked');
-        toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the food stash. Guests can order it now.` : 'The food stash has no room for that.');
+        toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the serving hatch. Guests can order it now.` : 'The serving hatch has no room for that.');
         await after();
       }),
     take: (pieceUid, slot) =>

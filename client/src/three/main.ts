@@ -121,6 +121,7 @@ async function start(): Promise<void> {
     view.world.night?.(stage.night);
   };
   stage.onNight(lightRoom);
+  view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
   const self = avatars[0]!;
   const me = new OwnAvatar3d(stage.scene, self.look, { x: self.x, y: self.y });
   me.ground = (p) => groundY(view.room, p); // ST3 / STYLE 7: up block stacks and stair ramps

@@ -184,6 +184,13 @@
   display: none;
 }
 
+/* NB3: while a side panel is open (Book, Catalog ... in build mode) the Pieces and Snap to grid chips (z 8, panels z 1) drew over its
+   header and cards: they step aside and come back as it closes (the same test as the corner stack in hud3d.css). */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pieces-btn,
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .snapgrid-btn {
+  visibility: hidden;
+}
+
 #ui .snapgrid-btn.on {
   background: var(--ui-accent, #feae34);
   color: var(--ui-line, #181425);

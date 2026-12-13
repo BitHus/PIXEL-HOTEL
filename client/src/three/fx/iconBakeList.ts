@@ -133,11 +133,13 @@ export const CLOTHES_ICONS: readonly string[] = CLOTHING.filter((c) => c.slot !=
 export const DISH_ICONS: readonly string[] = FOOD_TYPES.map((f) => f.id);
 /** FV4 CROP ICONS: the bag / Book picture of a crop = its harvested 3D model (the farm's ripe model as an item, the ground drop) baked
  *  on the furniture rig. turnip and potato keep their R12 MATERIAL_CHARMS. 32 px, sprites/icons/<id>.png. */
-export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap'];
+export const CROP_ICONS: readonly string[] = ['carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
+  'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
 /** FV4 SEED SACKS: every crop seed = a burlap sack in the seed's colours with the harvested crop leaning on it (13, crops.json seed ids). */
 export const SEED_SACKS: readonly string[] = [
   'turnip_seed', 'potato_seed', 'carrot_seed', 'beet_seed', 'onion_seed', 'leek_seed', 'pepper_seed', 'berry_seed', 'pumpkin_seed',
   'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
+  'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed',
 ];
 /** ICON AUDIT 4 DEC SEED POD CHARMS R1 (fx/seedPodCharms3d.ts): every seed item that is not an FV4 crop seed sack (block, splice, saplings). */
 export const SEED_POD_ICONS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'seed' && !SEED_SACKS.includes(m.id)).map((m) => m.id);
@@ -302,6 +304,11 @@ export const DRINK_CHARMS: Readonly<Record<string, readonly [string, string, Ram
   sweetmead: ['goblet', 'none', { d: C.orange, m: C.amber, l: C.butter }],
   nettle_wine: ['goblet', 'leaf', { d: C.forest, m: C.green, l: C.lime }],
   glowcap_tonic: ['flask', 'none', { d: C.walnut, m: C.cyan, l: C.white }],
+  // MI-8 FIELD AND CASK
+  barley_bitter: ['glass', 'grain', { d: C.clay, m: C.amber, l: C.butter, a: C.white }],
+  harvest_porter: ['glass', 'squash', { d: C.ink, m: C.walnut, l: C.oak, a: C.cream }],
+  plum_wine: ['goblet', 'plum', { d: C.plum, m: C.wine, l: C.rose }],
+  emberroot_toddy: ['pint', 'ember_root', { d: C.wine, m: C.red, l: C.orange, a: C.butter }],
 };
 /** Every drink has the plain icon and the three cask tiers (<id>_aged | _vintage | _reserve). */
 export const DRINK_ICON_TIERS = ['fresh', 'aged', 'vintage', 'reserve'] as const;

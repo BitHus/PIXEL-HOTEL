@@ -7,10 +7,10 @@ import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from '
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
-import { buildCellarShell, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
-import { buildKitchenShell, HEARTH_LINTEL_Y, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
+import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
+import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
-import { type PoolDisc, poolGeometry, poolMaterial, type YieldBox } from './room/shell/shellKit.ts';
+import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
 
@@ -43,6 +43,8 @@ export interface World {
   shellYield?(items: readonly YieldBox[]): void;
   /** Optional (TAVERN LOOK 13 DEC slice 2, plan L1 / T2): the warm light pools of the placed tables and stations (room/shell/lightPoolPlan.ts). */
   shellPools?(spots: readonly PoolSpot[]): void;
+  /** Optional (T13C-1): the shell plan this world was built with (shellPlanKey); the room view rebuilds when the wall items change it. */
+  shellKey?: string;
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -317,9 +319,54 @@ export function poolDisc(r: number, segments: number): THREE.BufferGeometry {
   return g;
 }
 
-export function buildWorld(room: Room): World {
+/** The free room shell's layouts (kitchen north wall, cellar vault), which give way to the player's wall items (T13C-1). */
+export interface ShellPlan {
+  kitchen: KitchenLayout | null;
+  cellar: CellarLayout | null;
+}
+
+/**
+ * T13C-1 (tester 13 Dec C): the shell layouts for this room and its placed wall items (world boxes). The kitchen hearth and the cellar's
+ * ribs, arches and bays are fixed architecture (they cannot fold like the shelves): they are laid out round the player's wall items, and
+ * the room view rebuilds the world when a placed wall item changes this plan (shellPlanKey). The player's items never move.
+ */
+export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): ShellPlan {
+  const none: ShellPlan = { kitchen: null, cellar: null };
+  if (BY_SHAPE.has(room.shape) || OUTDOOR.has(room.kind) || !shellOn()) return none;
+  const doorCells = [...innDoorCells(room)].map((k) => k.split(',').map(Number) as [number, number]);
+  if (room.kind === 'shop') {
+    const ax = roomAnnex(room);
+    if (!ax) return none;
+    const a = { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U };
+    const doorCols = doorCells.filter(([, r]) => r === a.z0).map(([c]) => c);
+    return { kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null };
+  }
+  if (room.kind === 'cellar') {
+    const cols = Math.ceil(room.w / U);
+    const rows = Math.ceil(room.h / U);
+    const doorCx = doorX(room) / U;
+    const northDoors = doorCells.filter(([, r]) => r === 0).map(([c]) => c).sort((p, q) => p - q);
+    const spans: [number, number][] = northDoors.length ? [[northDoors[0]!, northDoors[northDoors.length - 1]! + 1]] : [];
+    const items = {
+      north: wallSpans(wallItems, 'north', 0, 0, cols),
+      south: wallSpans(wallItems, 'south', rows, 0, cols),
+      west: wallSpans(wallItems, 'west', 0, 0, rows),
+      east: wallSpans(wallItems, 'east', cols, 0, rows),
+    };
+    return { kitchen: null, cellar: cellarLayout(cols, rows, room.level, spans, [[doorCx - 1, doorCx + 1]], items) };
+  }
+  return none;
+}
+
+/** A short key of a shell plan: the world is rebuilt only when it changes. */
+export function shellPlanKey(plan: ShellPlan): string {
+  return JSON.stringify(plan);
+}
+
+export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): World {
   const outdoor = BY_SHAPE.get(room.shape) ?? OUTDOOR.get(room.kind);
   if (outdoor) return outdoor(room);
+  const plan = shellPlan(room, wallItems);
   const group = new THREE.Group();
   // Static parts are merged into one mesh per material at the end (mergeStatic): a few dozen draw calls instead of a thousand.
   const stat = new THREE.Group();
@@ -341,7 +388,7 @@ export function buildWorld(room: Room): World {
   const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
   const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
   const doorCells = innDoorCells(room);
-  const layout = annex ? kitchenLayout(annex, [...doorCells].map((k) => k.split(',').map(Number)).filter(([, r]) => r === annex.z0).map(([c]) => c!)) : null;
+  const layout = annex ? plan.kitchen : null;
   const hearthCols = layout?.hearth ?? [];
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
   const cellarShellOn = cellar && shell;
@@ -475,11 +522,8 @@ export function buildWorld(room: Room): World {
     group.add(fires);
   }
   let vault: CellarShell | null = null;
-  if (cellarShellOn) {
-    const northDoors = [...doorCells].map((k) => k.split(',').map(Number)).filter(([, r]) => r === 0).map(([c]) => c!).sort((a, b) => a - b);
-    const spans: [number, number][] = northDoors.length ? [[northDoors[0]!, northDoors[northDoors.length - 1]! + 1]] : [];
-    const lay = cellarLayout(cols, rows, room.level, spans, [[doorCx - 1, doorCx + 1]]);
-    vault = buildCellarShell(cols, rows, lay, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group });
+  if (cellarShellOn && plan.cellar) {
+    vault = buildCellarShell(cols, rows, plan.cellar,{ north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group });
   }
   // TAVERN LOOK 13 DEC SLICE 2 (plan L1, L5, T2): warm light POOLS on the floor, one additive mesh: the hearth, the door, the kitchen
   // fire (fixed) and every table and station (shellPools, from the room view on each item change). Dimmer by day.
@@ -635,6 +679,7 @@ export function buildWorld(room: Room): World {
     group,
     floor,
     windowGlass: glass,
+    shellKey: shellPlanKey(plan),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {

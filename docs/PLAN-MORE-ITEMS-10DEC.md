@@ -225,6 +225,7 @@ Why: the lake has 10 pieces and flotsam (old boot, driftwood, shell, glass bottl
 Extra: room theme "Fisher's Rest" (a rack, a rope seat, a float lamp, a boat shelf or hammock, a mounted catch), badge "Old Salt".
 
 ### MI-8 FIELD AND CASK (6 crops, 4 drinks, 6 dishes, M)
+BUILT 13 Dec (NOTES MI-8). Deviations: the four 'drops only' crops come from ONE special splice each (a NEW seed on one side, so no old pair moves; the frozen general pools never hand them out), like beet and leek come from splicing: no crop seed drops from any chest today, so loot.json is untouched (OWNER OPEN: chest / wild-find rows later). Barley bitter brews 15 min x 6 mugs (plan 10 x 7: the level-8 guest share gate went to 50.2-50.9% > 50%). Not added to the free-slot families (root / fruit) of slotRecipes.json: that would add 4+ slot dishes (OWNER OPEN).
 Why: 13 crops and 11 drinks is a short menu for a tavern game; new crops feed splicing, dyes later, cravings and the cellar.
 
 | Crop | Rank | Grows | Value | Seed |

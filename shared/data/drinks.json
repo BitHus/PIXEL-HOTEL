@@ -9,5 +9,9 @@
   {"id": "frost_cider", "name": "Frost cider", "inputs": {"berry": 2, "carrot": 1}, "minutes": 35, "mugs": 5, "baseValue": 20, "tip": 0.1, "color": 17, "rank": "rare", "icon": {"shape": "mug", "colors": ["sky", "white"]}},
   {"id": "ember_stout", "name": "Ember stout", "inputs": {"pepper": 1, "pumpkin": 1, "potato": 1}, "minutes": 50, "mugs": 6, "baseValue": 26, "tip": 0.2, "color": 8, "rank": "ultra_rare", "icon": {"shape": "mug", "colors": ["night", "orange"]}},
   {"id": "moonmilk_porter", "name": "Moonmilk porter", "inputs": {"sunmelon": 1, "honey_root": 1}, "minutes": 60, "mugs": 4, "baseValue": 32, "tip": 0.25, "color": 19, "rank": "ultra_rare", "icon": {"shape": "mug", "colors": ["plum", "white"]}},
-  {"id": "pinewarm_cider", "name": "Pinewarm cider", "event": "midwinter", "inputs": {"carrot": 2, "pine_bough": 1}, "minutes": 10, "mugs": 5, "baseValue": 13, "tip": 0, "color": 9, "rank": "common", "icon": {"shape": "mug", "colors": ["orange", "forest"]}}
+  {"id": "pinewarm_cider", "name": "Pinewarm cider", "event": "midwinter", "inputs": {"carrot": 2, "pine_bough": 1}, "minutes": 10, "mugs": 5, "baseValue": 13, "tip": 0, "color": 9, "rank": "common", "icon": {"shape": "mug", "colors": ["orange", "forest"]}},
+  {"id": "barley_bitter", "name": "Barley bitter", "inputs": {"barley": 2, "turnip": 1}, "minutes": 15, "mugs": 6, "baseValue": 10, "tip": 0, "color": 10, "rank": "common", "icon": {"shape": "mug", "colors": ["gold", "cream"]}},
+  {"id": "harvest_porter", "name": "Harvest porter", "inputs": {"butter_squash": 1, "barley": 2}, "minutes": 40, "mugs": 7, "baseValue": 16, "tip": 0, "color": 5, "rank": "rare", "icon": {"shape": "mug", "colors": ["walnut", "orange"]}},
+  {"id": "plum_wine", "name": "Plum wine", "inputs": {"hedge_plum": 2, "beet": 1}, "minutes": 35, "mugs": 5, "baseValue": 20, "tip": 0.1, "color": 27, "rank": "rare", "icon": {"shape": "mug", "colors": ["plum", "rose"]}},
+  {"id": "emberroot_toddy", "name": "Emberroot toddy", "inputs": {"emberroot": 1, "barley": 1}, "minutes": 55, "mugs": 4, "baseValue": 30, "tip": 0.2, "color": 8, "rank": "ultra_rare", "icon": {"shape": "mug", "colors": ["red", "butter"]}}
 ]

@@ -6,7 +6,7 @@ import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, s
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { YAW } from '../core/facing.ts';
-import { buildWorld, type World } from '../world.ts';
+import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
@@ -179,11 +179,23 @@ export class RoomView3d {
 
   /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
   private shellYield(): void {
-    if (!this.world.shellYield) return;
+    if (!this.world.shellYield && this.world.shellKey === undefined) return;
     this.group.updateMatrixWorld(true);
     const boxes = [...this.models.values()].filter((m) => m.wall).map((m) => new THREE.Box3().setFromObject(m.model, true));
-    this.world.shellYield(boxes.filter((b) => !b.isEmpty()).map((b) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z })));
+    const items = boxes.filter((b) => !b.isEmpty()).map((b) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z }));
+    // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
+    if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {
+      this.group.remove(this.world.group);
+      disposeGeometry(this.world.group);
+      this.world = buildWorld(this.room, items);
+      this.group.add(this.world.group);
+      this.onWorldRebuilt?.();
+    }
+    this.world.shellYield?.(items);
   }
+
+  /** T13C-1: called after the building was rebuilt for the wall items (the owner re-applies night and day to the new world). */
+  onWorldRebuilt: (() => void) | null = null;
 
   /** A model leaves the room for good: its flames leave the shared flicker list (kit.flames), its glow material copies are freed. */
   private dropModel(model: THREE.Group): void {

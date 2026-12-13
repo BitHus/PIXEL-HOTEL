@@ -12,7 +12,9 @@ import { hex } from '../kit.ts';
 import { bean, heightShade, SoftPart, type Paint } from '../models/softBake.ts';
 
 export type CropStage = 'sprout' | 'small' | 'full';
-export const CROP_MODEL_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap'] as const;
+export const CROP_MODEL_IDS = ['turnip', 'potato', 'carrot', 'beet', 'onion', 'leek', 'pepper', 'berry', 'pumpkin', 'sunmelon', 'honey_root', 'brown_cap', 'glowcap',
+  // MI-8 FIELD AND CASK
+  'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'] as const;
 export type CropModelId = (typeof CROP_MODEL_IDS)[number];
 export const isCropModelId = (id: string): id is CropModelId => (CROP_MODEL_IDS as readonly string[]).includes(id);
 /** Triangle budget per crop and stage (FV2). */
@@ -27,10 +29,13 @@ let cropMat: THREE.MeshStandardMaterial | null = null;
 /** ONE shared matte vertex-colour material for every crop and stage. DOUBLE SIDED (R2): leaves and fronds are single thin blades
  *  (10-14 tris for a curled, folded leaf instead of a puffy 8-tri lozenge). */
 const MAT = (): THREE.MeshStandardMaterial => (cropMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, side: THREE.DoubleSide }));
-let glowMat: THREE.MeshStandardMaterial | null = null;
-/** The glowcap's cap material: vertex colours plus a soft cyan glow (the one second draw call of a crop). */
-function capGlow(): THREE.MeshStandardMaterial {
-  return (glowMat ??= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: new THREE.Color(hex('cyan')), emissiveIntensity: 0.45 }));
+const glowMats = new Map<string, THREE.MeshStandardMaterial>();
+/** A ripe crop's glowing part: vertex colours plus a soft glow (the one second draw call of a crop): the glowcap's caps cyan,
+ *  MI-8 the emberroot's ember cracks orange (rare looks rare). */
+function cropGlow(tint: PaletteName, k: number): THREE.MeshStandardMaterial {
+  let m = glowMats.get(tint);
+  if (!m) glowMats.set(tint, (m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, emissive: new THREE.Color(hex(tint)), emissiveIntensity: k })));
+  return m;
 }
 
 // ---------- paint ----------
@@ -314,6 +319,87 @@ function honeyKnuckles(p: SoftPart): void {
 }
 const BROWN_CAP: Paint = (c, n) => (n.y > 0.55 ? (speckle(c, 0.25) ? 'cream' : 'oak') : 'walnut');
 
+// ---------- MI-8 FIELD AND CASK: barley, cabbage, parsnip, butter squash, hedge plum, emberroot ----------
+const EAR: Paint = tone('butter', 'gold', 'clay', 0.3);
+/** One barley stalk from the crown: a thin straw, the ear NODDING at its tip (an 8-tri spindle, gold). */
+function barleyStalk(p: SoftPart, yaw: number, lean: number, h: number, ear: number): void {
+  const tip = [Math.cos(yaw) * Math.sin(lean) * h, Math.cos(lean) * h, Math.sin(yaw) * Math.sin(lean) * h];
+  p.add(stick([0, 0.02, 0], tip, 0.011, 0.008, 3), tone('sand', 'tan', 'tan'));
+  // the ear's base sits ON the straw's tip, leaning a little further out than the straw (nodding)
+  const n = lean + 0.35;
+  p.add(star(ear * 0.34, ear, { x: tip[0]! + Math.cos(yaw) * Math.sin(n) * ear * 0.9, y: tip[1]! + Math.cos(n) * ear * 0.9, z: tip[2]! + Math.sin(yaw) * Math.sin(n) * ear * 0.9, roll: -Math.cos(yaw) * n, tilt: Math.sin(yaw) * n }), EAR);
+}
+function barleyBlades(p: SoftPart, n: number, h: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = around(i, n, 0.3);
+    const hh = h * (1 - (i % 3) * 0.15);
+    p.add(place(new THREE.ConeGeometry(0.018, hh, 4), { x: Math.cos(a) * 0.03, y: hh / 2, z: Math.sin(a) * 0.03, roll: -Math.cos(a) * 0.35, tilt: Math.sin(a) * 0.35 }), tone('lime', 'green', 'green'));
+  }
+}
+/** The cabbage head: pale lime top, the sides striped lime / green like folded leaves, dark under. */
+const CABBAGE: Paint = (c, n) => {
+  if (n.y > 0.72) return 'lime';
+  if (n.y < -0.35) return 'forest';
+  const seg = Math.floor(((Math.atan2(c.z, c.x) + Math.PI) / (Math.PI * 2)) * 7);
+  return seg % 2 === 0 ? 'lime' : 'green';
+};
+const L_CABBAGE: LeafTones = { light: ['green', 'lime'], dark: ['forest', 'green'], at: 0.2 };
+function cabbageWrap(p: SoftPart, n: number, w: number, len: number, tilt: number, y: number, off: number): void {
+  for (let i = 0; i < n; i++) addLeaf(p, w, len, { y, tilt, yaw: around(i, n, off) }, L_CABBAGE, { mid: 0.6, curl: 0.5, fold: 0.15 });
+}
+/** The parsnip root: cream with sand rings, a tan crown top (a pale cousin of the carrot). */
+function parsnipRoot(p: SoftPart, r: number, h: number, top: number): void {
+  const pts = [[0.004, -h], [r * 0.3, -h * 0.72], [r * 0.7, -h * 0.38], [r, -0.03], [r * 0.85, 0], [r * 0.3, 0.014]].map(([a, b]) => new THREE.Vector2(a, b! + top));
+  p.add(new THREE.LatheGeometry(pts, 7), (c, n) => (n.y > 0.6 ? 'tan' : Math.floor((top - c.y) / (h / 6)) % 2 ? 'sand' : 'cream'));
+}
+/** Parsnip leaves: `n` stalks with a broad, flat, lobed leaf each (celery-like, not the carrot's lace). */
+function parsnipTop(p: SoftPart, n: number, len: number, y: number, s: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = around(i, n, 0.7);
+    const top = [Math.cos(a) * 0.07 * s, y + len * (0.8 + (i % 2) * 0.15), Math.sin(a) * 0.07 * s];
+    p.add(stick([0, y, 0], top, 0.012, 0.009, 3), 'green');
+    addLeaf(p, 0.085 * s, 0.13 * s, { x: top[0], y: top[1], z: top[2], tilt: 0.75, yaw: a + Math.PI / 2 }, L_FRESH, { mid: 0.4, curl: 0.5, fold: 0.3 });
+  }
+}
+/** The butter squash: a bulb and a long neck (lathe, along y), laid on its side; tan with a butter top and a clay belly. */
+const SQUASH: Paint = (_c, n) => (n.y > 0.55 ? 'butter' : n.y < -0.4 ? 'clay' : 'tan');
+function butterSquash(p: SoftPart, x: number, y: number, z: number, s: number, yaw: number): void {
+  const pts = [[0.004, 0], [0.085, 0.02], [0.12, 0.08], [0.11, 0.145], [0.068, 0.195], [0.058, 0.28], [0.048, 0.33], [0.012, 0.35]].map(([a, b]) => new THREE.Vector2(a! * s, b! * s));
+  const g = new THREE.LatheGeometry(pts, 7);
+  g.translate(0, -0.175 * s, 0);
+  p.add(place(g, { x, y, z, roll: Math.PI / 2 - 0.12, yaw }), SQUASH);
+  // the stalk on the neck end
+  const end = new THREE.Vector3(-0.175 * s, 0.01, 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), yaw);
+  p.add(stick([x + end.x, y + end.y, z + end.z], [x + end.x * 1.25, y + 0.05 * s, z + end.z * 1.25], 0.016, 0.012, 4), tone('oak', 'walnut', 'walnut'));
+}
+const PLUM: Paint = (_c, n) => (n.y > 0.65 ? 'orchid' : n.y < -0.3 ? 'dusk' : 'plum');
+/** A hedge plum tree's crown: two leafy mounds on a little walnut trunk. */
+function plumTree(p: SoftPart, s: number): void {
+  p.add(stick([0, 0, 0], [0, 0.2 * s, 0], 0.024 * s, 0.018 * s, 4), tone('oak', 'walnut', 'walnut'));
+  p.add(stick([0, 0.16 * s, 0], [0.09 * s, 0.25 * s, 0.03 * s], 0.014, 0.011, 3), 'walnut');
+  p.add(stick([0, 0.18 * s, 0], [-0.08 * s, 0.27 * s, -0.04 * s], 0.014, 0.011, 3), 'walnut');
+  p.add(blob(0.17 * s, 0.11 * s, 0.17 * s, 7, 4, { y: 0.3 * s }), tone('lime', 'green', 'forest', 0.3));
+  p.add(blob(0.1 * s, 0.07 * s, 0.1 * s, 6, 3, { x: 0.05 * s, y: 0.38 * s, z: -0.03 * s }), tone('lime', 'lime', 'green', 0.3));
+}
+/** Emberroot: dark leaves with red tips, a knobbly crimson root and EMBER cracks that glow (the ripe plant's second mesh). */
+const L_EMBER: LeafTones = { light: ['forest', 'red'], dark: ['pine', 'crimson'], at: 0.45 };
+const EMBER_ROOT: Paint = (_c, n) => (n.y > 0.5 ? 'red' : n.y < -0.3 ? 'plum' : 'crimson');
+const EMBER_GLOW: Paint = (_c, n) => (n.y > 0.3 ? 'butter' : 'orange');
+function emberKnuckles(p: SoftPart, embers: SoftPart): void {
+  // a gnarled root of three knuckles in a chain and a tapering, curling tail (a root, not a fruit)
+  p.add(blob(0.075, 0.06, 0.06, 6, 3, { x: -0.1, y: 0.045, z: 0.02, yaw: 0.4 }), EMBER_ROOT);
+  p.add(blob(0.085, 0.07, 0.07, 6, 4, { x: 0, y: 0.06, z: 0 }), EMBER_ROOT);
+  p.add(blob(0.065, 0.05, 0.055, 6, 3, { x: 0.095, y: 0.04, z: -0.01, yaw: -0.5 }), EMBER_ROOT);
+  p.add(place(new THREE.ConeGeometry(0.035, 0.14, 5), { x: 0.19, y: 0.03, z: -0.02, roll: Math.PI / 2 + 0.35 }), tone('crimson', 'crimson', 'plum'));
+  // the ember cracks: bright spindles set into the knuckles' tops
+  for (const [x, y, z, r, k] of [[-0.1, 0.1, 0.02, 0.5, 1], [0, 0.125, 0, -0.4, 1.4], [0.095, 0.085, -0.01, 0.9, 1], [-0.05, 0.09, 0.055, 0.2, 0.8], [0.05, 0.1, -0.05, 1.3, 0.8]] as const) {
+    embers.add(star(0.04 * k, 0.024 * k, { x, y, z, yaw: r }), EMBER_GLOW);
+  }
+}
+function emberLeaves(p: SoftPart, n: number, len: number, y: number, tilt = 0.35): void {
+  for (let i = 0; i < n; i++) addLeaf(p, 0.06 * (len / 0.24), len, { y, tilt: tilt + (i % 2) * 0.25, yaw: around(i, n, 0.2) }, L_EMBER, { mid: 0.35, curl: -0.35, fold: 0.4 });
+}
+
 const ART: Record<CropModelId, CropArt> = {
   turnip: {
     sprout: (p) => sproutDicot(p),
@@ -536,6 +622,92 @@ const ART: Record<CropModelId, CropArt> = {
     full: (p, glow) => glowcaps(p, glow),
     produce: (p) => glowcaps(p, p),
   },
+  // MI-8 FIELD AND CASK
+  barley: {
+    sprout: (p) => sproutBlades(p),
+    small: (p) => barleyBlades(p, 6, 0.2),
+    full: (p) => {
+      barleyBlades(p, 3, 0.16);
+      for (let i = 0; i < 8; i++) barleyStalk(p, around(i, 8, 0.4), 0.1 + (i % 3) * 0.1, 0.32 - (i % 2) * 0.05, 0.085);
+    },
+    produce: (p) => {
+      // a little sheaf: straws bundled by an oak band, the ears fanned on top
+      for (let i = 0; i < 5; i++) barleyStalk(p, around(i, 5, 0.2), 0.08 + (i % 2) * 0.1, 0.3, 0.07);
+      p.add(new THREE.CylinderGeometry(0.035, 0.035, 0.03, 6, 1, true).translate(0, 0.1, 0), tone('oak', 'oak', 'walnut'));
+    },
+  },
+  cabbage: {
+    sprout: (p) => sproutDicot(p),
+    small: (p) => {
+      p.add(blob(0.05, 0.045, 0.05, 6, 3, { y: 0.04 }), CABBAGE);
+      cabbageWrap(p, 5, 0.075, 0.13, 1.0, 0.02, 0.2);
+    },
+    full: (p) => {
+      p.add(blob(0.13, 0.115, 0.13, 8, 5, { y: 0.11 }), CABBAGE);
+      cabbageWrap(p, 5, 0.12, 0.18, 1.2, 0.02, 0.5);
+      cabbageWrap(p, 2, 0.1, 0.13, 0.35, 0.05, 1.1);
+    },
+    produce: (p) => {
+      p.add(blob(0.13, 0.115, 0.13, 8, 5, { y: 0.12 }), CABBAGE);
+      cabbageWrap(p, 3, 0.1, 0.13, 0.6, 0.04, 0.3);
+    },
+  },
+  parsnip: {
+    sprout: (p) => sproutDicot(p),
+    small: (p) => parsnipTop(p, 3, 0.15, 0, 0.85),
+    full: (p) => {
+      parsnipRoot(p, 0.085, 0.15, 0.05);
+      parsnipTop(p, 4, 0.2, 0.06, 1);
+    },
+    produce: (p) => {
+      parsnipRoot(p, 0.09, 0.36, 0.36);
+      parsnipTop(p, 2, 0.1, 0.36, 0.7);
+    },
+  },
+  butter_squash: {
+    sprout: (p) => sproutDicot(p),
+    small: (p) => {
+      groundLeaves(p, 3, 0.19, 0.9);
+      p.add(stick([0, 0.01, 0], [-0.04, 0.08, 0.02], 0.016, 0.012, 4), 'green');
+      p.add(place(new THREE.ConeGeometry(0.05, 0.07, 5, 1, true).rotateX(Math.PI), { x: -0.05, y: 0.11, z: 0.025 }), tone('butter', 'butter', 'gold', 0.2));
+    },
+    full: (p) => {
+      butterSquash(p, 0.02, 0.1, 0, 1, 0.5);
+      addLeaf(p, 0.14, 0.24, { y: 0.015, tilt: 1.3, yaw: 2.6 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
+      addLeaf(p, 0.12, 0.2, { y: 0.015, tilt: 1.3, yaw: 4.4 }, L_DEEP, { curl: 0.3, fold: 0.2, seg: 2 });
+    },
+    produce: (p) => butterSquash(p, 0, 0.1, 0, 1, 0),
+  },
+  hedge_plum: {
+    sprout: (p) => sproutDicot(p, 'plum'),
+    small: (p) => {
+      p.add(stick([0, 0, 0], [0, 0.15, 0], 0.018, 0.014, 4), tone('oak', 'walnut', 'walnut'));
+      p.add(blob(0.12, 0.08, 0.12, 6, 3, { y: 0.19 }), tone('lime', 'green', 'forest', 0.3));
+      p.add(star(0.03, 0.018, { x: 0.07, y: 0.25, z: 0.03 }), tone('white', 'rose', 'rose'));
+    },
+    full: (p) => {
+      plumTree(p, 1);
+      // four plums hang OUT under the rim of the crown (readable from every side)
+      for (const [a, y] of [[0.4, 0.24], [2.0, 0.22], [3.5, 0.25], [5.1, 0.21]] as const) p.add(blob(0.042, 0.048, 0.042, 5, 3, { x: Math.cos(a) * 0.15, y, z: Math.sin(a) * 0.15 }), PLUM);
+    },
+    produce: (p) => {
+      for (const [x, z] of [[0, 0], [0.085, 0.03], [-0.03, 0.08]] as const) p.add(blob(0.05, 0.056, 0.05, 6, 4, { x, y: 0.056, z }), PLUM);
+      p.add(stick([0.02, 0.1, 0.03], [0.0, 0.16, 0.0], 0.008, 0.006, 3), 'walnut');
+      addLeaf(p, 0.05, 0.11, { x: 0, y: 0.15, z: 0, tilt: 1.0, yaw: 2.2 }, L_FRESH, { curl: 0.5 });
+    },
+  },
+  emberroot: {
+    sprout: (p) => sproutDicot(p, 'crimson'),
+    small: (p) => emberLeaves(p, 4, 0.18, 0, 0.85),
+    full: (p, glow) => {
+      emberKnuckles(p, glow);
+      emberLeaves(p, 5, 0.26, 0.1);
+    },
+    produce: (p) => {
+      emberKnuckles(p, p);
+      emberLeaves(p, 2, 0.12, 0.1);
+    },
+  },
 };
 
 function glowcaps(p: SoftPart, caps: SoftPart): void {
@@ -545,9 +717,10 @@ function glowcaps(p: SoftPart, caps: SoftPart): void {
   }
 }
 
-const GLOWING = new Set(['glowcap:full']);
+/** The ripe crops with a glowing second mesh, and its glow tint + strength. */
+export const GLOWING: Readonly<Record<string, readonly [PaletteName, number]>> = { 'glowcap:full': ['cyan', 0.45], 'emberroot:full': ['orange', 1.1] };
 
-/** The crop a seed grows, when it is one of the 13 modelled crops (splice seeds that grow a crop look like it too). */
+/** The crop a seed grows, when it is one of the 19 modelled crops (splice seeds that grow a crop look like it too). */
 export function cropOfSeedModel(seed: string): CropModelId | null {
   let id: string;
   try {
@@ -572,13 +745,13 @@ export function cropModel(id: string, stage: CropStage): THREE.Group | null {
   const p = new SoftPart();
   const glow = new SoftPart();
   /** Only the ripe glowcap's caps glow (the one crop with a second mesh). */
-  const glowing = GLOWING.has(`${id}:${stage}`);
+  const glowing = GLOWING[`${id}:${stage}`];
   if (stage === 'sprout') art.sprout(p);
   else art[stage](p, glow);
   const root = new THREE.Group();
   root.name = `crop:${id}:${stage}`;
   root.add(p.mesh(MAT(), SHADE));
-  if (glowing) root.add(glow.mesh(capGlow(), SHADE));
+  if (glowing) root.add(glow.mesh(cropGlow(glowing[0], glowing[1]), SHADE));
   if (stage === 'full') {
     const box = new THREE.Box3().setFromObject(root);
     const reach = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z);
@@ -608,6 +781,6 @@ export function cropProduce(id: string, icon = false): THREE.Mesh | null {
   return mesh;
 }
 /** Long produce LIES on its side (carrot, leek): a spinning drop then always shows its length (tilted half up, it went end-on). */
-const PRODUCE_ROLL: Partial<Record<CropModelId, number>> = { carrot: 1.3, leek: -1.25 };
+const PRODUCE_ROLL: Partial<Record<CropModelId, number>> = { carrot: 1.3, leek: -1.25, parsnip: 1.3, barley: -1.25 };
 /** FV4: in a still picture (icon, seed sack) they lean DIAGONAL, the classic carrot read. */
-const ICON_ROLL: Partial<Record<CropModelId, number>> = { carrot: 0.75, leek: -0.8 };
+const ICON_ROLL: Partial<Record<CropModelId, number>> = { carrot: 0.75, leek: -0.8, parsnip: 0.75, barley: -0.8 };

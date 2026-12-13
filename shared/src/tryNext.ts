@@ -34,7 +34,12 @@ export interface TryNextFacts {
   book: readonly BookFact[];
   /** gearFacts(player). */
   gear: readonly GearFact[];
+  /** T13C-3: the staged-discovery ids open now (getStaging().open); absent = everything open (a save that is not staged). */
+  open?: readonly string[];
 }
+
+/** T13C-3 (tester 13 Dec C): the staged thing a loop's Go opens; a loop whose thing the Menu still hides is not offered. */
+const LOOP_STAGE: Partial<Record<TryNextLoop, string>> = { commission: 'commissions', book: 'book', gear: 'workshop' };
 
 export interface BookFact {
   tab: BookTab;
@@ -158,6 +163,7 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
 /** The goals to show: at most `count`, best first, never two from the same loop. */
 export function tryNext(f: TryNextFacts, count = TRY_NEXT_COUNT): TryNextGoal[] {
   return candidates(f)
+    .filter((g) => f.open === undefined || LOOP_STAGE[g.loop] === undefined || f.open.includes(LOOP_STAGE[g.loop]!))
     .sort((a, b) => a.score - b.score || LOOP_ORDER.indexOf(a.loop) - LOOP_ORDER.indexOf(b.loop))
     .slice(0, count);
 }

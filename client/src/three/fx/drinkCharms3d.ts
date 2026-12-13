@@ -151,6 +151,25 @@ const MARKS: Record<string, (t: V3) => Part[]> = {
     { geo: rb(0.42, 0.035, 0.05, 0.015), c: C.forest, p: [x, y + 0.13, z], r: [0, 0.4, 0.35] },
     { geo: sp(0.1), c: C.butter, p: [x - 0.2, y + 0.1, z + 0.1] },
   ],
+  // MI-8 FIELD AND CASK: a barley ear, a butter squash, a plum, an emberroot with an ember on it
+  grain: ([x, y, z]) => [
+    { geo: sp(0.12), c: C.amber, p: [x, y + 0.12, z], s: [0.7, 1.9, 0.7], r: [0, 0, -0.35] },
+    { geo: sp(0.11), c: C.butter, p: [x + 0.2, y + 0.08, z - 0.05], s: [0.7, 1.7, 0.7], r: [0, 0, 0.45] },
+  ],
+  squash: ([x, y, z]) => [
+    { geo: sp(0.17), c: C.tan, p: [x, y + 0.02, z], s: [1.1, 0.9, 1.1] },
+    { geo: sp(0.1), c: C.tan, p: [x + 0.17, y + 0.12, z], s: [1.4, 0.9, 0.9], r: [0, 0, 0.5] },
+    { geo: sp(0.08), c: C.butter, p: [x - 0.06, y + 0.1, z + 0.08] },
+  ],
+  plum: ([x, y, z]) => [
+    { geo: sp(0.17), c: C.plum, p: [x, y + 0.03, z] }, { geo: sp(0.07), c: C.orchid, p: [x - 0.06, y + 0.12, z + 0.08] },
+    { geo: sp(0.12), c: C.green, p: [x + 0.12, y + 0.2, z - 0.06], s: [1.4, 0.4, 0.8], r: [0, 0.6, 0.3] },
+  ],
+  ember_root: ([x, y, z]) => [
+    { geo: sp(0.16), c: C.red, p: [x, y + 0.02, z], s: [1.3, 0.85, 1] },
+    { geo: sp(0.09), c: C.butter, p: [x - 0.04, y + 0.13, z + 0.06] },
+    { geo: co(0.07, 0.24, 6), c: C.forest, p: [x + 0.12, y + 0.2, z], r: [0, 0, -0.4] },
+  ],
 };
 
 /** Cask tiers (aged / vintage / reserve, ui/itemIcon.ts caskIconUrl): aged = ONE brass band, vintage = two, reserve = two + a red wax seal. */

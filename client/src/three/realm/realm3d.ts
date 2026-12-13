@@ -1365,7 +1365,16 @@ export function setupRealm3d(h: Realm3dHooks) {
     get bucketInHand(): boolean {
       return input.tool === BUCKET_TOOL;
     },
-    press: (at: Screen) => (active && (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || landmarks.press(at, walker?.feet ?? { x: 0, z: 0 }) || roadFolk.press(at, walker?.feet ?? { x: 0, z: 0 }) || trees.press(at, input.pick(at)))) || input.press(at),
+    press: (at: Screen) => {
+      if (!active) return input.press(at);
+      if (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at)) return true;
+      // NB2: a press on a plant (its crown or trunk, input.pick) means that plant: a landmark or piece card nearby never takes it.
+      const hit = input.pick(at);
+      const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
+      const feet = walker?.feet ?? { x: 0, z: 0 };
+      if (!onPlant && (landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
+      return trees.press(at, hit) || input.press(at);
+    },
     move: (at: Screen) => input.move(at),
     release: (at: Screen, tap: boolean) => {
       trees.release();

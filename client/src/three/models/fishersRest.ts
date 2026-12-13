@@ -216,13 +216,21 @@ function netHammock(g: THREE.Group, w: number, d: number): void {
     rb(g, 0.14, 1.2, 0.14, 'oak', 0, 0.06, s * d * 0.44, 0.04);
     sph(g, 0.06, brass(), 0, 1.28, s * d * 0.44);
   }
-  rod(g, [0, 1.12, -d * 0.44], [0, 1.12, d * 0.44], 0.018, rope(), 4);
+  // T13C-6: no ridge line from post to post any more: at 1.12 it ran THROUGH the lying head (the head's top is about 1.17) and across
+  // the face from the camera; the sling hangs from the two post tops, like a real hammock.
   const L = live(g, 0, 1.12, 0, { sway: [0.05, 0.3] });
   // The net bed: a long shallow sling under the line, its ends rising to the posts.
   rb(L, w * 0.7, 0.1, d * 0.62, rope(), 0, -0.6, 0, 0.05, 2);
-  for (const s of [-1, 1]) {
-    for (const x of [-w * 0.3, 0, w * 0.3]) rod(L, [x, -0.52, s * d * 0.3], [0, 0, s * d * 0.42], 0.012, rope(), 4);
+  // The foot end: three ropes fan up to the line.
+  for (const x of [-w * 0.3, 0, w * 0.3]) rod(L, [x, -0.52, d * 0.3], [0, 0, d * 0.42], 0.012, rope(), 4);
+  // T13C-6 (tester 13 Dec C): at the head end a fanned rope ran across the sleeping face. There the net hangs from a SPREADER BAR above
+  // and behind the pillow: the ropes rise straight at the net's sides (clear of the head), only the bar's short ropes meet the line.
+  const hz = -d * 0.36;
+  for (const x of [-w * 0.32, w * 0.32]) {
+    rod(L, [x, -0.52, -d * 0.3], [x, -0.06, hz], 0.012, rope(), 4);
+    rod(L, [x, -0.06, hz], [0, 0, -d * 0.42], 0.012, rope(), 4);
   }
+  bx(L, w * 0.68, 0.03, 0.03, 'walnut', 0, -0.075, hz, 0);
   for (let i = -3; i <= 3; i++) bx(L, w * 0.72, 0.02, 0.02, 'tan', 0, -0.5, i * d * 0.09, 0);
   bx(L, 0.02, 0.02, d * 0.6, 'tan', -w * 0.18, -0.5, 0, 0);
   bx(L, 0.02, 0.02, d * 0.6, 'tan', w * 0.18, -0.5, 0, 0);

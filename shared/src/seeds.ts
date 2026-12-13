@@ -65,6 +65,7 @@ export function isStarterSeed(seed: SeedId): boolean {
 /** LR1: true for the seed of a `specialOnly` block (the road's cores and legendaries): only its own recipe in splice.json makes it. */
 export function isSpecialOnlySeed(seed: SeedId): boolean {
   if (SPLICE_BY_ID.get(seed)?.specialOnly === true) return true; // MI-1: the Starcanopy bed seed
+  if (CROP_TYPES.some((c) => c.seed === seed && c.specialOnly === true)) return true; // MI-8: parsnip, butter squash, hedge plum, emberroot
   return BLOCK_TYPES.some((b) => b.seedId === seed && b.specialOnly === true);
 }
 

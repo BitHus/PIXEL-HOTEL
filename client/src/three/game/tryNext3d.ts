@@ -52,7 +52,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
 
   async function refresh(): Promise<void> {
     const tz = new Date().getTimezoneOffset();
-    const [p, inv, t, farm, board, quests] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm(), api.getCommissionBoard(tz), api.getQuestBoard(tz)]);
+    const [p, inv, t, farm, board, quests, stage] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm(), api.getCommissionBoard(tz), api.getQuestBoard(tz), api.getStaging()]);
     const goals = tryNext({
       now: t.at,
       commissions: board,
@@ -62,7 +62,12 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),
+      // T13C-3: a staged save never gets a goal for a place the Menu still hides (the Book, the Workshop, the board).
+      open: stage.staged ? stage.open : undefined,
     });
+    // T13C-3: the header counts what is there ("Three things" over one or two).
+    intro.textContent = `${goals.length === 1 ? 'One thing' : goals.length === 2 ? 'Two things' : 'Three things'} you could do right now. No rush: pick the one that feels good.`;
+    intro.hidden = goals.length === 0;
     if (goals.length === 0) {
       list.replaceChildren(el('div', 'catalog-sub', 'Nothing waits right now. Explore, plant a seed or pour a drink: the next goal shows up here.'));
       return;

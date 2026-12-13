@@ -348,5 +348,25 @@
     "a": "flower_crown_seed",
     "b": "hopvine_seed",
     "result": "greenleaf_wings_seed"
+  },
+  {
+    "a": "barley_seed",
+    "b": "carrot_seed",
+    "result": "parsnip_seed"
+  },
+  {
+    "a": "cabbage_seed",
+    "b": "pumpkin_seed",
+    "result": "butter_squash_seed"
+  },
+  {
+    "a": "barley_seed",
+    "b": "berry_seed",
+    "result": "hedge_plum_seed"
+  },
+  {
+    "a": "parsnip_seed",
+    "b": "pepper_seed",
+    "result": "emberroot_seed"
   }
 ]

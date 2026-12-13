@@ -278,6 +278,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const intent = walk ? intentOf(f, hit, 'fist', h.bonus()) : 'punch';
       return plantHere ? 'punch' : intent === 'walk' ? 'walk' : 'punch';
     }
+    // NB2: a plant out of reach is harvested (fist) or spliced (seed) after the API walks closer, never walked ONTO.
+    if (walk && plantHere && (kind === 'fist' || kind === 'seed')) return kind === 'fist' ? 'punch' : 'plant';
     return walk && hit.n[1] === 1 && standOn(g, hit) ? 'walk' : walk ? (kind === 'fist' ? 'punch' : kind === 'seed' ? 'plant' : 'place') : 'far';
   }
 
@@ -604,10 +606,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // Out of reach with tap-to-walk on: the API walks closer, then acts.
       else run(does, hit, false);
     },
-    /** 'Move with: Both': the stick thumb's short tap walks to the floor there (never acts). */
+    /** 'Move with: Both': the stick thumb's short tap walks to the floor there (it acts only on a plant: NB2). */
     tapWalk(at: Screen): void {
       const hit = pick(at);
       if (hit && castAt(hit, true)) return; // a tap on water walks to the bank and casts
+      // NB2: a tap on a plant (its crown or trunk) harvests or splices it, like a room's stick tap on a thing; never a walk onto it.
+      if (hit && h.realm()?.plants[realmKey(hit)] !== undefined) {
+        const does = doesOn(hit);
+        if (does === 'punch' || does === 'plant') return run(does, hit, false);
+      }
       const g = h.grid();
       if (hit && g && hit.n[1] === 1 && standOn(g, hit)) walkTo(hit);
     },

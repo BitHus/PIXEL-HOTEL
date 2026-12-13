@@ -124,6 +124,13 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'landing_net', 'bouquet', 'ember_torch', 'bouquet_seed',
   // MI-6 on your back (same bake) + the greenleaf wings seed
   'seed_basket', 'quiver', 'fish_basket', 'ore_hod', 'buckler', 'pilgrim_cape', 'greenleaf_wings', 'dusk_wings', 'greenleaf_wings_seed',
+  // MI-8 Field and Cask: crops (--set=crop), seed sacks (--set=seed), drinks + cask tiers (--set=drink), dishes (--set=dish)
+  'barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot',
+  'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed',
+  'barley_bitter', 'harvest_porter', 'plum_wine', 'emberroot_toddy',
+  'barley_bitter_aged', 'barley_bitter_vintage', 'barley_bitter_reserve', 'harvest_porter_aged', 'harvest_porter_vintage', 'harvest_porter_reserve',
+  'plum_wine_aged', 'plum_wine_vintage', 'plum_wine_reserve', 'emberroot_toddy_aged', 'emberroot_toddy_vintage', 'emberroot_toddy_reserve',
+  'barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

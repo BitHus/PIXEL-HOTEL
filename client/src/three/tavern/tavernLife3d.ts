@@ -502,7 +502,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'stash_empty':
         emptySaid = true;
-        toast(`The food stash has no ${getMaterialType(e.item).name}. Put some in at the serving hatch; the order waits.`, { label: 'Stash', run: () => panels.openStash() });
+        toast(`The serving hatch has no ${getMaterialType(e.item).name}. Put some in; the order waits.`, { label: 'Hatch', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'quiet':
@@ -511,8 +511,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'ran_dry':
         toast(
-          e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Food stash slot ${e.n} is empty: refill it at the serving hatch.`,
-          e.kind === 'tap' ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Stash', run: () => panels.openStash() },
+          // T13C-7: the panel is the Serving hatch now (T13B-13); the toast says so too.
+          e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Serving hatch slot ${e.n} is empty: put more food in.`,
+          e.kind === 'tap' ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Hatch', run: () => panels.openStash() },
         );
         void store.refresh();
         break;

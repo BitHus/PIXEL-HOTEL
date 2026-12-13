@@ -36,20 +36,24 @@ export interface KitchenLayout {
  * The layout of the north wall (pure). doorCols = north-wall columns an Inn door stands in (the cellar door): nothing goes there. The
  * hearth takes three columns of the widest free stretch: against the west wall when that stretch starts there and has under 5 cells
  * (a snug corner hearth), else centred in it. The pot rail takes the free span beside the hearth (else the widest left), RAIL_MIN to 1.8.
+ * T13C-1 (tester 13 Dec C): `blocked` = x spans of the player's wall items on that wall. The hearth (a fixed shell part, it cannot fold)
+ * GIVES WAY: it only stands where its whole width (mantel overhang HEARTH_SPILL included) is clear of them, else elsewhere, else nowhere.
+ * The player's items are never moved or refused. The pot rail keeps its spot (it folds away behind an item, S3).
  */
-export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[]): KitchenLayout {
+export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[], blocked: readonly (readonly [number, number])[] = []): KitchenLayout {
   const free = (c: number): boolean => c >= a.x0 && c < a.x1 && !doorCols.includes(c);
-  const runs = (used: readonly number[]): [number, number][] => {
+  const clear = (c: number): boolean => free(c) && !blocked.some(([b0, b1]) => b0 < c + 1 + HEARTH_SPILL && b1 > c - HEARTH_SPILL);
+  const runs = (used: readonly number[], ok = free): [number, number][] => {
     const out: [number, number][] = [];
     for (let c = a.x0; c < a.x1; c++) {
-      if (!free(c) || used.includes(c)) continue;
+      if (!ok(c) || used.includes(c)) continue;
       const s0 = c;
-      while (c + 1 < a.x1 && free(c + 1) && !used.includes(c + 1)) c++;
+      while (c + 1 < a.x1 && ok(c + 1) && !used.includes(c + 1)) c++;
       out.push([s0, c + 1]);
     }
     return out.sort((p, q) => q[1] - q[0] - (p[1] - p[0]) || p[0] - q[0]);
   };
-  const widest = runs([])[0];
+  const widest = runs([], clear)[0];
   let hearth: number[] = [];
   if (widest && widest[1] - widest[0] >= 3) {
     const w = widest[1] - widest[0];
@@ -73,6 +77,9 @@ export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[]): Kitch
   }
   return { hearth, rail };
 }
+
+/** How far the hearth's mantel reaches past its three columns on each side (units): 3.5 wide over 3 columns. */
+export const HEARTH_SPILL = 0.25;
 
 /** The shortest pot rail worth hanging (units). */
 export const RAIL_MIN = 0.55;

@@ -63,4 +63,18 @@ describe('tryNext', () => {
     expect(g[0]!.title).toBe('Next tool: copper pickaxe');
     expect(tryNext({ ...base, gear: [{ name: 'Copper pickaxe', missing: 0, total: 3 }] })[0]!.go).toBe('forge');
   });
+  it('T13C-3: a staged save is never offered the Book, the Workshop or the board while the Menu still hides them', () => {
+    const f: TryNextFacts = {
+      ...base,
+      book: [{ tab: 'fish', name: 'Fish', found: 1, total: 10, nextPercent: 25 }],
+      gear: [{ name: 'Bucket', missing: 1, total: 2 }],
+      commissions: { open: true, cards: [{ item: 'turnip', qty: 1, have: 1, filled: false, refusal: null }] },
+      brews: [{ readyAt: 0 }],
+    };
+    expect(tryNext({ ...f, open: [] }).map((g) => g.loop)).toEqual(['brew']);
+    expect(tryNext({ ...f, open: ['book'] }).map((g) => g.loop).sort()).toEqual(['book', 'brew']);
+    expect(tryNext({ ...f, open: ['book', 'workshop', 'commissions'] })).toHaveLength(3);
+    // Not staged (no list): as before.
+    expect(tryNext(f)).toHaveLength(3);
+  });
 });

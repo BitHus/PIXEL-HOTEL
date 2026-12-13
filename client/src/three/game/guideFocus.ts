@@ -62,7 +62,7 @@ export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: n
  * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
  * wall piece (progress3d knows its id).
  */
-export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null): readonly string[] {
+export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null, bagHasWallPiece = false, away = false): readonly string[] {
   switch (stepId) {
     case 'brew':
       return ['.brewing-panel button.primary:not(:disabled)'];
@@ -75,6 +75,10 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     case 'decorate':
       // T13B-1: the ghost of the wall piece fits = the docked Place button glows.
       // T13B-4: inside the Catalog: Buy (a wall piece picked), else a wall piece card, else the On the wall tile, else Furniture.
+      // T13C-2 (tester 13 Dec C): once a wall piece is in the bag (bought outside the tavern, or Cancel) the Catalog marks stop: the glow
+      // on Buy asked for a second banner. Away from the tavern nothing glows (the piece cannot go up here; the card says go inside).
+      if (bagHasWallPiece && away) return [];
+      if (bagHasWallPiece) return ['.place-bar:not([hidden]) .ok:not(:disabled)', '.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)', ...(wallCell ? [wallCell] : [])];
       return [
         '.place-bar:not([hidden]) .ok:not(:disabled)',
         '.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)',
