@@ -1,7 +1,7 @@
 // COLD READER round 3 (9 Dec): the guide's last step says "Step out through your tavern door", but the tavern's front door led nowhere:
 // a new player walked onto the door mat and stood there. Now (castle square on, own tavern) the FRONT DOOR (the door zone, shared
-// grandHotel.ts onMainDoor) steps out onto the castle square, like the suite's main door opens onto the landing (hotel3d.ts): walking
-// ONTO the door zone leaves; a tap on the door zone while already standing there leaves too. Arriving on the door zone (a room switch,
+// grandHotel.ts onMainDoor) steps out onto the castle square, like the suite's main door opens onto the landing (hotel3d.ts): a walk that ENDS
+// on the door zone leaves (crossing it does not); a tap on the door zone while already standing there leaves too. Arriving on the door zone (a room switch,
 // a load) never leaves by itself: only a step onto it from inside counts.
 import { onMainDoor, type Point, type Room } from '@pixel-hotel/shared';
 import type * as THREE from 'three';
@@ -39,6 +39,8 @@ export function withFrontDoor(inner: Place3d, h: FrontDoorHooks): Place3d {
     },
     update(dt: number, t: number, yaw: number): void {
       inner.update(dt, t, yaw);
+      // Only where a walk ENDS counts: a path that just crosses the door zone stays inside (T14-1).
+      if (h.walking()) return;
       const on = onMainDoor(h.room(), h.me());
       const leave = frontDoorLeaves(wasOn, on, h.active());
       wasOn = on;
