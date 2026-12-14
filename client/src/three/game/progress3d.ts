@@ -33,6 +33,7 @@ import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
 import { setupStaging3d } from './staging3d.ts';
+import { stageOpen } from './stageStore.ts';
 import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -311,7 +312,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (levelSeen > 0 && p.level > levelSeen) {
       const free = pointsFree(p);
       haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
-      toast(free > 0 ? `Level ${p.level}! ${free} skill point${free === 1 ? '' : 's'}` : `Level ${p.level}!`);
+      // T14-8: the points are named only once Skills is open (a staged save hides the Skills tile until its New card).
+      toast(free > 0 && stageOpen('skills') ? `Level ${p.level}! ${free} skill point${free === 1 ? '' : 's'}` : `Level ${p.level}!`);
     }
     levelSeen = p.level;
     guideVeteran?.(p.level);
@@ -336,7 +338,17 @@ export function setupProgress3d(h: Progress3dHooks) {
 
   // ---------- The first-steps guide (as game/tavernLife.ts + game/guideWorld.ts, without the dungeon and mine) ----------
   const guide = createFirstTenGuide(ui, prefixedStorage(browserStorage()), toast, false, undefined, true);
-  const pointer = createGuidePointer(ui, () => false);
+  // T14-4 (tester 14 Dec): the off-screen edge arrow keeps off the right button column (it sat over Catalog, later Build).
+  const pointer = createGuidePointer(ui, () => false, () => {
+    const o = ui.getBoundingClientRect();
+    const out: { x: number; y: number; w: number; h: number }[] = [];
+    for (const c of ui.querySelectorAll<HTMLElement>('.hud3d-col')) {
+      if (c.offsetParent === null) continue;
+      const r = c.getBoundingClientRect();
+      if (r.width > 0 && r.height > 0) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
+    }
+    return out;
+  });
   let tv: TavernView | null = null;
   let pouring = false;
   let stock: GuideStock | undefined;
@@ -953,7 +965,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs });
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, worldsShown: () => !ui.classList.contains('g2-hide-worlds') }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

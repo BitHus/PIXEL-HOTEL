@@ -57,3 +57,17 @@ describe('OW-1 edge arrow spot', () => {
     expect(s.y).toBeLessThanOrEqual(200);
   });
 });
+
+describe('T14-4 the edge arrow keeps off the right button column', () => {
+  it('a spot on Catalog (412 wide, column at x 360..404) steps left of the column and still points right', () => {
+    const col = { x: 360, y: 300, w: 44, h: 150 };
+    const s = edgeSpot({ x: 900, y: 360 }, 412, 915, [col]);
+    expect(s.x + 14).toBeLessThanOrEqual(col.x);
+    expect(s.y).toBe(360);
+    expect(Math.round(s.rot)).toBe(-90);
+  });
+  it('a spot above or below the column stays at the edge', () => {
+    const s = edgeSpot({ x: 900, y: 600 }, 412, 915, [{ x: 360, y: 300, w: 44, h: 150 }]);
+    expect(s.x).toBe(412 - EDGE_SIDE);
+  });
+});

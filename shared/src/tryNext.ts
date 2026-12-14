@@ -7,17 +7,18 @@ import { BOOK_REWARDS, BOOK_TAB_NAMES, BOOK_TABS, bookProgress, rewardKey, type 
 import { GEAR_PIECES, type GearPiece, type GearSlot } from './gear.ts';
 import { nextPiece } from './forge.ts';
 import type { MaterialId, Player } from './types.ts';
+import type { SupplyGoal } from './supplyHint.ts';
 
 export const TRY_NEXT_COUNT = 3;
 /** A goal that ends at the bar counts this much closer (0..1 of "remaining"). */
 export const TRY_NEXT_BAR_BONUS = 0.15;
 
-export type TryNextLoop = 'commission' | 'brew' | 'cook' | 'plant' | 'quest' | 'book' | 'gear';
+export type TryNextLoop = 'commission' | 'brew' | 'cook' | 'supply' | 'plant' | 'quest' | 'book' | 'gear';
 /** Where Go leads: a panel, the travel map, or just a hint when the thing stands in the tavern. */
-export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern';
+export type TryNextGo = 'commissions' | 'quests' | 'book' | 'workshop' | 'forge' | 'travel' | 'tavern' | 'square' | 'land';
 
 /** Fixed loop order: the tie-break (the tavern loops first). */
-const LOOP_ORDER: readonly TryNextLoop[] = ['commission', 'brew', 'cook', 'quest', 'plant', 'book', 'gear'];
+const LOOP_ORDER: readonly TryNextLoop[] = ['commission', 'brew', 'cook', 'supply', 'quest', 'plant', 'book', 'gear'];
 
 export interface TryNextFacts {
   now: number;
@@ -36,6 +37,8 @@ export interface TryNextFacts {
   gear: readonly GearFact[];
   /** T13C-3: the staged-discovery ids open now (getStaging().open); absent = everything open (a save that is not staged). */
   open?: readonly string[];
+  /** T14-2 (tester 14 Dec): supplyHint.ts supplyGoal(bag, land open): the crop the next brew lacks and where it comes from. Absent / null = none. */
+  supply?: SupplyGoal | null;
 }
 
 /** T13C-3 (tester 13 Dec C): the staged thing a loop's Go opens; a loop whose thing the Menu still hides is not offered. */
@@ -135,6 +138,9 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
     const left = Math.min(...f.cooks.map((c) => c.readyAt - f.now));
     add({ loop: 'cook', go: 'tavern', atBar: true, remaining: 0.4 + 0.5 * Math.min(1, left / 300_000), title: 'A dish is cooking', why: `About ${Math.max(1, Math.ceil(left / 60_000))} min until the stove is done.` });
   }
+
+  // T14-2: the bar would run dry with nothing to brew: name the missing crop and the Seed Barrow (or the seeds already in the bag).
+  if (f.supply) add({ loop: 'supply', go: f.supply.go, atBar: true, remaining: 0.2, title: f.supply.title, why: f.supply.why });
 
   if (f.farm && f.farm.ripe > 0) add({ loop: 'plant', go: 'travel', atBar: false, remaining: 0.05, title: 'Harvest ripe plants', why: `${plural(f.farm.ripe, 'plant')} full grown and waiting for a punch.` });
 

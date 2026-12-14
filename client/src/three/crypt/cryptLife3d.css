@@ -1,29 +1,55 @@
-/* D2 CRYPT LIFE: the landmark's gift card (cryptLife3d.ts). Bottom centre above the fight buttons' row; the artist may restyle. */
+/* D2 CRYPT LIFE: the landmark's gift card (cryptLife3d.ts). Bottom centre above the fight buttons' row.
+   ART 14 DEC: a carved-stone card in the Lantern Dark family: stone-blue face, a dark outline and inner bevel, a candle-warm
+   title with an ember rule under it, and two option tiles (icon, label, one-line effect). Palette hexes only (Endesga 32). */
 .crypt3d-gift {
   position: absolute;
   left: 50%;
   bottom: calc(270px + env(safe-area-inset-bottom, 0px));
   transform: translateX(-50%);
-  width: min(320px, calc(100vw - 24px));
-  padding: 10px 12px;
+  width: min(340px, calc(100vw - 24px));
+  box-sizing: border-box;
+  padding: 10px 10px 12px;
   font-family: var(--font);
   text-align: center;
   pointer-events: auto;
   z-index: 6;
+  background: #262b44;
+  border: 2px solid #181425;
+  box-shadow: inset 0 2px 0 #3a4466, inset 0 -2px 0 #181425, 0 3px 0 #181425;
+  animation: crypt3d-gift-in 0.22s ease-out;
 }
 
 .crypt3d-gift[hidden] {
   display: none;
 }
 
+@keyframes crypt3d-gift-in {
+  from { opacity: 0; transform: translate(-50%, 8px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crypt3d-gift { animation: none; }
+}
+
 .crypt3d-gift-title {
   font-size: var(--fs-md, 16px);
-  color: #2ce8f5;
+  color: #feae34;
+  text-shadow: 0 1px 0 #3e2731;
+}
+
+/* An ember rule: a short warm line with a bright middle, like a crack of candlelight in the stone. */
+.crypt3d-gift-rule {
+  width: 60%;
+  height: 2px;
+  margin: 6px auto 4px;
+  background: linear-gradient(90deg, transparent 0, #be4a2f 18%, #f77622 40%, #fee761 50%, #f77622 60%, #be4a2f 82%, transparent 100%);
 }
 
 .crypt3d-gift-line {
-  margin: 4px 0 8px;
+  margin: 0 0 8px;
   font-size: var(--fs-sm, 13px);
+  color: #c0cbdc;
 }
 
 .crypt3d-gift-row {
@@ -32,7 +58,54 @@
   justify-content: center;
 }
 
-.crypt3d-gift-btn {
-  min-height: 44px;
+.crypt3d-gift .crypt3d-gift-btn {
   flex: 1;
+  min-width: 0;
+  min-height: 72px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  padding: 6px 4px;
+  font-family: var(--font);
+  color: #ead4aa;
+  background: #3a4466;
+  border: 2px solid #181425;
+  box-shadow: inset 0 2px 0 #5a6988, inset 0 -2px 0 #262b44;
+}
+
+.crypt3d-gift .crypt3d-gift-btn:hover,
+.crypt3d-gift .crypt3d-gift-btn:focus-visible {
+  border-color: #f77622;
+  outline: none;
+}
+
+.crypt3d-gift .crypt3d-gift-btn:active {
+  box-shadow: inset 0 2px 0 #262b44;
+  transform: translateY(1px);
+}
+
+.crypt3d-gift-sign {
+  width: 26px;
+  height: 26px;
+  display: block;
+}
+
+.crypt3d-gift-sign > svg,
+.crypt3d-gift-sign > img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.crypt3d-gift-label {
+  font-size: var(--fs-sm, 13px);
+  color: #fee761;
+}
+
+.crypt3d-gift-note {
+  font-size: var(--fs-xs, 11px);
+  color: #c0cbdc;
+  line-height: 1.2;
 }

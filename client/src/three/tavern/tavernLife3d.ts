@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -21,6 +21,7 @@ import { TableCandles3d } from './tableCandles3d.ts';
 import { WinterGarland3d } from './winterGarland3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { stationRings } from './stationTimer.ts';
+import { stageOpen } from '../game/stageStore.ts';
 import { tavernMarks } from './tavernMarks.ts';
 import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
 import { MARK_NEAR_PX } from '../core/worldMarks.ts';
@@ -108,6 +109,29 @@ const TALK_NEAR_PX = 256;
 
 export async function setupTavernLife3d(h: TavernLifeHooks) {
   const { api, me, room, toast } = h;
+  // T14-2 (tester 14 Dec: the tavern ran dry at the end of the first hour and nothing said where turnips and potatoes come from).
+  const TRY_NEXT_ACTION = { label: 'Try next', run: () => window.dispatchEvent(new CustomEvent('trynext-open')) };
+  /** The out-of-supply line (shared supplyHint.ts) when the crops are gone (buy / plant / grow), else null. */
+  async function supplyLine(): Promise<string | null> {
+    try {
+      const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
+      const hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      return hint !== null && (hint.kind === 'buy' || hint.kind === 'plant' || hint.kind === 'grow') ? `${hint.line}.` : null;
+    } catch {
+      return null;
+    }
+  }
+  /** A dry tap: null while the bag still holds that drink or a brew can start / is on its way; else the next brew's shortfall title. */
+  async function dryTapLine(drink: string): Promise<string | null> {
+    try {
+      const [p, tv] = await Promise.all([api.getPlayer(), api.getTavern()]);
+      if ((p.materials[drink as keyof typeof p.materials] ?? 0) > 0 || tv.brews.length > 0) return null;
+      const goal = supplyGoal(p.materials, stageOpen('land'));
+      return goal === null ? null : `${goal.title}: see Try next.`;
+    } catch {
+      return null;
+    }
+  }
   let kitchenSoundAt = -Infinity;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
@@ -507,14 +531,28 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh();
         break;
       case 'quiet':
-        // Owner 4 Dec: nothing to serve = nobody comes (shared serveReady.ts); once per quiet spell.
-        toast('Nothing to serve: load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() });
+        // Owner 4 Dec: nothing to serve = nobody comes (shared serveReady.ts); once per quiet spell. T14-2 (tester 14 Dec): with nothing
+        // left to brew or cook either, the toast says where the crops come from (shared supplyHint.ts) and opens Try next.
+        void supplyLine().then((line) =>
+          line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Nothing to serve: load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
+        );
         break;
       case 'ran_dry':
+        // T14-2: a tap that ran dry while the bag holds none of its drink and no brew can start: say what the next brew lacks.
+        if (e.kind === 'tap') {
+          const item = e.item;
+          const n = e.n;
+          void dryTapLine(item).then((line) => {
+            if (line !== null) toast(`Tap ${n} is empty. ${line}`, TRY_NEXT_ACTION);
+            else toast(`Tap ${n} is empty: refill it with ${getMaterialType(item).name}.`, { label: 'Taps', run: () => panels.openTaps() });
+          });
+          void store.refresh();
+          break;
+        }
         toast(
           // T13C-7: the panel is the Serving hatch now (T13B-13); the toast says so too.
-          e.kind === 'tap' ? `Tap ${e.n} is empty: refill it with ${getMaterialType(e.item).name}.` : `Serving hatch slot ${e.n} is empty: put more food in.`,
-          e.kind === 'tap' ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Hatch', run: () => panels.openStash() },
+          `Serving hatch slot ${e.n} is empty: put more food in.`,
+          { label: 'Hatch', run: () => panels.openStash() },
         );
         void store.refresh();
         break;

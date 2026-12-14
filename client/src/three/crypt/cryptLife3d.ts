@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { DUNGEON_BLOCK, landmarkChoiceOpen, type Breakable, type DungeonRun, type LandmarkPick } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { hex } from '../kit.ts';
 import './cryptLife3d.css';
 
@@ -14,71 +15,130 @@ export const SMASH_TAP_PX = 36;
 
 const mat = (c: string): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0 });
 const MATS = {
-  wood: mat(hex('oak')),
+  // ART 14 DEC: the breakables read apart from the solid decor at a glance: pale weathered wood (the decor crate is oak / walnut
+  // with iron caps), and every breakable shows EMBER CRACKS (one shared warm glow material, slow pulse) as if something
+  // glints inside. The rolling lost head keeps dark eyes (it is not a thing to smash).
+  wood: mat(hex('sand')),
+  plank: mat(hex('tan')),
   dark: mat(hex('walnut')),
   clay: mat(hex('clay')),
   rim: mat(hex('rust')),
   bone: mat(hex('cream')),
   hole: mat(hex('outline')),
+  glow: new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: hex('orange'), emissiveIntensity: 0.6, roughness: 0.6, metalness: 0 }),
 };
 const GEO = {
-  crate: new THREE.BoxGeometry(0.46, 0.42, 0.46),
-  slat: new THREE.BoxGeometry(0.5, 0.06, 0.08),
-  urn: new THREE.CylinderGeometry(0.15, 0.12, 0.42, 10),
-  belly: new THREE.SphereGeometry(0.2, 10, 8),
-  lip: new THREE.TorusGeometry(0.12, 0.035, 6, 12),
-  skull: new THREE.SphereGeometry(0.12, 8, 6),
-  eye: new THREE.SphereGeometry(0.03, 5, 4),
+  box: new THREE.BoxGeometry(1, 1, 1),
+  belly: new THREE.SphereGeometry(0.2, 8, 6),
+  neck: new THREE.CylinderGeometry(0.1, 0.13, 0.12, 8, 1, true),
+  rim: new THREE.CylinderGeometry(0.12, 0.11, 0.05, 8),
+  mouth: new THREE.CylinderGeometry(0.085, 0.085, 0.004, 8),
+  band: new THREE.CylinderGeometry(0.205, 0.205, 0.035, 8, 1, true),
+  skull: new THREE.SphereGeometry(0.12, 7, 5),
+  bone: new THREE.CylinderGeometry(0.025, 0.025, 0.34, 5),
+  knob: new THREE.SphereGeometry(0.04, 5, 3),
   blob: new THREE.SphereGeometry(0.16, 8, 6),
 };
+const REDUCED = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** Shard colours of a breakable (cryptFx3d kill tones). */
 export const SMASH_TONES: Record<Breakable['kind'], readonly [string, string]> = {
-  crate: [hex('oak'), hex('walnut')],
-  urn: [hex('clay'), hex('rust')],
-  skulls: [hex('cream'), hex('silver')],
+  crate: [hex('sand'), hex('orange')],
+  urn: [hex('clay'), hex('orange')],
+  skulls: [hex('cream'), hex('orange')],
 };
 
-function skull(): THREE.Group {
+/** A box from the shared unit box: size, centre, optional turn (z = roll in the face plane, y = yaw). */
+function box(g: THREE.Object3D, m: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number, rz = 0, ry = 0): THREE.Mesh {
+  const b = new THREE.Mesh(GEO.box, m);
+  b.scale.set(sx, sy, sz);
+  b.position.set(x, y, z);
+  b.rotation.set(0, ry, rz, 'YXZ');
+  g.add(b);
+  return b;
+}
+
+/** An ember crack on a face: a dark gash with a glowing core, from (x1, y1) to (x2, y2) in the face plane at depth z. */
+function crack(g: THREE.Object3D, x1: number, y1: number, x2: number, y2: number, z: number, ry = 0, w = 0.035): void {
+  const len = Math.hypot(x2 - x1, y2 - y1);
+  const rz = Math.atan2(y2 - y1, x2 - x1);
+  const p = new THREE.Group();
+  p.position.set((x1 + x2) / 2, (y1 + y2) / 2, z);
+  p.rotation.y = ry;
+  box(p, MATS.hole, len + 0.02, w, 0.012, 0, 0, 0, rz);
+  box(p, MATS.glow, len - 0.01, w * 0.45, 0.012, 0, 0, 0.004, rz);
+  g.add(p);
+}
+
+function skull(glow = false): THREE.Group {
   const g = new THREE.Group();
   const s = new THREE.Mesh(GEO.skull, MATS.bone);
   s.scale.set(1, 0.9, 1.05);
   g.add(s);
-  for (const x of [-0.045, 0.045]) {
-    const e = new THREE.Mesh(GEO.eye, MATS.hole);
-    e.position.set(x, 0.01, 0.105);
-    g.add(e);
-  }
+  box(g, MATS.bone, 0.13, 0.05, 0.08, 0, -0.1, 0.05); // the jaw
+  for (const x of [-0.045, 0.045]) box(g, glow ? MATS.glow : MATS.hole, 0.04, 0.035, 0.02, x, 0.01, 0.112);
   return g;
 }
 
 function buildBreakable(kind: Breakable['kind']): THREE.Group {
   const g = new THREE.Group();
   if (kind === 'crate') {
-    const box = new THREE.Mesh(GEO.crate, MATS.wood);
-    box.position.y = 0.21;
-    g.add(box);
-    for (const y of [0.08, 0.36]) {
-      const s = new THREE.Mesh(GEO.slat, MATS.dark);
-      s.position.set(0, y, 0.21);
-      g.add(s);
+    // A rickety crate: pale planks, a broken lid plank sprung up, an ember X splitting the front.
+    const W = 0.4;
+    const H = 0.34;
+    box(g, MATS.wood, W, H, W, 0, H / 2, 0);
+    for (const y of [0.11, 0.23]) {
+      box(g, MATS.dark, W + 0.004, 0.012, W + 0.004, 0, y, 0); // plank seams all round
     }
+    box(g, MATS.plank, W + 0.02, 0.04, 0.12, 0, H + 0.02, -0.13); // lid planks: back one flat
+    box(g, MATS.plank, W + 0.02, 0.04, 0.12, 0, H + 0.02, 0.0);
+    const sprung = box(g, MATS.plank, W * 0.7, 0.04, 0.12, 0.08, H + 0.06, 0.14, 0.35); // the front plank snapped and sprung
+    sprung.rotation.x = -0.25;
+    crack(g, -0.13, 0.06, 0.12, 0.29, W / 2 + 0.006);
+    crack(g, 0.12, 0.07, -0.1, 0.27, W / 2 + 0.006);
   } else if (kind === 'urn') {
+    // A sealed burial urn: a wax-red band round its belly, a glowing zig-zag crack up the front, a chipped rim.
     const belly = new THREE.Mesh(GEO.belly, MATS.clay);
     belly.position.y = 0.2;
     belly.scale.set(1, 1.1, 1);
-    const neck = new THREE.Mesh(GEO.urn, MATS.clay);
-    neck.position.y = 0.3;
-    neck.scale.set(0.8, 0.6, 0.8);
-    const lip = new THREE.Mesh(GEO.lip, MATS.rim);
-    lip.rotation.x = Math.PI / 2;
-    lip.position.y = 0.44;
-    g.add(belly, neck, lip);
+    const neck = new THREE.Mesh(GEO.neck, MATS.clay);
+    neck.position.y = 0.4;
+    const rim = new THREE.Mesh(GEO.rim, MATS.rim);
+    rim.position.y = 0.47;
+    rim.rotation.z = 0.12; // knocked a little askew
+    const band = new THREE.Mesh(GEO.band, MATS.rim);
+    band.position.y = 0.27;
+    band.scale.set(0.93, 1, 0.93);
+    const mouth = new THREE.Mesh(GEO.mouth, MATS.hole);
+    mouth.position.set(0, 0.026, 0);
+    rim.add(mouth); // the dark open mouth on top of the rim
+    g.add(belly, neck, rim, band);
+    box(g, MATS.hole, 0.05, 0.03, 0.05, 0.09, 0.48, 0.07, 0, 0.6); // the chip out of the rim
+    const zig: [number, number][] = [[-0.02, 0.38], [0.04, 0.3], [-0.03, 0.22], [0.035, 0.13], [0, 0.06]];
+    for (let i = 0; i < zig.length - 1; i++) {
+      const [x1, y1] = zig[i]!;
+      const [x2, y2] = zig[i + 1]!;
+      const yy = ((y1 + y2) / 2 - 0.2) / 1.1;
+      const xx = (x1 + x2) / 2;
+      const z = Math.sqrt(Math.max(0, 0.2 * 0.2 - xx * xx - yy * yy)) + 0.004;
+      crack(g, x1, y1, x2, y2, z, Math.atan2(xx, z), 0.03);
+    }
   } else {
-    // Three skulls in a little heap.
-    const spots: [number, number, number, number][] = [[-0.12, 0.1, 0.02, 0.3], [0.12, 0.1, -0.02, -0.4], [0, 0.27, 0, 0.1]];
+    // A heap of three skulls on crossed bones; their eyes glint like embers.
+    for (const [x, rz] of [[-0.03, 0.5], [0.03, -0.5]] as const) {
+      const b = new THREE.Mesh(GEO.bone, MATS.bone);
+      b.position.set(x, 0.03, -0.06);
+      b.rotation.set(0, rz, Math.PI / 2, 'YXZ'); // lying flat, the two crossed
+      g.add(b);
+    }
+    for (const [x, z] of [[-0.17, -0.1], [0.17, 0.0]] as const) {
+      const k = new THREE.Mesh(GEO.knob, MATS.bone);
+      k.position.set(x, 0.03, z);
+      g.add(k);
+    }
+    const spots: [number, number, number, number][] = [[-0.12, 0.12, 0.03, 0.3], [0.12, 0.12, -0.01, -0.4], [0, 0.3, 0, 0.1]];
     for (const [x, y, z, ry] of spots) {
-      const s = skull();
+      const s = skull(true);
       s.position.set(x, y, z);
       s.rotation.y = ry;
       g.add(s);
@@ -120,8 +180,18 @@ export class CryptLife3d {
     scene.add(this.group);
     this.card = el('div', 'ui-panel crypt3d-gift');
     const row = el('div', 'crypt3d-gift-row');
-    row.append(textButton('Rest a while', () => hooks.pick('rest'), 'crypt3d-gift-btn'), textButton('Take the ward', () => hooks.pick('ward'), 'crypt3d-gift-btn'));
-    this.card.append(el('div', 'crypt3d-gift-title', 'The old stones offer a gift'), el('div', 'crypt3d-gift-line', 'Rest heals a little. The ward stops the next blow on this floor.'), row);
+    // ART 14 DEC: a carved-stone card with a candle-warm title, an ember rule and two option tiles, each with the game's own icon
+    // (heart = rest, armor = ward) and its own one-line effect (the old shared line split in two). Buttons and hooks unchanged.
+    const opt = (label: string, icon: 'heart' | 'armor', note: string, pick: LandmarkPick): HTMLButtonElement => {
+      const b = textButton('', () => hooks.pick(pick), 'crypt3d-gift-btn');
+      const sign = el('span', 'crypt3d-gift-sign');
+      sign.append(pixelIcon(icon));
+      b.append(sign, el('span', 'crypt3d-gift-label', label), el('span', 'crypt3d-gift-note', note));
+      b.setAttribute('aria-label', `${label}: ${note}`);
+      return b;
+    };
+    row.append(opt('Rest a while', 'heart', 'Heals a little', 'rest'), opt('Take the ward', 'armor', 'Blocks one blow', 'ward'));
+    this.card.append(el('div', 'crypt3d-gift-title', 'The old stones offer a gift'), el('div', 'crypt3d-gift-rule'), el('div', 'crypt3d-gift-line', 'Choose one.'), row);
     this.card.hidden = true;
     ui.append(this.card);
   }
@@ -217,6 +287,8 @@ export class CryptLife3d {
   /** Every frame: breakables show once their block was seen; the loose heads roll; the blobs hop; the gift card shows while the choice is open. */
   update(dt: number, t: number, r: DungeonRun, seen: ReadonlySet<number>, woken: boolean, sleepingHeads: ReadonlySet<number>): void {
     const cols = r.map.cols;
+    // The ember cracks breathe slowly (one shared material, no cost per item); held still under reduced motion.
+    MATS.glow.emissiveIntensity = REDUCED ? 0.6 : 0.55 + Math.sin(t * 2.4) * 0.25;
     for (const b of r.smash?.items ?? []) {
       const g = this.items.get(b.id);
       if (g) g.visible = seen.has(Math.floor(b.y / U) * cols + Math.floor(b.x / U));

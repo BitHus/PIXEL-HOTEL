@@ -62,6 +62,49 @@ export function missingCrop(materials: Partial<Record<MaterialId, number>>): Mat
   return best?.crop ?? null;
 }
 
+/** T14-2 (tester 14 Dec): the next BREW, looked at before the bar runs dry. Null = some plain crop drink can be brewed from the bag now. */
+export interface SupplyGoal {
+  /** The crop that blocks the nearest drink. */
+  crop: MaterialId;
+  /** 'land' = its seeds are in the bag and the land is open (plant them); 'square' = the Seed Barrow on the castle square sells them. */
+  go: 'land' | 'square';
+  title: string;
+  why: string;
+}
+
+/** T14-2: the plain crop drink with the smallest shortfall (data order on a tie: root ale first) and its most-short crop, with where to get
+ *  it. Only points at what exists (the Seed Barrow's seeds, the player's own land): no goods, no price. */
+export function supplyGoal(materials: Partial<Record<MaterialId, number>>, landOpen: boolean): SupplyGoal | null {
+  let best: { short: number; gaps: MaterialId[]; drink: (typeof DRINK_TYPES)[number] } | null = null;
+  for (const d of DRINK_TYPES) {
+    if (d.event !== undefined || d.baseId !== undefined || d.rank !== 'common') continue;
+    const inputs = Object.entries(d.inputs) as [MaterialId, number][];
+    if (inputs.length === 0 || !inputs.every(([id]) => CROP_IDS.has(id))) continue;
+    let short = 0;
+    const gaps: MaterialId[] = [];
+    for (const [id, need] of inputs) {
+      const gap = Math.max(0, need - (materials[id] ?? 0));
+      short += gap;
+      if (gap > 0) gaps.push(id);
+    }
+    if (gaps.length === 0) return null; // this one can be brewed now
+    if (best === null || short < best.short) best = { short, gaps, drink: d };
+  }
+  if (best === null) return null;
+  const crop = (id: MaterialId) => CROP_TYPES.find((c) => c.id === id)!;
+  const drink = best.drink;
+  const recipe = (Object.entries(drink.inputs) as [MaterialId, number][]).map(([id, n]) => `${n} ${n === 1 ? crop(id).name.toLowerCase() : cropPlural(crop(id).name)}`).join(' + ');
+  // Seeds of a short crop already in the bag can be planted (land open); the others come from the Seed Barrow.
+  const plant = landOpen ? best.gaps.filter((id) => (materials[crop(id).seed] ?? 0) > 0) : [];
+  const buy = best.gaps.filter((id) => !plant.includes(id));
+  const main = buy[0] ?? plant[0]!;
+  const title = `Get ${best.gaps.map((id) => cropPlural(crop(id).name)).join(' and ')} for ${drink.name.toLowerCase()}`;
+  const parts = [`${drink.name} needs ${recipe}.`];
+  for (const id of plant) parts.push(`Plant your ${materials[crop(id).seed]} ${crop(id).seedName.toLowerCase()} on Your land.`);
+  if (buy.length > 0) parts.push(`The Seed Barrow on the castle square sells ${buy.map((id) => crop(id).seedName.toLowerCase()).join(' and ')}${landOpen ? ' to grow on Your land.' : '.'}`);
+  return { crop: main, go: buy.length > 0 ? 'square' : 'land', title, why: parts.join(' ') };
+}
+
 /** THE RULE: the one supply line for now, or null. */
 export function supplyHint(i: SupplyInput): SupplyHint | null {
   const t = i.tavern;

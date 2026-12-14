@@ -1,4 +1,5 @@
 # IDEEËN 14 DEC 2026
+GEKOZEN 14 dec: welke ideeën het waard zijn, welke twijfel zijn en welke onzin, staat in docs/KEUZE-14DEC.md (de ROADMAP volgt die keuze; deze lijst is alleen nog de bron).
 
 Vraag van de eigenaar: zoveel mogelijk ideeën en verbeteringen.
 Regel van vandaag: de kern is genoeg. We verbreden en verbeteren wat er is. Geen nieuwe kernsystemen.

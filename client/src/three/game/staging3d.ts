@@ -28,6 +28,8 @@ export interface Staging3dHooks {
   /** T13B-8: how long the guide's current step has been on the card (played ms): a NEW card waits STAGE_CARD_GUIDE_QUIET_MS after a step change
    *  (one task at a time); a card already up stays. Absent = no hold. */
   guideStepAgeMs?(): number;
+  /** T14-3: false while the first-steps guide still hides the Worlds disc (hudReveal.ts): a card that says "Open Worlds" waits. Absent = shown. */
+  worldsShown?(): boolean;
   /** The device clock (ms); tests pass their own. Default Date.now. */
   clock?(): number;
 }
@@ -45,6 +47,12 @@ const POLL_MS = 1500;
  *  a card the player is reading: no (it never vanishes because the step moved on). */
 export function holdsStepQuiet(showing: boolean, hidden: boolean): boolean {
   return !showing || hidden;
+}
+
+/** T14-3 (tester 14 Dec: "Your land" said "Open Worlds and pick Your land" while there was no Worlds button yet): a card whose first step
+ *  is to open Worlds waits while the disc is hidden. A card that only offers Worlds as another way ("or open Worlds") does not wait. */
+export function waitsForWorlds(how: string, worldsShown: boolean): boolean {
+  return !worldsShown && /^Open Worlds\b/.test(how);
 }
 
 export function setupStaging3d(h: Staging3dHooks): Staging3d {
@@ -133,7 +141,8 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       card.hidden = !canShow(holdsStepQuiet(true, card.hidden === true));
       return;
     }
-    const next = due.find((id) => !seen.includes(id));
+    const worlds = h.worldsShown?.() ?? true;
+    const next = due.find((id) => !seen.includes(id) && !waitsForWorlds(stageStep(id).how, worlds));
     if (!next || !canShow(true)) return;
     const s = stageStep(next);
     showing = next;

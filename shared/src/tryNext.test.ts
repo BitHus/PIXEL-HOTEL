@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bookFacts, gearFacts, tryNext, type TryNextFacts } from './tryNext.ts';
+import { supplyGoal } from './supplyHint.ts';
 
 const base: TryNextFacts = { now: 1000, commissions: null, brews: [], cooks: [], farm: null, quests: [], book: [], gear: [] };
 
@@ -76,5 +77,20 @@ describe('tryNext', () => {
     expect(tryNext({ ...f, open: ['book', 'workshop', 'commissions'] })).toHaveLength(3);
     // Not staged (no list): as before.
     expect(tryNext(f)).toHaveLength(3);
+  });
+  it('T14-2: at the end of the first hour (a board request it cannot fill, a quest) the missing crop and the Seed Barrow are offered', () => {
+    const supply = supplyGoal({ turnip: 1, turnip_seed: 3 }, true);
+    const f: TryNextFacts = {
+      ...base,
+      supply,
+      commissions: { open: true, cards: [{ item: 'root_ale', qty: 2, have: 0, filled: false, refusal: 'short' }] },
+      quests: [{ text: 'Serve 5 guests', progress: 5, target: 5, claimed: false, ready: true }],
+    };
+    const g = tryNext(f);
+    expect(g.map((x) => x.loop)).toContain('supply');
+    const s = g.find((x) => x.loop === 'supply')!;
+    expect(s.go).toBe('square');
+    expect(s.title).toBe('Get turnips and potatoes for root ale');
+    expect(tryNext({ ...base, supply: null })).toEqual([]);
   });
 });

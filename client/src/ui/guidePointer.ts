@@ -25,11 +25,27 @@ export const EDGE_SIDE = 22;
 export const EDGE_CLAMP_TOP = 118;
 export const EDGE_CLAMP_BOTTOM = 150;
 
+/** A HUD box (layer px) the edge arrow keeps off. */
+export interface EdgeBox {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+/** Half the edge arrow's disc (28 px) for the keep-off test. */
+const EDGE_HALF = 14;
+
 /** OW-1: the edge arrow's spot inside the layer (w x h) for a target p off screen, and its turn (deg; 0 = pointing down) toward p. */
-export function edgeSpot(p: Point, w: number, h: number): { x: number; y: number; rot: number } {
-  const x = Math.min(Math.max(p.x, EDGE_SIDE), Math.max(EDGE_SIDE, w - EDGE_SIDE));
+export function edgeSpot(p: Point, w: number, h: number, avoid: readonly EdgeBox[] = []): { x: number; y: number; rot: number } {
+  let x = Math.min(Math.max(p.x, EDGE_SIDE), Math.max(EDGE_SIDE, w - EDGE_SIDE));
   const top = Math.min(EDGE_CLAMP_TOP, h / 2);
   const y = Math.min(Math.max(p.y, top), Math.max(top, h - EDGE_CLAMP_BOTTOM));
+  // T14-4 (tester 14 Dec): the arrow sat on the right button column (over Catalog, later Build): a spot inside a HUD box steps beside it,
+  // toward the middle of the screen, and still points the way.
+  for (const b of avoid) {
+    if (x + EDGE_HALF <= b.x || x - EDGE_HALF >= b.x + b.w || y + EDGE_HALF <= b.y || y - EDGE_HALF >= b.y + b.h) continue;
+    x = b.x + b.w / 2 >= w / 2 ? b.x - EDGE_HALF - 4 : b.x + b.w + EDGE_HALF + 4;
+  }
   const rot = (Math.atan2(-(p.x - x), p.y - y) * 180) / Math.PI;
   return { x, y, rot };
 }
@@ -50,7 +66,8 @@ export interface GuidePointer {
   readonly visible: boolean;
 }
 
-export function createGuidePointer(parent: HTMLElement, calm: () => boolean): GuidePointer {
+/** avoid (T14-4): HUD boxes in the layer's px that the edge arrow steps beside (the 3D right button column); absent = none (2D). */
+export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avoid?: () => readonly EdgeBox[]): GuidePointer {
   const root = el('div', 'guide-pointer');
   root.setAttribute('aria-hidden', 'true');
   // GUIDE PULSE (9 Dec): a soft ROUND ring for a world point only (the R16 square corner brackets are gone from the guide).
@@ -98,7 +115,7 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean): Gu
     let rot = 0;
     if (off) {
       // The arrow normally points DOWN (0 deg); it turns to point from the clamped spot toward the real target.
-      ({ x: px, y: py, rot } = edgeSpot(p, w, h));
+      ({ x: px, y: py, rot } = edgeSpot(p, w, h, avoid?.() ?? []));
     }
     if (off !== edge) {
       root.classList.toggle('edge', off);

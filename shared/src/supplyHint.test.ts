@@ -1,7 +1,7 @@
 // A4 OUT OF SUPPLY LINE: supplyHint.ts.
 import { describe, expect, it } from 'vitest';
 import type { SupplyInput } from './supplyHint.ts';
-import { cropPlural, missingCrop, supplyHint } from './supplyHint.ts';
+import { cropPlural, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
 import { createNewPlayer } from './newPlayer.ts';
 
 const empty: SupplyInput['tavern'] = { taps: [], tray: [], stash: [], brews: [], cooks: [] };
@@ -43,6 +43,17 @@ describe('supplyHint', () => {
   it('a brand-new player has stock: no line', () => {
     const s = createNewPlayer();
     expect(supplyHint({ materials: s.player.materials, tavern: s.tavern, landOpen: false })).toBeNull();
+  });
+  it('T14-2 supplyGoal: the end of the first hour (1 turnip, 3 turnip seeds, no potato) names the potato and the Seed Barrow', () => {
+    const g = supplyGoal({ turnip: 1, turnip_seed: 3 }, true);
+    expect(g).toMatchObject({ crop: 'potato', go: 'square', title: 'Get turnips and potatoes for root ale' });
+    expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant your 3 turnip seeds on Your land. The Seed Barrow on the castle square sells potato seeds to grow on Your land.');
+  });
+  it('T14-2 supplyGoal: seeds of the missing crop in the bag + land open = plant them; land closed = the stall; can brew = null', () => {
+    expect(supplyGoal({ potato: 1, turnip_seed: 3 }, true)).toMatchObject({ crop: 'turnip', go: 'land' });
+    expect(supplyGoal({ potato: 1, turnip_seed: 3 }, false)).toMatchObject({ crop: 'turnip', go: 'square' });
+    expect(supplyGoal({ turnip: 2, potato: 1 }, true)).toBeNull();
+    expect(supplyGoal({ carrot: 3 }, true)).toBeNull(); // carrot cider can be brewed
   });
   it('plurals', () => {
     expect(cropPlural('Turnip')).toBe('turnips');
