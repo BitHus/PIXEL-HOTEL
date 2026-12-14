@@ -15,8 +15,8 @@ import {
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
-  type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
+  saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
+  type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
   type TavernEvent, type TavernView, type DrinkTier, type TavernWorld, type CaskView, type DrinkId, type MenuRowView, type BuyResult,
@@ -98,6 +98,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   state: GameState;
   /** The text this game was opened from: it becomes the backup in confirmStarted(). Null: a new game, or a save tool already wrote the backup. */
   pendingBackup: string | null = null;
+  /** O1: the savedAt of the save text this game was opened from (null: a new game), read before open() writes anything. */
+  openedSavedAt: number | null = null;
   /** True when a save this build cannot use could not be copied away: nothing is written over it. */
   writeLocked = false;
   private halted = false;
@@ -191,6 +193,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
       }
       if (r.dropped > 0) keep(c.text);
       api.pendingBackup = c.text;
+      api.openedSavedAt = saveSummary(c.text)?.savedAt ?? null;
       const fallback = !failed ? null : c.from === 'older' ? FROM_OLDER_NOTICE : FROM_BACKUP_NOTICE;
       return finish(api, fallback, r.dropped > 0 ? DROPPED_NOTICE : null, r.migrated ? migratedNotice(r) : null);
     }
@@ -334,6 +337,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async rotateBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.rotateBlock(this, c, r); }
   async pickUpBlock(c: number, r: number): Promise<BlockResult> { return blocksFarmApi.pickUpBlock(this, c, r); }
   async hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult> { return blocksFarmApi.hitBlock(this, c, r, sweep); }
+  async useToyBlock(c: number, r: number): Promise<ToyResult> { return blocksFarmApi.useToyBlock(this, c, r); }
   async buyBlocks(blockId: string, qty: number): Promise<GainList | null> { return blocksFarmApi.buyBlocks(this, blockId, qty); }
   async upgradeRoom(roomId: number): Promise<Room | null> { return roomsApi.upgradeRoom(this, roomId); }
   async buildCellar(): Promise<Room | null> { return roomsApi.buildCellar(this); }

@@ -18,6 +18,8 @@ import type { RemoteAvatar } from './presence.ts';
 
 /** F8: half the width (world units) of a remote figure's tap box (a little wider than the own one: a finger on a moving figure). */
 const PICK_HALF = 0.45;
+/** O3: how see-through the others are while the own connection is lost (ghostStage 'faded'). */
+const GHOST_OPACITY = 0.35;
 const pickBox = new THREE.Box3();
 const pickHit = new THREE.Vector3();
 
@@ -56,7 +58,10 @@ export class RemoteAvatars3d {
     for (const [sid, e] of this.live) if (!keep.has(sid)) this.release(sid, e);
     for (const a of draw) {
       let e = this.live.get(a.sid);
-      if (!e) e = this.take(a);
+      if (!e) {
+        e = this.take(a);
+        if (this.faded) this.fadeFigure(e.c, true);
+      }
       this.follow(e, a, def, now);
       e.c.update(dt, now / 1000);
     }
@@ -66,6 +71,44 @@ export class RemoteAvatars3d {
   clear(): void {
     for (const [sid, e] of this.live) this.release(sid, e);
     this.last = -1;
+    this.faded = false;
+  }
+
+  /** O3 GHOSTS: true = the own connection dropped a while ago; the others are drawn see-through (ghostStage 'faded'). */
+  private faded = false;
+  /** Shared see-through copies of the figures' materials (the originals are shared by every doll: never changed themselves). */
+  private readonly ghostMats = new Map<THREE.Material, THREE.Material>();
+  setFaded(on: boolean): void {
+    if (on === this.faded) return;
+    this.faded = on;
+    for (const e of this.live.values()) this.fadeFigure(e.c, on);
+  }
+  private fadeFigure(c: Character, on: boolean): void {
+    c.root.traverse((o) => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || Array.isArray(m.material)) return;
+      const ud = m.userData as { ghostOrig?: THREE.Material };
+      if (on && !ud.ghostOrig) {
+        let g = this.ghostMats.get(m.material);
+        if (!g) {
+          g = m.material.clone();
+          g.transparent = true;
+          g.opacity = GHOST_OPACITY;
+          g.depthWrite = false;
+          this.ghostMats.set(m.material, g);
+        }
+        ud.ghostOrig = m.material;
+        m.material = g;
+      } else if (!on && ud.ghostOrig) {
+        m.material = ud.ghostOrig;
+        delete ud.ghostOrig;
+      }
+    });
+  }
+
+  /** D8 emotes together: every drawn figure with its sid and name (online/together.ts reads pos, yaw and gesture). */
+  figures(): { sid: number; name: string; c: Character }[] {
+    return [...this.live].map(([sid, e]) => ({ sid, name: e.name, c: e.c }));
   }
 
   /** Name plates of the drawn figures (nameplate3d PlateSource). */
@@ -125,6 +168,7 @@ export class RemoteAvatars3d {
   }
 
   private release(sid: number, e: Entry): void {
+    this.fadeFigure(e.c, false); // back in the pool with its own materials
     this.live.delete(sid);
     e.c.root.removeFromParent();
     this.pool.push(e.c);

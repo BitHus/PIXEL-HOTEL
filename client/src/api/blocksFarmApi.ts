@@ -38,6 +38,11 @@ import {
   type GainList,
   type SplicePreview,
   type BlockResult,
+  type ToyResult,
+  roomTapToyAt,
+  campfireSeats,
+  toggleDoor,
+  kickBall,
   type FarmView,
   type FoodId,
   type RoomLevel,
@@ -116,6 +121,40 @@ export const blocksFarmApi = {
     h.commitBlocks(res.state);
     if (res.kind === 'cracked') return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains, ...swept };
     return { kind: 'broken', room: h.roomById(room.id)!, c, r, gains, ...swept };
+  },
+
+  /** D7 TOY BLOCKS (shared toyActions.ts): a tap on a door (open / shut), a ball (kick) or a campfire (walk to a free side, then sit). */
+  async useToyBlock(h: LocalGameAPI, c: number, r: number): Promise<ToyResult> {
+    const room = h.room();
+    const me = h.avatarNow();
+    const reach = blockReachOf(bonusesOf(h.state.player));
+    const closer = (): ToyResult => {
+      const w = h.walkCloser(me, c, r);
+      return w.kind === 'walk' ? w : { kind: 'refused', problem: 'reach' };
+    };
+    const toy = roomTapToyAt(room, c, r);
+    if (toy === 'campfire') {
+      for (const seat of campfireSeats(room, h.grid, c, r, me)) {
+        const path = findPath(h.grid, me, seat.at);
+        if (!path) continue;
+        h.walkState = { avatar: { ...me, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null };
+        return { kind: 'campfire', c, r, path, seat: seat.at, face: seat.face };
+      }
+      return { kind: 'refused', problem: 'reach' };
+    }
+    if (toy === 'door') {
+      const res = toggleDoor(h.state, room.id, c, r, { standing: h.standingPoints(), from: me, reach });
+      if (!res.ok) return res.problem === 'reach' ? closer() : { kind: 'refused', problem: res.problem };
+      h.commitBlocks(res.state);
+      return { kind: 'door', room: h.roomById(room.id)!, c, r, open: res.open };
+    }
+    if (toy === 'ball') {
+      const res = kickBall(h.state, room.id, c, r, me, { standing: h.standingPoints(), reach });
+      if (!res.ok) return res.problem === 'reach' ? closer() : { kind: 'refused', problem: res.problem };
+      if (res.cells > 0) h.commitBlocks(res.state);
+      return { kind: 'ball', room: h.roomById(room.id)!, c, r, to: res.to, cells: res.cells };
+    }
+    return { kind: 'refused', problem: 'no_block' };
   },
 
   async buyBlocks(h: LocalGameAPI, blockId: string, qty: number): Promise<GainList | null> {

@@ -6,6 +6,9 @@
 import data from '../data/guestKinds.json';
 import { ODD_GUEST_AT, ODD_GUEST_EVERY } from './config.ts';
 
+/** D6 (owner 14 Dec): a visible gag the 3D view plays (look only): warming cold hands, the helmet set on the table, knitting. */
+export type OddGag = 'warm' | 'helmet' | 'knit';
+
 export interface OddKind {
   id: string;
   name: string;
@@ -15,6 +18,10 @@ export interface OddKind {
   lookNotes: string;
   /** True = a sing-along character (song.ts picks them first). */
   sings?: boolean;
+  /** D6: the gag the 3D view plays (absent = none). */
+  gag?: OddGag;
+  /** D6: clothing.json ids the 3D dressing puts on over the seeded look (never an ultra rare or legendary piece). */
+  dress?: { hat?: string; outer?: string };
   lines: { arrive: string[]; leave: string[] };
 }
 

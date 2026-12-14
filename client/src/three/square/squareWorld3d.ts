@@ -34,8 +34,9 @@ import { frustumOf, LONG, OUTSKIRTS, splitTown } from './squareQuadrants.ts';
 import { BoxCull, setTownCull } from './squareCull.ts';
 
 /** SQ3: the static meshes the tight box cull may hide (names set below and in townBackdrop3d.ts). */
-const TIGHT_CULL = /^town-(q\d|block-|back-|scape-)/;
+const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-)/;
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
+import { buildOuterRing, ringOn } from './outerRing3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
@@ -337,7 +338,11 @@ export function buildSquareWorld(room: Room): World {
   // hundred triangles) stay ONE unlit mesh.
   // TM6a NO PLATE (docs/PLAN-TOWN-CITY.md 2): the floating island is gone. The land runs on past the walls into haze (part of the outskirts mesh) and four
   // baked backdrop meshes (roads running on, roofs, fields, trees; north = the castle's inner yard) stand round the town.
-  for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy)) group.add(m);
+  // CS-1 OUTER RING (outerRing3d.ts, owner OK 14 Dec): mountains, falls, beach, dock and sea round the walls replace the backdrop's south,
+  // west and east sides and the old landscape (the north side, the castle's inner yard, stays). `?ring=0` = the old outskirts.
+  const ring = ringOn() ? buildOuterRing(w, h, snowy) : null;
+  for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy, ring !== null)) group.add(m);
+  if (ring) for (const m of ring.meshes) group.add(m);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
   // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
   const looks = townFacades();
@@ -365,7 +370,8 @@ export function buildSquareWorld(room: Room): World {
   freeTemplate(t);
   const town = splitTown(baked.solid, w, h);
   // The land joins the outskirts mesh (both are always in view and cast no shadow): one draw call less.
-  town[OUTSKIRTS] = joinBaked([...(town[OUTSKIRTS] ? [town[OUTSKIRTS]!] : []), townLandGeometry(w, h, snowy)]);
+  // CS-1: with the outer ring the land is the ring's own meadow (ringCoast3d.ts).
+  town[OUTSKIRTS] = joinBaked([...(town[OUTSKIRTS] ? [town[OUTSKIRTS]!] : []), ...(ring ? [] : [townLandGeometry(w, h, snowy)])]);
   town[OUTSKIRTS]?.computeBoundingSphere();
   town.forEach((geo, q) => {
     if (!geo) return;
@@ -417,6 +423,7 @@ export function buildSquareWorld(room: Room): World {
     cull(camera: THREE.Camera) {
       camera.updateMatrixWorld();
       boxCull.apply(frustumOf(camera));
+      ring?.afterCull();
     },
     cutaway(camX: number, camZ: number, dt: number) {
       const len = Math.hypot(camX, camZ) || 1;
@@ -424,6 +431,7 @@ export function buildSquareWorld(room: Room): World {
     },
     animate(tt: number) {
       smoke.update(tt);
+      ring?.animate(tt);
       if (wheel && !reducedMotion()) wheel.rotation.x = tt * 0.45;
       if (water) {
         // WT1: the shared water look stands still under reduced motion (drawn, not moving).

@@ -14,6 +14,12 @@ export const DOOR_WIDTH = 64;
 /** The door zone: 2 x 2 cells on the floor just inside the door (BG1). */
 export const DOOR_ZONE_W = 64;
 export const DOOR_ZONE_H = 64;
+/** DOOR INTENT (owner 14 Dec): a stick / WASD push out through a door must last this long (ms) on its mat before it goes through. */
+export const DOOR_LEAN_MS = 350;
+/** ...and point this close to straight out (cosine of the angle between the push and the door's outward direction). */
+export const DOOR_LEAN_DOT = 0.7;
+/** A tap this far (px) past a room's bottom door line, within the doorway, is a tap on the door itself. */
+export const DOOR_TAP_BEYOND_PX = 64;
 
 export type RoomLevel = 1 | 2 | 3;
 export const ROOM_MAX_LEVEL: RoomLevel = 3;

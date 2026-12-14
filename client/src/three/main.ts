@@ -406,6 +406,7 @@ async function start(): Promise<void> {
     // S2: visit a suite by public name (online/visit3d.ts) + the own suite as a live room.
     shown: () => ({ room: view.room, items: view.items }),
     wave: () => emotes.play('wave'),
+    sparkle: (x, y, z) => particles.burst('dust', x, y, z, 14, [1, 0.83, 0.35]),
     visits: { api, ui, seats: places.seats, show: places.showData, openSuite: places.openSuite, attach: places.attachVisit },
   });
   if (online) chatLive.on = () => online.chatOn;

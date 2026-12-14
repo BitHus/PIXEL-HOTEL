@@ -284,6 +284,30 @@ export function springBoing(apex: number): CuePart[] {
   ];
 }
 
+/** D7 TOY DOOR: opening = a short wooden creak that bends up; shutting = a soft knock (a low thud and a click of the latch). */
+export function toyDoor(open: boolean): CuePart[] {
+  if (open) {
+    return [
+      { t: 'tone', wave: 'sawtooth', f0: 180, f1: 260, s: 0.22, g: 0.018 },
+      { t: 'hiss', s: 0.18, g: 0.015, filter: 'bandpass', freq: 1400 },
+    ];
+  }
+  return [
+    { t: 'tone', wave: 'sine', f0: 140, f1: 90, s: 0.12, g: 0.09 },
+    { t: 'hiss', s: 0.03, g: 0.04, filter: 'bandpass', freq: 2200, at: 0.05 },
+  ];
+}
+
+/** D7 KICK BALL: a soft leather thump, then a short rolling rumble that lasts longer the farther it rolls (cells 0 = only a dull bump). */
+export function ballKick(cells: number): CuePart[] {
+  const parts: CuePart[] = [
+    { t: 'tone', wave: 'sine', f0: 210, f1: 120, s: 0.09, g: 0.1 },
+    { t: 'hiss', s: 0.03, g: 0.04, filter: 'lowpass', freq: 900 },
+  ];
+  if (cells > 0) parts.push({ t: 'hiss', s: 0.12 + 0.1 * Math.min(4, cells), g: 0.02, filter: 'lowpass', freq: 380, at: 0.06 });
+  return parts;
+}
+
 /** FV18 RIPE CHIME: a plant you can see just ripened. Two soft rising bell notes, quieter than the call bell. */
 export function ripeChime(): CuePart[] {
   return [

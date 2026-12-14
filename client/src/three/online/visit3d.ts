@@ -1,11 +1,13 @@
 // ONLINE S2 CLIENT: VISIT A SUITE BY PUBLIC NAME (docs/PLAN-ONLINE-TEST-2ACC.md S2 = O5; behind the online test flags). The server's
 // read-only RoomView (GET /api/visit/name/<name>: unknown, closed door and blocked all answer 'no room') becomes a data room (shared
 // roomFromView) shown in the one RoomView3d, with the read-only guard on the api (hotel/publicGuard.ts: walk and sit on the room's own
-// grid, every build / punch / plant / drop / door call refused). Walking out through the door zone (or Leave) opens the own suite.
+// grid, every build / punch / plant / drop / door call refused). Out through the door (DOOR INTENT, game/doorIntent.ts: a tap on the doorway,
+// the door button on its mat, the stick pushed out through it; walking over the mat never) or Leave opens the own suite.
 // While a visit is shown, onlineTile3d.ts joins its live space room:<key>, so the host and other visitors walk in it live. No rules here.
 import type * as THREE from 'three';
 import { getFurnitureType, liveRoomKey, onMainDoor, roomArrival, roomFromView, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
+import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -43,32 +45,38 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
   const guard = createPublicGuard(d.api);
   let key: string | null = null;
   let owner = '';
-  /** The door zone: armed once the avatar stood off it (it arrives on it). */
-  let onDoor = true;
+  /** The door (DOOR INTENT): only when meant. */
+  const doorWatch = createDoorWatch();
+  const DOOR: DoorHere = { key: 'visit-door', out: OUT_DOWN, label: 'Leave the room', go: () => void leave() };
   let going = false;
 
-  function walkTo(to: Point): void {
+  function walkTo(to: Point, then: (() => void) | null = null): void {
     void d.api.walk(to).then((path) => {
       if (!path) return d.toast('There is no way there.');
-      if (path.length > 1) d.me.follow(path, null, true);
+      if (path.length > 1) d.me.follow(path, then, true);
+      else then?.();
     });
   }
 
   const place: Place3d = {
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (d.seats.tap(ray, ground)) return true;
-      if (ground) walkTo(ground);
+      if (!ground) return true;
+      const room = d.shownRoom();
+      const standing = onMainDoor(room, d.me.pos) && !d.me.c.walking;
+      if (standing && (onMainDoor(room, ground) || tapsDoorway(room, ground))) void leave();
+      else if (tapsDoorway(room, ground)) walkTo(matMiddle(room), () => onMainDoor(d.shownRoom(), d.me.pos) && void leave());
+      else walkTo(ground);
       return true;
     },
-    update() {
+    update(dt) {
       if (!key) return;
-      const on = onMainDoor(d.shownRoom(), d.me.pos);
-      if (on && !onDoor) void leave();
-      onDoor = on;
+      doorWatch.frame(onMainDoor(d.shownRoom(), d.me.pos) ? DOOR : null, d.me.c.walking, dt);
     },
     leave() {
       // Another data room took the screen (its own guard is on now): only the visit state goes.
       key = null;
+      doorWatch.reset();
     },
   };
 
@@ -101,8 +109,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       }
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
-      onDoor = true;
-      d.toast(`${owner}'s room. Walk out the door to leave.`);
+      doorWatch.reset();
+      d.toast(`${owner}'s room. Stand on the door mat and tap Leave the room to go.`);
       return true;
     } finally {
       going = false;

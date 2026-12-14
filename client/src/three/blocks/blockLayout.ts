@@ -21,6 +21,10 @@ export interface BlockInstance {
   /** STYLE 7: a stairs block (its own stepped mesh) and the side it rises toward (0 north, 1 east, 2 south, 3 west). */
   stairs?: boolean;
   facing?: number;
+  /** D7 TOY BLOCKS: the tap toy it is (its own proportions in blocks3d: a low fire, a smaller ball, a door slab when open). */
+  toy?: 'door' | 'ball' | 'campfire';
+  /** D7: a toy door that stands open. */
+  open?: boolean;
 }
 
 /** Every block of the room with its crack stage at `now`, bottom first per cell. */
@@ -28,8 +32,21 @@ export function blockInstances(room: Room, now: number): BlockInstance[] {
   return blockList(room).map(({ c, r, level, block }) => {
     const type = getBlockType(block.id);
     const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
+    if (type.use === 'door' || type.use === 'ball' || type.use === 'campfire') return block.open === true ? { ...b, toy: type.use, open: true } : { ...b, toy: type.use };
     return type.shape === 'stairs' ? { ...b, stairs: true, facing: stairFacing(block.facing) } : b;
   });
+}
+
+/**
+ * D7: the box of a tap toy inside its cell (fractions of a block): sx / sy / sz = size, ox / oz = offset of its middle. A shut door and
+ * the others stand in the middle; an OPEN door is a thin slab swung against the cell's west side (the player walks past it).
+ */
+export function toyBox(b: Pick<BlockInstance, 'toy' | 'open'>): { sx: number; sy: number; sz: number; ox: number; oz: number } {
+  if (b.toy === 'ball') return { sx: 0.62, sy: 0.62, sz: 0.62, ox: 0, oz: 0 };
+  if (b.toy === 'campfire') return { sx: 0.84, sy: 0.42, sz: 0.84, ox: 0, oz: 0 };
+  if (b.toy === 'door' && b.open) return { sx: 0.14, sy: 1, sz: 0.92, ox: -0.41, oz: 0 };
+  if (b.toy === 'door') return { sx: 0.92, sy: 1, sz: 0.92, ox: 0, oz: 0 };
+  return { sx: 1, sy: 1, sz: 1, ox: 0, oz: 0 };
 }
 
 /** STYLE 7: the yaw (radians about +y) that turns the stair mesh (built rising toward -z = north) to its facing. */
@@ -65,7 +82,7 @@ export function groupBy<K>(list: readonly BlockInstance[], keyOf: (b: BlockInsta
     if (!g) out.set(k, (g = { key: '', items: [] }));
     g.items.push(b);
   }
-  for (const g of out.values()) g.key = g.items.map((b) => `${b.c},${b.r},${b.level}`).join(';');
+  for (const g of out.values()) g.key = g.items.map((b) => `${b.c},${b.r},${b.level}${b.open ? 'o' : ''}`).join(';');
   return out;
 }
 

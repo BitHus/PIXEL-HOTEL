@@ -2,6 +2,7 @@
 // Create account / log in (name + password, 13+ box, no email), log out, cloud save status, Sync now and the save-conflict dialog.
 // Holds no rule: sync decisions are shared/src/saveConflict.ts + api/cloudSave.ts.
 
+import { saveSummary } from '@pixel-hotel/shared';
 import type { CloudResult, CloudSave, SyncResult } from '../api/cloudSave.ts';
 import './accountSheets.css';
 import { accountMessage, saveTime } from './accountText.ts';
@@ -137,7 +138,10 @@ export function createAccountPanel(parent: HTMLElement, hooks: AccountHooks): Ac
     }
     if (r.action === 'conflict') {
       say('Two different saves. Choose one.');
-      const choice = await askSaveConflict(parent, r.localAt, r.remoteAt);
+      // O2: both sides' contents (the cloud one read for showing only; a failed read shows the times alone).
+      const peek = await cloud.peekCloud();
+      const details = { local: saveSummary(hooks.localSaveText()), cloud: peek.ok ? saveSummary(peek.text) : null, now: hooks.now() };
+      const choice = await askSaveConflict(parent, r.localAt, r.remoteAt, details);
       if (choice === null) return say('Nothing changed. Tap Sync now to choose later.');
       const done = await cloud.resolve(choice, hooks.localSaveText(), hooks.now());
       if (!done.ok) return say(accountMessage(done.error));

@@ -5,7 +5,7 @@
 // the wiring watches again on the next place change). The WebSocket class and the
 // timers are passed in, so it runs in tests without a network. It only sends requests and hands server messages on; it draws nothing.
 import {
-  backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
+  backoffJitterMs, backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
 } from '@pixel-hotel/shared';
 
 /** The part of the browser WebSocket this uses. */
@@ -26,6 +26,8 @@ export interface LiveSocketDeps {
   makeSocket: (url: string) => SocketLike;
   setTimer: (fn: () => void, ms: number) => unknown;
   clearTimer: (id: unknown) => void;
+  /** O3 FULL JITTER: a number in [0, 1) per reconnect wait (backoffJitterMs); absent = the plain step waits (tests). */
+  random?: () => number;
 }
 
 export type LiveStatus = 'off' | 'connecting' | 'open' | 'waiting' | 'stopped';
@@ -150,6 +152,22 @@ export class LiveSocket {
     if (this.hello && !this.watching) this.raw({ t: 'doors' });
   }
 
+  /**
+   * O3: the page came back on screen or the browser went online: a socket waiting out a reconnect wait tries NOW (the wait back to the
+   * first step). An open socket gets a ping (a socket that died while asleep then closes and reconnects). Nothing for a stopped or
+   * watch socket (a final refusal stays final; the wiring watches again on the next place change).
+   */
+  nudge(): void {
+    if (this.watching) return;
+    if (this.status === 'waiting') {
+      if (this.retry !== null) this.deps.clearTimer(this.retry);
+      this.retry = null;
+      this.tries = 0;
+      this.status = 'off';
+      this.start();
+    } else if (this.status === 'open' && this.hello) this.raw({ t: 'ping' });
+  }
+
   /** True after the server's hello (requests are sent). */
   get ready(): boolean {
     return this.hello;
@@ -211,7 +229,8 @@ export class LiveSocket {
       return;
     }
     this.status = 'waiting';
-    const wait = backoffMs(this.tries++);
+    const tries = this.tries++;
+    const wait = this.deps.random ? backoffJitterMs(tries, this.deps.random()) : backoffMs(tries);
     this.retry = this.deps.setTimer(() => {
       this.retry = null;
       this.status = 'off';

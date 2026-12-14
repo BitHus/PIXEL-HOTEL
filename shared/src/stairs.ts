@@ -8,6 +8,7 @@
 import { BUILD_CELL, NAV_STEP_MAX } from './config.ts';
 import { getBlockType, isBlockId, type BlockCell } from './blockTypes.ts';
 import { blockStack, type Room } from './room.ts';
+import { toyWalkLevel } from './toyBlocks.ts';
 import type { Point } from './types.ts';
 
 export type StairFacing = 0 | 1 | 2 | 3;
@@ -36,8 +37,10 @@ export function topStair(room: Room, c: number, r: number): StairFacing | null {
   return top && isStairsId(top.id) ? stairFacing(top.facing) : null;
 }
 
-/** The walk level of a cell: the stack size, half a level lower when its top is a stair. */
+/** The walk level of a cell: the stack size, half a level lower when its top is a stair. D7: a tap toy on top decides (toyWalkLevel). */
 export function cellWalkLevel(room: Room, c: number, r: number): number {
+  const toy = toyWalkLevel(room, c, r);
+  if (toy !== null) return toy;
   const n = blockStack(room, c, r).length;
   return topStair(room, c, r) === null ? n : n - 0.5;
 }
@@ -81,6 +84,9 @@ export function groundLevelAt(room: Room, p: Point): number {
   const c = Math.floor(p.x / BUILD_CELL);
   const r = Math.floor(p.y / BUILD_CELL);
   const n = blockStack(room, c, r).length;
+  // D7: an open toy door is walked through at the level under it (a shut one is a wall: never stood on, drawn at its stack).
+  const toy = toyWalkLevel(room, c, r);
+  if (toy !== null && toy < n) return toy;
   const f = topStair(room, c, r);
   if (f === null) return n;
   const [fx, fy] = FACING_VEC[f]!;

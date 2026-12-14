@@ -37,6 +37,7 @@ import { createPlayerCard3d, type PlayerCard3d } from './playerCard3d.ts';
 import { PresenceStore } from './presence.ts';
 import { RemoteAvatars3d } from './remoteAvatars3d.ts';
 import { createPublicNameCard } from './publicNameCard3d.ts';
+import { createTogether, HIGH_FIVE_MS, SELF, togetherLine, type Meeter } from './together.ts';
 import { createVisit3d, type Visit3d } from './visit3d.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
@@ -47,6 +48,8 @@ import { setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { ghostStage } from '@pixel-hotel/shared';
+import { createOnlineDot3d, onlineDotOf } from './onlineDot3d.ts';
 
 /** The stored session is read again at most this often (ms): a sign in / out in the Account panel is seen within it. */
 const SESSION_READ_MS = 500;
@@ -94,6 +97,8 @@ export interface Online3dDeps {
   addToMenu(icon: 'online' | 'room', label: string, title: string, on: () => void): HTMLButtonElement;
   toast(text: string): void;
   chat: { on(fn: (l: { kind: string; who?: string; text: string }) => void): () => void; post(l: { kind: 'say' | 'system'; who?: string; text: string }): unknown };
+  /** D8 emotes together: a small gold puff at this spot (world units). */
+  sparkle?(x: number, y: number, z: number): void;
   /** World point -> CSS px (the chat bubbles over remote heads). */
   toScreen(p: THREE.Vector3): { x: number; y: number };
   plates: { addSource(fn: PlateSource): void };
@@ -152,7 +157,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     makeSocket: (url) => new WebSocket(url) as unknown as SocketLike,
     setTimer: (fn, ms) => window.setTimeout(fn, ms),
     clearTimer: (id) => window.clearTimeout(id as number),
+    random: Math.random, // O3 full jitter: a server restart does not bring everyone back in the same second
   });
+  // O3: back on screen or the browser online again = try at once (no waiting out a 30 s step).
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible') socket.nudge();
+  });
+  window.addEventListener('online', () => socket.nudge());
+  /** O3 GHOSTS: when the own connection dropped while in a space (performance.now ms), or null. */
+  let lostAt: number | null = null;
+  const dot = createOnlineDot3d();
   /** The stored session (read every SESSION_READ_MS) and the token a FINAL refusal holds (no reconnect loop for that session). */
   let session = sessionNow(d.storage);
   let sessionReadAt = -Infinity;
@@ -226,6 +240,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     toast: d.toast,
     rules,
     changed: () => panel?.refresh(),
+    joined: () => joined !== null,
   });
   // WATCH (owner L20): the space watched read-only now, the server's switch (health), and a hold after a refusal or drop.
   let watching: LiveWatchSpace | null = null;
@@ -466,6 +481,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     store.clear();
     remote.clear();
     walks.reset();
+    lostAt = null;
   }
   /** A sign in, a sign out or another account: start over (solo until the new session is known). */
   function readSession(now: number): void {
@@ -489,6 +505,26 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     syncTile();
   }
 
+  // D8 S1 EMOTES TOGETHER: you and another player (or two others) face to face with the same emote (online/together.ts).
+  const together = createTogether();
+  function meet(now: number, self: boolean): void {
+    const figures = remote.figures();
+    if (figures.length === 0) return;
+    const person = (id: number, name: string, c: (typeof figures)[number]['c']): Meeter => ({ id, name, pos: c.pos, yaw: c.root.rotation.y, gesture: c.gestureNow, walking: c.walking });
+    const people = figures.map((f) => person(f.sid, f.name, f.c));
+    if (self) people.unshift(person(SELF, '', d.me.c));
+    for (const m of together.step(people, now)) {
+      const of = (id: number) => (id === SELF ? d.me.c : figures.find((f) => f.sid === id)!.c);
+      const [a, b] = [of(m.a.id), of(m.b.id)];
+      if (m.emote === 'wave') {
+        a.gesture('cheer', HIGH_FIVE_MS);
+        b.gesture('cheer', HIGH_FIVE_MS);
+      }
+      d.sparkle?.((a.root.position.x + b.root.position.x) / 2, Math.max(a.headTopY(), b.headTopY()), (a.root.position.z + b.root.position.z) / 2);
+      if (m.a.id === SELF) d.toast(togetherLine(m.emote, m.b.name || 'a friend'));
+    }
+  }
+
   function tick(now: number): void {
     readSession(now);
     gifts?.tick(now);
@@ -496,6 +532,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const ready = gate() === 'ready';
     if (ready) askOwnName(now);
     const want = ready && nameKnown !== 'none' && !idleOut ? liveSpaceNow() : null;
+    dot.set(onlineDotOf({ gate: gate(), named: nameKnown === 'set', status: socket.status, watchOnly: socket.watchOnly, wanted: want !== null }));
     // Entering the square or the lobby without a public name: the card opens once (the only thing that stands between you and the others).
     if (ready && nameKnown === 'none' && !nameOffered && liveSpaceNow() !== null && !nameCard.isOpen) {
       nameOffered = true;
@@ -519,8 +556,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     wasWalking = walking;
     const send = walks.tick(now);
     if (send) socket.walk(send.x, send.y);
+    // O3 GHOSTS: the connection away = the others stay a moment, then go see-through, then go (no frozen figures); the reconnect's
+    // space_state brings them back.
+    if (socket.ready) lostAt = null;
+    else lostAt ??= now;
+    const ghost = ghostStage(lostAt, now);
+    if (ghost === 'gone' && store.space !== null) store.clear();
+    remote.setFaded(ghost === 'faded');
     if (store.space !== joined) return remote.clear();
     remote.update(store.avatars(now), d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(joined), now);
+    meet(now, true);
     chat.tick(now);
   }
 

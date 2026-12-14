@@ -9,7 +9,13 @@ import { applyEmote, isEmoteGesture, type EmoteGesture } from './emotePoses.ts';
 
 export type BodyState = 'idle' | 'walk' | 'sit' | 'lie';
 /** TAVERN 10 DEC: 'talk' = hands that tell a story (table talk), 'toast' = the mug raised, clinked and lowered (tavern/tableLife.ts, TOAST_S). */
-export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | EmoteGesture;
+export type Gesture = 'wave' | 'cheer' | 'eat' | 'drink' | 'swing' | 'chop' | 'punch' | 'death' | 'talk' | 'toast' | 'floorsit' | GuestGesture | EmoteGesture;
+/** D6 (owner 14 Dec) tavern guests: the waiting posture (shared waitPosture.ts: 'drum' = fingers tap the table and the eyes wander,
+ *  'call' = head up and a wave now and then) and the odd guests' gags ('warm' = rubs and blows on cold hands, 'knit'). Loops. */
+export type GuestGesture = 'drum' | 'call' | 'warm' | 'knit';
+/** D6: the 'call' posture waves for this long (s) at the start of every WAIT_CALL_EVERY_S. */
+export const WAIT_CALL_WAVE_S = 1.2;
+export const WAIT_CALL_EVERY_S = 3;
 /** TAVERN 10 DEC: one toast's length (s): up 0.3, the clink at about 0.6, down from 1.2. */
 export const TOAST_POSE_S = 1.6;
 export type ActionGesture = 'swing' | 'chop' | 'punch';
@@ -390,6 +396,56 @@ export function poseFor(p: PoseIn): Pose {
       r.head.x = -0.12 * k;
       break;
     }
+    case 'drum': {
+      // D6 waiting a while: the right hand rests on the table and the fingers drum in bursts; the eyes wander to the bar and back.
+      const s = p.seed;
+      const burst = Math.sin(t * 1.4 + s) > -0.2 ? Math.max(0, Math.sin(t * 17)) : 0;
+      r.armR.x = -0.55;
+      r.foreR.x = -1.05 + burst * 0.16;
+      r.armR.z = 0.16;
+      r.handR.x = -burst * 0.3;
+      r.head.y = Math.sin(t * 0.8 + s) * 0.45;
+      r.head.x = -0.05;
+      break;
+    }
+    case 'call': {
+      // D6 waiting long: head up toward the bar, and every WAIT_CALL_EVERY_S a wave of WAIT_CALL_WAVE_S (else the hand half raised).
+      const ph = (t + p.seed * 0.37) % WAIT_CALL_EVERY_S;
+      const up = ph < WAIT_CALL_WAVE_S ? Math.sin((ph / WAIT_CALL_WAVE_S) * Math.PI) : 0;
+      r.head.x = -0.22;
+      r.head.z = -0.05 * up;
+      r.armR.z = 0.5 + up * 2.0;
+      r.armR.x = -0.5 + up * 0.3;
+      r.foreR.x = -0.6 + up * 0.4;
+      r.foreR.z = up * Math.sin(t * 11) * 0.45;
+      break;
+    }
+    case 'warm': {
+      // D6 WET FISHER: both hands up in front of the mouth, rubbed together, a breath blown on them now and then, a cold shiver.
+      const rub = Math.sin(t * 9 + p.seed);
+      const blow = pulse(t, 3.2, p.seed);
+      r.armL.x = r.armR.x = -0.95 - blow * 0.25;
+      r.foreL.x = r.foreR.x = -1.45 - blow * 0.2;
+      r.armL.z = -0.38;
+      r.armR.z = 0.38;
+      r.armL.y = 0.25 + rub * 0.08;
+      r.armR.y = -0.25 + rub * 0.08;
+      r.chest.z = Math.sin(t * 38) * 0.018;
+      r.head.x = 0.08 + blow * 0.1;
+      break;
+    }
+    case 'knit': {
+      // D6 KNITTING GRAN: both hands together in front, the needles click in turn, the head bent over the work.
+      const k = Math.sin(t * 6.5 + p.seed);
+      r.armL.x = r.armR.x = -0.62;
+      r.foreL.x = -1.2 - k * 0.12;
+      r.foreR.x = -1.2 + k * 0.12;
+      r.armL.z = 0.22;
+      r.armR.z = -0.22;
+      r.head.x = 0.22;
+      r.head.y = Math.sin(t * 0.5 + p.seed) * 0.08;
+      break;
+    }
     case 'swing': {
       // One play over its time (it loops while the gesture is held without a time).
       const dur = p.gdur ?? ACTION_MS.swing / 1000;
@@ -421,6 +477,26 @@ export function poseFor(p: PoseIn): Pose {
       r.armL.z = -0.35;
       r.armR.z = 0.4;
       r.foreL.x = r.foreR.x = -0.2;
+      r.skirt.x = -0.8;
+      r.cape.x = 0.1;
+      break;
+    }
+    case 'floorsit': {
+      // D8: sits down on the ground, legs out, leaning back on both hands (a seat or a bed keeps its own pose).
+      if (p.state !== 'idle') break;
+      o.hip.y = -0.17; // the doll's hips are 0.3 up: the pelvis comes to rest on the floor
+      r.hips.z = 0;
+      r.thighL.x = r.thighR.x = -1.5;
+      r.thighL.z = -0.16;
+      r.thighR.z = 0.16;
+      r.shinL.x = 0.08;
+      r.shinR.x = 0.16;
+      r.chest.x = -0.12;
+      r.head.x = 0.04;
+      r.armL.x = r.armR.x = 0.45;
+      r.armL.z = -0.4;
+      r.armR.z = 0.4;
+      r.foreL.x = r.foreR.x = -0.05;
       r.skirt.x = -0.8;
       r.cape.x = 0.1;
       break;
@@ -487,6 +563,20 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
   } else if (gesture === 'toast') {
     f.joy = true;
     f.mouth = 'smile';
+  } else if (gesture === 'drum') {
+    // D6: a little impatient (brows a touch worried), mouth shut.
+    f.mouth = 'flat';
+    f.brow = 0.18;
+  } else if (gesture === 'call') {
+    f.mouth = Math.sin(t * 6) > 0.3 ? 'o' : 'flat';
+    f.brow = 0.3;
+    f.browY = 0.02;
+  } else if (gesture === 'warm') {
+    f.mouth = 'o';
+    f.eyes = blink ? 0.12 : 0.75;
+  } else if (gesture === 'knit') {
+    f.mouth = 'smile';
+    f.eyes = blink ? 0.12 : 0.6;
   } else if (gesture === 'swing' || gesture === 'chop' || gesture === 'punch') {
     f.mouth = 'o';
     f.brow = -0.25;
@@ -499,6 +589,13 @@ export function faceFor(mood: Mood, gesture: Gesture | null, blink: boolean, t: 
     f.mouth = 'o';
   } else if (gesture === 'kiss') {
     f.mouth = 'o';
+  } else if (gesture === 'yawn') {
+    f.mouth = 'o';
+    f.eyes = 0.1;
+  } else if (gesture === 'bow' || gesture === 'point' || gesture === 'floorsit') {
+    f.mouth = 'smile';
+  } else if (gesture === 'shrug') {
+    f.browY = 0.03;
   } else if (gesture === 'dance1' || gesture === 'dance2' || gesture === 'dance3' || gesture === 'dance4') {
     f.mouth = 'smile';
   } else if (gesture === 'death') {

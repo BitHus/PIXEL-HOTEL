@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getClothing } from './clothing.ts';
 import { ODD_GUEST_AT, ODD_GUEST_EVERY, SHOP_TICK_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern, type TavernEvent } from './guests.ts';
@@ -14,6 +15,16 @@ describe('NC-1 odd guests', () => {
     expect(new Set(ODD_KINDS.map((k) => k.lookSeed)).size).toBe(ODD_KINDS.length);
     expect(ODD_KINDS.filter((k) => k.sings)).toHaveLength(1);
     for (const k of ODD_KINDS) for (const l of [...k.lines.arrive, ...k.lines.leave]) expect(l.length, l).toBeLessThanOrEqual(48);
+  });
+
+  it('D6: the three gag guests (warm, helmet, knit) wear only everyday clothes that exist', () => {
+    expect(new Set(ODD_KINDS.map((k) => k.gag).filter(Boolean))).toEqual(new Set(['warm', 'helmet', 'knit']));
+    for (const k of ODD_KINDS)
+      for (const id of Object.values(k.dress ?? {})) {
+        const c = getClothing(id);
+        expect(c, `${k.id} ${id}`).toBeTruthy();
+        expect(['common', 'rare'], `${k.id} ${id}`).toContain(c!.rank);
+      }
   });
 
   it('deterministic by the id: only |id| % ODD_GUEST_EVERY === ODD_GUEST_AT, every kind takes a turn', () => {

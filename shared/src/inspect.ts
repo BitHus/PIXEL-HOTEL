@@ -140,6 +140,9 @@ const TOY_LINES: Readonly<Record<ToyUse, string>> = {
   spring: 'Bounces you high; jump on it to go higher',
   bell: 'Rings; in the tavern the guest who waited longest feels seen',
   lantern: 'Glows and counts as decor',
+  door: 'Tap to open or shut it; you walk through when it is open',
+  ball: 'Tap to kick it; it rolls a few cells',
+  campfire: 'Tap to sit by the fire',
 };
 
 /** The card for a tapped thing, or null when it is unknown. */

@@ -21,6 +21,19 @@ export function planSync(localAt: number | null, remoteAt: number | null, lastSy
   return localAt > remoteAt ? 'upload' : 'download'; // neither is past the last sync: the newest wins
 }
 
+/**
+ * O1 PULL ON START / ON RETURN: what to offer when the game opens (or comes back on screen) with a session. `localAt` is the savedAt this
+ * device had BEFORE this session wrote anything (the save it was opened from, or the one written when it was hidden): the clock writes
+ * that the game makes by itself on opening are not 'playing here'. 'offer_load' = only the cloud moved on (one card: load it?);
+ * 'conflict' = both moved on (the two-sided choice); 'none' = nothing to ask (the automatic push takes care of an 'upload').
+ * NEVER loads by itself: every outcome but 'none' waits for the player's yes.
+ */
+export type PullAction = 'offer_load' | 'conflict' | 'none';
+export function pullAction(localAt: number | null, remoteAt: number | null, lastSyncAt: number | null): PullAction {
+  const plan = planSync(localAt, remoteAt, lastSyncAt);
+  return plan === 'download' ? 'offer_load' : plan === 'ask' ? 'conflict' : 'none';
+}
+
 /** The side that is newest (the default choice in the dialog). */
 export function newestSide(localAt: number, remoteAt: number): 'local' | 'cloud' {
   return localAt > remoteAt ? 'local' : 'cloud';

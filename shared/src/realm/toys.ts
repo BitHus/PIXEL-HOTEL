@@ -1,7 +1,7 @@
 // C3 TOY BLOCKS in the realm (shared/src/toyBlocks.ts has the rules; this file reads them off the realm grid). A placed toy is its plain
 // kind ("song_block", "spring_cushion", ...): nothing new is saved. Pure.
 import type { ToyUse } from '../blockTypes.ts';
-import { songNote, toyUseOf } from '../toyBlocks.ts';
+import { songNote, TAP_TOYS, toyUseOf } from '../toyBlocks.ts';
 import { getCell, kindOf, type RealmGrid } from './grid.ts';
 import { realmBlockId } from './kinds.ts';
 
@@ -20,6 +20,8 @@ export function realmToyAt(g: RealmGrid, x: number, y: number, z: number): ToyUs
   let u = list[idx];
   if (u === undefined) {
     u = toyUseOf(realmBlockId(g.palette[idx] ?? 'air'));
+    // D7: the tap toys (door, ball, campfire) are plain blocks on the land for now (no per-cell realm state).
+    if (u !== null && TAP_TOYS.includes(u)) u = null;
     list[idx] = u;
   }
   return u;

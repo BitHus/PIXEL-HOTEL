@@ -130,6 +130,52 @@ describe('LiveSocket', () => {
     expect(r2.timers).toHaveLength(0);
     expect(r2.live.status).toBe('stopped');
   });
+  it('O3 nudge (back on screen / browser online): a waiting socket reconnects NOW and its wait goes back to the first step', () => {
+    const r = rig();
+    r.live.join('square', look);
+    r.sockets[0]!.open();
+    r.sockets[0]!.server({ t: 'hello', you: 1, v: 1 });
+    r.sockets[0]!.drop();
+    r.fire(1_000);
+    r.sockets[1]!.drop(); // second wait = 2 s
+    expect(r.timers.some((t) => t.ms === 2_000)).toBe(true);
+    r.live.nudge();
+    expect(r.sockets).toHaveLength(3); // a new socket at once
+    expect(r.timers.some((t) => t.ms === 2_000)).toBe(false); // the old wait is gone
+    r.sockets[2]!.drop();
+    expect(r.timers.some((t) => t.ms === 1_000)).toBe(true); // back to the first step
+  });
+  it('O3 nudge leaves an open socket open (one ping) and a stopped one stopped', () => {
+    const r = rig();
+    r.live.join('square', look);
+    const s = r.sockets[0]!;
+    s.open();
+    s.server({ t: 'hello', you: 1, v: 1 });
+    r.live.nudge();
+    expect(r.sockets).toHaveLength(1);
+    expect(s.sent.at(-1)).toEqual({ t: 'ping' });
+    r.live.stop();
+    r.live.nudge();
+    expect(r.sockets).toHaveLength(1);
+    expect(r.live.status).toBe('stopped');
+  });
+  it('O3 full jitter: with a random source the waits spread under the step wait', () => {
+    const waits: number[] = [];
+    let k = 0;
+    const rolls = [0.5, 0.1];
+    const live = new LiveSocket({
+      url: 'wss://x/ws',
+      token: () => 'tok',
+      makeSocket: () => sock,
+      setTimer: (_fn, ms) => (waits.push(ms), 1),
+      clearTimer: () => {},
+      random: () => rolls[k++]!,
+    });
+    const sock = new FakeSocket();
+    live.start();
+    sock.drop();
+    expect(waits).toEqual([500]); // 0.5 x 1 s
+  });
 });
 
 describe('PresenceStore', () => {

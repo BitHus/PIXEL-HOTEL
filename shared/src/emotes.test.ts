@@ -19,7 +19,7 @@ describe('emotes', () => {
   });
   it('EMOTES 3D: new ids are appended after the five kinds, each with a duration and a label', () => {
     expect(EMOTE_IDS.slice(0, 5)).toEqual([...EMOTE_KINDS]);
-    expect(EMOTE_IDS.slice(5)).toEqual(['dance2', 'dance3', 'dance4', 'kiss', 'jump']);
+    expect(EMOTE_IDS.slice(5)).toEqual(['dance2', 'dance3', 'dance4', 'kiss', 'jump', 'bow', 'toast', 'yawn', 'point', 'floorsit', 'shrug']);
     for (const k of EMOTE_IDS) {
       expect(EMOTE_MS[k]).toBeGreaterThan(0);
       expect(EMOTE_ID_LABELS[k].length).toBeGreaterThan(0);

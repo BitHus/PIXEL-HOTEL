@@ -54,5 +54,15 @@ export const CRITIC_COOLDOWN_MS = 7 * 86_400_000;
 /** Kill switch: some ordinary guests are odd characters with their own lines (cosmetic; TavernWorld.oddGuests overrides it per step). */
 export const ODD_GUESTS_ENABLED = true;
 /** A guest is odd when |guest id| % ODD_GUEST_EVERY === ODD_GUEST_AT (deterministic, no rng). */
-export const ODD_GUEST_EVERY = 5;
+export const ODD_GUEST_EVERY = 4;
 export const ODD_GUEST_AT = 2;
+
+// ---------- D6 waiting posture (waitPosture.ts) and the new-piece line (guestNotice.ts) ----------
+/** A waiting guest sits calm while more than this share of the patience is left, then drums the fingers; from the warn mark on they look up and wave. */
+export const WAIT_CALM_FRAC = 0.66;
+/** A guest notices a newly placed tavern piece within this distance (world px, 4 cells). */
+export const NOTICE_RANGE_PX = 128;
+/** At least this long between two new-piece lines (ms). */
+export const NOTICE_GAP_MS = 10_000;
+/** The wet fisher warms the hands this long after sitting down (ms, look only). */
+export const ODD_WARM_MS = 12_000;

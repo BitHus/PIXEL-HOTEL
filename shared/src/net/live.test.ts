@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { START_LOOK } from '../config.ts';
-import { backoffMs, LIVE_MSG_MAX_BYTES, parseClientMessage, parseLook, parseSpaceId, positionOnPath, takeToken } from './live.ts';
+import { backoffJitterMs, backoffMs, ghostStage, LIVE_BACKOFF_MIN_MS, LIVE_GHOST_FADE_MS, LIVE_GHOST_GONE_MS, LIVE_MSG_MAX_BYTES, parseClientMessage, parseLook, parseSpaceId, positionOnPath, takeToken } from './live.ts';
 import { liveSeat, liveSitWalk, liveSpaceDef, liveWalk } from './liveSpace.ts';
 
 const look = { ...START_LOOK };
@@ -61,6 +61,26 @@ describe('token bucket and backoff', () => {
   });
   it('reconnect waits 1, 2, 5, 10, 30 s, then 30 s', () => {
     expect([0, 1, 2, 3, 4, 9].map(backoffMs)).toEqual([1000, 2000, 5000, 10000, 30000, 30000]);
+  });
+  it('O3 full jitter: always between the floor and the step wait, spread by r', () => {
+    expect(backoffJitterMs(0, 0)).toBe(LIVE_BACKOFF_MIN_MS);
+    expect(backoffJitterMs(0, 0.5)).toBe(500);
+    expect(backoffJitterMs(4, 0.5)).toBe(15_000);
+    expect(backoffJitterMs(2, Number.NaN)).toBe(5_000);
+    for (let tries = 0; tries < 8; tries++) {
+      for (const r of [0, 0.01, 0.3, 0.77, 0.9999, 1, -1, 2]) {
+        const w = backoffJitterMs(tries, r);
+        expect(w).toBeGreaterThanOrEqual(LIVE_BACKOFF_MIN_MS);
+        expect(w).toBeLessThanOrEqual(backoffMs(tries));
+      }
+    }
+  });
+  it('O3 ghosts: live, see-through after 5 s, gone after 20 s; connected = live', () => {
+    expect(ghostStage(null, 99_999)).toBe('live');
+    expect(ghostStage(1000, 1000 + LIVE_GHOST_FADE_MS - 1)).toBe('live');
+    expect(ghostStage(1000, 1000 + LIVE_GHOST_FADE_MS)).toBe('faded');
+    expect(ghostStage(1000, 1000 + LIVE_GHOST_GONE_MS - 1)).toBe('faded');
+    expect(ghostStage(1000, 1000 + LIVE_GHOST_GONE_MS)).toBe('gone');
   });
 });
 

@@ -6,6 +6,7 @@
 // W6 POND (the realm's pond by the tavern): place.pond is the same fishing (bobber dip, reel, fish bar) cast from a pond bank in the
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
 import './lakeBait3d.css';
+import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from './doorIntent.ts';
 import { BAIT_CHECK_MS, baitTrayShown, leftArrival, waterNear } from './baitRow.ts';
 import { createBaitTray } from './baitRowTray3d.ts';
 import * as THREE from 'three';
@@ -679,9 +680,11 @@ export function setupLake3d(h: Lake3dHooks) {
     });
   };
 
-  /** L2e: the lakeside room as entered (the gate's cells) and the gate's arming. */
+  /** L2e: the lakeside room as entered (the gate's cells). The gate is a door (DOOR INTENT, doorIntent.ts): a tap on the gateway, the door
+   *  button on it, or the stick pushed out through it; walking over it never leaves. */
   let parkRoom: Room | null = null;
-  let gateArmed = false;
+  const gateWatch = createDoorWatch();
+  const GATE: DoorHere = { key: 'park-gate', out: OUT_DOWN, label: 'Back to the square', go: () => h.toTown?.() };
   /** L2e S2: the park's townsfolk, ducks and benches (park on only), and the bench seat the avatar is on or walking to. */
   let life: ParkLife3d | null = null;
   let bench: { seat: ParkSeat; index: number; sat: boolean } | null = null;
@@ -816,7 +819,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (room.kind !== 'lakeside') return;
       active = true;
       parkRoom = room;
-      gateArmed = false;
+      gateWatch.reset();
       arrivedAt = null;
       stirred = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
@@ -838,6 +841,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active) return;
       stopFishing();
       hold.stop();
+      gateWatch.reset();
       active = false;
       life?.dispose();
       life = null;
@@ -893,6 +897,21 @@ export function setupLake3d(h: Lake3dHooks) {
         h.toTown();
         return true;
       }
+      // DOOR INTENT: a tap on the gateway itself (past the gate) walks onto the gate, then back to the square.
+      if (ground && h.toTown && parkRoom && tapsDoorway(parkRoom, ground)) {
+        const room = parkRoom;
+        if (onParkGate(room, me.pos) && !me.c.walking) h.toTown();
+        else
+          void api.walk(matMiddle(room)).then((path) => {
+            if (!path) return;
+            const go = (): void => {
+              if (active && onParkGate(room, me.pos)) h.toTown?.();
+            };
+            if (path.length <= 1) go();
+            else me.follow(path, go, true);
+          });
+        return true;
+      }
       return false;
     },
     update(dt, t) {
@@ -900,14 +919,8 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!active) return;
       const dtMs = dt * 1000;
       hold.tick();
-      // L2e TOWN PARK: the south gate, armed once the avatar stood off it (arriving next to it never sends you away).
-      if (h.toTown && parkRoom) {
-        const onGate = onParkGate(parkRoom, me.pos);
-        if (onGate && gateArmed && session === null && !casting) {
-          gateArmed = false;
-          h.toTown();
-        } else if (!onGate) gateArmed = true;
-      }
+      // L2e TOWN PARK: the south gate (DOOR INTENT): the button on it or a push out through it; never with a line out.
+      if (h.toTown && parkRoom) gateWatch.frame(onParkGate(parkRoom, me.pos) ? GATE : null, me.c.walking, dt, session === null && !casting);
       // S2: the park's townsfolk and ducks; a bench the avatar left (a walk elsewhere stood it up) is free again.
       life?.remote(onlineLinks()?.parkSeatsHeld() ?? NO_SEATS);
       life?.update(dt, t, prefersReducedMotion());

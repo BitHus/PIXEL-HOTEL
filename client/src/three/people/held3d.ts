@@ -91,6 +91,22 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.03, 0.34, 0.03), 'oak', 0, 0.1, 0.03);
     a(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('silver'), 0, 0.3, 0.06);
   },
+  // D6 KNIGHT: a plain iron pot helm (no plume: everyday, not the ultra rare knight_helm) carried by its rim, below the fist like the
+  // lantern; the same model lies on the table while the knight eats (tavern/guests3d.ts). HOOK for the artist: polish freely.
+  helmet: (a) => {
+    a(C(0.15, 0.16, 0.2, 12), metal('slate'), 0, -0.2, 0.04);
+    a(new THREE.SphereGeometry(0.15, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), metal('slate'), 0, -0.1, 0.04);
+    a(B(0.22, 0.03, 0.02), 'outline', 0, -0.2, 0.2);
+    a(B(0.03, 0.14, 0.02), 'outline', 0, -0.24, 0.2);
+  },
+  // D6 KNITTING GRAN: two needles and a long red scarf on them, the ball of wool hanging under the hands. HOOK for the artist.
+  knitting: (a) => {
+    a(C(0.008, 0.008, 0.3, 4), 'silver', 0, 0.02, 0.12, Math.PI / 2 - 0.3);
+    a(C(0.008, 0.008, 0.3, 4), 'silver', 0.06, 0.02, 0.12, Math.PI / 2 + 0.3);
+    a(B(0.16, 0.2, 0.03), 'crimson', 0.03, -0.1, 0.12);
+    a(B(0.16, 0.03, 0.032), 'cream', 0.03, -0.06, 0.12);
+    a(new THREE.SphereGeometry(0.055, 8, 6), 'crimson', 0.03, -0.3, 0.1);
+  },
 };
 
 /** Turn (rx, radians) of a held item about the hand's x axis: built along +y, the blade continues the forearm 0.8 rad forward (the

@@ -23,11 +23,14 @@ describe('C3 toy blocks: data', () => {
     expect(toyUseOf('lantern_block')).toBe('lantern');
     expect(toyUseOf('dirt')).toBeNull();
     expect(toyUseOf('not_a_block')).toBeNull();
-    expect(BLOCK_TYPES.filter((b) => b.use).map((b) => b.id).sort()).toEqual(['call_bell', 'lantern_block', 'song_block', 'spring_cushion']);
+    expect(toyUseOf('toy_door')).toBe('door');
+    expect(toyUseOf('kick_ball')).toBe('ball');
+    expect(toyUseOf('campfire_block')).toBe('campfire');
+    expect(BLOCK_TYPES.filter((b) => b.use).map((b) => b.id).sort()).toEqual(['call_bell', 'campfire_block', 'kick_ball', 'lantern_block', 'song_block', 'spring_cushion', 'toy_door']);
   });
 
   it('the new toys come only from their special splices and never enter the frozen general pools', () => {
-    for (const id of ['song_block', 'spring_cushion', 'call_bell'] as const) {
+    for (const id of ['song_block', 'spring_cushion', 'call_bell', 'toy_door', 'kick_ball', 'campfire_block'] as const) {
       const t = getBlockType(id);
       expect(t.inCatalog).toBe(false);
       expect(t.spliceOnly).toBe(true);

@@ -32,9 +32,13 @@ export function portalCell(g: RealmGrid, spawn: RealmCell): RealmCell | null {
   return null;
 }
 
-/** One step of the door's trigger: it fires when the avatar (feet x, z in cells, y the level) is next to it, then stays disarmed until the avatar has left. */
-export function portalStep(armed: boolean, feet: { x: number; y: number; z: number }, portal: RealmCell): { armed: boolean; fire: boolean } {
+/**
+ * One step of the door's trigger: it fires when the avatar (feet x, z in cells, y the level) is next to it, then stays disarmed until the
+ * avatar has left. DOOR INTENT (owner 14 Dec): `meant` false (a tap-walk still on its way, passing the door) holds the fire until it is.
+ */
+export function portalStep(armed: boolean, feet: { x: number; y: number; z: number }, portal: RealmCell, meant = true): { armed: boolean; fire: boolean } {
   const near = Math.hypot(feet.x - (portal.x + 0.5), feet.z - (portal.z + 0.5)) <= PORTAL_USE_R && Math.abs(feet.y - portal.y) < 1.2;
+  if (armed && near && !meant) return { armed, fire: false };
   if (armed && near) return { armed: false, fire: true };
   if (!armed && !near) return { armed: true, fire: false };
   return { armed, fire: false };

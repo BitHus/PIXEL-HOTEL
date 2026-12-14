@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { BLOCK_CRACK_STAGES, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { settleOffset } from '../core/particles3d.ts';
-import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHealAt, stairYaw, type BlockInstance } from './blockLayout.ts';
+import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHealAt, stairYaw, toyBox, type BlockInstance } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
@@ -205,12 +205,37 @@ export class BlockLayer3d {
   }
 
   private write(mesh: THREE.InstancedMesh, i: number, b: BlockInstance, sy: number, sxz: number): void {
-    this.v.set(b.c + 0.5, blockY(b.level) + (BLOCK_H * sy) / 2 + this.yOff, b.r + 0.5);
-    this.s.set(sxz, sy, sxz);
+    // D7: a tap toy has its own box in the cell (toyBox); a rolling ball is drawn behind its new cell (rolls) until it arrives.
+    const t = b.toy ? toyBox(b) : null;
+    const roll = b.toy === 'ball' ? this.rollOffset(b.c, b.r) : null;
+    const ty = t ? t.sy : 1;
+    this.v.set(b.c + 0.5 + (t ? t.ox * BLOCK_W : 0) + (roll ? roll.x : 0), blockY(b.level) + (BLOCK_H * sy * ty) / 2 + this.yOff, b.r + 0.5 + (t ? t.oz * BLOCK_W : 0) + (roll ? roll.z : 0));
+    this.s.set(sxz * (t ? t.sx : 1), sy * ty, sxz * (t ? t.sz : 1));
     if (b.stairs) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing));
+    else if (roll) this.qTurn.setFromAxisAngle(this.rollAxis.set(roll.az, 0, -roll.ax), roll.spin);
     else this.qTurn.identity();
     this.m.compose(this.v, this.qTurn, this.s);
     mesh.setMatrixAt(i, this.m);
+  }
+
+  private readonly rolls = new Map<string, { dx: number; dz: number; age: number; ms: number }>();
+  private readonly rollAxis = new THREE.Vector3();
+
+  /** D7 KICK BALL: the ball now resting in (toC, toR) came from (fromC, fromR): it is drawn rolling (easing out, spinning) over `ms`. */
+  roll(fromC: number, fromR: number, toC: number, toR: number, ms: number): void {
+    if (fromC === toC && fromR === toR) return;
+    this.rolls.set(`${toC},${toR}`, { dx: fromC - toC, dz: fromR - toR, age: 0, ms: Math.max(1, ms) });
+  }
+
+  /** D7: where a rolling ball is drawn now (offset from its cell in units), its roll direction (unit) and its spin angle; null = at rest. */
+  private rollOffset(c: number, r: number): { x: number; z: number; ax: number; az: number; spin: number } | null {
+    const k = this.rolls.get(`${c},${r}`);
+    if (!k) return null;
+    const u = Math.min(1, k.age / k.ms);
+    const rem = (1 - u) ** 2; // ease out: fast off the foot, slowing to a stop
+    const len = Math.hypot(k.dx, k.dz);
+    // Rolling without slipping: the angle = the distance gone over the ball's radius (half its drawn size).
+    return { x: k.dx * rem, z: k.dz * rem, ax: -k.dx / len, az: -k.dz / len, spin: (len * (1 - rem)) / (0.31 * BLOCK_W) };
   }
 
   /** AF5: the top block of this cell was just placed: it settles (a small drop and one bounce). */
@@ -312,6 +337,20 @@ export class BlockLayer3d {
       this.yOff = 0;
       if (next >= SETTLE_MS) this.settles.delete(key);
       else this.settles.set(key, next);
+    }
+    // D7: rolling balls slide (and spin) into their cell; the last frame writes them at rest.
+    for (const [key, k] of this.rolls) {
+      k.age += dtS * 1000;
+      const done = k.age >= k.ms;
+      if (done) this.rolls.delete(key);
+      const [c, r] = key.split(',').map(Number) as [number, number];
+      for (const im of this.ids.values()) {
+        const i = im.items.findIndex((b) => b.c === c && b.r === r && b.toy === 'ball');
+        if (i < 0) continue;
+        this.write(im.mesh, i, im.items[i]!, 1, 1);
+        im.mesh.instanceMatrix.needsUpdate = true;
+        im.mesh.computeBoundingSphere();
+      }
     }
     // Rarity twinkle: one spark per sparkly top block, blinking at its own phase over a top corner.
     if (this.sparkly.length > 0) {

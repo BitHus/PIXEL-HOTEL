@@ -1,22 +1,21 @@
-// EMOTES + PHRASE WHEEL in 3D (COMBO C2). A round 44 px button at the top of the corner stack (and the T key) opens a compact wheel: a ring
+// EMOTES + PHRASE WHEEL in 3D (COMBO C2). A round 44 px button at the top of the corner stack (and the T key) opens a compact card: a grid
 // of the emotes (shared/src/emotes.ts) and the friendly phrases (game/phrases3d.json) under it. An emote plays the avatar gesture (wave,
 // cheer; the rest borrow one and set the face); a phrase also shows a speech bubble over the avatar for the reading pace of its text.
 // Nearby guests sometimes answer with a small cheer or wave (more in a tavern night). No money, nothing saved, no rules here.
 import { DANCE_IDS, DANCE_LOOP_MS, EMOTE_MS, danceAfter, emoteAllowed, isDance, type DanceId, type EmoteId } from '@pixel-hotel/shared';
 import type { Point } from '@pixel-hotel/shared';
 import { el, typing } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { Gesture } from '../people/pose3d.ts';
-import { bubbleMs, emoteLabel, emoteLook, emotePuff, PHRASES, reactors, ringLayout, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
+import { bubbleMs, emoteLabel, emoteLook, emotePuff, PHRASES, reactors, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
 import './emotes3d.css';
 
 // EMOTES 3D (4 Dec): laugh and the dances have their own motion; one Dance disc cycles the four dances (OPEN: own charms for dance
 // and kiss; they borrow the shoe and the heart for now).
-const ICON: Partial<Record<EmoteId, IconName>> = { wave: 'smile', dance: 'shoe', laugh: 'big_smile', cheer: 'heart', kiss: 'heart', jump: 'jump', sleep: 'sleep' };
-/** The ring of emotes: radius (px) from the wheel centre. 7 discs of 56 px fit round it. */
-const RING_R = 84;
+const ICON: Partial<Record<EmoteId, IconName>> = { wave: 'smile', dance: 'shoe', laugh: 'big_smile', cheer: 'heart', kiss: 'heart', jump: 'jump', sleep: 'sleep', bow: 'hat', yawn: 'sleep', point: 'look', floorsit: 'chair', shrug: 'shrug' };
 /** Guests dancing along at night pick one of these (seated guests move the upper body only). */
 const GUEST_DANCES: readonly Gesture[] = ['dance1', 'dance2', 'dance4'];
 
@@ -56,12 +55,12 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
   const box = el('div', 'ui-panel em3d');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-label', 'Emotes and phrases');
-  const ring = el('div', 'em3d-ring');
+  const head = el('div', 'em3d-head');
+  const ring = el('div', 'em3d-grid');
   const x = el('button', 'btn em3d-x', '✗');
   x.type = 'button';
   x.setAttribute('aria-label', 'Close emotes');
-  const mid = el('span', 'em3d-mid', 'Emote');
-  ring.append(mid);
+  head.append(el('span', 'em3d-mid', 'Emote'), x);
   const emotes = wheelEmotes();
   /** The emote playing now (null = none) and the dance the Dance disc played last. */
   let playing: EmoteId | null = null;
@@ -78,23 +77,28 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
       danceBtn.setAttribute('aria-label', danceBtn.title);
     }
   };
-  ringLayout(emotes.length, RING_R).forEach((p, i) => {
-    const k = emotes[i]!;
+  for (const k of emotes) {
     const b = el('button', 'btn em3d-disc');
     b.type = 'button';
     b.title = emoteLabel(k);
     b.setAttribute('aria-label', emoteLabel(k));
-    b.style.setProperty('--dx', `${p.x}px`);
-    b.style.setProperty('--dy', `${p.y}px`);
     const cap = el('span', 'em3d-cap', wheelCaption(k, 1));
-    b.append(pixelIcon(ICON[k] ?? 'smile'), cap);
+    // D8: the toast wears the root ale's own icon (there is no mug among the pixel icons).
+    let art: Element = pixelIcon(ICON[k] ?? 'smile');
+    if (k === 'toast') {
+      const mug = el('img', 'pixel-icon');
+      mug.src = materialIconUrl('root_ale');
+      mug.alt = '';
+      art = mug;
+    }
+    b.append(art, cap);
     if (k === 'dance') {
       danceCap = cap;
       danceBtn = b;
     }
     b.addEventListener('click', () => playEmote(k === 'dance' ? nextDance() : k));
     ring.append(b);
-  });
+  }
   refreshDance();
   const says = el('div', 'em3d-says');
   for (const ph of PHRASES) {
@@ -104,7 +108,7 @@ export function setupEmotes3d(d: Emotes3dDeps): Emotes3d {
     b.addEventListener('click', () => say(ph.text, ph.gesture));
     says.append(b);
   }
-  box.append(x, ring, says);
+  box.append(head, ring, says);
   back.append(box);
   d.ui.append(back);
 

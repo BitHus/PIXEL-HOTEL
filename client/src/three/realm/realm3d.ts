@@ -1472,7 +1472,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       sun.position.set(sx + sunOff.x, feet.y + sunOff.y, sz + sunOff.z);
       sun.target.position.set(sx, Math.round(feet.y), sz);
       if (portal) {
-        const st = portalStep(portal.armed, feet, portal.cell);
+        const st = portalStep(portal.armed, feet, portal.cell, !walker.walking); // DOOR INTENT: a tap-walk passing the door never goes
         portal.armed = st.armed;
         portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();

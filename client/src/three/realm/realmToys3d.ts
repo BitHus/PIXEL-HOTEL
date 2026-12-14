@@ -7,7 +7,7 @@
 //   lantern block   glowing panes with dark bars on its four sides and a cap; the nearest LANTERN_LIGHTS get a real warm light.
 // The grid is scanned when the land changes (set). Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { realmSongNote, realmToyAt, isBlockId, toyUseOf, type PaletteName, type RealmGrid, type ToyUse } from '@pixel-hotel/shared';
+import { realmSongNote, realmToyAt, isBlockId, isTapToy, toyUseOf, type PaletteName, type RealmGrid, type ToyUse } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { InstancedParts } from './instancedParts.ts';
 
@@ -127,7 +127,7 @@ interface ToyView {
 function hasToys(g: RealmGrid): boolean {
   return g.palette.some((k) => {
     const id = k.split('@')[0]!;
-    return isBlockId(id) && toyUseOf(id) !== null;
+    return isBlockId(id) && toyUseOf(id) !== null && !isTapToy(id); // D7 tap toys are plain blocks on the land
   });
 }
 

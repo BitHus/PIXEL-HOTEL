@@ -1,0 +1,25 @@
+/* DOOR INTENT: the door button (doorOffer3d.ts), above the hotbar and clear of the undo chip. Plain Lantern Dark pill; the artist may restyle. */
+#ui .door-offer3d {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom-clear, 72px) + 112px);
+  transform: translateX(-50%);
+  z-index: 6;
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 18px;
+  border: 0;
+  border-radius: 22px;
+  cursor: pointer;
+  font-family: var(--font);
+  font-size: 15px;
+  color: var(--ui-text);
+  background: rgba(24, 20, 37, 0.86);
+  box-shadow: inset 0 1px 0 var(--ui-lit), 0 0 0 2px var(--ui-accent), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+}
+#ui .door-offer3d[hidden] {
+  display: none;
+}
+#ui .door-offer3d:active {
+  transform: translateX(-50%) translateY(1px);
+}

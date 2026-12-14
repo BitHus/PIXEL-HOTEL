@@ -63,8 +63,9 @@ export interface BlockType {
   appeal?: number;
 }
 
-/** C3 TOY BLOCKS: the uses. Never random, never money (Q28). */
-export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern';
+/** C3 TOY BLOCKS: the uses. Never random, never money (Q28). D7 (14 Dec, shared/src/toyActions.ts): 'door' opens and shuts on a tap,
+ *  'ball' rolls when kicked, 'campfire' is a fire to sit at. */
+export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern' | 'door' | 'ball' | 'campfire';
 
 /** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. */
 export type BlockShape = 'full' | 'stairs';
@@ -78,6 +79,8 @@ export interface BlockCell {
   hitAt: number;
   /** STYLE 7: a stairs block's facing = the side it RISES toward: 0 north (row - 1), 1 east, 2 south, 3 west. Absent = 0; full blocks never carry it. */
   facing?: number;
+  /** D7 TOY DOOR (toyActions.ts): true = the door stands open (the player walks through it). Absent = shut. Optional: no SAVE bump. */
+  open?: boolean;
 }
 
 export const BLOCK_TYPES = blockData as BlockType[];

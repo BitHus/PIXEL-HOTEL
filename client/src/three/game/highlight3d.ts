@@ -108,7 +108,7 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         return at ? { kind: 'world', x: at.c + 0.5, y: cellTop(ctx.room, at.c, at.r), z: at.r + 0.5, box: false } : null;
       }
       if (t.where === SQUARE_TAVERN_DOOR_WHERE) {
-        // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; stepping on it enters.
+        // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; a tap on the door or the door button there enters (DOOR INTENT).
         const d = squareTavernDoorSpot();
         return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
       }

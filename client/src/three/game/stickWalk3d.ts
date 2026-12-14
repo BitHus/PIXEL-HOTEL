@@ -9,6 +9,7 @@ import { buildWalkGrid, type FurnitureItem, type GameAPI, type NavGrid, type Roo
 import { STICK_LOOK_PX, stickGoal } from '@pixel-hotel/shared';
 import { groundDir, isMoveKey, keysDir, type StickVec } from '../core/moveMode.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { setDoorSteer } from './doorIntent.ts';
 
 /** How often (ms) a held direction sends a new goal: the goal (STICK_LOOK_PX ahead) is always farther than one resend walks. */
 export const RESEND_MS = 100;
@@ -89,6 +90,7 @@ export function setupStickWalk3d(h: StickWalk3dHooks): StickWalk3d {
       if (!h.inRoom()) {
         // A run took the avatar: forget the steer without walking or stopping anything.
         keys.clear();
+        setDoorSteer(null);
         if (steering) {
           steering = false;
           gen++;
@@ -99,6 +101,7 @@ export function setupStickWalk3d(h: StickWalk3dHooks): StickWalk3d {
       const k = keysDir(keys);
       const v = s.m > 0 ? s : { x: k.x, y: k.y, m: Math.hypot(k.x, k.y) };
       if (!h.enabled() || v.m === 0) {
+        setDoorSteer(null);
         if (!h.enabled()) keys.clear();
         if (steering) stop();
         return;
@@ -106,6 +109,7 @@ export function setupStickWalk3d(h: StickWalk3dHooks): StickWalk3d {
       h.camera().getWorldDirection(toCam).negate();
       const g = groundDir(v.x, v.y, toCam.x, toCam.z);
       const dir = { x: g.x, y: g.z };
+      setDoorSteer(dir); // DOOR INTENT: a push out through a door (doorIntent.ts)
       const turned = Math.abs(Math.atan2(dir.x * lastDir.y - dir.y * lastDir.x, dir.x * lastDir.x + dir.y * lastDir.y)) > TURN_RESEND_RAD;
       if (steering && !turned && now - lastSend < RESEND_MS) return;
       steering = true;

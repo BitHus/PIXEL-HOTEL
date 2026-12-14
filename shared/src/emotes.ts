@@ -18,13 +18,14 @@ export const EMOTE_LABELS: Record<EmoteKind, string> = { wave: 'Wave', dance: 'D
 /**
  * EMOTES 3D (4 Dec): every emote id. The first five are EMOTE_KINDS (the 2D game and the API keep them); new ids are only ever APPENDED.
  * 'dance' is dance 1 (hip sway); dance2 hands up, dance3 twirl, dance4 disco point; kiss = blow a kiss; jump = a star jump.
+ * D8 (14 Dec): bow, toast, yawn, point, floorsit (sit down on the ground until you walk), shrug. The live server only takes ids it knows.
  */
-export type EmoteId = EmoteKind | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump';
-export const EMOTE_IDS: readonly EmoteId[] = [...EMOTE_KINDS, 'dance2', 'dance3', 'dance4', 'kiss', 'jump'];
+export type EmoteId = EmoteKind | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump' | 'bow' | 'toast' | 'yawn' | 'point' | 'floorsit' | 'shrug';
+export const EMOTE_IDS: readonly EmoteId[] = [...EMOTE_KINDS, 'dance2', 'dance3', 'dance4', 'kiss', 'jump', 'bow', 'toast', 'yawn', 'point', 'floorsit', 'shrug'];
 /** The four dances in wheel order (the Dance disc cycles through them). */
 export const DANCE_IDS = ['dance', 'dance2', 'dance3', 'dance4'] as const satisfies readonly EmoteId[];
 export type DanceId = (typeof DANCE_IDS)[number];
-export const EMOTE_ID_LABELS: Record<EmoteId, string> = { ...EMOTE_LABELS, dance: 'Hip sway', dance2: 'Hands up', dance3: 'Twirl', dance4: 'Disco point', kiss: 'Blow kiss', jump: 'Jump' };
+export const EMOTE_ID_LABELS: Record<EmoteId, string> = { ...EMOTE_LABELS, dance: 'Hip sway', dance2: 'Hands up', dance3: 'Twirl', dance4: 'Disco point', kiss: 'Blow kiss', jump: 'Jump', bow: 'Bow', toast: 'Toast', yawn: 'Yawn', point: 'Point', floorsit: 'Sit down', shrug: 'Shrug' };
 
 export function isEmoteId(v: unknown): v is EmoteId {
   return typeof v === 'string' && (EMOTE_IDS as readonly string[]).includes(v);

@@ -4,6 +4,8 @@
 // Behind the build flag (VITE_CLOUD_SAVE=1 + VITE_SERVER_URL, default OFF): without it nothing here runs and no tile shows.
 import { cloudConfig, createCloudSave, type CloudSave } from '../../api/cloudSave.ts';
 import { createCloudAutoSync, type CloudAutoSync } from '../../api/cloudAutoSync.ts';
+import { createCloudPull } from '../../api/cloudPull.ts';
+import { askLoadCloud, askSaveConflict } from '../../ui/saveConflictDialog.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { SAVE_PROMPT_LINES, SAVE_PROMPT_RECORD_KEY, guestFlags, parseSavePromptRecord, saveKey, savePromptDue, savePromptFacts, savePromptShown, type SavePromptReason } from '@pixel-hotel/shared';
 import { guestCardOpen, showAgeLine, showSavePrompt } from '../../ui/accountGuestPrompt.ts';
@@ -39,6 +41,8 @@ export interface Cloud3d {
   guest: { on: boolean; ageAtStart: boolean };
   /** L8: called after every successful write of the game save (the save prompt and the quiet guest sign-in hang here). */
   onSaved: ((text: string) => void) | null;
+  /** O1: true while the pull on start / return is checking or its card is open. */
+  pullBusy: () => boolean;
 }
 
 /** How often the save prompt rule looks at the save (it parses the save text, so not on every write). */
@@ -75,7 +79,10 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     localText: () => d.storage.get(saveKey()),
     setTimer: d.setTimer ?? ((fn, ms) => window.setTimeout(fn, ms)),
     clearTimer: d.clearTimer ?? ((h) => window.clearTimeout(h as number)),
-    onBehind: () => d.toast('The cloud has a newer save: open Menu > Account and choose Sync now.'),
+    // O1: quiet while the pull card asks the same question.
+    onBehind: () => {
+      if (!c.pullBusy()) d.toast('The cloud has a newer save: open Menu > Account and choose Sync now.');
+    },
     onTooNew: () => d.toast('Server is updating. Your game is saved on this device; it will try again later.'),
     onNotSaving: (error) => d.toast(cloudNotSavingText(error)), // AU-4
   });
@@ -88,7 +95,7 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     }
     return ok;
   };
-  const c: Cloud3d = { cloud, auto, guest: guestFlags(env), onSaved: null };
+  const c: Cloud3d = { cloud, auto, guest: guestFlags(env), onSaved: null, pullBusy: () => false };
   return c;
 }
 
@@ -112,6 +119,33 @@ export interface Cloud3dUi {
   importSave(text: string): { ok: boolean };
   /** The one Menu: Settings > Account gets 'Delete account' (only while signed in). */
   menu: Pick<GameMenu, 'addSetting' | 'close'>;
+  /** O1: the savedAt of the save the game was opened from (LocalGameAPI.openedSavedAt); null = a new game. */
+  bootLocalAt?: number | null;
+}
+
+/** O1: the start check waits this long after the HUD is up, so the first frame and the opening cards come first (ms). */
+export const PULL_START_DELAY_MS = 1_500;
+
+/** O1 + O2: the pull on start and on return (api/cloudPull.ts) with its two cards; nothing loads without the player's yes. */
+function wirePull(c: Cloud3d, d: Cloud3dDeps, h: Cloud3dUi): void {
+  const pull = createCloudPull({
+    cloud: c.cloud,
+    localText: () => d.storage.get(saveKey()),
+    bootLocalAt: h.bootLocalAt ?? null,
+    now: () => Date.now(),
+    offerLoad: (s) => askLoadCloud(h.ui, s.localAt, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
+    chooseSide: (s) => askSaveConflict(h.ui, s.localAt ?? 0, s.remoteAt ?? 0, { local: s.local, cloud: s.cloud, now: Date.now() }),
+    importSave: (text) => {
+      if (h.importSave(text).ok) window.location.reload();
+    },
+    say: d.toast,
+  });
+  c.pullBusy = () => pull.busy;
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') pull.hidden();
+    else void pull.visible();
+  });
+  (d.setTimer ?? ((fn: () => void, ms: number) => window.setTimeout(fn, ms)))(() => void pull.start(), PULL_START_DELAY_MS);
 }
 
 /** Wires the cloud, the Account panel and the menu tile; returns null (and adds nothing) when the flag is off. */
@@ -123,6 +157,7 @@ export function setupCloud3d(env: CloudEnv, d: Cloud3dDeps, h: Cloud3dUi): Cloud
     if (document.visibilityState === 'hidden') void c.auto.flush();
   });
   window.addEventListener('pagehide', () => void c.auto.flush());
+  wirePull(c, d, h);
   // DELETE ACCOUNT (Play rule): one sheet, opened from Settings > Account and from the Account panel. cloud.deleteAccount signs this
   // device out on success; the save on this device is never touched, so the game simply goes on offline.
   const askDelete = async (): Promise<{ deleted: boolean; message: string }> => {

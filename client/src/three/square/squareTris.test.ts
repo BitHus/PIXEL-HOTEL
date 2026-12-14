@@ -14,6 +14,7 @@ import { buildSquareWorld } from './squareWorld3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { frustumOf, LONG_SPAN, OUTSKIRTS, OUTSKIRTS_MARGIN, TOWN_COLS, TOWN_ROWS, windowCamera } from './squareQuadrants.ts';
 import { BACKDROP_PARTS } from './townBackdrop3d.ts';
+import { ringOn } from './outerRing3d.ts';
 import { squareRoom } from '@pixel-hotel/shared';
 import { spanZoomFloor } from '../core/isoCamera.ts';
 import { squareZoomSpan } from '../outdoors/arrivalView.ts';
@@ -239,8 +240,11 @@ describe('castle square triangle budget', () => {
     expect(named('town-outskirts')?.castShadow).toBe(false);
     // TM6a NO PLATE: the land runs on past the walls (it is part of the outskirts mesh) and four backdrop sides stand round the town; none casts a shadow.
     named('town-outskirts')!.geometry.computeBoundingBox();
-    expect(named('town-outskirts')!.geometry.boundingBox!.max.x).toBeGreaterThan(w + 50);
-    for (const side of ['north', 'south', 'west', 'east']) {
+    const land = new THREE.Box3();
+    for (const o of b.world.children) if (o.name === 'town-outskirts' || o.name.startsWith('town-ring-')) land.expandByObject(o);
+    expect(land.max.x).toBeGreaterThan(w + 50);
+    // CS-1 OUTER RING (outerRing3d.ts): the ring replaces the south, west and east sides; the north side (the castle's yard) stays.
+    for (const side of ringOn() ? ['north'] : ['north', 'south', 'west', 'east']) {
       // Each side is cut in parts along its length (each culled alone); TM10 critic pass: near houses with doors and windows,
       // gardens, meadow patches (a whole side stays under 2.1k). Owner 4 Dec OUTSKIRTS: the miniature roofs became ONE row of normal-size
       // town houses (townOutskirts.ts, ~350 triangles each, 8 on the south side): a side stays under 3.2k; the whole town and the phone
@@ -267,12 +271,16 @@ describe('castle square triangle budget', () => {
 /** TOWN CITY caps (docs/PLAN-TOWN-CITY.md 9), this test's own count. Whole town (= the PC window's cap): */
 // Owner 4 Dec (critic list: hats on every doll, unique stalls, thick roofs, real water, less bare ground): the coordinator allowed a
 // higher WHOLE-town cap as long as the PHONE worst window keeps its 45k / 48k. The whole count is a 16:9 PC window's load only.
-const WHOLE_CAPS = { plain: 86_000, winter: 90_000 };
+// CS-1 OUTER RING C3 (14 Dec, owner OK; outerRing3d.ts, same tree, before -> after): mountains, falls, beach, dock and sea replace the
+// backdrop's south / west / east sides and the old landscape. Whole town 77.7k -> 105.8k plain (110.2k at the busiest hour), 79.8k ->
+// 104.4k Midwinter, calls 105 -> 151: the whole count is a far-zoomed 16:9 window's load (the ring is ~32-35k triangles in ~68 bins,
+// each culled alone). The PHONE worst windows below grew +3.4k (play zoom) and +5k-6.2k / +9 calls (zoomed all the way out).
+const WHOLE_CAPS = { plain: 114_000, winter: 114_000 };
 /** Draw calls: the whole town (TM5 had 72) and the phone's worst window (TM5 had 53: at most +10). */
 // 4 Dec critic pass: the backdrop sides are cut in three (each culled alone: the phone window lost 2.7k triangles and, with the
 // dolls' contact shadows culled, 11 calls), and the town's static mesh is cut in nine parts + one mesh of long pieces (walls, canal bed), so the whole town may count 120.
 // 4 Dec (landscape + night glow + critters merged): the whole town counts up to 130 (a 16:9 PC window draws it all); the PHONE window keeps its own cap below.
-const CALLS_CAP = 130;
+const CALLS_CAP = 160;
 const PHONE_CALLS_CAP = 63;
 /** SQ3: the phone's worst plain window after the budget room (36.4k measured): the target was 38k or less. */
 // SQ4 CASTLE FRONT (7 Dec, same tree, before -> after): whole 82,055 -> 81,350, phone worst 36,743 -> 36,587, calls 105 -> 105 (the gatehouse,
@@ -283,10 +291,13 @@ const PHONE_CALLS_CAP = 63;
 // screen is the real doll, every stall shows all its goods) and the strollers went 5 -> 3 at midday (plazaHours.ts). Whole town 84,612 ->
 // 81,630, calls 106 -> 104; phone worst window at play zoom midday 37,228 -> 37,910, evening 37,015 -> 39,359 (busker, rim sitters and the
 // full stalls by the fountain), most calls of any phone window 59 -> 56. So the room grows by 2k (still well under the 45k phone cap).
-const SQ3_PHONE_ROOM = 40_000;
+// CS-1 OUTER RING (14 Dec): the phone's worst play-zoom window 36.8k -> 40.2k midday, 38.3k -> 43.1k at 8:00 (the busiest hours);
+// most calls of any phone window 55 -> 59 (62 at 19:30). The room grows by 5k for the ring (manager budget: +18k / +20 calls).
+const SQ3_PHONE_ROOM = 45_000;
 /** BOX NPCS 9 DEC: the worst window ZOOMED ALL THE WAY OUT on a phone (the square's zoom floor, SQ2 squareZoomSpan: zoom 0.54 at 412 x 915
  * and 360 x 780; a doll is then still ~32-38 CSS px tall, far too big for a box stand-in). Never tested before; with the box figures it
  * measured 47.9k-50.9k / at most 76 calls, now ~50.3k-52.2k / at most 70 calls. */
-const ZOOMED_OUT_CAPS = { tris: 54_000, calls: 72 };
+// CS-1 OUTER RING (14 Dec, before -> after, worst of midday / 17:30 at 412 x 915 and 360 x 780): 50.99k -> 57.19k, most calls 69 -> 78.
+const ZOOMED_OUT_CAPS = { tris: 60_000, calls: 82 };
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

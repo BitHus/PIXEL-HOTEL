@@ -8,11 +8,11 @@
 // Arm limits keep the hands out of the big doll head and the body (emotePoses.test.ts checks every frame).
 import type { Joint, JointName, Pose } from './pose3d.ts';
 
-export type EmoteGesture = 'laugh' | 'dance1' | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump';
-export const EMOTE_GESTURES: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'kiss', 'jump'];
+export type EmoteGesture = 'laugh' | 'dance1' | 'dance2' | 'dance3' | 'dance4' | 'kiss' | 'jump' | 'bow' | 'yawn' | 'point' | 'shrug';
+export const EMOTE_GESTURES: readonly EmoteGesture[] = ['laugh', 'dance1', 'dance2', 'dance3', 'dance4', 'kiss', 'jump', 'bow', 'yawn', 'point', 'shrug'];
 
 /** One play of each motion (s): loops repeat it; the kiss plays once and then rests. */
-export const EMOTE_PERIOD_S: Readonly<Record<EmoteGesture, number>> = { laugh: 2.5, dance1: 1, dance2: 1, dance3: 4, dance4: 2, kiss: 1.6, jump: 1 };
+export const EMOTE_PERIOD_S: Readonly<Record<EmoteGesture, number>> = { laugh: 2.5, dance1: 1, dance2: 1, dance3: 4, dance4: 2, kiss: 1.6, jump: 1, bow: 2, yawn: 2.6, point: 2.2, shrug: 1.8 };
 /** Loops ease in from the pose underneath over this long (s); kiss and jump start from rest by their keys. */
 export const EMOTE_EASE_IN_S = 0.3;
 const EASES_IN: ReadonlySet<EmoteGesture> = new Set(['laugh', 'dance1', 'dance2', 'dance3', 'dance4']);
@@ -265,12 +265,40 @@ function jump(t: number): EmoteSpec {
   return s;
 }
 
+// D8 one-shots (bow, yawn, point, shrug): rest -> the pose (in over `inTo`), hold, -> rest (out from `outFrom`), as fractions of
+// the period; after the period the figure stays at rest.
+type ArmPose = Partial<Record<JointName, V3>>;
+const ARMS_REST: ArmPose = { armL: [0, 0, -0.1], armR: [0, 0, 0.09], foreL: [-0.12, 0, 0], foreR: [-0.12, 0, 0], head: [0, 0, 0], chest: [0, 0, 0] };
+function oneShot(t: number, period: number, pose: ArmPose, inTo: number, outFrom: number): EmoteSpec {
+  const p = Math.min(1, t / period);
+  const k = seg(p, 0, inTo) * (1 - seg(p, outFrom, 1));
+  const rot: EmoteSpec['rot'] = {};
+  for (const n of Object.keys(ARMS_REST) as JointName[]) rot[n] = mix3(ARMS_REST[n]!, pose[n] ?? ARMS_REST[n]!, k);
+  return { rot, hipY: 0 };
+}
+/** Bow: chest and head far forward, the right hand on the belly, the left arm swept back. */
+const BOW: ArmPose = { chest: [0.3, 0, 0], head: [0.45, 0, 0], armR: [-0.45, -0.6, 0.05], foreR: [-1.6, 0, 0], armL: [0.6, 0, -0.55], foreL: [-0.1, 0, 0] };
+/** Yawn: both arms stretch up and out, the head tips back (the face opens the mouth and shuts the eyes). */
+const YAWN: ArmPose = { chest: [-0.2, 0, 0], head: [-0.38, 0, 0.1], armR: [-0.3, 0, 2.3], foreR: [-0.3, 0, 0.7], armL: [-0.3, 0, -2.3], foreL: [-0.3, 0, -0.7] };
+/** Point: the right arm straight ahead, the left hand on the hip. */
+const POINT: ArmPose = { chest: [0.06, 0.22, 0], head: [0.04, -0.08, 0], armR: [-1.5, 0, 0.12], foreR: [-0.02, 0, 0], armL: HAND_ON_HIP_L, foreL: HAND_ON_HIP_FORE };
+/** Shrug: elbows at the sides, both forearms out and up, the head on one side. */
+const SHRUG: ArmPose = { chest: [-0.05, 0, 0], head: [0, 0, 0.24], armR: [-0.35, 0, 0.75], foreR: [-1.2, 0, 0.9], armL: [-0.35, 0, -0.75], foreL: [-1.2, 0, -0.9] };
+
+function d8(g: 'bow' | 'yawn' | 'point' | 'shrug', t: number): EmoteSpec {
+  const P = EMOTE_PERIOD_S[g];
+  if (g === 'bow') return oneShot(t, P, BOW, 0.3, 0.7);
+  if (g === 'yawn') return oneShot(t, P, YAWN, 0.35, 0.72);
+  if (g === 'point') return oneShot(t, P, POINT, 0.2, 0.82);
+  return oneShot(t, P, SHRUG, 0.22, 0.75);
+}
+
 const UPPER: ReadonlySet<JointName> = new Set(['chest', 'head', 'armL', 'foreL', 'armR', 'foreR', 'handR']);
 
 /** The emote's joints `t` seconds after it started. Seated = the upper body only, no hip move. */
 export function emoteJoints(g: EmoteGesture, t: number, seated = false): EmoteSpec {
   const tt = Math.max(0, t);
-  const s = g === 'laugh' ? laugh(tt) : g === 'dance1' ? dance1(tt) : g === 'dance2' ? dance2(tt) : g === 'dance3' ? dance3(tt) : g === 'dance4' ? dance4(tt) : g === 'kiss' ? kiss(tt) : jump(tt);
+  const s = g === 'laugh' ? laugh(tt) : g === 'dance1' ? dance1(tt) : g === 'dance2' ? dance2(tt) : g === 'dance3' ? dance3(tt) : g === 'dance4' ? dance4(tt) : g === 'kiss' ? kiss(tt) : g === 'jump' ? jump(tt) : d8(g, tt);
   if (!seated) return s;
   const rot: EmoteSpec['rot'] = {};
   for (const [n, v] of Object.entries(s.rot) as [JointName, V3][]) if (UPPER.has(n)) rot[n] = v;

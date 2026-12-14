@@ -26,7 +26,12 @@ export interface LiveChat3dDeps {
   rules: { ensure(): Promise<boolean> } | null;
   /** The people list changed (the Online card redraws it). */
   changed(): void;
+  /** O3: a space is joined (true also while its connection is away); absent = no 'not sent' marking. */
+  joined?(): boolean;
 }
+
+/** O3: the log line for an own line that could not go out. */
+export const UNSENT_LINE = 'Not sent: you are offline for a moment. Only you saw that line.';
 
 export interface LiveChat3d {
   readonly on: boolean;
@@ -48,7 +53,10 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
 
   // A typed line (or a wheel phrase) of mine: to the space too, while chat is on.
   d.bus.on((l) => {
-    if (l.kind !== 'say' || l.who !== 'You' || !model.on || !d.inSpace() || !d.socket.ready) return;
+    if (l.kind !== 'say' || l.who !== 'You' || !model.on) return;
+    // O3: joined but the connection is away (dropped, reconnecting): the line did NOT go out; say so instead of a silent loss.
+    if (d.joined?.() && (!d.inSpace() || !d.socket.ready)) return markUnsent(l.text);
+    if (!d.inSpace() || !d.socket.ready) return;
     const text = l.text;
     if (!d.rules) return d.socket.chat(text);
     void d.rules.ensure().then((ok) => {
@@ -56,6 +64,36 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       else d.toast('Only you saw that line. Agree to the house rules to chat with others');
     });
   });
+
+  /** O3: the own bubble (game/emotes3d.ts, filled right after this listener) goes grey with 'not sent'; the log says it too. */
+  function markUnsent(text: string): void {
+    d.bus.post({ kind: 'system', text: UNSENT_LINE });
+    queueMicrotask(() => {
+      const own = [...d.ui.querySelectorAll<HTMLElement>('.em3d-bubble:not(.online-chat-bubble)')].find((b) => !b.hidden && b.textContent === text);
+      if (!own) return;
+      own.classList.add('chat-unsent');
+      own.style.filter = 'grayscale(1)';
+      own.style.opacity = '0.75';
+      const tag = document.createElement('span');
+      tag.className = 'chat-unsent-tag';
+      tag.textContent = ' (not sent)';
+      tag.style.fontStyle = 'italic';
+      own.append(tag);
+      unsentBubble = { el: own, text };
+    });
+  }
+  let unsentBubble: { el: HTMLElement; text: string } | null = null;
+  /** The next own line (or the bubble's end) takes the grey look away again. */
+  function clearUnsent(): void {
+    const u = unsentBubble;
+    if (!u) return;
+    if (!u.el.hidden && u.el.textContent === `${u.text} (not sent)`) return;
+    u.el.classList.remove('chat-unsent');
+    u.el.style.filter = '';
+    u.el.style.opacity = '';
+    u.el.querySelector('.chat-unsent-tag')?.remove();
+    unsentBubble = null;
+  }
 
   function askHealth(): void {
     const ask = ++healthAsk;
@@ -91,6 +129,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   }
 
   function tick(now: number): void {
+    clearUnsent();
     if (!model.on || !d.inSpace()) {
       if (bubbles.size > 0) clearBubbles();
       return;

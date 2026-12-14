@@ -42,6 +42,7 @@ import { setTownAvatar } from './townFade3d.ts';
 import { addTownSound } from './townSound3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
 import { setCastleGateOpen } from './castleFront3d.ts';
+import { createDoorWatch, type DoorHere, OUT_DOWN, OUT_UP } from '../game/doorIntent.ts';
 
 export interface Square3dHooks {
   api: GameAPI;
@@ -92,12 +93,10 @@ export function setupSquare3d(h: Square3dHooks) {
   const guard = createPublicGuard(api);
   let scene: SquareScene | null = null;
   let stalls: Stalls3d | null = null;
-  /** The arch: armed once the avatar stood off it (arriving next to it never sends you away). */
-  let archArmed = false;
-  /** The hotel door: armed the same way (coming out of the lobby next to it never sends you back in). */
-  let hotelArmed = false;
-  /** TOWN MAP slice 1: your tavern's door, armed the same way. */
-  let tavernArmed = false;
+  /** DOOR INTENT (game/doorIntent.ts, owner 14 Dec): the arch, the Grand Hotel door, your tavern's door and the open castle gate go only
+   *  when meant: a tap on the door itself (the facade, the gate), the door button while standing on it, or the stick pushed into it.
+   *  The roads to the carnival and the park stay open roads: walking to their far end goes (a deliberate walk to the town's edge). */
+  const doorWatch = createDoorWatch();
   /** L2c: the road to the carnival grounds, armed the same way (coming back from the grounds never sends you there again). */
   let carnivalArmed = false;
   /** L2e: the road to the town park, armed the same way. */
@@ -204,6 +203,20 @@ export function setupSquare3d(h: Square3dHooks) {
     toast('The portcullis is down. The great hall opens as your tavern grows.');
   }
 
+  /** DOOR INTENT: the door the avatar stands on now (null = none; the roads are no doors). */
+  function doorHere(): DoorHere | null {
+    const p = me.pos;
+    if (onSquareArch(p)) return ARCH;
+    if (onSquareHotelDoor(p)) return HOTEL;
+    if (onSquareTavernDoor(p)) return TAVERN;
+    if (h.goCastle && h.castleOpen?.() && onCastleGate(p)) return CASTLE;
+    return null;
+  }
+  const ARCH: DoorHere = { key: 'arch', out: OUT_DOWN, label: 'Travel', go: () => h.showTravel() };
+  const HOTEL: DoorHere = { key: 'hotel', out: OUT_UP, label: 'Into the Grand Hotel', go: () => h.goHotel() };
+  const TAVERN: DoorHere = { key: 'tavern', out: OUT_UP, label: 'Into your tavern', go: () => h.goTavern() };
+  const CASTLE: DoorHere = { key: 'castle', out: OUT_UP, label: 'Into the great hall', go: () => gateStep() };
+
   // JOYS D5: a wish at the fountain's water (wish3d.ts).
   const wish = createWish3d({ me, toast, walkThen, parent: () => view.group.parent ?? view.group });
 
@@ -242,14 +255,14 @@ export function setupSquare3d(h: Square3dHooks) {
         const d = squareTavernDoorRect();
         const on = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
         if (onSquareTavernDoor(me.pos) && !me.c.walking) h.goTavern();
-        else walkThen(on, null);
+        else walkThen(on, () => onSquareTavernDoor(me.pos) && h.goTavern()); // a tap on the facade: walk to its door, then in
         return true;
       }
       if (spot === 'hotel') {
         const d = squareHotelArrival();
         const into = { x: d.x, y: 16 };
         if (onSquareHotelDoor(me.pos) && !me.c.walking) h.goHotel();
-        else walkThen(into, null);
+        else walkThen(into, () => onSquareHotelDoor(me.pos) && h.goHotel());
         return true;
       }
       // TK1 THE TOWN KNOWS YOU: a tap on a townsperson = one line about you (never walks you away).
@@ -278,11 +291,15 @@ export function setupSquare3d(h: Square3dHooks) {
         h.goHotel();
         return true;
       }
+      if (onSquareTavernDoor(ground) && onSquareTavernDoor(me.pos) && !me.c.walking) {
+        h.goTavern();
+        return true;
+      }
       // SQ10: a tap on (or just behind) the castle gate walks onto it; standing on it already steps through.
       const gate = h.goCastle ? castleGateMid() : null;
       if (gate && (onCastleGate(ground) || (ground.y < gate.y && Math.abs(ground.x - gate.x) < 48))) {
         if (onCastleGate(me.pos) && !me.c.walking) gateStep();
-        else walkThen(gate, null);
+        else walkThen(gate, () => onCastleGate(me.pos) && gateStep());
         return true;
       }
       walkThen(ground, null);
@@ -297,21 +314,7 @@ export function setupSquare3d(h: Square3dHooks) {
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
       setTownAvatar({ x: me.pos.x / U, z: me.pos.y / U });
-      const on = onSquareArch(me.pos);
-      if (on && archArmed) {
-        archArmed = false;
-        h.showTravel();
-      } else if (!on) archArmed = true;
-      const atHotel = onSquareHotelDoor(me.pos);
-      if (atHotel && hotelArmed) {
-        hotelArmed = false;
-        h.goHotel();
-      } else if (!atHotel) hotelArmed = true;
-      const atTavern = onSquareTavernDoor(me.pos);
-      if (atTavern && tavernArmed) {
-        tavernArmed = false;
-        h.goTavern();
-      } else if (!atTavern) tavernArmed = true;
+      doorWatch.frame(doorHere(), me.c.walking, dt, h.panels.open === null);
       if (h.goCarnival) {
         const atRoad = onCarnivalTownExit(me.pos);
         if (atRoad && carnivalArmed) {
@@ -320,8 +323,9 @@ export function setupSquare3d(h: Square3dHooks) {
         } else if (!atRoad) carnivalArmed = true;
       }
       if (h.goCastle) {
+        // The shut gate says its calm line on stepping onto it (no room switch); the open gate is a door (doorHere).
         const atGate = onCastleGate(me.pos);
-        if (atGate && castleArmed) {
+        if (atGate && castleArmed && !h.castleOpen?.()) {
           castleArmed = false;
           gateStep();
         } else if (!atGate) castleArmed = true;
@@ -335,6 +339,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
     },
     leave() {
+      doorWatch.reset();
       wish.stop();
       stalls?.dispose();
       stalls = null;
@@ -407,9 +412,7 @@ export function setupSquare3d(h: Square3dHooks) {
     }
     scene = next;
     h.sunFollow?.({ x: at.x / U, z: at.y / U });
-    archArmed = false;
-    hotelArmed = false;
-    tavernArmed = false;
+    doorWatch.reset();
     carnivalArmed = false;
     parkArmed = false;
     castleArmed = false;

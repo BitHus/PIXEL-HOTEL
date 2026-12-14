@@ -1,0 +1,14 @@
+/* D8 P2 SILHOUETTES (ui/bookPanel.ts): a thing not found yet shows its own icon as a dark shape with a thin cream rim, so you can
+   guess it (on the dark Book cards plain black at 30% was not to be seen). No name. .book-unknown = no picture to show ('?'). */
+.book-panel .book-icon.unseen img {
+  filter: brightness(0) drop-shadow(1px 0 0 rgba(234, 212, 170, 0.6)) drop-shadow(-1px 0 0 rgba(234, 212, 170, 0.6))
+    drop-shadow(0 -1px 0 rgba(234, 212, 170, 0.6)) drop-shadow(0 1px 0 rgba(234, 212, 170, 0.6)) opacity(0.8);
+}
+.book-panel .book-icon.book-unknown {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ead4aa;
+  font-family: var(--font), sans-serif;
+  font-size: 20px;
+}

@@ -2,7 +2,7 @@
 // Behind a build flag that defaults to OFF: VITE_CLOUD_SAVE=1 plus VITE_SERVER_URL (the live game does not change without them).
 // The local save stays the offline copy; the newest savedAt wins (the server decides on upload, decideSync decides here).
 
-import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, deviceSecretFromBytes, isDeviceSecret, planSync, restampSave } from '@pixel-hotel/shared';
+import { API_PATHS, DEVICE_SECRET_BYTES, GUEST_PATHS, deviceSecretFromBytes, isDeviceSecret, planSync, pullAction, restampSave, type PullAction } from '@pixel-hotel/shared';
 import type { SaveStorage } from './saveStorage.ts';
 
 export const CLOUD_SESSION_KEY = 'pixel-hotel-cloud-session';
@@ -109,6 +109,13 @@ export interface CloudSave {
   uploadLocal(localText: string): Promise<CloudResult>;
   /** The automatic save: uploads only when this device is the only side that changed (planSync 'upload'); never downloads, never asks, changes nothing else. */
   pushIfAhead(localText: string | null): Promise<PushResult>;
+  /**
+   * O1: what to offer for this device's save time `localAt` (pullAction): reads only /api/save/meta and the last sync time.
+   * Writes NOTHING (no upload, no download, no sync time): the caller asks the player first.
+   */
+  checkCloud(localAt: number | null): Promise<CloudResult<{ action: PullAction; remoteAt: number | null }>>;
+  /** O2: the cloud save text, only to SHOW it (the summary in the choice); changes nothing, not even the sync time. */
+  peekCloud(): Promise<CloudResult<{ text: string; savedAt: number }>>;
 }
 
 interface Session {
@@ -347,6 +354,13 @@ export function createCloudSave(cfg: CloudConfig, storage: SaveStorage, fetchFn:
       if (up.ok) return { ok: true, action: 'uploaded' };
       return up.error === 'newer_on_server' ? { ok: true, action: 'behind' } : up;
     },
+    async checkCloud(localAt) {
+      const meta = await call('/api/save/meta', { auth: true });
+      if (!meta || (meta.status !== 200 && meta.status !== 404)) return { ok: false, error: errorOf(meta) };
+      const remoteAt = meta.status === 200 && typeof meta.body.savedAt === 'number' ? meta.body.savedAt : null;
+      return { ok: true, action: pullAction(localAt, remoteAt, readLast()), remoteAt };
+    },
+    peekCloud: () => fetchCloud(),
     async syncNow(localText) {
       const localAt = savedAtOf(localText);
       const meta = await call('/api/save/meta', { auth: true });

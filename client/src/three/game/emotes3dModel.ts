@@ -13,7 +13,7 @@ export interface Phrase {
 export const PHRASES: readonly Phrase[] = PHRASE_DATA as Phrase[];
 
 /** The emotes the wheel offers (all free): ONE Dance disc stands for the four dances (each tap while dancing plays the next one). */
-export const WHEEL_EMOTES: readonly EmoteId[] = ['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep'];
+export const WHEEL_EMOTES: readonly EmoteId[] = ['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep', 'bow', 'toast', 'yawn', 'point', 'floorsit', 'shrug'];
 export function wheelEmotes(): readonly EmoteId[] {
   return WHEEL_EMOTES;
 }
@@ -53,22 +53,20 @@ export function emoteLook(k: EmoteId): { gesture: Gesture | null; mood: Mood } {
       return { gesture: 'jump', mood: 'happy' };
     case 'sleep':
       return { gesture: null, mood: 'sleep' };
+    case 'bow':
+    case 'toast':
+    case 'point':
+    case 'floorsit':
+      return { gesture: k, mood: 'happy' };
+    case 'yawn':
+    case 'shrug':
+      return { gesture: k, mood: 'neutral' };
   }
 }
 
 /** A short puff over the head for an emote (laugh "Ha ha!", kiss "Mwah!"), or null. */
 export function emotePuff(k: EmoteId): string | null {
   return k === 'laugh' ? 'Ha ha!' : k === 'kiss' ? 'Mwah!' : null;
-}
-
-/** `n` points on a ring (offsets from the centre, px), the first at the top, then clockwise. */
-export function ringLayout(n: number, radius: number, startDeg = -90): { x: number; y: number }[] {
-  const out: { x: number; y: number }[] = [];
-  for (let i = 0; i < n; i++) {
-    const a = ((startDeg + (360 * i) / Math.max(1, n)) * Math.PI) / 180;
-    out.push({ x: Math.round(Math.cos(a) * radius), y: Math.round(Math.sin(a) * radius) });
-  }
-  return out;
 }
 
 /** How long a phrase bubble stays (ms): the reading pace of the text. */

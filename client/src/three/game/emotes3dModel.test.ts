@@ -1,18 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { EMOTE_IDS, isEmoteId } from '@pixel-hotel/shared';
-import { bubbleMs, emoteLook, emotePuff, PHRASES, reactors, ringLayout, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
+import { bubbleMs, emoteLook, emotePuff, PHRASES, reactors, wheelCaption, wheelEmotes } from './emotes3dModel.ts';
 
 describe('emote wheel model', () => {
-  it('lays n points on a ring, first at the top, spaced evenly', () => {
-    const p = ringLayout(4, 100);
-    expect(p[0]).toEqual({ x: 0, y: -100 });
-    expect(p[1]).toEqual({ x: 100, y: 0 });
-    expect(p[2]).toEqual({ x: 0, y: 100 });
-    expect(p[3]).toEqual({ x: -100, y: 0 });
-    expect(ringLayout(0, 50)).toEqual([]);
-  });
   it('offers the emotes (one Dance disc for the four dances) and each plays something', () => {
-    expect(wheelEmotes()).toEqual(['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep']);
+    expect(wheelEmotes()).toEqual(['wave', 'dance', 'laugh', 'cheer', 'kiss', 'jump', 'sleep', 'bow', 'toast', 'yawn', 'point', 'floorsit', 'shrug']);
     for (const k of wheelEmotes()) expect(isEmoteId(k)).toBe(true);
     for (const k of EMOTE_IDS) expect(emoteLook(k).gesture !== null || emoteLook(k).mood === 'sleep').toBe(true);
     expect(wheelCaption('dance', 3)).toBe('Dance 3');

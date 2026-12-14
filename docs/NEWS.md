@@ -1,3 +1,5 @@
+2026-12-14 DEPTH WAVE 2 (server too: new emote ids; no SAVE bump): three new guest kinds and waiting posture; door, kick ball and campfire blocks; Book silhouettes, six emotes, emotes together; no more walking through doors by accident; mountains, sea and beach round the square; cloud save checked on start, reconnect on a phone, online dot.
+
 2026-12-14 DEPTH WAVE 1 (no SAVE bump, no server change; numbers OWNER OPEN): fishing hot spots + perfect strike; crypt enemies with personality, breakable crates, a landmark gift; mine pick rhythm, finds in the rock, a name per depth (ore share 0.27 -> 0.16); feed the ducks, fountain wish, the cat on a stool, drops hop. NOTES per batch.
 
 2026-12-14 [tester, LIVE, no code changed] HIGH T14-1: a floor tap or the cellar door tap that crosses the front door mat throws the player out to the square (also on the first walk step); e2e/_t14_bugs.mjs FAILS while it exists. Re-checks and Midwinter OK: docs/FIXLIST.md TESTER 14 DEC.

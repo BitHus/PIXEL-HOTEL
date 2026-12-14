@@ -406,6 +406,14 @@ export type BlockResult =
   | { kind: 'walk'; path: Point[] }
   | { kind: 'refused'; problem: BlockProblem };
 
+/** D7: what a tap on a toy block did (GameAPI.useToyBlock). */
+export type ToyResult =
+  | { kind: 'door'; room: Room; c: number; r: number; open: boolean }
+  | { kind: 'ball'; room: Room; c: number; r: number; to: { c: number; r: number }; cells: number }
+  | { kind: 'campfire'; c: number; r: number; path: Point[]; seat: Point; face: { dc: number; dr: number } }
+  | { kind: 'walk'; path: Point[] }
+  | { kind: 'refused'; problem: BlockProblem };
+
 export interface GameAPI extends RealmGameAPI {
   /** The current player (gold, materials, rooms). */
   getPlayer(): Promise<Player>;
@@ -508,6 +516,12 @@ export interface GameAPI extends RealmGameAPI {
    * and (iron / steel, `sweep` on = the default) also hits the line of blocks behind the cell (shared sweepHit.ts).
    */
   hitBlock(c: number, r: number, sweep?: boolean): Promise<BlockResult>;
+  /**
+   * D7 TOY BLOCKS (shared/src/toyActions.ts): USES the door, ball or campfire on top of a cell of the current room. 'door' = it opened or
+   * shut; 'ball' = it rolled `cells` (0 = stuck) to `to`; 'campfire' = the avatar walks `path` to `seat` and sits facing `face`; 'walk' =
+   * out of reach, walking closer; 'refused' ('no_block', 'shut_on_you', 'reach' = no free side or no way there, ...). Never touches the bag.
+   */
+  useToyBlock(c: number, r: number): Promise<ToyResult>;
   /** Buys blocks from the Catalog into the bag. Null = not sold or not enough gold. */
   buyBlocks(blockId: string, qty: number): Promise<GainList | null>;
   /** Upgrades a room one level (the items keep their places). Null = max level or not enough gold. */

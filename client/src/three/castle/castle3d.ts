@@ -13,6 +13,7 @@ import {
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { YAW } from '../core/facing.ts';
+import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { stageOpen, stageViewNow } from '../game/stageStore.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
@@ -51,8 +52,9 @@ export function setupCastle3d(h: Castle3dHooks) {
   let scene: CastleScene | null = null;
   let props: HallProps | null = null;
   let life: HallLife3d | null = null;
-  /** The door back: armed once the avatar stood off it (arriving next to it never sends you away). */
-  let exitArmed = false;
+  /** The door back (DOOR INTENT, game/doorIntent.ts): a tap on the doorway, the door button on its mat, or the stick pushed out through it. */
+  const exitWatch = createDoorWatch();
+  const EXIT: DoorHere = { key: 'hall-exit', out: OUT_DOWN, label: 'Out to the square', go: () => h.goSquare() };
   let sinceCheck = 0;
   let clock = 0;
 
@@ -134,6 +136,11 @@ export function setupCastle3d(h: Castle3dHooks) {
         h.goSquare();
         return true;
       }
+      if (tapsDoorway(view.room, ground)) {
+        if (onCastleExit(me.pos) && !me.c.walking) h.goSquare();
+        else walkThen(matMiddle(view.room), () => onCastleExit(me.pos) && h.goSquare());
+        return true;
+      }
       walkThen(ground, null);
       return true;
     },
@@ -142,13 +149,7 @@ export function setupCastle3d(h: Castle3dHooks) {
       clock += dt;
       props?.update(view.backWallsShow, clock);
       life?.update(dt, t, me.pos);
-      const on = onCastleExit(me.pos);
-      if (on && exitArmed) {
-        exitArmed = false;
-        h.goSquare();
-        return;
-      }
-      if (!on) exitArmed = true;
+      exitWatch.frame(onCastleExit(me.pos) ? EXIT : null, me.c.walking, dt, panels.open === null);
       sinceCheck += dt;
       if (sinceCheck >= READY_CHECK_S) {
         sinceCheck = 0;
@@ -156,6 +157,7 @@ export function setupCastle3d(h: Castle3dHooks) {
       }
     },
     leave() {
+      exitWatch.reset();
       props?.dispose();
       props = null;
       life?.dispose();
@@ -179,7 +181,7 @@ export function setupCastle3d(h: Castle3dHooks) {
       return false;
     }
     scene = next;
-    exitArmed = false;
+    exitWatch.reset();
     sinceCheck = 0;
     const parent = view.group.parent ?? view.group;
     props?.dispose();

@@ -90,6 +90,11 @@ export function setupRooms3d(h: Rooms3dHooks) {
     walking: () => me.c.walking,
     active: () => squareEnabled() && !build.build.on && panels.open === null,
     leave: () => askGoSquare('tavern'), // R3-7: out in front of the tavern facade, not at the south arch
+    walkTo: (p, then) => void api.walk(p).then((path) => {
+      if (!path) return toast('There is no way to that door.');
+      if (path.length <= 1) return then();
+      me.follow(path, then, true);
+    }),
   }));
   // The cellar: its keg racks first (tap = walk over, then the Cask panel), then seats.
   places.register(['cellar'], h.tavern.casks.cellarPlace(places.seats));

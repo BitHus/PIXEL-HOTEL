@@ -321,3 +321,25 @@ export function positionOnPath(path: readonly Point[], at: number, now: number, 
 
 /** The next reconnect wait after `tries` failed tries (0 = the first wait). */
 export const backoffMs = (tries: number): number => LIVE_BACKOFF_MS[Math.min(Math.max(0, tries), LIVE_BACKOFF_MS.length - 1)]!;
+
+/** O3: the shortest jittered reconnect wait (ms), so a flood of drops never reconnects in the same instant. */
+export const LIVE_BACKOFF_MIN_MS = 250;
+/** O3 FULL JITTER (client only): a random wait between LIVE_BACKOFF_MIN_MS and backoffMs(tries); `r` in [0, 1) comes from the caller. */
+export function backoffJitterMs(tries: number, r: number): number {
+  const cap = backoffMs(tries);
+  const k = Number.isFinite(r) ? Math.min(Math.max(r, 0), 1) : 1;
+  return Math.max(LIVE_BACKOFF_MIN_MS, Math.floor(k * cap));
+}
+
+/** O3 GHOSTS: the others stay as they were this long after the own connection dropped (ms), then go see-through ... */
+export const LIVE_GHOST_FADE_MS = 5_000;
+/** ... and this long after the drop they are gone (no frozen ghosts; a reconnect brings them back from the server). */
+export const LIVE_GHOST_GONE_MS = 20_000;
+export type GhostStage = 'live' | 'faded' | 'gone';
+/** How the others are shown `now` when the own connection dropped at `lostAt` (null = connected). */
+export function ghostStage(lostAt: number | null, now: number): GhostStage {
+  if (lostAt === null) return 'live';
+  const gone = now - lostAt;
+  if (gone >= LIVE_GHOST_GONE_MS) return 'gone';
+  return gone >= LIVE_GHOST_FADE_MS ? 'faded' : 'live';
+}

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -63,6 +63,7 @@ import { flyCarryArc } from './carryArc3d.ts';
 import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
 import { U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { setupGuestNotice3d } from './guestNotice3d.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
@@ -385,6 +386,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   const redraw = (): void => {
     payNotes.observe(store.view.guests);
+    // D6 A15: the waiting posture counts patience down only while the game does (not while the first guests are still patient, CR7).
+    guests.patienceRuns = !firstGuestsPatient(store.player.seen, store.view.renown.renown);
     guests.sync(store.view.guests);
     tables.sync(store.view.guests, store.view.mess);
     me.setTray(store.view.tray.map((m) => m.item));
@@ -401,8 +404,19 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   store.onChange(redraw);
   redraw();
+  // D6 A2: a guest notices a newly placed piece and says so, once per piece (guestNotice3d.ts; the watermark is a device key).
+  const notice = setupGuestNotice3d({
+    storage: h.storage,
+    room: roomNow,
+    items: () => room.items,
+    guests: () => store.view.guests,
+    here: () => guests.shown,
+    turn: (id, at) => guests.notice(id, at),
+    said: (text) => h.said?.(text, 'guest'),
+  });
   window.setInterval(() => {
     panels.tick();
+    notice.tick(Date.now());
     casks.tick();
     night.tick();
     fx.setMachines(store.view, Date.now());

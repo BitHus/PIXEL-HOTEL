@@ -39,6 +39,33 @@
         "arrive": ["Have you HEARD? No? Sit down.", "Who's that? And who's that?"],
         "leave": ["Wait till I tell the well.", "My lips are sealed. Mostly."]
       }
+    },
+    {
+      "id": "wet_fisher", "name": "Wet fisher", "lookSeed": 7106, "gag": "warm",
+      "dress": { "hat": "fisher_hat", "outer": "cloak" },
+      "lookNotes": "soaked through, fisher hat dripping, rubs and blows on cold hands",
+      "lines": {
+        "arrive": ["Fell in. Don't ask. Is the fire lit?", "Brr! The lake won today."],
+        "leave": ["Dry at last. Back to the water.", "Warm again. Thank you, friend."]
+      }
+    },
+    {
+      "id": "helmed_knight", "name": "Helmed knight", "lookSeed": 7107, "gag": "helmet",
+      "dress": { "outer": "cloak" },
+      "lookNotes": "plain iron helmet under the arm, sets it on the table to eat",
+      "lines": {
+        "arrive": ["A knight needs a seat and a meal.", "Helmet off. Manners first."],
+        "leave": ["Duty calls. Helmet on.", "A fine table. I'll guard it well."]
+      }
+    },
+    {
+      "id": "knitting_gran", "name": "Knitting gran", "lookSeed": 7108, "gag": "knit",
+      "dress": { "hat": "hood_coif" },
+      "lookNotes": "hood, shawl, knits a long scarf the whole visit",
+      "lines": {
+        "arrive": ["Knit one, purl one. A cup, dear?", "Just a corner seat and my wool."],
+        "leave": ["One more row done. Lovely.", "This scarf is for you. Next time."]
+      }
     }
   ]
 }

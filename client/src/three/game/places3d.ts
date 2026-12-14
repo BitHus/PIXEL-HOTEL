@@ -365,6 +365,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     // CS2: with the square on, the lobby's front door opens onto it (the Grand Hotel pin still drops you in the lobby).
     ...(h.square ? { outside: () => void square?.enter('hotel') } : {}),
+    playing: () => panels.open === null && !busy, // DOOR INTENT: no door button under a panel or during a switch
   });
   if (h.square) {
     square = setupSquare3d({

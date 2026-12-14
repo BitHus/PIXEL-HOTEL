@@ -5,10 +5,12 @@
 //   spring_cushion  bounces the player (the realm: shared/src/realm/jump.ts, the jump rule with a higher apex).
 //   call_bell       rings; in the tavern it calls the longest-waiting seated guest: +BELL_CALM_MS patience, once per guest (bellCall).
 //   lantern_block   glows (a light in 3D) and counts as decor.
+//   D7 (14 Dec): toy_door, kick_ball, campfire_block are TAP toys (a tap uses them, a long press breaks them; rules in toyActions.ts);
+//                here only what reads them: toyWalkLevel (a shut door, a ball, a fire = a wall for the player; an open door = walk through).
 // Toy blocks with `appeal` count for the tavern like decor (blockAppeal; copies of one id count half of the one before).
 // Pure: no clock, no rng (the bell's cooldown time comes in). No use ever touches the ledger, the bag or the wallet.
 import { getBlockType, isBlockId, type ToyUse } from './blockTypes.ts';
-import { BELL_CALM_MS, BELL_COOLDOWN_MS, SONG_NOTES_HZ, SONG_TILE_SHIFT } from './config.ts';
+import { BELL_CALM_MS, BELL_COOLDOWN_MS, SONG_NOTES_HZ, SONG_TILE_SHIFT, TOY_WALL_LEVEL } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { blockStack, type Room } from './room.ts';
 import type { Guest } from './tavern.ts';
@@ -43,6 +45,32 @@ export function noteHz(note: number): number {
 export function roomToyAt(room: Room, c: number, r: number): ToyUse | null {
   const s = blockStack(room, c, r);
   return s.length > 0 ? toyUseOf(s[s.length - 1]!.id) : null;
+}
+
+/** D7: the uses that have no flat top (nothing is stacked or planted on them) and that a TAP uses (toyActions.ts). */
+export const TAP_TOYS: readonly ToyUse[] = ['door', 'ball', 'campfire'];
+
+/** D7: true for a block id whose use is a tap toy (door, ball, campfire). */
+export function isTapToy(id: string | null | undefined): boolean {
+  const u = toyUseOf(id);
+  return u !== null && TAP_TOYS.includes(u);
+}
+
+/** D7 ROOMS: the tap toy on top of a cell's stack (door, ball, campfire), or null. */
+export function roomTapToyAt(room: Room, c: number, r: number): ToyUse | null {
+  const u = roomToyAt(room, c, r);
+  return u !== null && TAP_TOYS.includes(u) ? u : null;
+}
+
+/**
+ * D7 ROOMS: the PLAYER's walk level of a cell when a tap toy is on top of its stack, else null (the normal rule). An OPEN door = the
+ * stack under it (the player walks through it); a shut door, a ball or a campfire = TOY_WALL_LEVEL (a wall: never climbed onto).
+ */
+export function toyWalkLevel(room: Room, c: number, r: number): number | null {
+  const s = blockStack(room, c, r);
+  const top = s[s.length - 1];
+  if (!top || !isTapToy(top.id)) return null;
+  return toyUseOf(top.id) === 'door' && top.open === true ? s.length - 1 : TOY_WALL_LEVEL;
 }
 
 /** ROOMS: the note of the song block on top of a cell's stack (level = its place in the stack, tile = the block under it), or null. */

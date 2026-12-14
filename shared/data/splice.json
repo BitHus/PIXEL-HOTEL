@@ -368,5 +368,20 @@
     "a": "parsnip_seed",
     "b": "pepper_seed",
     "result": "emberroot_seed"
+  },
+  {
+    "a": "planks_seed",
+    "b": "plank_stairs_seed",
+    "result": "toy_door_seed"
+  },
+  {
+    "a": "dirt_seed",
+    "b": "glass_seed",
+    "result": "kick_ball_seed"
+  },
+  {
+    "a": "oak_stairs_seed",
+    "b": "stone_seed",
+    "result": "campfire_block_seed"
   }
 ]

@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, isPreciousBlock, PRECIOUS_HOLD_MS, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isStairsId, isPreciousBlock, PRECIOUS_HOLD_MS, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -33,6 +33,11 @@ import type { Particles3d } from '../core/particles3d.ts';
 import { setupBlockUndo3d } from './blockUndo3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 
+/** D7 KICK BALL: how long the ball takes per cell it rolls (ms; the roll eases out). */
+const BALL_ROLL_MS = 170;
+/** D7 CAMPFIRE: the sitting height by the fire (world units: low, on the ground; DEFAULT_SEAT_Y is a stool). HOOK for the animator. */
+const CAMPFIRE_SEAT_Y = 0.12;
+
 const REFUSALS: Partial<Record<string, string>> = {
   door: 'Keep the door free.',
   door_blocked: 'That would block the way in.',
@@ -49,6 +54,8 @@ const REFUSALS: Partial<Record<string, string>> = {
   too_many_plants: 'This room cannot hold more plants.',
   stack_full: 'The stack is as high as it goes.',
   stairs: 'Nothing fits on top of stairs.',
+  no_top: 'Nothing fits on top of that.',
+  shut_on_you: 'Step out of the doorway first.',
   stacked: 'A plant needs a single block, not a stack.',
   not_here: 'Blocks go on your land.',
   taken: '',
@@ -156,6 +163,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   /** A seed is selected and the cell is a block without a plant: a tap plants on its top (a press never punches it). */
   const seedOnBlock = (c: number, r: number): boolean => {
     if (!room || selected === null || !isSeedId(selected) || !blockInCell(room, c, r) || plantInCell(room, c, r)) return false;
+    if (isTapToy(blockInCell(room, c, r)?.id)) return false; // D7: a door, ball or fire is used, never planted on
     const p = problemOf(c, r, []);
     return p === null || p === 'needs_soil' || p === 'too_many_plants' || p === 'not_here';
   };
@@ -177,6 +185,49 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   }
   /** C3: the cell the avatar stood in last frame (a step onto a song block plays its note). */
   let stepAt = '';
+
+  /** D7: a press on a door, ball or campfire that has not punched yet (released before TOY_BREAK_HOLD_MS = a use). */
+  let toyWait: { c: number; r: number } | null = null;
+  /**
+   * D7 TOY BLOCKS: uses the door, ball or campfire on top of a cell (the API walks closer first when it is out of reach, then once more).
+   * Door: open / shut. Ball: it rolls (BALL_ROLL_MS per cell). Campfire: the avatar walks to a free side and sits facing the flames.
+   */
+  const useToy = async (c: number, r: number, tries = 0): Promise<void> => {
+    const was = room;
+    if (!was) return;
+    const res: ToyResult = await api.useToyBlock(c, r);
+    if (!room || room.id !== was.id) return;
+    if (res.kind === 'walk') {
+      me.follow(res.path, tries < 1 ? () => void useToy(c, r, tries + 1) : null, true);
+      return;
+    }
+    if (res.kind === 'refused') {
+      if (res.problem === 'reach' && roomTapToyAt(room, c, r) === 'campfire') toast('No free spot by the fire.');
+      else refuse(res.problem);
+      return;
+    }
+    if (res.kind === 'door') {
+      audio3d.toy('door', res.open ? 1 : 0);
+      setRoom(res.room);
+      h.roomChanged(res.room);
+      return;
+    }
+    if (res.kind === 'ball') {
+      audio3d.toy('ball', res.cells);
+      haptic('hit');
+      if (res.cells === 0) {
+        blocks.punch(c, r);
+        return;
+      }
+      blocks.roll(c, r, res.to.c, res.to.r, BALL_ROLL_MS * res.cells);
+      setRoom(res.room);
+      h.roomChanged(res.room);
+      return;
+    }
+    audio3d.toy('fire');
+    const yaw = Math.atan2(res.face.dc, res.face.dr);
+    me.follow(res.path, () => me.sit(res.seat, yaw, CAMPFIRE_SEAT_Y), true);
+  };
 
   // ---------- One request (the 2D doBlock) ----------
   let spliceAsked: string | null = null;
@@ -262,6 +313,15 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       return holdAt ? 'retry' : 'stop';
     }
     if (preciousTop) preciousWait = false;
+    // D7: a press on a door, ball or campfire USES it on release (release()); only a press held TOY_BREAK_HOLD_MS starts punching it.
+    if (kind === 'hit' && !wasSeed && was.length > 0 && isTapToy(was[was.length - 1]!.id)) {
+      if (!holdAt) return 'stop';
+      if (performance.now() - pressAt < TOY_BREAK_HOLD_MS) {
+        toyWait = { c, r };
+        return 'retry';
+      }
+      toyWait = null;
+    }
     // C3: a toy on top of the stack speaks when punched (its note from the room before the hit).
     const toy = kind === 'hit' && !wasSeed ? roomToyAt(room, c, r) : null;
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
@@ -626,6 +686,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       holdAt = s;
       pressAt = performance.now();
       preciousWait = false;
+      toyWait = null;
       hold.start(t);
       return true;
     },
@@ -634,11 +695,18 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (!hold.repeating) return;
       holdAt = s;
       const t = holdTargetAt(s);
+      // D7: sliding off the toy is no use of it.
+      if (toyWait && !(t?.kind === 'block' && t.c === toyWait.c && t.r === toyWait.r)) toyWait = null;
       if (t) hold.retarget(t);
     },
     release(): void {
       holdAt = null;
       hold.stop();
+      if (toyWait) {
+        const at = toyWait;
+        toyWait = null;
+        void useToy(at.c, at.r);
+      }
       if (preciousWait) {
         preciousWait = false;
         label.hide();
@@ -647,6 +715,14 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */
     tap(s: Screen): boolean {
+      // D7: a tap on a door, ball or campfire uses it (also in chill mode and with nothing in the hand).
+      if (room && room.kind !== 'lakeside' && !h.busy()) {
+        const t = cellAt(s);
+        if (t && t.on === 'block' && roomTapToyAt(room, t.c, t.r) !== null && !stackTap(t.c, t.r)) {
+          void useToy(t.c, t.r);
+          return true;
+        }
+      }
       if (!room || selected === null || room.kind === 'lakeside') return false;
       const at = cellAt(s);
       if (!at) return false;

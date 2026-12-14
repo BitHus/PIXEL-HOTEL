@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { bubble, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -292,9 +292,13 @@ class Audio3d {
   }
 
   /** C3 TOY BLOCKS: 'song' plays note `v` (0..7) of the scale, 'spring' boings for a throw of `v` blocks, 'bell' dings. */
-  toy(kind: 'song' | 'spring' | 'bell', v = 0): void {
+  /** D7: 'door' creaks open (v 1) or knocks shut (v 0), 'ball' thumps and rolls `v` cells (0 = a dull bump), 'fire' crackles once. */
+  toy(kind: 'song' | 'spring' | 'bell' | 'door' | 'ball' | 'fire', v = 0): void {
     if (kind === 'song') this.cue(songChime(noteHz(v)), { key: `song${v}`, gapMs: 60 });
     else if (kind === 'spring') this.cue(springBoing(v), { key: 'spring', gapMs: 120 });
+    else if (kind === 'door') this.cue(toyDoor(v > 0), { key: 'toydoor', gapMs: 120 });
+    else if (kind === 'ball') this.cue(ballKick(v), { key: 'ball', gapMs: 100 });
+    else if (kind === 'fire') this.cue(fireCrackle(Math.random), { key: 'fire', gapMs: 200 });
     else this.cue(callBellDing(), { key: 'callbell', gapMs: 150 });
   }
 

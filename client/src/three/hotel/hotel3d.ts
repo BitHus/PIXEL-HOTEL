@@ -19,6 +19,7 @@ import { createLiftSheet } from './lift3d.ts';
 import { buildLobbyLife, type LobbyLife3d } from './lobbyLife3d.ts';
 import { createPublicGuard } from './publicGuard.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
+import { createDoorWatch, type DoorHere, matMiddle, OUT_DOWN, OUT_UP, tapsDoorway } from '../game/doorIntent.ts';
 
 export interface Hotel3dHooks {
   api: GameAPI;
@@ -38,6 +39,8 @@ export interface Hotel3dHooks {
   look(): AvatarLook | null;
   /** CS2: the lobby's front door walks out onto the castle square (absent = the Travel map, as before). */
   outside?(): void;
+  /** DOOR INTENT: false while a panel covers play (no door button, no push through a door). Absent = always. */
+  playing?(): boolean;
 }
 
 const spotKey = (s: PublicSpot): string => (s ? (s.at === 'landingDoor' ? `door:${s.slot}` : s.at) : '');
@@ -53,8 +56,12 @@ export function setupHotel3d(h: Hotel3dHooks) {
   let life: LobbyLife3d | null = null;
   /** The spot the avatar stood on last frame (a walk-on acts once, on stepping onto it). */
   let lastSpot = '';
-  /** The suite's main door: armed once the avatar stood off it. */
-  let suiteOnDoor = true;
+  /** DOOR INTENT (game/doorIntent.ts): the doors of the public rooms (lobby front door, landing doors) and the suite's main door go only
+   *  when meant: a tap on the door itself, the door button while standing on its mat, or the stick pushed out through it. The lift
+   *  spot still opens its plate when stepped on (a panel, not a room switch). */
+  const doorWatch = createDoorWatch();
+  const suiteWatch = createDoorWatch();
+  const playing = (): boolean => h.playing?.() ?? true;
   /** The stars of your suite when you last stood in it (your plate shows them). */
   let suiteStars = 1;
   const ownDoor = (): OwnDoor => {
@@ -82,6 +89,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
     props = buildHotelProps(view.group.parent ?? view.group, next, doors);
     life = next.place === 'lobby' ? buildLobbyLife(view.group.parent ?? view.group, next) : null;
     lastSpot = spotKey(publicSpotAt(next, at));
+    doorWatch.reset();
   }
 
   const goLobby = (from: 'door' | 'lift'): Promise<void> => enter(lobbyScene(), publicArrival('lobby', from));
@@ -139,7 +147,19 @@ export function setupHotel3d(h: Hotel3dHooks) {
   /** Walks onto a spot (stepping onto it acts, in update()); standing on it already = it acts now. */
   function goSpot(to: Point, s: Exclude<PublicSpot, null>): void {
     if (spotKey(s) === lastSpot && !me.c.walking) return onSpot(s);
-    walkThen(to, null);
+    // DOOR INTENT: a tap on a door walks there and goes through on arrival; the lift acts on stepping onto its spot (update()).
+    walkThen(to, s.at === 'lift' ? null : () => {
+      if (scene && spotKey(publicSpotAt(scene, me.pos)) === spotKey(s)) onSpot(s);
+    });
+  }
+
+  /** DOOR INTENT: the door the avatar stands on in a public room (the lift spot is no door here). */
+  function doorAt(s: PublicSpot): DoorHere | null {
+    if (!scene || !s || s.at === 'lift') return null;
+    if (s.at === 'door') return { key: 'lobby-door', out: OUT_DOWN, label: h.outside ? 'Out to the square' : 'Outside', go: () => onSpot(s) };
+    const d = doors[s.slot];
+    if (!d) return null;
+    return { key: `landing-door:${s.slot}`, out: OUT_UP, label: d.kind === 'own' ? 'Into your room' : 'Knock', go: () => onSpot(s) };
   }
 
   /** A tap on a hotel piece. */
@@ -225,13 +245,16 @@ export function setupHotel3d(h: Hotel3dHooks) {
       life?.update(dt, t, me.pos);
       const s = publicSpotAt(scene, me.pos);
       const key = spotKey(s);
+      doorWatch.frame(doorAt(s), me.c.walking, dt, playing() && !lift.isOpen);
       if (key === lastSpot) return;
       lastSpot = key;
       if (lift.isOpen && key !== 'lift') lift.close();
-      onSpot(s);
+      // Only the lift acts on stepping onto it; a door waits for a tap, its button or a push (DOOR INTENT).
+      if (s?.at === 'lift') onSpot(s);
     },
     leave() {
       lift.close();
+      doorWatch.reset();
       props?.dispose();
       props = null;
       life?.dispose();
@@ -245,21 +268,34 @@ export function setupHotel3d(h: Hotel3dHooks) {
   const suite: Place3d = {
     tap(ray, ground) {
       if (h.seats.tap(ray, ground)) return true;
-      if (!ground || !onMainDoor(view.room, ground)) return false;
-      if (suiteOnDoor && onMainDoor(view.room, me.pos) && !me.c.walking) void leaveSuite();
-      else walkThen(ground, null);
+      if (!ground) return false;
+      const standing = onMainDoor(view.room, me.pos) && !me.c.walking;
+      if (onMainDoor(view.room, ground)) {
+        // A tap on the mat you stand on goes out; elsewhere it only walks onto the mat (its door button shows there).
+        if (standing) void leaveSuite();
+        else walkThen(ground, null);
+        return true;
+      }
+      if (!tapsDoorway(view.room, ground)) return false;
+      // A tap on the doorway itself: onto the mat, then out.
+      if (standing) void leaveSuite();
+      else walkThen(matMiddle(view.room), () => {
+        if (onMainDoor(view.room, me.pos)) void leaveSuite();
+      });
       return true;
     },
-    update() {
-      const on = onMainDoor(view.room, me.pos);
-      if (on && !suiteOnDoor) void leaveSuite();
-      suiteOnDoor = on;
+    update(dt) {
+      suiteWatch.frame(onMainDoor(view.room, me.pos) ? suiteDoor : null, me.c.walking, dt, playing());
     },
     enter() {
-      suiteOnDoor = true;
+      suiteWatch.reset();
       suiteStars = roomScore(view.room, view.items).stars;
     },
+    leave() {
+      suiteWatch.reset();
+    },
   };
+  const suiteDoor: DoorHere = { key: 'suite-main', out: OUT_DOWN, label: 'Out to the landing', go: () => void leaveSuite() };
   let leaving = false;
   async function leaveSuite(): Promise<void> {
     if (leaving) return;

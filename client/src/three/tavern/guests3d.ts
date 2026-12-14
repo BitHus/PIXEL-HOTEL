@@ -1,9 +1,12 @@
 // 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), and the mug or plate in front of a guest who
 // was served. The small order mark above a guest who wants something is the WORLD MARK FAMILY's (tavernMarks.ts + core/worldMarks3d.ts; markSpot here). The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
-import { walkSpacing, type Guest, type SpacingBody } from '@pixel-hotel/shared';
+import { ODD_WARM_MS, oddKindOf, waitPosture, walkSpacing, type Guest, type OddGag, type SpacingBody, type WaitPosture } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
+import { SURFACE_Y } from '../models.ts';
+import { heldModel } from '../people/held3d.ts';
+import type { HeldId } from '../people/look3d.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
@@ -51,6 +54,38 @@ interface GuestView {
   /** GW-1: the guest's own walking speed (px/s) and the eased share of it the figure walks at now (0 = holds still). */
   speed: number;
   pace: number;
+  /** D6: the latest game guest, and the clock (s) its patienceMs was read at (the view counts it down between game updates). */
+  g: Guest;
+  patAt: number;
+  /** D6: the odd guest's gag (guestKinds.json), null = none; when it sat down (s, the wet fisher warms up for ODD_WARM_MS). */
+  gag: OddGag | null;
+  satAt: number | null;
+  /** D6 KNIGHT: the helmet lying on the table while seated (lazy). */
+  helmet: THREE.Group | null;
+  /** D6 A2: a short look toward a new piece (yaw, until s). */
+  look: { yaw: number; until: number } | null;
+}
+
+/** D6: a guest who noticed a new piece turns toward it at most this far from the seat's facing (radians) and talks this long (ms). */
+const NOTICE_TURN_MAX = 0.9;
+export const NOTICE_TALK_MS = 1800;
+/** D6 KNIGHT: where the helmet lies: this far in front of the seat and this far to the side of the plate (world units). */
+const HELMET_REACH = 0.62;
+const HELMET_SIDE = 0.3;
+/** The helmet model hangs below the fist (held3d.ts): lift it by this to stand on a surface (units). */
+const HELMET_LIFT = 0.3;
+
+/** D6: the waiting posture with the patience the view counted down since the last game update (`runs` = the game counts it now). */
+export function postureNow(g: Guest, sinceS: number, runs: boolean): WaitPosture | null {
+  return waitPosture(runs && sinceS > 0 ? { ...g, patienceMs: g.patienceMs - sinceS * 1000 } : g);
+}
+
+/** D6: what a guest does when nothing else plays: the call at the warn mark, the gag, the finger drum; null = the plain idle. */
+export function idleGesture(posture: WaitPosture | null, gag: OddGag | null, seated: boolean, sinceSeatS: number | null, phase: Guest['phase']): Gesture | null {
+  if (posture === 'call') return 'call';
+  if (gag === 'warm' && (phase === 'enter' || phase === 'line' || (seated && sinceSeatS !== null && sinceSeatS * 1000 < ODD_WARM_MS))) return 'warm';
+  if (gag === 'knit' && seated) return 'knit';
+  return posture === 'fidget' ? 'drum' : null;
 }
 
 /** TAVERN 10 DEC moments (ms): a served guest's small cheer, the hello at the door, the goodbye wave. */
@@ -69,6 +104,8 @@ export class GuestViews3d {
   onToastHold: (id: number, up: boolean) => void = () => {};
   /** TAVERN 10 DEC: mugs meet over (x, y) world px: `n` mugs, `round` = the whole room's toast round. */
   onClink: (x: number, y: number, n: number, round: boolean) => void = () => {};
+  /** D6: true while the game counts order patience down (the tavern sets it: false while the first guests are still patient, CR7). */
+  patienceRuns = true;
   private guests: readonly Guest[] = [];
   private now = 0;
   private readonly rung = new Set<string>();
@@ -108,13 +145,17 @@ export class GuestViews3d {
       if (!v) {
         const c = new Character(guestLook3dOf(g, this.winter), { x: g.x, y: g.y }, g.speed);
         this.root.add(c.root);
-        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false, speed: g.speed, pace: 1 };
+        const gag = oddKindOf(g.odd)?.gag ?? null;
+        v = { off: { x: 0, y: 0 }, c, pathKey: '', doing: null, moment: null, shown: null, seatYaw: null, phase: g.phase, toasting: false, speed: g.speed, pace: 1, g, patAt: this.now, gag, satAt: null, helmet: null, look: null };
         this.views.set(g.id, v);
         // TAVERN 10 DEC: a hello wave from the door.
         if (g.phase === 'enter' || g.phase === 'line') this.momentOf(v, 'wave', HELLO_WAVE_MS);
       }
       // TAVERN 10 DEC: a happy guest waves goodbye as they get up (one who called out or frowned just goes).
       if (g.phase === 'leave' && v.phase !== 'leave' && moodOf(g) !== 'sad') this.momentOf(v, 'wave', BYE_WAVE_MS);
+      // D6: a new patience reading (or phase) restarts the view's count-down; the same reading again (a redraw) keeps it.
+      if (g.patienceMs !== v.g.patienceMs || g.phase !== v.g.phase) v.patAt = this.now;
+      v.g = g;
       v.phase = g.phase;
       this.pose(v, g);
       v.c.setMood(moodOf(g));
@@ -125,6 +166,7 @@ export class GuestViews3d {
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
       if (v.toasting) this.onToastHold(id, false);
+      v.helmet?.removeFromParent();
       this.root.remove(v.c.root);
       v.c.dispose();
       this.views.delete(id);
@@ -216,18 +258,27 @@ export class GuestViews3d {
     const life = tableLife(this.guests, t);
     for (const [id, v] of this.views) {
       if (v.moment && t >= v.moment.until) v.moment = null;
+      if (v.look && t >= v.look.until) v.look = null;
+      // D6: sat down = the gag clock starts (the wet fisher warms up a while).
+      if (v.c.seated && v.satAt === null) v.satAt = t;
+      else if (!v.c.seated) v.satAt = null;
       const beat = life.beats.get(id);
-      const want: Gesture | null = v.moment?.g ?? beat?.g ?? v.doing;
+      const posture = postureNow(v.g, t - v.patAt, this.patienceRuns);
+      const idle = idleGesture(posture, v.gag, v.c.seated, v.satAt === null ? null : t - v.satAt, v.phase);
+      // A long wait (the call) wins over table talk; a gag or the finger drum only when nothing else plays.
+      const want: Gesture | null = v.moment?.g ?? (idle === 'call' ? idle : null) ?? beat?.g ?? v.doing ?? idle;
       if (want !== v.shown) {
         v.c.gesture((v.shown = want));
         const up = want === 'toast';
         if (up !== v.toasting) {
           v.toasting = up;
-          v.c.hold(up ? 'mug' : null);
           this.onToastHold(id, up);
         }
       }
-      if (v.c.seated && v.seatYaw !== null) v.c.face(v.seatYaw + (beat?.turn ?? 0));
+      v.c.hold(this.heldOf(v, want));
+      this.helmetOnTable(v);
+      if (v.look && !v.c.walking) v.c.face(v.look.yaw);
+      else if (v.c.seated && v.seatYaw !== null) v.c.face(v.seatYaw + (beat?.turn ?? 0));
     }
     if (!this.root.visible) return;
     for (const k of life.toasts) {
@@ -236,6 +287,50 @@ export class GuestViews3d {
       if (this.rung.size > 64) this.rung.delete(this.rung.values().next().value!);
       this.onClink(k.x, k.y, k.n, k.round);
     }
+  }
+
+  /** D6: what the hand holds: the mug for a toast, the knitting while knitting, the knight's helmet until it lies on the table. */
+  private heldOf(v: GuestView, want: Gesture | null): HeldId | null {
+    if (want === 'toast') return 'mug';
+    if (want === 'knit') return 'knitting';
+    return v.gag === 'helmet' && !v.c.seated ? 'helmet' : null;
+  }
+
+  /** D6 KNIGHT: seated, the helmet lies on the table beside the plate (at the bar on the bar top); standing, it is in the hand. */
+  private helmetOnTable(v: GuestView): void {
+    if (v.gag !== 'helmet') return;
+    const on = v.c.seated && v.seatYaw !== null;
+    if (on && !v.helmet) {
+      v.helmet = heldModel('helmet');
+      this.root.add(v.helmet);
+    }
+    if (!v.helmet) return;
+    v.helmet.visible = on;
+    if (!on) return;
+    const yaw = v.seatYaw!;
+    const bar = v.g.kind2 === 'bar';
+    const top = (bar ? SURFACE_Y.bar : SURFACE_Y.table) ?? 0.82;
+    v.helmet.position.set(v.c.pos.x / U + Math.sin(yaw) * HELMET_REACH + Math.cos(yaw) * HELMET_SIDE, top + HELMET_LIFT, v.c.pos.y / U + Math.cos(yaw) * HELMET_REACH - Math.sin(yaw) * HELMET_SIDE);
+    v.helmet.rotation.y = yaw + 0.5;
+  }
+
+  /** D6 A2: guest `id` noticed a new piece at (x, y) world px: a short turn toward it (within NOTICE_TURN_MAX of the seat) while talking. */
+  notice(id: number, at: { x: number; y: number }): void {
+    const v = this.views.get(id);
+    if (!v) return;
+    let yaw = Math.atan2(at.x - v.c.pos.x, at.y - v.c.pos.y);
+    if (v.c.seated && v.seatYaw !== null) {
+      let d = yaw - v.seatYaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      yaw = v.seatYaw + Math.max(-NOTICE_TURN_MAX, Math.min(NOTICE_TURN_MAX, d));
+    }
+    v.look = { yaw, until: this.now + NOTICE_TALK_MS / 1000 };
+    this.momentOf(v, 'talk', NOTICE_TALK_MS);
+  }
+
+  /** True while the guests are drawn (the player is in the tavern). */
+  get shown(): boolean {
+    return this.root.visible;
   }
 
   /** The guest under the ray, or the nearest one within GUEST_PICK_PX of the ground point (world px). */

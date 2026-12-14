@@ -23,6 +23,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { popBreakDrops } from './roomDrops.ts';
 import { rotateFacing, stairFacing, topStair } from './stairs.ts';
+import { isTapToy } from './toyBlocks.ts';
 import { hitsWith, type ToolTiers } from './toolClass.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
 import type { FurnitureItem, MaterialId, Point, Rect, Rng } from './types.ts';
@@ -39,6 +40,8 @@ export type BlockProblem =
   | 'stack_full' // ST1: the cell already holds BLOCK_STACK_MAX blocks
   | 'stacked' // ST1: a plant sits only on a single block, not on a stack
   | 'stairs' // STYLE 7: a stairs block has no flat top: nothing goes on it (no block, no plant)
+  | 'no_top' // D7: a toy door, ball or campfire is on top: nothing goes on it (no block, no plant)
+  | 'shut_on_you' // D7: a door is not shut while an avatar stands in its cell
   | 'furniture' // floor furniture is there
   | 'fixed' // the farm's plots or the cooking pot
   | 'avatar' // an avatar stands still there
@@ -138,6 +141,7 @@ export function cellProblem(
   if (innDoorSpotRects(room).some((x) => rectsOverlap(cell, x))) return 'inn_door';
   if (plantInCell(room, c, r)) return 'taken';
   if (topStair(room, c, r) !== null) return 'stairs';
+  if (isTapToy(blockInCell(room, c, r)?.id)) return 'no_top'; // D7: a door, ball or campfire has no flat top
   const height = blockStack(room, c, r).length;
   if (allowBlock ? height > 1 : height >= BLOCK_STACK_MAX) return allowBlock ? 'stacked' : 'stack_full';
   if (floorFurniture(room, items, types).some((i) => rectsOverlap(cell, footprintRect(i, types(i.typeId))))) return 'furniture';

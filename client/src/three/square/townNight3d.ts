@@ -17,6 +17,7 @@ import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
 import { outskirtHouses } from './townOutskirts.ts';
+import { ringOn } from './outerRing3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 
 export type Rgb = readonly [number, number, number];
@@ -218,7 +219,8 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   const mat = new THREE.MeshBasicMaterial({ map, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false });
   const owned: { dispose(): void }[] = [map, mat];
   // TOWN 10 DEC (tester L5): the houses outside the walls spill window light too (they stood dark at night); same quads, no extra call.
-  const pools = [...nightPools(scene), ...outskirtHouses(w, rows, TOWN.exits).flatMap((o, i) => housePools(o.b, 200 + i))];
+  // CS-1 OUTER RING: the outskirt houses are gone with the ring (outerRing3d.ts), so are their window pools.
+  const pools = [...nightPools(scene), ...(ringOn() ? [] : outskirtHouses(w, rows, TOWN.exits).flatMap((o, i) => housePools(o.b, 200 + i)))];
   const halves = [pools.filter((p) => p.x < w / 2), pools.filter((p) => p.x >= w / 2)];
   const meshes = halves.map((list, i) => {
     const geo = poolGeometry(list);

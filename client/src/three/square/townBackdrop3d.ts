@@ -271,15 +271,18 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
 /** How many parts a side is cut in along its length: each part is culled on its own (a side's one bounding sphere reached every window). */
 export const BACKDROP_PARTS = 3;
 
-/** The four side backdrops, each baked into BACKDROP_PARTS meshes along its length (no shadows cast; each culled on its own). */
-export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit[], snow: boolean): THREE.Mesh[] {
+/** The four side backdrops, each baked into BACKDROP_PARTS meshes along its length (no shadows cast; each culled on its own).
+ *  CS-1 OUTER RING (outerRing3d.ts): `northOnly` = only the castle's inner yard (north); the ring replaces the other sides, their outskirt
+ *  houses and the landscape. */
+export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit[], snow: boolean, northOnly = false): THREE.Mesh[] {
   const out: THREE.Mesh[] = [];
   const scape = new THREE.Group();
-  const outskirts = outskirtHouses(w, h, exits);
+  const outskirts = northOnly ? [] : outskirtHouses(w, h, exits);
   // TOWN 10 DEC (tester L5): the outskirt houses' window glass was dropped at the bake, so they stood dark at night. It is ONE glow mesh
   // now (bakedGlow: the town grade dims it by day and lights it with the dark, like the houses inside the walls).
   const glows: THREE.BufferGeometry[] = [];
   for (const side of BACKDROP_SIDES) {
+    if (northOnly && side !== 'north') continue;
     const extra = new THREE.Group();
     const t = sideTemplate(side, w, h, exits, snow, extra, outskirts);
     scape.add(extra);
@@ -315,7 +318,7 @@ export function buildTownBackdrop(w: number, h: number, exits: readonly TownExit
   }
   // THE LANDSCAPE (townLandscape3d.ts) and the plots' furrows and fences: ONE template, baked into SCAPE_BINS meshes by where the part lies
   // (north / south / the two sides), each culled on its own, no shadows. They are not part of the sides above (the side caps stay as they were).
-  buildLandscape(scape, w, h, exits, { tint, hazeAt, snow });
+  if (!northOnly) buildLandscape(scape, w, h, exits, { tint, hazeAt, snow });
   const baked = bakeParts(scape);
   freeTemplate(scape);
   baked.glow?.dispose();

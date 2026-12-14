@@ -536,5 +536,15 @@
     "A small one got away. Good for it.",
     "The lake tells you when to wait.",
     "Fish first, then a mug at yours."
+  ],
+  "notice_new": [
+    "That {item} wasn't here yesterday.",
+    "Ooh, a new {item}! Suits the place.",
+    "Is that {item} new? Very nice.",
+    "Somebody bought a {item}. Fancy.",
+    "Look at that {item}. Wasn't there before.",
+    "A new {item}? This place keeps growing.",
+    "I like the {item}. Where'd it come from?",
+    "Hm, a {item}. Very cosy now."
   ]
 }

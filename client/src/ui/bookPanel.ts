@@ -1,5 +1,6 @@
 // The Book (step 9e): everything the player ever found. Tabs Materials, Furniture, Food and crops,
-// Enemies; one card per entry in a grid. Never seen: a grey silhouette and "???". Seen: the icon
+// Enemies; one card per entry in a grid. Never seen: the icon's own silhouette and no name (D8 P2; "???" only where no icon of the
+// thing itself exists: regulars, the land, the legendary road). Seen: the icon
 // in colour, the name in its rank colour and ONE status line ("Found 4", "Killed 12"); a tap opens the
 // detail sheet (rank, counts, dates, stamps, drops, where to find it; bookCardText.ts). The header shows "n / N found" for the tab, the
 // whole book in percent, and the rewards for filling the tab (25 / 50 / 75 / 100%: gold, a hat
@@ -70,6 +71,7 @@ import {
   trophyStatus,
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
+import './bookSilhouette.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { friendFacts, friendStatus, storyLines } from './bookRegularsText.ts';
@@ -264,7 +266,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const d = el('div', `book-drop${found ? '' : ' unseen'}`);
       d.title = found ? nameOfItem(id) : '???';
       d.appendChild(icon(materialIconUrl(id as MaterialId), found));
-      d.appendChild(found ? rankName('span', 'book-drop-name', nameOfItem(id), id) : el('span', 'book-drop-name', '???'));
+      if (found) d.appendChild(rankName('span', 'book-drop-name', nameOfItem(id), id));
       drops.appendChild(d);
     }
     return drops;
@@ -275,7 +277,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const c = el('div', `book-card${seen ? '' : ' unseen'}`);
     c.appendChild(icon(iconUrl(e), seen !== undefined));
     if (!seen) {
-      c.append(el('div', 'book-name', '???'), el('div', 'book-sub book-status', 'Not found yet'));
+      c.append(el('div', 'book-sub book-status', 'Not found yet'));
       return c;
     }
     setRank(c, e.id, e.rank);
@@ -312,8 +314,9 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
         box.title = nameOfItem(id);
         return box;
       }
-      const q = icon(materialIconUrl(e.recipe!.a as MaterialId), false);
-      q.title = '???';
+      // D8 P2: an unknown ingredient or result is a plain '?' box: another thing's silhouette would now read as a (wrong) answer.
+      const q = el('div', 'book-icon unseen book-unknown', '?');
+      q.title = 'Not found yet';
       return q;
     };
     // GP3-4 rung 2: an ingredient spliced in enough found pairs shows the RESULT's own silhouette (still grey, still no name).
@@ -327,7 +330,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     row.append(slot(e.recipe!.a, found || hint === e.recipe!.a), el('span', 'book-recipe-sign', '+'), slot(e.recipe!.b, found || hint === e.recipe!.b), el('span', 'book-recipe-sign', '='), result);
     c.appendChild(row);
     if (!found) {
-      c.append(el('div', 'book-name', '???'), el('div', 'book-sub', hint ? `Hint: ${nameOfItem(hint)}` : 'Not found yet'));
+      c.append(el('div', 'book-sub', hint ? `Hint: ${nameOfItem(hint)}` : 'Not found yet'));
       return c;
     }
     const name = rankName('div', 'book-name', e.name, e.id);
@@ -448,7 +451,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const label = trophyMemberLabel(id, trophyFacts.player.seen);
       const chip = el('div', `trophy-miss${label === '???' ? ' unknown' : ''}`);
       if (kind !== 'other') chip.append(icon(kind === 'enemy' ? enemyIconUrl(id) : iconUrl({ kind: kind === 'material' ? 'material' : 'furniture', id }), false));
-      chip.append(el('span', 'trophy-miss-name', label));
+      // D8 P2: the silhouette says it; the '???' stays only where there is no picture.
+      if (kind === 'other' || label !== '???') chip.append(el('span', 'trophy-miss-name', label));
       list.appendChild(chip);
     }
     if (missing.length > TROPHY_MISSING_SHOWN) list.appendChild(el('div', 'trophy-miss more', `+${missing.length - TROPHY_MISSING_SHOWN} more`));

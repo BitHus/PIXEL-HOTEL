@@ -135,7 +135,7 @@
   text-shadow: none;
 }
 #ui .em3d .em3d-disc.btn:active:not(:disabled) {
-  transform: translate(var(--dx), calc(var(--dy) + 1px));
+  transform: translateY(1px);
 }
 #ui .em3d .em3d-cap {
   font-size: var(--fs-2xs);

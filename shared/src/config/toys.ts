@@ -23,6 +23,14 @@ export const BELL_CALM_MS = 8000;
 /** CALL BELL: rings closer together than this do nothing for the guests (only the sound). Session state, passed in. */
 export const BELL_COOLDOWN_MS = 5000;
 
+/** D7 TOY BLOCKS (shared/src/toyActions.ts; PROPOSAL numbers). A kicked ball rolls at most this many cells along the kick, and stops
+ *  before the first cell a block could not stand on (a wall, furniture, a plant, another block, an avatar, the door zone). */
+export const BALL_ROLL_CELLS = 3;
+/** D7: the walk level a shut door, a ball or a campfire on top of a stack gives its cell for the PLAYER: higher than any step, so a wall. */
+export const TOY_WALL_LEVEL = 99;
+/** D7: a press on a door, ball or campfire USES it on release; it only starts punching after the press was held this long (ms). */
+export const TOY_BREAK_HOLD_MS = 450;
+
 /** SPRING CUSHION (realm): walking onto one throws the avatar this high (blocks above the cushion top). The plain jump is REALM_JUMP_APEX 1.3. */
 export const REALM_SPRING_APEX = 2.6;
 /** SPRING CUSHION: a Jump pressed on it (or buffered on landing) goes this high: clears a 3-high wall. */

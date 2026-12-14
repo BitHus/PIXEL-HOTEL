@@ -219,6 +219,8 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'roof_tiles' | 'cobblestone' | 'half_timber' | 'birch_planks' | 'oak_log' | 'hedge_block' | 'snow_block'
   | 'slate_roof' | 'wood_shingles' | 'castle_stone' | 'herringbone' | 'lattice' | 'moss_block' | 'gingerbread' | 'woven_rug'
   | 'leaded_window' | 'flower_bed' | 'toadstool' | 'gift_box' | 'banner_block' | 'star_lantern' | 'firefly_hedge' | 'glowshroom' | 'aurora_glass'
+  // D7 TOY BLOCKS (14 Dec, toyActions.ts): a door, a ball and a campfire.
+  | 'toy_door' | 'kick_ball' | 'campfire_block'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';
