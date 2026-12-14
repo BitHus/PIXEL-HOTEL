@@ -49,6 +49,7 @@ import { rayBlock } from '../three/realm/realmMesher.ts';
 import { hitsOf, punch } from './protoPunch.ts';
 import { createTouchUi } from './touchUi.ts';
 import './voxel.css';
+import { pageSearch } from '../api/pageQuery.ts';
 
 /** The cooldown a held punch repeats at. */
 const PUNCH_MS = 260;
@@ -60,7 +61,7 @@ const HOT_EVERY_MS = 900;
 /** A half-broken block heals when it is left alone this long. */
 const CRACK_HEAL_MS = 3000;
 
-const params = new URLSearchParams(location.search);
+const params = new URLSearchParams(pageSearch());
 const seed = Number(params.get('seed')) || 20261130;
 const showDebug = params.has('debug');
 

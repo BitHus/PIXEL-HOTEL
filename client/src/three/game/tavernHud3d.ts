@@ -36,6 +36,7 @@ import { setupTryNext3d } from './tryNext3d.ts';
 import { setupPondPanel3d } from '../realm/pondPanel3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 export interface TavernHud3dHooks {
   api: LocalGameAPI;
@@ -138,7 +139,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   setupCloud3d(trialEnv(import.meta.env) as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, // LAND PLATE TRIAL: no cloud
     { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu });
   // TRADE WINDOW (docs/PLAN-TRADE.md): debug only (?tradetest), against a local test partner; nothing changes hands.
-  if (new URLSearchParams(location.search).has('tradetest')) {
+  if (new URLSearchParams(pageSearch()).has('tradetest')) {
     const trade = setupTrade3d({ api, ui, panels, toast });
     hud.addToMenu('trade', 'Trade (test)', 'Trade window test: a pretend partner, nothing changes hands', () => void trade.open());
   }

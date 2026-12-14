@@ -10,6 +10,7 @@ import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { createLogo3d } from './logo3d.ts';
 import './title3d.css';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 const COINS = 30;
 const PLAYOUT_S = 1.45;
@@ -17,7 +18,7 @@ const FADE_FROM_S = 0.75;
 const GRAVITY = 9.8;
 
 export function titleSkipped(): boolean {
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(pageSearch());
   return q.has('notitle') || q.has('e2e');
 }
 

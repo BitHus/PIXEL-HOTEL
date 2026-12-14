@@ -7,7 +7,7 @@ import { blinkClosed, type Point } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { heldModel, STRIKE_TOOLS } from './people/held3d.ts';
+import { HELD_TIP, heldModel, STRIKE_TOOLS } from './people/held3d.ts';
 import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
@@ -232,6 +232,15 @@ export class Character {
     this.heldObj = id ? heldModel(id) : null;
     this.heldId = id;
     if (this.heldObj) this.bone('handR').add(this.heldObj);
+  }
+
+  /** FISHING 14 Dec: the world position of the held item's tip (the rod's end, where the line leaves), this frame's pose; null = the
+   *  held item has no tip (or the hand is empty). */
+  heldTip(out: THREE.Vector3): THREE.Vector3 | null {
+    const tip = this.heldObj?.getObjectByName(HELD_TIP);
+    if (!tip) return null;
+    tip.updateWorldMatrix(true, false);
+    return tip.getWorldPosition(out);
   }
 
   private bone(n: BoneName): THREE.Bone {

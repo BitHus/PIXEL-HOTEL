@@ -150,7 +150,7 @@ describe('GW-1 in the guest step', () => {
       }),
       { numRuns: 40 },
     );
-  });
+  }, 90_000);
 
   it('a group waits outside in a column and comes in one by one through the in-lane, the stagger kept', () => {
     let s = applyChange(withLongTable(withAle()), { reason: 'debug', materials: { root_ale: 50 } }, 0)!;

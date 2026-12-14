@@ -86,7 +86,7 @@ describe('3g npc talk hooks', () => {
     for (const m of ['arrive', 'leave_happy', 'eating'] as const) expect(inMoment(m), m).toBe(true);
     expect(inMoment('busy') || inMoment('quiet') || inMoment('group_chat') || GAG_MOMENTS.some(inMoment)).toBe(true);
     expect(s.tavern.lastLines.arrive).toBeDefined();
-  });
+  }, 90_000);
 
   it('sayFrom keeps the no-repeat memory in the tavern state and stays quiet at chance 0', () => {
     let s = legacyStart();

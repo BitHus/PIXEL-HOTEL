@@ -77,6 +77,7 @@ import { buildSquareWorld } from './square/squareWorld3d.ts';
 import { setupOnline3d } from './online/onlineTile3d.ts';
 import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
 import { setupSupplyHint3d } from './game/supplyHint3d.ts';
+import { pageSearch } from '../api/pageQuery.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -241,7 +242,7 @@ async function start(): Promise<void> {
   walletChanged = () => void inventory.refresh();
   await inventory.refresh();
 
-  const worldMode = worldModeOf(new URLSearchParams(location.search).get('world'), storage3d.get(WORLD_MODE_KEY));
+  const worldMode = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage3d.get(WORLD_MODE_KEY));
   if (worldMode === 'one') api.roomBlocks = false; // W4: new blocks and block seeds go on the land, not in rooms (device pref, not the save)
   // THE ROOMS (game/rooms3d.ts): the room switch and its Worlds cards, paint mode, the Room panel, the lakeside.
   const { places, paint, roomPanel, lake } = setupRooms3d({
@@ -448,7 +449,7 @@ async function start(): Promise<void> {
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });

@@ -2,6 +2,7 @@
 // the address, ?mobs=1 (on) / ?mobs=0 (off). Read ONCE; no Settings row, no save field. With it on, a NEW random crypt run gets
 // Wicklings and Tomb Rams (shared dungeon/newMobs.ts); a run already going keeps what it started with; Today's crypt never gets them.
 import { newMobsOnOf } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -10,7 +11,7 @@ export function newMobsRunOption(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('mobs');
+      q = new URLSearchParams(pageSearch()).get('mobs');
     } catch {
       q = null;
     }

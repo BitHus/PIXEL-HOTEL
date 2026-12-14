@@ -12,6 +12,11 @@ const metal = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.45, meta
 const B = (w: number, h: number, d: number): THREE.BufferGeometry => new THREE.BoxGeometry(w, h, d);
 const C = (rt: number, rb: number, h: number, s = 10): THREE.BufferGeometry => new THREE.CylinderGeometry(rt, rb, h, s);
 
+/** FISHING 14 Dec: the rod pole: length, turn about x from the hand's +y (radians; 0 = up the forearm) and the butt's y in the fist. */
+const ROD_LEN = 1.4;
+const ROD_TILT = 0.9;
+const ROD_BUTT_Y = -0.1;
+
 const BUILD: Record<HeldId, (a: Add) => void> = {
   mug: (a) => {
     a(C(0.075, 0.07, 0.16), 'oak', 0, 0.02, 0.09);
@@ -48,9 +53,11 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(B(0.15, 0.2, 0.025), metal('silver'), 0, 0.42, 0);
     a(B(0.08, 0.05, 0.03), metal('slate'), 0, 0.31, 0);
   },
+  // FISHING 14 Dec: the pole leaves the fist forward and up (ROD_TILT from the forearm line) and is long enough to reach out past
+  // the doll's body toward the water (it was 0.9 at 0.5 rad: the tip stayed at the chest, hidden behind the body from behind).
   rod: (a) => {
-    a(C(0.015, 0.025, 0.9, 6), 'oak', 0, 0.3, 0.2, 0.5);
-    a(C(0.035, 0.035, 0.04, 8), metal('slate'), 0, -0.02, 0.06, Math.PI / 2);
+    a(C(0.012, 0.028, ROD_LEN, 6), 'oak', 0, ROD_BUTT_Y + (ROD_LEN / 2) * Math.cos(ROD_TILT), (ROD_LEN / 2) * Math.sin(ROD_TILT), ROD_TILT);
+    a(C(0.04, 0.04, 0.04, 8), metal('slate'), 0, ROD_BUTT_Y + 0.1, 0.1, Math.PI / 2);
   },
   sword: (a) => {
     a(B(0.04, 0.13, 0.04), 'walnut', 0, 0, 0);
@@ -105,6 +112,13 @@ const FIST_Y = -0.03;
 /** The tools that rest on the shoulder and strike (people/pose3d.ts TOOL_HOLD, 'chop'). */
 export const STRIKE_TOOLS: readonly HeldId[] = ['pickaxe', 'axe', 'shovel'];
 
+/** The name of the tip marker inside a held model (Object3D.getObjectByName). */
+export const HELD_TIP = 'heldTip';
+/** FISHING 14 Dec: the rod's tip in the model's own space: the butt in the fist + the whole pole along its turned axis (0, cos, sin). */
+const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = {
+  rod: [0, ROD_BUTT_Y + ROD_LEN * Math.cos(ROD_TILT), ROD_LEN * Math.sin(ROD_TILT)],
+};
+
 const templates = new Map<HeldId, THREE.Group>();
 
 /** A held item (shared geometry and materials; one mesh per material). */
@@ -124,6 +138,14 @@ export function heldModel(id: HeldId): THREE.Group {
       const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
       mesh.castShadow = true;
       t.add(mesh);
+    }
+    // FISHING 14 Dec: a marker at the tip (the rod's line leaves from it: game/lakePlay3d.ts via Character.heldTip).
+    const tip = TIPS[id];
+    if (tip) {
+      const m = new THREE.Object3D();
+      m.name = HELD_TIP;
+      m.position.set(tip[0], tip[1], tip[2]);
+      t.add(m);
     }
     const tg = TOOL_GRIP[id];
     if (tg) {

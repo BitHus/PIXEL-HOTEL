@@ -25,6 +25,7 @@ import { applyRoofFade, easeRoof } from './roofFade3d.ts';
 import { roofOpacity } from './tavernFrontPlan.ts';
 import { portalStep } from './realmPortal.ts';
 import { FACES, mineLockText, shaftPlan, type ShaftPlan } from './shaftHousePlan.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 const STONE = rampHex('stone');
 const WOOD = rampHex('wood');
@@ -406,6 +407,6 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
     },
   };
   // The end-to-end hook (?e2e): window.__shaft (mesh, plan).
-  if (typeof location !== 'undefined' && new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __shaft: slot });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __shaft: slot });
   return slot;
 }

@@ -543,10 +543,18 @@ export function setupLake3d(h: Lake3dHooks) {
   };
 
   const at3 = (p: Point, y: number): THREE.Vector3 => new THREE.Vector3(p.x / U, y, p.y / U);
-  /** The rod tip: in front of and above the avatar's right hand. */
+  /** The rod tip in the fish group's space (where the line, bobber and spot live). FISHING 14 Dec: read from the rod model in the hand
+   *  (its tip marker, this frame's pose), so the line stays on the rod while the avatar turns, stands on the pier or in the realm; it was
+   *  a guessed point 0.75 ahead at a fixed height 1.55 in the avatar parent's space, which floated off the rod (and off the realm's
+   *  ground height). Fallback without the rod model: above the avatar's root, in world space too. */
+  const tipW = new THREE.Vector3();
   const rodTip = (): THREE.Vector3 => {
-    const yaw = me.c.root.rotation.y;
-    return new THREE.Vector3(me.c.root.position.x + Math.sin(yaw) * 0.75 - Math.cos(yaw) * 0.12, 1.55, me.c.root.position.z + Math.cos(yaw) * 0.75 + Math.sin(yaw) * 0.12);
+    if (!me.c.heldTip(tipW)) {
+      me.c.root.updateWorldMatrix(true, false);
+      me.c.root.localToWorld(tipW.set(-0.12, 1.2, 0.5));
+    }
+    fishGroup.updateWorldMatrix(true, false);
+    return fishGroup.worldToLocal(tipW.clone());
   };
   const drawLine = (from: THREE.Vector3, to: THREE.Vector3, sag: number): void => {
     const a = lineGeo.attributes.position as THREE.BufferAttribute;

@@ -95,7 +95,7 @@ docs/AUDIT-OUTDATED-10DEC.md are left out unless still open.
 | Skills tree: 17 nodes "Soon" | shared/data/skills.json (17 x `"live": false` of 99) | grep count | Build the cheap 5, hide the rest | no |
 | Lost password: "ask us at the contact address above", no address | privacy.html:107 | true | Contact e-mail | yes |
 | Older solo copy on bithus.github.io with its own save (owner's 4 Dec shots came from it) | .github/workflows/deploy.yml:1-8; FIXLIST:219 | Pages deploys every push | Pages page = one line "PocketBarrel moved to pocketbarrel.com" + link | yes |
-| URL words turn on unfinished features for anyone (?carnival=1, ?mobs=1, ?stage=0 ...) and those saves go to the cloud | ROADMAP:49 AD5; client/src/api/carnivalFlag.ts:13 | true, no build-time filter (grep) | Build flag: live keeps look-only words; before any trading | no |
+| URL words turn on unfinished features for anyone (?carnival=1, ?mobs=1, ?stage=0 ...) and those saves go to the cloud | ROADMAP:49 AD5; client/src/api/carnivalFlag.ts:13 | FIXED 14 Dec (not yet deployed): host check in client/src/api/pageQuery.ts, NOTES URL WORDS | Build flag: live keeps look-only words; before any trading | no |
 | Anyone online can show any legendary piece | ROADMAP:50 AD6; server/src/ws/profile.ts:56 uses member.look; shared/src/net/profile.ts:91 | no wardrobe check on the server (grep) | At join keep only pieces the cloud save's wardrobe holds | no |
 | Three token kinds: tavern tokens (claw), Midwinter tickets, carnival tickets (off) | CLAUDE.md 9 CLAW; OWNER-DECISIONS L9, L14b | true | Fine while carnival is off; one "tickets and tokens" Book line later | no |
 

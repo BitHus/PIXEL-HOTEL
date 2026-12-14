@@ -3,6 +3,7 @@
 // The rule is shared/src/realm/lifeFlags.ts lifeFlagsOf (tested there). Readers: the API (land jobs, daily finds), three/ (meadow life,
 // area sound, LW7 sky clock + weather: lifeFlags().sky).
 import { lifeFlagsOf, type LifeFlags } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: LifeFlags | null = null;
 
@@ -11,7 +12,7 @@ export function lifeFlags(): LifeFlags {
   if (!cached) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('life');
+      q = new URLSearchParams(pageSearch()).get('life');
     } catch {
       q = null;
     }

@@ -22,6 +22,7 @@ import { moneyWords } from '../../ui/moneyWord.ts';
 import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';
 import './shop3d.css';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** UI-HUB: the hub's season tile asks for the event's own panel with this window event (detail = the event id; game/midwinter3d.ts listens). */
 export const HUB_EVENT_OPEN = 'pb-hub-event';
@@ -34,7 +35,7 @@ export function shopHubEnabled(): boolean {
   } catch {
     stored = null;
   }
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('shophub');
+  const q = new URLSearchParams(pageSearch()).get('shophub');
   return shopHubOn(SHOP_HUB_ENABLED, q, stored);
 }
 
@@ -233,7 +234,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         ...squareOpts,
         // The season's stall tile shows while a season with an event runs (the Midwinter card owns the stall itself).
         season: () => {
-          const s = seasonAt(Date.now(), seasonForceFrom(location.search));
+          const s = seasonAt(Date.now(), seasonForceFrom(pageSearch()));
           return s?.event ? { id: s.event, name: s.name } : null;
         },
         openEvent: (id) => window.dispatchEvent(new CustomEvent(HUB_EVENT_OPEN, { detail: id })),

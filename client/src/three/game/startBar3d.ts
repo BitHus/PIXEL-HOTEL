@@ -14,9 +14,10 @@ import type { Panels } from '../../ui/panels.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** The start a NEW game gets: ?start=bar in the address, else the Debug row's stored choice, else today's start. */
-export function startChoice(storage: SaveStorage, search: string = location.search): StartVariant {
+export function startChoice(storage: SaveStorage, search: string = pageSearch()): StartVariant {
   const q = new URLSearchParams(search).get('start');
   return startVariantOf(q ?? storage.get(START_NEXT_KEY));
 }

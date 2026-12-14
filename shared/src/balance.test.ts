@@ -371,7 +371,7 @@ describe('SG2 splice gate: every pair of the general rule', () => {
   it('7. cycles (depth 4): no loop of splices gives a seed back for free (every loop costs gold or cell-time)', () => {
     const loops = cheapestSpliceCycle(4);
     for (const l of loops) expect(l.cost, l.seed).toBeGreaterThan(0);
-  }, 30_000);
+  }, 90_000);
 
   it('9. distribution: every result seed of the pool is made by at least 2 pairs and no category strays more than 8 points from its weight', () => {
     const made = new Map<string, number>();

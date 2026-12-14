@@ -3,6 +3,7 @@
 // the pool FAILS ONCE for good and every view meshes on the main thread again (realmChunks.ts: the same core, the same packed output).
 // ?mesh=main forces the main thread (a perf comparison).
 import type { FromWorker, LookTable, ToWorker, ChunkSlab } from './realmMeshCore.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 type Listener = { done(r: FromWorker): void; failed(): void };
 
@@ -13,7 +14,7 @@ const views = new Map<number, Listener>();
 
 function forcedMain(): boolean {
   try {
-    return typeof location !== 'undefined' && new URLSearchParams(location.search).get('mesh') === 'main';
+    return new URLSearchParams(pageSearch()).get('mesh') === 'main';
   } catch {
     return false;
   }

@@ -61,6 +61,7 @@ import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
 import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
 import { U } from '../kit.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
@@ -315,7 +316,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // SERVING LOOP 4 DEC (owner YES): ONE-TAP CARRY (trial: ?autocarry=1 or Settings 'One-tap carry', default off, read at every pour):
   // the mug just poured for the guest you tapped is carried at once by the existing carry action (api.carryHeld, no rule change);
   // only while no further pour is queued (serveLoop.ts autoCarryTarget). The carry ARC: the mug hops from its chip to the guest.
-  const autoCarry = (): boolean => autoCarryOn(location.search, h.storage ? loadPrefs(h.storage).autoCarry : false);
+  const autoCarry = (): boolean => autoCarryOn(pageSearch(), h.storage ? loadPrefs(h.storage).autoCarry : false);
   const arcTo = (guestId: number): void => {
     const head = guests.headOf(guestId);
     flyCarryArc(h.ui, guestId, head ? h.toScreen(head) : null);

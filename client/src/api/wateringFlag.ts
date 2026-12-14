@@ -3,6 +3,7 @@
 // the API's weather for rain watering. Read ONCE from the address; no Settings row, no save field. LocalGameAPI.watering /
 // weatherForce override both (tests).
 import type { Weather } from '@pixel-hotel/shared';
+import { trialSearch } from './pageQuery.ts';
 
 const WEATHERS: readonly Weather[] = ['clear', 'drizzle', 'rain', 'snow'];
 
@@ -18,15 +19,7 @@ export function weatherFlagFrom(search: string): Weather | null {
   return q && (WEATHERS as readonly string[]).includes(q) ? (q as Weather) : null;
 }
 
-const search = (): string => {
-  try {
-    return typeof location === 'undefined' ? '' : location.search;
-  } catch {
-    return '';
-  }
-};
-
 /** This page's ?water= switch (null = none). */
-export const pageWaterFlag = (): boolean | null => waterFlagFrom(search());
+export const pageWaterFlag = (): boolean | null => waterFlagFrom(trialSearch());
 /** This page's ?weather= debug weather (null = none). */
-export const pageWeatherFlag = (): Weather | null => weatherFlagFrom(search());
+export const pageWeatherFlag = (): Weather | null => weatherFlagFrom(trialSearch());

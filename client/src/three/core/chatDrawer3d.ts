@@ -11,6 +11,7 @@ import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { chatRefusedText, type ChatBus, type ChatLine } from './chatBus.ts';
 import { chatSpan, createDrawer, type Drawer } from './drawer3d.ts';
 import './chatDrawer3d.css';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 export interface ChatDrawerHooks {
   ui: HTMLElement;
@@ -42,8 +43,7 @@ const HANDLE_MIN_W = 44;
 
 /** Owner 1 Dec: chat is for online players; e2e may force it on with ?e2e&chat to check the layout (CHAT_OFFLINE_ENABLED stays false). */
 const e2eChat = (): boolean => {
-  if (typeof location === 'undefined') return false;
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(pageSearch());
   return q.has('e2e') && q.has('chat');
 };
 

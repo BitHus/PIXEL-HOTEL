@@ -7,6 +7,7 @@ import {
   soloBigCatchReel, SOLO_REELER, type BigCatchView,
 } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -15,7 +16,7 @@ export function bigCatchOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('bigcatch');
+      q = new URLSearchParams(pageSearch()).get('bigcatch');
     } catch {
       q = null;
     }

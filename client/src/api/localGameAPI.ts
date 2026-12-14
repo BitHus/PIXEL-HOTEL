@@ -74,6 +74,7 @@ import { bigCatchApi, type BigCatchLocal } from './bigCatchApi.ts';
 import type { DailyFindView, ForageView, RealmFindResult, RealmForageResult } from '@pixel-hotel/shared';
 import type { PondStockView, StockedPond, RealmFishResult, RealmStockResult, RealmWaterResult, WaterBodyView } from '@pixel-hotel/shared';
 import type { Face, RealmBody, RealmCell, RealmDropsView, RealmGrid, RealmResult, RealmTreeView, RealmView } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 export type { SaveResult, TavernTask } from './apiShared.ts';
 export { peekSavedGame, problemMessage } from './savesApi.ts';
@@ -441,7 +442,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async finishCellarRats(round: RatsRound, elapsedMs: number) { return ratsApi.finishCellarRats(this, round, elapsedMs); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }
   /** ST3-1 / EV3-1: a season override for a look before the dates (?season=midwinter; session only, never saved). The kill switch still wins. */
-  seasonForce: string | null = typeof location === 'undefined' ? null : seasonForceFrom(location.search);
+  seasonForce: string | null = seasonForceFrom(pageSearch());
   /** L2c CARNIVAL: this page's flag (config CARNIVAL_ENABLED or ?carnival=1; session only) and the round in play (memory only, never saved). */
   carnivalOn: boolean = carnivalOn();
   carnivalPlay: CarnivalPlay | null = null;

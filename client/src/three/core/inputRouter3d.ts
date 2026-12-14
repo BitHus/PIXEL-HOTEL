@@ -33,6 +33,7 @@ import { secondFingerOnClaim } from './gestures.ts';
 import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
 import { type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** The move settings: 'Move with' (null = auto) and CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE: the Settings row or ?controls=place). */
 export interface MoveModes3d {
@@ -77,7 +78,7 @@ export function createMoveModes3d(storage: SaveStorage, inRun: () => boolean, in
   const m: MoveModes3d = {
     chosen: prefs.moveWith,
     controlsChosen: prefs.controls,
-    controlsFlag: new URLSearchParams(location.search).get('controls'),
+    controlsFlag: new URLSearchParams(pageSearch()).get('controls'),
     leftHand: prefs.leftHand,
     controls: () => controlsStyle(m.controlsChosen, m.controlsFlag),
     moveMode: () => {

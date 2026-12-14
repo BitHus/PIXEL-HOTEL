@@ -3,12 +3,13 @@
 import { useFurnitureThumbs } from '../../ui/itemIcon.ts';
 import { createThumbCache, THUMBS_3D, thumbs3dOn, type ThumbCache, type ThumbSize } from './thumbCache.ts';
 import { hasRealModel, renderFurnitureThumb } from './thumbRender3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 let cache: ThumbCache | null = null;
 
 /** True when the 3D thumbnails are on for this page. */
 export function thumbs3dEnabled(): boolean {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('thumbs3d');
+  const q = new URLSearchParams(pageSearch()).get('thumbs3d');
   return thumbs3dOn(THUMBS_3D, q);
 }
 

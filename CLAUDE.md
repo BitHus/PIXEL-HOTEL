@@ -196,6 +196,7 @@ CURRENT STATE (at most 15 lines; updated by the AI at the end of each step; chec
 - Built but OFF in config: carnival, big catch, trade, gold buying, guest accounts, watering / quality / giant crops, surveyor, new mobs, land plate trial.
 - SAVE_VERSION is 55 (55 WARDROBE; older migrations: shared/src/save.ts, docs/BRIEF.md MOVED-STATE-SAVES). A SAVE bump deploys the server first (tools/deploy.sh).
 - OPEN (STATUS 9 Dec): contact e-mail (privacy page, Play), Play account + testers, own land S3-S6, owner phone test.
+- URL words (?square=0, ?park=0, ?stage=0, ?e2e and the other trial words) work only on the dev server and local hosts since 14 Dec; public hosts keep just ?hour, ?weather, ?quality, ?stats (NOTES URL WORDS).
 - The indoor lighting look is approved: keep it. The old 2D state lines: docs/BRIEF.md MOVED-STATE-2D-17NOV.
 
 FILE MAP (one line per folder; file-by-file lists are in docs/NOTES.md)

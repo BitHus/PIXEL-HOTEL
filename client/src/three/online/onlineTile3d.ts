@@ -46,6 +46,7 @@ import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** The stored session is read again at most this often (ms): a sign in / out in the Account panel is seen within it. */
 const SESSION_READ_MS = 500;
@@ -629,6 +630,6 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       return here === 'park' && store.space === 'park' ? heldFixedSeats(store.avatars(performance.now())) : new Set<number>();
     },
   });
-  if (new URLSearchParams(location.search).has('e2e')) Object.assign(window, { __phOnline: api });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __phOnline: api });
   return api;
 }

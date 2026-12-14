@@ -19,6 +19,7 @@ import { createTownNight, townHour } from './townNight3d.ts';
 import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
 import { RIM_SEAT_Y } from './fountainSeats3d.ts';
 import { createPlazaRoles } from './plazaRoles3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -196,7 +197,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
   }
 
   // TN1: the night glow (baked quads, stage light tint) and, under ?weather=rain, puddles.
-  const wx = typeof location !== 'undefined' ? weatherOverrideFrom(location.search)?.weather : undefined;
+  const wx = weatherOverrideFrom(pageSearch())?.weather;
   const cellFree = (c: number, r: number): boolean => c >= 0 && r >= 0 && c < grid.cols && r < grid.rows && !grid.blocked[r * grid.cols + c];
   const night = createTownNight(parent, scene, grid.cols, wx === 'rain' || wx === 'drizzle', cellFree, grid.rows);
 

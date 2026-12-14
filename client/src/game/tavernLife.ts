@@ -34,6 +34,7 @@ import { createOrdersStrip } from '../ui/ordersStrip.ts';
 import { drawTray } from '../render/trayArt.ts';
 import { pixelIcon } from '../ui/pixelIcons.ts';
 import type { G9 } from './ctx.ts';
+import { pageSearch } from '../api/pageQuery.ts';
 
 export async function setupTavernLife(g: G9) {
   const {
@@ -835,6 +836,6 @@ export async function setupTavernLife(g: G9) {
   });
 
   // A test hook for the headless end-to-end check (only with ?e2e in the address).
-  if (new URLSearchParams(location.search).has('e2e')) (window as unknown as { __ph: unknown }).__ph = { api, st, late, guestViews: guests, setCamera: g.setCamera, pourControl, pour, worldToScreen, tapStands, serveTap, standPoint: (uid: number) => { const i = standInfo(uid); return i ? worldToScreen({ x: i.stand.x, y: i.floorY - 14 }, st.shown) : null; } };
+  if (new URLSearchParams(pageSearch()).has('e2e')) (window as unknown as { __ph: unknown }).__ph = { api, st, late, guestViews: guests, setCamera: g.setCamera, pourControl, pour, worldToScreen, tapStands, serveTap, standPoint: (uid: number) => { const i = standInfo(uid); return i ? worldToScreen({ x: i.stand.x, y: i.floorY - 14 }, st.shown) : null; } };
   return { fx, pour, pourControl, guests, tableMess, orders, syncTavern, tavernTap, barTap, cooking, brewing, stoveArrived, barrelArrived, caskArrived };
 }

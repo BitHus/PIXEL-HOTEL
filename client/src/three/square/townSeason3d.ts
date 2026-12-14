@@ -3,6 +3,7 @@
 // and by the ground (autumn's fallen leaves). Summer = the town as it was drawn. `?tseason=spring|summer|autumn|winter` forces one (debug,
 // screenshots). Looks only, no rules; 0 triangles and 0 draw calls (colours of baked parts).
 import { TOWN_SEASON_TINTS, townLeaf, townSeasonAt, type PaletteName, type TownSeason, type TownSeasonTint } from '@pixel-hotel/shared';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 let season: TownSeason = 'summer';
 
@@ -28,7 +29,7 @@ export function seasonLeaf(name: PaletteName): PaletteName {
 export function seasonOfPage(nowMs: number): TownSeason {
   let force: string | null = null;
   try {
-    force = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('tseason');
+    force = new URLSearchParams(pageSearch()).get('tseason');
   } catch {
     force = null;
   }

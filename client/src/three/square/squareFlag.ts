@@ -1,6 +1,7 @@
 // CS1: is the castle square on for this device? The live flag CASTLE_SQUARE_ENABLED (ON since owner 4 Dec; ?square=0 turns it off for one page), or ?square=1 in the address, or the
 // Settings > Debug row (stored on this device only, never in the save). Every storage access is guarded.
 import { CASTLE_SQUARE_ENABLED, SHOP_PACKS_ONLY } from '@pixel-hotel/shared';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 const KEY = 'pb_debug_square';
 
@@ -21,7 +22,7 @@ function stored(): string | null {
 
 /** True when the square is on for this page (read once at start; the Debug row asks for a reload). */
 export function squareEnabled(): boolean {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('square');
+  const q = new URLSearchParams(pageSearch()).get('square');
   return squareOn(CASTLE_SQUARE_ENABLED, q, stored());
 }
 
@@ -33,7 +34,7 @@ export function packsOnlyOn(squareIsOn: boolean, flag: boolean, query: string | 
 
 /** True when the menu Shop shows Packs + Find it only (read once at start). */
 export function shopPacksOnly(): boolean {
-  const q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('packsonly');
+  const q = new URLSearchParams(pageSearch()).get('packsonly');
   return packsOnlyOn(squareEnabled(), SHOP_PACKS_ONLY, q);
 }
 

@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 export type TreeArtKind = 'oak' | 'pine' | 'birch' | 'fruit' | 'giant' | 'willow';
 export type TreeStage = 'sapling' | 'young' | 'full' | 'stump';
@@ -43,7 +44,7 @@ const LEAF: Record<TreeArtKind, Ramp> = {
 /** G2-2 willow drapes: green sides, lime tops, BUTTER on the underside, so every hanging strand ends in a pale gold tip (0 extra tris). */
 const DRAPE = R('butter', 'green', 'lime');
 // DEV ONLY (R4 owner question, three-models.html?giantLeaf=green): the giant with the oak's green ramp, for a side-by-side. Never in the game.
-if (typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(location.search).get('giantLeaf') === 'green') LEAF.giant = R('forest', 'green', 'lime');
+if (typeof location !== 'undefined' && location.pathname.endsWith('three-models.html') && new URLSearchParams(pageSearch()).get('giantLeaf') === 'green') LEAF.giant = R('forest', 'green', 'lime');
 const FRUIT: Record<Exclude<TreeFruit, 'none'>, Ramp> = {
   apple: R('crimson', 'red', 'rose'),
   pear: R('lime', 'butter', 'cream'),

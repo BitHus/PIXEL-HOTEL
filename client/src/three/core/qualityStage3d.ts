@@ -14,6 +14,7 @@ import {
   startTier,
   tierAfterProbe,
 } from './quality3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 const KEY = 'ph3d:quality';
 
@@ -45,7 +46,7 @@ function readHints(): DeviceHints {
 
 function readPref(): { pref: QualityPref; fromUrl: boolean } {
   try {
-    const url = parseQualityPref(new URLSearchParams(location.search).get('quality'));
+    const url = parseQualityPref(new URLSearchParams(pageSearch()).get('quality'));
     if (url) return { pref: url, fromUrl: true };
     return { pref: parseQualityPref(localStorage.getItem(KEY)) ?? 'auto', fromUrl: false };
   } catch {
@@ -70,7 +71,7 @@ export function createQualityControl(): QualityControl {
   };
   // The probe: skip PROBE_SKIP frames (shader compiles, intro), then collect PROBE_FRAMES deltas; a hidden tab's long gaps are left out.
   // Test runs (?e2e) never probe: a software-rendered headless browser is slow, and a test wants the same tier every run.
-  let probeDone = !QUALITY_AUTO_ENABLED || pref !== 'auto' || new URLSearchParams(location.search).has('e2e');
+  let probeDone = !QUALITY_AUTO_ENABLED || pref !== 'auto' || new URLSearchParams(pageSearch()).has('e2e');
   let seen = 0;
   let last = 0;
   const deltas: number[] = [];

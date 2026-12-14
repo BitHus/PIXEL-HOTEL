@@ -3,6 +3,7 @@
 // gets Ash Bowmen, Laser Sentinels and a laser room (shared dungeon/dodgeSpawn.ts); a run already going keeps what it started with.
 // ?tells=slow = the accessibility 'slower telegraphs' option (config TELEGRAPH_SLOW_MULT) for the runs started on this page.
 import { dodgeEnemiesOnOf } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: { on: boolean; slow: boolean } | null = null;
 
@@ -11,7 +12,7 @@ function read(): { on: boolean; slow: boolean } {
     let q: string | null = null;
     let tells: string | null = null;
     try {
-      const params = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+      const params = new URLSearchParams(pageSearch());
       q = params?.get('dodge') ?? null;
       tells = params?.get('tells') ?? null;
     } catch {

@@ -5,6 +5,7 @@
 // (hems, cloaks, hats, hair) stay code-built. Until the glb is loaded (and in tests) the old box body is the fallback.
 import * as THREE from 'three';
 import { BONE_INDEX, type BoneName } from './rig3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** The body regions. The cut lines that keep their edges crisp are in build_body.py CUTS: change both together. */
 export type Region = 'head' | 'neck' | 'torso' | 'arm' | 'hand' | 'pelvis' | 'leg' | 'foot';
@@ -118,7 +119,7 @@ export function setBody(b: BodyMesh): void {
 export function loadBody(): Promise<void> {
   if (loading) return loading;
   // Tests and Node keep the box fallback; dev pages with ?body=0 too.
-  if (typeof window === 'undefined' || import.meta.env?.VITEST || new URLSearchParams(location.search).get('body') === '0') return Promise.resolve();
+  if (typeof window === 'undefined' || import.meta.env?.VITEST || new URLSearchParams(pageSearch()).get('body') === '0') return Promise.resolve();
   loading = (async () => {
     const [{ GLTFLoader }, { default: url }] = await Promise.all([import('three/addons/loaders/GLTFLoader.js'), import('../../assets/models/body.glb?url')]);
     const gltf = await new GLTFLoader().loadAsync(url);

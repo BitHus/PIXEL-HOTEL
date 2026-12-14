@@ -1,6 +1,7 @@
 // STAGED DISCOVERY flag for this page: the config kill switch STAGING_ENABLED, or ?stage=0 (everything open, e2e and testers) / ?stage=1.
 // Read ONCE; no save field. The rule is shared staging.ts stagingOnOf (tested there). Reader: LocalGameAPI getStaging.
 import { stagingOnOf } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -9,7 +10,7 @@ export function stagingOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('stage');
+      q = new URLSearchParams(pageSearch()).get('stage');
     } catch {
       q = null;
     }

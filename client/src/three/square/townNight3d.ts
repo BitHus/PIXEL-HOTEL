@@ -17,6 +17,7 @@ import { squareFestival } from './squareFestival3d.ts';
 import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
 import { outskirtHouses } from './townOutskirts.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 export type Rgb = readonly [number, number, number];
 export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
@@ -174,7 +175,7 @@ export const isNightSky = (bg: unknown): boolean => bg instanceof THREE.Color &&
  * screenshots) or, with the sky clock on (`?life=1`, the land's LW7 switch), the real local hour. */
 export function townHour(): number | null {
   if (typeof location === 'undefined') return null;
-  const forced = hourOverrideFrom(location.search);
+  const forced = hourOverrideFrom(pageSearch());
   if (forced !== null) return forced;
   return lifeFlags().sky ? localHourOf(Date.now(), -new Date().getTimezoneOffset()) : null;
 }

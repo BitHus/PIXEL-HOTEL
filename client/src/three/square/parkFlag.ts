@@ -3,6 +3,7 @@
 // (the park dressing and its gate back), the Travel pin and the place ribbon (the name).
 import { lakePlaceName, parkOnOf } from '@pixel-hotel/shared';
 import { squareEnabled } from './squareFlag.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -11,7 +12,7 @@ export function parkOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('park');
+      q = new URLSearchParams(pageSearch()).get('park');
     } catch {
       q = null;
     }

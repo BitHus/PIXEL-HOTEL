@@ -1,6 +1,7 @@
 // Blocky avatar proportions (units: 1 = one build cell; the figure faces +z, feet at y 0). Every part is sized from these numbers.
 // DOLL CHARACTERS (owner 2 Dec: "very simple, not really people, more little dolls; clothes are the star"): three doll variants
 // (dA cube head, dB bean, dC toy) plus the old B ('off'). ONE constant below picks what the game uses.
+import { pageSearch } from '../../../api/pageQuery.ts';
 
 export interface Proportions {
   id: 'A' | 'B' | 'C' | 'dA' | 'dB' | 'dC';
@@ -55,7 +56,7 @@ export const BLOCKY_DOLL_VARIANT: DollChoice = 'A';
 function chosen(): DollChoice {
   try {
     if (import.meta.env?.DEV && typeof location !== 'undefined') {
-      const q = new URLSearchParams(location.search).get('doll');
+      const q = new URLSearchParams(pageSearch()).get('doll');
       if (q === 'A' || q === 'B' || q === 'C' || q === 'off') return q;
     }
   } catch {
@@ -88,7 +89,7 @@ export const DOLL_BROWS_CHOICE: DollBrows = 'none';
 function chosenBrows(): DollBrows {
   try {
     if (import.meta.env?.DEV && typeof location !== 'undefined') {
-      const q = new URLSearchParams(location.search).get('brows');
+      const q = new URLSearchParams(pageSearch()).get('brows');
       if (q === 'none' || q === 'mood') return q;
     }
   } catch {

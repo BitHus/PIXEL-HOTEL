@@ -6,9 +6,10 @@
 //   3. the plate replaces the realm IN MEMORY (plateTrialState); no migration, no SAVE bump (that is slice S3).
 import { newRealm, REALM_GEN_PLATE, type GameState } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** True with ?plate=1 in the address. */
-export function plateTrialOn(search: string = typeof location === 'undefined' ? '' : location.search): boolean {
+export function plateTrialOn(search: string = pageSearch()): boolean {
   return new URLSearchParams(search).get('plate') === '1';
 }
 

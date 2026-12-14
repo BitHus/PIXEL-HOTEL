@@ -2,6 +2,7 @@
 // ?carnival=0 (off). Read ONCE; no Settings row, no save field. The rule is shared carnival.ts carnivalOnOf (tested there).
 // Readers: LocalGameAPI (tickets from quests, booths, prizes) and three/ (the town's road to the grounds).
 import { carnivalOnOf } from '@pixel-hotel/shared';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -10,7 +11,7 @@ export function carnivalOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('carnival');
+      q = new URLSearchParams(pageSearch()).get('carnival');
     } catch {
       q = null;
     }

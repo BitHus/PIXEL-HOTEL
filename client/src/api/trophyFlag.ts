@@ -3,6 +3,7 @@
 // The sets' own switches (claw, ?life=1 land sets, sky clock weather fish) come from the config and lifeFlags().
 import { CLAW_ENABLED, trophiesEnabledOf, type TrophyFlags } from '@pixel-hotel/shared';
 import { lifeFlags } from './lifeFlags.ts';
+import { pageSearch } from './pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -11,7 +12,7 @@ export function trophiesOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      q = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('trophies');
+      q = new URLSearchParams(pageSearch()).get('trophies');
     } catch {
       q = null;
     }

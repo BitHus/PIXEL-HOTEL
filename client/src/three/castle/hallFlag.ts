@@ -2,6 +2,7 @@
 // Settings row, no save field. The rule is shared castle.ts castleOnOf (tested there). It needs the castle square (the gate is there).
 import { castleOnOf } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 let cached: boolean | null = null;
 
@@ -10,7 +11,7 @@ export function hallOn(): boolean {
   if (cached === null) {
     let q: string | null = null;
     try {
-      const p = typeof location === 'undefined' ? null : new URLSearchParams(location.search);
+      const p = new URLSearchParams(pageSearch());
       q = p ? (p.get('hall') ?? p.get('castle')) : null;
     } catch {
       q = null;

@@ -8,6 +8,7 @@ import type { Toast } from '../ui/toast.ts';
 import type { GameMenu } from '../three/core/gameMenu3d.ts';
 import { PRIVACY_URL } from '../ui/deleteAccountFlow.ts';
 import { PWA_WORKER_ON, SKIP_WAITING_MESSAGE, canRegister, installOffer, type DeviceFacts } from './pwaRules.ts';
+import { pageSearch } from '../api/pageQuery.ts';
 
 /** Chrome / Edge / Android: the browser's own install offer (not in the DOM lib). */
 interface InstallPromptEvent extends Event {
@@ -54,7 +55,7 @@ export function setupPwa(d: PwaDeps): void {
   // (works under /PIXEL-HOTEL/, /preview/<branch>/ and /). Always there, account or not; the game keeps running behind it.
   d.menu.addSetting(() => 'Privacy', () => void window.open(PRIVACY_URL, '_blank', 'noopener'), 'What the game keeps on this device and on our server. Opens in a new tab', 'App');
   setupInstallRow(d);
-  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: location.search })) return;
+  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: pageSearch() })) return;
   void setupUpdates(d).catch(() => undefined); // a failed registration only means no offline copy: the game runs as before
 }
 

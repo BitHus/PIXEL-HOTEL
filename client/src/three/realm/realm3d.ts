@@ -142,6 +142,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
 import { setRealmSkyNow } from './realmSkyNow.ts';
 import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** LW7: the sun's distance from the avatar (the WG3 offset's length; the sky clock only turns it). */
 const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFFSET.z);
@@ -265,9 +266,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   let nightForced = false;
   let nightSeen = false;
   let skyLive = false;
-  let skyHour: number | null = typeof location === 'undefined' ? null : hourOverrideFrom(location.search);
+  let skyHour: number | null = hourOverrideFrom(pageSearch());
   /** Debug weather (?weather=rain, e2e skyWeather): replaces the clock's weather; null = the seeded weather. */
-  let skyWeather: { weather: Weather; amount: number } | null = typeof location === 'undefined' ? null : weatherOverrideFrom(location.search);
+  let skyWeather: { weather: Weather; amount: number } | null = weatherOverrideFrom(pageSearch());
   /** Minutes east of UTC (= -getTimezoneOffset), read again on every enter (a daylight-saving change). */
   let skyTz = -new Date().getTimezoneOffset();
   let skyPrefsAt = -Infinity;
@@ -402,7 +403,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   };
   // G2-1 CHUNK CULLING: one view test a frame (frustum + fog distance + sun shadow sweep) for terrain, water, pieces, trees, plants, drops.
   const view = new RealmView();
-  view.enabled = !/[?&]cull=off/.test(location.search);
+  view.enabled = !/[?&]cull=off/.test(pageSearch());
   plants.setCull(view.needs);
   drops.setCull(view.needs);
 
@@ -467,7 +468,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
-  const statsOn = new URLSearchParams(location.search).has('stats');
+  const statsOn = new URLSearchParams(pageSearch()).has('stats');
 
   const apiNow = (): number => performance.now() + clockOffset;
   skyLive = skyClock; // LW7: everything updateSky reads exists from here on

@@ -3,6 +3,7 @@
 // phone run. Off by default; the choice is a device setting. No game rules here.
 import type * as THREE from 'three';
 import type { GameMenu } from './gameMenu3d.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 const KEY = 'ph3d:debugStats';
 const WINDOW = 300;
@@ -37,7 +38,7 @@ export function formatStats(n: StatsNumbers): string {
 
 function readOn(): boolean {
   try {
-    return localStorage.getItem(KEY) === '1' || new URLSearchParams(location.search).has('stats');
+    return localStorage.getItem(KEY) === '1' || new URLSearchParams(pageSearch()).has('stats');
   } catch {
     return false;
   }

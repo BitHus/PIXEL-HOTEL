@@ -17,9 +17,10 @@ import { plantState } from '../blocks/plantLooks.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** S4: ?plantbatch=0 draws every plant through InstancedParts as before (a kill switch and the before / after measure). */
-const PLANT_BATCH_ON = typeof location === 'undefined' || !/[?&]plantbatch=0/.test(location.search);
+const PLANT_BATCH_ON = !/[?&]plantbatch=0/.test(pageSearch());
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;

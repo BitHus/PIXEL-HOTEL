@@ -34,6 +34,7 @@ import {
 } from './landmarkPlan.ts';
 import { createRealmPieceTap3d } from './realmPieceTap3d.ts';
 import './realmLandmarks3d.css';
+import { pageSearch } from '../../api/pageQuery.ts';
 
 /** G2-2 (ROADMAP G2-2 ISLAND LOOKS): the landmark dressing, markers and card are part of the land's look now, ON by default; the owner's
  * ?life=0 (every lively-world flag forced off) still hides them. The find rule (shared landmarks.ts) was always on. */
@@ -43,7 +44,7 @@ export function landmarksOn(query: string | null = readLifeQuery()): boolean {
 
 function readLifeQuery(): string | null {
   try {
-    return typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('life');
+    return new URLSearchParams(pageSearch()).get('life');
   } catch {
     return null;
   }
