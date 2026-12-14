@@ -37,3 +37,16 @@ export const PET_FOLLOW_GAP = 40;
 export const PET_PURR_MS = 2500;
 /** Chances (0 to 1) of what the cat does next after resting: sleep (only with a basket), follow, else wander. */
 export const PET_NEXT = { sleep: 0.3, follow: 0.25 } as const;
+
+/** JOYS D5 (catStool.ts): the adopted cat in the TAVERN hops on an empty stool: ms on the floor between two visits, ms she stays, ms of one hop, her walk there (world px/s). */
+export const CAT_STOOL_WAIT_MS: readonly [number, number] = [8000, 22_000];
+export const CAT_STOOL_STAY_MS: readonly [number, number] = [12_000, 26_000];
+export const CAT_JUMP_MS = 450;
+export const CAT_STOOL_SPEED = 56;
+/** She only hops up from a floor spot at most this far from the seat (world px). */
+export const CAT_STOOL_REACH_PX = 48;
+/** A pet on the stool keeps her up at least this much longer (ms). */
+export const CAT_STOOL_PET_MS = 6000;
+
+/** JOYS D5 (ducks.ts): what the park ducks take from the bag, in this order (grain; there is no bread item). */
+export const DUCK_FOOD = ['barley', 'barley_seed'] as const;

@@ -45,6 +45,9 @@ interface MobView {
   kz: number;
   /** The blocky mob (BLOCKY_MOBS): it poses the enemy itself, the old squash / flash code is skipped. */
   mob?: Mob;
+  /** D2 M2: 0..1 how asleep a bat looks (eases to the rule's state); the skeleton's head joint (null = none found). */
+  sleep: number;
+  head?: THREE.Object3D | null;
 }
 
 interface DropView {
@@ -184,7 +187,7 @@ export class CryptMobs3d {
         root.add(bar.root);
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);
         root.add(tell.ground);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: run.life && e.kind === 'bat' && !e.awake ? 1 : 0 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -211,7 +214,19 @@ export class CryptMobs3d {
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
-        v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed));
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed);
+        // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
+        if (run.life && e.kind === 'bat') {
+          v.sleep += ((e.awake ? 0 : 1) - v.sleep) * Math.min(1, dtS * 6);
+          pose.hidden = v.sleep;
+        }
+        v.mob.update(pose);
+        if (e.kind === 'skeleton' && !e.mimic) {
+          if (v.head === undefined) v.head = v.mob.root.getObjectByName('head') ?? null;
+          if (v.head) v.head.visible = !e.head;
+          // Headless: it staggers with its arms out (a sway of the whole body), looking for the head.
+          v.mob.root.rotation.z = e.head ? Math.sin(t * 9 + e.id) * 0.14 : 0;
+        }
         v.bar.root.visible = v.root.visible && e.hp < e.maxHp;
         v.bar.setFrac(e.hp / e.maxHp);
         continue;

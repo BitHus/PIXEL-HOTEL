@@ -97,7 +97,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     api, ui, stage, me, toast, popups, backTo, done,
     stick: () => (h.runStick() ? NO_STICK : h.stick()),
     steerOk: h.steerOk,
-    sfx: (n) => audio3d.sfx(n),
+    sfx: (n, pitch) => audio3d.sfx(n, pitch),
     busy: () => mine.active,
     thumbs,
     ping,

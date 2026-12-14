@@ -10,7 +10,7 @@ import { BAIT_CHECK_MS, baitTrayShown, leftArrival, waterNear } from './baitRow.
 import { createBaitTray } from './baitRowTray3d.ts';
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -35,6 +35,8 @@ import { onlineLinks } from '../online/onlineLinks.ts';
 import { reelFeedback } from '../../lakeside/lakeFeel.ts';
 import { createFishWater, createSplash } from './fishWater3d.ts';
 import { createBiteMark } from './biteMark3d.ts';
+import { createFishSpots, createWordPop } from './fishSpots3d.ts';
+import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
 import {
   lineStrain, pondTally, pondTallyText, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity, shadowShimmers, tugNow,
 } from './fishLook.ts';
@@ -125,9 +127,13 @@ export function setupLake3d(h: Lake3dHooks) {
     const left = regrowLeft(i);
     return left === null ? 'tree' : left <= TREE_REGROW_MS * SAPLING_PART ? 'sapling' : 'stump';
   };
+  /** F1: when the hot spots move on (performance.now() time; the view is read again then). */
+  let spotsEnd = Infinity;
   const setLake = (v: LakesideView): void => {
     lake = v;
     readAt = performance.now();
+    spots3d.set(v.fishSpots?.spots);
+    spotsEnd = v.fishSpots ? readAt + v.fishSpots.endsInMs + 50 : Infinity;
   };
   const pickTree = (ray: THREE.Raycaster, ground: Point | null): number | null => {
     // L2e check 9 Dec: three.js rays also hit HIDDEN meshes: a felled tree's hidden crown stood over the water and ate the cast tap
@@ -215,6 +221,12 @@ export function setupLake3d(h: Lake3dHooks) {
   const splash = createSplash();
   const water = createFishWater();
   group.add(water.ambient);
+  // F1 + F2 (owner 14 Dec): the lake's hot spots (rings, circling shadows, bubbles) and the short word over the bobber.
+  const spots3d = createFishSpots(WATER_Y);
+  group.add(spots3d.group);
+  const word = createWordPop();
+  /** F1 + F2: the word to pop when the bobber lands (a hot spot, a quick bite). */
+  let landWord: FishWord | null = null;
   // RUN 3D-1 #15: the bobber was tiny on a phone: drawn BOBBER_SCALE bigger (the dip and the line follow).
   // BAIT 4 DEC: the bait on the hook: a small bead in the dish's colour hanging under the bobber (seen in the throw and the reel).
   const beadMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.6 });
@@ -240,7 +252,7 @@ export function setupLake3d(h: Lake3dHooks) {
   halo.visible = false;
   // The line, bobber, ring and halo: their own group, in the lake's group or (W6) moved into the realm scene for a pond cast.
   const fishGroup = new THREE.Group();
-  fishGroup.add(bobber, ring, halo, line, mark.sprite, splash.mesh, water.one);
+  fishGroup.add(bobber, ring, halo, line, mark.sprite, splash.mesh, water.one, word.sprite);
   const LINE_CALM = new THREE.Color(0xead4aa);
   const LINE_TAUT = new THREE.Color(0xe43b44);
   // The drifting shadows swim over the lake's water cells (cell centres, world units).
@@ -404,6 +416,7 @@ export function setupLake3d(h: Lake3dHooks) {
       water.castLook(shadowLength(s.cm), shadowShimmers(s.rank) ? (PALETTE[RANK_COLORS[s.rank]] ?? null) : null);
       shadowFrom = openWaterSide();
       prevMood = undefined;
+      landWord = inPond ? null : castWord(s);
       bar.note(inPond ? '' : tallyLine);
       castAge = 0;
     });
@@ -503,7 +516,8 @@ export function setupLake3d(h: Lake3dHooks) {
         haptic('bite'); // HF1: through the one helper (was a raw 40 ms buzz that ignored the Vibration switch)
       } else if (e.t === 'hooked') {
         mark.show(false);
-        splash.burst(at, 1);
+        splash.burst(at, e.perfect ? 1.4 : 1);
+        if (e.perfect) word.show('perfect', at); // F2
         bar.note(reelNote(s.rank, s.fishPower ?? 1));
         haptic('tug');
       } else if (e.t === 'nibble') {
@@ -572,6 +586,7 @@ export function setupLake3d(h: Lake3dHooks) {
     rm.opacity = ringAge < 700 ? 0.8 * (1 - ringAge / 700) : 0;
     ring.scale.setScalar(1 + ringAge / 200);
     splash.update(dtMs);
+    word.update(dtMs);
     const s = session;
     if (!s || !target) {
       if (!casting) line.visible = false;
@@ -626,7 +641,9 @@ export function setupLake3d(h: Lake3dHooks) {
       if (k >= 1) {
         castAge = null;
         ringAge = 0;
-        splash.burst(spot, 0.45);
+        splash.burst(spot, landWord ? 0.8 : 0.45);
+        if (landWord) word.show(landWord, spot);
+        landWord = null;
       }
     } else bobber.position.set(spot.x + dx, y, spot.z + dz);
     mark.update(dtMs, bobber.position, st.underFrac, t);
@@ -655,6 +672,8 @@ export function setupLake3d(h: Lake3dHooks) {
       stepping = false;
       if (!u) return endFishing();
       if (u.gains.length > 0) h.popups.show(u.gains);
+      const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
+      if (ew) word.show(ew, bobber.position.clone());
       apply(u.session, u.caught);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
@@ -898,6 +917,14 @@ export function setupLake3d(h: Lake3dHooks) {
         leaveBench();
       }
       checkTray(performance.now());
+      // F1: the hot spots move on the clock: read the view again when they do.
+      if (performance.now() > spotsEnd) {
+        spotsEnd = Infinity;
+        void api.getLakeside().then((v) => {
+          if (active) setLake(v);
+        });
+      }
+      spots3d.update(Date.now(), prefersReducedMotion());
       water.updateAmbient(dtMs, t, session === null && !casting && !prefersReducedMotion());
       if (axeUntil > 0 && performance.now() > axeUntil && !session && !casting) {
         axeUntil = 0;

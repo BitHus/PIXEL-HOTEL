@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -41,6 +41,7 @@ import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
 import { bossBar } from './cryptBeats.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
+import { CryptLife3d, SMASH_TONES } from './cryptLife3d.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -82,7 +83,8 @@ export interface Crypt3dHooks {
   ping?(at: Screen, far: boolean): void;
   /** The result screen's button text ("Back to the tavern"). */
   backTo(): string;
-  sfx?(name: CryptSfx): void;
+  /** pitch 0..1 overrides the sound's own (D2: the slime's squeak is a high 'break'). */
+  sfx?(name: CryptSfx, pitch?: number): void;
   /** True while another run (the mine) is going: the crypt does not start. */
   busy?(): boolean;
   entered?(): void;
@@ -135,6 +137,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const dodgeFx = new DodgeFx3d(scene);
   /** CRYPT 10 DEC: kill shards + dust, chest / landmark light pillars (cryptFx3d.ts). */
   const fx = new CryptFx3d(scene);
+  /** D2 CRYPT LIFE (cryptLife3d.ts): breakables, the lost skull, the slime blobs, the landmark's gift card. */
+  const life = new CryptLife3d(scene, h.ui, { pick: (pick) => input({ t: 'landmark', pick }) });
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -161,7 +165,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (r && h.thumbs?.()) {
       const e = aim.pick(r, r.timeMs + r.carryMs);
       if (e) return input({ t: 'attack', id: e.id, hold: true });
-      if (useTarget(r)) return input({ t: 'use' });
+      if (useTarget(r) || smashInReach(r)) return input({ t: 'use' });
     }
     input({ t: 'attack', hold: true });
   };
@@ -190,6 +194,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** CRYPT 10 DEC LANDMARK WAKE (shared landmarkWake.ts): this floor's landmark and whether it woke (memory only, per floor). */
   let landmark: DecorProp | null = null;
   let woken = false;
+  /** D2 M2: the clock (s) of the last sleeping-bat 'z'. */
+  let zzzAt = 0;
   /** CRYPT 10 DEC: the boss was seen on this floor (the intro played; the bar shows while it lives). */
   let bossSeen = false;
   /** CRYPT 10 DEC: the avatar's draw-only knock when hurt (clock s, unit direction away from the foe). */
@@ -225,7 +231,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let hitDir = { x: 0, z: 0 };
   let clockS = 0;
   const coins: Coin[] = [];
-  let press: { kind: 'walk' | 'enemy' | 'chest'; id: number | null; at: Screen } | null = null;
+  let press: { kind: 'walk' | 'enemy' | 'chest' | 'smash'; id: number | null; at: Screen } | null = null;
   let steerKey: string | null = null;
   /** CONTROLS BY PLACE: the screen point the stick steers toward (null = stick let go); the roll follows it. */
   let stickAim: Screen | null = null;
@@ -271,6 +277,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobs.clear();
     dodgeFx.clear();
     fx.clear();
+    life.setFloor(r);
     landmark = floorLandmark(r.map);
     woken = false;
     bossSeen = false;
@@ -375,6 +382,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           aim.hit(e.enemyId, r.timeMs);
           hud.float(String(e.damage), 'dmg', enemyPoint(e.enemyId));
           h.sfx?.('punch');
+          // D2 M2: a slime squeaks when hit (a high pop).
+          if (isSlimy(r, e.enemyId)) h.sfx?.('break', 0.95);
           // A killing hit buzzes once, as the kill (the gap would swallow the second).
           if (!r.events.some((k) => k.t === 'kill' && k.enemyId === e.enemyId)) haptic('hit');
           const en = r.enemies.find((x) => x.id === e.enemyId);
@@ -446,6 +455,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           // CRYPT 10 DEC: the body bursts into shards in its own colours, flung along the blow.
           const body = mobs.where(e.enemyId);
           if (body) fx.kill(e.kind, body, hitDir.x, hitDir.z, prefersReducedMotion());
+          // D2 M2: a slime splits into two little blobs that hop apart and melt (look only); a loose skull goes with its skeleton.
+          if (body && (e.kind === 'slime' || e.kind === 'twin_ooze')) {
+            life.slimeSplit(body, prefersReducedMotion());
+            h.sfx?.('break', 1);
+          }
+          life.headOn(e.enemyId);
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
           h.sfx?.('break');
@@ -503,6 +518,41 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           }
           break;
         }
+        // D2 CRYPT LIFE: a bat wakes, a skeleton loses its head and finds it, a breakable breaks, the landmark's gift, the ward.
+        case 'bat_wake':
+          hud.float('!', 'hurt', enemyPoint(e.enemyId));
+          break;
+        case 'head_off':
+          life.headOff(e.enemyId, mobs.where(e.enemyId), e.x, e.y);
+          hud.float('my head!', 'xp', enemyPoint(e.enemyId));
+          h.sfx?.('break', 0.15);
+          break;
+        case 'head_on':
+          life.headOn(e.enemyId);
+          break;
+        case 'smash': {
+          const at = life.smash(e.id);
+          h.sfx?.('break');
+          haptic('break');
+          if (at) {
+            fx.kill(SMASH_TONES[e.kind], at, at.x - disp.x / U, at.z - disp.y / U, prefersReducedMotion());
+            if (e.stash) {
+              fx.pillar(at, '#feae34', 1);
+              burst(at, 6);
+              h.sfx?.('collect');
+            }
+          }
+          break;
+        }
+        case 'landmark_pick':
+          hud.float(e.pick === 'rest' ? (e.healed > 0 ? `+${e.healed}` : 'rested') : 'warded', 'heal', avatarAt(1.9));
+          toast(e.pick === 'rest' ? 'You rest by the stone. It hums softly.' : 'A cool ward settles on you. The next blow on this floor will miss.');
+          if (landmark) fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 0.8);
+          break;
+        case 'warded':
+          hud.float('warded!', 'miss', avatarAt(1.9));
+          h.sfx?.('door');
+          break;
         case 'died':
           flashScreen(h.ui, 400, 'hurt');
           shake = 0.3;
@@ -511,6 +561,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
       }
     }
+  }
+
+  /** D2 M2: the enemy is a slime kind (it squeaks). */
+  function isSlimy(r: DungeonRun, id: number): boolean {
+    const k = r.enemies.find((x) => x.id === id)?.kind;
+    return k === 'slime' || k === 'twin_ooze' || k === 'ooze_bit';
   }
 
   /** The loot pop: coins jump out of an opened chest. */
@@ -571,6 +627,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     mobs.clear();
     dodgeFx.clear();
     fx.clear();
+    life.clear();
     window.clearTimeout(veilTimer);
     hud.boss(null);
     for (const c of coins) scene.remove(c.mesh);
@@ -642,6 +699,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         press = { kind: 'enemy', id: enemy.id, at };
         return true;
       }
+      // D2 C3: a breakable walks there and breaks it (thumbs with a pushed stick: a red ping, as a chest).
+      const box = life.under(r, fog.seen, screenOf, at);
+      if (box !== null) {
+        if (thumbs && stickAim !== null) {
+          press = null;
+          h.ping?.(at, true);
+          return true;
+        }
+        press = { kind: 'smash', id: box, at };
+        return true;
+      }
       const chest = chestUnder(r, at);
       if (chest !== null) {
         // TWO THUMBS: a chest walks there and opens (walk-and-use) only while the stick is idle; a stick push cancels it (stick()).
@@ -672,6 +740,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const r = run;
       if (r && tap && press?.id != null) {
         if (press.kind === 'enemy') input({ t: 'click_enemy', id: press.id });
+        else if (press.kind === 'smash') input({ t: 'smash', id: press.id });
         else if (press.kind === 'chest') {
           const c = r.chests.find((x) => x.id === press!.id);
           // RUN 3D-4 #10: walk to the near side of the chest (inside the rule's open reach), not onto it.
@@ -786,6 +855,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
+      life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
+      // D2 M2: a sleeping bat in sight breathes a small 'z' now and then.
+      if (r.life && t - zzzAt > 1.6) {
+        zzzAt = t;
+        for (const b of r.enemies) if (b.kind === 'bat' && !b.awake && mobs.shown(b.id)) hud.float('z', 'miss', enemyPoint(b.id));
+      }
       const exitAt = woken || (r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c));
       hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
       // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.

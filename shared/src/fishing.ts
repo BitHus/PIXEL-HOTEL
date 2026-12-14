@@ -66,8 +66,8 @@ export type FishEvent =
   | { t: 'nibble' }
   /** The bobber dipped: the "!" shows. */
   | { t: 'bite' }
-  /** Hooked in time: the reel starts. */
-  | { t: 'hooked' }
+  /** Hooked in time: the reel starts. F2: `perfect` = hooked within the session's perfectMs of the dip (the bar starts higher). */
+  | { t: 'hooked'; perfect?: true }
   | { t: 'caught'; id: string; rank: Rank; cm: number | null }
   | { t: 'escaped' }
   | { t: 'missed' }
@@ -114,6 +114,16 @@ export interface FishSession {
   strikeBonusMs?: number;
   drainScale?: number;
   held: boolean;
+  /** F2 (fishSpots.ts, FISH_DEPTH_ENABLED): a hook within this many ms of the dip is PERFECT (the bar starts at perfectStart); absent = no
+   *  perfect strike (the realm's and old sessions). Set by the API at the cast. */
+  perfectMs?: number;
+  perfectStart?: number;
+  /** F2: this session was hooked perfectly. */
+  perfect?: boolean;
+  /** F1 / F2 (look only, set by the API at the cast): the bobber is in a hot spot, the water's depth there, and the streak's quick bite. */
+  hot?: boolean;
+  depth?: 'shallow' | 'deep';
+  quick?: boolean;
   /** ms in the reel (a reel over FISH_REEL_MAX_MS is lost). */
   reelMs: number;
   timeMs: number;
@@ -207,8 +217,11 @@ function finish(s: FishSession, outcome: FishOutcome, event: FishEvent): void {
 
 /** The fish is hooked: the reel starts with the fish in the middle and the box at the left. */
 function hook(s: FishSession): void {
+  // F2: within perfectMs of the dip (biteMs counts down from the full window) = a perfect strike.
+  const perfect = s.perfectMs !== undefined && FISH_BITE_MS[s.rank] + (s.strikeBonusMs ?? 0) - s.biteMs <= s.perfectMs;
   s.phase = 'reel';
-  s.fill = FISH_REEL_START;
+  s.fill = perfect ? Math.max(FISH_REEL_START, Math.min(FISH_REEL_FULL - 1, s.perfectStart ?? FISH_REEL_START)) : FISH_REEL_START;
+  if (perfect) s.perfect = true;
   s.fishPos = FISH_BAR * 0.6;
   s.fishTarget = s.fishPos;
   s.fishTurnMs = 600;
@@ -220,7 +233,7 @@ function hook(s: FishSession): void {
   s.boxPos = s.boxSize / 2;
   s.boxVel = 0;
   s.reelMs = 0;
-  s.events.push({ t: 'hooked' });
+  s.events.push(perfect ? { t: 'hooked', perfect: true } : { t: 'hooked' });
 }
 
 function applyInput(s: FishSession, input: FishInput): void {

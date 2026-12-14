@@ -13,6 +13,7 @@ import {
   gainsSince, smelt, buySeeds, openPack, buyBlocks, placeBlock, hitBlock, claimBookReward, fishStep,
   hitPlant, plantSeed, spliceSeed, buyGear, SHOP_CATCH_UP_GAP_MS, SHOP_TICK_MS, applyStyle, paintFloor, buyCatalog,
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
+  feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
   saveKey, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
   type PackOpenResult, type BlockResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
@@ -482,6 +483,12 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   runErrand(): void { return tavernApi.runErrand(this); }
 
   async getLakeside(): Promise<LakesideView> { return lakesideApi.getLakeside(this); }
+  async feedDucks(): Promise<MaterialId | null> {
+    const r = feedDucks(this.state, this.now());
+    if (!r) return null;
+    this.commit(r.state);
+    return r.food;
+  }
   async chopTree(index: number): Promise<ChopUpdate | null> { return lakesideApi.chopTree(this, index); }
   async castAt(target: Point): Promise<CastPlan | null> { return lakesideApi.castAt(this, target); }
   async fishStart(bait?: FishBait): Promise<FishSession | null> { return lakesideApi.fishStart(this, bait); }
@@ -511,6 +518,10 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   fish: FishSession | null = null;
   /** J10: when the last line came up early (a tap before the dip; real time), or null: a new cast waits FISH_EARLY_LOCK_MS. */
   fishEarlyAt: number | null = null;
+  /** F1: where the last lake cast's bobber lands (castAt), for the depth and the hot spot; null = unknown (not saved). */
+  fishCastAt: Point | null = null;
+  /** F2: lake catches in a row (not saved: a reload starts again). */
+  fishStreak = 0;
 
   lakesideView(): LakesideView { return lakesideApi.lakesideView(this); }
 

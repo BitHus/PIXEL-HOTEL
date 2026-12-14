@@ -155,9 +155,12 @@ export const CAVE_NODE_FILL_PER_DEPTH = 0.01;
 export const CAVE_NODE_FILL_MAX = 0.26;
 /** The ore share of the nodes: CAVE_ORE_SHARE + CAVE_ORE_SHARE_PER_DEPTH per depth past 1, at most CAVE_ORE_SHARE_MAX (balance knob R1). */
 // MINE CAVES slice 3: raised from 0.15 / max 0.35 so a focused cave hour gives the old dig mine's ore (caveSim: was -17..-23%, now about +-3%).
-export const CAVE_ORE_SHARE = 0.27;
+// D4 M1 (14 Dec, RANKED NUMBERS CHANGED, OWNER OPEN): 0.27 -> 0.16 and max 0.47 -> 0.36 (per depth stays 0.02) because a timed tap counts
+// double. caveSim with the D4 finds on: held play 0.93 ore / 0.88 ore-gem drops of the old dig mine, a PERFECT rhythm 1.14 / 1.10 (both
+// inside +-CAVE_ORE_BAND; minePlay.test + balance.test guard the two ends).
+export const CAVE_ORE_SHARE = 0.16;
 export const CAVE_ORE_SHARE_PER_DEPTH = 0.02;
-export const CAVE_ORE_SHARE_MAX = 0.47;
+export const CAVE_ORE_SHARE_MAX = 0.36;
 /** A placed node grows a clump of 1 to 2 more of its kind next to it with this chance. */
 export const CAVE_CLUMP_CHANCE = 0.3;
 /** No node within this many blocks (Manhattan) of the spawn. */
@@ -187,3 +190,38 @@ export const CAVE_GUARDIAN_KIND: EnemyKind = 'skeleton';
 export const CAVE_GUARDIAN_HP_MULT = 3;
 export const CAVE_GUARDIAN_PHASE_AT: readonly [number, number] = [2 / 3, 1 / 3];
 export const CAVE_GUARDIAN_ADDS = 2;
+
+// ---------- D4 MINE PLAY (owner 14 Dec, docs/PLAN-DEPTH-14DEC.md Mine M1 + M2; NOTES D4 MINE PLAY). Every number: PROPOSAL (OWNER OPEN). ----------
+/** M1 PICK RHYTHM kill switch: false = every swing counts once again (holding is never changed by it). */
+export const PICK_RHYTHM_ENABLED = true;
+/** M1: a FRESH tap (not a held repeat) this many ms before the pickaxe is ready, up to PICK_RHYTHM_LATE_MS after, is a TIMED tap
+ *  (shared/src/dungeon/pickRhythm.ts). PROPOSAL (OWNER OPEN). */
+export const PICK_RHYTHM_EARLY_MS = 120;
+export const PICK_RHYTHM_LATE_MS = 100;
+/** M1: a timed swing counts this many times (still ONE block per swing). PROPOSAL (OWNER OPEN). */
+export const PICK_RHYTHM_MULT = 2;
+/** M2 FINDS IN THE ROCK kill switch (rockFinds.ts): false = cave floors are laid out without geodes, gas, fossils or crates. */
+export const ROCK_FINDS_ENABLED = true;
+/** M2 GEODE: a floor's rare node (crystal, gold vein, diamond) is a geode with this chance; it opens only by this many TIMED taps
+ *  (a plain or held swing just clinks) and gives the same rare item (out of the floor's own rare roll, nothing extra). PROPOSAL (OWNER OPEN). */
+export const GEODE_CHANCE = 0.6;
+export const GEODE_TAPS = 3;
+/** M2 GAS POCKET: from this depth, 0 to GAS_MAX per floor, hidden in a plain stone node (a faint green fleck). Breaking it hisses for
+ *  GAS_TELL_MS; whoever still stands within GAS_RADIUS_PX of it then takes GAS_DAMAGE. PROPOSAL (OWNER OPEN). */
+export const GAS_FROM_DEPTH = 2;
+export const GAS_MAX = 2;
+export const GAS_TELL_MS = 1200;
+export const GAS_RADIUS_PX = 56;
+export const GAS_DAMAGE = 3;
+/** M2 FOSSIL: 0 to FOSSIL_MAX stone nodes per floor show a bone print; broken they give FOSSIL_BONE bone (no ore, no gem). PROPOSAL (OWNER OPEN). */
+export const FOSSIL_MAX = 1;
+export const FOSSIL_CHANCE = 0.5;
+export const FOSSIL_BONE = 1;
+/** M2 BURIED CRATE: from this depth, with this chance one dirt node holds a crate (CRATE_HITS hits) packed with the ore of CRATE_NODES
+ *  ordinary ore nodes of the floor, which turn to plain stone (the same ore per floor, only bundled; no gem roll). PROPOSAL (OWNER OPEN). */
+export const CRATE_FROM_DEPTH = 2;
+export const CRATE_CHANCE = 0.5;
+export const CRATE_NODES = 3;
+export const CRATE_HITS = 4;
+/** Finds stay this many blocks (Manhattan) from the spawn (gas never greets a newcomer). */
+export const FINDS_SPAWN_CLEAR = 4;

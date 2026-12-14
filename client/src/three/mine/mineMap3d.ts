@@ -314,7 +314,7 @@ export class MineMap3d {
       mesh.instanceMatrix.needsUpdate = true;
     });
     // Fallen cave-ins: a heap of rubble.
-    const fallen = (run.dig?.hazards ?? []).filter((h) => h.state === 'fallen' && seen.has(h.r * cols + h.c)).slice(0, MAX_HAZARDS);
+    const fallen = (run.dig?.hazards ?? []).filter((h) => h.kind !== 'gas' && h.state === 'fallen' && seen.has(h.r * cols + h.c)).slice(0, MAX_HAZARDS);
     let n = 0;
     for (const h of fallen) {
       for (let j = 0; j < 3; j++) {
@@ -486,7 +486,7 @@ export class MineMap3d {
     this.lodes.instanceMatrix.needsUpdate = true;
     if (this.lodes.instanceColor) this.lodes.instanceColor.needsUpdate = true;
     // The cave-in tell: the tile flashes while it cracks.
-    const cracking = (run.dig?.hazards ?? []).filter((h) => h.state === 'cracking').slice(0, MAX_HAZARDS);
+    const cracking = (run.dig?.hazards ?? []).filter((h) => h.kind !== 'gas' && h.state === 'cracking').slice(0, MAX_HAZARDS);
     cracking.forEach((h, i) => {
       // MINE 10 Dec: the crack spreads from the middle and beats faster as the fall nears (the tell reads as a countdown).
       const k = 1 - Math.min(1, h.crackMs / DIG_CAVEIN_TELL_MS);

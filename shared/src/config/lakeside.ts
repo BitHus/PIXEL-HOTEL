@@ -130,6 +130,33 @@ export const FISH_NIBBLE_GAP_MAX_MS = 700;
 export const FISH_NIBBLE_PULSE_MS = 250;
 /** A reel that lasts longer than this is lost (the fish gets away), ms. A safety limit. */
 export const FISH_REEL_MAX_MS = 45_000;
+/**
+ * F1 + F2 FISHING DEPTH (owner 14 Dec, docs/PLAN-DEPTH-14DEC.md; shared/src/fishSpots.ts). ONE kill switch for both slices: false = the
+ * lake fishes exactly as before (no hot spots, no depth favour, no perfect strike, no streak). No SAVE data: spots follow the clock,
+ * the streak lives in the running API only. Every number below: PROPOSAL (OWNER OPEN).
+ */
+export const FISH_DEPTH_ENABLED = true;
+/** F1: hot spots move to new places every FISH_SPOT_SLOT_MS (the same for everyone: a pure function of the time). PROPOSAL (OWNER OPEN). */
+export const FISH_SPOT_SLOT_MS = 10 * 60_000;
+/** F1: a bobber within this many px of a hot spot's middle is IN it. PROPOSAL (OWNER OPEN). */
+export const FISH_SPOT_RADIUS_PX = 34;
+/** F1: in a hot spot the bite wait is multiplied by this (shorter). PROPOSAL (OWNER OPEN; gate: balanceFishSpots FISH_DEPTH_RATE_CAP). */
+export const FISH_SPOT_WAIT_MULT = 0.8;
+/** F1: in a hot spot its featured fish weighs this many times more WITHIN its rank (rank odds never change: same gems). PROPOSAL (OWNER OPEN). */
+export const FISH_SPOT_FEATURE_MULT = 5;
+/** F1: water whose terrain level (lakeLayout terrainAt) is at least this is DEEP (the navy middle of the pond), less is SHALLOW. */
+export const FISH_DEEP_LEVEL = 2.5;
+/** F1: fish of the depth's favoured families weigh this many times more WITHIN their rank (shallow: pond; deep: river and deep). PROPOSAL (OWNER OPEN). */
+export const FISH_DEPTH_FAVOUR = 2.5;
+/** F2: a hook within this many ms of the bobber going under is a PERFECT strike (plan 200; +50 for the one frame + one tick the dip
+ *  reaches the screen late). PROPOSAL (OWNER OPEN). */
+export const FISH_PERFECT_MS = 250;
+/** F2: a perfect strike starts the catch bar here (a plain hook: FISH_REEL_START 30; plan 45, lowered to 40 for the rate gate). PROPOSAL (OWNER OPEN). */
+export const FISH_PERFECT_START = 40;
+/** F2: this many lake catches in a row (no miss, escape or early pull) make the NEXT bite wait FISH_STREAK_WAIT_MULT as long; the
+ *  streak then starts again. PROPOSAL (OWNER OPEN). */
+export const FISH_STREAK_N = 3;
+export const FISH_STREAK_WAIT_MULT = 0.5;
 // ---------- Effects (outdoors rework C13/C15; the shared FX_* numbers are in dungeon.ts) ----------
 /** Tree crowns sway this many px at most (whole px, off with reduce effects), and a hit puffs this many leaves. */
 export const FX_TREE_SWAY_PX = 1;

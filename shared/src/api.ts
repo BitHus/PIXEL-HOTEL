@@ -11,6 +11,7 @@ import type { BookTab } from './book.ts';
 import type { BarId, CropId, DrinkId, DrinkTier, FoodId, FurnitureItem, GearId, MaterialId, Player, Point, Facing, Rank, SeedId, StyleKind } from './types.ts';
 import type { FishInput, FishSession } from './fishing.ts';
 import type { FishFamily } from './fish.ts';
+import type { FishSpot } from './fishSpots.ts';
 import type { ChopKind } from './woodcut.ts';
 import type { RoomLevel } from './config.ts';
 import type { NewPlayerChoice } from './newPlayer.ts';
@@ -344,6 +345,8 @@ export interface LakesideView {
   roomId: number;
   trees: TreeView[];
   at: number;
+  /** F1 (FISH_DEPTH_ENABLED): the pond's hot spots now and the ms until they move (read the view again then). Absent = switched off. */
+  fishSpots?: { spots: FishSpot[]; endsInMs: number };
 }
 
 /** One swing at a tree (step 9f). */
@@ -378,6 +381,8 @@ export interface FishUpdate {
   gains: GainList;
   /** WG8b: a record from your own pond earned its renown one-off. */
   pondRenown?: PondRenownGain;
+  /** F2 (lake, FISH_DEPTH_ENABLED): the catch streak after this line ended (present only when the line ended). */
+  streak?: number;
 }
 
 /**
@@ -753,6 +758,8 @@ export interface GameAPI extends RealmGameAPI {
   collectCook(stoveUid: number): Promise<{ food: FoodId; qty: number; gains: GainList } | null>;
   // ---------- Step 9f: the lakeside (woodcutting and fishing) ----------
   getLakeside(): Promise<LakesideView>;
+  /** JOYS D5 (ducks.ts): one handful of grain from the bag for the park ducks; the item taken, or null (none in the bag). */
+  feedDucks(): Promise<MaterialId | null>;
   /** One swing at a tree (the avatar must stand next to it, else null). 'cooldown' and 'regrowing' change nothing. */
   chopTree(index: number): Promise<ChopUpdate | null>;
   /** Walks to the shore or pier spot nearest to a tapped water point and returns the plan (null = no way). */

@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import type { DungeonRun, PortalHint } from '@pixel-hotel/shared';
+import { mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
@@ -66,7 +66,9 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let veilTimer = 0;
   // MINE 10 Dec: "Deepest" only when it says something (deeper than here), so the line stays short on a phone.
   const depthText = (): void => {
-    depth.textContent = deepestEver > shownFloor ? `Mine depth ${shownFloor} · Deepest: ${deepestEver}` : `Mine depth ${shownFloor}`;
+    // D4 L1: each depth's own name (shared/data/mineDepths.json).
+    const name = mineDepthLook(shownFloor).name;
+    depth.textContent = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
   };
 
   return {
@@ -121,9 +123,10 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       const record = n > deepestEver;
       if (record) deepestEver = n;
       depthText();
+      // D4 L1: the depth's name under its number (and the record line after it).
       veilText.textContent = `Depth ${n}`;
-      veilSub.textContent = record ? 'Deeper than ever before' : '';
-      veilSub.hidden = !record;
+      veilSub.textContent = record ? `${mineDepthLook(n).name} · Deeper than ever before` : mineDepthLook(n).name;
+      veilSub.hidden = false;
       veil.hidden = false;
       // Restart the fade (a quick second ladder replays it).
       veil.classList.remove('go');

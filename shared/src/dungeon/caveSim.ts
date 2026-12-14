@@ -17,7 +17,7 @@ import { CAVE_GEOM } from './caveGen.ts';
 import { getMineBlock, MINE_BLOCKS, type MineBlockId } from './mineBlocks.ts';
 import { cheapestRoute, DIG_GEOM, digDistances } from './mineGen.ts';
 import { digCellCenter, digHoldReady } from './mineStep.ts';
-import { emptyRunBag, newCaveRun, newDigRun, type DungeonInput, type DungeonRun } from './run.ts';
+import { emptyRunBag, newCaveRun, newDigRun, type DigState, type DungeonInput, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
 
 export type MineSimMode = 'dig' | 'cave';
@@ -32,6 +32,9 @@ export interface MineSimOptions {
   detourMax?: number;
   /** RT3: every cave visit carries this seam (caveGen lays its vein on the seam depth). */
   seam?: DungeonRun['seam'];
+  /** D4 M1: the bot taps on the beat (every swing a fresh tap sent as the pickaxe comes ready: a perfect rhythm, the upper bound);
+   *  false (default) = it holds, as before. Only a rhythm bot can open geodes. */
+  rhythm?: boolean;
 }
 
 export interface MineSimResult {
@@ -66,17 +69,19 @@ function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], se
   return mode === 'cave' ? newCaveRun({ ...o, seam }) : newDigRun(o);
 }
 
-/** No fights in the probe: the depth's enemies and cave-in tiles go. */
-const calm = (r: DungeonRun): DungeonRun => ({ ...r, enemies: [], ...(r.dig ? { dig: { ...r.dig, hazards: [], mobs: 0 } } : {}) });
+/** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
+const calm = (r: DungeonRun): DungeonRun => ({ ...r, enemies: [], ...(r.dig ? { dig: { ...r.dig, hazards: [], mobs: 0, ...(r.dig.finds ? { finds: noGas(r.dig.finds) } : {}) } } : {}) });
+const noGas = (finds: NonNullable<DigState['finds']>): NonNullable<DigState['finds']> =>
+  Object.fromEntries(Object.entries(finds).filter(([, f]) => f.kind !== 'gas'));
 
 /** The bot's next input, or null (keep doing what it does). `banned` = cells it gave up on. */
-function decide(r: DungeonRun, detourMax: number, banned: Set<number>): DungeonInput | null {
+function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = false): DungeonInput | null {
   const d = r.dig!;
   const p = r.player;
   const cols = r.map.cols;
   // Holding on a block: tap again as soon as the swing would land (or be queued).
   if (p.targetDig != null && d.kinds[p.targetDig]) {
-    if (!p.pendingDig && digHoldReady(r.timeMs, p.pickReadyAt)) return { t: 'click_dig', c: p.targetDig % cols, r: Math.floor(p.targetDig / cols) };
+    if (!p.pendingDig && digHoldReady(r.timeMs, p.pickReadyAt)) return { t: 'click_dig', c: p.targetDig % cols, r: Math.floor(p.targetDig / cols), ...(rhythm ? { tap: true } : {}) };
     return null;
   }
   if (p.path.length > 0) return null;
@@ -88,7 +93,9 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>): DungeonI
   let goal = -1;
   let best = Infinity;
   d.kinds.forEach((k, cell) => {
-    if (k === '' || banned.has(cell) || getMineBlock(k).filler || !canBreak(k)) return;
+    // D4 M2: a buried crate is worth the detour; a geode only to a bot that taps on the beat.
+    const find = d.finds?.[cell]?.kind;
+    if (k === '' || banned.has(cell) || !canBreak(k) || (getMineBlock(k).filler && find !== 'crate') || (find === 'geode' && !rhythm)) return;
     if (cost[cell]! <= detourMax && cost[cell]! < best) {
       best = cost[cell]!;
       goal = cell;
@@ -107,7 +114,7 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>): DungeonI
       banned.add(goal);
       return null;
     }
-    return { t: 'click_dig', c: solid % cols, r: Math.floor(solid / cols) };
+    return { t: 'click_dig', c: solid % cols, r: Math.floor(solid / cols), ...(rhythm ? { tap: true } : {}) };
   }
   const at = digCellCenter(goal, cols);
   return { t: 'click_point', x: at.x, y: at.y };
@@ -149,7 +156,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
       floor = run.floor;
       banned = new Set();
     }
-    const input = decide(run, detourMax, banned);
+    const input = decide(run, detourMax, banned, o.rhythm === true);
     const before = { x: run.player.x, y: run.player.y };
     run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
     t += DUNGEON_TICK_MS;
@@ -215,4 +222,24 @@ export const CAVE_GATE_MS = 20 * 60_000;
 export function caveVsDig(seeds: readonly number[] = CAVE_GATE_SEEDS, ms: number = CAVE_GATE_MS): { dig: MineSimRow; cave: MineSimRow; ore: number; gemDrops: number; xp: number } {
   const [dig, cave] = mineSimBaseline(seeds, { ms }) as [MineSimRow, MineSimRow];
   return { dig, cave, ore: cave.orePerHour / dig.orePerHour, gemDrops: cave.gemDropsPerHour / dig.gemDropsPerHour, xp: cave.xpPerHour / dig.xpPerHour };
+}
+
+/** D4 M1 gate: the caves with a PERFECT-rhythm bot (every swing a timed tap) against the old dig mine held as before (the R1 baseline),
+ *  same seeds; with caveVsDig (held caves) both ends of the rhythm stay inside +-CAVE_ORE_BAND. */
+export function caveRhythmVsDig(seeds: readonly number[] = CAVE_GATE_SEEDS, ms: number = CAVE_GATE_MS): { ore: number; gemDrops: number; xp: number; cave: MineSimRow } {
+  const [dig] = mineSimBaseline(seeds, { ms }) as [MineSimRow, MineSimRow];
+  const runs = seeds.map((seed) => simulateMine({ mode: 'cave', seed, ms, rhythm: true }));
+  const hours = runs.reduce((a, x) => a + x.hours, 0);
+  const per = (f: (x: MineSimResult) => number): number => Math.round((runs.reduce((a, x) => a + f(x), 0) / hours) * 10) / 10;
+  const cave: MineSimRow = {
+    mode: 'cave',
+    orePerHour: per((x) => x.ore),
+    gemDropsPerHour: per((x) => x.gemDrops),
+    oreGemsPerHour: per((x) => x.oreGems),
+    rocksPerHour: per((x) => x.rocks),
+    xpPerHour: per((x) => x.xp),
+    depthsPerHour: per((x) => x.depths),
+    stalls: runs.reduce((a, x) => a + x.stalls, 0),
+  };
+  return { cave, ore: cave.orePerHour / dig.orePerHour, gemDrops: cave.gemDropsPerHour / dig.gemDropsPerHour, xp: cave.xpPerHour / dig.xpPerHour };
 }

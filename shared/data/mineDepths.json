@@ -1,0 +1,15 @@
+{
+  "_doc": "D4 L1 (owner 14 Dec, docs/IDEAS-14DEC.md L1): each mine depth's own name (the sign at the depth's entry and the descend card) and colours (palette names): tint = the cave's sky light and sign glow, deep = the far dark (background), echo = 0..1 how much the cave answers (client sound). Depth 11+ repeats the last line. Names are original. PROPOSAL (OWNER OPEN).",
+  "depths": [
+    { "depth": 1, "name": "Lantern Gallery", "tint": "sand", "deep": "outline", "echo": 0.2 },
+    { "depth": 2, "name": "Rust Hollows", "tint": "clay", "deep": "walnut", "echo": 0.3 },
+    { "depth": 3, "name": "Mossy Seep", "tint": "lime", "deep": "pine", "echo": 0.35 },
+    { "depth": 4, "name": "Slate Narrows", "tint": "steel", "deep": "night", "echo": 0.45 },
+    { "depth": 5, "name": "Warden's Hall", "tint": "cream", "deep": "outline", "echo": 0.7 },
+    { "depth": 6, "name": "Glimmer Deeps", "tint": "cyan", "deep": "pine", "echo": 0.55 },
+    { "depth": 7, "name": "Amber Vaults", "tint": "gold", "deep": "walnut", "echo": 0.5 },
+    { "depth": 8, "name": "Violet Roots", "tint": "orchid", "deep": "plum", "echo": 0.6 },
+    { "depth": 9, "name": "Ember Throat", "tint": "orange", "deep": "crimson", "echo": 0.65 },
+    { "depth": 10, "name": "The Last Dark", "tint": "sky", "deep": "ink", "echo": 0.9 }
+  ]
+}

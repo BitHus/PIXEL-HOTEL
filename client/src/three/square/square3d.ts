@@ -32,6 +32,7 @@ import { todayBoardFront, todayBoardHit, todayBoardMid, type TodayBoardHit } fro
 import { createTodayPanel, TODAY_PANEL_ID, type TodayDoors } from './squareBoardPanel3d.ts';
 import { createErrandPanel } from './errandPanel3d.ts';
 import { hitsPlazaSeat, seatTap } from './fountainSeats3d.ts';
+import { createWish3d } from './wish3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
@@ -203,6 +204,9 @@ export function setupSquare3d(h: Square3dHooks) {
     toast('The portcullis is down. The great hall opens as your tavern grows.');
   }
 
+  // JOYS D5: a wish at the fountain's water (wish3d.ts).
+  const wish = createWish3d({ me, toast, walkThen, parent: () => view.group.parent ?? view.group });
+
   const place: Place3d = {
     claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
@@ -256,6 +260,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       if (h.seats.tap(ray, ground)) return true;
       // SQ1: a tap on the fountain sits you on its rim (the side you tapped), a tap on a plaza bench on the bench (shared seat rule, guard).
+      if (wish.tap(ray)) return true;
       const seat = seatTap(ray, scene);
       if (seat) {
         void api.sit(seat.uid, seat.tap).then((r) => {
@@ -287,6 +292,7 @@ export function setupSquare3d(h: Square3dHooks) {
       if (!scene) return;
       stalls?.update(dt, t);
       life?.update(dt, t);
+      wish.update(dt);
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
@@ -329,6 +335,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
     },
     leave() {
+      wish.stop();
       stalls?.dispose();
       stalls = null;
       life?.dispose();

@@ -9,7 +9,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor } from '../core/itemColor.ts';
-import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
+import { FLY_IN_S, flyCurve, followK, HOP_S, hopLift, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
@@ -30,6 +30,8 @@ interface View {
   z: number;
   /** Flying into the avatar after pickup: 0..1, or -1 while on the ground. */
   fly: number;
+  /** The hop on its own spot before it comes to you: 0..1 of HOP_S, 1 = done (JOYS D5). */
+  hop: number;
 }
 
 export interface RoomDrops3dHooks {
@@ -126,11 +128,17 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
           const glow = glowRing(d.rank);
           if (glow) root.add(glow);
           root.scale.setScalar(SCALE);
-          v = { root, glow, rank: d.rank, color: itemColor(d.item), x: d.x / U, z: d.y / U, fly: -1 };
+          v = { root, glow, rank: d.rank, color: itemColor(d.item), x: d.x / U, z: d.y / U, fly: -1, hop: 0 };
           views.set(d.id, v);
           group.add(root);
         }
         if (v.fly >= 0) continue;
+        if (d.state === 'magnet' && v.hop < 1) {
+          // First a little jump where it lies, then it comes.
+          v.hop += dt / HOP_S;
+          v.root.position.set(v.x, popHeight(d) / U + hopLift(v.hop), v.z);
+          continue;
+        }
         v.x += (d.x / U - v.x) * k;
         v.z += (d.y / U - v.z) * k;
         const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
@@ -148,6 +156,12 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         }
         if (here.has(id) && v.fly < 0) continue;
         if (v.fly < 0) v.fly = 0;
+        if (v.hop < 1) {
+          // Picked up without a magnet pull: it still hops first.
+          v.hop += dt / HOP_S;
+          v.root.position.set(v.x, hopLift(v.hop), v.z);
+          continue;
+        }
         v.fly += dt / FLY_IN_S;
         const c = flyCurve(v.fly);
         v.root.position.set(v.x + (me.x - v.x) * c.p, 0.9 * c.p + c.lift, v.z + (me.z - v.z) * c.p);

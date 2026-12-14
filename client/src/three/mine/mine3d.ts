@@ -50,6 +50,8 @@ import { createMoneyFly } from '../fx/moneyFly3d.ts';
 import { stepToward } from './mineReach.ts';
 import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
+import { MineFinds3d } from './mineFinds3d.ts';
+import { createMineDepth3d } from './mineDepth3d.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 
@@ -118,6 +120,12 @@ export function setupMine3d(h: Mine3dHooks) {
   // MINE 10 Dec: the cave dressing (stalagmites, mushrooms, timber, lantern posts, the camp) and the effects layers (chips, dust, sparks).
   const dress = new CaveDress3d(scene);
   const fx = new MineFx3d(scene);
+  // D4 M2 + L1: the find markers and gas clouds, and each depth's own colours and name sign.
+  const finds = new MineFinds3d(scene);
+  const depthLook = createMineDepth3d(scene, hemi);
+  /** D4: the geode hint and the first timed-hit line are said once per visit. */
+  let geodeHintSaid = false;
+  let rhythmSaid = false;
   /** Cave-in tile states seen last frame (fallenSince), the rare nodes already sparkled on this depth, the last sighting toast. */
   const hazardSeen = new Map<number, string>();
   const announced = new Set<number>();
@@ -159,7 +167,7 @@ export function setupMine3d(h: Mine3dHooks) {
         }
         press = { kind: 'dig', cell, enemy: null, at: { x: 0, y: 0 }, aimAt: { x: 0, y: 0 }, via: null };
         actionDig = true;
-        sendDig(cell);
+        sendDig(cell, true);
         return;
       }
       input({ t: 'attack', hold: true });
@@ -273,11 +281,12 @@ export function setupMine3d(h: Mine3dHooks) {
     void api.dungeonInput(i).then((u) => u && handle(u));
   }
 
-  function sendDig(cell: number): void {
+  /** tap (D4 M1) = a fresh press: only it can be a timed tap (a held repeat never is). */
+  function sendDig(cell: number, tap = false): void {
     if (!run) return;
     lastDigSent = run.timeMs + run.carryMs;
     digWant = { cell, at: run.timeMs };
-    input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols) });
+    input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols), ...(tap ? { tap: true } : {}) });
   }
 
   function newFloor(r: DungeonRun, deeper = false): void {
@@ -285,6 +294,8 @@ export function setupMine3d(h: Mine3dHooks) {
     map.setFloor(r);
     dress.setFloor(r);
     fx.clear();
+    finds.clear();
+    depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U });
     hazardSeen.clear();
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
@@ -421,9 +432,11 @@ export function setupMine3d(h: Mine3dHooks) {
         void waitImpact(hitMs).then(() => {
           if (!active) return;
           map.punch(e.cell);
-          if (cave && h.block) h.block('hit', kind, progress);
+          // D4 M1: a timed tap rings higher and throws a spark (it counted double).
+          if (cave && h.block) h.block('hit', kind, e.timed ? Math.min(1, progress + 0.45) : progress);
           else h.sfx?.('punch');
           spawnChips(e.cell, kind, 5);
+          if (e.timed) rhythmSpark(e.cell);
           nudgeToCell(e.cell, 'dig'); // AF10: a whisper toward the rock, a faint tick
           haptic('hit');
         });
@@ -442,10 +455,38 @@ export function setupMine3d(h: Mine3dHooks) {
           breakBurst(e.cell, e.kind);
           if (cave && h.block) h.block('break', e.kind, 1);
           else h.sfx?.('break');
+          if (e.timed) rhythmSpark(e.cell);
+          if (e.find) findOpened(e.cell, e.find, e.kind);
           // AF10: a break nudges toward the block (ore a little more; was a random shake for ore only) and buzzes.
           nudgeToCell(e.cell, e.kind !== 'stone' && e.kind !== 'dirt' && e.kind !== 'clay' ? 'kill' : 'break');
           haptic('break');
         });
+      } else if (e.t === 'geode_tap' || e.t === 'geode_dull') {
+        // D4 M2: the geode wants timed taps; a plain swing only clinks.
+        me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        faceCell(e.cell);
+        if (e.t === 'geode_tap') {
+          finds.geodeTap();
+          rhythmSpark(e.cell);
+          if (h.block) h.block('hit', 'crystal', Math.min(1, 0.4 + e.taps / e.need));
+          toast(`Geode: ${e.taps} of ${e.need}`);
+        } else {
+          if (h.block) h.block('hit', 'stone', 0);
+          if (!geodeHintSaid) {
+            geodeHintSaid = true;
+            toast('A geode! Only a timed tap cracks it: tap just as the pick comes back up.');
+          }
+        }
+      } else if (e.t === 'gas_hiss') {
+        finds.gas(e.cell, r.map.cols);
+        shake = Math.max(shake, 0.08);
+        haptic('hurt');
+        toast('Gas! Step away!');
+      } else if (e.t === 'gas_burst') {
+        if (e.damage > 0) {
+          flashScreen(h.ui, 160, 'hurt');
+          shake = Math.max(shake, 0.2);
+        }
       } else if (e.t === 'ladder_found') {
         map.revealLadder();
         shake = Math.max(shake, 0.1);
@@ -557,6 +598,34 @@ export function setupMine3d(h: Mine3dHooks) {
   }
 
   /** MINE 10 Dec: a node breaks: chunks and dust; ore also throws sparks in its rank colour (rare ore more). */
+  /** D4 M1: the spark of a timed tap (butter sparks off the node's top); the first one of a visit says what it was. */
+  function rhythmSpark(cell: number): void {
+    if (!run) return;
+    fx.sparkle((cell % run.map.cols) + 0.5, map.nodeTop(cell), Math.floor(cell / run.map.cols) + 0.5, hex('butter'), 10, 0.6);
+    haptic('hit');
+    if (!rhythmSaid) {
+      rhythmSaid = true;
+      toast('On the beat: that tap hit twice!');
+    }
+  }
+
+  /** D4 M2: what a broken node hid (the loot itself comes as the usual drop). */
+  function findOpened(cell: number, find: string, kind: MineBlockId): void {
+    if (!run) return;
+    const x = (cell % run.map.cols) + 0.5;
+    const z = Math.floor(cell / run.map.cols) + 0.5;
+    if (find === 'geode') {
+      fx.sparkle(x, 0.6, z, hex('orchid'), 22, 1.2);
+      toast(`The geode cracks open: ${getMineBlock(kind).drop ? getMineBlock(kind).name : 'treasure'}!`);
+    } else if (find === 'fossil') {
+      fx.sparkle(x, 0.4, z, hex('cream'), 8, 0.6);
+      toast('A fossil! Old bone, out of the rock.');
+    } else if (find === 'crate') {
+      fx.sparkle(x, 0.4, z, hex('gold'), 14, 0.9);
+      toast('A buried crate, packed with ore!');
+    }
+  }
+
   function breakBurst(cell: number, kind: MineBlockId): void {
     if (!run) return;
     const cx = (cell % run.map.cols) + 0.5;
@@ -596,11 +665,11 @@ export function setupMine3d(h: Mine3dHooks) {
       const now = performance.now();
       if (now - sightingToastAt > SIGHTING_TOAST_MS) {
         sightingToastAt = now;
-        toast(sightingLine(kind));
+        toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints! Crack it with timed taps.' : sightingLine(kind));
         haptic('hit');
       }
     }
-    for (const hz of d.hazards) if (hz.state === 'cracking' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE);
+    for (const hz of d.hazards) if (hz.kind !== 'gas' && hz.state === 'cracking' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE);
     for (const cell of fallenSince(r, hazardSeen)) {
       if (!fog.seen.has(cell)) continue;
       const x = (cell % cols) + 0.5;
@@ -707,7 +776,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
       const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
-        ? 'Free. Break rocks for ore. The ladder down hides under one of them: look for the glint, and follow the arrow if you are lost. Mind the cracking floor, and tap Climb out any time to leave with everything.'
+        ? 'Free. Break rocks for ore. Tap again just as the pick comes back up: a timed tap hits twice. The ladder down hides under one of the rocks: look for the glint, and follow the arrow if you are lost. Mind the cracking floor and hissing gas, and tap Climb out any time to leave with everything.'
         : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
       // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
       const deepest = p.mineDeepest ?? 1;
@@ -746,7 +815,7 @@ export function setupMine3d(h: Mine3dHooks) {
       }
       if (cell !== null) {
         press = { kind: 'dig', cell, enemy: null, at, aimAt: at, via: null };
-        sendDig(cell); // a press hits at once
+        sendDig(cell, true); // a press hits at once (a fresh tap: D4 M1 may time it)
         return true;
       }
       digWant = null;
@@ -883,6 +952,9 @@ export function setupMine3d(h: Mine3dHooks) {
       dress.refresh(fog.seen);
       dress.update(t, reduced);
       caveMoments(r, dt, ax, az);
+      finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
+      finds.update(dt, t, reduced);
+      depthLook.face(rig.camera);
       fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).
       rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));

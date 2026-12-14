@@ -49,6 +49,7 @@ import { blockCenter } from './grid.ts';
 import { floorRng, makeEnemy } from './layoutCommon.ts';
 import { blockWeight, getMineBlock, nodeWeights, rareWeights, veinWeights, type MineBlockId } from './mineBlocks.ts';
 import { getMineCave } from './mineCaves.ts';
+import { placeRockFinds } from './rockFinds.ts';
 import { blockSteps, cheapestRoute, inBand, NEIGH, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 import type { DigHazard, DigState, DungeonBlock, DungeonMap, Enemy } from './run.ts';
 
@@ -346,7 +347,8 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   const lodes: number[][] = [];
   let seamCells: number[] | null = null;
   if (seam && seam.depth === depth && veins.some((v) => v.id === seam.kind) && ore < oreWanted) {
-    const want = Math.min(rngInt(rng, MINE_SEAM_NODES_MIN, MINE_SEAM_NODES_MAX), oreWanted - ore);
+    // D4: never shorter than MINE_SEAM_NODES_MIN (a small floor's ore budget may run a node or two over for the seam).
+    const want = Math.min(rngInt(rng, MINE_SEAM_NODES_MIN, MINE_SEAM_NODES_MAX), Math.max(MINE_SEAM_NODES_MIN, oreWanted - ore));
     // A start in a cramped corner grows a short vein: take it back and try the next free cell (up to MINE_SEAM_TRIES starts).
     let vein = growVein(seam.kind, want);
     for (let tries = 1; tries < MINE_SEAM_TRIES && (vein === null || vein.length < want); tries++) {
@@ -477,7 +479,9 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   if (depth % CAVE_GUARDIAN_EVERY === 0) {
     const c = ladder % g.cols;
     const r0 = Math.floor(ladder / g.cols);
-    const sides = NEIGH.map(([dc, dr]) => (r0 + dr) * g.cols + c + dc).filter((j) => inBand(g, j % g.cols, Math.floor(j / g.cols)) && layer.free(j) && !taken.has(j));
+    const open4 = NEIGH.map(([dc, dr]) => (r0 + dr) * g.cols + c + dc).filter((j) => inBand(g, j % g.cols, Math.floor(j / g.cols)) && layer.free(j) && !taken.has(j));
+    // D4: never in the entry cave (a ladder at the entry cave's edge put it there once the ore share fell): then no guardian here.
+    const sides = open4.filter((j) => !inSpawnCave[j]);
     if (sides.length > 0) {
       const cell = rngPick(rng, sides);
       const base = makeEnemy(enemies.length + 1, CAVE_GUARDIAN_KIND, depth, 0, 0);
@@ -487,6 +491,12 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
       guardian = { id: base.id, phase: 1 };
     }
   }
+
+  // (g) D4 M2 finds in the rock (rockFinds.ts, own rng: every node, the ladder and the mobs above stay as they were; a crate only turns
+  // the ore nodes it packs into stone).
+  const found = placeRockFinds(seed, depth, { kinds, cols: g.cols, rare, ladder, veins: [...lodes.flat(), ...(seamCells ?? [])], spawn });
+  for (let i = 0; i < kinds.length; i++) kinds[i] = found.kinds[i]!;
+  const finds = Object.keys(found.finds).length > 0 ? found.finds : null;
 
   const blocks: DungeonBlock[] = kinds.map((k) => (k === '' ? 'floor' : 'wall'));
   const pockets = caves.map((cv) => cv.rect);
@@ -512,7 +522,7 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
     enemies,
     chests: [],
     rocks: [],
-    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}), ...(seamCells ? { seam: seamCells } : {}) },
+    dig: { depth, kinds, hits: {}, hazards, rare, rev: 0, cave: true, ladder, broken: 0, mobs: enemies.length, lodes, ...(guardian ? { guardian } : {}), ...(seamCells ? { seam: seamCells } : {}), ...(finds ? { finds } : {}) },
     route,
     pockets,
     caves,

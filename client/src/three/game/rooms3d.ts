@@ -15,6 +15,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { maybeStartRats } from '../tavern/ratsRun3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
+import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
@@ -122,6 +123,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   // L2e TOWN PARK: the park's south gate walks back onto the square (null while the park or the square is off).
   const toTown = places.leavePark();
   const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}) });
+  addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
   return { places, paint, roomPanel, lake };

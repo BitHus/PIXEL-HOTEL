@@ -9,7 +9,7 @@ import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
 import { townLook3d } from '../square/townDress3d.ts';
-import { DUCKS, duckAt, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, type ParkLeg, type ParkLegKind } from './parkLife.ts';
+import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
 import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
 
 /** The pond's surface height (units; lakeScene WATER_Y, kept here so this file does not pull the scene in). */
@@ -39,7 +39,17 @@ export interface ParkLife3d {
   remote(held: ReadonlySet<number>): void;
   update(dt: number, t: number, reduced: boolean): void;
   dispose(): void;
+  /** JOYS D5: the duck under a ray (its spot, units = cells), or null. */
+  pickDuck(ray: THREE.Raycaster): Cell2 | null;
+  /** JOYS D5: a handful thrown from `me()`: crumbs fly, the ducks swim up and follow `me()` along the bank for DUCK_FEED_S. */
+  feed(me: () => Cell2): void;
+  /** Where the ducks are now (e2e, debug). */
+  ducks(): readonly Cell2[];
 }
+
+/** The park on screen, if any (duckFeed3d.ts reaches its ducks through this). */
+let current: ParkLife3d | null = null;
+export const activeParkLife = (): ParkLife3d | null => current;
 
 interface Folk {
   c: Character;
@@ -122,10 +132,62 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
   const up = new THREE.Vector3(0, 1, 0);
   const sc = new THREE.Vector3();
   const at = new THREE.Vector3();
+  // JOYS D5: each duck swims its loop, or (fed) paddles to you and follows, or paddles back to its loop.
+  const swim = DUCKS.map((d) => ({ ...duckAt(d, 0), home: true }));
+  let feeding: { me: () => Cell2; left: number; spot: Cell2 | null; look: number } | null = null;
+  let backS = 0;
+  const steer = (t: number, dt: number): void => {
+    if (feeding) {
+      feeding.left -= dt;
+      feeding.look -= dt;
+      if (feeding.look <= 0) {
+        feeding.spot = duckShore(feeding.me()) ?? feeding.spot;
+        feeding.look = 0.3;
+      }
+      if (feeding.left <= 0) feeding = null;
+    }
+    backS = feeding ? 0 : backS + dt;
+    DUCKS.forEach((d, i) => {
+      const s = swim[i]!;
+      const loop = duckAt(d, t);
+      if (!feeding && s.home) return void Object.assign(s, loop);
+      const to = feeding?.spot ? duckPlace(feeding.spot, i) : loop;
+      const far = Math.hypot(to.x - s.x, to.z - s.z);
+      // A duck that cannot find its way back round the bank glides straight home after a while.
+      const next = !feeding && backS > 12 ? { x: s.x + (to.x - s.x) * Math.min(1, dt * 1.5), z: s.z + (to.z - s.z) * Math.min(1, dt * 1.5) } : duckPaddle(s, to, DUCK_SWIM_SPEED * (i % 3 === 0 ? 1 : 0.85) * dt);
+      const moved = Math.hypot(next.x - s.x, next.z - s.z);
+      if (moved > 1e-4) s.yaw = Math.atan2(next.x - s.x, next.z - s.z);
+      else if (feeding) s.yaw = Math.atan2(feeding.me().x - s.x, feeding.me().z - s.z);
+      s.x = next.x;
+      s.z = next.z;
+      s.home = !feeding && far < 0.12;
+    });
+  };
+  // The thrown grain: a few crumbs on an arc from your hand to the water, then they float a moment and are gone.
+  const crumbGeo = new THREE.SphereGeometry(0.04, 5, 4);
+  const crumbMat = new THREE.MeshStandardMaterial({ color: hex('gold'), roughness: 0.9 });
+  owned.push(crumbGeo, crumbMat);
+  const crumbs = Array.from({ length: 7 }, () => {
+    const m = new THREE.Mesh(crumbGeo, crumbMat);
+    m.visible = false;
+    group.add(m);
+    return { m, age: 9, from: new THREE.Vector3(), to: new THREE.Vector3() };
+  });
+  const moveCrumbs = (dt: number): void => {
+    for (const c of crumbs) {
+      if (!c.m.visible) continue;
+      c.age += dt;
+      const k = Math.min(1, Math.max(0, c.age / 0.55));
+      c.m.position.lerpVectors(c.from, c.to, k);
+      c.m.position.y += Math.sin(k * Math.PI) * 0.8;
+      if (c.age > 3) c.m.visible = false;
+    }
+  };
+
   const placeDucks = (t: number): void => {
     for (const [mesh, list] of [[adultMesh, adults], [chickMesh, chicks]] as const) {
       list.forEach(({ d, i }, k) => {
-        const p = duckAt(d, t);
+        const p = swim[i]!;
         at.set(p.x, DUCK_Y + Math.sin(t * 2.1 + i * 1.7) * 0.012, p.z);
         q.setFromAxisAngle(up, p.yaw + Math.sin(t * 1.3 + i) * 0.08);
         sc.setScalar(d.size);
@@ -135,6 +197,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
     }
   };
   placeDucks(0);
+  const duckPt = new THREE.Vector3();
 
   // ---------- Townsfolk ----------
   const route = (from: Point, to: Point): Point[] => findPath(grid, from, to) ?? [from, to];
@@ -235,7 +298,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
   };
 
   let tAt = 0;
-  return {
+  const life: ParkLife3d = {
     group,
     seats: plan.seats,
     pickBench(ray) {
@@ -270,8 +333,37 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
         } else if (o === REMOTE) owner[i] = NOBODY;
       }
     },
+    ducks: () => swim.map((s) => ({ x: s.x, z: s.z })),
+    pickDuck(ray) {
+      let best: { x: number; z: number } | null = null;
+      let bd = 0.45 ** 2;
+      for (const s of swim) {
+        const d = ray.ray.distanceSqToPoint(duckPt.set(s.x, DUCK_Y + 0.12, s.z));
+        if (d < bd) {
+          bd = d;
+          best = { x: s.x, z: s.z };
+        }
+      }
+      return best;
+    },
+    feed(me) {
+      const from = me();
+      const spot = duckShore(from);
+      if (!spot) return;
+      feeding = { me, left: DUCK_FEED_S, spot, look: 0.3 };
+      for (const s of swim) s.home = false;
+      crumbs.forEach((c, i) => {
+        c.from.set(from.x, 1.0, from.z);
+        c.to.set(spot.x + Math.sin(i * 2.4) * 0.35, DUCK_Y + 0.02, spot.z + Math.cos(i * 2.4) * 0.35);
+        c.age = -i * 0.03;
+        c.m.position.copy(c.from);
+        c.m.visible = true;
+      });
+    },
     update(dt, t, reduced) {
       if (!reduced) tAt = t;
+      steer(tAt, Math.min(dt, 0.1));
+      moveCrumbs(Math.min(dt, 0.1));
       placeDucks(tAt);
       const ms = dt * 1000;
       for (const f of folk) {
@@ -288,6 +380,9 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
       for (const f of folk) f.c.dispose();
       for (const o of owned) o.dispose();
       group.removeFromParent();
+      if (current === life) current = null;
     },
   };
+  current = life;
+  return life;
 }

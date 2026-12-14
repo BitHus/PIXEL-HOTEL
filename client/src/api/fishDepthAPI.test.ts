@@ -1,0 +1,109 @@
+// F1 + F2 (owner 14 Dec): hot spots, depth and the catch streak through the GameAPI (lakesideApi castAt / fishStart / fishStep).
+import { describe, expect, it } from 'vitest';
+import {
+  FISH_PERFECT_MS,
+  FISH_STREAK_N,
+  FISH_STREAK_WAIT_MULT,
+  FISH_TICK_MS,
+  FISH_WAIT_MAX_MS,
+  FISH_WAIT_MIN_MS,
+  FISH_SPOT_WAIT_MULT,
+  createNewPlayer,
+  saveKey,
+  seededRng,
+  toSaveText,
+  waterDepthAt,
+  type FishInput,
+  type FishUpdate,
+  type GameState,
+} from '@pixel-hotel/shared';
+import { LocalGameAPI } from './localGameAPI.ts';
+import { memoryStorage } from './saveStorage.ts';
+
+let t = Date.UTC(2026, 11, 14, 12, 0, 0);
+const clock = (): number => t;
+
+async function lake(seed = 4): Promise<LocalGameAPI> {
+  const state: GameState = { ...createNewPlayer(undefined, 0), playerCreated: true };
+  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(state, 0) }), clock, seededRng(seed)).api;
+  await api.enterRoom((await api.getPlayer()).lakesideRoomId);
+  return api;
+}
+
+/** Plays the line to the end: taps at the dip, holds the box under the fish (a bot). `missAll` = never taps (the bite is missed). */
+async function play(api: LocalGameAPI, missAll = false): Promise<FishUpdate> {
+  let held = false;
+  for (let k = 0; k < 3000; k++) {
+    const cur = (await api.fishStep([], 0))!.session;
+    const inputs: FishInput[] = [];
+    if (cur.phase === 'bite' && !missAll) inputs.push({ t: 'tap' });
+    if (cur.phase === 'reel') {
+      const want = cur.boxPos + cur.boxVel * 0.15 < cur.fishPos;
+      if (want !== held) {
+        held = want;
+        inputs.push({ t: want ? 'press' : 'release' });
+      }
+    }
+    const u = (await api.fishStep(inputs, FISH_TICK_MS))!;
+    if (u.session.phase === 'done') return u;
+  }
+  throw new Error('never ended');
+}
+
+describe('F1 hot spots through the GameAPI', () => {
+  it('the lakeside view lists two spots and when they move', async () => {
+    const api = await lake();
+    const v = await api.getLakeside();
+    expect(v.fishSpots?.spots).toHaveLength(2);
+    expect(v.fishSpots!.endsInMs).toBeGreaterThan(0);
+  });
+
+  it('a cast into a hot spot is hot (shorter wait), a cast elsewhere is not; both know their depth', async () => {
+    const api = await lake();
+    const spot = (await api.getLakeside()).fishSpots!.spots[1]!;
+    const plan = await api.castAt({ x: spot.x, y: spot.y });
+    expect(plan).not.toBeNull();
+    t += 30_000;
+    const hot = (await api.fishStart())!;
+    expect(hot.hot).toBe(true);
+    expect(hot.depth).toBe(waterDepthAt(plan!.bobber));
+    expect(hot.waitMs).toBeLessThanOrEqual(Math.round(FISH_WAIT_MAX_MS * FISH_SPOT_WAIT_MULT) + 1);
+    expect(hot.perfectMs).toBe(FISH_PERFECT_MS);
+    await api.fishStop();
+    // Far from both spots.
+    const spots = (await api.getLakeside()).fishSpots!.spots;
+    const far = [{ x: 300, y: 120 }, { x: 520, y: 260 }, { x: 260, y: 230 }, { x: 540, y: 90 }].find((p) => spots.every((s) => Math.hypot(s.x - p.x, s.y - p.y) > 120))!;
+    expect(await api.castAt(far)).not.toBeNull();
+    t += 30_000;
+    const plain = (await api.fishStart())!;
+    expect(plain.hot).toBe(false);
+    expect(plain.waitMs).toBeGreaterThanOrEqual(FISH_WAIT_MIN_MS);
+  });
+});
+
+describe('F2 streak through the GameAPI', () => {
+  it('three catches in a row make the next wait short; a missed bite starts again', async () => {
+    const api = await lake(21);
+    let streak = 0;
+    let quickSeen = false;
+    for (let k = 0; k < 12 && !quickSeen; k++) {
+      const s = (await api.fishStart())!;
+      if (streak >= FISH_STREAK_N) {
+        expect(s.quick).toBe(true);
+        expect(s.waitMs).toBeLessThanOrEqual(Math.round(FISH_WAIT_MAX_MS * FISH_STREAK_WAIT_MULT) + 1);
+        quickSeen = true;
+      } else expect(s.quick).toBeUndefined();
+      const u = await play(api);
+      expect(u.streak).toBeDefined();
+      streak = u.streak!;
+      if (u.session.outcome === 'caught') expect(streak).toBe(quickSeen ? 0 : Math.min(streak, FISH_STREAK_N));
+      t += 2000;
+    }
+    expect(quickSeen).toBe(true);
+    // A missed bite: the streak starts again.
+    await api.fishStart();
+    const miss = await play(api, true);
+    expect(miss.session.outcome).toBe('missed');
+    expect(miss.streak).toBe(0);
+  });
+});

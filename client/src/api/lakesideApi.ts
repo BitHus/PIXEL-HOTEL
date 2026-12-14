@@ -14,6 +14,12 @@ import {
   baitOk,
   baitPool,
   FISH_FAMILIES,
+  FISH_DEPTH_ENABLED,
+  castPool,
+  castWaterAt,
+  fishSpotsAt,
+  lakeCastSession,
+  nextStreak,
   type MaterialId,
   type FishBait,
   fishRecastReady,
@@ -75,8 +81,10 @@ export const lakesideApi = {
     const path = findPath(h.grid, avatar, spot);
     if (!path) return null;
     h.fish = null;
+    const bobber = bobberPoint(spot, target);
+    h.fishCastAt = bobber; // F1: the depth and the hot spot of this cast
     h.walkState = { avatar: { ...avatar, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null };
-    return { path, spot, bobber: bobberPoint(spot, target) };
+    return { path, spot, bobber };
   },
 
   async fishStart(h: LocalGameAPI, bait?: FishBait): Promise<FishSession | null> {
@@ -89,14 +97,21 @@ export const lakesideApi = {
       const s = realmWaterApi.sessionHere(h, bait);
       if (!s) return null;
       h.fish = s;
-    } else if (bait) {
-      // GP3-9: the lake only (realm water: hook not wired). The dish is used up when the line goes in.
-      if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
-      const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
-      if (!paid) return null;
-      h.commit(paid);
-      h.fish = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), baitPool(bait.family));
-    } else h.fish = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player));
+    } else {
+      if (bait) {
+        // GP3-9: the lake only (realm water: hook not wired). The dish is used up when the line goes in.
+        if (!FISH_FAMILIES.includes(bait.family) || !baitOk(bait.dish, bait.family)) return null;
+        const paid = applyChange(h.state, { reason: 'fish', materials: { [bait.dish]: -1 } as Partial<Record<MaterialId, number>>, note: `bait ${bait.dish}` }, h.now());
+        if (!paid) return null;
+        h.commit(paid);
+      }
+      const pool = bait ? baitPool(bait.family) : undefined;
+      // F1 + F2 (FISH_DEPTH_ENABLED): where the bobber lands tilts the catch within its rank (depth, hot spot), a hot spot and a full
+      // streak shorten the wait, and the perfect strike window is set (fishSpots.ts).
+      const cast = FISH_DEPTH_ENABLED && h.fishCastAt ? castWaterAt(h.fishCastAt, h.now()) : null;
+      const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool);
+      h.fish = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
+    }
     return structuredClone(h.fish);
   },
 
@@ -107,9 +122,15 @@ export const lakesideApi = {
     let caught: FishUpdate['caught'] = null;
     let gains: GainList = [];
     let pondRenown: FishUpdate['pondRenown'];
+    let streak: number | undefined;
     if (next.phase === 'done') {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
+      // F2: the lake's catch streak (realm water keeps none).
+      if (FISH_DEPTH_ENABLED && !h.inRealm && next.outcome) {
+        h.fishStreak = nextStreak(h.fishStreak, next.outcome, next.quick === true);
+        streak = h.fishStreak;
+      }
       if (next.outcome === 'caught') {
         const res = bankCatchResult(h.state, next, h.now(), h.rng, { noGems: h.inRealm, realm: h.inRealm }); // WG5: realm water pays no gems; LW2: the note marks a land catch
         if (res) {
@@ -128,11 +149,11 @@ export const lakesideApi = {
         }
       }
     }
-    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}) };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {
-    h.fish = null;
+    h.fish = null; // F2: a line taken in (walked away, Escape) keeps the streak
   },
 
   lakesideView(h: LocalGameAPI): LakesideView {
@@ -143,6 +164,10 @@ export const lakesideApi = {
       roomId: lake.roomId,
       trees: lake.trees.map((t) => ({ hits: t.hits, regrowInMs: isStump(t, now, regrow) ? regrowInMs(t, now, regrow) : null })),
       at: now,
+      ...(FISH_DEPTH_ENABLED ? (() => {
+        const f = fishSpotsAt(now);
+        return { fishSpots: { spots: f.spots, endsInMs: f.endsAt - now } };
+      })() : {}),
     };
   },
 };

@@ -41,6 +41,7 @@ export * from './config/dodge.ts';
 export * from './config/newMobs.ts';
 export * from './config/bench.ts';
 export * from './config/dailyCrypt.ts';
+export * from './config/cryptLife.ts';
 
 
 // ---------- The tavern (step 9t) ----------

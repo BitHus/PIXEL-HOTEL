@@ -1,11 +1,13 @@
 // THE CAT in 3D (parity with the 2D game/catLife.ts + render/catView.ts): once adopted at a placed pet basket (GameAPI.useItem on the
-// basket, see game/itemUse3d.ts) the cat lives in the room that holds the basket. Its brain is the shared rule (shared/src/pet.ts stepPet:
+// basket, see game/itemUse3d.ts) the cat lives in the room that holds the basket, and (JOYS D5) she also walks your TAVERN, where she hops
+// on an empty stool now and then (shared catStool.ts; a guest taking it sends her down). Its brain is the shared rule (shared/src/pet.ts stepPet:
 // wander, sit, sleep in the basket, follow the player; petWorld.ts where it may stand), fed every frame; this file only draws it
 // (cat/catModel.ts, posed by catPose.ts), turns it the way it walks, lifts it into the basket, and answers a tap (purr: hearts, a toast
 // with Rename). Rename: GameAPI.renamePet through a small box (ui/confirmBuy.ts with a name field). The cat's place is never saved.
 import * as THREE from 'three';
 import {
-  buildNavGrid, PET_NAME_MAX, petBasketPoint, petLivesHere, petTap, petWorldOf, roomBlockers, spawnPet, stepPet, type GameAPI, type PetBrain,
+  buildNavGrid, catStools, findPath, PET_NAME_MAX, petBasketPoint, petLivesHere, petPerch, petTap, petWorldOf, roomBlockers, spawnPerch, spawnPet,
+  stepCatPerch, stepPet, type CatPerch, type CatStool, type GameAPI, type PetBrain,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -13,6 +15,7 @@ import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { seatHeight } from '../tavern/guestPose.ts';
 import { fadeStep } from '../game/usableFx.ts';
 import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
 import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
@@ -27,6 +30,11 @@ const BASKET_NEAR_PX = 8;
 const BASKET_LIFT = 0.2;
 /** Turn speed (radians per second at most) so the cat swings round smoothly. */
 const TURN_RATE = 9;
+/** A hop's arc on top of the stool height (units), and the seat height of a stool without its own (units). */
+const HOP_ARC = 0.25;
+const STOOL_SEAT_Y = 0.5;
+/** The own avatar this close to a seat point (world px) while seated has that stool. */
+const OWN_SEAT_PX = 20;
 /** Seconds between purr hearts. */
 const HEART_EVERY_S = 0.55;
 
@@ -38,6 +46,10 @@ export interface Cat3dHooks {
   ui: HTMLElement;
   toast: Toast;
   sfx(name: Sfx3d): void;
+  /** The tavern's guests' seats (kept from the moment they come in): never a stool of theirs. */
+  guestSeats(): readonly { uid: number; index: number }[];
+  /** True when the tap ray is on a guest: serving them wins over the cat. */
+  guestUnder(ray: THREE.Raycaster): boolean;
 }
 
 export function setupCat3d(h: Cat3dHooks) {
@@ -47,7 +59,10 @@ export function setupCat3d(h: Cat3dHooks) {
   let lastPoll = -Infinity;
   let polling = false;
   let roomId = -1;
-  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number } | null = null;
+  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch } | null = null;
+  /** Your tavern's room id (she walks there too). */
+  let tavernId: number | null = null;
+  let stools: CatStool[] = [];
   let grid: ReturnType<typeof buildNavGrid> | null = null;
   let gridItems: unknown = null;
   let gridRoom: unknown = null;
@@ -90,13 +105,15 @@ export function setupCat3d(h: Cat3dHooks) {
       lastPoll = -Infinity;
     }
     const basket = petBasketPoint(view.items, view.room.id);
-    if (!basket) return drop();
-    if (!adopted && !polling && nowMs - lastPoll >= ADOPT_POLL_MS) {
+    const inShop = view.room.kind === 'shop';
+    if (!basket && !inShop) return drop();
+    if ((!adopted || (inShop && tavernId === null)) && !polling && nowMs - lastPoll >= ADOPT_POLL_MS) {
       lastPoll = nowMs;
       polling = true;
       void api
         .getPlayer()
         .then((p) => {
+          tavernId = p.shopRoomId;
           adopted = p.pet !== null && p.pet !== undefined;
           name = p.pet?.name ?? '';
         })
@@ -104,21 +121,46 @@ export function setupCat3d(h: Cat3dHooks) {
           polling = false;
         });
     }
-    if (!petLivesHere(adopted, view.items, view.room.id)) return drop();
+    const inTavern = inShop && adopted && view.room.id === tavernId;
+    if (!inTavern && !petLivesHere(adopted, view.items, view.room.id)) return drop();
     if (view.items !== gridItems || view.room !== gridRoom || !grid) {
       grid = buildNavGrid(view.room, roomBlockers(view.room, view.items));
+      stools = catStools(view.items, view.room.id);
       gridItems = view.items;
       gridRoom = view.room;
     }
     const w = petWorldOf(grid, { x: h.me.pos.x, y: h.me.pos.y }, basket);
     if (!cat) {
       const parts = buildCat();
-      const brain = spawnPet({ x: basket.x, y: basket.y }, nowMs);
-      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: 1, heartT: 0 };
+      // In the tavern without a basket she comes in beside you.
+      const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
+      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random) };
       h.scene.add(parts.root);
     }
     const before = { x: cat.brain.x, y: cat.brain.y };
-    cat.brain = stepPet(cat.brain, Math.min(dt * 1000, MAX_DT_MS), nowMs, Math.random, w);
+    const dtMs = Math.min(dt * 1000, MAX_DT_MS);
+    let lift = 0;
+    let onPerch = false;
+    if (inTavern) {
+      const seats = h.guestSeats();
+      const mine = h.me.c.seated ? h.me.c.root.position : null;
+      const was = cat.perch.phase;
+      const step = stepCatPerch(cat.perch, cat.brain, {
+        nowMs,
+        dtMs,
+        rng: Math.random,
+        stools,
+        taken: (s) => seats.some((g) => g.uid === s.uid && g.index === s.index) || (mine !== null && Math.hypot(mine.x * U - s.x, mine.z * U - s.y) < OWN_SEAT_PX),
+        approach: (from, s) => findPath(grid!, from, s),
+      });
+      cat.perch = step.perch;
+      onPerch = step.perch.phase !== 'floor';
+      if (onPerch || was !== 'floor') {
+        cat.brain = { ...cat.brain, x: step.x, y: step.y, mode: step.moving ? 'walk' : 'sit', untilMs: nowMs + 2000 };
+        if (step.perch.phase !== 'floor') lift = step.lift * (seatHeight(step.perch.stool.typeId) ?? STOOL_SEAT_Y) + step.arc * HOP_ARC;
+      }
+    }
+    if (!onPerch) cat.brain = stepPet(cat.brain, dtMs, nowMs, Math.random, w);
     const dx = cat.brain.x - before.x;
     const dy = cat.brain.y - before.y;
     const moving = Math.hypot(dx, dy) > 0.01;
@@ -130,10 +172,10 @@ export function setupCat3d(h: Cat3dHooks) {
       sleep: fadeStep(cat.blend.sleep, target.sleep, dt, CAT_BLEND_S * 2),
     };
     // Into the basket: lifted onto the cushion and drawn to the basket's middle.
-    const near = Math.hypot(cat.brain.x - basket.x, cat.brain.y - basket.y) < BASKET_NEAR_PX;
+    const near = basket !== null && !onPerch && Math.hypot(cat.brain.x - basket.x, cat.brain.y - basket.y) < BASKET_NEAR_PX;
     cat.inBasket = fadeStep(cat.inBasket, near ? 1 : 0, dt, 0.3);
-    const bUid = view.items.find((i) => i.typeId === 'pet_basket' && i.roomId === view.room.id && i.x === basket.x)?.uid;
-    const centre = (bUid !== undefined ? view.centreOf(bUid) : null) ?? basket;
+    const bUid = basket ? view.items.find((i) => i.typeId === 'pet_basket' && i.roomId === view.room.id && i.x === basket.x)?.uid : undefined;
+    const centre = (bUid !== undefined ? view.centreOf(bUid) : null) ?? basket ?? cat.brain;
     const px = cat.brain.x + (centre.x - cat.brain.x) * cat.inBasket;
     const py = cat.brain.y + (centre.y - cat.brain.y) * cat.inBasket;
     const purring = nowMs < cat.brain.purrUntilMs;
@@ -145,15 +187,16 @@ export function setupCat3d(h: Cat3dHooks) {
       }
     } else cat.heartT = 0;
     applyCatPose(cat.parts, cat.blend, t, purring);
-    cat.parts.root.position.set(px / U, BASKET_LIFT * cat.inBasket, py / U);
+    cat.parts.root.position.set(px / U, BASKET_LIFT * cat.inBasket + lift, py / U);
     cat.parts.root.rotation.y = cat.yaw;
   }
 
   /** A tap ray: true when it hit the cat (it wakes, sits and purrs). */
   function tap(ray: THREE.Raycaster): boolean {
-    if (!cat || ray.intersectObject(cat.parts.hit, false).length === 0) return false;
+    if (!cat || ray.intersectObject(cat.parts.hit, false).length === 0 || h.guestUnder(ray)) return false;
     // The brain runs on the frame clock (update's t * 1000), so the tap uses the same clock.
     cat.brain = petTap(cat.brain, clockMs(), Math.random);
+    cat.perch = petPerch(cat.perch, clockMs());
     h.sfx('order');
     h.toast(`${name || 'The cat'} purrs.`, { label: 'Rename', run: () => void rename() });
     return true;
@@ -197,6 +240,10 @@ export function setupCat3d(h: Cat3dHooks) {
     tap,
     rename,
     setPet,
+    /** e2e / debug: what she is doing with the stools ('floor' when not) and where she stands (world px). */
+    get spot(): { phase: CatPerch['phase']; x: number; y: number } | null {
+      return cat ? { phase: cat.perch.phase, x: cat.brain.x, y: cat.brain.y } : null;
+    },
     /** True while the cat is shown in this room. */
     get shown(): boolean {
       return cat !== null;

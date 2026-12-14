@@ -87,3 +87,54 @@ export function duckWater(x: number, z: number, margin = 0.3): boolean {
   }
   return true;
 }
+
+/** JOYS D5 FEEDING: how long the ducks stay with you (s), how fast they paddle up (cells/s), and how far off a duck you can throw from. */
+export const DUCK_FEED_S = 24;
+export const DUCK_SWIM_SPEED = 1.3;
+export const DUCK_THROW_REACH = 5;
+
+export interface Cell2 {
+  x: number;
+  z: number;
+}
+
+/** The open water nearest to `p` (cells; `p` itself when it is water), sampled on a quarter-cell grid; null when none within `reach`. */
+export function duckShore(p: Cell2, reach = 16): Cell2 | null {
+  let best: Cell2 | null = null;
+  let bd = reach;
+  for (let z = p.z - reach; z <= p.z + reach; z += 0.25) {
+    for (let x = p.x - reach; x <= p.x + reach; x += 0.25) {
+      const d = Math.hypot(x - p.x, z - p.z);
+      if (d < bd && duckWater(x, z)) {
+        best = { x, z };
+        bd = d;
+      }
+    }
+  }
+  return best;
+}
+
+/** One paddle from `from` toward `to`, at most `step` cells: never onto land (it slides along the bank; a duck may dip under the pier). */
+export function duckPaddle(from: Cell2, to: Cell2, step: number): Cell2 {
+  const dx = to.x - from.x;
+  const dz = to.z - from.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-6) return { x: from.x, z: from.z };
+  const k = Math.min(1, step / d);
+  const wet = (p: Cell2): boolean => isWaterCell(Math.floor(p.x), Math.floor(p.z));
+  const straight = { x: from.x + dx * k, z: from.z + dz * k };
+  if (wet(straight)) return straight;
+  const alongX = { x: from.x + Math.sign(dx) * Math.min(step, Math.abs(dx)), z: from.z };
+  const alongZ = { x: from.x, z: from.z + Math.sign(dz) * Math.min(step, Math.abs(dz)) };
+  const [a, b] = Math.abs(dx) >= Math.abs(dz) ? [alongX, alongZ] : [alongZ, alongX];
+  if (wet(a) && (a.x !== from.x || a.z !== from.z)) return a;
+  if (wet(b)) return b;
+  return { x: from.x, z: from.z };
+}
+
+/** Where duck `i` waits round the feeding spot, so the four do not sit in one point. */
+export function duckPlace(spot: Cell2, i: number): Cell2 {
+  const at = [[0, 0], [-0.55, 0.15], [0.55, 0.2], [0.1, -0.5]][i % 4]!;
+  const p = { x: spot.x + at[0]!, z: spot.z + at[1]! };
+  return duckWater(p.x, p.z, 0.15) ? p : spot;
+}

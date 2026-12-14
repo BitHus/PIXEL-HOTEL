@@ -328,7 +328,8 @@ async function start(): Promise<void> {
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
-  const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n) });
+  const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
+    guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
   const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });

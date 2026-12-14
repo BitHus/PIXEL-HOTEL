@@ -446,6 +446,8 @@ export type LedgerReason =
   | 'wild_find'
   // RT2 TODAY'S CRYPT (dungeon/dailyRun.ts claimDailyShards): the crypt shards of a day's first clear.
   | 'daily_crypt'
+  // JOYS D5 (ducks.ts): a handful of grain out of the bag for the park ducks (nothing comes back).
+  | 'feed'
   // L2c CARNIVAL (carnivalGames.ts): a ticket spent at a game booth, a win token earned, a token turned into a prize.
   | 'carnival'
   // TP1 TROPHIES (trophies.ts claimTrophy): a full set's trophy piece taken in the Book (one furniture item, no gems or gold, no xp).

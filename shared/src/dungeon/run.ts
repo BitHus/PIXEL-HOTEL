@@ -25,6 +25,7 @@ import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyNewMobs } from './newMobs.ts';
+import { applySmash } from './cryptLife.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -102,7 +103,8 @@ export interface DungeonMap {
 export interface DigHazard {
   c: number;
   r: number;
-  kind: 'cavein';
+  /** D4 M2: 'gas' = a broken gas pocket (starts cracking = hissing; hurts within GAS_RADIUS_PX when it bursts). */
+  kind: 'cavein' | 'gas';
   state: 'armed' | 'cracking' | 'fallen';
   /** ms of the tell left while cracking. */
   crackMs: number;
@@ -142,6 +144,16 @@ export interface DigState {
   seam?: number[];
   /** GP3-8: the cave guardian (every 5th depth): its enemy id and phase 1..3 (guardianStep advances it); `done` once it fell. */
   guardian?: { id: number; phase: 1 | 2 | 3; done?: boolean };
+  /** D4 M2 FINDS IN THE ROCK (rockFinds.ts): what a node hides (cell -> find); missing = none (older floors and runs). */
+  finds?: Record<number, RockFind>;
+}
+
+/** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
+ *  the ore of the nodes it took (`holds`: their kinds). */
+export interface RockFind {
+  kind: 'geode' | 'gas' | 'fossil' | 'crate';
+  taps?: number;
+  holds?: MineBlockId[];
 }
 
 export interface Enemy {
@@ -169,6 +181,11 @@ export interface Enemy {
   charge?: { leftPx: number; wall: boolean; hit: boolean };
   /** 3.2b TOMB RAM: ms it stays dazed after running into a wall (it does nothing). */
   dazedMs?: number;
+  /** D2 CRYPT LIFE (cryptLife.ts, run.life only): a bat woke up (missing = asleep until the player comes near); a skeleton's lost head
+   *  (it stumbles to it, ms = search time left, fumble = ms before it may put it back on); headDone = it already lost it once. */
+  awake?: boolean;
+  head?: { x: number; y: number; ms: number; fumble: number };
+  headDone?: boolean;
 }
 
 /** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */
@@ -236,6 +253,23 @@ export interface DodgeState {
 }
 
 export type ChestKind = 'wooden' | 'golden';
+
+/** D2 C3: a crate, urn or skull pile on a floor block (not solid). One tap breaks it. */
+export interface Breakable {
+  id: number;
+  kind: 'crate' | 'urn' | 'skulls';
+  x: number;
+  y: number;
+}
+
+/** D2 C3: this floor's breakables; stash = the one holding the carved wooden chest (its id keeps the spore roll), null = all empty. */
+export interface SmashState {
+  items: Breakable[];
+  stash: { breakableId: number; chestId: number } | null;
+}
+
+/** D2 M10: the landmark's two gifts. */
+export type LandmarkPick = 'rest' | 'ward';
 
 export interface Chest {
   id: number;
@@ -327,6 +361,9 @@ export interface RunPlayer {
   /** MG-3 dig mine: the cell index (row * cols + col) the player walks to and digs, and one accepted tap waiting to land. */
   targetDig?: number | null;
   pendingDig?: boolean;
+  /** D4 M1 pick rhythm (pickRhythm.ts): the queued swing came from a timed fresh tap; a too-early fresh tap broke the rhythm (both cleared by the next swing). */
+  pendingTimed?: boolean;
+  rhythmBroken?: boolean;
   /** The pickaxe: hits per swing (basic 1, steel 2) and whether it breaks mithril. */
   hitsPerSwing: number;
   minesMithril: boolean;
@@ -346,6 +383,10 @@ export interface RunPlayer {
   dodgeReadyAt?: number;
   /** Q10 ATTACK BUTTON: true while the button is held: the target is hit again at the weapon cooldown until release or its death. */
   attackHold?: boolean;
+  /** D2 C3: the breakable the player walks to and breaks on arrival (missing or null = none). */
+  targetSmash?: number | null;
+  /** D2 M10: the landmark's ward: the next enemy hit on this floor does nothing. */
+  ward?: boolean;
 }
 
 /** 'exit_choice' pauses the run until choose_exit; 'dead' and 'left' end it. */
@@ -397,8 +438,16 @@ export type RunEvent =
   | { t: 'swing'; rockId: number; hits: number }
   | { t: 'too_hard'; rockId: number }
   | { t: 'rock_broken'; rockId: number }
-  | { t: 'dig'; cell: number; hits: number }
-  | { t: 'dig_broken'; cell: number; kind: MineBlockId }
+  /** timed (D4 M1): the swing came from a timed tap and counted PICK_RHYTHM_MULT times (spark + higher pitch). */
+  | { t: 'dig'; cell: number; hits: number; timed?: true }
+  /** find (D4 M2): what the broken node hid (geode opened, fossil, crate, gas pocket). */
+  | { t: 'dig_broken'; cell: number; kind: MineBlockId; timed?: true; find?: RockFind['kind'] }
+  /** D4 M2: a timed tap on a geode (taps of need so far), or a plain / held swing that only clinks on it. */
+  | { t: 'geode_tap'; cell: number; taps: number; need: number }
+  | { t: 'geode_dull'; cell: number }
+  /** D4 M2: a broken gas pocket hisses (bursts at run time `at`), then bursts (damage 0 = the player had stepped away). */
+  | { t: 'gas_hiss'; cell: number; at: number }
+  | { t: 'gas_burst'; cell: number; damage: number }
   | { t: 'dig_too_hard'; cell: number }
   /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
   | { t: 'ladder_found'; cell: number }
@@ -414,6 +463,14 @@ export type RunEvent =
   /** J6 Rope up: the channel started (ends at run time endsAt), or broke (hurt, or a new walk / dig / hit). Done = the usual 'left'. */
   | { t: 'rope_start'; endsAt: number }
   | { t: 'rope_broken'; why: 'hurt' | 'moved' }
+  /** D2 CRYPT LIFE: a bat woke; a skeleton lost its head (where it fell) / put it back on; a breakable broke (stash = it held the carved
+   *  chest's loot); the landmark gift was taken (healed hp for 'rest'); the ward ate a hit. */
+  | { t: 'bat_wake'; enemyId: number }
+  | { t: 'head_off'; enemyId: number; x: number; y: number }
+  | { t: 'head_on'; enemyId: number }
+  | { t: 'smash'; id: number; kind: Breakable['kind']; x: number; y: number; stash: boolean }
+  | { t: 'landmark_pick'; pick: LandmarkPick; healed: number }
+  | { t: 'warded'; enemyId: number }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -441,6 +498,12 @@ export interface DungeonRun {
   mobs?: true;
   /** RT2 TODAY'S CRYPT (dailyRun.ts): set only on a daily run: its UTC day and twist id (every floor gets the twist; a clear pays shards once a day). */
   daily?: { day: number; twist: string };
+  /** D2 CRYPT LIFE (cryptLife.ts): set only on a crypt run started with CRYPT_LIFE_ENABLED: personality, breakables, landmark choice. */
+  life?: true;
+  /** D2 C3: this floor's breakables (life runs only). */
+  smash?: SmashState;
+  /** D2 M10: the floor whose landmark gift was taken, and which. */
+  landmarkPick?: { floor: number; pick: LandmarkPick };
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -491,8 +554,8 @@ export type DungeonInput =
   /** TWO THUMBS: manual = the dig mine's ladder waits for 'use' instead of pausing the run when walked onto. */
   | { t: 'exit_mode'; manual: boolean }
   | { t: 'click_rock'; id: number }
-  /** MG-3: dig the block at this cell (walks next to it first). */
-  | { t: 'click_dig'; c: number; r: number }
+  /** MG-3: dig the block at this cell (walks next to it first). tap (D4 M1) = a fresh press, not a held repeat (only it can be timed). */
+  | { t: 'click_dig'; c: number; r: number; tap?: boolean }
   /** The mine: walk out now with everything (always allowed). */
   | { t: 'leave' }
   /** J6: the dig mine's safe way out from anywhere: a ROPE_UP_MS channel (damage or a new walk breaks it), then it banks everything. */
@@ -501,7 +564,11 @@ export type DungeonInput =
   | { t: 'abandon' }
   | { t: 'drink_potion' }
   | { t: 'eat' }
-  | { t: 'choose_exit'; choice: ExitChoice };
+  | { t: 'choose_exit'; choice: ExitChoice }
+  /** D2 C3: walk to breakable `id` and break it (at once when in reach). */
+  | { t: 'smash'; id: number }
+  /** D2 M10: take the landmark's gift (near it, once per floor). */
+  | { t: 'landmark'; pick: LandmarkPick };
 
 /** Combat numbers from the level and the gear (section 10). */
 export function combatStats(level: number, gear: readonly GearId[], skill?: Bonuses) {
@@ -533,6 +600,8 @@ export interface NewRunOptions {
   mobs?: boolean;
   /** RT2 TODAY'S CRYPT: the daily run's day and twist (the seed is that day's dailyCryptSeed); missing = a random run. Crypt only. */
   daily?: { day: number; twist: string };
+  /** D2 CRYPT LIFE (crypt only): true = personality, breakables and the landmark choice (cryptLife.ts). */
+  life?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -552,11 +621,18 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const floor1 = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   const mobs = o.mobs ? { mobs: true as const } : {};
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
-  if (!o.dodge) return { ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs };
+  if (!o.dodge) return withLife({ ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs }, o);
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
   const d = applyDodge(floor1, o.seed, 1);
   const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
-  return { ...runFrom(o, d.plan, round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } };
+  return withLife({ ...runFrom(o, d.plan, round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } }, o);
+}
+
+/** D2 CRYPT LIFE: a run started with o.life gets the mark and floor 1's breakables (one wooden chest carved into them). */
+function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
+  if (!o.life) return run;
+  const s = applySmash({ map: run.map, enemies: run.enemies, chests: run.chests, rocks: run.rocks }, o.seed, 1);
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

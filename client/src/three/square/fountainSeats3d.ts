@@ -13,6 +13,7 @@ export const RIM_SEAT_Y = FOUNTAIN_RIM.top;
 /** The fountain's tap shape: the low basin box and the middle column box (bowls and statue): a ray past it to a stall is not taken. */
 const BASIN_TOP = 0.7;
 const MIDDLE_R = 1.4;
+const STATUE_R = 1.1;
 const FOUNTAIN_TOP = 4.2;
 /** A bench's tap box reaches over its back. */
 const BENCH_TOP = 0.95;
@@ -70,4 +71,21 @@ export function seatTap(ray: THREE.Raycaster, scene: SquareScene): { uid: number
     if (near) best = { uid: near.uid, tap, seatY: RIM_SEAT_Y, d: fh.d };
   }
   return best ? { uid: best.uid, tap: best.tap, seatY: best.seatY } : null;
+}
+
+/** JOYS D5 A WISH: the point a tap means on the fountain's WATER or its statue (world units), or null (the rim is for sitting). */
+export function wishSpot(ray: THREE.Raycaster): { x: number; y: number; z: number } | null {
+  if (rect === undefined) rect = fountainRect();
+  const f = rect;
+  if (!f) return null;
+  const x = f.c + f.w / 2;
+  const z = f.r + f.h / 2;
+  const statue = enter(ray, x - STATUE_R, BASIN_TOP, z - STATUE_R, x + STATUE_R, FOUNTAIN_TOP, z + STATUE_R);
+  if (statue) return { x: statue.p.x, y: statue.p.y, z: statue.p.z };
+  const { origin, direction } = ray.ray;
+  if (direction.y >= 0) return null;
+  const t = (FOUNTAIN_RIM.top - origin.y) / direction.y;
+  const px = origin.x + direction.x * t;
+  const pz = origin.z + direction.z * t;
+  return Math.hypot(px - x, pz - z) < FOUNTAIN_RIM.inner ? { x: px, y: FOUNTAIN_RIM.top, z: pz } : null;
 }

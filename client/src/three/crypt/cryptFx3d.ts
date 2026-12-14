@@ -113,8 +113,9 @@ export class CryptFx3d {
   }
 
   /** A kill: shards in the enemy's colours from its body (units), flung away from the blow (dx, dz). */
-  kill(kind: EnemyKind, at: { x: number; y: number; z: number }, dx: number, dz: number, reduced: boolean): void {
-    const tones = SHARD_TONES[kind] ?? [hex('silver'), hex('steel')];
+  kill(kind: EnemyKind | readonly [string, string], at: { x: number; y: number; z: number }, dx: number, dz: number, reduced: boolean): void {
+    // D2 C3: a breakable passes its own two tones instead of an enemy kind.
+    const tones = typeof kind === 'string' ? (SHARD_TONES[kind] ?? [hex('silver'), hex('steel')]) : kind;
     const big = kind === 'bone_king';
     const n = reduced ? 4 : SHARDS_PER_KILL * (big ? 2 : 1);
     const d = Math.hypot(dx, dz) || 1;

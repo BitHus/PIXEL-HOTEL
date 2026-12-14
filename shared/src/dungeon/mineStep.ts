@@ -13,6 +13,8 @@ import {
   DIG_ROWS,
   DUNGEON_BLOCK,
   DUNGEON_TICK_MS,
+  GAS_DAMAGE,
+  GAS_RADIUS_PX,
   LADDER_HINT_NODES,
   LADDER_HINT_NODES_FIRST,
   LADDER_PITY_MS,
@@ -28,6 +30,8 @@ import type { Rank, Rng } from '../types.ts';
 import { blockAt, blockCenter, isFloorBlock } from './grid.ts';
 import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
+import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
+import { findHits, geodeSwing, openFind } from './rockFinds.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -58,7 +62,7 @@ export function digHitProgress(hits: number, total: number): { frac: number; sta
 }
 
 /** A tap on a block of the dig mine: aim at it, and dig now if close enough and the pickaxe is ready (else the swing waits for the walk). */
-export function digInput(r: DungeonRun, c: number, row: number, now: number, rng: Rng, hooks: DigHooks): void {
+export function digInput(r: DungeonRun, c: number, row: number, now: number, rng: Rng, hooks: DigHooks, tap = false): void {
   const d = r.dig;
   const p = r.player;
   if (!d || c < 0 || row < 0 || c >= r.map.cols || row >= r.map.rows) return;
@@ -71,14 +75,21 @@ export function digInput(r: DungeonRun, c: number, row: number, now: number, rng
   p.targetRockId = null;
   p.pendingSwing = false;
   p.path = [];
+  // D4 M1: only a FRESH tap can be timed; a fresh tap before the queue window breaks the rhythm (mashing never pays).
+  const timed = tap && rhythmTimed(now, p.pickReadyAt);
+  if (tap && rhythmMash(now, p.pickReadyAt)) p.rhythmBroken = true;
   if (now < p.pickReadyAt) {
     // J4: a tap just before the pickaxe is ready is queued (digAfterWalk lands it on the first ready tick: an even hold beat, also
     // when the hold slides to the next block); an earlier tap is ignored (it only keeps walking there).
     p.pendingDig = digHoldReady(now, p.pickReadyAt);
+    if (p.pendingDig) p.pendingTimed = timed;
     return;
   }
-  if (dist(p, digCellCenter(cell, r.map.cols)) <= DIG_REACH_PX) swing(r, cell, now, rng, hooks);
-  else p.pendingDig = true;
+  if (dist(p, digCellCenter(cell, r.map.cols)) <= DIG_REACH_PX) swing(r, cell, now, rng, hooks, timed);
+  else {
+    p.pendingDig = true;
+    p.pendingTimed = false; // a swing that waits for a walk is never on the beat
+  }
 }
 
 /** Before the player walks: when the target block is out of reach, find the way to its nearest open neighbour. */
@@ -118,7 +129,7 @@ export function digAfterWalk(r: DungeonRun, now: number, rng: Rng, hooks: DigHoo
   if (!d || p.targetDig == null || !d.kinds[p.targetDig]) return;
   if (dist(p, digCellCenter(p.targetDig, r.map.cols)) > DIG_REACH_PX) return;
   p.path = [];
-  if (p.pendingDig && now >= p.pickReadyAt) swing(r, p.targetDig, now, rng, hooks);
+  if (p.pendingDig && now >= p.pickReadyAt) swing(r, p.targetDig, now, rng, hooks, p.pendingTimed === true);
 }
 
 /** Blaster: the stone and dirt blocks around a cell turn to floor at once (nothing drops). MINE CAVES: the ladder rock breaks too, but
@@ -139,6 +150,7 @@ function blast(r: DungeonRun, cell: number): void {
       const i = rr * cols + c;
       const k = kinds[i];
       if (k !== 'stone' && k !== 'dirt') continue;
+      if (d.finds?.[i]) continue; // D4 M2: a find (gas, fossil, crate) is opened only by a swing
       if (d.cave && i === d.ladder && guardianBlocksLadder(r)) continue; // GP3-8: shut while the guardian lives
       kinds[i] = '';
       blocks[i] = 'floor';
@@ -154,13 +166,18 @@ function blast(r: DungeonRun, cell: number): void {
   d.rev += 1;
 }
 
-function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHooks): void {
+function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHooks, timedTap = false): void {
   const d = r.dig!;
   const p = r.player;
   const kind = d.kinds[cell] as MineBlockId;
   const b = getMineBlock(kind);
   p.pickReadyAt = now + pickCooldownOf(p.skill);
   p.pendingDig = false;
+  // D4 M1: a timed fresh tap counts PICK_RHYTHM_MULT times unless a too-early tap broke the rhythm; both marks end with this swing.
+  const mult = rhythmMult(timedTap, p.rhythmBroken === true);
+  const timed = mult > 1;
+  delete p.pendingTimed;
+  delete p.rhythmBroken;
   if (d.cave && cell === d.ladder && guardianBlocksLadder(r)) {
     // GP3-8: the cave guardian keeps the ladder rock shut until it falls.
     r.events.push({ t: 'guardian_blocks', cell });
@@ -175,13 +192,20 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   // Blaster: every Nth swing also breaks the loose stone and dirt in the 3 x 3 around (no ore from those).
   d.swings = (d.swings ?? 0) + 1;
   if (blastNow(d.swings, p.skill)) blast(r, cell);
-  const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
-  const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1);
-  d.rev += 1;
-  if (total < b.hits) {
-    d.hits[cell] = total;
-    r.events.push({ t: 'dig', cell, hits: total });
-    return;
+  // D4 M2: a geode takes no hits: only timed taps count (GEODE_TAPS of them open it); anything else clinks.
+  const find = d.finds?.[cell];
+  if (find?.kind === 'geode') {
+    d.rev += 1;
+    if (!geodeSwing(r, cell, timed)) return;
+  } else {
+    const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
+    const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
+    d.rev += 1;
+    if (total < findHits(d, cell, b.hits)) {
+      d.hits[cell] = total;
+      r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
+      return;
+    }
   }
   // Broken: the block becomes floor (a new kinds array and a new map: the old ones stay as they were).
   delete d.hits[cell];
@@ -191,7 +215,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   r.map = { ...r.map, blocks };
   d.rare = d.rare.filter((i) => i !== cell);
   p.targetDig = null;
-  r.events.push({ t: 'dig_broken', cell, kind });
+  r.events.push({ t: 'dig_broken', cell, kind, ...(timed ? { timed: true as const } : {}), ...(find ? { find: find.kind } : {}) });
   if (d.cave) {
     d.broken = (d.broken ?? 0) + 1; // the ladder hint counts the nodes broken on this depth
     if (cell === d.ladder) r.events.push({ t: 'ladder_found', cell });
@@ -203,8 +227,10 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
       hooks.gainXp(xp);
     }
   }
-  if (!b.drop) return;
   const at = digCellCenter(cell, r.map.cols);
+  // D4 M2: a gas pocket, fossil or crate pays its own way (and replaces the filler drop); a geode drops its rare item below.
+  if (find && openFind(r, cell, find, now, rng, hooks, at)) return;
+  if (!b.drop) return;
   if (b.filler) {
     if (rng() < DIG_FILLER_DROP_CHANCE) hooks.addFiller({ item: b.drop.item, qty: 1 }, at);
     return;
@@ -225,7 +251,26 @@ export function digHazardTick(r: DungeonRun): void {
   if (!d || d.hazards.length === 0) return;
   const here = blockAt(p);
   for (const h of d.hazards) {
-    const on = here.c === h.c && here.r === h.r;
+    // D4 M2: a gas pocket reaches GAS_RADIUS_PX round its cell (it starts hissing when broken, never armed).
+    const on = h.kind === 'gas' ? dist(p, blockCenter(h.c, h.r)) <= GAS_RADIUS_PX : here.c === h.c && here.r === h.r;
+    if (h.kind === 'gas') {
+      if (h.state !== 'cracking') continue;
+      h.crackMs = Math.max(0, h.crackMs - DUNGEON_TICK_MS);
+      if (h.crackMs > 0) continue;
+      h.state = 'fallen';
+      d.rev += 1;
+      const damage = on ? hazardDamageOf(GAS_DAMAGE, p.skill) : 0;
+      if (damage > 0) {
+        p.hp -= damage;
+        if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
+          p.hp = 1;
+          p.lastStandUsed = true;
+        }
+        r.lastHitBy = 'gas';
+      }
+      r.events.push({ t: 'gas_burst', cell: h.r * r.map.cols + h.c, damage });
+      continue;
+    }
     if (h.state === 'armed' && on) {
       h.state = 'cracking';
       h.crackMs = caveTellMsOf(p.skill); // Sure footing

@@ -73,6 +73,7 @@ import { applyDodge } from './dodgeSpawn.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
+import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -191,6 +192,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
   if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_enemy' || input.t === 'click_rock' || input.t === 'dodge' || input.t === 'attack') ropeUpBreak(r, 'moved');
   // Q10: walking, digging or a tap on something else ends a held attack.
   if (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_rock' || input.t === 'click_enemy' || input.t === 'attack_release') p.attackHold = false;
+  // D2 C3: any other walk or fight input drops the walk to a breakable.
+  if (p.targetSmash != null && (input.t === 'click_point' || input.t === 'click_dig' || input.t === 'click_rock' || input.t === 'click_enemy' || input.t === 'attack' || input.t === 'dodge')) p.targetSmash = null;
   if (input.t === 'leave') {
     if (r.place === 'mine') leave(r);
   } else if (input.t === 'rope_up') {
@@ -208,7 +211,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     p.targetDig = null;
     p.pendingDig = false;
   } else if (input.t === 'click_dig') {
-    digInput(r, input.c, input.r, now, rng, digHooks(r, rng));
+    digInput(r, input.c, input.r, now, rng, digHooks(r, rng), input.tap === true);
   } else if (input.t === 'click_rock') {
     const rock = r.rocks.find((x) => x.id === input.id);
     if (!rock) return;
@@ -268,6 +271,10 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     r.events.push({ t: 'potion', healed });
   } else if (input.t === 'eat') {
     eat(r, now);
+  } else if (input.t === 'smash') {
+    smashInput(r, input.id, grid, smashHooks(r, rng)); // D2 C3
+  } else if (input.t === 'landmark') {
+    landmarkInput(r, input.pick); // D2 M10
   }
 }
 
@@ -279,6 +286,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
 function useInput(r: DungeonRun, rng: Rng): void {
   const u = useTarget(r);
   if (u === null) {
+    if (smashNearest(r, smashHooks(r, rng))) return; // D2 C3: a breakable in reach
     r.events.push({ t: 'no_use' });
     return;
   }
@@ -320,6 +328,21 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   // Step 9b: sometimes a glowcap spore for the farm.
   if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
   dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
+}
+
+/** D2 C3: the carved wooden chest's loot pops out of its breakable: the same rolls in the same order as opening that chest (table, the
+ *  gilded twist's extra items, the spore of its chest id, its gems), on the ground at the breakable. */
+function smashHooks(r: DungeonRun, rng: Rng): SmashHooks {
+  return {
+    stash: (chestId, at) => {
+      const table = getLootTable('wooden_chest');
+      const loot: (Loot & { rank?: Rank })[] = [...rollLoot(table, rng)];
+      for (let i = extraChestRolls(r); i > 0; i--) loot.push(...itemsOnlyRoll(table, rng));
+      if (chestHasSpore(r.seed, chestId)) loot.push({ item: 'glowcap_spore', qty: 1 });
+      dropLoot(r, loot, at);
+      dropGems(r, 'chest', 'common', at, rng);
+    },
+  };
 }
 
 /** RT2: ONE find from a table without its gold (the first item of up to 4 tries; else nothing). */
@@ -399,6 +422,7 @@ function hit(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   p.pendingHit = false;
   r.events.push({ t: 'hit', enemyId: e.id, damage });
   if (e.hp <= 0) kill(r, e, rng);
+  else headOff(r, e); // D2 M2: a skeleton at half hp loses its head
 }
 
 /** One pickaxe swing at a rock (step 9c). Mithril needs the steel pickaxe. */
@@ -691,6 +715,14 @@ function deeper(r: DungeonRun): void {
   }
   // 3.2b: the next floor's Wicklings and Tomb Rams (own rng; only a run started with the flag).
   if (r.mobs && !digPlan && r.place === 'crypt') plan = applyNewMobs(plan, r.seed, r.floor + 1);
+  // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
+  if (r.life && !digPlan && r.place === 'crypt') {
+    const s = applySmash(plan, r.seed, r.floor + 1);
+    plan = s.plan;
+    r.smash = s.smash;
+    r.player.ward = false;
+    r.player.targetSmash = null;
+  }
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
   r.floor += 1;
@@ -779,6 +811,7 @@ function tick(r: DungeonRun, rng: Rng): void {
     p.path = [];
     if (p.pendingSwing && now >= p.pickReadyAt) swing(r, rock, now, rng);
   }
+  if (r.smash) smashAfterWalk(r, smashHooks(r, rng)); // D2 C3
 
   // The dig mine: a waiting swing lands, cave-in tiles crack and fall (a broken block changes the map: the grid is rebuilt).
   if (r.dig) {
@@ -841,6 +874,7 @@ function tick(r: DungeonRun, rng: Rng): void {
 /** An enemy's hit lands: armor and skills, Last stand, the death screen's name, the 'enemy_hit' event. `raw` = the rolled damage. */
 function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): void {
   const p = r.player;
+  if (wardEats(r, enemyId)) return; // D2 M10: the landmark's ward
   const damage = damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill);
   p.hp -= damage;
   // Last stand: the first lethal hit of a run leaves 1 hp instead.
@@ -857,6 +891,8 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
   // 3.2b: the Wickling and the Tomb Ram have their own tick (newMobs.ts); they walk with the usual chase.
   if (isNewMobKind(e.kind)) return newMobTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) });
+  // D2 M2: a sleeping bat does nothing; a headless skeleton only looks for its head.
+  if (batAsleep(r, e) || headTick(r, e)) return;
   const p = r.player;
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);

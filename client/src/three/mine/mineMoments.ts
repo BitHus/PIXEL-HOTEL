@@ -59,6 +59,7 @@ export function fallenSince(run: DungeonRun, before: Map<number, string>): numbe
   const cols = run.map.cols;
   const out: number[] = [];
   for (const h of run.dig?.hazards ?? []) {
+    if (h.kind === 'gas') continue; // D4 M2: a gas pocket bursts as a cloud (mineFinds3d), never a rockfall
     const cell = h.r * cols + h.c;
     const was = before.get(cell);
     if (was !== undefined && was !== 'fallen' && h.state === 'fallen') out.push(cell);

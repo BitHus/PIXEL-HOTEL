@@ -619,6 +619,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setMachines(store.view, Date.now());
       looks();
     },
+    /** True when the tap ray is on a guest (the cat then leaves the tap to them). */
+    guestUnder(ray: THREE.Raycaster): boolean {
+      return guests.pick(ray, null) !== null;
+    },
     /** A tap in the tavern: guests first, then the tavern's pieces, then seats. False = not the tavern's (the caller walks). */
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (commissions.tap(ray)) return true;

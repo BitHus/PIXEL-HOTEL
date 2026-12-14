@@ -34,6 +34,13 @@ export const followK = (dtS: number, rate = 18): number => 1 - Math.exp(-rate * 
 /** How long the last hop into the avatar takes after the rule took the drop (s). */
 export const FLY_IN_S = 0.28;
 
+/** JOYS D5 (IDEAS-14DEC T12): how long a ground drop hops up on its own spot before it comes to you (s), and how high (units). */
+export const HOP_S = 0.2;
+export const HOP_HEIGHT = 0.35;
+
+/** The height of that little hop, k = 0..1 of HOP_S: up and back down, 0 at both ends. */
+export const hopLift = (k: number): number => Math.sin(Math.min(1, Math.max(0, k)) * Math.PI) * HOP_HEIGHT;
+
 /**
  * The last hop into the avatar, k = 0..1 of FLY_IN_S: `p` = share of the way (starts slow, speeds up: ease-in), `lift` = a small arc up
  * (world units, 0 at both ends), `scale` = 1 until three quarters, then shrinks to 0.15 on arrival.
