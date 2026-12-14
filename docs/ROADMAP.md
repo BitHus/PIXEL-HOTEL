@@ -8,7 +8,7 @@ CRITIC PASS 14 DEC (owner: "see what is nonsense and what is not; it just has to
 
 ## OWNER DECIDED 14 DEC ("use everything, all choices too"; the manager's advice on every open choice of KEUZE-14DEC)
 - [ ] KITCHEN = option 2 (kitchen, brewhouse and bar really apart, PLAN-DEPTH): FIRST a box mock in the live scene, shown to the owner, before anything moves. L.
-- [ ] CS-1 mountains + sea + beach as mock C3: build. L. three.
+- [x] CS-1 mountains + sea + beach as mock C3: built and live 14 Dec (open: wall upgrade, beach pickups). L. three.
 - [ ] FIRST HOUR: the garden door leads to your land, the farm room goes into a moving crate and then away, the room-shape question leaves the start (FH-B, FH-C, FH-S below; no owner wait).
 - [ ] NUMBERS: the manager picks the proposed numbers (fishing, mine, crypt, big catch) and tunes after play.
 - [ ] CARNIVAL: switch on small after a tester check.
@@ -30,17 +30,17 @@ CRITIC PASS 14 DEC (owner: "see what is nonsense and what is not; it just has to
 
 ## 2. DEPTH WAVE (owner 14 Dec: "The core is enough for now; every day broaden and improve what exists"; fishing, mine, crypt are boring. A few per day, in this order; the owner may move any id up. All numbers PROPOSALS.)
 ### Day batches (order = the ranking in KEUZE-14DEC)
-- [x] D0 (14 Dec) fishing line runs from the rod tip to the bobber; URL test words off on public hosts. (not yet live until the ship)
-- [~] D1 FISHING: hot spots that move + perfect strike (DEPTH F1, F2). BUILT 14 Dec (NOTES F1 + F2 FISHING DEPTH), not shipped. Left: the spot must be SEEN on the water (jumping fish, ripples), no text. S. three.
-- [~] D2 CRYPT LIFE: sleeping bats, the skeleton that loses its head, things to smash, landmark gift (IDEAS M2, M10; DEPTH C3). BUILT 14 Dec (NOTES D2 CRYPT LIFE), not shipped. Left: D2-ART below. S.
-- [~] D4 MINE: pick rhythm, geode / gas / fossil / crate in the rock, a look per depth (DEPTH M1, M2; IDEAS L1). BUILT 14 Dec (NOTES D4 MINE PLAY), not shipped. Ore share stays 0.27 (owner 14 Dec); the timed double is for plain rock and geodes only.
-- [~] D5 SMALL JOYS: feed the ducks, fountain wish, cat on a stool, drops hop before they fly, door bell (IDEAS G1, F3, A5, T12, T5). BUILT 14 Dec, not shipped. S. No.
+- [x] D0 (14 Dec) fishing line runs from the rod tip to the bobber; URL test words off on public hosts. (live 14 Dec)
+- [x] D1 FISHING: hot spots that move + perfect strike (DEPTH F1, F2). BUILT and live 14 Dec (NOTES F1 + F2 FISHING DEPTH). Left: the spot must be SEEN on the water (jumping fish, ripples), no text. S. three.
+- [x] D2 CRYPT LIFE: sleeping bats, the skeleton that loses its head, things to smash, landmark gift (IDEAS M2, M10; DEPTH C3). BUILT and live 14 Dec (NOTES D2 CRYPT LIFE). Left: D2-ART below. S.
+- [x] D4 MINE: pick rhythm, geode / gas / fossil / crate in the rock, a look per depth (DEPTH M1, M2; IDEAS L1). BUILT and live 14 Dec (NOTES D4 MINE PLAY). Ore share stays 0.27 (owner 14 Dec); the timed double is for plain rock and geodes only.
+- [x] D5 SMALL JOYS: feed the ducks, fountain wish, cat on a stool, drops hop before they fly, door bell (IDEAS G1, F3, A5, T12, T5). BUILT and live 14 Dec. S. No.
 - [ ] D2-ART BREAKABLES READ AS BREAKABLE (the planned "crypt crate art", made smaller): the crate / urn / skull pile must differ from the solid decor crate and show in the dark (tilt, crack, a faint rim), plus a good break (splinters, dust, pop). No new prop set. S. art+three. No.
-- [ ] D3 FISHING 2: fish fight differently in the reel (IDEAS K1 = 3.10 signatures, DEPTH F3). THREE fight styles by family (heavy and slow, darting, diving), tension read from the line colour, no new meter. M. shared+three. Q: tension numbers.
+- [x] D3 FISHING 2: fish fight differently in the reel (IDEAS K1 = 3.10 signatures, DEPTH F3). THREE fight styles by family (heavy and slow, darting, diving), tension read from the line colour, no new meter. M. shared+three. Q: tension numbers.
 - [ ] D11 CRYPT 2: switch on the four built enemies with the dodge (DEPTH C1 = 3.2b NEW_MOBS + L7 DODGE_ENEMIES, both built, off) + F16 (b) the fight feels empty (enemy density, you SEE danger coming) + LF18 crypt side (lantern radius, lit wall tops, spawn fairness). S-M. shared+three. Q: enemy numbers.
-- [ ] D6 TAVERN GUESTS (smaller): THREE new guest kinds with a visible gag (wet fisher who stands at the fire first, knight who puts his helm on the table, granny who knits) + waiting posture instead of a clock (IDEAS A15) + ONE line when a guest sees a new piece (IDEAS A2). The other three kinds only if these land. M. shared+three+art. No.
+- [x] D6 TAVERN GUESTS (smaller): THREE new guest kinds with a visible gag (wet fisher who stands at the fire first, knight who puts his helm on the table, granny who knits) + waiting posture instead of a clock (IDEAS A15) + ONE line when a guest sees a new piece (IDEAS A2). The other three kinds only if these land. M. shared+three+art. No.
 - [ ] D15 GUESTS DO THINGS AT THE TABLE (IDEAS A4: arm wrestling, a letter, a nap, a map, a tall story) + guests walk to your nicest corner, stop and point (IDEAS E9). M. three (+shared lines). No.
-- [ ] D7 TOY BLOCKS (smaller): door, kickable ball, campfire to sit at (DEPTH blocks 1). Dropped for now: lantern switch, sound blocks. S each. shared+three. Q: the toy list.
+- [x] D7 TOY BLOCKS (smaller): door, kickable ball, campfire to sit at (DEPTH blocks 1). Dropped for now: lantern switch, sound blocks. S each. shared+three. Q: the toy list.
 - [ ] D16 BLOCK SHAPES (W-B6, IT1, IT3): fence, slab, window pane, roof slope, in that order (stairs built) + W-B4 nothing hides you behind block stacks. M each. shared+three+art. Q no.
 - [ ] D13 PARKOUR: one practice course by the park (IDEAS J1) + bronze / silver / gold times (J3) + edge forgiveness and a landing puff (J5) + a fall puts you at the last flag (J7) + a clearer shadow in the air (J8). M. shared+three. No.
 - [ ] D12 MINE 2: depth bands whose deep rock drops building blocks (marble, quartz, obsidian) + cracked walls with a vault (DEPTH M3, M4). M. shared+three+art. Q: drop rates.
@@ -51,7 +51,7 @@ CRITIC PASS 14 DEC (owner: "see what is nonsense and what is not; it just has to
 - [ ] D18 FEEL PASS: a blink of slow motion + flash on every "perfect" (IDEAS T10), dust puffs when you run and stop (T11), a tiny camera nudge at big moments (T6), every button springs the same + a short buzz (T7), plants sway as you pass and a ripe one glints (H2), a rare block breaks with its own bang per rank and a precious one lands with a short ceremony (I4, I7), the first time a new seed is spliced gets a name card and a drum roll (H12). S each. three. No.
 - [ ] D19 SOUND PASS: LF15 cues (buy, level up, quest done, unhappy guest, empty tap, bell; break voice per material) + EON2-EON5 leftovers (ready earcon per station, music duck + sting) + GS3 per-piece pickup clink + harvest pitch rises (IDEAS H4) + the murmur grows with the crowd (T9) + music gains an instrument as the room fills (T1). Then OB-9: the owner listens. S-M each. three (audio). Q: listen.
 - [ ] D20 MIDWINTER NOW: snowballs on the square that do nothing but fun + build a snowman (IDEAS R6). Only if it ships before 5 Jan. S. three (+server look only). No.
-- [ ] D8 SMALL (smaller): silhouettes in the Book instead of "???" (IDEAS P2) + emotes together (two players, same emote = a toast or high five, S1) + eight new emotes (N7) + toast with the mug in your hand (G9). DROPPED: the start-up Today card (a card more at the worst moment; its three lines go on the existing welcome-back card, RT6). S. shared+three. No.
+- [x] D8 SMALL (smaller): silhouettes in the Book instead of "???" (IDEAS P2) + emotes together (two players, same emote = a toast or high five, S1) + eight new emotes (N7) + toast with the mug in your hand (G9). DROPPED: the start-up Today card (a card more at the worst moment; its three lines go on the existing welcome-back card, RT6). S. shared+three. No.
 - [ ] D21 BUILD + BAG COMFORT: "another one" button places the next copy beside it (IDEAS E3), a piece that does not fit slides to the nearest spot that does (E14), seeds apart in the bag + filter chips blocks / seeds / food / clothes (H15, U6; owner wish 7 Dec). S each. three. No.
 - [ ] D22 BUSY NIGHT SERVING: pitcher round, one pour serves a table of 3+ (TCH14) + bigger tray 3 -> 5 (F-TR6). S-M. shared+three. Q: numbers through simulate.
 - [ ] D23 CRYPT SHRINE: pick 1 of 2 boons for the run, at most 4 boons, picture cards, never gold or gems (DEPTH C2). S-M. shared+three. Q: boon list.
