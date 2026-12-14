@@ -174,7 +174,8 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   p.pickReadyAt = now + pickCooldownOf(p.skill);
   p.pendingDig = false;
   // D4 M1: a timed fresh tap counts PICK_RHYTHM_MULT times unless a too-early tap broke the rhythm; both marks end with this swing.
-  const mult = rhythmMult(timedTap, p.rhythmBroken === true);
+  // Owner 14 Dec: the bonus is for plain rock and geodes only, so it never adds ore per hit.
+  const mult = b.filler || d.finds?.[cell]?.kind === 'geode' ? rhythmMult(timedTap, p.rhythmBroken === true) : 1;
   const timed = mult > 1;
   delete p.pendingTimed;
   delete p.rhythmBroken;

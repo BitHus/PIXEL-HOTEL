@@ -34,10 +34,13 @@ const mat = (bag: DungeonRun['bag'], id: string): number => bag.slots.reduce((a,
 const dig = (tap?: boolean) => ({ t: 'click_dig' as const, c: 11, r: 10, ...(tap ? { tap: true } : {}) });
 const digEvent = (r: DungeonRun) => r.events.find((e) => e.t === 'dig' || e.t === 'dig_broken');
 
+/** Plain rock that takes CRATE_HITS: a crate in dirt. */
+const longRock = (r: DungeonRun, hits = 0): DungeonRun => withKind(r, 11, 10, 'dirt', hits, { kind: 'crate', holds: ['copper'] });
+
 describe('M1 pick rhythm on the real step()', () => {
   it('the first swing is plain; a fresh tap as the pickaxe comes ready counts double (event timed)', () => {
     const s = seededRng(1);
-    let r = withKind(run(), 11, 10, 'iron'); // 5 hits
+    let r = longRock(run())
     r = step(r, [dig(true)], 0, s);
     expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: 1 });
     r = step(r, [], PICKAXE_COOLDOWN_MS, s);
@@ -47,7 +50,7 @@ describe('M1 pick rhythm on the real step()', () => {
 
   it('holding stays as today: a held repeat at the same moment counts once', () => {
     const s = seededRng(1);
-    let r = withKind(run(), 11, 10, 'iron');
+    let r = longRock(run());
     r = step(r, [dig()], 0, s);
     r = step(r, [], PICKAXE_COOLDOWN_MS, s);
     r = step(r, [dig()], 0, s);
@@ -56,7 +59,7 @@ describe('M1 pick rhythm on the real step()', () => {
 
   it('a timed tap just before ready is queued and lands timed on the ready tick', () => {
     const s = seededRng(1);
-    let r = withKind(run(), 11, 10, 'iron');
+    let r = longRock(run());
     r = step(r, [dig(true)], 0, s);
     r = step(r, [], PICKAXE_COOLDOWN_MS - 100, s);
     r = step(r, [dig(true)], 0, s);
@@ -67,7 +70,7 @@ describe('M1 pick rhythm on the real step()', () => {
 
   it('mashing never pays: a too-early tap makes the next swing plain, the one after is timed again', () => {
     const s = seededRng(1);
-    let r = withKind(run(), 11, 10, 'iron');
+    let r = longRock(run());
     r = step(r, [dig(true)], 0, s); // hits 1, ready at 400
     r = step(r, [], 100, s);
     r = step(r, [dig(true)], 0, s); // 300 ms early: ignored, rhythm broken
@@ -76,25 +79,34 @@ describe('M1 pick rhythm on the real step()', () => {
     expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: 2 });
     r = step(r, [], PICKAXE_COOLDOWN_MS, s);
     r = step(r, [dig(true)], 0, s);
-    expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: 2 + PICK_RHYTHM_MULT, timed: true });
+    expect(r.events).toContainEqual({ t: 'dig_broken', cell: idx(11, 10), kind: 'dirt', timed: true, find: 'crate' });
   });
 
   it('a late tap (well after ready) is plain', () => {
     const s = seededRng(1);
-    let r = withKind(run(), 11, 10, 'iron');
+    let r = longRock(run());
     r = step(r, [dig(true)], 0, s);
     r = step(r, [], PICKAXE_COOLDOWN_MS + 300, s);
     r = step(r, [dig(true)], 0, s);
     expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: 2 });
   });
 
+  it('an ore node never counts double: the rhythm adds no ore per hit', () => {
+    const s = seededRng(1);
+    let r = withKind(run(), 11, 10, 'iron');
+    r = step(r, [dig(true)], 0, s);
+    r = step(r, [], PICKAXE_COOLDOWN_MS, s);
+    r = step(r, [dig(true)], 0, s);
+    expect(r.events).toContainEqual({ t: 'dig', cell: idx(11, 10), hits: 2 });
+  });
+
   it('still one block per hit: a timed break leaves every other block as it was', () => {
     const s = seededRng(1);
-    let r = withKind(run({ pickReadyAt: PICKAXE_COOLDOWN_MS }), 11, 10, 'iron', 4);
+    let r = longRock(run({ pickReadyAt: PICKAXE_COOLDOWN_MS }), CRATE_HITS - 1);
     const before = r.dig!.kinds.slice();
     r = step(r, [], PICKAXE_COOLDOWN_MS, s);
     r = step(r, [dig(true)], 0, s);
-    expect(r.events).toContainEqual({ t: 'dig_broken', cell: idx(11, 10), kind: 'iron', timed: true });
+    expect(r.events).toContainEqual({ t: 'dig_broken', cell: idx(11, 10), kind: 'dirt', timed: true, find: 'crate' });
     const changed = r.dig!.kinds.flatMap((k, i) => (k !== before[i] ? [i] : []));
     expect(changed).toEqual([idx(11, 10)]);
   });

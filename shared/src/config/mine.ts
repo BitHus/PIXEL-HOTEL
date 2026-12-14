@@ -155,12 +155,11 @@ export const CAVE_NODE_FILL_PER_DEPTH = 0.01;
 export const CAVE_NODE_FILL_MAX = 0.26;
 /** The ore share of the nodes: CAVE_ORE_SHARE + CAVE_ORE_SHARE_PER_DEPTH per depth past 1, at most CAVE_ORE_SHARE_MAX (balance knob R1). */
 // MINE CAVES slice 3: raised from 0.15 / max 0.35 so a focused cave hour gives the old dig mine's ore (caveSim: was -17..-23%, now about +-3%).
-// D4 M1 (14 Dec, RANKED NUMBERS CHANGED, OWNER OPEN): 0.27 -> 0.16 and max 0.47 -> 0.36 (per depth stays 0.02) because a timed tap counts
-// double. caveSim with the D4 finds on: held play 0.93 ore / 0.88 ore-gem drops of the old dig mine, a PERFECT rhythm 1.14 / 1.10 (both
-// inside +-CAVE_ORE_BAND; minePlay.test + balance.test guard the two ends).
-export const CAVE_ORE_SHARE = 0.16;
+// D4 M1 (14 Dec, owner): holding must never give less ore than before, so the share stays; the timed double counts on plain rock and
+// geodes only, never on an ore node (minePlay.test guards the perfect-rhythm end inside +-CAVE_ORE_BAND of the held cave).
+export const CAVE_ORE_SHARE = 0.27;
 export const CAVE_ORE_SHARE_PER_DEPTH = 0.02;
-export const CAVE_ORE_SHARE_MAX = 0.36;
+export const CAVE_ORE_SHARE_MAX = 0.47;
 /** A placed node grows a clump of 1 to 2 more of its kind next to it with this chance. */
 export const CAVE_CLUMP_CHANCE = 0.3;
 /** No node within this many blocks (Manhattan) of the spawn. */
@@ -198,7 +197,7 @@ export const PICK_RHYTHM_ENABLED = true;
  *  (shared/src/dungeon/pickRhythm.ts). PROPOSAL (OWNER OPEN). */
 export const PICK_RHYTHM_EARLY_MS = 120;
 export const PICK_RHYTHM_LATE_MS = 100;
-/** M1: a timed swing counts this many times (still ONE block per swing). PROPOSAL (OWNER OPEN). */
+/** M1: a timed swing on plain rock or a geode counts this many times (still ONE block per swing; never on an ore node). PROPOSAL (OWNER OPEN). */
 export const PICK_RHYTHM_MULT = 2;
 /** M2 FINDS IN THE ROCK kill switch (rockFinds.ts): false = cave floors are laid out without geodes, gas, fossils or crates. */
 export const ROCK_FINDS_ENABLED = true;

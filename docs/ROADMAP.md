@@ -6,13 +6,22 @@ PC: start with docs/team/PC-HANDOVER-3DEC.md. PC research queue: docs/team/PC-RE
 Line format: [~] part built / [ ] open, id(s), what, size (S under a day, M a few days, L a week or more), layer (shared / three / art / server), Q = owner question ("Q no" = nothing blocks it). Per-item detail: docs/PLAN-BUILD-ORDER.md and the PLAN-* files.
 CRITIC PASS 14 DEC (owner: "see what is nonsense and what is not; it just has to be fun"): this list follows the ranking in docs/KEUZE-14DEC.md (Dutch, short, with the why). Every line that left this file is word for word in docs/ROADMAP-ARCHIVE.md under "Cut 14 Dec (critic pass)"; a kept line that was shortened has its full old text there too. Rule for new lines: a player must enjoy it or notice it; no new boards, lists, stations or stats. Ids: "IDEAS x" = docs/IDEAS-14DEC.md, "DEPTH x" = docs/PLAN-DEPTH-14DEC.md, other ids are the old roadmap ids.
 
+## OWNER DECIDED 14 DEC ("use everything, all choices too"; the manager's advice on every open choice of KEUZE-14DEC)
+- [ ] KITCHEN = option 2 (kitchen, brewhouse and bar really apart, PLAN-DEPTH): FIRST a box mock in the live scene, shown to the owner, before anything moves. L.
+- [ ] CS-1 mountains + sea + beach as mock C3: build. L. three.
+- [ ] FIRST HOUR: the garden door leads to your land, the farm room goes into a moving crate and then away, the room-shape question leaves the start (FH-B, FH-C, FH-S below; no owner wait).
+- [ ] NUMBERS: the manager picks the proposed numbers (fishing, mine, crypt, big catch) and tunes after play.
+- [ ] CARNIVAL: switch on small after a tester check.
+- [ ] LATER: look-only visits to other players' taverns (changes fixed rule 3; server).
+- Still only the owner: a contact e-mail; 15 minutes of play on an own phone.
+
 ## 1. BUGS AND THE FIRST HOUR (always before anything below)
 - [x] T14-1 a walk that only crosses the door mat no longer leaves the tavern (14 Dec, commit b7f75d55; FIXLIST tick + live check open).
 - [ ] T14-2 THE TAVERN NEVER RUNS DRY WITHOUT A POINTER: when nothing can be served, ONE line + Try next says where turnips come from (your land / the Seed Barrow) and that place is open by then. S. shared+three. Q no.
 - [ ] T14-3 the "NEW: Your land" card never names a button that is not there yet; never pops during the cook step. S. three. Q no.
 - [ ] T14-4 the off-screen guide hand never sits over the right button column. S. three. Q no.
 - [ ] FH-B LAND CHAPTER (PLAN-FIRST-HOUR-13DEC slices B1-B3): the garden door opens your land for everyone, the guide fills the brew wait there (plant turnips, punch a block, harvest), e2e walk to minute 30 at both phone sizes; one main goal for the hour (IDEAS U16). M-L. shared+three. Q owner: plan questions 1, 2, 5.
-- [ ] FH-C FARM ROOM RETIREMENT (same plan, C1-C4; = W5 farm on the land, W11 cleanup, W-P): wording, moving crate, SAVE 56 "Moving day", cleanup one version later. L. shared+three+server first. Q owner: plan question 3.
+- [ ] FH-C FARM ROOM RETIREMENT (same plan, C1-C4; = W5 farm on the land, W11 cleanup, W-P): wording, moving crate, SAVE 56 "Moving day", cleanup one version later. L. shared+three+server first. Owner yes 14 Dec.
 - [ ] FH-S FIRST HOUR SMALL: the room shape question leaves the start flow (LF12 part, owner: changes a section 8 rule); F5-10 old-hand start ("skip the guide, open what I had"); IDEAS U15 the cat walks to the thing you must tap after 20 s; EUI12 every empty list says in one line how to fill it; P4 one travel sheet (Town / Places / Rooms); L9 (b) start-up flow to the one look; NEXT-15 item 2 leftover (guide card over tall dialog titles at 360). S each. three. Q no (LF12: owner).
 - [ ] F12 INVENTORY GONE AFTER TAB SWITCH (owner 4 Dec): reproduce on live, then fix + test. S. three. Q no.
 - [ ] P8 the guide hand in build mode lands on the Pieces chip: hide it or keep it on its target. S. ui. Q no.
@@ -24,7 +33,7 @@ CRITIC PASS 14 DEC (owner: "see what is nonsense and what is not; it just has to
 - [x] D0 (14 Dec) fishing line runs from the rod tip to the bobber; URL test words off on public hosts. (not yet live until the ship)
 - [~] D1 FISHING: hot spots that move + perfect strike (DEPTH F1, F2). BUILT 14 Dec (NOTES F1 + F2 FISHING DEPTH), not shipped. Left: the spot must be SEEN on the water (jumping fish, ripples), no text. S. three.
 - [~] D2 CRYPT LIFE: sleeping bats, the skeleton that loses its head, things to smash, landmark gift (IDEAS M2, M10; DEPTH C3). BUILT 14 Dec (NOTES D2 CRYPT LIFE), not shipped. Left: D2-ART below. S.
-- [~] D4 MINE: pick rhythm, geode / gas / fossil / crate in the rock, a look per depth (DEPTH M1, M2; IDEAS L1). BUILT 14 Dec (NOTES D4 MINE PLAY), not shipped. Q owner: the ore share moved (0.27 -> 0.16).
+- [~] D4 MINE: pick rhythm, geode / gas / fossil / crate in the rock, a look per depth (DEPTH M1, M2; IDEAS L1). BUILT 14 Dec (NOTES D4 MINE PLAY), not shipped. Ore share stays 0.27 (owner 14 Dec); the timed double is for plain rock and geodes only.
 - [~] D5 SMALL JOYS: feed the ducks, fountain wish, cat on a stool, drops hop before they fly, door bell (IDEAS G1, F3, A5, T12, T5). BUILT 14 Dec, not shipped. S. No.
 - [ ] D2-ART BREAKABLES READ AS BREAKABLE (the planned "crypt crate art", made smaller): the crate / urn / skull pile must differ from the solid decor crate and show in the dark (tilt, crack, a faint rim), plus a good break (splinters, dust, pop). No new prop set. S. art+three. No.
 - [ ] D3 FISHING 2: fish fight differently in the reel (IDEAS K1 = 3.10 signatures, DEPTH F3). THREE fight styles by family (heavy and slow, darting, diving), tension read from the line colour, no new meter. M. shared+three. Q: tension numbers.

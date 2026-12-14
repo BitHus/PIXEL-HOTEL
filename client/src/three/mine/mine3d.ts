@@ -605,7 +605,7 @@ export function setupMine3d(h: Mine3dHooks) {
     haptic('hit');
     if (!rhythmSaid) {
       rhythmSaid = true;
-      toast('On the beat: that tap hit twice!');
+      toast('On the beat: that tap hit the rock twice!');
     }
   }
 
@@ -776,7 +776,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
       const detail = MINE_CAVES_ENABLED || caveMineDebug() // MINE CAVES slice 3: caves are the mine now
-        ? 'Free. Break rocks for ore. Tap again just as the pick comes back up: a timed tap hits twice. The ladder down hides under one of the rocks: look for the glint, and follow the arrow if you are lost. Mind the cracking floor and hissing gas, and tap Climb out any time to leave with everything.'
+        ? 'Free. Break rocks for ore. Tap again just as the pick comes back up: a timed tap hits plain rock twice. The ladder down hides under one of the rocks: look for the glint, and follow the arrow if you are lost. Mind the cracking floor and hissing gas, and tap Climb out any time to leave with everything.'
         : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
       // MINE LIFT (slice 4): a free start at depth 4 or 7 once reached; "Deepest: N" always.
       const deepest = p.mineDeepest ?? 1;
