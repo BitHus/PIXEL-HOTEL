@@ -1,3 +1,5 @@
+2026-12-14 [tester B, commit 82168b2a, local build + local server, no production code] SHIP: no HIGH; MED DB-1 the online dot hides under the Lv badge (e2e/_t14db_bugs.mjs FAILS); LOWs in docs/FIXLIST.md TESTER 14 DEC B.
+
 2026-12-14 DEPTH WAVE 2b: fish fight in three styles with line tension (NOTES D3); the new-version chip names the newest letter; deploy uploads pages last and health reports the build id (NOTES U1 + U2).
 
 2026-12-14 [artist KITCHEN OPTION 2 MOCK, pictures only, no client / shared / server change] Box mock of PLAN-DEPTH-14DEC option 2 in the live 3D scene (hall 18 x 10, brewhouse nook left, kitchen room right, free bar): docs/art-sheets/kitchen-14dec/ (today, plan-wide, plan-phone; work/ = the plan as drawn (v1) + kitchen / brewhouse / front views). v2 fixes: suite door out of the staff strip, hatch behind the bar end, staff gates, cellar door on the west wall. Scripts e2e/_kit14_* (throwaway).

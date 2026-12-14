@@ -54,7 +54,7 @@ export function createOnlineDot3d(root: ParentNode = document): OnlineDot3d {
         dot.className = 'hud3d-online-dot';
         dot.setAttribute('aria-hidden', 'true');
         dot.style.cssText =
-          `position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;pointer-events:none;box-sizing:border-box;border:2px solid ${paletteColor('outline')}`;
+          `position:absolute;left:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;pointer-events:none;box-sizing:border-box;border:2px solid ${paletteColor('outline')}`;
         chip.append(dot);
       }
       if (state === shown) return;
