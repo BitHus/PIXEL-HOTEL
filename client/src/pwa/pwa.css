@@ -35,6 +35,15 @@ body:not(.in-crypt3d):not(.in-mine3d) #ui:has(.pwa-update:not([hidden])) {
   white-space: nowrap;
   color: var(--ui-text);
 }
+/* U1: the text can carry a letter title ('New: ...'): a long one ends in an ellipsis, the two buttons always stay whole. */
+#ui .pwa-update .pwa-update-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui .pwa-update .btn {
+  flex-shrink: 0;
+}
 #ui .pwa-update[hidden] {
   display: none;
 }

@@ -157,6 +157,33 @@ export const FISH_PERFECT_START = 40;
  *  streak then starts again. PROPOSAL (OWNER OPEN). */
 export const FISH_STREAK_N = 3;
 export const FISH_STREAK_WAIT_MULT = 0.5;
+/**
+ * D3 / F3 FISH FIGHT STYLES (owner 14 Dec, docs/PLAN-DEPTH-14DEC.md F3; shared/src/fishFight.ts). Kill switch: false = every fish fights
+ * as before (no style, no line tension, no snap). A fish's style comes from its family (fishFight.fightStyleOf): pond = HEAVY (slow,
+ * long steady pulls up the bar), river = DARTING (quick short dashes either way), deep = DIVING (hovers, then plunges to the bottom).
+ * During a STRAIN move (pull / dash / dive) holding the box strains the line: the tension rises; let go and it eases. Full tension =
+ * the line SNAPS (the fish escapes). The line colour is the tension; no new meter. Every number: PROPOSAL (manager, owner agreed).
+ */
+export const FISH_FIGHT_ENABLED = true;
+/**
+ * Per style: swim tempo (speedMul, accelMul), pauses (pauseMul) and jinks (jinkMul x the rank's, + jinkAdd per s); the strain move's
+ * chance per segment (strain + the rank's burst x rankStrain), speed (strainMul x the rank speed), time (strainMin..strainMax ms) and
+ * how fast holding through it strains the line (rise, tension per s). DIVE: from the bottom it SURGES back up the bar at surge x the rank speed.
+ */
+export const FISH_FIGHT = {
+  heavy: { speedMul: 0.7, accelMul: 0.55, pauseMul: 1.2, jinkMul: 0, jinkAdd: 0, strain: 0.4, rankStrain: 0.5, strainMul: 0.95, strainMin: 1600, strainMax: 2400, rise: 0.62, surge: 0 },
+  dart: { speedMul: 1.1, accelMul: 1.7, pauseMul: 0.8, jinkMul: 1.6, jinkAdd: 0.2, strain: 0.38, rankStrain: 0.6, strainMul: 3, strainMin: 250, strainMax: 450, rise: 1.3, surge: 0 },
+  dive: { speedMul: 0.85, accelMul: 1.3, pauseMul: 1.1, jinkMul: 0.4, jinkAdd: 0, strain: 0.12, rankStrain: 0.8, strainMul: 2.2, strainMin: 1000, strainMax: 1300, rise: 1.5, surge: 0.7 },
+} as const;
+/** D3: the tension rise x this by rank (a rarer fish strains the line harder). PROPOSAL. */
+export const FISH_TENSION_RANK = { common: 0.55, rare: 0.9, ultra_rare: 1, legendary: 1.4 } as const;
+/** D3: the tension eases this much per s when the box is let go, and this much while held outside a strain move. PROPOSAL. */
+export const FISH_TENSION_EASE = 1.5;
+export const FISH_TENSION_EASE_HELD = 0.35;
+/** D3 LET IT RUN: while the box is let go during a strain move the catch bar drains only this share as fast (a slack line). PROPOSAL. */
+export const FISH_SLACK_DRAIN = 0.5;
+/** D3: a TAP during a strain move strains the line as much as this many s of holding. PROPOSAL. */
+export const FISH_TAP_STRAIN_S = 0.12;
 // ---------- Effects (outdoors rework C13/C15; the shared FX_* numbers are in dungeon.ts) ----------
 /** Tree crowns sway this many px at most (whole px, off with reduce effects), and a hit puffs this many leaves. */
 export const FX_TREE_SWAY_PX = 1;

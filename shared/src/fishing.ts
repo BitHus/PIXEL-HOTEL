@@ -26,6 +26,7 @@ import {
   FISH_BOX_DRAG,
   FISH_BOX_MAX_SPEED,
   FISH_EARLY_LOCK_MS,
+  FISH_FIGHT,
   FISH_GRAVITY,
   FISH_REEL,
   FISH_REEL_FULL,
@@ -44,6 +45,7 @@ import {
   FISH_WAIT_MIN_MS,
 } from './config.ts';
 import { fishWeightG } from './fishWeight.ts';
+import { type FightStyle, sessionFightStyle, slackDrain, tensionStep, tensionTap } from './fishFight.ts';
 import { BASE_CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { ownedRod } from './gear.ts';
@@ -59,7 +61,7 @@ import type { MaterialId, Rank, Rng } from './types.ts';
 export type FishPhase = 'wait' | 'bite' | 'reel' | 'done';
 export type FishOutcome = 'caught' | 'escaped' | 'missed' | 'early' | 'cancelled';
 /** FISH-2: what the fish is doing in the reel (rules: FISH_REEL; the art may show a burst or a hover). */
-export type FishMood = 'swim' | 'burst' | 'pause';
+export type FishMood = 'swim' | 'burst' | 'pause' | 'pull' | 'dive';
 
 export type FishEvent =
   /** FISH-1: the fish nibbles at the bait (2 to 3 times just before the bite). */
@@ -69,7 +71,8 @@ export type FishEvent =
   /** Hooked in time: the reel starts. F2: `perfect` = hooked within the session's perfectMs of the dip (the bar starts higher). */
   | { t: 'hooked'; perfect?: true }
   | { t: 'caught'; id: string; rank: Rank; cm: number | null }
-  | { t: 'escaped' }
+  /** D3: `snapped` = the line tension reached full (held through a strain move). */
+  | { t: 'escaped'; snapped?: true }
   | { t: 'missed' }
   /** J10: tapped while the bobber still floated: the line comes up. */
   | { t: 'early' }
@@ -124,6 +127,10 @@ export interface FishSession {
   hot?: boolean;
   depth?: 'shallow' | 'deep';
   quick?: boolean;
+  /** D3 (fishFight.ts): the fish's fight style (set at the hook from the catch; absent = no style, no tension) and the line tension 0..1
+   *  (1 = the line snaps). */
+  fight?: FightStyle;
+  tension?: number;
   /** ms in the reel (a reel over FISH_REEL_MAX_MS is lost). */
   reelMs: number;
   timeMs: number;
@@ -228,6 +235,15 @@ function hook(s: FishSession): void {
   s.fishSpeedMul = 1;
   s.fishMood = 'swim';
   s.fishVel = 0;
+  // D3: the fight style of what is on the line (the catch is known here, also when a caller set catchId after the cast).
+  const fight = sessionFightStyle(s.catchId);
+  if (fight) {
+    s.fight = fight;
+    s.tension = 0;
+  } else {
+    delete s.fight;
+    delete s.tension;
+  }
   s.fishFace = 'right';
   s.nibbleMs = 0;
   s.boxPos = s.boxSize / 2;
@@ -252,7 +268,10 @@ function applyInput(s: FishSession, input: FishInput): void {
     if (input.t === 'press') s.held = true;
   } else if (s.phase === 'reel') {
     if (input.t === 'press') s.held = true;
-    else s.boxVel = Math.min(FISH_BOX_MAX_SPEED, s.boxVel + FISH_TAP_KICK);
+    else {
+      s.boxVel = Math.min(FISH_BOX_MAX_SPEED, s.boxVel + FISH_TAP_KICK);
+      if (s.fight) s.tension = tensionTap(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, power: s.fishPower ?? 1, scale: s.drainScale ?? 1 });
+    }
   } else if (s.phase === 'wait') {
     // J10: a tap or press while the bobber still floats (nibbles included) pulls the line up: 'early' (nothing lost).
     finish(s, 'early', { t: 'early' });
@@ -279,7 +298,8 @@ export function fishTopSpeed(rank: Rank, power = 1): number {
  * never a snap), eases in at its target, stays in the bar, and faces the way it moves. `power`
  * (fishPowerOf: a big fish) makes it faster.
  */
-export function swimStep(f: FishSwim, rank: Rank, rng: Rng, dtMs: number, power = 1): FishSwim {
+export function swimStep(f: FishSwim, rank: Rank, rng: Rng, dtMs: number, power = 1, style?: FightStyle): FishSwim {
+  if (style) return styledSwimStep(f, rank, rng, dtMs, power, style);
   const r = FISH_REEL[rank];
   const out: FishSwim = { ...f };
   const dtS = dtMs / 1000;
@@ -319,8 +339,69 @@ export function swimStep(f: FishSwim, rank: Rank, rng: Rng, dtMs: number, power 
   return out;
 }
 
+/**
+ * D3: the path of a fish with a fight style (fishFight.ts, FISH_FIGHT). Like swimStep (segments, smooth speed, eases in, stays in the
+ * bar), but the rank's burst is replaced by the style's STRAIN move: HEAVY a long steady pull up the bar (it keeps pulling at the top
+ * until the time is up), DARTING a short dash either way, DIVING a plunge to the far (right) end of the bar, too fast to follow, then a surge back.
+ */
+function styledSwimStep(f: FishSwim, rank: Rank, rng: Rng, dtMs: number, power: number, style: FightStyle): FishSwim {
+  const r = FISH_REEL[rank];
+  const st = FISH_FIGHT[style];
+  const out: FishSwim = { ...f };
+  const dtS = dtMs / 1000;
+  out.fishTurnMs -= dtMs;
+  const mood = out.fishMood ?? 'swim';
+  const pausing = mood === 'pause';
+  const arrived = mood !== 'pull' && !pausing && Math.abs(out.fishTarget - out.fishPos) < 4;
+  if (out.fishTurnMs <= 0 || arrived) {
+    if (mood === 'dive' && st.surge > 0) {
+      // From the deep end a diver surges back (towards the box's side).
+      out.fishMood = 'swim';
+      out.fishSpeedMul = st.surge;
+      out.fishTarget = FISH_BAR * 0.1 + rng() * (FISH_BAR * 0.35);
+      out.fishTurnMs = rngInt(rng, r.turnMin, r.turnMax);
+    } else if (!pausing && rng() < r.pause * st.pauseMul) {
+      out.fishMood = 'pause';
+      out.fishSpeedMul = 0;
+      out.fishTarget = out.fishPos;
+      out.fishTurnMs = rngInt(rng, r.pauseMin, r.pauseMax);
+    } else if (rng() < st.strain + r.burst * st.rankStrain) {
+      out.fishSpeedMul = st.strainMul;
+      out.fishTurnMs = rngInt(rng, st.strainMin, st.strainMax);
+      if (style === 'heavy') {
+        out.fishMood = 'pull';
+        out.fishTarget = FISH_BAR - 6 - rng() * 12;
+      } else if (style === 'dive') {
+        out.fishMood = 'dive';
+        out.fishTarget = FISH_BAR - 4 - rng() * 8;
+      } else {
+        out.fishMood = 'burst';
+        const span = FISH_BAR * (0.3 + 0.2 * rng());
+        const dir = out.fishPos < 20 ? 1 : out.fishPos > FISH_BAR - 20 ? -1 : rng() < 0.5 ? -1 : 1;
+        out.fishTarget = Math.max(6, Math.min(FISH_BAR - 6, out.fishPos + dir * span));
+      }
+    } else {
+      out.fishMood = 'swim';
+      out.fishSpeedMul = (0.75 + 0.25 * rng()) * st.speedMul;
+      out.fishTarget = 6 + rng() * (FISH_BAR - 12);
+      out.fishTurnMs = rngInt(rng, r.turnMin, r.turnMax);
+    }
+  } else if (mood === 'swim' && rng() < (r.jink * st.jinkMul + st.jinkAdd) * dtS) {
+    out.fishTarget = Math.max(6, Math.min(FISH_BAR - 6, 2 * out.fishPos - out.fishTarget));
+  }
+  const maxV = r.speed * out.fishSpeedMul * power;
+  const d = out.fishTarget - out.fishPos;
+  const want = Math.sign(d) * Math.min(maxV, Math.abs(d) * 6);
+  const a = FISH_SWIM_ACCEL[rank] * st.accelMul * Math.max(1, out.fishSpeedMul) * power * dtS;
+  out.fishVel += Math.max(-a, Math.min(a, want - out.fishVel));
+  out.fishPos = Math.max(0, Math.min(FISH_BAR, out.fishPos + out.fishVel * dtS));
+  if (out.fishPos === 0 || out.fishPos === FISH_BAR) out.fishVel = 0;
+  if (Math.abs(out.fishVel) > 1) out.fishFace = out.fishVel > 0 ? 'right' : 'left';
+  return out;
+}
+
 function swim(s: FishSession, rng: Rng): void {
-  Object.assign(s, swimStep(s, s.rank, rng, FISH_TICK_MS, s.fishPower ?? 1));
+  Object.assign(s, swimStep(s, s.rank, rng, FISH_TICK_MS, s.fishPower ?? 1, s.fight));
 }
 
 function moveBox(s: FishSession, dtS: number): void {
@@ -373,8 +454,13 @@ function tick(s: FishSession, rng: Rng): void {
     swim(s, rng);
     moveBox(s, dtS);
     const r = FISH_REEL[s.rank];
-    s.fill += (fishInBox(s) ? r.gain : -r.drain * (s.fishPower ?? 1) * (s.drainScale ?? 1)) * dtS;
-    if (s.fill >= FISH_REEL_FULL) {
+    s.fill += (fishInBox(s) ? r.gain : -r.drain * (s.fishPower ?? 1) * (s.drainScale ?? 1) * slackDrain(s.fight, s.fishMood, s.held)) * dtS;
+    if (s.fight) s.tension = tensionStep(s.tension ?? 0, { style: s.fight, rank: s.rank, mood: s.fishMood, held: s.held, power: s.fishPower ?? 1, scale: s.drainScale ?? 1 }, dtS);
+    if (s.fight && (s.tension ?? 0) >= 1 && s.fill < FISH_REEL_FULL) {
+      // D3: held through the fish's strain move too long: the line snaps.
+      s.tension = 1;
+      finish(s, 'escaped', { t: 'escaped', snapped: true });
+    } else if (s.fill >= FISH_REEL_FULL) {
       s.fill = FISH_REEL_FULL;
       finish(s, 'caught', { t: 'caught', id: s.catchId, rank: s.rank, cm: s.cm });
     } else if (s.fill <= 0) {

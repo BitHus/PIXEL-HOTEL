@@ -90,7 +90,7 @@ export function fetchPlan(f: FetchFacts): FetchPlan {
   // Server calls never touch a cache, wherever the API is mounted (same origin behind a proxy too).
   if (first === 'api' || url.pathname.toLowerCase().startsWith('/api/') || url.pathname.toLowerCase() === '/api') return 'network';
   if (first === 'preview') return 'network'; // a branch preview under the live game has its own worker and its own caches
-  if (rel === 'sw.js' || rel === 'manifest.webmanifest') return 'network'; // always from the server (deploy: Cache-Control no-cache)
+  if (rel === 'sw.js' || rel === 'manifest.webmanifest' || rel === VERSION_FILE) return 'network'; // always from the server (deploy: Cache-Control no-cache)
   if (f.navigate || rel === '' || rel.endsWith('/') || rel.endsWith('.html')) return 'html';
   if (HASHED.test(rel)) return 'asset';
   return 'fresh';
@@ -108,6 +108,58 @@ export function htmlCacheKey(url: string): string {
 /** Only a complete, own-origin 200 answer goes into a cache (no errors, no redirects, no partial or opaque answers). */
 export function storable(res: { status: number; type: string }): boolean {
   return res.status === 200 && res.type === 'basic';
+}
+
+// U1 THE UPDATE SAYS WHAT IS NEW (docs/PLAN-ONLINE-UPDATES-14DEC.md): every build writes version.json next to sw.js (vite.config.ts) with
+// its build id and the newest Quill letters; the 'New version' chip reads it and names the newest letter. NOTES "U1 + U2".
+
+/** The small file the build writes next to sw.js (never cached by the worker: fetchPlan 'network'). */
+export const VERSION_FILE = 'version.json';
+/** How many of the newest letters version.json carries (a letter written ahead waits for its date, so the chip needs the ones before it). */
+export const VERSION_LETTERS = 5;
+/** After Later the chip comes back at the next place change, at most once in this time. */
+export const UPDATE_CHIP_AGAIN_MS = 60 * 60 * 1000;
+/** sessionStorage key: set when the player taps Reload on the chip, read once after the reload (the new letter then opens by itself). */
+export const UPDATED_FLAG_KEY = 'pb-just-updated';
+
+export interface VersionInfo {
+  build: string;
+  /** Newest first, like shared/data/updateLetters.json. */
+  letters: readonly { id: string; title: string }[];
+}
+
+/** version.json as the build writes it: the build id + the newest VERSION_LETTERS letters (id + title only). */
+export function versionInfoOf(build: string, letters: readonly { id: string; title: string }[]): VersionInfo {
+  return { build, letters: letters.slice(0, VERSION_LETTERS).map((l) => ({ id: l.id, title: l.title })) };
+}
+
+/** A fetched version.json, checked (anything else = null: the chip then just says 'New version'). */
+export function parseVersionInfo(raw: unknown): VersionInfo | null {
+  if (typeof raw !== 'object' || raw === null) return null;
+  const r = raw as { build?: unknown; letters?: unknown };
+  if (typeof r.build !== 'string' || !Array.isArray(r.letters)) return null;
+  const letters = r.letters.filter((l): l is { id: string; title: string } => typeof l === 'object' && l !== null && typeof (l as { id?: unknown }).id === 'string' && typeof (l as { title?: unknown }).title === 'string');
+  return { build: r.build, letters: letters.map((l) => ({ id: l.id, title: l.title.trim().slice(0, 60) })) };
+}
+
+/**
+ * The chip's text: 'New: <title>' when the waiting build brings a letter (due on `today`, 'YYYY-MM-DD') that this running build does not
+ * have as its newest due letter (`currentNewestId`), else 'New version' (a fix without a letter, no file, or a letter not due yet).
+ */
+export function updateHeadline(info: VersionInfo | null, currentNewestId: string | null, today: string): string {
+  const newest = info?.letters.find((l) => l.id <= today);
+  if (!newest || newest.title === '' || newest.id === currentNewestId) return 'New version';
+  return `New: ${newest.title}`;
+}
+
+/**
+ * Whether the chip shows now. Never while the player is busy (`quiet` false: a run, a pour, an open panel or menu). Before Later
+ * (`laterAt` null) it shows as soon as the player is quiet; after Later only on a place change at least UPDATE_CHIP_AGAIN_MS later.
+ */
+export function updateChipShows(f: { quiet: boolean; laterAt: number | null; now: number; placeChanged: boolean }): boolean {
+  if (!f.quiet) return false;
+  if (f.laterAt === null) return true;
+  return f.placeChanged && f.now - f.laterAt >= UPDATE_CHIP_AGAIN_MS;
 }
 
 /** TRIAL SWITCH (cloud manager 4 Dec): the offline worker has not been seen in a real browser yet, so it registers only with ?sw=1 until the PC has checked it (docs/NOTES.md PWA); then set this to true. The manifest and the Install row work without it. */

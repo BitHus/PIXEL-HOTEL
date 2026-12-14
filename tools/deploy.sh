@@ -34,7 +34,9 @@ fi
 if [ "${DEPLOY_SERVER:-0}" = "1" ]; then
   SSH=(ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST")
   REL="/opt/pocketbarrel/releases/$(date -u +%Y%m%d-%H%M%S)"
-  (cd "$D" && tar czf - package.json package-lock.json tsconfig.base.json shared server tools/ops) | "${SSH[@]}" \
+  # U2: BUILD_ID = the commit of this release; the server shows it on /api/health ("build"), the auto-deploy compares with it.
+  git -C "$D" rev-parse HEAD > "$D/BUILD_ID"
+  (cd "$D" && tar czf - BUILD_ID package.json package-lock.json tsconfig.base.json shared server tools/ops) | "${SSH[@]}" \
     "mkdir -p '$REL' && tar xzf - -C '$REL' && cd '$REL' && npm ci --workspace @pixel-hotel/server --include-workspace-root --no-audit --no-fund && chown -R pocketbarrel:pocketbarrel '$REL'"
   # PREV only when `current` is a real symlink to an existing dir (a first deploy has none: then a failed check just removes the link).
   # Health check retries for about 20 s (a slow tsx start must not cause a false rollback).
@@ -69,9 +71,15 @@ REMOTE
   fi
 fi
 
-tar czf - -C "$D/client/dist" . | ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" \
-  'tar xzf - -C /var/www/html && chmod -R a+rX /var/www/html && { [ ! -d /var/www/html/assets ] || find /var/www/html/assets -type f -mtime +7 -delete; }'
-# The old files stay (RUN 3D-5: deleting them broke open pages: icons and font gone). Hashed assets not part of any build for 7 days are pruned.
+# U2 ATOMIC CLIENT: the build is unpacked into a stage folder next to the web root first (a visitor sees nothing of it), then
+# tools/ops/publish-client.sh moves it in: assets first, the pages (index.html last), version.json and the manifest, sw.js last, each
+# file by rename. The old files stay (RUN 3D-5: deleting them broke open pages: icons and font gone); hashed assets not part of any
+# build for 7 days are pruned. CLIENT_WEB_ROOT is for a test machine only.
+WEB="${CLIENT_WEB_ROOT:-/var/www/html}"
+STAGE=$(ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" "mkdir -p '$(dirname "$WEB")' && mktemp -d '$(dirname "$WEB")/.pb-stage.XXXXXX'")
+tar czf - -C "$D/client/dist" . | ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" "tar xzf - -C '$STAGE'"
+# The publish script of THIS checkout (an older ref may not have it).
+ssh -o BatchMode=yes -i "$KEY" "root@$POCKETBARREL_HOST" bash -s -- "$STAGE" "$WEB" < "$(dirname "$0")/ops/publish-client.sh"
 echo "deployed $REF to $POCKETBARREL_HOST"
 
 # SAVE_VERSION report (the guard above already ran).

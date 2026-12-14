@@ -50,6 +50,9 @@ export interface ServerConfig {
   /** WATCH (owner L20, flag PB_WATCH): read-only watch sockets on the whole server and per client IP (defaults LIVE_WATCH_MAX / LIVE_WATCH_PER_IP). */
   watchMax: number;
   watchPerIp: number;
+  /** U2: the git commit this server runs (PB_BUILD, or the BUILD_ID file deploy.sh writes into the release; index.ts). /api/health shows it
+   *  so the auto-deploy can see what changed since the LIVE server. '' = unknown (anything but 7 to 40 hex characters). */
+  build: string;
 }
 
 /**
@@ -113,5 +116,6 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),
     watchMax: num(env.PB_WATCH_MAX, LIVE_WATCH_MAX),
     watchPerIp: num(env.PB_WATCH_PER_IP, LIVE_WATCH_PER_IP),
+    build: /^[0-9a-f]{7,40}$/.test((env.PB_BUILD ?? '').trim()) ? (env.PB_BUILD ?? '').trim() : '',
   };
 }

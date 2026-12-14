@@ -56,10 +56,34 @@ export function lineStrain(tension: number, draining: boolean): number {
   return clamp01(tension * 0.8 + (draining ? 0.35 : 0));
 }
 
-/** A fish's tug worth a small buzz: it starts a burst (mood swim/pause -> burst). */
+/** A fish's tug worth a small buzz: it starts a burst (mood swim/pause -> burst), and D3 a heavy pull or a dive. */
 export function tugNow(prev: string | undefined, mood: string | undefined): boolean {
-  return mood === 'burst' && prev !== 'burst';
+  return (mood === 'burst' || mood === 'pull' || mood === 'dive') && prev !== mood;
 }
+
+/** D3: the buzz of a strain move, so the thumb feels the style: a dash a light tick, a heavy pull a longer one, a dive the hardest. */
+export function tugBuzz(mood: string | undefined): 'tug' | 'bite' | 'hurt' {
+  return mood === 'dive' ? 'hurt' : mood === 'pull' ? 'bite' : 'tug';
+}
+
+/** D3: the line colour mix with a fight style is the rule's line tension itself (red = about to snap); without one the old look. */
+export function lineMix(tension: number | undefined, oldStrain: number): number {
+  return tension === undefined ? oldStrain : clamp01(tension);
+}
+
+/** D3: the bar note while the line is red (shown from LINE_RED_AT, back to the reel note under LINE_CALM_AT). */
+export const LET_GO_NOTE = 'Red line: let go!';
+export const LINE_RED_AT = 0.55;
+export const LINE_CALM_AT = 0.15;
+
+/** D3: the red-line note state after a tick: true from LINE_RED_AT, false again under LINE_CALM_AT (no flicker in between). */
+export function redLineNote(was: boolean, tension: number | undefined): boolean {
+  if (tension === undefined) return false;
+  return was ? tension >= LINE_CALM_AT : tension >= LINE_RED_AT;
+}
+
+/** D3: how far (world units) the bobber is pulled under while the fish dives (look only). */
+export const DIVE_DIP = 0.16;
 
 /** THE BOOK NUDGE: how many of the pond's catches (the base table: the lakeside and the tavern pond) the Book has, and of how many. */
 export function pondTally(seen: SeenMap): { found: number; total: number } {
@@ -73,10 +97,15 @@ export function pondTallyText(t: { found: number; total: number }): string {
   return t.found >= t.total ? 'Every catch of this pond is in your Book.' : `In your Book: ${t.found} of ${t.total} from this pond`;
 }
 
-/** The reel line under the bar text: what kind of fight it is (the bar's frame already shows the rank colour). */
-export function reelNote(rank: Rank, power: number): string {
+/** D3: one short line per fight style (what the fish will do). */
+export const STYLE_NOTE = { heavy: 'A heavy one: it drags.', dart: 'A darter: quick dashes!', dive: 'A diver: it plunges!' } as const;
+
+/** The reel line under the bar text: what kind of fight it is (the bar's frame already shows the rank colour). D3: the fight style
+ *  (when there is one) for every rank under ultra rare. */
+export function reelNote(rank: Rank, power: number, style?: keyof typeof STYLE_NOTE): string {
   if (rank === 'legendary') return 'Something huge is on the line!';
-  if (rank === 'ultra_rare') return 'A rare one! Hold steady.';
+  if (rank === 'ultra_rare') return style ? `A rare one! ${STYLE_NOTE[style].split(':')[0]}.` : 'A rare one! Hold steady.';
+  if (style) return STYLE_NOTE[style];
   if (power >= 1 + FISH_SIZE_POWER * 0.75) return 'A big one: it pulls hard.';
   if (rank === 'rare') return 'A strong one!';
   return '';

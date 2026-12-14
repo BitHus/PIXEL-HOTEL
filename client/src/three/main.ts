@@ -323,7 +323,12 @@ async function start(): Promise<void> {
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
   const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
-  setupPwa({ ui, menu: hud.menu, toast, prod: import.meta.env.PROD });
+  // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
+  setupPwa({
+    ui, menu: hud.menu, toast, prod: import.meta.env.PROD,
+    quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && panels.open === null && !hud.menu.isOpen && !build.busy,
+    placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
+  });
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);

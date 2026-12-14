@@ -39,7 +39,8 @@ import { createBiteMark } from './biteMark3d.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
 import {
-  lineStrain, pondTally, pondTallyText, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity, shadowShimmers, tugNow,
+  DIVE_DIP, LET_GO_NOTE, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
+  shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
 
 const SHAKE_MS = 220;
@@ -292,6 +293,10 @@ export function setupLake3d(h: Lake3dHooks) {
   // FISHING 10 Dec (look only): the fish's last reel mood (a new burst = a tug), where its shadow comes from (radians round the bobber),
   // the pond's Book tally line and the best sizes so far (the catch card says what the old best was).
   let prevMood: string | undefined;
+  // D3: the 'Red line: let go!' note is showing (redLineNote), and the reel note it replaced.
+  let redNote = false;
+  let diveDip = 0;
+  let reelLine = '';
   let shadowFrom = 0;
   let tallyLine = '';
   let bestCm: Record<string, number> = {};
@@ -318,6 +323,8 @@ export function setupLake3d(h: Lake3dHooks) {
     water.place(null, 0, 0, 0);
     bar.note('');
     prevMood = undefined;
+    redNote = false;
+    diveDip = 0;
     bead.visible = false;
     me.c.hold(null);
   }
@@ -504,8 +511,13 @@ export function setupLake3d(h: Lake3dHooks) {
     if (s.phase !== 'reel') bar.set(s.phase, s.rank);
     // FISHING 10 Dec: a new burst in the reel is a tug on the line (a light buzz).
     if (s.phase === 'reel') {
-      if (tugNow(prevMood, s.fishMood)) haptic('tug');
+      // D3: every strain move buzzes in its own weight (a dash a tick, a heavy pull longer, a dive the hardest).
+      if (tugNow(prevMood, s.fishMood)) haptic(s.fight ? tugBuzz(s.fishMood) : 'tug');
       prevMood = s.fishMood;
+      // D3: a red line says 'let go' under the bar (three words), back to the fight's note once it has eased.
+      const red = redLineNote(redNote, s.tension);
+      if (red !== redNote) bar.note(red ? LET_GO_NOTE : reelLine);
+      redNote = red;
     }
     const at = bobber.position;
     for (const e of s.events) {
@@ -519,14 +531,16 @@ export function setupLake3d(h: Lake3dHooks) {
         mark.show(false);
         splash.burst(at, e.perfect ? 1.4 : 1);
         if (e.perfect) word.show('perfect', at); // F2
-        bar.note(reelNote(s.rank, s.fishPower ?? 1));
+        reelLine = reelNote(s.rank, s.fishPower ?? 1, s.fight);
+        bar.note(reelLine);
         haptic('tug');
       } else if (e.t === 'nibble') {
         ringAge = 350; // a small ring (the second half of the bite ring)
       } else if (e.t === 'caught') splash.burst(at, 1.4);
       else if (e.t === 'escaped') {
-        splash.burst(at, 0.6);
-        toast('It got away!');
+        splash.burst(at, e.snapped ? 1 : 0.6);
+        if (e.snapped) haptic('hurt');
+        toast(e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!');
       } else if (e.t === 'missed') {
         mark.show(false);
         toast('Too slow: the bobber came back up.');
@@ -622,12 +636,16 @@ export function setupLake3d(h: Lake3dHooks) {
       // the line reddening the further it is from the box.
       const r = reelNow();
       const fb = r ? reelFeedback(r, (curReel?.fill ?? 0) - (prevReel?.fill ?? 0)) : undefined;
-      strain = fb ? lineStrain(fb.tension, fb.draining) : 0;
+      // D3: with a fight style the line colour is the rule's line tension (red = it snaps soon); without one the old distance look.
+      strain = lineMix(s.tension, fb ? lineStrain(fb.tension, fb.draining) : 0);
       const side = r ? reelSide(r.fishPos) * REEL_SIDE : 0;
       const jit = 0.02 + 0.05 * strain;
       dx = -oz * side + Math.sin(t * 13) * jit;
       dz = ox * side + Math.cos(t * 11) * jit;
       y += Math.sin(t * 18) * (0.02 + 0.03 * strain);
+      // D3: a diver yanks the bobber under (eased in ~0.1 s, out slower: no snap in the picture).
+      diveDip += ((s.fishMood === 'dive' ? DIVE_DIP : 0) - diveDip) * Math.min(1, dtMs / (s.fishMood === 'dive' ? 90 : 250));
+      y -= diveDip;
       bar.set('reel', s.rank, r, fb);
     }
     // The bobber tips over on a nibble and rocks while the fish pulls.
@@ -736,7 +754,7 @@ export function setupLake3d(h: Lake3dHooks) {
     /** FISHING 10 Dec: while a lake line is out, the point between the angler and the bobber (the view frames both); else null. */
     focus(): { x: number; z: number } | null;
     /** e2e / debug: the line's phase and the bobber (world) while a session runs; null otherwise. */
-    fishDebug(): { phase: string; x: number; y: number; z: number; waitMs: number } | null;
+    fishDebug(): { phase: string; x: number; y: number; z: number; waitMs: number; fight?: string; tension?: number; mood?: string; catchId: string } | null;
     /** W6 POND: the realm's hook (see the header). */
     readonly pond: {
       /** A line is out or on its way from a pond bank. */
@@ -797,7 +815,7 @@ export function setupLake3d(h: Lake3dHooks) {
       return session !== null || casting;
     },
     parkSeatOwners: () => life?.owners() ?? null,
-    fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs } : null),
+    fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId } : null),
     focus() {
       if (!active || inPond || !session || !target) return null;
       const p = me.c.root.position;

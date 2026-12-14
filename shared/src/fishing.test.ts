@@ -399,7 +399,7 @@ describe('FISH-2 the swim tempo varies: swims, bursts and pauses by rank', () =>
     let jinks = 0;
     for (let i = 0; i < 1200; i++) {
       const n = swimStep(f, rank, rng, FISH_TICK_MS);
-      if (n.fishTurnMs !== f.fishTurnMs - FISH_TICK_MS) moods[n.fishMood ?? 'swim']++;
+      if (n.fishTurnMs !== f.fishTurnMs - FISH_TICK_MS) moods[(n.fishMood ?? 'swim') as 'swim' | 'burst' | 'pause']++; // no style here: only the three plain moods
       else if (n.fishTarget !== f.fishTarget) jinks++;
       speeds.push(Math.abs(n.fishVel));
       f = n;

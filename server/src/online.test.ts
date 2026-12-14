@@ -68,6 +68,16 @@ describe('server flags', () => {
   });
 });
 
+describe('U2 build id on /api/health', () => {
+  it('shows the commit the server runs, and nothing that is not a commit id', async () => {
+    expect(loadConfig({}).build).toBe('');
+    expect(loadConfig({ PB_BUILD: ' 82168b2a ' }).build).toBe('82168b2a');
+    for (const bad of ['main', '82168b2a; rm -rf /', 'ABCDEF12', '123', 'f'.repeat(41)]) expect(loadConfig({ PB_BUILD: bad }).build).toBe('');
+    await start({ PB_BUILD: '82168b2a' });
+    expect(((await (await get('/api/health')).json()) as { build: string }).build).toBe('82168b2a');
+  });
+});
+
 describe('the invite word', () => {
   it('with PB_INVITE set, registering needs the word (403 bad_invite); without it nothing changes', async () => {
     await start({ PB_INVITE: 'lantern-oak' });

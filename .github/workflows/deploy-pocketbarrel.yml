@@ -3,6 +3,8 @@
 #   POCKETBARREL_HOST        the VPS IP
 #   POCKETBARREL_SSH_KEY     a NEW private deploy key (ed25519) whose public half is in root's authorized_keys
 #   POCKETBARREL_KNOWN_HOSTS output of `ssh-keyscan <ip>` (pins the server key)
+# U2 (14 Dec): the server goes along when server/ or shared/ changed since the LIVE server's build (health "build"), after a DB backup;
+# the client is published atomically (tools/ops/publish-client.sh: assets first, index.html, version.json, manifest, sw.js last).
 # Without them the job says "skipped" and stays green. Uses tools/deploy.sh, same as the PC.
 name: Deploy to pocketbarrel.com
 
@@ -12,7 +14,7 @@ on:
   workflow_dispatch:
     inputs:
       server:
-        description: "Also deploy the server (auto = only when the SAVE_VERSION differs or server/ changed)"
+        description: "Also deploy the server (auto = when the SAVE_VERSION differs or server/ or shared/ changed since the LIVE server's build)"
         type: choice
         options: [auto, "yes", "no"]
         default: auto
@@ -38,7 +40,8 @@ jobs:
       - uses: actions/checkout@v7
         if: env.HAS_SECRETS == 'true'
         with:
-          fetch-depth: 2
+          # U2: the whole history, so the job can diff against the commit the LIVE server runs (any number of pushes ago).
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         if: env.HAS_SECRETS == 'true'
         with:
@@ -66,15 +69,23 @@ jobs:
           SERVER_INPUT: ${{ github.event.inputs.server || 'auto' }}
         run: |
           CLIENT_SV=$(sed -n 's/^export const SAVE_VERSION = \([0-9]*\);.*/\1/p' shared/src/config/player.ts)
-          LIVE_SV=$(ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p' || true)
-          SERVER_CHANGED=0
-          if git diff --name-only HEAD~1 HEAD 2>/dev/null | grep -q '^server/'; then SERVER_CHANGED=1; fi
+          HEALTH=$(ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'curl -fsS http://127.0.0.1:8080/api/health 2>/dev/null' || true)
+          LIVE_SV=$(printf '%s' "$HEALTH" | sed -n 's/.*"saveVersion":\([0-9]*\).*/\1/p')
+          # U2: compare with the commit the LIVE server runs (health "build", written by deploy.sh), not HEAD~1: a push of several
+          # commits or a shared/-only change (protocol, save rules) deploys the server too. No build id (older server) = deploy it.
+          LIVE_BUILD=$(printf '%s' "$HEALTH" | sed -n 's/.*"build":"\([0-9a-f]*\)".*/\1/p')
+          SERVER_CHANGED=$(bash tools/ops/needs-server.sh "$LIVE_BUILD" HEAD)
           case "$SERVER_INPUT" in
             yes) DS=1 ;;
             no) DS=0 ;;
             *) if [ "$CLIENT_SV" != "$LIVE_SV" ] || [ "$SERVER_CHANGED" = 1 ]; then DS=1; else DS=0; fi ;;
           esac
-          echo "client SAVE_VERSION $CLIENT_SV, live server '$LIVE_SV', server changed $SERVER_CHANGED -> DEPLOY_SERVER=$DS"
+          echo "client SAVE_VERSION $CLIENT_SV, live server '$LIVE_SV' build '$LIVE_BUILD', server code changed $SERVER_CHANGED -> DEPLOY_SERVER=$DS"
+          if [ "$DS" = 1 ]; then
+            # U2: a database backup first, like tools/ops/ship.sh (the backup unit refuses a missing or broken DB: then nothing is deployed).
+            ssh -o BatchMode=yes -i "$POCKETBARREL_KEY" "root@$POCKETBARREL_HOST" 'systemctl start pocketbarrel-backup'
+            echo "database backup made"
+          fi
           DEPLOY_SERVER=$DS tools/deploy.sh HEAD
       - name: Site answers
         if: env.HAS_SECRETS == 'true'

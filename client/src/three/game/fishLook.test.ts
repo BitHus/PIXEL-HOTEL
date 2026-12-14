@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { BASE_CATCH_TYPES, FISH_BAR, FISH_SIZE_POWER } from '@pixel-hotel/shared';
 import {
-  lineStrain, pondTally, pondTallyText, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR, SHADOW_NEAR, SHADOW_REEL, shadowDistance, shadowLength,
-  shadowOpacity, shadowShimmers, tugNow,
+  LET_GO_NOTE, LINE_CALM_AT, LINE_RED_AT, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, SHADOW_APPROACH_MS, SHADOW_BITE, SHADOW_FAR,
+  SHADOW_NEAR, SHADOW_REEL, shadowDistance, shadowLength, shadowOpacity, shadowShimmers, STYLE_NOTE, tugBuzz, tugNow,
 } from './fishLook.ts';
 
 describe('FISHING LOOK 10 Dec', () => {
@@ -64,5 +64,36 @@ describe('FISHING LOOK 10 Dec', () => {
     expect(reelNote('common', 1 + FISH_SIZE_POWER)).toMatch(/big one/);
     expect(reelNote('rare', 1)).toMatch(/strong/);
     expect(reelNote('legendary', 1)).toMatch(/huge/);
+  });
+});
+
+describe('D3 FISH FIGHT STYLES (look)', () => {
+  it('a tug at the start of every strain move; the buzz grows dash < pull < dive', () => {
+    expect(tugNow('swim', 'pull')).toBe(true);
+    expect(tugNow('pause', 'dive')).toBe(true);
+    expect(tugNow('dive', 'dive')).toBe(false);
+    expect(tugBuzz('burst')).toBe('tug');
+    expect(tugBuzz('pull')).toBe('bite');
+    expect(tugBuzz('dive')).toBe('hurt');
+  });
+  it('with a style the line colour IS the rule tension; without one the old strain', () => {
+    expect(lineMix(0.7, 0.1)).toBe(0.7);
+    expect(lineMix(1.4, 0)).toBe(1);
+    expect(lineMix(undefined, 0.3)).toBe(0.3);
+  });
+  it('the red-line note comes on from LINE_RED_AT and goes under LINE_CALM_AT (no flicker), never without a style', () => {
+    expect(redLineNote(false, LINE_RED_AT)).toBe(true);
+    expect(redLineNote(false, LINE_RED_AT - 0.01)).toBe(false);
+    expect(redLineNote(true, LINE_CALM_AT + 0.01)).toBe(true);
+    expect(redLineNote(true, LINE_CALM_AT - 0.01)).toBe(false);
+    expect(redLineNote(true, undefined)).toBe(false);
+    expect(LET_GO_NOTE.length).toBeLessThan(24);
+  });
+  it('the reel note names the style in a few words (no text walls)', () => {
+    expect(reelNote('common', 1, 'heavy')).toBe(STYLE_NOTE.heavy);
+    expect(reelNote('rare', 1, 'dart')).toBe(STYLE_NOTE.dart);
+    expect(reelNote('ultra_rare', 1, 'dive')).toBe('A rare one! A diver.');
+    expect(reelNote('legendary', 1, 'dive')).toMatch(/huge/);
+    for (const t of Object.values(STYLE_NOTE)) expect(t.length).toBeLessThan(28);
   });
 });

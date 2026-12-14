@@ -1,3 +1,7 @@
+2026-12-14 DEPTH WAVE 2b: fish fight in three styles with line tension (NOTES D3); the new-version chip names the newest letter; deploy uploads pages last and health reports the build id (NOTES U1 + U2).
+
+2026-12-14 [artist KITCHEN OPTION 2 MOCK, pictures only, no client / shared / server change] Box mock of PLAN-DEPTH-14DEC option 2 in the live 3D scene (hall 18 x 10, brewhouse nook left, kitchen room right, free bar): docs/art-sheets/kitchen-14dec/ (today, plan-wide, plan-phone; work/ = the plan as drawn (v1) + kitchen / brewhouse / front views). v2 fixes: suite door out of the staff strip, hatch behind the bar end, staff gates, cellar door on the west wall. Scripts e2e/_kit14_* (throwaway).
+
 2026-12-14 DEPTH WAVE 2 (server too: new emote ids; no SAVE bump): three new guest kinds and waiting posture; door, kick ball and campfire blocks; Book silhouettes, six emotes, emotes together; no more walking through doors by accident; mountains, sea and beach round the square; cloud save checked on start, reconnect on a phone, online dot.
 
 2026-12-14 DEPTH WAVE 1 (no SAVE bump, no server change; numbers OWNER OPEN): fishing hot spots + perfect strike; crypt enemies with personality, breakable crates, a landmark gift; mine pick rhythm, finds in the rock, a name per depth (ore share 0.27 -> 0.16); feed the ducks, fountain wish, the cat on a stool, drops hop. NOTES per batch.

@@ -12,14 +12,20 @@ import { rngInt } from './rng.ts';
 export interface FishBot {
   everyMs: number;
   lead: number;
+  /** D3: lets go when the line tension (the line colour) reaches this, and holds again once it is under ease x 0.4; absent = never lets go. */
+  ease?: number;
 }
 
-/** Three players: casual (looks every 0.4 s), average (0.25 s, aims a little ahead), sharp (0.1 s). */
+/** Three players: casual (looks every 0.4 s), average (0.25 s, aims a little ahead), sharp (0.1 s). D3: each lets go on a red line
+ *  (the slower the look, the earlier it must let go). */
 export const FISH_BOTS = {
-  casual: { everyMs: 400, lead: 0 },
-  average: { everyMs: 250, lead: 0.1 },
-  sharp: { everyMs: 100, lead: 0.15 },
+  casual: { everyMs: 400, lead: 0, ease: 0.4 },
+  average: { everyMs: 250, lead: 0.1, ease: 0.6 },
+  sharp: { everyMs: 100, lead: 0.15, ease: 0.7 },
 } as const satisfies Record<string, FishBot>;
+
+/** D3: the sharp player who never lets go on a red line (to prove letting go matters). */
+export const FISH_BOT_GRIP: FishBot = { everyMs: 100, lead: 0.15 };
 
 /** The fishing branch maxed (skills.json: Wide box 3, Reel master 2, Sharp eye 2). */
 export const FISH_SKILLS_MAX: Bonuses = { boxSizePct: 12, tensionRisePct: -16, strikeWindowMs: 120 };
@@ -41,6 +47,7 @@ export function botPlay(start: FishSession, bot: FishBot, rngSeed: number, maxMs
   let since = 0;
   let held = false;
   let first = true;
+  let easing = false;
   for (let t = 0; t < maxMs && !fishDone(s); t += FISH_TICK_MS) {
     const inputs: FishInput[] = [];
     if (first && s.phase === 'bite') {
@@ -50,7 +57,9 @@ export function botPlay(start: FishSession, bot: FishBot, rngSeed: number, maxMs
     since += FISH_TICK_MS;
     if (s.phase === 'reel' && since >= bot.everyMs) {
       since = 0;
-      const want = s.boxPos + s.boxVel * bot.lead < s.fishPos;
+      const t = s.tension ?? 0;
+      if (bot.ease !== undefined) easing = easing ? t >= bot.ease * 0.4 : t >= bot.ease;
+      const want = !easing && s.boxPos + s.boxVel * bot.lead < s.fishPos;
       if (want !== held) {
         held = want;
         inputs.push({ t: want ? 'press' : 'release' });

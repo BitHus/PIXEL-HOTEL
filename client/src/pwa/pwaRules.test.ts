@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { PALETTE } from '@pixel-hotel/shared';
-import { buildIdOf, cacheName, cachePrefix, canRegister, fetchPlan, htmlCacheKey, installOffer, isIos, isIosSafari, isStandalone, scopePath, staleCaches, storable } from './pwaRules.ts';
+import { UPDATE_CHIP_AGAIN_MS, VERSION_LETTERS, buildIdOf, cacheName, cachePrefix, canRegister, fetchPlan, htmlCacheKey, installOffer, isIos, isIosSafari, isStandalone, parseVersionInfo, scopePath, staleCaches, storable, updateChipShows, updateHeadline, versionInfoOf } from './pwaRules.ts';
 
 const PAGES = 'https://bithus.github.io/PIXEL-HOTEL/';
 const LIVE = 'https://pocketbarrel.com/';
@@ -209,5 +209,45 @@ describe('PWA manifest and icons (client/public)', () => {
     }
     expect(farthest).toBeGreaterThan(0);
     expect(farthest).toBeLessThanOrEqual(png.width * 0.4);
+  });
+});
+
+describe('U1 the update says what is new', () => {
+  const L = [
+    { id: '2026-12-20', title: 'Written ahead' },
+    { id: '2026-12-14', title: 'Lanterns on the pier' },
+    { id: '2026-12-10', title: 'Older' },
+  ];
+  it('version.json is never cached by the worker', () => {
+    expect(plan(`${LIVE}version.json`)).toBe('network');
+    expect(plan(`${PAGES}version.json`, PAGES)).toBe('network');
+  });
+  it('version.json keeps the newest letters, id and title only', () => {
+    const many = Array.from({ length: 9 }, (_, i) => ({ id: `2026-12-0${9 - i}`, title: `t${i}`, lines: ['x'] }));
+    const v = versionInfoOf('abc', many);
+    expect(v.letters).toHaveLength(VERSION_LETTERS);
+    expect(v.letters[0]).toEqual({ id: '2026-12-09', title: 't0' });
+    expect(parseVersionInfo(JSON.parse(JSON.stringify(v)))).toEqual(v);
+  });
+  it('a broken file is no headline, never a crash', () => {
+    for (const bad of [null, 1, 'x', {}, { build: 1, letters: [] }, { build: 'a' }]) expect(parseVersionInfo(bad)).toBeNull();
+    expect(parseVersionInfo({ build: 'a', letters: [null, { id: 1 }, { id: 'x', title: 'ok' }] })?.letters).toEqual([{ id: 'x', title: 'ok' }]);
+  });
+  it('names the newest DUE letter the running build does not have', () => {
+    const info = { build: 'b', letters: L };
+    expect(updateHeadline(info, '2026-12-10', '2026-12-15')).toBe('New: Lanterns on the pier');
+    expect(updateHeadline(info, '2026-12-10', '2026-12-20')).toBe('New: Written ahead');
+    // the same newest letter as now (a fix without a letter) or no file: just 'New version'
+    expect(updateHeadline(info, '2026-12-14', '2026-12-15')).toBe('New version');
+    expect(updateHeadline(null, '2026-12-14', '2026-12-15')).toBe('New version');
+    expect(updateHeadline({ build: 'b', letters: [] }, null, '2026-12-15')).toBe('New version');
+  });
+  it('the chip never shows while busy, and after Later only on a place change an hour on', () => {
+    expect(updateChipShows({ quiet: true, laterAt: null, now: 0, placeChanged: false })).toBe(true);
+    expect(updateChipShows({ quiet: false, laterAt: null, now: 0, placeChanged: true })).toBe(false);
+    expect(updateChipShows({ quiet: true, laterAt: 1000, now: 1000 + UPDATE_CHIP_AGAIN_MS - 1, placeChanged: true })).toBe(false);
+    expect(updateChipShows({ quiet: true, laterAt: 1000, now: 1000 + UPDATE_CHIP_AGAIN_MS, placeChanged: false })).toBe(false);
+    expect(updateChipShows({ quiet: true, laterAt: 1000, now: 1000 + UPDATE_CHIP_AGAIN_MS, placeChanged: true })).toBe(true);
+    expect(updateChipShows({ quiet: false, laterAt: 1000, now: 1000 + UPDATE_CHIP_AGAIN_MS, placeChanged: true })).toBe(false);
   });
 });

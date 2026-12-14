@@ -1,11 +1,20 @@
 // PocketBarrel server (stage A of docs/PLAN-ONLINE.md): accounts and cloud saves over HTTP. Config from the environment only (config.ts).
 // Run: npm run server (needs PB_IP_KEY in production; PB_ORIGINS = the client origin).
 
+import { readFileSync } from 'node:fs';
 import { configProblems, loadConfig } from './config.ts';
 import { openDb } from './db.ts';
 import { createApiServer } from './http.ts';
 
-const config = loadConfig();
+/** U2: the commit of this release (tools/deploy.sh writes BUILD_ID into the release folder = the working directory); none = ''. */
+function buildFile(): string {
+  try {
+    return readFileSync('BUILD_ID', 'utf8').trim();
+  } catch {
+    return '';
+  }
+}
+const config = loadConfig({ ...process.env, PB_BUILD: process.env.PB_BUILD ?? buildFile() });
 const problems = configProblems(process.env, config);
 if (problems.length > 0) {
   for (const p of problems) console.error(`config: ${p}`);

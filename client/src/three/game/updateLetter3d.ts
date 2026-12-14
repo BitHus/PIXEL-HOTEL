@@ -18,11 +18,14 @@ import birdUrl from '../../assets/ui/icons/mail_bird.png';
 import wingUrl from '../../assets/ui/icons/mail_wing.png';
 import letterUrl from '../../assets/ui/icons/mail_letter.png';
 import { scrollFade } from '../../ui/scrollFade.ts';
+import { takeJustUpdated } from '../../pwa/pwaClient.ts';
 import './updateLetter3d.css';
 
 const READ_KEY = 'updateLetterRead';
 const OFF_KEY = 'updateLettersOff';
 const WELCOME_KEY = 'welcomeLetterRead';
+/** U1: after an update reload the landed letter opens by itself after this pause (the drop is seen first). */
+const AUTO_OPEN_MS = 700;
 
 export interface UpdateLetter3dHooks {
   storage: SaveStorage;
@@ -244,7 +247,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   }
 
   /** The sealed letter waits in its disc; Quill brings it only once the disc can be seen (MB-1), and flies TO it (MB-2). */
-  function deliver(l: UpdateLetter, welcome: boolean): void {
+  function deliver(l: UpdateLetter, welcome: boolean, autoOpen = false): void {
     busy = true;
     gate = new Promise<void>((r) => (resolveGate = r));
     const env = el('button', 'letter-env');
@@ -293,6 +296,8 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
       const land = (): void => {
         env.classList.remove('letter-env-await');
         if (!reduced()) env.classList.add('letter-env-drop');
+        // U1: the player reloaded from the 'New: <title>' chip: the letter that chip named opens by itself once it has landed.
+        if (autoOpen) window.setTimeout(() => env.isConnected && env.click(), AUTO_OPEN_MS);
       };
       if (reduced()) land();
       else fly(env, land);
@@ -301,9 +306,10 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
 
   /** Call once on load: delivers the newest unread letter, or the welcome letter to a new save (unless off). */
   function check(): void {
+    const justUpdated = takeJustUpdated(); // read once, also when no letter waits (a fix without a letter)
     if (busy || isOff()) return;
     const pick = letterPick(letters, h.storage.get(READ_KEY), h.storage.get(WELCOME_KEY) === '1', h.saveAgeMs?.() ?? null);
-    if (pick) deliver(pick.letter, pick.kind === 'welcome');
+    if (pick) deliver(pick.letter, pick.kind === 'welcome', justUpdated && pick.kind === 'update');
   }
   check();
 

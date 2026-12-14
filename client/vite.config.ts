@@ -1,7 +1,7 @@
 import { build, defineConfig, type Plugin } from 'vite';
 import { resolve } from 'node:path';
-import { existsSync, readFileSync, renameSync } from 'node:fs';
-import { buildIdOf } from './src/pwa/pwaRules.ts';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { VERSION_FILE, buildIdOf, versionInfoOf } from './src/pwa/pwaRules.ts';
 
 // Owner 29 Nov: the 3D game replaces the 2D one. The build serves three.html as the start page
 // (index.html) and the frozen 2D game under an unlisted name, for the team only.
@@ -72,6 +72,9 @@ function pwaWorker(): Plugin {
           lib: { entry: resolve(__dirname, 'src/pwa/sw.ts'), formats: ['iife'], name: 'pocketbarrelSw', fileName: () => 'sw.js' },
         },
       });
+      // U1: version.json beside sw.js = the build id + the newest Quill letters; the 'New version' chip names the newest one.
+      const letters = (JSON.parse(readFileSync(resolve(__dirname, '../shared/data/updateLetters.json'), 'utf8')) as { letters: { id: string; title: string }[] }).letters;
+      writeFileSync(resolve(dir, VERSION_FILE), `${JSON.stringify(versionInfoOf(id, letters))}\n`);
       console.log(`pwa: sw.js build ${id}, ${precache.length} files to precache`);
     },
   };
