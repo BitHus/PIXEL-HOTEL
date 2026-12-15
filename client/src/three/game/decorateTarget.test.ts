@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { decorateLine, decoratePhase, decorateTarget, type DecoratePhase } from './decorateTarget.ts';
+import { getFurnitureType } from '@pixel-hotel/shared';
+import guide from '../../../../shared/data/guideV2.json';
+import hub from '../../../../shared/data/shopHub.json';
+import { decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount, type DecoratePhase } from './decorateTarget.ts';
 import { panelMarkSelectors } from './guideFocus.ts';
 
 const wall = { kind: 'building', building: 'tavern', object: 'back_wall' } as const;
@@ -51,16 +54,50 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
     expect(v(true, true, null)).toBe('leave_build');
     expect(decorateTarget('decorate', wall, 'leave_build')).toEqual({ kind: 'hudButton', button: 'build' });
   });
-  it('no piece yet = the step\'s own line and the Catalog; another piece being placed = finish that first', () => {
+  it('no piece yet = the step\'s own line and the Catalog; T15B-1: any other piece being placed also leads to Place', () => {
     expect(v(false, false, null)).toBe('buy');
     expect(v(false, true, null)).toBe('buy');
     expect(decorateLine('buy')).toBeNull();
-    expect(v(false, true, { wall: false, valid: true })).toBe('other');
+    expect(v(false, true, { wall: false, valid: true })).toBe('place');
+    expect(v(false, true, { wall: false, valid: false })).toBe('aim_free');
+    expect(decorateLine('aim_free')?.line).not.toMatch(/wall/i);
   });
   it('every line at most 8 words', () => {
-    for (const ph of ['buy', 'bag', 'leave_build', 'aim', 'place', 'other'] as DecoratePhase[]) {
+    for (const ph of ['buy', 'bag', 'leave_build', 'aim', 'aim_free', 'place'] as DecoratePhase[]) {
       const l = decorateLine(ph);
       if (l) expect(l.line.split(/\s+/).length).toBeLessThanOrEqual(8);
     }
+  });
+});
+
+describe('T15B-1 the decorate step cannot loop on a First buys piece', () => {
+  const types: Record<string, { wall?: boolean; placeIn: string }> = {
+    lamp: { placeIn: 'shop' },
+    bar_stool: { placeIn: 'both' },
+    mug_shelf: { wall: true, placeIn: 'both' },
+    bed: { placeIn: 'hotel' },
+  };
+  const t = (id: string) => types[id] ?? { placeIn: 'hotel' };
+  it('every First buys piece in the real data can stand in the tavern, so buying one always leads to a placing that ticks', () => {
+    const keys = (hub.featured.keys as string[]).filter((k) => k.startsWith('furniture:')).map((k) => k.slice('furniture:'.length));
+    expect(keys.length).toBeGreaterThan(0);
+    for (const id of keys) expect(decorPieceInBag([id], (x) => getFurnitureType(x)), id).toBe(id);
+  });
+  it('the step words (guideV2.json) ask for any piece, not only a wall piece', () => {
+    const step = guide.steps.find((s: { id: string }) => s.id === 'decorate') as { text: string; event: string };
+    expect(step.text).not.toMatch(/wall/i);
+    expect(step.event).toBe('wall_piece_hung'); // the event progress3d sends for any new tavern piece (tavernPieceCount)
+  });
+  it('the bag piece: a wall piece first, else any tavern piece, never a hotel-only one', () => {
+    expect(decorPieceInBag(['lamp', 'mug_shelf'], t)).toBe('mug_shelf');
+    expect(decorPieceInBag(['bed', 'lamp'], t)).toBe('lamp');
+    expect(decorPieceInBag(['bed'], t)).toBeNull();
+  });
+  it('in the tavern every placed piece counts (a candle stand rises it); elsewhere only wall pieces', () => {
+    const before = [{ typeId: 'bar_stool' }, { typeId: 'mug_shelf' }];
+    const after = [...before, { typeId: 'lamp' }];
+    const isWall = (id: string) => t(id).wall === true;
+    expect(tavernPieceCount('shop', after, isWall)).toBeGreaterThan(tavernPieceCount('shop', before, isWall));
+    expect(tavernPieceCount('hotel', after, isWall)).toBe(tavernPieceCount('hotel', before, isWall));
   });
 });

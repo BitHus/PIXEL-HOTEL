@@ -621,7 +621,7 @@ export interface GameAPI extends RealmGameAPI {
   tavernLayoutOffer(): Promise<boolean>;
   /**
    * KITCHEN APART: builds the new tavern (brewhouse, kitchen and hall apart) for an old tavern. 'keep' = pieces stay where they still fit, the bar
-   * moves to the new bar row, what no longer fits goes to the bag; 'rearrange' = set up like a new tavern (extras near where they stood, else the bag).
+   * moves to the new bar row, a station that no longer fits into its back room (T15B-2), what else no longer fits goes to the bag; 'rearrange' = set up like a new tavern (extras near where they stood, else the bag).
    * The new tavern room (open it again: the avatar comes in at the door), or null = no offer.
    */
   chooseTavernLayout(mode: 'rearrange' | 'keep'): Promise<Room | null>;

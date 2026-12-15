@@ -11,6 +11,8 @@ describe('bait tray rules', () => {
     expect(baitTrayShown({ place: true, nearWater: false, lineOut: false })).toBe(false);
     expect(baitTrayShown({ place: true, nearWater: true, lineOut: true })).toBe(false);
     expect(baitTrayShown({ place: false, nearWater: true, lineOut: false })).toBe(false);
+    // T15B-7: never on the parkour course
+    expect(baitTrayShown({ place: true, nearWater: true, lineOut: false, parkour: true })).toBe(false);
   });
   it('finds water within the reach ring, not beyond', () => {
     const lake = (q: { x: number; y: number }): boolean => q.x >= 500;

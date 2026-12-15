@@ -23,11 +23,13 @@ export interface BaitTrayState {
   nearWater: boolean;
   /** A line is out or on its way (the fish bar has the screen). */
   lineOut: boolean;
+  /** T15B-7 (tester 15 Dec B): the avatar runs the park's parkour course (nothing to fish there; the chip sat next to Jump). */
+  parkour?: boolean;
 }
 
-/** The tray is shown only by the water, between casts. */
+/** The tray is shown only by the water, between casts, never on the parkour course. */
 export function baitTrayShown(s: BaitTrayState): boolean {
-  return s.place && s.nearWater && !s.lineOut;
+  return s.place && s.nearWater && !s.lineOut && s.parkour !== true;
 }
 
 /** Lakeside: is there water within `r` world px of `p` (a ring of samples at r/2 and r, plus the spot itself)? */

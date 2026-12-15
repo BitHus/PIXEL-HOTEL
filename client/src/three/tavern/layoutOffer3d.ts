@@ -1,8 +1,9 @@
 // KITCHEN APART (SAVE 56, docs/PLAN-KITCHEN-15DEC.md option 2): an old tavern (the open kitchen annex) is asked ONCE per visit, on entering,
 // how it moves into the new tavern (brewhouse, kitchen and hall apart): 'Rearrange for me' or 'Keep mine'. A close (✗, Escape, a tap
 // outside) asks again on the next visit; nothing changes until the player picks. The rule is shared/src/tavernLayout.ts; this is only the card.
-import type { GameAPI, Room } from '@pixel-hotel/shared';
+import { type GameAPI, getFurnitureType, type Room } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
+import { bagGainNames, keepToast } from './layoutBagNote.ts';
 import type { Toast } from '../../ui/toast.ts';
 import './layoutOffer3d.css';
 
@@ -12,8 +13,8 @@ export const LAYOUT_OFFER_TEXT = {
   rearrange: 'Rearrange for me',
   rearrangeSub: 'Set up like a new tavern. Your other pieces go near where they stood.',
   keep: 'Keep mine',
-  keepSub: 'Your pieces stay. The bar moves to the new bar row; what no longer fits goes to your bag.',
-  done: { rearrange: 'Your tavern is set up anew.', keep: 'Moved in. Check your bag for pieces that no longer fit.' },
+  keepSub: 'Your pieces stay. The bar moves to the new bar row, barrel and stove into their rooms; what no longer fits goes to your bag.',
+  done: { rearrange: 'Your tavern is set up anew.' },
 } as const;
 
 let asking = false;
@@ -25,9 +26,12 @@ export async function maybeAskLayout(o: { api: GameAPI; ui: HTMLElement; toast: 
   const mode = await ask(o.ui);
   asking = false;
   if (!mode) return;
+  const bagBefore = (await o.api.getInventory()).furniture;
   const room = await o.api.chooseTavernLayout(mode);
   if (!room) return;
-  o.toast(LAYOUT_OFFER_TEXT.done[mode]);
+  // T15B-2: Keep mine names the pieces that went to the bag (the bag before and after the choice).
+  const names = mode === 'keep' ? bagGainNames(bagBefore, (await o.api.getInventory()).furniture, (id) => getFurnitureType(id).name) : '';
+  o.toast(mode === 'keep' ? keepToast(names) : LAYOUT_OFFER_TEXT.done.rearrange);
   await o.reopen(room);
 }
 

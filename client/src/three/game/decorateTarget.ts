@@ -10,13 +10,16 @@ const BAG: GuideV2Target = { kind: 'hudButton', button: 'hotbar' };
 const BUILD: GuideV2Target = { kind: 'hudButton', button: 'build' };
 
 /**
- * buy = no wall piece yet (the Catalog); bag = one waits in the bag (open the bag, tap it, Place); leave_build = one waits in the bag but
- * build mode is on (the bag is hidden there); aim = its ghost is out but red (tap a free wall spot); place = its ghost fits (press Place);
- * other = another piece is being placed (finish that first).
+ * buy = no piece yet (the Catalog); bag = one waits in the bag (open the bag, tap it, Place); leave_build = one waits in the bag but
+ * build mode is on (the bag is hidden there); aim = a wall piece's ghost is out but red (tap a free wall spot); aim_free = the same for
+ * any other piece (tap a free spot); place = its ghost fits (press Place).
+ * T15B-1 (tester 15 Dec B): ANY piece placed in the tavern finishes the step (First buys holds no wall piece and the step looped), so
+ * every ghost leads to Place; 'other' (finish that first) is gone.
  */
-export type DecoratePhase = 'buy' | 'bag' | 'leave_build' | 'aim' | 'place' | 'other';
+export type DecoratePhase = 'buy' | 'bag' | 'leave_build' | 'aim' | 'aim_free' | 'place';
 
 export interface DecorateView {
+  /** A piece that can go into the tavern waits in the bag (decorPieceInBag; the old name kept). */
   bagHasWallPiece: boolean;
   buildOn: boolean;
   /** The ghost being placed (null = none): a wall piece or not, and whether it fits where it is. */
@@ -25,9 +28,29 @@ export interface DecorateView {
 
 /** The decorate step's sub-state from what the player sees (state only: right again after a Cancel, a closed panel or a reload). */
 export function decoratePhase(v: DecorateView): DecoratePhase {
-  if (v.placing) return !v.placing.wall ? 'other' : v.placing.valid ? 'place' : 'aim';
+  if (v.placing) return v.placing.valid ? 'place' : v.placing.wall ? 'aim' : 'aim_free';
   if (!v.bagHasWallPiece) return 'buy';
   return v.buildOn ? 'leave_build' : 'bag';
+}
+
+/** The bits of a furniture type the decorate step reads. */
+interface DecorType {
+  wall?: boolean;
+  placeIn: string;
+}
+
+/** T15B-1: the bag piece the decorate step points at: a wall piece first, else any piece that may stand in the tavern; null = none. */
+export function decorPieceInBag(typeIds: readonly string[], type: (id: string) => DecorType): string | null {
+  const fits = typeIds.filter((id) => {
+    const p = type(id).placeIn;
+    return p === 'shop' || p === 'both';
+  });
+  return fits.find((id) => type(id).wall === true) ?? fits[0] ?? null;
+}
+
+/** T15B-1: the count whose rise ticks the decorate step: in the tavern ('shop') every placed piece, elsewhere only wall pieces. */
+export function tavernPieceCount(roomKind: string, items: readonly { typeId: string }[], isWall: (typeId: string) => boolean): number {
+  return roomKind === 'shop' ? items.length : items.filter((i) => isWall(i.typeId)).length;
 }
 
 /** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */
@@ -51,10 +74,10 @@ export function decorateLine(phase: DecoratePhase, inTavern = true): { line: str
       return { line: 'Tap Build to close it, then your bag', short: 'Close Build' };
     case 'aim':
       return { line: 'Tap a free spot on a wall', short: 'Tap a wall' };
+    case 'aim_free':
+      return { line: 'Tap a free spot for it', short: 'Tap a free spot' };
     case 'place':
-      return { line: 'Press Place to hang it there', short: 'Press Place' };
-    case 'other':
-      return { line: 'Place or cancel this piece first', short: 'Finish placing' };
+      return { line: 'Press Place to put it there', short: 'Press Place' };
   }
 }
 

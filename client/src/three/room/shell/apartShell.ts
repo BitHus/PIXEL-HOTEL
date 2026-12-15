@@ -2,8 +2,8 @@
 // the real look of the apart tavern's back (shared room.ts roomApart). Built from the ApartRooms rectangles alone, look only:
 // - THREE FLOORS (item 1): the brewhouse a dark cool cobble, the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
 //   (only where the shared rule says kitchen_tiles; painted hall cells keep their paint).
-// - THE LOW WALL ROW (item 8): a dry-stone base under a walnut coping and an open oak rail (hip high: you see into the back rooms), casks
-//   and a grain sack on the brewhouse ledge, crocks and a turnip basket on the kitchen ledge; two swing gates (leaves half open into the back
+// - THE LOW WALL ROW (item 8; T15B-8 it read as cupboards): a thin grey stone wall under a pale stone coping and an open oak rail (hip
+//   high: you see into the back rooms), no ledge props; two swing gates in tall oak frames with a lintel (leaves half open into the back
 //   room, a rush mat in the gap); the wall row's ends in the outer side walls are closed by a full wall piece (world.ts).
 // - THE PASS AS HERO (item 4): two posts, a red scalloped awning, a lit strip under it (the windows' lit glass: no new draw call), a bell.
 // - THE BREWHOUSE FACE (item 3): ONE big copper vat in an alcove of the brewhouse's east wall (it stands OUTSIDE the room, in the yard
@@ -15,7 +15,7 @@ import * as THREE from 'three';
 import type { ApartRooms, PaletteName, Rect } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
 import type { StyleLook } from '../styleLooks.ts';
-import { lump, slab, type PoolDisc } from './shellKit.ts';
+import { slab, type PoolDisc } from './shellKit.ts';
 
 const U = 32;
 
@@ -129,83 +129,49 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
 
 /** The proud stones on a low wall cell's faces, varied by column (w, h, x offset, y, colour). */
 const LOW_STONES: readonly (readonly [number, number, number, number, PaletteName])[][] = [
-  [[0.36, 0.18, -0.22, 0.06, 'sand'], [0.3, 0.16, 0.24, 0.3, 'oak']],
-  [[0.3, 0.2, 0.14, 0.08, 'oak'], [0.34, 0.15, -0.2, 0.33, 'sand']],
-  [[0.28, 0.17, 0.3, 0.12, 'sand'], [0.32, 0.17, -0.28, 0.34, 'tan']],
+  [[0.36, 0.18, -0.22, 0.06, 'silver'], [0.3, 0.16, 0.24, 0.3, 'slate']],
+  [[0.3, 0.2, 0.14, 0.08, 'slate'], [0.34, 0.15, -0.2, 0.33, 'silver']],
+  [[0.28, 0.17, 0.3, 0.12, 'silver'], [0.32, 0.17, -0.28, 0.34, 'slate']],
 ];
 
-/** Item 8: the low wall row: stone base, walnut coping, an open oak rail; the ledge behind the rail carries a few props. */
+/** Item 8: the low wall row: a thin grey stone wall, a pale stone coping, an open oak rail (T15B-8: no ledge props, no cupboard look). */
 function lowWall(u: ApartUnits, p: ApartShellParts): void {
   const r = u.wallRow;
   const cells: number[] = [];
   for (let c = Math.min(u.brew.x0, u.staff.x0); c < Math.max(u.kitchen.x1, u.staff.x1); c++) if (p.wallCell(c, r)) cells.push(c);
   const BASE = 0.56;
-  const RAIL_Z = r + 0.66;
+  const RAIL_Z = r + 0.5;
+  // T15B-8 (tester 15 Dec B): the full-cell brown block with a walnut top and casks on its ledge read as a row of cupboards. Now a THIN grey
+  // stone wall (half a cell deep) with a pale stone coping on a flagstone plinth: a low wall you see over, not a counter.
+  const DEPTH = 0.46;
   for (const c of cells) {
-    // The base fills the whole cell (no gap to the island under it) from the foundation's depth.
-    slab(p.stat, 1, 0.65 + BASE, 1, 'tan', c + 0.5, -0.65, r + 0.5);
-    slab(p.stat, 1.04, 0.07, 1.04, 'walnut', c + 0.5, BASE, r + 0.5);
+    // The plinth fills the whole cell up to the floor (no gap to the island under it); the wall stands in its middle.
+    slab(p.stat, 1, 0.65, 1, 'slate', c + 0.5, -0.65, r + 0.5);
+    slab(p.stat, 1, BASE, DEPTH, 'steel', c + 0.5, 0, r + 0.5);
+    slab(p.stat, 1.02, 0.07, DEPTH + 0.08, 'silver', c + 0.5, BASE, r + 0.5);
     for (const [w, h, sx, sy, col] of LOW_STONES[c % LOW_STONES.length]!) {
-      slab(p.stat, w, h, 0.03, col, c + 0.5 + sx, sy, r + 1.0); // hall face
-      slab(p.stat, w, h, 0.03, col, c + 0.5 - sx, sy, r); // back-room face
+      slab(p.stat, w, h, 0.03, col, c + 0.5 + sx, sy, r + 0.5 + DEPTH / 2); // hall face
+      slab(p.stat, w, h, 0.03, col, c + 0.5 - sx, sy, r + 0.5 - DEPTH / 2); // back-room face
     }
     // The rail: a post at the cell's west edge (and the east edge at a run's end), a top bar over the cell.
     slab(p.stat, 0.1, 0.42, 0.1, 'oak', c + 0.05, BASE + 0.07, RAIL_Z);
     if (!cells.includes(c + 1)) slab(p.stat, 0.1, 0.42, 0.1, 'oak', c + 0.95, BASE + 0.07, RAIL_Z);
     slab(p.stat, 1.0, 0.07, 0.12, 'oak', c + 0.5, BASE + 0.46, RAIL_Z);
-    slab(p.stat, 1.0, 0.04, 0.06, 'walnut', c + 0.5, BASE + 0.27, RAIL_Z);
-  }
-  // Ledge props (behind the rail, on the coping): the brewhouse's casks and grain sack, the kitchen's crocks and turnip basket.
-  const TOP = BASE + 0.07;
-  const brew = cells.filter((c) => c >= u.brew.x0 && c < u.brew.x1);
-  const kit = cells.filter((c) => c >= u.kitchen.x0 && c < u.kitchen.x1);
-  if (brew.length) {
-    const c = brew[0]!;
-    // Casks 2 + 1, lying with their round ends to the hall.
-    const cask = (x: number, y: number): void => {
-      const k = cyl(p.stat, 0.17, 0.17, 0.4, 'oak', 0, 0, 0, 8);
-      k.rotation.x = Math.PI / 2;
-      k.position.set(x, y, r + 0.27);
-      for (const dz of [-0.13, 0.13]) {
-        const b = cyl(p.stat, 0.178, 0.178, 0.04, 'walnut', 0, 0, 0, 8);
-        b.rotation.x = Math.PI / 2;
-        b.position.set(x, y, r + 0.27 + dz);
-      }
-      const end = cyl(p.stat, 0.12, 0.12, 0.012, 'tan', 0, 0, 0, 8);
-      end.rotation.x = Math.PI / 2;
-      end.position.set(x, y, r + 0.475);
-    };
-    cask(c + 0.3, TOP + 0.17);
-    cask(c + 0.7, TOP + 0.17);
-    cask(c + 0.5, TOP + 0.46);
-    if (brew.length > 1) {
-      const s = brew[1]!;
-      lump(p.stat, 0.2, 0.22, 0.16, 'sand', s + 0.4, TOP + 0.2, r + 0.28);
-      slab(p.stat, 0.1, 0.06, 0.1, 'walnut', s + 0.4, TOP + 0.4, r + 0.28);
-      // A hop bundle beside the sack.
-      for (const [dx, dy] of [[0.72, 0.08], [0.8, 0.14], [0.66, 0.16]] as const) lump(p.stat, 0.07, 0.08, 0.07, 'lime', s + dx, TOP + dy, r + 0.26);
-    }
-  }
-  if (kit.length) {
-    const c = kit[Math.min(1, kit.length - 1)]!;
-    cyl(p.stat, 0.12, 0.1, 0.24, 'cream', c + 0.3, TOP, r + 0.27, 8);
-    cyl(p.stat, 0.09, 0.09, 0.03, 'walnut', c + 0.3, TOP + 0.24, r + 0.27, 8);
-    cyl(p.stat, 0.08, 0.08, 0.17, 'tan', c + 0.62, TOP, r + 0.24, 8);
-    const k = kit[kit.length - 1]!;
-    // A turnip basket: a low wicker tub with three roots.
-    cyl(p.stat, 0.2, 0.16, 0.16, 'oak', k + 0.45, TOP, r + 0.27, 8);
-    for (const [dx, col] of [[-0.08, 'cream'], [0.07, 'rose'], [0, 'cream']] as const) lump(p.stat, 0.08, 0.07, 0.08, col, k + 0.45 + dx, TOP + 0.2, r + 0.27 + (dx === 0 ? 0.07 : -0.03));
-    for (const dx of [-0.08, 0.07]) slab(p.stat, 0.03, 0.08, 0.03, 'green', k + 0.45 + dx, TOP + 0.26, r + 0.24);
   }
 }
 
 /** Item 8: a swing gate in the wall row: posts at both ends, leaves (one per cell) half open into the back room, a rush mat in the gap. */
 function gate(stat: THREE.Group, g: UnitRect, r: number): void {
-  const RAIL_Z = r + 0.66;
+  const RAIL_Z = r + 0.5;
+  // T15B-8: a visible gate FRAME: two tall posts with pale stone feet and an oak lintel over the gap (high over every head), so the opening
+  // reads as a way through the low wall.
+  const POST_H = 1.95;
   for (const x of [g.x0, g.x1]) {
-    slab(stat, 0.14, 1.12, 0.14, 'walnut', x, 0, RAIL_Z);
-    slab(stat, 0.18, 0.05, 0.18, 'oak', x, 1.12, RAIL_Z);
+    slab(stat, 0.16, 0.3, 0.2, 'silver', x, 0, RAIL_Z);
+    slab(stat, 0.14, POST_H, 0.14, 'oak', x, 0, RAIL_Z);
   }
+  slab(stat, g.x1 - g.x0 + 0.3, 0.14, 0.18, 'oak', (g.x0 + g.x1) / 2, POST_H, RAIL_Z);
+  slab(stat, g.x1 - g.x0 + 0.38, 0.04, 0.22, 'sand', (g.x0 + g.x1) / 2, POST_H + 0.14, RAIL_Z);
   slab(stat, g.x1 - g.x0 - 0.24, 0.012, 0.78, 'tan', (g.x0 + g.x1) / 2, 0.002, r + 0.5).castShadow = false;
   const w = g.x1 - g.x0;
   const leaves = w >= 2 ? 2 : 1;

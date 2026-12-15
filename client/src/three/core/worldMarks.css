@@ -264,6 +264,9 @@
 #ui.inv3d-on .world-marks,
 #ui:has(.sb3-card:not([hidden]), .sb3-land:not([hidden])) .world-marks,
 #ui:has(.stage3d:not([hidden])) .world-marks, /* TESTER 10 DEC B3: the order mugs drew over the New card's text (marks 12, card 7) */
+/* T15B-3 (tester 15 Dec B): the order mugs and the guide's pin drew over every small dialog in the shade (marks 12, shade 8): 'Build this?',
+   'Your tavern grew rooms', the item card. While a dialog is up the marks wait. */
+body:has(.confirm-shade) #ui .world-marks,
 body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .world-marks {
   visibility: hidden;
 }

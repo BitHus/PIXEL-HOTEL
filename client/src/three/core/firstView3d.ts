@@ -24,6 +24,16 @@ const PHONE_MAX_SIDE_PX = 500;
 const PHONE_ROOM_ZOOM = 1.05;
 /** The furniture types that make the tavern's first view: the bar, taps, register and the brewing barrel (CR6, cold reader 8 Dec: the first steps are pour then brew, so the tap stand and the barrel must be on screen; the stove's step comes later). */
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
+/**
+ * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
+ * the door on a re-entry. In the tavern a phone runs the arrival search (avatar always in) over the bar, taps, register and barrel, and may
+ * sit this far out (dev server 412x915: avatar at the door, table, register, taps and barrel on screen; the stove's step has its own mark).
+ */
+export const TAVERN_PHONE_ZOOM = 0.7;
+/** The phone zoom floor of a room: the tavern frames its whole work line, every other room keeps VS 3. */
+export function phoneFloorOf(kind: string): number {
+  return kind === 'shop' ? TAVERN_PHONE_ZOOM : PHONE_ROOM_ZOOM;
+}
 const isPhoneSize =(): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
 type GroundPt = { x: number; z: number };
@@ -84,6 +94,15 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
+    if (view.room.kind === 'shop') {
+      // T15B-5: the whole work line (bar, taps, register, barrel, stove) with the avatar and, on a bar start, the first guest's table (the
+      // focus is the midpoint of avatar and table), at most PHONE_ROOM_ZOOM, never below the tavern's phone floor.
+      const pts = workPoints();
+      if (focus) pts.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
+      // The arrival search keeps the own avatar inside and shows as much of the work line and the floor as the zoom allows.
+      settleArrival(pts, PHONE_ROOM_ZOOM, [], TAVERN_PHONE_ZOOM);
+      return;
+    }
     if (!focus) {
       // TESTER 3 DEC #1: zoom in on the avatar + work pieces only as far as they ALL fit the free area (the avatar was cut off at the left
       // edge when the box was wider than the screen at PHONE_ROOM_ZOOM): frame the box with PHONE_ROOM_ZOOM as the ceiling.
@@ -120,11 +139,11 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
    * (zoom capped at `cap`, a phone never below PHONE_ROOM_ZOOM), then move the picture so the floor covers as much of the free area
    * and as much of the interest is on screen as it can, the own avatar always in.
    */
-  const settleArrival = (interest: THREE.Vector3[], cap: number, keep: THREE.Vector3[] = []): void => {
+  const settleArrival = (interest: THREE.Vector3[], cap: number, keep: THREE.Vector3[] = [], phoneFloor = PHONE_ROOM_ZOOM): void => {
     const free = freeArea(innerWidth, innerHeight);
     const phone = isPhoneSize();
-    const fit = rig.frame([...interest, ...keep], free, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap);
-    const z = arrivalZoom(phone, fit, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap, PHONE_ROOM_ZOOM);
+    const fit = rig.frame([...interest, ...keep], free, phone ? Math.max(cap, phoneFloor) : cap);
+    const z = arrivalZoom(phone, fit, phone ? Math.max(cap, phoneFloor) : cap, phoneFloor);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
     // `keep` (DB-5: the lobby's front door mat on a door arrival) stays on screen with the avatar, like the avatar itself.
     const a = screenBox(project([...avatarPoints(), ...keep]));
@@ -161,7 +180,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
       if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
-      else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room));
+      // T15B-5: back in the tavern (from the square) the barrel, taps and stove come on screen with the avatar at the door.
+      else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room), arrive ? PHONE_ROOM_ZOOM : phoneFloorOf(room.kind));
     },
   };
   h.stage.onResize((w, hh) => {

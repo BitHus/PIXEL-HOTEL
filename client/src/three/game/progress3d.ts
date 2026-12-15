@@ -37,7 +37,7 @@ import { stageOpen } from './stageStore.ts';
 import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { decorateAway, decorateLine, decoratePhase, decorateTarget } from './decorateTarget.ts';
+import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
@@ -701,7 +701,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     for (const e of barrelStateEvents(v2, t.brews.length, drinksInBag)) v2Event(e);
     v2Brews = t.brews;
     v2Cooks = t.cooks;
-    const walls = h.roomItems().filter((i) => getFurnitureType(i.typeId).wall).length;
+    // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
+    // new piece placed ticks it (decorateTarget.ts tavernPieceCount); elsewhere only a wall piece counts, as before.
+    const walls = tavernPieceCount(kind, h.roomItems(), (id) => getFurnitureType(id).wall === true);
     if (v2Last.walls >= 0 && walls > v2Last.walls) v2Event('wall_piece_hung');
     v2Last.walls = walls;
     const fish = FISH_IDS.reduce((n, id) => n + ((inv.materials as Record<string, number | undefined>)[id] ?? 0), 0);
@@ -709,7 +711,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Last.fish = fish;
     // A state, not a moment: a seed that dropped BEFORE the first_seed step opened (during the punch / pick-up steps) counts.
     v2HasSeed = hasSeed(inv.materials);
-    v2WallId = inv.furniture.find((f) => getFurnitureType(f.typeId).wall === true)?.typeId ?? null;
+    v2WallId = decorPieceInBag(inv.furniture.map((f) => f.typeId), (id) => getFurnitureType(id));
     v2BagWall = v2WallId !== null;
     v2Dish = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id) && !isDrinkId(id));
     if (v2HasSeed && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP)) v2Event('seed_gained');

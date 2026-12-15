@@ -942,6 +942,9 @@ body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
    camera no longer moves them). They hide while a panel or a drawer is open and outside the tavern rooms. */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .service-tags,
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .regular-tags,
+/* T15B-3: and while a small dialog (confirm shade: a buy, the layout card, the item card) is up. */
+body:has(.confirm-shade) #ui .service-tags,
+body:has(.confirm-shade) #ui .regular-tags,
 #ui.ch3d-on .service-tags,
 #ui.ch3d-on .regular-tags,
 #ui.inv3d-on .service-tags,

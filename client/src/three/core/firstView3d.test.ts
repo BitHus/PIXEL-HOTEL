@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { phoneZoomCentre } from './firstView3d.ts';
+import { phoneFloorOf, phoneZoomCentre, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
+
+describe('T15B-5 the tavern frames its whole work line on a phone', () => {
+  it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
+    expect(phoneFloorOf('shop')).toBe(TAVERN_PHONE_ZOOM);
+    expect(phoneFloorOf('hotel')).toBeGreaterThan(TAVERN_PHONE_ZOOM);
+    expect(TAVERN_PHONE_ZOOM).toBeGreaterThanOrEqual(0.7);
+  });
+});
 
 describe('phone zoom-in centre', () => {
   const avatar = { x: 2, z: 9 };

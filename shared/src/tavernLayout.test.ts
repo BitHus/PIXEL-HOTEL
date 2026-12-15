@@ -203,8 +203,13 @@ describe('migration 55 -> 56 and the choice', () => {
         expect(inRect('stove', back.kitchen)).toBe(true);
         expect(inRect('serving_hatch', back.pass)).toBe(true);
       } else {
-        // keep: what still stood on floor stayed exactly where it was; the rest is in the bag, never moved elsewhere
-        for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null && x.typeId !== 'bar')) {
+        // keep: what still stood on floor stayed exactly where it was; a station that did not fit is in its own back room (T15B-2), the
+        // rest is in the bag, never moved elsewhere
+        for (const id of ['brewing_barrel', 'stove', 'serving_hatch']) expect(s.items.find((x) => x.typeId === id)!.roomId, `keep: ${id} stays in the room`).toBe(room.id);
+        expect(inRect('stove', back.kitchen)).toBe(true);
+        expect(inRect('brewing_barrel', back.brewhouse)).toBe(true);
+        expect(inRect('serving_hatch', { x: Math.min(back.kitchen.x, back.pass.x), y: back.kitchen.y, w: back.kitchen.w + back.kitchen.x - Math.min(back.kitchen.x, back.pass.x), h: back.pass.y + back.pass.h - back.kitchen.y })).toBe(true);
+        for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null && x.typeId !== 'bar' && !['brewing_barrel', 'stove', 'serving_hatch'].includes(x.typeId))) {
           const was = before.items.find((o) => o.uid === i.uid)!;
           expect([i.x, i.y], i.typeId).toEqual([was.x, was.y]);
         }
@@ -220,6 +225,24 @@ describe('migration 55 -> 56 and the choice', () => {
       }
     });
   }
+
+  it('T15B-2: Keep mine on the real SAVE 55 start layout keeps the stove, the barrel and the hatch usable (reachable), never in the bag', () => {
+    for (const make of [openAnnexStart, save55]) {
+      const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: make() }));
+      if (!r.ok) throw new Error('load');
+      const s = chooseTavernLayout(r.state, 'keep', 5)!;
+      const room = tavernOf(s);
+      const grid = gridOf(s);
+      const reach = reachFrom(grid, doorIn(room));
+      for (const id of ['brewing_barrel', 'stove', 'serving_hatch']) {
+        const it = s.items.find((i) => i.typeId === id)!;
+        expect(it.roomId, `${make.name} ${id}`).toBe(room.id);
+        expect(reached(grid, reach, standPointFor(it, getFurnitureType(id))), `${make.name} ${id} reachable`).toBe(true);
+      }
+      // the toast names what DID go to the bag: on the open-annex start only the two bar stools (they stood on the new staff strip)
+      if (make === openAnnexStart) expect(s.items.filter((i) => i.roomId === null).map((i) => i.typeId).sort()).toEqual(['bar_stool', 'bar_stool']);
+    }
+  });
 
   it('blocks on cells that are no floor any more come back to the bag through the ledger', () => {
     const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: save55() }));

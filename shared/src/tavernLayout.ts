@@ -4,7 +4,8 @@
 // - markApartOffer: migration 55 -> 56. Every old tavern on a shape with back-room data gets `apartOffer` (nothing moves, the floor stays).
 // - chooseTavernLayout: the player's answer on the card. Both answers build the new floor (backRooms 'apart'); then
 //   'keep' (Keep mine): every piece that still stands well stays exactly where it is; the BAR always moves (its old row is the new wall) to the
-//     start bar row in the hall, the register and taps riding along; whatever else no longer fits goes to the bag.
+//     start bar row in the hall, the register and taps riding along; a station that no longer fits goes to the nearest free spot in its back
+//     room (T15B-2: never a bagged stove while the kitchen has room); whatever else no longer fits goes to the bag.
 //   'rearrange' (Rearrange for me): the same bar move, then the start pieces (first table, its chairs, bar stools, barrel, stove, hatch) go to
 //     the spots a new tavern has them on, the other brewing barrels and cask racks into the brewhouse and the other stoves, prep tables and
 //     hatches into the kitchen (nearest free spot in that room); other pieces that no longer fit go to the nearest free spot, else the bag.
@@ -128,6 +129,23 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
 }
 
 /**
+ * Keep mine, a piece that no longer stands well (T15B-2, tester 15 Dec B: the stove, the hatch and on old saves the barrel went to the bag, so
+ * a player could not cook or brew until he found and placed them): a STATION (barrel, cask rack, stove, prep table, hatch) goes to the free
+ * spot nearest its start spot in its own back room, else the nearest free spot anywhere (from where it stood); only when nothing is free, or
+ * for any other piece, it goes to the bag.
+ */
+function keepStation(room: Room, back: NonNullable<ReturnType<typeof roomApart>>, items: FurnitureItem[], it: FurnitureItem): FurnitureItem[] {
+  const t = getFurnitureType(it.typeId);
+  const home = homeOf(t);
+  if (!home) return toBag(room, items, it);
+  const spot = stationSpot(room, items, it, back[home]);
+  if (spot) return moveTo(items, it, spot);
+  const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
+  const pose = nearestValidPlacement(room, rest, t, it.facing, { x: it.x, y: it.y });
+  return pose ? moveTo(items, it, pose) : toBag(room, items, it);
+}
+
+/**
  * The player's answer on the 'Rearrange for me / Keep mine' card (see the file head). Null when the tavern does not wait for it.
  * `at` = the game clock (ledger entries, machines handing back their contents).
  */
@@ -154,7 +172,7 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
     for (const it of floorOf()) {
       const t = getFurnitureType(it.typeId);
       if (isBar(t) || !t.blocks) continue;
-      if (clear.some((c) => rectsOverlap(c, footprintRect(it, t)))) items = mode === 'keep' ? toBag(room, items, it) : moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
+      if (clear.some((c) => rectsOverlap(c, footprintRect(it, t)))) items = mode === 'keep' && !homeOf(t) ? toBag(room, items, it) : moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
     }
     const sorted = bars.slice().sort((a, b) => a.y - b.y || a.x - b.x);
     sorted.forEach((b, k) => {
@@ -210,7 +228,7 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
     const cur = items.find((i) => i.uid === it.uid)!;
     if (cur.roomId !== id || standsWell(room, items, cur)) continue;
     if (mode === 'keep') {
-      items = toBag(room, items, cur);
+      items = keepStation(room, back, items, cur);
       continue;
     }
     const t = getFurnitureType(cur.typeId);

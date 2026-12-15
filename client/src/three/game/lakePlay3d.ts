@@ -32,6 +32,7 @@ import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { createParkLife, type ParkLife3d } from '../outdoors/parkLife3d.ts';
+import { parkourOn } from '../outdoors/parkourGate.ts';
 import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { reelFeedback } from '../../lakeside/lakeFeel.ts';
@@ -383,7 +384,7 @@ export function setupLake3d(h: Lake3dHooks) {
     checkAt = now + BAIT_CHECK_MS;
     if (active && !stirred && arrivedAt) stirred = leftArrival(arrivedAt, me.pos);
     const near = active ? stirred && waterNear(me.pos, isWater) : realmOn && (realmNear?.() ?? false);
-    tray.show(baitTrayShown({ place: active || realmOn, nearWater: near, lineOut: session !== null || casting }));
+    tray.show(baitTrayShown({ place: active || realmOn, nearWater: near, lineOut: session !== null || casting, parkour: parkourOn() }));
   }
 
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
