@@ -77,6 +77,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'slate_roof_seed', 'wood_shingles_seed', 'castle_stone_seed', 'herringbone_seed', 'lattice_seed', 'moss_block_seed', 'gingerbread_seed',
   'woven_rug_seed', 'leaded_window_seed', 'flower_bed_seed', 'toadstool_seed', 'gift_box_seed', 'banner_block_seed', 'star_lantern_seed',
   'firefly_hedge_seed', 'glowshroom_seed', 'aurora_glass_seed',
+  // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods
+  'toy_door', 'kick_ball', 'campfire_block', 'toy_door_seed', 'kick_ball_seed', 'campfire_block_seed',
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
   'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
   'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',

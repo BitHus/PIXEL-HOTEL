@@ -16,9 +16,11 @@ const tick = (r: DungeonRun, n = 1, inputs: Parameters<typeof step>[1] = []): Du
 };
 
 describe('3.2b new monsters: the flag and the spawn', () => {
-  it('is off by default; ?mobs=1 / ?mobs=0 switch it for one page', () => {
-    expect(NEW_MOBS_ENABLED).toBe(false);
-    expect(newMobsOnOf(null)).toBe(false);
+  it('is ON by default since D11 (15 Dec); ?mobs=1 / ?mobs=0 switch it for one page', () => {
+    expect(NEW_MOBS_ENABLED).toBe(true);
+    expect(newMobsOnOf(null)).toBe(true);
+    expect(newMobsOnOf('0')).toBe(false);
+    expect(newMobsOnOf(null, false)).toBe(false);
     expect(newMobsOnOf('1')).toBe(true);
     expect(newMobsOnOf('0', true)).toBe(false);
     expect(DUNGEON_ROUNDS[2].enemies).not.toContain('wickling');

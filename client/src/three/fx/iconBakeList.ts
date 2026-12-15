@@ -125,6 +125,10 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   midwinter_stamp_2026: ['ks_stamp', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   pine_bough: ['ks_bough', { d: C.forest, m: C.green, l: C.lime, a: C.red }],
   old_one_scale: ['ks_old_scale', { d: C.navy, m: C.sky, l: C.cyan, a: C.silver }],
+  // DB-3 (15 Dec): the D7 toy blocks' bag pictures show the thing (door, ball, fire), not a patterned cube (bake --set=misc --only=<id>)
+  toy_door: ['ks_toy_door', { d: C.walnut, m: C.oak, l: C.sand, a: C.amber }],
+  kick_ball: ['ks_kick_ball', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
+  campfire_block: ['ks_campfire', { d: C.walnut, m: C.oak, l: C.sand, a: C.orange }],
 };
 /** ICON AUDIT GARMENT CHARMS R4 (fx/garmentCharms3d.ts): every top, bottoms, hat and outer piece = the doll's own worn piece without
  *  the body. Hair ids are not here (no hair in 3D: they keep their old picture, owner OPEN). */

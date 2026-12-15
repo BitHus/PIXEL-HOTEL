@@ -23,5 +23,6 @@ export * from './placement.ts';
 export { isSolidProp, SOLID_PROPS } from './themes.ts';
 export { floorLandmark, landmarkNear, landmarkWhisper } from './landmarkWake.ts';
 export { applySmash, landmarkChoiceOpen, lifeHash, smashInReach } from './cryptLife.ts';
+export { fixedEnemy, spreadFight } from './cryptFight.ts';
 export * from './floorMood.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';

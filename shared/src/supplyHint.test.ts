@@ -3,6 +3,10 @@ import { describe, expect, it } from 'vitest';
 import type { SupplyInput } from './supplyHint.ts';
 import { cropPlural, missingCrop, supplyGoal, supplyHint } from './supplyHint.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { getDrinkType } from './materials.ts';
+import { RENOWN_BASE, START_CROPS, START_FARM_SEEDS, TAVERN_START_DRINK } from './config.ts';
+import type { MaterialId } from './types.ts';
+import { isUnlocked, unlockedFrom } from './staging.ts';
 
 const empty: SupplyInput['tavern'] = { taps: [], tray: [], stash: [], brews: [], cooks: [] };
 const inp = (materials: SupplyInput['materials'], tavern: Partial<SupplyInput['tavern']> = {}, landOpen = true): SupplyInput => ({ materials, tavern: { ...empty, ...tavern }, landOpen });
@@ -48,6 +52,28 @@ describe('supplyHint', () => {
     const g = supplyGoal({ turnip: 1, turnip_seed: 3 }, true);
     expect(g).toMatchObject({ crop: 'potato', go: 'square', title: 'Get turnips and potatoes for root ale' });
     expect(g!.why).toBe('Root ale needs 2 turnips + 1 potato. Plant your 3 turnip seeds on Your land. The Seed Barrow on the castle square sells potato seeds to grow on Your land.');
+  });
+  it('T14-2 gate: on a new staged save the place the dry line names is open by the time the starter drinks are served', () => {
+    const s = createNewPlayer();
+    expect(s.player.staged).toBe(true);
+    // The bag after character creation: the start crops (exactly one brew) and the start seeds. Dishes from the cook step's turnips only add
+    // renown, so they are left out (the count stays on the safe side).
+    const bag: Partial<Record<MaterialId, number>> = { ...s.player.materials, ...START_CROPS, ...START_FARM_SEEDS };
+    const ale = getDrinkType(TAVERN_START_DRINK);
+    const onTaps = s.tavern.taps.reduce((n, t) => n + t.mugs, 0);
+    const inputs = Object.entries(ale.inputs) as [MaterialId, number][];
+    const brews = Math.min(...inputs.map(([id, need]) => Math.floor((bag[id] ?? 0) / need)));
+    expect(brews).toBeGreaterThan(0);
+    // Every served guest gives at least RENOWN_BASE renown (renown.ts); the start taps + the brews the start bag allows run dry together.
+    const renown = (onTaps + brews * ale.mugs) * RENOWN_BASE;
+    const open = unlockedFrom({ staged: true, renown, level: 1, used: [] }, true);
+    expect(open).toContain('land');
+    // The bag after those brews: the goal points at the land or the always-open castle square, never at a closed place.
+    const left = { ...bag };
+    for (const [id, need] of inputs) left[id] = (left[id] ?? 0) - need * brews;
+    const g = supplyGoal(left, open.includes('land'));
+    expect(g).not.toBeNull();
+    expect(g!.go === 'land' ? open.includes('land') : isUnlocked(open, 'square')).toBe(true);
   });
   it('T14-2 supplyGoal: seeds of the missing crop in the bag + land open = plant them; land closed = the stall; can brew = null', () => {
     expect(supplyGoal({ potato: 1, turnip_seed: 3 }, true)).toMatchObject({ crop: 'turnip', go: 'land' });

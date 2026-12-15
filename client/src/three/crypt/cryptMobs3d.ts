@@ -3,7 +3,7 @@
 // health bar once hurt; ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { CRYPT_EYES_PX, DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
 import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
@@ -11,6 +11,7 @@ import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { canSee } from './cryptLayout.ts';
 import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
+import { eyesInDark } from './darkEyes.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
 
@@ -24,6 +25,9 @@ export interface MobDraw {
   frozen?: boolean;
 }
 const red = new THREE.Color('#e43b44');
+/** D11 EYES IN THE DARK: the most enemies whose eyes show at once (two boxes each, one instanced draw call, none while empty). */
+const EYES_MAX = 16;
+const REDUCED_EYES = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const hot = new THREE.Color('#ffffff');
 
 interface MobView {
@@ -67,13 +71,25 @@ export class CryptMobs3d {
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
   private now = 0;
+  /** D11: the glinting eye pairs of awake enemies beyond the light (fog off: they glow through the dark). */
+  private readonly eyes: THREE.InstancedMesh;
+  private readonly eyeM = new THREE.Matrix4();
+  private readonly eyeQ = new THREE.Quaternion();
+  private readonly eyeV = new THREE.Vector3();
+  private readonly eyeS = new THREE.Vector3();
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     this.gemField = new GemField(this.group);
+    this.eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#feae34', fog: false }), EYES_MAX * 2);
+    this.eyes.count = 0;
+    this.eyes.frustumCulled = false;
+    this.eyes.renderOrder = 2;
+    this.group.add(this.eyes);
   }
 
   clear(): void {
+    this.eyes.count = 0;
     for (const v of this.mobs.values()) this.group.remove(v.root);
     for (const v of this.drops.values()) {
       disposeGeometry(v.root);
@@ -165,6 +181,7 @@ export class CryptMobs3d {
     const cols = run.map.cols;
     const k = Math.min(1, dtS * 12);
     const alive = new Set<number>();
+    let eyesShown = 0;
     for (const e of run.enemies) {
       if (e.hp <= 0) continue;
       alive.add(e.id);
@@ -210,7 +227,12 @@ export class CryptMobs3d {
       const kb = knockOffset(v.hitAt, v.kx, v.kz, t);
       v.root.position.set(sep.x + kb.x, 0, sep.z + kb.z);
       // RUN 3D-5 #10: lit (the light radius) AND in sight (no wall between): the light alone reached through walls into the dark.
-      v.root.visible = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U)) && canSee(run.map, avatar.x, avatar.z, e.x / U, e.y / U, this.solidOf(run));
+      const isLit = lit.has(Math.floor(e.y / U) * cols + Math.floor(e.x / U));
+      const near = Math.hypot(e.x / U - avatar.x, e.y / U - avatar.z) * U <= CRYPT_EYES_PX;
+      const inSight = (isLit || near) && canSee(run.map, avatar.x, avatar.z, e.x / U, e.y / U, this.solidOf(run));
+      v.root.visible = isLit && inSight;
+      // D11: beyond the light, an awake enemy in sight shows two glinting eyes (darkEyes.ts) that look at the avatar.
+      if (eyesShown < EYES_MAX && eyesInDark(run, e, v.root.visible, inSight, { x: avatar.x * U, y: avatar.z * U })) this.eyePair(eyesShown++, v, e.id, t, avatar);
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
@@ -259,6 +281,27 @@ export class CryptMobs3d {
       v.bar.setFrac(e.hp / e.maxHp);
     }
     for (const id of [...this.mobs.keys()]) if (!alive.has(id)) this.kill(id);
+    this.eyes.count = eyesShown * 2;
+    if (eyesShown > 0) this.eyes.instanceMatrix.needsUpdate = true;
+  }
+
+  /** Pair i of the eyes: two small glowing boxes at the enemy's head height, side by side across its line to the avatar; a slow
+   *  blink now and then (none under reduced motion). */
+  private eyePair(i: number, v: MobView, id: number, t: number, avatar: { x: number; z: number }): void {
+    const dx = avatar.x - v.x;
+    const dz = avatar.z - v.z;
+    const d = Math.hypot(dx, dz) || 1;
+    const sx = -dz / d;
+    const sz = dx / d;
+    const blink = !REDUCED_EYES && (t * 0.45 + id * 0.37) % 1 < 0.05 ? 0.15 : 1;
+    const h = (v.kind === 'bat' ? 1.0 : v.top * 0.78) + (v.kind === 'bat' ? Math.sin(t * 6 + id) * 0.1 : 0);
+    this.eyeQ.setFromAxisAngle(this.eyeV.set(0, 1, 0), Math.atan2(dx, dz));
+    this.eyeS.set(0.09, 0.07 * blink, 0.04);
+    for (const side of [-1, 1]) {
+      this.eyeV.set(v.x + sx * side * 0.09 + (dx / d) * 0.2, h, v.z + sz * side * 0.09 + (dz / d) * 0.2);
+      this.eyeM.compose(this.eyeV, this.eyeQ, this.eyeS);
+      this.eyes.setMatrixAt(i * 2 + (side < 0 ? 0 : 1), this.eyeM);
+    }
   }
 
   private updateRest(dtS: number, t: number, run: DungeonRun, avatar: { x: number; z: number }): void {

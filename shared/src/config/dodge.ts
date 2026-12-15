@@ -1,10 +1,10 @@
 // ---------- L7 DODGE ENEMIES (owner 3 Dec: enemies that shoot, lasers you must dodge; docs/ROADMAP.md L7) ----------
-// ALL behind DODGE_ENEMIES_ENABLED (false): a run only gets these when it is started with the flag (run.dodge is set), so live
-// floors, drops and balance are untouched. Trial switch in the address: ?dodge=1 (shared dungeon/dodgeSpawn.ts dodgeEnemiesOnOf).
+// ALL behind DODGE_ENEMIES_ENABLED (ON since D11, 15 Dec; was false): a run only gets these when it is started with the flag (run.dodge
+// is set); runs already going and Today's crypt keep what they had. Enemies are converted, never added (no extra drops or gold). Trial switch in the address: ?dodge=1 (shared dungeon/dodgeSpawn.ts dodgeEnemiesOnOf).
 // Every number here is a PROPOSAL (OWNER OPEN). Stats of the two enemies: ENEMIES.ash_bowman / ENEMIES.laser_sentinel.
 
 /** Kill switch: false = no run gets ranged enemies, laser sentinels or laser rooms. */
-export const DODGE_ENEMIES_ENABLED = false;
+export const DODGE_ENEMIES_ENABLED = true;
 /** Accessibility 'slower telegraphs' (run.dodge.slow): every aim line and warning line of this file lasts this many times longer. */
 export const TELEGRAPH_SLOW_MULT = 1.5;
 

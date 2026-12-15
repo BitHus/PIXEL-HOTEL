@@ -73,6 +73,7 @@ import { applyDodge } from './dodgeSpawn.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
+import { spreadFight } from './cryptFight.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -707,6 +708,8 @@ function deeper(r: DungeonRun): void {
   // RT2 TODAY'S CRYPT: every floor of a daily run gets its twist.
   const twist = !digPlan && r.place === 'crypt' ? runTwist(r) : null;
   if (twist) plan = applyTwist(plan, twist, r.floor + 1);
+  // D11 CRYPT 2: the next floor's enemies keep clear of the arrival stairs and spread over the fight rooms (moved, never added).
+  if (r.life && !digPlan && r.place === 'crypt') plan = spreadFight(plan, r.seed, r.floor + 1);
   if (r.dodge && !digPlan && r.place === 'crypt') {
     // L7: the next floor's bowmen, sentinels and laser room; nothing of this floor flies on.
     const d = applyDodge(plan, r.seed, r.floor + 1);

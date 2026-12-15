@@ -1,10 +1,10 @@
 // ---------- 3.2b NEW MONSTERS: Wickling (easy) + Tomb Ram (hard) (PLAN-CONTROLS-MOBS part B, B3 / B5) ----------
-// ALL behind NEW_MOBS_ENABLED (false): only a crypt run STARTED with the flag gets them (run.mobs), so live floors, drops, gold and
-// gems are untouched. Trial switch in the address: ?mobs=1 (shared dungeon/newMobs.ts newMobsOnOf). Every number here and in
+// ALL behind NEW_MOBS_ENABLED (ON since D11, 15 Dec; was false): only a crypt run STARTED with the flag gets them (run.mobs); enemies
+// are converted, never added (a burst Wickling pays nothing, so gold and gems can only go down a little). Trial switch in the address: ?mobs=1 (shared dungeon/newMobs.ts newMobsOnOf). Every number here and in
 // ENEMIES.wickling / ENEMIES.tomb_ram is a PROPOSAL (OWNER OPEN).
 
 /** Kill switch: false = no run gets Wicklings or Tomb Rams. */
-export const NEW_MOBS_ENABLED = false;
+export const NEW_MOBS_ENABLED = true;
 
 // WICKLING (exploder, EASY): a walking candle. Next to you (within ATTACK_REACH) its flame grows ENEMIES.wickling.windupMs, then it
 // BURSTS: everyone within WICKLING_BURST_PX of its middle is hit (a roll's safe window dodges it). It is gone after the burst

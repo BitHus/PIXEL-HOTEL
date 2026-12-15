@@ -8,7 +8,7 @@
 // rolls (toward the steering finger, else the rule's choice) with a squash; 'dodged!' floats when the roll's safe window saved you. The exit choice, Resume and the result (death) use the 2D run screens. No rule here.
 import * as THREE from 'three';
 import {
-  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_LIGHT_PX, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
+  ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
   dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -41,7 +41,8 @@ import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
 import { bossBar } from './cryptBeats.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
-import { CryptLife3d, SMASH_TONES } from './cryptLife3d.ts';
+import { CryptLife3d, SMASH_BURST, SMASH_TONES } from './cryptLife3d.ts';
+import { cryptSightPx } from './darkEyes.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -111,6 +112,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   // The avatar's torch: the one warm light that always goes with you (soft, a slow gentle flicker).
   const torch = new THREE.PointLight(hex('orange'), CRYPT_LOOK.torch, CRYPT_LOOK.torchReach, 1.7);
   let torchPower = CRYPT_LOOK.torch;
+  /** D11 LF18: the fog's light radius (px) of this run's torch (darkEyes.ts cryptSightPx). */
+  let sightPx = cryptSightPx(CRYPT_LOOK.torchReach);
   /** RT2: the light and the HUD chip of this run's twist (a plain run = the values above). RT4: the floor's mood colours the fog,
    *  the sky light and the particles (cryptMood.ts; the Old Crypt mood = RT1's values exactly). */
   function applyLook(r: DungeonRun): void {
@@ -125,6 +128,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     moon.intensity = look.moon;
     motes.setKind(mood.motes, { x: r.player.x / U, z: r.player.y / U });
     torch.distance = look.torchReach;
+    sightPx = cryptSightPx(look.torchReach);
     torchPower = look.torch;
     hud.twist(twistChip(r));
   }
@@ -535,7 +539,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           h.sfx?.('break');
           haptic('break');
           if (at) {
-            fx.kill(SMASH_TONES[e.kind], at, at.x - disp.x / U, at.z - disp.y / U, prefersReducedMotion());
+            fx.kill(SMASH_TONES[e.kind], at, at.x - disp.x / U, at.z - disp.y / U, prefersReducedMotion(), SMASH_BURST[e.kind]); // D11: splinters + dust
             if (e.stash) {
               fx.pillar(at, '#feae34', 1);
               burst(at, 6);
@@ -820,7 +824,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       const ax = disp.x / U;
       const az = disp.y / U;
-      fog.update(r.map, disp, DUNGEON_LIGHT_PX);
+      fog.update(r.map, disp, sightPx);
       const g = rig.ground();
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });

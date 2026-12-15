@@ -1,6 +1,7 @@
 export * from './config.ts';
 export * from './types.ts';
 export * from './room.ts';
+export * from './doorTap.ts';
 export * from './nav.ts';
 export * from './navHeights.ts';
 export * from './stairs.ts';

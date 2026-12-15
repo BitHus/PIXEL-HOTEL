@@ -1,3 +1,15 @@
+2026-12-15 [coder D11 CRYPT 2 + D2-ART, no SAVE bump, no server change; NUMBERS OWNER OPEN] The four built crypt enemies are ON (Wickling, Tomb Ram, Ash Bowman, Laser Sentinel + laser room). Life runs: no enemy within 6 blocks of the spawn and empty fight rooms 33% -> 10% (shared cryptFight.ts; enemies moved, never added: gold / xp unchanged). Crypt sight 224 -> 256 px, eyes glint in the dark up to 416 px; breakables lean, rattle, have a warm rim and break with a pop, splinters and dust. Sim: rolling player dies less than before, a never-rolling one about 2x at levels 1-5 (NOTES D11 CRYPT 2).
+
+2026-12-15 [artist KITCHEN OPTION 2 BOX MOCK IN THE GAME, look only, dev / local hosts only, no rule / save / SAVE change] `?kitmock` (option 2 apart) or `?kitmock=compact` (option 1) swaps the tavern for a box mock on the same cells: three floors, a light tint per zone, brewhouse vat + casks, the pass as a lit shelf, rails + swing gates, worn lanes, numbered prep -> cook -> pass and brew -> taps chains (client/src/three/tavern/kitchenMock*.ts, one hook in tavernLife3d). Routes proven by kitchenMock.test.ts. Write-up, game patterns and recommendation (build option 2): docs/PLAN-KITCHEN-15DEC.md; shots docs/art-sheets/kitchen-15dec.
+
+2026-12-15 [artist DB-3 ICONS, look only: no rule, number or SAVE change] Little door, kick ball and campfire got their own bag / Book icons (keepsake charms in fx/keepsakeCharms3d.ts, baked with icon-bake --set=misc) and joined the 3D family list with their seed pods (before the 3D bag drew plain code cubes). Sheet docs/art-sheets/db3-15dec. The world blocks are still boxes (open, NOTES D7).
+
+2026-12-15 [coder, DB-2 + DB-5 + DB-7, no SAVE bump] Doorway tap zone = mat width, 8 to 56 px past the line (shared/src/doorTap.ts, DOOR_TAP_BEYOND_PX 64 -> 56, new DOOR_TAP_START_PX 8); lobby: door arrival frames the mat, doorway tap walks out; town bubbles drop below the top bar; castle yard behind the north wall is a lawn with paths, warm halls, merlons, gate, trees.
+
+2026-12-15 [ui, DB-4 + DB-6] Place ribbon rides above a phone toast; emote wheel Cheer = star, Yawn = zzz (new code icons). DB-2, 3, 5, 7 left (door zone rule, art, lobby camera, backdrop: not UI).
+
+2026-12-15 [coder T14-2/3/4, test + docs only, no rule / number / SAVE change] The three first-hour fixes were already in the code (commit cdcf8f6d); checked them and added a gate test: on a new save the land (or the always-open square) the dry-bar line names is open before the bar runs dry (140 renown vs the land step 80). ROADMAP ticked; browser check still open.
+
 2026-12-14 [tester B, commit 82168b2a, local build + local server, no production code] SHIP: no HIGH; MED DB-1 the online dot hides under the Lv badge (e2e/_t14db_bugs.mjs FAILS); LOWs in docs/FIXLIST.md TESTER 14 DEC B.
 
 2026-12-14 DEPTH WAVE 2b: fish fight in three styles with line tension (NOTES D3); the new-version chip names the newest letter; deploy uploads pages last and health reports the build id (NOTES U1 + U2).

@@ -5,7 +5,7 @@
 //   3. the stick / WASD pushed out through the door for DOOR_LEAN_MS while on its mat.
 // A floor tap, a hold-walk or a path that ends on or crosses a mat never goes. The pure step (doorStep) is tested; the watch (createDoorWatch)
 // reads the stick store and drives the button. Open roads that need a walk to the map's far edge keep their walk-on exits (NOTES DOOR INTENT).
-import { BUILD_CELL, DOOR_LEAN_DOT, DOOR_LEAN_MS, DOOR_TAP_BEYOND_PX, DOOR_ZONE_W, doorX, doorY, doorZoneRect, type Point, type Room } from '@pixel-hotel/shared';
+import { DOOR_LEAN_DOT, DOOR_LEAN_MS, doorZoneRect, type Point, type Room } from '@pixel-hotel/shared';
 import { hideDoorOffer, showDoorOffer } from './doorOffer3d.ts';
 
 export interface Vec {
@@ -64,12 +64,8 @@ export function matMiddle(room: Room): Point {
   return { x: z.x + z.w / 2, y: z.y + z.h / 2 };
 }
 
-/** Pure: a tap on a room's bottom doorway itself (past the door line, within the opening), not on the mat inside. */
-export function tapsDoorway(room: Room, p: Point): boolean {
-  const x = doorX(room);
-  const y = doorY(room);
-  return Math.abs(p.x - x) <= DOOR_ZONE_W / 2 + BUILD_CELL / 2 && p.y >= y && p.y < y + DOOR_TAP_BEYOND_PX;
-}
+/** Pure: a tap on a room's bottom doorway itself (the rule and its zone live in shared/src/doorTap.ts, DB-2). */
+export { tapsDoorway } from '@pixel-hotel/shared';
 
 // ---------- the stick store (stickWalk3d.ts writes it every frame) ----------
 

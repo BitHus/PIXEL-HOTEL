@@ -173,17 +173,46 @@ function sideTemplate(side: BackdropSide, w: number, h: number, exits: readonly 
   // THE CASTLE (north, behind the town's wall): a stone yard, a second curtain wall with towers, long slate-roofed halls.
   const castle = side === 'north' ? { x0: -4, x1: w + 4, deep: 15 } : null;
   if (castle) {
-    quad(castle.x0, -0.4, castle.x1, castle.deep, tint('steel', 0.1, snow), 0.004);
+    // DB-7 (tester 14 Dec B: "flat grey slabs behind the wall read as unfinished"): the inner yard is a LAWN with flagstone paths (the
+    // middle path from the north gate to the keep gate, a cross path), the halls are warm stone with windows, doors and red-plum roofs,
+    // the curtain wall has merlons, a gate and banners, a few round trees stand on the grass. Cheap: quads and plain boxes (no rounding).
+    const mid = (castle.x0 + castle.x1) / 2;
+    quad(castle.x0, -0.4, castle.x1, castle.deep, tint(snow ? 'white' : 'green', snow ? 0.1 : 0.18, snow), 0.004);
+    // Darker grass along the walls and in two lawn beds, so the green is not one flat sheet.
+    quad(castle.x0, castle.deep - 1.6, castle.x1, castle.deep, tint(snow ? 'silver' : 'forest', 0.2, snow), 0.005);
+    for (const [ua, va, ub, vb] of [[mid - 15, 1.4, mid - 5, 5], [mid + 5, 1.4, mid + 15, 5]] as const) quad(ua, va, ub, vb, tint(snow ? 'silver' : 'lime', 0.22, snow), 0.005);
+    // The paths: a sand bed, flagstones on the middle one.
+    quad(mid - 1.6, -0.4, mid + 1.6, castle.deep, tint('sand', 0.3, snow), 0.006);
+    quad(castle.x0 + 1, 6.2, castle.x1 - 1, 7.8, tint('sand', 0.3, snow), 0.006);
+    for (let v = 0.2, n = 0; v < castle.deep - 0.8; v += 1.5, n++)
+      for (const s of [-1, 1]) quad(mid + s * 0.1 + (s < 0 ? -1.3 : 0), v, mid + s * 0.1 + (s < 0 ? 0 : 1.3), v + 1.2, tint((n + (s > 0 ? 1 : 0)) % 2 ? 'cream' : 'silver', 0.18, snow), 0.008);
     const z = -1.3 - castle.deep;
-    box(t, castle.x1 - castle.x0, 2.6, 0.9, tint('slate', 0.12, snow), (castle.x0 + castle.x1) / 2, 0, z, 0);
-    box(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), (castle.x0 + castle.x1) / 2, 2.6, z, 0);
+    box(t, castle.x1 - castle.x0, 2.6, 0.9, tint('slate', 0.12, snow), mid, 0, z, 0);
+    box(t, castle.x1 - castle.x0 + 0.2, 0.14, 1.1, tint('silver', 0.12, snow), mid, 2.6, z, 0);
+    // Merlons along the top, the keep gate (dark arch + oak doors) at the end of the path, a banner either side of it.
+    for (let x = castle.x0 + 1.2; x < castle.x1 - 1; x += 2.2) box(t, 1, 0.5, 0.9, tint('slate', 0.1, snow), x, 2.74, z, 0);
+    box(t, 2.6, 2, 0.1, tint('ink', 0.1, snow), mid, 0, z + 0.46, 0);
+    box(t, 2.2, 1.7, 0.06, tint('walnut', 0.1, snow), mid, 0, z + 0.52, 0);
+    for (const s of [-1, 1]) box(t, 0.7, 1.4, 0.06, tint('crimson', 0.1, snow), mid + s * 2.4, 1.1, z + 0.5, 0);
     for (const x of [castle.x0, castle.x1]) box(t, 0.9, 2.2, castle.deep, tint('slate', 0.08, snow), x, 0, -1.3 - castle.deep / 2, 0);
-    for (const x of [castle.x0, (castle.x0 + castle.x1) / 2 - 12, (castle.x0 + castle.x1) / 2 + 12, castle.x1]) {
+    for (const x of [castle.x0, mid - 12, mid + 12, castle.x1]) {
       cyl(t, 1.25, 1.35, 3.8, tint('steel', 0.14, snow), x, 0, z, 8);
       cyl(t, 0, 1.5, 2.2, tint(snow ? 'white' : 'plum', 0.14, snow), x, 3.8, z, 8);
     }
     const halls: [number, number, number, number][] = [[6, 9, 7, 3], [15, 11, 5, 3], [w - 7, 9, 7, 3], [w - 16, 11, 5, 3], [3, 4, 4, 2.6], [w - 3, 4, 4, 2.6]];
-    halls.forEach(([x, v, hw, hd], i) => house(t, x, -1.3 - v, hw, hd, 1.9, tint(i % 2 ? 'silver' : 'steel', 0.1, snow), tint(snow ? 'white' : 'slate', 0.1, snow), false));
+    halls.forEach(([x, v, hw, hd], i) => {
+      const hz = -1.3 - v;
+      house(t, x, hz, hw, hd, 1.9, tint(i % 2 ? 'sand' : 'cream', 0.14, snow), tint(snow ? 'white' : i % 2 ? 'crimson' : 'plum', 0.12, snow), false);
+      // The front (towards the town): an oak door in the middle, dark windows either side.
+      const front = hz + hd / 2 + 0.03;
+      box(t, 0.6, 1.05, 0.06, tint('walnut', 0.1, snow), x, 0, front, 0);
+      const n = Math.max(1, Math.floor((hw / 2 - 0.6) / 1.3));
+      for (let k = 1; k <= n; k++) for (const s of [-1, 1]) box(t, 0.42, 0.5, 0.06, tint('night', 0.1, snow), x + s * (0.4 + k * 1.3), 0.85, front, 0);
+    });
+    // A few round trees on the lawns (between the halls and the path).
+    const leaf = tint(seasonLeaf('green'), 0.12, snow);
+    const trunk = tint('walnut', 0.12, snow);
+    for (const [u, v] of [[mid - 8, 3.2], [mid + 8, 3.2], [mid - 3.5, 12.4], [mid + 3.5, 12.4]] as const) tree(t, u, -1.3 - v, 1, leaf, trunk, true);
   }
   const inCastle = (u: number, v: number): boolean => !!castle && u > castle.x0 - 1.5 && u < castle.x1 + 1.5 && v < castle.deep + 1.6;
   // The roads run on out of the gates as swaying ribbons with cart tracks (townLandscape3d.ts).

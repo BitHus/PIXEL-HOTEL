@@ -59,7 +59,23 @@ interface Shard {
   size: number;
   age: number;
   color: THREE.Color;
+  /** D11 D2-ART: a splinter is a long thin shard (a crate's planks); 1 = a cube. */
+  long: number;
 }
+
+/** D11 D2-ART: how a breakable bursts (pure, tested): a crate throws long splinters, an urn clay shards, a skull pile bone chips; all
+ *  three give a dust puff in their own dust colour. */
+export interface BurstStyle {
+  splinters: boolean;
+  /** Shards (reduced motion: 4). */
+  count: number;
+  /** Dust puff colour. */
+  dust: string;
+}
+
+/** A dust puff ball: rises, swells and fades (ms-free: seconds). */
+const PUFF_S = 0.7;
+const PUFF_BALLS = 5;
 
 interface Pillar {
   col: THREE.Mesh;
@@ -93,6 +109,8 @@ export class CryptFx3d {
   private readonly v = new THREE.Vector3();
   private readonly sc = new THREE.Vector3();
   private readonly dustGeo = new THREE.RingGeometry(0.2, 0.34, 20).rotateX(-Math.PI / 2);
+  private readonly puffGeo = new THREE.SphereGeometry(0.16, 7, 5);
+  private readonly puffs: { mesh: THREE.Mesh; vx: number; vz: number; age: number }[] = [];
 
   constructor(private readonly parent: THREE.Object3D) {
     this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff }), SHARD_MAX);
@@ -113,11 +131,11 @@ export class CryptFx3d {
   }
 
   /** A kill: shards in the enemy's colours from its body (units), flung away from the blow (dx, dz). */
-  kill(kind: EnemyKind | readonly [string, string], at: { x: number; y: number; z: number }, dx: number, dz: number, reduced: boolean): void {
-    // D2 C3: a breakable passes its own two tones instead of an enemy kind.
+  kill(kind: EnemyKind | readonly [string, string], at: { x: number; y: number; z: number }, dx: number, dz: number, reduced: boolean, style?: BurstStyle): void {
+    // D2 C3: a breakable passes its own two tones instead of an enemy kind (D11: and its burst style).
     const tones = typeof kind === 'string' ? (SHARD_TONES[kind] ?? [hex('silver'), hex('steel')]) : kind;
     const big = kind === 'bone_king';
-    const n = reduced ? 4 : SHARDS_PER_KILL * (big ? 2 : 1);
+    const n = reduced ? 4 : (style?.count ?? SHARDS_PER_KILL * (big ? 2 : 1));
     const d = Math.hypot(dx, dz) || 1;
     for (let i = 0; i < n; i++) {
       if (this.shards.length >= SHARD_MAX) this.shards.shift();
@@ -134,12 +152,26 @@ export class CryptFx3d {
         size: (big ? 0.16 : 0.11) + (i % 3) * 0.03,
         age: 0,
         color: new THREE.Color(tones[i % 2]!),
+        long: style?.splinters && i % 3 !== 2 ? 3.2 : 1,
       });
     }
+    if (style) this.puff(at, style.dust, reduced);
     const ring = new THREE.Mesh(this.dustGeo, new THREE.MeshBasicMaterial({ color: tones[0], transparent: true, opacity: 0.55, depthWrite: false }));
     ring.position.set(at.x, 0.04, at.z);
     this.parent.add(ring);
     this.dust.push({ mesh: ring, age: 0 });
+  }
+
+  /** D11 D2-ART: a puff of dust at a floor point: a few soft balls that rise, swell and fade (one ball under reduced motion). */
+  puff(at: { x: number; z: number }, color: string, reduced: boolean): void {
+    const n = reduced ? 1 : PUFF_BALLS;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + 0.3;
+      const mesh = new THREE.Mesh(this.puffGeo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.5, depthWrite: false }));
+      mesh.position.set(at.x, 0.18, at.z);
+      this.parent.add(mesh);
+      this.puffs.push({ mesh, vx: Math.cos(a) * 0.7, vz: Math.sin(a) * 0.7, age: 0 });
+    }
   }
 
   /** A light pillar at a floor point (units): gold for a chest (tall 1, gilded 1.4), cool for a landmark. */
@@ -163,6 +195,11 @@ export class CryptFx3d {
       this.parent.remove(d.mesh);
     }
     this.dust.length = 0;
+    for (const p of this.puffs) {
+      (p.mesh.material as THREE.Material).dispose();
+      this.parent.remove(p.mesh);
+    }
+    this.puffs.length = 0;
     for (const p of this.pillars) {
       p.life = 0;
       p.col.visible = p.ring.visible = false;
@@ -182,7 +219,8 @@ export class CryptFx3d {
       this.v.set(s.ox + p.x, s.oy + p.y + s.size * 0.5, s.oz + p.z);
       this.e.set(s.age * s.spin, s.age * s.spin * 0.7, 0);
       this.q.setFromEuler(this.e);
-      this.sc.setScalar(Math.max(0.001, s.size * p.s));
+      const sz = Math.max(0.001, s.size * p.s);
+      this.sc.set(sz / Math.sqrt(s.long), sz / Math.sqrt(s.long), sz * s.long);
       this.m.compose(this.v, this.q, this.sc);
       this.mesh.setMatrixAt(n, this.m);
       this.mesh.setColorAt(n, s.color);
@@ -204,6 +242,23 @@ export class CryptFx3d {
         this.parent.remove(d.mesh);
         this.dust.splice(i, 1);
       }
+    }
+    for (let i = this.puffs.length - 1; i >= 0; i--) {
+      const p = this.puffs[i]!;
+      p.age += dt;
+      const k = p.age / PUFF_S;
+      if (k >= 1) {
+        (p.mesh.material as THREE.Material).dispose();
+        this.parent.remove(p.mesh);
+        this.puffs.splice(i, 1);
+        continue;
+      }
+      const out = 1 - (1 - k) * (1 - k);
+      p.mesh.position.x += p.vx * dt * (1 - k);
+      p.mesh.position.z += p.vz * dt * (1 - k);
+      p.mesh.position.y = 0.18 + out * 0.55;
+      p.mesh.scale.setScalar(1 + out * 1.6);
+      (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.5 * (1 - k);
     }
     for (const p of this.pillars) {
       if (p.life <= 0) continue;

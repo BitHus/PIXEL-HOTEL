@@ -417,7 +417,86 @@ function sunkenCrown(k: Ramp): Part[] {
   return out;
 }
 
+// ---------------------------------------------------------------- D7 toy blocks (DB-3, 15 Dec): the bag picture is the THING, not a cube
+/** An arch outline: straight sides from yb up to ys, a half-round top. */
+const archPts = (w: number, yb: number, ys: number): Pt[] => [[-w, yb], [w, yb], [w, ys], ...arc(0, ys, w, 0, PI, 14), [-w, ys]];
+/** A flame with three tongues (wide round foot, tall middle tongue, two side licks). */
+const FLAME: Pt[] = [
+  [0, -0.55], [0.36, -0.46], [0.55, -0.18], [0.52, 0.16], [0.36, 0.52], [0.26, 0.2], [0.14, 0.42], [0.04, 0.98], [-0.14, 0.5],
+  [-0.3, 0.72], [-0.34, 0.3], [-0.5, 0.18], [-0.55, -0.16], [-0.38, -0.45],
+];
+/** LITTLE DOOR (toy_door): an arched plank door in a dark frame on a stone step: plank grooves, a lit left plank, two iron straps,
+ *  a barred peephole and a brass ring pull (accent). Same oak / walnut as the world block. */
+function toyDoor(k: Ramp): Part[] {
+  const out: Part[] = [
+    { geo: rb(1.62, 0.16, 0.7, 0.05), c: C.steel, p: [0, -1.06, 0.06] },
+    { geo: ext(archPts(0.68, -1.0, 0.22), 0.3, 0.05), c: k.d, p: [0, 0, -0.04] },
+    { geo: ext(archPts(0.52, -0.98, 0.22), 0.14, 0.04), c: k.m, p: [0, 0, 0.1] },
+    { geo: rb(0.16, 1.5, 0.05, 0.02), c: k.l, p: [-0.38, -0.12, 0.2] },
+    ...line(-0.18, -0.95, -0.18, 0.62, 0.022, k.d, 0.2),
+    ...line(0.18, -0.95, 0.18, 0.62, 0.022, k.d, 0.2),
+    // the peephole with one bar
+    { geo: ext(archPts(0.15, 0.26, 0.42), 0.04, 0.02), c: C.ink, p: [0, 0, 0.21] },
+    ...line(0, 0.26, 0, 0.56, 0.03, k.d, 0.24),
+  ];
+  for (const y of [0.02, -0.7]) {
+    out.push({ geo: rb(0.98, 0.11, 0.05, 0.03), c: C.dusk, p: [-0.06, y, 0.23] });
+    out.push({ geo: sp(0.045), c: C.steel, p: [-0.46, y + 0.01, 0.26] }, { geo: sp(0.045), c: C.steel, p: [0.3, y + 0.01, 0.26] });
+  }
+  out.push(
+    { geo: sp(0.07), c: k.d, p: [0.32, -0.3, 0.25] },
+    { geo: to(0.11, 0.035), c: A(k), p: [0.32, -0.42, 0.28] },
+  );
+  return out;
+}
+/** KICK BALL (kick_ball): a stitched leather ball, crimson with a white band (the world block's colours), seams round it,
+ *  a lit cap upper-left and a white glint. */
+function kickBall(k: Ramp): Part[] {
+  const out: Part[] = [
+    { geo: sp(0.86), c: k.m },
+    // the white band: a short wide cylinder just proud of the ball, its axis tipped toward the camera
+    { geo: cy(0.874, 0.874, 0.36, 40), c: A(k, C.white), r: [0.3, 0, 0.55] },
+    // the stitched seam across the band
+    { geo: to(0.868, 0.028), c: k.d, r: [0.2, PI / 2 - 0.35, 0] },
+    // the lit cap and glint face the camera (up and a little left in the picture), set into the surface, not a bump on the rim
+    { geo: sp(0.26), c: k.l, p: [0.02, 0.5, 0.6], s: [1.1, 0.8, 0.45] },
+    { geo: sp(0.07), c: C.white, p: [0.0, 0.56, 0.66] },
+  ];
+  return out;
+}
+/** CAMPFIRE (campfire_block): a ring of grey stones on dark ash, crossed oak logs with lit ends, a three-tongue fire (orange accent
+ *  outside, amber, a butter heart) and two sparks. */
+function campfire(k: Ramp): Part[] {
+  const out: Part[] = [{ geo: cy(0.7, 0.74, 0.08, 28), c: C.ink, p: [0, -0.74, 0] }];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * PI * 2 + 0.2;
+    const front = Math.sin(a) > -0.2; // the stones on the camera side catch the light
+    out.push({ geo: sp(0.22), c: front && Math.cos(a) < 0.5 ? C.steel : C.slate, p: [Math.cos(a) * 0.8, -0.68, Math.sin(a) * 0.8], s: [1.1, 0.75, 1] });
+  }
+  // a teepee of three logs: each leans in by t (its top to the middle), spun round the fire; r = [0, spin, lean] (Rz then Ry)
+  const t = 0.85;
+  const half = 0.55;
+  for (const [a, c] of [[0.2, k.m], [2.3, k.d], [4.3, k.m]] as const) {
+    const off = half * Math.sin(t);
+    out.push({ geo: ca(0.12, 2 * half - 0.24), c, p: [off * Math.cos(a), -0.68 + half * Math.cos(t), -off * Math.sin(a)], r: [0, a, t] });
+    // the lit cut end at the foot of the log
+    const fx = 2 * off * Math.cos(a), fz = -2 * off * Math.sin(a);
+    out.push({ geo: sp(0.12), c: k.l, p: [fx, -0.68, fz], s: [1, 0.8, 1] });
+  }
+  out.push(
+    { geo: ext(xf(FLAME, 0.72), 0.24, 0.05), c: A(k, C.orange), p: [0, 0.02, 0.06] },
+    { geo: ext(xf(FLAME, 0.48, 0, -0.08), 0.22, 0.04), c: C.amber, p: [0, 0.0, 0.16] },
+    { geo: ext(xf(FLAME, 0.24, 0, -0.2), 0.2, 0.03), c: C.butter, p: [0, 0.0, 0.26] },
+    { geo: sp(0.05), c: C.butter, p: [0.42, 0.78, 0.1] },
+    { geo: sp(0.04), c: C.amber, p: [-0.36, 0.95, 0.05] },
+  );
+  return out;
+}
+
 export const KEEPSAKE_SHAPES: Record<string, Shape> = {
+  ks_toy_door: { pose: 'stand', turn: 0.5, parts: toyDoor },
+  ks_kick_ball: { pose: 'stand', turn: 0.3, parts: kickBall },
+  ks_campfire: { pose: 'stand', turn: 0.3, parts: campfire },
   ks_armor_leather: { pose: 'face', parts: armorLeather },
   ks_armor_iron: { pose: 'face', parts: armorIron },
   ks_armor_mithril: { pose: 'face', parts: armorMithril },

@@ -33,3 +33,15 @@ export const SMASH_CARVE_MIN_WOODEN = 2;
 export const LANDMARK_PICK_BLOCKS = 2.6;
 /** 'rest': heals this share of max hp. 'ward': the next enemy hit on this floor does nothing. */
 export const LANDMARK_REST_HEAL = 0.2;
+
+// D11 CRYPT 2 (owner F16 b "the fight feels empty" + LF18 "a fair first second"; rules: shared/src/dungeon/cryptFight.ts). Only a life
+// run gets them (run.life). The enemies of a floor are MOVED, never added or removed: kinds, count, xp, drops and gold stay the same.
+/** No enemy (but the Bone King and a mimic) starts within this many blocks (Chebyshev) of the floor's spawn / arrival stairs. */
+export const CRYPT_SPAWN_SAFE_BLOCKS = 6;
+/** A fight room (not the spawn room, not a calm room, not the arena) with no enemy takes one from a room that has two or more. */
+export const CRYPT_SPREAD_ENABLED = true;
+/** 3D crypt: blocks within this radius (px) of the avatar are lit and enemies there are drawn (was DUNGEON_LIGHT_PX 224; = the torch's
+ *  8 units). A twist with a shorter torch keeps DUNGEON_LIGHT_PX. Every enemy acts from at most 192 px, so it is seen a block before. */
+export const CRYPT_SIGHT_PX = 256;
+/** 3D crypt EYES IN THE DARK: an awake enemy in line of sight beyond the light but within this range (px) shows two glinting eyes. */
+export const CRYPT_EYES_PX = 416;

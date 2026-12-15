@@ -10,9 +10,17 @@
 // it is off). A third argument `dodge` adds one section at the end: death rates per player level with the flag OFF, ON with the plain
 // bot (it never dodges) and ON with a bot that rolls out of arrows and beams:  npm run simulate:dungeon -- 300 2 dodge
 // (`dodge-only` instead of `dodge` prints just that section).
+// 3.2b NEW MONSTERS: every table runs with Wicklings and Tomb Rams when config NEW_MOBS_ENABLED is on (like the dodge flag above).
+// D11 CRYPT 2: a third argument `crypt2` adds one section: the LIVE crypt run (dodge enemies + new monsters + D2 crypt life: spread,
+// safe spawn, breakables) against the old run (all off), per player level: deaths with the plain bot and with the rolling bot, value
+// per run and kills per run:  npm run simulate:dungeon -- 300 2 crypt2   (`crypt2-only` prints just that section).
 
 import {
   DODGE_ENEMIES_ENABLED,
+  NEW_MOBS_ENABLED,
+  RAM_CHARGE_MAX_PX,
+  RAM_HIT_PX,
+  WICKLING_BURST_PX,
   DAILY_TWISTS,
   DUNGEON_ROUND,
   ENEMY_TABLES,
@@ -42,7 +50,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only';
+/** D11: `crypt2` / `crypt2-only` adds the live-crypt section. */
+const CRYPT2 = process.argv[4] === 'crypt2' || process.argv[4] === 'crypt2-only';
 const CHAIN = 10;
 const MAX_RUN_MS = 20 * 60 * 1000;
 
@@ -77,6 +87,13 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
   const open = run.chests.filter((c) => !c.opened);
   const chest = open.find((c) => bot.goal && c.x === bot.goal.x && c.y === bot.goal.y) ?? open.sort((a, b) => distance(a, p) - distance(b, p))[0];
   const exit = { x: (run.map.exit.c + 0.5) * 32, y: (run.map.exit.r + 0.5) * 32 };
+  // D11: in a life run the bot also breaks every breakable it has passed by (one of them may hold a carved chest's loot).
+  const box = chest ? null : (run.smash?.items ?? []).slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
+  if (box) {
+    if (bot.goal && bot.goal.x === box.x && bot.goal.y === box.y && p.path.length > 0) return [];
+    bot.goal = { x: box.x, y: box.y };
+    return [{ t: 'smash', id: box.id }];
+  }
   const goal = chest ? { x: chest.x, y: chest.y } : exit;
   if (bot.goal && bot.goal.x === goal.x && bot.goal.y === goal.y && p.path.length > 0 && p.targetEnemyId === null) return [];
   bot.goal = goal;
@@ -88,7 +105,20 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   const p = run.player;
   const dg = run.dodge;
   const now = run.timeMs + run.carryMs;
-  if (!dg || run.status !== 'active' || now < (p.dodgeReadyAt ?? 0)) return null;
+  if (run.status !== 'active' || now < (p.dodgeReadyAt ?? 0)) return null;
+  // 3.2b: away from a Wickling about to burst, sideways out of a Tomb Ram's lane while it paws or charges.
+  for (const e of run.enemies) {
+    if (e.hp <= 0) continue;
+    if (e.kind === 'wickling' && e.windupMs > 0 && e.windupMs <= clickMs + 100 && distance(e, p) <= WICKLING_BURST_PX + 6) {
+      const d = distance(e, p) || 1;
+      return { t: 'dodge', dx: (p.x - e.x) / d, dy: (p.y - e.y) / d };
+    }
+    if (e.kind === 'tomb_ram' && e.aim && ((e.windupMs > 0 && e.windupMs <= clickMs + 100) || (e.charge && !e.charge.hit))) {
+      const left = e.charge ? e.charge.leftPx : RAM_CHARGE_MAX_PX;
+      if (distToSegment(p, e.x, e.y, e.x + e.aim.dx * left, e.y + e.aim.dy * left) <= RAM_HIT_PX + 8) return { t: 'dodge', dx: -e.aim.dy, dy: e.aim.dx };
+    }
+  }
+  if (!dg) return null;
   for (const s of dg.shots) {
     if (s.spent) continue;
     const along = (p.x - s.x) * s.dx + (p.y - s.y) * s.dy;
@@ -104,9 +134,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}) });
+  // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
+  const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}) });
   const bot: BotState = { goal: null };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -273,7 +305,7 @@ if (!ONLY_DODGE) {
 }
 
 // ---------- L7 DODGE ENEMIES (argument `dodge`): death rates per player level, flag off / on / on with a dodging bot ----------
-if (process.argv[4] === 'dodge' || ONLY_DODGE) {
+if (process.argv[4] === 'dodge' || process.argv[4] === 'dodge-only') {
   const xpOfLevel = (level: number): number => {
     let xp = 0;
     while (levelForXp(xp) < level) xp += 5;
@@ -301,6 +333,45 @@ if (process.argv[4] === 'dodge' || ONLY_DODGE) {
       const smart = cell(true, true);
       const causes = [...on.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / (on.dead || 1)).trim()}`).join(', ');
       console.log(`${String(level).padEnd(8)}${pct(off.dead / RUNS).padStart(8)}   ${pct(on.dead / RUNS).padStart(12)}                 ${pct(smart.dead / RUNS).padStart(8)}             ${causes}`);
+    }
+  }
+}
+
+// ---------- D11 CRYPT 2 (argument `crypt2`): the live crypt run against the old one, per player level ----------
+if (CRYPT2) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12, 20];
+  const OLD = { dodge: false, extra: { mobs: false, life: false } };
+  const LIVE = { dodge: true, extra: { mobs: true, life: true } };
+  for (const round of ROUNDS) {
+    console.log(`\n=== D11 CRYPT 2, round ${round}: old run (all off) vs LIVE (dodge enemies + new monsters + crypt life), bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead: old  live plain  live rolls   value/run: old  live rolls   kills/run: old  live rolls   last hit by (live, rolling bot)');
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (cfg: typeof OLD, rolls: boolean): { dead: number; value: number; kills: number; by: Map<string, number> } => {
+        let dead = 0;
+        let value = 0;
+        let kills = 0;
+        const by = new Map<string, number>();
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], cfg.dodge, rolls, undefined, cfg.extra);
+          value += bagValue(run.banked);
+          kills += Object.values(run.kills).reduce((x: number, y) => x + (y ?? 0), 0);
+          if (run.status !== 'dead') continue;
+          dead++;
+          by.set(run.lastHitBy ?? '?', (by.get(run.lastHitBy ?? '?') ?? 0) + 1);
+        }
+        return { dead, value: value / RUNS, kills: kills / RUNS, by };
+      };
+      const old = cell(OLD, false);
+      const plain = cell(LIVE, false);
+      const rolls = cell(LIVE, true);
+      const causes = [...rolls.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / (rolls.dead || 1)).trim()}`).join(', ');
+      console.log(`${String(level).padEnd(8)}${pct(old.dead / RUNS).padStart(9)}  ${pct(plain.dead / RUNS).padStart(10)}  ${pct(rolls.dead / RUNS).padStart(10)}   ${num(old.value).padStart(14)}  ${num(rolls.value).padStart(10)}   ${old.kills.toFixed(1).padStart(14)}  ${rolls.kills.toFixed(1).padStart(10)}   ${causes}`);
     }
   }
 }

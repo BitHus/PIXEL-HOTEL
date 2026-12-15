@@ -7,6 +7,7 @@ import { DUNGEON_BLOCK, landmarkChoiceOpen, type Breakable, type DungeonRun, typ
 import { el, textButton } from '../../ui/dom.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { hex } from '../kit.ts';
+import type { BurstStyle } from './cryptFx3d.ts';
 import './cryptLife3d.css';
 
 const U = DUNGEON_BLOCK;
@@ -26,7 +27,17 @@ const MATS = {
   bone: mat(hex('cream')),
   hole: mat(hex('outline')),
   glow: new THREE.MeshStandardMaterial({ color: hex('gold'), emissive: hex('orange'), emissiveIntensity: 0.6, roughness: 0.6, metalness: 0 }),
+  // D11 D2-ART: a faint warm RIM round the body (a back-face shell, fog off) so a breakable reads in the dark beside the solid decor.
+  rimGlow: new THREE.MeshBasicMaterial({ color: hex('butter'), side: THREE.BackSide, transparent: true, opacity: 0.3, depthWrite: false, fog: false }),
 };
+/** D11 D2-ART: the rim shell's size against the piece it wraps. */
+const RIM_SCALE = 1.14;
+/** D11 D2-ART: a breakable leans this much (rad, at most; seeded by id) and rattles for RATTLE_S every RATTLE_EVERY_S (as if something
+ *  stirs inside); the break POPs (swells, squashes) for POP_S while the shards fly. */
+const LEAN_MAX = 0.13;
+const RATTLE_EVERY_S = 3.6;
+const RATTLE_S = 0.32;
+const POP_S = 0.12;
 const GEO = {
   box: new THREE.BoxGeometry(1, 1, 1),
   belly: new THREE.SphereGeometry(0.2, 8, 6),
@@ -47,6 +58,36 @@ export const SMASH_TONES: Record<Breakable['kind'], readonly [string, string]> =
   urn: [hex('clay'), hex('orange')],
   skulls: [hex('cream'), hex('orange')],
 };
+
+/** D11 D2-ART: how each breakable bursts (cryptFx3d kill style): the crate throws splinters, all three puff dust of their own colour. */
+export const SMASH_BURST: Record<Breakable['kind'], BurstStyle> = {
+  crate: { splinters: true, count: 12, dust: hex('tan') },
+  urn: { splinters: false, count: 11, dust: hex('clay') },
+  skulls: { splinters: false, count: 10, dust: hex('silver') },
+};
+
+/** D11 D2-ART: the seeded lean of breakable `id` (rad round x and z, each within LEAN_MAX; never upright). Pure. */
+export function leanOf(id: number): { x: number; z: number } {
+  const a = ((id * 2.399963) % (Math.PI * 2)) + 0.4;
+  return { x: Math.cos(a) * LEAN_MAX, z: Math.sin(a) * LEAN_MAX };
+}
+
+/** D11 D2-ART: the rattle angle at time t (s) of breakable `id`: 0 most of the time, a short damped shake every RATTLE_EVERY_S. Pure. */
+export function rattleAt(id: number, t: number): number {
+  const k = (t + id * 1.37) % RATTLE_EVERY_S;
+  if (k > RATTLE_S) return 0;
+  return Math.sin((k / RATTLE_S) * Math.PI * 5) * 0.09 * (1 - k / RATTLE_S);
+}
+
+const addRim = (m: THREE.Mesh): void => rim(m);
+
+/** The rim shell of a body piece (same geometry, a little larger, back faces only). */
+function rim(m: THREE.Mesh): void {
+  const shell = new THREE.Mesh(m.geometry, MATS.rimGlow);
+  shell.scale.setScalar(RIM_SCALE);
+  shell.renderOrder = -1;
+  m.add(shell);
+}
 
 /** A box from the shared unit box: size, centre, optional turn (z = roll in the face plane, y = yaw). */
 function box(g: THREE.Object3D, m: THREE.Material, sx: number, sy: number, sz: number, x: number, y: number, z: number, rz = 0, ry = 0): THREE.Mesh {
@@ -86,7 +127,7 @@ function buildBreakable(kind: Breakable['kind']): THREE.Group {
     // A rickety crate: pale planks, a broken lid plank sprung up, an ember X splitting the front.
     const W = 0.4;
     const H = 0.34;
-    box(g, MATS.wood, W, H, W, 0, H / 2, 0);
+    rim(box(g, MATS.wood, W, H, W, 0, H / 2, 0));
     for (const y of [0.11, 0.23]) {
       box(g, MATS.dark, W + 0.004, 0.012, W + 0.004, 0, y, 0); // plank seams all round
     }
@@ -113,6 +154,7 @@ function buildBreakable(kind: Breakable['kind']): THREE.Group {
     mouth.position.set(0, 0.026, 0);
     rim.add(mouth); // the dark open mouth on top of the rim
     g.add(belly, neck, rim, band);
+    addRim(belly);
     box(g, MATS.hole, 0.05, 0.03, 0.05, 0.09, 0.48, 0.07, 0, 0.6); // the chip out of the rim
     const zig: [number, number][] = [[-0.02, 0.38], [0.04, 0.3], [-0.03, 0.22], [0.035, 0.13], [0, 0.06]];
     for (let i = 0; i < zig.length - 1; i++) {
@@ -139,6 +181,7 @@ function buildBreakable(kind: Breakable['kind']): THREE.Group {
     const spots: [number, number, number, number][] = [[-0.12, 0.12, 0.03, 0.3], [0.12, 0.12, -0.01, -0.4], [0, 0.3, 0, 0.1]];
     for (const [x, y, z, ry] of spots) {
       const s = skull(true);
+      addRim(s.children[0] as THREE.Mesh);
       s.position.set(x, y, z);
       s.rotation.y = ry;
       g.add(s);
@@ -172,6 +215,8 @@ export class CryptLife3d {
   private readonly items = new Map<number, THREE.Group>();
   private readonly heads = new Map<number, Head>();
   private readonly blobs: Blob[] = [];
+  /** D11 D2-ART: breakables that just broke: they pop (swell, squash) for POP_S, then go. */
+  private readonly pops: { g: THREE.Group; age: number }[] = [];
   private readonly blobMat = new THREE.MeshStandardMaterial({ color: hex('lime'), roughness: 0.5, transparent: true });
   private readonly card: HTMLElement;
   private cardOn = false;
@@ -203,7 +248,10 @@ export class CryptLife3d {
       const g = buildBreakable(b.kind);
       // A small seeded turn so a row of them does not look stamped (look only; the rule's point is the block middle).
       g.position.set(b.x / U, 0, b.y / U);
-      g.rotation.y = ((b.id * 1.7) % 1) - 0.5;
+      // D11 D2-ART: it leans a little (a breakable is never stood square like the solid decor) and rattles now and then.
+      const lean = leanOf(b.id);
+      g.rotation.set(lean.x, ((b.id * 1.7) % 1) - 0.5, lean.z, 'YXZ');
+      g.userData.lean = lean;
       g.scale.setScalar(1.25);
       g.visible = false;
       this.items.set(b.id, g);
@@ -218,6 +266,8 @@ export class CryptLife3d {
     this.heads.clear();
     for (const b of this.blobs) this.group.remove(b.m);
     this.blobs.length = 0;
+    for (const p of this.pops) this.group.remove(p.g);
+    this.pops.length = 0;
     this.showCard(false);
   }
 
@@ -241,8 +291,10 @@ export class CryptLife3d {
   smash(id: number): THREE.Vector3 | null {
     const g = this.items.get(id);
     if (!g) return null;
-    this.group.remove(g);
     this.items.delete(id);
+    // D11 D2-ART: it POPS (a quick swell and squash) while the splinters fly, then it is gone (reduced motion: gone at once).
+    if (REDUCED) this.group.remove(g);
+    else this.pops.push({ g, age: 0 });
     return new THREE.Vector3(g.position.x, 0.3, g.position.z);
   }
 
@@ -291,7 +343,22 @@ export class CryptLife3d {
     MATS.glow.emissiveIntensity = REDUCED ? 0.6 : 0.55 + Math.sin(t * 2.4) * 0.25;
     for (const b of r.smash?.items ?? []) {
       const g = this.items.get(b.id);
-      if (g) g.visible = seen.has(Math.floor(b.y / U) * cols + Math.floor(b.x / U));
+      if (!g) continue;
+      g.visible = seen.has(Math.floor(b.y / U) * cols + Math.floor(b.x / U));
+      const lean = g.userData.lean as { x: number; z: number } | undefined;
+      if (lean && !REDUCED) g.rotation.z = lean.z + rattleAt(b.id, t);
+    }
+    for (let i = this.pops.length - 1; i >= 0; i--) {
+      const p = this.pops[i]!;
+      p.age += dt;
+      const k = p.age / POP_S;
+      if (k >= 1) {
+        this.group.remove(p.g);
+        this.pops.splice(i, 1);
+        continue;
+      }
+      const s = 1.25 * (1 + Math.sin(k * Math.PI) * 0.3);
+      p.g.scale.set(s, 1.25 * (1 - k * 0.85), s);
     }
     for (const [id, h] of this.heads) {
       if (!sleepingHeads.has(id)) {

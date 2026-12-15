@@ -230,6 +230,12 @@ export function setupHotel3d(h: Hotel3dHooks) {
       }
       if (h.seats.tap(ray, ground)) return true;
       if (!ground) return true;
+      // DB-5: a tap on the lobby's front doorway itself (past the mat) is a tap on the door, as in the tavern, suite and great hall:
+      // onto the mat, then out (standing on the mat already = out now).
+      if (scene.place === 'lobby' && tapsDoorway(scene.room, ground)) {
+        goSpot(matMiddle(scene.room), { at: 'door' });
+        return true;
+      }
       const s = publicSpotAt(scene, ground);
       // A tap on the spot you stand on acts at once; elsewhere walk there (stepping onto a spot acts in update()).
       if (s && spotKey(s) === lastSpot && !me.c.walking) {

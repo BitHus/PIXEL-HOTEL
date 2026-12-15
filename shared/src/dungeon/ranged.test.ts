@@ -44,9 +44,11 @@ function mapWithWalls(walls: [number, number][], cols = 12, rows = 12): DungeonM
 const arrow = (x: number, y: number, dx: number, dy: number, extra: Partial<Shot> = {}): Shot => ({ id: 1, ownerId: 9, by: 'ash_bowman', x, y, dx, dy, speed: 150, damage: 3, leftPx: ARROW_RANGE_PX, ...extra });
 
 describe('L7 flag', () => {
-  it('is off in the config and ?dodge=1 turns it on for one page', () => {
-    expect(DODGE_ENEMIES_ENABLED).toBe(false);
-    expect(dodgeEnemiesOnOf(null)).toBe(false);
+  it('is ON in the config since D11 (15 Dec) and ?dodge=0 / ?dodge=1 switch it for one page', () => {
+    expect(DODGE_ENEMIES_ENABLED).toBe(true);
+    expect(dodgeEnemiesOnOf(null)).toBe(true);
+    expect(dodgeEnemiesOnOf('0')).toBe(false);
+    expect(dodgeEnemiesOnOf(null, false)).toBe(false);
     expect(dodgeEnemiesOnOf('1')).toBe(true);
     expect(dodgeEnemiesOnOf('0', true)).toBe(false);
     expect(dodgeEnemiesOnOf('x', true)).toBe(true);

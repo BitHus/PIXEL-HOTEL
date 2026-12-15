@@ -15,7 +15,7 @@ import './emotes3d.css';
 
 // EMOTES 3D (4 Dec): laugh and the dances have their own motion; one Dance disc cycles the four dances (OPEN: own charms for dance
 // and kiss; they borrow the shoe and the heart for now).
-const ICON: Partial<Record<EmoteId, IconName>> = { wave: 'smile', dance: 'shoe', laugh: 'big_smile', cheer: 'heart', kiss: 'heart', jump: 'jump', sleep: 'sleep', bow: 'hat', yawn: 'sleep', point: 'look', floorsit: 'chair', shrug: 'shrug' };
+const ICON: Partial<Record<EmoteId, IconName>> = { wave: 'smile', dance: 'shoe', laugh: 'big_smile', cheer: 'star', kiss: 'heart', jump: 'jump', sleep: 'sleep', bow: 'hat', yawn: 'zzz', point: 'look', floorsit: 'chair', shrug: 'shrug' };
 /** Guests dancing along at night pick one of these (seated guests move the upper body only). */
 const GUEST_DANCES: readonly Gesture[] = ['dance1', 'dance2', 'dance4'];
 

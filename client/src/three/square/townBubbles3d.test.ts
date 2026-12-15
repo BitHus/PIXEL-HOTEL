@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, bubbleAnchorX, bubbleBandAlpha, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
 
 describe('NB5 a bubble at the screen edge slides inward', () => {
   it('stays centred in the open and slides in at both edges', () => {
@@ -63,5 +63,16 @@ describe('FIRST MINUTES: bubbles keep out of the guide band', () => {
     expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX - 12)).toBeCloseTo(0.5);
     expect(bubbleBandAlpha(BUBBLE_GUIDE_BAND_PX - 24)).toBe(0);
     expect(bubbleBandAlpha(-100)).toBe(0);
+  });
+});
+
+describe('DB-5: a bubble never hides under the top bar', () => {
+  it('stays over the head when it clears the bar; drops just enough when it does not; never more than its own height', () => {
+    expect(bubbleDrop(200, 60)).toBe(0);
+    expect(bubbleDrop(BUBBLE_TOP_BAR_PX, 60)).toBe(0);
+    // Top 30 px under the bar's edge: drop 30 of 60 px = half.
+    expect(bubbleDrop(BUBBLE_TOP_BAR_PX - 30, 60)).toBeCloseTo(0.5);
+    expect(bubbleDrop(-500, 60)).toBe(1);
+    expect(bubbleDrop(10, 0)).toBe(0);
   });
 });

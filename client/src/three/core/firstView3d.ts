@@ -4,7 +4,7 @@
 // for a moment (RUN 3D-1 #11). LF4 / LF14 / LF17: every arrival but the square's fills the free area with the room and what matters
 // (core/arrivalFrame.ts), never the doormat with the outside strip under it. No rules here.
 import * as THREE from 'three';
-import { isSquareRoomId, type Room } from '@pixel-hotel/shared';
+import { arrivalDoorMat, HOTEL_LOBBY_ID, isSquareRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
 import { arrivalShift, arrivalZoom, type Pt, screenBox } from './arrivalFrame.ts';
@@ -120,18 +120,25 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
    * (zoom capped at `cap`, a phone never below PHONE_ROOM_ZOOM), then move the picture so the floor covers as much of the free area
    * and as much of the interest is on screen as it can, the own avatar always in.
    */
-  const settleArrival = (interest: THREE.Vector3[], cap: number): void => {
+  const settleArrival = (interest: THREE.Vector3[], cap: number, keep: THREE.Vector3[] = []): void => {
     const free = freeArea(innerWidth, innerHeight);
     const phone = isPhoneSize();
-    const fit = rig.frame(interest, free, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap);
+    const fit = rig.frame([...interest, ...keep], free, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap);
     const z = arrivalZoom(phone, fit, phone ? Math.max(cap, PHONE_ROOM_ZOOM) : cap, PHONE_ROOM_ZOOM);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
-    const a = screenBox(project(avatarPoints()));
+    // `keep` (DB-5: the lobby's front door mat on a door arrival) stays on screen with the avatar, like the avatar itself.
+    const a = screenBox(project([...avatarPoints(), ...keep]));
     if (!a) return;
     // The floor should also cover the band beside the corner stack, down to the hotbar (phone).
     const fill = { ...free, h: Math.max(free.h, innerHeight - free.y - FREE_BOTTOM) };
     const s = arrivalShift(free, project(floorPoints()), project(interest), a, fill);
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
+  };
+  /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
+  const lobbyMat = (room: Room): THREE.Vector3[] => {
+    const m = room.id === HOTEL_LOBBY_ID ? arrivalDoorMat(room, me.pos) : null;
+    if (!m) return [];
+    return [[m.x, m.y], [m.x + m.w, m.y], [m.x, m.y + m.h], [m.x + m.w, m.y + m.h]].map(([x, y]) => new THREE.Vector3((x as number) / U, 0, (y as number) / U));
   };
   const fv: FirstView3d = {
     walked: false,
@@ -154,7 +161,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // SQ2: frameArrival keeps you and the fountain in when the whole frame does not fit at the square's zoom floor. TESTER 3 DEC
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
       if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
-      else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1);
+      else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room));
     },
   };
   h.stage.onResize((w, hh) => {

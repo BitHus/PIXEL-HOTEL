@@ -122,6 +122,15 @@ export function bubbleAnchorX(x: number, width: number, screen: number, margin =
   return Math.max(0.06, Math.min(0.94, (x - left) / width));
 }
 
+/** DB-5: the top bar (player chip, coin pill, Menu; CSS px from the top) a bubble never hides under. */
+export const BUBBLE_TOP_BAR_PX = 64;
+/** DB-5: how far (0..1 of its own height) a bubble `hPx` tall whose top would sit at `topY` CSS px drops below its anchor so its top clears
+ *  `band`: 0 = over the head as always; at most 1 (the bubble then hangs from the head down over the figure, never further). */
+export function bubbleDrop(topY: number, hPx: number, band: number = BUBBLE_TOP_BAR_PX): number {
+  if (!(hPx > 0)) return 0;
+  return Math.max(0, Math.min(1, (band - topY) / hPx));
+}
+
 const topV = new THREE.Vector3();
 
 export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
@@ -147,7 +156,17 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       // FIRST MINUTES (owner 8 Dec): while the first-steps guide shows (#ui.g2-on), a bubble never sits in the top band over the guide
       // card and the top bar: it fades as its top enters the band (bubbleBandAlpha).
       let band = 1;
-      if (document.getElementById('ui')?.classList.contains('g2-on')) {
+      // DB-5: a bubble whose top would sit under the top bar (the coin pill) drops below its anchor (sprite.center.y) until it clears it.
+      let drop = 0;
+      if (o.isOrthographicCamera) {
+        const el = renderer.domElement;
+        topV.copy(sprite.position).project(camera);
+        const hPx = (sprite.scale.y * el.clientHeight * o.zoom) / (o.top - o.bottom);
+        const anchorY = ((1 - topV.y) / 2) * el.clientHeight;
+        drop = bubbleDrop(anchorY - hPx, hPx);
+        sprite.center.y = drop;
+        if (document.getElementById('ui')?.classList.contains('g2-on')) band = bubbleBandAlpha(anchorY - hPx * (1 - drop));
+      } else if (document.getElementById('ui')?.classList.contains('g2-on')) {
         topV.copy(sprite.position);
         topV.y += sprite.scale.y;
         topV.project(camera);

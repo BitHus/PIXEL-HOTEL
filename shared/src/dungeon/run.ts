@@ -26,6 +26,7 @@ import { generateCaveFloor } from './caveGen.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
+import { spreadFight } from './cryptFight.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -616,7 +617,9 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const round = o.round ?? DUNGEON_ROUND;
   // RT2: a daily run's floor gets its twist (no rng: the layout's rolls stay as they are).
   const twist = o.daily ? getDailyTwist(o.daily.twist) : null;
-  const plain = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  const twisted = twist ? applyTwist(generateFloor(o.seed, 1, round), twist, 1) : generateFloor(o.seed, 1, round);
+  // D11 CRYPT 2: a life run's enemies keep clear of the spawn and spread over the fight rooms (moved, never added; no rng).
+  const plain = o.life ? spreadFight(twisted, o.seed, 1) : twisted;
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
   const floor1 = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   const mobs = o.mobs ? { mobs: true as const } : {};

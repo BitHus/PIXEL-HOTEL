@@ -64,6 +64,8 @@ import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
 import { U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { setupGuestNotice3d } from './guestNotice3d.ts';
+import { mockOf } from './kitchenMock.ts';
+import { KitchenMock3d } from './kitchenMock3d.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
@@ -136,6 +138,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let kitchenSoundAt = -Infinity;
   const store = await createTavernStore(api);
   const guests = new GuestViews3d(h.scene);
+  // KITCHEN 15 DEC: the box mock of the apart kitchen layout, only with ?kitmock on the dev server / a local host (look only).
+  const kitWord = new URLSearchParams(pageSearch()).get('kitmock');
+  const kitLayout = mockOf(kitWord);
+  const kitMock = kitLayout ? new KitchenMock3d(h.scene, room, kitLayout, () => [me.c.root]) : null;
   const tables = new LivingTables3d(h.scene);
   // TAVERN 10 DEC TABLE LIFE (tableLife.ts): a toast lifts the table's mug into the hand; where mugs meet they clink, foam flies, and the
   // whole room's toast round throws a few gold flecks and cheers. Looks and sound only.
@@ -732,6 +738,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
       regulars.update();
       visitors.update();
+      kitMock?.update();
     },
   };
 }

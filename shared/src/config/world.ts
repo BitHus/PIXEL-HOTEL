@@ -18,8 +18,13 @@ export const DOOR_ZONE_H = 64;
 export const DOOR_LEAN_MS = 350;
 /** ...and point this close to straight out (cosine of the angle between the push and the door's outward direction). */
 export const DOOR_LEAN_DOT = 0.7;
-/** A tap this far (px) past a room's bottom door line, within the doorway, is a tap on the door itself. */
-export const DOOR_TAP_BEYOND_PX = 64;
+/** A tap from DOOR_TAP_START_PX to this far (px) past a room's bottom door line, as wide as the mat, is a tap on the door itself (shared/src/doorTap.ts).
+ *  DB-2 (tester 14 Dec B): the zone was 96 px wide from the line itself, so a tap just off the front lip beside the mat left the room. */
+export const DOOR_TAP_BEYOND_PX = 56;
+/** The doorway tap zone starts this far (px) past the door line: a tap on the lip itself only walks. */
+export const DOOR_TAP_START_PX = 8;
+/** DB-5: an avatar this close (px) above a door's mat arrived by that door: the arrival frame keeps the mat on screen. */
+export const ARRIVAL_MAT_NEAR_PX = 48;
 
 export type RoomLevel = 1 | 2 | 3;
 export const ROOM_MAX_LEVEL: RoomLevel = 3;
