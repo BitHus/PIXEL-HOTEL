@@ -6,6 +6,8 @@ PLAN-TRADE (window flow, anti-scam, P5 swap); PLAN-3D-ECONOMY (gems everyday, go
 OPS.md (VPS, deploy, backups, 2 Dec DNS incident); OWNER-DECISIONS L4 (limited event pieces, tradeable once the server owns items);
 ROADMAP WAVE 5 + ECONOMY EC1/EC7/EC15.
 
+Current status and priorities live in [the main roadmap](ROADMAP.md#team-priorities-for-15-dec). This plan predates live chat, read-only suite visits and limited gifts. Use it for test scenarios. Server-owned item exchange remains future work.
+
 ## 0. WHAT EXISTS (checked in the code, 3 Dec)
 - server/src (HTTP only, node:http + better-sqlite3 + bcryptjs; `ws` is a dependency but unused): register (13+ box), login, logout,
   cloud save GET/PUT with revision CAS + backups + too_new refusal (O1), public name claim, door states closed/open/listed,

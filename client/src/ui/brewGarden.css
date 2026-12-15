@@ -1,0 +1,31 @@
+.brewing-panel .brew-garden {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+  color: var(--ui-text, #ead4aa);
+  border-top: 1px solid var(--ui-line);
+}
+.brewing-panel .brew-garden summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 8px 0;
+  cursor: pointer;
+  color: var(--ui-accent, #feae34);
+}
+.brewing-panel .garden-crop {
+  display: grid;
+  gap: 4px;
+  padding: 6px;
+  background: var(--night);
+  border-radius: 4px;
+  margin-bottom: 4px;
+}
+.brewing-panel .garden-parent {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+.brewing-panel .garden-parent img { width: 20px; height: 20px; }
+.brewing-panel .garden-next { padding: 3px 0 6px; }

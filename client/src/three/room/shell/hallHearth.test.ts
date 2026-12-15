@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { BUILD_CELL, cellOnFloor, createRoom, doorY } from '@pixel-hotel/shared';
+import { openAnnexRoom } from '../../../../../shared/src/tavernTest.ts';
 import { shellPlan, shellPlanKey } from '../../world.ts';
 import { hallHearth } from './hallHearth.ts';
 import { SHELL_DEPTH } from './shellKit.ts';
@@ -20,25 +21,26 @@ describe('hall hearth', () => {
   });
 
   for (const level of [1, 2, 3] as const) {
-    it('has a west wall and yields to wall items at tavern level ' + level, () => {
-      const room = createRoom(2, 'shop', level, 1, 'square_shop');
-      const z = doorY(room) / BUILD_CELL - 2.6;
-      for (let r = Math.floor(z - 1.2); r < z + 1.2; r++) {
-        expect(cellOnFloor(room, 0, r)).toBe(true);
-        expect(cellOnFloor(room, -1, r)).toBe(false);
-      }
-      const clear = shellPlan(room);
-      expect(clear.hallFire).toBe(true);
-      const sign = { minX: 0, maxX: 0.2, minY: 1, maxY: 1.6, minZ: z + 0.9, maxZ: z + 1.9 };
-      const blocked = shellPlan(room, [sign]);
-      expect(blocked.hallFire).toBe(false);
-      expect(shellPlanKey(blocked)).not.toBe(shellPlanKey(clear));
-      expect(shellPlan(room, [{ ...sign, minZ: z + 1.3 }]).hallFire).toBe(true);
-      expect(shellPlanKey(shellPlan(room, []))).toBe(shellPlanKey(clear));
-    });
+    it.each([createRoom(2, 'shop', level, 1, 'square_shop'), openAnnexRoom(2, level)])(
+      'has a west wall and yields to wall items at level ' + level + ' (layout %#)', (room) => {
+        // An existing player's answer to the layout offer doesn't change the hearth.
+        const z = doorY(room) / BUILD_CELL - 2.6;
+        for (let r = Math.floor(z - 1.2); r < z + 1.2; r++) {
+          expect(cellOnFloor(room, 0, r)).toBe(true);
+          expect(cellOnFloor(room, -1, r)).toBe(false);
+        }
+        const clear = shellPlan(room);
+        expect(clear.hallFire).toBe(true);
+        const sign = { minX: 0, maxX: 0.2, minY: 1, maxY: 1.6, minZ: z + 0.9, maxZ: z + 1.9 };
+        const blocked = shellPlan(room, [sign]);
+        expect(blocked.hallFire).toBe(false);
+        expect(shellPlanKey(blocked)).not.toBe(shellPlanKey(clear));
+        expect(shellPlan(room, [{ ...sign, minZ: z + 1.3 }]).hallFire).toBe(true);
+        expect(shellPlanKey(shellPlan(room, []))).toBe(shellPlanKey(clear));
+      });
   }
 
-  it('keeps the original shell on taverns without apart layouts', () => {
+  it('keeps the original shell on other tavern shapes', () => {
     for (const shape of ['long', 'l_shape', 'plus', 'wide_hall']) {
       expect(shellPlan(createRoom(2, 'shop', 1, 1, shape)).hallFire).toBeFalsy();
     }

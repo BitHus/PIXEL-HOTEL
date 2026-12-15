@@ -1,6 +1,6 @@
 import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { applyDoors, doorsAskDue, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
 
 describe('open doors model', () => {
   it('asks only as a member in the square or the Grand Hotel entrance, at the poll pace (faster while a list is open)', () => {
@@ -13,6 +13,25 @@ describe('open doors model', () => {
     expect(doorsAskDue(asked, { member: true, joined: 'square', now: 1000 + LIVE_DOORS_GAP_MS, wanted: false })).toBe(false);
     expect(doorsAskDue(asked, { member: true, joined: 'square', now: 1000 + LIVE_DOORS_GAP_MS, wanted: true })).toBe(true);
     expect(doorsAskDue(asked, { member: true, joined: 'square', now: 1000 + DOORS_POLL_MS, wanted: false })).toBe(true);
+  });
+
+  it('offers Visit only for a unique current member and an unexpired listed door in a meeting space', () => {
+    const ann = { name: 'Ann', sid: 5, self: false };
+    const door = { name: 'Ann', inside: 0 };
+    const on = applyDoors(newDoorsState(), { on: true, rows: [door] }, 0);
+    const check = (people = [ann], state = on) => listedHere(ann, people, state, 'square', true, DOORS_POLL_MS, 0);
+    expect(check()).toBe(true);
+    expect(listedHere(ann, [ann], on, 'hotel', true, DOORS_POLL_MS, 10)).toBe(true);
+    expect(listedHere(ann, [ann], on, 'room:bob', true, DOORS_POLL_MS, 10)).toBe(false);
+    expect(listedHere(ann, [ann], on, 'square', false, DOORS_POLL_MS, 10)).toBe(false);
+    expect(listedHere(ann, [ann], on, 'square', true, DOORS_POLL_MS, DOORS_POLL_MS)).toBe(false);
+    expect(check([])).toBe(false);
+    expect(check([{ ...ann, self: true }])).toBe(false);
+    expect(check([{ ...ann, sid: 6 }])).toBe(false);
+    expect(check([ann, { ...ann, sid: 6, name: 'ANN' }])).toBe(false);
+    expect(check([ann], { ...on, on: false })).toBe(false);
+    expect(check([ann], { ...on, rows: [] })).toBe(false);
+    expect(check([ann], { ...on, rows: [door, { ...door, name: 'ann' }] })).toBe(false);
   });
 
   it('an answer off waits; rows are checked again; Today extras only while on', () => {

@@ -108,6 +108,8 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   let resolveGate: () => void = () => undefined;
   let gate = Promise.resolve();
   let busy = false;
+  // Reading from Settings is independent of the delivery, including a welcome still in its envelope.
+  let browsing = false;
 
   const card = el('div', 'letter-card');
   card.hidden = true;
@@ -136,6 +138,10 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   const finish = (): void => {
     card.hidden = true;
     card.replaceChildren();
+    if (browsing) {
+      browsing = false;
+      return;
+    }
     busy = false;
     resolveGate();
   };
@@ -267,7 +273,7 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
       unfold(l, welcome);
     };
     env.addEventListener('click', () => {
-      if (env.classList.contains('letter-env-opening') || env.classList.contains('letter-env-await')) return;
+      if (!card.hidden || env.classList.contains('letter-env-opening') || env.classList.contains('letter-env-await')) return;
       // R1: the disc pops (~120 ms), then the card slides in; reduced motion opens at once.
       if (reduced()) {
         open();
@@ -316,7 +322,17 @@ export function setupUpdateLetter3d(h: UpdateLetter3dHooks) {
   return {
     /** Resolves when no letter is waiting or open (the welcome-back card waits for it). */
     gate: (): Promise<void> => gate,
-    pending: (): boolean => busy,
+    pending: (): boolean => busy || browsing,
+    /** Explicit reading works even with deliveries off. Never mark a delivery or the welcome as read here. */
+    openNews(): boolean {
+      const latest = letters[0];
+      if (!latest) return false;
+      if (!card.hidden || h.ui.querySelector('.letter-env-opening')) return true;
+      browsing = true;
+      showLetter(latest, false);
+      card.hidden = false;
+      return true;
+    },
     off: (): boolean => isOff(),
     setOff(v: boolean): void {
       if (v) h.storage.set(OFF_KEY, '1');

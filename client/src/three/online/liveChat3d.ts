@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import type { LiveServerMessage } from '@pixel-hotel/shared';
 import { chatOnFromHealth, chatRefusalText, LiveChatModel, REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
-import type { PresenceStore } from './presence.ts';
+import type { PresenceStore, RemoteAvatar } from './presence.ts';
 
 export interface LiveChat3dDeps {
   ui: HTMLElement;
@@ -26,6 +26,9 @@ export interface LiveChat3dDeps {
   rules: { ensure(): Promise<boolean> } | null;
   /** The people list changed (the Online card redraws it). */
   changed(): void;
+  /** Only a currently listed player present here can be visited from this row. */
+  listedHere?(person: { sid: number; name: string }, people: readonly RemoteAvatar[]): boolean;
+  visitHere?(name: string, stillListed: () => boolean): Promise<void>;
   /** O3: a space is joined (true also while its connection is away); absent = no 'not sent' marking. */
   joined?(): boolean;
 }
@@ -163,12 +166,13 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
   function renderPeople(box: HTMLElement, now: number): void {
     box.replaceChildren();
     if (!d.inSpace()) return;
-    const others = d.store.avatars(now).filter((a) => !a.self);
+    const people = d.store.avatars(now);
+    const others = people.filter((a) => !a.self);
     const head = document.createElement('span');
     head.className = 'online-people-head';
     head.textContent = others.length === 0 ? 'Nobody else here yet.' : `Here now (${others.length}):`;
     box.append(head);
-    for (const a of others.slice(0, 30)) box.append(personRow(a));
+    for (const a of others.slice(0, 30)) box.append(personRow(a, people));
     // AU-3: someone who said something nasty and walked off can still be muted or reported for a few minutes.
     const gone = model.on ? model.leftLately(now).filter((g) => !others.some((a) => a.sid === g.sid)) : [];
     if (gone.length > 0) {
@@ -179,7 +183,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       for (const g of gone) box.append(personRow(g));
     }
   }
-  function personRow(a: { sid: number; name: string }): HTMLElement {
+  function personRow(a: { sid: number; name: string }, people?: readonly RemoteAvatar[]): HTMLElement {
     const row = document.createElement('div');
     row.className = 'online-people-row';
     row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
@@ -187,6 +191,16 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     name.textContent = a.name;
     name.style.flex = '1';
     row.append(name);
+    const listed = (current: readonly RemoteAvatar[] = d.store.avatars(performance.now())): boolean => !model.isMuted(a.sid) && !model.reported(a.sid) && !!d.listedHere?.(a, current);
+    if (d.visitHere && people && listed(people)) {
+      const visit = document.createElement('button');
+      visit.type = 'button';
+      visit.className = 'online-people-visit oc-primary';
+      visit.textContent = 'Visit';
+      visit.setAttribute('aria-label', `Visit ${a.name}'s room`);
+      visit.addEventListener('click', () => void d.visitHere?.(a.name, listed));
+      row.append(visit);
+    }
     if (model.on) {
       const muted = model.isMuted(a.sid);
       const mute = document.createElement('button');
@@ -230,9 +244,11 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     cancel.type = 'button';
     cancel.style.minHeight = '44px';
     cancel.textContent = 'Cancel';
-    cancel.addEventListener('click', () => kinds.remove());
+    cancel.addEventListener('click', () => { kinds.remove(); d.changed(); });
     kinds.append(cancel);
     row.append(kinds);
+    // Refresh pauses while reporting. Remove all shortcuts until the next live redraw.
+    row.parentElement?.querySelectorAll('.online-people-visit').forEach(b => b.remove());
   }
 
   return {

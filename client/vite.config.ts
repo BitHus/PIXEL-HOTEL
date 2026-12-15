@@ -59,6 +59,7 @@ function pwaWorker(): Plugin {
       const named = [...html.matchAll(/(?:href|src)="\.\/(assets\/[^"]+)"/g)].map((m) => m[1]!);
       const precache = ['', ...new Set([...files, ...named])].sort();
       const id = buildIdOf([...precache, html]);
+      writeFileSync(home, html.replace('</head>', `<meta name="pb-build" content="${id}"></head>`));
       await build({
         configFile: false,
         root: __dirname,

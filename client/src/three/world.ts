@@ -11,7 +11,7 @@ import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
-import { buildBackBar } from './room/shell/backBar.ts';
+import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
 import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
@@ -353,7 +353,7 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
     const u = back ? apartUnits(back) : null;
     const vat = u ? { vat: vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) } : {};
     const hz = doorY(room) / U - 2.6;
-    const hallFire = !!u && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
+    const hallFire = (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
       && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < hz + 1.2 && (d.spot.y + d.spot.h) / U > hz - 1.2);
     return { hallFire, kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null, ...vat };
   }
@@ -466,7 +466,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           // KITCHEN APART step 2: the brewhouse wall: a cool stone footing (no timber frame), the vat alcove cut below its lintel.
           const alcove = dx === 1 && vatRow !== null && r >= vatRow && r < vatRow + 2;
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !alcove && wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n) && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 0.5), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n) && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
     }
@@ -516,8 +516,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
-  // A wall decoration in the new hall owns the whole bay, including the flue.
-  const showFire = !apart || !shell || !!fireWall;
+  // A wall decoration in either square hall owns the whole bay, including the flue.
+  const showFire = !(apart || openSquareHall(room)) || !shell || !!fireWall;
   if (tavern && showFire) {
     const hearth = new THREE.Group();
     hearth.position.set(fireWall ? -0.38 : 0.34, 0, hz);
@@ -563,7 +563,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let kitchen: KitchenShell | null = null;
   if (annex) {
     kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass, apart: apart !== null });
-    if (apart) buildBackBar(room, dirGroup(0, -1), kitchen.yields);
+    buildBackBar(room, dirGroup(0, -1), kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */

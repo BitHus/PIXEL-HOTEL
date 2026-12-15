@@ -1,7 +1,7 @@
 // The fixed strip between the brewhouse gate and the serving pass, behind the original staff lane.
 // The kitchen's existing north-wall batch hides each bay separately for player decor and cutaway.
 import type * as THREE from 'three';
-import { BUILD_CELL, roomApart, startSpotsOf, wallPieces, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, roomAnnex, roomApart, startSpotsOf, wallPieces, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { cyl } from '../../kit.ts';
 import { innDoorCells } from '../doorCells.ts';
 import { disc, slab, type YieldBatch } from './shellKit.ts';
@@ -12,7 +12,24 @@ interface Bay {
   wide: boolean;
 }
 
+/** The open starter has the same west wall, but the original bar faces an open kitchen. */
+export function openSquareHall(room: Room): boolean {
+  return room.kind === 'shop' && room.shape === 'square_shop' && room.annexAbove === true && !room.backRooms;
+}
+
+function sideShelf(room: Room): Bay[] {
+  const annex = roomAnnex(room);
+  if (!annex) return [];
+  const z = (annex.y + annex.h) / BUILD_CELL;
+  const doors = innDoorCells(room);
+  // One narrow bay east of the kitchen. Keep both edges clear of the posts and sconces in framePiece.
+  const piece = wallPieces(room).find(p => p.side === 'back' && p.r === z && p.c * BUILD_CELL >= annex.x + annex.w
+    && !p.window && !doors.has(p.c + ',' + z) && p.n % 3 !== 0 && (p.n + 1) % 3 !== 0);
+  return piece ? [{ x: piece.c + 0.5, z, wide: false }] : [];
+}
+
 export function backBarBays(room: Room): Bay[] {
+  if (openSquareHall(room)) return sideShelf(room);
   const back = roomApart(room);
   if (!back || room.kind !== 'shop') return [];
   const start = startSpotsOf(room);

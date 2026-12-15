@@ -60,6 +60,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
   let eventDrinks = false;
   const brewing = createBrewingPanel(ui, {
+    splicesFound: () => store.player.splicesFound,
     ingredientHint,
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>

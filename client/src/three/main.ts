@@ -333,8 +333,9 @@ async function start(): Promise<void> {
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
   // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
   setupPwa({
-    ui, menu: hud.menu, toast, prod: import.meta.env.PROD,
-    quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && panels.open === null && !hud.menu.isOpen && !build.busy,
+    ui, menu: hud.menu, toast, prod: import.meta.env.PROD && !plateTrial,
+    saveBeforeReload: () => api.save(),
+    quiet: () => !mine.active && !crypt.active && !realm.active && !tavern.pour.waiting && panels.open === null && !hud.menu.isOpen && !build.busy && !ui.querySelector('.letter-card:not([hidden])'),
     placeKey: () => (mine.active ? 'mine' : crypt.active ? 'crypt' : realm.active ? 'realm' : `room:${view.room.id}`),
   });
   resumeRun3d(api, runs);

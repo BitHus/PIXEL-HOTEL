@@ -7,12 +7,15 @@ import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, canBre
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
+import { brewGarden, gardenInputs } from './brewGarden.ts';
+import './brewGarden.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
 import { cookTimeText, needChip, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 
 export interface BrewingHooks {
+  splicesFound?(): readonly string[];
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a brew of `drink` in the open barrel. */
   start(barrelUid: number, drink: BrewCard['id']): void;
@@ -46,6 +49,53 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   /** GP3-2: the last drink seen brewing at each barrel, for Again. A barrel brews one fixed batch, so there is no Max. */
   const lastDrink = new Map<number, BrewCard['id']>();
 
+  const expanded = new Set<BrewCard['id']>();
+  const gardenFold = (c: BrewCard, found: () => readonly string[]): HTMLElement => {
+    const fold = el('details', 'brew-garden');
+    const summary = el('summary', '', 'From the garden');
+    summary.setAttribute('aria-label', `From the garden for ${getDrinkType(c.id).name}`);
+    fold.append(summary);
+    const fill = (): void => {
+      if (fold.childElementCount > 1) return;
+      const guide = brewGarden(c, materials, found());
+      for (const crop of guide.crops) {
+        const part = el('div', 'garden-crop');
+        part.append(el('strong', '', `${crop.name} ${crop.have}/${crop.need}`), el('div', '', `Seeds in bag ${crop.seeds}`));
+        if (crop.parents?.length) {
+          part.append(el('div', '', 'Known pair'));
+          for (const parent of crop.parents) {
+            const line = el('div', 'garden-parent');
+            const img = el('img');
+            img.src = materialIconUrl(parent.id);
+            img.alt = '';
+            line.append(img, el('span', '', parent.name), el('b', '', String(parent.count)));
+            part.append(line);
+          }
+          if (crop.seeds === 0 && crop.have < crop.need) {
+            const ready = crop.parents.every((p) => p.count > 0);
+            part.append(el('div', '', ready ? 'Plant both in the same spot before the first ripens.' : 'Gather both seeds to splice.'));
+          }
+        } else if (crop.parents) {
+          part.append(el('div', '', 'Seed pair undiscovered.'));
+        }
+        fold.append(part);
+      }
+      fold.append(el('div', 'garden-next', guide.next));
+    };
+    fold.addEventListener('toggle', () => {
+      if (!list.contains(fold)) return;
+      if (fold.open) {
+        expanded.add(c.id);
+        fill();
+      } else expanded.delete(c.id);
+    });
+    if (expanded.has(c.id)) {
+      fold.open = true;
+      fill();
+    }
+    return fold;
+  };
+
   const card = (c: BrewCard): HTMLElement => {
     const d = getDrinkType(c.id);
     const row = el('div', `catalog-row recipe-card${c.can ? ' ready' : ' cant'}`);
@@ -62,7 +112,9 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     if (hint) info.append(el('div', 'catalog-sub', hint));
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
-    row.append(iconBox(materialIconUrl(c.id)), info, b);
+    row.append(iconBox(materialIconUrl(c.id)), info);
+    if (hooks.splicesFound && gardenInputs(c).length) row.append(gardenFold(c, hooks.splicesFound));
+    row.append(b);
     if (!c.can) b.title = shortText(c.inputs); // S-6
     return row;
   };
@@ -96,7 +148,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   return {
     el: shell.el,
     get barrelUid() { return uid; },
-    open(u) { uid = u; render(); },
+    open(u) { uid = u; expanded.clear(); render(); },
     refresh(m) { materials = m; render(); },
     setBrews(b) { brews = b; render(); },
     tick() { if (uid !== null && brews.some((b) => b.barrelUid === uid)) render(); },

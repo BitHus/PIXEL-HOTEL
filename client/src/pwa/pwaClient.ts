@@ -1,14 +1,12 @@
-// A1 INSTALLABLE APP (PWA), the page side (3D page only): registers the service worker (production, https or localhost), shows the
-// "New version" chip when a new build waits (U1: it names the new Quill letter from version.json and waits while the player is busy), and adds the Settings > App rows (Privacy / Install app / the iOS hint / Update ready).
-// SAFE UPDATE: the waiting worker takes over ONLY after the player taps Reload here; then the page reloads once. A running game never
-// gets new code under it. Saves are in localStorage and are not touched. Rules: pwaRules.ts. NOTES "PWA".
+// Production tabs check the tiny version file independently of the optional offline worker.
+// A quiet chip offers Reload and Later. Only a tap and a successful local save can reload this tab.
 import './pwa.css';
 import { el } from '../ui/dom.ts';
 import type { Toast } from '../ui/toast.ts';
 import type { GameMenu } from '../three/core/gameMenu3d.ts';
 import { PRIVACY_URL } from '../ui/deleteAccountFlow.ts';
 import { UPDATE_LETTERS, letterDay, lettersDue } from '@pixel-hotel/shared';
-import { PWA_WORKER_ON, SKIP_WAITING_MESSAGE, UPDATE_CHIP_AGAIN_MS, UPDATED_FLAG_KEY, VERSION_FILE, canRegister, installOffer, parseVersionInfo, updateChipShows, updateHeadline, type DeviceFacts } from './pwaRules.ts';
+import { PWA_WORKER_ON, SKIP_WAITING_MESSAGE, UPDATE_CHIP_AGAIN_MS, UPDATED_FLAG_KEY, VERSION_FILE, canRegister, installOffer, parseVersionInfo, updateChipShows, updateHeadline, type DeviceFacts, type VersionInfo } from './pwaRules.ts';
 import { pageSearch } from '../api/pageQuery.ts';
 
 /** Chrome / Edge / Android: the browser's own install offer (not in the DOM lib). */
@@ -17,8 +15,8 @@ interface InstallPromptEvent extends Event {
   readonly userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>;
 }
 
-/** How often a long-open game asks the server for a new worker when it comes back to the front. */
-const UPDATE_CHECK_MS = 30 * 60 * 1000;
+/** Visible games poll a tiny metadata file. Hidden games make no scheduled requests. */
+const UPDATE_CHECK_MS = 5 * 60 * 1000;
 /** U1: how often the chip looks whether the player is busy or changed place (cheap: two closures). */
 const CHIP_POLL_MS = 1000;
 /** After Reload: if the new worker has not taken over by then, reload anyway (the page is network-first, so it is the new one). */
@@ -51,6 +49,7 @@ export interface PwaDeps {
   toast: Toast;
   /** import.meta.env.PROD. */
   prod: boolean;
+  saveBeforeReload(): boolean;
   /** U1: false while the player is busy (a run, a pour, an open panel or the menu): the chip waits. Default: always quiet. */
   quiet?: () => boolean;
   /** U1: where the player is (room id / run); a change brings the chip back after Later (at most once an hour). */
@@ -68,16 +67,35 @@ export function takeJustUpdated(): boolean {
   }
 }
 
-/** U1: the chip text from the waiting build's version.json ('New: <letter title>' or 'New version'); never throws. */
-async function headline(): Promise<string> {
-  const now = new Date();
-  const today = letterDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
-  const mine = lettersDue(UPDATE_LETTERS, today)[0]?.id ?? null;
+type UpdateStatus = 'available' | 'current' | 'unavailable';
+let manualCheck: (() => Promise<UpdateStatus>) | null = null;
+let latest: VersionInfo | null = null;
+
+/** The build that loaded this tab. The first network response may already be a later release. */
+export function runningBuild(): string | null {
+  return document.querySelector<HTMLMetaElement>('meta[name="pb-build"]')?.content || null;
+}
+
+export function latestVersion(): VersionInfo | null {
+  return latest;
+}
+
+/** A manual check can bring back a dismissed offer, but never accepts it. */
+export async function checkForUpdate(): Promise<UpdateStatus> {
+  return manualCheck ? manualCheck() : 'unavailable';
+}
+
+async function readVersion(): Promise<VersionInfo | null> {
+  const request = new AbortController();
+  const timeout = window.setTimeout(() => request.abort(), 10_000);
   try {
-    const res = await fetch(`./${VERSION_FILE}`, { cache: 'no-store' });
-    return updateHeadline(res.ok ? parseVersionInfo(await res.json()) : null, mine, today);
+    const res = await fetch(`./${VERSION_FILE}`, { cache: 'no-store', signal: request.signal });
+    const info = res.ok ? parseVersionInfo(await res.json()) : null;
+    return info && /^[0-9a-f]{16}$/.test(info.build) ? info : null;
   } catch {
-    return 'New version';
+    return null;
+  } finally {
+    window.clearTimeout(timeout);
   }
 }
 
@@ -86,8 +104,8 @@ export function setupPwa(d: PwaDeps): void {
   // (works under /PIXEL-HOTEL/, /preview/<branch>/ and /). Always there, account or not; the game keeps running behind it.
   d.menu.addSetting(() => 'Privacy', () => void window.open(PRIVACY_URL, '_blank', 'noopener'), 'What the game keeps on this device and on our server. Opens in a new tab', 'App');
   setupInstallRow(d);
-  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: pageSearch() })) return;
-  void setupUpdates(d).catch(() => undefined); // a failed registration only means no offline copy: the game runs as before
+  const build = runningBuild();
+  if (d.prod && build) setupUpdates(d, build);
 }
 
 /** Settings > App: 'Install app' (only once the browser offered it) or the iOS Safari hint; gone when installed. */
@@ -119,28 +137,39 @@ function setupInstallRow(d: PwaDeps): void {
   sync();
 }
 
-async function setupUpdates(d: PwaDeps): Promise<void> {
-  const sw = navigator.serviceWorker;
-  /** A worker controlled this page when it loaded: only then a new one is an UPDATE (the first install takes over quietly). */
-  const hadController = sw.controller !== null;
+function setupUpdates(d: PwaDeps, build: string): void {
+  let reg: ServiceWorkerRegistration | null = null;
+  let offered = false;
   let accepted = false;
   let reloading = false;
   const reload = (): void => {
-    if (reloading) return;
-    reloading = true;
-    location.reload();
-  };
-  const reg = await sw.register('./sw.js', { scope: './', updateViaCache: 'none' });
-
-  const accept = (): void => {
-    accepted = true;
+    if (!accepted || reloading) return;
+    // A worker switch can take seconds. Save at the last possible moment, including any intervening play.
+    let saved = false;
     try {
-      sessionStorage.setItem(UPDATED_FLAG_KEY, '1'); // U1: after the reload the new letter opens by itself
+      saved = d.saveBeforeReload();
+    } catch {
+      // A blocked write or a failed serialization must keep the running game open.
+    }
+    if (!saved) {
+      accepted = false;
+      d.toast("Couldn't save. Keep playing and try again.");
+      return;
+    }
+    reloading = true;
+    try {
+      sessionStorage.setItem(UPDATED_FLAG_KEY, '1');
     } catch {
       /* private mode: the letter still waits in its disc */
     }
-    const waiting = reg.waiting;
-    if (!waiting) return reload(); // another tab already switched: this page only needs the reload
+    location.reload();
+  };
+
+  const accept = (): void => {
+    if (accepted || !offered) return;
+    accepted = true;
+    const waiting = reg?.waiting;
+    if (!waiting) return reload();
     waiting.postMessage({ type: SKIP_WAITING_MESSAGE });
     window.setTimeout(reload, RELOAD_FALLBACK_MS);
   };
@@ -151,7 +180,7 @@ async function setupUpdates(d: PwaDeps): Promise<void> {
   chip.hidden = true;
   const go = el('button', 'btn small pwa-update-go', 'Reload');
   go.type = 'button';
-  go.addEventListener('click', accept);
+  go.addEventListener('click', () => { if (d.quiet?.() ?? true) accept(); });
   const later = el('button', 'btn small pwa-update-later', 'Later');
   later.type = 'button';
   later.setAttribute('aria-label', 'Later: keep playing this version');
@@ -170,7 +199,6 @@ async function setupUpdates(d: PwaDeps): Promise<void> {
   chip.append(text, go, later);
   d.ui.append(chip);
 
-  let offered = false;
   const tick = (): void => {
     if (!offered || accepted) return;
     const now = Date.now();
@@ -184,40 +212,75 @@ async function setupUpdates(d: PwaDeps): Promise<void> {
     }
     chip.hidden = !(showing && quiet);
   };
-  const offer = (): void => {
-    if (offered || accepted) return;
-    offered = true;
-    void headline().then((t) => {
-      text.textContent = t;
-      chip.title = t;
-    });
+  let readyRow: HTMLButtonElement | null = null;
+  let timer: number | undefined;
+  const showVersion = (info: VersionInfo): void => {
+    latest = info;
+    offered = info.build !== build;
+    if (!offered) {
+      // A rollback can put the running version back on the server.
+      chip.hidden = true;
+      if (readyRow) readyRow.hidden = true;
+      window.clearInterval(timer);
+      timer = undefined;
+      showing = armed = false;
+      laterAt = null;
+      return;
+    }
+    const now = new Date();
+    const today = letterDay(now.getFullYear(), now.getMonth() + 1, now.getDate());
+    const mine = lettersDue(UPDATE_LETTERS, today)[0]?.id ?? null;
+    text.textContent = chip.title = updateHeadline(info, mine, today);
+    readyRow ??= d.menu.addSetting(() => 'Update ready: reload', accept, 'Save on this device and reload the game', 'App');
+    readyRow.hidden = false;
+    timer ??= window.setInterval(tick, CHIP_POLL_MS);
     tick();
-    window.setInterval(tick, CHIP_POLL_MS);
-    d.menu.addSetting(() => 'Update ready: reload', accept, 'A new version of the game is ready. Reloading takes a moment; your save is kept', 'App');
   };
 
-  const watch = (w: ServiceWorker | null): void => {
-    if (!w) return;
-    const check = (): void => {
-      if (w.state === 'installed' && sw.controller) offer();
-    };
-    w.addEventListener('statechange', check);
-    check();
+  // Version checks work for guests and signed-in players even when offline installation is disabled.
+  let pending: Promise<UpdateStatus> | null = null;
+  let lastCheck = -Infinity;
+  const check = (): Promise<UpdateStatus> => {
+    if (pending) return pending;
+    lastCheck = Date.now();
+    pending = readVersion().then((info): UpdateStatus => {
+      if (!info) return 'unavailable';
+      showVersion(info);
+      if (offered && reg && !reg.waiting && !reg.installing) void reg.update().catch(() => undefined);
+      return offered ? 'available' : 'current';
+    }).finally(() => { pending = null; });
+    return pending;
   };
-  if (reg.waiting && sw.controller) offer();
-  watch(reg.installing);
-  reg.addEventListener('updatefound', () => watch(reg.installing));
+  manualCheck = async () => {
+    const result = await check();
+    if (result === 'available') {
+      laterAt = null;
+      tick();
+    }
+    return result;
+  };
+  d.menu.addSetting(() => 'Check for updates', () => {
+    void checkForUpdate().then((status) => {
+      d.toast(status === 'available' ? `Build ${latestVersion()?.build.slice(-6)} is ready. Reload when you like.`
+        : status === 'current' ? 'You have the latest version.' : "Couldn't check for updates. Try again when online.");
+    });
+  }, `Running build ${build.slice(-6)}`, 'App');
 
+  const poll = (): void => {
+    if (document.visibilityState === 'visible' && navigator.onLine !== false && Date.now() - lastCheck >= 30_000) void check();
+  };
+  document.addEventListener('visibilitychange', poll);
+  window.addEventListener('online', poll);
+  window.setInterval(poll, UPDATE_CHECK_MS);
+  poll();
+
+  if (!canRegister({ prod: d.prod, protocol: location.protocol, hostname: location.hostname, hasServiceWorker: 'serviceWorker' in navigator, automated: navigator.webdriver === true || !PWA_WORKER_ON, search: pageSearch() })) return;
+  const sw = navigator.serviceWorker;
   sw.addEventListener('controllerchange', () => {
     if (accepted) reload();
-    else if (hadController) offer(); // another tab said Reload: this one keeps running and only offers the reload
+    else void check(); // another tab activated a worker. This tab can only offer an update.
   });
-
-  // A game left open (an installed app stays open for days) looks for a new build when it comes back to the front.
-  let lastCheck = Date.now();
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'visible' || Date.now() - lastCheck < UPDATE_CHECK_MS) return;
-    lastCheck = Date.now();
-    void reg.update().catch(() => undefined);
-  });
+  void sw.register('./sw.js', { scope: './', updateViaCache: 'none' }).then((registration) => {
+    reg = registration;
+  }).catch(() => undefined);
 }

@@ -34,6 +34,8 @@ import {
   newEntries,
   recipeHint,
   bookRecipeSilhouette,
+  isSeedId,
+  pairKey,
   LAND_GROUPS,
   LAND_GROUP_NAMES,
   LAND_TAB_INFO,
@@ -72,6 +74,8 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
+import { knownMixes, relatedMixes } from './bookMixes.ts';
+import './bookMixes.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { friendFacts, friendStatus, storyLines } from './bookRegularsText.ts';
@@ -272,6 +276,49 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return drops;
   };
 
+  /** Follow an ingredient back to its parents, or follow a result into the next discovered pair. */
+  const mixPath = (e: BookEntry, p: Player): HTMLElement[] => {
+    if (!isSeedId(e.id)) return [];
+    const known = knownMixes(p.splicesFound);
+    const { parents, next, drinks } = relatedMixes(e.id, known);
+    const path = el('div', 'mix-path');
+    if (drinks.length) path.append(el('div', 'mix-harvest', 'Brew with the harvest: ' + drinks.map(d => d.name).join(', ')));
+    const links = new Set<string>();
+    const row = (key: string, seed: string, text: string) => {
+      if (links.has(key) || key === e.key) return;
+      links.add(key);
+      const target = details.has(key) ? key : details.has('splice:' + seed) && seed !== e.id ? 'splice:' + seed : null;
+      const line = target ? el('button', 'btn mix-step') : el('div', 'mix-step');
+      const img = el('img');
+      img.alt = '';
+      img.src = materialIconUrl(seed as MaterialId);
+      line.append(img, el('span', '', text));
+      if (target) {
+        line.setAttribute('type', 'button');
+        line.addEventListener('click', () => {
+          showSheet(target);
+          sheet.scrollTop = 0;
+          cards.get(target)?.scrollIntoView({ block: 'nearest' });
+          sheet.querySelector<HTMLButtonElement>('.book-sheet-close')?.focus({ preventScroll: true });
+        });
+      }
+      path.append(line);
+    };
+    const madeFrom = (r: typeof known[number]) =>
+      row(pairKey(r.a, r.b), r.result, nameOfItem(r.result) + ' = ' + nameOfItem(r.a) + ' + ' + nameOfItem(r.b));
+    if (e.recipe) {
+      for (const r of known) if (r.result === e.recipe.a || r.result === e.recipe.b) madeFrom(r);
+    }
+    for (const r of parents) madeFrom(r);
+    for (const r of next) {
+      const other = r.a === e.id ? r.b : r.a;
+      row(pairKey(r.a, r.b), r.result, '+ ' + nameOfItem(other) + ' = ' + nameOfItem(r.result));
+    }
+    if (!path.childElementCount) return [];
+    if (links.size) path.prepend(el('div', 'catalog-sub', 'Discovered mixes'));
+    return [path];
+  };
+
   const card = (e: BookEntry, p: Player): HTMLElement => {
     const seen = p.seen[e.kind === 'spliceSeed' ? e.id : e.key]; // SG6: a pool seed card is found when the seed was ever owned
     const c = el('div', `book-card${seen ? '' : ' unseen'}`);
@@ -298,6 +345,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     tappable(c, e.key, () => {
       const out = [sheetHead(iconUrl(e), e.name, e.id, e.rank), factList(bookCardFacts(p, e))];
       if (e.drops && e.drops.length > 0) out.push(dropsList(e.drops, p));
+      if (e.kind === 'spliceSeed') out.push(...mixPath(e, p));
       return out;
     });
     return c;
@@ -336,7 +384,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
     c.append(name, el('div', 'book-count book-status', 'Found'));
-    tappable(c, e.key, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.rank), factList([{ label: 'Rank', value: RANK_NAMES[e.rank] }, { label: 'Mix', value: `${nameOfItem(e.recipe!.a)} + ${nameOfItem(e.recipe!.b)}` }])]);
+    tappable(c, e.key, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.rank), factList([{ label: 'Rank', value: RANK_NAMES[e.rank] }, { label: 'Mix', value: `${nameOfItem(e.recipe!.a)} + ${nameOfItem(e.recipe!.b)}` }]), ...mixPath(e, p)]);
     return c;
   };
 

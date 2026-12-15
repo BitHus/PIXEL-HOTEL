@@ -1,3 +1,6 @@
+2026-12-15 [App / tavern] Check for updates and read What's new under Settings, App. Older square taverns with open kitchens also get a hearth and a shelf.
+2026-12-15 [Garden / Book] Follow discovered seed mixes in the Book. Open From the garden at the barrel to check the seeds in your bag and plan your brew.
+2026-12-15 [Winter / visits] Pick a ticket goal at Wren's stall. Look for Visit beside a listed host in Here now.
 2026-12-15 [Tavern] A stone hearth, stocked shelves, shuttered windows and worn planks warm the hall. Look for embroidered chairs and the gold-trimmed table runner.
 2026-12-15 [Shop / fishing] Hearthstar and Moonwell have larger model previews. Five special blocks and their seeds use their baked icons again. Block purchases explain pickup, and the empty hook confirms bait is optional.
 2026-12-15 [Tavern] Look for the frothy mug sign on the brewing barrel. Try next shows a picture for each suggestion. Keg racks show ripening stages in colour and long waits in hours.

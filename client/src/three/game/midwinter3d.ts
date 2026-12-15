@@ -19,6 +19,8 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
+import { furnitureIconUrl } from '../../ui/itemIcon.ts';
+import { midwinterGoal } from './midwinterGoal.ts';
 import './midwinter3d.css';
 
 export interface Midwinter3dHooks {
@@ -123,22 +125,60 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
   };
 
+  let goalId: string | undefined;
   const drawStall = (s: MidwinterStallView): void => {
     stall.style.display = s.open ? '' : 'none';
     if (!s.open) return;
     const head = el('div', 'catalog-name', `${s.seller.name}'s ${s.seller.role.toLowerCase()}`);
-    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order you serve now pays a ticket, warm ones more, and a quick run of serves a bonus.`);
+    const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order earns a ticket. Serve several in quick succession for a bonus.`);
     const have = el('div', 'catalog-sub mw-stall-tickets', `Midwinter tickets: ${s.tickets}`);
+    const hint = el('div', 'catalog-sub mw-stall-line', 'Tap a picture or name to choose your goal.');
+    const note = el('div', 'mw-goal-note');
+    note.setAttribute('role', 'status');
+    const fill = el('span', 'mw-goal-fill');
+    const track = el('div', 'mw-goal-track');
+    track.append(fill);
+    const message = el('span');
+    note.append(track, message);
     const rows = s.rows.map((r) => {
       const row = el('div', `mw-task mw-stall-row${r.left === 0 ? ' done' : ''}`);
+      const pick = el('button', 'mw-goal-pick');
+      pick.type = 'button';
+      pick.disabled = r.left === 0;
+      const icon = el('img');
+      icon.alt = '';
+      icon.src = furnitureIconUrl(r.id, r.rank);
+      const label = el('span', 'mw-text', r.name);
+      label.append(el('span', 'mw-count', `${r.left} left`));
+      pick.append(icon, label);
+      pick.addEventListener('click', () => select(r.id));
       const buy = el('button', 'btn mw-stall-buy', r.left === 0 ? 'Taken' : `${r.price} tickets`);
       buy.type = 'button';
       buy.disabled = !r.canBuy;
+      buy.setAttribute('aria-label', r.name + ', ' + buy.textContent);
       buy.addEventListener('click', () => void buyRow(r.id, r.name, r.price));
-      row.append(el('span', 'mw-text', r.name), el('span', 'mw-count', `${r.left} left`), buy);
-      return row;
+      row.append(pick, buy);
+      return { id: r.id, row, pick };
     });
-    stall.replaceChildren(head, line, have, ...rows, el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
+
+    function select(id?: string): void {
+      const goal = midwinterGoal(s, id);
+      goalId = goal?.id;
+      if (!goal) {
+        hint.textContent = 'You have traded for every piece at the stall.';
+        return;
+      }
+      for (const item of rows) {
+        const active = item.id === goal.id;
+        item.pick.setAttribute('aria-pressed', String(active));
+        if (active) item.row.append(note);
+      }
+      fill.style.width = `${goal.progress * 100}%`;
+      message.textContent = goal.text;
+    }
+
+    select(goalId);
+    stall.replaceChildren(head, line, have, hint, ...rows.map(item => item.row), el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
   };
 
   const STALL_SAYS: Record<MidwinterStallProblem, string> = {

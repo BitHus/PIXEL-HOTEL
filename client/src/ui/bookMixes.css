@@ -1,0 +1,28 @@
+#ui .book-sheet .mix-path {
+  display: grid;
+  gap: 5px;
+  margin-top: 8px;
+  font-size: 13px;
+}
+#ui .book-sheet .mix-step {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+  min-height: 44px;
+  padding: 5px 8px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
+  font-size: inherit;
+}
+#ui .mix-step img {
+  flex: none;
+  width: 26px;
+  height: 26px;
+  image-rendering: pixelated;
+}
+#ui .mix-path .mix-harvest {
+  color: #fee761;
+  line-height: 1.55;
+}

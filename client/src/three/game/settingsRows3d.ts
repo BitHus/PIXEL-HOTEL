@@ -33,7 +33,7 @@ export interface SettingsRows3dHooks {
   toast: Toast;
   particles: Particles3d;
   welcome: { off(): boolean; setOff(off: boolean): void };
-  letter: { off(): boolean; setOff(off: boolean): void };
+  letter: { off(): boolean; setOff(off: boolean): void; openNews(): boolean };
   worldMode: WorldMode;
   modes: MoveModes3d;
   /** Lets go of the stick (a changed control drops a held stick). */
@@ -76,6 +76,10 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
   // P2 PREVIEW LINK: a branch build under /preview/<branch>/ says so here (a Settings row, never a HUD button); its saves are separate.
   const preview = previewName(location.pathname);
   if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('A test copy of the game. Its saves are separate from the live game.'), 'A test build of a work branch. Your live save is not touched');
+  menu.addSetting(() => "What's new", () => {
+    if (h.letter.openNews()) menu.close();
+    else h.toast('No letters from Mabel yet.');
+  }, 'Read the latest letter and browse past letters', 'App');
   menu.addSetting(() => `Show update letters: ${h.letter.off() ? 'off' : 'on'}`, () => h.letter.setOff(!h.letter.off()), 'Quill the post-pigeon brings a short letter when the game has news', 'Controls');
   menu.addSetting(() => `Welcome back card: ${h.welcome.off() ? 'off' : 'on'}`, () => h.welcome.setOff(!h.welcome.off()), 'A short note of what happened while you were away (2 hours or more)', 'Controls');
   // AD7 #8: the one-world trial is retired from Settings (the land plate replaces it): the row only shows on a device still in it, so

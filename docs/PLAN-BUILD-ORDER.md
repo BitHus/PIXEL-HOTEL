@@ -4,10 +4,10 @@
 
 Owner (1 Dec): "check with a team how you can put this in the roadmap", "make sure it is actually implemented, so it is not all for nothing".
 Sources: RESEARCH-DEPTH (DP), -ART-UNIFORM (AU), -CODE-PERF (CP), -FIVE-GAPS-A (FA = its idea table, section 4), -FIVE-GAPS-B (FB = its idea table, section 4), plus the open items of ROADMAP.md (K0-K5, EVENTS) and OWNER-DECISIONS 1-36.
-This file is the ORDER. ROADMAP.md stays the list of record: each item here names its roadmap line. When an item is done, tick it in ROADMAP and here.
+Historical planning reference. Use [the single roadmap](ROADMAP.md#team-priorities-for-15-dec) for order and status. Update tasks there only.
 
 ## How to read
-- Waves run in order: 1 broken / save risk, 2 first minutes + tavern fun, 3 depth, 4 looks at scale, 5 online-gated. Inside a wave: top first.
+- The original sequence was 1 broken / save risk, 2 first minutes + tavern fun, 3 depth, 4 looks at scale, 5 online-gated. Inside a wave: top first.
 - Checked = I read the code on 1 Dec (file:line). Study = the study's claim, not re-checked by me. Line numbers drift: a coder is editing.
 - Size: S under a day, M a few days, L a week+. Model: Haiku simple, Sonnet default, Opus only where named.
 - LANES (who may run at the same time):

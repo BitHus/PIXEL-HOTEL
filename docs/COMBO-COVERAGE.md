@@ -1,5 +1,7 @@
 # PocketBarrel · Five games, two rounds of play checks
 
+[Build order and visual evidence](ROADMAP.md#team-priorities-for-15-dec) live in the central roadmap. Use this file as the play-test index.
+
 ## December 15 follow-up studies
 
 Each study links sources, distinguishes player reports from verified behavior and gives five experiments with acceptance checks. Use [the roadmap](ROADMAP.md) for priorities. The 25 experiments here build on the 25 checks below. The land splice question, kitchen batch marker and one-world land hint are built. Test these in a continuous session alongside the remaining hypotheses.

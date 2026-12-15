@@ -8,6 +8,42 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 ## Team priorities for 15 Dec
 
+### One build order for the whole game
+
+Use this page for priority, status and the next release. The numbered sections below hold the individual tasks. Keep each task under one ID. [Build notes](PLAN-BUILD-ORDER.md), the [five studies and their 50 checks and experiments](COMBO-COVERAGE.md), design plans and the [archive](ROADMAP-ARCHIVE.md) provide evidence and implementation detail. Retire a task here once its play check passes. The older wave numbers are historical.
+
+**The first complete route** starts at an empty tap. Find a known crop mix in the Book, grow the missing ingredient on your land, brew a speciality and serve it. Decorate the room with something that tells a guest how it was made. A friend should eventually be able to visit, try the route and trade a spare decoration. Each part should work for a solo keeper before adding a multiplayer dependency.
+
+| Order | Player outcome | Work in the sections below | What lets us move on |
+| --- | --- | --- | --- |
+| 1 · Now | Run the first shift without a guide pointing the wrong way | FH-B, T14-2, KITCHEN, D15, D21, FIXLIST | On a fresh save, reach the garden, cook, brew and serve. On a returning save, follow clay to brick and a discovered squash to Harvest porter. Compare the Book, bag and barrel. |
+| 2 · Next | Make a recognisable inn | D16, BV1, RL1, F-TR5, D19, D24, D25, TW-NPC and the tavern shell | Build a roof and a furnished corner, place and recover a common block, serve past the decorations. A returning player can still reach every station. |
+| 3 · Explore | Bring something home from fishing, the beach, mine or crypt | MI-12, D11, D12, D17, GA6, BEACH, MI-14, MI-10 | The first cast works without bait. A player can tell whether stairs end a run. Show one find in the inn. Compare the economy simulation before adding drops or trades. |
+| 4 · Meet | Find a real host, visit a suite and return safely | O5, F8, SQ13, O6, S4, O9, 5.7 | Verify with two accounts. A closed door, a block and a disconnect all end or prevent access. Suite first. Tavern and land visits each need their own server permissions. |
+| 5 · Celebrate | Spend winter tickets, join an activity or host a gathering | Midwinter, Big Catch, D28, BW1, 5.3, 5.8 | Check event rollover, solo fallback and reconnect. Try the shared catch behind its switch. Only open hosted events after the no-stakes rule and moderation work. |
+| 6 · Exchange | Trade a spare item with confidence | EC1 → EC2 / EC11 / EC13 → EC7 → EC15 | Two accounts and a server ledger prove that every item has one owner after success, cancellation, a changed offer, disconnect or retry. Test item-only exchanges before currency. |
+| 7 · Run a market | Operate player stalls and visit trading worlds | EC9 / 5.11, EC8, 5.12, 5.13, co-op runs | Test one listed stack with two buyers. Only one receives it, the other loses nothing. Return unsold stock before opening more stalls. Keep co-op inventory separate. |
+
+**Always active.** Fix broken saves, access, privacy and performance regressions before adding content. Review phone widths and the real-device budget in section 6. Existing seasonal events still run during earlier phases. Small client fixes to already live features need not wait for a later phase. Server releases and save migrations remain separate decisions.
+
+**Next handoff.** Start with FH-B and T14-2 in the same game, then D21. Check a fresh player with no known pairs and a returning player with several. Reproduce the two-device door and gift cases in parallel when devices are available. Record results in NOTES. The next larger content task is the roof and garden kit under BV1, paired with D16 placement checks.
+
+### What we saw in play
+
+Reviewed on 15 December. Screenshots show a particular interface or build. Sampled trailer frames show possible play situations. Neither establishes current balance or how often players behave a certain way. Keep all names, art, rules and prices original. These are the design reasons for existing tasks.
+
+| Evidence inspected | What is visible | PocketBarrel decision and check |
+| --- | --- | --- |
+| [Growtopia splice](https://mobilegaminghub.com/wp-content/uploads/2022/09/growtopia-door-1000x563-1.jpg) and [developer trade example](https://www.codedojo.com/?p=1620) · [study](STUDY-GROWTOPIA-15DEC.md) | The splice result is tied to both ingredients. Two offers and inventory are visible together. | D21 links only discovered recipes. Check the return path from brick to clay. EC7 keeps both stacks visible when changing quantities. |
+| [Pixel Worlds trade screen](https://images.steamusercontent.com/ugc/2447222068946919953/9A50CA4BA05B4574FF10D5A6C7D41A7CC0209959/) and [Steam trailer](https://store.steampowered.com/app/636040/) · [study](STUDY-PIXEL-WORLDS-15DEC.md) | The confirmation separates outgoing and incoming items. Anglers share a shoreline. Dungeon and building scenes have distinct backgrounds. | EC7 compares the final quantities again. GA6 tests a shared fishing spot with personal progress. Keep a quiet spot equally useful when nobody else is online. |
+| [Travellers Rest crafting screen](https://www.famitsu.com/news/202009/28206667.html) and [The Stone Crown trailer](https://store.steampowered.com/app/1139980/Travellers_Rest/) · [study](STUDY-TRAVELLERS-REST-15DEC.md) | Ingredient images sit in a compact choice panel. The venue uses furniture, light and people to distinguish work areas. | KITCHEN shows seed stock beside ingredients. For D15 and F-TR5 watch a real delivery through a busy, decorated room. Keep guests and orders readable. |
+| [Cubic Castles world](https://shared.fastly.steamstatic.com/store_item_assets/steam/apps/317470/ss_e479f00ddba6b1f712eab270fb7259a9c0ee97e4.1920x1080.jpg) and [Steam trailer](https://store.steampowered.com/app/317470/Cubic_Castles/) · [study](STUDY-CUBIC-CASTLES-15DEC.md) | A high camera shows transparent elevated paths, roof slopes, rows of crops and a fenced destination. | D16 and BV1 compare a roof preview from both camera angles and a builder behind a stack. PK1 needs a visible start and return route. |
+| [Habbo trade interface](https://www.habbo.com/community/article/33854/modern-client-version-0-54-0-1463-release-notes), [room example](https://bobba.me/article?articleId=78) and [Navigator](https://help.habbo.com/hc/en-us/articles/360011619999-The-Navigator) · [study](STUDY-HABBO-15DEC.md) | Trade offers sit beside inventory. A busy room can hide the exit among avatars. The directory separates discovery and return visits. | O5 offers a direct visit only for publicly listed hosts. Keep a way home visible. EC7 must show the exact item and amount before both players confirm. |
+
+For the first media pass we inspected screenshots for all five games and sampled six frames apiece from the three Steam trailers above. The Growtopia and Habbo observations use still images and written material. No reference media belongs in the shipped client.
+
+### Immediate play checks
+
 [Five game studies and 25 earlier play checks](COMBO-COVERAGE.md) map to existing task IDs. Use the matching check when a task comes up. The stages there describe dependencies. This file sets the order.
 
 1. First hour. Start with the open reports in docs/FIXLIST.md. The purchase dialog explains whole pickup in Build and the risk of breaking a block. Verify the return of a fence to the bag after placing and picking it up. Check the updated fence icon in the bag (T15B-4) and reproduce T15B-6 at the bar before changing art.
@@ -26,7 +62,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [~] FH-B. The garden door and land chapter are built. Check the first 30 minutes at both phone widths (docs/PLAN-FIRST-HOUR-13DEC.md). Verify the hotbar seed glow and U16 single goal. Record where a new player gets stuck. S. three+e2e.
 - [ ] FH-C FARM ROOM RETIREMENT. Follow C1-C4 in docs/PLAN-FIRST-HOUR-13DEC.md (W5, W11, W-P). Wording, moving crate, migration and cleanup one version later. SAVE 56 belongs to the kitchen. Coordinate a future save version and server-first release with the owner before changing state. L. shared+three+server.
 - [ ] FH-S FIRST HOUR SMALL: the room shape question leaves the start flow (LF12 part, approved 14 Dec); F5-10 old-hand start ("skip the guide, open what I had"); IDEAS U15 the cat walks to the thing you must tap after 20 s; EUI12 every empty list says in one line how to fill it; P4 one travel sheet (Town / Places / Rooms); L9 (b) start-up flow to the one look; NEXT-15 item 2 leftover (guide card over tall dialog titles at 360). S each. three. Q no.
-- [ ] D21 seed follow-up. After SG5 on land, test a [jump to the newly discovered Book entry](STUDY-GROWTOPIA-15DEC.md). For a known furnishing, show the missing parent seed above the bag filter only for an already discovered pair. Keep undiscovered combinations hidden. No saved pin or extra panel. S. three. [Growtopia](https://news.ubisoft.com/en-gb/article/3tCqgdSlsYhmaKvKl4vz3v/growtopia-creativity-abounds-in-ubisofts-mmo) inspired the seed experiment.
+- [~] D21 seed follow-up. Discovered mixes now link between Book details and identify drinks made from the harvest. From the garden at the barrel shows stock and known parents. Test the next [jump from a discovery to its Book entry](STUDY-GROWTOPIA-15DEC.md). For a known furnishing, show the missing parent seed above the bag filter only for an already discovered pair. Keep undiscovered combinations hidden. No saved pin or extra panel. S. three. [Growtopia](https://news.ubisoft.com/en-gb/article/3tCqgdSlsYhmaKvKl4vz3v/growtopia-creativity-abounds-in-ubisofts-mmo) inspired the seed experiment.
 
 ## 2. Improve existing play
 ### Day batches
@@ -44,7 +80,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [~] MI-10 FOUR OUTFITS. Icons baked 15 Dec. Remaining work includes lute idle, hatchet, tree deed, splice sources and EI-A3 pieces 20-24. M. three+art.
 - [~] MI-14 BARD'S CORNER. Bake 10 icons, check applause in the tavern and plan the A9 travelling bard. The applause bell comes from the workshop. M. three+art.
 - [ ] BV1 BLOCK PALETTE, ONE BATCH with D16: roof (clay tile, slate, thatch), plaster + brick in dye colours, path + garden (cobble, gravel, hedge). Sources: splice + stalls, never a gem payout. M. shared+three+art. Q no.
-- [ ] RL1 Each bigger update may add something rarer than before (owner 9 Dec): deeper splice steps from Hearthstar / Moonwell; never make older rare things worthless. M per update. Q look + numbers per update.
+- [ ] RL1 Try one further branch for a speciality crop and matching display piece. Test with a veteran who already owns both parents. A new combination must not overwrite an existing discovery. Each bigger update may add something rarer than before (owner 9 Dec): deeper splice steps from Hearthstar / Moonwell; never make older rare things worthless. M per update. Q look + numbers per update.
 ### Test before enabling
 - [ ] GIANT CROPS on (FV9, built, off): 3 x 3 pumpkin / sunmelon, 9 punches. S. Q FV-Q4. Watering and silver / gold quality stay off (KEUZE: chore / twijfel).
 - [ ] BIG CATCH on (L2e S3, built, off): everyone fills one meter and reels in the Old One together; when it lands the park claps and the ducks fly up (IDEAS G12). S. server flag. Tune proposed numbers after play.
@@ -61,6 +97,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [~] slice 5 doors + polish: cellar door done; suite door, sill props, hanging row variety, day pass, low-quality cuts, Midwinter check open.
 - [ ] slice 6 (optional, after the owner look): the same shell for the hotel room.
 - [ ] LF4 rest: eased camera while serving, quarter turn in portrait. S-M. three. Owner look (O1 kitchen floor colour too).
+- [ ] KITCHEN service test. Pair a seasonal dish with a garden drink and a regular who already likes that flavour. Try a shift with a human-controlled helper role before automating any action. Prototype one optional runner carrying a prepared plate from the hatch to one waiting table. Test a blocked lane, an order cancelled mid-walk, manual service at the same time and leaving the room. One plate and one payment at most. No wages, offline production or extra rewards. M. Design first, shared + three. Persistence needs a separate review.
 - [ ] F-TR5 TABLE DRESSING: [rehearse a serving route](STUDY-HABBO-15DEC.md) before adding props. Existing scope includes candle, vase, cloth, plates on the tables, inside the comfort cap; guests push the vase aside when the food comes (IDEAS E6). S-M. shared+three+art. Q no.
 
 ## 4. ONLINE, SAFETY, PRIVACY, LEGAL, OPS (not about fun; never cut)
@@ -72,16 +109,17 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).
 - [~] A2 PLAY STORE (prep done 4 Dec, nothing submitted; docs/PLAN-PLAY-STORE.md, docs/OPS.md PLAY STORE): owner account + key + 12 testers, real fingerprints, screenshots + feature graphic, nginx /.well-known. M. ops. Q owner account.
 - [~] L8 GUEST-FIRST ACCOUNTS (built behind PB_GUEST_ACCOUNTS + VITE_GUEST_ACCOUNTS, both OFF; docs/PLAN-GUEST-ACCOUNTS.md, NOTES L8): left = owner answers (13+ line timing, 60 days, prompt pace), a browser + phone look, deploy server first, then the flags. M. server+three. Q: age-checkbox timing.
-- [~] O5+DH7+FA11+5.2 3D READ-ONLY VISIT + VISIT LOG with one-tap undo; visitors never take or build. L. three+server. Q48. [AUDIT 9 Dec: live read-only room visit built (ON-LIVE); visit log open] For the log, offer a return to a recently visited hotel room from reception. Recheck access on entry and hide unavailable rooms. [Habbo Navigator](https://help.habbo.com/hc/en-us/articles/360011619999-The-Navigator) inspired the return trip.
+- [~] O5+DH7+FA11+5.2 3D READ-ONLY VISIT + VISIT LOG with one-tap undo; visitors never take or build. L. three+server. Q48. [AUDIT 9 Dec: live read-only room visit built (ON-LIVE); visit log open] Online now offers Visit beside a present host listed in Open Doors. The client can show an old listing for one poll interval. Confirm that a closed door refuses entry and the button disappears. For the log, offer a return to a recently visited hotel room from reception. Recheck access on entry and hide unavailable rooms. [Habbo Navigator](https://help.habbo.com/hc/en-us/articles/360011619999-The-Navigator) inspired the return trip.
 - [ ] S4 TAVERN VISITS. Look-only visits approved for later on 14 Dec. Keep taverns private until the server enforces access. M. server+three.
 - [~] O6+EE12+H2-3+5.1 MODERATION: built = report CLI, ban, delete account, privacy page, house rules; open = sanction ladder + "why" card, a named report reader. M. server. Q97.
 - [ ] FPW5 SHARP EYE PLAQUE: bug report with steps, room screenshot, build; a confirmed report pays decor, never gems. S. server+three. Q97 (where reports go).
 - [~] O7+O8+H2-5 WS HUB + LOBBY + 3D lobby: built (ON-LIVE); open = new-device check. L. server+three. Q no.
 - [~] SQ13 MEETING SPOTS + PRESENCE FEEL: live square + player card built; open = about 30 seats, bandstand emote notes, 'N here' on the map, no fake players. M. shared+server+three. Q SQ-Q6.
-- [~] F8 PLAYER PROFILE CARD: v1 built 8 Dec; left = chosen badges, gift question, Trade (with EC7). Bio: owner said no free text in v1. S-M. server+three.
+- [~] F8 PLAYER PROFILE CARD. Profiles and a limited daily common gift exist. Verify delivery or refund once after an interrupted claim and restart. Respect receiver settings and blocks. Left = chosen badges and Trade (with EC7). Bio: owner said no free text in v1. S-M. server+three.
 - [ ] ADMIRE A ROOM (PLAN-NEXT-8DEC job 6, second half): one star a day for a visited room, gift basket by the door, "visitors / stars" on the away card; a visitor leaves a "was here" stamp (IDEAS S2). M. server+three. Q no. (KEUZE: worth it once more players are around.)
 - [ ] FA10+FB14+H2-1+H2-2+DC13+GT12+GT15+FCC4+DC9 ACCESS AND DOOR RULES: private by default, contents lock, owner room control (kick, timed ban), hide where I am, realm access card + build trail, realm keys, helper key, host tools, passphrase door. M each. server+three. Q121.
 - [ ] O9+W12 LAND VISITS read-only (the land takes the old garden slot; the tavern inside stays closed). M. server+three. Q105.
+- [~] Midwinter. Wren's stall now offers a local ticket goal with stock, shortfall and remaining tickets. Verify the event boundary with saved tickets and a pending brew. Selecting a goal must spend nothing. S. three.
 - [ ] 5.3 NO-CHANCE PRIZE RULE in CLAUDE.md 13 (FB15) before any player-hosted event. S. doc. Q47.
 - [ ] 5.6 DROP PARTY in your own land, legendary broadcast (same room), drop log (DROPS 7, 9, 10, 14). M. server. Q no.
 - [ ] GA6 + 5.6 WEEKLY FISH. Feature one species on the existing D14 catch card. Compare the catch with your own best and show it in the tavern aquarium. No public ranking, new board or prize. Use existing records. S-M. shared+three. Inspired by [Pixel Worlds](https://store.steampowered.com/app/636040/Pixel_Worlds_MMO_Sandbox/).
@@ -95,10 +133,10 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [ ] BW1 BUILD CONTEST OF THE WEEK (owner yes 9 Dec, after your land): one theme, visitors give hearts, the winner is shown in the square for a week. M. server+three. Q no.
 
 ## 5. LATER, BIG (owner wishes; not now: "the core is enough". Server owns items first; protections first; PLAN-ONLINE-3D, PLAN-TRADE, PLAN-TRADE-WORLDS)
-- TWO-ACCOUNT TEST PATH (I6, 3 Dec): docs/PLAN-ONLINE-TEST-2ACC.md S0-S6 = the shortest safe order through O5/O6/O7/O8 + a server pouch (before EC1) + EC7 for pouch items only; all flags OFF, testers only.
+- TWO-ACCOUNT TEST PATH (I6). [Test order](PLAN-ONLINE-TEST-2ACC.md) records an earlier proposal. Repeat visits and moderation against the current live features. The pouch is a proposed tester-only step. A flag name alone does not provide storage or trading.
 - [ ] EC1 SERVER OWNS WALLET + ITEMS (P5, PLAN-ONLINE P4/P5, Q23): the server is authoritative for gems, gold, bag and ledger; the client only sends requests; solo items reissued once by the server; every ECON flag below stays OFF until this ships. L. server+shared. Q no (Q101: after the land + toy blocks are solo-playable).
 - [ ] EC2 + EC11 + EC13 SAFETY GATES BEFORE TRADE: ledger conservation audit (sources - sinks = holdings, one test per ledger reason; required before EC7), one caps table for every capped faucet (never a streak or expiry), one "what is shown when" table (gold, Trade tile, market hidden until their switch). S each. shared. Q36, Q100.
-- [~] EC7 = 5.4 TRADE WINDOW LIVE (2.20 rules built, PLAN-TRADE): server sessions, escrow, one SQLite transaction, new-account limits, daily max, logs + receipts (GX6 trust cards), admin undo window, scam guards (built in trade.ts), report on the Trade done card. L. server+shared+three. Q122 (+ new Q: gems in trades?).
+- [~] EC7 = 5.4 TWO-PLAYER TRADE. The rules and a local test partner exist. Real exchanges are not live. Follow [PLAN-TRADE](PLAN-TRADE.md) after EC1 and the safety gates. Test two identical icons with different quantities and require fresh consent on change. Still needed are server sessions, escrow, one SQLite transaction, new-account limits, daily max, logs + receipts (GX6 trust cards), admin undo window, scam guards (built in trade.ts), report on the Trade done card. L. server+shared+three. Q122 (+ new Q: gems in trades?).
 - [ ] EC15 ECONOMY WATCH (server, PLAN-TRADE 3 + slice 4): median price per item, alarms on spikes and dupes, per-item trade switch, kill switches. M. server. Q no (after EC7).
 - [~] EC5 + EC6 GOLD BUY SWITCH + GOLD EXCHANGE FURNITURE (both built, OFF): switch on with EC1; left = store row with confirm, day cap, account-age gate, the owner's OK of the ladder. S. three+server.
 - [ ] EC8 = 5.5 BASIC SEEDS PACK PRICE BRAKE (K5, Q22 decided): the price follows the economy, the SAME for everyone, at most 5% a week, 170-340 gems, shown on the pack card. M. server+shared. Q no.

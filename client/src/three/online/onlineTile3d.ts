@@ -15,7 +15,7 @@
 // park's townsfolk and bench taps through onlineLinks().parkSeatsHeld.
 import type * as THREE from 'three';
 import {
-  liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
+  DOORS_POLL_MS, liveRoomKey, liveRoomSpace, liveSpaceDef, roomArrival, type AvatarLook, type FurnitureItem, type GameAPI, type LiveSpaceDef, type LiveSpaceId, type LiveWatchSpace, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { createCloudApi } from '../../api/cloudApi.ts';
 import { CLOUD_SESSION_KEY, sessionToken } from '../../api/cloudSave.ts';
@@ -45,7 +45,7 @@ import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { setOnlineLinks } from './onlineLinks.ts';
-import { applyDoors, doorsAskDue, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { ghostStage } from '@pixel-hotel/shared';
@@ -240,6 +240,15 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     toast: d.toast,
     rules,
     changed: () => panel?.refresh(),
+    listedHere(person, people) {
+      const now = performance.now();
+      return !!peopleDoorsUntil && store.space === joined && listedHere(person, people, doorsState, joined, doorsMember(), peopleDoorsUntil, now);
+    },
+    async visitHere(name, stillListed) {
+      if (!visit || !stillListed() || !(await rules.ensure())) return;
+      if (!panel?.isOpen || !stillListed()) return;
+      if (await visit.visit(name)) panel.close();
+    },
     joined: () => joined !== null,
   });
   // WATCH (owner L20): the space watched read-only now, the server's switch (health), and a hold after a refusal or drop.
@@ -277,6 +286,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   const offer = createWatchOffer3d({ ui: d.visits?.ui ?? document.body, storage: d.storage, pick: () => tapTile() });
   // JOB 6 OPEN DOORS (server PB_DOORS): the list asked from the square / the Grand Hotel entrance and its card (made below).
   let doorsState = newDoorsState();
+  let peopleDoorsUntil = 0;
   let doorsCard: OpenDoors3d | null = null;
   const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
   async function visitDoor(name: string): Promise<boolean> {
@@ -299,6 +309,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (m.t === 'doors') {
       doorsState = applyDoors(doorsState, m, performance.now());
       if (!doorsState.on && doorsCard?.isOpen) doorsCard.close();
+      peopleDoorsUntil = doorsState.on && doorsState.rows.length ? performance.now() + DOORS_POLL_MS : 0;
+      panel?.refresh();
       doorsCard?.refresh();
       return;
     }
@@ -307,6 +319,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (m.t === 'error') stopWatch(true);
       return;
     }
+    if (m.t === 'space_state') peopleDoorsUntil = 0;
     chat.apply(m, performance.now());
     if (m.t === 'space_state') {
       // The server put us on its arrival spot: walk it to where we stand here.
@@ -474,6 +487,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     });
   }
   function leaveSpace(): void {
+    peopleDoorsUntil = 0;
     if (joined) socket.leave();
     joined = null;
     card.close();
@@ -548,6 +562,10 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       syncTile();
     }
     if (!joined) return watchTick(now);
+    if (peopleDoorsUntil && (now >= peopleDoorsUntil || !socket.ready)) {
+      peopleDoorsUntil = 0;
+      panel?.refresh();
+    }
     if (store.space === joined) askDoors(now, doorsCard?.isOpen ?? false);
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
