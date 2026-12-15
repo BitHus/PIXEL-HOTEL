@@ -11,8 +11,12 @@ import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
 import { stairGeometry } from './stairGeo.ts';
+import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
+import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { duskGlow } from '../fx/duskGlow.ts';
+import { townHour } from '../square/townNight3d.ts';
 
 /** At most this many real point lights from light blocks (lanterns, lava glass); the rest only glow. Always in the scene (a light that
  * comes and goes would recompile every shader), unused ones at intensity 0. */
@@ -30,11 +34,27 @@ const crackGeo = new THREE.BoxGeometry(BLOCK_W + 0.012, BLOCK_H + 0.012, BLOCK_W
 const stairGeo = stairGeometry();
 const stairCrackGeo = stairGeometry(0.012);
 const STAIRS = '|stairs';
+/** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
+const SHAPED = /\|(fence|slab|pane)$/;
+const shapeSuffix = (b: BlockInstance): string => (b.stairs ? STAIRS : b.shape ? `|${b.shape}` : '');
+/** DB-3: the group key prefix of the tap toys (one instanced REAL model per toy kind, blocks/toyModels3d.ts). */
+const TOY = 'toy:';
+/** DB-3: the door's hinge swing (open or shut), ms. */
+const DOOR_SWING_MS = 260;
+/** DB-3: at most this many campfire flames are drawn (one instanced mesh). */
+const MAX_FLAMES = 32;
+const OPEN_DOOR_X = toyBox({ toy: 'door', open: true }).ox;
 const UP = new THREE.Vector3(0, 1, 0);
 const chipGeo = new THREE.BoxGeometry(0.09, 0.09, 0.09);
 const twinkleGeo = new THREE.OctahedronGeometry(0.05, 0);
 
 const lookMats = new Map<string, THREE.MeshStandardMaterial[]>();
+/** I2 (D27): every glowing look material (userData.glow = its look's full glow), dimmed by day by BlockLayer3d.setDusk. */
+const glowMats: THREE.MeshStandardMaterial[] = [];
+/** The full intensity of a block point light (a lantern, lava glass, a campfire) at night. */
+const BLOCK_LIGHT = 2.2;
+/** I2: how often the dusk share is read again (ms of the API clock). */
+const DUSK_EVERY_MS = 1000;
 function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
   const had = lookMats.get(look.key);
   if (had) return had;
@@ -51,7 +71,9 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
     if (look.glow > 0) {
       m.emissive = new THREE.Color('#ffffff');
       m.emissiveMap = glowMap ?? map; // MORE BLOCKS 10 DEC: a glowOnly look glows only in its light colours
-      m.emissiveIntensity = look.glow;
+      m.emissiveIntensity = look.glow * duskNow;
+      m.userData.glow = look.glow;
+      glowMats.push(m);
     }
     return m;
   };
@@ -62,6 +84,9 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
   lookMats.set(look.key, out);
   return out;
 }
+
+/** I2: the dusk share the newest layer applied (new materials start at it). */
+let duskNow = 1;
 
 /** SEED TREES 9 DEC: the side material of a block id (the ripe seed tree carries small copies of its real block). */
 export function blockSideMaterial(id: string): THREE.MeshStandardMaterial {
@@ -132,17 +157,24 @@ export class BlockLayer3d {
     const list = blockInstances(room, now);
     const lookOf = new Map<string, BlockLook>();
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
-    const byLook = groupBy(list, (b) => lookOf.get(b.id)!.key + (b.stairs ? STAIRS : ''));
+    this.noteDoors(room, list);
+    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : lookOf.get(b.id)!.key + shapeSuffix(b)));
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
     this.apply(this.ids, byLook, (key) => {
+      if (key.startsWith(TOY)) return { geo: toyModel(key.slice(TOY.length) as ToyKind).body, mat: toyBodyMaterial(), shadow: true };
       const stairs = key.endsWith(STAIRS);
+      const shaped = SHAPED.exec(key);
+      if (shaped) return { geo: shapeGeometry(shaped[1] as ShapeKind), mat: materialsOf(looks.get(key.slice(0, shaped.index))!), shadow: true };
       return { geo: stairs ? stairGeo : geo, mat: materialsOf(looks.get(stairs ? key.slice(0, -STAIRS.length) : key)!), shadow: true };
     }, true);
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
-    this.rares.set(list.map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
-    this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0), (b) => `${b.crack}${b.stairs ? STAIRS : ''}`), (key) => ({
-      geo: key.endsWith(STAIRS) ? stairCrackGeo : crackGeo,
+    // DB-3: a toy is a small model, not a cube: no cube-face emblems on it (the campfire's own flame and light are its rare look).
+    this.rares.set(list.filter((b) => !b.toy).map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
+    this.fires = list.filter((b) => b.toy === 'campfire').slice(0, MAX_FLAMES);
+    this.writeFlames(0);
+    this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
+      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));
@@ -150,7 +182,8 @@ export class BlockLayer3d {
     const lit = list.filter((b) => lookOf.get(b.id)!.light).slice(0, MAX_BLOCK_LIGHTS);
     this.lights.forEach((l, i) => {
       const b = lit[i];
-      l.intensity = b ? 2.2 : 0;
+      l.intensity = b ? BLOCK_LIGHT * this.dusk : 0;
+      l.userData.fire = b?.toy === 'campfire';
       if (!b) return;
       l.color.set(hex(lookOf.get(b.id)!.detail));
       l.position.set(b.c + 0.5, blockY(b.level) + BLOCK_H * 0.6, b.r + 0.5);
@@ -205,18 +238,99 @@ export class BlockLayer3d {
   }
 
   private write(mesh: THREE.InstancedMesh, i: number, b: BlockInstance, sy: number, sxz: number): void {
-    // D7: a tap toy has its own box in the cell (toyBox); a rolling ball is drawn behind its new cell (rolls) until it arrives.
-    const t = b.toy ? toyBox(b) : null;
-    const roll = b.toy === 'ball' ? this.rollOffset(b.c, b.r) : null;
-    const ty = t ? t.sy : 1;
-    this.v.set(b.c + 0.5 + (t ? t.ox * BLOCK_W : 0) + (roll ? roll.x : 0), blockY(b.level) + (BLOCK_H * sy * ty) / 2 + this.yOff, b.r + 0.5 + (t ? t.oz * BLOCK_W : 0) + (roll ? roll.z : 0));
-    this.s.set(sxz * (t ? t.sx : 1), sy * ty, sxz * (t ? t.sz : 1));
-    if (b.stairs) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing));
-    else if (roll) this.qTurn.setFromAxisAngle(this.rollAxis.set(roll.az, 0, -roll.ax), roll.spin);
-    else this.qTurn.identity();
-    this.m.compose(this.v, this.qTurn, this.s);
+    this.matrixOf(b, sy, sxz);
     mesh.setMatrixAt(i, this.m);
   }
+
+  /** The instance matrix of a block into this.m. */
+  private matrixOf(b: BlockInstance, sy: number, sxz: number): void {
+    // D7: a tap toy has its own box in the cell (toyBox); a rolling ball is drawn behind its new cell (rolls) until it arrives.
+    // DB-3: a door turns about its hinge between shut (the middle) and open (against the west side): doorSwing.
+    const t = b.toy ? toyBox(b) : null;
+    const roll = b.toy === 'ball' ? this.rollOffset(b.c, b.r) : null;
+    const door = b.toy === 'door' ? doorSwing(this.doorU(b), OPEN_DOOR_X) : null;
+    const ox = door ? door.x : t ? t.ox : 0;
+    const oz = door ? door.z : t ? t.oz : 0;
+    const ty = t ? t.sy : 1;
+    this.v.set(b.c + 0.5 + ox * BLOCK_W + (roll ? roll.x : 0), blockY(b.level) + (BLOCK_H * sy * ty) / 2 + this.yOff, b.r + 0.5 + oz * BLOCK_W + (roll ? roll.z : 0));
+    this.s.set(sxz * (t ? t.sx : 1), sy * ty, sxz * (t ? t.sz : 1));
+    if (b.stairs || b.shape) this.qTurn.setFromAxisAngle(UP, stairYaw(b.facing)); // D16: a fence / pane turns by its axis
+    else if (roll) this.qTurn.setFromAxisAngle(this.rollAxis.set(roll.az, 0, -roll.ax), roll.spin);
+    else if (door) this.qTurn.setFromAxisAngle(UP, door.yaw);
+    else this.qTurn.identity();
+    this.m.compose(this.v, this.qTurn, this.s);
+  }
+
+  // ---- DB-3: door swings and campfire flames ----
+  private roomId: number | null = null;
+  /** The open state each door had at the last set() (cell,level key), to start a swing when it changes. */
+  private readonly doorOpen = new Map<string, boolean>();
+  /** Doors swinging now: age (ms) and the state they swing to. */
+  private readonly swings = new Map<string, { age: number; open: boolean }>();
+  private fires: BlockInstance[] = [];
+  /** D19: the campfire cells now (audio3d.campfire: the crackle loop follows the nearest one). */
+  fireCells(): readonly { c: number; r: number }[] {
+    return this.fires;
+  }
+  private flames: THREE.InstancedMesh | null = null;
+  private readonly flick = new THREE.Matrix4();
+
+  /** Starts a swing for every door whose open state changed since the last set() of the same room. */
+  private noteDoors(room: Room, list: readonly BlockInstance[]): void {
+    if (room.id !== this.roomId) {
+      this.roomId = room.id;
+      this.doorOpen.clear();
+      this.swings.clear();
+    }
+    const seen = new Set<string>();
+    for (const b of list) {
+      if (b.toy !== 'door') continue;
+      const k = `${b.c},${b.r},${b.level}`;
+      const open = b.open === true;
+      const was = this.doorOpen.get(k);
+      if (was !== undefined && was !== open && !prefersReducedMotion()) this.swings.set(k, { age: 0, open });
+      this.doorOpen.set(k, open);
+      seen.add(k);
+    }
+    for (const k of [...this.doorOpen.keys()]) if (!seen.has(k)) (this.doorOpen.delete(k), this.swings.delete(k));
+  }
+
+  /** 0 = shut .. 1 = open, eased while the door swings. */
+  private doorU(b: BlockInstance): number {
+    const w = this.swings.get(`${b.c},${b.r},${b.level}`);
+    if (!w) return b.open ? 1 : 0;
+    const k = Math.min(1, w.age / DOOR_SWING_MS);
+    const e = 1 - (1 - k) ** 3; // ease out: a push, then it slows against its stop
+    return w.open ? e : 1 - e;
+  }
+
+  /** The campfire flames: each over its fire's body, flickering about the flame's foot (still with reduced motion). */
+  private writeFlames(t: number): void {
+    const model = toyModel('campfire');
+    if (!model.flame || !model.flameBase) return;
+    if (!this.flames) {
+      if (!this.fires.length) return;
+      this.flames = new THREE.InstancedMesh(model.flame, toyFlameMaterial(), MAX_FLAMES);
+      this.flames.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      this.flames.frustumCulled = false;
+      this.flames.raycast = () => {};
+      this.group.add(this.flames);
+    }
+    const still = t === 0 || prefersReducedMotion();
+    const base = model.flameBase;
+    this.fires.forEach((b, i) => {
+      this.matrixOf(b, 1, 1);
+      const f = still ? { sx: 1, sy: 1, sz: 1 } : flameFlicker(t, b.c * 1.3 + b.r * 2.1);
+      this.flick.makeTranslation(base.x, base.y, base.z).multiply(this.flickS.makeScale(f.sx, f.sy, f.sz)).multiply(this.flickT.makeTranslation(-base.x, -base.y, -base.z));
+      this.m.multiply(this.flick);
+      this.flames!.setMatrixAt(i, this.m);
+    });
+    this.flames.count = this.fires.length;
+    this.flames.instanceMatrix.needsUpdate = true;
+  }
+
+  private readonly flickS = new THREE.Matrix4();
+  private readonly flickT = new THREE.Matrix4();
 
   private readonly rolls = new Map<string, { dx: number; dz: number; age: number; ms: number }>();
   private readonly rollAxis = new THREE.Vector3();
@@ -304,7 +418,31 @@ export class BlockLayer3d {
     return im?.items[hit.instanceId] ?? null;
   }
 
+  /** I2 GLOWING BLOCKS SWITCH ON AT DUSK (fx/duskGlow.ts): the glow share now (DUSK_GLOW_DAY by day .. 1 from dusk to dawn). */
+  private dusk = 1;
+  private duskAt = -Infinity;
+  /** The local hour the dusk share follows (the town clock; null = no clock = full glow). Swappable for tests. */
+  hourOf: () => number | null = townHour;
+
+  /** I2: sets the glow share of every glowing block material and every block light (1 = full, as before the clock). */
+  setDusk(share: number): void {
+    this.dusk = share;
+    duskNow = share;
+    for (const m of glowMats) m.emissiveIntensity = (m.userData.glow as number) * share;
+    for (const l of this.lights) if (l.intensity > 0) l.intensity = BLOCK_LIGHT * share;
+  }
+
+  /** I2: the glow share now (tests, preview). */
+  duskShare(): number {
+    return this.dusk;
+  }
+
   update(dtS: number, now: number): void {
+    if (now - this.duskAt >= DUSK_EVERY_MS || now < this.duskAt) {
+      this.duskAt = now;
+      const share = duskGlow(this.hourOf());
+      if (share !== this.dusk) this.setDusk(share);
+    }
     if (this.room && this.healAt !== null && now >= this.healAt) this.set(this.room, now);
     this.rares.update(dtS, now / 1000, null, false, prefersReducedMotion());
     for (const [key, age] of this.punches) {
@@ -352,6 +490,24 @@ export class BlockLayer3d {
         im.mesh.computeBoundingSphere();
       }
     }
+    // DB-3: swinging doors turn on their hinge; the last frame writes them at rest.
+    for (const [key, w] of this.swings) {
+      w.age += dtS * 1000;
+      if (w.age >= DOOR_SWING_MS) this.swings.delete(key);
+      const [c, r, level] = key.split(',').map(Number) as [number, number, number];
+      const im = this.ids.get(TOY + 'door');
+      const i = im ? im.items.findIndex((b) => b.c === c && b.r === r && b.level === level) : -1;
+      if (!im || i < 0) continue;
+      this.write(im.mesh, i, im.items[i]!, 1, 1);
+      im.mesh.instanceMatrix.needsUpdate = true;
+      im.mesh.computeBoundingSphere();
+    }
+    // DB-3: campfire flames flicker and their light breathes (nothing with reduced motion).
+    if (this.fires.length && !prefersReducedMotion()) {
+      const t = now / 1000;
+      this.writeFlames(t);
+      for (const l of this.lights) if (l.userData.fire && l.intensity > 0) l.intensity = BLOCK_LIGHT * this.dusk * (1 + (flameFlicker(t, l.position.x * 1.3 + l.position.z * 2.1).sy - 1) * 1.2);
+    }
     // Rarity twinkle: one spark per sparkly top block, blinking at its own phase over a top corner.
     if (this.sparkly.length > 0) {
       const t = now / 1000;
@@ -390,7 +546,8 @@ export class BlockLayer3d {
   stats(): { calls: number; blocks: number } {
     let calls = 0;
     let blocks = 0;
-    for (const im of this.ids.values()) if (im.mesh.count > 0) (calls += 6, blocks += im.mesh.count);
+    for (const im of this.ids.values()) if (im.mesh.count > 0) (calls += Array.isArray(im.mesh.material) ? im.mesh.material.length : 1, blocks += im.mesh.count);
+    if (this.flames && this.flames.count > 0) calls += 1;
     for (const im of this.crackMeshes.values()) if (im.mesh.count > 0) calls += 1;
     return { calls, blocks };
   }

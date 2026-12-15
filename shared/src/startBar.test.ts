@@ -3,7 +3,7 @@ import { BAR_START_FIRST_GUEST_MS, BAR_START_PIECES, FIRST_EVENING_GUESTS, GUIDE
 import { behindAllReachable, behindPoint, getFurnitureType, roomBlockers } from './furniture.ts';
 import { guideV2Current, guideV2Phase, openBonus, skipTurnStep } from './index.ts';
 import { DEFAULT_NEW_PLAYER, configForChoice, createNewPlayer } from './newPlayer.ts';
-import { floorStyleAt, roomAnnex } from './room.ts';
+import { floorStyleAt, mainShiftOf, roomAnnex } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
 import {
   FIRST_EVENING_NEW, START_BAR_TEXT, barStart, barStartGuide, eveningCount, eveningEvent, eveningLine, eveningNext, parseFirstEvening, serializeFirstEvening, startVariantOf,
@@ -64,11 +64,10 @@ describe('START BEHIND YOUR BAR: the shabby tavern', () => {
     const room = bar.rooms.find((r) => r.id === bar.tavern.roomId)!;
     const worn = Object.entries(room.floorCells ?? {});
     expect(worn.length).toBeGreaterThanOrEqual(8);
-    const annex = roomAnnex(room)!;
     for (const [key, style] of worn) {
       expect(style).toBe(START_BAR_TEXT.wornStyle);
       const [c, r] = key.split(',').map(Number) as [number, number];
-      expect(r * 32).toBeGreaterThanOrEqual(annex.y + annex.h);
+      expect(r * 32).toBeGreaterThanOrEqual(mainShiftOf(room)); // KITCHEN APART: the main floor (the hall) starts under the wall row
       expect(floorStyleAt(room, c, r)).toBe(START_BAR_TEXT.wornStyle);
       expect(inTavern(bar).some((i) => Math.floor(i.x / 32) === c && Math.floor((i.y - 1) / 32) === r)).toBe(false);
     }

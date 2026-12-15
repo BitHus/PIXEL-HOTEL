@@ -19,6 +19,7 @@ import { bakedGlow } from './squareBake.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { lampLevel, lampOrder, stepLampRound, type LampRound } from './joys2.ts';
 
 export type Rgb = readonly [number, number, number];
 export type PoolKind = 'lamp' | 'window' | 'stall' | 'fountain' | 'door' | 'brazier';
@@ -247,6 +248,28 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
   }
   parent.add(group);
 
+  // D27 (IDEAS-14DEC F8): at dusk the plaza lamps' pools light ONE BY ONE, round the fountain from the north (joys2.ts). Only the lamp
+  // quads' vertex colours change (no extra draw call); written only while a lamp is between off and on.
+  const f = fountainRect();
+  const lampCentre = f ? { x: f.c + f.w / 2, z: f.r + f.h / 2 } : { x: w / 2, z: rows / 2 };
+  const lampRefs = halves.flatMap((list, hi) => list.map((p, qi) => ({ p, hi, qi })).filter((o) => o.p.kind === 'lamp'));
+  const lampTurn = lampOrder(lampRefs.map((o) => o.p), lampCentre);
+  const lamps = lampRefs.map((o, k) => ({ ...o, tone: townPoolTone(o.p.rgb, o.p.k), turn: lampTurn[k]!, shown: -1 }));
+  let round: LampRound = { lit: false, since: 0 };
+  let firstFrame = true;
+  function paintLamps(reduced: boolean): void {
+    const dirty = new Set<number>();
+    for (const l of lamps) {
+      const v = lampLevel(round, l.turn, reduced);
+      if (v === l.shown) continue;
+      l.shown = v;
+      const col = meshes[l.hi]!.geometry.getAttribute('color') as THREE.BufferAttribute;
+      for (let q = 0; q < 4; q++) col.setXYZ(l.qi * 4 + q, l.tone[0] * v, l.tone[1] * v, l.tone[2] * v);
+      dirty.add(l.hi);
+    }
+    for (const hi of dirty) (meshes[hi]!.geometry.getAttribute('color') as THREE.BufferAttribute).needsUpdate = true;
+  }
+
   // SQ6 HOUR GRADE (TOWN 10 DEC: its own piece, createHourGrade, so the town park grades by the same clock).
   const snow = squareFestival()?.snow ?? false;
   const grade = createHourGrade(parent, hour, snow);
@@ -260,6 +283,9 @@ export function createTownNight(parent: THREE.Object3D, scene: SquareScene, w: n
       const c = grade.grade!;
       const dark = grade.dark;
       shownDark = dark;
+      round = stepLampRound(round, dark, dt, firstFrame);
+      firstFrame = false;
+      paintLamps(reduced);
       bakedGlow.color.setScalar(GLOW_DAY_SHARE + (1 - GLOW_DAY_SHARE) * dark);
       const flick = reduced ? 1 : 0.95 + 0.035 * Math.sin(t * 2.3) + 0.02 * Math.sin(t * 5.9 + 1);
       mat.opacity = Math.min(1, c.pools) * flick;

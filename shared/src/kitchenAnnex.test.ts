@@ -5,7 +5,8 @@ import { behindPoint, behindReachable, canPlace, doorPoint, footprintRect, getFu
 import { KITCHEN_FLOOR_STYLE } from './config.ts';
 import { DEFAULT_NEW_PLAYER, createNewPlayer } from './newPlayer.ts';
 import { buildNavGrid, cellAt, isCellFree, reachableCells } from './nav.ts';
-import { annexRectOf, createRoom, doorRect, doorZoneRect, floorRects, floorStyleAt, rectsOverlap, roomAnnex, shapesFor } from './room.ts';
+import { annexRectOf, createRoom, doorRect, doorZoneRect, floorRects, floorStyleAt, rectsOverlap, roomAnnex, roomApart, shapesFor } from './room.ts';
+import { openAnnexRoom } from './tavernTest.ts';
 import { kitchenZone } from './kitchen.ts';
 import { guestZones, npcGrid } from './npcNav.ts';
 import { innDoorSpotRects, innDoorSpots } from './innDoors.ts';
@@ -31,7 +32,7 @@ describe('the open kitchen annex', () => {
     for (const sh of shopShapes) {
       let last = 0;
       for (const l of LEVELS) {
-        const room = createRoom(1, 'shop', l, 1, sh.id);
+        const room = openAnnexRoom(1, l, sh.id); // KITCHEN APART: the open annex of an old tavern; the apart tavern: tavernLayout.test.ts
         const a = roomAnnex(room)!;
         const tag = `${sh.id} L${l}`;
         expect(annexRectOf(sh.id, l), tag).toEqual(a);
@@ -57,7 +58,7 @@ describe('the open kitchen annex', () => {
   it('is open: every annex cell is walkable and reachable from the main door, along the whole top edge; guests never use it', () => {
     for (const sh of shopShapes) {
       for (const l of LEVELS) {
-        const room = createRoom(1, 'shop', l, 1, sh.id);
+        const room = openAnnexRoom(1, l, sh.id); // KITCHEN APART: the open annex of an old tavern; the apart tavern: tavernLayout.test.ts
         const a = roomAnnex(room)!;
         const tag = `${sh.id} L${l}`;
         const grid = buildNavGrid(room, roomBlockers(room, []));
@@ -86,7 +87,7 @@ describe('the open kitchen annex', () => {
   });
 
   it('the annex floor is stone tiles whatever the room floor is', () => {
-    const room = createRoom(1, 'shop', 1, 1, 'square_shop');
+    const room = openAnnexRoom(1);
     const a = roomAnnex(room)!;
     expect(floorStyleAt(room, a.x / 32 + 1, a.y / 32 + 1)).toBe(KITCHEN_FLOOR_STYLE);
     expect(floorStyleAt(room, 1, 1)).toBe(room.floorStyle);
@@ -117,11 +118,14 @@ describe('the start layout (START LAYOUT REDO, owner 19 Nov)', () => {
       }
       const fp = (typeId: string) => footprintRect(s.items.find((i) => i.typeId === typeId)!, getFurnitureType(typeId));
       const inA = (r: { x: number; y: number; w: number; h: number }) => r.x >= a.x && r.y >= a.y && r.x + r.w <= a.x + a.w && r.y + r.h <= a.y + a.h;
-      expect(inA(fp('stove')), `${sh.id} stove`).toBe(true);
-      expect(inA(fp('brewing_barrel')), `${sh.id} barrel`).toBe(true);
+      // KITCHEN APART (SAVE 56): a shape with back rooms has the stove in the kitchen room, the barrel in the brewhouse, the bar in the hall with the staff strip behind it.
+      const back = roomApart(room);
+      const inR = (r: { x: number; y: number; w: number; h: number }, o: { x: number; y: number; w: number; h: number }) => r.x >= o.x && r.y >= o.y && r.x + r.w <= o.x + o.w && r.y + r.h <= o.y + o.h;
+      expect(back ? inR(fp('stove'), back.kitchen) : inA(fp('stove')), `${sh.id} stove`).toBe(true);
+      expect(back ? inR(fp('brewing_barrel'), back.brewhouse) : inA(fp('brewing_barrel')), `${sh.id} barrel`).toBe(true);
       const bars = floor.filter((i) => i.typeId === 'bar');
       for (const b of bars) {
-        expect(b.y, `${sh.id} bar row`).toBe(a.y + a.h); // OB-2: the annex's bottom row, in line with the back wall; the kitchen behind it
+        expect(b.y, `${sh.id} bar row`).toBe(back ? back.shift + 2 * 32 : a.y + a.h); // OB-2: the annex's bottom row, in line with the back wall; the kitchen behind it
         expect(behindReachable(room, itemBlockers(s.items, room.id), behindPoint(b, getFurnitureType('bar'))), `${sh.id} behind the bar`).toBe(true);
       }
       const barFront = Math.max(...bars.map((b) => b.y));
@@ -142,9 +146,11 @@ describe('the start layout (START LAYOUT REDO, owner 19 Nov)', () => {
     }
   });
 
-  it('the new-game camera frame: bar, table with chairs, stove and barrel lie within 8 cells wide and 9 cells high on the square tavern', () => {
+  it('the new-game camera frame: the bar, its stools and the table with chairs lie within 8 cells wide and 9 cells high on the square tavern', () => {
+    // KITCHEN APART (SAVE 56): the barrel, stove and hatch stand in their own back rooms now; the hall group is what the first view frames.
     const s = createNewPlayer(undefined, 0);
-    const rs = s.items.filter((i) => i.roomId === s.tavern.roomId && i.onItemUid === null).map((i) => footprintRect(i, getFurnitureType(i.typeId)));
+    const hall = new Set(['bar', 'bar_stool', 'table', 'chair']);
+    const rs = s.items.filter((i) => i.roomId === s.tavern.roomId && i.onItemUid === null && hall.has(i.typeId)).map((i) => footprintRect(i, getFurnitureType(i.typeId)));
     const x0 = Math.min(...rs.map((r) => r.x));
     const x1 = Math.max(...rs.map((r) => r.x + r.w));
     const y0 = Math.min(...rs.map((r) => r.y));

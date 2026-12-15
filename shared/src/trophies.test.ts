@@ -82,7 +82,7 @@ describe('TP1 trophies: data', () => {
       brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
       cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks
       dishes: 61, // MI-8: + 6 field dishes; MI-2: + 10 fish dishes
-      blocks: 67, // D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
+      blocks: 70, // D16: + plank_fence, stone_slab, window_pane; D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
       enemies: 5,

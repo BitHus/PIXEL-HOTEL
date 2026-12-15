@@ -37,7 +37,7 @@ import { arrangeForInventory, emptyBag } from './bag.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { canPlace, footprintRect, getFurnitureType, snapToSurface } from './furniture.ts';
-import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapesFor, type Room } from './room.ts';
+import { createRoom, defaultShape, getRoomShape, paintFloorCells, shapeHasApart, shapesFor, startSpotsOf, type Room } from './room.ts';
 import { cleanDisplayName, cleanInnName, defaultTavernName, lookAllowed } from './clothing.ts';
 import { emptyLakeside } from './woodcut.ts';
 import { emptyTavern } from './tavern.ts';
@@ -140,7 +140,8 @@ function startMenu(): Record<string, { on: boolean; price: number }> {
 }
 
 export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at = 0): GameState {
-  const shopStart = getRoomShape(config.shopShape).shopStart;
+  // KITCHEN APART (SAVE 56): a shape with back rooms builds the tavern apart (createRoom) and uses its own start spots.
+  const shopStart = startSpotsOf({ shape: config.shopShape, ...(shapeHasApart(config.shopShape) ? { backRooms: 'apart' as const } : {}) });
   // MODULAR BAR (19 Nov): the bar = one-cell pieces from shopStart.bar to bar_end (facing down, the kitchen annex behind it), then the dining table with its
   // chairs, the bar stools, the brewing barrel and the stove.
   const first = shopStart?.bar ?? { x: BUILD_CELL * 4 + BUILD_CELL / 2, y: BUILD_CELL * 7 };
@@ -164,7 +165,8 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
   // 3e FOOD STASH: the serving hatch stands in the kitchen annex next to the stove (dishes are served from it; it starts empty).
   const shopRoom = createRoom(config.shopRoomId, 'shop', 1, config.playerId, config.shopShape);
   const stove = startItems.find((i) => i.typeId === 'stove');
-  const hatchAt = stashSpot(shopRoom, startItems, stove ? footprintCenter(stove, stove.typeId) : null);
+  const hatchSpot = shopStart?.[STASH_PIECE];
+  const hatchAt = hatchSpot ? { ...hatchSpot, facing: 'down' as const } : stashSpot(shopRoom, startItems, stove ? footprintCenter(stove, stove.typeId) : null);
   if (hatchAt) startItems.push({ uid: startItems.length + 1, typeId: STASH_PIECE, ownerId: config.playerId, roomId: config.shopRoomId, x: hatchAt.x, y: hatchAt.y, facing: 'down', onItemUid: null });
   const empty: GameState = {
     player: {
@@ -300,7 +302,7 @@ export function addStove(state: GameState, at: number): GameState {
   const stove = gift.items.find((i) => i.typeId === 'stove' && i.uid >= base.nextUid);
   const room = gift.rooms.find((r) => r.id === gift.tavern.roomId);
   // An old save's tavern (no annexAbove, migration 41 -> 42 turns it later) uses the stove spot of the old geometry.
-  const spot = room ? (room.annexAbove === true ? getRoomShape(room.shape).shopStart?.stove : LEGACY_STOVE_SPOT[room.shape]) : undefined;
+  const spot = room ? (room.annexAbove === true ? startSpotsOf(room)?.stove : LEGACY_STOVE_SPOT[room.shape]) : undefined;
   if (!stove || !room || !spot || !canPlace(room, gift.items.filter((i) => i.uid !== stove.uid), getFurnitureType('stove'), spot.x, spot.y, 'down')) return arrangeState(gift);
   const placed = { ...stove, roomId: room.id, x: spot.x, y: spot.y, facing: 'down' as const };
   return arrangeState({ ...gift, items: gift.items.map((i) => (i.uid === stove.uid ? placed : i)) });

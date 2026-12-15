@@ -65,7 +65,7 @@ Original names, art and assets only. Never copy Habbo, Travellers Rest or any ot
 - Floors and walls are unlockable styles (styles.json, price baseValue * 3, rooms start 'bare', unlocked forever, floors painted per cell via Room.floorCells, walls per room). (full: docs/BRIEF.md MOVED-WALLS-STYLES)
 - New player: an empty level 1 hotel room + a level 1 TAVERN (internal kind 'shop') with bar, register, tap stand (7 root ale loaded), square table (2 x 1) with 3 stools, brewing barrel, one stove; roasted turnip on the menu. (full: docs/BRIEF.md MOVED-NEWPLAYER)
 - THE BAR IS MODULAR (SAVE 42, shared/src/modularBar.ts): 'bar' = ONE-cell surface pieces that autotile; every piece is served from behind (staff spot reachable from the door); register and taps sit on any piece; the LAST piece never goes (canRemoveBarPiece); start bar = 6 pieces (3 on the long shape). (full: docs/BRIEF.md MOVED-MODULARBAR)
-- THE KITCHEN IS AN OPEN ANNEX ABOVE the tavern (SAVE 39/40/42; room.ts roomAnnex, roomShapes.json `kitchen`): same room, no wall, no door, fixed stone floor kitchen_tiles, staff only for guests, you build and walk in it; the prep bonus needs the annex. The CELLAR is a separate room (player level 2, 300 gold; keg racks 2/3/3; RESERVE tier only at cellar level 2+). (full: docs/BRIEF.md MOVED-KITCHENANNEX)
+- KITCHEN APART (SAVE 56, owner option 2, PLAN-KITCHEN-15DEC; room.ts roomApart, roomShapes.json `apart`): the square tavern has a BREWHOUSE and a KITCHEN as back rooms behind a low wall row (2 gates + the serving pass), the hall below with a free bar; suite and cellar doors in the WEST wall; old taverns choose 'Rearrange for me / Keep mine' (tavernLayout.ts, nothing lost). Other tavern shapes: THE KITCHEN IS AN OPEN ANNEX ABOVE the tavern (SAVE 39/40/42; room.ts roomAnnex, roomShapes.json `kitchen`): same room, no wall, no door, fixed stone floor kitchen_tiles, staff only for guests, you build and walk in it; the prep bonus needs the annex. The CELLAR is a separate room (player level 2, 300 gold; keg racks 2/3/3; RESERVE tier only at cellar level 2+). (full: docs/BRIEF.md MOVED-KITCHENANNEX)
 - KITCHEN ZONE (T1): the annex rectangle per tavern shape and level, outside the main floor, staff only (npcGrid, tavernSeats), shown as a faint tint while placing. (full: docs/BRIEF.md MOVED-KITCHENZONE)
 - Room upgrade (gold): next level of the shape; items stay; items in the new door zone go back
   to the inventory.
@@ -194,7 +194,7 @@ CURRENT STATE (at most 15 lines; updated by the AI at the end of each step; chec
 - In it: tavern (taps, kitchen, cellar, regulars, claw), castle square with stalls and town, great hall, Grand Hotel, town park / lakeside fishing, the land (block realm, farming, splicing), mine, crypt (DUNGEON_ROUND 2: 3 floors, boss), wardrobe, trophies, staged discovery.
 - ONLINE IS LIVE (step 10 built: server/ = Node + ws + SQLite): accounts, cloud save, presence, room visits, chat, gifts. Live server flags per STATUS 9 Dec: PB_WS PB_PRESENCE PB_CHAT PB_WATCH PB_GIFTS PB_DOORS PB_PARK. Solo rules still run in the browser (LocalGameAPI); there is no RemoteGameAPI.
 - Built but OFF in config: carnival, big catch, trade, gold buying, guest accounts, watering / quality / giant crops, surveyor, new mobs, land plate trial.
-- SAVE_VERSION is 55 (55 WARDROBE; older migrations: shared/src/save.ts, docs/BRIEF.md MOVED-STATE-SAVES). A SAVE bump deploys the server first (tools/deploy.sh).
+- SAVE_VERSION is 56 (56 KITCHEN APART offer; 55 WARDROBE; older migrations: shared/src/save.ts, docs/BRIEF.md MOVED-STATE-SAVES). A SAVE bump deploys the server first (tools/deploy.sh).
 - OPEN (STATUS 9 Dec): contact e-mail (privacy page, Play), Play account + testers, own land S3-S6, owner phone test.
 - URL words (?square=0, ?park=0, ?stage=0, ?e2e and the other trial words) work only on the dev server and local hosts since 14 Dec; public hosts keep just ?hour, ?weather, ?quality, ?stats (NOTES URL WORDS).
 - The indoor lighting look is approved: keep it. The old 2D state lines: docs/BRIEF.md MOVED-STATE-2D-17NOV.
@@ -227,7 +227,7 @@ CONVENTIONS EVERY SESSION NEEDS (full text and the reasons: docs/NOTES.md)
   100 ms) and the dungeon run.
 - SAVING: LocalGameAPI writes the whole GameState after every change to localStorage as
   { version, savedAt, state }, plus one automatic backup (written only after the game STARTED:
-  api.confirmStarted; NOTES SAFE LOAD). When the GameState shape changes: bump SAVE_VERSION (now 55) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
+  api.confirmStarted; NOTES SAFE LOAD). When the GameState shape changes: bump SAVE_VERSION (now 56) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
   settings (sound, lighting, grid) live in prefs, not in the GameState.
 - NAVIGATION: shared/src/nav.ts; cells are BUILD_CELL (32 px); a cell is free only if all of it is
   on the floor and no blocker touches it. Use roomBlockers(room, items) for room grids. Guests

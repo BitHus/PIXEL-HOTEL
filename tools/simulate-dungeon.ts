@@ -14,6 +14,7 @@
 // D11 CRYPT 2: a third argument `crypt2` adds one section: the LIVE crypt run (dodge enemies + new monsters + D2 crypt life: spread,
 // safe spawn, breakables) against the old run (all off), per player level: deaths with the plain bot and with the rolling bot, value
 // per run and kills per run:  npm run simulate:dungeon -- 300 2 crypt2   (`crypt2-only` prints just that section).
+// D23 SHRINE: the crypt2 section adds a 'shrine' bot (plain and rolling) that walks to each floor's shrine and takes the first boon offered.
 
 import {
   DODGE_ENEMIES_ENABLED,
@@ -35,6 +36,7 @@ import {
   getMaterialType,
   levelForXp,
   newRun,
+  shrineChoiceOpen,
   seededRng,
   step,
   type DungeonInput,
@@ -58,6 +60,8 @@ const MAX_RUN_MS = 20 * 60 * 1000;
 
 interface BotState {
   goal: Point | null;
+  /** D23: the bot walks to this floor's shrine and takes the first boon offered. */
+  shrine?: boolean;
 }
 
 function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
@@ -82,6 +86,14 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
     .sort((a, b) => distance(a, p) - distance(b, p))[0];
   if (near) {
     return [{ t: 'click_enemy', id: near.id }];
+  }
+  // D23: the shrine bot takes the first boon offered at this floor's shrine (walks there first).
+  const sh = run.shrine;
+  if (bot.shrine && sh && sh.floor === run.floor && !sh.taken) {
+    if (shrineChoiceOpen(run)) return [{ t: 'shrine', pick: sh.offer[0]! }];
+    if (bot.goal && bot.goal.x === sh.x && bot.goal.y === sh.y && p.path.length > 0) return [];
+    bot.goal = { x: sh.x, y: sh.y };
+    return [{ t: 'click_point', x: sh.x, y: sh.y }];
   }
   // Keep going to the chest already chosen until it is open (else the bot can swing between two).
   const open = run.chests.filter((c) => !c.opened);
@@ -134,12 +146,12 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean } = {}): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
   let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}) });
-  const bot: BotState = { goal: null };
+  const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
     if (roll) bot.goal = null; // the roll clears the walk: the bot clicks its goal again on the next turn
@@ -347,9 +359,10 @@ if (CRYPT2) {
   const LEVELS = [1, 3, 5, 8, 12, 20];
   const OLD = { dodge: false, extra: { mobs: false, life: false } };
   const LIVE = { dodge: true, extra: { mobs: true, life: true } };
+  const SHRINE = { dodge: true, extra: { mobs: true, life: true, shrine: true } };
   for (const round of ROUNDS) {
     console.log(`\n=== D11 CRYPT 2, round ${round}: old run (all off) vs LIVE (dodge enemies + new monsters + crypt life), bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
-    console.log('level   dead: old  live plain  live rolls   value/run: old  live rolls   kills/run: old  live rolls   last hit by (live, rolling bot)');
+    console.log('level   dead: old  live plain  live rolls  +shrine plain  +shrine rolls   value/run: old  live rolls  +shrine rolls   kills/run: old  live rolls   last hit by (live, rolling bot)');
     for (const level of LEVELS) {
       const xp = xpOfLevel(level);
       const cell = (cfg: typeof OLD, rolls: boolean): { dead: number; value: number; kills: number; by: Map<string, number> } => {
@@ -370,8 +383,10 @@ if (CRYPT2) {
       const old = cell(OLD, false);
       const plain = cell(LIVE, false);
       const rolls = cell(LIVE, true);
+      const shPlain = cell(SHRINE, false);
+      const shRolls = cell(SHRINE, true);
       const causes = [...rolls.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / (rolls.dead || 1)).trim()}`).join(', ');
-      console.log(`${String(level).padEnd(8)}${pct(old.dead / RUNS).padStart(9)}  ${pct(plain.dead / RUNS).padStart(10)}  ${pct(rolls.dead / RUNS).padStart(10)}   ${num(old.value).padStart(14)}  ${num(rolls.value).padStart(10)}   ${old.kills.toFixed(1).padStart(14)}  ${rolls.kills.toFixed(1).padStart(10)}   ${causes}`);
+      console.log(`${String(level).padEnd(8)}${pct(old.dead / RUNS).padStart(9)}  ${pct(plain.dead / RUNS).padStart(10)}  ${pct(rolls.dead / RUNS).padStart(10)}  ${pct(shPlain.dead / RUNS).padStart(13)}  ${pct(shRolls.dead / RUNS).padStart(13)}   ${num(old.value).padStart(14)}  ${num(rolls.value).padStart(10)}  ${num(shRolls.value).padStart(13)}   ${old.kills.toFixed(1).padStart(14)}  ${rolls.kills.toFixed(1).padStart(10)}   ${causes}`);
     }
   }
 }

@@ -3,7 +3,7 @@
 // instanced meshes = two draw calls for the whole room (phone budget). When the camera turns so the back wall lowers (world.ts cutaway),
 // the garland hides with it instead of floating in the air.
 import * as THREE from 'three';
-import { BUILD_CELL, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { apartWallCell, BUILD_CELL, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { innDoorCells } from '../room/doorCells.ts';
 
@@ -24,7 +24,7 @@ export function garlandCells(room: Room): { c: number; r: number }[] {
   const cols = Math.ceil(room.w / BUILD_CELL);
   const rows = Math.ceil(room.h / BUILD_CELL);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    if (on(c, r) && !on(c, r - 1) && !doors.has(`${c},${r}`)) out.push({ c, r });
+    if (on(c, r) && !on(c, r - 1) && !apartWallCell(room, c, r - 1) && !doors.has(`${c},${r}`)) out.push({ c, r }); // KITCHEN APART: no garland on the low wall row
   }
   return out;
 }

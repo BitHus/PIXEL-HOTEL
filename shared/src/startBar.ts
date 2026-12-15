@@ -7,7 +7,7 @@ import startBarData from '../data/startBar.json';
 import { BAR_START_FIRST_GUEST_MS, BAR_START_PIECES, BUILD_CELL, FIRST_EVENING_GUESTS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { GUIDE_V2_IDS, GUIDE_V2_NEW, type GuideV2State } from './guideV2.ts';
-import { getRoomShape, mainShiftOf, paintFloorCells, type Room } from './room.ts';
+import { mainShiftOf, paintFloorCells, startSpotsOf, type Room } from './room.ts';
 import type { FurnitureItem } from './types.ts';
 
 export type StartVariant = 'classic' | 'bar';
@@ -45,7 +45,7 @@ export function barStart(state: GameState): GameState {
   const roomId = state.tavern.roomId;
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return state;
-  const spots = (getRoomShape(room.shape).shopStart ?? {}) as Record<string, { x: number; y: number } | undefined>;
+  const spots = (startSpotsOf(room) ?? {}) as Record<string, { x: number; y: number } | undefined>;
   const here = (i: FurnitureItem, key: string): boolean => spots[key] !== undefined && spots[key].x === i.x && spots[key].y === i.y;
   const ridden = new Set(state.items.filter((i) => i.roomId === roomId && i.onItemUid !== null).map((i) => i.onItemUid));
   const bars = state.items.filter((i) => i.roomId === roomId && i.typeId === BAR_PIECE).sort((a, b) => a.x - b.x || a.y - b.y);

@@ -37,6 +37,7 @@ import {
   CAVE_TUNNEL_WIDTH,
   DIG_RARE_MAX,
   DIG_SPAWN_CLEAR,
+  FINDS_SPAWN_CLEAR,
   MINE_ENEMIES,
   MINE_SEAM_NODES_MAX,
   MINE_SEAM_NODES_MIN,
@@ -50,6 +51,7 @@ import { floorRng, makeEnemy } from './layoutCommon.ts';
 import { blockWeight, getMineBlock, nodeWeights, rareWeights, veinWeights, type MineBlockId } from './mineBlocks.ts';
 import { getMineCave } from './mineCaves.ts';
 import { placeRockFinds } from './rockFinds.ts';
+import { planVault } from './mineBands.ts';
 import { blockSteps, cheapestRoute, inBand, NEIGH, pickWeighted, rollCaves, wigglePath, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 import type { DigHazard, DigState, DungeonBlock, DungeonMap, Enemy } from './run.ts';
 
@@ -496,6 +498,12 @@ export function generateCaveFloor(seed: number, depth: number, seam: Pick<MineSe
   // the ore nodes it packs into stone).
   const found = placeRockFinds(seed, depth, { kinds, cols: g.cols, rare, ladder, veins: [...lodes.flat(), ...(seamCells ?? [])], spawn });
   for (let i = 0; i < kinds.length; i++) kinds[i] = found.kinds[i]!;
+  // (h) D12 M4: a cracked wall in a bedrock notch hiding a 2 x 2 vault (mineBands.ts, own rng; nothing above moves).
+  const vault = planVault(seed, depth, kinds, g.cols, g.rows, spawn, FINDS_SPAWN_CLEAR);
+  if (vault) {
+    kinds[vault.wall] = 'stone';
+    found.finds[vault.wall] = { kind: 'vault', cells: vault.cells };
+  }
   const finds = Object.keys(found.finds).length > 0 ? found.finds : null;
 
   const blocks: DungeonBlock[] = kinds.map((k) => (k === '' ? 'floor' : 'wall'));

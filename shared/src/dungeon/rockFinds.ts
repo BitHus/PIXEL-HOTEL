@@ -31,7 +31,9 @@ import type { Rank, Rng } from '../types.ts';
 import type { DigHooks } from './mineStep.ts';
 import { floorRng } from './layoutCommon.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
-import type { DigState, DungeonRun, RockFind } from './run.ts';
+import type { DigState, DungeonBlock, DungeonRun, RockFind } from './run.ts';
+import { blockCenter } from './grid.ts';
+import { vaultLoot, vaultWallHits } from './mineBands.ts';
 import type { Loot } from './loot.ts';
 
 /** Where a floor's finds may go: the built floor's kinds, its rare cells, the ladder, the vein cells (lodes and seam) and the spawn. */
@@ -103,9 +105,11 @@ export function placeRockFinds(
   return { kinds, finds };
 }
 
-/** The hits a node needs: a crate CRATE_HITS (at least its own), anything else its kind's hits. */
+/** The hits a node needs: a crate CRATE_HITS (at least its own), a cracked vault wall VAULT_WALL_HITS, anything else its kind's hits. */
 export function findHits(d: Pick<DigState, 'finds'>, cell: number, base: number): number {
-  return d.finds?.[cell]?.kind === 'crate' ? Math.max(base, CRATE_HITS) : base;
+  const kind = d.finds?.[cell]?.kind;
+  if (kind === 'vault') return vaultWallHits(base); // D12 M4: the cracked wall
+  return kind === 'crate' ? Math.max(base, CRATE_HITS) : base;
 }
 
 /** A swing on a geode: a timed one adds a tap ('geode_tap'), anything else clinks ('geode_dull'). True = this tap opened it (the
@@ -140,6 +144,24 @@ export function openFind(r: DungeonRun, cell: number, find: RockFind, now: numbe
   }
   if (find.kind === 'fossil') {
     hooks.addLoot([{ item: 'bone', qty: FOSSIL_BONE }], at);
+    return true;
+  }
+  if (find.kind === 'vault') {
+    // D12 M4: the vault behind the cracked wall opens (its bedrock turns to floor) and the band's blocks lie inside. Never a gem.
+    const cells = find.cells ?? [];
+    const open = new Set(cells);
+    d.kinds = d.kinds.map((k, i) => (open.has(i) ? '' : k));
+    const blocks: DungeonBlock[] = r.map.blocks.slice();
+    for (const c of cells) blocks[c] = 'floor';
+    r.map = { ...r.map, blocks };
+    d.rev += 1;
+    r.events.push({ t: 'vault_open', cell, cells });
+    const loot = vaultLoot(d.depth, rng);
+    if (loot.length > 0 && cells.length > 0) {
+      const inside = cells.map((c) => blockCenter(c % cols, Math.floor(c / cols)));
+      hooks.addLoot(loot, { x: inside.reduce((a, p) => a + p.x, 0) / inside.length, y: inside.reduce((a, p) => a + p.y, 0) / inside.length });
+      hooks.gainXp(xpFor({ t: 'rare_block' }));
+    }
     return true;
   }
   if (find.kind === 'crate') {

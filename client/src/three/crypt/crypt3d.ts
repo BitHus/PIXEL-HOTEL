@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -41,8 +41,10 @@ import { CryptMobs3d } from './cryptMobs3d.ts';
 import { CryptFx3d } from './cryptFx3d.ts';
 import { bossBar } from './cryptBeats.ts';
 import { DodgeFx3d } from './dodgeFx3d.ts';
-import { CryptLife3d, SMASH_BURST, SMASH_TONES } from './cryptLife3d.ts';
+import { CryptLife3d, SMASH_BURST, SMASH_TONES, smashOnRelease } from './cryptLife3d.ts';
 import { cryptSightPx } from './darkEyes.ts';
+import { Shrine3d } from './shrine3d.ts';
+import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -127,8 +129,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hemi.intensity = look.hemi * mood.hemi;
     moon.intensity = look.moon;
     motes.setKind(mood.motes, { x: r.player.x / U, z: r.player.y / U });
-    torch.distance = look.torchReach;
-    sightPx = cryptSightPx(look.torchReach);
+    // D23 SHRINE 'long_torch' (look only): the torch and the fog's light reach further.
+    torch.distance = look.torchReach * torchMult(r);
+    sightPx = Math.round(cryptSightPx(look.torchReach) * torchMult(r));
     torchPower = look.torch;
     hud.twist(twistChip(r));
   }
@@ -143,6 +146,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const fx = new CryptFx3d(scene);
   /** D2 CRYPT LIFE (cryptLife3d.ts): breakables, the lost skull, the slime blobs, the landmark's gift card. */
   const life = new CryptLife3d(scene, h.ui, { pick: (pick) => input({ t: 'landmark', pick }) });
+  /** D23 CRYPT SHRINE (shrine3d.ts): the floor's shrine and its two-card boon picker. */
+  const shrine = new Shrine3d(scene, h.ui, { pick: (pick) => input({ t: 'shrine', pick }) });
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -282,6 +287,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodgeFx.clear();
     fx.clear();
     life.setFloor(r);
+    shrine.setFloor(r);
     landmark = floorLandmark(r.map);
     woken = false;
     bossSeen = false;
@@ -553,6 +559,24 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           toast(e.pick === 'rest' ? 'You rest by the stone. It hums softly.' : 'A cool ward settles on you. The next blow on this floor will miss.');
           if (landmark) fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 0.8);
           break;
+        case 'shrine_pick': {
+          // D23: the boon's name over the head, its line as a toast, a warm light pillar on the shrine, the gem cools.
+          hud.float(e.healed > 0 ? `+${e.healed}` : 'blessed', 'heal', avatarAt(1.9));
+          toast(boonToast(e.boon));
+          const at = shrine.where();
+          if (at) fx.pillar(at, '#feae34', 0.9);
+          shrine.dim(true);
+          if (e.boon === 'long_torch') {
+            torch.distance = cryptLook(r).torchReach * torchMult(r);
+            sightPx = Math.round(cryptSightPx(cryptLook(r).torchReach) * torchMult(r));
+          }
+          h.sfx?.('collect');
+          haptic('hit');
+          break;
+        }
+        case 'iron_skin':
+          hud.float('iron skin', 'miss', avatarAt(1.9));
+          break;
         case 'warded':
           hud.float('warded!', 'miss', avatarAt(1.9));
           h.sfx?.('door');
@@ -632,6 +656,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     dodgeFx.clear();
     fx.clear();
     life.clear();
+    shrine.clear();
     window.clearTimeout(veilTimer);
     hud.boss(null);
     for (const c of coins) scene.remove(c.mesh);
@@ -740,8 +765,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       press.at = at;
       if (press.kind === 'walk') steer(at);
     },
-    release(_at: Screen, tap: boolean): void {
+    release(at: Screen, tap: boolean): void {
       const r = run;
+      // T15-1: a HOLD on a breakable breaks it too (only while the finger still rests on it).
+      if (r && !tap && press?.kind === 'smash' && press.id != null && smashOnRelease(false, press.id, life.under(r, fog.seen, screenOf, at))) {
+        input({ t: 'smash', id: press.id });
+      }
       if (r && tap && press?.id != null) {
         if (press.kind === 'enemy') input({ t: 'click_enemy', id: press.id });
         else if (press.kind === 'smash') input({ t: 'smash', id: press.id });
@@ -859,6 +888,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       }
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
+      shrine.update(t, r, fog.seen);
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
       // D2 M2: a sleeping bat in sight breathes a small 'z' now and then.
       if (r.life && t - zzzAt > 1.6) {

@@ -224,3 +224,21 @@ export const CRATE_NODES = 3;
 export const CRATE_HITS = 4;
 /** Finds stay this many blocks (Manhattan) from the spawn (gas never greets a newcomer). */
 export const FINDS_SPAWN_CLEAR = 4;
+
+// ---------- D12 MINE 2 (docs/PLAN-DEPTH-14DEC.md Mine M3 + M4; NOTES D12 MINE 2). Rates: manager's pick 15 Dec, PROPOSAL (OWNER OPEN). ----------
+/** M3 DEEP BANDS kill switch (mineBands.ts): false = plain stone drops only its stone, no vaults. */
+export const MINE_BANDS_ENABLED = true;
+/** M3: a band of depths whose plain STONE nodes drop a building block (the existing blocks.json ids) with `chance` per stone broken
+ *  (a seeded roll per cell, instead of the stone's own filler drop). Never a gem. The last band runs on past depth 10. PROPOSAL (OWNER OPEN). */
+export const MINE_DEEP_BANDS: readonly { from: number; to: number; name: string; block: 'marble' | 'quartz' | 'obsidian'; chance: number }[] = [
+  { from: 4, to: 6, name: 'Marble band', block: 'marble', chance: 0.03 },
+  { from: 7, to: 8, name: 'Quartz band', block: 'quartz', chance: 0.015 },
+  { from: 9, to: 999, name: 'Obsidian band', block: 'obsidian', chance: 0.012 },
+];
+/** M4 CRACKED WALL + VAULT: from VAULT_FROM_DEPTH (a band depth), with VAULT_CHANCE a floor has one notch in its bedrock wall that is
+ *  a cracked stone wall (VAULT_WALL_HITS hits); behind it a 2 x 2 vault opens holding VAULT_BLOCKS_MIN..MAX of the band's block. PROPOSAL (OWNER OPEN). */
+export const VAULT_FROM_DEPTH = 4;
+export const VAULT_CHANCE = 0.35;
+export const VAULT_WALL_HITS = 5;
+export const VAULT_BLOCKS_MIN = 2;
+export const VAULT_BLOCKS_MAX = 3;

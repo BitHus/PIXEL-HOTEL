@@ -5,7 +5,7 @@
 //   front = the wall below a down-facing edge (the front door is a gap in it); along = x, line = the edge's y
 //   left / right = the walls at the west / east floor edges; along = y, line = the edge's x
 import { BUILD_CELL, WALL_BAND, WALL_WINDOW } from './config.ts';
-import { doorX, doorY, rectInsideFloor, type Room } from './room.ts';
+import { apartWallCell, doorX, doorY, rectInsideFloor, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point } from './types.ts';
 
 export type WallSide = 'back' | 'front' | 'left' | 'right';
@@ -44,6 +44,8 @@ export function wallPieces(room: Room): WallPiece[] {
       for (const [side, dx, dz] of DIRS) {
         if (on(c + dx, r + dz)) continue;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
+        // KITCHEN APART: the wall row between the hall and a back room is a low wall block, no piece (world.ts skips it the same way).
+        if (apartWallCell(room, c + dx, r + dz)) continue;
         out.push({ side, c, r, n, window: wallPieceHasWindow(room.kind, n) });
         n++;
       }

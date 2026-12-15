@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { chatSpan, DRAWER_FLICK_PX_MS, dragProgress, inventorySpan, isTap, openSpeed, releaseVelocity, snapOpen } from './drawer3d.ts';
 
 describe('drawer snap maths', () => {
@@ -71,5 +71,34 @@ describe('drawer snap maths', () => {
     expect(chatSpan(780)).toBe(312);
     expect(chatSpan(200)).toBe(120);
     expect(chatSpan(1200)).toBe(360);
+  });
+});
+
+describe('F12 a press cut off by a tab switch does not wedge the drawer', () => {
+  type L = (e: unknown) => void;
+  const fakeEl = () => {
+    const l: Record<string, L> = {};
+    return { style: {} as Record<string, string>, addEventListener: (n: string, f: L) => void (l[n] = f), setPointerCapture: () => {}, removeEventListener: () => {}, l };
+  };
+  it('after abandonDrag a new press on the handle works again', async () => {
+    vi.stubGlobal('window', { setTimeout: () => 0, addEventListener: () => {} });
+    const { createDrawer } = await import('./drawer3d.ts');
+    let progress = -1;
+    const d = createDrawer({ side: 'bottom', span: () => 300, apply: (p) => void (progress = p) });
+    const el = fakeEl();
+    d.grab(el as unknown as HTMLElement);
+    const down = (id: number) => el.l.pointerdown!({ pointerId: id, clientX: 0, clientY: 500, pointerType: 'touch', button: 0, timeStamp: 0 });
+    down(1);
+    el.l.pointermove!({ pointerId: 1, clientX: 0, clientY: 350, pointerType: 'touch' }); // half dragged, then the tab hides
+    expect(d.dragging).toBe(true);
+    d.abandonDrag!();
+    expect(d.dragging).toBe(false);
+    expect(d.isOpen).toBe(false);
+    expect(progress).toBe(0);
+    down(2); // would have been ignored while the old drag was stuck
+    el.l.pointermove!({ pointerId: 2, clientX: 0, clientY: 100, pointerType: 'touch' });
+    expect(d.dragging).toBe(true);
+    el.l.pointerup!({ pointerId: 2, timeStamp: 50 });
+    expect(d.isOpen).toBe(true);
   });
 });

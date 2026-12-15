@@ -23,6 +23,10 @@ import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
 import { TownBed } from './townBed.ts';
+import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, Ducker, emberTick, emptyTapKnock, gemTick, harvestPop, lastDrip, panClank, pickupClink, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind } from './eventCues3d.ts';
+import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
+import { chipLookOf } from '../fx/moneyChips.ts';
+import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
 import { anvilTaps, canalPlop, tavernSpill, townBell, waterDrop } from './townCues.ts';
 import { HourBell, TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, type TownCue, type TownSoundMap } from './townMix.ts';
 
@@ -36,7 +40,7 @@ const TOWN_STALE_MS = 600;
 const BELL_GAP_MS = 1600;
 
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -92,6 +96,25 @@ class Audio3d {
     if (strokes > 0) this.ringHour(strokes, gain * duck);
   }
 
+  /** D19 CAMPFIRE: every room frame (game/blockPlay3d.ts) with the campfire cells and the avatar (cells): a roar + crackles by distance.
+   *  Silent with Sound off, Ambience off or 0, Settings 'Reduce effects', or a hidden tab; stops when the frames stop (another place). */
+  campfire(fires: readonly { c: number; r: number }[], x: number, z: number): void {
+    window.clearTimeout(this.fireStale);
+    const level = fires.length > 0 ? campfireLevel(fires, x, z) : 0;
+    const gain = this.ambience && !this.prefs?.reduceEffects ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) : 0;
+    const out = this.sound?.output();
+    if (!out || level <= 0 || gain <= 0 || document.hidden) return this.fireLoop.stop();
+    this.fireStale = window.setTimeout(() => this.fireLoop.stop(), TOWN_STALE_MS);
+    this.fireLoop.set(out.ctx, out.master, FIRE_LOOP_GAIN * level * gain);
+    const now = performance.now();
+    if (now < this.firePopAt) return;
+    this.firePopAt = now + popGapMs(level, Math.random);
+    this.cue(scaleParts(fireCrackle(Math.random), level * gain), { key: 'campfire', priority: 'ambient' });
+  }
+  private readonly fireLoop = new CampfireLoop();
+  private fireStale = 0;
+  private firePopAt = 0;
+
   /** Leaving the square: the loops fade out, waiting bell strokes are dropped. */
   townStop(): void {
     window.clearTimeout(this.townStale);
@@ -141,7 +164,10 @@ class Audio3d {
     // Every button in the HTML UI ticks; a confirm (buy, build) chimes.
     document.addEventListener('click', (e) => {
       const b = e.target instanceof Element ? e.target.closest('button') : null;
-      if (b) this.sfx(b.classList.contains('confirm-yes') ? 'confirm' : 'click');
+      if (!b) return;
+      const c = clickCue(b.classList.contains('confirm-yes'), b.textContent ?? ''); // D19 LF15: a priced confirm = the buy cue
+      if (c === 'buy') this.cue(buyChime(), { key: 'buy', gapMs: CUE_GAP_MS.buy });
+      else this.sfx(c);
     }, true);
     // Toasts: a chime, a soft buzz when refused, a fanfare on a level or rank up (uiCues3d.ts).
     watchToasts((text) => this.toastSound(text));
@@ -162,11 +188,27 @@ class Audio3d {
     this.areaAt = f;
   }
 
+  /** D19 INDOOR ZONE BEDS (indoorZones3d.ts): the tavern zone under the avatar (kitchen build: indoorZoneAt(rects, x, y)); null = the hall. */
+  setIndoorSource(f: () => IndoorZone | null): void {
+    this.indoorAt = f;
+  }
+  private indoorAt: () => IndoorZone | null = () => null;
+  private readonly indoorHold = new ZoneHold<IndoorZone>();
+  private indoor: IndoorZone | null = null;
+
   /** LW4: the area zone now (re-read 4 times a second, held 700 ms before a change), null when off / outside the realm. */
   private updateZone(dtS: number): void {
     this.zoneT -= dtS;
     if (this.zoneT > 0) return;
     this.zoneT = 0.25;
+    // D19: the indoor zone, only in the tavern, held like the land's zones (no flapping on a zone edge).
+    const inTavern = ambienceScene(this.place) === 'tavern';
+    if (!inTavern) this.indoorHold.reset();
+    const indoor = inTavern ? this.indoorHold.update(this.indoorAt(), performance.now()) : null;
+    if (indoor !== this.indoor) {
+      this.indoor = indoor;
+      this.applyAmbience();
+    }
     let raw: SoundZone | null = null;
     const p = areaSoundOn() ? this.areaAt() : null;
     const land = p ? areaLandOf(p.gen, p.seed) : null;
@@ -201,7 +243,7 @@ class Audio3d {
   /** The looping bed of the place (tavern: rumble, hearth, murmur; outdoors incl. the realm: wind), while Ambience is on and above 0. */
   private applyAmbience(): void {
     this.bedNight = this.isNight();
-    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, this.crowd(), this.bedNight, this.zone, this.weather);
+    this.sound?.setAmbience(this.ambience ? ambienceScene(this.place) : null, zoneCrowd(this.indoor, this.crowd()), this.bedNight, this.zone, this.weather);
   }
   private bedNight = false;
   private weather: BedWeather | null = null;
@@ -259,7 +301,8 @@ class Audio3d {
   /** A toast's sound (uiCues3d toastCue). */
   private toastSound(text: string): void {
     const c = toastCue(text);
-    if (c === 'fanfare') this.cue(fanfare(), { key: 'fanfare', gapMs: CUE_GAP_MS.fanfare });
+    if (c === 'fanfare') this.sting(fanfare(), 'fanfare', CUE_GAP_MS.fanfare);
+    else if (c === 'quest') this.sting(questDone(), 'quest', CUE_GAP_MS.quest);
     else if (c === 'error') this.cue(errorBuzz(), { key: 'error', gapMs: CUE_GAP_MS.error });
     else this.cue(toastChime(c), { key: 'toast', gapMs: CUE_GAP_MS.toast });
   }
@@ -285,6 +328,10 @@ class Audio3d {
       : c === 'hum' ? stoneHum(Math.random)
       : c === 'sizzle' ? sizzle(Math.random)
       : c === 'bubble' ? bubble(Math.random)
+      : c === 'pot' ? potBurble(Math.random)
+      : c === 'embers' ? emberTick(Math.random)
+      : c === 'drip' ? caskDrip(Math.random)
+      : c === 'woodcreak' ? woodCreak(Math.random)
       : cricket(Math.random);
     const factor = ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME);
     if (factor <= 0) return;
@@ -300,6 +347,12 @@ class Audio3d {
     else if (kind === 'ball') this.cue(ballKick(v), { key: 'ball', gapMs: 100 });
     else if (kind === 'fire') this.cue(fireCrackle(Math.random), { key: 'fire', gapMs: 200 });
     else this.cue(callBellDing(), { key: 'callbell', gapMs: 150 });
+  }
+
+  /** D27 SMALL JOYS 2: 'clock' = the town clock strikes `v` times (square/townClock3d.ts); 'frog' = the park frog croaks as it plops. */
+  joy(kind: 'clock' | 'frog', v = 1): void {
+    if (kind === 'clock') this.cue(nightBell(Math.max(1, Math.min(12, v))), { key: 'clock', gapMs: 2000 });
+    else this.cue(frogCroak(Math.random), { key: 'joyfrog', gapMs: 400 });
   }
 
   /** FV18: a plant you can see just ripened (quiet; one chime at most every 0.7 s, so a ripe row is not a siren). */
@@ -356,6 +409,11 @@ class Audio3d {
     }
     // The room cheers a free mug (2.27 On the house) and a perfect pour.
     if (e.t === 'treat' || (e.t === 'poured' && e.grade === 'perfect')) this.cheer();
+    if (e.t === 'poured' && e.grade === 'perfect') this.duckMusic('perfect'); // EON5: the music dips under the perfect-pour ping
+    // D19 LF15: a guest who waited too long huffs; an empty tap knocks hollow; the last mug of a tap drips once.
+    if (e.t === 'unhappy') this.cue(unhappyHuff(Math.random), { key: 'unhappy', gapMs: CUE_GAP_MS.unhappy });
+    if (e.t === 'tap_empty' || e.t === 'stash_empty') this.cue(emptyTapKnock(Math.random), { key: 'empty', gapMs: CUE_GAP_MS.empty });
+    if (e.t === 'ran_dry') this.cue(lastDrip(Math.random), { key: 'dry', gapMs: CUE_GAP_MS.dry });
     // The full-house party (D-TR15): a short quiet flourish.
     if (e.t === 'party') this.cue(partyCheer(Math.random), { key: 'party', gapMs: CUE_GAP_MS.party });
   }
@@ -384,8 +442,58 @@ class Audio3d {
       this.blockVoice(blockMaterial(info.id), voice, info.progress ?? 0);
       return;
     }
+    if (kind === 'harvested') return this.harvest(); // H4: a row of harvests climbs in pitch
     const s = blockSfx(kind);
     if (s) this.sfx(s);
+  }
+
+  private readonly harvestLadder = new BurstLadder(4, 300, 1500);
+  private harvest(): void {
+    const step = this.harvestLadder.next(performance.now());
+    if (step !== null) this.cue(harvestPop(step), { key: 'harvest' });
+  }
+
+  /** GS3: one ROOM DROP flew into the bag (game/roomDrops3d.ts): a clink by rank, climbing in a quick row, at most 6 per 300 ms. */
+  private readonly pickupLadder = new BurstLadder(6, 300, 600);
+  pickup(rank: Rank): void {
+    const step = this.pickupLadder.next(performance.now());
+    if (step !== null) this.cue(pickupClink(rank, step), { key: 'pickup' });
+  }
+
+  /** GS3: one run gem reached the hand (fx/gems3d.ts GemField arrive): a tiny tick at its denomination's pitch (the pill clinks on landing). */
+  private readonly gemLadder = new BurstLadder(6, 300, 600);
+  gemPickup(value: number): void {
+    const step = this.gemLadder.next(performance.now());
+    if (step !== null) this.cue(gemTick(chipLookOf(value).pitch, step), { key: 'gemtick' });
+  }
+
+  /** D19 kitchen one-shots for the kitchen build: the pass bell, a swing gate, a cask thunk on a collected brew, a pan clank on a batch start. */
+  kitchenCue(kind: 'passBell' | 'gate' | 'cask' | 'pan'): void {
+    const parts = kind === 'passBell' ? callBellDing() : kind === 'gate' ? toyDoor(true) : kind === 'cask' ? caskThunk() : panClank(Math.random);
+    this.cue(parts, { key: `kitchen_${kind}`, gapMs: CUE_GAP_MS.kitchenOne });
+  }
+
+  /** EON5: a sting = its cue plus a short music dip (Ducker; frame() applies it). */
+  private sting(parts: CuePart[], kind: DuckKind, gapMs: number): void {
+    if (!this.voices.tryStart(performance.now(), cueMs(parts), { key: `sting_${kind}`, gapMs })) return;
+    this.duckMusic(kind);
+    const now = parts.filter((p) => !p.at);
+    if (now.length > 0) this.sound?.playParts(now);
+    for (const p of parts) if (p.at) window.setTimeout(() => this.sound?.playParts([p]), p.at * 1000);
+  }
+
+  private readonly ducker = new Ducker();
+  private duckNow = 1;
+  private duckMusic(kind: DuckKind): void {
+    this.ducker.duck(performance.now(), kind);
+  }
+
+  /** Applies the music dip (only when it moved, about 25 small steps per sting). */
+  private applyDuck(): void {
+    const f = this.ducker.level(performance.now());
+    if (Math.abs(f - this.duckNow) < 0.02 && !(f === 1 && this.duckNow !== 1)) return;
+    this.duckNow = f;
+    if (this.prefs) this.sound?.setMusicVolume(this.prefs.musicVolume * f);
   }
 
   private blockAt = -1e9;
@@ -410,6 +518,7 @@ class Audio3d {
     } else if (rank === 'legendary') {
       this.sfx('findUltra');
       this.tune([[784, 70], [988, 70], [1175, 70], [1568, 80], [1976, 90], [2349, 260]]);
+      this.duckMusic('legendary');
     }
   }
 
@@ -426,12 +535,18 @@ class Audio3d {
     this.reelStep = step;
   }
 
-  /** Machines that are ready now (tavernFx3d): a ding for each that just became ready. */
+  /** Machines that are ready now (tavernFx3d): an earcon for each that just became ready, per station (EON2: stove lid ding, barrel knock). */
   private ready = new Set<number>();
-  readyMachines(states: ReadonlyMap<number, string>): void {
+  readyMachines(states: ReadonlyMap<number, string>, typeOf: (uid: number) => string | undefined = () => undefined): void {
     const now = new Set<number>();
     for (const [uid, st] of states) if (st === 'ready') now.add(uid);
-    for (const uid of now) if (!this.ready.has(uid)) this.sfx('ready');
+    for (const uid of now) {
+      if (this.ready.has(uid)) continue;
+      const station = stationOf(typeOf(uid));
+      if (station === 'stove') this.cue(stoveReady(), { key: 'ready_stove', gapMs: CUE_GAP_MS.ready });
+      else if (station === 'barrel') this.cue(barrelReady(), { key: 'ready_barrel', gapMs: CUE_GAP_MS.ready });
+      else this.sfx('ready');
+    }
     this.ready = now;
   }
 
@@ -446,11 +561,12 @@ class Audio3d {
     } else this.stepT = STEP_EVERY_S * 0.6; // the first step comes soon after starting
     if (panelOpen !== this.panelWas) this.sfx(panelOpen ? 'uiOpen' : 'uiClose');
     this.panelWas = panelOpen;
+    this.applyDuck();
     // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
     if (this.ambience && this.sound && !document.hidden) {
       this.updateZone(dt);
       if (this.isNight() !== this.bedNight) this.applyAmbience(); // dusk and dawn change the wind
-      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: this.crowd(), night: this.isNight(), zone: this.zone, kitchen: this.kitchenNow }, Math.min(dt, 0.25) * 1000, Math.random);
+      const due = this.clock.tick({ scene: ambienceScene(this.place), crowd: zoneCrowd(this.indoor, this.crowd()), night: this.isNight(), zone: this.zone, kitchen: this.kitchenNow, indoor: this.indoor }, Math.min(dt, 0.25) * 1000, Math.random);
       for (const c of due) this.ambient(c);
     }
   }

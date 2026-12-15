@@ -61,12 +61,13 @@ export function soundZoneAt(l: AreaLand, x: number, z: number): SoundZone | null
 }
 
 /** Holds the zone until a different one has stood for ZONE_HOLD_MS (time passed in). */
-export class ZoneHold {
-  private shown: SoundZone | null = null;
-  private cand: SoundZone | null = null;
+/** Generic since D19: the land's SoundZone by default, the tavern's IndoorZone (indoorZones3d.ts) too. */
+export class ZoneHold<Z extends string = SoundZone> {
+  private shown: Z | null = null;
+  private cand: Z | null = null;
   private since = 0;
 
-  update(zone: SoundZone | null, nowMs: number): SoundZone | null {
+  update(zone: Z | null, nowMs: number): Z | null {
     if (zone === this.shown) {
       this.cand = zone;
       return this.shown;

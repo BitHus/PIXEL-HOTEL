@@ -3,6 +3,7 @@
 // furniture.ts (canStandFree, snapToTop, topRect), the wall geometry in wallFaces.ts, the type rule in placeFreeRule.ts. Pure.
 import { BUILD_CELL, SNAP, WALL_BAND } from './config.ts';
 import { fitsRoomKind, getFurnitureType, type FurnitureLookup } from './furniture.ts';
+import { innDoorSpots } from './innDoors.ts';
 import type { Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point } from './types.ts';
 import { overWindow, runOf, sidePoint, sideSpan, spansOverlap, wallHeightOf, wallRuns, wallSpanOf, type WallRun, type WallSide } from './wallFaces.ts';
@@ -69,6 +70,8 @@ export function canHangOnSide(
   const run = runOf(runs, span);
   if (!run) return false;
   if (!type.overWindow && overWindow(run, span)) return false;
+  // KITCHEN APART: never over a west-wall door (the suite door and the cellar door of an apart tavern).
+  if (side === 'left' && innDoorSpots(room).some((d) => d.side === 'west' && d.spot.x === line && span.from < d.spot.y + d.spot.h && span.to > d.spot.y)) return false;
   return !items.some((o) => {
     if (o.roomId !== room.id || !types(o.typeId).wall) return false;
     const os = wallSpanOf(room, o, types(o.typeId), runs);

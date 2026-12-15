@@ -7,6 +7,12 @@ describe('toastCue', () => {
     expect(toastCue('Level 3! 1 skill point')).toBe('fanfare');
     expect(toastCue('Upgraded to level 2!')).toBe('fanfare');
   });
+  it('a finished quest, commission or guide step rings the quest bell (D19)', () => {
+    expect(toastCue('Quest done: 3 turnips.')).toBe('quest');
+    expect(toastCue('Commission done: +12 coins, +8 renown.')).toBe('quest');
+    expect(toastCue('Well done!')).toBe('quest');
+    expect(toastCue('Nothing could be handed in yet.')).toBe('error');
+  });
   it('refusals buzz', () => {
     expect(toastCue('Not enough coins.')).toBe('error');
     expect(toastCue('Nothing to pour.')).toBe('error');

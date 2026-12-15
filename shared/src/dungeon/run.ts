@@ -27,6 +27,7 @@ import { applyDodge } from './dodgeSpawn.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { spreadFight } from './cryptFight.ts';
+import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -150,11 +151,13 @@ export interface DigState {
 }
 
 /** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
- *  the ore of the nodes it took (`holds`: their kinds). */
+ *  the ore of the nodes it took (`holds`: their kinds); D12 M4: a cracked wall hiding a vault (`cells`). */
 export interface RockFind {
-  kind: 'geode' | 'gas' | 'fossil' | 'crate';
+  kind: 'geode' | 'gas' | 'fossil' | 'crate' | 'vault';
   taps?: number;
   holds?: MineBlockId[];
+  /** D12 M4 (kind 'vault', on the cracked wall): the bedrock cells of the hidden vault behind it (they turn to floor when it breaks). */
+  cells?: number[];
 }
 
 export interface Enemy {
@@ -388,6 +391,8 @@ export interface RunPlayer {
   targetSmash?: number | null;
   /** D2 M10: the landmark's ward: the next enemy hit on this floor does nothing. */
   ward?: boolean;
+  /** D23 SHRINE 'swift_roll': this run's roll cooldown (ms); missing = DODGE_COOLDOWN_MS. */
+  dodgeCooldownMs?: number;
 }
 
 /** 'exit_choice' pauses the run until choose_exit; 'dead' and 'left' end it. */
@@ -446,6 +451,10 @@ export type RunEvent =
   /** D4 M2: a timed tap on a geode (taps of need so far), or a plain / held swing that only clinks on it. */
   | { t: 'geode_tap'; cell: number; taps: number; need: number }
   | { t: 'geode_dull'; cell: number }
+  /** D12 M3: a deep-band stone broke into a building block (item = the block id; the loot itself comes as the usual drop). */
+  | { t: 'deep_block'; cell: number; item: string }
+  /** D12 M4: the cracked wall at `cell` broke: the vault `cells` behind it are floor now and its blocks lie there. */
+  | { t: 'vault_open'; cell: number; cells: number[] }
   /** D4 M2: a broken gas pocket hisses (bursts at run time `at`), then bursts (damage 0 = the player had stepped away). */
   | { t: 'gas_hiss'; cell: number; at: number }
   | { t: 'gas_burst'; cell: number; damage: number }
@@ -472,6 +481,9 @@ export type RunEvent =
   | { t: 'smash'; id: number; kind: Breakable['kind']; x: number; y: number; stash: boolean }
   | { t: 'landmark_pick'; pick: LandmarkPick; healed: number }
   | { t: 'warded'; enemyId: number }
+  /** D23 SHRINE: a boon was taken (healed hp for 'mend'); Iron Skin cut the floor's first enemy hit (saved hp). */
+  | { t: 'shrine_pick'; boon: BoonId; healed: number }
+  | { t: 'iron_skin'; enemyId: number; saved: number }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -505,6 +517,10 @@ export interface DungeonRun {
   smash?: SmashState;
   /** D2 M10: the floor whose landmark gift was taken, and which. */
   landmarkPick?: { floor: number; pick: LandmarkPick };
+  /** D23 SHRINE (shrine.ts, life runs only): this floor's shrine (missing = none), the boons taken this run, the floor Iron Skin was spent. */
+  shrine?: ShrineState;
+  boons?: BoonId[];
+  ironSkinFloor?: number;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -569,7 +585,9 @@ export type DungeonInput =
   /** D2 C3: walk to breakable `id` and break it (at once when in reach). */
   | { t: 'smash'; id: number }
   /** D2 M10: take the landmark's gift (near it, once per floor). */
-  | { t: 'landmark'; pick: LandmarkPick };
+  | { t: 'landmark'; pick: LandmarkPick }
+  /** D23: take one of the shrine's boons (near it, once per shrine). */
+  | { t: 'shrine'; pick: BoonId };
 
 /** Combat numbers from the level and the gear (section 10). */
 export function combatStats(level: number, gear: readonly GearId[], skill?: Bonuses) {
@@ -635,7 +653,9 @@ export function newRun(o: NewRunOptions): DungeonRun {
 function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
   if (!o.life) return run;
   const s = applySmash({ map: run.map, enemies: run.enemies, chests: run.chests, rocks: run.rocks }, o.seed, 1);
-  return { ...run, chests: s.plan.chests, life: true, smash: s.smash };
+  // D23: floor 1's shrine (its own rng; not solid, so nothing else moves).
+  const shrine = floorShrine(o.seed, 1, s.plan, s.smash, []);
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}) };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

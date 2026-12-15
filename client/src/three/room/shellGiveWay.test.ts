@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createNewPlayer, createRoom, type FurnitureItem } from '@pixel-hotel/shared';
+import { openAnnexStart } from '../../../../shared/src/tavernTest.ts';
 import { RoomView3d } from './roomView.ts';
 import { HEARTH_SPILL } from './shell/kitchenShell.ts';
 import { RIB_W } from './shell/cellarShell.ts';
@@ -26,7 +27,7 @@ const planOf = (view: RoomView3d): ShellPlan => JSON.parse(view.world.shellKey!)
 
 describe('T13C-1 the room shell gives way to wall items', () => {
   it('a banner, sign or lantern hung where the kitchen hearth stands: the hearth moves off it (or goes), the item stays put', () => {
-    const state = createNewPlayer();
+    const state = openAnnexStart(); // the open-annex tavern the tester saw (KITCHEN APART moved the new game's kitchen into its own room)
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;
     const view = new RoomView3d(new THREE.Scene(), room, state.items);
     const before = planOf(view).kitchen!.hearth;

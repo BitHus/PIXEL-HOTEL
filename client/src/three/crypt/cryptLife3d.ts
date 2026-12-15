@@ -14,6 +14,14 @@ const U = DUNGEON_BLOCK;
 /** Finger slack for tapping a breakable (CSS px). */
 export const SMASH_TAP_PX = 36;
 
+/**
+ * T15-1: a press that started on a breakable breaks it on release when it was a tap OR the finger still rests on that same breakable
+ * (a held press used to do nothing: a hold is not a tap). A press dragged off it does nothing (that finger meant something else).
+ */
+export function smashOnRelease(tap: boolean, pressedId: number, underId: number | null): boolean {
+  return tap || underId === pressedId;
+}
+
 const mat = (c: string): THREE.MeshStandardMaterial => new THREE.MeshStandardMaterial({ color: c, roughness: 0.9, metalness: 0 });
 const MATS = {
   // ART 14 DEC: the breakables read apart from the solid decor at a glance: pale weathered wood (the decor crate is oak / walnut

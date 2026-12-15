@@ -55,7 +55,7 @@ export class TavernFx3d {
   setMachines(view: TavernView, now: number): void {
     if (!this.shown) return;
     const states = machineStates(view, now);
-    audio3d.readyMachines(states);
+    audio3d.readyMachines(states, (uid) => this.room.items.find((i) => i.uid === uid)?.typeId); // D19 EON2: earcon per station
     this.findSteam(view, states);
   }
 

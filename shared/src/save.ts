@@ -10,7 +10,7 @@ import { addBarFittings, addShopStartItems, addStove, addTavern } from './newPla
 import { placedCount, snapItemsToGrid } from './gridMigration.ts';
 import { convertLegacyFarm, emptyLegacyFarm, type LegacyFarm } from './legacyFarm.ts';
 import { emptyLakeside } from './woodcut.ts';
-import { createRoom } from './room.ts';
+import { createRoom, type Room } from './room.ts';
 import { isSeedId } from './materials.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { widenStoves } from './stoveWide.ts';
@@ -28,6 +28,7 @@ import type { LedgerReason, LootRef, Player } from './types.ts';
 import type { GameState } from './gameState.ts';
 import { REALM_GEN } from './config/realm.ts';
 import { migrateWardrobe } from './wardrobe.ts';
+import { markApartOffer } from './tavernLayout.ts';
 
 export interface SaveFile {
   version: number;
@@ -443,6 +444,13 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   54: (state) => {
     if (!isObject(state) || !isObject(state.player)) return state;
     return { ...state, player: migrateWardrobe(state.player, state.look) };
+  },
+  // 55 -> 56 (KITCHEN APART, owner 14 + 15 Dec option 2, docs/PLAN-KITCHEN-15DEC.md): a tavern can have a walled brewhouse and kitchen room
+  // (Room.backRooms 'apart'; every new tavern does). An old tavern is NOT changed here: it only gets `apartOffer` and the player chooses
+  // 'Rearrange for me' or 'Keep mine' on a card (tavernLayout.ts chooseTavernLayout); no piece moves without that yes.
+  55: (state) => {
+    if (!isObject(state) || !Array.isArray(state.rooms)) return state;
+    return { ...state, rooms: markApartOffer(state.rooms as Room[]) };
   },
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {

@@ -157,7 +157,7 @@ export function buyGear(state: GameState, id: ShopGearId, at: number): GameState
 }
 
 /** Takes these blocks out of a room's layer and puts them back in the bag (ledger 'block_return'). */
-function returnBlocks(state: GameState, roomId: number, cells: { c: number; r: number; id: string; level?: number }[], at: number): GameState {
+export function returnBlocks(state: GameState, roomId: number, cells: { c: number; r: number; id: string; level?: number }[], at: number): GameState {
   if (cells.length === 0) return state;
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return state;
@@ -174,7 +174,7 @@ function returnBlocks(state: GameState, roomId: number, cells: { c: number; r: n
 }
 
 /** Takes plants out of a room and gives their seeds back (ledger 'block_return'): they stood where the door is now. */
-function returnPlants(state: GameState, roomId: number, cells: { c: number; r: number; seed: string }[], at: number): GameState {
+export function returnPlants(state: GameState, roomId: number, cells: { c: number; r: number; seed: string }[], at: number): GameState {
   if (cells.length === 0) return state;
   const room = state.rooms.find((r) => r.id === roomId);
   if (!room) return state;

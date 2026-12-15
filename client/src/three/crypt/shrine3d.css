@@ -1,0 +1,21 @@
+/* D23 CRYPT SHRINE: the boon picker (shrine3d.ts) wears the landmark gift card's stone panel (cryptLife3d.css); here only the
+   picture cards: a bigger picture, a warm gold frame on hover, and the small "Blessings n / 4" line. Palette hexes only (Endesga 32). */
+.crypt3d-shrine .crypt3d-gift-btn {
+  min-height: 96px;
+}
+
+.crypt3d-shrine .crypt3d-gift-sign {
+  width: 40px;
+  height: 40px;
+}
+
+.crypt3d-shrine .crypt3d-gift-btn:hover,
+.crypt3d-shrine .crypt3d-gift-btn:focus-visible {
+  border-color: #feae34;
+}
+
+.crypt3d-shrine-count {
+  margin-top: 6px;
+  font-size: var(--fs-xs, 11px);
+  color: #8b9bb4;
+}

@@ -185,6 +185,13 @@
     [{ "id": "tavern_to_suite", "col": 1, "row": 6, "w": 2 }, { "id": "tavern_to_garden", "col": 23, "row": 6, "w": 2 }, { "id": "tavern_to_cellar", "col": 13, "row": 0, "w": 2 }]
    ]
   },
+  "shopApart": {
+   "square_shop": [
+    [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 15, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west" }],
+    [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 19, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west" }],
+    [{ "id": "tavern_to_suite", "col": 0, "row": 8, "w": 2, "side": "west" }, { "id": "tavern_to_garden", "col": 23, "row": 0, "w": 2 }, { "id": "tavern_to_cellar", "col": 0, "row": 2, "w": 2, "side": "west" }]
+   ]
+  },
   "shopLegacy": {
    "square_shop": [
     [

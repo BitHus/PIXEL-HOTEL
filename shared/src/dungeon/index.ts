@@ -16,6 +16,7 @@ export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChe
 export { seamAt, seamLine, seamOfDay, type MineSeam } from './mineSeam.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 export { findHits, placeRockFinds, type FindsInput } from './rockFinds.ts';
+export { bandRoll, deepBandAt, deepBlockDrop, planVault, vaultLoot, vaultWallHits, type DeepBand, type VaultPlan } from './mineBands.ts';
 export { mineDepthLook, type MineDepthLook } from './mineDepths.ts';
 export { CAVE_GEOM, caveNodeFill, caveOreShare, generateCaveFloor, isRockKind, type CavePlan } from './caveGen.ts';
 export { getMineCave, MINE_CAVES, type CaveLight, type MineCaveType } from './mineCaves.ts';
@@ -24,5 +25,6 @@ export { isSolidProp, SOLID_PROPS } from './themes.ts';
 export { floorLandmark, landmarkNear, landmarkWhisper } from './landmarkWake.ts';
 export { applySmash, landmarkChoiceOpen, lifeHash, smashInReach } from './cryptLife.ts';
 export { fixedEnemy, spreadFight } from './cryptFight.ts';
+export { BOON_IDS, boonInfo, floorShrine, hasBoon, planShrine, SHRINE_BOONS, shrineChoiceOpen, torchMult, type BoonId, type BoonInfo, type ShrineState } from './shrine.ts';
 export * from './floorMood.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';

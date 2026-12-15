@@ -1,7 +1,7 @@
 // Test helpers for the tavern (not part of the game, not exported from the index).
 
-import { SHOP_TICK_MS, TAVERN_START_ITEMS } from './config.ts';
-import { getRoomShape, roomAtLevel, type Room } from './room.ts';
+import { BUILD_CELL, SHOP_TICK_MS, TAVERN_START_ITEMS, type RoomLevel } from './config.ts';
+import { createRoom, getRoomShape, roomAtLevel, startSpotsOf, type Room } from './room.ts';
 import { collectBrew } from './brewing.ts';
 import { itemBlockers } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -32,7 +32,7 @@ export function tavernWorld(s: GameState, playerHere = true): TavernWorld {
 /** CEL-2: a new game has its stove and barrel in the kitchen room; the rules tests of the tavern machines use the old layout (both back in the tavern at the shape's old spots). */
 export function withTavernMachines(s: GameState): GameState {
   const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
-  const start = getRoomShape(room.shape).shopStart;
+  const start = startSpotsOf(room);
   return {
     ...s,
     items: s.items.map((i) => {
@@ -61,7 +61,7 @@ const SAVE41_START: Record<string, Record<'counter' | 'table' | 'stool_left' | '
 export function save41Start(shopShape = 'square_shop', at = 0): GameState {
   const base = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape }, at);
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
-  const { annexAbove: _above, ...flat } = now;
+  const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);
   const p = SAVE41_START[shopShape]!;
   const it = (uid: number, typeId: string, [x, y]: [number, number], facing: Facing = 'down', onItemUid: number | null = null): GameState['items'][number] => ({ uid, typeId, ownerId: base.player.id, roomId: room.id, x, y, facing, onItemUid });
@@ -98,7 +98,7 @@ export function save41Start(shopShape = 'square_shop', at = 0): GameState {
 export function legacyStart(): GameState {
   const base = createNewPlayer(undefined, 0);
   const now = base.rooms.find((r) => r.id === base.tavern.roomId)!;
-  const { annexAbove: _above, ...flat } = now;
+  const { annexAbove: _above, backRooms: _back, ...flat } = now;
   const room = roomAtLevel(flat as Room, now.level);
   const at = { ownerId: base.player.id, roomId: room.id, onItemUid: null, facing: 'down' as Facing };
   const items: GameState['items'] = [
@@ -187,4 +187,40 @@ export function withHatch(s: GameState): GameState {
   const stove = s.items.find((i) => i.roomId === room.id && i.typeId === 'stove');
   const at = stashSpot(room, s.items, stove ? { x: stove.x, y: stove.y - 16 } : null)!;
   return { ...s, items: [...s.items, { uid: s.nextUid, typeId: STASH_PIECE, ownerId: s.player.id, roomId: room.id, x: at.x, y: at.y, facing: at.facing, onItemUid: null }], nextUid: s.nextUid + 1 };
+}
+
+/**
+ * The tavern a new player got from 21 Nov until SAVE 56 (the open annex: the bar on the annex's bottom row, barrel, stove and hatch in the annex),
+ * rebuilt from the shape's shopStart the way createNewPlayer laid it out then. Version 55.
+ */
+export function openAnnexStart(): GameState {
+  const s = createNewPlayer(undefined, 0);
+  const now = s.rooms.find((r) => r.id === s.tavern.roomId)!;
+  const { backRooms: _b, ...flat } = now;
+  const room = roomAtLevel(flat as Room, now.level);
+  const spots = getRoomShape(room.shape).shopStart!;
+  const keys = ['table', 'chair_left', 'chair_right', 'chair_back', 'chair_front', 'bar_stool_1', 'bar_stool_2', 'brewing_barrel', 'stove'];
+  let bar = 0;
+  let other = 0;
+  let items = s.items.map((i) => {
+    if (i.roomId !== room.id || i.onItemUid !== null || i.typeId === 'serving_hatch') return i;
+    if (i.typeId === 'bar') return { ...i, x: spots.bar!.x + BUILD_CELL * bar++, y: spots.bar!.y };
+    const at = spots[keys[other++]!]!;
+    return { ...i, x: at.x, y: at.y };
+  });
+  items = items.map((i) => {
+    if (i.onItemUid === null) return i;
+    const on = items.find((o) => o.uid === i.onItemUid)!;
+    return i.typeId === 'tap_stand' ? { ...i, onItemUid: items.find((o) => o.typeId === 'bar' && o.x === spots.tap_stand!.x)!.uid, x: spots.tap_stand!.x, y: spots.tap_stand!.y } : { ...i, x: on.x, y: on.y };
+  });
+  const stove = items.find((i) => i.typeId === 'stove')!;
+  const hatch = stashSpot(room, items.filter((i) => i.typeId !== 'serving_hatch'), { x: stove.x, y: stove.y - 16 })!;
+  items = items.map((i) => (i.typeId === 'serving_hatch' ? { ...i, x: hatch.x, y: hatch.y } : i));
+  return { ...s, items, rooms: s.rooms.map((r) => (r.id === room.id ? room : r)) };
+}
+
+/** KITCHEN APART: a tavern room with the OPEN annex (before SAVE 56; the rules of an old tavern), like createRoom made it then. */
+export function openAnnexRoom(id: number, level: RoomLevel = 1, shape = 'square_shop'): Room {
+  const { backRooms: _b, ...open } = createRoom(id, 'shop', level, 1, shape);
+  return roomAtLevel(open as Room, level);
 }

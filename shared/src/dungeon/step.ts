@@ -45,7 +45,6 @@ import {
   ROCK_ORE_MAX,
   ROCK_ORE_MIN,
   RARE_DROP_CHANCE,
-  STAIRS_HEAL,
   DROP_CAP_PER_ROOM,
   DROP_POP_MS,
 } from '../config.ts';
@@ -74,6 +73,7 @@ import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
 import { spreadFight } from './cryptFight.ts';
+import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -276,6 +276,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     smashInput(r, input.id, grid, smashHooks(r, rng)); // D2 C3
   } else if (input.t === 'landmark') {
     landmarkInput(r, input.pick); // D2 M10
+  } else if (input.t === 'shrine') {
+    shrineInput(r, input.pick); // D23 SHRINE
   }
 }
 
@@ -417,7 +419,7 @@ function digHooks(r: DungeonRun, rng: Rng): DigHooks {
 function hit(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   const p = r.player;
   p.hitCount = (p.hitCount ?? 0) + 1;
-  const damage = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1); // Bone breaker
+  const damage = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1) + firstStrikePlus(r, e); // Bone breaker; D23 'first_strike'
   e.hp -= damage;
   p.attackReadyAt = now + p.attackCooldownMs;
   p.pendingHit = false;
@@ -725,6 +727,10 @@ function deeper(r: DungeonRun): void {
     r.smash = s.smash;
     r.player.ward = false;
     r.player.targetSmash = null;
+    // D23: the next floor's shrine (its own rng; boons already taken are never offered again).
+    const shrine = floorShrine(r.seed, r.floor + 1, plan, r.smash, r.boons ?? []);
+    if (shrine) r.shrine = shrine;
+    else delete r.shrine;
   }
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
@@ -733,7 +739,7 @@ function deeper(r: DungeonRun): void {
   r.enemies = plan.enemies;
   r.chests = plan.chests;
   r.pickups = [];
-  const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * STAIRS_HEAL));
+  const healed = Math.min(p.maxHp - p.hp, Math.round(p.maxHp * stairsHealShare(r))); // D23 'stair_heal'
   p.hp += healed;
   p.x = plan.map.spawn.x;
   p.y = plan.map.spawn.y;
@@ -878,7 +884,7 @@ function tick(r: DungeonRun, rng: Rng): void {
 function hurtPlayer(r: DungeonRun, raw: number, by: string, enemyId: number): void {
   const p = r.player;
   if (wardEats(r, enemyId)) return; // D2 M10: the landmark's ward
-  const damage = damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill);
+  const damage = ironSkinCut(r, enemyId, damageTakenOf(Math.max(p.minDamage, raw - p.damageReduction), p.minDamage, p.skill)); // D23 'iron_skin'
   p.hp -= damage;
   // Last stand: the first lethal hit of a run leaves 1 hp instead.
   if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {

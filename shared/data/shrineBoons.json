@@ -1,0 +1,10 @@
+{
+  "boons": [
+    { "id": "swift_roll", "name": "Swift Roll", "icon": "roll", "note": "Roll ready sooner" },
+    { "id": "long_torch", "name": "Long Torch", "icon": "torch", "note": "See further" },
+    { "id": "stair_heal", "name": "Stair Rest", "icon": "stairs", "note": "Stairs heal more" },
+    { "id": "iron_skin", "name": "Iron Skin", "icon": "shield", "note": "First blow each floor halved" },
+    { "id": "first_strike", "name": "First Strike", "icon": "sword", "note": "First hit on a foe +3" },
+    { "id": "mend", "name": "Mend", "icon": "heart", "note": "Heal now" }
+  ]
+}

@@ -55,6 +55,7 @@ import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el } from '../../ui/dom.ts';
 import { createFirstTenGuide } from '../../ui/firstTenGuide.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
+import { edgeArrowSpot } from './guideEdgeBuild.ts';
 import { createGuidePointer, edgeOff } from '../../ui/guidePointer.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
@@ -754,7 +755,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     // The 3D mark stands on the target; once it is OFF the screen (the peek is used once, then the player walked away) the old
     // pointer shows only as the edge arrow pointing the way (guidePointer.ts clamps it inside the screen), never as a second ring.
-    if (v2On()) pointer.place(v2Edge);
+    if (v2On()) pointer.place(edgeArrowSpot(v2Edge, h.buildOn()));
   };
   /** The order card to point at: a ready one first (carry it), else a waiting one (pour it); null = none in the learning strip. */
   let v2PointCard: HTMLElement | null = null;

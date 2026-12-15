@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, paletteColor, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
+import { starText } from '../outdoors/fishShowCatch3d.ts';
 import './catchShow3d.css';
 
 export interface CatchInfo {
@@ -18,6 +19,10 @@ export interface CatchInfo {
   recordKind?: 'first' | 'record';
   /** FISHING 10 Dec: one more line under the size (the old best a record beat, the Book tally of a first catch). */
   extra?: string;
+  /** D14: size stars (1..3, only on this card; 0 or missing = none). */
+  stars?: number;
+  /** D14: how long the card and the held-up fish stay at least (ms; the avatar holds it up that long). */
+  holdMs?: number;
 }
 
 const SHOW_MS = 2500;
@@ -130,6 +135,15 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       const st = document.createElement('div');
       st.className = 'catch-stats';
       st.textContent = [c.cm !== null ? `${c.cm} cm` : '', w !== null ? formatWeight(w) : ''].filter(Boolean).join(' · ');
+      if (c.stars && c.stars > 0) {
+        // D14: size stars (outdoors/fishShowCatch3d.ts starText), in the rank colour.
+        const sr = document.createElement('span');
+        sr.className = 'catch-stars';
+        sr.style.color = rankHex;
+        sr.textContent = `${starText(c.stars)} `;
+        sr.setAttribute('aria-label', `${c.stars} of 3 stars for size`);
+        st.prepend(sr);
+      }
       if (big) {
         const bn = document.createElement('div');
         bn.className = 'catch-banner';
@@ -146,7 +160,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       h.ui.appendChild(el);
       card = el;
       age = 0;
-      life = RANK_MS[c.rank] + (c.extra ? 600 : 0);
+      life = Math.max(RANK_MS[c.rank] + (c.extra ? 600 : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
       root.visible = true;
     },

@@ -17,9 +17,9 @@ import {
   undoRoomLine,
   type Room,
   type UndoCell,
-  isStairsId,
-  topStair,
-  stairFacingFrom,
+  isTurnableId,
+  topTurnable,
+  placeFacingFrom,
   sweepHitBlock,
   toolKitOf,
   hitPlant,
@@ -66,9 +66,10 @@ export const blocksFarmApi = {
   async placeBlock(h: LocalGameAPI, c: number, r: number, blockId: string, facing?: number): Promise<BlockResult> {
     const room = h.room();
     const me = h.avatarNow();
-    // STYLE 7: a stairs block on a stair turns that stair; a new stair rises away from the avatar unless a facing is given.
-    if (isStairsId(blockId) && topStair(room, c, r) !== null) return blocksFarmApi.rotateBlock(h, c, r);
-    const face = isStairsId(blockId) ? (facing ?? stairFacingFrom(me, c, r)) : undefined;
+    // STYLE 7 / D16: a stairs, fence or pane block on such a top turns it; a new stair rises away from the avatar, a new fence or pane
+    // runs across the line from the avatar, unless a facing is given.
+    if (isTurnableId(blockId) && topTurnable(room, c, r) !== null) return blocksFarmApi.rotateBlock(h, c, r);
+    const face = isTurnableId(blockId) ? (facing ?? placeFacingFrom(blockId, me, c, r)) : undefined;
     const ctx = { standing: h.standingPoints(), from: me, reach: blockReachOf(bonusesOf(h.state.player)), ...(h.roomBlocks !== undefined ? { roomBlocks: h.roomBlocks } : {}) };
     const res = placeBlock(h.state, room.id, c, r, blockId, h.now(), ctx, undefined, undefined, face);
     if (!res.ok) return res.problem === 'reach' ? h.walkCloser(me, c, r) : { kind: 'refused', problem: res.problem };

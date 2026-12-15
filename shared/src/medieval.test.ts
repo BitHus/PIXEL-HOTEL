@@ -4,6 +4,7 @@ import medieval from '../data/furniture/medieval.json';
 import { catalogPrice } from './economy.ts';
 import { canPlace, FURNITURE_TYPES, getFurnitureType as T } from './furniture.ts';
 import { createRoom } from './room.ts';
+import { openAnnexRoom } from './tavernTest.ts';
 import type { FurnitureType } from './types.ts';
 
 const IDS = (medieval as FurnitureType[]).map((t) => t.id);
@@ -34,7 +35,7 @@ describe('medieval furniture', () => {
     }
   });
   it('can be placed in a fitting room', () => {
-    const shop = createRoom(2, 'shop', 1, 1);
+    const shop = openAnnexRoom(2); // the open-annex tavern: a back wall over x 200
     const hotel = createRoom(1, 'hotel', 1, 1);
     expect(canPlace(shop, [], T('iron_chandelier'), 200, 0, 'down')).toBe(true);
     expect(canPlace(hotel, [], T('iron_chandelier'), 200, 0, 'down')).toBe(false);

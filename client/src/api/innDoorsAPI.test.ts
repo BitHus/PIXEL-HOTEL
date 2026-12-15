@@ -26,9 +26,10 @@ describe('useDoor', () => {
     const spot = innDoorSpots(inTavern!.room).find((d) => d.id === 'tavern_to_suite')!;
     const me = inTavern!.avatars[0]!;
     expect(me.roomId).toBe(p.shopRoomId);
-    expect(me.x).toBe(spot.spot.x + 16);
-    expect(me.y).toBe(spot.spot.y + 48); // one cell in front of the spot (owner 19 Nov: never inside the arch)
-    expect(me.facing).toBe('down');
+    // KITCHEN APART (SAVE 56): the suite door is in the tavern's WEST wall: one cell in front of the spot is one cell to its right (owner 19 Nov: never inside the arch).
+    expect(me.x).toBe(spot.spot.x + 48);
+    expect(me.y).toBe(spot.spot.y + 16);
+    expect(me.facing).toBe('right');
     const inGarden = await api.useDoor('tavern_to_garden');
     expect(inGarden?.room.id).toBe(p.farmRoomId);
     expect((await api.useDoor('garden_to_tavern'))?.room.id).toBe(p.shopRoomId);
@@ -66,8 +67,8 @@ describe('the tavern clock across a door trip', () => {
     const inTavern = await api.useDoor('suite_to_tavern');
     expect(inTavern?.room.id).toBe(p.shopRoomId);
     const spot = innDoorSpots(inTavern!.room).find((d) => d.id === 'tavern_to_suite')!;
-    expect(inTavern!.avatars[0]!.x).toBe(spot.spot.x + 16);
-    expect(inTavern!.avatars[0]!.y).toBe(spot.spot.y + 48);
+    expect(inTavern!.avatars[0]!.x).toBe(spot.spot.x + 48); // KITCHEN APART: the west-wall suite door
+    expect(inTavern!.avatars[0]!.y).toBe(spot.spot.y + 16);
     // The door trip does not reset the shop: guests walk on and place an order within the next minute.
     run(60_000);
     expect((await api.getTavern()).guests.some((g) => g.phase === 'order' || g.phase === 'eat')).toBe(true);

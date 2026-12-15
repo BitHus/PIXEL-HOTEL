@@ -35,6 +35,8 @@ export interface TownLifeHooks {
   hour?(): number | null;
   /** SQ9: what the town crier knows (this week's craving once your guests crave things, the festival); absent = plain town news. */
   news?(): CrierNews;
+  /** D25: the line a gate guard hails you with as it salutes (a famous keeper), or null. */
+  hail?(): string | null;
 }
 
 /** TK1: a tap within this many world units of a townsperson's body line counts as a tap on them (tap forgiveness). */
@@ -228,7 +230,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
 
   // SQ9 PLAZA LIFE BY THE HOUR: the hour roles (gate guards, crier, busker, lamplighter), the fountain rim seats, the ways in and out.
   const spots = plazaSpots(scene, grid);
-  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null } });
+  const roles = createPlazaRoles({ group, spots, bubbles, path: (a, b) => squarePath(scene, a, b, grid), me: () => town.me?.() ?? null, news: () => town.news?.() ?? { craving: null, festival: null }, hail: () => town.hail?.() ?? null });
   const rimTaken = new Set<number>();
   const crateFree = new Set(Array.from({ length: CARRY_SLOTS }, (_, k) => k));
   let row: PlazaHour | null = null;

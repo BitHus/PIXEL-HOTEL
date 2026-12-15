@@ -25,6 +25,7 @@ import { leafyTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
+import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -555,17 +556,20 @@ export function setupLake3d(h: Lake3dHooks) {
       const type = getCatchType(caught.id);
       const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
       toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`]);
-      me.c.gesture('cheer', 900);
+      // D14 (outdoors/fishShowCatch3d.ts): size stars, the near-record line, the hold-up pose and the record fanfare.
+      const moment = catchMoment(caught.id, caught.rank, caught.cm, bestCm[caught.id] ?? 0);
+      me.c.gesture('cheer', type.kind === 'fish' ? moment.holdMs : 900);
       audio3d.sfx('catch');
+      if (moment.fanfare) window.setTimeout(() => audio3d.tune(RECORD_TUNE), 260);
       haptic('catch'); // HF1
       // FISHING 10 Dec: the card's last line: the old best a record beat, or the Book tally a first catch of this pond raised.
       const old = bestCm[caught.id] ?? 0;
       const inBase = BASE_CATCH_TYPES.some((c) => c.id === caught.id);
       const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
-        : caught.recordKind === 'first' ? 'New in your Book!' : '';
+        : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? '';
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
-      if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}) });
+      if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
       h.afterChange();
     }
     endFishing();

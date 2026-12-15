@@ -17,7 +17,11 @@ export function buildDoors(room: Room): THREE.Group {
   for (const d of innDoorSpots(room)) {
     const g = new THREE.Group();
     const w = (d.w * 32) / U;
-    g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
+    // KITCHEN APART (SAVE 56): a west-wall door (side 'west') stands in the left wall, facing east into the room.
+    if (d.side === 'west') {
+      g.position.set(d.spot.x / U + WALL_FACE, 0, (d.spot.y + d.spot.h / 2) / U);
+      g.rotation.y = Math.PI / 2;
+    } else g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
     g.userData.doorId = d.id;
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
     if (shellOn() && d.id.includes('cellar')) {

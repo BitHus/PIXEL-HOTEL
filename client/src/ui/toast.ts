@@ -13,6 +13,8 @@ import { pixelIcon, type IconName } from './pixelIcons.ts';
 export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' | 'warn' | 'info' } {
   const t = text.toLowerCase();
   if (/no enemy|enemy in reach/.test(t)) return { icon: 'sword', tone: 'info' }; // S-19: a miss in a fight is not a book
+  // T15-3: a cheer is never an error ("House mark: Full House! +10 xp" matched 'full' and showed the red X).
+  if (/full house|house mark|cheers|\+\d+ xp/.test(t)) return { icon: 'star', tone: 'good' };
   if (/not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|full|blocked|not grown|opens at/.test(t)) return { icon: 'refused', tone: 'warn' };
   if (/gem/.test(t)) return { icon: 'gem', tone: 'good' };
   if (/gold|sold|coin/.test(t)) return { icon: 'coin', tone: 'good' };

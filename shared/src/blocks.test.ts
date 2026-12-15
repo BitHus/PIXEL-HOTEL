@@ -33,9 +33,9 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 64 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks + 24 MORE BLOCKS 10 DEC + 3 D7 toys), hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(67);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(67);
+  it('has 64 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks + 24 MORE BLOCKS 10 DEC + 3 D7 toys + 3 D16 shapes), hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(70);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(70);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);
@@ -183,11 +183,11 @@ describe('blocks block walking', () => {
     expect(doorReachesMiddle(shop(s), roomBlockers(shop(s), s.items))).toBe(true);
   });
   it('the tavern: the last block that would cut a reachable seat off from the door is refused (seat_blocked)', () => {
-    // The left chair of the start tavern stands on cell (4, 9); the table is on columns 5-6, row 9 and the back chair on (5, 8) (OB-2 21 Nov: one row up).
+    // The left chair of the start tavern stands on cell (4, 11); the table is on columns 5-6, row 11 and the back chair on (5, 10) (KITCHEN APART, SAVE 56).
     // Its free neighbours are the six cells around it that the table and the back chair do not hold (diagonals too); with all six shut, no guest could get within reach of the seat.
     let st = rich();
     const id = st.player.shopRoomId;
-    const ring = [[3, 8], [4, 8], [3, 9], [3, 10], [4, 10], [5, 10]] as const;
+    const ring = [[3, 10], [4, 10], [3, 11], [3, 12], [4, 12], [5, 12]] as const;
     for (const [c, r] of ring.slice(0, 5)) st = put(st, id, c, r, 'dirt');
     const [c, r] = ring[5];
     const res = placeBlock(st, id, c, r, 'dirt', 1, free);

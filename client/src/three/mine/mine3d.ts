@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS, useTarget,
+  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType,
 } from '@pixel-hotel/shared';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
@@ -289,6 +289,8 @@ export function setupMine3d(h: Mine3dHooks) {
     input({ t: 'click_dig', c: cell % run.map.cols, r: Math.floor(cell / run.map.cols), ...(tap ? { tap: true } : {}) });
   }
 
+  /** D12 M3: the deep bands already named (once each while this mine view lives). */
+  const bandsSaid = new Set<string>();
   function newFloor(r: DungeonRun, deeper = false): void {
     fog.reset();
     map.setFloor(r);
@@ -300,6 +302,12 @@ export function setupMine3d(h: Mine3dHooks) {
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
     if (deeper) hud.descend(r.floor);
+    // D12 M3: going down into a deep band names what its stone may hold (once per band).
+    const band = deepBandAt(r.floor);
+    if (band && deeper && !bandsSaid.has(band.block)) {
+      bandsSaid.add(band.block);
+      toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.`);
+    }
     mobs.clear();
     trail.reset();
     renderClock.reset();
@@ -477,6 +485,18 @@ export function setupMine3d(h: Mine3dHooks) {
             toast('A geode! Only a timed tap cracks it: tap just as the pick comes back up.');
           }
         }
+      } else if (e.t === 'deep_block') {
+        // D12 M3: a deep-band stone broke into a building block (the block itself comes as the usual drop).
+        const cols = r.map.cols;
+        fx.sparkle((e.cell % cols) + 0.5, 0.5, Math.floor(e.cell / cols) + 0.5, hex('white'), 14, 0.9);
+        toast(`${getBlockType(e.item).name}! A building block out of the deep rock.`);
+      } else if (e.t === 'vault_open') {
+        // D12 M4: the cracked wall gave way: the hidden vault behind it is open (its blocks lie inside).
+        const cols = r.map.cols;
+        for (const c of e.cells) fx.sparkle((c % cols) + 0.5, 0.4, Math.floor(c / cols) + 0.5, hex('gold'), 10, 1.1);
+        shake = Math.max(shake, 0.15);
+        haptic('break');
+        toast('The cracked wall gives way: a hidden vault!');
       } else if (e.t === 'gas_hiss') {
         finds.gas(e.cell, r.map.cols);
         shake = Math.max(shake, 0.08);

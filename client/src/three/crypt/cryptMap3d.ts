@@ -15,6 +15,7 @@ import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
+import { CryptDressing3d } from './cryptDressing3d.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
 const GHOST_H = 1.85;
@@ -268,6 +269,8 @@ export class CryptMap3d {
   private readonly poolFloor = new THREE.Color('#c07030');
   private readonly flameTint = new THREE.Color(1, 1, 1);
   private readonly glows: { m: THREE.MeshStandardMaterial; base: number }[] = [];
+  /** LF18: lit wall tops, the lantern circle, chains, sconces and cobwebs (cryptDressing3d.ts, 6 draw calls). */
+  private readonly dressing: CryptDressing3d;
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -303,6 +306,7 @@ export class CryptMap3d {
     }
     for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats, this.lipMat])) fadeToFog(m, this.dim);
     for (const m of [top, lowTop, this.lipMat]) this.glows.push({ m, base: m.emissiveIntensity });
+    this.dressing = new CryptDressing3d(this.group, this.dim);
   }
 
   /** The floor's light (a plain one, or the dark twist's): draws only, no material is rebuilt. */
@@ -407,6 +411,9 @@ export class CryptMap3d {
       }
     }
     this.chunks.push(...byChunk.values());
+    // LF18: chains, sconces and webs keep off torch and banner walls; the wall-top rim burns in the floor's fire colour.
+    const busy = new Set([...this.torches.map((t) => t.r * m.cols + t.c), ...this.wallBanners.map((b) => (b.r - 1) * m.cols + b.c)]);
+    this.dressing.setFloor(m, busy, plain ? hex('gold') : mood.fire, this.look.torchReach, this.look.dark);
     this.group.remove(this.pools);
     this.pools.dispose();
     this.pools = instanced(poolGeo, this.poolMat, this.fires.length + 1);
@@ -550,6 +557,7 @@ export class CryptMap3d {
         });
       }
       this.lips.count = ln;
+      this.dressing.layout(run.map, heights, this.lowCells, seen, solid);
       // RT1: dim rock: behind and beside you a dim step above the walls (GHOST_H); on the camera side none at all (two rows of dark low
       // tops read as a black slab again: the rubble ground shows there instead).
       let gn = 0;
@@ -658,6 +666,7 @@ export class CryptMap3d {
       l.position.set(f.x, f.y + 0.2, f.z);
       l.intensity = 2.6 * this.look.fireLight * (0.88 + Math.sin(t * 9 + i * 2) * 0.08 + Math.sin(t * 21 + i) * 0.04);
     });
+    this.dressing.update(t, avatar, near);
     this.fade.uRtCenter.value.set(avatar.x, avatar.z);
     this.dim.uRtCenter.value.set(avatar.x, avatar.z);
     this.fill.position.set(avatar.x + this.g.x * 1.1, 1.5, avatar.z + this.g.z * 1.1);

@@ -9,6 +9,7 @@ import { BUILD_CELL, NAV_STEP_MAX } from './config.ts';
 import { getBlockType, isBlockId, type BlockCell } from './blockTypes.ts';
 import { blockStack, type Room } from './room.ts';
 import { toyWalkLevel } from './toyBlocks.ts';
+import { shapeWalkLevel } from './blockShapes.ts';
 import type { Point } from './types.ts';
 
 export type StairFacing = 0 | 1 | 2 | 3;
@@ -41,6 +42,8 @@ export function topStair(room: Room, c: number, r: number): StairFacing | null {
 export function cellWalkLevel(room: Room, c: number, r: number): number {
   const toy = toyWalkLevel(room, c, r);
   if (toy !== null) return toy;
+  const shaped = shapeWalkLevel(room, c, r); // D16: a slab = n - 0.5, a fence or a pane = a wall
+  if (shaped !== null) return shaped;
   const n = blockStack(room, c, r).length;
   return topStair(room, c, r) === null ? n : n - 0.5;
 }
@@ -87,6 +90,8 @@ export function groundLevelAt(room: Room, p: Point): number {
   // D7: an open toy door is walked through at the level under it (a shut one is a wall: never stood on, drawn at its stack).
   const toy = toyWalkLevel(room, c, r);
   if (toy !== null && toy < n) return toy;
+  const shaped = shapeWalkLevel(room, c, r); // D16: a slab is stood on at n - 0.5 (a fence or a pane is never stood on: drawn at n)
+  if (shaped !== null && shaped < n) return shaped;
   const f = topStair(room, c, r);
   if (f === null) return n;
   const [fx, fy] = FACING_VEC[f]!;

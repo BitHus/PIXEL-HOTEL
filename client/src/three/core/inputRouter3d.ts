@@ -18,6 +18,7 @@ import type { BlockPlay3d } from '../game/blockPlay3d.ts';
 import type { Inventory3d } from '../game/inventory3d.ts';
 import type { ItemUse3d } from '../game/itemUse3d.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
+import { feedParkour, parkourOn } from '../outdoors/parkourGate.ts';
 import type { Places3d } from '../game/places3d.ts';
 import { setupStickWalk3d } from '../game/stickWalk3d.ts';
 import type { TapForgive3d } from '../game/tapForgive3d.ts';
@@ -244,13 +245,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
     items: () => view.items,
     stick: () => stick.vec,
     enabled: freeToMove,
-    inRoom: () => !h.mineOrCrypt() && !realm.active,
+    inRoom: () => !h.mineOrCrypt() && !realm.active && !parkourOn(), // D13: the park course holds the avatar (outdoors/parkourGate.ts)
     moved: () => {
       h.walked();
       rig.acted();
       if (view.room.kind === 'lakeside') lake.walkedAway();
     },
   });
+  feedParkour({ stick: () => stick.vec, camera: () => rig.camera }); // D13 the park course reads the stick (outdoors/parkourGate.ts)
   /** Who owns the press now: the pour, building, the lake, the blocks or the paint. */
   let owner: 'pour' | 'build' | 'lake' | 'blocks' | 'paint' | null = null;
   /** The camera a held Z / C spins (REVIEW L2). */

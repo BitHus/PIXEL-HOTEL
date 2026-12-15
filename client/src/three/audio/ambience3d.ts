@@ -5,9 +5,10 @@
 // The looping murmur bed itself stays in audio/sound.ts setAmbience (scaled by the guests).
 
 import type { SoundZone } from '../../audio/ambienceMix.ts';
+import { indoorCues, type IndoorZone } from './indoorZones3d.ts';
 
 export type AmbienceScene = 'tavern' | 'outdoor';
-export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble';
+export type AmbientCue = 'crackle' | 'chatter' | 'laugh' | 'wind' | 'bird' | 'cricket' | 'frog' | 'gull' | 'creak' | 'hum' | 'sizzle' | 'bubble' | 'pot' | 'embers' | 'drip' | 'woodcreak';
 
 /** The ambience of a place: the tavern (kind 'shop', and a kitchen room) or outdoors (farm, lakeside; the realm plays as 'farm'). */
 export function ambienceScene(place: string | null): AmbienceScene | null {
@@ -25,6 +26,8 @@ export interface AmbienceState {
   zone?: SoundZone | null;
   /** TAVERN 10 DEC: a stove is cooking (pans sizzle) / a brewing barrel is working (it bubbles). */
   kitchen?: { cooking: boolean; brewing: boolean };
+  /** D19: the indoor zone in the tavern (indoorZones3d.ts); null / undefined / 'hall' = today's tavern cues. */
+  indoor?: IndoorZone | null;
 }
 
 /** Gap between two of a cue in ms [min, max] (the random gap is drawn in between). Chatter gaps shrink with the crowd. */
@@ -41,10 +44,15 @@ export const AMBIENT_GAP_MS: Record<AmbientCue, readonly [number, number]> = {
   hum: [9000, 20000],
   sizzle: [1600, 4200],
   bubble: [2200, 6000],
+  pot: [2600, 6000],
+  embers: [900, 3000],
+  drip: [1800, 5500],
+  woodcreak: [9000, 20000],
 };
 
 /** The cues that may play now. Chatter needs a guest; a laugh needs a few (crowd >= 0.3); birds by day, crickets by night. */
 export function cuesFor(s: AmbienceState): AmbientCue[] {
+  if (s.scene === 'tavern' && s.indoor && s.indoor !== 'hall') return indoorCues(s.indoor, s.kitchen);
   if (s.scene === 'tavern') {
     const out: AmbientCue[] = ['crackle'];
     if (s.crowd > 0) out.push('chatter');

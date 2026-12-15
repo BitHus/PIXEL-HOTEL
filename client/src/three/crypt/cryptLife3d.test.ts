@@ -1,6 +1,15 @@
 // D11 D2-ART: breakables lean, rattle now and then, and burst in their own style (look only; the rules are shared cryptLife.ts).
 import { describe, expect, it } from 'vitest';
-import { leanOf, rattleAt, SMASH_BURST } from './cryptLife3d.ts';
+import { leanOf, rattleAt, SMASH_BURST, smashOnRelease } from './cryptLife3d.ts';
+
+describe('T15-1 a held press on a breakable', () => {
+  it('a tap breaks; a hold still on the same breakable breaks; a hold dragged off or onto another does not', () => {
+    expect(smashOnRelease(true, 3, null)).toBe(true);
+    expect(smashOnRelease(false, 3, 3)).toBe(true);
+    expect(smashOnRelease(false, 3, null)).toBe(false);
+    expect(smashOnRelease(false, 3, 4)).toBe(false);
+  });
+});
 
 describe('D11 breakable look', () => {
   it('every breakable leans a little, never stands square, never tips far', () => {

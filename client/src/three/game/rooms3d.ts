@@ -13,9 +13,12 @@ import type { Screen } from '../core/input.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { maybeStartRats } from '../tavern/ratsRun3d.ts';
+import { maybeAskLayout } from '../tavern/layoutOffer3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
+import { addPondJoys } from '../outdoors/pondJoys3d.ts';
+import { addParkour } from '../outdoors/parkour3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
@@ -78,6 +81,8 @@ export function setupRooms3d(h: Rooms3dHooks) {
       h.hud.showOpenSign(state.room.kind === 'shop');
       audio3d.setPlace(state.room.kind);
       if (state.room.kind === 'cellar') void maybeStartRats({ api, ui, toast });
+      // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms (tavern/layoutOffer3d.ts).
+      if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, reopen: (room) => places.open(room.id) });
       h.first.arrived(state.room);
       await h.refresh();
       await roomPanel.refresh();
@@ -129,6 +134,8 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const toTown = places.leavePark();
   const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}) });
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
+  addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
+  addParkour(lake, { api, me, toast, scene: h.scene, ui: h.ui }); // D13 the practice course by the park (outdoors/parkour3d.ts)
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
   return { places, paint, roomPanel, lake };

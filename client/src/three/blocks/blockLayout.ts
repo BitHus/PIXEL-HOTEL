@@ -1,6 +1,6 @@
 // 3D blocks: where every block of Room.blocks stands (cell, level in the stack, crack stage) and the change keys that let the
 // instanced layer rewrite only the block ids whose instances changed. Pure (no three.js): tested in Node.
-import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, groundLevelAt, stairFacing, type Point, type Room } from '@pixel-hotel/shared';
+import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, groundLevelAt, shapeAxis, stairFacing, type Point, type Room } from '@pixel-hotel/shared';
 
 /** Width of a block (a hair under the cell, so neighbours read as separate blocks). */
 export const BLOCK_W = 0.96;
@@ -21,6 +21,8 @@ export interface BlockInstance {
   /** STYLE 7: a stairs block (its own stepped mesh) and the side it rises toward (0 north, 1 east, 2 south, 3 west). */
   stairs?: boolean;
   facing?: number;
+  /** D16: a fence, slab or window pane (its own mesh, blocks/shapeGeo.ts); a fence or pane is turned by facing (0 east-west, 1 north-south). */
+  shape?: 'fence' | 'slab' | 'pane';
   /** D7 TOY BLOCKS: the tap toy it is (its own proportions in blocks3d: a low fire, a smaller ball, a door slab when open). */
   toy?: 'door' | 'ball' | 'campfire';
   /** D7: a toy door that stands open. */
@@ -33,19 +35,22 @@ export function blockInstances(room: Room, now: number): BlockInstance[] {
     const type = getBlockType(block.id);
     const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
     if (type.use === 'door' || type.use === 'ball' || type.use === 'campfire') return block.open === true ? { ...b, toy: type.use, open: true } : { ...b, toy: type.use };
+    if (type.shape === 'fence' || type.shape === 'pane') return { ...b, shape: type.shape, facing: shapeAxis(block.facing) };
+    if (type.shape === 'slab') return { ...b, shape: 'slab' };
     return type.shape === 'stairs' ? { ...b, stairs: true, facing: stairFacing(block.facing) } : b;
   });
 }
 
 /**
- * D7: the box of a tap toy inside its cell (fractions of a block): sx / sy / sz = size, ox / oz = offset of its middle. A shut door and
- * the others stand in the middle; an OPEN door is a thin slab swung against the cell's west side (the player walks past it).
+ * D7: the box of a tap toy inside its cell (fractions of a block): sx / sy / sz = size, ox / oz = offset of its middle. DB-3 (15 Dec):
+ * the sizes keep the proportions of the toy's real model (blocks/toyModels3d.ts): an arched door a little taller than a block and thin,
+ * a round ball, a fire ring with its flame. The door's sizes are in ITS OWN frame (front to +z): shut it stands in the middle; OPEN it
+ * is turned a quarter (blocks3d doorSwing) and stands against the cell's west side (the player walks past it).
  */
 export function toyBox(b: Pick<BlockInstance, 'toy' | 'open'>): { sx: number; sy: number; sz: number; ox: number; oz: number } {
   if (b.toy === 'ball') return { sx: 0.62, sy: 0.62, sz: 0.62, ox: 0, oz: 0 };
-  if (b.toy === 'campfire') return { sx: 0.84, sy: 0.42, sz: 0.84, ox: 0, oz: 0 };
-  if (b.toy === 'door' && b.open) return { sx: 0.14, sy: 1, sz: 0.92, ox: -0.41, oz: 0 };
-  if (b.toy === 'door') return { sx: 0.92, sy: 1, sz: 0.92, ox: 0, oz: 0 };
+  if (b.toy === 'campfire') return { sx: 0.8, sy: 0.76, sz: 0.8, ox: 0, oz: 0 };
+  if (b.toy === 'door') return { sx: 0.86, sy: 1.2, sz: 0.32, ox: b.open ? -0.34 : 0, oz: 0 };
   return { sx: 1, sy: 1, sz: 1, ox: 0, oz: 0 };
 }
 

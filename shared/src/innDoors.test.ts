@@ -11,7 +11,7 @@ import { buildNavGrid, cellAt, isCellFree, reachableCells } from './nav.ts';
 import { configForChoice, createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { guestZones, npcGrid } from './npcNav.ts';
 import { kitchenZone } from './kitchen.ts';
-import { cellOnFloor, createRoom, doorZoneRect, rectsOverlap, shapesFor, type Room, type RoomKind } from './room.ts';
+import { cellOnFloor, createRoom, doorZoneRect, rectsOverlap, roomAtLevel, shapesFor, type Room, type RoomKind } from './room.ts';
 import { plantProblem } from './farm.ts';
 import { upgradeRoom } from './economy.ts';
 import { BUILD_CELL, WALL_BAND, type RoomLevel } from './config.ts';
@@ -55,6 +55,16 @@ describe('Inn door data', () => {
     for (const room of all) {
       for (const d of innDoorSpots(room)) {
         expect(d.w).toBe(2);
+        if (d.side === 'west') {
+          // KITCHEN APART (SAVE 56): a west-wall door: 1 x 2 cells of floor with no floor left of them, off the door zone.
+          expect(d.spot).toEqual({ x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: BUILD_CELL, h: 2 * BUILD_CELL });
+          for (let r = d.row; r < d.row + d.w; r++) {
+            expect(cellOnFloor(room, d.col, r), `${room.kind} ${room.shape} L${room.level} ${d.id}`).toBe(true);
+            expect(cellOnFloor(room, d.col - 1, r)).toBe(false);
+          }
+          expect(rectsOverlap(d.spot, doorZoneRect(room))).toBe(false);
+          continue;
+        }
         expect(d.spot).toEqual({ x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: 2 * BUILD_CELL, h: BUILD_CELL });
         expect(d.doorway.h).toBe(WALL_BAND);
         for (let c = d.col; c < d.col + d.w; c++) {
@@ -86,10 +96,13 @@ describe('Inn door data', () => {
           const spot = d.spot;
           expect(zones.some((z) => rectsOverlap(spot, z)), `${sh.id} L${l}`).toBe(false);
           // KITCHEN-ABOVE (19 Nov): the cellar stairs are in the kitchen's back wall (staff only anyway); the suite and garden doors stay out of the kitchen.
-          expect(kitchen !== null && rectsOverlap(spot, kitchen), `${sh.id} L${l} kitchen`).toBe(d.id === 'tavern_to_cellar');
-          const r = spot.y / BUILD_CELL;
-          for (let c = spot.x / BUILD_CELL; c < (spot.x + spot.w) / BUILD_CELL; c++) {
-            expect(isCellFree(grid, c, r) && reach[r * grid.cols + c] === true, `${sh.id} L${l} reachable`).toBe(true);
+          // KITCHEN APART (SAVE 56): the cellar door is in the brewhouse and the garden door in the kitchen room (both staff only); the suite door in the hall.
+          const apart = grown.backRooms === 'apart';
+          expect(kitchen !== null && rectsOverlap(spot, kitchen), `${sh.id} L${l} kitchen`).toBe(d.id === 'tavern_to_cellar' || (apart && d.id === 'tavern_to_garden'));
+          for (let r = spot.y / BUILD_CELL; r < (spot.y + spot.h) / BUILD_CELL; r++) {
+            for (let c = spot.x / BUILD_CELL; c < (spot.x + spot.w) / BUILD_CELL; c++) {
+              expect(isCellFree(grid, c, r) && reach[r * grid.cols + c] === true, `${sh.id} L${l} reachable`).toBe(true);
+            }
           }
         }
       }
@@ -167,10 +180,7 @@ describe('guests', () => {
     for (const sp of innDoorSpotRects(shop)) expect(zones).toContainEqual(sp);
     const grid = npcGrid(buildNavGrid(shop, roomBlockers(shop, s.items)), zones);
     for (const sp of innDoorSpotRects(shop)) {
-      const c0 = sp.x / BUILD_CELL;
-      const r0 = sp.y / BUILD_CELL;
-      expect(isCellFree(grid, c0, r0)).toBe(false);
-      expect(isCellFree(grid, c0 + 1, r0)).toBe(false);
+      for (let r = sp.y / BUILD_CELL; r < (sp.y + sp.h) / BUILD_CELL; r++) for (let c = sp.x / BUILD_CELL; c < (sp.x + sp.w) / BUILD_CELL; c++) expect(isCellFree(grid, c, r)).toBe(false);
     }
   });
 });
@@ -181,14 +191,19 @@ describe('innTravel', () => {
   const shop = roomOfKind(s, 'shop');
   const farm = roomOfKind(s, 'farm');
 
-  it('walks suite - tavern - garden and back, arriving on the matching door spot facing down', () => {
+  it('walks suite - tavern - garden and back, arriving on the matching door spot facing into the room', () => {
     const t = innTravel(s, hotel.id, 'suite_to_tavern')!;
     expect(t.roomId).toBe(shop.id);
     const arrive = innDoorSpots(shop).find((d) => d.id === 'tavern_to_suite')!;
     expect(t.cell).toEqual({ c: arrive.col, r: arrive.row });
     expect(t.point).toEqual({ x: arrive.spot.x + 16, y: arrive.spot.y + 16 });
-    expect(t.stepTo).toEqual({ x: t.point.x, y: t.point.y + BUILD_CELL });
-    expect(t.facing).toBe('down');
+    // KITCHEN APART (SAVE 56): the tavern's suite door is in the hall's west wall: you step in to the right.
+    expect(arrive.side).toBe('west');
+    expect(t.stepTo).toEqual({ x: t.point.x + BUILD_CELL, y: t.point.y });
+    expect(t.facing).toBe('right');
+    const back = innTravel(s, shop.id, 'tavern_to_suite')!;
+    expect(back.stepTo).toEqual({ x: back.point.x, y: back.point.y + BUILD_CELL });
+    expect(back.facing).toBe('down');
     expect(innTravel(s, shop.id, 'tavern_to_garden')?.roomId).toBe(farm.id);
     expect(innTravel(s, farm.id, 'garden_to_tavern')?.roomId).toBe(shop.id);
     expect(innTravel(s, shop.id, 'tavern_to_suite')?.roomId).toBe(hotel.id);
@@ -274,7 +289,9 @@ describe('the door hint names this room only (RUN 6 bug 2)', () => {
 });
 
 describe('door sprite clearance', () => {
-  const tavern = createRoom(1, 'shop', 1, 1, 'square_shop');
+  // The open-annex tavern (before SAVE 56: every door in a back wall); the west-wall doors of the apart tavern: tavernLayout.test.ts.
+  const { backRooms: _apart, ...open } = createRoom(1, 'shop', 1, 1, 'square_shop');
+  const tavern = roomAtLevel(open as Room, 1);
   const cellar = innDoorSpots(tavern).find((d) => d.id === 'tavern_to_cellar')!;
   const suite = innDoorSpots(tavern).find((d) => d.id === 'tavern_to_suite')!;
   it('knows which doors have a sprite', () => {
@@ -310,6 +327,18 @@ describe('doorTapAt (owner bug 19 Nov: tapping the door picture did nothing)', (
   for (const room of s.rooms.filter((r) => innDoorSpots(r).length > 0)) {
     it(`${room.kind}: the spot, the doorway, the wall and floor one cell beside it and one cell in front are the door; the floor beside or further down is not`, () => {
       for (const d of innDoorSpots(room)) {
+        if (d.side === 'west') {
+          // KITCHEN APART: the same area turned a quarter (the wall on the left, the front to the right).
+          const midY = d.spot.y + d.spot.h / 2;
+          expect(doorTapAt(room, { x: d.spot.x + 8, y: midY })?.id).toBe(d.id); // on the spot
+          expect(doorTapAt(room, { x: d.doorway.x + 4, y: midY })?.id).toBe(d.id); // the doorway in the wall
+          expect(doorTapAt(room, { x: d.spot.x + d.spot.w + 8, y: midY })?.id).toBe(d.id); // one cell in front
+          expect(doorTapAt(room, { x: d.spot.x + d.spot.w + 40, y: midY })).toBeNull(); // two cells in front
+          expect(doorTapAt(room, { x: d.spot.x + 8, y: d.spot.y - 24 })?.id).toBe(d.id); // one cell beside
+          expect(doorTapAt(room, { x: d.spot.x + 8, y: d.spot.y - 40 })).toBeNull(); // two cells beside
+          expect(doorWalkPoint(room, { x: d.doorway.x + 4, y: d.spot.y + d.spot.h - 2 })).toEqual({ x: d.spot.x + 16, y: d.spot.y + d.spot.h - 16 });
+          continue;
+        }
         const mid = d.spot.x + d.spot.w / 2;
         expect(doorTapAt(room, { x: mid, y: d.spot.y + 8 })?.id).toBe(d.id); // on the spot
         expect(doorTapAt(room, { x: mid, y: d.doorway.y + 4 })?.id).toBe(d.id); // top of the arch

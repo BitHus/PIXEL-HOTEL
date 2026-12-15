@@ -133,7 +133,7 @@ describe('RF-1 craft, place, not lost, no pay', () => {
           // Not on the floor: below the band is refused.
           expect(canPlace(room, items, t, room.w / 2, room.h - 40, 'down')).toBe(false);
         } else if (t.placeFree) {
-          expect(canPlace(room, items, t, room.w / 2 + 64, room.h / 2, 'down'), `${id} floor in ${room.kind}`).toBe(true);
+          expect(canPlace(room, items, t, room.w / 2 + 64, room.h * 0.7, 'down'), `${id} floor in ${room.kind}`).toBe(true); // KITCHEN APART: the tavern's middle row is its bar now
         } else {
           expect(nearestValidPlacement(room, items, t, 'down', { x: room.w / 2, y: room.h / 2 }), `${id} in ${room.kind}`).not.toBeNull();
         }

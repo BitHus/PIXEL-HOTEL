@@ -22,7 +22,9 @@ import { seatKey, tavernSeats } from './tavern.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { popBreakDrops } from './roomDrops.ts';
-import { rotateFacing, stairFacing, topStair } from './stairs.ts';
+import { topStair } from './stairs.ts';
+import { topHasNoFlatTop } from './blockShapes.ts';
+import { shapeFacing, topTurnable, turnFacing } from './shapeTurn.ts';
 import { isTapToy } from './toyBlocks.ts';
 import { hitsWith, type ToolTiers } from './toolClass.ts';
 import { blockInCell, blockKey, blockStack, cellOf, cellOnFloor, cellRectOf, doorZoneRect, plantInCell, rectsOverlap, type Room, type RoomKind } from './room.ts';
@@ -142,6 +144,7 @@ export function cellProblem(
   if (plantInCell(room, c, r)) return 'taken';
   if (topStair(room, c, r) !== null) return 'stairs';
   if (isTapToy(blockInCell(room, c, r)?.id)) return 'no_top'; // D7: a door, ball or campfire has no flat top
+  if (topHasNoFlatTop(room, c, r)) return 'no_top'; // D16: nor has a fence, slab or pane
   const height = blockStack(room, c, r).length;
   if (allowBlock ? height > 1 : height >= BLOCK_STACK_MAX) return allowBlock ? 'stacked' : 'stack_full';
   if (floorFurniture(room, items, types).some((i) => rectsOverlap(cell, footprintRect(i, types(i.typeId))))) return 'furniture';
@@ -215,7 +218,8 @@ export function placeBlock(
   if (problem) return { ok: false, problem };
   const paid = applyChange(state, { reason: 'block_place', materials: { [type.id]: -1 }, note: `${type.id}@${blockKey(c, r)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
-  const cell: BlockCell = type.shape === 'stairs' ? { id: type.id, hits: 0, hitAt: at, facing: stairFacing(facing) } : { id: type.id, hits: 0, hitAt: at };
+  const face = shapeFacing(type.id, facing); // STYLE 7 / D16: stairs, fences and panes keep a facing
+  const cell: BlockCell = face !== undefined ? { id: type.id, hits: 0, hitAt: at, facing: face } : { id: type.id, hits: 0, hitAt: at };
   return { ok: true, state: withRoom(paid, { ...room, blocks: { ...room.blocks, [blockKey(c, r)]: stackPush(blockStack(room, c, r), cell) } }) };
 }
 
@@ -228,9 +232,9 @@ export function rotateStair(state: GameState, roomId: number, c: number, r: numb
   if (!room || room.ownerId !== state.player.id) return { ok: false, problem: 'not_owner' };
   const stack = blockStack(room, c, r);
   const top = stack.at(-1);
-  if (!top || topStair(room, c, r) === null) return { ok: false, problem: 'no_block' };
+  if (!top || topTurnable(room, c, r) === null) return { ok: false, problem: 'no_block' };
   if (ctx.from && !inReach(ctx.from, c, r, ctx.reach)) return { ok: false, problem: 'reach' };
-  const turned: BlockCell = { ...top, facing: rotateFacing(top.facing) };
+  const turned: BlockCell = { ...top, facing: turnFacing(top.id, top.facing) }; // D16: a fence or pane flips its axis
   return { ok: true, state: withRoom(state, { ...room, blocks: { ...room.blocks, [blockKey(c, r)]: [...stack.slice(0, -1), turned] } }) };
 }
 

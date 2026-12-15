@@ -221,6 +221,8 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'leaded_window' | 'flower_bed' | 'toadstool' | 'gift_box' | 'banner_block' | 'star_lantern' | 'firefly_hedge' | 'glowshroom' | 'aurora_glass'
   // D7 TOY BLOCKS (14 Dec, toyActions.ts): a door, a ball and a campfire.
   | 'toy_door' | 'kick_ball' | 'campfire_block'
+  // D16 BLOCK SHAPES (blockShapes.ts): a fence, a slab and a window pane.
+  | 'plank_fence' | 'stone_slab' | 'window_pane'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

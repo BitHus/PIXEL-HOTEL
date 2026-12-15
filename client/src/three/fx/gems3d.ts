@@ -7,6 +7,7 @@
 // on flyCurve and pops. Draws only: positions come from the rules (dungeon run pickups / drops).
 import * as THREE from 'three';
 import { GEM_DENOMS, PALETTE, PALETTE_NAMES, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
+import { audio3d } from '../audio/audio3d.ts';
 import { gemShapeGeometry } from './gemShapes.ts';
 import { FLY_IN_S, flyCurve, followK, GEM_BASE_RADIUS, GEM_LOOKS, gemBob, gemLookOf, sparkleOf } from './gemLook.ts';
 
@@ -271,6 +272,7 @@ export class GemField {
       const y = v.y + (ay + 0.7 - v.y) * c.p + c.lift;
       if (v.fly >= 1) {
         L.pop(avatar.x, ay + 0.8, avatar.z, hexOf(gemLookOf(v.value).ramp[2]));
+        audio3d.gemPickup(v.value); // D19 GS3: a tiny tick per piece as it reaches the hand
         this.onArrive?.(v.value, this.arriveAt.set(avatar.x, ay + 0.8, avatar.z));
         this.views.delete(id);
         continue;

@@ -5,12 +5,13 @@ import type { GameState } from './gameState.ts';
 import { DEFAULT_NEW_PLAYER, createNewPlayer } from './newPlayer.ts';
 import { readSave } from './save.ts';
 import { widenStoves } from './stoveWide.ts';
-import { withItem } from './tavernTest.ts';
+import { openAnnexStart, withItem } from './tavernTest.ts';
 
 const stoveType = getFurnitureType('stove');
 
 function save40(mutate: (s: GameState) => GameState = (s) => s, shape = 'square_shop'): GameState {
-  const s = createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: shape }, 0);
+  // The tavern as it was before SAVE 56 (the open annex; the apart tavern has its stove in the kitchen room).
+  const s = shape === 'square_shop' ? openAnnexStart() : createNewPlayer({ ...DEFAULT_NEW_PLAYER, shopShape: shape }, 0);
   // An old stove stood on ONE cell: x = the cell's centre (144 = cell 4).
   const old = { ...s, items: s.items.map((i) => (i.typeId === 'stove' ? { ...i, x: 144, y: 384 } : i)) };
   const r = readSave(JSON.stringify({ version: 40, savedAt: 1, state: mutate(old) }));

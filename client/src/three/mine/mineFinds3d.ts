@@ -1,7 +1,7 @@
 // D4 M2 FINDS IN THE ROCK, 3D side (look only; the rules are shared/src/dungeon/rockFinds.ts): a small marker on each seen node that hides
 // something, so the player can tell it before the first swing: a GEODE grows violet shards out of its top (they glow brighter with every
 // timed tap), a GAS rock shows a few faint green flecks, a FOSSIL a cream bone curl, a BURIED CRATE a plank corner with dark bands. A
-// broken gas pocket puffs a green cloud that swells over the hiss (GAS_TELL_MS) and fades. Shared geometries and materials, nothing per hit.
+// D12 M4 cracked vault wall shows dark cracks and a warm glint. A broken gas pocket puffs a green cloud that swells over the hiss (GAS_TELL_MS) and fades. Shared geometries and materials, nothing per hit.
 import * as THREE from 'three';
 import { GAS_RADIUS_PX, GAS_TELL_MS, DUNGEON_BLOCK, type DungeonRun, type RockFind } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
@@ -12,12 +12,15 @@ const curl = new THREE.TorusGeometry(0.13, 0.035, 5, 10, Math.PI * 1.5);
 const plank = new THREE.BoxGeometry(0.42, 0.22, 0.32);
 const band = new THREE.BoxGeometry(0.44, 0.04, 0.34);
 const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
+const crack = new THREE.BoxGeometry(0.14, 0.03, 0.03);
 
 const geodeMat = new THREE.MeshStandardMaterial({ color: hex('orchid'), emissive: hex('plum'), emissiveIntensity: 0.6, roughness: 0.3 });
 const gasMat = new THREE.MeshBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.8 });
 const fossilMat = new THREE.MeshStandardMaterial({ color: hex('cream'), roughness: 0.9 });
 const crateMat = new THREE.MeshStandardMaterial({ color: hex('oak'), roughness: 0.85 });
 const bandMat = new THREE.MeshStandardMaterial({ color: hex('outline'), roughness: 0.7 });
+const crackMat = new THREE.MeshBasicMaterial({ color: hex('outline') });
+const vaultGlowMat = new THREE.MeshBasicMaterial({ color: hex('butter'), transparent: true, opacity: 0.8 });
 
 interface Cloud {
   mesh: THREE.Mesh;
@@ -51,6 +54,17 @@ function marker(find: RockFind, cell: number): THREE.Group {
     m.position.set(0, 0.01, 0);
     m.rotation.x = -Math.PI / 2;
     g.add(m);
+  } else if (find.kind === 'vault') {
+    // D12 M4: a cracked wall: dark zigzag cracks over the rock's top, a warm glint leaking through (something lies behind it).
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(crack, crackMat);
+      m.position.set(-0.15 + i * 0.1, 0.01, (i % 2 ? 0.05 : -0.05));
+      m.rotation.y = i % 2 ? 0.7 : -0.7;
+      g.add(m);
+    }
+    const glint = new THREE.Mesh(fleck, vaultGlowMat);
+    glint.position.set(0.02, 0.03, 0);
+    g.add(glint);
   } else {
     const box = new THREE.Mesh(plank, crateMat);
     box.position.set(0.05, -0.04, 0.05);
@@ -120,6 +134,7 @@ export class MineFinds3d {
     this.glow = Math.max(0, this.glow - dt * 2);
     geodeMat.emissiveIntensity = 0.5 + (reduced ? 0 : Math.sin(t * 3) * 0.15) + this.glow * 1.5;
     gasMat.opacity = 0.55 + (reduced ? 0 : Math.sin(t * 2.3) * 0.25);
+    vaultGlowMat.opacity = 0.6 + (reduced ? 0 : Math.sin(t * 1.7) * 0.3);
     const tell = GAS_TELL_MS / 1000;
     const radius = GAS_RADIUS_PX / DUNGEON_BLOCK;
     for (let i = this.clouds.length - 1; i >= 0; i--) {

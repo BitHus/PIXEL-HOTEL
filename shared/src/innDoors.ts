@@ -8,9 +8,9 @@
 // bar's staff spot or the start items (tests). The spot itself is walkable: walking onto it is how you change rooms.
 
 import innDoorData from '../data/innDoors.json';
-import { BUILD_CELL, DOOR_TAP_FRONT_CELLS, DOOR_TAP_SIDE_CELLS, WALL_BAND } from './config.ts';
+import { BUILD_CELL, DOOR_TAP_FRONT_CELLS, DOOR_TAP_SIDE_CELLS, SIDE_BORDER, WALL_BAND } from './config.ts';
 import type { GameState } from './gameState.ts';
-import type { Room } from './room.ts';
+import { roomApart, type Room } from './room.ts';
 import type { Facing, Point, Rect } from './types.ts';
 
 export type InnDoorId =
@@ -27,7 +27,15 @@ export interface InnDoorData {
   col: number;
   row: number;
   w: number;
+  /**
+   * KITCHEN APART (SAVE 56): 'west' = a doorway in the WEST wall (the spot is the 1 x w column of floor cells right of it, top cell col,row); absent =
+   * the back wall (the spot is the w x 1 row of cells below it).
+   */
+  side?: 'west';
 }
+
+/** The room fields the doors depend on. */
+export type DoorRoom = Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean; backRooms?: 'apart' };
 
 /** A door of a room in world px. */
 export interface InnDoorSpot extends InnDoorData {
@@ -54,20 +62,32 @@ export type InnTravelProblem = 'no_door' | 'in_run' | 'no_room';
  * annex-above geometry (the cellar door sits in the kitchen annex's back wall, row 0); `shopLegacy` holds the old doors for a tavern without annexAbove
  * (a save older than 42, only while it migrates).
  */
-export function innDoorSpots(room: Pick<Room, 'kind' | 'shape' | 'level'> & { annexAbove?: boolean }): InnDoorSpot[] {
-  const kind = room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
+export function innDoorSpots(room: DoorRoom): InnDoorSpot[] {
+  // KITCHEN APART (SAVE 56): an apart tavern has its own doors (the suite door in the hall's west wall, the cellar door in the brewhouse's).
+  const kind = room.kind === 'shop' && roomApart(room) ? 'shopApart' : room.kind === 'shop' && room.annexAbove !== true ? 'shopLegacy' : room.kind;
   const shape = FILE.rooms[kind]?.[room.shape];
   const list = shape?.[room.level - 1] ?? [];
-  return list.map((d) => ({
-    ...d,
-    spot: { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: d.w * BUILD_CELL, h: BUILD_CELL },
-    doorway: { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL - WALL_BAND, w: d.w * BUILD_CELL, h: WALL_BAND },
-  }));
+  return list.map((d) =>
+    d.side === 'west'
+      ? {
+          ...d,
+          spot: { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: BUILD_CELL, h: d.w * BUILD_CELL },
+          doorway: { x: d.col * BUILD_CELL - SIDE_BORDER, y: d.row * BUILD_CELL, w: SIDE_BORDER, h: d.w * BUILD_CELL },
+        }
+      : {
+          ...d,
+          spot: { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL, w: d.w * BUILD_CELL, h: BUILD_CELL },
+          doorway: { x: d.col * BUILD_CELL, y: d.row * BUILD_CELL - WALL_BAND, w: d.w * BUILD_CELL, h: WALL_BAND },
+        },
+  );
 }
 
-/** The spot rectangles of a room: where nothing may be placed. */
-export function innDoorSpotRects(room: Pick<Room, 'kind' | 'shape' | 'level'>): Rect[] {
-  return innDoorSpots(room).map((d) => d.spot);
+/**
+ * The spot rectangles of a room: where nothing may be placed. KITCHEN APART: the gates between the hall and the back rooms of an apart tavern stay free
+ * the same way (no furniture, block or plant; guests never: they lie in the kitchen zone).
+ */
+export function innDoorSpotRects(room: DoorRoom): Rect[] {
+  return [...innDoorSpots(room).map((d) => d.spot), ...(roomApart(room)?.gates ?? [])];
 }
 
 /** Doors that are drawn with a sprite (arch frame and lantern wider than the doorway): all six inn doors (19 Nov redo: stone arch frame and sign wider than the doorway). Same rule as the client's doorSpriteId. */
@@ -82,17 +102,19 @@ export const DOOR_SPRITE_CLEARANCE_PX = 16;
  * The doorways in the wall band: where no wall item may hang. With `clearance` (new placements only) a door that has a sprite
  * gets DOOR_SPRITE_CLEARANCE_PX more on each side; items already placed there stay valid (innDoorClear uses the plain rects).
  */
-export function innDoorwayRects(room: Pick<Room, 'kind' | 'shape' | 'level'>, clearance = false): Rect[] {
+export function innDoorwayRects(room: DoorRoom, clearance = false): Rect[] {
   return innDoorSpots(room).map((d) =>
     clearance && innDoorHasSprite(d.id)
-      ? { ...d.doorway, x: d.doorway.x - DOOR_SPRITE_CLEARANCE_PX, w: d.doorway.w + 2 * DOOR_SPRITE_CLEARANCE_PX }
+      ? d.side === 'west'
+        ? { ...d.doorway, y: d.doorway.y - DOOR_SPRITE_CLEARANCE_PX, h: d.doorway.h + 2 * DOOR_SPRITE_CLEARANCE_PX }
+        : { ...d.doorway, x: d.doorway.x - DOOR_SPRITE_CLEARANCE_PX, w: d.doorway.w + 2 * DOOR_SPRITE_CLEARANCE_PX }
       : d.doorway,
   );
 }
 
 /** The door whose spot contains this cell, or null. */
-export function doorAt(room: Pick<Room, 'kind' | 'shape' | 'level'>, cell: { c: number; r: number }): InnDoorSpot | null {
-  return innDoorSpots(room).find((d) => cell.r === d.row && cell.c >= d.col && cell.c < d.col + d.w) ?? null;
+export function doorAt(room: DoorRoom, cell: { c: number; r: number }): InnDoorSpot | null {
+  return innDoorSpots(room).find((d) => (d.side === 'west' ? cell.c === d.col && cell.r >= d.row && cell.r < d.row + d.w : cell.r === d.row && cell.c >= d.col && cell.c < d.col + d.w)) ?? null;
 }
 
 /**
@@ -100,11 +122,25 @@ export function doorAt(room: Pick<Room, 'kind' | 'shape' | 'level'>, cell: { c: 
  * the 2 x 1 spot, so nothing happened). The door's area: its arch (doorway, widened by DOOR_TAP_SIDE_CELLS cells on each side: owner 'when you almost walk against the wall there, you take the door'), its spot, and DOOR_TAP_FRONT_CELLS rows in front
  * of the spot; `margin` (world px, the client's tap tolerance / zoom) grows it on every side. Null = no door there.
  */
-export function doorTapAt(room: Pick<Room, 'kind' | 'shape' | 'level'>, p: Point, margin = 0): InnDoorSpot | null {
+export function doorTapAt(room: DoorRoom, p: Point, margin = 0): InnDoorSpot | null {
   let best: InnDoorSpot | null = null;
   let bestD = Infinity;
   for (const d of innDoorSpots(room)) {
     const side = Math.max(innDoorHasSprite(d.id) ? DOOR_SPRITE_CLEARANCE_PX : 0, DOOR_TAP_SIDE_CELLS * BUILD_CELL);
+    if (d.side === 'west') {
+      // KITCHEN APART: a west-wall door: the same area turned a quarter (the wall to the left, the front rows to the right).
+      const wx0 = d.doorway.x - margin;
+      const wx1 = d.spot.x + d.spot.w + DOOR_TAP_FRONT_CELLS * BUILD_CELL + margin;
+      const wy0 = d.doorway.y - side - margin;
+      const wy1 = d.doorway.y + d.doorway.h + side + margin;
+      if (p.x < wx0 || p.x >= wx1 || p.y < wy0 || p.y >= wy1) continue;
+      const wd = Math.abs(p.y - (d.spot.y + d.spot.h / 2));
+      if (wd < bestD) {
+        best = d;
+        bestD = wd;
+      }
+      continue;
+    }
     const x0 = d.doorway.x - side - margin;
     const x1 = d.doorway.x + d.doorway.w + side + margin;
     const y0 = d.doorway.y - margin;
@@ -120,9 +156,13 @@ export function doorTapAt(room: Pick<Room, 'kind' | 'shape' | 'level'>, p: Point
 }
 
 /** Where a tap on a door walks to: the centre of the spot cell under the tap (clamped to the spot); any point that is not on a door is returned as it is. */
-export function doorWalkPoint(room: Pick<Room, 'kind' | 'shape' | 'level'>, p: Point, margin = 0): Point {
+export function doorWalkPoint(room: DoorRoom, p: Point, margin = 0): Point {
   const d = doorTapAt(room, p, margin);
   if (!d) return p;
+  if (d.side === 'west') {
+    const r = Math.min(d.row + d.w - 1, Math.max(d.row, Math.floor(p.y / BUILD_CELL)));
+    return { x: d.spot.x + BUILD_CELL / 2, y: r * BUILD_CELL + BUILD_CELL / 2 };
+  }
   const c = Math.min(d.col + d.w - 1, Math.max(d.col, Math.floor(p.x / BUILD_CELL)));
   return { x: c * BUILD_CELL + BUILD_CELL / 2, y: d.spot.y + BUILD_CELL / 2 };
 }
@@ -154,12 +194,14 @@ export function innTravel(state: Pick<GameState, 'run' | 'rooms' | 'player'>, fr
   const arrive = innDoorSpots(to).find((d) => d.id === link.arrive);
   if (!arrive) return null;
   const point = { x: arrive.spot.x + BUILD_CELL / 2, y: arrive.spot.y + BUILD_CELL / 2 };
+  // KITCHEN APART: through a west-wall door the avatar steps right, into the room.
+  const west = arrive.side === 'west';
   return {
     roomId: to.id,
     cell: { c: arrive.col, r: arrive.row },
     point,
-    stepTo: { x: point.x, y: point.y + BUILD_CELL },
-    facing: 'down',
+    stepTo: west ? { x: point.x + BUILD_CELL, y: point.y } : { x: point.x, y: point.y + BUILD_CELL },
+    facing: west ? 'right' : 'down',
   };
 }
 

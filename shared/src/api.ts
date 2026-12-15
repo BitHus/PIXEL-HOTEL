@@ -617,6 +617,14 @@ export interface GameAPI extends RealmGameAPI {
   /** The Menu panel's rows: every drink and dish the player owns or has set (on or off, price, stock, last prices). */
   getMenu(): Promise<MenuRowView[]>;
   /** Puts a drink or dish on or off the menu (owner 13 Dec: prices are fixed at the default, nothing sets them). The new rows, or null = refused. */
+  /** KITCHEN APART (SAVE 56): true while the tavern waits for the 'Rearrange for me / Keep mine' choice (an old open-annex tavern). */
+  tavernLayoutOffer(): Promise<boolean>;
+  /**
+   * KITCHEN APART: builds the new tavern (brewhouse, kitchen and hall apart) for an old tavern. 'keep' = pieces stay where they still fit, the bar
+   * moves to the new bar row, what no longer fits goes to the bag; 'rearrange' = set up like a new tavern (extras near where they stood, else the bag).
+   * The new tavern room (open it again: the avatar comes in at the door), or null = no offer.
+   */
+  chooseTavernLayout(mode: 'rearrange' | 'keep'): Promise<Room | null>;
   /** OA-14: flips the OPEN / CLOSED sign of the tavern (closed = no new guests, the ones inside finish). Returns the new state (true = open). */
   setTavernOpen(open: boolean): Promise<boolean>;
   /**

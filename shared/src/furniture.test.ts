@@ -23,6 +23,7 @@ import {
   type FurnitureLookup,
 } from './furniture.ts';
 import { createRoom, rectInsideFloor } from './room.ts';
+import { openAnnexRoom } from './tavernTest.ts';
 import { moveGhost, planGhost, startNewPlacing } from './placing.ts';
 import { buildNavGrid, findPath, isCellFree } from './nav.ts';
 import type { Facing, FurnitureItem, FurnitureType } from './types.ts';
@@ -345,7 +346,7 @@ describe('standPointFor', () => {
 
 describe('the counter (served from behind)', () => {
   it('cannot stand against the back wall: the shopkeeper must fit behind it', () => {
-    const shop = createRoom(2, 'shop', 1, 1);
+    const shop = openAnnexRoom(2); // the open kitchen annex (an old tavern); the apart tavern: tavernLayout.test.ts
     // Right of the kitchen annex the main floor's first row (6) is against the back wall (KITCHEN-ABOVE). The bar piece follows the same rule.
     expect(can([], 'counter', 12, 6, 'down', shop)).toBe(false);
     expect(can([], 'counter', 12, 8, 'down', shop)).toBe(true);

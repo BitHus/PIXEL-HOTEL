@@ -11,6 +11,7 @@ import { disposeOwn } from '../core/disposeTree.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { FLY_IN_S, flyCurve, followK, HOP_S, hopLift, magnetLift } from '../fx/gemLook.ts';
 import { GemLayer } from '../fx/gems3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
 
 /** The glow ring colour by rank (common has none); legendary cycles the rainbow in update(). */
@@ -168,6 +169,7 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
           fx.pop(me.x, 0.9, me.z, v.color);
+          audio3d.pickup(v.rank); // D19 GS3: a clink per piece by rank, rising in a quick row
           disposeOwn(v.root);
           views.delete(id);
         }

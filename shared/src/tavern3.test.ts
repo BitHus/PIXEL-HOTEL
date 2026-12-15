@@ -5,6 +5,7 @@ import { canCraft, craft, getRecipe } from './crafting.ts';
 import { canPlace, FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { createRoom } from './room.ts';
+import { openAnnexRoom } from './tavernTest.ts';
 import { catalogPrice } from './economy.ts';
 import type { GameState } from './gameState.ts';
 import type { FurnitureItem, FurnitureType, MaterialId } from './types.ts';
@@ -50,7 +51,7 @@ describe('N1 tavern3 furniture', () => {
   });
 
   it('wall pieces can hang along a back wall, floor pieces can stand, in a fitting room', () => {
-    const shop = createRoom(2, 'shop', 1, 1);
+    const shop = openAnnexRoom(2); // the open-annex tavern: a back wall over x 200
     const hotel = createRoom(1, 'hotel', 1, 1);
     for (const id of NEW.filter((x) => T(x).wall)) {
       const room = T(id).placeIn === 'hotel' ? hotel : shop;

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, isPublicRoomId, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomAnnex, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { apartWallCell, BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
@@ -335,7 +335,7 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
   if (BY_SHAPE.has(room.shape) || OUTDOOR.has(room.kind) || !shellOn()) return none;
   const doorCells = [...innDoorCells(room)].map((k) => k.split(',').map(Number) as [number, number]);
   if (room.kind === 'shop') {
-    const ax = roomAnnex(room);
+    const ax = kitchenRoomRect(room); // KITCHEN APART: the kitchen room (else the open annex)
     if (!ax) return none;
     const a = { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U };
     const doorCols = doorCells.filter(([, r]) => r === a.z0).map(([c]) => c);
@@ -384,10 +384,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const trim: PaletteName = cellar ? 'dusk' : 'walnut';
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
-  const ax = tavern && shell ? roomAnnex(room) : null;
+  const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
   const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
   const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
   const doorCells = innDoorCells(room);
+  // KITCHEN APART (SAVE 56): doors in the west wall (the suite and the cellar door of the apart tavern): the side-wall cells they stand in.
+  const westDoorCells = new Set<string>();
+  for (const d of innDoorSpots(room)) if (d.side === 'west') for (let y = d.spot.y; y < d.spot.y + d.spot.h; y += BUILD_CELL) westDoorCells.add(`${d.spot.x / BUILD_CELL},${y / BUILD_CELL}`);
   const layout = annex ? plan.kitchen : null;
   const hearthCols = layout?.hearth ?? [];
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
@@ -425,7 +428,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        const doorway = dz === -1 && doorCells.has(`${c},${r}`);
+        // KITCHEN APART: no tall wall into the low wall row between the back rooms and the hall (shared wallFaces.wallPieces skips it too).
+        if (apartWallCell(room, c + dx, r + dz)) continue;
+        const doorway = (dz === -1 && doorCells.has(`${c},${r}`)) || (dx === -1 && westDoorCells.has(`${c},${r}`));
         if (inAnnex(c, r)) {
           // Kitchen walls: the north and west walls carry the hearth, oven, pans and shelves (no windows there); the east wall keeps its.
           const hearthCut = dz === -1 && hearthCols.includes(c);
@@ -434,6 +439,16 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
+    }
+  }
+
+  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall is a LOW thick wall (a stone base and an oak rail), so the
+  // brewhouse and the kitchen stay in view from the hall; its gates and the pass are floor. Placeholder look until the art pass (step 2).
+  if (tavern) {
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      if (!apartWallCell(room, c, r)) continue;
+      box(stat, 1, 0.9, 1, 'tan', c + 0.5, 0, r + 0.5, 0.06);
+      box(stat, 1.04, 0.1, 1.04, 'oak', c + 0.5, 0.9, r + 0.5, 0.03);
     }
   }
 

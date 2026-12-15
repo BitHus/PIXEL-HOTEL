@@ -2,11 +2,14 @@
 // colour, about 230 triangles, one draw call) holds four pigeons that peck round the fountain and flutter off when you come close, a dog that
 // trots between the stalls, a cat curled on a bench, the crates the townsfolk carry and the sweeper's broom. All poses are plain maths on
 // the instance matrices (still under reduced motion). Looks only; no rules here.
+// D27 SMALL JOYS 2 (IDEAS-14DEC F2): a small FLOCK again (PIGEONS 5, +8 boxes = +96 triangles, same draw call); walking through it bursts
+// every pigeon near you up into the air in a swinging arc, and they glide down round the far side of the fountain (joys2.ts flockArc).
 import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
+import { FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles } from './joys2.ts';
 
 const CAP = 48;
-export const PIGEONS = 1;
+export const PIGEONS = 5;
 /** A pigeon flutters off when you come this close (cells) and lands this far from where it was. */
 export const SCARE_CELLS = 2.4;
 export const FLIGHT_S = 1.1;
@@ -52,6 +55,8 @@ interface Pigeon {
   peckAt: number;
   roost: number;
   first: number;
+  /** D27: a burst flight (high, swinging, slower) instead of the short hop. */
+  high: boolean;
 }
 interface Dog {
   p: Point;
@@ -112,7 +117,7 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   const roosts = inp.roosts;
   const pigeons: Pigeon[] = pigeonParts.map((_p, i) => {
     const r = roosts.length ? roosts[Math.floor(hash(i, 21) * roosts.length) % roosts.length]! : { x: 0, z: 0 };
-    return { at: { ...r }, from: { ...r }, to: { ...r }, fly: 1, yaw: hash(i, 4) * 6.28, peckAt: hash(i, 8) * 3, roost: -1, first: i };
+    return { at: { ...r }, from: { ...r }, to: { ...r }, fly: 1, yaw: hash(i, 4) * 6.28, peckAt: hash(i, 8) * 3, roost: -1, first: i, high: false };
   });
   const dog: Dog = (() => {
     const s = inp.stops.length ? inp.stops[Math.floor(hash(1, 77) * inp.stops.length)]! : { x: 0, y: 0 };
@@ -120,6 +125,22 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   })();
   const carried: ({ x: number; y: number; h: number; yaw: number } | null)[] = Array.from({ length: CARRY_SLOTS }, () => null);
   let sweeper: { x: number; y: number; yaw: number; sweep: number } | null = null;
+  /** D27: where you were last frame (cells), to tell a walk through the flock from standing near it. */
+  let lastMe: { x: number; z: number } | null = null;
+
+  /** The roost farthest from you for pigeon i (not the one it is on). */
+  function farRoost(g: Pigeon, i: number, meU: { x: number; z: number }): number {
+    let best = g.roost;
+    let far = -1;
+    roosts.forEach((r, ri) => {
+      const d = Math.hypot(r.x - meU.x, r.z - meU.z) + hash(i, ri) * 1.5;
+      if (ri !== g.roost && d > far) {
+        far = d;
+        best = ri;
+      }
+    });
+    return best;
+  }
 
   function dogNext(): void {
     const stops = inp.stops;
@@ -143,35 +164,53 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
     },
     update(dt, t, me, reduced) {
       const meU = me ? { x: me.x / BUILD_CELL, z: me.y / BUILD_CELL } : null;
-      // Pigeons.
+      // Pigeons. D27: a walk through the flock (fast enough, close enough) bursts every grounded pigeon near you up at once.
+      // A jump of more than a cell in one frame is a room switch or a teleport, never a walk.
+      const moved = meU && lastMe && dt > 0 ? Math.hypot(meU.x - lastMe.x, meU.z - lastMe.z) : 0;
+      const speed = moved < 1 && dt > 0 ? (moved / dt) * BUILD_CELL : 0;
+      lastMe = meU;
+      let nearest = Infinity;
+      if (meU) for (const g of pigeons) if (g.fly >= 1) nearest = Math.min(nearest, Math.hypot(meU.x - g.at.x, meU.z - g.at.z));
+      const burst = !reduced && !!meU && roosts.length > 1 && flockStartles(speed, nearest);
       pigeons.forEach((g, i) => {
         const P = pigeonParts[i]!;
         if (g.fly < 1) {
-          g.fly = Math.min(1, g.fly + dt / FLIGHT_S);
+          g.fly = Math.min(1, g.fly + dt / (g.high ? FLOCK_FLIGHT_S : FLIGHT_S));
           g.at.x = g.from.x + (g.to.x - g.from.x) * g.fly;
           g.at.z = g.from.z + (g.to.z - g.from.z) * g.fly;
           g.yaw = Math.atan2(g.to.x - g.from.x, g.to.z - g.from.z);
+        } else if (meU && burst && Math.hypot(meU.x - g.at.x, meU.z - g.at.z) < FLOCK_RADIUS) {
+          // Up and away, each to its own spot round the far roost (they never land in one point).
+          g.roost = farRoost(g, i, meU);
+          const r = roosts[g.roost]!;
+          g.from = { ...g.at };
+          g.to = { x: r.x + (hash(i, 61) - 0.5) * 0.9, z: r.z + (hash(i, 67) - 0.5) * 0.9 };
+          g.fly = 0.001 * i; // a ragged take-off, not one block
+          g.high = true;
         } else if (!reduced && meU && roosts.length > 1 && Math.hypot(meU.x - g.at.x, meU.z - g.at.z) < SCARE_CELLS) {
           // Fly to the roost farthest from you (not the one it is on).
-          let best = g.roost;
-          let far = -1;
-          roosts.forEach((r, ri) => {
-            const d = Math.hypot(r.x - meU.x, r.z - meU.z) + hash(i, ri) * 1.5;
-            if (ri !== g.roost && d > far) {
-              far = d;
-              best = ri;
-            }
-          });
-          g.roost = best;
+          g.roost = farRoost(g, i, meU);
           g.from = { ...g.at };
-          g.to = { ...roosts[best]! };
+          g.to = { ...roosts[g.roost]! };
           g.fly = 0;
+          g.high = false;
         }
-        const air = g.fly < 1 ? Math.sin(g.fly * Math.PI) * 1.1 : 0;
+        let ax = g.at.x;
+        let az = g.at.z;
+        let air = 0;
+        if (g.fly < 1 && g.high) {
+          const arc = flockArc(g.fly, i % 2 ? 1 : -1);
+          const dx = g.to.x - g.from.x;
+          const dz = g.to.z - g.from.z;
+          const d = Math.hypot(dx, dz) || 1;
+          ax += (-dz / d) * arc.swing;
+          az += (dx / d) * arc.swing;
+          air = arc.up;
+        } else if (g.fly < 1) air = Math.sin(g.fly * Math.PI) * 1.1;
         const peck = g.fly < 1 || reduced ? 0 : Math.max(0, Math.sin(t * 5 + g.peckAt * 9)) ** 6;
-        const flap = g.fly < 1 ? 0.35 * Math.sin(t * 40) : 0;
-        put(P.body, g.at.x, 0.1 + air, g.at.z, g.yaw, 0, 0, 0, peck * 0.35, flap);
-        put(P.head, g.at.x, 0.1 + air, g.at.z, g.yaw, 0, 0.1 - peck * 0.09, 0.12 + peck * 0.05);
+        const flap = g.fly < 1 ? (g.high ? 0.5 : 0.35) * Math.sin(t * (g.high ? 46 : 40) + i) : 0;
+        put(P.body, ax, 0.1 + air, az, g.yaw, 0, 0, 0, peck * 0.35, flap);
+        put(P.head, ax, 0.1 + air, az, g.yaw, 0, 0.1 - peck * 0.09, 0.12 + peck * 0.05);
       });
       // Dog: trots along its path, sits a while at each stop, tail wagging.
       const dp = dogParts;

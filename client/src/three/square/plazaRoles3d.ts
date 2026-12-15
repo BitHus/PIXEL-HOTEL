@@ -32,6 +32,8 @@ export interface PlazaRolesInput {
   me(): Point | null;
   /** What the crier knows (this week's craving once your guests crave things, the festival). */
   news(): CrierNews;
+  /** D25: what the saluting guard calls out to a famous keeper (null = only the salute). */
+  hail?(): string | null;
 }
 
 export interface PlazaRoles {
@@ -95,6 +97,8 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
   let lampK = 0;
   let lampWait = 0;
   let now = 0;
+  /** D25: a guard has hailed you this visit (the life is built anew each visit). */
+  let hailed = false;
 
   /** Walk a role along a path (or jump there when no path), then run `done`. */
   function go(r: Role, to: Point, done: () => void): void {
@@ -190,6 +194,12 @@ export function createPlazaRoles(o: PlazaRolesInput): PlazaRoles {
           g.c.face(yawTo(g.c.pos, me));
           if (!reduced) g.c.gesture('wave', 900);
           g.back = SALUTE_HOLD_MS;
+          // D25: the first guard to salute a famous keeper calls out (joys2.ts guardHail); the other only salutes.
+          const line = hailed ? null : (o.hail?.() ?? null);
+          if (line && !o.bubbles.talking(g.c.root)) {
+            hailed = true;
+            o.bubbles.say(g.c.root, line, now);
+          }
         } else if (g.back > 0) {
           g.back -= dtMs;
           if (g.back <= 0) g.c.face(g.home);

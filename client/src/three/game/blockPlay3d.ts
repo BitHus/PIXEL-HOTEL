@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isStairsId, isPreciousBlock, PRECIOUS_HOLD_MS, rotateFacing, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, spliceNeedsAsk, stairFacing, stairFacingFrom, topStair, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isPreciousBlock, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, spliceNeedsAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -172,7 +172,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     room !== null &&
     selected !== null &&
     blockInCell(room, c, r) !== null &&
-    blockTapAction({ selectedId: selected, selectedIsSeed: isSeedId(selected), hasPlant: plantInCell(room, c, r) !== null, placeProblem: problemOf(c, r, standing()) }) !== 'punch';
+    blockTapAction({ selectedId: selected, selectedIsSeed: isSeedId(selected), hasPlant: plantInCell(room, c, r) !== null, placeProblem: problemOf(c, r, standing()), topTurnable: topTurnable(room, c, r) !== null }) !== 'punch';
 
   /** C3 TOY BLOCKS: a song block plays its note, a bell dings (in the tavern it calls the guest who waited longest), a cushion boings. */
   function playToy(toy: string, note: number | null): void {
@@ -544,11 +544,17 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if (selected !== null && (at.on === 'floor' || stackTap(c, r) || seedOnBlock(c, r))) {
       if (at.on === 'floor' && (hasBlock || hasPlant)) return null;
       const problem = problemOf(c, r, standing());
-      const turn = !isSeedId(selected) && isStairsId(selected) && topStair(room, c, r) !== null && problem === 'stairs';
+      // STYLE 7 / D16: a stairs, fence or pane selected on such a top turns it (the API does the same).
+      const turn = !isSeedId(selected) && isTurnableId(selected) && topTurnable(room, c, r) !== null && (problem === 'stairs' || problem === 'no_top');
       return { c, r, mode: problem === null || turn ? 'place' : 'bad', problem: turn ? null : problem, turn };
     }
     if (mayPunchNow() && at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
     return null;
+  };
+  /** D16: the ghost mesh of a block id (a cube, or its shape: stairs, fence, slab, pane). */
+  const ghostKind = (id: string): GhostShape['kind'] => {
+    const s = blockShapeOf(id);
+    return s === 'full' ? 'box' : s;
   };
   /** The shape for one plan: the same geometry the placed block will have. */
   const shapeOf = (g: GhostPlan, near: boolean): GhostShape => {
@@ -561,17 +567,20 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const t = stack[stack.length - 1];
       if (!t) return { kind: 'box', x, y: top + 0.4, z, sx: 1.02 * BLOCK_W, sy: 0.8, mode: 'punch', color: '#ffffff', near };
       // The outline hugs the top block only (its own shape), not the stack under it.
-      if (isStairsId(t.id)) return { kind: 'stairs', x, y: top - BLOCK_H / 2, z, facing: stairFacing(t.facing), mode: 'punch', color: '#ffffff', near };
+      const tk = ghostKind(t.id);
+      if (tk !== 'box') return { kind: tk, x, y: top - BLOCK_H / 2, z, facing: t.facing ?? 0, mode: 'punch', color: '#ffffff', near };
       return { kind: 'box', x, y: top - BLOCK_H / 2, z, sx: 1.02 * BLOCK_W, sy: 1.02 * BLOCK_H, mode: 'punch', color: '#ffffff', near };
     }
     const id = selected!;
     const color = colorOf(id);
     if (isSeedId(id)) return { kind: 'box', x, y: top + 0.05 * BLOCK_H + 0.005, z, sx: 0.7 * BLOCK_W, sy: 0.1 * BLOCK_H, mode: g.mode, color, near };
-    if (isStairsId(id)) {
-      // Turning a stair: the facing it will have next; a new stair rises away from the avatar (shared stairFacingFrom, as the API).
-      const t = stack[stack.length - 1];
-      const facing = g.turn ? rotateFacing(t?.facing) : stairFacingFrom(me.c.walking ? null : { x: me.pos.x, y: me.pos.y }, g.c, g.r);
-      return { kind: 'stairs', x, y: g.turn ? top - BLOCK_H / 2 : top + BLOCK_H / 2 + 0.005, z, facing, mode: g.mode, color, near };
+    const t = stack[stack.length - 1];
+    if (g.turn && t) return { kind: ghostKind(t.id), x, y: top - BLOCK_H / 2, z, facing: turnFacing(t.id, t.facing), mode: g.mode, color, near };
+    const kind = ghostKind(id);
+    if (kind !== 'box') {
+      // STYLE 7 / D16: a new stair rises away from the avatar, a new fence or pane runs across the line from it (shared, as the API).
+      const facing = placeFacingFrom(id, me.c.walking ? null : { x: me.pos.x, y: me.pos.y }, g.c, g.r) ?? 0;
+      return { kind, x, y: top + BLOCK_H / 2 + 0.005, z, facing, mode: g.mode, color, near };
     }
     return { kind: 'box', x, y: top + BLOCK_H / 2 + 0.005, z, sx: BLOCK_W, sy: BLOCK_H, mode: g.mode, color, near };
   };
@@ -813,6 +822,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
       const now = Date.now();
       blocks.update(dt, now);
+      audio3d.campfire(blocks.fireCells(), me.c.root.position.x, me.c.root.position.z); // D19: crackle loop by distance
       plants.update(dt, t, now);
       plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
     },

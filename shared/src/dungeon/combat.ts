@@ -30,9 +30,9 @@ export function canDodge(p: Pick<RunPlayer, 'dodgeReadyAt'>, now: number): boole
 }
 
 /** 0 (just rolled) to 1 (ready) for the client's button ring. */
-export function dodgeReadyProgress(p: Pick<RunPlayer, 'dodgeReadyAt'>, now: number): number {
+export function dodgeReadyProgress(p: Pick<RunPlayer, 'dodgeReadyAt' | 'dodgeCooldownMs'>, now: number): number {
   const left = (p.dodgeReadyAt ?? 0) - now;
-  return left <= 0 ? 1 : Math.max(0, 1 - left / DODGE_COOLDOWN_MS);
+  return left <= 0 ? 1 : Math.max(0, 1 - left / (p.dodgeCooldownMs ?? DODGE_COOLDOWN_MS)); // D23 'swift_roll'
 }
 
 /** The roll's unit direction: the one asked for, else along the walk, else away from the nearest enemy (a winding-up one first), else down. */
@@ -58,7 +58,7 @@ export function startDodge(r: DungeonRun, now: number, dx?: number, dy?: number)
   if (!canDodge(p, now)) return false;
   const d = dodgeDirection(r, dx, dy);
   p.roll = { at: now, dx: d.x, dy: d.y };
-  p.dodgeReadyAt = now + DODGE_COOLDOWN_MS;
+  p.dodgeReadyAt = now + (p.dodgeCooldownMs ?? DODGE_COOLDOWN_MS); // D23 'swift_roll'
   p.path = [];
   p.pendingHit = false;
   if (!p.attackHold) p.targetEnemyId = null;

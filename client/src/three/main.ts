@@ -49,6 +49,7 @@ import { setupItemUse3d } from './game/itemUse3d.ts';
 import { setupShowcasePanel3d } from './game/showcasePanel3d.ts';
 import { setupShowcase3d } from './room/showcase3d.ts';
 import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
+import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
@@ -340,6 +341,8 @@ async function start(): Promise<void> {
   const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
   const rareFindLife = setupRareFindLife3d({ view });
+  // D14: a fish tank shows the fish YOU caught, swimming (outdoors/fishShowTank3d.ts; look only).
+  const fishTanks = setupFishShowTank3d({ scene: stage.scene, view, api });
   // MI-1: the Starcanopy's drifting stars and the rocking chair (rocks while you sit in it) (room/bedchamberLife3d.ts; look only).
   const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, lying: me.c.lying, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
@@ -465,7 +468,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

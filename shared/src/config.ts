@@ -248,3 +248,5 @@ export * from './config/staging.ts';
 export * from './config/clothes.ts';
 export * from './config/bigCatch.ts';
 export * from './config/castle.ts';
+export * from './config/fishShow.ts';
+export * from './config/shrine.ts';

@@ -84,7 +84,7 @@ describe('D4 M2 on the real cave floors', () => {
         }
       }
     }
-    expect([...seen].sort()).toEqual(['crate', 'fossil', 'gas', 'geode']);
+    expect([...seen].sort()).toEqual(['crate', 'fossil', 'gas', 'geode', 'vault']); // D12 M4 added the vault wall
   }, 60_000);
 });
 

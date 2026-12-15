@@ -5,7 +5,7 @@
 import './startBar3d.css';
 import {
   FIRST_EVENING_NEW, GUIDE_V2_KEY, START_BAR_TEXT, START_NEXT_KEY, START_TRIAL_KEY, barStartGuide, eveningCount, eveningEvent, eveningLine, eveningNext, parseFirstEvening,
-  defaultShape, getRoomShape, serializeFirstEvening, serializeGuideV2, startVariantOf, type FirstEvening, type FirstEveningEvent, type FurnitureItem, type GameAPI, type Room,
+  serializeFirstEvening, startSpotsOf, serializeGuideV2, startVariantOf, type FirstEvening, type FirstEveningEvent, type FurnitureItem, type GameAPI, type Room,
   type StartVariant,
 } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -174,7 +174,7 @@ export function setupStartBar3d(h: StartBar3dHooks) {
   function crook(): void {
     if (!ev || !h.inTavern()) return;
     const room = h.room();
-    const home = getRoomShape(room.shape ?? defaultShape('shop')).shopStart?.table;
+    const home = startSpotsOf(room)?.table; // KITCHEN APART: the apart tavern's own start spots
     const table = home ? h.items().find((i) => i.typeId === 'table' && i.x === home.x && i.y === home.y && i.facing === 'down') : undefined;
     if (table) h.tilt(table.uid, CROOKED_YAW, CROOKED_ROLL);
   }

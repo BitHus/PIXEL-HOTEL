@@ -396,6 +396,8 @@ describe('migration 17 -> 18', () => {
   });
 
   it('no block is missing its seed in a recipe', () => {
-    for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(b.crafted ? null : `${b.id}_seed`); // SH4: crafted stained glass has no seed
+    // SH4: crafted stained glass has no seed; D16: nor have the made shapes (fence, slab, window pane: bought or rolled, never grown)
+    const unseeded = (b: (typeof BLOCK_TYPES)[number]): boolean => b.crafted === true || b.shape === 'fence' || b.shape === 'slab' || b.shape === 'pane';
+    for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(unseeded(b) ? null : `${b.id}_seed`);
   });
 });

@@ -67,8 +67,9 @@ export interface BlockType {
  *  'ball' rolls when kicked, 'campfire' is a fire to sit at. */
 export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern' | 'door' | 'ball' | 'campfire';
 
-/** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. */
-export type BlockShape = 'full' | 'stairs';
+/** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. D16 (blockShapes.ts):
+ *  'fence' and 'pane' = walls along an axis (facing 0 east-west, 1 north-south), 'slab' = a half block walked at n - 0.5. */
+export type BlockShape = 'full' | 'stairs' | 'fence' | 'slab' | 'pane';
 
 /** One block standing in a cell of a room's foreground layer (Room.blocks, key "col,row"). */
 export interface BlockCell {

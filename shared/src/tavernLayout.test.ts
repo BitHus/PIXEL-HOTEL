@@ -1,0 +1,235 @@
+// KITCHEN APART (SAVE 56, docs/PLAN-KITCHEN-15DEC.md step 1): the tavern with a walled brewhouse and kitchen room, the migration offer and the
+// 'Rearrange for me / Keep mine' choice.
+import { describe, expect, it } from 'vitest';
+import { BUILD_CELL, SAVE_VERSION } from './config.ts';
+import { canPlace, doorPoint, footprintRect, getFurnitureType, itemBlockers, standPointFor } from './furniture.ts';
+import type { GameState } from './gameState.ts';
+import { doorAt, doorTapAt, innDoorSpots, innTravel } from './innDoors.ts';
+import { doorArrivalPoint } from './doorArrive.ts';
+import { kitchenZone } from './kitchen.ts';
+import { buildNavGrid, cellAt, isCellFree, reachableCells, type NavGrid } from './nav.ts';
+import { createNewPlayer } from './newPlayer.ts';
+import { guestZones, npcGrid } from './npcNav.ts';
+import { apartWallCell, cellOnFloor, floorStyleAt, roomApart, roomAtLevel, wallBands, type Room } from './room.ts';
+import { readSave } from './save.ts';
+import { tavernSeats } from './tavern.ts';
+import { chooseTavernLayout, layoutOfferRoom } from './tavernLayout.ts';
+import { openAnnexStart, save41Start } from './tavernTest.ts';
+import { wallPieces } from './wallFaces.ts';
+import { canHangOnSide } from './freePlace.ts';
+import type { Point } from './types.ts';
+
+const tavernOf = (s: GameState): Room => s.rooms.find((r) => r.id === s.tavern.roomId)!;
+const gridOf = (s: GameState, room = tavernOf(s)): NavGrid => buildNavGrid(room, itemBlockers(s.items, room.id));
+const reachFrom = (grid: NavGrid, p: Point): boolean[] => {
+  const c = cellAt(grid, p);
+  return reachableCells(grid, c.r * grid.cols + c.c);
+};
+const reached = (grid: NavGrid, reach: boolean[], p: Point): boolean => {
+  const h = BUILD_CELL / 2;
+  return [p, { x: p.x - h, y: p.y }, { x: p.x + h, y: p.y }, { x: p.x, y: p.y - h }, { x: p.x, y: p.y + h }].some((q) => {
+    const c = cellAt(grid, q);
+    return isCellFree(grid, c.c, c.r) && reach[c.r * grid.cols + c.c] === true;
+  });
+};
+const doorIn = (room: Room): Point => ({ x: doorPoint(room).x, y: doorPoint(room).y - BUILD_CELL / 2 });
+
+/** A tavern as an old save at version 55 has it (the open annex), made the way old players got it: a save 41 start migrated up to 55. */
+function save55(): GameState {
+  const r = readSave(JSON.stringify({ version: 41, savedAt: 1, state: save41Start('square_shop', 0) }), 55);
+  if (!r.ok) throw new Error('fixture');
+  return r.state;
+}
+
+describe('the apart tavern (new game)', () => {
+  const s = createNewPlayer(undefined, 0);
+  const room = tavernOf(s);
+  const back = roomApart(room)!;
+
+  it('has the brewhouse and the kitchen as floor, one wall row between them and the hall, the hall where it always was', () => {
+    expect(room.backRooms).toBe('apart');
+    expect(SAVE_VERSION).toBe(56);
+    expect(back.shift).toBe(6 * BUILD_CELL);
+    expect([room.w, room.h]).toEqual([18 * BUILD_CELL, 16 * BUILD_CELL]);
+    expect(cellOnFloor(room, 2, 2) && cellOnFloor(room, 14, 3) && cellOnFloor(room, 9, 10)).toBe(true);
+    // the wall row: floor only at the gates (3, 4 and 12) and the pass (10, 11)
+    const row5 = Array.from({ length: 18 }, (_, c) => (cellOnFloor(room, c, 5) ? 'f' : apartWallCell(room, c, 5) ? 'W' : ' ')).join('');
+    expect(row5).toBe('WWWff     fffWWWWW');
+    // between the rooms there is no floor at all
+    expect(cellOnFloor(room, 7, 2)).toBe(false);
+    expect(floorStyleAt(room, 2, 2)).toBe('kitchen_tiles');
+    expect(floorStyleAt(room, 7, 6)).toBe(room.floorStyle); // the staff strip (row 6) is hall floor
+  });
+
+  it('every start piece stands well; the stations stand in their own rooms', () => {
+    for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null)) {
+      const rest = s.items.filter((o) => o.uid !== i.uid && o.onItemUid !== i.uid);
+      expect(canPlace(room, rest, getFurnitureType(i.typeId), i.x, i.y, i.facing), i.typeId).toBe(true);
+    }
+    const fp = (id: string) => footprintRect(s.items.find((i) => i.typeId === id)!, getFurnitureType(id));
+    const inRect = (a: ReturnType<typeof fp>, b: ReturnType<typeof fp>) => a.x >= b.x && a.y >= b.y && a.x + a.w <= b.x + b.w && a.y + a.h <= b.y + b.h;
+    expect(inRect(fp('brewing_barrel'), back.brewhouse)).toBe(true);
+    expect(inRect(fp('stove'), back.kitchen)).toBe(true);
+    expect(fp('serving_hatch')).toEqual(back.pass);
+    expect(fp('bar').y).toBe(7 * BUILD_CELL); // the bar stands free in the hall, the staff strip behind it
+  });
+
+  it('the player reaches the taps, the barrel, the stove, both sides of the pass and every door from the front door', () => {
+    const grid = gridOf(s);
+    const reach = reachFrom(grid, doorIn(room));
+    for (const id of ['brewing_barrel', 'stove', 'serving_hatch']) {
+      const it2 = s.items.find((i) => i.typeId === id)!;
+      expect(reached(grid, reach, standPointFor(it2, getFurnitureType(id))), id).toBe(true);
+    }
+    const tap = s.items.find((i) => i.typeId === 'tap_stand')!;
+    expect(reached(grid, reach, { x: tap.x, y: tap.y - BUILD_CELL - BUILD_CELL / 2 }), 'behind the taps').toBe(true);
+    // the kitchen side of the pass
+    expect(reached(grid, reach, { x: back.pass.x + BUILD_CELL / 2, y: back.pass.y - BUILD_CELL / 2 }), 'kitchen side of the pass').toBe(true);
+    for (const d of innDoorSpots(room)) expect(reached(grid, reach, { x: d.spot.x + BUILD_CELL / 2, y: d.spot.y + BUILD_CELL / 2 }), d.id).toBe(true);
+  });
+
+  it('guests never reach the brewhouse, the kitchen, the wall row or the staff strip, and no seat lies there', () => {
+    const zone = kitchenZone(room)!;
+    expect(zone).toEqual({ x: 0, y: 0, w: 18 * BUILD_CELL, h: 7 * BUILD_CELL });
+    const g = npcGrid(gridOf(s), guestZones(s.items, room));
+    const reach = reachFrom(g, doorIn(room));
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 18; c++) expect(reach[r * g.cols + c] === true, `${c},${r}`).toBe(false);
+    expect(reach.some((x) => x)).toBe(true);
+    const seats = tavernSeats(s.items, room.id, zone);
+    expect(seats.length).toBeGreaterThanOrEqual(4);
+    for (const seat of seats) expect(seat.y > zone.y + zone.h).toBe(true);
+  });
+
+  it('doors: the suite door in the hall west wall, the cellar door in the brewhouse west wall, the garden door in the kitchen back wall', () => {
+    const by = Object.fromEntries(innDoorSpots(room).map((d) => [d.id, d]));
+    expect(by.tavern_to_suite).toMatchObject({ side: 'west', col: 0, row: 8 });
+    expect(by.tavern_to_cellar).toMatchObject({ side: 'west', col: 0, row: 2 });
+    expect(by.tavern_to_garden).toMatchObject({ col: 15, row: 0 });
+    expect(by.tavern_to_suite!.spot).toEqual({ x: 0, y: 8 * BUILD_CELL, w: BUILD_CELL, h: 2 * BUILD_CELL });
+    expect(doorAt(room, { c: 0, r: 9 })?.id).toBe('tavern_to_suite');
+    expect(doorAt(room, { c: 1, r: 8 })).toBeNull();
+    // a tap on the west door's frame (left of the floor) means that door
+    expect(doorTapAt(room, { x: -4, y: 9 * BUILD_CELL })?.id).toBe('tavern_to_suite');
+    // through a west door you arrive facing right and step into the room
+    const hotel = s.rooms.find((r) => r.kind === 'hotel')!;
+    const trip = innTravel(s, hotel.id, 'suite_to_tavern')!;
+    expect(trip).toMatchObject({ roomId: room.id, facing: 'right', cell: { c: 0, r: 8 } });
+    expect(trip.stepTo.x).toBeGreaterThan(trip.point.x);
+    const stand = doorArrivalPoint(gridOf(s), room, trip.point);
+    expect(stand.x).toBeGreaterThan(trip.point.x);
+    expect(doorAt(room, cellAt(gridOf(s), stand))).toBeNull();
+  });
+
+  it('walls: no wall piece and no back band on the wall row; no decor over a west door', () => {
+    for (const p of wallPieces(room)) {
+      const dx = p.side === 'left' ? -1 : p.side === 'right' ? 1 : 0;
+      const dz = p.side === 'back' ? -1 : p.side === 'front' ? 1 : 0;
+      expect(apartWallCell(room, p.c + dx, p.r + dz), `${p.side} ${p.c},${p.r}`).toBe(false);
+    }
+    // the hall's back wall only over the cells with nothing behind them (cols 5 to 9)
+    const hallBands = wallBands(room).filter((b) => b.y + b.h === 6 * BUILD_CELL);
+    expect(hallBands).toEqual([{ x: 5 * BUILD_CELL, y: 4 * BUILD_CELL, w: 5 * BUILD_CELL, h: 2 * BUILD_CELL }]);
+    const banner = getFurnitureType('banner');
+    expect(canHangOnSide(room, s.items, banner, 'left', 0, 9 * BUILD_CELL, 0)).toBe(false);
+    expect(canHangOnSide(room, s.items, banner, 'left', 0, 336, 0)).toBe(true);
+  });
+
+  it('a room upgrade only grows the floor: nothing moves', () => {
+    const up = roomAtLevel(room, 2);
+    expect(roomApart(up)!.shift).toBe(back.shift);
+    for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null)) {
+      const rest = s.items.filter((o) => o.uid !== i.uid && o.onItemUid !== i.uid);
+      expect(canPlace(up, rest, getFurnitureType(i.typeId), i.x, i.y, i.facing), i.typeId).toBe(true);
+    }
+  });
+});
+
+describe('migration 55 -> 56 and the choice', () => {
+  it('an old tavern only gets the offer: the floor and every piece stay exactly as they were', () => {
+    const old = save55();
+    const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: old }));
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const room = tavernOf(r.state);
+    expect(room.apartOffer).toBe(true);
+    expect(room.backRooms).toBeUndefined();
+    expect(roomApart(room)).toBeNull();
+    expect(r.state.items).toEqual(old.items);
+    expect(layoutOfferRoom(r.state)?.id).toBe(room.id);
+    // a new game never waits for the choice
+    expect(layoutOfferRoom(createNewPlayer(undefined, 0))).toBeNull();
+  });
+
+  for (const [fixture, make] of [['today start', openAnnexStart], ['save 41 grown up', save55]] as const) for (const mode of ['keep', 'rearrange'] as const) {
+    it(`${fixture}, ${mode}: the tavern is apart, the bar stands in the hall with its register and taps, every piece stands well, nothing is lost`, () => {
+      const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: make() }));
+      if (!r.ok) throw new Error('load');
+      const before = r.state;
+      const s = chooseTavernLayout(before, mode, 5)!;
+      expect(s).not.toBeNull();
+      const room = tavernOf(s);
+      expect(room.backRooms).toBe('apart');
+      expect(room.apartOffer).toBeUndefined();
+      expect(layoutOfferRoom(s)).toBeNull();
+      expect(chooseTavernLayout(s, mode, 6)).toBeNull(); // once only
+      // nothing is lost: the same items, each in the room or the bag
+      expect(s.items.map((i) => i.uid).sort()).toEqual(before.items.map((i) => i.uid).sort());
+      expect(s.tavern.taps.reduce((n, t) => n + t.mugs, 0) + (s.player.materials.root_ale ?? 0)).toBe(before.tavern.taps.reduce((n, t) => n + t.mugs, 0) + (before.player.materials.root_ale ?? 0));
+      // the bar is in the hall, and the register and the tap stand still ride on it
+      const bars = s.items.filter((i) => i.typeId === 'bar' && i.roomId === room.id);
+      expect(bars.length).toBe(before.items.filter((i) => i.typeId === 'bar' && i.roomId === room.id).length);
+      const back0 = roomApart(room)!;
+      for (const b of bars) expect(b.y, 'the bar stands in the hall, behind it the staff strip').toBeGreaterThanOrEqual(back0.shift + 2 * BUILD_CELL);
+      if (fixture === 'today start') for (const b of bars) expect(b.y).toBe(8 * BUILD_CELL);
+      for (const id of ['register', 'tap_stand']) {
+        const rider = s.items.find((i) => i.typeId === id)!;
+        const on = s.items.find((i) => i.uid === rider.onItemUid)!;
+        expect([on.typeId, rider.x, rider.y]).toEqual(['bar', on.x, on.y]);
+      }
+      // every placed piece stands well in the new floor
+      for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null && !getFurnitureType(x.typeId).wall)) {
+        const rest = s.items.filter((o) => o.uid !== i.uid && o.onItemUid !== i.uid);
+        expect(canPlace(room, rest, getFurnitureType(i.typeId), i.x, i.y, i.facing), `${mode} ${i.typeId}`).toBe(true);
+      }
+      const back = roomApart(room)!;
+      const inRect = (id: string, area: { x: number; y: number; w: number; h: number }): boolean => {
+        const i = s.items.find((x) => x.typeId === id)!;
+        if (i.roomId === null) return false;
+        const f = footprintRect(i, getFurnitureType(id));
+        return f.x >= area.x && f.y >= area.y && f.x + f.w <= area.x + area.w && f.y + f.h <= area.y + area.h;
+      };
+      if (mode === 'rearrange') {
+        expect(inRect('brewing_barrel', back.brewhouse)).toBe(true);
+        expect(inRect('stove', back.kitchen)).toBe(true);
+        expect(inRect('serving_hatch', back.pass)).toBe(true);
+      } else {
+        // keep: what still stood on floor stayed exactly where it was; the rest is in the bag, never moved elsewhere
+        for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null && x.typeId !== 'bar')) {
+          const was = before.items.find((o) => o.uid === i.uid)!;
+          expect([i.x, i.y], i.typeId).toEqual([was.x, was.y]);
+        }
+      }
+      const table = s.items.find((i) => i.typeId === 'table')!;
+      const was = before.items.find((i) => i.uid === table.uid)!;
+      if (mode === 'keep') expect([table.x, table.y, table.roomId], 'keep: the table never moved').toEqual([was.x, was.y, was.roomId]);
+      else if (fixture === 'today start') {
+        // rearrange: the old start tavern becomes exactly the new start tavern
+        const fresh = createNewPlayer(undefined, 0);
+        const pose = (x: GameState) => x.items.filter((i) => i.onItemUid === null).map((i) => `${i.typeId}@${i.x},${i.y},${i.facing}`).sort();
+        expect(pose(s)).toEqual(pose(fresh));
+      }
+    });
+  }
+
+  it('blocks on cells that are no floor any more come back to the bag through the ledger', () => {
+    const r = readSave(JSON.stringify({ version: 55, savedAt: 1, state: save55() }));
+    if (!r.ok) throw new Error('load');
+    const room = tavernOf(r.state);
+    // the old annex cell (6, 1) is no floor in the apart tavern
+    const withBlock: GameState = { ...r.state, rooms: r.state.rooms.map((x) => (x.id === room.id ? { ...x, blocks: { '6,1': [{ id: 'stone' as never, hits: 0, hitAt: 0 }] } } : x)) };
+    const s = chooseTavernLayout(withBlock, 'keep', 9)!;
+    expect(tavernOf(s).blocks['6,1']).toBeUndefined();
+    expect(s.player.materials.stone ?? 0).toBe((withBlock.player.materials.stone ?? 0) + 1);
+    expect(s.ledger[s.ledger.length - 1]?.reason).toBe('block_return');
+  });
+});

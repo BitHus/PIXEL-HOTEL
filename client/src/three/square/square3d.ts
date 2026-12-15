@@ -33,6 +33,8 @@ import { createTodayPanel, TODAY_PANEL_ID, type TodayDoors } from './squareBoard
 import { createErrandPanel } from './errandPanel3d.ts';
 import { hitsPlazaSeat, seatTap } from './fountainSeats3d.ts';
 import { createWish3d } from './wish3d.ts';
+import { createTownClock } from './townClock3d.ts';
+import { guardHail } from './joys2.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
@@ -219,6 +221,10 @@ export function setupSquare3d(h: Square3dHooks) {
 
   // JOYS D5: a wish at the fountain's water (wish3d.ts).
   const wish = createWish3d({ me, toast, walkThen, parent: () => view.group.parent ?? view.group });
+  // D27: the town clock strikes the real hour while you are here (townClock3d.ts).
+  const clock = createTownClock({ say: (text) => toast(text) });
+  /** D25: the gate guards' hail for a famous keeper (null below the hail rank), read once per visit. */
+  let hail: string | null = null;
 
   const place: Place3d = {
     claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null),
@@ -310,6 +316,7 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls?.update(dt, t);
       life?.update(dt, t);
       wish.update(dt);
+      clock.update();
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
@@ -341,6 +348,7 @@ export function setupSquare3d(h: Square3dHooks) {
     leave() {
       doorWatch.reset();
       wish.stop();
+      clock.reset();
       stalls?.dispose();
       stalls = null;
       life?.dispose();
@@ -368,6 +376,7 @@ export function setupSquare3d(h: Square3dHooks) {
     ...(h.townCue ? { cue: h.townCue } : {}),
     // SQ9: the town crier tells this week's craving (once your guests crave things) and the festival (informs only).
     news: () => crierNews,
+    hail: () => hail,
   };
 
   /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
@@ -379,6 +388,16 @@ export function setupSquare3d(h: Square3dHooks) {
     const line = townTalkLine(facts, (talkN++ * 7919) ^ Math.floor(Date.now() / 1000), talkLast);
     talkLast = line.id;
     folk.say(line.text);
+  }
+
+  /** D25: the guards hail you by your tavern from renown rank GUARD_HAIL_RANK (joys2.ts guardHail). */
+  async function keeperHail(): Promise<string | null> {
+    try {
+      const [tv, p] = await Promise.all([api.getTavern(), api.getPlayer()]);
+      return guardHail(tv.renown.rank, p.innName, Math.floor(Date.now() / 86_400_000));
+    } catch {
+      return null;
+    }
   }
 
   async function refreshErrand(): Promise<void> {
@@ -404,6 +423,7 @@ export function setupSquare3d(h: Square3dHooks) {
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
     const v = await api.getSquare();
     setSquareFestival(v.festival);
+    hail = await keeperHail();
     crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v.festival?.name ?? null };
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
     if (!(await h.show(next.room, viewItems, at))) {

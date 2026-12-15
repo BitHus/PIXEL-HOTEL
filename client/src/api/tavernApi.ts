@@ -127,6 +127,10 @@ import {
   renameSignature,
   signatureView,
   type SignatureView,
+  chooseTavernLayout,
+  layoutOfferRoom,
+  type LayoutChoice,
+  type Room,
 } from '@pixel-hotel/shared';
 import type { TavernTask } from './apiShared.ts';
 import { eventsApi } from './eventsApi.ts';
@@ -296,6 +300,21 @@ export const tavernApi = {
     if (!next) return null;
     h.commit(next);
     return tavernApi.menuRowViews(h);
+  },
+
+  /** KITCHEN APART (shared/src/tavernLayout.ts): the old tavern still waits for the player's layout choice. */
+  async tavernLayoutOffer(h: LocalGameAPI): Promise<boolean> {
+    return layoutOfferRoom(h.state) !== null;
+  },
+
+  /** KITCHEN APART: the choice; the grids are rebuilt (the room's floor changed), the client opens the room again. */
+  async chooseTavernLayout(h: LocalGameAPI, mode: LayoutChoice): Promise<Room | null> {
+    const next = chooseTavernLayout(h.state, mode, h.now());
+    if (!next) return null;
+    h.commit(next);
+    h.grid = h.buildGrid();
+    h.tavernGrid = null;
+    return h.roomById(next.tavern.roomId);
   },
 
   async setTavernOpen(h: LocalGameAPI, open: boolean): Promise<boolean> {

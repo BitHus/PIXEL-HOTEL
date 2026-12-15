@@ -112,6 +112,8 @@ export interface Drawer {
   grab(el: HTMLElement, o?: { tap?: () => void; touchOnly?: boolean }): void;
   /** Redraws at the current state (after a resize changed the span). */
   relayout(): void;
+  /** Ends a press in progress without a pointerup (the tab went to the background); a half drag snaps back. */
+  abandonDrag?(): void;
 }
 
 export const prefersReducedMotion = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -195,6 +197,18 @@ export function createDrawer(o: DrawerOptions): Drawer {
       el.addEventListener('pointercancel', (e) => end(e, true));
     },
   };
+  // F12 (owner 4 Dec: the inventory was gone after a tab switch): a press that is cut off by the tab going to the background never gets
+  // its pointerup or pointercancel, so `drag` stayed set: every later press on the handle / hotbar was ignored (no way to open the bag)
+  // and a half-dragged sheet stayed half open. When the page is hidden (or the window loses focus) the drag ends like a cancel.
+  const abandon = (): void => {
+    const t = drag;
+    if (!t) return;
+    drag = null;
+    if (t.moved) settle(t.startP >= 0.5);
+  };
+  d.abandonDrag = abandon;
+  if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => document.hidden && abandon());
+  if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') window.addEventListener('blur', abandon);
   o.apply(0, false);
   return d;
 }

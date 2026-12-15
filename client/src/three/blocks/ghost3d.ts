@@ -5,12 +5,14 @@
 import * as THREE from 'three';
 import { BLOCK_H, BLOCK_W, stairYaw } from './blockLayout.ts';
 import { stairGeometry } from './stairGeo.ts';
+import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 
 export type GhostMode = 'place' | 'bad' | 'punch';
 
 export interface GhostShape {
-  /** 'box' = a cube scaled by sx / sy; 'stairs' = the stepped mesh turned to `facing`. */
-  kind: 'box' | 'stairs';
+  /** 'box' = a cube scaled by sx / sy; 'stairs' = the stepped mesh turned to `facing`; D16: 'fence' / 'pane' (turned by facing, 0 or 1)
+   *  and 'slab' = the shape's own mesh (blocks/shapeGeo.ts). */
+  kind: 'box' | 'stairs' | ShapeKind;
   /** Cell centre (c + 0.5, r + 0.5) and the y of the shape's centre. */
   x: number;
   y: number;
@@ -36,6 +38,13 @@ function stairGeos(): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } 
   }
   return { geo: stairG, edges: stairE! };
 }
+const shapeEdges = new Map<ShapeKind, THREE.EdgesGeometry>();
+function shapeGeos(kind: ShapeKind): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } {
+  const geo = shapeGeometry(kind, 0.01);
+  let edges = shapeEdges.get(kind);
+  if (!edges) shapeEdges.set(kind, (edges = new THREE.EdgesGeometry(geo, 20)));
+  return { geo, edges };
+}
 
 const WHITE = new THREE.Color(1, 1, 1);
 export const GHOST_BAD = '#e43b44';
@@ -55,6 +64,8 @@ export class Ghost3d {
   private readonly stairDash: THREE.LineSegments;
   private readonly box = new THREE.Group();
   private readonly stair = new THREE.Group();
+  /** D16: one fill + solid + dashed set per fence / slab / pane, made on first use. */
+  private readonly shapes = new Map<ShapeKind, { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments }>();
 
   constructor(parent: THREE.Object3D) {
     const { geo, edges } = stairGeos();
@@ -75,11 +86,31 @@ export class Ghost3d {
     this.group.visible = false;
   }
 
+  private shapeSet(kind: ShapeKind): { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments } {
+    let set = this.shapes.get(kind);
+    if (!set) {
+      const { geo, edges } = shapeGeos(kind);
+      const fill = new THREE.Mesh(geo, this.fillMat);
+      const solid = new THREE.LineSegments(edges, this.solidMat);
+      const dash = new THREE.LineSegments(edges, this.dashMat);
+      dash.computeLineDistances();
+      for (const o of [fill, solid, dash]) o.renderOrder = 5;
+      const group = new THREE.Group();
+      group.add(fill, solid, dash);
+      this.group.add(group);
+      set = { group, solid, dash };
+      this.shapes.set(kind, set);
+    }
+    return set;
+  }
+
   show(s: GhostShape): void {
     const stairs = s.kind === 'stairs';
-    this.box.visible = !stairs;
+    const shaped = s.kind !== 'box' && s.kind !== 'stairs' ? this.shapeSet(s.kind) : null;
+    this.box.visible = !stairs && !shaped;
     this.stair.visible = stairs;
-    if (stairs) {
+    for (const [k, set] of this.shapes) set.group.visible = k === s.kind;
+    if (stairs || shaped) {
       this.group.scale.set(1, 1, 1);
       this.group.rotation.y = stairYaw(s.facing);
     } else {
@@ -95,6 +126,7 @@ export class Ghost3d {
     this.solidMat.color.set(s.mode === 'bad' ? '#ff9aa0' : punch ? GHOST_PUNCH : '#ffffff');
     for (const o of [this.boxSolid, this.stairSolid]) o.visible = s.near;
     for (const o of [this.boxDash, this.stairDash]) o.visible = !s.near;
+    if (shaped) (shaped.solid.visible = s.near, shaped.dash.visible = !s.near);
     this.group.visible = true;
   }
 }
@@ -142,6 +174,7 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   furniture: 'Furniture there',
   floor: 'Not floor',
   stairs: 'Stairs: no top',
+  no_top: 'No top',
   stacked: 'Single block only',
   wrong_room: 'Not here',
   not_buildable: 'Cannot build',

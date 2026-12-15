@@ -32,6 +32,7 @@ import type { Loot } from './loot.ts';
 import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 import { findHits, geodeSwing, openFind } from './rockFinds.ts';
+import { deepBlockDrop } from './mineBands.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -233,6 +234,13 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   if (find && openFind(r, cell, find, now, rng, hooks, at)) return;
   if (!b.drop) return;
   if (b.filler) {
+    // D12 M3: in a deep band a plain stone may be the band's building block instead (a seeded roll per cell, no rng drawn, no gem).
+    const deep = d.cave ? deepBlockDrop(kind, r.map.seed, d.depth, cell) : null;
+    if (deep) {
+      hooks.addLoot([{ item: deep.block, qty: 1, rank: deep.rank }], at);
+      r.events.push({ t: 'deep_block', cell, item: deep.block });
+      return;
+    }
     if (rng() < DIG_FILLER_DROP_CHANCE) hooks.addFiller({ item: b.drop.item, qty: 1 }, at);
     return;
   }
