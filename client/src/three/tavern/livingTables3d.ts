@@ -14,6 +14,18 @@ import { servedItem } from './guestPose.ts';
 const REACH_TABLE = 0.72;
 const REACH_BAR = 0.55;
 
+/** Shared with Build mode. The full dish is drawn in front of the guest, independently of the leftover spot. */
+export function servedPose(seat: Pick<Guest, 'x' | 'y' | 'facing'>, bar: boolean) {
+  const spin = YAW[seat.facing];
+  const reach = bar ? REACH_BAR : REACH_TABLE;
+  return {
+    x: seat.x / U + Math.sin(spin) * reach,
+    y: (bar ? SURFACE_Y.bar : SURFACE_Y.table) ?? 0.82,
+    z: seat.y / U + Math.cos(spin) * reach,
+    spin,
+  };
+}
+
 const noRaycast = (): void => {};
 
 interface Shown {
@@ -118,10 +130,7 @@ export class LivingTables3d {
     for (const g of guests) {
       const item = servedItem(g);
       if (!item) continue;
-      const bar = g.kind2 === 'bar';
-      const yaw = YAW[g.facing];
-      const reach = bar ? REACH_BAR : REACH_TABLE;
-      want.set(`g${g.id}`, { item, empty: false, x: g.x / U + Math.sin(yaw) * reach, y: (bar ? SURFACE_Y.bar : SURFACE_Y.table) ?? 0.82, z: g.y / U + Math.cos(yaw) * reach, spin: yaw });
+      want.set(`g${g.id}`, { item, empty: false, ...servedPose(g, g.kind2 === 'bar') });
     }
     for (const m of mess) {
       if (!m.dish) continue;

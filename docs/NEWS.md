@@ -1,3 +1,5 @@
+2026-12-16 [Tables] Hold a decoration over a table in Build to see a plate ring for each chair. Move away or cancel to clear the rings.
+2026-12-16 [Kitchen / brewing] Look for this week's favourites at the stove and barrel once cravings open. Check the crops for your batch and see how skills affect time and yield.
 2026-12-15 [App / tavern] Check for updates and read What's new under Settings, App. Older square taverns with open kitchens also get a hearth and a shelf.
 2026-12-15 [Garden / Book] Follow discovered seed mixes in the Book. Open From the garden at the barrel to check the seeds in your bag and plan your brew.
 2026-12-15 [Winter / visits] Pick a ticket goal at Wren's stall. Look for Visit beside a listed host in Here now.

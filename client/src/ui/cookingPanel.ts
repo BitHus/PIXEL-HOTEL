@@ -6,7 +6,7 @@
 
 import { rankName } from './rank.ts';
 import {
-  FOOD_TYPES, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
+  FOOD_TYPES, batchInputs, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
   cookYield, againCookQty, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
@@ -16,7 +16,14 @@ import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
 
+export function recipeCraving(): HTMLElement {
+  const star = el('div', 'catalog-sub crave-star', '\u2605 Craved this week');
+  star.style.color = 'var(--gold, #feae34)';
+  return star;
+}
+
 export interface CookingHooks {
+  craved?(id: FoodType['id']): boolean;
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
   start(stoveUid: number, food: FoodType, qty: number): void;
@@ -103,27 +110,32 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
   const row = (f: FoodType, p: Player): HTMLElement => {
-    const can0 = maxBatchWith(p.materials, f, stoveBatchMaxOf(bonusesOf(p))) >= 1;
+    const skills = bonusesOf(p);
+    const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(skills));
+    const can0 = can > 0;
+    const n = Math.min(qty, can);
     const r = el('div', `catalog-row recipe-card${can0 ? ' ready' : ' cant'}`);
     const slot = iconBox(materialIconUrl(f.id));
     const needs = el('div', 'recipe-needs');
     const inputs: RecipeInput[] = [];
-    for (const [id, n] of Object.entries(f.inputs) as [MaterialId, number][]) {
+    for (const [id, need] of Object.entries(batchInputs(f, n || 1)) as [MaterialId, number][]) {
       const have = p.materials[id] ?? 0;
-      inputs.push({ id, have, need: n });
-      needs.append(needChip(id, have, n));
+      inputs.push({ id, have, need });
+      needs.append(needChip(id, have, need));
     }
     const owned = p.materials[f.id] ?? 0;
     const info = el('div', 'catalog-info');
+    info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
+    if (hooks.craved?.(f.id)) info.append(recipeCraving());
     info.append(
-      rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id),
-      el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f))}.`),
+      el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
       needs,
     );
     const hint = !can0 && hooks.ingredientHint?.(inputs);
     if (hint) info.append(el('div', 'catalog-sub', hint));
-    const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(bonusesOf(p)));
-    const n = Math.min(qty, can);
+    if (can0 && (bonus > 0 || n < qty)) {
+      info.append(el('div', 'catalog-sub', `Makes ${cookYield({ qty: n, bonus })} for this batch${bonus ? ` (+${bonus} included)` : ''}.`));
+    }
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => uid !== null && hooks.start(uid, f, n), can0 ? 'primary' : '');
     b.disabled = can < 1;
     r.append(slot, info, b);
@@ -141,7 +153,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       box.append(el('div', 'catalog-name', `${cookYield(mine)} x ${food.name}`));
       if ((mine.bonus ?? 0) > 0) box.append(el('div', 'catalog-sub', `${mine.qty} from the crops and ${mine.bonus} from the prep table${mine.bonus === 1 ? '' : 's'}.`));
       if (left > 0) {
-        const total = cookMs(food);
+        const total = cookMs(food, player ? bonusesOf(player) : undefined);
         box.append(vesselBar('pot', (1 - left / total) * 100, iconBox(materialIconUrl(food.id))), el('div', 'catalog-sub', `Cooking: ready in ${cookTimeText(left)}. It cooks while the game is closed too.`));
       } else {
         box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));

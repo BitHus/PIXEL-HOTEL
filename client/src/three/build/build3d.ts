@@ -30,6 +30,7 @@ import { AlignGuides3d, alignGuides, wallCentreAt } from './alignGuides3d.ts';
 import { createPiecesList } from './piecesList3d.ts';
 import { seatLineFor } from './seatLine.ts';
 import { AisleTint3d, aislePlan } from './aisleTint3d.ts';
+import { TablePreview3d } from './tablePreview.ts';
 import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
@@ -146,6 +147,7 @@ export function setupBuild3d(h: Build3dHooks) {
   const grid = new Grid3d(h.scene);
   const mark = new SelectMark3d(h.scene);
   const glow = new SeatGlow3d(h.scene);
+  const plates = new TablePreview3d(h.scene);
   const guides = new AlignGuides3d(h.scene);
   const aisle = new AisleTint3d(h.scene); // D-TR14: faint red cells where guest routes pinch (advice only)
   let aisleSaid: string | null = null;
@@ -224,7 +226,10 @@ export function setupBuild3d(h: Build3dHooks) {
     doorMat.set(onMat ? view.room : null);
     if (!onMat) doorTag.hide();
     // D-TR14 aisle check: faint red cells + ONE toast line when the problem is new; never refuses a placement.
-    const ap = build.on || placer.active ? aislePlan(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null) : { cells: [], line: null };
+    const ghost = placer.ghostItem();
+    const moving = placer.moving ? placer.uid : null;
+    const ap = build.on || placer.active ? aislePlan(view.room, all, ghost, moving) : { cells: [], line: null };
+    plates.set(view.room, all, ghost, moving);
     aisle.set(ap.cells);
     if (ap.line && ap.line !== aisleSaid) toast(ap.line);
     aisleSaid = ap.line;
@@ -444,6 +449,7 @@ export function setupBuild3d(h: Build3dHooks) {
     /** The items as the GameAPI last returned them (placed and in the bag). */
     setItems(items: FurnitureItem[]) {
       all = items;
+      if (placer.active) plates.set(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null);
       pieces.refresh();
     },
     /**

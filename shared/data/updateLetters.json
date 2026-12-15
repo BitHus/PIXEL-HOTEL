@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-16",
+      "title": "Room for supper",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Try a vase on a table with chairs. The little rings show where the plates will go.",
+        "Once the chalkboard shows what guests crave, look for the same stars at the stove and brewing barrel.",
+        "Turn up the batch size at the stove to see how many crops to bring. The recipe counts the extra help from your prep table too."
+      ],
+      "ps": "P.S. Quill set a place for himself, then another for his crumbs."
+    },
+    {
       "id": "2026-12-15",
       "title": "From seed to supper",
       "seal": "ale",

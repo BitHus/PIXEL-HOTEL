@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  cookMs, getDrinkType, getMaterialType, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  brewMs, brewMugsOf, cookMs, getDrinkType, getMaterialType, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -14,6 +14,7 @@ import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { stageOpen } from '../game/stageStore.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
@@ -57,16 +58,20 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     await store.refresh();
   };
 
+  const craved = (id: string): boolean => stageOpen('cravings') && isCraved(id, store.view.craved ?? []);
+
   // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
   let eventDrinks = false;
   const brewing = createBrewingPanel(ui, {
+    craved,
+    skills: () => store.skills,
     splicesFound: () => store.player.splicesFound,
     ingredientHint,
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
         const d = getDrinkType(drink);
-        toast(ok ? `Brewing ${d.mugs} mugs of ${d.name}: ready in ${cookTimeText(d.minutes * 60_000)}.` : 'You need more crops, and a free barrel.');
+        toast(ok ? `Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(brewMs(drink, store.skills))}.` : 'You need more crops, and a free barrel.');
         await after();
       }),
     collect: (barrelUid) =>
@@ -79,10 +84,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   panels.add('brewing', brewing.el);
 
   const cooking = createCookingPanel(ui, {
+    craved,
     ingredientHint,
     start: (stoveUid, food, qty) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
-        toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food))}.` : 'You need more crops.');
+        toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.` : 'You need more crops.');
         await after();
       }),
     collect: (stoveUid) =>
@@ -199,7 +205,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     openCooking(uid) {
       cooking.open(uid);
-      cooking.setBonus(prepBonus(h.items(), h.room(), uid));
+      cooking.setBonus(prepBonus(h.items(), h.room(), uid, store.skills));
       cooking.refresh(store.player);
       cooking.setCooks(store.view.cooks);
       panels.show('cooking');

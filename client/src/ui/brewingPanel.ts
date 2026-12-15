@@ -3,7 +3,7 @@
 // time, mugs, value of one mug) and a Brew button. Brewing: the drink, a progress bar and the time left. Ready: Collect (the
 // mugs never reach the bag by themselves). More barrels = more brews at once.
 
-import { brewCards, brewMs, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
+import { brewCards, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
@@ -11,10 +11,12 @@ import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
-import { cookTimeText, needChip, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
+import { cookTimeText, needChip, recipeCraving, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 
 export interface BrewingHooks {
+  skills?(): Bonuses;
+  craved?(drink: BrewCard['id']): boolean;
   splicesFound?(): readonly string[];
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a brew of `drink` in the open barrel. */
@@ -98,14 +100,16 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
 
   const card = (c: BrewCard): HTMLElement => {
     const d = getDrinkType(c.id);
+    const skills = hooks.skills?.();
     const row = el('div', `catalog-row recipe-card${c.can ? ' ready' : ' cant'}`);
     const needs = el('div', 'recipe-needs');
     for (const i of c.inputs) needs.append(needChip(i.id, i.have, i.need));
     const info = el('div', 'catalog-info');
     const owned = materials[c.id] ?? 0;
+    info.append(rankName('div', 'catalog-name', owned > 0 ? `${d.name} (${owned})` : d.name, c.id));
+    if (hooks.craved?.(c.id)) info.append(recipeCraving());
     info.append(
-      rankName('div', 'catalog-name', owned > 0 ? `${d.name} (${owned})` : d.name, c.id),
-      el('div', 'catalog-sub', `${c.mugs} mugs, ${cookTimeText(brewMs(c.id))}. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
+      el('div', 'catalog-sub', `${brewMugsOf(c.mugs, skills)} mugs, ${cookTimeText(brewMs(c.id, skills))}. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
       needs,
     );
     const hint = !c.can && hooks.ingredientHint?.(c.inputs);
@@ -124,11 +128,12 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     if (mine) {
       lastDrink.set(mine.barrelUid, mine.drink);
       const d = getDrinkType(mine.drink);
+      const skills = hooks.skills?.();
       const left = brewReadyInMs(mine, now());
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
-      box.append(el('div', 'catalog-name', `${d.mugs} mugs of ${d.name}`));
+      box.append(el('div', 'catalog-name', `${brewMugsOf(d.mugs, skills)} mugs of ${d.name}`));
       if (left > 0) {
-        box.append(vesselBar('tankard', (1 - left / brewMs(mine.drink)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
+        box.append(vesselBar('tankard', (1 - left / brewMs(mine.drink, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
       } else {
         box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));
       }
