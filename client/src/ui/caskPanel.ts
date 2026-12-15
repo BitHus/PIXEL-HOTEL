@@ -40,14 +40,18 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
   const picked = new Map<number, { drink: BaseDrinkId; qty: number }>();
 
   const card = (v: CaskSlotView, rack: number): HTMLElement => {
-    const row = el('div', `cask-card${v.cask ? '' : ' empty'}`);
+    const row = el('div', v.cask ? `cask-card tier-${v.tier}` : 'cask-card empty');
     if (v.cask) {
       const d = getMaterialType(v.cask.drink);
       const head = el('div', 'tap-head');
       head.append(rankName('span', 'tap-name', `${v.cask.mugs} x ${d.name}`, v.cask.drink), el('span', `cask-tier tier-${v.tier}`, tierLabel(v.tier)));
       const bar = el('div', 'cask-bar');
       const fill = el('div', 'cask-fill');
-      fill.style.setProperty('--fill-pct', `${Math.round(v.progress * 100)}%`);
+      const percent = Math.round(v.progress * 100);
+      fill.style.setProperty('--fill-pct', `${percent}%`);
+      bar.setAttribute('role', 'progressbar');
+      bar.setAttribute('aria-label', `${d.name} ripening to ${tierLabel(v.cap)}`);
+      bar.setAttribute('aria-valuenow', String(percent));
       bar.append(fill);
       const actions = el('div', 'tap-actions');
       actions.append(el('div', 'catalog-sub', caskStatusText(v) + (v.tier === 'fresh' ? ` ${CASK_EARLY_TEXT}` : '')), textButton('Collect', () => hooks.collect(rack, v.slot)));

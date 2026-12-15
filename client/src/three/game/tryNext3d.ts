@@ -7,8 +7,22 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import type { HudIcon } from '../core/hudIcons.ts';
+import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
+import { renderedIcon } from '../../ui/tabIcons.ts';
+import { furnitureIconUrl } from '../../ui/itemIcon.ts';
+import { HUD_ICON, type HudIcon } from '../core/hudIcons.ts';
 import './tryNext3d.css';
+
+// Match each goal to the picture on its menu tile or the station in the catalog.
+const GOAL_ICON: Record<Exclude<TryNextGoal['loop'], 'brew' | 'cook'>, IconName> = {
+  commission: HUD_ICON.commissions, supply: 'sprout', plant: 'shovel',
+  quest: HUD_ICON.quests, book: HUD_ICON.book, gear: HUD_ICON.workshop,
+};
+
+function goalIcon(loop: TryNextGoal['loop']): SVGSVGElement {
+  if (loop === 'brew' || loop === 'cook') return renderedIcon(furnitureIconUrl(loop === 'brew' ? 'brewing_barrel' : 'stove'));
+  return pixelIcon(GOAL_ICON[loop]);
+}
 
 export interface TryNext3dHooks {
   api: GameAPI;
@@ -93,7 +107,9 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       ...goals.map((g) => {
         const row = el('div', 'tn-row');
         const text = el('div', 'tn-text');
-        text.append(el('div', 'tn-title', g.title), el('div', 'tn-why', g.why));
+        const title = el('div', 'tn-title');
+        title.append(goalIcon(g.loop), g.title);
+        text.append(title, el('div', 'tn-why', g.why));
         const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && h.oneWorld);
         const label = directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
         const b = el('button', 'btn small tn-go', label);

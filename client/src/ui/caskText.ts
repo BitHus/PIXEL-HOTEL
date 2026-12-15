@@ -31,7 +31,11 @@ export function caskStatusText(v: CaskSlotView): string {
   if (!v.cask) return 'Free slot.';
   if (v.nextInMs === 0) return `${tierLabel(v.tier)}: ready to collect.`;
   const next: CaskTier = v.tier === 'fresh' ? 'aged' : v.tier === 'aged' ? 'vintage' : 'reserve';
-  return `${tierLabel(next)} in ${cookTimeText(v.nextInMs)}.`;
+  const minutes = Math.ceil(v.nextInMs / 60_000);
+  const rest = minutes % 60;
+  const time = v.nextInMs < 3_600_000 ? cookTimeText(v.nextInMs)
+    : `${Math.floor(minutes / 60)} h${rest ? ` ${rest} min` : ''}`;
+  return `${tierLabel(next)} in ${time}.`;
 }
 
 /** The three (CASK_SLOTS) slots of one rack at time `at`, free ones too. */

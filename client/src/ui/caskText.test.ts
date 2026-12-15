@@ -13,6 +13,14 @@ describe('cask slot views', () => {
     expect(caskStatusText(v[0]!)).toBe('Free slot.');
     expect(v[1]!.cask).toBe(cask);
   });
+  it('shows long waits in hours and rounds up without changing the last minute', () => {
+    const slot = caskSlotViews([cask], 5, 1000)[1]!;
+    const text = (nextInMs: number) => caskStatusText({ ...slot, nextInMs });
+    expect(text(540 * 60_000)).toBe('Aged in 9 h.');
+    expect(text(149 * 60_000 + 1)).toBe('Aged in 2 h 30 min.');
+    expect(text(59_000)).toBe('Aged in 59 s.');
+    expect(text(1)).toBe('Aged in 1 s.');
+  });
   it('ignores casks of another rack', () => {
     expect(caskSlotViews([cask], 6, 1000).every((s) => s.cask === null)).toBe(true);
   });

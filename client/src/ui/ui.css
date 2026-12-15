@@ -3705,6 +3705,15 @@
   min-width: var(--touch);
   min-height: var(--touch);
 }
+.cask-card:not(.empty) > .tap-actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.cask-card:not(.empty) > .tap-actions .btn {
+  flex-shrink: 0;
+}
 .cask-card-actions {
   grid-column: 1 / -1;
   display: flex;
@@ -3723,25 +3732,25 @@
   height: 100%;
   width: var(--fill-pct, 0%);
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--outline) calc(100% / 12 - 1px) calc(100% / 12)),
+    repeating-linear-gradient(90deg, transparent 0 calc(max(8px, 100% / 12) - 1px), var(--outline) calc(max(8px, 100% / 12) - 1px) calc(max(8px, 100% / 12))),
     linear-gradient(#e4a672 0 60%, #b86f50 60% 100%);
   border-right: var(--px) solid #fee761;
   transition: width 0.25s steps(6);
 }
 .cask-card.tier-aged .cask-fill {
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--outline) calc(100% / 12 - 1px) calc(100% / 12)),
+    repeating-linear-gradient(90deg, transparent 0 calc(max(8px, 100% / 12) - 1px), var(--outline) calc(max(8px, 100% / 12) - 1px) calc(max(8px, 100% / 12))),
     linear-gradient(#feae34 0 60%, #f77622 60% 100%);
 }
 .cask-card.tier-vintage .cask-fill {
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--outline) calc(100% / 12 - 1px) calc(100% / 12)),
+    repeating-linear-gradient(90deg, transparent 0 calc(max(8px, 100% / 12) - 1px), var(--outline) calc(max(8px, 100% / 12) - 1px) calc(max(8px, 100% / 12))),
     linear-gradient(#e43b44 0 60%, #a22633 60% 100%);
   border-right-color: #f6757a;
 }
 .cask-card.tier-reserve .cask-fill {
   background:
-    repeating-linear-gradient(90deg, transparent 0 calc(100% / 12 - 1px), var(--outline) calc(100% / 12 - 1px) calc(100% / 12)),
+    repeating-linear-gradient(90deg, transparent 0 calc(max(8px, 100% / 12) - 1px), var(--outline) calc(max(8px, 100% / 12) - 1px) calc(max(8px, 100% / 12))),
     linear-gradient(#b55088 0 60%, #68386c 60% 100%);
   border-right-color: #f6757a;
 }

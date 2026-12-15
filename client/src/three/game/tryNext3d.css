@@ -20,7 +20,16 @@
   min-width: 0;
 }
 #ui .trynext-panel .tn-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-wrap: anywhere;
   color: #fee761;
+}
+#ui .trynext-panel .tn-title > .pixel-icon {
+  flex: none;
+  width: 24px;
+  height: 24px;
 }
 #ui .trynext-panel .tn-why {
   font-size: 0.85em;

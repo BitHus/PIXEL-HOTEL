@@ -296,13 +296,17 @@ function hatch(g: THREE.Group, w: number): void {
 
 function brewing(g: THREE.Group): void {
   fatBarrel(g, 0, 0, 0, 1.15, 'oak', iron('steel'), 'tan');
-  // A fat brass bung with a glass airlock bubble, and a cream label on the front.
+  // A fat brass bung with a glass airlock bubble.
   cy(g, 0.1, 0.12, 0.09, brass(), 0, 1.04, 0, 10);
   rod(g, [0, 1.12, 0], [0, 1.26, 0], 0.035, brass(), 8);
   sph(g, 0.09, glass('cyan', 0.6), 0, 1.33, 0);
-  rb(g, 0.3, 0.2, 0.03, 'cream', 0, 0.58, 0.475, 0.012);
-  bx(g, 0.2, 0.03, 0.012, 'walnut', 0, 0.7, 0.492, 0);
-  bx(g, 0.14, 0.03, 0.012, 'walnut', 0, 0.63, 0.492, 0);
+  // A tankard carved into the sign between the hoops. Step the foam over the rim.
+  rb(g, 0.4, 0.26, 0.048, 'walnut', 0, 0.566, 0.47, 0.022);
+  bx(g, 0.17, 0.135, 0.014, 'tan', -0.035, 0.6, 0.499, 0);
+  bx(g, 0.1, 0.11, 0.012, 'tan', 0.09, 0.615, 0.497, 0);
+  bx(g, 0.05, 0.05, 0.012, 'walnut', 0.075, 0.645, 0.501, 0);
+  bx(g, 0.21, 0.045, 0.018, 'cream', -0.035, 0.73, 0.502, 0);
+  bx(g, 0.09, 0.035, 0.014, 'cream', -0.055, 0.765, 0.5, 0);
 }
 
 function crate(g: THREE.Group): void {
