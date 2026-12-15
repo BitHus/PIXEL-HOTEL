@@ -8,6 +8,8 @@ Owner feedback 15 Dec ("like the idea, needs more polish, study how other games 
   The word works only on the dev server and local hosts (api/pageQuery.ts), so pocketbarrel.com and GitHub Pages never show it.
 - While the tavern is on screen the real room and the guests are hidden and the mock boxes stand on the same cells (18 x 16:
   6 back rows + the 10 hall rows). The avatar still walks the REAL room's grid (look only): walk through a mock wall = expected.
+  Every other scene object (guests, garland, claw, marks) hides too; after leaving the tavern with the word on, reload the page.
+- Cost measured (412, night): today 84 calls / 57.8k tris, mock apart 23 / 24.9k, compact 22 / 23.4k (the mock replaces the room).
 - Code: client/src/three/tavern/kitchenMock.ts (the two layouts as character maps + the route check, pure, tested in
   kitchenMock.test.ts), kitchenMock3d.ts (the boxes), one hook in tavernLife3d.ts (`?kitmock`).
 - Shots: docs/art-sheets/kitchen-15dec/ (before / apart / compact; `-game` = the opening view, `-overview` = zoomed out,
