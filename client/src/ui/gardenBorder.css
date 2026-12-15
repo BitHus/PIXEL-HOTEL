@@ -1,0 +1,68 @@
+/* BV1. A top-down plan in the item card's scroll area. */
+.item-card .garden-border {
+  flex: none;
+  white-space: normal;
+  padding: 0 8px;
+  font-size: var(--fs-sm);
+  line-height: 1.25;
+  background: var(--night, #181425);
+  border: 1px solid var(--ui-line);
+  border-radius: 6px;
+}
+.garden-border summary {
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 12px 0;
+  cursor: pointer;
+  color: var(--ui-accent, #feae34);
+}
+.garden-border .border-sizes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.item-card .garden-border .border-sizes .btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  margin: 0;
+  min-width: 0;
+  min-height: 44px;
+  padding: 2px;
+  font-size: var(--fs-sm);
+}
+.item-card .garden-border .btn[aria-pressed="true"] {
+  outline: 2px solid var(--ui-accent, #feae34);
+  outline-offset: -2px;
+  background: var(--ui-cell, #262b44);
+  color: var(--ui-accent, #feae34);
+}
+.garden-border .border-preview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+}
+.garden-border .border-grid {
+  display: grid;
+  justify-self: center;
+  gap: 2px;
+}
+.garden-border .border-tile {
+  width: min(22px, 5vw);
+  aspect-ratio: 1;
+  background: #262b44 center / contain no-repeat;
+  border-radius: 3px;
+  box-sizing: border-box;
+}
+.garden-border .border-tile.missing { opacity: 0.5; border: 1px dashed #f6757a; }
+.garden-border .border-tile.inside {
+  background: repeating-linear-gradient(0deg, #733e39 0 3px, #3e2731 3px 5px);
+  box-shadow: inset 0 0 0 1px #b86f50;
+}
+.garden-border .border-counts { display: grid; gap: 4px; }
+.garden-border .border-short { color: #ffabaa; }
+.garden-border .border-ready { color: #a8e6b8; }
+.garden-border .border-note { font-size: var(--fs-xs); margin-bottom: 8px; }

@@ -45,6 +45,7 @@ export interface InventoryDrawerHooks {
   couldTryLooked?(id: string): void;
   /** GP3-6 / GP3-12: the loop line for a material ("Next: Root ale at the barrel -> the taps"), or null. */
   next?(id: string): string | null;
+  furnitureMix?(id: string): string | null;
   /** The hotbar element: the peek row (the handle goes on it, it rides up with the sheet). */
   hotbar: HTMLElement;
   /** The Bag button at the hotbar's right end (toggles the drawer). */
@@ -283,7 +284,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const sub = e.kind === 'clothes' ? `spare x${e.count}` : `x${e.count}${e.kind === 'material' ? `, worth ${getMaterialType(e.id as MaterialId).baseValue} gems each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
-    const next = e.kind === 'material' ? (h.next?.(e.id) ?? null) : null;
+    const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;
     const nextEl = next ? chainEl(next) : null;
     const acts = el('span', 'inv3d-acts');
     if (e.kind === 'furniture') {

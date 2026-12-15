@@ -2,6 +2,8 @@
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
 import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
+import './gardenBorder.css';
+import { BED_SIZES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
@@ -62,6 +64,49 @@ export function setItemCardLineage(f: typeof lineageData): void {
   lineageData = f;
 }
 
+/** BV1. Supplied by the 3D bag so a card opened by a hold uses the same stock as the drawer. */
+let cardStock: ((id: MaterialId) => number) | null = null;
+export function setItemCardStock(stock: typeof cardStock): void {
+  cardStock = stock;
+}
+
+function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLElement {
+  const fold = el('details', 'garden-border');
+  const sizes = el('div', 'border-sizes');
+  sizes.setAttribute('role', 'group');
+  sizes.setAttribute('aria-label', 'Outside dimensions in blocks');
+  const grid = el('div', 'border-grid');
+  grid.setAttribute('aria-hidden', 'true');
+  const counts = el('div', 'border-counts');
+  counts.setAttribute('aria-live', 'polite');
+  const preview = el('div', 'border-preview');
+  preview.append(grid, counts);
+  fold.append(el('summary', '', 'Plan a garden border'), sizes, preview, el('div', 'border-note', 'One layer on clear, level ground. Planning uses no blocks.'));
+  let choice: typeof BED_SIZES[number] = BED_SIZES[0];
+  const draw = (): void => {
+    const have = stock(id);
+    const plan = gardenBorder(choice, have);
+    const icon = materialIconUrl(id);
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(BED_SIZES[i] === choice)));
+    grid.style.gridTemplateColumns = `repeat(${plan.width}, 1fr)`;
+    grid.replaceChildren(...plan.cells.map((kind) => {
+      const tile = el('span', `border-tile ${kind}`);
+      if (kind !== 'inside') tile.style.backgroundImage = `url("${icon}")`;
+      return tile;
+    }));
+    counts.replaceChildren(
+      el('strong', '', `${plan.needed} blocks`),
+      el('span', '', `${have} in bag`),
+      el('span', plan.short ? 'border-short' : 'border-ready', plan.short ? `${plan.short} short` : 'Enough blocks'),
+      el('span', '', `${plan.inside} spaces inside`),
+    );
+  };
+  const buttons = BED_SIZES.map((size) => textButton(size.join(' × '), () => { choice = size; draw(); }, 'small'));
+  sizes.append(...buttons);
+  fold.addEventListener('toggle', () => { if (fold.open) draw(); });
+  return fold;
+}
+
 /** The card element for an item (no shade). */
 export function buildItemCard(id: string, close: () => void): HTMLElement {
   const f = itemFacts(id);
@@ -93,6 +138,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
+    ...(cardStock && gardenBlock(id) ? [borderPlanner(id, cardStock)] : []),
     ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
     ...(firstText ? [el('p', 'ic-line ic-first', firstText)] : []),
     ...(companion ? [el('p', 'ic-line ic-companion', companion)] : []),

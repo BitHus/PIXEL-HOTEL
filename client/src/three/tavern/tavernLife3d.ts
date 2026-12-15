@@ -144,7 +144,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const kitWord = new URLSearchParams(pageSearch()).get('kitmock');
   const kitLayout = mockOf(kitWord);
   const kitMock = kitLayout ? new KitchenMock3d(h.scene, room, kitLayout, () => [me.c.root]) : null;
-  const tables = new LivingTables3d(h.scene);
+  const tables = new LivingTables3d(h.scene, room);
   // TAVERN 10 DEC TABLE LIFE (tableLife.ts): a toast lifts the table's mug into the hand; where mugs meet they clink, foam flies, and the
   // whole room's toast round throws a few gold flecks and cheers. Looks and sound only.
   guests.onToastHold = (id, up) => tables.lift(id, up);

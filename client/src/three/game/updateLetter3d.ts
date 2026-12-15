@@ -1,4 +1,4 @@
-// UPDATE LETTER (3D, owner 3 Dec): on load, when the newest letter (shared/data/updateLetters.json) is not the one this device last read,
+// UPDATE LETTER (3D, owner 3 Dec): on load, when the newest letter (shared/data/updateLetters.json) is newer than the one this device last read,
 // Quill the post-pigeon flaps in, drops a sealed letter and flies off; a tap unfolds it on a parchment card. Close (or the letter's end)
 // stores the id. 'Past letters' = a little bundle: older letters stay readable. Settings > Controls has an off switch. The read id lives
 // on the device (3D page storage), never in the save. Reduced motion = the letter just appears and unfolds without movement.
@@ -71,9 +71,11 @@ const reduced = (): boolean => window.matchMedia?.('(prefers-reduced-motion: red
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 /** '2026-12-03' -> '3 Dec 2026' for the date stamp (anything else is shown as it is). */
 export function letterStamp(id: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(id);
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:-(\d{2}))?$/.exec(id);
   const month = m ? MONTHS[Number(m[2]) - 1] : undefined;
-  return m && month ? `${Number(m[3])} ${month} ${m[1]}` : id;
+  if (!m || !month) return id;
+  const date = `${Number(m[3])} ${month} ${m[1]}`;
+  return m[4] ? `${date} \u00b7 ${Number(m[4])}` : date;
 }
 
 /** R1 (O24): a small feather beside the kicker line (flat SVG mark, ink + clay). */

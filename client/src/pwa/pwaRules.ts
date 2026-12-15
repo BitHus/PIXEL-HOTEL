@@ -147,8 +147,9 @@ export function parseVersionInfo(raw: unknown): VersionInfo | null {
  * have as its newest due letter (`currentNewestId`), else 'New version' (a fix without a letter, no file, or a letter not due yet).
  */
 export function updateHeadline(info: VersionInfo | null, currentNewestId: string | null, today: string): string {
-  const newest = info?.letters.find((l) => l.id <= today);
-  if (!newest || newest.title === '' || newest.id === currentNewestId) return 'New version';
+  // Match lettersDue without importing the game's data into the worker or Vite config.
+  const newest = info?.letters.find((l) => l.id.slice(0, 10) <= today);
+  if (!newest || newest.title === '' || (currentNewestId !== null && newest.id <= currentNewestId)) return 'New version';
   return `New: ${newest.title}`;
 }
 

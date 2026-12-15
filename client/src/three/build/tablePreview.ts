@@ -1,7 +1,6 @@
 // F-TR5. Preview only the place settings on the surface under a decoration. Seat comfort stays on the floor.
 import * as THREE from 'three';
 import { getFurnitureType, isWorkingPiece, kitchenZone, tavernSeats, type FurnitureItem, type Room } from '@pixel-hotel/shared';
-import { surfaceY } from '../room/roomView.ts';
 import { servedPose } from '../tavern/livingTables3d.ts';
 
 export class TablePreview3d {
@@ -38,11 +37,10 @@ export class TablePreview3d {
     }
     const mesh = this.mesh;
     // Above the ghost footprint at +0.02, including surfaces higher than the standard table.
-    const y = surfaceY(table.typeId) + 0.03;
     mesh.count = seats.length;
     for (const [i, seat] of seats.entries()) {
-      const { x, z } = servedPose(seat, false);
-      mesh.setMatrixAt(i, this.matrix.makeTranslation(x, y, z));
+      const { x, y, z } = servedPose(seat, false, table);
+      mesh.setMatrixAt(i, this.matrix.makeTranslation(x, y + 0.03, z));
     }
     mesh.instanceMatrix.needsUpdate = true;
     mesh.computeBoundingSphere();

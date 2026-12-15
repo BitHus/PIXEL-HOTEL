@@ -137,7 +137,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
       if (line) return { name, rank, line, value: m.baseValue };
     }
     const kind: Record<string, string> = {
-      material: 'A material', block: 'A block you can place and punch out again', seed: 'A seed you plant', crop: 'A crop from the farm',
+      material: 'A material', block: 'A building block you can place by hand', seed: 'A seed you plant', crop: 'A crop from the farm',
       food: 'A dish cooked at the stove', drink: 'A drink for the taps', fish: 'A fish from the lake', thing: 'Something fished up',
     };
     return { name, rank, line: `${kind[m.group] ?? 'An item'}.`, value: m.baseValue };

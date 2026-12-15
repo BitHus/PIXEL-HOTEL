@@ -3,10 +3,10 @@
 // Models are POOLED per item (and per full / empty look): a model is cloned once (geometry and materials shared) and reused, so a serve builds no
 // geometry. Nothing here is pickable (raycast off), so a tap on a plate still reaches the table or guest behind it.
 import * as THREE from 'three';
-import type { Guest, MaterialId, Mess } from '@pixel-hotel/shared';
+import { footprintRect, kitchenZone, tavernSeats, type FurnitureItem, type Guest, type MaterialId, type Mess, type Room } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { U } from '../kit.ts';
-import { SURFACE_Y } from '../models.ts';
+import { surfaceY } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 import { servedItem } from './guestPose.ts';
 
@@ -14,13 +14,30 @@ import { servedItem } from './guestPose.ts';
 const REACH_TABLE = 0.72;
 const REACH_BAR = 0.55;
 
-/** Shared with Build mode. The full dish is drawn in front of the guest, independently of the leftover spot. */
-export function servedPose(seat: Pick<Guest, 'x' | 'y' | 'facing'>, bar: boolean) {
+/** Build mode, the full dish and its empty plate use the same visual setting. */
+export function servedPose(seat: Pick<Guest, 'x' | 'y' | 'facing'>, bar: boolean, table?: FurnitureItem) {
   const spin = YAW[seat.facing];
   const reach = bar ? REACH_BAR : REACH_TABLE;
+  const height = surfaceY(bar ? 'bar' : table?.typeId ?? 'table');
+  if (!bar && table?.typeId === 'table') {
+    // The starter has a candle in the middle and a raised runner across its short axis.
+    // End dishes sit on wood. Side dishes sit on the cloth, clear of the 0.41-wide rims.
+    const r = footprintRect(table);
+    const wide = r.w > r.h;
+    const cx = r.x + r.w / 2, cz = r.y + r.h / 2;
+    const end = wide === (seat.facing === 'left' || seat.facing === 'right');
+    const along = (end ? 0.74 : 0.36) * ((wide ? seat.x - cx : seat.y - cz) < 0 ? -1 : 1);
+    const across = end ? 0 : 0.225 * ((wide ? seat.y - cz : seat.x - cx) < 0 ? -1 : 1);
+    return {
+      x: cx / U + (wide ? along : across),
+      y: height + (end ? 0 : 0.017),
+      z: cz / U + (wide ? across : along),
+      spin,
+    };
+  }
   return {
     x: seat.x / U + Math.sin(spin) * reach,
-    y: (bar ? SURFACE_Y.bar : SURFACE_Y.table) ?? 0.82,
+    y: height,
     z: seat.y / U + Math.cos(spin) * reach,
     spin,
   };
@@ -60,7 +77,7 @@ export class LivingTables3d {
   /** TAVERN 10 DEC: guests whose mug is up in the hand for a toast (their table mug is hidden meanwhile). */
   private readonly lifted = new Set<number>();
 
-  constructor(scene: THREE.Scene) {
+  constructor(scene: THREE.Scene, private readonly layout?: { room: Room; items: readonly FurnitureItem[] }) {
     this.root.add(this.batch);
     scene.add(this.root);
   }
@@ -127,15 +144,29 @@ export class LivingTables3d {
   /** Shows the served items of eating guests and the leftovers of `mess`; call with every guest or mess change. */
   sync(guests: readonly Guest[], mess: readonly Mess[]): void {
     const want = new Map<string, Want>();
+    const layout = this.layout;
+    const seats = layout?.room.kind === 'shop' ? tavernSeats(layout.items, layout.room.id, kitchenZone(layout.room)) : [];
+    const setting = (uid: number, index: number, spot?: Mess) => {
+      const seat = seats.find(s => s.uid === uid && s.index === index);
+      // A moved chair must not pull old dishes away from their pickup point.
+      if (!seat || (spot && (spot.x !== seat.spot.x || spot.y !== seat.spot.y))) return;
+      const table = layout?.items.find(i => i.uid === seat.tableUid);
+      if (table) return servedPose(seat, false, table);
+    };
     for (const g of guests) {
       const item = servedItem(g);
       if (!item) continue;
-      want.set(`g${g.id}`, { item, empty: false, ...servedPose(g, g.kind2 === 'bar') });
+      const pose = g.seat && g.kind2 !== 'bar' ? setting(g.seat.uid, g.seat.index) : undefined;
+      want.set(`g${g.id}`, { item, empty: false, ...(pose ?? servedPose(g, g.kind2 === 'bar')) });
     }
     for (const m of mess) {
       if (!m.dish) continue;
       const bar = m.seatIndex < 0;
-      want.set(`m${m.id}`, { item: m.dish, empty: true, x: m.x / U, y: (bar ? SURFACE_Y.bar : SURFACE_Y.table) ?? 0.82, z: m.y / U, spin: m.id * 1.7 });
+      const pose = !bar ? setting(m.seatUid, m.seatIndex, m) : undefined;
+      want.set(`m${m.id}`, {
+        item: m.dish, empty: true, spin: m.id * 1.7,
+        x: pose?.x ?? m.x / U, y: pose?.y ?? surfaceY(bar ? 'bar' : 'table'), z: pose?.z ?? m.y / U,
+      });
     }
     for (const [k, s] of this.shown) {
       const w = want.get(k);

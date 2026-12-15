@@ -33,8 +33,8 @@ describe('F-TR5 table preview', () => {
     expect(mesh().visible).toBe(true);
     const points = positions(mesh());
     expect(points).toHaveLength(4);
-    for (const [x, z] of [[5.2825, 11.5], [6.7175, 11.5], [5.5, 11.2825], [6.5, 11.7175]] as const) {
-      expect(points.some(p => p.distanceTo(new THREE.Vector3(x, 0.85, z)) < 0.0001)).toBe(true);
+    for (const [x, y, z] of [[5.26, 0.85, 11.5], [6.74, 0.85, 11.5], [5.64, 0.867, 11.275], [6.36, 0.867, 11.725]] as const) {
+      expect(points.some(p => p.distanceTo(new THREE.Vector3(x, y, z)) < 0.0001)).toBe(true);
     }
     const ray = new THREE.Raycaster(new THREE.Vector3(points[0]!.x + 0.17, 3, points[0]!.z), new THREE.Vector3(0, -1, 0));
     expect(ray.intersectObject(mesh())).toEqual([]);
@@ -56,7 +56,8 @@ describe('F-TR5 table preview', () => {
     expect(first.count).toBe(seats.length);
     expect(mesh()).toBe(first);
     for (const [i, p] of positions(first).entries()) {
-      const expected = servedPose(seats[i]!, false);
+      const expected = servedPose(seats[i]!, false, rotated.find(r => r.uid === table.uid));
+      expect(p.y).toBeCloseTo(expected.y + 0.03);
       expect(p.x).toBeCloseTo(expected.x);
       expect(p.z).toBeCloseTo(expected.z);
     }

@@ -23,6 +23,25 @@ describe('update letters', () => {
     expect(letterDay(2026, 12, 3)).toBe('2026-12-03');
     expect(letterDay(2027, 1, 9)).toBe('2027-01-09');
   });
+  it('delivers later editions once on the same local day and preserves the first read ID', () => {
+    const day = '2026-12-16';
+    const letters = [mk('2026-12-17'), mk(day + '-02'), mk(day), mk('2026-12-15')];
+    expect(checkLetters(letters)).toEqual([]);
+    expect(letterToShow(letters, day, day)?.id).toBe(day + '-02');
+    expect(letterToShow(letters, day + '-02', day)).toBeNull();
+    expect(letterToShow(letters.slice(2), day + '-02', day)).toBeNull();
+    expect(letterToShow(letters, day + '-02', '2026-12-17')?.id).toBe('2026-12-17');
+    expect(lettersDue(letters, '2026-12-15')).toEqual([letters[3]]);
+    expect(pastLetters(lettersDue(letters, day))).toEqual(letters.slice(2));
+    expect(letterPick(letters, day, true, 0, day)).toBeNull();
+  });
+  it('keeps edition order lexical and rejects invalid dates or ambiguous editions', () => {
+    expect(checkLetters(['2028-02-29-99', '2028-02-29-10', '2028-02-29-09', '2028-02-29'].map(mk))).toEqual([]);
+    expect(checkLetters(['2026-12-16', '2026-12-16-02'].map(mk))).toContain('2026-12-16-02: not newest first');
+    for (const id of ['2026-02-29', '2026-12-16-00', '2026-12-16-01', '2026-12-16-2', '2026-12-16-100']) {
+      expect(checkLetters([mk(id)])).toContain(id + ': invalid date or edition');
+    }
+  });
   it('past letters skip the newest', () => {
     expect(pastLetters([mk('b'), mk('a')]).map((x) => x.id)).toEqual(['a']);
   });

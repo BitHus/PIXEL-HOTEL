@@ -11,7 +11,7 @@ import {
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
-import { openItemCard, setItemCardLineage } from '../../ui/itemCard.ts';
+import { openItemCard, setItemCardLineage, setItemCardStock } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
@@ -20,6 +20,7 @@ import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { createInventoryDrawer } from './inventoryDrawer3d.ts';
+import { furnitureMix } from './furnitureMix.ts';
 import { inventoryEntries } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
@@ -82,6 +83,7 @@ export function toolSlotsAt(hotbar: readonly (string | null | undefined)[], tool
 export async function setupInventory3d(h: Inventory3dHooks) {
   const { api, toast, panels } = h;
   let inv: Inventory = await api.getInventory();
+  setItemCardStock((id) => inv.materials[id] ?? 0);
   let selected: number | null = null;
   let material: string | null = null;
   /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
@@ -183,7 +185,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let glowing = new Set<string>();
   // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
   let gearNow: readonly string[] = [];
+  let foundMixes: readonly string[] = [];
   const drawer = createInventoryDrawer({
+    furnitureMix: id => furnitureMix(id, foundMixes, inv.materials),
     next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
     ui: h.ui,
     hotbar: hotbar.el,
@@ -334,6 +338,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     await autoFill();
     const p = await api.getPlayer();
     gearNow = p.gear;
+    foundMixes = p.splicesFound ?? [];
     h.onPlayer(p);
     const room = h.room();
     const m = inv.materials;

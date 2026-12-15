@@ -1,4 +1,4 @@
-// UPDATE LETTER (owner 3 Dec): when the newest letter in shared/data/updateLetters.json is not the one this device last read, the 3D game
+// UPDATE LETTER (owner 3 Dec): when shared/data/updateLetters.json has a letter newer than the one this device last read, the 3D game
 // shows it once. Pure helpers only; the storage of the last-read id and the card live on the client (three/game/updateLetter3d.ts).
 import data from '../data/updateLetters.json';
 import { NEW_SAVE_LETTER_QUIET_MS } from './config.ts';
@@ -7,7 +7,7 @@ export type LetterSeal = 'ale' | 'leaf' | 'star' | 'anvil';
 export type LetterDoodle = 'mug' | 'leaf' | 'star' | 'anvil';
 
 export interface UpdateLetter {
-  /** A date like '2026-12-03'; newest first in the data. */
+  /** YYYY-MM-DD, then YYYY-MM-DD-02 through -99 for later editions that day. Newest first. */
   id: string;
   title: string;
   seal: LetterSeal;
@@ -42,7 +42,7 @@ export const LETTER_BIRD = 'Quill';
 /** The letters that are due on `today` ('YYYY-MM-DD', the reader's calendar day, passed in): a letter never arrives before its date
  *  (TESTER 3 DEC 6: a letter written ahead for 4 Dec showed on 3 Dec). No `today` = all letters. Order kept (newest first). */
 export function lettersDue(letters: readonly UpdateLetter[], today?: string): readonly UpdateLetter[] {
-  return today ? letters.filter((l) => l.id <= today) : letters;
+  return today ? letters.filter((l) => l.id.slice(0, 10) <= today) : letters;
 }
 
 /** A 'YYYY-MM-DD' day from a year, month (1-12) and day. */
@@ -50,11 +50,19 @@ export function letterDay(y: number, m: number, d: number): string {
   return `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
 }
 
-/** The letter to show: the newest one (due on `today` when given) when its id differs from the last-read id, else null. */
+function datedId(id: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}(?:-(?:0[2-9]|[1-9]\d))?$/.test(id)) return false;
+  const day = id.slice(0, 10);
+  const date = new Date(day + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === day;
+}
+
+/** Compare the whole edition ID so a rollback or a local date change cannot redeliver older news. */
 export function letterToShow(letters: readonly UpdateLetter[], lastReadId: string | null | undefined, today?: string): UpdateLetter | null {
   const newest = lettersDue(letters, today)[0];
   if (!newest) return null;
-  return newest.id === lastReadId ? null : newest;
+  if (newest.id === lastReadId || (lastReadId && datedId(lastReadId) && newest.id < lastReadId)) return null;
+  return newest;
 }
 
 /** Every letter except the newest, newest first (the 'Past letters' bundle). */
@@ -67,6 +75,7 @@ export function checkLetters(letters: readonly UpdateLetter[]): string[] {
   const bad: string[] = [];
   const seen = new Set<string>();
   letters.forEach((l, i) => {
+    if (l.id !== 'welcome' && !datedId(l.id)) bad.push(`${l.id}: invalid date or edition`);
     if (seen.has(l.id)) bad.push(`${l.id}: duplicate id`);
     seen.add(l.id);
     const prev = letters[i - 1];

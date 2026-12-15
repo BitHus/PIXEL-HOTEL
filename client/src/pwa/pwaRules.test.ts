@@ -242,6 +242,17 @@ describe('U1 the update says what is new', () => {
     expect(updateHeadline(null, '2026-12-14', '2026-12-15')).toBe('New version');
     expect(updateHeadline({ build: 'b', letters: [] }, null, '2026-12-15')).toBe('New version');
   });
+  it('previews later editions on their local day while keeping the full id through version.json', () => {
+    const day = '2026-12-16';
+    const info = parseVersionInfo(versionInfoOf('abc', [
+      { id: day + '-02', title: 'Supper' },
+      { id: day, title: 'Breakfast' },
+    ]));
+    expect(updateHeadline(info, null, '2026-12-15')).toBe('New version');
+    expect(updateHeadline(info, day, day)).toBe('New: Supper');
+    expect(updateHeadline(info, day + '-02', day)).toBe('New version');
+    expect(updateHeadline(info, day + '-03', day)).toBe('New version');
+  });
   it('the chip never shows while busy, and after Later only on a place change an hour on', () => {
     expect(updateChipShows({ quiet: true, laterAt: null, now: 0, placeChanged: false })).toBe(true);
     expect(updateChipShows({ quiet: false, laterAt: null, now: 0, placeChanged: true })).toBe(false);
