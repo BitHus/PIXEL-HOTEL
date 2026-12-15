@@ -10,7 +10,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 [Five game studies and 25 earlier play checks](COMBO-COVERAGE.md) map to existing task IDs. Use the matching check when a task comes up. The stages there describe dependencies. This file sets the order.
 
-1. First hour. Start with the open reports in docs/FIXLIST.md. Correct the block purchase text in catalog3d.ts first. Breaking can lose the block. Distinguish whole pickup in Build from breaking and check precious blocks separately. Check the updated fence icon in the bag (T15B-4) and reproduce T15B-6 at the bar before changing art.
+1. First hour. Start with the open reports in docs/FIXLIST.md. The purchase dialog explains whole pickup in Build and the risk of breaking a block. Verify the return of a fence to the bag after placing and picking it up. Check the updated fence icon in the bag (T15B-4) and reproduce T15B-6 at the bar before changing art.
 2. Tavern. Verify the kitchen guide and FH-B together in one fresh game. After a successful hatch refill, compare the ready station and highlighted crop with the stated goal ([Travellers Rest](STUDY-TRAVELLERS-REST-15DEC.md)). Use the existing look, water, palette and controls.
 3. Next play pass. Watch D15 during a natural arrival and serve the pair after the map clears. Defer D28 and server work while first-hour issues remain.
 4. For every pass, check 360 and 412 px widths, desktop, and the relevant tests. Record what was actually seen. Keep a real phone check separate from browser emulation.
@@ -40,7 +40,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [ ] D28 SQUARE ROUND (F5-5): every 20 min a bell starts a 2-minute game in the square for whoever is there, NPCs fill empty places, looks-only stamp. M. shared+three. Q: the interval.
 After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NOT refill from the cut lists.
 ### Content batches between the day batches (owner 13 Dec: alternate new things with improving; plan docs/PLAN-MORE-ITEMS-10DEC.md)
-- [~] MI-12 NEW WATERS. Check the [first cast and fish rotation](STUDY-PIXEL-WORLDS-15DEC.md) with a new angler. Explain that bait is optional on the empty hook. Keep the recipe in the expanded tray and check a cast with no dish. Bake 12 icons and inspect them in the bag. Compare flotsam text at catch and in the bag. Consider dishes later. Northlight char is already in the catch table. S. art.
+- [~] MI-12 NEW WATERS. Check the [first cast and fish rotation](STUDY-PIXEL-WORLDS-15DEC.md) with a new angler. The empty hook now explains that bait is optional. Verify the first cast without a dish and the expanded tray tip. Bake 12 icons and inspect them in the bag. Compare flotsam text at catch and in the bag. Consider dishes later. Northlight char is already in the catch table. S. art.
 - [~] MI-10 FOUR OUTFITS. Icons baked 15 Dec. Remaining work includes lute idle, hatchet, tree deed, splice sources and EI-A3 pieces 20-24. M. three+art.
 - [~] MI-14 BARD'S CORNER. Bake 10 icons, check applause in the tavern and plan the A9 travelling bard. The applause bell comes from the workshop. M. three+art.
 - [ ] BV1 BLOCK PALETTE, ONE BATCH with D16: roof (clay tile, slate, thatch), plaster + brick in dye colours, path + garden (cobble, gravel, hedge). Sources: splice + stalls, never a gem payout. M. shared+three+art. Q no.
@@ -57,7 +57,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 
 ## 3. THE TAVERN LOOKS FULL (owner 10 Dec rework; plan docs/PLAN-TAVERN-LOOK-10DEC.md)
 - [ ] slice 0: shots of a furnished tavern (level 1 and 3) before (the cellar was shot with its slice; furnished not recorded).
-- [ ] slice 3: hearth inward, new windows, back bar, floor wear.
+- [~] slice 3. Hall hearth and back bar in the split tavern, new windows and floor wear built. Confirm the cutaway with a decorated level 3 hall on device. Inspect hearth clearance and signage with the player camera.
 - [~] slice 5 doors + polish: cellar door done; suite door, sill props, hanging row variety, day pass, low-quality cuts, Midwinter check open.
 - [ ] slice 6 (optional, after the owner look): the same shell for the hotel room.
 - [ ] LF4 rest: eased camera while serving, quarter turn in portrait. S-M. three. Owner look (O1 kitchen floor colour too).

@@ -10,6 +10,10 @@ import { fatBarrel } from './models/chunky.ts';
 import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
+import { tavernWindow } from './room/shell/tavernWindows.ts';
+import { buildBackBar } from './room/shell/backBar.ts';
+import { createFloorWear } from './room/shell/floorWear.ts';
+import { hallHearth } from './room/shell/hallHearth.ts';
 import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
@@ -178,13 +182,7 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
       box(group, 0.035, 0.07, 0.035, glass, -0.5, 1.63, 0.22, 0);
     }
   }
-  if (hasWindow && !doorway) {
-    box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
-    box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
-    box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
-    box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
-    box(group, 0.82, 0.08, 0.34, 'oak', 0, 1.0, -0.04);
-  }
+  if (hasWindow && !doorway) tavernWindow(group, i, glass);
 }
 
 /** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
@@ -334,6 +332,7 @@ export interface ShellPlan {
   cellar: CellarLayout | null;
   /** KITCHEN APART step 2: the first row of the brewhouse's vat alcove (room/shell/apartShell.ts vatAlcove), absent / null = none. */
   vat?: number | null;
+  hallFire?: boolean;
 }
 
 /**
@@ -353,7 +352,10 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
     const back = roomApart(room);
     const u = back ? apartUnits(back) : null;
     const vat = u ? { vat: vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) } : {};
-    return { kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null, ...vat };
+    const hz = doorY(room) / U - 2.6;
+    const hallFire = !!u && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
+      && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < hz + 1.2 && (d.spot.y + d.spot.h) / U > hz - 1.2);
+    return { hallFire, kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null, ...vat };
   }
   if (room.kind === 'cellar') {
     const cols = Math.ceil(room.w / U);
@@ -398,6 +400,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const trim: PaletteName = cellar ? 'dusk' : 'walnut';
   // TAVERN LOOK 13 DEC (room/shell, ?shell=0 = the old look): the kitchen annex gets its own walls and architecture.
   const shell = shellOn();
+  const wear = shell ? createFloorWear(room) : null;
+  const hz = doorZ - 2.6;
   const ax = tavern && shell ? kitchenRoomRect(room) : null; // KITCHEN APART (SAVE 56): the kitchen room (else the open annex)
   const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
   const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
@@ -439,6 +443,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : lookFor('floor', style, room.kind));
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
+      wear?.(tile, c, r, style);
       floorGroup.add(tile);
       // Foundation under the cell (never seen from above: no shadow). TAVPERF: without its hidden bottom and inner sides.
       const base = box(stat, 1, 0.45, 1, 'night', c + 0.5, -0.65, r + 0.5, 0);
@@ -461,7 +466,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           // KITCHEN APART step 2: the brewhouse wall: a cool stone footing (no timber frame), the vat alcove cut below its lintel.
           const alcove = dx === 1 && vatRow !== null && r >= vatRow && r < vatRow + 2;
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !alcove && wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n) && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 0.5), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
     }
@@ -508,12 +513,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
-  const hz = doorZ - 2.6;
+  const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
-  if (tavern) {
+  // A wall decoration in the new hall owns the whole bay, including the flue.
+  const showFire = !apart || !shell || !!fireWall;
+  if (tavern && showFire) {
     const hearth = new THREE.Group();
-    hearth.position.set(0.34, 0, hz);
+    hearth.position.set(fireWall ? -0.38 : 0.34, 0, hz);
+    if (fireWall) hallHearth(fireWall, hz, glass);
     // Tester 2 Dec: slate read as a blue monolith from behind. Warm brick (clay mortar, rust courses) on every outer face.
     box(hearth, 0.66, 1.25, 1.9, 'clay', 0, 0, 0, 0.1);
     const bricks = (x: number, y: number, z: number, along: 'x' | 'z', len: number, h: number): void => {
@@ -540,14 +548,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     bricks(0.15, 1.4, 0, 'z', 0.9, 1.8); // chimney front
     // TAVERN LOOK 13 DEC: with the shell on, the hearth's flames join the kitchen fire's in ONE instanced flame mesh (3 draw calls -> 1).
     for (const [z, s] of [[-0.25, 0.17], [0.05, 0.25], [0.3, 0.14]] as const) {
-      if (shell) fireSpots.push({ x: 0.34 + 0.36, y: 0.16, z: hz + z, s, kitchen: false });
+      if (shell) fireSpots.push({ x: fireWall ? 0.23 : 0.7, y: 0.16, z: hz + z, s, kitchen: false });
       else flame(hearth, 0.36, 0.16, z, s);
     }
     // No shadow from the fire light: a point-light shadow renders every caster 6 more times (the cube map).
     const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
-    fire.position.set(0.9, 0.7, 0);
-    hearth.add(fire);
-    stat.add(hearth);
+    fire.position.set(1.24, 0.7, hz);
+    stat.add(fire);
+    (fireWall ?? stat).add(hearth);
     smoke = chimneySmoke(SMOKE_PUFFS);
     group.add(smoke.mesh);
   }
@@ -555,6 +563,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   let kitchen: KitchenShell | null = null;
   if (annex) {
     kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass, apart: apart !== null });
+    if (apart) buildBackBar(room, dirGroup(0, -1), kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */
@@ -577,7 +586,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const fixedPools: PoolDisc[] = [];
   let pools: THREE.Mesh | null = null;
   if (tavern && shell) {
-    fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
+    if (showFire) fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
     fixedPools.push(...apartPools); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
@@ -768,7 +777,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;
         const still = reducedMotion();
         fireSpots.forEach((f, i) => {
-          const k = f.kitchen && !kitchenUp ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
+          const hidden = f.kitchen ? !kitchenUp : (fireWall?.scale.y ?? 1) < 0.5;
+          const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
           puffAt.set(f.x, f.y, f.z);
           puffSize.set(f.s / FIRE_BASE, k * 1.08, f.s / FIRE_BASE);
           if (k === 0) puffSize.setScalar(0);
@@ -783,10 +793,11 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
       if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
-      if (smoke) {
+      if (smoke) smoke.mesh.visible = (fireWall?.scale.y ?? 1) > 0.5;
+      if (smoke?.mesh.visible) {
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;
-          puffAt.set(0.26 + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
+          puffAt.set((fireWall ? -0.46 : 0.26) + k * 0.9 + Math.sin(k * 9) * 0.12, 3.35 + k * 2.4, hz + Math.sin(k * 6) * 0.15);
           puffSize.setScalar(0.5 + k * 1.3);
           smoke.mesh.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
           smoke.alpha.setX(i, 0.32 * (1 - k));

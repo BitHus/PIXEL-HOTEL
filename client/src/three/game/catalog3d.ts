@@ -2,7 +2,7 @@
 // then one GameAPI call. Furniture goes into the bag (the first purchase of a game goes straight into placing); a bought floor or wall
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
-  blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
+  isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
   ownedClothing,
@@ -151,7 +151,9 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const price = blockPrice(id);
       const sure = await confirmBuy(ui, {
         name: b.name,
-        detail: `Place it in a free cell of your rooms. ${b.hardness} punch${b.hardness === 1 ? '' : 'es'} to break; it comes back to your bag.`,
+        detail: isPreciousBlock(id)
+          ? 'Once placed in a room, this block cannot be picked up whole. Breaking it may destroy it.'
+          : 'In a room, use Build to pick this block up whole. Breaking it may destroy it.',
         price,
         image: materialIconUrl(b.id),
         gold: h.gold(),

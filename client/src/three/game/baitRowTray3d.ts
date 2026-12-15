@@ -99,9 +99,9 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
   const draw = (): void => {
     slotFace(slot, pick);
     slot.classList.toggle('empty', !pick);
-    slot.setAttribute('aria-label', pick ? `Bait: ${pick.name}, ${pick.count} left. Tap to change.` : 'No bait. Tap to choose bait.');
     fish.replaceChildren();
     if (pick) {
+      slot.setAttribute('aria-label', `Bait: ${pick.name}, ${pick.count} left. Tap to change.`);
       name.textContent = `${pick.name} on the hook`;
       effect.textContent = baitEffectText(pick.family);
       for (const id of baitFishIds(pick.family)) {
@@ -114,9 +114,11 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     } else if (offers.length > 0) {
       name.textContent = 'No bait';
       effect.textContent = 'Tap the hook to add bait for rarer fish.';
+      slot.setAttribute('aria-label', 'No bait. Tap to choose bait.');
     } else {
       name.textContent = 'No bait';
-      effect.textContent = `Cook a roasted turnip: bait for ${FAMILY_FISH_WORDS.pond}.`;
+      effect.textContent = 'You can fish without bait.';
+      slot.setAttribute('aria-label', `${effect.textContent} Tap for bait tips.`);
     }
   };
 
@@ -146,7 +148,7 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     };
     opt(null);
     for (const o of offers) opt(o);
-    if (offers.length === 0) sheet.append(el('div', 'bait-sheet-note', 'No bait in the bag yet.'));
+    if (offers.length === 0) sheet.append(el('div', 'bait-sheet-note', `Roasted turnip attracts ${FAMILY_FISH_WORDS.pond}.`));
     sheet.hidden = false;
     slot.classList.add('open');
   };

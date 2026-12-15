@@ -39,6 +39,7 @@ function itemImg(i: PackItem): string {
 
 function chip(i: PackItem, owned: boolean): HTMLElement {
   const c = el('span', `pack-chip ${rankClassOf(i.rank)}${owned ? ' owned' : ''}`);
+  c.dataset.itemId = i.id;
   const img = el('img', 'pack-chip-icon');
   img.src = itemImg(i);
   img.alt = '';
@@ -84,6 +85,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
     // The rank colour of the name comes from the first item of the rank (a piece of clothing or a material: same rank).
     line.append(label, el('div', 'pack-odds-bar'));
     const chips = el('div', 'pack-chips');
+    if (row.rank === 'legendary' && row.items.some(i => i.id === 'hearthstar' || i.id === 'moonwell')) chips.classList.add('pack-relics');
     for (const i of row.items) chips.appendChild(chip(i, i.kind === 'clothing' && d.unlocked.includes(i.id)));
     line.appendChild(chips);
     odds.appendChild(line);

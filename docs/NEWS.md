@@ -1,3 +1,5 @@
+2026-12-15 [Tavern] A stone hearth, stocked shelves, shuttered windows and worn planks warm the hall. Look for embroidered chairs and the gold-trimmed table runner.
+2026-12-15 [Shop / fishing] Hearthstar and Moonwell have larger model previews. Five special blocks and their seeds use their baked icons again. Block purchases explain pickup, and the empty hook confirms bait is optional.
 2026-12-15 [Tavern] Look for the frothy mug sign on the brewing barrel. Try next shows a picture for each suggestion. Keg racks show ripening stages in colour and long waits in hours.
 2026-12-15 [Kitchen / cellar / Try next] The guide points to the first batch to finish. Keg racks show the drink you are about to put in. Try next now tells you which buttons open a map, show directions or open a panel.
 2026-12-15 [SG5 / OW-2 / map] New or rare seed mixes on your land now ask first. Refill all counts for the cooking guide when plates move. Map roads follow visible pins, with Town park west of the castle square.

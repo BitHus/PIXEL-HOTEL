@@ -77,6 +77,9 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'slate_roof_seed', 'wood_shingles_seed', 'castle_stone_seed', 'herringbone_seed', 'lattice_seed', 'moss_block_seed', 'gingerbread_seed',
   'woven_rug_seed', 'leaded_window_seed', 'flower_bed_seed', 'toadstool_seed', 'gift_box_seed', 'banner_block_seed', 'star_lantern_seed',
   'firefly_hedge_seed', 'glowshroom_seed', 'aurora_glass_seed',
+  // LR1 Legendary Road, R13 block renders and their seed pods.
+  'sunstone', 'starcore', 'tidestone', 'hearthstar', 'moonwell',
+  'sunstone_seed', 'starcore_seed', 'tidestone_seed', 'hearthstar_seed', 'moonwell_seed',
   // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods
   'toy_door', 'kick_ball', 'campfire_block', 'toy_door_seed', 'kick_ball_seed', 'campfire_block_seed',
   // D16 block shapes (e2e/tools/block-icon-bake.mjs --ids=..., blockIconBake.ts bakes the shape mesh, 15 Dec; were code placeholders)

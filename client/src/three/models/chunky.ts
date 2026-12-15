@@ -111,8 +111,17 @@ function table(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.98, 0.15, d * 0.94, 'clay', 0, 0.67, 0, 0.06, 2);
   rb(g, w * 0.84, 0.12, d * 0.74, 'oak', 0, 0.56, 0, 0.03);
   legs(g, w * 0.94, d * 0.9, 0.62, 0.18, 'walnut', 0.04);
-  bx(g, w * 0.5, 0.014, d * 0.94, 'crimson', 0, 0.82, 0, 0);
-  for (const s of [-1, 1]) bx(g, w * 0.52, 0.016, 0.05, 'gold', 0, 0.82, s * d * 0.4, 0);
+  // The gold braid runs over both edges, framing the same lozenge as the chair backs.
+  // Keep the stitching below the folded map (0.84) and the centre clear for the candle.
+  bx(g, w * 0.48, 0.014, d * 0.968, 'crimson', 0, 0.82, 0, 0);
+  for (const s of [-1, 1]) {
+    bx(g, 0.04, 0.006, d * 0.98, 'gold', s * w * 0.2, 0.831, 0, 0);
+    bx(g, w * 0.48, 0.32, 0.028, 'crimson', 0, 0.5, s * d * 0.47, 0);
+    const z = s * d * 0.486;
+    for (const side of [-1, 1]) bx(g, 0.04, 0.269, 0.012, 'gold', side * w * 0.2, 0.56, z, 0);
+    bx(g, w * 0.42, 0.035, 0.012, 'gold', 0, 0.525, z, 0);
+    bx(g, 0.118, 0.118, 0.012, 'gold', 0, 0.63, z, 0).rotation.z = Math.PI / 4;
+  }
   fatCandle(g, 0, 0.83, 0, 0.2);
 }
 
@@ -125,13 +134,15 @@ function longTable(g: THREE.Group, w: number, d: number): void {
 
 /** The tavern chair: a fat seat with a red pad, four stout legs and ONE solid rounded back (no thin slats). Seat top 0.52. */
 function chair(g: THREE.Group): void {
-  // Light build (round 3: it stands 4+ times per tavern): 8-sided legs and posts, only the seat and back are rounded boxes.
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.09, 0.075, 0.4, 'walnut', sx * 0.26, 0, sz * 0.24 + 0.01, 8);
+  // Six-sided feet under the cushion leave room for embroidery on every chair.
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.09, 0.075, 0.4, 'walnut', sx * 0.26, 0, sz * 0.24 + 0.01, 6);
   rb(g, 0.74, 0.14, 0.7, 'oak', 0, 0.36, 0.02, 0.06);
   bx(g, 0.56, 0.035, 0.5, 'crimson', 0, 0.49, 0.06, 0.012);
   for (const sx of [-1, 1]) cy(g, 0.08, 0.08, 0.6, 'walnut', sx * 0.27, 0.48, -0.27, 8);
   rb(g, 0.72, 0.44, 0.15, 'oak', 0, 0.8, -0.27, 0.12, 2);
-  bx(g, 0.42, 0.2, 0.03, 'clay', 0, 0.93, -0.19, 0.01);
+  // Both faces of the same cloth panel show, even when a guest is sitting in front.
+  bx(g, 0.46, 0.24, 0.18, 'crimson', 0, 0.9, -0.27, 0);
+  bx(g, 0.125, 0.125, 0.196, 'gold', 0, 0.9575, -0.27, 0).rotation.z = Math.PI / 4;
 }
 
 /** A stool: a fat round cushion on a wooden disc, four splayed stout legs and a foot ring. Seat top = h + 0.12. */

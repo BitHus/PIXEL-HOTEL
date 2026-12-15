@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { caskIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { FAMILY_ITEM_ICONS, familyIconUrls, installFamilyIcons } from './familyIcons.ts';
 
@@ -17,6 +18,19 @@ describe('3D family item icons', () => {
   it('serves the PNG to the panels after the 3D boot installed the list', () => {
     installFamilyIcons();
     expect(gearIconUrl('copper_sword')).toBe(familyIconUrls().get('copper_sword'));
+  });
+  it('uses the baked pictures for Legendary Road blocks and seeds in shop and inventory', () => {
+    installFamilyIcons();
+    const urls = familyIconUrls();
+    const special = BLOCK_TYPES.filter((block) => block.specialOnly);
+    expect(special.map((block) => block.id)).toEqual(expect.arrayContaining(['hearthstar', 'moonwell']));
+    for (const block of special) {
+      for (const id of [block.id, block.seedId]) {
+        if (!id) continue;
+        expect(urls.has(id), id).toBe(true);
+        expect(materialIconUrl(id, block.rank)).toBe(urls.get(id));
+      }
+    }
   });
   it('serves the R7 drink, dish and cask-tier PNGs (caskIconUrl prefers the sealed picture)', () => {
     installFamilyIcons();
