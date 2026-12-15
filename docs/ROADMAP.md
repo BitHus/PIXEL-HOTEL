@@ -12,7 +12,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 1. First hour. Start with the open reports in docs/FIXLIST.md. Check the updated fence icon in the bag (T15B-4) and reproduce T15B-6 at the bar before changing art.
 2. Tavern. Verify the kitchen guide and FH-B together in one fresh game. Use the existing look, water, palette and controls.
-3. Next play pass. Try the D15 folded map at one occupied table. Check that the player can still spot an order and reach it. Defer D28 and server work while first-hour issues remain.
+3. Next play pass. Watch D15 during a natural arrival and serve the pair after the map clears. Defer D28 and server work while first-hour issues remain.
 4. For every pass, check 360 and 412 px widths, desktop, and the relevant tests. Record what was actually seen. Keep a real phone check separate from browser emulation.
 
 ## Decisions from 14-15 Dec
@@ -30,7 +30,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 ## 2. Improve existing play
 ### Day batches
-- [ ] D15 GUESTS DO THINGS AT THE TABLE (IDEAS A4: arm wrestling, a letter, a nap, a map, a tall story) + guests walk to your nicest corner, stop and point (IDEAS E9). M. three (+shared lines). No.
+- [~] D15 GUESTS DO THINGS AT THE TABLE. Two guests can read a folded map together before ordering (A4, 15 Dec). Check a natural arrival and service before choosing another gesture (a letter, nap, tall story or arm wrestling). E9 remains open for guests noticing a furnished corner. M. three. Q no.
 - [~] D16 BLOCK SHAPES (W-B6, IT1, IT3). Stairs, fence, slab and pane built. The three new icons were baked on 15 Dec. Verify fence readability (T15B-4), then roof slope with BV1, realm meshes and W-B4 avatar visibility behind stacks. M each. shared+three+art.
 - [ ] D18 FEEL PASS: a blink of slow motion + flash on every "perfect" (IDEAS T10), dust puffs when you run and stop (T11), a tiny camera nudge at big moments (T6), every button springs the same + a short buzz (T7), plants sway as you pass and a ripe one glints (H2), a rare block breaks with its own bang per rank and a precious one lands with a short ceremony (I4, I7), the first time a new seed is spliced gets a name card and a drum roll (H12). S each. three. No.
 - [~] D19 SOUND. Crowd murmur and station cues built. T1 still needs a musical layer as the room fills. Compare quiet and busy service with the owner (OB-9). S-M. three/audio.

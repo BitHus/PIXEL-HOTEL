@@ -1,7 +1,7 @@
 // 3D tavern guests: one Character per game Guest (from the GameAPI's guest list), and the mug or plate in front of a guest who
 // was served. The small order mark above a guest who wants something is the WORLD MARK FAMILY's (tavernMarks.ts + core/worldMarks3d.ts; markSpot here). The view animates the paths it was given; it decides nothing.
 import * as THREE from 'three';
-import { ODD_WARM_MS, oddKindOf, waitPosture, walkSpacing, type Guest, type OddGag, type SpacingBody, type WaitPosture } from '@pixel-hotel/shared';
+import { footprintRect, kitchenZone, tavernSeats, type FurnitureItem, type Mess, type Room, ODD_WARM_MS, oddKindOf, waitPosture, walkSpacing, type Guest, type OddGag, type SpacingBody, type WaitPosture } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
@@ -12,7 +12,9 @@ import { floatAbove } from '../people/blocky/heights.ts';
 import { BLOCKY } from '../people/blocky/proportions.ts';
 import { gestureOf, guestPose, moodOf } from './guestPose.ts';
 import type { Gesture } from '../character.ts';
-import { CLINK_AT_S, tableLife } from './tableLife.ts';
+import { CLINK_AT_S, tableLife, turnToward, type TableLife } from './tableLife.ts';
+import { createTableMap3d } from './tableMap3d.ts';
+import { mapPair } from './tableMapPlan.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
 export const GUEST_PICK_PX = 26;
@@ -93,7 +95,36 @@ export const SERVED_CHEER_MS = 900;
 export const HELLO_WAVE_MS = 1100;
 export const BYE_WAVE_MS = 1500;
 
+/** D15: resolve chairs to an actual shared table on guest changes, never by group alone. */
+export function tableMapSpot(guests: readonly Guest[], room: Room, items: readonly FurnitureItem[], mess: readonly Mess[]) {
+  if (room.kind !== 'shop') return null;
+  const pair = mapPair(guests);
+  if (!pair) return null;
+  const seats = tavernSeats(items, room.id, kitchenZone(room));
+  const tableOf = (g: Guest) => seats.find((s) => s.uid === g.seat?.uid && s.index === g.seat.index)?.tableUid;
+  const [a, b] = pair;
+  const uid = tableOf(a);
+  if (uid === undefined || uid !== tableOf(b)) return null;
+  const table = items.find((i) => i.uid === uid);
+  // These tops have a clear half beside the candle year-round. Other models have built-in mugs or plates.
+  if (!table || !['table', 'trestle_table', 'round_table'].includes(table.typeId)) return null;
+  if (items.some((i) => i.onItemUid === uid) || guests.some((g) => g !== a && g !== b && tableOf(g) === uid)) return null;
+  if (mess.some((m) => seats.some((s) => s.tableUid === uid && s.uid === m.seatUid && s.index === m.seatIndex))) return null;
+
+  const r = footprintRect(table);
+  const x = r.x + r.w / 2, y = r.y + r.h / 2;
+  const alongX = r.w >= r.h;
+  const side = (alongX ? a.x + b.x - 2 * x : a.y + b.y - 2 * y) < 0 ? -1 : 1;
+  // Half a cell leaves 0.25 units clear for both the centre candle and the Midwinter sprig.
+  const offset = side * U / 2;
+  const height = (SURFACE_Y[table.typeId] ?? 0.82) + (table.typeId === 'table' ? 0.02 : 0.01);
+  return { pair, x: x + (alongX ? offset : 0), y: y + (alongX ? 0 : offset), height, yaw: alongX ? 0 : Math.PI / 2 };
+}
+
 export class GuestViews3d {
+  mapSpot?: (guests: readonly Guest[]) => ReturnType<typeof tableMapSpot>;
+  private mapAt: ReturnType<typeof tableMapSpot> = null;
+  private map: THREE.Mesh | null = null;
   private readonly views = new Map<number, GuestView>();
   private readonly root = new THREE.Group();
   /** The height of the seat with this item uid (set by the tavern, which knows the room's items). */
@@ -117,6 +148,7 @@ export class GuestViews3d {
   /** Guests show only while the player is in the tavern. */
   setVisible(on: boolean): void {
     this.root.visible = on;
+    if (!on && this.map) this.map.visible = false;
   }
 
   /**
@@ -163,6 +195,9 @@ export class GuestViews3d {
       if (!g.seated) v.seatYaw = null;
     }
     this.guests = guests;
+    const previousGroup = this.mapAt?.pair[0].groupId;
+    this.mapAt = this.mapSpot?.(guests) ?? null;
+    if (this.map && previousGroup !== this.mapAt?.pair[0].groupId) this.map.visible = false;
     for (const [id, v] of this.views) {
       if (seen.has(id)) continue;
       if (v.toasting) this.onToastHold(id, false);
@@ -256,6 +291,7 @@ export class GuestViews3d {
    */
   private tableBeats(t: number): void {
     const life = tableLife(this.guests, t);
+    this.readMap(t, life);
     for (const [id, v] of this.views) {
       if (v.moment && t >= v.moment.until) v.moment = null;
       if (v.look && t >= v.look.until) v.look = null;
@@ -287,6 +323,31 @@ export class GuestViews3d {
       if (this.rung.size > 64) this.rung.delete(this.rung.values().next().value!);
       this.onClink(k.x, k.y, k.n, k.round);
     }
+  }
+
+  /** D15: share one map during the settling pause. An order, reaction or furniture notice takes priority. */
+  private readMap(t: number, life: TableLife): void {
+    const wasOpen = this.map?.visible;
+    if (this.map) this.map.visible = false;
+    const at = this.mapAt;
+    if (!at || !this.root.visible) return;
+    const [a, b] = at.pair;
+    // Friends enter four seconds apart. Do not start a blink of a story just before the first order.
+    if (!wasOpen && Math.min(a.waitMs, b.waitMs) < 700) return;
+    const left = this.views.get(a.id), right = this.views.get(b.id);
+    if (!left?.c.seated || !right?.c.seated || left.satAt === null || right.satAt === null) return;
+    if (left.moment || right.moment || left.look || right.look) return;
+    const elapsed = t - Math.max(left.satAt, right.satAt);
+    if (elapsed < 0 || elapsed >= 3) return;
+    if (!this.map) {
+      this.map = createTableMap3d();
+      this.root.add(this.map);
+    }
+    this.map.visible = true;
+    this.map.position.set(at.x / U, at.height, at.y / U);
+    this.map.rotation.y = at.yaw;
+    life.beats.set(a.id, { g: elapsed < 1.5 ? 'talk' : null, turn: turnToward(a, at) });
+    life.beats.set(b.id, { g: elapsed < 1.5 ? null : 'talk', turn: turnToward(b, at) });
   }
 
   /** D6: what the hand holds: the mug for a toast, the knitting while knitting, the knight's helmet until it lies on the table. */

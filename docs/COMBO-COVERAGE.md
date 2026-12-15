@@ -2,7 +2,7 @@
 
 ## Working map · 15 Dec 2026
 
-Use the task IDs in [ROADMAP.md](ROADMAP.md) for scheduling. These are design options and acceptance checks within existing tasks. Only the recipe clue was implemented in this pass. The December 1 inventory below is historical.
+Use the task IDs in [ROADMAP.md](ROADMAP.md) for scheduling. These are design options and acceptance checks within existing tasks. The recipe clue and the D15 folded map are built. Other rows describe experiments or follow-up checks. The December 1 inventory below is historical.
 
 Start with one evening in the tavern. A player runs out of turnips, finds the seed stall, comes back to a ready barrel and serves two friends. Watch where they hesitate. Fix a missed cue before adding another activity.
 
@@ -17,8 +17,8 @@ Start with one evening in the tavern. A player runs out of turnips, finds the se
 | Stage and task | PocketBarrel detail | Test in play |
 | --- | --- | --- |
 | Now · T14-2 | Keep the dry-bar prompt. The selected recipe now points to one missing ingredient without adding another button. | Start empty, follow the seed hint, harvest, return. The hint clears and the action works. |
-| Now · KITCHEN | Check the existing ready cue in silence. If brewing and ready barrels look alike, let a thin foam rim settle on the ready one. | Place two together. Identify the ready barrel with sound off and confirm collection clears the rim. |
-| Next · D15 | Two friends trace a route on a folded map. Stop their gesture when either places an order. | Trigger an order halfway through. At 360 px the chip and table must remain tappable. |
+| Now · KITCHEN | Check the existing ring and gold tick in silence. During the guide the pointer takes priority. Try subtle bubbles on an active barrel only if the states still look alike. | Place two together. Identify the ready barrel with sound off and confirm collection clears the rim. |
+| Now · D15 | Two friends take turns talking over a folded map. The gesture stops when either places an order. | Trigger an order halfway through. At 360 px the chip and table must remain tappable. |
 | Next · F-TR5 | A guest slides the vase to the free edge as a plate arrives. Reuse the tabletop placement and comfort limits. | Serve both sides during Midwinter. No plate clips a candle, no extra appeal appears. |
 | Next · TW-NPC | A passer-by reads the closed sign. When open, sync one existing arrival with the walk from the square. | Toggle the door during approach. The doorway stays clear and the guest count does not increase twice. |
 

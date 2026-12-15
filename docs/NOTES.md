@@ -1,5 +1,7 @@
 # NOTES
 
+15 Dec D15 FOLDED MAP. In client/src/three/tavern, tableMapPlan.ts selects ordinary pairs as they settle, guests3d.ts checks their shared table and tableMap3d.ts supplies one reusable mesh. Clear tables only, no interaction. At least 700 ms left for both before showing, up to 3 s. Vitest covers interruptions, placement and reuse. Chromium production build, staged pair on starter seats at 360, 412 and 1200 px. At 412 px, 63,308 triangles and 87 calls versus 63,282 and 86 on ordering. Separate stepTavern smoke with scripted serving and cleanup (seeds 1-8, 160 s per run) found two qualifying pairs out of 12. Seed 1 at 92.2 s, guests -4 and -5, first wait 1481 ms. Full browser arrival through service and physical phone still to check.
+
 15 Dec T14-2. The 3D tavern passes kitchenText.ingredientHint into cookingPanel and brewingPanel. Counts and availability stay unchanged. Checked 34 stove and 15 barrel hints in isolated Chromium panels at 360, 412 and 1200 px including empty stock, Max and restocking turnips. No physical phone or full in-game walk. ROADMAP-ARCHIVE.md preserves the original task lines. COMBO-COVERAGE.md maps 25 play checks to active tasks across all five studies. PLAN-BUILD-ORDER.md points to the current sequence.
 
 15 Dec MI-12 + MW13-4. ui/itemLinks.ts reads fish.json line and land-only hints. inventoryDrawer3d.ts scrolls only the category row, using its right padding for the fade. Isolated Chromium drawer at 360/412/1000 px, all tabs both ways and reopened Other with a count. No real device check.

@@ -28,7 +28,7 @@ import { tavernMarks } from './tavernMarks.ts';
 import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
 import { MARK_NEAR_PX } from '../core/worldMarks.ts';
 import { WorldMarks3d, type MarkSpot } from '../core/worldMarks3d.ts';
-import { GuestViews3d } from './guests3d.ts';
+import { GuestViews3d, tableMapSpot } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
@@ -154,6 +154,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (round) h.particles?.confetti(x / U, TOAST_MEET_Y + 0.3, y / U, 8 + n * 2, PERFECT_FLECKS);
   };
   const payNotes = new PayNoteMemo();
+  guests.mapSpot = (group) => tableMapSpot(group, room.room, room.items, store.view.mess);
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room, h.particles);
   const roomNow = (): Room => room.room;
