@@ -109,6 +109,8 @@ body.in-crypt3d #ui .letter-env, body.in-mine3d #ui .letter-env { visibility: hi
 
 /* ---------- The paper card: centred between the top bar and the hotbar; the body scrolls, the footer never leaves ---------- */
 #ui .letter-card {
+  /* The HUD passes taps through to the world. The open letter and its buttons must receive them. */
+  pointer-events: auto;
   position: fixed;
   z-index: 39;
   left: calc(12px + env(safe-area-inset-left));

@@ -1,3 +1,4 @@
+2026-12-16 [Mail] Taps on Quill's letters reach the paper instead of the floor. Open Past letters to catch up or Got it to close.
 2026-12-16 [Garden / bag] Try three border sizes on a cobblestone or hedge block card. Inspect furniture in the bag for seeds from a known mix.
 2026-12-16 [Tavern] Plates clear one another on the starter table and stay in place after supper. Quill can deliver a second letter on the same day.
 2026-12-16 [Tables] Hold a decoration over a table in Build to see a plate ring for each chair. Move away or cancel to clear the rings.
