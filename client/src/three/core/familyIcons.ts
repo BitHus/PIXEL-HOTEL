@@ -79,6 +79,11 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'firefly_hedge_seed', 'glowshroom_seed', 'aurora_glass_seed',
   // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods
   'toy_door', 'kick_ball', 'campfire_block', 'toy_door_seed', 'kick_ball_seed', 'campfire_block_seed',
+  // D16 block shapes (e2e/tools/block-icon-bake.mjs --ids=..., blockIconBake.ts bakes the shape mesh, 15 Dec; were code placeholders)
+  'plank_fence', 'stone_slab', 'window_pane',
+  // MI-10 four outfits (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes --ids=..., 15 Dec)
+  'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute', 'peddler_hat', 'patch_coat', 'coin_purse',
+  'peddler_pack', 'leaf_jerkin', 'vine_wrap',
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
   'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
   'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',
@@ -103,8 +108,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'curio_shelf', 'best_catch_plaque',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
-  // D10: keepsake_canary_cage, keepsake_bottle_boat, keepsake_dice_cup, keepsake_boot_planter go here AFTER their PNGs are baked
-  // (they are in fx/iconBakeList.ts; familyIcons.test.ts needs a PNG for every listed id)
+  // D10 the four places' regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked 15 Dec from models/keepsakes.ts)
+  'keepsake_canary_cage', 'keepsake_bottle_boat', 'keepsake_dice_cup', 'keepsake_boot_planter',
   // RF rare finds (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/rareFinds.ts)
   'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts',
   'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak',
@@ -135,6 +140,11 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'barley_bitter_aged', 'barley_bitter_vintage', 'barley_bitter_reserve', 'harvest_porter_aged', 'harvest_porter_vintage', 'harvest_porter_reserve',
   'plum_wine_aged', 'plum_wine_vintage', 'plum_wine_reserve', 'emberroot_toddy_aged', 'emberroot_toddy_vintage', 'emberroot_toddy_reserve',
   'barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast',
+  // MI-12 + MI-14 (15 Dec) go here AFTER their PNGs are baked (pending lists in fx/fishCharms3d.ts FISH_CHARMS_PENDING and
+  // fx/iconBakeList.ts KEEPSAKE_CHARMS_PENDING / FURNITURE_ICONS_PENDING / SEED_PODS_PENDING; each list's comment has the bake command):
+  // fish sunspot_bream, ember_shiner, mistveil_roach, clover_tench, stormwhisker, lodestone_gar, mirage_koi, northlight_char;
+  // things cork_float, rusty_key, message_bottle, seaglass_heart; furniture stage_boards, song_stand, footlights, hand_drum, lute_stand,
+  // whistle_rack, stage_curtain, hurdy_gurdy, applause_bell; seed hurdy_gurdy_seed.
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

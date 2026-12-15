@@ -214,7 +214,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     sync(pouringId) {
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
-      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true));
+      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax); // D22: the big tray's sockets
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

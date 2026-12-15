@@ -72,6 +72,9 @@ export const NEW_SAVE_LETTER_QUIET_MS = 24 * 3_600_000;
 export const SAVE_KEY_PREFIX = 'pixel-hotel.save.v';
 /** One automatic backup: the save as it was when the game was opened (or before an import). */
 export const SAVE_BACKUP_KEY = 'pixel-hotel.save.backup';
+/** GREAT RESET (owner 15 Dec 2026): the world's fresh-start number. A device whose stored epoch is lower moves its save into an archive
+ *  key and starts a new game (client/src/api/epoch.ts; device data, not in GameState, no SAVE bump). Raise it only for another reset. */
+export const WORLD_EPOCH = 1;
 
 // ---------- Chat (step 5) ----------
 /** A chat bubble stays at least this long (ms; longer texts: readingMs), fading out during the

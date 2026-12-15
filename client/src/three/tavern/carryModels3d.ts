@@ -6,7 +6,7 @@
 // Everything that is the drink or the food (and its steam) is marked `contents`, so an empty leftover hides just that (setCarryEmpty);
 // a glass whose body IS the drink shows a see-through glass shell instead. Sizes: a mug ~0.26 high (CH6 1.3x), a plate 0.4 wide, the tray 0.8 x 0.56.
 import * as THREE from 'three';
-import { getDrinkType, getMaterialType, isDrinkId, isMaterialId, isPaletteName, paletteColor, type MaterialId, type PaletteName } from '@pixel-hotel/shared';
+import { BIG_TRAY_MAX, getDrinkType, getMaterialType, isDrinkId, isMaterialId, isPaletteName, paletteColor, type MaterialId, type PaletteName } from '@pixel-hotel/shared';
 import { itemColor } from '../core/itemColor.ts';
 import { C as CHARM, type Part, type Ramp, withCharmDetail } from '../fx/charmGeo.ts';
 import { DRINK_HANDLE_ANGLE, drinkCharmLayers, type DrinkTier } from '../fx/drinkCharms3d.ts';
@@ -64,16 +64,43 @@ export function drinkTier(id: MaterialId): string {
   }
 }
 
-/** Where n (1..3) items sit on the tray (x, z in tray space): one in the middle, two side by side, three as a triangle (two back, one front). */
+/**
+ * Where n (1..BIG_TRAY_MAX) items sit on the tray (x, z in tray space): one in the middle, two side by side, three as a triangle (two
+ * back, one front); D22 BIG TRAY: four as a diamond (left, back, right, front), five staggered (three back, two front in the gaps).
+ */
 export function trayLayout(n: number): { x: number; z: number }[] {
   if (n <= 1) return [{ x: 0, z: 0 }];
   if (n === 2) return [{ x: -0.18, z: 0 }, { x: 0.18, z: 0 }];
-  return [{ x: -0.21, z: -0.09 }, { x: 0.21, z: -0.09 }, { x: 0, z: 0.13 }];
+  if (n === 3) return [{ x: -0.21, z: -0.09 }, { x: 0.21, z: -0.09 }, { x: 0, z: 0.13 }];
+  if (n === 4) return [{ x: -0.225, z: 0 }, { x: 0, z: -0.12 }, { x: 0.225, z: 0 }, { x: 0, z: 0.12 }];
+  return [{ x: -0.21, z: -0.065 }, { x: 0, z: -0.065 }, { x: 0.21, z: -0.065 }, { x: -0.105, z: 0.12 }, { x: 0.105, z: 0.12 }];
 }
 
-/** The scale of an item on the tray (dishes a bit smaller, so three plates fit the 0.8 x 0.56 tray). */
-export function trayScale(item: MaterialId): number {
-  return isDrinkId(item) ? 1 : 0.8;
+/** D22 BIG TRAY: the footprint radius each spot of a crowded layout (4 or 5 items) leaves; 3 or fewer use the plain trayScale. */
+export const TRAY_SLOT_R: Readonly<Record<number, number>> = { 4: 0.118, 5: 0.104 };
+/** The open deck inside the tray's rim (oval half-axes x, z): every item's footprint stays inside it. */
+export const TRAY_DECK_HALF = { x: 0.347, z: 0.243 } as const;
+
+/** The footprint of an item's model at scale 1, seen from above: its centre (a mug's handle pulls it to +x) and radius (the larger half side), measured once per item. */
+const footprints = new Map<string, { cx: number; cz: number; r: number }>();
+export function carryFootprint(item: MaterialId): { cx: number; cz: number; r: number } {
+  let f = footprints.get(item);
+  if (!f) {
+    const b = new THREE.Box3().setFromObject(bakedCarryModel(item));
+    f = { cx: (b.min.x + b.max.x) / 2, cz: (b.min.z + b.max.z) / 2, r: Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2 };
+    footprints.set(item, f);
+  }
+  return f;
+}
+
+/**
+ * The scale of an item on the tray (dishes a bit smaller, so three plates fit the 0.8 x 0.56 tray). With `n` 4 or 5 items (the big tray)
+ * an item shrinks just enough to fit its spot (TRAY_SLOT_R), never grows: mugs stay near full size, plates get smaller.
+ */
+export function trayScale(item: MaterialId, n = 1): number {
+  const base = isDrinkId(item) ? 1 : 0.8;
+  const slot = TRAY_SLOT_R[Math.min(n, BIG_TRAY_MAX)];
+  return slot === undefined ? base : Math.min(base, slot / carryFootprint(item).r);
 }
 
 /** The top of the tray's deck (items stand here). */
@@ -466,7 +493,7 @@ export function waiterTray(): THREE.Group {
 }
 
 /**
- * Fills a tray group (child 0 = the tray) with up to 3 items laid out by trayLayout. TAVPERF: the items stay as children (placed, for
+ * Fills a tray group (child 0 = the tray) with up to BIG_TRAY_MAX items laid out by trayLayout. TAVPERF: the items stay as children (placed, for
  * whoever reads them) but are not drawn themselves: ONE merged load (mergeBaked, child 'tray-load' of the tray) draws them all.
  */
 export function fillTray(tray: THREE.Group, items: readonly MaterialId[]): void {
@@ -477,12 +504,19 @@ export function fillTray(tray: THREE.Group, items: readonly MaterialId[]): void 
     old.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
     old.removeFromParent();
   }
-  const spots = trayLayout(items.length);
-  const models = items.slice(0, 3).map((item, i) => {
+  const shown = items.slice(0, BIG_TRAY_MAX);
+  const spots = trayLayout(shown.length);
+  const models = shown.map((item, i) => {
     const m = bakedCarryModel(item); // TAVPERF: the baked copy (same look, a few draw calls)
-    m.scale.setScalar(trayScale(item));
+    m.scale.setScalar(trayScale(item, shown.length));
     const at = spots[i]!;
     m.position.set(at.x, TRAY_DECK_Y, at.z);
+    if (shown.length > 3) {
+      // The big tray: the footprint's centre (not the handle-shifted origin) goes on the spot.
+      const f = carryFootprint(item);
+      m.position.x -= f.cx * m.scale.x;
+      m.position.z -= f.cz * m.scale.x;
+    }
     tray.add(m);
     return m;
   });

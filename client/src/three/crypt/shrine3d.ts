@@ -12,7 +12,7 @@ import './cryptLife3d.css';
 import './shrine3d.css';
 
 const U = DUNGEON_BLOCK;
-const GLOW_ON = 0.22;
+const GLOW_ON = 0.32; // T15C 15 Dec: a little brighter, the shrine read small and dark from 3 blocks
 const GLOW_TAKEN = 0.06;
 
 export interface ShrineHooks {
@@ -41,8 +41,8 @@ export class Shrine3d {
     this.hooks = hooks;
     // The pedestal: a wide foot, a short column and a top slab (stone blues), the ember gem floating above it.
     this.group.add(stone(0.7, 0.16, 0.7, 0.08, '#3a4466'), stone(0.34, 0.5, 0.34, 0.41, '#5a6988'), stone(0.56, 0.08, 0.56, 0.7, '#8b9bb4'));
-    this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.13), this.gemMat);
-    this.gem.position.y = 0.98;
+    this.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), this.gemMat);
+    this.gem.position.y = 1.0;
     const glow = new THREE.Mesh(new THREE.CircleGeometry(0.95, 24), this.glowMat);
     glow.rotation.x = -Math.PI / 2;
     glow.position.y = 0.02;
@@ -116,7 +116,7 @@ export class Shrine3d {
     }
     if (!this.group.visible && seen.has(Math.floor(s.y / U) * r.map.cols + Math.floor(s.x / U))) this.group.visible = true;
     if (!prefersReducedMotion() && s.taken === undefined) {
-      this.gem.position.y = 0.98 + Math.sin(t * 2.2) * 0.05;
+      this.gem.position.y = 1.0 + Math.sin(t * 2.2) * 0.05;
       this.gem.rotation.y = t * 0.9;
       this.glowMat.opacity = GLOW_ON + Math.sin(t * 1.7) * 0.05;
     }

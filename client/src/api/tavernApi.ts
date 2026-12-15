@@ -2,6 +2,9 @@
 // instance first and does what the class method of the same name did (R1 split: no change in behaviour).
 
 import {
+  deliverPitcher,
+  gradeLastPour,
+  trayMaxFor,
   serveStandPoint,
   TALK_CHANCE,
   sayFrom,
@@ -170,7 +173,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player))), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
   },
 
   /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
@@ -541,8 +544,8 @@ export const tavernApi = {
       return false;
     }
     const grade = pourGrade(pourHeldClamp(heldMs), bonusesOf(h.state.player));
-    // One pour = ONE mug: the one just put on the tray carries the grade.
-    const tray = r.state.tavern.tray.map((m, i, all) => (i === all.length - 1 ? { ...m, perfect: grade === 'perfect' } : m));
+    // One pour = ONE mug: the one just put on the tray carries the grade (D22: a pitcher = all its mugs, one hold).
+    const tray = gradeLastPour(r.state.tavern.tray, r.pitcher?.length ?? 1, grade === 'perfect');
     h.commit({ ...r.state, tavern: { ...r.state.tavern, tray } });
     h.emitTavern({ t: 'poured', grade });
     tavernApi.emitRanDry(h, r.item, r);
@@ -752,6 +755,11 @@ export const tavernApi = {
       if (!stops || !tavernApi.tableErrand(h, r.guestId, stops.table)) h.dropServe();
     } else if (task.stage === 'table') {
       const spot = serveStops(h.state, task.guestId)?.table;
+      // D22 THE PITCHER: one carry serves the whole table (each guest its own served event, the whole round toast as usual).
+      if (spot && tavernApi.deliverJug(h, task.guestId)) {
+        h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });
+        return tavernApi.nextAfterDelivery(h);
+      }
       const d = deliverOrder(h.state, h.rng, task.guestId, h.now());
       if (d && spot) {
         const mw = eventsApi.served(h, d.state, d.item); // EV3-1: a warm serve counts for Midwinter Lights
@@ -792,6 +800,30 @@ export const tavernApi = {
         h.emitTavern({ t: 'cleared', messId: task.messId, spot });
       }
     }
+  },
+
+  /** D22: a pitcher on the tray for this guest's table: every member who still waits gets their mug (shared pitcherServe.ts). False = no pitcher for them. */
+  deliverJug(h: LocalGameAPI, guestId: number): boolean {
+    const j = deliverPitcher(h.state, h.rng, guestId, h.now());
+    if (!j) return false;
+    // The served events need each guest's spot before their delivery; the shared rule already did all of them, so read the spots first.
+    const spots = new Map(j.served.map((d) => [d.guestId, serveStops(h.state, d.guestId)?.table ?? null]));
+    let s = j.state;
+    const notes: ReturnType<typeof eventsApi.served>['note'][] = [];
+    for (const d of j.served) {
+      const mw = eventsApi.served(h, s, d.item); // EV3-1: each warm serve counts for Midwinter Lights
+      s = mw.state;
+      notes.push(mw.note);
+    }
+    h.commit(s);
+    j.served.forEach((d, i) => {
+      const spot = spots.get(d.guestId);
+      if (spot) h.emitTavern({ t: 'served', guestId: d.guestId, item: d.item, spot, ...(notes[i] ? { midwinter: notes[i] } : {}) });
+      if (d.round) h.emitTavern({ t: 'whole_round', guestIds: d.round.guestIds, tip: d.round.tip });
+      if (d.pairing) h.emitTavern({ t: 'pairing', drink: d.pairing.drink, dish: d.pairing.dish });
+    });
+    tavernApi.deliverySays(h, j.served[0]!);
+    return true;
   },
 
   /**

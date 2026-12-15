@@ -5,7 +5,8 @@ import { isPierCell, isWaterCell } from '@pixel-hotel/shared';
 import type { Cell2 } from './parkLife.ts';
 
 /** The pile of flat pebbles on the south bank (cells), where the avatar stands to throw, and the way it throws (toward the open water). */
-export const SKIP_PILE: Cell2 = { x: 9.15, z: 8.3 };
+// T15C-3 (15 Dec): the pile moved from (9.15, 8.3) (under the water line in the reeds) onto the dry sand just south of them.
+export const SKIP_PILE: Cell2 = { x: 9.0, z: 8.95 };
 export const SKIP_STAND: Cell2 = { x: 9.6, z: 8.5 };
 export const SKIP_AIM: Cell2 = { x: 12.6, z: 3.7 };
 /** You throw from at most this far from the stand spot (cells); farther, you walk there first. */
@@ -14,6 +15,14 @@ export const SKIP_REACH = 0.9;
 export const SKIP_FIRST = 0.9;
 export const SKIP_RATIO = 0.78;
 export const SKIP_MAX = 9;
+/** T15C-3: a tap ray within this distance (units) of the pile throws (wider than the frog's 0.5: it is small and low on the bank). */
+export const PILE_PICK_R = 0.7;
+/** T15C-3 the pile's glint: 0..1, a short twinkle (about 0.7 s) every PILE_GLINT_EVERY_S seconds, otherwise 0. */
+export const PILE_GLINT_EVERY_S = 3.2;
+export function pileGlint(tS: number): number {
+  const k = (((tS % PILE_GLINT_EVERY_S) + PILE_GLINT_EVERY_S) % PILE_GLINT_EVERY_S) / 0.7;
+  return k >= 1 ? 0 : Math.sin(k * Math.PI);
+}
 /** Your best on this device (a pref like the sound volume, never the save). */
 export const SKIP_BEST_KEY = 'ph3d:skipBest';
 

@@ -75,6 +75,8 @@ import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } 
 import { spreadFight } from './cryptFight.ts';
 import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare } from './shrine.ts';
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
+import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
+import { floorTraps, trapTick } from './traps.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -95,12 +97,13 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind'>): number {
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'boss'>): number {
+  if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
   return isRangedKind(e.kind) ? rangedWindupOf(r, e.kind) : enemyWindupOf(e.kind, r.player.skill);
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'windupMs'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -419,13 +422,16 @@ function digHooks(r: DungeonRun, rng: Rng): DigHooks {
 function hit(r: DungeonRun, e: Enemy, now: number, rng: Rng): void {
   const p = r.player;
   p.hitCount = (p.hitCount ?? 0) + 1;
-  const damage = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1) + firstStrikePlus(r, e); // Bone breaker; D23 'first_strike'
+  const damage = rngInt(rng, p.attackMin, p.attackMax) * (heavyHitOf(p.hitCount, p.skill) ? 2 : 1) + firstStrikePlus(r, e) + bossExposedPlus(r, e); // Bone breaker; D23 'first_strike'; D17 armour off
   e.hp -= damage;
   p.attackReadyAt = now + p.attackCooldownMs;
   p.pendingHit = false;
   r.events.push({ t: 'hit', enemyId: e.id, damage });
   if (e.hp <= 0) kill(r, e, rng);
-  else headOff(r, e); // D2 M2: a skeleton at half hp loses its head
+  else {
+    headOff(r, e); // D2 M2: a skeleton at half hp loses its head
+    bossAfterHit(r, e); // D17: the king's next phase (armour falls off)
+  }
 }
 
 /** One pickaxe swing at a rock (step 9c). Mithril needs the steel pickaxe. */
@@ -731,6 +737,8 @@ function deeper(r: DungeonRun): void {
     const shrine = floorShrine(r.seed, r.floor + 1, plan, r.smash, r.boons ?? []);
     if (shrine) r.shrine = shrine;
     else delete r.shrine;
+    // D17: the next floor's traps (a run started with them; their own rng).
+    if (r.traps) r.traps = floorTraps(r.seed, r.floor + 1, plan, r.smash, shrine ?? undefined);
   }
   if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
   const p = r.player;
@@ -867,6 +875,15 @@ function tick(r: DungeonRun, rng: Rng): void {
     }
   }
 
+  // D17: this floor's traps (a run started with them).
+  if (r.traps) {
+    trapTick(r, (raw, by, id) => hurtPlayer(r, raw, by, id));
+    if (p.hp <= 0) {
+      die(r);
+      return;
+    }
+  }
+
   // L7: laser room eyes, beams and arrows (only a run started with the flag has them).
   if (r.dodge) {
     tickDodge(r, grid, (raw, by, enemyId) => hurtPlayer(r, raw, by, enemyId));
@@ -900,6 +917,8 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   if (isRangedKind(e.kind)) return rangedEnemyTick(r, e, grid, rng);
   // 3.2b: the Wickling and the Tomb Ram have their own tick (newMobs.ts); they walk with the usual chase.
   if (isNewMobKind(e.kind)) return newMobTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) });
+  // D17: the Bone King in phase 2 / 3 has his own tick (bossPhases.ts); phase 1 plays below as before.
+  if (bossTick(r, e, grid, rng, { hurt: (raw, by, id) => hurtPlayer(r, raw, by, id), chase: () => chase(r, e, grid, rng) })) return;
   // D2 M2: a sleeping bat does nothing; a headless skeleton only looks for its head.
   if (batAsleep(r, e) || headTick(r, e)) return;
   const p = r.player;

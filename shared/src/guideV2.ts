@@ -4,10 +4,12 @@
 // done or skipped. A step ticks when its game `event` happens, never on a button. A step with
 // `available: false` cannot be done in the game yet: hidden, never blocking.
 // W8 "YOUR LAND" (4 Dec): land_walk, punch, pickup_place, first_seed, plant_dirt, harvest_land are one free chapter on the real land (the realm),
-// after the first pour and the first dish. build_tavern is DELETED: a stored state that names it (or any id the data no longer has) just loses that id.
+// after the first pour and the first dish. FH-B (15 Dec): the chapter is back as GUIDE_LAND_STEPS (out the garden door, plant turnips, punch,
+// harvest) and fills the brew wait: it needs the brew; the steps are listed in play order. build_tavern is DELETED: a stored state that names it (or any id the data no longer has) just loses that id.
 import guideV2Data from '../data/guideV2.json';
 import {
   GUIDE_COLLECT_STEP,
+  GUIDE_LAND_STEPS,
   GUIDE_LOAD_STEP,
   GUIDE_V2_FORCED_STEPS,
   GUIDE_V2_NEXT_MAX,
@@ -21,7 +23,7 @@ import {
   GUIDE_V2_VETERAN_LEVEL,
 } from './config.ts';
 import type { FirstTenState } from './firstTen.ts';
-import { STAGE_IDS } from './staging.ts';
+import { STAGE_IDS, type StageId } from './staging.ts';
 
 /** Where a cut step's teaching went (GuideV2Step.movedTo): a staged thing's New card, or the square step. */
 export const GUIDE_MOVED_TO: readonly string[] = [...STAGE_IDS, 'square'];
@@ -91,6 +93,8 @@ export interface GuideV2State {
   turnStep?: true;
   /** FIRST HOUR A2 (13 Dec): true = a run that knows the barrel + tap steps. A stored run without it that is past the brew skips them. */
   barrelSteps?: true;
+  /** FH-B LAND CHAPTER (15 Dec): true = a run that knows the land chapter during the brew wait. A stored run without it that is past the brew skips it. */
+  landSteps?: true;
 }
 
 export interface GuideV2Next {
@@ -168,7 +172,7 @@ export function guideV2Step(id: string): GuideV2Step | undefined {
 
 // ---------- state ----------
 
-export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true };
+export const GUIDE_V2_NEW: GuideV2State = { active: true, legacyDone: false, done: [], skipped: [], bonus: [], turnStep: true, barrelSteps: true, landSteps: true };
 export const GUIDE_V2_OFF: GuideV2State = { active: false, legacyDone: false, done: [], skipped: [], bonus: [] };
 export const GUIDE_V2_LEGACY_DONE: GuideV2State = { active: false, legacyDone: true, done: [], skipped: [], bonus: [] };
 
@@ -207,6 +211,33 @@ export function withBarrelSteps(s: GuideV2State): GuideV2State {
 }
 
 /**
+ * FH-B LAND CHAPTER (15 Dec): a stored run from before the land chapter (no `landSteps` mark) that is past the brew has its land steps
+ * skipped (no gift, never shown: a player already back at the bar is not sent out again); one still before the brew gets the mark and
+ * meets the chapter while the ale brews. A marked or inactive run is unchanged.
+ */
+export function withLandSteps(s: GuideV2State): GuideV2State {
+  if (s.landSteps === true || !s.active) return s;
+  if (!isResolved(s, 'brew')) return { ...s, landSteps: true };
+  const skipped = GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || (GUIDE_LAND_STEPS.includes(k) && !isResolved(s, k)));
+  return { ...s, skipped, landSteps: true };
+}
+
+/** FH-B: the staged things the guide teaches itself, by the step that takes the player there (the land: its land_walk step). */
+export const GUIDE_TEACHES: Readonly<Partial<Record<StageId, string>>> = { land: 'land_walk' };
+
+/**
+ * FH-B: the staged things whose New card stays away (client game/staging3d.ts): while the guide runs (its chapter teaches the thing), or
+ * once the teaching step was DONE (a skipped step taught nothing: the card comes after the guide).
+ */
+export function guideTaught(s: GuideV2State): StageId[] {
+  const on = s.active && !s.legacyDone;
+  return STAGE_IDS.filter((id) => {
+    const step = GUIDE_TEACHES[id];
+    return step !== undefined && (on || s.done.includes(step));
+  });
+}
+
+/**
  * RUN 3D-5 #18 (old player, no guide key on this device): an active guide that has not moved at all (nothing done, skipped, bonus or
  * paid) for a player of GUIDE_V2_VETERAN_LEVEL or more is a returning player, not a new one: the guide is done (legacy, never shown).
  * The walk step ticks within seconds of a new game, so a real new player never reaches the level with an untouched guide. Else unchanged.
@@ -228,8 +259,8 @@ export function parseGuideV2(text: string | null, old: FirstTenState | null): Gu
     if (typeof o !== 'object' || o === null) return guideV2FromOld(old);
     const list = (v: unknown): string[] => (Array.isArray(v) ? GUIDE_V2_IDS.filter((k) => v.includes(k)) : []);
     const paid = list(o.paid);
-    const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}) };
-    const state = withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked }));
+    const marked = { ...(o.turnStep === true ? { turnStep: true as const } : {}), ...(o.barrelSteps === true ? { barrelSteps: true as const } : {}), ...(o.landSteps === true ? { landSteps: true as const } : {}) };
+    const state = withLandSteps(withBarrelSteps(withTurnStep({ active: o.active === true, legacyDone: o.legacyDone === true, done: list(o.done), skipped: list(o.skipped), bonus: list(o.bonus), ...(paid.length > 0 ? { paid } : {}), ...marked })));
     // A stored run whose every shown step is resolved (steps hidden since it was saved) ends here.
     return state.active ? finish(state).state : state;
   } catch {
@@ -363,7 +394,7 @@ const bonusPaid = (s: GuideV2State, st: GuideV2Step): boolean => [st.id, ...(st.
 /** "First steps" replay: a fresh run that remembers which gifts and bonus were paid, so a replay never pays gems twice. */
 export function replayGuideV2(s: GuideV2State): GuideV2State {
   const paid = GUIDE_V2_IDS.filter((id) => s.paid?.includes(id) || s.done.includes(id));
-  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true, barrelSteps: true };
+  return { active: true, legacyDone: false, done: [], skipped: [], bonus: [...s.bonus], ...(paid.length > 0 ? { paid } : {}), turnStep: true, barrelSteps: true, landSteps: true };
 }
 
 /** What the bonus event pays (the thirsty traveller): the step it sits in must be doable now and not paid before. Pays the gems once; the step itself does not tick. */

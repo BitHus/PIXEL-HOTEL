@@ -33,6 +33,8 @@ export interface CatchType {
   only?: boolean;
   /** WA4: the short cast hint while `when` holds ('Rain brings the copper trout.'). */
   hint?: string;
+  /** MI-12 (things only): one fixed line the item card may show (the message bottle's note). Look only, no rule reads it. */
+  line?: string;
 }
 
 export const CATCH_TYPES = fishData as CatchType[];

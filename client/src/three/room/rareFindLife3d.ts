@@ -3,7 +3,7 @@
 // so they are drawn with the model and follow it; this only sets their local transform each frame. Look only: no rule, no state, nothing
 // is given or taken. A piece switched off (item.on false) rests its offStill parts; reduced motion or the low quality tier = all still.
 import * as THREE from 'three';
-import { FISHERS_REST_PIECES, isRareFindPiece, MINER_LODGE_PIECES, type FurnitureItem } from '@pixel-hotel/shared';
+import { BARDS_CORNER_PIECES, FISHERS_REST_PIECES, isRareFindPiece, MINER_LODGE_PIECES, type FurnitureItem } from '@pixel-hotel/shared';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { reducedMotion } from '../kit.ts';
 import type { LiveRecipe } from '../models/rareFinds.ts';
@@ -50,10 +50,22 @@ export function livePose(r: Partial<LiveRecipe>, t: number, still: boolean): Liv
   return p;
 }
 
+/** MI-14 seconds a drape takes to gather open or fall shut (eased, never a jump). */
+export const GATHER_S = 0.6;
+
+/** Pure: one frame of a drape's x scale toward `target` (gather when on, 1 when off), at a steady pace, the whole way in GATHER_S. */
+export function gatherStep(k: number, target: number, dt: number, span: number): number {
+  if (span <= 0) return target;
+  const step = (dt / GATHER_S) * span;
+  return target > k ? Math.min(target, k + step) : Math.max(target, k - step);
+}
+
 interface Part {
   o: THREE.Object3D;
   r: Partial<LiveRecipe>;
   base: { y: number; x: number; ry: number; rz: number; s: number };
+  /** MI-14: a drape's x scale now (gather recipe only). */
+  k?: number;
 }
 
 /** Finds a model's live parts once and remembers their rest pose. */
@@ -76,16 +88,23 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
   let seen: readonly FurnitureItem[] | null = null;
   let mine: FurnitureItem[] = [];
   let wasStill = false;
+  let lastNow = 0;
+  let drapesMoving = false;
   const update = (now: number): void => {
-    if (h.view.items !== seen) {
+    const changed = h.view.items !== seen;
+    if (changed) {
       seen = h.view.items;
-      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId)); // MI-5 + MI-7: the lodge's and Fisher's Rest live parts too
+      // MI-5 + MI-7 + MI-14: the lodge's, Fisher's Rest's and Bard's Corner's live parts too
+      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId) || BARDS_CORNER_PIECES.includes(i.typeId));
     }
+    const dt = lastNow > 0 ? Math.min(0.1, (now - lastNow) / 1000) : 0;
+    lastNow = now;
     if (mine.length === 0) return;
     const allStill = reducedMotion() || activeQuality()?.tier === 'low';
-    // Still and already at rest: nothing to do.
-    if (allStill && wasStill) return;
+    // Still and already at rest: nothing to do (a switched drape still has to follow its switch).
+    if (allStill && wasStill && !changed && !drapesMoving) return;
     wasStill = allStill;
+    drapesMoving = false;
     const t = now / 1000;
     for (const item of mine) {
       const model = h.view.model(item.uid);
@@ -102,6 +121,13 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
         o.rotation.z = base.rz + p.rotZ;
         o.scale.setScalar(base.s * p.scale);
         o.visible = p.visible;
+        if (part.r.gather !== undefined) {
+          // A drape follows the switch (state, not motion): eased, or at once under reduced motion / the low tier.
+          const target = off ? 1 : part.r.gather;
+          part.k = allStill || part.k === undefined ? target : gatherStep(part.k, target, dt, 1 - part.r.gather);
+          if (part.k !== target) drapesMoving = true;
+          o.scale.x = base.s * part.k;
+        }
       }
     }
   };

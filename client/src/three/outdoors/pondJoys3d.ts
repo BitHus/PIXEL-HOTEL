@@ -11,10 +11,11 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { hex, reducedMotion, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { glintGeo } from '../people/blocky/rarityFx.ts';
 import { groundY, WATER_Y } from './lakeScene.ts';
 import type { Cell2 } from './parkLife.ts';
 import {
-  FROG_AWAY_S, FROG_HOP_S, FROG_PAD, FROG_PLOP, rollSkips, SKIP_AIM, SKIP_BEST_KEY, SKIP_MAX, SKIP_PILE, SKIP_REACH, SKIP_STAND, skipLine, skipTouches,
+  FROG_AWAY_S, FROG_HOP_S, FROG_PAD, FROG_PLOP, PILE_PICK_R, pileGlint, rollSkips, SKIP_AIM, SKIP_BEST_KEY, SKIP_MAX, SKIP_PILE, SKIP_REACH, SKIP_STAND, skipLine, skipTouches,
 } from './pondJoys.ts';
 
 /** Seconds of the first flight (hand to the first touch) and of the longest hop; later hops are quicker. */
@@ -75,17 +76,25 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });
   owned.push(mat);
 
-  // The pebble pile: three flat stones on the bank.
+  // The pebble pile: five flat stones on the bank, pale ones on top so the pile reads on the grass (T15C-3: it was hard to find).
   const pileY = bankY(SKIP_PILE);
   const pileGeo = tinted([
-    [new THREE.CylinderGeometry(0.13, 0.15, 0.05, 7).translate(0, 0.025, 0), 'steel'],
-    [new THREE.CylinderGeometry(0.1, 0.12, 0.045, 7).rotateZ(0.2).translate(0.13, 0.03, 0.06), 'silver'],
-    [new THREE.CylinderGeometry(0.09, 0.11, 0.045, 7).rotateX(-0.25).translate(-0.06, 0.07, -0.02), 'slate'],
+    [new THREE.CylinderGeometry(0.17, 0.19, 0.06, 7).translate(0, 0.03, 0), 'steel'],
+    [new THREE.CylinderGeometry(0.13, 0.15, 0.05, 7).rotateZ(0.2).translate(0.17, 0.035, 0.08), 'silver'],
+    [new THREE.CylinderGeometry(0.12, 0.14, 0.05, 7).rotateX(-0.25).translate(-0.08, 0.085, -0.03), 'white'],
+    [new THREE.CylinderGeometry(0.11, 0.13, 0.05, 7).rotateZ(-0.3).translate(-0.17, 0.03, 0.1), 'silver'],
+    [new THREE.CylinderGeometry(0.09, 0.11, 0.045, 7).rotateX(0.3).translate(0.06, 0.12, 0.02), 'white'],
   ]);
   owned.push(pileGeo);
   const pile = new THREE.Mesh(pileGeo, mat);
   pile.position.set(SKIP_PILE.x, pileY, SKIP_PILE.z);
   pile.name = 'skip-pile';
+  // T15C-3: a faint four-point glint over the pile now and then, so it can be found (one small additive mesh; none under reduced motion).
+  const glintMat = new THREE.MeshBasicMaterial({ color: hex('butter'), transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide });
+  owned.push(glintMat);
+  const glint = new THREE.Mesh(glintGeo(0.16, 0.3), glintMat);
+  glint.position.set(SKIP_PILE.x, pileY + 0.32, SKIP_PILE.z);
+  glint.name = 'skip-pile-glint';
 
   // The lily pad (in the water) and the frog on it.
   const pad = new THREE.Mesh(tinted([[new THREE.CylinderGeometry(0.3, 0.3, 0.02, 10, 1, false, 0.5, Math.PI * 2 - 0.6), 'green']]), mat);
@@ -107,7 +116,7 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   const frogIn = new THREE.Vector3(FROG_PLOP.x, WATER_Y - 0.05, FROG_PLOP.z);
   frog.position.copy(frogHome);
   frog.rotation.y = Math.atan2(SKIP_STAND.x - FROG_PAD.x, SKIP_STAND.z - FROG_PAD.z);
-  group.add(pile, pad, frog);
+  group.add(pile, glint, pad, frog);
 
   // The flying stone and the rings (shown only while a throw is on).
   const stoneMat = new THREE.MeshStandardMaterial({ color: hex('steel'), roughness: 0.6 });
@@ -141,7 +150,7 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
   let shown = false;
   const tmp = new THREE.Vector3();
 
-  const near = (ray: THREE.Raycaster, p: THREE.Vector3): boolean => ray.ray.distanceSqToPoint(p) < PICK_R * PICK_R;
+  const near = (ray: THREE.Raycaster, p: THREE.Vector3, r = PICK_R): boolean => ray.ray.distanceSqToPoint(p) < r * r;
 
   function throwStone(): void {
     const at = h.me.c.root.position;
@@ -251,7 +260,7 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
       frogState = { s: 'hop', k: 0 };
       return true;
     }
-    if (!shown || !near(ray, pileAt)) return tap.call(place, ray, ground);
+    if (!shown || !near(ray, pileAt, PILE_PICK_R)) return tap.call(place, ray, ground);
     if (busy || flight) return true;
     busy = true;
     void (async () => {
@@ -273,6 +282,12 @@ export function addPondJoys(place: Place3d & { readonly fishing?: boolean }, h: 
     stepFlight(d);
     stepRings(d);
     stepFrog(d, t);
+    // The pile's glint: a soft twinkle every few seconds (pileGlint), turned toward the camera's yaw; still and faint under reduced motion.
+    const g = reducedMotion() ? 0.35 : pileGlint(t);
+    glintMat.opacity = 0.85 * g;
+    glint.visible = g > 0.01 && !flight;
+    glint.scale.setScalar(0.6 + 0.6 * g);
+    glint.rotation.y = yaw;
   };
 
   place.enter = (room: Room): void => {

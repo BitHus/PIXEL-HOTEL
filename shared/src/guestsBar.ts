@@ -3,11 +3,11 @@
 // A bar guest does not get a mug carried to a table: the player pours at the tap, stands on the staff side of the bar and taps the guest (or the chip): ONE mug
 // of the tray goes to them (handOver), they drink 6 to 10 s on the spot, then leave the coins and the empty mug ON THE BAR (guests.ts, Mess with seatUid = the bar piece).
 
-import { BAR_DRINK_MAX_MS, BAR_DRINK_MIN_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, BAR_SPEED_TIP_RATE, GUEST_SIP_MAX_MS, GUEST_SIP_MIN_MS, SERVE_QUEUE_MAX } from './config.ts';
+import { BAR_DRINK_MAX_MS, BAR_DRINK_MIN_MS, BAR_PATIENCE_MS, BAR_SPEED_TIP_MS, BAR_SPEED_TIP_RATE, GUEST_SIP_MAX_MS, GUEST_SIP_MIN_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { pourTip } from './pour.ts';
 import { addRenown, renownFor } from './renown.ts';
-import { bonusesOf, trayMaxOf } from './skillRules.ts';
+import { serveQueueMaxFor, trayMaxFor } from './pitcher.ts';
 import { takeMug, type TrayMug } from './tray.ts';
 import { riddleOpen } from './riddle.ts';
 import { openOrders, requestServe, type Guest } from './tavern.ts';
@@ -41,7 +41,7 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
  */
 export function grabAll(state: GameState): { state: GameState; queued: number[]; item: MaterialId } | null {
   const t0 = state.tavern;
-  const trayMax = trayMaxOf(bonusesOf(state.player));
+  const trayMax = trayMaxFor(state); // D22: the big tray from the renown rank
   const open = [...openOrders(t0)].filter((g) => !riddleOpen(g.order)).sort((a, b) => a.patienceMs - b.patienceMs);
   const claimedBy = (item: MaterialId, s: GameState): number => s.tavern.tray.filter((m) => m.item === item).length + s.tavern.serveQueue.filter((id) => s.tavern.guests.some((g) => g.id === id && g.order?.item === item)).length;
   // The most urgent item that still has a guest nobody is on.
@@ -52,7 +52,7 @@ export function grabAll(state: GameState): { state: GameState; queued: number[];
   const queued: number[] = [];
   for (const g of open) {
     if (g.order?.item !== item) continue;
-    if (s.tavern.tray.length + s.tavern.serveQueue.length >= trayMax || s.tavern.serveQueue.length >= SERVE_QUEUE_MAX) break;
+    if (s.tavern.tray.length + s.tavern.serveQueue.length >= trayMax || s.tavern.serveQueue.length >= serveQueueMaxFor(s)) break;
     const next = requestServe(s, g.id);
     if (next) {
       s = next;

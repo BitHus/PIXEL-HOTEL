@@ -139,7 +139,13 @@ function loadLandDoor(raw: unknown): SquareTravelLine {
   return { text, hint: l.hint };
 }
 
-/** One-world mode: the card line of a land step while the player is indoors (the land has no Worlds pin there; guideV2.json landDoor). */
+/**
+ * FH-B LAND CHAPTER: THE GARDEN DOOR in the tavern's kitchen (innDoors 'tavern_to_garden'): while the land door is on, a land step points
+ * HERE from indoors (client three/game/highlight3d.ts finds the door's spot in the tavern; in another room there is none, the card line says the way).
+ */
+export const LAND_DOOR_TARGET: GuideV2Target = { kind: 'cell', where: 'land_door' };
+
+/** Land-door mode (the garden door opens the land): the card line of a land step while the player is indoors (guideV2.json landDoor). */
 export const LAND_DOOR_LINE: SquareTravelLine = loadLandDoor((guideV2Data as { landDoor?: unknown }).landDoor);
 
 /** True for a step whose target lives on the land (the realm): its blocks, cells, plants and plots. */
@@ -152,12 +158,12 @@ export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
  * - On the square: squareGuide (every step that lives elsewhere names Worlds and its pin).
  * - In the realm: null (land steps are done right here; the step as it is).
  * - Anywhere else (the tavern, a room, the lake): a LAND step points at the Worlds button, pulses the Your land pin and says "Open Worlds
- *   and travel to your land"; one-world mode has no land pin, so the card names the door and nothing is pointed at. Other steps: null.
+ *   and travel to your land"; with the land door (FH-B: for everyone) the card names the garden door and the mark stands on it. Other steps: null.
  */
 export function travelGuide(step: Pick<GuideV2Step, 'target'> | null, here: GuideHere, oneWorld: boolean): SquareGuide | null {
   if (!step) return null;
   if (here.onSquare) return squareGuide(step, true, oneWorld);
   if (here.inRealm || !isLandStep(step)) return null;
-  if (oneWorld) return { target: step.target, pin: null, line: LAND_DOOR_LINE };
+  if (oneWorld) return { target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE };
   return { target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm };
 }

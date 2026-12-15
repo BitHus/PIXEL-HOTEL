@@ -337,7 +337,8 @@
             "feast_long_bench",
             "mug_shelf",
             "tankard_rack",
-            "menu_board"
+            "menu_board",
+            "stage_boards"
           ]
         }
       ],
@@ -378,7 +379,9 @@
             "hanging_lantern",
             "iron_chandelier",
             "wall_clock",
-            "night_candle"
+            "night_candle",
+            "song_stand",
+            "footlights"
           ]
         }
       ],

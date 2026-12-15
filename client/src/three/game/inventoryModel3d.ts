@@ -97,6 +97,23 @@ export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> 
   return c;
 }
 
+/**
+ * D21 (H15, owner wish 7 Dec): in the All tab the seeds sit APART from the rest: everything else first, then the seeds as one group (under a
+ * 'Seeds' header in the drawer); the order inside each part stays as given (sort mode). Other tabs are returned as they are.
+ */
+export function seedsApart(entries: readonly InvEntry[], tab: InvTab): InvEntry[] {
+  if (tab !== 'all') return [...entries];
+  return [...entries.filter((e) => e.tab !== 'seeds'), ...entries.filter((e) => e.tab === 'seeds')];
+}
+
+/** D21: the device key of the last filter chip (localStorage via the drawer's storage; never in the save). */
+export const TAB_KEY = 'bag.tab';
+
+/** The stored chip, or 'all' for nothing / an unknown word. */
+export function parseTab(raw: string | null): InvTab {
+  return raw !== null && (INV_TABS as readonly string[]).includes(raw) ? (raw as InvTab) : 'all';
+}
+
 /** The first free hotbar slot, or null when all are taken. */
 export function freeHotbarSlot(hotbar: readonly (string | null)[]): number | null {
   const i = hotbar.indexOf(null);

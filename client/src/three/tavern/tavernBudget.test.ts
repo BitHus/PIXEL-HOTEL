@@ -13,6 +13,7 @@ import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, carryModel, drawCalls, fillTray, setCarryEmpty, waiterTray } from './carryModels3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
+import { TavernMoments3d } from './moments3d.ts';
 
 // A no-op canvas: textures are drawn at build time, only their existence matters here.
 const ctx = new Proxy({}, { get: (_t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'getImageData' ? () => ({ data: new Uint8ClampedArray(4) }) : k === 'createLinearGradient' || k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
@@ -160,18 +161,24 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     fillTray(tray, [ids[0]!, ids[1]!, ids[ids.length - 1]!]);
     scene.add(tray);
     const extra = cost(scene);
-    const things = { calls: extra.calls - all.calls + roomCost.calls, tris: extra.tris - all.tris + roomCost.tris };
+    // D26: the tip jar on the bar, full (moments3d.ts: glass + coins, no shadow); counted on its own, not as a table thing.
+    const moments = new TavernMoments3d({ scene, room: view, ui: { prepend() {} } as unknown as HTMLElement, seated: () => false });
+    for (let i = 0; i < 20; i++) moments.onEvent({ t: 'coins', guestId: i, mess: { ...mess[0]!, tip: 1 } });
+    for (let i = 0; i < 90; i++) moments.update(1 / 30, i / 30, true, n);
+    const jar = cost(moments.parts.jar);
+    expect(jar.calls).toBeLessThanOrEqual(2);
+    const things = { calls: extra.calls - all.calls + roomCost.calls + jar.calls, tris: extra.tris - all.tris + roomCost.tris + jar.tris };
     const people = n + 1; // every guest + the player
     const calls = things.calls + people * PERSON.calls + LIVE.calls;
     const tris = things.tris + people * PERSON.tris + LIVE.tris;
     console.log(
-      `tavern peak: room ${roomCost.main} + ${roomCost.shadow} calls / ${roomCost.tris} tris; tables + tray ${things.calls - roomCost.calls} calls / ${things.tris - roomCost.tris} tris; ` +
+      `tavern peak: room ${roomCost.main} + ${roomCost.shadow} calls / ${roomCost.tris} tris; tables + tray + tip jar ${things.calls - roomCost.calls} calls / ${things.tris - roomCost.tris} tris; ` +
         `people ${people} x ${PERSON.calls} / ${PERSON.tris}; live ${LIVE.calls} / ${LIVE.tris}; whole ${calls} calls, ${tris} triangles`,
     );
     expect(calls).toBeLessThanOrEqual(CALLS_MAX);
     expect(tris).toBeLessThanOrEqual(TRIS_GUARD);
     expect(TRIS_GUARD).toBeGreaterThanOrEqual(TRIS_MAX);
     // The tables and the tray never cost more than a dozen calls, however many things lie on them.
-    expect(things.calls - roomCost.calls).toBeLessThanOrEqual(16);
+    expect(things.calls - roomCost.calls - jar.calls).toBeLessThanOrEqual(16);
   });
 });

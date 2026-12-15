@@ -1,0 +1,103 @@
+/* D24 EI-U1 WARDROBE PANEL + FH1 outfits (wardrobePanel3d.ts). Lantern Dark via panelShell; touch targets 44 px; font only var(--font). */
+#ui .wd3d-outfits {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 6px;
+}
+#ui .wd3d-outfit {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+#ui .wd3d-outfit .btn {
+  min-height: 44px;
+  min-width: 0;
+  width: 100%;
+  padding: 2px 4px;
+  font-family: var(--font), sans-serif;
+}
+#ui .wd3d-wear {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.1;
+  font-size: 16px;
+}
+#ui .wd3d-outfit-n {
+  font-size: 11px;
+  opacity: 0.8;
+}
+#ui .wd3d-outfit.empty .wd3d-wear {
+  opacity: 0.55;
+}
+#ui .wd3d-save {
+  font-size: 12px;
+}
+#ui .wd3d-info {
+  min-height: 2.4em;
+  margin: 2px 0 6px;
+  font-family: var(--font), sans-serif;
+  font-size: 12px;
+  line-height: 1.25;
+  color: var(--text);
+}
+#ui .wd3d-group-title {
+  margin: 8px 0 4px;
+  font-family: var(--font), sans-serif;
+  font-size: 12px;
+  font-weight: normal;
+  opacity: 0.8;
+}
+#ui .wd3d-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(48px, 1fr));
+  gap: 4px;
+}
+#ui .wd3d-cell {
+  width: 100%;
+  aspect-ratio: 1;
+}
+/* The worn piece: a gold bar along the foot of the slot (the rank frame stays). */
+#ui .wd3d-cell.worn::after {
+  content: '';
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 2px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--ui-accent, #feae34);
+}
+#ui .wd3d-set {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px 8px;
+  padding: 4px 0;
+  font-family: var(--font), sans-serif;
+  font-size: 12px;
+}
+#ui .wd3d-set-name {
+  color: var(--set-color, var(--text));
+}
+#ui .wd3d-set-text {
+  opacity: 0.8;
+  text-align: right;
+}
+#ui .wd3d-set-bar {
+  grid-column: 1 / -1;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(24, 20, 37, 0.72);
+  overflow: hidden;
+}
+#ui .wd3d-set-fill {
+  display: block;
+  height: 100%;
+  background: var(--set-color, var(--ui-accent, #feae34));
+}
+#ui .wd3d-set.complete .wd3d-set-name::after {
+  content: ' \2605';
+}

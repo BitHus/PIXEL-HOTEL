@@ -40,8 +40,8 @@ describe('MI-6 on your back', () => {
       expect(c.free, id).toBe(false);
       expect(CLOTHING.filter((o) => o.name.toLowerCase() === c.name.toLowerCase()), id).toHaveLength(1);
     }
-    // back 3 -> 11; the moth wings stay the only legendary back piece
-    expect(CLOTHING.filter((c) => c.slot === 'back')).toHaveLength(11);
+    // back 3 -> 11; MI-10: + the peddler's pack = 12; the moth wings stay the only legendary back piece
+    expect(CLOTHING.filter((c) => c.slot === 'back')).toHaveLength(12);
     expect(CLOTHING.filter((c) => c.slot === 'back' && c.rank === 'legendary').map((c) => c.id)).toEqual(['moth_wings']);
   });
 

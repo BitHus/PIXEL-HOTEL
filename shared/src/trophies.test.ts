@@ -74,8 +74,8 @@ describe('TP1 trophies: data', () => {
     const counts = Object.fromEntries(trophySets().map((s) => [s.id, trophyMembers(s).length]));
     expect(counts).toEqual({
       fish: 12,
-      flotsam: 6,
-      land_fish: 10, // WA4: the fish that bite only in their place / weather / hour
+      flotsam: 10, // MI-12: + cork float, rusty key, message bottle, sea-glass heart
+      land_fish: 18, // WA4: the fish that bite only in their place / weather / hour; MI-12: + 8 (midday, dusk, dawn, meadow, rain, rock, desert, the Northlight char)
       crops: 19, // MI-8: + barley, cabbage, parsnip, butter squash, hedge plum, emberroot
       ores: 8,
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
@@ -87,13 +87,13 @@ describe('TP1 trophies: data', () => {
       dyes: 8,
       enemies: 5,
       spoils: 21,
-      carpenter: 76, // MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
-      market: 76, // MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
+      carpenter: 81, // MI-14: + hand drum, lute stand, whistle rack, stage curtain, applause bell; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
+      market: 79, // MI-14: + stage boards, song stand, footlights; MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 16,
-      splice_recipes: 77, // MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
+      splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 14, // EI-R2: + the pointed hat
-      wardrobe: 30, // EI-R2: + poncho, bell skirt, long scarf, ruff
+      hats: 17, // EI-R2: + the pointed hat; MI-10: + woodsman's cap, plumed beret, peddler's hat
+      wardrobe: 37, // EI-R2: + poncho, bell skirt, long scarf, ruff; MI-10: + check overshirt, motley doublet, patch coat, leaf jerkin, vine wrap, rope sash, coin purse
       landmarks: 7,
       lanterns: 5,
     });
@@ -232,7 +232,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(212); // MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + 12 bedchamber pieces; RF: + 12 rare-find pieces; TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
+    expect(bookEntries('furniture')).toHaveLength(221); // MI-14: + 9 Bard's Corner pieces; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + 12 bedchamber pieces; RF: + 12 rare-find pieces; TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));
     const before = bookTotal(full.player.seen, full.player.splicesFound);

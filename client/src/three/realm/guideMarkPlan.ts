@@ -4,7 +4,7 @@
 // nearest grown plant, else the youngest plant in a CALM "growing" state. Nearest by distance from the feet, ties by x then z (no rng),
 // a little hysteresis so the mark does not hop between two blocks while walking, null when there is nothing to mark.
 // No THREE here: plain numbers, tested in guideMarkPlan.test.ts. Draw side: guideMark3d.ts; the step comes from game/guideLand.ts.
-import { realmBlockId } from '@pixel-hotel/shared';
+import { realmBlockId, type SeedId } from '@pixel-hotel/shared';
 
 export interface Pt3 {
   x: number;
@@ -28,7 +28,15 @@ export const LAND_MARK = {
 
 export type LandMarkStep = 'punch' | 'pickup' | 'seed' | 'plant' | 'harvest';
 
-const STEP_OF: Readonly<Record<string, LandMarkStep>> = { punch: 'punch', pickup_place: 'pickup', first_seed: 'seed', plant_dirt: 'plant', harvest_land: 'harvest' };
+const STEP_OF: Readonly<Record<string, LandMarkStep>> = { punch: 'punch', pickup_place: 'pickup', first_seed: 'seed', plant_dirt: 'plant', plant_turnip: 'plant', harvest_land: 'harvest' };
+
+/** FH-B: the seed a plant step plants (a food seed needs a soil host: the mark then only stands on dirt or grass); absent = any seed. */
+const SEED_OF: Readonly<Record<string, SeedId>> = { plant_turnip: 'turnip_seed' };
+
+/** The seed the plant mark of this guide step is for (the planting rule checks its host), or null = any seed. */
+export function landMarkSeed(stepId: string | null): SeedId | null {
+  return stepId !== null && Object.hasOwn(SEED_OF, stepId) ? SEED_OF[stepId]! : null;
+}
 
 /** The land mark of a guide step id (guideV2.json), or null for a step that has none (land_walk: the travel hint points the way). */
 export function landMarkStep(stepId: string | null): LandMarkStep | null {

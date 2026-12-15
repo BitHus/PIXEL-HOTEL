@@ -25,6 +25,9 @@ export const GUIDE_TURN_FAIR_MS = 8_000;
 /** FIRST HOUR A2 (13 Dec): the steps after the brew: collect the finished brew at the barrel, then load the mugs on a tap. */
 export const GUIDE_COLLECT_STEP = 'collect_brew';
 export const GUIDE_LOAD_STEP = 'load_tap';
+/** FH-B LAND CHAPTER (15 Dec, docs/PLAN-FIRST-HOUR-13DEC.md B2): the steps that fill the brew wait on your land, in path order: out the
+ *  garden door, plant the turnip seeds, punch a dirt block, punch the grown turnips. They wait for the brew step (guideV2.json needs). */
+export const GUIDE_LAND_STEPS: readonly string[] = ['land_walk', 'plant_turnip', 'punch', 'harvest_land'];
 /** FIRST HOUR A5: this long after the guide ends (its cheer and toast first), the Try next panel opens by itself if nothing else is open (client). */
 export const GUIDE_END_TRYNEXT_MS = 1800;
 /** The bar's top value. */

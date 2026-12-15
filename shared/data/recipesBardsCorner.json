@@ -1,0 +1,7 @@
+[
+  {"id": "hand_drum", "makes": "hand_drum", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 3, "cloth": 2, "planks": 1}},
+  {"id": "lute_stand", "makes": "lute_stand", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 3, "cloth": 1, "resin": 1}},
+  {"id": "whistle_rack", "makes": "whistle_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"wood": 2, "copper_bar": 1, "planks": 1}},
+  {"id": "stage_curtain", "makes": "stage_curtain", "makesKind": "furniture", "station": "carpentry", "inputs": {"cloth": 6, "red_dye": 2, "planks": 1}},
+  {"id": "applause_bell", "makes": "applause_bell", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_bar": 2, "planks": 1}}
+]

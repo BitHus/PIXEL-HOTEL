@@ -5,7 +5,7 @@ import { isShown } from './guideV2.ts';
 import { BUILD_CELL } from './config.ts';
 import { onSquareTavernDoor } from './square.ts';
 import {
-  isLandStep, LAND_DOOR_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+  isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
@@ -108,14 +108,15 @@ describe('START IN THE TOWN (square start)', () => {
   });
 
   it('W8: the land chapter steps are land steps; on the square each names the land pin (one world: the tavern pin)', () => {
-    const chapter = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
+    const chapter = ['land_walk', 'plant_turnip', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
     for (const id of chapter) {
       const st = guideV2Step(id)!;
       expect(isLandStep(st), id).toBe(true);
       expect(squareGuide(st, true, false), id).toEqual({ target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm });
       expect(squareGuide(st, true, true), id).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
     }
-    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual([]); // GUIDE CUT: the land chapter is the land's New card
+    // FH-B LAND CHAPTER: the shown land steps fill the brew wait
+    expect(GUIDE_V2_STEPS.filter((s) => isShown(s) && isLandStep(s)).map((s) => s.id)).toEqual(['land_walk', 'plant_turnip', 'punch', 'harvest_land']);
     for (const id of ['walk', 'pour', 'brew', 'cook', 'fishing', 'crypt', 'quests']) expect(isLandStep(guideV2Step(id)!), id).toBe(false);
   });
 
@@ -144,19 +145,35 @@ describe('START IN THE TOWN (square start)', () => {
     }
   });
 
-  it('W8 travelGuide: one world has no land pin, so indoors the card names the door and nothing is pointed at', () => {
+  it('W8 + FH-B travelGuide: with the land door indoors the card names the garden door and the mark stands on it (no Worlds glow)', () => {
     const g = travelGuide(guideV2Step('punch')!, { onSquare: false, inRealm: false }, true);
-    expect(g).toEqual({ target: guideV2Step('punch')!.target, pin: null, line: LAND_DOOR_LINE });
+    expect(g).toEqual({ target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE });
+    expect(LAND_DOOR_LINE.text).toMatch(/garden door/i);
     expect(squarePointerAt(g, null)).toBeNull();
     expect(LAND_DOOR_LINE.text.split(/\s+/).length).toBeLessThanOrEqual(8);
     expect(LAND_DOOR_LINE.hint.length).toBeGreaterThan(0);
   });
 
-  it('GUIDE CUT: after the tavern loop a player in the tavern goes on to the wall piece (no land trip, no price step: owner 13 Dec)', () => {
-    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+  it('after the tavern loop and the land chapter a player in the tavern goes on to the wall piece (no price step: owner 13 Dec)', () => {
+    const s = ['walk', 'view_turned', 'guest_served', 'brew_started', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested', 'brew_collected', 'tap_loaded', 'dish_stocked'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
     const step = guideV2Current(s);
     expect(step?.id).toBe('decorate');
     expect(travelGuide(step, { onSquare: false, inRealm: false }, false)).toBeNull();
+  });
+
+  it('FH-B: right after the brew the guide sends a player in the tavern out through the garden door (mark on it), from the square to the tavern door', () => {
+    const s = ['walk', 'view_turned', 'guest_served', 'brew_started'].reduce((st, e) => tickGuideV2(st, e).state, GUIDE_V2_NEW);
+    const step = guideV2Current(s);
+    expect(step?.id).toBe('land_walk');
+    expect(travelGuide(step, { onSquare: false, inRealm: false }, true)).toEqual({ target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE });
+    expect(travelGuide(step, { onSquare: true, inRealm: false }, true)).toEqual({ target: SQUARE_TAVERN_DOOR_TARGET, pin: 'tavern', line: SQUARE_TRAVEL.tavern });
+    expect(travelGuide(step, { onSquare: false, inRealm: true }, true)).toBeNull();
+    // the land steps never name Worlds while the land door is on (the Worlds disc is still hidden then: hudReveal)
+    for (const id of ['land_walk', 'plant_turnip', 'punch', 'harvest_land']) {
+      const g = travelGuide(guideV2Step(id)!, { onSquare: false, inRealm: false }, true);
+      expect(g?.target, id).not.toEqual(WORLDS_TARGET);
+      expect(g?.line?.text, id).not.toMatch(/Worlds/);
+    }
   });
 
   it('flag ON (F7 fixed); OWNER 3 Dec late: older saves open on the square; CR2 8 Dec: a NEW game opens in the tavern', () => {

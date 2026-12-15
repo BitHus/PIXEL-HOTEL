@@ -57,6 +57,11 @@ export interface SquareLife3d {
   pickFolk(ray: THREE.Raycaster): { say(text: string): void } | null;
   /** TK1 (e2e): the feet of the townsfolk that can be tapped now (px). */
   folkAt(): Point[];
+  /** D25 LITTLE SECRETS (secrets3d.ts): the crumb the pigeons go for (cells, null = none), the grounded pigeon near a point (cells), and
+   *  a seller's wave + bubble line. */
+  crumb(at: { x: number; z: number } | null): void;
+  pigeonNear(p: { x: number; z: number }, r: number): { x: number; z: number } | null;
+  sellerSay(id: StallId, text: string): void;
   update(dt: number, t: number): void;
   dispose(): void;
 }
@@ -473,6 +478,15 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     pick(ray) {
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.spot as SquareSpot | undefined) ?? null;
+    },
+    // D25 LITTLE SECRETS hooks (square/secrets3d.ts): the crumb and the pigeons, a seller's greeting (wave + bubble).
+    crumb: (at) => critters.crumb(at),
+    pigeonNear: (p, r) => critters.pigeonNear(p, r),
+    sellerSay(id, text) {
+      const s = (town.sellers?.() ?? []).find((x) => x.id === id);
+      if (!s) return;
+      town.greet?.(id);
+      bubbles.say(s.root, text, now);
     },
     folkAt() {
       return talkers.filter((t) => !t.f?.gone && shown(t.c.root)).map((t) => ({ ...t.c.pos }));

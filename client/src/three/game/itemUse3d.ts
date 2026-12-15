@@ -31,6 +31,8 @@ export interface ItemUse3dHooks {
   petAdopted?(name: string): void;
   /** Opens the cat's rename box (cat/cat3d.ts rename). */
   renamePet?(): void;
+  /** D9: a use was shown (room/interactive3d.ts plays the piece's act on top: the clock strikes, the music box lifts its lid). */
+  afterUse?(item: FurnitureItem, r: UseResult): void;
 }
 
 /** One fading lamp or fire: its model (a new model = a new entry), its flames, and how lit it is now (0..1). */
@@ -80,6 +82,8 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
   const lit = new Map<number, Lit>();
   /** The on state a use just returned, until the view's items catch up. */
   const pending = new Map<number, boolean>();
+  /** D9: look-only on / off of a lamp WITHOUT a saved toggle (room/interactive3d.ts 'light' / 'snuff'); nothing saved, gone with the room. */
+  const lookOn = new Map<number, boolean>();
   const bits: Bit[] = [];
   let busy = false;
 
@@ -276,6 +280,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     if (f.rename && h.renamePet) h.toast(r.text, { label: 'Rename', run: () => h.renamePet?.() });
     else h.toast(r.text);
     if (f.panel) h.panels.show(f.panel);
+    h.afterUse?.(item, r);
   }
 
   /** A tap ray in play mode: true when it hit a usable piece (the use is under way). Seats keep their sit tap. */
@@ -322,13 +327,13 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     const seen = new Set<number>();
     for (const item of view.items) {
       const type = getFurnitureType(item.typeId);
-      if (!hasOnOff(type)) continue;
+      if (!hasOnOff(type) && !lookOn.has(item.uid)) continue;
       const model = view.model(item.uid);
       if (!model) continue;
       seen.add(item.uid);
       const wanted = pending.get(item.uid);
       if (wanted !== undefined && wanted === isOn(item)) pending.delete(item.uid);
-      const on = wanted ?? isOn(item);
+      const on = lookOn.get(item.uid) ?? wanted ?? isOn(item);
       let l = lit.get(item.uid);
       if (!l || l.model !== model) {
         // A new model (first sight, a room change, a move): it starts at its state, no fade.
@@ -343,6 +348,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       // Gone from the room: its flames go back to the flicker list only while the model is still shown.
       if (l.model.parent) release(l);
       lit.delete(uid);
+      lookOn.delete(uid);
     }
     for (let i = bits.length - 1; i >= 0; i--) {
       const b = bits[i]!;
@@ -389,7 +395,14 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     l.driven = false;
   }
 
-  return { tap, use, throwAimed, update };
+  /** D9: flips a lamp's look-only light (no GameAPI, nothing saved); returns the new state. */
+  function toggleLook(uid: number): boolean {
+    const on = !(lookOn.get(uid) ?? true);
+    lookOn.set(uid, on);
+    return on;
+  }
+
+  return { tap, use, throwAimed, update, toggleLook };
 }
 
 export type ItemUse3d = ReturnType<typeof setupItemUse3d>;

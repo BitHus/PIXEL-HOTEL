@@ -51,7 +51,8 @@ import { setupShowcase3d } from './room/showcase3d.ts';
 import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
 import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
-import { WORLD_MODE_KEY, worldModeOf } from './game/oneWorld.ts';
+import { setupInteractive3d } from './room/interactive3d.ts';
+import { WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
@@ -80,6 +81,7 @@ import { setupOnline3d } from './online/onlineTile3d.ts';
 import { setupBigCatch3d } from './outdoors/bigCatchWire3d.ts';
 import { setupSupplyHint3d } from './game/supplyHint3d.ts';
 import { pageSearch } from '../api/pageQuery.ts';
+import { runWorldEpoch, takeResetNote } from '../api/epoch.ts';
 
 /** The open game, for the start-error path. */
 let opened: LocalGameAPI | null = null;
@@ -98,6 +100,7 @@ async function start(): Promise<void> {
   // LAND PLATE TRIAL (?plate=1, core/plateTrial.ts): the game reads the real save but writes only to memory; cloud and online stay off.
   const plateTrial = plateTrialOn();
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
+  runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
   const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
@@ -195,6 +198,7 @@ async function start(): Promise<void> {
     // LR1: a build-mode tap on a block picks it up whole (common and rare; precious blocks refuse).
     pickBlock: (s) => blocks.pickUpAt(s),
   });
+  tavern.setBuildOn(() => build.build.on); // D26 TAVERN MOMENTS: the chairs stay down while building (tavern/moments3d.ts)
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);
 
@@ -215,7 +219,7 @@ async function start(): Promise<void> {
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
   const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
-  setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url) });
+  setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
   // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
   setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
 
@@ -302,7 +306,7 @@ async function start(): Promise<void> {
     moveMode: modes.moveMode,
     quickBreak: () => rows.quickBreak(),
     sweep: () => rows.sweep(),
-    oneWorld: worldMode === 'one',
+    oneWorld: landDoorOn(worldMode), // FH-B: the garden door to the land (push-through, the land's door back) is on for everyone
     lake,
   });
   const { mine, crypt, realm } = runs;
@@ -339,13 +343,15 @@ async function start(): Promise<void> {
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
     guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
-  const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename() });
+  const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename(), afterUse: (i, r) => interactive.afterUse(i, r) });
+  // D9 FURNITURE THAT DOES THINGS + D5 A SHORT NIGHT (room/interactive3d.ts; look and sound only, table shared/data/interactiveFurniture.json).
+  const interactive = setupInteractive3d({ scene: stage.scene, view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
   const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
   const rareFindLife = setupRareFindLife3d({ view });
   // D14: a fish tank shows the fish YOU caught, swimming (outdoors/fishShowTank3d.ts; look only).
-  const fishTanks = setupFishShowTank3d({ scene: stage.scene, view, api });
+  const fishTanks = setupFishShowTank3d({ scene: stage.scene, view, api, toast }); // T15C-2: a tap on a tank makes its fish dart
   // MI-1: the Starcanopy's drifting stars and the rocking chair (rocks while you sit in it) (room/bedchamberLife3d.ts; look only).
   const bedLife = setupBedchamberLife3d({ view, me: () => ({ seated: me.c.seated, lying: me.c.lying, at: me.c.pos }) });
   const showcase = setupShowcasePanel3d({ api, ui, panels, toast, view, itemsChanged, sfx: () => audio3d.sfx('place') });
@@ -381,7 +387,9 @@ async function start(): Promise<void> {
     // START IN THE TOWN: on the square the guide points at Worlds and pulses the pin its step needs (shared squareStart.ts).
     // F7a: places.away() is a boolean (the old `=== null` was never true, so the square guide never ran).
     onSquare: () => (places.square()?.inSquare ?? false) && !places.away(),
-    oneWorld: worldMode === 'one',
+    // FH-B LAND CHAPTER: the land is reached by the tavern's garden door, so a land step points at that door (not at Worlds).
+    oneWorld: landDoorOn(worldMode),
+    landDoorSpot: () => places.realmDoorSpot(),
     // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
     inRealm: () => realm.active,
   });
@@ -433,6 +441,8 @@ async function start(): Promise<void> {
   audio3d.setPlace(view.room.kind);
   const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
   if (game.notice) toast(game.notice);
+  const resetNote = takeResetNote(storage3d); // GREAT RESET: the one-time 'The world was reset' note
+  if (resetNote) toast(resetNote);
   api.onSaveTrouble(toast); // SAFE LOAD: a write that fails is told once
 
   // INPUT (core/inputRouter3d.ts): press, tap, hold, drag, pinch and the stick go to the run, the paint, the pour, building, the lake,
@@ -448,7 +458,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase: { tap: (r) => fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
@@ -462,7 +472,7 @@ async function start(): Promise<void> {
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
@@ -471,7 +481,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

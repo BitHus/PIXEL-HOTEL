@@ -140,6 +140,11 @@ export class CryptMobs3d {
     return this.mobs.get(id)?.root.visible ?? false;
   }
 
+  /** D17: the drawn model of an enemy (boss3d.ts hides the Bone King's fallen armour joints on it), or null. */
+  modelOf(id: number): THREE.Object3D | null {
+    return this.mobs.get(id)?.root ?? null;
+  }
+
   /** The visible enemy drawn nearest a screen point within `px` (CSS px). */
   enemyAt(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number): Enemy | null {
     let best: Enemy | null = null;

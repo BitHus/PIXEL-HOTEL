@@ -493,6 +493,58 @@ function campfire(k: Ramp): Part[] {
   return out;
 }
 
+// ---------------------------------------------------------------- MI-12 flotsam (NOT baked yet: iconBakeList KEEPSAKE_CHARMS_PENDING)
+/** CORK FLOAT: a fat cork bob, its top half painted (accent), a quill stem and a loop of line. */
+function corkFloat(k: Ramp): Part[] {
+  return [
+    { geo: sp(0.46), c: k.m, p: [0, -0.18, 0], s: [1, 1.1, 1] },
+    { geo: cap(0.47, 1), c: A(k, C.red), p: [0, -0.16, 0], s: [1, 1.05, 1] },
+    { geo: to(0.47, 0.05), c: C.white, p: [0, -0.16, 0], r: [PI / 2, 0, 0] },
+    { geo: cy(0.06, 0.06, 0.62, 12), c: k.l, p: [0, 0.52, 0] },
+    { geo: cy(0.05, 0.02, 0.36, 12), c: k.d, p: [0, -0.84, 0] },
+    { geo: to(0.12, 0.03), c: k.d, p: [0, 0.86, 0] },
+    { geo: sp(0.1), c: C.white, p: [-0.2, 0.16, 0.32], s: [1, 0.7, 0.5] },
+  ];
+}
+/** RUSTY KEY: a big old key, a round bow with a hole, a long shank, two rough bit teeth, rust flecks (accent). */
+function rustyKey(k: Ramp): Part[] {
+  return [
+    { geo: to(0.3, 0.1), c: k.m, p: [-0.5, 0.36, 0] },
+    { geo: rb(1.1, 0.16, 0.16, 0.05), c: k.m, p: [0.12, 0.02, 0], r: [0, 0, -0.55] },
+    { geo: rb(0.16, 0.3, 0.14, 0.04), c: k.d, p: [0.48, -0.42, 0], r: [0, 0, -0.55] },
+    { geo: rb(0.14, 0.2, 0.14, 0.04), c: k.d, p: [0.3, -0.36, 0], r: [0, 0, -0.55] },
+    { geo: to(0.3, 0.04), c: k.l, p: [-0.52, 0.4, 0.06] },
+    ...[[-0.2, 0.2], [0.2, -0.08], [-0.66, 0.16], [0.4, -0.2]].map(([x, y]): Part => ({ geo: sp(0.06), c: A(k, C.orange), p: [x!, y!, 0.1], s: [1, 0.8, 0.5] })),
+  ];
+}
+/** MESSAGE BOTTLE: a green bottle lying on its side, sealed with red wax, a rolled cream letter tied with string inside. */
+function messageBottle(k: Ramp): Part[] {
+  return [
+    { geo: cy(0.36, 0.36, 1.0, 28), c: k.m, p: [-0.12, -0.08, 0], r: [0, 0, PI / 2] },
+    { geo: cap(0.37, 1), c: k.m, p: [0.38, -0.08, 0], r: [0, 0, -PI / 2], s: [1, 0.5, 1] },
+    { geo: cy(0.13, 0.17, 0.34, 16), c: k.m, p: [0.62, -0.08, 0], r: [0, 0, PI / 2] },
+    { geo: cy(0.15, 0.15, 0.12, 16), c: C.red, p: [0.84, -0.08, 0], r: [0, 0, PI / 2] },
+    { geo: cy(0.37, 0.37, 0.06, 28), c: k.d, p: [-0.64, -0.08, 0], r: [0, 0, PI / 2] },
+    { geo: ca(0.16, 0.56), c: A(k, C.cream), p: [-0.12, -0.12, 0.12], r: [0, 0, PI / 2], s: [1, 1, 0.5] },
+    { geo: to(0.17, 0.03), c: C.oak, p: [-0.12, -0.12, 0.14], r: [0, PI / 2, 0], s: [1, 1, 0.5] },
+    { geo: rb(0.7, 0.08, 0.06, 0.03), c: k.l, p: [-0.12, 0.18, 0.3] },
+    { geo: sp(0.05), c: C.white, p: [-0.5, 0.18, 0.32] },
+  ];
+}
+/** SEA-GLASS HEART: a frosted, worn heart of sea glass, a paler worn rim, a bright inner glow (accent) and a white glint. */
+function seaglassHeart(k: Ramp): Part[] {
+  // Counter-clockwise from the bottom tip: up the right side, over the right lobe, the left lobe, down the left side.
+  const pts: [number, number][] = [[0, -0.78], [0.62, 0.02], ...arc(0.34, 0.22, 0.34, -0.35, PI, 10), ...arc(-0.34, 0.22, 0.34, 0, PI + 0.35, 10).slice(1), [-0.62, 0.02]];
+  const heart = (s: number): [number, number][] => xf(pts, s);
+  return [
+    { geo: ext(heart(1), 0.3, 0.12), c: k.m, p: [0, 0.04, -0.15] },
+    { geo: ext(heart(0.7), 0.1, 0.06), c: k.l, p: [0, 0.06, 0.18] },
+    { geo: ext(heart(0.38), 0.08, 0.04), c: A(k, C.white), p: [0, 0.08, 0.26] },
+    { geo: ext(heart(1.04), 0.06, 0.03), c: k.d, p: [0, 0.04, -0.2] },
+    { geo: sp(0.07), c: C.white, p: [-0.34, 0.34, 0.32] },
+  ];
+}
+
 export const KEEPSAKE_SHAPES: Record<string, Shape> = {
   ks_toy_door: { pose: 'stand', turn: 0.5, parts: toyDoor },
   ks_kick_ball: { pose: 'stand', turn: 0.3, parts: kickBall },
@@ -515,4 +567,9 @@ export const KEEPSAKE_SHAPES: Record<string, Shape> = {
   ks_pearl: { pose: 'stand', turn: 0.9, parts: pearl },
   ks_crown: { pose: 'stand', turn: 0.9, parts: sunkenCrown },
   ks_old_scale: { pose: 'face', roll: 0.25, parts: oldScale },
+  // MI-12 flotsam (iconBakeList KEEPSAKE_CHARMS_PENDING until baked)
+  ks_cork_float: { pose: 'stand', turn: 0.4, parts: corkFloat },
+  ks_rusty_key: { pose: 'face', roll: 0.2, parts: rustyKey },
+  ks_message_bottle: { pose: 'face', roll: 0.3, parts: messageBottle },
+  ks_seaglass_heart: { pose: 'face', roll: -0.1, parts: seaglassHeart },
 };

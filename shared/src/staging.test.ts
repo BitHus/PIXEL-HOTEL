@@ -78,6 +78,9 @@ describe('staged discovery: a NEW player', () => {
     expect(stageCardsDue(true, ['crypt', 'land'], [])).toEqual(['land', 'crypt']);
     expect(stageCardsDue(true, ['crypt', 'land'], ['land'])).toEqual(['crypt']);
     expect(stageCardsDue(false, [...STAGE_IDS], [])).toEqual([]);
+    // FH-B: a thing the guide teaches itself (the land chapter) gets no card
+    expect(stageCardsDue(true, ['crypt', 'land'], [], ['land'])).toEqual(['crypt']);
+    expect(stageCardsDue(false, [...STAGE_IDS], [], ['land'])).toEqual([]);
     expect(parseStageSeen('land,nope,crypt')).toEqual(['land', 'crypt']);
     expect(parseStageSeen(null)).toEqual([]);
   });

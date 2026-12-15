@@ -5,6 +5,9 @@
 // rocks instead of chests, the lantern timer instead of an exit, and pickaxe swings.
 
 import {
+  BOSS_PHASES_ENABLED,
+  TRAPS_ENABLED,
+  type BossMoveId,
   DUNGEON_ROUND,
   DUNGEON_ROUNDS,
   DIG_DEPTH_MAX,
@@ -28,6 +31,8 @@ import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { spreadFight } from './cryptFight.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
+import type { BossState } from './bossPhases.ts';
+import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -190,6 +195,8 @@ export interface Enemy {
   awake?: boolean;
   head?: { x: number; y: number; ms: number; fumble: number };
   headDone?: boolean;
+  /** D17 CRYPT 3 (bossPhases.ts, run.bossPhases only): the Bone King's phase, the armour off, the move being wound up. Missing = phase 1. */
+  boss?: BossState;
 }
 
 /** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */
@@ -484,6 +491,12 @@ export type RunEvent =
   /** D23 SHRINE: a boon was taken (healed hp for 'mend'); Iron Skin cut the floor's first enemy hit (saved hp). */
   | { t: 'shrine_pick'; boon: BoonId; healed: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
+  /** D17 CRYPT 3: the Bone King entered phase 2 / 3 (pieces = armour ids that fell off now); a phase move started (its wind-up ms, his
+   *  spot, the rain's circles) / landed; a trap fired (hit = it hurt the player; a roll gives an extra 'dodged'). */
+  | { t: 'boss_phase'; enemyId: number; phase: 2 | 3; pieces: string[] }
+  | { t: 'boss_move'; enemyId: number; move: BossMoveId; ms: number; x: number; y: number; spots?: Point[] }
+  | { t: 'boss_land'; enemyId: number; move: BossMoveId }
+  | { t: 'trap_fire'; id: number; kind: TrapKind; hit: boolean }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -521,6 +534,9 @@ export interface DungeonRun {
   shrine?: ShrineState;
   boons?: BoonId[];
   ironSkinFloor?: number;
+  /** D17 CRYPT 3 (life runs started with the switches): the Bone King fights in phases (bossPhases.ts); this floor's traps (traps.ts). */
+  bossPhases?: true;
+  traps?: TrapState;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -621,6 +637,9 @@ export interface NewRunOptions {
   daily?: { day: number; twist: string };
   /** D2 CRYPT LIFE (crypt only): true = personality, breakables and the landmark choice (cryptLife.ts). */
   life?: boolean;
+  /** D17 CRYPT 3 (life runs only): false = no boss phases / no traps for this run (missing = the config switches). The simulation's old columns. */
+  bossPhases?: boolean;
+  traps?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -655,7 +674,10 @@ function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
   const s = applySmash({ map: run.map, enemies: run.enemies, chests: run.chests, rocks: run.rocks }, o.seed, 1);
   // D23: floor 1's shrine (its own rng; not solid, so nothing else moves).
   const shrine = floorShrine(o.seed, 1, s.plan, s.smash, []);
-  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}) };
+  // D17 CRYPT 3: the king's phases and floor 1's traps (their own rng; not solid, so nothing else moves).
+  const phases = BOSS_PHASES_ENABLED && o.bossPhases !== false ? { bossPhases: true as const } : {};
+  const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined) } : {};
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

@@ -7,7 +7,7 @@ import type { MatKind } from '../rig3d.ts';
 import type { BlockyBuilder } from './builder.ts';
 import { addDrape, addDrapeBands, drapeBackZ, type DrapeSpec } from './drape.ts';
 import { emberGeo, glintGeo } from './rarityFx.ts';
-import { flatPoly, oval } from './shapes.ts';
+import { flatPoly, oval, ring } from './shapes.ts';
 
 type F = BlockyBuilder;
 type Part = (f: F, L: Look) => void;
@@ -757,5 +757,167 @@ Object.assign(OUTER, {
       f.add('chest', flatPoly([pt(r0, -0.012), pt(r0, 0.012), pt(r1, 0.02), pt(r1, -0.02)]), 'silver', 0, y + 0.052, 0, { rx: -Math.PI / 2 });
     }
     f.ball('chest', 0.05, b, 0, y - 0.1, rz - 0.04, 1, 1.3, 0.8, 1, { kind: 'sheen' });
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// ---------- MI-10 FOUR OUTFITS (docs/PLAN-MORE-ITEMS-10DEC.md; sets in shared/data/clothingSets.json) ----------
+// Woodsman, Wandering Bard, Market Peddler, Greenfinger. Commons (check overshirt, patch coat, rope sash, coin purse) take the
+// player's colour (outers their icon colours) and carry no effect; the rares (motley doublet, leaf jerkin, vine wrap) have fixed
+// design colours and ONE sheen accent, and leave the plain doll outline by at least OUTLINE_RULE.rare (rarityFx.test.ts).
+const PI = Math.PI;
+/** A leaf: a flat pointed blade (a four-sided spike squashed thin), tip along +y before the turn. */
+const leaf = (f: F, bone: Parameters<F['add']>[0], c: PaletteName, w: number, h: number, x: number, y: number, z: number, o: { rx?: number; ry?: number; rz?: number } = {}): void =>
+  f.spike(bone, w, h, 0.02, c, x, y, z, o);
+Object.assign(TOPS, {
+  // common (Woodsman): a lumber-camp overshirt in the player's colour, a dark CHECK (two bands round, two upright lines), worn
+  // OPEN over a cream undershirt, sleeves rolled to the elbow with a dark cuff, the tails hanging loose over the hips.
+  check_overshirt: (f: F, L: Look) => {
+    const T = L.topColor;
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1], 0.016);
+    bareArms(f, T[1], L.skin[1], 0.9, T[3]);
+    for (const k of [0.3, 0.66]) {
+      const y = h * k;
+      const s = taperAt(f, y);
+      f.span('chest', P.torsoW * s + 0.03, y - 0.022, y + 0.022, P.torsoD * s + 0.03, T[3], 0, 0, { r: 0.1, top: 0.008, bot: 0.008, s: 1 });
+    }
+    for (const sx of [-1, 1]) plate(f, T[3], 0.032, 0.0, h - 0.04, sx * 0.13, 0.02);
+    panel(f, 'cream', [[-0.03, 0.03], [0.03, 0.03], [0.085, h - 0.02], [-0.085, h - 0.02]], h * 0.5, 0.03);
+    hem(f, T[1], 0.24, 1.18, T[3]);
+  },
+  // common (Market Peddler): a long coat to the knee in the player's colour, sewn from odd PATCHES (tan, sky, rust squares with a
+  // dark stitch), turned-back cuffs and two big pockets; the skirt flares a little past the hips.
+  patch_coat: (f: F, L: Look) => {
+    const T = L.topColor;
+    const P = f.P;
+    const h = P.torsoH;
+    const LEN = 0.55;
+    const FL = 1.3;
+    torso(f, T[1], 0.024);
+    sleeves(f, T[1], T[1], T[2], 0.02);
+    hem(f, T[1], LEN, FL, T[2]);
+    plate(f, T[3], 0.04, 0.0, h - 0.03, 0, 0.022);
+    const patches: [PaletteName, number, number, number][] = [['tan', -0.1, h * 0.62, 0.25], ['sky', 0.11, h * 0.3, -0.2]];
+    for (const [c, x, y, rz] of patches) {
+      f.box('chest', 0.1, 0.1, 0.016, c, x, y, frontZ(f, y) + 0.026, { s: 0, rz, rx: lean(f) });
+      f.box('chest', 0.07, 0.012, 0.01, 'walnut', x, y, frontZ(f, y) + 0.036, { s: 0, rz: rz + 0.7, rx: lean(f) });
+    }
+    const hh = (P.hipY + 0.02) * LEN;
+    for (const [c, x, k] of [['rust', -0.12, 0.45], [T[2], 0.13, 0.5]] as const) {
+      const y = 0.035 - hh * k;
+      f.box('skirt', 0.12, 0.11, 0.018, c, x, y, hemZ(f, LEN, FL, y) + 0.01, { s: 0, rx: -0.25 });
+    }
+    f.box('skirt', 0.11, 0.1, 0.016, 'sand', -0.1, 0.035 - hh * 0.5, -hemZ(f, LEN, FL, 0.035 - hh * 0.5) - 0.01, { s: 0, rx: 0.25 });
+  },
+  // rare (Wandering Bard, SHEEN): fixed crimson + navy MOTLEY: the left half navy, the right half crimson, sleeves crossed the other
+  // way. Outline: big two-tone PUFFED shoulders and a DAGGED hem (pointed tabs flaring past the hips). Sheen: the gold shoulder
+  // rims and the buttons.
+  motley_doublet: (f: F) => {
+    const [T, acc] = fixedRamp('motley_doublet', 'crimson');
+    const A = ramp4(acc);
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1], 0.012);
+    for (const dir of [1, -1]) plate(f, A[1], P.torsoW * 0.5 - 0.01, -0.02, h - 0.01, -0.105, 0.0, dir);
+    for (const s of SIDES) {
+      const sx = s === 'L' ? -1 : 1;
+      const c = sx < 0 ? T[1] : A[1];
+      f.span(`arm${s}`, P.armW + 0.012, -P.upper - 0.025, 0.055, P.armW + 0.022, c, 0, 0, { r: 0.058, s: 1 });
+      f.span(`fore${s}`, P.armW, -P.fore + 0.005, 0.025, P.armW + 0.008, c, 0, 0, { r: 0.036, flat: true });
+      f.ball(`arm${s}`, 0.125, sx < 0 ? A[1] : T[1], sx * 0.05, -0.005, 0, 1.5, 0.8, 1.25, 2);
+      f.span(`arm${s}`, P.armW + 0.2, -0.065, -0.04, P.armW + 0.14, 'gold', sx * 0.05, 0, { r: 0.05, flat: true, kind: 'sheen' });
+    }
+    for (const k of [0.3, 0.55, 0.8]) dot(f, 'gold', 0.038, 0, h * k, 0.016, 'sheen');
+    // The dagged hem: six pointed tabs round the hips, alternating halves, flaring out.
+    const r = P.torsoW / 2 + 0.02;
+    for (let i = 0; i < 6; i++) {
+      const t = (i / 6) * PI * 2 + PI / 6;
+      const x = Math.sin(t) * r;
+      const z = Math.cos(t) * (P.torsoD / 2 + 0.02);
+      f.spike('hips', 0.16, 0.2, 0.03, i % 2 ? T[1] : A[1], x, 0.0, z, { ry: t, rx: PI - 0.5 });
+    }
+    f.belted = true;
+    f.span('hips', P.torsoW + 0.03, -0.015, 0.06, P.torsoD + 0.03, 'walnut', 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1 });
+  },
+  // rare (Greenfinger, SHEEN): fixed green + forest. A jerkin of overlapping LEAVES: rows of forest leaf scales on the chest, big
+  // leaf EPAULETTES fanning out over the shoulders (the outline) and leaf tabs over the hips. Sheen: a gold acorn clasp.
+  leaf_jerkin: (f: F) => {
+    const [T, acc] = fixedRamp('leaf_jerkin', 'green');
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, T[1], 0.012);
+    sleeves(f, T[1], T[1], acc);
+    for (const [k, xs] of [[0.28, [-0.12, 0, 0.12]], [0.58, [-0.06, 0.06]]] as const) {
+      const y = h * k;
+      for (const x of xs) leaf(f, 'chest', acc, 0.1, 0.15, x, y, frontZ(f, y) + 0.016, { rx: lean(f) + PI, rz: 0 });
+    }
+    for (const s of SIDES) {
+      const sx = s === 'L' ? -1 : 1;
+      for (const [rz, len] of [[-sx * 1.25, 0.26], [-sx * 1.75, 0.22], [-sx * 0.8, 0.2]] as const) leaf(f, `arm${s}`, rz === -sx * 1.25 ? T[2] : T[1], 0.13, len, sx * 0.04, 0.02, 0, { rz });
+    }
+    for (const [x, rz] of [[-0.15, 0.3], [-0.05, 0.08], [0.05, -0.08], [0.15, -0.3]] as const) leaf(f, 'hips', T[2], 0.12, 0.2, x, 0.01, P.torsoD / 2 + 0.02, { rz: PI + rz });
+    f.belted = true;
+    f.span('hips', P.torsoW + 0.02, -0.01, 0.06, P.torsoD + 0.02, 'walnut', 0, 0, { r: 0.08, top: 0.016, bot: 0.016, s: 1 });
+    f.ball('chest', 0.045, 'gold', 0, h - 0.1, frontZ(f, h - 0.1) + 0.04, 1, 1.2, 0.8, 1, { kind: 'sheen' });
+    f.ball('chest', 0.04, 'walnut', 0, h - 0.06, frontZ(f, h - 0.06) + 0.035, 1.1, 0.6, 0.9, 1);
+  },
+} satisfies Record<string, Part>);
+
+Object.assign(BOTTOMS, {
+  // rare (Greenfinger, SHEEN): fixed forest + lime. Forest leggings bound by lime VINE bands winding up both legs, a short skirt
+  // of big leaves flaring out round the hips (the outline). Sheen: a gold seed-pod buckle.
+  vine_wrap: (f: F) => {
+    const [B, acc] = fixedRamp('vine_wrap', 'forest');
+    const P = f.P;
+    pelvis(f, B[1]);
+    legs(f, B[1], B[1], 0.004);
+    const w = P.legW;
+    for (const s of SIDES) {
+      for (const [bone, y, rz] of [[`thigh${s}`, -thighLen(f) * 0.35, 0.35], [`thigh${s}`, -thighLen(f) * 0.8, -0.35], [`shin${s}`, -shinLen(f) * 0.3, 0.35], [`shin${s}`, -shinLen(f) * 0.65, -0.35]] as const) {
+        f.box(bone, w + 0.03, 0.03, w + 0.04, acc, 0, y, 0, { s: 0, rz });
+      }
+      leaf(f, `shin${s}`, acc, 0.07, 0.11, 0, -shinLen(f) * 0.48, (w + 0.02) / 2 + 0.01, { rx: 0.2, rz: 0.6 });
+    }
+    for (let i = 0; i < 8; i++) {
+      const t = (i / 8) * PI * 2 + PI / 8;
+      const x = Math.sin(t) * (P.torsoW / 2 + 0.01);
+      const z = Math.cos(t) * (P.torsoD / 2 + 0.01);
+      leaf(f, 'hips', i % 2 ? B[2] : acc, 0.17, 0.3, x, -0.02, z, { ry: t, rx: PI - 0.8 });
+    }
+    f.span('hips', P.torsoW + 0.02, -0.03, 0.04, P.torsoD + 0.02, B[3], 0, 0, { r: 0.08, top: 0.014, bot: 0.014, s: 1 });
+    f.ball('hips', 0.045, 'gold', 0, 0.005, P.torsoD / 2 + 0.03, 1.2, 0.9, 0.8, 1, { kind: 'sheen' });
+  },
+} satisfies Record<string, Part>);
+
+Object.assign(OUTER, {
+  // common (Woodsman, sand + oak): a thick ROPE tied round the waist with a knot in front, two frayed ends hanging, and a COIL of
+  // spare rope hung on the right hip below the hand (it leaves the leg outline).
+  rope_sash: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    f.belted = true;
+    f.span('hips', P.torsoW + 0.03, -0.005, 0.05, P.torsoD + 0.03, a, 0, 0, { r: 0.08, top: 0.024, bot: 0.024, s: 1 });
+    const z = P.torsoD / 2 + 0.03;
+    f.ball('hips', 0.05, a, -0.06, 0.02, z, 1.2, 1, 0.9, 1);
+    for (const [x, rz, len] of [[-0.075, 0.2, 0.2], [-0.04, -0.1, 0.16]] as const) {
+      f.box('hips', 0.035, len, 0.035, a, x, 0.0 - len / 2, z, { s: 0, rz });
+      f.box('hips', 0.045, 0.035, 0.045, b, x + Math.sin(rz) * len * 0.5, -len + 0.005, z, { s: 0, rz });
+    }
+    const cx = P.torsoW / 2 + 0.03;
+    f.add('hips', ring(0.1, 0.065, 10), a, cx, -0.17, 0.02, { ry: PI / 2 - 0.4 });
+    f.box('hips', 0.04, 0.09, 0.04, b, cx, -0.06, 0.02, { s: 0 });
+  },
+  // common (Market Peddler, tan + gold): a belt with a FAT drawstring purse hanging on the left hip below the hand (the outline),
+  // gold coins peeking from its mouth and one more on a cord.
+  coin_purse: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    if (!f.belted) belt(f, 'walnut', b);
+    const x = -(P.torsoW / 2 + 0.03);
+    const y = -0.17;
+    f.box('hips', 0.03, 0.12, 0.03, 'walnut', x + 0.02, -0.05, 0.04, { s: 0, rz: -0.15 });
+    f.ball('hips', 0.1, a, x, y, 0.04, 1, 1.05, 0.85, 2);
+    f.span('hips', 0.11, y + 0.08, y + 0.13, 0.09, a, x, 0.04, { r: 0.03, taperBot: 0.6 });
+    f.box('hips', 0.12, 0.022, 0.1, 'walnut', x, y + 0.085, 0.04, { s: 0 });
+    for (const [dx, dz] of [[-0.02, 0.0], [0.025, 0.02]] as const) f.add('hips', oval(0.055, 0.055, 6), b, x + dx, y + 0.14, 0.04 + dz, { rx: -0.4, kind: 'metal' });
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

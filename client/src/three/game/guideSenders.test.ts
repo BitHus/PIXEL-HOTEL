@@ -51,12 +51,16 @@ describe('tutorial reachability in the 3D client', () => {
     expect(guideV2Current(s)?.id).toBe('turn'); // TURN STEP (13 Dec): it gives way by itself once a guest waits (turnStepLapses)
     expect(guideV2Current(tickGuideV2(s, 'view_turned').state)?.id).toBe('pour');
   });
-  it('GUIDE CUT: the W8 land chapter left the guide, its senders stay (the steps may come back)', () => {
-    const chapter = ['land_walk', 'punch', 'pickup_place', 'first_seed', 'plant_dirt', 'harvest_land'];
-    const steps = chapter.map((id) => GUIDE_V2_STEPS.find((s) => s.id === id));
-    for (const st of steps) {
-      expect(st && guideV2Shown(st), st?.id).toBe(false);
-      expect(sentInSource(), st?.id).toContain(st?.event);
+  it('FH-B LAND CHAPTER: the shown land steps have senders; the old seed steps stay hidden with their senders kept', () => {
+    for (const id of ['land_walk', 'plant_turnip', 'punch', 'harvest_land']) {
+      const st = GUIDE_V2_STEPS.find((s) => s.id === id);
+      expect(st && guideV2Shown(st), id).toBe(true);
+      expect(sentInSource(), id).toContain(st?.event);
+    }
+    for (const id of ['pickup_place', 'first_seed', 'plant_dirt']) {
+      const st = GUIDE_V2_STEPS.find((s) => s.id === id);
+      expect(st && guideV2Shown(st), id).toBe(false);
+      expect(sentInSource(), id).toContain(st?.event);
     }
     expect(GUIDE_V2_STEPS.some((s) => s.id === 'build_tavern')).toBe(false);
   });

@@ -18,7 +18,7 @@ import {
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
-  bookLandOn, landFacts, withoutHintRows,
+  bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -105,9 +105,12 @@ export interface Progress3dHooks {
   placing?(): { typeId: string; valid: boolean } | null;
   /** The run on screen: the crypt or the dig mine (null = in a room). */
   runOn(): 'crypt' | 'mine' | null;
-  /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land has no pin of its own. */
+  /** START IN THE TOWN: true while the player stands on the castle square (absent = never); oneWorld = the land is reached by the tavern's
+   *  garden door (FH-B: for everyone, oneWorld.ts landDoorOn), so land steps point at that door, not at Worlds. */
   onSquare?(): boolean;
   oneWorld?: boolean;
+  /** FH-B: the garden door's spot (room px) in the room on screen, null = no land door here (places3d realmDoorSpot). */
+  landDoorSpot?(): { x: number; y: number } | null;
   /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
   inRealm?(): boolean;
 }
@@ -828,7 +831,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     const barrelStep = step?.id === GUIDE_COLLECT_STEP;
     v2Card.setWait(barrelStep && wait?.ready ? null : wait);
     const waitStep = !step && brewWaitPoints(wait, null) && wait?.target ? { target: wait.target } : null;
-    // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at Worlds and the Your land pin (never in a run).
+    // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
+    // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
     const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare: h.onSquare?.() ?? false, inRealm }, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
@@ -904,7 +908,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
     const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
-    const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop }) : null;
+    const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null }) : null;
     // One signal: while a control inside the bag drawer glows, the bag button under it does not.
     const dom = spot?.kind === 'dom' && panelDom === null ? spot.el : null;
     if (dom !== hlDom) {
@@ -968,7 +972,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, worldsShown: () => !ui.classList.contains('g2-hide-worlds') }); // T14-3
+  // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

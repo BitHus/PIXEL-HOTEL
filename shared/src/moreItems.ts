@@ -41,3 +41,23 @@ export const FISH_KITCHEN_DISHES: readonly string[] = [
 export const MI8_CROPS: readonly string[] = ['barley', 'cabbage', 'parsnip', 'butter_squash', 'hedge_plum', 'emberroot'];
 export const MI8_DRINKS: readonly string[] = ['barley_bitter', 'harvest_porter', 'plum_wine', 'emberroot_toddy'];
 export const MI8_DISHES: readonly string[] = ['barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast'];
+
+/** MI-10 FOUR OUTFITS: the 12 new clothing pieces (clothing.json) of the Woodsman, Wandering Bard, Market Peddler and Greenfinger
+ *  sets (clothingSets.json). Commons at the tailor (gems, a sink), rares in the clothes packs' rare row; looks only, no money. */
+export const MI10_OUTFIT_PIECES: readonly string[] = [
+  'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute',
+  'peddler_hat', 'patch_coat', 'coin_purse', 'peddler_pack', 'leaf_jerkin', 'vine_wrap',
+];
+
+/** MI-12 NEW WATERS: 8 fish (fish.json, all `only`: they bite in the land's water while their hour, weather or water holds, never at the
+ *  lakeside, so the base table and its value per cast are untouched) and 4 flotsam things (base table, weight 1 like every thing). */
+export const MI12_FISH: readonly string[] = [
+  'sunspot_bream', 'ember_shiner', 'mistveil_roach', 'clover_tench', 'stormwhisker', 'lodestone_gar', 'mirage_koi', 'northlight_char',
+];
+export const MI12_THINGS: readonly string[] = ['cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart'];
+
+/** MI-14 BARD'S CORNER: the 9 stage and music pieces (shared/data/furniture/bardsCorner.json + recipesBardsCorner.json; tunes.json;
+ *  the hurdy-gurdy from one special splice). Stage boards at Hook & Kettle, song stand and footlights at the Tinker's Rack (gem sinks). */
+export const BARDS_CORNER_PIECES: readonly string[] = [
+  'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
+];

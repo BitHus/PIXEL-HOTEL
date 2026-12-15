@@ -251,3 +251,39 @@ HATS.pointed_hat = { hides: 'front', fallback: ['dusk', 'gold'], build: (f, a, b
   f.box('head', 0.05, 0.035, 0.024, a, 0, y + 0.037, hd - 0.09, { s: 0 });
   for (const ry of [0, Math.PI]) f.add('head', hatStar(0.06), b, 0.2, y + 0.45, -0.24, { ry, kind: 'metal' });
 } };
+
+// ---------- MI-10 FOUR OUTFITS (docs/PLAN-MORE-ITEMS-10DEC.md) ----------
+// rare (Woodsman, rust + tan, SHEEN): a TRAPPER cap: a round rust wool crown, a thick tan fur brim turned up all round and two fur
+// EAR FLAPS hanging past the cheeks (the outline), a brass badge on the front (sheen).
+HATS.woodsman_cap = { hides: 'front', fallback: ['rust', 'tan'], build: (f, a, b) => {
+  const { hw, hd } = dims(f);
+  const y = seat(f) + 0.012;
+  slab(f, a, 0.02, y + 0.05, y + 0.25, { r: dims(f).r + 0.03, top: 0.15, bot: 0.02, s: 2 }, -0.012);
+  slab(f, b, 0.065, y, y + 0.1, { r: dims(f).r + 0.06, top: 0.04, bot: 0.03, s: 1 }, -0.01);
+  for (const sx of [-1, 1]) f.box('head', 0.1, 0.26, 0.2, b, sx * (hw + 0.07), y - 0.1, -0.01, { r: 0.045, s: 1, rz: sx * 0.12 });
+  f.box('head', 0.09, 0.07, 0.02, 'gold', 0, y + 0.05, hd + 0.075, { s: 0, kind: 'sheen' });
+  f.ball('head', 0.05, a, 0, y + 0.27, -0.03, 1, 0.8, 1, 1);
+} };
+// rare (Wandering Bard, plum + gold, SHEEN): a wide soft BERET slouched to one side and a long white PLUME sweeping back past the
+// head (the outline), held by a gold brooch (sheen).
+HATS.plumed_beret = { hides: 'front', fallback: ['plum', 'gold'], build: (f, a, b) => {
+  const { hw } = dims(f);
+  const y = seat(f) + 0.04;
+  slab(f, a, 0.012, y - 0.01, y + 0.06, {}, -0.012);
+  f.box('head', dims(f).w + 0.24, 0.1, dims(f).d + 0.16, a, 0.06, y + 0.11, -0.03, { r: 0.2, top: 0.05, bot: 0.03, s: 2, rz: -0.16 });
+  f.ball('head', 0.04, a, 0.06, y + 0.17, -0.03, 1, 0.8, 1, 1);
+  feather(f, 'white', 'silver', hw + 0.12, y + 0.24, -0.12, -0.75);
+  feather(f, 'cream', 'sand', hw + 0.06, y + 0.2, -0.16, -0.45);
+  f.ball('head', 0.045, b, hw - 0.02, y + 0.1, 0.06, 1, 1, 0.6, 1, { kind: 'sheen' });
+} };
+// common (Market Peddler, oak + sand): a broad FLOPPY travelling hat with a sand band, a red price tag and a small feather tucked
+// in it; the brim droops a little at the front.
+HATS.peddler_hat = { hides: 'front', fallback: ['oak', 'sand'], build: (f, a, b) => {
+  const { hw, hd } = dims(f);
+  const y = seat(f) + 0.035;
+  brim(f, a, 0.17, 0.04, -0.05);
+  slab(f, a, -0.02, y, y + 0.19, { top: 0.08, taperTop: 0.8 }, -0.015);
+  slab(f, b, -0.008, y + 0.02, y + 0.075, { taperTop: 0.97 }, -0.015);
+  f.box('head', 0.07, 0.09, 0.012, 'red', hw * 0.55, y + 0.1, hd - 0.02, { s: 0, rz: -0.25 });
+  feather(f, 'green', 'forest', -hw * 0.7, y + 0.16, -0.02, 0.45);
+} };

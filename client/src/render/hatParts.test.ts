@@ -4,8 +4,8 @@ import { HAT_IDS, hatBoxes, hatPart } from './hatParts.ts';
 import { EMOTE_KINDS, emotePose } from './emoteAnim.ts';
 
 describe('hats (B2)', () => {
-  it('has 14 unique hats (EI-R2: + the pointed hat), palette colours, all facings, inside a sane box above the shoulders', () => {
-    expect(new Set(HAT_IDS).size).toBe(14);
+  it('has 17 unique hats (EI-R2: + the pointed hat; MI-10: + woodsman cap, plumed beret, peddler hat), palette colours, all facings, inside a sane box above the shoulders', () => {
+    expect(new Set(HAT_IDS).size).toBe(17);
     for (const id of HAT_IDS) {
       for (const f of ['down', 'up', 'right'] as const) {
         const ps = hatBoxes(id, f)!;

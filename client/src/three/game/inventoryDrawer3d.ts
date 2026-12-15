@@ -14,7 +14,7 @@ import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
-import { filterEntries, INV_TAB_LABEL, INV_TABS, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
+import { filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, seedsApart, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
 import {
   applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
@@ -161,7 +161,13 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   handle.append(el('span', 'inv3d-grip'));
   h.hotbar.append(handle);
 
+  // D21: the drawer opens on the last chip of this device (device storage, never the save).
   let tab: InvTab = 'all';
+  try {
+    tab = parseTab(h.storage.get(TAB_KEY));
+  } catch {
+    tab = 'all';
+  }
   let query = '';
   let entries: readonly InvEntry[] = [];
   let picked: string | null = null;
@@ -195,6 +201,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     b.append(pixelIcon(TAB_ICON[t]), el('span', 'inv3d-tab-name', INV_TAB_LABEL[t]), n);
     b.addEventListener('click', () => {
       tab = t;
+      try {
+        h.storage.set(TAB_KEY, t);
+      } catch {
+        /* not remembered */
+      }
       draw();
     });
     tabButtons.set(t, { b, n });
@@ -301,7 +312,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       n.textContent = counts[t] > 0 ? String(counts[t]) : '';
       b.classList.toggle('none', counts[t] === 0 && t !== 'all');
     }
-    let shown = sortEntries(filterEntries(entries, tab, query), meta.sort, meta);
+    // D21: in All the seeds sit apart after the rest, under their own 'Seeds' header.
+    let shown = seedsApart(sortEntries(filterEntries(entries, tab, query), meta.sort, meta), tab);
+    const seedsSplit = tab === 'all' && shown.some((e) => e.tab === 'seeds') && shown.some((e) => e.tab !== 'seeds');
     // SEED FAMILIES (owner 7 Dec): the Seeds tab shows food seeds, block seeds, spliced seeds and saplings as separate groups, each under
     // a small header (shared seedFamily.ts); the sort mode still orders the seeds inside each group.
     const grouped = tab === 'seeds' && new Set(shown.map((e) => seedFamily(e.id))).size > 1;
@@ -364,8 +377,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         out.push(cells[i]!);
       });
       grid.replaceChildren(...out);
+    } else if (seedsSplit) {
+      const at = shown.findIndex((e) => e.tab === 'seeds');
+      grid.replaceChildren(...cells.slice(0, at), el('div', 'inv3d-group fam-seeds', INV_TAB_LABEL.seeds), ...cells.slice(at));
     } else grid.replaceChildren(...(cells.length > 0 ? cells : [empty]));
-    grid.classList.toggle('grouped', grouped);
+    grid.classList.toggle('grouped', grouped || seedsSplit);
     paintSort();
     drawSlots();
     drawInfo();
@@ -443,7 +459,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     changed(open) {
       h.bagButton.classList.toggle('on', open);
       if (!open) find.blur();
-      else draw();
+      else {
+        // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).
+        if (tab !== 'all' && tabCounts(entries)[tab] === 0) tab = 'all';
+        draw();
+      }
       h.changed(open);
     },
   });

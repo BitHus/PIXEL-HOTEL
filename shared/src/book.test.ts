@@ -201,7 +201,7 @@ describe('the Book (step 9e)', () => {
 
   it('has a Fish tab with every fish and fished-up thing (step 9f), grey until caught, with the size range', () => {
     const fish = bookEntries('fish');
-    expect(fish).toHaveLength(28); // 18 + the 10 WA4 place / weather / night fish
+    expect(fish).toHaveLength(40); // 18 + the 10 WA4 place / weather / night fish + MI-12 (8 fish, 4 things)
     expect(fish.map((e) => e.id)).toEqual(CATCH_TYPES.map((c) => c.id));
     expect(fish.every((e) => e.source === 'Fishing' || e.source.startsWith('Fishing: '))).toBe(true);
     expect(fish.find((e) => e.id === 'dune_goby')?.source).toBe('Fishing: sandy water only');
@@ -210,9 +210,9 @@ describe('the Book (step 9e)', () => {
     expect(fish.find((e) => e.id === 'mudfin')?.cm).toEqual({ min: 8, max: 18 });
     expect(fish.find((e) => e.id === 'pearl')?.cm).toBeUndefined();
     expect(fish.find((e) => e.id === 'old_king_barbel')?.rank).toBe('legendary');
-    expect(bookProgress(fresh().player.seen, 'fish')).toEqual({ found: 0, total: 28 });
+    expect(bookProgress(fresh().player.seen, 'fish')).toEqual({ found: 0, total: 40 });
     const s = applyChange(fresh(), { reason: 'fish', materials: { mudfin: 1, pearl: 1 } }, 5)!;
-    expect(bookProgress(s.player.seen, 'fish')).toEqual({ found: 2, total: 28 });
+    expect(bookProgress(s.player.seen, 'fish')).toEqual({ found: 2, total: 40 });
     expect(BOOK_REWARDS.fish.map((r) => r.percent)).toEqual([25, 50, 75, 100]);
   });
 

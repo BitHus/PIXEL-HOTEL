@@ -64,7 +64,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const places = setupPlaces3d({
     api, ui, panels, toast, view, me,
     gold: h.gold,
-    // ONE WORLD trial (owner Q88): the tavern's back door opens the realm (flag: ?world=one or Settings > Debug).
+    // FH-B LAND CHAPTER: the tavern's garden door opens your land for everyone (LAND_DOOR_ENABLED; before: only the ONE WORLD trial, ?world=one).
     opensRealm: (kind, doorId) => doorOpensRealm(h.worldMode, kind, doorId),
     enterRealm: h.enterRealm,
     oneWorld: h.worldMode === 'one',

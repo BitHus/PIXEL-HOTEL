@@ -44,6 +44,8 @@ import { DodgeFx3d } from './dodgeFx3d.ts';
 import { CryptLife3d, SMASH_BURST, SMASH_TONES, smashOnRelease } from './cryptLife3d.ts';
 import { cryptSightPx } from './darkEyes.ts';
 import { Shrine3d } from './shrine3d.ts';
+import { Boss3d } from './boss3d.ts';
+import { Traps3d } from './traps3d.ts';
 import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -148,6 +150,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const life = new CryptLife3d(scene, h.ui, { pick: (pick) => input({ t: 'landmark', pick }) });
   /** D23 CRYPT SHRINE (shrine3d.ts): the floor's shrine and its two-card boon picker. */
   const shrine = new Shrine3d(scene, h.ui, { pick: (pick) => input({ t: 'shrine', pick }) });
+  /** D17 CRYPT 3: the Bone King's phase rings + falling armour (boss3d.ts), the floor's spike plates and dart walls (traps3d.ts). */
+  const bossFx = new Boss3d(scene);
+  const traps = new Traps3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -288,6 +293,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     life.setFloor(r);
     shrine.setFloor(r);
+    bossFx.clear();
+    traps.setFloor(r);
     landmark = floorLandmark(r.map);
     woken = false;
     bossSeen = false;
@@ -577,6 +584,25 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         case 'iron_skin':
           hud.float('iron skin', 'miss', avatarAt(1.9));
           break;
+        // D17 CRYPT 3: his armour clatters off (a stagger: hit him now), his phase moves are named, a trap fires.
+        case 'boss_phase':
+          bossFx.drop(mobs.modelOf(e.enemyId), e.pieces, prefersReducedMotion());
+          hud.float(e.phase === 2 ? 'armour cracks!' : 'armour falls!', 'xp', enemyPoint(e.enemyId));
+          toast(e.phase === 2 ? 'His shoulder plates fall! Watch for the slam.' : 'His armour is gone! Bones will rain: step out of the circles.');
+          h.sfx?.('break', 0.2);
+          haptic('break');
+          shake = Math.max(shake, 0.2);
+          break;
+        case 'boss_move':
+          if (e.move !== 'melee') hud.float(e.move === 'slam' ? 'slam!' : 'bones!', 'hurt', enemyPoint(e.enemyId));
+          break;
+        case 'boss_land':
+          if (e.move !== 'melee') shake = Math.max(shake, e.move === 'slam' ? 0.16 : 0.08);
+          break;
+        case 'trap_fire':
+          if (e.hit) hud.float(e.kind === 'spikes' ? 'spikes!' : 'dart!', 'hurt', avatarAt(1.9));
+          if (e.hit || traps.near(e.id, disp.x, disp.y, 6)) h.sfx?.(e.kind === 'spikes' ? 'break' : 'punch', e.kind === 'spikes' ? 0.35 : 0.8);
+          break;
         case 'warded':
           hud.float('warded!', 'miss', avatarAt(1.9));
           h.sfx?.('door');
@@ -657,6 +683,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     life.clear();
     shrine.clear();
+    bossFx.clear();
+    traps.clear();
     window.clearTimeout(veilTimer);
     hud.boss(null);
     for (const c of coins) scene.remove(c.mesh);
@@ -889,6 +917,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       shrine.update(t, r, fog.seen);
+      bossFx.update(dt, r, (id) => mobs.modelOf(id));
+      traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
       // D2 M2: a sleeping bat in sight breathes a small 'z' now and then.
       if (r.life && t - zzzAt > 1.6) {

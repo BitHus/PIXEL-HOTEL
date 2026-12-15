@@ -290,7 +290,9 @@ export type SpliceSeedId =
   // MI-1: the Starcanopy bed (special recipe only).
   | 'starcanopy_bed_seed'
   // MI-6: the Greenleaf wings (special recipe only).
-  | 'greenleaf_wings_seed';
+  | 'greenleaf_wings_seed'
+  // MI-14: the Hurdy-gurdy (special recipe only).
+  | 'hurdy_gurdy_seed';
 /** WG1: the realm's tree kinds (shared/data/trees.json); a tree is an entity on a host block, never voxels (shared/src/realm/trees.ts). */
 export type TreeKindId = 'oak' | 'birch' | 'pine' | 'willow' | 'rowan';
 /** WG1: a SAPLING is a seed item (`<tree>_sapling`): planted in the realm it grows a tree entity, never a block plant. */
@@ -317,8 +319,12 @@ export type FishId =
   | 'moonscale_eel' | 'glass_sturgeon' | 'old_king_barbel'
   // WA4: the place / weather / night fish (fish.json `only`)
   | 'dune_goby' | 'sandglass_carp' | 'bark_chub' | 'fernback_trout' | 'grotto_blindfish' | 'flint_bass'
-  | 'icebell_minnow' | 'frostfin_char' | 'drizzle_darter' | 'glowgill';
-export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown';
+  | 'icebell_minnow' | 'frostfin_char' | 'drizzle_darter' | 'glowgill'
+  // MI-12 NEW WATERS: the midday, dusk and dawn fish and a prize per water (all `only`)
+  | 'sunspot_bream' | 'ember_shiner' | 'mistveil_roach' | 'clover_tench' | 'stormwhisker' | 'lodestone_gar' | 'mirage_koi' | 'northlight_char';
+export type ThingId = 'old_boot' | 'driftwood' | 'shell' | 'glass_bottle' | 'pearl' | 'sunken_crown'
+  // MI-12 flotsam
+  | 'cork_float' | 'rusty_key' | 'message_bottle' | 'seaglass_heart';
 export type TreeDropId = 'resin' | 'amber' | 'golden_acorn';
 /**
  * Every stackable good: the dungeon materials plus the farm's seeds, crops and food (step 9b). They

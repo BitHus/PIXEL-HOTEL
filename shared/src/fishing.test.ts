@@ -40,14 +40,16 @@ function reel(over: Partial<FishSession> = {}, rank: Rank = 'common', gear: stri
 
 
 describe('the catches (shared/data/fish.json)', () => {
-  it('has 12 base fish over the four ranks (5, 4, 2, 1), 10 WA4 place / weather / night fish (5, 5) and 6 fished-up things', () => {
+  it('has 12 base fish over the four ranks (5, 4, 2, 1), 10 WA4 + 8 MI-12 place / weather / hour fish (7, 7, 3, 1) and 10 fished-up things', () => {
     const count = (list: { rank: Rank }[]) => RANKS.map((r) => list.filter((c) => c.rank === r).length);
     expect(count(FISH_TYPES.filter((f) => !f.only))).toEqual([5, 4, 2, 1]);
-    expect(count(FISH_TYPES.filter((f) => f.only))).toEqual([5, 5, 0, 0]);
-    expect(THING_TYPES.map((t) => t.id)).toEqual(['old_boot', 'driftwood', 'shell', 'glass_bottle', 'pearl', 'sunken_crown']);
-    expect(count(THING_TYPES)).toEqual([2, 2, 1, 1]);
-    expect(CATCH_TYPES).toHaveLength(28);
-    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(28);
+    // MI-12 (15 Dec): + 2 common, 2 rare, 3 ultra rare and the Northlight char (legendary), all `only` (never the lakeside's base table).
+    expect(count(FISH_TYPES.filter((f) => f.only))).toEqual([7, 7, 3, 1]);
+    // MI-12: + cork float, rusty key, message bottle, sea-glass heart (base table, weight 1 like every thing).
+    expect(THING_TYPES.map((t) => t.id)).toEqual(['old_boot', 'driftwood', 'shell', 'glass_bottle', 'pearl', 'sunken_crown', 'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart']);
+    expect(count(THING_TYPES)).toEqual([3, 4, 2, 1]);
+    expect(CATCH_TYPES).toHaveLength(40);
+    expect(new Set(CATCH_TYPES.map((c) => c.id)).size).toBe(40);
     for (const f of FISH_TYPES) {
       expect(f.minCm).toBeGreaterThan(0);
       expect(f.maxCm!).toBeGreaterThan(f.minCm!);
@@ -104,8 +106,8 @@ describe('the catch rolls (rank odds from RANK_WEIGHTS, a better rod shifts them
       if (c.rank === 'common') (c.kind === 'fish' ? fish++ : things++);
     }
     expect(things).toBeGreaterThan(0);
-    // 5 fish of weight 3 against 2 things of weight 1.
-    expect(fish / (fish + things)).toBeCloseTo(15 / 17, 1);
+    // 5 fish of weight 3 against 3 things of weight 1 (MI-12: + the cork float).
+    expect(fish / (fish + things)).toBeCloseTo(15 / 18, 1);
   });
 
   it('a new session: the bobber floats 2 to 8 s, the size is in the fish range, things have none', () => {

@@ -250,3 +250,6 @@ export * from './config/bigCatch.ts';
 export * from './config/castle.ts';
 export * from './config/fishShow.ts';
 export * from './config/shrine.ts';
+export * from './config/crypt3.ts';
+export * from './config/pitcher.ts';
+export * from './config/snow.ts';

@@ -9,6 +9,8 @@ import {
 
 const run = (events: string[]): GuideV2State => events.reduce((s, e) => tickGuideV2(s, e).state, GUIDE_V2_NEW);
 const brewed = (): GuideV2State => run(['walk', 'view_turned', 'guest_served', 'brew_started']);
+/** FH-B: the brew started and the land chapter that fills its wait done (back at the bar). */
+const landed = (): GuideV2State => run(['walk', 'view_turned', 'guest_served', 'brew_started', 'land_entered', 'turnip_planted', 'block_punched', 'plant_harvested']);
 
 describe('FIRST HOUR A2 barrel + tap steps', () => {
   it('the lines are short and the steps follow the brew', () => {
@@ -26,8 +28,15 @@ describe('FIRST HOUR A2 barrel + tap steps', () => {
     expect(tickGuideV2(tickGuideV2(brewed(), 'brew_collected').state, 'tap_loaded').state.done).toContain('load_tap');
   });
 
-  it('while the ale brews the barrel step steps aside for the cook step; once ready it leads', () => {
+  it('FH-B: while the ale brews the land chapter leads first (the brew wait is filled on the land, never idle)', () => {
     const s = brewed();
+    const brewing = [{ readyAt: 1000 }];
+    expect(currentStepAside(s, barrelStepsAside(s, brewing, 500))?.id).toBe('land_walk');
+    expect(currentStepAside(s, barrelStepsAside(s, brewing, 1000))?.id).toBe('land_walk'); // ready meanwhile: the chapter is finished first
+  });
+
+  it('while the ale brews the barrel step steps aside for the cook step; once ready it leads', () => {
+    const s = landed();
     const brewing = [{ readyAt: 1000 }];
     expect(barrelStepsAside(s, brewing, 500)).toEqual(['collect_brew']);
     expect(currentStepAside(s, barrelStepsAside(s, brewing, 500))?.id).toBe('cook');
@@ -37,7 +46,7 @@ describe('FIRST HOUR A2 barrel + tap steps', () => {
   });
 
   it('when only the barrel step is left it still leads (never "nothing to do")', () => {
-    const s: GuideV2State = { ...brewed(), done: ['walk', 'turn', 'pour', 'brew', 'cook', 'decorate', 'square'] };
+    const s: GuideV2State = { ...brewed(), done: ['walk', 'turn', 'pour', 'brew', 'land_walk', 'plant_turnip', 'punch', 'harvest_land', 'cook', 'decorate', 'square'] };
     expect(currentStepAside(s, ['collect_brew'])?.id).toBe('collect_brew');
     expect(currentStepAside(s, [])?.id).toBe(currentStep(s)?.id);
   });

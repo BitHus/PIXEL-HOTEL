@@ -30,6 +30,8 @@ export interface Staging3dHooks {
   guideStepAgeMs?(): number;
   /** T14-3: false while the first-steps guide still hides the Worlds disc (hudReveal.ts): a card that says "Open Worlds" waits. Absent = shown. */
   worldsShown?(): boolean;
+  /** FH-B: staged things the first-steps guide teaches itself (shared guideTaught: the land chapter): no New card for them. Absent = none. */
+  taught?(): readonly StageId[];
   /** The device clock (ms); tests pass their own. Default Date.now. */
   clock?(): number;
 }
@@ -115,7 +117,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
         lastAt = null;
         h.store.set(STAGE_CARD_AT_KEY, '');
       }
-      due = stageCardsDue(v.staged, v.open, seen);
+      due = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? []);
       hideTiles();
       // A3: only read the tavern and the served count while a card is due or showing (cheap otherwise).
       if (showing !== null || due.some((id) => !seen.includes(id))) {
@@ -142,7 +144,8 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       return;
     }
     const worlds = h.worldsShown?.() ?? true;
-    const next = due.find((id) => !seen.includes(id) && !waitsForWorlds(stageStep(id).how, worlds));
+    const taught = h.taught?.() ?? [];
+    const next = due.find((id) => !seen.includes(id) && !taught.includes(id) && !waitsForWorlds(stageStep(id).how, worlds));
     if (!next || !canShow(true)) return;
     const s = stageStep(next);
     showing = next;

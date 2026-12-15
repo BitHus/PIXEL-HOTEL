@@ -10,14 +10,16 @@ import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
 
-const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'pack'];
-/** EI-R2: the ONE hat that is a pack prize (the Rare Clothes pack; plan 5.7). */
-const PACK_HATS = ['pointed_hat'];
+const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'pack', 'tailor'];
+/** EI-R2: the pointed hat is a pack prize (the Rare Clothes pack; plan 5.7); MI-10 adds the woodsman's cap and the plumed beret
+ *  (the rare row of both clothes packs). */
+const PACK_HATS = ['pointed_hat', 'woodsman_cap', 'plumed_beret'];
 
 describe('hat data', () => {
-  it('has 14 unique hats with a rank, a source and an unlock hint, none free, only the pointed hat in packs', () => {
-    expect(HATS.length).toBe(14);
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(14);
+  // MI-10: 14 -> 17 (woodsman's cap, plumed beret, peddler's hat at the tailor).
+  it('has 17 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
+    expect(HATS.length).toBe(17);
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(17);
     for (const h of HATS) {
       expect(h.free).toBe(false);
       expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));
@@ -28,7 +30,7 @@ describe('hat data', () => {
     }
     expect(SLOT_FIELD.hat).toBe('hat');
   });
-  it('keeps hats out of the clothes pack pools (EI-R2: but the pointed hat)', () => {
+  it('keeps hats out of the clothes pack pools (EI-R2: but the PACK_HATS)', () => {
     const ids = packPool('clothing').map((i) => i.id);
     for (const h of HATS) expect(ids.includes(h.id)).toBe(PACK_HATS.includes(h.id));
     // The splice outer pieces stay out; EI-R2 adds the scarf and the ruff as pack outers.

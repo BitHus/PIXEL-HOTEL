@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { livePose } from './rareFindLife3d.ts';
+import { GATHER_S, gatherStep, livePose } from './rareFindLife3d.ts';
 
 describe('RF-A3 rare-find live parts: pose maths', () => {
   it('still = the rest pose; rise rings and glints hide while still', () => {
@@ -23,5 +23,18 @@ describe('RF-A3 rare-find live parts: pose maths', () => {
     expect(b.dy).toBeGreaterThan(a.dy);
     expect(b.dy).toBeLessThanOrEqual(1.2);
     expect(b.scale).toBeLessThan(a.scale);
+  });
+});
+
+describe('MI-14 stage curtain drapes: gather follows the switch', () => {
+  it('eases from shut (1) to gathered and back in GATHER_S, never past the target', () => {
+    const open = 0.32;
+    let k = 1;
+    for (let t = 0; t < GATHER_S - 0.05; t += 0.05) k = gatherStep(k, open, 0.05, 1 - open);
+    expect(k).toBeGreaterThan(open);
+    k = gatherStep(k, open, 0.1, 1 - open);
+    expect(k).toBe(open);
+    expect(gatherStep(open, 1, 0.05, 1 - open)).toBeGreaterThan(open);
+    expect(gatherStep(0.99, 1, 1, 1 - open)).toBe(1);
   });
 });

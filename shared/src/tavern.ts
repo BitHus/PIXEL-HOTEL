@@ -14,9 +14,10 @@
 //   plate on the spot (a Mess) and goes. Coins are only ever collected by the player (ledger
 //   'tavern'); a spot with coins or a dish on it takes no new guest.
 
-import { bonusesOf, tasteReserveOf, trayMaxOf } from './skillRules.ts';
+import { tasteReserveOf } from './skillRules.ts';
+import { pitcherGroup, pitcherMugs, serveQueueMaxFor, trayMaxFor } from './pitcher.ts';
 import type { Bonuses } from './stats.ts';
-import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, SERVE_QUEUE_MAX, TASTE_AGED_CHANCE, WAITING_BENCH_ID } from './config.ts';
+import { COMFORT_PREFER_CHANCE, CUSTOMER_FIRST_ID, GUEST_TABLE_NEAR_PX, FIRST_GUEST_DELAY_MS, GUEST_BASE_INTERVAL_MS, CUSTOMER_APPEAL_BASE, MENU_HISTORY_LENGTH, TASTE_AGED_CHANCE, WAITING_BENCH_ID } from './config.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Brew } from './brewing.ts';
 import type { CheerMark } from './houseCheer.ts';
@@ -532,7 +533,7 @@ export function openOrders(tavern: TavernState): Guest[] {
 export function requestServe(state: GameState, guestId: number): GameState | null {
   const t = state.tavern;
   if (!openOrders(t).some((g) => g.id === guestId && !riddleOpen(g.order))) return null; // 2.13: a riddle is guessed first (riddleGuess.ts)
-  if (t.serveQueue.includes(guestId) || t.serveQueue.length >= SERVE_QUEUE_MAX) return null;
+  if (t.serveQueue.includes(guestId) || t.serveQueue.length >= serveQueueMaxFor(state)) return null;
   // COD-1: no more is poured than guests want it: mugs on the tray plus queued pours must stay under the guests waiting for that item.
   const item = openOrders(t).find((g) => g.id === guestId)!.order!.item;
   const wanting = openOrders(t).filter((g) => g.order!.item === item).length;
@@ -554,7 +555,7 @@ export function pickUpOrder(state: GameState): { state: GameState; guestId: numb
 /** The order the player carries next (orders of guests who left are skipped), with the cleaned queue. Null with full hands or an empty queue. */
 export function nextOrder(state: GameState): { guestId: number; item: MaterialId; queue: number[] } | null {
   const t = state.tavern;
-  if (t.tray.length >= trayMaxOf(bonusesOf(state.player))) return null;
+  if (t.tray.length >= trayMaxFor(state)) return null; // D22: the big tray from the renown rank
   const open = openOrders(t);
   const queue = t.serveQueue.filter((id) => open.some((g) => g.id === id));
   const guest = open.find((g) => g.id === queue[0]);
@@ -562,7 +563,7 @@ export function nextOrder(state: GameState): { guestId: number; item: MaterialId
 }
 
 export type PourResult =
-  | { empty: false; state: GameState; guestId: number; item: MaterialId; standUid: number | null; slot: number | null; /** 3e: a dish came from this stash slot. */ stash?: { pieceUid: number; slot: number } }
+  | { empty: false; state: GameState; guestId: number; item: MaterialId; standUid: number | null; slot: number | null; /** 3e: a dish came from this stash slot. */ stash?: { pieceUid: number; slot: number }; /** D22: this pour filled a PITCHER for these guests (the first = guestId); its mugs are the last ones on the tray. Absent = one mug. */ pitcher?: number[] }
   | { empty: true; state: GameState; guestId: number; item: MaterialId };
 
 /**
@@ -585,6 +586,15 @@ export function pourOrder(state: GameState, pick?: { standUid: number; slot: num
   const picked = pick ? tapOf(state.tavern.taps, pick.standUid, pick.slot) : undefined;
   const tap = picked && picked.drink === n.item && picked.mugs > 0 ? picked : tapFor(state.tavern.taps, n.item);
   if (!tap) return { empty: true, state: withTavern(state, { ...noteNightRanOut(state.tavern, n.item, 'tap'), serveQueue: n.queue.slice(1) }), guestId: n.guestId, item: n.item };
+  // D22 THE PITCHER: a whole table that ordered this drink gets ONE pour of all its mugs (pitcher.ts); else one mug as before.
+  const jug = pitcherGroup(state.tavern, n.guestId, tap.mugs, trayMaxFor(state) - state.tavern.tray.length);
+  if (jug) {
+    const groupId = state.tavern.guests.find((g) => g.id === n.guestId)!.groupId;
+    const jugTaps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - jug.length });
+    const jugNoted = mugsOnTaps(jugTaps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;
+    const queue = n.queue.filter((id) => !jug.includes(id));
+    return { empty: false, state: withTavern(jugNoted, { ...tripOnLoad(state.tavern), taps: jugTaps, serveQueue: queue, tray: [...state.tavern.tray, ...pitcherMugs(n.item, jug.length, groupId)] }), guestId: n.guestId, item: n.item, standUid: tap.standUid, slot: tap.slot, pitcher: jug };
+  }
   const taps = setTap(state.tavern.taps, { ...tap, mugs: tap.mugs - 1 });
   // 2.7: the last mug of that drink left the taps during a night: the card says it ran dry.
   const noted = mugsOnTaps(taps, n.item) <= 0 ? { ...state, tavern: noteNightRanOut(state.tavern, n.item, 'tap') } : state;

@@ -14,6 +14,8 @@ const args = process.argv.slice(2);
 const live = args.includes('--live');
 const SHIP = args.includes("--snap") ? "32p" : "32"; // the file shipped as the game icon: the smooth render (default, D2) or the palette-snapped one
 const soft = (args.find((a) => a.startsWith('--soft=')) ?? '--soft=0.35').slice(7);
+const ids = (args.find((a) => a.startsWith('--ids=')) ?? '').slice(6); // D16: --ids=a,b bakes (and with --live ships) only those blocks
+const SHEET = (args.find((a) => a.startsWith('--sheet=')) ?? '--sheet=docs/art-sheets/block-icons-r1.png').slice(8);
 const [port = '5393'] = args.filter((a) => !a.startsWith('--'));
 const DIR = 'art-src/ui-icons/r13-blocks';
 const OLD = 'art-src/ui-icons/old/r13';
@@ -25,7 +27,7 @@ const browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e)));
-await page.goto(`http://localhost:${port}/three-blockicons.html?soft=${soft}`);
+await page.goto(`http://localhost:${port}/three-blockicons.html?soft=${soft}${ids ? `&ids=${ids}` : ''}`);
 await page.waitForFunction(() => globalThis.__blockIcons, null, { timeout: 90000 });
 const out = await page.evaluate(() => globalThis.__blockIcons);
 await browser.close();
@@ -95,7 +97,7 @@ out.ids.forEach((id, r) => {
   execFileSync('magick', [...parts, '+append', f]);
   rows.push(f);
 });
-fs.mkdirSync('docs/art-sheets', { recursive: true });
-execFileSync('magick', [...rows, '-background', '#181425', '-append', '+repage', 'docs/art-sheets/block-icons-r1.png']);
+fs.mkdirSync(SHEET.slice(0, SHEET.lastIndexOf('/')), { recursive: true });
+execFileSync('magick', [...rows, '-background', '#181425', '-append', '+repage', SHEET]);
 fs.rmSync(tmp, { recursive: true, force: true });
-console.log('sheet -> docs/art-sheets/block-icons-r1.png');
+console.log(`sheet -> ${SHEET}`);

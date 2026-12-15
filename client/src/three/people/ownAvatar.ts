@@ -103,6 +103,11 @@ export class OwnAvatar3d {
     this.applyTray();
   }
 
+  /** D22 hook: the tray group (tavern/pitcher3d.ts puts the pitcher jug on its tray model). */
+  get trayGroup(): THREE.Group {
+    return this.tray;
+  }
+
   /** A mine or crypt run: on hides the tray and frees the arms; off brings back the tavern's tray. */
   setRunMode(on: boolean): void {
     if (on === this.runMode) return;

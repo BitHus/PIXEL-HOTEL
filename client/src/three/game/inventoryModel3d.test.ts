@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
-import { filterEntries, freeHotbarSlot, inventoryEntries, materialTab, tabCounts } from './inventoryModel3d.ts';
+import { filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
 const block = ofGroup('block');
@@ -54,6 +54,24 @@ describe('inventory drawer model', () => {
     expect(filterEntries(e, 'all', name.toUpperCase()).map((x) => x.id)).toContain(wood);
     expect(filterEntries(e, 'all', 'zzzz no such')).toEqual([]);
     expect(tabCounts(e)).toMatchObject({ all: 4, blocks: 1, food: 1, furniture: 1, other: 1, seeds: 0, clothes: 0 });
+  });
+
+  it('D21: the All tab puts the seeds apart after the rest, keeping the order inside each part; other tabs stay as they are', () => {
+    const i = inv();
+    i.materials[seed] = 3;
+    i.hotbar = [seed, block, null, null, null, null];
+    const e = inventoryEntries(i);
+    expect(e[0]!.id).toBe(seed);
+    const all = seedsApart(e, 'all');
+    expect(all.map((x) => x.id)).toEqual([...e.filter((x) => x.tab !== 'seeds').map((x) => x.id), seed]);
+    expect(all.length).toBe(e.length);
+    expect(seedsApart(e, 'blocks').map((x) => x.id)).toEqual(e.map((x) => x.id));
+  });
+
+  it('D21: the last filter chip reads back; nothing or a strange word = All', () => {
+    for (const t of INV_TABS) expect(parseTab(t)).toBe(t);
+    expect(parseTab(null)).toBe('all');
+    expect(parseTab('weapons')).toBe('all');
   });
 
   it('finds the first free hotbar slot', () => {

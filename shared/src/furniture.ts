@@ -35,6 +35,7 @@ import rareFindsFurnitureData from '../data/furniture/rareFinds.json';
 import bedchamberFurnitureData from '../data/furniture/bedchamber.json';
 import minerLodgeFurnitureData from '../data/furniture/minerLodge.json';
 import fishersRestFurnitureData from '../data/furniture/fishersRest.json';
+import bardsCornerFurnitureData from '../data/furniture/bardsCorner.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -76,6 +77,8 @@ export const FURNITURE_TYPES = [
   ...(minerLodgeFurnitureData as FurnitureType[]),
   // MI-7 FISHER'S REST: 12 workshop pieces that eat flotsam (driftwood, old boot, shell, glass bottle, pearl; recipesFishersRest.json; models/fishersRest.ts).
   ...(fishersRestFurnitureData as FurnitureType[]),
+  // MI-14 BARD'S CORNER: 9 stage and music pieces (3 at the stalls, 5 workshop, the hurdy-gurdy by splice; recipesBardsCorner.json; models/bardsCorner.ts).
+  ...(bardsCornerFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

@@ -333,6 +333,52 @@ export const SHOES: Record<string, Piece> = {
   },
 };
 
+// ---------- MI-10 FOUR OUTFITS (docs/PLAN-MORE-ITEMS-10DEC.md) ----------
+// rare (Wandering Bard, oak + gold, SHEEN): a LUTE held by its neck: a big pear-shaped oak body hanging beside the leg with a dark
+// round sound hole and a cream string band, the neck rising past the fist to a pegbox bent back, gold tuning pegs (sheen).
+// HOOK (animator, OPEN): a strum in the idle (plan MI-10 "strum in the idle"); the model only.
+HAND.lute = (f, a, b) => {
+  const x = -0.13;
+  const lean = 0.18;
+  const by = -0.24;
+  f.ball('handL', 0.13, a, x - 0.01, by, 0.04, 1, 1.25, 0.55, 2);
+  f.ball('handL', 0.09, a, x - 0.005, by + 0.12, 0.04, 1, 1, 0.55, 1);
+  f.add('handL', oval(0.075, 0.075, 8), 'outline', x - 0.01, by + 0.02, 0.04 + 0.075, {});
+  f.box('handL', 0.03, 0.3, 0.012, 'cream', x - 0.01, by + 0.05, 0.04 + 0.08, { s: 0 });
+  f.box('handL', 0.05, 0.4, 0.04, 'walnut', x + Math.sin(lean) * 0.0, by + 0.32, 0.04, { s: 0, rz: lean });
+  const px = x - Math.sin(lean) * 0.22;
+  const py = by + 0.32 + Math.cos(lean) * 0.22;
+  f.box('handL', 0.06, 0.12, 0.045, 'walnut', px, py, 0.0, { s: 0, rz: lean, rx: -0.6 });
+  for (const sx of [-1, 1]) f.box('handL', 0.03, 0.09, 0.022, b, px + sx * 0.04, py, -0.005, { s: 0, rz: lean, kind: 'sheen' });
+};
+// rare (Market Peddler, walnut + gold, SHEEN): a PEDDLER'S PACK: a tall walnut frame crate rising over the shoulders, a rolled
+// rug across its top wider than the head, pots and a pan hanging off both sides past the arms (the outline), a brass kettle on the
+// side (sheen); straps down the chest.
+BACK.peddler_pack = (f, a, b) => {
+  const P = f.P;
+  const z = backZ(f) - 0.12;
+  const h = P.torsoH;
+  f.box('chest', P.torsoW * 0.95, h + 0.16, 0.22, a, 0, h * 0.5 + 0.05, z, { r: 0.04, s: 1 });
+  for (const [, sx] of SIDES) {
+    f.box('chest', 0.04, h + 0.3, 0.04, 'oak', sx * P.torsoW * 0.5, h * 0.5 + 0.1, z - 0.06, { s: 0 });
+    f.box('chest', 0.055, P.torsoH * 0.95, 0.02, 'walnut', sx * 0.12, h * 0.5, P.torsoD / 2 + 0.012, { s: 0, rx: -0.12 });
+  }
+  f.box('chest', P.torsoW * 1.0, 0.035, 0.05, 'oak', 0, h * 0.35, z - 0.12, { s: 0 });
+  // the rolled rug across the top (crimson with cream ends)
+  const ry = h + 0.2;
+  const len = P.headW + 0.3;
+  f.box('chest', len, 0.15, 0.15, 'crimson', 0, ry, z, { r: 0.07, s: 1 });
+  for (const [, sx] of SIDES) f.add('chest', oval(0.11, 0.11, 7), 'cream', sx * (len / 2 + 0.002), ry, z, { ry: sx * PI / 2 });
+  // a steel pot hanging off the left, a pan off the right, the brass kettle low on the right
+  const side = P.torsoW / 2 + 0.1;
+  f.box('chest', 0.15, 0.13, 0.15, 'steel', -side, h * 0.45, z, { r: 0.05, s: 1 });
+  f.box('chest', 0.17, 0.025, 0.17, 'slate', -side, h * 0.45 + 0.07, z, { s: 0 });
+  f.add('chest', oval(0.17, 0.17, 8), 'slate', side + 0.01, h * 0.62, z, { ry: PI / 2 });
+  f.box('chest', 0.03, 0.14, 0.03, 'walnut', side + 0.01, h * 0.62 - 0.14, z, { s: 0 });
+  f.ball('chest', 0.07, b, side - 0.01, h * 0.2, z + 0.02, 1, 0.9, 1, 1, { kind: 'sheen' });
+  f.spike('chest', 0.03, 0.08, 0.03, b, side - 0.01 + 0.06, h * 0.22, z + 0.02, { rz: -1.0, kind: 'sheen' });
+};
+
 /** The looks-only SET EXTRA (clothingSets.ts wornSet): a ring of small glints round the feet in the set's colour. */
 export function buildSetSparkle(f: F, color: PaletteName): void {
   const y = -shinLen(f) + 0.02;

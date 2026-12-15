@@ -28,3 +28,5 @@ export { fixedEnemy, spreadFight } from './cryptFight.ts';
 export { BOON_IDS, boonInfo, floorShrine, hasBoon, planShrine, SHRINE_BOONS, shrineChoiceOpen, torchMult, type BoonId, type BoonInfo, type ShrineState } from './shrine.ts';
 export * from './floorMood.ts';
 export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts';
+export { bossExposedPlus, bossMoveReaches, bossMoveWindup, bossNextMove, bossPhased, bossPhaseOf, type BossPhase, type BossState } from './bossPhases.ts';
+export { dartLine, floorTraps, planTraps, TRAP_ID_BASE, trapCells, trapFiresIn, trapLook, trapPhaseMs, trapReaches, trapWarnProgress, type Trap, type TrapKind, type TrapLook, type TrapState } from './traps.ts';

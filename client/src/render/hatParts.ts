@@ -13,6 +13,7 @@ export const HAT_IDS = [
   'straw_hat', 'wool_cap', 'cook_cap', 'feather_cap', 'tavern_keeper_hat', 'fisher_hat',
   'skull_cap', 'flower_crown', 'knight_helm', 'gold_crown', 'sunken_crown_hat', 'miner_lamp_cap', 'hood_coif',
   'pointed_hat', // EI-R2 (frozen 2D team page: plain boxes)
+  'woodsman_cap', 'plumed_beret', 'peddler_hat', // MI-10 (frozen 2D team page: plain boxes)
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -81,6 +82,15 @@ function build(id: HatId, f: Facing3): Part[] {
     case 'pointed_hat':
       // EI-R2: a wide brim and a tall point bent back, a gold band.
       return [[x0 - 3, -58, w + 6, 2, c(23)], [x0 + 1, -63, w - 2, 5, c(23)], [x0 + 3, -68, w - 6, 5, c(23)], [cx - 1, -72, 3, 4, c(23)], [cx + 1, -74, 2, 2, c(23)], [x0 + 1, -61, w - 2, 1, c(10)]];
+    case 'woodsman_cap':
+      // MI-10: a rust trapper cap, a tan fur band and ear flaps.
+      return [[x0, -65, w, 7, c(0)], [x0 - 1, -59, w + 2, 2, c(31)], [x0 - 2, -59, 2, 5, c(31)], [fr, -59, 2, 5, c(31)]];
+    case 'plumed_beret':
+      // MI-10: a wide plum beret tipped to one side, a white plume.
+      return [[x0 - 1, -63, w + 3, 4, c(27)], [x0, -60, w, 2, c(27)], [fr - 2, -70, 2, 8, c(19)], [fr - 2, -61, 2, 2, c(10)]];
+    case 'peddler_hat':
+      // MI-10: a broad oak travelling hat, a sand band, a red tag.
+      return [[x0 - 3, -58, w + 6, 2, c(4)], [x0 + 1, -64, w - 2, 7, c(4)], [x0 + 1, -61, w - 2, 1, c(3)], [fr - 4, -63, 2, 2, c(8)]];
   }
 }
 

@@ -152,6 +152,8 @@ export interface InputRouter3dHooks {
   usables: ItemUse3d;
   /** C5: a tap on a showcase piece (curio shelf, plaque) opens its panel (game/showcasePanel3d.ts). */
   showcase?: { tap(ray: THREE.Raycaster): boolean };
+  /** D9 FURNITURE THAT DOES THINGS (room/interactive3d.ts): asked LAST of the room taps, exact hits only (low priority). */
+  interactive?: { tap(ray: THREE.Raycaster): boolean };
   forgive: TapForgive3d;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
@@ -333,6 +335,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (usables.tap(r)) return;
       if (h.showcase?.tap(r)) return;
       if (places.current.tap(r, ground)) return;
+      // D9: a cupboard, curtain, clock ... answers only after guests, orders, stations, seats and uses (and only on an exact hit).
+      if (h.interactive?.tap(exact ? r : rayAt(at))) return;
       if (blocks.tap(at)) return;
       if (places.tapDoor(r, ground)) return;
       holdCell = '';

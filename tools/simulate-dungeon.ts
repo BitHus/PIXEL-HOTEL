@@ -15,6 +15,10 @@
 // safe spawn, breakables) against the old run (all off), per player level: deaths with the plain bot and with the rolling bot, value
 // per run and kills per run:  npm run simulate:dungeon -- 300 2 crypt2   (`crypt2-only` prints just that section).
 // D23 SHRINE: the crypt2 section adds a 'shrine' bot (plain and rolling) that walks to each floor's shrine and takes the first boon offered.
+// D17 CRYPT 3: a third argument `crypt3` (or `crypt3-only`) adds one section: the live crypt run BEFORE (no boss phases, no traps) and
+// AFTER (the config switches), per player level: deaths (plain bot, rolling bot, rolling + shrine bot), how often the king falls when met,
+// value per run. The rolling bot also rolls out of the king's slam / rain circles and out of a trap about to fire.
+//   npm run simulate:dungeon -- 200 2 crypt3-only
 
 import {
   DODGE_ENEMIES_ENABLED,
@@ -36,6 +40,9 @@ import {
   getMaterialType,
   levelForXp,
   newRun,
+  bossMoveReaches,
+  trapFiresIn,
+  trapReaches,
   shrineChoiceOpen,
   seededRng,
   step,
@@ -52,9 +59,11 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only';
 /** D11: `crypt2` / `crypt2-only` adds the live-crypt section. */
 const CRYPT2 = process.argv[4] === 'crypt2' || process.argv[4] === 'crypt2-only';
+/** D17: `crypt3` / `crypt3-only` adds the boss phases + traps section. */
+const CRYPT3 = process.argv[4] === 'crypt3' || process.argv[4] === 'crypt3-only';
 const CHAIN = 10;
 const MAX_RUN_MS = 20 * 60 * 1000;
 
@@ -130,6 +139,18 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
       if (distToSegment(p, e.x, e.y, e.x + e.aim.dx * left, e.y + e.aim.dy * left) <= RAM_HIT_PX + 8) return { t: 'dodge', dx: -e.aim.dy, dy: e.aim.dx };
     }
   }
+  // D17: out of the king's slam ring or rain circle just before it lands (his plain blow is left alone, as before); out of a trap about to fire.
+  for (const e of run.enemies) {
+    const b = e.boss;
+    if (e.kind !== 'bone_king' || !b?.move || b.move === 'melee' || e.windupMs > clickMs + 100 || !bossMoveReaches(b.move, b, e, p)) continue;
+    const from = b.move === 'slam' ? (b.at ?? e) : ((b.spots ?? []).find((s) => distance(s, p) <= 40) ?? e);
+    const d = distance(from, p);
+    return d > 1 ? { t: 'dodge', dx: (p.x - from.x) / d, dy: (p.y - from.y) / d } : { t: 'dodge', dx: 1, dy: 0 };
+  }
+  for (const t of run.traps?.floor === run.floor ? run.traps.items : []) {
+    if (trapFiresIn(t, run.timeMs, run.timeMs + clickMs + 100) === null || !trapReaches(t, p)) continue;
+    return t.kind === 'darts' ? { t: 'dodge', dx: -(t.dr ?? 0), dy: t.dc ?? 0 } : { t: 'dodge' };
+  }
   if (!dg) return null;
   for (const s of dg.shots) {
     if (s.spent) continue;
@@ -146,11 +167,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean } = {}): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}) });
   const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -358,8 +379,9 @@ if (CRYPT2) {
   };
   const LEVELS = [1, 3, 5, 8, 12, 20];
   const OLD = { dodge: false, extra: { mobs: false, life: false } };
-  const LIVE = { dodge: true, extra: { mobs: true, life: true } };
-  const SHRINE = { dodge: true, extra: { mobs: true, life: true, shrine: true } };
+  // D17: this section stays the D11 / D23 picture (no boss phases, no traps); the crypt3 section compares those.
+  const LIVE = { dodge: true, extra: { mobs: true, life: true, bossPhases: false, traps: false } };
+  const SHRINE = { dodge: true, extra: { mobs: true, life: true, shrine: true, bossPhases: false, traps: false } };
   for (const round of ROUNDS) {
     console.log(`\n=== D11 CRYPT 2, round ${round}: old run (all off) vs LIVE (dodge enemies + new monsters + crypt life), bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
     console.log('level   dead: old  live plain  live rolls  +shrine plain  +shrine rolls   value/run: old  live rolls  +shrine rolls   kills/run: old  live rolls   last hit by (live, rolling bot)');
@@ -387,6 +409,50 @@ if (CRYPT2) {
       const shRolls = cell(SHRINE, true);
       const causes = [...rolls.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / (rolls.dead || 1)).trim()}`).join(', ');
       console.log(`${String(level).padEnd(8)}${pct(old.dead / RUNS).padStart(9)}  ${pct(plain.dead / RUNS).padStart(10)}  ${pct(rolls.dead / RUNS).padStart(10)}  ${pct(shPlain.dead / RUNS).padStart(13)}  ${pct(shRolls.dead / RUNS).padStart(13)}   ${num(old.value).padStart(14)}  ${num(rolls.value).padStart(10)}  ${num(shRolls.value).padStart(13)}   ${old.kills.toFixed(1).padStart(14)}  ${rolls.kills.toFixed(1).padStart(10)}   ${causes}`);
+    }
+  }
+}
+
+// ---------- D17 CRYPT 3 (argument `crypt3`): the live crypt run before / after the boss phases + traps, per player level ----------
+if (CRYPT3) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12, 20];
+  const BEFORE = { mobs: true, life: true, bossPhases: false, traps: false };
+  const AFTER = { mobs: true, life: true };
+  for (const round of ROUNDS) {
+    console.log(`\n=== D17 CRYPT 3, round ${round}: live crypt BEFORE (no boss phases, no traps) vs AFTER, bare gear, no potions, 500 ms bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead plain: before  after   dead rolls: before  after   +shrine rolls: before  after   king falls when met (rolls): before  after   value/run (rolls): before  after   last hit by (after, rolls)');
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (extra: typeof AFTER & { shrine?: boolean; bossPhases?: boolean; traps?: boolean }, rolls: boolean) => {
+        let dead = 0;
+        let value = 0;
+        let met = 0;
+        let king = 0;
+        const by = new Map<string, number>();
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], true, rolls, undefined, extra);
+          value += bagValue(run.banked);
+          if (run.met.includes('bone_king')) met++;
+          if (run.bossDefeated) king++;
+          if (run.status !== 'dead') continue;
+          dead++;
+          by.set(run.lastHitBy ?? '?', (by.get(run.lastHitBy ?? '?') ?? 0) + 1);
+        }
+        return { dead: dead / RUNS, value: value / RUNS, king: met > 0 ? king / met : 0, by };
+      };
+      const bp = cell(BEFORE, false);
+      const ap = cell(AFTER, false);
+      const br = cell(BEFORE, true);
+      const ar = cell(AFTER, true);
+      const bs = cell({ ...BEFORE, shrine: true }, true);
+      const as = cell({ ...AFTER, shrine: true }, true);
+      const causes = [...ar.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / RUNS).trim()}`).join(', ');
+      console.log(`${String(level).padEnd(8)}${pct(bp.dead).padStart(18)}${pct(ap.dead).padStart(7)}${pct(br.dead).padStart(21)}${pct(ar.dead).padStart(7)}${pct(bs.dead).padStart(24)}${pct(as.dead).padStart(7)}${pct(br.king).padStart(38)}${pct(ar.king).padStart(7)}${num(br.value).padStart(28)}${num(ar.value).padStart(7)}   ${causes}`);
     }
   }
 }

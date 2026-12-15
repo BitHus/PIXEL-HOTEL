@@ -101,6 +101,12 @@ export const PLACE_FREE_FOOT = 12;
 export const PLACE_FREE_GAP = 8;
 /** A placeFree piece turns in steps of this many degrees. */
 export const PLACE_FREE_ROT_STEP = 15;
+
+// D21 BUILD COMFORT (IDEAS E3 + E14; shared/src/placeNearest.ts).
+/** E14: a ghost that does not fit slides to the nearest spot that does, at most this many cells away (0 = never slides). */
+export const PLACE_SLIDE_MAX_CELLS = 2;
+/** E3: 'Another one' stays on screen this long after a piece from the bag was placed (ms). */
+export const ANOTHER_ONE_MS = 6000;
 /** A window in a wall piece, px: along the wall from the cell's start, and its height range above the floor. Wall decor keeps it free. */
 export const WALL_WINDOW = { from: 3, to: 29, z0: 32, z1: 59 } as const;
 /**

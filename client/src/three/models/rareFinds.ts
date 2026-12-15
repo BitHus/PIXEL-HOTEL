@@ -35,6 +35,9 @@ export interface LiveRecipe {
   rise?: [number, number];
   /** The motion stops (and the part rests) while the piece is switched off (use 'toggle'). */
   offStill?: boolean;
+  /** MI-14 a drape (the stage curtain): while the piece is ON the part's x scale eases to this (gathered open at its pivot, the outer
+   *  edge); OFF = 1 (fallen shut). A state, not a motion: it follows the switch under reduced motion too. */
+  gather?: number;
   /** The one-shot of a tap (client only, changes nothing): quarter turn, snap, rock, shake. */
   poke?: 'quarter' | 'snap' | 'rock' | 'shake';
 }

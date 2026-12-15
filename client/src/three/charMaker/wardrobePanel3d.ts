@@ -1,0 +1,176 @@
+// EI-U1 WARDROBE PANEL + FH1 SAVED OUTFITS (D24 SHOW OFF): a side panel (ui/panelShell.ts, one open at a time) opened from the Menu
+// tile 'Wardrobe'. Top: four outfit cards (Wear / Save, kept on this device). Then every owned piece per slot in the slot grammar
+// (rank frame, count bottom-right; a worn piece gets the gold bar), tap = wear / take off; the line under the cards names the last
+// piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
+// look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
+import './wardrobe3d.css';
+import { CLOTHING_SETS, getClothing, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { clothingIconUrl } from '../../ui/itemIcon.ts';
+import { panelShell } from '../../ui/panelShell.ts';
+import { buildSlot } from '../../ui/slot.ts';
+import { rarityNameEl } from '../../ui/rarityName.ts';
+import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, togglePiece, wardrobeGroups, type Outfit } from './wardrobeModel3d.ts';
+
+const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
+/** A second Save tap on a filled card within this time overwrites it. */
+const SAVE_CONFIRM_MS = 3000;
+
+export interface WardrobePanel3d {
+  readonly el: HTMLElement;
+  /** Panel opened: draw with this wardrobe and look. */
+  opened(wardrobe: Readonly<Record<string, number>>, look: AvatarLook): void;
+}
+
+export interface WardrobeDeps {
+  /** Saves the look (api.setLook + the own avatar) and resolves with the SAVED look. */
+  wear(look: AvatarLook): Promise<AvatarLook>;
+  loadOutfits(): (Outfit | null)[];
+  saveOutfits(list: readonly (Outfit | null)[]): void;
+}
+
+const sameLook = (a: AvatarLook, b: AvatarLook): boolean => JSON.stringify(a) === JSON.stringify(b);
+
+export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): WardrobePanel3d {
+  const shell = panelShell(parent, 'wardrobe-panel wd3d', 'Wardrobe');
+  const outfitsRow = el('div', 'wd3d-outfits');
+  const info = el('div', 'wd3d-info');
+  info.setAttribute('aria-live', 'polite');
+  const pieces = el('div', 'wd3d-pieces');
+  const sets = el('div', 'wd3d-sets');
+  shell.body.append(outfitsRow, info, pieces, sets);
+
+  let wardrobe: Readonly<Record<string, number>> = {};
+  let look: AvatarLook | null = null;
+  let armed = -1;
+  let armedAt = 0;
+  let busy = false;
+
+  const say = (text: string, node?: HTMLElement): void => {
+    info.replaceChildren();
+    if (node) info.append(node, document.createTextNode(` ${text}`));
+    else info.textContent = text;
+  };
+
+  const put = async (next: AvatarLook, done: (saved: boolean) => void): Promise<void> => {
+    if (busy || !look) return;
+    busy = true;
+    try {
+      const saved = await d.wear(next);
+      const ok = sameLook(saved, tidyLook(next));
+      look = saved;
+      done(ok);
+    } finally {
+      busy = false;
+      draw();
+    }
+  };
+
+  const drawOutfits = (): void => {
+    const list = d.loadOutfits();
+    outfitsRow.replaceChildren();
+    for (let i = 0; i < OUTFIT_SLOTS; i++) {
+      const o = list[i] ?? null;
+      const card = el('div', `wd3d-outfit${o ? '' : ' empty'}`);
+      const wearBtn = el('button', 'btn small wd3d-wear', `${i + 1}`);
+      wearBtn.type = 'button';
+      wearBtn.disabled = o === null;
+      wearBtn.setAttribute('aria-label', o ? `Wear outfit ${i + 1} (${outfitPieceCount(o)} pieces)` : `Outfit ${i + 1}: empty`);
+      wearBtn.append(el('span', 'wd3d-outfit-n', o ? `${outfitPieceCount(o)} pcs` : 'empty'));
+      wearBtn.addEventListener('click', () => {
+        if (!o || !look) return;
+        const { look: next, missing } = applyOutfit(look, o, wardrobe);
+        void put(next, (ok) => {
+          if (!ok) say(`Outfit ${i + 1} could not be put on.`);
+          else if (missing.length > 0) say(`Outfit ${i + 1} on; not in your wardrobe: ${missing.map((id) => getClothing(id)?.name ?? id).join(', ')}.`);
+          else say(`Outfit ${i + 1} on.`);
+        });
+      });
+      const saveBtn = el('button', 'btn small wd3d-save', armed === i ? 'Sure?' : 'Save');
+      saveBtn.type = 'button';
+      saveBtn.setAttribute('aria-label', o ? `Save what you wear over outfit ${i + 1}` : `Save what you wear as outfit ${i + 1}`);
+      saveBtn.addEventListener('click', () => {
+        if (!look) return;
+        const now = performance.now();
+        if (o && !(armed === i && now - armedAt < SAVE_CONFIRM_MS)) {
+          armed = i;
+          armedAt = now;
+          say(`Tap Sure? to replace outfit ${i + 1}.`);
+          drawOutfits();
+          return;
+        }
+        armed = -1;
+        const next = d.loadOutfits();
+        next[i] = captureOutfit(look);
+        d.saveOutfits(next);
+        say(`Saved as outfit ${i + 1}.`);
+        drawOutfits();
+      });
+      card.append(wearBtn, saveBtn);
+      outfitsRow.append(card);
+    }
+  };
+
+  const drawPieces = (): void => {
+    pieces.replaceChildren();
+    if (!look) return;
+    for (const g of wardrobeGroups(wardrobe, look)) {
+      const sec = el('section', 'wd3d-group');
+      const grid = el('div', 'wd3d-grid');
+      for (const p of g.pieces) {
+        const c = buildSlot({ cls: `wd3d-cell${p.worn ? ' worn' : ''}`, icon: clothingIconUrl(p.id), rank: p.rank, count: p.count, label: `${p.name}, ${p.count}${p.worn ? ', worn' : ''}` });
+        c.title = `${p.name}: ${p.count} (${p.spares} spare)${p.worn ? ', worn' : ''}`;
+        c.setAttribute('aria-pressed', String(p.worn));
+        c.dataset.id = p.id;
+        c.addEventListener('click', () => {
+          if (!look) return;
+          const next = togglePiece(look, p.id);
+          if (!next) return;
+          void put(next, (ok) => {
+            const line = `${RANK_WORD[p.rank]}, ${p.count} ${p.count === 1 ? 'copy' : 'copies'}, ${p.spares} spare. `;
+            say(ok ? line + (p.worn ? 'Taken off.' : 'Wearing it.') : `${line}Cannot wear that now.`, rarityNameEl(p.name, p.rank));
+          });
+        });
+        grid.append(c);
+      }
+      sec.append(el('h3', 'wd3d-group-title', g.label), grid);
+      pieces.append(sec);
+    }
+  };
+
+  const drawSets = (): void => {
+    sets.replaceChildren();
+    if (!look || CLOTHING_SETS.length === 0) return;
+    sets.append(el('h3', 'wd3d-group-title', 'Sets'));
+    for (const { set, progress } of setLines(wardrobe, look)) {
+      const row = el('div', `wd3d-set${progress.complete ? ' complete' : ''}`);
+      row.style.setProperty('--set-color', paletteColor(set.color));
+      const bar = el('div', 'wd3d-set-bar');
+      const fill = el('span', 'wd3d-set-fill');
+      fill.style.width = `${Math.round((progress.owned / Math.max(1, progress.total)) * 100)}%`;
+      bar.append(fill);
+      const text = progress.complete ? 'worn: full set' : `${progress.owned}/${progress.total} owned, ${progress.worn} worn`;
+      row.append(el('span', 'wd3d-set-name', set.name), el('span', 'wd3d-set-text', text), bar);
+      row.title = set.pieces.map((id) => getClothing(id)?.name ?? id).join(', ');
+      sets.append(row);
+    }
+  };
+
+  const draw = (): void => {
+    drawOutfits();
+    drawPieces();
+    drawSets();
+  };
+
+  return {
+    el: shell.el,
+    opened(w, l) {
+      wardrobe = w;
+      look = { ...l };
+      armed = -1;
+      say('Tap a piece to wear it or take it off.');
+      draw();
+    },
+  };
+}
+

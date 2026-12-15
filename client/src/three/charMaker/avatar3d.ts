@@ -6,6 +6,8 @@ import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createAvatarPanel3d } from './avatarPanel3d.ts';
+import { createWardrobePanel3d } from './wardrobePanel3d.ts';
+import { OUTFITS_KEY, parseOutfits, storeOutfits } from './wardrobeModel3d.ts';
 import { disposeThumbs, thumbOf } from './thumbs3d.ts';
 
 export interface Avatar3dDeps {
@@ -19,6 +21,8 @@ export interface Avatar3dDeps {
   addEntry(open: () => void): void;
   /** The head picture of the look (a data URL) for the player chip: at the start and after the panel closes. */
   portrait(url: string): void;
+  /** D24 EI-U1: hands the HUD the opener of the Wardrobe panel (the Menu tile 'Wardrobe'). Missing = no wardrobe entry. */
+  addWardrobeEntry?(open: () => void): void;
 }
 
 export function setupAvatar3d(d: Avatar3dDeps): void {
@@ -49,5 +53,38 @@ export function setupAvatar3d(d: Avatar3dDeps): void {
     },
   );
   d.addEntry(() => d.panels.toggle('avatar'));
+  if (d.addWardrobeEntry) {
+    // D24 EI-U1 + FH1: the wardrobe shares this one look; saved outfits live on this device (no GameState field, no SAVE bump).
+    const store = (): Storage | null => {
+      try {
+        return window.localStorage;
+      } catch {
+        return null;
+      }
+    };
+    const wardrobe = createWardrobePanel3d(d.ui, {
+      wear: async (next) => {
+        const saved = await d.api.setLook(next);
+        look = saved;
+        d.me.setLook(saved);
+        return saved;
+      },
+      loadOutfits: () => parseOutfits(store()?.getItem(OUTFITS_KEY) ?? null),
+      saveOutfits: (list) => {
+        try {
+          store()?.setItem(OUTFITS_KEY, storeOutfits(list));
+        } catch {
+          // storage full or blocked: the outfit is not kept
+        }
+      },
+    });
+    d.panels.add(
+      'wardrobe',
+      wardrobe.el,
+      () => void d.api.getPlayer().then((p) => wardrobe.opened(p.wardrobe, look)),
+      () => portrait(),
+    );
+    d.addWardrobeEntry(() => d.panels.toggle('wardrobe'));
+  }
   portrait();
 }

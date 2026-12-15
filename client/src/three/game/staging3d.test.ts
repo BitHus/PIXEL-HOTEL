@@ -1,6 +1,7 @@
 // T13C-4 (tester 13 Dec C): a New card that hid for a panel came back beside the NEXT guide step at once (it skipped the step's quiet time).
+import { readFileSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { STAGE_CARD_GUIDE_QUIET_MS, stageCardNow, stageStep } from '@pixel-hotel/shared';
+import { STAGE_CARD_GUIDE_QUIET_MS, STAGE_LADDER, stageCardNow, stageStep } from '@pixel-hotel/shared';
 import { holdsStepQuiet, waitsForWorlds } from './staging3d.ts';
 
 describe('T13C-4 New card vs the guide step', () => {
@@ -19,12 +20,47 @@ describe('T13C-4 New card vs the guide step', () => {
 });
 
 describe('T14-3 a New card that says Open Worlds waits for the Worlds disc', () => {
-  it('Your land, the crypt and the mine wait while the guide hides Worlds; the board and the park (walk there) do not', () => {
-    for (const id of ['land', 'crypt', 'mine'] as const) {
+  it('the crypt and the mine wait while the guide hides Worlds; the land (garden door, FH-B), the board and the park (walk there) do not', () => {
+    expect(waitsForWorlds(stageStep('land').how, false)).toBe(false);
+    for (const id of ['crypt', 'mine'] as const) {
       expect(waitsForWorlds(stageStep(id).how, false)).toBe(true);
       expect(waitsForWorlds(stageStep(id).how, true)).toBe(false);
     }
     expect(waitsForWorlds(stageStep('commissions').how, false)).toBe(false);
     expect(waitsForWorlds(stageStep('lake').how, false)).toBe(false);
+  });
+});
+
+/** FH-B: the labels the client really has, read from its source: the one Menu's tiles and the Travel map's pins. */
+function clientNames(): { tiles: Set<string>; pins: Set<string> } {
+  const root = new URL('../', import.meta.url);
+  const tiles = new Set<string>(['Settings']);
+  for (const f of readdirSync(root, { recursive: true, encoding: 'utf8' })) {
+    if (!f.endsWith('.ts') || f.endsWith('.test.ts')) continue;
+    const text = readFileSync(new URL(f.replaceAll('\\', '/'), root), 'utf8');
+    for (const m of text.matchAll(/addToMenu\([^,]+,\s*'([^']+)'/g)) tiles.add(m[1]!);
+  }
+  const map = readFileSync(new URL('./travelMap3d.ts', import.meta.url), 'utf8');
+  const pins = new Set<string>([...map.matchAll(/name: '([^']+)'/g)].map((m) => m[1]!));
+  if (/'Town park'/.test(map)) pins.add('Town park');
+  return { tiles, pins };
+}
+
+describe('FH-B: a New card never names a button or pin that is not there', () => {
+  const { tiles, pins } = clientNames();
+  it('every "Menu, then X" / "Menu, X" names a real Menu tile, every "Worlds and pick X" a real Travel pin', () => {
+    expect(tiles.has('Board') && tiles.has('Wardrobe') && pins.has('Your land')).toBe(true);
+    for (const st of STAGE_LADDER) {
+      for (const m of st.how.matchAll(/Menu, (?:then )?([A-Z][a-z]+)/g)) expect(tiles.has(m[1]!), `${st.id}: Menu tile ${m[1]}`).toBe(true);
+      for (const m of st.how.matchAll(/Worlds and pick ((?:The |Your |Mine |Town )?[A-Za-z]+)/g)) expect(pins.has(m[1]!), `${st.id}: pin ${m[1]}`).toBe(true);
+    }
+  });
+  it('no card asks for a thing the game dropped: prices (owner 13 Dec L21) or the Avatar tile for clothes (the Wardrobe has them)', () => {
+    for (const st of STAGE_LADDER) expect(`${st.line} ${st.how}`, st.id).not.toMatch(/\bprices?\b/i);
+    expect(stageStep('tailor').how).toMatch(/Wardrobe/);
+  });
+  it('the land card names the garden door (the land door is on for everyone), never Worlds', () => {
+    expect(stageStep('land').how).toMatch(/garden door/);
+    expect(stageStep('land').how).not.toMatch(/Worlds/);
   });
 });

@@ -7,7 +7,8 @@ import { seededRng } from '../rng.ts';
 import { castPoolOf, frontOf, newBodySession, regionWaitMult, waterBodyView, WATER_TIERS } from './waterFish.ts';
 
 const wild = { surface: 60, depth: 3, natural: true, region: 'meadow' as const };
-const at = (o: Partial<FishConditions> = {}): FishConditions => ({ biome: 'meadow', weather: 'clear', hour: 12, ...o });
+// Hour 10 = no hour fish (MI-12 put the sunspot bream at 11-15, so midday is hour news now).
+const at = (o: Partial<FishConditions> = {}): FishConditions => ({ biome: 'meadow', weather: 'clear', hour: 10, ...o });
 
 /** The catch ids of `n` casts from seed 1.. */
 function catches(n: number, cond?: FishConditions): Set<string> {

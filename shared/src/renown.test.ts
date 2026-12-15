@@ -67,10 +67,10 @@ describe('renown: the ladder data (K1 slice 4)', () => {
     expect(rankSeats(1500)).toBe(1);
     expect(rankSeats(6999)).toBe(1);
     expect(rankSeats(7000)).toBe(2);
-    expect(unlockLines(3)).toEqual(["Guest limit 9", "Gift: Regulars' tally board"]);
+    expect(unlockLines(3)).toEqual(["Guest limit 9", "Gift: Regulars' tally board", 'Big tray: carry 5']); // D22
     expect(unlockLines(5)[0]).toBe('Guest limit 10');
     expect(unlockLines(1)).toEqual(['Commission board']);
-    expect(unlockLines(2)).toEqual(['Weekly cravings chalkboard']);
+    expect(unlockLines(2)).toEqual(['Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
   });
 
   it('guest limit with and without skills', () => {

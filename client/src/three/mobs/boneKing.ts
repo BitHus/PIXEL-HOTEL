@@ -21,12 +21,19 @@ export const boneKing: MobBuilder = (k) => {
   // Fur collar, belt, skull-capped shoulders.
   k.box(f.chest, 0.68, 0.15, 0.42, 'white', 0, 0.43, -0.03, { r: 0.07, soft: true });
   for (const x of [-0.24, -0.08, 0.1, 0.25]) k.box(f.chest, 0.045, 0.07, 0.03, 'ink', x, 0.43, 0.178, { outline: false });
+  // D17 CRYPT 3: the ARMOUR pieces each sit on their own joint (armor_<id>, ids = shared BOSS_ARMOR_PIECES) so crypt/boss3d.ts can
+  // hide one and drop a copy of it with a clatter when a phase begins.
   for (const s of [-1, 1]) {
-    k.box(f.chest, 0.28, 0.24, 0.3, 'slate', s * 0.42, 0.46, -0.02, { r: 0.1, rot: [0, 0, -s * 0.2] });
-    k.spike(f.chest, 0.07, 0.2, 'silver', s * 0.47, 0.55, -0.02, { rot: [0, 0, -s * 0.6] });
+    const pad = k.joint(f.chest, s < 0 ? 'armor_pauldron_l' : 'armor_pauldron_r', s * 0.42, 0.46, -0.02);
+    k.box(pad, 0.28, 0.24, 0.3, 'slate', 0, 0, 0, { r: 0.1, rot: [0, 0, -s * 0.2] });
+    k.spike(pad, 0.07, 0.2, 'silver', s * 0.05, 0.09, 0, { rot: [0, 0, -s * 0.6] });
   }
-  k.box(f.chest, 0.4, 0.1, 0.28, 'gold', 0, 0.07, 0, { r: 0.035 });
-  k.gem(f.chest, 0.06, 'red', 0, 0.07, 0.15, { layer: 'glow' });
+  const plate = k.joint(f.chest, 'armor_breastplate', 0, 0.26, 0.16);
+  k.box(plate, 0.46, 0.26, 0.06, 'slate', 0, 0, 0, { r: 0.04 });
+  k.box(plate, 0.5, 0.04, 0.07, 'gold', 0, 0.13, 0.005, { r: 0.015, outline: false });
+  const belt = k.joint(f.chest, 'armor_belt', 0, 0.07, 0);
+  k.box(belt, 0.4, 0.1, 0.28, 'gold', 0, 0, 0, { r: 0.035 });
+  k.gem(belt, 0.06, 'red', 0, 0, 0.15, { layer: 'glow' });
   // The cape: its own joint so it can sway.
   const cape = k.joint(f.chest, 'cape', 0, 0.43, -0.19);
   k.box(cape, 0.66, 0.84, 0.08, 'crimson', 0, -0.4, -0.04, { r: 0.035, taper: 0.7, rot: [0.1, 0, 0] });

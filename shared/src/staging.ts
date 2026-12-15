@@ -110,10 +110,13 @@ export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId)
   return (ALWAYS_OPEN as readonly string[]).includes(id) || open.includes(id as StageId);
 }
 
-/** The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it). */
-export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[]): StageId[] {
+/**
+ * The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it).
+ * FH-B: `taught` = things the first-steps guide teaches itself (guideV2.ts guideTaught: the land chapter): no card for them.
+ */
+export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[], taught: readonly StageId[] = []): StageId[] {
   if (!staged) return [];
-  return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id));
+  return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id) && !taught.includes(id));
 }
 
 /** What the New-card timing reads (plain data; the client fills it each frame). */

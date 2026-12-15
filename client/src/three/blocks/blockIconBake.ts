@@ -5,6 +5,7 @@
 // the frame height and stands on the bottom margin (every block the same frame, so a row lines up).
 // Icon-only softening: the 32 texel face texture is calmed toward its base colour (SOFT) and sampled smooth with mipmaps, then the 4x render
 // is halved twice, so detail reads as soft shapes (planks, courses, panes), never salt-and-pepper at 32 px.
+// D16 (15 Dec): fence / slab / pane bake as their own shape (shapeGeo.ts), not as cubes. ?ids=a,b bakes only those blocks (never the hand-made toys).
 // URL: ?soft=0.35 (0 = the game texture as is). window.__blockIcons = { ids, family: { id: fam }, png: { id: { 32: url, 48, 64, 128 } } }.
 // e2e/tools/block-icon-bake.mjs saves them.
 import * as THREE from 'three';
@@ -15,6 +16,7 @@ import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { drawPattern, shade } from './blockTextures.ts';
 import { stairGeometry } from './stairGeo.ts';
+import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { rareFxOf } from './rareBlockFx.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 
@@ -170,8 +172,14 @@ function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
 
 const cube = new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W).translate(0, BLOCK_H / 2, 0);
 const stairs = stairGeometry().translate(0, BLOCK_H / 2, 0);
+/** The icon geometry of a block shape: stairs, the D16 shapes (block-centred like the cube, lifted onto y 0) or the cube. */
+function geoOf(shape: string | undefined): THREE.BufferGeometry {
+  if (shape === 'stairs') return stairs;
+  if (shape === 'fence' || shape === 'slab' || shape === 'pane') return shapeGeometry(shape as ShapeKind).clone().translate(0, BLOCK_H / 2, 0);
+  return cube;
+}
 
-function blockMesh(id: string, stair: boolean): THREE.Group {
+function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const look = blockLook(id);
   const side = iconTexture(look, false);
   const top = iconTexture(look, true);
@@ -182,7 +190,7 @@ function blockMesh(id: string, stair: boolean): THREE.Group {
     const k = Math.min(1.08, t + lift * (1 - t) * 2);
     return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), transparent: glass, opacity: glass ? Math.max(0.64, look.opacity) : 1, depthWrite: !glass });
   });
-  const geo = stair ? stairs : cube;
+  const geo = geoOf(shape);
   const g = new THREE.Group();
   if (glass) {
     // the far inner walls of the glass, darker: the pane reads as a clear box, not a flat tile
@@ -211,10 +219,10 @@ function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
 const rares = new RareBlocks3d(scene, BLOCK_W);
 rares.showAura = false;
 
-function bake(id: string, stair: boolean): Record<number, string> {
-  const g = blockMesh(id, stair);
+function bake(id: string, shape: string | undefined): Record<number, string> {
+  const g = blockMesh(id, shape);
   scene.add(g);
-  rares.set(!stair && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  rares.set(!shape && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
@@ -226,12 +234,14 @@ function bake(id: string, stair: boolean): Record<number, string> {
   return out;
 }
 
-const ids = BLOCK_TYPES.map((b) => b.id as string);
+const only = (q.get('ids') ?? '').split(',').filter(Boolean);
+const picked = BLOCK_TYPES.filter((b) => !only.length || only.includes(b.id));
+const ids = picked.map((b) => b.id as string);
 const family: Record<string, string> = {};
 const png: Record<string, Record<number, string>> = {};
-for (const b of BLOCK_TYPES) {
+for (const b of picked) {
   family[b.id] = (b as { family?: string }).family ?? '';
-  png[b.id] = bake(b.id, (b as { shape?: string }).shape === 'stairs');
+  png[b.id] = bake(b.id, (b as { shape?: string }).shape);
 }
 const show = document.getElementById('show')!;
 for (const id of ids) {

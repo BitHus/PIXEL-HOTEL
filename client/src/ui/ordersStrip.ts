@@ -14,7 +14,7 @@ import './ordersCards.css';
 
 export interface OrdersStrip {
   /** Draws these chips and the tray; an empty list with an empty tray hides the strip. */
-  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[]): void;
+  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[], /** D22: the tray's size now (big tray); absent = TRAY_MAX. */ trayMax?: number): void;
   /** Hides the strip (not in the tavern). */
   hide(): void;
 }
@@ -109,14 +109,15 @@ export function createOrdersStrip(
     if (id !== null) h.onChip(id);
   });
   return {
-    sync(allChips, tray, learn, trayPerfect) {
+    sync(allChips, tray, learn, trayPerfect, trayMaxNow) {
+      const max = trayMaxNow ?? TRAY_MAX; // D22: the big tray draws BIG_TRAY_MAX sockets
       // CR8 (cold reader 8 Dec): the wide learn cards never shrink to chips UNDER the thumb: the switch waits until no order shows.
       const learning = learn?.on === true || (wasLearning && allChips.length > 0);
       wasLearning = learning;
       root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
-      grabBtn.hidden = !showGrabAll(allChips, TRAY_MAX - tray.length);
+      grabBtn.hidden = !showGrabAll(allChips, max - tray.length);
       serveBtn.hidden = !showServeAll(allChips);
       setH();
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
@@ -230,9 +231,10 @@ export function createOrdersStrip(
       // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
       // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows
       // while orders do, so nothing jumps when the first mug lands.
-      const key = tray.map((m, i) => `${m}${trayPerfect?.[i] === true ? '*' : ''}`).join(',');
+      const key = `${max}|${tray.map((m, i) => `${m}${trayPerfect?.[i] === true ? '*' : ''}`).join(',')}`;
       if (key !== trayKey) {
-        const before = trayKey === '' || trayKey === '-' ? 0 : trayKey.split(',').length;
+        const body = trayKey.split('|')[1] ?? ''; // D22: the key is 'size|mugs'
+        const before = body === '' ? 0 : body.split(',').length;
         trayKey = key;
         trayIcons.replaceChildren();
         tray.forEach((item, i) => {
@@ -245,14 +247,14 @@ export function createOrdersStrip(
           if (i >= before && !reduced()) img.classList.add('landed');
           trayIcons.appendChild(img);
         });
-        for (let i = tray.length; i < TRAY_MAX; i++) trayIcons.appendChild(el('span', 'orders-socket'));
+        for (let i = tray.length; i < max; i++) trayIcons.appendChild(el('span', 'orders-socket'));
       }
       root.classList.toggle('ev', !learning);
       trayEl.hidden = tray.length === 0 && (learning || allChips.length === 0);
       trayEl.classList.toggle('empty', tray.length === 0);
-      trayEl.classList.toggle('full', tray.length >= TRAY_MAX);
+      trayEl.classList.toggle('full', tray.length >= max);
       putBack.hidden = tray.length === 0;
-      trayEl.dataset.count = `${tray.length}/${TRAY_MAX}`;
+      trayEl.dataset.count = `${tray.length}/${max}`;
     },
     hide() {
       root.hidden = true;

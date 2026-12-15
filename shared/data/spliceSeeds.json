@@ -783,5 +783,23 @@
       "kind": "clothing",
       "id": "greenleaf_wings"
     }
+  },
+  {
+    "id": "hurdy_gurdy_seed",
+    "name": "Hurdy-gurdy seed",
+    "rank": "ultra_rare",
+    "baseValue": 30,
+    "specialOnly": true,
+    "icon": {
+      "shape": "seed",
+      "colors": [
+        "plum",
+        "gold"
+      ]
+    },
+    "grows": {
+      "kind": "furniture",
+      "id": "hurdy_gurdy"
+    }
   }
 ]

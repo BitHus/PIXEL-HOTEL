@@ -383,5 +383,10 @@
     "a": "oak_stairs_seed",
     "b": "stone_seed",
     "result": "campfire_block_seed"
+  },
+  {
+    "a": "wine_rack_seed",
+    "b": "hopvine_seed",
+    "result": "hurdy_gurdy_seed"
   }
 ]

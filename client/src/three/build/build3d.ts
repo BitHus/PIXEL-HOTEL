@@ -7,9 +7,15 @@
 // FP1 (owner 4 Dec): small decor (placeFree) follows the pointer freely (4 px), rises onto any top under it, wall pieces aim at ANY wall face that shows;
 // Rotate = one 15 degree step, hold = spin (holdSpin3d.ts); the Snap button (build mode) puts small decor on cell middles and quarter turns; on touch the
 // dragged piece shows above the thumb (freeAim.ts liftedPoint). Furniture on the grid behaves as before.
+// D21 (IDEAS E3 + E14): after a piece from the bag goes down, an 'Another one' bar (docked where the place bar was, ANOTHER_ONE_MS) starts the
+// next bag copy right beside it with the same facing (shared nextCopySpot; the item menu's Copy does the same); a ghost that does not fit
+// slides to the nearest spot that does (placer3d.ts + shared slideGhost) and says so once.
 import { U } from '../kit.ts';
 import * as THREE from 'three';
-import { canPickUp, fitsRoomKind, getFurnitureType, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot, type FurnitureItem, type ItemsResult, type Point, type Room, type SideWall } from '@pixel-hotel/shared';
+import {
+  ANOTHER_ONE_MS, canPickUp, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
+  type FurnitureItem, type ItemsResult, type PlacingSession, type Point, type Room, type SideWall,
+} from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
 import { createItemMenu } from '../../ui/itemMenu.ts';
 import { createPlaceBar } from '../../ui/placeBar.ts';
@@ -118,6 +124,25 @@ export function setupBuild3d(h: Build3dHooks) {
     toast(snapGrid ? 'Snap to grid: small things go to the middle of a square.' : 'Free placing: small things go anywhere.');
   });
   h.ui.append(snapBtn);
+  // D21 E3: 'Another one' (a docked bar with one button; the place bar's look).
+  const anotherBar = el('div', 'float-bar docked another-bar');
+  anotherBar.hidden = true;
+  const anotherBtn = el('button', 'ok another-one');
+  anotherBtn.type = 'button';
+  const anotherWord = el('span', 'fb-word', 'Another one');
+  anotherBtn.append(el('span', 'fb-glyph', '+'), anotherWord);
+  anotherBar.append(anotherBtn);
+  h.ui.append(anotherBar);
+  /** The piece just placed from the bag, while its 'Another one' may show. */
+  let another: { uid: number; until: number } | null = null;
+  anotherBtn.addEventListener('click', () => {
+    const it = another ? view.item(another.uid) : undefined;
+    another = null;
+    anotherBar.hidden = true;
+    if (it) startCopyOf(it);
+  });
+  // E14: the slide is said once per page (the gold floor line and the green ghost say it after that).
+  let slideSaid = false;
   const grid = new Grid3d(h.scene);
   const mark = new SelectMark3d(h.scene);
   const glow = new SeatGlow3d(h.scene);
@@ -173,6 +198,8 @@ export function setupBuild3d(h: Build3dHooks) {
       if (ok && !s.origin) {
         const c = view.centreOf(s.uid);
         if (c) h.placed?.({ x: c.x / U, z: c.y / U });
+        // E3: a bag piece went down: 'Another one' offers the next copy beside it.
+        another = { uid: s.uid, until: performance.now() + ANOTHER_ONE_MS };
       }
       return ok;
     },
@@ -181,6 +208,10 @@ export function setupBuild3d(h: Build3dHooks) {
       syncAids();
       // K1 seat comfort: while a decor ghost is placed in the tavern, the seats it would make comfier glow.
       glow.set(glowSeats(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null));
+      if (placer.slid && !slideSaid) {
+        slideSaid = true;
+        toast('It did not fit there: it slid to the nearest spot that does.');
+      }
     },
   });
 
@@ -240,7 +271,7 @@ export function setupBuild3d(h: Build3dHooks) {
       const it = view.item(uid);
       if (!it) return;
       if (nextInventoryUid(all, it.typeId) === null) return void toast(`None in bag: no spare ${getFurnitureType(it.typeId).name}.`);
-      startPlacing(it.typeId); // closes the menu; the ghost is a copy to put where you like
+      startCopyOf(it); // closes the menu; D21: the ghost of the copy starts right beside it, same facing (move it where you like)
     },
     onAlign: (uid) => {
       const it = view.item(uid);
@@ -307,8 +338,18 @@ export function setupBuild3d(h: Build3dHooks) {
     return g ? { p: g } : null;
   };
 
-  /** Starts placing a bag item of this type (from the hotbar, the bag or a first purchase). */
-  const startPlacing = (typeId: string): boolean => {
+  /** D21 E3: the next bag copy of a placed piece, right beside it with its facing (shared nextCopySpot); no spot near = the usual start. */
+  function startCopyOf(it: FurnitureItem): boolean {
+    if (nextInventoryUid(all, it.typeId) === null) {
+      toast(`No ${getFurnitureType(it.typeId).name} left in the bag.`);
+      return false;
+    }
+    const spot = it.roomId === view.room.id ? nextCopySpot(view.room, all, it, snapGrid ? 'grid' : true) : null;
+    return startPlacing(it.typeId, spot ?? undefined);
+  }
+
+  /** Starts placing a bag item of this type (from the hotbar, the bag or a first purchase). D21: `ready` = a ghost already planned (Another one). */
+  const startPlacing = (typeId: string, ready?: PlacingSession): boolean => {
     const type = getFurnitureType(typeId);
     if (h.away?.()) {
       toast(`${type.name} goes in a room: walk into your tavern or your room to place it.`);
@@ -319,6 +360,19 @@ export function setupBuild3d(h: Build3dHooks) {
       return false;
     }
     menu.close();
+    another = null;
+    if (ready) {
+      if (!placer.startAt(ready)) {
+        toast(`No ${type.name} left in the bag.`);
+        return false;
+      }
+      if (type.wall && !ready.side && !view.backWallsShow) h.showBackWalls();
+      const wasBuilding = build.on;
+      build.set(true);
+      autoBuild = !wasBuilding;
+      ghostFocus = performance.now() + GHOST_FOCUS_MS;
+      return true;
+    }
     let at = h.viewCentre();
     if (type.wall) {
       if (!view.backWallsShow) h.showBackWalls();
@@ -401,6 +455,7 @@ export function setupBuild3d(h: Build3dHooks) {
     },
     /** A new room: nothing is being placed or selected any more. */
     setRoom(room: Room) {
+      another = null;
       placer.cancel();
       menu.close();
       pieces.close();
@@ -515,6 +570,19 @@ export function setupBuild3d(h: Build3dHooks) {
       }
       const ghostRect = ghost ? screenRectOf(ghost, h.toScreen) : null;
       placeBar.update(ghostRect, placer.valid);
+      // D21 E3: 'Another one' while the piece just placed is there, the bag still has one and nothing else is going on.
+      const anotherItem = another && !placer.active && menu.uid === null && !h.away?.() && performance.now() < another.until ? view.item(another.uid) : undefined;
+      const left = anotherItem ? countInInventory(all, anotherItem.typeId) : 0;
+      if (another && (!anotherItem || left === 0)) another = null;
+      anotherBar.hidden = !anotherItem || left === 0;
+      if (!anotherBar.hidden) {
+        const word = `Another one (${left})`;
+        if (anotherWord.textContent !== word) {
+          anotherWord.textContent = word;
+          anotherBtn.title = `Place another ${getFurnitureType(anotherItem!.typeId).name} right beside it (${left} in the bag)`;
+          anotherBtn.setAttribute('aria-label', anotherBtn.title);
+        }
+      }
       // Kept inside the screen edges (the tag is centred on its x).
       if (onMat && ghostRect) doorTag.show(DOOR_MAT_TAG, Math.min(innerWidth - 96, Math.max(96, ghostRect.x + ghostRect.w / 2)), ghostRect.y - 6);
       const sel = menu.uid === null ? undefined : view.model(menu.uid);

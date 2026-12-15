@@ -12,7 +12,7 @@ const curl = new THREE.TorusGeometry(0.13, 0.035, 5, 10, Math.PI * 1.5);
 const plank = new THREE.BoxGeometry(0.42, 0.22, 0.32);
 const band = new THREE.BoxGeometry(0.44, 0.04, 0.34);
 const cloudGeo = new THREE.SphereGeometry(1, 10, 8);
-const crack = new THREE.BoxGeometry(0.14, 0.03, 0.03);
+const crack = new THREE.BoxGeometry(0.16, 0.04, 0.04);
 
 const geodeMat = new THREE.MeshStandardMaterial({ color: hex('orchid'), emissive: hex('plum'), emissiveIntensity: 0.6, roughness: 0.3 });
 const gasMat = new THREE.MeshBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.8 });
@@ -62,9 +62,13 @@ function marker(find: RockFind, cell: number): THREE.Group {
       m.rotation.y = i % 2 ? 0.7 : -0.7;
       g.add(m);
     }
-    const glint = new THREE.Mesh(fleck, vaultGlowMat);
-    glint.position.set(0.02, 0.03, 0);
-    g.add(glint);
+    // T15C (15 Dec): three bigger glints along the crack (one small fleck was lost on the dark rock at phone size).
+    for (const [x, z, s] of [[-0.1, -0.04, 1.5], [0.02, 0.03, 1.9], [0.13, -0.02, 1.4]] as const) {
+      const glint = new THREE.Mesh(fleck, vaultGlowMat);
+      glint.position.set(x, 0.04, z);
+      glint.scale.setScalar(s);
+      g.add(glint);
+    }
   } else {
     const box = new THREE.Mesh(plank, crateMat);
     box.position.set(0.05, -0.04, 0.05);

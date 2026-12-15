@@ -1,0 +1,138 @@
+// D17 CRYPT 3 in 3D (rules: shared/src/dungeon/bossPhases.ts; this file only draws): the Bone King's phase moves on the floor and his
+// armour falling off. SLAM = a red ring round the spot he stands on with a fill that grows to the edge as the wind-up runs; BONE RAIN =
+// the same for each marked circle (one instanced draw call for the rings, one for the fills). A phase change hides the fallen armour
+// joints on his model (mobs/boneKing.ts armor_*) and drops a copy of each piece that tumbles to the floor and lies there for the floor
+// (under reduced motion it is laid down at once). Cheap: at most 4 ring instances, 4 debris pieces.
+import * as THREE from 'three';
+import { BOSS_RAIN_RADIUS_PX, BOSS_SLAM_RADIUS_PX, DUNGEON_BLOCK, windupProgressOf, type DungeonRun } from '@pixel-hotel/shared';
+import { armorJoint, debrisFall } from './crypt3Look.ts';
+
+const U = DUNGEON_BLOCK;
+const RINGS = 4;
+
+interface Debris {
+  obj: THREE.Object3D;
+  y0: number;
+  vx: number;
+  vz: number;
+  spin: THREE.Vector3;
+  age: number;
+  done: boolean;
+}
+
+export class Boss3d {
+  private readonly group = new THREE.Group();
+  private readonly rings: THREE.InstancedMesh;
+  private readonly fills: THREE.InstancedMesh;
+  private readonly debris: Debris[] = [];
+  private readonly m = new THREE.Matrix4();
+  private readonly q = new THREE.Quaternion();
+  private readonly v = new THREE.Vector3();
+  private readonly s = new THREE.Vector3();
+
+  constructor(scene: THREE.Object3D) {
+    const flat = (g: THREE.BufferGeometry): THREE.BufferGeometry => g.rotateX(-Math.PI / 2);
+    this.rings = new THREE.InstancedMesh(flat(new THREE.RingGeometry(0.9, 1, 40)), new THREE.MeshBasicMaterial({ color: '#e43b44', transparent: true, opacity: 0.85, depthWrite: false }), RINGS);
+    this.fills = new THREE.InstancedMesh(flat(new THREE.CircleGeometry(1, 40)), new THREE.MeshBasicMaterial({ color: '#f77622', transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }), RINGS);
+    for (const im of [this.rings, this.fills]) {
+      im.count = 0;
+      im.frustumCulled = false;
+      im.renderOrder = 1;
+      this.group.add(im);
+    }
+    scene.add(this.group);
+  }
+
+  /** A new floor or the end of the run: no rings, the fallen armour goes. */
+  clear(): void {
+    this.rings.count = 0;
+    this.fills.count = 0;
+    for (const d of this.debris) {
+      this.group.remove(d.obj);
+      d.obj.traverse((o) => {
+        if (!(o instanceof THREE.Mesh)) return;
+        o.geometry.dispose();
+        (o.material as THREE.Material).dispose();
+      });
+    }
+    this.debris.length = 0;
+  }
+
+  /** 'boss_phase': the pieces fall off his model (copies tumble down; the joints are hidden by update). */
+  drop(model: THREE.Object3D | null, pieces: readonly string[], reduced: boolean): void {
+    if (!model) return;
+    model.updateWorldMatrix(true, true);
+    pieces.forEach((piece, i) => {
+      const joint = model.getObjectByName(armorJoint(piece));
+      if (!joint) return;
+      const copy = new THREE.Group();
+      for (const c of joint.children) {
+        if (!(c instanceof THREE.Mesh) || c.userData.layer === 'hull') continue;
+        const mesh = new THREE.Mesh(c.geometry.clone(), (c.material as THREE.Material).clone()); // own copies: the king's die with him
+        mesh.position.copy(c.position);
+        mesh.quaternion.copy(c.quaternion);
+        copy.add(mesh);
+      }
+      joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
+      this.group.add(copy);
+      const out = Math.atan2(copy.position.x - model.position.x, copy.position.z - model.position.z) + (i % 2 ? 0.5 : -0.5);
+      const d: Debris = { obj: copy, y0: copy.position.y, vx: Math.sin(out) * 0.9, vz: Math.cos(out) * 0.9, spin: new THREE.Vector3(3 + i, 2 - i, 4), age: 0, done: false };
+      if (reduced) {
+        copy.position.set(copy.position.x + d.vx * 0.4, 0.06, copy.position.z + d.vz * 0.4);
+        d.done = true;
+      }
+      this.debris.push(d);
+    });
+  }
+
+  update(dtS: number, run: DungeonRun | null, model: (id: number) => THREE.Object3D | null): void {
+    let n = 0;
+    for (const e of run?.enemies ?? []) {
+      if (e.kind !== 'bone_king' || !e.boss) continue;
+      // The pieces already off stay hidden on his model (also after a reload of the run).
+      const root = model(e.id);
+      if (root) for (const piece of e.boss.off) {
+        const j = root.getObjectByName(armorJoint(piece));
+        if (j) j.visible = false;
+      }
+      const b = e.boss;
+      if (!b.move || b.move === 'melee' || e.windupMs <= 0 || !run) continue;
+      const k = windupProgressOf(run, e);
+      const spots = b.move === 'slam' ? [b.at ?? e] : (b.spots ?? []);
+      const rad = (b.move === 'slam' ? BOSS_SLAM_RADIUS_PX : BOSS_RAIN_RADIUS_PX) / U;
+      for (const sp of spots) {
+        if (n >= RINGS) break;
+        this.v.set(sp.x / U, 0.03, sp.y / U);
+        this.m.compose(this.v, this.q, this.s.set(rad, 1, rad));
+        this.rings.setMatrixAt(n, this.m);
+        const f = Math.max(0.05, k) * rad;
+        this.m.compose(this.v.setY(0.025), this.q, this.s.set(f, 1, f));
+        this.fills.setMatrixAt(n, this.m);
+        n++;
+      }
+    }
+    this.rings.count = n;
+    this.fills.count = n;
+    if (n > 0) {
+      this.rings.instanceMatrix.needsUpdate = true;
+      this.fills.instanceMatrix.needsUpdate = true;
+    }
+    for (const d of this.debris) {
+      if (d.done) continue;
+      d.age += dtS;
+      const f = debrisFall(d.age, d.y0);
+      d.obj.position.x += d.vx * dtS;
+      d.obj.position.z += d.vz * dtS;
+      d.obj.position.y = f.y;
+      d.obj.rotation.x += d.spin.x * dtS;
+      d.obj.rotation.y += d.spin.y * dtS;
+      d.obj.rotation.z += d.spin.z * dtS;
+      if (f.done) {
+        d.done = true;
+        // It settles flat-ish on the floor.
+        d.obj.rotation.x = Math.round(d.obj.rotation.x / (Math.PI / 2)) * (Math.PI / 2);
+        d.obj.rotation.z = Math.round(d.obj.rotation.z / (Math.PI / 2)) * (Math.PI / 2);
+      }
+    }
+  }
+}

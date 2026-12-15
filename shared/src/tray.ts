@@ -16,6 +16,8 @@ import { riddleOpen } from './riddle.ts';
 export interface TrayMug {
   item: MaterialId;
   perfect?: boolean;
+  /** D22 PITCHER: this mug is part of a pitcher poured for the table group with this groupId (pitcher.ts; one carry serves them all). Absent = a plain mug. */
+  pitcher?: number;
 }
 
 /** True while the tray has no room for another mug. */
@@ -36,8 +38,12 @@ export function guestsTrayCanServe(t: Pick<TavernState, 'guests' | 'tray'>): num
 
 /** The tray without ONE mug of `item` (a perfect one goes first, it earns the tip), and that mug. Null = none of that item. */
 export function takeMug(tray: readonly TrayMug[], item: MaterialId): { tray: TrayMug[]; mug: TrayMug } | null {
-  let i = tray.findIndex((m) => m.item === item && m.perfect === true);
-  if (i < 0) i = tray.findIndex((m) => m.item === item);
+  // D22: a plain mug goes before a pitcher's (the pitcher stays whole for its table); among those a perfect one first.
+  const find = (plain: boolean, perfect: boolean): number => tray.findIndex((m) => m.item === item && (m.pitcher === undefined) === plain && (!perfect || m.perfect === true));
+  let i = find(true, true);
+  if (i < 0) i = find(true, false);
+  if (i < 0) i = find(false, true);
+  if (i < 0) i = find(false, false);
   if (i < 0) return null;
   return { tray: tray.filter((_, k) => k !== i), mug: tray[i]! };
 }

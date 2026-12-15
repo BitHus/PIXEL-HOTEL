@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { doorOpensRealm, nearRealmDoor, worldModeOf } from './oneWorld.ts';
+import { doorOpensRealm, landDoorOn, nearRealmDoor, worldModeOf } from './oneWorld.ts';
 import { PORTAL_USE_R, portalCell, portalStep, sameTerrain } from '../realm/realmPortal.ts';
 import { gridOf } from '../realm/realmSync.ts';
-import { BUILD_CELL, DOOR_PRELOAD_CELLS, findSpawn, newRealm } from '@pixel-hotel/shared';
+import { BUILD_CELL, DOOR_PRELOAD_CELLS, LAND_DOOR_ENABLED, findSpawn, newRealm } from '@pixel-hotel/shared';
 
 describe('one world trial', () => {
   it('defaults to the Worlds panel; the query wins over the stored choice', () => {
@@ -12,11 +12,21 @@ describe('one world trial', () => {
     expect(worldModeOf('one', null)).toBe('one');
     expect(worldModeOf('x', 'one')).toBe('worlds');
   });
-  it('only the tavern garden door opens the realm, only in the trial', () => {
-    expect(doorOpensRealm('one', 'shop', 'tavern_to_garden')).toBe(true);
-    expect(doorOpensRealm('worlds', 'shop', 'tavern_to_garden')).toBe(false);
-    expect(doorOpensRealm('one', 'hotel', 'tavern_to_garden')).toBe(false);
-    expect(doorOpensRealm('one', 'shop', 'tavern_to_cellar')).toBe(false);
+  it('only the tavern garden door opens the realm: for everyone while LAND_DOOR_ENABLED, else only in the trial', () => {
+    expect(doorOpensRealm('one', 'shop', 'tavern_to_garden', false)).toBe(true);
+    expect(doorOpensRealm('worlds', 'shop', 'tavern_to_garden', false)).toBe(false);
+    expect(doorOpensRealm('one', 'hotel', 'tavern_to_garden', false)).toBe(false);
+    expect(doorOpensRealm('one', 'shop', 'tavern_to_cellar', false)).toBe(false);
+  });
+  it('FH-B: the garden door opens your land for everyone (kill switch LAND_DOOR_ENABLED)', () => {
+    expect(LAND_DOOR_ENABLED).toBe(true);
+    expect(landDoorOn('worlds')).toBe(true);
+    expect(landDoorOn('worlds', false)).toBe(false);
+    expect(landDoorOn('one', false)).toBe(true);
+    expect(doorOpensRealm('worlds', 'shop', 'tavern_to_garden')).toBe(true);
+    expect(doorOpensRealm('worlds', 'shop', 'tavern_to_cellar')).toBe(false);
+    expect(doorOpensRealm('worlds', 'shop', 'tavern_to_suite')).toBe(false);
+    expect(doorOpensRealm('worlds', 'hotel', 'tavern_to_garden')).toBe(false);
   });
   it('the portal fires once, then waits until the avatar left', () => {
     const p = { x: 5, y: 3, z: 5 };

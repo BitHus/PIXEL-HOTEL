@@ -148,6 +148,8 @@ export interface TavernView {
   toTap?: boolean;
   /** COD-1: the waiter's tray (poured mugs and dishes, at most TRAY_MAX). */
   tray: TrayMug[];
+  /** D22: how many the tray holds now (pitcher.ts trayMaxFor: TRAY_MAX, the skill, BIG_TRAY_MAX from the renown rank). Absent = TRAY_MAX. */
+  trayMax?: number;
   /** What brews in the barrels (barrel uid, drink, the time it is ready). */
   brews: Brew[];
   /** What cooks on the stoves (stove uid, dish, how many, the time it is ready; step K1). */

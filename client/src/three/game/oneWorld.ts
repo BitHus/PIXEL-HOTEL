@@ -1,6 +1,6 @@
 // ONE WORLD trial (owner Q88, docs/NOTES.md "ONE WORLD TRIAL"): the tavern's back door leads straight into the realm and a door in the realm
-// leads back, no Worlds panel hop. Off by default. Flag: ?world=one in the address, else the Debug row's stored choice (device key).
-import { BUILD_CELL, DOOR_PRELOAD_CELLS } from '@pixel-hotel/shared';
+// leads back, no Worlds panel hop. FH-B (15 Dec): the land door is on for everyone (landDoorOn); the rest of the trial is off by default. Flag: ?world=one in the address, else the Debug row's stored choice (device key).
+import { BUILD_CELL, DOOR_PRELOAD_CELLS, LAND_DOOR_ENABLED } from '@pixel-hotel/shared';
 
 export type WorldMode = 'worlds' | 'one';
 
@@ -14,9 +14,15 @@ export function worldModeOf(query: string | null, stored: string | null | undefi
   return v === 'one' ? 'one' : 'worlds';
 }
 
-/** Does this door, in this room kind, open the realm? */
-export function doorOpensRealm(mode: WorldMode, roomKind: string, doorId: string): boolean {
-  return mode === 'one' && roomKind === 'shop' && doorId === REALM_DOOR_ID;
+/** FH-B LAND CHAPTER: is the land door on? For everyone while LAND_DOOR_ENABLED (shared config), else only in the ?world=one trial. The
+ *  trial's other parts (no land pin on the Travel map, new blocks on the land) stay with the trial. */
+export function landDoorOn(mode: WorldMode, flag: boolean = LAND_DOOR_ENABLED): boolean {
+  return mode === 'one' || flag;
+}
+
+/** Does this door, in this room kind, open the realm? Only the tavern's garden door, while the land door is on. */
+export function doorOpensRealm(mode: WorldMode, roomKind: string, doorId: string, flag: boolean = LAND_DOOR_ENABLED): boolean {
+  return landDoorOn(mode, flag) && roomKind === 'shop' && doorId === REALM_DOOR_ID;
 }
 
 /** WG3: is the avatar (room px) close enough to the land door's spot (room px) to prepare the land? Null spot = no door = never. */

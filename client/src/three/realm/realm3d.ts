@@ -107,7 +107,7 @@ import { arrivalSpot } from './realmArrivalPlan.ts';
 import { guideLandStep } from '../game/guideLand.ts';
 import { createLandMark3d } from './guideMark3d.ts';
 import { groundY } from './tavernFrontPlan.ts';
-import { LAND_MARK, type LandMark, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
+import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { RareBlocks3d } from '../blocks/rareBlocks3d.ts';
@@ -384,7 +384,8 @@ export function setupRealm3d(h: Realm3dHooks) {
         kindAt: (x, y, z) => { const k = kindOf(g, x, y, z); return k === 'air' ? '' : k; },
         groundAt: (x, z) => groundY(g, x, z),
         blocked: (x, y, z) => protectedPlot(g, x, z) !== null || !breakable(g, x, y, z) || r.plants[realmKey({ x, y, z })] !== undefined || holdsWater(g, { x, y, z }) || realmTreeAt(r, g, { x, y, z }, now) !== null,
-        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, null, null) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
+        // FH-B: the turnip step's mark stands only on a soil host (landMarkSeed); other plant steps on any free block top.
+        plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
         reach: { side: REALM_REACH.side + bonus, up: REALM_REACH.up, down: REALM_REACH.down },
         drops: drops.drops.map((d) => ({ x: d.x / BUILD_CELL, z: d.y / BUILD_CELL, lvl: d.lvl })),
         plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, plantedAt: p.plantedAt, readyAt: p.readyAt }] : []; }),

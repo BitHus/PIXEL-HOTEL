@@ -13,3 +13,8 @@ export const STAGE_CARD_AFTER_SERVED = 1;
 /** T13B-8 (tester 13 Dec B): while the guide runs, a New card waits until the guide's current step has been on the card this long (played
  *  time), so a card never lands on the moment a step asks for a tap ("Your land" came with "Tap the barrel"). OWNER OPEN. */
 export const STAGE_CARD_GUIDE_QUIET_MS = 20_000;
+/** FH-B LAND CHAPTER (docs/PLAN-FIRST-HOUR-13DEC.md B1, owner 14 Dec "land via the garden door"): the tavern's garden door (in the kitchen's
+ *  north wall) opens YOUR LAND for everyone, from the first hour; the guide fills the brew wait there. Kill switch: false = the door goes
+ *  to the farm room again (only the ?world=one trial keeps the land door). The land's staged step still opens when the land is first
+ *  entered (staging.ts 'used'), so its extras (finds, forage) stay hidden until then. */
+export const LAND_DOOR_ENABLED = true;

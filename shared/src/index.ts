@@ -22,6 +22,7 @@ export * from './freePlace.ts';
 export * from './tableSpots.ts';
 export * from './placing.ts';
 export * from './wallStart.ts';
+export * from './placeNearest.ts';
 export * from './seats.ts';
 export * from './standUp.ts';
 export * from './materials.ts';
@@ -73,6 +74,7 @@ export {
   guideV2Finished, guideV2ForPlayer, guideV2FromOld, guideV2Hint, guideV2HoldOpen, guideV2Percent, guideV2Phase, guideV2Step, hasDoableStep as guideV2HasDoable, isResolved as guideV2Resolved, nextSteps as guideV2Next, openBonus,
   isShown as guideV2Shown, nextAfterDone as guideV2NextAfterDone, parseGuideV2, replayGuideV2, serializeGuideV2, skip as skipGuideV2, skipForced as skipGuideV2Forced, starterSeedsFor, tickGuideV2, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, withTurnStep,
   GUIDE_BARREL_STEPS, currentStepAside as guideV2CurrentAside, withBarrelSteps,
+  GUIDE_TEACHES, guideTaught, withLandSteps,
   type GuideV2Bonus, type GuideV2State, type GuideV2Step, type GuideV2Target,
 } from './guideV2.ts';
 export * from './guideStock.ts';
@@ -179,6 +181,8 @@ export * from './waitPosture.ts';
 export * from './riddle.ts';
 export * from './riddleGuess.ts';
 export * from './wholeRound.ts';
+export * from './pitcher.ts';
+export * from './pitcherServe.ts';
 export * from './awaySummary.ts';
 export * from './brewing.ts';
 export * from './makeMax.ts';
@@ -271,3 +275,5 @@ export * from './catStool.ts';
 export * from './ducks.ts';
 export * from './wish.ts';
 export * from './parkour.ts';
+export * from './interactiveFurniture.ts';
+export * from './snowPlay.ts';

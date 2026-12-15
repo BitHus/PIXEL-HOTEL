@@ -1,0 +1,15 @@
+[
+  { "id": "glass_cabinet", "act": "door" },
+  { "id": "window_curtains", "act": "curtain" },
+  { "id": "lamp", "act": "light" },
+  { "id": "brass_wall_lantern", "act": "light" },
+  { "id": "wall_torch", "act": "snuff" },
+  { "id": "wall_clock", "act": "chime" },
+  { "id": "tide_clock", "act": "chime" },
+  { "id": "music_box", "act": "lid" },
+  { "id": "vault_chest", "act": "chest" },
+  { "id": "mimic_chest", "act": "chomp" },
+  { "id": "brick_oven", "act": "flare" },
+  { "id": "stone_fireplace", "act": "flare" },
+  { "id": "bookshelf", "act": "book" }
+]

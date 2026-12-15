@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { BUILD_CELL, paletteColor, type PaletteName, type Point } from '@pixel-hotel/shared';
 import { FLOCK_FLIGHT_S, FLOCK_RADIUS, flockArc, flockStartles } from './joys2.ts';
+import { CRUMB_PECK_CELLS, CRUMB_PULL_CELLS, waddleStep } from './secrets.ts';
 
 const CAP = 48;
 export const PIGEONS = 5;
@@ -24,6 +25,10 @@ export interface TownCritters {
   /** The sweeper's broom: base point (px), the way it faces, the sweep angle now. */
   broom(at: { x: number; y: number; yaw: number; sweep: number } | null): void;
   update(dt: number, t: number, me: Point | null, reduced: boolean): void;
+  /** D25 LITTLE SECRETS (secrets.ts): a crumb on the ground (cells) that the grounded pigeons near it waddle to and peck; null = none. */
+  crumb(at: { x: number; z: number } | null): void;
+  /** D25: the grounded pigeon nearest `p` (cells) within `r` cells, or null. */
+  pigeonNear(p: { x: number; z: number }, r: number): { x: number; z: number } | null;
   dispose(): void;
 }
 export const CARRY_SLOTS = 3;
@@ -127,6 +132,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
   let sweeper: { x: number; y: number; yaw: number; sweep: number } | null = null;
   /** D27: where you were last frame (cells), to tell a walk through the flock from standing near it. */
   let lastMe: { x: number; z: number } | null = null;
+  /** D25: the crumb the pigeons go for (cells), null = none. */
+  let crumbAt: { x: number; z: number } | null = null;
 
   /** The roost farthest from you for pigeon i (not the one it is on). */
   function farRoost(g: Pigeon, i: number, meU: { x: number; z: number }): number {
@@ -174,6 +181,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       const burst = !reduced && !!meU && roosts.length > 1 && flockStartles(speed, nearest);
       pigeons.forEach((g, i) => {
         const P = pigeonParts[i]!;
+        /** D25: waddling to the crumb (-1 = no, 0 = walking, 1 = there and pecking). */
+        let crumbing = -1;
         if (g.fly < 1) {
           g.fly = Math.min(1, g.fly + dt / (g.high ? FLOCK_FLIGHT_S : FLIGHT_S));
           g.at.x = g.from.x + (g.to.x - g.from.x) * g.fly;
@@ -187,6 +196,13 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
           g.to = { x: r.x + (hash(i, 61) - 0.5) * 0.9, z: r.z + (hash(i, 67) - 0.5) * 0.9 };
           g.fly = 0.001 * i; // a ragged take-off, not one block
           g.high = true;
+        } else if (crumbAt && Math.hypot(crumbAt.x - g.at.x, crumbAt.z - g.at.z) < CRUMB_PULL_CELLS) {
+          // D25 THE CRUMB (secrets.ts): each pigeon waddles to its own side of the crumb and pecks; a slow step near you does not scare it now.
+          const a = hash(i, 41) * Math.PI * 2;
+          const w = waddleStep(g.at, { x: crumbAt.x + Math.cos(a) * CRUMB_PECK_CELLS, z: crumbAt.z + Math.sin(a) * CRUMB_PECK_CELLS }, dt, 0.02);
+          g.at = w.at;
+          g.yaw = Math.atan2(crumbAt.x - g.at.x, crumbAt.z - g.at.z);
+          crumbing = w.there ? 1 : 0;
         } else if (!reduced && meU && roosts.length > 1 && Math.hypot(meU.x - g.at.x, meU.z - g.at.z) < SCARE_CELLS) {
           // Fly to the roost farthest from you (not the one it is on).
           g.roost = farRoost(g, i, meU);
@@ -207,8 +223,8 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
           az += (dx / d) * arc.swing;
           air = arc.up;
         } else if (g.fly < 1) air = Math.sin(g.fly * Math.PI) * 1.1;
-        const peck = g.fly < 1 || reduced ? 0 : Math.max(0, Math.sin(t * 5 + g.peckAt * 9)) ** 6;
-        const flap = g.fly < 1 ? (g.high ? 0.5 : 0.35) * Math.sin(t * (g.high ? 46 : 40) + i) : 0;
+        const peck = g.fly < 1 || reduced || crumbing === 0 ? 0 : Math.max(0, Math.sin(t * (crumbing === 1 ? 13 : 5) + g.peckAt * 9)) ** (crumbing === 1 ? 2 : 6);
+        const flap = g.fly < 1 ? (g.high ? 0.5 : 0.35) * Math.sin(t * (g.high ? 46 : 40) + i) : crumbing === 0 && !reduced ? Math.sin(t * 16 + i) * 0.12 : 0;
         put(P.body, ax, 0.1 + air, az, g.yaw, 0, 0, 0, peck * 0.35, flap);
         put(P.head, ax, 0.1 + air, az, g.yaw, 0, 0.1 - peck * 0.09, 0.12 + peck * 0.05);
       });
@@ -272,6 +288,21 @@ export function createTownCritters(inp: CrittersInput): TownCritters {
       }
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    },
+    crumb(at) {
+      crumbAt = at ? { ...at } : null;
+    },
+    pigeonNear(p, r) {
+      let best: { x: number; z: number } | null = null;
+      let bd = r;
+      for (const g of pigeons) {
+        const d = Math.hypot(g.at.x - p.x, g.at.z - p.z);
+        if (g.fly >= 1 && d < bd) {
+          bd = d;
+          best = { ...g.at };
+        }
+      }
+      return best;
     },
     dispose() {
       mesh.removeFromParent();

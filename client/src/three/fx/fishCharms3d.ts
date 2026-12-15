@@ -174,6 +174,15 @@ const LOOKS: Readonly<Record<string, Look>> = {
   frostfin_char: { len: 1.45, h: 0.72, dorsal: 'low', tail: 'fork', marks: 'spots' },
   drizzle_darter: { len: 1.4, h: 0.56, dorsal: 'back', tail: 'fork', snout: 'pointed', marks: 'band' },
   glowgill: { len: 1.2, h: 0.88, dorsal: 'round', tail: 'fan', marks: 'spots' },
+  // MI-12 NEW WATERS (fish.json `only`): the midday, dusk and dawn fish and a prize per water, own silhouettes in the same family
+  sunspot_bream: { len: 1.15, h: 1.0, dorsal: 'round', tail: 'fork', marks: 'spots' },
+  ember_shiner: { len: 1.25, h: 0.58, dorsal: 'tiny', tail: 'fork', marks: 'line' },
+  mistveil_roach: { len: 1.3, h: 0.8, dorsal: 'low', tail: 'fork', marks: 'band' },
+  clover_tench: { len: 1.3, h: 0.82, dorsal: 'round', tail: 'round', whiskers: 1, marks: 'moss' },
+  stormwhisker: { len: 1.5, h: 0.7, dorsal: 'low', tail: 'round', snout: 'flat', whiskers: 3, marks: 'stripes', lightWhiskers: true },
+  lodestone_gar: { len: 1.65, h: 0.5, dorsal: 'back', tail: 'round', snout: 'pointed', marks: 'band' },
+  mirage_koi: { len: 1.3, h: 0.86, dorsal: 'low', tail: 'fan', whiskers: 1, marks: 'spots' },
+  northlight_char: { len: 1.5, h: 0.74, dorsal: 'plates', tail: 'fork', marks: 'line' },
 };
 
 /** Fish id -> its ramp (d back and fins, m body, l belly, a ONE accent). Colours follow fish.json icon.colors. */
@@ -202,6 +211,20 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   glowgill: { d: C.night, m: C.dusk, l: C.slate, a: C.butter },
 };
 
+/** MI-12 NEW WATERS: the 8 new fish ramps, NOT baked yet (no PNG in sprites/icons). The 3D catch show already draws them (fishCharmParts).
+ *  BAKE STEP (bake worker): move these rows into FISH_CHARMS above, run node e2e/tools/icon-bake.mjs --live --set=fish --ids=<the 8> <port>,
+ *  then add the 8 ids to core/familyIcons.ts FAMILY_ITEM_ICONS (iconCharms3d.test needs a shipped PNG for every FISH_CHARMS row). */
+export const FISH_CHARMS_PENDING: Readonly<Record<string, Ramp>> = {
+  sunspot_bream: { d: C.amber, m: C.butter, l: C.cream, a: C.orange },
+  ember_shiner: { d: C.wine, m: C.red, l: C.orange, a: C.butter },
+  mistveil_roach: { d: C.steel, m: C.silver, l: C.white, a: C.orchid },
+  clover_tench: { d: C.pine, m: C.forest, l: C.lime, a: C.butter },
+  stormwhisker: { d: C.dusk, m: C.slate, l: C.steel, a: C.sky },
+  lodestone_gar: { d: C.walnut, m: C.rust, l: C.clay, a: C.steel },
+  mirage_koi: { d: C.orange, m: C.white, l: C.cream, a: C.red },
+  northlight_char: { d: C.navy, m: C.cyan, l: C.white, a: C.lime },
+};
+
 /** Roll of the picture (radians, negative = nose up-left), so a long fish fills the square like the other icons. */
 const ROLL = -0.42;
 
@@ -215,5 +238,5 @@ export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries([
 /** Parts of a fish for the 3D world (catch show): the bag icon's parts; unknown ids get the mudfin silhouette in their own ramp. */
 export function fishCharmParts(id: string, fallback?: Ramp): { parts: Part[]; roll: number } {
   const shape = FISH_SHAPES[fishShapeId(id)] ?? FISH_SHAPES[fishShapeId('mudfin')]!;
-  return { parts: shape.parts(FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!), roll: shape.roll ?? 0 };
+  return { parts: shape.parts(FISH_CHARMS[id] ?? FISH_CHARMS_PENDING[id] ?? fallback ?? FISH_CHARMS.mudfin!), roll: shape.roll ?? 0 };
 }

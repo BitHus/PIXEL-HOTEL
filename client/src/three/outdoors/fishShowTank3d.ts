@@ -4,6 +4,9 @@
 // fish, at most AQUARIUM_FISH_MAX per tank and AQUARIUM_TANKS_MAX tanks per room. The room's furniture is one merged batch, so the fish
 // live in their own group per tank that copies the tank model's world matrix and visibility (like room/showcase3d.ts). The tank
 // model's own little fish stay (an empty tank still looks alive). Reduced motion: the fish hold still. No rule, nothing is given.
+// T15C-2 (tester 15 Dec C: the fish were not readable): the fish are bigger and drawn self-lit (an aquarium light: they read through
+// the tinted glass in a dim room), and a tap on the tank makes them dart (tap(ray), asked with the showcase taps) or, with no catch
+// yet, says what the tank is for.
 import * as THREE from 'three';
 import { AQUARIUM_FISH_MAX, AQUARIUM_TANKS_MAX, getCatchType, swimAt, tankFish, type FishRecord, type FurnitureItem, type GameAPI, type TankFish } from '@pixel-hotel/shared';
 import { mergedFishMesh } from '../fx/fishShowMerge.ts';
@@ -14,9 +17,16 @@ import type { RoomView3d } from '../room/roomView.ts';
 /** The furniture that shows your fish. */
 export const TANK_TYPES: ReadonlySet<string> = new Set(['fish_tank']);
 /** The swim box inside the tank glass (model units of models/chunky2.ts fishTank: glass 0.74 x 0.46 x 0.46 from y 0.08, sand to 0.135). */
-export const TANK_BOX = { hx: 0.24, hy: 0.08, hz: 0.13, cy: 0.33 } as const;
-/** A fish's scale: about 0.14 units long for the smallest of its kind, 0.22 for the biggest (the charm is about 1.44 long). */
-export const tankFishScale = (f: Pick<TankFish, 'size' | 'rank'>): number => (0.095 + 0.055 * f.size) * (f.rank === 'legendary' ? 1.15 : 1);
+export const TANK_BOX = { hx: 0.2, hy: 0.08, hz: 0.12, cy: 0.32 } as const;
+/** A fish's scale: about 0.19 units long for the smallest of its kind, 0.26 for the biggest (the charm is about 1.44 long). */
+export const tankFishScale = (f: Pick<TankFish, 'size' | 'rank'>): number => (0.13 + 0.05 * f.size) * (f.rank === 'legendary' ? 1.15 : 1);
+/** T15C-2 a tap's dart: the swim clock jumps DART_PUSH_S seconds ahead over DART_MS (eased out), with a little shiver. */
+export const DART_MS = 700;
+export const DART_PUSH_S = 4;
+/** How far into its swim a dart has pushed a tank at `k` = 0..1 of DART_MS (eased out: fast first, then gliding). */
+export const dartPush = (k: number): number => (k <= 0 ? 0 : k >= 1 ? DART_PUSH_S : DART_PUSH_S * (1 - (1 - k) ** 3));
+/** Self-lit fish (vertex colours, no light): an aquarium light, readable behind the glass at night too. */
+const FISH_MAT = new THREE.MeshBasicMaterial({ vertexColors: true });
 /** Records are read again this often while a tank is in the room (a catch elsewhere shows up without a room change). */
 const REFRESH_MS = 10_000;
 
@@ -24,6 +34,9 @@ interface Tank {
   key: string;
   g: THREE.Group;
   fish: THREE.Mesh[];
+  /** Swim seconds pushed ahead by earlier darts, and the start (ms) of the dart now on (-Infinity = none). */
+  pushed: number;
+  dartAt: number;
 }
 
 /** The tanks of a room that show fish (the first AQUARIUM_TANKS_MAX by uid, so the choice never flickers). */
@@ -41,16 +54,21 @@ function fishMesh(f: TankFish): THREE.Mesh | null {
   const src = buildFish3d(f.id, colors);
   const m = mergedFishMesh(src);
   src.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-  if (m) m.scale.setScalar(tankFishScale(f));
+  if (m) {
+    m.material = FISH_MAT;
+    m.scale.setScalar(tankFishScale(f));
+  }
   return m;
 }
 
 export interface FishShowTank3d {
   update(now: number): void;
+  /** A tap ray: on a shown tank its fish dart (true = taken); an empty tank says what it is for. */
+  tap(ray: THREE.Raycaster): boolean;
   dispose(): void;
 }
 
-export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; api: GameAPI }): FishShowTank3d {
+export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; api: GameAPI; toast?: (text: string) => void }): FishShowTank3d {
   const root = new THREE.Group();
   root.name = 'fish-show-tanks';
   h.scene.add(root);
@@ -86,7 +104,7 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
         meshes.push(m);
       }
       root.add(g);
-      tanks.set(item.uid, { key: fishKey, g, fish: meshes });
+      tanks.set(item.uid, { key: fishKey, g, fish: meshes, pushed: 0, dartAt: -Infinity });
     }
   };
 
@@ -107,7 +125,23 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       });
   };
 
+  let lastNow = 0;
+  const tap = (ray: THREE.Raycaster): boolean => {
+    const item = h.view.pick(ray);
+    const t = item ? tanks.get(item.uid) : undefined;
+    if (!t) return false;
+    if (t.fish.length === 0) {
+      h.toast?.('Catch fish at the lake: your best ones swim here.');
+      return true;
+    }
+    // A dart while one is on finishes the old push at once, then starts again.
+    if (Number.isFinite(t.dartAt)) t.pushed += dartPush((lastNow - t.dartAt) / DART_MS);
+    t.dartAt = lastNow;
+    return true;
+  };
+
   const update = (now: number): void => {
+    lastNow = now;
     if (h.view.items !== seenItems) {
       seenItems = h.view.items;
       rebuild();
@@ -123,16 +157,25 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       t.g.matrix.copy(model.matrixWorld);
       t.g.matrixWorldNeedsUpdate = true;
       const n = t.fish.length;
+      const k = Number.isFinite(t.dartAt) ? (now - t.dartAt) / DART_MS : -1;
+      if (k >= 1) {
+        t.pushed += DART_PUSH_S;
+        t.dartAt = -Infinity;
+      }
+      // Reduced motion: a dart still moves them on (a jump, no glide), so the tap visibly answers.
+      const push = t.pushed + (k > 0 && k < 1 ? (reducedMotion() ? DART_PUSH_S : dartPush(k)) : 0);
+      const shiver = k > 0 && k < 1 && !reducedMotion() ? Math.sin(k * 40) * 0.25 * (1 - k) : 0;
       t.fish.forEach((m, i) => {
-        const p = swimAt(i, n, tS + (uid % 97) * 1.3, TANK_BOX);
+        const p = swimAt(i, n, tS + push + (uid % 97) * 1.3, TANK_BOX);
         m.position.set(p.x, p.y, p.z);
-        m.rotation.set(0, p.yaw, 0);
+        m.rotation.set(0, p.yaw + shiver, 0);
       });
     }
   };
 
   return {
     update,
+    tap,
     dispose(): void {
       for (const uid of [...tanks.keys()]) drop(uid);
       h.scene.remove(root);

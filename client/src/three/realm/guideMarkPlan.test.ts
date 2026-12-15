@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAND_MARK, type LandMarkWorld, landMarkGlow, landMarkStep, nearestPlantTop, nearestPunch, pickLandMark, punchRank, sameLandMark } from './guideMarkPlan.ts';
+import { LAND_MARK, type LandMarkWorld, landMarkGlow, landMarkSeed, landMarkStep, nearestPlantTop, nearestPunch, pickLandMark, punchRank, sameLandMark } from './guideMarkPlan.ts';
 
 /** Flat grass lawn: top block y 4 (stand level 5), dirt under it, stone below. */
 const lawn = (x: number, y: number, z: number): string => (y > 4 ? '' : y === 4 ? 'grass' : y >= 2 ? 't:dirt' : 't:stone');
@@ -27,6 +27,9 @@ describe('land mark: which step has one', () => {
     expect(landMarkStep('first_seed')).toBe('seed');
     expect(landMarkStep('plant_dirt')).toBe('plant');
     expect(landMarkStep('harvest_land')).toBe('harvest');
+    expect(landMarkStep('plant_turnip')).toBe('plant'); // FH-B
+    expect(landMarkSeed('plant_turnip')).toBe('turnip_seed');
+    for (const id of ['plant_dirt', 'punch', 'toString', null]) expect(landMarkSeed(id)).toBeNull();
     for (const id of ['land_walk', 'pour', 'stone_seed', 'toString', '', null]) expect(landMarkStep(id)).toBeNull();
   });
 });

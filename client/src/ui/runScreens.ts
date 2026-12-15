@@ -83,6 +83,8 @@ const KILLER: Record<string, string> = {
   laser: 'A wall laser',
   wickling: "A Wickling's burst",
   tomb_ram: "A Tomb Ram's charge",
+  spike_trap: 'A spike plate',
+  dart_trap: 'A dart trap',
 };
 
 /** One line per bag slot kind: "7 Bone", "Skull lamp". */

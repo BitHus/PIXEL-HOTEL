@@ -15,6 +15,8 @@ export const HUD_ICON = {
   packs: 'packs',
   workshop: 'workshop',
   avatar: 'avatar',
+  // D24 EI-U1: the Wardrobe Menu tile (owned pieces, saved outfits, sets).
+  wardrobe: 'hat',
   firstSteps: 'firststeps',
   account: 'account',
   settings: 'settings',

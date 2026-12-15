@@ -34,7 +34,9 @@ import { createErrandPanel } from './errandPanel3d.ts';
 import { hitsPlazaSeat, seatTap } from './fountainSeats3d.ts';
 import { createWish3d } from './wish3d.ts';
 import { createTownClock } from './townClock3d.ts';
+import { createSnowPlay3d } from './snow3d.ts';
 import { guardHail } from './joys2.ts';
+import { createSquareSecrets } from './secrets3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
@@ -223,11 +225,15 @@ export function setupSquare3d(h: Square3dHooks) {
   const wish = createWish3d({ me, toast, walkThen, parent: () => view.group.parent ?? view.group });
   // D27: the town clock strikes the real hour while you are here (townClock3d.ts).
   const clock = createTownClock({ say: (text) => toast(text) });
+  // D20 MIDWINTER NOW: snowballs and a snowman while the season is Midwinter (snow3d.ts; look only).
+  const snowPlay = createSnowPlay3d({ api, ui: h.ui, toast, me, parent: () => view.group.parent ?? view.group, walkThen, folkAt: () => life?.folkAt() ?? [] });
+  // D25 LITTLE SECRETS: the lantern that rocks, the crumb for the pigeons, the morning greeting (secrets3d.ts; never advertised).
+  const secrets = createSquareSecrets({ me, parent: () => view.group.parent ?? view.group, walkThen, life: () => life, sellers: () => stalls?.sellers() ?? [] });
   /** D25: the gate guards' hail for a famous keeper (null below the hail rank), read once per visit. */
   let hail: string | null = null;
 
   const place: Place3d = {
-    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null),
+    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
@@ -235,6 +241,7 @@ export function setupSquare3d(h: Square3dHooks) {
         void talk(hit);
         return true;
       }
+      if (snowPlay.tap(ray)) return true; // D20: the snow pile / snowman
       if (todayHit?.pick(ray)) {
         walkThen(todayBoardFront(), () => {
           me.c.face(YAW.up);
@@ -277,6 +284,7 @@ export function setupSquare3d(h: Square3dHooks) {
         void townTalk(folk);
         return true;
       }
+      if (secrets.tapLamp(ray)) return true; // D25: a lamp post's lantern rocks
       if (h.seats.tap(ray, ground)) return true;
       // SQ1: a tap on the fountain sits you on its rim (the side you tapped), a tap on a plaza bench on the bench (shared seat rule, guard).
       if (wish.tap(ray)) return true;
@@ -308,6 +316,7 @@ export function setupSquare3d(h: Square3dHooks) {
         else walkThen(gate, () => onCastleGate(me.pos) && gateStep());
         return true;
       }
+      if (secrets.tapGround(ground)) return true; // D25: a tap on a pigeon from a few steps tosses it a crumb
       walkThen(ground, null);
       return true;
     },
@@ -317,6 +326,8 @@ export function setupSquare3d(h: Square3dHooks) {
       life?.update(dt, t);
       wish.update(dt);
       clock.update();
+      snowPlay.update(dt);
+      secrets.update(dt, Date.now());
       snow?.update(dt, t, { x: me.pos.x / U, y: 0, z: me.pos.y / U });
       h.sunFollow?.({ x: me.pos.x / U, z: me.pos.y / U });
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
@@ -349,6 +360,8 @@ export function setupSquare3d(h: Square3dHooks) {
       doorWatch.reset();
       wish.stop();
       clock.reset();
+      snowPlay.leave();
+      secrets.leave();
       stalls?.dispose();
       stalls = null;
       life?.dispose();
@@ -448,8 +461,12 @@ export function setupSquare3d(h: Square3dHooks) {
       toast(v.festival.line);
     }
     life = buildSquareLife(parent, next, squareDayOf(Date.now()), await errandSeed(), townHooks);
+    secrets.enter(next, Date.now());
     todayHit?.dispose();
     todayHit = todayBoardHit(parent);
+    void api.getSeason().then((season) => {
+      if (scene === next) void snowPlay.enter(next, season !== null);
+    }); // D20: only in the Midwinter season
     me.c.face(from === 'hotel' || from === 'tavern' || from === 'castle' ? YAW.down : from === 'carnival' ? YAW.left : from === 'park' ? YAW.right : YAW.up);
     h.hudForSquare(true);
   }

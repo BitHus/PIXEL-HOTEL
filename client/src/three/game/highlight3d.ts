@@ -4,7 +4,7 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, getFurnitureType, isCellFree, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, getFurnitureType, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
@@ -22,6 +22,8 @@ export interface HighlightCtx {
   /** The cell the player punched last (the 'punched_cell' target). */
   lastPunched: { c: number; r: number } | null;
   itemTop(uid: number): THREE.Vector3 | null;
+  /** FH-B: the garden door's spot (room px) in the room on screen, null / absent = no land door here (the 'land_door' target). */
+  landDoor?: { x: number; y: number } | null;
 }
 
 /** furniture `object` of a building target -> the placed piece's type id. */
@@ -37,6 +39,7 @@ export function hudButtonEl(button: string): HTMLElement | null {
 }
 
 const SQUARE_TAVERN_DOOR_WHERE = SQUARE_TAVERN_DOOR_TARGET.kind === 'cell' ? SQUARE_TAVERN_DOOR_TARGET.where : '';
+const LAND_DOOR_WHERE = LAND_DOOR_TARGET.kind === 'cell' ? LAND_DOOR_TARGET.where : '';
 
 const dist2 =(c: number, r: number, a: { x: number; z: number }): number => (c + 0.5 - a.x) ** 2 + (r + 0.5 - a.z) ** 2;
 
@@ -111,6 +114,14 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         // F7: on the castle square, your tavern's door (shared squareStart.ts): a ring + arrow on the doorstep; a tap on the door or the door button there enters (DOOR INTENT).
         const d = squareTavernDoorSpot();
         return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
+      }
+      if (t.where === LAND_DOOR_WHERE) {
+        // FH-B LAND CHAPTER: the tavern's garden door (the way to your land): a ring on its doorstep, none in a room without it.
+        const d = ctx.landDoor;
+        if (!d) return null;
+        const x = d.x / BUILD_CELL;
+        const z = d.y / BUILD_CELL;
+        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
       }
       return null;
     }

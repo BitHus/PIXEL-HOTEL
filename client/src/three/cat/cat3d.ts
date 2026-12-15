@@ -12,13 +12,14 @@ import {
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Sfx3d } from '../audio/audioMap3d.ts';
-import { U } from '../kit.ts';
+import { reducedMotion, U } from '../kit.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { seatHeight } from '../tavern/guestPose.ts';
 import { fadeStep } from '../game/usableFx.ts';
 import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
 import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
+import { huntPose, huntToys, spawnHunt, stepHunt, type CatHunt, type HuntStep } from './catHunt.ts';
 
 /** Cap on one brain step so a stalled frame never teleports the cat (as in 2D). */
 const MAX_DT_MS = 100;
@@ -59,10 +60,12 @@ export function setupCat3d(h: Cat3dHooks) {
   let lastPoll = -Infinity;
   let polling = false;
   let roomId = -1;
-  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch } | null = null;
+  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch; hunt: CatHunt } | null = null;
   /** Your tavern's room id (she walks there too). */
   let tavernId: number | null = null;
   let stools: CatStool[] = [];
+  /** D25 LITTLE SECRETS: the mouse plushes on this room's floor (catHunt.ts). */
+  let toys: ReturnType<typeof huntToys> = [];
   let grid: ReturnType<typeof buildNavGrid> | null = null;
   let gridItems: unknown = null;
   let gridRoom: unknown = null;
@@ -126,6 +129,7 @@ export function setupCat3d(h: Cat3dHooks) {
     if (view.items !== gridItems || view.room !== gridRoom || !grid) {
       grid = buildNavGrid(view.room, roomBlockers(view.room, view.items));
       stools = catStools(view.items, view.room.id);
+      toys = huntToys(view.items, view.room.id);
       gridItems = view.items;
       gridRoom = view.room;
     }
@@ -134,7 +138,7 @@ export function setupCat3d(h: Cat3dHooks) {
       const parts = buildCat();
       // In the tavern without a basket she comes in beside you.
       const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
-      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random) };
+      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random) };
       h.scene.add(parts.root);
     }
     const before = { x: cat.brain.x, y: cat.brain.y };
@@ -160,12 +164,25 @@ export function setupCat3d(h: Cat3dHooks) {
         if (step.perch.phase !== 'floor') lift = step.lift * (seatHeight(step.perch.stool.typeId) ?? STOOL_SEAT_Y) + step.arc * HOP_ARC;
       }
     }
-    if (!onPerch) cat.brain = stepPet(cat.brain, dtMs, nowMs, Math.random, w);
+    // D25 LITTLE SECRETS: a mouse plush on the floor near her = now and then a stalk, a wiggle, a pounce and a few swats (catHunt.ts).
+    let hunting: HuntStep | null = null;
+    if (!onPerch) {
+      const free = cat.inBasket < 0.05 && cat.brain.mode !== 'sleep' && nowMs >= cat.brain.purrUntilMs;
+      const hs = stepHunt(cat.hunt, { nowMs, dtMs, rng: Math.random, cat: { x: cat.brain.x, y: cat.brain.y }, free, toys, approach: (a, b) => findPath(grid!, a, b), reduced: reducedMotion() });
+      cat.hunt = hs.hunt;
+      if (hs.active) {
+        hunting = hs;
+        cat.brain = { ...cat.brain, x: hs.x, y: hs.y, tx: hs.x, ty: hs.y, mode: hs.moving ? 'walk' : 'sit', untilMs: nowMs + 2000 };
+      }
+    }
+    if (!onPerch && !hunting) cat.brain = stepPet(cat.brain, dtMs, nowMs, Math.random, w);
     const dx = cat.brain.x - before.x;
     const dy = cat.brain.y - before.y;
     const moving = Math.hypot(dx, dy) > 0.01;
     if (moving) cat.yaw = turnToward(cat.yaw, Math.atan2(dx, dy), TURN_RATE * dt);
-    const target = blendTarget(cat.brain.mode, moving);
+    else if (hunting?.look) cat.yaw = turnToward(cat.yaw, Math.atan2(hunting.look.x - cat.brain.x, hunting.look.y - cat.brain.y), TURN_RATE * dt);
+    // A hunt stands low (no sit), a stalk walks slow.
+    const target = hunting ? { walk: moving ? 0.6 : 0, sit: 0, sleep: 0 } : blendTarget(cat.brain.mode, moving);
     cat.blend = {
       walk: fadeStep(cat.blend.walk, target.walk, dt, CAT_BLEND_S * 0.5),
       sit: fadeStep(cat.blend.sit, target.sit, dt, CAT_BLEND_S),
@@ -187,6 +204,12 @@ export function setupCat3d(h: Cat3dHooks) {
       }
     } else cat.heartT = 0;
     applyCatPose(cat.parts, cat.blend, t, purring);
+    const hp = huntPose(hunting ?? { crouch: 0, wiggle: 0, leap: 0, bat: 0 }, t);
+    cat.parts.torso.position.y -= hp.drop;
+    cat.parts.torso.rotation.z = hp.roll;
+    cat.parts.frontR.rotation.x += hp.paw;
+    cat.parts.tail.rotation.y += hp.tail;
+    lift += hp.lift;
     cat.parts.root.position.set(px / U, BASKET_LIFT * cat.inBasket + lift, py / U);
     cat.parts.root.rotation.y = cat.yaw;
   }
