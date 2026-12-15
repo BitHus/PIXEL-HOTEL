@@ -36,6 +36,16 @@ describe('itemLinks', () => {
       expect(new Set(keys).size).toBe(keys.length);
     }
   });
+  it('shows the note on flotsam exactly as written, with a fallback for ordinary finds', () => {
+    expect(itemFacts('message_bottle').line).toBe("A note in faded ink: 'Meet me by the fountain when the lanterns are lit.'");
+    expect(itemFacts('rusty_key').line).toBe('It opens nothing you know of. Yet.');
+    expect(itemFacts('cork_float').line).toBe('Something fished up.');
+  });
+  it('describes land-only fish without sending players to the lake', () => {
+    expect(itemFacts('stormwhisker').line).toBe('Rain: a big whiskered shadow stirs.');
+    expect(itemLinks('stormwhisker').foundIn[0]?.text).toBe('Fishing in the land water');
+    expect(itemFacts('mudfin').line).toBe('A fish from the lake.');
+  });
   it('names and facts of materials, and unknown ids', () => {
     expect(itemName('wood')).toBe('Wood');
     expect(itemFacts('wood').rank).toBe('common');

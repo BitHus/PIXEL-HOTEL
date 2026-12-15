@@ -190,6 +190,16 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   };
 
   const tabButtons = new Map<InvTab, { b: HTMLButtonElement; n: HTMLElement }>();
+  // The selected label expands after draw(). Keep it clear of the right fade without scrolling the page.
+  function revealTab(): void {
+    const button = tabButtons.get(tab)?.b;
+    if (!button) return;
+    const strip = tabsRow.getBoundingClientRect();
+    const chip = button.getBoundingClientRect();
+    const right = strip.right - parseFloat(getComputedStyle(tabsRow).paddingRight);
+    if (chip.left < strip.left) tabsRow.scrollLeft -= Math.ceil(strip.left - chip.left);
+    else if (chip.right > right) tabsRow.scrollLeft += Math.ceil(chip.right - right);
+  }
   for (const t of INV_TABS) {
     const b = el('button', 'btn inv3d-tab');
     b.type = 'button';
@@ -207,6 +217,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         /* not remembered */
       }
       draw();
+      revealTab();
     });
     tabButtons.set(t, { b, n });
     tabsRow.append(b);
@@ -463,6 +474,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).
         if (tab !== 'all' && tabCounts(entries)[tab] === 0) tab = 'all';
         draw();
+        revealTab();
       }
       h.changed(open);
     },
@@ -474,7 +486,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     e.preventDefault();
     d.close();
   });
-  window.addEventListener('resize', () => d.relayout());
+  window.addEventListener('resize', () => {
+    d.relayout();
+    if (d.isOpen) revealTab();
+  });
   window.addEventListener(
     'keydown',
     (e) => {

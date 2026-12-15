@@ -125,12 +125,17 @@ export function itemLinks(id: string): ItemLinks {
   return { madeFrom: cache.madeFrom.get(id) ?? [], usedIn: cache.usedIn.get(id) ?? [], foundIn: cache.foundIn.get(id) ?? [] };
 }
 
-/** The base facts of a card: name, rank and a one-line description built from the data (the data has no prose). */
+/** The base facts of a card: name, rank and a one-line description with catch notes and hints from fish.json. */
 export function itemFacts(id: string): { name: string; rank: Rank; line: string; value: number | null } {
   const name = itemName(id);
   const rank = rankOf(id);
   if (isMaterialId(id)) {
     const m = getMaterialType(id);
+    if (m.group === 'thing' || m.group === 'fish') {
+      const row = CATCH_TYPES.find((c) => c.id === id);
+      const line = row?.line ?? (row?.only ? row.hint ?? 'A fish from your land.' : undefined);
+      if (line) return { name, rank, line, value: m.baseValue };
+    }
     const kind: Record<string, string> = {
       material: 'A material', block: 'A block you can place and punch out again', seed: 'A seed you plant', crop: 'A crop from the farm',
       food: 'A dish cooked at the stove', drink: 'A drink for the taps', fish: 'A fish from the lake', thing: 'Something fished up',
