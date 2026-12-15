@@ -17,7 +17,7 @@ import { guideEvent } from '../game/guideEvents3d.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { showVarietyLine } from './varietyLine3d.ts';
-import { dishCollectedText } from './kitchenText.ts';
+import { dishCollectedText, ingredientHint } from './kitchenText.ts';
 
 export interface TavernPanels {
   panels: Panels;
@@ -60,6 +60,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
   let eventDrinks = false;
   const brewing = createBrewingPanel(ui, {
+    ingredientHint,
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
@@ -77,6 +78,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   panels.add('brewing', brewing.el);
 
   const cooking = createCookingPanel(ui, {
+    ingredientHint,
     start: (stoveUid, food, qty) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
         toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food))}.` : 'You need more crops.');

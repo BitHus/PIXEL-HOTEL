@@ -1,5 +1,7 @@
 # PLAN: ONE BUILD ORDER (lead planner, 1 Dec 2026)
 
+**15 Dec update.** Start with [team priorities](ROADMAP.md#team-priorities-for-15-dec). For each task, use the matching [play check](COMBO-COVERAGE.md). The wave numbers below are the original planning references. New work starts with T14-2 and FH-B verification, then KITCHEN readiness and D15 at one table. Defer online work until its named gates pass.
+
 Owner (1 Dec): "check with a team how you can put this in the roadmap", "make sure it is actually implemented, so it is not all for nothing".
 Sources: RESEARCH-DEPTH (DP), -ART-UNIFORM (AU), -CODE-PERF (CP), -FIVE-GAPS-A (FA = its idea table, section 4), -FIVE-GAPS-B (FB = its idea table, section 4), plus the open items of ROADMAP.md (K0-K5, EVENTS) and OWNER-DECISIONS 1-36.
 This file is the ORDER. ROADMAP.md stays the list of record: each item here names its roadmap line. When an item is done, tick it in ROADMAP and here.

@@ -9,10 +9,11 @@ import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
-import { cookTimeText, needChip, shortText, vesselBar } from './cookingPanel.ts';
+import { cookTimeText, needChip, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 
 export interface BrewingHooks {
+  ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a brew of `drink` in the open barrel. */
   start(barrelUid: number, drink: BrewCard['id']): void;
   /** Collect the finished brew of the open barrel. */
@@ -57,6 +58,8 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       el('div', 'catalog-sub', `${c.mugs} mugs, ${cookTimeText(brewMs(c.id))}. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
       needs,
     );
+    const hint = !c.can && hooks.ingredientHint?.(c.inputs);
+    if (hint) info.append(el('div', 'catalog-sub', hint));
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
     row.append(iconBox(materialIconUrl(c.id)), info, b);

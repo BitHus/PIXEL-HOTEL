@@ -1,5 +1,7 @@
 # NOTES
 
+15 Dec T14-2. The 3D tavern passes kitchenText.ingredientHint into cookingPanel and brewingPanel. Counts and availability stay unchanged. Checked 34 stove and 15 barrel hints in isolated Chromium panels at 360, 412 and 1200 px including empty stock, Max and restocking turnips. No physical phone or full in-game walk. ROADMAP-ARCHIVE.md preserves the original task lines. COMBO-COVERAGE.md maps 25 play checks to active tasks across all five studies. PLAN-BUILD-ORDER.md points to the current sequence.
+
 15 Dec MI-12 + MW13-4. ui/itemLinks.ts reads fish.json line and land-only hints. inventoryDrawer3d.ts scrolls only the category row, using its right padding for the fade. Isolated Chromium drawer at 360/412/1000 px, all tabs both ways and reopened Other with a count. No real device check.
 
 15 Dec BEACH (design only, docs/PLAN-BEACH.md). Reuse CS-1 and MI-12 flotsam. Keep south-arch Travel. Persistent claims and GameAPI additions await owner approval.

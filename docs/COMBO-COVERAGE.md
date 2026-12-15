@@ -1,4 +1,82 @@
-# COMBO COVERAGE: what we took from the five games, and what is still missing (combo planner, 1 Dec 2026)
+# PocketBarrel · Five games, 25 play checks
+
+## Working map · 15 Dec 2026
+
+Use the task IDs in [ROADMAP.md](ROADMAP.md) for scheduling. These are design options and acceptance checks within existing tasks. Only the recipe clue was implemented in this pass. The December 1 inventory below is historical.
+
+Start with one evening in the tavern. A player runs out of turnips, finds the seed stall, comes back to a ready barrel and serves two friends. Watch where they hesitate. Fix a missed cue before adding another activity.
+
+- **Now** means the team can check this in the current client or prototype it with existing data.
+- **Next** means try it inside the named task when that task comes up.
+- **Later** means a dependency or owner decision comes first. No additional reward, monetary change or public data is implied.
+
+### Travellers Rest · Make service easy to read
+
+[Service study](RESEARCH-DEEP-TRAVELLERS-REST.md) · [Visual study](RESEARCH-MEDIA-TRAVELLERS-REST.md) · [Kitchen pass](RESEARCH-KITCHEN-POLISH-15DEC.md) · [First-session observations](RESEARCH-FIVE-GAPS-B.md)
+
+| Stage and task | PocketBarrel detail | Test in play |
+| --- | --- | --- |
+| Now · T14-2 | Keep the dry-bar prompt. The selected recipe now points to one missing ingredient without adding another button. | Start empty, follow the seed hint, harvest, return. The hint clears and the action works. |
+| Now · KITCHEN | Check the existing ready cue in silence. If brewing and ready barrels look alike, let a thin foam rim settle on the ready one. | Place two together. Identify the ready barrel with sound off and confirm collection clears the rim. |
+| Next · D15 | Two friends trace a route on a folded map. Stop their gesture when either places an order. | Trigger an order halfway through. At 360 px the chip and table must remain tappable. |
+| Next · F-TR5 | A guest slides the vase to the free edge as a plate arrives. Reuse the tabletop placement and comfort limits. | Serve both sides during Midwinter. No plate clips a candle, no extra appeal appears. |
+| Next · TW-NPC | A passer-by reads the closed sign. When open, sync one existing arrival with the walk from the square. | Toggle the door during approach. The doorway stays clear and the guest count does not increase twice. |
+
+### Growtopia · Give discoveries a purpose
+
+[Seed and social study](RESEARCH-DEEP-GROWTOPIA.md) · [Visual study](RESEARCH-MEDIA-GROWTOPIA.md) · [Five-game gaps](RESEARCH-FIVE-9DEC.md)
+
+| Stage and task | PocketBarrel detail | Test in play |
+| --- | --- | --- |
+| Now · D21 | Choose a known tavern furnishing and compare its discovered splice pair with the current bag. Show the missing seed by name above the existing seed filter. | Try zero, one and two owned parents. An unknown pair must reveal neither name. Clear the selection without changing the hotbar. |
+| Next · RL1 | On a rare piece's existing lineage view, draw attention to the oldest link the keeper has actually discovered. | Inspect before and after finding a parent. Keep later discoveries hidden and the item value unchanged. |
+| Next · D15 | As an alternative to the map, a garden regular draws two familiar crops on a napkin. Use a flower when no known pair fits. | Test a fresh save and an experienced one. Never teach a hidden splice through the drawing. |
+| Later · 5.7 | Alongside staff picks, try a quiet public room with an interesting use of tavern furniture. Rotate by exposure rather than spending. | Close the door between selection and travel. Remove the card and refuse entry. |
+| Later · EC7 | Trade rules already clear both acceptances when an offer changes. Highlight just the changed count in the confirmation view. | Change one stack after agreement. Both players see the same delta and both must accept again. Keep behind EC1 and EC2. |
+
+### Pixel Worlds · Connect a catch to a return visit
+
+[Fishing and exploration](RESEARCH-DEEP-PIXEL-WORLDS.md) · [Visual study](RESEARCH-MEDIA-PIXEL-WORLDS.md) · [Activity depth](RESEARCH-DEPTH.md)
+
+| Stage and task | PocketBarrel detail | Test in play |
+| --- | --- | --- |
+| Now · MI-12 | Use the same item text when inspecting a catch and opening it from the bag. Preserve the existing D14 record moment. | Compare the bottle, the key and an ordinary cork. Closing an inspection must never cast the rod. |
+| Next · GA6 | On the existing catch card, feature one fish this week and compare with the player's all-time best. Show its aquarium use once owned. | Try a first catch, shorter repeat and new record. The weekly rotation cannot erase records or pay a prize. |
+| Next · BEACH | During quiet water, keep the next wash time and show one available barter at the south arch. Nella has a reason to be there between tides. | Enter during the quiet half of the cycle. Trade a fished item and verify Travel did not generate loot. |
+| Later · D25 | After BEACH exists, try a few damp cat prints leading to the tavern rug. Keep this local to the current visit. | Leave mid-trail. On return there are no old prints, timers or extra drops. |
+| Later · FPW5 | Before sending a problem report, preview the room shot with chat and names hidden. | Open chat, preview and cancel. Check that the preview hides both and no report leaves the device. |
+
+### Cubic Castles · Make builds readable and playable
+
+[Realm study](RESEARCH-DEEP-CUBIC-CASTLES.md) · [Visual study](RESEARCH-MEDIA-CUBIC-CASTLES.md) · [Course ideas](RESEARCH-FIVE-9DEC.md)
+
+| Stage and task | PocketBarrel detail | Test in play |
+| --- | --- | --- |
+| Now · D16 / W-B4 | Walk behind a stack. If the builder disappears, soften only the obstructing section in the camera view. | Walk behind three blocks and rotate. Restore the original material when clear. The selected build cell stays exact. |
+| Next · BV1 | Preview three adjoining roof tiles at the stall so a builder can see the seams before buying a tavern roof. | Rotate clay, slate and thatch. Exiting preview leaves the wallet and inventory untouched. |
+| Next · PK1 | Carry a pretend tavern order over the existing course pattern from flag through checkpoints to the service bell. | Miss a jump and resume at the last checkpoint. No real dish is consumed or lost. Try solo before visitor races. |
+| Next · D28 | Echo a three-lantern sequence from the bell tower in the square. Use position as well as colour. | Play with sound muted and join midway. The active lanterns show the current step. NPCs never count as real visitors. |
+| Later · BW1 | Give each contest entrant the same framed view of their build. Hide totals until voting ends. | Compare two very different builds at the same zoom. Verify the frame and absence of popularity cues on both. |
+
+### Habbo · Let rooms tell visitors something
+
+[Room and social study](RESEARCH-DEEP-HABBO.md) · [Visual study](RESEARCH-MEDIA-HABBO.md) · [Visit checks](RESEARCH-FIVE-GAPS-A.md)
+
+| Stage and task | PocketBarrel detail | Test in play |
+| --- | --- | --- |
+| Now · D15 | A seated guest sketches a nearby piece of decor. Try this instead of the map where a guest sits alone. | Remove the piece while the guest draws. The sketch ends cleanly and ordering still works. |
+| Next · SQ13 | Let one visible music note answer nearby bandstand emotes. Match the visual language of the tavern stage. | Test muted and walk out of range. Several simultaneous emotes should never flood the screen. |
+| Later · O5 | Revisit a recent hotel room from reception using the planned visit log. Always recheck the door. | Close the room or block the visitor after the first visit. A stale entry never grants access. |
+| Later · F8 | Pin one earned badge with a preset caption explaining how the keeper earned it. | Try an unearned badge and a changed save. Hide invalid choices and allow no free text. |
+| Later · 5.8 | A host runs a picture quiz about tavern ingredients. Guests point at a picture to answer. | Join late, leave early and rejoin. No stakes, wallet movement or compulsory reward. Wait for 5.3. |
+
+### What to leave out
+
+The map, napkin and sketch are alternatives for the same D15 moment. Test the map first. Keep the existing water, lighting, rounded models and pixel icons. Skip paid boosts, duplicate fishing boards, daily penalties, public trade shortcuts and any feature that needs another permanent HUD control for a rare interaction.
+
+---
+
+## 1 Dec snapshot. COMBO COVERAGE: what we took from the five games, and what is still missing (combo planner, 1 Dec 2026)
 
 Owner (1 Dec): "I want a LOT from all those games in this game; do what is best for the whole game."
 Patterns only. Every name, art piece and number below is ORIGINAL; nothing is copied from any of the five games. No gambling, no streaks, no expiry, no paid chance (CLAUDE.md 13).

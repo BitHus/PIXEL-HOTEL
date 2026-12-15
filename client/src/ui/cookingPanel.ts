@@ -14,7 +14,10 @@ import { materialIconUrl } from './itemIcon.ts';
 import './recipeGrid.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
+export type RecipeInput = { id: MaterialId; have: number; need: number };
+
 export interface CookingHooks {
+  ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
   start(stoveUid: number, food: FoodType, qty: number): void;
   /** Collect the finished batch of the open stove. */
@@ -58,7 +61,7 @@ export function foodEffectText(e: FoodEffect): string {
 }
 
 /** "Need 2 more turnip, 1 more carrot": the first words under a greyed Cook or Brew button. */
-export function shortText(inputs: readonly { id: MaterialId; have: number; need: number }[]): string {
+export function shortText(inputs: readonly RecipeInput[]): string {
   const miss = inputs.filter((i) => i.have < i.need).map((i) => `${i.need - i.have} more ${getMaterialType(i.id).name.toLowerCase()}`);
   return miss.length ? `Need ${miss.join(', ')}` : '';
 }
@@ -104,7 +107,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const r = el('div', `catalog-row recipe-card${can0 ? ' ready' : ' cant'}`);
     const slot = iconBox(materialIconUrl(f.id));
     const needs = el('div', 'recipe-needs');
-    const inputs: { id: MaterialId; have: number; need: number }[] = [];
+    const inputs: RecipeInput[] = [];
     for (const [id, n] of Object.entries(f.inputs) as [MaterialId, number][]) {
       const have = p.materials[id] ?? 0;
       inputs.push({ id, have, need: n });
@@ -117,6 +120,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f))}.`),
       needs,
     );
+    const hint = !can0 && hooks.ingredientHint?.(inputs);
+    if (hint) info.append(el('div', 'catalog-sub', hint));
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(bonusesOf(p)));
     const n = Math.min(qty, can);
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => uid !== null && hooks.start(uid, f, n), can0 ? 'primary' : '');

@@ -1,3 +1,5 @@
+2026-12-15 [T14-2] Missing a crop or fish? Stove and barrel cards now give one clue under the ingredients. The clue clears when stocked. Roadmap refreshed with the next first-hour checks.
+
 2026-12-15 [MI-12 + MW13-4] Read the faded note in the message bottle and the clue on the rusty key. Land-only fish cards give fishing hints. The bag keeps the selected tab and count visible on narrow screens.
 
 2026-12-15 [design only] PLAN-BEACH.md proposes a walk south to the dock, personal tides and Nella's weekly swaps. Owner decisions pending. No gameplay changes.
