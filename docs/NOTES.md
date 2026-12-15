@@ -1,5 +1,7 @@
 # NOTES
 
+15 Dec BEACH (design only, docs/PLAN-BEACH.md). Reuse CS-1 and MI-12 flotsam. Keep south-arch Travel. Persistent claims and GameAPI additions await owner approval.
+
 
 Details of earlier steps, moved out of CLAUDE.md (roadmap item 1.0). Grouped per topic: read the
 part you need, not the whole file. The text is as it was written at the end of each step, so a
