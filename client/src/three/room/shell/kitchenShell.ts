@@ -95,6 +95,8 @@ export interface KitchenShellParts {
   stat: THREE.Group;
   /** Lit glass (the windows' material): embers and the oven mouth share it (no new draw call). */
   glass: THREE.Material;
+  /** KITCHEN APART (SAVE 56): the kitchen is a walled room behind the low wall row (apartShell.ts): no open mouth (posts, kerb). */
+  apart?: boolean;
 }
 
 export interface KitchenShell {
@@ -126,10 +128,13 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
     if (Math.max(sz.x, sz.y, sz.z) < 0.7) o.castShadow = false;
   });
   // The mouth: an oak post at each corner where the annex meets the tavern's back wall (no lintel: it would hide the staff, S4).
-  slab(p.west, 0.26, 2.3, 0.26, 'walnut', a.x0, 0, a.z1);
-  slab(p.east, 0.26, 2.3, 0.26, 'walnut', a.x1, 0, a.z1);
-  // The kerb: a flat stone strip in the floor along the annex mouth (a decal: walkable, takes no cell).
-  slab(p.stat, a.x1 - a.x0, 0.018, 0.16, 'tan', (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
+  // KITCHEN APART step 2: an apart kitchen has no open mouth: its front is the low wall row with the gate and the pass (apartShell.ts).
+  if (!p.apart) {
+    slab(p.west, 0.26, 2.3, 0.26, 'walnut', a.x0, 0, a.z1);
+    slab(p.east, 0.26, 2.3, 0.26, 'walnut', a.x1, 0, a.z1);
+    // The kerb: a flat stone strip in the floor along the annex mouth (a decal: walkable, takes no cell).
+    slab(p.stat, a.x1 - a.x0, 0.018, 0.16, 'tan', (a.x0 + a.x1) / 2, 0, a.z1).castShadow = false;
+  }
   // The fire's own warm light, low from the back wall (no shadow: a point shadow renders every caster six more times).
   const light = new THREE.PointLight(hex('orange'), cx === null ? 5 : 9, 6.5, 1.4);
   if (cx === null) light.position.set(a.x0 + 0.6, 0.7, oz);

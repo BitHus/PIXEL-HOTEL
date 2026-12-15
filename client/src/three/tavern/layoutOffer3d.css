@@ -1,0 +1,49 @@
+/* KITCHEN APART: the 'Your tavern grew rooms' card (layoutOffer3d.ts). Lantern Dark confirm panel, a little wider than a buy card;
+   the two choices read as two option rows (name + what happens), the recommended one warm; buttons full touch size, stacked on a
+   narrow phone; the game font everywhere; long text scrolls inside the panel on a small screen. */
+.confirm-panel.layout-offer {
+  width: min(400px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-family: var(--font);
+}
+.layout-offer .panel-title {
+  margin-right: 40px; /* clear of the close button */
+}
+.layout-offer .confirm-what {
+  align-items: stretch;
+}
+.layout-offer .confirm-info {
+  gap: 6px;
+  width: 100%;
+}
+.layout-offer .layout-offer-lead {
+  line-height: 1.35;
+}
+.layout-offer .layout-offer-opt {
+  padding: 4px 6px;
+  border-left: 3px solid #733e39;
+  background: rgba(24, 20, 37, 0.25);
+  line-height: 1.3;
+}
+.layout-offer .layout-offer-opt b {
+  display: block;
+  font-family: var(--font);
+  color: var(--butter, #f6c453);
+}
+.layout-offer .layout-offer-opt.recommended {
+  border-left-color: var(--candle, #feae34);
+}
+.layout-offer .confirm-buttons .btn {
+  min-height: 44px;
+  font-family: var(--font);
+}
+@media (max-width: 380px) {
+  .layout-offer .confirm-buttons {
+    flex-direction: column-reverse;
+  }
+  .layout-offer .confirm-buttons .btn {
+    width: 100%;
+  }
+}

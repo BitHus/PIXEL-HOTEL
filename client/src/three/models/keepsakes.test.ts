@@ -9,7 +9,7 @@ describe('RG2 keepsakes: each regular\'s keepsake has its own model', () => {
   const ids = Object.keys(KEEPSAKE_MODELS);
   it('every keepsake in the data has its own hand-made model (no tinted stand-in)', () => {
     const data = FURNITURE_TYPES.map((t) => t.id).filter((id) => id.startsWith('keepsake_')).sort();
-    expect(data.length).toBe(6);
+    expect(data.length).toBe(10); // 6 RG2 + 4 D10 (the places' regulars)
     expect([...ids].sort()).toEqual(data);
     for (const id of ids) expect(HAND_MADE[id], id).toBe(KEEPSAKE_MODELS[id]);
   });

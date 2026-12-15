@@ -186,6 +186,9 @@ export const FURNITURE_ICONS: readonly string[] = [
   'curio_shelf', 'best_catch_plaque',
   // RG2 regulars' keepsakes (models/keepsakes.ts; bake: --set=furniture --only=keepsake_)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
+  // D10 (models/keepsakes.ts has their models): add 'keepsake_canary_cage', 'keepsake_bottle_boat', 'keepsake_dice_cup',
+  // 'keepsake_boot_planter' here AND in core/familyIcons.ts in the SAME batch as the bake (--set=furniture --only=keepsake_):
+  // iconCharms3d.test.ts needs a shipped PNG for every listed id.
   // RF rare finds (models/rareFinds.ts; bake: --set=furniture --ids=<the 12>)
   'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts',
   'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak',

@@ -236,7 +236,8 @@ export class RoomView3d {
 
   private applyVisibility(): void {
     for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.sideShows[m.side]);
-    this.doors.visible = this.wallsShow;
+    // KITCHEN APART step 2: a door hides with its own wall (a west-wall door: userData.wallSide 'left', doors3d.ts), else with the back walls.
+    for (const d of this.doors.children) d.visible = d.userData.wallSide ? this.sideShows[d.userData.wallSide as WallSide] : this.wallsShow;
     for (const s of WALL_SIDES) this.batchWall[s].visible = this.sideShows[s];
   }
 
@@ -389,8 +390,9 @@ export class RoomView3d {
 
   /** The Inn door whose picture the ray hits, or null. */
   pickDoor(ray: THREE.Raycaster): string | null {
-    if (!this.doors.visible) return null;
-    let o: THREE.Object3D | null = ray.intersectObject(this.doors, true)[0]?.object ?? null;
+    const shown = this.doors.children.filter((d) => d.visible);
+    if (!this.doors.visible || !shown.length) return null;
+    let o: THREE.Object3D | null = ray.intersectObjects(shown, true)[0]?.object ?? null;
     while (o && o.userData.doorId === undefined) o = o.parent;
     return o ? (o.userData.doorId as string) : null;
   }

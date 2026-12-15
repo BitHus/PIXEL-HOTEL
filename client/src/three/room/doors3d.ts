@@ -21,6 +21,9 @@ export function buildDoors(room: Room): THREE.Group {
     if (d.side === 'west') {
       g.position.set(d.spot.x / U + WALL_FACE, 0, (d.spot.y + d.spot.h / 2) / U);
       g.rotation.y = Math.PI / 2;
+      // KITCHEN APART step 2: a side-wall door hides with ITS wall (roomView applyVisibility), not with the back walls.
+      g.userData.wallSide = 'left';
+      if (shellOn()) sideFrame(g, w, d.id.includes('cellar'));
     } else g.position.set((d.spot.x + d.spot.w / 2) / U, 0, d.spot.y / U + WALL_FACE);
     g.userData.doorId = d.id;
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
@@ -45,6 +48,24 @@ export function buildDoors(room: Room): THREE.Group {
     group.add(g);
   }
   return group;
+}
+
+/**
+ * KITCHEN APART step 2: a west-wall door is set INTO the side wall's timber frame: a walnut post on a stone plinth each side of the opening
+ * (the bar room's frame posts, plan A1) and, over a plank door, a head beam with two knee braces. The cellar's stone arch keeps its own top.
+ */
+function sideFrame(g: THREE.Group, w: number, cellar: boolean): void {
+  for (const s of [-1, 1]) {
+    box(g, 0.2, 2.3, 0.12, 'walnut', s * (w / 2 + 0.1), 0, 0.02, 0);
+    box(g, 0.3, 0.26, 0.17, cellar ? 'slate' : 'tan', s * (w / 2 + 0.1), 0, 0.03, 0);
+  }
+  if (cellar) return;
+  box(g, w + 0.44, 0.16, 0.13, 'walnut', 0, DOOR_H + 0.3, 0.03, 0);
+  for (const s of [-1, 1]) {
+    const brace = box(g, 0.42, 0.08, 0.06, 'walnut', 0, 0, 0.05, 0);
+    brace.position.set(s * (w / 2 - 0.02), DOOR_H + 0.22, 0.05);
+    brace.rotation.z = s * 0.7;
+  }
 }
 
 /** CELLAR 13 DEC: the cellar stair door: stone jambs and a round arch (tan voussoirs), planks under iron bands with studs, a ring pull,

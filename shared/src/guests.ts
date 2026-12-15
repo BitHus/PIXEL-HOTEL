@@ -113,7 +113,7 @@ import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, 
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
-import { meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
+import { friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle } from './riddle.ts';
@@ -613,6 +613,12 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           if (told) s = told.state;
           const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? requestLine('ask', getMaterialType(ask).name, visits) : regularLine(reg, 'arrive', visits);
           events.push({ t: 'say', guestId: c.id, text });
+          // D10 B4: a friend already inside answers (or they greet the friend); never on a story step.
+          if (!told) {
+            const fl = friendLine(reg.id, all.flatMap((o) => (o.regular && o.id !== c.id ? [o.regular] : [])), visits);
+            const by = fl ? all.find((o) => o.regular === fl.by) : undefined;
+            if (fl && by) events.push({ t: 'say', guestId: by.id, text: fl.text });
+          }
         } else if (special) events.push({ t: 'say', guestId: c.id, text: special });
         else if (!bar && c.groupId === c.id) sayOut(c, all.some((o) => o.groupId === c.id && o.id !== c.id) ? 'arrive_group' : 'arrive', 'arrive');
         if (bar) {

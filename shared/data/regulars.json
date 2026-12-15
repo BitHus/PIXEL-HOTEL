@@ -56,7 +56,7 @@
       ],
       "keepsake": "keepsake_washing_basket",
       "lines": {
-        "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done."],
+        "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done.", "Odo's cloak is in my tub again."],
         "fav": ["Roast turnip! You remembered.", "Warm and crisp. Just right."],
         "plain": ["Lovely. I'd still take a turnip.", "Not bad at all, dear."]
       }
@@ -81,7 +81,7 @@
       ],
       "keepsake": "keepsake_lucky_net",
       "lines": {
-        "arrive": ["Smell of the lake? Sorry. It sticks.", "Boats are tied. Belly's empty."],
+        "arrive": ["Smell of the lake? Sorry. It sticks.", "Boats are tied. Belly's empty.", "Nell beat me to the pier again."],
         "fav": ["Perch off the grill. Perfect.", "Tastes like the pier at dawn."],
         "plain": ["Fine. Any fish later?", "It floats my boat. Nearly."]
       }
@@ -131,7 +131,7 @@
       ],
       "keepsake": "keepsake_mine_lantern",
       "lines": {
-        "arrive": ["Forty years under. Now I sit.", "Mind the dust. It's mine."],
+        "arrive": ["Forty years under. Now I sit.", "Mind the dust. It's mine.", "Seen young Brannoc? He's my pupil."],
         "fav": ["Pumpkin stout. Dark as a seam.", "Now that's worth the climb up."],
         "plain": ["It'll do. Stout tomorrow, eh?", "Honest grub. No complaints."]
       }
@@ -156,10 +156,121 @@
       ],
       "keepsake": "keepsake_herb_posy",
       "lines": {
-        "arrive": ["Muddy boots, full basket. Hello!", "The hedges were kind today."],
+        "arrive": ["Muddy boots, full basket. Hello!", "The hedges were kind today.", "Fenna's roses are out. Go and see!"],
         "fav": ["Nettle wine! Green and bright.", "Exactly what the woods ordered."],
         "plain": ["Pleasant. Nettles next time?", "Nice. I'll bring you herbs."]
       }
+    },
+    {
+      "id": "brannoc_flint",
+      "name": "Brannoc Flint",
+      "role": "Seam cutter",
+      "place": "mine",
+      "favourite": "cap_skewers",
+      "tastes": ["barley_bitter", "ember_stout"],
+      "lookSeed": 4707,
+      "look": { "skin": "oak", "top": "vest", "shirt": "rust", "bottoms": "overalls", "legs": "walnut", "shoes": "outline", "hat": "miner_lamp_cap", "back": "ore_hod", "shoesStyle": "leather_boots" },
+      "seats": ["minecart_bench", "hearth_stool", "bar_stool"],
+      "seatName": "the minecart bench",
+      "asks": ["barley_bitter", "hearty_hotpot", "root_ale"],
+      "story": [
+        "I cut stone in the mine. Old Gorran showed me how.",
+        "Deep in the mine the walls change. Pink, then white, then black.",
+        "Down past depth four I found a cracked wall. Something glittered.",
+        "It was a little vault! I ate my lunch in there, proud as a king.",
+        "Go and look deep in the mine. Keep my canary cage. She sings for luck."
+      ],
+      "keepsake": "keepsake_canary_cage",
+      "lines": {
+        "arrive": ["Stone dust and a big grin. Hello!", "Gorran beat me up the ladder again."],
+        "fav": ["Cap skewers! Proper mine food.", "Hot and salty. Like a good seam."],
+        "plain": ["Grand. Skewers next time?", "Fills the hole. Thank you."]
+      }
+    },
+    {
+      "id": "nell_brackwater",
+      "name": "Nell Brackwater",
+      "role": "Fisherwoman",
+      "place": "lake",
+      "favourite": "smoked_dace",
+      "tastes": ["minnow_skewers", "catfish_chowder"],
+      "lookSeed": 4808,
+      "look": { "skin": "sand", "top": "long_sleeve", "shirt": "crimson", "bottoms": "breeches", "legs": "pine", "shoes": "ink", "outer": "long_scarf", "hand": "landing_net", "back": "fish_basket", "shoesStyle": "rope_sandals" },
+      "seats": ["rope_stool", "driftwood_bench", "bench"],
+      "seatName": "a rope stool",
+      "asks": ["minnow_skewers", "carrot_cider", "grilled_perch"],
+      "story": [
+        "I fish the lake by the park. I talk to the fish. They never answer.",
+        "There's a big old pike near the pier. I call him Captain.",
+        "Captain took my best float. Snap! Gone, just like that.",
+        "Tam rowed me out at dawn. Captain was sunbathing. Cheeky thing.",
+        "Fish the park lake when the water is still. Keep my bottle boat."
+      ],
+      "keepsake": "keepsake_bottle_boat",
+      "lines": {
+        "arrive": ["Wet boots, good catch. Evening!", "Tam says hello. He's tying up."],
+        "fav": ["Smoked dace! Like home.", "The lake on a plate. Lovely."],
+        "plain": ["Fine, ta. Any fish today?", "Nice. Not fishy enough, mind."]
+      }
+    },
+    {
+      "id": "odo_lantry",
+      "name": "Odo Lantry",
+      "role": "Crypt keeper",
+      "place": "crypt",
+      "favourite": "glowcap_tonic",
+      "tastes": ["glowcap_broth", "moonmilk_porter"],
+      "lookSeed": 4909,
+      "look": { "skin": "skin", "top": "doublet", "shirt": "slate", "bottoms": "trousers", "legs": "night", "shoes": "dusk", "hat": "skull_cap", "outer": "cloak", "hand": "hand_lantern" },
+      "seats": ["bone_chair", "plank_stool", "chair"],
+      "seatName": "the bone chair",
+      "asks": ["glowcap_broth", "potato_stew", "sweetmead"],
+      "story": [
+        "I keep the candles lit in the old crypt. Somebody has to.",
+        "The bones down in the crypt aren't bad. Just bored, mostly.",
+        "Glowcaps grow in the crypt gardens. They light my way home.",
+        "I play dice with an old skeleton. He cheats. I let him.",
+        "Bring a torch and peek into the crypt. Here, my dice cup. Go on."
+      ],
+      "keepsake": "keepsake_dice_cup",
+      "lines": {
+        "arrive": ["Candles are lit. I can rest.", "Maudie washed my cloak. It's pink now."],
+        "fav": ["Glowcap tonic. I glow inside.", "Bright as a crypt candle. Thanks."],
+        "plain": ["Kind of you. Glowcap next time?", "Warm. The crypt is so cold."]
+      }
+    },
+    {
+      "id": "fenna_dibble",
+      "name": "Fenna Dibble",
+      "role": "Gardener",
+      "place": "garden",
+      "favourite": "honeyed_roots",
+      "tastes": ["berry_pudding", "plum_wine"],
+      "lookSeed": 5010,
+      "look": { "skin": "walnut", "top": "smock", "shirt": "forest", "bottoms": "skirt", "legs": "crimson", "shoes": "oak", "hat": "straw_hat", "back": "seed_basket", "shoesStyle": "clogs" },
+      "seats": ["vine_bench", "rocking_chair", "bench"],
+      "seatName": "the vine bench",
+      "asks": ["carrot_soup", "sweetmead", "pumpkin_pie"],
+      "story": [
+        "I grow things in my garden. Turnips, roses, trouble. Mostly turnips.",
+        "Linnet brings me wild seeds. I plant them and see what comes.",
+        "Two seeds on one plant made a flower nobody had ever seen.",
+        "I named it after my gran. It only opens when it rains.",
+        "Plant two seeds in your garden and splice them. Keep my boot planter."
+      ],
+      "keepsake": "keepsake_boot_planter",
+      "lines": {
+        "arrive": ["Soil under my nails. Happy!", "Linnet sends her love. And seeds."],
+        "fav": ["Honeyed roots! Sweet as summer.", "Grown well, cooked well. Bless."],
+        "plain": ["Good. Roots next time?", "Tasty. I'd plant that."]
+      }
     }
+  ],
+  "_friends": "D10 / IDEAS B4: regulars who know each other. When both are in the tavern one may say a shared line (regulars.ts friendLine; by = who says it).",
+  "friends": [
+    { "a": "old_gorran", "b": "brannoc_flint", "lines": [{ "by": "old_gorran", "text": "The lad cuts straighter than I did." }, { "by": "brannoc_flint", "text": "He still checks my boots for me." }] },
+    { "a": "tam_rook", "b": "nell_brackwater", "lines": [{ "by": "nell_brackwater", "text": "Tam rows now. He only shakes a bit." }, { "by": "tam_rook", "text": "Nell knows every fish by name." }] },
+    { "a": "linnet_ash", "b": "fenna_dibble", "lines": [{ "by": "linnet_ash", "text": "Did the rain flower open yet?" }, { "by": "fenna_dibble", "text": "Only when it rains, love. Patience." }] },
+    { "a": "maudie_fenn", "b": "odo_lantry", "lines": [{ "by": "maudie_fenn", "text": "Odo, your cloak is still pink." }, { "by": "odo_lantry", "text": "I like it pink. Don't tell anyone." }] }
   ]
 }

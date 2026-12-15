@@ -96,7 +96,7 @@ Order for the real build (each its own batch, server first where a SAVE bump is 
 1. Shape: roomShapes.json gets the brewhouse nook and the kitchen room (levels 2, 3 grow the hall and the kitchen); the kitchen
    zone rule (section 5, kitchenZone) becomes 'kitchen room + brewhouse + staff strip'. SAVE 56 moves only the SHAPE, then a
    card 'Rearrange for me / Keep mine' (PLAN-DEPTH-14DEC); no item moves without the player's yes.
-2. Looks 1-4, 8, 10 above as real art (floor textures, vat, pass, rail + gate), inside the triangle budget.
+2. Looks 1-4, 8, 10 above as real art (floor textures, vat, pass, rail + gate), inside the triangle budget. BUILT 15 Dec (room/shell/apartShell.ts; NOTES KITCHEN APART step 2).
 3. Guide (guideV2.json: brew, collect, load, cook steps), first view, staged discovery and the e2e first-hour walk updated in
    the same batch as 1 (CLAUDE.md TUTORIAL rule).
 4. Notes 5, 6, 7, 9.

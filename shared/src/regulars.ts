@@ -1,6 +1,8 @@
 // G4 REGULARS (+RG-1, GT-1 tastes; docs/ROADMAP.md NEXT 10 item 3, RESEARCH-GAP-TR-CUBIC-HABBO.md G4). Pure: time is passed in, no rng here.
 //
-// Six named locals (shared/data/regulars.json: name, role, a favourite drink or dish, a few tastes = menu families they also like, a look seed and
+// D10 (15 Dec): four more (a seam cutter, a fisherwoman, a crypt keeper, a gardener) whose `place` and story send you to the mine, the lake,
+// the crypt and the garden; their favourites need that place's produce. REGULAR_FRIENDS = who knows whom (B4), friendLine = a shared line.
+// Named locals (shared/data/regulars.json: name, role, a favourite drink or dish, a few tastes = menu families they also like, a look seed and
 // their own lines). A guest who comes in ALONE is a regular when |guest id| is a multiple of REGULAR_EVERY and a regular's favourite or taste
 // is on the menu now and that regular is not in already (pickRegular: deterministic, so the guests' rng stays as it was). The regular orders their
 // favourite first, else one of their tastes (wishOffers, the normal price rule), else like anyone. Their little extra goes through the HOUSE BONUS
@@ -37,9 +39,45 @@ export interface Regular {
   asks?: string[];
   story?: string[];
   keepsake?: string;
+  /** D10 (IDEAS B1): the place their story sends you to (mine, lake, crypt or garden). Only the D10 regulars have one. */
+  place?: RegularPlace;
+}
+
+/** D10: the places a regular's story can point to. */
+export const REGULAR_PLACES = ['mine', 'lake', 'crypt', 'garden'] as const;
+export type RegularPlace = (typeof REGULAR_PLACES)[number];
+
+/** D10 / IDEAS B4: two regulars who know each other and a few shared lines (`by` = who says it). */
+export interface RegularFriends {
+  a: string;
+  b: string;
+  lines: { by: string; text: string }[];
 }
 
 export const REGULARS: readonly Regular[] = (data as { regulars: Regular[] }).regulars;
+export const REGULAR_FRIENDS: readonly RegularFriends[] = (data as unknown as { friends: RegularFriends[] }).friends;
+
+/** The regulars whose story sends you to this place. */
+export function regularsOfPlace(place: RegularPlace): Regular[] {
+  return REGULARS.filter((r) => r.place === place);
+}
+
+/** The regulars this one knows (B4 pairs), by id. */
+export function friendsOf(id: string): string[] {
+  return REGULAR_FRIENDS.flatMap((f) => (f.a === id ? [f.b] : f.b === id ? [f.a] : []));
+}
+
+/**
+ * B4: a shared line when `id` (a regular who just came in or sat down) finds a friend inside (`present` = regular ids in the tavern now).
+ * Deterministic: `n` (e.g. the visit count) picks the friend and the line, so the same visit says the same. Null = no friend inside.
+ */
+export function friendLine(id: string, present: readonly string[], n: number): { by: string; text: string } | null {
+  const pairs = REGULAR_FRIENDS.filter((f) => (f.a === id && present.includes(f.b)) || (f.b === id && present.includes(f.a)));
+  if (pairs.length === 0) return null;
+  const k = Math.abs(Math.floor(n));
+  const pair = pairs[k % pairs.length]!;
+  return pair.lines[k % pair.lines.length] ?? null;
+}
 
 export type RegularWish = 'fav' | 'taste';
 

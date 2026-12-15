@@ -311,6 +311,144 @@ function herbPosy(g: THREE.Group): void {
   keepHeart(g, 0.11, 0.86, z + 0.09, 0.05);
 }
 
+// ---- D10 (artist 15 Dec): the four keepsakes of the regulars met in the places (mine, park lake, crypt, garden). Small surface
+// decor, each with the same keepsake heart. ----
+
+// ---- BRANNOC'S CANARY CAGE: a domed brass cage on a walnut foot, the canary on her oak perch, a glittering cyan chip from the
+// little vault he found set in the foot, a hanging ring on top and the keepsake heart tied to the bars. ----
+function canaryKeepCage(g: THREE.Group): void {
+  cy(g, 0.25, 0.28, 0.08, 'walnut', 0, 0, 0, 12);
+  cy(g, 0.24, 0.24, 0.03, brass(), 0, 0.08, 0, 12);
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    rod(g, [Math.cos(a) * 0.21, 0.1, Math.sin(a) * 0.21], [Math.cos(a) * 0.18, 0.78, Math.sin(a) * 0.18], 0.012, brass(), 4);
+  }
+  ring(g, 0.205, 0.014, brass(), 0, 0.42, 0, 12);
+  sph(g, 0.19, brass(), 0, 0.78, 0).scale.set(1, 0.55, 1);
+  dot(g, 0.04, brass(), 0, 0.9, 0);
+  loop(g, 0.055, 0.014, brass(), 0, 0.94, 0, Math.PI * 2);
+  // The perch and the canary on it, turned a little to the camera.
+  rod(g, [-0.17, 0.36, 0], [0.17, 0.36, 0], 0.014, 'oak', 4);
+  const bird = new THREE.Group();
+  bird.position.set(0, 0.38, 0.01);
+  bird.rotation.y = 0.5;
+  g.add(bird);
+  ball(bird, 0.07, 'butter', 0, 0.06, 0).scale.set(1, 1, 1.3);
+  ball(bird, 0.052, 'butter', 0, 0.15, 0.05);
+  ball(bird, 0.035, 'butter', 0, 0.05, -0.1).scale.set(0.8, 0.5, 1.4);
+  const beak = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.05, 4), mat('orange'));
+  beak.rotation.x = Math.PI / 2;
+  beak.position.set(0, 0.15, 0.12);
+  bird.add(beak);
+  for (const s of [-1, 1]) dot(bird, 0.011, 'outline', s * 0.032, 0.17, 0.09);
+  // The vault chip set in the front of the foot.
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.045, 0), glow('cyan', 1.1));
+  gem.position.set(0.12, 0.065, 0.24);
+  gem.scale.set(1, 1.2, 0.7);
+  g.add(gem);
+  // The keepsake heart tied to the front bars.
+  rod(g, [-0.06, 0.62, 0.19], [-0.06, 0.5, 0.21], 0.007, 'oak', 3);
+  keepHeart(g, -0.06, 0.45, 0.21, 0.05);
+}
+
+// ---- NELL'S BOTTLE BOAT: a little fishing boat with patched sails in a bottle on a walnut cradle; a green pike fin (Captain)
+// cutting the painted sea, and her lost red-and-white float tied to the neck. ----
+function bottleBoat(g: THREE.Group): void {
+  for (const x of [-0.2, 0.18]) rb(g, 0.09, 0.16, 0.3, 'walnut', x, 0, 0, 0.03);
+  rb(g, 0.6, 0.05, 0.2, 'walnut', 0, 0, 0, 0.02);
+  bx(g, 0.62, 0.02, 0.21, brass(), 0, 0.05, 0, 0.005);
+  const by = 0.31;
+  const bottle = cy(g, 0.17, 0.17, 0.62, glass('cyan', 0.28), 0, 0, 0, 12);
+  bottle.rotation.z = Math.PI / 2;
+  bottle.position.set(-0.04, by, 0);
+  const neck = cy(g, 0.05, 0.13, 0.13, glass('cyan', 0.28), 0, 0, 0, 10);
+  neck.rotation.z = -Math.PI / 2;
+  neck.position.set(0.335, by, 0);
+  const cork = cy(g, 0.045, 0.045, 0.07, 'oak', 0, 0, 0, 8);
+  cork.rotation.z = Math.PI / 2;
+  cork.position.set(0.43, by, 0);
+  // The sea, the boat (hull, two masts, a white and a patched sail, a red pennant) and the pike's fin.
+  bx(g, 0.54, 0.05, 0.2, 'sky', -0.04, 0.17, 0, 0.012);
+  rb(g, 0.26, 0.06, 0.09, 'oak', -0.06, 0.21, 0, 0.025);
+  rod(g, [-0.1, 0.26, 0], [-0.1, 0.44, 0], 0.008, 'walnut', 4);
+  rod(g, [0.0, 0.26, 0], [0.0, 0.4, 0], 0.008, 'walnut', 4);
+  bx(g, 0.08, 0.13, 0.01, 'white', -0.1, 0.29, 0.012, 0);
+  bx(g, 0.07, 0.1, 0.01, 'white', 0.0, 0.28, 0.012, 0);
+  bx(g, 0.03, 0.03, 0.012, 'sky', 0.01, 0.31, 0.02, 0);
+  bx(g, 0.03, 0.018, 0.01, 'red', -0.085, 0.43, 0.01, 0);
+  ex(g, [[0, 0], [0.05, 0.07], [0.08, 0]], 0.012, 'forest', 0.08, 0.215, 0.04, 0.005);
+  // The float on a twine from the neck: red top, white bottom.
+  rod(g, [0.34, by - 0.05, 0.06], [0.36, 0.17, 0.14], 0.006, 'oak', 3);
+  ball(g, 0.04, 'red', 0.36, 0.15, 0.15).scale.set(1, 0.7, 1);
+  ball(g, 0.04, 'white', 0.36, 0.11, 0.15).scale.set(1, 0.7, 1);
+  // The keepsake heart on the cradle front.
+  keepHeart(g, -0.2, 0.09, 0.17, 0.045);
+}
+
+// ---- ODO'S DICE CUP: a crimson leather dice cup with brass bands, one bone die balanced on the rim, two spilled in front, a
+// candle stub (he keeps the crypt lit) and a little glowcap from the crypt gardens. ----
+function diceKeepCup(g: THREE.Group): void {
+  cy(g, 0.2, 0.17, 0.6, 'crimson', -0.06, 0, -0.04, 12);
+  cy(g, 0.185, 0.185, 0.03, 'walnut', -0.06, 0, -0.04, 12);
+  for (const y of [0.1, 0.5]) cy(g, 0.198, 0.19, 0.04, brass(), -0.06, y, -0.04, 12);
+  ring(g, 0.19, 0.02, brass(), -0.06, 0.6, -0.04, 12);
+  cy(g, 0.17, 0.17, 0.01, 'walnut', -0.06, 0.58, -0.04, 12);
+  // Bone dice (cream, ink pips): one tipped on the rim, two on the table.
+  const die = (x: number, y: number, z: number, rx: number, ry: number, s = 0.1): void => {
+    const d = new THREE.Group();
+    d.position.set(x, y, z);
+    d.rotation.set(rx, ry, 0);
+    g.add(d);
+    bx(d, s, s, s, 'cream', 0, -s / 2, 0, 0.018);
+    dot(d, 0.012, 'outline', 0, s / 2, 0);
+    for (const k of [-1, 1]) dot(d, 0.012, 'outline', k * s * 0.25, k * s * 0.25, s / 2);
+  };
+  die(0.0, 0.66, -0.02, 0.4, 0.6);
+  die(0.2, 0.05, 0.24, 0, -0.4);
+  die(0.04, 0.05, 0.3, 0, 0.35, 0.09);
+  // The candle stub in its brass dish, back right.
+  cy(g, 0.08, 0.09, 0.03, brass(), 0.26, 0, -0.18, 10);
+  cy(g, 0.045, 0.05, 0.14, 'cream', 0.26, 0.03, -0.18, 8);
+  fire(g, 0.26, 0.2, -0.18, 0.05, 1, 2);
+  // A little glowcap at the cup's foot.
+  cy(g, 0.018, 0.022, 0.1, 'cream', -0.3, 0, 0.18, 6);
+  sph(g, 0.06, glow('cyan', 1.1), -0.3, 0.1, 0.18).scale.set(1, 0.6, 1);
+  // The keepsake heart on the cup front, between the bands.
+  keepHeart(g, -0.06, 0.32, 0.17, 0.055);
+}
+
+// ---- FENNA'S BOOT PLANTER: a worn oak boot with a walnut sole and laces, soil in the cuff, her spliced flower named after her
+// gran (rose and butter petals in turn, a rain drop on one), a closed bud, leaves, and the keepsake heart tied to the laces. ----
+function bootKeepPlanter(g: THREE.Group): void {
+  rb(g, 0.46, 0.15, 0.26, 'oak', 0.06, 0.03, 0.02, 0.06); // the foot
+  ball(g, 0.12, 'oak', 0.26, 0.1, 0.02).scale.set(1, 0.75, 1.05); // round toe
+  rb(g, 0.26, 0.48, 0.26, 'oak', -0.08, 0.03, 0.0, 0.06); // the leg
+  rb(g, 0.5, 0.04, 0.28, 'walnut', 0.06, 0, 0.02, 0.015); // the sole
+  rb(g, 0.3, 0.06, 0.3, 'walnut', -0.08, 0.48, 0.0, 0.03); // the folded cuff
+  cy(g, 0.1, 0.1, 0.02, 'walnut', -0.08, 0.53, 0.0, 10); // soil
+  for (const [x, y] of [[0.06, 0.16], [0.12, 0.14], [0.06, 0.26]] as const) bx(g, 0.07, 0.014, 0.012, 'butter', x, y, 0.145, 0); // laces
+  // The stem, leaves and the closed bud.
+  rod(g, [-0.08, 0.54, 0], [-0.06, 0.66, 0.02], 0.016, 'forest', 4);
+  rod(g, [-0.08, 0.54, 0], [-0.2, 0.64, -0.02], 0.012, 'forest', 4);
+  for (const [x, y, t] of [[-0.18, 0.58, 0.7], [0.02, 0.6, -0.7]] as const) {
+    const l = ball(g, 0.06, 'green', x, y, 0.03);
+    l.scale.set(1.5, 0.45, 0.8);
+    l.rotation.z = t;
+  }
+  ball(g, 0.035, 'rose', -0.2, 0.66, -0.02).scale.set(0.8, 1.3, 0.8);
+  // The flower: six petals, rose and butter in turn, round a butter heart, facing the camera.
+  const fy = 0.7, fz = 0.05;
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    ball(g, 0.045, i % 2 ? 'butter' : 'rose', -0.06 + Math.cos(a) * 0.05, fy + Math.sin(a) * 0.05, fz).scale.set(1, 1, 0.5);
+  }
+  dot(g, 0.03, 'orange', -0.06, fy, fz + 0.025);
+  dot(g, 0.014, glass('sky', 0.6), -0.02, fy + 0.06, fz + 0.03);
+  // The keepsake heart on a lace end.
+  rod(g, [0.12, 0.26, 0.15], [0.16, 0.18, 0.16], 0.006, 'butter', 3);
+  keepHeart(g, 0.17, 0.13, 0.16, 0.045);
+}
+
 export const KEEPSAKE_MODELS: Record<string, Build> = {
   keepsake_flour_barrel: flourBarrel,
   keepsake_washing_basket: washingBasket,
@@ -318,4 +456,8 @@ export const KEEPSAKE_MODELS: Record<string, Build> = {
   keepsake_work_lamp: workLamp,
   keepsake_mine_lantern: mineLantern,
   keepsake_herb_posy: herbPosy,
+  keepsake_canary_cage: canaryKeepCage,
+  keepsake_bottle_boat: bottleBoat,
+  keepsake_dice_cup: diceKeepCup,
+  keepsake_boot_planter: bootKeepPlanter,
 };

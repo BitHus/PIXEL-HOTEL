@@ -30,11 +30,11 @@ import { refillTaps, serveAll, tavernWorld, tidy, withAle, withLongTable } from 
 const hob = regularOf('hob_wicket')!;
 
 describe('regulars data (G4)', () => {
-  it('six regulars with unique ids and names, a role, real menu items and their own lines', () => {
-    expect(REGULARS).toHaveLength(6);
-    expect(new Set(REGULARS.map((r) => r.id)).size).toBe(6);
-    expect(new Set(REGULARS.map((r) => r.name)).size).toBe(6);
-    expect(new Set(REGULARS.map((r) => r.lookSeed)).size).toBe(6);
+  it('ten regulars (six + the four D10 ones) with unique ids and names, a role, real menu items and their own lines', () => {
+    expect(REGULARS).toHaveLength(10);
+    expect(new Set(REGULARS.map((r) => r.id)).size).toBe(10);
+    expect(new Set(REGULARS.map((r) => r.name)).size).toBe(10);
+    expect(new Set(REGULARS.map((r) => r.lookSeed)).size).toBe(10);
     for (const r of REGULARS) {
       expect(r.role.length, r.id).toBeGreaterThan(0);
       for (const id of [r.favourite, ...r.tastes]) {
@@ -98,7 +98,7 @@ describe('who comes in (pickRegular: no rng)', () => {
     const all = REGULARS.flatMap((r) => [r.favourite]);
     const got = new Set<string>();
     for (let k = 1; k <= 60; k++) got.add(pickRegular(-k * REGULAR_EVERY, all, [])!.id);
-    expect(got.size).toBe(6);
+    expect(got.size).toBe(REGULARS.length);
   });
 });
 

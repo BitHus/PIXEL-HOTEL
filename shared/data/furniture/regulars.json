@@ -455,5 +455,235 @@
     "noDrop": true,
     "modelOf": "spice_bundle",
     "tint": "green"
+  },
+  {
+    "id": "keepsake_canary_cage",
+    "name": "Brannoc's canary cage",
+    "category": "carpentry_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 34,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "freeOnSurface": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -7,
+          "dy": -10,
+          "w": 14,
+          "d": 12,
+          "z": 0,
+          "h": 12,
+          "color": 10
+        }
+      ]
+    },
+    "icon": {
+      "shape": "jar",
+      "colors": [
+        "butter",
+        "gold",
+        "crimson"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "canary_cage",
+    "tint": "butter"
+  },
+  {
+    "id": "keepsake_bottle_boat",
+    "name": "Nell's bottle boat",
+    "category": "carpentry_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 18,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "freeOnSurface": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -11,
+          "dy": -8,
+          "w": 22,
+          "d": 8,
+          "z": 0,
+          "h": 2,
+          "color": 18
+        }
+      ]
+    },
+    "icon": {
+      "shape": "bottle",
+      "colors": [
+        "sky",
+        "cream",
+        "crimson"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "ship_in_bottle",
+    "tint": "sky"
+  },
+  {
+    "id": "keepsake_dice_cup",
+    "name": "Odo's dice cup",
+    "category": "shop_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 25,
+    "blocks": false,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "freeOnSurface": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -5,
+          "dy": -6,
+          "w": 10,
+          "d": 10,
+          "z": 0,
+          "h": 9,
+          "color": 5
+        },
+        {
+          "dx": 4,
+          "dy": -2,
+          "w": 5,
+          "d": 5,
+          "z": 0,
+          "h": 5,
+          "color": 2
+        },
+        {
+          "dx": -9,
+          "dy": -2,
+          "w": 5,
+          "d": 5,
+          "z": 0,
+          "h": 5,
+          "color": 2
+        }
+      ]
+    },
+    "icon": {
+      "shape": "mug",
+      "colors": [
+        "cream",
+        "walnut",
+        "crimson"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "dice_cup",
+    "tint": "cream"
+  },
+  {
+    "id": "keepsake_boot_planter",
+    "name": "Fenna's boot planter",
+    "category": "carpentry_furniture",
+    "theme": "tavern",
+    "placeIn": "both",
+    "appeal": 0,
+    "w": 32,
+    "d": 32,
+    "height": 24,
+    "blocks": true,
+    "sittable": false,
+    "surface": false,
+    "onSurface": true,
+    "wall": false,
+    "placeFree": true,
+    "freeOnSurface": true,
+    "facings": [
+      "down"
+    ],
+    "standPoint": {
+      "dx": 0,
+      "dy": 24
+    },
+    "seats": [],
+    "baseValue": 0,
+    "rank": "rare",
+    "inCatalog": false,
+    "art": {
+      "boxes": [
+        {
+          "dx": -7,
+          "dy": -10,
+          "w": 14,
+          "d": 12,
+          "z": 0,
+          "h": 2,
+          "color": 5
+        }
+      ]
+    },
+    "icon": {
+      "shape": "boot",
+      "colors": [
+        "green",
+        "oak",
+        "crimson"
+      ]
+    },
+    "noDrop": true,
+    "modelOf": "boot_planter",
+    "tint": "green"
   }
 ]

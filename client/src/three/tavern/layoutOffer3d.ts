@@ -4,6 +4,7 @@
 import type { GameAPI, Room } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import type { Toast } from '../../ui/toast.ts';
+import './layoutOffer3d.css';
 
 export const LAYOUT_OFFER_TEXT = {
   title: 'Your tavern grew rooms',
@@ -54,7 +55,13 @@ function ask(parent: HTMLElement): Promise<'rearrange' | 'keep' | null> {
     close.addEventListener('click', () => finish(null));
     const what = el('div', 'confirm-what inset');
     const info = el('div', 'confirm-info');
-    info.append(el('div', 'catalog-sub', t.lead), el('div', 'catalog-sub', `${t.rearrange}: ${t.rearrangeSub}`), el('div', 'catalog-sub', `${t.keep}: ${t.keepSub}`));
+    // Step 2 look (layoutOffer3d.css): the lead, then one option row per choice (its name over what happens), the recommended one warm.
+    const opt = (name: string, sub: string, rec: boolean): HTMLElement => {
+      const row = el('div', `catalog-sub layout-offer-opt${rec ? ' recommended' : ''}`);
+      row.append(el('b', '', name), document.createTextNode(sub));
+      return row;
+    };
+    info.append(el('div', 'catalog-sub layout-offer-lead', t.lead), opt(t.rearrange, t.rearrangeSub, true), opt(t.keep, t.keepSub, false));
     what.append(info);
     const keep = textButton(t.keep, () => finish('keep'));
     keep.classList.add('quiet');

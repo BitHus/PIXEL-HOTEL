@@ -103,6 +103,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'curio_shelf', 'best_catch_plaque',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
+  // D10: keepsake_canary_cage, keepsake_bottle_boat, keepsake_dice_cup, keepsake_boot_planter go here AFTER their PNGs are baked
+  // (they are in fx/iconBakeList.ts; familyIcons.test.ts needs a PNG for every listed id)
   // RF rare finds (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/rareFinds.ts)
   'moonveil_screen', 'nightpearl_orrery', 'ringbearer_hand', 'ancestor_shrine', 'gilded_vault_door', 'greedy_guts',
   'royal_bone_harp', 'kings_heart_jar', 'jewel_window', 'prospector_pan', 'diamond_prism', 'golden_oak',

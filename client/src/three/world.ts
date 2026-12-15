@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { apartWallCell, BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { apartWallCell, BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
@@ -117,6 +118,14 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
     for (const [w, h, sx, sy, c] of FOOTING_STONES[i % FOOTING_STONES.length]!) box(group, w, h * 0.8, 0.03, c === 'oak' ? 'walnut' : 'slate', sx, sy * 0.55, 0.02, 0);
     box(group, 1.02, WALL_H - 0.42, 0.18, uppers[i % uppers.length]!, 0, 0.42, -0.1, 0);
     box(group, 1.04, 0.14, 0.28, trim, 0, WALL_H - 0.12, -0.08);
+    // KITCHEN APART step 2: the brewhouse wears this stone look too and keeps the windows the shared wall rule gives it (cellars have none).
+    if (hasWindow && !doorway) {
+      box(group, 0.7, 0.78, 0.26, 'walnut', 0, 1.05, -0.08);
+      box(group, 0.54, 0.62, 0.29, glass, 0, 1.13, -0.08, 0);
+      box(group, 0.05, 0.64, 0.31, 'walnut', 0, 1.12, -0.08, 0);
+      box(group, 0.56, 0.05, 0.31, 'walnut', 0, 1.42, -0.08, 0);
+      box(group, 0.82, 0.08, 0.34, 'slate', 0, 1.0, -0.04, 0);
+    }
     p.add(group);
     return;
   }
@@ -323,6 +332,8 @@ export function poolDisc(r: number, segments: number): THREE.BufferGeometry {
 export interface ShellPlan {
   kitchen: KitchenLayout | null;
   cellar: CellarLayout | null;
+  /** KITCHEN APART step 2: the first row of the brewhouse's vat alcove (room/shell/apartShell.ts vatAlcove), absent / null = none. */
+  vat?: number | null;
 }
 
 /**
@@ -339,7 +350,10 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
     if (!ax) return none;
     const a = { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U };
     const doorCols = doorCells.filter(([, r]) => r === a.z0).map(([c]) => c);
-    return { kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null };
+    const back = roomApart(room);
+    const u = back ? apartUnits(back) : null;
+    const vat = u ? { vat: vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) } : {};
+    return { kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null, ...vat };
   }
   if (room.kind === 'cellar') {
     const cols = Math.ceil(room.w / U);
@@ -393,6 +407,11 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   for (const d of innDoorSpots(room)) if (d.side === 'west') for (let y = d.spot.y; y < d.spot.y + d.spot.h; y += BUILD_CELL) westDoorCells.add(`${d.spot.x / BUILD_CELL},${y / BUILD_CELL}`);
   const layout = annex ? plan.kitchen : null;
   const hearthCols = layout?.hearth ?? [];
+  // KITCHEN APART step 2 (room/shell/apartShell.ts): the apart tavern's back rooms in cells, the brewhouse test and the vat alcove's rows.
+  const apartBack = tavern ? roomApart(room) : null;
+  const apart = apartBack ? apartUnits(apartBack) : null;
+  const inBrew = (c: number, r: number): boolean => apart !== null && c >= apart.brew.x0 && c < apart.brew.x1 && r >= apart.brew.z0 && r < apart.brew.z1;
+  const vatRow = apart ? (plan.vat ?? null) : null;
   // CELLAR 13 DEC (slice 4): the cellar's vault look (room/shell/cellarShell.ts), the same ?shell=0 switch.
   const cellarShellOn = cellar && shell;
   const kitchenUppers = room.wallStyle === 'bare' ? [mat('cream')] : uppers;
@@ -415,7 +434,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       // The floor: each cell in its own style (painted cells, the annex's kitchen tiles, else the room's floor style).
       const style = floorStyleAt(room, c, r);
       // TAVERN LOOK 13 DEC: kitchen tiles are warm stone now (styleLooks.json); ?shell=0 shows the old cold slate for the comparison.
-      const look = !shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : lookFor('floor', style, room.kind);
+      // KITCHEN APART step 2: the apart tavern's staff zone (shared: all kitchen_tiles) gets three looks: cobble, pale tile, runner.
+      const apartLook = apart && shell && style === 'kitchen_tiles' ? apartFloorLook(apart, c, r) : null;
+      const look = apartLook ?? (!shell && style === 'kitchen_tiles' ? OLD_KITCHEN_TILES : !shell && cellar && style === 'bare' ? OLD_CELLAR.floor : lookFor('floor', style, room.kind));
       const tile = new THREE.Mesh(floorCell(c, r, on), styleMaterial('floor', look));
       tile.receiveShadow = true;
       floorGroup.add(tile);
@@ -436,19 +457,30 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           const hearthCut = dz === -1 && hearthCols.includes(c);
           const win = dx === 1 && wallPieceHasWindow(room.kind, n);
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, win, glass, kitchenUppers, trim, doorway, hearthCut ? { cutBelow: HEARTH_LINTEL_Y } : doorway ? {} : { kitchen: true });
+        } else if (shell && inBrew(c, r)) {
+          // KITCHEN APART step 2: the brewhouse wall: a cool stone footing (no timber frame), the vat alcove cut below its lintel.
+          const alcove = dx === 1 && vatRow !== null && r >= vatRow && r < vatRow + 2;
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !alcove && wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
         } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
     }
   }
 
-  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall is a LOW thick wall (a stone base and an oak rail), so the
-  // brewhouse and the kitchen stay in view from the hall; its gates and the pass are floor. Placeholder look until the art pass (step 2).
-  if (tavern) {
-    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-      if (!apartWallCell(room, c, r)) continue;
-      box(stat, 1, 0.9, 1, 'tan', c + 0.5, 0, r + 0.5, 0.06);
-      box(stat, 1.04, 0.1, 1.04, 'oak', c + 0.5, 0.9, r + 0.5, 0.03);
+  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall is a LOW wall, so the brewhouse and the kitchen stay in view
+  // from the hall; its gates and the pass are floor. Step 2 (room/shell/apartShell.ts): stone base + oak rail, swing gates, the pass as hero,
+  // the brewhouse vat, worn lanes, one light tint per zone. The wall row's ends in the outer side walls get a full wall piece (else a hole).
+  let apartPools: ReturnType<typeof buildApartShell>['pools'] = [];
+  if (apart) {
+    const wallCell = (c: number, r: number): boolean => apartWallCell(room, c, r);
+    apartPools = buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0), glass, wallCell }).pools;
+    const r = apart.wallRow;
+    for (let c = 0; c < cols; c++) {
+      if (!wallCell(c, r)) continue;
+      for (const dx of [-1, 1] as const) {
+        if (on(c + dx, r) || wallCell(c + dx, r)) continue;
+        wallPiece(dirGroup(dx, 0), dx, 0, c + 0.5 + dx * 0.5, r + 0.5, n++, false, glass, uppers, trim, false, shell ? { frame: true } : {});
+      }
     }
   }
 
@@ -522,7 +554,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // TAVERN LOOK 13 DEC SLICE 1: the kitchen annex's architecture (room/shell/kitchenShell.ts): never a cell, merged into the wall batches.
   let kitchen: KitchenShell | null = null;
   if (annex) {
-    kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass });
+    kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass, apart: apart !== null });
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */
@@ -548,6 +580,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
+    fixedPools.push(...apartPools); // KITCHEN APART step 2: one light tint per zone (pass, brewhouse vat, kitchen prep side)
     pools = new THREE.Mesh(poolGeometry(fixedPools), poolMaterial());
     pools.renderOrder = 1;
     pools.raycast = () => {};
