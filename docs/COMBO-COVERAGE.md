@@ -1,4 +1,18 @@
-# PocketBarrel · Five games, 25 play checks
+# PocketBarrel · Five games, two rounds of play checks
+
+## December 15 follow-up studies
+
+Each study links sources, distinguishes player reports from verified behavior and gives five experiments with acceptance checks. Use [the roadmap](ROADMAP.md) for priorities. The 25 experiments here build on the 25 checks below. They include one shipped interaction in this batch (SG5) and several hypotheses to reproduce first.
+
+| Study | First thing to try | What to watch |
+| --- | --- | --- |
+| [Travellers Rest](STUDY-TRAVELLERS-REST-15DEC.md) | Finish a dish on the second stove | Does the guide point to the ready batch? |
+| [Growtopia](STUDY-GROWTOPIA-15DEC.md) | Cancel a new mix on land | Keep the seed and the original plant intact. |
+| [Cubic Castles](STUDY-CUBIC-CASTLES-15DEC.md) | Follow the seed hint in one-world mode | Can the player reach the garden without a land pin? |
+| [Habbo](STUDY-HABBO-15DEC.md) | Find a room from its street | Can a visitor describe the route back? |
+| [Pixel Worlds](STUDY-PIXEL-WORLDS-15DEC.md) | Cast for the first time | Watch whether the player can choose a target unaided. |
+
+The same seed errand crosses the first three studies. Run it once from the kitchen through town to the garden. Record the first instruction that fails, then test a single fix before adding UI.
 
 ## Working map · 15 Dec 2026
 

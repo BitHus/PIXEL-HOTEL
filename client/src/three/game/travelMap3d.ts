@@ -145,8 +145,21 @@ type Tab = 'map' | 'rooms';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 
+/** Use the pins left after discovery and mode filtering. Town park is reached by the square's west road. */
+export function travelRoads(pins: readonly Pin[], park: boolean): string[] {
+  const byId = new Map(pins.map((pin) => [pin.id, pin] as const));
+  const roads: string[] = [];
+  for (const pin of pins) {
+    if (pin.id === 'tavern') continue;
+    const origin = pin.id === 'farm' ? 'realm' : pin.id === 'lakeside' && park ? 'square' : 'tavern';
+    const from = byId.get(origin);
+    if (from) roads.push(`M${from.x} ${from.y} L${pin.x} ${pin.y}`);
+  }
+  return roads;
+}
+
 /** The parchment board: a lake, a wood, hills and the dotted roads between the pins, all inline SVG on one cream sheet. */
-function boardArt(): SVGSVGElement {
+function boardArt(roads: readonly string[]): SVGSVGElement {
   const svg = document.createElementNS(SVG_NS, 'svg');
   svg.setAttribute('viewBox', '0 0 100 100');
   svg.setAttribute('preserveAspectRatio', 'none');
@@ -158,9 +171,7 @@ function boardArt(): SVGSVGElement {
     <path d="M60 4 L68 -2 L100 -2 L100 22 L56 22 Z" fill="#8a7d5a" opacity=".35"/>
     <circle cx="12" cy="30" r="4" fill="#3e7a3a" opacity=".5"/><circle cx="8" cy="40" r="3" fill="#3e7a3a" opacity=".5"/>
     <g fill="none" stroke="#5b4326" stroke-width=".9" stroke-dasharray="2 2" stroke-linecap="round" opacity=".75">
-      <path d="M50 42 L78 62"/><path d="M50 42 L22 72"/><path d="M50 42 L52 88"/><path d="M50 42 L78 12"/>
-      <path class="tm-road-square" d="M50 42 L50 18"/>
-      <g class="tm-road-land"><path d="M50 42 L22 36"/><path d="M22 36 L22 12"/></g>
+      ${roads.map((d) => `<path d="${d}"/>`).join('')}
     </g>`;
   return svg;
 }
@@ -214,9 +225,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   function mapTab(): HTMLElement[] {
     const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true);
     const board = el('div', 'tm-board');
-    const art = boardArt();
-    if (opts.oneWorld) art.querySelector('.tm-road-land')?.remove();
-    if (!opts.square) art.querySelector('.tm-road-square')?.remove();
+    const art = boardArt(travelRoads(pins, opts.park === true));
     // OWNER 4 DEC: the words live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
     const words = el('div', 'tm-words');
     words.setAttribute('aria-hidden', 'true');

@@ -1,3 +1,4 @@
+2026-12-15 [SG5 / OW-2 / map] New or rare seed mixes on your land now ask first. Refill all counts for the cooking guide when plates move. Map roads follow visible pins, with Town park west of the castle square.
 2026-12-15 [D15] Some pairs of guests unfold a little route map beside the candle while they settle in. It clears when they order. No change to serving, timing or rewards.
 
 2026-12-15 [T14-2] Missing a crop or fish? Stove and barrel cards now give one clue under the ingredients. The clue clears when stocked. Roadmap refreshed with the next first-hour checks.

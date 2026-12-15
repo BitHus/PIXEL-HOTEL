@@ -10,6 +10,7 @@ import {
   getCell,
   hopPauseOn,
   isSaplingId,
+  isSeedId,
   kindOf,
   nearLava,
   parseRealmKey,
@@ -97,6 +98,8 @@ import { createPlate3d, type Plate3d } from './plate3d.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
+import { askSplice } from '../../game/spliceDialog.ts';
+import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
@@ -469,6 +472,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
+  let plantIntent = 0; // A reset, manual movement or a different selection cancels a pending seed tap.
   const statsOn = new URLSearchParams(pageSearch()).has('stats');
 
   const apiNow = (): number => performance.now() + clockOffset;
@@ -756,6 +760,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function respawn(): Promise<void> {
     if (!active || respawning || !grid || !walker) return;
     respawning = true;
+    plantIntent++;
     try {
       input.reset();
       walker.stop();
@@ -787,6 +792,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    plantIntent++;
     setRealmSkyNow(null); // LW7: the rain bed stops indoors
     todayCard?.hide();
     if (grid && lifeFlags().life) writeLastVisit(grid.seed, apiNow()); // WA2: 'while you were away' counts from leaving
@@ -974,6 +980,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       return null; // 2.5 chill mode: never breaks or harvests
     }
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
+    if (!quiet && retry) plantIntent++;
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -981,6 +988,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     let predicted = false;
+    let plantCurrent: (() => boolean) | undefined;
     try {
       if (kind === 'punch' && forage.list().some((f) => f.id === `${cell.x},${cell.z}`)) {
         // G6: the punch landed on a forage column: a spot there is picked (a refusal 'no_plant' = no spot at this height: punch as usual).
@@ -1009,7 +1017,27 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
-      else if (kind === 'plant') res = await api.realmPlant(cell, input.tool as never, h.sweep());
+      else if (kind === 'plant') {
+        const seed = input.tool;
+        if (!seed || !isSeedId(seed) || !active || respawning) return null;
+        const key = realmKey(cell);
+        const plant = realm?.plants[key];
+        const intent = plantIntent;
+        const samePlant = () => active && intent === plantIntent && input.tool === seed && realm?.plants[key] === plant;
+        plantCurrent = samePlant;
+        // A held action never mixes seeds. A walk retry already has approval for this exact plant and seed.
+        if (plant && quiet) return null;
+        if (plant && retry) {
+          const start = walker.body;
+          const current = () => {
+            const body = walker?.body;
+            return samePlant() && !!body && start.x === body.x && start.y === body.y && start.z === body.z;
+          };
+          const ok = await approveRealmSplice(plant, seed, api, apiNow, current, (preview) => askSplice(h.ui, preview));
+          if (!ok || !current()) return null;
+        }
+        res = await api.realmPlant(cell, seed, h.sweep());
+      }
       else {
         // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
         if (input.airborne) await api.realmStand(walker.body);
@@ -1109,7 +1137,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         h.block('walk', { id: voiceId(was) });
         if (quiet || !retry) break;
         input.stopSteer();
-        walker.follow(res.path, () => void act(kind, cell, face, false, false));
+        if (plantCurrent && !plantCurrent()) break;
+        walker.follow(res.path, () => {
+          if (!plantCurrent || plantCurrent()) void act(kind, cell, face, false, false);
+        });
         break;
       }
       case 'refused':
@@ -1179,12 +1210,17 @@ export function setupRealm3d(h: Realm3dHooks) {
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
     rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
-    moved: () => reportStand(false),
+    moved: () => {
+      plantIntent++;
+      reportStand(false);
+    },
     stopped: () => reportStand(true),
-    walkTo: (goal) =>
+    walkTo: (goal) => {
+      plantIntent++;
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
-      }),
+      });
+    },
     ...(h.lake ? { pond: h.lake.pond } : {}),
     // FV7: the watering can in hand goes to realmWatering3d (a tap on a plant waters it), everything else to the water play.
     water: {
@@ -1351,6 +1387,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
+      if (id !== input.tool) plantIntent++;
       const wasCan = input.tool === CAN_TOOL;
       input.select(id);
       if (wasCan !== (id === CAN_TOOL)) watering.held(id === CAN_TOOL); // FV7: the can in the hand while picked

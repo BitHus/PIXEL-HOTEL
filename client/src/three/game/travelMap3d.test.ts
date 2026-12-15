@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { ROOMS_EMPTY, roomsView, travelPins, type RoomRow } from './travelMap3d.ts';
+import { ROOMS_EMPTY, roomsView, travelPins, travelRoads, type RoomRow } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const cards = [card('realm'), card('hotel'), card('shop', null, true), card('farm'), card('lakeside'), card('mine', 'Opens at level 3'), card('dungeon')];
@@ -53,6 +53,30 @@ describe('travelPins', () => {
       expect(p.y).toBeGreaterThanOrEqual(8);
       expect(p.y).toBeLessThanOrEqual(92);
     }
+  });
+});
+
+describe('travelRoads', () => {
+  const square = { status: 'Market stalls', here: false };
+  it('connects Town park to the west road of Castle Square and leaves the old lake alone', () => {
+    const roads = travelRoads(travelPins(cards, true, null, square, () => true, true), true);
+    expect(roads).toContain('M50 18 L30 24');
+    expect(roads).toContain('M50 42 L50 18');
+    expect(roads).not.toContain('M50 42 L22 72');
+    expect(roads).not.toContain('M50 42 L22 36');
+    expect(roads).not.toContain('M22 36 L22 12');
+  });
+  it('retains the lakeside and land routes in legacy mode without a square', () => {
+    const roads = travelRoads(travelPins(cards, false), false);
+    expect(roads).toContain('M50 42 L22 72');
+    expect(roads).toContain('M50 42 L22 36');
+    expect(roads).toContain('M22 36 L22 12');
+    expect(roads).not.toContain('M50 42 L50 18');
+  });
+  it('draws roads only to discovered pins and follows their actual positions', () => {
+    const pins = travelPins(cards, false, null, square, () => false, true);
+    const moved = pins.map((pin) => pin.id === 'grand' ? { ...pin, x: 80, y: 10 } : pin);
+    expect(travelRoads(moved, true).sort()).toEqual(['M50 42 L50 18', 'M50 42 L80 10']);
   });
 });
 

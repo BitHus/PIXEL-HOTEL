@@ -128,6 +128,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
     refillAll: () =>
       void api.refillAll('stash').then(async (n) => {
+        if (n > 0) guideEvent('dish_stocked');
         toast(n > 0 ? `Refilled: ${n} plate${n === 1 ? '' : 's'} into the food stash.` : 'Nothing to refill: cook more dishes first.');
         await after();
       }),

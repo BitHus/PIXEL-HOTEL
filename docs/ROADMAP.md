@@ -8,10 +8,10 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 ## Team priorities for 15 Dec
 
-[25 study-based play checks](COMBO-COVERAGE.md) are grouped by game and task ID. Use the matching check when a task comes up. The stages there describe dependencies. This file sets the order.
+[Five game studies and 25 earlier play checks](COMBO-COVERAGE.md) map to existing task IDs. Use the matching check when a task comes up. The stages there describe dependencies. This file sets the order.
 
 1. First hour. Start with the open reports in docs/FIXLIST.md. Check the updated fence icon in the bag (T15B-4) and reproduce T15B-6 at the bar before changing art.
-2. Tavern. Verify the kitchen guide and FH-B together in one fresh game. Use the existing look, water, palette and controls.
+2. Tavern. Verify the kitchen guide and FH-B together in one fresh game. After a successful hatch refill, compare the ready station and highlighted crop with the stated goal ([Travellers Rest](STUDY-TRAVELLERS-REST-15DEC.md)). Use the existing look, water, palette and controls.
 3. Next play pass. Watch D15 during a natural arrival and serve the pair after the map clears. Defer D28 and server work while first-hour issues remain.
 4. For every pass, check 360 and 412 px widths, desktop, and the relevant tests. Record what was actually seen. Keep a real phone check separate from browser emulation.
 
@@ -22,11 +22,11 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - The manager tunes proposed fishing, mine, crypt and Big Catch numbers after play. Track D11, D12, D17 and D23 in that pass. Preserve economy gates.
 
 ## 1. BUGS AND THE FIRST HOUR (always before anything below)
-- [~] T14-2 RECIPE HELP. Try next already helps a dry bar. Stove and barrel now show a source for the first missing ingredient. Isolated cards passed at 360, 412 and 1200 px. Walk from an empty barrel to the Seed Barrow and back on a new save to check the full route. S. three. [Travellers Rest](https://store.steampowered.com/app/1139980/Travellers_Rest/) inspired the connection between harvesting and serving.
+- [~] T14-2 RECIPE HELP. Try next already helps a dry bar. Check the [one-world land route](STUDY-CUBIC-CASTLES-15DEC.md) before adding another hint. The map can hide the pin named by Try next. Stove and barrel now show a source for the first missing ingredient. Isolated cards passed at 360, 412 and 1200 px. Walk from an empty barrel to the Seed Barrow and back on a new save to check the full route. S. three. [Travellers Rest](https://store.steampowered.com/app/1139980/Travellers_Rest/) inspired the connection between harvesting and serving.
 - [~] FH-B. The garden door and land chapter are built. Check the first 30 minutes at both phone widths (docs/PLAN-FIRST-HOUR-13DEC.md). Verify the hotbar seed glow and U16 single goal. Record where a new player gets stuck. S. three+e2e.
 - [ ] FH-C FARM ROOM RETIREMENT. Follow C1-C4 in docs/PLAN-FIRST-HOUR-13DEC.md (W5, W11, W-P). Wording, moving crate, migration and cleanup one version later. SAVE 56 belongs to the kitchen. Coordinate a future save version and server-first release with the owner before changing state. L. shared+three+server.
 - [ ] FH-S FIRST HOUR SMALL: the room shape question leaves the start flow (LF12 part, approved 14 Dec); F5-10 old-hand start ("skip the guide, open what I had"); IDEAS U15 the cat walks to the thing you must tap after 20 s; EUI12 every empty list says in one line how to fill it; P4 one travel sheet (Town / Places / Rooms); L9 (b) start-up flow to the one look; NEXT-15 item 2 leftover (guide card over tall dialog titles at 360). S each. three. Q no.
-- [ ] D21 seed follow-up. For a known furnishing, show the missing parent seed above the bag filter only for an already discovered pair. Keep undiscovered combinations hidden. No saved pin or extra panel. S. three. [Growtopia](https://news.ubisoft.com/en-gb/article/3tCqgdSlsYhmaKvKl4vz3v/growtopia-creativity-abounds-in-ubisofts-mmo) inspired the seed experiment.
+- [ ] D21 seed follow-up. After SG5 on land, test a [jump to the newly discovered Book entry](STUDY-GROWTOPIA-15DEC.md). For a known furnishing, show the missing parent seed above the bag filter only for an already discovered pair. Keep undiscovered combinations hidden. No saved pin or extra panel. S. three. [Growtopia](https://news.ubisoft.com/en-gb/article/3tCqgdSlsYhmaKvKl4vz3v/growtopia-creativity-abounds-in-ubisofts-mmo) inspired the seed experiment.
 
 ## 2. Improve existing play
 ### Day batches
@@ -40,7 +40,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [ ] D28 SQUARE ROUND (F5-5): every 20 min a bell starts a 2-minute game in the square for whoever is there, NPCs fill empty places, looks-only stamp. M. shared+three. Q: the interval.
 After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NOT refill from the cut lists.
 ### Content batches between the day batches (owner 13 Dec: alternate new things with improving; plan docs/PLAN-MORE-ITEMS-10DEC.md)
-- [~] MI-12 NEW WATERS. Bake 12 icons and inspect them in the bag. Compare flotsam text at catch and in the bag. Consider dishes later. Northlight char is already in the catch table. S. art.
+- [~] MI-12 NEW WATERS. Check the [first cast and fish rotation](STUDY-PIXEL-WORLDS-15DEC.md) with a new angler. Bake 12 icons and inspect them in the bag. Compare flotsam text at catch and in the bag. Consider dishes later. Northlight char is already in the catch table. S. art.
 - [~] MI-10 FOUR OUTFITS. Icons baked 15 Dec. Remaining work includes lute idle, hatchet, tree deed, splice sources and EI-A3 pieces 20-24. M. three+art.
 - [~] MI-14 BARD'S CORNER. Bake 10 icons, check applause in the tavern and plan the A9 travelling bard. The applause bell comes from the workshop. M. three+art.
 - [ ] BV1 BLOCK PALETTE, ONE BATCH with D16: roof (clay tile, slate, thatch), plaster + brick in dye colours, path + garden (cobble, gravel, hedge). Sources: splice + stalls, never a gem payout. M. shared+three+art. Q no.
@@ -61,7 +61,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [~] slice 5 doors + polish: cellar door done; suite door, sill props, hanging row variety, day pass, low-quality cuts, Midwinter check open.
 - [ ] slice 6 (optional, after the owner look): the same shell for the hotel room.
 - [ ] LF4 rest: eased camera while serving, quarter turn in portrait. S-M. three. Owner look (O1 kitchen floor colour too).
-- [ ] F-TR5 TABLE DRESSING: candle, vase, cloth, plates on the tables, inside the comfort cap; guests push the vase aside when the food comes (IDEAS E6). S-M. shared+three+art. Q no.
+- [ ] F-TR5 TABLE DRESSING: [rehearse a serving route](STUDY-HABBO-15DEC.md) before adding props. Existing scope includes candle, vase, cloth, plates on the tables, inside the comfort cap; guests push the vase aside when the food comes (IDEAS E6). S-M. shared+three+art. Q no.
 
 ## 4. ONLINE, SAFETY, PRIVACY, LEGAL, OPS (not about fun; never cut)
 - [~] NEXT-15 item 3: privacy page: the contact e-mail is still missing (FIXLIST LS1). S. OWNER: a contact e-mail address.

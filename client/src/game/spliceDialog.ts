@@ -52,8 +52,9 @@ export async function askSplice(parent: HTMLElement, p: SplicePreview): Promise<
   if (t.clueText) extra.append(el('div', 'splice-clue', t.clueText));
   const ok = await confirmBuy(parent, {
     name: `${nameOf(planted)} + ${nameOf(hand)}`,
-    detail: `Ready in ${t.growText}. Uses up 1 ${nameOf(hand)}. You get 1 new seed.`,
+    detail: `Ready in ${t.growText}. Uses one seed from your bag.`,
     price: null,
+    noPrice: true,
     yes: 'Splice',
     title: 'Splice these seeds?',
     extra,
