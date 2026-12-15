@@ -15,6 +15,8 @@ export interface TryNext3dHooks {
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
+  /** One-world mode hides the land pin on Travel. */
+  oneWorld?: boolean;
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
   /** Opens the tavern's commission board. */
   openCommissions(): void;
@@ -23,7 +25,7 @@ export interface TryNext3dHooks {
 export function setupTryNext3d(h: TryNext3dHooks) {
   const { api, panels, toast } = h;
   const shell = panelShell(h.ui, 'trynext-panel', 'Try next');
-  const intro = el('div', 'catalog-sub', 'Three things you could do right now. No rush: pick the one that feels good.');
+  const intro = el('div', 'catalog-sub');
   const list = el('div', 'tn-list');
   shell.body.append(intro, list);
   panels.add('trynext', shell.el);
@@ -43,18 +45,22 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     if (g.go === 'commissions') h.openCommissions();
     else if (g.go === 'tavern') {
       panels.close();
-      toast(g.loop === 'brew' ? 'Tap your brewing barrel in the tavern.' : 'Tap your stove in the tavern.');
+      toast(g.loop === 'brew' ? 'Tap the brewing barrel with your batch.' : 'Tap the stove cooking your dish.');
     } else if (g.go === 'travel') {
       panels.show('travel');
-      toast('Your plants wait in the farm: pick it on the map.');
+      toast('Choose the farm on the map to harvest your plants.');
     } else if (g.go === 'land') {
-      // T14-2: seeds in the bag, the land open: the travel map, then the Your land pin.
-      panels.show('travel');
-      toast('Pick Your land on the map, then plant your seeds.');
+      if (h.oneWorld) {
+        panels.close();
+        toast('Take the garden door in your tavern, then plant your seeds.');
+      } else {
+        panels.show('travel');
+        toast('Pick Your land on the map, then plant your seeds.');
+      }
     } else if (g.go === 'square') {
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
-      toast("The Seed Barrow on the castle square sells seeds: out of your tavern's front door.");
+      toast("Leave through the front door of your tavern. Buy seeds at the Seed Barrow in the castle square.");
     } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
     else panels.show(g.go);
   };
@@ -76,11 +82,11 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       // T14-2: the crop the next brew lacks and where it comes from (the Seed Barrow, or seeds already in the bag).
       supply: supplyGoal(inv.materials, stageOpen('land')),
     });
-    // T13C-3: the header counts what is there ("Three things" over one or two).
-    intro.textContent = `${goals.length === 1 ? 'One thing' : goals.length === 2 ? 'Two things' : 'Three things'} you could do right now. No rush: pick the one that feels good.`;
+    // Staging can leave fewer than three suggestions.
+    intro.textContent = goals.length === 1 ? 'One thing to try now.' : 'Pick what to do next.';
     intro.hidden = goals.length === 0;
     if (goals.length === 0) {
-      list.replaceChildren(el('div', 'catalog-sub', 'Nothing waits right now. Explore, plant a seed or pour a drink: the next goal shows up here.'));
+      list.replaceChildren(el('div', 'catalog-sub', 'No goals yet. Explore, plant a seed or pour a drink to get started.'));
       return;
     }
     list.replaceChildren(
@@ -88,9 +94,11 @@ export function setupTryNext3d(h: TryNext3dHooks) {
         const row = el('div', 'tn-row');
         const text = el('div', 'tn-text');
         text.append(el('div', 'tn-title', g.title), el('div', 'tn-why', g.why));
-        const b = el('button', 'btn small tn-go', 'Go');
+        const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && h.oneWorld);
+        const label = directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
+        const b = el('button', 'btn small tn-go', label);
         b.type = 'button';
-        b.setAttribute('aria-label', `Go: ${g.title}`);
+        b.setAttribute('aria-label', `${label} — ${g.title}`);
         b.addEventListener('click', () => go(g));
         row.append(text, b);
         return row;

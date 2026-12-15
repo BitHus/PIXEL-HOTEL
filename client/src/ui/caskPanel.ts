@@ -54,14 +54,15 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
       row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar, actions);
       return row;
     }
-    row.append(iconBox(caskIconUrl('root_ale', 'fresh'), 'dim'), el('div', 'tap-head', `Slot ${v.slot + 1}: free`));
     const options = DRINK_TYPES.filter((d): d is typeof d & { id: BaseDrinkId } => isBaseDrinkId(d.id) && (materials[d.id] ?? 0) > 0);
-    if (options.length === 0) {
+    const pick = picked.get(v.slot);
+    const opt = options.find((d) => d.id === pick?.drink) ?? options[0];
+    const label = opt && options.length === 1 ? opt.name : 'free';
+    row.append(iconBox(caskIconUrl(opt?.id ?? 'root_ale', 'fresh'), opt ? '' : 'dim'), el('div', 'tap-head', `Slot ${v.slot + 1}: ${label}`));
+    if (!opt) {
       row.append(el('div', 'catalog-sub', 'No brewed drink in your bag. Brew one at a barrel and collect it.'));
       return row;
     }
-    const pick = picked.get(v.slot);
-    const opt = options.find((d) => d.id === pick?.drink) ?? options[0]!;
     const max = Math.min(materials[opt.id] ?? 0, getDrinkType(opt.id).mugs);
     const qty = Math.min(max, Math.max(1, pick && pick.drink === opt.id ? pick.qty : max));
     const controls = el('div', 'tap-actions');

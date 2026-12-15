@@ -1,3 +1,4 @@
+2026-12-15 [Kitchen / cellar / Try next] The guide points to the first batch to finish. Keg racks show the drink you are about to put in. Try next now tells you which buttons open a map, show directions or open a panel.
 2026-12-15 [SG5 / OW-2 / map] New or rare seed mixes on your land now ask first. Refill all counts for the cooking guide when plates move. Map roads follow visible pins, with Town park west of the castle square.
 2026-12-15 [D15] Some pairs of guests unfold a little route map beside the candle while they settle in. It clears when they order. No change to serving, timing or rewards.
 

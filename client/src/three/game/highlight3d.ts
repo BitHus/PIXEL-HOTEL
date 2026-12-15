@@ -4,7 +4,7 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, getFurnitureType, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
@@ -17,6 +17,9 @@ export type HighlightSpot =
 export interface HighlightCtx {
   room: Room;
   items: readonly FurnitureItem[];
+  /** Only supplied while the guide follows a batch, including a passive ready barrel. */
+  brews?: readonly { barrelUid: number; readyAt: number }[];
+  cooks?: readonly { stoveUid: number; readyAt: number }[];
   /** The avatar's world position (cells = world units). */
   avatar: { x: number; z: number };
   /** The cell the player punched last (the 'punched_cell' target). */
@@ -93,6 +96,24 @@ function cellNearAvatar(ctx: HighlightCtx): { c: number; r: number } | null {
   return null;
 }
 
+/** Match the countdown's earliest batch. A stale batch cannot point outside the room.
+ * Ties and stations without a batch keep the original furniture order. */
+function guidePiece(ctx: HighlightCtx, typeId: string): FurnitureItem | undefined {
+  if (!ctx.brews?.length && !ctx.cooks?.length) return ctx.items.find((item) => item.typeId === typeId);
+  let best: FurnitureItem | undefined;
+  let earliest = Infinity;
+  for (const item of ctx.items) {
+    if (item.typeId !== typeId) continue;
+    const batch = typeId === 'brewing_barrel' ? ctx.brews?.find((b) => b.barrelUid === item.uid)
+      : typeId === 'stove' ? ctx.cooks?.find((c) => c.stoveUid === item.uid) : undefined;
+    if (!best || (batch && batch.readyAt < earliest)) {
+      best = item;
+      earliest = batch?.readyAt ?? Infinity;
+    }
+  }
+  return best;
+}
+
 /** Finds the target of a step in the room on screen; null when it is not here (another room, nothing to show yet). */
 export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot | null {
   switch (t.kind) {
@@ -127,7 +148,7 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
     }
     case 'building': {
       const typeId = t.object ? OBJECT_TYPE[t.object] : undefined;
-      const item = typeId ? ctx.items.find((i) => i.typeId === typeId && getFurnitureType(i.typeId)) : undefined;
+      const item = typeId ? guidePiece(ctx, typeId) : undefined;
       const top = item ? ctx.itemTop(item.uid) : null;
       return top && item ? { kind: 'world', x: top.x, y: top.y, z: top.z, box: false, uid: item.uid } : null;
     }

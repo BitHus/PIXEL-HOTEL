@@ -647,7 +647,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
   let v2CookAsked = false;
   let v2BrewAsked = false;
-  let v2Brews: readonly { readyAt: number }[] = [];
+  let v2Brews: TavernView['brews'] = [];
   let v2BrewAts: number[] = [];
   /** LAND MARKS: a seed is in the bag (the plant step's mark needs one; polled). */
   let v2HasSeed = false;
@@ -657,7 +657,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2WallId: string | null = null;
   let v2Dish = false;
   /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
-  let v2Cooks: readonly { readyAt: number }[] = [];
+  let v2Cooks: TavernView['cooks'] = [];
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
   // Standing there ticks the land_walk step (a state, like the cellar: sent on every poll) and shows the deed card once per device.
   const deed = createDeedCard3d(ui);
@@ -908,7 +908,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
     const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
-    const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, { room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null }) : null;
+    const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, {
+      room: h.room(), items: h.roomItems(), avatar: h.avatar(), lastPunched: v2Cell, itemTop: h.itemTop, landDoor: h.landDoorSpot?.() ?? null,
+      brews: barrelStep || waitStep ? v2Brews : undefined,
+      cooks: cookPh === 'cooking' || cookPh === 'ready' ? v2Cooks : undefined,
+    }) : null;
     // One signal: while a control inside the bag drawer glows, the bag button under it does not.
     const dom = spot?.kind === 'dom' && panelDom === null ? spot.el : null;
     if (dom !== hlDom) {

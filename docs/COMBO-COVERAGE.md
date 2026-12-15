@@ -2,7 +2,7 @@
 
 ## December 15 follow-up studies
 
-Each study links sources, distinguishes player reports from verified behavior and gives five experiments with acceptance checks. Use [the roadmap](ROADMAP.md) for priorities. The 25 experiments here build on the 25 checks below. They include one shipped interaction in this batch (SG5) and several hypotheses to reproduce first.
+Each study links sources, distinguishes player reports from verified behavior and gives five experiments with acceptance checks. Use [the roadmap](ROADMAP.md) for priorities. The 25 experiments here build on the 25 checks below. The land splice question, kitchen batch marker and one-world land hint are built. Test these in a continuous session alongside the remaining hypotheses.
 
 | Study | First thing to try | What to watch |
 | --- | --- | --- |

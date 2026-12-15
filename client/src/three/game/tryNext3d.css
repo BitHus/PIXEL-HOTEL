@@ -1,4 +1,4 @@
-/* GP3-1 TRY NEXT card (game/tryNext3d.ts): Lantern Dark panel, up to 3 goal rows (title, one-line why, Go). */
+/* GP3-1 TRY NEXT card (game/tryNext3d.ts): Lantern Dark panel, up to 3 goal rows (title, reason and action). */
 #ui .trynext-panel .tn-list {
   display: flex;
   flex-direction: column;
@@ -28,5 +28,6 @@
 }
 #ui .trynext-panel .tn-go {
   min-width: 56px;
-  min-height: 44px;
+  flex-shrink: 0;
+  min-height: 46px;
 }
