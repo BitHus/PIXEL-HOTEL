@@ -6,6 +6,8 @@ import { getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type Por
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { nodeLook, WALL_H } from './mineLayout.ts';
+import { oreTraces, type OreTrace } from './oreTrace.ts';
 import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
@@ -54,6 +56,52 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let count = 0;
   let fallback = '';
   let lastPair: string | null = null;
+  const trace = el('button', 'mine3d-trace', 'Trace');
+  trace.type = 'button';
+  trace.hidden = true;
+  const marks = Array.from({ length: 6 }, () => {
+    const dot = el('span', 'mine3d-route-mark');
+    dot.hidden = true;
+    dot.setAttribute('aria-hidden', 'true');
+    ui.append(dot);
+    return dot;
+  });
+  let choices: OreTrace[] = [];
+  let active: OreTrace | undefined;
+  function resetTrace() {
+    active = undefined;
+    choices = [];
+    trace.hidden = true;
+    for (const mark of marks) mark.hidden = true;
+    checkAfter = 0;
+  }
+  trace.onclick = () => {
+    active = choices[active ? choices.indexOf(active) + 1 : 0];
+    checkAfter = 0;
+  };
+  function updateTrace(run: DungeonRun, lit: ReadonlySet<number>) {
+    choices = oreTraces(run, lit);
+    active = choices.find(route => route.cell === active?.cell);
+    const next = choices[active ? choices.indexOf(active) + 1 : 0];
+    trace.hidden = !choices.length;
+    const label = !active ? 'Trace' : next ? 'Next' : 'Clear';
+    if (trace.textContent !== label) trace.textContent = label;
+    trace.title = next ? 'Trace ' + getMaterialType(next.item).name : 'Clear ore trail';
+    trace.setAttribute('aria-label', trace.title);
+  }
+  function drawTrace(run: DungeonRun, rig: CameraRig) {
+    for (const [index, mark] of marks.entries()) {
+      const cell = active?.steps[index];
+      mark.hidden = cell === undefined;
+      if (cell === undefined) continue;
+      const solid = !!run.dig?.kinds[cell];
+      const y = solid ? (run.dig?.cave ? nodeLook(cell).h : WALL_H) : 0.12;
+      const p = rig.toScreen(oreAt.set(cell % run.map.cols + 0.5, y, Math.floor(cell / run.map.cols) + 0.5));
+      mark.classList.toggle('cut', solid);
+      mark.classList.toggle('target', active?.cell === cell);
+      mark.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) rotate(45deg)';
+    }
+  }
   function refreshPair(run: DungeonRun): void {
     if (pairLine.hidden || run.status === 'dead' || run.status === 'left') return;
     const pair = orePair(run.bag);
@@ -61,6 +109,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     const key = pair.join(',') + ':' + (blocked ?? '');
     if (lastPair === key) return;
     lastPair = key;
+    resetTrace();
     count = pair.length;
     checkAfter = 0;
     pairLine.classList.toggle('done', count === 2);
@@ -80,6 +129,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       } else slot.textContent = '?';
       pairLine.append(slot);
     }
+    pairLine.append(trace);
   }
   top.append(depth, tripLine, pairLine, hpBar, ropeBar);
   const arrow = el('div', 'mine3d-arrow');
@@ -121,18 +171,23 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     show(on) {
       top.hidden = !on;
       bar.setHidden(!on);
-      if (!on) arrow.hidden = true;
+      if (!on) { arrow.hidden = true; resetTrace(); }
       document.body.classList.toggle('in-mine3d', on);
     },
     prospect(enabled) {
+      resetTrace();
       pairLine.hidden = !enabled;
       lastPair = null;
     },
     prospectHint(run, lit, rig, from, t) {
       // Route search is independent of the frame rate. Recheck immediately after a bag change.
-      if (pairLine.hidden || count === 2 || run.status !== 'active' || t < checkAfter) return;
+      if (pairLine.hidden || count === 2) return;
+      if (run.status !== 'active') return resetTrace();
+      if (t >= checkAfter) updateTrace(run, lit);
+      drawTrace(run, rig);
+      if (t < checkAfter) return;
       checkAfter = t + 0.3;
-      const cell = nextProspect(run, lit);
+      const cell = active?.cell ?? nextProspect(run, lit);
       const kind = cell === null ? null : run.dig?.kinds[cell];
       if (cell === null || !kind) {
         if (!bearing.hidden) {
@@ -141,11 +196,12 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
         }
         return;
       }
-      const text = `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
+      const text = active ? 'Trace ' + getMineBlock(kind).name + ' (' + active.steps.length + ')' : `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
       if (pairText.textContent !== text) pairText.textContent = text;
       // Project at the same height as the player so the arrow follows camera rotation.
       const cols = run.map.cols;
-      const to = rig.toScreen(oreAt.set(cell % cols + 0.5, 0.8, Math.floor(cell / cols) + 0.5));
+      const aim = active?.steps[0] ?? cell;
+      const to = rig.toScreen(oreAt.set(aim % cols + 0.5, 0.8, Math.floor(aim / cols) + 0.5));
       const angle = Math.atan2(to.y - from.y, to.x - from.x);
       bearing.style.transform = `rotate(${angle}rad)`;
       const direction = directions[(Math.round(angle * 4 / Math.PI) + 8) % 8]!;

@@ -2,7 +2,7 @@
 // search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
-import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, seedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { BUILD_STYLES } from '../../ui/buildStyles.ts';
 import { WARDROBE_SLOTS, WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
@@ -103,10 +103,10 @@ export function inventoryEntries(
 const fold = (s: string): string => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
 /** Bait is a view of eligible Food stacks. Use the same family and value checks as baitOffers. */
-function isBait(e: InvEntry): boolean {
-  if (e.tab !== 'food' || e.kind !== 'material' || e.count < 1) return false;
+export function eligibleBaitFamily(e: InvEntry) {
+  if (e.tab !== 'food' || e.kind !== 'material' || e.count < 1) return null;
   const family = baitFamilyOf(e.id);
-  return family !== null && baitOk(e.id, family);
+  return family !== null && baitOk(e.id, family) ? family : null;
 }
 
 const BLOCK_KITS = BUILD_STYLES.map(style => style.name);
@@ -121,7 +121,7 @@ export function ownedBlockKits(entries: readonly InvEntry[]): BlockKit[] {
 /** The entries of a tab whose name holds the search text (every word of it). */
 export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query = '', kit: BlockKit | null = null): InvEntry[] {
   const words = fold(query).split(/\s+/).filter((w) => w !== '');
-  return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && isBait(e)))
+  return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && eligibleBaitFamily(e) !== null))
     && (tab !== 'blocks' || !kit || (e.count > 0 && kits.get(kit)?.has(e.id)))
     && words.every((w) => fold(e.name).includes(w)));
 }
@@ -131,7 +131,7 @@ export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> 
   const c: Record<InvTab, number> = { all: entries.length, blocks: 0, seeds: 0, bait: 0, food: 0, furniture: 0, clothes: 0, tools: 0, other: 0 };
   for (const e of entries) {
     c[e.tab]++;
-    if (isBait(e)) c.bait++;
+    if (eligibleBaitFamily(e) !== null) c.bait++;
   }
   return c;
 }
@@ -147,6 +147,21 @@ function grouped(entries: readonly InvEntry[], key: (entry: InvEntry) => string)
     else groups.set(label, [e]);
   }
   return groups;
+}
+
+/** One continuous bag. Preserve the chosen sort within each family, even for pinned items. */
+export function bagGrid(entries: readonly InvEntry[], query = ''): InvEntry[] {
+  const style = ownedBlockKits(entries).find(k => fold(k) === fold(query.trim()));
+  const visible = style
+    ? entries.filter(e => kits.get(style)?.has(e.id) || fold(e.name).includes(fold(style)))
+    : filterEntries(entries, 'all', query);
+  const seeds: InvEntry[] = [];
+  const rest: InvEntry[] = [];
+  for (const e of visible) {
+    if (e.tab === 'seeds' && seedFamily(e.id) === 'block') seeds.push(e);
+    else rest.push(e);
+  }
+  return seeds.concat(inventorySections(rest, 'all').flatMap(section => section.entries));
 }
 
 /** Entries have already been filtered and sorted. Keep the seed families together at the end of All. */

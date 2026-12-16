@@ -1,0 +1,30 @@
+import {
+  DRINK_TYPES, FIXED_FOOD_TYPES, SEED_YIELD, STOVE_BATCH_MAX, batchInputs, getMaterialType,
+  type CropType, type MaterialId,
+} from '@pixel-hotel/shared';
+
+type Stock = Partial<Record<MaterialId, number>>;
+
+/** Budget for a full basic stove batch or one barrel. Count only bag stock and the minimum ripe yield. */
+export function seedPlans(crop: CropType, bag: Stock) {
+  const price = crop.seedPrice;
+  if (price === null) return [];
+  const plan = (name: string, output: string, inputs: Stock) => {
+    const need = inputs[crop.id]!;
+    const plant = Math.max(0, Math.ceil((need - (bag[crop.id] ?? 0)) / SEED_YIELD[crop.rank].min));
+    const buy = Math.max(0, plant - (bag[crop.seed] ?? 0));
+    const missing: string[] = [];
+    for (const [id, count] of Object.entries(inputs) as [MaterialId, number][]) {
+      if (id === crop.id) continue;
+      const short = count - (bag[id] ?? 0);
+      if (short > 0) missing.push(getMaterialType(id).name + ' x' + short);
+    }
+    return { name, output, need, plant, buy, cost: buy * price, missing };
+  };
+  // Prefer a recipe whose other ingredients are already on hand. Preserve cookbook order for ties.
+  const meals = FIXED_FOOD_TYPES.filter(f => f.inputs[crop.id])
+    .map(f => plan(f.name, STOVE_BATCH_MAX + ' dishes', batchInputs(f, STOVE_BATCH_MAX)));
+  const brews = DRINK_TYPES.filter(d => !d.event && d.inputs[crop.id])
+    .map(d => plan(d.name, d.mugs + ' mugs', d.inputs));
+  return [meals, brews].flatMap(list => list.sort((a, b) => a.missing.length - b.missing.length).slice(0, 1));
+}

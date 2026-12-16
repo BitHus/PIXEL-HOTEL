@@ -54,19 +54,16 @@ for (const [name, w, h] of [['phone', 360, 780], ['land', 780, 360], ['desk', 12
   await page.waitForTimeout(600);
   console.log(name, 'after inv open', JSON.stringify(await state()));
   await page.screenshot({ path: `${out}/${tag}-${name}-1-inv.png` });
-  // Food & drink tab, the first item picked.
-  await click('.inv3d-tab[data-tab="food"]');
-  await click('.inv3d-grid .inv3d-cell');
+  await click('.inv3d-cell[data-id="turnip"]');
   await page.screenshot({ path: `${out}/${tag}-${name}-2-inv-item.png` });
-  // A bought chair: Furniture tab, pick it, Hotbar, then hotbar slot 2.
+  // Pick a bought chair and assign its hotbar slot.
   await page.evaluate(async () => {
     const p = window.__ph3d;
     await p.api.grantGuide(300);
     await p.api.buyCatalog('chair');
     await p.inventory.refresh();
   });
-  await click('.inv3d-tab[data-tab="furniture"]');
-  await click('.inv3d-grid .inv3d-cell');
+  await click('.inv3d-cell[data-id="chair"]');
   console.log(name, 'chair actions', JSON.stringify(await page.locator('.inv3d-info .inv3d-act').allTextContents()));
   await click('.inv3d-info .inv3d-act:has-text("Hotbar")');
   await page.screenshot({ path: `${out}/${tag}-${name}-2b-assign.png` });

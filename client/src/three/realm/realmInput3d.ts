@@ -56,6 +56,7 @@ import {
   type RealmResult,
   type RealmState,
   type RealmTarget,
+  type ToolKit,
   type SeedId,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
@@ -111,6 +112,7 @@ export interface RealmInputHooks {
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
   /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
+  shovel?(): ToolKit['shovel'];
   /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
   rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
@@ -264,7 +266,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (bed) {
       const realm = h.realm();
       const side = realm && tool === bed.seed && Math.hypot(b.x - bed.x, b.z - bed.z) < KEEP_MOVE
-        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus()) : null;
+        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus(), h.shovel?.()) : null;
       if (side) return { ...side, kind: 'punch', n: [0, 1, 0] };
       bed = null;
     }

@@ -79,8 +79,19 @@ export function lineTierOf(tools: ToolTiers | undefined): SweepTier {
   return typeof tools === 'string' ? tools : tools.pickaxe;
 }
 
+/** Number of planting targets a shovel can line up. Each target still needs one seed and a separate press. */
+export const FOOD_BED = {
+  hand: { width: 3, rows: 1 },
+  copper: { width: 5, rows: 1 },
+  iron: { width: 7, rows: 1 },
+  steel: { width: 7, rows: 2 },
+} as const satisfies Record<SweepTier, { width: number; rows: number }>;
+
 /** Workshop text of a shovel (the tool is picked by itself when you punch soil). */
 export function shovelEffect(s: ShovelType): string {
-  const less = Math.round((1 - SHOVEL_HIT_FACTOR[SHOVEL_TIER_OF_SHOVEL[s.id] ?? 'hand']) * 100);
-  return `Soil (dirt, grass, sand, clay) breaks in ${less}% fewer hits. Used by itself when you punch soil.`;
+  const tier = SHOVEL_TIER_OF_SHOVEL[s.id] ?? 'hand';
+  const less = Math.round((1 - SHOVEL_HIT_FACTOR[tier]) * 100);
+  const { width, rows } = FOOD_BED[tier];
+  const extent = rows === 2 ? 'two rows of ' + width : 'a row of ' + width;
+  return `Dig soil in ${less}% fewer hits. Start in the middle and tap Plant for each crop, up to ${extent}.`;
 }

@@ -1,13 +1,14 @@
 // The shore is a 24 x 12 walkable rectangle. Keep the surf, piles and headlands outside it.
 import * as THREE from 'three';
-import type { PaletteName } from '@pixel-hotel/shared';
+import { shoreFind } from './shoreFind3d.ts';
+import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 
 export const stormPier = [-4, 9.9] as const;
 export const stormLight = [-9.4, -5.3] as const;
 
-export function createBeachScene(scene: THREE.Scene) {
+export function createBeachScene(scene: THREE.Scene, snow = false) {
   const root = new THREE.Group();
   root.name = 'Town beach';
   scene.add(root);
@@ -201,6 +202,16 @@ export function createBeachScene(scene: THREE.Scene) {
     slab(stall, x, 1.87, 1.05, 0.44, 0.31, 0.14, colour);
     slab(stall, x, 1.8, 1.05, 0.31, 0.07, 0.14, colour);
   }
+  // Snow settles on the sheltered roof edges, with the fabric stripes still visible.
+  if (snow) {
+    cyl(tower, 0.13, 0.67, 0.49, 'white', 0, 8.31, 0, 10);
+    slab(sign, 0, 1.15, 0, 3.36, 0.09, 0.34, 'white');
+    for (let i = 0; i < 9; i++) {
+      const depth = 0.39 + 0.095 * ((i * 3) % 5);
+      const z = -1.08 + depth / 2;
+      slab(stall, (i - 4) * 0.44, 2.44 - z * 0.234, z, 0.44, 0.085, depth, 'white').rotation.x = 0.23;
+    }
+  }
   slab(stall, 0, 0.12, 0.38, 3.18, 0.66, 0.64, 'walnut');
   slab(stall, 0, 0.78, 0.37, 3.46, 0.16, 0.82, 'tan');
   for (const x of [-1, 0, 1]) {
@@ -254,7 +265,25 @@ export function createBeachScene(scene: THREE.Scene) {
   light.position.copy(tower.position);
   light.scale.copy(tower.scale);
   light.visible = bottle.visible = false;
+  // Each tide has one of each item. Reposition the same four meshes on refresh.
+  const drops = new Map<ThingId, THREE.Group>();
   return {
+    finds(wave: ReturnType<typeof beachTide>, spots: readonly (readonly [number, number])[]) {
+      for (const drop of drops.values()) drop.visible = false;
+      for (const i of wave.slots) {
+        const id = wave.items[i]!;
+        let drop = drops.get(id);
+        if (!drop) {
+          drop = batch(shoreFind(id), true);
+          drop.name = 'shore-' + id;
+          drop.scale.setScalar(1.18);
+          drops.set(id, drop);
+        }
+        const [x, z] = spots[i]!;
+        drop.position.set(x, 0, z);
+        drop.visible = true;
+      }
+    },
     storm(onPier: boolean, lit: boolean) {
       bottle.visible = onPier;
       light.visible = lit;

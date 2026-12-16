@@ -255,3 +255,13 @@
 #ui .find-row .find-go { flex: none; min-width: 44px; min-height: 44px; max-width: 40%; white-space: normal; line-height: 1.15; }
 #ui .find-none { margin: 6px 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-muted, #8b9bb4); }
 @media (max-width: 440px) { #ui .find-row { gap: 6px; } #ui .find-row .find-go { font-size: var(--fs-xs, 11px); padding-left: 6px; padding-right: 6px; } }
+
+/* Recipe plans only appear inside the seed purchase sheet. */
+.confirm-panel.buy-sheet.seed-sheet {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+.seed-sheet > * { flex-shrink: 0; }
+.seed-plans { display: grid; gap: 4px; }
+.seed-plan { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px; }
+.seed-plan .btn { flex: none; }

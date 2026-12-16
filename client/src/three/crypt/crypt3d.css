@@ -28,6 +28,18 @@ body.in-crypt3d .guide-pointer {
 .crypt3d-haul { flex-basis: 100%; white-space: pre-line; font-size: 13px; line-height: 16px; }
 .crypt3d-haul::first-line { color: #85f4ff; }
 .crypt3d-wisps { color: #85f4ff; font-size: 13px; max-width: 154px; }
+.crypt3d-wing { color: #ffe393; font-size: 13px; max-width: 185px; }
+.crypt3d-wing button {
+  pointer-events: auto;
+  font: inherit;
+  color: #ffe393;
+  background: #291931;
+  border: 1px solid #d6aa59;
+  border-radius: 6px;
+  min-height: 42px;
+  margin: 3px 4px 0 0;
+  padding: 3px 7px;
+}
 .crypt3d-floor {
   font-size: var(--fs-md, 16px);
 }

@@ -1,0 +1,34 @@
+import * as THREE from 'three';
+import { expect, it } from 'vitest';
+import { blockCenter, newRun } from '@pixel-hotel/shared';
+import { BellWing3d } from './bellWing3d.ts';
+import { WispTrail3d } from './wispTrail3d.ts';
+import type { CryptHud3d } from './cryptHud3d.ts';
+
+it('offers the bell on its tile, stays optional, hides the panel on retreat and clears all markers on leave', () => {
+  const panel = { root: { hidden: true }, line: {}, select: {}, retreat: {} } as CryptHud3d['wing'];
+  const scene = new THREE.Scene();
+  const r = newRun({ seed: 15, xp: 0, gear: [], potions: 1, life: true, mobs: true, dodge: true });
+  const wisps = new WispTrail3d(scene, () => {});
+  wisps.reset(r);
+  const view = new BellWing3d(scene, panel, () => r, wisps, () => {});
+  const seen = new Set(r.map.blocks.map((_, i) => i));
+  view.floor(r);
+  expect(view.draw(r, seen)).toBe(false);
+  expect(panel.root.hidden).toBe(true);
+  const arch = r.map.decor!.find(d => d.kind === 'vault_arch')!;
+  Object.assign(r.player, blockCenter(arch.c, arch.r));
+  expect(view.draw(r, seen)).toBe(false);
+  expect(panel.root.hidden).toBe(false);
+  expect(panel.select.textContent).toContain('Start');
+  panel.select.onclick!({} as PointerEvent);
+  expect(view.draw(r, seen)).toBe(true);
+  expect(panel.line.textContent).toContain('45s');
+  expect(panel.retreat.hidden).toBe(false);
+  expect(scene.children.some(node => node.visible)).toBe(true);
+  panel.retreat.onclick!({} as PointerEvent);
+  expect(view.draw(r, seen)).toBe(false);
+  expect(panel.root.hidden).toBe(true);
+  view.clear();
+  expect(scene.children.some(node => node.visible)).toBe(false);
+});

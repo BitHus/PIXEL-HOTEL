@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, baitOffers, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
-import { ownedBlockKits, filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
+import { bagGrid, ownedBlockKits, filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
 const block = ofGroup('block');
@@ -170,4 +170,15 @@ describe('inventory drawer model', () => {
     expect(freeHotbarSlot(['a', null, 'b'])).toBe(1);
     expect(freeHotbarSlot(['a', 'b'])).toBeNull();
   });
+});
+
+it('packs block seeds directly before blocks and keeps all other stacks, slots and search intact', () => {
+  const i = inv();
+  i.hotbar = ['stone', 'turnip_seed', 'dirt_seed', 'dirt', 'stone_seed', null];
+  Object.assign(i.materials, { stone: 3, dirt: 4, dirt_seed: 5, stone_seed: 6, turnip_seed: 7 });
+  const entries = inventoryEntries(i);
+  const items = bagGrid(entries);
+  expect(items.slice(0, 4).map(e => e.id)).toEqual(['dirt_seed', 'stone_seed', 'stone', 'dirt']);
+  expect(items.map(e => e.id).sort()).toEqual(entries.map(e => e.id).sort());
+  expect(bagGrid(entries, 'Dirt').map(e => e.hotbar)).toEqual([2, 3]);
 });

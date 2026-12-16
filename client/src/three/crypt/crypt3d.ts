@@ -14,6 +14,7 @@ import {
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
 import { ActionRing3d } from './actionRing3d.ts';
+import { BellWing3d } from './bellWing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import { wispFloorNote } from './wispScore.ts';
 import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
@@ -174,6 +175,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   });
   hud.empty((text) => toast(text));
   const wisps = new WispTrail3d(scene, hud.wisps);
+  const wing = new BellWing3d(scene, hud.wing, () => active && !halted && !document.hidden && (h.steerOk?.() ?? true) ? run : null, wisps, toast);
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
   // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' on a chest / the stairs within
   // ACTION_USE_REACH; a ring marks the enemy ACTION would hit within ACTION_RING_PX. Only for a finger with the thumbs scheme (h.thumbs).
@@ -293,6 +295,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   function newFloor(r: DungeonRun): void {
     fog.reset();
     wisps.reset(r);
+    wing.floor(r);
     applyLook(r);
     map.setFloor(r);
     mobs.clear();
@@ -333,6 +336,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     setPeopleRim(RIM_COOL);
     me.c.hold('sword');
     me.setRunMode(true);
+    wing.clear();
     newFloor(r);
     // RT4: the first floor's mood line (deeper floors say it with the stairs toast).
     if (!paused) toast(moodLine(moodOf(r), r.floor));
@@ -704,6 +708,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     life.clear();
     shrine.clear();
+    wing.clear();
     bossFx.clear();
     traps.clear();
     window.clearTimeout(veilTimer);
@@ -903,7 +908,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const ax = disp.x / U;
       const az = disp.y / U;
       fog.update(r.map, disp, sightPx);
-      if (!halted && !document.hidden) wisps.draw(r, fog.seen, prefersReducedMotion());
+      if (!halted && !document.hidden) {
+        if (wing.draw(r, fog.seen)) wisps.hide();
+        else wisps.draw(r, fog.seen, prefersReducedMotion());
+      }
       const g = rig.ground();
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });

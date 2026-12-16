@@ -1,38 +1,26 @@
 import { bagBait, createBagFishGoal, setBagBait } from './bagBait.ts';
 // INVENTORY DRAWER (2.19, owner 1 Dec: "the inventory you slide UP"; NOTES 3D DRAWERS; patterns of Growtopia / Pixel Worlds, our own look).
 // The hotbar row is the drawer's PEEK and stays as it is; a grab handle sits on its top edge. Drag the handle (or swipe up on the hotbar
-// with a finger), tap the Bag button or press I: a Lantern Dark sheet slides up under the hotbar, which rides on its top edge. In it: tabs
-// (All, Blocks, Seeds, Food & drink, Furniture, Clothes, Other), a search field, a dense grid of icons with counts and rank borders, and
+// with a finger), tap the Bag button or press I. Search and sort share a single continuous grid above
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
-// card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { baitEffectText, baitFamilyOf, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
+// card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (stack order) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
+import { baitEffectText, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
-import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
+import { pixelIcon } from '../../ui/pixelIcons.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
-import { ownedBlockKits, type BlockKit, filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, inventorySections, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
+import { bagGrid, eligibleBaitFamily, type InvEntry } from './inventoryModel3d.ts';
 import {
   applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
 import './inventoryDrawer3d.css';
 
-const TAB_ICON: Record<InvTab, IconName> = {
-  all: 'bag',
-  blocks: 'bricks',
-  seeds: 'sprout',
-  bait: 'fish',
-  food: 'food',
-  furniture: 'chair',
-  clothes: 'shirt',
-  tools: 'pickaxe',
-  other: 'wood',
-};
 
 /** The top bar's height plus a gap: the lifted hotbar never goes under it (CSS px). */
 const TOP_CLEAR = 60;
@@ -43,10 +31,6 @@ export interface InventoryDrawerHooks {
   storage: SaveStorage;
   /** SH2: is this stack held or worn right now (a check on its cell)? */
   equipped(id: string): boolean;
-  /** GP3-4 COULD TRY: does this seed get a ring in Seeds (an untried splice pair with another bag seed)? Class `could-try` on its cell. */
-  couldTry?(id: string): boolean;
-  /** GP3-4: the player tapped a marked seed (one hint; the caller remembers its pairs). */
-  couldTryLooked?(id: string): void;
   /** GP3-6 / GP3-12: the loop line for a material ("Next: Root ale at the barrel -> the taps"), or null. */
   next?(id: string): string | null;
   furnitureMix?(id: string): string | null;
@@ -134,15 +118,24 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   const sheet = el('div', 'ui-panel inv3d');
   sheet.setAttribute('role', 'dialog');
   sheet.setAttribute('aria-label', 'Inventory');
-  const tabsRow = el('div', 'inv3d-tabs');
-  tabsRow.setAttribute('role', 'tablist');
+  const total = el('strong', 'inv3d-total');
+  let fishing = false;
+  const hook = el('button', 'btn inv3d-hook');
+  hook.type = 'button';
+  hook.append(pixelIcon('fish'));
+  hook.setAttribute('aria-label', 'Fishing goal and bait');
+  hook.addEventListener('click', () => {
+    fishing = !fishing;
+    grid.scrollTop = 0;
+    draw();
+  });
   const find = el('input', 'inv3d-find');
   find.type = 'search';
-  find.placeholder = 'Find';
+  find.placeholder = 'Find item or style';
   find.setAttribute('aria-label', 'Find an item');
   find.maxLength = 24;
   const head = el('div', 'inv3d-head');
-  head.append(tabsRow, find);
+  head.append(total, find, hook);
   // SH3: the hotbar slots as the first row of the bag (tap a slot after picking an item to put it there; drag on a mouse) + Sort.
   const rowEl = el('div', 'inv3d-hotrow');
   const slotsEl = el('div', 'inv3d-slots');
@@ -178,15 +171,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   handle.append(el('span', 'inv3d-grip'));
   h.hotbar.append(handle);
 
-  // D21: the drawer opens on the last chip of this device (device storage, never the save).
-  let tab: InvTab = 'all';
-  try {
-    tab = parseTab(h.storage.get(TAB_KEY));
-  } catch {
-    tab = 'all';
-  }
   let query = '';
-  let kit: BlockKit | null = null;
   let entries: readonly InvEntry[] = [];
   let picked: string | null = null;
   let dragId: string | null = null;
@@ -207,43 +192,6 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     }
   };
 
-  const tabButtons = new Map<InvTab, { b: HTMLButtonElement; n: HTMLElement }>();
-  // The selected label expands after draw(). Keep it clear of the right fade without scrolling the page.
-  function revealTab(): void {
-    const button = tabButtons.get(tab)?.b;
-    if (!button) return;
-    const strip = tabsRow.getBoundingClientRect();
-    const chip = button.getBoundingClientRect();
-    const right = strip.right - parseFloat(getComputedStyle(tabsRow).paddingRight);
-    if (chip.left < strip.left) tabsRow.scrollLeft -= Math.ceil(strip.left - chip.left);
-    else if (chip.right > right) tabsRow.scrollLeft += Math.ceil(chip.right - right);
-  }
-  for (const t of INV_TABS) {
-    const b = el('button', 'btn inv3d-tab');
-    b.type = 'button';
-    b.dataset.tab = t;
-    b.setAttribute('role', 'tab');
-    b.title = INV_TAB_LABEL[t];
-    b.setAttribute('aria-label', INV_TAB_LABEL[t]);
-    const n = el('span', 'inv3d-tab-n');
-    b.append(pixelIcon(TAB_ICON[t]), el('span', 'inv3d-tab-name', INV_TAB_LABEL[t]), n);
-    b.addEventListener('click', () => {
-      tab = t;
-      kit = null;
-      grid.scrollTop = 0;
-      lastTap = null;
-      picked = null;
-      try {
-        h.storage.set(TAB_KEY, t);
-      } catch {
-        /* not remembered */
-      }
-      draw();
-      revealTab();
-    });
-    tabButtons.set(t, { b, n });
-    tabsRow.append(b);
-  }
   find.addEventListener('input', () => {
     query = find.value;
     grid.scrollTop = 0;
@@ -291,8 +239,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   }
 
   function toggleBait(e: InvEntry): void {
-    const family = baitFamilyOf(e.id);
-    if (!family || tab !== 'bait') return;
+    const family = eligibleBaitFamily(e);
+    if (!family) return;
     setBagBait(bagBait()?.dish === e.id ? null : { dish: e.id, family });
     draw();
   }
@@ -309,14 +257,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     icon.alt = '';
     const words = el('span', 'inv3d-info-words');
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
-    const family = tab === 'bait' ? baitFamilyOf(e.id) : null;
-    if (family) {
-      const active = bagBait()?.dish === e.id;
-      const use = button(active ? 'Remove' : 'Use bait', e.name, () => toggleBait(e), 'primary');
-      words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', baitEffectText(family)));
-      info.replaceChildren(icon, words, use);
-      return;
-    }
+    const family = eligibleBaitFamily(e);
     const action = h.action(e);
     const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
@@ -324,12 +265,16 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;
     const nextEl = next ? chainEl(next) : null;
     const acts = el('span', 'inv3d-acts');
+    if (family) {
+      const active = bagBait()?.dish === e.id;
+      acts.append(button(active ? 'Unhook' : 'Use bait', baitEffectText(family), () => toggleBait(e), 'primary'));
+    }
     if (action) acts.append(button(action, action + ' ' + e.name, () => h.equip(e), 'primary'));
     if (e.kind === 'furniture') {
       const b = button('Place', 'Place it in this room', () => {
         d.close();
         h.place(e.id);
-      }, 'primary');
+      }, 'primary inv3d-place');
       b.disabled = e.count === 0 || !h.usable(e.id);
       acts.append(b);
     }
@@ -358,18 +303,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   }
 
   function draw(): void {
-    const counts = tabCounts(entries);
-    for (const [t, { b, n }] of tabButtons) {
-      const on = t === tab;
-      b.classList.toggle('on', on);
-      b.setAttribute('aria-selected', String(on));
-      n.textContent = counts[t] > 0 ? String(counts[t]) : '';
-      b.classList.toggle('none', counts[t] === 0 && t !== 'all');
-    }
-    const presets = tab === 'blocks' ? ownedBlockKits(entries) : [];
-    if (kit && !presets.includes(kit)) kit = null;
-    const sections = inventorySections(sortEntries(filterEntries(entries, tab, query, kit), meta.sort, meta), tab);
-    if (picked !== null && !sections.some(group => group.entries.some(e => e.id === picked))) picked = null;
+    const visible = bagGrid(sortEntries(entries, meta.sort, meta), query);
+    total.textContent = 'Bag ' + visible.length;
+    hook.setAttribute('aria-expanded', String(fishing));
+    hook.classList.toggle('on', fishing || !!bagBait());
+    if (picked !== null && !visible.some(e => e.id === picked)) picked = null;
     const cell = (e: InvEntry): HTMLElement => {
       // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
       const marks: HTMLElement[] = [];
@@ -398,79 +336,39 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }
       c.classList.toggle('dim', e.count === 0 || (e.kind === 'furniture' && !h.usable(e.id)));
       c.classList.toggle('picked', e.id === picked);
-      c.classList.toggle('could-try', tab === 'seeds' && h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
         const at = performance.now();
-        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && (tab === 'bait' || !!h.action(e));
+        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && !!h.action(e);
         lastTap = equip ? null : { id: e.id, at };
         picked = e.id;
         looked(e);
-        if (c.classList.contains('could-try')) {
-          c.classList.remove('could-try');
-          h.couldTryLooked?.(e.id);
-        }
         c.querySelector('.inv3d-new')?.remove();
         c.classList.remove('is-new');
         for (const o of grid.querySelectorAll('.inv3d-cell.picked')) o.classList.remove('picked');
         if (picked) c.classList.add('picked');
         drawInfo();
-        if (tab === 'bait') {
-          if (equip) toggleBait(e);
-          return;
-        }
+        if (fishing && eligibleBaitFamily(e)) return;
         if (equip) h.equip(e);
         else if (hotbarable(e)) h.use(e);
         else void h.quick(e).then(drawSlots);
       });
       return c;
     };
-    empty.textContent = entries.length === 0 ? 'Nothing here yet.' : query.trim() !== '' ? 'Nothing by that name.' : `No ${INV_TAB_LABEL[tab].toLowerCase()} in your bag.`;
+    empty.textContent = entries.length === 0 ? 'Nothing here yet.' : 'Nothing by that name.';
     const nodes: HTMLElement[] = [];
-    if (presets.length) {
-      // Keep the filter reachable even if the current search has no matches.
-      const header = el('div', 'inv3d-group inv3d-kits');
-      header.setAttribute('role', 'group');
-      header.setAttribute('aria-label', 'Filter owned blocks');
-      header.append(pixelIcon(TAB_ICON.blocks), el('span', '', INV_TAB_LABEL.blocks));
-      for (const preset of presets) {
-        const toggle = button(preset, 'Filter owned ' + preset.toLowerCase() + ' blocks', () => {
-          kit = kit === preset ? null : preset;
-          lastTap = null;
-          grid.scrollTop = 0;
-          draw();
-          grid.querySelector<HTMLButtonElement>('[data-kit="' + preset + '"]')?.focus({ preventScroll: true });
-        }, 'inv3d-kit');
-        toggle.dataset.kit = preset;
-        toggle.setAttribute('aria-pressed', String(kit === preset));
-        toggle.classList.toggle('on', kit === preset);
-        header.append(toggle);
-      }
-      nodes.push(header);
-      if (!sections.length) nodes.push(empty);
-    }
-    for (const section of sections) {
-      if (presets.length) {
-        nodes.push(...section.entries.map(cell));
-        continue;
-      }
-      const title = el('h3', 'inv3d-group', section.label);
-      title.prepend(pixelIcon(TAB_ICON[tab === 'bait' ? 'bait' : section.entries[0]!.tab]));
-      nodes.push(title, ...section.entries.map(cell));
-    }
-    if (tab === 'bait') {
+    if (fishing) {
       const header = el('div', 'inv3d-bait');
       const bait = bagBait();
       const label = bait ? getMaterialType(bait.dish as MaterialId).name : 'No bait';
       header.append(el('span', '', label + (bait ? ' on hook' : ' needed to fish')));
       if (bait) header.append(button('Remove', 'Fish without bait', () => { setBagBait(null); draw(); }));
-      nodes.unshift(header);
-      if (!counts.bait) nodes.push(el('div', 'inv3d-bait', 'Cook a bait dish, such as Roasted turnip.'));
+      nodes.push(header);
+      nodes.push(el('div', 'inv3d-bait', entries.some(eligibleBaitFamily) ? 'Pick a dish below, then tap Use bait.' : 'Cook a bait dish, such as Roasted turnip.'));
       const holder = el('div', 'inv3d-bait-goal');
       createBagFishGoal(holder);
       nodes.push(holder);
     }
-    grid.replaceChildren(...(nodes.length ? nodes : [empty]));
-    grid.classList.toggle('grouped', nodes.length > 0);
+    grid.replaceChildren(...nodes, ...(visible.length ? visible.map(cell) : [empty]));
     paintSort();
     drawSlots();
     drawInfo();
@@ -551,14 +449,12 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       h.bagButton.classList.toggle('on', open);
       lastTap = null;
       if (!open) {
-        kit = null;
+        fishing = false;
+        query = find.value = '';
         find.blur();
       }
       else {
-        // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).
-        if (tab !== 'all' && tab !== 'bait' && tabCounts(entries)[tab] === 0) tab = 'all';
         draw();
-        revealTab();
       }
       h.changed(open);
     },
@@ -572,7 +468,6 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   });
   window.addEventListener('resize', () => {
     d.relayout();
-    if (d.isOpen) revealTab();
   });
   window.addEventListener(
     'keydown',

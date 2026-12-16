@@ -1252,6 +1252,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
+    shovel: () => kit.shovel,
     rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => {

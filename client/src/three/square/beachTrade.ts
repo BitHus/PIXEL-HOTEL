@@ -147,7 +147,7 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     if (closed) return;
     const expired = resetAt !== undefined && Date.now() >= resetAt;
     const success = action === 'beach:swap:' + BEACH_PIER_KIT.result
-      ? 'Pier kit in Bag → Blocks. Build on Your Land.'
+      ? 'Pier kit in your bag. Build on Your Land.'
       : name + ' added to your bag.';
     await refresh(gains?.length ? success
       : expired ? 'New week. Check Nella’s new offer.' : 'No swap. Check your bag space and supplies.');

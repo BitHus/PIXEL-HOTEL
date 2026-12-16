@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import * as THREE from 'three';
-import { plantRealmSeed, realmKey, R_STONE, setCell, type Plant } from '@pixel-hotel/shared';
+import { plantRealmSeed, realmKey, R_STONE, setCell, toolKitOf, type Plant } from '@pixel-hotel/shared';
 import { realmKit } from '../../../../shared/src/realm/testKit.ts';
 import { nextBedCell } from './cropBed.ts';
 import { CropBeds } from './cropBed3d.ts';
@@ -35,6 +35,43 @@ it('ignores a changed seed, stone, an existing plant or an absent centre', () =>
   expect(nextBedCell(row, g, body, ground, 'turnip_seed', 0)).toEqual(side);
   row.plants[realmKey(side)] = { seed: 'potato_seed', plantedAt: 0, readyAt: 100 };
   expect(nextBedCell(row, g, body, ground, 'turnip_seed', 0)).toBeNull();
+});
+
+it.each([
+  ['copper_shovel', 5, 1],
+  ['iron_shovel', 7, 1],
+  ['steel_shovel', 14, 2],
+] as const)('uses the owned %s, one potato seed per press', (id, count, rows) => {
+  const { s, g, ground, body } = realmKit({ potato_seed: 16 });
+  const shovel = toolKitOf([id]).shovel;
+  let state = s;
+  let cell = ground;
+  for (let i = 1; i <= count; i++) {
+    const result = plantRealmSeed(state, g, cell, 'potato_seed', i, body);
+    if (!result.ok) throw Error(result.problem);
+    state = result.state;
+    expect(state.player.materials.potato_seed).toBe(16 - i);
+    expect(Object.keys(state.realm.plants)).toHaveLength(i);
+    const next = nextBedCell(state.realm, g, body, ground, 'potato_seed', 0, shovel);
+    if (i === count) expect(next).toBeNull();
+    else {
+      expect(next).not.toBeNull();
+      cell = next!;
+    }
+  }
+  expect(new Set(Object.keys(state.realm.plants).map(k => k.split(',')[0])).size).toBe(rows);
+  expect(state.player.wallet).toEqual(s.player.wallet);
+});
+
+it('does not jump over a stone or a different crop to finish a longer bed', () => {
+  const { s, g, ground, body } = realmKit();
+  const centre: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 100 };
+  const realm = { ...s.realm, plants: {
+    [realmKey(ground)]: centre,
+    [realmKey({ ...ground, z: ground.z + 1 })]: { ...centre, seed: 'potato_seed' as const },
+  } };
+  setCell(g, ground.x, ground.y, ground.z - 1, R_STONE);
+  expect(nextBedCell(realm, g, body, ground, 'turnip_seed', 0, 'iron')).toBeNull();
 });
 
 it('merges neighbouring crops, keeps block seeds clear and removes the last bed at harvest', () => {

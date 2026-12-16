@@ -19,6 +19,7 @@ interface Float {
 export interface CryptHud3d {
   show(on: boolean): void;
   wisps(text: string): void;
+  wing: { root: HTMLElement; line: HTMLElement; select: HTMLButtonElement; retreat: HTMLButtonElement };
   refresh(run: DungeonRun): void;
   /** Floating text over a world point (`at` gives its screen point each frame; null = it is gone). */
   float(text: string, kind: FloatKind, at: () => { x: number; y: number } | null): void;
@@ -76,7 +77,13 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   twistChip.hidden = true;
   const wisps = el('div', 'crypt3d-wisps');
   wisps.hidden = true;
-  top.append(floor, twistChip, tripLine, lootLine, hpBar, bossBox, wisps);
+  const wing = {
+    root: el('div', 'crypt3d-wing'), line: el('div'), select: el('button'), retreat: el('button'),
+  };
+  wing.root.hidden = true;
+  wing.retreat.textContent = 'Leave wing';
+  wing.root.append(wing.line, wing.select, wing.retreat);
+  top.append(floor, twistChip, tripLine, lootLine, hpBar, bossBox, wisps, wing.root);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer, veilEl);
@@ -94,6 +101,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const floats: Float[] = [];
 
   return {
+    wing,
     wisps(text) {
       if (wisps.textContent === text) return;
       wisps.textContent = text;

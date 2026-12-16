@@ -116,10 +116,10 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
       // T13C-2 (tester 13 Dec C): once a wall piece is in the bag (bought outside the tavern, or Cancel) the Catalog marks stop: the glow
       // on Buy asked for a second banner. Away from the tavern nothing glows (the piece cannot go up here; the card says go inside).
       if (bagHasWallPiece && away) return [];
-      if (bagHasWallPiece) return ['.place-bar:not([hidden]) .ok:not(:disabled)', '.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)', ...(wallCell ? [wallCell] : [])];
+      if (bagHasWallPiece) return ['.place-bar:not([hidden]) .ok:not(:disabled)', '.inv3d .inv3d-acts .inv3d-place:not(:disabled)', ...(wallCell ? [wallCell] : [])];
       return [
         '.place-bar:not([hidden]) .ok:not(:disabled)',
-        '.inv3d .inv3d-acts .inv3d-act.primary:not(:disabled)',
+        '.inv3d .inv3d-acts .inv3d-place:not(:disabled)',
         ...(wallCell ? [wallCell] : []),
         '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)',
         '.hub-card[data-wall]:not(.poor):not(.owned)',

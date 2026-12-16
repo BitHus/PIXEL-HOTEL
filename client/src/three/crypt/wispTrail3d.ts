@@ -11,6 +11,15 @@ export class WispTrail3d {
   private retryUntil = 0;
   private result = '';
 
+  get racing() {
+    return this.race.taken > 0 && this.race.finish === undefined;
+  }
+
+  hide() {
+    this.lights.visible = false;
+    this.line('');
+  }
+
   get bestMs(): number | undefined {
     return this.race.bestMs;
   }

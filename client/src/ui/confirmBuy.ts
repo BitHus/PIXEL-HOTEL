@@ -60,6 +60,10 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       // Ours only: no panel closing, no chat opening behind the question.
       e.preventDefault();
       e.stopImmediatePropagation();
+      if (e.key === 'Enter' && e.target instanceof HTMLButtonElement && q.extra?.contains(e.target)) {
+        if (!e.repeat) e.target.click();
+        return;
+      }
       finish(e.key === 'Enter' && !short(q.price));
     };
 

@@ -278,3 +278,34 @@ body.in-mine3d .guide-pointer {
   font: var(--fs-xs) / 1.15 var(--font), sans-serif;
   white-space: nowrap;
 }
+
+#ui .mine3d-trace:not([hidden]) {
+  pointer-events: auto;
+  min-height: 44px;
+  min-width: 48px;
+  padding: 3px 6px;
+  background: #262b44;
+  border: 1px solid #73eff7;
+  border-radius: 9px;
+  color: #73eff7;
+  font: inherit;
+}
+#ui .mine3d-route-mark:not([hidden]) {
+  position: absolute;
+  top: -4px;
+  left: -4px;
+  width: 8px;
+  height: 8px;
+  pointer-events: none;
+  background: #73eff7;
+  box-shadow: 0 0 0 2px #181425;
+  z-index: 3;
+}
+#ui .mine3d-route-mark.cut { background: #fee761; }
+#ui .mine3d-route-mark.target {
+  width: 16px;
+  height: 16px;
+  margin: -4px;
+  background: transparent;
+  box-shadow: 0 0 0 3px #fee761, 0 0 0 5px #181425;
+}

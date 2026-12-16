@@ -13,6 +13,20 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-03",
+      "title": "Along the tideline",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Walk through the south arch in town. Use keys, a thumb or a tap to roam South Beach and look for washed-up treasures.",
+        "Walk north to return home. The shore stays open between tides.",
+        "Your bag is one long row after another. Block seeds sit beside blocks. Tap the fish for your fishing goal.",
+        "Plan a batch at the seed stall. A better shovel lets you plant longer rows.",
+        "Trace nearby ore in the mine, or listen for a bell in the crypt. Light three flames and escape to wear a crown for the run."
+      ],
+      "ps": "P.S. Quill found one boot. He is waiting for the other tide."
+    },
+    {
       "id": "2026-12-17-02",
       "title": "Room at the table",
       "seal": "ale",

@@ -2,13 +2,15 @@
 // then one GameAPI call. Furniture goes into the bag (the first purchase of a game goes straight into placing); a bought floor or wall
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
-  isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
+  isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, SEED_YIELD, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type MaterialId, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
   ownedClothing, PREP_BONUS,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
+import { el, textButton } from '../../ui/dom.ts';
+import { seedPlans } from './seedPlans.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
@@ -73,7 +75,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     const count = (await api.getInventory()).materials[id] ?? 0;
     const roomId = h.room().id;
     const message = reward
-      ? reward + (privateRoom() ? '' : ' Bag → Seeds.')
+      ? reward + (privateRoom() ? '' : ' Seeds are in your bag.')
       : getMaterialType(id).name + ' in bag: ' + count;
     toast(message, count > 0 && privateRoom() ? {
       label: 'Hotbar',
@@ -189,11 +191,42 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     buySeeds: async (seed: Parameters<GameAPI['buySeeds']>[0]): Promise<void> => {
       const m = getMaterialType(seed);
       const crop = CROP_TYPES.find((c) => c.seed === seed);
-      const price = crop?.seedPrice ?? 0;
-      const detail = crop ? `Plant it in the soil of your farm: fully grown in ${growText(crop)}, then punch it. The crop is worth ${crop.baseValue}.` : 'Plant it in the soil of your farm.';
-      const sure = await confirmBuy(ui, { name: m.name, detail, price, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet', title: 'Buy this?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
-      if (!sure) return;
-      const qty = sure === 'more' ? SEED_PACK : 1;
+      if (!crop || crop.seedPrice === null) return;
+      const price = crop.seedPrice;
+      const { materials } = await api.getInventory();
+      const stock = materials[crop.id] ?? 0;
+      const seeds = materials[seed] ?? 0;
+      const detail = `Punch after ${growText(crop)} for at least ${SEED_YIELD[crop.rank].min} per plant. In bag: ${crop.name} x${stock}, seeds x${seeds}.`;
+      const extra = el('div', 'seed-plans');
+      const question = { name: m.name, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet seed-sheet' };
+      let chosen: Promise<number> | undefined;
+      for (const plan of seedPlans(crop, materials)) {
+        const label = plan.name + ' (' + plan.output + ')';
+        const row = el('div', 'seed-plan inset');
+        const other = plan.missing.length ? ' Also need ' + plan.missing.join(', ') + '.' : '';
+        const grow = plan.plant ? 'Plant ' + plan.plant + (plan.plant === 1 ? ' seed.' : ' seeds.') : 'Crop in bag.';
+        const note = `${crop.name} x${plan.need}. ${grow}${other}`;
+        const info = el('div');
+        info.append(el('strong', '', label), el('div', 'catalog-sub', note));
+        row.append(info);
+        if (plan.buy) {
+          const review = textButton('Review ' + plan.buy, () => {
+            // confirmBuy closes the picker before opening this exact-quantity receipt.
+            chosen = confirmBuy(ui, {
+              ...question, title: label, detail: note + ' This buys seeds only.', price: plan.cost, yes: 'Buy ' + plan.buy,
+            }).then(ok => ok ? plan.buy : 0);
+          });
+          review.setAttribute('aria-label', 'Review ' + plan.buy + ' seeds for ' + label + ', ' + plan.cost + ' gems');
+          info.append(el('div', 'catalog-sub', plan.buy + (plan.buy === 1 ? ' seed' : ' seeds') + ' for ' + plan.cost + ' gems'));
+          row.append(review);
+        } else if (plan.plant) {
+          row.append(el('span', 'catalog-sub', 'Seeds in bag'));
+        }
+        extra.append(row);
+      }
+      const sure = await confirmBuy(ui, { ...question, detail, price, extra, title: 'Buy seeds?', yes: 'Buy 1', more: { label: `Buy ${SEED_PACK}`, price: price * SEED_PACK } });
+      const qty = chosen ? await chosen : sure === 'more' ? SEED_PACK : sure ? 1 : 0;
+      if (!qty) return;
       const ok = await call.seeds(seed, qty);
       if (!ok) return toast(`Not enough ${moneyWords()}.`);
       popups.show(ok);

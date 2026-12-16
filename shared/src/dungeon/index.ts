@@ -1,6 +1,7 @@
 export * from './run.ts';
 export * from './grid.ts';
 export * from './wispTrail.ts';
+export { BellTour } from './bellTour.ts';
 export * from './generate.ts';
 export * from './loot.ts';
 export * from './runBag.ts';

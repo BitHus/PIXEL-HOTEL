@@ -6,8 +6,8 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // (build/build3d.ts); a block or seed slot is handed to `selectMaterial` (the blocks/farm worker's hook, three/blocks/); moving, the
 // long press and the Drop button go through the GameAPI.
 import {
-  chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
-  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
+  chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
+  roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
   GEAR_PIECES, getClothing,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
@@ -323,18 +323,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
   attachItemTip(hotbar.el, h.ui, () => inspected(), { mouseHold: true, showCard });
-  // GP3-4 COULD TRY: seeds with an untried splice partner in the bag get a ring in Seeds (pair keys that already glowed: device storage).
   const storage = prefixedStorage(browserStorage());
-  const GLOW_KEY = 'spliceGlowed';
-  let glowed: string[] = [];
-  try {
-    const raw: unknown = JSON.parse(storage.get(GLOW_KEY) ?? '[]');
-    if (Array.isArray(raw)) glowed = raw.filter((k): k is string => typeof k === 'string');
-  } catch {
-    glowed = [];
-  }
-  let tryPairs = new Map<SeedId, string[]>();
-  let glowing = new Set<string>();
   // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
   let gearNow: readonly string[] = [];
   let foundMixes: readonly string[] = [];
@@ -345,16 +334,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar: hotbar.el,
     bagButton,
     storage,
-    couldTry: (id) => glowing.has(id),
-    couldTryLooked: (id) => {
-      glowed = markGlowed(glowed, tryPairs.get(id as SeedId) ?? []);
-      glowing = new Set(glowingSeeds(tryPairs, glowed));
-      try {
-        storage.set(GLOW_KEY, JSON.stringify(glowed));
-      } catch {
-        /* a blocked storage only means it glows again next time */
-      }
-    },
     equipped,
     action,
     equip: e => void equip(e),
@@ -509,9 +488,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       select(null);
     }
-    const bagSeeds = (Object.keys(m) as MaterialId[]).filter((id): id is SeedId => isSeedId(id) && (m[id] ?? 0) > 0);
-    tryPairs = couldTryPairs(bagSeeds, p.splicesFound ?? []);
-    glowing = new Set(glowingSeeds(tryPairs, glowed));
     setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
     const liveTools = h.toolSlots?.() ?? [];
     const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id)).map(g => {

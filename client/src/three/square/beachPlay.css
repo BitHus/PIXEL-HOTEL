@@ -11,9 +11,9 @@
 }
 #ui .shore-trip .shore-lighthouse {background:#302842de;}
 #ui .shore-trip .shore-find,#ui .shore-trip .shore-nella { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer; padding:0; }
-#ui .shore-trip .shore-find {display:grid;place-items:center; width:44px;height:44px;border:2px solid #fff1d6;border-radius:50%;box-shadow:0 3px 0 #c28569,0 0 12px #fff1d6;background:#feae34a8;}
-.shore-find::after {content:'\2726';position:absolute;right:-5px;top:-9px;color:white;text-shadow:0 1px 2px #c28569;font-size:20px}
-.shore-find img {width:32px;height:32px;object-fit:contain;image-rendering:pixelated;}
+#ui .shore-trip .shore-find {width:44px;height:44px;border:0;background:transparent;box-shadow:none;}
+#ui .shore-trip .shore-find[hidden] {display:none}
+#ui .shore-trip .shore-find:focus-visible {outline:2px solid #513531;border-radius:50%;}
 #ui .shore-trip .shore-nella {min-width:102px;height:44px;font-size:13px;background:#262b44;color:#feae34;border:2px solid #feae34;}
 .shore-bar,.shore-foot {position:absolute;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:8px 10px;border-radius:13px;background:#181425ed;box-shadow:0 2px 0 #3a4466;font-size:var(--fs-sm);}
 .shore-bar {top:max(10px,env(safe-area-inset-top))}
