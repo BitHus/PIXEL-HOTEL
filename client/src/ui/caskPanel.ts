@@ -2,7 +2,7 @@
 // brewed drink from the bag and a number of mugs (Fill), a ripening slot shows the drink, the mugs, a bar along the way to the top tier the rack allows (CEL-5: vintage, reserve in a level 2 cellar), the tier chip
 // and Collect. Collecting early gives fresh mugs. Words and numbers: ui/caskText.ts (tested). Classes are the artist's (ui.css, ART-K2).
 
-import { CASK_SLOTS, DRINK_TYPES, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
+import { CASK_SLOTS, DRINK_TYPES, caskItem, type Bonuses, type DrinkId, getDrinkType, getMaterialType, isBaseDrinkId, type BaseDrinkId, type Cask, type MaterialId } from '@pixel-hotel/shared';
 import { CASK_EARLY_TEXT, CASK_HINT, caskSlotViews, caskStatusText, tierLabel, type CaskSlotView } from './caskText.ts';
 import { el, textButton } from './dom.ts';
 import { caskIconUrl } from './itemIcon.ts';
@@ -10,6 +10,8 @@ import { iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
 
 export interface CaskHooks {
+  skills?(): Bonuses;
+  tapHint?(item: DrinkId, mugs: number): string;
   /** Put qty fresh mugs of a drink from the bag into a slot of the rack. */
   fill(rackUid: number, slot: number, drink: BaseDrinkId, qty: number): void;
   /** Collect a slot (the mugs at their current tier). */
@@ -39,7 +41,7 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
   /** What the player picked per free slot: the drink and the number of mugs. */
   const picked = new Map<number, { drink: BaseDrinkId; qty: number }>();
 
-  const card = (v: CaskSlotView, rack: number): HTMLElement => {
+  const card = (v: CaskSlotView, rack: number, at: number, skills?: Bonuses): HTMLElement => {
     const row = el('div', v.cask ? `cask-card tier-${v.tier}` : 'cask-card empty');
     if (v.cask) {
       const d = getMaterialType(v.cask.drink);
@@ -55,7 +57,12 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
       bar.append(fill);
       const actions = el('div', 'tap-actions');
       actions.append(el('div', 'catalog-sub', caskStatusText(v) + (v.tier === 'fresh' ? ` ${CASK_EARLY_TEXT}` : '')), textButton('Collect', () => hooks.collect(rack, v.slot)));
-      row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar, actions);
+      row.append(iconBox(caskIconUrl(v.cask.drink, v.tier)), head, bar);
+      if (hooks.tapHint && v.tier !== 'fresh') {
+        const item = caskItem(v.cask, at, v.cap, skills);
+        row.append(el('div', 'catalog-sub cask-tap-hint', hooks.tapHint(item, v.cask.mugs)));
+      }
+      row.append(actions);
       return row;
     }
     const options = DRINK_TYPES.filter((d): d is typeof d & { id: BaseDrinkId } => isBaseDrinkId(d.id) && (materials[d.id] ?? 0) > 0);
@@ -94,7 +101,9 @@ export function createCaskPanel(parent: HTMLElement, hooks: CaskHooks, now: () =
       return;
     }
     const rack = uid;
-    list.replaceChildren(...caskSlotViews(casks, rack, now(), caps[rack] ?? 'vintage', slotCount).map((v) => card(v, rack)));
+    const at = now();
+    const skills = hooks.skills?.();
+    list.replaceChildren(...caskSlotViews(casks, rack, at, caps[rack] ?? 'vintage', slotCount, skills).map((v) => card(v, rack, at, skills)));
   };
 
   draw();

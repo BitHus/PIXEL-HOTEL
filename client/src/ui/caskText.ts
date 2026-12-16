@@ -1,6 +1,6 @@
 // Step K2b: the words and numbers of the Cask panel (pure, tested). The panel itself (caskPanel.ts) only draws them.
 
-import { CASK_SLOTS, caskTier, nextTierInMs, ripenMinutes, type Cask, type CaskCap, type CaskTier } from '@pixel-hotel/shared';
+import { CASK_SLOTS, caskTier, nextTierInMs, ripenMinutes, type Bonuses, type Cask, type CaskCap, type CaskTier } from '@pixel-hotel/shared';
 import { cookTimeText } from './cookingPanel.ts';
 
 export const CASK_HINT = 'A cask ripens brewed mugs in real time, also while the game is closed. Aged, vintage and (from a level 2 cellar) reserve mugs sell for more. Nothing is collected for you.';
@@ -39,7 +39,7 @@ export function caskStatusText(v: CaskSlotView): string {
 }
 
 /** Keep occupied slots after a skill reset. Only current slots can show a Fill action. */
-export function caskSlotViews(casks: readonly Cask[], rackUid: number, at: number, cap: CaskCap = 'vintage', slots = CASK_SLOTS): CaskSlotView[] {
+export function caskSlotViews(casks: readonly Cask[], rackUid: number, at: number, cap: CaskCap = 'vintage', slots = CASK_SLOTS, skills?: Bonuses): CaskSlotView[] {
   const out: CaskSlotView[] = [];
   const rack = new Map(casks.filter(c => c.rackUid === rackUid).map(c => [c.slot, c]));
   const visible = Array.from({ length: slots }, (_, i) => i);
@@ -50,10 +50,10 @@ export function caskSlotViews(casks: readonly Cask[], rackUid: number, at: numbe
       out.push({ slot, cask: null, tier: 'fresh', progress: 0, nextInMs: 0, cap });
       continue;
     }
-    const m = ripenMinutes(cask.drink);
+    const m = ripenMinutes(cask.drink, skills);
     const elapsed = Math.max(0, at - cask.startedAt);
-    const tier = caskTier(cask, at, cap);
-    out.push({ slot, cask, tier, progress: Math.min(1, elapsed / ((cap === 'reserve' ? m.reserve : m.vintage) * 60_000)), nextInMs: nextTierInMs(cask.drink, elapsed, cap), cap });
+    const tier = caskTier(cask, at, cap, skills);
+    out.push({ slot, cask, tier, progress: Math.min(1, elapsed / ((cap === 'reserve' ? m.reserve : m.vintage) * 60_000)), nextInMs: nextTierInMs(cask.drink, elapsed, cap, skills), cap });
   }
   return out;
 }

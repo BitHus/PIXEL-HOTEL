@@ -1,4 +1,4 @@
-import { BEACH_OFFERS, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, weeklyBeachOffer, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { BEACH_OFFERS, BEACH_PIER_KIT, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, weeklyBeachOffer, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import './beachTrade.css';
@@ -49,12 +49,14 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
   }
 
   type Weekly = NonNullable<ReturnType<typeof weeklyBeachOffer>>;
-  function makeOffer({ result, cost, kind }: (typeof BEACH_OFFERS)[number], weekly?: Weekly) {
+  function makeOffer({ result, cost, kind }: (typeof BEACH_OFFERS)[number] | typeof BEACH_PIER_KIT, weekly?: Weekly) {
     const clothing = kind === 'clothing';
-    const name = clothing ? getClothing(result)!.name : getFurnitureType(result).name;
+    const kit = kind === 'blocks';
+    const name = kit ? 'Pier kit' : clothing ? getClothing(result)!.name : getFurnitureType(result).name;
     const row = el('section', 'beach-offer');
     const prize = el('div', 'beach-prize');
-    prize.append(icon(clothing ? clothingIconUrl(result) : furnitureIconUrl(result)));
+    if (kit) prize.append(icon(materialIconUrl('dock_planks')));
+    else prize.append(icon(clothing ? clothingIconUrl(result) : furnitureIconUrl(result)));
     const action = weekly?.action ?? 'beach:swap:' + result;
     const swap = textButton('Swap', () => void trade(action, name, weekly?.resetAt), 'beach-swap');
     swap.dataset.result = result;
@@ -68,7 +70,17 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
       costs.append(line);
       return { id, need, amount };
     });
-    row.append(prize, el('h3', '', name), swap, costs);
+    row.append(prize, el('h3', '', name), swap);
+    if (kit) {
+      const blocks = el('div', 'beach-costs');
+      for (const [id, qty] of Object.entries(BEACH_PIER_KIT.blocks) as [MaterialId, number][]) {
+        const part = el('div', 'beach-cost');
+        part.append(icon(materialIconUrl(id)), el('span', '', getMaterialType(id).name), el('strong', '', '+' + qty));
+        blocks.append(part);
+      }
+      row.append(blocks, el('div', 'beach-caption', 'Build on Your Land. Trade these finds'));
+    }
+    row.append(costs);
     if (weekly) {
       row.classList.add('beach-weekly');
       const reset = new Date(weekly.resetAt).toUTCString().slice(5, 11);
@@ -77,6 +89,7 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     return { row, swap, prices, ready: false, result, clothing, name, action, weekly: !!weekly };
   }
   const offers = BEACH_OFFERS.map(o => makeOffer(o));
+  offers.splice(1, 0, makeOffer(BEACH_PIER_KIT));
   list.append(...offers.map(o => o.row));
 
   function updateButtons(): void {
@@ -133,7 +146,10 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     if (gains?.length) changed();
     if (closed) return;
     const expired = resetAt !== undefined && Date.now() >= resetAt;
-    await refresh(gains?.length ? name + ' added to your bag.'
+    const success = action === 'beach:swap:' + BEACH_PIER_KIT.result
+      ? 'Pier kit in Bag → Blocks. Build on Your Land.'
+      : name + ' added to your bag.';
+    await refresh(gains?.length ? success
       : expired ? 'New week. Check Nella’s new offer.' : 'No swap. Check your bag space and supplies.');
     if (closed) return;
     if (gains?.length && tavern) home.hidden = false;
@@ -152,6 +168,6 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
   });
   parent.append(dialog);
   dialog.showModal();
-  void refresh('Trade finds for a sailor cap or a decoration.');
+  void refresh('Trade finds for a pier kit, sailor cap or decoration.');
   return cleanup;
 }

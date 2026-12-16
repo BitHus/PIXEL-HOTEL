@@ -4,7 +4,7 @@
 
 import { panelPurse, syncPurses } from './panelShell.ts';
 
-export type PanelName = 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe';
+export type PanelName = 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack';
 
 export interface Panels {
   readonly open: PanelName | null;

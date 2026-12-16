@@ -3,7 +3,7 @@
 // watch them ripen (fresh, vintage, reserve in a cellar of level 2+), collect them. Every button is one GameAPI call (fillCask,
 // collectCask); the panel draws the tavern view the store read. cellarPlace() is the cellar's Place3d: racks first, then seats.
 import type * as THREE from 'three';
-import { CASK_REACH_PX, caskSlotsOf, getDrinkType, getFurnitureType, getMaterialType, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
+import { CASK_REACH_PX, caskSlotsOf, tapCapOf, getDrinkType, getFurnitureType, getMaterialType, type FurnitureItem, type GameAPI, type Point } from '@pixel-hotel/shared';
 import { createCaskPanel } from '../../ui/caskPanel.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -12,6 +12,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { caskTapHint } from './tapCarry.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Casks3dHooks {
@@ -28,6 +29,8 @@ export interface Casks3dHooks {
 }
 
 export interface Casks3d {
+  rememberBar(): void;
+  setUpstairs(walk: () => void): void;
   /** A tap on this item: true when it is a keg rack (the avatar walks over, then the panel opens). */
   tapRack(item: FurnitureItem | null): boolean;
   /** Redraws the open panel from the store (call when the store changed). */
@@ -44,7 +47,15 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     await store.refresh();
     h.bagChanged();
   };
+  // getItems only includes the current room. Keep the tavern layout on departure, read stock live.
+  let bar: readonly FurnitureItem[] | null = null;
+  let upstairs: (() => void) | undefined;
+  let visit = 0;
+  let collecting = false;
   const panel = createCaskPanel(h.ui, {
+    skills: () => store.skills,
+    tapHint: (item, mugs) => caskTapHint(h.room.room.id === store.view.roomId ? h.room.items : bar,
+      store.view, item, mugs, tapCapOf(store.skills)),
     fill: (rackUid, slot, drink, qty) => {
       void api.fillCask(rackUid, slot, drink, qty).then(async (ok) => {
         audio3d.sfx(ok ? 'collect' : 'click');
@@ -53,13 +64,31 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
       });
     },
     collect: (rackUid, slot) => {
+      if (collecting) return;
+      collecting = true;
+      const room = h.room.room;
+      const trip = visit;
+      const here = () => trip === visit && room.id === h.room.room.id && panel.rackUid === rackUid && panels.open === 'casks';
       void api.collectCask(rackUid, slot).then(async (r) => {
+        if (!here()) return after();
         if (!r) return toast('There is nothing to collect.');
         audio3d.sfx('collect');
         h.popups.show(r.gains);
-        toast(`${r.mugs} x ${getMaterialType(r.item).name} are in your bag. Load them on a tap.`);
         await after();
-      });
+        if (!here()) return;
+        const notice = `${r.mugs} × ${getMaterialType(r.item).name} in your bag.`;
+        const walk = upstairs;
+        if (room.kind !== 'cellar' || !walk) return toast(notice + ' Load them on a tap.');
+        toast(notice, {
+          label: 'Upstairs',
+          keepDuringDoubleTap: true,
+          run() {
+            if (!here()) return;
+            panels.close();
+            walk();
+          },
+        });
+      }).finally(() => { collecting = false; });
     },
   });
   panels.add('casks', panel.el);
@@ -93,6 +122,11 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
   };
 
   return {
+    rememberBar() {
+      visit++;
+      bar = h.room.items.filter(i => i.roomId === store.view.roomId && (getFurnitureType(i.typeId).taps || getFurnitureType(i.typeId).servedFromBehind));
+    },
+    setUpstairs(walk) { upstairs = walk; },
     tapRack,
     sync,
     tick() {
@@ -108,7 +142,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
           fallback.enter?.(room);
           void store.refresh();
         },
-        leave: () => fallback.leave?.(),
+        leave() { visit++; fallback.leave?.(); },
       };
     },
   };

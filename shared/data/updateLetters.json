@@ -13,6 +13,21 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-38",
+      "title": "From cellar to supper",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Tap your Coat rack to display a saved Wardrobe outfit on this device.",
+        "Swap driftwood and a cork float for a Pier kit at South Beach. Build a pier on Your Land.",
+        "Check a cellar cask to see how many aged mugs will fit upstairs.",
+        "After collecting a batch, choose Upstairs to head back to the tavern.",
+        "Check a pairing you have served before. The board counts ingredients for both recipes together.",
+        "Set a Shell chime within three tiles of a Shell lamp in your tavern. Watch the light when the tide turns."
+      ],
+      "ps": "P.S. Cross Clay seed with Lantern seed to grow a Coat rack."
+    },
+    {
       "id": "2026-12-16-37",
       "title": "Rose granite and another round",
       "seal": "ale",

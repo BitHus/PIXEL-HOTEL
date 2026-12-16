@@ -2,11 +2,11 @@ import { PAIRINGS, type MaterialId, type MenuRowView, type SeenMap } from '@pixe
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { cravingLine, pairingsLine } from './commissionText.ts';
-import { pairingBoard } from './pairingBoard.ts';
+import { pairingBoard, type PairingKitchen } from './pairingBoard.ts';
 import './pairingBoard3d.css';
 
-export function updatePairings(host: HTMLElement, seen: SeenMap, rows: readonly MenuRowView[]): void {
-  const pairs = pairingBoard(seen, rows);
+export function updatePairings(host: HTMLElement, seen: SeenMap, rows: readonly MenuRowView[], kitchen: PairingKitchen): void {
+  const pairs = pairingBoard(seen, rows, kitchen);
   const key = JSON.stringify(pairs);
   if (host.dataset.pairs === key) return;
   host.dataset.pairs = key;

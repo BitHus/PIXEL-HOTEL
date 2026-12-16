@@ -17,6 +17,7 @@ import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { createLanternHunt3d } from './lanternHunt3d.ts';
 import { dropModel } from '../mine/mineMobs3d.ts';
+import { crossNext } from './crossNext.ts';
 
 const GLOW: Partial<Record<Rank, number>> = { rare: 0xd8dee9, ultra_rare: 0xffc83d, legendary: 0xff4fd8 };
 /** RARE BLOCKS (7 Dec): the extra pickup pop per rank (colour, particles): the world rank colours sky / orchid / gold. */
@@ -48,6 +49,8 @@ export interface RealmDrops3dHooks {
   avatar(): { x: number; y: number; z: number };
   /** Something went into the bag (hotbar counts). */
   bagChanged(): void;
+  pinHarvest(id: string): Promise<void>;
+  onLand(): boolean;
 }
 
 const glowGeo = new THREE.RingGeometry(0.2, 0.3, 24).rotateX(-Math.PI / 2);
@@ -95,6 +98,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   let lastStep = performance.now();
   /** How many drops flew into the bag (e2e). */
   let picked = 0;
+  const offered = new Set<string>();
 
   const take = (v: RealmDropsView): void => {
     drops = v.drops;
@@ -110,6 +114,13 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
     }
     if (v.picked.length > 0 || v.banked.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
+    if (v.picked.length && !v.bagFull && !v.lanterns?.line && !v.landmarks?.length && h.onLand()) {
+      const offer = crossNext(v.picked, offered);
+      if (offer) {
+        offered.add(offer.item);
+        h.toast(offer.text, { label: 'Hotbar', keepDuringDoubleTap: true, run: () => void h.pinHarvest(offer.item) });
+      }
+    }
     hunt.take(v.lanterns);
     if (v.lanterns?.line) h.toast(`Lantern: ${v.lanterns.line}`); // DC15
     for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each

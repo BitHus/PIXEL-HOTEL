@@ -43,6 +43,7 @@ import { createPour3d } from './pour3d.ts';
 import { PayNoteMemo } from './payNote3d.ts';
 import { ServiceTags3d } from './serviceTags3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
+import { setupTideChime } from './tideChime3d.ts';
 import { serviceTags } from './tavernLooks.ts';
 import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
@@ -165,6 +166,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   guests.mapSpot = (group) => tableMapSpot(group, room.room, room.items, store.view.mess);
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room, h.particles);
+  const tideChime = setupTideChime(h);
   const roomNow = (): Room => room.room;
   // WORLD MARK FAMILY (owner 4 Dec): ONE small mark per thing (station timers, tap dots, guest orders, the guide's station mark).
   const marks = new WorldMarks3d(h.ui, h.toScreen);
@@ -830,12 +832,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     leave(): void {
       carryTrip++;
+      casks.rememberBar();
       h.ui.classList.add('away-from-tavern');
       pour.stop();
       guests.setVisible(false);
       tables.setVisible(false);
       tidy.setVisible(false);
       fx.setVisible(false);
+      tideChime.clear();
       tags.setVisible(false);
       marks.setVisible(false);
       claimGuideStation(false);
@@ -851,6 +855,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     itemsMoved(): void {
       markTops.clear();
       fx.clear();
+      tideChime.clear();
       fx.setMachines(store.view, Date.now());
       looks();
     },
@@ -895,9 +900,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const now = Date.now();
         const here = !h.ui.classList.contains('away-from-tavern');
         audio3d.kitchen(here && store.view.cooks.some((c) => !cookReady(c, now)), here && store.view.brews.some((b) => !brewReady(b, now)));
+        if (here) tideChime.check(now);
       }
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
+      tideChime.update(dt);
       garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);

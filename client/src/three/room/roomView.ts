@@ -2,9 +2,10 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
+import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
@@ -122,6 +123,23 @@ export class RoomView3d {
   private readonly batchTall = new THREE.Group();
   private readonly batchWall: Record<WallSide, THREE.Group> = { back: new THREE.Group(), front: new THREE.Group(), left: new THREE.Group(), right: new THREE.Group() };
   items: FurnitureItem[] = [];
+  private rackOutfits = new Map<number, { look: AvatarLook; key: string }>();
+
+  /** Local, ownership-checked outfits from the wardrobe. A model change must not signal a new inventory. */
+  setRackOutfits(outfits: ReadonlyMap<number, AvatarLook>): void {
+    if (!outfits.size && !this.rackOutfits.size) return;
+    const next = new Map<number, { look: AvatarLook; key: string }>();
+    if (!isPublicRoomId(this.room.id) && (this.room.kind === 'hotel' || this.room.kind === 'shop')) {
+      for (const item of this.items) {
+        if (item.typeId !== 'coat_rack' || item.ownerId !== this.room.ownerId) continue;
+        const look = outfits.get(item.uid);
+        if (look) next.set(item.uid, { look: { ...look }, key: JSON.stringify(look) });
+      }
+    }
+    if (next.size === this.rackOutfits.size && [...next].every(([uid, entry]) => this.rackOutfits.get(uid)?.key === entry.key)) return;
+    this.rackOutfits = next;
+    this.syncModels();
+  }
 
   constructor(
     scene: THREE.Scene,
@@ -143,6 +161,7 @@ export class RoomView3d {
     this.clearBatch();
     for (const m of this.models.values()) this.dropModel(m.model);
     this.models.clear();
+    this.rackOutfits.clear();
     this.fading = new Set();
     this.fadePending = false;
     this.fadeLast.x = Number.NaN;
@@ -157,16 +176,21 @@ export class RoomView3d {
   setItems(all: readonly FurnitureItem[]): void {
     const items = all.filter((i) => i.roomId === this.room.id);
     this.items = items.map((i) => ({ ...i }));
+    this.syncModels();
+  }
+
+  private syncModels(): void {
     const keep = new Set<number>();
     for (const item of this.items) {
       keep.add(item.uid);
       const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
-      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}`;
+      const rack = item.typeId === 'coat_rack' ? this.rackOutfits.get(item.uid) : undefined;
+      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);
       const type = getFurnitureType(item.typeId);
-      const model = furnitureModel(item.typeId, type.w, type.d);
+      const model = rack ? outfitDummy3d(rack.look) : furnitureModel(item.typeId, type.w, type.d);
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
       model.position.set(p.x, p.y, p.z);
       const side = type.wall ? wallSideOf(item) : 'back';
@@ -184,6 +208,7 @@ export class RoomView3d {
       if (keep.has(uid)) continue;
       this.dropModel(m.model);
       this.models.delete(uid);
+      this.rackOutfits.delete(uid);
       this.fading.delete(uid);
     }
     this.behindBarZones = this.room.kind === 'shop' ? [...staffZones(this.items, this.room.id), ...[kitchenZone(this.room)].filter((z): z is Rect => z !== null)] : [];

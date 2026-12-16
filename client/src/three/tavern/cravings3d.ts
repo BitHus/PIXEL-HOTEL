@@ -86,7 +86,10 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
         ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.good} is up front at ${note.stall}.`)] : []),
         el('div', 'craving-pairs'));
     }
-    updatePairings(card.querySelector<HTMLElement>('.craving-pairs')!, h.store.player.seen, rows);
+    const { player, view } = h.store;
+    updatePairings(card.querySelector<HTMLElement>('.craving-pairs')!, player.seen, rows, {
+      materials: player.materials, brews: view.brews, cooks: view.cooks, tray: view.tray, at: view.at,
+    });
     refreshCalendar(card);
     guideEvent('craving_seen');
     const craved = h.store.view.craved ?? [];

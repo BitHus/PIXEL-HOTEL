@@ -267,6 +267,13 @@ describe('the Taps panel cards (pure)', () => {
     expect(cards[1]).toMatchObject({ slot: 1, drink: null, mugs: 0, options: [{ drink: 'root_ale', inBag: 20, fits: 12 }, { drink: 'carrot_cider', inBag: 3, fits: 3 }] });
   });
 
+  it('offers every cellar tier on an empty tap and keeps batches separate when topping up', () => {
+    const cards = tapCards([5], [{ standUid: 5, slot: 1, drink: 'root_ale_aged', mugs: 9 }],
+      { root_ale: 1, root_ale_aged: 4, root_ale_vintage: 2, root_ale_reserve: 1 });
+    expect(cards[0]!.options.map(o => o.drink)).toEqual(['root_ale', 'root_ale_aged', 'root_ale_vintage', 'root_ale_reserve']);
+    expect(cards[1]!.options).toEqual([{ drink: 'root_ale_aged', inBag: 4, fits: 3 }]);
+  });
+
   it('a full tap and an empty bag offer nothing; two stands give four cards', () => {
     const cards = tapCards([1, 2], [{ standUid: 1, slot: 0, drink: 'root_ale', mugs: 12 }], { root_ale: 5 });
     expect(cards).toHaveLength(2 * TAP_SLOTS);

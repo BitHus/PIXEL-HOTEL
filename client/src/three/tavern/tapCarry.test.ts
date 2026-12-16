@@ -1,6 +1,6 @@
 import { createNewPlayer, pourPoint, remember, TAP_CAP, tapStands } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
-import { tapFill } from './tapCarry.ts';
+import { caskTapHint, tapFill } from './tapCarry.ts';
 
 const { tavern, items } = createNewPlayer();
 const { roomId, taps } = tavern;
@@ -11,6 +11,16 @@ const arrival = { uid: stand.uid, pos: at };
 const ale = 'root_ale';
 const cider = 'carrot_cider';
 const view = { roomId, taps, lastLoaded: remember({}, 'tap', stand.uid, 1, ale) };
+
+it('previews the exact aged batch against one tap, including reservations and skill capacity', () => {
+  const drink = 'root_ale_aged';
+  const aged = { ...view, taps: [...taps, { standUid: stand.uid, slot: 1, drink: 'root_ale_aged' as const, mugs: TAP_CAP - 3 }] };
+  expect(caskTapHint(items, aged, drink, 4, TAP_CAP)).toBe('Tap 2 fits 3 of 4 mugs.');
+  expect(caskTapHint(items, aged, drink, 4, TAP_CAP + 2)).toBe('Tap 2 fits 4 of 4 mugs.');
+  expect(caskTapHint(items, view, drink, 4, TAP_CAP)).toMatch(/No matching/);
+  expect(caskTapHint(items, aged, 'root_ale_vintage', 4, TAP_CAP)).toMatch(/No matching/);
+  expect(caskTapHint(null, aged, drink, 4, TAP_CAP)).toMatch(/upstairs/);
+});
 
 it('tops up the seven starter mugs before using a remembered tap and stops at the skill cap', () => {
   expect(tapFill(items, view, ale, 7, 9, TAP_CAP)).toEqual({ standUid: stand.uid, slot: 0, qty: 5, at });

@@ -1,0 +1,36 @@
+/* D24. Keep the display action reachable beside a long list of clothing on a narrow phone. */
+.rack-panel .rack-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  margin: 8px 0;
+  background: rgba(0, 0, 0, .22);
+  border: 2px solid rgba(255, 255, 255, .13);
+  border-radius: 8px;
+}
+.rack-detail {
+  overflow-wrap: anywhere;
+}
+.rack-pieces {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin-top: 4px;
+}
+.rack-pieces img {
+  width: 26px;
+  height: 26px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+#ui .rack-panel .btn.small {
+  min-height: 44px;
+}
+#ui .rack-panel .btn.small::after {
+  content: none;
+}
+.rack-wardrobe {
+  width: 100%;
+}

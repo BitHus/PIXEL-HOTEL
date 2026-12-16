@@ -2,6 +2,7 @@ import { weekIndexOf, weekStartMs } from './cravings.ts';
 import { clothingCount } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { canReceive } from './trade.ts';
 import { rngInt, seededRng } from './rng.ts';
 import { addSeen } from './seen.ts';
 import type { MaterialId, SeenMap, ThingId } from './types.ts';
@@ -18,6 +19,17 @@ export const BEACH_OFFERS: readonly { kind: 'clothing' | 'furniture'; result: st
   { kind: 'furniture', result: 'fishing_net', cost: { driftwood: 2, cork_float: 2, shell: 1 } },
   { kind: 'furniture', result: 'beacon_bottle', cost: { shell: 1, driftwood: 1 } },
 ];
+
+/** One tide supplies the two materials for a small pier. The bag receives two ordinary block stacks. */
+export const BEACH_PIER_KIT = {
+  kind: 'blocks',
+  result: 'pier_kit',
+  cost: { driftwood: 1, cork_float: 1 },
+  blocks: { dock_planks: 3, rope_post: 2 },
+} as const;
+
+const lines = (counts: Partial<Record<MaterialId, number>>) =>
+  (Object.entries(counts) as [MaterialId, number][]).map(([id, qty]) => ({ kind: 'material' as const, id, qty }));
 
 // Unlike individual tide spots this marker never expires, even if the keepsake leaves the bag.
 const STORM = 'beach:storm';
@@ -90,6 +102,13 @@ export function beachAction(state: GameState, action: string, now: number): Game
     if (!next) return null;
     const seen = { ...next.player.seen, [WEEKLY]: { count: 1, firstSeenAt: now } };
     return { ...next, player: { ...next.player, seen } };
+  }
+  if (action === 'beach:swap:' + BEACH_PIER_KIT.result) {
+    const { blocks, cost } = BEACH_PIER_KIT;
+    const outgoing = lines(cost);
+    if (!canReceive(state, lines(blocks), outgoing)) return null;
+    const materials = { ...Object.fromEntries(outgoing.map(l => [l.id, -l.qty])), ...blocks };
+    return applyChange(state, { reason: 'craft', materials, note: action }, now);
   }
   const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);
   if (!offer) return null;

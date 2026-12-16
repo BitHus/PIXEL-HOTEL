@@ -10,6 +10,7 @@ import { applyChange } from './ledger.ts';
 import { arrangeState, createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { ledgerMaterials } from './testState.ts';
+import { MATERIAL_TYPES } from './materials.ts';
 
 const start = () => createNewPlayer(undefined, 0);
 
@@ -210,6 +211,37 @@ describe('beach finds', () => {
     const won = beachAction(ready, action, now)!;
     expect(won.items.at(-1)?.typeId).toBe('buoy_lamp');
     expect(weeklyBeachOffer(won.player.seen, now)?.claimed).toBe(true);
+  });
+
+  it('makes a placeable pier kit from one tide without spending twice or creating a wallet reward', () => {
+    const before = start();
+    let state = before;
+    const tide = beachTide(before.player.seen, 0);
+    for (const slot of tide.slots) state = beachAction(state, 'beach:take:0:' + slot, 1)!;
+    const swap = 'beach:swap:pier_kit';
+    expect(beachAction(state, swap + ':99', 2)).toBeNull();
+    const next = beachAction(state, swap, 2)!;
+    expect(gainsSince(state, next)).toMatchObject([{ itemId: 'dock_planks', count: 3 }, { itemId: 'rope_post', count: 2 }]);
+    expect(next.ledger.at(-1)?.materials).toEqual({ driftwood: -1, cork_float: -1, dock_planks: 3, rope_post: 2 });
+    expect(next.player.materials).toEqual(ledgerMaterials(next));
+    expect(next.player.wallet).toEqual(before.player.wallet);
+    expect(next.hotbar).toEqual(before.hotbar);
+    expect(stormBottleProgress(next.player.seen)).toBe('shore');
+    expect(beachAction(next, swap, 3)).toBeNull();
+  });
+
+  it('rejects a kit that needs two new slots and allows it when both costs free a slot', () => {
+    const state = start();
+    for (const { id } of MATERIAL_TYPES) {
+      if (id !== 'dock_planks' && id !== 'rope_post') state.player.materials[id] = 2;
+    }
+    const swap = 'beach:swap:pier_kit';
+    expect(beachAction(state, swap, 0)).toBeNull();
+    expect(state.player.materials.driftwood).toBe(2);
+    state.player.materials.driftwood = 1;
+    expect(beachAction(state, swap, 0)).toBeNull();
+    state.player.materials.cork_float = 1;
+    expect(beachAction(state, swap, 0)?.player.materials).toMatchObject({ dock_planks: 3, rope_post: 2 });
   });
 
   it('rejects invalid slots, invented offers and client-specified rewards', () => {

@@ -6,6 +6,13 @@ import { caskSlotViews, caskStatusText, tierLabel } from './caskText.ts';
 const cask: Cask = { rackUid: 5, slot: 1, drink: 'root_ale', mugs: 4, startedAt: 1000 };
 
 describe('cask slot views', () => {
+  it('switches the preview at the skilled cellar threshold', () => {
+    const skills = { ripenMsPct: -10 };
+    const at = cask.startedAt + ripenMinutes(cask.drink, skills).aged * 60_000;
+    const slot = (now: number) => caskSlotViews([cask], 5, now, 'vintage', CASK_SLOTS, skills)[1]!;
+    expect(slot(at - 1)).toMatchObject({ tier: 'fresh', nextInMs: 1 });
+    expect(slot(at).tier).toBe('aged');
+  });
   it('shows the standard slots and marks the free ones', () => {
     const v = caskSlotViews([cask], 5, 1000);
     expect(v).toHaveLength(CASK_SLOTS);

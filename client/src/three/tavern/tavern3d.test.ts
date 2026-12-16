@@ -5,7 +5,7 @@ import type { Guest, Rng, TavernClientEvent } from '@pixel-hotel/shared';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { openGame3d } from '../core/boot.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
-import { guestPose, servedItem, wantedItem, YAW } from './guestPose.ts';
+import { guestPose, gestureOf, servedItem, wantedItem, YAW } from './guestPose.ts';
 
 function seeded(seed: number): Rng {
   let a = seed;
@@ -53,6 +53,9 @@ describe('guest pose for the 3D view', () => {
     expect(guestPose({ ...base, path: [{ x: 1, y: 2 }] })).toEqual({ kind: 'walk', path: [{ x: 1, y: 2 }] });
     expect(guestPose({ ...base, seated: true })).toEqual({ kind: 'sit', at: { x: 100, y: 200 }, yaw: YAW.left });
     expect(guestPose(base)).toEqual({ kind: 'stand', at: { x: 100, y: 200 }, yaw: YAW.left });
+  });
+  it('guests sip cellar drinks at a table', () => {
+    expect(gestureOf({ ...base, phase: 'eat', order: { ...base.order!, item: 'root_ale_vintage' } })).toBe('drink');
   });
   it('shows what is wanted while ordering and what was served while eating', () => {
     expect(wantedItem(base)).toBe('root_ale');

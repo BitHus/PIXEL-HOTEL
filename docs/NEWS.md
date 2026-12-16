@@ -1,3 +1,7 @@
+2026-12-16 [Your Land] Place a dam in flowing water, then break the bank beside it to divert the stream. Pick up a Brick, Clay or Mossy stone cross and choose Hotbar to build.
+2026-12-16 [South Beach] Trade driftwood and a cork float for a Pier kit at Nella. Find the planks and posts under Blocks.
+2026-12-16 [Wardrobe] Cross Clay seed with Lantern seed and grow a Coat rack. Tap it in your own room to show a saved outfit on this device.
+2026-12-16 [Tavern] Load aged, vintage and reserve drinks on tap. Preview space on tap in the cellar and return Upstairs after collecting. Known pairings count shared ingredients. Put a Shell chime near a Shell lamp to hear the tide turn.
 2026-12-16 [Your Land] Break a wild pink boulder for Rose granite and a seed. Look deeper for more stone. Hold Dirt seed or Stone seed for a cross to try. Block Seeds packs show individual odds and a Hotbar shortcut.
 2026-12-16 [Tavern] Tap Refill after the last drink or dish to fill that slot from your bag. A mixed tap shows the lowest drink by its count. A guest can glance at a displayed fish on the way out.
 2026-12-16 [Your Land] Select planks and tap the water beside a raised bank. Extend the pier one block at a time. Put the planks away to fish.

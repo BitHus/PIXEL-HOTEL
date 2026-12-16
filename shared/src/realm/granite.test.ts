@@ -70,6 +70,34 @@ describe('island granite', () => {
     for (let h = 0; h < g.h; h++) expect(getCell(after, x, h, z)).toBe(getCell(before, x, h, z));
   });
 
+  it('keeps a buried seam when every exposed stone column has already been mined', () => {
+    const land = island(41425);
+    const before = decodeRealm(land);
+    const holes: RealmCell[] = [];
+    const dirty = new Map<string, ReturnType<typeof chunkOf>>();
+    for (let z = before.z0; z < before.z0 + before.size; z++) {
+      for (let x = before.x0; x < before.x0 + before.size; x++) {
+        for (let y = before.h - 2; y > 0; y--) {
+          if (getCell(before, x, y, z) !== R_STONE || getCell(before, x, y + 1, z) !== R_AIR) continue;
+          setCell(before, x, y, z, R_AIR);
+          holes.push({ x, y, z });
+          const chunk = chunkOf(x, z);
+          dirty.set(chunk.cx + ',' + chunk.cz, chunk);
+          break;
+        }
+      }
+    }
+    expect(holes.length).toBeGreaterThan(0);
+    for (const { cx, cz } of dirty.values()) storeChunk(land, before, cx, cz);
+    const mapped = addGraniteVeins(land);
+    const after = decodeRealm(mapped);
+    const seams = graniteCells(mapped);
+    expect(seams.length).toBeGreaterThan(0);
+    expect(seams.every(c => getCell(after, c.x, c.y + 1, c.z) !== R_AIR)).toBe(true);
+    expect(holes.every(c => getCell(after, c.x, c.y, c.z) === R_AIR)).toBe(true);
+    expect(addGraniteVeins(mapped)).toBe(mapped);
+  });
+
   it('gives a surface find one seed without repeating the bonus after placement', () => {
     const realm = addGraniteVeins(island(7));
     const g = decodeRealm(realm);

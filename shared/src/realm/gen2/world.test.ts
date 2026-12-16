@@ -124,7 +124,12 @@ describe('gen 2 property tests over 200 seeds', () => {
         expect(w.path[i]).toBe(0);
         expect(t.y).toBe(w.top[i]);
         if (t.grove !== -2) expect((t.x - DOOR.x) ** 2 + (t.z - DOOR.z) ** 2).toBeGreaterThanOrEqual(REALM_TREE_DOOR_GAP ** 2);
-        for (const u of w.trees) if (u !== t) expect(Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z))).toBeGreaterThanOrEqual(2);
+        // Keep all pairs in the distance check, but report only the nearest neighbour per tree.
+        let nearest = Infinity;
+        for (const u of w.trees) if (u !== t) {
+          nearest = Math.min(nearest, Math.max(Math.abs(u.x - t.x), Math.abs(u.z - t.z)));
+        }
+        expect(nearest, `seed ${s}, tree at ${t.x},${t.z}`).toBeGreaterThanOrEqual(2);
         if (t.kind === 'willow') expect(w.region[i]).toBeGreaterThan(0);
       }
     }

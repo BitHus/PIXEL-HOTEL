@@ -35,6 +35,7 @@ export interface Runs3dHooks {
   blocks: BlockPlay3d;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
+  pinHarvest(id: string): Promise<void>;
   showOpenSign(on: boolean): void;
   /** The player level (the mine's Worlds card gate). */
   level(): number;
@@ -136,6 +137,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     },
     roomZoom: () => h.rig.camera.zoom,
     bagChanged: () => void h.refresh(),
+    pinHarvest: h.pinHarvest,
     portal: () => h.oneWorld,
     portalUsed: () => void places.backToTavern(),
     shaftHouse: createShaftHouseSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),

@@ -46,6 +46,7 @@ import { setGuideHand, setGuideMoveMode } from './game/guideCard3d.ts';
 import type { Inventory3d } from './game/inventory3d.ts';
 import { setupDartsSwipe3d } from './game/dartsSwipe3d.ts';
 import { setupItemUse3d } from './game/itemUse3d.ts';
+import { setupRackPanel3d } from './charMaker/dummyPanel3d.ts';
 import { setupShowcasePanel3d } from './game/showcasePanel3d.ts';
 import { setupShowcase3d } from './room/showcase3d.ts';
 import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
@@ -220,6 +221,7 @@ async function start(): Promise<void> {
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
   const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, stepY: p => view.barStepY(p), bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
+  const rackPanel = setupRackPanel3d({ api, ui, panels, toast, view });
   const bagOutfit = setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
   // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
   setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
@@ -244,7 +246,7 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => progress?.onPlayer(p),
+    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p); },
     roomRedrawn: lightRoom,
   });
   invRef = inventory;
@@ -298,6 +300,11 @@ async function start(): Promise<void> {
   const runs = setupRuns3d({
     api, ui, stage, me, toast, popups, view, rig, places, blocks,
     refresh: () => inventory.refresh(),
+    pinHarvest: async id => {
+      if (!realmRef?.active) return;
+      await inventory.refresh();
+      if (realmRef?.active) await inventory.pinPurchase(id);
+    },
     showOpenSign: (on) => hud.showOpenSign(on),
     level: () => level,
     runStick: () => runStickOn(modes.controls()),
@@ -469,7 +476,7 @@ async function start(): Promise<void> {
   }) : null;
   if (glass) hud.addSignButton(glass.button);
   const input = setupInputRouter3d({
-    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase: { tap: (r) => fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
+    api, canvas: stage.canvas, ui, panels, menu: hud.menu, rig, view, me, modes, rayAt, runOn, realm, build, paint, blocks, lake, places, cat, usables, showcase: { tap: (r) => rackPanel.tap(r) || fishTanks.tap(r) || showcase.tap(r) }, interactive, forgive, inventory,
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
@@ -493,7 +500,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [() => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

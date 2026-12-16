@@ -15,7 +15,7 @@ import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { forget, remember } from './slotMemo.ts';
-import { DRINK_TYPES, isDrinkId } from './materials.ts';
+import { DRINK_TYPES, TIER_DRINK_TYPES, isDrinkId } from './materials.ts';
 import type { Guest, TavernState } from './tavern.ts';
 import type { FurnitureItem, MaterialId, Point } from './types.ts';
 
@@ -158,7 +158,7 @@ export interface TapCard {
 
 /** The cards of the Taps panel: every tap of every stand on the bar, from the taps and the bag (pure, tested). */
 export function tapCards(standUids: readonly number[], taps: readonly Tap[], materials: Partial<Record<MaterialId, number>>, capMax = TAP_CAP): TapCard[] {
-  const drinksInBag = DRINK_TYPES.filter((d) => (materials[d.id] ?? 0) > 0);
+  const drinksInBag = [...DRINK_TYPES, ...TIER_DRINK_TYPES].filter((d) => (materials[d.id] ?? 0) > 0);
   return standUids.flatMap((standUid) =>
     Array.from({ length: TAP_SLOTS }, (_, slot): TapCard => {
       const tap = tapOf(taps, standUid, slot);

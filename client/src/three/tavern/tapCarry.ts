@@ -1,7 +1,21 @@
 import {
-  BUILD_CELL, getFurnitureType, pourPoint, recalled, tapCards, tapStands,
+  BUILD_CELL, TAP_SLOTS, getFurnitureType, pourPoint, recalled, tapCards, tapStands,
   type DrinkId, type FurnitureItem, type Point, type TavernView,
 } from '@pixel-hotel/shared';
+
+/** Preview only this batch as if collected now. Existing mugs in the bag are separate. */
+export function caskTapHint(
+  items: readonly FurnitureItem[] | null, view: Pick<TavernView, 'roomId' | 'taps' | 'lastLoaded'>,
+  drink: DrinkId, mugs: number, cap: number,
+): string {
+  if (!items) return 'Check the taps upstairs.';
+  const fill = tapFill(items, view, drink, mugs, mugs, cap);
+  if (!fill) return 'No matching or free tap. Keep in bag.';
+  const index = tapStands(items, view.roomId).findIndex(s => s.uid === fill.standUid);
+  const number = index * TAP_SLOTS + fill.slot + 1;
+  if (mugs === 1) return `Tap ${number} fits 1 mug.`;
+  return `Tap ${number} fits ${fill.qty} of ${mugs} mugs.`;
+}
 
 /** One batch, one tap. A dry tap still belongs to the drink that Refill all would put there. */
 export function tapFill(

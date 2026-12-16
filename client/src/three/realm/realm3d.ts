@@ -137,6 +137,7 @@ import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
+import { streamDiversion } from './streamDiversion.ts';
 import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
@@ -222,6 +223,7 @@ export interface Realm3dHooks {
   left(): void | Promise<void>;
   /** The bag changed (hotbar counts). */
   bagChanged(): void;
+  pinHarvest(id: string): Promise<void>;
   /** ONE WORLD trial: a door back to the tavern stands near the spawn while this is true. */
   portal?(): boolean;
   /** The avatar walked into that door. */
@@ -346,6 +348,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     popups: h.popups,
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
     bagChanged: h.bagChanged,
+    pinHarvest: h.pinHarvest,
+    onLand: () => active,
   });
   // LW3 DAILY WILD FINDS: today's glint / crate / nest on the land (DAILY_FINDS_ENABLED / ?life=1); a tap digs one up (realmFinds3d.ts).
   const finds = createRealmFinds3d({
@@ -415,6 +419,7 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   let active = false;
   let streamBridgeShown = false;
+  const diversion = streamDiversion();
   // W-B7 DC16 UNDO LINE: the last placed line (a slide-line, a held Action, a tower), 6 s, one chip above the hotbar.
   const undo = setupBlockUndo3d({
     ui: h.ui,
@@ -424,6 +429,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const res = await api.realmUndoLine(line.cells, line.blockId);
       if (!res) return null;
       await refresh(res.changed);
+      if (active && grid && water) diversion.check(grid, water.flowsAt);
       h.bagChanged();
       return res.returned;
     },
@@ -709,6 +715,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     roomSpeed = me.c.speed;
     active = true;
     streamBridgeShown = false;
+    diversion.reset();
     scene.add(me.c.root);
     me.setApron(false);
     setPeopleRim(RIM_WARM);
@@ -1084,9 +1091,13 @@ export function setupRealm3d(h: Realm3dHooks) {
         undo.note('realm', 0, selected ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
+        const wasFlowing = water?.flowsAt(res.cell.x, res.cell.y, res.cell.z);
         h.block('placed', { id: voiceId(selected ?? 'stone') });
         await refresh(res.changed);
-        if (active && !streamBridgeShown && water && streamBridgeAt(g, res.cell, water.flowsAt)) {
+        if (active && water && wasFlowing) {
+          const message = diversion.dammed(g, water.flowsAt, res.cell);
+          if (message) toast(message);
+        } else if (active && !streamBridgeShown && water && streamBridgeAt(g, res.cell, water.flowsAt)) {
           streamBridgeShown = true;
           toast('Bridge complete! Water flows underneath.');
         }
@@ -1133,6 +1144,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         gains(res.gains);
         drops.poke();
         h.bagChanged();
+        if (active && water) {
+          const message = diversion.check(g, water.flowsAt, res.cell);
+          if (message) toast(message);
+        }
         break;
       }
       case 'planted':

@@ -106,6 +106,9 @@ export function setupRooms3d(h: Rooms3dHooks) {
     }),
   }));
   // The cellar: its keg racks first (tap = walk over, then the Cask panel), then seats.
+  h.tavern.casks.setUpstairs(() => {
+    if (!places.away() && !places.dataPlaceIn() && view.room.kind === 'cellar') places.walkToDoor('cellar_to_tavern');
+  });
   places.register(['cellar'], h.tavern.casks.cellarPlace(places.seats));
   /** The same room came back changed (a style, painted cells): redraw it in place, no room switch. */
   const redrawRoom = (r: Room): void => {
