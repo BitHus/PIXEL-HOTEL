@@ -225,7 +225,7 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'plank_fence' | 'stone_slab' | 'window_pane'
   | 'dock_planks' | 'pale_gravel' | 'landing_stairs'
   | 'limewash' | 'grape_trellis' | 'terracotta_edge'
-  | 'shell_tile' | 'rope_post' | 'sea_brick'
+  | 'shell_tile' | 'rope_post' | 'sea_brick' | 'granite'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

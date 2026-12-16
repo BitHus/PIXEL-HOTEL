@@ -106,6 +106,8 @@ export function buildItemLinks(): Index {
       push(ix.usedIn, p.needs, item(p.id, 'Upgrade'));
     }
   }
+  for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your Land', note: 'Wild pink boulders' });
+  for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your Land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });
   push(ix.foundIn, 'health_potion', { text: 'Blacksmith' });
   for (const c of CLOTHING) {
     if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });
@@ -231,6 +233,9 @@ export function orchardHint(id: string): string | undefined {
   if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';
   if (id === 'limewash') return 'Pale plaster with flecks of brick. A full block indoors and on land.';
   if (id === 'grape_trellis') return 'A turning fence in rooms. A full block on land.';
+  if (id === 'granite_seed') return 'Break a wild pink boulder on Your Land. Plant the seed to grow granite or cross it with another seed.';
+  if (id === 'dirt_seed' || id === 'stone_seed') return 'Try Dirt and Stone together. Plant one seed, then tap the young plant with the other seed selected.';
+  if (id === 'granite') return 'Look for pink boulders on Your Land. Dig below them for a seam.';
   if (id === 'terracotta_edge') return 'A low step in rooms. A full block on land.';
   return undefined;
 }

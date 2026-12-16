@@ -63,7 +63,7 @@ export function packPool(pool: PackPool): PackItem[] {
   // LR1: the two legendary blocks are spliceOnly but inPack (the pack's legendary weight).
   if (pool === 'blocks') return BLOCK_TYPES.filter((b) => (b.inPack ?? !b.spliceOnly) && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
   if (pool === 'seeds') {
-    const seeds: MaterialId[] = BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly ? [b.seedId] : []));
+    const seeds: MaterialId[] = BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly && b.inSeedPack !== false ? [b.seedId] : []));
     return seeds.map((id) => {
       const m = getMaterialType(id);
       return { kind: 'material', id, name: m.name, rank: m.rank };
@@ -93,6 +93,12 @@ export function packOdds(pack: PackType): PackOddsRow[] {
   const got: Record<Rank, number> = { common: 0, rare: 0, ultra_rare: 0, legendary: 0 };
   for (const r of RANKS) got[r === rankFallback(r, has) ? r : rankFallback(r, has)] += w[r];
   return RANKS.filter((r) => got[r] > 0).map((r) => ({ rank: r, percent: (got[r] / total) * 100, items: items.filter((i) => i.rank === r) }));
+}
+
+/** One named item within an equally weighted rank. Repeated finds are allowed. Percentages. */
+export function packItemOdds(row: PackOddsRow, rolls: number) {
+  const perRoll = row.items.length ? row.percent / row.items.length : 0;
+  return { perRoll, perPack: 100 * (1 - (1 - perRoll / 100) ** rolls) };
 }
 
 /** How many copies of a piece the player holds (EI-R1: the wardrobe count, the worn copy included); 0 for an unknown id. */

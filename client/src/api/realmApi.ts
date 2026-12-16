@@ -26,6 +26,8 @@ import {
   findRealmPath,
   findSpawn,
   naturalLand,
+  addGraniteVeins,
+  needsGraniteVeins,
   standable,
   fits,
   gainsSince,
@@ -84,10 +86,11 @@ function landing(land: Land, g: RealmGrid): Landing {
 // A first visit changes the terrain. Preload the same mesh and standing spot without writing the save.
 const previews = new WeakMap<Land, Landing>();
 function firstLanding({ realm, player }: GameState): Landing | undefined {
-  if (realm.gen !== 2 || player.seen['land:open-coast']) return;
+  const opened = player.seen['land:open-coast'];
+  if (realm.gen !== 2 || (opened && !needsGraniteVeins(realm))) return;
   let preview = previews.get(realm);
   if (!preview) {
-    const land = naturalLand(realm);
+    const land = addGraniteVeins(opened ? realm : naturalLand(realm));
     preview = landing(land, decodeRealm(land));
     previews.set(realm, preview);
   }
@@ -133,7 +136,7 @@ export const realmApi = {
     const preview = firstLanding(h.state);
     const { land, g, spawn } = preview ?? landing(realm, realmApi.grid(h));
     if (preview || spawn !== realm.spawn) {
-      const seen = preview ? { ...player.seen, 'land:open-coast': { count: 1, firstSeenAt: h.now() } } : player.seen;
+      const seen = preview && !player.seen['land:open-coast'] ? { ...player.seen, 'land:open-coast': { count: 1, firstSeenAt: h.now() } } : player.seen;
       h.commit({ ...h.state, player: { ...player, seen }, realm: land });
       if (preview) previews.delete(realm);
       h.realmGrid = g;

@@ -1,5 +1,7 @@
+16 Dec follow-up, letter 37. Refill one empty slot, identify mixed tap stock, and react to a mounted record. BV1a-c add Rose granite, a starter cross hint and a pack-to-hotbar action. Five game studies linked by task in ROADMAP.
+16 Dec. Live client da4a6fa3, build f4b5285d7bfc4e54, SAVE 56. Both branches match. 10126 tests passed. Mobile Chromium loaded Play and letter 36.
 16 Dec follow-up, letter 36. Three casts at the Best-Catch Plaque, serving hatch dish and corrected refill hints. Build a pier by tapping water on Your Land.
-16 Dec. Live client 185ea3ca, build 20cc67643461aec1, SAVE 56. Both branches match. 10115 tests passed. Mobile Chromium loaded Play and letter 35.
+16 Dec. Previous client 185ea3ca, build 20cc67643461aec1, SAVE 56. Both branches match. 10115 tests passed. Mobile Chromium loaded Play and letter 35.
 16 Dec. Previous client 3adb98a0, build 1ba40cd444f2ff0d, SAVE 56. Both branches match. 10092 tests passed. Mobile Chromium loaded Play and letter 34. Server healthy.
 16 Dec follow-up, letter 35. Four starter tools in the bag with dedicated icons, matching starter swings and a three-cast challenge under Bait > Goal.
 16 Dec. Previous client ac20d37f, build d7893bb18ef0bcee, SAVE 56. Both branches match. 10086 tests passed. Mobile Chromium loaded Play and letter 33. Server healthy.

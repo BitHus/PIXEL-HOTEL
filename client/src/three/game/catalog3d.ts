@@ -68,11 +68,13 @@ export interface Catalog3dHooks {
 export function setupCatalog3d(h: Catalog3dHooks) {
   const { api, ui, toast, panels } = h;
   const privateRoom = () => !isPublicRoomId(h.room().id) && h.canUseHere();
-  const offerStack = async (id: MaterialId): Promise<void> => {
+  const offerStack = async (id: MaterialId, reward?: string): Promise<void> => {
     await h.refresh();
     const count = (await api.getInventory()).materials[id] ?? 0;
     const roomId = h.room().id;
-    const message = getMaterialType(id).name + ' in bag: ' + count;
+    const message = reward
+      ? reward + (privateRoom() ? '' : ' Bag → Seeds.')
+      : getMaterialType(id).name + ' in bag: ' + count;
     toast(message, count > 0 && privateRoom() ? {
       label: 'Hotbar',
       run() {
@@ -100,6 +102,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     toast,
     // The new piece is unlocked: the Avatar panel (charMaker/avatar3d.ts) opens, where it is picked.
     wear: () => panels.show('avatar'),
+    offerSeed: offerStack,
     refresh: () => h.refresh(),
   });
 

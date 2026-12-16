@@ -7,6 +7,7 @@
     "glass_seed": ["diamonds", "cyan", "white", "bulb"],
     "planks_seed": ["rings", "sand", "oak", "fork"],
     "lantern_block_seed": ["stars", "orange", "butter", "bulb"],
+    "granite_seed": ["cracks", "rose", "plum", "gumdrop"],
     "stone_seed": ["cracks", "steel", "slate", "gumdrop"],
     "brick_seed": ["bricks", "red", "sand", "tiers"],
     "mossy_stone_seed": ["spots", "slate", "lime", "parasol"],

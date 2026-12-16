@@ -25,7 +25,7 @@ export const CUT_ABOVE = 1;
 /** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   const table = lookTable(realm, look);
-  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(kind.split('@')[0]!) + 1);
+  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(kind === 't:granite' ? 'granite' : kind.split('@')[0]!) + 1);
   return table;
 }
 

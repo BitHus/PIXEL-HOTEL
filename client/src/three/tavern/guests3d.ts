@@ -15,6 +15,7 @@ import { gestureOf, guestPose, moodOf } from './guestPose.ts';
 import type { Gesture } from '../character.ts';
 import { CLINK_AT_S, tableLife, turnToward, type TableLife } from './tableLife.ts';
 import { createTableMap3d } from './tableMap3d.ts';
+import { catchTurn } from './catchGlance.ts';
 import { mapPair } from './tableMapPlan.ts';
 
 /** A tap this close to a guest (world px, on the ground) picks them (tap forgiveness). */
@@ -65,6 +66,8 @@ interface GuestView {
   satAt: number | null;
   /** D6 KNIGHT: the helmet lying on the table while seated (lazy). */
   helmet: THREE.Group | null;
+  /** A served guest scans for one record while walking out. */
+  admire?: 'search' | { target: FurnitureItem; until: number };
   /** D6 A2: a short look toward a new piece (yaw, until s). */
   look: { yaw: number; until: number } | null;
 }
@@ -129,6 +132,7 @@ export function tableMapSpot(guests: readonly Guest[], room: Room, items: readon
 }
 
 export class GuestViews3d {
+  recordNear?: (from: Character['pos'], yaw: number) => FurnitureItem | null;
   mapSpot?: (guests: readonly Guest[]) => ReturnType<typeof tableMapSpot>;
   private mapAt: ReturnType<typeof tableMapSpot> = null;
   private map: THREE.Mesh | null = null;
@@ -193,6 +197,7 @@ export class GuestViews3d {
       // Play the farewell once, even if the exit path changes.
       if (g.phase === 'leave' && v.phase !== 'leave') {
         const bye = goodbyeGesture(g, v.phase, reducedMotion());
+        if (bye === 'wave' && (v.phase === 'eat' || v.phase === 'bar_drink') && !reducedMotion()) v.admire = 'search';
         if (bye) this.momentOf(v, bye, bye === 'shrug' ? EMOTE_PERIOD_S.shrug * 1000 : BYE_WAVE_MS);
         else v.moment = null;
       }
@@ -201,6 +206,10 @@ export class GuestViews3d {
       v.g = g;
       v.phase = g.phase;
       this.pose(v, g);
+      if (v.admire === 'search' && v.c.walking && this.root.visible) {
+        const target = this.recordNear?.(v.c.pos, v.c.root.rotation.y);
+        if (target) v.admire = { target, until: this.now + 1.15 };
+      }
       v.c.setMood(moodOf(g));
       v.doing = gestureOf(g);
       if (!g.seated) v.seatYaw = null;
@@ -255,7 +264,13 @@ export class GuestViews3d {
     this.tableBeats(t);
     this.spacing(dt);
     for (const v of this.views.values()) {
-      v.c.update(dt, t);
+      const a = v.admire;
+      let glance = 0;
+      if (a && a !== 'search') {
+        if (t >= a.until || !v.c.walking || reducedMotion()) v.admire = undefined;
+        else glance = catchTurn(v.c.pos, v.c.root.rotation.y, a.target);
+      }
+      v.c.update(dt, t, glance);
       const r = v.c.root;
       // RUN 3D-5 #12: never drawn inside the avatar (the guest's game position is unchanged).
       const goal = guestGapOffset(v.c.pos, avatar, v.c.seated);

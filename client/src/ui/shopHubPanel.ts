@@ -151,6 +151,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     }
     if (g.kind === 'hat') return 'A hat: one more copy in your wardrobe. Choose Wear now after buying or change hats in Avatar.';
     const pack = PACK_TYPES.find((p) => p.id === g.id);
+    if (pack?.pool === 'seeds') return `${pack.rolls} block seeds. Repeats stack. See the card for odds.`;
     return `Gives ${pack?.rolls ?? 0} things. What is inside and the odds are on the card above.`;
   };
 

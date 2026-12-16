@@ -1,3 +1,5 @@
+2026-12-16 [Your Land] Break a wild pink boulder for Rose granite and a seed. Look deeper for more stone. Hold Dirt seed or Stone seed for a cross to try. Block Seeds packs show individual odds and a Hotbar shortcut.
+2026-12-16 [Tavern] Tap Refill after the last drink or dish to fill that slot from your bag. A mixed tap shows the lowest drink by its count. A guest can glance at a displayed fish on the way out.
 2026-12-16 [Your Land] Select planks and tap the water beside a raised bank. Extend the pier one block at a time. Put the planks away to fish.
 2026-12-16 [Tavern] Tap your Best-Catch Plaque after Three casts to compare your round with your record and choose what to display. The serving hatch now shows which dish is running low.
 2026-12-16 [Fishing] Choose Three casts under Bait > Goal. Try to land the longest weekly fish. Misses and stops count. Retry without losing your record.

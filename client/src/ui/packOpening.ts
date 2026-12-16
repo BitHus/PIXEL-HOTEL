@@ -2,7 +2,7 @@
 // head (BG3 popups, rank colours, sparkle) and say in a toast what is new ("New!" with a Wear it button) and what is a
 // spare ("Spare x2"). Rendering and wiring only; the rules and the numbers come from the API.
 
-import { RANKS, getClothing, type GameAPI, type PackFind, type PackType, type Rank } from '@pixel-hotel/shared';
+import { RANKS, getClothing, isMaterialId, type MaterialId, type GameAPI, type PackFind, type PackType, type Rank } from '@pixel-hotel/shared';
 import { confirmBuy } from './confirmBuy.ts';
 import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
@@ -18,6 +18,8 @@ export interface PackFlowDeps {
   toast: Toast;
   /** Puts a piece of clothing on the avatar and refreshes the Avatar panel. */
   wear(clothingId: string): void;
+  /** Refresh the bag and offer one of the rolled seeds for the hotbar. */
+  offerSeed?(id: MaterialId, message: string): Promise<void>;
   /** Refreshes the bag, the wallet and the panels after the change. */
   refresh(): Promise<void>;
 }
@@ -28,7 +30,15 @@ export function bestRank(finds: readonly PackFind[]): Rank {
 }
 
 /** The toast for a pack's finds: new pieces (the rarest gets the Wear it button), spares, or just what went in the bag. */
-export function packToast(pack: PackType, finds: readonly PackFind[]): { text: string; wear: string | null } {
+export function packToast(pack: PackType, finds: readonly PackFind[]): { text: string; wear: string | null; seed?: MaterialId } {
+  if (pack.pool === 'seeds') {
+    const rank = bestRank(finds);
+    const seed = finds.find(f => f.kind === 'material' && f.rank === rank);
+    if (seed && isMaterialId(seed.id)) {
+      const count = finds.filter(f => f.id === seed.id).length;
+      return { text: `${finds.length} block seeds in bag. ${seed.name} ×${count}.`, wear: null, seed: seed.id };
+    }
+  }
   const clothes = finds.filter((f) => f.kind === 'clothing');
   if (clothes.length === 0) return { text: `${pack.name}: ${finds.length} things are in your bag.`, wear: null };
   const fresh = clothes.filter((f) => f.isNew).sort((a, b) => RANKS.indexOf(b.rank) - RANKS.indexOf(a.rank));
@@ -49,7 +59,9 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
       const gems = (await d.api.getPlayer()).wallet.gems;
       const sure = await confirmBuy(d.ui, {
         name: pack.name,
-        detail: `Gives ${pack.rolls} things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.`,
+        detail: pack.pool === 'seeds'
+          ? `${pack.rolls} random block seeds. Repeats stack in your bag. See the card for odds.`
+          : `Gives ${pack.rolls} things. The odds are on the card. Duplicates are possible: extra clothes are kept as spares.`,
         price: pack.gemPrice,
         image: packCoverUrl(pack.id) ?? pixelIconUrl('packs'),
         cls: 'buy-sheet buy-sheet-pack',
@@ -69,6 +81,10 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
         await playPackPop(d.ui, packCoverUrl(pack.id) ?? pixelIconUrl('packs'), bestRank(res.finds));
         d.popups.show(res.gains);
         const t = packToast(pack, res.finds);
+        if (t.seed && d.offerSeed) {
+          await d.offerSeed(t.seed, t.text);
+          return;
+        }
         const wear = t.wear;
         d.toast(t.text, wear ? { label: 'Wear it', run: () => d.wear(wear) } : undefined);
         await d.refresh();

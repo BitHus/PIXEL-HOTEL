@@ -21,6 +21,14 @@ function open(state: GameState, seed = 4) {
 }
 
 describe('blocks through the GameAPI', () => {
+  it.each(['granite', 'granite_seed'] as const)('keeps %s local until the server knows it', async id => {
+    const { api } = open(applyChange(fresh(), { reason: 'debug', materials: { [id]: 1 } }, 0)!);
+    const gift = { kind: 'material', id } as const;
+    expect(await api.giftable()).not.toContainEqual(gift);
+    expect(await api.giftTake(gift, 'Mabel', 'mabel123')).toBe(false);
+    expect((await api.getInventory()).materials[id]).toBe(1);
+  });
+
   it('buys blocks for baseValue * 3 and puts them in the bag', async () => {
     t = 1000;
     const { api } = open({ ...createNewPlayer(undefined, 0), playerCreated: true });

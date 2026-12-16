@@ -1,6 +1,7 @@
 {
   "_doc": "3D block looks (client/src/three/blocks/blockLooks.ts). One line per block id; every field is optional. pattern: planks brick stone tile glass metal leaves cloth glow soil straw crystal rune plain chime cushion bell; sunburst starfield tide hearth moon = the five legendary road blocks. overlay: moss speckle veins frost bands. Colours are palette names (default: the block's icon colours). An id with no line gets a look from its name and icon colours.",
   "dirt": { "pattern": "soil", "top": "oak" },
+  "granite": { "pattern": "stone", "base": "rose", "detail": "plum", "top": "sand", "mortar": "rust", "overlay": "speckle" },
   "clay": { "pattern": "plain", "overlay": "bands" },
   "thatch": { "pattern": "straw", "top": "butter" },
   "glass": { "pattern": "glass", "top": "white", "opacity": 0.55 },

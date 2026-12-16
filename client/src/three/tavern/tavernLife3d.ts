@@ -17,6 +17,7 @@ import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
+import { quickRefill } from './quickRefill.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -34,6 +35,7 @@ import { tavernMarks } from './tavernMarks.ts';
 import { claimGuideStation, guideStation } from '../core/worldMarkStore.ts';
 import { MARK_NEAR_PX } from '../core/worldMarks.ts';
 import { WorldMarks3d, type MarkSpot } from '../core/worldMarks3d.ts';
+import { catchInSight } from './catchGlance.ts';
 import { GuestViews3d, tableMapSpot } from './guests3d.ts';
 import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
@@ -159,6 +161,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (round) h.particles?.confetti(x / U, TOAST_MEET_Y + 0.3, y / U, 8 + n * 2, PERFECT_FLECKS);
   };
   const payNotes = new PayNoteMemo();
+  guests.recordNear = (from, yaw) => catchInSight(from, yaw, room.items, uid => !!room.model(uid)?.visible);
   guests.mapSpot = (group) => tableMapSpot(group, room.room, room.items, store.view.mess);
   guests.seatY = (uid) => seatHeight(room.items.find((i) => i.uid === uid)?.typeId);
   const fx = new TavernFx3d(h.scene, room, h.particles);
@@ -466,13 +469,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let unhappySaid = false;
   let previousGuests = store.view.guests;
   /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
-  let pouredFor: { guestId: number; perfect: boolean } | null = null;
-  async function autoCarryNow(p: { guestId: number; perfect: boolean }): Promise<void> {
+  type PendingPour = { guestId: number; perfect: boolean; refillShown?: boolean };
+  let pouredFor: PendingPour | null = null;
+  async function autoCarryNow(p: PendingPour): Promise<void> {
     await store.refresh();
     const target = autoCarryTarget(p.guestId, store.view);
     const carried = target !== null && (await api.carryHeld(target));
     if (carried) arcTo(target);
-    toast(pouredText(p.perfect, carried));
+    // The last mug may have offered a refill between the pour and tray events.
+    if (!p.refillShown) toast(pouredText(p.perfect, carried));
     await store.refresh();
   }
 
@@ -700,25 +705,48 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Nothing to serve: load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
         );
         break;
-      case 'ran_dry':
+      case 'ran_dry': {
+        const roomId = store.view.roomId;
+        const here = () => roomNow().id === roomId && store.view.roomId === roomId && !h.ui.classList.contains('away-from-tavern');
+        const tap = e.kind === 'tap';
+        const open = tap ? { label: 'Taps', run: () => panels.openTaps() } : { label: 'Hatch', run: () => panels.openStash() };
+        const refill = quickRefill(e, store, here, api);
         // T14-2: a tap that ran dry while the bag holds none of its drink and no brew can start: say what the next brew lacks.
-        if (e.kind === 'tap') {
+        if (!refill && tap) {
           const item = e.item;
           const n = e.n;
           void dryTapLine(item).then((line) => {
             if (line !== null) toast(`Tap ${n} is empty. ${line}`, TRY_NEXT_ACTION);
-            else toast(`Tap ${n} is empty: refill it with ${getMaterialType(item).name}.`, { label: 'Taps', run: () => panels.openTaps() });
+            else toast(`Tap ${n} is empty: refill it with ${getMaterialType(item).name}.`, open);
           });
-          void store.refresh();
-          break;
+        } else if (!refill) toast(`Serving hatch slot ${e.n} is empty: put more food in.`, open);
+        else {
+          const name = getMaterialType(e.item).name;
+          if (tap && pouredFor) pouredFor.refillShown = true;
+          toast(`${tap ? 'Tap' : 'Hatch slot'} ${e.n} ran out of ${name}.`, {
+            label: `Refill ${refill.qty}`,
+            keepDuringDoubleTap: true,
+            run: async () => {
+              const ok = await refill.run().catch(() => false);
+              if (ok === undefined) return;
+              if (ok) {
+                if (tap) guideEvent('tap_loaded');
+                else {
+                  catchSupper.stocked(e.item);
+                  guideEvent('dish_stocked');
+                }
+                h.bagChanged?.();
+                await store.refresh();
+              }
+              if (!here()) return;
+              if (ok) toast(`${refill.qty} × ${name} ${tap ? 'on tap' : 'in the serving hatch'}.`);
+              else toast(`Stock changed. Check the ${tap ? 'taps' : 'hatch'} again.`, open);
+            },
+          });
         }
-        toast(
-          // T13C-7: the panel is the Serving hatch now (T13B-13); the toast says so too.
-          `Serving hatch slot ${e.n} is empty: put more food in.`,
-          { label: 'Hatch', run: () => panels.openStash() },
-        );
         void store.refresh();
         break;
+      }
       case 'collected': {
         // 2.26 GX7 + EUI9: the paid gems rise at the table as denomination gems, then a "+N" chip flies into the gem pill.
         // GB1 (tester 4 Dec day #3): the beat's ONE "+N" pop at the table says the money (with the pay note); the head popups show only

@@ -43,6 +43,9 @@ describe('itemLinks', () => {
     expect(itemFacts('lantern_block').line).toContain('land');
   });
   it('distinguishes room shapes from land cubes in the bag', () => {
+    expect(itemLinks('granite_seed').foundIn).toContainEqual({ text: 'Your Land', note: 'Wild pink boulders' });
+    expect(itemFacts('granite_seed').line).toContain('pink boulder');
+    for (const id of ['stone_seed', 'dirt_seed']) expect(itemFacts(id).line).toContain('Dirt and Stone');
     expect(itemFacts('grape_trellis').line).toMatch(/fence.*full block on land/);
     expect(itemFacts('terracotta_edge').line).toMatch(/low step.*full block on land/);
   });

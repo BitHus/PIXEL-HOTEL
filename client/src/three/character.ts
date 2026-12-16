@@ -265,7 +265,7 @@ export class Character {
     this.root.position.set(this.pos.x / U, this.groundY, this.pos.y / U);
   }
 
-  update(dt: number, t: number): void {
+  update(dt: number, t: number, glanceYaw = 0): void {
     this.now = t;
     let left = this.speed * dt;
     // GW-1: a walker held still (speed eased to about 0, e.g. a tavern guest giving way) stands instead of freezing mid-stride.
@@ -303,6 +303,11 @@ export class Character {
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
     const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: this.heldId === 'sword', lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
+    if (glanceYaw) {
+      target.rot.head.y = glanceYaw * 0.8;
+      target.rot.head.x -= 0.13;
+      target.rot.chest.y += glanceYaw * 0.2;
+    }
     for (const n of JOINTS) {
       const a = this.cur.rot[n];
       const b = target.rot[n];

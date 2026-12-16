@@ -10,7 +10,7 @@ import { isValidIcon } from './icons.ts';
 import { applyChange } from './ledger.ts';
 import { MATERIAL_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
-import { PACK_TYPES, copiesOwned, getPack, openPack, packOdds, packPool, piecesMissing } from './packs.ts';
+import { PACK_TYPES, copiesOwned, getPack, openPack, packItemOdds, packOdds, packPool, piecesMissing } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { readSave, toSaveText } from './save.ts';
 import { seededRng } from './rng.ts';
@@ -142,13 +142,25 @@ describe('openPack: the odds over many packs', () => {
     const pool = packPool(pack.pool);
     expect(pool.length).toBeGreaterThan(0);
     for (const i of pool) expect(seedFamily(i.id), i.id).toBe('block');
-    for (const b of BLOCK_TYPES) if (b.seedId) expect(pool.some((i) => i.id === b.seedId), b.seedId).toBe(!b.spliceOnly);
+    for (const b of BLOCK_TYPES) if (b.seedId) expect(pool.some((i) => i.id === b.seedId), b.seedId).toBe(!b.spliceOnly && b.inSeedPack !== false);
     for (const row of packOdds(pack)) for (const i of row.items) expect(seedFamily(i.id), i.id).toBe('block');
     expect(PACKS.basic_seeds).toEqual({ gemPrice: 240, rolls: 5 });
     expect(pack.rankWeights).toEqual({ common: 1, rare: 0.5, ultra_rare: 0, legendary: 0 });
     const many = openPack(withGems(1_000_000), 'basic_seeds', seededRng(77), 2)!;
     for (const f of many.finds) expect(seedFamily(f.id), f.id).toBe('block');
   });
+});
+
+it('shows the chance of at least one named seed across all five rolls', () => {
+  const pack = getPack('basic_seeds')!;
+  const rows = packOdds(pack);
+  expect(rows.flatMap(r => r.items).some(i => i.id === 'granite_seed')).toBe(false);
+  expect(packPool('blocks').some(i => i.id === 'granite')).toBe(false);
+  const clay = rows.find(row => row.items.some(i => i.id === 'clay_seed'))!;
+  const odds = packItemOdds(clay, pack.rolls);
+  expect(odds.perRoll * clay.items.length).toBeCloseTo(clay.percent);
+  expect(odds.perPack).toBeCloseTo((1 - (1 - odds.perRoll / 100) ** 5) * 100);
+  expect(odds.perPack).toBeLessThan(5 * odds.perRoll);
 });
 
 describe('openPack: the buy', () => {

@@ -13,6 +13,21 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-37",
+      "title": "Rose granite and another round",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "On Your Land, break a wild pink boulder for Rose granite and its seed. Dig deeper for more stone.",
+        "Plant Dirt seed, then tap the young plant with Stone seed to try a cross.",
+        "Block Seeds packs show the chance for each seed. Tap Hotbar after opening to pin a find.",
+        "Serving the last mug or plate? Tap Refill to restock that slot from your bag.",
+        "At a stand with two drinks, look for the drink beside the low count.",
+        "Hang your best catch near the exit. A guest may turn to admire it on the way out."
+      ],
+      "ps": "P.S. The number on Refill tells you how many mugs or plates will move."
+    },
+    {
       "id": "2026-12-16-36",
       "title": "Catch of the night",
       "seal": "ale",

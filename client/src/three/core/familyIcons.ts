@@ -87,6 +87,7 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'plank_fence', 'stone_slab', 'window_pane',
   'dock_planks', 'pale_gravel', 'landing_stairs',
   'shell_tile', 'rope_post', 'sea_brick',
+  'granite', 'granite_seed',
   'limewash', 'grape_trellis', 'terracotta_edge',
   // MI-10 four outfits (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes --ids=..., 15 Dec)
   'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute', 'peddler_hat', 'patch_coat', 'coin_purse',

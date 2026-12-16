@@ -40,7 +40,26 @@ describe('tavernMarks', () => {
     expect(markSize(mark).w).toBeGreaterThan(markSize({ look: 'dot', count: 1 }).w);
     expect(looks(input({ tags, guideUid: 8 }))).toEqual(['item:8:pointer']);
   });
-  it('keeps remembered empty dishes, hidden counts and tap drinks out of the stock icon', () => {
+  it('shows the lowest drink beside its low count on a mixed stand', () => {
+    const taps = [tap(5, 0, 7), { ...tap(5, 1, 1), drink: 'carrot_cider' as const }];
+    const tags = serviceTags({ cooks: [], taps, stash: [], lastLoaded: {}, lowStock: [{ uid: 5, kind: 'tap', level: 'low' }] }, 0, false, []);
+    const mark = tavernMarks(input({ tags, taps, tapStands: [5] }))[0]!;
+    expect(mark).toMatchObject({ look: 'dot', icon: 'carrot_cider', count: 1, label: 'Tap low, Carrot cider, 1 left' });
+    expect(markSize(mark).w).toBeGreaterThan(markSize({ look: 'dot', count: 1 }).w);
+    expect(looks(input({ tags, taps, guideUid: 5 }))).toEqual(['item:5:pointer']);
+  });
+  it('uses the first slot on a tie nearby and preserves plain dots for one drink, hidden counts and dry taps', () => {
+    const taps = [{ ...tap(5, 1, 5), drink: 'carrot_cider' as const }, tap(5, 0, 5)];
+    const near = { taps, tapStands: [5], near: () => true };
+    expect(tavernMarks(input(near))[0]).toMatchObject({ icon: ALE, count: 5, label: 'Tap, Root ale, 5 left' });
+    expect(tavernMarks(input({ taps, tapStands: [5] }))).toEqual([]);
+    expect(tavernMarks(input({ ...near, taps: [tap(5, 0, 5), tap(5, 1, 3)] }))[0]!.icon).toBeUndefined();
+    expect(tavernMarks(input({ taps, tags: [tag(5, 'tap', 'low', 3)] }))[0]!.icon).toBeUndefined();
+    const dry = tavernMarks(input({ ...near, taps: [tap(5, 0, 5)], tags: [{ ...tag(5, 'tap', 'empty', 0), item: 'carrot_cider' }] }))[0]!;
+    expect(dry.icon).toBeUndefined();
+    expect(dry).toMatchObject({ hollow: true, count: null });
+  });
+  it('keeps remembered empty dishes, hidden counts and single tap drinks out of the stock icon', () => {
     const tags: ServiceTag[] = [
       { ...tag(8, 'hatch', 'empty', 0), item: 'grilled_perch' },
       { ...tag(9, 'hatch', 'low', 3), item: 'grilled_perch' },

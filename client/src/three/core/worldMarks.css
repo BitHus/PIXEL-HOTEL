@@ -79,12 +79,15 @@
     0 0 0 var(--wm-outline) var(--wm-ink),
     inset 0 0 0 1px var(--wm-ink);
 }
-.wm-dot.wm-warn .wm-pip.wm-dish {
+.wm-dot .wm-pip.wm-dish {
   width: var(--wm-order);
   height: var(--wm-order);
   background: var(--wm-plain) center / 16px 16px no-repeat;
-  border: 2px solid var(--wm-warn);
+  border: 2px solid var(--wm-plain);
   image-rendering: pixelated;
+}
+.wm-dot.wm-warn .wm-pip.wm-dish {
+  border-color: var(--wm-warn);
 }
 .wm-dot .wm-num {
   font: 700 12px/1 var(--font);

@@ -46,6 +46,8 @@ export interface BlockType {
   specialOnly?: boolean;
   /** Random Blocks Pack override. True includes the two splice-only legendaries. False excludes catalog-only building kits. */
   inPack?: boolean;
+  /** Natural finds can have a harvestable seed outside the random seed pool. */
+  inSeedPack?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;
   /** W-B8: a basic terrain block's own grow time, ms (BASIC_GROW_MS_MIN..MAX, config/farm.ts); absent = SEED_GROW_MS by rank. */

@@ -3,7 +3,7 @@
 // clothes packs how many pieces are still missing (duplicates are possible). Below the cards: the player's spare pieces,
 // kept in the bag. Rendering only: every number comes from shared/ (packOdds, piecesMissing, spareValue).
 
-import { PACK_TYPES, RANK_NAMES, getClothing, packOdds, piecesMissing, samePriceLine, type PackItem, type PackType } from '@pixel-hotel/shared';
+import { PACK_TYPES, RANK_NAMES, getClothing, packItemOdds, packOdds, piecesMissing, samePriceLine, type PackItem, type PackType } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, materialIconUrl } from './itemIcon.ts';
 import { gemImg, iconBox, priceTag } from './panelShell.ts';
@@ -55,7 +55,7 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   const info = el('div', 'pack-info');
   info.append(
     el('div', 'catalog-name', pack.name),
-    el('div', 'catalog-sub', `${pack.rolls} things per pack`),
+    el('div', 'catalog-sub', pack.pool === 'seeds' ? `${pack.rolls} random block seeds` : `${pack.rolls} things per pack`),
     priceTag(pack.gemPrice, d.gems, 'gems'),
   );
   const priceLine = samePriceLine(pack, moneyText);
@@ -65,6 +65,9 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   if (cover) card.classList.add('has-cover', `pack-cover-${pack.id}`);
   head.append(iconBox(cover ?? pixelIconUrl('packs'), cover ? 'pack-icon pack-cover' : 'pack-icon'), info);
   card.appendChild(head);
+  if (pack.pool === 'seeds') {
+    card.appendChild(el('div', 'catalog-sub pack-note', 'Plant a seed on Your land. Harvest the grown plant to get a building block.'));
+  }
 
   const short = pack.gemPrice - d.gems;
   const btn = textButton(short > 0 ? `Need ${moneyText(short)} more` : 'Buy and open for', () => hooks.open(pack), 'pack-open primary');
@@ -84,6 +87,10 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
     label.append(rankName('span', 'pack-rank', RANK_NAMES[row.rank], row.items[0]!.id), el('span', 'pack-percent', percentText(row.percent)));
     // The rank colour of the name comes from the first item of the rank (a piece of clothing or a material: same rank).
     line.append(label, el('div', 'pack-odds-bar'));
+    if (pack.pool === 'seeds') {
+      const odds = packItemOdds(row, pack.rolls);
+      line.append(el('div', 'catalog-sub pack-note', `For any one seed below: ${percentText(odds.perRoll)} per roll, ${percentText(odds.perPack)} for at least one in this pack.`));
+    }
     const chips = el('div', 'pack-chips');
     if (row.rank === 'legendary' && row.items.some(i => i.id === 'hearthstar' || i.id === 'moonwell')) chips.classList.add('pack-relics');
     for (const i of row.items) chips.appendChild(chip(i, i.kind === 'clothing' && d.unlocked.includes(i.id)));

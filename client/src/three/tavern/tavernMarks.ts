@@ -22,14 +22,28 @@ export interface TavernMarkInput {
   guideUid: number | null;
 }
 
-/** The lowest loaded slot of a tap stand (0 = nothing loaded). */
-export function tapStandMugs(taps: TavernView['taps'], standUid: number): number {
-  let low = Infinity;
+/** Slot order breaks ties just as it does in serviceTags. Single-drink stands keep their plain dot. */
+function tapStock(taps: TavernView['taps'], standUid: number) {
+  let low: TavernView['taps'][number] | undefined;
+  let mixed = false;
   for (let s = 0; s < TAP_SLOTS; s++) {
     const t = tapOf(taps, standUid, s);
-    if (t && t.mugs > 0) low = Math.min(low, t.mugs);
+    if (!t || t.mugs <= 0) continue;
+    if (low && low.drink !== t.drink) mixed = true;
+    if (!low || t.mugs < low.mugs) low = t;
   }
-  return low === Infinity ? 0 : low;
+  return { count: low?.mugs ?? 0, icon: mixed ? low?.drink : undefined };
+}
+
+/** The lowest loaded slot of a tap stand (0 = nothing loaded). */
+export function tapStandMugs(taps: TavernView['taps'], standUid: number): number {
+  return tapStock(taps, standUid).count;
+}
+
+function identifyDrink(mark: WorldMark, drink: MaterialId | undefined): void {
+  if (!drink || !mark.count) return;
+  mark.icon = drink;
+  mark.label = `Tap${mark.warn ? ' low' : ''}, ${getMaterialType(drink).name}, ${mark.count} left`;
 }
 
 /** The marks to draw now, one per thing at most (guide > ready > busy > info). */
@@ -54,13 +68,18 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
       m.icon = t.item;
       m.label = `Hatch low, ${getMaterialType(t.item).name}, ${m.count} left`;
     }
+    if (m && t.kind === 'tap' && m.count) identifyDrink(m, tapStock(i.taps, t.uid).icon);
     if (m) out.push(m);
   }
   // A tap stand that is fine shows its count only while the avatar stands at the taps.
   for (const uid of i.tapStands) {
     if (tagged.has(uid) || !i.near(uid)) continue;
-    const m = stockMark({ uid, level: 'ok', count: tapStandMugs(i.taps, uid), near: true, name: 'Tap' });
-    if (m) out.push(m);
+    const stock = tapStock(i.taps, uid);
+    const m = stockMark({ uid, level: 'ok', count: stock.count, near: true, name: 'Tap' });
+    if (m) {
+      identifyDrink(m, stock.icon);
+      out.push(m);
+    }
   }
   for (const o of i.orders) out.push(orderMark(o.guestId, o.item, o.served, o.patience));
   return oneMarkPerThing(out);
