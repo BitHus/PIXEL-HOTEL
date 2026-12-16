@@ -10,7 +10,13 @@ describe('itemLinks', () => {
       expect(swaps.map(l => l.id)).toEqual(BEACH_OFFERS.filter(o => o.cost[id]).map(o => o.result));
     }
     expect(itemLinks('sailor_cap').madeFrom.find(l => l.note === 'Nella')?.text).toMatch(/2 .*2 /);
+    expect(itemLinks('beacon_bottle').foundIn).toContainEqual({ text: 'Nella on South Beach', note: 'Light the tower first' });
+    expect(itemFacts('beacon_bottle').line).toContain('tap to switch');
     expect(itemFacts('shell_chime').line).toContain('tap to play');
+  });
+  it('explains the progress shown on expedition displays', () => {
+    expect(itemFacts('skull_trophy').line).toContain('Bone King');
+    expect(itemFacts('pick_rack').line).toContain('mine visits');
   });
   it('explains which roofs can turn and be recovered on the island', () => {
     for (const id of ['roof_tiles', 'wood_shingles', 'slate_roof']) {

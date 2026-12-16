@@ -8,7 +8,7 @@ type Frame = (r: THREE.WebGLRenderer, dt: number, t: number) => void;
 export let beachFrame: Frame | null = null;
 
 /** Keep the square mounted behind a solo trip. Use its renderer and the normal panel input lock. */
-export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: () => Look, bagChanged: () => void) {
+export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: () => Look, bagChanged: () => void, tavern: () => void) {
   const panel = el('div', 'shore-trip');
   panel.setAttribute('aria-label', 'South Beach');
   ui.append(panel);
@@ -20,7 +20,11 @@ export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: 
     panel.replaceChildren(textButton('Back to town', () => panels.close()));
     void import('./beachPlay3d.ts').then(({ playBeach }) => {
       if (current !== generation || panels.open !== 'beach') return;
-      const trip = playBeach(panel, api, look(), () => panels.close());
+      const trip = playBeach(panel, api, look(), () => panels.close(), () => {
+        if (current !== generation || panels.open !== 'beach') return;
+        panels.close();
+        tavern();
+      });
       beachFrame = trip.frame;
       dispose = trip.dispose;
     }).catch(() => {

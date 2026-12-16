@@ -8,6 +8,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { catchSupper } from '../game/catchSupper.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bellLine, bellRefusedText, bestSeatName, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
@@ -121,10 +122,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   async function runFix(fix: NightFix, b: HTMLButtonElement): Promise<void> {
     if (fix === 'refill_taps' || fix === 'refill_stash') {
       b.disabled = true;
+      const checkRefill = fix === 'refill_stash' ? catchSupper.watchRefill(() => store.inv.materials) : null;
       const moved = await api.refillAll(fix === 'refill_taps' ? 'taps' : 'stash');
       toast(whyRefillText(fix, moved));
       if (moved <= 0) b.disabled = false;
       await store.refresh();
+      checkRefill?.(moved);
       return;
     }
     panels.show(fix === 'add_seats' ? 'catalog' : 'menu');

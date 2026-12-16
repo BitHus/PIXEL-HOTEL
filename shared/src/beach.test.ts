@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEACH_OFFERS, BEACH_TIDE_MS, beachAction, beachTide } from './beach.ts';
+import { BEACH_OFFERS, BEACH_TIDE_MS, beachAction, beachTide, stormBottleProgress } from './beach.ts';
 import { carnivalPool } from './carnivalPrizes.ts';
 import { getClothing, hatCatalogPrice, lookAllowed } from './clothing.ts';
 import { useItem } from './itemUse.ts';
@@ -53,7 +53,8 @@ describe('beach finds', () => {
     const s = start();
     const action = `beach:swap:${result}`;
     expect(beachAction(s, action, 0)).toBeNull();
-    const paid = applyChange(s, { reason: 'debug', materials: cost }, 1)!;
+    const ready = result === 'beacon_bottle' ? beachAction(beachAction(s, 'beach:storm:shore', 0)!, 'beach:storm:lighthouse', 1)! : s;
+    const paid = applyChange(ready, { reason: 'debug', materials: cost }, 1)!;
     const next = beachAction(paid, action, 2)!;
     expect(next.player.materials).toEqual(s.player.materials);
     expect(next.player.wallet).toEqual(s.player.wallet);
@@ -65,6 +66,51 @@ describe('beach finds', () => {
     }
     expect(gainsSince(paid, next)).toMatchObject([{ itemId: result, count: 1 }]);
     expect(beachAction(next, action, 3)).toBeNull();
+  });
+
+  it('keeps the storm trail across tides, charges only at Nella and rejects repeat claims after reload', () => {
+    const shore = 'beach:storm:shore';
+    const light = 'beach:storm:lighthouse';
+    const swap = 'beach:swap:beacon_bottle';
+    const initial = applyChange(start(), { reason: 'debug', materials: { shell: 2, driftwood: 2 } }, 0)!;
+    const reload = (s: typeof initial, at: number) => {
+      const read = readSave(toSaveText(arrangeState(s), at));
+      if (!read.ok) throw new Error(read.problem);
+      return read.state;
+    };
+    expect(stormBottleProgress(initial.player.seen)).toBe('shore');
+    for (const action of [light, swap, 'beach:storm:done', 'beach:storm:nella']) expect(beachAction(initial, action, 0)).toBeNull();
+    const found = reload(beachAction(initial, shore, 1)!, BEACH_TIDE_MS);
+    expect(stormBottleProgress(found.player.seen)).toBe('lighthouse');
+    expect(beachAction(found, shore, BEACH_TIDE_MS)).toBeNull();
+    expect(beachAction(found, swap, BEACH_TIDE_MS)).toBeNull();
+    const ready = reload(beachAction(found, light, BEACH_TIDE_MS)!, 2 * BEACH_TIDE_MS);
+    expect(stormBottleProgress(ready.player.seen)).toBe('nella');
+    expect(ready.player.materials).toEqual(initial.player.materials);
+    expect(beachAction(ready, light, 2 * BEACH_TIDE_MS)).toBeNull();
+    const traded = beachAction(ready, swap, 2 * BEACH_TIDE_MS)!;
+    expect(traded.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { shell: -1, driftwood: -1 } });
+    const after = reload(traded, 3 * BEACH_TIDE_MS);
+    expect(stormBottleProgress(after.player.seen)).toBe('done');
+    expect(after.player.materials).toMatchObject({ shell: 1, driftwood: 1 });
+    expect(after.player.wallet).toEqual(initial.player.wallet);
+    for (const action of [shore, light, swap]) expect(beachAction(after, action, 3 * BEACH_TIDE_MS)).toBeNull();
+    expect(after.items.filter(i => i.typeId === 'beacon_bottle')).toHaveLength(1);
+  });
+
+  it('keeps a partial payment and the dry marker until both materials are available', () => {
+    const found = beachAction(start(), 'beach:storm:shore', 0)!;
+    const ready = beachAction(found, 'beach:storm:lighthouse', 0)!;
+    const tide = beachTide(ready.player.seen, 0);
+    const shell = beachAction(ready, 'beach:take:0:' + tide.items.indexOf('shell'), 1)!;
+    const swap = 'beach:swap:beacon_bottle';
+    expect(beachAction(shell, swap, 2)).toBeNull();
+    expect(shell.player.materials.shell).toBe(1);
+    expect(stormBottleProgress(shell.player.seen)).toBe('nella');
+    const both = beachAction(shell, 'beach:take:0:' + tide.items.indexOf('driftwood'), 3)!;
+    const won = beachAction(both, swap, 4)!;
+    expect(won.player.materials).toEqual(ready.player.materials);
+    expect(gainsSince(both, won)).toMatchObject([{ itemId: 'beacon_bottle', count: 1 }]);
   });
 
   it('makes a wearable cap in two tides and rejects a repeat even after saving with enough for two', () => {

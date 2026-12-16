@@ -1,0 +1,29 @@
+import type { RunBag } from '@pixel-hotel/shared';
+import { describe, expect, it } from 'vitest';
+import { tripCard } from '../core/tripCard3d.ts';
+import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
+
+const empty: RunBag = { slots: [], gold: 0, gems: 0 };
+const loot: RunBag = { slots: [{ kind: 'material', id: 'crystal', qty: 1 }], gold: 2, gems: 7 };
+
+describe('crypt loot after the king', () => {
+  it('uses the ordinary bag before banking and shows secured coins even without items', () => {
+    const run = { bag: loot, banked: empty };
+    expect(cryptLootLines(run)).toBeUndefined();
+    expect(cryptTripBag(run)).toBe(loot);
+    expect(cryptLootLines({ bag: empty, banked: { ...empty, gems: 1 } })).toEqual(['Secured · 0 slots · 1 coin', 'At risk · 0 slots · 0 coins']);
+  });
+
+  it('retains the goal after banking and counts later finds once without changing either bag', () => {
+    const card = tripCard({ materials: { wood: 2 }, gear: [], unlockedStyles: [] }, 'crypt');
+    const before = card.hudLine(loot);
+    expect(card.hudLine(cryptTripBag({ bag: empty, banked: loot }))).toBe(before);
+    const bag: RunBag = { slots: [{ kind: 'material', id: 'wood', qty: 1 }], gold: 1, gems: 0 };
+    const run = { bag, banked: loot };
+    const combined = cryptTripBag(run);
+    expect(card.hudLine(combined)).toContain('all 4 parts');
+    expect(card.exitNotes(combined, true).join(' ')).toContain('Total haul is worth');
+    expect(cryptLootLines(run)).toEqual(['Secured · 1 slot · 9 coins', 'At risk · 1 slot · 1 coin']);
+    expect(combined).toEqual({ slots: [...loot.slots, ...bag.slots], gold: 3, gems: 7 });
+  });
+});

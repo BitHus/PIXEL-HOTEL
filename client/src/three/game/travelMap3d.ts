@@ -30,6 +30,12 @@ export interface Pin {
   y: number;
 }
 
+/** Keep the full reason for the pin's accessible name and its tap feedback. */
+export function travelLabel(p: Pick<Pin, 'name' | 'locked'>): string {
+  const level = /^Opens at level (\d+)\.?$/.exec(p.locked ?? '');
+  return level ? p.name + ' · Lv ' + level[1] : p.name;
+}
+
 const GRAND_SOON = 'Coming soon';
 
 const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: number; status: string }> = {
@@ -200,7 +206,16 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   const content = el('div', 'tm-content');
   shell.body.append(tabs, content);
 
+  const reason = el('div', 'tm-reason');
+  reason.setAttribute('role', 'status');
   const pinGo = (p: Pin): void => {
+    if (p.here) return;
+    if (p.locked !== null) {
+      reason.textContent = p.name + ' · ' + p.locked;
+      reason.hidden = false;
+      reason.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (p.id === 'grand') return opts.grand?.go();
     if (p.id === 'square') return opts.square?.go();
     if (p.place) opts.go(p.place);
@@ -218,7 +233,8 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     // START IN THE TOWN: the pin the guide's current step needs pulses like a guided HUD button (game/guidePin.ts).
     if (guidePin() === p.id && !p.here) b.classList.add('g2-hl');
     const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined) || (p.id === 'square' && opts.square !== undefined);
-    b.disabled = p.locked !== null || p.here || !open;
+    // Locked pins explain access. The destination itself stays unavailable.
+    b.disabled = p.here || (!open && p.locked === null);
     b.title = p.locked ?? (p.here ? `You are at ${p.name}` : `Go to ${p.name}`);
     b.setAttribute('aria-label', `${p.name}. ${p.locked ?? (p.here ? 'You are here' : p.status)}`);
     b.addEventListener('click', () => pinGo(p));
@@ -227,12 +243,13 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
 
   function mapTab(): HTMLElement[] {
     const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true);
+    reason.hidden = true;
     const board = el('div', 'tm-board');
     const art = boardArt(travelRoads(pins, opts.park === true));
     // OWNER 4 DEC: the words live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
     const words = el('div', 'tm-words');
     words.setAttribute('aria-hidden', 'true');
-    const wordEls = pins.map((p) => el('span', `tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, p.name));
+    const wordEls = pins.map((p) => el('span', `tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, travelLabel(p)));
     words.append(...wordEls);
     board.append(art, ...pins.map(pinButton), words);
     const place = (): void => {
@@ -280,7 +297,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       r.addEventListener('click', () => pinGo(p));
       rows.appendChild(r);
     }
-    return [board, rows];
+    return [board, reason, rows];
   }
 
   let refreshVisits = (): void => {};

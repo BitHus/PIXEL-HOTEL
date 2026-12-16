@@ -2,6 +2,7 @@
 // one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
+import { cryptLootLines } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
@@ -67,13 +68,15 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   veilEl.append(veilTitle, veilLine);
   const tripLine = el('div', 'crypt3d-floor run3d-trip');
   tripLine.hidden = true;
+  const lootLine = el('div', 'crypt3d-haul');
+  lootLine.hidden = true;
   const twistChip = el('div', 'crypt3d-twist');
   const twistText = el('span', 'crypt3d-twist-text');
   twistChip.append(el('span', 'crypt3d-twist-mark'), twistText);
   twistChip.hidden = true;
   const wisps = el('div', 'crypt3d-wisps');
   wisps.hidden = true;
-  top.append(floor, twistChip, tripLine, hpBar, bossBox, wisps);
+  top.append(floor, twistChip, tripLine, lootLine, hpBar, bossBox, wisps);
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer, veilEl);
@@ -127,6 +130,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       hpText.textContent = `${Math.max(0, p.hp)} / ${p.maxHp}`;
       bar.refresh(run);
       money(run);
+      const loot = cryptLootLines(run)?.join('\n') ?? '';
+      if (lootLine.textContent !== loot) {
+        lootLine.textContent = loot;
+        lootLine.hidden = !loot;
+      }
       emptyHints?.(run);
     },
     arrow(seen, from, to, t) {

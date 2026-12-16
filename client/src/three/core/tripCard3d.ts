@@ -10,7 +10,7 @@ export interface TripCard {
   /** Shows the HUD line only when the bag's materials changed since the last call (cheap per tick). */
   hudUpdate(bag: RunBag, show: (text: string | null) => void): void;
   /** Lines for the exit choice (Go deeper / Leave): the goal with this bag counted, and the bag's worth. */
-  exitNotes(bag: RunBag): string[];
+  exitNotes(bag: RunBag, combined?: boolean): string[];
   /** Lines for the result card: what came home toward the goal, and the worth of what came home (or was lost). */
   resultNotes(result: RunResult): string[];
 }
@@ -34,10 +34,10 @@ export function tripCard(p: TripPlayer, place: TripPlace): TripCard {
       lastKey = key;
       show(hudLine(bag));
     },
-    exitNotes(bag) {
+    exitNotes(bag, combined = false) {
       const out: string[] = [];
       if (goal) out.push(`For: ${tripProgress(p, goal, bagMaterials(bag)).text}`);
-      const w = worthLine('This bag is', bag);
+      const w = worthLine(combined ? 'Total haul is' : 'This bag is', bag);
       if (w) out.push(w);
       return out;
     },

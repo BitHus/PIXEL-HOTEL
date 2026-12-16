@@ -45,7 +45,7 @@ import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
-import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { ghostStage } from '@pixel-hotel/shared';
@@ -289,6 +289,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   // JOB 6 OPEN DOORS (server PB_DOORS): the list asked from the square / the Grand Hotel entrance and its card (made below).
   let doorsState = newDoorsState();
   let peopleDoorsUntil = 0;
+  let refreshAfterVisit = false;
   let doorsCard: OpenDoors3d | null = null;
   const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
   function visitAgain(): OpenDoor | null {
@@ -319,6 +320,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   socket.onMessage((m) => {
     store.apply(m, performance.now());
     if (m.t === 'doors') {
+      refreshAfterVisit = false;
       doorsState = applyDoors(doorsState, m, performance.now());
       if (!doorsState.on && doorsCard?.isOpen) doorsCard.close();
       peopleDoorsUntil = doorsState.on && doorsState.rows.length ? performance.now() + DOORS_POLL_MS : 0;
@@ -334,6 +336,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     }
     if (m.t === 'space_state') {
       peopleDoorsUntil = 0;
+      // Reception needs a new listing even after a short trip. Respect the socket gap until the first reply.
+      refreshAfterVisit = !!visit?.recent && doorsSpace(m.space);
       doorsCard?.refresh();
       refreshReception?.();
     }
@@ -505,6 +509,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     });
   }
   function leaveSpace(): void {
+    refreshAfterVisit = false;
     peopleDoorsUntil = 0;
     doorsCard?.refresh();
     refreshReception?.();
@@ -589,7 +594,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       doorsCard?.refresh();
       refreshReception?.();
     }
-    if (store.space === joined) askDoors(now, doorsCard?.isOpen ?? false);
+    if (store.space === joined) askDoors(now, refreshAfterVisit || !!doorsCard?.isOpen);
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
     const walking = d.me.c.walking;
     const last = walks.lastSent;

@@ -2,6 +2,7 @@
 import { baitFishIds, baitOffers, getCatchType, stillOffered, type BaitOffer, type FishBait, type MaterialId } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
+import { catchSupper } from './catchSupper.ts';
 import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
 
 let bag: Partial<Record<MaterialId, number>> = {};
@@ -28,6 +29,7 @@ export function setBagFishRecords(records: Readonly<Record<string, number>>): vo
 }
 
 export function recordBagCatch(id: string, cm: number | null, oldBest: number): void {
+  if (cm !== null) catchSupper.caught(id);
   if (goal) goal = goalCatch(goal, id, cm, oldBest);
 }
 
@@ -51,8 +53,8 @@ export function createBagFishGoal(parent: HTMLElement): void {
 
   let weekly = weeklyFish(Date.now());
   const drawGoal = (): void => {
-    goalButton.classList.toggle('on', !!goal);
-    const target = goal ? goal.species : weekly.id;
+    goalButton.classList.toggle('on', !!goal || !!catchSupper.step);
+    const target = catchSupper.step ? 'grilled_perch' : goal ? goal.species : weekly.id;
     targetIcon.hidden = !target;
     if (target) targetIcon.src = gainIconUrl(target);
     progress.textContent = `This week · ${weekly.name}`;
@@ -69,7 +71,11 @@ export function createBagFishGoal(parent: HTMLElement): void {
         progress.append(el('span', 'bait-warning', 'Remove bait for this fish.'));
       }
     }
-    goalButton.setAttribute('aria-label', goal ? 'Change fishing goal' : 'Set fishing goal');
+    if (catchSupper.step) {
+      progress.textContent = 'Catch supper';
+      progress.append(el('span', 'bait-result', catchSupper.hint(bag, !!pick)));
+    }
+    goalButton.setAttribute('aria-label', goal || catchSupper.step ? 'Change fishing goal' : 'Set fishing goal');
   };
 
   const closeSheet = (): void => {
@@ -81,7 +87,7 @@ export function createBagFishGoal(parent: HTMLElement): void {
     weekly = weeklyFish(Date.now());
     drawGoal();
     sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'Goals last this session. Fish vary by water.'));
-    const option = (id: string, title: string, sub: string) => {
+    const option = (id: string, title: string, sub: string, supper = false) => {
       const button = el('button', 'bait-target');
       button.type = 'button';
       if (id) {
@@ -97,9 +103,16 @@ export function createBagFishGoal(parent: HTMLElement): void {
       }
       if (sub) label.append(el('small', '', sub));
       button.append(label);
-      button.setAttribute('aria-pressed', String(goal?.species === id));
+      if (supper) button.dataset.goal = 'supper';
+      button.setAttribute('aria-pressed', String(supper ? !!catchSupper.step : goal?.species === id));
       button.addEventListener('click', () => {
-        if (goal?.species !== id) goal = startGoal(id, best);
+        if (supper) {
+          goal = null;
+          if (!catchSupper.step || catchSupper.step === 'done') catchSupper.start();
+        } else {
+          catchSupper.step = null;
+          if (goal?.species !== id) goal = startGoal(id, best);
+        }
         closeSheet();
         drawGoal();
         goalButton.focus({ preventScroll: true });
@@ -108,13 +121,16 @@ export function createBagFishGoal(parent: HTMLElement): void {
     };
     const record = (id: string) => best[id] ? ` · Best ${best[id]} cm` : '';
     option(weekly.id, weekly.name + record(weekly.id), goalHint(weekly.id, pick, bag));
+    option('grilled_perch', catchSupper.step === 'done' ? 'Catch supper again' : 'Catch supper',
+      'Catch a Pebble perch, cook it with 1 turnip and serve it.', true);
     const known = knownTargets(best);
     option('', 'Any fish', known.length ? 'Count every fish you land.' : 'Catch a fish to add it below.');
-    if (goal) {
-      const clear = el('button', 'bait-target', `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}`);
+    if (goal || catchSupper.step) {
+      const clear = el('button', 'bait-target', goal ? `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}` : 'Clear goal');
       clear.type = 'button';
       clear.addEventListener('click', () => {
         goal = null;
+        catchSupper.step = null;
         closeSheet();
         drawGoal();
         goalButton.focus({ preventScroll: true });

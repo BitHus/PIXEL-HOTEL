@@ -4,7 +4,10 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 
-export function createBeachScene(scene: THREE.Scene): { update(t: number, dt: number): void; dispose(): void } {
+export const stormPier = [-4, 9.9] as const;
+export const stormLight = [-9.4, -5.3] as const;
+
+export function createBeachScene(scene: THREE.Scene) {
   const root = new THREE.Group();
   root.name = 'Town beach';
   scene.add(root);
@@ -149,7 +152,7 @@ export function createBeachScene(scene: THREE.Scene): { update(t: number, dt: nu
     slab(tower, 0, 2.79 + i * 1.02, r - 0.04, 0.28, 0.49, 0.17, 'navy');
   }
   cyl(tower, 1.07, 0.78, 0.32, 'night', 0, 6.62, 0, 10);
-  cyl(tower, 0.69, 0.69, 0.94, mat('butter', 0.85), 0, 6.94, 0, 8);
+  cyl(tower, 0.66, 0.66, 0.94, 'navy', 0, 6.94, 0, 8);
   for (let i = 0; i < 8; i++) {
     const a = i * Math.PI / 4;
     slab(tower, Math.cos(a) * 0.7, 6.93, Math.sin(a) * 0.7, 0.095, 0.97, 0.095, 'dusk');
@@ -212,7 +215,21 @@ export function createBeachScene(scene: THREE.Scene): { update(t: number, dt: nu
     cyl(stall, 0.29, 0.29, 0.02, 'walnut', x, 0.88, 0.16, 9);
   }
 
-  // Four solid batches and the lamps. Animation moves the two water layers as units.
+  // The letter and the lit lens change independently of the static shore.
+  const letter = new THREE.Group();
+  cyl(letter, 0.39, 0.38, 0.82, 'cyan', 0, 0, 0, 8);
+  cyl(letter, 0.18, 0.39, 0.22, 'sky', 0, 0.82, 0, 8);
+  cyl(letter, 0.19, 0.19, 0.23, 'cyan', 0, 1.04, 0, 8);
+  cyl(letter, 0.15, 0.14, 0.16, 'oak', 0, 1.27, 0, 8);
+  slab(letter, 0, 0.14, 0.36, 0.45, 0.55, 0.06, 'cream');
+  slab(letter, 0, 0.31, 0.4, 0.16, 0.16, 0.06, 'crimson');
+  const lens = new THREE.Group();
+  cyl(lens, 0.69, 0.69, 0.94, mat('butter', 1.5), 0, 6.94, 0, 8);
+  for (const side of [-1, 1]) {
+    for (const angle of [-0.48, 0, 0.48]) {
+      box(lens, 0.65, 0.12, 0.12, mat('gold', 1.3), side * 1.45, 7.4 + angle * 1.5, 0, 0).rotation.z = angle * side;
+    }
+  }
   function batch(template: THREE.Group, solid: boolean) {
     const group = new THREE.Group();
     root.add(group);
@@ -231,8 +248,18 @@ export function createBeachScene(scene: THREE.Scene): { update(t: number, dt: nu
   batch(sea, false);
   const breakers = batch(foam, false);
   const ripples = batch(glints, false);
+  const bottle = batch(letter, true);
+  bottle.position.set(stormPier[0], 0.12, stormPier[1]);
+  const light = batch(lens, false);
+  light.position.copy(tower.position);
+  light.scale.copy(tower.scale);
+  light.visible = bottle.visible = false;
   return {
-    update(t) {
+    storm(onPier: boolean, lit: boolean) {
+      bottle.visible = onPier;
+      light.visible = lit;
+    },
+    update(t: number) {
       if (reducedMotion()) return;
       breakers.position.z = Math.sin(t * 1.45) * 0.24;
       ripples.position.x = Math.cos(t * 0.66) * 0.38;

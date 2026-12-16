@@ -96,7 +96,7 @@ export interface Square3dHooks {
 export function setupSquare3d(h: Square3dHooks) {
   const { api, toast, view, me } = h;
   const guard = createPublicGuard(api);
-  const shore = setupBeach(h.ui, h.panels, api, () => me.c.look, h.bagChanged);
+  const shore = setupBeach(h.ui, h.panels, api, () => me.c.look, h.bagChanged, () => h.goTavern());
   function beach(): void {
     if (!scene) return;
     h.panels.close();
@@ -182,6 +182,7 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     travel: () => h.panels.show('travel'),
     beach,
+    beachSeen: async () => (await api.getPlayer()).seen,
     carnival: () => !!h.goCarnival,
     park: () => parkRoad(),
   });

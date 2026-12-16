@@ -12,6 +12,7 @@ import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { flameFactor, flames, mat, reducedMotion, type Flame } from '../kit.ts';
 import { glowPartsOf, setGlowLevel, type GlowPart } from '../room/glowParts.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { pickRackLine, skullTrophyLine } from './skullTrophy.ts';
 import { songStandMedley } from './songStand.ts';
 import { dartSpot, fadeStep, feedbackOf, tuneSeconds } from './usableFx.ts';
 
@@ -289,6 +290,20 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
   function tap(ray: THREE.Raycaster): boolean {
     const item = view.pick(ray);
     if (!item) return false;
+    if (item.typeId === 'skull_trophy' || item.typeId === 'pick_rack') {
+      if (busy) return true;
+      busy = true;
+      const room = view.room.id;
+      void api.getPlayer().then(player => {
+        if (view.room.id !== room || !view.items.some(i => i.uid === item.uid)) return;
+        h.toast(item.typeId === 'pick_rack' ? pickRackLine(player.mineVisits) : skullTrophyLine(player.seen));
+        const top = topOf(item.uid);
+        if (top && !reducedMotion()) sparks(top, 'gold', 5);
+      }).catch(() => {
+        if (view.room.id === room) h.toast('Could not read your record. Try again.');
+      }).finally(() => { busy = false; });
+      return true;
+    }
     if (item.typeId === 'song_stand') {
       const now = performance.now();
       if (now < medleyUntil) return true;

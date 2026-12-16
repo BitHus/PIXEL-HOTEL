@@ -13,6 +13,21 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-31",
+      "title": "A light on South Beach",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open the Town Map in Castle Square and choose South Beach. Read the bottle on the pier and follow the gold star.",
+        "Once the tower is lit, bring Nella one shell and one piece of driftwood. Take the little lighthouse home and tap it on a table.",
+        "Check what is safe and what is at risk in the crypt. Look for new clothing and Skull trophy ingredients at the exit.",
+        "Pick Catch supper under Bag, Bait, Goal. Catch a Pebble perch, cook it with one turnip and serve a guest.",
+        "At the Forge, look below your copper bar for the lantern block recipe.",
+        "Tap a Skull trophy in the tavern to see your Bone King victories and the next reward."
+      ],
+      "ps": "P.S. Tap a Pick rack to check your mine visits and equipment rewards."
+    },
+    {
       "id": "2026-12-16-30",
       "title": "A roof of your own",
       "seal": "ale",

@@ -3,11 +3,10 @@
 // centered panels in the frame style over a dim shade (like "Buy this?").
 
 import { rankName } from './rank.ts';
-import { getFurnitureType, getMaterialType, type RunBag, type RunResult } from '@pixel-hotel/shared';
+import { getClothing, getFurnitureType, getMaterialType, type RunBag, type RunResult } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
-import { gemIconUrl } from './itemIcon.ts';
-import { pixelIcon } from './pixelIcons.ts';
-import { moneyWords } from './moneyWord.ts';
+import { clothingIconUrl, gemIconUrl } from './itemIcon.ts';
+import { moneyText, moneyWords } from './moneyWord.ts';
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
   const shade = el('div', 'confirm-shade run-shade');
@@ -50,7 +49,7 @@ export function exitDescription(place: 'mine' | 'crypt', floor: number, maxFloor
   return `${place === 'mine' ? 'Depth' : 'Floor'} ${floor} of ${maxFloors}. Go deeper and your bag stays at risk. Leave to keep it safe.`;
 }
 
-export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; notes?: string[] }): Promise<ExitAnswer> {
+export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; bagLines?: string[]; notes?: string[] }): Promise<ExitAnswer> {
   return new Promise((resolve) => {
     const deeper = o.floor < o.maxFloors;
     const { shade, box } = modal(parent, deeper ? 'Stairs down' : 'The way out');
@@ -61,7 +60,7 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
     const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} ${moneyWords()}.`;
     box.append(
       el('div', 'panel-info', exitDescription(o.place ?? 'crypt', o.floor, o.maxFloors)),
-      el('div', 'panel-info', bag),
+      ...(o.bagLines ?? [bag]).map(line => el('div', 'panel-info', line)),
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).
     for (const n of o.notes ?? []) box.append(el('div', 'panel-info run-trip-note', n));
@@ -121,18 +120,15 @@ function list(title: string, bag: RunBag): HTMLElement {
   const box = el('div', 'run-list');
   box.append(el('div', 'run-list-title', title));
   const lines = bagItems(bag);
-  if (bag.gold > 0) {
-    const g = el('div', 'away-total');
-    g.append(pixelIcon('coin'), el('span', '', `${bag.gold} ${moneyWords()}`));
-    box.append(g);
-  }
-  if (bag.gems > 0) {
+  // Match the single wallet credit issued by finishRun for both mining and crypt trips.
+  const paid = bag.gold + bag.gems;
+  if (paid > 0) {
     const g = el('div', 'away-total run-gem-line');
     const img = el('img');
     img.src = gemIconUrl();
     img.alt = '';
     img.draggable = false;
-    g.append(img, el('span', '', `${bag.gems} ${moneyWords()}`));
+    g.append(img, el('span', '', moneyText(paid)));
     box.append(g);
   }
   for (const l of lines) box.append(rankName('div', 'run-line', l.text, l.id));
@@ -141,7 +137,7 @@ function list(title: string, bag: RunBag): HTMLElement {
 }
 
 /** The death or leave summary. Resolves when the player taps the button. `abandoned` = the player chose Abandon (a defeat by the rules, but not a fall). */
-export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string, abandoned = false, notes: string[] = []): Promise<void> {
+export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string, abandoned = false, notes: string[] = [], wearables: readonly string[] = []): Promise<void> {
   return new Promise((resolve) => {
     const dead = r.status === 'dead';
     const mine = r.place === 'mine';
@@ -164,10 +160,28 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
     } else if (dead) {
       if (r.lastHitBy && !abandoned) box.append(el('div', 'panel-info', `${KILLER[r.lastHitBy] ?? 'Something'} dealt the last hit.`));
       box.append(list('Lost', r.lost));
-      if (r.banked.gold > 0 || r.banked.slots.length > 0) box.append(list('Kept', r.banked));
+      if (r.banked.gold > 0 || r.banked.gems > 0 || r.banked.slots.length > 0) box.append(list('Kept', r.banked));
     } else {
       box.append(list('Brought home', r.banked));
       if (r.lost.slots.length > 0) box.append(list('Left behind (bag full)', r.lost));
+    }
+    if (!mine && wearables.length) {
+      const row = el('div', 'confirm-what run-wearables');
+      const names: string[] = [];
+      for (const id of wearables) {
+        const piece = getClothing(id);
+        if (!piece) continue;
+        const img = el('img');
+        img.src = clothingIconUrl(id);
+        img.alt = '';
+        img.width = img.height = 36;
+        row.append(img);
+        names.push(piece.name);
+      }
+      const info = el('div', 'confirm-info');
+      info.append(el('strong', '', 'Unlocked · ' + names.join(', ')), el('span', 'run-trip-note', 'Double-tap in your bag to wear.'));
+      row.append(info);
+      if (names.length) box.append(row);
     }
     for (const n of notes) box.append(el('div', 'panel-info run-trip-note', n));
     const xp = el('div', 'run-xp');

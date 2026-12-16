@@ -2,6 +2,7 @@ import { clothingCount } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { rngInt, seededRng } from './rng.ts';
+import { addSeen } from './seen.ts';
 import type { MaterialId, SeenMap, ThingId } from './types.ts';
 
 export const BEACH_TIDE_MS = 20 * 60_000;
@@ -14,7 +15,19 @@ export const BEACH_OFFERS: readonly { kind: 'clothing' | 'furniture'; result: st
   { kind: 'furniture', result: 'shell_chime', cost: { driftwood: 1, shell: 1 } },
   { kind: 'furniture', result: 'shell_lamp', cost: { shell: 2, cork_float: 3 } },
   { kind: 'furniture', result: 'fishing_net', cost: { driftwood: 2, cork_float: 2, shell: 1 } },
+  { kind: 'furniture', result: 'beacon_bottle', cost: { shell: 1, driftwood: 1 } },
 ];
+
+// Unlike individual tide spots this marker never expires, even if the keepsake leaves the bag.
+const STORM = 'beach:storm';
+const STOPS = ['shore', 'lighthouse', 'nella', 'done'] as const;
+export function stormBottleProgress(seen: SeenMap): typeof STOPS[number] {
+  return STOPS[seen[STORM]?.count ?? 0] ?? 'done';
+}
+
+function advanceStorm(state: GameState, now: number): GameState {
+  return { ...state, player: { ...state.player, seen: addSeen(state.player.seen, STORM, 1, now) } };
+}
 
 /** One replaceable discovery marker per spot. Each records only its most recent wash. */
 const marker = (slot: number) => `beach:spot:${slot}`;
@@ -36,6 +49,9 @@ export function beachTide(seen: SeenMap, now: number) {
 /** The scene checks reach. Derive the reward and costs here from the current save and clock, never from a preview. */
 export function beachAction(state: GameState, action: string, now: number): GameState | null {
   if (!Number.isFinite(now) || now < 0 || state.run !== null) return null;
+  if (action === 'beach:storm:shore' || action === 'beach:storm:lighthouse') {
+    return action === `beach:storm:${stormBottleProgress(state.player.seen)}` ? advanceStorm(state, now) : null;
+  }
   if (action.startsWith('beach:take:')) {
     const tide = beachTide(state.player.seen, now);
     const slot = tide.slots.find(i => action === `beach:take:${tide.id}:${i}`);
@@ -48,9 +64,12 @@ export function beachAction(state: GameState, action: string, now: number): Game
   }
   const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);
   if (!offer) return null;
+  const storm = offer.result === 'beacon_bottle';
+  if (storm && stormBottleProgress(state.player.seen) !== 'nella') return null;
   // A worn cap is still in the wardrobe. A repeated tap must never pay for a spare.
   if (offer.kind === 'clothing' && clothingCount(state.player, offer.result) > 0) return null;
   const materials = Object.fromEntries(Object.entries(offer.cost).map(([id, n]) => [id, -n]));
   const reward = offer.kind === 'clothing' ? { addClothing: [offer.result] } : { addFurniture: [offer.result] };
-  return applyChange(state, { reason: 'craft', materials, ...reward, note: action }, now);
+  const next = applyChange(state, { reason: 'craft', materials, ...reward, note: action }, now);
+  return next && storm ? advanceStorm(next, now) : next;
 }

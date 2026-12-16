@@ -1,3 +1,6 @@
+2026-12-16 [South Beach] Read the storm bottle on the pier, light the tower and bring Nella a shell and driftwood. Take the little lighthouse back to the tavern and tap it to switch it on or off.
+2026-12-16 [Crypt] Check new wearables and Skull trophy ingredients at the exit. Tap a Skull trophy for Bone King wins or a Pick rack for mine visits and equipment rewards.
+2026-12-16 [Trips] Pick Catch supper under Bag, Bait, Goal to serve your catch. Check secured crypt loot, climb out of the mine and use View recipe by the copper bar to make a lantern.
 2026-12-16 [Your land] Turn tile, slate and wood roofs, join corners and reclaim the pieces. Hold a roof stack to plan a gable. Timber framing, oak logs and leaded windows now show their patterns on land.
 2026-12-16 [Island] Pick Bridge or Cabin under Blocks in the catalog or bag. Span running water with three full blocks between banks. Undo works by touch and breaking an island lantern returns it whole.
 2026-12-16 [Kitchen] See who requested a dish at the stove. Use Put on menu at the serving hatch to offer a stocked dish at its existing price.

@@ -203,7 +203,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   'minecart_bench', 'pit_prop_shelf', 'pick_rack', 'coal_scuttle', 'ore_cart', 'pot_belly_stove',
   'deep_lamp', 'split_geode', 'canary_cage', 'winch', 'ore_sampler', 'mithril_lantern',
   // MI-7 Fisher's Rest (models/fishersRest.ts; bake: --set=furniture --ids=<the 12>)
-  'rod_rack', 'rope_stool', 'buoy_lamp', 'boot_planter', 'bait_barrel', 'smoke_rack',
+  'rod_rack', 'rope_stool', 'buoy_lamp', 'beacon_bottle', 'boot_planter', 'bait_barrel', 'smoke_rack',
   'shell_chime', 'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',
   // MI-14 Bard's Corner
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { beachTide, getMaterialType, type GameAPI } from '@pixel-hotel/shared';
+import { beachTide, getMaterialType, stormBottleProgress, type GameAPI } from '@pixel-hotel/shared';
 import { registerBeachGate } from '../../api/beachGate.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -7,15 +7,22 @@ import { Character } from '../character.ts';
 import { U, hex, reducedMotion } from '../kit.ts';
 import type { Look } from '../people/look3d.ts';
 import { roleLook } from '../people/roles3d.ts';
-import { createBeachScene } from './beachScene3d.ts';
+import { createBeachScene, stormLight, stormPier } from './beachScene3d.ts';
 import { openBeachTrade } from './beachTrade.ts';
 import './beachPlay.css';
 
 const finds = [[-7, -2], [-5, 3], [1, 4], [6, 2]] as const;
 const counter = [7, -1] as const;
+const steps = { shore: stormPier, lighthouse: stormLight };
+const hints = {
+  shore: 'Tap the storm bottle on the pier.',
+  lighthouse: 'Light the striped tower. Tap the gold star.',
+  nella: 'Beacon lit! Bring Nella a shell and driftwood.',
+  done: 'Tap a find to walk over and collect it.',
+};
 type Spot = readonly [number, number];
 
-export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: () => void) {
+export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: () => void, tavern?: () => void) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(hex('sky'));
   const world = createBeachScene(scene);
@@ -40,6 +47,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     if (!tide) return;
     const i = [...tide.slots].sort((a,b) => distance(finds[a]!) - distance(finds[b]!))[0];
     if (i !== undefined) collect(i);
+    else if (stage === 'shore' || stage === 'lighthouse') follow(stage);
     else visit();
   }, 'primary shore-nearest');
   const foot = el('div', 'shore-foot');
@@ -49,13 +57,16 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   let busy = false;
   let trading: (() => void) | null = null;
   let tide: ReturnType<typeof beachTide> | undefined;
-  let loading = false;
+  let request = 0;
+  let stage: ReturnType<typeof stormBottleProgress> | undefined;
   let second = -1;
   let tiles: { spot: Spot; button: HTMLElement }[] = [];
   const distance = ([x,z]: Spot) => Math.hypot(player.pos.x / U - x, player.pos.y / U - z);
   const release = registerBeachGate(api, id => {
     if (!live || !tide) return false;
     if (id.startsWith('beach:swap:')) return !!trading && distance(counter) < 1;
+    if (id.startsWith('beach:storm:')) return busy && (stage === 'shore' || stage === 'lighthouse')
+      && id === 'beach:storm:' + stage && distance(steps[stage]) < 1;
     return busy && tide.slots.some(i => id === 'beach:take:' + tide!.id + ':' + i && distance(finds[i]!) < 1);
   });
 
@@ -72,11 +83,27 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     path.push({ x: x * U, y: z * U });
     player.walk(path, done);
   }
+  function follow(step: keyof typeof steps) {
+    if (step !== stage) return;
+    walk(steps[step], async () => {
+      if (!live || step !== stage) return;
+      busy = true;
+      const result = await api.craft('beach:storm:' + step).catch(() => null);
+      if (!live) return;
+      busy = false;
+      if (result) player.gesture('cheer', 460);
+      else note.textContent = 'Try the marked spot again.';
+      void refresh();
+    });
+  }
   function visit() {
     walk(counter, () => {
       player.face(Math.PI);
       nella.gesture('wave', 800);
-      trading = openBeachTrade(panel, api, () => { note.textContent = 'New item in your bag.'; }, () => { trading = null; });
+      trading = openBeachTrade(panel, api, () => {
+        note.textContent = 'New item in your bag.';
+        void refresh();
+      }, () => { trading = null; }, tavern);
     });
   }
   function collect(i: number) {
@@ -87,7 +114,8 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       busy = true;
       void api.craft('beach:take:' + wave.id + ':' + i).then(result => {
         if (!live) return;
-        note.textContent = result ? '+1 ' + getMaterialType(item).name + ' in your bag' : 'The tide changed or your bag is full.';
+        note.textContent = result ? '+1 ' + getMaterialType(item).name + ' in your bag'
+          : Date.now() >= wave.nextAt ? 'New tide! Pick a fresh find.' : 'Make room in your bag and try again.';
         if (result) player.gesture('cheer', 460);
       }).catch(() => { note.textContent = 'Could not collect this find.'; }).finally(() => {
         busy = false;
@@ -96,11 +124,14 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     });
   }
   async function refresh() {
-    if (loading) return;
-    loading = true;
+    const current = ++request;
     try {
       const p = await api.getPlayer();
-      if (!live) return;
+      if (!live || current !== request) return;
+      const next = stormBottleProgress(p.seen);
+      if (stage !== next) note.textContent = next === 'done' && stage === 'nella' ? 'Beacon bottle packed for home!' : hints[next];
+      stage = next;
+      world.storm(stage === 'shore', stage === 'nella' || stage === 'done');
       tide = beachTide(p.seen, Date.now());
       second = -1;
       const wave = tide;
@@ -115,9 +146,17 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         b.append(icon);
         return { button: b, spot: finds[i]! };
       });
+      if (stage === 'shore' || stage === 'lighthouse') {
+        const step = stage;
+        const b = textButton(step === 'shore' ? '' : '✦', () => follow(step), 'shore-clue shore-' + step);
+        b.setAttribute('aria-label', step === 'shore' ? 'Read storm bottle' : 'Light the lighthouse');
+        tiles.push({ button: b, spot: steps[step] });
+      }
       markers.replaceChildren(...tiles.map(m => m.button));
-      nearest.textContent = tide.active ? 'Collect nearest' : 'Visit Nella';
-    } finally { loading = false; }
+      nearest.textContent = tide.active ? 'Collect nearest' : stage === 'shore' ? 'Read bottle' : stage === 'lighthouse' ? 'Light tower' : 'Visit Nella';
+    } catch {
+      if (live && current === request) note.textContent = 'Could not load the shore. Revisit South Beach.';
+    }
   }
   void refresh();
   const ray = new THREE.Raycaster();
@@ -142,10 +181,12 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   }
   function frame(renderer: THREE.WebGLRenderer, dt: number, t: number) {
     const w = innerWidth, h = innerHeight;
-    const span = Math.max(19.5, 20 * w / h);
+    // Keep the tower and jetty in frame together on a shallow screen, even from the far end of the pier.
+    const wide = w >= 600 && w > h;
+    const span = Math.max(19.5, (wide ? 22.5 : 20) * w / h);
     const height = span * h / w;
     const x = THREE.MathUtils.clamp(player.pos.x / U * 0.25, -1.45, 1.45);
-    const z = player.pos.y / U * 0.2;
+    const z = wide ? -2.1 : player.pos.y / U * 0.2;
     camera.left = -span / 2;
     camera.right = span / 2;
     camera.top = height / 2;
@@ -156,7 +197,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     camera.updateMatrixWorld();
     player.update(dt,t);
     nella.update(dt,t);
-    world.update(t,dt);
+    world.update(t);
     renderer.render(scene,camera);
     for (const m of tiles) project(m.button, m.spot, reducedMotion() ? 0.4 : 0.4 + Math.sin(t * 3 + m.spot[0]) * 0.1);
     project(trade, [7,-2], 2.35 + 26 * span / w);

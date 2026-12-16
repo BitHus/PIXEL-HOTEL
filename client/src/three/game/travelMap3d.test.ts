@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { ROOMS_EMPTY, roomsView, travelPins, travelRoads, type RoomRow } from './travelMap3d.ts';
+import { ROOMS_EMPTY, roomsView, travelLabel, travelPins, travelRoads, type RoomRow } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const cards = [card('realm'), card('hotel'), card('shop', null, true), card('farm'), card('lakeside'), card('mine', 'Opens at level 3'), card('dungeon')];
 
 describe('travelPins', () => {
+  it('shows the required level on a locked pin without changing the tap explanation', () => {
+    const mine = travelPins(cards, true).find(p => p.id === 'mine')!;
+    expect(travelLabel(mine)).toBe('Mine tunnel · Lv 3');
+    expect(mine.locked).toBe('Opens at level 3');
+    expect(travelLabel({ ...mine, locked: 'Opens at level 12' })).toBe('Mine tunnel · Lv 12');
+    expect(travelLabel({ ...mine, locked: null })).toBe('Mine tunnel');
+    expect(travelLabel({ name: 'Grand Hotel', locked: 'Coming soon' })).toBe('Grand Hotel');
+  });
   it('worlds mode: tavern, land, farm, hotel (soon), lake, mine, crypt', () => {
     const pins = travelPins(cards, false);
     expect(pins.map((p) => p.id).sort()).toEqual(['dungeon', 'farm', 'grand', 'lakeside', 'mine', 'realm', 'tavern']);

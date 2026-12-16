@@ -833,7 +833,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     ui.classList.toggle('g2-focus', v2On() && !v2.done.includes('pour') && !v2.skipped.includes('pour'));
     // HUD REVEAL (game/hudReveal.ts): the hotbar, compass, Catalog / Build, letter and Worlds come back one at a time, when a step needs them.
     const inTavernRoom = h.roomKind() === 'shop' && !(h.inRealm?.() ?? false) && h.runOn() === null;
-    const reveal = hudReveal({ active: v2On(), done: v2.done, skipped: v2.skipped }, step?.id ?? null, stuck, inTavernRoom);
+    const onSquare = h.onSquare?.() ?? false;
+    const reveal = hudReveal({ active: v2On(), done: v2.done, skipped: v2.skipped }, step?.id ?? null, stuck, inTavernRoom, onSquare);
     for (const [part, on] of Object.entries(reveal)) ui.classList.toggle(`g2-hide-${part}`, !on);
     // START IN THE TOWN: on the square a step that lives elsewhere points at Worlds, and the Travel map pulses the pin it needs.
     // F7a: the guide pointer sits on the Worlds button, then on that pin once the Travel map is open; the card says where to travel.
@@ -847,7 +848,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
-    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare: h.onSquare?.() ?? false, inRealm }, h.oneWorld ?? false);
+    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm }, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;

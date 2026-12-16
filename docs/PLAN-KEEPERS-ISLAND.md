@@ -48,11 +48,11 @@ The entries below expand existing roadmap IDs. Each row describes a visible resu
 | 6 | O5, F8, O9 | Invite a visitor to see the inn, hotel and a read-only island view with the owner's outfit and latest blocks | Two accounts see identical builds. Visitors cannot edit. Disconnect, private door and a server with older IDs fail safely |
 | 7 | Midwinter, Big Catch, EC1 | Host a seasonal supper after a fishing event, then offer a spare decoration through the existing exchange plan | Solo event works across rollover. A transfer requires server ownership checks, inventory capacity and exactly one settlement |
 
-## Next work after the roof
+## Progress after the roof
 
 - MI-12 and KITCHEN. Repeat with manual reeling in Town Park, then bring the catch to the stove with one turnip. Check one plate, one guest and one payment. Count tips separately.
-- D17 and D23. Trace the first Bone King defeat through the existing Knight helm unlock. Show only a newly granted wearable on the result screen, including after a later defeat in the same run. Check a repeat clear and an owner who already has the helm. Point to the Skull trophy recipe when the matching materials are in the bag.
-- BEACH. Prototype a storm bottle clue for the lighthouse. The tower is offshore, so put the target on dry sand and show where to return to Nella. Try a miniature beacon in glass as a table light. Preserve a clue across a tide change and a failed trade. Check the first tide against the existing beach rewards before choosing a price.
+- D17 and D23. The staged first Bone King defeat awarded the Knight helm even after falling later. A repeat exit showed no duplicate. Craft a Skull trophy from eight bone dust and one rusty buckle. Tap it in the tavern for progress. Still to check in one uninterrupted run from the crypt entrance.
+- BEACH. The beacon in glass is a working light. One shell and one driftwood after the pier and tower makes the trade possible on the first tide. The clue survives re-entry. Keep the tower lit when adding future requests. Next check a visitor view on a compatible server.
 
 ## Decisions to preserve
 

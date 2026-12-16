@@ -26,6 +26,7 @@
 .beach-trade h2, .beach-trade h3 { margin: 0; font: bold 16px/1.2 var(--font, sans-serif); }
 .beach-trade h2 { font-size: 19px; color: #ffda92; }
 .beach-caption { margin-top: 3px; color: #c4e6df; font-size: 13px; }
+.beach-offer .beach-caption { grid-column: 1 / -1; }
 .beach-trade .btn {
   box-sizing: border-box;
   margin: 0;
@@ -77,3 +78,6 @@
 .beach-cost strong { color: #8fe6bd; font-variant-numeric: tabular-nums; }
 .beach-cost .short { color: #ffa693; }
 .beach-status { padding: 8px 12px 10px; text-align: center; color: #b6e5df; font-size: 13px; }
+
+.beach-trade .beach-home { flex: 0 0 auto; margin: 0 10px 10px; }
+.beach-trade .beach-home[hidden] { display: none; }

@@ -138,7 +138,12 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       const ray = h.rayAt(at);
       const hit = h.view.pick(ray);
       // These local interactions have no standard use tag. Keep direct hits.
-      if (hit?.typeId === 'fish_tank' || hit?.typeId === 'song_stand') return 'exact';
+      if (hit?.typeId === 'fish_tank' || hit?.typeId === 'song_stand' || hit?.typeId === 'skull_trophy' || hit?.typeId === 'pick_rack') return 'exact';
+      // A tiny lamp on a table shares the chair's touch radius. Respect a direct hit on the lamp.
+      if (hit) {
+        const piece = getFurnitureType(hit.typeId);
+        if (piece.onSurface && piece.use === 'toggle') return 'exact';
+      }
       const tv = h.tavern?.() ?? null;
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
       const exact = state ? { priority: interactPriority(state) } : null;

@@ -36,7 +36,11 @@
   font-family: var(--font), sans-serif; font-size: var(--fs-xs); line-height: 16px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 #ui .travel-map .tm-label.here { background: #63c74d; color: #181425; }
-#ui .travel-map .tm-label.locked { color: #b4bcd0; }
+#ui .travel-map .tm-label.locked { color: #ffe3a3; }
+#ui .travel-map .tm-reason {
+  padding: 8px; border-radius: 6px; background: #302842; color: #ffe3a3;
+  font-size: var(--fs-sm); line-height: 1.4; text-align: center;
+}
 #ui .travel-map .tm-badge { position: absolute; right: -4px; top: 0; }
 
 #ui .travel-map .tm-rows, #ui .travel-map .tm-rooms { display: flex; flex-direction: column; gap: 4px; }

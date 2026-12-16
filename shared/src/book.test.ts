@@ -128,6 +128,7 @@ describe('the Book (step 9e)', () => {
     expect(sourceOf('slime_gel')).toBe('Drops from: Slime');
     expect(sourceOf('kings_heart')).toBe("Drops from: Bone King, Makes: King's heart bell jar"); // RF: a rare find names its piece
     expect(sourceOf('chair')).toBe('Catalog');
+    expect(sourceOf('beacon_bottle')).toBe('South Beach · Trade with Nella after lighting the tower');
     expect(sourceOf('bone_chair')).toBe('Dungeon chests, Crafted');
     expect(sourceOf('slime_jar')).toBe('Crafted');
     expect(sourceOf('turnip')).toBe('Farm');

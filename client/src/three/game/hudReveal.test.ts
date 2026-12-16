@@ -10,6 +10,13 @@ describe('first minutes HUD reveal', () => {
   it('a stuck player gets the Worlds disc back, also before the first serve', () => {
     expect(hudReveal(g(['walk']), 'pour', true).worlds).toBe(true);
   });
+  it('immediately exposes only the town map on an early visit to Castle Square', () => {
+    const guide = g(['walk']);
+    const away = hudReveal(guide, 'pour', false, false);
+    expect(away.worlds).toBe(false);
+    expect(hudReveal(guide, 'pour', false, false, true)).toEqual({ ...away, worlds: true });
+    expect(hudReveal(guide, 'pour', false, true)).toEqual(away);
+  });
   it('inside the tavern a stuck player gets no Worlds disc (every tavern step is in that room)', () => {
     expect(hudReveal(g([]), 'walk', true, true).worlds).toBe(false);
     expect(hudReveal(g(['walk', 'pour']), 'cook', true, true).worlds).toBe(false);

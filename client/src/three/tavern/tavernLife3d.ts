@@ -13,6 +13,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { catchSupper } from '../game/catchSupper.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -495,6 +496,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     if (cook && cookReady(cook, Date.now())) {
       const r = await api.collectCook(uid);
       if (r) {
+        catchSupper.collected(r.food, uid);
         audio3d.sfx('collect');
         panels.collected(r);
         return store.refresh();
@@ -589,9 +591,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
           const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
-          const say = [learn, mw].filter((s) => s !== '').join(' ');
+          const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
+          const say = [supper, supper && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
-          if (say) serveLine = { normal: say, reward: [learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
+          if (say) serveLine = { normal: say, reward: [supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
           void store.refresh().then(() => {
             if (sequence !== serveSequence) return;

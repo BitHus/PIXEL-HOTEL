@@ -127,6 +127,7 @@ export function sourceOf(id: string): string {
   }
   const furniture = FURNITURE_TYPES.find((f) => f.id === id);
   if (furniture?.inCatalog) parts.push('Catalog');
+  if (id === 'beacon_bottle') parts.push('South Beach · Trade with Nella after lighting the tower');
   // RF: a rare-find piece says where its star comes from; the find itself names the piece it makes.
   if (isRareFindPiece(id)) parts.push('Crafted from a rare find');
   else if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');

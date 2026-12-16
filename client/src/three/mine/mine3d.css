@@ -264,3 +264,17 @@ body.in-mine3d .guide-pointer {
   height: 16px;
   image-rendering: pixelated;
 }
+
+/* Match the exit named in the ore goal, including on touch screens without tooltips. */
+#ui .run3d-mine .mine3d-climb {
+  position: absolute;
+  bottom: -7px;
+  right: -2px;
+  padding: 2px 5px;
+  border: 1px solid #996a32;
+  border-radius: 9px;
+  color: #fff1bd;
+  background: #181425;
+  font: var(--fs-xs) / 1.15 var(--font), sans-serif;
+  white-space: nowrap;
+}

@@ -9,13 +9,15 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type RunResult, type RunUpdate,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
 import { ActionRing3d } from './actionRing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import { wispFloorNote } from './wispScore.ts';
+import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
+import { newCryptWearables, skullTrophyHint } from './cryptRewards.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
@@ -208,6 +210,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   let abandoned = false;
   /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
   let trip: TripCard | null = null;
+  let entryPlayer: Pick<Player, 'wardrobe' | 'seen'> | null = null;
   /** CRYPT 10 DEC LANDMARK WAKE (shared landmarkWake.ts): this floor's landmark and whether it woke (memory only, per floor). */
   let landmark: DecorProp | null = null;
   let woken = false;
@@ -341,11 +344,13 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     hud.refresh(r);
     fight.refresh(r);
     trip = null;
+    entryPlayer = null;
     hud.trip(null);
-    void api.getPlayer().then((p) => {
-      if (!active) return;
+    void api.getPlayer().catch(() => null).then((p) => {
+      if (!active || !p) return;
+      entryPlayer = { wardrobe: p.wardrobe, seen: p.seen };
       trip = tripCard(p, 'crypt');
-      if (run) trip.hudUpdate(run.bag, hud.trip);
+      if (run) trip.hudUpdate(cryptTripBag(run), hud.trip);
     });
     h.entered?.();
     if (paused) {
@@ -377,7 +382,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     effects(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
-    trip?.hudUpdate(u.run.bag, hud.trip);
+    trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
   }
@@ -645,10 +650,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     press = null;
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
-    const notes = trip?.exitNotes(r.bag) ?? [];
+    const bagLines = cryptLootLines(r);
+    const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, bagLines, notes }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -674,7 +680,12 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const notes = trip?.resultNotes(result) ?? [];
     const best = wispFloorNote(result.floor, wisps.bestMs);
     if (best) notes.push(best);
-    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes);
+    const player = await api.getPlayer().catch(() => null);
+    const wearables = player ? newCryptWearables(entryPlayer, player) : [];
+    const trophy = player && skullTrophyHint(result.banked, player.materials);
+    if (trophy) notes.push(trophy);
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables);
+    entryPlayer = null;
     abandoned = false;
     trip = null;
     hud.trip(null);

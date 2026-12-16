@@ -23,8 +23,10 @@ function sentInSource(): string[] {
 }
 
 describe('tutorial reachability in the 3D client', () => {
+  // Every assertion compares against the same source tree. Read each client file once.
+  const sent = sentInSource();
   it('the sender list matches the client source', () => {
-    expect(sentInSource().sort()).toEqual([...CLIENT_SENDERS].sort());
+    expect([...sent].sort()).toEqual([...CLIENT_SENDERS].sort());
   });
   it('every shown step has a sender', () => {
     for (const s of GUIDE_V2_STEPS.filter(guideV2Shown)) expect(CLIENT_SENDERS, s.id).toContain(s.event);
@@ -55,12 +57,12 @@ describe('tutorial reachability in the 3D client', () => {
     for (const id of ['land_walk', 'plant_turnip', 'punch', 'harvest_land']) {
       const st = GUIDE_V2_STEPS.find((s) => s.id === id);
       expect(st && guideV2Shown(st), id).toBe(true);
-      expect(sentInSource(), id).toContain(st?.event);
+      expect(sent, id).toContain(st?.event);
     }
     for (const id of ['pickup_place', 'first_seed', 'plant_dirt']) {
       const st = GUIDE_V2_STEPS.find((s) => s.id === id);
       expect(st && guideV2Shown(st), id).toBe(false);
-      expect(sentInSource(), id).toContain(st?.event);
+      expect(sent, id).toContain(st?.event);
     }
     expect(GUIDE_V2_STEPS.some((s) => s.id === 'build_tavern')).toBe(false);
   });

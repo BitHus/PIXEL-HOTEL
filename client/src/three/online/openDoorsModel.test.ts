@@ -43,6 +43,17 @@ describe('open doors model', () => {
     expect(doorsAskDue(asked, { member: true, joined: 'square', now: 1000 + DOORS_POLL_MS, wanted: false })).toBe(true);
   });
 
+  it('allows a short return trip to refresh at the socket gap without reviving an old listing', () => {
+    const recent = recentVisit('Lou', 'Ann');
+    const old = applyDoors({ ...newDoorsState(), askedAt: 0 }, { on: true, rows: [{ name: 'Ann', inside: 1 }] }, 0);
+    const due = (now: number) => doorsAskDue(old, { member: true, joined: 'hotel', now, wanted: true });
+    expect(due(LIVE_DOORS_GAP_MS - 1)).toBe(false);
+    expect(due(LIVE_DOORS_GAP_MS)).toBe(true);
+    expect(visitAgain(recent, 'Lou', old, 'hotel', 0, LIVE_DOORS_GAP_MS)).toBeNull();
+    const closed = applyDoors(old, { on: true, rows: [] }, LIVE_DOORS_GAP_MS);
+    expect(visitAgain(recent, 'Lou', closed, 'hotel', DOORS_POLL_MS, LIVE_DOORS_GAP_MS)).toBeNull();
+  });
+
   it('offers Visit only for a unique current member and an unexpired listed door in a meeting space', () => {
     const ann = { name: 'Ann', sid: 5, self: false };
     const door = { name: 'Ann', inside: 0 };

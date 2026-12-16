@@ -14,6 +14,7 @@ import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { catchSupper } from '../game/catchSupper.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -103,12 +104,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     ingredientHint: (inputs) => ingredientHint(inputs, store.player.materials),
     start: (stoveUid, food, qty) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
+        if (ok) catchSupper.cooking(food.id, stoveUid);
         toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.` : 'You need more crops.');
         await after();
       }),
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
-        if (r) tp.collected(r);
+        if (r) {
+          catchSupper.collected(r.food, stoveUid);
+          tp.collected(r);
+        }
         // GP3-2: the panel stays open so Again can repeat the batch in one tap.
         await after();
       }),
@@ -173,6 +178,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     stock: (uid, slot, dish, qty) =>
       void api.loadStash(uid, slot, dish as FoodId, qty).then(async (ok) => {
+        if (ok) catchSupper.stocked(dish);
         if (ok) guideEvent('dish_stocked');
         toast(ok ? `${qty} × ${getMaterialType(dish).name} ready. Tap the waiting order to serve.` : 'Stock changed. Check the hatch again.');
         await after();
@@ -180,6 +186,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
     put: (dish) =>
       void api.addToStash(dish as FoodId).then(async (n) => {
+        if (n > 0) catchSupper.stocked(dish);
         if (n > 0) guideEvent('dish_stocked');
         await after();
         if (!n) return toast('The serving hatch has no room for that.');
@@ -193,13 +200,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         if (ok) toast('The plates are back in your bag.');
         await after();
       }),
-    refillAll: () =>
+    refillAll: () => {
+      const checkRefill = catchSupper.watchRefill(() => store.inv.materials);
       void api.refillAll('stash').then(async (n) => {
         if (n > 0) guideEvent('dish_stocked');
         toast(n > 0 ? `Refilled: ${n} plate${n === 1 ? '' : 's'} into the food stash.` : 'Nothing to refill: cook more dishes first.');
         await after();
+        checkRefill(n);
         if (n > 0 && panels.open === 'stash') await readHatch();
-      }),
+      });
+    },
   });
   panels.add('stash', stash.el);
 

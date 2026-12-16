@@ -26,6 +26,7 @@ import {
   type GearPiece,
   type GearSlot,
   recipesAt,
+  getRecipe,
   isRareFindPiece,
   rareFindsReady,
   findStyle,
@@ -146,11 +147,18 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   let tab: WorkshopTab = 'crafting';
+  let lanternFirst = false;
   let player: Player | null = null;
   const benchTry = hooks.benchTry;
   const bench = benchTry
     ? createWorkshopBench({ tryBench: benchTry, recipeRow: (r, p) => recipeRow(r, p), recipeIcon: recipeIconUrl, recipeName, redraw: () => draw() })
     : null;
+  const setTab = (next: WorkshopTab, fromCopper = false): void => {
+    tab = next;
+    lanternFirst = fromCopper;
+    draw();
+    shell.body.scrollTop = 0;
+  };
   const markTab = tabBar(
     shell.tabs,
     [
@@ -161,11 +169,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       ['blacksmith', 'potion', 'Potions'],
       ['forge', 'workshop', 'Forge'],
     ] as const,
-    (t) => {
-      tab = t;
-      draw();
-      shell.body.scrollTop = 0;
-    },
+    (t) => setTab(t),
   );
 
   const iconSlot = (content: HTMLElement | SVGSVGElement): HTMLElement => {
@@ -180,7 +184,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     return i;
   };
 
-  const recipeRow = (r: Recipe, p: Player, ready: readonly string[] = []): HTMLElement => {
+  const recipeRow = (r: Recipe, p: Player, ready: readonly string[] = [], preview?: () => void): HTMLElement => {
     const row = el('div', 'catalog-row');
     const icon = img(recipeIconUrl(r));
     const info = el('div', 'catalog-info');
@@ -194,6 +198,11 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       needs.append(part);
     }
     info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
+    // On the Forge tab this is only a link. Even a fully stocked preview never offers Craft or Max.
+    if (preview) {
+      row.append(iconSlot(icon), info, textButton('View recipe', preview));
+      return row;
+    }
     const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
@@ -313,7 +322,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
       list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
-      for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
+      const recipes = recipesAt('carpentry');
+      if (lanternFirst) recipes.sort((a, b) => Number(b.id === 'lantern_block') - Number(a.id === 'lantern_block'));
+      for (const r of recipes) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));
       for (const r of recipesAt('dye')) list.append(recipeRow(r, p));
@@ -324,7 +335,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const grid = el('div', 'forge-grid');
       const smelting = el('div', 'forge-smelt');
       smelting.append(el('h3', '', 'Smelting'), el('div', 'panel-info', `${FORGE.orePerBar} ore and a small fee make 1 bar.`));
-      for (const r of FORGE.smelting) smelting.append(smeltRow(r.bar, p));
+      for (const r of FORGE.smelting) {
+        smelting.append(smeltRow(r.bar, p));
+        if (bench && r.bar === 'copper_bar' && (p.materials.copper_bar ?? 0) > 0) {
+          smelting.append(recipeRow(getRecipe('lantern_block'), p, [], () => setTab('carpentry', true)));
+        }
+      }
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
       // GP3-5 (owner 3 Dec): the wide hoe slot shows only while HOE_ENABLED (no multi-cell tools).
@@ -340,10 +356,6 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       player = p;
       draw();
     },
-    setTab(t) {
-      tab = t;
-      draw();
-      shell.body.scrollTop = 0;
-    },
+    setTab,
   };
 }

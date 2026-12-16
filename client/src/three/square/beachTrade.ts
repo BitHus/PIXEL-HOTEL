@@ -1,4 +1,4 @@
-import { BEACH_OFFERS, getClothing, getFurnitureType, getMaterialType, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { BEACH_OFFERS, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import './beachTrade.css';
@@ -11,7 +11,7 @@ function icon(url: string): HTMLImageElement {
 }
 
 /** The scene owns the gate and may dismiss the counter without a user close on departure. */
-export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () => void, close: () => void): () => void {
+export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () => void, close: () => void, tavern?: () => void): () => void {
   const dialog = el('dialog', 'beach-trade');
   dialog.setAttribute('aria-label', 'Nella’s beach exchange');
   const head = el('header');
@@ -23,7 +23,13 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
   const list = el('div', 'beach-offers');
   const status = el('div', 'beach-status', 'Checking your bag…');
   status.setAttribute('role', 'status');
-  dialog.append(head, list, status);
+  const home = textButton('Return to tavern', () => {
+    if (busy || closed || home.hidden || !tavern) return;
+    userClose();
+    tavern();
+  }, 'beach-home');
+  home.hidden = true;
+  dialog.append(head, list, status, home);
   let closed = false;
   let busy = false;
   let unlock: ReturnType<typeof setTimeout> | undefined;
@@ -62,21 +68,29 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     });
     row.append(prize, el('h3', '', name), swap, costs);
     list.append(row);
-    return { swap, prices, ready: false, result, clothing };
+    return { row, swap, prices, ready: false, result, clothing };
   });
 
   function updateButtons(): void {
+    home.disabled = busy;
     for (const offer of offers) offer.swap.disabled = busy || !offer.ready;
   }
 
   async function refresh(message: string): Promise<void> {
     try {
-      const [{ materials }, { wardrobe }] = await Promise.all([api.getInventory(), api.getPlayer()]);
+      const [{ materials }, { wardrobe, seen }] = await Promise.all([api.getInventory(), api.getPlayer()]);
       if (closed) return;
       for (const offer of offers) {
-        const owned = offer.clothing && (wardrobe[offer.result] ?? 0) > 0;
-        offer.swap.textContent = owned ? 'Owned' : 'Swap';
-        offer.ready = !owned;
+        const step = offer.result === 'beacon_bottle' ? stormBottleProgress(seen) : null;
+        const owned = step === 'done' || (offer.clothing && (wardrobe[offer.result] ?? 0) > 0);
+        const locked = step === 'shore' || step === 'lighthouse';
+        offer.swap.textContent = owned ? 'Owned' : locked ? 'Locked' : 'Swap';
+        offer.ready = !owned && !locked;
+        if (step === 'nella' && list.firstChild !== offer.row) list.prepend(offer.row);
+        if (locked && !offer.row.querySelector('.beach-caption')) {
+          const hint = step === 'shore' ? 'Read the storm bottle on the pier.' : 'Light the striped tower on the shore.';
+          offer.row.append(el('div', 'beach-caption', hint));
+        }
         for (const { id, need, amount } of offer.prices) {
           const have = materials[id] ?? 0;
           amount.textContent = `${have}/${need}`;
@@ -100,8 +114,9 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     const gains = await api.craft('beach:swap:' + result).catch(() => null);
     if (gains?.length) changed();
     if (closed) return;
-    await refresh(gains?.length ? name + ' added to your bag.' : 'No swap. Check your bag and stay near Nella.');
+    await refresh(gains?.length ? name + ' added to your bag.' : 'No swap. Check your bag space and supplies.');
     if (closed) return;
+    if (gains?.length && tavern) home.hidden = false;
     // A local craft can finish between two taps of the same double tap.
     unlock = setTimeout(() => {
       busy = false;

@@ -15,7 +15,7 @@
 // label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
-  type TownExitView, type TownFestivalMarks, type TownPin,
+  stormBottleProgress, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -37,6 +37,7 @@ export interface TownMapHooks {
   /** The Travel map (the button under the board). */
   travel(): void;
   beach(): void;
+  beachSeen(): Promise<SeenMap>;
   /** L2c: true while the carnival is on for this page (absent = off: its road stays a grey road for later). */
   carnival?(): boolean;
   /** L2e TOWN PARK: true while the park's road is open (park on + the lake discovered); absent = a grey road for later. */
@@ -205,6 +206,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const labels = el('div', 'tw-labels');
   labels.setAttribute('aria-hidden', 'true');
   const beach = el('button', 'btn primary tw-beach', 'South Beach');
+  const task = el('span', 'tw-beach-task');
+  const tasks = { shore: 'Find pier bottle', lighthouse: 'Light the tower', nella: 'Visit Nella', done: 'Gather finds' };
+  let visit = 0;
+  beach.append(task);
   beach.type = 'button';
   beach.addEventListener('click', () => h.beach());
   const travel = el('button', 'btn tw-travel', 'Travel map');
@@ -623,6 +628,11 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   }
 
   function draw(): void {
+    const current = ++visit;
+    task.textContent = '';
+    void h.beachSeen().then(seen => {
+      if (current === visit) task.textContent = tasks[stormBottleProgress(seen)];
+    }).catch(() => { /* Keep the route available if the player snapshot is unavailable. */ });
     const fair = h.carnival?.() === true;
     const park = h.park?.() === true;
     const v = townMap(fair, park);

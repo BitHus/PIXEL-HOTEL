@@ -237,6 +237,27 @@ function netHammock(g: THREE.Group, w: number, d: number): void {
   rb(L, w * 0.5, 0.1, 0.3, 'cream', 0, -0.5, -d * 0.24, 0.05, 2);
 }
 
+// South Beach reward. The same striped tower stands on a tiny island in the bottle.
+export const beaconBottle: Build = (g) => {
+  cy(g, 0.32, 0.34, 0.07, 'walnut', 0, 0, 0, 12);
+  ring(g, 0.31, 0.018, brass(), 0, 0.072, 0, 12);
+  cy(g, 0.275, 0.28, 0.07, 'sky', 0, 0.08, 0, 12);
+  cy(g, 0.155, 0.21, 0.065, 'sand', 0, 0.15, 0, 9);
+  for (let i = 0; i < 3; i++) {
+    cy(g, 0.132 - i * 0.016, 0.148 - i * 0.016, 0.105, i === 1 ? 'red' : 'cream', 0, 0.215 + i * 0.105, 0, 8);
+  }
+  bx(g, 0.052, 0.083, 0.024, 'walnut', 0, 0.215, 0.133, 0);
+  cy(g, 0.146, 0.15, 0.035, 'dusk', 0, 0.53, 0, 8);
+  cy(g, 0.087, 0.087, 0.125, glow('butter', 1.8), 0, 0.565, 0, 8);
+  cy(g, 0.024, 0.152, 0.092, 'red', 0, 0.68, 0, 8);
+  const jar = glass('cyan', 0.18);
+  cy(g, 0.3, 0.3, 0.6, jar, 0, 0.08, 0, 12);
+  cy(g, 0.135, 0.3, 0.145, jar, 0, 0.68, 0, 12);
+  cy(g, 0.135, 0.135, 0.09, jar, 0, 0.825, 0, 12);
+  ring(g, 0.14, 0.018, brass(), 0, 0.912, 0, 12);
+  cy(g, 0.124, 0.113, 0.08, 'tan', 0, 0.92, 0, 10);
+};
+
 // ---- SHIP IN A BOTTLE (rare, on a surface): a clear bottle on its side on a walnut cradle, a cork, a tiny ship with white sails that
 // rocks on a sky sea (live), a gilded band on the cradle. ----
 function shipInBottle(g: THREE.Group): void {

@@ -3,6 +3,13 @@
 #ui .shore-trip[hidden] {display:none}
 .shore-deck,.shore-markers {position:absolute;inset:0}
 .shore-markers {pointer-events:none}
+#ui .shore-trip .shore-clue {
+  position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer;
+  width:46px; height:46px; padding:0; border-radius:50%; border:2px solid #ffdc80;
+  background:transparent; color:#ffdc80; font-size:26px;
+  box-shadow:0 0 0 2px #513531, 0 0 12px #fff1d6;
+}
+#ui .shore-trip .shore-lighthouse {background:#302842de;}
 #ui .shore-trip .shore-find,#ui .shore-trip .shore-nella { position:absolute; transform:translate(-50%,-50%); pointer-events:auto; cursor:pointer; padding:0; }
 #ui .shore-trip .shore-find {display:grid;place-items:center; width:44px;height:44px;border:2px solid #fff1d6;border-radius:50%;box-shadow:0 3px 0 #c28569,0 0 12px #fff1d6;background:#feae34a8;}
 .shore-find::after {content:'\2726';position:absolute;right:-5px;top:-9px;color:white;text-shadow:0 1px 2px #c28569;font-size:20px}
@@ -11,6 +18,10 @@
 .shore-bar,.shore-foot {position:absolute;left:50%;transform:translateX(-50%);width:min(560px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:8px 10px;border-radius:13px;background:#181425ed;box-shadow:0 2px 0 #3a4466;font-size:var(--fs-sm);}
 .shore-bar {top:max(10px,env(safe-area-inset-top))}
 .shore-foot {bottom:max(12px,env(safe-area-inset-bottom))}
+/* The pier and the beacon occupy the left half on landscape screens. */
+@media (min-width:600px) and (orientation:landscape) {
+  .shore-bar,.shore-foot {left:auto;right:max(10px,env(safe-area-inset-right));transform:none;width:min(560px,48vw);}
+}
 .shore-title {display:grid;gap:4px;}
 .shore-title strong {color:#feae34;font-size:16px}
 .shore-clock, .shore-note {font-size:12px;line-height:1.4;}

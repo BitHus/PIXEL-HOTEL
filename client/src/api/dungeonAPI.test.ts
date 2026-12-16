@@ -5,6 +5,7 @@ import { blockCenter } from '../../../shared/src/dungeon/grid.ts';
 import { enemyAt, openMap } from '../../../shared/src/dungeon/testRun.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
+import { newCryptWearables, skullTrophyHint } from '../three/crypt/cryptRewards.ts';
 
 let t = 1000;
 const clock = (): number => t;
@@ -156,6 +157,48 @@ describe('a run in the game', () => {
     for (let k = 0; k < 30; k++) all.push(...(await api.dungeonAdvance(100))!.gains);
     expect(all.length).toBeGreaterThan(0);
     expect(all.every((g) => g.count > 0)).toBe(true);
+  });
+
+  it('keeps the first Knight helm and trophy supplies after dying past the king, without paying twice', async () => {
+    const at = blockCenter(3, 3);
+    const run = handRun({
+      round: 2,
+      enemies: [enemyAt(1, at.x + 20, at.y, 'bone_king', 1), enemyAt(2, at.x - 30, at.y, 'skeleton', 99)],
+      bag: { slots: [{ kind: 'material', id: 'bone_dust', qty: 8 }, { kind: 'material', id: 'rusty_buckle', qty: 1 }], gold: 0, gems: 0 },
+    });
+    const { api, storage } = open(stateWith(0, { run: { ...run, player: { ...run.player, hp: 1 } } }));
+    const before = await api.getPlayer();
+    await api.dungeonResume();
+    const hit = await api.dungeonInput({ t: 'click_enemy', id: 1 });
+    expect(hit?.run.bossDefeated).toBe(true);
+    expect(newCryptWearables(before, await api.getPlayer())).toEqual([]);
+    let update = hit;
+    for (let i = 0; i < 30 && !update?.result; i++) update = await api.dungeonAdvance(1000);
+    const end = update!.result!;
+    expect(end).toMatchObject({ status: 'dead', lastHitBy: 'skeleton' });
+    const after = await api.getPlayer();
+    expect(newCryptWearables(before, after)).toEqual(['knight_helm']);
+    expect(after.materials).toMatchObject({ bone_dust: 8, rusty_buckle: 1 });
+    expect(skullTrophyHint(end.banked, after.materials)).toContain('Workshop → Crafting');
+    expect(await api.craft('skull_trophy')).toMatchObject([{ itemId: 'skull_trophy', count: 1 }]);
+    expect(await api.craft('skull_trophy')).toBeNull();
+    const stock = (await api.getInventory()).materials;
+    expect(stock.bone_dust ?? 0).toBe(0);
+    expect(stock.rusty_buckle ?? 0).toBe(0);
+    expect((await api.setLook({ ...api.snapshot().look, hat: 'knight_helm' })).hat).toBe('knight_helm');
+    expect(await api.dungeonAdvance(1000)).toBeNull();
+    const reloaded = LocalGameAPI.open(storage, clock).api;
+    expect((await reloaded.getInventory()).furniture.filter(i => i.typeId === 'skull_trophy')).toHaveLength(1);
+    expect(reloaded.snapshot().look.hat).toBe('knight_helm');
+    expect((await reloaded.getPlayer()).wardrobe.knight_helm).toBe(1);
+
+    const repeat = open({ ...reloaded.snapshot(), run: handRun({ status: 'exit_choice', bossDefeated: true, kills: { bone_king: 1 } }) }).api;
+    await repeat.dungeonResume();
+    const left = await repeat.dungeonInput({ t: 'choose_exit', choice: 'leave' });
+    expect(left?.result?.status).toBe('left');
+    const again = await repeat.getPlayer();
+    expect(again.wardrobe.knight_helm).toBe(1);
+    expect(newCryptWearables(after, again)).toEqual([]);
   });
 
   it('banked loot appears in the bag exactly once', async () => {

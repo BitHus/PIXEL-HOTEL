@@ -23,14 +23,14 @@ const SHOP_STEPS = ['decorate', 'square'];
 
 /** inTavern: TUTORIAL 10 DEC (cold reader): a stuck player INSIDE the tavern never needs Worlds (every tavern step is in that room; the
  *  globe popped in 5 s into the walk step as a second thing to press). Away from it (the square, the land) stuck still brings it back. */
-export function hudReveal(g: { active: boolean; done: readonly string[]; skipped: readonly string[] }, current: string | null, stuck: boolean, inTavern = false): HudReveal {
+export function hudReveal(g: { active: boolean; done: readonly string[]; skipped: readonly string[] }, current: string | null, stuck: boolean, inTavern = false, onSquare = false): HudReveal {
   if (!g.active) return { ...HUD_ALL };
   const resolved = (id: string): boolean => g.done.includes(id) || g.skipped.includes(id);
   const served = resolved('pour');
   const shopTime = (current !== null && SHOP_STEPS.includes(current)) || resolved('decorate');
   return {
-    // A stuck player away from the tavern gets Worlds back: the guide's hint names it as the way when lost.
-    worlds: (stuck && !inTavern) || current === 'square' || resolved('square'),
+    // On the square the globe opens the town map, even for an early walk through the tavern door.
+    worlds: onSquare || (stuck && !inTavern) || current === 'square' || resolved('square'),
     shop: served && shopTime,
     letter: served && shopTime,
     hotbar: served,

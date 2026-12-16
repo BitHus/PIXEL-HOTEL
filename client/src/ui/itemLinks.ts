@@ -82,7 +82,7 @@ export function buildItemLinks(): Index {
   for (const id of BEACH_FINDS) push(ix.foundIn, id, { text: 'South Beach', note: 'Every ' + BEACH_TIDE_MS / 60_000 + ' min' });
   for (const { result, cost } of BEACH_OFFERS) {
     make(result, 'Nella', cost);
-    push(ix.foundIn, result, { text: 'Nella on South Beach', note: 'Swap' });
+    push(ix.foundIn, result, { text: 'Nella on South Beach', note: result === 'beacon_bottle' ? 'Light the tower first' : 'Swap' });
   }
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
@@ -203,6 +203,9 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
   try {
     const f = getFurnitureType(id);
     if (id === 'deep_lamp') return { name, rank, line: 'A lamp for your room. For your land, make a Lantern block instead.', value: f.baseValue ?? null };
+    if (id === 'pick_rack') return { name, rank, line: 'Tap the rack in your room to check mine visits and equipment rewards.', value: f.baseValue ?? null };
+    if (id === 'skull_trophy') return { name, rank, line: 'Tap the trophy to see your Bone King wins and the next reward.', value: f.baseValue ?? null };
+    if (id === 'beacon_bottle') return { name, rank, line: 'Follow the bottle clue on South Beach. Set the little lighthouse on a table and tap to switch it on or off.', value: f.baseValue ?? null };
     if (id === 'shell_chime') return { name, rank, line: 'Place in your room and tap to play a seaside tune.', value: f.baseValue ?? null };
     return { name, rank, line: 'Furniture for your rooms.', value: f.baseValue ?? null };
   } catch {

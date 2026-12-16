@@ -23,8 +23,14 @@ describe("MI-7 Fisher's Rest: every piece has its own chunky model", () => {
     }
   });
 
+  it('keeps the lighthouse reward out of the workshop set and lets it light a table', () => {
+    expect(HAND_MADE.beacon_bottle).toBeDefined();
+    expect(ids).not.toContain('beacon_bottle');
+    expect(getFurnitureType('beacon_bottle')).toMatchObject({ onSurface: true, freeOnSurface: true, use: 'toggle', inCatalog: false, light: { radius: 80 } });
+  });
+
   it('phone budget (<= 10 calls, <= 2400 triangles), inside the footprint, on the floor, about the data height', () => {
-    for (const id of ids) {
+    for (const id of [...ids, 'beacon_bottle']) {
       const t = getFurnitureType(id);
       const g = furnitureModel(id, t.w, t.d);
       g.updateMatrixWorld(true);

@@ -93,6 +93,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   }
   // PLAN-3D-UI slice 6: Potion and Rope up as corner discs bottom-right (core/runCorner3d.ts).
   const corner = dockRunButtons(ui, bar.el, 'mine');
+  if (leave) leave.append(el('span', 'mine3d-climb', leave.dataset.word));
   const money = oneRunMoney(bar.el);
   // RUN 3D-3 #13: Potion at 0 greyed, a tap says where to get them.
   const emptyHints = h.say ? emptyRunButtons(corner, h.say) : null;

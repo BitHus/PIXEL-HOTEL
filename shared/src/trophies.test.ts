@@ -253,7 +253,8 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(221); // MI-14: + 9 Bard's Corner pieces; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + 12 bedchamber pieces; RF: + 12 rare-find pieces; TW0: + 8 market decor pieces; C5: + curio_shelf, best_catch_plaque; RT2: + 3 shard pieces
+    expect(bookEntries('furniture')).toHaveLength(222); // South Beach adds Beacon in a Bottle.
+    expect(bookEntries('furniture').filter(e => e.id === 'beacon_bottle')).toHaveLength(1);
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));
     const before = bookTotal(full.player.seen, full.player.splicesFound);

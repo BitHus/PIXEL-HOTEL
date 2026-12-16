@@ -1,5 +1,7 @@
 # Low Water | Beach below Castle Square
 
+16 Dec second release. Look for a bottle at the end of the pier, then walk to the gold star beside the striped tower. Nella can swap a shell and driftwood for one Beacon in a Bottle. The first tide has enough materials for the light or the Shell chime, plus the Boot planter. A missed swap keeps the clue. The tower stays lit. A completed swap opens a direct trip home. The lamp can sit on a table and switches on and off by touch. This is a fixed solo story. No real storm is required.
+
 16 Dec playable first release. Town Map and the south arch lead to a solo coast with a pier and Nella. Travel remains on Town Map. Four spots stay available for the full twenty minutes so nobody arrives during a forced wait. A boot, float, shell and driftwood guarantee a first trade. Existing discovery markers track claims. Four furniture offers use existing items. The sailor cap costs two floats and two driftwood. All swaps are currency free. Weather, rare finds, a daily limit, weekly requests and a separate switch remain proposals.
 
 Original design proposal, 15 Dec 2026. Tuning below describes the longer plan.
