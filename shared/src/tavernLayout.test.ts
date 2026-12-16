@@ -1,4 +1,4 @@
-// KITCHEN APART (SAVE 56, docs/PLAN-KITCHEN-15DEC.md step 1): the tavern with a walled brewhouse and kitchen room, the migration offer and the
+// KITCHEN APART (SAVE 56, docs/PLAN-KITCHEN-15DEC.md step 1): the tavern with an open brewhouse and kitchen, the migration offer and the
 // 'Rearrange for me / Keep mine' choice.
 import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, SAVE_VERSION } from './config.ts';
@@ -10,7 +10,7 @@ import { kitchenZone } from './kitchen.ts';
 import { buildNavGrid, cellAt, isCellFree, reachableCells, type NavGrid } from './nav.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { guestZones, npcGrid } from './npcNav.ts';
-import { apartWallCell, cellOnFloor, floorStyleAt, roomApart, roomAtLevel, wallBands, type Room } from './room.ts';
+import { cellOnFloor, floorStyleAt, roomApart, roomAtLevel, wallBands, type Room } from './room.ts';
 import { readSave } from './save.ts';
 import { tavernSeats } from './tavern.ts';
 import { chooseTavernLayout, layoutOfferRoom } from './tavernLayout.ts';
@@ -46,20 +46,40 @@ describe('the apart tavern (new game)', () => {
   const room = tavernOf(s);
   const back = roomApart(room)!;
 
-  it('has the brewhouse and the kitchen as floor, one wall row between them and the hall, the hall where it always was', () => {
+  it('has the brewhouse and the kitchen as floor, both open to the hall, the hall where it always was', () => {
     expect(room.backRooms).toBe('apart');
     expect(SAVE_VERSION).toBe(56);
     expect(back.shift).toBe(6 * BUILD_CELL);
     expect([room.w, room.h]).toEqual([18 * BUILD_CELL, 16 * BUILD_CELL]);
     expect(cellOnFloor(room, 2, 2) && cellOnFloor(room, 14, 3) && cellOnFloor(room, 9, 10)).toBe(true);
-    // the wall row: floor only at the gates (3, 4 and 12) and the pass (10, 11)
-    const row5 = Array.from({ length: 18 }, (_, c) => (cellOnFloor(room, c, 5) ? 'f' : apartWallCell(room, c, 5) ? 'W' : ' ')).join('');
-    expect(row5).toBe('WWWff     fffWWWWW');
+    const row5 = Array.from({ length: 18 }, (_, c) => cellOnFloor(room, c, 5) ? 'f' : ' ').join('');
+    expect(row5).toBe('fffff     ffffffff');
     // between the rooms there is no floor at all
     expect(cellOnFloor(room, 7, 2)).toBe(false);
     expect(floorStyleAt(room, 2, 2)).toBe('kitchen_tiles');
     expect(floorStyleAt(room, 7, 6)).toBe(room.floorStyle); // the staff strip (row 6) is hall floor
   });
+
+  for (const level of [1, 2, 3] as const) {
+    it('opens both work areas across their full width and keeps guests out at level ' + level, () => {
+      const upgraded = roomAtLevel(room, level);
+      const areas = roomApart(upgraded)!;
+      const row = areas.shift / BUILD_CELL - 1;
+      const grid = gridOf(s, upgraded);
+      const reach = reachFrom(grid, doorIn(upgraded));
+      const guests = npcGrid(grid, guestZones(s.items, upgraded));
+      for (const area of [areas.brewhouse, areas.kitchen]) {
+        for (let x = area.x; x < area.x + area.w; x += BUILD_CELL) {
+          const c = x / BUILD_CELL;
+          expect(floorStyleAt(upgraded, c, row)).toBe('kitchen_tiles');
+          expect(isCellFree(guests, c, row)).toBe(false);
+          const hatch = x >= areas.pass.x && x < areas.pass.x + areas.pass.w;
+          expect(isCellFree(grid, c, row)).toBe(!hatch);
+          if (!hatch) expect(reach[row * grid.cols + c]).toBe(true);
+        }
+      }
+    });
+  }
 
   it('every start piece stands well; the stations stand in their own rooms', () => {
     for (const i of s.items.filter((x) => x.roomId === room.id && x.onItemUid === null)) {
@@ -88,7 +108,7 @@ describe('the apart tavern (new game)', () => {
     for (const d of innDoorSpots(room)) expect(reached(grid, reach, { x: d.spot.x + BUILD_CELL / 2, y: d.spot.y + BUILD_CELL / 2 }), d.id).toBe(true);
   });
 
-  it('guests never reach the brewhouse, the kitchen, the wall row or the staff strip, and no seat lies there', () => {
+  it('guests never reach the brewhouse, the kitchen, the open row or the staff strip, and no seat lies there', () => {
     const zone = kitchenZone(room)!;
     expect(zone).toEqual({ x: 0, y: 0, w: 18 * BUILD_CELL, h: 7 * BUILD_CELL });
     const g = npcGrid(gridOf(s), guestZones(s.items, room));
@@ -120,12 +140,10 @@ describe('the apart tavern (new game)', () => {
     expect(doorAt(room, cellAt(gridOf(s), stand))).toBeNull();
   });
 
-  it('walls: no wall piece and no back band on the wall row; no decor over a west door', () => {
-    for (const p of wallPieces(room)) {
-      const dx = p.side === 'left' ? -1 : p.side === 'right' ? 1 : 0;
-      const dz = p.side === 'back' ? -1 : p.side === 'front' ? 1 : 0;
-      expect(apartWallCell(room, p.c + dx, p.r + dz), `${p.side} ${p.c},${p.r}`).toBe(false);
-    }
+  it('walls: no wall piece and no back band on the open row; no decor over a west door', () => {
+    const walls = wallPieces(room);
+    expect(walls.filter(p => p.side === 'front' && p.r === 4)).toEqual([]);
+    expect(walls.filter(p => p.side === 'back' && p.r === 6).map(p => p.c)).toEqual([5, 6, 7, 8, 9]);
     // the hall's back wall only over the cells with nothing behind them (cols 5 to 9)
     const hallBands = wallBands(room).filter((b) => b.y + b.h === 6 * BUILD_CELL);
     expect(hallBands).toEqual([{ x: 5 * BUILD_CELL, y: 4 * BUILD_CELL, w: 5 * BUILD_CELL, h: 2 * BUILD_CELL }]);

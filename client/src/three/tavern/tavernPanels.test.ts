@@ -77,3 +77,21 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('8 mugs of Root ale: ready in 384000 ms'));
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('ready in 12000 ms'));
 });
+
+it('shows seeds in hand at the stove and barrel, then falls back when the last seed is planted', () => {
+  const bag = { materials: { turnip_seed: 2, beet_seed: 1 } };
+  const store = { inv: bag, player: bag };
+  createTavernPanels({} as HTMLElement, {
+    api: {}, store, panels: { add: vi.fn() }, toast: vi.fn(),
+  } as unknown as TavernPanelHooks);
+  const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1].ingredientHint!;
+  const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1].ingredientHint!;
+  const turnip = { id: 'turnip', have: 1, need: 2 } as const;
+  const beet = { id: 'beet', have: 0, need: 1 } as const;
+  expect(stove([turnip, beet])).toBe('Turnip seeds in bag: 2. Plant on dirt or grass.');
+  expect(barrel([{ ...turnip, have: 2 }, beet])).toBe('Beet seeds in bag: 1. Plant on dirt or grass.');
+  expect(stove([{ ...turnip, have: 2 }])).toBeNull();
+  store.inv = store.player = { materials: { turnip_seed: 0, beet_seed: 0 } };
+  expect(stove([turnip])).toContain('The Seed Barrow');
+  expect(barrel([beet])).toBe('Splice seeds for beet.');
+});

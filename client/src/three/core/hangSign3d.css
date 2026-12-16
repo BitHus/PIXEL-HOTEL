@@ -15,6 +15,17 @@
   box-shadow: none;
 }
 #ui .hud3d-sign.hang-sign:active { transform: none; }
+#ui .hang-bell-hint {
+  position: absolute;
+  top: 36px;
+  padding: 0 5px;
+  border-radius: 0 0 5px 5px;
+  color: #ffe6a4;
+  background: #392637;
+  font: 12px/1.1 var(--font), sans-serif;
+  white-space: nowrap;
+}
+#ui .hud3d-sign:not(.on) .hang-bell-hint { display: none; }
 
 #ui .hang-board {
   --chain: calc(16px + env(safe-area-inset-top));

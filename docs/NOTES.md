@@ -1,5 +1,7 @@
 # NOTES
 
+16 Dec OPEN TAVERN. The owner opened the fronts of both work areas. The original apart layout positions, staff zone, serving hatch, doors and separate cellar stay. The former partitions are floor in navigation and in 3D. Local Chromium crossed both openings and entered the cellar. The bell sits above the folded games. Recipe hints check seeds in the bag and the cooking guide can point to the garden when no dish is possible.
+
 16 Dec FIRST GUEST. Show the CLOSED sign hint while waiting for the first order in a shut tavern. Existing orders and loaded trays still take priority. D15 play pass in Chromium at 412 x 915 with two prepared orders confirmed both deliveries and cancellation by joystick or S before serving. Both mugs stayed on the tray when cancelled.
 
 16 Dec SECOND STOP. The one-time walking hint picks the lowest patience among eligible second tables after reserving the first serving.

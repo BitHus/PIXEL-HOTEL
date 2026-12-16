@@ -5,7 +5,7 @@
 //   front = the wall below a down-facing edge (the front door is a gap in it); along = x, line = the edge's y
 //   left / right = the walls at the west / east floor edges; along = y, line = the edge's x
 import { BUILD_CELL, WALL_BAND, WALL_WINDOW } from './config.ts';
-import { apartWallCell, doorX, doorY, rectInsideFloor, type Room } from './room.ts';
+import { doorX, doorY, rectInsideFloor, roomApart, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point } from './types.ts';
 
 export type WallSide = 'back' | 'front' | 'left' | 'right';
@@ -26,6 +26,24 @@ export function wallPieceHasWindow(kind: Room['kind'], n: number): boolean {
   return kind !== 'cellar' && n % 4 === 2;
 }
 
+/** Keep existing windows clear of saved decorations. The open row adds side pieces
+ * where the old partitions ended. Give those a separate range with solid frames. */
+export function wallPieceIndex(room: Room, c: number, r: number, n: number): number {
+  const back = roomApart(room);
+  if (!back || r < back.shift / BUILD_CELL - 1) return n;
+  const onRow = r === back.shift / BUILD_CELL - 1;
+  const solidFrame = 12_000 + 12 * n; // frame every third piece, window every fourth
+  for (const area of back.floor) {
+    for (const x of [area.x, area.x + area.w - BUILD_CELL]) {
+      if (onRow && x > c * BUILD_CELL) return n;
+      if ([...back.gates, back.pass].some(g => x >= g.x && x < g.x + g.w)) continue;
+      if (onRow && x === c * BUILD_CELL) return solidFrame;
+      n--;
+    }
+  }
+  return n;
+}
+
 const DIRS: readonly [WallSide, number, number][] = [['back', 0, -1], ['front', 0, 1], ['left', -1, 0], ['right', 1, 0]];
 
 /** Every wall piece of the room, in the building's order. The two cells of the front door carry no piece. */
@@ -37,17 +55,15 @@ export function wallPieces(room: Room): WallPiece[] {
   const doorCx = doorX(room) / g;
   const doorZ = doorY(room) / g;
   const out: WallPiece[] = [];
-  let n = 0;
+  let index = 0;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (!on(c, r)) continue;
       for (const [side, dx, dz] of DIRS) {
         if (on(c + dx, r + dz)) continue;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        // KITCHEN APART: the wall row between the hall and a back room is a low wall block, no piece (world.ts skips it the same way).
-        if (apartWallCell(room, c + dx, r + dz)) continue;
+        const n = wallPieceIndex(room, c, r, index++);
         out.push({ side, c, r, n, window: wallPieceHasWindow(room.kind, n) });
-        n++;
       }
     }
   }

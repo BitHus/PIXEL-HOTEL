@@ -1,3 +1,5 @@
+2026-12-16 [Tavern] Walk straight from the hall into the kitchen or across to the cellar door by the barrel. The partitions and swing gates are gone.
+2026-12-16 [Bar] Ring the bell directly from the bar menu or hold OPEN. Check the stove and barrel for seeds you already have.
 2026-12-16 [Guide] Closed before the first order? The guide shows how to reopen.
 2026-12-16 [Service] While you walk, the first two-table tip names the most urgent matching order on your tray.
 2026-12-16 [Tavern] Ring the bell for three night goals and see your results at closing. Unhappy guests shrug on their way out.

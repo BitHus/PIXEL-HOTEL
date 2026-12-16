@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
-import { apartWallCell, BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
@@ -455,40 +455,26 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
         if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
-        // KITCHEN APART: no tall wall into the low wall row between the back rooms and the hall (shared wallFaces.wallPieces skips it too).
-        if (apartWallCell(room, c + dx, r + dz)) continue;
+        const piece = wallPieceIndex(room, c, r, n);
+        const hasWindow = wallPieceHasWindow(room.kind, piece);
         const doorway = (dz === -1 && doorCells.has(`${c},${r}`)) || (dx === -1 && westDoorCells.has(`${c},${r}`));
         if (inAnnex(c, r)) {
           // Kitchen walls: the north and west walls carry the hearth, oven, pans and shelves (no windows there); the east wall keeps its.
           const hearthCut = dz === -1 && hearthCols.includes(c);
-          const win = dx === 1 && wallPieceHasWindow(room.kind, n);
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, win, glass, kitchenUppers, trim, doorway, hearthCut ? { cutBelow: HEARTH_LINTEL_Y } : doorway ? {} : { kitchen: true });
+          const win = dx === 1 && hasWindow;
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win, glass, kitchenUppers, trim, doorway, hearthCut ? { cutBelow: HEARTH_LINTEL_Y } : doorway ? {} : { kitchen: true });
         } else if (shell && inBrew(c, r)) {
           // KITCHEN APART step 2: the brewhouse wall: a cool stone footing (no timber frame), the vat alcove cut below its lintel.
           const alcove = dx === 1 && vatRow !== null && r >= vatRow && r < vatRow + 2;
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, !alcove && wallPieceHasWindow(room.kind, n), glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, n, wallPieceHasWindow(room.kind, n) && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, !alcove && hasWindow, glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
         n++;
       }
     }
   }
 
-  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall is a LOW wall, so the brewhouse and the kitchen stay in view
-  // from the hall; its gates and the pass are floor. Step 2 (room/shell/apartShell.ts): stone base + oak rail, swing gates, the pass as hero,
-  // the brewhouse vat, worn lanes, one light tint per zone. The wall row's ends in the outer side walls get a full wall piece (else a hole).
-  let apartPools: ReturnType<typeof buildApartShell>['pools'] = [];
-  if (apart) {
-    const wallCell = (c: number, r: number): boolean => apartWallCell(room, c, r);
-    apartPools = buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0), glass, wallCell }).pools;
-    const r = apart.wallRow;
-    for (let c = 0; c < cols; c++) {
-      if (!wallCell(c, r)) continue;
-      for (const dx of [-1, 1] as const) {
-        if (on(c + dx, r) || wallCell(c + dx, r)) continue;
-        wallPiece(dirGroup(dx, 0), dx, 0, c + 0.5 + dx * 0.5, r + 0.5, n++, false, glass, uppers, trim, false, shell ? { frame: true } : {});
-      }
-    }
-  }
+  // The shared floor includes the full openings. The perimeter loop above closes their outer edges.
+  const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0), glass }).pools : [];
 
   // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
   // Everything tall here is part of the front wall: it lowers with it, so it never hides whoever stands in the doorway.

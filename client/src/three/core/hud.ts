@@ -273,7 +273,8 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const board = el('span', 'hang-board');
   const word = el('span', 'hang-word', 'OPEN');
   board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), word);
-  signBtn.append(board);
+  const bellHint = el('span', 'hang-bell-hint', 'Hold for bell');
+  signBtn.append(board, bellHint);
   let signOpen: boolean | null = null;
   const setOpen = (open: boolean): void => {
     if (signOpen !== null && signOpen !== open) {
@@ -285,6 +286,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     word.textContent = open ? 'OPEN' : 'CLOSED';
     signBtn.classList.toggle('on', open);
     signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is CLOSED: tap to open';
+    signBtn.setAttribute('aria-label', signBtn.title);
   };
   board.addEventListener('animationend', () => board.classList.remove('hang-swing'));
   setOpen(true);
@@ -315,6 +317,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     setNight(leftMs, last) {
       if (leftMs !== null && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
       nightOn = leftMs !== null;
+      bellHint.hidden = nightOn;
       nightChip.hidden = leftMs === null;
       if (leftMs === null) return;
       const clock = clockText(leftMs);

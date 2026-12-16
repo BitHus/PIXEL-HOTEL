@@ -1,9 +1,9 @@
 // UI PASS 1 Dec: the bar's Menu panel got crowded (variety, bell, renown, mug tower, bowling, cravings, then the menu list). This tidies the
-// stack WITHOUT touching the rows themselves: the feature rows (bell, Mug Tower, barrel bowling) move into ONE fold "Tavern fun", the cravings
+// stack with the bell visible above the list. Other feature rows (Mug Tower, barrel bowling) move into ONE fold "Tavern fun", the cravings
 // chalkboard into a fold "Cravings"; the order is variety line, renown row, Tavern fun, Cravings, the list. Folds start closed, so on a phone
 // the menu list is on screen at once. Idempotent: the decorators call it after every redraw; nothing moves when it already stands right.
 /** Feature rows that belong to the "Tavern fun" fold. A new row class (barrel bowling, claw) joins by adding it here. */
-const FUN_ROWS = ['.bests-card', '.night-bell', '.mug-row', '.bowl-row', '.bowling-row', '.bard-row', '.claw-row', '.fun-row'];
+const FUN_ROWS = ['.bests-card', '.mug-row', '.bowl-row', '.bowling-row', '.bard-row', '.claw-row', '.fun-row'];
 
 function fold(panel: HTMLElement, cls: string, title: string): HTMLDetailsElement {
   let d = panel.querySelector<HTMLDetailsElement>(`details.${cls}`);
@@ -32,6 +32,7 @@ export function groupMenu(panel: HTMLElement): void {
   if (board && board.parentElement !== craves) craves.append(board);
   // Order: variety line, renown row, regulars fold (G4), fun fold, cravings fold, then the list.
   const wanted: (Element | null)[] = [
+    panel.querySelector('.night-bell'),
     panel.querySelector('.menu-variety'),
     panel.querySelector('.renown-row'),
     panel.querySelector('.house-cheer-row'), // D-TR2: the house cheer gauge right under the renown row

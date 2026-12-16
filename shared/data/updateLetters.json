@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-10",
+      "title": "Room to run",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "The walls and swinging gates in front of the stove and barrel are down. Try a shortcut with a full tray.",
+        "The cellar door is still beside the barrel.",
+        "Hold OPEN to ring the bell, or tap the wooden bar and look for Ring the bell.",
+        "Short of ingredients? The stove and barrel can tell you which seeds are already in your bag."
+      ],
+      "ps": "P.S. Quill flew the whole way across without losing a feather."
+    },
+    {
       "id": "2026-12-16-09",
       "title": "Three goals before closing",
       "seal": "star",

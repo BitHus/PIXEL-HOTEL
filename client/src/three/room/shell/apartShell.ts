@@ -2,14 +2,12 @@
 // the real look of the apart tavern's back (shared room.ts roomApart). Built from the ApartRooms rectangles alone, look only:
 // - THREE FLOORS (item 1): the brewhouse a dark cool cobble, the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
 //   (only where the shared rule says kitchen_tiles; painted hall cells keep their paint).
-// - THE LOW WALL ROW (item 8; T15B-8 it read as cupboards): a thin grey stone wall under a pale stone coping and an open oak rail (hip
-//   high: you see into the back rooms), no ledge props; two swing gates in tall oak frames with a lintel (leaves half open into the back
-//   room, a rush mat in the gap); the wall row's ends in the outer side walls are closed by a full wall piece (world.ts).
+// - Open thresholds where the two floors meet the staff runner.
 // - THE PASS AS HERO (item 4): two posts, a red scalloped awning, a lit strip under it (the windows' lit glass: no new draw call), a bell.
 // - THE BREWHOUSE FACE (item 3): ONE big copper vat in an alcove of the brewhouse's east wall (it stands OUTSIDE the room, in the yard
 //   between the back rooms, so it never takes a cell), a pipe over the wall into the room.
 // - ONE LIGHT TINT PER ZONE (item 2): no new real lights, only floor pools (world.ts adds them to its one additive pool mesh).
-// - WORN LANES (item 10): flat scuffed patches from each gate / the pass into its back room.
+// - WORN LANES (item 10): flat scuffed patches from the main paths and the pass into its back room.
 // Every part is a plain palette box or cylinder in the static batch (the palette batch: no new draw call); none takes a floor cell.
 import * as THREE from 'three';
 import type { ApartRooms, PaletteName, Rect } from '@pixel-hotel/shared';
@@ -32,8 +30,8 @@ export interface ApartUnits {
   kitchen: UnitRect;
   gates: UnitRect[];
   pass: UnitRect;
-  /** The wall row (z of the cells between the back rooms and the hall). */
-  wallRow: number;
+  /** The open floor row between the work areas and the hall. */
+  thresholdRow: number;
   /** The staff strip rows (z0..z1) behind the bar, the hall's full width. */
   staff: UnitRect;
 }
@@ -42,9 +40,9 @@ const units = (r: Rect): UnitRect => ({ x0: r.x / U, z0: r.y / U, x1: (r.x + r.w
 
 /** The apart rooms in cells (pure). */
 export function apartUnits(back: ApartRooms): ApartUnits {
-  const wallRow = back.shift / U - 1;
+  const thresholdRow = back.shift / U - 1;
   const z = units(back.zone);
-  return { brew: units(back.brewhouse), kitchen: units(back.kitchen), gates: back.gates.map(units), pass: units(back.pass), wallRow, staff: { x0: z.x0, z0: wallRow + 1, x1: z.x1, z1: z.z1 } };
+  return { brew: units(back.brewhouse), kitchen: units(back.kitchen), gates: back.gates.map(units), pass: units(back.pass), thresholdRow, staff: { x0: z.x0, z0: thresholdRow + 1, x1: z.x1, z1: z.z1 } };
 }
 
 const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < q.x1 && r >= q.z0 && r < q.z1;
@@ -55,12 +53,11 @@ export const KITCHEN_FLOOR: StyleLook = { pattern: 'checker', colors: ['cream', 
 export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
 
 /**
- * The floor look of a staff-zone cell of an apart tavern (pure): the brewhouse and its gate column = cobble, the kitchen and its gate and
- * the pass = tile, the staff strip = runner. null = not a back cell (keep the room's look).
+ * Cobble and tile meet the staff runner across the full width of both openings.
  */
 export function apartFloorLook(u: ApartUnits, c: number, r: number): StyleLook | null {
   const col = (q: UnitRect): boolean => c >= q.x0 && c < q.x1;
-  if (r <= u.wallRow) {
+  if (r <= u.thresholdRow) {
     if (col(u.brew)) return BREW_FLOOR;
     if (col(u.kitchen)) return KITCHEN_FLOOR;
     return null;
@@ -98,8 +95,6 @@ export interface ApartShellParts {
   east: THREE.Group;
   /** Lit glass (the windows' material): the pass's light strip. */
   glass: THREE.Material;
-  /** True when the cell is a low wall-row cell (shared apartWallCell). */
-  wallCell(c: number, r: number): boolean;
 }
 
 export interface ApartShell {
@@ -109,8 +104,13 @@ export interface ApartShell {
 /** Builds the apart look into the given groups. vat = the alcove's first row (vatAlcove) or null. */
 export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShellParts): ApartShell {
   const pools: ApartPool[] = [];
-  lowWall(u, p);
-  for (const g of u.gates) gate(p.stat, g, u.wallRow);
+  // Flat oak edging with a brass inlay. The serving hatch is the only upright fixture here.
+  for (const q of [u.brew, u.kitchen]) {
+    const x = (q.x0 + q.x1) / 2;
+    const w = q.x1 - q.x0;
+    slab(p.stat, w, 0.012, 0.18, 'oak', x, 0, u.staff.z0).castShadow = false;
+    slab(p.stat, w, 0.005, 0.045, 'gold', x, 0.012, u.staff.z0).castShadow = false;
+  }
   pass(p.stat, u.pass, p.glass);
   lanes(p.stat, u);
   if (vat !== null) brewVat(p.east, u, vat);
@@ -118,79 +118,13 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   // Item 2: the pass = the brightest pool in the back (both sides of it); the brewhouse cool green-gold at the vat, a pale lantern pool by the
   // cellar door; the kitchen keeps its hearth's hot orange pool (world.ts), plus a softer one over the prep side.
   const pc = (u.pass.x0 + u.pass.x1) / 2;
-  pools.push({ x: pc, z: u.wallRow + 1.2, r: 1.5, s: 0.34, color: color('gold', 'butter', 0.3) });
-  pools.push({ x: pc, z: u.wallRow - 0.4, r: 1.2, s: 0.22, color: color('gold', 'orange', 0.3) });
+  pools.push({ x: pc, z: u.thresholdRow + 1.2, r: 1.5, s: 0.34, color: color('gold', 'butter', 0.3) });
+  pools.push({ x: pc, z: u.thresholdRow - 0.4, r: 1.2, s: 0.22, color: color('gold', 'orange', 0.3) });
   const vz = vat !== null ? vat + 1 : (u.brew.z0 + u.brew.z1) / 2;
   pools.push({ x: u.brew.x1 - 1.0, z: vz, r: 1.7, s: 0.16, color: color('lime', 'gold', 0.55) });
   pools.push({ x: u.brew.x0 + 1.1, z: u.brew.z0 + 2.5, r: 1.5, s: 0.1, color: color('butter', 'sky', 0.35) });
   pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });
   return { pools };
-}
-
-/** The proud stones on a low wall cell's faces, varied by column (w, h, x offset, y, colour). */
-const LOW_STONES: readonly (readonly [number, number, number, number, PaletteName])[][] = [
-  [[0.36, 0.18, -0.22, 0.06, 'silver'], [0.3, 0.16, 0.24, 0.3, 'slate']],
-  [[0.3, 0.2, 0.14, 0.08, 'slate'], [0.34, 0.15, -0.2, 0.33, 'silver']],
-  [[0.28, 0.17, 0.3, 0.12, 'silver'], [0.32, 0.17, -0.28, 0.34, 'slate']],
-];
-
-/** Item 8: the low wall row: a thin grey stone wall, a pale stone coping, an open oak rail (T15B-8: no ledge props, no cupboard look). */
-function lowWall(u: ApartUnits, p: ApartShellParts): void {
-  const r = u.wallRow;
-  const cells: number[] = [];
-  for (let c = Math.min(u.brew.x0, u.staff.x0); c < Math.max(u.kitchen.x1, u.staff.x1); c++) if (p.wallCell(c, r)) cells.push(c);
-  const BASE = 0.56;
-  const RAIL_Z = r + 0.5;
-  // T15B-8 (tester 15 Dec B): the full-cell brown block with a walnut top and casks on its ledge read as a row of cupboards. Now a THIN grey
-  // stone wall (half a cell deep) with a pale stone coping on a flagstone plinth: a low wall you see over, not a counter.
-  const DEPTH = 0.46;
-  for (const c of cells) {
-    // The plinth fills the whole cell up to the floor (no gap to the island under it); the wall stands in its middle.
-    slab(p.stat, 1, 0.65, 1, 'slate', c + 0.5, -0.65, r + 0.5);
-    slab(p.stat, 1, BASE, DEPTH, 'steel', c + 0.5, 0, r + 0.5);
-    slab(p.stat, 1.02, 0.07, DEPTH + 0.08, 'silver', c + 0.5, BASE, r + 0.5);
-    for (const [w, h, sx, sy, col] of LOW_STONES[c % LOW_STONES.length]!) {
-      slab(p.stat, w, h, 0.03, col, c + 0.5 + sx, sy, r + 0.5 + DEPTH / 2); // hall face
-      slab(p.stat, w, h, 0.03, col, c + 0.5 - sx, sy, r + 0.5 - DEPTH / 2); // back-room face
-    }
-    // The rail: a post at the cell's west edge (and the east edge at a run's end), a top bar over the cell.
-    slab(p.stat, 0.1, 0.42, 0.1, 'oak', c + 0.05, BASE + 0.07, RAIL_Z);
-    if (!cells.includes(c + 1)) slab(p.stat, 0.1, 0.42, 0.1, 'oak', c + 0.95, BASE + 0.07, RAIL_Z);
-    slab(p.stat, 1.0, 0.07, 0.12, 'oak', c + 0.5, BASE + 0.46, RAIL_Z);
-  }
-}
-
-/** Item 8: a swing gate in the wall row: posts at both ends, leaves (one per cell) half open into the back room, a rush mat in the gap. */
-function gate(stat: THREE.Group, g: UnitRect, r: number): void {
-  const RAIL_Z = r + 0.5;
-  // T15B-8: a visible gate FRAME: two tall posts with pale stone feet and an oak lintel over the gap (high over every head), so the opening
-  // reads as a way through the low wall.
-  const POST_H = 1.95;
-  for (const x of [g.x0, g.x1]) {
-    slab(stat, 0.16, 0.3, 0.2, 'silver', x, 0, RAIL_Z);
-    slab(stat, 0.14, POST_H, 0.14, 'oak', x, 0, RAIL_Z);
-  }
-  slab(stat, g.x1 - g.x0 + 0.3, 0.14, 0.18, 'oak', (g.x0 + g.x1) / 2, POST_H, RAIL_Z);
-  slab(stat, g.x1 - g.x0 + 0.38, 0.04, 0.22, 'sand', (g.x0 + g.x1) / 2, POST_H + 0.14, RAIL_Z);
-  slab(stat, g.x1 - g.x0 - 0.24, 0.012, 0.78, 'tan', (g.x0 + g.x1) / 2, 0.002, r + 0.5).castShadow = false;
-  const w = g.x1 - g.x0;
-  const leaves = w >= 2 ? 2 : 1;
-  const len = w / leaves - 0.1;
-  const OPEN = 0.95; // radians: about 55 degrees into the back room
-  for (let i = 0; i < leaves; i++) {
-    const left = i === 0;
-    const leaf = new THREE.Group();
-    leaf.position.set(left ? g.x0 + 0.07 : g.x1 - 0.07, 0, RAIL_Z);
-    leaf.rotation.y = left ? OPEN : -OPEN;
-    const s = left ? 1 : -1;
-    for (const y of [0.22, 0.82]) slab(leaf, len, 0.07, 0.05, 'oak', (s * len) / 2, y, 0);
-    const pickets = Math.max(2, Math.round(len / 0.22));
-    for (let k = 0; k < pickets; k++) slab(leaf, 0.08, 0.86, 0.04, 'walnut', s * (0.08 + ((len - 0.16) / (pickets - 1)) * k), 0.1, 0);
-    const brace = slab(leaf, Math.hypot(len, 0.6) - 0.1, 0.06, 0.04, 'oak', (s * len) / 2, 0.52, 0.03);
-    brace.rotation.z = s * Math.atan2(0.6, len);
-    brace.position.y = 0.55;
-    stat.add(leaf);
-  }
 }
 
 /** Item 4: the pass as hero: posts, a red awning with a scalloped edge, a lit strip under it, a hand bell. */
@@ -214,14 +148,14 @@ function pass(stat: THREE.Group, q: UnitRect, glass: THREE.Material): void {
   stat.add(awn);
   // The lit strip under the beam (the windows' glass: no new material) and its glow on the shelf.
   slab(stat, w - 0.3, 0.04, 0.06, glass, cx, 1.9, Z + 0.12).castShadow = false;
-  // The hand bell on a bracket at the kitchen-gate post.
+  // The hand bell on a bracket at the right pass post.
   const bx = q.x1 - 0.08;
   slab(stat, 0.04, 0.04, 0.28, 'dusk', bx, 1.62, Z + 0.18);
   cyl(stat, 0.025, 0.1, 0.12, 'gold', bx, 1.47, Z + 0.3, 8);
   cyl(stat, 0.02, 0.02, 0.04, 'gold', bx, 1.59, Z + 0.3, 6);
 }
 
-/** Item 10: worn lanes, flat scuffed patches from each gate and the pass into its back room (decals: walkable, no cell). */
+/** Item 10: worn lanes, flat scuffed patches from the main paths and the pass into its back room (decals: walkable, no cell). */
 function lanes(stat: THREE.Group, u: ApartUnits): void {
   const patch = (x: number, z: number, w: number, d: number, col: PaletteName): void => {
     slab(stat, w, 0.008, d, col, x, 0.004, z).castShadow = false;
@@ -233,11 +167,11 @@ function lanes(stat: THREE.Group, u: ApartUnits): void {
   const brewGate = u.gates.find((g) => g.x0 >= u.brew.x0 && g.x1 <= u.brew.x1);
   const kitGate = u.gates.find((g) => g.x0 >= u.kitchen.x0 && g.x1 <= u.kitchen.x1);
   const back = (z: number): number => Math.max(u.brew.z0 + 1.5, z);
-  if (brewGate) lane((brewGate.x0 + brewGate.x1) / 2, back(u.wallRow - 3), u.wallRow, 'silver');
-  // The cook lane: stove side -> the pass, joined to the kitchen gate.
+  if (brewGate) lane((brewGate.x0 + brewGate.x1) / 2, back(u.thresholdRow - 3), u.thresholdRow, 'silver');
+  // The cook lane: stove side -> the pass, along the main kitchen path.
   const pc = (u.pass.x0 + u.pass.x1) / 2;
-  lane(pc, back(u.wallRow - 3), u.wallRow, 'tan');
-  if (kitGate) lane((kitGate.x0 + kitGate.x1) / 2, back(u.wallRow - 2), u.wallRow, 'tan');
+  lane(pc, back(u.thresholdRow - 3), u.thresholdRow, 'tan');
+  if (kitGate) lane((kitGate.x0 + kitGate.x1) / 2, back(u.thresholdRow - 2), u.thresholdRow, 'tan');
 }
 
 /** Item 3: the brewhouse's big copper vat in the east-wall alcove (outside the room, in the yard), its frame and a pipe into the room. */

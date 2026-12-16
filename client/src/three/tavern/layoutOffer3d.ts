@@ -8,12 +8,12 @@ import type { Toast } from '../../ui/toast.ts';
 import './layoutOffer3d.css';
 
 export const LAYOUT_OFFER_TEXT = {
-  title: 'Your tavern grew rooms',
-  lead: 'The brewhouse and the kitchen now have their own rooms behind the bar. How do you want to move in?',
+  title: 'More room behind the bar',
+  lead: 'Walk straight into the brewhouse on the left or the kitchen on the right. How should we set up your tavern?',
   rearrange: 'Rearrange for me',
   rearrangeSub: 'Set up like a new tavern. Your other pieces go near where they stood.',
   keep: 'Keep mine',
-  keepSub: 'Your pieces stay. The bar moves to the new bar row, barrel and stove into their rooms; what no longer fits goes to your bag.',
+  keepSub: 'Keep your layout. We move the bar, barrel and stove into position. Anything that no longer fits goes to your bag.',
   done: { rearrange: 'Your tavern is set up anew.' },
 } as const;
 

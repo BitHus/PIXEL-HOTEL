@@ -74,8 +74,8 @@ export interface Room {
    */
   annexAbove?: boolean;
   /**
-   * KITCHEN APART (owner 14 + 15 Dec, option 2; SAVE 56; docs/PLAN-KITCHEN-15DEC.md): 'apart' = a tavern whose back is a walled BREWHOUSE (left) and a
-   * walled KITCHEN room (right) behind the hall, joined to it by gates and the pass (roomShapes.json `apart`), instead of one open annex. Every new
+   * KITCHEN APART (owner 14 + 15 Dec, option 2; SAVE 56; docs/PLAN-KITCHEN-15DEC.md): 'apart' = a tavern whose back is a brewhouse (left) and kitchen
+   * (right), both open to the hall. The original gates stay clear for access and the serving pass keeps its place. Every new
    * tavern on a shape with `apart` data has it (createRoom); an older tavern gets it when the player picks 'Rearrange for me' or 'Keep mine'
    * (tavernLayout.ts). Absent = the open annex as before.
    */
@@ -118,15 +118,15 @@ export interface RoomShape {
   apartStart?: Record<string, Point>;
 }
 
-/** KITCHEN APART: the back rooms of one level as stored (cells). The hall starts one row below the lowest of them (the gap row of walls). */
+/** KITCHEN APART: the back rooms of one level as stored (cells). The hall starts one row below the lowest of them (the open row in front of both rooms). */
 export interface ApartData {
   brewhouse: Rect;
   kitchen: Rect;
-  /** Floor cells in the wall row that join a back room to the hall: kept free like a door spot (nothing stands there). */
+  /** Floor cells in the open row that join a back room to the hall: kept free like a door spot (nothing stands there). */
   gates: Rect[];
-  /** The serving pass: floor cells in the wall row where the serving hatch stands (kitchen on one side, the staff strip on the other). */
+  /** The serving pass: floor cells in the open row where the serving hatch stands (kitchen on one side, the staff strip on the other). */
   pass: Rect;
-  /** How many hall rows under the wall row are staff only (the strip behind the bar). */
+  /** How many hall rows under the open row are staff only (the strip behind the bar). */
   staffRows: number;
 }
 
@@ -136,9 +136,11 @@ export interface ApartRooms {
   kitchen: Rect;
   gates: Rect[];
   pass: Rect;
-  /** How many px the hall starts below y 0 (the back rooms, then one wall row). */
+  /** Floor extends to the hall across both full widths. Gates and pass are already inside these two rectangles. */
+  floor: Rect[];
+  /** How many px the hall starts below y 0 (the back rooms, then one open row). */
   shift: number;
-  /** Everything staff only: the back rooms, the wall row and the staff strip, the hall's full width (the kitchen zone of an apart tavern). */
+  /** Everything staff only: the back rooms, the open row and the staff strip, the hall's full width (the kitchen zone of an apart tavern). */
   zone: Rect;
 }
 
@@ -171,7 +173,7 @@ function levelRects(shape: string, level: RoomLevel, kind?: RoomKind, above = fa
   const back = kind === 'shop' && apart ? apartRoomsOf(shape, level) : null;
   if (back) {
     const main = shapeLevel(shape, level).rects.map((r) => ({ x: r.x * BUILD_CELL, y: r.y * BUILD_CELL + back.shift, w: r.w * BUILD_CELL, h: r.h * BUILD_CELL }));
-    return [...main, back.brewhouse, back.kitchen, ...back.gates, back.pass];
+    return [...main, ...back.floor];
   }
   const annex = kind === 'shop' ? annexRectOf(shape, level, above) : null;
   const dy = kind === 'shop' && above && annex ? annex.h : 0;
@@ -188,7 +190,7 @@ export function annexRectOf(shape: string, level: RoomLevel, above = true): Rect
 
 /**
  * The annex of a room (a tavern only), or null. KITCHEN APART: for an apart tavern this is its whole staff-only back (ApartRooms.zone: brewhouse,
- * kitchen, the wall row and the staff strip, the hall's width), so every rule that keeps guests out of the kitchen zone keeps them out of all of it.
+ * kitchen, the open row and the staff strip, the hall's width), so every rule that keeps guests out of the kitchen zone keeps them out of all of it.
  */
 export function roomAnnex(room: Room | undefined): Rect | null {
   if (!room || room.kind !== 'shop') return null;
@@ -220,6 +222,7 @@ function apartRoomsRaw(shape: string, level: RoomLevel): ApartRooms | null {
   return {
     brewhouse: px(d.brewhouse),
     kitchen: px(d.kitchen),
+    floor: [d.brewhouse, d.kitchen].map((r) => px({ ...r, h: shiftCells - r.y })),
     gates: d.gates.map(px),
     pass: px(d.pass),
     shift: shiftCells * BUILD_CELL,
@@ -248,22 +251,6 @@ export function startSpotsOf(room: Pick<Room, 'shape'> & { backRooms?: 'apart' }
 export function kitchenRoomRect(room: Room | undefined): Rect | null {
   const back = room ? roomApart(room) : null;
   return back ? back.kitchen : roomAnnex(room);
-}
-
-/**
- * KITCHEN APART: true if the non-floor cell (c, r) is a piece of the WALL ROW between the hall and a back room (floor right above it and right below
- * it). The 3D building draws such a cell as one low thick wall block, and no wall piece stands on its edges (wallFaces.ts, world.ts). Pure.
- */
-export function apartWallCell(room: Room, c: number, r: number): boolean {
-  const back = roomApart(room);
-  if (!back || r !== back.shift / BUILD_CELL - 1) return false;
-  // Plain rect tests (this runs per cell in the wall and band rules): not a gate or the pass, a back room above, the hall below.
-  const x = c * BUILD_CELL + 1;
-  const hit = (q: Rect, y: number): boolean => x >= q.x && x < q.x + q.w && y >= q.y && y < q.y + q.h;
-  const y = r * BUILD_CELL + 1;
-  if ([...back.gates, back.pass].some((q) => hit(q, y))) return false;
-  if (!hit(back.brewhouse, y - BUILD_CELL) && !hit(back.kitchen, y - BUILD_CELL)) return false;
-  return x > 0 && x < room.w && cellOnFloor(room, c, r + 1);
 }
 
 /** How many px the main floor of a room starts below y 0: the annex height of a tavern with its kitchen above, else 0. */
@@ -380,8 +367,7 @@ export function wallBands(room: Room): Rect[] {
   const g = ROOM_GRID;
   const out: Rect[] = [];
   for (let r = 0; r < k.rows; r++) {
-    // KITCHEN APART: no band over the wall row between the hall and a back room (a low wall block stands there, nothing hangs on it).
-    for (const [a, b] of runs(k.cols, (c) => isFloor(k, c, r) && !isFloor(k, c, r - 1) && !apartWallCell(room, Math.floor((c * g) / BUILD_CELL), Math.floor((r * g - 1) / BUILD_CELL)))) {
+    for (const [a, b] of runs(k.cols, (c) => isFloor(k, c, r) && !isFloor(k, c, r - 1))) {
       out.push({ x: a * g, y: r * g - WALL_BAND, w: (b - a) * g, h: WALL_BAND });
     }
   }
@@ -512,7 +498,7 @@ export function cellInAnnex(room: Room, c: number, r: number): boolean {
   const back = roomApart(room);
   if (back) {
     const p = { x: c * BUILD_CELL + 1, y: r * BUILD_CELL + 1 };
-    return [back.brewhouse, back.kitchen, ...back.gates, back.pass].some((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y && p.y < q.y + q.h);
+    return back.floor.some((q) => p.x >= q.x && p.x < q.x + q.w && p.y >= q.y && p.y < q.y + q.h);
   }
   const a = roomAnnex(room);
   return a !== null && c * BUILD_CELL >= a.x && c * BUILD_CELL < a.x + a.w && r * BUILD_CELL >= a.y && r * BUILD_CELL < a.y + a.h;

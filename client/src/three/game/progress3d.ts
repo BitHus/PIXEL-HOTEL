@@ -13,7 +13,7 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
+  CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
@@ -38,7 +38,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -656,6 +656,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** TUTORIAL 10 DEC: the wall piece's id in the bag (its drawer cell glows in the decorate step) and a cooked dish in the bag (polled). */
   let v2WallId: string | null = null;
   let v2Dish = false;
+  let v2NeedsGarden = false;
   /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
   let v2Cooks: TavernView['cooks'] = [];
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
@@ -717,6 +718,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2WallId = decorPieceInBag(inv.furniture.map((f) => f.typeId), (id) => getFurnitureType(id));
     v2BagWall = v2WallId !== null;
     v2Dish = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id) && !isDrinkId(id));
+    v2NeedsGarden = cookNeedsGarden(inv.materials);
     if (v2HasSeed && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP)) v2Event('seed_gained');
     if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
     v2Last.gems = p.wallet.gems;
@@ -837,7 +839,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare: h.onSquare?.() ?? false, inRealm }, h.oneWorld ?? false);
     setGuidePin(there?.pin ?? null);
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
-    setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? step.id : null, v2HasSeed);
+    const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
+    const garden = cookPh === 'start' && v2NeedsGarden && h.runOn() === null ? cookGardenHint(cookPh, v2NeedsGarden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
+    setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? (garden ? 'plant_turnip' : step.id) : null, v2HasSeed);
     v2Card.setSquare(there?.line ?? null);
     // LS3 (live smoke 8 Dec): until the first guest orders, the pour step says to wait and pins nothing (the pinned tap stand opened the
     // Taps panel). The tavern view is read twice a second while the pour step shows in the tavern.
@@ -874,8 +878,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // T13C-2: away from the tavern a piece waiting in the bag says go inside (it only goes up there).
     const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow || decorateAway(decPh, inTavernNow)) ? decorateLine(decPh, inTavernNow || ghost !== null) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
-    const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
-    const cookNow = !v2ServeFirst && cookPh !== null && inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null;
+    const cookNow = !v2ServeFirst && cookPh !== null ? garden ?? (inTavernNow ? cookLine(cookPh, v2Cooks, Date.now()) : null) : null;
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     v2Card.setOverride(
@@ -883,7 +886,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
-    const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id, !inTavernNow) : null;
+    const inPanel = v2On() && step !== null && !v2ServeFirst && !garden ? findPanelMark(step.id, !inTavernNow) : null;
     if (inPanel !== panelDom) {
       panelDom?.classList.remove('g2-hl');
       inPanel?.classList.add('g2-hl');
@@ -905,7 +908,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     // In the realm the room behind it is not on screen: only a HUD button is marked here (the land's blocks: realm3d.ts through guideLand.ts).
     // Cold reader round 3: the wall step marks the Catalog (no wall piece yet) or the Bag, not the register (decorateTarget.ts).
-    const own = cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
+    const own = garden ? LAND_DOOR_TARGET : cookTarget(step?.id ?? null, step?.target ?? null, v2Dish);
     const inTavernDeco = inTavernNow || ghost !== null;
     const target = fgWait || v2ServeFirst || step?.id === GUIDE_TURN_STEP ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? waitStep?.target ?? null);
     const spot = target && (!inRealm || target.kind === 'hudButton') && h.runOn() === null && panels.open === null ? findTarget(target, {

@@ -66,7 +66,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     craved,
     skills: () => store.skills,
     splicesFound: () => store.player.splicesFound,
-    ingredientHint,
+    ingredientHint: (inputs) => ingredientHint(inputs, store.inv.materials),
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
@@ -85,7 +85,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   const cooking = createCookingPanel(ui, {
     craved,
-    ingredientHint,
+    ingredientHint: (inputs) => ingredientHint(inputs, store.player.materials),
     start: (stoveUid, food, qty) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
         toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.` : 'You need more crops.');

@@ -95,7 +95,7 @@ export interface KitchenShellParts {
   stat: THREE.Group;
   /** Lit glass (the windows' material): embers and the oven mouth share it (no new draw call). */
   glass: THREE.Material;
-  /** KITCHEN APART (SAVE 56): the kitchen is a walled room behind the low wall row (apartShell.ts): no open mouth (posts, kerb). */
+  /** KITCHEN APART (SAVE 56): apartShell.ts trims the open kitchen floor. */
   apart?: boolean;
 }
 
@@ -128,7 +128,7 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
     if (Math.max(sz.x, sz.y, sz.z) < 0.7) o.castShadow = false;
   });
   // The mouth: an oak post at each corner where the annex meets the tavern's back wall (no lintel: it would hide the staff, S4).
-  // KITCHEN APART step 2: an apart kitchen has no open mouth: its front is the low wall row with the gate and the pass (apartShell.ts).
+  // KITCHEN APART step 2: keep the full width clear in front of the kitchen and serving hatch.
   if (!p.apart) {
     slab(p.west, 0.26, 2.3, 0.26, 'walnut', a.x0, 0, a.z1);
     slab(p.east, 0.26, 2.3, 0.26, 'walnut', a.x1, 0, a.z1);

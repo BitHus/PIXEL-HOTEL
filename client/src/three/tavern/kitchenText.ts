@@ -1,4 +1,4 @@
-import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel } from '@pixel-hotel/shared';
+import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel, type Player } from '@pixel-hotel/shared';
 import type { RecipeInput } from '../../ui/cookingPanel.ts';
 
 // I2 FIRST 10 MINUTES: the stove's collect line. It names the piece the player can SEE and tap (the serving hatch; its panel is the
@@ -12,11 +12,13 @@ export function dishCollectedText(qty: number, name: string): string {
 }
 
 /** One short clue for the first red chip. Keep splice pairs and undiscovered destinations private. */
-export function ingredientHint(inputs: readonly RecipeInput[]): string | null {
+export function ingredientHint(inputs: readonly RecipeInput[], materials?: Player['materials']): string | null {
   const missing = inputs.find((i) => i.have < i.need);
   if (!missing) return null;
   const crop = CROP_TYPES.find((c) => c.id === missing.id);
   if (crop) {
+    const seeds = materials?.[crop.seed] ?? 0;
+    if (seeds > 0) return `${crop.seedName} in bag: ${seeds}. Plant on dirt or grass.`;
     if (crop.seedPrice !== null) {
       const stall = getStall('seed_barrow');
       if (stall) return `${crop.seedName} at ${stall.sign}.`;

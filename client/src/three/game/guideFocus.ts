@@ -5,7 +5,7 @@
 // - THE COOK STEP FOLLOWS THE DISH: the stove pin stayed after the dish was collected, though the next press is the serving hatch.
 // - PANEL MARKS: inside the panel a step opens (barrel, stove, food stash, bar menu, bag) the control to press glows, not the panel.
 // - CHEER: a finished step gets a short happy word on the guide pill before the next step slides in.
-import type { GuideV2Target } from '@pixel-hotel/shared';
+import { canCookWith, FOOD_TYPES, slotShadowed, type GuideV2Target, type MaterialId } from '@pixel-hotel/shared';
 
 export const SERVE_FIRST_LINE = 'Serve your waiting guests first';
 export const SERVE_FIRST_SHORT = 'Serve guests';
@@ -36,6 +36,18 @@ export function cookTarget(stepId: string | null, own: GuideV2Target | null, dis
  * stock = a cooked dish waits in the bag; ready = a batch is done on the stove; cooking = a batch is on the fire; start = nothing yet.
  */
 export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
+
+/** A brew can use up both starter turnips. Keep any other cookable recipe available. */
+export function cookNeedsGarden(bag: Partial<Record<MaterialId, number>>): boolean {
+  return (bag.turnip_seed ?? 0) > 0 && !FOOD_TYPES.some(f => !slotShadowed(f.id) && canCookWith(bag, f));
+}
+
+export function cookGardenHint(phase: CookPhase | null, needsGarden: boolean, atDoor: boolean, onLand: boolean) {
+  if (phase !== 'start' || !needsGarden) return null;
+  if (onLand) return { line: 'Plant turnip seeds on dirt or grass', short: 'Plant turnips' };
+  return atDoor ? { line: 'Use the garden door to grow turnips', short: 'Grow turnips' } : null;
+}
+
 export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: number, dishInBag: boolean): CookPhase {
   if (dishInBag) return 'stock';
   if (cooks.some((c) => c.readyAt <= now)) return 'ready';
