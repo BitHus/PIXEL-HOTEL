@@ -7,7 +7,8 @@
 // so the count of things on the tables cannot grow the draw calls again (before: 11 meshes x 2 passes per mug).
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
+import { KitchenDishes3d } from './kitchenDishes3d.ts';
+import { STASH_SLOTS, createNewPlayer, DRINK_TYPES, kitchenZone, tavernSeats, FOOD_TYPES, GUEST_MAX, TIER_DRINK_TYPES, type Guest, type MaterialId, type Mess } from '@pixel-hotel/shared';
 import { SHADOW_ONLY_LAYER } from '../room/mergeStatic.ts';
 import { frustumOf, windowCamera } from '../square/squareQuadrants.ts';
 import { RoomView3d } from '../room/roomView.ts';
@@ -124,6 +125,15 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;
     const scene = new THREE.Scene();
     const view = new RoomView3d(scene, room, state.items);
+    const stoveUid = view.items.find(i => i.typeId === 'stove')!.uid;
+    const pieceUid = view.items.find(i => i.typeId === 'serving_hatch')!.uid;
+    new KitchenDishes3d().sync(view, {
+      roomId: room.id,
+      cooks: [{ stoveUid, food: 'grilled_perch', qty: 1, readyAt: 1 }],
+      stash: Array.from({ length: STASH_SLOTS }, (_, slot) => ({
+        pieceUid, slot, dish: slot % 2 ? 'roasted_turnip' as const : 'grilled_perch' as const, plates: 1,
+      })),
+    }, 2);
     scene.updateMatrixWorld(true);
     // The room as the renderer draws it: the shadow pass sees every caster (the sun's 40-unit box holds the whole room), the main pass
     // only what the camera's frustum keeps. The WORST camera window: the avatar on any cell of the room, a turn of the free camera, the

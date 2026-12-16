@@ -14,6 +14,8 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { catchSupper } from '../game/catchSupper.ts';
+import { guideEvent } from '../game/guideEvents3d.ts';
+import { carryFill } from './hatchCarry.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -357,6 +359,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     visitors.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another
   };
+  let carryTrip = 0;
   const panels = createTavernPanels(h.ui, {
     api,
     store,
@@ -364,6 +367,40 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     items: () => room.items,
     toast,
     serveTap: (id) => void serveTap(id),
+    carryToHatch: async (dish, qty) => {
+      const trip = ++carryTrip;
+      const roomId = store.view.roomId;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      const serving = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
+      if (!here()) return;
+      if (serving()) return toast('Finish serving first. The food is in your bag.');
+      const target = carryFill(room.items, store.view, dish, qty, qty);
+      if (!target) return toast('No room in the hatch. The food is in your bag.');
+      const previous = me.c.route;
+      const path = await api.walk(target.at);
+      if (!here() || previous !== me.c.route || serving()) return;
+      if (!path?.length) return toast('There is no way to the hatch.');
+      // Another walk or stop replaces the arrival callback. Keep the same guard over the refresh.
+      me.follow(path, async () => {
+        const route = me.c.route;
+        if (!here()) return;
+        await store.refresh();
+        if (!here() || me.c.route !== route || me.c.walking || serving()) return;
+        const fill = carryFill(room.items, store.view, dish, qty, store.inv.materials[dish] ?? 0,
+          { uid: target.pieceUid, pos: me.pos });
+        if (!fill) return toast('Could not stock the food. Check the hatch again.');
+        const ok = await api.loadStash(fill.pieceUid, fill.slot, dish, fill.qty);
+        if (ok) {
+          catchSupper.stocked(dish);
+          guideEvent('dish_stocked');
+          h.bagChanged?.();
+        }
+        await store.refresh();
+        if (here()) toast(ok ? `${fill.qty} × ${getMaterialType(dish).name} in the serving hatch.` : 'Stock changed. Check the hatch again.',
+          { label: 'Hatch', run: () => { if (here()) panels.openStash(); } });
+      }, true, dish);
+    },
     panels: h.panels,
     decorateMenu,
     // CR5 (cold reader 8 Dec): holding the order card pours (the card says 'Hold anywhere to pour'); a quick tap pours nothing.
@@ -743,6 +780,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       void store.refresh();
     },
     leave(): void {
+      carryTrip++;
       h.ui.classList.add('away-from-tavern');
       pour.stop();
       guests.setVisible(false);

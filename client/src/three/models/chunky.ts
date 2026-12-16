@@ -302,7 +302,7 @@ function stove(g: THREE.Group, w: number): void {
   fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
-/** The serving hatch: a fat cupboard with two doors, a clay top with two plated loaves, stout posts and a striped awning. */
+/** The serving hatch. KitchenDishes3d adds the stocked dishes to the clay top. */
 function hatch(g: THREE.Group, w: number): void {
   rb(g, w * 0.95, 0.8, 0.8, 'oak', 0, 0, 0, 0.05);
   for (const x of [-w / 4, w / 4]) {
@@ -316,11 +316,6 @@ function hatch(g: THREE.Group, w: number): void {
   for (let i = 0; i < 4; i++) {
     const a = rb(g, w * 0.245, 0.09, 0.42, i % 2 ? 'cream' : 'crimson', -w * 0.3675 + i * w * 0.245, 1.44, -0.06, 0.04);
     a.rotation.x = 0.32;
-  }
-  for (const x of [-0.45, 0.35]) {
-    cy(g, 0.25, 0.2, 0.05, 'cream', x, 0.9, 0.08, 14);
-    const loaf = sph(g, 0.16, 'sand', x, 1.0, 0.08);
-    loaf.scale.set(1.15, 0.75, 0.9);
   }
 }
 

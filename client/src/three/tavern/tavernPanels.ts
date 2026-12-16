@@ -47,6 +47,7 @@ export interface TavernPanelHooks {
   toast: Toast;
   /** The same as tapping that guest (pour or carry). */
   serveTap(guestId: number): void;
+  carryToHatch(dish: FoodId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
   /** K1 slice 3: adds the bell row to the bar's Menu panel (night3d.ts). Optional. */
@@ -282,13 +283,18 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         toast(`${notice} ${drink ? 'Place a tap stand on the bar.' : 'Place a serving hatch in the kitchen.'}`);
         return;
       }
-      // The player still chooses the slot and quantity. Leave Again available until they switch panels.
+      // Only an explicit tap starts a trip. A second press cannot carry another batch.
+      let used = false;
       toast(notice, {
-        label: drink ? 'Taps' : 'Serving hatch',
+        label: drink ? 'Taps' : 'Carry to hatch',
         run: () => {
-          if (h.room().id !== roomId || !hasStation()) return;
+          if (used || h.room().id !== roomId || !hasStation()) return;
+          used = true;
           if (drink) tp.openTaps();
-          else tp.openStash();
+          else {
+            if (panels.open === 'cooking') panels.close();
+            h.carryToHatch(batch.food, qty);
+          }
         },
       });
     },

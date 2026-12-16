@@ -10,7 +10,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 [The keeper's island](PLAN-KEEPERS-ISLAND.md) connects the full roadmap. Earn at the tavern, build freely on Your land, fish in multiple places, mine for ore and fight in the crypt for loot. Show the results in your inn or hotel. The map and bag should make each trip useful on its own.
 
-**Current release.** Walk a furnished inn, cut a stream through an island bank, build a dam and return to the stove. New and returning players keep their own work. Plan a gable from a roof stack, fit a copper lantern, build over running water and cook for a regular. An unbaited island catch reached the guest and paid once. New routes bring a lit beacon and crypt trophies into the tavern. Next check a manual Town Park trip. Follow the acceptance table in the plan before adding exchange and hosting dependencies.
+**Current release.** Walk a furnished inn, cut a stream through an island bank, build a dam and return to the stove. New and returning players keep their own work. Plan a gable from a roof stack, fit a copper lantern, build over running water and cook for a regular. An unbaited island catch reached the guest and paid once. New routes bring a lit beacon and crypt trophies into the tavern. A seeded touch cast in Town Park moved a perch into the bag and advanced Catch supper. Still check a fully manual trip on a physical phone. Follow the acceptance table in the plan before adding exchange and hosting dependencies.
 
 ### One build order for the whole game
 
@@ -84,7 +84,7 @@ For the first media pass we inspected screenshots for all five games and sampled
 4. For every pass, check 360 and 412 px widths, desktop, and the relevant tests. Record what was actually seen. Keep a real phone check separate from browser emulation.
 
 ## Decisions from 14-15 Dec
-- [~] KITCHEN option 2. Separate kitchen, brewhouse and bar built (steps 1-2, SAVE 56). The marker now follows the earliest active batch. Staged first-ready pointers passed all four timer swaps on two stoves and two barrels at 1152 px. The stove garden walk and cellar return guide passed at 360 px. Still verify automatic guide progression, offscreen tracking and staged discovery. Then review notes 5, 6, 7 and 9 in docs/PLAN-KITCHEN-15DEC.md. FP2 expansion follows this layout. L. three+shared.
+- [~] KITCHEN option 2. Separate kitchen, brewhouse and bar built (steps 1-2, SAVE 56). A ready dish appears on the stove. Carry to hatch walks the batch to the counter. Check a cancelled delivery, a busy tray and a full hatch before extending this to brewing. The marker now follows the earliest active batch. Staged first-ready pointers passed all four timer swaps on two stoves and two barrels at 1152 px. The stove garden walk and cellar return guide passed at 360 px. Still verify automatic guide progression, offscreen tracking and staged discovery. Then review notes 5, 6, 7 and 9 in docs/PLAN-KITCHEN-15DEC.md. FP2 expansion follows this layout. L. three+shared.
 - [~] CS-1 (SQ7, LF17). Coast and mountains live since 14 Dec. Beach route open. Wall upgrade remains. Keep the water treatment. M. three.
 - FIRST HOUR uses the garden door and Your land pin. Return from anywhere with Tavern. Keep the mine and crypt on their own routes. Farm retirement and moving the shape question come next under FH-C and FH-S.
 - The manager tunes proposed fishing, mine, crypt and Big Catch numbers after play. Track D11, D12, D17 and D23 in that pass. Preserve economy gates.

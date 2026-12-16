@@ -9,6 +9,7 @@ import { itemColor } from '../core/itemColor.ts';
 import { PRESETS, type Particles3d, type Preset } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { KitchenDishes3d } from './kitchenDishes3d.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
@@ -18,6 +19,7 @@ const COIN_RISE_S = 0.8;
 const SPIT: Preset = { count: 2.2, life: [0.25, 0.45], speed: [0.1, 0.35], rise: [0.5, 0.9], gravity: 3.2, size: [0.035, 0.02], color: [1, 0.72, 0.3], spread: 0.12 };
 
 export class TavernFx3d {
+  private readonly dishes = new KitchenDishes3d();
   /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
   private readonly coins: { value: number; x: number; z: number; age: number; seed: number }[] = [];
   private coinLayer: GemLayer | null = null;
@@ -38,6 +40,7 @@ export class TavernFx3d {
 
   /** Drops every machine mark (the items moved, or the room changed); setMachines puts them back where the machines stand now. */
   clear(): void {
+    this.dishes.clear();
     this.steam.clear();
     this.pouring = null;
   }
@@ -55,6 +58,7 @@ export class TavernFx3d {
   setMachines(view: TavernView, now: number): void {
     if (!this.shown) return;
     const states = machineStates(view, now);
+    this.dishes.sync(this.room, view, now);
     audio3d.readyMachines(states, (uid) => this.room.items.find((i) => i.uid === uid)?.typeId); // D19 EON2: earcon per station
     this.findSteam(view, states);
   }

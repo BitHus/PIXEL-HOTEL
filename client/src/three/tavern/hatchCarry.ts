@@ -1,0 +1,19 @@
+import {
+  BUILD_CELL, getFurnitureType, hatchFill, standPointFor, stashCards, stashPieces,
+  type FoodId, type FurnitureItem, type Point, type TavernView,
+} from '@pixel-hotel/shared';
+
+/** Replan at the reached hatch only. Never spend the rest of the player's older stock. */
+export function carryFill(
+  items: readonly FurnitureItem[], view: Pick<TavernView, 'roomId' | 'stash'>,
+  dish: FoodId, collected: number, inBag: number, arrived?: { uid: number; pos: Point },
+) {
+  const pieces = stashPieces(items, view.roomId).filter(p => !arrived || p.uid === arrived.uid);
+  const fill = hatchFill(stashCards(pieces.map(p => p.uid), view.stash), dish, collected, inBag);
+  if (!fill) return null;
+  const piece = pieces.find(p => p.uid === fill.pieceUid)!;
+  const at = standPointFor(piece, getFurnitureType(piece.typeId));
+  // The hatch spans two cells. Either walkable cell touching its front is close enough.
+  if (arrived && Math.hypot(arrived.pos.x - at.x, arrived.pos.y - at.y) > BUILD_CELL) return null;
+  return { ...fill, at };
+}

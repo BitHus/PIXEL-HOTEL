@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-32",
+      "title": "From stove to hatch",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Look for a plate on the stove when your food is ready.",
+        "Collect the batch and choose Carry to hatch. Your keeper walks it to the counter.",
+        "Each stocked slot shows its own dish. Tap the hatch to set up your menu."
+      ],
+      "ps": "P.S. Change your mind on the way? Walk somewhere else and the food stays in your bag."
+    },
+    {
       "id": "2026-12-16-31",
       "title": "A light on South Beach",
       "seal": "ale",

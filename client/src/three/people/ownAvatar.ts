@@ -1,7 +1,7 @@
 // 3D: the player's own avatar. It walks the paths the GameAPI returns (walk, sit, the tavern errand 'walk' events) and holds
 // the waiter's tray (the mugs and dishes of TavernView.tray) with both arms forward. Nothing here decides where it may go.
 import * as THREE from 'three';
-import type { AvatarLook, MaterialId, Point } from '@pixel-hotel/shared';
+import type { AvatarLook, FoodId, MaterialId, Point } from '@pixel-hotel/shared';
 import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
@@ -17,6 +17,8 @@ export class OwnAvatar3d {
   private markTimer = 0;
   readonly c: Character;
   private readonly tray = new THREE.Group();
+  // A kitchen delivery stays in the bag until arrival. A guest order always owns the tray first.
+  private delivery: { food: FoodId; route: readonly Point[] } | null = null;
   private trayKey = '';
   private readonly ring: THREE.Mesh;
   private look: AvatarLook;
@@ -60,15 +62,21 @@ export class OwnAvatar3d {
   }
 
   /** Walks a path from the API (it starts at the avatar); `arrive` runs at the end. */
-  follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false): void {
+  follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false, food?: FoodId): void {
     if (path.length === 0) return;
+    this.endDelivery();
     const end = path[path.length - 1]!;
     this.ring.position.set(end.x / U, 0.03 + (this.stepY?.(end) ?? 0), end.y / U);
     this.ring.visible = ring && path.length > 1;
     this.c.walk([this.c.pos, ...path.slice(1)], () => {
       this.ring.visible = false;
+      this.endDelivery();
       arrive?.();
     });
+    if (food && this.c.walking) {
+      this.delivery = { food, route: this.c.route };
+      this.applyTray();
+    }
   }
 
   /** 3D STICK IN ROOMS: a tap on empty floor with 'Move with: Joystick' only flashes the ring there (no walk). */
@@ -95,12 +103,25 @@ export class OwnAvatar3d {
   /** The tray in the hands: up to TRAY_MAX mugs or dishes (empty = hands free). Hidden during a run (setRunMode). */
   setTray(items: readonly MaterialId[]): void {
     this.trayItems = [...items];
+    this.applyTray();
+  }
+
+  private endDelivery(): void {
+    if (!this.delivery) return;
+    this.delivery = null;
+    this.applyTray();
+  }
+
+  private applyTray(): void {
+    const items = this.trayItems.length || !this.delivery ? this.trayItems : [this.delivery.food];
     const key = items.join(',');
     if (key !== this.trayKey) {
       this.trayKey = key;
       fillTray(this.tray, items);
     }
-    this.applyTray();
+    const show = !this.runMode && items.length > 0;
+    this.tray.visible = show;
+    this.c.carry(show);
   }
 
   /** D22 hook: the tray group (tavern/pitcher3d.ts puts the pitcher jug on its tray model). */
@@ -111,14 +132,9 @@ export class OwnAvatar3d {
   /** A mine or crypt run: on hides the tray and frees the arms; off brings back the tavern's tray. */
   setRunMode(on: boolean): void {
     if (on === this.runMode) return;
+    if (on) this.delivery = null;
     this.runMode = on;
     this.applyTray();
-  }
-
-  private applyTray(): void {
-    const show = !this.runMode && this.trayItems.length > 0;
-    this.tray.visible = show;
-    this.c.carry(show);
   }
 
   /** ST3 / STYLE 7: the ground height (world units) under a room point in world px (blocks, stair ramps); null = flat floor. */
@@ -127,6 +143,8 @@ export class OwnAvatar3d {
   stepY: ((p: Point) => number) | null = null;
 
   update(dt: number, t: number): void {
+    // A replacement path or a stop cancels the arrival callback.
+    if (this.delivery && this.c.route !== this.delivery.route) this.endDelivery();
     // The figure rises onto block stacks and walks up stair ramps; a full-block step eases instead of jumping.
     const target = this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) || this.stepY?.(this.c.pos) || 0);
     const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);

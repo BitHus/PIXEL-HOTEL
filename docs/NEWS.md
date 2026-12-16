@@ -1,3 +1,4 @@
+2026-12-16 [Kitchen] Look for a plate on the stove when supper is ready. Collect it and choose Carry to hatch. Each stocked slot shows its own dish on the counter.
 2026-12-16 [South Beach] Read the storm bottle on the pier, light the tower and bring Nella a shell and driftwood. Take the little lighthouse back to the tavern and tap it to switch it on or off.
 2026-12-16 [Crypt] Check new wearables and Skull trophy ingredients at the exit. Tap a Skull trophy for Bone King wins or a Pick rack for mine visits and equipment rewards.
 2026-12-16 [Trips] Pick Catch supper under Bag, Bait, Goal to serve your catch. Check secured crypt loot, climb out of the mine and use View recipe by the copper bar to make a lantern.
