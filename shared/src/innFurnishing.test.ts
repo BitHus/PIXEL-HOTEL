@@ -4,7 +4,7 @@ import { BUILD_CELL, GUEST_SEAT_REACH_PX } from './config.ts';
 import { behindPoint, canPlace, doorPoint, getFurnitureType, moveItem, pickUpItem, poseAtCell, roomBlockers, standPointFor } from './furniture.ts';
 import { innDoorSpots } from './innDoors.ts';
 import { furnishInn } from './innFurnishing.ts';
-import { kitchenZone } from './kitchen.ts';
+import { kitchenZone, prepTablesFor } from './kitchen.ts';
 import { buildNavGrid, cellAt, reachableCells } from './nav.ts';
 import { arrangeState, createNewPlayer } from './newPlayer.ts';
 import { guestZones, npcGrid, npcPath } from './npcNav.ts';
@@ -40,6 +40,12 @@ describe('opening furniture in the starter inn', () => {
       const others = inn.items.filter(i => i !== piece);
       expect(canPlace(room, others, getFurnitureType(piece.typeId), piece.x, piece.y, piece.facing), piece.typeId).toBe(true);
     }
+  });
+
+  it('connects the opening table to the stove before the first order', () => {
+    const stove = inn.items.find(i => i.roomId === room.id && i.typeId === 'stove')!;
+    const prep = additions.find(i => i.typeId === 'prep_table')!;
+    expect(prepTablesFor(inn.items, room, stove.uid)).toEqual([prep]);
   });
 
   it('allows guests to approach all ten seats from the front door without walking through staff areas', () => {

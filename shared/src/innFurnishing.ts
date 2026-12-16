@@ -19,7 +19,7 @@ const plan: Piece[] = [
   ['plant', 17, 9], ['shelf', 16, 7],
   ['bench', 1, 14, 'up'], ['plant', 3, 14],
   ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
-  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 16, 3],
+  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 10, 0],
 ];
 
 /** Dress only an original, untouched starter room. All pieces are movable and granted once. */
