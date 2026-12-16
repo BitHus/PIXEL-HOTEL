@@ -12,6 +12,18 @@ export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
   return recipes;
 }
 
+/** Bag checklist for starting each selected mix once, from scratch. */
+export function mixChecklist(recipes: readonly SpliceRecipe[], bag: Partial<Record<SeedId, number>>) {
+  const counts = new Map<SeedId, number>();
+  for (const { a, b } of recipes) {
+    for (const seed of [a, b]) counts.set(seed, (counts.get(seed) ?? 0) + 1);
+  }
+  return Array.from(counts, ([seed, need]) => {
+    const have = bag[seed] ?? 0;
+    return { seed, have, need, missing: Math.max(0, need - have) };
+  });
+}
+
 export function relatedMixes(seed: SeedId, recipes: readonly SpliceRecipe[]) {
   const harvest = seedGrows(seed);
   return {

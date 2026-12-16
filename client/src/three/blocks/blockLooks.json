@@ -69,5 +69,8 @@
   "star_lantern": { "pattern": "starlight", "base": "navy", "detail": "butter", "top": "navy", "glow": 1.3, "glowOnly": ["butter", "white"], "light": true },
   "firefly_hedge": { "pattern": "hedge", "overlay": "fireflies", "base": "green", "detail": "pine", "top": "forest", "glow": 1.2, "glowOnly": ["butter", "white"] },
   "glowshroom": { "pattern": "glowshroom", "base": "dusk", "detail": "cyan", "top": "dusk", "glow": 1.3, "glowOnly": ["cyan", "white", "sky"], "light": true },
-  "aurora_glass": { "pattern": "aurora", "base": "pine", "detail": "lime", "top": "pine", "glow": 1.1, "glowOnly": ["lime", "cyan", "orchid", "white"], "shine": 0.8 }
+  "aurora_glass": { "pattern": "aurora", "base": "pine", "detail": "lime", "top": "pine", "glow": 1.1, "glowOnly": ["lime", "cyan", "orchid", "white"], "shine": 0.8 },
+  "dock_planks": { "pattern": "dock", "base": "walnut", "top": "oak", "detail": "cream" },
+  "pale_gravel": { "pattern": "gravel", "base": "tan", "top": "cream", "detail": "steel" },
+  "landing_stairs": { "pattern": "landing", "base": "navy", "top": "sky", "detail": "cream" }
 }

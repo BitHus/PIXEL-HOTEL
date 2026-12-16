@@ -11,6 +11,8 @@ import { applyChange } from './ledger.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { blockInCell, blockKey, blockList, cellOf, type Room } from './room.ts';
 import { buildNavGrid, findPath, lineOfSight } from './nav.ts';
+import { stallOfItem } from './square.ts';
+import { sourceOf } from './book.ts';
 import { seededRng } from './rng.ts';
 import { ledgerMaterials } from './testState.ts';
 import type { Rng } from './types.ts';
@@ -33,9 +35,9 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 64 blocks (10 starters + 12 splice-only, SG3a, + 2 stairs, STYLE 7, + 3 C3 toys + 8 SH4 stained glass + 5 LR1 road blocks + 24 MORE BLOCKS 10 DEC + 3 D7 toys + 3 D16 shapes), hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(70);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(70);
+  it('has 73 blocks including the waterside kit, hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(73);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(73);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);
@@ -43,6 +45,26 @@ describe('the block data', () => {
       expect(b.hardness).toBeGreaterThanOrEqual(1);
       expect(['common', 'rare', 'ultra_rare', 'legendary']).toContain(b.rank);
       expect(b.placeIn).not.toContain('lakeside');
+    }
+  });
+  it('the waterside kit goes from the mason to a room and back to the bag without seeds or rewards', () => {
+    for (const id of ['dock_planks', 'pale_gravel', 'landing_stairs'] as const) {
+      expect(getBlockType(id)).toMatchObject({ rank: 'common', seedId: null, inPack: false, drops: [] });
+      expect(stallOfItem('blocks', id)).toBe('chip_chisel');
+      expect(sourceOf(id)).toContain('Catalog');
+      const start = createNewPlayer(undefined, 0);
+      const bought = buyBlocks(start, id, 1, 1)!;
+      expect(bought.player.wallet.gems).toBe(start.player.wallet.gems - blockPrice(id));
+      const room = bought.player.hotelRoomId;
+      const placed = placeBlock(bought, room, 4, 4, id, 2, free, undefined, undefined, 3);
+      if (!placed.ok) throw new Error(placed.problem);
+      const cell = blockInCell(hotel(placed.state), 4, 4)!;
+      expect(cell.id).toBe(id);
+      expect(cell.facing).toBe(id === 'landing_stairs' ? 3 : undefined);
+      const picked = pickUpBlock(placed.state, room, 4, 4, 3, null);
+      if (!picked.ok) throw new Error(picked.problem);
+      expect(picked.state.player.materials).toEqual(bought.player.materials);
+      expect(picked.state.player.wallet).toEqual(bought.player.wallet);
     }
   });
   it('the catalog sells a few of them for baseValue * 3', () => {

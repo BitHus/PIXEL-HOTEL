@@ -1,6 +1,6 @@
 // Types and one helper shared by LocalGameAPI and its helper modules (R1 split).
 
-import type { Avatar, Facing, Point, SeatSpot } from '@pixel-hotel/shared';
+import type { Avatar, Facing, MaterialId, Point, SeatSpot } from '@pixel-hotel/shared';
 
 export type SaveResult = { ok: true } | { ok: false; message: string };
 
@@ -21,12 +21,15 @@ export interface WalkState {
   task?: TavernTask | undefined;
 }
 
+/** A hand-picked delivery lives only as long as this walk. */
+export type TableStop = { guestId: number; item: MaterialId; tableUid: number };
+
 /** The player's tavern errand: to the bar for an order, to the guest's table with it, or to a table spot to tidy it. */
 export type TavernTask =
   | { stage: 'bar' }
   /** G2: the avatar stands at the taps and waits for pourHeld (the player holds the pour). */
   | { stage: 'pourwait'; guestId: number; item: string }
-  | { stage: 'table'; guestId: number }
+  | { stage: 'table'; guestId: number; manual?: TableStop; next?: TableStop | null }
   /** TF: the avatar stands on the staff side of the bar and hands ONE mug to a bar guest. */
   | { stage: 'handover'; guestId: number }
   | { stage: 'mess'; messId: number; what: 'coins' | 'dish' };

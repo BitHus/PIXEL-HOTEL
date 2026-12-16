@@ -130,6 +130,51 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(25, 18, 1, 1);
       break;
     }
+    case 'dock':
+    case 'landing': {
+      // Long boards with paired iron nail heads. Rope on the pier, painted tread edges on the steps.
+      for (let y = 0; y < S; y += 8) {
+        g.fillStyle = dark;
+        g.fillRect(0, y, S, 1);
+        g.fillStyle = shade(base, 0.18);
+        g.fillRect(0, y + 1, S, 1);
+        g.fillStyle = dark;
+        for (const x of [3, 27]) g.fillRect(x, y + 4, 2, 2);
+      }
+      if (look.pattern === 'dock') {
+        for (const x of [7, 21]) {
+          g.fillStyle = dark;
+          g.fillRect(x - 1, 0, 6, S);
+          g.fillStyle = hex('sand');
+          g.fillRect(x, 0, 4, S);
+          g.fillStyle = detail;
+          for (let y = -1; y < S; y += 4) {
+            g.fillRect(x, y + 1, 2, 2);
+            g.fillRect(x + 2, y, 2, 2);
+          }
+        }
+      } else {
+        g.fillStyle = detail;
+        for (const y of [2, 28]) g.fillRect(0, y, S, 2);
+      }
+      break;
+    }
+    case 'gravel': {
+      // Rounded river chips bedded in sand, with scattered cool stones.
+      for (let row = 0; row < 6; row++) {
+        for (let col = 0; col < 5; col++) {
+          const x = col * 6 + (row % 2 ? 3 : 1);
+          const y = row * 5 + 1;
+          const w = rnd() < 0.5 ? 4 : 5;
+          g.fillStyle = (row + 2 * col) % 5 === 0 ? detail : shade(base, -0.22);
+          g.fillRect(x + 1, y + 1, w - 2, 3);
+          g.fillRect(x, y + 1, w, 2);
+          g.fillStyle = shade(base, 0.2);
+          g.fillRect(x + 1, y, w - 2, 1);
+        }
+      }
+      break;
+    }
     case 'planks':
       for (let row = 0; row < 4; row++) {
         g.fillStyle = shade(base, (rnd() - 0.5) * 0.22);

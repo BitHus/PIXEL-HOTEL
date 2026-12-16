@@ -1,10 +1,13 @@
-import { getBlockType, kindOf, type Face, type RealmGrid } from '@pixel-hotel/shared';
+import { getBlockType, isBlockId, isStairsId, kindOf, type BlockId, type Face, type RealmGrid } from '@pixel-hotel/shared';
 
-export type Stair = 'plank_stairs' | 'oak_stairs';
+/** Use the shared shape so newly added stair materials work without another input list. */
+export function stairTool(tool: string | null): tool is BlockId {
+  return !!tool && isBlockId(tool) && isStairsId(tool);
+}
 
 /** Only the top, where normal stacking is forbidden. Side faces still place a neighbour. */
-export function stairSample(g: RealmGrid, hit: Face, tool: string | null): { tool: Stair; facing: number } | null {
-  if (hit.n[1] !== 1 || (tool !== 'plank_stairs' && tool !== 'oak_stairs')) return null;
+export function stairSample(g: RealmGrid, hit: Face, tool: string | null): { tool: BlockId; facing: number } | null {
+  if (hit.n[1] !== 1 || !stairTool(tool)) return null;
   const kind = kindOf(g, hit.x, hit.y, hit.z);
   if (!kind.startsWith(tool + '@') || !/^[0-3]$/.test(kind.slice(tool.length + 1))) return null;
   return { tool, facing: Number(kind.slice(-1)) };
@@ -20,7 +23,7 @@ export class StairMatch {
     this.facing = undefined;
   }
 
-  async take(sample: { tool: Stair; facing: number }, stocked: (id: Stair) => Promise<boolean>, current: () => boolean, toast: (s: string) => void): Promise<void> {
+  async take(sample: { tool: BlockId; facing: number }, stocked: (id: BlockId) => Promise<boolean>, current: () => boolean, toast: (s: string) => void): Promise<void> {
     const cancel = this.facing === sample.facing;
     this.clear();
     if (cancel) {

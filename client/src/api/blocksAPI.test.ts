@@ -31,6 +31,26 @@ describe('blocks through the GameAPI', () => {
     expect(await api.buyBlocks('stone', 99)).toBeNull(); // not enough gold
   });
 
+  it.each(['dock_planks', 'pale_gravel', 'landing_stairs'] as const)('buys, places and breaks %s on a returning save', async id => {
+    t = 1000;
+    const s = fresh();
+    const { api } = open(s);
+    await api.enterRoom(s.player.hotelRoomId);
+    expect(await api.buyBlocks(id, 1)).toMatchObject([{ itemId: id, count: 1 }]);
+    const gift = { kind: 'material', id } as const;
+    expect(await api.giftable()).not.toContainEqual(gift);
+    expect(await api.giftTake(gift, 'Mabel', 'mabel123')).toBe(false);
+    expect((await api.getInventory()).materials[id]).toBe(1);
+    expect(await api.placeBlock(9, 9, id)).toMatchObject({ kind: 'placed' });
+    expect((await api.getInventory()).materials[id] ?? 0).toBe(0);
+    for (let i = 0; i < 4; i++) {
+      t += BLOCK_HIT_COOLDOWN_MS;
+      if ((await api.hitBlock(9, 9)).kind === 'broken') break;
+    }
+    t += BLOCK_HIT_COOLDOWN_MS;
+    expect(await api.hitBlock(9, 9)).toEqual({ kind: 'refused', problem: 'no_block' });
+  });
+
   it('places a block in reach, and a far one walks closer first', async () => {
     t = 1000;
     const s = fresh();

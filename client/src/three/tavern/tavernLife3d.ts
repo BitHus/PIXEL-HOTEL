@@ -2,6 +2,7 @@
 // (LocalGameAPI.startClock), every action is an API call (serveGuest, pourHeld, carryHeld, startBrew/collectBrew, startCook/collectCook,
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
+import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
@@ -230,6 +231,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     garland.sync();
   };
 
+  // A second chosen stop joins the current walk. Only the first tap starts a new path.
+  let servingWalk = 0;
+  let showedSecondStop = false;
   async function serveTap(guestId: number): Promise<void> {
     // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
     if (riddle.isRiddle(guestId)) {
@@ -238,8 +242,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     }
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
     if (guestsTrayCanServe(store.view).includes(guestId)) {
-      if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
-      else arcTo(guestId);
+      const walk = servingWalk;
+      const guest = store.view.guests.find(g => g.id === guestId);
+      if (!(await api.serveGuest(guestId))) {
+        toast(me.c.walking ? 'Finish this delivery first.' : 'There is no way to that table.');
+      } else {
+        arcTo(guestId);
+        if (servingWalk === walk && guest?.order) {
+          toast(`Next table: ${getMaterialType(guest.order.item).name}.`);
+        } else if (!showedSecondStop && store.view.tray.length > 1) {
+          const first = tableStops(store.view, room.items, room.room).find(s => s.guestId === guestId);
+          if (first && tableStops(store.view, room.items, room.room, first).length) {
+            showedSecondStop = true;
+            toast('Tap another table\'s order to deliver it next.');
+          }
+        }
+      }
     } else if (store.view.serveQueue.length >= queueMaxOf(store.view, SERVE_QUEUE_MAX)) toast(`${queueMaxOf(store.view, SERVE_QUEUE_MAX)} orders are waiting to be carried already.`); // D22: the queue follows the big tray
     else {
       // R3-6: an empty tap / stash already said so by its own event toast (tap_empty / stash_empty): no second, wrong toast.
@@ -494,6 +512,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh();
         break;
       case 'walk':
+        servingWalk++;
         me.follow(e.path);
         void store.refresh(); // CR5: the view knows when the avatar walks to the taps (toTap)
         break;

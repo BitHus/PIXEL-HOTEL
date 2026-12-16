@@ -44,6 +44,7 @@ import {
   stairFacingFrom,
   stillValid,
   BUILD_CELL,
+  type BlockId,
   type Face,
   type RealmBody,
   type RealmCell,
@@ -67,7 +68,7 @@ import type { RealmFx } from './realmFx.ts';
 import { rayBlock } from './realmMesher.ts';
 import type { RealmWalker } from './realmWalker.ts';
 import { BUCKET_TOOL } from './realmWater3d.ts';
-import { StairMatch, stairSample, type Stair } from './stairMatch.ts';
+import { StairMatch, stairSample, stairTool } from './stairMatch.ts';
 import { CAN_TOOL } from './realmWatering3d.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
@@ -85,7 +86,7 @@ export const toolKind = (tool: string | null): RealmToolKind => (tool === null ?
 export const handTool = (kind: RealmToolKind): boolean => kind === 'bucket' || kind === 'can';
 
 export interface RealmInputHooks {
-  stairStock(id: Stair): Promise<boolean>;
+  stairStock(id: BlockId): Promise<boolean>;
   canvas: HTMLCanvasElement;
   toast: Toast;
   grid(): RealmGrid | null;
@@ -225,7 +226,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   /** A stairs block rises away from the avatar (shared stairFacingFrom on the avatar's point). */
   function facingFor(cell: RealmCell): number | undefined {
     const b = body();
-    if (toolKind(tool) !== 'block' || getBlockType(tool as string).shape !== 'stairs' || !b) return undefined;
+    if (!stairTool(tool) || !b) return undefined;
     return match.facing ?? stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
   }
 
@@ -511,7 +512,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     pick,
     select(id: string | null): void {
       if (tool !== id) match.clear();
-      if (on && !hinted && (id === 'plank_stairs' || id === 'oak_stairs')) {
+      if (on && !hinted && stairTool(id)) {
         hinted = true;
         h.toast('Tap the top of a matching stair to copy its direction.');
       }

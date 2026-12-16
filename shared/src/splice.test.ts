@@ -36,7 +36,7 @@ const farmRoom = (s: GameState): Room => s.rooms.find((r) => r.id === s.player.f
 /** The seeds a new player can get from the start: the crop seeds sold in the catalog and the seeds of catalog blocks. */
 const STARTERS: SeedId[] = [
   ...CROP_TYPES.filter((c) => c.seedPrice !== null).map((c) => c.seed),
-  ...BLOCK_TYPES.filter((b) => b.inCatalog).map((b) => b.seedId as SeedId),
+  ...BLOCK_TYPES.flatMap(b => b.inCatalog && b.seedId ? [b.seedId as SeedId] : []),
 ];
 
 function withSeeds(seeds: Partial<Record<SeedId, number>>): GameState {
@@ -396,8 +396,9 @@ describe('migration 17 -> 18', () => {
   });
 
   it('no block is missing its seed in a recipe', () => {
-    // SH4: crafted stained glass has no seed; D16: nor have the made shapes (fence, slab, window pane: bought or rolled, never grown)
-    const unseeded = (b: (typeof BLOCK_TYPES)[number]): boolean => b.crafted === true || b.shape === 'fence' || b.shape === 'slab' || b.shape === 'pane';
+    // Crafted glass, D16 shapes and the waterside kit have no seed. The two original stair types still grow.
+    const made = new Set(['plank_fence', 'stone_slab', 'window_pane', 'dock_planks', 'pale_gravel', 'landing_stairs']);
+    const unseeded = (b: (typeof BLOCK_TYPES)[number]): boolean => b.crafted === true || made.has(b.id);
     for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(unseeded(b) ? null : `${b.id}_seed`);
   });
 });

@@ -8,7 +8,7 @@ import lookData from './blockLooks.json';
 
 export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
   // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
-  'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',
+  'dock', 'landing', 'gravel', 'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',
   'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies'] as const;

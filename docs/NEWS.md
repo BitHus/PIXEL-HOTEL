@@ -1,3 +1,5 @@
+2026-12-16 [Tavern] Load two orders, tap the first guest and tap another table's order while walking to deliver both.
+2026-12-16 [Build / Book] Build a pier with Dock planks, Pale gravel and Landing stairs. Plan two discovered mixes together in the Splice tab and check missing seeds.
 2026-12-16 [Crypt / mine / lake] Chase three blue wisps in 25 seconds, collect a pair of different ores or set a fishing goal at the hook.
 2026-12-16 [Tavern] Look for the woven runner and brass mug crest. Check the value per dish at the stove. Better ingredients raise the value of the same flexible recipe.
 2026-12-16 [Land / guide] Tap the top of a matching stair to copy its direction for one placement. Try next skips hidden farms.

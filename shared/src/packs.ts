@@ -56,12 +56,12 @@ export interface PackItem {
 }
 
 /**
- * Everything a pool holds: all blocks; the BLOCK seeds that are not splice-only (owner 9 Dec: the seeds pack holds block seeds
+ * Everything a pool holds: eligible blocks; the BLOCK seeds that are not splice-only (owner 9 Dec: the seeds pack holds block seeds
  * only, food seeds come from the seed stall, drops and splicing); the clothing that is not free and not `pack: false` (EI-R1: no hair, no tunic).
  */
 export function packPool(pool: PackPool): PackItem[] {
   // LR1: the two legendary blocks are spliceOnly but inPack (the pack's legendary weight).
-  if (pool === 'blocks') return BLOCK_TYPES.filter((b) => (!b.spliceOnly || b.inPack === true) && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
+  if (pool === 'blocks') return BLOCK_TYPES.filter((b) => (b.inPack ?? !b.spliceOnly) && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
   if (pool === 'seeds') {
     const seeds: MaterialId[] = BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly ? [b.seedId] : []));
     return seeds.map((id) => {

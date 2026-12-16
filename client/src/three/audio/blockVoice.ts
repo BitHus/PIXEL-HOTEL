@@ -10,6 +10,7 @@ const MATERIAL: Record<string, BlockMaterial> = {
   clay: 'sand', sandstone: 'sand',
   thatch: 'leaf', hay_bale: 'leaf', wicker: 'leaf',
   glass: 'glass', quartz: 'glass', lava_glass: 'glass', amber_block: 'glass', frost_brick: 'glass',
+  dock_planks: 'wood', landing_stairs: 'wood', pale_gravel: 'stone',
   planks: 'wood', plank_stairs: 'wood', oak_stairs: 'wood', lantern_block: 'wood',
   copper_plate: 'metal', cinder_block: 'metal', rune_stone: 'metal',
   // MINE CAVES (slice 2): the mine's node kinds (stone, dirt and clay are above / below).

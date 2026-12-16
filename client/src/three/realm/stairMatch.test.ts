@@ -8,13 +8,13 @@ const north = { tool: 'plank_stairs', facing: 0 } as const;
 describe('matching stair directions', () => {
   it('only reads the selected material from the top, preserving all four directions and the source', () => {
     const grid = newGrid(1, 1, REALM_MAX);
-    for (const id of ['plank_stairs', 'oak_stairs']) {
+    for (const id of ['plank_stairs', 'oak_stairs', 'landing_stairs']) {
       for (const facing of [0, 1, 2, 3]) {
         const kind = id + '@' + facing;
         setCell(grid, 4, 1, 4, kindIndex(grid, kind));
         expect(stairSample(grid, top, id)).toEqual({ tool: id, facing });
         expect(stairSample(grid, { ...top, n: [1, 0, 0] }, id)).toBeNull();
-        for (const tool of [null, 'stone', id === 'plank_stairs' ? 'oak_stairs' : 'plank_stairs']) {
+        for (const tool of [null, 'stone', 'dock_planks', 'pale_gravel', id === 'plank_stairs' ? 'oak_stairs' : 'plank_stairs']) {
           expect(stairSample(grid, top, tool)).toBeNull();
         }
         expect(kindOf(grid, 4, 1, 4)).toBe(kind);

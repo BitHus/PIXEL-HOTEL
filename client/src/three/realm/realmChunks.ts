@@ -8,6 +8,8 @@
 // worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
 import * as THREE from 'three';
 import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
+import { blockLook } from '../blocks/blockLooks.ts';
+import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
 import { buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
@@ -20,13 +22,21 @@ export const CUT_START = 0.6;
 /** Only what is higher than this above the feet is cut (a low wall in front stays: it hides only the legs). */
 export const CUT_ABOVE = 1;
 
-/** The block atlas (128 x 64). Left tile: a soft grey bevel (darker rim, faint light inner edge) tinted by the vertex colours, so each
- * block reads as a rounded candy cube. Right tile: the painted grass side (a wavy green fringe over earth, same bevel). */
+const PAINTED = ['dock_planks', 'pale_gravel', 'landing_stairs'];
+
+/** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
+export function atlasTable(realm: Realm, look: MeshLook): LookTable {
+  const table = lookTable(realm, look);
+  table.atlasRow = Uint8Array.from(realm.palette, (kind) => PAINTED.indexOf(kind.split('@')[0]!) + 1);
+  return table;
+}
+
+/** Bottom row = bevel and grass side. Each painted row reuses both room faces, without extra materials. */
 function atlasTexture(): THREE.CanvasTexture {
   const s = 64;
   const c = document.createElement('canvas');
   c.width = s * 2;
-  c.height = s;
+  c.height = s * 4;
   const g = c.getContext('2d')!;
   const img = g.createImageData(s * 2, s);
   const srgb = (v: Rgb): number[] => {
@@ -50,7 +60,14 @@ function atlasTexture(): THREE.CanvasTexture {
       for (let ch = 0; ch < 3; ch++) img.data[i + ch] = Math.round(Math.min(255, col[ch]! * rim));
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, 0);
+  g.putImageData(img, 0, s * 3);
+  g.imageSmoothingEnabled = false;
+  PAINTED.forEach((id, i) => {
+    const faces = lookFaces(blockLook(id));
+    const y = s * (2 - i);
+    g.drawImage(faces.top.image, 0, y, s, s);
+    g.drawImage(faces.side.image, s, y, s, s);
+  });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
@@ -260,7 +277,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   let tableSent = -1;
   const lookNow = (): LookTable => {
     if (!table || tableLen !== realm.palette.length) {
-      table = lookTable(realm, look);
+      table = atlasTable(realm, look);
       tableLen = realm.palette.length;
     }
     return table;

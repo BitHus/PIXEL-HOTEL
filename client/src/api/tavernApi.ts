@@ -135,9 +135,20 @@ import {
   type LayoutChoice,
   type Room,
 } from '@pixel-hotel/shared';
-import type { TavernTask } from './apiShared.ts';
+import { tableStops } from './tableStops.ts';
+import type { TableStop, TavernTask } from './apiShared.ts';
 import { eventsApi } from './eventsApi.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
+
+function tableStop(h: LocalGameAPI, guestId: number, after?: TableStop): TableStop | undefined {
+  if (!h.inTavern()) return;
+  return tableStops(h.state.tavern, h.state.items, h.room(), after).find(s => s.guestId === guestId);
+}
+
+function stillWaiting(h: LocalGameAPI, stop: TableStop): boolean {
+  const current = tableStop(h, stop.guestId);
+  return current?.item === stop.item && current.tableUid === stop.tableUid;
+}
 
 /** CEL-2: the ids of the attached kitchen and cellar rooms. */
 const attachedRooms = (s: GameState): number[] => tavernWorkRoomIds(s).filter((id) => id !== s.tavern.roomId);
@@ -203,7 +214,16 @@ export const tavernApi = {
   async serveGuest(h: LocalGameAPI, guestId: number): Promise<boolean> {
     if (!h.inTavern()) return false;
     // COD-1: a mug for this guest is already on the tray: carry exactly that one over.
-    if (guestsTrayCanServe(h.state.tavern).includes(guestId)) return tavernApi.carryHeld(h, guestId);
+    if (guestsTrayCanServe(h.state.tavern).includes(guestId)) {
+      const first = h.walkState.task;
+      if (h.errand && first?.stage === 'table' && first.manual && first.next === undefined) {
+        const second = tableStop(h, guestId, first.manual);
+        if (!second || !stillWaiting(h, first.manual)) return false;
+        first.next = second;
+        return true;
+      }
+      return tavernApi.carryHeld(h, guestId, true);
+    }
     // A drink needs a mug on a tap (step T1): with the taps empty the order stays open and nothing is queued.
     const order = openOrders(h.state.tavern).find((g) => g.id === guestId)?.order;
     if (order && isDrinkId(order.item) && !tapFor(h.state.tavern.taps, order.item)) {
@@ -602,7 +622,7 @@ export const tavernApi = {
   },
 
   /** COD-1: the player taps a guest who waits for something on the tray: the avatar carries ONE matching mug to their table. */
-  async carryHeld(h: LocalGameAPI, guestId: number): Promise<boolean> {
+  async carryHeld(h: LocalGameAPI, guestId: number, manual = false): Promise<boolean> {
     if (!h.inTavern() || !guestsTrayCanServe(h.state.tavern).includes(guestId)) return false;
     // Waiting at the taps for a pour: the player chose to serve now, the pour wait is dropped (the queue stays).
     if (h.errand && h.walkState.task?.stage === 'pourwait') {
@@ -618,7 +638,7 @@ export const tavernApi = {
       return bar !== undefined && h.startErrand(barServePoint({ x: guest.x, y: guest.y, facing: guest.facing }, bar), { stage: 'handover', guestId });
     }
     const stops = serveStops(h.state, guestId);
-    return stops !== null && tavernApi.tableErrand(h, guestId, stops.table);
+    return stops !== null && tavernApi.tableErrand(h, guestId, stops.table, manual ? tableStop(h, guestId) : undefined);
   },
 
   /** TF-5 GRAB ALL: queues the pours (see shared grabAll) and starts the first. */
@@ -636,7 +656,7 @@ export const tavernApi = {
 
   /** TF-5 SERVE ALL: the tray's tour (bar guests first, then tables by distance), one delivery after the other. */
   async serveAll(h: LocalGameAPI): Promise<boolean> {
-    if (!h.inTavern() || h.state.tavern.tray.length === 0) return false;
+    if (!h.inTavern() || h.state.tavern.tray.length === 0 || (h.errand && h.walkState.task?.stage !== 'pourwait')) return false;
     const me = h.avatarNow();
     const route = serveRoute(h.state.tavern.tray, h.state.tavern.guests, { x: me.x, y: me.y });
     if (route.length === 0) return false;
@@ -668,9 +688,10 @@ export const tavernApi = {
   },
 
   /** CR3: the walk to a table guest ends on the most open free cell beside the seat (never wedged between chairs); else the seat as before. */
-  tableErrand(h: LocalGameAPI, guestId: number, table: Point): boolean {
+  tableErrand(h: LocalGameAPI, guestId: number, table: Point, manual?: TableStop, last = false): boolean {
+    const task: TavernTask = { stage: 'table', guestId, ...(manual && { manual }), ...(last && { next: null }) };
     const stand = serveStandPoint(h.grid, table, h.standingAvatar(table));
-    return (stand !== null && h.startErrand(stand, { stage: 'table', guestId })) || h.startErrand(table, { stage: 'table', guestId });
+    return (stand !== null && h.startErrand(stand, task)) || h.startErrand(table, task);
   },
 
   /** Starts the next queued order: to the bar. False when nobody waits any more or there is no way. */
@@ -700,6 +721,7 @@ export const tavernApi = {
 
   /** Forgets the queue and the order in the hands (the orders stay open). */
   dropServe(h: LocalGameAPI): void {
+    h.serveTour = [];
     const was = h.errand;
     h.errand = false;
     if (was) h.emitTavern({ t: 'pour_cancel' }); // the client drops a wait at the taps (it ignores the event otherwise)
@@ -754,6 +776,7 @@ export const tavernApi = {
       const stops = serveStops(h.state, r.guestId);
       if (!stops || !tavernApi.tableErrand(h, r.guestId, stops.table)) h.dropServe();
     } else if (task.stage === 'table') {
+      if (task.manual && !stillWaiting(h, task.manual)) return tavernApi.nextAfterDelivery(h);
       const spot = serveStops(h.state, task.guestId)?.table;
       // D22 THE PITCHER: one carry serves the whole table (each guest its own served event, the whole round toast as usual).
       if (spot && tavernApi.deliverJug(h, task.guestId)) {
@@ -770,6 +793,11 @@ export const tavernApi = {
         tavernApi.deliverySays(h, d);
       }
       h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });
+      // After a successful first stop, re-check the guest and the actual remaining tray.
+      if (d && spot && task.next && stillWaiting(h, task.next)) {
+        const next = serveStops(h.state, task.next.guestId);
+        if (next && tavernApi.tableErrand(h, task.next.guestId, next.table, task.next, true)) return;
+      }
       tavernApi.nextAfterDelivery(h);
     } else if (task.stage === 'handover') {
       // TF: the mug slides across the bar into the guest's hands.

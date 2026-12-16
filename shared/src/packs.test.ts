@@ -60,7 +60,12 @@ describe('the pack data', () => {
 
   it('the pools have something for every rank the packs can roll (nothing falls through by accident)', () => {
     for (const rank of RANKS) expect(packPool('clothing').some((i) => i.rank === rank)).toBe(true);
-    expect(packPool('blocks').length).toBe(BLOCK_TYPES.filter((b) => (!b.spliceOnly || b.inPack) && !b.crafted).length); // SG3a: splice-only blocks never come from a pack (LR1: except inPack); SH4: nor crafted stained glass
+    // Waterside is sold directly. Existing per-item chances and the seeded order stay the same.
+    expect(packPool('blocks').map(i => i.id)).toEqual([
+      'dirt', 'clay', 'thatch', 'glass', 'planks', 'lantern_block', 'stone', 'brick', 'mossy_stone', 'cinder_block',
+      'hearthstar', 'moonwell', 'plank_stairs', 'oak_stairs', 'plank_fence', 'stone_slab', 'window_pane',
+      'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
+    ]);
   });
   it('LR1: the Random Blocks Pack rolls a legendary block 0.2% a roll (Hearthstar or Moonwell, half each), about 1 pack in 100; the cores never', () => {
     const p = PACK_TYPES.find((x) => x.id === 'random_blocks')!;

@@ -84,6 +84,7 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'toy_door', 'kick_ball', 'campfire_block', 'toy_door_seed', 'kick_ball_seed', 'campfire_block_seed',
   // D16 block shapes (e2e/tools/block-icon-bake.mjs --ids=..., blockIconBake.ts bakes the shape mesh, 15 Dec; were code placeholders)
   'plank_fence', 'stone_slab', 'window_pane',
+  'dock_planks', 'pale_gravel', 'landing_stairs',
   // MI-10 four outfits (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes --ids=..., 15 Dec)
   'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute', 'peddler_hat', 'patch_coat', 'coin_purse',
   'peddler_pack', 'leaf_jerkin', 'vine_wrap',

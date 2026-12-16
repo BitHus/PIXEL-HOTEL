@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { pairKey } from '@pixel-hotel/shared';
-import { knownMixes, relatedMixes } from './bookMixes.ts';
+import { knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
 
 it('follows a known starter pair into a second block without revealing other recipes', () => {
   const clay = pairKey('turnip_seed', 'dirt_seed');
@@ -10,6 +10,18 @@ it('follows a known starter pair into a second block without revealing other rec
   expect(path.parents.map(p => p.result)).toEqual(['clay_seed']);
   expect(path.next.map(p => p.result)).toEqual(['brick_seed']);
   expect(path.drinks).toEqual([]);
+});
+
+it('counts both uses of a shared seed and refreshes the shortage from bag stock', () => {
+  const keys = [pairKey('dirt_seed', 'turnip_seed'), pairKey('dirt_seed', 'planks_seed')];
+  const plan = knownMixes([...keys, keys[0]!]);
+  expect(mixChecklist(plan, { dirt_seed: 1, planks_seed: 8 })).toEqual([
+    { seed: 'dirt_seed', have: 1, need: 2, missing: 1 },
+    { seed: 'turnip_seed', have: 0, need: 1, missing: 1 },
+    { seed: 'planks_seed', have: 8, need: 1, missing: 0 },
+  ]);
+  expect(mixChecklist(plan, { dirt_seed: 2 })[0]?.missing).toBe(0);
+  expect(mixChecklist([], {})).toEqual([]);
 });
 
 it('links a harvest to tavern drinks without assuming any parent was discovered', () => {

@@ -44,7 +44,7 @@ export interface BlockType {
    * out (spliceRule.ts poolOf), so no hashed pair moves and no other pair makes a core or a legendary.
    */
   specialOnly?: boolean;
-  /** LR1: true = the Random Blocks Pack may roll this block although it is spliceOnly (the two legendary blocks, at the pack's legendary weight). */
+  /** Random Blocks Pack override. True includes the two splice-only legendaries. False excludes catalog-only building kits. */
   inPack?: boolean;
   /** K2 (owner 30 Nov): BASIC TERRAIN. Its seed multiplies (a harvest returns BASIC_SEED_GUARANTEED seed + BASIC_SEED_EXTRA_CHANCE extra). */
   basic?: boolean;

@@ -40,6 +40,8 @@ export interface LookTable {
   stair: Int8Array;
   col: Float64Array;
   sideTile: Uint8Array;
+  /** Optional four-row atlas. Row zero keeps the plain bevel and grass, rows 1..3 hold painted tops and sides. */
+  atlasRow?: Uint8Array;
   /** SH4: 1 = a see-through glass kind (clear and stained glass): meshed into its own list, never hides or shades what is behind it.
    *  Optional so an older table (golden tests) still meshes as before. */
   glass?: Uint8Array;
@@ -88,8 +90,14 @@ function empty(): MeshArrays {
   return { pos: [], nrm: [], col: [], uv: [], idx: [] };
 }
 
+/** Inset each tile by one texel to keep neighbouring patterns out of the rim. CanvasTexture flips Y. */
+function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
+  m.uv.push((side ? 0.51 : 0.01) + u * 0.48, (row + 0.02 + v * 0.96) / 4);
+}
+
 /** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */
 function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: number, t: LookTable, ci: number, tone: number): void {
+  const row = t.atlasRow?.[ci / 6] ?? 0;
   // three.js rotation.y by stairYaw(facing) = -facing * 90 degrees about the cell's middle.
   const a = -facing * (Math.PI / 2);
   const ca = Math.round(Math.cos(a));
@@ -117,10 +125,12 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
         const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
         const t1 = ax === 0 ? 2 : 0;
         const t2 = ax === 1 ? 2 : 1;
-        m.uv.push(0.01 + c[t1]! * 0.48, c[t2]!);
+        if (t.atlasRow) atlasUv(m, row, row !== 0 && f.n[1] !== 1, c[t1]!, c[t2]!);
+        else m.uv.push(0.01 + c[t1]! * 0.48, c[t2]!);
         const o = f.n[1] === 1 ? ci : ci + 3;
         const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
-        m.col.push(t.col[o]! * shade, t.col[o + 1]! * shade, t.col[o + 2]! * shade);
+        if (row) m.col.push(shade, shade, shade);
+        else m.col.push(t.col[o]! * shade, t.col[o + 1]! * shade, t.col[o + 2]! * shade);
       }
       m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
     }
@@ -158,6 +168,7 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           stairQuads(m, x, y, z, facing, t, ci, j);
           continue;
         }
+        const row = t.atlasRow?.[id] ?? 0;
         const capped = opaque(get(x, y + 1, z));
         const lavaTop = isLava && get(x, y + 1, z) !== LAVA ? LAVA_TOP : 1;
         for (const f of FACES) {
@@ -171,9 +182,10 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
           for (const c of f.c) {
             m.pos.push(x + c[0], y + (c[1] === 1 ? lavaTop : 0), z + c[2]);
             m.nrm.push(f.n[0], f.n[1], f.n[2]);
-            const tile = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
-            // The atlas (realmChunks.ts): left half = the grey bevel tinted by the vertex colour, right half = the painted grass side.
-            m.uv.push((tile ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
+            const grassSide = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
+            const tile = grassSide || row !== 0;
+            if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
+            else m.uv.push((grassSide ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
             // Occlusion from the three blocks around this corner in the layer the face looks into.
             const o = [x + f.n[0], y + f.n[1], z + f.n[2]];
             const s1 = [...o];

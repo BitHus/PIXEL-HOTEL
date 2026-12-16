@@ -36,8 +36,7 @@ describe('stairs data', () => {
       expect(blockPrice(id)).toBe(t.baseValue * 3);
     }
     expect(buyBlocks(createNewPlayer(undefined, 0), 'oak_stairs', 2, 1)!.player.materials.oak_stairs).toBe(2);
-    // every other block is a full cube
-    expect(BLOCK_TYPES.filter((b) => b.shape === 'stairs').map((b) => b.id).sort()).toEqual(['oak_stairs', 'plank_stairs']);
+    expect(BLOCK_TYPES.filter((b) => b.shape === 'stairs').map((b) => b.id).sort()).toEqual(['landing_stairs', 'oak_stairs', 'plank_stairs']);
     expect(isStairsId('dirt')).toBe(false);
   });
 });

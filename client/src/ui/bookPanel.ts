@@ -74,7 +74,7 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
-import { knownMixes, relatedMixes } from './bookMixes.ts';
+import { knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
 import './bookMixes.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
@@ -351,6 +351,38 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return c;
   };
 
+  // Keep the checklist in this Book only. A refresh may change stock or replace the player.
+  let planned: string[] = [];
+  const mixPlan = (key: string, p: Player): HTMLElement => {
+    const panel = el('div', 'mix-path');
+    const chosen = planned.includes(key);
+    const toggle = el('button', 'btn mix-step', chosen ? 'Remove this mix' : 'Plan this mix (' + planned.length + '/2)');
+    toggle.type = 'button';
+    toggle.disabled = !chosen && planned.length >= 2;
+    toggle.onclick = () => {
+      planned = chosen ? planned.filter(k => k !== key) : [...planned, key];
+      showSheet(key);
+      sheet.querySelector<HTMLButtonElement>('.mix-step')?.focus({ preventScroll: true });
+    };
+    panel.append(toggle);
+    if (!planned.length) return panel;
+    const recipes = knownMixes(planned);
+    const counts = mixChecklist(recipes, p.materials);
+    const list = el('div', 'mix-list');
+    list.setAttribute('aria-live', 'polite');
+    list.append(el('div', 'mix-harvest', 'Plan: ' + recipes.map(r => nameOfItem(r.result)).join(' + ')));
+    for (const { seed, have, need, missing } of counts) {
+      list.append(el('div', '', nameOfItem(seed) + ' ' + have + '/' + need + (missing ? ' (need ' + missing + ' more)' : '')));
+    }
+    if (counts.every(c => !c.missing)) list.append(el('div', 'mix-harvest', 'All seeds in your bag'));
+    panel.append(list);
+    const clear = el('button', 'btn mix-step', 'Clear plan');
+    clear.type = 'button';
+    clear.onclick = () => { planned = []; showSheet(key); };
+    panel.append(clear);
+    return panel;
+  };
+
   /** A splice recipe card (step BG7): "[a] + [b] = [result]" once found; else "???" with one ingredient shown as a hint. */
   const recipeCard = (e: BookEntry, p: Player): HTMLElement => {
     const found = p.splicesFound.includes(e.key);
@@ -384,7 +416,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
     c.append(name, el('div', 'book-count book-status', 'Found'));
-    tappable(c, e.key, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.rank), factList([{ label: 'Rank', value: RANK_NAMES[e.rank] }, { label: 'Mix', value: `${nameOfItem(e.recipe!.a)} + ${nameOfItem(e.recipe!.b)}` }]), ...mixPath(e, p)]);
+    tappable(c, e.key, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.rank), factList([{ label: 'Rank', value: RANK_NAMES[e.rank] }, { label: 'Mix', value: `${nameOfItem(e.recipe!.a)} + ${nameOfItem(e.recipe!.b)}` }]), mixPlan(e.key, p), ...mixPath(e, p)]);
     return c;
   };
 
@@ -649,6 +681,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     el: shell.el,
     refresh(p, justOpened = false) {
       if (justOpened) fresh = new Set(newEntries(p.seen, p.bookOpenedAt));
+      planned = player && player.id === p.id ? planned.filter(k => p.splicesFound.includes(k)) : [];
       player = p;
       draw();
     },
