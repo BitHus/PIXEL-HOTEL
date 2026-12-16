@@ -10,16 +10,16 @@ import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
 
-const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'pack', 'tailor'];
+const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'tavern', 'pack', 'tailor'];
 /** EI-R2: the pointed hat is a pack prize (the Rare Clothes pack; plan 5.7); MI-10 adds the woodsman's cap and the plumed beret
  *  (the rare row of both clothes packs). */
 const PACK_HATS = ['pointed_hat', 'woodsman_cap', 'plumed_beret'];
 
 describe('hat data', () => {
   // MI-10: 14 -> 17 (woodsman's cap, plumed beret, peddler's hat at the tailor).
-  it('has 17 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
-    expect(HATS.length).toBe(17);
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(17);
+  it('has 18 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
+    expect(HATS.length).toBe(18);
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(18);
     for (const h of HATS) {
       expect(h.free).toBe(false);
       expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));
@@ -41,6 +41,20 @@ describe('hat data', () => {
       for (const row of packOdds(p)) for (const it of row.items) expect(HATS.some((h) => h.id === it.id && !PACK_HATS.includes(h.id))).toBe(false);
     }
   });
+  it('the Last Table cap is a wearable tavern deed outside the shop and packs', () => {
+    const id = 'last_table_cap';
+    const cap = HATS.find((h) => h.id === id);
+    expect(cap).toMatchObject({ source: 'tavern', hides: 'front', rank: 'rare', free: false, pack: false });
+    expect(cap?.unlock).toContain('freshly wiped seat');
+    expect(cap?.tailor).not.toBe(true);
+    expect(hatCatalogPrice(id)).toBeNull();
+    const s = createNewPlayer(undefined, 0);
+    const look = { ...s.look, hat: id };
+    const owned = ownedClothing(s.player);
+    expect(lookAllowed(look, owned)).toBe(false);
+    expect(lookAllowed(look, [...owned, id])).toBe(true);
+  });
+
   it('catalog hats cost baseValue * 3, others are not sold', () => {
     expect(hatCatalogPrice('straw_hat')).toBe(60);
     expect(hatCatalogPrice('feather_cap')).toBe(180);

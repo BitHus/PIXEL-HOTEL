@@ -1,3 +1,5 @@
+2026-12-16 [Wardrobe] Earn the Last Table cap by serving a dish and a drink at tables and finishing at a freshly wiped seat. Previous orders count.
+2026-12-16 [Online] Keep your outfit locally while older online spaces show simpler clothing for pieces they do not know.
 2026-12-16 [Tavern] Load two orders, tap the first guest and tap another table's order while walking to deliver both.
 2026-12-16 [Build / Book] Build a pier with Dock planks, Pale gravel and Landing stairs. Plan two discovered mixes together in the Splice tab and check missing seeds.
 2026-12-16 [Crypt / mine / lake] Chase three blue wisps in 25 seconds, collect a pair of different ores or set a fishing goal at the hook.

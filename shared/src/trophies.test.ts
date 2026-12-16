@@ -6,7 +6,7 @@ import { carnivalPool } from './carnivalPrizes.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { CLOTHING } from './clothing.ts';
 import { commissionPool } from './commissions.ts';
-import { CLAW_ENABLED, DUNGEON_ROUND, REALM_GEN, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
+import { CLAW_ENABLED, DUNGEON_ROUND, REALM_GEN, TIDY_ENABLED, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
 import { FISH_TYPES } from './fish.ts';
@@ -92,7 +92,7 @@ describe('TP1 trophies: data', () => {
       claw: 16,
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 17, // EI-R2: + the pointed hat; MI-10: + woodsman's cap, plumed beret, peddler's hat
+      hats: 18, // D24 adds the Last Table cap
       wardrobe: 37, // EI-R2: + poncho, bell skirt, long scarf, ruff; MI-10: + check overshirt, motley doublet, patch coat, leaf jerkin, vine wrap, rope sash, coin purse
       landmarks: 7,
       lanterns: 5,
@@ -207,6 +207,16 @@ describe('TP1 trophies: state and claim', () => {
     expect(trophyProgress(fresh(), set('hats')).found).toBe(0);
   });
 
+  it('includes the Last Table cap for new collectors and preserves a claimed hats trophy', () => {
+    const hats = set('hats');
+    const complete = fill(fresh(), hats);
+    expect(trophyState(complete, hats)).toBe('ready');
+    const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_cap: 0 } } };
+    expect(trophyProgress(old, hats)).toEqual({ found: 17, total: 18 });
+    expect(trophyState(old, hats)).toBe('locked');
+    expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
+  });
+
   it('9. barrels: 4 = locked, 5 = bronze, 10 = silver, all OPEN sets = golden; closed sets never block it; barrels never count themselves', () => {
     const [bronze, silver, gold] = TROPHY_BARRELS as [typeof TROPHY_BARRELS[0], typeof TROPHY_BARRELS[0], typeof TROPHY_BARRELS[0]];
     expect(barrelState(takeN(fresh(), 4), bronze)).toBe('locked');
@@ -277,6 +287,7 @@ function clothingObtainable(id: string): boolean {
   const c = CLOTHING.find((x) => x.id === id)!;
   // EI-R2: every non-free piece without `pack: false` is a pack prize (the pointed hat too); tailor pieces are sold on the square.
   if (c.free || c.starter || c.pack !== false || c.source === 'tailor') return true;
+  if (c.source === 'tavern') return id === 'last_table_cap' && TIDY_ENABLED;
   if (sourceOf(id).includes('Splicing')) return true;
   const round2 = DUNGEON_ROUND === 2;
   return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || ((c.source === 'loot' || c.source === 'boss') && round2);

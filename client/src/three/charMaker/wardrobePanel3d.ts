@@ -4,7 +4,7 @@
 // piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
 import './wardrobe3d.css';
-import { CLOTHING_SETS, getClothing, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
+import { CLOTHING_SETS, TIDY_ENABLED, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -19,7 +19,7 @@ const SAVE_CONFIRM_MS = 3000;
 export interface WardrobePanel3d {
   readonly el: HTMLElement;
   /** Panel opened: draw with this wardrobe and look. */
-  opened(wardrobe: Readonly<Record<string, number>>, look: AvatarLook): void;
+  opened(wardrobe: Readonly<Record<string, number>>, look: AvatarLook, seen: SeenMap): void;
 }
 
 export interface WardrobeDeps {
@@ -38,7 +38,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   info.setAttribute('aria-live', 'polite');
   const pieces = el('div', 'wd3d-pieces');
   const sets = el('div', 'wd3d-sets');
-  shell.body.append(outfitsRow, info, pieces, sets);
+  const deed = el('div', 'wd3d-info');
+  shell.body.append(outfitsRow, info, deed, pieces, sets);
 
   let wardrobe: Readonly<Record<string, number>> = {};
   let look: AvatarLook | null = null;
@@ -164,7 +165,15 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
 
   return {
     el: shell.el,
-    opened(w, l) {
+    opened(w, l, seen) {
+      const cap = getClothing('last_table_cap');
+      deed.hidden = !TIDY_ENABLED || !cap || !!w.last_table_cap || !!seen.last_table_cap;
+      if (cap && !deed.hidden) {
+        const { dish, drink } = lastTableProgress({ seen });
+        const next = dish && drink ? 'Serve the next guest at a freshly wiped seat.'
+          : `Serve ${dish ? 'a drink' : drink ? 'a dish' : 'a dish and a drink'} at tables. Finish at a freshly wiped seat.`;
+        deed.replaceChildren(rarityNameEl(cap.name, cap.rank), document.createTextNode(` · ${next}`));
+      }
       wardrobe = w;
       look = { ...l };
       armed = -1;

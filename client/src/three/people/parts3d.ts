@@ -495,6 +495,17 @@ export const HATS: Record<string, HatDef> = {
     f.box('head', 0.08, 0.04, 0.34, 'outline', 0, 0.62, 0, 0.015);
     f.cyl('head', 0.275, 0.275, 0.05, b, 0, 0.45, 0, 14, { kind: 'metal', sz: OVAL });
   } },
+  last_table_cap: { hides: 'front', fallback: ['navy', 'cream'], build: (f, a, b) => {
+    f.cyl('head', 0.304, 0.312, 0.102, 'dusk', 0, 0.38, 0, 16, { sz: OVAL });
+    f.cyl('head', 0.314, 0.316, 0.023, b, 0, 0.43, 0, 16, { sz: OVAL });
+    f.cyl('head', 0.26, 0.332, 0.125, a, 0, 0.472, 0, 16, { sz: OVAL, rz: -0.045 });
+    f.box('head', 0.4, 0.03, 0.15, a, 0, 0.375, 0.27, 0, { rx: -0.08 });
+    // Folded linen and the pin on the right.
+    f.cone('head', 0.044, 0.17, b, 0.302, 0.428, 0.055, 4, { rx: -0.28, rz: -0.26 });
+    f.cone('head', 0.032, 0.127, 'sand', 0.308, 0.428, 0.075, 4, { rx: 0.25, rz: -0.32 });
+    f.ball('head', 0.035, 'gold', 0.324, 0.429, 0.07, 0.62, 1, 1, { detail: 0, kind: 'metal' });
+    for (const x of [-0.105, 0.105]) f.ball('head', 0.016, 'gold', x, 0.417, 0.264, 1, 1, 0.6, { detail: 0, kind: 'metal' });
+  } },
   fisher_hat: { hides: 'front', fallback: ['navy', 'sky'], build: (f, a, b) => {
     f.cyl('head', 0.3, 0.44, 0.07, a, 0, 0.37, 0, 16, { sz: OVAL });
     f.cyl('head', 0.24, 0.3, 0.2, a, 0, 0.43, 0, 14, { sz: OVAL });

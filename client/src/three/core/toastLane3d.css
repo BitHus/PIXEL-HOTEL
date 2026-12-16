@@ -7,6 +7,12 @@
   #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) {
     --toast-lane: var(--toast-lane-h, 0px);
   }
+  /* Long rewards with an action need the whole line for text. Keep the compact chip beside open panels. */
+  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto 1fr;
+  }
+  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip .toast-action { grid-column: 2; }
   /* The bag is a bottom sheet: it lifts by the lane instead of growing under the toast. */
   #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) .panel.bag {
     bottom: calc(var(--bottom-clear) + var(--toast-lane));

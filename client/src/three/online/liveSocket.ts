@@ -37,6 +37,19 @@ export const FINAL_ERRORS: readonly LiveErrorCode[] = ['unauthorized', 'guest_no
 
 const OPEN = 1;
 
+/** Server 41dd9640 and older profile readers reject a whole look for one unknown item.
+ * Only adapt the join message until both know the MI-10 and Last Table pieces. */
+function joinLook(look: AvatarLook): AvatarLook {
+  const out = { ...look };
+  if (!out.top || ['check_overshirt', 'motley_doublet', 'patch_coat', 'leaf_jerkin'].includes(out.top)) out.top = 't_shirt';
+  if (!out.bottoms || out.bottoms === 'vine_wrap') out.bottoms = 'trousers';
+  if (out.hat && ['last_table_cap', 'woodsman_cap', 'plumed_beret', 'peddler_hat'].includes(out.hat)) delete out.hat;
+  if (out.outer === 'rope_sash' || out.outer === 'coin_purse') delete out.outer;
+  if (out.hand === 'lute') delete out.hand;
+  if (out.back === 'peddler_pack') delete out.back;
+  return out;
+}
+
 export class LiveSocket {
   status: LiveStatus = 'off';
   /** The last refusal (for the tile: 'Not in the test', 'Claim a public name first', ...). */
@@ -92,8 +105,8 @@ export class LiveSocket {
   /** Joins a space now (after hello) and again after every reconnect. */
   join(space: LiveSpaceId, look: AvatarLook): void {
     if (this.watching) this.stop(); // a watch socket never becomes a member: a fresh socket with auth
-    this.wanted = { space, look };
-    if (this.hello) this.raw({ t: 'join', space, look });
+    this.wanted = { space, look: joinLook(look) };
+    if (this.hello) this.raw({ t: 'join', ...this.wanted });
     else this.start();
   }
 
@@ -192,7 +205,7 @@ export class LiveSocket {
       this.tries = 0;
       this.lastError = null;
       this.schedulePing();
-      if (this.wanted) this.raw({ t: 'join', space: this.wanted.space, look: this.wanted.look });
+      if (this.wanted) this.raw({ t: 'join', ...this.wanted });
     } else if (m.t === 'error') {
       this.lastError = m.code;
       if (FINAL_ERRORS.includes(m.code) || this.watching) this.status = 'stopped';

@@ -287,3 +287,22 @@ HATS.peddler_hat = { hides: 'front', fallback: ['oak', 'sand'], build: (f, a, b)
   f.box('head', 0.07, 0.09, 0.012, 'red', hw * 0.55, y + 0.1, hd - 0.02, { s: 0, rz: -0.25 });
   feather(f, 'green', 'forest', -hw * 0.7, y + 0.16, -0.02, 0.45);
 } };
+
+// D24 Last Table cap.
+HATS.last_table_cap = { hides: 'front', fallback: ['navy', 'cream'], build: (f, a, b) => {
+  const { w, d, hw, hd, r } = dims(f);
+  const y = seat(f) + 0.02;
+  // Fitted band, shallow bill and a tilted folded crown.
+  slab(f, 'dusk', 0.012, y, y + 0.116, { s: 1 });
+  f.box('head', w * 0.79, 0.032, 0.15, a, 0, y - 0.002, hd + 0.055, { r: 0.066, s: 2, rx: -0.07, flat: true });
+  slab(f, b, 0.02, y + 0.05, y + 0.074, { s: 1 });
+  f.box('head', w + 0.075, 0.15, d + 0.054, a, -0.013, y + 0.167, -0.001,
+    { r: r + 0.026, top: 0.071, bot: 0.02, s: 2, rz: -0.055, rx: -0.023, taperTop: 0.84 });
+  // Two folds of a linen napkin, tucked into the band beside a brass pin.
+  f.box('head', 0.054, 0.177, 0.087, b, hw + 0.026, y + 0.148, 0.041,
+    { rx: -0.41, rz: -0.23, s: 0, taperTop: 0.2 });
+  f.box('head', 0.048, 0.132, 0.072, 'sand', hw + 0.042, y + 0.124, 0.092,
+    { rx: 0.24, rz: -0.35, s: 0, taperTop: 0.35 });
+  f.ball('head', 0.042, 'gold', hw + 0.051, y + 0.067, 0.077, 0.68, 1, 1, 1, { kind: 'metal' });
+  for (const sign of [-1, 1]) f.add('head', oval(0.033, 0.033, 6), 'gold', sign * w * 0.185, y + 0.033, hd + 0.017, { kind: 'metal' });
+} };

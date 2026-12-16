@@ -4,8 +4,8 @@ import { HAT_IDS, hatBoxes, hatPart } from './hatParts.ts';
 import { EMOTE_KINDS, emotePose } from './emoteAnim.ts';
 
 describe('hats (B2)', () => {
-  it('has 17 unique hats (EI-R2: + the pointed hat; MI-10: + woodsman cap, plumed beret, peddler hat), palette colours, all facings, inside a sane box above the shoulders', () => {
-    expect(new Set(HAT_IDS).size).toBe(17);
+  it('has 18 unique hats, palette colours, all facings, inside a sane box above the shoulders', () => {
+    expect(new Set(HAT_IDS).size).toBe(18);
     for (const id of HAT_IDS) {
       for (const f of ['down', 'up', 'right'] as const) {
         const ps = hatBoxes(id, f)!;
@@ -20,6 +20,13 @@ describe('hats (B2)', () => {
       }
     }
   });
+  it('keeps the Last Table peak in front and the locked silhouette plain', () => {
+    const id = 'last_table_cap';
+    const rightEdge = (f: 'right' | 'up') => Math.max(...hatBoxes(id, f)!.map(([x, , w]) => x + w));
+    expect(rightEdge('right')).toBeGreaterThan(rightEdge('up'));
+    expect(new Set(hatBoxes(id, 'down', true)!.map((p) => p[4])).size).toBe(1);
+  });
+
   it('locked is one grey, an unknown id is null', () => {
     expect(new Set(hatBoxes('gold_crown', 'down', true)!.map((p) => p[4])).size).toBe(1);
     expect(hatBoxes('nope', 'down')).toBeNull();

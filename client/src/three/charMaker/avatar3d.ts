@@ -81,7 +81,7 @@ export function setupAvatar3d(d: Avatar3dDeps): void {
     d.panels.add(
       'wardrobe',
       wardrobe.el,
-      () => void d.api.getPlayer().then((p) => wardrobe.opened(p.wardrobe, look)),
+      () => void d.api.getPlayer().then((p) => wardrobe.opened(p.wardrobe, look, p.seen)),
       () => portrait(),
     );
     d.addWardrobeEntry(() => d.panels.toggle('wardrobe'));

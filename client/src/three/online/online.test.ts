@@ -1,4 +1,4 @@
-import { START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
+import { parseClientMessage, START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { LiveSocket, type SocketLike } from './liveSocket.ts';
 import { onlineConfig } from './onlineConfig.ts';
@@ -98,6 +98,48 @@ describe('LiveSocket', () => {
     r.fire(25_000);
     expect(s.sent[3]).toEqual({ t: 'ping' });
   });
+  it('queues a compatible outfit and reconnects with it without changing the local outfit', () => {
+    const r = rig();
+    const local = Object.freeze({ ...look, hat: 'last_table_cap', outer: 'cloak', top: 'patch_coat', bottoms: 'vine_wrap', hand: 'lute', back: 'peddler_pack' });
+    const joined = { t: 'join', space: 'square', look: { ...look, top: 't_shirt', bottoms: 'trousers', outer: 'cloak' } };
+    r.live.join('square', local);
+    for (const i of [0, 1]) {
+      const sock = r.sockets[i]!;
+      sock.open();
+      expect(sock.sent).toHaveLength(1);
+      sock.server({ t: 'hello', you: i + 1, v: 1 });
+      expect(sock.sent[1]).toEqual(joined);
+      expect(parseClientMessage(JSON.stringify(sock.sent[1]))).toEqual(joined);
+      if (i === 0) {
+        sock.drop();
+        r.fire(1_000);
+      }
+    }
+    expect(local.hat).toBe('last_table_cap');
+  });
+
+  it('keeps supported pieces on immediate joins and covers the previous clothing release and linen', () => {
+    const r = rig();
+    r.live.start();
+    const sock = r.sockets[0]!;
+    sock.open();
+    sock.server({ t: 'hello', you: 1, v: 1 });
+    const supported = { ...look, hat: 'wool_cap', outer: 'belt', hand: 'landing_net', back: 'fish_basket' };
+    r.live.join('hotel', supported);
+    expect(sock.sent.at(-1)).toEqual({ t: 'join', space: 'hotel', look: supported });
+    for (const [hat, top, outer] of [
+      ['woodsman_cap', 'check_overshirt', 'rope_sash'],
+      ['plumed_beret', 'motley_doublet', 'coin_purse'],
+      ['peddler_hat', 'leaf_jerkin', 'rope_sash'],
+      ['last_table_cap', '', 'coin_purse'],
+    ] as const) {
+      r.live.join('hotel', { ...look, hat, top, outer, bottoms: '' });
+      const joined = { t: 'join', space: 'hotel', look: { ...look, top: 't_shirt', bottoms: 'trousers' } };
+      expect(sock.sent.at(-1)).toEqual(joined);
+      expect(parseClientMessage(JSON.stringify(sock.sent.at(-1)))).toEqual(joined);
+    }
+  });
+
   it('a drop reconnects after 1, 2, 5 s and joins the same space again', () => {
     const r = rig();
     r.live.join('square', look);

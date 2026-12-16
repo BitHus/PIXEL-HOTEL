@@ -18,6 +18,8 @@
   padding: 2px 4px;
   font-family: var(--font), sans-serif;
 }
+/* Already 44px tall. The small-button hit area would overlap its neighbours and widen the grid. */
+#ui .wd3d-outfit .btn.small::after { content: none; }
 #ui .wd3d-wear {
   display: flex;
   flex-direction: column;

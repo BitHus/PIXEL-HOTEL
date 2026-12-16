@@ -496,6 +496,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
+  // Only a deed adds the cap to seen. Receiving a copy in a trade is not an unlock.
+  let capKnown = !!store.player.seen.last_table_cap;
+  let serveSequence = 0;
+  let serveLine = '';
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
@@ -555,9 +559,20 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
           const say = [learn, mw].filter((s) => s !== '').join(' ');
-          if (say !== '') toast(say);
+          // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
+          if (say) serveLine = say;
+          const sequence = ++serveSequence;
+          void store.refresh().then(() => {
+            if (sequence !== serveSequence) return;
+            const line = serveLine;
+            serveLine = '';
+            if (!capKnown && store.player.seen.last_table_cap && store.player.wardrobe.last_table_cap) {
+              capKnown = true;
+              toast(['Last Table cap unlocked!', line].filter(Boolean).join(' '), { label: 'Wardrobe', run: () => h.panels.show('wardrobe') });
+              if (line) h.ui.querySelector('.toast')?.classList.add('toast-long');
+            } else if (line) toast(line);
+          });
         }
-        void store.refresh();
         break;
       case 'unhappy':
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).

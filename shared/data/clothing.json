@@ -105,5 +105,6 @@
   { "id": "coin_purse", "slot": "outer", "name": "Coin purse", "free": false, "rank": "common", "baseValue": 20, "pack": false, "tailor": true, "source": "tailor", "unlock": "Sold by Sela at The Loose Thread (castle square).", "icon": {"shape": "coin", "colors": ["tan","gold"]}},
   { "id": "peddler_pack", "slot": "back", "name": "Peddler's pack", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the clothes packs.", "icon": {"shape": "box", "colors": ["walnut","gold"]}},
   { "id": "leaf_jerkin", "slot": "top", "name": "Leaf jerkin", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the clothes packs.", "icon": {"shape": "shirt", "colors": ["green","forest"]}},
-  { "id": "vine_wrap", "slot": "bottoms", "name": "Vine wrap", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the clothes packs.", "icon": {"shape": "trousers", "colors": ["forest","lime"]}}
+  { "id": "vine_wrap", "slot": "bottoms", "name": "Vine wrap", "free": false, "rank": "rare", "baseValue": 60, "source": "pack", "unlock": "Found in the clothes packs.", "icon": {"shape": "trousers", "colors": ["forest","lime"]}},
+  { "id": "last_table_cap", "slot": "hat", "hides": "front", "name": "Last Table cap", "free": false, "rank": "rare", "baseValue": 60, "pack": false, "source": "tavern", "unlock": "Serve a dish and a drink at tables. Finish at a freshly wiped seat.", "icon": {"shape": "hat", "colors": ["navy","cream"]}}
 ]

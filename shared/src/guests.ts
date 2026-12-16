@@ -18,11 +18,12 @@
 import { walkAvatar, type Avatar } from './avatar.ts';
 import { grantXp } from './xp.ts';
 import { noteCheer, paidMark, pushCheer } from './houseCheer.ts';
-import { leaveCrumbs, takeFresh } from './tableTidy.ts';
+import { isFresh, leaveCrumbs, takeFresh } from './tableTidy.ts';
 import { signatureRenown } from './signature.ts';
 import { stepPacked, type PackedEvent } from './packedHouse.ts';
 import { PACKED_HOUSE_ENABLED } from './config/houseCheer.ts';
 import {
+  TIDY_ENABLED,
   BAR_GUESTS_ENABLED,
   BAR_PATIENCE_MS,
   BAR_PATIENCE_WARN_MS,
@@ -79,7 +80,7 @@ import { enterSpot, exitOutside, isOutside, leaveSpot, pathPasses, routeAround, 
 import { doorPoint } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { tavernGemDrop } from './gems.ts';
-import { getMaterialType, isDrinkId } from './materials.ts';
+import { getMaterialType, isDrinkId, isFoodId } from './materials.ts';
 import type { NavGrid } from './nav.ts';
 import { GAG_MOMENTS, maybeSay, reactionMoment, talkChance, type NpcMoment, type TalkMoment } from './npcTalk.ts';
 import type { Room } from './room.ts';
@@ -115,11 +116,13 @@ import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
 import { friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
-import type { FurnitureItem, MaterialId, Point, Reaction, Rng, SeenMap } from './types.ts';
+import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
 import { PAIRING_RENOWN, pairingAtTable, recordPairing } from './pairings.ts';
-import { recordServed } from './seen.ts';
+import { isSeen, recordServed } from './seen.ts';
+import { applyChange } from './ledger.ts';
+import { clothingCount } from './wardrobe.ts';
 import { noteServed, visitorLeaves, visitorOffers, visitorOrdersAgain, visitorWishLine, visitorInfo } from './visitors.ts';
 import { arriveSpecials, oddLeaveLine, specialArriveLine, type VisitorEvent } from './visitorsLive.ts';
 
@@ -287,6 +290,28 @@ function noteRequest(guest: Guest, seen: SeenMap, at: number): SeenMap {
   return guest.regular && guest.order?.request ? noteRequestServed(seen, guest.regular, at) : seen;
 }
 
+/** D24: the Book counts table deliveries (including pitchers), not simply owning a dish or pouring a drink. */
+export function lastTableProgress(p: Pick<Player, 'seen'>): { dish: boolean; drink: boolean } {
+  let dish = false;
+  let drink = false;
+  for (const [key, entry] of Object.entries(p.seen)) {
+    if (!key.startsWith('served:') || !(entry.count > 0)) continue;
+    const id = key.slice('served:'.length);
+    dish ||= isFoodId(id);
+    drink ||= isDrinkId(id);
+    if (dish && drink) break;
+  }
+  return { dish, drink };
+}
+
+function grantLastTableCap(state: GameState, at: number): GameState {
+  const cap = 'last_table_cap';
+  if (clothingCount(state.player, cap) > 0 || isSeen(state.player.seen, cap)) return state;
+  const { dish, drink } = lastTableProgress(state.player);
+  if (!dish || !drink) return state;
+  return applyChange(state, { reason: 'deed', addClothing: [cap], note: `deed ${cap}` }, at) ?? state;
+}
+
 /**
  * The player puts ONE mug (or dish) of the tray on the table of the guest guestId: that guest starts eating. The mug taken is one of the
  * guest's own item (COD-1: a mug is not tied to the guest it was poured for). Null when that guest no longer waits or the tray
@@ -308,6 +333,8 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   // GP3-10: a drink + dish pairing at one table adds a little renown (renown only).
   const pairing = pairingAtTable(state, guest.id, hold.item);
   // D-TR4: a freshly wiped seat adds a little renown; D-TR6: the house signature dish adds a little renown (both renown only).
+  // A real wipe qualifies even while this seat's renown bonus is cooling down.
+  const wiped = TIDY_ENABLED && guest.seated && guest.kind2 !== 'bar' && guest.seat && isFresh(served0.tavern.tidy, seatKey(guest.seat), at);
   const fresh = guest.seat ? takeFresh(served0.tavern.tidy, seatKey(guest.seat), at) : { tidy: served0.tavern.tidy, renown: 0 };
   const extraRenown = fresh.renown + signatureRenown(state, hold.item);
   const tidied = fresh.tidy ? { ...served0.tavern, tidy: fresh.tidy } : served0.tavern;
@@ -320,7 +347,7 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
     player: { ...served0.player, seen: noteRequest(guest, recordServed(pairing ? recordPairing(served0.player.seen, pairing, at) : served0.player.seen, hold.item, at), at) },
   };
   // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
-  const { state: served, round } = noteDelivery(served1, guest.id);
+  const { state: served, round } = noteDelivery(wiped ? grantLastTableCap(served1, at) : served1, guest.id);
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip, round, ...(pairing ? { pairing } : {}) };
 }

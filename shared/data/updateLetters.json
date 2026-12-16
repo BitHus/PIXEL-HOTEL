@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-07",
+      "title": "A cap for the keeper",
+      "seal": "star",
+      "doodle": "star",
+      "lines": [
+        "There is a navy cap with a little folded napkin waiting for a tidy keeper.",
+        "Serve a dish and a drink at tables. Your past table orders count too.",
+        "Serve the last of those orders at a freshly wiped seat, or bring another order to one afterwards. Check your Wardrobe to see what is left.",
+        "You can wear the Last Table cap at home right away. Visitors may see you without it for now."
+      ],
+      "ps": "P.S. Quill has offered to clear the crumbs. I have yet to see him lift a cloth."
+    },
+    {
       "id": "2026-12-16-06",
       "title": "Two tables, one tray",
       "seal": "ale",
