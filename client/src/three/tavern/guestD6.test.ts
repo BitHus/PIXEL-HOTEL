@@ -1,13 +1,27 @@
 import { describe, expect, it } from 'vitest';
 import { createNewPlayer, GUEST_PATIENCE_MS, GUEST_PATIENCE_WARN_MS, guestLook, ODD_WARM_MS, type Guest } from '@pixel-hotel/shared';
 import { memoryStorage } from '../../api/saveStorage.ts';
-import { idleGesture, postureNow } from './guests3d.ts';
+import { goodbyeGesture, idleGesture, postureNow } from './guests3d.ts';
 import { NOTICE_KEY, setupGuestNotice3d } from './guestNotice3d.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 
 const waiting = (patienceMs: number): Guest => ({ phase: 'order', order: { item: 'root_ale' }, patienceMs }) as unknown as Guest;
 
 describe('D6 tavern guests (3D side)', () => {
+  it('unhappy guests shrug on exit unless motion is reduced, other guests keep their wave', () => {
+    const leaving: Guest = { ...waiting(0), phase: 'leave' };
+    expect(goodbyeGesture(leaving, 'eat', false)).toBe('wave');
+    expect(goodbyeGesture(leaving, 'bar_drink', true)).toBe('wave');
+    for (const previous of ['no_seat', 'no_menu'] as const) {
+      expect(goodbyeGesture(leaving, previous, false)).toBe('shrug');
+      expect(goodbyeGesture(leaving, previous, true)).toBeNull();
+    }
+    for (const guest of [{ ...leaving, warned: true }, { ...leaving, reaction: 'frown' as const }, { ...leaving, reaction: 'shrug' as const }]) {
+      expect(goodbyeGesture(guest, 'eat', false)).toBe('shrug');
+      expect(goodbyeGesture(guest, 'eat', true)).toBeNull();
+    }
+  });
+
   it('the posture counts patience down between game updates only while the game does', () => {
     const g = waiting(GUEST_PATIENCE_MS);
     expect(postureNow(g, 0, true)).toBe('calm');

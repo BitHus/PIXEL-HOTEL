@@ -63,7 +63,7 @@ import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
-import { autoCarryOn, autoCarryTarget } from './serveLoop.ts';
+import { autoCarryOn, autoCarryTarget, secondStopHint } from './serveLoop.ts';
 import { U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { setupGuestNotice3d } from './guestNotice3d.ts';
@@ -252,9 +252,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           toast(`Next table: ${getMaterialType(guest.order.item).name}.`);
         } else if (!showedSecondStop && store.view.tray.length > 1) {
           const first = tableStops(store.view, room.items, room.room).find(s => s.guestId === guestId);
-          if (first && tableStops(store.view, room.items, room.room, first).length) {
+          const hint = first && secondStopHint(tableStops(store.view, room.items, room.room, first), store.view.guests);
+          if (hint) {
             showedSecondStop = true;
-            toast('Tap another table\'s order to deliver it next.');
+            toast(hint);
           }
         }
       }

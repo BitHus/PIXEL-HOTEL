@@ -40,7 +40,7 @@ import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
-import { FIRST_GUEST_WAIT_LINE, FIRST_GUEST_WAIT_SHORT, type FirstGuestView, firstGuestWaiting } from './firstGuestWait.ts';
+import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
@@ -846,7 +846,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       fgAt = now;
       void api.getTavern().then((t) => (fgView = t));
     }
-    const fgWait = firstGuestWaiting(step?.id ?? null, inTavernNow, fgView);
+    const fgWait = firstGuestHint(step?.id ?? null, inTavernNow, fgView);
     // TURN STEP (owner 13 Dec): right after the walk the guide asks for a real turn of the view (about 30 degrees, any way: twist, right-
     // drag, Z / C). It never blocks: it gives way (skipped, no gift) when a guest waits, away from the tavern, or after GUIDE_TURN_LAPSE_MS.
     if (v2On() && guideV2CanDoNow(v2, GUIDE_TURN_STEP)) {
@@ -879,8 +879,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     v2Card.setOverride(
-      fgWait ? FIRST_GUEST_WAIT_LINE : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
-      fgWait ? FIRST_GUEST_WAIT_SHORT : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
+      fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
+      fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     const inPanel = v2On() && step !== null && !v2ServeFirst ? findPanelMark(step.id, !inTavernNow) : null;

@@ -1,12 +1,28 @@
 // Serving loop extras (owner YES 4 Dec): one-tap carry flag + target, the carry arc and the look-only perfect streak.
 import { describe, expect, it } from 'vitest';
 import type { Guest, MaterialId, TavernState } from '@pixel-hotel/shared';
-import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, streakLabel } from './serveLoop.ts';
+import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, secondStopHint, streakLabel } from './serveLoop.ts';
 
 const guest = (id: number, item: string | null, phase: Guest['phase'] = 'order'): Guest =>
   ({ id, phase, order: item ? { item: item as MaterialId } : null }) as unknown as Guest;
 const view = (guests: Guest[], tray: string[], serveQueue: number[] = []): Pick<TavernState, 'guests' | 'tray' | 'serveQueue'> =>
   ({ guests, tray: tray.map((item) => ({ item: item as MaterialId })), serveQueue }) as Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>;
+
+describe('secondStopHint', () => {
+  it('names the most urgent eligible order and explains when to tap it', () => {
+    const guests = [
+      { ...guest(1, 'carrot_cider'), patienceMs: 2000 },
+      { ...guest(2, 'root_ale'), patienceMs: 1000 },
+      { ...guest(3, 'carrot_soup'), patienceMs: 500 },
+    ];
+    expect(secondStopHint([
+      { guestId: 1, tableUid: 5, item: 'carrot_cider' },
+      { guestId: 2, tableUid: 6, item: 'root_ale' },
+    ], guests)).toBe('While walking, tap Root ale at another table.');
+    expect(secondStopHint([], guests)).toBeNull();
+    expect(secondStopHint([{ guestId: 4, tableUid: 7, item: 'root_ale' }], guests)).toBeNull();
+  });
+});
 
 describe('autoCarryOn', () => {
   it('is off by default, on by the pref or ?autocarry=1, and the URL wins', () => {

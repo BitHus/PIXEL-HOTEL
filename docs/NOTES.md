@@ -1,5 +1,11 @@
 # NOTES
 
+16 Dec FIRST GUEST. Show the CLOSED sign hint while waiting for the first order in a shut tavern. Existing orders and loaded trays still take priority. D15 play pass in Chromium at 412 x 915 with two prepared orders confirmed both deliveries and cancellation by joystick or S before serving. Both mugs stayed on the tray when cancelled.
+
+16 Dec SECOND STOP. The one-time walking hint picks the lowest patience among eligible second tables after reserving the first serving.
+
+16 Dec NIGHT GOALS. The bell previews three personal targets. The closing card counts payments and perfect pours on collection, distinct items on delivery. No new rewards or save fields. Unhappy guests shrug once on departure unless reduced motion is on.
+
 16 Dec WAISTCOAT. Only the successful second handover on a manual two-table route earns the rare top. Both matching mugs and mixed trays count. Earlier saves have no record of manual routes, so this is prospective. The same handover can grant the cap and waistcoat together. Neither auto-equips. The online join fallback sends a plain shirt for this piece until the server catches up. No changes to currency or XP.
 
 16 Dec LAST TABLE. Use served counts plus a fresh seat on the qualifying handover. The second requirement can be that handover. Bar orders do not count. A wipe counts during the renown cooldown. Once earned the cap stays recorded after trading it away. No change to XP, prices, packs, fields or save format. A local v56 round trip through the 41dd9640 reader preserved cap ownership, worn ID and deed. Revisit joinLook when the live server accepts the cap, linen and MI-10 pieces. The fallback changes only the outgoing join outfit. Check real multiplayer separately.

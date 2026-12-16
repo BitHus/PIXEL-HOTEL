@@ -13,6 +13,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { bellLine, bellRefusedText, bestSeatName, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { signatureNightRows } from './signature3d.ts';
+import { nightGoals } from './nightGoals.ts';
 
 export interface Night3dHooks {
   api: GameAPI;
@@ -59,9 +60,16 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     if (!card) return;
     keepTavernItems();
     const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
-    end.textContent = nightEndText(card);
+    const goals = nightGoals(card);
+    const achieved = goals.filter(({ count, target }) => count >= target).length;
+    end.textContent = `${nightEndText(card)} Night goals: ${achieved}/${goals.length}`;
     list.replaceChildren(
-      ...nightCardRows(card, seatName).map(([k, v]) => {
+      ...goals.map(({ label, count, target }) => {
+        const row = el('div', 'night-row');
+        row.append(el('span', 'night-k', label), el('span', 'night-v', `${count >= target ? '✓ ' : ''}${count}/${target}`));
+        return row;
+      }),
+      ...nightCardRows(card, seatName).filter(([k]) => !goals.some(({ label }) => label === k)).map(([k, v]) => {
         const row = el('div', 'night-row');
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;

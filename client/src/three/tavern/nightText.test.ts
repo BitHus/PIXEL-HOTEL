@@ -13,8 +13,11 @@ describe('tavern night texts', () => {
   it('refusals and the bell line', () => {
     expect(bellRefusedText('rest', 61_000)).toContain('2 min');
     expect(bellRefusedText('nothing', 0)).toContain('tap');
-    expect(bellLine({ leftMs: 30_000, lastRound: true }, 0)).toBe('Last round! 0:30 left.');
+    expect(bellLine({ leftMs: 30_000, lastRound: true }, 0)).toBe('Last round! 0:30 left. Collect payments!');
     expect(bellLine(null, 90_000)).toContain('1:30');
+    for (const night of [null, { leftMs: 180_000, lastRound: false }]) {
+      expect(bellLine(night, 0)).toMatch(/5 payments collected.*2 perfect pours.*3 different items served/);
+    }
   });
   it('RUN 3D-5 #17: the best seat keeps its piece name when the card opens in another room', () => {
     const chair = { uid: 3, typeId: 'chair' } as FurnitureItem;

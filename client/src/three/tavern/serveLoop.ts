@@ -2,7 +2,22 @@
 // ONE-TAP CARRY (trial, ?autocarry=1 or Settings, default off): the mug just poured for the guest you tapped is carried at once by the
 // EXISTING carry action (GameAPI.carryHeld); no shared rule changes. The carry ARC (the mug flies from the orders chip to the guest),
 // the PERFECT STREAK (a look-only counter by the gauge: the tip does not change). No DOM, no time, no randomness here.
-import { guestsTrayCanServe, type Guest, type TavernState } from '@pixel-hotel/shared';
+import { getMaterialType, guestsTrayCanServe, type Guest, type TavernState } from '@pixel-hotel/shared';
+import type { TableStop } from '../../api/apiShared.ts';
+
+/** Suggest the least patient guest among the remaining eligible tables. */
+export function secondStopHint(stops: readonly TableStop[], guests: readonly Guest[]): string | null {
+  let best: TableStop | undefined;
+  let remaining = Infinity;
+  for (const stop of stops) {
+    const guest = guests.find(g => g.id === stop.guestId);
+    if (guest && guest.patienceMs < remaining) {
+      best = stop;
+      remaining = guest.patienceMs;
+    }
+  }
+  return best ? `While walking, tap ${getMaterialType(best.item).name} at another table.` : null;
+}
 
 /** One-tap carry is on: the URL flag ?autocarry=1 (also 'true' / 'on') or the device pref. */
 export function autoCarryOn(search: string, pref: boolean): boolean {

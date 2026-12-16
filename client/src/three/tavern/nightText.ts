@@ -1,6 +1,7 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
 import { CLAW_TOKEN_CAP, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { goalPreview } from './nightGoals.ts';
 
 /**
  * RUN 3D-5 #17: the name of the night's best seat piece. The card can open in another room (the farm): look in the room on screen
@@ -35,15 +36,15 @@ export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): 
 
 /** The line under the bell button in the bar's Menu panel. */
 export function bellLine(night: { leftMs: number; lastRound: boolean } | null, restMs: number): string {
-  if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left.` : `Tavern night: ${clockText(night.leftMs)} left. Guests come twice as often.`;
+  if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left. Collect payments!` : `Tavern night: ${clockText(night.leftMs)} left. Aim for ${goalPreview}.`;
   if (restMs > 0) return `The bell rests: ${clockText(restMs)}.`;
-  return 'Ring the bell: 6 minutes of twice the guests, then a last round. Holding the OPEN sign rings it too.';
+  return `Ring or hold OPEN for 6 minutes of twice the guests. Aim for ${goalPreview}.`;
 }
 
 /** The night card's rows [label, value]. `seatName` = the name of the best seat's piece (null = unknown). */
 export function nightCardRows(card: NightCard, seatName: string | null): [string, string][] {
   const rows: [string, string][] = [
-    ['Guests served', String(card.served)],
+    ['Payments collected', String(card.served)],
     [moneyWords(true), String(card.gems)],
     ['of it tips', String(card.tips)],
     ['of it house bonus', String(card.extra)],

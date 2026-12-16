@@ -1,3 +1,6 @@
+2026-12-16 [Guide] Closed before the first order? The guide shows how to reopen.
+2026-12-16 [Service] While you walk, the first two-table tip names the most urgent matching order on your tray.
+2026-12-16 [Tavern] Ring the bell for three night goals and see your results at closing. Unhappy guests shrug on their way out.
 2026-12-16 [Tavern] Choose two different tables on one tray trip and serve both to earn the Last Table waistcoat. Open Wardrobe to see how.
 2026-12-16 [Wardrobe] Earn the Last Table cap by serving a dish and a drink at tables and finishing at a freshly wiped seat. Previous orders count.
 2026-12-16 [Online] Keep your outfit locally while older online spaces show simpler clothing for pieces they do not know.

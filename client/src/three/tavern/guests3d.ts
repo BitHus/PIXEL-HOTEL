@@ -3,9 +3,10 @@
 import * as THREE from 'three';
 import { footprintRect, kitchenZone, tavernSeats, type FurnitureItem, type Mess, type Room, ODD_WARM_MS, oddKindOf, waitPosture, walkSpacing, type Guest, type OddGag, type SpacingBody, type WaitPosture } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
-import { U } from '../kit.ts';
+import { reducedMotion, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import { heldModel } from '../people/held3d.ts';
+import { EMOTE_PERIOD_S } from '../people/emotePoses.ts';
 import type { HeldId } from '../people/look3d.ts';
 import { guestLook3dOf } from './regularLook3d.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
@@ -95,6 +96,12 @@ export const SERVED_CHEER_MS = 900;
 export const HELLO_WAVE_MS = 1100;
 export const BYE_WAVE_MS = 1500;
 
+export function goodbyeGesture(g: Guest, previous: Guest['phase'], reduced: boolean): 'wave' | 'shrug' | null {
+  // A missing seat or empty menu can leave the guest without a price reaction.
+  if (previous !== 'no_seat' && previous !== 'no_menu' && moodOf(g) !== 'sad') return 'wave';
+  return reduced ? null : 'shrug';
+}
+
 /** D15: resolve chairs to an actual shared table on guest changes, never by group alone. */
 export function tableMapSpot(guests: readonly Guest[], room: Room, items: readonly FurnitureItem[], mess: readonly Mess[]) {
   if (room.kind !== 'shop') return null;
@@ -183,8 +190,12 @@ export class GuestViews3d {
         // TAVERN 10 DEC: a hello wave from the door.
         if (g.phase === 'enter' || g.phase === 'line') this.momentOf(v, 'wave', HELLO_WAVE_MS);
       }
-      // TAVERN 10 DEC: a happy guest waves goodbye as they get up (one who called out or frowned just goes).
-      if (g.phase === 'leave' && v.phase !== 'leave' && moodOf(g) !== 'sad') this.momentOf(v, 'wave', BYE_WAVE_MS);
+      // Play the farewell once, even if the exit path changes.
+      if (g.phase === 'leave' && v.phase !== 'leave') {
+        const bye = goodbyeGesture(g, v.phase, reducedMotion());
+        if (bye) this.momentOf(v, bye, bye === 'shrug' ? EMOTE_PERIOD_S.shrug * 1000 : BYE_WAVE_MS);
+        else v.moment = null;
+      }
       // D6: a new patience reading (or phase) restarts the view's count-down; the same reading again (a redraw) keeps it.
       if (g.patienceMs !== v.g.patienceMs || g.phase !== v.g.phase) v.patAt = this.now;
       v.g = g;
