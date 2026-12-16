@@ -8,7 +8,7 @@ import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
   batchInputs, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
-  cookYield, againCookQty, foundPairings, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
+  cookYield, againCookQty, foundPairings, openRequest, regularVisits, REGULARS, REGULARS_ENABLED, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { filterStoveRecipes, heldStoveCrops, isBaseFish, stoveRecipes } from './fishSupper.ts';
@@ -30,6 +30,28 @@ export function recipePairingHints(seen: Player['seen']): Map<string, string> {
     const name = getMaterialType(drink as MaterialId).name;
     const prior = hints.get(dish);
     hints.set(dish, prior ? `${prior} or ${name}` : `Pairs with ${name}`);
+  }
+  return hints;
+}
+
+/** A regular's open request is a preference for a future visit, not a live order.
+ * Only annotate recipes already visible after the stove's ingredient and variant filters. */
+export function recipeRequestHints(seen: Player['seen'], visible: readonly FoodType[]): Map<string, string> {
+  const hints = new Map<string, string>();
+  if (!REGULARS_ENABLED || !visible.length) return hints;
+  const dishes = new Set<string>(visible.map(food => food.id));
+  const names = new Map<string, string[]>();
+  for (const regular of REGULARS) {
+    if (!regularVisits(seen, regular.id)) continue;
+    const dish = openRequest(seen, regular);
+    if (!dish || !dishes.has(dish)) continue;
+    const asking = names.get(dish) ?? [];
+    asking.push(regular.name);
+    names.set(dish, asking);
+  }
+  for (const [dish, asking] of names) {
+    const others = asking.length > 1 ? ' +' + (asking.length - 1) : '';
+    hints.set(dish, 'Request from ' + asking[0] + others);
   }
   return hints;
 }
@@ -140,7 +162,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const lastBatch = new Map<number, { food: string; qty: number }>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
-  const row = (f: FoodType, p: Player): HTMLElement => {
+  const row = (f: FoodType, p: Player, request?: string): HTMLElement => {
     const skills = bonusesOf(p);
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(skills));
     const can0 = can > 0;
@@ -160,6 +182,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
+    if (request) info.append(el('div', 'catalog-sub recipe-request', request));
     const pairing = pairings.get(f.id);
     if (pairing) info.append(el('div', 'catalog-sub recipe-pairing', pairing));
     const variant = slotOfDish(f.id);
@@ -258,7 +281,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       strip.scrollLeft = scroll;
     }
     const { ready, missing } = filterStoveRecipes(recipes, crop);
-    showRecipeGrid(shell.body, top, list, [...ready, ...missing].map(food => row(food, p)));
+    const visible = [...ready, ...missing];
+    const requests = recipeRequestHints(p.seen, visible);
+    showRecipeGrid(shell.body, top, list, visible.map(food => row(food, p, requests.get(food.id))));
   };
 
   return {

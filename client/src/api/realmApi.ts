@@ -72,6 +72,28 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 const sameCell = (a: RealmCell, b: RealmCell): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
 const middle = (c: RealmCell): RealmBody => ({ x: c.x + 0.5, y: c.y, z: c.z + 0.5 });
 
+type Land = GameState['realm'];
+type Landing = { land: Land; g: RealmGrid; spawn: RealmCell };
+
+function landing(land: Land, g: RealmGrid): Landing {
+  const saved = land.spawn;
+  const spawn = !saved || (land.gen === 2 && !standable(g, saved.x, saved.y, saved.z)) ? findSpawn(g) : saved;
+  return { land: saved === spawn ? land : { ...land, spawn }, g, spawn };
+}
+
+// A first visit changes the terrain. Preload the same mesh and standing spot without writing the save.
+const previews = new WeakMap<Land, Landing>();
+function firstLanding({ realm, player }: GameState): Landing | undefined {
+  if (realm.gen !== 2 || player.seen['land:open-coast']) return;
+  let preview = previews.get(realm);
+  if (!preview) {
+    const land = naturalLand(realm);
+    preview = landing(land, decodeRealm(land));
+    previews.set(realm, preview);
+  }
+  return preview;
+}
+
 export const realmApi = {
   /** The decoded grid of the saved realm (decoded again only when its chunks changed outside the realm rules). */
   grid(h: LocalGameAPI): RealmGrid {
@@ -100,20 +122,20 @@ export const realmApi = {
   },
 
   async getRealm(h: LocalGameAPI): Promise<RealmView> {
-    return realmApi.view(h);
+    const preview = firstLanding(h.state);
+    if (!preview) return realmApi.view(h);
+    return { realm: preview.land, body: settle(preview.g, middle(preview.spawn)), at: h.now() };
   },
 
   async enterRealm(h: LocalGameAPI): Promise<RealmView | null> {
     if (h.state.run !== null) return null;
     const { realm, player } = h.state;
-    const natural = realm.gen === 2 && !player.seen['land:open-coast'];
-    const land = natural ? naturalLand(realm) : realm;
-    const g = land === realm ? realmApi.grid(h) : decodeRealm(land);
-    let spawn = land.spawn;
-    if (!spawn || (land.gen === 2 && !standable(g, spawn.x, spawn.y, spawn.z))) spawn = findSpawn(g);
-    if (natural || spawn !== realm.spawn) {
-      const seen = natural ? { ...player.seen, 'land:open-coast': { count: 1, firstSeenAt: h.now() } } : player.seen;
-      h.commit({ ...h.state, player: { ...player, seen }, realm: { ...land, spawn } });
+    const preview = firstLanding(h.state);
+    const { land, g, spawn } = preview ?? landing(realm, realmApi.grid(h));
+    if (preview || spawn !== realm.spawn) {
+      const seen = preview ? { ...player.seen, 'land:open-coast': { count: 1, firstSeenAt: h.now() } } : player.seen;
+      h.commit({ ...h.state, player: { ...player, seen }, realm: land });
+      if (preview) previews.delete(realm);
       h.realmGrid = g;
       h.realmGridChunks = h.state.realm.chunks;
     }

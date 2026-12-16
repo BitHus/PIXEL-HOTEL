@@ -1,4 +1,9 @@
 import { getMaterialType } from './materials.ts';
+import { FORGE, smelt, smeltRecipe } from './forge.ts';
+import { decodeRealm } from './realm/codec.ts';
+import { placeRealmBlock } from './realm/place.ts';
+import { findSpawn } from './realm/terrain.ts';
+import { realmToyAt } from './realm/toys.ts';
 import { describe, expect, it } from 'vitest';
 import { canCraft, craft, getRecipe, RECIPES, recipeQty, recipesAt } from './crafting.ts';
 import { maxCrafts } from './makeMax.ts';
@@ -71,7 +76,7 @@ describe('carpentry (step M-A, MA-1)', () => {
 
   it('has the 12 pieces of PLAN-1B with fixed ids and cell sizes, not in the catalog, one recipe each', () => {
     // MI-1 SNUG BEDCHAMBER adds 4 carpentry pieces of its own (moreItems.test.ts); the PLAN-1B 12 stay as they are.
-    const plan1b = recipesAt('carpentry').filter((r) => !BEDCHAMBER_PIECES.includes(r.makes) && !MINER_LODGE_PIECES.includes(r.makes) && !FISHERS_REST_PIECES.includes(r.makes) && !BARDS_CORNER_PIECES.includes(r.makes)); // MI-5: + 12 lodge pieces; MI-7: + 12 Fisher's Rest pieces; MI-14: + 5 Bard's Corner pieces
+    const plan1b = recipesAt('carpentry').filter((r) => r.makesKind === 'furniture' && !BEDCHAMBER_PIECES.includes(r.makes) && !MINER_LODGE_PIECES.includes(r.makes) && !FISHERS_REST_PIECES.includes(r.makes) && !BARDS_CORNER_PIECES.includes(r.makes)); // MI-5: + 12 lodge pieces; MI-7: + 12 Fisher's Rest pieces; MI-14: + 5 Bard's Corner pieces
     expect(plan1b.map((r) => r.id)).toEqual(IDS);
     expect(plan1b.map((r) => r.makes)).toEqual(IDS);
     expect(cells('plank_stool')).toEqual([1, 1]);
@@ -113,7 +118,8 @@ describe('carpentry (step M-A, MA-1)', () => {
   it('RULE: a piece is worth no more than its ingredients (so crafting never beats the catalog or the trader)', () => {
     for (const r of recipesAt('carpentry')) {
       const cost = Object.entries(r.inputs).reduce((a, [id, n]) => a + getMaterialType(id as MaterialId).baseValue * (n ?? 0), 0);
-      expect(getFurnitureType(r.makes).baseValue, r.id).toBeLessThanOrEqual(cost);
+      const value = r.makesKind === 'material' ? getMaterialType(r.makes as MaterialId).baseValue * recipeQty(r) : getFurnitureType(r.makes).baseValue;
+      expect(value, r.id).toBeLessThanOrEqual(cost);
     }
   });
 
@@ -131,11 +137,31 @@ describe('carpentry (step M-A, MA-1)', () => {
     expect(JSON.stringify(next.player.seen)).toContain('plank_bench');
   });
 
+  it('turns smelted copper into one lantern block that lights the land after reload', () => {
+    const r = getRecipe('lantern_block');
+    expect(r).toMatchObject({ station: 'carpentry', makes: 'lantern_block', makesKind: 'material', inputs: { copper_bar: 1, glass: 1, coal: 1 } });
+    expect(getRecipe('deep_lamp')).toMatchObject({ makes: 'deep_lamp', makesKind: 'furniture' });
+    const ore = withMaterials({ copper_ore: FORGE.orePerBar, glass: 1, coal: 1 });
+    expect(craft(r, ore, 1)).toBeNull();
+    const bars = smelt(ore, 'copper_bar', 2)!;
+    const made = craft(r, bars, 3)!;
+    expect(made.player.wallet.gems).toBe(ore.player.wallet.gems - smeltRecipe('copper_bar').fee);
+    expect(made.player.materials).toEqual({ lantern_block: 1 });
+    expect(made.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { copper_bar: -1, glass: -1, coal: -1, lantern_block: 1 } });
+    expect(craft(r, made, 4)).toBeNull();
+    const g = decodeRealm(made.realm);
+    const { x, y, z } = findSpawn(g);
+    const placed = placeRealmBlock(made, g, { x, y: y - 1, z, n: [0, 1, 0] }, r.makes, 5, null);
+    if (!placed.ok) throw Error(placed.problem);
+    expect(placed.state.player.materials.lantern_block ?? 0).toBe(0);
+    expect(realmToyAt(decodeRealm(placed.state.realm), x, y, z)).toBe('lantern');
+  });
+
   it('every carpentry recipe can be crafted from exactly its inputs', () => {
     for (const r of recipesAt('carpentry')) {
       const next = craft(r, withMaterials({ ...r.inputs }), 1);
       expect(next, r.id).not.toBeNull();
-      expect(next!.player.materials, r.id).toEqual({});
+      expect(next!.player.materials, r.id).toEqual(r.makesKind === 'material' ? { [r.makes]: recipeQty(r) } : {});
     }
   });
 });

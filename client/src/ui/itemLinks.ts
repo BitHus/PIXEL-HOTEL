@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
@@ -79,6 +79,11 @@ export function buildItemLinks(): Index {
     for (const [k, n] of Object.entries(inputs)) push(ix.usedIn, k, { ...item(out), note: `${how}${n && n > 1 ? `, needs ${n}` : ''}` });
   };
 
+  for (const id of BEACH_FINDS) push(ix.foundIn, id, { text: 'South Beach', note: 'Every ' + BEACH_TIDE_MS / 60_000 + ' min' });
+  for (const { result, cost } of BEACH_OFFERS) {
+    make(result, 'Nella', cost);
+    push(ix.foundIn, result, { text: 'Nella on South Beach', note: 'Swap' });
+  }
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);
   // Tavern: the stove cooks dishes, the barrel brews drinks.
@@ -98,7 +103,7 @@ export function buildItemLinks(): Index {
   for (const c of CLOTHING) {
     if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });
     else if (c.source === 'catalog') push(ix.foundIn, c.id, { text: 'Catalog · Hats' });
-    else if (c.unlock && c.source !== 'pack') push(ix.foundIn, c.id, { text: c.unlock });
+    else if (c.unlock && c.source !== 'pack' && c.source !== 'beach') push(ix.foundIn, c.id, { text: c.unlock });
   }
   for (const set of CLOTHING_SETS) for (const id of set.pieces) push(ix.usedIn, id, { text: set.name, note: 'Outfit set' });
   // Farm: a seed grows into its crop or block; a splice mixes two seeds into a new one.
@@ -152,13 +157,13 @@ const SLOT_NAMES: Record<ClothingSlot, string> = {
 function gearUse(piece: GearPiece | WateringCanType): string {
   switch (piece.slot) {
     case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
-    case 'bucket': return 'On your land, select the bucket and tap water to fill it. Pour it into an enclosed hole to make a pond.';
+    case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. Open the bank for a stream of up to ' + REALM_FLOW_REACH + ' blocks.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
     case 'weapon': return `Double-tap to hold. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
     case 'armor': return `Equipped automatically. Reduces each hit by ${piece.damageReduction}, down to ${piece.minDamage} damage.`;
-    case 'pickaxe': return 'Used automatically. ' + pickaxeEffect(piece);
-    case 'axe': return 'Used automatically. ' + axeEffect(piece);
-    case 'shovel': return shovelEffect(piece);
+    case 'pickaxe': return 'Double-tap to hold. Used automatically. ' + pickaxeEffect(piece);
+    case 'axe': return 'Double-tap to hold. Used automatically. ' + axeEffect(piece);
+    case 'shovel': return 'Double-tap to hold. ' + shovelEffect(piece);
     case 'rod': return 'Double-tap to hold. Tap water to fish. Widens the catch box and improves the odds of rare fish.';
   }
 }
@@ -186,6 +191,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
       const line = row?.line ?? (row?.only ? row.hint ?? 'A fish from your land.' : undefined);
       if (line) return { name, rank, line, value: m.baseValue };
     }
+    if (id === 'lantern_block') return { name, rank, line: 'Place on your land for light. Smelt copper ore at the Forge, then use Carpentry.', value: m.baseValue };
     const garden = orchardHint(id);
     if (garden) return { name, rank, line: garden, value: m.baseValue };
     const kind: Record<string, string> = {
@@ -196,6 +202,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
   }
   try {
     const f = getFurnitureType(id);
+    if (id === 'deep_lamp') return { name, rank, line: 'A lamp for your room. For your land, make a Lantern block instead.', value: f.baseValue ?? null };
+    if (id === 'shell_chime') return { name, rank, line: 'Place in your room and tap to play a seaside tune.', value: f.baseValue ?? null };
     return { name, rank, line: 'Furniture for your rooms.', value: f.baseValue ?? null };
   } catch {
     return { name, rank, line: 'An item.', value: null };

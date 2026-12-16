@@ -3,6 +3,7 @@
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
 import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { BUILD_STYLES } from '../../ui/buildStyles.ts';
 import { WARDROBE_SLOTS, WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
 export type InvTab = 'all' | 'blocks' | 'seeds' | 'bait' | 'food' | 'furniture' | 'clothes' | 'tools' | 'other';
@@ -108,10 +109,21 @@ function isBait(e: InvEntry): boolean {
   return family !== null && baitOk(e.id, family);
 }
 
+const BLOCK_KITS = BUILD_STYLES.map(style => style.name);
+export type BlockKit = typeof BLOCK_KITS[number];
+
+const kits = new Map(BUILD_STYLES.map(style => [style.name, new Set<string>(style.ids)] as const));
+/** Only offer filters backed by stacks still in the hotbar or bag, independent of the current search. */
+export function ownedBlockKits(entries: readonly InvEntry[]): BlockKit[] {
+  return BLOCK_KITS.filter(k => entries.some(e => e.tab === 'blocks' && e.count > 0 && kits.get(k)?.has(e.id)));
+}
+
 /** The entries of a tab whose name holds the search text (every word of it). */
-export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query = ''): InvEntry[] {
+export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query = '', kit: BlockKit | null = null): InvEntry[] {
   const words = fold(query).split(/\s+/).filter((w) => w !== '');
-  return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && isBait(e))) && words.every((w) => fold(e.name).includes(w)));
+  return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && isBait(e)))
+    && (tab !== 'blocks' || !kit || (e.count > 0 && kits.get(kit)?.has(e.id)))
+    && words.every((w) => fold(e.name).includes(w)));
 }
 
 /** How many stacks each tab holds (for the tab badges; 'all' = everything). */

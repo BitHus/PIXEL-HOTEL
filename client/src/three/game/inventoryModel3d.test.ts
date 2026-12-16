@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, baitOffers, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
-import { filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
+import { ownedBlockKits, filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
 const block = ofGroup('block');
@@ -24,6 +24,34 @@ function inv(): Inventory {
 }
 
 describe('inventory drawer model', () => {
+  it('filters owned blocks for a bridge or cabin without changing stacks, slots, search or tab counts', () => {
+    const i = inv();
+    i.hotbar = ['dock_planks', 'rope_post', 'lantern_block', 'slate_roof', 'landing_stairs', 'dirt'];
+    const extra = ['roof_tiles', 'wood_shingles', 'oak_stairs', 'plank_stairs', 'glass'] as const;
+    extra.forEach((id, index) => { i.bag.materials[index] = id; });
+    for (const id of [...i.hotbar, ...extra]) if (id) i.materials[id as MaterialId] = 3;
+    const entries = inventoryEntries(i);
+    const all = tabCounts(entries);
+    expect(ownedBlockKits(entries)).toEqual(['Bridge', 'Cabin']);
+    const bridge = filterEntries(entries, 'blocks', '', 'Bridge');
+    expect(bridge.map(e => e.id)).toEqual(['dock_planks', 'rope_post', 'lantern_block', 'landing_stairs', 'oak_stairs', 'plank_stairs']);
+    expect(bridge[0]).toMatchObject({ hotbar: 0, count: 3 });
+    expect(filterEntries(entries, 'blocks', 'ROpe post', 'Bridge')).toEqual([entries[1]]);
+    expect(filterEntries(entries, 'blocks', 'rope', 'Cabin')).toEqual([]);
+    expect(filterEntries(entries, 'blocks', '', 'Cabin').map(e => e.id)).toEqual(['lantern_block', 'slate_roof', 'landing_stairs', ...extra]);
+    expect(filterEntries(entries, 'all', '', 'Cabin')).toEqual(entries);
+    expect(tabCounts(entries)).toEqual(all);
+  });
+
+  it('hides presets as their last matching stack is used', () => {
+    const i = inv();
+    i.hotbar = ['dirt', 'rope_post', 'wood_shingles', null, null, null];
+    Object.assign(i.materials, { dirt: 3, rope_post: 0, wood_shingles: 1 });
+    expect(ownedBlockKits(inventoryEntries(i))).toEqual(['Cabin']);
+    i.materials.wood_shingles = 0;
+    expect(ownedBlockKits(inventoryEntries(i))).toEqual([]);
+  });
+
   it('shows the fishing offers as a searchable view of the same Food stacks', () => {
     const i = inv();
     i.hotbar = ['grilled_perch', 'turnip_seed', 'potato_stew', 'root_ale', 'leek_broth', 'pickled_beets'];

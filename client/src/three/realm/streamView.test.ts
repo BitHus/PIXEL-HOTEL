@@ -10,12 +10,16 @@ describe('water front on the land', () => {
     const dirty: number[] = [];
     const front = streamView(grid, x => dirty.push(x));
     front.sync([a, b], false);
+    expect(front.flowsAt(b.x, b.y, b.z)).toBe(true);
     front.advance(116);
+    expect(front.flowsAt(a.x, a.y, a.z)).toBe(true);
     expect(front.count()).toBe(1);
     expect(getCell(front.view, a.x, a.y, a.z)).toBe(R_WATER);
     expect(getCell(grid, a.x, a.y, a.z)).toBe(R_AIR);
     setCell(grid, a.x, a.y, a.z, R_STONE);
     front.sync([], false);
+    expect(front.flowsAt(a.x, a.y, a.z)).toBe(false);
+    expect(front.flowsAt(b.x, b.y, b.z)).toBe(false);
     front.advance(1000);
     expect(getCell(front.view, a.x, a.y, a.z)).toBe(R_STONE);
     expect(front.count()).toBe(0);

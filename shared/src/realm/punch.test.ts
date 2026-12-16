@@ -12,6 +12,31 @@ const CD = BLOCK_HIT_COOLDOWN_MS;
 const up = [0, 1, 0] as const;
 
 describe('realm punch (S2)', () => {
+  it('returns a placed lantern intact after reload and repeated rebuilding, with no loose drops, seeds or gems', () => {
+    const { s, ground, body } = realmKit({ lantern_block: 1 }, 2);
+    let state = s;
+    let at = 1000;
+    for (const scatter of [true, false]) {
+      const placed = placeRealmBlock(state, decodeRealm(state.realm), { ...ground, n: up }, 'lantern_block', at, body);
+      if (!placed.ok) throw new Error(placed.problem);
+      const grid = decodeRealm(placed.state.realm);
+      state = placed.state;
+      for (let hit = 1; hit <= 3; hit++) {
+        at += CD;
+        const r = hitRealmBlock(state, grid, placed.cell, at, at - CD, always(scatter ? 0.99 : 0), body, { ground: scatter });
+        if (!r.ok) throw new Error(r.problem);
+        expect(r.kind).toBe(hit === 3 ? 'broken' : 'cracked');
+        expect(r.state.player.materials.lantern_block ?? 0).toBe(hit === 3 ? 1 : 0);
+        state = r.state;
+      }
+      expect(state.realm.drops).toEqual([]);
+      expect(state.player.materials).toEqual(s.player.materials);
+      expect(state.player.wallet).toEqual(s.player.wallet);
+      expect(state.ledger.at(-1)).toMatchObject({ reason: 'block_break', materials: { lantern_block: 1 } });
+      at += CD;
+    }
+  });
+
   it('terrain grass breaks in one hit with Quick break (2 by hand since the WG10 follow-up) as dirt: 0 gems, dirt and its seed by BLOCK_DROPS (rng 0 = both), ledger block_break', () => {
     const { s, g, ground, body } = realmKit();
     const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { ground: false, quick: true });

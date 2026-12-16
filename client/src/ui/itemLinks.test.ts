@@ -1,8 +1,22 @@
-import { GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
+import { BEACH_FINDS, BEACH_OFFERS, GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
+  it('links each tide find to its actual swaps without merging Workshop costs', () => {
+    for (const id of BEACH_FINDS) {
+      expect(itemLinks(id).foundIn).toContainEqual({ text: 'South Beach', note: 'Every 20 min' });
+      const swaps = itemLinks(id).usedIn.filter(l => l.note?.startsWith('Nella'));
+      expect(swaps.map(l => l.id)).toEqual(BEACH_OFFERS.filter(o => o.cost[id]).map(o => o.result));
+    }
+    expect(itemLinks('sailor_cap').madeFrom.find(l => l.note === 'Nella')?.text).toMatch(/2 .*2 /);
+    expect(itemFacts('shell_chime').line).toContain('tap to play');
+  });
+  it('distinguishes island lanterns from room lamps', () => {
+    expect(itemFacts('deep_lamp').line).toContain('room');
+    expect(itemLinks('lantern_block').madeFrom.some(l => l.note === 'Carpentry')).toBe(true);
+    expect(itemFacts('lantern_block').line).toContain('land');
+  });
   it('distinguishes room shapes from land cubes in the bag', () => {
     expect(itemFacts('grape_trellis').line).toMatch(/fence.*full block on land/);
     expect(itemFacts('terracotta_edge').line).toMatch(/low step.*full block on land/);

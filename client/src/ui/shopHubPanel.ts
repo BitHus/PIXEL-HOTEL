@@ -13,6 +13,7 @@ import {
 } from '@pixel-hotel/shared';
 import { growText, WHERE, type CatalogHooks, type CatalogOptions, type CatalogPanel } from './catalogPanel.ts';
 import { el } from './dom.ts';
+import { BUILD_STYLES } from './buildStyles.ts';
 import { orchardHint } from './itemLinks.ts';
 import { anyItemIconUrl } from './itemCard.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, packIconUrl } from './itemIcon.ts';
@@ -109,6 +110,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   let unlocked: readonly string[] = [];
   let room: Room | null = null;
   let onlyHere = false;
+  let buildStyle: typeof BUILD_STYLES[number] | null = null;
   let packsData: PacksData = { gems: 0, unlocked: [], spares: {} };
   let owned: Readonly<Record<string, number>> = {};
 
@@ -167,6 +169,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   // ---------- moving ----------
   const go = (next: readonly string[]): void => {
     if (next[0] !== 'furniture') onlyHere = false;
+    buildStyle = null;
     path = [...next];
     picked = null;
     query = '';
@@ -207,6 +210,27 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       option.addEventListener('click', () => {
         if (onlyHere === here) return;
         onlyHere = here;
+        draw(true);
+        page.querySelector<HTMLButtonElement>('.hub-room-filter [aria-pressed="true"]')?.focus({ preventScroll: true });
+      });
+      row.append(option);
+    }
+    return row;
+  };
+
+  const blockFilter = (): HTMLElement => {
+    const row = el('div', 'hub-room-filter');
+    row.setAttribute('role', 'group');
+    row.classList.add('build-styles');
+    row.setAttribute('aria-label', 'Building materials');
+    for (const style of [null, ...BUILD_STYLES]) {
+      const option = el('button', '', style?.name ?? 'All');
+      option.type = 'button';
+      option.setAttribute('aria-pressed', String(style === buildStyle));
+      option.addEventListener('click', () => {
+        if (style === buildStyle) return;
+        buildStyle = style;
+        picked = null;
         draw(true);
         page.querySelector<HTMLButtonElement>('.hub-room-filter [aria-pressed="true"]')?.focus({ preventScroll: true });
       });
@@ -362,6 +386,12 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       return;
     }
     // Nothing picked: the bar names where you are (the Back chip is at the top of the page; Back and Buy come with a picked thing).
+    if (here?.id === 'blocks' && buildStyle) {
+      const line = buildStyle.name === 'Bridge'
+        ? 'Lay three or more full blocks between banks. Leave space for water underneath.'
+        : 'Start with timber walls, add a window and finish with roof tiles.';
+      return bar.set({ picture: null, name: buildStyle.name, line });
+    }
     if (here) return bar.set({ picture: coverPictures(here.cover, here.link)[0] ?? null, name: here.name, line: here.page ? here.line : `${here.line} ${here.kind === 'group' ? 'Tap a tile to look inside.' : 'Tap a thing to read about it.'}` });
     bar.set({ picture: null, name: packsOnly ? 'Packs' : 'The catalog', line: query.trim() !== '' ? 'Tap a thing to read about it. Buy asks first.' : 'Tap a tile to look inside. Nothing is bought until you press Buy and say yes.' });
   };
@@ -410,7 +440,11 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     } else if (here.page === 'earn') out.push(earnPage());
     else if (here.page === 'find') out.push(findPage());
     else {
-      out.push(cards(here.goods));
+      if (here.id === 'blocks') {
+        out.push(blockFilter());
+        const style = buildStyle;
+        out.push(cards(style ? style.ids.flatMap(id => here.goods.filter(g => g.id === id)) : here.goods));
+      } else out.push(cards(here.goods));
       if (here.goods.some((g) => g.kind === 'pack')) out.push(spareCard(packsData));
     }
     const typing = document.activeElement === search;

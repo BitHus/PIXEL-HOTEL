@@ -115,7 +115,7 @@ export function surveyBoard(state: Pick<GameState, 'quests' | 'realm'>, g: Realm
       id: t.id,
       n: i + 1,
       title: t.title,
-      line: t.line,
+      line: t.id === 'bridge' && g.gen === 2 ? t.line + ' For an extra challenge, bridge a stream dug from a pond.' : t.line,
       where: t.where,
       diagram: t.diagram,
       gems: t.gems,

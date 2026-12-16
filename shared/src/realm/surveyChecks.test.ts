@@ -3,10 +3,11 @@ import { describe, expect, it } from 'vitest';
 import { REALM_GEN } from '../config/realm.ts';
 import { decodeRealm } from './codec.ts';
 import { world2 } from './gen2/world.ts';
-import { kindIndex, R_AIR, R_GRASS, R_STONE, R_WATER, setCell, type RealmGrid } from './grid.ts';
+import { kindIndex, newGrid, R_AIR, R_GRASS, R_STONE, R_WATER, setCell, type RealmGrid } from './grid.ts';
 import { tavernPlot } from './plots.ts';
 import { newRealm, realmSeedFrom } from './state.ts';
-import { checkBridge, checkFloor, checkLantern, checkPlants, checkStair, checkWall, SURVEY_TASK_IDS, surveyCheck, surveyScan } from './surveyChecks.ts';
+import { checkBridge, checkFloor, checkLantern, checkPlants, checkStair, checkWall, streamBridgeAt, SURVEY_TASK_IDS, surveyCheck, surveyScan } from './surveyChecks.ts';
+import { realmWaterFlow } from './water.ts';
 import { flat } from './testKit.ts';
 import type { Plant } from '../room.ts';
 
@@ -193,6 +194,43 @@ describe('DC2 plants: 3 in a row', () => {
     expect(checkPlants(s, plantsAt('2,3,2', '3,3,3', '4,3,4'))).toMatchObject({ done: false, progress: 1 });
     expect(checkPlants(s, plantsAt('2,3,2', '3,4,2', '4,3,2'))).toMatchObject({ done: false, progress: 1 });
     expect(checkPlants(s, plantsAt('junk', '2,3,2')).progress).toBe(1);
+  });
+});
+
+describe('stream bridge placement', () => {
+  it.each(['x', 'z'])('recognises a flowing span along %s and keeps the ordinary bridge valid after damming', axis => {
+    const g = newGrid(2, 1, 96);
+    const cell = (i: number, j = 0, y = 9) => ({ x: 48 + (axis === 'x' ? i : j), y, z: 48 + (axis === 'x' ? j : i) });
+    const ground = (i: number, j: number, kind: number) => {
+      const { x, z } = cell(i, j);
+      setCell(g, x, 8, z, kind);
+    };
+    for (let x = 43; x <= 53; x++) for (let z = 43; z <= 53; z++) {
+      setCell(g, x, 7, z, R_STONE);
+      setCell(g, x, 8, z, R_GRASS);
+    }
+    for (let i = -1; i <= 1; i++) ground(i, 0, R_AIR);
+    ground(0, -2, R_WATER);
+    ground(0, -1, R_AIR);
+    const bridge = (i: number) => {
+      const flow = realmWaterFlow(g, { plants: {} });
+      return streamBridgeAt(g, cell(i), (x, y, z) => flow.some(c => c.x === x && c.y === y && c.z === z));
+    };
+    for (const i of [-1, 1, 0]) {
+      const { x, y, z } = cell(i);
+      put(g, x, y, z, 'dock_planks');
+      expect(bridge(i)).toBe(i === 0);
+    }
+    expect(bridge(1)).toBe(true);
+    expect(bridge(2)).toBe(false);
+    ground(2, 0, R_AIR);
+    expect(bridge(0)).toBe(false);
+    ground(2, 0, R_GRASS);
+    ground(0, -1, R_STONE);
+    expect(bridge(0)).toBe(false);
+    expect(checkBridge(surveyScan(g)).done).toBe(true);
+    for (let i = -1; i <= 1; i++) ground(i, 0, R_WATER);
+    expect(bridge(0)).toBe(false);
   });
 });
 

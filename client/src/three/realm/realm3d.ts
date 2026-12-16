@@ -37,6 +37,7 @@ import {
   sweepTierOf,
   type SweepTier,
   realmHitsNow,
+  streamBridgeAt,
   predictHit,
   queueHit,
   hitDueIn,
@@ -413,6 +414,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   drops.setCull(view.needs);
 
   let active = false;
+  let streamBridgeShown = false;
   // W-B7 DC16 UNDO LINE: the last placed line (a slide-line, a held Action, a tower), 6 s, one chip above the hotbar.
   const undo = setupBlockUndo3d({
     ui: h.ui,
@@ -705,6 +707,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     home = { ...me.c.pos };
     roomSpeed = me.c.speed;
     active = true;
+    streamBridgeShown = false;
     scene.add(me.c.root);
     me.setApron(false);
     setPeopleRim(RIM_WARM);
@@ -1077,6 +1080,10 @@ export function setupRealm3d(h: Realm3dHooks) {
         placedStill = !input.steering && !input.airborne;
         h.block('placed', { id: voiceId(input.tool ?? 'stone') });
         await refresh(res.changed);
+        if (active && !streamBridgeShown && water && streamBridgeAt(g, res.cell, water.flowsAt)) {
+          streamBridgeShown = true;
+          toast('Bridge complete! Water flows underneath.');
+        }
         fx?.burst(res.cell.x, res.cell.y, res.cell.z, kindColors(kindOf(g, res.cell.x, res.cell.y, res.cell.z)).top, 4);
         walker.faceTo(res.cell.x + 0.5, res.cell.z + 0.5);
         h.bagChanged();

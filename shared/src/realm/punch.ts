@@ -71,10 +71,14 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   if (hits < hardness) {
     return { ok: true, kind: 'cracked', state: { ...state, realm: { ...state.realm, cracks: { ...cracks, [key]: { hits, hitAt: at } } } }, cell, hits, hardness };
   }
-  const rolled = blockDrops(getBlockType(blockId), rng, { table: REALM_BLOCK_DROPS }); // LR1: the realm keeps its old table, no gems
+  // Island lanterns are always placed. Return one intact to the bag even when other breaks scatter loot.
+  const reclaim = kind === 'lantern_block';
+  const materials: BlockDrops['materials'] = reclaim
+    ? { lantern_block: 1 }
+    : blockDrops(getBlockType(blockId), rng, { table: REALM_BLOCK_DROPS }).materials;
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
-  const drops: BlockDrops = { materials: rolled.materials, gems };
-  const ground = opts.ground !== false;
+  const drops: BlockDrops = { materials, gems };
+  const ground = !reclaim && opts.ground !== false;
   const inBag = !ground && Object.keys(drops.materials).length > 0;
   const paid = applyChange(state, { reason: 'block_break', ...(inBag ? { materials: drops.materials } : {}), ...(gems > 0 ? { gems } : {}), note: `${kind}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'no_block' };

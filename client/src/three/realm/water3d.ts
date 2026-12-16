@@ -170,6 +170,7 @@ export interface Water3d {
   syncFlow(r: RealmState, instant: boolean): void;
   advanceFlow(ms: number): void;
   flowCount(): number;
+  flowsAt(x: number, y: number, z: number): boolean;
   readonly group: THREE.Group;
   /** The water of chunk (cx, cz) changed (its neighbours are redrawn too: side faces and foam look across the border). */
   dirtyChunk(cx: number, cz: number): void;
@@ -286,6 +287,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
     syncFlow(r, instant) { stream.sync(realmWaterFlow(g, r), instant); },
     advanceFlow: stream.advance,
     flowCount: stream.count,
+    flowsAt: stream.flowsAt,
     dirtyChunk(cx, cz) {
       mark(cx, cz);
       // Side faces and shore foam read one cell across the border.

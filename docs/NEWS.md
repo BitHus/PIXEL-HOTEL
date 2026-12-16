@@ -1,3 +1,6 @@
+2026-12-16 [Island] Pick Bridge or Cabin under Blocks in the catalog or bag. Span running water with three full blocks between banks. Undo works by touch and breaking an island lantern returns it whole.
+2026-12-16 [Kitchen] See who requested a dish at the stove. Use Put on menu at the serving hatch to offer a stocked dish at its existing price.
+2026-12-16 [Building] Make a Lantern block from a copper bar, glass and coal. Hold beach finds for swap costs and a bucket for water tips.
 2026-12-16 [Your land] The island is open for building. Dig a bank to let water run up to five blocks. Dam it to drain the channel. Travel has a direct pin and Tavern takes you home.
 2026-12-16 [Inn] Original starter rooms gain a second dining table, a fireside bench and a stocked kitchen. Original cellars get stores with a clear aisle. Both fireplaces have repaired stonework.
 2026-12-16 [South Beach] Walk through the south arch, gather four finds each tide and trade with Nella for a sailor cap, shell chime, boot planter, shell lamp or fishing net. Build with Shell tile, Rope post and Sea brick from the shop.

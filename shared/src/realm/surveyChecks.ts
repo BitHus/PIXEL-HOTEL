@@ -7,7 +7,7 @@
 // No rng, no time: only the grid and the plants go in.
 import { getBlockType } from '../blockTypes.ts';
 import { SURVEY_BRIDGE_LEN, SURVEY_FLOOR_SIDE, SURVEY_HEADROOM, SURVEY_PLANT_ROW, SURVEY_STAIR_STEPS, SURVEY_WALL_HIGH, SURVEY_WALL_LEN } from '../config/surveyor.ts';
-import { getCell, KIND_SOLID, R_AIR, type RealmGrid } from './grid.ts';
+import { getCell, KIND_SOLID, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import { isStairKind, isTerrainKind, realmBlockId } from './kinds.ts';
 import { protectedPlot } from './plots.ts';
 import { parseRealmKey, type RealmState } from './state.ts';
@@ -87,7 +87,7 @@ export function surveyScan(g: RealmGrid): SurveyScan {
 const air = (g: RealmGrid, x: number, y: number, z: number): boolean => y < g.h && getCell(g, x, y, z) === R_AIR;
 const solid = (g: RealmGrid, x: number, y: number, z: number): boolean => (g.flags[getCell(g, x, y, z)]! & KIND_SOLID) !== 0;
 /** A TILE: a placed full block with open air on top (something to stand on). */
-const tile = (s: SurveyScan, x: number, y: number, z: number): boolean => s.full(x, y, z) && air(s.g, x, y + 1, z);
+const tile = (s: Pick<SurveyScan, 'g' | 'full'>, x: number, y: number, z: number): boolean => s.full(x, y, z) && air(s.g, x, y + 1, z);
 const result = (best: number, target: number, done: boolean): SurveyCheck => ({ done, progress: done ? target : Math.min(best, target - 1), target });
 
 /** The two line directions on the ground. */
@@ -200,6 +200,33 @@ export function checkPlants(s: SurveyScan, plants: RealmState['plants']): Survey
   return result(best, N, false);
 }
 
+function bridgeSpan(s: Pick<SurveyScan, 'g' | 'full'>, x: number, y: number, z: number): boolean {
+  return tile(s, x, y, z) && !solid(s.g, x, y - 1, z);
+}
+
+function anchored(g: RealmGrid, x: number, y: number, z: number, dx: number, dz: number, n: number): boolean {
+  const bank = (bx: number, bz: number): boolean => solid(g, bx, y, bz) || solid(g, bx, y - 1, bz);
+  return n >= SURVEY_BRIDGE_LEN && bank(x - dx, z - dz) && bank(x + dx * n, z + dz * n);
+}
+
+/** Optional island challenge. Inspect only the two deck lines through the new block, using the current runoff. */
+export function streamBridgeAt(g: RealmGrid, { x, y, z }: RealmCell, flows: (x: number, y: number, z: number) => boolean): boolean {
+  if (g.gen !== 2 || solid(g, x, y - 1, z) || !air(g, x, y + 1, z)) return false;
+  const flags = paletteFlags(g);
+  const full = (a: number, b: number, c: number) => (flags[getCell(g, a, b, c)]! & (F_PLACED | F_STAIR)) === F_PLACED;
+  if (!full(x, y, z)) return false;
+  const scan = { g, full };
+  for (const [dx, dz] of LINES) {
+    let start = 0;
+    let end = 1;
+    while (bridgeSpan(scan, x + (start - 1) * dx, y, z + (start - 1) * dz)) start--;
+    while (bridgeSpan(scan, x + end * dx, y, z + end * dz)) end++;
+    if (!anchored(g, x + start * dx, y, z + start * dz, dx, dz, end - start)) continue;
+    for (let i = start; i < end; i++) if (flows(x + i * dx, y - 1, z + i * dz)) return true;
+  }
+  return false;
+}
+
 /**
  * JOB 5: a BRIDGE = a straight run of at least SURVEY_BRIDGE_LEN placed full blocks on one level with open air on top and NOTHING solid
  * under them (air, water, lava), whose both ends meet a BANK: something solid beside the end on the bridge's own level, or one level
@@ -207,7 +234,7 @@ export function checkPlants(s: SurveyScan, plants: RealmState['plants']): Survey
  */
 export function checkBridge(s: SurveyScan): SurveyCheck {
   const N = SURVEY_BRIDGE_LEN;
-  const span = (x: number, y: number, z: number): boolean => tile(s, x, y, z) && !solid(s.g, x, y - 1, z);
+  const span = (x: number, y: number, z: number): boolean => bridgeSpan(s, x, y, z);
   let best = 0;
   for (let i = 0; i < s.placed.length; i += 3) {
     const x = s.placed[i]!;
@@ -218,9 +245,7 @@ export function checkBridge(s: SurveyScan): SurveyCheck {
       if (span(x - dx, y, z - dz)) continue; // not the low end of its run
       let n = 1;
       while (span(x + dx * n, y, z + dz * n)) n++;
-      const bank = (bx: number, bz: number): boolean => solid(s.g, bx, y, bz) || solid(s.g, bx, y - 1, bz);
-      const anchored = bank(x - dx, z - dz) && bank(x + dx * n, z + dz * n);
-      if (n >= N && anchored) return result(N, N, true);
+      if (anchored(s.g, x, y, z, dx, dz, n)) return result(N, N, true);
       if (n > best) best = n;
     }
   }

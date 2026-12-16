@@ -18,6 +18,30 @@ function open() {
 }
 
 describe('the realm through the GameAPI', () => {
+  it('previews the same natural land and spawn as first entry without changing the save', async () => {
+    t = 1000;
+    const state = { ...createNewPlayer(undefined, 0), playerCreated: true, realm: newRealm(41425, undefined, 2) };
+    const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
+    const { api } = LocalGameAPI.open(storage, clock, seededRng(7));
+    const saved = new Map(storage.data);
+    const before = structuredClone(api.snapshot());
+    const preview = await api.getRealm();
+    expect(preview.realm.chunks).not.toEqual(before.realm.chunks);
+    expect(preview.realm.spawn).not.toBeNull();
+    t += 250;
+    const repeated = await api.getRealm();
+    expect(repeated.realm).toBe(preview.realm);
+    expect(repeated.at).toBe(t);
+    expect(api.snapshot()).toEqual(before);
+    expect(storage.data).toEqual(saved);
+
+    const entered = (await api.enterRealm())!;
+    expect(entered.realm).toEqual(preview.realm);
+    expect(entered.body).toEqual(preview.body);
+    expect(api.snapshot().player.seen['land:open-coast']?.firstSeenAt).toBe(t);
+    expect((await api.getRealm()).realm).toEqual(entered.realm);
+  });
+
   it('refuses actions before entering; enter puts the body on the saved spawn', async () => {
     t = 1000;
     const { api } = open();

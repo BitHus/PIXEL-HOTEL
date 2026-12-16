@@ -1,6 +1,37 @@
 import { expect, it } from 'vitest';
-import { getFoodType, recordPairing } from '@pixel-hotel/shared';
-import { batchShortage, hasFishIngredient, recipePairingHints } from './cookingPanel.ts';
+import { addSeen, getFoodType, noteRequestServed, recordPairing, regularKey } from '@pixel-hotel/shared';
+import { batchShortage, hasFishIngredient, recipePairingHints, recipeRequestHints } from './cookingPanel.ts';
+import { stoveRecipes } from './fishSupper.ts';
+
+it('shows only the current open dish for a met regular and skips drinks and completed requests', () => {
+  const id = 'nell_brackwater';
+  const visible = [getFoodType('minnow_skewers'), getFoodType('grilled_perch')];
+  expect(recipeRequestHints({}, visible).size).toBe(0);
+  const met = addSeen({}, regularKey(id), 1, 1);
+  expect([...recipeRequestHints(met, visible)]).toEqual([['minnow_skewers', 'Request from Nell Brackwater']]);
+  const drink = noteRequestServed(met, id, 2);
+  expect(recipeRequestHints(drink, visible).size).toBe(0);
+  const perch = noteRequestServed(drink, id, 3);
+  expect([...recipeRequestHints(perch, visible)]).toEqual([['grilled_perch', 'Request from Nell Brackwater']]);
+  expect(recipeRequestHints(noteRequestServed(perch, id, 4), visible).size).toBe(0);
+});
+
+it('keeps requests on visible cards only, including a fixed recipe with a missing turnip', () => {
+  const id = 'nell_brackwater';
+  const met = addSeen({}, regularKey(id), 4, 1);
+  const seen = noteRequestServed(noteRequestServed(met, id, 2), id, 3);
+  const { missing } = stoveRecipes({ pebble_perch: 1 });
+  expect(recipeRequestHints(seen, missing).has('grilled_perch')).toBe(true);
+  const bag = { pebble_perch: 1, turnip: 1, potato: 1 };
+  expect(recipeRequestHints(seen, stoveRecipes(bag, 'turnip').ready).has('grilled_perch')).toBe(true);
+  const potato = stoveRecipes(bag, 'potato');
+  expect(recipeRequestHints(seen, [...potato.ready, ...potato.missing]).size).toBe(0);
+});
+
+it('combines multiple regulars on a single short recipe line', () => {
+  const seen = addSeen(addSeen({}, regularKey('maudie_fenn'), 1, 1), regularKey('linnet_ash'), 1, 2);
+  expect([...recipeRequestHints(seen, [getFoodType('carrot_soup')])]).toEqual([['carrot_soup', 'Request from Maudie Fenn +1']]);
+});
 
 it('finds a held lake fish anywhere in the recipe, even when the batch needs more', () => {
   expect(hasFishIngredient([{ id: 'potato', have: 1, need: 1 }, { id: 'mudfin', have: 1, need: 1 }])).toBe(true);

@@ -24,6 +24,10 @@ The tavern is the dependable way to earn. A customer sits, orders and pays for a
 4. Return with Tavern from anywhere on land. The inn door is useful even if the player has excavated the original arrival spot. Keep separate Travel destinations for the mine and crypt.
 5. Check on a phone that the bag can select a block or seed, a double tap holds a tool, a long press explains it and an empty stack disappears. The route should remain playable without a second player.
 
+## Local progress after letter 28
+
+The stove names the regular requesting a dish. The serving hatch can put it on the menu at the current price. Test a complete catch through payment next. In Workshop, forge three copper ore for a fee of two gems. Under Carpentry combine the bar with one glass and one coal. Choose Lantern block for the island or Deep lamp for the room. Island placement, reload, recovery and touch Undo passed at 360 px. The catalog and bag share Bridge and Cabin filters. Lay three full blocks between banks with the stream just below the deck. Check a complete cabin with a sloping roof and bridge after rejoining next.
+
 ## Next playable releases
 
 The entries below expand existing roadmap IDs. Each row describes a visible result and the check that should decide whether it ships.
@@ -32,7 +36,7 @@ The entries below expand existing roadmap IDs. Each row describes a visible resu
 | --- | --- | --- | --- |
 | 1 | FH-B, D16, BV1 | Build a cabin with matching roof slopes, corner joins and a bridge over a stream | Rotate and reclaim each piece, follow the roof cutaway, restore the same construction after reconnecting |
 | 2 | MI-12, GA6, KITCHEN | Fish at home or in town, then turn one catch into a house special requested by a guest | Empty hook works, spent bait disappears, one plate pays once using the existing menu price |
-| 3 | D12, MI-14 | Select a seam in the mine, bring ore to the forge and fit an iron lamp to the cabin | Show required ore before spending, deduct once, recover the lamp when rebuilding |
+| 3 | D12, MI-14 | Select a seam in the mine, bring ore to the forge and fit a copper Lantern block to the cabin | Show required ore before spending, deduct once, recover the lamp when rebuilding |
 | 4 | D17, D23, MI-10 | Win a crypt encounter and display a distinctive trophy or wearable variant back home | A loss explains retained loot. Equipping or moving the reward never grants a second copy |
 | 5 | BEACH, D21, D24 | Follow a storm bottle to the lighthouse and earn an original nautical furnishing for a seaside dining room | Show exact costs at Nella, allow a solo route, handle a tide change and a full bag |
 | 6 | O5, F8, O9 | Invite a visitor to see the inn, hotel and a read-only island view with the owner's outfit and latest blocks | Two accounts see identical builds. Visitors cannot edit. Disconnect, private door and a server with older IDs fail safely |

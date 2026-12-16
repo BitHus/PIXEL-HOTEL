@@ -49,7 +49,6 @@ import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from '.
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
-import { moneyWords } from './moneyWord.ts';
 import { createWorkshopBench } from './workshopBench.ts';
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 
@@ -87,8 +86,9 @@ const START_PIECE: Record<GearSlot, [string, string]> = {
   bucket: ['No bucket', 'Water stays where it is.'],
 };
 
-/** SH1: the sub line of an item recipe (a dye, or stained glass with how many one craft makes). */
+/** How to use the crafted item, or the batch size for dyes and stained glass. */
 function itemSub(r: Recipe): string {
+  if (r.makes === 'lantern_block') return 'Place on your land for a warm glow.';
   const n = recipeQty(r);
   const block = getMaterialType(r.makes as MaterialId).group === 'block';
   return block ? `See-through block, ${n} per craft` : n > 1 ? `Dye, ${n} per craft` : 'Dye for stained glass';
@@ -312,7 +312,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       list.append(el('h3', 'rare-finds-head', 'Rare finds'), el('div', 'panel-info', 'Each rare find from the crypt, the mine or a golden tree is the heart of one special piece. Decor only: it makes your rooms shine.'));
       for (const r of all.filter((x) => isRareFindPiece(x.id))) list.append(recipeRow(r, p, ready));
     } else if (tab === 'carpentry') {
-      list.append(el('div', 'panel-info', `Turn blocks into furniture. No ${moneyWords()} and no fee: just the blocks and a few materials. Pieces you cannot afford yet are greyed out.`));
+      list.append(el('div', 'panel-info', 'Make room furniture or a lantern block for your land. Crafting here costs materials only. Missing ingredients are marked.'));
       for (const r of recipesAt('carpentry')) list.append(recipeRow(r, p));
     } else if (tab === 'dye') {
       list.append(el('div', 'panel-info', 'Boil crops into dye, then tint clear glass with it: 4 glass and 1 dye make 4 stained glass blocks you can see through.'));

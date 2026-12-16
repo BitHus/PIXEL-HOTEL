@@ -33,6 +33,7 @@
   {"id": "thatch_rug", "makes": "thatch_rug", "makesKind": "furniture", "station": "carpentry", "inputs": {"thatch": 6, "cloth": 1}},
   {"id": "clay_jug", "makes": "clay_jug", "makesKind": "furniture", "station": "carpentry", "inputs": {"clay": 3}},
   {"id": "stone_planter", "makes": "stone_planter", "makesKind": "furniture", "station": "carpentry", "inputs": {"stone": 3, "dirt": 2}},
+  {"id": "lantern_block", "makes": "lantern_block", "makesKind": "material", "station": "carpentry", "inputs": {"copper_bar": 1, "glass": 1, "coal": 1}},
   {"id": "lantern_post", "makes": "lantern_post", "makesKind": "furniture", "station": "carpentry", "inputs": {"lantern_block": 2, "planks": 2}},
   {"id": "glass_cabinet", "makes": "glass_cabinet", "makesKind": "furniture", "station": "carpentry", "inputs": {"glass": 4, "planks": 4}},
   {"id": "brick_pillar", "makes": "brick_pillar", "makesKind": "furniture", "station": "carpentry", "inputs": {"brick": 4, "stone": 1}},

@@ -5,7 +5,7 @@ import { rngInt, seededRng } from './rng.ts';
 import type { MaterialId, SeenMap, ThingId } from './types.ts';
 
 export const BEACH_TIDE_MS = 20 * 60_000;
-const FINDS: readonly ThingId[] = ['old_boot', 'cork_float', 'driftwood', 'shell'];
+export const BEACH_FINDS: readonly ThingId[] = ['old_boot', 'cork_float', 'driftwood', 'shell'];
 
 /** Separate offers at the pier. The ordinary Workshop recipes keep their own costs. */
 export const BEACH_OFFERS: readonly { kind: 'clothing' | 'furniture'; result: string; cost: Partial<Record<MaterialId, number>> }[] = [
@@ -23,7 +23,7 @@ const marker = (slot: number) => `beach:spot:${slot}`;
 export function beachTide(seen: SeenMap, now: number) {
   const id = Math.floor(now / BEACH_TIDE_MS);
   const nextAt = (id + 1) * BEACH_TIDE_MS;
-  const items = [...FINDS];
+  const items = [...BEACH_FINDS];
   const rng = seededRng(id);
   for (let i = items.length - 1; i > 0; i--) {
     const j = rngInt(rng, 0, i);

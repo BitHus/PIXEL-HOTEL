@@ -1,4 +1,5 @@
 import { expect, it, vi } from 'vitest';
+import type { StashSlot } from '@pixel-hotel/shared';
 import { createNewPlayer, GUIDE_V2_NEW, getFoodType, tickGuideV2 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -33,6 +34,80 @@ it('OW-2 completes the cooking step only if Refill all moved plates into the hat
   expect(guideEvent).toHaveBeenCalledExactlyOnceWith('dish_stocked');
   const walked = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
   expect(tickGuideV2(walked, vi.mocked(guideEvent).mock.calls[0]![0]).ticked).toContain('cook');
+});
+
+function hatchFixture() {
+  const { tavern, items } = createNewPlayer();
+  const stash: StashSlot[] = [];
+  const update = vi.fn();
+  const toast = vi.fn();
+  vi.mocked(createStashPanel).mockReturnValueOnce({ el: {} as HTMLElement, update });
+  const api = {
+    getMenu: vi.fn().mockImplementation(async () => [
+      { id: 'grilled_perch', on: false, stock: stash.length },
+      { id: 'potato_stew', on: true, stock: 1 },
+      { id: 'roasted_turnip', on: false, stock: 0 },
+    ]),
+    addToStash: vi.fn().mockResolvedValue(1),
+    setMenuEntry: vi.fn().mockResolvedValue([{ id: 'grilled_perch', on: true, stock: 2 }]),
+  };
+  const panel = createTavernPanels({} as HTMLElement, {
+    api, toast, items: () => items, panels: { open: 'stash', add: vi.fn(), show: vi.fn() },
+    store: { refresh: vi.fn(), view: { ...tavern, stash }, inv: { materials: {} } },
+  } as unknown as TavernPanelHooks);
+  const hatch = vi.mocked(createStashPanel).mock.calls.at(-1)![1];
+  const offMenu = () => update.mock.calls.at(-1)![5];
+  return { api, stash, hatch, panel, toast, offMenu };
+}
+
+it('keeps a stocked dish off menu until explicitly enabled once, even across two slots', async () => {
+  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
+  panel.openStash();
+  await Promise.resolve();
+  expect(offMenu()).toEqual([]);
+  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 },
+    { pieceUid: 1, slot: 1, dish: 'grilled_perch', plates: 1 },
+    { pieceUid: 1, slot: 2, dish: 'potato_stew', plates: 1 });
+  hatch.put('grilled_perch');
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('1 x Grilled perch in the serving hatch. Off menu.'));
+  expect(api.setMenuEntry).not.toHaveBeenCalled();
+  expect(offMenu()).toEqual(['grilled_perch']);
+  hatch.putOnMenu!('grilled_perch');
+  hatch.putOnMenu!('grilled_perch');
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith('Grilled perch is on the menu.'));
+  expect(api.setMenuEntry).toHaveBeenCalledExactlyOnceWith('grilled_perch', { on: true });
+  expect(offMenu()).toEqual([]);
+});
+
+it('ignores a delayed menu confirmation after reopening the hatch and changing the menu again', async () => {
+  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
+  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 });
+  panel.openStash();
+  await vi.waitFor(() => expect(offMenu()).toEqual(['grilled_perch']));
+  let finish!: () => void;
+  api.setMenuEntry.mockImplementationOnce(() => new Promise(resolve => {
+    finish = () => resolve([{ id: 'grilled_perch', on: true, stock: 1 }]);
+  }));
+  const pending = hatch.putOnMenu!('grilled_perch');
+  panel.openStash();
+  finish();
+  await pending;
+  expect(offMenu()).toEqual(['grilled_perch']);
+  expect(toast).not.toHaveBeenCalled();
+});
+
+it('hydrates on hatch open, keeps failed changes retryable and ignores a vanished plate', async () => {
+  const { api, stash, hatch, panel, toast, offMenu } = hatchFixture();
+  stash.push({ pieceUid: 1, slot: 0, dish: 'grilled_perch', plates: 1 });
+  panel.openStash();
+  await vi.waitFor(() => expect(offMenu()).toEqual(['grilled_perch']));
+  api.setMenuEntry.mockResolvedValueOnce(null);
+  await hatch.putOnMenu!('grilled_perch');
+  expect(toast).toHaveBeenCalledWith('Could not change the menu.');
+  expect(offMenu()).toEqual(['grilled_perch']);
+  stash.length = 0;
+  hatch.putOnMenu!('grilled_perch');
+  expect(api.setMenuEntry).toHaveBeenCalledTimes(1);
 });
 
 it('marks the active drink and dish after cravings unlock and follows the current week on refresh', () => {

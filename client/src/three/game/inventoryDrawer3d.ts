@@ -16,7 +16,7 @@ import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
-import { filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, inventorySections, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
+import { ownedBlockKits, type BlockKit, filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, inventorySections, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
 import {
   applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
@@ -186,6 +186,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     tab = 'all';
   }
   let query = '';
+  let kit: BlockKit | null = null;
   let entries: readonly InvEntry[] = [];
   let picked: string | null = null;
   let dragId: string | null = null;
@@ -228,6 +229,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     b.append(pixelIcon(TAB_ICON[t]), el('span', 'inv3d-tab-name', INV_TAB_LABEL[t]), n);
     b.addEventListener('click', () => {
       tab = t;
+      kit = null;
       grid.scrollTop = 0;
       lastTap = null;
       picked = null;
@@ -364,7 +366,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       n.textContent = counts[t] > 0 ? String(counts[t]) : '';
       b.classList.toggle('none', counts[t] === 0 && t !== 'all');
     }
-    const sections = inventorySections(sortEntries(filterEntries(entries, tab, query), meta.sort, meta), tab);
+    const presets = tab === 'blocks' ? ownedBlockKits(entries) : [];
+    if (kit && !presets.includes(kit)) kit = null;
+    const sections = inventorySections(sortEntries(filterEntries(entries, tab, query, kit), meta.sort, meta), tab);
     if (picked !== null && !sections.some(group => group.entries.some(e => e.id === picked))) picked = null;
     const cell = (e: InvEntry): HTMLElement => {
       // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
@@ -422,7 +426,33 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     };
     empty.textContent = entries.length === 0 ? 'Nothing here yet.' : query.trim() !== '' ? 'Nothing by that name.' : `No ${INV_TAB_LABEL[tab].toLowerCase()} in your bag.`;
     const nodes: HTMLElement[] = [];
+    if (presets.length) {
+      // Keep the filter reachable even if the current search has no matches.
+      const header = el('div', 'inv3d-group inv3d-kits');
+      header.setAttribute('role', 'group');
+      header.setAttribute('aria-label', 'Filter owned blocks');
+      header.append(pixelIcon(TAB_ICON.blocks), el('span', '', INV_TAB_LABEL.blocks));
+      for (const preset of presets) {
+        const toggle = button(preset, 'Filter owned ' + preset.toLowerCase() + ' blocks', () => {
+          kit = kit === preset ? null : preset;
+          lastTap = null;
+          grid.scrollTop = 0;
+          draw();
+          grid.querySelector<HTMLButtonElement>('[data-kit="' + preset + '"]')?.focus({ preventScroll: true });
+        }, 'inv3d-kit');
+        toggle.dataset.kit = preset;
+        toggle.setAttribute('aria-pressed', String(kit === preset));
+        toggle.classList.toggle('on', kit === preset);
+        header.append(toggle);
+      }
+      nodes.push(header);
+      if (!sections.length) nodes.push(empty);
+    }
     for (const section of sections) {
+      if (presets.length) {
+        nodes.push(...section.entries.map(cell));
+        continue;
+      }
       const title = el('h3', 'inv3d-group', section.label);
       title.prepend(pixelIcon(TAB_ICON[tab === 'bait' ? 'bait' : section.entries[0]!.tab]));
       nodes.push(title, ...section.entries.map(cell));
@@ -520,7 +550,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     changed(open) {
       h.bagButton.classList.toggle('on', open);
       lastTap = null;
-      if (!open) find.blur();
+      if (!open) {
+        kit = null;
+        find.blur();
+      }
       else {
         // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).
         if (tab !== 'all' && tab !== 'bait' && tabCounts(entries)[tab] === 0) tab = 'all';

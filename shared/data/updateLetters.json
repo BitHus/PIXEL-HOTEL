@@ -13,6 +13,20 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-29",
+      "title": "Supper by lantern light",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Under Blocks, pick Bridge or Cabin in the catalog and your bag. Lay three full blocks between banks with water running just below.",
+        "Check the stove to see which regular asked for a dish.",
+        "Stock the serving hatch. Tap Put on menu when you want to sell a dish at its usual price.",
+        "Smelt three copper ore at the forge. In Carpentry, use the bar with glass and coal to make a Lantern block for your island.",
+        "Hold a beach find in your bag to check what Nella will trade for it."
+      ],
+      "ps": "P.S. Break your island lantern to get it back whole. Choose Deep lamp for a room."
+    },
+    {
       "id": "2026-12-16-28",
       "title": "An island of your own",
       "seal": "ale",

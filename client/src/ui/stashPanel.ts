@@ -12,6 +12,7 @@ export const STASH_HINT = 'Guests can only order a dish that is in the food stas
 export const STASH_EMPTY_TEXT = 'The food stash has none';
 
 export interface StashHooks {
+  putOnMenu?(dish: MaterialId): void;
   stock?(pieceUid: number, slot: number, dish: MaterialId, qty: number): void;
   /** One click on a dish in the bag: into the stash (as many as fit). */
   put(dish: MaterialId): void;
@@ -23,7 +24,7 @@ export interface StashHooks {
 
 export interface StashPanel {
   readonly el: HTMLElement;
-  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[]): void;
+  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[], offMenu?: readonly MaterialId[]): void;
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
@@ -33,7 +34,7 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];
 
   const draw = (): void => {
-    const [pieces, stash, memo, materials, needs = []] = args;
+    const [pieces, stash, memo, materials, needs = [], offMenu = []] = args;
     if (pieces.length === 0) {
       list.replaceChildren(el('div', 'panel-info', 'There is no serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
       return;
@@ -87,6 +88,22 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
       bag.append(b);
     }
     list.replaceChildren(helpFold(STASH_HINT), slots, refill, el('div', 'catalog-sub stash-bag-head', 'In your bag'), bag);
+    if (hooks.putOnMenu && offMenu.length) {
+      const section = el('div', 'stash-waiting stash-off-menu');
+      section.append(el('strong', '', 'Off menu'));
+      for (const dish of offMenu) {
+        const name = getMaterialType(dish).name;
+        const row = el('div', 'stash-shortfall');
+        const button = textButton('Put on menu', () => {
+          button.disabled = true;
+          hooks.putOnMenu?.(dish);
+        }, 'primary stash-put-on-menu');
+        button.setAttribute('aria-label', 'Put on menu: ' + name);
+        row.append(iconBox(materialIconUrl(dish)), el('div', '', name), button);
+        section.append(row);
+      }
+      list.prepend(section);
+    }
     if (waiting.childElementCount) list.prepend(waiting);
   };
 
