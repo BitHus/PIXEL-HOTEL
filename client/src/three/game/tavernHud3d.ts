@@ -87,7 +87,7 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       h.gems(g);
     },
     bagChanged: h.bagChanged,
-    nightChip: (ms, last) => hud.setNight(ms, last),
+    nightChip: (ms, last, rush) => hud.setNight(ms, last, rush),
     addSignButton: (b) => hud.addSignButton(b),
     // OWNER 1 DEC: chat = online players only; guest talk stays bubbles over heads, never a chat line.
     said: (text, who) => (who === 'guest' ? undefined : chatBus.post({ kind: 'say', who: 'You', text })),

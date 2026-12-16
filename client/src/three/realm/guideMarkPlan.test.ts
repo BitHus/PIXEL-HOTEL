@@ -27,6 +27,7 @@ describe('land mark: which step has one', () => {
     expect(landMarkStep('first_seed')).toBe('seed');
     expect(landMarkStep('plant_dirt')).toBe('plant');
     expect(landMarkStep('harvest_land')).toBe('harvest');
+    expect(landMarkStep('harvest_turnip')).toBe('harvest_turnip');
     expect(landMarkStep('plant_turnip')).toBe('plant'); // FH-B
     expect(landMarkSeed('plant_turnip')).toBe('turnip_seed');
     for (const id of ['plant_dirt', 'punch', 'toString', null]) expect(landMarkSeed(id)).toBeNull();
@@ -136,6 +137,18 @@ describe('land mark: harvest', () => {
     { x: 11, y: 4, z: 10, plantedAt: 50, readyAt: 9000 },
     { x: 30, y: 4, z: 10, plantedAt: 0, readyAt: 400 },
   ];
+  it('marks only unspliced turnips for cooking, even after planting the last seed', () => {
+    const turnip = { x: 14, y: 4, z: 10, plantedAt: 50, readyAt: 5000, seed: 'turnip_seed' } as const;
+    const others = [
+      { ...turnip, x: 11, seed: 'potato_seed', readyAt: 200 },
+      { ...turnip, x: 12, with: 'dirt_seed', readyAt: 300 },
+    ] as const;
+    const w = world({ plants: [...others, turnip], hasSeed: false });
+    expect(pickLandMark('harvest_turnip', w)).toMatchObject({ cell: { x: 14 }, calm: true });
+    expect(pickLandMark('harvest_turnip', { ...w, now: 5000 })).toMatchObject({ cell: { x: 14 }, calm: false });
+    expect(pickLandMark('harvest_turnip', { ...w, plants: others })).toBeNull();
+    expect(pickLandMark('harvest', w)?.cell.x).toBe(11);
+  });
   it('marks the nearest grown plant, lively', () => {
     const m = pickLandMark('harvest', world({ plants, now: 1000 }));
     expect(m?.cell).toEqual({ x: 20, y: 4, z: 10 });

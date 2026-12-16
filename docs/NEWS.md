@@ -1,3 +1,5 @@
+2026-12-16 [Opening rush] Ring the bell and deliver three orders in 90 seconds. Watch the counter beside OPEN and see your time at closing.
+2026-12-16 [Kitchen] The guide follows planted turnips until harvest, even after you plant your last seed.
 2026-12-16 [Tavern] Walk straight from the hall into the kitchen or across to the cellar door by the barrel. The partitions and swing gates are gone.
 2026-12-16 [Bar] Ring the bell directly from the bar menu or hold OPEN. Check the stove and barrel for seeds you already have.
 2026-12-16 [Guide] Closed before the first order? The guide shows how to reopen.

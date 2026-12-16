@@ -103,7 +103,7 @@ export interface TavernLifeHooks {
   /** D-TR9: the lantern button goes beside the OPEN sign. Optional. */
   addSignButton?(b: HTMLElement): void;
   /** K1 slice 3: the time left of a tavern night under the OPEN sign (null = none). Optional. */
-  nightChip?(leftMs: number | null, lastRound: boolean): void;
+  nightChip?(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** The device storage (prefs): the Mug Tower best is kept there. Without it the best lasts for the session only. */
   storage?: SaveStorage;
   /** 2.19 chat drawer: a guest near the avatar said a line (talk), or the waiter (you) called one. Optional. */
@@ -271,7 +271,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let emptySaid = false;
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
-  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last) => h.nightChip?.(ms, last) });
+  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
@@ -551,6 +551,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'served':
+        night.served();
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
         guests.served(e.guestId); // TAVERN 10 DEC: a small cheer before the first sip

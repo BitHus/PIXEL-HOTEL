@@ -37,15 +37,29 @@ export function cookTarget(stepId: string | null, own: GuideV2Target | null, dis
  */
 export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
 
+export type CookGarden = 'plant' | 'growing' | 'harvest' | null;
+
 /** A brew can use up both starter turnips. Keep any other cookable recipe available. */
 export function cookNeedsGarden(bag: Partial<Record<MaterialId, number>>): boolean {
-  return (bag.turnip_seed ?? 0) > 0 && !FOOD_TYPES.some(f => !slotShadowed(f.id) && canCookWith(bag, f));
+  return !FOOD_TYPES.some(f => !slotShadowed(f.id) && canCookWith(bag, f));
 }
 
-export function cookGardenHint(phase: CookPhase | null, needsGarden: boolean, atDoor: boolean, onLand: boolean) {
-  if (phase !== 'start' || !needsGarden) return null;
-  if (onLand) return { line: 'Plant turnip seeds on dirt or grass', short: 'Plant turnips' };
-  return atDoor ? { line: 'Use the garden door to grow turnips', short: 'Grow turnips' } : null;
+export function cookGardenAction(seeds: number, plants: readonly { seed: string; with?: string; readyAt: number }[], now: number): CookGarden {
+  let action: CookGarden = seeds > 0 ? 'plant' : null;
+  for (const p of plants) {
+    if (p.seed !== 'turnip_seed' || p.with) continue;
+    if (p.readyAt <= now) return 'harvest';
+    action = 'growing';
+  }
+  return action;
+}
+
+export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDoor: boolean, onLand: boolean) {
+  if (phase !== 'start' || !action) return null;
+  if (!onLand) return atDoor ? { line: 'Use the garden door for turnips', short: 'Garden door' } : null;
+  if (action === 'harvest') return { line: 'Harvest a ripe turnip', short: 'Harvest turnip' };
+  if (action === 'growing') return { line: 'Wait for your turnips to grow', short: 'Growing' };
+  return { line: 'Plant turnip seeds on dirt or grass', short: 'Plant turnips' };
 }
 
 export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: number, dishInBag: boolean): CookPhase {

@@ -15,6 +15,8 @@ describe('tavern night texts', () => {
     expect(bellRefusedText('nothing', 0)).toContain('tap');
     expect(bellLine({ leftMs: 30_000, lastRound: true }, 0)).toBe('Last round! 0:30 left. Collect payments!');
     expect(bellLine(null, 90_000)).toContain('1:30');
+    expect(bellLine(null, 0)).toContain('Serve 3 in the first 90 seconds!');
+    expect(bellLine({ leftMs: 180_000, lastRound: false }, 90_000)).toContain('Tavern night: 3:00 left.');
     for (const night of [null, { leftMs: 180_000, lastRound: false }]) {
       expect(bellLine(night, 0)).toMatch(/5 payments collected.*2 perfect pours.*3 different items served/);
     }

@@ -38,7 +38,7 @@ export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): 
 export function bellLine(night: { leftMs: number; lastRound: boolean } | null, restMs: number): string {
   if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left. Collect payments!` : `Tavern night: ${clockText(night.leftMs)} left. Aim for ${goalPreview}.`;
   if (restMs > 0) return `The bell rests: ${clockText(restMs)}.`;
-  return `Ring or hold OPEN for 6 minutes of twice the guests. Aim for ${goalPreview}.`;
+  return `Serve 3 in the first 90 seconds! In 6 minutes aim for ${goalPreview}.`;
 }
 
 /** The night card's rows [label, value]. `seatName` = the name of the best seat's piece (null = unknown). */

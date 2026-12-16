@@ -58,8 +58,8 @@ export interface Hud {
   setOpen(open: boolean): void;
   /** The OPEN sign shows only in the tavern. */
   showOpenSign(on: boolean): void;
-  /** K1 slice 3: the night's time left under the OPEN sign (ms; null = no night), 'Last round' in its final minute. */
-  setNight(leftMs: number | null, lastRound: boolean): void;
+  /** Night clock beside OPEN (ms, null = no night), with optional rush progress below. */
+  setNight(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** D-TR9: a small button beside the OPEN sign (shown with it, tavern only). */
   addSignButton(b: HTMLElement): void;
   /** Puts a button (Build) into the column after Catalog. */
@@ -151,6 +151,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   });
   const signWrap = el('span', 'hud3d-signwrap');
   const nightChip = el('span', 'hud3d-night');
+  const nightClock = el('span');
+  const rushBadge = el('span', 'hud3d-rush');
+  nightChip.setAttribute('role', 'timer');
+  nightChip.append(nightClock, rushBadge);
   nightChip.hidden = true;
   signWrap.append(signBtn, nightChip);
   const gems = pill('gems', `${moneyWords(true)}: open the catalog`, h.catalog, 'hud3d-gems');
@@ -314,16 +318,20 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       signBtn.hidden = !on;
       signWrap.hidden = !on;
     },
-    setNight(leftMs, last) {
+    setNight(leftMs, last, rush) {
       if (leftMs !== null && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
       nightOn = leftMs !== null;
       bellHint.hidden = nightOn;
       nightChip.hidden = leftMs === null;
       if (leftMs === null) return;
       const clock = clockText(leftMs);
-      nightChip.textContent = last ? `Last ${clock}` : clock;
+      nightClock.textContent = last ? `Last ${clock}` : clock;
+      rushBadge.hidden = !rush;
+      rushBadge.textContent = rush ?? '';
       nightChip.classList.toggle('last', last);
-      nightChip.title = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
+      const phase = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
+      nightChip.title = `${phase}. ${clock} left.${rush ? ` Rush: ${rush}` : ''}`;
+      nightChip.setAttribute('aria-label', nightChip.title);
     },
     addSignButton(b) {
       signWrap.append(b);

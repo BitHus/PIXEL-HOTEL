@@ -391,7 +391,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         plantable: (x, y, z) => protectedPlot(g, x, z) === null && realmPlantProblem(r, g, { x, y, z }, landMarkSeed(want.step), null) === null && realmTreeAt(r, g, { x, y, z }, now) === null,
         reach: { side: REALM_REACH.side + bonus, up: REALM_REACH.up, down: REALM_REACH.down },
         drops: drops.drops.map((d) => ({ x: d.x / BUILD_CELL, z: d.y / BUILD_CELL, lvl: d.lvl })),
-        plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, plantedAt: p.plantedAt, readyAt: p.readyAt }] : []; }),
+        plants: Object.entries(r.plants).flatMap(([k, p]) => { const c = parseRealmKey(k); return c ? [{ ...c, ...p }] : []; }),
         now,
         hasSeed: want.hasSeed,
       },

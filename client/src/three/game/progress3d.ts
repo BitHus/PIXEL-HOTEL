@@ -38,7 +38,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -645,7 +645,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   });
   // Light poll of what the API shows (as the old guide does): the events no game hook sends.
   const v2Last = { brews: -1, walls: -1, fish: -1, gems: -1, kind: '' as string, run: null as string | null };
-  let v2CookAsked = false;
+  let cookSupplies: 'idle' | 'pending' | 'done' = 'idle';
   let v2BrewAsked = false;
   let v2Brews: TavernView['brews'] = [];
   let v2BrewAts: number[] = [];
@@ -656,7 +656,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   /** TUTORIAL 10 DEC: the wall piece's id in the bag (its drawer cell glows in the decorate step) and a cooked dish in the bag (polled). */
   let v2WallId: string | null = null;
   let v2Dish = false;
-  let v2NeedsGarden = false;
+  let v2Garden: CookGarden = null;
   /** OW-2: the stove batches (polled), for the cook step's phase line (guideFocus.ts cookPhase). */
   let v2Cooks: TavernView['cooks'] = [];
   // W8 "YOUR LAND" + FCC2 DEED MOMENT: is the avatar on the player's OWN land (the claim, not the wilds)? Rule: shared/src/landDeed.ts.
@@ -693,6 +693,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (run !== v2Last.run && run === 'mine') v2Event('mine_found');
     if (run !== v2Last.run && run === 'crypt') v2Event('crypt_entered');
     v2Last.run = run;
+    const suppliesSettled = cookSupplies === 'done'; // Require a fresh inventory after the tutorial grant.
     const [p, inv, t] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern()]);
     // FIRST HOUR A2: a brew that left its barrel is collected, also when Again started a new one before this poll (same count).
     const brewAts = t.brews.map((b) => b.readyAt);
@@ -718,16 +719,24 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2WallId = decorPieceInBag(inv.furniture.map((f) => f.typeId), (id) => getFurnitureType(id));
     v2BagWall = v2WallId !== null;
     v2Dish = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isFoodId(id) && !isDrinkId(id));
-    v2NeedsGarden = cookNeedsGarden(inv.materials);
+    const needsGarden = !v2Dish && !t.cooks.length && cookNeedsGarden(inv.materials);
     if (v2HasSeed && guideV2CanDoNow(v2, GUIDE_V2_SEED_STEP)) v2Event('seed_gained');
     if (v2Last.gems >= 0 && p.wallet.gems < v2Last.gems) v2Event('gems_spent');
     v2Last.gems = p.wallet.gems;
     // A state, not a moment: a cellar built before the step could tick still counts (otherwise nothing happens).
     if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
     // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
-    if (!v2CookAsked && (v2Picked ?? guideV2CurrentAside(v2, barrelStepsAside(v2, v2Brews, Date.now()))?.id) === 'cook') {
-      v2CookAsked = true;
-      void api.ensureTutorialCookSupplies().then(() => h.refresh());
+    const guidingCook = (v2Picked ?? guideV2Forced(v2)?.id ?? guideV2CurrentAside(v2, barrelStepsAside(v2, v2Brews, Date.now()))?.id) === 'cook';
+    if (!guidingCook || !suppliesSettled || !needsGarden) v2Garden = null;
+    if (guidingCook && cookSupplies === 'idle') {
+      cookSupplies = 'pending';
+      void api.ensureTutorialCookSupplies().finally(() => {
+        cookSupplies = 'done';
+        h.refresh();
+      });
+    } else if (guidingCook && suppliesSettled && needsGarden) {
+      const view = await api.getRealm();
+      v2Garden = cookGardenAction(inv.materials.turnip_seed ?? 0, Object.values(view.realm.plants), view.at);
     }
     // I2: the same for the brew step (a player who cooked the starter turnips first could not brew at all); once per save in the rule.
     if (!v2BrewAsked && (v2Picked ?? guideV2Current(v2)?.id) === 'brew' && t.brews.length === 0 && !brewCards(inv.materials).some((c) => c.can)) {
@@ -840,8 +849,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     setGuidePin(there?.pin ?? null);
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
-    const garden = cookPh === 'start' && v2NeedsGarden && h.runOn() === null ? cookGardenHint(cookPh, v2NeedsGarden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
-    setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? (garden ? 'plant_turnip' : step.id) : null, v2HasSeed);
+    const garden = cookPh === 'start' && v2Garden && h.runOn() === null ? cookGardenHint(cookPh, v2Garden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
+    const landStep = garden ? (v2Garden === 'plant' ? 'plant_turnip' : 'harvest_turnip') : step?.id;
+    setGuideLandStep(step && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? landStep ?? null : null, v2HasSeed);
     v2Card.setSquare(there?.line ?? null);
     // LS3 (live smoke 8 Dec): until the first guest orders, the pour step says to wait and pins nothing (the pinned tap stand opened the
     // Taps panel). The tavern view is read twice a second while the pour step shows in the tavern.

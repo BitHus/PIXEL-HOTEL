@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { NIGHT_LAST_ROUND_MS, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_MS, RUSH_TARGET, newTavernRush, rushServe, type TavernRush, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -10,7 +10,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { bellLine, bellRefusedText, bestSeatName, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
+import { bellLine, bellRefusedText, bestSeatName, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { signatureNightRows } from './signature3d.ts';
 import { nightGoals } from './nightGoals.ts';
@@ -23,7 +23,7 @@ export interface Night3dHooks {
   room: RoomView3d;
   scene: THREE.Scene;
   /** The HUD chip under the OPEN sign (null = no night). */
-  setChip(leftMs: number | null, lastRound: boolean): void;
+  setChip(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
 }
 
 /** The warm night light at full swell (intensity of one point light over the room). */
@@ -35,6 +35,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   let readAt = Date.now();
   let here = true;
   let cardWanted = store.view.nightCard !== null;
+  // Only score nights whose start we witnessed. A reload has no delivery history.
+  let rush: TavernRush | null = null;
   /** RUN 3D-5 #17: the tavern's pieces as last seen there, so the card names the best seat also when it opens in another room. */
   let tavernItems: readonly FurnitureItem[] | null = null;
   const inTavern = (): boolean => h.room.room.kind === 'shop';
@@ -64,6 +66,9 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const achieved = goals.filter(({ count, target }) => count >= target).length;
     end.textContent = `${nightEndText(card)} Night goals: ${achieved}/${goals.length}`;
     list.replaceChildren(
+      ...(rush ? [el('div', 'night-row', rush.finishedMs === null
+        ? `Opening rush · ${rush.served}/${RUSH_TARGET} served`
+        : `✓ Opening rush · ${RUSH_TARGET}/${RUSH_TARGET} in ${clockText(rush.finishedMs)}`)] : []),
       ...goals.map(({ label, count, target }) => {
         const row = el('div', 'night-row');
         row.append(el('span', 'night-k', label), el('span', 'night-v', `${count >= target ? '✓ ' : ''}${count}/${target}`));
@@ -117,7 +122,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   };
   const drawChip = (): void => {
     const n = store.view.night;
-    h.setChip(here ? leftNow() : null, n?.lastRound === true || (n !== null && (leftNow() ?? 0) <= NIGHT_LAST_ROUND_MS));
+    const left = here ? leftNow() : null;
+    const remaining = RUSH_MS - (NIGHT_MS - (left ?? 0));
+    const score = rush && remaining > 0
+      ? rush.finishedMs === null ? `${rush.served}/${RUSH_TARGET} · ${clockText(remaining)}` : `✓ ${clockText(rush.finishedMs)}`
+      : null;
+    h.setChip(left, n?.lastRound === true || (left !== null && left <= NIGHT_LAST_ROUND_MS), score);
   };
 
   /** The bell row at the top of the bar's Menu panel (tavernPanels decorateMenu). */
@@ -134,7 +144,9 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       list2.parentElement.insertBefore(row, list2);
     }
     const n = store.view.night;
-    row.querySelector('button')!.disabled = n !== null || store.view.nightRestMs > 0;
+    const bell = row.querySelector('button')!;
+    bell.hidden = n !== null;
+    bell.disabled = n !== null || store.view.nightRestMs > 0;
     row.querySelector('.night-bell-line')!.textContent = bellLine(n ? { leftMs: leftNow() ?? n.leftMs, lastRound: n.lastRound } : null, store.view.nightRestMs);
   };
 
@@ -144,7 +156,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       toast(bellRefusedText(r.reason, r.restMs));
       return;
     }
-    toast('The bell rings! A tavern night: for 6 minutes guests come twice as often.');
+    toast(`Opening rush! Serve ${RUSH_TARGET} orders in ${RUSH_MS / 1000} seconds. Guests arrive twice as often.`);
     await store.refresh();
   }
 
@@ -156,10 +168,17 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
 
   return {
     ring: () => void ring(),
+    served(): void {
+      const left = leftNow();
+      if (!rush || left === null || rush.finishedMs !== null) return;
+      rush = rushServe(rush, NIGHT_MS - left);
+      drawChip();
+    },
     decorateMenu,
     /** A 'night' event from the tavern clock. */
     event(phase: 'start' | 'last_round' | 'end'): void {
       audio3d.night(phase);
+      if (phase === 'start') rush = newTavernRush();
       if (phase === 'last_round') toast('Last round! No new guests now; those finishing may order once more.');
       if (phase === 'end') cardWanted = true;
       void store.refresh();

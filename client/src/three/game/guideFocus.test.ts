@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BREW_STILL_LINE, GUIDE_V2_STEPS } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('steps aside for a waiting learning order only in the tavern, only on the later tavern steps', () => {
@@ -40,14 +40,22 @@ describe('OW-2 the cook step says every press', () => {
   it('uses the garden when a brew leaves seeds but no cookable dish', () => {
     const bag = { turnip_seed: 3 };
     expect(cookNeedsGarden(bag)).toBe(true);
-    expect(cookNeedsGarden({})).toBe(false);
+    const growing = { seed: 'turnip_seed', readyAt: now + 1 };
+    const ripe = { ...growing, readyAt: now };
+    expect(cookGardenAction(0, [], now)).toBeNull();
+    expect(cookGardenAction(1, [{ ...ripe, seed: 'dirt_seed' }, { ...ripe, with: 'dirt_seed' }], now)).toBe('plant');
+    expect(cookGardenAction(0, [growing], now)).toBe('growing');
+    expect(cookGardenAction(3, [growing], now)).toBe('growing');
+    expect(cookGardenAction(0, [growing, ripe], now)).toBe('harvest');
+    expect(cookGardenHint('start', 'growing', false, true)?.line).toContain('Wait');
+    expect(cookGardenHint('start', 'harvest', false, true)?.line).toContain('Harvest');
     expect(cookNeedsGarden({ ...bag, turnip: 1 })).toBe(false);
-    expect(cookGardenHint('start', true, true, false)?.line).toContain('garden door');
-    expect(cookGardenHint('start', true, false, true)?.line).toContain('Plant turnip seeds');
-    expect(cookGardenHint('start', true, false, false)).toBeNull();
-    expect(cookGardenHint('start', false, true, false)).toBeNull();
+    expect(cookGardenHint('start', 'plant', true, false)?.line).toContain('garden door');
+    expect(cookGardenHint('start', 'plant', false, true)?.line).toContain('Plant turnip seeds');
+    expect(cookGardenHint('start', 'plant', false, false)).toBeNull();
+    expect(cookGardenHint('start', null, true, false)).toBeNull();
     for (const phase of ['cooking', 'ready', 'stock', null] as const) {
-      expect(cookGardenHint(phase, true, true, false)).toBeNull();
+      expect(cookGardenHint(phase, 'plant', true, false)).toBeNull();
     }
   });
   it('the phase follows the stove and the bag (state only: right again after a closed panel or a reload)', () => {

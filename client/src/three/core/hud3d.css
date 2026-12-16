@@ -564,8 +564,11 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 #ui .hud3d-night {
   position: absolute;
   top: 50%;
-  right: calc(100% + 2px);
+  right: calc(100% + 4px);
   transform: translateY(-50%);
+  width: max-content;
+  text-align: center;
+  line-height: 1.1;
   white-space: nowrap;
   font-family: var(--font), sans-serif;
   font-size: 16px;
@@ -580,6 +583,42 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 
 #ui .hud3d-night.last {
   color: #f77622;
+}
+
+#ui .hud3d-rush:not([hidden]) {
+  display: block;
+  margin-top: 2px;
+  padding: 2px 4px;
+  border-radius: 5px;
+  background: #241e35;
+  color: #a7f3cc;
+  font-size: 13px;
+}
+
+/* Use the space of the bell hint on small screens. Keep the two clocks from covering the player chip. */
+@media (max-width: 500px) {
+  #ui .hud3d-night:has(.hud3d-rush:not([hidden])) {
+    top: 36px;
+    right: 50%;
+    transform: translateX(50%);
+  }
+  #ui .hud3d-night:has(.hud3d-rush:not([hidden])) > :first-child { display: none; }
+  #ui .hud3d-rush:not([hidden]) { margin-top: 0; padding: 0 3px; font-size: 12px; }
+  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) {
+    gap: 5px;
+  }
+  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) :is(.hud3d-gems, .hud3d-goldpill) {
+    flex-direction: column;
+    justify-content: center;
+    font-size: 13px;
+    line-height: 1;
+    gap: 0;
+    padding: 0 3px;
+  }
+  #ui .hud3d-top:has(.hud3d-goldpill:not([hidden])):has(.hud3d-night:not([hidden])) .hud3d-pill > .pixel-icon {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 /* K1 slice 3: the bell row in the bar's Menu panel and the night card's rows (fits 360 px). */

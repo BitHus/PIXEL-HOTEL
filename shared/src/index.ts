@@ -141,6 +141,7 @@ export * from './cellarRats.ts';
 export * from './forge.ts';
 export * from './tavern.ts';
 export * from './tavernNight.ts';
+export * from './tavernRush.ts';
 export * from './tavernLayout.ts';
 export * from './tavernNightWhy.ts';
 export * from './houseCheer.ts';

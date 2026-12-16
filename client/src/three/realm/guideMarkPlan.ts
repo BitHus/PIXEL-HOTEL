@@ -26,9 +26,9 @@ export const LAND_MARK = {
   everyMs: 200,
 } as const;
 
-export type LandMarkStep = 'punch' | 'pickup' | 'seed' | 'plant' | 'harvest';
+export type LandMarkStep = 'punch' | 'pickup' | 'seed' | 'plant' | 'harvest' | 'harvest_turnip';
 
-const STEP_OF: Readonly<Record<string, LandMarkStep>> = { punch: 'punch', pickup_place: 'pickup', first_seed: 'seed', plant_dirt: 'plant', plant_turnip: 'plant', harvest_land: 'harvest' };
+const STEP_OF: Readonly<Record<string, LandMarkStep>> = { punch: 'punch', pickup_place: 'pickup', first_seed: 'seed', plant_dirt: 'plant', plant_turnip: 'plant', harvest_land: 'harvest', harvest_turnip: 'harvest_turnip' };
 
 /** FH-B: the seed a plant step plants (a food seed needs a soil host: the mark then only stands on dirt or grass); absent = any seed. */
 const SEED_OF: Readonly<Record<string, SeedId>> = { plant_turnip: 'turnip_seed' };
@@ -70,7 +70,7 @@ export interface LandMarkWorld {
   /** Ground drops in block units (x, z = the point they lie at, lvl = their standing level). */
   drops: readonly { x: number; z: number; lvl: number }[];
   /** Plants by their host block. */
-  plants: readonly { x: number; y: number; z: number; plantedAt: number; readyAt: number }[];
+  plants: readonly { x: number; y: number; z: number; seed?: SeedId; with?: SeedId; plantedAt: number; readyAt: number }[];
   /** The API clock (ms): is a plant grown? */
   now: number;
   /** A seed is in the bag (the hotbar shows bag items). */
@@ -191,8 +191,9 @@ export function pickLandMark(step: LandMarkStep, w: LandMarkWorld, prev: LandMar
   // harvest: the nearest grown plant; none grown = the youngest plant (the one just planted), calm.
   const dist = (p: { x: number; z: number }): number => (p.x + 0.5 - w.feet.x) ** 2 + (p.z + 0.5 - w.feet.z) ** 2;
   const order = (a: { x: number; z: number }, b: { x: number; z: number }): number => dist(a) - dist(b) || a.x - b.x || a.z - b.z;
-  const ripe = w.plants.filter((p) => w.now >= p.readyAt).sort(order);
-  const young = ripe.length > 0 ? [] : [...w.plants].sort((a, b) => b.plantedAt - a.plantedAt || order(a, b));
+  const plants = step === 'harvest_turnip' ? w.plants.filter((p) => p.seed === 'turnip_seed' && !p.with) : w.plants;
+  const ripe = plants.filter((p) => w.now >= p.readyAt).sort(order);
+  const young = ripe.length > 0 ? [] : [...plants].sort((a, b) => b.plantedAt - a.plantedAt || order(a, b));
   const p = ripe[0] ?? young[0];
   return p ? { shape: 'plant', cell: { x: p.x, y: p.y, z: p.z }, at: { x: p.x + 0.5, y: p.y + 1.45, z: p.z + 0.5 }, calm: ripe.length === 0 } : null;
 }
