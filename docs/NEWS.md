@@ -1,3 +1,4 @@
+2026-12-16 [Tavern] Choose two different tables on one tray trip and serve both to earn the Last Table waistcoat. Open Wardrobe to see how.
 2026-12-16 [Wardrobe] Earn the Last Table cap by serving a dish and a drink at tables and finishing at a freshly wiped seat. Previous orders count.
 2026-12-16 [Online] Keep your outfit locally while older online spaces show simpler clothing for pieces they do not know.
 2026-12-16 [Tavern] Load two orders, tap the first guest and tap another table's order while walking to deliver both.

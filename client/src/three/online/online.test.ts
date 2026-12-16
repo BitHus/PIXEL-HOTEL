@@ -100,7 +100,7 @@ describe('LiveSocket', () => {
   });
   it('queues a compatible outfit and reconnects with it without changing the local outfit', () => {
     const r = rig();
-    const local = Object.freeze({ ...look, hat: 'last_table_cap', outer: 'cloak', top: 'patch_coat', bottoms: 'vine_wrap', hand: 'lute', back: 'peddler_pack' });
+    const local = Object.freeze({ ...look, hat: 'last_table_cap', outer: 'cloak', top: 'last_table_waistcoat', bottoms: 'vine_wrap', hand: 'lute', back: 'peddler_pack' });
     const joined = { t: 'join', space: 'square', look: { ...look, top: 't_shirt', bottoms: 'trousers', outer: 'cloak' } };
     r.live.join('square', local);
     for (const i of [0, 1]) {
@@ -116,6 +116,7 @@ describe('LiveSocket', () => {
       }
     }
     expect(local.hat).toBe('last_table_cap');
+    expect(local.top).toBe('last_table_waistcoat');
   });
 
   it('keeps supported pieces on immediate joins and covers the previous clothing release and linen', () => {
@@ -131,6 +132,8 @@ describe('LiveSocket', () => {
       ['woodsman_cap', 'check_overshirt', 'rope_sash'],
       ['plumed_beret', 'motley_doublet', 'coin_purse'],
       ['peddler_hat', 'leaf_jerkin', 'rope_sash'],
+      ['last_table_cap', 'patch_coat', 'coin_purse'],
+      ['last_table_cap', 'last_table_waistcoat', 'rope_sash'],
       ['last_table_cap', '', 'coin_purse'],
     ] as const) {
       r.live.join('hotel', { ...look, hat, top, outer, bottoms: '' });

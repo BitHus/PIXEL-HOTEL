@@ -154,6 +154,7 @@ describe('EI-A1 rarity ladder (clothes)', () => {
   it('triangle budget: each piece within the plan (top 320 / bottoms 180 + its effect parts) and every doll under the cap', () => {
     const tris = (L: Look): number => blockyFigureOf(L).geo.getAttribute('position').count / 3;
     const doll = tris(plain());
+    expect(tris({ ...plain(), top: 'last_table_waistcoat', hat: 'last_table_cap' })).toBeLessThan(BLOCKY_MAX_TRIS);
     const rows: string[] = [`plain doll ${doll}`];
     for (const [id, slot] of PACK) {
       const t = tris(wear(id, slot));
@@ -169,6 +170,7 @@ describe('EI-A1 rarity ladder (clothes)', () => {
 
 // EI-A2: the 14 EI-R2 pieces (back / hand / face / shoes + poncho, bell skirt, scarf, ruff, pointed hat) follow the same ladder.
 const A2: [string, keyof Look][] = [
+  ['last_table_waistcoat', 'top'],
   ['bedroll_pack', 'back'], ['short_cape', 'back'], ['moth_wings', 'back'], ['tankard', 'hand'], ['hand_lantern', 'hand'], ['orb_staff', 'hand'],
   ['spectacles', 'face'], ['clogs', 'shoesStyle'], ['pointed_shoes', 'shoesStyle'], ['poncho', 'top'], ['bell_skirt', 'bottoms'], ['long_scarf', 'outer'],
   ['ruff', 'outer'], ['pointed_hat', 'hat'],

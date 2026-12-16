@@ -4,7 +4,7 @@
 // clothing.json) only change the hair, top and bottoms boxes, never the body's size.
 // Boxes only (the hat boxes come from hatParts.ts, step 9g-1; drawn after the hair): the room sprite, the lying drawing and the HTML previews all use it.
 
-import { PALETTE, type AvatarLook } from '@pixel-hotel/shared';
+import { PALETTE, paletteColor, type AvatarLook } from '@pixel-hotel/shared';
 import { DARK_WARM } from './bareStyles.ts';
 import { shade } from './colors.ts';
 import { hatBoxes } from './hatParts.ts';
@@ -93,13 +93,23 @@ function hairBoxes(look: AvatarLook, facing: Facing3): Part[] {
 function armBoxes(look: AvatarLook, x: number, w: number, dim: number): Part[] {
   const shirt = color(look.shirt);
   const skin = color(look.skin);
-  const sleeve = shade(look.top === 'vest' ? UNDERSHIRT : shirt, dim);
+  const sleeve = shade(look.top === 'vest' || look.top === 'last_table_waistcoat' ? UNDERSHIRT : shirt, dim);
   if (look.top === 't_shirt') return [[x, -43, w, 7, sleeve], [x, -36, w, 8, skin], [x, -28, w, 3, skin]];
   return [[x, -43, w, 15, sleeve], [x, -28, w, 3, skin]];
 }
 
 function torsoBoxes(look: AvatarLook, facing: Facing3): Part[] {
   const shirt = color(look.shirt);
+  if (look.top === 'last_table_waistcoat') {
+    const plum = paletteColor('plum');
+    const gold = paletteColor('gold');
+    const navy = paletteColor('navy');
+    if (facing === 'right') return [[-5, -44, 10, 20, plum], [3, -44, 2, 9, navy], [-5, -27, 10, 3, paletteColor('walnut')]];
+    const coat: Part[] = [[-7, -44, 14, 20, plum], [-7, -27, 14, 3, paletteColor('walnut')]];
+    if (facing === 'up') coat.push([-5, -31, 10, 2, navy], [-1, -31, 2, 2, gold]);
+    else coat.push([-4, -44, 8, 6, navy], [-2, -44, 4, 5, UNDERSHIRT], [-1, -38, 2, 3, navy], [-1, -35, 2, 2, gold], [-1, -31, 2, 2, gold], [3, -34, 3, 2, UNDERSHIRT]);
+    return coat;
+  }
   const long = look.top === 'tunic' ? 6 : 0;
   if (facing === 'right') {
     const t: Part[] = [[-5, -44, 10, 20 + long, shirt]];

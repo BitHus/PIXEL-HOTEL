@@ -1,8 +1,10 @@
 ﻿import { describe, expect, it } from 'vitest';
-import { guestLook, tavernSeats, type Guest, type TavernClientEvent, type TrayMug } from '@pixel-hotel/shared';
+import { applyChange, clothingCount, guestLook, leaveCrumbs, readSave, seatKey, tavernSeats, toSaveText, wipeCrumbs, type Guest, type TavernClientEvent, type TrayMug } from '@pixel-hotel/shared';
 import { tableStops } from './tableStops.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
+
+const VEST = 'last_table_waistcoat';
 
 async function open(tray: TrayMug[] = [{ item: 'root_ale' }, { item: 'root_ale' }]) {
   let now = 1_000_000;
@@ -47,9 +49,51 @@ describe('manual second table', () => {
     advance(1);
     expect(served()).toEqual([-2]);
     expect(api.state.tavern.tray).toHaveLength(1);
+    expect(clothingCount(api.state.player, VEST)).toBe(0);
     advance();
     expect(served()).toEqual([-2, -1]);
     expect(api.state.tavern.tray).toEqual([]);
+    expect(clothingCount(api.state.player, VEST)).toBe(1);
+    expect(api.state.player.seen[VEST]?.count).toBe(1);
+  });
+
+  it('can finish both deeds with a dish and drink on one trip, without equipping either', async () => {
+    const { api, order, advance } = await open([{ item: 'roasted_turnip' }, { item: 'root_ale' }]);
+    order(-1).order!.item = 'roasted_turnip';
+    const key = seatKey(order(-2).seat!);
+    api.state.tavern.tidy = wipeCrumbs(leaveCrumbs(undefined, key, 0, 0, api.now() - 2), key, api.now() - 1)!;
+    const before = api.state.look;
+    expect(await api.serveGuest(-1)).toBe(true);
+    expect(await api.serveGuest(-2)).toBe(true);
+    advance();
+    expect(api.state.player.wardrobe).toMatchObject({ last_table_cap: 1, last_table_waistcoat: 1 });
+    expect(api.state.look).toEqual(before);
+    expect(api.state.ledger.filter(e => e.reason === 'deed' && e.clothing?.[VEST])).toHaveLength(1);
+  });
+
+  it('a completed trip cannot replace an earned waistcoat traded away before reload', async () => {
+    const { api, advance, served } = await open();
+    const won = applyChange(api.state, { reason: 'deed', addClothing: [VEST] }, api.now())!;
+    const traded = applyChange(won, { reason: 'trade', removeClothing: { [VEST]: 1 } }, api.now())!;
+    const saved = readSave(toSaveText(traded, api.now()));
+    if (!saved.ok) throw Error(saved.problem);
+    api.state = saved.state;
+    expect(await api.serveGuest(-1)).toBe(true);
+    expect(await api.serveGuest(-2)).toBe(true);
+    advance();
+    expect(served()).toEqual([-1, -2]);
+    expect(clothingCount(api.state.player, VEST)).toBe(0);
+    expect(api.state.player.seen[VEST]?.count).toBe(1);
+  });
+
+  it('two independent deliveries to different tables do not count as one chosen route', async () => {
+    const { api, advance, served } = await open();
+    expect(await api.serveGuest(-1)).toBe(true);
+    advance(1);
+    expect(await api.serveGuest(-2)).toBe(true);
+    advance();
+    expect(served()).toEqual([-1, -2]);
+    expect(clothingCount(api.state.player, VEST)).toBe(0);
   });
 
   it('reserves one of each drink and refuses a repeat or another seat at the same table', async () => {
@@ -85,6 +129,7 @@ describe('manual second table', () => {
     order(-2).order!.item = 'carrot_cider';
     advance();
     expect(served()).toEqual([-1]);
+    expect(clothingCount(api.state.player, VEST)).toBe(0);
     expect(api.state.tavern.tray).toEqual([{ item: 'root_ale' }, { item: 'carrot_cider' }]);
   });
 
@@ -108,6 +153,9 @@ describe('manual second table', () => {
     const bulk = await open();
     expect(await bulk.api.serveAll()).toBe(true);
     expect(await bulk.api.serveGuest(-2)).toBe(false);
+    bulk.advance();
+    expect(bulk.served()).toHaveLength(2);
+    expect(clothingCount(bulk.api.state.player, VEST)).toBe(0);
   });
 
   it('drops the next stop when a player walks away or puts the mugs back', async () => {
@@ -119,6 +167,7 @@ describe('manual second table', () => {
       else await api.returnTray();
       advance();
       expect(served()).toEqual([]);
+      expect(clothingCount(api.state.player, VEST)).toBe(0);
       if (walk) {
         expect(await api.serveGuest(-1)).toBe(true);
         advance();
@@ -135,6 +184,7 @@ describe('manual second table', () => {
       if (when === 'in transit') advance(1);
       order(when === 'first' ? -1 : -2).phase = 'leave';
       advance();
+      expect(clothingCount(api.state.player, VEST)).toBe(0);
       expect(served()).toEqual(when === 'first' ? [] : [-1]);
       expect(api.state.tavern.tray).toHaveLength(when === 'first' ? 2 : 1);
     }

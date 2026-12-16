@@ -186,6 +186,31 @@ const LIGHT = new Set<PaletteName>(['white', 'cream', 'silver', 'butter', 'sand'
 
 // ---------- tops ----------
 export const TOPS: Record<string, Part> = {
+  // D24 Last Table. Plum wool over a cream shirt, with brass buttons and a folded service cloth.
+  last_table_waistcoat: (f) => {
+    const h = f.P.torsoH;
+    const w = f.P.torsoW;
+    torso(f, 'plum', 0.012);
+    sleeves(f, 'cream', 'cream', 'navy', 0.008);
+    footBand(f, 'walnut', 0.072);
+    // A low V and gold-edged turned lapels stay visible below the doll's chin.
+    panel(f, 'cream', [[-0.097, h * 0.83], [0, h * 0.44], [0.097, h * 0.83]], h * 0.66, 0.011);
+    for (const s of [-1, 1]) {
+      panel(f, 'gold', [[s * 0.132, h * 0.79], [s * 0.138, h * 0.58], [0, h * 0.34], [s * 0.10, h * 0.81]], h * 0.57, 0.015);
+      panel(f, 'navy', [[s * 0.127, h * 0.82], [s * 0.129, h * 0.60], [0, h * 0.39], [s * 0.075, h * 0.82]], h * 0.58, 0.019);
+    }
+    // Folded pocket linen, welt and two brass buttons.
+    panel(f, 'cream', [[0.071, h * 0.28], [0.099, h * 0.43], [0.118, h * 0.36], [0.15, h * 0.405], [0.147, h * 0.28]], h * 0.34, 0.025);
+    plate(f, 'navy', 0.105, h * 0.22, h * 0.30, 0.11, 0.029);
+    for (const k of [0.19, 0.36]) dot(f, 'gold', 0.043, 0, h * k, 0.024, 'sheen');
+    // A folded service cloth hangs from the upper arm, clear of the hand and tray.
+    const x = -f.P.armW / 2 - 0.065;
+    f.box('armL', 0.15, 0.25, 0.14, 'cream', x, -0.145, 0, { r: 0.025, s: 1, rz: -0.16 });
+    f.box('armL', 0.155, 0.028, 0.145, 'navy', x - 0.012, -0.222, 0, { r: 0.012, s: 0, rz: -0.16 });
+    // Back cinch and keeper.
+    plate(f, 'navy', w * 0.56, h * 0.235, h * 0.36, 0, 0.014, -1);
+    plate(f, 'gold', 0.056, h * 0.215, h * 0.38, 0, 0.023, -1, 'sheen');
+  },
   // EI-R1: the bound LINEN UNDERCLOTHES (an empty top, look3d LINEN): a plain undyed sand vest with short sleeves, no trim, so
   // a doll is never naked and nothing about it looks like a piece you own.
   linen: (f, L) => {

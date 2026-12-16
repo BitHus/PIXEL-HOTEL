@@ -783,7 +783,9 @@ export const tavernApi = {
         h.emitTavern({ t: 'tray', mugs: h.state.tavern.tray.map((m) => ({ ...m })) });
         return tavernApi.nextAfterDelivery(h);
       }
-      const d = deliverOrder(h.state, h.rng, task.guestId, h.now());
+      // Only a successful first delivery starts a manual task with an explicit final stop.
+      const route = task.manual && task.next === null ? 'manual_second' : undefined;
+      const d = deliverOrder(h.state, h.rng, task.guestId, h.now(), route);
       if (d && spot) {
         const mw = eventsApi.served(h, d.state, d.item); // EV3-1: a warm serve counts for Midwinter Lights
         h.commit(mw.state);

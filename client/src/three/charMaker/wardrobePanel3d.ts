@@ -4,7 +4,7 @@
 // piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
 import './wardrobe3d.css';
-import { CLOTHING_SETS, TIDY_ENABLED, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
+import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -39,7 +39,15 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   const pieces = el('div', 'wd3d-pieces');
   const sets = el('div', 'wd3d-sets');
   const deed = el('div', 'wd3d-info');
-  shell.body.append(outfitsRow, info, deed, pieces, sets);
+  const coat = getClothing('last_table_waistcoat');
+  const route = el('details', 'wd3d-info wd3d-route');
+  route.hidden = true;
+  if (coat?.unlock) {
+    const title = el('summary');
+    title.append(rarityNameEl(coat.name, coat.rank), document.createTextNode(' · How to earn'));
+    route.append(title, el('div', '', coat.unlock));
+  }
+  shell.body.append(outfitsRow, info, deed, route, pieces, sets);
 
   let wardrobe: Readonly<Record<string, number>> = {};
   let look: AvatarLook | null = null;
@@ -174,6 +182,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
           : `Serve ${dish ? 'a drink' : drink ? 'a dish' : 'a dish and a drink'} at tables. Finish at a freshly wiped seat.`;
         deed.replaceChildren(rarityNameEl(cap.name, cap.rank), document.createTextNode(` · ${next}`));
       }
+      route.hidden = TRAY_MAX < 2 || !coat?.unlock || !!w.last_table_waistcoat || !!seen.last_table_waistcoat;
+      route.open = false;
       wardrobe = w;
       look = { ...l };
       armed = -1;

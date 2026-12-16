@@ -304,12 +304,17 @@ export function lastTableProgress(p: Pick<Player, 'seen'>): { dish: boolean; dri
   return { dish, drink };
 }
 
-function grantLastTableCap(state: GameState, at: number): GameState {
-  const cap = 'last_table_cap';
-  if (clothingCount(state.player, cap) > 0 || isSeen(state.player.seen, cap)) return state;
-  const { dish, drink } = lastTableProgress(state.player);
-  if (!dish || !drink) return state;
-  return applyChange(state, { reason: 'deed', addClothing: [cap], note: `deed ${cap}` }, at) ?? state;
+/** A single handover can finish both deeds. No extra service history is kept. */
+function grantLastTableDeeds(state: GameState, at: number, wiped: boolean, secondTable: boolean): GameState {
+  const unearned = (id: string) => !clothingCount(state.player, id) && !isSeen(state.player.seen, id);
+  const pieces: string[] = [];
+  if (wiped && unearned('last_table_cap')) {
+    const { dish, drink } = lastTableProgress(state.player);
+    if (dish && drink) pieces.push('last_table_cap');
+  }
+  if (secondTable && unearned('last_table_waistcoat')) pieces.push('last_table_waistcoat');
+  if (!pieces.length) return state;
+  return applyChange(state, { reason: 'deed', addClothing: pieces, note: `deed ${pieces.join(',')}` }, at) ?? state;
 }
 
 /**
@@ -317,7 +322,7 @@ function grantLastTableCap(state: GameState, at: number): GameState {
  * guest's own item (COD-1: a mug is not tied to the guest it was poured for). Null when that guest no longer waits or the tray
  * has no mug of what they ordered.
  */
-export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null; pairing?: { drink: string; dish: string } } | null {
+export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0, route?: 'manual_second'): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null; pairing?: { drink: string; dish: string } } | null {
   const guest = state.tavern.guests.find((g) => g.id === guestId && g.phase === 'order');
   const taken = guest?.order ? takeMug(state.tavern.tray, guest.order.item) : null;
   if (!guest || !taken) return null;
@@ -347,7 +352,9 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
     player: { ...served0.player, seen: noteRequest(guest, recordServed(pairing ? recordPairing(served0.player.seen, pairing, at) : served0.player.seen, hold.item, at), at) },
   };
   // GP2 THE WHOLE ROUND: the trip this guest was served on; a whole table group on one trip raises a toast (wholeRound.ts).
-  const { state: served, round } = noteDelivery(wiped ? grantLastTableCap(served1, at) : served1, guest.id);
+  const secondTable = route === 'manual_second' && guest.seated && guest.kind2 !== 'bar' && !!guest.seat && hold.pitcher === undefined;
+  const awarded = wiped || secondTable ? grantLastTableDeeds(served1, at, !!wiped, secondTable) : served1;
+  const { state: served, round } = noteDelivery(awarded, guest.id);
   // SK-2: xp for every order handed over (a perfect pour adds a little).
   return { state: grantXp(served, { t: 'order', perfect: hold.perfect === true }, 0), guestId: guest.id, item: hold.item, perfect: hold.perfect === true, tip, round, ...(pairing ? { pairing } : {}) };
 }

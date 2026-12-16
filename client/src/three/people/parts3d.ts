@@ -123,6 +123,15 @@ const hem = (f: F, c: PaletteName, len: number, rb: number, trim?: PaletteName, 
 
 // ---------- tops ----------
 export const TOPS: Record<string, Part> = {
+  last_table_waistcoat: (f) => {
+    torso(f, 'plum');
+    arms(f, 'cream', 'cream', 'navy');
+    f.box('chest', 0.11, 0.22, 0.02, 'cream', 0, 0.20, 0.18, 0.01);
+    for (const sx of [-1, 1]) f.box('chest', 0.06, 0.28, 0.026, 'navy', sx * 0.07, 0.16, 0.195, 0.01, { rz: -sx * 0.35 });
+    for (const y of [0.07, 0.15]) f.ball('chest', 0.022, 'gold', 0, y, 0.21, 1, 1, 0.6, { detail: 0, kind: 'metal' });
+    f.box('armL', 0.13, 0.23, 0.14, 'cream', -0.12, -0.18, 0, 0.025);
+    belt(f, 'walnut');
+  },
   t_shirt: (f, L) => {
     const T = L.topColor;
     torso(f, T[1]);

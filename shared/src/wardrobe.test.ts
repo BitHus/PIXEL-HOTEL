@@ -43,6 +43,19 @@ describe('EI-R1 the wardrobe', () => {
     expect(STARTER_WARDROBE.every((id) => CLOTHING.find((c) => c.id === id)!.slot !== 'hair')).toBe(true);
   });
 
+  it('the Last Table waistcoat is a tavern top wearable only after earning it', () => {
+    const id = 'last_table_waistcoat';
+    const coat = CLOTHING.find((c) => c.id === id);
+    expect(coat).toMatchObject({ slot: 'top', source: 'tavern', rank: 'rare', free: false, pack: false });
+    expect(coat?.unlock).toContain('two tables');
+    expect(coat?.tailor).not.toBe(true);
+    const s = createNewPlayer(undefined, 0);
+    const look = { ...s.look, top: id };
+    const owned = ownedClothing(s.player);
+    expect(lookAllowed(look, owned)).toBe(false);
+    expect(lookAllowed(look, [...owned, id])).toBe(true);
+  });
+
   it('helpers: count, owned list, spares, worn ids, free copies', () => {
     const p = { wardrobe: { hoodie: 3, tunic: 1, apron: 0 } };
     expect(clothingCount(p, 'hoodie')).toBe(3);

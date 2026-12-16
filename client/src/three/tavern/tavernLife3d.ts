@@ -496,10 +496,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
-  // Only a deed adds the cap to seen. Receiving a copy in a trade is not an unlock.
+  // Only deeds add these pieces to seen. Receiving a copy in a trade is not an unlock.
   let capKnown = !!store.player.seen.last_table_cap;
+  let coatKnown = !!store.player.seen.last_table_waistcoat;
   let serveSequence = 0;
-  let serveLine = '';
+  let serveLine: { normal: string; reward: string } | undefined;
   api.onTavern((e) => {
     audio3d.tavern(e);
     house.onEvent(e);
@@ -560,17 +561,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
           const say = [learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
-          if (say) serveLine = say;
+          if (say) serveLine = { normal: say, reward: [learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
           void store.refresh().then(() => {
             if (sequence !== serveSequence) return;
             const line = serveLine;
-            serveLine = '';
-            if (!capKnown && store.player.seen.last_table_cap && store.player.wardrobe.last_table_cap) {
-              capKnown = true;
-              toast(['Last Table cap unlocked!', line].filter(Boolean).join(' '), { label: 'Wardrobe', run: () => h.panels.show('wardrobe') });
-              if (line) h.ui.querySelector('.toast')?.classList.add('toast-long');
-            } else if (line) toast(line);
+            serveLine = undefined;
+            const { seen, wardrobe } = store.player;
+            const cap = !capKnown && !!seen.last_table_cap && !!wardrobe.last_table_cap;
+            const coat = !coatKnown && !!seen.last_table_waistcoat && !!wardrobe.last_table_waistcoat;
+            if (cap || coat) {
+              capKnown ||= cap;
+              coatKnown ||= coat;
+              const pieces = cap && coat ? 'cap and waistcoat' : cap ? 'cap' : 'waistcoat';
+              toast([`Last Table ${pieces} unlocked!`, line?.reward].filter(Boolean).join(' '), { label: 'Wardrobe', run: () => h.panels.show('wardrobe') });
+              if (line || coat) h.ui.querySelector('.toast')?.classList.add('toast-long');
+            } else if (line) toast(line.normal);
           });
         }
         break;
