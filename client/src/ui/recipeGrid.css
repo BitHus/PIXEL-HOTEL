@@ -57,3 +57,38 @@
 /* S-13: the piece you own now = a dark plate with an orange left bar and light text (no cream on bright orange). */
 .forge-tier.current { background: var(--ui-cell, #262b44); border-color: transparent; box-shadow: inset 3px 0 0 var(--ui-accent, #feae34); color: var(--ui-text, #f4e9d0); }
 .forge-tier.current .catalog-name, .forge-tier.current .catalog-sub { color: var(--ui-text, #f4e9d0); }
+
+/* One touch target above the grid. The same gold as the guest favourite on the chalkboard. */
+.panel-frame.ui-panel .cook-top .recipe-jump {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+  margin-top: 5px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.recipe-jump-star { color: var(--gold, #feae34); }
+.recipe-jump-arrow {
+  width: 7px;
+  height: 7px;
+  flex: none;
+  margin: 0 4px 4px auto;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.panel-frame.ui-panel .recipe-grid .recipe-card:focus {
+  outline: 2px solid var(--gold, #feae34);
+  outline-offset: -2px;
+}
+
+/* Narrow phones leave under 100px per column, clipping ingredient names and the Max button. */
+@media (max-width: 349px) {
+  .workshop-panel .panel-frame.ui-panel .recipe-grid { grid-template-columns: minmax(0, 1fr); }
+  .cooking-panel .cook-batch { gap: 4px; flex-wrap: wrap; }
+  .cooking-panel .cook-qty { min-width: 28px; }
+}

@@ -43,7 +43,7 @@
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   align-items: center;
   gap: 8px;
-  margin: 10px 0;
+  margin: 6px 0;
 }
 .garden-border .border-grid {
   display: grid;
@@ -51,7 +51,7 @@
   gap: 2px;
 }
 .garden-border .border-tile {
-  width: min(22px, 5vw);
+  width: clamp(16px, min(5vw, 2.45dvh), 22px);
   aspect-ratio: 1;
   background: #262b44 center / contain no-repeat;
   border-radius: 3px;
@@ -66,3 +66,39 @@
 .garden-border .border-short { color: #ffabaa; }
 .garden-border .border-ready { color: #a8e6b8; }
 .garden-border .border-note { font-size: var(--fs-xs); margin-bottom: 8px; }
+
+.garden-border .border-path {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 6px;
+}
+.garden-border .border-path select {
+  min-height: 44px;
+  min-width: 46%;
+  max-width: 100%;
+  padding: 0 6px;
+  border: 1px solid var(--ui-line);
+  border-radius: 4px;
+  font: inherit;
+  color: var(--ui-text, #ead4aa);
+  background: var(--ui-cell, #262b44);
+  cursor: pointer;
+}
+.garden-border .border-tile.path {
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+.garden-border .border-tile.path::after {
+  content: '';
+  width: 78%;
+  aspect-ratio: 1;
+  background: var(--ui-accent, #feae34);
+  clip-path: polygon(50% 0, 100% 50%, 68% 50%, 68% 100%, 32% 100%, 32% 50%, 0 50%);
+}
+.garden-border [data-path="left"] .path::after { transform: rotate(90deg); }
+.garden-border [data-path="top"] .path::after { transform: rotate(180deg); }
+.garden-border [data-path="right"] .path::after { transform: rotate(-90deg); }

@@ -298,7 +298,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   registerMinigame('bowling', bowling.open);
   registerMinigame('bard_beat', bardBeat.open);
   registerMinigame('claw', claw.open);
-  const decorateMenu = (p: HTMLElement): void => {
+  const decorateMenu = (p: HTMLElement, rows: readonly MenuRowView[]): void => {
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
     bowling.decorateMenu(p);
@@ -307,7 +307,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     renown.decorateMenu(p);
     cheer.decorateMenu(p);
     signature.decorateMenu(p);
-    cravings.decorateMenu(p);
+    cravings.decorateMenu(p, rows);
     regulars.decorateMenu(p);
     visitors.decorateMenu(p);
     groupMenu(p); // UI PASS 1 Dec: bell, Mug Tower etc. into one fold, cravings into another

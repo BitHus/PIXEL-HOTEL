@@ -6,6 +6,7 @@
 import { brewCards, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import { showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
@@ -107,7 +108,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const info = el('div', 'catalog-info');
     const owned = materials[c.id] ?? 0;
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${d.name} (${owned})` : d.name, c.id));
-    if (hooks.craved?.(c.id)) info.append(recipeCraving());
+    if (hooks.craved?.(c.id)) info.append(recipeCraving(d.name));
     info.append(
       el('div', 'catalog-sub', `${brewMugsOf(c.mugs, skills)} mugs, ${cookTimeText(brewMs(c.id, skills))}. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
       needs,
@@ -147,7 +148,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       : null;
     top.replaceChildren(...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
-    list.replaceChildren(...brewCards(materials, hooks.eventDrinks?.() ?? false).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
+    showRecipeGrid(shell.body, top, list, brewCards(materials, hooks.eventDrinks?.() ?? false).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
   };
 
   return {

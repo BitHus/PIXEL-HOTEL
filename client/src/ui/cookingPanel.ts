@@ -11,13 +11,15 @@ import {
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
+import { showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
 
-export function recipeCraving(): HTMLElement {
+export function recipeCraving(name: string): HTMLElement {
   const star = el('div', 'catalog-sub crave-star', '\u2605 Craved this week');
+  star.dataset.recipe = name;
   star.style.color = 'var(--gold, #feae34)';
   return star;
 }
@@ -126,7 +128,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const owned = p.materials[f.id] ?? 0;
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
-    if (hooks.craved?.(f.id)) info.append(recipeCraving());
+    if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
     info.append(
       el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
       needs,
@@ -181,7 +183,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
     // VS 8: a grid of cards, the ones you can cook now first (stable: the data order otherwise).
     const canNow = (f: FoodType): number => (maxBatchWith(player!.materials, f, 1) >= 1 ? 0 : 1);
-    list.replaceChildren(...(player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || (!slotShadowed(f.id) && maxBatchWith(player!.materials, f, 1) >= 1)).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []));
+    showRecipeGrid(shell.body, top, list, player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || (!slotShadowed(f.id) && maxBatchWith(player!.materials, f, 1) >= 1)).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []);
   };
 
   return {

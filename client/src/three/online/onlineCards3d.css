@@ -195,7 +195,17 @@
 #ui .online-visit .online-people:empty {
   display: none;
 }
+/* Each person's controls, including expanded report choices, scroll as one row. */
+#ui .online-visit .online-people-name {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+#ui .online-visit .online-people-row:has(.online-people-mute) .online-people-name {
+  flex-basis: 100%;
+}
 #ui .online-visit .online-people-row {
+  flex: none;
   min-height: 32px;
   padding: 2px 8px;
   border-radius: 6px;

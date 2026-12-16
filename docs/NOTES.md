@@ -1,5 +1,7 @@
 # NOTES
 
+16 Dec PAIRINGS AND RECIPE SHORTCUTS. Reuse TavernStore.player.seen and the existing menu rows in the chalkboard. Discovered pairs show how often they were served and which item needs stock or a switch. Menu status includes stock reserved for orders. The weekly shortcut only targets a starred recipe. BV1 supports a single gap on any edge, leaving planting space unchanged. Here now was checked with ten simulated players at 320, 360 and 412 px, including report, cancel and expiry. No live multiplayer test.
+
 16 Dec LETTER INPUT. A real Chromium click on Past letters hit the canvas because the card inherited pointer-events none from the HUD. The open card now receives pointer input, including scrolling and footer actions. Keep the hidden card and the flying bird out of hit testing. Use real taps when testing this flow.
 
 16 Dec GARDEN BORDERS AND SUPPER. BV1 counts an empty rectangle once per edge cell. The preview spends nothing. D21 uses discovered mixes and current stock in the existing bag inspection line. F-TR5 uses the table height and the same place for preview, meal and empty plate. Chromium 412 px fixture showed four separate plates and two empty dishes on the starter, plus rotation. Moved seats keep their old pickup points. Later letters on a single date use a two-digit suffix starting at -02. Only the day is used to decide when they are due. Old tabs may show a generic update prompt on the first change.

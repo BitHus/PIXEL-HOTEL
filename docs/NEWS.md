@@ -1,3 +1,5 @@
+2026-12-16 [Service] Find known pairings under Cravings this week. Check the tap, food stash and menu switches. Jump to the weekly favourite at an empty barrel or stove.
+2026-12-16 [Garden / Online] Leave a path through a planned border. Here now keeps controls with each name when the square fills up.
 2026-12-16 [Mail] Taps on Quill's letters reach the paper instead of the floor. Open Past letters to catch up or Got it to close.
 2026-12-16 [Garden / bag] Try three border sizes on a cobblestone or hedge block card. Inspect furniture in the bag for seeds from a known mix.
 2026-12-16 [Tavern] Plates clear one another on the starter table and stay in place after supper. Quill can deliver a second letter on the same day.

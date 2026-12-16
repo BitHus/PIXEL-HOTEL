@@ -189,7 +189,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     row.style.cssText = 'display:flex;gap:6px;align-items:center;flex-wrap:wrap';
     const name = document.createElement('span');
     name.textContent = a.name;
-    name.style.flex = '1';
+    name.className = 'online-people-name';
     row.append(name);
     const listed = (current: readonly RemoteAvatar[] = d.store.avatars(performance.now())): boolean => !model.isMuted(a.sid) && !model.reported(a.sid) && !!d.listedHere?.(a, current);
     if (d.visitHere && people && listed(people)) {

@@ -3,7 +3,7 @@
 import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
-import { BED_SIZES, gardenBlock, gardenBorder } from './gardenBorder.ts';
+import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
@@ -75,23 +75,32 @@ function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLE
   const sizes = el('div', 'border-sizes');
   sizes.setAttribute('role', 'group');
   sizes.setAttribute('aria-label', 'Outside dimensions in blocks');
+  const path = el('label', 'border-path', 'Path opening');
+  const edge = el('select');
+  for (const side of PATH_EDGES) {
+    const option = el('option', '', side === 'none' ? 'None' : `${side[0]!.toUpperCase()}${side.slice(1)} edge`);
+    option.value = side;
+    edge.append(option);
+  }
+  path.append(edge);
   const grid = el('div', 'border-grid');
   grid.setAttribute('aria-hidden', 'true');
   const counts = el('div', 'border-counts');
   counts.setAttribute('aria-live', 'polite');
   const preview = el('div', 'border-preview');
   preview.append(grid, counts);
-  fold.append(el('summary', '', 'Plan a garden border'), sizes, preview, el('div', 'border-note', 'One layer on clear, level ground. Planning uses no blocks.'));
+  fold.append(el('summary', '', 'Plan a garden border'), sizes, path, preview, el('div', 'border-note', 'Preview only. One layer on level ground.'));
   let choice: typeof BED_SIZES[number] = BED_SIZES[0];
   const draw = (): void => {
     const have = stock(id);
-    const plan = gardenBorder(choice, have);
+    const plan = gardenBorder(choice, have, PATH_EDGES[edge.selectedIndex]);
+    grid.dataset.path = edge.value;
     const icon = materialIconUrl(id);
     buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(BED_SIZES[i] === choice)));
     grid.style.gridTemplateColumns = `repeat(${plan.width}, 1fr)`;
     grid.replaceChildren(...plan.cells.map((kind) => {
       const tile = el('span', `border-tile ${kind}`);
-      if (kind !== 'inside') tile.style.backgroundImage = `url("${icon}")`;
+      if (kind === 'owned' || kind === 'missing') tile.style.backgroundImage = `url("${icon}")`;
       return tile;
     }));
     counts.replaceChildren(
@@ -103,6 +112,7 @@ function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLE
   };
   const buttons = BED_SIZES.map((size) => textButton(size.join(' × '), () => { choice = size; draw(); }, 'small'));
   sizes.append(...buttons);
+  edge.addEventListener('change', draw);
   fold.addEventListener('toggle', () => { if (fold.open) draw(); });
   return fold;
 }

@@ -1,10 +1,11 @@
 // K1 slice 6 WEEKLY CRAVINGS (3D): the chalkboard card on the bar's Menu tab (this week and the next two: one drink and one dish each;
 // three rows on a phone, three columns on PC; no countdown) and a star on craved menu rows and order chips. Display only: the weeks come
 // from GameAPI.getCravings, the craved ids of now from TavernView.craved, the pay from GuestOrder.craved (shared/src/cravings.ts).
+import { updatePairings } from './pairingBoard3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
-import { festivalLine, foundPairings, isCraved, marketNote, PAIRINGS, type CalendarWeek, type GameAPI, type WeekCravings, type WeeklyRoundUp } from '@pixel-hotel/shared';
+import { festivalLine, isCraved, marketNote, type MenuRowView, type CalendarWeek, type GameAPI, type WeekCravings, type WeeklyRoundUp } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
-import { cravingHow, cravingLine, pairingsLine, weekLabel } from './commissionText.ts';
+import { cravingHow, cravingLine, weekLabel } from './commissionText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { stageOpen } from '../game/stageStore.ts';
 
@@ -53,30 +54,13 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
       .catch(() => undefined);
   };
 
-  // GP3-10: the found pairings line, read from Player.seen (one read at a time; never names an unfound pair).
-  let pairsBusy = false;
-  const refreshPairs = (card: HTMLElement): void => {
-    if (pairsBusy) return;
-    pairsBusy = true;
-    void h.api
-      .getPlayer()
-      .then((p) => {
-        const line = card.querySelector<HTMLElement>('.craving-pairs');
-        if (line) line.textContent = pairingsLine(foundPairings(p.seen), PAIRINGS.length);
-      })
-      .catch(() => undefined)
-      .finally(() => {
-        pairsBusy = false;
-      });
-  };
-
   /** The chalkboard above the Menu list + stars on craved rows (tavernPanels decorateMenu). */
-  const decorateMenu = (panel: HTMLElement): void => {
+  const decorateMenu = (panel: HTMLElement, rows: readonly MenuRowView[]): void => {
     const list = panel.querySelector('.catalog-list');
     if (!list?.parentElement) return;
     // A new week since the last read: read again (cheap, pure on the API side).
     if (board && board.weeks[0] && Date.now() >= board.weeks[0].startMs + 7 * 86_400_000) void load();
-    if (!board) return void load().then(() => decorateMenu(panel));
+    if (!board) return void load().then(() => decorateMenu(panel, rows));
     // STAGED DISCOVERY: the chalkboard (and the stars) wait until the cravings are open (game/stageStore.ts).
     if (!stageOpen('cravings')) {
       panel.querySelector('.craving-board')?.remove();
@@ -100,9 +84,9 @@ export function setupCravings3d(h: { api: GameAPI; store: TavernStore }) {
       const note = marketNote(week); // I5: one calm weekly line, no price, no timer
       card.replaceChildren(el('div', 'catalog-name', 'Cravings'), el('div', 'catalog-sub craving-roundup'), el('div', 'catalog-sub', cravingHow(board.open, board.fromRank)), cols,
         ...(note ? [el('div', 'catalog-sub craving-market', `At the market this week: ${note.good} is up front at ${note.stall}.`)] : []),
-        el('div', 'catalog-sub craving-pairs'));
+        el('div', 'craving-pairs'));
     }
-    refreshPairs(card);
+    updatePairings(card.querySelector<HTMLElement>('.craving-pairs')!, h.store.player.seen, rows);
     refreshCalendar(card);
     guideEvent('craving_seen');
     const craved = h.store.view.craved ?? [];
