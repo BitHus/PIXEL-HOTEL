@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-34",
+      "title": "A weekly visit to Nella",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Bring home the little lighthouse from South Beach to unlock a weekly swap.",
+        "Nella offers a Buoy lamp for a shell and a cork float, or a Rope stool for two pieces of driftwood and two cork floats.",
+        "Check the Town Map for Weekly swap. The offer changes on Monday at midnight UTC."
+      ],
+      "ps": "P.S. Missed a week? You can still make both pieces in Carpentry."
+    },
+    {
       "id": "2026-12-16-33",
       "title": "From barrel to bar",
       "seal": "ale",

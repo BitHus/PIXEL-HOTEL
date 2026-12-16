@@ -15,7 +15,7 @@
 // label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
-  stormBottleProgress, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
+  stormBottleProgress, weeklyBeachOffer, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -631,7 +631,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const current = ++visit;
     task.textContent = '';
     void h.beachSeen().then(seen => {
-      if (current === visit) task.textContent = tasks[stormBottleProgress(seen)];
+      if (current !== visit) return;
+      const weekly = weeklyBeachOffer(seen, Date.now());
+      task.textContent = weekly && !weekly.claimed ? 'Weekly swap' : tasks[stormBottleProgress(seen)];
     }).catch(() => { /* Keep the route available if the player snapshot is unavailable. */ });
     const fair = h.carnival?.() === true;
     const park = h.park?.() === true;

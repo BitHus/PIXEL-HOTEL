@@ -1,4 +1,4 @@
-import { BEACH_OFFERS, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { BEACH_OFFERS, getClothing, getFurnitureType, getMaterialType, stormBottleProgress, weeklyBeachOffer, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import './beachTrade.css';
@@ -48,13 +48,15 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     close();
   }
 
-  const offers = BEACH_OFFERS.map(({ result, cost, kind }) => {
+  type Weekly = NonNullable<ReturnType<typeof weeklyBeachOffer>>;
+  function makeOffer({ result, cost, kind }: (typeof BEACH_OFFERS)[number], weekly?: Weekly) {
     const clothing = kind === 'clothing';
     const name = clothing ? getClothing(result)!.name : getFurnitureType(result).name;
     const row = el('section', 'beach-offer');
     const prize = el('div', 'beach-prize');
     prize.append(icon(clothing ? clothingIconUrl(result) : furnitureIconUrl(result)));
-    const swap = textButton('Swap', () => void trade(result, name), 'beach-swap');
+    const action = weekly?.action ?? 'beach:swap:' + result;
+    const swap = textButton('Swap', () => void trade(action, name, weekly?.resetAt), 'beach-swap');
     swap.dataset.result = result;
     swap.setAttribute('aria-label', 'Swap for ' + name);
     swap.disabled = true;
@@ -67,9 +69,15 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
       return { id, need, amount };
     });
     row.append(prize, el('h3', '', name), swap, costs);
-    list.append(row);
-    return { row, swap, prices, ready: false, result, clothing };
-  });
+    if (weekly) {
+      row.classList.add('beach-weekly');
+      const reset = new Date(weekly.resetAt).toUTCString().slice(5, 11);
+      row.prepend(el('div', 'beach-caption', 'Weekly · Renews ' + reset + ' at 00:00 UTC'));
+    }
+    return { row, swap, prices, ready: false, result, clothing, name, action, weekly: !!weekly };
+  }
+  const offers = BEACH_OFFERS.map(o => makeOffer(o));
+  list.append(...offers.map(o => o.row));
 
   function updateButtons(): void {
     home.disabled = busy;
@@ -80,12 +88,22 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     try {
       const [{ materials }, { wardrobe, seen }] = await Promise.all([api.getInventory(), api.getPlayer()]);
       if (closed) return;
+      const weekly = weeklyBeachOffer(seen, Date.now());
+      // The weekly row is always first when present. Keep the existing buttons stable during swaps.
+      if (offers[0]?.weekly && offers[0].action !== weekly?.action) offers.shift()?.row.remove();
+      if (weekly && !offers[0]?.weekly) {
+        const offer = makeOffer({ kind: 'furniture', result: weekly.result, cost: weekly.cost }, weekly);
+        offers.unshift(offer);
+        list.prepend(offer.row);
+      }
       for (const offer of offers) {
         const step = offer.result === 'beacon_bottle' ? stormBottleProgress(seen) : null;
         const owned = step === 'done' || (offer.clothing && (wardrobe[offer.result] ?? 0) > 0);
         const locked = step === 'shore' || step === 'lighthouse';
-        offer.swap.textContent = owned ? 'Owned' : locked ? 'Locked' : 'Swap';
-        offer.ready = !owned && !locked;
+        const claimed = offer.weekly && weekly?.claimed;
+        offer.swap.textContent = claimed ? 'Claimed' : owned ? 'Owned' : locked ? 'Locked' : 'Swap';
+        if (offer.weekly) offer.swap.setAttribute('aria-label', (claimed ? 'Claimed ' : 'Swap for ') + offer.name);
+        offer.ready = !claimed && !owned && !locked;
         if (step === 'nella' && list.firstChild !== offer.row) list.prepend(offer.row);
         if (locked && !offer.row.querySelector('.beach-caption')) {
           const hint = step === 'shore' ? 'Read the storm bottle on the pier.' : 'Light the striped tower on the shore.';
@@ -106,15 +124,17 @@ export function openBeachTrade(parent: HTMLElement, api: GameAPI, changed: () =>
     updateButtons();
   }
 
-  async function trade(result: string, name: string): Promise<void> {
+  async function trade(action: string, name: string, resetAt?: number): Promise<void> {
     if (closed || busy) return;
     busy = true;
     updateButtons();
     status.textContent = 'Swapping…';
-    const gains = await api.craft('beach:swap:' + result).catch(() => null);
+    const gains = await api.craft(action).catch(() => null);
     if (gains?.length) changed();
     if (closed) return;
-    await refresh(gains?.length ? name + ' added to your bag.' : 'No swap. Check your bag space and supplies.');
+    const expired = resetAt !== undefined && Date.now() >= resetAt;
+    await refresh(gains?.length ? name + ' added to your bag.'
+      : expired ? 'New week. Check Nella’s new offer.' : 'No swap. Check your bag space and supplies.');
     if (closed) return;
     if (gains?.length && tavern) home.hidden = false;
     // A local craft can finish between two taps of the same double tap.

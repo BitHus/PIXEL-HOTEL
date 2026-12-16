@@ -1,4 +1,4 @@
-import { BEACH_FINDS, BEACH_OFFERS, GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
+import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
@@ -13,6 +13,20 @@ describe('itemLinks', () => {
     expect(itemLinks('beacon_bottle').foundIn).toContainEqual({ text: 'Nella on South Beach', note: 'Light the tower first' });
     expect(itemFacts('beacon_bottle').line).toContain('tap to switch');
     expect(itemFacts('shell_chime').line).toContain('tap to play');
+  });
+  it('lists rotating beach trades separately from permanent swaps and Carpentry', () => {
+    for (const id of BEACH_FINDS) {
+      const weekly = itemLinks(id).usedIn.filter(l => l.note?.startsWith('Weekly at Nella’s'));
+      expect(weekly.map(l => l.id)).toEqual(BEACH_WEEKLY_OFFERS.filter(o => o.cost[id]).map(o => o.result));
+    }
+    for (const { result } of BEACH_WEEKLY_OFFERS) {
+      const links = itemLinks(result);
+      expect(links.foundIn).toContainEqual({ text: 'Nella on South Beach', note: 'Weekly rotation after Beacon in a Bottle' });
+      expect(links.madeFrom.map(l => l.note)).toEqual(expect.arrayContaining(['Weekly at Nella’s', 'Carpentry']));
+      expect(links.madeFrom.map(l => l.note)).not.toContain('Nella');
+    }
+    expect(itemLinks('rope_stool').madeFrom).toContainEqual({ text: '2 Driftwood, 2 Cork float', note: 'Weekly at Nella’s' });
+    expect(itemLinks('buoy_lamp').madeFrom).toContainEqual({ text: '1 Shell, 1 Cork float', note: 'Weekly at Nella’s' });
   });
   it('explains the progress shown on expedition displays', () => {
     expect(itemFacts('skull_trophy').line).toContain('Bone King');

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { BEACH_TIDE_MS, beachTide, createNewPlayer, saveKey, seededRng, stormBottleProgress, toSaveText } from '@pixel-hotel/shared';
+import { BEACH_TIDE_MS, beachTide, createNewPlayer, saveKey, seededRng, stormBottleProgress, toSaveText, weeklyBeachOffer, weekStartMs } from '@pixel-hotel/shared';
 import { registerBeachGate } from './beachGate.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -41,4 +41,34 @@ it('allows a storm stop only at its scene gate and commits one exchange across r
   expect(saved.player.materials.shell).toBeUndefined();
   expect(saved.player.materials.driftwood).toBeUndefined();
   expect(saved.player.wallet).toEqual(first.player.wallet);
+});
+
+it('keeps weekly counter claims through a restart and rejects a stale exchange at Monday rollover', async () => {
+  let at = weekStartMs(2972) - 1000;
+  const first = { ...createNewPlayer(undefined, at), playerCreated: true };
+  first.player.seen['beach:storm'] = { count: 3, firstSeenAt: at };
+  Object.assign(first.player.materials, { shell: 3, driftwood: 4, cork_float: 6 });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(first, at) });
+  const open = () => LocalGameAPI.open(storage, () => at, seededRng(7)).api;
+  const api = open();
+  const offer = weeklyBeachOffer(first.player.seen, at)!;
+  expect(await api.craft(offer.action)).toBeNull();
+  const leave = registerBeachGate(api, id => id.startsWith('beach:swap:'));
+  expect(await Promise.all([api.craft(offer.action), api.craft(offer.action)]))
+    .toMatchObject([[{ itemId: offer.result, count: 1 }], null]);
+  api.flushSave();
+  leave();
+  const returned = open();
+  const close = registerBeachGate(returned, () => true);
+  expect(weeklyBeachOffer(returned.snapshot().player.seen, at)?.claimed).toBe(true);
+  expect(await returned.craft(offer.action)).toBeNull();
+  const bag = { ...returned.snapshot().player.materials };
+  at = offer.resetAt;
+  expect(await returned.craft(offer.action)).toBeNull();
+  expect(returned.snapshot().player.materials).toEqual(bag);
+  const next = weeklyBeachOffer(returned.snapshot().player.seen, at)!;
+  expect(next.claimed).toBe(false);
+  expect(await returned.craft(next.action)).toMatchObject([{ itemId: next.result, count: 1 }]);
+  expect(returned.snapshot().player.wallet).toEqual(first.player.wallet);
+  close();
 });

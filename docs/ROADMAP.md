@@ -120,7 +120,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [ ] L2c CARNIVAL. Test the five existing booths, then enable the small version as agreed 14 Dec. Keep EF1-EF7 parked. S. three.
 
 ### South of the square
-- [~] BEACH. [South Beach](PLAN-BEACH.md) has a walkable pier, four finds per twenty minutes and six trades. The pier bottle leads to a light on the shore and a table lamp at Nella. Progress survives the next tide. Mobile players returned to the tavern and toggled the light. Check visitor snapshots on the next compatible server. Next investigate a repeat request with a distinct reward and no forced wait. M. shared+three.
+- [~] BEACH. [South Beach](PLAN-BEACH.md) has a walkable pier, four finds per twenty minutes and six trades. The pier bottle leads to a light on the shore and a table lamp at Nella. Progress survives the next tide. Mobile players returned to the tavern and toggled the light. Check visitor snapshots on the next compatible server. After the beacon, Nella rotates a Buoy lamp and Rope stool each Monday. Check the first weekly trade on a physical phone after an ordinary tide change. M. shared+three.
 - [ ] TW-NPC right after CS-1, same files: now and then a townsperson walks from the square to your tavern door and arrives inside as a guest; a passer-by looks at the sign when closed. Looks only: no change to guest rate or money. (GW-1 done.) M. three.
 
 ## 3. THE TAVERN LOOKS FULL (owner 10 Dec rework; plan docs/PLAN-TAVERN-LOOK-10DEC.md)

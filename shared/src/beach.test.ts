@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BEACH_OFFERS, BEACH_TIDE_MS, beachAction, beachTide, stormBottleProgress } from './beach.ts';
+import { BEACH_OFFERS, BEACH_TIDE_MS, beachAction, beachTide, stormBottleProgress, weeklyBeachOffer } from './beach.ts';
+import { weekStartMs } from './cravings.ts';
 import { carnivalPool } from './carnivalPrizes.ts';
 import { getClothing, hatCatalogPrice, lookAllowed } from './clothing.ts';
 import { useItem } from './itemUse.ts';
@@ -151,6 +152,64 @@ describe('beach finds', () => {
     expect(useItem(won, chime.uid, 0, () => 0)).toBeNull();
     const placed = { ...won, items: won.items.map(i => i.uid === chime.uid ? { ...i, roomId: won.tavern.roomId } : i) };
     expect(useItem(placed, chime.uid, 0, () => 0)?.result).toMatchObject({ kind: 'music', tune: 'shell_chime' });
+  });
+
+  it('requires the finished story and the displayed Monday request, without spending on a stale offer', () => {
+    const monday = weekStartMs(2970);
+    const initial = applyChange(start(), { reason: 'debug', materials: { shell: 3, driftwood: 5, cork_float: 6 } }, monday)!;
+    const shore = beachAction(initial, 'beach:storm:shore', monday)!;
+    const light = beachAction(shore, 'beach:storm:lighthouse', monday)!;
+    const stool = 'beach:swap:weekly:2970:rope_stool';
+    for (const stage of [initial, shore, light]) {
+      expect(weeklyBeachOffer(stage.player.seen, monday)).toBeNull();
+      expect(beachAction(stage, stool, monday)).toBeNull();
+    }
+    const done = beachAction(light, 'beach:swap:beacon_bottle', monday)!;
+    const resetAt = weekStartMs(2971);
+    expect(weeklyBeachOffer(done.player.seen, resetAt - 1)).toEqual({
+      week: 2970, result: 'rope_stool', cost: { driftwood: 2, cork_float: 2 }, action: stool, resetAt, claimed: false,
+    });
+    const lamp = 'beach:swap:weekly:2971:buoy_lamp';
+    expect(beachAction(done, lamp, resetAt - 1)).toBeNull();
+    expect(beachAction(done, stool, resetAt)).toBeNull();
+    expect(beachAction(done, 'beach:swap:weekly:2971:rope_stool', resetAt)).toBeNull();
+    expect(beachAction(done, 'beach:swap:buoy_lamp', resetAt)).toBeNull();
+    expect(done.player.materials).toMatchObject({ shell: 2, driftwood: 4, cork_float: 6 });
+    const traded = beachAction(done, stool, resetAt - 1)!;
+    expect(traded.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { driftwood: -2, cork_float: -2 } });
+    expect(gainsSince(done, traded)).toMatchObject([{ itemId: 'rope_stool', count: 1 }]);
+    expect(beachAction(traded, stool, resetAt - 1)).toBeNull();
+    expect(weeklyBeachOffer(traded.player.seen, resetAt)).toEqual({
+      week: 2971, result: 'buoy_lamp', cost: { shell: 1, cork_float: 1 }, action: lamp, resetAt: weekStartMs(2972), claimed: false,
+    });
+    const lit = beachAction(traded, lamp, resetAt)!;
+    expect(lit.ledger.at(-1)).toMatchObject({ reason: 'craft', materials: { shell: -1, cork_float: -1 } });
+    expect(gainsSince(traded, lit)).toMatchObject([{ itemId: 'buoy_lamp', count: 1 }]);
+    expect(lit.player.wallet).toEqual(initial.player.wallet);
+    const save = readSave(toSaveText(arrangeState(lit), resetAt));
+    if (!save.ok) throw new Error(save.problem);
+    expect(weeklyBeachOffer(save.state.player.seen, resetAt)?.claimed).toBe(true);
+    expect(beachAction(save.state, lamp, resetAt)).toBeNull();
+    expect(beachAction(save.state, stool, monday)).toBeNull();
+    expect(weeklyBeachOffer(save.state.player.seen, weekStartMs(2974))).toMatchObject({ result: 'rope_stool', claimed: false });
+    expect(beachAction(save.state, stool, weekStartMs(2974))).toBeNull();
+  });
+
+  it('leaves a failed weekly swap available until the missing tide find is collected', () => {
+    const now = weekStartMs(2971);
+    const paid = applyChange(start(), { reason: 'debug', materials: { driftwood: 1, shell: 2 } }, now)!;
+    const shore = beachAction(paid, 'beach:storm:shore', now)!;
+    const light = beachAction(shore, 'beach:storm:lighthouse', now)!;
+    const done = beachAction(light, 'beach:swap:beacon_bottle', now)!;
+    const { action } = weeklyBeachOffer(done.player.seen, now)!;
+    expect(beachAction(done, action, now)).toBeNull();
+    expect(done.player.materials.shell).toBe(1);
+    expect(weeklyBeachOffer(done.player.seen, now)?.claimed).toBe(false);
+    const tide = beachTide(done.player.seen, now);
+    const ready = beachAction(done, 'beach:take:' + tide.id + ':' + tide.items.indexOf('cork_float'), now)!;
+    const won = beachAction(ready, action, now)!;
+    expect(won.items.at(-1)?.typeId).toBe('buoy_lamp');
+    expect(weeklyBeachOffer(won.player.seen, now)?.claimed).toBe(true);
   });
 
   it('rejects invalid slots, invented offers and client-specified rewards', () => {

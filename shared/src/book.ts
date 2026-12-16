@@ -131,6 +131,7 @@ export function sourceOf(id: string): string {
   // RF: a rare-find piece says where its star comes from; the find itself names the piece it makes.
   if (isRareFindPiece(id)) parts.push('Crafted from a rare find');
   else if (RECIPES.some((r) => r.makesKind === 'furniture' && r.makes === id)) parts.push('Crafted');
+  if (id === 'rope_stool' || id === 'buoy_lamp') parts.push("South Beach · Nella's weekly trade after the beacon swap");
   const makes = rareFindMakesLine(id);
   if (makes) parts.push(makes);
   if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4

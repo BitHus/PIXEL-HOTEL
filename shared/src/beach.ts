@@ -1,3 +1,4 @@
+import { weekIndexOf, weekStartMs } from './cravings.ts';
 import { clothingCount } from './wardrobe.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -23,6 +24,25 @@ const STORM = 'beach:storm';
 const STOPS = ['shore', 'lighthouse', 'nella', 'done'] as const;
 export function stormBottleProgress(seen: SeenMap): typeof STOPS[number] {
   return STOPS[seen[STORM]?.count ?? 0] ?? 'done';
+}
+
+export const BEACH_WEEKLY_OFFERS: readonly { result: string; cost: Partial<Record<MaterialId, number>> }[] = [
+  { result: 'rope_stool', cost: { driftwood: 2, cork_float: 2 } },
+  { result: 'buoy_lamp', cost: { shell: 1, cork_float: 1 } },
+];
+
+const WEEKLY = 'beach:weekly';
+
+/** Nella's request opens after the lighthouse story. The single marker also blocks clock rollback. */
+export function weeklyBeachOffer(seen: SeenMap, now: number) {
+  if (!Number.isFinite(now) || now < 0 || stormBottleProgress(seen) !== 'done') return null;
+  const week = weekIndexOf(now);
+  const { result, cost } = BEACH_WEEKLY_OFFERS[Math.abs(week % BEACH_WEEKLY_OFFERS.length)]!;
+  const last = seen[WEEKLY];
+  return {
+    week, result, cost, action: `beach:swap:weekly:${week}:${result}`,
+    resetAt: weekStartMs(week + 1), claimed: !!last && weekIndexOf(last.firstSeenAt) >= week,
+  };
 }
 
 function advanceStorm(state: GameState, now: number): GameState {
@@ -60,6 +80,15 @@ export function beachAction(state: GameState, action: string, now: number): Game
     const next = applyChange(state, { reason: 'pickup', materials: { [item]: 1 }, note: action }, now);
     if (!next) return null;
     const seen = { ...next.player.seen, [marker(slot)]: { count: 1, firstSeenAt: now } };
+    return { ...next, player: { ...next.player, seen } };
+  }
+  if (action.startsWith('beach:swap:weekly:')) {
+    const request = weeklyBeachOffer(state.player.seen, now);
+    if (!request || request.claimed || action !== request.action) return null;
+    const materials = Object.fromEntries(Object.entries(request.cost).map(([id, n]) => [id, -n]));
+    const next = applyChange(state, { reason: 'craft', materials, addFurniture: [request.result], note: action }, now);
+    if (!next) return null;
+    const seen = { ...next.player.seen, [WEEKLY]: { count: 1, firstSeenAt: now } };
     return { ...next, player: { ...next.player, seen } };
   }
   const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);

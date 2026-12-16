@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
@@ -83,6 +83,11 @@ export function buildItemLinks(): Index {
   for (const { result, cost } of BEACH_OFFERS) {
     make(result, 'Nella', cost);
     push(ix.foundIn, result, { text: 'Nella on South Beach', note: result === 'beacon_bottle' ? 'Light the tower first' : 'Swap' });
+  }
+  // The card index outlives a week. Show the rotation without promising either prize today.
+  for (const { result, cost } of BEACH_WEEKLY_OFFERS) {
+    make(result, 'Weekly at Nella’s', cost);
+    push(ix.foundIn, result, { text: 'Nella on South Beach', note: 'Weekly rotation after Beacon in a Bottle' });
   }
   // Workshop: furniture, floors and walls.
   for (const r of RECIPES) make(r.makes, r.station === 'carpentry' ? 'Carpentry' : 'Workshop', r.inputs);

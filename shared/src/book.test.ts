@@ -124,6 +124,11 @@ describe('the Book (step 9e)', () => {
     for (const e of bookEntries('enemies')) expect(e.drops).toHaveLength(4);
   });
 
+  it.each(['rope_stool', 'buoy_lamp'])('keeps crafting alongside the weekly beach source for %s', id => {
+    expect(getRecipe(id).station).toBe('carpentry');
+    expect(sourceOf(id)).toBe("Crafted, South Beach · Nella's weekly trade after the beacon swap");
+  });
+
   it('says where things come from, and nothing is "Unknown"', () => {
     expect(sourceOf('slime_gel')).toBe('Drops from: Slime');
     expect(sourceOf('kings_heart')).toBe("Drops from: Bone King, Makes: King's heart bell jar"); // RF: a rare find names its piece

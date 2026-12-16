@@ -69,6 +69,8 @@
   margin-top: 7px;
   padding: 8px 10px;
 }
+.beach-weekly { background: #193b42; border-color: #54a29a; }
+.beach-weekly .beach-caption { margin: 0; color: #ffda92; font-weight: bold; }
 .beach-trade img { image-rendering: pixelated; object-fit: contain; }
 .beach-prize { display: grid; place-items: center; padding: 3px; border-radius: 8px; background: #19192b; }
 .beach-prize img { width: 38px; height: 38px; }
