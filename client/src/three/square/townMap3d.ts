@@ -36,6 +36,7 @@ export interface TownMapHooks {
   goExit(id: string): void;
   /** The Travel map (the button under the board). */
   travel(): void;
+  beach(): void;
   /** L2c: true while the carnival is on for this page (absent = off: its road stays a grey road for later). */
   carnival?(): boolean;
   /** L2e TOWN PARK: true while the park's road is open (park on + the lake discovered); absent = a grey road for later. */
@@ -203,6 +204,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   tip.hidden = true;
   const labels = el('div', 'tw-labels');
   labels.setAttribute('aria-hidden', 'true');
+  const beach = el('button', 'btn primary tw-beach', 'South Beach');
+  beach.type = 'button';
+  beach.addEventListener('click', () => h.beach());
   const travel = el('button', 'btn tw-travel', 'Travel map');
   travel.type = 'button';
   travel.addEventListener('click', () => h.travel());
@@ -215,7 +219,9 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   // The tool row under the board (never over the map): zoom out, zoom in, find me, then the hint.
   const tools = el('div', 'tw-tools');
   tools.append(zOut, zIn, zMe, note);
-  shell.body.append(board, tools, legend, travel);
+  const routes = el('div', 'tw-routes');
+  routes.append(beach, travel);
+  shell.body.append(board, tools, legend, routes);
 
   let pinEls: HTMLButtonElement[] = [];
   /** The town's width / height in cells (the stage keeps it). */

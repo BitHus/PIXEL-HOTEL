@@ -73,20 +73,39 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 
 // ---------- tavern ----------
 
-/** A bar run of w cells (tiles along x, so nothing is rounded on its x ends): walnut plinth, oak body, raised clay panels, a bullnose top, a fat brass rail. */
-function barRun(g: THREE.Group, w: number, lamp = false): void {
-  bx(g, w, 0.12, 0.84, 'walnut', 0, 0, 0, 0);
-  bx(g, w, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
-  const n = Math.max(1, Math.round(w * 2));
-  const pw = w / n;
-  for (let i = 0; i < n; i++) {
-    const x = -w / 2 + pw * (i + 0.5);
-    rb(g, pw - 0.1, 0.54, 0.1, 'clay', x, 0.26, 0.38, 0.05);
-    rb(g, pw - 0.24, 0.3, 0.04, 'sand', x, 0.38, 0.43, 0.02);
+/** One enamel door per cell. Keep the relief behind the single gold tankard in room/barFront.ts. */
+function enamelBar(g: THREE.Group): void {
+  bx(g, 1, 0.84, 0.78, 'green', 0, 0.12, 0, 0);
+  rb(g, 0.94, 0.68, 0.1, 'forest', 0, 0.23, 0.38, 0.045);
+  rb(g, 0.78, 0.38, 0.04, 'green', 0, 0.375, 0.43, 0.018);
+  for (const x of [-0.435, 0.435]) {
+    bx(g, 0.035, 0.5, 0.02, 'gold', x, 0.315, 0.433, 0);
   }
-  // Top: a slab with a round front nose (a cylinder along x) and a light trim line under it.
-  bx(g, w, 0.16, 0.96, 'clay', 0, 0.96, 0, 0);
-  const nose = cy(g, 0.08, 0.08, w, 'clay', 0, 0, 0, 10);
+  // Two flush walnut boards with a recessed join and a honey lip, still 1.12 high.
+  bx(g, 1, 0.16, 0.46, 'walnut', 0, 0.96, -0.25, 0);
+  bx(g, 1, 0.155, 0.04, 'oak', 0, 0.96, 0, 0);
+  bx(g, 1, 0.16, 0.38, 'walnut', 0, 0.96, 0.21, 0);
+  // Match the bullnose end caps where they meet the boards.
+  bx(g, 1, 0.16, 0.08, 'sand', 0, 0.96, 0.44, 0);
+}
+
+/** Tiles along x, so nothing is rounded on its x ends. */
+function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension'): void {
+  bx(g, w, 0.12, 0.84, style === 'bar' ? 'pine' : 'walnut', 0, 0, 0, 0);
+  if (style === 'bar') {
+    enamelBar(g);
+  } else {
+    bx(g, w, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
+    const n = Math.max(1, Math.round(w * 2));
+    const pw = w / n;
+    for (let i = 0; i < n; i++) {
+      const x = -w / 2 + pw * (i + 0.5);
+      rb(g, pw - 0.1, 0.54, 0.1, 'clay', x, 0.26, 0.38, 0.05);
+      rb(g, pw - 0.24, 0.3, 0.04, 'sand', x, 0.38, 0.43, 0.02);
+    }
+    bx(g, w, 0.16, 0.96, 'clay', 0, 0.96, 0, 0);
+  }
+  const nose = cy(g, 0.08, 0.08, w, style === 'bar' ? 'sand' : 'clay', 0, 0, 0, 10);
   nose.rotation.z = Math.PI / 2;
   nose.position.set(0, 1.04, 0.48);
   bx(g, w, 0.035, 0.03, 'sand', 0, 0.925, 0.4, 0);
@@ -99,7 +118,7 @@ function barRun(g: THREE.Group, w: number, lamp = false): void {
   bx(g, w - 0.06, 0.05, 0.16, 'clay', 0, 0.55, -0.46, 0);
   for (let i = 0; i < Math.max(1, Math.round(w * 2)); i++) cy(g, 0.075, 0.08, 0.15, i % 2 ? 'cream' : 'tan', -w / 2 + 0.25 + i * 0.5, 0.6, -0.46, 8);
   bx(g, 0.22, 0.24, 0.03, 'cream', w / 2 - 0.22, 0.78, -0.42, 0);
-  if (lamp) {
+  if (style === 'counter') {
     rb(g, 0.24, 0.05, 0.24, iron('dusk'), w / 2 - 0.3, 1.12, -0.2, 0.02);
     cy(g, 0.08, 0.08, 0.2, glow('butter', 1.2), w / 2 - 0.3, 1.17, -0.2, 8);
     rb(g, 0.26, 0.05, 0.26, iron('dusk'), w / 2 - 0.3, 1.37, -0.2, 0.02);
@@ -646,11 +665,11 @@ function hangingLantern(g: THREE.Group): void {
 
 /** Round 1 (2 Dec): the rebuilt pieces by furniture type id. */
 export const CHUNKY_MODELS: Record<string, Build> = {
-  bar: (g) => barRun(g, 1),
-  counter: (g, w) => barRun(g, w, true),
+  bar: (g) => barRun(g, 1, 'bar'),
+  counter: (g, w) => barRun(g, w, 'counter'),
   // ICONS R12: the counter extension = the bar run + a striped bar towel over its front nose (the plain bar piece has none).
   counter_ext: (g) => {
-    barRun(g, 1);
+    barRun(g, 1, 'extension');
     rb(g, 0.3, 0.03, 0.2, 'cream', 0.18, 1.125, 0.4, 0.012);
     rb(g, 0.3, 0.42, 0.035, 'cream', 0.18, 0.72, 0.575, 0.015);
     for (const y of [0.8, 0.92]) bx(g, 0.31, 0.04, 0.04, 'crimson', 0.18, y, 0.586, 0);

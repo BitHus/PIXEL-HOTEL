@@ -504,6 +504,13 @@ export const HATS: Record<string, HatDef> = {
     f.box('head', 0.08, 0.04, 0.34, 'outline', 0, 0.62, 0, 0.015);
     f.cyl('head', 0.275, 0.275, 0.05, b, 0, 0.45, 0, 14, { kind: 'metal', sz: OVAL });
   } },
+  sailor_cap: { hides: 'front', fallback: ['white', 'navy'], build: (f, a, b) => {
+    f.cyl('head', 0.309, 0.312, 0.109, b, 0, 0.38, 0, 16, { sz: OVAL });
+    f.box('head', 0.42, 0.03, 0.15, b, 0, 0.38, 0.27, 0, { rx: -0.07 });
+    f.cyl('head', 0.369, 0.313, 0.096, a, 0, 0.48, 0, 16, { sz: OVAL });
+    f.cyl('head', 0.352, 0.377, 0.04, a, 0, 0.57, 0, 16, { sz: OVAL });
+    f.ball('head', 0.046, 'gold', 0, 0.439, 0.312 * OVAL, 1, 1, 0.48, { detail: 0, kind: 'metal' });
+  } },
   last_table_cap: { hides: 'front', fallback: ['navy', 'cream'], build: (f, a, b) => {
     f.cyl('head', 0.304, 0.312, 0.102, 'dusk', 0, 0.38, 0, 16, { sz: OVAL });
     f.cyl('head', 0.314, 0.316, 0.023, b, 0, 0.43, 0, 16, { sz: OVAL });

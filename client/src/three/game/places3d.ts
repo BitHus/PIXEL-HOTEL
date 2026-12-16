@@ -85,6 +85,7 @@ export interface Places3dHooks {
   /** ONE WORLD (world=one): the Travel map drops the land and farm pins (W3). */
   oneWorld?: boolean;
   /** CS1 THE CASTLE SQUARE (flag on: square/squareFlag.ts): the catalog's buy flows for its stalls; absent = no square pin. */
+  bagChanged(): void;
   square?: { buys: StallBuys; buysAt?(stall: StallId): StallBuys; hudForSquare(on: boolean): void; sunFollow?(at: { x: number; z: number } | null): void };
   /** L2c THE CARNIVAL GROUNDS (flag on: api/carnivalFlag.ts carnivalOn; needs the square, its road leaves from the town): absent = no carnival. */
   carnival?: { popups?: GainPopups; bagChanged?(): void };
@@ -379,7 +380,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     square = setupSquare3d({
       api, ui: h.ui, panels, toast, view, me, seats,
       show: showData,
-      showTravel: () => panels.show('travel'),
+      bagChanged: h.bagChanged,
       goHotel: () => void hotel?.enterLobby(),
       // TOWN MAP slice 1: your tavern's facade door on the square opens your tavern (the Travel map's tavern pin, same entry).
       goTavern: () => goPlace('shop'),

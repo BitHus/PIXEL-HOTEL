@@ -18,7 +18,6 @@ import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
-import { addParkour } from '../outdoors/parkour3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { REALM_DOOR_ID, type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
@@ -64,6 +63,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const places = setupPlaces3d({
     api, ui, panels, toast, view, me,
     gold: h.gold,
+    bagChanged: () => void h.refresh(),
     // FH-B LAND CHAPTER: the tavern's garden door opens your land for everyone (LAND_DOOR_ENABLED; before: only the ONE WORLD trial, ?world=one).
     opensRealm: (kind, doorId) => doorOpensRealm(h.worldMode, kind, doorId),
     enterRealm: h.enterRealm,
@@ -146,7 +146,6 @@ export function setupRooms3d(h: Rooms3dHooks) {
   });
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
-  addParkour(lake, { api, me, toast, scene: h.scene, ui: h.ui }); // D13 the practice course by the park (outdoors/parkour3d.ts)
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
   return { places, paint, roomPanel, lake };

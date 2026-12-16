@@ -1,3 +1,7 @@
+2026-12-16 [South Beach] Walk through the south arch, gather four finds each tide and trade with Nella for a sailor cap, shell chime, boot planter, shell lamp or fishing net. Build with Shell tile, Rope post and Sea brick from the shop.
+2026-12-16 [Bag] Choose bait and seeds in the bag. Double-tap a rod or a hand tool to hold it. Town Park has clear banks again.
+2026-12-16 [Tavern] A new serving counter, stocked cabinets, warm arched windows and inlaid hall boards.
+2026-12-16 [Kitchen] Hold a crop to see a dish. Choose Cook with at the stove to see matching recipes and what a larger batch still needs.
 2026-12-16 [Tavern] Serve shows who gets the ready mug. Unanswered riddles no longer claim drinks.
 2026-12-16 [Hotel] Visit again at reception and in Open doors. Turning a fence, trellis, pane or stair now updates its model immediately.
 2026-12-16 [Build] Add limewash, a grape trellis and terracotta edging to a hotel garden. On land each has its own painted cube.

@@ -722,7 +722,7 @@ export function stallRect(id: StallId): Rect | null {
   return s ? { x: s.cell.c * BUILD_CELL, y: s.cell.r * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL } : null;
 }
 
-/** The south arch (px): stepping onto it opens the Travel map (back home). */
+/** The south arch (px): exit to South Beach. */
 export function squareArchRect(): Rect {
   return { x: (data.square.door - 1) * BUILD_CELL, y: (SQUARE_H - 1) * BUILD_CELL, w: 2 * BUILD_CELL, h: BUILD_CELL };
 }

@@ -86,6 +86,58 @@
   outline-offset: -2px;
 }
 
+/* Keep the stove grid in view when the bag holds a whole garden. */
+.cook-top .cook-crops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-top: 5px;
+  padding: 3px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  touch-action: manipulation;
+  scrollbar-width: thin;
+  scroll-padding-inline: 3px;
+}
+.cook-crops .cook-with {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--ui-text);
+}
+.panel-frame.ui-panel .cook-crops .btn {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 44px;
+  min-height: 44px;
+  height: auto;
+  padding: 4px 8px;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+}
+.cook-crops .cook-crop img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.panel-frame.ui-panel .cook-top .cook-crops .btn[aria-pressed='true'] {
+  background: var(--ui-accent);
+  color: var(--ui-line);
+  box-shadow: inset 0 1px 0 #fee761, 0 0 0 1px var(--ui-line);
+}
+.recipe-grid .recipe-card .cook-missing {
+  font-size: var(--fs-sm);
+  line-height: 1.35;
+  color: var(--ui-cream, #fff1d6);
+  overflow-wrap: anywhere;
+}
+
 /* Narrow phones leave under 100px per column, clipping ingredient names and the Max button. */
 @media (max-width: 349px) {
   .workshop-panel .panel-frame.ui-panel .recipe-grid { grid-template-columns: minmax(0, 1fr); }

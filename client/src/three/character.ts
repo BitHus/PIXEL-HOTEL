@@ -54,6 +54,13 @@ export class Character {
   private carrying = false;
   private mood: Mood = 'neutral';
   private heldId: HeldId | null = null;
+  private bagTool: HeldId | null = null;
+  /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. */
+  equipTool(id: HeldId | null): void {
+    const replace = this.heldId === null || this.heldId === this.bagTool;
+    this.bagTool = id;
+    if (replace) this.hold(id);
+  }
   private heldObj: THREE.Object3D | null = null;
   private now = 0;
   /** WINGS 10 DEC: 0..1 in the air (from how fast groundY changes: a jump or a fall), eased; worn wings beat fast (pose3d wingPose). */
@@ -228,6 +235,7 @@ export class Character {
 
   /** Something in the right hand (null = empty). */
   hold(id: HeldId | null): void {
+    id ??= this.bagTool;
     if (id === this.heldId) return;
     if (this.heldObj) this.heldObj.removeFromParent();
     this.heldObj = id ? heldModel(id) : null;

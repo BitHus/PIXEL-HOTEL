@@ -1,8 +1,8 @@
 // The fixed strip between the brewhouse gate and the serving pass, behind the original staff lane.
 // The kitchen's existing north-wall batch hides each bay separately for player decor and cutaway.
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { BUILD_CELL, roomAnnex, roomApart, startSpotsOf, wallPieces, type PaletteName, type Room } from '@pixel-hotel/shared';
-import { cyl } from '../../kit.ts';
+import { cyl, mat } from '../../kit.ts';
 import { innDoorCells } from '../doorCells.ts';
 import { disc, slab, type YieldBatch } from './shellKit.ts';
 
@@ -51,45 +51,100 @@ export function backBarBays(room: Room): Bay[] {
   return bays;
 }
 
-function bottle(g: THREE.Group, x: number, colour: PaletteName, tall: boolean): void {
-  const h = tall ? 0.28 : 0.21;
-  cyl(g, 0.087, 0.11, h, colour, x, 1.66, 0.16, 6);
-  slab(g, 0.082, 0.11, 0.082, colour, x, 1.66 + h, 0.16);
-  slab(g, 0.1, 0.04, 0.1, 'tan', x, 1.76 + h, 0.16);
-  slab(g, 0.13, 0.085, 0.024, tall ? 'cream' : 'sand', x, 1.73, 0.25);
+// Thin inlays face into the hall. Only the projecting timber, vessels and hoops need solid sides.
+function face(g: THREE.Group, colour: PaletteName | THREE.Material, w: number, h: number, x: number, y: number, z: number, angle = 0): void {
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(w, h), typeof colour === 'string' ? mat(colour) : colour);
+  panel.position.set(x, y, z);
+  panel.rotation.z = angle;
+  panel.receiveShadow = true;
+  g.add(panel);
 }
 
-function mug(g: THREE.Group, x: number, side: number): void {
-  cyl(g, 0.105, 0.115, 0.23, 'cream', x, 1.14, 0.16, 5);
-  slab(g, 0.095, 0.13, 0.085, 'cream', x + side * 0.121, 1.19, 0.16);
-  cyl(g, 0.11, 0.11, 0.04, 'steel', x, 1.36, 0.16, 5);
+/** A fanlight in the same reserved window opening as the side walls. Glass follows the room's day/night cycle. */
+export function taproomWindow(g: THREE.Group, glass: THREE.Material): void {
+  const spring = 1.48;
+  slab(g, 0.8, 0.09, 0.19, 'walnut', 0, 1, 0.085);
+  face(g, 'sand', 0.8, 0.035, 0, 1.066, 0.183);
+  // Three concentric arches: carved surround, brass bead, warm glass.
+  function arch(r: number, z: number, material: THREE.Material) {
+    const pane = new THREE.Mesh(new THREE.CircleGeometry(r, 8, 0, Math.PI), material);
+    pane.position.set(0, spring, z);
+    pane.receiveShadow = true;
+    g.add(pane);
+  }
+  arch(0.36, 0.034, mat('walnut'));
+  arch(0.313, 0.044, mat('gold'));
+  arch(0.28, 0.054, glass);
+  face(g, glass, 0.56, 0.4, 0, 1.28, 0.054);
+  for (const side of [-1, 1]) {
+    const x = side * 0.331;
+    slab(g, 0.106, 0.41, 0.115, 'walnut', x, 1.08, 0.053);
+    face(g, 'oak', 0.042, 0.39, x, 1.28, 0.115);
+    face(g, 'gold', 0.125, 0.061, x, spring, 0.124);
+    face(g, 'outline', 0.027, 0.39, side * 0.115, 1.28, 0.066);
+    face(g, 'walnut', 0.032, 0.28, side * 0.099, spring + 0.099, 0.068, -side * Math.PI / 4);
+  }
+  face(g, 'walnut', 0.032, 0.28, 0, spring + 0.14, 0.068);
+  face(g, 'walnut', 0.56, 0.048, 0, spring, 0.08);
+  face(g, 'gold', 0.115, 0.115, 0, spring, 0.09, Math.PI / 4);
+  face(g, 'rust', 0.065, 0.065, 0, spring, 0.1, Math.PI / 4);
+}
+
+function bottle(g: THREE.Group, x: number, colour: PaletteName, tall: boolean): void {
+  const h = tall ? 0.25 : 0.18;
+  cyl(g, 0.088, 0.106, h, colour, x, 1.57, 0.16, 5);
+  slab(g, 0.088, 0.105, 0.088, colour, x, 1.57 + h, 0.16);
+  face(g, 'sand', 0.105, 0.052, x, 1.67 + h, 0.21);
+  face(g, tall ? 'cream' : 'gold', 0.122, 0.082, x, 1.66, 0.268);
+  face(g, 'silver', 0.025, 0.057, x - 0.041, 1.58 + h - 0.042, 0.263);
+}
+
+function keg(g: THREE.Group, x: number): void {
+  disc(g, 0.229, 0.18, 'dusk', x, 1.263, 0.147, 8);
+  const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), mat('clay'));
+  head.position.set(x, 1.263, 0.242);
+  head.receiveShadow = true;
+  g.add(head);
+  for (const s of [-1, 1]) face(g, 'walnut', 0.018, 0.306, x + s * 0.078, 1.263, 0.268);
+  face(g, 'outline', 0.095, 0.082, x, 1.2, 0.273);
+  face(g, 'gold', 0.068, 0.065, x, 1.2, 0.278);
 }
 
 export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch): void {
   for (const [i, bay] of backBarBays(room).entries()) {
     const g = yields.chunk(north, 'north');
     g.position.set(bay.x, 0, bay.z);
-    const side = i === 0 ? 1 : -1;
-    const w = bay.wide ? 1.66 : 0.66;
-    for (const y of [1.04, 1.56]) {
-      slab(g, w, 0.1, 0.29, 'walnut', 0, y, 0.145);
-      slab(g, w, 0.03, 0.02, 'tan', 0, y + 0.06, 0.286);
+    const w = bay.wide ? 1.68 : 0.68;
+    const edge = w / 2 - 0.057;
+    // A recessed dark cabinet with a stepped cornice, brass pins and a copper lozenge.
+    face(g, 'outline', w - 0.04, 1.02, 0, 1.48, 0.041);
+    for (const s of [-1, 1]) {
+      slab(g, 0.096, 1.07, 0.2, 'walnut', s * edge, 0.91, 0.1);
+      face(g, 'oak', 0.032, 0.91, s * edge, 1.49, 0.207);
+      face(g, 'gold', 0.058, 0.058, s * edge, 1.82, 0.214, Math.PI / 4);
+      slab(g, 0.085, 0.1, 0.18, 'oak', s * edge, 0.87, 0.093);
     }
-    for (const s of [-1, 1]) slab(g, 0.095, 0.16, 0.18, 'oak', s * (w / 2 - 0.1), 0.88, 0.09);
+    for (const y of [0.95, 1.49, 1.97]) {
+      slab(g, w, 0.08, 0.286, 'walnut', 0, y, 0.143);
+      face(g, y === 1.97 ? 'gold' : 'tan', w, 0.031, 0, y + 0.055, 0.291);
+    }
+    face(g, 'oak', w * 0.86, 0.05, 0, 2.071, 0.232);
+    face(g, 'gold', 0.128, 0.128, 0, 2.01, 0.294, Math.PI / 4);
+    face(g, 'rust', 0.077, 0.077, 0, 2.01, 0.297, Math.PI / 4);
 
-    // Two little families of bottles, their corks stepping up towards the window.
-    const x = side * (bay.wide ? 0.4 : 0);
-    bottle(g, x - side * 0.14, i ? 'plum' : 'forest', false);
-    bottle(g, x + side * 0.14, i ? 'crimson' : 'pine', true);
-    mug(g, x, -side);
-    if (!bay.wide) continue;
-    bottle(g, -x - side * 0.17, i ? 'forest' : 'crimson', true);
-    bottle(g, -x + side * 0.1, i ? 'green' : 'plum', false);
-    mug(g, x + side * 0.32, -side);
-
-    // A small end-on keg with a dark iron hoop, oak head and brass bung.
-    disc(g, 0.19, 0.22, 'dusk', -x, 1.32, 0.12, 8);
-    disc(g, 0.155, 0.025, 'oak', -x, 1.32, 0.238, 8);
-    slab(g, 0.07, 0.07, 0.05, 'gold', -x, 1.21, 0.265);
+    const row: PaletteName[] = !bay.wide ? ['forest', 'crimson']
+      : i ? ['plum', 'rust', 'forest', 'green', 'crimson', 'pine'] : ['pine', 'green', 'crimson', 'forest', 'clay', 'plum'];
+    row.forEach((colour, n) => bottle(g, (n - (row.length - 1) / 2) * 0.24, colour, (n + i) % 3 !== 1));
+    if (!bay.wide) {
+      keg(g, 0);
+      continue;
+    }
+    for (const s of [-1, 1]) {
+      keg(g, s * 0.49);
+      const x = s * 0.128;
+      cyl(g, 0.099, 0.105, 0.255, 'cream', x, 1.03, 0.15, 5);
+      face(g, 'tan', 0.064, 0.127, x + s * 0.105, 1.16, 0.18);
+      face(g, 'steel', 0.198, 0.04, x, 1.269, 0.255);
+    }
   }
 }

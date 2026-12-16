@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
-import { recordPairing } from '@pixel-hotel/shared';
-import { hasFishIngredient, recipePairingHints } from './cookingPanel.ts';
+import { getFoodType, recordPairing } from '@pixel-hotel/shared';
+import { batchShortage, hasFishIngredient, recipePairingHints } from './cookingPanel.ts';
 
 it('finds a held lake fish anywhere in the recipe, even when the batch needs more', () => {
   expect(hasFishIngredient([{ id: 'potato', have: 1, need: 1 }, { id: 'mudfin', have: 1, need: 1 }])).toBe(true);
@@ -30,4 +30,11 @@ it('keeps undiscovered alternatives hidden and combines known drinks on one line
   expect(recipePairingHints(first).get(dish)).toBe('Pairs with Pumpkin stout');
   const both = recordPairing(first, { dish, drink: 'carrot_cider' }, 2);
   expect(recipePairingHints(both).get(dish)).toBe('Pairs with Carrot cider or Pumpkin stout');
+});
+
+it('shows the gap for the requested stove batch even if a smaller batch is ready', () => {
+  const dish = getFoodType('roasted_turnip');
+  expect(batchShortage(dish, { turnip: 2 }, 4)).toBe('For 4 portions, add 2 x Turnip');
+  expect(batchShortage(dish, { turnip: 4 }, 4)).toBe('');
+  expect(batchShortage(getFoodType('potato_stew'), { turnip: 1, potato: 1 }, 1)).toBe('Need 1 more potato');
 });

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
+import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, baitOffers, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
 import { filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
@@ -24,6 +24,30 @@ function inv(): Inventory {
 }
 
 describe('inventory drawer model', () => {
+  it('shows the fishing offers as a searchable view of the same Food stacks', () => {
+    const i = inv();
+    i.hotbar = ['grilled_perch', 'turnip_seed', 'potato_stew', 'root_ale', 'leek_broth', 'pickled_beets'];
+    i.bag.materials[3] = 'roasted_turnip';
+    Object.assign(i.materials, { grilled_perch: 1, turnip_seed: 2, potato_stew: 4, root_ale: 1, leek_broth: 3, pickled_beets: 1, roasted_turnip: 5 });
+    const entries = inventoryEntries(i);
+    const bait = filterEntries(entries, 'bait');
+    expect(bait.map(e => e.id).sort()).toEqual(baitOffers(i.materials).map(o => o.dish).sort());
+    expect(tabCounts(entries)).toMatchObject({ all: 10, food: 7, seeds: 1, bait: 4 });
+    expect(filterEntries(entries, 'bait', 'turn ROAST')).toEqual([expect.objectContaining({ id: 'roasted_turnip', count: 5 })]);
+    expect(filterEntries(entries, 'bait', 'potato')).toEqual([]);
+    expect(filterEntries(entries, 'seeds').map(e => e.id)).toEqual(['turnip_seed']);
+    expect(inventorySections(bait, 'bait')).toEqual([{ label: 'Bait', entries: bait }]);
+    const all = inventorySections(entries, 'all').flatMap(s => s.entries);
+    for (const stack of bait) {
+      expect(filterEntries(entries, 'food')).toContain(stack);
+      expect(all.filter(e => e.id === stack.id)).toEqual([stack]);
+    }
+    i.materials.grilled_perch = 0;
+    expect(tabCounts(inventoryEntries(i))).toMatchObject({ all: 9, food: 6, bait: 3 });
+    expect(tabCounts(inventoryEntries(inv())).bait).toBe(0);
+    expect(inventorySections([], 'bait')).toEqual([]);
+  });
+
   it('sorts materials into tabs by group', () => {
     expect(materialTab(block)).toBe('blocks');
     expect(materialTab(seed)).toBe('seeds');

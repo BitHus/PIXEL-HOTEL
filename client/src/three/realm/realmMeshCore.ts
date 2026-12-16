@@ -17,7 +17,7 @@ export const LAVA = 5;
 export const WATER = 255;
 export const CHUNK_W = 16;
 // Row zero is grass/bevel. Keep the dock first for its north-facing weave.
-export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'];
+export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'];
 export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(1 + PAINTED.length));
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;

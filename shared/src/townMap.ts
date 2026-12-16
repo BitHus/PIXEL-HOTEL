@@ -219,7 +219,7 @@ export function townExits(list: readonly unknown[] = TOWN.exits, carnival: boole
   return out;
 }
 
-/** Where one exit walks to (room px); null = closed (a road for later). South = onto the arch (the Travel map opens), north = the Grand
+/** Where one exit walks to (room px); null = closed (a road for later). South = onto the arch (South Beach), north = the Grand
  * Hotel door; the carnival's road = the middle of its road cells (carnivalTownExitRect: stepping there enters the grounds); any other
  * open exit = its `walk` cell from the data, else the cell just inside the town edge at the exit. */
 export function exitWalk(e: TownExitView): Point | null {

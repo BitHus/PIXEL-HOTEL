@@ -43,7 +43,7 @@ function joinLook(look: AvatarLook): AvatarLook {
   const out = { ...look };
   if (!out.top || ['check_overshirt', 'motley_doublet', 'patch_coat', 'leaf_jerkin', 'last_table_waistcoat'].includes(out.top)) out.top = 't_shirt';
   if (!out.bottoms || out.bottoms === 'vine_wrap') out.bottoms = 'trousers';
-  if (out.hat && ['last_table_cap', 'woodsman_cap', 'plumed_beret', 'peddler_hat'].includes(out.hat)) delete out.hat;
+  if (out.hat && ['sailor_cap', 'last_table_cap', 'woodsman_cap', 'plumed_beret', 'peddler_hat'].includes(out.hat)) delete out.hat;
   if (out.outer === 'rope_sash' || out.outer === 'coin_purse') delete out.outer;
   if (out.hand === 'lute') delete out.hand;
   if (out.back === 'peddler_pack') delete out.back;

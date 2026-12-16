@@ -16,6 +16,7 @@ import {
   MINE_HINT,
   MINE_CAVES_ENABLED,
   buyGear,
+  beachAction,
   craft as craftRecipe,
   finishRun,
   startRun,
@@ -41,6 +42,7 @@ import {
   type BenchTryResult,
 } from '@pixel-hotel/shared';
 import { caveMineDebug } from './caveDebug.ts';
+import { beachAllowed } from './beachGate.ts';
 import { dodgeRunOption } from './dodgeFlag.ts';
 import { newMobsRunOption } from './mobsFlag.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
@@ -91,6 +93,11 @@ export const dungeonApi = {
   },
 
   async craft(h: LocalGameAPI, recipeId: string): Promise<GainList | null> {
+    if (recipeId.startsWith('beach:')) {
+      if (!beachAllowed(h, recipeId)) return null;
+      const next = beachAction(h.state, recipeId, h.now());
+      return next ? h.commitGains(next) : null;
+    }
     const recipe = RECIPES.find((r) => r.id === recipeId);
     const next = recipe ? craftRecipe(recipe, h.state, h.now()) : null;
     return next ? h.commitGains(next) : null;

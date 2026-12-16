@@ -1,3 +1,4 @@
+import { refreshBagBait } from './bagBait.ts';
 import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // HOTBAR and INVENTORY DRAWER in 3D: the 2D hotbar (ui/hotbar, ui/press) over the canvas is the drawer's peek; the bag is the drawer
 // that slides up from it (game/inventoryDrawer3d.ts, 2.19; the old side Bag panel stays 2D only). BAG 10 DEC (owner): the hotbar holds only
@@ -29,6 +30,7 @@ import { knownPair } from './knownPair.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
+  holdTool(id: import('../people/look3d.ts').HeldId | null): void;
   api: GameAPI;
   bagOutfit: BagOutfit;
   ui: HTMLElement;
@@ -99,6 +101,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const dropTool = (): void => {
     if (toolHeld === null) return;
     toolHeld = null;
+    h.holdTool(null);
     if (restoreChill) {
       restoreChill = false;
       setPunchOn(false);
@@ -153,7 +156,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
     if (e.kind !== 'tool') return null;
     const slot = GEAR_PIECES.find(g => g.id === e.id)?.slot;
-    if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return equipped(e.id) ? 'Put away' : 'Equip';
+    if (e.id === 'starter_rod' || slot === 'rod' || slot === 'weapon' || slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return equipped(e.id) ? 'Put away' : 'Equip';
     if (e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
     return null;
   };
@@ -181,8 +184,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       dropTool();
       toolHeld = key;
+      const slot = GEAR_PIECES.find(g => g.id === e.id)?.slot;
+      const model = slot === 'weapon' ? 'sword' : e.id === 'starter_rod' ? 'rod' : slot;
       if (water) h.pickTool?.(key);
-      else {
+      else if (model === 'rod' || model === 'sword') {
+        h.holdTool(model);
+        toast(e.name + ' in hand.');
+      } else {
+        if (model === 'pickaxe' || model === 'axe' || model === 'shovel') h.holdTool(model);
         restoreChill = !isPunchOn();
         setPunchOn(true);
         quickId = e.id;
@@ -234,6 +243,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         });
     } });
   }
+  let lastToolTap: { id: string; at: number } | null = null;
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
@@ -241,7 +251,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (shortcut) {
         const e = stacks.find(s => s.id === gearId(shortcut));
         if (e) {
-          if (action(e)) void equip(e);
+          if (action(e)) {
+            const now = performance.now();
+            if (e.kind === 'tool' && !shortcut.startsWith('@') && (lastToolTap?.id !== shortcut || now - lastToolTap.at > 380)) {
+              lastToolTap = { id: shortcut, at: now };
+              return;
+            }
+            lastToolTap = null;
+            void equip(e);
+          }
           else showCard(e.id);
         }
         return;
@@ -471,6 +489,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     foundMixes = p.splicesFound ?? [];
     h.onPlayer(p);
     const m = inv.materials;
+    refreshBagBait(m);
     if (material !== null && (m[material as keyof typeof m] ?? 0) === 0) {
       putAway();
       select(null);
@@ -484,7 +503,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? 'Used automatically' };
     });
-    stacks = inventoryEntries(inv, p.wardrobe, tools, p.potions);
+    // The basic rod is already available on every save. This entry grants no forged bonuses.
+    const allTools: { id: string; name: string; icon: string; title: string }[] = tools;
+    if (!GEAR_PIECES.some(g => g.slot === 'rod' && p.gear.includes(g.id))) {
+      allTools.unshift({ id: 'starter_rod', name: 'Fishing rod', icon: gearIconUrl('copper_reel_rod'), title: 'Double-tap to hold.' });
+    }
+    stacks = inventoryEntries(inv, p.wardrobe, allTools, p.potions);
     paintBar();
     drawer.refresh(stacks);
   }
@@ -547,7 +571,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   onPunchChange(on => {
-    if (!on && toolHeld && !toolHeld.startsWith('@')) {
+    if (!on && toolHeld && GEAR_PIECES.some(g => g.id === toolHeld && ['pickaxe', 'axe', 'shovel'].includes(g.slot))) {
       dropTool();
       select(null);
       drawer.refresh(stacks);

@@ -11,7 +11,7 @@ import {
   cookYield, againCookQty, foundPairings, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
-import { isBaseFish, stoveRecipes } from './fishSupper.ts';
+import { filterStoveRecipes, heldStoveCrops, isBaseFish, stoveRecipes } from './fishSupper.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
@@ -93,6 +93,15 @@ export function shortText(inputs: readonly RecipeInput[]): string {
   return miss.length ? `Need ${miss.join(', ')}` : '';
 }
 
+/** Compare the requested batch against the bag. Prep tables add portions without costing ingredients. */
+export function batchShortage(food: FoodType, materials: Player['materials'], requested: number): string {
+  const full = Object.entries(batchInputs(food, requested)) as [MaterialId, number][];
+  const gaps = full.map(([id, need]) => ({ id, need, have: materials[id] ?? 0 })).filter(i => i.have < i.need);
+  if (!gaps.length || requested <= 1) return shortText(gaps);
+  const items = gaps.map(i => (i.need - i.have) + ' x ' + getMaterialType(i.id).name);
+  return 'For ' + requested + ' portions, add ' + items.join(', ');
+}
+
 /** An ingredient chip: its picture and have/need; red when short (UI round 5). */
 export function needChip(id: MaterialId, have: number, need: number): HTMLElement {
   const chip = el('span', have < need ? 'need short' : 'need ok');
@@ -125,6 +134,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   let pairings = new Map<string, string>();
   let cooks: readonly Cook[] = [];
   let qty = 1;
+  let crop: MaterialId | undefined;
   let bonus = 0;
   /** GP3-2: the last batch seen on each stove (food + dishes from the crops), so Again can repeat it. */
   const lastBatch = new Map<number, { food: string; qty: number }>();
@@ -160,6 +170,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
       needs,
     );
+    if (crop && n < qty) info.append(el('div', 'catalog-sub cook-missing', batchShortage(f, p.materials, qty)));
     const hint = !can0 && hooks.ingredientHint?.(inputs);
     if (hint) info.append(el('div', 'catalog-sub', hint));
     if (can0 && (bonus > 0 || n < qty)) {
@@ -191,6 +202,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       list.replaceChildren();
       return;
     }
+    const recipes = stoveRecipes(player?.materials ?? {});
+    const crops = player ? heldStoveCrops(player.materials, recipes) : [];
+    if (crop && !crops.includes(crop)) crop = undefined;
     const step = el('div', 'panel-info cook-batch');
     const minus = textButton('-', () => { qty = Math.max(1, qty - 1); render(); }, 'cook-step');
     const plus = textButton('+', () => { qty = Math.min(batchMax(), qty + 1); render(); }, 'cook-step');
@@ -203,22 +217,54 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // GP3-2 Again: the same dish and count as the batch just collected, when the bag has the crops (never more than before).
     const last = uid === null ? undefined : lastBatch.get(uid);
     const againN = player ? againCookQty(player.materials, last, batchMax()) : 0;
-    const againBtn = last && againN > 0 ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
+    const againBtn = last && againN > 0 && (!crop || Object.hasOwn(getFoodType(last.food as never).inputs, crop)) ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
+    const prior = top.querySelector<HTMLElement>('.cook-crops');
+    const scroll = prior?.scrollLeft ?? 0;
     top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
     const walk = hooks.gardenWalk?.();
-    if (walk) top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
+    if (walk && !crop) top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
     const p = player;
     if (!p) return showRecipeGrid(shell.body, top, list, []);
-    const { ready, missing } = stoveRecipes(p.materials);
+    if (crops.length) {
+      const strip = el('div', 'cook-crops');
+      strip.setAttribute('role', 'group');
+      strip.setAttribute('aria-label', 'Cook with');
+      strip.append(el('span', 'cook-with', 'Cook with'));
+      const select = (id?: MaterialId): void => {
+        crop = id;
+        render();
+        shell.body.scrollTop = 0;
+        const chosen = top.querySelector<HTMLButtonElement>('.cook-crops [aria-pressed=true]');
+        chosen?.focus({ preventScroll: true });
+        chosen?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      };
+      const all = textButton('All recipes', () => select(), 'cook-all');
+      all.setAttribute('aria-pressed', String(!crop));
+      strip.append(all);
+      for (const id of crops) {
+        const name = getMaterialType(id).name;
+        const b = textButton(name + ' (' + p.materials[id] + ')', () => select(crop === id ? undefined : id), 'cook-crop');
+        b.dataset.crop = id;
+        b.setAttribute('aria-pressed', String(crop === id));
+        const icon = el('img');
+        icon.alt = '';
+        icon.src = materialIconUrl(id);
+        b.prepend(icon);
+        strip.append(b);
+      }
+      top.append(strip);
+      strip.scrollLeft = scroll;
+    }
+    const { ready, missing } = filterStoveRecipes(recipes, crop);
     showRecipeGrid(shell.body, top, list, [...ready, ...missing].map(food => row(food, p)));
   };
 
   return {
     el: panel,
     get stoveUid() { return uid; },
-    open(u) { uid = u; render(); },
+    open(u) { crop = undefined; uid = u; render(); },
     refresh(p) { player = p; pairings = recipePairingHints(p.seen); render(); },
     setCooks(c) { cooks = c; render(); },
     setBonus(b) { bonus = b; render(); },

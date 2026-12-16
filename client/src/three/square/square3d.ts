@@ -1,6 +1,7 @@
+import { setupBeach } from './beachBridge.ts';
 // CS1 THE CASTLE SQUARE in 3D (docs/PLAN-CASTLE-SQUARE.md 3): a public data room like the Grand Hotel lobby (negative id, never saved).
 // This module is the square's Place3d: a tap on a stall (its counter, awning, sign or seller) walks to the front of its counter, the seller
-// waves and the STALL PANEL opens (open stalls); a covered stall says it is setting up; stepping onto the south arch opens the Travel map.
+// waves and the STALL PANEL opens (open stalls); a covered stall says it is setting up; the south arch leads to South Beach.
 // CS2: the day's townsfolk browse (squareLife3d.ts), the notice board opens its panel, and the Grand Hotel's front door on the back wall walks
 // into the lobby (stepping onto it, armed like the arch); the lobby's front door walks back out here.
 // The read-only guard (hotel/publicGuard.ts) shadows the api while you are here: walks and sits plan on the square's grid, nothing can be
@@ -59,8 +60,8 @@ export interface Square3dHooks {
   seats: Place3d;
   /** Shows a data room: fade, the view with these pieces, the avatar at `at`, the camera (places3d.ts). False = busy, nothing changed. */
   show(room: Room, items: FurnitureItem[], at: Point): Promise<boolean>;
-  /** The Travel map. */
-  showTravel(): void;
+  /** Re-read beach finds and trades when returning to the square. */
+  bagChanged(): void;
   /** CS2: into the Grand Hotel lobby by its front door (on the square's back wall). */
   goHotel(): void;
   /** TOWN MAP slice 1: into YOUR tavern by its facade's door on the square. */
@@ -95,6 +96,17 @@ export interface Square3dHooks {
 export function setupSquare3d(h: Square3dHooks) {
   const { api, toast, view, me } = h;
   const guard = createPublicGuard(api);
+  const shore = setupBeach(h.ui, h.panels, api, () => me.c.look, h.bagChanged);
+  function beach(): void {
+    if (!scene) return;
+    h.panels.close();
+    if (onSquareArch(me.pos)) return shore();
+    const a = squareArchRect();
+    const here = scene;
+    walkThen({ x: a.x + a.w / 2, y: a.y + a.h / 2 }, () => {
+      if (scene === here && !h.panels.open && onSquareArch(me.pos)) shore();
+    });
+  }
   let scene: SquareScene | null = null;
   let stalls: Stalls3d | null = null;
   /** DOOR INTENT (game/doorIntent.ts, owner 14 Dec): the arch, the Grand Hotel door, your tavern's door and the open castle gate go only
@@ -160,6 +172,7 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     goExit: (id) => {
       h.panels.close();
+      if (id === 'south') return beach();
       // L2c: with the carnival on its road is an open exit: the walk ends on the road cells and update() below enters the grounds.
       const to = townExitWalk(id, !!h.goCarnival, parkRoad());
       if (!to) return;
@@ -168,6 +181,7 @@ export function setupSquare3d(h: Square3dHooks) {
       walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
+    beach,
     carnival: () => !!h.goCarnival,
     park: () => parkRoad(),
   });
@@ -216,7 +230,7 @@ export function setupSquare3d(h: Square3dHooks) {
     if (h.goCastle && h.castleOpen?.() && onCastleGate(p)) return CASTLE;
     return null;
   }
-  const ARCH: DoorHere = { key: 'arch', out: OUT_DOWN, label: 'Travel', go: () => h.showTravel() };
+  const ARCH: DoorHere = { key: 'arch', out: OUT_DOWN, label: 'South Beach', go: beach };
   const HOTEL: DoorHere = { key: 'hotel', out: OUT_UP, label: 'Into the Grand Hotel', go: () => h.goHotel() };
   const TAVERN: DoorHere = { key: 'tavern', out: OUT_UP, label: 'Into your tavern', go: () => h.goTavern() };
   const CASTLE: DoorHere = { key: 'castle', out: OUT_UP, label: 'Into the great hall', go: () => gateStep() };
@@ -298,7 +312,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
       if (!ground) return true;
       if (onSquareArch(ground) && onSquareArch(me.pos) && !me.c.walking) {
-        h.showTravel();
+        beach();
         return true;
       }
       if (onSquareHotelDoor(ground) && onSquareHotelDoor(me.pos) && !me.c.walking) {
@@ -426,7 +440,7 @@ export function setupSquare3d(h: Square3dHooks) {
     return Math.abs(n);
   }
 
-  /** Onto the square: by the south arch (the Travel pin) or out of the Grand Hotel's front door. */
+  /** Onto the square: by the south arch (South Beach) or out of the Grand Hotel's front door. */
   async function enter(from: 'arch' | 'hotel' | 'tavern' | 'carnival' | 'park' | 'castle' = 'arch'): Promise<void> {
     const next = squareScene();
     // SQ10: the portcullis is up while the great hall is open to you (baked into the square's static mesh: set before the world is built).
@@ -494,7 +508,7 @@ export function setupSquare3d(h: Square3dHooks) {
     },
     /** TOWN MAP slice 1: the town map panel (e2e; the Worlds button opens it on the square). */
     openTownMap: (): void => townMap.open(),
-    /** The arch's middle (e2e: walk out to the Travel map). */
+    /** The arch's middle (e2e: walk out to South Beach). */
     archMid: (): Point => {
       const r = squareArchRect();
       return { x: r.x + r.w / 2, y: r.y + r.h / 2 };

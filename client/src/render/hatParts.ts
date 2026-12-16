@@ -14,7 +14,7 @@ export const HAT_IDS = [
   'skull_cap', 'flower_crown', 'knight_helm', 'gold_crown', 'sunken_crown_hat', 'miner_lamp_cap', 'hood_coif',
   'pointed_hat', // EI-R2 (frozen 2D team page: plain boxes)
   'woodsman_cap', 'plumed_beret', 'peddler_hat', // MI-10 (frozen 2D team page: plain boxes)
-  'last_table_cap',
+  'last_table_cap', 'sailor_cap',
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -43,6 +43,15 @@ function build(id: HatId, f: Facing3): Part[] {
         [fr - 4, -71, 2, 9, c(8)], [fr - 3, -73, 2, 4, c(29)], [fr - 5, -66, 1, 3, c(7)]];
     case 'tavern_keeper_hat':
       return [[x0 - 2, -58, w + 4, 2, c(5)], [x0 + 1, -66, w - 2, 9, c(5)], [x0 + 1, -61, w - 2, 2, c(10)], [x0 + 2, -65, 3, 2, c(4)], [cx - 1, -61, 3, 2, c(11)]];
+    case 'sailor_cap': {
+      const out: Part[] = [
+        [x0 - 1, -65, w + 2, 5, c(19)], [x0 - 2, -64, w + 4, 2, c(19)],
+        [x0 - 1, -61, w + 2, 1, c(20)], [x0, -60, w, 3, c(16)],
+      ];
+      if (side) out.push([fr - 4, -57, 7, 1, c(16)], [fr - 1, -60, 1, 2, c(10)]);
+      else if (!back) out.push([x0 + 1, -57, w - 2, 1, c(16)], [cx - 1, -60, 2, 3, c(10)], [cx - 1, -60, 1, 1, c(11)]);
+      return out;
+    }
     case 'last_table_cap': {
       const pin = back ? x0 - 1 : side ? cx + 1 : fr - 1;
       const out: Part[] = [

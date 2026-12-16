@@ -1,5 +1,6 @@
 // TP1 TROPHIES (docs/PLAN-TROPHIES-4DEC.md 10): the 12 tests of the spec plus the money / pool guards.
 import { describe, expect, it } from 'vitest';
+import { BEACH_OFFERS } from './beach.ts';
 import trophyData from '../data/trophies.json';
 import { bookEntries, bookTotal, newEntries, sourceOf } from './book.ts';
 import { carnivalPool } from './carnivalPrizes.ts';
@@ -82,7 +83,7 @@ describe('TP1 trophies: data', () => {
       brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
       cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks
       dishes: 61, // MI-8: + 6 field dishes; MI-2: + 10 fish dishes
-      blocks: 76, // Orchard: + limewash, grape_trellis, terracotta_edge; Waterside: + dock_planks, pale_gravel, landing_stairs; D16: + plank_fence, stone_slab, window_pane; D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
+      blocks: 79, // Coast: + shell_tile, rope_post, sea_brick. Orchard: + limewash, grape_trellis, terracotta_edge; Waterside: + dock_planks, pale_gravel, landing_stairs; D16: + plank_fence, stone_slab, window_pane; D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
       enemies: 5,
@@ -92,7 +93,7 @@ describe('TP1 trophies: data', () => {
       claw: 16,
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 18, // D24 adds the Last Table cap
+      hats: 19, // Nella adds the Sailor cap
       wardrobe: 38, // D24 adds the Last Table waistcoat
       landmarks: 7,
       lanterns: 5,
@@ -207,12 +208,12 @@ describe('TP1 trophies: state and claim', () => {
     expect(trophyProgress(fresh(), set('hats')).found).toBe(0);
   });
 
-  it('includes the Last Table cap for new collectors and preserves a claimed hats trophy', () => {
+  it.each(['last_table_cap', 'sailor_cap'])('includes %s for new collectors and preserves a claimed hats trophy', (id) => {
     const hats = set('hats');
     const complete = fill(fresh(), hats);
     expect(trophyState(complete, hats)).toBe('ready');
-    const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_cap: 0 } } };
-    expect(trophyProgress(old, hats)).toEqual({ found: 17, total: 18 });
+    const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, [id]: 0 } } };
+    expect(trophyProgress(old, hats)).toEqual({ found: 18, total: 19 });
     expect(trophyState(old, hats)).toBe('locked');
     expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
   });
@@ -297,6 +298,9 @@ function clothingObtainable(id: string): boolean {
   const c = CLOTHING.find((x) => x.id === id)!;
   // EI-R2: every non-free piece without `pack: false` is a pack prize (the pointed hat too); tailor pieces are sold on the square.
   if (c.free || c.starter || c.pack !== false || c.source === 'tailor') return true;
+  if (c.source === 'beach') {
+    return BEACH_OFFERS.some(o => o.kind === 'clothing' && o.result === id && Object.keys(o.cost).every(key => obtainable(key)));
+  }
   if (c.source === 'tavern') return (id === 'last_table_cap' && TIDY_ENABLED) || (id === 'last_table_waistcoat' && TRAY_MAX >= 2);
   if (sourceOf(id).includes('Splicing')) return true;
   const round2 = DUNGEON_ROUND === 2;

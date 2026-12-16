@@ -3,7 +3,7 @@
 // rocks, rowboat, lantern), lily pads on open water, fireflies at night and the island. The trees (chop, fall, stump, regrow) and
 // the bobber belong to the place (game/lakePlay3d.ts) because they change. Instanced where it repeats. No rules here.
 import * as THREE from 'three';
-import { doorX, doorY, isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, PARK_COURSE, terrainAt, type Room } from '@pixel-hotel/shared';
+import { doorX, doorY, isPierCell, isWaterCell, LAKE_BUSHES, LAKE_COLS, LAKE_PIER, LAKE_POND_DECOR, LAKE_ROWS, terrainAt, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, matLook, reducedMotion, U } from '../kit.ts';
 import { createWaterLook, tagWater } from '../fx/waterLook3d.ts';
 import type { World } from '../world.ts';
@@ -224,10 +224,7 @@ export function buildLakeWorld(room: Room): World {
   // L2e TOWN PARK: the park keeps its hedges, benches and lamps free of the ring's trees (a wider clear strip round the room).
   const park = parkOn() ? buildParkDress(group, room.w, room.h, doorX(room)) : null;
   const clear = park ? 1.1 : 0;
-  // D13: the practice course's lawn east of the park stays free of scenery trees (shared PARK_COURSE.clear).
-  const course = PARK_COURSE.clear;
-  const onCourse = (x: number, z: number): boolean => park !== null && x > course.x0 && x < course.x1 && z > course.z0 && z < course.z1;
-  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !(clear > 0 && x > -clear && x < w + clear && z > -clear && z < h + clear) && !onCourse(x, z));
+  const outside = ringSpots(w, h, radius, 70, 53, (x, z) => !(Math.abs(x - doorCx) < 1.3 && z > doorZ) && !(clear > 0 && x > -clear && x < w + clear && z > -clear && z < h + clear));
   group.add(forest(outside.filter((s) => s.k > 0.7).map((s) => ({ x: s.x, z: s.z, s: 0.7 + s.k * 0.5 })), 9));
   group.add(tuftMesh(outside.filter((s) => s.k <= 0.7)));
   // Tufts on the land inside (not on sand or water).

@@ -3,6 +3,7 @@
 import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getClothing, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
+import { cropSupper } from './fishSupper.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -17,6 +18,7 @@ export function anyItemIconUrl(id: string): string | null {
   if (isMaterialId(id)) return materialIconUrl(id as MaterialId);
   if (getClothing(id)) return clothingIconUrl(id);
   if (id === 'health_potion') return potionIconUrl(id);
+  if (id === 'starter_rod') return gearIconUrl('copper_reel_rod');
   if (GEAR_PIECES.some((g) => g.id === id)) return gearIconUrl(id as GearId);
   try {
     getFurnitureType(id);
@@ -137,7 +139,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     links.madeFrom = links.madeFrom.filter(known);
     links.usedIn = links.usedIn.filter(known);
   }
-  const personal = id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
+  const personal = id === 'starter_rod' || id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
   const box = el('div', 'ui-panel confirm-panel item-card');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
@@ -163,9 +165,11 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   if (pd && lin) lin.lines = lin.lines.filter(line => line.found);
   const linText = pair ? `Grown from ${names(pair.a)} + ${names(pair.b)}` : lin ? lineageText(lin, names) : null;
   const firstText = lin ? firstFoundText(lin) : null;
+  const supper = cardStock && cropSupper(id, cardStock);
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
+    ...(supper ? [el('p', 'ic-line ic-supper', supper)] : []),
     ...(cardStock && gardenBlock(id) ? [borderPlanner(id, cardStock)] : []),
     ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
     ...(pair?.missing.length ? [el('p', 'ic-line', 'Need ' + pair.missing.map(names).join(' + '))] : []),

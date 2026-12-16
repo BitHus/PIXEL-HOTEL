@@ -2,15 +2,16 @@
 // search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
 // and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
-import { countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { baitFamilyOf, baitOk, countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
 import { WARDROBE_SLOTS, WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
-export type InvTab = 'all' | 'blocks' | 'seeds' | 'food' | 'furniture' | 'clothes' | 'tools' | 'other';
-export const INV_TABS: readonly InvTab[] = ['all', 'blocks', 'seeds', 'food', 'furniture', 'clothes', 'tools', 'other'];
+export type InvTab = 'all' | 'blocks' | 'seeds' | 'bait' | 'food' | 'furniture' | 'clothes' | 'tools' | 'other';
+export const INV_TABS: readonly InvTab[] = ['all', 'blocks', 'seeds', 'bait', 'food', 'furniture', 'clothes', 'tools', 'other'];
 export const INV_TAB_LABEL: Readonly<Record<InvTab, string>> = {
   all: 'All',
   blocks: 'Blocks',
   seeds: 'Seeds',
+  bait: 'Bait',
   food: 'Food & drink',
   furniture: 'Furniture',
   clothes: 'Clothes',
@@ -23,7 +24,7 @@ export interface InvEntry {
   kind: 'furniture' | 'material' | 'clothes' | 'tool' | 'potion';
   icon?: string;
   description?: string;
-  tab: Exclude<InvTab, 'all'>;
+  tab: Exclude<InvTab, 'all' | 'bait'>;
   name: string;
   rank: Rank;
   count: number;
@@ -34,7 +35,7 @@ export interface InvEntry {
 }
 
 /** The tab of a material by its group. */
-export function materialTab(id: MaterialId): Exclude<InvTab, 'all' | 'furniture' | 'clothes' | 'tools'> {
+export function materialTab(id: MaterialId): Exclude<InvEntry['tab'], 'furniture' | 'clothes' | 'tools'> {
   switch (getMaterialType(id).group) {
     case 'block':
       return 'blocks';
@@ -100,20 +101,30 @@ export function inventoryEntries(
 /** Folds a search word for matching: lower case, accents off. */
 const fold = (s: string): string => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().trim();
 
+/** Bait is a view of eligible Food stacks. Use the same family and value checks as baitOffers. */
+function isBait(e: InvEntry): boolean {
+  if (e.tab !== 'food' || e.kind !== 'material' || e.count < 1) return false;
+  const family = baitFamilyOf(e.id);
+  return family !== null && baitOk(e.id, family);
+}
+
 /** The entries of a tab whose name holds the search text (every word of it). */
 export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query = ''): InvEntry[] {
   const words = fold(query).split(/\s+/).filter((w) => w !== '');
-  return entries.filter((e) => (tab === 'all' || e.tab === tab) && words.every((w) => fold(e.name).includes(w)));
+  return entries.filter((e) => (tab === 'all' || e.tab === tab || (tab === 'bait' && isBait(e))) && words.every((w) => fold(e.name).includes(w)));
 }
 
 /** How many stacks each tab holds (for the tab badges; 'all' = everything). */
 export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> {
-  const c: Record<InvTab, number> = { all: entries.length, blocks: 0, seeds: 0, food: 0, furniture: 0, clothes: 0, tools: 0, other: 0 };
-  for (const e of entries) c[e.tab]++;
+  const c: Record<InvTab, number> = { all: entries.length, blocks: 0, seeds: 0, bait: 0, food: 0, furniture: 0, clothes: 0, tools: 0, other: 0 };
+  for (const e of entries) {
+    c[e.tab]++;
+    if (isBait(e)) c.bait++;
+  }
   return c;
 }
 
-const SECTION_ORDER: readonly Exclude<InvTab, 'all'>[] = ['blocks', 'food', 'furniture', 'clothes', 'tools', 'other', 'seeds'];
+const SECTION_ORDER: readonly InvEntry['tab'][] = ['blocks', 'food', 'furniture', 'clothes', 'tools', 'other', 'seeds'];
 
 function grouped(entries: readonly InvEntry[], key: (entry: InvEntry) => string): Map<string, InvEntry[]> {
   const groups = new Map<string, InvEntry[]>();
@@ -128,6 +139,7 @@ function grouped(entries: readonly InvEntry[], key: (entry: InvEntry) => string)
 
 /** Entries have already been filtered and sorted. Keep the seed families together at the end of All. */
 export function inventorySections(entries: readonly InvEntry[], tab: InvTab): { label: string; entries: InvEntry[] }[] {
+  if (tab === 'bait') return entries.length ? [{ label: INV_TAB_LABEL.bait, entries: [...entries] }] : [];
   const sections: { label: string; entries: InvEntry[] }[] = [];
   const tabs = grouped(entries, e => e.tab);
   for (const category of tab === 'all' ? SECTION_ORDER : [tab]) {

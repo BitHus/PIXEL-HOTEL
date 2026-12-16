@@ -551,3 +551,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+
+#ui .inv3d-bait, #ui .inv3d-bait-goal { grid-column: 1 / -1; min-width: 0; }
+#ui .inv3d-bait { display: flex; align-items: center; gap: 6px; justify-content: space-between; font-size: var(--fs-sm); padding: 5px 0; }
+#ui .inv3d-info:has(> .inv3d-act) .inv3d-info-sub { white-space: normal; }

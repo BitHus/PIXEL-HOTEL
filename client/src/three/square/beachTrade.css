@@ -1,0 +1,79 @@
+.beach-trade {
+  pointer-events: auto;
+  box-sizing: border-box;
+  width: min(354px, calc(100vw - 20px));
+  max-width: none;
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  padding: 0;
+  overflow: hidden;
+  background: #19192b;
+  color: #f5e4bd;
+  border: 2px solid #a4774d;
+  border-radius: 15px;
+  box-shadow: 0 0 0 3px #181425, 0 12px 36px #08091888;
+  font: 14px/1.2 var(--font, sans-serif);
+}
+.beach-trade[open] { display: flex; flex-direction: column; }
+.beach-trade::backdrop { background: #09091c99; }
+.beach-trade header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 10px 8px 14px;
+  background: linear-gradient(120deg, #224552, #24273e);
+  border-bottom: 1px solid #49717a;
+}
+.beach-trade h2, .beach-trade h3 { margin: 0; font: bold 16px/1.2 var(--font, sans-serif); }
+.beach-trade h2 { font-size: 19px; color: #ffda92; }
+.beach-caption { margin-top: 3px; color: #c4e6df; font-size: 13px; }
+.beach-trade .btn {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0 10px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 1px solid #fee09d;
+  border-image: none;
+  border-radius: 9px;
+  background: #feae34;
+  box-shadow: inset 0 -3px #cd7731;
+  color: #211b2b;
+  font: bold 14px var(--font, sans-serif);
+  text-shadow: none;
+  touch-action: manipulation;
+}
+.beach-trade .btn:disabled, .beach-trade .beach-dismiss {
+  background: #1b2034;
+  border-color: #53617b;
+  box-shadow: none;
+  color: #b7c1d9;
+  opacity: 1;
+}
+.beach-trade .beach-dismiss { border-radius: 50%; font-size: 24px; color: #f5e4bd; }
+.beach-trade .btn:focus-visible { outline: 2px solid #92ecd9; outline-offset: 2px; }
+.beach-offers {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 2px 9px 9px;
+}
+.beach-offer {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 5px 8px;
+  background: #292b44;
+  border: 1px solid #404762;
+  border-radius: 10px;
+  margin-top: 7px;
+  padding: 8px 10px;
+}
+.beach-trade img { image-rendering: pixelated; object-fit: contain; }
+.beach-prize { display: grid; place-items: center; padding: 3px; border-radius: 8px; background: #19192b; }
+.beach-prize img { width: 38px; height: 38px; }
+.beach-costs { grid-column: 1 / -1; display: grid; gap: 2px; }
+.beach-cost { display: grid; align-items: center; grid-template-columns: 21px 1fr auto; gap: 7px; color: #d7d6de; }
+.beach-cost img { width: 21px; height: 21px; }
+.beach-cost strong { color: #8fe6bd; font-variant-numeric: tabular-nums; }
+.beach-cost .short { color: #ffa693; }
+.beach-status { padding: 8px 12px 10px; text-align: center; color: #b6e5df; font-size: 13px; }

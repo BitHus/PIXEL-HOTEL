@@ -1,7 +1,8 @@
 # Low Water | Beach below Castle Square
 
-Design proposal, 15 Dec 2026. CS-1 already draws the coast. Make one stretch playable.
-All tuning below is proposed. No implementation, migration or release in this batch.
+16 Dec playable first release. Town Map and the south arch lead to a solo coast with a pier and Nella. Travel remains on Town Map. Four spots stay available for the full twenty minutes so nobody arrives during a forced wait. A boot, float, shell and driftwood guarantee a first trade. Existing discovery markers track claims. Four furniture offers use existing items. The sailor cap costs two floats and two driftwood. All swaps are currency free. Weather, rare finds, a daily limit, weekly requests and a separate switch remain proposals.
+
+Original design proposal, 15 Dec 2026. Tuning below describes the longer plan.
 
 ## A walk to the dock
 

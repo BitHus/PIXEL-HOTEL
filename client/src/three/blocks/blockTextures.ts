@@ -130,6 +130,80 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(25, 18, 1, 1);
       break;
     }
+    case 'scallop': {
+      // Mirrored half shell. Each tessera takes two texels, with cream grout between the ribs.
+      speckle(g, rnd, hex('sand'), 22);
+      const shell = ['     ##', '  ## #o', ' #oo#oo', ' #oo#o+', '#+oo#o+', '#+oo+#+', ' #+oo#+', '  #+o#+', '   #+#o', '   #o+o', '  #oooo', '  #####'];
+      for (const [j, row] of shell.entries()) {
+        for (let i = 0; i < row.length; i++) {
+          const c = row[i];
+          if (c === ' ') continue;
+          g.fillStyle = c === '#' ? mortar : c === 'o' ? detail : base;
+          for (const x of [2 + i * 2, 28 - i * 2]) g.fillRect(x, 4 + j * 2, 2, 2);
+        }
+      }
+      g.fillStyle = mortar;
+      for (const x of [2, 27]) for (const y of [2, 27]) g.fillRect(x, y, 3, 3);
+      break;
+    }
+    case 'hawser': {
+      if (top) {
+        // Sawn end grain and a split running in from the rim.
+        for (const inset of [3, 7, 11]) {
+          for (const edge of [inset, 30 - inset]) {
+            g.fillStyle = hex('oak');
+            g.fillRect(edge, inset + 2, 2, 28 - inset * 2);
+            g.fillRect(inset + 2, edge, 28 - inset * 2, 2);
+          }
+        }
+        g.fillStyle = mortar;
+        g.fillRect(15, 14, 4, 3);
+        g.fillRect(9, 21, 2, 10);
+        g.fillRect(11, 18, 2, 5);
+        break;
+      }
+      for (const x of [2, 7, 14, 17, 25, 30]) {
+        g.fillStyle = mortar;
+        g.fillRect(x, 0, 1, S);
+        g.fillStyle = hex('tan');
+        g.fillRect(x + 1, Math.floor(rnd() * 12), 1, 14);
+      }
+      // Two turns of twisted rope, with a cast shadow beneath each band.
+      for (const y of [4, 21]) {
+        g.fillStyle = mortar;
+        g.fillRect(0, y - 1, S, 9);
+        for (let j = 0; j < 6; j++) {
+          g.fillStyle = j < 3 ? detail : hex('sand');
+          g.fillRect(0, y + j, S, 1);
+          for (let x = -8; x < S; x += 8) {
+            g.fillStyle = hex('oak');
+            g.fillRect(x + j, y + j, 2, 1);
+            g.fillStyle = detail;
+            g.fillRect(x + j + 2, y + j, 1, 1);
+          }
+        }
+      }
+      break;
+    }
+    case 'sea_brick': {
+      // Offset blue and green courses with salt-pale joints and a glazed upper edge.
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      const accent = hex(top ? 'pine' : 'navy');
+      for (let row = 0; row < 4; row++) {
+        const y = row * 8;
+        for (let x = row % 2 ? -8 : 0; x < S; x += 16) {
+          g.fillStyle = (x === 8 || (row === 2 && x === 0)) ? accent : base;
+          g.fillRect(x, y, 15, 7);
+          g.fillStyle = detail;
+          g.fillRect(x + 1, y, 13, 1);
+          g.fillRect(x, y + 1, 1, 4);
+          g.fillStyle = hex('cyan');
+          g.fillRect(x + 2, y, 3, 1);
+        }
+      }
+      break;
+    }
     case 'limewash': {
       // Short trowel marks over plaster. Small broken edges expose the brick below.
       speckle(g, rnd, mortar, 13);

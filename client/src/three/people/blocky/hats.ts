@@ -288,6 +288,19 @@ HATS.peddler_hat = { hides: 'front', fallback: ['oak', 'sand'], build: (f, a, b)
   feather(f, 'green', 'forest', -hw * 0.7, y + 0.16, -0.02, 0.45);
 } };
 
+// Flared white sailor crown with a navy peak and a brass cockade on the band.
+HATS.sailor_cap = { hides: 'front', fallback: ['white', 'navy'], build: (f, a, b) => {
+  const { w, hd } = dims(f);
+  const y = seat(f) + 0.02;
+  slab(f, b, 0.016, y, y + 0.125, { s: 1 });
+  f.box('head', w * 0.82, 0.033, 0.155, b, 0, y + 0.003, hd + 0.058,
+    { r: 0.064, s: 2, rx: -0.07, flat: true });
+  slab(f, a, 0.021, y + 0.112, y + 0.209, { taperTop: 1.14, s: 2 });
+  slab(f, a, 0.078, y + 0.188, y + 0.248, { top: 0.032, bot: 0.012, s: 2 });
+  f.add('head', oval(0.104, 0.094, 8), 'gold', 0, y + 0.067, hd + 0.021, { kind: 'metal' });
+  f.add('head', oval(0.043, 0.043, 4), 'butter', 0, y + 0.069, hd + 0.024);
+} };
+
 // D24 Last Table cap.
 HATS.last_table_cap = { hides: 'front', fallback: ['navy', 'cream'], build: (f, a, b) => {
   const { w, d, hw, hd, r } = dims(f);

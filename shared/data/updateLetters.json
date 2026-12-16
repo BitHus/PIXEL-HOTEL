@@ -13,6 +13,32 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-27",
+      "title": "Meet Nella on South Beach",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open Town Map in Castle Square and choose South Beach. Four finds wash up every twenty minutes.",
+        "Bring an old boot and a cork float to Nella for a boot planter. Try a shell chime, or collect two floats and two driftwood for a sailor cap.",
+        "Find bait and seeds in your bag. Double-tap a rod or a tool to hold it. You can still fish without bait.",
+        "Try Shell tile, Rope post and Sea brick from the Blocks tab to build a seaside corner.",
+        "Back at the inn, look for the new counter, stocked cabinets and patterned floor. Hold a crop and try Cook with at the stove."
+      ],
+      "ps": "P.S. The path along the lake in Town Park is clear again."
+    },
+    {
+      "id": "2026-12-16-26",
+      "title": "From your garden to the stove",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Pick up your harvest. Hold a crop in your bag for a supper idea.",
+        "At an empty stove, choose a crop under Cook with. The dishes you can cook now come first.",
+        "Try Max to see what the full batch needs. The Cook button shows how many you can make."
+      ],
+      "ps": "P.S. Tap the same crop again to bring all recipes back."
+    },
+    {
       "id": "2026-12-16-25",
       "title": "New bag, new blocks and quicker service",
       "seal": "ale",

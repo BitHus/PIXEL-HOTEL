@@ -1,5 +1,13 @@
 # NOTES
 
+16 Dec SHORE BLOCKS. Shell tile, Rope post and Sea brick are full blocks for rooms and land. The shop sells them directly. No pack odds, splice recipes or seed yield changed. Older servers can omit the three blocks from visitor views, so gifts exclude them.
+
+16 Dec SOUTH BEACH. Solo visit from Castle Square through the south arch or Town Map, Travel map remains available. Four finds per twenty minutes. One of each means the first tide can buy a planter. The four saved discovery markers expire in place. Two tides can buy the sailor cap. A shell and driftwood buy a playable shell chime. The cap stays local in live presence until the server recognises it. Shared ledger and existing craft call check prices and claim times, with the local scene checking reach. Mobile Chromium collected all four, swapped once with unchanged wallet, refused a repeat and returned. Walk from the hotel entrance to the pier also passed.
+
+16 Dec TAVERN AND PARK. Hall accents respect floor paint and cabinetry yields to wall decor. No seat changes. Town Park course removed. Bag Bait shares actual food counts, a cast spends a serving where eligible. The starter rod represents the existing basic rod. Tools can stay in hand. No seed or bait tray on the water.
+
+16 Dec COOK WITH. The bag and stove share visible recipes. Only a picked-up ingredient enables its filter. Ready dishes come first. The selected batch shows exact shortages while Cook still spends only what fits. Bonus portions cost no ingredients. At 360 px, four picked turnips narrowed 35 choices to five and one roast spent one. At 320 px a late crop stayed visible through a quantity change and refresh.
+
 16 Dec SERVE. The order strip assigns each prepared item once. Guest marks and first steps reuse that assignment. Serve matches by guest and item. Unsolved riddles stay out of shared delivery and pour demand, tray taps and group prompts. After guessing they compete in patience order. A prepared item can be delivered even if the guest was already waiting in the pour queue.
 
 16 Dec RECEPTION. Visit again uses the last successful public name in memory. Fresh hotel and square listings only, checked again after house rules. No visit history written to disk. Block mesh change keys now include facing. Hotel phone preview confirmed a visible quarter turn without leaving the room.

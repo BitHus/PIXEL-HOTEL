@@ -1,0 +1,136 @@
+// The bag and every fishing place share a single session choice. Never re-arm a dish after it runs out.
+import { baitFishIds, baitOffers, getCatchType, stillOffered, type BaitOffer, type FishBait, type MaterialId } from '@pixel-hotel/shared';
+import { el } from '../../ui/dom.ts';
+import { gainIconUrl } from '../../ui/itemIcon.ts';
+import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
+
+let bag: Partial<Record<MaterialId, number>> = {};
+let pick: BaitOffer | null = null;
+let goal: FishGoal | null = null;
+let best: Readonly<Record<string, number>> = {};
+
+export function bagBait(): FishBait | undefined {
+  return pick ? { dish: pick.dish, family: pick.family } : undefined;
+}
+
+export function setBagBait(choice: FishBait | null): void {
+  pick = choice ? stillOffered(baitOffers(bag), choice) : null;
+}
+
+export function refreshBagBait(materials: Partial<Record<MaterialId, number>>): FishBait | undefined {
+  bag = materials;
+  if (pick && (bag[pick.dish as MaterialId] ?? 0) <= 0) pick = null;
+  return bagBait();
+}
+
+export function setBagFishRecords(records: Readonly<Record<string, number>>): void {
+  best = records;
+}
+
+export function recordBagCatch(id: string, cm: number | null, oldBest: number): void {
+  if (goal) goal = goalCatch(goal, id, cm, oldBest);
+}
+
+/** An inline picker with no floating HUD or global listeners. Redrawing the bag keeps the outing. */
+export function createBagFishGoal(parent: HTMLElement): void {
+  const box = el('div', 'bag-fish-goal');
+  const goalButton = el('button', 'bait-goal');
+  goalButton.type = 'button';
+  goalButton.setAttribute('aria-expanded', 'false');
+  const targetIcon = el('img', 'bait-fish-icon');
+  targetIcon.alt = '';
+  const progress = el('span', 'bait-progress');
+  progress.id = 'bait-progress';
+  progress.setAttribute('role', 'status');
+  goalButton.setAttribute('aria-describedby', progress.id);
+  goalButton.append(targetIcon, el('span', '', 'Goal'), progress);
+  const sheet = el('div', 'bait-goals');
+  sheet.hidden = true;
+  box.append(goalButton, sheet);
+  parent.append(box);
+
+  let weekly = weeklyFish(Date.now());
+  const drawGoal = (): void => {
+    goalButton.classList.toggle('on', !!goal);
+    const target = goal ? goal.species : weekly.id;
+    targetIcon.hidden = !target;
+    if (target) targetIcon.src = gainIconUrl(target);
+    progress.textContent = `This week · ${weekly.name}`;
+    if (goal) {
+      const label = goal.species ? getCatchType(goal.species).name : 'Any fish';
+      progress.textContent = `${label} · ${goal.catches} caught`;
+      if (goal.catches) {
+        const last = goal.species ? 'Last' : getCatchType(goal.last).name;
+        progress.append(el('span', 'bait-result', `${last} ${goal.cm} cm · Best ${goal.best} cm · ${goalComparison(goal)}`));
+      } else if (goal.best) {
+        progress.append(` · Best ${goal.best} cm`);
+      }
+      if (goal.species && pick && !baitFishIds(pick.family).includes(goal.species)) {
+        progress.append(el('span', 'bait-warning', 'Remove bait for this fish.'));
+      }
+    }
+    goalButton.setAttribute('aria-label', goal ? 'Change fishing goal' : 'Set fishing goal');
+  };
+
+  const closeSheet = (): void => {
+    sheet.hidden = true;
+    goalButton.setAttribute('aria-expanded', 'false');
+  };
+  goalButton.addEventListener('click', () => {
+    if (!sheet.hidden) return closeSheet();
+    weekly = weeklyFish(Date.now());
+    drawGoal();
+    sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'Goals last this session. Fish vary by water.'));
+    const option = (id: string, title: string, sub: string) => {
+      const button = el('button', 'bait-target');
+      button.type = 'button';
+      if (id) {
+        const icon = el('img', 'bait-icon');
+        icon.src = gainIconUrl(id);
+        icon.alt = '';
+        button.append(icon);
+      }
+      const label = el('span', '', title);
+      if (id === weekly.id) {
+        button.classList.add('bait-weekly');
+        label.prepend(el('small', '', `This week · Changes ${weekly.changes}`));
+      }
+      if (sub) label.append(el('small', '', sub));
+      button.append(label);
+      button.setAttribute('aria-pressed', String(goal?.species === id));
+      button.addEventListener('click', () => {
+        if (goal?.species !== id) goal = startGoal(id, best);
+        closeSheet();
+        drawGoal();
+        goalButton.focus({ preventScroll: true });
+      });
+      sheet.append(button);
+    };
+    const record = (id: string) => best[id] ? ` · Best ${best[id]} cm` : '';
+    option(weekly.id, weekly.name + record(weekly.id), goalHint(weekly.id, pick, bag));
+    const known = knownTargets(best);
+    option('', 'Any fish', known.length ? 'Count every fish you land.' : 'Catch a fish to add it below.');
+    if (goal) {
+      const clear = el('button', 'bait-target', `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}`);
+      clear.type = 'button';
+      clear.addEventListener('click', () => {
+        goal = null;
+        closeSheet();
+        drawGoal();
+        goalButton.focus({ preventScroll: true });
+      });
+      sheet.append(clear);
+    }
+    for (const f of known) {
+      if (f.id !== weekly.id) option(f.id, f.name + record(f.id), goalHint(f.id, pick, bag));
+    }
+    sheet.hidden = false;
+    sheet.scrollTop = 0;
+    goalButton.setAttribute('aria-expanded', 'true');
+    // The picker sits below the last bait. Keep its first choices visible even with a long list of records.
+    const grid = box.closest('.inv3d-grid');
+    const tall = grid && sheet.offsetHeight > grid.clientHeight;
+    sheet.scrollIntoView({ block: tall ? 'start' : 'nearest', inline: 'nearest', behavior: 'instant' });
+  });
+  drawGoal();
+}

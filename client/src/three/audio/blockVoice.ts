@@ -11,6 +11,7 @@ const MATERIAL: Record<string, BlockMaterial> = {
   thatch: 'leaf', hay_bale: 'leaf', wicker: 'leaf',
   glass: 'glass', quartz: 'glass', lava_glass: 'glass', amber_block: 'glass', frost_brick: 'glass',
   dock_planks: 'wood', landing_stairs: 'wood', pale_gravel: 'stone',
+  shell_tile: 'stone', rope_post: 'wood', sea_brick: 'stone',
   limewash: 'stone', grape_trellis: 'wood', terracotta_edge: 'stone',
   planks: 'wood', plank_stairs: 'wood', oak_stairs: 'wood', lantern_block: 'wood',
   copper_plate: 'metal', cinder_block: 'metal', rune_stone: 'metal',

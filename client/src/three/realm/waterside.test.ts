@@ -58,9 +58,9 @@ describe('waterside blocks on the land', () => {
     }
   });
 
-  it('keeps orchard faces on separate painted rows in the packed land mesh', () => {
+  it('keeps orchard and coastal faces on separate painted rows in the packed land mesh', () => {
     const grid = newGrid(1, 1, REALM_MAX);
-    for (const [i, id] of ['limewash', 'grape_trellis', 'terracotta_edge'].entries()) {
+    for (const [i, id] of ['limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'].entries()) {
       setCell(grid, 4, 1, 4, kindIndex(grid, id));
       const { solid } = buildPacked(chunkSlab(grid, 0, 0), atlasTable(grid, meshLookOf(() => grid.palette)));
       const { uv, nrm } = solid!;
@@ -72,7 +72,7 @@ describe('waterside blocks on the land', () => {
   });
 
   it('uses the selected stack, keeps only stair facing on reload and accepts the loaded step as a sample', () => {
-    for (const id of [...kit, 'limewash', 'grape_trellis', 'terracotta_edge'] as const) {
+    for (const id of [...kit, 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'] as const) {
       const player = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { [id]: 1 } }, 0)!;
       const state = { ...player, realm: newRealm(9) };
       const grid = decodeRealm(state.realm);

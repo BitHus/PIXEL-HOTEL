@@ -1,3 +1,4 @@
+import { bagBait, createBagFishGoal, setBagBait } from './bagBait.ts';
 // INVENTORY DRAWER (2.19, owner 1 Dec: "the inventory you slide UP"; NOTES 3D DRAWERS; patterns of Growtopia / Pixel Worlds, our own look).
 // The hotbar row is the drawer's PEEK and stays as it is; a grab handle sits on its top edge. Drag the handle (or swipe up on the hotbar
 // with a finger), tap the Bag button or press I: a Lantern Dark sheet slides up under the hotbar, which rides on its top edge. In it: tabs
@@ -5,7 +6,7 @@
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
 // card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
+import { baitEffectText, baitFamilyOf, HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
@@ -25,6 +26,7 @@ const TAB_ICON: Record<InvTab, IconName> = {
   all: 'bag',
   blocks: 'bricks',
   seeds: 'sprout',
+  bait: 'fish',
   food: 'food',
   furniture: 'chair',
   clothes: 'shirt',
@@ -286,6 +288,13 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     return 'Tap for hotbar. Double-tap to equip. Hold for info.';
   }
 
+  function toggleBait(e: InvEntry): void {
+    const family = baitFamilyOf(e.id);
+    if (!family || tab !== 'bait') return;
+    setBagBait(bagBait()?.dish === e.id ? null : { dish: e.id, family });
+    draw();
+  }
+
   function drawInfo(): void {
     const e = entries.find((x) => x.id === picked);
     info.classList.toggle('equip', !!e && !!h.action(e));
@@ -298,6 +307,14 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     icon.alt = '';
     const words = el('span', 'inv3d-info-words');
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
+    const family = tab === 'bait' ? baitFamilyOf(e.id) : null;
+    if (family) {
+      const active = bagBait()?.dish === e.id;
+      const use = button(active ? 'Remove' : 'Use bait', e.name, () => toggleBait(e), 'primary');
+      words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', baitEffectText(family)));
+      info.replaceChildren(icon, words, use);
+      return;
+    }
     const action = h.action(e);
     const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
@@ -353,7 +370,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
       const marks: HTMLElement[] = [];
       if (isFavourite(meta, e.id)) marks.push(badgeIcon('heart', 'Favourite'));
-      if (h.equipped(e.id)) marks.push(badgeIcon('check', 'In use'));
+      if (h.equipped(e.id) || e.id === bagBait()?.dish) marks.push(badgeIcon('check', 'In use'));
       // ST3-5: the shared slot grammar (ui/slot.ts); the aria-label keeps the plain 'name, count' form.
       const c = buildSlot({
         cls: 'inv3d-cell', icon: bagIcon(e), rank: e.rank, count: e.count, alwaysCount: e.kind === 'material',
@@ -380,7 +397,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
         const at = performance.now();
-        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && !!h.action(e);
+        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && (tab === 'bait' || !!h.action(e));
         lastTap = equip ? null : { id: e.id, at };
         picked = e.id;
         looked(e);
@@ -393,6 +410,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         for (const o of grid.querySelectorAll('.inv3d-cell.picked')) o.classList.remove('picked');
         if (picked) c.classList.add('picked');
         drawInfo();
+        if (tab === 'bait') {
+          if (equip) toggleBait(e);
+          return;
+        }
         if (equip) h.equip(e);
         else if (hotbarable(e)) h.use(e);
         else void h.quick(e).then(drawSlots);
@@ -403,8 +424,20 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const nodes: HTMLElement[] = [];
     for (const section of sections) {
       const title = el('h3', 'inv3d-group', section.label);
-      title.prepend(pixelIcon(TAB_ICON[section.entries[0]!.tab]));
+      title.prepend(pixelIcon(TAB_ICON[tab === 'bait' ? 'bait' : section.entries[0]!.tab]));
       nodes.push(title, ...section.entries.map(cell));
+    }
+    if (tab === 'bait') {
+      const header = el('div', 'inv3d-bait');
+      const bait = bagBait();
+      const label = bait ? getMaterialType(bait.dish as MaterialId).name : 'No bait';
+      header.append(el('span', '', label + (bait ? ' on hook' : ' needed to fish')));
+      if (bait) header.append(button('Remove', 'Fish without bait', () => { setBagBait(null); draw(); }));
+      nodes.unshift(header);
+      if (!counts.bait) nodes.push(el('div', 'inv3d-bait', 'Cook a bait dish, such as Roasted turnip.'));
+      const holder = el('div', 'inv3d-bait-goal');
+      createBagFishGoal(holder);
+      nodes.push(holder);
     }
     grid.replaceChildren(...(nodes.length ? nodes : [empty]));
     grid.classList.toggle('grouped', nodes.length > 0);
@@ -490,7 +523,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       if (!open) find.blur();
       else {
         // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).
-        if (tab !== 'all' && tabCounts(entries)[tab] === 0) tab = 'all';
+        if (tab !== 'all' && tab !== 'bait' && tabCounts(entries)[tab] === 0) tab = 'all';
         draw();
         revealTab();
       }

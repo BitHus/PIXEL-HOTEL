@@ -7,8 +7,7 @@
 // realm scene: the realm hands it a tap on a water column and its own walk; shared/src/realm/pond.ts picks the bank cell (never water).
 import './lakeBait3d.css';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from './doorIntent.ts';
-import { BAIT_CHECK_MS, baitTrayShown, leftArrival, waterNear } from './baitRow.ts';
-import { createBaitTray } from './baitRowTray3d.ts';
+import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
   AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
@@ -34,7 +33,6 @@ import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { createParkLife, type ParkLife3d } from '../outdoors/parkLife3d.ts';
-import { parkourOn } from '../outdoors/parkourGate.ts';
 import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { reelFeedback } from '../../lakeside/lakeFeel.ts';
@@ -283,7 +281,7 @@ export function setupLake3d(h: Lake3dHooks) {
   let pondScene: THREE.Object3D | null = null;
   let inPond = false;
   let casting = false;
-  /** REALM WATER: whether realmFish took the bait for this cast (null = not a realm cast: the tray's pick goes). */
+  /** Whether realmFish took the bait. Lake and home pond casts read the bag directly. */
   let castBaited: boolean | null = null;
   let stepping = false;
   let acc = 0;
@@ -313,7 +311,8 @@ export function setupLake3d(h: Lake3dHooks) {
   }
   type SupperCard = { id: string; add: (recipe: string) => void };
   function endFishing(card?: SupperCard): void {
-    void refreshBait(card);
+    // Bait was paid at cast time. Cancelling or missing doesn't change the bag again.
+    if (card) void refreshBait(card);
     session = null;
     target = null;
     casting = false;
@@ -359,24 +358,17 @@ export function setupLake3d(h: Lake3dHooks) {
     }, false);
   };
 
-  // ---------- BAIT TRAY (GP3-9, redone 4 Dec): a small tackle tray only by the water between casts (baitRowTray3d.ts) ----------
-  let realmOn = false; // the realm is running its frames (pond.update): the tray serves realm water casts too
-  /** The realm's "by fishable water" check (realmWater3d sets it); absent = never by the water in the realm. */
-  let realmNear: (() => boolean) | null = null;
-  const tray = createBaitTray(h.ui);
-  let checkAt = 0;
-  let arrivedAt: Point | null = null; // where this lake visit began
-  let stirred = false; // walked or cast since arriving
+  let realmOn = false;
   async function refreshBait(card?: SupperCard): Promise<void> {
     const cast = gen;
-    if (!active && !realmOn) return tray.show(false);
+    if (!active && !realmOn) return;
     const inv = await api.getInventory();
-    if (!active && !realmOn) return tray.show(false); // S-1: left while the bag was read
+    if (!active && !realmOn) return;
     if (card && cast === gen) {
       const recipe = fishSupper(card.id, inv.materials);
       if (recipe) card.add(recipe);
     }
-    tray.refresh(inv.materials);
+    refreshBagBait(inv.materials);
     void readBook();
   }
   /** FISHING 10 Dec: the Book's pond tally and the best sizes (for the wait line and the catch card). */
@@ -387,22 +379,12 @@ export function setupLake3d(h: Lake3dHooks) {
     bestCm = {};
     for (const [id, cm] of Object.entries(p.biggest ?? {})) bestCm[id] = cm;
     for (const [id, r] of Object.entries(p.fishRecords ?? {})) bestCm[id] = Math.max(bestCm[id] ?? 0, r.cm);
-    tray.records(bestCm);
-  }
-  /** Every BAIT_CHECK_MS: show the tray only by the water, with no line out. */
-  function checkTray(now: number): void {
-    if (now < checkAt) return;
-    checkAt = now + BAIT_CHECK_MS;
-    if (active && !stirred && arrivedAt) stirred = leftArrival(arrivedAt, me.pos);
-    const near = active ? stirred && waterNear(me.pos, isWater) : realmOn && (realmNear?.() ?? false);
-    tray.show(baitTrayShown({ place: active || realmOn, nearWater: near, lineOut: session !== null || casting, parkour: parkourOn() }));
+    setBagFishRecords(bestCm);
   }
 
   /** The line goes out toward `spot` (world, on the water): the rod in the hand, the bar waits. Returns the cast's generation. */
   function beginCast(spot: THREE.Vector3): number {
     const my = ++gen;
-    stirred = true;
-    tray.show(false);
     target = spot;
     casting = true;
     bar.show(true);
@@ -415,14 +397,19 @@ export function setupLake3d(h: Lake3dHooks) {
   /** At the cast spot: the API starts the session (the lake rules; W6: the pond type when standing on a pond bank). */
   function startSession(my: number): void {
     // GP3-9: the picked bait goes with every cast (lake, pond, realm water; a realmFish cast already took it, fishStart then returns the running line).
-    const use = tray.pick;
-    // The bead: the realm said whether its cast took the bait (castBaited); the lake and the W6 pond take the tray's pick.
+    const use = bagBait();
+    const paysHere = use && castBaited === null;
     baitOn(castBaited === false ? null : (use?.dish ?? null));
     castBaited = null;
-    void api.fishStart(use ? { dish: use.dish, family: use.family } : undefined).then((s) => {
+    void api.fishStart(use).then((s) => {
+      // A late answer may already have spent the dish even if the line was cancelled.
+      if (s && paysHere) h.afterChange();
       if (my !== gen) return;
       casting = false;
-      if (!s) return endFishing();
+      if (!s) {
+        if (use) void refreshBait();
+        return endFishing();
+      }
       session = s;
       audio3d.sfx('splash');
       acc = 0;
@@ -573,7 +560,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const action = active && !inPond && type.kind === 'fish' && h.toTavern ? {
         label: 'To tavern',
         run: () => {
-          if (active && !inPond && parkRoom === lakeRoom && cast === gen && !casting && !session && !parkourOn()) h.toTavern?.();
+          if (active && !inPond && parkRoom === lakeRoom && cast === gen && !casting && !session) h.toTavern?.();
         },
       } : undefined;
       toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`], action);
@@ -590,12 +577,13 @@ export function setupLake3d(h: Lake3dHooks) {
       const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (weekly && old > 0 ? `Your best: ${old} cm` : '');
-      tray.caught(caught.id, caught.cm, old);
+      recordBagCatch(caught.id, caught.cm, old);
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
       if (type.kind === 'fish') {
         const add = (inPond && pondShow ? pondShow : show).show({ id: caught.id, weekly, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
         supper = { id: caught.id, add };
       }
+      if (!supper) void readBook();
       h.afterChange();
     }
     endFishing(supper);
@@ -791,12 +779,9 @@ export function setupLake3d(h: Lake3dHooks) {
       readonly fishing: boolean;
       /** A tap on a pond water column (getCell = R_WATER): walk to the bank, cast with the lake rules. */
       tap(o: PondCast): void;
-      /** REALM WATER 3D: realmFish answered 'cast' (any water body of 6+ columns): throw the line to `at` and run the session. */
-      /** GP3-9: the picked bait (null = none) for the realm's realmFish cast. */
       bait(): FishBait | undefined;
+      /** Realm water already started its own fishing session. */
       castAt(o: { scene: THREE.Object3D; at: { x: number; y: number; z: number }; baited?: boolean }): void;
-      /** BAIT 4 DEC: the realm's "by fishable water" check for the bait tray (realmWater3d sets it). */
-      near: (() => boolean) | null;
       /** While a pond line is out a press anywhere is the reel press; true = claimed (the realm must not punch or walk). */
       press(): boolean;
       release(): void;
@@ -811,16 +796,7 @@ export function setupLake3d(h: Lake3dHooks) {
         return inPond && (session !== null || casting);
       },
       tap: (o) => tapPond(o),
-      bait: () => {
-        const p = tray.pick;
-        return p ? { dish: p.dish, family: p.family } : undefined;
-      },
-      get near() {
-        return realmNear;
-      },
-      set near(f: (() => boolean) | null) {
-        realmNear = f;
-      },
+      bait: bagBait,
       castAt: (o) => castAtWater(o),
       press() {
         if (!inPond || !session) return false;
@@ -832,13 +808,12 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       update(dt, t) {
         if (!realmOn) { realmOn = true; void refreshBait(); }
-        if (!active) checkTray(performance.now());
         pondShow?.update(dt * 1000, t);
         if (inPond) updateFishing(dt * 1000, t);
       },
       stop() {
         if (inPond) stopFishing();
-        if (realmOn && !active) { realmOn = false; tray.show(false); }
+        if (!active) realmOn = false;
       },
     },
     get fishing() {
@@ -868,8 +843,6 @@ export function setupLake3d(h: Lake3dHooks) {
       active = true;
       parkRoom = room;
       gateWatch.reset();
-      arrivedAt = null;
-      stirred = false;
       document.body.classList.add('in-lake3d'); // the letter envelope waits out of sight here (updateLetter3d.css)
       h.scene.add(group);
       // L2e S2: the park's life (townsfolk, ducks, sittable benches) while the park is on (the gate hook says so).
@@ -882,7 +855,6 @@ export function setupLake3d(h: Lake3dHooks) {
       }
       for (const t of trees) t.look = null;
       setLake(await api.getLakeside());
-      arrivedAt = { x: me.pos.x, y: me.pos.y };
       void refreshBait();
     },
     leave() {
@@ -895,7 +867,6 @@ export function setupLake3d(h: Lake3dHooks) {
       life = null;
       bench = null;
       document.body.classList.remove('in-lake3d');
-      tray.show(false);
       show.update(1e9, 0);
       h.scene.remove(group);
     },
@@ -977,7 +948,6 @@ export function setupLake3d(h: Lake3dHooks) {
         if (bench.sat && !me.c.walking) me.c.walk([{ ...me.pos }, { x: bench.seat.stand.x * U, y: bench.seat.stand.z * U }]);
         leaveBench();
       }
-      checkTray(performance.now());
       // F1: the hot spots move on the clock: read the view again when they do.
       if (performance.now() > spotsEnd) {
         spotsEnd = Infinity;

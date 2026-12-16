@@ -1,0 +1,56 @@
+import { clothingCount } from './wardrobe.ts';
+import type { GameState } from './gameState.ts';
+import { applyChange } from './ledger.ts';
+import { rngInt, seededRng } from './rng.ts';
+import type { MaterialId, SeenMap, ThingId } from './types.ts';
+
+export const BEACH_TIDE_MS = 20 * 60_000;
+const FINDS: readonly ThingId[] = ['old_boot', 'cork_float', 'driftwood', 'shell'];
+
+/** Separate offers at the pier. The ordinary Workshop recipes keep their own costs. */
+export const BEACH_OFFERS: readonly { kind: 'clothing' | 'furniture'; result: string; cost: Partial<Record<MaterialId, number>> }[] = [
+  { kind: 'furniture', result: 'boot_planter', cost: { old_boot: 1, cork_float: 1 } },
+  { kind: 'clothing', result: 'sailor_cap', cost: { driftwood: 2, cork_float: 2 } },
+  { kind: 'furniture', result: 'shell_chime', cost: { driftwood: 1, shell: 1 } },
+  { kind: 'furniture', result: 'shell_lamp', cost: { shell: 2, cork_float: 3 } },
+  { kind: 'furniture', result: 'fishing_net', cost: { driftwood: 2, cork_float: 2, shell: 1 } },
+];
+
+/** One replaceable discovery marker per spot. Each records only its most recent wash. */
+const marker = (slot: number) => `beach:spot:${slot}`;
+
+/** One of each find per tide, in a stable order across re-entry and reload. Items are indexed by spot, even after pickup. */
+export function beachTide(seen: SeenMap, now: number) {
+  const id = Math.floor(now / BEACH_TIDE_MS);
+  const nextAt = (id + 1) * BEACH_TIDE_MS;
+  const items = [...FINDS];
+  const rng = seededRng(id);
+  for (let i = items.length - 1; i > 0; i--) {
+    const j = rngInt(rng, 0, i);
+    [items[i], items[j]] = [items[j]!, items[i]!];
+  }
+  const slots = items.map((_, slot) => slot).filter(slot => (seen[marker(slot)]?.firstSeenAt ?? -1) < id * BEACH_TIDE_MS);
+  return { id, active: slots.length > 0, endsAt: nextAt, nextAt, slots, items };
+}
+
+/** The scene checks reach. Derive the reward and costs here from the current save and clock, never from a preview. */
+export function beachAction(state: GameState, action: string, now: number): GameState | null {
+  if (!Number.isFinite(now) || now < 0 || state.run !== null) return null;
+  if (action.startsWith('beach:take:')) {
+    const tide = beachTide(state.player.seen, now);
+    const slot = tide.slots.find(i => action === `beach:take:${tide.id}:${i}`);
+    if (slot === undefined) return null;
+    const item = tide.items[slot]!;
+    const next = applyChange(state, { reason: 'pickup', materials: { [item]: 1 }, note: action }, now);
+    if (!next) return null;
+    const seen = { ...next.player.seen, [marker(slot)]: { count: 1, firstSeenAt: now } };
+    return { ...next, player: { ...next.player, seen } };
+  }
+  const offer = BEACH_OFFERS.find(o => action === `beach:swap:${o.result}`);
+  if (!offer) return null;
+  // A worn cap is still in the wardrobe. A repeated tap must never pay for a spare.
+  if (offer.kind === 'clothing' && clothingCount(state.player, offer.result) > 0) return null;
+  const materials = Object.fromEntries(Object.entries(offer.cost).map(([id, n]) => [id, -n]));
+  const reward = offer.kind === 'clothing' ? { addClothing: [offer.result] } : { addFurniture: [offer.result] };
+  return applyChange(state, { reason: 'craft', materials, ...reward, note: action }, now);
+}

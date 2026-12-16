@@ -1,3 +1,4 @@
+import { beachFrame } from '../square/beachBridge.ts';
 // THE ONE FRAME LOOP (3D, split out of main.ts, NOTES MAIN SPLIT; code health 8: every per-frame job runs here, the guides through a
 // tick hook instead of their own requestAnimationFrame loops and setIntervals). In the mine or the crypt their own scene and camera
 // draw; in the realm its own; else the room. Per-frame scratch objects only (no new vectors per frame). No rules here.
@@ -166,6 +167,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     view.fadeBlockers(me.c.root.position, g, now);
     xray.update(me.c.root, townAvatar() !== null && me.c.root.visible);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
-    stage.renderer.render(stage.scene, rig.camera);
+    if (beachFrame && panels.open === 'beach') beachFrame(stage.renderer, dt, t);
+    else stage.renderer.render(stage.scene, rig.camera);
   }
 }

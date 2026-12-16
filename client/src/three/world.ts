@@ -11,8 +11,9 @@ import { mergeStatic, ROOM_CHUNK } from './room/mergeStatic.ts';
 import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } from './room/shell/cellarShell.ts';
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
-import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
+import { buildBackBar, openSquareHall, taproomWindow } from './room/shell/backBar.ts';
 import { buildEntryRunner } from './room/shell/entryRunner.ts';
+import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
 import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
@@ -135,7 +136,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
     return;
   }
   if (look.frame) {
-    framePiece(group, i, hasWindow, glass, uppers, doorway);
+    framePiece(group, i, hasWindow, glass, uppers, doorway, nz === -1);
     p.add(group);
     return;
   }
@@ -161,7 +162,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
  * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
  * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
  */
-function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean): void {
+function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, back: boolean): void {
   box(group, 1.02, 0.3, 0.21, 'clay', 0, 0, -0.095, 0);
   for (const [w, sx, sy] of [[0.3, -0.3, 0.04], [0.26, 0.12, 0.04], [0.28, -0.1, 0.16], [0.24, 0.34, 0.16]] as const) box(group, w, 0.1, 0.02, (i + sx * 10) % 3 > 1 ? 'oak' : 'rust', sx + ((i % 2) * 0.08 - 0.04), sy, 0.02, 0);
   box(group, 1.02, 0.45, 0.2, 'walnut', 0, 0.3, -0.1, 0);
@@ -183,7 +184,10 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
       box(group, 0.035, 0.07, 0.035, glass, -0.5, 1.63, 0.22, 0);
     }
   }
-  if (hasWindow && !doorway) tavernWindow(group, i, glass);
+  if (hasWindow && !doorway) {
+    if (back) taproomWindow(group, glass);
+    else tavernWindow(group, i, glass);
+  }
 }
 
 /** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
@@ -498,7 +502,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     if (shell) mergeStatic(sign, { palette: true });
   }
   box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
-  if (shell && tavern) buildEntryRunner(room, stat);
+  if (shell && tavern) {
+    buildHallInlay(room, stat);
+    buildEntryRunner(room, stat);
+  }
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;

@@ -35,6 +35,7 @@ export function clipLines<T>(lines: readonly T[], max = CARD_MAX_LINES): { shown
 
 /** Display name of any item id, else a tidied id. */
 export function itemName(id: string): string {
+  if (id === 'starter_rod') return 'Fishing rod';
   if (isMaterialId(id)) return getMaterialType(id).name;
   if (id === 'health_potion') return getGear(id).name;
   const clothing = getClothing(id);
@@ -153,12 +154,12 @@ function gearUse(piece: GearPiece | WateringCanType): string {
     case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
     case 'bucket': return 'On your land, select the bucket and tap water to fill it. Pour it into an enclosed hole to make a pond.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
-    case 'weapon': return `Equipped automatically. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
+    case 'weapon': return `Double-tap to hold. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
     case 'armor': return `Equipped automatically. Reduces each hit by ${piece.damageReduction}, down to ${piece.minDamage} damage.`;
     case 'pickaxe': return 'Used automatically. ' + pickaxeEffect(piece);
     case 'axe': return 'Used automatically. ' + axeEffect(piece);
     case 'shovel': return shovelEffect(piece);
-    case 'rod': return 'Used automatically when fishing. Widens the catch box and improves the odds of rare fish.';
+    case 'rod': return 'Double-tap to hold. Tap water to fish. Widens the catch box and improves the odds of rare fish.';
   }
 }
 
@@ -170,6 +171,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
     const potion = getGear(id);
     return { name, rank, line: `Tap the potion in the mine or crypt to restore up to ${potion.heal} HP. Carry up to ${potion.carryMax}.`, value: null };
   }
+  if (id === 'starter_rod') return { name, rank, line: 'Double-tap to hold. Tap water to fish. Choose optional bait in your bag.', value: null };
   const gear = GEAR_PIECES.find(g => g.id === id);
   if (gear) return { name, rank, line: gearUse(gear), value: null };
   const clothing = getClothing(id);
@@ -201,6 +203,9 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
 }
 
 export function orchardHint(id: string): string | undefined {
+  if (id === 'shell_tile') return 'A scallop mosaic for a seaside floor. A full block indoors and on land.';
+  if (id === 'rope_post') return 'Stack these rope-bound blocks into pier posts. Full blocks indoors and on land.';
+  if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';
   if (id === 'limewash') return 'Pale plaster with flecks of brick. A full block indoors and on land.';
   if (id === 'grape_trellis') return 'A turning fence in rooms. A full block on land.';
   if (id === 'terracotta_edge') return 'A low step in rooms. A full block on land.';

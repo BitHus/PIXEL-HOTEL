@@ -4,9 +4,9 @@
 import { giftableItems, giftDelivered, receiveGift, refundGift, takeGift, type GiftItem, type GiftOut } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
-// Remove after the gift service knows these material IDs (client-only waterside and orchard releases).
+// Remove after the gift service knows these material IDs (client-only waterside, orchard and coast releases).
 const serverKnowsGift = (item: GiftItem) =>
-  item.kind !== 'material' || !['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'].includes(item.id);
+  item.kind !== 'material' || !['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'].includes(item.id);
 
 export const giftsApi = {
   async giftable(h: LocalGameAPI): Promise<GiftItem[]> {

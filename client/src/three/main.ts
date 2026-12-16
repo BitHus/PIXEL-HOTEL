@@ -232,6 +232,7 @@ async function start(): Promise<void> {
   let level = 1;
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
   const { inventory, catalog } = await setupBag3d({
+    holdTool: id => me.c.equipTool(id),
     bagOutfit,
     api, ui, panels, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,

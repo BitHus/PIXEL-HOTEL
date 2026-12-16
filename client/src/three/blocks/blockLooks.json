@@ -73,6 +73,9 @@
   "limewash": { "pattern": "limewash", "base": "cream", "top": "cream", "detail": "clay", "mortar": "sand" },
   "grape_trellis": { "pattern": "trellis", "base": "oak", "top": "sand", "detail": "plum", "mortar": "walnut" },
   "terracotta_edge": { "pattern": "coping", "base": "rust", "top": "clay", "detail": "sand", "mortar": "walnut" },
+  "shell_tile": { "pattern": "scallop", "base": "cream", "top": "cream", "detail": "clay", "mortar": "navy" },
+  "rope_post": { "pattern": "hawser", "base": "oak", "top": "tan", "detail": "cream", "mortar": "walnut" },
+  "sea_brick": { "pattern": "sea_brick", "base": "pine", "top": "navy", "detail": "sky", "mortar": "silver" },
   "dock_planks": { "pattern": "dock", "base": "walnut", "top": "oak", "detail": "cream" },
   "pale_gravel": { "pattern": "gravel", "base": "tan", "top": "cream", "detail": "steel" },
   "landing_stairs": { "pattern": "landing", "base": "navy", "top": "sky", "detail": "cream" }

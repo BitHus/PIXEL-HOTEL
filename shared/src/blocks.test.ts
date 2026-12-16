@@ -36,9 +36,9 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 76 blocks including the waterside and orchard kits, hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(76);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(76);
+  it('has 79 blocks including the waterside, orchard and coast kits, hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(79);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(79);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);
@@ -48,14 +48,14 @@ describe('the block data', () => {
       expect(b.placeIn).not.toContain('lakeside');
     }
   });
-  it.each([['limewash', 'full'], ['grape_trellis', 'fence'], ['terracotta_edge', 'slab']] as const)('uses the room shape and a full land cube for %s', (id, shape) => {
+  it.each([['limewash', 'full'], ['grape_trellis', 'fence'], ['terracotta_edge', 'slab'], ['shell_tile', 'full'], ['rope_post', 'full'], ['sea_brick', 'full']] as const)('uses the room shape and a full land cube for %s', (id, shape) => {
     const type = getBlockType(id);
     expect(type).toMatchObject({ hardness: 3, inCatalog: true, baseValue: 4 });
     expect(type.shape ?? 'full').toBe(shape);
     expect(placedKind(id, 3)).toBe(id);
   });
-  it('the waterside and orchard kits go from the mason to a room and back to the bag without seeds or rewards', () => {
-    for (const id of ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'] as const) {
+  it('the waterside, orchard and coast kits go from the mason to a room and back to the bag without seeds or rewards', () => {
+    for (const id of ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'] as const) {
       expect(getBlockType(id)).toMatchObject({ rank: 'common', seedId: null, inPack: false, drops: [] });
       expect(stallOfItem('blocks', id)).toBe('chip_chisel');
       expect(sourceOf(id)).toContain('Catalog');

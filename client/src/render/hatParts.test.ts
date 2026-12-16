@@ -4,8 +4,8 @@ import { HAT_IDS, hatBoxes, hatPart } from './hatParts.ts';
 import { EMOTE_KINDS, emotePose } from './emoteAnim.ts';
 
 describe('hats (B2)', () => {
-  it('has 18 unique hats, palette colours, all facings, inside a sane box above the shoulders', () => {
-    expect(new Set(HAT_IDS).size).toBe(18);
+  it('has 19 unique hats, palette colours, all facings, inside a sane box above the shoulders', () => {
+    expect(new Set(HAT_IDS).size).toBe(19);
     for (const id of HAT_IDS) {
       for (const f of ['down', 'up', 'right'] as const) {
         const ps = hatBoxes(id, f)!;
@@ -19,6 +19,11 @@ describe('hats (B2)', () => {
         }
       }
     }
+  });
+  it('shows the sailor badge on the front and hides it on the back and locked preview', () => {
+    expect(hatBoxes('sailor_cap', 'down')!.some((p) => p[4] === PALETTE[10])).toBe(true);
+    expect(hatBoxes('sailor_cap', 'up')!.some((p) => p[4] === PALETTE[10])).toBe(false);
+    expect(new Set(hatBoxes('sailor_cap', 'down', true)!.map((p) => p[4])).size).toBe(1);
   });
   it('keeps the Last Table peak in front and the locked silhouette plain', () => {
     const id = 'last_table_cap';
