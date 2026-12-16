@@ -12,6 +12,7 @@ import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeS
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { staffFacingYaw } from './staffFacing.ts';
+import { barFront } from './barFront.ts';
 import { tavernLeanOn } from './shell/shellFlags.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
@@ -303,6 +304,7 @@ export class RoomView3d {
       }
       if (!this.hidden.has(uid) && !fade) tall.push(...meshes);
     }
+    if (this.room.kind === 'shop') tall.push(...barFront(this.items, this.hidden, this.fading));
     mergeInto(tall, this.batchTall, this.lite());
   }
 

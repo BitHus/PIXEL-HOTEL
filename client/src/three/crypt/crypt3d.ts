@@ -14,6 +14,7 @@ import {
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
 import { ActionRing3d } from './actionRing3d.ts';
+import { WispTrail3d } from './wispTrail3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
@@ -169,6 +170,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     },
   });
   hud.empty((text) => toast(text));
+  const wisps = new WispTrail3d(scene, hud.wisps);
   // Q9 + Q10: the Attack (hold repeats) and Dodge buttons, F / Space on a PC.
   // TWO THUMBS ACTION (crypt/actionAim.ts): the facing cone + 600 ms keep picks the enemy, else 'Use' on a chest / the stairs within
   // ACTION_USE_REACH; a ring marks the enemy ACTION would hit within ACTION_RING_PX. Only for a finger with the thumbs scheme (h.thumbs).
@@ -286,6 +288,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
 
   function newFloor(r: DungeonRun): void {
     fog.reset();
+    wisps.reset(r);
     applyLook(r);
     map.setFloor(r);
     mobs.clear();
@@ -882,6 +885,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const ax = disp.x / U;
       const az = disp.y / U;
       fog.update(r.map, disp, sightPx);
+      if (!halted && !document.hidden) wisps.draw(r, fog.seen, prefersReducedMotion());
       const g = rig.ground();
       map.refresh(r, fog.seen, { x: ax, z: az }, g);
       map.update(dt, t, fog.seen, { x: ax, z: az });

@@ -1,3 +1,6 @@
+2026-12-16 [Crypt / mine / lake] Chase three blue wisps in 25 seconds, collect a pair of different ores or set a fishing goal at the hook.
+2026-12-16 [Tavern] Look for the woven runner and brass mug crest. Check the value per dish at the stove. Better ingredients raise the value of the same flexible recipe.
+2026-12-16 [Land / guide] Tap the top of a matching stair to copy its direction for one placement. Try next skips hidden farms.
 2026-12-16 [Service] Find known pairings under Cravings this week. Check the tap, food stash and menu switches. Jump to the weekly favourite at an empty barrel or stove.
 2026-12-16 [Garden / Online] Leave a path through a planned border. Here now keeps controls with each name when the square fills up.
 2026-12-16 [Mail] Taps on Quill's letters reach the paper instead of the floor. Open Past letters to catch up or Got it to close.

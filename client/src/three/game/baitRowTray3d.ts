@@ -16,6 +16,7 @@ import {
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
+import { goalCatch, goalHint, knownTargets, startGoal, type FishGoal } from './fishGoal.ts';
 import { baitTrayBottom } from './baitRow.ts';
 
 /** The device key of the remembered bait (a dish id, '' = no bait). */
@@ -49,6 +50,8 @@ export interface BaitTray {
   /** Show or hide (the caller applies baitTrayShown). */
   show(on: boolean): void;
   readonly shown: boolean;
+  records(best: Readonly<Record<string, number>>): void;
+  caught(id: string, cm: number | null, oldBest: number): void;
 }
 
 export function createBaitTray(ui: HTMLElement): BaitTray {
@@ -68,7 +71,16 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
   const effect = el('div', 'bait-effect');
   const fish = el('div', 'bait-fish');
   info.append(name, effect, fish);
-  tray.append(rod, slot, info);
+  let best: Readonly<Record<string, number>> = {};
+  let goal: FishGoal | null = null;
+  const goalButton = el('button', 'bait-goal');
+  goalButton.type = 'button';
+  goalButton.setAttribute('aria-expanded', 'false');
+  goalButton.append(rod, el('span', '', 'Goal'));
+  const progress = el('div', 'bait-progress');
+  progress.setAttribute('role', 'status');
+  info.append(progress);
+  tray.append(slot, info, goalButton);
   const sheet = el('div', 'ui-hud bait-sheet');
   sheet.hidden = true;
   ui.append(tray, sheet);
@@ -78,7 +90,9 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     const r = bar?.getBoundingClientRect();
     const bottom = baitTrayBottom(window.innerHeight, r && r.height > 0 ? r.top : null);
     tray.style.bottom = `${bottom}px`;
-    sheet.style.bottom = `${bottom + 66}px`;
+    const offset = bottom + Math.max(58, tray.offsetHeight) + 8;
+    sheet.style.bottom = `${offset}px`;
+    sheet.style.maxHeight = `min(46dvh, calc(100dvh - ${offset + 12}px))`;
   };
   window.addEventListener('resize', () => shown && place());
 
@@ -94,6 +108,21 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     img.src = gainIconUrl(o.dish);
     img.alt = '';
     b.append(img, el('span', 'bait-count', String(o.count)));
+  };
+
+  const drawGoal = (): void => {
+    goalButton.classList.toggle('on', !!goal);
+    progress.textContent = '';
+    if (goal) {
+      const id = goal.species || goal.last;
+      const label = id ? getCatchType(id).name : 'Any fish';
+      progress.textContent = goal.catches
+        ? `✓ ${label} · ${goal.cm}\u00a0cm · Best ${goal.best}\u00a0cm`
+        : `Goal: ${label}${goal.best ? ` · Best ${goal.best}\u00a0cm` : ''}`;
+      if (goal.species && pick && !baitFishIds(pick.family).includes(goal.species)) progress.append(' · Remove bait');
+    }
+    goalButton.setAttribute('aria-label', goal ? `Fishing goal. ${progress.textContent}. Change goal` : 'Set fishing goal');
+    if (shown) place();
   };
 
   const draw = (): void => {
@@ -120,11 +149,13 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       effect.textContent = 'You can fish without bait.';
       slot.setAttribute('aria-label', `${effect.textContent} Tap for bait tips.`);
     }
+    drawGoal();
   };
 
   const closeSheet = (): void => {
     sheet.hidden = true;
     slot.classList.remove('open');
+    goalButton.setAttribute('aria-expanded', 'false');
   };
   const choose = (o: BaitOffer | null): void => {
     pick = o;
@@ -133,7 +164,53 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     closeSheet();
     draw();
   };
+  const openGoals = (): void => {
+    closeSheet();
+    sheet.classList.add('bait-goals');
+    sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'This session only. Fish vary by water.'));
+    const option = (id: string, title: string, sub: string) => {
+      const button = el('button', 'bait-target');
+      button.type = 'button';
+      if (id) {
+        const icon = el('img', 'bait-icon');
+        icon.src = gainIconUrl(id);
+        icon.alt = '';
+        button.append(icon);
+      }
+      const label = el('span', '', title);
+      if (sub) label.append(el('small', '', sub));
+      button.append(label);
+      button.setAttribute('aria-pressed', String(goal?.species === id));
+      button.addEventListener('click', () => {
+        if (goal?.species !== id) goal = startGoal(id, best);
+        closeSheet();
+        drawGoal();
+        goalButton.focus({ preventScroll: true });
+      });
+      sheet.append(button);
+    };
+    if (goal) {
+      const clear = el('button', 'bait-target', `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}`);
+      clear.type = 'button';
+      clear.addEventListener('click', () => {
+        goal = null;
+        closeSheet();
+        drawGoal();
+        goalButton.focus({ preventScroll: true });
+      });
+      sheet.append(clear);
+    }
+    const known = knownTargets(best);
+    option('', 'Any fish', known.length ? 'Count successful casts' : 'Catch a fish to add it below.');
+    for (const f of known) option(f.id, `${f.name} · Best ${best[f.id]} cm`, goalHint(f.id, pick));
+    sheet.hidden = false;
+    sheet.scrollTop = 0;
+    goalButton.setAttribute('aria-expanded', 'true');
+    place();
+  };
   const openSheet = (): void => {
+    closeSheet();
+    sheet.classList.remove('bait-goals');
     sheet.replaceChildren();
     const opt = (o: BaitOffer | null): void => {
       const b = el('button', 'bait-slot bait-opt');
@@ -152,10 +229,12 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     sheet.hidden = false;
     slot.classList.add('open');
   };
-  slot.addEventListener('click', () => (sheet.hidden ? openSheet() : closeSheet()));
+  const goalsOpen = () => !sheet.hidden && sheet.classList.contains('bait-goals');
+  slot.addEventListener('click', () => sheet.hidden || goalsOpen() ? openSheet() : closeSheet());
+  goalButton.addEventListener('click', () => goalsOpen() ? closeSheet() : openGoals());
   // A press anywhere else closes the sheet (it never blocks the room).
   window.addEventListener('pointerdown', (e) => {
-    if (!sheet.hidden && !sheet.contains(e.target as Node) && !slot.contains(e.target as Node)) closeSheet();
+    if (!sheet.hidden && !sheet.contains(e.target as Node) && !slot.contains(e.target as Node) && !goalButton.contains(e.target as Node)) closeSheet();
   }, true);
 
   return {
@@ -170,7 +249,16 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       // The remembered dish while the bag holds it (a used-up bait comes back by itself once you cook more).
       pick = defaultBait(offers, memo);
       draw();
-      if (!sheet.hidden) openSheet();
+      if (!sheet.hidden && !goalsOpen()) openSheet();
+    },
+    records(records) {
+      best = records;
+      if (goalsOpen()) openGoals();
+    },
+    caught(id, cm, oldBest) {
+      if (!goal) return;
+      goal = goalCatch(goal, id, cm, oldBest);
+      drawGoal();
     },
     show(on) {
       if (on === shown) return;

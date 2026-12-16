@@ -25,6 +25,7 @@ body.in-crypt3d .guide-pointer {
   z-index: 5;
 }
 
+.crypt3d-wisps { color: #85f4ff; font-size: 13px; max-width: 154px; }
 .crypt3d-floor {
   font-size: var(--fs-md, 16px);
 }

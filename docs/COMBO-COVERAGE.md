@@ -2,6 +2,10 @@
 
 [Build order and visual evidence](ROADMAP.md#team-priorities-for-15-dec) live in the central roadmap. Use this file as the play-test index.
 
+## December 16 follow-up
+
+[The solo queue](ROADMAP.md#solo-play-first) integrates twelve further experiments in the Growtopia, Pixel Worlds and Cubic Castles studies, plus tavern service and outfit proposals. Each links to existing work. Test alternate routes before introducing a reward.
+
 ## December 15 follow-up studies
 
 Each study links sources, distinguishes player reports from verified behavior and gives five experiments with acceptance checks. Use [the roadmap](ROADMAP.md) for priorities. The 25 experiments here build on the 25 checks below. The land splice question, kitchen batch marker and one-world land hint are built. Test these in a continuous session alongside the remaining hypotheses.

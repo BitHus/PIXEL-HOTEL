@@ -77,3 +77,41 @@ on the new date across time zones, with the old personal best intact.
 
 **Leave out** A loop where players sell fish to finance the next lure would make a quiet free activity depend on cash.
 Keep the free cast and let food influence which fish turn up.
+
+## 16 December follow-up
+
+[Build order and current status](ROADMAP.md#solo-play-first). These design notes describe possible experiments.
+
+These are design hypotheses. I checked the 15 December study, ROADMAP, RESEARCH-PW-NETHERWORLD, PLAN-TRADE-WORLDS and the visit and winter clients. Official video evidence below comes from indexed descriptions and chapter headings. Wiki details come from indexed excerpts. I could read the Steam changelog directly. No live play, video frame review or independent confirmation of current event rules. No effect on player behaviour has been measured.
+
+### 1. Midwinter | A frost picture that appears as you light the lamps
+
+[Community event history](https://pixelworlds.wiki.gg/wiki/X-Mas_Event) describes snowflakes appearing inside players’ own worlds. [An older account](https://pixelworlds.fandom.com/wiki/X-Mas_Event) ties breaking one to a present. This puts a seasonal discovery where people already play. The timing and prizes for the current edition are unverified.
+
+- **First playable slice, recommended first.** Make the existing lantern row on the Midwinter card a little frosted window. Each lit lamp clears one fixed pane to reveal a continuous picture of the keeper’s inn. The last pane reveals smoke curling above the chimney in the drawing. Reopening the card restores the picture immediately.
+- **Fit.** The three world lanterns in client/src/three/realm/midwinterLanterns3d.ts already glow. The picture in client/src/three/game/midwinter3d.ts would let the keeper see the combined result away from the door. Use the same authoritative lit flags, even out of order. Draw once on change. Retain the text count and land unlock message.
+- **Limits and check.** No new task, random drop, ticket, save field or animation. Light the far lamp first, reopen at 360 px, send a duplicate response and relaunch. Check only its pane clears. Light all three, then cross event close with an unclaimed reward. Claim still works once.
+
+### 2. Player worlds | One private return ticket for a room
+
+The [game guide](https://pixelworlds.wiki.gg/wiki/Game_Guide) describes adding the current world to favourites from its menu. [The studio’s World of the Week stream](https://www.youtube.com/watch?v=6r7esMS-R84) documents a separate public discovery format. A private choice can bring someone back to a small build without requiring a high rating.
+
+- **First playable slice, O5 / DH7.** While visiting a suite, choose “Remember this door”. A single named return ticket on the existing visit panel can be replaced or cleared. Try it after a friend rearranges their room. Keep it independent of the visit log, friendship, hearts and BW1.
+- **Limits.** In memory for this signed-in session only. Clear on sign-out or block. Store the public name only. Reuse visit(name) in client/src/three/online/visit3d.ts with a fresh server permission check on every tap. No room snapshot, online status, background polling, build rights or owner notification. A name is a destination, never proof of identity.
+- **Check.** Remember A, visit B and return to A. Close A’s door, block or rename and retry. A missing or restricted destination must yield the same neutral response. Verify replacement, keyboard removal and account switch.
+
+### 3. Co-op runs | Let friends signal whether they want to head home
+
+[The studio’s dungeon introduction](https://www.youtube.com/watch?v=26yb5Oe0-B8) promotes exploring with friends. The [Netherworld guide](https://pixelworlds.wiki.gg/wiki/Netherworld) describes a four-key exit. A shared exit objective creates a decision once the route opens. One keeper may want to bank a find while another wants to explore.
+
+- **First playable slice, CO-OP RUNS / 3.19.** Prototype a two-person exit card with a scripted companion on a cleared floor. Once the exit opens, each may show “Heading home” or “Still looking” next to their portrait. The companion changes their mind once. Ask each tester which action actually ends their run.
+- **Limits.** NW4 already covers joining. This choice is advisory at departure. The existing Leave action alone banks the player’s bag. No majority vote, auto-exit, fee, map reveal, chat or new countdown. Real sharing waits for server-run steps and party checks.
+- **Check.** One leaves with loot while the other stays. Changing a signal moves no items. Clear stale signals on disconnect, floor change and run replacement. A solo player sees no extra prompt.
+
+### 4. Economy | Compare whole bundles for one garden project
+
+[Official Steam notes 2.1.41](https://steamcommunity.com/app/636040/announcements/) mention a price chart scaling fix and broader item inspection. [The developer Q&A at 18:40](https://www.youtube.com/watch?v=WW8wC4zBJmI&t=1120s) explicitly raises price manipulation. Putting price context next to an item can help a decision. A chart alone cannot answer what the buyer must give for a particular project.
+
+- **First playable slice, BV1 / EC9 / 5.11.** In a local mock stall sheet compare two offers for the exact shortfall from the border planner. For seven blocks, a bundle of six for five tokens needs two bundles costing ten with five spare. Four for four needs two costing eight with one spare. Tokens stand for the same approved barter item in both fixtures. Show the total given, received and left over. A lower unit rate can cost more today.
+- **Limits.** Only compare identical item variants and payment kinds. Use whole bundles and current stock. Never estimate an exchange rate, publish a fair value, preselect quantity, reserve stock or auto-buy. Real use waits for EC1, safety gates, EC7 and versioned stalls. A mock item is no promise that blocks are tradeable.
+- **Check.** Toggle the garden opening to reduce the shortfall from seven to six. Totals now favour the six-pack. Test a zero shortfall, inadequate stock and a changed offer. Invalidate the comparison before allowing a fresh confirmation. Keep the existing two-buyer conservation test.

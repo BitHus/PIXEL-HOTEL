@@ -1,7 +1,7 @@
 // GP3-1 TRY NEXT (3D): a Menu tile (no HUD button, owner rule) opens a small card with the 3 nearest unfinished goals from different
 // loops. Every goal has a one-line why and a Go button: it opens the right panel, or says where to tap when the thing stands in the
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
-import { bookFacts, gearFacts, supplyGoal, tryNext, type GameAPI, type TryNextGoal } from '@pixel-hotel/shared';
+import { bookFacts, gearFacts, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
@@ -34,6 +34,13 @@ export interface TryNext3dHooks {
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
   /** Opens the tavern's commission board. */
   openCommissions(): void;
+}
+
+// T14-2: exclude hidden farm goals before ranking so another goal can fill the third slot.
+// The garden door still reaches land in one-world mode, even though neither pin is shown.
+export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false) {
+  const landOpen = (!stage.staged || stage.open.includes('land')) && stageOpen('land');
+  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen) };
 }
 
 export function setupTryNext3d(h: TryNext3dHooks) {
@@ -87,14 +94,12 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       commissions: board,
       brews: t.brews,
       cooks: t.cooks,
-      farm,
+      ...nextLandGoals(farm, inv.materials, stage, h.oneWorld),
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),
       // T13C-3: a staged save never gets a goal for a place the Menu still hides (the Book, the Workshop, the board).
       open: stage.staged ? stage.open : undefined,
-      // T14-2: the crop the next brew lacks and where it comes from (the Seed Barrow, or seeds already in the bag).
-      supply: supplyGoal(inv.materials, stageOpen('land')),
     });
     // Staging can leave fewer than three suggestions.
     intro.textContent = goals.length === 1 ? 'One thing to try now.' : 'Pick what to do next.';

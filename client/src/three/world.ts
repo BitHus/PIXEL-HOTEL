@@ -12,6 +12,7 @@ import { buildCellarShell, type CellarLayout, cellarLayout, type CellarShell } f
 import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, type KitchenShell, type ShellFlame } from './room/shell/kitchenShell.ts';
 import { tavernWindow } from './room/shell/tavernWindows.ts';
 import { buildBackBar, openSquareHall } from './room/shell/backBar.ts';
+import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
 import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
@@ -511,6 +512,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     if (shell) mergeStatic(sign, { palette: true });
   }
   box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
+  if (shell && tavern) buildEntryRunner(room, stat);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;

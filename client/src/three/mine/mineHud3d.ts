@@ -2,8 +2,10 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { getMaterialType, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { orePair } from './prospect.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
@@ -11,6 +13,7 @@ import { runTopLane } from '../core/runTopLane3d.ts';
 export interface MineHud3d {
   show(on: boolean): void;
   refresh(run: DungeonRun): void;
+  prospect(enabled: boolean): void;
   /** MINE LIFT: the deepest depth ever reached (Player.mineDeepest), shown next to the depth. */
   deepest(n: number): void;
   /** The portal arrow: hint (null = none), the screen point of the avatar and of the portal (CSS px). */
@@ -36,7 +39,32 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   ropeBar.hidden = true;
   const tripLine = el('div', 'mine3d-depth run3d-trip');
   tripLine.hidden = true;
-  top.append(depth, tripLine, hpBar, ropeBar);
+  const pairLine = el('div', 'mine3d-pair');
+  pairLine.hidden = true;
+  pairLine.setAttribute('role', 'status');
+  let lastPair: string | null = null;
+  function refreshPair(run: DungeonRun): void {
+    if (pairLine.hidden || run.status === 'dead' || run.status === 'left') return;
+    const pair = orePair(run.bag);
+    const key = pair.join(',');
+    if (lastPair === key) return;
+    lastPair = key;
+    pairLine.classList.toggle('done', pair.length === 2);
+    pairLine.replaceChildren(el('span', '', ['Try collecting 2 ore types', 'Find a different ore', 'Ore pair complete!'][pair.length]));
+    for (let i = 0; i < 2; i++) {
+      const slot = el('span', 'mine3d-sample');
+      const id = pair[i];
+      if (id) {
+        slot.classList.add('filled');
+        const icon = el('img');
+        icon.src = materialIconUrl(id);
+        icon.alt = getMaterialType(id).name;
+        slot.append(icon);
+      } else slot.textContent = '?';
+      pairLine.append(slot);
+    }
+  }
+  top.append(depth, tripLine, pairLine, hpBar, ropeBar);
   const arrow = el('div', 'mine3d-arrow');
   arrow.hidden = true;
   arrow.title = 'The portal is this way';
@@ -78,7 +106,12 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       if (!on) arrow.hidden = true;
       document.body.classList.toggle('in-mine3d', on);
     },
+    prospect(enabled) {
+      pairLine.hidden = !enabled;
+      lastPair = null;
+    },
     refresh(run) {
+      refreshPair(run);
       const p = run.player;
       shownFloor = run.floor;
       depthText();

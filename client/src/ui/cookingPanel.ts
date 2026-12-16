@@ -4,6 +4,7 @@
 // Cooking: what is on the stove and the time left. Ready: Collect (the dishes never reach the bag by themselves).
 // Dishes stack in the bag, go on the menu and the stall, and into the dungeon in the lunch box.
 
+import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
   FOOD_TYPES, batchInputs, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
@@ -129,8 +130,12 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
+    const variant = slotOfDish(f.id);
+    const premium = variant ? f.baseValue - variant.template.baseValue : 0;
+    const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
     info.append(
-      el('div', 'catalog-sub', `${slotOfDish(f.id) ? `Free slot: ${slotFamily(slotOfDish(f.id)!.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
+      el('div', 'catalog-sub', `${moneyText(f.baseValue)} each${ingredient ? `. Includes +${premium} for ${ingredient}.` : ''}`),
+      el('div', 'catalog-sub', `${variant ? `Free slot: ${slotFamily(variant.template.family).label}. ` : ''}${foodEffectText(f.effect)} Ready in ${cookTimeText(cookMs(f, skills))}.`),
       needs,
     );
     const hint = !can0 && hooks.ingredientHint?.(inputs);

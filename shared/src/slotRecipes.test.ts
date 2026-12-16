@@ -36,6 +36,15 @@ describe('free-slot recipes (TC 7)', () => {
       for (const m of fam.members) expect(slotDishValue(tpl, m)).toBeGreaterThanOrEqual(tpl.baseValue);
     }
   });
+  it('strictly increases with ingredient value and treats equally valuable ingredients alike', () => {
+    for (const t of SLOT_TEMPLATES) {
+      const members = SLOT_FAMILIES.find(f => f.id === t.family)!.members;
+      for (const a of members) for (const b of members) {
+        const value = (id: string) => getMaterialType(id as Parameters<typeof getMaterialType>[0]).baseValue;
+        expect(Math.sign(slotDishValue(t, a) - slotDishValue(t, b))).toBe(Math.sign(value(a) - value(b)));
+      }
+    }
+  });
   it('no variant is worth more than the best fixed dish', () => {
     const best = Math.max(...FIXED_FOOD_TYPES.map((f) => f.baseValue));
     for (const f of slotFoods) expect(f.baseValue).toBeLessThanOrEqual(best);

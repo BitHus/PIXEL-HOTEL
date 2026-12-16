@@ -60,3 +60,39 @@ Show one preset prompt with the existing contest card. A local preview should re
 
 **Leave out third-party submissions.** The 2026 rules allow nominating someone else's build. A PocketBarrel farm can contain a personal layout. Let its keeper choose whether to publish.
 **Validation scope.** Source review only. Run the first two checks at 360 and 412 px and with a mouse before scheduling any multiplayer work.
+
+## 16 December follow-up
+
+[Build order and current status](ROADMAP.md#solo-play-first). These design notes describe possible experiments.
+
+Four PocketBarrel experiments after reviewing docs/STUDY-CUBIC-CASTLES-15DEC.md, the older deep and media notes, and docs/ROADMAP.md. The cited mechanics are evidence. The designs and acceptance checks below are proposals. These were proposals at research time. See the roadmap for current implementation status.
+
+### 1. BV1 + D16 | Continue the inn runner up a stair
+
+**Evidence.** The [official item and crafting tables](https://www.cubiccastles.com/recipe_html/recipes.html) list matching checker colours on half blocks and stairs, plus a rug stair recipe. A pattern can identify a route across changes in height.
+**Play.** Start a burgundy runner at the inn door. Carry its gold grain motif up two oak steps. A visitor should be able to follow the same stripe to a raised serving terrace.
+**First slice.** Make a local three-piece art fixture with a landing and two stairs. Draw a thin stitched border on upward faces, a grain mark on each riser and a finished edge at the top. Rotate texture coordinates with the stair facing. Use existing stair collision and the block atlas. Start in client/src/three/blocks/blockTextures.ts and check the realm mesh in client/src/three/realm/realmChunks.ts. Leave item IDs, sources and costs for the BV1 decision.
+**Check.** Turn the stair through four facings, view from both sides, then cross a chunk boundary. Borders meet with no mirrored grain. The walkable edge and draw call count stay unchanged. Compare the preview against the placed fixture on a phone.
+
+### 2. D16 | Match an existing stair in one action
+
+**Evidence.** The [official player FAQ](https://www.cubiccastles.com/recipe_html/faq.html) describes selecting an inventory skin and applying it to a specific door or castle. It also describes crafting choices that respond to the materials supplied. Both connect an action to a compatible object.
+**Play.** Aim at a step on Your land and choose Match from the existing action hint. The next ghost uses that material and uphill direction. The first target stays untouched. This lets the keeper widen a garden stairway after switching tools.
+**First slice.** Try only plank and oak stairs with an owned stack already in the hotbar. In shared/src/realm/kinds.ts, only stairs store facing. In client/src/three/realm/realmInput3d.ts, let facingFor use the sampled direction for one placement so the preview and realm3d.ts commit agree. Keep normal placement validation and the usual deliberate place action. If the stack is empty, name the piece and leave selection alone.
+**Check.** Sample a north-facing stair then approach its neighbour from the side. The preview and placed step must both rise northwards. Cancel restores the old selection. Sampling never walks, punches, grants stock or places a block. Recheck the target after a stale hotbar or room change. A successful placement spends exactly one piece.
+
+### 3. PK1 | Cross the mill chute between flour gusts
+
+**Evidence.** The [developer's Steam description](https://store.steampowered.com/app/317470/Cubic_Castles/) presents player-made obstacle courses with slippery surfaces. [Official block notes](https://www.cubiccastles.com/recipe_html/recipes.html) describe directional acceleration. The [community transcription](https://cubiccastles.community.forum/cc-wiki/page?slug=official-item-and-block-notes) preserves the directional and repeat-trigger details.
+**Play.** A flour mill bellows pushes sideways across one landing. A pennant bends before the gust. Wait for the pause or aim into the breeze with a pretend delivery. An adjacent plain path remains available.
+**First slice.** Add a single optional solo practice fork to the D13 course fixture. Use shared/src/parkour.ts fixed ticks and a one-shot lateral impulse per crossing. Keep height and jump input unchanged. Draw the warning on the existing flag in client/src/three/outdoors/parkourModel.ts. Keep this fork outside recorded times and rewards.
+**Check.** Replay identical inputs at 30 and 60 fps. Crossing during a puff gives one push, waiting on the pad never stacks pushes, a reset clears it, and the bypass is reachable by touch. Use a static arrow for reduced motion. Verify the normal course still produces its old landing sequence.
+
+### 4. 5.7 + O9 | Carry a host's inn sign from the directory to the door
+
+**Evidence.** The [official FAQ](https://www.cubiccastles.com/recipe_html/faq.html) describes finding player realms with the Sky Map. The [official catalogue](https://www.cubiccastles.com/recipe_html/recipes.html) explains that a selected castle skin changes the structure on that map. This suggests testing recognition across the transition into a player space.
+**Play.** Two similar names appear in Open doors. One shows a plum lantern and the other a copper sheaf. After entering, the same small sign beside the host name confirms which room opened.
+**First slice.** Start with today's visitable suites. Derive a local decorative sign from the normalized public name using a few existing glyphs and colours. Use client/src/three/online/openDoors3d.ts and the confirmed owner returned to visit3d.ts. Keep full names visible. shared/src/net/doors.ts exposes only name and occupancy. Add no visit history, public land data or new access path. A host-selected design can wait for approved land visits.
+**Check.** Reorder the list by occupancy and force two names to share one glyph. Names remain distinguishable, tapping opens only the intended room, and a refused visit shows no arrival sign. Leaving or losing access clears it. At 360 px preserve the existing touch target.
+
+**Try first.** The matching tool gives an immediate build action with existing pieces. Compare rebuilding a missing stair before and after the shortcut. Count selection taps, accidental edits and backwards steps.

@@ -377,6 +377,7 @@ export function setupLake3d(h: Lake3dHooks) {
     bestCm = {};
     for (const [id, cm] of Object.entries(p.biggest ?? {})) bestCm[id] = cm;
     for (const [id, r] of Object.entries(p.fishRecords ?? {})) bestCm[id] = Math.max(bestCm[id] ?? 0, r.cm);
+    tray.records(bestCm);
   }
   /** Every BAIT_CHECK_MS: show the tray only by the water, with no line out. */
   function checkTray(now: number): void {
@@ -569,6 +570,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? '';
+      tray.caught(caught.id, caught.cm, old);
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
       if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
       h.afterChange();

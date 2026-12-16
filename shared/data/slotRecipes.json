@@ -1,5 +1,5 @@
 {
-  "_note": "TC 7 free-slot recipes (docs/PLAN-TAVERN-DEEP.md slice 7). Each template x family member expands to a NORMAL dish (id template_member). value = base + floor(SLOT_VALUE_SHARE x (item value - cheapest member)). All numbers are OWNER OPEN.",
+  "_note": "TC 7 free-slot recipes (docs/PLAN-TAVERN-DEEP.md slice 7). Each template x family member expands to a NORMAL dish (id template_member). Fixed value = base plus the rounded-down share of the premium, increasing by at least one coin per distinct ingredient value.",
   "families": {
     "root": {"label": "any root", "members": ["turnip", "potato", "carrot", "onion", "beet", "leek", "honey_root"]},
     "fruit": {"label": "any fruit", "members": ["pepper", "berry", "pumpkin", "sunmelon"]},

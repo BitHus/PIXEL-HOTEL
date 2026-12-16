@@ -9,7 +9,8 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  max-width: min(340px, calc(100vw - 24px));
+  width: min(340px, calc(100vw - 24px));
+  box-sizing: border-box;
   padding: 5px 12px 5px 8px;
   border-radius: 30px;
   background: var(--ui-bg, rgba(38, 43, 68, 0.92));
@@ -65,7 +66,7 @@
   pointer-events: none;
 }
 
-#ui .bait-info { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+#ui .bait-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
 #ui .bait-name { font: 13px/1.2 var(--font); color: var(--ui-accent, #feae34); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #ui .bait-effect { font: 11px/1.25 var(--font); color: var(--ui-text, #ead4aa); }
 #ui .bait-fish { display: flex; gap: 2px; }
@@ -91,11 +92,63 @@
   font-family: var(--font);
   pointer-events: auto;
 }
-#ui .bait-sheet::-webkit-scrollbar { display: none; }
+#ui .bait-sheet:not(.bait-goals)::-webkit-scrollbar { display: none; }
 #ui .bait-opt { width: 48px; height: 48px; box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 0 0 1px #3a4466; }
 #ui .bait-opt.empty { box-shadow: 0 0 0 1px var(--ui-line, #181425), inset 0 0 0 1px #3a4466; }
 #ui .bait-opt.on { box-shadow: 0 0 0 3px var(--ui-accent, #feae34); }
 #ui .bait-sheet-note { font: 11px/1.25 var(--font); color: var(--ui-muted, #8b9bb4); max-width: 160px; }
+
+/* A session goal shares the bait sheet's placement and all its visibility rules. */
+#ui .bait-goal {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 48px;
+  min-height: 48px;
+  padding: 3px;
+  border-radius: 50%;
+  border: 1px solid var(--ui-muted, #8b9bb4);
+  background: #1f2338;
+  color: var(--ui-text, #ead4aa);
+  font: 11px/1.1 var(--font);
+  cursor: pointer;
+}
+#ui .bait-goal.on, #ui .bait-goal[aria-expanded=true], #ui .bait-target[aria-pressed=true] {
+  border-color: #feae34;
+  color: #fee761;
+}
+#ui .bait-goal.on .bait-rod { color: inherit; }
+#ui .bait-progress { font: 11px/1.25 var(--font); color: #fee761; }
+#ui .bait-progress:empty { display: none; }
+#ui .bait-goals {
+  width: min(306px, calc(100vw - 24px));
+  box-sizing: border-box;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  flex-direction: column;
+  align-items: stretch;
+  border-radius: 14px;
+  color: #feae34;
+  font: 14px/1.2 var(--font);
+  gap: 6px;
+  scrollbar-width: thin;
+}
+#ui .bait-target {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  flex: none;
+  min-height: 44px;
+  background: #1f2338;
+  border-radius: 8px;
+  border: 1px solid #3a4466;
+  color: #ead4aa;
+  text-align: left;
+  cursor: pointer;
+  font: 13px/1.2 var(--font);
+}
+#ui .bait-target small, #ui .bait-goal-note { display: block; color: #c0cbdc; font: 11px/1.4 var(--font); }
 
 /* S-1 kept: never over a panel (Travel, Bag...), the open inventory, the crypt or the mine. */
 body.in-crypt3d #ui .bait-tray,

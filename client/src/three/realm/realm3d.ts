@@ -1056,6 +1056,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     const t = clock;
     switch (res.kind) {
       case 'placed': {
+        input.clearMatch();
         // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
         undo.note('realm', 0, input.tool ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
@@ -1191,6 +1192,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
 
   const input = createRealmInput3d({
+    stairStock: async (id) => ((await api.getInventory()).materials[id] ?? 0) > 0,
     plantAt: (ray) => plants.pickPlant(ray),
     canvas: h.stage.canvas,
     toast,

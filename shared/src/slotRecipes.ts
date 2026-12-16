@@ -3,7 +3,7 @@
 // the name and tinted icon come from the chosen item). So bag, stove, stash hatch, menu, Book and ledger work unchanged
 // and cooking.ts needs no new state: picking the ingredient = picking that dish. Spliced crops (the splice-only crops are
 // members) therefore reach the menu. Pure data rule, no state, no save change (only new item ids; ids are permanent).
-// Numbers are OWNER OPEN: value = template base + floor(SLOT_VALUE_SHARE x (item value - cheapest item of the family)).
+// Fixed prices. A more valuable ingredient in the same recipe always adds at least one coin.
 
 import slotData from '../data/slotRecipes.json';
 import cropData from '../data/crops.json';
@@ -62,11 +62,17 @@ export function slotDishId(templateId: string, member: string): string {
   return `${templateId}_${member}`;
 }
 
-/** The dish value: template base + floor(SLOT_VALUE_SHARE x (item value - cheapest member value)). Never below the base. */
+/** Apply the usual share, breaking rounding ties only between distinct ingredient values. */
 export function slotDishValue(t: SlotTemplate, member: string): number {
   const fam = slotFamily(t.family);
-  const cheapest = Math.min(...fam.members.map((m) => ITEMS.get(m)!.value));
-  return t.baseValue + Math.max(0, Math.floor(SLOT_VALUE_SHARE * (ITEMS.get(member)!.value - cheapest)));
+  const values = [...new Set(fam.members.map(m => ITEMS.get(m)!.value))].sort((a, b) => a - b);
+  const target = ITEMS.get(member)!.value;
+  let premium = 0;
+  for (const value of values.slice(1)) {
+    if (value > target) break;
+    premium = Math.max(premium + 1, Math.floor(SLOT_VALUE_SHARE * (value - values[0]!)));
+  }
+  return t.baseValue + premium;
 }
 
 /** The dish name: the template rule with the item's name (lower case unless it opens the name). */

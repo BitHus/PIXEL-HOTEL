@@ -67,6 +67,7 @@ import type { RealmFx } from './realmFx.ts';
 import { rayBlock } from './realmMesher.ts';
 import type { RealmWalker } from './realmWalker.ts';
 import { BUCKET_TOOL } from './realmWater3d.ts';
+import { StairMatch, stairSample, type Stair } from './stairMatch.ts';
 import { CAN_TOOL } from './realmWatering3d.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
@@ -84,6 +85,7 @@ export const toolKind = (tool: string | null): RealmToolKind => (tool === null ?
 export const handTool = (kind: RealmToolKind): boolean => kind === 'bucket' || kind === 'can';
 
 export interface RealmInputHooks {
+  stairStock(id: Stair): Promise<boolean>;
   canvas: HTMLCanvasElement;
   toast: Toast;
   grid(): RealmGrid | null;
@@ -138,6 +140,8 @@ const typing = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement &&
 
 export function createRealmInput3d(h: RealmInputHooks) {
   let tool: string | null = null;
+  const match = new StairMatch();
+  let hinted = false;
   let held: Held | null = null;
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
   let press: { at: Screen; acted: boolean } | null = null;
@@ -222,7 +226,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function facingFor(cell: RealmCell): number | undefined {
     const b = body();
     if (toolKind(tool) !== 'block' || getBlockType(tool as string).shape !== 'stairs' || !b) return undefined;
-    return stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
+    return match.facing ?? stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
   }
 
   /** The face a block tapped onto `hit` goes through: a tap on lava fills the lava cell itself. */
@@ -450,6 +454,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (held?.kind === 'punch') target = { ...held.cell, kind: 'punch', n: held.face.n };
     tag.hide();
     ghost.hide();
+    const sample = hv && !held && !actionHeld && stairSample(g, hv, tool);
+    if (hv && sample && inRealmReach(feetCell(b), hv, h.bonus())) {
+      fx.target(null);
+      const p = h.camera.toScreen(new THREE.Vector3(hv.x + 0.5, hv.y + 1.1, hv.z + 0.5));
+      tag.show(match.facing === sample.facing ? 'Tap to cancel' : 'Tap to match direction', p.x, p.y);
+      return target;
+    }
     if (!target) {
       fx.target(null);
       return null;
@@ -495,14 +506,21 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return tool;
     },
     facingFor,
+    clearMatch: () => match.clear(),
     /** The block face under a screen point (e2e, the same pick a press uses). */
     pick,
     select(id: string | null): void {
+      if (tool !== id) match.clear();
+      if (on && !hinted && (id === 'plank_stairs' || id === 'oak_stairs')) {
+        hinted = true;
+        h.toast('Tap the top of a matching stair to copy its direction.');
+      }
       tool = id;
       kept = null;
       held = null;
     },
     reset(): void {
+      match.clear();
       held = null;
       press = null;
       actionHeld = false;
@@ -541,6 +559,17 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const f = feet();
       if (does === 'walk' || does === 'far' || !f || !inRealmReach(f, hit, h.bonus())) return true;
       press.acted = true;
+      const g = h.grid();
+      const sample = g && stairSample(g, hit, tool);
+      if (sample && g) {
+        if (!h.busy() && !actionHeld) {
+          void match.take(sample, h.stairStock, () => {
+            const now = feet();
+            return !h.busy() && !!now && h.grid() === g && inRealmReach(now, hit, h.bonus()) && stairSample(g, hit, tool)?.facing === sample.facing;
+          }, h.toast);
+        }
+        return true;
+      }
       h.walker()?.stop();
       held = { kind: does, cell: { x: hit.x, y: hit.y, z: hit.z }, face: hit, anchor: at, at: h.clock(), placed: new Set() };
       if (does === 'punch') {
@@ -548,10 +577,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         if (b) kept = { t: { ...held.cell, kind: 'punch', n: hit.n }, x: b.x, z: b.z };
         lastRepeat = h.clock();
       }
-      if (does === 'place') {
-        const g = h.grid();
-        if (g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
-      }
+      if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
       if (does === 'plant') held.placed.add(realmKey(hit)); // FV5: the row starts on the pressed cell
       run(does, hit, false);
       return true;

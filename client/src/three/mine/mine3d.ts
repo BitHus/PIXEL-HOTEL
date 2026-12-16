@@ -52,6 +52,7 @@ import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
+import { canProspect, prospectNote } from './prospect.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 
@@ -209,6 +210,7 @@ export function setupMine3d(h: Mine3dHooks) {
   let halted = false;
   /** 3.1 TRIP LINE: the goal picked at entry (null until the player is read). */
   let trip: TripCard | null = null;
+  let prospecting = false;
   let busy = false;
   let pendingMs = 0;
   /** Where the avatar was in its room before the visit (it comes back there). */
@@ -344,6 +346,8 @@ export function setupMine3d(h: Mine3dHooks) {
     const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
+    prospecting = canProspect(r);
+    hud.prospect(prospecting);
     hud.show(true);
     trip = null;
     hud.trip(null);
@@ -726,7 +730,10 @@ export function setupMine3d(h: Mine3dHooks) {
     }
     // RUN 3D-3 #14: the Rope up toast must not stay over the result.
     toast.clear?.();
-    const shown = showRunResult(h.ui, result, h.backTo(), false, trip?.resultNotes(result));
+    const notes = trip?.resultNotes(result) ?? [];
+    const pair = prospecting ? prospectNote(result.banked) : null;
+    if (pair) notes.push(pair);
+    const shown = showRunResult(h.ui, result, h.backTo(), false, notes);
     skinPanels(h.ui);
     await shown;
     trip = null;
