@@ -7,8 +7,8 @@
 // No rng, no time: only the grid and the plants go in.
 import { getBlockType } from '../blockTypes.ts';
 import { SURVEY_BRIDGE_LEN, SURVEY_FLOOR_SIDE, SURVEY_HEADROOM, SURVEY_PLANT_ROW, SURVEY_STAIR_STEPS, SURVEY_WALL_HIGH, SURVEY_WALL_LEN } from '../config/surveyor.ts';
-import { getCell, KIND_SOLID, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
-import { isStairKind, isTerrainKind, realmBlockId } from './kinds.ts';
+import { getCell, KIND_SOLID, kindOf, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
+import { isRoofKind, isStairKind, isTerrainKind, realmBlockId } from './kinds.ts';
 import { protectedPlot } from './plots.ts';
 import { parseRealmKey, type RealmState } from './state.ts';
 
@@ -38,7 +38,7 @@ export interface SurveyScan {
 }
 
 const F_PLACED = 1;
-const F_STAIR = 2;
+const F_NONFLAT = 2;
 const F_LANTERN = 4;
 
 /** Per palette index: placed / stair / lantern flags (terrain, air, bedrock, lava and unknown kinds = 0). */
@@ -48,7 +48,7 @@ function paletteFlags(g: RealmGrid): Uint8Array {
     if ((g.flags[i]! & KIND_SOLID) === 0 || isTerrainKind(kind)) return;
     const id = realmBlockId(kind);
     if (!id) return;
-    out[i] = F_PLACED | (isStairKind(kind) ? F_STAIR : 0) | (getBlockType(id).use === 'lantern' ? F_LANTERN : 0);
+    out[i] = F_PLACED | (isStairKind(kind) || isRoofKind(kind) ? F_NONFLAT : 0) | (getBlockType(id).use === 'lantern' ? F_LANTERN : 0);
   });
   return out;
 }
@@ -78,7 +78,7 @@ export function surveyScan(g: RealmGrid): SurveyScan {
     any: (x, y, z) => (flagAt(x, y, z) & F_PLACED) !== 0,
     full: (x, y, z) => {
       const f = flagAt(x, y, z);
-      return (f & F_PLACED) !== 0 && (f & F_STAIR) === 0;
+      return (f & F_PLACED) !== 0 && (f & F_NONFLAT) === 0;
     },
     lantern: (x, y, z) => (flagAt(x, y, z) & F_LANTERN) !== 0,
   };
@@ -162,7 +162,7 @@ export function checkWall(s: SurveyScan): SurveyCheck {
 export function checkStair(s: SurveyScan): SurveyCheck {
   const N = SURVEY_STAIR_STEPS;
   const step = (x: number, y: number, z: number): boolean => {
-    if (!s.any(x, y, z)) return false;
+    if (!s.any(x, y, z) || isRoofKind(kindOf(s.g, x, y, z))) return false;
     for (let h = 1; h <= SURVEY_HEADROOM; h++) if (!air(s.g, x, y + h, z)) return false;
     return true;
   };
@@ -213,7 +213,7 @@ function anchored(g: RealmGrid, x: number, y: number, z: number, dx: number, dz:
 export function streamBridgeAt(g: RealmGrid, { x, y, z }: RealmCell, flows: (x: number, y: number, z: number) => boolean): boolean {
   if (g.gen !== 2 || solid(g, x, y - 1, z) || !air(g, x, y + 1, z)) return false;
   const flags = paletteFlags(g);
-  const full = (a: number, b: number, c: number) => (flags[getCell(g, a, b, c)]! & (F_PLACED | F_STAIR)) === F_PLACED;
+  const full = (a: number, b: number, c: number) => (flags[getCell(g, a, b, c)]! & (F_PLACED | F_NONFLAT)) === F_PLACED;
   if (!full(x, y, z)) return false;
   const scan = { g, full };
   for (const [dx, dz] of LINES) {

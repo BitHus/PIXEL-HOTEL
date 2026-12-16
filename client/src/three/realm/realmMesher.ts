@@ -6,7 +6,7 @@
 // OW1: the face maths live in realmMeshCore.ts (pure, shared with the mesh worker realmMeshWorker.ts); this file reads the grid into a
 // padded SLAB and a LOOK TABLE (chunkSlab, lookTable) and keeps the grid helpers (touchedChunks, rayBlock).
 import { stairSteps } from '../blocks/stairGeo.ts';
-import { getCell, inside, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, REALM_GEN_PLATE, type RealmGrid } from '@pixel-hotel/shared';
+import { getCell, inside, isRoofKind, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, REALM_GEN_PLATE, type RealmGrid } from '@pixel-hotel/shared';
 import { AO, type ChunkSlab, LAVA_TOP, type LookTable, type MeshArrays, meshSlab, SLAB_W } from './realmMeshCore.ts';
 
 export { AO, LAVA_TOP, type MeshArrays };
@@ -38,8 +38,13 @@ export function lookTable(r: RealmGrid, look: MeshLook): LookTable {
   for (let i = 0; i < 256; i++) {
     t.solid[i] = (r.flags[i]! & KIND_SOLID) !== 0 ? 1 : 0;
     if (i === AIR || i === WATER || (i >= r.palette.length && r.flags[i] === 0)) continue;
-    const s = look.stair(i);
-    t.stair[i] = s === null ? -1 : s;
+    const kind = r.palette[i];
+    if (kind && isRoofKind(kind)) {
+      (t.roof ??= new Uint8Array(256))[i] = 1;
+      t.stair[i] = Number(kind.slice(-1));
+    } else {
+      t.stair[i] = look.stair(i) ?? -1;
+    }
     const c = look.color(i);
     t.col.set([c.top[0], c.top[1], c.top[2], c.side[0], c.side[1], c.side[2]], i * 6);
     t.sideTile[i] = c.sideTile ? 1 : 0;

@@ -8,11 +8,12 @@ import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 
 export type GhostMode = 'place' | 'bad' | 'punch';
+type PreviewKind = ShapeKind | 'roof';
 
 export interface GhostShape {
   /** 'box' = a cube scaled by sx / sy; 'stairs' = the stepped mesh turned to `facing`; D16: 'fence' / 'pane' (turned by facing, 0 or 1)
    *  and 'slab' = the shape's own mesh (blocks/shapeGeo.ts). */
-  kind: 'box' | 'stairs' | ShapeKind;
+  kind: 'box' | 'stairs' | PreviewKind;
   /** Cell centre (c + 0.5, r + 0.5) and the y of the shape's centre. */
   x: number;
   y: number;
@@ -38,9 +39,22 @@ function stairGeos(): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } 
   }
   return { geo: stairG, edges: stairE! };
 }
-const shapeEdges = new Map<ShapeKind, THREE.EdgesGeometry>();
-function shapeGeos(kind: ShapeKind): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } {
-  const geo = shapeGeometry(kind, 0.01);
+// The island roof rises north before the same quarter turns used for stairs.
+let roof: THREE.BoxGeometry | undefined;
+function roofGhost(): THREE.BoxGeometry {
+  if (roof) return roof;
+  roof = new THREE.BoxGeometry();
+  const pos = roof.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getY(i) > 0 && pos.getZ(i) > 0) pos.setY(i, -0.5 + 0.04);
+  }
+  roof.computeVertexNormals();
+  return roof;
+}
+
+const shapeEdges = new Map<PreviewKind, THREE.EdgesGeometry>();
+function shapeGeos(kind: PreviewKind): { geo: THREE.BufferGeometry; edges: THREE.EdgesGeometry } {
+  const geo = kind === 'roof' ? roofGhost() : shapeGeometry(kind, 0.01);
   let edges = shapeEdges.get(kind);
   if (!edges) shapeEdges.set(kind, (edges = new THREE.EdgesGeometry(geo, 20)));
   return { geo, edges };
@@ -65,7 +79,7 @@ export class Ghost3d {
   private readonly box = new THREE.Group();
   private readonly stair = new THREE.Group();
   /** D16: one fill + solid + dashed set per fence / slab / pane, made on first use. */
-  private readonly shapes = new Map<ShapeKind, { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments }>();
+  private readonly shapes = new Map<PreviewKind, { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments }>();
 
   constructor(parent: THREE.Object3D) {
     const { geo, edges } = stairGeos();
@@ -86,7 +100,7 @@ export class Ghost3d {
     this.group.visible = false;
   }
 
-  private shapeSet(kind: ShapeKind): { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments } {
+  private shapeSet(kind: PreviewKind): { group: THREE.Group; solid: THREE.LineSegments; dash: THREE.LineSegments } {
     let set = this.shapes.get(kind);
     if (!set) {
       const { geo, edges } = shapeGeos(kind);
@@ -184,7 +198,7 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   avatar: 'Someone is there',
   furniture: 'Furniture there',
   floor: 'Not floor',
-  stairs: 'Stairs: no top',
+  stairs: 'Needs a flat top',
   no_top: 'No top',
   stacked: 'Single block only',
   wrong_room: 'Not here',

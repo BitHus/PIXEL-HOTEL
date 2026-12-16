@@ -10,12 +10,13 @@ export interface RealmHudHooks {
   /** The Action button (or E / F) went down (true) or up (false). */
   action(down: boolean): void;
   jump(): void;
+  rotateRoof(): void;
 }
 
 export interface RealmHud3d {
   show(on: boolean): void;
   /** The Action label ('Punch', 'Place', 'Plant') and whether there is a target. */
-  label(text: string, has: boolean): void;
+  label(text: string, has: boolean, roofFacing?: number): void;
   /** ?stats: the realm numbers (draw calls, chunk rebuild ms); null hides them. */
   stats(text: string | null): void;
 }
@@ -46,7 +47,14 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
   jump.append(icon('jump'), el('span', 'rl3d-label', 'Jump'));
   jump.type = 'button';
   jump.title = 'Jump [Space]';
-  wrap.append(jump, act);
+  const turn = el('button', 'fb3d-btn rl3d-roof-turn');
+  turn.type = 'button';
+  turn.hidden = true;
+  const rise = el('span', 'rl3d-label');
+  turn.append(el('span', 'rl3d-label', 'Turn'), rise);
+  turn.addEventListener('click', () => h.rotateRoof());
+  wrap.append(turn, jump, act);
+  let shownFacing: number | undefined;
   const statsEl = el('div', 'rl3d-stats');
   statsEl.hidden = true;
   ui.append(wrap, statsEl);
@@ -113,7 +121,17 @@ export function createRealmHud3d(ui: HTMLElement, h: RealmHudHooks): RealmHud3d 
         statsEl.hidden = true;
       }
     },
-    label(text, has) {
+    label(text, has, roofFacing) {
+      if (shownFacing !== roofFacing) {
+        shownFacing = roofFacing;
+        turn.hidden = roofFacing === undefined;
+        if (roofFacing !== undefined) {
+          const direction = ['North', 'East', 'South', 'West'][roofFacing]!;
+          rise.textContent = direction;
+          turn.title = 'Turn roof clockwise. Rises ' + direction.toLowerCase() + '.';
+          turn.setAttribute('aria-label', turn.title);
+        }
+      }
       if (actText.textContent !== text) {
         actText.textContent = text;
         const next = icon(ACT_ICON[text] ?? 'punch');

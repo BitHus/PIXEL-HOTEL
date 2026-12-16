@@ -102,3 +102,15 @@
 .garden-border [data-path="left"] .path::after { transform: rotate(90deg); }
 .garden-border [data-path="top"] .path::after { transform: rotate(180deg); }
 .garden-border [data-path="right"] .path::after { transform: rotate(-90deg); }
+
+.garden-border.roof-plan .border-sizes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.roof-plan .roof-width { font-size: var(--fs-xs); margin-bottom: 3px; }
+.roof-plan .border-preview { margin: 3px 0; }
+.roof-plan .border-counts { gap: 0; }
+.roof-plan .border-grid { width: 100%; max-width: 100px; gap: 0; }
+.roof-plan .border-tile {
+  width: 100%;
+  border-radius: 0;
+  background-color: #b86f50;
+  clip-path: polygon(0 90%, 100% 0, 100% 100%, 0 100%);
+}

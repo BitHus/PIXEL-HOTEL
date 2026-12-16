@@ -1,3 +1,4 @@
+2026-12-16 [Your land] Turn tile, slate and wood roofs, join corners and reclaim the pieces. Hold a roof stack to plan a gable. Timber framing, oak logs and leaded windows now show their patterns on land.
 2026-12-16 [Island] Pick Bridge or Cabin under Blocks in the catalog or bag. Span running water with three full blocks between banks. Undo works by touch and breaking an island lantern returns it whole.
 2026-12-16 [Kitchen] See who requested a dish at the stove. Use Put on menu at the serving hatch to offer a stocked dish at its existing price.
 2026-12-16 [Building] Make a Lantern block from a copper bar, glass and coal. Hold beach finds for swap costs and a bucket for water tips.

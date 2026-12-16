@@ -7,7 +7,7 @@
 // arrays (19 bytes a vertex, transferred, no copy); the main thread only uploads, at most ONE finished edit batch per frame. When the
 // worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
+import { isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
@@ -25,7 +25,7 @@ export const CUT_ABOVE = 1;
 /** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   const table = lookTable(realm, look);
-  table.atlasRow = Uint8Array.from(realm.palette, (kind) => PAINTED.indexOf(kind.split('@')[0]!) + 1);
+  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(kind.split('@')[0]!) + 1);
   return table;
 }
 

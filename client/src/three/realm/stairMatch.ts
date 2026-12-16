@@ -1,8 +1,8 @@
-import { getBlockType, isBlockId, isStairsId, kindOf, type BlockId, type Face, type RealmGrid } from '@pixel-hotel/shared';
+import { getBlockType, isBlockId, isRoofBlock, isStairsId, kindOf, type BlockId, type Face, type RealmGrid } from '@pixel-hotel/shared';
 
 /** Use the shared shape so newly added stair materials work without another input list. */
 export function stairTool(tool: string | null): tool is BlockId {
-  return !!tool && isBlockId(tool) && isStairsId(tool);
+  return !!tool && isBlockId(tool) && (isStairsId(tool) || isRoofBlock(tool));
 }
 
 /** Only the top, where normal stacking is forbidden. Side faces still place a neighbour. */
@@ -36,6 +36,7 @@ export class StairMatch {
     if (available === null) return toast('Could not check your bag. Try again.');
     if (!available) return toast('No ' + getBlockType(sample.tool).name.toLowerCase() + ' in your bag.');
     this.facing = sample.facing;
-    toast('Next stair rises ' + ['north', 'east', 'south', 'west'][sample.facing] + '. Tap again to cancel.');
+    const piece = isRoofBlock(sample.tool) ? 'roof' : 'stair';
+    toast('Next ' + piece + ' rises ' + ['north', 'east', 'south', 'west'][sample.facing] + '. Tap again to cancel.');
   }
 }

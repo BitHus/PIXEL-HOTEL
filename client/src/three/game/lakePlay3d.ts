@@ -813,6 +813,10 @@ export function setupLake3d(h: Lake3dHooks) {
       },
       stop() {
         if (inPond) stopFishing();
+        // Pond frames stop outside the island. Remove the card and its pointer listener now.
+        pondShow?.dispose();
+        pondShow = null;
+        pondScene = null;
         if (!active) realmOn = false;
       },
     },

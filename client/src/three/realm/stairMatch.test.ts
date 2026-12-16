@@ -6,6 +6,19 @@ const top: Face = { x: 4, y: 1, z: 4, n: [0, 1, 0] };
 const north = { tool: 'plank_stairs', facing: 0 } as const;
 
 describe('matching stair directions', () => {
+  it('copies a roof pitch across materials without substituting the source block', async () => {
+    const grid = newGrid(1, 1, REALM_MAX);
+    setCell(grid, 4, 1, 4, kindIndex(grid, 'roof_tiles@1'));
+    const sample = stairSample(grid, top, 'wood_shingles')!;
+    expect(sample).toEqual({ tool: 'wood_shingles', facing: 1 });
+    expect(stairSample(grid, { ...top, n: [1, 0, 0] }, 'slate_roof')).toBeNull();
+    const match = new StairMatch();
+    const toast = vi.fn();
+    await match.take(sample, async id => id === 'wood_shingles', () => true, toast);
+    expect(match.facing).toBe(1);
+    expect(toast).toHaveBeenCalledWith('Next roof rises east. Tap again to cancel.');
+  });
+
   it('copies any stair direction from the top and keeps the selected material', () => {
     const grid = newGrid(1, 1, REALM_MAX);
     const stairs = ['plank_stairs', 'oak_stairs', 'landing_stairs'];

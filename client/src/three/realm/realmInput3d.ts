@@ -20,6 +20,7 @@ import {
   getCell,
   inRealmReach,
   intentOf,
+  isRoofBlock,
   isSaplingId,
   isSeedId,
   isSolid,
@@ -123,7 +124,7 @@ export interface RealmInputHooks {
   scene: THREE.Scene;
   ui: HTMLElement;
   /** The Action button's label and whether it has a target. */
-  label(text: string, has: boolean): void;
+  label(text: string, has: boolean, roofFacing?: number): void;
   /** C3: a spring cushion threw the avatar up (its cell and the apex in blocks). */
   bounced?(b: { x: number; y: number; z: number; apex: number }): void;
 }
@@ -143,6 +144,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let tool: string | null = null;
   const match = new StairMatch();
   let hinted = false;
+  let roofFacing: number | undefined;
+  let previewFacing: number | undefined;
   let held: Held | null = null;
   /** The press: where it went down and whether it acted (a press that did not act may still be a tap-walk). */
   let press: { at: Screen; acted: boolean } | null = null;
@@ -223,11 +226,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return { x: plant.x, y: plant.y, z: plant.z, n: [0, 1, 0] };
   }
 
-  /** A stairs block rises away from the avatar (shared stairFacingFrom on the avatar's point). */
+  /** Slopes rise away from the avatar until a roof is turned or a nearby direction is copied. */
   function facingFor(cell: RealmCell): number | undefined {
     const b = body();
     if (!stairTool(tool) || !b) return undefined;
-    return match.facing ?? stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
+    return match.facing ?? roofFacing ?? stairFacingFrom({ x: b.x * BUILD_CELL, y: b.z * BUILD_CELL }, cell.x, cell.z);
   }
 
   /** The face a block tapped onto `hit` goes through: a tap on lava fills the lava cell itself. */
@@ -481,9 +484,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
       fx.target(null);
       const stairs = getBlockType(tool as string).shape === 'stairs';
       ghost.show({
-        kind: stairs ? 'stairs' : 'box',
+        kind: stairs ? 'stairs' : isRoofBlock(tool as string) ? 'roof' : 'box',
         x: target.x + 0.5,
-        y: target.y + (stairs ? 0.5 : 0.5),
+        y: target.y + 0.5,
         z: target.z + 0.5,
         sx: 1.002,
         sy: 1.002,
@@ -507,17 +510,24 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return tool;
     },
     facingFor,
+    rotateRoof(): void {
+      if (!on || !tool || !isRoofBlock(tool) || h.busy() || held || actionHeld) return;
+      // Keep the new pitch direction across a whole row, even when the avatar walks around it.
+      roofFacing = ((match.facing ?? roofFacing ?? previewFacing ?? 0) + 1) % 4;
+      match.clear();
+    },
     clearMatch: () => match.clear(),
     /** The block face under a screen point (e2e, the same pick a press uses). */
     pick,
     select(id: string | null): void {
       if (tool !== id) {
         match.clear();
+        roofFacing = previewFacing = undefined;
         // A held Plant must not become Punch when the last seed leaves the hand.
         actionHeld = false;
         armed = false;
       }
-      if (on && !hinted && stairTool(id)) {
+      if (on && !hinted && stairTool(id) && !isRoofBlock(id)) {
         hinted = true;
         h.toast('Tap any stair top to copy its direction.');
       }
@@ -527,6 +537,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     },
     reset(): void {
       match.clear();
+      roofFacing = previewFacing = undefined;
       held = null;
       press = null;
       actionHeld = false;
@@ -569,6 +580,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const sample = g && stairSample(g, hit, tool);
       if (sample && g) {
         if (!h.busy() && !actionHeld) {
+          roofFacing = undefined;
           void match.take(sample, h.stairStock, () => {
             const now = feet();
             return !h.busy() && !!now && h.grid() === g && inRealmReach(now, hit, h.bonus()) && stairSample(g, hit, tool)?.facing === sample.facing;
@@ -675,8 +687,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
       repeat();
       const t = showGhost();
       const kind = toolKind(tool);
+      previewFacing = tool && isRoofBlock(tool) ? (t ? facingFor(t) : undefined) ?? match.facing ?? roofFacing ?? 0 : undefined;
       if (handTool(kind)) h.label(h.water?.label() ?? 'Scoop', true);
-      else h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null);
+      else h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing);
     },
   };
 }

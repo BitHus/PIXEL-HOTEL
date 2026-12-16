@@ -165,7 +165,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   empty: 'None left in the bag.',
   unknown: 'That cannot go on your land.',
   reach: 'Too far: walk closer.',
-  stairs: 'Nothing fits on top of stairs.',
+  stairs: 'Choose a block with a flat top.',
   support: 'A block needs a block next to it.',
   no_block: 'That never breaks.',
   planted: 'Harvest the plant on it first.',
@@ -492,6 +492,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   h.ui.append(homeButton);
   const hud = createRealmHud3d(h.ui, {
     action: (down) => input.action(down),
+    rotateRoof: () => input.rotateRoof(),
     jump: () => input.jump(),
   });
 
@@ -1260,7 +1261,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }),
     scene,
     ui: h.ui,
-    label: (text, has) => hud.label(text, has),
+    label: (text, has, facing) => hud.label(text, has, facing),
     // C3 SPRING CUSHION: the boing, the squash, a puff of dust.
     bounced: (b) => {
       audio3d.toy('spring', b.apex);
@@ -1463,7 +1464,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       watering.rain(skyNow?.state.weather ?? null, apiNow()); // FV7 + LW7: rain waters the open plants (the API checks the weather)
       if (standDirty) reportStand(false);
       // The walker sets the height (hops); the character then walks and places itself (not me.update: that eases to the room floor).
-      walker.update(t);
+      walker.update(t, grid);
       me.c.update(dt, t);
       const feet = walker.feet;
       // LW5 ARRIVAL: the once-only shot holds the camera (a step skips it, like a tap); then the normal follow eases back to the avatar.

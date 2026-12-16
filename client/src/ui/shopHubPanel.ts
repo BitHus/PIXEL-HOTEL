@@ -389,7 +389,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     if (here?.id === 'blocks' && buildStyle) {
       const line = buildStyle.name === 'Bridge'
         ? 'Lay three or more full blocks between banks. Leave space for water underneath.'
-        : 'Start with timber walls, add a window and finish with roof tiles.';
+        : 'Use timber for the walls. Hold Roof tiles in your bag to plan both slopes.';
       return bar.set({ picture: null, name: buildStyle.name, line });
     }
     if (here) return bar.set({ picture: coverPictures(here.cover, here.link)[0] ?? null, name: here.name, line: here.page ? here.line : `${here.line} ${here.kind === 'group' ? 'Tap a tile to look inside.' : 'Tap a thing to read about it.'}` });

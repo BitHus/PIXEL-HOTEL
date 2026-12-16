@@ -1,10 +1,11 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getClothing, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
+import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
@@ -121,6 +122,53 @@ function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLE
   return fold;
 }
 
+function roofPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLElement {
+  const fold = el('details', 'garden-border roof-plan');
+  const sizes = el('div', 'border-sizes');
+  sizes.setAttribute('role', 'group');
+  sizes.setAttribute('aria-label', 'Roof width in blocks');
+  const label = el('label', 'border-path', 'Length');
+  const length = el('select');
+  for (let n = 1; n <= REALM_ISLAND_W; n++) length.append(el('option', '', String(n)));
+  length.value = '6';
+  label.append(length);
+  const preview = el('div', 'border-preview');
+  const profile = el('div', 'border-grid');
+  profile.setAttribute('aria-hidden', 'true');
+  const counts = el('div', 'border-counts');
+  counts.setAttribute('aria-live', 'polite');
+  preview.append(profile, counts);
+  let width: typeof ROOF_WIDTHS[number] = 4;
+  const draw = (): void => {
+    const plan = roofPlan(width, Number(length.value), stock(id));
+    buttons.forEach((b, i) => b.setAttribute('aria-pressed', String(ROOF_WIDTHS[i] === width)));
+    profile.style.gridTemplateColumns = `repeat(${width}, 1fr)`;
+    profile.replaceChildren(...plan.profile.map((height, x) => {
+      const tile = el('span', 'border-tile');
+      tile.style.gridArea = `${width / 2 - height} / ${x + 1}`;
+      tile.style.backgroundImage = `url("${materialIconUrl(id)}")`;
+      if (x >= width / 2) tile.style.transform = 'scaleX(-1)';
+      return tile;
+    }));
+    counts.replaceChildren(
+      el('strong', '', `${plan.needed} needed`),
+      el('span', '', `${plan.held} in bag`),
+      el('span', plan.missing ? 'border-short' : 'border-ready', `${plan.missing} missing`),
+    );
+  };
+  const buttons = ROOF_WIDTHS.map(w => textButton(String(w), () => { width = w; draw(); }, 'small'));
+  sizes.append(...buttons);
+  length.addEventListener('change', draw);
+  fold.addEventListener('toggle', () => {
+    if (!fold.open) return;
+    draw();
+    fold.scrollIntoView({ block: 'start' });
+  });
+  fold.append(el('summary', '', 'Plan a gable roof · Your Land'), el('div', 'roof-width', 'Width · Include overhang in both sizes'),
+    sizes, label, preview, el('div', 'border-note', 'Rise one block per row toward the peak.'));
+  return fold;
+}
+
 export interface PairAction {
   a: string;
   b: string;
@@ -171,6 +219,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     el('p', 'ic-line', f.line),
     ...(supper ? [el('p', 'ic-line ic-supper', supper)] : []),
     ...(cardStock && gardenBlock(id) ? [borderPlanner(id, cardStock)] : []),
+    ...(cardStock && isMaterialId(id) && isRoofBlock(id) ? [roofPlanner(id, cardStock)] : []),
     ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
     ...(pair?.missing.length ? [el('p', 'ic-line', 'Need ' + pair.missing.map(names).join(' + '))] : []),
     ...(firstText ? [el('p', 'ic-line ic-first', firstText)] : []),

@@ -179,7 +179,10 @@ describe('MORE BLOCKS 10 DEC: each block works', () => {
       const { s, g, ground, body } = realmKit({ [id]: 1 } as never);
       const r = placeRealmBlock(s, g, { ...ground, n: [0, 1, 0] }, id, 100, body);
       if (!r.ok) throw new Error(`${id} ${r.problem}`);
-      expect(r.kind, id).toBe(id);
+      // New roof placements point north by default. Other blocks keep their untagged form.
+      const slope = id === 'roof_tiles' || id === 'wood_shingles' || id === 'slate_roof';
+      expect(r.kind, id).toBe(slope ? id + '@0' : id);
+      expect(r.state.player.materials[id as BlockId] ?? 0, id).toBe(0);
     }
   });
 

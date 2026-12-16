@@ -1,5 +1,7 @@
-16 Dec. Live client bfcdfe19, build d8373aa35dff2fdd, SAVE 56. Both branches match. 10019 tests passed. Mobile Chromium loaded Play and letter 28. Island and inn assets verified. Server healthy. Older visitor snapshots can omit orchard and coastal blocks and the sailor cap.
-16 Dec local follow-up, letter 29. Bridge and Cabin filters, stream crossing feedback, lantern recovery and touch Undo. Stove requests, serving hatch menu action, lantern crafting, item tips and island preview.
+16 Dec. Live client 59af9dac, build b825bbfc969cb91c, SAVE 56. Both branches match. 10034 tests passed. Mobile Chromium loaded Play, letter 29 and the new UI and bridge assets. Server healthy.
+16 Dec follow-up, letter 30. Island roof turns, corners, timber faces, roof planner and recovery. See PLAN-KEEPERS-ISLAND.md.
+16 Dec. Previous client bfcdfe19, build d8373aa35dff2fdd, SAVE 56. Both branches match. 10019 tests passed. Mobile Chromium loaded Play and letter 28. Island and inn assets verified. Server healthy. Older visitor snapshots can omit orchard and coastal blocks and the sailor cap.
+16 Dec release, letter 29. Bridge and Cabin filters, stream crossing feedback, lantern recovery and touch Undo. Stove requests, serving hatch menu action, lantern crafting, item tips and island preview.
 16 Dec. Previous client e83f23a9, build e8327bfb4b0ec2a6, SAVE 56. Both branches match. Mobile Chromium loaded Play, letter 27 and both beach assets. Server healthy. Older visitor snapshots omit coastal blocks and the sailor cap.
 16 Dec follow-up, letter 28. Free building and bank flow on the current island, direct land travel, starter room furnishings and both hearth fixes. See PLAN-KEEPERS-ISLAND.md.
 16 Dec. Previous client 93ed965d, build d568c70ba64a5703, SAVE 56. Both branches match. 9997 tests passed. Mobile Chromium loaded Play and letter 25, server healthy. Includes letters 18 through 25 below. Visitor snapshots on the older server can omit new orchard blocks.

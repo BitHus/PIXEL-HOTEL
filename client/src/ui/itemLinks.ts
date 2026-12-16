@@ -4,7 +4,7 @@
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, getClothing, getFurnitureType,
-  getGear, getMaterialType, isMaterialId, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
+  getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
 
@@ -211,6 +211,10 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
 }
 
 export function orchardHint(id: string): string | undefined {
+  if (isRoofBlock(id)) return 'Turn the slope on Your land. Break it to get it back. A full block in rooms.';
+  if (id === 'half_timber') return 'A plaster wall with timber braces. Build the gable ends to support your roof.';
+  if (id === 'oak_log') return 'Stack logs as corner posts. Span the tops with a beam.';
+  if (id === 'leaded_window') return 'A diamond-paned window block for a cabin wall.';
   if (id === 'shell_tile') return 'A scallop mosaic for a seaside floor. A full block indoors and on land.';
   if (id === 'rope_post') return 'Stack these rope-bound blocks into pier posts. Full blocks indoors and on land.';
   if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';

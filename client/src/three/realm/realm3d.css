@@ -42,6 +42,17 @@ body.in-realm3d .em3d-btn {
   width: 52px;
   height: 52px;
 }
+#ui .rl3d .rl3d-roof-turn {
+  width: 62px;
+  height: 54px;
+  border-radius: 16px;
+}
+#ui .rl3d .rl3d-roof-turn[hidden] {
+  display: none;
+}
+#ui .rl3d-roof-turn .rl3d-label:last-child {
+  color: #ffce75;
+}
 /* OWNER PHONE 2 DEC #6: icon + small word in each disc; Jump sits ABOVE Action (one column left of the corner stack), so neither
    comes near the stick zone on the left half of a phone. */
 #ui .rl3d {
@@ -98,6 +109,14 @@ body.thumbs-on #ui .rl3d .rl3d-act {
 body.thumbs-on #ui .rl3d .rl3d-jump {
   right: calc(100px + env(safe-area-inset-right));
   bottom: calc(var(--bottom-clear, 64px) + 6px);
+}
+body.thumbs-on #ui .rl3d .rl3d-roof-turn {
+  right: calc(19px + env(safe-area-inset-right));
+  bottom: calc(var(--bottom-clear, 64px) + 94px);
+}
+body.thumbs-on.hand-left #ui .rl3d .rl3d-roof-turn {
+  right: auto;
+  left: calc(19px + env(safe-area-inset-left));
 }
 body.thumbs-on.hand-left #ui .rl3d .rl3d-act {
   right: auto;
@@ -163,6 +182,19 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
     width: max-content;
     box-sizing: border-box;
     max-width: calc(100vw - 8px - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
+  }
+}
+@media (max-width: 680px) {
+  /* Leave room for Jump in the two-thumb layout, then 44px for Undo and an 8px gap. */
+  body.in-realm3d #ui .undo-chip3d {
+    bottom: calc(var(--bottom-clear) + 68px);
+  }
+  html body.in-realm3d #ui:has(.undo-chip3d:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+    bottom: calc(var(--bottom-clear) + 120px);
+  }
+  html body.in-realm3d.thumbs-on.hand-left #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+    left: auto;
+    right: calc(8px + env(safe-area-inset-right));
   }
 }
 

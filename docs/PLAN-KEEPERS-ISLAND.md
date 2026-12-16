@@ -24,9 +24,15 @@ The tavern is the dependable way to earn. A customer sits, orders and pays for a
 4. Return with Tavern from anywhere on land. The inn door is useful even if the player has excavated the original arrival spot. Keep separate Travel destinations for the mine and crypt.
 5. Check on a phone that the bag can select a block or seed, a double tap holds a tool, a long press explains it and an empty stack disappears. The route should remain playable without a second player.
 
-## Local progress after letter 28
+## Playable routes through letter 30
 
-The stove names the regular requesting a dish. The serving hatch can put it on the menu at the current price. Test a complete catch through payment next. In Workshop, forge three copper ore for a fee of two gems. Under Carpentry combine the bar with one glass and one coal. Choose Lantern block for the island or Deep lamp for the room. Island placement, reload, recovery and touch Undo passed at 360 px. The catalog and bag share Bridge and Cabin filters. Lay three full blocks between banks with the stream just below the deck. Check a complete cabin with a sloping roof and bridge after rejoining next.
+The stove names the regular requesting a dish. The serving hatch can put it on the menu at the current price. A staged plate of Grilled perch went to a naturally arriving customer for 24 gems once. An empty hook at an island pond also passed through catch, cooking, service and payment in one 360 px browser run with a seeded cast and automated reeling. In Workshop, forge three copper ore for a fee of two gems. Under Carpentry combine the bar with one glass and one coal. Choose Lantern block for the island or Deep lamp for the room. Island placement, reload, recovery and touch Undo passed at 360 px. The catalog and bag share Bridge and Cabin filters. Lay three full blocks between banks with the stream just below the deck. The 360 px bridge test left running water under three deck blocks.
+
+## Building a cabin
+
+Under Catalog, Blocks, Cabin, pick Roof tiles. Hold the stack in the bag to plan an even gable, counting overhang in both dimensions. A four by four roof needs sixteen pieces. Build the end walls and a one-block work step on either side first. Lay the two outer rows with the high edges facing inward. Move one level up and one block inward for each next row. Tap the top of a slope to copy its direction. Break a new slope to move it. Old flat pieces keep their original break rules.
+
+The cabin and pavilion passed a staged walk, camera cutaway and reload. The next building check combines a player-built cabin, lantern and stream crossing after rejoining. Check controller movement along the eaves and place the last piece from both sides on a phone.
 
 ## Next playable releases
 
@@ -41,6 +47,12 @@ The entries below expand existing roadmap IDs. Each row describes a visible resu
 | 5 | BEACH, D21, D24 | Follow a storm bottle to the lighthouse and earn an original nautical furnishing for a seaside dining room | Show exact costs at Nella, allow a solo route, handle a tide change and a full bag |
 | 6 | O5, F8, O9 | Invite a visitor to see the inn, hotel and a read-only island view with the owner's outfit and latest blocks | Two accounts see identical builds. Visitors cannot edit. Disconnect, private door and a server with older IDs fail safely |
 | 7 | Midwinter, Big Catch, EC1 | Host a seasonal supper after a fishing event, then offer a spare decoration through the existing exchange plan | Solo event works across rollover. A transfer requires server ownership checks, inventory capacity and exactly one settlement |
+
+## Next work after the roof
+
+- MI-12 and KITCHEN. Repeat with manual reeling in Town Park, then bring the catch to the stove with one turnip. Check one plate, one guest and one payment. Count tips separately.
+- D17 and D23. Trace the first Bone King defeat through the existing Knight helm unlock. Show only a newly granted wearable on the result screen, including after a later defeat in the same run. Check a repeat clear and an owner who already has the helm. Point to the Skull trophy recipe when the matching materials are in the bag.
+- BEACH. Prototype a storm bottle clue for the lighthouse. The tower is offshore, so put the target on dry sand and show where to return to Nella. Try a miniature beacon in glass as a table light. Preserve a clue across a tide change and a failed trade. Check the first tide against the existing beach rewards before choosing a price.
 
 ## Decisions to preserve
 

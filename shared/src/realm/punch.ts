@@ -12,7 +12,7 @@ import { applyChange } from '../ledger.ts';
 import { blockHitCooldownOf, bonusesOf } from '../skillRules.ts';
 import type { Rng } from '../types.ts';
 import { breakable, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
-import { isTerrainKind, realmBlockId, realmHardness } from './kinds.ts';
+import { isRoofKind, isTerrainKind, realmBlockId, realmHardness } from './kinds.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { protectedPlot } from './plots.ts';
 import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
@@ -71,10 +71,10 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
   if (hits < hardness) {
     return { ok: true, kind: 'cracked', state: { ...state, realm: { ...state.realm, cracks: { ...cracks, [key]: { hits, hitAt: at } } } }, cell, hits, hardness };
   }
-  // Island lanterns are always placed. Return one intact to the bag even when other breaks scatter loot.
-  const reclaim = kind === 'lantern_block';
+  // Island lanterns and sloped roofs return intact even when other breaks scatter loot.
+  const reclaim = kind === 'lantern_block' || isRoofKind(kind);
   const materials: BlockDrops['materials'] = reclaim
-    ? { lantern_block: 1 }
+    ? { [blockId]: 1 }
     : blockDrops(getBlockType(blockId), rng, { table: REALM_BLOCK_DROPS }).materials;
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
   const drops: BlockDrops = { materials, gems };

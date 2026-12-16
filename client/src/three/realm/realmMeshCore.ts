@@ -17,7 +17,7 @@ export const LAVA = 5;
 export const WATER = 255;
 export const CHUNK_W = 16;
 // Row zero is grass/bevel. Keep the dock first for its north-facing weave.
-export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick'];
+export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick', 'roof_tiles', 'slate_roof', 'wood_shingles', 'half_timber', 'oak_log', 'leaded_window'];
 export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(1 + PAINTED.length));
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;
@@ -41,6 +41,8 @@ export interface LookTable {
   solid: Uint8Array;
   /** Stair facing 0..3, -1 = a full cube (or not a stair). */
   stair: Int8Array;
+  /** Tagged roof slopes use the same facing lookup as stairs. */
+  roof?: Uint8Array;
   col: Float64Array;
   sideTile: Uint8Array;
   /** Optional atlas row per palette entry. */
@@ -144,6 +146,85 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
   }
 }
 
+// The corner reads cardinal neighbours only. A turned row must have a matching
+// return on the other side, so two isolated pieces never both become corners.
+const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+const EAVES = 0.04;
+
+export function roofProfile(facing: number, neighbour: (a: number, b: number) => number) {
+  const [dx, dz] = UPHILL[facing]!;
+  let turn = 0;
+  let sx = 0;
+  let sz = 0;
+  for (const sign of [1, -1]) {
+    const cross = neighbour(sign * dx, sign * dz);
+    if (cross < 0 || (cross & 1) === (facing & 1)) continue;
+    const [a, b] = UPHILL[cross]!;
+    if (neighbour(sign * a, sign * b) !== facing) continue;
+    turn = sign;
+    sx = a;
+    sz = b;
+    break;
+  }
+  const along = (u: number, v: number, a: number, b: number) => 0.5 + (u - 0.5) * a + (v - 0.5) * b;
+  const high = (u: number, v: number): number => {
+    const h = along(u, v, dx, dz);
+    if (!turn) return h;
+    const k = along(u, v, sx, sz);
+    return turn > 0 ? Math.min(h, k) : Math.max(h, k);
+  };
+  const height = (u: number, v: number) => EAVES + (1 - EAVES) * high(u, v);
+  return { turn, dx, dz, sx, sz, along, high, height };
+}
+
+function roofQuads(m: MeshArrays, x: number, y: number, z: number, facing: number, t: LookTable, ci: number,
+  tone: number, get: (x: number, y: number, z: number) => number): void {
+  const row = t.atlasRow?.[ci / 6] ?? 0;
+
+  const neighbour = (a: number, b: number): number => {
+    const id = get(x + a, y, z + b);
+    return t.roof?.[id] ? t.stair[id]! : -1;
+  };
+  const { turn, dx, dz, sx, sz, along, high, height } = roofProfile(facing, neighbour);
+  const vertex = (u: number, h: number, v: number, nx: number, ny: number, nz: number, a: number, b: number): void => {
+    m.pos.push(x + u, y + h, z + v);
+    m.nrm.push(nx, ny, nz);
+    const top = ny > 0;
+    if (t.atlasRow) atlasUv(m, row, !!row && !top, a, b);
+    else m.uv.push(0.01 + a * 0.48, b);
+    const shade = tone * (ny < 0 ? 0.55 : top ? 1 : 0.79);
+    const c = top ? ci : ci + 3;
+    if (row) m.col.push(shade, shade, shade);
+    else m.col.push(t.col[c]! * shade, t.col[c + 1]! * shade, t.col[c + 2]! * shade);
+  };
+
+  // Both triangles share the hip or valley diagonal. Each has its own normal
+  // and shingle grain, with the rounded edge always pointing to the eaves.
+  const corners = FACES[2]!.c;
+  const start = turn ? corners.findIndex(([u, , v]) => high(u, v) === (turn > 0 ? 1 : 0)) : 0;
+  for (let i = 1; i <= 2; i++) {
+    const tri = [corners[start]!, corners[(start + i) % 4]!, corners[(start + i + 1) % 4]!];
+    const main = tri.every(([u, , v]) => high(u, v) === along(u, v, dx, dz));
+    const a = main ? dx : sx;
+    const b = main ? dz : sz;
+    const ny = 1 / Math.hypot(1, 1 - EAVES);
+    const k = ny * (EAVES - 1);
+    const base = m.pos.length / 3;
+    for (const [u, , v] of tri) vertex(u, height(u, v), v, a * k, ny, b * k, along(u, v, -b, a), along(u, v, a, b));
+    m.idx.push(base, base + 1, base + 2);
+  }
+  for (const f of FACES) {
+    const [a, b, c] = f.n;
+    if (b > 0) continue;
+    const base = m.pos.length / 3;
+    for (const [u, top, v] of f.c) {
+      const h = top ? height(u, v) : 0;
+      vertex(u, h, v, a, b, c, a ? v : u, b ? v : h);
+    }
+    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
 /** The faces of the slab's chunk in world coordinates: `solid` = every block (stairs too), `lava` = the lava, `glass` = the see-through
  * glass blocks (SH4: a glass face is skipped against an opaque block or the SAME glass kind, so a wall of one colour is one clear pane;
  * glass never hides nor shades (AO) the faces behind it). */
@@ -172,7 +253,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         const j = toneJitter(x, y, z) * levelTone(y);
         const facing = isLava ? -1 : t.stair[id]!;
         if (facing >= 0) {
-          stairQuads(m, x, y, z, facing, t, ci, j);
+          if (t.roof?.[id]) roofQuads(m, x, y, z, facing, t, ci, j, get);
+          else stairQuads(m, x, y, z, facing, t, ci, j);
           continue;
         }
         const row = t.atlasRow?.[id] ?? 0;

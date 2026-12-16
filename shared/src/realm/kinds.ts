@@ -4,7 +4,7 @@
 import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { TERRAIN_HARDNESS } from '../config/blocks.ts';
 import { REALM_QUICK_DIV } from '../config/realm.ts';
-import { stairFacing } from '../stairs.ts';
+import { isStairsId, stairFacing } from '../stairs.ts';
 
 /** GEN 2 terrain aliases (grid.ts REALM_GEN2_KINDS): a look of their own, but they break as a cheap common block (never a splice-only one). */
 const TERRAIN_ALIAS: Readonly<Record<string, string>> = { sand: 'dirt', path: 'dirt', tilled: 'dirt', moss: 'dirt', heath: 'dirt', fence: 'planks', cobble: 'stone' };
@@ -20,12 +20,16 @@ export function realmBlockId(kind: string): string | null {
 /** True for the seeded base kinds (they never pay gems in B1). */
 export const isTerrainKind = (kind: string): boolean => kind.startsWith('t:') || kind === 'grass';
 
-/** True for a placed stairs kind (no flat top: nothing goes on it). */
-export const isStairKind = (kind: string): boolean => kind.includes('@');
+/** Only on land do these materials become slopes. Untagged pieces in older builds stay cubes. */
+export const isRoofBlock = (id: string): boolean => id === 'roof_tiles' || id === 'slate_roof' || id === 'wood_shingles';
+export const isRoofKind = (kind: string): boolean => /@[0-3]$/.test(kind) && isRoofBlock(kind.slice(0, -2));
 
-/** The kind a placed block is stored as: "<id>", a stairs block "<id>@<facing 0-3>". */
+/** True for a placed stairs kind (no flat top: nothing goes on it). */
+export const isStairKind = (kind: string): boolean => kind.includes('@') && isStairsId(kind.split('@')[0]!);
+
+/** The kind a placed block is stored as: "<id>", or "<id>@<facing 0-3>" for stairs and slopes. */
 export function placedKind(blockId: string, facing?: number): string {
-  return getBlockType(blockId).shape === 'stairs' ? `${blockId}@${stairFacing(facing)}` : blockId;
+  return isRoofBlock(blockId) || isStairsId(blockId) ? `${blockId}@${stairFacing(facing)}` : blockId;
 }
 
 /** Hits to break a kind: its block's hardness, with QUICK BREAK ceil(hardness / REALM_QUICK_DIV). Null when it never breaks. */

@@ -12,6 +12,11 @@ describe('itemLinks', () => {
     expect(itemLinks('sailor_cap').madeFrom.find(l => l.note === 'Nella')?.text).toMatch(/2 .*2 /);
     expect(itemFacts('shell_chime').line).toContain('tap to play');
   });
+  it('explains which roofs can turn and be recovered on the island', () => {
+    for (const id of ['roof_tiles', 'wood_shingles', 'slate_roof']) {
+      expect(itemFacts(id).line).toMatch(/Turn.*land.*back.*rooms/);
+    }
+  });
   it('distinguishes island lanterns from room lamps', () => {
     expect(itemFacts('deep_lamp').line).toContain('room');
     expect(itemLinks('lantern_block').madeFrom.some(l => l.note === 'Carpentry')).toBe(true);

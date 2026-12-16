@@ -3,13 +3,28 @@
 // GameAPI.realmWalk), one cell at a time, so a new path starts from the cell it is heading to. A change of level is a little HOP (up a
 // block it jumps a bit before the edge, down it steps off and drops). W-B3: in the air (a real jump or a fall, shared stepMotion) the
 // height is the motion's own (setAir), no eased hop. Draws only.
-import { HOTEL_WALK_SPEED, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
+import { roofProfile } from './realmMeshCore.ts';
+import { HOTEL_WALK_SPEED, isRoofKind, kindOf, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
 import type { Character } from '../character.ts';
 import { U } from '../kit.ts';
 
 const HOP_MS = 260;
 /** Extra height of the hop arc (world units) on top of the level change. */
 const HOP_ARC = 0.42;
+
+/** The walk grid stays integral. Only lower the drawn boots to the actual roof surface. */
+export function roofStandY(g: RealmGrid, body: RealmBody): number {
+  const x = Math.floor(body.x);
+  const z = Math.floor(body.z);
+  const y = body.y - 1;
+  const kind = kindOf(g, x, y, z);
+  if (!isRoofKind(kind)) return body.y;
+  const roof = roofProfile(Number(kind.slice(-1)), (a, b) => {
+    const n = kindOf(g, x + a, y, z + b);
+    return isRoofKind(n) ? Number(n.slice(-1)) : -1;
+  });
+  return y + roof.height(body.x - x, body.z - z);
+}
 
 export class RealmWalker {
   private path: RealmCell[] = [];
@@ -175,7 +190,7 @@ export class RealmWalker {
   }
 
   /** Per frame, BEFORE the character's own update (it places the root from groundY). */
-  update(t: number): void {
+  update(t: number, grid?: RealmGrid): void {
     this.now = t * 1000;
     if (this.air !== null) {
       this.shownY = this.air;
@@ -198,6 +213,6 @@ export class RealmWalker {
         this.hop = null;
       }
     }
-    this.c.groundY = this.shownY;
+    this.c.groundY = grid && !this.hop ? roofStandY(grid, this.body) : this.shownY;
   }
 }

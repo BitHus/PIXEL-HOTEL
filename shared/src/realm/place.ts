@@ -10,7 +10,7 @@ import { applyChange } from '../ledger.ts';
 import type { Player } from '../types.ts';
 import { chunkOf, storeChunk } from './codec.ts';
 import { isSolid, kindIndex, kindOf, setCell, type RealmCell, type RealmGrid } from './grid.ts';
-import { isStairKind, placedKind } from './kinds.ts';
+import { isRoofKind, isStairKind, placedKind } from './kinds.ts';
 import { realmBuildTop } from './plate.ts';
 import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
@@ -28,7 +28,7 @@ export type RealmProblem =
   | 'empty' // none of it in the bag
   | 'unknown' // not a block / not a seed
   | 'reach' // too far from the avatar's feet (the API walks closer)
-  | 'stairs' // on top of a stair (no flat top)
+  | 'stairs' // on top of a stair or roof slope (no flat top)
   | 'support' // nothing solid next to the cell
   | 'no_block' // nothing to hit or plant on (air, lava, bedrock, the bottom layer)
   | 'cooldown' // too soon after the last hit (not an error)
@@ -86,7 +86,8 @@ export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGri
   const open = openCellProblem(g, cell, body ? bodyCells(body) : []);
   if (open) return open;
   if (realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
-  if (isStairKind(kindOf(g, cell.x, cell.y - 1, cell.z))) return 'stairs';
+  const below = kindOf(g, cell.x, cell.y - 1, cell.z);
+  if (isStairKind(below) || isRoofKind(below)) return 'stairs';
   const next = [
     [1, 0, 0],
     [-1, 0, 0],
