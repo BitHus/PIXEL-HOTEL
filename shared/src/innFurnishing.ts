@@ -1,0 +1,62 @@
+import { BUILD_CELL, TAVERN_START_ITEMS } from './config.ts';
+import type { GameState } from './gameState.ts';
+import { aisleCheck } from './aisleCheck.ts';
+import { canPlace, getFurnitureType, poseAtCell, roomBlockers, standPointFor } from './furniture.ts';
+import { applyChange } from './ledger.ts';
+import { standReachable } from './stashStart.ts';
+import { startSpotsOf } from './room.ts';
+import type { Facing } from './types.ts';
+
+const MARK = 'inn:opening-furniture';
+type Piece = readonly [string, number, number, Facing?];
+
+// Keep a clear run from the front mat to the taps and around the end of the bar.
+// Floor anchors are the top left of each footprint. A chair is never a rider.
+const plan: Piece[] = [
+  ['rug', 13, 11], ['round_table', 13, 11],
+  ['chair', 12, 11, 'right'], ['chair', 15, 12, 'left'],
+  ['chair', 13, 10, 'down'], ['chair', 14, 13, 'up'],
+  ['plant', 17, 9], ['shelf', 16, 7],
+  ['bench', 1, 14, 'up'], ['plant', 3, 14],
+  ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
+  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 13, 4],
+];
+
+/** Dress only an original, untouched starter room. All pieces are movable and granted once. */
+export function furnishInn(s: GameState, at: number): GameState {
+  if (s.player.seen[MARK] || s.run) return s;
+  const room = s.rooms.find(r => r.id === s.tavern.roomId);
+  if (!room || room.shape !== 'square_shop' || room.backRooms !== 'apart' || room.level !== 1) return s;
+  const present = s.items.filter(i => i.roomId === room.id);
+  const original = startSpotsOf(room);
+  if (!original || room.wallStyle !== 'bare' || room.drops?.length || present.length !== 18 || Object.keys(room.blocks).length || Object.keys(room.plants).length ||
+      Object.keys(room.floorCells ?? {}).length || room.floorStyle !== 'bare') return s;
+  for (const { key, typeId, facing } of [...TAVERN_START_ITEMS, { key: 'serving_hatch', typeId: 'serving_hatch', facing: 'down' }]) {
+    const pos = original[key];
+    if (!pos || !present.some(i => i.typeId === typeId && i.facing === facing && i.x === pos.x && i.y === pos.y && i.onItemUid === null)) return s;
+  }
+  if (!original.bar || !original.bar_end) return s;
+  for (let x = original.bar.x; x <= original.bar_end.x; x += BUILD_CELL) {
+    const bar = present.find(i => i.typeId === 'bar' && i.facing === 'down' && i.x === x && i.y === original.bar!.y);
+    if (!bar) return s;
+    const rider = x === original.bar.x ? 'register' : x === original.tap_stand?.x ? 'tap_stand' : null;
+    if (rider && !present.some(i => i.typeId === rider && i.onItemUid === bar.uid && i.facing === 'down' && i.x === x && i.y === bar.y)) return s;
+  }
+  const gift = applyChange(s, { reason: 'start', addFurniture: plan.map(([id]) => id), note: 'opening furniture' }, at);
+  if (!gift) return s;
+  const items = [...s.items];
+  for (const [k, [id, c, r, facing = 'down']] of plan.entries()) {
+    const t = getFurnitureType(id);
+    const p = poseAtCell(t, facing, c, r);
+    if (!canPlace(room, items, t, p.x, p.y, facing)) return s;
+    items.push({ ...gift.items[s.items.length + k]!, ...p, roomId: room.id });
+  }
+  const blockers = roomBlockers(room, items);
+  if (aisleCheck(room, items).line) return s;
+  for (const i of present) {
+    if (['stove', 'brewing_barrel', 'serving_hatch'].includes(i.typeId) &&
+        !standReachable(room, blockers, standPointFor(i, getFurnitureType(i.typeId)))) return s;
+  }
+  const seen = { ...gift.player.seen, [MARK]: { count: 1, firstSeenAt: at } };
+  return { ...gift, items, player: { ...gift.player, seen } };
+}

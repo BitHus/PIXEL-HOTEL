@@ -117,7 +117,7 @@ export function areaLandOf(gen: number, seed: number): AreaLand | null {
   const surf = surfaceMap(gen, sd, w, d);
   const marks: AreaMark[] = [];
   for (const m of realmLandmarks(gen, sd)) {
-    const kind = m.def.spot === 'standing_stones' ? 'stones' : m.def.spot === 'ruined_mill' ? 'mill' : null;
+    const kind = m.def.spot === 'standing_stones' ? 'stones' : gen !== 2 && m.def.spot === 'ruined_mill' ? 'mill' : null;
     if (kind) marks.push({ kind, x0: m.plot.x0, z0: m.plot.z0, x1: m.plot.x0 + m.plot.w - 1, z1: m.plot.z0 + m.plot.d - 1 });
   }
   const g = { gen, seed: sd };

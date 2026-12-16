@@ -280,13 +280,13 @@ describe('DC2: only the own land counts', () => {
     for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) put(g, p.x0 + dx, y, p.z0 + dz);
     expect(checkFloor(surveyScan(g))).toMatchObject({ done: false, progress: 0 });
   });
-  it('gen 2: blocks out in the wilds are not seen, the same build on the claim is', () => {
+  it('gen 2: builds and planting count across the entire island', () => {
     const seed = realmSeedFrom(3, 'p3');
     const c = world2(seed).claim;
     const wild = decodeRealm(newRealm(seed, undefined, 2));
     for (let dz = 0; dz < 3; dz++) for (let dx = 0; dx < 3; dx++) put(wild, c.x0 - 5 + dx, 22, c.z0 - 5 + dz);
-    expect(checkFloor(surveyScan(wild)).progress).toBe(0);
-    expect(checkPlants(surveyScan(wild), plantsAt(`${c.x0 - 3},9,${c.z0}`, `${c.x0 - 2},9,${c.z0}`, `${c.x0 - 1},9,${c.z0}`)).progress).toBe(0);
+    expect(checkFloor(surveyScan(wild)).done).toBe(true);
+    expect(checkPlants(surveyScan(wild), plantsAt(`${c.x0 - 3},9,${c.z0}`, `${c.x0 - 2},9,${c.z0}`, `${c.x0 - 1},9,${c.z0}`)).done).toBe(true);
     const home = decodeRealm(newRealm(seed, undefined, 2));
     const s0 = surveyScan(home);
     // The first own 3 x 3 patch of columns from the claim's corner (clear of the plots).

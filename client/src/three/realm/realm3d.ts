@@ -369,7 +369,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   // LW5 ARRIVAL: once-only glide to the doorstep, birds off the roof, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });
   // LW8 LANDMARKS: dressing over the stamps, found markers, the tap card (?life=1; realmLandmarks3d.ts follows the land by itself).
-  const landmarks = createRealmLandmarks3d({ api, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
+  const landmarks = createRealmLandmarks3d({ api, realm: () => realm, parent: scene, ui: h.ui, toScreen: (p) => cam.toScreen(p), grid: () => (active ? grid : null) });
   // LAND MARKS: the guide's mark on the land while a "Your land" step is open (game/guideLand.ts says which; guideMarkPlan.ts picks the
   // block, drop or plant; guideMark3d.ts draws the I2a glow on it). Searched every LAND_MARK.everyMs, not every frame.
   const landMark = createLandMark3d(scene);
@@ -480,6 +480,14 @@ export function setupRealm3d(h: Realm3dHooks) {
   skyLive = skyClock; // LW7: everything updateSky reads exists from here on
   const looks = meshLookOf(() => grid?.palette ?? []);
 
+  const homeButton = document.createElement('button');
+  homeButton.className = 'btn rl3d-home';
+  homeButton.type = 'button';
+  homeButton.hidden = true;
+  homeButton.textContent = 'Tavern';
+  homeButton.title = 'Back to your tavern';
+  homeButton.addEventListener('click', () => { if (active && !respawning) h.portalUsed?.(); });
+  h.ui.append(homeButton);
   const hud = createRealmHud3d(h.ui, {
     action: (down) => input.action(down),
     jump: () => input.jump(),
@@ -500,16 +508,18 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (grid && changed) {
       toys.set(grid);
       rares.set(realmRareSpots(grid), walker?.feet);
-      pieces.set(grid);
+      pieces.set(grid, v.realm);
       life.set(grid);
       critters.set(grid);
-      roadFolk.set(grid);
+      if (grid.gen !== 2) roadFolk.set(grid);
       jumps.set(grid);
     }
     plants.set(v.realm.plants, v.at);
     // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
     const hostKey = Object.keys(v.realm.plants).sort().join('|');
+    if (changed?.length || hostKey !== decalHosts) water?.syncFlow(v.realm, prefersReducedMotion());
     if (decals && hostKey !== decalHosts) {
+      if (grid && !changed) pieces.set(grid, v.realm);
       decalHosts = hostKey;
       decals.rebuildAll(new Set(Object.keys(v.realm.plants)));
     }
@@ -618,10 +628,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     scene.add(decals.group);
     toys.set(grid);
     rares.set(realmRareSpots(grid), walker?.feet);
-    pieces.set(grid);
+    pieces.set(grid, r);
     life.set(grid);
     critters.set(grid);
-    roadFolk.set(grid);
+    if (grid.gen !== 2) roadFolk.set(grid);
     roadTavernAt = -Infinity;
     jumps.set(grid);
     void loadForage();
@@ -633,6 +643,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       water.dispose();
     }
     water = createWater3d(grid, { calm: prefersReducedMotion() });
+    water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);
     // WG8: shadows of the stocked pond fish.
@@ -674,7 +685,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     else {
       // SO1-1: leave() cleared the moving life; a reused land gets it back.
       critters.set(grid);
-      roadFolk.set(grid);
+      if (grid.gen !== 2) roadFolk.set(grid);
       roadTavernAt = -Infinity;
       jumps.set(grid);
     }
@@ -704,7 +715,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     let stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
     // ONE WORLD (W2): the tavern front stands on its plot and its lit door leads back; coming out of the door you stand on the doorstep, looking away from the front.
     let faceYaw: number | null = null;
-    if (h.portal?.() && grid && chunks) {
+    if (h.portal?.() && grid && grid.gen !== 2 && chunks) {
       const plan = frontPlan(grid);
       const front = createTavernFront(grid, plan, tavernName, chunks.cut);
       scene.add(front.group);
@@ -726,7 +737,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     cam.setSize(innerWidth, innerHeight);
     cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
     // LW5: first visit = the arrival shot. F7a: without a tavern front (Worlds mode, ?life=1 alone) it plays at the arrival cell.
-    if (grid) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
+    if (grid && grid.gen !== 2) arrival.enter(grid, arrivalSpot(portal?.plan ?? null, stand), prefersReducedMotion());
     arrivalZoom = arrival.gliding ? cam.camera.zoom : null;
     if (grid && lifeFlags().life) {
       // WA2: the 'Today on the land' card (not during the first visit's arrival shot).
@@ -734,7 +745,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (skyClock) updateSky(); // WA3: the rare critter of the sky now, for the card's line
       const since = readLastVisit(g.seed);
       writeLastVisit(g.seed, v.at);
-      if (todayCard && !arrival.gliding) {
+      if (todayCard && g.gen !== 2 && !arrival.gliding) {
         void api.getQuestBoard(new Date(v.at).getTimezoneOffset()).then(
           (board) => {
             if (!active) return;
@@ -752,6 +763,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     input.reset();
     input.select(h.selected());
     hud.show(true);
+    homeButton.hidden = v.realm.gen !== 2 || !h.portalUsed;
     activeWatch(true);
     h.entered();
     return true;
@@ -815,6 +827,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     landmarks.clear();
     if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
     arrivalZoom = null;
+    homeButton.hidden = true;
     hud.show(false);
     await api.leaveRealm();
     fx?.hideCrack();
@@ -1414,7 +1427,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
       const feet = walker?.feet ?? { x: 0, z: 0 };
-      if (!onPlant && (landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
+      if (!onPlant && !input.tool && (landmarks.press(at, feet) || roadFolk.press(at, feet))) return true;
       return trees.press(at, hit) || input.press(at);
     },
     move: (at: Screen) => input.move(at),
@@ -1464,6 +1477,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.flush();
       chunks.cull(view.needs);
       chunks.update(t);
+      water?.advanceFlow(dt * 1000);
       water?.flush();
       water?.cull(view.needs);
       pieces.cull(view.needs);
@@ -1632,7 +1646,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       findTap: (x: number, y: number) => finds.press({ x, y }),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
-      water: () => ({ ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
+      water: () => ({ flowing: water?.flowCount() ?? 0, ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
       waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
       /** Walks the avatar to the stand cell nearest (x, y, z) (the realm's tap-walk); resolves on arrival. */
       walkNear: (x: number, y: number, z: number): Promise<boolean> =>

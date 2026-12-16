@@ -1,5 +1,5 @@
 // LW8 landmarks: the pure plan (dressing per stamp, the layer budget, markers, cull boxes, the card, the tap pick, the pop).
-import { decodeRealm, getCell, kindIndex, LANDMARKS, newRealm, pavedColumn, R_AIR, REALM_CHUNK, realmLandmarks, setCell, topSolid } from '@pixel-hotel/shared';
+import { decodeRealm, getCell, kindIndex, LANDMARKS, naturalLand, newRealm, pavedColumn, R_AIR, REALM_CHUNK, realmLandmarks, setCell, topSolid } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import {
   dressingTris,
@@ -14,11 +14,8 @@ import {
   landmarkCard,
   landmarkDressing,
   layerTris,
-  MARKER_RING,
   MARKER_PARTS_MAX,
   markerParts,
-  markerSpot,
-  millSails,
   pickLandmarkOnScreen,
   planLandmarks,
   plotAway,
@@ -26,7 +23,7 @@ import {
 } from './landmarkPlan.ts';
 
 const seeds = Array.from({ length: 24 }, (_, i) => i * 7919 + 3);
-const land = (seed: number) => decodeRealm(newRealm(seed, undefined, 2));
+const land = (seed: number) => decodeRealm(naturalLand(newRealm(seed, undefined, 2)));
 const DRESSED = ['well', 'path', 'standing_stones', 'ruined_mill', 'watch_ruin', 'cairn'];
 
 describe('LW8 landmark layer', () => {
@@ -64,12 +61,12 @@ describe('LW8 landmark layer', () => {
     expect(worst).toBeLessThanOrEqual(LANDMARK_LAYER_TRIS);
   });
 
-  it('parts are real boxes above the ground of their plot, palette-named, never thinner than a pennant', () => {
+  it('parts are real boxes above the ground of their plot, palette-named, at least 0.03 units wide', () => {
     for (const seed of seeds.slice(0, 10)) {
       const g = land(seed);
       for (const e of planLandmarks(g, realmLandmarks(g.gen, g.seed))) {
         if (!e.dressing) continue;
-        const all = [...e.dressing.parts, ...(e.dressing.hub ? millSails(e.dressing.hub, 0.3) : [])];
+        const all = e.dressing.parts;
         for (const p of all) {
           expect(Math.min(p.sx, p.sy, p.sz)).toBeGreaterThanOrEqual(0.03);
           expect(p.y + p.sy / 2).toBeGreaterThan(e.dressing.base.y);
@@ -112,7 +109,7 @@ describe('LW8 landmark layer', () => {
     }
   });
 
-  it('a marker keeps off the road when a free column beside it exists (the gate: never a pole in the gateway)', () => {
+  it('a flower marker avoids paving', () => {
     let offRoad = 0;
     let all = 0;
     for (const seed of seeds) {
@@ -121,14 +118,13 @@ describe('LW8 landmark layer', () => {
         if (!e.marker) continue;
         all++;
         if (!pavedColumn(g, e.marker.x, e.marker.z)) offRoad++;
-        else expect(markerSpot(g, e.spot.plot, MARKER_RING[e.spot.def.spot] ?? 1, (x, z) => pavedColumn(g, x, z))).toEqual(e.marker);
       }
     }
     expect(all).toBeGreaterThan(seeds.length * 3);
-    expect(offRoad).toBeGreaterThan(all * 0.9);
+    expect(offRoad).toBe(all);
   });
 
-  it('a changed stamp loses its dressing, the marker and the card stay', () => {
+  it('a dug column loses its dressing, the marker and the card stay', () => {
     let done = 0;
     for (const seed of seeds) {
       const g = land(seed);
@@ -143,22 +139,31 @@ describe('LW8 landmark layer', () => {
       const e = planLandmarks(g, spots).find((x) => x.spot.def.spot === 'cairn')!;
       expect(e.dressing).toBeNull();
       expect(e.marker).not.toBeNull();
-      expect(landmarkCard(e.spot.def, false).title).toBe('The marsh cairn');
+      expect(landmarkCard(e.spot.def, false).title).toBe('Cattail hollow');
       done++;
       break;
     }
     expect(done).toBe(1);
-    // The well: its roof beam gone = no windlass.
     const g = land(seeds[0]!);
     const well = realmLandmarks(g.gen, g.seed).find((s) => s.def.spot === 'well')!;
     expect(landmarkDressing(g, well)).not.toBeNull();
-    setCell(g, well.plot.x0, topSolid(g, well.plot.x0, well.plot.z0 + 1), well.plot.z0 + 1, kindIndex(g, 't:dirt'));
+    const d = landmarkDressing(g, well)!;
+    const x = Math.floor(d.base.x);
+    const z = Math.floor(d.base.z);
+    const realm = newRealm(g.seed, undefined, 2);
+    const key = `${x},${d.base.y - 1},${z}`;
+    realm.plants[key] = { seed: 'turnip_seed', plantedAt: 0, readyAt: 1 };
+    expect(landmarkDressing(g, well, realm)).toBeNull();
+    delete realm.plants[key];
+    realm.trees = { [key]: { kind: 'oak', hits: 0, plantedAt: 0, readyAt: 1 } };
+    expect(landmarkDressing(g, well, realm)).toBeNull();
+    setCell(g, x, d.base.y, z, kindIndex(g, 'stone'));
     expect(landmarkDressing(g, well)).toBeNull();
   });
 });
 
 describe('LW8 found marker, card, tap, pop', () => {
-  it('the marker: 3 parts furled grey low on the pole, or 4 found (a gold pennant up + a plaque)', () => {
+  it('the marker: a green bud opens into a gold flower', () => {
     const at = { x: 4, y: 9, z: 6 };
     const no = markerParts(at, false);
     const yes = markerParts(at, true);
@@ -182,7 +187,7 @@ describe('LW8 found marker, card, tap, pop', () => {
       expect(a.status.length).toBeLessThanOrEqual(64);
       expect(a.line.length).toBeLessThanOrEqual(90);
     }
-    expect(landmarkCard(LANDMARKS.find((d) => d.spot === 'path')!, false).status).toMatch(/Pave the road/);
+    expect(landmarkCard(LANDMARKS.find((d) => d.spot === 'path')!, false).status).toMatch(/Pave from island centre/);
   });
 
   it('a tap picks the nearest shown landmark within LANDMARK_TAP_PX, never a hidden or far one', () => {

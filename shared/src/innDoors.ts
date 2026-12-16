@@ -220,6 +220,7 @@ export function innDoorFile(): InnDoorFile {
 
 /** RUN 6 bug 2: the one-time door hint names only the places this room's doors lead to ("the tavern and the garden", "the tavern"). */
 export function innDoorHint(room: Room): string {
+  if (room.kind === 'cellar' && innDoorSpots(room).length === 1) return 'Walk through the red arch to return to the tavern.';
   const names = innDoorSpots(room).map((d) => d.id.split('_to_')[1] ?? '').filter((n) => n.length > 0);
   const list = [...new Set(names)];
   if (list.length === 0) return '';

@@ -4,7 +4,7 @@
 // of draw calls whatever its count. Rebuilt when the grid changes (a dug host or a block in the cell hides that piece). Gen 1: nothing.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid } from '@pixel-hotel/shared';
+import { meadowPieces, midwinterLanternSpots, paletteColor, REALM_CHUNK, realmPiecesStanding, type PaletteName, type RealmGrid, type RealmState } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { softBoxGeometry } from './boxBatch.ts';
 
@@ -17,8 +17,8 @@ export const FLOWER_COLORS: Readonly<Record<string, PaletteName>> = {
 };
 
 /** The template a piece kind is drawn with (flowers share one). */
-export const pieceTemplate = (kind: string): 'lantern_post' | 'woodpile' | 'reeds' | 'flower' | null =>
-  kind in FLOWER_COLORS ? 'flower' : kind === 'lantern_post' || kind === 'woodpile' || kind === 'reeds' ? kind : null;
+export const pieceTemplate = (kind: string): 'lantern_post' | 'woodpile' | 'reeds' | 'flower' | 'tuft' | 'pebbles' | null =>
+  kind in FLOWER_COLORS ? 'flower' : kind === 'lantern_post' || kind === 'woodpile' || kind === 'reeds' || kind === 'tuft' || kind === 'pebbles' ? kind : null;
 
 /** Small stable 0..1 hash of a cell (the jitter of a flower in its cell, the turn of a woodpile). */
 export function cellHash(x: number, z: number, salt = 0): number {
@@ -117,6 +117,16 @@ function buildTemplate(t: NonNullable<ReturnType<typeof pieceTemplate>>): Part[]
     sbox(g, 0.3, 0.22, 0.3, 'oak', 0.36, 0, 0.3);
     pbox(g, 0.05, 0.36, 0.05, 'walnut', 0.36, 0.2, 0.3, -0.45);
     sbox(g, 0.18, 0.1, 0.05, 'steel', 0.3, 0.2, 0.3, 0);
+  } else if (t === 'tuft') {
+    pbox(g, 0.1, 0.28, 0.075, 'forest', -0.13, 0, 0, 0.54);
+    pbox(g, 0.09, 0.37, 0.07, 'green', -0.02, 0, -0.05, 0.18);
+    pbox(g, 0.09, 0.26, 0.09, 'lime', 0.07, 0, 0.05, -0.43);
+    pbox(g, 0.075, 0.19, 0.08, 'forest', 0.24, 0, -0.08, -0.24);
+  } else if (t === 'pebbles') {
+    pcyl(g, 0.14, 0.23, 0.18, 'steel', -0.11, 0, -0.04, 6);
+    pcyl(g, 0.07, 0.13, 0.1, 'silver', 0.14, 0, 0.16, 5);
+    pbox(g, 0.09, 0.2, 0.08, 'green', 0.14, 0, -0.12, -0.4);
+    pbox(g, 0.08, 0.13, 0.08, 'forest', 0.23, 0, -0.1, -0.68);
   } else if (t === 'reeds') {
     for (const [x, z, h, lean] of [
       [-0.18, -0.1, 0.9, 0.08],
@@ -229,8 +239,9 @@ export class RealmPieces3d {
   }
 
   /** Draw the pieces standing on this grid now (cheap when nothing changed). */
-  set(g: RealmGrid | null): void {
+  set(g: RealmGrid | null, realm?: Pick<RealmState, 'plants' | 'trees'>): void {
     const list = g ? realmPiecesStanding(g) : [];
+    if (g?.gen === 2 && realm) list.push(...meadowPieces(g, realm, midwinterLanternSpots(g)));
     const sig = list.map((p) => `${p.kind}@${p.x},${p.y},${p.z}`).join(';');
     if (sig === this.sig) return;
     this.sig = sig;

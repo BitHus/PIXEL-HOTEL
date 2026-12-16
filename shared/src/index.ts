@@ -279,3 +279,6 @@ export * from './ducks.ts';
 export * from './wish.ts';
 export * from './interactiveFurniture.ts';
 export * from './snowPlay.ts';
+
+export * from './innFurnishing.ts';
+export * from './cellarFurnishing.ts';

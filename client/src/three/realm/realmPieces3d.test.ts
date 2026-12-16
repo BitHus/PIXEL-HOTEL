@@ -1,10 +1,35 @@
 // GEN 2 PIECES (3D): every island piece kind has a template; a whole island costs a handful of instanced meshes; gen 1 draws nothing.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, newRealm, realmPiecesStanding } from '@pixel-hotel/shared';
+import { decodeRealm, meadowPieces, midwinterLanternSpots, naturalLand, newRealm, R_AIR, R_STONE, realmPiecesStanding, setCell } from '@pixel-hotel/shared';
 import { pieceChunks, pieceTemplate, RealmPieces3d } from './realmPieces3d.ts';
 
 describe('realm pieces 3D', () => {
+  it('clears meadow details for builds and crops without adding interactive pieces', () => {
+    const r = naturalLand(newRealm(41425, undefined, 2));
+    const g = decodeRealm(r);
+    const view = new RealmPieces3d(new THREE.Scene());
+    const spots = midwinterLanternSpots(g);
+    const meadow = meadowPieces(g, r, spots);
+    expect(meadow.some(p => p.kind === 'tuft')).toBe(true);
+    expect(meadow.some(p => p.kind === 'pebbles')).toBe(true);
+    expect(meadow.some(p => spots.some(s => s.x === p.x && s.z === p.z))).toBe(false);
+    const p = meadow[0]!;
+    view.set(g, r);
+    const full = view.stats();
+    expect(full.pieces).toBe(realmPiecesStanding(g).length + meadow.length);
+    expect(full.meshes).toBeLessThanOrEqual(8);
+    setCell(g, p.x, p.y, p.z, R_STONE);
+    view.set(g, r);
+    expect(view.stats().pieces).toBe(full.pieces - 1);
+    setCell(g, p.x, p.y, p.z, R_AIR);
+    view.set(g, r);
+    expect(view.stats().pieces).toBe(full.pieces);
+    r.plants[`${p.x},${p.y - 1},${p.z}`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 2 };
+    view.set(g, r);
+    expect(view.stats().pieces).toBe(full.pieces - 1);
+  });
+
   it('draws every standing piece of a gen 2 island in at most 8 instanced meshes, and nothing on gen 1', () => {
     const realm = newRealm(4242, undefined, 2);
     const scene = new THREE.Scene();

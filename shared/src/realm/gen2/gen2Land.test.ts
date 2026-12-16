@@ -68,14 +68,14 @@ describe('gen 2 land hooks', { timeout: 180_000 }, () => {
     expect(realmRegrowMs(g2)).toBe(Math.round(REALM_TREE_REGROW_MS * Math.max(1, n / REALM_WILD_TREE_MAX)));
   });
 
-  it('THE WILDS: outside the claim nothing is placed or planted (protected, named wilds); the claim works as before', () => {
+  it('allows placement and planting on both sides of the former claim boundary', () => {
     const realm = newRealm(SEEDS[0]!, undefined, 2);
     const g = decodeRealm(realm);
     const c = world2(realm.seed).claim;
     const findFree = (wilds: boolean): { x: number; y: number; z: number } => {
       for (let z = 8; z < 88; z++)
         for (let x = 8; x < 88; x++) {
-          if (inWilds(realm, x, z) !== wilds || protectedPlot(realm, x, z) !== (wilds ? 'wilds' : null)) continue;
+          if (inWilds(realm, x, z) !== wilds) continue;
           const t = topSolid(g, x, z);
           if (t > 0 && getCell(g, x, t + 1, z) === R_AIR && getCell(g, x, t + 2, z) === R_AIR) return { x, y: t + 1, z };
         }
@@ -83,9 +83,9 @@ describe('gen 2 land hooks', { timeout: 180_000 }, () => {
     };
     const out = findFree(true);
     expect(inPlot(c, out.x, out.z)).toBe(false);
-    expect(protectedPlot(realm, out.x, out.z)).toBe('wilds');
-    expect(realmPlaceProblem(realm, g, out, null)).toBe('protected');
-    expect(realmPlantProblem(realm, g, { ...out, y: out.y - 1 }, null, null)).toBe('protected');
+    expect(protectedPlot(realm, out.x, out.z)).toBeNull();
+    expect(realmPlaceProblem(realm, g, out, null)).toBeNull();
+    expect(realmPlantProblem(realm, g, { ...out, y: out.y - 1 }, null, null)).toBeNull();
     const inn = findFree(false);
     expect(realmPlaceProblem(realm, g, inn, null)).toBeNull();
     // Gen 1 lands have no wilds.

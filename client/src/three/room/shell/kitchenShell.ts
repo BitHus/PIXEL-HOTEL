@@ -191,19 +191,21 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   // The hood: two brick courses stepping in, a soot stain over the opening, the chimney breast up through the roof line.
   const h1 = H + 0.37;
   slab(f, 3.0, 2.3 - h1 - 0.25, 0.2 + D - 0.04, 'oak', cx, h1, (D - 0.04 - 0.2) / 2);
-  slab(f, 1.9, 0.2, 0.02, 'walnut', cx, h1, D - 0.03);
+  // Keep the soot strip below the masonry. Overlapping front faces flicker when the camera moves.
+  slab(f, 1.9, 0.055, 0.02, 'walnut', cx, h1 + 0.01, D - 0.03);
   slab(f, 2.2, 0.25, 0.2 + D - 0.12, 'oak', cx, 2.05, (D - 0.12 - 0.2) / 2);
   for (let r = 0; r < 2; r++)
     for (let i = 0; i < 5; i++) {
-      const x = cx - 1.2 + i * 0.55 + (r % 2) * 0.27;
-      if (x > cx + 1.3) continue;
-      slab(f, 0.46, 0.11, 0.02, 'tan', x, h1 + 0.03 + r * 0.14, D - 0.03);
+      const x = cx - 1.22 + i * 0.55 + r * 0.24;
+      slab(f, 0.46, 0.11, 0.02, 'tan', x, h1 + 0.1 + r * 0.16, D - 0.03);
     }
   for (let i = 0; i < 4; i++) slab(f, 0.44, 0.1, 0.02, 'tan', cx - 0.8 + i * 0.53, 2.12, D - 0.11);
   // Chimney breast above the wall top (outward, seen over the roof line from the room and from the island).
   slab(f, 1.3, 1.05, 0.95, 'oak', cx, 2.3, -0.32);
   slab(f, 1.5, 0.12, 1.1, 'tan', cx, 3.35, -0.32);
-  for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) slab(f, 0.5, 0.12, 0.02, 'tan', cx - 0.3 + i * 0.6 - (r % 2) * 0.25, 2.42 + r * 0.3, 0.16);
+  // Two full bricks alternate with a centred brick and two half bricks inside the 1.3-wide flue.
+  for (const y of [2.42, 3.02]) for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'tan', cx + dx, y, 0.16);
+  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'tan', cx + dx, 2.72, 0.16);
   return [
     { x: cx - 0.2, y: 0.1, z: -0.4, s: 0.3 },
     { x: cx + 0.35, y: 0.1, z: -0.45, s: 0.22 },

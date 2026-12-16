@@ -1,13 +1,13 @@
-// WG4 WATER (docs/PLAN-WORLD-GAMEPLAY.md 3.2): water is a block family WITHOUT a fluid sim. Natural water (the W6 pond, gen 2 lake, river,
+// WG4 WATER (docs/PLAN-WORLD-GAMEPLAY.md 3.2): natural water (the W6 pond, gen 2 lake, river,
 // sea) is part of the seeded base and never saved; PLACED water is the realm-only kind R_WATER in the grid, saved as keys in
-// RealmState.water (codec.ts stores air there and lays the keys back on decode). Water never moves by itself.
+// RealmState.water (codec.ts stores air there and lays the keys back on decode). Gen 2 runoff is derived from these sources.
 //
-// THE BASIN RULE (the whole "flow" model): a cell may hold water only when its BASIN is closed: the flood of non-solid cells (air or water)
+// THE BASIN RULE: a cell may receive a bucket only when its BASIN is closed: the flood of non-solid cells (air or water)
 // at its level, side to side, stays inside the land, never touches lava, holds at most REALM_WATER_FLOOD_CAP cells, and every cell of it
 // has a solid or water cell under it. (The plan's "four sides solid or water" generalised: a 2-cell hole is a closed basin of 2, so it can
-// be filled one bucket at a time.) The rules keep it true for every water cell:
+// be filled one bucket at a time.)
 //   - pour: only into a closed basin ('leaks'), at most REALM_WATER_DEPTH_MAX deep ('too_deep'), under the land's cap ('water_cap').
-//   - punch: a block whose removal would open the basin of any water ('holds_water': "Scoop the water first"; punch.ts calls holdsWater).
+//   - punch: gen 2 permits a breached bank. Elsewhere the player must scoop the water first.
 //   - scoop (bucket fill from placed water): the top cell of a column only, and never one that a higher water level leans on ('scoop_top').
 //   - a block never goes into water (target.ts openCellProblem: taken).
 // The BUCKET is forged (forge.json 'bucket', gear slot 'bucket'); it carries REALM_BUCKET_CAP water (RealmState.bucket). Natural water never
@@ -72,6 +72,55 @@ export function placedWaterColumns(realm: Pick<RealmState, 'water'>): Set<string
     out.add(`${p[0]},${p[2]}`);
   }
   return out;
+}
+
+/** Downhill and lateral steps share this budget. A fall never resets the reach. */
+export const REALM_FLOW_REACH = 5;
+
+/**
+ * Gen 2 runoff after a terrain or source change. Only the real grid's water cells are sources.
+ * The returned cells belong to the water mesh only. The grid stays open for building a dam,
+ * and a stream cannot be scooped, stocked, fished, saved or counted towards a pond's size.
+ * Recompute from scratch to drain disconnected branches and keep another source's supply.
+ */
+export function realmWaterFlow(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants'>): (RealmCell & { step: number })[] {
+  if (g.gen !== 2) return [];
+  const flow: (RealmCell & { step: number })[] = [];
+  let step = 1;
+  const seen = new Set<number>();
+  const enter = (x: number, y: number, z: number) => {
+    if (y <= 0 || !inside(g, x, y, z)) return;
+    const index = (y * g.d + z) * g.w + x;
+    if (g.cells[index] !== R_AIR || seen.has(index) || realm.plants[`${x},${y - 1},${z}`]) return;
+    seen.add(index);
+    flow.push({ x, y, z, step });
+  };
+  const spread = (x: number, y: number, z: number) => {
+    const below = getCell(g, x, y - 1, z);
+    if (below === R_AIR) {
+      enter(x, y - 1, z);
+      return;
+    }
+    if (below === R_LAVA) return;
+    for (const [dx, dz] of SIDES) enter(x + dx, y, z + dz);
+  };
+  // Seed the whole shoreline before advancing any stream. The first visit is then always shortest.
+  for (let i = g.cells.indexOf(R_WATER); i >= 0; i = g.cells.indexOf(R_WATER, i + 1)) {
+    const x = i % g.w;
+    const z = Math.floor(i / g.w) % g.d;
+    const y = Math.floor(i / (g.w * g.d));
+    if (inside(g, x, y, z)) spread(x, y, z);
+  }
+  let head = 0;
+  while (step < REALM_FLOW_REACH && head < flow.length) {
+    step++;
+    const end = flow.length;
+    while (head < end) {
+      const { x, y, z } = flow[head++]!;
+      spread(x, y, z);
+    }
+  }
+  return flow;
 }
 
 /** A basin: the non-solid cells at one level reached side to side from a start; `ok` = closed (see the header). */
@@ -173,7 +222,7 @@ export function changeLeaks(g: RealmGrid, c: RealmCell, idx: number): boolean {
 
 /** The PUNCH guard: true when breaking the block at `c` would let water out ("Scoop the water first"). */
 export function holdsWater(g: RealmGrid, c: RealmCell): boolean {
-  if (!isSolid(g, c.x, c.y, c.z)) return false;
+  if (g.gen === 2 || !isSolid(g, c.x, c.y, c.z)) return false;
   return changeLeaks(g, c, R_AIR);
 }
 
@@ -324,7 +373,7 @@ export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body
   return { ok: true, state: { ...state, realm }, cell: top, natural: !placed };
 }
 
-/** Every water cell of the grid in a closed basin? (the invariant the rules keep; for tests and the save check). Open natural water is skipped. */
+/** Are all placed sources still enclosed? An open source is valid on gen 2 after digging. */
 export function waterLeakFree(realm: Pick<RealmState, 'water'>, g: RealmGrid): boolean {
   for (const k of realm.water ?? []) {
     const [x, y, z] = k.split(',').map(Number) as [number, number, number];

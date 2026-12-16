@@ -2,6 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
+  furnishInn, furnishCellar,
   emoteAllowed,
   emoteAfterState,
   emoteAt,
@@ -66,6 +67,15 @@ import type { LocalGameAPI } from './localGameAPI.ts';
 /** FP1: the free placement parts of a PlaceAt (the turn of small decor, the side wall of a wall piece), as the placing session wants them. */
 function freeAt(at: PlaceAt): Pick<PlacingSession, 'rot' | 'side' | 'mid'> {
   return { ...(at.rot ? { rot: at.rot } : {}), ...(at.side ? { side: at.side, ...(at.mid !== undefined ? { mid: at.mid } : {}) } : {}) };
+}
+
+export function prepareInn(h: LocalGameAPI): void {
+  if (h.state.run) return;
+  const at = h.now();
+  const next = furnishCellar(furnishInn(h.state, at), at);
+  if (next === h.state) return;
+  h.commit(next);
+  h.tavernGrid = null;
 }
 
 export const roomsApi = {
@@ -236,7 +246,7 @@ export const roomsApi = {
   async buildCellar(h: LocalGameAPI): Promise<Room | null> {
     const next = buildCellar(h.state, h.now());
     if (!next) return null;
-    h.commit(next);
+    h.commit(furnishCellar(next, h.now()));
     h.tavernGrid = null;
     return h.roomById(next.player.cellarRoomId!);
   },

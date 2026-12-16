@@ -16,7 +16,8 @@
 // this file keeps the meshing and hands the shader its bank flags, depth corners and wave. The W6 pond is one of these water cells
 // (its old second surface, pondWater3d.ts, drew it twice and is gone).
 import * as THREE from 'three';
-import { getCell, inside, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
+import { streamView } from './streamView.ts';
+import { realmWaterFlow, type RealmState, getCell, inside, R_AIR, R_WATER, REALM_CHUNK, REALM_POND_WATER_TOP, type RealmGrid } from '@pixel-hotel/shared';
 import { createWaterLook, tagWater, WATER_WAVE } from '../fx/waterLook3d.ts';
 
 export { WATER_WAVE };
@@ -166,6 +167,9 @@ export function meshWater(g: RealmGrid, cx: number, cz: number): WaterMesh {
 }
 
 export interface Water3d {
+  syncFlow(r: RealmState, instant: boolean): void;
+  advanceFlow(ms: number): void;
+  flowCount(): number;
   readonly group: THREE.Group;
   /** The water of chunk (cx, cz) changed (its neighbours are redrawn too: side faces and foam look across the border). */
   dirtyChunk(cx: number, cz: number): void;
@@ -235,7 +239,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
       group.remove(old);
       meshes.delete(k);
     }
-    const w = meshWater(g, cx, cz);
+    const w = meshWater(stream.view, cx, cz);
     if (w.idx.length > 0) {
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.Float32BufferAttribute(w.pos, 3));
@@ -269,8 +273,19 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
     if (live(cx, cz)) dirty.add(key(cx, cz));
   };
 
+  const stream = streamView(g, (x,z) => {
+    const cx = Math.floor(x / REALM_CHUNK), cz = Math.floor(z / REALM_CHUNK);
+    mark(cx, cz);
+    for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]] as const) {
+      mark(Math.floor((x+dx)/REALM_CHUNK), Math.floor((z+dz)/REALM_CHUNK));
+    }
+  });
+
   return {
     group,
+    syncFlow(r, instant) { stream.sync(realmWaterFlow(g, r), instant); },
+    advanceFlow: stream.advance,
+    flowCount: stream.count,
     dirtyChunk(cx, cz) {
       mark(cx, cz);
       // Side faces and shore foam read one cell across the border.

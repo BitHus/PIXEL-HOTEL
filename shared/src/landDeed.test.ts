@@ -3,7 +3,6 @@ import { GUIDE_V2_TEXT_MAX_WORDS, LAND_DEED_KEY, GUIDE_V2_KEY, TEXT_MIN_MS } fro
 import { GUIDE_V2_STEPS } from './guideV2.ts';
 import { LAND_DEED_LINE, LAND_DEED_TITLE, landDeedDue, landDeedMs, onOwnLand } from './landDeed.ts';
 import { world2 } from './realm/gen2/world.ts';
-import { inWilds } from './realm/plots.ts';
 import { readingMs, wordCount } from './text.ts';
 
 describe('FCC2 deed moment', () => {
@@ -38,16 +37,17 @@ describe('onOwnLand', () => {
     const land = { seed: 5, size: 64 };
     for (const [x, z] of [[0, 0], [10.5, 20.9], [63.99, 63.99]] as const) expect(onOwnLand(land, x, z)).toBe(true);
   });
-  it('a gen 2 island: the claim is yours, the wilds round it are not (same answer as the dig rule)', () => {
+  it('a gen 2 island belongs to the player up to the edge of the playable window', () => {
     for (const seed of [1, 77, 4242]) {
       const land = { seed, size: 64, gen: 2 };
       const c = world2(seed).claim;
       expect(onOwnLand(land, c.x0 + 0.5, c.z0 + 0.5)).toBe(true);
       expect(onOwnLand(land, c.x0 + c.w - 0.01, c.z0 + c.d - 0.01)).toBe(true);
       expect(onOwnLand(land, c.x0 + c.w / 2, c.z0 + c.d / 2)).toBe(true);
-      expect(onOwnLand(land, c.x0 - 0.01, c.z0 + 1)).toBe(false);
-      expect(onOwnLand(land, c.x0 + 1, c.z0 + c.d)).toBe(false);
-      for (const [x, z] of [[c.x0 - 3, c.z0 - 3], [c.x0 + 5, c.z0 + 7], [c.x0 + c.w + 2, c.z0 + 2]] as const) expect(onOwnLand(land, x + 0.5, z + 0.5)).toBe(!inWilds(land, x, z));
+      expect(onOwnLand(land, c.x0 - 0.01, c.z0 + 1)).toBe(true);
+      expect(onOwnLand(land, c.x0 + 1, c.z0 + c.d)).toBe(true);
+      expect(onOwnLand(land, 15.99, c.z0)).toBe(false);
+      expect(onOwnLand(land, c.x0, 80)).toBe(false);
       // the door (where the player arrives) is on the claim: arriving is standing on your land
       const d = world2(seed).door;
       expect(onOwnLand(land, d.x + 0.5, d.z + 0.5)).toBe(true);

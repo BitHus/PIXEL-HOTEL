@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-28",
+      "title": "An island of your own",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open Your land from Travel or walk through the green garden door. Explore the island and build wherever you find a good spot.",
+        "Dig into a bank and watch water run up to five blocks. Place a block across the stream to hold it back.",
+        "Tap Tavern to get home. The mine and crypt have their own places on the map.",
+        "The original inn now has a fireside bench, a second table and a kitchen worktop. Rooms you have rearranged keep their layout."
+      ],
+      "ps": "P.S. In the cellar, the red arch leads back to the tavern."
+    },
+    {
       "id": "2026-12-16-27",
       "title": "Meet Nella on South Beach",
       "seal": "ale",

@@ -365,7 +365,6 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
   if (room.kind === 'cellar') {
     const cols = Math.ceil(room.w / U);
     const rows = Math.ceil(room.h / U);
-    const doorCx = doorX(room) / U;
     const northDoors = doorCells.filter(([, r]) => r === 0).map(([c]) => c).sort((p, q) => p - q);
     const spans: [number, number][] = northDoors.length ? [[northDoors[0]!, northDoors[northDoors.length - 1]! + 1]] : [];
     const items = {
@@ -374,7 +373,7 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
       west: wallSpans(wallItems, 'west', 0, 0, rows),
       east: wallSpans(wallItems, 'east', cols, 0, rows),
     };
-    return { kitchen: null, cellar: cellarLayout(cols, rows, room.level, spans, [[doorCx - 1, doorCx + 1]], items) };
+    return { kitchen: null, cellar: cellarLayout(cols, rows, room.level, spans, [], items) };
   }
   return none;
 }
@@ -458,7 +457,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         if (on(c + dx, r + dz)) continue;
         const x = c + 0.5 + dx * 0.5;
         const z = r + 0.5 + dz * 0.5;
-        if (dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
+        if (!cellar && dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
         const piece = wallPieceIndex(room, c, r, n);
         const hasWindow = wallPieceHasWindow(room.kind, piece);
         const doorway = (dz === -1 && doorCells.has(`${c},${r}`)) || (dx === -1 && westDoorCells.has(`${c},${r}`));
@@ -483,10 +482,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
   // Everything tall here is part of the front wall: it lowers with it, so it never hides whoever stands in the doorway.
   const front = new THREE.Group();
-  group.add(front);
-  for (const sx of [-1.08, 1.08]) {
-    box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
-    box(front, 0.16, 0.24, 0.16, mat('gold', 1.4), doorCx + sx * 1.14, 1.35, doorZ + 0.3);
+  // The cellar's only exit is the north stair arch.
+  if (!cellar) {
+    group.add(front);
+    for (const sx of [-1.08, 1.08]) {
+      box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
+      box(front, 0.16, 0.24, 0.16, mat('gold', 1.4), doorCx + sx * 1.14, 1.35, doorZ + 0.3);
+    }
   }
   const sign = new THREE.Group();
   sign.userData.dynamic = true;
@@ -501,7 +503,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     // TAVERN LOOK 13 DEC: the swinging sign's parts as ONE palette batch (4 + 4 draw calls -> 1 + 1), room for the kitchen shell.
     if (shell) mergeStatic(sign, { palette: true });
   }
-  box(stat, 1.9, 0.06, 0.9, cellar ? 'dusk' : 'crimson', doorCx, 0.0, doorZ - 0.55);
+  if (!cellar) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
   if (shell && tavern) {
     buildHallInlay(room, stat);
     buildEntryRunner(room, stat);
@@ -626,7 +628,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     const x = cx + Math.cos(a) * d;
     const z = cz + Math.sin(a) * d;
     if (x > -1 && x < cx * 2 + 1 && z > -1 && z < cz * 2 + 1) continue;
-    if (Math.abs(x - doorCx) < 1.4 && z > doorZ) continue;
+    if (!cellar && Math.abs(x - doorCx) < 1.4 && z > doorZ) continue;
     // FIXLIST S-14: the scatter read as loose gems floating in the night void (faceted 20-triangle balls; the flowers hung 0.06 above
     // the grass). Now every piece is plainly rooted: rocks are low, rounded boulders half sunk in the grass, flowers stand on a stem,
     // tufts are three grass blades growing out of the ground.
@@ -669,8 +671,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // There they lie on a dirt bed and stop well inside the island, ending in a few tufts.
   const pathEnd = isPublicRoomId(room.id) ? Math.min(radius - 2.6, doorZ + 3.1 - cz) : radius - 0.5;
   let lastStone = doorZ;
-  for (let z = doorZ + 0.7; Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
-    box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, cellarShellOn ? 'dusk' : 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
+  for (let z = doorZ + 0.7; !cellar && Math.hypot(0, z - cz) < pathEnd; z += 0.75) {
+    box(outside, 1.1 + rnd() * 0.3, 0.08, 0.55, 'tan', doorCx + (rnd() - 0.5) * 0.35, 0, z).castShadow = false;
     lastStone = z;
   }
   if (isPublicRoomId(room.id) && lastStone > doorZ) {
@@ -716,13 +718,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn } : { lite: false };
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
-  mergeStatic(front, lite);
+  if (!cellar) mergeStatic(front, lite);
   for (const w of dirs.values()) mergeStatic(w.group, lite);
   // The kitchen's shelves, pans and hung food: ONE yielding mesh for both walls, made after the walls' merge (plan S3, S5).
   kitchen?.yields.finish(group);
   vault?.yields.finish(group);
   vault?.tips.finish(group);
-  const walls: Wall[] = [...dirs.values(), { group: front, nx: 0, nz: 1 }];
+  const walls: Wall[] = [...dirs.values()];
+  if (!cellar) walls.push({ group: front, nx: 0, nz: 1 });
   const floor = floorGroup.children.filter((o): o is THREE.Mesh => o instanceof THREE.Mesh);
   /** POLISH 7 DEC P2: the first cut-away after the room is built snaps (no full-height front wall easing down on the arrival frame). */
   let settled = false;

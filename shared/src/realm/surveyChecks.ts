@@ -2,12 +2,11 @@
 // player's own land now?" with a small progress number for the card. Rules every checker keeps:
 // - Only PLACED blocks count (kinds.ts: a placed block is "<id>" / "<id>@<facing>"; the seeded terrain is "t:..." / "grass"), so natural
 //   terrain alone never satisfies a job. A plant is always the player's (a new realm has none).
-// - Only the OWN land counts: the gen 2 claim (gen 1: the whole window), never a protected plot (tavern, shaft house, pond + rim).
+// - Only the playable window counts, excluding any protected plots on older lands.
 // - Anywhere on that land, at any height, in any direction along x or z.
 // No rng, no time: only the grid and the plants go in.
 import { getBlockType } from '../blockTypes.ts';
 import { SURVEY_BRIDGE_LEN, SURVEY_FLOOR_SIDE, SURVEY_HEADROOM, SURVEY_PLANT_ROW, SURVEY_STAIR_STEPS, SURVEY_WALL_HIGH, SURVEY_WALL_LEN } from '../config/surveyor.ts';
-import { world2 } from './gen2/world.ts';
 import { getCell, KIND_SOLID, R_AIR, type RealmGrid } from './grid.ts';
 import { isStairKind, isTerrainKind, realmBlockId } from './kinds.ts';
 import { protectedPlot } from './plots.ts';
@@ -54,18 +53,10 @@ function paletteFlags(g: RealmGrid): Uint8Array {
   return out;
 }
 
-/** The rectangle of columns that can be the player's own (x1, z1 exclusive): the window, on a gen 2 island cut to the claim. */
-function ownRect(g: RealmGrid): { x0: number; z0: number; x1: number; z1: number } {
-  const r = { x0: g.x0, z0: g.z0, x1: g.x0 + g.size, z1: g.z0 + g.size };
-  if (g.gen !== 2) return r;
-  const c = world2(g.seed).claim;
-  return { x0: Math.max(r.x0, c.x0), z0: Math.max(r.z0, c.z0), x1: Math.min(r.x1, c.x0 + c.w), z1: Math.min(r.z1, c.z0 + c.d) };
-}
-
-/** One pass over the own land (the claim without the protected plots). Pure; the grid is only read. */
+/** One pass over the playable land. Pure; the grid is only read. */
 export function surveyScan(g: RealmGrid): SurveyScan {
   const flags = paletteFlags(g);
-  const r = ownRect(g);
+  const r = { x0: g.x0, z0: g.z0, x1: g.x0 + g.size, z1: g.z0 + g.size };
   const w = Math.max(0, r.x1 - r.x0);
   const d = Math.max(0, r.z1 - r.z0);
   const mask = new Uint8Array(w * d);

@@ -1,10 +1,12 @@
 // WG4 WATER: the basin rule (closed basins hold water, a punch that opens one is refused), the codec round trip, the fish tiers (WG5).
 import { describe, expect, it } from 'vitest';
 import { decodeRealm, encodeChunk } from './codec.ts';
-import { getCell, R_AIR, R_WATER, setCell } from './grid.ts';
+import { getCell, newGrid, R_AIR, R_LAVA, R_STONE, R_WATER, setCell } from './grid.ts';
+import { placeRealmBlock, writeRealmCell } from './place.ts';
+import { hitRealmBlock } from './punch.ts';
 import { newRealm } from './state.ts';
-import { flat } from './testKit.ts';
-import { basinOf, changeLeaks, holdsWater, waterBodyAt } from './water.ts';
+import { flat, realmKit } from './testKit.ts';
+import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, realmWaterFlow, waterBodyAt } from './water.ts';
 import { catchValue, waterCatchTable, waterTierOf, WATER_TIERS } from './waterFish.ts';
 
 /** A flat grid with a 2 x 1 hole dug in the grass at (4..5, 3, 4). */
@@ -54,6 +56,76 @@ describe('the basin rule', () => {
     expect(b.surface.length).toBe(2);
     expect(b.depth).toBe(1);
     expect(b.natural).toBe(false);
+  });
+});
+
+describe('gen 2 runoff', () => {
+  const land = newRealm(7, undefined, 2);
+  it('runs five steps from natural water and drains only the disconnected side of a dam', () => {
+    const g = newGrid(2, land.seed, land.size);
+    for (let x = 0; x <= 12; x++) {
+      setCell(g, x, 2, 0, R_STONE);
+      setCell(g, x, 3, 1, R_STONE);
+    }
+    const line = (x: number) => ({ x, y: 3, z: 0, step: x });
+    setCell(g, 0, 3, 0, R_WATER);
+    expect(realmWaterFlow(g, land)).toEqual([1, 2, 3, 4, 5].map(line));
+    setCell(g, 8, 3, 0, R_WATER);
+    setCell(g, 2, 3, 0, R_STONE);
+    const streams = realmWaterFlow(g, land);
+    expect(streams).toContainEqual({ ...line(3), step: 5 });
+    expect(streams.some(c => c.x === 2)).toBe(false);
+    expect(new Set(streams.map(c => c.x)).size).toBe(streams.length);
+    setCell(g, 8, 3, 0, R_AIR);
+    expect(realmWaterFlow(g, land)).toEqual([line(1)]);
+  });
+
+  it('falls before spreading, spends the same budget downhill and avoids lava and planted cells', () => {
+    const g = newGrid(2, land.seed, land.size);
+    setCell(g, 5, 6, 5, R_WATER);
+    setCell(g, 5, 1, 5, R_STONE);
+    setCell(g, 6, 2, 5, R_LAVA);
+    setCell(g, 4, 1, 5, R_STONE);
+    const plants = { '4,1,5': { seed: 'turnip_seed' as const, plantedAt: 0, readyAt: 100 } };
+    const stream = realmWaterFlow(g, { plants });
+    expect(stream).toHaveLength(6);
+    expect(stream.slice(0, 4)).toEqual([5, 4, 3, 2].map(y => ({ x: 5, y, z: 5, step: 6 - y })));
+    expect(stream.slice(4)).toEqual(expect.arrayContaining([{ x: 5, y: 2, z: 4, step: 5 }, { x: 5, y: 2, z: 6, step: 5 }]));
+  });
+
+  it('breaches a poured basin, restores the stream on decode and lets the player dam it or reclaim the one bucket', () => {
+    const { s, g } = realmKit({ stone: 1 }, 2);
+    const source = { x: 35, y: g.h - 3, z: 35 };
+    const bank = { ...source, x: source.x + 1 };
+    let realm = s.realm;
+    for (const [dx, dy, dz] of [[0, -1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [1, 0, 1]] as const) {
+      realm = writeRealmCell(realm, g, { x: source.x + dx, y: source.y + dy, z: source.z + dz }, 't:dirt');
+    }
+    const poured = pourBucket({ ...s, player: { ...s.player, gear: [...s.player.gear, 'bucket'] }, realm: { ...realm, bucket: 1 } }, g, source, null, 0);
+    if (!poured.ok) throw new Error(poured.problem);
+    expect(realmWaterFlow(g, poured.state.realm)).not.toContainEqual(expect.objectContaining(bank));
+    let state = poured.state;
+    for (let i = 1; i <= 5; i++) {
+      const hit = hitRealmBlock(state, g, bank, i * 1000, (i - 1) * 1000, () => 0.5, null);
+      if (!hit.ok) throw new Error(hit.problem);
+      state = hit.state;
+      if (hit.kind === 'broken') break;
+    }
+    const stream = realmWaterFlow(g, state.realm);
+    expect(stream).toContainEqual({ ...bank, step: 1 });
+    expect(stream).toContainEqual({ ...bank, y: bank.y - 1, step: 2 });
+    expect(getCell(g, bank.x, bank.y, bank.z)).toBe(R_AIR);
+    expect(waterBodyAt(state.realm, g, source)?.surface).toEqual([source]);
+    expect(fillBucket(state, g, bank, null)).toEqual({ ok: false, problem: 'no_water' });
+    const loaded = decodeRealm(state.realm);
+    expect(realmWaterFlow(loaded, state.realm)).toEqual(stream);
+    const dam = placeRealmBlock(state, g, { ...bank, z: bank.z + 1, n: [0, 0, -1] }, 'stone', 6000, null);
+    if (!dam.ok) throw new Error(dam.problem);
+    expect(realmWaterFlow(g, dam.state.realm)).not.toContainEqual(expect.objectContaining(bank));
+    const scooped = fillBucket(state, loaded, source, null);
+    if (!scooped.ok) throw new Error(scooped.problem);
+    expect(scooped.state.realm).toMatchObject({ water: [], bucket: 1 });
+    expect(realmWaterFlow(loaded, scooped.state.realm)).not.toContainEqual(expect.objectContaining(bank));
   });
 });
 

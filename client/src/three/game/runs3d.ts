@@ -91,7 +91,7 @@ export function setupRuns3d(h: Runs3dHooks) {
       places.beat.arrive(placeTitle('mine'));
     },
   });
-  places.registerRun('mine', { status: 'Explore the caves, find the ladder', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
+  places.registerRun('mine', { status: 'Mine ore for the forge', locked: () => (h.level() < MINE_UNLOCK_LEVEL ? `Opens at level ${MINE_UNLOCK_LEVEL}` : null), go: () => void mine.askEnter() });
   // THE CRYPT (crypt/): the dungeon run with its own scene and camera; the Worlds card asks (PLAN-3D-UI: no Dungeon button), a saved run resumes.
   const crypt = setupCrypt3d({
     api, ui, stage, me, toast, popups, backTo, done,
@@ -147,7 +147,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     await realm.ready(PLACE_READY_MAX_MS);
     return realm.askEnter();
   });
-  places.registerRun('realm', { status: 'Build and dig your own land', locked: () => null, go: () => void goRealm(), here: () => realm.active, leave: () => realm.leave() });
+  places.registerRun('realm', { status: 'Build, grow crops and divert water', locked: () => null, go: () => void goRealm(), here: () => realm.active, leave: () => realm.leave() });
   // WG3 SEAMLESS DOOR (core/doorPush3d.ts): the tavern's land door pushes through instead of fading to black.
   const push = createDoorPush(stage.renderer, reducedMotion);
   if (h.oneWorld) places.setPush(push);

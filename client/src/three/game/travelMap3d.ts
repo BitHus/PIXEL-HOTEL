@@ -36,11 +36,11 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
   farm: { place: 'farm', name: 'Your farm', x: 22, y: 12, status: 'Crops, soil and seeds' },
   grand: { place: null, name: 'Grand Hotel', x: 78, y: 12, status: 'Meet people, find rooms' },
   square: { place: null, name: 'Castle Square', x: 50, y: 18, status: 'Market stalls: seeds, furniture, blocks, hats, parcels' },
-  realm: { place: 'realm', name: 'Your land', x: 22, y: 36, status: 'Build and dig your own land' },
-  tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Guests, drinks and dishes' },
-  mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Explore the caves' },
+  realm: { place: 'realm', name: 'Your land', x: 22, y: 36, status: 'Build, grow crops and divert water' },
+  tavern: { place: 'shop', name: 'Your tavern', x: 50, y: 42, status: 'Earn by serving food and drinks' },
+  mine: { place: 'mine', name: 'Mine tunnel', x: 78, y: 62, status: 'Mine ore for the forge' },
   lakeside: { place: 'lakeside', name: 'Lake and woods', x: 22, y: 72, status: 'Fish and chop wood' },
-  dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight, open chests' },
+  dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight and bring loot home' },
 };
 
 /** L2e TOWN PARK: while the park is on the lakeside pin is the town park, on the board just west of the castle square. */
@@ -57,13 +57,13 @@ export interface GrandPin {
 /** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin; a pin whose thing is not open yet is not on the map. */
 export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
 
-/** The pins for these cards. W3: in one-world mode the land and the farm pins are gone (the tavern's back door opens the land). Flag off: every card shows. */
+/** The pins for these cards. W3: in one-world mode the farm shares Your land, also reached through the tavern. Flag off: every card shows. */
 export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
-    const l = id === 'lakeside' && park ? PARK_PIN : LAYOUT[id];
-    if (oneWorld && (id === 'realm' || id === 'farm')) continue;
+    const l = id === 'lakeside' && park ? PARK_PIN : id === 'realm' && park && oneWorld ? { ...LAYOUT.realm, x: 20, y: 58 } : LAYOUT[id];
+    if (oneWorld && id === 'farm') continue;
     const stage = PIN_STAGE[id];
     if (stage && !open(stage)) continue;
     if (id === 'grand') {

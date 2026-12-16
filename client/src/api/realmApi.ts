@@ -25,6 +25,8 @@ import {
   lanternsFound,
   findRealmPath,
   findSpawn,
+  naturalLand,
+  standable,
   fits,
   gainsSince,
   sweepHitRealm,
@@ -103,11 +105,17 @@ export const realmApi = {
 
   async enterRealm(h: LocalGameAPI): Promise<RealmView | null> {
     if (h.state.run !== null) return null;
-    const g = realmApi.grid(h);
-    let spawn = h.state.realm.spawn;
-    if (!spawn) {
-      spawn = findSpawn(g);
-      h.commit({ ...h.state, realm: { ...h.state.realm, spawn } });
+    const { realm, player } = h.state;
+    const natural = realm.gen === 2 && !player.seen['land:open-coast'];
+    const land = natural ? naturalLand(realm) : realm;
+    const g = land === realm ? realmApi.grid(h) : decodeRealm(land);
+    let spawn = land.spawn;
+    if (!spawn || (land.gen === 2 && !standable(g, spawn.x, spawn.y, spawn.z))) spawn = findSpawn(g);
+    if (natural || spawn !== realm.spawn) {
+      const seen = natural ? { ...player.seen, 'land:open-coast': { count: 1, firstSeenAt: h.now() } } : player.seen;
+      h.commit({ ...h.state, player: { ...player, seen }, realm: { ...land, spawn } });
+      h.realmGrid = g;
+      h.realmGridChunks = h.state.realm.chunks;
     }
     h.inRealm = true;
     h.realmBody = settle(g, middle(spawn));

@@ -203,11 +203,12 @@ describe('gen 2 in the realm rules', () => {
     storeChunk(realm, g, Math.floor((sp.x + 3) / 16), Math.floor((sp.z + 3) / 16));
     expect(getCell(decodeRealm(realm), sp.x + 3, sp.y, sp.z + 3)).toBe(kindIndex(g, 'brick'));
   });
-  it('plots come from the homestead: tavern + shaft protected, the pond (W6) is water at ground level with its rim', () => {
+  it('preserves seeded plot coordinates and pond water without locking their columns', () => {
     const g = decodeRealm(newRealmTerrain(31337, undefined, 2));
     const w = world2(31337);
     expect(tavernPlot(g)).toEqual({ tavern: w.tavern, door: w.door, shaft: w.shaft, pond: w.pond });
-    expect(protectedPlot(g, w.tavern.x0 + 2, w.tavern.z0 + 1)).toBe('tavern');
+    for (const p of [w.tavern, w.shaft, w.pond]) expect(protectedPlot(g, p.x0, p.z0)).toBeNull();
+    expect(protectedPlot(g, w.pond.x0 - 1, w.pond.z0)).toBeNull();
     expect(protectedPlot(g, w.door.x, w.door.z)).toBeNull();
     expect(pondOf(g).level).toBe(GY);
     expect(pondWaterCells(g)).toHaveLength(REALM_POND_PLOT * REALM_POND_PLOT);

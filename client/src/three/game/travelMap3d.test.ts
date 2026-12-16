@@ -24,9 +24,10 @@ describe('travelPins', () => {
     expect(lake).not.toContain('dungeon');
     expect(travelPins(cards, false, null, null, (id) => id === 'land').map((p) => p.id)).toEqual(expect.arrayContaining(['realm', 'farm']));
   });
-  it('one world drops the land and farm pins (W3)', () => {
+  it('one world keeps Your land as the shared destination for farms and building', () => {
     const ids = travelPins(cards, true).map((p) => p.id);
-    expect(ids).not.toContain('realm');
+    expect(ids).toContain('realm');
+    expect(travelPins(cards, true, null, null, () => false).some(p => p.id === 'realm')).toBe(false);
     expect(ids).not.toContain('farm');
     expect(ids).toContain('tavern');
   });
@@ -63,7 +64,7 @@ describe('travelRoads', () => {
     expect(roads).toContain('M50 18 L30 24');
     expect(roads).toContain('M50 42 L50 18');
     expect(roads).not.toContain('M50 42 L22 72');
-    expect(roads).not.toContain('M50 42 L22 36');
+    expect(roads).toContain('M50 42 L20 58');
     expect(roads).not.toContain('M22 36 L22 12');
   });
   it('retains the lakeside and land routes in legacy mode without a square', () => {

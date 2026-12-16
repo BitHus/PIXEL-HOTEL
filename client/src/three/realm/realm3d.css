@@ -198,3 +198,21 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
   background: #feae34;
   clip-path: polygon(0 35%, 55% 35%, 55% 0, 100% 50%, 55% 100%, 55% 65%, 0 65%);
 }
+
+#ui .rl3d-home {
+  position: absolute;
+  top: calc(6px + env(safe-area-inset-top));
+  left: 36%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  pointer-events: auto;
+  z-index: 4;
+  font-size: 13px;
+  background: #262b44;
+  color: #feae34;
+  border: 2px solid #b86f50;
+  border-radius: 12px;
+}
+#ui .rl3d-home[hidden] { display: none; }
+
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) :is(.rl3d-home, .deed3d) { display:none; }

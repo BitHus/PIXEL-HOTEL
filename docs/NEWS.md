@@ -1,3 +1,5 @@
+2026-12-16 [Your land] The island is open for building. Dig a bank to let water run up to five blocks. Dam it to drain the channel. Travel has a direct pin and Tavern takes you home.
+2026-12-16 [Inn] Original starter rooms gain a second dining table, a fireside bench and a stocked kitchen. Original cellars get stores with a clear aisle. Both fireplaces have repaired stonework.
 2026-12-16 [South Beach] Walk through the south arch, gather four finds each tide and trade with Nella for a sailor cap, shell chime, boot planter, shell lamp or fishing net. Build with Shell tile, Rope post and Sea brick from the shop.
 2026-12-16 [Bag] Choose bait and seeds in the bag. Double-tap a rod or a hand tool to hold it. Town Park has clear banks again.
 2026-12-16 [Tavern] A new serving counter, stocked cabinets, warm arched windows and inlaid hall boards.

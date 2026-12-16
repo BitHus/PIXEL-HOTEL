@@ -1,11 +1,5 @@
-// WG12 FIRST LANDMARKS (docs/PLAN-WORLD-GAMEPLAY.md WG-I2 old well, WG-I5 path pride, WG-I3 mill / standing stones / hollow oak): a FIXED
-// list (shared/data/landmarks.json), each FOUND ONCE per realm. Only the gen 2 island has them; where each one stands comes from the seed
-// (world2 sites, the first giant oak tree spot), so nothing about the place is saved: only RealmState.landmarks (id -> time found, optional,
-// no SAVE bump). A landmark the seed did not place (the mill needs the orchard region, the stones birchwood or heath) is simply not in this
-// world. Found = the avatar stands within findRadius columns of its spot; PATH PRIDE = standing by the gate while the road from the porch to
-// the gate is paved without a gap (pathPrideIntact). Reward: xp (xp.json landmark) + at most one EXISTING decor piece (ledger 'renown',
-// note landmark). Never gems or gold (balanceRealm.test.ts). LW8: the watch ruin (pine region) and the marsh cairn are on the list too, as
-// xp-false rows: found and marked, no reward yet (owner open). Pure.
+// The original site keys and coordinates also anchor discoveries after the island's buildings are removed.
+// Only discovery times are saved. The client can clear a decoration without erasing progress or its reward.
 import data from '../../data/landmarks.json';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -22,7 +16,7 @@ export interface LandmarkDef {
   spot: LandmarkSpotKind;
   /** An existing furniture id given once, or null (xp only). */
   gift: string | null;
-  /** False = finding it gives no xp (LW8: the watch ruin and the cairn, until the owner sets their reward). Missing = xp. */
+  /** False = finding it gives no xp (LW8: pine mushrooms and cattail hollow, until the owner sets their reward). Missing = xp. */
   xp?: boolean;
   line: string;
 }
@@ -71,7 +65,7 @@ export function pavedColumn(g: RealmGrid, x: number, z: number): boolean {
   return y > 0 && PAVING.has(kindOf(g, x, y, z));
 }
 
-/** PATH PRIDE: a 4-neighbour run of paved columns joins the porch (the door's column and its row of cobble) to the gate. False without a gate. */
+/** PATH PRIDE: paving joins the centre to the poppies. The generator calls those coordinates door and gate. */
 export function pathPrideIntact(g: RealmGrid): boolean {
   if (g.gen !== 2) return false;
   const w = world2(g.seed);

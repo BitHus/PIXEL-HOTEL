@@ -2,6 +2,7 @@
 // new it asks `makeChoice` (the 3D character maker, charMaker/) until createPlayer accepts, or makes the default player
 // (tests, no maker). Then it enters the tavern. The clock is started by main.ts.
 import { behindPoint, defaultShape, getFurnitureType, START_LOOK, type NewPlayerChoice, type RoomState, type Rng, type StartVariant } from '@pixel-hotel/shared';
+import { prepareInn } from '../../api/roomsApi.ts';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { loadBody } from '../people/body3d.ts';
@@ -40,6 +41,7 @@ export async function openGame3d(
     else while (!(await api.createPlayer({ ...(await makeChoice()), start })));
     fresh = start;
   }
+  prepareInn(api);
   const p = await api.getPlayer();
   const room = await api.enterRoom(p.shopRoomId);
   // A bar start begins BEHIND the bar, at the tap stand, facing the room (stopWalk puts the standing avatar there).

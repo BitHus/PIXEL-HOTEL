@@ -1,12 +1,12 @@
 // EV3-1 MIDWINTER LIGHTS in the realm (3D): the three event lanterns near the doorstep (spots and lit state from api.getMidwinter(), the
-// rule is shared/src/events/midwinter.ts). Code-drawn: an oak post, an iron cap, a lantern box with a glass that glows warm once lit and a
-// little snow cap. Tap one: lit = a toast; out of reach = walk next to it first, then light it (api.lightMidwinterLantern). While the event
+// rule is shared/src/events/midwinter.ts). Low crystal flowers glow gold when lit.
+// Tap one: lit = a toast; out of reach = walk next to it first, then light it (api.lightMidwinterLantern). While the event
 // is closed nothing is drawn. Effects Light (Settings) or reduced motion: no point lights and no flicker (only the glowing glass).
 import * as THREE from 'three';
 import { paletteColor, standable, topSolid, type GameAPI, type MidwinterView, type PaletteName, type RealmCell, type RealmGrid } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
-import { box, cyl, mat } from '../kit.ts';
+import { ball, cyl } from '../kit.ts';
 
 export interface MidwinterLanternHooks {
   api: GameAPI;
@@ -43,22 +43,24 @@ const WORDS: Record<string, string> = {
 function buildLantern(glass: THREE.MeshStandardMaterial): THREE.Group {
   const g = new THREE.Group();
   g.name = 'midwinter-lantern';
-  box(g, 0.12, 1.25, 0.12, 'oak', 0, 0, 0, 0.02);
-  box(g, 0.34, 0.06, 0.34, 'walnut', 0, 0, 0, 0.02); // foot
-  box(g, 0.3, 0.06, 0.3, 'night', 0, 1.25, 0, 0.02); // bottom plate
-  box(g, 0.24, 0.3, 0.24, glass, 0, 1.31, 0, 0.03);
-  for (const [x, z] of [[-0.13, -0.13], [0.13, -0.13], [-0.13, 0.13], [0.13, 0.13]] as const) box(g, 0.04, 0.3, 0.04, 'night', x, 1.31, z, 0.01);
-  cyl(g, 0.04, 0.22, 0.12, 'night', 0, 1.61, 0, 8); // cap
-  box(g, 0.26, 0.05, 0.26, 'white', 0, 1.7, 0, 0.02); // snow on the cap
-  ball(g);
+  for (let i = 0; i < 4; i++) {
+    const a = i * Math.PI / 2 + 0.33;
+    const leaf = ball(g, 0.23, i % 2 ? 'forest' : 'pine', Math.sin(a) * 0.21, 0.09, Math.cos(a) * 0.21, 0);
+    leaf.scale.set(0.52, 0.35, 1.13);
+    leaf.rotation.set(-0.3, a, 0, 'YXZ');
+  }
+  // Faceted buds, each with a snowy point. The broad glowing centres share one material.
+  for (const [x, z, height, radius, lean] of [
+    [-0.22, 0.05, 0.31, 0.125, 0.39], [0.2, 0.14, 0.25, 0.13, -0.48], [0, -0.08, 0.48, 0.19, -0.06],
+  ] as const) {
+    const bud = new THREE.Group();
+    bud.position.set(x, 0.06, z);
+    bud.rotation.z = lean;
+    g.add(bud);
+    cyl(bud, radius, radius * 0.56, height, glass, 0, 0, 0, 5);
+    cyl(bud, 0, radius, radius * 0.9, 'white', 0, height, 0, 5);
+  }
   return g;
-}
-
-/** The little ring on top (a hanger). */
-function ball(g: THREE.Group): void {
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.015, 6, 10), mat('night'));
-  ring.position.set(0, 1.78, 0);
-  g.add(ring);
 }
 
 export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
@@ -79,12 +81,12 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
   function setLit(l: Lantern, lit: boolean): void {
     l.lit = lit;
     const warm = paletteColor(h.lightColor());
-    l.glass.color.set(lit ? warm : '#8b9bb4');
-    l.glass.emissive.set(lit ? warm : '#000000');
-    l.glass.emissiveIntensity = lit ? 1.6 : 0;
+    l.glass.color.set(lit ? warm : paletteColor('sky'));
+    l.glass.emissive.set(lit ? warm : paletteColor('cyan'));
+    l.glass.emissiveIntensity = lit ? 1.6 : 0.3;
     if (lit && h.fancy() && !l.light) {
       l.light = new THREE.PointLight(warm, 4, 6, 1.6);
-      l.light.position.set(0, 1.45, 0);
+      l.light.position.set(0, 0.62, 0);
       l.group.add(l.light);
     }
     if ((!lit || !h.fancy()) && l.light) {
@@ -109,7 +111,7 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
     if (lanterns.length !== view.lanterns.length) {
       clear();
       for (const s of view.lanterns) {
-        const glass = new THREE.MeshStandardMaterial({ color: '#8b9bb4', roughness: 0.4 });
+        const glass = new THREE.MeshStandardMaterial({ roughness: 0.4 });
         const group = buildLantern(glass);
         h.scene.add(group);
         lanterns.push({ group, glass, light: null, lit: false, spot: { x: s.x, z: s.z } });

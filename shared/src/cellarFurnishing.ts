@@ -1,0 +1,46 @@
+import { canPlace, getFurnitureType } from './furniture.ts';
+import type { GameState } from './gameState.ts';
+import { applyChange } from './ledger.ts';
+import { createRoom } from './room.ts';
+import { addSeen, isSeen } from './seen.ts';
+
+const MARK = 'cellar:furnished';
+
+// Two stores against opposite walls leave the middle aisle and the second rack bay open.
+const STORES = [
+  { typeId: 'barrel', x: 16, y: 32, facing: 'down' },
+  { typeId: 'crate', x: 16, y: 64, facing: 'right' },
+  { typeId: 'barrel', x: 240, y: 128, facing: 'down' },
+  { typeId: 'crate', x: 240, y: 160, facing: 'down' },
+  { typeId: 'barrel', x: 208, y: 160, facing: 'down' },
+] as const;
+
+/** Furnish the original level-one layout once. Never move a rack or touch its ageing batches. */
+export function furnishCellar(state: GameState, at: number): GameState {
+  const { player } = state;
+  if (player.cellarRoomId === undefined || isSeen(player.seen, MARK)) return state;
+  const room = state.rooms.find(r => r.id === player.cellarRoomId);
+  if (!room || room.kind !== 'cellar' || room.level !== 1 || room.ownerId !== player.id) return state;
+  const original = createRoom(room.id, 'cellar', 1, player.id);
+  if (room.shape !== original.shape || room.w !== original.w || room.h !== original.h ||
+      room.floorStyle !== original.floorStyle || room.wallStyle !== original.wallStyle ||
+      room.private || room.worldType || room.drops?.length || Object.keys(room.floorCells ?? {}).length ||
+      Object.keys(room.blocks).length || Object.keys(room.plants).length) return state;
+  const here = state.items.filter(i => i.roomId === room.id);
+  const rack = here[0];
+  if (here.length !== 1 || !rack || rack.typeId !== 'keg_rack' || rack.ownerId !== player.id ||
+      rack.x !== 128 || rack.y !== 32 || rack.facing !== 'down' || rack.rot || rack.onItemUid !== null) return state;
+  // If the original build has aged out of the ledger, a replacement rack could look identical.
+  const build = state.ledger.find(e => e.reason === 'build' && e.note === 'the cellar');
+  if (!build?.furnitureUids?.includes(rack.uid)) return state;
+
+  const gift = applyChange(state, { reason: 'start', addFurniture: STORES.map(p => p.typeId), note: 'cellar stores' }, at);
+  if (!gift) return state;
+  const items = [...state.items];
+  for (const [i, pose] of STORES.entries()) {
+    if (!canPlace(room, items, getFurnitureType(pose.typeId), pose.x, pose.y, pose.facing)) return state;
+    items.push({ ...gift.items[state.items.length + i]!, roomId: room.id, ...pose });
+  }
+  const seen = addSeen(gift.player.seen, MARK, 1, at);
+  return { ...gift, items, player: { ...gift.player, seen } };
+}

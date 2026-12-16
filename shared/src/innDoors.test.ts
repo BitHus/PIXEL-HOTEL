@@ -282,7 +282,7 @@ describe('the door hint names this room only (RUN 6 bug 2)', () => {
   it('a suite says tavern, the tavern says suite, garden and cellar, the cellar only the tavern', () => {
     expect(innDoorHint(createRoom(1, 'hotel', 1, 1))).toBe('Doors lead to the tavern. Walk onto the doorway to step through.');
     expect(innDoorHint(createRoom(1, 'shop', 1, 1, 'square_shop'))).toMatch(/suite.*garden.*cellar|cellar.*garden.*suite|garden.*suite.*cellar/);
-    expect(innDoorHint(createRoom(1, 'cellar', 1, 1))).toBe('Doors lead to the tavern. Walk onto the doorway to step through.');
+    expect(innDoorHint(createRoom(1, 'cellar', 1, 1))).toBe('Walk through the red arch to return to the tavern.');
     expect(innDoorHint(createRoom(1, 'cellar', 1, 1))).not.toMatch(/garden/);
     expect(innDoorHint(createRoom(1, 'lakeside', 1, 1, 'lakeside'))).toBe('');
   });

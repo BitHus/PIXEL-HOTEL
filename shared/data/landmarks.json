@@ -1,14 +1,14 @@
 {
-  "_help": "WG12 FIRST LANDMARKS (docs/PLAN-WORLD-GAMEPLAY.md WG-I2, WG-I3, WG-I5): a FIXED list, each found ONCE per realm (gen 2 island only). spot = where the seed put it (world2 sites; hollow_oak = the first giant oak tree spot; path_pride = the gate, found only while the road from the porch to the gate is paved without a gap). Reward = xp (xp.json landmark) + at most one existing decor piece (ledger 'renown', note landmark). NEVER gems or gold (balanceRealm.test.ts). xp false (LW8: the watch ruin and the cairn) = found and marked only, no xp and no gift until the owner sets their reward. paving = kinds that count as road for path pride.",
+  "_help": "Keep the original site keys for saved discoveries. The seven natural landmarks use the same coordinates, rewards and once-per-realm rules. Path pride requires connected paving from the island centre to the poppies.",
   "findRadius": 2,
   "paving": ["t:path", "t:cobble", "t:planks", "planks", "stone", "brick", "mossy_stone", "sandstone"],
   "landmarks": [
-    { "id": "old_well", "name": "The old well", "spot": "well", "gift": null, "line": "An old well by the door. Someone kept it clean once." },
-    { "id": "path_pride", "name": "Path pride", "spot": "path", "gift": "lantern_post", "line": "The road runs all the way from your door to the gate." },
-    { "id": "ruined_mill", "name": "The ruined mill", "spot": "ruined_mill", "gift": "spice_bundle", "line": "A broken mill stands in the orchard. The stones still turn by hand." },
-    { "id": "standing_stones", "name": "The standing stones", "spot": "standing_stones", "gift": "candle_stand", "line": "A ring of old stones. The air hums a little here." },
+    { "id": "old_well", "name": "Iris spring", "spot": "well", "gift": null, "line": "Blue irises grow at the lip of a little freshwater spring." },
+    { "id": "path_pride", "name": "Path pride", "spot": "path", "gift": "lantern_post", "line": "Red poppies mark the far end of a trail from the island centre." },
+    { "id": "ruined_mill", "name": "Wild rose hips", "spot": "ruined_mill", "gift": "spice_bundle", "line": "The last petals have fallen. Bright hips hang among the orchard leaves." },
+    { "id": "standing_stones", "name": "Quartz outcrop", "spot": "standing_stones", "gift": "candle_stand", "line": "Milky crystals catch the sun where the hillside breaks through the moss." },
     { "id": "hollow_oak", "name": "The hollow oak", "spot": "hollow_oak", "gift": "antler_mount", "line": "A huge oak, hollow at the foot. Something rustles inside." },
-    { "id": "watch_ruin", "name": "The watch ruin", "spot": "watch_ruin", "gift": null, "xp": false, "line": "A broken watchtower among the pines. Somebody still flies a flag from it." },
-    { "id": "marsh_cairn", "name": "The marsh cairn", "spot": "cairn", "gift": null, "xp": false, "line": "A pile of old stones in the marsh. A lantern hangs from it, long cold." }
+    { "id": "watch_ruin", "name": "Pine mushrooms", "spot": "watch_ruin", "gift": null, "xp": false, "line": "A family of spotted mushrooms shelters beneath the pines." },
+    { "id": "marsh_cairn", "name": "Cattail hollow", "spot": "cairn", "gift": null, "xp": false, "line": "Cattails bend in the breeze. A frog splashes somewhere in the marsh." }
   ]
 }

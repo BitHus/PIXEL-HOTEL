@@ -8,6 +8,8 @@ import { world2 } from './gen2/world.ts';
 import { kindIndex, type RealmGrid, setCell, topSolid } from './grid.ts';
 import { discoverLandmarks, LANDMARK_FIND_RADIUS, LANDMARKS, landmarksAt, pathPrideIntact, realmLandmarks } from './landmarks.ts';
 import { newRealm } from './state.ts';
+import { naturalLand } from './naturalLand.ts';
+import { findSpawn } from './terrain.ts';
 import { realmKit } from './testKit.ts';
 
 const seeds = Array.from({ length: 40 }, (_, i) => i * 7919 + 3);
@@ -52,6 +54,24 @@ describe('WG12 landmarks: the list and where they stand', () => {
 });
 
 describe('WG12 path pride', () => {
+  it('accepts a stone trail from the natural spawn to the poppies and remembers earlier discoveries', () => {
+    const realm = naturalLand(newRealm(seeds[0]!, undefined, 2));
+    const g = decodeRealm(realm);
+    const start = findSpawn(g);
+    const target = realmLandmarks(2, g.seed).find(s => s.def.id === 'path_pride')!.plot;
+    expect(pathPrideIntact(g)).toBe(false);
+    const stone = kindIndex(g, 'stone');
+    let { x, z } = start;
+    while (true) {
+      setCell(g, x, topSolid(g, x, z) + 1, z, stone);
+      if (x !== target.x0) x += Math.sign(target.x0 - x);
+      else if (z !== target.z0) z += Math.sign(target.z0 - z);
+      else break;
+    }
+    expect(landmarksAt(g, {}, x, z).map(d => d.id)).toContain('path_pride');
+    expect(landmarksAt(g, { path_pride: 0 }, x, z)).toEqual([]);
+  });
+
   it('the seeded road joins the porch to the gate on a fresh island (10 seeds)', () => {
     for (const seed of seeds.slice(0, 10)) expect(pathPrideIntact(island(seed).g)).toBe(true);
   });
