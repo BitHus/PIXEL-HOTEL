@@ -126,6 +126,7 @@ export * from './doorArrive.ts';
 export * from './innDoorClear.ts';
 export * from './taps.ts';
 export * from './stash.ts';
+export * from './hatchNeeds.ts';
 export * from './refill.ts';
 export * from './slotMemo.ts';
 export * from './stashStart.ts';

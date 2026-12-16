@@ -9,11 +9,12 @@ import { addCellarForRacks, buildCellar, cellarBuildProblem, cellarProblem, diss
 import { CELLAR_BUILD_COST, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, SAVE_VERSION } from './config.ts';
 import { startCook } from './cooking.ts';
 import { FIRST_TEN_STEPS, guideWaiting, FIRST_TEN_NEW, firstTenEvent, firstTenGoal } from './firstTen.ts';
-import { canPlace, footprintRect, getFurnitureType } from './furniture.ts';
+import { canPlace, footprintRect, getFurnitureType, roomBlockers, standPointFor } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { innDoorSpots, innTravel, innTravelProblem } from './innDoors.ts';
 import { kitchenZone, prepBonus } from './kitchen.ts';
 import { applyChange } from './ledger.ts';
+import { buildNavGrid, lineOfSight } from './nav.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { createRoom, roomAnnex, type Room } from './room.ts';
 import { readSave, toSaveText } from './save.ts';
@@ -132,6 +133,29 @@ describe('building the cellar (CEL-4)', () => {
     expect(racks).toHaveLength(1);
     expect(racks[0]!.roomId).toBe(cellarOf(built).id);
     expect(buildCellar(built, 6)).toBeNull();
+  });
+  it('leaves the middle aisle and return door clear with both racks along the north wall', () => {
+    const built = buildCellar(rich(s), 5)!;
+    const room = cellarOf(built);
+    const rack = kegRacks(built.items, cellarRoomIds(built))[0]!;
+    expect(rack).toMatchObject({ x: 128, y: 32, facing: 'down' });
+    const type = getFurnitureType(rack.typeId);
+    const door = innDoorSpots(room).find(d => d.id === 'cellar_to_tavern')!.spot;
+    expect(footprintRect(rack, type).x).toBeGreaterThanOrEqual(door.x + door.w);
+    const second = { ...rack, uid: built.nextUid, x: 192 };
+    expect(canPlace(room, built.items, type, second.x, second.y, second.facing)).toBe(true);
+    const grid = buildNavGrid(room, roomBlockers(room, [...built.items, second]));
+    const entry = innTravel(built, tavernOf(built).id, 'tavern_to_cellar')!;
+    expect(lineOfSight(grid, entry.stepTo, entry.point)).toBe(true);
+    for (const piece of [rack, second]) expect(lineOfSight(grid, entry.stepTo, standPointFor(piece, type))).toBe(true);
+    expect(lineOfSight(grid, { x: 16, y: room.h / 2 }, { x: room.w - 16, y: room.h / 2 })).toBe(true);
+  });
+  it('preserves a player-positioned rack on reload', () => {
+    const built = buildCellar(rich(s), 5)!;
+    const rack = kegRacks(built.items, cellarRoomIds(built))[0]!;
+    const moved = { ...rack, x: 128, y: 96 };
+    const saved = { ...built, items: built.items.map(item => item.uid === rack.uid ? moved : item) };
+    expect(load(toSaveText(saved, 6)).items.find(item => item.uid === rack.uid)).toEqual(moved);
   });
   it('upgrades by the cellar prices 400 and 900 and keeps its racks', () => {
     const built = buildCellar(rich(s), 5)!;

@@ -6,7 +6,8 @@ import type { Point } from '../types.ts';
 
 export const WISP_TIME_MS = 25_000;
 export type WispCourse = { path: Point[]; stops: number[] };
-export type WispRace = { taken: number; start: number; finish?: number };
+/** Start and finish use the run clock. The best elapsed time lasts until freshWisps on the next floor. */
+export type WispRace = { taken: number; start: number; finish?: number; bestMs?: number };
 export const freshWisps = (): WispRace => ({ taken: 0, start: 0 });
 
 /** Walkable shortest route, starting near the player. Never put a light on a chest, prop or trap. */
@@ -50,10 +51,13 @@ export function wispCourse(run: Pick<DungeonRun, 'map' | 'chests' | 'smash' | 't
 }
 
 export function chaseWisp(course: WispCourse, race: WispRace, player: Point, timeMs: number): WispRace {
-  if (race.finish !== undefined) return race;
-  if (race.taken && timeMs - race.start > WISP_TIME_MS) return freshWisps();
-  const p = course.path[course.stops[race.taken]!]!;
+  // Keep the result visible until the player returns to the first light.
+  const next = race.finish === undefined ? race.taken : 0;
+  if (next && timeMs - race.start > WISP_TIME_MS) return race.bestMs === undefined ? freshWisps() : { taken: 0, start: 0, bestMs: race.bestMs };
+  const p = course.path[course.stops[next]!]!;
   if (Math.hypot(player.x - p.x, player.y - p.y) > U * 0.62) return race;
-  const taken = race.taken + 1;
-  return { taken, start: race.taken ? race.start : timeMs, ...(taken === course.stops.length ? { finish: timeMs } : {}) };
+  const taken = next + 1;
+  const start = next ? race.start : timeMs;
+  if (taken === course.stops.length) return { taken, start, finish: timeMs, bestMs: Math.min(race.bestMs ?? Infinity, timeMs - start) };
+  return race.bestMs === undefined ? { taken, start } : { taken, start, bestMs: race.bestMs };
 }

@@ -1,3 +1,13 @@
+2026-12-16 [Fishing] Goal shows when one more fish makes supper. Look for Cook now beside a fresh catch and tap To tavern at the lakeside to head home.
+2026-12-16 [Kitchen furniture] Check the prep table bonus before you buy and as you move it beside the stove.
+2026-12-16 [Kitchen and cellar] Walk from the stove to the green garden door when you need turnips and have seeds. New cellars leave the middle aisle clear. Collect the last cask even after resetting rack skills.
+2026-12-16 [Stove] When a recipe uses fish in your bag, look for Your catch. Dishes you can cook now come first. Recipe cards remember the drinks you have paired with a dish.
+2026-12-16 [From stove to table] Open the hatch or taps straight from the collection message. A gold arrow points to the guest marked Next. A spare order can go to another guest.
+2026-12-16 [Race again] Tap the bar after a rush to try for a faster time before last round. Tap a guest's order icon to serve that guest. Next marks the first ready matching order.
+2026-12-16 [Behind the bar] Step up behind the counter to see over the taps. A gold notch on the next glass shows where you missed the green band. The gauge leaves room for the tap count.
+2026-12-16 [Tavern] Chairs stay on the floor after closing. At the serving hatch, stock just the plates your waiting guests still need. Ring the applause bell near guests to see them cheer. Equip a lute and stand still to play.
+2026-12-16 [Exploring] Follow visible ore towards a pair, race the blue lights again to beat your best time on that floor, and line up woven dock planks with landing stairs.
+2026-12-16 [Fishing] Pick this week's fish at the hook. Compare catches with your personal best and tap your aquarium to check your featured fish.
 2026-12-16 [Opening rush] Ring the bell and deliver three orders in 90 seconds. Watch the counter beside OPEN and see your time at closing.
 2026-12-16 [Kitchen] The guide follows planted turnips until harvest, even after you plant your last seed.
 2026-12-16 [Tavern] Walk straight from the hall into the kitchen or across to the cellar door by the barrel. The partitions and swing gates are gone.

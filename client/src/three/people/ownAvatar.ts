@@ -63,7 +63,7 @@ export class OwnAvatar3d {
   follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false): void {
     if (path.length === 0) return;
     const end = path[path.length - 1]!;
-    this.ring.position.set(end.x / U, 0.03, end.y / U);
+    this.ring.position.set(end.x / U, 0.03 + (this.stepY?.(end) ?? 0), end.y / U);
     this.ring.visible = ring && path.length > 1;
     this.c.walk([this.c.pos, ...path.slice(1)], () => {
       this.ring.visible = false;
@@ -73,7 +73,7 @@ export class OwnAvatar3d {
 
   /** 3D STICK IN ROOMS: a tap on empty floor with 'Move with: Joystick' only flashes the ring there (no walk). */
   mark(at: Point): void {
-    this.ring.position.set(at.x / U, 0.03, at.y / U);
+    this.ring.position.set(at.x / U, 0.03 + (this.stepY?.(at) ?? 0), at.y / U);
     this.ring.visible = true;
     window.clearTimeout(this.markTimer);
     this.markTimer = window.setTimeout(() => {
@@ -123,10 +123,12 @@ export class OwnAvatar3d {
 
   /** ST3 / STYLE 7: the ground height (world units) under a room point in world px (blocks, stair ramps); null = flat floor. */
   ground: ((p: Point) => number) | null = null;
+  /** Decorative floor lift for both the walk marker and the standing avatar. */
+  stepY: ((p: Point) => number) | null = null;
 
   update(dt: number, t: number): void {
     // The figure rises onto block stacks and walks up stair ramps; a full-block step eases instead of jumping.
-    const target = this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) ?? 0);
+    const target = this.c.seated || this.c.lying ? 0 : (this.ground?.(this.c.pos) || this.stepY?.(this.c.pos) || 0);
     const k = 1 - Math.exp(-(dt * 1000) / LEVEL_LIFT_TAU_MS);
     const y = this.c.groundY + (target - this.c.groundY) * k;
     this.c.groundY = Math.abs(target - y) < 0.002 ? target : y;

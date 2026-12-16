@@ -31,6 +31,8 @@ export interface WorldMark {
   icon?: string | null;
   /** order: a mug or plate for this guest is on the tray (gold rim + a small tick). */
   served?: boolean;
+  /** order: the matching card in the order strip says Next. */
+  next?: boolean;
   /** order (SV1): the guest's patience left, 0..1, drawn as a rim that drains clockwise round the disc; `warn` = amber (calls out). */
   patience?: number;
   /** A tap on the mark counts as a tap on its thing (MARK.touch px box). */

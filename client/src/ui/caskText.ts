@@ -38,11 +38,14 @@ export function caskStatusText(v: CaskSlotView): string {
   return `${tierLabel(next)} in ${time}.`;
 }
 
-/** The three (CASK_SLOTS) slots of one rack at time `at`, free ones too. */
+/** Keep occupied slots after a skill reset. Only current slots can show a Fill action. */
 export function caskSlotViews(casks: readonly Cask[], rackUid: number, at: number, cap: CaskCap = 'vintage', slots = CASK_SLOTS): CaskSlotView[] {
   const out: CaskSlotView[] = [];
-  for (let slot = 0; slot < slots; slot++) {
-    const cask = casks.find((c) => c.rackUid === rackUid && c.slot === slot) ?? null;
+  const rack = new Map(casks.filter(c => c.rackUid === rackUid).map(c => [c.slot, c]));
+  const visible = Array.from({ length: slots }, (_, i) => i);
+  visible.push(...[...rack.keys()].filter(slot => slot >= slots).sort((a, b) => a - b));
+  for (const slot of visible) {
+    const cask = rack.get(slot);
     if (!cask) {
       out.push({ slot, cask: null, tier: 'fresh', progress: 0, nextInMs: 0, cap });
       continue;

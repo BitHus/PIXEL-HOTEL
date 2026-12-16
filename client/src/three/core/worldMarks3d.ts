@@ -136,10 +136,10 @@ export class WorldMarks3d {
   /** Writes the mark's look into its element (only what changed). */
   private write(r: Rec, m: WorldMark, now: number): void {
     const pat = m.patience === undefined ? null : patienceStep(m.patience);
-    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}|${pat ?? ''}`;
+    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}|${m.next ? 1 : 0}|${pat ?? ''}`;
     if (key !== r.key) {
       r.key = key;
-      r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${pat === null ? '' : ' wm-pat-on'}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
+      r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${m.next ? ' wm-next' : ''}${pat === null ? '' : ' wm-pat-on'}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
       if (m.look === 'ring') r.inner.querySelector('.wm-arc')!.setAttribute('stroke-dasharray', `${((m.fill ?? 0) * C).toFixed(2)} ${C.toFixed(2)}`);
       else if (m.look === 'dot') r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
       else if (m.look === 'order') {
@@ -171,7 +171,7 @@ export class WorldMarks3d {
   }
 
   /** Every frame: the marks to draw now (already one per thing: worldMarks.oneMarkPerThing), in a screen of w x h CSS px. */
-  frame(spots: readonly MarkSpot[], w: number, h: number): void {
+  frame(spots: readonly MarkSpot[], w: number, h: number, head?: { x: number; y: number; radius: number }): void {
     if (!this.shown) return;
     const now = performance.now();
     this.readHud(now, w);
@@ -191,7 +191,39 @@ export class WorldMarks3d {
       }
       r.seen = true;
       this.write(r, mark, now);
-      const at = placeMark(this.toScreen(top), markSize(mark), screen, this.hud);
+      const size = markSize(mark);
+      const anchor = this.toScreen(top);
+      let at = placeMark(anchor, size, screen, this.hud);
+      // Move only the guest disc, before publishing its centre to the touch picker.
+      if (at && head && mark.look === 'order') {
+        const clearance = head.radius + size.w / 2 + 2;
+        const dy = at.y - head.y;
+        if (Math.hypot(at.x - head.x, dy) < clearance) {
+          const dx = Math.sqrt(clearance ** 2 - dy ** 2) * (at.x < head.x - 1 ? -1 : 1);
+          for (const x of [head.x + dx, head.x - dx]) {
+            if (Math.abs(x - anchor.x) > MARK.touch) continue;
+            const candidate = placeMark({ x, y: anchor.y }, size, screen, this.hud);
+            if (!candidate || placed.some(p => Math.hypot(candidate.x - p.x, candidate.y - p.y) < size.w)) continue;
+            at = candidate;
+            break;
+          }
+        }
+        // A neighbouring stool may now need a small nudge in the same direction.
+        for (const other of placed) {
+          if (!other.thing.startsWith('guest:')) continue;
+          const gap = size.w + 2;
+          if (Math.hypot(at.x - other.x, at.y - other.y) >= gap) continue;
+          const dx = Math.sqrt(gap ** 2 - (at.y - other.y) ** 2) * (at.x < other.x ? -1 : 1);
+          for (const x of [other.x + dx, other.x - dx]) {
+            if (Math.abs(x - anchor.x) > MARK.touch) continue;
+            const candidate = placeMark({ x, y: anchor.y }, size, screen, this.hud);
+            if (!candidate || Math.hypot(candidate.x - head.x, candidate.y - head.y) < clearance) continue;
+            if (placed.some(p => Math.hypot(candidate.x - p.x, candidate.y - p.y) < size.w)) continue;
+            at = candidate;
+            break;
+          }
+        }
+      }
       if (!at) {
         if (r.shown) {
           r.el.style.display = 'none';

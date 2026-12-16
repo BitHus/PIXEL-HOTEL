@@ -10,11 +10,12 @@
 // D21 (IDEAS E3 + E14): after a piece from the bag goes down, an 'Another one' bar (docked where the place bar was, ANOTHER_ONE_MS) starts the
 // next bag copy right beside it with the same facing (shared nextCopySpot; the item menu's Copy does the same); a ghost that does not fit
 // slides to the nearest spot that does (placer3d.ts + shared slideGhost) and says so once.
+import { prepPreview } from './prepPreview.ts';
 import { U } from '../kit.ts';
 import * as THREE from 'three';
 import {
   ANOTHER_ONE_MS, canPickUp, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
-  type FurnitureItem, type ItemsResult, type PlacingSession, type Point, type Room, type SideWall,
+  type Bonuses, type FurnitureItem, type ItemsResult, type PlacingSession, type Point, type Room, type SideWall,
 } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
 import { createItemMenu } from '../../ui/itemMenu.ts';
@@ -51,6 +52,7 @@ const GHOST_FOCUS_MS = 1400;
 const GHOST_FOCUS_EDGE_PX = 24;
 
 export interface Build3dHooks {
+  skills(): Bonuses;
   api: GameAPI;
   scene: THREE.Scene;
   ui: HTMLElement;
@@ -189,6 +191,10 @@ export function setupBuild3d(h: Build3dHooks) {
     },
   });
 
+  const prepLabel = document.createElement('span');
+  prepLabel.className = 'prep-preview';
+  prepLabel.hidden = true;
+  prepLabel.setAttribute('role', 'status');
   const placer = new Placer3d(h.scene, {
     room: () => view.room,
     items: () => all,
@@ -230,6 +236,9 @@ export function setupBuild3d(h: Build3dHooks) {
     const moving = placer.moving ? placer.uid : null;
     const ap = build.on || placer.active ? aislePlan(view.room, all, ghost, moving) : { cells: [], line: null };
     plates.set(view.room, all, ghost, moving);
+    const preview = ghost && getFurnitureType(ghost.typeId).preps ? prepPreview(view.room, all, ghost, moving, h.skills()) : null;
+    if (prepLabel.textContent !== (preview ?? '')) prepLabel.textContent = preview ?? '';
+    prepLabel.hidden = !preview;
     aisle.set(ap.cells);
     if (ap.line && ap.line !== aisleSaid) toast(ap.line);
     aisleSaid = ap.line;
@@ -266,6 +275,7 @@ export function setupBuild3d(h: Build3dHooks) {
     },
     docked: true, // RUN 3D-1 #12: at the bottom edge with words, not over the room
   });
+  placeBar.rotateButton.parentElement!.append(prepLabel);
   const menu = createItemMenu(h.ui, {
     onRotate: (uid) => rotatePlaced(uid),
     onPickUp: (uid) => {

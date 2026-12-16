@@ -7,16 +7,32 @@
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
-  FOOD_TYPES, batchInputs, bonusesOf, slotOfDish, slotShadowed, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
-  cookYield, againCookQty, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
+  batchInputs, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
+  cookYield, againCookQty, foundPairings, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
+import { isBaseFish, stoveRecipes } from './fishSupper.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
 export type RecipeInput = { id: MaterialId; have: number; need: number };
+
+export function hasFishIngredient(inputs: readonly RecipeInput[]): boolean {
+  return inputs.some(i => i.have > 0 && isBaseFish(i.id));
+}
+
+/** One line per dish, including only drinks the player has paired with it at a table. */
+export function recipePairingHints(seen: Player['seen']): Map<string, string> {
+  const hints = new Map<string, string>();
+  for (const { dish, drink } of foundPairings(seen)) {
+    const name = getMaterialType(drink as MaterialId).name;
+    const prior = hints.get(dish);
+    hints.set(dish, prior ? `${prior} or ${name}` : `Pairs with ${name}`);
+  }
+  return hints;
+}
 
 export function recipeCraving(name: string): HTMLElement {
   const star = el('div', 'catalog-sub crave-star', '\u2605 Craved this week');
@@ -26,6 +42,7 @@ export function recipeCraving(name: string): HTMLElement {
 }
 
 export interface CookingHooks {
+  gardenWalk?(): (() => void) | null;
   craved?(id: FoodType['id']): boolean;
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
@@ -105,6 +122,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   shell.body.append(top, list);
   let uid: number | null = null;
   let player: Player | null = null;
+  let pairings = new Map<string, string>();
   let cooks: readonly Cook[] = [];
   let qty = 1;
   let bonus = 0;
@@ -126,10 +144,14 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       inputs.push({ id, have, need });
       needs.append(needChip(id, have, need));
     }
+    // The grid already sorts cookable recipes first. Its first matching card gets the single shortcut.
+    if (hasFishIngredient(inputs)) r.dataset.catchRecipe = f.name;
     const owned = p.materials[f.id] ?? 0;
     const info = el('div', 'catalog-info');
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
+    const pairing = pairings.get(f.id);
+    if (pairing) info.append(el('div', 'catalog-sub recipe-pairing', pairing));
     const variant = slotOfDish(f.id);
     const premium = variant ? f.baseValue - variant.template.baseValue : 0;
     const ingredient = variant && premium > 0 ? getMaterialType(variant.member as MaterialId).name.toLowerCase() : '';
@@ -185,17 +207,19 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
     top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
-    // TC 7: a free-slot variant (any root / fruit / fish) shows only when the bag can fill it, so the list stays short.
-    // VS 8: a grid of cards, the ones you can cook now first (stable: the data order otherwise).
-    const canNow = (f: FoodType): number => (maxBatchWith(player!.materials, f, 1) >= 1 ? 0 : 1);
-    showRecipeGrid(shell.body, top, list, player ? FOOD_TYPES.filter((f) => !slotOfDish(f.id) || (!slotShadowed(f.id) && maxBatchWith(player!.materials, f, 1) >= 1)).map((f, i) => ({ f, i })).sort((a, b) => canNow(a.f) - canNow(b.f) || a.i - b.i).map((x) => row(x.f, player!)) : []);
+    const walk = hooks.gardenWalk?.();
+    if (walk) top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
+    const p = player;
+    if (!p) return showRecipeGrid(shell.body, top, list, []);
+    const { ready, missing } = stoveRecipes(p.materials);
+    showRecipeGrid(shell.body, top, list, [...ready, ...missing].map(food => row(food, p)));
   };
 
   return {
     el: panel,
     get stoveUid() { return uid; },
     open(u) { uid = u; render(); },
-    refresh(p) { player = p; render(); },
+    refresh(p) { player = p; pairings = recipePairingHints(p.seen); render(); },
     setCooks(c) { cooks = c; render(); },
     setBonus(b) { bonus = b; render(); },
     tick() { if (uid !== null && cooks.some((c) => c.stoveUid === uid)) render(); },

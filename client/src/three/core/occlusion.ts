@@ -90,6 +90,16 @@ export function fadeWantedParts(was: boolean, parts: readonly Box3u[], avatar: {
   return false;
 }
 
+/** A prep top is thin and just below the chest ray. Check the waist against the
+ * broad work surface, ignoring small things like fruit on the cutting board. */
+export function prepTableHidesBody(was: boolean, parts: readonly Box3u[], avatar: { x: number; z: number }, g: { x: number; z: number }): boolean {
+  for (const p of parts) {
+    if (Math.max(p.maxX - p.minX, p.maxZ - p.minZ) < 1) continue;
+    if (occludesAvatar({ ...p, minY: 0 }, avatar, g, ISO_PITCH, was ? FADE_HOLD_GROW : 0, 0.44)) return true;
+  }
+  return false;
+}
+
 /** True when the fade check must run again: the avatar or the camera direction moved since the last check (a NaN `last` = never checked). */
 export function fadeScanDue(last: { x: number; z: number; gx: number; gz: number }, avatar: { x: number; z: number }, g: { x: number; z: number }): boolean {
   return !(Math.hypot(avatar.x - last.x, avatar.z - last.z) < FADE_SCAN_MOVE && Math.hypot(g.x - last.gx, g.z - last.gz) < FADE_SCAN_TURN);

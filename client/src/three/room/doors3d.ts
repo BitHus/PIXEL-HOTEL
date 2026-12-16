@@ -33,17 +33,27 @@ export function buildDoors(room: Room): THREE.Group {
       group.add(g);
       continue;
     }
+    const garden = d.id === 'tavern_to_garden';
     // Frame posts and lintel stand a little out of the wall; the door itself is flush with it.
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', -w / 2 + 0.12, 0, 0.06);
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', w / 2 - 0.12, 0, 0.06);
     box(g, w - 0.04, 0.18, 0.16, 'oak', 0, DOOR_H, 0.07);
     box(g, w - 0.4, DOOR_H, 0.05, 'outline', 0, 0, 0.02, 0);
-    for (let i = 0; i < 4; i++) box(g, (w - 0.44) / 4 - 0.03, DOOR_H, 0.06, 'walnut', -w / 2 + 0.22 + ((w - 0.44) / 4) * (i + 0.5), 0, 0.03, 0.01);
+    for (let i = 0; i < 4; i++) box(g, (w - 0.44) / 4 - 0.03, DOOR_H, 0.06, garden ? 'forest' : 'walnut', -w / 2 + 0.22 + ((w - 0.44) / 4) * (i + 0.5), 0, 0.03, 0.01);
     box(g, w - 0.44, 0.07, 0.08, 'ink', 0, 0.45, 0.06, 0);
     box(g, w - 0.44, 0.07, 0.08, 'ink', 0, 1.3, 0.06, 0);
     cyl(g, 0.05, 0.05, 0.05, 'gold', w / 4, 0.85, 0.09).rotation.x = Math.PI / 2;
     // A step mat in front of the door: the spot you walk onto.
-    box(g, w - 0.3, 0.03, 0.7, 'crimson', 0, 0, 0.5, 0);
+    box(g, w - 0.3, 0.03, 0.7, garden ? 'green' : 'crimson', 0, 0, 0.5, 0);
+    if (garden) {
+      // A brass sprout reads at phone size. All pieces belong to the same walkable door target.
+      box(g, 0.065, 0.36, 0.04, 'gold', 0, 0.59, 0.105, 0);
+      for (const side of [-1, 1]) {
+        const leaf = box(g, 0.33, 0.17, 0.04, 'butter', side * 0.15, 0.9 + side * 0.055, 0.11, 0);
+        leaf.rotation.z = side * 0.52;
+        box(g, 0.06, 0.008, 0.68, 'gold', side * (w / 2 - 0.29), 0.03, 0.5, 0);
+      }
+    }
     mergeStatic(g, lite);
     group.add(g);
   }

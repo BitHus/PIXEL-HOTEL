@@ -223,11 +223,21 @@ body.in-mine3d .guide-pointer {
   font-size: 13px;
 }
 
-.mine3d-pair.done {
+.mine3d-pair.done:not([hidden]) {
   color: #a7f070;
 }
 
+.mine3d-bearing {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  margin: 0 2px;
+  background: #fee761;
+  clip-path: polygon(0 36%, 48% 36%, 48% 4%, 100% 50%, 48% 96%, 48% 64%, 0 64%);
+}
+
 .mine3d-sample {
+  flex: none;
   display: grid;
   place-items: center;
   width: 18px;

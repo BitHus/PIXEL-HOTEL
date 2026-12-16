@@ -336,9 +336,9 @@ export const SHOES: Record<string, Piece> = {
 // ---------- MI-10 FOUR OUTFITS (docs/PLAN-MORE-ITEMS-10DEC.md) ----------
 // rare (Wandering Bard, oak + gold, SHEEN): a LUTE held by its neck: a big pear-shaped oak body hanging beside the leg with a dark
 // round sound hole and a cream string band, the neck rising past the fist to a pegbox bent back, gold tuning pegs (sheen).
-// HOOK (animator, OPEN): a strum in the idle (plan MI-10 "strum in the idle"); the model only.
+// The free right hand strums at rest (pose3d.ts).
 HAND.lute = (f, a, b) => {
-  const x = -0.13;
+  const x = -0.038; // keep the neck inside the mitten when the wrist turns to play
   const lean = 0.18;
   const by = -0.24;
   f.ball('handL', 0.13, a, x - 0.01, by, 0.04, 1, 1.25, 0.55, 2);

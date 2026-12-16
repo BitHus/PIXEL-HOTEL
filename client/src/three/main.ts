@@ -130,7 +130,10 @@ async function start(): Promise<void> {
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
   const self = avatars[0]!;
   const me = new OwnAvatar3d(stage.scene, self.look, { x: self.x, y: self.y });
-  me.ground = (p) => groundY(view.room, p); // ST3 / STYLE 7: up block stacks and stair ramps
+  /** CLAW 10 DEC: the room view is off screen (land, mine, crypt run): set once the runs exist (below). */
+  let roomAway = (): boolean => false;
+  me.ground = (p) => groundY(view.room, p);
+  me.stepY = (p) => roomAway() ? 0 : view.barStepY(p);
   const rig = createCameraRig({ x: room.w / U / 2, z: room.h / U / 2 });
   // START BEHIND YOUR BAR: the first view of a new bar-start game sits between the avatar (behind the bar) and the table.
   const startTable = game.fresh === 'bar' ? items.find((i) => i.typeId === 'table') : undefined;
@@ -178,9 +181,8 @@ async function start(): Promise<void> {
     void inventory.refresh();
     void tavern.store.refresh();
   };
-  /** CLAW 10 DEC: the room view is off screen (land, mine, crypt run): set once the runs exist (below). */
-  let roomAway = (): boolean => false;
   const build = setupBuild3d({
+    skills: () => tavern.store.skills,
     api, scene: stage.scene, ui, view, toast, rayAt, toScreen, itemsChanged,
     away: () => roomAway(),
     viewCentre: () => view.groundPoint(rayAt({ x: innerWidth / 2, y: innerHeight / 2 })) ?? { x: me.pos.x, y: me.pos.y },
@@ -198,7 +200,6 @@ async function start(): Promise<void> {
     // LR1: a build-mode tap on a block picks it up whole (common and rare; precious blocks refuse).
     pickBlock: (s) => blocks.pickUpAt(s),
   });
-  tavern.setBuildOn(() => build.build.on); // D26 TAVERN MOMENTS: the chairs stay down while building (tavern/moments3d.ts)
   build.setItems(await api.getItems());
   hud.addButton(build.build.button);
 
@@ -207,7 +208,7 @@ async function start(): Promise<void> {
     api, ui, parent: stage.scene, canvas: stage.canvas, me, toast, popups, rayAt, particles,
     groundPoint: (r) => view.groundPoint(r),
     items: () => view.items,
-    roomChanged: (r) => (view.room = r),
+    roomChanged: (r) => view.setBlockRoom(r),
     bagChanged: () => void invRef?.refresh(),
     busy: () => build.busy || panels.open !== null,
     // W4 NO BLOCKS IN ROOMS: one-world mode sets api.roomBlocks = false (below); the refusal toast's button walks out onto your land.
@@ -218,7 +219,7 @@ async function start(): Promise<void> {
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
   const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
-  const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
+  const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, stepY: p => view.barStepY(p), bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
   // I4 PHOTO MODE: a Menu tile; the overlay hides the HUD while it is open (photo/photo3d.ts).
   setupPhoto3d({ api, ui, panels, toast, renderer: stage.renderer, pixel: () => stage.pixel, addToMenu: hud.addToMenu });
@@ -344,7 +345,14 @@ async function start(): Promise<void> {
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
     guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
-  const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename(), afterUse: (i, r) => interactive.afterUse(i, r) });
+  const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename(),
+    afterUse: (i, r) => {
+      interactive.afterUse(i, r);
+      if (r.kind !== 'music' || i.typeId !== 'applause_bell' || view.room.kind !== 'shop' || i.roomId !== view.room.id) return;
+      const bell = view.centreOf(i.uid);
+      if (bell) tavern.react(bell, 4, 'cheer');
+    },
+  });
   // D9 FURNITURE THAT DOES THINGS + D5 A SHORT NIGHT (room/interactive3d.ts; look and sound only, table shared/data/interactiveFurniture.json).
   const interactive = setupInteractive3d({ scene: stage.scene, view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
@@ -463,6 +471,7 @@ async function start(): Promise<void> {
     walked: () => (first.walked = true),
     mineOrCrypt: () => mine.active || crypt.active,
     pour: tavern.pour.control,
+    tapOrderDisc: tavern.tapOrderDisc,
     pourPass: (fn) => tavern.pour.setPassTap(fn),
     ...(glass ? { glass } : {}),
     ...(online ? { people: online.card } : {}),

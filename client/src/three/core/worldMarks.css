@@ -122,6 +122,23 @@
 .wm-order.wm-served .wm-badge {
   display: block;
 }
+/* The tray's next handover. The pointer stays inside the existing touch box. */
+.wm-order.wm-next .wm-in::before,
+.wm-order.wm-next .wm-in::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 1px);
+  transform: translateX(-50%);
+  border: solid transparent;
+  border-width: 10px 9px 0;
+  border-top-color: var(--wm-ink);
+}
+.wm-order.wm-next .wm-in::after {
+  bottom: calc(100% + 3px);
+  border-width: 6px 6px 0;
+  border-top-color: #ffd37a;
+}
 .wm-order .wm-badge .wm-disc {
   fill: var(--wm-ready);
   stroke: var(--wm-ink);

@@ -50,6 +50,8 @@ export interface PoseIn {
   tool?: boolean;
   /** FIXLIST S-4: a sword is in the right hand: carried upright at the side (SWORD_HOLD), the blade never drags on the floor. */
   sword?: boolean;
+  /** Wandering Bard hand piece, with the opposite hand free to play. */
+  lute?: boolean;
   /** Seconds the gesture lasts (a strike fits the tool's cooldown); unknown = ACTION_MS. */
   gdur?: number;
   /** 0..1 how big a strike plays (reduced motion = a small nudge); default 1. */
@@ -63,7 +65,7 @@ export interface Joint {
   y: number;
   z: number;
 }
-export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'armR', 'foreR', 'handR', 'skirt', 'cape', 'wingL', 'wingL2', 'wingL3', 'wingR', 'wingR2', 'wingR3'] as const;
+export const JOINTS = ['hips', 'chest', 'head', 'thighL', 'shinL', 'thighR', 'shinR', 'armL', 'foreL', 'handL', 'armR', 'foreR', 'handR', 'skirt', 'cape', 'wingL', 'wingL2', 'wingL3', 'wingR', 'wingR2', 'wingR3'] as const;
 export type JointName = (typeof JOINTS)[number];
 
 export interface Pose {
@@ -328,6 +330,19 @@ export function poseFor(p: PoseIn): Pose {
       r.armR = j(H.armR[0] - s * 0.1, H.armR[1], H.armR[2]);
       r.foreR = j(...H.foreR);
       r.handR = j(...H.handR);
+    }
+    if (p.lute && p.state === 'idle' && !p.carry && !p.gesture && !w && !p.tool && !p.sword && (p.air ?? 0) < 0.02) {
+      // Bring the soundboard across the chest. Two soft strokes, then rest on the strings.
+      const beat = (t + p.seed * 0.37) % 4;
+      const stroke = beat < 1.2 ? Math.sin(beat * Math.PI / 0.6) ** 2 : 0;
+      r.armL = j(-0.74);
+      r.foreL = j(-1.38);
+      r.handL = j(2.12, 0.04, 1.27);
+      r.armR = j(-1.04 + stroke * 0.53, 0, -0.53);
+      r.foreR = j(-0.82 + stroke * 0.2, 0, -0.58);
+      r.handR.z = -0.38 + stroke * 0.34;
+      r.head.x += 0.06 + stroke * 0.045;
+      r.head.y *= 0.25;
     }
   }
   // ---- arms busy: carrying the tray or a gesture ----

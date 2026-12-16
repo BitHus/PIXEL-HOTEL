@@ -1,6 +1,6 @@
 // TF-7: the pure choices of the orders strip (which buttons show, which guest a tray icon serves). No DOM here.
 
-import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
+import { TRAY_MAX, isFoodId, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
 /** Grab all shows when 2 or more orders that nobody works on share one item AND the tray has room for a mug (trayFree, default: unknown = free). */
 export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): boolean {
@@ -22,9 +22,17 @@ export function bestGuestForTrayItem(chips: readonly OrderChip[], item: Material
   return (ready ?? open[0])?.guestId ?? null;
 }
 
-/** The chip's hover text. */
-export function chipTitle(c: Pick<OrderChip, 'state' | 'where'>): string {
+type ChipAction = Pick<OrderChip, 'item' | 'state' | 'where' | 'riddle' | 'usual'>;
+
+/** The chip's hover text. Keep the type of a mystery order hidden too. */
+export function chipTitle(c: ChipAction): string {
   const where = c.where === 'bar' ? 'at the bar' : 'at a table';
+  if (c.riddle !== undefined) return c.usual ? `Tap to guess the usual (${where})` : `Tap to guess the order (${where})`;
+  if (isFoodId(c.item)) {
+    if (c.state === 'ready') return `Plate ready for delivery (${where})`;
+    if (c.state === 'waiting') return `Tap to serve this dish (${where})`;
+    return `Fetching the dish from the serving hatch (${where})`;
+  }
   if (c.state === 'ready') return c.where === 'bar' ? `A mug is ready: tap to hand it over (${where})` : `A mug is ready: tap to carry it over (${where})`;
   if (c.state === 'pouring') return `Pouring now (${where})`;
   if (c.state === 'queued') return `Waiting to be poured (${where})`;
@@ -91,8 +99,10 @@ export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' 
 }
 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
-export function chipVerb(c: Pick<OrderChip, 'state' | 'where' | 'riddle' | 'usual'>, name: string): string {
+export function chipVerb(c: ChipAction, name: string): string {
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
+  // The waiter carries a plate straight to the table after fetching it.
+  if (isFoodId(c.item) && c.state !== 'waiting') return c.state === 'ready' ? 'Plate ready for the table' : 'Going to the serving hatch...';
   if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';
   if (c.state === 'pouring') return 'Hold anywhere to pour';
   if (c.state === 'queued') return 'Going to the tap...';

@@ -33,7 +33,7 @@ export class WispTrail3d {
     const time = run.timeMs;
     const before = this.race;
     if (run.status === 'active') this.race = chaseWisp(course, before, run.player, time);
-    const { taken, start, finish } = this.race;
+    const { taken, start, finish, bestMs } = this.race;
     if (before.taken && !taken) this.retryUntil = time + 3000;
     const bob = reduced ? 0 : 0.06 * Math.sin(time / 180);
     let count = 0;
@@ -42,24 +42,35 @@ export class WispTrail3d {
       this.lights.setMatrixAt(count, this.pose);
       this.lights.setColorAt(count++, color);
     };
-    if (finish !== undefined) {
-      this.line(`Wisps 3/3 in ${((finish - start) / 1000).toFixed(1)}s`);
+    const best = bestMs === undefined ? '' : `Best ${(bestMs / 1000).toFixed(1)}s`;
+    if (bestMs !== undefined) {
       put(run.player.x / U - 0.42, 1.65 + bob, run.player.y / U, 0.135, this.gold);
+    }
+    // A completed run keeps its score while the first light becomes available again.
+    const next = finish === undefined ? taken : 0;
+    const stop = course.stops[next]!;
+    if (finish !== undefined && time - finish < 3000) {
+      const elapsed = finish - start;
+      this.line(elapsed === bestMs ? `Wisps 3/3 · ${best}` : `Wisps ${(elapsed / 1000).toFixed(1)}s · ${best}`);
+    } else if (next) {
+      const seconds = Math.ceil((start + WISP_TIME_MS - time) / 1000);
+      const progress = `${next}/3 · ${seconds}s`;
+      this.line(best ? `${progress} · ${best}` : `Wisps ${progress}`);
+    } else if (time < this.retryUntil) {
+      this.line('Time up! Return to the first light.');
+    } else if (best) {
+      this.line(`${best} · Retry at blue light`);
     } else {
-      const first = course.path[course.stops[0]!]!;
-      this.line(taken ? `Wisps ${taken}/3  ${Math.ceil((start + WISP_TIME_MS - time) / 1000)}s` :
-        time < this.retryUntil ? 'Time up! Return to the first light.' :
-        seen.has(blockIndex(run.map, first)) ? 'Walk to blue light to race' : '');
-      const stop = course.stops[taken]!;
-      for (let i = taken ? course.stops[taken - 1]! + 1 : stop; i <= stop; i++) {
-        const p = course.path[i]!;
-        if (!seen.has(blockIndex(run.map, p))) continue;
-        const x = p.x / U, z = p.y / U;
-        if (i === stop) {
-          put(x, 0.68 + bob, z, 0.22, this.blue);
-          put(x, 0.22, z, 0.085, this.gold);
-        } else put(x, 0.15, z, 0.075, this.blue);
-      }
+      this.line(seen.has(blockIndex(run.map, course.path[stop]!)) ? 'Walk to blue light to race' : '');
+    }
+    for (let i = next ? course.stops[next - 1]! + 1 : stop; i <= stop; i++) {
+      const p = course.path[i]!;
+      if (!seen.has(blockIndex(run.map, p))) continue;
+      const x = p.x / U, z = p.y / U;
+      if (i === stop) {
+        put(x, 0.68 + bob, z, 0.22, this.blue);
+        put(x, 0.22, z, 0.085, this.gold);
+      } else put(x, 0.15, z, 0.075, this.blue);
     }
     this.lights.visible = count > 0;
     this.lights.count = count;

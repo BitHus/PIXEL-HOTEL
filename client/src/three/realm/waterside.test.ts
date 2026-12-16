@@ -5,13 +5,57 @@ import {
 } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { meshLookOf } from './realmLooks.ts';
-import { meshSlab } from './realmMeshCore.ts';
+import { buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
 import { chunkSlab, lookTable } from './realmMesher.ts';
 import { stairSample } from './stairMatch.ts';
 
 const kit = ['dock_planks', 'pale_gravel', 'landing_stairs'] as const;
 
 describe('waterside blocks on the land', () => {
+  it('keeps the dock weave at one scale on two consecutive stairs in every direction', () => {
+    const directions = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
+    for (const [facing, [dx, dz]] of directions.entries()) {
+      const grid = newGrid(1, 1, REALM_MAX);
+      const stairs = kindIndex(grid, 'landing_stairs@' + facing);
+      setCell(grid, 6, 1, 6, stairs);
+      setCell(grid, 6 + dx, 2, 6 + dz, stairs);
+      setCell(grid, 6 + 2 * dx, 2, 6 + 2 * dz, kindIndex(grid, 'dock_planks'));
+      const { solid, glass, lava } = buildPacked(chunkSlab(grid, 0, 0), atlasTable(grid, meshLookOf(() => grid.palette)));
+      expect(glass).toBeNull();
+      expect(lava).toBeNull();
+      const { pos, nrm, uv } = solid!;
+      let tops = 0, fronts = 0, dock = 0;
+      for (let v = 0; v < pos.length / 3; v++) {
+        const x = pos[v * 3]! / POS_Q, y = pos[v * 3 + 1]! / POS_Q, z = pos[v * 3 + 2]! / POS_Q;
+        const top = nrm[v * 3 + 1]! > 0;
+        const front = nrm[v * 3]! * dx + nrm[v * 3 + 2]! * dz < 0;
+        if (!top && !front) continue;
+        // Undo the atlas row, column and inset on the packed GPU coordinates.
+        const u = uv[v * 2]! / 65535;
+        const t = uv[v * 2 + 1]! / 65535 * 4;
+        const localV = (t - Math.floor(t) - 0.02) / 0.96;
+        if (Math.floor(t) === 1) {
+          if (!top) continue;
+          dock++;
+          expect((u - 0.01) / 0.48).toBeCloseTo(x - (6 + 2 * dx), 4);
+          expect(localV).toBeCloseTo(7 + 2 * dz - z, 4);
+          continue;
+        }
+        const across = -(x - 6.5) * dz + (z - 6.5) * dx + 0.5;
+        const along = (x - 6.5) * dx + (z - 6.5) * dz + 0.5;
+        expect((u - (top ? 0.01 : 0.51)) / 0.48).toBeCloseTo(across, 4);
+        if (top) {
+          tops++;
+          expect(localV).toBeCloseTo(along - (y > 2 ? 1 : 0), 4);
+        } else {
+          fronts++;
+          expect(localV).toBeCloseTo(y - 1 - Math.floor(along), 4);
+        }
+      }
+      expect([tops, fronts, dock]).toEqual([16, 16, 4]);
+    }
+  });
+
   it('uses the selected stack, keeps only stair facing on reload and accepts the loaded step as a sample', () => {
     for (const id of kit) {
       const player = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { [id]: 1 } }, 0)!;

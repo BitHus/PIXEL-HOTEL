@@ -31,6 +31,7 @@
 /* FISHING 10 Dec: the old best / Book line; rare things look rare (a soft glow from rare up, a slow shine from ultra rare up); a new
    record gets a gold ribbon edge. */
 .catch-extra { margin-top: 3px; font-size: 0.78em; color: #fee761; }
+.catch-weekly { margin: 0 auto 5px; padding: 2px 8px; border-radius: 4px; background: #24495b; color: #abf3d9; font-size: 0.85em; }
 .catch-show.rk-card-rare { box-shadow: 0 0 10px color-mix(in srgb, var(--rank-color) 60%, transparent); }
 .catch-show.rk-card-ultra_rare,
 .catch-show.rk-card-legendary { animation: catch-pop 220ms ease-out both, catch-shine 1.6s ease-in-out 220ms infinite; }
@@ -42,3 +43,6 @@
 @media (prefers-reduced-motion: reduce) {
   .catch-show.rk-card-ultra_rare, .catch-show.rk-card-legendary { animation: catch-pop 220ms ease-out both; box-shadow: 0 0 16px var(--rank-color); }
 }
+
+.catch-supper { margin-top: 4px; font-size: 0.8em; color: #b6f5bd; }
+.catch-show:has(.catch-supper) { width: max-content; box-sizing: border-box; }

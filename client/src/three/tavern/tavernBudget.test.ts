@@ -162,9 +162,9 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     scene.add(tray);
     const extra = cost(scene);
     // D26: the tip jar on the bar, full (moments3d.ts: glass + coins, no shadow); counted on its own, not as a table thing.
-    const moments = new TavernMoments3d({ scene, room: view, ui: { prepend() {} } as unknown as HTMLElement, seated: () => false });
+    const moments = new TavernMoments3d({ scene, room: view, ui: { prepend() {} } as unknown as HTMLElement });
     for (let i = 0; i < 20; i++) moments.onEvent({ t: 'coins', guestId: i, mess: { ...mess[0]!, tip: 1 } });
-    for (let i = 0; i < 90; i++) moments.update(1 / 30, i / 30, true, n);
+    for (let i = 0; i < 90; i++) moments.update(1 / 30, i / 30, true);
     const jar = cost(moments.parts.jar);
     expect(jar.calls).toBeLessThanOrEqual(2);
     const things = { calls: extra.calls - all.calls + roomCost.calls + jar.calls, tris: extra.tris - all.tris + roomCost.tris + jar.tris };

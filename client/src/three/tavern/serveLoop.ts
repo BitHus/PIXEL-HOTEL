@@ -5,6 +5,13 @@
 import { getMaterialType, guestsTrayCanServe, type Guest, type TavernState } from '@pixel-hotel/shared';
 import type { TableStop } from '../../api/apiShared.ts';
 
+/** Use the departing guest's last visible order and the tray still in hand. */
+export function spareTrayHint(guestId: number, view: Pick<TavernState, 'guests' | 'tray'>): string | null {
+  const order = view.guests.find(g => g.id === guestId && g.phase === 'order')?.order;
+  if (!order || order.riddle || !view.tray.some(m => m.item === order.item)) return null;
+  return `A guest left. You can still serve the ${getMaterialType(order.item).name} on your tray to another guest.`;
+}
+
 /** Suggest the least patient guest among the remaining eligible tables. */
 export function secondStopHint(stops: readonly TableStop[], guests: readonly Guest[]): string | null {
   let best: TableStop | undefined;

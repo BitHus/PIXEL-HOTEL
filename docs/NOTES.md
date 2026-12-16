@@ -1,5 +1,25 @@
 # NOTES
 
+16 Dec FISH SUPPER. Catch results and Goal use the same visible, cookable recipes as the stove. A lake catch offers normal tavern travel. New casts invalidate it. Home ponds stay on the land. A fresh 360 px Chromium outing turned a baitless 17 cm perch and starter turnip into one plate on the menu at 24 coins. Travel and stove access in that outing used test hooks. A separate 24 cm catch returned via To tavern.
+
+16 Dec PREP TABLE. The purchase sheet explains the edge rule and Build previews the extra dishes on valid placement. A broad prep top fades if it obscures the player after coming upstairs. At 412 px this worked both on the usual return tile and when the table displaced the arrival.
+
+16 Dec KITCHEN AND CELLAR. Stove shortcut uses the normal door walk. Only newly built cellars move the free rack to the back wall. A cellar guide for upstairs jobs points to the return door. Occupied casks over capacity stay collectible without allowing refills.
+
+16 Dec CATCH. The stove selects one visible recipe for a lake fish in the bag, preferring ready dishes and falling back to an ingredient hint. A potato can put pie ahead of a dish missing a turnip. A weekly favourite uses the same shortcut if it is the catch. Drink hints use discovered pairings only.
+
+16 Dec SERVICE. Collect from the stove or barrel, then choose the station in the message to stock it manually. Works from a panel and on direct collection. The gold arrow uses the same guest ID as Next. An expired order with matching tray stock explains that the player can still serve it. Food order text now points to the hatch. Chromium checks used a seeded catch and a short patience timer.
+
+16 Dec RACE AGAIN. The bell starts the first rush. The bar offers another 90-second attempt after a finish or timeout when the whole attempt fits before last round. The night card keeps the opening result and the fastest successful time until dismissed. Times use the tavern clock, session only. The perfect pour goal counts paid orders. An order disc passes its guest ID directly, including on crowded stools. Next highlights the first ready card when orders match. A missed first cooking confirmation recovers from plated stock after reload.
+
+16 Dec BEHIND THE BAR. A low wooden step raises the player behind modular bars on clear staff cells. The step follows the bar on rotation and stays out of picking and navigation. Guest order discs can move aside when they would hide the face. Show the release level calculated from the held duration. A missed pour leaves a gold notch for the next glass until a perfect grade. Reopening the gauge clears any remaining result animation. The meter clears the tap stock mark when the player stands at the counter. No new state in saves or changes to grades and tips.
+
+16 Dec TAVERN. Closing still dims the candles. Removed the automatic chair flip on empty nights. The serving hatch subtracts tray and stash plates from revealed orders and lists shortfalls in patience order. Stock moves only as many as needed into one compatible slot. The opening timer names its goal. The first harvest prefers unspliced turnips but any ripe plant still counts. The cooking guide requires turnips. The workshop applause bell reuses the nearby guest cheer after a successful play in the shop. The worn lute plays two idle strokes with free hands and motion enabled.
+
+16 Dec D12/D17/D16. Prospecting checks diggable routes on entry, resume and descent. The hint uses only visible ore in glint range. Exit text distinguishes the mine from the crypt. Return to the first blue light to retry a finished trail. The best stays for this floor. Matching dock and stair weaves use existing block IDs and geometry in room and realm. No change to saves or rewards.
+
+16 Dec GA6. The weekly fish rotates through base fish on Monday UTC. The catch card and hook show the featured species. A recorded fish takes one of the existing aquarium slots while featured. A direct tap on the glass stays on the aquarium even beside a chair. Session goals compare each species with its own previous record. No prizes or changes to catch odds.
+
 16 Dec OPENING RUSH. The first 90 seconds count served events, including each tray handover. The third delivery fixes your time. This personal challenge is session-only and omitted on reload, with no payout or save changes. The cooking guide waits for tutorial supplies and follows unspliced turnips that are growing or ready before suggesting more planting.
 
 16 Dec OPEN TAVERN. The owner opened the fronts of both work areas. The original apart layout positions, staff zone, serving hatch, doors and separate cellar stay. The former partitions are floor in navigation and in 3D. Local Chromium crossed both openings and entered the cellar. The bell sits above the folded games. Recipe hints check seeds in the bag and the cooking guide can point to the garden when no dish is possible.

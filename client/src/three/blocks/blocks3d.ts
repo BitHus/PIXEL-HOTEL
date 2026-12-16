@@ -10,7 +10,7 @@ import { BLOCK_H, BLOCK_W, blockInstances, blockY, groupBy, isTopOfStack, nextHe
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { crackTexture, lookFaces } from './blockTextures.ts';
 import { roomTone } from './heightReads.ts';
-import { stairGeometry } from './stairGeo.ts';
+import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
@@ -32,6 +32,7 @@ const geo = new THREE.BoxGeometry(BLOCK_W, BLOCK_H, BLOCK_W);
 const crackGeo = new THREE.BoxGeometry(BLOCK_W + 0.012, BLOCK_H + 0.012, BLOCK_W + 0.012);
 // STYLE 7: stairs blocks share the look's materials on a stepped mesh (one instanced mesh per look + shape).
 const stairGeo = stairGeometry();
+const landingGeo = landingGeometry();
 const stairCrackGeo = stairGeometry(0.012);
 const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
@@ -165,7 +166,9 @@ export class BlockLayer3d {
       const stairs = key.endsWith(STAIRS);
       const shaped = SHAPED.exec(key);
       if (shaped) return { geo: shapeGeometry(shaped[1] as ShapeKind), mat: materialsOf(looks.get(key.slice(0, shaped.index))!), shadow: true };
-      return { geo: stairs ? stairGeo : geo, mat: materialsOf(looks.get(stairs ? key.slice(0, -STAIRS.length) : key)!), shadow: true };
+      const look = looks.get(stairs ? key.slice(0, -STAIRS.length) : key)!;
+      const steps = look.pattern === 'landing' ? landingGeo : stairGeo;
+      return { geo: stairs ? steps : geo, mat: materialsOf(look), shadow: true };
     }, true);
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;

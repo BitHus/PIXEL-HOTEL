@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { CHAIRS_PER_TABLE, CLOSED_VEIL, JAR_FULL_TIPS, LIGHT_DELAY_S, LIGHT_GAP_S, SNUFF_GAP_S, candleOrder, candlesLit, chairSpots, chairsUp, isTip, jarLevel, veilStep } from './moments.ts';
+import { CLOSED_VEIL, JAR_FULL_TIPS, LIGHT_DELAY_S, LIGHT_GAP_S, SNUFF_GAP_S, candleOrder, candlesLit, isTip, jarLevel, veilStep } from './moments.ts';
 
 describe('D26 tavern moments (look only)', () => {
   it('a tip is a perfect-pour / speed tip inside the coins or a gem', () => {
@@ -17,15 +17,6 @@ describe('D26 tavern moments (look only)', () => {
     expect(jarLevel(JAR_FULL_TIPS)).toBe(1);
     expect(jarLevel(JAR_FULL_TIPS * 5)).toBe(1);
     fc.assert(fc.property(fc.nat(100), (n) => jarLevel(n + 1) >= jarLevel(n)));
-  });
-
-  it('chairs go up only when closed, empty, you are standing and not building', () => {
-    const base = { open: false, guests: 0, seated: false, building: false };
-    expect(chairsUp(base)).toBe(true);
-    expect(chairsUp({ ...base, open: true })).toBe(false);
-    expect(chairsUp({ ...base, guests: 1 })).toBe(false);
-    expect(chairsUp({ ...base, seated: true })).toBe(false);
-    expect(chairsUp({ ...base, building: true })).toBe(false);
   });
 
   it('opening lights the candles one by one, closing puts them out in reverse; reduced motion = at once', () => {
@@ -63,29 +54,5 @@ describe('D26 tavern moments (look only)', () => {
     expect(veilStep(CLOSED_VEIL, true, 100, false)).toBe(0);
     expect(veilStep(0, false, 0, true)).toBe(CLOSED_VEIL);
     expect(veilStep(CLOSED_VEIL, true, 0, true)).toBe(0);
-  });
-
-  it('chairs go up on the nearest table in reach, on its top, at most a few a table, never on one spot', () => {
-    const table = { uid: 1, x: 100, y: 100, w: 64, d: 32 };
-    const chairs = [
-      { uid: 10, x: 100, y: 132 },
-      { uid: 11, x: 100, y: 68 },
-      { uid: 12, x: 68 - 16, y: 100 },
-      { uid: 13, x: 132 + 16, y: 100 },
-      { uid: 14, x: 116, y: 132 },
-      { uid: 15, x: 400, y: 400 }, // far from every table
-    ];
-    const spots = chairSpots(chairs, [table]);
-    expect(spots.length).toBe(CHAIRS_PER_TABLE);
-    expect(spots.some((s) => s.chairUid === 15)).toBe(false);
-    for (const s of spots) {
-      expect(s.tableUid).toBe(1);
-      expect(Math.abs(s.x - table.x)).toBeLessThanOrEqual(table.w / 2);
-      expect(Math.abs(s.y - table.y)).toBeLessThanOrEqual(table.d / 2);
-    }
-    for (let i = 0; i < spots.length; i++) for (let j = i + 1; j < spots.length; j++) expect(Math.hypot(spots[i]!.x - spots[j]!.x, spots[i]!.y - spots[j]!.y)).toBeGreaterThan(1);
-    // The chair south of the table: its back points south (+y = +z, yaw 0).
-    expect(spots.find((s) => s.chairUid === 10)!.yaw).toBeCloseTo(0);
-    expect(chairSpots(chairs, [])).toEqual([]);
   });
 });

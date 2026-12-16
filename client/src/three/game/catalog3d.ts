@@ -5,7 +5,7 @@ import {
   isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
-  ownedClothing,
+  ownedClothing, PREP_BONUS,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
@@ -120,7 +120,10 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     return {
     buyItem: async (typeId: string): Promise<void> => {
       const t = getFurnitureType(typeId);
-      const sure = await confirmBuy(ui, { name: t.name, detail: `Goes into your bag. For ${WHERE[t.placeIn]}.`, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
+      const detail = typeId === 'prep_table'
+        ? `Goes into your bag. For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
+        : `Goes into your bag. For ${WHERE[t.placeIn]}.`;
+      const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
       const r = await call.catalog(typeId);
       if (!r) return toast(`Not enough ${moneyWords()}.`);

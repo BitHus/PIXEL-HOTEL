@@ -2,10 +2,12 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { getMaterialType, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { orePair } from './prospect.ts';
+import { nextProspect, orePair } from './prospect.ts';
+import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
@@ -14,6 +16,7 @@ export interface MineHud3d {
   show(on: boolean): void;
   refresh(run: DungeonRun): void;
   prospect(enabled: boolean): void;
+  prospectHint(run: DungeonRun, lit: ReadonlySet<number>, rig: CameraRig, from: { x: number; y: number }, t: number): void;
   /** MINE LIFT: the deepest depth ever reached (Player.mineDeepest), shown next to the depth. */
   deepest(n: number): void;
   /** The portal arrow: hint (null = none), the screen point of the avatar and of the portal (CSS px). */
@@ -42,6 +45,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const pairLine = el('div', 'mine3d-pair');
   pairLine.hidden = true;
   pairLine.setAttribute('role', 'status');
+  const pairText = el('span');
+  const bearing = el('span', 'mine3d-bearing');
+  bearing.setAttribute('role', 'img');
+  const oreAt = new Vector3();
+  const directions = ['right', 'lower right', 'down', 'lower left', 'left', 'upper left', 'up', 'upper right'];
+  let checkAfter = 0;
+  let count = 0;
+  let fallback = '';
   let lastPair: string | null = null;
   function refreshPair(run: DungeonRun): void {
     if (pairLine.hidden || run.status === 'dead' || run.status === 'left') return;
@@ -49,8 +60,13 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     const key = pair.join(',');
     if (lastPair === key) return;
     lastPair = key;
-    pairLine.classList.toggle('done', pair.length === 2);
-    pairLine.replaceChildren(el('span', '', ['Try collecting 2 ore types', 'Find a different ore', 'Ore pair complete!'][pair.length]));
+    count = pair.length;
+    checkAfter = 0;
+    pairLine.classList.toggle('done', count === 2);
+    fallback = count === 2 ? 'Ore pair complete! Climb out to keep both.' : count ? 'Find a different ore' : 'Try collecting 2 ore types';
+    pairText.textContent = fallback;
+    bearing.hidden = true;
+    pairLine.replaceChildren(pairText, bearing);
     for (let i = 0; i < 2; i++) {
       const slot = el('span', 'mine3d-sample');
       const id = pair[i];
@@ -109,6 +125,30 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     prospect(enabled) {
       pairLine.hidden = !enabled;
       lastPair = null;
+    },
+    prospectHint(run, lit, rig, from, t) {
+      // Route search is independent of the frame rate. Recheck immediately after a bag change.
+      if (pairLine.hidden || count === 2 || run.status !== 'active' || t < checkAfter) return;
+      checkAfter = t + 0.3;
+      const cell = nextProspect(run, lit);
+      const kind = cell === null ? null : run.dig?.kinds[cell];
+      if (cell === null || !kind) {
+        if (!bearing.hidden) {
+          pairText.textContent = fallback;
+          bearing.hidden = true;
+        }
+        return;
+      }
+      const text = `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
+      if (pairText.textContent !== text) pairText.textContent = text;
+      // Project at the same height as the player so the arrow follows camera rotation.
+      const cols = run.map.cols;
+      const to = rig.toScreen(oreAt.set(cell % cols + 0.5, 0.8, Math.floor(cell / cols) + 0.5));
+      const angle = Math.atan2(to.y - from.y, to.x - from.x);
+      bearing.style.transform = `rotate(${angle}rad)`;
+      const direction = directions[(Math.round(angle * 4 / Math.PI) + 8) % 8]!;
+      if (bearing.getAttribute('aria-label') !== direction) bearing.setAttribute('aria-label', direction);
+      if (bearing.hidden) bearing.hidden = false;
     },
     refresh(run) {
       refreshPair(run);

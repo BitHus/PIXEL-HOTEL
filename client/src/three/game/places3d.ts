@@ -505,6 +505,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     /** True while the player is in an away place (the realm). */
     away: (): boolean => away() !== null,
     useDoor,
+    walkToDoor,
     /** A tap on an Inn door (its picture, its spot or just in front): walk onto the spot, then step through. False = no door there. */
     tapDoor(ray: THREE.Raycaster, ground: Point | null): boolean {
       // The floor in front of a door counts too, so a door works while its wall is cut away.
@@ -512,14 +513,22 @@ export function setupPlaces3d(h: Places3dHooks) {
       const id = view.pickDoor(ray) ?? near?.id ?? null;
       if (!id) return false;
       const spot = near?.id === id && ground ? doorWalkPoint(view.room, ground, 8) : spotOf(id);
-      if (!spot) return false;
-      void api.walk(spot).then((path) => {
-        if (!path) return toast('There is no way to that door.');
-        me.follow(path, () => void useDoor(id), true);
-      });
-      return true;
+      return walkToDoor(id, spot);
     },
   };
+
+  function walkToDoor(id: string, spot = spotOf(id)): boolean {
+    if (!spot) return false;
+    const roomId = view.room.id;
+    void api.walk(spot).then((path) => {
+      if (view.room.id !== roomId) return;
+      if (!path) return toast('There is no way to that door.');
+      me.follow(path, () => {
+        if (view.room.id === roomId) void useDoor(id);
+      }, true);
+    });
+    return true;
+  }
 
   function spotOf(id: string): Point | null {
     const d = innDoorSpots(view.room).find((s) => s.id === id);

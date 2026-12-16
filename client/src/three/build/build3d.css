@@ -97,3 +97,22 @@
   white-space: normal;
   flex-wrap: wrap;
 }
+
+/* Preview the stove bonus before committing the table. Leave the placement buttons stationary. */
+.place-bar.docked .prep-preview {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: max-content;
+  max-width: min(280px, 85vw);
+  padding: 6px 10px;
+  color: var(--gold, #feae34);
+  background: #19172e;
+  border-radius: 9px;
+  text-align: center;
+  font-size: 13px;
+  line-height: 1.35;
+  white-space: normal;
+  pointer-events: none;
+}

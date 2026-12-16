@@ -327,10 +327,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       const clock = clockText(leftMs);
       nightClock.textContent = last ? `Last ${clock}` : clock;
       rushBadge.hidden = !rush;
-      rushBadge.textContent = rush ?? '';
+      rushBadge.textContent = rush ? (rush.startsWith('✓') ? rush : `Serve ${rush}`) : '';
       nightChip.classList.toggle('last', last);
       const phase = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
-      nightChip.title = `${phase}. ${clock} left.${rush ? ` Rush: ${rush}` : ''}`;
+      nightChip.title = `${phase}. ${clock} left.${rush ? ` Service rush: ${rushBadge.textContent}` : ''}`;
       nightChip.setAttribute('aria-label', nightChip.title);
     },
     addSignButton(b) {

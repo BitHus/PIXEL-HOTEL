@@ -6,12 +6,28 @@ import { caskSlotViews, caskStatusText, tierLabel } from './caskText.ts';
 const cask: Cask = { rackUid: 5, slot: 1, drink: 'root_ale', mugs: 4, startedAt: 1000 };
 
 describe('cask slot views', () => {
-  it('always gives CASK_SLOTS slots and marks the free ones', () => {
+  it('shows the standard slots and marks the free ones', () => {
     const v = caskSlotViews([cask], 5, 1000);
     expect(v).toHaveLength(CASK_SLOTS);
     expect(v[0]!.cask).toBeNull();
     expect(caskStatusText(v[0]!)).toBe('Free slot.');
     expect(v[1]!.cask).toBe(cask);
+  });
+  it('keeps the fourth batch collectible after a reset and removes its slot on collection', () => {
+    const extra = { ...cask, slot: CASK_SLOTS };
+    const now = extra.startedAt + ripenMinutes(extra.drink).vintage * 60_000;
+    const reset = caskSlotViews([extra], 5, now);
+    expect(reset[CASK_SLOTS]).toMatchObject({ slot: CASK_SLOTS, cask: extra, tier: 'vintage' });
+    expect(reset.filter(v => !v.cask)).toHaveLength(CASK_SLOTS);
+    expect(caskSlotViews([], 5, now)).toHaveLength(CASK_SLOTS);
+    expect(caskSlotViews([], 5, now, 'vintage', CASK_SLOTS + 1)[CASK_SLOTS]!.cask).toBeNull();
+  });
+  it('never offers an empty slot above capacity or a batch from a different rack', () => {
+    const other = { ...cask, rackUid: 6, slot: 2 };
+    const extra = { ...cask, slot: 3 };
+    const views = caskSlotViews([other, extra], 5, 1000, 'vintage', 2);
+    expect(views.map(v => v.slot)).toEqual([0, 1, 3]);
+    expect(views[2]!.cask).toBe(extra);
   });
   it('shows long waits in hours and rounds up without changing the last minute', () => {
     const slot = caskSlotViews([cask], 5, 1000)[1]!;

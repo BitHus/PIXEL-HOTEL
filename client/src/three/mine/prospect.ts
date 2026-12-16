@@ -1,4 +1,4 @@
-import { getMaterialType, getMineBlock, MINE_BLOCKS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
+import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, glintBlocksOf, MINE_BLOCKS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
 
 // Use the same non-filler nodes that glint in the mine. Several stacks of one material count once.
 const ores = new Set(MINE_BLOCKS.flatMap((b) => b.drop && !b.filler && !b.unbreakable ? [b.drop.item] : []));
@@ -13,19 +13,66 @@ export function orePair(bag: RunBag): MaterialId[] {
   return pair;
 }
 
-/** Check once on entry or resume. Never require a steel pick or a descent to finish. */
-export function canProspect(run: Pick<DungeonRun, 'bag' | 'dig'>): boolean {
+/** Search from the current player cell, allowing ordinary digging but never requiring a steel pick. */
+function* reachableOres({ player, map, dig }: DungeonRun) {
+  if (!dig) return;
+  const { cols, rows } = map;
+  const { c, r } = blockAt(player);
+  if (c < 0 || c >= cols || r < 0 || r >= rows) return;
+  const visited = new Uint8Array(cols * rows);
+  for (const prop of map.decor ?? []) if (prop.solid) visited[prop.r * cols + prop.c] = 1;
+  const queue: number[] = [];
+  function visit(cell: number) {
+    if (visited[cell]) return;
+    visited[cell] = 1;
+    queue.push(cell);
+  }
+  visit(r * cols + c);
+  for (let i = 0; i < queue.length; i++) {
+    const cell = queue[i]!;
+    const kind = dig.kinds[cell];
+    if (kind) {
+      const block = getMineBlock(kind);
+      if (block.hard || block.unbreakable) continue;
+      if (block.drop && ores.has(block.drop.item)) yield { cell, item: block.drop.item };
+    } else if (map.blocks[cell] !== 'floor') continue;
+    if (cell % cols > 0) visit(cell - 1);
+    if (cell % cols < cols - 1) visit(cell + 1);
+    if (cell >= cols) visit(cell - cols);
+    if (cell + cols < visited.length) visit(cell + cols);
+  }
+}
+
+/** Check once on entry or resume. Never require a descent to finish. */
+export function canProspect(run: DungeonRun): boolean {
   if (!run.dig) return false;
   const possible = orePair(run.bag);
   if (possible.length === 2) return true;
-  for (const kind of run.dig.kinds) {
-    if (!kind || kind === 'bedrock') continue;
-    const block = getMineBlock(kind);
-    if (block.hard || !block.drop || !ores.has(block.drop.item) || possible.includes(block.drop.item)) continue;
-    possible.push(block.drop.item);
+  for (const { item } of reachableOres(run)) {
+    if (possible.includes(item)) continue;
+    possible.push(item);
     if (possible.length === 2) return true;
   }
   return false;
+}
+
+/** First by route length, restricted to visible ore inside the player's existing glint radius. */
+export function nextProspect(run: DungeonRun, visible: ReadonlySet<number>): number | null {
+  const pair = orePair(run.bag);
+  if (!run.dig || pair.length === 2 || !visible.size) return null;
+  const reach = glintBlocksOf(run.player.skill) * DUNGEON_BLOCK;
+  // The HUD polls while walking. Skip the flood fill when there is no candidate in the light.
+  const candidates = new Set<number>();
+  for (const cell of visible) {
+    const kind = run.dig.kinds[cell];
+    if (!kind) continue;
+    const block = getMineBlock(kind);
+    if (block.hard || !block.drop || !ores.has(block.drop.item) || pair.includes(block.drop.item)) continue;
+    const at = digCellCenter(cell, run.map.cols);
+    if (Math.hypot(at.x - run.player.x, at.y - run.player.y) <= reach) candidates.add(cell);
+  }
+  if (candidates.size) for (const { cell } of reachableOres(run)) if (candidates.has(cell)) return cell;
+  return null;
 }
 
 export function prospectNote(bag: RunBag): string | null {

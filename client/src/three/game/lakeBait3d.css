@@ -22,6 +22,16 @@
 }
 #ui .bait-tray[hidden],
 #ui .bait-sheet[hidden] { display: none; }
+/* A catch or missed bite brings the tray back while its toast is still visible. */
+@media (max-width: 680px) {
+  #ui:not(.inv3d-on):has(.bait-tray:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.ui-hud:not([hidden]) {
+    bottom: var(--bait-toast-bottom);
+  }
+  /* The picker occupies the same space. Keep actionable toasts available. */
+  #ui:has(.bait-sheet:not([hidden])) .toast.ui-hud:not(.toast-chip):not(:has(.toast-action)) { visibility: hidden; }
+}
+/* The toast's dark text outline obscures gradient-filled fish names. */
+#ui:has(.bait-tray:not([hidden])) .toast .rk-name { text-shadow: none; }
 @keyframes bait-in { from { opacity: 0; transform: translate(-50%, 8px); } to { opacity: 1; transform: translate(-50%, 0); } }
 @media (prefers-reduced-motion: reduce) { #ui .bait-tray { animation: none; } }
 
@@ -118,8 +128,9 @@
   color: #fee761;
 }
 #ui .bait-goal.on .bait-rod { color: inherit; }
-#ui .bait-progress { font: 11px/1.25 var(--font); color: #fee761; }
-#ui .bait-progress:empty { display: none; }
+#ui .bait-progress { font: 12px/1.25 var(--font); color: #fee761; text-wrap: pretty; }
+#ui .bait-result { display: block; color: #acf0bc; }
+#ui .bait-warning { display: block; color: #ffbf85; }
 #ui .bait-goals {
   width: min(306px, calc(100vw - 24px));
   box-sizing: border-box;
@@ -149,6 +160,9 @@
   font: 13px/1.2 var(--font);
 }
 #ui .bait-target small, #ui .bait-goal-note { display: block; color: #c0cbdc; font: 11px/1.4 var(--font); }
+#ui .bait-target.bait-weekly { background: #19364a; }
+#ui .bait-weekly small:first-child { color: #8fe6d4; }
+#ui .bait-target[aria-pressed=true] { box-shadow: inset 3px 0 #feae34; }
 
 /* S-1 kept: never over a panel (Travel, Bag...), the open inventory, the crypt or the mine. */
 body.in-crypt3d #ui .bait-tray,

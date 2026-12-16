@@ -104,6 +104,23 @@
 }
 #ui .orders-strip.ev .orders-patience,
 #ui .orders-strip.ev .orders-verb { display: none; }
+#ui .orders-strip.ev .orders-chip:not(.leaving) .orders-verb:not([hidden]) {
+  display: block;
+  position: absolute;
+  bottom: calc(100% + 3px);
+  inset-inline: 3px;
+  border-radius: 8px;
+  background: #ffd37a;
+  box-shadow: 0 0 0 1px #181425, 0 2px 0 #181425;
+  color: #2a160c;
+  font: 13px/17px var(--font), sans-serif;
+  text-shadow: none;
+  text-align: center;
+  pointer-events: none;
+}
+#ui .orders-strip.ev:has(.orders-chip:not(.leaving) .orders-verb:not([hidden])) .orders-bulk.grab-all:not([hidden]) {
+  bottom: calc(100% + 30px);
+}
 
 /* POLISH 9 DEC (manager: crowded edges): face and seat live in a FOOTER row inside the card, under the ring; nothing pokes out
    sideways, so a card never touches its neighbour and the ring stays whole. The seat (stool = bar, table = table) lower right. */
@@ -545,8 +562,22 @@
 
 /* TESTER 9 DEC T3: Grab all / Serve all float 10 px above the row (34 px tall): while one shows, a toast over the row moves up by that
    lane, so 'Perfect pour! Now tap the guest who wants it.' is never cut off under the button. */
-#ui:has(.orders-strip.ev:not([hidden]) .orders-bulk:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
+#ui:has(.orders-strip.ev:not([hidden]) .orders-chip:not(.leaving) .orders-verb:not([hidden])) {
+  --orders-next-h: 20px;
+}
+#ui:has(.orders-strip.ev:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
+  margin-bottom: var(--orders-next-h, 0px);
+}
+#ui:has(.orders-strip.ev:not([hidden]) .serve-all:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
   margin-bottom: 48px;
+}
+#ui:has(.orders-strip.ev:not([hidden]) .grab-all:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
+  margin-bottom: calc(48px + var(--orders-next-h, 0px));
+}
+
+/* At 130% text size a ready tutorial card wraps to four lines. Keep the pour message above it. */
+#ui:has(.orders-strip.learn:not([hidden]) .orders-chip[data-state='ready']):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast {
+  margin-bottom: 28px;
 }
 
 /* TESTER 10 DEC B2: while placing or moving a piece (the docked Place / Rotate / Cancel bar or the item menu, three/build/build3d.css)

@@ -37,7 +37,7 @@ const SHORT: Readonly<Record<string, string>> = {
   first_seed: 'Find a seed',
   plant_dirt: 'Plant the seed',
   plant_turnip: 'Plant turnips',
-  harvest_land: 'Harvest turnips',
+  harvest_land: 'Harvest a crop',
   stone_seed: 'Punch stone',
   splice_first: 'Splice seeds',
   harvest_clay: 'Harvest clay',

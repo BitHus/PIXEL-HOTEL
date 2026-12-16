@@ -1,20 +1,14 @@
 // D26 TAVERN MOMENTS in 3D (ROADMAP D26, IDEAS-14DEC A12 + A8; rules of the moment in moments.ts). LOOK ONLY: no rule, no save, no money.
 // CLOSING (the OPEN sign turns Closed): a soft veil dims the room (the HUD stays bright: the veil is the first child of the UI layer), the
-// candles go out one after another, the big fires burn lower, and once the last guest has left the chairs go up on the tables (upturned
-// copies merged into one batch; the real chairs are hidden through RoomView3d.setHidden, never while building or while you sit).
-// OPENING: the chairs come down at once and the candles light one by one from the bar outward. THE TIP JAR on a free bar piece next to the
-// register fills a step per tip this session and rings empty when you close. Reduced motion: every change at once, no pop.
-// Cost: the jar 2 meshes (no shadow), the chairs up 1 batch (only while closed and empty: never at the busy peak); no new lights.
+// candles go out and fires dim. The jar by the register fills a step per tip this session and rings empty when you close. Reduced motion: every change at once, no pop.
 import * as THREE from 'three';
 import { getFurnitureType, type FurnitureItem, type TavernClientEvent } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { flameGeometry } from '../fx/flame3d.ts';
 import { flames, reducedMotion, U, mat, type Flame } from '../kit.ts';
-import { furnitureModel, SURFACE_Y } from '../models.ts';
-import { mergeStatic } from '../room/mergeStatic.ts';
+import { SURFACE_Y } from '../models.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { seatHeight } from './guestPose.ts';
-import { CANDLE_SIZE_MAX, CLOSED_FIRE, candleOrder, candlesLit, chairSpots, chairsUp, isTip, jarLevel, veilStep } from './moments.ts';
+import { CANDLE_SIZE_MAX, CLOSED_FIRE, candleOrder, candlesLit, isTip, jarLevel, veilStep } from './moments.ts';
 
 /** The tip jar (world units): radius, height of the glass, the coin column's inset. */
 const JAR_R = 0.085;
@@ -28,8 +22,6 @@ export interface MomentsHooks {
   room: RoomView3d;
   /** The HUD layer: the veil goes in first, under every HUD element. */
   ui: HTMLElement;
-  /** Is the own avatar sitting (the chairs stay down while you sit)? */
-  seated(): boolean;
 }
 
 /** The free bar piece nearest the register (where the jar stands), or the register's own piece; null = no bar. */
@@ -41,18 +33,6 @@ export function jarPiece(items: readonly FurnitureItem[]): FurnitureItem | null 
   const taken = new Set(items.map((i) => i.onItemUid).filter((u): u is number => u !== null));
   const free = bars.filter((b) => !taken.has(b.uid)).sort((a, b) => Math.hypot(a.x - from.x, a.y - from.y) - Math.hypot(b.x - from.x, b.y - from.y) || a.uid - b.uid);
   return free[0] ?? from;
-}
-
-/** Pieces whose single seat may go up on a table (one-cell chairs and stools on the floor). */
-function isLoneChair(i: FurnitureItem): boolean {
-  const t = getFurnitureType(i.typeId);
-  return !!t && t.sittable && !t.wall && i.onItemUid === null && t.seats.length === 1 && t.seats[0]!.pose !== 'lie' && t.w === 32 && t.d === 32;
-}
-
-/** Guest tables a chair may go up on (a surface with no seats and no work on it: not the bar, a stove, a barrel, taps or the hatch). */
-function isTable(i: FurnitureItem): boolean {
-  const t = getFurnitureType(i.typeId);
-  return !!t && t.surface && !t.wall && i.typeId !== 'bar' && t.seats.length === 0 && !t.till && !t.taps && !t.stash && !t.cooks && !t.brews;
 }
 
 const inside = (o: THREE.Object3D, root: THREE.Object3D): boolean => {
@@ -76,7 +56,6 @@ function isCandle(f: Flame): boolean {
 export class TavernMoments3d {
   private readonly jar = new THREE.Group();
   private readonly coins: THREE.Mesh;
-  private readonly up = new THREE.Group();
   private readonly veil: HTMLDivElement;
   private veilNow = 0;
   /** The tavern life starts with the player in the tavern (its enter / leave follow the room switches). */
@@ -87,11 +66,8 @@ export class TavernMoments3d {
   private level = 0;
   private popT = 0;
   private itemsSeen: readonly FurnitureItem[] | null = null;
-  private upKey = '';
-  private hidingChairs = false;
   /** On the way in: the veil jumps to where it belongs (nothing replays). */
   private snap = true;
-  private buildOn: () => boolean = () => false;
   /** The flames this moment changed: their own base light and visibility, to put back. */
   private readonly touched = new Map<Flame, { base: number; visible: boolean }>();
   private candles: Flame[] = [];
@@ -115,18 +91,12 @@ export class TavernMoments3d {
     }
     this.jar.add(this.coins, glass);
     this.jar.visible = false;
-    this.up.name = 'tavern-chairs-up';
-    h.scene.add(this.jar, this.up);
+    h.scene.add(this.jar);
     this.veil = document.createElement('div');
     this.veil.className = 'tavern-veil';
     Object.assign(this.veil.style, { position: 'absolute', inset: '0', background: '#120c1e', opacity: '0', pointerEvents: 'none' } satisfies Partial<CSSStyleDeclaration>);
     this.veil.hidden = true;
     h.ui.prepend(this.veil);
-  }
-
-  /** Build mode owns the hidden set while it is on (main.ts wires it once build exists). */
-  setBuildOn(f: () => boolean): void {
-    this.buildOn = f;
   }
 
   /** Every tavern event: a guest who finished with a tip drops it in the jar (counted even while you are away). */
@@ -151,15 +121,14 @@ export class TavernMoments3d {
   leave(): void {
     this.here = false;
     this.restoreFlames();
-    this.chairsDown();
     this.jar.visible = false;
     this.veilNow = 0;
     this.veil.style.opacity = '0';
     this.veil.hidden = true;
   }
 
-  /** Every frame while the tavern life runs. `open` = the sign; `guests` = how many guests are in the tavern. */
-  update(dt: number, t: number, open: boolean, guests: number): void {
+  /** Every frame while the tavern life runs. `open` = the sign. */
+  update(dt: number, t: number, open: boolean): void {
     if (this.open !== open) {
       const was = this.open;
       this.open = open;
@@ -181,7 +150,6 @@ export class TavernMoments3d {
     if (items !== this.itemsSeen) {
       this.itemsSeen = items;
       this.placeJar(items);
-      this.upKey = '';
       this.flameCount = -1; // rebuilt models bring new flames
     }
     if (flames.length !== this.flameCount) this.collectFlames();
@@ -196,23 +164,6 @@ export class TavernMoments3d {
     this.veil.style.opacity = this.veilNow.toFixed(3);
     // The candles and fires.
     this.drawFlames(open, t - this.turnedAt, reduced);
-    // The chairs.
-    const building = this.buildOn();
-    const want = chairsUp({ open, guests, seated: this.h.seated(), building });
-    if (building && this.hidingChairs) {
-      this.hidingChairs = false;
-      this.clearUp();
-      this.upKey = '';
-      this.h.room.setHidden(new Set()); // build mode takes the hidden set over
-      return;
-    }
-    if (building) return;
-    const key = want ? 'up' : '';
-    if (key !== this.upKey) {
-      this.upKey = key;
-      if (want) this.chairsUpNow(items);
-      else this.chairsDown();
-    }
   }
 
   private placeJar(items: readonly FurnitureItem[]): void {
@@ -301,55 +252,7 @@ export class TavernMoments3d {
     this.flameCount = -1;
   }
 
-  /** Empties the upturned chairs' batch (its merged geometry is its own). */
-  private clearUp(): void {
-    this.up.traverse((o) => (o as THREE.Mesh).isMesh && (o as THREE.Mesh).geometry.dispose());
-    this.up.clear();
-  }
-
-  private chairsUpNow(items: readonly FurnitureItem[]): void {
-    this.clearUp();
-    const chairs = items.filter(isLoneChair).map((i) => ({ uid: i.uid, ...(this.h.room.centreOf(i.uid) ?? { x: i.x, y: i.y }) }));
-    const tables = items.filter(isTable).flatMap((i) => {
-      const c = this.h.room.centreOf(i.uid);
-      const t = getFurnitureType(i.typeId);
-      if (!c || !t) return [];
-      const turned = i.facing === 'left' || i.facing === 'right';
-      return [{ uid: i.uid, x: c.x, y: c.y, w: turned ? t.d : t.w, d: turned ? t.w : t.d }];
-    });
-    const spots = chairSpots(chairs, tables);
-    if (spots.length === 0) return;
-    const byUid = new Map(items.map((i) => [i.uid, i]));
-    for (const s of spots) {
-      const chair = byUid.get(s.chairUid)!;
-      const table = byUid.get(s.tableUid)!;
-      const t = getFurnitureType(chair.typeId)!;
-      const holder = new THREE.Group();
-      const model = furnitureModel(chair.typeId, t.w, t.d);
-      model.rotation.x = Math.PI; // upside down: the seat on the table, the legs up, the back over the edge
-      model.position.y = seatHeight(chair.typeId) ?? 0.5;
-      holder.add(model);
-      holder.rotation.y = s.yaw;
-      holder.position.set(s.x / U, SURFACE_Y[table.typeId] ?? 0.82, s.y / U);
-      this.up.add(holder);
-    }
-    mergeStatic(this.up, { lite: true });
-    this.up.traverse((o) => ((o as THREE.Mesh).raycast = () => {}));
-    this.hidingChairs = true;
-    this.h.room.setHidden(new Set(spots.map((s) => s.chairUid)));
-  }
-
-  private chairsDown(): void {
-    this.clearUp();
-    if (this.hidingChairs) {
-      this.hidingChairs = false;
-      this.h.room.setHidden(new Set());
-    }
-    this.upKey = '';
-  }
-
-  /** E2E / tests: the jar, the upturned chairs and the veil. */
-  get parts(): { jar: THREE.Group; up: THREE.Group; veil: HTMLDivElement } {
-    return { jar: this.jar, up: this.up, veil: this.veil };
+  get parts(): { jar: THREE.Group; veil: HTMLDivElement } {
+    return { jar: this.jar, veil: this.veil };
   }
 }

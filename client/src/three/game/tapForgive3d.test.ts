@@ -152,6 +152,32 @@ describe('setupTapForgive3d', () => {
     const s = scene([item(1, 'chair', 0, 0), item(2, 'stove', 48, 0)]);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
   });
+  it('keeps a tap on the aquarium glass when a chair is within finger range', () => {
+    const s = scene([item(1, 'fish_tank', 0, 0), item(2, 'chair', 32, 0)]);
+    expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 })))?.uid).toBe(2);
+  });
+  it('while walking a finger drifting onto the counter still gets Taps, leaving the rest of the bar alone', () => {
+    const tv = { guests: [], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+    const bar = item(1, 'bar', 32, 0);
+    const stand = { ...item(2, 'tap_stand', 0, 0), onItemUid: bar.uid };
+    const s = scene([bar, stand], tv);
+    const drift = { x: 219, y: 200 };
+    expect(s.view.pick(s.rayAt(s.f.aim(drift)))?.uid).toBe(bar.uid);
+    expect(s.view.pick(s.rayAt(s.f.aim(drift, true)))?.uid).toBe(stand.uid);
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 }, true)))?.uid).toBe(bar.uid);
+  });
+  it('a walking touch between a stand and the next busy bar section keeps the stand, but a direct hit on that section stays', () => {
+    const guest = { id: 8, x: 180, y: 120, path: [], seated: true, facing: 'down', phase: 'order', order: { item: 'root_ale' } } as unknown as Guest;
+    const tv = { guests: [guest], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+    const stand = { ...item(2, 'tap_stand', 0, 0), onItemUid: 1 };
+    const s = scene([item(1, 'bar', -32, 0), stand, item(3, 'bar', 38, 0)], tv);
+    const gap = { x: 219, y: 200 };
+    expect(s.view.pick(s.rayAt(gap))).toBeNull();
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 184.5, y: 200 }, true)))?.uid).toBe(stand.uid);
+    expect(s.view.pick(s.rayAt(s.f.aim(gap, true)))?.uid).toBe(stand.uid);
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 230, y: 200 }, true)))?.uid).toBe(3);
+  });
   it('a tap on a plain table uses the nearest usable thing (a chair beside it)', () => {
     const s = scene([item(1, 'table', 0, 0), item(2, 'chair', 40, 0)]);
     const at = { x: 200 + 10, y: 200 };

@@ -42,6 +42,8 @@ export interface RoomDrops3dHooks {
   popups: GainPopups;
   /** The avatar's feet in scene units (the fly-in target). */
   avatar(): { x: number; z: number };
+  /** Height of the staff boards at a drop's room position, in world units. */
+  stepY(p: { x: number; y: number }): number;
   /** Something went into the bag (hotbar counts). */
   bagChanged(): void;
   /** False while another scene draws (mine, crypt): no steps then. */
@@ -67,6 +69,12 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
   const views = new Map<number, View>();
+  const px = { x: 0, y: 0 };
+  const stepY = (x: number, z: number): number => {
+    px.x = x * U;
+    px.y = z * U;
+    return h.stepY(px);
+  };
   let drops: RoomDrop[] = [];
   let roomId: number | null = null;
   let wait = 0;
@@ -137,14 +145,14 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         if (d.state === 'magnet' && v.hop < 1) {
           // First a little jump where it lies, then it comes.
           v.hop += dt / HOP_S;
-          v.root.position.set(v.x, popHeight(d) / U + hopLift(v.hop), v.z);
+          v.root.position.set(v.x, stepY(v.x, v.z) + popHeight(d) / U + hopLift(v.hop), v.z);
           continue;
         }
         v.x += (d.x / U - v.x) * k;
         v.z += (d.y / U - v.z) * k;
         const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
         const arc = d.state === 'magnet' ? magnetLift(Math.hypot(d.x - me.x * U, d.y - me.z * U)) : 0;
-        v.root.position.set(v.x, popHeight(d) / U + bob + arc, v.z);
+        v.root.position.set(v.x, stepY(v.x, v.z) + popHeight(d) / U + bob + arc, v.z);
         const chunk = v.root.getObjectByName('chunk');
         if (chunk) chunk.rotation.y = t * 2 + d.id;
       }
@@ -160,15 +168,15 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
         if (v.hop < 1) {
           // Picked up without a magnet pull: it still hops first.
           v.hop += dt / HOP_S;
-          v.root.position.set(v.x, hopLift(v.hop), v.z);
+          v.root.position.set(v.x, stepY(v.x, v.z) + hopLift(v.hop), v.z);
           continue;
         }
         v.fly += dt / FLY_IN_S;
         const c = flyCurve(v.fly);
-        v.root.position.set(v.x + (me.x - v.x) * c.p, 0.9 * c.p + c.lift, v.z + (me.z - v.z) * c.p);
+        v.root.position.set(v.x + (me.x - v.x) * c.p, stepY(v.x, v.z) * (1 - c.p) + (0.9 + stepY(me.x, me.z)) * c.p + c.lift, v.z + (me.z - v.z) * c.p);
         v.root.scale.setScalar(SCALE * Math.max(0.01, c.scale));
         if (v.fly >= 1) {
-          fx.pop(me.x, 0.9, me.z, v.color);
+          fx.pop(me.x, 0.9 + stepY(me.x, me.z), me.z, v.color);
           audio3d.pickup(v.rank); // D19 GS3: a clink per piece by rank, rising in a quick row
           disposeOwn(v.root);
           views.delete(id);

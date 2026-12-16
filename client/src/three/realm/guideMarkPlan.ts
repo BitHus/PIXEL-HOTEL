@@ -191,7 +191,9 @@ export function pickLandMark(step: LandMarkStep, w: LandMarkWorld, prev: LandMar
   // harvest: the nearest grown plant; none grown = the youngest plant (the one just planted), calm.
   const dist = (p: { x: number; z: number }): number => (p.x + 0.5 - w.feet.x) ** 2 + (p.z + 0.5 - w.feet.z) ** 2;
   const order = (a: { x: number; z: number }, b: { x: number; z: number }): number => dist(a) - dist(b) || a.x - b.x || a.z - b.z;
-  const plants = step === 'harvest_turnip' ? w.plants.filter((p) => p.seed === 'turnip_seed' && !p.with) : w.plants;
+  // The first harvest points back to the tutorial crop. Any harvest still counts if it was spliced or lost.
+  const turnips = w.plants.filter((p) => p.seed === 'turnip_seed' && !p.with);
+  const plants = step === 'harvest_turnip' || turnips.length ? turnips : w.plants;
   const ripe = plants.filter((p) => w.now >= p.readyAt).sort(order);
   const young = ripe.length > 0 ? [] : [...plants].sort((a, b) => b.plantedAt - a.plantedAt || order(a, b));
   const p = ripe[0] ?? young[0];

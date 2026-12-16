@@ -35,6 +35,22 @@ import { type ThumbCtx, type ThumbPlace, zoneOf } from './thumbs.ts';
 import { PALM_PX } from './thumbsConfig.ts';
 import { type PourPassTarget, pourPasses } from '../tavern/pourPass.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { placedMarks } from './worldMarkStore.ts';
+import { MARK, type PlacedMark } from './worldMarks.ts';
+
+/** A displaced order disc still belongs to its guest. Outside the visible rim use ordinary tap forgiveness. */
+export function orderDiscGuest(at: Screen, marks: readonly PlacedMark[]): number | null {
+  let guest: number | null = null;
+  let nearest = MARK.orderRim / 2;
+  for (const mark of marks) {
+    if (!mark.tappable || !mark.thing.startsWith('guest:')) continue;
+    const distance = Math.hypot(mark.x - at.x, mark.y - at.y);
+    if (distance > nearest) continue;
+    guest = Number(mark.thing.slice('guest:'.length));
+    nearest = distance;
+  }
+  return guest;
+}
 
 /** The move settings: 'Move with' (null = auto) and CONTROLS BY PLACE (trial, NOTES CONTROLS BY PLACE: the Settings row or ?controls=place). */
 export interface MoveModes3d {
@@ -155,6 +171,7 @@ export interface InputRouter3dHooks {
   /** D9 FURNITURE THAT DOES THINGS (room/interactive3d.ts): asked LAST of the room taps, exact hits only (low priority). */
   interactive?: { tap(ray: THREE.Raycaster): boolean };
   forgive: TapForgive3d;
+  tapOrderDisc(guestId: number): void;
   inventory: Inventory3d;
   /** The tavern's pour (a press anywhere in the tavern while a pour waits). */
   pour: { claims(at: Screen): boolean; down(at: Screen): void; up(tapAt?: Screen): void };
@@ -213,6 +230,8 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   let roomTap: (at: Screen) => void = () => {};
   /** COLD READER round 2: the next room tap uses the exact hit (no forgiveness), set by the pour's pass-through. */
   let exactNext = false;
+  const discAt = (at: Screen) => view.room.kind === 'shop' && !exactNext && !build.busy && !paint.active && blocks.selected === null
+    ? orderDiscGuest(at, placedMarks()) : null;
   const stick = createStick3d(h.canvas, h.ui, {
     // A run's own press handles taps; the stick must still be on there (Q8), so the run counts as Both (Same) or Joystick (By place).
     mode: () => (h.mineOrCrypt() && !runStickOn(modes.controls()) ? 'both' : moveMode()),
@@ -324,12 +343,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (build.tap(at)) return;
       // FREE LOOK: a room tap acts (serve, use, sit, walk): a look around eases back onto the avatar.
       rig.acted();
+      const guestId = discAt(at);
+      if (guestId !== null) return h.tapOrderDisc(guestId);
       if (cat.tap(rayAt(at))) return;
       // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
       if (h.people?.tap(rayAt(at).ray)) return;
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
       const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
-      const r = rayAt(exact ? at : forgive.aim(at));
+      const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));
       const ground = view.groundPoint(r);
       if (seatedNow() && tapsSelf(r)) return standUp();
       if (usables.tap(r)) return;
@@ -394,6 +415,12 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
   // stands right beside it); that piece is then used exactly.
   h.pourPass?.((at, waitedGuest) => {
     if (panels.open !== null || view.room.kind !== 'shop') return false;
+    const guestId = discAt(at);
+    if (guestId !== null) {
+      if (!pourPasses({ kind: 'guest', id: guestId }, waitedGuest, null)) return false;
+      roomTap(at);
+      return true;
+    }
     const c = forgive.choose(at);
     const hit = view.pick(rayAt(at));
     let target: PourPassTarget = null;

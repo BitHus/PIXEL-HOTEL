@@ -9,6 +9,31 @@ import { faceFor, poseFor } from './pose3d.ts';
 
 const TABLE = { hair: HAIR, top: TOPS, bottoms: BOTTOMS, hat: HATS, outer: OUTER } as const;
 
+describe('worn lute', () => {
+  const idle = { state: 'idle', gesture: null, carry: false, phase: 0, t: 0.3, seed: 0, walkMix: 0 } as const;
+
+  it('holds the neck steady and strums with the free hand', () => {
+    const rest = poseFor({ ...idle, lute: true, t: 2 }).rot;
+    const stroke = poseFor({ ...idle, lute: true }).rot;
+    expect(poseFor(idle).rot.handL).toEqual({ x: 0, y: 0, z: 0 });
+    expect(stroke.handL.z).toBeGreaterThan(1);
+    expect(stroke.handL).toEqual(rest.handL);
+    expect(Math.abs(stroke.handR.z - rest.handR.z)).toBeGreaterThan(0.2);
+  });
+
+  it.each([
+    ['tray', { carry: true }],
+    ['walking', { state: 'walk', walkMix: 1 }],
+    ['slowing down', { walkMix: 0.3 }],
+    ['gesture', { gesture: 'wave' }],
+    ['seated', { state: 'sit' }],
+    ['tool', { tool: true }],
+  ] as const)('leaves the %s pose unchanged', (_, action) => {
+    const input = { ...idle, ...action };
+    expect(poseFor({ ...input, lute: true })).toEqual(poseFor(input));
+  });
+});
+
 describe('3D avatar parts', () => {
   it('has a 3D part for every clothing id', () => {
     // EI-R2: the old body has no back / hand / face / shoes slot (it is off: BLOCKY_CHARACTERS); the blocky doll draws those.

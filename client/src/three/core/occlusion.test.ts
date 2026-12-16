@@ -1,9 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { canOcclude, FADE_HOLD_GROW, FADE_SCAN_MOVE, fadeKept, fadeScanDue, fadeWanted, fadeWantedParts, occludesAvatar, occluderBoxes, OCCLUDE_MIN_SPAN, type Box3u } from './occlusion.ts';
+import { canOcclude, FADE_HOLD_GROW, FADE_SCAN_MOVE, fadeKept, fadeScanDue, fadeWanted, fadeWantedParts, prepTableHidesBody, occludesAvatar, occluderBoxes, OCCLUDE_MIN_SPAN, type Box3u } from './occlusion.ts';
 
 const box = (x: number, z: number, h: number): Box3u => ({ minX: x - 0.5, maxX: x + 0.5, minY: 0, maxY: h, minZ: z - 0.5, maxZ: z + 0.5 });
 const avatar = { x: 0, z: 0 };
 const g = { x: 0, z: 1 }; // camera on the +z side
+
+it('fades a broad prep top directly in front of the player but leaves a clear aisle and small props alone', () => {
+  const top = { ...box(0, 1, 0.96), minX: -1, maxX: 1, minY: 0.85 };
+  expect(prepTableHidesBody(false, [top], avatar, g)).toBe(true);
+  expect(prepTableHidesBody(false, [top], avatar, { x: 0, z: -1 })).toBe(false);
+  expect(prepTableHidesBody(false, [top], { x: 0, z: -2 }, g)).toBe(false);
+  expect(prepTableHidesBody(false, [{ ...top, maxX: 0.1, minX: -0.1, minZ: 0.6 }], avatar, g)).toBe(false);
+});
 
 describe('occludesAvatar', () => {
   it('a tall piece between avatar and camera hides it', () => expect(occludesAvatar(box(0, 1.5, 2), avatar, g)).toBe(true));

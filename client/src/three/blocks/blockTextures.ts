@@ -132,7 +132,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     }
     case 'dock':
     case 'landing': {
-      // Long boards with paired iron nail heads. Rope on the pier, painted tread edges on the steps.
+      // The same woven ropes cross the dock boards, stair treads and risers.
       for (let y = 0; y < S; y += 8) {
         g.fillStyle = dark;
         g.fillRect(0, y, S, 1);
@@ -141,21 +141,16 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         g.fillStyle = dark;
         for (const x of [3, 27]) g.fillRect(x, y + 4, 2, 2);
       }
-      if (look.pattern === 'dock') {
-        for (const x of [7, 21]) {
-          g.fillStyle = dark;
-          g.fillRect(x - 1, 0, 6, S);
-          g.fillStyle = hex('sand');
-          g.fillRect(x, 0, 4, S);
-          g.fillStyle = detail;
-          for (let y = -1; y < S; y += 4) {
-            g.fillRect(x, y + 1, 2, 2);
-            g.fillRect(x + 2, y, 2, 2);
-          }
-        }
-      } else {
+      for (const x of [7, 21]) {
+        g.fillStyle = dark;
+        g.fillRect(x - 1, 0, 6, S);
+        g.fillStyle = hex('sand');
+        g.fillRect(x, 0, 4, S);
         g.fillStyle = detail;
-        for (const y of [2, 28]) g.fillRect(0, y, S, 2);
+        for (let y = -1; y < S; y += 4) {
+          g.fillRect(x, y + 1, 2, 2);
+          g.fillRect(x + 2, y, 2, 2);
+        }
       }
       break;
     }

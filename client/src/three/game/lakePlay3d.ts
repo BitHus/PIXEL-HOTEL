@@ -16,6 +16,7 @@ import {
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
+import { fishSupper } from '../../ui/fishSupper.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -25,6 +26,7 @@ import { leafyTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
+import { weeklyFish } from './fishGoal.ts';
 import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
@@ -76,6 +78,8 @@ export interface Lake3dHooks {
   afterChange(): void;
   /** L2e TOWN PARK: stepping onto the park's south gate (the door cells) walks back onto the castle square. Absent = no gate (park off). */
   toTown?(): void;
+  /** Same destination as the tavern pin on the travel map. */
+  toTavern?(): void;
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
@@ -307,8 +311,9 @@ export function setupLake3d(h: Lake3dHooks) {
   function push(t: 'press' | 'release' | 'tap'): void {
     if (session) queue.push({ t });
   }
-  function endFishing(): void {
-    void refreshBait();
+  type SupperCard = { id: string; add: (recipe: string) => void };
+  function endFishing(card?: SupperCard): void {
+    void refreshBait(card);
     session = null;
     target = null;
     casting = false;
@@ -362,10 +367,15 @@ export function setupLake3d(h: Lake3dHooks) {
   let checkAt = 0;
   let arrivedAt: Point | null = null; // where this lake visit began
   let stirred = false; // walked or cast since arriving
-  async function refreshBait(): Promise<void> {
+  async function refreshBait(card?: SupperCard): Promise<void> {
+    const cast = gen;
     if (!active && !realmOn) return tray.show(false);
     const inv = await api.getInventory();
     if (!active && !realmOn) return tray.show(false); // S-1: left while the bag was read
+    if (card && cast === gen) {
+      const recipe = fishSupper(card.id, inv.materials);
+      if (recipe) card.add(recipe);
+    }
     tray.refresh(inv.materials);
     void readBook();
   }
@@ -554,10 +564,19 @@ export function setupLake3d(h: Lake3dHooks) {
       }
     }
     if (s.phase !== 'done') return;
+    let supper: SupperCard | undefined;
     if (caught) {
       const type = getCatchType(caught.id);
       const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
-      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`]);
+      const cast = gen;
+      const lakeRoom = parkRoom;
+      const action = active && !inPond && type.kind === 'fish' && h.toTavern ? {
+        label: 'To tavern',
+        run: () => {
+          if (active && !inPond && parkRoom === lakeRoom && cast === gen && !casting && !session && !parkourOn()) h.toTavern?.();
+        },
+      } : undefined;
+      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`], action);
       // D14 (outdoors/fishShowCatch3d.ts): size stars, the near-record line, the hold-up pose and the record fanfare.
       const moment = catchMoment(caught.id, caught.rank, caught.cm, bestCm[caught.id] ?? 0);
       me.c.gesture('cheer', type.kind === 'fish' ? moment.holdMs : 900);
@@ -567,15 +586,19 @@ export function setupLake3d(h: Lake3dHooks) {
       // FISHING 10 Dec: the card's last line: the old best a record beat, or the Book tally a first catch of this pond raised.
       const old = bestCm[caught.id] ?? 0;
       const inBase = BASE_CATCH_TYPES.some((c) => c.id === caught.id);
+      const weekly = caught.id === weeklyFish(Date.now()).id;
       const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
-        : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? '';
+        : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (weekly && old > 0 ? `Your best: ${old} cm` : '');
       tray.caught(caught.id, caught.cm, old);
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
-      if (type.kind === 'fish') (inPond && pondShow ? pondShow : show).show({ id: caught.id, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
+      if (type.kind === 'fish') {
+        const add = (inPond && pondShow ? pondShow : show).show({ id: caught.id, weekly, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
+        supper = { id: caught.id, add };
+      }
       h.afterChange();
     }
-    endFishing();
+    endFishing(supper);
   };
 
   const at3 = (p: Point, y: number): THREE.Vector3 => new THREE.Vector3(p.x / U, y, p.y / U);

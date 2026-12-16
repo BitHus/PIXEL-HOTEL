@@ -5,6 +5,19 @@
 import * as THREE from 'three';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 
+/** Match the dock's weave density on the half-depth tread and half-height front faces. */
+export function landingGeometry(): THREE.BufferGeometry {
+  const geo = stairGeometry();
+  const pos = geo.getAttribute('position');
+  const normal = geo.getAttribute('normal');
+  const uv = geo.getAttribute('uv');
+  for (let i = 0; i < pos.count; i++) {
+    if (normal.getY(i) > 0) uv.setY(i, 0.5 - pos.getZ(i) / BLOCK_W);
+    if (normal.getZ(i) > 0) uv.setY(i, 0.5 + pos.getY(i) / BLOCK_H);
+  }
+  return geo;
+}
+
 /** The two step boxes (centre and size, in a block-centred frame: y from -BLOCK_H / 2 to + BLOCK_H / 2). Pure numbers, tested. */
 export function stairSteps(w = BLOCK_W, h = BLOCK_H): { cx: number; cy: number; cz: number; sx: number; sy: number; sz: number }[] {
   return [

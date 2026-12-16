@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { AQUARIUM_FISH_MAX, AQUARIUM_TANKS_MAX, getCatchType, swimAt, tankFish, type FishRecord, type FurnitureItem, type GameAPI, type TankFish } from '@pixel-hotel/shared';
 import { mergedFishMesh } from '../fx/fishShowMerge.ts';
 import { buildFish3d } from '../game/catchShow3d.ts';
+import { weeklyFish } from '../game/fishGoal.ts';
 import { reducedMotion } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 
@@ -115,7 +116,7 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
     void h.api
       .getPlayer()
       .then((p) => {
-        fish = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX);
+        fish = tankFish(p.fishRecords as Record<string, FishRecord> | undefined, AQUARIUM_FISH_MAX, weeklyFish(Date.now()).id);
         fishKey = fish.map((f) => `${f.id}:${f.cm}`).join(',');
         rebuild();
       })
@@ -134,6 +135,9 @@ export function setupFishShowTank3d(h: { scene: THREE.Scene; view: RoomView3d; a
       h.toast?.('Catch fish at the lake: your best ones swim here.');
       return true;
     }
+    const weekly = weeklyFish(Date.now());
+    const featured = fish.find(f => f.id === weekly.id);
+    if (featured) h.toast?.(`Fish of the week · ${weekly.name} · Your best ${featured.cm} cm`);
     // A dart while one is on finishes the old push at once, then starts again.
     if (Number.isFinite(t.dartAt)) t.pushed += dartPush((lastNow - t.dartAt) / DART_MS);
     t.dartAt = lastNow;

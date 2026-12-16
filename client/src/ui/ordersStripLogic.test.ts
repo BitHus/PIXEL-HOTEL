@@ -48,8 +48,22 @@ describe('orders strip logic', () => {
     expect(bestGuestForTrayItem([chip(1, 'b', 'ready')], 'a' as never)).toBeNull();
   });
   it('titles say bar or table', () => {
-    expect(chipTitle({ state: 'ready', where: 'bar' })).toContain('hand it over');
-    expect(chipTitle({ state: 'pouring', where: 'table' })).toContain('Pouring');
+    expect(chipTitle(chip(1, 'root_ale', 'ready', 'bar'))).toContain('hand it over');
+    expect(chipTitle(chip(1, 'root_ale', 'pouring'))).toContain('Pouring');
+  });
+  it('guides a grilled perch order from the hatch to the table without asking for a pour', () => {
+    const meal = chip(1, 'grilled_perch', 'waiting');
+    expect(chipTitle(meal)).toBe('Tap to serve this dish (at a table)');
+    expect(chipVerb(meal, 'Grilled perch')).toBe('Wants Grilled perch: tap here');
+    for (const state of ['queued', 'pouring'] as const) {
+      expect(chipTitle({ ...meal, state })).toContain('serving hatch');
+      expect(chipVerb({ ...meal, state }, 'Grilled perch')).toBe('Going to the serving hatch...');
+    }
+    expect(chipTitle({ ...meal, state: 'ready' })).toContain('Plate ready');
+    expect(chipVerb({ ...meal, state: 'ready' }, 'Grilled perch')).toBe('Plate ready for the table');
+    const mystery = { ...meal, riddle: 'Something from the lake?' };
+    expect(chipTitle(mystery)).toBe(chipTitle({ ...mystery, item: 'root_ale' }));
+    expect(chipVerb(mystery, 'Grilled perch')).toBe('Guess the order: tap here');
   });
 });
 

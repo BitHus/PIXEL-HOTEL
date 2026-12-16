@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { clampAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { clampAnchor, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -37,12 +37,21 @@ describe('pourLook', () => {
     expect(pourGradePop('perfect').tone).toBe('perfect');
     expect(pourGradePop('perfect').sub).toMatch(/tip/);
     expect(pourGradePop('under').tone).toBe('plain');
-    expect(pourGradePop('over').word).not.toBe(pourGradePop('under').word);
+    expect(pourGradePop('under').word).toBe('Hold longer');
+    expect(pourGradePop('over').word).toBe('Release sooner');
   });
 
   it('keeps the gauge on screen and under the top HUD', () => {
     expect(clampAnchor(2, 50, 360, 780, 60, 140, 104)).toEqual({ x: 68, y: 244 });
     expect(clampAnchor(400, 400, 360, 780, 60, 140, 104)).toEqual({ x: 292, y: 400 });
     expect(clampAnchor(180, 900, 360, 780, 60, 140, 104)).toEqual({ x: 180, y: 772 });
+  });
+
+  it('clears the stock count above the tap and moves to either side on short screens', () => {
+    const at = (x: number, y: number) => pourAnchor({ x, y }, { x, y: y - 18 }, 360, 640, 96, 132, 104);
+    expect(at(207, 281)).toEqual({ x: 207, y: 245 });
+    expect(at(207, 249)).toEqual({ x: 159, y: 237 });
+    expect(at(144, 249)).toEqual({ x: 192, y: 237 });
+    expect(pourAnchor({ x: 207, y: 281 }, null, 360, 640, 96, 132, 104)).toEqual({ x: 207, y: 269 });
   });
 });

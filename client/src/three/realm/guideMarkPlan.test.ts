@@ -147,7 +147,8 @@ describe('land mark: harvest', () => {
     expect(pickLandMark('harvest_turnip', w)).toMatchObject({ cell: { x: 14 }, calm: true });
     expect(pickLandMark('harvest_turnip', { ...w, now: 5000 })).toMatchObject({ cell: { x: 14 }, calm: false });
     expect(pickLandMark('harvest_turnip', { ...w, plants: others })).toBeNull();
-    expect(pickLandMark('harvest', w)?.cell.x).toBe(11);
+    expect(pickLandMark('harvest', w)).toMatchObject({ cell: { x: 14 }, calm: true });
+    expect(pickLandMark('harvest', { ...w, plants: others })?.cell.x).toBe(11);
   });
   it('marks the nearest grown plant, lively', () => {
     const m = pickLandMark('harvest', world({ plants, now: 1000 }));

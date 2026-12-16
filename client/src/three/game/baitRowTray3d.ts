@@ -16,7 +16,7 @@ import {
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
-import { goalCatch, goalHint, knownTargets, startGoal, type FishGoal } from './fishGoal.ts';
+import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
 import { baitTrayBottom } from './baitRow.ts';
 
 /** The device key of the remembered bait (a dish id, '' = no bait). */
@@ -56,6 +56,7 @@ export interface BaitTray {
 
 export function createBaitTray(ui: HTMLElement): BaitTray {
   let offers: BaitOffer[] = [];
+  let bag: Partial<Record<MaterialId, number>> | undefined;
   let pick: BaitOffer | null = null;
   let memo: string | null = readPref(); // the remembered dish ('' = no bait); kept in memory too (private mode)
   let shown = false;
@@ -73,12 +74,17 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
   info.append(name, effect, fish);
   let best: Readonly<Record<string, number>> = {};
   let goal: FishGoal | null = null;
+  let weekly = weeklyFish(Date.now());
   const goalButton = el('button', 'bait-goal');
   goalButton.type = 'button';
   goalButton.setAttribute('aria-expanded', 'false');
-  goalButton.append(rod, el('span', '', 'Goal'));
+  const targetIcon = el('img', 'bait-fish-icon');
+  targetIcon.alt = '';
+  goalButton.append(rod, targetIcon, el('span', '', 'Goal'));
   const progress = el('div', 'bait-progress');
+  progress.id = 'bait-progress';
   progress.setAttribute('role', 'status');
+  goalButton.setAttribute('aria-describedby', progress.id);
   info.append(progress);
   tray.append(slot, info, goalButton);
   const sheet = el('div', 'ui-hud bait-sheet');
@@ -91,6 +97,7 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
     const bottom = baitTrayBottom(window.innerHeight, r && r.height > 0 ? r.top : null);
     tray.style.bottom = `${bottom}px`;
     const offset = bottom + Math.max(58, tray.offsetHeight) + 8;
+    ui.style.setProperty('--bait-toast-bottom', `${offset}px`);
     sheet.style.bottom = `${offset}px`;
     sheet.style.maxHeight = `min(46dvh, calc(100dvh - ${offset + 12}px))`;
   };
@@ -112,16 +119,25 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
 
   const drawGoal = (): void => {
     goalButton.classList.toggle('on', !!goal);
-    progress.textContent = '';
+    const target = goal ? goal.species : weekly.id;
+    rod.hidden = !!target;
+    targetIcon.hidden = !target;
+    if (target) targetIcon.src = gainIconUrl(target);
+    progress.textContent = `This week · ${weekly.name}`;
     if (goal) {
-      const id = goal.species || goal.last;
-      const label = id ? getCatchType(id).name : 'Any fish';
-      progress.textContent = goal.catches
-        ? `✓ ${label} · ${goal.cm}\u00a0cm · Best ${goal.best}\u00a0cm`
-        : `Goal: ${label}${goal.best ? ` · Best ${goal.best}\u00a0cm` : ''}`;
-      if (goal.species && pick && !baitFishIds(pick.family).includes(goal.species)) progress.append(' · Remove bait');
+      const label = goal.species ? getCatchType(goal.species).name : 'Any fish';
+      progress.textContent = `${label} · ${goal.catches} caught`;
+      if (goal.catches) {
+        const last = goal.species ? 'Last' : getCatchType(goal.last).name;
+        progress.append(el('span', 'bait-result', `${last} ${goal.cm} cm · Best ${goal.best} cm · ${goalComparison(goal)}`));
+      } else if (goal.best) {
+        progress.append(` · Best ${goal.best} cm`);
+      }
+      if (goal.species && pick && !baitFishIds(pick.family).includes(goal.species)) {
+        progress.append(el('span', 'bait-warning', 'Remove bait for this fish.'));
+      }
     }
-    goalButton.setAttribute('aria-label', goal ? `Fishing goal. ${progress.textContent}. Change goal` : 'Set fishing goal');
+    goalButton.setAttribute('aria-label', goal ? 'Change fishing goal' : 'Set fishing goal');
     if (shown) place();
   };
 
@@ -167,7 +183,7 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
   const openGoals = (): void => {
     closeSheet();
     sheet.classList.add('bait-goals');
-    sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'This session only. Fish vary by water.'));
+    sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'Goals last this session. Fish vary by water.'));
     const option = (id: string, title: string, sub: string) => {
       const button = el('button', 'bait-target');
       button.type = 'button';
@@ -178,6 +194,10 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
         button.append(icon);
       }
       const label = el('span', '', title);
+      if (id === weekly.id) {
+        button.classList.add('bait-weekly');
+        label.prepend(el('small', '', `This week · Changes ${weekly.changes}`));
+      }
       if (sub) label.append(el('small', '', sub));
       button.append(label);
       button.setAttribute('aria-pressed', String(goal?.species === id));
@@ -189,6 +209,10 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       });
       sheet.append(button);
     };
+    const record = (id: string) => best[id] ? ` · Best ${best[id]} cm` : '';
+    option(weekly.id, weekly.name + record(weekly.id), goalHint(weekly.id, pick, bag));
+    const known = knownTargets(best);
+    option('', 'Any fish', known.length ? 'Count every fish you land.' : 'Catch a fish to add it below.');
     if (goal) {
       const clear = el('button', 'bait-target', `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}`);
       clear.type = 'button';
@@ -200,9 +224,9 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       });
       sheet.append(clear);
     }
-    const known = knownTargets(best);
-    option('', 'Any fish', known.length ? 'Count successful casts' : 'Catch a fish to add it below.');
-    for (const f of known) option(f.id, `${f.name} · Best ${best[f.id]} cm`, goalHint(f.id, pick));
+    for (const f of known) {
+      if (f.id !== weekly.id) option(f.id, f.name + record(f.id), goalHint(f.id, pick, bag));
+    }
     sheet.hidden = false;
     sheet.scrollTop = 0;
     goalButton.setAttribute('aria-expanded', 'true');
@@ -245,10 +269,12 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       return shown;
     },
     refresh(materials) {
+      bag = materials;
       offers = baitOffers(materials);
       // The remembered dish while the bag holds it (a used-up bait comes back by itself once you cook more).
       pick = defaultBait(offers, memo);
       draw();
+      // The records refresh that follows redraws open goals with this bag.
       if (!sheet.hidden && !goalsOpen()) openSheet();
     },
     records(records) {
@@ -261,6 +287,12 @@ export function createBaitTray(ui: HTMLElement): BaitTray {
       drawGoal();
     },
     show(on) {
+      // The bank check also covers players still fishing when the weekly pick changes.
+      if (on && Date.now() >= weekly.endsAt) {
+        weekly = weeklyFish(Date.now());
+        drawGoal();
+        if (goalsOpen()) openGoals();
+      }
       if (on === shown) return;
       shown = on;
       tray.hidden = !on;

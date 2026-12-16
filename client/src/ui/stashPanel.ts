@@ -2,7 +2,7 @@
 // ONE CLICK moves a dish each way (a dish in the bag = into the stash, as many as fit; a slot = all its plates back to the bag); no stepper, no Fill.
 // A dish is on the menu only while a slot holds it. Refill all tops up every slot that holds or held a dish. The numbers: shared/src/refill.ts stashView.
 
-import { getMaterialType, stashView, type MaterialId, type StashSlot } from '@pixel-hotel/shared';
+import { getMaterialType, hatchFill, stashView, type MaterialId, type StashSlot } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
@@ -12,6 +12,7 @@ export const STASH_HINT = 'Guests can only order a dish that is in the food stas
 export const STASH_EMPTY_TEXT = 'The food stash has none';
 
 export interface StashHooks {
+  stock?(pieceUid: number, slot: number, dish: MaterialId, qty: number): void;
   /** One click on a dish in the bag: into the stash (as many as fit). */
   put(dish: MaterialId): void;
   /** One click on a slot: all its plates back to the bag. */
@@ -22,7 +23,7 @@ export interface StashHooks {
 
 export interface StashPanel {
   readonly el: HTMLElement;
-  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>): void;
+  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[]): void;
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
@@ -32,12 +33,34 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];
 
   const draw = (): void => {
-    const [pieces, stash, memo, materials] = args;
+    const [pieces, stash, memo, materials, needs = []] = args;
     if (pieces.length === 0) {
       list.replaceChildren(el('div', 'panel-info', 'There is no serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
       return;
     }
     const v = stashView(pieces, stash, memo, materials);
+    const waiting = el('div', 'stash-waiting');
+    if (needs.length && hooks.stock) {
+      waiting.append(el('strong', '', 'Waiting orders'));
+      for (const { dish, missing } of needs) {
+        const have = materials[dish] ?? 0;
+        const fill = hatchFill(v.slots, dish, missing, have);
+        const row = el('div', 'stash-shortfall');
+        const name = getMaterialType(dish).name;
+        const label = el('div', '', name);
+        label.append(el('div', 'catalog-sub', `${missing} needed · ${have} in bag`));
+        row.append(iconBox(materialIconUrl(dish)), label);
+        if (fill) {
+          const button = textButton(`Stock ${fill.qty}`, () => {
+            button.disabled = true;
+            hooks.stock?.(fill.pieceUid, fill.slot, dish, fill.qty);
+          }, 'primary');
+          button.setAttribute('aria-label', `Stock ${fill.qty} × ${name}`);
+          row.append(button);
+        } else row.append(el('span', 'catalog-sub', have > 0 ? 'Free a slot' : 'Cook more'));
+        waiting.append(row);
+      }
+    }
     // The artist's classes: .stash-slots > .stash-slot (+ .empty, .low, .dry) > icon, .stash-name, .stash-count; .stash-bag > .stash-dish.
     const slots = el('div', 'stash-slots');
     v.slots.forEach((s, i) => {
@@ -64,6 +87,7 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
       bag.append(b);
     }
     list.replaceChildren(helpFold(STASH_HINT), slots, refill, el('div', 'catalog-sub stash-bag-head', 'In your bag'), bag);
+    if (waiting.childElementCount) list.prepend(waiting);
   };
 
   draw();

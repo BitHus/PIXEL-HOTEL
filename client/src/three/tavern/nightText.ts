@@ -1,7 +1,7 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
 import { CLAW_TOKEN_CAP, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
-import { goalPreview } from './nightGoals.ts';
+import { goalPreview, PAID_POURS } from './nightGoals.ts';
 
 /**
  * RUN 3D-5 #17: the name of the night's best seat piece. The card can open in another room (the farm): look in the room on screen
@@ -48,7 +48,7 @@ export function nightCardRows(card: NightCard, seatName: string | null): [string
     [moneyWords(true), String(card.gems)],
     ['of it tips', String(card.tips)],
     ['of it house bonus', String(card.extra)],
-    ['Perfect pours', String(card.perfect)],
+    [PAID_POURS, String(card.perfect)],
     ['Renown', `+${card.renown}`],
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);

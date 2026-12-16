@@ -10,9 +10,10 @@ import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
 import { buildDoors } from './doors3d.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
-import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, occluderBoxes, type Box3u } from '../core/occlusion.ts';
+import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, prepTableHidesBody, occluderBoxes, type Box3u } from '../core/occlusion.ts';
 import { staffFacingYaw } from './staffFacing.ts';
 import { barFront } from './barFront.ts';
+import { barSteps, barStepMeshes, BAR_STEP_Y, type BarStep } from './barStep.ts';
 import { tavernLeanOn } from './shell/shellFlags.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
@@ -92,6 +93,21 @@ export class RoomView3d {
   private fadePending = false;
   /** The staff zones behind the bar and the kitchen annex (world px): the working bar pieces never fade while the avatar stands there. */
   private behindBarZones: Rect[] = [];
+  private steps: BarStep[] = [];
+
+  /** Visual lift only, in world units. The building and navigation floor stay flat. */
+  barStepY(p: Point): number {
+    for (const s of this.steps) if (p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h) return BAR_STEP_Y;
+    return 0;
+  }
+
+  /** Block play can cover or uncover the boards without moving any furniture. */
+  setBlockRoom(room: Room): void {
+    this.room = room;
+    if (room.kind !== 'shop') return;
+    const next = barSteps(room, this.items, this.hidden);
+    if (next.length !== this.steps.length || next.some((s, i) => s.x !== this.steps[i]!.x || s.y !== this.steps[i]!.y)) this.rebuildBatch();
+  }
   private readonly avatarPx = { x: 0, y: 0 };
   private hidden = new Set<number>();
   private wallsShow = true;
@@ -270,7 +286,8 @@ export class RoomView3d {
   private rebuildBatch(): void {
     this.clearBatch();
     this.group.updateMatrixWorld(true);
-    const floor: THREE.Mesh[] = [];
+    this.steps = barSteps(this.room, this.items, this.hidden);
+    const floor = barStepMeshes(this.steps);
     const wall: Record<WallSide, THREE.Mesh[]> = { back: [], front: [], left: [], right: [] };
     for (const [uid, m] of this.models) {
       if (m.tall) continue;
@@ -335,7 +352,8 @@ export class RoomView3d {
     for (const [uid, m] of this.models) {
       if (!m.tall) continue;
       const was = this.fading.has(uid);
-      const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) && fadeWantedParts(was, m.parts, avatar, g);
+      const want = !this.hidden.has(uid) && !fadeKept(m.typeId, behindBar) &&
+        (m.typeId === 'prep_table' ? prepTableHidesBody(was, m.parts, avatar, g) : fadeWantedParts(was, m.parts, avatar, g));
       if (want === was) continue;
       changed = true;
       if (want) this.fading.add(uid);

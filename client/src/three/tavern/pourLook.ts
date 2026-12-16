@@ -39,7 +39,7 @@ export function pourBand(range: PourRange): { bottom: number; height: number } {
 /** The word that pops over the tap when the pour is released (the mug goes on the tray in every case). */
 export function pourGradePop(grade: 'under' | 'perfect' | 'over'): { word: string; sub: string; tone: 'perfect' | 'plain' } {
   if (grade === 'perfect') return { word: 'Perfect!', sub: `+${Math.round(POUR_TIP_RATE * 100)}% tip`, tone: 'perfect' };
-  return { word: grade === 'under' ? 'A bit short' : 'Spilled a bit', sub: 'No tip', tone: 'plain' };
+  return { word: grade === 'under' ? 'Hold longer' : 'Release sooner', sub: 'No tip', tone: 'plain' };
 }
 
 /** The screen point the gauge hangs from (its bottom centre), kept inside the view: `half` = half its width, `height` = its
@@ -48,4 +48,14 @@ export function clampAnchor(x: number, y: number, w: number, h: number, half: nu
   const cx = Math.min(Math.max(x, half + 8), Math.max(half + 8, w - half - 8));
   const cy = Math.min(Math.max(y, top + height), h - 8);
   return { x: Math.round(cx), y: Math.round(cy) };
+}
+
+/** Leave the tap count visible. When there is no room above it, move the glass towards the roomier side. */
+export function pourAnchor(stand: { x: number; y: number }, mark: { x: number; y: number } | null,
+  w: number, h: number, half: number, height: number, top: number) {
+  const normal = clampAnchor(stand.x, stand.y - 12, w, h, half, height, top);
+  if (!mark || Math.abs(mark.x - normal.x) >= 44 || normal.y <= mark.y - 18) return normal;
+  if (mark.y - 18 >= top + height) return { x: normal.x, y: Math.round(mark.y - 18) };
+  const side = mark.x < w / 2 ? 1 : -1;
+  return clampAnchor(mark.x + side * 48, normal.y, w, h, half, height, top);
 }

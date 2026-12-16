@@ -1,12 +1,25 @@
 // Serving loop extras (owner YES 4 Dec): one-tap carry flag + target, the carry arc and the look-only perfect streak.
 import { describe, expect, it } from 'vitest';
 import type { Guest, MaterialId, TavernState } from '@pixel-hotel/shared';
-import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, secondStopHint, streakLabel } from './serveLoop.ts';
+import { arcPoints, autoCarryOn, autoCarryTarget, CARRY_ARC_LIFT, nextStreak, secondStopHint, spareTrayHint, streakLabel } from './serveLoop.ts';
 
 const guest = (id: number, item: string | null, phase: Guest['phase'] = 'order'): Guest =>
   ({ id, phase, order: item ? { item: item as MaterialId } : null }) as unknown as Guest;
 const view = (guests: Guest[], tray: string[], serveQueue: number[] = []): Pick<TavernState, 'guests' | 'tray' | 'serveQueue'> =>
   ({ guests, tray: tray.map((item) => ({ item: item as MaterialId })), serveQueue }) as Pick<TavernState, 'guests' | 'tray' | 'serveQueue'>;
+
+describe('spareTrayHint', () => {
+  it('only names a matching item for the departing guest’s visible order', () => {
+    const departing = guest(1, 'root_ale');
+    const state = view([guest(2, 'carrot_cider'), departing, guest(3, null)], ['root_ale']);
+    expect(spareTrayHint(1, state)).toBe('A guest left. You can still serve the Root ale on your tray to another guest.');
+    expect(spareTrayHint(2, state)).toBeNull();
+    expect(spareTrayHint(3, state)).toBeNull();
+    expect(spareTrayHint(4, state)).toBeNull();
+    departing.order!.riddle = { clues: [], text: 'Mystery', answer: 'root_ale', seat: 0 };
+    expect(spareTrayHint(1, state)).toBeNull();
+  });
+});
 
 describe('secondStopHint', () => {
   it('names the most urgent eligible order and explains when to tap it', () => {

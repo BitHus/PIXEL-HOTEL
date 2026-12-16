@@ -19,6 +19,7 @@ export interface CatchInfo {
   recordKind?: 'first' | 'record';
   /** FISHING 10 Dec: one more line under the size (the old best a record beat, the Book tally of a first catch). */
   extra?: string;
+  weekly?: boolean;
   /** D14: size stars (1..3, only on this card; 0 or missing = none). */
   stars?: number;
   /** D14: how long the card and the held-up fish stay at least (ms; the avatar holds it up that long). */
@@ -101,7 +102,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
 
   return {
-    show(c: CatchInfo): void {
+    show(c: CatchInfo): (recipe: string) => void {
       clear();
       const type = getCatchType(c.id);
       const big = c.rank === 'legendary';
@@ -150,6 +151,12 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         bn.textContent = 'LEGENDARY!';
         el.append(bn);
       }
+      if (c.weekly) {
+        const label = document.createElement('div');
+        label.className = 'catch-weekly';
+        label.textContent = 'Fish of the week';
+        el.append(label);
+      }
       el.append(rk, nm, st);
       if (c.extra) {
         const ex = document.createElement('div');
@@ -163,6 +170,15 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       life = Math.max(RANK_MS[c.rank] + (c.extra ? 600 : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
       root.visible = true;
+      // Inventory arrives after the catch. Never attach the line to a later catch.
+      return (recipe) => {
+        if (card !== el || age >= life - 250) return;
+        const supper = document.createElement('div');
+        supper.className = 'catch-supper';
+        supper.textContent = 'Cook now: ' + recipe;
+        el.append(supper);
+        life += 650;
+      };
     },
     update(dtMs: number, t: number): void {
       if (life <= 0) return;

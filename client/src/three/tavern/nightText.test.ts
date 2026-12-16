@@ -18,7 +18,7 @@ describe('tavern night texts', () => {
     expect(bellLine(null, 0)).toContain('Serve 3 in the first 90 seconds!');
     expect(bellLine({ leftMs: 180_000, lastRound: false }, 90_000)).toContain('Tavern night: 3:00 left.');
     for (const night of [null, { leftMs: 180_000, lastRound: false }]) {
-      expect(bellLine(night, 0)).toMatch(/5 payments collected.*2 perfect pours.*3 different items served/);
+      expect(bellLine(night, 0)).toMatch(/5 payments collected.*2 perfect pours paid for.*3 different items served/);
     }
   });
   it('RUN 3D-5 #17: the best seat keeps its piece name when the card opens in another room', () => {

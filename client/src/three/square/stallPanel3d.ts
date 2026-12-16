@@ -76,7 +76,7 @@ function iconOf(r: StallRow): string {
 const NOTE: Record<StallId, string> = {
   seed_barrow: 'Plant seeds in soil and punch them when grown.',
   plank_peg: 'Goes into your bag. Place it from Build mode at home.',
-  hoop_stave: 'Goes into your bag. Bar pieces, taps and the kitchen work anywhere in your tavern.',
+  hoop_stave: 'Goes into your bag. In Build mode, place prep tables against a stove in your tavern kitchen.',
   chip_chisel: 'Blocks go into your bag. A floor or wall is yours forever: put it on a room from the Room panel at home.',
   loose_thread: 'Hats and clothes are counted: every copy is yours to wear or trade. Wear them from Menu, then Avatar.',
   square_anvil: 'Potions go with you into the dungeon and the mine.',

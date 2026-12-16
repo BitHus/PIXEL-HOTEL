@@ -1,5 +1,5 @@
 import { expect, it, vi } from 'vitest';
-import { GUIDE_V2_NEW, getFoodType, tickGuideV2 } from '@pixel-hotel/shared';
+import { createNewPlayer, GUIDE_V2_NEW, getFoodType, tickGuideV2 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
@@ -94,4 +94,97 @@ it('shows seeds in hand at the stove and barrel, then falls back when the last s
   store.inv = store.player = { materials: { turnip_seed: 0, beet_seed: 0 } };
   expect(stove([turnip])).toContain('The Seed Barrow');
   expect(barrel([beet])).toBe('Splice seeds for beet.');
+});
+
+it('offers a garden walk only for missing turnips with seeds and a reachable garden door', () => {
+  const materials = { turnip: 0, turnip_seed: 1 };
+  const panels = { add: vi.fn(), open: 'cooking', close: vi.fn() };
+  const tp = createTavernPanels({} as HTMLElement, {
+    api: {}, store: { player: { materials } }, panels, toast: vi.fn(),
+  } as unknown as TavernPanelHooks);
+  const action = vi.mocked(createCookingPanel).mock.calls.at(-1)![1].gardenWalk!;
+  expect(action()).toBeNull();
+  let atDoorRoom = true;
+  const walk = vi.fn();
+  tp.setGardenWalk(() => atDoorRoom, walk);
+  const press = action()!;
+  atDoorRoom = false;
+  expect(action()).toBeNull();
+  press();
+  atDoorRoom = true;
+  materials.turnip_seed = 0;
+  expect(action()).toBeNull();
+  press();
+  materials.turnip_seed = 1;
+  materials.turnip = 1;
+  expect(action()).toBeNull();
+  press();
+  materials.turnip = 0;
+  panels.open = 'menu';
+  press();
+  expect(panels.close).not.toHaveBeenCalled();
+  expect(walk).not.toHaveBeenCalled();
+  panels.open = 'cooking';
+  press();
+  expect(panels.close).toHaveBeenCalledOnce();
+  expect(walk).toHaveBeenCalledOnce();
+});
+
+it('opens the matching station only on request after collection and ignores stale room actions', () => {
+  const { tavern, items } = createNewPlayer();
+  const toast = vi.fn();
+  let id = tavern.roomId;
+  const panel = createTavernPanels({} as HTMLElement, {
+    api: {}, store: { view: tavern }, toast, panels: { add: vi.fn() },
+    items: () => items, room: () => ({ id }),
+  } as unknown as TavernPanelHooks);
+  const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
+  const hatch = vi.spyOn(panel, 'openStash').mockImplementation(() => {});
+  panel.collected({ drink: 'root_ale', mugs: 5 });
+  panel.collected({ food: 'roasted_turnip', qty: 1 });
+  expect(taps).not.toHaveBeenCalled();
+  expect(hatch).not.toHaveBeenCalled();
+  const drinks = toast.mock.calls[0]![1];
+  const dishes = toast.mock.calls[1]![1];
+  expect(drinks.label).toBe('Taps');
+  expect(dishes.label).toBe('Serving hatch');
+  drinks.run();
+  dishes.run();
+  id++;
+  drinks.run();
+  dishes.run();
+  expect(taps).toHaveBeenCalledTimes(1);
+  expect(hatch).toHaveBeenCalledTimes(1);
+});
+
+it('distinguishes cellar collection from missing stations and ignores shortcuts after removal', () => {
+  const { tavern, items } = createNewPlayer();
+  const toast = vi.fn();
+  let id = tavern.roomId;
+  let placed = items;
+  const panel = createTavernPanels({} as HTMLElement, {
+    api: {}, store: { view: tavern }, toast, panels: { add: vi.fn() },
+    items: () => placed, room: () => ({ id }),
+  } as unknown as TavernPanelHooks);
+  const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
+  const hatch = vi.spyOn(panel, 'openStash').mockImplementation(() => {});
+  const collect = () => {
+    panel.collected({ drink: 'root_ale', mugs: 5 });
+    panel.collected({ food: 'grilled_perch', qty: 1 });
+  };
+  collect();
+  placed = items.filter(i => i.typeId !== 'tap_stand' && i.typeId !== 'serving_hatch');
+  toast.mock.calls[0]![1].run();
+  toast.mock.calls[1]![1].run();
+  expect(taps).not.toHaveBeenCalled();
+  expect(hatch).not.toHaveBeenCalled();
+  toast.mockClear();
+  collect();
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Place a tap stand on the bar.'));
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Place a serving hatch in the kitchen.'));
+  id++;
+  toast.mockClear();
+  collect();
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to load the taps.'));
+  expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to stock the serving hatch.'));
 });

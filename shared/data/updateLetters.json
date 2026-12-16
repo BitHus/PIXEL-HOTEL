@@ -13,6 +13,81 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-17",
+      "title": "Fresh from the water",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Check Goal before you cast. It tells you when one more fish will give you enough for a dish.",
+        "After you land a fish, Cook now shows a dish you can make with it and the ingredients in your bag.",
+        "At the lakeside, tap To tavern in the catch message to head home. You can also stay and cast again."
+      ],
+      "ps": "P.S. Look for Your catch on the stove."
+    },
+    {
+      "id": "2026-12-16-16",
+      "title": "From the stove to the garden",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Out of turnips but carrying seeds? Walk to the garden from the stove. Look for the green mat and the sprout on the door.",
+        "New cellars keep the middle aisle clear. Your first rack stands against the back wall.",
+        "If you reset a skill, you can still collect drinks from an extra slot you filled earlier."
+      ],
+      "ps": "P.S. Move a prep table beside the stove in Build. Check the extra dish before you press Place."
+    },
+    {
+      "id": "2026-12-16-15",
+      "title": "From stove to table",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Collect a batch, then tap Serving hatch or Taps in the message to put it on the menu.",
+        "When guests want the same thing, look for the gold arrow above the guest marked Next.",
+        "Tap a mug on your tray to serve it, or tap a guest's order icon to choose who gets it."
+      ],
+      "ps": "P.S. At the stove, look for a shortcut to a recipe using fish in your bag. Dishes you can cook now come first."
+    },
+    {
+      "id": "2026-12-16-14",
+      "title": "Race again",
+      "seal": "star",
+      "doodle": "mug",
+      "lines": [
+        "Ring the bell, then serve three orders in 90 seconds.",
+        "After a finish or a timeout, tap the bar and choose Race again. Leave 90 seconds before last round.",
+        "See your opening result and fastest time on the night card.",
+        "Two guests want the same drink? Tap the icon above the guest you want to serve."
+      ],
+      "ps": "P.S. Perfect pours count towards your night goals when guests pay."
+    },
+    {
+      "id": "2026-12-16-13",
+      "title": "Behind the bar",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Hold to pour and let go when the foam reaches the green band.",
+        "Missed it? A gold notch on the next glass shows where you let go.",
+        "Release in the green to clear the notch and earn a tip when you serve the drink."
+      ],
+      "ps": "P.S. You can still serve a short mug."
+    },
+    {
+      "id": "2026-12-16-12",
+      "title": "From hatch to lake",
+      "seal": "leaf",
+      "doodle": "leaf",
+      "lines": [
+        "Open the serving hatch and tap Stock to put out just the plates your waiting guests need.",
+        "Ring the applause bell near your guests. Wear a lute and stand still to play.",
+        "Tap Goal by your hook for this week's fish. Tap the tank to check your record.",
+        "Follow the mine arrow to find a different ore. In the crypt, return to the blue light to beat your time.",
+        "Line up dock planks and landing stairs to weave a path up the steps."
+      ],
+      "ps": "P.S. Quill tried to enter a wet boot."
+    },
+    {
       "id": "2026-12-16-11",
       "title": "Beat the opening rush",
       "seal": "star",

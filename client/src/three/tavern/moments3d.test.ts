@@ -1,6 +1,3 @@
-// D26 TAVERN MOMENTS in 3D: the start tavern headless (no WebGL). The jar stands on a free bar piece and costs at most 2 calls without a
-// shadow; closing an empty tavern puts the chairs up as ONE small batch, hides the real chairs and costs about what they cost; opening
-// brings them back. The busy peak (tavernBudget.test.ts) counts the full jar.
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { createNewPlayer, type Mess } from '@pixel-hotel/shared';
@@ -38,11 +35,8 @@ function startTavern() {
   const scene = new THREE.Scene();
   const view = new RoomView3d(scene, room, state.items);
   const ui = { prepend() {} } as unknown as HTMLElement;
-  let seated = false;
-  let building = false;
-  const m = new TavernMoments3d({ scene, room: view, ui, seated: () => seated });
-  m.setBuildOn(() => building);
-  return { state, scene, view, m, sit: (on: boolean) => (seated = on), build: (on: boolean) => (building = on) };
+  const m = new TavernMoments3d({ scene, room: view, ui });
+  return { state, scene, view, m };
 }
 
 const tip = (id: number): Mess => ({ id, seatUid: 1, seatIndex: 0, x: 0, y: 0, coins: 5, gems: 0, dish: null, tip: 1 });
@@ -54,34 +48,30 @@ describe('D26 tavern moments 3D', () => {
     expect(piece?.typeId).toBe('bar');
     // A free piece when there is one (nothing stands on it).
     if (view.items.filter((i) => i.typeId === 'bar').some((b) => !view.items.some((i) => i.onItemUid === b.uid))) expect(view.items.some((i) => i.onItemUid === piece!.uid)).toBe(false);
-    m.update(1 / 60, 0, true, 3);
+    m.update(1 / 60, 0, true);
     expect(m.parts.jar.visible).toBe(true);
     expect(state.items.length).toBeGreaterThan(0);
     m.onEvent({ t: 'coins', guestId: 1, mess: { ...tip(1), tip: 0 } });
     expect(m.tipCount).toBe(0);
     for (let i = 0; i < 20; i++) m.onEvent({ t: 'coins', guestId: i, mess: tip(i) });
     expect(m.tipCount).toBe(20);
-    for (let i = 0; i < 120; i++) m.update(1 / 60, i / 60, true, 3);
+    for (let i = 0; i < 120; i++) m.update(1 / 60, i / 60, true);
     const c = cost(m.parts.jar);
     expect(c.main).toBeLessThanOrEqual(2);
     expect(c.shadow).toBe(0);
     expect(c.tris).toBeLessThanOrEqual(200);
     // Closing rings it empty.
-    m.update(1 / 60, 3, false, 3);
+    m.update(1 / 60, 3, false);
     expect(m.tipCount).toBe(0);
   });
 
-  it('closing an empty tavern puts the chairs up as one small batch, opening brings them down; never while you sit or build', () => {
-    const { scene, view, m, sit, build } = startTavern();
+  it('closing leaves all real chairs on the floor without rendering copies', () => {
+    const { scene, view, m } = startTavern();
     scene.updateMatrixWorld(true);
-    m.update(1 / 60, 0, true, 0);
+    m.update(1 / 60, 0, true);
     const before = cost(view.group);
-    expect(m.parts.up.children.length).toBe(0);
-    // Closed with a guest still inside: chairs stay down.
-    m.update(1 / 60, 1, false, 1);
-    expect(m.parts.up.children.length).toBe(0);
-    m.update(1 / 60, 2, false, 0);
-    m.update(1 / 60, 9, false, 0);
+    m.update(1 / 60, 2, false);
+    m.update(1 / 60, 9, false);
     let flames = 0;
     let snuffed = 0;
     view.group.traverse((o) => {
@@ -91,38 +81,18 @@ describe('D26 tavern moments 3D', () => {
     });
     console.log(`D26 start tavern: ${flames} flames, ${snuffed} candles out while closed`);
     expect(snuffed).toBeLessThanOrEqual(flames);
-    const up = cost(m.parts.up);
-    expect(up.main).toBeGreaterThan(0);
-    expect(up.main + up.shadow).toBeLessThanOrEqual(6);
-    const after = cost(view.group);
-    // The real chairs left the room's batch; the upturned copies cost about what they did.
-    expect(after.tris).toBeLessThan(before.tris);
-    expect(after.tris + up.tris).toBeLessThanOrEqual(before.tris * 1.05 + 500);
-    // Sitting or building brings them down.
-    sit(true);
-    m.update(1 / 60, 3, false, 0);
-    expect(m.parts.up.children.length).toBe(0);
-    sit(false);
-    m.update(1 / 60, 4, false, 0);
-    expect(m.parts.up.children.length).toBeGreaterThan(0);
-    build(true);
-    m.update(1 / 60, 5, false, 0);
-    expect(m.parts.up.children.length).toBe(0);
-    expect(cost(view.group).tris).toBe(before.tris);
-    build(false);
-    m.update(1 / 60, 6, false, 0);
-    m.update(1 / 60, 7, true, 0);
-    expect(m.parts.up.children.length).toBe(0);
+    expect(scene.getObjectByName('tavern-chairs-up')).toBeUndefined();
+    expect(cost(view.group)).toEqual(before);
     // Opening lights the candles one by one: all burn again a few seconds later.
-    m.update(1 / 60, 30, true, 0);
+    m.update(1 / 60, 10, true);
+    m.update(1 / 60, 30, true);
     let out = 0;
     view.group.traverse((o) => void (o.userData.dynamic === true && !o.visible && out++));
     expect(out).toBe(0);
     expect(cost(view.group).tris).toBe(before.tris);
     // Leaving puts everything back.
-    m.update(1 / 60, 8, false, 0);
+    m.update(1 / 60, 31, false);
     m.leave();
-    expect(m.parts.up.children.length).toBe(0);
     expect(m.parts.jar.visible).toBe(false);
   });
 });

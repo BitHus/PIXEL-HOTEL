@@ -65,6 +65,15 @@
   box-shadow: inset 0 0 0 2px #ead4aa, var(--ui-ring), var(--ui-drop);
   transition: transform 120ms ease-out, box-shadow 120ms ease-out;
 }
+/* A missed release leaves a small gold notch on the rim for the next attempt. */
+#ui .pour3d-previous:not([hidden]) {
+  position: absolute;
+  right: 1px;
+  transform: translateY(50%);
+  border: 5px solid transparent;
+  border-right: 8px solid #fee761;
+  filter: drop-shadow(0 1px 1px #181425);
+}
 /* The perfect band: a green stripe with a lit edge above and below (the target). */
 #ui .pour3d-band {
   position: absolute;

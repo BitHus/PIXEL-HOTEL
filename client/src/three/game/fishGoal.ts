@@ -1,4 +1,5 @@
-import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, getCatchType, type BaitOffer } from '@pixel-hotel/shared';
+import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId } from '@pixel-hotel/shared';
+import { fishSupper } from '../../ui/fishSupper.ts';
 
 /** An empty species means a first outing for any fish. Only a banked cast can advance the goal. */
 export interface FishGoal {
@@ -7,25 +8,54 @@ export interface FishGoal {
   last: string;
   cm: number;
   best: number;
+  previousBest: number;
 }
 
 /** The lake and home pond share this pool. Leave weather-only discoveries out of the list. */
+const baseFish = BASE_CATCH_TYPES.filter(f => f.kind === 'fish');
+
+/** The featured species changes Monday at midnight UTC, independently of saved records and selected goals. */
+export function weeklyFish(nowMs: number) {
+  const week = weekIndexOf(nowMs);
+  const { id, name } = baseFish[((week % baseFish.length) + baseFish.length) % baseFish.length]!;
+  const endsAt = weekStartMs(week + 1);
+  const date = new Date(endsAt).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
+  return { id, name, changes: `${date} UTC`, endsAt };
+}
+
 export function knownTargets(records: Readonly<Record<string, number>>) {
-  return BASE_CATCH_TYPES.filter(f => f.kind === 'fish' && (records[f.id] ?? 0) > 0);
+  return baseFish.filter(f => (records[f.id] ?? 0) > 0);
 }
 
 export function startGoal(species: string, records: Readonly<Record<string, number>>): FishGoal {
-  return { species, catches: 0, last: '', cm: 0, best: records[species] ?? 0 };
+  return { species, catches: 0, last: '', cm: 0, best: records[species] ?? 0, previousBest: 0 };
 }
 
 export function goalCatch(goal: FishGoal, id: string, cm: number | null, oldBest: number): FishGoal {
   if (cm === null || (goal.species && goal.species !== id) || getCatchType(id).kind !== 'fish') return goal;
-  const previous = goal.last === id || goal.species === id ? goal.best : 0;
-  return { ...goal, catches: goal.catches + 1, last: id, cm, best: Math.max(cm, oldBest, previous) };
+  const previousBest = Math.max(oldBest, goal.last === id || goal.species === id ? goal.best : 0);
+  return { ...goal, catches: goal.catches + 1, last: id, cm, previousBest, best: Math.max(cm, previousBest) };
 }
 
-export function goalHint(id: string, bait: BaitOffer | null): string {
+/** Compare the latest qualifying catch with this species' record before it was banked. */
+export function goalComparison(goal: FishGoal): string {
+  if (!goal.catches) return '';
+  if (!goal.previousBest) return 'First catch';
+  const delta = goal.cm - goal.previousBest;
+  if (delta === 0) return 'Tied best';
+  return delta > 0 ? `Best +${delta} cm` : `${-delta} cm short`;
+}
+
+export function goalHint(id: string, bait: BaitOffer | null, materials?: Partial<Record<MaterialId, number>>): string {
   if (bait && !baitFishIds(bait.family).includes(id)) return 'Remove bait for this fish.';
+  const fish = baseFish.find(f => f.id === id);
+  if (!fish) return '';
+  if (materials) {
+    const now = fishSupper(id, materials);
+    if (now) return `Cook now: ${now}`;
+    const next = fishSupper(id, { ...materials, [fish.id]: (materials[fish.id] ?? 0) + 1 });
+    if (next) return `Catch 1 for ${next}`;
+  }
   const recipe = FOOD_TYPES.find(r => Object.hasOwn(r.inputs, id));
-  return recipe ? `For supper: ${recipe.name}` : '';
+  return recipe ? `Try cooking ${recipe.name}` : '';
 }

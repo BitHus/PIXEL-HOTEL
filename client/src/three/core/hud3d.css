@@ -596,11 +596,12 @@ body.in-mine3d #ui .first-ten.compact.ui-panel {
 }
 
 /* Use the space of the bell hint on small screens. Keep the two clocks from covering the player chip. */
-@media (max-width: 500px) {
+@media (max-width: 580px) {
   #ui .hud3d-night:has(.hud3d-rush:not([hidden])) {
     top: 36px;
-    right: 50%;
-    transform: translateX(50%);
+    right: 0;
+    min-width: 100%;
+    transform: none;
   }
   #ui .hud3d-night:has(.hud3d-rush:not([hidden])) > :first-child { display: none; }
   #ui .hud3d-rush:not([hidden]) { margin-top: 0; padding: 0 3px; font-size: 12px; }

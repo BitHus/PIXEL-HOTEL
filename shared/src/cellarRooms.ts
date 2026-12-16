@@ -51,14 +51,14 @@ function movable(state: GameState, want: (typeId: string) => boolean): Furniture
   return state.items.filter((i) => i.roomId === state.tavern.roomId && i.onItemUid === null && want(i.typeId)).sort((a, b) => a.uid - b.uid);
 }
 
-/** Moves the items into `room` at the nearest free cells (starting near the middle of its back half); what does not fit goes to the bag. */
-function moveInto(state: GameState, room: Room, list: readonly FurnitureItem[]): GameState {
+/** Moves items to the nearest free cells. Legacy rack migrations keep their original starting point. */
+function moveInto(state: GameState, room: Room, list: readonly FurnitureItem[], want = { x: room.w / 2, y: Math.min(room.h - 96, 96) }): GameState {
   let items = state.items;
   for (const it of list) {
     const type = getFurnitureType(it.typeId);
     const riders = ridersOf(items, it.uid);
     const rest = items.filter((i) => i.uid !== it.uid && !riders.some((r) => r.uid === i.uid));
-    const pose = nearestValidPlacement(room, rest, type, it.facing, { x: room.w / 2, y: Math.min(room.h - 96, 96) });
+    const pose = nearestValidPlacement(room, rest, type, it.facing, want);
     if (!pose) {
       items = pickUpItem(items, it.uid);
       continue;
@@ -140,7 +140,8 @@ export function buildCellar(state: GameState, at: number): GameState | null {
   const rack = paid.items[paid.items.length - 1]!;
   const room = createRoom(nextRoomId(paid.rooms), 'cellar', 1, paid.player.id);
   const next: GameState = { ...paid, rooms: [...paid.rooms, room], player: { ...paid.player, cellarRoomId: room.id } };
-  const placed = moveInto(next, room, [{ ...rack, roomId: room.id }]);
+  // Against the north wall just right of the door, with room for a second rack farther right.
+  const placed = moveInto(next, room, [{ ...rack, roomId: room.id }], { x: room.w / 2, y: BUILD_CELL / 2 });
   return clearDoorSpots(placed, state.tavern.roomId, at).state;
 }
 

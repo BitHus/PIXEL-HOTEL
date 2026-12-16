@@ -125,7 +125,11 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
         const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
         const t1 = ax === 0 ? 2 : 0;
         const t2 = ax === 1 ? 2 : 1;
-        if (t.atlasRow) atlasUv(m, row, row !== 0 && f.n[1] !== 1, c[t1]!, c[t2]!);
+        // Project the woven landing in local space before rotation. Both treads share one
+        // board length, and each front riser uses half the side tile at the same scale.
+        if (row && f.n[1] === 1) atlasUv(m, row, false, px + 0.5, 0.5 - pz);
+        else if (row && f.n[2] === 1) atlasUv(m, row, true, px + 0.5, py);
+        else if (t.atlasRow) atlasUv(m, row, row !== 0, c[t1]!, c[t2]!);
         else m.uv.push(0.01 + c[t1]! * 0.48, c[t2]!);
         const o = f.n[1] === 1 ? ci : ci + 3;
         const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
@@ -184,7 +188,9 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
             m.nrm.push(f.n[0], f.n[1], f.n[2]);
             const grassSide = id === GRASS && f.n[1] === 0 && t.sideTile[id] === 1;
             const tile = grassSide || row !== 0;
-            if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
+            // Dock planks (first painted row) face north like the unturned landing and room boards.
+            if (row === 1 && f.n[1] === 1) atlasUv(m, row, false, c[0], 1 - c[2]);
+            else if (t.atlasRow && !isLava) atlasUv(m, row, grassSide || (row !== 0 && f.n[1] !== 1), c[t1]!, c[t2]!);
             else m.uv.push((grassSide ? 0.51 : 0.01) + c[t1]! * 0.48, c[t2]!);
             // Occlusion from the three blocks around this corner in the layer the face looks into.
             const o = [x + f.n[0], y + f.n[1], z + f.n[2]];

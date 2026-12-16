@@ -4,17 +4,19 @@
 // green perfect band (pourRangeOf: a skill that widens the window widens the band), shown from the moment the avatar waits (so the
 // target is seen before the press), a cue pill that says what to do NOW (Hold to pour / Fill to the green / Let go! / Too full!),
 // the glass rings green in the window (one short buzz on a phone), and on the release a grade word pops over the tap
-// (Perfect! +10% tip / A bit short / Spilled a bit). The look is pour3d.css; the words and the clamp are pure (pourLook.ts).
+// (Perfect! +10% tip / Hold longer / Release sooner). The look is pour3d.css; the words and the clamp are pure (pourLook.ts).
 // PERFECT STREAK (owner YES 4 Dec, LOOK ONLY): perfect pours in a row show as a small 'x2', 'x3' ... badge by the glass (serveLoop.ts);
 // it never changes the tip or any rule, and any other grade resets it.
-import { getMaterialType, POUR_MAX_FILL, pourRangeOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
+import { getMaterialType, POUR_MAX_FILL, pourFill, pourRangeOf, type GameAPI, type MaterialId } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
-import { clampAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { markThing } from '../core/worldMarks.ts';
+import { pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import './pour3d.css';
@@ -73,7 +75,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
   band.className = 'pour3d-band';
   const level = document.createElement('div');
   level.className = 'pour3d-level';
-  glass.append(band, level);
+  const previous = document.createElement('div');
+  previous.className = 'pour3d-previous';
+  previous.hidden = true;
+  glass.append(band, level, previous);
+  let release: number | null = null;
   // LF3: the foam flecks sit over the glass's rim (outside the glass: it clips its overflow); each has its own throw (--dx, --dy).
   const flecks = document.createElement('div');
   flecks.className = 'pour3d-flecks';
@@ -139,6 +145,9 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     coming: () => waitFor === null && (h.coming?.() ?? false),
     onEarly: () => h.toast('Walking to the tap... keep holding to pour.'),
     onEnd: (ms, pick) => {
+      // Capture the release between animation frames, even if the tray event clears fill.
+      release = pourFill(ms, h.store.skills) / POUR_MAX_FILL;
+      level.style.height = `${release * 100}%`;
       control.done();
       void h.api.pourHeld(ms, pick).then((ok) => {
         if (!ok) {
@@ -177,6 +186,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
     /** Event 'pour_ready': the avatar stands at the taps. */
     wait(standUid: number, item: MaterialId, guestId: number): void {
+      window.clearTimeout(resultTimer);
+      delete box.dataset.result;
+      grade.hidden = true;
+      resultUntil = 0;
+      release = null;
       waitFor = { standUid, item, guestId };
       lastStand = standUid;
       fill = 0;
@@ -189,6 +203,11 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     },
     /** Event 'poured': the grade word pops over the tap (the mug goes on the tray in every case). */
     graded(g: 'under' | 'perfect' | 'over'): void {
+      previous.hidden = g === 'perfect' || release === null;
+      if (release !== null) {
+        previous.style.bottom = `clamp(4px, ${release * 100}%, 100% - 4px)`;
+        level.style.height = `${release * 100}%`;
+      }
       streak = nextStreak(streak, g);
       streakEl.textContent = streakLabel(streak);
       streakEl.hidden = streakEl.textContent === '';
@@ -198,12 +217,14 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       gradeWord.textContent = pop.word;
       gradeSub.textContent = pop.sub;
       grade.dataset.tone = pop.tone;
-      grade.style.left = `${at.x}px`;
-      grade.style.top = `${at.y}px`;
+      // Reuse the hidden cue's space, leaving the guide above and the glass below clear.
+      grade.style.top = `${at.y + cue.offsetHeight}px`;
       // Restart the pop animation even when two pours follow closely.
       grade.hidden = true;
       void grade.offsetWidth;
       grade.hidden = false;
+      const margin = grade.offsetWidth * 0.575 + 8; // the grade pops to 115%
+      grade.style.left = `${Math.max(margin, Math.min(at.x, innerWidth - margin))}px`;
       if (g === 'perfect') {
         haptic('perfect');
         // LF3: the tip is paid on delivery; the next payment's coins land rich (a coin shower, a longer pill bump).
@@ -238,7 +259,8 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
       level.style.height = `${Math.min(1, fill / POUR_MAX_FILL) * 100}%`;
       if (size.half === 0) size = { half: box.offsetWidth / 2, height: box.offsetHeight };
-      const a = clampAnchor(s.x, s.y - 12, innerWidth, innerHeight, size.half, size.height, Math.max(POUR_TOP_CLEAR, guideBottom()));
+      const stock = placedMarkOf(markThing('item', waitFor.standUid));
+      const a = pourAnchor(s, stock, innerWidth, innerHeight, size.half, size.height, Math.max(POUR_TOP_CLEAR, guideBottom()));
       lastAnchor = { x: a.x, y: a.y - size.height };
       box.style.left = `${a.x}px`;
       box.style.top = `${a.y}px`;

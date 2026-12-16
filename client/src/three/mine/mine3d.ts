@@ -294,6 +294,8 @@ export function setupMine3d(h: Mine3dHooks) {
   /** D12 M3: the deep bands already named (once each while this mine view lives). */
   const bandsSaid = new Set<string>();
   function newFloor(r: DungeonRun, deeper = false): void {
+    prospecting = canProspect(r);
+    hud.prospect(prospecting);
     fog.reset();
     map.setFloor(r);
     dress.setFloor(r);
@@ -346,8 +348,6 @@ export function setupMine3d(h: Mine3dHooks) {
     const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
-    prospecting = canProspect(r);
-    hud.prospect(prospecting);
     hud.show(true);
     trip = null;
     hud.trip(null);
@@ -516,7 +516,7 @@ export function setupMine3d(h: Mine3dHooks) {
         shake = Math.max(shake, 0.1);
         // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
         fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
-        toast('You found the ladder down!');
+        toast(r.floor < r.maxFloors ? 'You found the ladder down!' : 'Last depth! Use the ladder to take your bag home.');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
       else if (e.t === 'cave_in') {
@@ -711,7 +711,10 @@ export function setupMine3d(h: Mine3dHooks) {
     press = null;
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter.
-    const asked = showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes: trip?.exitNotes(r.bag) });
+    const notes = trip?.exitNotes(r.bag) ?? [];
+    const pair = prospecting ? prospectNote(r.bag) : null;
+    if (pair) notes.push(pair);
+    const asked = showExitChoice(h.ui, { place: 'mine', floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes });
     skinPanels(h.ui);
     void asked.then((choice) => {
       halted = false;
@@ -963,8 +966,9 @@ export function setupMine3d(h: Mine3dHooks) {
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
       const meaning = live ? actionLabel(r, aheadDig(r, fog.seen, r.player, aim.facing) !== null) : null;
-      fight.meaning(meaning);
-      if (meaning === 'down' && !downSaid) toast('The ladder: tap Down to climb deeper.');
+      const lastDepth = r.floor >= r.maxFloors;
+      fight.meaning(meaning === 'down' && lastDepth ? 'use' : meaning);
+      if (meaning === 'down' && !downSaid) toast(lastDepth ? 'Tap Use to choose whether to leave with your bag.' : 'The ladder: tap Down to climb deeper.');
       downSaid = meaning === 'down';
       const tgt = live ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
       const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
@@ -1003,7 +1007,9 @@ export function setupMine3d(h: Mine3dHooks) {
         label.place(lp.x, lp.y, performance.now());
       }
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
-      hud.arrow(hint, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), portal, t);
+      const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
+      hud.arrow(hint, from, portal, t);
+      if (prospecting) hud.prospectHint(r, fog.lit, rig, from, t);
       const ropeAt = r.player.ropeUpAt;
       hud.rope(ropeAt != null ? Math.max(0, Math.min(1, 1 - (ropeAt - r.timeMs) / ROPE_UP_MS)) : null);
       h.stage.renderer.render(scene, rig.camera);

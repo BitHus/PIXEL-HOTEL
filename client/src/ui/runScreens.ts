@@ -45,7 +45,12 @@ export function showResume(parent: HTMLElement, text: string): Promise<void> {
 export type ExitAnswer = 'deeper' | 'leave' | 'stay';
 
 /** The exit: Go deeper (the bag stays at risk) or Leave (bank the bag). 'stay' = not yet. */
-export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloors: number; slots: number; gold: number; notes?: string[] }): Promise<ExitAnswer> {
+export function exitDescription(place: 'mine' | 'crypt', floor: number, maxFloors: number): string {
+  if (floor >= maxFloors) return `Leave the ${place} and bring your bag home.`;
+  return `${place === 'mine' ? 'Depth' : 'Floor'} ${floor} of ${maxFloors}. Go deeper and your bag stays at risk. Leave to keep it safe.`;
+}
+
+export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; notes?: string[] }): Promise<ExitAnswer> {
   return new Promise((resolve) => {
     const deeper = o.floor < o.maxFloors;
     const { shade, box } = modal(parent, deeper ? 'Stairs down' : 'The way out');
@@ -55,7 +60,7 @@ export function showExitChoice(parent: HTMLElement, o: { floor: number; maxFloor
     };
     const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} ${moneyWords()}.`;
     box.append(
-      el('div', 'panel-info', deeper ? `Floor ${o.floor} of ${o.maxFloors}. Go deeper and your bag stays at risk; leave and it is safe.` : 'Leave the crypt and bring your bag home.'),
+      el('div', 'panel-info', exitDescription(o.place ?? 'crypt', o.floor, o.maxFloors)),
       el('div', 'panel-info', bag),
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).

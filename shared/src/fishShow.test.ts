@@ -7,6 +7,12 @@ import { holdUpMs, nearRecord, nearRecordLine, sizeShare, sizeStars, swimAt, tan
 const rec = (cm: number) => ({ cm, g: 1, at: 0 });
 
 describe('tankFish (D14 aquarium)', () => {
+  it('shows a caught weekly fish once while retaining the rarest other fish', () => {
+    const records = { mudfin: rec(12), lantern_carp: rec(40), old_king_barbel: rec(150) };
+    expect(tankFish(records, 2, 'mudfin').map(f => f.id)).toEqual(['mudfin', 'old_king_barbel']);
+    expect(tankFish(records, 2, 'reed_minnow')).toEqual(tankFish(records, 2));
+    expect(tankFish(records, 3, 'lantern_carp')).toHaveLength(3);
+  });
   it('nothing caught = an empty tank', () => {
     expect(tankFish(undefined)).toEqual([]);
     expect(tankFish({})).toEqual([]);

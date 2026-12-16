@@ -1,8 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { BREW_STILL_LINE, GUIDE_V2_STEPS } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, serveFirstNow } from './guideFocus.ts';
+import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
+  it('points upstairs only for work that needs the tavern', () => {
+    const cellar = createRoom(1, 'cellar', 1, 1);
+    expect(cellarReturn(cellar, 'pour')).toMatchObject({ kind: 'world', z: 0.5 });
+    expect(cellarReturn(cellar, 'walk')).toBeNull();
+    expect(cellarReturn(createRoom(1, 'shop', 1, 1), 'pour')).toBeNull();
+  });
+
   it('steps aside for a waiting learning order only in the tavern, only on the later tavern steps', () => {
     expect(serveFirstNow('brew', true, true)).toBe(true);
     expect(serveFirstNow('cook', true, true)).toBe(true);
@@ -37,6 +44,23 @@ describe('tutorial 10 Dec guide focus', () => {
 
 describe('OW-2 the cook step says every press', () => {
   const now = 100_000;
+  it('recovers a missed hatch confirmation after reload without repeating a completed lesson', () => {
+    const fresh = createNewPlayer();
+    const stove = fresh.items.find(i => i.typeId === 'stove')!.uid;
+    const cooking = startCook(tutorialCookSupplies(fresh, 0) ?? fresh, stove, 'roasted_turnip', 1, 0)!;
+    const bag = collectCook(cooking, stove, cooking.tavern.cooks[0]!.readyAt)!.state;
+    const stocked = addToStash(bag, 'roasted_turnip', now)!.state;
+    const guide = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
+    expect(recoverCookStep(guide, bag.tavern.stash)).toBe(false);
+    expect(cookPhase(stocked.tavern.cooks, now, !!stocked.player.materials.roasted_turnip)).toBe('start');
+    expect(recoverCookStep(GUIDE_V2_NEW, stocked.tavern.stash)).toBe(false);
+    expect(recoverCookStep(guide, stocked.tavern.stash)).toBe(true);
+    const done = tickGuideV2(guide, 'dish_stocked').state;
+    expect(done.done).toContain('cook');
+    expect(recoverCookStep(done, stocked.tavern.stash)).toBe(false);
+    const replay = tickGuideV2(replayGuideV2(done), 'walk').state;
+    expect(recoverCookStep(replay, stocked.tavern.stash)).toBe(false);
+  });
   it('uses the garden when a brew leaves seeds but no cookable dish', () => {
     const bag = { turnip_seed: 3 };
     expect(cookNeedsGarden(bag)).toBe(true);

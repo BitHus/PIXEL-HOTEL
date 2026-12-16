@@ -5,7 +5,7 @@
 // - THE COOK STEP FOLLOWS THE DISH: the stove pin stayed after the dish was collected, though the next press is the serving hatch.
 // - PANEL MARKS: inside the panel a step opens (barrel, stove, food stash, bar menu, bag) the control to press glows, not the panel.
 // - CHEER: a finished step gets a short happy word on the guide pill before the next step slides in.
-import { canCookWith, FOOD_TYPES, slotShadowed, type GuideV2Target, type MaterialId } from '@pixel-hotel/shared';
+import { innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot } from '@pixel-hotel/shared';
 
 export const SERVE_FIRST_LINE = 'Serve your waiting guests first';
 export const SERVE_FIRST_SHORT = 'Serve guests';
@@ -21,7 +21,19 @@ export function serveFirstNow(stepId: string | null, inTavern: boolean, learnCar
   return inTavern && learnCardWaiting && stepId !== null && SERVE_FIRST_STEPS.includes(stepId);
 }
 
+/** When the next task needs a station upstairs, point at the actual cellar exit. */
+export function cellarReturn(room: Room, step: string | undefined) {
+  if (room.kind !== 'cellar' || !step || !['pour', 'load_tap', 'brew', 'collect_brew', 'cook'].includes(step)) return null;
+  const exit = innDoorSpots(room).find(d => d.id === 'cellar_to_tavern');
+  return exit ? { kind: 'world' as const, x: exit.col + exit.w / 2, y: 0, z: exit.row + 0.5, box: false, uid: undefined } : null;
+}
+
 const HATCH: GuideV2Target = { kind: 'building', building: 'tavern', object: 'serving_hatch' };
+
+/** The hatch can save before its confirmation reaches the guide. On replay, let the player restock it themselves. */
+export function recoverCookStep(guide: GuideV2State, stash: readonly StashSlot[]): boolean {
+  return !guide.paid?.includes('cook') && stash.some(s => s.plates > 0) && guideV2CanDoNow(guide, 'cook');
+}
 
 /** The cook step marks the stove until a cooked dish is in the bag, then the serving hatch (where it goes out to guests). */
 export function cookTarget(stepId: string | null, own: GuideV2Target | null, dishInBag: boolean): GuideV2Target | null {

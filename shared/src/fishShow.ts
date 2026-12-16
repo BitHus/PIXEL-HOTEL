@@ -22,8 +22,8 @@ export function sizeShare(type: Pick<CatchType, 'minCm' | 'maxCm'>, cm: number):
 }
 
 /** The fish that swim in a tank: your caught FISH species (things like a boot never swim), rarest first, then the biggest for
- *  their kind, then by id (stable); at most `max`. Unknown ids in old records are skipped. */
-export function tankFish(records: Readonly<Record<string, FishRecord>> | undefined, max = AQUARIUM_FISH_MAX): TankFish[] {
+ *  their kind, then by id (stable). Reserve one spot for a featured species only if caught. */
+export function tankFish(records: Readonly<Record<string, FishRecord>> | undefined, max = AQUARIUM_FISH_MAX, featured?: string): TankFish[] {
   if (!records || max <= 0) return [];
   const out: TankFish[] = [];
   for (const [id, r] of Object.entries(records)) {
@@ -32,6 +32,8 @@ export function tankFish(records: Readonly<Record<string, FishRecord>> | undefin
     out.push({ id, cm: r.cm, rank: type.rank, size: sizeShare(type, r.cm) });
   }
   out.sort((a, b) => RANK_ORDER[b.rank] - RANK_ORDER[a.rank] || b.size - a.size || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  const index = out.findIndex(f => f.id === featured);
+  if (index > 0) out.unshift(...out.splice(index, 1));
   return out.slice(0, max);
 }
 

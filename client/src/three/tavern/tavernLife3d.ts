@@ -17,6 +17,7 @@ import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
+import { BLOCKY } from '../people/blocky/proportions.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
@@ -59,11 +60,10 @@ import { setupOnTheHouse3d } from './onTheHouse3d.ts';
 import { setupRiddle3d } from './riddle3d.ts';
 import { setupRegulars3d } from './regulars3d.ts';
 import { setupVisitors3d } from './visitors3d.ts';
-import { dishCollectedText } from './kitchenText.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
-import { autoCarryOn, autoCarryTarget, secondStopHint } from './serveLoop.ts';
+import { autoCarryOn, autoCarryTarget, secondStopHint, spareTrayHint } from './serveLoop.ts';
 import { U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { setupGuestNotice3d } from './guestNotice3d.ts';
@@ -193,13 +193,19 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const orders = [];
     for (const g of view.guests) {
       const item = wantedItem(g);
-      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g) });
+      if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g), distance: Math.hypot(g.x - me.pos.x, g.y - me.pos.y) });
     }
+    // Give the nearest guest first choice of space beside the player, regardless of arrival order.
+    if (orders.length > 1) orders.sort((a, b) => a.distance - b.distance || a.guestId - b.guestId);
     const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation() });
     spots.length = 0;
     for (const mark of list) {
       const id = Number(mark.thing.slice(mark.thing.indexOf(':') + 1));
       if (mark.thing.startsWith('guest:')) {
+        if (id === panels.nextGuestId && mark.served) {
+          mark.next = true;
+          mark.label = `Next · ${mark.label}`;
+        }
         const top = guests.markSpot(id, guestSpot);
         if (top) spots.push({ mark, top: top.clone(), distPx: null });
         continue;
@@ -207,7 +213,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const at = markTop(id);
       if (at) spots.push({ mark, top: at.top, distPx: Math.hypot(at.x - me.pos.x, at.y - me.pos.y) });
     }
-    marks.frame(spots, innerWidth, innerHeight);
+    if (!orders.length) return marks.frame(spots, innerWidth, innerHeight);
+    // Measure the head in CSS pixels at the current zoom, including the staff step.
+    const { x, z } = me.c.root.position;
+    const y = me.c.headTopY();
+    const crown = h.toScreen(guestSpot.set(x, y, z));
+    const chin = h.toScreen(guestSpot.set(x, y - BLOCKY.headH, z));
+    const radius = (chin.y - crown.y) * Math.hypot(BLOCKY.headW, BLOCKY.headD) / (2 * BLOCKY.headH);
+    marks.frame(spots, innerWidth, innerHeight, { x: crown.x, y: (crown.y + chin.y) / 2, radius });
   };
   const barLooks = new BarLooks3d(h.scene, room);
   // MIDWINTER LIGHTS: a candle on each table and a few guests in winter clothes, only while the season look is on (no light rig change).
@@ -218,8 +231,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
   const garland = new WinterGarland3d(h.scene, roomNow);
   garland.setSeason(season !== null);
-  // D26 TAVERN MOMENTS: closing dims the room and puts the chairs up, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
-  const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui, seated: () => me.c.seated });
+  // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
+  const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
   let menuRows: MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
@@ -234,6 +247,18 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
   let servingWalk = 0;
   let showedSecondStop = false;
+  function tapGuest(id: number, fromDisc: boolean): boolean {
+    const guest = store.view.guests.find(g => g.id === id);
+    // A vanished order must never turn a stale disc tap into a free treat or a different delivery.
+    if (!guest || (fromDisc && !wantedItem(guest))) return false;
+    if (canTreat(store.view, id)) {
+      house.tap(id);
+      return true;
+    }
+    if (guest.phase !== 'order' && !guestsTrayCanServe(store.view).includes(id)) return false;
+    void serveTap(id);
+    return true;
+  }
   async function serveTap(guestId: number): Promise<void> {
     // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
     if (riddle.isRiddle(guestId)) {
@@ -380,6 +405,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     `${perfect ? 'Perfect pour!' : 'Poured.'} ${carried ? 'On its way to the guest.' : 'Now tap the guest who wants it.'}`;
   /** CR7: the tired-of-waiting toast was shown this session. */
   let unhappySaid = false;
+  let previousGuests = store.view.guests;
   /** The pour waiting for its 'tray' event to be carried at once (one-tap carry on). */
   let pouredFor: { guestId: number; perfect: boolean } | null = null;
   async function autoCarryNow(p: { guestId: number; perfect: boolean }): Promise<void> {
@@ -470,7 +496,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectCook(uid);
       if (r) {
         audio3d.sfx('collect');
-        toast(dishCollectedText(r.qty, getMaterialType(r.food).name));
+        panels.collected(r);
         return store.refresh();
       }
     }
@@ -483,7 +509,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectBrew(uid);
       if (r) {
         audio3d.sfx('collect');
-        toast(`${r.mugs} x ${getMaterialType(r.drink).name} are in your bag. Load them on a tap.`);
+        panels.collected(r);
         return store.refresh();
       }
     }
@@ -511,6 +537,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     moments.onEvent(e); // D26: a tip drops in the jar
     switch (e.t) {
       case 'guests':
+        // The guest list clears a departing guest's order just before the unhappy event.
+        previousGuests = store.view.guests;
         store.view = { ...store.view, guests: e.guests };
         payNotes.observe(e.guests);
         guests.sync(e.guests);
@@ -582,11 +610,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           });
         }
         break;
-      case 'unhappy':
+      case 'unhappy': {
+        const hint = spareTrayHint(e.guestId, { guests: previousGuests, tray: store.view.tray });
+        if (hint) {
+          toast(hint);
+          break;
+        }
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
         if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest got tired of waiting and left. Serve sooner next time: tap their order card.');
         unhappySaid = true;
         break;
+      }
       case 'tap_empty':
         pour.stop();
         emptySaid = true;
@@ -675,8 +709,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     openClaw: () => claw.open(),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
-    /** D26: build mode owns the room's hidden set while it is on (main.ts, once build exists). */
-    setBuildOn: (f: () => boolean) => moments.setBuildOn(f),
+    tapOrderDisc(id: number): void {
+      if (guests.shown && room.room.kind === 'shop') tapGuest(id, true);
+    },
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
       const ready = guestsTrayCanServe(store.view)[0];
@@ -753,12 +788,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
       if (casks.tapRack(item)) return true;
       const gid = guests.pick(ray, ground);
-      const guest = gid === null ? undefined : store.view.guests.find((g) => g.id === gid);
-      if (guest && canTreat(store.view, guest.id)) return void house.tap(guest.id), true; // 2.27 ON THE HOUSE
-      if (guest && (guest.phase === 'order' || guestsTrayCanServe(store.view).includes(guest.id))) {
-        void serveTap(guest.id);
-        return true;
-      }
+      if (gid !== null && tapGuest(gid, false)) return true;
       if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (!item || !type) return false;
       if (type.taps) panels.openTaps();
@@ -787,7 +817,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
       fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
       night.update(dt);
-      moments.update(dt, t, store.view.open, store.view.guests.length);
+      moments.update(dt, t, store.view.open);
       if (!h.ui.classList.contains('away-from-tavern')) tidy.update();
       regulars.update();
       visitors.update();

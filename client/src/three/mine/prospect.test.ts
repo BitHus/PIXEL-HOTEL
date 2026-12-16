@@ -1,12 +1,20 @@
 import { describe, expect, it } from 'vitest';
-import { newCaveRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
-import { canProspect, orePair, prospectNote } from './prospect.ts';
+import { digCellCenter, newCaveRun, type MaterialId, type MineBlockId, type RunBag } from '@pixel-hotel/shared';
+import { canProspect, nextProspect, orePair, prospectNote } from './prospect.ts';
 
 const bag = (...ids: MaterialId[]): RunBag => ({
   slots: ids.map((id) => ({ kind: 'material', id, qty: 3 })),
   gold: 80,
   gems: 8,
 });
+
+function mine(kinds: (MineBlockId | '')[], cols = kinds.length, start = 0) {
+  const run = newCaveRun({ seed: 7, depth: 1, xp: 0, gear: [], potions: 0 });
+  run.map = { ...run.map, cols, rows: kinds.length / cols, blocks: kinds.map(k => k ? 'wall' : 'floor'), decor: [] };
+  run.dig!.kinds = kinds;
+  Object.assign(run.player, digCellCenter(start, cols));
+  return run;
+}
 
 describe('optional mine ore pair', () => {
   it('counts carried ore types once and ignores currency, furniture, filler and empty slots', () => {
@@ -28,15 +36,39 @@ describe('optional mine ore pair', () => {
     for (const depth of [1, 4, 7]) {
       const run = newCaveRun({ seed: 7, depth, xp: 0, gear: [], potions: 0 });
       expect(canProspect(run)).toBe(true);
-      run.dig!.kinds = ['coal', 'coal', 'mithril', 'stone', 'bedrock', ''];
-      expect(canProspect(run)).toBe(false);
-      run.bag = bag('coal');
-      expect(canProspect(run)).toBe(false);
-      run.bag = bag('copper_ore');
-      expect(canProspect(run)).toBe(true);
-      run.bag = bag('copper_ore', 'diamond');
-      run.dig!.kinds = [];
-      expect(canProspect(run)).toBe(true);
     }
+  });
+
+  it('resumes with carried ore and needs only the missing kind', () => {
+    const run = mine(['', 'coal', 'coal', 'mithril', 'stone', 'bedrock']);
+    expect(canProspect(run)).toBe(false);
+    run.bag = bag('coal');
+    expect(canProspect(run)).toBe(false);
+    run.bag = bag('copper_ore');
+    expect(canProspect(run)).toBe(true);
+    run.bag = bag('copper_ore', 'diamond');
+    expect(canProspect(run)).toBe(true);
+    expect(nextProspect(run, new Set([1]))).toBeNull();
+  });
+
+  it('rejects ore isolated by bedrock or hard veins without wrapping rows or crossing corners', () => {
+    for (const barrier of ['bedrock', 'mithril'] as const) {
+      const run = mine([barrier, 'coal', '', 'iron', barrier, barrier], 3, 2);
+      expect(canProspect(run)).toBe(false);
+      expect(nextProspect(run, new Set([3]))).toBeNull();
+      run.dig!.kinds[4] = 'stone';
+      expect(canProspect(run)).toBe(true);
+      expect(nextProspect(run, new Set([3]))).toBe(3);
+    }
+  });
+
+  it('only points at visible, missing ore within the current glint range', () => {
+    const run = mine(['', 'coal', 'stone', 'iron', 'copper']);
+    expect(nextProspect(run, new Set([1, 3]))).toBe(1);
+    run.bag = bag('coal');
+    expect(nextProspect(run, new Set([1, 2, 4]))).toBeNull();
+    expect(nextProspect(run, new Set([1, 2, 3, 4]))).toBe(3);
+    run.player.skill = { glintBlocks: 1 };
+    expect(nextProspect(run, new Set([1, 2, 4]))).toBe(4);
   });
 });

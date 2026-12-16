@@ -20,7 +20,7 @@ import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
 import { addParkour } from '../outdoors/parkour3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
-import { type WorldMode, doorOpensRealm } from './oneWorld.ts';
+import { REALM_DOOR_ID, type WorldMode, doorOpensRealm } from './oneWorld.ts';
 import { setupPlaces3d } from './places3d.ts';
 import { withFrontDoor } from './tavernFrontDoor.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
@@ -88,6 +88,10 @@ export function setupRooms3d(h: Rooms3dHooks) {
       await roomPanel.refresh();
     },
   });
+  h.tavern.panels.setGardenWalk(
+    () => !places.away() && !places.dataPlaceIn() && places.realmDoorSpot() !== null,
+    () => places.walkToDoor(REALM_DOOR_ID),
+  );
   // COLD READER round 3: the tavern's front door steps out onto the castle square (game/tavernFrontDoor.ts).
   places.register(['shop'], withFrontDoor(h.tavern, {
     room: () => view.room,
@@ -132,7 +136,14 @@ export function setupRooms3d(h: Rooms3dHooks) {
   });
   // L2e TOWN PARK: the park's south gate walks back onto the square (null while the park or the square is off).
   const toTown = places.leavePark();
-  const lake = setupLake3d({ api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}) });
+  const lake = setupLake3d({
+    api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}),
+    toTavern() {
+      if (view.room.kind !== 'lakeside' || places.away() || places.dataPlaceIn()) return;
+      panels.close();
+      void places.openKind('shop');
+    },
+  });
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
   addParkour(lake, { api, me, toast, scene: h.scene, ui: h.ui }); // D13 the practice course by the park (outdoors/parkour3d.ts)

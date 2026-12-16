@@ -134,18 +134,42 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
      * What a play-mode tap at `at` should use: 'exact' (the ray already hits a usable thing that wins), a forgiving pick (aim at it), or null
      * (nothing near: the tap goes on as before, usually a walk).
      */
-    choose(at: Point): 'exact' | ForgivePick<Tap3dRef> | null {
+    choose(at: Point, walking = false): 'exact' | ForgivePick<Tap3dRef> | null {
       const ray = h.rayAt(at);
       const hit = h.view.pick(ray);
+      // The aquarium handles its own tap outside itemUse. Keep a direct hit on the glass.
+      if (hit?.typeId === 'fish_tank') return 'exact';
       const tv = h.tavern?.() ?? null;
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
       const exact = state ? { priority: interactPriority(state) } : null;
       const onDoor = !hit && h.view.pickDoor(ray) !== null;
-      return chooseTap3d(exact, forgivePick(at, candidates(), opts()), onDoor);
+      const all = candidates();
+      const choice = chooseTap3d(exact, forgivePick(at, all, opts()), onDoor);
+      // T15B-6: during a walk the camera can carry the stand off the finger. A missed ray may
+      // select a neighbouring bar section. Only redirect a direct hit on the stand's own counter.
+      if (!walking || !tv || !touch() || onDoor) return choice;
+      const ref = choice === 'exact' ? null : choice?.cand.ref;
+      const bar = choice === 'exact' ? hit : ref?.kind === 'item' ? ref.item : null;
+      if (bar?.typeId !== 'bar') return choice;
+      if (hit?.typeId === 'tap_stand') return 'exact';
+      if (hit && hit.typeId !== 'bar') return choice;
+      for (const cand of all) {
+        if (cand.state.kind !== 'taps' || cand.ref.kind !== 'item') continue;
+        const stand = cand.ref.item;
+        if (!stand.onItemUid || (hit && stand.onItemUid !== hit.uid)) continue;
+        const model = h.view.model(stand.uid);
+        if (!model) continue;
+        // Use the physical centre for the 44px target. The floating mark enlarges cand.bounds.
+        const p = h.toScreen(box.setFromObject(model).getCenter(v));
+        if (Math.abs(p.x - at.x) <= 22 && Math.abs(p.y - at.y) <= 22) {
+          return { cand, priority: interactPriority(cand.state), hit: true };
+        }
+      }
+      return choice;
     },
     /** The screen point a play-mode tap should use: `at` itself, or a point on the forgiven / higher-priority thing. */
-    aim(at: Point): Point {
-      const c = this.choose(at);
+    aim(at: Point, walking = false): Point {
+      const c = this.choose(at, walking);
       if (c === null || c === 'exact') return at;
       return aimAt(at, c) ?? at;
     },
