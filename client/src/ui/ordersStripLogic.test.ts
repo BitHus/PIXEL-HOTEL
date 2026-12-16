@@ -6,6 +6,13 @@ const chip = (guestId: number, item: string, state: OrderChip['state'], where: O
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
 
 describe('orders cards 9 Dec (look only)', () => {
+  it('keeps unsolved orders out of tray taps and group pours', () => {
+    const hidden = { ...chip(1, 'root_ale', 'waiting'), riddle: 'Guess my usual.' };
+    const plain = chip(2, 'root_ale', 'waiting');
+    expect(showGrabAll([hidden, plain])).toBe(false);
+    expect(bestGuestForTrayItem([hidden], hidden.item)).toBeNull();
+    expect(bestGuestForTrayItem([hidden, plain], plain.item)).toBe(2);
+  });
   it('mood follows patience and the call-out', () => {
     expect(chipMood(1, false)).toBe('happy');
     expect(chipMood(0.56, false)).toBe('happy');

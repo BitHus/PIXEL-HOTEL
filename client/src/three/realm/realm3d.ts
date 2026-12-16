@@ -98,6 +98,7 @@ import { createPlate3d, type Plate3d } from './plate3d.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
+import { spliceSuccess } from './spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
@@ -781,7 +782,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       walker.place(stand);
       await api.realmStand(body);
-      input.select(h.selected());
+      // input.reset keeps the current tool. The room selection predates this trip.
       cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
     } finally {
       me.c.root.visible = true;
@@ -1113,7 +1114,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         h.block('placed', { id: 'dirt' });
         await refresh();
         gains(res.gains);
-        if (res.kind === 'spliced') toast('Two seeds in one plant: something new will grow.');
+        if (res.kind === 'spliced') toast(spliceSuccess(realm?.plants[realmKey(res.cell)], (await api.getPlayer()).splicesFound ?? []));
         h.bagChanged();
         break;
       case 'harvested':

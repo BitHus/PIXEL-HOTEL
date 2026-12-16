@@ -1,5 +1,23 @@
 # NOTES
 
+16 Dec SERVE. The order strip assigns each prepared item once. Guest marks and first steps reuse that assignment. Serve matches by guest and item. Unsolved riddles stay out of shared delivery and pour demand, tray taps and group prompts. After guessing they compete in patience order. A prepared item can be delivered even if the guest was already waiting in the pour queue.
+
+16 Dec RECEPTION. Visit again uses the last successful public name in memory. Fresh hotel and square listings only, checked again after house rules. No visit history written to disk. Block mesh change keys now include facing. Hotel phone preview confirmed a visible quarter turn without leaving the room.
+
+16 Dec ORCHARD. Three common catalog blocks, 12 gems each, no new seeds or pack rolls. Room trellis uses fence rules, a broad canopy and its own ghost. The rim uses slab rules. Land uses painted cube rows 4 to 6. A hotel fixture bought, turned and recovered all three for a net cost of 36 gems. Land worker drew all three in one mesh. Keep out of gifts until supported online.
+
+16 Dec ROOM SHOP AND SEEDS. The Furniture hub filters on room type and resets on room change. Place now uses the current build session. The first compatible furniture purchase still starts placement. Material receipts use inventory totals. Gear changes clear the held land action. Respawn keeps the current land tool. A 2.2 second hold with one seed planted once, no hits. Only discovered pairs get a named result.
+
+16 Dec D21. Seed cards offer Pin pair only for journal discoveries with both parents in stock. Recheck stock and slots on tap, then simulate moves with shared slot rules and apply through GameAPI. Unpin returns both stacks to the bag. No inventory quantity changes. A hold release over the new action must never pin the pair.
+
+16 Dec BAG. The drawer uses all owned wardrobe pieces and the same saved look as Wardrobe. Placeable stacks move through the existing layout. Clothes, gear and supplies get one session shortcut. Full visible rows return displaced stacks to the bag. Automatic gear bonuses still follow the existing game rules. Held water tools require the land and their feature switches. No new save fields. The five-game research follow-up is integrated under D21, T14-2, GA6, Midwinter, BW1 and 5.8 in ROADMAP.
+
+16 Dec ITEMS AND SETS. MI-12 and MI-14 icons generated from the existing models, 22/22 visible in the 360 px bag. Room medleys use four notes per instrument type in build X order, then UID. The bell stays manual. Direct taps on the stand take precedence over nearby furniture. D24 uses the existing wear path with owned slots only. No new save fields. Room stairs now turn with a fence or pane selected too.
+
+16 Dec CRYPT AND BLOCKS. Return lights stay on seen tiles after a finish or timeout. Records last for one floor. At 360 px with active enemies a 7.1 s finish improved to 3.4 s. The fixture used staged XP and click_point. A stair top on land donates a direction, never a material. Room rotation previews the existing block colour.
+
+16 Dec MINE. Pair hints use the current bag capacity, including skill bonuses. Full bags keep completed pairs. A carried-out result counts items lost or left behind across all floors, including non-ore overflow. Workshop players get one smelting suggestion from ore brought home, using the inventory after banking.
+
 16 Dec FISH SUPPER. Catch results and Goal use the same visible, cookable recipes as the stove. A lake catch offers normal tavern travel. New casts invalidate it. Home ponds stay on the land. A fresh 360 px Chromium outing turned a baitless 17 cm perch and starter turnip into one plate on the menu at 24 coins. Travel and stove access in that outing used test hooks. A separate 24 cm catch returned via To tavern.
 
 16 Dec PREP TABLE. The purchase sheet explains the edge rule and Build previews the extra dishes on valid placement. A broad prep top fades if it obscures the player after coming upstairs. At 412 px this worked both on the usual return tile and when the table displaced the arrival.

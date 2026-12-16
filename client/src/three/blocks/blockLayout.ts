@@ -22,7 +22,7 @@ export interface BlockInstance {
   stairs?: boolean;
   facing?: number;
   /** D16: a fence, slab or window pane (its own mesh, blocks/shapeGeo.ts); a fence or pane is turned by facing (0 east-west, 1 north-south). */
-  shape?: 'fence' | 'slab' | 'pane';
+  shape?: 'trellis' | 'fence' | 'slab' | 'pane';
   /** D7 TOY BLOCKS: the tap toy it is (its own proportions in blocks3d: a low fire, a smaller ball, a door slab when open). */
   toy?: 'door' | 'ball' | 'campfire';
   /** D7: a toy door that stands open. */
@@ -35,7 +35,7 @@ export function blockInstances(room: Room, now: number): BlockInstance[] {
     const type = getBlockType(block.id);
     const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
     if (type.use === 'door' || type.use === 'ball' || type.use === 'campfire') return block.open === true ? { ...b, toy: type.use, open: true } : { ...b, toy: type.use };
-    if (type.shape === 'fence' || type.shape === 'pane') return { ...b, shape: type.shape, facing: shapeAxis(block.facing) };
+    if (type.shape === 'fence' || type.shape === 'pane') return { ...b, shape: roomMeshKind(type.id, type.shape), facing: shapeAxis(block.facing) };
     if (type.shape === 'slab') return { ...b, shape: 'slab' };
     return type.shape === 'stairs' ? { ...b, stairs: true, facing: stairFacing(block.facing) } : b;
   });
@@ -87,7 +87,7 @@ export function groupBy<K>(list: readonly BlockInstance[], keyOf: (b: BlockInsta
     if (!g) out.set(k, (g = { key: '', items: [] }));
     g.items.push(b);
   }
-  for (const g of out.values()) g.key = g.items.map((b) => `${b.c},${b.r},${b.level}${b.open ? 'o' : ''}`).join(';');
+  for (const g of out.values()) g.key = g.items.map((b) => `${b.c},${b.r},${b.level}${b.facing === undefined ? '' : '@' + b.facing}${b.open ? 'o' : ''}`).join(';');
   return out;
 }
 
@@ -110,4 +110,9 @@ export function nextHealAt(room: Room, now: number): number | null {
     if (at > now && (next === null || at < next)) next = at;
   }
   return next;
+}
+
+// The trellis keeps fence rules, with a deeper canopy for the painted fruit.
+export function roomMeshKind<T extends string | undefined>(id: string, shape: T): T | 'trellis' {
+  return id === 'grape_trellis' ? 'trellis' : shape;
 }

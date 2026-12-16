@@ -511,10 +511,15 @@ export function createRealmInput3d(h: RealmInputHooks) {
     /** The block face under a screen point (e2e, the same pick a press uses). */
     pick,
     select(id: string | null): void {
-      if (tool !== id) match.clear();
+      if (tool !== id) {
+        match.clear();
+        // A held Plant must not become Punch when the last seed leaves the hand.
+        actionHeld = false;
+        armed = false;
+      }
       if (on && !hinted && stairTool(id)) {
         hinted = true;
-        h.toast('Tap the top of a matching stair to copy its direction.');
+        h.toast('Tap any stair top to copy its direction.');
       }
       tool = id;
       kept = null;

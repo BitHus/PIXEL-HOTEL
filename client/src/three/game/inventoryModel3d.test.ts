@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, FURNITURE_TYPES, MATERIAL_TYPES, emptyBag, type Inventory, type MaterialId } from '@pixel-hotel/shared';
-import { filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
+import { filterEntries, freeHotbarSlot, INV_TABS, inventoryEntries, inventorySections, materialTab, parseTab, seedsApart, tabCounts } from './inventoryModel3d.ts';
 
 const ofGroup = (g: string): MaterialId => MATERIAL_TYPES.find((m) => m.group === g)!.id;
 const block = ofGroup('block');
@@ -31,7 +31,7 @@ describe('inventory drawer model', () => {
     expect(materialTab(wood)).toBe('other');
   });
 
-  it('lists the hotbar first, then the bag in slot order; empty bag stacks are left out, spare clothes come last', () => {
+  it('lists the hotbar first, then the bag in slot order, then all owned clothing', () => {
     const cloth = CLOTHING[0]!;
     const e = inventoryEntries(inv(), { [cloth.id]: 2, nothing_like_this: 3 });
     expect(e.map((x) => x.id)).toEqual([block, chair, wood, crop, cloth.id]);
@@ -40,10 +40,50 @@ describe('inventory drawer model', () => {
     expect(e[4]).toMatchObject({ kind: 'clothes', tab: 'clothes', count: 2 });
   });
 
-  it('a hotbar stack shows even at zero (the slot keeps its type)', () => {
+  it('hides depleted material and furniture stacks even when the hotbar still has their ids', () => {
     const i = inv();
     i.materials[block] = 0;
-    expect(inventoryEntries(i)[0]).toMatchObject({ id: block, count: 0 });
+    i.hotbar[1] = chair;
+    i.furniture.length = 0;
+    expect(inventoryEntries(i).map(e => e.id)).toEqual([wood, crop]);
+  });
+
+  it('includes single clothing pieces, tools and positive potion stock without bag or hotbar slots', () => {
+    const tool = { id: 'watering_can', name: 'Watering can', icon: 'can.png', title: 'Water a young plant' };
+    const entries = inventoryEntries(inv(), { lute: 1, apron: 0 }, [tool], 2);
+    expect(tabCounts(entries)).toMatchObject({ all: 7, clothes: 1, tools: 1, food: 2 });
+    expect(filterEntries(entries, 'tools', 'water')[0]).toMatchObject({
+      id: tool.id, kind: 'tool', icon: tool.icon, description: tool.title, count: 1, hotbar: null, bagSlot: null,
+    });
+    expect(entries.at(-1)).toMatchObject({ id: 'health_potion', kind: 'potion', count: 2, tab: 'food', hotbar: null, bagSlot: null });
+    expect(inventoryEntries(inv(), {}, [], 0).some(e => e.kind === 'potion')).toBe(false);
+  });
+
+  it('keeps sorted stacks within seed families and clothing slots in All and in their own tabs', () => {
+    const i = inv();
+    i.hotbar = ['dirt_seed', 'potato_seed', block, 'turnip_seed', 'hurdy_gurdy_seed', null];
+    Object.assign(i.materials, { dirt_seed: 1, potato_seed: 1, turnip_seed: 1, hurdy_gurdy_seed: 1 });
+    const entries = inventoryEntries(i, { lute: 1, tunic: 2, straw_hat: 1, apron: 1 });
+    const all = inventorySections(entries, 'all');
+    expect(all.flatMap(s => s.entries.map(e => e.id)).sort()).toEqual(entries.map(e => e.id).sort());
+    for (const tab of ['seeds', 'clothes'] as const) {
+      const groups = inventorySections(filterEntries(entries, tab), tab);
+      expect(groups).toEqual(all.filter(s => s.entries[0]!.tab === tab));
+      expect(groups.map(s => s.entries.map(e => e.id))).toEqual(tab === 'seeds'
+        ? [['potato_seed', 'turnip_seed'], ['dirt_seed'], ['hurdy_gurdy_seed']]
+        : [['straw_hat'], ['tunic', 'apron'], ['lute']]);
+    }
+    expect(all.at(-1)?.label).toBe('Spliced seeds');
+    expect(inventorySections([], 'all')).toEqual([]);
+  });
+
+  it('separates catches, drinks, dishes and materials without reordering a group', () => {
+    const i = inv();
+    i.hotbar = ['mudfin', 'root_ale', 'message_bottle', 'eel_pie', 'copper_ore', 'iron_bar'];
+    for (const id of i.hotbar) if (id) i.materials[id as MaterialId] = 1;
+    const groups = inventorySections(inventoryEntries(i), 'all');
+    expect(groups.map(g => g.label)).toEqual(expect.arrayContaining(['Fish', 'Drinks', 'Dishes', 'Crops', 'Flotsam', 'Materials']));
+    expect(groups.find(g => g.label === 'Ores, bars & gems')?.entries.map(e => e.id)).toEqual(['copper_ore', 'iron_bar']);
   });
 
   it('filters by tab and by every search word, ignoring case and accents', () => {

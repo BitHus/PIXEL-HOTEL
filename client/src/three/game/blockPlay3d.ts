@@ -11,6 +11,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { spliceSuccess } from '../realm/spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
@@ -21,9 +22,9 @@ import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { BlockLayer3d } from '../blocks/blocks3d.ts';
-import { BLOCK_H, BLOCK_W, blockY, cellTop } from '../blocks/blockLayout.ts';
+import { BLOCK_H, BLOCK_W, blockY, cellTop, roomMeshKind } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
-import { Ghost3d, GhostTag, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
+import { Ghost3d, GhostTag, turnLabel, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
 import { hex } from '../kit.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
 import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
@@ -375,7 +376,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
       }
       if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
-    } else if (res.kind === 'spliced') toast('Two seeds in one cell. Wait for it to grow, then punch it.');
+    } else if (res.kind === 'spliced') toast(spliceSuccess(res.room.plants?.[blockKey(c, r)], (await api.getPlayer()).splicesFound ?? []));
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
     if (struck) {
       const topId = was[was.length - 1]!.id;
@@ -553,7 +554,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   };
   /** D16: the ghost mesh of a block id (a cube, or its shape: stairs, fence, slab, pane). */
   const ghostKind = (id: string): GhostShape['kind'] => {
-    const s = blockShapeOf(id);
+    const s = roomMeshKind(id, blockShapeOf(id));
     return s === 'full' ? 'box' : s;
   };
   /** The shape for one plan: the same geometry the placed block will have. */
@@ -575,7 +576,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const color = colorOf(id);
     if (isSeedId(id)) return { kind: 'box', x, y: top + 0.05 * BLOCK_H + 0.005, z, sx: 0.7 * BLOCK_W, sy: 0.1 * BLOCK_H, mode: g.mode, color, near };
     const t = stack[stack.length - 1];
-    if (g.turn && t) return { kind: ghostKind(t.id), x, y: top - BLOCK_H / 2, z, facing: turnFacing(t.id, t.facing), mode: g.mode, color, near };
+    if (g.turn && t) return { kind: ghostKind(t.id), x, y: top - BLOCK_H / 2, z, facing: turnFacing(t.id, t.facing), mode: g.mode, color: colorOf(t.id), near };
     const kind = ghostKind(id);
     if (kind !== 'box') {
       // STYLE 7 / D16: a new stair rises away from the avatar, a new fence or pane runs across the line from it (shared, as the API).
@@ -616,12 +617,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const shape = shapeOf(g, near);
     ghost.show(shape);
     // The reason tag: PC on hover, touch while the finger is down (the ghost only exists then).
-    const why = g.mode === 'bad' ? (REFUSAL_TAGS[g.problem ?? ''] ?? 'Cannot place') : g.mode === 'place' && !near ? 'Too far' : '';
+    const why = g.mode === 'bad' ? (REFUSAL_TAGS[g.problem ?? ''] ?? 'Cannot place') : g.mode === 'place' && !near ? 'Too far' : g.turn ? turnLabel(shape) : '';
     if (why && g.problem !== 'taken') {
       const cam = h.rayAt({ x: 0, y: 0 }).camera;
       tagV.set(shape.x, shape.y + (shape.kind === 'box' ? (shape.sy ?? BLOCK_H) / 2 : BLOCK_H / 2) + 0.12, shape.z).project(cam);
       const rc = h.canvas.getBoundingClientRect();
-      tag.show(why, rc.left + ((tagV.x + 1) / 2) * rc.width, rc.top + ((1 - tagV.y) / 2) * rc.height);
+      tag.show(why, rc.left + ((tagV.x + 1) / 2) * rc.width, rc.top + ((1 - tagV.y) / 2) * rc.height, g.turn && near);
     } else tag.hide();
   };
   h.canvas.addEventListener('pointermove', (e) => {

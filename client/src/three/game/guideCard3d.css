@@ -179,9 +179,9 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui.g2-hide-shop .hud3d-col .hud3d-slot > :not(.g2-glow):not(.g2-hl),
 #ui.g2-hide-compass .rot3d-compass:not(.g2-glow):not(.g2-hl) { visibility: hidden; }
 #ui.g2-hide-letter .letter-env,
-#ui.g2-hide-hotbar .hotbar,
-#ui.g2-hide-hotbar .punch-toggle3d,
-#ui.g2-hide-hotbar .hotbar-bag { display: none !important; }
+#ui.g2-hide-hotbar:not(.inv3d-on):not(.bag-used) .hotbar,
+#ui.g2-hide-hotbar:not(.inv3d-on):not(.bag-used) .punch-toggle3d,
+#ui.g2-hide-hotbar:not(.inv3d-on):not(.bag-used) .hotbar-bag { display: none !important; }
 /* A stuck player: the off-screen edge arrow's rim turns bright gold and glows a little (OW-1: it no longer GROWS; x1.3 made a 57 px blob). */
 #ui.g2-stuck .guide-pointer.edge .guide-hand { border-color: #fee761; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.6), 0 0 9px 1px rgba(254, 231, 97, 0.7); }
 /* TUTORIAL 10 DEC CHEER (guideCard3d.ts cheer, progress3d.ts v2Set): a finished step = a short happy word on the pill for GUIDE_CHEER_MS

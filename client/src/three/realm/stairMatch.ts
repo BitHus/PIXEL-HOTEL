@@ -8,9 +8,9 @@ export function stairTool(tool: string | null): tool is BlockId {
 /** Only the top, where normal stacking is forbidden. Side faces still place a neighbour. */
 export function stairSample(g: RealmGrid, hit: Face, tool: string | null): { tool: BlockId; facing: number } | null {
   if (hit.n[1] !== 1 || !stairTool(tool)) return null;
-  const kind = kindOf(g, hit.x, hit.y, hit.z);
-  if (!kind.startsWith(tool + '@') || !/^[0-3]$/.test(kind.slice(tool.length + 1))) return null;
-  return { tool, facing: Number(kind.slice(-1)) };
+  const source = /^([^@]+)@([0-3])$/.exec(kindOf(g, hit.x, hit.y, hit.z));
+  if (!source || !stairTool(source[1]!)) return null;
+  return { tool, facing: Number(source[2]) };
 }
 
 /** A one-placement direction override. The actual block always comes from the selected stack. */

@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
-import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
+import { BLOCK_H, BLOCK_W, roomMeshKind } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { drawPattern, shade } from './blockTextures.ts';
 import { stairGeometry } from './stairGeo.ts';
@@ -175,7 +175,7 @@ const stairs = stairGeometry().translate(0, BLOCK_H / 2, 0);
 /** The icon geometry of a block shape: stairs, the D16 shapes (block-centred like the cube, lifted onto y 0) or the cube. */
 function geoOf(shape: string | undefined): THREE.BufferGeometry {
   if (shape === 'stairs') return stairs;
-  if (shape === 'fence' || shape === 'slab' || shape === 'pane') return shapeGeometry(shape as ShapeKind).clone().translate(0, BLOCK_H / 2, 0);
+  if (shape === 'trellis' || shape === 'fence' || shape === 'slab' || shape === 'pane') return shapeGeometry(shape as ShapeKind).clone().translate(0, BLOCK_H / 2, 0);
   return cube;
 }
 
@@ -190,7 +190,7 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
     const k = Math.min(1.08, t + lift * (1 - t) * 2);
     return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), transparent: glass, opacity: glass ? Math.max(0.64, look.opacity) : 1, depthWrite: !glass });
   });
-  const geo = geoOf(shape);
+  const geo = geoOf(roomMeshKind(id, shape));
   const g = new THREE.Group();
   if (glass) {
     // the far inner walls of the glass, darker: the pane reads as a clear box, not a flat tile

@@ -15,7 +15,7 @@ import { BLOCK_H, BLOCK_W, blockInstances } from './blockLayout.ts';
 import { mergeBoxes, shapeBoxes, shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { DUSK_GLOW_DAY } from '../fx/duskGlow.ts';
 
-const KINDS: ShapeKind[] = ['fence', 'slab', 'pane'];
+const KINDS: ShapeKind[] = ['fence', 'slab', 'pane', 'trellis'];
 const cell = (id: BlockId, facing?: number): BlockCell[] => [{ id, hits: 0, hitAt: 0, ...(facing === undefined ? {} : { facing }) }];
 const roomOf = (blocks: Record<string, BlockCell[]>) => ({ ...createRoom(1, 'farm', 1, 1), blocks }) as never;
 
@@ -54,6 +54,21 @@ describe('D16 shape geometry', () => {
 });
 
 describe('D16 shapes in the block layer', () => {
+  it('draws the trellis canopy on the same axis as a fence', () => {
+    const list = blockInstances(roomOf({ '1,1': cell('grape_trellis', 3) }), 0);
+    expect(list[0]).toMatchObject({ shape: 'trellis', facing: 1 });
+    expect(shapeBoxes('trellis').some(b => b.sx === BLOCK_W && b.sy > BLOCK_H / 2)).toBe(true);
+  });
+  it.each(['grape_trellis', 'plank_fence', 'window_pane', 'oak_stairs'] as const)('updates %s in place when only facing changes', id => {
+    const layer = new BlockLayer3d(new THREE.Group());
+    layer.set(roomOf({ '1,1': cell(id, 0) }), 0);
+    const mesh = layer.group.children.find(o => (o as THREE.InstancedMesh).isInstancedMesh && (o as THREE.InstancedMesh).count > 0) as THREE.InstancedMesh;
+    const before = new THREE.Matrix4(), after = new THREE.Matrix4();
+    mesh.getMatrixAt(0, before);
+    layer.set(roomOf({ '1,1': cell(id, 1) }), 1);
+    mesh.getMatrixAt(0, after);
+    expect(after.equals(before)).toBe(false);
+  });
   it('instances carry the shape; fence and pane keep their axis, a slab none', () => {
     const room = roomOf({ '1,1': cell('plank_fence', 3), '2,1': cell('stone_slab'), '3,1': cell('window_pane', 0) });
     const list = blockInstances(room, 0);

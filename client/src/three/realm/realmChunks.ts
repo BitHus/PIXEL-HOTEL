@@ -12,7 +12,7 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
-import { buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
 
@@ -21,8 +21,6 @@ export const CUT_RADIUS = 1.35;
 export const CUT_START = 0.6;
 /** Only what is higher than this above the feet is cut (a low wall in front stays: it hides only the legs). */
 export const CUT_ABOVE = 1;
-
-const PAINTED = ['dock_planks', 'pale_gravel', 'landing_stairs'];
 
 /** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
@@ -36,7 +34,7 @@ function atlasTexture(): THREE.CanvasTexture {
   const s = 64;
   const c = document.createElement('canvas');
   c.width = s * 2;
-  c.height = s * 4;
+  c.height = s * ATLAS_ROWS;
   const g = c.getContext('2d')!;
   const img = g.createImageData(s * 2, s);
   const srgb = (v: Rgb): number[] => {
@@ -60,11 +58,11 @@ function atlasTexture(): THREE.CanvasTexture {
       for (let ch = 0; ch < 3; ch++) img.data[i + ch] = Math.round(Math.min(255, col[ch]! * rim));
       img.data[i + 3] = 255;
     }
-  g.putImageData(img, 0, s * 3);
+  g.putImageData(img, 0, s * (ATLAS_ROWS - 1));
   g.imageSmoothingEnabled = false;
   PAINTED.forEach((id, i) => {
     const faces = lookFaces(blockLook(id));
-    const y = s * (2 - i);
+    const y = s * (ATLAS_ROWS - 2 - i);
     g.drawImage(faces.top.image, 0, y, s, s);
     g.drawImage(faces.side.image, s, y, s, s);
   });

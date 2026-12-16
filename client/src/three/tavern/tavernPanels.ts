@@ -21,6 +21,7 @@ import { showVarietyLine } from './varietyLine3d.ts';
 import { ingredientHint } from './kitchenText.ts';
 
 export interface TavernPanels {
+  readonly readyGuests: readonly number[];
   readonly nextGuestId: number | null;
   panels: Panels;
   openBrewing(barrelUid: number): void;
@@ -165,7 +166,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   let menuRows: MenuRowView[] = [];
   const openOrders = (): Guest[] => store.view.guests.filter((g) => g.phase === 'order' && g.order);
   const drawMenu = (): void => {
-    menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps);
+    menu.update(openOrders(), menuRows, store.view.serveQueue, store.view.taps, ordersStrip(store.view));
     showVarietyLine(menu.el, menuRows);
     h.decorateMenu?.(menu.el, menuRows);
   };
@@ -187,6 +188,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
   panels.add('menu', menu.el);
 
+  let readyGuests: number[] = [];
   const strip = createOrdersStrip(ui, {
     onChip: (id) => h.serveTap(id),
     onChipPress: (id) => h.chipPress?.(id) ?? false,
@@ -212,6 +214,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   const tp: TavernPanels = {
     setGardenWalk(available, walk) { garden = { available, walk }; },
+    get readyGuests() { return readyGuests; },
     get nextGuestId() { return strip.nextGuestId; },
     panels,
     collected(batch) {
@@ -271,7 +274,9 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     },
     sync(pouringId) {
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
-      strip.sync(ordersStrip(store.view, pouringId), store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax); // D22: the big tray's sockets
+      const chips = ordersStrip(store.view, pouringId);
+      readyGuests = chips.filter(c => c.state === 'ready').map(c => c.guestId);
+      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax); // D22: the big tray's sockets
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

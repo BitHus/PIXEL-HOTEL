@@ -1,8 +1,36 @@
 import { DOORS_OFF_WAIT_MS, DOORS_POLL_MS, LIVE_DOORS_GAP_MS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
+import { applyDoors, doorsAskDue, listedHere, newDoorsState, recentVisit, todayExtrasOf, visitAgain } from './openDoorsModel.ts';
 
 describe('open doors model', () => {
+  it('offers the current door for the last host only to the same member', () => {
+    const recent = recentVisit('Lou', ' Ann   Bee ');
+    const on = applyDoors(newDoorsState(), { on: true, rows: [{ name: 'Bo', inside: 3 }, { name: 'Ann Bee', inside: 2 }] }, 0);
+    expect(visitAgain(recent, 'LOU', on, 'hotel', DOORS_POLL_MS, 0)).toBe(on.rows[1]);
+    expect(visitAgain(recentVisit('Lou', 'Bo'), 'Lou', on, 'square', DOORS_POLL_MS, 1)).toBe(on.rows[0]);
+    for (const member of [null, 'Someone Else']) expect(visitAgain(recent, member, on, 'hotel', DOORS_POLL_MS, 0)).toBeNull();
+    expect(visitAgain(null, 'Lou', on, 'hotel', DOORS_POLL_MS, 0)).toBeNull();
+    expect(recentVisit(null, 'Ann')).toBeNull();
+    expect(recentVisit('Lou', ' lou ')).toBeNull();
+    expect(recentVisit('Lou', ' ')).toBeNull();
+  });
+
+  it('hides Visit again on expiry, leaving, closure or ambiguous listings', () => {
+    const recent = recentVisit('Lou', 'Ann');
+    const on = applyDoors(newDoorsState(), { on: true, rows: [{ name: 'Ann', inside: 0 }] }, 0);
+    const check = (doors = on) => visitAgain(recent, 'Lou', doors, 'hotel', DOORS_POLL_MS, 1);
+    expect(check()).toBe(on.rows[0]);
+    expect(visitAgain(recent, 'Lou', on, 'hotel', DOORS_POLL_MS, DOORS_POLL_MS)).toBeNull();
+    expect(visitAgain(recent, 'Lou', on, 'room:ann', DOORS_POLL_MS, 1)).toBeNull();
+    expect(visitAgain(recent, 'Lou', on, null, DOORS_POLL_MS, 1)).toBeNull();
+    expect(check({ ...on, on: false })).toBeNull();
+    expect(check(applyDoors(on, { on: true, rows: [] }, 1))).toBeNull();
+    expect(check(applyDoors(on, { on: true, rows: [{ name: 'Bo', inside: 1 }] }, 1))).toBeNull();
+    const refreshed = applyDoors(on, { on: true, rows: [{ name: 'Ann', inside: 3 }] }, DOORS_POLL_MS);
+    expect(visitAgain(recent, 'Lou', refreshed, 'hotel', 2 * DOORS_POLL_MS, DOORS_POLL_MS)).toBe(refreshed.rows[0]);
+    expect(check({ ...on, rows: [...on.rows, { name: 'ANN', inside: 0 }] })).toBeNull();
+  });
+
   it('asks only as a member in the square or the Grand Hotel entrance, at the poll pace (faster while a list is open)', () => {
     const s = newDoorsState();
     expect(doorsAskDue(s, { member: false, joined: 'square', now: 0, wanted: true })).toBe(false);

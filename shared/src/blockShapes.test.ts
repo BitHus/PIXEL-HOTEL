@@ -45,7 +45,10 @@ describe('D16 shape data', () => {
     }
     const s = buyBlocks(createNewPlayer(undefined, 0), 'plank_fence', 2, 1)!;
     expect(s.player.materials.plank_fence).toBe(2);
-    expect(BLOCK_TYPES.filter((b) => b.shape && b.shape !== 'full' && b.shape !== 'stairs').map((b) => b.id).sort()).toEqual([...SHAPED].sort());
+    expect(BLOCK_TYPES.filter((b) => b.shape && b.shape !== 'full' && b.shape !== 'stairs').map((b) => b.id).sort()).toEqual([...SHAPED, 'grape_trellis', 'terracotta_edge'].sort());
+    for (const id of ['grape_trellis', 'terracotta_edge']) {
+      expect(packPool('blocks').some(x => x.id === id), id).toBe(false);
+    }
   });
   it('shape helpers', () => {
     expect(shapeOf('dirt')).toBe('full');

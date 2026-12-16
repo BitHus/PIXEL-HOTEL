@@ -69,6 +69,15 @@ export function wearPiece(look: AvatarLook, id: string): AvatarLook | null {
   return { ...look, [fieldOf(c.slot as WardrobeSlot)]: id };
 }
 
+/** Layer owned set pieces over the current look, keeping occupied slots for missing pieces. */
+export function wearOwnedSet(look: AvatarLook, set: ClothingSet, wardrobe: Readonly<Record<string, number>>): AvatarLook {
+  let next = look;
+  for (const id of set.pieces) {
+    if ((wardrobe[id] ?? 0) >= 1) next = wearPiece(next, id) ?? next;
+  }
+  return next;
+}
+
 /** The look with this slot emptied: a top or bottoms falls back to the bound underclothes, the rest to nothing. */
 export function takeOff(look: AvatarLook, slot: WardrobeSlot): AvatarLook {
   return { ...look, [fieldOf(slot)]: UNDERCLOTHES };

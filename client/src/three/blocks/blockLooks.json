@@ -70,6 +70,9 @@
   "firefly_hedge": { "pattern": "hedge", "overlay": "fireflies", "base": "green", "detail": "pine", "top": "forest", "glow": 1.2, "glowOnly": ["butter", "white"] },
   "glowshroom": { "pattern": "glowshroom", "base": "dusk", "detail": "cyan", "top": "dusk", "glow": 1.3, "glowOnly": ["cyan", "white", "sky"], "light": true },
   "aurora_glass": { "pattern": "aurora", "base": "pine", "detail": "lime", "top": "pine", "glow": 1.1, "glowOnly": ["lime", "cyan", "orchid", "white"], "shine": 0.8 },
+  "limewash": { "pattern": "limewash", "base": "cream", "top": "cream", "detail": "clay", "mortar": "sand" },
+  "grape_trellis": { "pattern": "trellis", "base": "oak", "top": "sand", "detail": "plum", "mortar": "walnut" },
+  "terracotta_edge": { "pattern": "coping", "base": "rust", "top": "clay", "detail": "sand", "mortar": "walnut" },
   "dock_planks": { "pattern": "dock", "base": "walnut", "top": "oak", "detail": "cream" },
   "pale_gravel": { "pattern": "gravel", "base": "tan", "top": "cream", "detail": "steel" },
   "landing_stairs": { "pattern": "landing", "base": "navy", "top": "sky", "detail": "cream" }

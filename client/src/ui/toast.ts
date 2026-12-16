@@ -12,6 +12,7 @@ import { pixelIcon, type IconName } from './pixelIcons.ts';
 /** The banner's look from its words (a pure view choice: the text is all the caller gives). good = gold edge, warn = crimson edge. */
 export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' | 'warn' | 'info' } {
   const t = text.toLowerCase();
+  if (t.startsWith('caught: ')) return { icon: 'star', tone: 'good' };
   if (/no enemy|enemy in reach/.test(t)) return { icon: 'sword', tone: 'info' }; // S-19: a miss in a fight is not a book
   // T15-3: a cheer is never an error ("House mark: Full House! +10 xp" matched 'full' and showed the red X).
   if (/full house|house mark|cheers|\+\d+ xp/.test(t)) return { icon: 'star', tone: 'good' };

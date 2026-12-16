@@ -110,6 +110,13 @@ export function bagItems(bag: RunBag): { id: string; text: string }[] {
   return lines;
 }
 
+/** The run combines overflow from all floors with ore lost on rescue. */
+export function mineLossText(lost: RunBag): string {
+  const count = lost.slots.reduce((sum, slot) => sum + (slot.kind === 'material' ? slot.qty : 1), 0);
+  if (!count) return 'You kept everything in your bag.';
+  return count === 1 ? '1 item lost or left behind.' : count + ' items lost or left behind.';
+}
+
 function list(title: string, bag: RunBag): HTMLElement {
   const box = el('div', 'run-list');
   box.append(el('div', 'run-list-title', title));
@@ -151,10 +158,9 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
         : 'You made it out!';
     const { shade, box } = modal(parent, title, dead ? 'run-dead' : 'run-left');
     if (mine && dead) {
-      // The mine (step 9c): only half of each ore is lost.
-      box.append(el('div', 'panel-info', 'You lost half of the ore from this visit. The rest is home.'));
+      box.append(el('div', 'panel-info', mineLossText(r.lost)));
       box.append(list('Brought home', r.banked));
-      box.append(list('Lost', r.lost));
+      if (r.lost.slots.length) box.append(list('Lost or left behind', r.lost));
     } else if (dead) {
       if (r.lastHitBy && !abandoned) box.append(el('div', 'panel-info', `${KILLER[r.lastHitBy] ?? 'Something'} dealt the last hit.`));
       box.append(list('Lost', r.lost));

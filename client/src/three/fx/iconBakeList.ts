@@ -129,11 +129,7 @@ export const KEEPSAKE_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> 
   toy_door: ['ks_toy_door', { d: C.walnut, m: C.oak, l: C.sand, a: C.amber }],
   kick_ball: ['ks_kick_ball', { d: C.wine, m: C.red, l: C.rose, a: C.white }],
   campfire_block: ['ks_campfire', { d: C.walnut, m: C.oak, l: C.sand, a: C.orange }],
-};
-/** MI-12 flotsam charms (fx/keepsakeCharms3d.ts ks_cork_float, ks_rusty_key, ks_message_bottle, ks_seaglass_heart), NOT baked yet.
- *  BAKE STEP (bake worker): move these rows into KEEPSAKE_CHARMS, run node e2e/tools/icon-bake.mjs --live --set=misc --ids=<the 4> <port>,
- *  then add the 4 ids to core/familyIcons.ts FAMILY_ITEM_ICONS (iconCharms3d.test: a PNG per KEEPSAKE_CHARMS row, each in the family list). */
-export const KEEPSAKE_CHARMS_PENDING: Readonly<Record<string, readonly [string, Ramp]>> = {
+  // MI-12 Flotsam
   cork_float: ['ks_cork_float', { d: C.oak, m: C.sand, l: C.cream, a: C.red }],
   rusty_key: ['ks_rusty_key', { d: C.walnut, m: C.rust, l: C.clay, a: C.orange }],
   message_bottle: ['ks_message_bottle', { d: C.forest, m: C.green, l: C.lime, a: C.cream }],
@@ -154,11 +150,8 @@ export const SEED_SACKS: readonly string[] = [
   'sunmelon_seed', 'honey_root_seed', 'brown_cap_seed', 'glowcap_spore',
   'barley_seed', 'cabbage_seed', 'parsnip_seed', 'butter_squash_seed', 'hedge_plum_seed', 'emberroot_seed',
 ];
-/** MI-14: seed pods with a look (fx/seedLooks.json) but NO baked PNG yet. BAKE STEP (bake worker): empty this list, run
- *  node e2e/tools/icon-bake.mjs --live --set=seedpod --ids=hurdy_gurdy_seed <port>, then add the id to core/familyIcons.ts FAMILY_ITEM_ICONS. */
-export const SEED_PODS_PENDING: readonly string[] = ['hurdy_gurdy_seed'];
 /** ICON AUDIT 4 DEC SEED POD CHARMS R1 (fx/seedPodCharms3d.ts): every seed item that is not an FV4 crop seed sack (block, splice, saplings). */
-export const SEED_POD_ICONS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'seed' && !SEED_SACKS.includes(m.id) && !SEED_PODS_PENDING.includes(m.id)).map((m) => m.id);
+export const SEED_POD_ICONS: readonly string[] = MATERIAL_TYPES.filter((m) => m.group === 'seed' && !SEED_SACKS.includes(m.id)).map((m) => m.id);
 /** MATERIAL ICON FAMILY R10 + Book clash list: furniture bag / Book pictures baked from the REAL world model (models.ts furnitureModel),
  *  same rig, so a chair in the bag is the chair in the room (playbook rule 2). Type ids; out = sprites/icons/<id>.png, 32 px. */
 // ICONS R11 (4 Dec): every furniture type whose world model reads at 32 px (sheet docs/art-sheets/icons-r11-furniture-*.png). NOT baked
@@ -212,11 +205,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   // MI-7 Fisher's Rest (models/fishersRest.ts; bake: --set=furniture --ids=<the 12>)
   'rod_rack', 'rope_stool', 'buoy_lamp', 'boot_planter', 'bait_barrel', 'smoke_rack',
   'shell_chime', 'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',
-];
-/** MI-14 Bard's Corner (models/bardsCorner.ts), NOT baked yet. BAKE STEP (bake worker): move these ids into FURNITURE_ICONS, run
- *  node e2e/tools/icon-bake.mjs --live --set=furniture --ids=<the 9> <port>, then add them to core/familyIcons.ts FAMILY_ITEM_ICONS
- *  (iconCharms3d.test: a shipped PNG for every FURNITURE_ICONS id, each in the family list). */
-export const FURNITURE_ICONS_PENDING: readonly string[] = [
+  // MI-14 Bard's Corner
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a

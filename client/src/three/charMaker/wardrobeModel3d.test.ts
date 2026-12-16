@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING_SETS, lookAllowed, ownedClothing, START_LOOK, STARTER_WARDROBE, type AvatarLook } from '@pixel-hotel/shared';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearPiece } from './wardrobeModel3d.ts';
+import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece } from './wardrobeModel3d.ts';
 
 const starter = (): Record<string, number> => Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1]));
 
@@ -39,6 +39,32 @@ describe('EI-U1 wardrobe model', () => {
     const lines = setLines(starter(), START_LOOK);
     expect(lines.map((l) => l.set.id)).toEqual(CLOTHING_SETS.map((s) => s.id));
     for (const l of lines) expect(l.progress.total).toBe(l.set.pieces.length);
+  });
+});
+
+describe('wear owned set pieces', () => {
+  it('fills only owned slots and keeps the current colours, hair and unrelated layers', () => {
+    const set = CLOTHING_SETS.find(s => s.id === 'brewmaster')!;
+    const look = Object.freeze({ ...START_LOOK, hairStyle: 'ponytail', hat: 'straw_hat', hand: 'lute', back: 'bedroll_pack', shoesStyle: 'leather_boots' });
+    const wardrobe = Object.freeze({ apron: 2, clogs: 1, tankard: 0 });
+    const next = wearOwnedSet(look, set, wardrobe);
+    expect(next).toEqual({ ...look, top: 'apron', shoesStyle: 'clogs' });
+    expect(wearOwnedSet(next, set, wardrobe)).toEqual(next);
+  });
+
+  it('skips unknown pieces, hair and unowned pieces', () => {
+    const set = { ...CLOTHING_SETS[0]!, pieces: ['unknown', 'long', 'apron'] };
+    const look = { ...START_LOOK, hairStyle: 'short' };
+    expect(wearOwnedSet(look, set, { unknown: 1, long: 1, apron: -1 })).toEqual(look);
+  });
+
+  it('can wear every complete set without taking off other clothing', () => {
+    for (const set of CLOTHING_SETS) {
+      const wardrobe = { ...starter(), ...Object.fromEntries(set.pieces.map(id => [id, 1])) };
+      const next = wearOwnedSet(START_LOOK, set, wardrobe);
+      expect(setLines(wardrobe, next).find(line => line.set.id === set.id)?.progress.complete, set.id).toBe(true);
+      expect(lookAllowed(next, ownedClothing({ wardrobe })), set.id).toBe(true);
+    }
   });
 });
 

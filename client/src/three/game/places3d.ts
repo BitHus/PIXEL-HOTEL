@@ -26,7 +26,7 @@ import { setupHotel3d, type Hotel3d } from '../hotel/hotel3d.ts';
 import type { DoorPush } from '../core/doorPush3d.ts';
 import { viewItemsOf } from '../hotel/publicGuard.ts';
 import { setupSquare3d, type Square3d } from '../square/square3d.ts';
-import { onlineLinks } from '../online/onlineLinks.ts';
+import { bindReception, onlineLinks } from '../online/onlineLinks.ts';
 import { bigCatchToday } from '../outdoors/bigCatchWire3d.ts';
 import type { StallBuys } from '../square/stallPanel3d.ts';
 import { SQUARE_GO_EVENT, squareGoFrom } from '../square/squareFlag.ts';
@@ -319,6 +319,13 @@ export function setupPlaces3d(h: Places3dHooks) {
     go: goPlace,
     myRoom: () => goPlace('hotel'),
     rooms: () => hotel?.source.rows() ?? [],
+    visitAgain: () => onlineLinks()?.visitAgain()?.name ?? null,
+    revisit: async (name) => {
+      const links = onlineLinks();
+      if (!links || links.visitAgain()?.name !== name) return false;
+      panels.close();
+      return links.revisit(name);
+    },
     visit: (id) => {
       panels.close();
       const there = away();
@@ -328,6 +335,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
   });
+  bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
   panels.add('travel', travel.el, () => travel.refresh(cards()));
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
   const showPublic = (scene: PublicScene, at: Point): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at);

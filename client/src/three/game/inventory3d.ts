@@ -1,3 +1,4 @@
+import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // HOTBAR and INVENTORY DRAWER in 3D: the 2D hotbar (ui/hotbar, ui/press) over the canvas is the drawer's peek; the bag is the drawer
 // that slides up from it (game/inventoryDrawer3d.ts, 2.19; the old side Bag panel stays 2D only). BAG 10 DEC (owner): the hotbar holds only
 // what the player put there (a tap in the bag; nothing jumps in by itself, a used-up stack leaves its slot). A furniture slot starts placing
@@ -6,25 +7,30 @@
 import {
   chainLine, countInInventory, couldTryPairs, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, glowingSeeds, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, markGlowed, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room, type SeedId,
-  wardrobeSpares,
+  GEAR_PIECES, getClothing,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard, setItemCardLineage, setItemCardStock } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
-import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { createInventoryDrawer } from './inventoryDrawer3d.ts';
+import { bagIcon, createInventoryDrawer } from './inventoryDrawer3d.ts';
 import { furnitureMix } from './furnitureMix.ts';
-import { inventoryEntries } from './inventoryModel3d.ts';
+import { isPunchOn, onPunchChange, setPunchOn } from './punchToggle3d.ts';
+
+import { pairSlots } from './pairSlots.ts';
+import { knownPair } from './knownPair.ts';
+import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
   api: GameAPI;
+  bagOutfit: BagOutfit;
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
@@ -89,9 +95,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
   let toolAt = new Map<number, string>();
   let toolHeld: string | null = null;
+  let restoreChill = false;
   const dropTool = (): void => {
     if (toolHeld === null) return;
     toolHeld = null;
+    if (restoreChill) {
+      restoreChill = false;
+      setPunchOn(false);
+    }
     h.pickTool?.(null);
   };
 
@@ -104,21 +115,138 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     material = null;
   };
 
+  let rendered: (InvEntry | null)[] = [];
+  let quickId: string | null = null;
+  let quickSlot: number | null = null;
+  let reserving: Promise<void> | null = null;
+  // Only free a real slot when there is no visible space. Return its entire stack to the bag.
+  async function pinQuick(id: string): Promise<void> {
+    if (reserving) await reserving;
+    if ([...toolAt.values()].includes(toolKey(id))) return;
+    if (toolHeld && toolHeld === quickId && quickId !== id) { dropTool(); select(null); }
+    quickId = id;
+    const visible = inv.hotbar.slice(0, visibleSlots());
+    const tools = h.toolSlots?.() ?? [];
+    const reserve = tools.length;
+    const tool = tools.findIndex(t => t.id === toolKey(id));
+    const need = (tool < 0 ? reserve + 1 : reserve - tool) - visible.filter(v => !v).length;
+    if (need > 0) {
+      const targets = visible.map((v, i) => v && i !== selected ? i : -1).reverse().filter(i => i >= 0);
+      reserving = (async () => {
+        for (const index of targets.slice(0, need)) {
+          if (!await api.hotbarToBag(index)) { toast('No free hotbar slot.'); break; }
+        }
+        await refresh();
+      })();
+      try { await reserving; } finally { reserving = null; }
+      return;
+    }
+    paintBar();
+  }
+  let stacks: InvEntry[] = [];
+  let equipping = false;
+  const toolKey = (id: string): string => id === 'bucket' ? '@bucket' : id === 'watering_can' ? '@can' : id;
+  const gearId = (id: string): string => id === '@bucket' ? 'bucket' : id === '@can' ? 'watering_can' : id;
+  const equipped = (id: string): boolean => h.bagOutfit.wearing(id) || material === id || toolHeld === toolKey(id)
+    || (material === null && selected !== null && inv.hotbar[selected] === id);
+  const action = (e: InvEntry): string | null => {
+    if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
+    if (e.kind !== 'tool') return null;
+    const slot = GEAR_PIECES.find(g => g.id === e.id)?.slot;
+    if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return equipped(e.id) ? 'Put away' : 'Equip';
+    if (e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
+    return null;
+  };
+  async function equip(e: InvEntry): Promise<void> {
+    if (reserving) await reserving;
+    if (equipping || !action(e)) return;
+    if (e.kind === 'clothes') {
+      equipping = true;
+      try {
+        if (!(await h.bagOutfit.toggle(e.id))) toast('Could not change this piece.');
+      } finally {
+        equipping = false;
+        drawer.refresh(stacks);
+      }
+      return;
+    }
+    const key = toolKey(e.id);
+    if (quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
+    if (toolHeld === key) {
+      dropTool();
+      select(null);
+    } else {
+      const water = key === '@bucket' || key === '@can';
+      if (water && !h.toolSlots?.().some(t => t.id === key)) return toast('Use this tool on your land.');
+      putAway();
+      dropTool();
+      toolHeld = key;
+      if (water) h.pickTool?.(key);
+      else {
+        restoreChill = !isPunchOn();
+        setPunchOn(true);
+        quickId = e.id;
+        toast(e.name + ' ready. Tap a matching block to break it.');
+      }
+      paintBar();
+      select([...toolAt].find(([, v]) => v === key)?.[0] ?? quickSlot);
+    }
+    drawer.refresh(stacks);
+  }
+  const adjacent = (stock: Inventory, a: string, b: string): boolean => {
+    const row = stock.hotbar.slice(0, visibleSlots());
+    return row.includes(a) && row.includes(b) && Math.abs(row.indexOf(a) - row.indexOf(b)) === 1;
+  };
+
+  async function changePair(result: string, a: string, b: string, remove: boolean): Promise<void> {
+    const stock = await api.getInventory();
+    const pair = knownPair(result, (await api.getPlayer()).splicesFound ?? [], stock.materials);
+    if (!pair || pair.missing.length || pair.a !== a || pair.b !== b || adjacent(stock, a, b) !== remove) {
+      return toast('Your bag changed. Check the seed again.');
+    }
+    const plan = remove ? [a, b].map(id => ({ evict: stock.hotbar.indexOf(id) }))
+      : pairSlots(stock, a, b, visibleSlots(), toolReserve() + Number(quickId !== null));
+    if (!plan) return toast('No room for a pair on this hotbar.');
+    for (const step of plan) {
+      const updated = 'evict' in step ? await api.hotbarToBag(step.evict) : await api.moveSlot(step.from, step.to);
+      if (!updated) return toast('Could not finish moving the pair. Check your bag.');
+    }
+    toast(remove ? 'Both seeds returned to your bag.' : 'Both seeds are on your hotbar.');
+  }
+
+  function showCard(id: string): void {
+    const pair = knownPair(id, foundMixes, inv.materials);
+    if (!pair) return openItemCard(h.ui, id);
+    const pinned = adjacent(inv, pair.a, pair.b);
+    openItemCard(h.ui, id, { ...pair, pinned, run() {
+      if (reserving) return;
+      reserving = changePair(id, pair.a, pair.b, pinned).catch(() => { toast('Could not move both seeds.'); })
+        .finally(async () => {
+          try {
+            await refresh();
+            if (material !== null) {
+              const slot = inv.hotbar.indexOf(material);
+              if (slot < 0) { putAway(); select(null); }
+              else select(slot);
+            } else if (toolHeld === null) select(null);
+            drawer.refresh(stacks);
+          } finally { reserving = null; }
+        });
+    } });
+  }
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
-      const id = inv.hotbar[index];
-      const tool = id ? undefined : toolAt.get(index);
-      if (tool !== undefined) {
-        // A tool slot: the tool in the hand, or put away again.
-        if (toolHeld === tool) {
-          dropTool();
-          return select(null);
+      if (h.ui.querySelector('.confirm-shade .item-card')) return;
+      const shortcut = index === quickSlot ? quickId : toolAt.get(index);
+      if (shortcut) {
+        const e = stacks.find(s => s.id === gearId(shortcut));
+        if (e) {
+          if (action(e)) void equip(e);
+          else showCard(e.id);
         }
-        putAway();
-        toolHeld = tool;
-        h.pickTool?.(tool);
-        return select(index);
+        return;
       }
+      const id = rendered[index]?.id;
       dropTool();
       if (!id) {
         putAway();
@@ -141,14 +269,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       select(index);
       if (h.startPlacing(id)) panels.close();
     },
-    onHold: (index) => {
-      if (!inv.hotbar[index]) return;
-      // ITEM TIP (3.15b): a still finger hold opens the item card at ITEM_TIP_MS (450; right-click on a mouse); when the card is up, the long press (500) that
-      // follows does NOT also move the slot to the bag (the drawer still does that).
-      if (h.ui.querySelector('.item-card')) return;
-      void api.hotbarToBag(index).then(() => refresh());
-      toast('Moved to the bag.');
-    },
+    // The delegated item tip handles long presses without moving a stack.
+    onHold: () => {},
   });
 
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
@@ -170,7 +292,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   // The Bag button sits at the right end of the hotbar (as in 2D): it opens the drawer.
   const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
-  attachItemTip(hotbar.el, h.ui, () => inspected());
+  attachItemTip(hotbar.el, h.ui, () => inspected(), { mouseHold: true, showCard });
   // GP3-4 COULD TRY: seeds with an untried splice partner in the bag glow once (pair keys that already glowed: device storage).
   const storage = prefixedStorage(browserStorage());
   const GLOW_KEY = 'spliceGlowed';
@@ -203,14 +325,25 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         /* a blocked storage only means it glows again next time */
       }
     },
-    // SH2: the check = the block or seed in your hand, or the furniture slot you picked (spare clothes are never worn).
-    equipped: (id) => material === id || (material === null && selected !== null && inv.hotbar[selected] === id),
+    equipped,
+    action,
+    equip: e => void equip(e),
+    quick: e => pinQuick(e.id),
+    slotAt: i => rendered[i] ?? null,
+    clearQuick: e => {
+      if (e.id !== quickId) { void equip(e); return; }
+      if (toolHeld === e.id) { dropTool(); select(null); }
+      quickId = null;
+      paintBar();
+      drawer.refresh(stacks);
+    },
     canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
     changed: (open) => {
-      if (open) panels.close();
+      if (open) { h.ui.classList.add('bag-used'); panels.close(); }
     },
     place: (typeId) => {
       if (countInInventory(inv.furniture, typeId) === 0) return toast(`No ${getFurnitureType(typeId).name} left in the bag.`);
+      dropTool();
       putAway();
       const i = inv.hotbar.indexOf(typeId);
       select(i >= 0 ? i : null);
@@ -237,12 +370,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return refresh();
       });
     },
-    card: (id) =>
-      void api.getPlayer().then((p) => {
-        // GP3-11: the splice lineage + "First found" lines read the player's finds.
-        setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
-        openItemCard(h.ui, id);
-      }),
+    card: showCard,
     drop: (id) => void dropFromBag(id),
     canDrop: (id) => isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
     usable: (typeId) => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
@@ -309,6 +437,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
    * back to the bag) and picks it.
    */
   async function putOnBar(e: { id: string; hotbar: number | null }): Promise<void> {
+    if (reserving) await reserving;
+    quickId = null;
     const pickedSlot = selected !== null && !toolAt.has(selected) ? selected : null;
     const put = hotbarPutSlot(inv.hotbar, e.id, pickedSlot, toolReserve(), visibleSlots());
     if (!put) return;
@@ -328,7 +458,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     await refresh();
     pickOnBar(e.id);
-    drawer.refresh(inventoryEntries(inv, wardrobeSpares(await api.getPlayer())));
+    drawer.refresh(stacks);
   }
 
   async function refresh(): Promise<void> {
@@ -340,7 +470,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     gearNow = p.gear;
     foundMixes = p.splicesFound ?? [];
     h.onPlayer(p);
-    const room = h.room();
     const m = inv.materials;
     if (material !== null && (m[material as keyof typeof m] ?? 0) === 0) {
       putAway();
@@ -349,61 +478,53 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     const bagSeeds = (Object.keys(m) as MaterialId[]).filter((id): id is SeedId => isSeedId(id) && (m[id] ?? 0) > 0);
     tryPairs = couldTryPairs(bagSeeds, p.splicesFound ?? []);
     glowing = new Set(glowingSeeds(tryPairs, glowed));
-    drawer.refresh(inventoryEntries(inv, wardrobeSpares(p)));
-    hotbar.refresh(
-      inv.hotbar.map((id) => {
-        if (id === null) return { typeId: id, count: 0, usable: false, name: '' };
-        if (isSeedId(id) || isBlockId(id)) {
-          const n = m[id] ?? 0;
-          const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id).name;
-          const fits = h.anywhere?.() === true || (isBlockId(id) ? getBlockType(id).placeIn.includes(room.kind) : room.kind === 'farm');
-          return { typeId: id, count: n, usable: n > 0 && fits, name };
-        }
-        const count = countInInventory(inv.furniture, id);
-        return { typeId: id, count, usable: count > 0 && fitsRoomKind(getFurnitureType(id), room), name: getFurnitureType(id).name };
-      }),
-    );
-    paintTool();
-    // LF9 / I2c: before the first placeable thing the bar shows no empty slots (just the punch toggle and Bag); a tool slot keeps it open.
-    hotbar.el.classList.toggle('hotbar-bare', hotbarBare(inv) && hotbar.el.querySelector('.tool-slot') === null);
-    // ITEM TIP: each filled slot carries its item id (a hold opens the card); an empty slot carries none.
-    hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
-      const id = inv.hotbar[i];
-      if (id) tipItem(slot, id);
-      else delete slot.dataset[TIP_ATTR];
+    setItemCardLineage(() => ({ found: p.splicesFound, seen: p.seen }));
+    const liveTools = h.toolSlots?.() ?? [];
+    const tools = GEAR_PIECES.filter(g => p.gear.includes(g.id)).map(g => {
+      const live = liveTools.find(t => t.id === toolKey(g.id));
+      return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? 'Used automatically' };
     });
+    stacks = inventoryEntries(inv, p.wardrobe, tools, p.potions);
+    paintBar();
+    drawer.refresh(stacks);
   }
 
-  /** REALM WATER 3D + FV7: the tools (the realm's bucket, the watering can) in the hotbar's LAST empty slots, a water marker when full. */
-  function paintTool(): void {
+  /** Render only live stacks. A quick shortcut occupies an empty visible slot and never writes a copy into the save. */
+  function paintBar(): void {
+    const room = h.room();
     const tools = h.toolSlots?.() ?? [];
-    const at = toolSlotsAt(inv.hotbar, tools);
-    if (toolHeld !== null) {
-      // The held tool's slot moved or the tool is gone (left the realm, the slot was filled).
-      const now = [...at].find(([, t]) => t === toolHeld)?.[0] ?? null;
-      const was = [...toolAt].find(([, t]) => t === toolHeld)?.[0] ?? null;
-      if (now === null) {
-        dropTool();
-        select(null);
-      } else if (now !== was) select(now);
+    const slots = inv.hotbar.map((id, i) => stacks.find(s => s.id === id && s.hotbar === i) ?? null);
+    const at = toolSlotsAt(slots.slice(0, visibleSlots()).map(s => s?.id ?? null), tools);
+    const before = quickSlot;
+    quickSlot = null;
+    for (const [i, key] of at) slots[i] = stacks.find(e => e.id === gearId(key)) ?? null;
+    const quick = stacks.find(e => e.id === quickId);
+    if (!quick || slots.includes(quick)) quickId = null;
+    else {
+      const free = slots.slice(0, visibleSlots()).indexOf(null);
+      if (free >= 0) { slots[free] = quick; quickSlot = free; }
+      else quickId = null;
     }
+    if (toolHeld !== null) {
+      const slot = slots.findIndex(e => e && toolKey(e.id) === toolHeld);
+      if (slot < 0 || (toolHeld.startsWith('@') && !at.has(slot))) { dropTool(); select(null); }
+      else select(slot);
+    } else if (selected !== null && (!slots[selected] || selected === before || toolAt.has(selected))) select(null);
     toolAt = at;
+    rendered = slots;
+    hotbar.refresh(slots.map(e => {
+      if (!e) return { typeId: null, count: 0, usable: false, name: '' };
+      const usable = e.kind === 'furniture' ? fitsRoomKind(getFurnitureType(e.id), room)
+        : e.tab === 'seeds' || e.tab === 'blocks' ? h.anywhere?.() === true || (isBlockId(e.id) ? getBlockType(e.id).placeIn.includes(room.kind) : room.kind === 'farm') : true;
+      return { typeId: e.id, icon: bagIcon(e), count: e.count, usable, name: e.name };
+    }));
+    hotbar.el.classList.toggle('hotbar-bare', hotbarBare(inv) && slots.every(s => !s));
     hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
-      const id = at.get(i);
-      const tool = id === undefined ? null : (tools.find((t) => t.id === id) ?? null);
-      const on = tool !== null;
-      const was = slot.classList.contains('tool-slot');
-      slot.classList.toggle('tool-slot', on);
-      slot.classList.toggle('tool-full', on && tool.full);
-      const img = slot.querySelector<HTMLImageElement>('img.slot-icon');
-      if (on) {
-        slot.classList.remove('is-empty');
-        slot.title = tool.title;
-        if (img) {
-          img.hidden = false;
-          if (img.getAttribute('src') !== tool.icon) img.src = tool.icon;
-        }
-      } else if (was && img && !inv.hotbar[i]) img.hidden = true;
+      const e = slots[i];
+      slot.classList.toggle('tool-slot', e?.id === 'bucket');
+      slot.classList.toggle('tool-full', tools.some(t => t.id === at.get(i) && t.full));
+      if (e) tipItem(slot, e.id);
+      else delete slot.dataset[TIP_ATTR];
     });
   }
 
@@ -425,6 +546,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar.setHidden(hide);
   }
 
+  onPunchChange(on => {
+    if (!on && toolHeld && !toolHeld.startsWith('@')) {
+      dropTool();
+      select(null);
+      drawer.refresh(stacks);
+    }
+  });
+  window.addEventListener('resize', () => { paintBar(); if (drawer.isOpen) drawer.refresh(stacks); });
   await refresh();
   return {
     hotbar,
@@ -434,6 +563,13 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return inv;
     },
     /** The block or seed in the hand (null = none). */
+    /** A purchase uses the same slot moves and tool selection as a tap in the bag. */
+    async pinPurchase(id: string): Promise<void> {
+      const entry = stacks.find(e => e.id === id && (e.tab === 'blocks' || e.tab === 'seeds'));
+      if (!entry) return toast('This stack is no longer in your bag.');
+      h.ui.classList.add('bag-used');
+      await putOnBar(entry);
+    },
     get held(): string | null {
       return material;
     },

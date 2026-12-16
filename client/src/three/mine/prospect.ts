@@ -1,4 +1,4 @@
-import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, glintBlocksOf, MINE_BLOCKS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
+import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, glintBlocksOf, MINE_BLOCKS, RUN_BAG_SLOTS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
 
 // Use the same non-filler nodes that glint in the mine. Several stacks of one material count once.
 const ores = new Set(MINE_BLOCKS.flatMap((b) => b.drop && !b.filler && !b.unbreakable ? [b.drop.item] : []));
@@ -56,10 +56,17 @@ export function canProspect(run: DungeonRun): boolean {
   return false;
 }
 
+/** Each missing ore type needs its own slot, even if a duplicate stack has room. */
+export function prospectBlocked(run: DungeonRun, pair = orePair(run.bag)): string | null {
+  const free = (run.player.bagSlots ?? RUN_BAG_SLOTS) - run.bag.slots.length;
+  if (pair.length === 2 || free >= 2 - pair.length) return null;
+  return free <= 0 ? 'Bag full · Climb out' : 'Pair needs 2 slots · Climb out';
+}
+
 /** First by route length, restricted to visible ore inside the player's existing glint radius. */
 export function nextProspect(run: DungeonRun, visible: ReadonlySet<number>): number | null {
   const pair = orePair(run.bag);
-  if (!run.dig || pair.length === 2 || !visible.size) return null;
+  if (!run.dig || pair.length === 2 || !visible.size || prospectBlocked(run, pair)) return null;
   const reach = glintBlocksOf(run.player.skill) * DUNGEON_BLOCK;
   // The HUD polls while walking. Skip the flood fill when there is no candidate in the light.
   const candidates = new Set<number>();

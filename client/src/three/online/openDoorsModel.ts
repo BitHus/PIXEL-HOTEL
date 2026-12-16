@@ -18,6 +18,23 @@ export const doorsSpace = (joined: LiveSpaceId | null): boolean => joined === 's
 
 type Person = { sid: number; name: string };
 
+/** Session only. Remember public name keys after a successful visit, never a room snapshot or a previous listing. */
+export type RecentVisit = { member: string; host: string };
+
+export function recentVisit(member: string | null, host: string): RecentVisit | null {
+  const me = member && liveRoomKey(member);
+  const key = liveRoomKey(host);
+  return me && key && me !== key ? { member: me, host: key } : null;
+}
+
+/** Only promote a unique row from the current member's fresh list. Entry still goes through the normal visit request. */
+export function visitAgain(recent: RecentVisit | null, member: string | null, doors: DoorsState,
+  joined: LiveSpaceId | null, until: number, now: number): OpenDoor | null {
+  if (!recent || !member || recent.member !== liveRoomKey(member) || !doors.on || !doorsSpace(joined) || now >= until) return null;
+  const rows = doors.rows.filter(r => liveRoomKey(r.name) === recent.host);
+  return rows.length === 1 ? rows[0]! : null;
+}
+
 /** A public name is unique. Check the current presence sid too in case the row outlived its owner. */
 export function listedHere(person: Person, people: readonly (Person & { self: boolean })[], doors: DoorsState,
   joined: LiveSpaceId | null, member: boolean, until: number, now: number): boolean {

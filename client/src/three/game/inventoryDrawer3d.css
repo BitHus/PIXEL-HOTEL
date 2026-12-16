@@ -524,3 +524,30 @@
 /* LF9 / I2c (review 4 Dec #12): before the first placeable thing (shared hotbarBare) the bar shows no empty dashed slots, only the
    punch toggle and the Bag button (game/inventory3d.ts toggles .hotbar-bare); the first seed, block or piece brings the slots back. */
 #ui .hotbar.hotbar-bare .hotbar-slot:not(.tool-slot) { display: none; }
+
+#ui .inv3d-grid .inv3d-group {
+  margin: 0;
+  color: var(--ui-accent, #feae34);
+  line-height: 18px;
+  padding: 3px 2px 0;
+}
+#ui .inv3d-group .pixel-icon { width: 18px; height: 18px; }
+#ui .inv3d-grid .inv3d-cell { touch-action: pan-y; }
+#ui .inv3d-info-words { overflow-wrap: anywhere; }
+
+#ui .inv3d-info.equip { flex-wrap: nowrap; min-height: 52px; }
+#ui .inv3d-info.equip .inv3d-info-words { flex: 1 1 0; }
+#ui .inv3d-info.equip .inv3d-acts { flex-wrap: nowrap; gap: 4px; }
+#ui .inv3d-info.equip .inv3d-act { padding: 0 6px; font-size: 13px; }
+#ui .inv3d-info.equip .inv3d-act::after { content: none; }
+#ui .inv3d-info.equip .inv3d-info-sub { font-size: 12px; }
+@media (max-width: 380px) {
+  #ui .inv3d-info.equip .inv3d-info-icon { display: none; }
+}
+
+#ui .inv3d-info:has(.inv3d-hint), #ui .inv3d-info.equip { min-height: 60px; }
+#ui .inv3d-info.equip .inv3d-info-words > :first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}

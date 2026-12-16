@@ -1,13 +1,13 @@
 // 3D: wires the Avatar panel (avatarPanel3d.ts) into the 3D page: an Avatar entry (the menu tile, the player chip), the panel in the
 // one-at-a-time panels, every pick saved through api.setLook and put on the own avatar at once.
 import type { AvatarLook } from '@pixel-hotel/shared';
-import { ownedClothing } from '@pixel-hotel/shared';
+import { ownedClothing, wornClothing } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { createAvatarPanel3d } from './avatarPanel3d.ts';
 import { createWardrobePanel3d } from './wardrobePanel3d.ts';
-import { OUTFITS_KEY, parseOutfits, storeOutfits } from './wardrobeModel3d.ts';
+import { OUTFITS_KEY, togglePiece, parseOutfits, storeOutfits } from './wardrobeModel3d.ts';
 import { disposeThumbs, thumbOf } from './thumbs3d.ts';
 
 export interface Avatar3dDeps {
@@ -25,7 +25,12 @@ export interface Avatar3dDeps {
   addWardrobeEntry?(open: () => void): void;
 }
 
-export function setupAvatar3d(d: Avatar3dDeps): void {
+export interface BagOutfit {
+  wearing(id: string): boolean;
+  toggle(id: string): Promise<boolean>;
+}
+
+export function setupAvatar3d(d: Avatar3dDeps): BagOutfit {
   let look: AvatarLook = { ...d.look };
   // One render of the head, then the small renderer is freed (thumbs3d.ts).
   const portrait = (): void => {
@@ -87,4 +92,16 @@ export function setupAvatar3d(d: Avatar3dDeps): void {
     d.addWardrobeEntry(() => d.panels.toggle('wardrobe'));
   }
   portrait();
+  return {
+    wearing: id => wornClothing(look).includes(id),
+    async toggle(id) {
+      const next = togglePiece(look, id);
+      if (!next) return false;
+      const before = wornClothing(look).includes(id);
+      look = await d.api.setLook(next);
+      d.me.setLook(look);
+      portrait();
+      return before !== wornClothing(look).includes(id);
+    },
+  };
 }

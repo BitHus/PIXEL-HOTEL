@@ -126,6 +126,8 @@ export interface TravelMapOptions {
   rooms?(): RoomRow[];
   /** Opens a listed room read-only (H3); offline: travels to that neighbour's door on its landing. */
   visit?(id: string): void;
+  visitAgain?(): string | null;
+  revisit?(name: string): Promise<boolean>;
   /** H2: the Grand Hotel pin goes live (status line, here, walk in by the front door). Absent = Coming soon. */
   grand?: { status(): string; here(): boolean; go(): void };
   /** CS1: the castle square pin (flag on). Absent = no pin. */
@@ -139,6 +141,7 @@ export interface TravelMap {
   refresh(cards: readonly PlaceCard[]): void;
   /** Opens on the Rooms tab, Popular first (the hotel desk, the lift's Find a room). */
   showRooms(): void;
+  refreshVisits(): void;
 }
 
 type Tab = 'map' | 'rooms';
@@ -280,6 +283,7 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     return [board, rows];
   }
 
+  let refreshVisits = (): void => {};
   function roomsTab(): HTMLElement[] {
     const bar = el('div', 'tm-sorts');
     for (const [id, label] of [['mine', 'My room'], ['popular', 'Popular'], ['new', 'New']] as const) {
@@ -298,7 +302,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     search.value = query;
     search.setAttribute('aria-label', 'Search rooms by name');
     const list = el('div', 'tm-rooms');
+    let shown: string | null = null;
     const fill = (): void => {
+      shown = opts.visitAgain?.() ?? null;
       const items: HTMLElement[] = [];
       if (sort === 'mine') {
         const mine = el('button', 'tm-room mine');
@@ -306,6 +312,20 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
         mine.append(el('span', 'tm-row-name', 'My room'), el('span', 'tm-row-sub', 'Your own hotel room'));
         mine.addEventListener('click', () => opts.myRoom());
         items.push(mine);
+      }
+      const host = shown;
+      if (host && opts.revisit && host.toLowerCase().includes(query.trim().toLowerCase())) {
+        const again = el('button', 'tm-room tm-again');
+        again.type = 'button';
+        again.append(el('span', 'tm-row-name', host), el('span', 'tm-row-sub', 'Visit again'));
+        again.addEventListener('click', async () => {
+          if (again.disabled || !opts.revisit) return;
+          if (opts.visitAgain?.() !== host) return fill();
+          again.disabled = true;
+          try { await opts.revisit(host); }
+          finally { again.disabled = false; }
+        });
+        items.push(again);
       }
       const v = roomsView(opts.rooms?.() ?? [], sort === 'mine' ? 'popular' : sort, query);
       for (const r of sort === 'mine' && query === '' ? [] : v.rows) {
@@ -315,9 +335,12 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
         b.addEventListener('click', () => opts.visit?.(r.id));
         items.push(b);
       }
-      if (v.rows.length === 0 && (sort !== 'mine' || query !== '')) items.push(el('p', 'tm-empty', v.empty ?? ROOMS_EMPTY));
-      else if (sort === 'mine' && (opts.rooms?.().length ?? 0) === 0) items.push(el('p', 'tm-empty', ROOMS_EMPTY));
+      if (items.length === 0 || (sort === 'mine' && query !== '' && items.length === 1)) items.push(el('p', 'tm-empty', v.empty ?? ROOMS_EMPTY));
+      else if (sort === 'mine' && items.length === 1 && (opts.rooms?.().length ?? 0) === 0) items.push(el('p', 'tm-empty', ROOMS_EMPTY));
       list.replaceChildren(...items);
+    };
+    refreshVisits = () => {
+      if ((opts.visitAgain?.() ?? null) !== shown) fill();
     };
     search.addEventListener('input', () => {
       query = search.value;
@@ -337,6 +360,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     refresh(cards) {
       lastCards = cards;
       render();
+    },
+    refreshVisits() {
+      if (tab === 'rooms') refreshVisits();
     },
     showRooms() {
       tab = 'rooms';

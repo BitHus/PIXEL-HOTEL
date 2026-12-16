@@ -13,6 +13,105 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-25",
+      "title": "New bag, new blocks and quicker service",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open Serve at the bar. Hand over a ready mug or Deliver it to a table.",
+        "When two guests ask for the same drink, the guest with less patience gets the ready mark first.",
+        "Guess a mystery order before pouring for it.",
+        "In the bag, tap to add a shortcut, double-tap to wear clothing and hold for details.",
+        "Try the grape trellis in Blocks or choose For this room in Furniture.",
+        "The mine warns about a full bag. In the crypt, follow your old trail on a retry."
+      ],
+      "ps": "P.S. A ready plate gets a Deliver button too."
+    },
+    {
+      "id": "2026-12-16-24",
+      "title": "Back to a familiar door",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "After visiting a player, check Rooms at the Grand Hotel desk.",
+        "Visit again appears while their door is listed. It also brings that room to the top of Open doors.",
+        "At home, turn a fence, a window pane or a stair and see it swing into place."
+      ],
+      "ps": "P.S. The desk remembers one host until you sign out or reload."
+    },
+    {
+      "id": "2026-12-16-23",
+      "title": "A courtyard for your hotel",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Find Limewash, Grape trellis and Terracotta edge in Blocks for 12 coins each.",
+        "In a room, turn the trellis to face the path. Walk up the low terracotta step.",
+        "On your land all three are full blocks. Stack them to build a vineyard wall."
+      ],
+      "ps": "P.S. In a room, use Build to pick the pieces up whole."
+    },
+    {
+      "id": "2026-12-16-22",
+      "title": "Find a fit for your room",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open Furniture and choose For this room to see what suits your tavern or hotel room.",
+        "After buying a piece, tap Place now. Try Hotbar for blocks and seeds, or Wear now for a new hat.",
+        "On your land, holding Plant stops when you run out of seeds. A familiar mix tells you what will grow."
+      ],
+      "ps": "P.S. All furniture brings the full selection back."
+    },
+    {
+      "id": "2026-12-16-21",
+      "title": "Everything in your bag",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open the bag to browse by category. Even your only copy of a hat or coat is here.",
+        "Tap an item for quick access. Double-tap clothing to wear it or take it off. Double-tap a bucket on your land to use it.",
+        "Hold any item to see its card. When you use up a stack, its hotbar picture disappears."
+      ],
+      "ps": "P.S. Hold a seed from a known mix. Pin pair puts both parent seeds side by side on your hotbar."
+    },
+    {
+      "id": "2026-12-16-20",
+      "title": "Strike up the band",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Put a drum and a lute stand in one room. Tap the song stand to hear them together, then swap their places to change the order.",
+        "Look in your bag for new pictures on eight fish, four lake finds and the musical collection.",
+        "Open Wardrobe and scroll to Sets. Wear owned puts on the pieces you have and leaves your other slots alone."
+      ],
+      "ps": "P.S. Ring the applause bell yourself for the big finish."
+    },
+    {
+      "id": "2026-12-16-19",
+      "title": "Follow the lights",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "In the crypt, follow the gold trail back to the blue light for another race. Check your best time at the stairs.",
+        "On your land, select a stair and tap the top of any other stair to copy its direction. Your next step uses the material you selected.",
+        "In your room, point at a fence, pane or stair with a turnable block selected to preview its new direction."
+      ],
+      "ps": "P.S. Tap the same stair top again on your land to cancel the copied direction."
+    },
+    {
+      "id": "2026-12-16-18",
+      "title": "Room for ore",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Check your bag before digging for a second kind of ore. The arrow stops when the pair will no longer fit.",
+        "If you get carried out, the mine shows how many items you lost or left behind.",
+        "Once the Workshop is open, look for a Forge tip after bringing metal ore home."
+      ],
+      "ps": "P.S. Two stacks of the same ore still count as one kind."
+    },
+    {
       "id": "2026-12-16-17",
       "title": "Fresh from the water",
       "seal": "ale",

@@ -56,11 +56,12 @@ export function parseMeta(raw: string | null): BagMeta {
  */
 export function applyGains(meta: BagMeta, entries: readonly InvEntry[], first = false): BagMeta {
   const seen = { ...meta.seen };
-  const last = { ...meta.last };
+  // The drawer supplies the complete inventory. A missing stack is depleted, so its return is a fresh gain.
+  const last: Record<string, number> = {};
   const stamp = { ...meta.stamp };
   let seq = meta.seq;
   for (const e of entries) {
-    const had = last[e.id];
+    const had = meta.last[e.id];
     if (had === undefined) {
       seen[e.id] = first ? e.count : 0;
       if (!first && e.count > 0) stamp[e.id] = ++seq;

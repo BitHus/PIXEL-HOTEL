@@ -1,3 +1,16 @@
+2026-12-16 [Tavern] Serve shows who gets the ready mug. Unanswered riddles no longer claim drinks.
+2026-12-16 [Hotel] Visit again at reception and in Open doors. Turning a fence, trellis, pane or stair now updates its model immediately.
+2026-12-16 [Build] Add limewash, a grape trellis and terracotta edging to a hotel garden. On land each has its own painted cube.
+2026-12-16 [Catalog] Filter furniture by room. Place a purchase, wear a hat or put blocks and seeds on the hotbar straight from the receipt.
+2026-12-16 [Garden] Holding Plant stops at the last seed. Known mixes show what will grow.
+2026-12-16 [Seeds] Hold a seed from a known mix and choose Pin pair to bring both parent seeds to your hotbar.
+2026-12-16 [Bag] Browse by category, tap for the hotbar, double-tap to equip and hold for info. Your only copy of a garment is now in the bag too.
+2026-12-16 [Music] Tap the song stand with two different instruments in the room. Move them to change who plays first.
+2026-12-16 [Bag] 22 new icons for fish, lake finds and music. Read the message bottle note at the lake and on its card.
+2026-12-16 [Wardrobe] See missing pieces and put on a whole set or just the parts you own in one tap.
+2026-12-16 [Blocks] Copy a stair direction across materials on your land. Preview a turn in your room and check what a shape does before you buy.
+2026-12-16 [Crypt] Gold lights trace your way back for a retry. See how your time compares and check the floor record at the stairs.
+2026-12-16 [Mine] The ore arrow stops when the pair cannot fit. Check your haul for actual losses and a Forge tip. On small portrait screens the bag opens above the controls.
 2026-12-16 [Fishing] Goal shows when one more fish makes supper. Look for Cook now beside a fresh catch and tap To tavern at the lakeside to head home.
 2026-12-16 [Kitchen furniture] Check the prep table bonus before you buy and as you move it beside the stove.
 2026-12-16 [Kitchen and cellar] Walk from the stove to the green garden door when you need turnips and have seeds. New cellars leave the middle aisle clear. Collect the last cask even after resetting rack skills.

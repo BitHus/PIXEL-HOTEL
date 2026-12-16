@@ -130,6 +130,80 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(25, 18, 1, 1);
       break;
     }
+    case 'limewash': {
+      // Short trowel marks over plaster. Small broken edges expose the brick below.
+      speckle(g, rnd, mortar, 13);
+      for (const [x, y, w] of [[4, 6, 8], [14, 6, 4], [8, 10, 5], [22, 21, 7], [19, 25, 5]] as const) {
+        g.fillStyle = mortar;
+        g.fillRect(x - 1, y, w + 2, 2);
+        g.fillRect(x + 1, y - 1, w - 2, 4);
+        g.fillStyle = detail;
+        g.fillRect(x, y, w, 1);
+        g.fillRect(x + 1, y + 1, w - 2, 1);
+      }
+      g.fillStyle = hex('white');
+      for (const [x, y] of [[2, 15], [21, 9], [9, 24], [24, 24]] as const) g.fillRect(x, y, 4, 1);
+      break;
+    }
+    case 'trellis': {
+      // Each fence post and rail takes a whole face. Keep the lattice open and fruit in bold clusters.
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      for (let y = 0; y < S; y++) {
+        for (let x = -16; x < S; x += 16) {
+          g.fillStyle = base;
+          g.fillRect(x + y % 16, y, 4, 1);
+          g.fillRect(x + 15 - y % 16, y, 4, 1);
+          g.fillStyle = hex('cream');
+          g.fillRect(x + 15 - y % 16, y, 1, 1);
+        }
+      }
+      for (const [x, y] of [[8, 7], [23, 15]] as const) {
+        g.fillStyle = hex('forest');
+        g.fillRect(x - 8, y - 3, 10, 3);
+        g.fillRect(x - 1, y - 2, 3, 6);
+        g.fillRect(x, y, 9, 3);
+        g.fillStyle = hex('green');
+        g.fillRect(x + 1, y - 5, 6, 6);
+        g.fillRect(x - 6, y - 2, 5, 5);
+        g.fillStyle = hex('lime');
+        g.fillRect(x + 3, y - 5, 4, 2);
+        g.fillRect(x - 6, y - 2, 3, 2);
+        for (const [dx, dy] of [[-5, 3], [0, 3], [5, 3], [-3, 7], [2, 7], [0, 11]] as const) {
+          g.fillStyle = detail;
+          g.fillRect(x + dx - 2, y + dy, 5, 5);
+          g.fillStyle = hex('orchid');
+          g.fillRect(x + dx - 2, y + dy, 4, 3);
+          g.fillStyle = hex('rose');
+          g.fillRect(x + dx - 1, y + dy, 2, 1);
+        }
+      }
+      break;
+    }
+    case 'coping': {
+      // Paired fired-clay caps. Carry the centre joint over the rounded lip to the slab face.
+      speckle(g, rnd, hex(top ? 'rust' : 'clay'), 26);
+      for (const y of top ? [2, 27] : [2, 10]) {
+        g.fillStyle = detail;
+        g.fillRect(0, y, S, 1);
+        g.fillStyle = hex('rust');
+        g.fillRect(0, y + 1, S, 2);
+      }
+      if (!top) {
+        g.fillStyle = hex('clay');
+        g.fillRect(0, 3, S, 7);
+        g.fillStyle = mortar;
+        g.fillRect(0, 12, S, 3);
+        g.fillRect(0, 28, S, 2);
+      }
+      for (const x of [0, 16]) {
+        g.fillStyle = mortar;
+        g.fillRect(x, 0, 2, S);
+        g.fillStyle = detail;
+        g.fillRect(x + 2, 1, 1, top ? 28 : 9);
+      }
+      break;
+    }
     case 'dock':
     case 'landing': {
       // The same woven ropes cross the dock boards, stair treads and risers.

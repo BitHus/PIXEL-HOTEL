@@ -209,13 +209,8 @@ export const FISH_CHARMS: Readonly<Record<string, Ramp>> = {
   frostfin_char: { d: C.navy, m: C.sky, l: C.silver, a: C.white },
   drizzle_darter: { d: C.slate, m: C.steel, l: C.silver, a: C.sky },
   glowgill: { d: C.night, m: C.dusk, l: C.slate, a: C.butter },
-};
-
-/** MI-12 NEW WATERS: the 8 new fish ramps, NOT baked yet (no PNG in sprites/icons). The 3D catch show already draws them (fishCharmParts).
- *  BAKE STEP (bake worker): move these rows into FISH_CHARMS above, run node e2e/tools/icon-bake.mjs --live --set=fish --ids=<the 8> <port>,
- *  then add the 8 ids to core/familyIcons.ts FAMILY_ITEM_ICONS (iconCharms3d.test needs a shipped PNG for every FISH_CHARMS row). */
-export const FISH_CHARMS_PENDING: Readonly<Record<string, Ramp>> = {
-  sunspot_bream: { d: C.amber, m: C.butter, l: C.cream, a: C.orange },
+  // MI-12 New waters
+  sunspot_bream: { d: C.rust, m: C.amber, l: C.butter, a: C.orange },
   ember_shiner: { d: C.wine, m: C.red, l: C.orange, a: C.butter },
   mistveil_roach: { d: C.steel, m: C.silver, l: C.white, a: C.orchid },
   clover_tench: { d: C.pine, m: C.forest, l: C.lime, a: C.butter },
@@ -238,5 +233,5 @@ export const FISH_SHAPES: Record<string, Shape> = Object.fromEntries([
 /** Parts of a fish for the 3D world (catch show): the bag icon's parts; unknown ids get the mudfin silhouette in their own ramp. */
 export function fishCharmParts(id: string, fallback?: Ramp): { parts: Part[]; roll: number } {
   const shape = FISH_SHAPES[fishShapeId(id)] ?? FISH_SHAPES[fishShapeId('mudfin')]!;
-  return { parts: shape.parts(FISH_CHARMS[id] ?? FISH_CHARMS_PENDING[id] ?? fallback ?? FISH_CHARMS.mudfin!), roll: shape.roll ?? 0 };
+  return { parts: shape.parts(FISH_CHARMS[id] ?? fallback ?? FISH_CHARMS.mudfin!), roll: shape.roll ?? 0 };
 }

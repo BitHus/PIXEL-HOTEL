@@ -1,20 +1,22 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getClothing, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { el, textButton } from './dom.ts';
-import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { moneyWords } from './moneyWord.ts';
 import { tradeNote } from './itemTradeNote.ts';
 
-/** The picture of any item id (material, furniture or gear piece), or null. */
+/** The picture of any item id, or null. */
 export function anyItemIconUrl(id: string): string | null {
   if (isMaterialId(id)) return materialIconUrl(id as MaterialId);
+  if (getClothing(id)) return clothingIconUrl(id);
+  if (id === 'health_potion') return potionIconUrl(id);
   if (GEAR_PIECES.some((g) => g.id === id)) return gearIconUrl(id as GearId);
   try {
     getFurnitureType(id);
@@ -117,10 +119,25 @@ function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLE
   return fold;
 }
 
+export interface PairAction {
+  a: string;
+  b: string;
+  missing: string[];
+  pinned: boolean;
+  run(): void;
+}
+
 /** The card element for an item (no shade). */
-export function buildItemCard(id: string, close: () => void): HTMLElement {
+export function buildItemCard(id: string, close: () => void, pair?: PairAction): HTMLElement {
   const f = itemFacts(id);
+  const pd = lineageData?.();
   const links = itemLinks(id);
+  if (pd) {
+    const known = (line: LinkLine) => !line.discovery || pd.found.includes(line.discovery);
+    links.madeFrom = links.madeFrom.filter(known);
+    links.usedIn = links.usedIn.filter(known);
+  }
+  const personal = id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
   const box = el('div', 'ui-panel confirm-panel item-card');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
@@ -141,23 +158,32 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   head.append(who);
 
   const body = el('div', 'ic-body');
-  const pd = lineageData?.();
   const lin = spliceLineage(id, pd?.found ?? [], pd?.seen ?? {});
-  const linText = lin ? lineageText(lin, (x) => itemFacts(x).name) : null;
+  const names = (seed: string) => itemFacts(seed).name;
+  if (pd && lin) lin.lines = lin.lines.filter(line => line.found);
+  const linText = pair ? `Grown from ${names(pair.a)} + ${names(pair.b)}` : lin ? lineageText(lin, names) : null;
   const firstText = lin ? firstFoundText(lin) : null;
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
     ...(cardStock && gardenBlock(id) ? [borderPlanner(id, cardStock)] : []),
     ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
+    ...(pair?.missing.length ? [el('p', 'ic-line', 'Need ' + pair.missing.map(names).join(' + '))] : []),
     ...(firstText ? [el('p', 'ic-line ic-first', firstText)] : []),
     ...(companion ? [el('p', 'ic-line ic-companion', companion)] : []),
     ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
-    section('Made from', links.madeFrom, 'Not made: you find it.'),
-    section('Used in', links.usedIn, 'Not used in anything yet.'),
-    section('Found in', links.foundIn, 'No fixed source.'),
   );
+  // Personal items already explain how to use them. Only show applicable links.
+  if (!personal || links.madeFrom.length) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
+  if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, 'Not used in anything yet.'));
+  if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));
   const actions = el('div', 'ic-actions');
+  if (pair && !pair.missing.length) {
+    const label = pair.pinned ? 'Unpin pair' : 'Pin pair';
+    const button = textButton(label, () => { close(); pair.run(); }, 'primary');
+    button.setAttribute('aria-label', label + ' ' + names(pair.a) + ' and ' + names(pair.b));
+    actions.append(button);
+  }
   const more = extra?.(id, close);
   if (more) actions.append(more);
   actions.append(textButton('Close', close, 'quiet'));
@@ -168,7 +194,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
 let current: (() => void) | null = null;
 
 /** Opens the card over the screen; a tap outside, the close button or Escape closes it. */
-export function openItemCard(parent: HTMLElement, id: string): void {
+export function openItemCard(parent: HTMLElement, id: string, pair?: PairAction): void {
   current?.();
   const shade = el('div', 'confirm-shade');
   const close = (): void => {
@@ -186,7 +212,7 @@ export function openItemCard(parent: HTMLElement, id: string): void {
   shade.addEventListener('pointerdown', (e) => {
     if (e.target === shade) close();
   });
-  shade.append(buildItemCard(id, close));
+  shade.append(buildItemCard(id, close, pair));
   parent.append(shade);
   current = close;
   window.addEventListener('keydown', onKey, true);

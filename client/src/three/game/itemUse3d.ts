@@ -12,6 +12,7 @@ import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { flameFactor, flames, mat, reducedMotion, type Flame } from '../kit.ts';
 import { glowPartsOf, setGlowLevel, type GlowPart } from '../room/glowParts.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { songStandMedley } from './songStand.ts';
 import { dartSpot, fadeStep, feedbackOf, tuneSeconds } from './usableFx.ts';
 
 export interface ItemUse3dHooks {
@@ -86,6 +87,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
   const lookOn = new Map<number, boolean>();
   const bits: Bit[] = [];
   let busy = false;
+  let medleyUntil = 0;
 
   const add = (o: THREE.Object3D, life: number, step: Bit['step']): void => {
     h.scene.add(o);
@@ -287,6 +289,20 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
   function tap(ray: THREE.Raycaster): boolean {
     const item = view.pick(ray);
     if (!item) return false;
+    if (item.typeId === 'song_stand') {
+      const now = performance.now();
+      if (now < medleyUntil) return true;
+      const medley = songStandMedley(view.items, view.room.id);
+      h.toast(medley.text);
+      if (medley.notes.length) {
+        const seconds = tuneSeconds(medley.notes);
+        medleyUntil = now + seconds * 1000;
+        h.tune(medley.notes);
+        const top = topOf(item.uid);
+        if (top && !reducedMotion()) notes(top, seconds);
+      }
+      return true;
+    }
     const type = getFurnitureType(item.typeId);
     // MI-1 NEW LOOK (no rule, no state): a tap on the washstand gives a little splash of water over the basin.
     if (item.typeId === 'washstand') {

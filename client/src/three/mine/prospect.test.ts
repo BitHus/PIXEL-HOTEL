@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { digCellCenter, newCaveRun, type MaterialId, type MineBlockId, type RunBag } from '@pixel-hotel/shared';
-import { canProspect, nextProspect, orePair, prospectNote } from './prospect.ts';
+import { digCellCenter, newCaveRun, RUN_BAG_SLOTS, runBagSlotsOf, type MaterialId, type MineBlockId, type RunBag } from '@pixel-hotel/shared';
+import { canProspect, nextProspect, orePair, prospectBlocked, prospectNote } from './prospect.ts';
 
 const bag = (...ids: MaterialId[]): RunBag => ({
   slots: ids.map((id) => ({ kind: 'material', id, qty: 3 })),
@@ -60,6 +60,33 @@ describe('optional mine ore pair', () => {
       expect(canProspect(run)).toBe(true);
       expect(nextProspect(run, new Set([3]))).toBe(3);
     }
+  });
+
+  it('keeps the goal on resume but stops pointing when duplicate stacks fill the bag', () => {
+    const run = mine(['', 'coal', 'iron']);
+    run.bag = bag(...Array<MaterialId>(RUN_BAG_SLOTS).fill('coal'));
+    expect(canProspect(run)).toBe(true);
+    expect(prospectBlocked(run)).toBe('Bag full · Climb out');
+    expect(nextProspect(run, new Set([2]))).toBeNull();
+    run.bag.slots.pop();
+    expect(prospectBlocked(run)).toBeNull();
+    expect(nextProspect(run, new Set([2]))).toBe(2);
+    run.bag.slots.push({ kind: 'material', id: 'iron_ore', qty: 1 });
+    expect(prospectBlocked(run)).toBeNull();
+    expect(prospectNote(run.bag)).toContain('Ore pair complete!');
+  });
+
+  it('needs two free slots to start and uses the mine skill capacity', () => {
+    const run = mine(['', 'coal', 'iron']);
+    run.bag = bag(...Array<MaterialId>(RUN_BAG_SLOTS - 1).fill('stone'));
+    expect(prospectBlocked(run)).toBe('Pair needs 2 slots · Climb out');
+    expect(nextProspect(run, new Set([1]))).toBeNull();
+    run.player.bagSlots = runBagSlotsOf('mine', { mineBagPlus: 2 });
+    run.bag.slots.push({ kind: 'furniture', typeId: 'lamp' });
+    expect(prospectBlocked(run)).toBeNull();
+    expect(nextProspect(run, new Set([1]))).toBe(1);
+    run.bag.slots.push({ kind: 'furniture', typeId: 'lamp' });
+    expect(prospectBlocked(run)).toBe('Pair needs 2 slots · Climb out');
   });
 
   it('only points at visible, missing ore within the current glint range', () => {

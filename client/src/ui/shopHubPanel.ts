@@ -13,6 +13,7 @@ import {
 } from '@pixel-hotel/shared';
 import { growText, WHERE, type CatalogHooks, type CatalogOptions, type CatalogPanel } from './catalogPanel.ts';
 import { el } from './dom.ts';
+import { orchardHint } from './itemLinks.ts';
 import { anyItemIconUrl } from './itemCard.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, packIconUrl } from './itemIcon.ts';
 import { attachItemTip, tipItem } from './itemTip.ts';
@@ -22,6 +23,7 @@ import { panelShell, priceTag } from './panelShell.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { rankName, setRank } from './rank.ts';
 import { hubCoverUrl, packCoverUrl } from './shopArt.ts';
+import { shopRoomFilter } from './shopRoomFilter.ts';
 import { fitHubColumns, hubCrumbs, hubGrid, hubInfoBar, hubTile, type HubPicture } from './tileHub.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
 
@@ -106,6 +108,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   let gems = 0;
   let unlocked: readonly string[] = [];
   let room: Room | null = null;
+  let onlyHere = false;
   let packsData: PacksData = { gems: 0, unlocked: [], spares: {} };
   let owned: Readonly<Record<string, number>> = {};
 
@@ -138,13 +141,13 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     if (g.kind === 'style') return `${g.id.startsWith('floor') ? 'A floor' : 'A wall'}: yours forever, put on this room when bought.`;
     if (g.kind === 'block') {
       const b = getBlockType(g.id);
-      return `A block to build with: ${b.hardness} punch${b.hardness === 1 ? '' : 'es'} to break. Buy 1 or ${BLOCK_PACK}.`;
+      return `${orchardHint(g.id) ?? 'A block to build with.'} ${b.hardness} punch${b.hardness === 1 ? '' : 'es'} to break. Buy 1 or ${BLOCK_PACK}.`;
     }
     if (g.kind === 'seed') {
       const crop = CROP_TYPES.find((c) => c.seed === g.id);
       return crop ? `Sow it in farm soil: grown in ${growText(crop)}. Buy 1 or ${SEED_PACK}.` : 'Sow it in farm soil.';
     }
-    if (g.kind === 'hat') return 'A hat: one more copy in your wardrobe. Wear it from Menu, then Avatar.';
+    if (g.kind === 'hat') return 'A hat: one more copy in your wardrobe. Choose Wear now after buying or change hats in Avatar.';
     const pack = PACK_TYPES.find((p) => p.id === g.id);
     return `Gives ${pack?.rolls ?? 0} things. What is inside and the odds are on the card above.`;
   };
@@ -163,6 +166,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
 
   // ---------- moving ----------
   const go = (next: readonly string[]): void => {
+    if (next[0] !== 'furniture') onlyHere = false;
     path = [...next];
     picked = null;
     query = '';
@@ -192,6 +196,25 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   };
 
   // ---------- drawing ----------
+  const furnitureFilter = (): HTMLElement => {
+    const row = el('div', 'hub-room-filter');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', 'Furniture');
+    for (const here of [false, true]) {
+      const option = el('button', '', here ? 'For this room' : 'All furniture');
+      option.type = 'button';
+      option.setAttribute('aria-pressed', String(here === onlyHere));
+      option.addEventListener('click', () => {
+        if (onlyHere === here) return;
+        onlyHere = here;
+        draw(true);
+        page.querySelector<HTMLButtonElement>('.hub-room-filter [aria-pressed="true"]')?.focus({ preventScroll: true });
+      });
+      row.append(option);
+    }
+    return row;
+  };
+
   const coverPictures = (keys: readonly string[], season: string | null): HubPicture[] =>
     keys.flatMap((k): HubPicture[] => {
       if (k === 'glyph:gem') return [{ url: pixelIconUrl('gem-small'), shape: 'glyph' }];
@@ -345,13 +368,15 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
 
   function draw(top: boolean): void {
     const season = opts.season?.() ?? null;
-    tiles = buildHub(goods, { packsOnly, season });
+    const scope = shopRoomFilter(goods, room, path, onlyHere);
+    tiles = buildHub(scope.goods, { packsOnly, season });
     const at = hubResolve(tiles, path);
     if (at.length !== path.length) {
       path = at.map((t) => t.id);
+      picked = null;
       remember(path);
     }
-    if (picked && !byKey.has(picked.key)) picked = null;
+    if (picked && !scope.goods.includes(picked)) picked = null;
     const here = at[at.length - 1] ?? null;
     const keep = shell.body.scrollTop;
     const out: HTMLElement[] = [];
@@ -359,6 +384,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const steps = [{ name: 'Catalog', go: () => go([]) }, ...at.map((t, i) => ({ name: t.name, go: () => go(path.slice(0, i + 1)) }))];
       if (picked?.kind === 'pack') steps.push({ name: picked.name, go: () => undefined });
       out.push(hubCrumbs(steps, () => void back()));
+      if (scope.available) out.push(furnitureFilter());
     }
     if (picked?.kind === 'pack') out.push(packPage(picked));
     else if (!here) {
@@ -423,6 +449,10 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       }
       gems = g;
       unlocked = u;
+      if (room && (room.id !== r.id || room.kind !== r.kind)) {
+        onlyHere = false;
+        picked = null;
+      }
       room = r;
       draw(false);
     },

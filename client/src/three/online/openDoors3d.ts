@@ -15,6 +15,8 @@ export interface OpenDoors3dDeps {
   ask(): void;
   /** Visit by public name (house rules first); true = in. */
   visit(name: string): Promise<boolean>;
+  visitAgain(): OpenDoor | null;
+  revisit(name: string): Promise<boolean>;
 }
 
 export interface OpenDoors3d {
@@ -54,16 +56,20 @@ export function createOpenDoors3d(d: OpenDoors3dDeps): OpenDoors3d {
     const rows = d.rows();
     if (rows === null) return list.replaceChildren(el('div', 'od3d-note', 'Looking...'));
     if (rows.length === 0) return list.replaceChildren(el('div', 'od3d-note', DOORS_EMPTY_TEXT));
+    const last = d.visitAgain();
+    const recent = last && rows.find(r => r.name === last.name);
+    const ordered = recent ? [recent, ...rows.filter(r => r !== recent)] : rows;
     list.replaceChildren(
-      ...rows.map((r) => {
-        const b = el('button', 'btn od3d-row', openDoorText(r));
+      ...ordered.map((r) => {
+        const again = r === recent;
+        const b = el('button', 'btn od3d-row', again ? 'Visit again' : openDoorText(r));
+        if (again) b.append(el('strong', 'od3d-host', openDoorText(r)));
         b.type = 'button';
         b.dataset.name = r.name;
         b.addEventListener('click', () => {
           if (busy) return;
           busy = true;
-          void d
-            .visit(r.name)
+          void (again ? d.revisit(r.name) : d.visit(r.name))
             .then((ok) => ok && close())
             .finally(() => {
               busy = false;

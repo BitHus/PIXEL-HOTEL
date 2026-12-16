@@ -6,7 +6,7 @@ import { TRAY_MAX, isFoodId, type MaterialId, type OrderChip } from '@pixel-hote
 export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): boolean {
   if (trayFree <= 0) return false;
   const n = new Map<MaterialId, number>();
-  for (const c of chips) if (c.state === 'waiting') n.set(c.item, (n.get(c.item) ?? 0) + 1);
+  for (const c of chips) if (c.state === 'waiting' && c.riddle === undefined) n.set(c.item, (n.get(c.item) ?? 0) + 1);
   return [...n.values()].some((v) => v >= 2);
 }
 
@@ -17,7 +17,7 @@ export function showServeAll(chips: readonly OrderChip[]): boolean {
 
 /** A tap on a tray icon serves the open order of that item with the least patience (the chips come least patience first), or null. */
 export function bestGuestForTrayItem(chips: readonly OrderChip[], item: MaterialId): number | null {
-  const open = chips.filter((c) => c.item === item && c.state !== 'pouring');
+  const open = chips.filter((c) => c.item === item && c.riddle === undefined && c.state !== 'pouring');
   const ready = open.find((c) => c.state === 'ready');
   return (ready ?? open[0])?.guestId ?? null;
 }

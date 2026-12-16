@@ -3,12 +3,14 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
-  RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, getFurnitureType, getMaterialType, isMaterialId, packPool, rankOf,
-  type Rank,
+  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, getClothing, getFurnitureType,
+  getGear, getMaterialType, isMaterialId, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
+  type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
 
 /** One line of a card section: an item (shown with its icon and rarity name) or plain text. */
 export interface LinkLine {
+  discovery?: string;
   /** An item id to show with icon and name; absent = plain text only. */
   id?: string;
   /** The text: the item's name when `id` is set, else the whole line. */
@@ -31,9 +33,12 @@ export function clipLines<T>(lines: readonly T[], max = CARD_MAX_LINES): { shown
   return { shown: lines.slice(0, max), more: Math.max(0, lines.length - max) };
 }
 
-/** Display name of any item id (material, furniture, gear), else a tidied id. */
+/** Display name of any item id, else a tidied id. */
 export function itemName(id: string): string {
   if (isMaterialId(id)) return getMaterialType(id).name;
+  if (id === 'health_potion') return getGear(id).name;
+  const clothing = getClothing(id);
+  if (clothing) return clothing.name;
   try {
     return getFurnitureType(id).name;
   } catch {
@@ -81,9 +86,20 @@ export function buildItemLinks(): Index {
   // Forge: ore to bars, bars to gear.
   for (const s of FORGE.smelting) make(s.bar, 'Forge', { [s.ore]: FORGE.orePerBar });
   for (const p of GEAR_PIECES) {
-    const bars = (p as { bars?: Partial<Record<string, number>> }).bars;
-    if (bars) make(p.id, 'Forge', bars);
+    if (p.slot === 'hoe') continue; // A retired tool can still be in an older save.
+    make(p.id, 'Forge', p.bars);
+    if (p.needs) {
+      push(ix.madeFrom, p.id, item(p.needs, 'Upgrades'));
+      push(ix.usedIn, p.needs, item(p.id, 'Upgrade'));
+    }
   }
+  push(ix.foundIn, 'health_potion', { text: 'Blacksmith' });
+  for (const c of CLOTHING) {
+    if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });
+    else if (c.source === 'catalog') push(ix.foundIn, c.id, { text: 'Catalog · Hats' });
+    else if (c.unlock && c.source !== 'pack') push(ix.foundIn, c.id, { text: c.unlock });
+  }
+  for (const set of CLOTHING_SETS) for (const id of set.pieces) push(ix.usedIn, id, { text: set.name, note: 'Outfit set' });
   // Farm: a seed grows into its crop or block; a splice mixes two seeds into a new one.
   for (const c of CROP_TYPES) {
     push(ix.madeFrom, c.id, { ...item(c.seed), note: 'Grown on soil' });
@@ -102,14 +118,17 @@ export function buildItemLinks(): Index {
     push(ix.usedIn, s.id, { ...item(g.id), note: 'Grows into' });
   }
   for (const r of SPLICE_RECIPES) {
-    push(ix.madeFrom, r.result, { text: `${itemName(r.a)} + ${itemName(r.b)}`, note: 'Splice' });
-    push(ix.usedIn, r.a, { ...item(r.result), note: `Splice with ${itemName(r.b)}` });
-    push(ix.usedIn, r.b, { ...item(r.result), note: `Splice with ${itemName(r.a)}` });
+    const discovery = pairKey(r.a, r.b);
+    push(ix.madeFrom, r.result, { discovery, text: `${itemName(r.a)} + ${itemName(r.b)}`, note: 'Splice' });
+    push(ix.usedIn, r.a, { discovery, ...item(r.result), note: `Splice with ${itemName(r.b)}` });
+    push(ix.usedIn, r.b, { discovery, ...item(r.result), note: `Splice with ${itemName(r.a)}` });
   }
 
   // Found in: dungeon tables, packs, the lake, the mine, the trees.
   for (const t of LOOT_TABLES) for (const d of t.drops) if (d.item !== 'gold') push(ix.foundIn, d.item, { text: prettyTable(t.id), note: 'Crypt' });
-  for (const pack of PACK_TYPES) for (const p of packPool(pack.pool)) push(ix.foundIn, p.id, { text: pack.name, note: 'Pack' });
+  for (const pack of PACK_TYPES) for (const row of packOdds(pack)) {
+    for (const p of row.items) push(ix.foundIn, p.id, { text: pack.name, note: 'Pack' });
+  }
   // WA4: a place / weather / night fish lives only in the land water (fish.json `only`), never at the lake.
   for (const c of CATCH_TYPES) push(ix.foundIn, c.id, { text: c.only ? 'Fishing in the land water' : 'Fishing at the lake', note: c.kind === 'fish' ? 'fish' : 'junk' });
   for (const m of MINE_BLOCKS) if (m.drop) push(ix.foundIn, m.drop.item, { text: `${m.name} in the mine`, note: 'dig' });
@@ -125,10 +144,39 @@ export function itemLinks(id: string): ItemLinks {
   return { madeFrom: cache.madeFrom.get(id) ?? [], usedIn: cache.usedIn.get(id) ?? [], foundIn: cache.foundIn.get(id) ?? [] };
 }
 
-/** The base facts of a card: name, rank and a one-line description with catch notes and hints from fish.json. */
+const SLOT_NAMES: Record<ClothingSlot, string> = {
+  hair: 'Hair', hat: 'Hat', face: 'Face', top: 'Top', outer: 'Outer layer', back: 'Back', hand: 'Hand', bottoms: 'Bottoms', shoes: 'Shoes',
+};
+
+function gearUse(piece: GearPiece | WateringCanType): string {
+  switch (piece.slot) {
+    case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
+    case 'bucket': return 'On your land, select the bucket and tap water to fill it. Pour it into an enclosed hole to make a pond.';
+    case 'hoe': return 'Retired tool. Plant one seed per tap.';
+    case 'weapon': return `Equipped automatically. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
+    case 'armor': return `Equipped automatically. Reduces each hit by ${piece.damageReduction}, down to ${piece.minDamage} damage.`;
+    case 'pickaxe': return 'Used automatically. ' + pickaxeEffect(piece);
+    case 'axe': return 'Used automatically. ' + axeEffect(piece);
+    case 'shovel': return shovelEffect(piece);
+    case 'rod': return 'Used automatically when fishing. Widens the catch box and improves the odds of rare fish.';
+  }
+}
+
+/** The base facts of a card, including how to use equipment and catch notes from fish.json. */
 export function itemFacts(id: string): { name: string; rank: Rank; line: string; value: number | null } {
   const name = itemName(id);
   const rank = rankOf(id);
+  if (id === 'health_potion') {
+    const potion = getGear(id);
+    return { name, rank, line: `Tap the potion in the mine or crypt to restore up to ${potion.heal} HP. Carry up to ${potion.carryMax}.`, value: null };
+  }
+  const gear = GEAR_PIECES.find(g => g.id === id);
+  if (gear) return { name, rank, line: gearUse(gear), value: null };
+  const clothing = getClothing(id);
+  if (clothing) {
+    const tip = clothing.slot === 'hair' ? 'Choose this style in Avatar.' : 'Double-tap in your bag to wear or take off.';
+    return { name, rank: clothing.rank, line: `${SLOT_NAMES[clothing.slot]} · ${tip}`, value: null };
+  }
   if (isMaterialId(id)) {
     const m = getMaterialType(id);
     if (m.group === 'thing' || m.group === 'fish') {
@@ -136,6 +184,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
       const line = row?.line ?? (row?.only ? row.hint ?? 'A fish from your land.' : undefined);
       if (line) return { name, rank, line, value: m.baseValue };
     }
+    const garden = orchardHint(id);
+    if (garden) return { name, rank, line: garden, value: m.baseValue };
     const kind: Record<string, string> = {
       material: 'A material', block: 'A building block you can place by hand', seed: 'A seed you plant', crop: 'A crop from the farm',
       food: 'A dish cooked at the stove', drink: 'A drink for the taps', fish: 'A fish from the lake', thing: 'Something fished up',
@@ -148,4 +198,11 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
   } catch {
     return { name, rank, line: 'An item.', value: null };
   }
+}
+
+export function orchardHint(id: string): string | undefined {
+  if (id === 'limewash') return 'Pale plaster with flecks of brick. A full block indoors and on land.';
+  if (id === 'grape_trellis') return 'A turning fence in rooms. A full block on land.';
+  if (id === 'terracotta_edge') return 'A low step in rooms. A full block on land.';
+  return undefined;
 }

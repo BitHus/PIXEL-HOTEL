@@ -1,11 +1,12 @@
 // INVENTORY DRAWER, the pure part (2.19, NOTES 3D DRAWERS): which stacks the drawer's grid shows under which tab, in which order, and the
-// search filter. No DOM. A stack is a furniture type or a material the player has (count > 0 or a hotbar slot), or a spare clothing piece.
+// search filter. No DOM. Only stacks with stock are shown, even when pinned to the hotbar.
 // Order: the hotbar first (its key shows on the cell), then the bag's Furniture tab, then its Materials tab, each in slot order (so Sort
-// and Stack still decide it), then spare clothes. Counts come from the inventory like everywhere else.
-import { countInInventory, getClothing, getFurnitureType, getMaterialType, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+// and Stack still decide it), then the wardrobe and tools. Sections keep the chosen order within each group.
+import { countInInventory, getClothing, getFurnitureType, getGear, getMaterialType, groupBySeedFamily, isMaterialId, rankOf, type Inventory, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import { WARDROBE_SLOTS, WARDROBE_SLOT_LABEL } from '../charMaker/wardrobeModel3d.ts';
 
-export type InvTab = 'all' | 'blocks' | 'seeds' | 'food' | 'furniture' | 'clothes' | 'other';
-export const INV_TABS: readonly InvTab[] = ['all', 'blocks', 'seeds', 'food', 'furniture', 'clothes', 'other'];
+export type InvTab = 'all' | 'blocks' | 'seeds' | 'food' | 'furniture' | 'clothes' | 'tools' | 'other';
+export const INV_TABS: readonly InvTab[] = ['all', 'blocks', 'seeds', 'food', 'furniture', 'clothes', 'tools', 'other'];
 export const INV_TAB_LABEL: Readonly<Record<InvTab, string>> = {
   all: 'All',
   blocks: 'Blocks',
@@ -13,24 +14,27 @@ export const INV_TAB_LABEL: Readonly<Record<InvTab, string>> = {
   food: 'Food & drink',
   furniture: 'Furniture',
   clothes: 'Clothes',
+  tools: 'Tools',
   other: 'Other',
 };
 
 export interface InvEntry {
   id: string;
-  kind: 'furniture' | 'material' | 'clothes';
+  kind: 'furniture' | 'material' | 'clothes' | 'tool' | 'potion';
+  icon?: string;
+  description?: string;
   tab: Exclude<InvTab, 'all'>;
   name: string;
   rank: Rank;
   count: number;
   /** Its hotbar slot (0-based), or null when it sits in the bag. */
   hotbar: number | null;
-  /** Its bag slot (null for hotbar stacks and clothes). */
+  /** Its bag slot (null for hotbar stacks, clothes and tools). */
   bagSlot: { area: 'furniture' | 'materials'; index: number } | null;
 }
 
 /** The tab of a material by its group. */
-export function materialTab(id: MaterialId): Exclude<InvTab, 'all' | 'furniture' | 'clothes'> {
+export function materialTab(id: MaterialId): Exclude<InvTab, 'all' | 'furniture' | 'clothes' | 'tools'> {
   switch (getMaterialType(id).group) {
     case 'block':
       return 'blocks';
@@ -47,7 +51,12 @@ export function materialTab(id: MaterialId): Exclude<InvTab, 'all' | 'furniture'
 }
 
 /** Every stack the drawer can show (see the file head for the order). */
-export function inventoryEntries(inv: Inventory, spares: Readonly<Record<string, number>> = {}): InvEntry[] {
+export function inventoryEntries(
+  inv: Inventory,
+  wardrobe: Readonly<Record<string, number>> = {},
+  tools: readonly { id: string; name: string; icon: string; title: string }[] = [],
+  potions: number = 0,
+): InvEntry[] {
   const out: InvEntry[] = [];
   const seen = new Set<string>();
   const add = (id: string, hotbar: number | null, bagSlot: InvEntry['bagSlot']): void => {
@@ -55,7 +64,7 @@ export function inventoryEntries(inv: Inventory, spares: Readonly<Record<string,
     seen.add(id);
     if (isMaterialId(id)) {
       const count = inv.materials[id] ?? 0;
-      if (count <= 0 && hotbar === null) return;
+      if (count <= 0) return;
       const t = getMaterialType(id);
       out.push({ id, kind: 'material', tab: materialTab(id), name: t.name, rank: t.rank, count, hotbar, bagSlot });
       return;
@@ -67,16 +76,23 @@ export function inventoryEntries(inv: Inventory, spares: Readonly<Record<string,
       return;
     }
     const count = countInInventory(inv.furniture, id);
-    if (count <= 0 && hotbar === null) return;
+    if (count <= 0) return;
     out.push({ id, kind: 'furniture', tab: 'furniture', name, rank: rankOf(id), count, hotbar, bagSlot });
   };
   inv.hotbar.forEach((id, i) => id !== null && add(id, i, null));
   inv.bag.furniture.forEach((id, i) => id !== null && add(id, null, { area: 'furniture', index: i }));
   inv.bag.materials.forEach((id, i) => id !== null && add(id, null, { area: 'materials', index: i }));
-  for (const [id, n] of Object.entries(spares)) {
+  for (const [id, n] of Object.entries(wardrobe)) {
     const c = getClothing(id);
     if (!c || n <= 0) continue;
     out.push({ id, kind: 'clothes', tab: 'clothes', name: c.name, rank: c.rank, count: n, hotbar: null, bagSlot: null });
+  }
+  for (const { id, name, icon, title } of tools) {
+    out.push({ id, kind: 'tool', tab: 'tools', name, icon, description: title, rank: rankOf(id), count: 1, hotbar: null, bagSlot: null });
+  }
+  if (potions > 0) {
+    const { id, name } = getGear('health_potion');
+    out.push({ id, kind: 'potion', tab: 'food', name, rank: rankOf(id), count: potions, hotbar: null, bagSlot: null });
   }
   return out;
 }
@@ -92,9 +108,63 @@ export function filterEntries(entries: readonly InvEntry[], tab: InvTab, query =
 
 /** How many stacks each tab holds (for the tab badges; 'all' = everything). */
 export function tabCounts(entries: readonly InvEntry[]): Record<InvTab, number> {
-  const c: Record<InvTab, number> = { all: entries.length, blocks: 0, seeds: 0, food: 0, furniture: 0, clothes: 0, other: 0 };
+  const c: Record<InvTab, number> = { all: entries.length, blocks: 0, seeds: 0, food: 0, furniture: 0, clothes: 0, tools: 0, other: 0 };
   for (const e of entries) c[e.tab]++;
   return c;
+}
+
+const SECTION_ORDER: readonly Exclude<InvTab, 'all'>[] = ['blocks', 'food', 'furniture', 'clothes', 'tools', 'other', 'seeds'];
+
+function grouped(entries: readonly InvEntry[], key: (entry: InvEntry) => string): Map<string, InvEntry[]> {
+  const groups = new Map<string, InvEntry[]>();
+  for (const e of entries) {
+    const label = key(e);
+    const group = groups.get(label);
+    if (group) group.push(e);
+    else groups.set(label, [e]);
+  }
+  return groups;
+}
+
+/** Entries have already been filtered and sorted. Keep the seed families together at the end of All. */
+export function inventorySections(entries: readonly InvEntry[], tab: InvTab): { label: string; entries: InvEntry[] }[] {
+  const sections: { label: string; entries: InvEntry[] }[] = [];
+  const tabs = grouped(entries, e => e.tab);
+  for (const category of tab === 'all' ? SECTION_ORDER : [tab]) {
+    const stacks = tabs.get(category);
+    if (!stacks) continue;
+    if (category === 'seeds') {
+      for (const group of groupBySeedFamily(stacks, e => e.id)) sections.push({ label: group.label, entries: group.items });
+    } else if (category === 'clothes') {
+      const bySlot = grouped(stacks, e => getClothing(e.id)?.slot ?? 'hair');
+      for (const slot of [...WARDROBE_SLOTS, 'hair'] as const) {
+        const group = bySlot.get(slot);
+        if (group) sections.push({ label: slot === 'hair' ? 'Hair' : WARDROBE_SLOT_LABEL[slot], entries: group });
+      }
+    } else if (category === 'food' || category === 'other') {
+      for (const [label, group] of grouped(stacks, materialSection)) sections.push({ label, entries: group });
+    } else {
+      sections.push({ label: INV_TAB_LABEL[category], entries: stacks });
+    }
+  }
+  return sections;
+}
+
+function materialSection(e: InvEntry): string {
+  if (e.kind === 'potion') return 'Potions';
+  if (!isMaterialId(e.id)) return INV_TAB_LABEL[e.tab];
+  switch (getMaterialType(e.id).group) {
+    case 'crop': return 'Crops';
+    case 'food': return 'Dishes';
+    case 'fish': return 'Fish';
+    case 'drink': return 'Drinks';
+    case 'thing': return 'Flotsam';
+    default:
+      if (e.id.endsWith('_dye')) return 'Dyes';
+      if (e.id.startsWith('pet_')) return 'Pets';
+      if (e.id.endsWith('_ore') || e.id.endsWith('_bar') || ['coal', 'gold_nugget', 'gem', 'diamond', 'crystal'].includes(e.id)) return 'Ores, bars & gems';
+      return 'Materials';
+  }
 }
 
 /**

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { BAR_PATIENCE_MS, BAR_PATIENCE_WARN_MS, GUEST_PATIENCE_MS, GUEST_PATIENCE_WARN_MS, SERVE_QUEUE_MAX, TRAY_MAX } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { deliverOrder } from './guests.ts';
+import { handOver } from './guestsBar.ts';
 import { applyChange } from './ledger.ts';
 import { seededRng } from './rng.ts';
 import { guestPatience, guestsTrayCanServe, guestsWaitingFor, ordersStrip, returnTray, takeMug, trayFull } from './tray.ts';
@@ -20,6 +21,20 @@ const withGuests = (s: GameState, gs: Guest[]): GameState => ({ ...s, tavern: { 
 const tapMugs = (t: GameState): number => t.tavern.taps.reduce((n, x) => n + x.mugs, 0);
 
 describe('the waiter tray (COD-1)', () => {
+  it.each(['table', 'bar'] as const)('delivering a spare mug at the %s immediately removes just that guest from the queue', where => {
+    let s = withAle();
+    const urgent = guest(s, -2, 'root_ale', 100);
+    if (where === 'bar') urgent.kind2 = 'bar';
+    s = withGuests(s, [guest(s, -1, 'root_ale'), urgent, guest(s, -3, 'root_ale')]);
+    for (const id of [-1, -2, -3]) s = requestServe(s, id)!;
+    s = pourOrder(s)!.state;
+    expect(s.tavern.serveQueue).toEqual([-2, -3]);
+    const served = where === 'bar' ? handOver(s, seededRng(1), -2) : deliverOrder(s, seededRng(1), -2);
+    expect(served?.state.tavern.serveQueue).toEqual([-3]);
+    expect(served?.state.tavern.tray).toEqual([]);
+    expect(served?.state.tavern.guests[0]!.phase).toBe('order');
+  });
+
   it('guestsWaitingFor lists the guests with an OPEN order for exactly that drink', () => {
     const s = withAle();
     const gs = [guest(s, -1, 'root_ale'), guest(s, -2, 'carrot_cider'), { ...guest(s, -3, 'root_ale'), phase: 'eat' as const }, guest(s, -4, 'root_ale')];

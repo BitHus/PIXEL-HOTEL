@@ -141,6 +141,7 @@ export class GhostTag {
       st.id = 'ghost-tag-css';
       st.textContent = `.ghost-tag { position: fixed; left: 0; top: 0; z-index: 6; pointer-events: none; display: none; font-family: var(--font); font-size: 12px; line-height: 14px;
   color: #fff; background: #3a0d12cc; border: 1px solid #e43b44; padding: 1px 5px; white-space: nowrap; will-change: transform; transform: translate(-50%, -100%); }
+.ghost-tag.turn { color: #fff3cc; background: #19253bee; border-color: #ffce63; border-radius: 4px; }
 @media (min-width: 900px) { .ghost-tag { font-size: 14px; line-height: 16px; } }`;
       document.head.appendChild(st);
     }
@@ -150,7 +151,8 @@ export class GhostTag {
   hide(): void {
     this.el.style.display = 'none';
   }
-  show(text: string, x: number, y: number): void {
+  show(text: string, x: number, y: number, turn = false): void {
+    this.el.classList.toggle('turn', turn);
     if (text !== this.text) {
       this.el.textContent = text;
       this.text = text;
@@ -159,6 +161,15 @@ export class GhostTag {
     this.el.style.left = `${Math.round(x)}px`;
     this.el.style.top = `${Math.round(y)}px`;
   }
+}
+
+/** The direction the existing block will have after the next tap. */
+export function turnLabel(shape: Pick<GhostShape, 'kind' | 'facing'>): string {
+  const facing = shape.facing ?? 0;
+  if (shape.kind === 'stairs') return 'Stairs rise ' + ['north', 'east', 'south', 'west'][facing];
+  const axis = facing === 1 ? 'north-south' : 'east-west';
+  if (shape.kind === 'trellis') return 'Trellis ' + axis;
+  return (shape.kind === 'fence' ? 'Fence ' : 'Pane ') + axis;
 }
 
 /** Short refusal tags from the shared problem codes (the long sentences stay the toasts on the press). */

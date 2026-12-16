@@ -109,3 +109,49 @@
 #ui .wd3d-set.complete .wd3d-set-name::after {
   content: ' \2605';
 }
+
+#ui .wd3d-kit, #ui .wd3d-missing {
+  grid-column: 1 / -1;
+}
+#ui .wd3d-kit {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding-top: 3px;
+}
+#ui .wd3d-kit img {
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+}
+#ui .wd3d-kit .missing {
+  opacity: 0.52;
+  filter: grayscale(1);
+}
+#ui .wd3d-kit-wear {
+  margin-left: auto;
+  min-height: 44px;
+}
+#ui .wd3d-missing {
+  opacity: 0.85;
+  line-height: 1.35;
+  padding-bottom: 6px;
+}
+
+/* Already 44px tall. Keep the hit area inside the scrolling panel. */
+#ui .wd3d-kit-wear::after { content: none; }
+
+#ui .wd3d-kit > span { display: flex; position: relative; }
+#ui .wd3d-on::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 1px;
+  width: 5px;
+  height: 10px;
+  border: solid var(--ui-accent, #feae34);
+  border-width: 0 3px 3px 0;
+  transform: rotate(45deg);
+  filter: drop-shadow(0 1px 1px #181425);
+}

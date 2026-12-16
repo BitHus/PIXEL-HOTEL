@@ -12,6 +12,7 @@ import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { visitErrorText } from './onlineSpace.ts';
+import { recentVisit, type RecentVisit } from './openDoorsModel.ts';
 
 export interface Visit3dDeps {
   api: GameAPI;
@@ -27,6 +28,8 @@ export interface Visit3dDeps {
   openSuite(): Promise<void>;
   /** places3d.attachVisit. */
   attach(v: VisitPlace3d): void;
+  /** Own public name for this session, never the typed host name. */
+  member?(): string | null;
   toast(text: string): void;
 }
 
@@ -35,6 +38,9 @@ export interface Visit3d {
   readonly key: string | null;
   /** The host's display name while visiting. */
   readonly owner: string;
+  /** Last room actually entered in this session. Leaving the room keeps the shortcut. */
+  readonly recent: RecentVisit | null;
+  resetRecent(): void;
   /** Opens the suite of the player with this public name. False = not opened (a toast said why). */
   visit(name: string): Promise<boolean>;
   /** Walks out: the own suite opens. */
@@ -45,6 +51,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
   const guard = createPublicGuard(d.api);
   let key: string | null = null;
   let owner = '';
+  let recent: RecentVisit | null = null;
+  let generation = 0;
   /** The door (DOOR INTENT): only when meant. */
   const doorWatch = createDoorWatch();
   const DOOR: DoorHere = { key: 'visit-door', out: OUT_DOWN, label: 'Leave the room', go: () => void leave() };
@@ -89,6 +97,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     if (going) return false;
     const typed = name.trim();
     if (!typed) return false;
+    const started = generation;
+    const member = d.member?.() ?? null;
     going = true;
     try {
       const r = await d.cloud.visitByName(typed);
@@ -109,6 +119,8 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       }
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
+      // A sign-out during the request or the fade must not restore the previous account's visit.
+      if (started === generation && member && member === d.member?.()) recent = recentVisit(member, key);
       doorWatch.reset();
       d.toast(`${owner}'s room. Stand on the door mat and tap Leave the room to go.`);
       return true;
@@ -141,6 +153,13 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
     },
     get owner() {
       return owner;
+    },
+    get recent() {
+      return recent;
+    },
+    resetRecent() {
+      generation++;
+      recent = null;
     },
     visit,
     leave,

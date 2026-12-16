@@ -31,7 +31,12 @@ export function handOver(state: GameState, rng: Rng, guestId: number): { state: 
   const tip = pourTip(taken.mug.perfect === true, guest.order.price) + speedTip(guest.patienceMs, guest.order.price);
   const drinking: Guest = { ...guest, order: { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(taken.mug.perfect === true ? { perfect: true } : {}) }, phase: 'bar_drink', waitMs: between(rng, BAR_DRINK_MIN_MS, BAR_DRINK_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) };
   // K1 slice 4: a bar guest served gives renown too.
-  const tavern = addRenown({ ...state.tavern, tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? drinking : g)) }, renownFor(guest.order, taken.mug.perfect === true));
+  const tavern = addRenown({
+    ...state.tavern,
+    tray: taken.tray,
+    serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),
+    guests: state.tavern.guests.map((g) => (g.id === guest.id ? drinking : g)),
+  }, renownFor(guest.order, taken.mug.perfect === true));
   return { state: { ...state, tavern }, guestId: guest.id, item: taken.mug.item, tip, perfect: taken.mug.perfect === true };
 }
 

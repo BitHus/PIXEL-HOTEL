@@ -31,7 +31,7 @@ describe('blocks through the GameAPI', () => {
     expect(await api.buyBlocks('stone', 99)).toBeNull(); // not enough gold
   });
 
-  it.each(['dock_planks', 'pale_gravel', 'landing_stairs'] as const)('buys, places and breaks %s on a returning save', async id => {
+  it.each(['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'] as const)('buys, places and breaks %s on a returning save', async id => {
     t = 1000;
     const s = fresh();
     const { api } = open(s);

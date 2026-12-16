@@ -69,3 +69,5 @@
   #ui .travel-map .panel-body { padding: 4px 8px; gap: 4px; }
   #ui .travel-map .tm-tab, #ui .travel-map .tm-sort { min-height: 44px; }
 }
+
+#ui .travel-map .tm-again .tm-row-sub { color: var(--ui-accent, #feae34); opacity: 1; }

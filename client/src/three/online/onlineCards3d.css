@@ -313,3 +313,5 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+#ui .od3d-host { color: var(--ui-accent, #feae34); overflow-wrap: anywhere; }

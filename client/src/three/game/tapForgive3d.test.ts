@@ -152,6 +152,10 @@ describe('setupTapForgive3d', () => {
     const s = scene([item(1, 'chair', 0, 0), item(2, 'stove', 48, 0)]);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
   });
+  it('keeps a tap on the song stand beside a drum', () => {
+    const s = scene([item(1, 'song_stand', 0, 0), item(2, 'hand_drum', 32, 0)]);
+    expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
+  });
   it('keeps a tap on the aquarium glass when a chair is within finger range', () => {
     const s = scene([item(1, 'fish_tank', 0, 0), item(2, 'chair', 32, 0)]);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');

@@ -3,10 +3,9 @@
 // (the client starts a hold hit), and with no block selected a tap punches as before. Pure; the client feeds what it knows.
 
 import type { BlockProblem } from './blocks.ts';
-import { isStairsId } from './stairs.ts';
 import { isTurnableId } from './shapeTurn.ts';
 
-/** STYLE 7: 'turn' = a stairs block is selected and the cell's top is a stair: the tap turns that stair (GameAPI.placeBlock does it). */
+/** STYLE 7: 'turn' = a turnable block is selected and the cell's top is a stair: the tap turns that stair (GameAPI.placeBlock does it). */
 export type BlockTapAction = 'stack' | 'punch' | 'turn';
 
 export interface BlockTapInput {
@@ -23,8 +22,8 @@ export interface BlockTapInput {
 /** A tap on a cell that holds a block or a plant. */
 export function blockTapAction(a: BlockTapInput): BlockTapAction {
   if (a.hasPlant || a.selectedId === null || a.selectedIsSeed) return 'punch';
-  if (a.placeProblem === 'stairs' && isStairsId(a.selectedId)) return 'turn';
-  // D16: a fence or pane selected on a fence or pane top turns it (a toy or a slab top stays a punch).
+  if (a.placeProblem === 'stairs' && isTurnableId(a.selectedId)) return 'turn';
+  // D16: a turnable block selected on a fence or pane top turns it (a toy or a slab top stays a punch).
   if (a.placeProblem === 'no_top' && a.topTurnable === true && isTurnableId(a.selectedId)) return 'turn';
   return a.placeProblem === null ? 'stack' : 'punch';
 }

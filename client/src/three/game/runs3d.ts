@@ -1,6 +1,6 @@
 // THE RUNS (3D, split out of main.ts, NOTES MAIN SPLIT): the dig mine, the crypt and the block realm, each with its own scene and camera,
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
-import { DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
+import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
@@ -127,7 +127,8 @@ export function setupRuns3d(h: Runs3dHooks) {
     left: async () => {
       audio3d.setPlace(view.room.kind, doorFade());
       h.showOpenSign(view.room.kind === 'shop');
-      if (view.room.kind !== 'lakeside') h.blocks.select(realm.bucketInHand ? null : realm.e2e.tool); // the bucket stays in the realm
+      const tool = realm.e2e.tool;
+      if (view.room.kind !== 'lakeside') h.blocks.select(tool && (isBlockId(tool) || isSeedId(tool)) ? tool : null);
       // WG3: back through the land door the room keeps the land's zoom (same framing both sides; the phone minimum still applies on arrival).
       if (h.oneWorld) h.rig.zoomBy(realm.camera.zoom / h.rig.camera.zoom);
       h.rig.jumpTo({ x: me.pos.x / U, z: me.pos.y / U });

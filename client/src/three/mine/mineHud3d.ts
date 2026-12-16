@@ -6,7 +6,7 @@ import { getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type Por
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
-import { nextProspect, orePair } from './prospect.ts';
+import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
@@ -57,13 +57,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   function refreshPair(run: DungeonRun): void {
     if (pairLine.hidden || run.status === 'dead' || run.status === 'left') return;
     const pair = orePair(run.bag);
-    const key = pair.join(',');
+    const blocked = prospectBlocked(run, pair);
+    const key = pair.join(',') + ':' + (blocked ?? '');
     if (lastPair === key) return;
     lastPair = key;
     count = pair.length;
     checkAfter = 0;
     pairLine.classList.toggle('done', count === 2);
-    fallback = count === 2 ? 'Ore pair complete! Climb out to keep both.' : count ? 'Find a different ore' : 'Try collecting 2 ore types';
+    fallback = blocked ?? (count === 2 ? 'Ore pair complete! Climb out to keep both.' : count ? 'Find a different ore' : 'Try collecting 2 ore types');
     pairText.textContent = fallback;
     bearing.hidden = true;
     pairLine.replaceChildren(pairText, bearing);

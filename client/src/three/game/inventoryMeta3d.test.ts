@@ -29,6 +29,16 @@ describe('new badges', () => {
     m = applyGains(m, [e('dirt', 3)]);
     expect(isNew(m, e('dirt', 3))).toBe(true);
   });
+  it('marks a smaller stack NEW and sorts it first after the original stack disappeared', () => {
+    let m = applyGains(emptyMeta(), [e('dirt', 5)], true);
+    const stone = e('stone', 2);
+    m = applyGains(m, [stone]);
+    const dirt = e('dirt', 1);
+    m = applyGains(m, [stone, dirt]);
+    expect(isNew(m, dirt)).toBe(true);
+    expect(sortEntries([stone, dirt], 'newest', m)).toEqual([dirt, stone]);
+    expect(isNew(markSeen(m, dirt), dirt)).toBe(false);
+  });
   it('a gain does not restamp on every refresh', () => {
     let m = applyGains(emptyMeta(), [e('a', 1)], true);
     m = applyGains(m, [e('a', 2)]);

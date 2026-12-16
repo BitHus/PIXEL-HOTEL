@@ -536,7 +536,7 @@ export function requestServe(state: GameState, guestId: number): GameState | nul
   if (t.serveQueue.includes(guestId) || t.serveQueue.length >= serveQueueMaxFor(state)) return null;
   // COD-1: no more is poured than guests want it: mugs on the tray plus queued pours must stay under the guests waiting for that item.
   const item = openOrders(t).find((g) => g.id === guestId)!.order!.item;
-  const wanting = openOrders(t).filter((g) => g.order!.item === item).length;
+  const wanting = openOrders(t).filter((g) => !riddleOpen(g.order) && g.order!.item === item).length;
   const claimed = t.tray.filter((m) => m.item === item).length + t.serveQueue.filter((id) => openOrders(t).some((g) => g.id === id && g.order!.item === item)).length;
   if (claimed >= wanting) return null;
   return withTavern(state, { serveQueue: [...t.serveQueue, guestId] });

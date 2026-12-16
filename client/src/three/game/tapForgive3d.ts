@@ -137,8 +137,8 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
     choose(at: Point, walking = false): 'exact' | ForgivePick<Tap3dRef> | null {
       const ray = h.rayAt(at);
       const hit = h.view.pick(ray);
-      // The aquarium handles its own tap outside itemUse. Keep a direct hit on the glass.
-      if (hit?.typeId === 'fish_tank') return 'exact';
+      // These local interactions have no standard use tag. Keep direct hits.
+      if (hit?.typeId === 'fish_tank' || hit?.typeId === 'song_stand') return 'exact';
       const tv = h.tavern?.() ?? null;
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
       const exact = state ? { priority: interactPriority(state) } : null;

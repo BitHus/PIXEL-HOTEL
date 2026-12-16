@@ -44,8 +44,8 @@ import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
 import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
-import { setOnlineLinks } from './onlineLinks.ts';
-import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf } from './openDoorsModel.ts';
+import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
+import { applyDoors, doorsAskDue, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
 import type { OpenDoor, TodayExtras } from '@pixel-hotel/shared';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { ghostStage } from '@pixel-hotel/shared';
@@ -213,8 +213,10 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   /** The Online card (null without the visits hooks); made below. */
   let panel: VisitPanel3d | null = null;
   const v = d.visits;
+  // Session polling runs every 500 ms. Check the stored session too on a visit or a shortcut tap.
+  const member = (): string | null => gate() === 'ready' && sessionToken(d.storage) === session.token ? ownName : null;
   const visit = v
-    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast })
+    ? createVisit3d({ api: v.api, cloud, me: d.me, shownRoom: () => d.shown().room, seats: v.seats, show: v.show, openSuite: v.openSuite, attach: v.attach, toast: d.toast, member })
     : null;
   /** The space def a room space draws and seats against: built from the room shown now (the visited view or the own live suite). */
   let roomDef: { room: Room; items: readonly FurnitureItem[]; def: LiveSpaceDef } | null = null;
@@ -289,6 +291,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   let peopleDoorsUntil = 0;
   let doorsCard: OpenDoors3d | null = null;
   const doorsMember = (): boolean => gate() === 'ready' && nameKnown === 'set' && socket.ready && !socket.watchOnly;
+  function visitAgain(): OpenDoor | null {
+    if (!visit?.recent || !doorsMember() || store.space !== joined) return null;
+    return recentDoor(visit.recent, member(), doorsState, joined, peopleDoorsUntil, performance.now());
+  }
+  async function revisit(name: string): Promise<boolean> {
+    if (!visit || visitAgain()?.name !== name || !(await rules.ensure())) return false;
+    // The host may have closed their door while the house rules were open.
+    const row = visitAgain();
+    return row?.name === name && visit.visit(row.name);
+  }
   async function visitDoor(name: string): Promise<boolean> {
     if (!visit || !(await rules.ensure())) return false;
     return visit.visit(name);
@@ -312,6 +324,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       peopleDoorsUntil = doorsState.on && doorsState.rows.length ? performance.now() + DOORS_POLL_MS : 0;
       panel?.refresh();
       doorsCard?.refresh();
+      refreshReception?.();
       return;
     }
     if (watching) {
@@ -319,7 +332,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (m.t === 'error') stopWatch(true);
       return;
     }
-    if (m.t === 'space_state') peopleDoorsUntil = 0;
+    if (m.t === 'space_state') {
+      peopleDoorsUntil = 0;
+      doorsCard?.refresh();
+      refreshReception?.();
+    }
     chat.apply(m, performance.now());
     if (m.t === 'space_state') {
       // The server put us on its arrival spot: walk it to where we stand here.
@@ -334,6 +351,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       if (m.code === 'idle') idleOut = true;
       else if (FINAL_ERRORS.includes(m.code)) heldFor = session.token;
       if (m.code === 'no_public_name') {
+        visit?.resetRecent();
         // The server has no name for us (claimed nowhere yet, or the name was reset): ask for it.
         ownKey = null;
         ownName = null;
@@ -488,6 +506,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   }
   function leaveSpace(): void {
     peopleDoorsUntil = 0;
+    doorsCard?.refresh();
+    refreshReception?.();
     if (joined) socket.leave();
     joined = null;
     card.close();
@@ -504,6 +524,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const s = sessionNow(d.storage);
     if (s.token === session.token && s.guest === session.guest) return;
     session = s;
+    visit?.resetRecent();
     stopWatch();
     leaveSpace();
     socket.stop();
@@ -565,6 +586,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (peopleDoorsUntil && (now >= peopleDoorsUntil || !socket.ready)) {
       peopleDoorsUntil = 0;
       panel?.refresh();
+      doorsCard?.refresh();
+      refreshReception?.();
     }
     if (store.space === joined) askDoors(now, doorsCard?.isOpen ?? false);
     // A stop (stick let go, an arrival short of the target): tell the server where we stand.
@@ -651,6 +674,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
         rows: () => (doorsState.on === null ? null : doorsState.rows),
         ask: () => askDoors(performance.now(), true),
         visit: (name) => visitDoor(name),
+        visitAgain,
+        revisit,
       })
     : null;
   syncTile();
@@ -686,6 +711,8 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     todayExtras: api.todayExtras,
     doorRows: api.doorRows,
     visitDoor,
+    visitAgain,
+    revisit,
     giftsWaiting: async () => (gifts ? gifts.waiting() : null),
     openGifts: () => gifts?.openBox(),
     parkSeatsHeld: () => {

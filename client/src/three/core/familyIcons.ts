@@ -85,6 +85,7 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   // D16 block shapes (e2e/tools/block-icon-bake.mjs --ids=..., blockIconBake.ts bakes the shape mesh, 15 Dec; were code placeholders)
   'plank_fence', 'stone_slab', 'window_pane',
   'dock_planks', 'pale_gravel', 'landing_stairs',
+  'limewash', 'grape_trellis', 'terracotta_edge',
   // MI-10 four outfits (fx/garmentCharms3d.ts, baked from the doll's own pieces, --set=clothes --ids=..., 15 Dec)
   'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute', 'peddler_hat', 'patch_coat', 'coin_purse',
   'peddler_pack', 'leaf_jerkin', 'vine_wrap',
@@ -145,11 +146,11 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'barley_bitter_aged', 'barley_bitter_vintage', 'barley_bitter_reserve', 'harvest_porter_aged', 'harvest_porter_vintage', 'harvest_porter_reserve',
   'plum_wine_aged', 'plum_wine_vintage', 'plum_wine_reserve', 'emberroot_toddy_aged', 'emberroot_toddy_vintage', 'emberroot_toddy_reserve',
   'barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast',
-  // MI-12 + MI-14 (15 Dec) go here AFTER their PNGs are baked (pending lists in fx/fishCharms3d.ts FISH_CHARMS_PENDING and
-  // fx/iconBakeList.ts KEEPSAKE_CHARMS_PENDING / FURNITURE_ICONS_PENDING / SEED_PODS_PENDING; each list's comment has the bake command):
-  // fish sunspot_bream, ember_shiner, mistveil_roach, clover_tench, stormwhisker, lodestone_gar, mirage_koi, northlight_char;
-  // things cork_float, rusty_key, message_bottle, seaglass_heart; furniture stage_boards, song_stand, footlights, hand_drum, lute_stand,
-  // whistle_rack, stage_curtain, hurdy_gurdy, applause_bell; seed hurdy_gurdy_seed.
+  // MI-12 New waters and MI-14 Bard instruments
+  'sunspot_bream', 'ember_shiner', 'mistveil_roach', 'clover_tench', 'stormwhisker', 'lodestone_gar', 'mirage_koi', 'northlight_char',
+  'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart',
+  'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
+  'hurdy_gurdy_seed',
 ];
 
 // Vite needs a literal pattern: every icon PNG gets a URL (assets only, nothing is fetched at boot); familyIconUrls keeps only the listed ids.

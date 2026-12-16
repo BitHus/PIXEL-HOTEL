@@ -117,7 +117,7 @@ import { errandRegulars } from './errands.ts';
 import { friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
-import { isRiddleGuest, makeRiddle } from './riddle.ts';
+import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
 import { PAIRING_RENOWN, pairingAtTable, recordPairing } from './pairings.ts';
 import { isSeen, recordServed } from './seen.ts';
@@ -324,7 +324,7 @@ function grantLastTableDeeds(state: GameState, at: number, wiped: boolean, secon
  */
 export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0, route?: 'manual_second'): { state: GameState; guestId: number; item: MaterialId; perfect: boolean; tip: number; round: { guestIds: number[]; tip: number } | null; pairing?: { drink: string; dish: string } } | null {
   const guest = state.tavern.guests.find((g) => g.id === guestId && g.phase === 'order');
-  const taken = guest?.order ? takeMug(state.tavern.tray, guest.order.item) : null;
+  const taken = guest?.order && !riddleOpen(guest.order) ? takeMug(state.tavern.tray, guest.order.item) : null;
   if (!guest || !taken) return null;
   const hold = taken.mug;
   const tip = pourTip(hold.perfect === true, guest.order?.price ?? 0);
@@ -332,7 +332,11 @@ export function deliverOrder(state: GameState, rng: Rng, guestId: number, at = 0
   const order = guest.order ? { ...guest.order, coins: guest.order.coins + tip, ...(tip > 0 ? { tip } : {}), ...(perfect ? { perfect: true } : {}) } : null;
   // C6 / GT9 / FH3: a visitor's hand-over is noted (the wish is judged when they leave; visitors.ts).
   const eating: Guest = noteServed({ ...guest, order, phase: 'eat', waitMs: between(rng, GUEST_EAT_MIN_MS, GUEST_EAT_MAX_MS), sipInMs: between(rng, GUEST_SIP_MIN_MS, GUEST_SIP_MAX_MS) }, hold.item, perfect, (guest.order?.craved ?? 0) > 0);
-  const served0 = withTavern(state, { tray: taken.tray, guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)) });
+  const served0 = withTavern(state, {
+    tray: taken.tray,
+    serveQueue: state.tavern.serveQueue.filter(id => id !== guestId),
+    guests: state.tavern.guests.map((g) => (g.id === guest.id ? eating : g)),
+  });
   // K1 slice 4: every guest served gives renown.
   // 2.7: a running night counts what was handed over (the best seller line).
   // GP3-10: a drink + dish pairing at one table adds a little renown (renown only).

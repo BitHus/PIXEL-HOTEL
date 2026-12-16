@@ -11,6 +11,8 @@ export interface OnlineLinks {
   doorRows(): OpenDoor[];
   /** Visit a listed room by its public name (house rules first). */
   visitDoor(name: string): Promise<boolean>;
+  visitAgain(): OpenDoor | null;
+  revisit(name: string): Promise<boolean>;
   /** Gifts waiting in the gift box (null = no gifts here: off, not signed in) and the box itself. */
   giftsWaiting(): Promise<number | null>;
   openGifts(): void;
@@ -25,3 +27,9 @@ export function setOnlineLinks(l: OnlineLinks | null): void {
 }
 
 export const onlineLinks = (): OnlineLinks | null => links;
+
+// The reception desk is built before online. Keep its search box intact when the list changes.
+export let refreshReception: (() => void) | undefined;
+export function bindReception(refresh: () => void): void {
+  refreshReception = refresh;
+}

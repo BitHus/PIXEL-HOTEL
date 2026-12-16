@@ -493,7 +493,7 @@ function campfire(k: Ramp): Part[] {
   return out;
 }
 
-// ---------------------------------------------------------------- MI-12 flotsam (NOT baked yet: iconBakeList KEEPSAKE_CHARMS_PENDING)
+// ---------------------------------------------------------------- MI-12 flotsam
 /** CORK FLOAT: a fat cork bob, its top half painted (accent), a quill stem and a loop of line. */
 function corkFloat(k: Ramp): Part[] {
   return [
@@ -567,7 +567,7 @@ export const KEEPSAKE_SHAPES: Record<string, Shape> = {
   ks_pearl: { pose: 'stand', turn: 0.9, parts: pearl },
   ks_crown: { pose: 'stand', turn: 0.9, parts: sunkenCrown },
   ks_old_scale: { pose: 'face', roll: 0.25, parts: oldScale },
-  // MI-12 flotsam (iconBakeList KEEPSAKE_CHARMS_PENDING until baked)
+  // MI-12 flotsam
   ks_cork_float: { pose: 'stand', turn: 0.4, parts: corkFloat },
   ks_rusty_key: { pose: 'face', roll: 0.2, parts: rustyKey },
   ks_message_bottle: { pose: 'face', roll: 0.3, parts: messageBottle },

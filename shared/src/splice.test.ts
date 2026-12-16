@@ -396,8 +396,8 @@ describe('migration 17 -> 18', () => {
   });
 
   it('no block is missing its seed in a recipe', () => {
-    // Crafted glass, D16 shapes and the waterside kit have no seed. The two original stair types still grow.
-    const made = new Set(['plank_fence', 'stone_slab', 'window_pane', 'dock_planks', 'pale_gravel', 'landing_stairs']);
+    // Crafted glass, D16 shapes and the waterside and orchard kits have no seed. The two original stair types still grow.
+    const made = new Set(['plank_fence', 'stone_slab', 'window_pane', 'dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge']);
     const unseeded = (b: (typeof BLOCK_TYPES)[number]): boolean => b.crafted === true || made.has(b.id);
     for (const b of BLOCK_TYPES) expect(getBlockType(b.id).seedId).toBe(unseeded(b) ? null : `${b.id}_seed`);
   });

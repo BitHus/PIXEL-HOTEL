@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 
-export type ShapeKind = 'fence' | 'slab' | 'pane';
+export type ShapeKind = 'trellis' | 'fence' | 'slab' | 'pane';
 
 export interface ShapeBox {
   cx: number;
@@ -28,6 +28,13 @@ export function shapeBoxes(kind: ShapeKind, w = BLOCK_W, h = BLOCK_H): ShapeBox[
   if (kind === 'slab') return [{ cx: 0, cy: -h / 4, cz: 0, sx: w, sy: h / 2, sz: w }];
   if (kind === 'pane') return [{ cx: 0, cy: 0, cz: 0, sx: w, sy: h, sz: PANE_D }];
   // fence: two posts near the ends and two rails across the whole cell (neighbour fences meet rail to rail)
+  if (kind === 'trellis') {
+    const posts = shapeBoxes('fence', w, h).slice(0, 2);
+    return [...posts,
+      { cx: 0, cy: h * 0.17, cz: 0, sx: w, sy: h * 0.62, sz: FENCE_POST + 0.04 },
+      { cx: 0, cy: -h * 0.29, cz: 0, sx: w, sy: FENCE_RAIL_H, sz: FENCE_RAIL_D },
+    ];
+  }
   const px = w / 2 - FENCE_POST / 2 - 0.06;
   return [
     { cx: -px, cy: -0.04 * h, cz: 0, sx: FENCE_POST, sy: h * 0.92, sz: FENCE_POST },

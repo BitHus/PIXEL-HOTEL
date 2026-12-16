@@ -16,6 +16,9 @@ export const GRASS = 4;
 export const LAVA = 5;
 export const WATER = 255;
 export const CHUNK_W = 16;
+// Row zero is grass/bevel. Keep the dock first for its north-facing weave.
+export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'];
+export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(1 + PAINTED.length));
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;
 /** Corner brightness by occlusion count (0 = fully open). */
@@ -40,7 +43,7 @@ export interface LookTable {
   stair: Int8Array;
   col: Float64Array;
   sideTile: Uint8Array;
-  /** Optional four-row atlas. Row zero keeps the plain bevel and grass, rows 1..3 hold painted tops and sides. */
+  /** Optional atlas row per palette entry. */
   atlasRow?: Uint8Array;
   /** SH4: 1 = a see-through glass kind (clear and stained glass): meshed into its own list, never hides or shades what is behind it.
    *  Optional so an older table (golden tests) still meshes as before. */
@@ -92,7 +95,7 @@ function empty(): MeshArrays {
 
 /** Inset each tile by one texel to keep neighbouring patterns out of the rim. CanvasTexture flips Y. */
 function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
-  m.uv.push((side ? 0.51 : 0.01) + u * 0.48, (row + 0.02 + v * 0.96) / 4);
+  m.uv.push((side ? 0.51 : 0.01) + u * 0.48, (row + 0.02 + v * 0.96) / ATLAS_ROWS);
 }
 
 /** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */

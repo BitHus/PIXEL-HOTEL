@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { RIDDLE_RENOWN, RIDDLES_ENABLED, SHOP_TICK_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { deliverOrder, makeOrder, stepTavern } from './guests.ts';
-import { grabAll } from './guestsBar.ts';
+import { grabAll, serveRoute } from './guestsBar.ts';
 import { applyChange } from './ledger.ts';
 import { renownFor } from './renown.ts';
 import { fitsClues, isRiddleGuest, makeRiddle, riddleTip } from './riddle.ts';
@@ -43,6 +43,34 @@ function withRiddle(wish: string): GameState {
 }
 
 describe('guessing a riddle (2.13)', () => {
+  it('a hidden answer cannot take the only prepared mug or justify a spare pour', () => {
+    const s = withRiddle('root_ale');
+    const poured = pourOrder(requestServe(s, -2)!)!;
+    if (poured.empty) throw new Error('Expected a root ale');
+    const ready = poured.state;
+    expect(requestServe(ready, -2)).toBeNull();
+    expect(deliverOrder(ready, seededRng(1), -1)).toBeNull();
+    expect(serveRoute(ready.tavern.tray, ready.tavern.guests, { x: 0, y: 0 })).toEqual([-2]);
+    const served = deliverOrder(ready, seededRng(1), -2)!;
+    expect(served.state.tavern.tray).toEqual([]);
+    expect(served.state.tavern.guests[0]!.phase).toBe('order');
+  });
+
+  it('one mug goes to the least patient matching guest after the riddle is answered', () => {
+    const s = withRiddle('root_ale');
+    const poured = pourOrder(requestServe(s, -2)!)!;
+    if (poured.empty) throw new Error('Expected a root ale');
+    const guessed = guessRiddle(poured.state, -1, 'root_ale', 0)!.state;
+    const t = guessed.tavern;
+    const guests = t.guests.map(g => g.id === -2 ? { ...g, patienceMs: 100 } : g);
+    expect(ordersStrip({ ...t, guests })).toMatchObject([
+      { guestId: -2, state: 'ready', urgent: true },
+      { guestId: -1, state: 'waiting' },
+    ]);
+    expect(serveRoute(t.tray, guests, { x: 0, y: 0 })).toEqual([-2]);
+    expect(requestServe(guessed, -1)).not.toBeNull();
+  });
+
   it('an unguessed riddle is not queued, poured, pulsed or grabbed; its chip shows the words, never ready', () => {
     let s = withRiddle('root_ale');
     expect(requestServe(s, -1)).toBeNull();

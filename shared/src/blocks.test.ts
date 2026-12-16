@@ -13,6 +13,7 @@ import { blockInCell, blockKey, blockList, cellOf, type Room } from './room.ts';
 import { buildNavGrid, findPath, lineOfSight } from './nav.ts';
 import { stallOfItem } from './square.ts';
 import { sourceOf } from './book.ts';
+import { placedKind } from './realm/kinds.ts';
 import { seededRng } from './rng.ts';
 import { ledgerMaterials } from './testState.ts';
 import type { Rng } from './types.ts';
@@ -35,9 +36,9 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 }
 
 describe('the block data', () => {
-  it('has 73 blocks including the waterside kit, hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(73);
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(73);
+  it('has 76 blocks including the waterside and orchard kits, hardness 1 to 8, with unique ids and a rank each', () => {
+    expect(BLOCK_TYPES).toHaveLength(76);
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(76);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);
@@ -47,8 +48,14 @@ describe('the block data', () => {
       expect(b.placeIn).not.toContain('lakeside');
     }
   });
-  it('the waterside kit goes from the mason to a room and back to the bag without seeds or rewards', () => {
-    for (const id of ['dock_planks', 'pale_gravel', 'landing_stairs'] as const) {
+  it.each([['limewash', 'full'], ['grape_trellis', 'fence'], ['terracotta_edge', 'slab']] as const)('uses the room shape and a full land cube for %s', (id, shape) => {
+    const type = getBlockType(id);
+    expect(type).toMatchObject({ hardness: 3, inCatalog: true, baseValue: 4 });
+    expect(type.shape ?? 'full').toBe(shape);
+    expect(placedKind(id, 3)).toBe(id);
+  });
+  it('the waterside and orchard kits go from the mason to a room and back to the bag without seeds or rewards', () => {
+    for (const id of ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge'] as const) {
       expect(getBlockType(id)).toMatchObject({ rank: 'common', seedId: null, inPack: false, drops: [] });
       expect(stallOfItem('blocks', id)).toBe('chip_chisel');
       expect(sourceOf(id)).toContain('Catalog');
@@ -60,7 +67,7 @@ describe('the block data', () => {
       if (!placed.ok) throw new Error(placed.problem);
       const cell = blockInCell(hotel(placed.state), 4, 4)!;
       expect(cell.id).toBe(id);
-      expect(cell.facing).toBe(id === 'landing_stairs' ? 3 : undefined);
+      expect(cell.facing).toBe(id === 'landing_stairs' ? 3 : id === 'grape_trellis' ? 1 : undefined);
       const picked = pickUpBlock(placed.state, room, 4, 4, 3, null);
       if (!picked.ok) throw new Error(picked.problem);
       expect(picked.state.player.materials).toEqual(bought.player.materials);

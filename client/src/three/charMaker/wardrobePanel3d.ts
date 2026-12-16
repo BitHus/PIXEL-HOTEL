@@ -4,13 +4,13 @@
 // piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
 import './wardrobe3d.css';
-import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, type AvatarLook, type Rank } from '@pixel-hotel/shared';
+import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, wornClothing, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, togglePiece, wardrobeGroups, type Outfit } from './wardrobeModel3d.ts';
+import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, togglePiece, wardrobeGroups, wearOwnedSet, type Outfit } from './wardrobeModel3d.ts';
 
 const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
 /** A second Save tap on a filled card within this time overwrites it. */
@@ -151,6 +151,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     sets.replaceChildren();
     if (!look || CLOTHING_SETS.length === 0) return;
     sets.append(el('h3', 'wd3d-group-title', 'Sets'));
+    const worn = new Set(wornClothing(look));
     for (const { set, progress } of setLines(wardrobe, look)) {
       const row = el('div', `wd3d-set${progress.complete ? ' complete' : ''}`);
       row.style.setProperty('--set-color', paletteColor(set.color));
@@ -160,7 +161,33 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       bar.append(fill);
       const text = progress.complete ? 'worn: full set' : `${progress.owned}/${progress.total} owned, ${progress.worn} worn`;
       row.append(el('span', 'wd3d-set-name', set.name), el('span', 'wd3d-set-text', text), bar);
-      row.title = set.pieces.map((id) => getClothing(id)?.name ?? id).join(', ');
+      const kit = el('div', 'wd3d-kit');
+      const missing: string[] = [];
+      for (const id of set.pieces) {
+        const name = getClothing(id)?.name ?? id;
+        const owned = (wardrobe[id] ?? 0) > 0;
+        if (!owned) missing.push(name);
+        const icon = el('img', owned ? '' : 'missing');
+        icon.src = clothingIconUrl(id);
+        icon.alt = icon.title = name + (worn.has(id) ? ' (worn)' : owned ? '' : ' (missing)');
+        const piece = el('span', worn.has(id) ? 'wd3d-on' : '');
+        piece.append(icon);
+        kit.append(piece);
+      }
+      if (progress.owned > progress.worn) {
+        const wear = el('button', 'btn small wd3d-kit-wear', missing.length ? 'Wear owned' : 'Wear set');
+        wear.type = 'button';
+        wear.setAttribute('aria-label', wear.textContent + ' ' + set.name);
+        wear.addEventListener('click', () => {
+          if (!look || busy) return;
+          void put(wearOwnedSet(look, set, wardrobe), (ok) => {
+            say(ok ? set.name + ' on. Other slots unchanged.' : 'Could not wear ' + set.name + '.');
+          });
+        });
+        kit.append(wear);
+      }
+      row.append(kit);
+      if (missing.length) row.append(el('div', 'wd3d-missing', 'Missing ' + missing.join(', ')));
       sets.append(row);
     }
   };

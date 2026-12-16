@@ -15,6 +15,7 @@ import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
 import { ActionRing3d } from './actionRing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
+import { wispFloorNote } from './wispScore.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { flashScreen, showExitChoice, showResume, showRunResult } from '../../ui/runScreens.ts';
@@ -644,7 +645,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     press = null;
     toast.clear?.();
     // RUN 3D-3 #15: the same number as the run HUD's one money counter (coins + gems found).
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes: trip?.exitNotes(r.bag) }).then((choice) => {
+    const notes = trip?.exitNotes(r.bag) ?? [];
+    const best = wispFloorNote(r.floor, wisps.bestMs);
+    if (best) notes.push(best);
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, notes }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -667,7 +671,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       await new Promise((ok) => window.setTimeout(ok, 900));
     }
     toast.clear?.();
-    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', trip?.resultNotes(result));
+    const notes = trip?.resultNotes(result) ?? [];
+    const best = wispFloorNote(result.floor, wisps.bestMs);
+    if (best) notes.push(best);
+    await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes);
     abandoned = false;
     trip = null;
     hud.trip(null);

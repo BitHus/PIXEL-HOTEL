@@ -53,6 +53,8 @@ import { CaveDress3d } from './caveDress3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
+import { forgeHint } from './forgeHint.ts';
+import { stageOpen } from '../game/stageStore.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
 
@@ -736,6 +738,8 @@ export function setupMine3d(h: Mine3dHooks) {
     const notes = trip?.resultNotes(result) ?? [];
     const pair = prospecting ? prospectNote(result.banked) : null;
     if (pair) notes.push(pair);
+    const hint = await forgeHint(result.banked, stageOpen('workshop'), () => api.getPlayer());
+    if (hint) notes.push(hint);
     const shown = showRunResult(h.ui, result, h.backTo(), false, notes);
     skinPanels(h.ui);
     await shown;

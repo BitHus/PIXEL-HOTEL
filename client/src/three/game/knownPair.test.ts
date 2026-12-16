@@ -1,0 +1,27 @@
+import { pairKey } from '@pixel-hotel/shared';
+import { expect, it } from 'vitest';
+import { knownPair } from './knownPair.ts';
+
+const result = 'gilded_chair_seed';
+const first = pairKey('pumpkin_seed', 'lantern_block_seed');
+const other = pairKey('baggy_seed', 'glass_seed');
+const ready = { pumpkin_seed: 1, lantern_block_seed: 1 };
+
+it('keeps undiscovered parents hidden even when the result and both parents are in stock', () => {
+  const stock = { ...ready, [result]: 1 };
+  expect(knownPair(result, [], stock)).toBeNull();
+  expect(knownPair(result, ['bad+key', first + '+extra', pairKey('dirt_seed', 'turnip_seed')], stock)).toBeNull();
+  expect(knownPair('unknown', [first], stock)).toBeNull();
+});
+
+it('prefers a ready discovery, then the discovery missing just one parent', () => {
+  expect(knownPair(result, [other, first], ready)).toEqual({ a: 'pumpkin_seed', b: 'lantern_block_seed', missing: [] });
+  expect(knownPair(result, [other, first], { pumpkin_seed: 1, lantern_block_seed: 0 })?.missing).toEqual(['lantern_block_seed']);
+});
+
+it('keeps journal order on ties and never suggests a better stocked undiscovered pair', () => {
+  expect(knownPair(result, [first, first], { baggy_seed: 1, glass_seed: 2 })?.missing).toEqual(['pumpkin_seed', 'lantern_block_seed']);
+  const both = { ...ready, baggy_seed: 1, glass_seed: 1 };
+  const pair = knownPair(result, [other, first], both)!;
+  expect(pairKey(pair.a, pair.b)).toBe(other);
+});

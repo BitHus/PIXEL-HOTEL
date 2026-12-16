@@ -1,8 +1,43 @@
-import { RARE_FINDS } from '@pixel-hotel/shared';
+import { GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
+  it('distinguishes room shapes from land cubes in the bag', () => {
+    expect(itemFacts('grape_trellis').line).toMatch(/fence.*full block on land/);
+    expect(itemFacts('terracotta_edge').line).toMatch(/low step.*full block on land/);
+  });
+  it('names clothing, explains how to wear it and links every set it belongs to', () => {
+    expect(itemName('clogs')).toBe('Wooden clogs');
+    expect(itemFacts('lute')).toMatchObject({ name: 'Lute', rank: 'rare', value: null });
+    expect(itemFacts('lute').line).toBe('Hand · Double-tap in your bag to wear or take off.');
+    expect(itemLinks('lute').usedIn).toContainEqual({ text: 'Wandering Bard', note: 'Outfit set' });
+    expect(itemLinks('clogs').usedIn.map(l => l.text)).toEqual(expect.arrayContaining(['Brewmaster', 'Lake Angler']));
+    expect(itemLinks('clogs').foundIn.some(l => l.text.includes('Loose Thread'))).toBe(true);
+    expect(itemLinks('tavern_keeper_hat').foundIn.some(l => l.text.includes('25%'))).toBe(true);
+  });
+  it('only lists clothing packs with a chance of rolling the piece', () => {
+    const packs = (id: string) => itemLinks(id).foundIn.filter(l => l.note === 'Pack').map(l => l.text);
+    expect(packs('lute')).toEqual(['Common Clothes Pack', 'Rare Clothes Pack']);
+    expect(packs('apron')).toEqual(['Common Clothes Pack']);
+    expect(packs('moonweave')).toEqual(['Rare Clothes Pack']);
+  });
+  it('explains manual land tools, automatic gear and the forge upgrade path', () => {
+    for (const piece of GEAR_PIECES) expect(itemFacts(piece.id).line, piece.id).not.toBe('An item.');
+    expect(itemFacts('bucket').line).toMatch(/fill.*pond/);
+    expect(itemFacts('watering_can').line).toContain('young plant');
+    expect(itemFacts('iron_pickaxe').line).toContain('automatically');
+    expect(itemLinks('iron_pickaxe').madeFrom.some(l => l.id === 'copper_pickaxe')).toBe(true);
+    expect(itemLinks('copper_pickaxe').usedIn.some(l => l.id === 'iron_pickaxe')).toBe(true);
+  });
+  it('uses the health potion data and explains when to drink one', () => {
+    const facts = itemFacts('health_potion');
+    expect(facts.name).toBe(POTION.name);
+    expect(facts.line).toContain(`${POTION.heal} HP`);
+    expect(facts.line).toContain(`Carry up to ${POTION.carryMax}`);
+    expect(facts.line).toContain('mine or crypt');
+    expect(itemLinks('health_potion').foundIn).toContainEqual({ text: 'Blacksmith' });
+  });
   it('shows what a dish is made from and where its crop is used', () => {
     expect(itemLinks('roasted_turnip').madeFrom[0]).toMatchObject({ note: 'Stove', text: '1 Turnip' });
     expect(itemLinks('turnip').usedIn.some((l) => l.id === 'roasted_turnip')).toBe(true);

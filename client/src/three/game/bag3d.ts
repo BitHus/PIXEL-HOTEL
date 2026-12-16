@@ -1,3 +1,4 @@
+import type { BagOutfit } from '../charMaker/avatar3d.ts';
 // THE BAG AND THE CATALOG (3D, split out of main.ts, NOTES MAIN SPLIT): the inventory (hotbar, bag drawer, its slot picks) and the
 // catalog, which reads the bag's free pieces as "owned". A picked block or seed goes to the block play, or to the realm while it is on.
 // No rules here.
@@ -18,6 +19,7 @@ import { CAN_TOOL } from '../realm/realmWatering3d.ts';
 
 export interface Bag3dHooks {
   api: GameAPI;
+  bagOutfit: BagOutfit;
   ui: HTMLElement;
   panels: Panels;
   toast: Toast;
@@ -46,6 +48,7 @@ export async function setupBag3d(h: Bag3dHooks) {
   /** FV5 SEED POUCH (made after the bag; a seed taken in the hand from anywhere moves to its front). */
   let pouch: SeedPouch3d | null = null;
   const inventory = await setupInventory3d({
+    bagOutfit: h.bagOutfit,
     api, ui, panels, toast, info: h.info,
     room: () => view.room,
     startPlacing: (id) => build.startPlacing(id),
@@ -79,12 +82,16 @@ export async function setupBag3d(h: Bag3dHooks) {
     onPlayer: (p) => {
       h.wallet(p);
       const owned: Record<string, number> = {};
+      for (const [id, n] of Object.entries(p.materials)) if (n) owned[id] = n;
       for (const f of inv?.inventory.furniture ?? []) if (f.roomId === null) owned[f.typeId] = (owned[f.typeId] ?? 0) + 1;
       catalog?.refresh(p, owned);
       h.onPlayer(p);
     },
   });
   catalog = setupCatalog3d({
+    canUseHere: () => !h.realm()?.active && h.canOpenDrawer(),
+    pinPurchase: id => inventory.pinPurchase(id),
+    bagOutfit: h.bagOutfit,
     api, ui, panels, toast,
     room: () => view.room,
     gold: h.gold,

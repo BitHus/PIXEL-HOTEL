@@ -5,16 +5,17 @@
 // the picked item's line with its actions (Place, Off hotbar, Keep, Card, Drop). BAG 10 DEC (owner): a TAP on a furniture piece, block or
 // seed puts it ON THE HOTBAR and picks it (a block or seed goes into the hand); INSPECT = hold (finger) or right-click (mouse) = the item
 // card (ui/itemTip.ts). Drag the handle down, tap outside, Escape or I closes it. The model (which stacks under which tab) is inventoryModel3d.ts; the GameAPI calls stay in inventory3d.ts.
-import { HOTBAR_SLOTS, getMaterialType, isMaterialId, seedFamily, SEED_FAMILY_LABEL, sortBySeedFamily, type MaterialId } from '@pixel-hotel/shared';
+import { HOTBAR_SLOTS, getMaterialType, isMaterialId, type MaterialId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
+import { moneyText } from '../../ui/moneyWord.ts';
 import { el, typing } from '../../ui/dom.ts';
-import { clothingIconUrl, furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { attachItemTip, tipItem } from '../../ui/itemTip.ts';
 import { pixelIcon, type IconName } from '../../ui/pixelIcons.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createDrawer, inventorySpan, type Drawer } from '../core/drawer3d.ts';
-import { filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, seedsApart, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
+import { filterEntries, INV_TAB_LABEL, INV_TABS, parseTab, inventorySections, TAB_KEY, tabCounts, type InvEntry, type InvTab } from './inventoryModel3d.ts';
 import {
   applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
@@ -27,6 +28,7 @@ const TAB_ICON: Record<InvTab, IconName> = {
   food: 'food',
   furniture: 'chair',
   clothes: 'shirt',
+  tools: 'pickaxe',
   other: 'wood',
 };
 
@@ -58,6 +60,11 @@ export interface InventoryDrawerHooks {
   place(id: string): void;
   /** BAG 10 DEC: a tap on a furniture piece, block or seed: onto the hotbar (hotbarPutSlot) and picked; a block or seed into the hand. */
   use(e: InvEntry): void;
+  equip(e: InvEntry): void;
+  quick(e: InvEntry): Promise<void>;
+  slotAt(index: number): InvEntry | null;
+  clearQuick(e: InvEntry): void;
+  action(e: InvEntry): string | null;
   /** Put a stack (from the bag or another hotbar slot) into hotbar slot `slot` (0-based). */
   toHotbar(e: InvEntry, slot: number): void;
   /** BAG 10 DEC: a hold or right-click opened an item card (the one-time hint goes). */
@@ -86,8 +93,8 @@ export interface InventoryDrawer {
   refresh(entries: readonly InvEntry[]): void;
 }
 
-const iconOf = (e: InvEntry): string =>
-  e.kind === 'clothes' ? clothingIconUrl(e.id) : e.kind === 'material' ? materialIconUrl(e.id as MaterialId) : furnitureIconUrl(e.id);
+export const bagIcon = (e: InvEntry): string =>
+  e.kind === 'tool' ? e.icon! : e.kind === 'potion' ? potionIconUrl() : e.kind === 'clothes' ? clothingIconUrl(e.id) : e.kind === 'material' ? materialIconUrl(e.id as MaterialId) : furnitureIconUrl(e.id);
 
 // SH2 badge art: tiny pixel drawings (Endesga colours), crisp at 12 px; original shapes.
 const BADGE_SVG = {
@@ -146,10 +153,17 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   sortBtn2.type = 'button';
   head.append(sortBtn2);
   const grid = el('div', 'inv3d-grid');
+  let lastTap: { id: string; at: number } | null = null;
+  const inspect = (id: string): void => {
+    lastTap = null;
+    h.card(id);
+  };
+  const tipOptions = { mouseHold: true, showCard: inspect };
+  attachItemTip(slotsEl, h.ui, h.inspected, tipOptions);
   attachItemTip(grid, h.ui, () => {
     h.inspected?.();
     drawInfo();
-  });
+  }, tipOptions);
   const empty = el('div', 'inv3d-empty');
   const info = el('div', 'inv3d-info');
   sheet.append(head, rowEl, grid, info);
@@ -212,6 +226,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     b.append(pixelIcon(TAB_ICON[t]), el('span', 'inv3d-tab-name', INV_TAB_LABEL[t]), n);
     b.addEventListener('click', () => {
       tab = t;
+      grid.scrollTop = 0;
+      lastTap = null;
+      picked = null;
       try {
         h.storage.set(TAB_KEY, t);
       } catch {
@@ -225,6 +242,8 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   }
   find.addEventListener('input', () => {
     query = find.value;
+    grid.scrollTop = 0;
+    lastTap = null;
     draw();
   });
   find.addEventListener('keydown', (e) => {
@@ -263,30 +282,30 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     return b;
   };
 
-  /** BAG 10 DEC: the idle line; until this device inspected an item it also names the gesture (once learned, it goes). */
-  const finePointer = (): boolean => typeof matchMedia === 'function' && matchMedia('(hover: hover) and (pointer: fine)').matches;
   function idleHint(): string {
-    if (h.inspectKnown?.() !== false) return 'Tap an item to put it on the hotbar.';
-    return finePointer() ? 'Tap an item: onto the hotbar. Right-click it: what it is.' : 'Tap an item: onto the hotbar. Hold it: what it is.';
+    return 'Tap for hotbar. Double-tap to equip. Hold for info.';
   }
 
   function drawInfo(): void {
     const e = entries.find((x) => x.id === picked);
+    info.classList.toggle('equip', !!e && !!h.action(e));
     if (!e) {
       info.replaceChildren(el('span', 'inv3d-hint', entries.length === 0 ? 'Your bag is empty.' : idleHint()));
       return;
     }
     const icon = el('img', 'inv3d-info-icon');
-    icon.src = iconOf(e);
+    icon.src = bagIcon(e);
     icon.alt = '';
     const words = el('span', 'inv3d-info-words');
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
-    const sub = e.kind === 'clothes' ? `spare x${e.count}` : `x${e.count}${e.kind === 'material' ? `, worth ${getMaterialType(e.id as MaterialId).baseValue} gems each` : ''}${where}`;
+    const action = h.action(e);
+    const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;
     const nextEl = next ? chainEl(next) : null;
     const acts = el('span', 'inv3d-acts');
+    if (action) acts.append(button(action, action + ' ' + e.name, () => h.equip(e), 'primary'));
     if (e.kind === 'furniture') {
       const b = button('Place', 'Place it in this room', () => {
         d.close();
@@ -303,9 +322,13 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       saveMeta();
       draw();
     });
+    if (action) {
+      heart.setAttribute('aria-label', fav ? 'Remove favourite' : 'Mark favourite');
+      heart.textContent = fav ? '\u2665' : '\u2661';
+    }
     heart.classList.toggle('on', fav);
     acts.append(heart);
-    if (e.kind !== 'clothes') acts.append(button('Card', 'What it is made from and used in', () => h.card(e.id)));
+    acts.append(button('Info', 'Show item info', () => inspect(e.id)));
     if (e.kind === 'material' && isMaterialId(e.id) && h.canDrop(e.id) && e.count > 0) {
       const drop = button('Drop', fav ? 'Favourites are not dropped: take the heart off first' : 'Drop some on the floor at your feet', () => h.drop(e.id), 'inv3d-drop');
       drop.disabled = fav;
@@ -324,26 +347,20 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       n.textContent = counts[t] > 0 ? String(counts[t]) : '';
       b.classList.toggle('none', counts[t] === 0 && t !== 'all');
     }
-    // D21: in All the seeds sit apart after the rest, under their own 'Seeds' header.
-    let shown = seedsApart(sortEntries(filterEntries(entries, tab, query), meta.sort, meta), tab);
-    const seedsSplit = tab === 'all' && shown.some((e) => e.tab === 'seeds') && shown.some((e) => e.tab !== 'seeds');
-    // SEED FAMILIES (owner 7 Dec): the Seeds tab shows food seeds, block seeds, spliced seeds and saplings as separate groups, each under
-    // a small header (shared seedFamily.ts); the sort mode still orders the seeds inside each group.
-    const grouped = tab === 'seeds' && new Set(shown.map((e) => seedFamily(e.id))).size > 1;
-    if (tab === 'seeds') shown = sortBySeedFamily(shown, (e) => e.id);
-    if (picked !== null && !entries.some((e) => e.id === picked)) picked = null;
-    const cells = shown.map((e) => {
+    const sections = inventorySections(sortEntries(filterEntries(entries, tab, query), meta.sort, meta), tab);
+    if (picked !== null && !sections.some(group => group.entries.some(e => e.id === picked))) picked = null;
+    const cell = (e: InvEntry): HTMLElement => {
       // SH2: a ribbon for new things, a heart for favourites, a check for what is held or worn.
       const marks: HTMLElement[] = [];
       if (isFavourite(meta, e.id)) marks.push(badgeIcon('heart', 'Favourite'));
       if (h.equipped(e.id)) marks.push(badgeIcon('check', 'In use'));
       // ST3-5: the shared slot grammar (ui/slot.ts); the aria-label keeps the plain 'name, count' form.
       const c = buildSlot({
-        cls: 'inv3d-cell', icon: iconOf(e), rank: e.rank, count: e.count, alwaysCount: e.kind === 'material',
+        cls: 'inv3d-cell', icon: bagIcon(e), rank: e.rank, count: e.count, alwaysCount: e.kind === 'material',
         label: `${e.name}, ${e.count}`, marks, key: e.hotbar !== null ? String(e.hotbar + 1) : undefined,
       });
       c.dataset.id = e.id;
-      if (e.kind !== 'clothes') tipItem(c, e.id); // 3.15b: hold a cell = item card
+      tipItem(c, e.id); // 3.15b: hold a cell = item card
       c.title = `${e.name} (${e.count})`;
       if (isNew(meta, e)) {
         c.append(el('span', 'inv3d-new', 'new'));
@@ -362,8 +379,10 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       c.classList.toggle('picked', e.id === picked);
       c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
-        // BAG 10 DEC: a furniture piece, block or seed goes onto the hotbar and is picked (tap again: stays); other things just pick.
-        picked = hotbarable(e) ? e.id : picked === e.id ? null : e.id;
+        const at = performance.now();
+        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && !!h.action(e);
+        lastTap = equip ? null : { id: e.id, at };
+        picked = e.id;
         looked(e);
         if (c.classList.contains('could-try')) {
           c.classList.remove('could-try');
@@ -374,26 +393,21 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
         for (const o of grid.querySelectorAll('.inv3d-cell.picked')) o.classList.remove('picked');
         if (picked) c.classList.add('picked');
         drawInfo();
-        if (hotbarable(e)) h.use(e);
+        if (equip) h.equip(e);
+        else if (hotbarable(e)) h.use(e);
+        else void h.quick(e).then(drawSlots);
       });
       return c;
-    });
+    };
     empty.textContent = entries.length === 0 ? 'Nothing here yet.' : query.trim() !== '' ? 'Nothing by that name.' : `No ${INV_TAB_LABEL[tab].toLowerCase()} in your bag.`;
-    if (grouped) {
-      const out: HTMLElement[] = [];
-      let last = '';
-      shown.forEach((e, i) => {
-        const fam = seedFamily(e.id);
-        if (fam !== last) out.push(el('div', `inv3d-group fam-${fam}`, SEED_FAMILY_LABEL[fam]));
-        last = fam;
-        out.push(cells[i]!);
-      });
-      grid.replaceChildren(...out);
-    } else if (seedsSplit) {
-      const at = shown.findIndex((e) => e.tab === 'seeds');
-      grid.replaceChildren(...cells.slice(0, at), el('div', 'inv3d-group fam-seeds', INV_TAB_LABEL.seeds), ...cells.slice(at));
-    } else grid.replaceChildren(...(cells.length > 0 ? cells : [empty]));
-    grid.classList.toggle('grouped', grouped || seedsSplit);
+    const nodes: HTMLElement[] = [];
+    for (const section of sections) {
+      const title = el('h3', 'inv3d-group', section.label);
+      title.prepend(pixelIcon(TAB_ICON[section.entries[0]!.tab]));
+      nodes.push(title, ...section.entries.map(cell));
+    }
+    grid.replaceChildren(...(nodes.length ? nodes : [empty]));
+    grid.classList.toggle('grouped', nodes.length > 0);
     paintSort();
     drawSlots();
     drawInfo();
@@ -403,23 +417,25 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
   function drawSlots(): void {
     const slots: HTMLElement[] = [];
     for (let i = 0; i < HOTBAR_SLOTS; i++) {
-      const e = entries.find((x) => x.hotbar === i);
-      const label = e ? `Hotbar ${i + 1}: ${e.name} (tap to take it off)` : `Hotbar ${i + 1}: empty`;
+      const e = h.slotAt(i);
+      const automatic = e?.kind === 'tool' && (e.id === 'bucket' || e.id === 'watering_can') && h.equipped(e.id);
+      const label = e ? `Hotbar ${i + 1}: ${e.name}` : `Hotbar ${i + 1}: empty`;
       const s = buildSlot({
-        cls: 'inv3d-slot', icon: e ? iconOf(e) : null, rank: e?.rank ?? null, count: e?.count ?? 0, alwaysCount: e?.kind === 'material',
+        cls: 'inv3d-slot', icon: e ? bagIcon(e) : null, rank: e?.rank ?? null, count: e?.count ?? 0, alwaysCount: e?.kind === 'material',
         label, key: String(i + 1),
       });
       s.dataset.slot = String(i);
-      if (e) s.classList.toggle('picked', e.id === picked);
+      if (e) { tipItem(s, e.id); s.classList.toggle('picked', e.id === picked); }
       s.title = label;
       // BAG 10 DEC: a filled slot here = tap to take it off; an empty slot takes the picked furniture, block or seed (moves it there).
       const target = picked ? entries.find((x) => x.id === picked) : undefined;
       s.classList.toggle('ready', !e && target !== undefined && hotbarable(target));
-      s.classList.toggle('removable', e !== undefined);
+      s.classList.toggle('removable', !!e && !automatic);
       s.addEventListener('click', () => {
         if (e) {
           if (picked === e.id) picked = null;
-          h.toBag(e);
+          if (e.hotbar === null) h.clearQuick(e);
+          else h.toBag(e);
         } else if (target && hotbarable(target)) h.toHotbar(target, i);
       });
       s.addEventListener('dragover', (ev) => {
@@ -470,6 +486,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     },
     changed(open) {
       h.bagButton.classList.toggle('on', open);
+      lastTap = null;
       if (!open) find.blur();
       else {
         // D21: the remembered chip opens again, unless it is empty now (a new seed must never hide behind an old chip).

@@ -11,6 +11,14 @@ body.in-mine3d .guide-pointer {
   display: none !important;
 }
 
+/* The bag is anchored to the bottom bar. Open it below the mine goals, clear of Roll and Attack. */
+@media (max-width: 680px) and (orientation: portrait) {
+  body.in-mine3d #ui .run-bar .run-drawer {
+    bottom: auto;
+    top: calc(100% - 100dvh + 120px + env(safe-area-inset-bottom));
+  }
+}
+
 .mine3d-top {
   position: absolute;
   left: var(--edge, 10px);

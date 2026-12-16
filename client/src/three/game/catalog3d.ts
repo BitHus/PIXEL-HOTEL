@@ -3,7 +3,7 @@
 // is put on the room you are in. Packs open with the 2D pack flow.
 import {
   isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
-  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
+  GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type MaterialId, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
   ownedClothing, PREP_BONUS,
   wardrobeSpares,
@@ -27,6 +27,15 @@ import { pageSearch } from '../../api/pageQuery.ts';
 /** UI-HUB: the hub's season tile asks for the event's own panel with this window event (detail = the event id; game/midwinter3d.ts listens). */
 export const HUB_EVENT_OPEN = 'pb-hub-event';
 
+/** Land has its own controls. These tips describe blocks placed in rooms. */
+const roomShapeTips = {
+  fence: 'In rooms, fences block your path. Tap one with a fence selected to turn it.',
+  pane: 'In rooms, panes block your path. Tap one with a pane selected to turn it.',
+  slab: 'In rooms, you can walk up this half step. Guests go around it.',
+  stairs: 'In rooms, new stairs rise away from you. Tap them with stairs selected to turn them.',
+  full: '',
+};
+
 /** UI-HUB: the tile hub is on unless ?shophub=0 or the stored device choice says so (shared shopHubOn). */
 export function shopHubEnabled(): boolean {
   let stored: string | null = null;
@@ -40,6 +49,9 @@ export function shopHubEnabled(): boolean {
 }
 
 export interface Catalog3dHooks {
+  canUseHere(): boolean;
+  pinPurchase(id: string): Promise<void>;
+  bagOutfit: import('../charMaker/avatar3d.ts').BagOutfit;
   api: GameAPI;
   ui: HTMLElement;
   panels: Panels;
@@ -55,6 +67,31 @@ export interface Catalog3dHooks {
 
 export function setupCatalog3d(h: Catalog3dHooks) {
   const { api, ui, toast, panels } = h;
+  const privateRoom = () => !isPublicRoomId(h.room().id) && h.canUseHere();
+  const offerStack = async (id: MaterialId): Promise<void> => {
+    await h.refresh();
+    const count = (await api.getInventory()).materials[id] ?? 0;
+    const roomId = h.room().id;
+    const message = getMaterialType(id).name + ' in bag: ' + count;
+    toast(message, count > 0 && privateRoom() ? {
+      label: 'Hotbar',
+      run() {
+        if (h.room().id !== roomId || !privateRoom()) return;
+        panels.close();
+        void h.pinPurchase(id);
+      },
+    } : undefined);
+  };
+  const offerWear = (id: string, name: string) => {
+    const outfit = h.bagOutfit;
+    toast(name + ' is in your wardrobe.', !outfit.wearing(id) ? {
+      label: 'Wear now',
+      run() {
+        if (outfit.wearing(id)) return;
+        void outfit.toggle(id).then(ok => { if (!ok) toast('Could not wear ' + name + '.'); });
+      },
+    } : undefined);
+  };
   const popups = createGainPopups(ui, true);
   const packFlow = createPackFlow({
     ui,
@@ -122,7 +159,9 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const t = getFurnitureType(typeId);
       const detail = typeId === 'prep_table'
         ? `Goes into your bag. For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
-        : `Goes into your bag. For ${WHERE[t.placeIn]}.`;
+        : typeId === 'song_stand'
+          ? 'Place two different instruments in the same room. Tap the stand to play them from left to right.'
+          : `Goes into your bag. For ${WHERE[t.placeIn]}.`;
       const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;
       const r = await call.catalog(typeId);
@@ -134,7 +173,15 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         panels.close();
         if (h.startPlacing(typeId)) return;
       }
-      toast(`${t.name} is in your bag.`);
+      const roomId = h.room().id;
+      toast(t.name + ' is in your bag.', privateRoom() && fitsRoomKind(t, h.room()) ? {
+        label: 'Place now',
+        run() {
+          if (roomId !== h.room().id || !privateRoom() || !fitsRoomKind(t, h.room())) return;
+          panels.close();
+          h.startPlacing(typeId);
+        },
+      } : undefined);
     },
     buySeeds: async (seed: Parameters<GameAPI['buySeeds']>[0]): Promise<void> => {
       const m = getMaterialType(seed);
@@ -145,18 +192,19 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!sure) return;
       const qty = sure === 'more' ? SEED_PACK : 1;
       const ok = await call.seeds(seed, qty);
-      if (ok) popups.show(ok);
-      toast(ok ? `${m.name}: ${qty} in your bag.` : `Not enough ${moneyWords()}.`);
-      await h.refresh();
+      if (!ok) return toast(`Not enough ${moneyWords()}.`);
+      popups.show(ok);
+      await offerStack(seed);
     },
     buyBlock: async (id: string): Promise<void> => {
       const b = getBlockType(id);
       const price = blockPrice(id);
+      const tip = roomShapeTips[b.shape ?? 'full'];
       const sure = await confirmBuy(ui, {
         name: b.name,
         detail: isPreciousBlock(id)
           ? 'Once placed in a room, this block cannot be picked up whole. Breaking it may destroy it.'
-          : 'In a room, use Build to pick this block up whole. Breaking it may destroy it.',
+          : `${tip ? `${tip} Use` : 'In a room, use'} Build to pick this block up whole. Breaking it may destroy it.`,
         price,
         image: materialIconUrl(b.id),
         gold: h.gold(),
@@ -168,28 +216,30 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!sure) return;
       const qty = sure === 'more' ? BLOCK_PACK : 1;
       const got = await call.blocks(id, qty);
-      if (got) popups.show(got);
-      toast(got ? `${b.name}: ${qty} in your bag.` : `Not enough ${moneyWords()}.`);
-      await h.refresh();
+      if (!got) return toast(`Not enough ${moneyWords()}.`);
+      popups.show(got);
+      await offerStack(b.id);
     },
     buyHat: async (id: string): Promise<void> => {
       const c = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: one more copy in your wardrobe. Double-tap it in your bag to wear it.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.hat(id);
-      toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
+      if (ok) offerWear(id, c.name);
+      else toast(`Not enough ${moneyWords()}.`);
     },
     // EI-R2 THE TAILOR: clothes are counted items (buy a second copy to wear one and trade the other later).
     buyClothes: async (id: string): Promise<void> => {
       const c = getClothing(id);
       const price = tailorPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes: one more copy in your wardrobe. Double-tap it in your bag to wear it.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.clothes(id);
-      toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
+      if (ok) offerWear(id, c.name);
+      else toast(`Not enough ${moneyWords()}.`);
     },
     buyStyle: async (kind: StyleKind, id: string): Promise<void> => {
       const s = getStyle(kind, id);

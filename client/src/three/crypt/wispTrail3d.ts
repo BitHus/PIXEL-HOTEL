@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import { chaseWisp, DUNGEON_BLOCK as U, freshWisps, WISP_TIME_MS, wispCourse, type DungeonRun, type WispCourse } from '@pixel-hotel/shared';
+import { wispReturn } from './wispReturn.ts';
+import { wispResult } from './wispScore.ts';
 import { blockIndex } from '../../dungeon/fog.ts';
 
 /** One batch of faceted lights. A completed trail leaves a little shoulder light until the next floor. */
@@ -7,6 +9,11 @@ export class WispTrail3d {
   private course: WispCourse | null = null;
   private race = freshWisps();
   private retryUntil = 0;
+  private result = '';
+
+  get bestMs(): number | undefined {
+    return this.race.bestMs;
+  }
   private readonly lights = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1), new THREE.MeshBasicMaterial(), 24);
   private readonly pose = new THREE.Matrix4();
   private readonly blue = new THREE.Color(0x66eeff);
@@ -22,6 +29,7 @@ export class WispTrail3d {
   reset(run: DungeonRun): void {
     this.course = wispCourse(run);
     this.retryUntil = 0;
+    this.result = '';
     this.race = freshWisps();
     this.lights.visible = false;
     this.line('');
@@ -35,6 +43,7 @@ export class WispTrail3d {
     if (run.status === 'active') this.race = chaseWisp(course, before, run.player, time);
     const { taken, start, finish, bestMs } = this.race;
     if (before.taken && !taken) this.retryUntil = time + 3000;
+    if (finish !== undefined && before.finish === undefined) this.result = wispResult(finish - start, before.bestMs);
     const bob = reduced ? 0 : 0.06 * Math.sin(time / 180);
     let count = 0;
     const put = (x: number, y: number, z: number, size: number, color: THREE.Color) => {
@@ -50,18 +59,26 @@ export class WispTrail3d {
     const next = finish === undefined ? taken : 0;
     const stop = course.stops[next]!;
     if (finish !== undefined && time - finish < 3000) {
-      const elapsed = finish - start;
-      this.line(elapsed === bestMs ? `Wisps 3/3 · ${best}` : `Wisps ${(elapsed / 1000).toFixed(1)}s · ${best}`);
+      this.line(this.result);
     } else if (next) {
       const seconds = Math.ceil((start + WISP_TIME_MS - time) / 1000);
       const progress = `${next}/3 · ${seconds}s`;
       this.line(best ? `${progress} · ${best}` : `Wisps ${progress}`);
     } else if (time < this.retryUntil) {
-      this.line('Time up! Return to the first light.');
+      this.line('Time up! Back to the blue light.');
     } else if (best) {
       this.line(`${best} · Retry at blue light`);
     } else {
       this.line(seen.has(blockIndex(run.map, course.path[stop]!)) ? 'Walk to blue light to race' : '');
+    }
+    // On the way back, gold leads to the first blue light. Stay on explored tiles.
+    if (!next && (finish !== undefined || this.retryUntil > 0)) {
+      const trail = wispReturn(course, run.player, run.map.cols, seen);
+      for (let j = 0; j < trail.length; j++) {
+        const p = course.path[trail[j]!]!;
+        const pulse = reduced ? 0 : 0.035 * Math.max(0, Math.cos(time / 210 - j * 1.2));
+        put(p.x / U, 0.15, p.y / U, 0.075 + pulse, this.gold);
+      }
     }
     for (let i = next ? course.stops[next - 1]! + 1 : stop; i <= stop; i++) {
       const p = course.path[i]!;

@@ -189,7 +189,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const at = markTop(uid);
       return !!at && Math.hypot(at.x - me.pos.x, at.y - me.pos.y) <= MARK_NEAR_PX;
     };
-    const can = guestsTrayCanServe(view);
+    const can = panels.readyGuests;
     const orders = [];
     for (const g of view.guests) {
       const item = wantedItem(g);
@@ -714,7 +714,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     /** Head of the guest the first-steps pointer means: one the tray can serve, else one with an open order (null = none). */
     guideGuest(): THREE.Vector3 | null {
-      const ready = guestsTrayCanServe(store.view)[0];
+      const ready = panels.readyGuests[0];
       const id = ready ?? store.view.guests.find((g) => g.seated && g.phase === 'order' && g.order !== null)?.id;
       return id === undefined ? null : guests.headOf(id);
     },

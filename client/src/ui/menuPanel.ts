@@ -6,7 +6,7 @@
 //         prices guests paid show beside it. An empty menu says how to fill it (brew, cook).
 // The rules (the switch) are in shared/src/menuEdit.ts; this file only draws them. NO PRICE SETTING (owner 13 Dec): the price shows as plain information.
 
-import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, getMaterialType, riddleOpen, type Guest, type MenuRowView, type MaterialId, type Tap } from '@pixel-hotel/shared';
+import { EMPTY_MENU_HELP, MENU_HISTORY_LENGTH, TAP_CAP, isDrinkId, getMaterialType, riddleOpen, type Guest, type MenuRowView, type MaterialId, type OrderChip, type Tap } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { attachItemTip, tipItem } from './itemTip.ts';
 import { materialIconUrl } from './itemIcon.ts';
@@ -32,7 +32,7 @@ export interface MenuPanel {
   /** The tab to show first when the panel opens. */
   setTab(tab: MenuTab): void;
   /** Redraw with the open orders (guests in phase 'order') and the menu rows. */
-  update(orders: readonly Guest[], rows: readonly MenuRowView[], queued: readonly number[], taps?: readonly Tap[]): void;
+  update(orders: readonly Guest[], rows: readonly MenuRowView[], queued: readonly number[], taps?: readonly Tap[], chips?: readonly OrderChip[]): void;
 }
 
 /** A small picture for a gauge caption. */
@@ -55,6 +55,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   let rows: readonly MenuRowView[] = [];
   let queued: readonly number[] = [];
   let taps: readonly Tap[] = [];
+  let chips: readonly OrderChip[] = [];
   const mark = tabBar(
     shell.tabs,
     [['serve', 'food', 'Serve'], ['menu', 'journal', 'Menu']] as const,
@@ -75,10 +76,19 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
       return row;
     }
     const item = g.order!.item;
-    const taken = queued.includes(g.id);
+    // The strip allocates each mug or plate once, in patience order. The panel keeps its own row order.
+    const chip = chips.find(c => c.guestId === g.id && c.item === item);
+    const ready = chip?.state === 'ready';
+    const taken = !ready && queued.includes(g.id);
+    const bar = chip?.where === 'bar';
+    const waiting = g.warned ? 'Waiting a long time!' : 'Waiting to be served.';
+    const status = ready
+      ? (bar ? 'Mug ready at the bar.' : isDrinkId(item) ? 'Mug ready for the table.' : 'Plate ready for the table.')
+      : taken ? 'Queued for service.' : waiting;
     const info = el('div', 'catalog-info');
-    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', g.warned ? 'Waiting a long time!' : 'Waiting to be served.'));
-    const b = textButton(taken ? 'On the way' : 'Serve', () => hooks.serve(g.id));
+    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', (ready || taken) && g.warned ? status + ' ' + waiting : status));
+    const action = taken ? 'On the way' : ready ? (bar ? 'Hand over' : 'Deliver') : 'Serve';
+    const b = textButton(action, () => hooks.serve(g.id));
     b.disabled = taken;
     tipItem(row, item);
     row.append(iconBox(materialIconUrl(item)), info, b);
@@ -157,6 +167,6 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   return {
     el: shell.el,
     setTab(t) { tab = t; draw(); },
-    update(o, r, q, t) { orders = o; rows = r; queued = q; if (t) taps = t; draw(); },
+    update(o, r, q, t, c = []) { orders = o; rows = r; queued = q; chips = c; if (t) taps = t; draw(); },
   };
 }

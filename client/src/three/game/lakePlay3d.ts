@@ -567,7 +567,7 @@ export function setupLake3d(h: Lake3dHooks) {
     let supper: SupperCard | undefined;
     if (caught) {
       const type = getCatchType(caught.id);
-      const size = caught.cm !== null ? ` ${caught.cm} cm` : '';
+      const size = caught.cm !== null ? ` ${caught.cm} cm` : type.line ? ` · ${type.line}` : '';
       const cast = gen;
       const lakeRoom = parkRoom;
       const action = active && !inPond && type.kind === 'fish' && h.toTavern ? {

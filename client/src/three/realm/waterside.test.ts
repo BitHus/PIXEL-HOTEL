@@ -5,7 +5,7 @@ import {
 } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { meshLookOf } from './realmLooks.ts';
-import { buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
 import { chunkSlab, lookTable } from './realmMesher.ts';
 import { stairSample } from './stairMatch.ts';
 
@@ -32,13 +32,15 @@ describe('waterside blocks on the land', () => {
         if (!top && !front) continue;
         // Undo the atlas row, column and inset on the packed GPU coordinates.
         const u = uv[v * 2]! / 65535;
-        const t = uv[v * 2 + 1]! / 65535 * 4;
+        const t = uv[v * 2 + 1]! / 65535 * ATLAS_ROWS;
         const localV = (t - Math.floor(t) - 0.02) / 0.96;
+        // The GPU stores a normalized uint16. Undoing the row and inset scales its half-step error.
+        const expectV = (want: number) => expect(Math.abs(localV - want)).toBeLessThanOrEqual(ATLAS_ROWS / (2 * 65535 * 0.96) + 1e-12);
         if (Math.floor(t) === 1) {
           if (!top) continue;
           dock++;
           expect((u - 0.01) / 0.48).toBeCloseTo(x - (6 + 2 * dx), 4);
-          expect(localV).toBeCloseTo(7 + 2 * dz - z, 4);
+          expectV(7 + 2 * dz - z);
           continue;
         }
         const across = -(x - 6.5) * dz + (z - 6.5) * dx + 0.5;
@@ -46,18 +48,31 @@ describe('waterside blocks on the land', () => {
         expect((u - (top ? 0.01 : 0.51)) / 0.48).toBeCloseTo(across, 4);
         if (top) {
           tops++;
-          expect(localV).toBeCloseTo(along - (y > 2 ? 1 : 0), 4);
+          expectV(along - (y > 2 ? 1 : 0));
         } else {
           fronts++;
-          expect(localV).toBeCloseTo(y - 1 - Math.floor(along), 4);
+          expectV(y - 1 - Math.floor(along));
         }
       }
       expect([tops, fronts, dock]).toEqual([16, 16, 4]);
     }
   });
 
+  it('keeps orchard faces on separate painted rows in the packed land mesh', () => {
+    const grid = newGrid(1, 1, REALM_MAX);
+    for (const [i, id] of ['limewash', 'grape_trellis', 'terracotta_edge'].entries()) {
+      setCell(grid, 4, 1, 4, kindIndex(grid, id));
+      const { solid } = buildPacked(chunkSlab(grid, 0, 0), atlasTable(grid, meshLookOf(() => grid.palette)));
+      const { uv, nrm } = solid!;
+      for (let v = 0; v < uv.length / 2; v++) {
+        expect(Math.floor(uv[v * 2 + 1]! / 65535 * ATLAS_ROWS)).toBe(i + 4);
+        expect(uv[v * 2]! < 32768).toBe(nrm[v * 3 + 1]! > 0);
+      }
+    }
+  });
+
   it('uses the selected stack, keeps only stair facing on reload and accepts the loaded step as a sample', () => {
-    for (const id of kit) {
+    for (const id of [...kit, 'limewash', 'grape_trellis', 'terracotta_edge'] as const) {
       const player = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { [id]: 1 } }, 0)!;
       const state = { ...player, realm: newRealm(9) };
       const grid = decodeRealm(state.realm);
@@ -71,6 +86,25 @@ describe('waterside blocks on the land', () => {
       expect(stairSample(reloaded, { ...r.cell, n: face.n }, id)).toEqual(stair ? { tool: id, facing: 3 } : null);
       expect(placeRealmBlock(r.state, grid, face, id, 200, null)).toEqual({ ok: false, problem: 'empty' });
     }
+  });
+
+  it('uses only the selected landing stair when matching an oak stair and keeps both after reload', () => {
+    const player = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { oak_stairs: 1, landing_stairs: 1 } }, 0)!;
+    const state = { ...player, realm: newRealm(9) };
+    const grid = decodeRealm(state.realm);
+    const sp = findSpawn(grid);
+    const face: Face = { x: sp.x + 1, y: sp.y - 1, z: sp.z, n: [0, 1, 0] };
+    const oak = placeRealmBlock(state, grid, face, 'oak_stairs', 100, null, 2);
+    if (!oak.ok) throw new Error(oak.problem);
+    const loaded = decodeRealm(oak.state.realm);
+    const sample = stairSample(loaded, { ...oak.cell, n: face.n }, 'landing_stairs')!;
+    const landing = placeRealmBlock(oak.state, loaded, { ...oak.cell, n: [-1, 0, 0] }, sample.tool, 200, null, sample.facing);
+    if (!landing.ok) throw new Error(landing.problem);
+    expect(landing.state.player.materials.landing_stairs ?? 0).toBe(0);
+    expect(landing.state.player.materials.oak_stairs).toBe(oak.state.player.materials.oak_stairs);
+    const reloaded = decodeRealm(landing.state.realm);
+    expect(kindOf(reloaded, oak.cell.x, oak.cell.y, oak.cell.z)).toBe('oak_stairs@2');
+    expect(kindOf(reloaded, landing.cell.x, landing.cell.y, landing.cell.z)).toBe('landing_stairs@2');
   });
 
   it('keeps one opaque batch and rotates the painted treads with all four stair facings', () => {
@@ -88,7 +122,7 @@ describe('waterside blocks on the land', () => {
       const top: number[] = [];
       for (let v = 0; v < solid.pos.length / 3; v++) {
         const up = solid.nrm[v * 3 + 1] === 1;
-        expect(Math.floor(solid.uv[v * 2 + 1]! * 4)).toBe(Math.min(3, i));
+        expect(Math.floor(solid.uv[v * 2 + 1]! * ATLAS_ROWS)).toBe(Math.min(3, i));
         expect(solid.uv[v * 2]! > 0.5).toBe(i !== 0 && !up);
         if (up && solid.pos[v * 3 + 1] === 2) top.push(v);
       }
