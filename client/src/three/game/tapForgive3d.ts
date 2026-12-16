@@ -142,7 +142,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       // A tiny lamp on a table shares the chair's touch radius. Respect a direct hit on the lamp.
       if (hit) {
         const piece = getFurnitureType(hit.typeId);
-        if (piece.onSurface && piece.use === 'toggle') return 'exact';
+        if (piece.show || (piece.onSurface && piece.use === 'toggle')) return 'exact';
       }
       const tv = h.tavern?.() ?? null;
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;

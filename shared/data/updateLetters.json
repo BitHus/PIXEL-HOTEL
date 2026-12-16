@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-36",
+      "title": "Catch of the night",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Finish Three casts with a weekly fish, then tap your Best-Catch Plaque.",
+        "Compare your round with your personal best. Tap the fish to hang your record.",
+        "Running low at the serving hatch? The little plate beside the number shows which dish to cook.",
+        "On Your Land, select planks and tap the pond surface beside a raised bank to build a pier. Put the planks away to fish."
+      ],
+      "ps": "P.S. Your record stays on the wall even if you cook the fish."
+    },
+    {
       "id": "2026-12-16-35",
       "title": "Tools in hand",
       "seal": "ale",

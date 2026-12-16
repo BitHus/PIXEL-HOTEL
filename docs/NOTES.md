@@ -1,5 +1,9 @@
 # NOTES
 
+16 Dec PIER. With a block selected, a tap on top of gen2 source water uses normal placement and support checks. At 360 px an unsupported block was refused and two dock planks extended a raised bank above intact water. Clearing the block allowed a baitless cast on open water. A pending placement now checks its original selection before retrying after a walk.
+
+16 Dec INN. A scored Three casts round puts its species first on the Best-Catch Plaque. Mounting still requires a tap and displays the saved record. The hatch shows the lowest dish icon next to its count. At 360 px, one grilled perch and one roasted turnip showed the perch and 1. Offscreen refill hints skip occupied slots. At 360 px the first plaque tap could click through onto a record. Direct hits now keep their target and pointer clicks start on the chosen button. Tested a 16 cm round with a saved 24 cm perch, mounting and removing the record.
+
 16 Dec GA6. The optional Three casts round counts accepted lines only. The species stays fixed during a round. A staged Pebble perch week at 360 x 640 covered stop, 16 cm catch, missed bite and retry. The record survived reload. No prize or new save data.
 
 16 Dec TOOLS. The four starting tools are display entries for the built-in abilities. Forging replaces the corresponding entry. No extra stock or save fields. Four original sprites baked from the tool models. Verified each dedicated image at 32 px. The 360 px touch run exercised quick access, hold, equip and four staged upgrades. The old selection, held model and shortcut cleared. The bucket worked on land and the watering can was tested with the trial enabled. A fast second tap on the fixed water shortcuts no longer reverses the first.

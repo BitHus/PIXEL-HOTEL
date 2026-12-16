@@ -20,6 +20,7 @@ import {
   getCell,
   inRealmReach,
   intentOf,
+  isBlockId,
   isRoofBlock,
   isSaplingId,
   isSeedId,
@@ -305,8 +306,21 @@ export function createRealmInput3d(h: RealmInputHooks) {
     } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
   }
 
-  /** REALM WATER 3D: water play first (a tap on any water fishes, the bucket scoops / pours); W6 POND fallback without it. True = handled. */
+  /** The selected block extends a deck above source water. */
+  function deckTap(hit: Face): boolean {
+    if (!tool || !isBlockId(tool) || hit.n[1] !== 1) return false;
+    const g = h.grid();
+    return g?.gen === 2 && getCell(g, hit.x, hit.y, hit.z) === R_WATER;
+  }
+
+  /** Water play usually takes the tap. For building, use the same face placement and support checks as on dry land. */
   function castAt(hit: Face, stickTap = false): boolean {
+    if (deckTap(hit)) {
+      if (!stickTap) return false; // normal press handles reach, dragging and release
+      if (doesOn(hit) === 'far') tooFar(hit);
+      else run('place', hit, false);
+      return true;
+    }
     if (h.water) return h.water.tap(hit, tool, stickTap);
     const g = h.grid();
     const w = h.walker();
@@ -650,10 +664,10 @@ export function createRealmInput3d(h: RealmInputHooks) {
       // Out of reach with tap-to-walk on: the API walks closer, then acts.
       else run(does, hit, false);
     },
-    /** 'Move with: Both': the stick thumb's short tap walks to the floor there (it acts only on a plant: NB2). */
+    /** A stick tap walks to a floor, tends a plant or uses the water under the thumb. */
     tapWalk(at: Screen): void {
       const hit = pick(at);
-      if (hit && castAt(hit, true)) return; // a tap on water walks to the bank and casts
+      if (hit && castAt(hit, true)) return;
       // NB2: a tap on a plant (its crown or trunk) harvests or splices it, like a room's stick tap on a thing; never a walk onto it.
       if (hit && h.realm()?.plants[realmKey(hit)] !== undefined) {
         const does = doesOn(hit);

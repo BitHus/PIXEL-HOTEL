@@ -141,8 +141,12 @@ export class WorldMarks3d {
       r.key = key;
       r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${m.next ? ' wm-next' : ''}${pat === null ? '' : ' wm-pat-on'}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
       if (m.look === 'ring') r.inner.querySelector('.wm-arc')!.setAttribute('stroke-dasharray', `${((m.fill ?? 0) * C).toFixed(2)} ${C.toFixed(2)}`);
-      else if (m.look === 'dot') r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
-      else if (m.look === 'order') {
+      else if (m.look === 'dot') {
+        r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
+        const pip = r.inner.querySelector<HTMLElement>('.wm-pip')!;
+        pip.classList.toggle('wm-dish', !!m.icon);
+        pip.style.backgroundImage = m.icon ? `url("${materialIconUrl(m.icon as MaterialId)}")` : '';
+      } else if (m.look === 'order') {
         const img = r.inner.querySelector('img')!;
         const src = m.icon ? materialIconUrl(m.icon as MaterialId) : '';
         if (img.getAttribute('src') !== src) img.setAttribute('src', src);

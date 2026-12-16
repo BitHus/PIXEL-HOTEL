@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { MaterialId, TavernView } from '@pixel-hotel/shared';
 import { tapStandMugs, tavernMarks, type TavernMarkInput } from './tavernMarks.ts';
-import type { ServiceTag } from './tavernLooks.ts';
+import { serviceTags, type ServiceTag } from './tavernLooks.ts';
+import { markSize } from '../core/worldMarks.ts';
 
 const ALE = 'root_ale' as MaterialId;
 const tap = (standUid: number, slot: number, mugs: number) => ({ standUid, slot, drink: ALE, mugs }) as unknown as TavernView['taps'][number];
@@ -25,6 +26,27 @@ describe('tavernMarks', () => {
     const i = input({ rings: [{ uid: 1, state: 'working', fill: 0.3 }, { uid: 2, state: 'working', fill: 0.6 }], tags: [tag(5, 'tap', 'low', 2)], taps: [tap(5, 0, 2)], tapStands: [5] });
     expect(looks(i)).toEqual(['item:1:ring', 'item:2:ring', 'item:5:dot']);
     expect(tavernMarks(i)[2]).toMatchObject({ warn: true, hollow: false, count: 2 });
+  });
+  it('pairs the lowest hatch count with its dish, reserving room for both', () => {
+    const tags = serviceTags({
+      cooks: [], taps: [], lastLoaded: {}, lowStock: [{ uid: 8, kind: 'stash', level: 'low' }],
+      stash: [
+        { pieceUid: 8, slot: 0, dish: 'roasted_turnip', plates: 4 },
+        { pieceUid: 8, slot: 1, dish: 'grilled_perch', plates: 1 },
+      ],
+    }, 0, false, [8]);
+    const mark = tavernMarks(input({ tags }))[0]!;
+    expect(mark).toMatchObject({ look: 'dot', icon: 'grilled_perch', count: 1, label: 'Hatch low, Grilled perch, 1 left' });
+    expect(markSize(mark).w).toBeGreaterThan(markSize({ look: 'dot', count: 1 }).w);
+    expect(looks(input({ tags, guideUid: 8 }))).toEqual(['item:8:pointer']);
+  });
+  it('keeps remembered empty dishes, hidden counts and tap drinks out of the stock icon', () => {
+    const tags: ServiceTag[] = [
+      { ...tag(8, 'hatch', 'empty', 0), item: 'grilled_perch' },
+      { ...tag(9, 'hatch', 'low', 3), item: 'grilled_perch' },
+      { ...tag(5, 'tap', 'low', 1), item: ALE },
+    ];
+    expect(tavernMarks(input({ tags })).map((m) => m.icon)).toEqual([undefined, undefined, undefined]);
   });
   it('a ready stove from the ring and from its service tag is still ONE tick', () => {
     const i = input({ rings: [{ uid: 2, state: 'ready', fill: 1 }], tags: [tag(2, 'stove', 'ready', 3)] });

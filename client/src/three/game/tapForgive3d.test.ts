@@ -157,7 +157,7 @@ describe('setupTapForgive3d', () => {
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
     expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 })))?.uid).toBe(2);
   });
-  it.each(['song_stand', 'skull_trophy', 'pick_rack'])('keeps a tap on %s beside a drum', (type) => {
+  it.each(['song_stand', 'skull_trophy', 'pick_rack', 'best_catch_plaque'])('keeps a tap on %s beside a drum', (type) => {
     const s = scene([item(1, type, 0, 0), item(2, 'hand_drum', 32, 0)]);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
   });

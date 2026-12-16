@@ -19,6 +19,22 @@ describe('service tags', () => {
     const dry = serviceTags(view({ lowStock: [{ uid: 7, kind: 'tap', level: 'empty' }], lastLoaded: { 'tap:7:0': 'root_ale' } }), 0, false, []);
     expect(dry[0]).toMatchObject({ kind: 'tap', item: 'root_ale', level: 'empty', frac: 0, count: 0 });
   });
+  it('names the dry tap even when the first tap remembers its current drink', () => {
+    const tags = serviceTags(view({
+      taps: [{ standUid: 7, slot: 0, drink: 'root_ale', mugs: 12 }],
+      lastLoaded: { 'tap:7:0': 'root_ale', 'tap:7:1': 'carrot_cider' },
+      lowStock: [{ uid: 7, kind: 'tap', level: 'empty' }],
+    }), 0, false, []);
+    expect(tags).toEqual([{ uid: 7, kind: 'tap', item: 'carrot_cider', level: 'empty', frac: 0, count: 0 }]);
+  });
+  it('skips occupied and never-used hatch slots to find the first remembered empty dish', () => {
+    const tags = serviceTags(view({
+      stash: [{ pieceUid: 9, slot: 0, dish: 'roasted_turnip', plates: 6 }],
+      lastLoaded: { 'stash:9:0': 'roasted_turnip', 'stash:9:2': 'grilled_perch', 'stash:9:3': 'potato_stew' },
+      lowStock: [{ uid: 9, kind: 'stash', level: 'empty' }],
+    }), 0, true, [9]);
+    expect(tags).toEqual([{ uid: 9, kind: 'hatch', item: 'grilled_perch', level: 'empty', frac: 0, count: 0 }]);
+  });
   it('an empty hatch only tags while dishes wait in the bag', () => {
     expect(serviceTags(view(), 0, false, [9])).toEqual([]);
     expect(serviceTags(view(), 0, true, [9])).toEqual([{ uid: 9, kind: 'hatch', item: null, level: 'empty', frac: 0, count: 0 }]);

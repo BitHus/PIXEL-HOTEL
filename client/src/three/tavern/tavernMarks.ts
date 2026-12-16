@@ -1,7 +1,7 @@
 // TAVERN MARKS (owner 4 Dec, WORLD MARK FAMILY): every floating mark of the tavern as plain data, ONE per thing: station timers (barrel,
 // stove), stock dots (taps, serving hatch), guest orders and the guide's station mark. Pure (no THREE, no DOM): it reads what the GameAPI
 // returned and the family's rules (core/worldMarks.ts); it decides no game rule. Drawn by core/worldMarks3d.ts.
-import { TAP_SLOTS, tapOf, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { TAP_SLOTS, getMaterialType, tapOf, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import { guideMark, oneMarkPerThing, orderMark, stationMark, stockMark, type WorldMark } from '../core/worldMarks.ts';
 import type { StationRing } from './stationTimer.ts';
 import type { ServiceTag } from './tavernLooks.ts';
@@ -49,6 +49,11 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     }
     tagged.add(t.uid);
     const m = stockMark({ uid: t.uid, level: t.level === 'empty' ? 'empty' : 'low', count: t.count, near: i.near(t.uid), name: t.kind === 'tap' ? 'Tap' : 'Hatch' });
+    // The count belongs to the lowest slot. An empty tag can remember a previous dish.
+    if (m && t.kind === 'hatch' && t.level === 'low' && t.item && m.count) {
+      m.icon = t.item;
+      m.label = `Hatch low, ${getMaterialType(t.item).name}, ${m.count} left`;
+    }
     if (m) out.push(m);
   }
   // A tap stand that is fine shows its count only while the avatar stands at the taps.

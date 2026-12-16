@@ -1,3 +1,5 @@
+2026-12-16 [Your Land] Select planks and tap the water beside a raised bank. Extend the pier one block at a time. Put the planks away to fish.
+2026-12-16 [Tavern] Tap your Best-Catch Plaque after Three casts to compare your round with your record and choose what to display. The serving hatch now shows which dish is running low.
 2026-12-16 [Fishing] Choose Three casts under Bait > Goal. Try to land the longest weekly fish. Misses and stops count. Retry without losing your record.
 2026-12-16 [Bag] Find your starting rod, sword, pickaxe and axe under Tools. Tap once for the hotbar, twice to hold, or press and hold for details. Upgrades replace the starter.
 2026-12-16 [South Beach] After collecting the little lighthouse, check the Town Map for Weekly swap. Nella offers a Buoy lamp or Rope stool. The offer changes every Monday.

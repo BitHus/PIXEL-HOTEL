@@ -27,7 +27,7 @@ export interface WorldMark {
   warn?: boolean;
   /** dot: the digits beside it (null = none). */
   count?: number | null;
-  /** order: the item's id (its small icon). */
+  /** order or counted low hatch: the item's id (its small icon). */
   icon?: string | null;
   /** order: a mug or plate for this guest is on the tray (gold rim + a small tick). */
   served?: boolean;
@@ -170,13 +170,16 @@ export function markMotion(m: Pick<WorldMark, 'tier' | 'look'>, reduced: boolean
 }
 
 /** The visible box of a mark (CSS px): digits widen a dot to the right. */
-export function markSize(m: Pick<WorldMark, 'look' | 'count' | 'patience'>): { w: number; h: number } {
+export function markSize(m: Pick<WorldMark, 'look' | 'count' | 'patience' | 'icon'>): { w: number; h: number } {
   if (m.look === 'order') {
     const s = m.patience === undefined ? MARK.order : MARK.orderRim;
     return { w: s, h: s };
   }
   if (m.look === 'pointer') return { w: MARK.size, h: MARK.size + 4 };
-  if (m.look === 'dot') return { w: MARK.dot + (m.count === null || m.count === undefined ? 0 : 4 + 7 * String(m.count).length), h: Math.max(MARK.dot, 12) };
+  if (m.look === 'dot') {
+    const size = m.icon ? MARK.order : MARK.dot;
+    return { w: size + (m.count === null || m.count === undefined ? 0 : 4 + 7 * String(m.count).length), h: Math.max(size, 12) };
+  }
   return { w: MARK.size, h: MARK.size };
 }
 

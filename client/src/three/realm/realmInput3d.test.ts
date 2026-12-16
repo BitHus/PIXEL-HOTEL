@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { kindIndex, newGrid, REALM_MAX, setCell } from '@pixel-hotel/shared';
+import { OrthographicCamera, Vector3 } from 'three';
+import { getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type RealmCell } from '@pixel-hotel/shared';
 import { createRealmInput3d, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
@@ -49,4 +50,51 @@ it.each(['stone', 'planks'])('only keeps the pending airborne placement when the
   input.select(id);
   for (let frame = 0; frame < 40; frame++) tick(16);
   expect(actions).toEqual(id === 'stone' ? ['place'] : []);
+});
+
+function pier() {
+  vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 640);
+  const grid = newGrid(2, 1, REALM_MAX);
+  const x = grid.x0 + 5, z = grid.z0 + 5;
+  const body = { x: x - 0.5, y: 5, z: z + 0.5 };
+  const bank = { x: x - 1, y: 4, z };
+  setCell(grid, bank.x, bank.y, z, kindIndex(grid, 'dirt'));
+  setCell(grid, x, 3, z, R_WATER);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 30);
+  camera.position.set(x + 0.5, 12, z + 0.5);
+  camera.rotation.x = -Math.PI / 2;
+  camera.updateMatrixWorld();
+  const walker = { body, feet: body, stop() {} };
+  const water = vi.fn(() => true);
+  const act = vi.fn(async (_kind: string, _cell: RealmCell) => null);
+  const input = createRealmInput3d({
+    canvas: new EventTarget(), grid: () => grid, walker: () => walker, realm: () => null,
+    camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    clock: () => 0, bonus: () => 0, moveMode: () => 'both', act, water: { tap: water },
+  } as unknown as RealmInputHooks);
+  return { input, grid, water, act, bank, body, deck: { x, y: 4, z }, at: { x: 180, y: 320 } };
+}
+
+it.each(['press', 'tapWalk'] as const)('uses %s on source water to place above it with normal support', method => {
+  const { input, grid, water, act, bank, body, deck, at } = pier();
+  input.select('dock_planks');
+  input[method](at);
+  if (method === 'press') input.release(at, true);
+  expect(water).not.toHaveBeenCalled();
+  expect(act).toHaveBeenCalledExactlyOnceWith('place', deck, { ...deck, y: 3, n: [0, 1, 0] }, false);
+  expect(getCell(grid, deck.x, 3, deck.z)).toBe(R_WATER);
+  expect(realmPlaceProblem({ plants: {} }, grid, deck, body)).toBeNull();
+  setCell(grid, bank.x, bank.y, bank.z, R_AIR);
+  expect(realmPlaceProblem({ plants: {} }, grid, deck, body)).toBe('support');
+});
+
+it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when switching from planks to %s', tool => {
+  const { input, water, act, at } = pier();
+  input.select('dock_planks');
+  input.select(tool);
+  input.press(at);
+  expect(water).toHaveBeenCalledOnce();
+  expect(act).not.toHaveBeenCalled();
 });

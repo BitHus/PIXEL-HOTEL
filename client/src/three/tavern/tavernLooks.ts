@@ -1,6 +1,6 @@
 // 3D tavern looks (pure, no THREE): which stations get a small service tag, how full a tap shows, which bottles stand on the bar.
 // Reads what the GameAPI returned (TavernView, menu rows); decides no rule. Order details stay in the orders strip: a tag is about a STATION.
-import { cookReady, stashSlotOf, STASH_SLOTS, TAP_CAP, TAP_SLOTS, tapOf, type MaterialId, type MenuRowView, type TavernView } from '@pixel-hotel/shared';
+import { cookReady, recalled, stashSlotOf, STASH_SLOTS, TAP_CAP, TAP_SLOTS, tapOf, type MaterialId, type MenuRowView, type TavernView } from '@pixel-hotel/shared';
 
 export type TagKind = 'stove' | 'tap' | 'hatch';
 
@@ -43,14 +43,14 @@ export function serviceTags(view: TagView, now: number, dishesInBag: boolean, ha
   for (const m of view.lowStock) {
     const empty = m.level === 'empty';
     if (m.kind === 'tap') {
-      const loaded = Array.from({ length: TAP_SLOTS }, (_, s) => tapOf(view.taps, m.uid, s)).filter((t) => t !== undefined);
-      const low = loaded.sort((a, b) => a.mugs - b.mugs)[0];
-      const gone = Array.from({ length: TAP_SLOTS }, (_, s) => view.lastLoaded?.[`tap:${m.uid}:${s}`]).find((d) => d !== undefined);
+      const slots = Array.from({ length: TAP_SLOTS }, (_, s) => tapOf(view.taps, m.uid, s));
+      const low = slots.filter(t => t !== undefined).sort((a, b) => a.mugs - b.mugs)[0];
+      const gone = slots.map((t, s) => t ? undefined : recalled(view.lastLoaded, 'tap', m.uid, s)).find(d => d !== undefined);
       out.push({ uid: m.uid, kind: 'tap', item: empty ? (gone ?? null) : (low?.drink ?? null), level: m.level, frac: empty ? 0 : fillFrac(low?.mugs ?? 0), count: empty ? 0 : (low?.mugs ?? 0) });
     } else {
-      const loaded = Array.from({ length: STASH_SLOTS }, (_, s) => stashSlotOf(view.stash, m.uid, s)).filter((s) => s !== undefined);
-      const low = loaded.sort((a, b) => a.plates - b.plates)[0];
-      const gone = Array.from({ length: STASH_SLOTS }, (_, s) => view.lastLoaded?.[`stash:${m.uid}:${s}`]).find((d) => d !== undefined);
+      const slots = Array.from({ length: STASH_SLOTS }, (_, s) => stashSlotOf(view.stash, m.uid, s));
+      const low = slots.filter(s => s !== undefined).sort((a, b) => a.plates - b.plates)[0];
+      const gone = slots.map((t, s) => t ? undefined : recalled(view.lastLoaded, 'stash', m.uid, s)).find(d => d !== undefined);
       out.push({ uid: m.uid, kind: 'hatch', item: empty ? (gone ?? null) : (low?.dish ?? null), level: m.level, frac: empty ? 0 : fillFrac(low?.plates ?? 0, 6), count: empty ? 0 : (low?.plates ?? 0) });
     }
   }

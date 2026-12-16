@@ -1,4 +1,6 @@
-16 Dec. Live client 3adb98a0, build 1ba40cd444f2ff0d, SAVE 56. Both branches match. 10092 tests passed. Mobile Chromium loaded Play and letter 34. Server healthy.
+16 Dec follow-up, letter 36. Three casts at the Best-Catch Plaque, serving hatch dish and corrected refill hints. Build a pier by tapping water on Your Land.
+16 Dec. Live client 185ea3ca, build 20cc67643461aec1, SAVE 56. Both branches match. 10115 tests passed. Mobile Chromium loaded Play and letter 35.
+16 Dec. Previous client 3adb98a0, build 1ba40cd444f2ff0d, SAVE 56. Both branches match. 10092 tests passed. Mobile Chromium loaded Play and letter 34. Server healthy.
 16 Dec follow-up, letter 35. Four starter tools in the bag with dedicated icons, matching starter swings and a three-cast challenge under Bait > Goal.
 16 Dec. Previous client ac20d37f, build d7893bb18ef0bcee, SAVE 56. Both branches match. 10086 tests passed. Mobile Chromium loaded Play and letter 33. Server healthy.
 16 Dec release, letter 34. Weekly Nella exchange after the lighthouse story.

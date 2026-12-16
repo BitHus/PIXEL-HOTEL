@@ -1,6 +1,6 @@
 // C5 SHOWCASE PANEL (docs/PLAN-WAVE-C.md C5): a tap on a Curio Shelf or a Best-Catch Plaque in play mode opens this panel.
 // Shelf: three slots on top (tap one to pick it), the bag things below (tap = put ONE on that slot; a thing already there goes back).
-// Plaque: the record it shows, then every species you hold a record of (heaviest first). One tap each way, one GameAPI call per tap
+// Plaque: the record it shows, then your records (completed round first, then heaviest). One tap each way, one GameAPI call per tap
 // (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
 import type * as THREE from 'three';
 import { getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
@@ -11,6 +11,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { rankClassOf } from '../../ui/rank.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { RoomView3d } from '../room/roomView.ts';
+import { threeCasts } from './threeCasts.ts';
 import './showcasePanel3d.css';
 
 export interface ShowcasePanelHooks {
@@ -49,8 +50,24 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
   let slot = 0;
   let busy = false;
 
+  // A touch opening the panel may send its delayed click to a newly drawn button.
+  // Pointer clicks must start here. Keyboard and assistive activation have detail 0.
+  let pressed: Element | null = null;
+  const buttonAt = (e: Event) => e.target instanceof Element ? e.target.closest('button') : null;
+  shell.body.addEventListener('pointerdown', e => { pressed = buttonAt(e); }, true);
+  shell.body.addEventListener('pointercancel', () => { pressed = null; }, true);
+  shell.body.addEventListener('click', e => {
+    const button = buttonAt(e);
+    if (e.detail && button && pressed !== button) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    pressed = null;
+  }, true);
+
   const draw = (v: ShowcaseView): void => {
     shell.title.textContent = getFurnitureType(v.typeId).name;
+    pressed = null;
     shell.body.replaceChildren();
     if (v.kind === 'items') {
       shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
@@ -84,8 +101,14 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
         off.addEventListener('click', () => set(0, null));
         shell.body.append(off);
       }
+      const round = threeCasts.round;
+      const featured = round?.done && round.best > 0 ? v.choices.find(c => c.id === round.target.id) : null;
+      if (featured && round) {
+        shell.body.append(el('div', 'panel-info', `Three casts · ${featured.name} · ${round.best} cm. The plaque shows your personal best.`));
+      }
+      const records = featured ? [featured, ...v.choices.filter(c => c !== featured)] : v.choices;
       shell.body.append(el('h3', '', 'Your records'));
-      shell.body.append(choiceList(v.choices, (c) => set(0, c.id), 'No fish records yet. Catch one at the lake.'));
+      shell.body.append(choiceList(records, (c) => set(0, c.id), 'No fish records yet. Catch one at the lake.'));
     }
   };
 

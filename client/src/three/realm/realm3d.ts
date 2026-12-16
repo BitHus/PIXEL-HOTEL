@@ -475,7 +475,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
   /** One request at a time (a held punch skips a beat while one is out). */
   let busy = false;
-  let plantIntent = 0; // A reset, manual movement or a different selection cancels a pending seed tap.
+  let actionIntent = 0; // A reset, manual movement or a different selection cancels a pending seed or block tap.
   const statsOn = new URLSearchParams(pageSearch()).has('stats');
 
   const apiNow = (): number => performance.now() + clockOffset;
@@ -777,7 +777,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function respawn(): Promise<void> {
     if (!active || respawning || !grid || !walker) return;
     respawning = true;
-    plantIntent++;
+    actionIntent++;
     try {
       input.reset();
       walker.stop();
@@ -809,7 +809,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
-    plantIntent++;
+    actionIntent++;
     setRealmSkyNow(null); // LW7: the rain bed stops indoors
     todayCard?.hide();
     if (grid && lifeFlags().life) writeLastVisit(grid.seed, apiNow()); // WA2: 'while you were away' counts from leaving
@@ -998,7 +998,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       return null; // 2.5 chill mode: never breaks or harvests
     }
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
-    if (!quiet && retry) plantIntent++;
+    if (!quiet && retry) actionIntent++;
     busy = true;
     let res: RealmResult;
     const g = grid;
@@ -1006,7 +1006,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     let predicted = false;
-    let plantCurrent: (() => boolean) | undefined;
+    const selected = input.tool;
+    let stillCurrent: (() => boolean) | undefined;
     try {
       if (kind === 'punch' && forage.list().some((f) => f.id === `${cell.x},${cell.z}`)) {
         // G6: the punch landed on a forage column: a spot there is picked (a refusal 'no_plant' = no spot at this height: punch as usual).
@@ -1040,9 +1041,9 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (!seed || !isSeedId(seed) || !active || respawning) return null;
         const key = realmKey(cell);
         const plant = realm?.plants[key];
-        const intent = plantIntent;
-        const samePlant = () => active && intent === plantIntent && input.tool === seed && realm?.plants[key] === plant;
-        plantCurrent = samePlant;
+        const intent = actionIntent;
+        const samePlant = () => active && intent === actionIntent && input.tool === seed && realm?.plants[key] === plant;
+        stillCurrent = samePlant;
         // A held action never mixes seeds. A walk retry already has approval for this exact plant and seed.
         if (plant && quiet) return null;
         if (plant && retry) {
@@ -1058,8 +1059,12 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       else {
         // W-B3: an airborne place reports the body first (its level is above the cell under the feet, so the API's 'avatar' rule passes).
+        if (!selected) return null;
+        const intent = actionIntent;
+        stillCurrent = () => active && intent === actionIntent && input.tool === selected;
         if (input.airborne) await api.realmStand(walker.body);
-        res = await api.realmPlace(face!, input.tool!, input.facingFor(cell));
+        if (!stillCurrent()) return null;
+        res = await api.realmPlace(face!, selected, input.facingFor(cell));
       }
     } finally {
       busy = false;
@@ -1076,10 +1081,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       case 'placed': {
         input.clearMatch();
         // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
-        undo.note('realm', 0, input.tool ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
+        undo.note('realm', 0, selected ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
-        h.block('placed', { id: voiceId(input.tool ?? 'stone') });
+        h.block('placed', { id: voiceId(selected ?? 'stone') });
         await refresh(res.changed);
         if (active && !streamBridgeShown && water && streamBridgeAt(g, res.cell, water.flowsAt)) {
           streamBridgeShown = true;
@@ -1160,9 +1165,9 @@ export function setupRealm3d(h: Realm3dHooks) {
         h.block('walk', { id: voiceId(was) });
         if (quiet || !retry) break;
         input.stopSteer();
-        if (plantCurrent && !plantCurrent()) break;
+        if (stillCurrent && !stillCurrent()) break;
         walker.follow(res.path, () => {
-          if (!plantCurrent || plantCurrent()) void act(kind, cell, face, false, false);
+          if (!stillCurrent || stillCurrent()) void act(kind, cell, face, false, false);
         });
         break;
       }
@@ -1235,12 +1240,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => {
-      plantIntent++;
+      actionIntent++;
       reportStand(false);
     },
     stopped: () => reportStand(true),
     walkTo: (goal) => {
-      plantIntent++;
+      actionIntent++;
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
@@ -1411,7 +1416,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     /** The hotbar picked a block or seed (null = the fist; BUCKET_TOOL = the bucket in hand). */
     select(id: string | null): void {
-      if (id !== input.tool) plantIntent++;
+      if (id !== input.tool) actionIntent++;
       const wasCan = input.tool === CAN_TOOL;
       input.select(id);
       if (wasCan !== (id === CAN_TOOL)) watering.held(id === CAN_TOOL); // FV7: the can in the hand while picked
