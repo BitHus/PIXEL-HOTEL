@@ -354,7 +354,13 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   // Keep the checklist in this Book only. A refresh may change stock or replace the player.
   let planned: string[] = [];
   const mixPlan = (key: string, p: Player): HTMLElement => {
+    // Read the live disclosure before replaceChildren, even if its toggle event is still queued.
+    const previous = sheet.querySelector<HTMLDetailsElement>('.mix-check');
+    const check = el('details', 'mix-check');
+    check.dataset.recipe = key;
+    check.open = previous?.dataset.recipe === key && previous.open;
     const panel = el('div', 'mix-path');
+    check.append(el('summary', '', 'Check seeds'), panel);
     const chosen = planned.includes(key);
     const toggle = el('button', 'btn mix-step', chosen ? 'Remove this mix' : 'Plan this mix (' + planned.length + '/2)');
     toggle.type = 'button';
@@ -365,7 +371,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       sheet.querySelector<HTMLButtonElement>('.mix-step')?.focus({ preventScroll: true });
     };
     panel.append(toggle);
-    if (!planned.length) return panel;
+    if (!planned.length) return check;
     const recipes = knownMixes(planned);
     const counts = mixChecklist(recipes, p.materials);
     const list = el('div', 'mix-list');
@@ -380,7 +386,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     clear.type = 'button';
     clear.onclick = () => { planned = []; showSheet(key); };
     panel.append(clear);
-    return panel;
+    return check;
   };
 
   /** A splice recipe card (step BG7): "[a] + [b] = [result]" once found; else "???" with one ingredient shown as a hint. */
@@ -681,6 +687,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     el: shell.el,
     refresh(p, justOpened = false) {
       if (justOpened) fresh = new Set(newEntries(p.seen, p.bookOpenedAt));
+      if (justOpened || player?.id !== p.id) sheet.querySelector('.mix-check')?.removeAttribute('open');
       planned = player && player.id === p.id ? planned.filter(k => p.splicesFound.includes(k)) : [];
       player = p;
       draw();

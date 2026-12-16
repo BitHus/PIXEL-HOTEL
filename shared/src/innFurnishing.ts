@@ -19,7 +19,7 @@ const plan: Piece[] = [
   ['plant', 17, 9], ['shelf', 16, 7],
   ['bench', 1, 14, 'up'], ['plant', 3, 14],
   ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
-  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 13, 4],
+  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 16, 3],
 ];
 
 /** Dress only an original, untouched starter room. All pieces are movable and granted once. */
@@ -45,6 +45,16 @@ export function furnishInn(s: GameState, at: number): GameState {
   const gift = applyChange(s, { reason: 'start', addFurniture: plan.map(([id]) => id), note: 'opening furniture' }, at);
   if (!gift) return s;
   const items = [...s.items];
+  // Line the stove up with the back wall and leave the centre aisle open to the right of the bar.
+  // Keep the original UIDs so cooks and loaded plates follow their stations.
+  for (const [id, c, r] of [['stove', 12, 0], ['serving_hatch', 13, 5]] as const) {
+    const index = items.findIndex(i => i.roomId === room.id && i.typeId === id);
+    const piece = items[index]!;
+    const t = getFurnitureType(id);
+    const pose = poseAtCell(t, piece.facing, c, r);
+    if (!canPlace(room, items.filter(i => i !== piece), t, pose.x, pose.y, piece.facing)) return s;
+    items[index] = { ...piece, ...pose };
+  }
   for (const [k, [id, c, r, facing = 'down']] of plan.entries()) {
     const t = getFurnitureType(id);
     const p = poseAtCell(t, facing, c, r);
@@ -53,7 +63,7 @@ export function furnishInn(s: GameState, at: number): GameState {
   }
   const blockers = roomBlockers(room, items);
   if (aisleCheck(room, items).line) return s;
-  for (const i of present) {
+  for (const i of items.filter(i => i.roomId === room.id)) {
     if (['stove', 'brewing_barrel', 'serving_hatch'].includes(i.typeId) &&
         !standReachable(room, blockers, standPointFor(i, getFurnitureType(i.typeId)))) return s;
   }

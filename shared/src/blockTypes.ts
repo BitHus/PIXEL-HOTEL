@@ -44,7 +44,7 @@ export interface BlockType {
    * out (spliceRule.ts poolOf), so no hashed pair moves and no other pair makes a core or a legendary.
    */
   specialOnly?: boolean;
-  /** Random Blocks Pack override. True includes the two splice-only legendaries. False excludes catalog-only building kits. */
+  /** Random Blocks Pack override. True includes selected blocks whose seeds require splicing. False excludes catalog-only building kits. */
   inPack?: boolean;
   /** Natural finds can have a harvestable seed outside the random seed pool. */
   inSeedPack?: boolean;

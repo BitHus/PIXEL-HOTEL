@@ -154,6 +154,8 @@ describe('GW-1 in the guest step', () => {
 
   it('a group waits outside in a column and comes in one by one through the in-lane, the stagger kept', () => {
     let s = applyChange(withLongTable(withAle()), { reason: 'debug', materials: { root_ale: 50 } }, 0)!;
+    // Leave room for a full arriving group while earlier guests are still seated.
+    s = { ...s, player: { ...s.player, level: 7 } };
     const room = roomOf(s);
     let seen = 0;
     for (let t = SHOP_TICK_MS, rng = seededRng(21); t < 10 * MIN && seen === 0; t += SHOP_TICK_MS) {

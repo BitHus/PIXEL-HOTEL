@@ -87,9 +87,10 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
     label.append(rankName('span', 'pack-rank', RANK_NAMES[row.rank], row.items[0]!.id), el('span', 'pack-percent', percentText(row.percent)));
     // The rank colour of the name comes from the first item of the rank (a piece of clothing or a material: same rank).
     line.append(label, el('div', 'pack-odds-bar'));
-    if (pack.pool === 'seeds') {
+    if (pack.pool === 'seeds' || pack.pool === 'blocks') {
+      const item = pack.pool === 'blocks' ? 'block' : 'seed';
       const odds = packItemOdds(row, pack.rolls);
-      line.append(el('div', 'catalog-sub pack-note', `For any one seed below: ${percentText(odds.perRoll)} per roll, ${percentText(odds.perPack)} for at least one in this pack.`));
+      line.append(el('div', 'catalog-sub pack-note', `Each ${item} below has a ${percentText(odds.perRoll)} chance per roll and a ${percentText(odds.perPack)} chance per pack.`));
     }
     const chips = el('div', 'pack-chips');
     if (row.rank === 'legendary' && row.items.some(i => i.id === 'hearthstar' || i.id === 'moonwell')) chips.classList.add('pack-relics');

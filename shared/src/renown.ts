@@ -126,11 +126,15 @@ export interface RenownView {
   /** The next (up to) 3 ranks with their named unlocks. */
   upcoming: { rank: number; name: string; renown: number; unlocks: string[] }[];
   pending: number[];
-  /** The guest limit without rank seats (GUEST_MAX + skills), for the unlock texts. */
+  /** The guest limit without rank seats (level allowance + skills), for the unlock texts. */
   guestBase: number;
 }
 
 export const RENOWN_NO_RANK_NAME = 'New tavern';
+
+export function guestLimitOf(v: Pick<RenownView, 'guestBase' | 'renown'>): number {
+  return v.guestBase + rankSeats(v.renown);
+}
 
 export function renownView(t: Pick<TavernState, 'renown' | 'renownClaimed'>, guestMaxBase = 8): RenownView {
   const renown = t.renown ?? 0;

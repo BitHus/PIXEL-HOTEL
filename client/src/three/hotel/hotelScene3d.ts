@@ -3,10 +3,11 @@
 // stools, lamps ...) is drawn by RoomView3d as usual; these come from shared/data/hotelRooms.json and are merged into one mesh per material
 // (floor group + wall group, the wall group hides with the cut-away back wall). Invisible boxes are the tap targets. No rules here.
 import * as THREE from 'three';
-import { BUILD_CELL, hotelLookup, isHotelType, type LandingDoor, type PublicScene } from '@pixel-hotel/shared';
+import { BUILD_CELL, HOTEL_LOBBY_ID, lobbyZone, hotelLookup, isHotelType, type LandingDoor, type PublicScene } from '@pixel-hotel/shared';
 import { YAW } from '../core/facing.ts';
 import { dropFlames, hex, reducedMotion, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
+import { bx } from '../models/common.ts';
 import { DESK_TOP, hotelModel, landingDoorway } from '../models/hotel.ts';
 import { mergeInto, mergeStatic, ROOM_CHUNK } from '../room/mergeStatic.ts';
 import { itemPose3d, WALL_FACE } from '../room/itemPose.ts';
@@ -40,6 +41,22 @@ export function buildHotelProps(parent: THREE.Object3D, scene: PublicScene, door
   group.name = 'hotelProps';
   const floor = new THREE.Group();
   const wall = new THREE.Group();
+  const nook = scene.room.id === HOTEL_LOBBY_ID ? lobbyZone('story') : null;
+  if (nook) {
+    // One cloth from the high chair to the bench, with an open book woven into the centre.
+    const x = (nook.x + nook.w / 2) / U;
+    const z = (nook.y + nook.h / 2) / U;
+    const w = nook.w / U - 0.12;
+    const d = nook.h / U - 0.12;
+    bx(floor, w, 0.012, d, 'plum', x, 0, z, 0);
+    bx(floor, w - 0.14, 0.006, d - 0.14, 'gold', x, 0.012, z, 0);
+    bx(floor, w - 0.24, 0.006, d - 0.24, 'crimson', x, 0.018, z, 0);
+    bx(floor, 1.18, 0.006, 0.78, 'plum', x, 0.024, z, 0);
+    for (const side of [-1, 1]) {
+      bx(floor, 0.48, 0.005, 0.59, 'cream', x + side * 0.27, 0.03, z, 0);
+      for (const line of [-0.12, 0.04]) bx(floor, 0.31, 0.004, 0.045, 'oak', x + side * 0.27, 0.035, z + line, 0);
+    }
+  }
   const hits = new THREE.Group();
   group.add(floor, wall, hits);
   const owned: { dispose(): void }[] = [];

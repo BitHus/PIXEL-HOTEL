@@ -21,6 +21,7 @@ import {
   inRealmReach,
   intentOf,
   isBlockId,
+  isFoodSeed,
   isRoofBlock,
   isSaplingId,
   isSeedId,
@@ -58,6 +59,7 @@ import {
   type SeedId,
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
+import { nextBedCell } from './cropBed.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
 import type { Screen } from '../core/input.ts';
@@ -155,6 +157,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   let lastRepeat = -Infinity;
   let steering = false;
   let kept: { t: RealmTarget; x: number; z: number } | null = null;
+  let bed: { centre: RealmCell; x: number; z: number; seed: SeedId } | null = null;
   /** W-B3: the stick body's motion (shared stepMotion) while it moves, jumps or falls; null = standing (the walker holds the body). */
   let motion: RealmMotion | null = null;
   /** The Jump went down since the last frame. */
@@ -258,6 +261,13 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const kind = toolKind(tool);
     if (handTool(kind)) return null; // the bucket and the can aim by themselves (realmWater3d / realmWatering3d action)
     if (kind === 'block' && motion && !motion.grounded && !steering) return airTarget();
+    if (bed) {
+      const realm = h.realm();
+      const side = realm && tool === bed.seed && Math.hypot(b.x - bed.x, b.z - bed.z) < KEEP_MOVE
+        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus()) : null;
+      if (side) return { ...side, kind: 'punch', n: [0, 1, 0] };
+      bed = null;
+    }
     const t = kept?.t;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
@@ -292,6 +302,18 @@ export function createRealmInput3d(h: RealmInputHooks) {
     return walk && hit.n[1] === 1 && standOn(g, hit) ? 'walk' : walk ? (kind === 'fist' ? 'punch' : kind === 'seed' ? 'plant' : 'place') : 'far';
   }
 
+  function sow(cell: RealmCell, quiet: boolean, start: boolean): void {
+    const b = body();
+    const seed = tool;
+    if (start) bed = null;
+    const grid = h.grid();
+    void h.act('plant', cell, null, quiet).then(result => {
+      if (start && result?.kind === 'planted' && on && b && grid === h.grid() && seed === tool && seed && isSeedId(seed) && isFoodSeed(seed)) {
+        bed = { centre: cell, x: b.x, z: b.z, seed };
+      }
+    });
+  }
+
   function run(kind: 'punch' | 'place' | 'plant', hit: Face, quiet: boolean): void {
     const g = h.grid();
     if (!g) return;
@@ -303,7 +325,8 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (kind === 'place') {
       const face = placeFace(g, hit);
       void h.act('place', placeCellOf(face), face, quiet);
-    } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+    } else if (kind === 'plant') sow({ x: hit.x, y: hit.y, z: hit.z }, quiet, true);
+    else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
   }
 
   /** The selected block extends a deck above source water. */
@@ -407,6 +430,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function actOnTarget(repeated: boolean): void {
     lastAction = h.clock();
     const kind = toolKind(tool);
+    if (repeated && tool && isSeedId(tool) && isFoodSeed(tool)) return;
     if (handTool(kind)) {
       if (!repeated) h.water?.action();
       return;
@@ -425,7 +449,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };
     if (kind === 'fist') void h.act('punch', t, null, repeated);
-    else if (kind === 'seed') void h.act('plant', t, null, repeated);
+    else if (kind === 'seed') sow(t, repeated, !bed);
     // A place target is the free cell; the face is the block it rests on, looking into the cell.
     else void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, repeated);
   }
@@ -535,6 +559,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     pick,
     select(id: string | null): void {
       if (tool !== id) {
+        bed = null;
         match.clear();
         roofFacing = previewFacing = undefined;
         // A held Plant must not become Punch when the last seed leaves the hand.
@@ -550,6 +575,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       held = null;
     },
     reset(): void {
+      bed = null;
       match.clear();
       roofFacing = previewFacing = undefined;
       held = null;

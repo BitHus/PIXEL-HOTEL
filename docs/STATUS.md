@@ -1,3 +1,4 @@
+17 Dec release candidate. Room at the table. Guest progression, inn and lobby arrangement, quiet seeds, food rows and wider Random Blocks selection. Check the deployed build through version.json.
 16 Dec follow-up, letter 38. Local Coat rack outfits, cellar tap preview and Upstairs, shared ingredients on discovered pairings and shell furniture tide signal. Pier kit, stream diversion and Hotbar after block harvests.
 16 Dec. Live client bac17050, build 5e31730d4bc331fa, SAVE 56. Both branches match. 10165 tests passed. Mobile Chromium loaded Play and letter 37.
 16 Dec follow-up, letter 37. Refill one empty slot, identify mixed tap stock, and react to a mounted record. BV1a-c add Rose granite, a starter cross hint and a pack-to-hotbar action. Five game studies linked by task in ROADMAP.

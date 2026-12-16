@@ -6,7 +6,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { rankUpText, RENOWN_HOW, renownBarLine, renownTitle } from './renownText.ts';
+import { guestLimitLine, rankUpText, RENOWN_HOW, renownBarLine, renownTitle } from './renownText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Renown3dHooks {
@@ -51,7 +51,7 @@ export function setupRenown3d(ui: HTMLElement, h: Renown3dHooks) {
   const draw = (): void => {
     const v = store.view.renown;
     const title = el('div', 'catalog-name', renownTitle(v));
-    head.replaceChildren(title, bar(v), el('div', 'catalog-sub', renownBarLine(v)));
+    head.replaceChildren(title, bar(v), el('div', 'catalog-sub', renownBarLine(v)), el('div', 'catalog-sub', guestLimitLine(v, store.player.level)));
     for (const rank of v.pending) {
       const row = el('div', 'renown-pending');
       const b = el('button', 'btn small', 'Collect');

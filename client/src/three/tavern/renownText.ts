@@ -1,5 +1,16 @@
 // K1 slice 4 THE RENOWN LADDER: the words of the Renown panel and the rank-up toast (pure, tested in renownText.test.ts). No rules: the numbers come from the GameAPI.
-import { RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
+import { guestBaseForLevel, guestLimitOf, RENOWN_RANKS, unlockLines, type RenownView } from '@pixel-hotel/shared';
+
+export function guestLimitLine(v: Pick<RenownView, 'guestBase' | 'renown'>, level: number): string {
+  const cap = guestLimitOf(v);
+  return 'Guest limit ' + cap + (guestBaseForLevel(level + 1) > guestBaseForLevel(level) ? ' at once. Level ' + (level + 1) + ' adds one.' : ' at once.');
+}
+
+export function levelToast(previous: number, level: number, points: number): string {
+  const extra = guestBaseForLevel(level) - guestBaseForLevel(previous);
+  return 'Level ' + level + '!' + (extra > 0 ? ' +' + extra + ' guest' + (extra === 1 ? '' : 's') : '') +
+    (points > 0 ? (extra > 0 ? ', ' : ' ') + points + ' skill point' + (points === 1 ? '' : 's') : '');
+}
 
 /** The head line, e.g. "Rank 2: Warm stop" (before rank 1: "New tavern"). */
 export function renownTitle(v: Pick<RenownView, 'rank' | 'name'>): string {

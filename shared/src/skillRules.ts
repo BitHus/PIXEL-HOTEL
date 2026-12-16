@@ -51,8 +51,10 @@ export function bonusesOf(p: Pick<Player, 'skills'>): Bonuses {
 // ---------- tavern ----------
 /** Steady hands: the waiter's tray holds this many. */
 export const trayMaxOf = (b?: Bonuses): number => effective(TRAY_MAX, 'trayPlus', b);
-/** Roomy tavern: the guest cap and the away-orders cap (guests still need a seat each). K1 slice 4: + the renown rank seats (renown.ts rankSeats). */
-export const guestMaxOf = (b?: Bonuses, rankSeats = 0): number => effective(GUEST_MAX, 'seatsPlus', b) + Math.max(0, rankSeats);
+/** Two guests at level one, then one more per level until the base limit. */
+export const guestBaseForLevel = (level: number): number => Math.min(GUEST_MAX, Math.max(2, level + 1));
+/** Roomy tavern and renown seats stack on the level allowance. */
+export const guestMaxOf = (b?: Bonuses, rankSeats = 0, level = GUEST_MAX): number => effective(guestBaseForLevel(level), 'seatsPlus', b) + Math.max(0, rankSeats);
 export const awayOrdersMaxOf = (b?: Bonuses): number => effective(AWAY_ORDERS_MAX, 'seatsPlus', b);
 /** Keen eye: the perfect pour window widens by this on each side. */
 export const pourRangeOf = (b?: Bonuses): readonly [number, number] => {

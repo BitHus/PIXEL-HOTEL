@@ -1,3 +1,6 @@
+2026-12-17 [Tavern / Hotel] Start with two guests and gain one place per level up to eight, plus bonuses. See the oak bar, continuous runner, copper stove, movable canopy and Grand Hotel reading corner.
+2026-12-17 [Your Land] Press Plant again to fill a short food row. Seeds stay in the bag until chosen. Check seeds folds into Book details.
+2026-12-17 [Packs] Random Blocks now draws from 33 blocks. Rare and ultra rare choices share the same total chances across more designs.
 2026-12-16 [Your Land] Place a dam in flowing water, then break the bank beside it to divert the stream. Pick up a Brick, Clay or Mossy stone cross and choose Hotbar to build.
 2026-12-16 [South Beach] Trade driftwood and a cork float for a Pier kit at Nella. Find the planks and posts under Blocks.
 2026-12-16 [Wardrobe] Cross Clay seed with Lantern seed and grow a Coat rack. Tap it in your own room to show a saved outfit on this device.

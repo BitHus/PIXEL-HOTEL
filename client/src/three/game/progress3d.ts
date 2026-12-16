@@ -2,6 +2,7 @@
 // game/hotbarBag.ts, game/tavernLife.ts): Workshop (crafting, blacksmith, forge), Book + rewards, Quests + the quest card (hintBox),
 // Skills, Packs (the catalog's Packs tab), the first-steps guide card with replay, and level / xp / gems + the level-up toast in the HUD.
 // No rules here: the guide steps tick from API events and a light poll of what the API shows (as game/guideWorld.ts does in 2D).
+import { levelToast } from '../tavern/renownText.ts';
 import { recordFirstPour, recordGuideSteps } from './stepTimings3d.ts';
 import '../../ui/quests.css';
 import '../../ui/skills.css';
@@ -317,7 +318,7 @@ export function setupProgress3d(h: Progress3dHooks) {
       const free = pointsFree(p);
       haptic('levelUp'); // HF1 (a big moment: never swallowed by the buzz gap)
       // T14-8: the points are named only once Skills is open (a staged save hides the Skills tile until its New card).
-      toast(free > 0 && stageOpen('skills') ? `Level ${p.level}! ${free} skill point${free === 1 ? '' : 's'}` : `Level ${p.level}!`);
+      toast(levelToast(levelSeen, p.level, free > 0 && stageOpen('skills') ? free : 0));
     }
     levelSeen = p.level;
     guideVeteran?.(p.level);

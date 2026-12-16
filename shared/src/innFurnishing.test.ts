@@ -26,7 +26,13 @@ describe('opening furniture in the starter inn', () => {
     expect(additions.map(i => i.typeId)).toEqual(expect.arrayContaining(['round_table', 'prep_table', 'sink', 'pantry']));
     expect(inn.player.wallet).toEqual(original.player.wallet);
     expect(inn.player.xp).toBe(original.player.xp);
-    expect(inn.items.slice(0, original.items.length)).toEqual(original.items);
+    const moved = original.items.map(item => {
+      const cell = item.typeId === 'stove' ? [12, 0] as const : item.typeId === 'serving_hatch' ? [13, 5] as const : null;
+      if (!cell) return item;
+      const pose = poseAtCell(getFurnitureType(item.typeId), item.facing, cell[0], cell[1]);
+      return { ...item, ...pose };
+    });
+    expect(inn.items.slice(0, original.items.length)).toEqual(moved);
     expect(inn.ledger.slice(original.ledger.length)).toMatchObject([{ reason: 'start', furnitureUids: additions.map(i => i.uid) }]);
     expect(new Set(inn.items.map(i => i.uid)).size).toBe(inn.items.length);
     for (const piece of additions) {

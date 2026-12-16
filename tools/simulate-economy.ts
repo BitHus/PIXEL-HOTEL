@@ -88,6 +88,7 @@ import {
   goldBySource,
   goldShares,
   guestGoldPerHour,
+  guestStageCap,
   runGoldPerHour,
   tavernSetup,
   tavernTipGemsPerHour,
@@ -297,7 +298,7 @@ console.log('\n=== S3. Gold per hour by SOURCE (tavern guests and dungeon run go
 for (const stage of STAGES) {
   const t = tavernSetup(stage);
   const g = goldShares(stage, seededRng(11));
-  console.log(`\n-- ${STAGE_NAMES[stage]}: tavern ${t.seats} seats, ${t.barrels} barrel(s), ${t.dishesPerHour} dishes/h, appeal ${t.appeal}; the player is at the bar ${Math.round(TAVERN_ATTENTION_BY_STAGE[stage] * 100)}% of a mixed hour --`);
+  console.log(`\n-- ${STAGE_NAMES[stage]}: tavern ${t.seats} seats (guest limit ${guestStageCap(stage)}), ${t.barrels} barrel(s), ${t.dishesPerHour} dishes/h, appeal ${t.appeal}; the player is at the bar ${Math.round(TAVERN_ATTENTION_BY_STAGE[stage] * 100)}% of a mixed hour --`);
   console.log(pad('gold source', 50) + pad('focused gold/h', 16) + pad('mixed gold/h', 14) + 'share of the mixed hour (target ' + TARGETS.minGoldShare * 100 + '% to ' + TARGETS.maxGoldShare * 100 + '%)');
   for (const r of goldBySource(stage, seededRng(11))) console.log(pad(r.label, 50) + pad(f1(r.focused), 16) + pad(f1(r.mixed), 14) + `${Math.round((r.mixed / g.total) * 100)}%`);
   console.log(pad('MIXED HOUR TOTAL', 50) + pad('', 16) + f1(g.total) + `   (guests limited by ${guestGoldPerHour(stage).limit}; run gold counts the keys: ${f1(runGoldPerHour(stage, seededRng(11)))}/h focused after them)`);

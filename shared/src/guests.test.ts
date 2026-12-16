@@ -15,6 +15,7 @@ import { refillTaps, runTavern, serveAll, tavernWorld, tidy, legacyStart, withAl
 import { ledgerGems, ledgerMaterials } from './testState.ts';
 
 const MIN = 60_000;
+const atLevel = (s: GameState, level: number): GameState => ({ ...s, player: { ...s.player, level } });
 /** Root ale still on the taps and not spoken for by an open order (an order only reserves a mug; the pour takes it, step T1). */
 const ale = (s: GameState): number => stockFor(s.tavern, 'root_ale');
 
@@ -51,6 +52,7 @@ describe('guests: seating and groups (step 9t)', () => {
 
   it('OWN-4: the members of a group walk in one by one, never as a batch', () => {
     let s = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 50 } }, 0)!);
+    s = atLevel(s, 7); // Enough headroom to admit another full group while the previous group is still inside.
     let groups = 0;
     for (let t = SHOP_TICK_MS, rng = seededRng(21); t < 20 * MIN; t += SHOP_TICK_MS) {
       const before = new Set(s.tavern.guests.map((g) => g.id));
@@ -63,6 +65,19 @@ describe('guests: seating and groups (step 9t)', () => {
       s = tidy(serveAll(s, seededRng(2)), t);
     }
     expect(groups).toBeGreaterThan(0);
+  });
+
+  it('limits a starter with spare seats to two guests live and offline, then admits a third at level two', () => {
+    const s = withLongTable(withAle());
+    const rng = seededRng(19);
+    const arrive = (x: GameState) => stepTavern({ ...x, tavern: { ...x.tavern, nextGuestInMs: 0 } }, tavernWorld(x, true), SHOP_TICK_MS, rng, SHOP_TICK_MS).state;
+    const full = arrive(arrive(s));
+    expect(full.tavern.guests).toHaveLength(2);
+    expect(arrive(full).tavern.guests).toHaveLength(2);
+    const bigger = arrive(atLevel(full, 2));
+    expect(bigger.tavern.guests).toHaveLength(3);
+    expect(arrive(atLevel(bigger, 1)).tavern.guests.map(g => g.id)).toEqual(bigger.tavern.guests.map(g => g.id));
+    expect(catchUpTavern(s, tavernWorld(s, false), 60 * MIN, seededRng(19)).arrived).toBe(2);
   });
 
   it('comes alone, as a pair or as three', () => {
@@ -85,6 +100,7 @@ describe('guests: seating and groups (step 9t)', () => {
     expect(most).toBe(2);
     // With many seats the config cap holds.
     let big = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 200 } }, 0)!);
+    big = atLevel(big, 7);
     for (let k = 0; k < 3; k++) big = withItem(big, 54 + k, 'bar_stool', 48 + k * 32, 288, 'up'); // below the table
     big = withItem(withItem(big, 57, 'bar_stool', 16, 256, 'right'), 58, 'bar_stool', 176, 256, 'left'); // at its ends
     expect(tavernSeats(big.items, big.tavern.roomId).length).toBe(10);
@@ -98,6 +114,7 @@ describe('guests: seating and groups (step 9t)', () => {
 
   it('a group of three sits together at the long table', () => {
     let s = withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 50 } }, 0)!);
+    s = atLevel(s, 7); // Test seat grouping independently of starter admission limits.
     let seen = false;
     s = runTavern(s, 0, 20 * MIN, seededRng(21), true, (x) => {
       const byGroup = new Map<number, number[]>();
@@ -297,6 +314,7 @@ describe('guests: the order and serve chain (step 9t)', () => {
 describe('guests: the away rule (step 9t)', () => {
   it('while the player is elsewhere at most 3 sit with an open order, and they never walk off', () => {
     let s = pastFirstGuests(withLongTable(applyChange(withAle(), { reason: 'debug', materials: { root_ale: 30 } }, 0)!));
+    s = atLevel(s, 2);
     const events: TavernEvent[] = [];
     s = runTavern(s, 0, 30 * MIN, seededRng(17), false, (x, e) => {
       events.push(...e);
@@ -313,7 +331,7 @@ describe('guests: the away rule (step 9t)', () => {
   });
 
   it('after a closed game (maths only): up to 3 guests sit with an open order, nobody walks', () => {
-    const s0 = withLongTable(withAle());
+    const s0 = atLevel(withLongTable(withAle()), 2);
     const r = catchUpTavern(s0, tavernWorld(s0, false), 6 * 60 * MIN, seededRng(19));
     expect(r.arrived).toBe(AWAY_ORDERS_MAX);
     const s = r.state;

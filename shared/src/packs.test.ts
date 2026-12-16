@@ -60,12 +60,32 @@ describe('the pack data', () => {
 
   it('the pools have something for every rank the packs can roll (nothing falls through by accident)', () => {
     for (const rank of RANKS) expect(packPool('clothing').some((i) => i.rank === rank)).toBe(true);
-    // Waterside is sold directly. Existing per-item chances and the seeded order stay the same.
+    // Keep the common and legendary lists stable. The wider rare and ultra pools split their existing rank odds.
     expect(packPool('blocks').map(i => i.id)).toEqual([
       'dirt', 'clay', 'thatch', 'glass', 'planks', 'lantern_block', 'stone', 'brick', 'mossy_stone', 'cinder_block',
-      'hearthstar', 'moonwell', 'plank_stairs', 'oak_stairs', 'plank_fence', 'stone_slab', 'window_pane',
-      'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
+      'marble', 'frost_brick', 'quartz', 'hearthstar', 'moonwell', 'plank_stairs', 'oak_stairs', 'plank_fence', 'stone_slab', 'window_pane',
+      'song_block', 'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
+      'leaded_window', 'star_lantern', 'firefly_hedge', 'glowshroom', 'aurora_glass',
     ]);
+  });
+  it('splits the original rank chances equally across the expanded block choices without adding their seeds', () => {
+    const pack = getPack('random_blocks')!;
+    expect(pack).toMatchObject({ gemPrice: 320, rolls: 5, rankWeights: { common: 1, rare: 1, ultra_rare: 1, legendary: 0.4 } });
+    const rows = packOdds(pack);
+    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 18], ['rare', 9], ['ultra_rare', 4], ['legendary', 2]]);
+    const seeds = new Set(packPool('seeds').map(s => s.id));
+    for (const row of rows) {
+      const chance = packItemOdds(row, pack.rolls);
+      expect(chance.perRoll * row.items.length).toBeCloseTo(row.percent, 8);
+      expect(chance.perPack).toBeCloseTo(100 * (1 - (1 - row.percent / 100 / row.items.length) ** 5), 8);
+      for (const item of row.items) {
+        const block = BLOCK_TYPES.find(b => b.id === item.id)!;
+        if (block.inPack) {
+          expect(block.spliceOnly).toBe(true);
+          expect(seeds.has(block.seedId!)).toBe(false);
+        }
+      }
+    }
   });
   it('LR1: the Random Blocks Pack rolls a legendary block 0.2% a roll (Hearthstar or Moonwell, half each), about 1 pack in 100; the cores never', () => {
     const p = PACK_TYPES.find((x) => x.id === 'random_blocks')!;

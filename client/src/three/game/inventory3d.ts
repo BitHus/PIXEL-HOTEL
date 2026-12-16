@@ -323,7 +323,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const bagButton = iconButton('bag', 'Bag (I)', () => drawer.toggle(), 'hotbar-bag');
   hotbar.el.appendChild(bagButton);
   attachItemTip(hotbar.el, h.ui, () => inspected(), { mouseHold: true, showCard });
-  // GP3-4 COULD TRY: seeds with an untried splice partner in the bag glow once (pair keys that already glowed: device storage).
+  // GP3-4 COULD TRY: seeds with an untried splice partner in the bag get a ring in Seeds (pair keys that already glowed: device storage).
   const storage = prefixedStorage(browserStorage());
   const GLOW_KEY = 'spliceGlowed';
   let glowed: string[] = [];
@@ -414,7 +414,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   });
   watchLayout(h.ui, h.info, [hotbar.el]);
 
-  // I2c: the first seed or block you own goes into a free hotbar slot by itself, once per device (shared/hotbarAutoFill.ts).
+  // I2c: the first block you own goes into a free hotbar slot by itself, once per device (shared/hotbarAutoFill.ts).
   const AUTOFILL_KEY = 'hotbarAutoFilled';
   async function autoFill(): Promise<void> {
     if (storage.get(AUTOFILL_KEY) === '1') return;

@@ -493,36 +493,12 @@
 @media (max-width: 400px) {
   #ui .inv3d-find { flex: 0 1 88px; min-width: 64px; }
 }
-/* ICONS R11 (GP3-4 COULD TRY, inventoryDrawer3d.ts sets .could-try once per untried seed pair): a calm lime ring inside the well (lime =
-   seeds / growing; not the accent of .picked, not the red of NEW) and a soft inner glow that breathes once every 2.4 s. A tap clears it.
-   Reduced motion: the ring and a still glow. */
+/* A still ring marks untried pairs only when browsing Seeds. */
 #ui .inv3d-grid .slot.inv3d-cell.could-try {
   box-shadow: inset 0 0 0 2px rgba(99, 199, 77, 0.8), inset 0 3px 0 var(--rank-lip), var(--ui-ring), var(--ui-drop);
 }
-#ui .inv3d-grid .slot.inv3d-cell.could-try::before {
-  content: '';
-  position: absolute;
-  inset: 2px;
-  border-radius: inherit;
-  box-shadow: inset 0 0 10px 1px rgba(99, 199, 77, 0.55);
-  opacity: 0.35;
-  animation: inv3d-could-try 2.4s ease-in-out infinite;
-  pointer-events: none;
-}
-@keyframes inv3d-could-try {
-  50% {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #ui .inv3d-grid .slot.inv3d-cell.could-try::before {
-    animation: none;
-    opacity: 0.7;
-  }
-}
 
-/* LF9 / I2c (review 4 Dec #12): before the first placeable thing (shared hotbarBare) the bar shows no empty dashed slots, only the
-   punch toggle and the Bag button (game/inventory3d.ts toggles .hotbar-bare); the first seed, block or piece brings the slots back. */
+/* Empty slots appear for a block, furniture or a shortcut the player chose. */
 #ui .hotbar.hotbar-bare .hotbar-slot:not(.tool-slot) { display: none; }
 
 #ui .inv3d-grid .inv3d-group {

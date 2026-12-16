@@ -1,7 +1,7 @@
 // MORE BLOCKS 10 DEC (owner: "more blocks and items, more of what we already have"): the 24 new blocks of blocks.json (docs/NOTES.md
 // MORE BLOCKS 10 DEC). Guards: the new blocks never move an existing splice result (seven are catalog starters, the other seventeen are
 // specialOnly with ONE hand-made recipe that always uses a new seed), every one can be reached, the values stay in the bands of their
-// rank, the packs' rare / ultra rare / legendary pools are untouched, and each block works in a room (place, stack, punch, pick up or
+// rank, only selected finished blocks enter the pack, and each block works in a room (place, stack, punch, pick up or
 // precious), on the land, in the Book and as a gift.
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, getBlockType, isBasicTerrain } from './blockTypes.ts';
@@ -116,14 +116,12 @@ describe('MORE BLOCKS 10 DEC: splicing never moves an existing result', () => {
 });
 
 describe('MORE BLOCKS 10 DEC: packs', () => {
-  it('the Random Blocks Pack gains the 7 commons only; its rare, ultra rare and legendary pools are as before', () => {
+  it('the Random Blocks Pack keeps the 7 commons and selected finished blocks from this set', () => {
     const pool = packPool('blocks');
     for (const id of STARTERS) expect(pool.some((p) => p.id === id), id).toBe(true);
-    for (const id of SPLICED) expect(pool.some((p) => p.id === id), id).toBe(false);
-    const ids = (rank: string) => pool.filter((p) => p.rank === rank).map((p) => p.id).sort();
-    expect(ids('rare')).toEqual(['glass', 'lantern_block', 'mossy_stone']);
-    expect(ids('ultra_rare')).toEqual(['cinder_block']);
-    expect(ids('legendary')).toEqual(['hearthstar', 'moonwell']);
+    expect(pool.filter(p => SPLICED.some(id => p.id === id)).map(p => p.id)).toEqual([
+      'leaded_window', 'star_lantern', 'firefly_hedge', 'glowshroom', 'aurora_glass',
+    ]);
   });
   it('the Block Seeds Pack gains the 7 starter seeds and no splice-only seed', () => {
     const pool = packPool('seeds').map((p) => p.id as string);

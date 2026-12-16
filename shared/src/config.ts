@@ -83,7 +83,7 @@ export const GUEST_BASE_INTERVAL_MS = 45_000;
 export const GUESTS_WAIT_FOR_MENU = true;
 /** The first guests of a new game come after this delay. */
 export const FIRST_GUEST_DELAY_MS = 8_000;
-/** At most this many guests are in the tavern (and never more than it has seats at tables). */
+/** Maximum base guests before skill and renown bonuses. */
 export const GUEST_MAX = 8;
 /** How often guests come alone, as a pair, or as a group of 3 (weights). */
 export const GUEST_GROUP_WEIGHTS = [5, 4, 2] as const;

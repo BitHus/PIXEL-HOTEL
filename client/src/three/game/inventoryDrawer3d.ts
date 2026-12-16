@@ -43,9 +43,9 @@ export interface InventoryDrawerHooks {
   storage: SaveStorage;
   /** SH2: is this stack held or worn right now (a check on its cell)? */
   equipped(id: string): boolean;
-  /** GP3-4 COULD TRY: does this seed glow (an untried splice pair with another bag seed)? Class `could-try` on its cell. */
+  /** GP3-4 COULD TRY: does this seed get a ring in Seeds (an untried splice pair with another bag seed)? Class `could-try` on its cell. */
   couldTry?(id: string): boolean;
-  /** GP3-4: the player tapped a glowing seed (it glows once; the caller remembers its pairs). */
+  /** GP3-4: the player tapped a marked seed (one hint; the caller remembers its pairs). */
   couldTryLooked?(id: string): void;
   /** GP3-6 / GP3-12: the loop line for a material ("Next: Root ale at the barrel -> the taps"), or null. */
   next?(id: string): string | null;
@@ -398,7 +398,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       }
       c.classList.toggle('dim', e.count === 0 || (e.kind === 'furniture' && !h.usable(e.id)));
       c.classList.toggle('picked', e.id === picked);
-      c.classList.toggle('could-try', h.couldTry?.(e.id) === true);
+      c.classList.toggle('could-try', tab === 'seeds' && h.couldTry?.(e.id) === true);
       c.addEventListener('click', () => {
         const at = performance.now();
         const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && (tab === 'bait' || !!h.action(e));

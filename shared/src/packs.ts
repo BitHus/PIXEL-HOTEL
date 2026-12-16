@@ -60,7 +60,7 @@ export interface PackItem {
  * only, food seeds come from the seed stall, drops and splicing); the clothing that is not free and not `pack: false` (EI-R1: no hair, no tunic).
  */
 export function packPool(pool: PackPool): PackItem[] {
-  // LR1: the two legendary blocks are spliceOnly but inPack (the pack's legendary weight).
+  // A finished block may be in the pack even when its seed can only be spliced.
   if (pool === 'blocks') return BLOCK_TYPES.filter((b) => (b.inPack ?? !b.spliceOnly) && !b.crafted).map((b) => ({ kind: 'material', id: b.id, name: b.name, rank: b.rank }));
   if (pool === 'seeds') {
     const seeds: MaterialId[] = BLOCK_TYPES.flatMap((b) => (b.seedId && !b.spliceOnly && b.inSeedPack !== false ? [b.seedId] : []));

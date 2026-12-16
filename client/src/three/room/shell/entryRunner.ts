@@ -25,14 +25,14 @@ const half = [
 ];
 const weave = [...half, 'gwoogooogoowg', ...[...half].reverse()];
 
-/** A flat weave just above the original planks. Player rugs sit on top as usual. */
-export function buildEntryRunner(room: Room, stat: THREE.Group): void {
-  if (room.kind !== 'shop' || room.shape !== 'square_shop' || room.floorStyle !== 'bare') return;
+/** One flat weave through the threshold. Only use the plain mat when this returns false. */
+export function buildEntryRunner(room: Room, stat: THREE.Group): boolean {
+  if (room.kind !== 'shop' || room.shape !== 'square_shop' || room.floorStyle !== 'bare') return false;
   const x = doorX(room) / BUILD_CELL - 1;
-  const z = doorY(room) / BUILD_CELL - 5; // leave a full cell for the existing mat
-  if (!rectInsideFloor(room, { x: x * BUILD_CELL, y: z * BUILD_CELL, w: 2 * BUILD_CELL, h: 4 * BUILD_CELL })) return;
-  for (let c = x; c < x + 2; c++) for (let r = z; r < z + 4; r++) {
-    if (room.floorCells?.[c + ',' + r] !== undefined || floorStyleAt(room, c, r) !== 'bare') return;
+  const z = doorY(room) / BUILD_CELL - 5;
+  if (!rectInsideFloor(room, { x: x * BUILD_CELL, y: z * BUILD_CELL, w: 2 * BUILD_CELL, h: 5 * BUILD_CELL })) return false;
+  for (let c = x; c < x + 2; c++) for (let r = z; r < z + 5; r++) {
+    if (room.floorCells?.[c + ',' + r] !== undefined || floorStyleAt(room, c, r) !== 'bare') return false;
   }
 
   // Pack runs of thread into coplanar quads. The static palette merge absorbs the thread colours.
@@ -40,7 +40,7 @@ export function buildEntryRunner(room: Room, stat: THREE.Group): void {
   function strip(colour: PaletteName, u: number, v: number, width: number, depth: number) {
     let points = groups.get(colour);
     if (!points) groups.set(colour, points = []);
-    const l = u / 10, r = (u + width) / 10, t = v / 10, b = (v + depth) / 10;
+    const l = u / 10, r = (u + width) / 10, t = v / 8, b = (v + depth) / 8;
     points.push(l, 0, t, l, 0, b, r, 0, t, r, 0, t, l, 0, b, r, 0, b);
   }
   for (const edge of [0, 16]) {
@@ -69,4 +69,5 @@ export function buildEntryRunner(room: Room, stat: THREE.Group): void {
     mesh.receiveShadow = true;
     stat.add(mesh);
   }
+  return true;
 }

@@ -2,7 +2,7 @@
 // still, off = nothing, culled by the view test. The pure plan (who, where, when) is roadFolkPlan.test.ts.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { decodeRealm, findSpawn, newRealm, type TavernView } from '@pixel-hotel/shared';
+import { decodeRealm, findSpawn, renownView, newRealm, type TavernView } from '@pixel-hotel/shared';
 import { BOX_TRIS, BoxBatch } from './boxBatch.ts';
 import type { QualityTier } from '../core/quality3d.ts';
 import { CRITTER_BUDGET } from './critterPlan.ts';
@@ -11,8 +11,8 @@ import { LIFE_BUDGET } from './realmLifePlan.ts';
 import { RealmRoadFolk3d, roadTavernOf } from './realmRoadFolk3d.ts';
 import { ROAD_BUDGET, ROAD_FULL_MAX, ROAD_LAYER_BUDGET, ROAD_PARTS_MAX, ROAD_WALKERS_MAX } from './roadFolkPlan.ts';
 
-type Tv = Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'at'>;
-const tavern = (inMs: number, open = true): Tv => ({ open, arrival: { inMs, nextId: -5 }, guests: [], night: null, at: 1000 });
+type Tv = Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'at' | 'renown'>;
+const tavern = (inMs: number, open = true): Tv => ({ open, arrival: { inMs, nextId: -5 }, guests: [], night: null, at: 1000, renown: renownView({ renown: 0, renownClaimed: [] }, 2) });
 
 function make(tier: QualityTier, on = true): { v: RealmRoadFolk3d; scene: THREE.Scene; batch: BoxBatch; feet: { x: number; z: number }; clock: { t: number } } {
   const g = decodeRealm(newRealm(4242, undefined, 2));
@@ -37,7 +37,10 @@ describe('LW9 road folk 3D', () => {
     expect(roadTavernOf(tavern(3000))).toMatchObject({ open: true, arrival: { inMs: 3000, nextId: -5 } });
     expect(roadTavernOf(tavern(3000, false)).open).toBe(false);
     expect(roadTavernOf({ ...tavern(3000), night: { leftMs: 1000, lastRound: true } }).open).toBe(false);
-    expect(roadTavernOf({ open: true, guests: [], night: null }).arrival).toBeNull();
+    const v = tavern(3000);
+    expect(roadTavernOf({ open: true, guests: [], night: null, renown: v.renown }).arrival).toBeNull();
+    expect(roadTavernOf(v).room).toBe(2);
+    expect(roadTavernOf({ ...v, renown: { ...v.renown, renown: 1500 } }).room).toBe(3);
   });
 
   it('open tavern: at most 3 walkers on the road, the carter and the angler; every tier stays inside the budget', () => {

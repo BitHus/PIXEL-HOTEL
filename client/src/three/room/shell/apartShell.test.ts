@@ -30,15 +30,14 @@ describe('KITCHEN APART step 2: the apart look', () => {
     expect(vatAlcove(u1, [[3.5, 4]])).toBe(1);
   });
 
-  it('keeps both thresholds flat outside the serving hatch at every expansion', () => {
+  it('keeps both thresholds flat even after moving the serving hatch at every expansion', () => {
     for (const level of [1, 2, 3] as const) {
       const u = apartUnits(apartRoomsOf('square_shop', level)!);
       const stat = new THREE.Group();
-      buildApartShell(u, null, { stat, east: new THREE.Group(), glass: new THREE.MeshStandardMaterial() });
+      buildApartShell(u, null, { stat, east: new THREE.Group() });
       for (const [q, look] of [[u.brew, BREW_FLOOR], [u.kitchen, KITCHEN_FLOOR]] as const) {
         for (let c = q.x0; c < q.x1; c++) {
           expect(apartFloorLook(u, c, u.thresholdRow)).toBe(look);
-          if (c >= u.pass.x0 && c < u.pass.x1) continue;
           const path = new THREE.Box3(new THREE.Vector3(c + 0.2, 0.03, u.thresholdRow), new THREE.Vector3(c + 0.8, 2.5, u.staff.z0));
           for (const part of stat.children) expect(new THREE.Box3().setFromObject(part).intersectsBox(path)).toBe(false);
         }
@@ -46,23 +45,22 @@ describe('KITCHEN APART step 2: the apart look', () => {
     }
   });
 
-  it('builds the pass and vat without new materials beyond the palette and the lit glass', () => {
+  it('builds the threshold and vat with palette materials', () => {
     const room = createRoom(2, 'shop', 1, 1, 'square_shop');
     expect(room.backRooms).toBe('apart');
     const stat = new THREE.Group();
     const east = new THREE.Group();
-    const glass = new THREE.MeshStandardMaterial();
-    const shell = buildApartShell(apartUnits(apartRoomsOf('square_shop', 1)!), 2, { stat, east, glass });
+    const shell = buildApartShell(apartUnits(apartRoomsOf('square_shop', 1)!), 2, { stat, east });
     expect(shell.pools.length).toBeGreaterThanOrEqual(4);
     expect(east.children.length).toBeGreaterThan(10);
     const mats = new Set<THREE.Material>();
     for (const g of [stat, east]) g.traverse((o) => { if (o instanceof THREE.Mesh) mats.add(o.material as THREE.Material); });
-    for (const m of mats) expect(m === glass || (m as THREE.MeshStandardMaterial).emissive.getHex() === 0).toBe(true);
+    for (const m of mats) expect((m as THREE.MeshStandardMaterial).emissive.getHex() === 0).toBe(true);
     // Nothing tall stands inside the hall below the staff strip, and no vat without an alcove.
     const box = new THREE.Box3().setFromObject(stat);
     expect(box.max.z).toBeLessThan(u1.staff.z1);
     const none = new THREE.Group();
-    buildApartShell(u1, null, { stat: new THREE.Group(), east: none, glass });
+    buildApartShell(u1, null, { stat: new THREE.Group(), east: none });
     expect(none.children.length).toBe(0);
   });
 });

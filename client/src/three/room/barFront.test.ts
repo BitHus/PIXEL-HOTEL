@@ -4,7 +4,8 @@ import { createNewPlayer, type Facing } from '@pixel-hotel/shared';
 import { barFront } from './barFront.ts';
 import { mergeInto, staticMeshes } from './mergeStatic.ts';
 import { furnitureModel } from '../models.ts';
-import { U } from '../kit.ts';
+import { mat, U } from '../kit.ts';
+import { CHUNKY_MODELS } from '../models/chunky.ts';
 
 const none = new Set<number>();
 const row = (facing: Facing = 'down') => {
@@ -20,6 +21,15 @@ const bounds = (parts: THREE.Mesh[]) => {
 };
 
 describe('tavern bar crest', () => {
+  it('uses the same oak and walnut on every modular segment, including short runs', () => {
+    const segment = new THREE.Group();
+    CHUNKY_MODELS.bar!(segment, 1, 1);
+    const materials = staticMeshes(segment).map(m => m.material);
+    expect(materials).toContain(mat('oak'));
+    expect(materials).toContain(mat('walnut'));
+    for (const colour of ['green', 'forest', 'pine'] as const) expect(materials).not.toContain(mat(colour));
+  });
+
   it('uses the starter run and adds no call to the existing lean furniture batch', () => {
     const parts = barFront(createNewPlayer().items, none, none);
     expect(parts.length).toBeGreaterThan(0);

@@ -3,7 +3,7 @@
 // Guests come alone, as a pair or as a group of 3, every guestIntervalMs(appeal). They look for
 // free seats at a table (together when a table has room), walk in through the door and sit. No
 // free seat: they stand a moment, say so and leave. Never more guests than the tavern has seats,
-// and at most GUEST_MAX.
+// and within the keeper level, skill and renown limit.
 // A seated guest orders after a moment (tavern.ts chooseOrder: the menu price rule). The order
 // waits until the player brings it (deliverOrder); then the guest eats or drinks for 20 to 40 s
 // (sips, talk with the table), leaves coins and the empty mug or plate on the table spot and walks
@@ -460,7 +460,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
     const spots = barOn ? freeBarSpots(barSpots(w.items, w.room, g), here, s.tavern.mess) : [];
     // K1 slice 3: the last round of a night: no new groups.
-    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown)), seats.length + spots.length + lineMax()) - here.length);
+    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown), s.player.level), seats.length + spots.length + lineMax()) - here.length);
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
     if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
     // D-TR1: while guests wait in the door line, newcomers never jump it: they join its end (the first in line takes the next seat).
@@ -926,7 +926,7 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   const gap = Math.max(0, at - state.tavern.updatedAt);
   const span = state.tavern.closed === true ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player))); // OA-14: closed = nobody came while away
   const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player), gardenAppeal(state.realm))), bonusesOf(state.player));
-  const cap = Math.min(guestMaxOf(bonusesOf(state.player), rankSeats(state.tavern.renown)), seats.length);
+  const cap = Math.min(guestMaxOf(bonusesOf(state.player), rankSeats(state.tavern.renown), state.player.level), seats.length);
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const usable = reachable(g, doorPoint(w.room), seats);
   const comfortOf = comfortGemsOf(w, bonusesOf(state.player));

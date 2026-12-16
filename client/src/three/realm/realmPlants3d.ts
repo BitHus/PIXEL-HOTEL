@@ -17,6 +17,7 @@ import { plantState } from '../blocks/plantLooks.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
+import { CropBeds } from './cropBed3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 
 /** S4: ?plantbatch=0 draws every plant through InstancedParts as before (a kill switch and the before / after measure). */
@@ -92,6 +93,7 @@ export class RealmPlants3d {
   private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
   private readonly parts = new InstancedParts(this.group);
   private readonly batch = new PlantBatch(this.group);
+  private readonly beds = new CropBeds(this.group);
   /** S4: the camera the ripe tags face (realm3d sets it; null = tags keep their last turn). */
   camera: THREE.Camera | null = null;
   private links: THREE.LineSegments | null = null;
@@ -134,6 +136,7 @@ export class RealmPlants3d {
   /** Shows these plants at `now` (the API clock); only changed plants are rebuilt. */
   set(plants: Readonly<Record<string, Plant>>, now: number): void {
     this.plants = plants;
+    this.beds.set(plants);
     this.checkedAt = now;
     for (const [host, plant] of Object.entries(plants)) {
       const c = parseRealmKey(host);
@@ -278,6 +281,7 @@ export class RealmPlants3d {
   }
 
   clear(): void {
+    this.beds.set({});
     this.parts.clear();
     this.batch.clear();
     this.pops.length = 0;

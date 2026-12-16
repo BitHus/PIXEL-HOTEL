@@ -3,6 +3,7 @@
 // tools/simulate-economy.ts (the printed tables) and by balance.test.ts (which fails when a loop reopens).
 // The ACTIVITY rates (how often a player does a thing per hour) are ASSUMPTIONS, written here in one place.
 
+import { guestBaseForLevel } from './skillRules.ts';
 import {
   BALANCE_TARGETS,
   BAR_DRINK_MAX_MS,
@@ -575,10 +576,11 @@ export function tavernSetup(stage: Stage): TavernSetup {
   return stage === 'new' ? { seats: 3, barrels: 1, dishesPerHour: 6, appeal: 10 } : stage === 'level3' ? { seats: 4, barrels: 1, dishesPerHour: 8, appeal: 30 } : { seats: 6, barrels: 2, dishesPerHour: 9, appeal: 60 };
 }
 
-const AVG_GROUP = GUEST_GROUP_WEIGHTS.reduce((sum, w, i) => sum + w * (i + 1), 0) / GUEST_GROUP_WEIGHTS.reduce((a, b) => a + b, 0);
+export const guestStageCap = (stage: Stage): number => guestBaseForLevel(stage === 'new' ? 1 : stage === 'level3' ? 3 : 8);
 /** Guests who arrive per hour at an appeal (a group every GUEST_BASE_INTERVAL_MS * 100 / (100 + appeal)). */
-export function guestsPerHour(appeal: number): number {
-  return (3_600_000 / (GUEST_BASE_INTERVAL_MS * (100 / (100 + appeal)))) * AVG_GROUP;
+export function guestsPerHour(appeal: number, cap = Infinity): number {
+  const avg = GUEST_GROUP_WEIGHTS.reduce((sum, w, i) => sum + w * Math.min(cap, i + 1), 0) / GUEST_GROUP_WEIGHTS.reduce((a, b) => a + b, 0);
+  return (3_600_000 / (GUEST_BASE_INTERVAL_MS * (100 / (100 + appeal)))) * avg;
 }
 /** The seconds a guest holds a seat (the pause before the order, the carry, the meal, the walk out; the pour at the taps adds POUR_MS). */
 const SERVE_S = 15 + POUR_MS / 1000;
@@ -651,9 +653,9 @@ export function guestGoldPerHour(stage: Stage, prepBonus = 0, barShare = 0, hous
   const mugPrice = drinks.reduce((a, d) => a + drinkGold(d.id), 0) / drinks.length;
   const dishPrice = dishes.reduce((a, f) => a + f.baseValue, 0) / dishes.length;
   const supply = mugs + t.dishesPerHour;
-  const arrive = guestsPerHour(t.appeal) * arrivalMult; // EC3: a tavern night brings guests NIGHT_ARRIVAL_MULT times as often
+  const arrive = guestsPerHour(t.appeal, guestStageCap(stage)) * arrivalMult; // EC3: a tavern night brings guests NIGHT_ARRIVAL_MULT times as often
   // TF-9: a bar guest holds a bar spot only BAR_STAY_S instead of a seat's GUEST_STAY_S (a CEILING: the spots are not limited here), so with a bar share the seats turn over faster; each bar guest also tips the speed tip on a drink (assumed always earned).
-  const cap = seatCapPerHour(t.seats) * (GUEST_STAY_S / ((1 - barShare) * GUEST_STAY_S + barShare * BAR_STAY_S));
+  const cap = seatCapPerHour(Math.min(t.seats, guestStageCap(stage))) * (GUEST_STAY_S / ((1 - barShare) * GUEST_STAY_S + barShare * BAR_STAY_S));
   const sold = Math.min(arrive, cap, supply);
   const limit = sold === supply ? 'supply' : sold === cap ? 'seats' : 'guests';
   const speedTip = sold * barShare * mugPrice * BAR_SPEED_TIP_RATE;
@@ -681,7 +683,7 @@ export function firstHourGold(minutes: number): { gold: number; mugs: number; di
   const visits = minutes < FIRST_VISIT_MIN ? 0 : 1 + Math.floor((minutes - FIRST_VISIT_MIN) / VISIT_EVERY_MIN);
   const mugs = visits === 0 ? 0 : ale.mugs * visits; // the start barrel is one brew; each later visit collects the brew started at the one before
   const dishes = minutes < FIRST_DISH_FROM_MIN ? 0 : FIRST_DISH_BATCH * (1 + Math.floor((minutes - FIRST_DISH_FROM_MIN) / FIRST_DISH_EVERY_MIN));
-  const guests = Math.max(0, minutes * 60_000 - FIRST_GUEST_DELAY_MS) / 60_000 * (guestsPerHour(tavernSetup('new').appeal) / 60);
+  const guests = Math.max(0, minutes * 60_000 - FIRST_GUEST_DELAY_MS) / 60_000 * (guestsPerHour(tavernSetup('new').appeal, guestStageCap('new')) / 60);
   const sold = Math.min(guests, mugs + dishes);
   const share = mugs + dishes > 0 ? sold / (mugs + dishes) : 0;
   return { gold: share * (mugs * drinkGold(TAVERN_START_DRINK) + dishes * getFoodType('roasted_turnip').baseValue), mugs, dishes, guests };

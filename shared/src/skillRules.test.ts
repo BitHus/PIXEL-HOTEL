@@ -55,6 +55,11 @@ const ranks = (r: Record<string, number>): Bonuses => skillStats({ skills: { ran
 const withRanks = (s: GameState, r: Record<string, number>): GameState => ({ ...s, player: { ...s.player, skills: { ranks: r, respecs: 0 } } });
 const start = blockCenter(5, 5);
 
+it('adds one guest per level from two to eight, with skill and rank seats on top', () => {
+  expect([1, 2, 3, 4, 5, 6, 7, 8, 12].map(level => guestMaxOf(undefined, 0, level))).toEqual([2, 3, 4, 5, 6, 7, 8, 8, 8]);
+  expect(guestMaxOf({ seatsPlus: 2 }, 1, 3)).toBe(7);
+});
+
 describe('rank 0 is the plain number', () => {
   it('every helper returns the config value without a bonus', () => {
     expect(trayMaxOf()).toBe(TRAY_MAX);

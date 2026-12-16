@@ -1,3 +1,9 @@
+#ui .book-sheet .mix-check > summary {
+  cursor: pointer;
+  font-size: 13px;
+  min-height: 44px;
+  line-height: 44px;
+}
 #ui .book-sheet .mix-path {
   display: grid;
   gap: 5px;

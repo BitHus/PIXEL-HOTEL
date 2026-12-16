@@ -15,6 +15,8 @@ import {
   goldBySource,
   goldShares,
   guestGoldPerHour,
+  guestStageCap,
+  guestsPerHour,
   houseExtraPerSale,
   runGoldPerHour,
   tavernTipGemsPerHour,
@@ -237,6 +239,12 @@ describe('the first hour of a new game (S3)', () => {
     const g = firstHourGold(60).gold;
     expect(g).toBeGreaterThanOrEqual(BALANCE_TARGETS.firstHourGold.min);
     expect(g).toBeLessThanOrEqual(BALANCE_TARGETS.firstHourGold.max);
+  });
+  it('clips groups of three to two for a new keeper and still sells starter stock', () => {
+    expect(STAGES.map(guestStageCap)).toEqual([2, 4, 8]);
+    expect(guestsPerHour(10, guestStageCap('new'))).toBeCloseTo(136);
+    expect(guestsPerHour(10, guestStageCap('level3'))).toBeCloseTo(152);
+    expect(guestGoldPerHour('new').limit).toBe('supply');
   });
   it('gold only grows with time, and guests are never the limit (the supply of mugs and dishes is)', () => {
     let last = -1;

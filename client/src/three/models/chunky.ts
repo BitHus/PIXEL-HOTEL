@@ -73,27 +73,26 @@ export function fatBarrel(g: THREE.Object3D, x = 0, y = 0, z = 0, s = 1, wood: P
 
 // ---------- tavern ----------
 
-/** One enamel door per cell. Keep the relief behind the single gold tankard in room/barFront.ts. */
-function enamelBar(g: THREE.Group): void {
-  bx(g, 1, 0.84, 0.78, 'green', 0, 0.12, 0, 0);
-  rb(g, 0.94, 0.68, 0.1, 'forest', 0, 0.23, 0.38, 0.045);
-  rb(g, 0.78, 0.38, 0.04, 'green', 0, 0.375, 0.43, 0.018);
-  for (const x of [-0.435, 0.435]) {
-    bx(g, 0.035, 0.5, 0.02, 'gold', x, 0.315, 0.433, 0);
-  }
-  // Two flush walnut boards with a recessed join and a honey lip, still 1.12 high.
-  bx(g, 1, 0.16, 0.46, 'walnut', 0, 0.96, -0.25, 0);
-  bx(g, 1, 0.155, 0.04, 'oak', 0, 0.96, 0, 0);
-  bx(g, 1, 0.16, 0.38, 'walnut', 0, 0.96, 0.21, 0);
+/** Raised oak panels with a diamond echoing the runner. The central tankard overlays them at z=.455. */
+function carvedBar(g: THREE.Group): void {
+  bx(g, 1, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
+  rb(g, 0.94, 0.68, 0.1, 'walnut', 0, 0.23, 0.38, 0.045);
+  rb(g, 0.78, 0.38, 0.03, 'oak', 0, 0.375, 0.43, 0.013);
+  bx(g, 0.21, 0.21, 0.006, 'walnut', 0, 0.46, 0.446, 0).rotation.z = Math.PI / 4;
+  bx(g, 0.095, 0.095, 0.005, brass(), 0, 0.5175, 0.45, 0).rotation.z = Math.PI / 4;
+  // Two flush oak boards with a recessed walnut join and a honey lip, still 1.12 high.
+  bx(g, 1, 0.16, 0.46, 'oak', 0, 0.96, -0.25, 0);
+  bx(g, 1, 0.155, 0.04, 'walnut', 0, 0.96, 0, 0);
+  bx(g, 1, 0.16, 0.38, 'oak', 0, 0.96, 0.21, 0);
   // Match the bullnose end caps where they meet the boards.
   bx(g, 1, 0.16, 0.08, 'sand', 0, 0.96, 0.44, 0);
 }
 
 /** Tiles along x, so nothing is rounded on its x ends. */
 function barRun(g: THREE.Group, w: number, style: 'bar' | 'counter' | 'extension'): void {
-  bx(g, w, 0.12, 0.84, style === 'bar' ? 'pine' : 'walnut', 0, 0, 0, 0);
+  bx(g, w, 0.12, 0.84, 'walnut', 0, 0, 0, 0);
   if (style === 'bar') {
-    enamelBar(g);
+    carvedBar(g);
   } else {
     bx(g, w, 0.84, 0.78, 'oak', 0, 0.12, 0, 0);
     const n = Math.max(1, Math.round(w * 2));
@@ -307,49 +306,58 @@ function barrelTable(g: THREE.Group): void {
 
 /** The stove (2 x 1): a fat iron range on feet, an arched glowing firebox with bars, an oven door with a brass bar, pot + pan on the plate, a square flue. */
 function stove(g: THREE.Group, w: number): void {
-  // ICONS R12 (bag icon went near black): the body two steps lighter (silver iron), dusk only for feet / top plate / door, a brass rail
-  // along the front, a bigger firebox glow, a copper pot with a red stew.
-  legs(g, w * 0.9, 0.8, 0.12, 0.2, iron('dusk'), 0);
-  rb(g, w * 0.94, 0.76, 0.84, iron('silver'), 0, 0.1, 0, 0.09, 2);
-  rb(g, w * 0.99, 0.1, 0.92, iron('slate'), 0, 0.84, 0, 0.04);
+  // A riveted copper jacket surrounds the dark iron firebox. Keep the pot and hearth at their working heights.
+  legs(g, w * 0.9, 0.8, 0.12, 0.2, iron('outline'), 0);
+  rb(g, w * 0.94, 0.76, 0.84, iron('clay'), 0, 0.1, 0, 0.09, 2);
+  rb(g, w * 0.99, 0.1, 0.92, iron('walnut'), 0, 0.84, 0, 0.04);
   rod(g, [-w * 0.47, 0.78, 0.5], [w * 0.47, 0.78, 0.5], 0.035, brass(), 8);
   // Firebox (left): a dark arch, the glow and three fat bars.
-  rb(g, 0.76, 0.46, 0.08, 'night', -0.4, 0.2, 0.41, 0.12, 2);
+  rb(g, 0.76, 0.46, 0.08, 'outline', -0.4, 0.2, 0.41, 0.12, 2);
   rb(g, 0.64, 0.34, 0.05, glow('orange', 1.9), -0.4, 0.24, 0.45, 0.08);
-  for (let i = 0; i < 3; i++) rb(g, 0.055, 0.34, 0.05, iron('dusk'), -0.57 + i * 0.17, 0.24, 0.47, 0.02);
+  for (let i = 0; i < 3; i++) rb(g, 0.055, 0.34, 0.05, iron('outline'), -0.57 + i * 0.17, 0.24, 0.47, 0.02);
   // Oven door (right) with a brass bar handle.
-  rb(g, 0.5, 0.42, 0.06, iron('slate'), 0.45, 0.2, 0.41, 0.05);
+  rb(g, 0.5, 0.42, 0.06, iron('outline'), 0.45, 0.2, 0.41, 0.05);
   rod(g, [0.26, 0.52, 0.48], [0.64, 0.52, 0.48], 0.035, brass(), 8);
   for (const x of [0.3, 0.6]) rb(g, 0.05, 0.05, 0.07, brass(), x, 0.495, 0.44, 0.015);
+  for (const x of [-w * 0.435, w * 0.435]) {
+    bx(g, 0.055, 0.63, 0.04, iron('rust'), x, 0.16, 0.416, 0);
+    for (const y of [0.24, 0.64]) bx(g, 0.046, 0.046, 0.025, brass(), x, y, 0.445, 0);
+  }
   // Pot with a stew and a ladle, and a pan.
   cy(g, 0.27, 0.23, 0.3, iron('clay'), 0.45, 0.94, 0.06, 14);
   cy(g, 0.29, 0.29, 0.045, brass(), 0.45, 1.2, 0.06, 14);
   cy(g, 0.22, 0.22, 0.02, 'red', 0.45, 1.235, 0.06, 12);
   rod(g, [0.55, 1.22, 0.06], [0.84, 1.36, 0.14], 0.03, 'tan', 8);
-  cy(g, 0.2, 0.17, 0.07, iron('slate'), -0.3, 0.94, 0.12, 12);
+  cy(g, 0.2, 0.17, 0.07, iron('outline'), -0.3, 0.94, 0.12, 12);
   rod(g, [-0.3, 0.99, 0.28], [-0.3, 1.0, 0.56], 0.032, 'walnut', 8);
-  // Flue.
-  rb(g, 0.34, 1.6, 0.34, iron('slate'), -0.66, 0.94, -0.26, 0.06);
-  rb(g, 0.42, 0.1, 0.42, 'steel', -0.66, 1.5, -0.26, 0.03);
-  rb(g, 0.44, 0.12, 0.44, 'steel', -0.66, 2.5, -0.26, 0.04);
+  // Copper flue with brass bands.
+  rb(g, 0.34, 1.6, 0.34, iron('rust'), -0.66, 0.94, -0.26, 0.06);
+  rb(g, 0.42, 0.1, 0.42, brass(), -0.66, 1.5, -0.26, 0.03);
+  rb(g, 0.44, 0.12, 0.44, brass(), -0.66, 2.5, -0.26, 0.04);
   fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 
-/** The serving hatch. KitchenDishes3d adds the stocked dishes to the clay top. */
+/** The serving hatch owns its low canopy and bell. Stocked plates stand on the 0.90 high worktop. */
 function hatch(g: THREE.Group, w: number): void {
   rb(g, w * 0.95, 0.8, 0.8, 'oak', 0, 0, 0, 0.05);
   for (const x of [-w / 4, w / 4]) {
-    rb(g, w * 0.4, 0.54, 0.07, 'clay', x, 0.14, 0.39, 0.05);
+    rb(g, w * 0.4, 0.54, 0.07, 'walnut', x, 0.14, 0.39, 0.05);
     sph(g, 0.045, brass(), x + (x < 0 ? 1 : -1) * w * 0.14, 0.44, 0.44);
   }
-  rb(g, w * 0.99, 0.12, 0.92, 'clay', 0, 0.78, 0, 0.05, 2);
-  for (const x of [-w / 2 + 0.13, w / 2 - 0.13]) rb(g, 0.15, 0.74, 0.15, 'walnut', x, 0.88, -0.3, 0.05);
-  rb(g, w * 0.98, 0.16, 0.28, 'oak', 0, 1.58, -0.3, 0.06);
-  // Awning: fat red and cream stripes.
-  for (let i = 0; i < 4; i++) {
-    const a = rb(g, w * 0.245, 0.09, 0.42, i % 2 ? 'cream' : 'crimson', -w * 0.3675 + i * w * 0.245, 1.44, -0.06, 0.04);
-    a.rotation.x = 0.32;
+  bx(g, w * 0.92, 0.04, 0.035, brass(), 0, 0.72, 0.406, 0);
+  rb(g, w * 0.99, 0.12, 0.92, 'tan', 0, 0.78, 0, 0.05, 2);
+  for (const x of [-w / 2 + 0.13, w / 2 - 0.13]) {
+    rb(g, 0.15, 0.78, 0.15, 'walnut', x, 0.88, -0.3, 0.05);
+    bx(g, 0.17, 0.06, 0.17, brass(), x, 1.43, -0.3, 0);
   }
+  rb(g, w * 0.98, 0.14, 0.26, 'oak', 0, 1.56, -0.3, 0.04);
+  // A short folded valance leaves a clear view of the food from the hall.
+  const shade = rb(g, w * 0.98, 0.085, 0.54, 'crimson', 0, 1.57, -0.025, 0.035);
+  shade.rotation.x = 0.26;
+  bx(g, w * 0.98, 0.1, 0.075, 'walnut', 0, 1.455, 0.23, 0);
+  bx(g, w * 0.96, 0.028, 0.023, brass(), 0, 1.48, 0.273, 0);
+  cy(g, 0.04, 0.105, 0.13, brass(), w * 0.36, 1.34, 0.22, 8);
+  cy(g, 0.032, 0.032, 0.05, brass(), w * 0.36, 1.3, 0.22, 6);
 }
 
 function brewing(g: THREE.Group): void {

@@ -3,7 +3,7 @@
 // - THREE FLOORS (item 1): the brewhouse a dark cool cobble, the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
 //   (only where the shared rule says kitchen_tiles; painted hall cells keep their paint).
 // - Open thresholds where the two floors meet the staff runner.
-// - THE PASS AS HERO (item 4): two posts, a red scalloped awning, a lit strip under it (the windows' lit glass: no new draw call), a bell.
+// - The serving hatch owns its canopy and bell so the entire station moves with the player.
 // - THE BREWHOUSE FACE (item 3): ONE big copper vat in an alcove of the brewhouse's east wall (it stands OUTSIDE the room, in the yard
 //   between the back rooms, so it never takes a cell), a pipe over the wall into the room.
 // - ONE LIGHT TINT PER ZONE (item 2): no new real lights, only floor pools (world.ts adds them to its one additive pool mesh).
@@ -93,8 +93,6 @@ export interface ApartShellParts {
   stat: THREE.Group;
   /** The east wall group (normal 1,0): the vat and its alcove frame lower with it. */
   east: THREE.Group;
-  /** Lit glass (the windows' material): the pass's light strip. */
-  glass: THREE.Material;
 }
 
 export interface ApartShell {
@@ -111,7 +109,6 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
     slab(p.stat, w, 0.012, 0.18, 'oak', x, 0, u.staff.z0).castShadow = false;
     slab(p.stat, w, 0.005, 0.045, 'gold', x, 0.012, u.staff.z0).castShadow = false;
   }
-  pass(p.stat, u.pass, p.glass);
   lanes(p.stat, u);
   if (vat !== null) brewVat(p.east, u, vat);
   const color = (a: PaletteName, b: PaletteName, k: number): THREE.Color => new THREE.Color(hex(a)).lerp(new THREE.Color(hex(b)), k);
@@ -125,34 +122,6 @@ export function buildApartShell(u: ApartUnits, vat: number | null, p: ApartShell
   pools.push({ x: u.brew.x0 + 1.1, z: u.brew.z0 + 2.5, r: 1.5, s: 0.1, color: color('butter', 'sky', 0.35) });
   pools.push({ x: (u.kitchen.x0 + u.kitchen.x1) / 2, z: u.kitchen.z1 - 1.2, r: 2.0, s: 0.12, color: color('orange', 'red', 0.25) });
   return { pools };
-}
-
-/** Item 4: the pass as hero: posts, a red awning with a scalloped edge, a lit strip under it, a hand bell. */
-function pass(stat: THREE.Group, q: UnitRect, glass: THREE.Material): void {
-  const r = q.z0;
-  const cx = (q.x0 + q.x1) / 2;
-  const w = q.x1 - q.x0;
-  const Z = r + 0.18; // kitchen side of the cell: the hatch stands in front of the posts
-  for (const x of [q.x0 + 0.08, q.x1 - 0.08]) {
-    slab(stat, 0.16, 2.0, 0.16, 'walnut', x, 0, Z);
-    slab(stat, 0.22, 0.14, 0.22, 'tan', x, 0, Z);
-  }
-  slab(stat, w, 0.14, 0.18, 'walnut', cx, 1.98, Z);
-  // The awning leans out over the hall side.
-  const awn = new THREE.Group();
-  awn.position.set(cx, 2.18, Z);
-  awn.rotation.x = 0.36; // its front edge stays about 1.86 high: over every head in the staff strip
-  slab(awn, w + 0.3, 0.05, 0.95, 'crimson', 0, 0, 0.42);
-  for (let i = 0; i < 4; i++) slab(awn, (w + 0.3) / 4 - 0.06, 0.04, 0.12, i % 2 ? 'cream' : 'crimson', -(w + 0.3) / 2 + ((w + 0.3) / 4) * (i + 0.5), -0.01, 0.92);
-  for (let i = 0; i < 3; i++) slab(awn, 0.12, 0.055, 0.95, 'cream', -(w + 0.3) / 2 + ((w + 0.3) / 3) * (i + 0.5) + 0.06, 0.003, 0.42);
-  stat.add(awn);
-  // The lit strip under the beam (the windows' glass: no new material) and its glow on the shelf.
-  slab(stat, w - 0.3, 0.04, 0.06, glass, cx, 1.9, Z + 0.12).castShadow = false;
-  // The hand bell on a bracket at the right pass post.
-  const bx = q.x1 - 0.08;
-  slab(stat, 0.04, 0.04, 0.28, 'dusk', bx, 1.62, Z + 0.18);
-  cyl(stat, 0.025, 0.1, 0.12, 'gold', bx, 1.47, Z + 0.3, 8);
-  cyl(stat, 0.02, 0.02, 0.04, 'gold', bx, 1.59, Z + 0.3, 6);
 }
 
 /** Item 10: worn lanes, flat scuffed patches from the main paths and the pass into its back room (decals: walkable, no cell). */

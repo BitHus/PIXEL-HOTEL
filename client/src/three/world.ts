@@ -477,7 +477,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   }
 
   // The shared floor includes the full openings. The perimeter loop above closes their outer edges.
-  const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0), glass }).pools : [];
+  const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0) }).pools : [];
 
   // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
   // Everything tall here is part of the front wall: it lowers with it, so it never hides whoever stands in the doorway.
@@ -503,11 +503,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     // TAVERN LOOK 13 DEC: the swinging sign's parts as ONE palette batch (4 + 4 draw calls -> 1 + 1), room for the kitchen shell.
     if (shell) mergeStatic(sign, { palette: true });
   }
-  if (!cellar) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
-  if (shell && tavern) {
-    buildHallInlay(room, stat);
-    buildEntryRunner(room, stat);
-  }
+  if (shell && tavern) buildHallInlay(room, stat);
+  const hasRunner = shell && tavern && buildEntryRunner(room, stat);
+  if (!cellar && !hasRunner) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;

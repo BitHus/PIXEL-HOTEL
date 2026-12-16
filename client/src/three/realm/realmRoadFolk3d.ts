@@ -10,7 +10,7 @@
 // test; Low quality draws nobody; reduced motion = walkers stand at whole steps of the road, the folk stand still.
 // Behind REALM_LIFE_ENABLED or `?life=1` (client/src/api/lifeFlags.ts). Draw only: no rule, no save, no money.
 import * as THREE from 'three';
-import { AWAY_ORDERS_MAX, GUEST_MAX, guestLook, NPC_LINES, REALM_CHUNK, type RealmGrid, realmRoadWorld, type TavernView } from '@pixel-hotel/shared';
+import { AWAY_ORDERS_MAX, guestLimitOf, guestLook, NPC_LINES, REALM_CHUNK, type RealmGrid, realmRoadWorld, type TavernView } from '@pixel-hotel/shared';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { Character, type Look } from '../character.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
@@ -49,9 +49,9 @@ export function boxLookOf(L: Look): BoxFigureLook {
 }
 
 /** What the road reads of a tavern view (read-only): the sign, the timer, the places the rule could still fill while you are out. */
-export function roadTavernOf(v: Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night'>): RoadTavern {
+export function roadTavernOf(v: Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'renown'>): RoadTavern {
   const waiting = v.guests.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length;
-  const room = Math.min(AWAY_ORDERS_MAX - waiting, GUEST_MAX - v.guests.length);
+  const room = Math.min(AWAY_ORDERS_MAX - waiting, guestLimitOf(v.renown) - v.guests.length);
   return { open: v.open && !v.night?.lastRound, arrival: v.arrival ?? null, room: Math.max(0, room) };
 }
 
@@ -142,7 +142,7 @@ export class RealmRoadFolk3d {
   }
 
   /** The tavern as just read (TavernView; `at` = its API time). Null = unknown: no walkers. */
-  setTavern(v: Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'at'> | null): void {
+  setTavern(v: Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'at' | 'renown'> | null): void {
     this.tavern = v ? roadTavernOf(v) : null;
     this.tavernAt = v ? v.at : 0;
   }

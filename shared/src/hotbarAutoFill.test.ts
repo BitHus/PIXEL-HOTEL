@@ -6,16 +6,21 @@ const inv = (hotbar: (string | null)[], bagMat: (string | null)[], materials: Re
   ({ hotbar, materials, bag: { furniture: [], materials: bagMat } }) as never;
 
 describe('hotbarAutoFill (I2c)', () => {
-  it('puts the first bag seed into the first free slot', () => {
+  it('leaves seeds in the bag until the player chooses one', () => {
     const r = hotbarAutoFill(inv([null, null], ['wood', 'turnip_seed'], { wood: 4, turnip_seed: 2 }));
-    expect(r.move).toEqual({ from: { area: 'materials', index: 1 }, slot: 0 });
-    expect(r.done).toBe(true);
+    expect(r).toEqual({ done: false, move: null });
+    expect(hotbarPutSlot([null, null], 'turnip_seed', null)).toEqual({ slot: 0, move: true, evict: null });
+  });
+  it('can still move the first block after a live seed and respects a pinned seed', () => {
+    const stock = { turnip_seed: 2, dirt: 3 };
+    expect(hotbarAutoFill(inv([null, null], ['turnip_seed', 'dirt'], stock))).toEqual({ done: true, move: { from: { area: 'materials', index: 1 }, slot: 0 } });
+    expect(hotbarAutoFill(inv(['turnip_seed', null], ['dirt'], stock))).toEqual({ done: true, move: null });
   });
   it('skips taken slots and empty counts', () => {
     const r = hotbarAutoFill(inv(['bench', null], ['turnip_seed', 'dirt'], { turnip_seed: 0, dirt: 3 }));
     expect(r.move).toEqual({ from: { area: 'materials', index: 1 }, slot: 1 });
   });
-  it('does nothing without a seed or block, and waits', () => {
+  it('does nothing without a block, and waits', () => {
     expect(hotbarAutoFill(inv([null], ['wood'], { wood: 4 }))).toEqual({ done: false, move: null });
   });
   it('does nothing with a full hotbar, and waits', () => {
@@ -35,8 +40,9 @@ describe('hotbarBare (LF9 / I2c)', () => {
     const s = createNewPlayer(undefined, 0);
     expect(hotbarBare({ hotbar: s.hotbar, materials: s.player.materials, furniture: s.items.filter((i) => i.roomId === null) })).toBe(true);
   });
-  it('the first seed, block or unplaced furniture brings the slots back', () => {
-    expect(bare([null, null], { turnip_seed: 1 })).toBe(false);
+  it('bag seeds alone keep the bar bare until pinned, blocks and furniture still show slots', () => {
+    expect(bare([null, null], { turnip_seed: 1 })).toBe(true);
+    expect(bare(['turnip_seed', null], { turnip_seed: 1 })).toBe(false);
     expect(bare([null, null], { dirt: 2 })).toBe(false);
     expect(bare([null, null], {}, [{ uid: 1, typeId: 'bench' }])).toBe(false);
   });

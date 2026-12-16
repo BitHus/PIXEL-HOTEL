@@ -13,6 +13,20 @@
   },
   "letters": [
     {
+      "id": "2026-12-17",
+      "title": "Room at the table",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Your inn starts with room for two guests. Each level up to seven welcomes one more. Check Renown for the limit.",
+        "Follow the woven runner to the new oak bar. The little awning moves with your serving hatch.",
+        "On Your Land, face a patch of soil and press Plant three times to grow a short row of food. Each press uses one seed.",
+        "Seeds stay in your bag until you pick them. Open a known mix in the Book and tap Check seeds when you need a count.",
+        "Nine more blocks can turn up in Random Blocks, including Firefly hedge and Aurora glass."
+      ],
+      "ps": "P.S. Quill set the table for three. He included himself."
+    },
+    {
       "id": "2026-12-16-38",
       "title": "From cellar to supper",
       "seal": "ale",

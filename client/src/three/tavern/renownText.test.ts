@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { rankUpText, renownBarLine, renownTitle } from './renownText.ts';
+import { guestLimitLine, levelToast, rankUpText, renownBarLine, renownTitle } from './renownText.ts';
 
 describe('renown texts', () => {
+  it('shows actual capacity and announces only the increase, including a multi-level jump', () => {
+    expect(guestLimitLine({ guestBase: 2, renown: 0 }, 1)).toBe('Guest limit 2 at once. Level 2 adds one.');
+    expect(guestLimitLine({ guestBase: 9, renown: 1500 }, 7)).toBe('Guest limit 10 at once.');
+    expect(levelToast(1, 2, 0)).toBe('Level 2! +1 guest');
+    expect(levelToast(5, 8, 3)).toBe('Level 8! +2 guests, 3 skill points');
+    expect(levelToast(7, 8, 1)).toBe('Level 8! 1 skill point');
+  });
+
   it('title and bar line', () => {
     expect(renownTitle({ rank: 0, name: 'New tavern' })).toBe('New tavern');
     expect(renownTitle({ rank: 2, name: 'Warm stop' })).toBe('Rank 2: Warm stop');

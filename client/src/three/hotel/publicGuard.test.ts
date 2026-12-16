@@ -15,6 +15,16 @@ function open() {
 }
 
 describe('public room guard', () => {
+  it('only replaces the two story rugs, leaving the lounge rug and every public seat in place', () => {
+    const scene = lobbyScene();
+    const shown = viewItemsOf(scene);
+    expect(shown.filter(i => i.typeId === 'rug')).toHaveLength(1);
+    expect(shown.some(i => i.typeId === 'thatch_rug')).toBe(false);
+    for (const item of scene.items.filter(i => ['lord_chair', 'gilded_chair', 'cushion_bench', 'cask_table'].includes(i.typeId))) {
+      expect(shown).toContain(item);
+    }
+  });
+
   it('refuses every room-changing call in the lobby: no ledger entry, the same wallet, the same items (balance gate)', async () => {
     const { api, s } = open();
     await api.enterRoom(s.player.hotelRoomId);
