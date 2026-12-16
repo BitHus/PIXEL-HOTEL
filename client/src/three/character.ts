@@ -233,6 +233,11 @@ export class Character {
     return this.heldId;
   }
 
+  /** Exclude temporary props like the axe that appears during a tree chop. */
+  get heldBagTool(): HeldId | null {
+    return this.heldId === this.bagTool ? this.bagTool : null;
+  }
+
   /** Something in the right hand (null = empty). */
   hold(id: HeldId | null): void {
     id ??= this.bagTool;

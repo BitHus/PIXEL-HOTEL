@@ -1,3 +1,5 @@
+2026-12-16 [Fishing] Choose Three casts under Bait > Goal. Try to land the longest weekly fish. Misses and stops count. Retry without losing your record.
+2026-12-16 [Bag] Find your starting rod, sword, pickaxe and axe under Tools. Tap once for the hotbar, twice to hold, or press and hold for details. Upgrades replace the starter.
 2026-12-16 [South Beach] After collecting the little lighthouse, check the Town Map for Weekly swap. Nella offers a Buoy lamp or Rope stool. The offer changes every Monday.
 2026-12-16 [Brewhouse] Look for a mug on a finished barrel. Collect the brew and choose Carry to tap. Spare mugs stay in the bag. Look for the green lamp at the till.
 2026-12-16 [Kitchen] Look for a plate on the stove when supper is ready. Collect it and choose Carry to hatch. Each stocked slot shows its own dish on the counter.

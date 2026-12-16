@@ -1,0 +1,33 @@
+import { GEAR_PIECES, type GearId } from '@pixel-hotel/shared';
+import { starterIconUrl } from './itemIcon.ts';
+
+interface StarterTool {
+  id: string;
+  slot: 'rod' | 'weapon' | 'pickaxe' | 'axe';
+  name: string;
+  iconId: GearId;
+  line: string;
+}
+
+// These are display entries for the built-in tools. Never grant them as gear or materials.
+const starters: readonly StarterTool[] = [
+  { id: 'starter_rod', slot: 'rod', name: 'Fishing rod', iconId: 'copper_reel_rod',
+    line: 'Double-tap to hold. Tap water to fish. Choose optional bait in your bag.' },
+  { id: 'starter_sword', slot: 'weapon', name: 'Starting sword', iconId: 'copper_sword',
+    line: 'Double-tap to hold. Your starting gear for the crypt. Upgrade at the Forge.' },
+  { id: 'starter_pickaxe', slot: 'pickaxe', name: 'Basic pickaxe', iconId: 'copper_pickaxe',
+    line: 'Double-tap to hold. Mines copper and iron automatically when you dig.' },
+  { id: 'starter_axe', slot: 'axe', name: 'Basic axe', iconId: 'copper_axe',
+    line: 'Double-tap to hold. Tap a tree to chop it. Upgrade at the Forge.' },
+];
+
+export function starterTool(id: string): StarterTool | undefined {
+  return starters.find(t => t.id === id);
+}
+
+export function starterTools(gear: readonly string[]) {
+  const upgraded = new Set(GEAR_PIECES.filter(g => gear.includes(g.id)).map(g => g.slot));
+  return starters.filter(t => !upgraded.has(t.slot)).map(t => ({
+    id: t.id, name: t.name, icon: starterIconUrl(t.id, t.iconId), title: t.line,
+  }));
+}

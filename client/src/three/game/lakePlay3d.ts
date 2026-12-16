@@ -26,6 +26,7 @@ import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
 import { weeklyFish } from './fishGoal.ts';
+import { threeCasts, threeCastText, type ThreeCastRound } from './threeCasts.ts';
 import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
@@ -294,6 +295,12 @@ export function setupLake3d(h: Lake3dHooks) {
   let castAge: number | null = null;
   let ringAge = 99;
   let gen = 0;
+  let roundLine: ThreeCastRound | null = null;
+  function finishRound(caught: FishUpdate['caught']): ThreeCastRound | null {
+    const result = threeCasts.finish(roundLine, caught);
+    roundLine = null;
+    return result;
+  }
   // FISHING 10 Dec (look only): the fish's last reel mood (a new burst = a tug), where its shadow comes from (radians round the bobber),
   // the pond's Book tally line and the best sizes so far (the catch card says what the old best was).
   let prevMood: string | undefined;
@@ -311,6 +318,11 @@ export function setupLake3d(h: Lake3dHooks) {
   }
   type SupperCard = { id: string; add: (recipe: string) => void };
   function endFishing(card?: SupperCard): void {
+    // A stopped line still spends its reserved try. An interrupted walk has no reservation.
+    if (roundLine) {
+      const stopped = finishRound(null);
+      if (stopped) toast(threeCastText(stopped));
+    }
     // Bait was paid at cast time. Cancelling or missing doesn't change the bag again.
     if (card) void refreshBait(card);
     session = null;
@@ -401,6 +413,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const paysHere = use && castBaited === null;
     baitOn(castBaited === false ? null : (use?.dish ?? null));
     castBaited = null;
+    const round = threeCasts.round;
     void api.fishStart(use).then((s) => {
       // A late answer may already have spent the dish even if the line was cancelled.
       if (s && paysHere) h.afterChange();
@@ -410,6 +423,8 @@ export function setupLake3d(h: Lake3dHooks) {
         if (use) void refreshBait();
         return endFishing();
       }
+      // The same hook accepts a lake cast or the running realm line. Never count the walk or a refusal.
+      roundLine = threeCasts.accept(round);
       session = s;
       audio3d.sfx('splash');
       acc = 0;
@@ -501,6 +516,8 @@ export function setupLake3d(h: Lake3dHooks) {
 
   const apply = (s: FishSession, caught: FishUpdate['caught']): void => {
     session = s.phase === 'done' ? null : s;
+    const round = s.phase === 'done' ? finishRound(caught) : null;
+    const progress = round ? ' · ' + threeCastText(round) : '';
     if (s.phase === 'reel' && s.timeMs !== lastTimeMs) {
       lastTimeMs = s.timeMs;
       prevReel = curReel ?? { fishPos: s.fishPos, boxPos: s.boxPos, boxSize: s.boxSize, fill: s.fill };
@@ -540,13 +557,13 @@ export function setupLake3d(h: Lake3dHooks) {
       else if (e.t === 'escaped') {
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
-        toast(e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!');
+        toast((e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!') + progress);
       } else if (e.t === 'missed') {
         mark.show(false);
-        toast('Too slow: the bobber came back up.');
+        toast('Too slow: the bobber came back up.' + progress);
       }
       else if (e.t === 'early') {
-        toast('Too early! Wait until the bobber goes under.');
+        toast('Too early! Wait until the bobber goes under.' + progress);
         earlyAt = performance.now();
       }
     }
@@ -563,7 +580,7 @@ export function setupLake3d(h: Lake3dHooks) {
           if (active && !inPond && parkRoom === lakeRoom && cast === gen && !casting && !session) h.toTavern?.();
         },
       } : undefined;
-      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}`], action);
+      toast(['Caught: ', { name: type.name, rank: caught.rank }, `${size}${caught.record && caught.cm !== null ? (caught.recordKind === 'first' ? ' (first catch!)' : ' (a new record!)') : ''}${progress}`], action);
       // D14 (outdoors/fishShowCatch3d.ts): size stars, the near-record line, the hold-up pose and the record fanfare.
       const moment = catchMoment(caught.id, caught.rank, caught.cm, bestCm[caught.id] ?? 0);
       me.c.gesture('cheer', type.kind === 'fish' ? moment.holdMs : 900);
@@ -586,6 +603,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (!supper) void readBook();
       h.afterChange();
     }
+    if (round && !caught && (s.outcome === 'caught' || s.outcome === 'cancelled')) toast(threeCastText(round));
     endFishing(supper);
   };
 

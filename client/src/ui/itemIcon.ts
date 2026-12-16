@@ -96,6 +96,10 @@ export function gearIconUrl(id: GearId): string {
   return spriteIcon(id, 'icons') ?? iconDataUrl(getPiece(id).icon);
 }
 
+export function starterIconUrl(id: string, fallback: GearId): string {
+  return spriteIcon(id, 'icons') ?? gearIconUrl(fallback);
+}
+
 /** R9: the forged bucket, empty or full of water (the realm's hotbar tool slot). */
 export function bucketIconUrl(full: boolean): string {
   return spriteIcon(full ? 'bucket_full' : 'bucket', 'icons') ?? gearIconUrl('bucket');

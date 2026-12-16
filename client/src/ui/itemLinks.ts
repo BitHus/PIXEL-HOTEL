@@ -7,6 +7,7 @@ import {
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
+import { starterTool } from './starterTools.ts';
 
 /** One line of a card section: an item (shown with its icon and rarity name) or plain text. */
 export interface LinkLine {
@@ -35,7 +36,8 @@ export function clipLines<T>(lines: readonly T[], max = CARD_MAX_LINES): { shown
 
 /** Display name of any item id, else a tidied id. */
 export function itemName(id: string): string {
-  if (id === 'starter_rod') return 'Fishing rod';
+  const starter = starterTool(id);
+  if (starter) return starter.name;
   if (isMaterialId(id)) return getMaterialType(id).name;
   if (id === 'health_potion') return getGear(id).name;
   const clothing = getClothing(id);
@@ -181,7 +183,8 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
     const potion = getGear(id);
     return { name, rank, line: `Tap the potion in the mine or crypt to restore up to ${potion.heal} HP. Carry up to ${potion.carryMax}.`, value: null };
   }
-  if (id === 'starter_rod') return { name, rank, line: 'Double-tap to hold. Tap water to fish. Choose optional bait in your bag.', value: null };
+  const starter = starterTool(id);
+  if (starter) return { name, rank, line: starter.line, value: null };
   const gear = GEAR_PIECES.find(g => g.id === id);
   if (gear) return { name, rank, line: gearUse(gear), value: null };
   const clothing = getClothing(id);

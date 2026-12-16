@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES } from '@pixel-hotel/shared';
 import { caskIconUrl, gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { starterTools } from '../../ui/starterTools.ts';
 import { FAMILY_ITEM_ICONS, familyIconUrls, installFamilyIcons } from './familyIcons.ts';
 
 describe('3D family item icons', () => {
@@ -18,6 +19,13 @@ describe('3D family item icons', () => {
   it('serves the PNG to the panels after the 3D boot installed the list', () => {
     installFamilyIcons();
     expect(gearIconUrl('copper_sword')).toBe(familyIconUrls().get('copper_sword'));
+  });
+  it('shows distinct starter art before the first forged upgrade', () => {
+    installFamilyIcons();
+    const urls = familyIconUrls();
+    const entries = starterTools([]);
+    expect(entries).toHaveLength(4);
+    for (const { id, icon } of entries) expect(icon).toBe(urls.get(id));
   });
   it('uses the baked pictures for Legendary Road blocks and seeds in shop and inventory', () => {
     installFamilyIcons();

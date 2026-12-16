@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-35",
+      "title": "Tools in hand",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Open your bag and choose Tools to find your rod, sword, pickaxe and axe.",
+        "Tap once to pin a tool to the hotbar. Double-tap to hold it or put it away.",
+        "Hold a tool for details. A forged upgrade takes the place of the starter.",
+        "Under Bait, choose Goal and Three casts. Land the longest fish of the week's species. Misses count."
+      ],
+      "ps": "P.S. Double-tap your rod and try the pond in Town Park."
+    },
+    {
       "id": "2026-12-16-34",
       "title": "A weekly visit to Nella",
       "seal": "ale",

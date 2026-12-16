@@ -15,6 +15,17 @@ describe('WG10 tool in hand', () => {
     expect(toolInHand('stone', HAND_KIT)).toBeNull();
     expect(toolInHand('air', kit)).toBeNull();
   });
+  it('swings a held starter only on matching room or island blocks, keeping forged tools first', () => {
+    expect(toolInHand('t:stone', HAND_KIT, 'pickaxe')).toBe('pickaxe');
+    expect(toolInHand('copper_plate', HAND_KIT, 'pickaxe')).toBe('pickaxe');
+    expect(toolInHand('planks', HAND_KIT, 'axe')).toBe('axe');
+    expect(toolInHand('glass', HAND_KIT, 'axe')).toBe('axe');
+    expect(toolInHand('stone', HAND_KIT, 'axe')).toBeNull();
+    expect(toolInHand('planks', HAND_KIT, 'pickaxe')).toBeNull();
+    expect(toolInHand('grass', HAND_KIT, 'pickaxe')).toBeNull();
+    expect(toolInHand('stone', HAND_KIT, 'rod')).toBeNull();
+    expect(toolInHand('glass', { ...HAND_KIT, pickaxe: 'iron' }, 'axe')).toBe('pickaxe');
+  });
   it('shows the tool, puts it away after TOOL_SHOW_MS, never takes a mug out of the hand', () => {
     vi.useFakeTimers();
     const hand = { held: null as HeldId | null, hold(id: HeldId | null) { this.held = id; } };

@@ -7,7 +7,8 @@ import { cropSupper } from './fishSupper.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
 import { el, textButton } from './dom.ts';
-import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl, starterIconUrl } from './itemIcon.ts';
+import { starterTool } from './starterTools.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
@@ -19,7 +20,8 @@ export function anyItemIconUrl(id: string): string | null {
   if (isMaterialId(id)) return materialIconUrl(id as MaterialId);
   if (getClothing(id)) return clothingIconUrl(id);
   if (id === 'health_potion') return potionIconUrl(id);
-  if (id === 'starter_rod') return gearIconUrl('copper_reel_rod');
+  const starter = starterTool(id);
+  if (starter) return starterIconUrl(id, starter.iconId);
   if (GEAR_PIECES.some((g) => g.id === id)) return gearIconUrl(id as GearId);
   try {
     getFurnitureType(id);
@@ -187,7 +189,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     links.madeFrom = links.madeFrom.filter(known);
     links.usedIn = links.usedIn.filter(known);
   }
-  const personal = id === 'starter_rod' || id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
+  const personal = !!starterTool(id) || id === 'health_potion' || !!getClothing(id) || GEAR_PIECES.some(g => g.id === id);
   const box = el('div', 'ui-panel confirm-panel item-card');
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');

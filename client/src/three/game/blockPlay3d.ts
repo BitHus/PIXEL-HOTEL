@@ -380,7 +380,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
     if (struck) {
       const topId = was[was.length - 1]!.id;
-      const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(topId, kit), reduced: prefersReducedMotion() });
+      const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(topId, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
       flashTool(topId, kit); // WG10
       await waitImpact(hitMs);
       if (!room || room.id !== before.id) return 'stop'; // left the room meanwhile

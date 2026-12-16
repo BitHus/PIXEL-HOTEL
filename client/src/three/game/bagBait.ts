@@ -2,6 +2,7 @@
 import { baitFishIds, baitOffers, getCatchType, stillOffered, type BaitOffer, type FishBait, type MaterialId } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
+import { threeCasts, threeCastText } from './threeCasts.ts';
 import { catchSupper } from './catchSupper.ts';
 import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
 
@@ -53,8 +54,9 @@ export function createBagFishGoal(parent: HTMLElement): void {
 
   let weekly = weeklyFish(Date.now());
   const drawGoal = (): void => {
-    goalButton.classList.toggle('on', !!goal || !!catchSupper.step);
-    const target = catchSupper.step ? 'grilled_perch' : goal ? goal.species : weekly.id;
+    const round = threeCasts.round;
+    goalButton.classList.toggle('on', !!goal || !!catchSupper.step || !!round);
+    const target = round ? round.target.id : catchSupper.step ? 'grilled_perch' : goal ? goal.species : weekly.id;
     targetIcon.hidden = !target;
     if (target) targetIcon.src = gainIconUrl(target);
     progress.textContent = `This week · ${weekly.name}`;
@@ -75,7 +77,14 @@ export function createBagFishGoal(parent: HTMLElement): void {
       progress.textContent = 'Catch supper';
       progress.append(el('span', 'bait-result', catchSupper.hint(bag, !!pick)));
     }
-    goalButton.setAttribute('aria-label', goal || catchSupper.step ? 'Change fishing goal' : 'Set fishing goal');
+    if (round) {
+      progress.textContent = round.target.name + (round.done ? ' - Round over' : ' - Three casts');
+      progress.append(el('span', 'bait-result', threeCastText(round)));
+      if (!round.done && pick && !baitFishIds(pick.family).includes(round.target.id)) {
+        progress.append(el('span', 'bait-warning', 'Remove bait for this fish.'));
+      }
+    }
+    goalButton.setAttribute('aria-label', goal || catchSupper.step || round ? 'Change fishing goal' : 'Set fishing goal');
   };
 
   const closeSheet = (): void => {
@@ -87,7 +96,7 @@ export function createBagFishGoal(parent: HTMLElement): void {
     weekly = weeklyFish(Date.now());
     drawGoal();
     sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'Goals last this session. Fish vary by water.'));
-    const option = (id: string, title: string, sub: string, supper = false) => {
+    const option = (id: string, title: string, sub: string, mode: 'fish' | 'supper' | 'three' = 'fish') => {
       const button = el('button', 'bait-target');
       button.type = 'button';
       if (id) {
@@ -97,16 +106,22 @@ export function createBagFishGoal(parent: HTMLElement): void {
         button.append(icon);
       }
       const label = el('span', '', title);
-      if (id === weekly.id) {
+      if (mode === 'fish' && id === weekly.id) {
         button.classList.add('bait-weekly');
         label.prepend(el('small', '', `This week · Changes ${weekly.changes}`));
       }
       if (sub) label.append(el('small', '', sub));
       button.append(label);
-      if (supper) button.dataset.goal = 'supper';
-      button.setAttribute('aria-pressed', String(supper ? !!catchSupper.step : goal?.species === id));
+      if (mode !== 'fish') button.dataset.goal = mode;
+      const active = mode === 'three' ? !!threeCasts.round : mode === 'supper' ? !!catchSupper.step : goal?.species === id;
+      button.setAttribute('aria-pressed', String(active));
       button.addEventListener('click', () => {
-        if (supper) {
+        if (mode !== 'three') threeCasts.clear();
+        if (mode === 'three') {
+          goal = null;
+          catchSupper.step = null;
+          if (!threeCasts.round || threeCasts.round.done) threeCasts.start(Date.now());
+        } else if (mode === 'supper') {
           goal = null;
           if (!catchSupper.step || catchSupper.step === 'done') catchSupper.start();
         } else {
@@ -122,13 +137,18 @@ export function createBagFishGoal(parent: HTMLElement): void {
     const record = (id: string) => best[id] ? ` · Best ${best[id]} cm` : '';
     option(weekly.id, weekly.name + record(weekly.id), goalHint(weekly.id, pick, bag));
     option('grilled_perch', catchSupper.step === 'done' ? 'Catch supper again' : 'Catch supper',
-      'Catch a Pebble perch, cook it with 1 turnip and serve it.', true);
+      'Catch a Pebble perch, cook it with 1 turnip and serve it.', 'supper');
+    const round = threeCasts.round;
+    const target = round && !round.done ? round.target : weekly;
+    option(target.id, round?.done ? 'Retry three casts' : 'Three casts',
+      'Land the longest ' + target.name + ' in three casts. Misses and stops count.', 'three');
     const known = knownTargets(best);
     option('', 'Any fish', known.length ? 'Count every fish you land.' : 'Catch a fish to add it below.');
-    if (goal || catchSupper.step) {
+    if (goal || catchSupper.step || round) {
       const clear = el('button', 'bait-target', goal ? `Clear goal · ${goal.catches} ${goal.catches === 1 ? 'catch' : 'catches'}` : 'Clear goal');
       clear.type = 'button';
       clear.addEventListener('click', () => {
+        threeCasts.clear();
         goal = null;
         catchSupper.step = null;
         closeSheet();

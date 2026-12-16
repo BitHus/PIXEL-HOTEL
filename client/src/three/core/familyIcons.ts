@@ -5,6 +5,7 @@ import { useFamilyIcons } from '../../ui/itemIcon.ts';
 
 /** Item ids whose icons/<id>.png is family art. Today: the gear of art-src/ui-icons/gear.mjs. */
 export const FAMILY_ITEM_ICONS: readonly string[] = [
+  'starter_sword', 'starter_pickaxe', 'starter_axe', 'starter_rod',
   'copper_sword', 'iron_sword', 'mithril_sword',
   'leather_armor', 'iron_armor', 'mithril_armor',
   'copper_pickaxe', 'iron_pickaxe', 'steel_pickaxe', 'copper_axe', 'iron_axe', 'steel_axe', 'wide_hoe', 'copper_shovel', 'iron_shovel', 'steel_shovel',

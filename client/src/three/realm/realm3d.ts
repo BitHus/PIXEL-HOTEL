@@ -1094,7 +1094,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         arrival.punched(); // I2a: the first punch ends the punch glow
         playToy(toy, note, cell);
         // O20: the strike (tool or fist) starts now; the sound, crack and chips land on its impact.
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
         flashTool(was, kit); // WG10: the picked tool in the hand
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs);
@@ -1113,7 +1113,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'broken': {
         playToy(toy, note, cell);
-        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit), reduced: prefersReducedMotion() });
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
         flashTool(was, kit);
         walker.faceTo(cell.x + 0.5, cell.z + 0.5);
         await waitImpact(hitMs); // O20: the block breaks on the impact

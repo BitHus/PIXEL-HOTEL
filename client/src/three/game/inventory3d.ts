@@ -16,6 +16,7 @@ import { askDrop } from '../../ui/dropDialog.ts';
 import { openItemCard, setItemCardLineage, setItemCardStock } from '../../ui/itemCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
+import { starterTool, starterTools } from '../../ui/starterTools.ts';
 import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
@@ -88,6 +89,24 @@ export function toolSlotsAt(hotbar: readonly (string | null | undefined)[], tool
   return out;
 }
 
+/** Starting tools and their forged replacements share the same held models and Punch behaviour. */
+export function handTool(id: string) {
+  const slot = starterTool(id)?.slot ?? GEAR_PIECES.find(g => g.id === id)?.slot;
+  if (slot === 'weapon' || slot === 'rod') return { model: slot === 'weapon' ? 'sword' : 'rod', punch: false } as const;
+  if (slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return { model: slot, punch: true } as const;
+  return null;
+}
+
+/** Water shortcuts respond immediately and consume the second tap. Other tools act on the second tap. */
+export function hotbarToolTaps() {
+  let last: { id: string; at: number } | null = null;
+  return (id: string | null, now: number): boolean => {
+    const pair = last !== null && last.id === id && now - last.at <= 380;
+    last = id && !pair ? { id, at: now } : null;
+    return id === '@bucket' || id === '@can' ? !pair : pair;
+  };
+}
+
 export async function setupInventory3d(h: Inventory3dHooks) {
   const { api, toast, panels } = h;
   let inv: Inventory = await api.getInventory();
@@ -155,9 +174,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const action = (e: InvEntry): string | null => {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
     if (e.kind !== 'tool') return null;
-    const slot = GEAR_PIECES.find(g => g.id === e.id)?.slot;
-    if (e.id === 'starter_rod' || slot === 'rod' || slot === 'weapon' || slot === 'pickaxe' || slot === 'axe' || slot === 'shovel') return equipped(e.id) ? 'Put away' : 'Equip';
-    if (e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
+    if (handTool(e.id) || e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
     return null;
   };
   async function equip(e: InvEntry): Promise<void> {
@@ -175,6 +192,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     }
     const key = toolKey(e.id);
     if (quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
+    // Pinning may have awaited an inventory refresh that replaced this starter with an upgrade.
+    if (!stacks.some(s => s.id === e.id)) return;
     if (toolHeld === key) {
       dropTool();
       select(null);
@@ -184,18 +203,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       putAway();
       dropTool();
       toolHeld = key;
-      const slot = GEAR_PIECES.find(g => g.id === e.id)?.slot;
-      const model = slot === 'weapon' ? 'sword' : e.id === 'starter_rod' ? 'rod' : slot;
+      const tool = handTool(e.id);
       if (water) h.pickTool?.(key);
-      else if (model === 'rod' || model === 'sword') {
-        h.holdTool(model);
-        toast(e.name + ' in hand.');
-      } else {
-        if (model === 'pickaxe' || model === 'axe' || model === 'shovel') h.holdTool(model);
-        restoreChill = !isPunchOn();
-        setPunchOn(true);
-        quickId = e.id;
-        toast(e.name + ' ready. Tap a matching block to break it.');
+      else if (tool) {
+        h.holdTool(tool.model);
+        if (tool.punch) {
+          restoreChill = !isPunchOn();
+          setPunchOn(true);
+          toast(e.name + ' ready. Tap a matching block to break it.');
+        } else toast(e.name + ' in hand.');
       }
       paintBar();
       select([...toolAt].find(([, v]) => v === key)?.[0] ?? quickSlot);
@@ -243,21 +259,17 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         });
     } });
   }
-  let lastToolTap: { id: string; at: number } | null = null;
+  const toolTap = hotbarToolTaps();
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
       const shortcut = index === quickSlot ? quickId : toolAt.get(index);
+      const accept = toolTap(rendered[index]?.kind === 'tool' ? shortcut ?? null : null, performance.now());
       if (shortcut) {
         const e = stacks.find(s => s.id === gearId(shortcut));
         if (e) {
           if (action(e)) {
-            const now = performance.now();
-            if (e.kind === 'tool' && !shortcut.startsWith('@') && (lastToolTap?.id !== shortcut || now - lastToolTap.at > 380)) {
-              lastToolTap = { id: shortcut, at: now };
-              return;
-            }
-            lastToolTap = null;
+            if (e.kind === 'tool' && !accept) return;
             void equip(e);
           }
           else showCard(e.id);
@@ -349,7 +361,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     quick: e => pinQuick(e.id),
     slotAt: i => rendered[i] ?? null,
     clearQuick: e => {
-      if (e.id !== quickId) { void equip(e); return; }
+      if (e.id !== quickId) {
+        if (toolTap(toolKey(e.id), performance.now())) void equip(e);
+        return;
+      }
       if (toolHeld === e.id) { dropTool(); select(null); }
       quickId = null;
       paintBar();
@@ -503,12 +518,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const live = liveTools.find(t => t.id === toolKey(g.id));
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? 'Used automatically' };
     });
-    // The basic rod is already available on every save. This entry grants no forged bonuses.
-    const allTools: { id: string; name: string; icon: string; title: string }[] = tools;
-    if (!GEAR_PIECES.some(g => g.slot === 'rod' && p.gear.includes(g.id))) {
-      allTools.unshift({ id: 'starter_rod', name: 'Fishing rod', icon: gearIconUrl('copper_reel_rod'), title: 'Double-tap to hold.' });
-    }
-    stacks = inventoryEntries(inv, p.wardrobe, allTools, p.potions);
+    stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools], p.potions);
     paintBar();
     drawer.refresh(stacks);
   }
@@ -571,7 +581,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   onPunchChange(on => {
-    if (!on && toolHeld && GEAR_PIECES.some(g => g.id === toolHeld && ['pickaxe', 'axe', 'shovel'].includes(g.slot))) {
+    if (!on && toolHeld && handTool(toolHeld)?.punch) {
       dropTool();
       select(null);
       drawer.refresh(stacks);
