@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { cookReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
+import { brewReady, cookReady, type MaterialId, type TavernView } from '@pixel-hotel/shared';
 import type { RoomView3d } from '../room/roomView.ts';
 import { bakedCarryModel, mergeBaked } from './carryModels3d.ts';
 
@@ -10,8 +10,21 @@ function counterPlate(dish: MaterialId): THREE.Group {
   const plate = bakedCarryModel(dish);
   plate.traverse(o => {
     if (!(o instanceof THREE.Mesh)) return;
-    if (o.userData.shadowProxy || o.material.transparent) o.visible = false;
-    else if (o.geometry.hasAttribute('color')) o.material = finish;
+    if (o.userData.shadowProxy || o.material.transparent) {
+      o.visible = false;
+      return;
+    }
+    // The tonic's glowing body normally has a separate material. Bake just its colour
+    // into a temporary copy so the lid sample merges without changing the tray model.
+    if (!o.geometry.hasAttribute('color')) {
+      const geo = o.geometry.clone();
+      const count = geo.getAttribute('position').count;
+      const colors = new Float32Array(count * 3);
+      for (let i = 0; i < count; i++) o.material.color.toArray(colors, i * 3);
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      o.geometry = geo;
+    }
+    o.material = finish;
   });
   return plate;
 }
@@ -21,7 +34,7 @@ function remove(group: THREE.Group): void {
   for (const mesh of group.children) if (mesh instanceof THREE.Mesh) mesh.geometry.dispose();
 }
 
-type Kitchen = Pick<TavernView, 'cooks' | 'stash' | 'roomId'>;
+type Kitchen = Pick<TavernView, 'brews' | 'cooks' | 'stash' | 'roomId'>;
 type Stations = Pick<RoomView3d, 'items' | 'model'>;
 
 /** Local to each fixture so hiding, turning and moving the furniture moves the plates too. */
@@ -36,10 +49,14 @@ export class KitchenDishes3d {
   sync(room: Stations, view: Kitchen, now: number): void {
     const keep = new Set<number>();
     for (const { uid, typeId, roomId } of room.items) {
-      if (roomId !== view.roomId || (typeId !== 'stove' && typeId !== 'serving_hatch')) continue;
+      const barrel = typeId === 'brewing_barrel';
+      if (roomId !== view.roomId || (!barrel && typeId !== 'stove' && typeId !== 'serving_hatch')) continue;
       const stove = typeId === 'stove';
       const food: MaterialId[] = [];
-      if (stove) {
+      if (barrel) {
+        const batch = view.brews.find(b => b.barrelUid === uid);
+        if (batch && brewReady(batch, now)) food.push(batch.drink);
+      } else if (stove) {
         const batch = view.cooks.find(c => c.stoveUid === uid);
         if (batch && cookReady(batch, now)) food.push(batch.food);
       } else {
@@ -60,7 +77,12 @@ export class KitchenDishes3d {
       const pitch = Math.min(0.82, 1.9 / food.length);
       const plates = food.map((dish, i) => {
         const plate = counterPlate(dish);
-        if (stove) {
+        if (barrel) {
+          // On the raised fatBarrel lid, just forward of the brass airlock.
+          plate.position.set(-0.15, 0.925 * 1.15 + 0.002, 0.18);
+          plate.rotation.y = Math.PI;
+          plate.scale.setScalar(1.24);
+        } else if (stove) {
           plate.position.set(-0.28, 1.012, 0.15);
           plate.scale.setScalar(1.4);
         } else {

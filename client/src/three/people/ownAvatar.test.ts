@@ -34,3 +34,15 @@ it('cancels the kitchen plate when interrupted and preserves a guest order', () 
   expect(me.trayGroup.visible).toBe(false);
   expect(arrived).not.toHaveBeenCalled();
 });
+
+it('tracks only a fresh drink in transit, never the regular bar tray', () => {
+  const me = keeper();
+  me.follow(path, null, true, 'root_ale');
+  expect(me.carryingBatch).toBe(true);
+  me.setTray(['carrot_cider']);
+  expect(me.carryingBatch).toBe(false);
+  me.follow(path);
+  me.setTray([]);
+  expect(me.carryingBatch).toBe(false);
+  expect(me.trayGroup.visible).toBe(false);
+});

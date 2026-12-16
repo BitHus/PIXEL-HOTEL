@@ -208,11 +208,11 @@ it('offers a garden walk only for missing turnips with seeds and a reachable gar
 it('offers a single trip with just the collected batch and ignores stale room actions', () => {
   const { tavern, items } = createNewPlayer();
   const toast = vi.fn();
-  const carryToHatch = vi.fn();
+  const carryBatch = vi.fn();
   const close = vi.fn();
   let id = tavern.roomId;
   const panel = createTavernPanels({} as HTMLElement, {
-    api: {}, store: { view: tavern }, toast, carryToHatch, panels: { add: vi.fn(), open: 'cooking', close },
+    api: {}, store: { view: tavern }, toast, carryBatch, panels: { add: vi.fn(), open: 'cooking', close },
     items: () => items, room: () => ({ id }),
   } as unknown as TavernPanelHooks);
   const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
@@ -223,9 +223,10 @@ it('offers a single trip with just the collected batch and ignores stale room ac
   expect(hatch).not.toHaveBeenCalled();
   const drinks = toast.mock.calls[0]![1];
   const dishes = toast.mock.calls[1]![1];
-  expect(drinks.label).toBe('Taps');
+  expect(drinks.label).toBe('Carry to tap');
   expect(dishes.label).toBe('Carry to hatch');
-  expect(carryToHatch).not.toHaveBeenCalled();
+  expect(carryBatch).not.toHaveBeenCalled();
+  drinks.run();
   drinks.run();
   dishes.run();
   dishes.run();
@@ -233,10 +234,11 @@ it('offers a single trip with just the collected batch and ignores stale room ac
   panel.collected({ food: 'grilled_perch', qty: 3 });
   id++;
   toast.mock.calls[2]![1].run();
-  expect(taps).toHaveBeenCalledTimes(1);
+  expect(taps).not.toHaveBeenCalled();
   expect(hatch).not.toHaveBeenCalled();
-  expect(carryToHatch).toHaveBeenCalledOnce();
-  expect(carryToHatch).toHaveBeenCalledWith('roasted_turnip', 1);
+  expect(carryBatch).toHaveBeenCalledTimes(2);
+  expect(carryBatch).toHaveBeenNthCalledWith(1, 'root_ale', 5);
+  expect(carryBatch).toHaveBeenCalledWith('roasted_turnip', 1);
 });
 
 it('distinguishes cellar collection from missing stations and ignores shortcuts after removal', () => {
@@ -244,9 +246,9 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   const toast = vi.fn();
   let id = tavern.roomId;
   let placed = items;
-  const carryToHatch = vi.fn();
+  const carryBatch = vi.fn();
   const panel = createTavernPanels({} as HTMLElement, {
-    api: {}, store: { view: tavern }, toast, carryToHatch, panels: { add: vi.fn() },
+    api: {}, store: { view: tavern }, toast, carryBatch, panels: { add: vi.fn() },
     items: () => placed, room: () => ({ id }),
   } as unknown as TavernPanelHooks);
   const taps = vi.spyOn(panel, 'openTaps').mockImplementation(() => {});
@@ -259,7 +261,7 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   placed = items.filter(i => i.typeId !== 'tap_stand' && i.typeId !== 'serving_hatch');
   toast.mock.calls[0]![1].run();
   toast.mock.calls[1]![1].run();
-  expect(carryToHatch).not.toHaveBeenCalled();
+  expect(carryBatch).not.toHaveBeenCalled();
   expect(taps).not.toHaveBeenCalled();
   expect(hatch).not.toHaveBeenCalled();
   toast.mockClear();

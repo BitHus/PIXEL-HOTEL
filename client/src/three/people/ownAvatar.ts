@@ -1,7 +1,7 @@
 // 3D: the player's own avatar. It walks the paths the GameAPI returns (walk, sit, the tavern errand 'walk' events) and holds
 // the waiter's tray (the mugs and dishes of TavernView.tray) with both arms forward. Nothing here decides where it may go.
 import * as THREE from 'three';
-import type { AvatarLook, FoodId, MaterialId, Point } from '@pixel-hotel/shared';
+import type { AvatarLook, DrinkId, FoodId, MaterialId, Point } from '@pixel-hotel/shared';
 import { HOTEL_WALK_SPEED, LEVEL_LIFT_TAU_MS } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { U } from '../kit.ts';
@@ -17,8 +17,8 @@ export class OwnAvatar3d {
   private markTimer = 0;
   readonly c: Character;
   private readonly tray = new THREE.Group();
-  // A kitchen delivery stays in the bag until arrival. A guest order always owns the tray first.
-  private delivery: { food: FoodId; route: readonly Point[] } | null = null;
+  // A fresh batch stays in the bag until arrival. A guest order always owns the tray first.
+  private delivery: { item: FoodId | DrinkId; route: readonly Point[] } | null = null;
   private trayKey = '';
   private readonly ring: THREE.Mesh;
   private look: AvatarLook;
@@ -62,7 +62,7 @@ export class OwnAvatar3d {
   }
 
   /** Walks a path from the API (it starts at the avatar); `arrive` runs at the end. */
-  follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false, food?: FoodId): void {
+  follow(path: readonly Point[], arrive: (() => void) | null = null, ring = false, item?: FoodId | DrinkId): void {
     if (path.length === 0) return;
     this.endDelivery();
     const end = path[path.length - 1]!;
@@ -73,8 +73,8 @@ export class OwnAvatar3d {
       this.endDelivery();
       arrive?.();
     });
-    if (food && this.c.walking) {
-      this.delivery = { food, route: this.c.route };
+    if (item && this.c.walking) {
+      this.delivery = { item, route: this.c.route };
       this.applyTray();
     }
   }
@@ -106,6 +106,10 @@ export class OwnAvatar3d {
     this.applyTray();
   }
 
+  get carryingBatch(): boolean {
+    return this.delivery !== null && this.trayItems.length === 0;
+  }
+
   private endDelivery(): void {
     if (!this.delivery) return;
     this.delivery = null;
@@ -113,7 +117,7 @@ export class OwnAvatar3d {
   }
 
   private applyTray(): void {
-    const items = this.trayItems.length || !this.delivery ? this.trayItems : [this.delivery.food];
+    const items = this.trayItems.length || !this.delivery ? this.trayItems : [this.delivery.item];
     const key = items.join(',');
     if (key !== this.trayKey) {
       this.trayKey = key;

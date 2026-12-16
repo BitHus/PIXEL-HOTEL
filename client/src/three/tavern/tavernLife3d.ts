@@ -7,7 +7,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -15,6 +15,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -367,39 +368,59 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     items: () => room.items,
     toast,
     serveTap: (id) => void serveTap(id),
-    carryToHatch: async (dish, qty) => {
+    carryBatch: async (item, qty) => {
+      const drink = isDrinkId(item);
+      const station = drink ? 'tap' : 'hatch';
+      const open = () => drink ? panels.openTaps() : panels.openStash();
+      const plan = (have: number, arrival?: { uid: number; pos: Point }) => {
+        if (drink) {
+          const tap = tapFill(room.items, store.view, item, qty, have, tapCapOf(store.skills), arrival);
+          return tap && { ...tap, uid: tap.standUid };
+        }
+        const hatch = carryFill(room.items, store.view, item, qty, have, arrival);
+        return hatch && { ...hatch, uid: hatch.pieceUid };
+      };
       const trip = ++carryTrip;
       const roomId = store.view.roomId;
       const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
         && !h.ui.classList.contains('away-from-tavern');
       const serving = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
       if (!here()) return;
-      if (serving()) return toast('Finish serving first. The food is in your bag.');
-      const target = carryFill(room.items, store.view, dish, qty, qty);
-      if (!target) return toast('No room in the hatch. The food is in your bag.');
+      const action = { label: drink ? 'Taps' : 'Hatch', run: () => { if (here()) open(); } };
+      if (serving()) return toast('Finish serving first. The batch is in your bag.');
+      const target = plan(qty);
+      if (!target) return toast('No room at the ' + station + '. The batch is in your bag.', action);
       const previous = me.c.route;
       const path = await api.walk(target.at);
       if (!here() || previous !== me.c.route || serving()) return;
-      if (!path?.length) return toast('There is no way to the hatch.');
+      if (!path?.length) return toast('There is no way to the ' + station + '.', action);
       // Another walk or stop replaces the arrival callback. Keep the same guard over the refresh.
       me.follow(path, async () => {
         const route = me.c.route;
         if (!here()) return;
         await store.refresh();
         if (!here() || me.c.route !== route || me.c.walking || serving()) return;
-        const fill = carryFill(room.items, store.view, dish, qty, store.inv.materials[dish] ?? 0,
-          { uid: target.pieceUid, pos: me.pos });
-        if (!fill) return toast('Could not stock the food. Check the hatch again.');
-        const ok = await api.loadStash(fill.pieceUid, fill.slot, dish, fill.qty);
+        const have = store.inv.materials[item] ?? 0;
+        const fill = plan(have, { uid: target.uid, pos: me.pos });
+        if (!fill) return toast('Stock changed. Check the ' + station + ' again.', action);
+        const ok = drink
+          ? await api.loadTap(fill.uid, fill.slot, item, fill.qty)
+          : await api.loadStash(fill.uid, fill.slot, item, fill.qty);
         if (ok) {
-          catchSupper.stocked(dish);
-          guideEvent('dish_stocked');
+          if (drink) guideEvent('tap_loaded');
+          else {
+            catchSupper.stocked(item);
+            guideEvent('dish_stocked');
+          }
           h.bagChanged?.();
         }
         await store.refresh();
-        if (here()) toast(ok ? `${fill.qty} × ${getMaterialType(dish).name} in the serving hatch.` : 'Stock changed. Check the hatch again.',
-          { label: 'Hatch', run: () => { if (here()) panels.openStash(); } });
-      }, true, dish);
+        if (!here()) return;
+        const remaining = store.inv.materials[item] ?? 0;
+        const where = drink ? ' on tap.' : ' in the serving hatch.';
+        const result = fill.qty + ' × ' + getMaterialType(item).name + where + (remaining ? ' ' + remaining + ' in bag.' : '');
+        toast(ok ? result : 'Stock changed. Check the ' + station + ' again.', action);
+      }, true, item);
     },
     panels: h.panels,
     decorateMenu,

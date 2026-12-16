@@ -41,6 +41,7 @@ export function toastNodes(text: ToastText): (string | HTMLElement)[] {
 /** An optional button in the toast (BG8: "Wear it"). A tap on it runs `run` and hides the toast. */
 export interface ToastAction {
   label: string;
+  keepDuringDoubleTap?: boolean;
   run: () => void;
 }
 
@@ -96,10 +97,15 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
       const b = el('button', 'btn toast-action', action.label);
       b.type = 'button';
       b.addEventListener('click', () => {
-        action.run();
         window.clearTimeout(showTimer);
         window.clearTimeout(hideTimer);
-        box.hidden = true;
+        // Keep the pressed button over the floor for a second touch. A new message
+        // from the action cancels this timer, including an immediate refusal.
+        if (action.keepDuringDoubleTap) {
+          b.disabled = true;
+          hideTimer = window.setTimeout(() => { box.hidden = true; }, 320);
+        } else box.hidden = true;
+        action.run();
       });
       box.append(b);
     }

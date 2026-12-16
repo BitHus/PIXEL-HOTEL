@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  brewMs, brewMugsOf, cookMs, getDrinkType, getMaterialType, hatchNeeds, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  brewMs, brewMugsOf, cookMs, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -47,7 +47,7 @@ export interface TavernPanelHooks {
   toast: Toast;
   /** The same as tapping that guest (pour or carry). */
   serveTap(guestId: number): void;
-  carryToHatch(dish: FoodId, qty: number): void;
+  carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
   /** K1 slice 3: adds the bell row to the bar's Menu panel (night3d.ts). Optional. */
@@ -286,15 +286,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       // Only an explicit tap starts a trip. A second press cannot carry another batch.
       let used = false;
       toast(notice, {
-        label: drink ? 'Taps' : 'Carry to hatch',
+        keepDuringDoubleTap: true,
+        label: drink ? 'Carry to tap' : 'Carry to hatch',
         run: () => {
           if (used || h.room().id !== roomId || !hasStation()) return;
           used = true;
-          if (drink) tp.openTaps();
-          else {
-            if (panels.open === 'cooking') panels.close();
-            h.carryToHatch(batch.food, qty);
-          }
+          const item = drink ? batch.drink : batch.food;
+          if (!isDrinkId(item) && !isFoodId(item)) return tp.openTaps();
+          if (panels.open === (drink ? 'brewing' : 'cooking')) panels.close();
+          h.carryBatch(item, qty);
         },
       });
     },

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import type { FurnitureItem } from '@pixel-hotel/shared';
+import { DRINK_TYPES, type FurnitureItem } from '@pixel-hotel/shared';
 import { staticMeshes } from '../room/mergeStatic.ts';
+import { drawCalls } from './carryModels3d.ts';
 import { KitchenDishes3d } from './kitchenDishes3d.ts';
 
 function station(typeId: string) {
@@ -14,7 +15,7 @@ it('shows one ready plate per stove, outside the static furniture batch, until c
   const room = station('stove');
   const dishes = new KitchenDishes3d();
   const batch = { stoveUid: 3, food: 'grilled_perch' as const, qty: 3, readyAt: 1000 };
-  const view = { roomId: 1, cooks: [batch], stash: [] };
+  const view = { roomId: 1, brews: [], cooks: [batch], stash: [] };
   dishes.sync(room, view, 999);
   expect(room.model().children).toHaveLength(0);
   dishes.sync(room, view, 1000);
@@ -27,11 +28,43 @@ it('shows one ready plate per stove, outside the static furniture batch, until c
   expect(room.model().children).toHaveLength(0);
 });
 
+it('shows a single ready drink on the matching barrel lid and clears it on collection', () => {
+  const room = station('brewing_barrel');
+  const dishes = new KitchenDishes3d();
+  const batch = { barrelUid: 3, drink: 'root_ale' as const, readyAt: 1000 };
+  const other = { ...batch, barrelUid: 4, readyAt: 0 };
+  const view = { roomId: 1, cooks: [], brews: [other, batch], stash: [] };
+  dishes.sync(room, view, 999);
+  expect(room.model().children).toHaveLength(0);
+  dishes.sync(room, view, 1000);
+  const mug = room.model().children[0]!;
+  expect(drawCalls(mug)).toEqual({ main: 1, shadow: 0 });
+  expect(staticMeshes(room.model())).toHaveLength(0);
+  const bounds = new THREE.Box3().setFromObject(mug);
+  expect(bounds.min.y).toBeCloseTo(0.925 * 1.15, 2);
+  expect(bounds.max.y).toBeGreaterThan(1.25);
+  dishes.sync(room, view, 1001);
+  expect(room.model().children[0]).toBe(mug);
+  dishes.sync(room, { ...view, brews: [other] }, 1002);
+  expect(room.model().children).toHaveLength(0);
+});
+
+it('keeps every barrel recipe to one main call and no additional shadow pass', () => {
+  const room = station('brewing_barrel');
+  const dishes = new KitchenDishes3d();
+  for (const { id } of DRINK_TYPES) {
+    const brews = [{ barrelUid: 3, drink: id, readyAt: 0 }];
+    dishes.sync(room, { roomId: 1, cooks: [], brews, stash: [] }, 1);
+    expect(drawCalls(room.model()), id).toEqual({ main: 1, shadow: 0 });
+  }
+  dishes.clear();
+});
+
 it('keeps only stocked dishes on their own hatch, following a move and clearing after service', () => {
   const room = station('serving_hatch');
   const dishes = new KitchenDishes3d();
   const slot = { pieceUid: 3, slot: 1, dish: 'roasted_turnip' as const, plates: 4 };
-  const view = { roomId: 1, cooks: [], stash: [slot, { ...slot, slot: 0, dish: 'grilled_perch' as const },
+  const view = { roomId: 1, brews: [], cooks: [], stash: [slot, { ...slot, slot: 0, dish: 'grilled_perch' as const },
     { ...slot, slot: 2, plates: 0 }, { ...slot, pieceUid: 7 }] };
   dishes.sync(room, view, 0);
   const counter = room.model().children[0]!;

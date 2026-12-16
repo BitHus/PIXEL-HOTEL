@@ -1,3 +1,4 @@
+import { roomApart } from '@pixel-hotel/shared';
 import { beachFrame } from '../square/beachBridge.ts';
 // THE ONE FRAME LOOP (3D, split out of main.ts, NOTES MAIN SPLIT; code health 8: every per-frame job runs here, the guides through a
 // tick hook instead of their own requestAnimationFrame loops and setIntervals). In the mine or the crypt their own scene and camera
@@ -165,7 +166,10 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     view.world.cutaway(g.x, g.z, dt);
     view.cutaway(g);
     view.fadeBlockers(me.c.root.position, g, now);
-    xray.update(me.c.root, townAvatar() !== null && me.c.root.visible);
+    // Only behind the service partition. Stop before the counter so legs stay hidden behind the bar.
+    const partition = me.carryingBatch && g.z > 0 ? roomApart(view.room) : null;
+    const behind = partition !== null && me.pos.y < partition.shift;
+    xray.update(me.c.root, (townAvatar() !== null || behind) && me.c.root.visible);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
     if (beachFrame && panels.open === 'beach') beachFrame(stage.renderer, dt, t);
     else stage.renderer.render(stage.scene, rig.camera);

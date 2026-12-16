@@ -232,6 +232,39 @@ function register(g: THREE.Group): void {
   rb(g, 0.5, 0.1, 0.14, 'walnut', 0, 0.1, 0.25, 0.03);
   for (const x of [-0.13, 0.02, 0.15]) cy(g, 0.055, 0.055, 0.035, brass(), x, 0.2, 0.25, 8);
   cy(g, 0.055, 0.055, 0.035, brass(), 0.02, 0.235, 0.25, 8);
+  // A little banker's lamp on the left of the till. The enamel tiles and brass beads
+  // stay below the lean room's shadow threshold and bake into the same palette batch.
+  const tile = 0.057;
+  const face = (x: number, y: number, z: number, colour: C, yaw?: number) => {
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(tile, tile), m(colour));
+    pane.position.set(-0.15 + tile * x, 0.59 + tile * y, -0.12 + tile * z);
+    if (yaw === undefined) pane.rotation.x = -Math.PI / 2;
+    else pane.rotation.y = yaw;
+    g.add(pane);
+  };
+  // Only the outside faces of the stem, ivory diffuser and stepped shade.
+  for (const s of [-1, 1]) {
+    const front = s === 1 ? 0 : Math.PI;
+    const side = s * Math.PI / 2;
+    for (let y = 0.5; y < 4; y++) {
+      face(0, y, s * 0.5, brass(), front);
+      face(s * 0.5, y, 0, brass(), side);
+    }
+    for (let x = -3; x <= 3; x++) {
+      const rim = Math.abs(x) === 3 ? brass() : 'green';
+      face(x, 4.5, s * 1.5, rim, front);
+      face(x, 5, s, rim);
+      if (Math.abs(x) < 3) {
+        face(x, 3.5, s, 'butter', front);
+        face(x, 5.5, s * 0.5, 'green', front);
+      }
+    }
+    for (const z of [-1, 0, 1]) face(s * 3.5, 4.5, z, brass(), side);
+    for (const z of [-0.5, 0.5]) face(s * 2.5, 3.5, z, 'butter', side);
+    face(s * 3, 5, 0, brass());
+    face(s * 2.5, 5.5, 0, brass(), side);
+  }
+  for (let x = -2; x <= 2; x++) face(x, 6, 0, 'green');
 }
 
 /**

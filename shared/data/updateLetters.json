@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-16-33",
+      "title": "From barrel to bar",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Look for a mug on a barrel when your brew is ready.",
+        "Collect the brew and choose Carry to tap. Your keeper takes it behind the bar.",
+        "Only what fits goes into the tap. Extra mugs stay in your bag."
+      ],
+      "ps": "P.S. Look for a little green lamp on the till."
+    },
+    {
       "id": "2026-12-16-32",
       "title": "From stove to hatch",
       "seal": "ale",

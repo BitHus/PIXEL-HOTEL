@@ -126,9 +126,11 @@ describe('TAVPERF the tavern stays inside the phone budget', () => {
     const scene = new THREE.Scene();
     const view = new RoomView3d(scene, room, state.items);
     const stoveUid = view.items.find(i => i.typeId === 'stove')!.uid;
+    const barrelUid = view.items.find(i => i.typeId === 'brewing_barrel')!.uid;
     const pieceUid = view.items.find(i => i.typeId === 'serving_hatch')!.uid;
     new KitchenDishes3d().sync(view, {
       roomId: room.id,
+      brews: [{ barrelUid, drink: 'root_ale', readyAt: 1 }],
       cooks: [{ stoveUid, food: 'grilled_perch', qty: 1, readyAt: 1 }],
       stash: Array.from({ length: STASH_SLOTS }, (_, slot) => ({
         pieceUid, slot, dish: slot % 2 ? 'roasted_turnip' as const : 'grilled_perch' as const, plates: 1,
