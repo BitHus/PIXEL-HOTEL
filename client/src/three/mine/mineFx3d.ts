@@ -4,6 +4,7 @@
 // that drift in the lantern light round the avatar and the DRIZZLE of grit over a cracking cave-in tile. Replaces the old per-chip
 // meshes (a new material per chip). Draws only: positions are world units, nothing here reads or changes the run.
 import * as THREE from 'three';
+import { starGeometry } from '../fx/starGlint.ts';
 
 interface P {
   x: number;
@@ -42,6 +43,9 @@ class Layer {
   private readonly e = new THREE.Euler();
   private readonly v = new THREE.Vector3();
   private readonly s = new THREE.Vector3();
+  /** 17 Dec: set = every piece faces the camera (flat sparkle stars), spinning only round the view axis. */
+  face: THREE.Quaternion | null = null;
+  private readonly spinQ = new THREE.Quaternion();
 
   constructor(
     geo: THREE.BufferGeometry,
@@ -92,8 +96,13 @@ class Layer {
       const k = (p.age - p.delay) / p.life;
       const sc = p.curve === 'swell' ? Math.sin(Math.min(1, k) * Math.PI) : k < 0.7 ? 1 : Math.max(0, 1 - (k - 0.7) / 0.3);
       this.v.set(p.x, p.y, p.z);
-      this.e.set(p.spin * p.age, p.spin * p.age * 0.7, 0);
-      this.q.setFromEuler(this.e);
+      if (this.face) {
+        this.spinQ.setFromAxisAngle(VIEW_AXIS, p.spin * p.age * 0.3);
+        this.q.copy(this.face).multiply(this.spinQ);
+      } else {
+        this.e.set(p.spin * p.age, p.spin * p.age * 0.7, 0);
+        this.q.setFromEuler(this.e);
+      }
       this.s.setScalar(Math.max(0.001, p.size * sc));
       this.m.compose(this.v, this.q, this.s);
       this.mesh.setMatrixAt(n, this.m);
@@ -112,6 +121,7 @@ class Layer {
 }
 
 const rnd = (a: number, b: number): number => a + Math.random() * (b - a);
+const VIEW_AXIS = new THREE.Vector3(0, 0, 1);
 
 export class MineFx3d {
   readonly group = new THREE.Group();
@@ -127,12 +137,18 @@ export class MineFx3d {
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     this.solid = new Layer(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true }), SOLID_CAP);
-    this.glow = new Layer(new THREE.OctahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), GLOW_CAP);
+    this.glow = new Layer(starGeometry(1.5, 0.3), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), GLOW_CAP);
     this.dust = new Layer(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.24, depthWrite: false }), DUST_CAP);
     this.motes = new THREE.InstancedMesh(new THREE.OctahedronGeometry(0.018, 0), new THREE.MeshBasicMaterial({ color: '#c28569', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }), MOTES);
     this.motes.frustumCulled = false;
     this.motes.count = 0;
     this.group.add(this.solid.mesh, this.glow.mesh, this.dust.mesh, this.motes);
+  }
+
+  /** 17 Dec: the camera's rotation, so the glow sparks are stars facing the player (every frame). */
+  setView(q: THREE.Quaternion): void {
+    if (!this.glow.face) this.glow.face = new THREE.Quaternion();
+    this.glow.face.copy(q);
   }
 
   setReduced(on: boolean): void {

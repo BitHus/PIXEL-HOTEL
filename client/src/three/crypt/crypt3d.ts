@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -151,6 +151,10 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const dodgeFx = new DodgeFx3d(scene);
   /** CRYPT 10 DEC: kill shards + dust, chest / landmark light pillars (cryptFx3d.ts). */
   const fx = new CryptFx3d(scene);
+  // DIG + FIGHT FEEL: every drop hops out of the fallen enemy (cryptMobs3d + fx/lootPop.ts); rare loot adds a puff in its rank colour.
+  mobs.onPop = (x, z, rank) => {
+    if (rank !== 'common') fx.puff({ x, z }, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', prefersReducedMotion());
+  };
   /** D2 CRYPT LIFE (cryptLife3d.ts): breakables, the lost skull, the slime blobs, the landmark's gift card. */
   const life = new CryptLife3d(scene, h.ui, { pick: (pick) => input({ t: 'landmark', pick }) });
   /** D23 CRYPT SHRINE (shrine3d.ts): the floor's shrine and its two-card boon picker. */
