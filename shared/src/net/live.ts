@@ -58,6 +58,21 @@ export const LIVE_WATCH_GAP_MS = 2_000;
 export type LiveWatchSpace = 'square' | 'hotel' | 'park';
 export const isWatchSpace = (v: unknown): v is LiveWatchSpace => v === 'square' || v === 'hotel' || v === 'park';
 
+// ---------- NEWCOMERS VISIBLE (owner 17 Dec, ROADMAP 'NEWCOMERS VISIBLE'; server switch PB_NEWCOMERS, default OFF) ----------
+// A watcher (no account / no public name) may send its LOOK with `watch`; while the server has PB_NEWCOMERS it then also stands in the
+// space as a NEWCOMER member: others see the figure (name '' + newcomer true, drawn with the label "Newcomer"), it may walk and sit,
+// nothing else (no name, no chat, no card, no gifts, no visits, never in the doors list). An older server drops the look (a plain
+// watcher); an older client never sends one. Own caps, apart from account players (who keep their LIVE_SPACE_MAX places).
+
+/** Newcomer members on the whole server at most (config PB_NEWCOMER_MAX). */
+export const LIVE_NEWCOMER_MAX = 30;
+/** Newcomer members per client IP at most (config PB_NEWCOMER_PER_IP). */
+export const LIVE_NEWCOMER_PER_IP = 2;
+/** Newcomer members per space at most (on top of the LIVE_SPACE_MAX account places: a newcomer never takes an account player's place). */
+export const LIVE_NEWCOMER_SPACE_MAX = 12;
+/** The label drawn over a newcomer (no name is ever sent). */
+export const NEWCOMER_LABEL = 'Newcomer';
+
 // ---------- S3 chat (server switch PB_CHAT, default OFF) ----------
 
 /** SLOW MODE: one line per this many ms per member, and at most LIVE_CHAT_WINDOW_MAX lines in LIVE_CHAT_WINDOW_MS. */
@@ -118,6 +133,8 @@ export interface LiveMember {
   facing: Facing;
   /** Seat being used: furniture uid + seat index (the position is the seat spot). */
   seat: { uid: number; index: number } | null;
+  /** NEWCOMERS VISIBLE: a player without an account or public name (name is ''); absent = an account player. */
+  newcomer?: true;
 }
 
 // ---------- client -> server ----------
@@ -125,7 +142,7 @@ export interface LiveMember {
 export type LiveClientMessage =
   | { t: 'auth'; token: string; v: number }
   /** WATCH (PB_WATCH): instead of auth as the FIRST message (no token), or later to change the watched space. Read-only. */
-  | { t: 'watch'; space: LiveWatchSpace; v: number }
+  | { t: 'watch'; space: LiveWatchSpace; v: number; look?: AvatarLook }
   | { t: 'join'; space: LiveSpaceId; look: AvatarLook }
   | { t: 'leave' }
   | { t: 'walk'; x: number; y: number }
@@ -159,7 +176,7 @@ export type LiveErrorCode =
 
 export type LiveServerMessage =
   /** watch: true = a read-only watch socket (no member, no requests but watch / leave / ping). */
-  | { t: 'hello'; you: number; v: number; watch?: true }
+  | { t: 'hello'; you: number; v: number; watch?: true; newcomer?: true }
   | { t: 'space_state'; space: LiveSpaceId; members: LiveMember[]; at: number }
   | { t: 'joined'; member: LiveMember }
   | { t: 'left'; sid: number }
@@ -225,8 +242,12 @@ export function parseClientMessage(text: string): LiveClientMessage | null {
   switch (v.t) {
     case 'auth':
       return typeof v.token === 'string' && v.token.length > 0 && v.token.length <= 200 && isInt(v.v, 0, 1_000_000) ? { t: 'auth', token: v.token, v: v.v } : null;
-    case 'watch':
-      return isWatchSpace(v.space) && isInt(v.v, 0, 1_000_000) ? { t: 'watch', space: v.space, v: v.v } : null;
+    case 'watch': {
+      if (!isWatchSpace(v.space) || !isInt(v.v, 0, 1_000_000)) return null;
+      // NEWCOMERS: a look that does not pass is dropped (the socket stays a plain watcher), never a breach.
+      const look = v.look === undefined ? null : parseLook(v.look);
+      return look ? { t: 'watch', space: v.space, v: v.v, look } : { t: 'watch', space: v.space, v: v.v };
+    }
     case 'join': {
       const space = parseSpaceId(v.space);
       const look = parseLook(v.look);

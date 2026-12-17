@@ -17,6 +17,8 @@ export interface RemoteAvatar {
   /** The emote playing, with its start (client ms), or null. */
   emote: { id: EmoteId; at: number } | null;
   self: boolean;
+  /** NEWCOMERS VISIBLE: a player without an account or public name (name ''; drawn with the "Newcomer" label, no card). */
+  newcomer?: boolean;
 }
 
 const facingOf = (a: Point, b: Point, current: Facing): Facing => {
@@ -103,6 +105,11 @@ export class PresenceStore {
     return this.members.size;
   }
 
+  /** NEWCOMERS: does the own sid stand in this space (the server made this watch socket a newcomer member here)? */
+  get standing(): boolean {
+    return this.you !== null && this.members.has(this.you);
+  }
+
   /** Every member where it is at client time `clientNow` (the own avatar too, flagged `self`, so the renderer can skip it). */
   avatars(clientNow: number): RemoteAvatar[] {
     const t = clientNow + this.offset;
@@ -111,7 +118,7 @@ export class PresenceStore {
       const seg = segmentAt(m.path, m.at, t, this.speed);
       const walking = seg !== null;
       const facing = seg ? facingOf(seg[0], seg[1], m.facing) : m.facing;
-      return { sid: m.sid, name: m.name, look: m.look, x: p.x, y: p.y, facing, walking, seated: m.seat !== null && !walking, seat: m.seat !== null && !walking ? m.seat : null, emote: m.emote, self: m.sid === this.you };
+      return { sid: m.sid, name: m.name, look: m.look, x: p.x, y: p.y, facing, walking, seated: m.seat !== null && !walking, seat: m.seat !== null && !walking ? m.seat : null, emote: m.emote, self: m.sid === this.you, newcomer: m.newcomer === true };
     });
   }
 }
