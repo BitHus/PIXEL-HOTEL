@@ -24,7 +24,6 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast, ToastPart } from '../../ui/toast.ts';
 import { bagIcon, createInventoryDrawer } from './inventoryDrawer3d.ts';
 import { furnitureMix } from './furnitureMix.ts';
-import { isPunchOn, onPunchChange, setPunchOn } from './punchToggle3d.ts';
 
 import { pairSlots } from './pairSlots.ts';
 import { cardPair } from './knownPair.ts';
@@ -125,15 +124,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
   let toolAt = new Map<number, string>();
   let toolHeld: string | null = null;
-  let restoreChill = false;
   const dropTool = (): void => {
     if (toolHeld === null) return;
     toolHeld = null;
     h.holdTool(null);
-    if (restoreChill) {
-      restoreChill = false;
-      setPunchOn(false);
-    }
     h.pickTool?.(null);
   };
 
@@ -216,11 +210,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (water) h.pickTool?.(key);
       else if (tool) {
         h.holdTool(tool.model);
-        if (tool.punch) {
-          restoreChill = !isPunchOn();
-          setPunchOn(true);
-          toast(e.name + ' ready. Tap a matching block to break it.');
-        } else toast(e.name + ' in hand.');
+        if (tool.punch) toast(e.name + ' ready. Tap a matching block to break it.');
+        else toast(e.name + ' in hand.');
       }
       paintBar();
       select([...toolAt].find(([, v]) => v === key)?.[0] ?? quickSlot);
@@ -447,8 +438,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
   /** The held tools keep the hotbar's last empty slots. */
   const toolReserve = (): number => h.toolSlots?.().length ?? 0;
-  /** Under 389 px the 6th slot is hidden (punchToggle3d.css). */
-  const visibleSlots = (): number => (window.matchMedia('(max-width: 388px)').matches ? HOTBAR_SLOTS - 1 : HOTBAR_SLOTS);
+  /** Under 342 px the 6th slot is hidden (hotbarFit3d.css). */
+  const visibleSlots = (): number => (window.matchMedia('(max-width: 341px)').matches ? HOTBAR_SLOTS - 1 : HOTBAR_SLOTS);
   /** After a stack landed on the hotbar: its slot is picked; a block or seed goes into the hand (a toast says why not). */
   function pickOnBar(id: string): void {
     const i = inv.hotbar.indexOf(id);
@@ -575,13 +566,6 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     hotbar.setHidden(current === 'hidden');
   }
 
-  onPunchChange(on => {
-    if (!on && toolHeld && handTool(toolHeld)?.punch) {
-      dropTool();
-      select(null);
-      drawer.refresh(stacks);
-    }
-  });
   window.addEventListener('resize', () => { paintBar(); if (drawer.isOpen) drawer.refresh(stacks); });
   await refresh();
   return {

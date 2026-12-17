@@ -1,0 +1,26 @@
+/* OWNER / ARTIST BUG 2 Dec: on a 360 px phone the row (toggle + 6 slots + Bag = 8 cells) was 392 px wide, so the toggle was cut at the
+   left edge and the Bag at the right (and #ui could scroll 16 px sideways). Narrow screens: the 8 cells share the width inside the
+   safe-area gutters (at most 44 px each, 3 px gaps, no extra margins); every cell keeps a 44 px tall touch box.
+   17 Dec (owner): the punch toggle is gone (the held tool / an empty hand decides), so the row is 6 slots + Bag = 7 cells. */
+@media (max-width: 420px) {
+  #ui .hotbar.ui-hud {
+    --slot: min(44px, calc((100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right) - 18px) / 7));
+    gap: 3px;
+  }
+  #ui .hotbar .hotbar-slot,
+  #ui .hotbar .hotbar-bag {
+    height: 44px;
+    margin-left: 0;
+  }
+}
+
+/* HUD FIT (ui 2 Dec; 17 Dec 7 cells): 7 cells of 44 px + 6 gaps + gutters need 342 px. Narrower: the 6th slot hides (its item stays in
+   the hotbar and the bag) and the 6 cells left are 44 px again. inventory3d.ts visibleSlots() uses the same width. */
+@media (max-width: 341px) {
+  #ui .hotbar.ui-hud {
+    --slot: min(44px, calc((100vw - 16px - env(safe-area-inset-left) - env(safe-area-inset-right) - 15px) / 6));
+  }
+  #ui .hotbar .hotbar-slot[data-index='5'] {
+    display: none;
+  }
+}

@@ -1,4 +1,5 @@
-// OB-4 (owner 21 Nov): the PUNCH / CHILL toggle by the hotbar. What a tap or press on a cell with a block or a plant does in play mode (rooms only;
+// OB-4 (owner 21 Nov): the PUNCH / CHILL toggle by the hotbar, now ONLY in the frozen 2D game (owner 17 Dec: the 3D toggle is gone; there a
+// tap always may break: empty hand = the fist, a held tool = that tool, a held seed / block places first, blockPlay3d.ts / realm3d.ts). What a tap or press on a cell with a block or a plant does in play mode (rooms only;
 // the dungeon and the mine always hit). Placing or stacking the selected block never changes; with punch mode off nothing is broken or harvested:
 // the tap falls through to walking or using things.
 

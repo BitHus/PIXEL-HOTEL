@@ -15,7 +15,6 @@
 #ui .hotbar {
   z-index: 7;
 }
-#ui.town-bag .hotbar .punch-toggle3d,
 #ui.town-bag .inv3d .inv3d-place {
   display: none;
 }
