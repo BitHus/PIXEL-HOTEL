@@ -19,6 +19,7 @@ Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
 - [~] Mine and crypt: walls live; dig and fight feel and the grey squares on ore being built (OP-5).
 - [~] Tavern: a face in the first ten minutes and a quiet shift being built (PLAN-TAVERN-FEEL slice A). Slice B (regulars have evenings) needs owner choices.
 - [ ] NEWCOMERS VISIBLE (owner 17 Dec, changes L20 'watchers are invisible'): players without an account are seen in the square and Grand Hotel (and park) as figures with their picked look, labelled Newcomer; no name, no chat, no card actions, no gifts; own cap; server flag to switch off; privacy page says their look and position are sent. Server + client. M. Next free worker slot.
+- [~] OPTIMISE ROUND (owner 17 Dec): punching blocks and plants and other actions stay smooth at large scale on a phone; measure first, then fix. Being built (perf/scale). shared+client. M.
 - [ ] City ground as one calm whole (OP-12). Next free slot. three+art. M.
 - [ ] Two maps with one job each. PROPOSAL, waiting for the owner's yes: the globe always opens the World map (where to travel; town is one pin); a separate Town map button that only shows in town walks you to stalls and doors, no teleport, no world button on it; guide updated in the same batch. three. M.
 - [ ] Emptier block world: 10 to 20 base blocks grow into hundreds (SPLICE TREE S2+). Open question: a bare field as a second, swappable land (PLAN-SPLICE-TREE lane L1, needs a SAVE bump).
