@@ -22,7 +22,7 @@
 #ui .shore-trip .shore-markers [hidden],#ui .shore-trip .shore-nella[hidden] {display:none}
 #ui .shore-trip .shore-find:focus-visible {outline:2px solid #513531;border-radius:50%;}
 #ui .shore-trip .shore-nella {min-width:102px;height:44px;font-size:13px;background:#262b44;color:#feae34;border:2px solid #feae34;}
-.shore-bar,.shore-foot {position:absolute;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:8px 10px;border-radius:13px;background:#181425ed;box-shadow:0 2px 0 #3a4466;font-size:var(--fs-sm);}
+.shore-bar,.shore-foot {position:absolute;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:8px 10px;border-radius:12px;background:var(--ui-bg,#262b44eb);box-shadow:var(--ui-surface,0 2px 0 #181425);font-size:var(--fs-sm);}
 .shore-bar {top:max(10px,env(safe-area-inset-top))}
 .shore-foot {bottom:calc(86px + env(safe-area-inset-bottom))}
 /* The pier and the beacon occupy the left half on landscape screens. */
@@ -46,3 +46,10 @@
 }
 /* Town announcements and the shore hint share one lane above the hotbar. */
 #ui.toast-lane .shore-foot, .shore-trip[inert] .shore-foot { visibility: hidden; }
+
+/* Style pass 17 Dec: the back button is a plum-wood card of the Lantern family (tan fills are for Book pages and bubbles only). */
+#ui .shore-trip .shore-bar .shore-back {
+  background: var(--ui-card, #3b2a33); color: var(--ui-text, #ead4aa); border: 0; border-radius: 8px;
+  box-shadow: var(--ui-surface, 0 2px 0 #181425); padding: 4px 12px;
+}
+#ui .shore-trip .shore-bar .shore-back:active { transform: translateY(1px); }

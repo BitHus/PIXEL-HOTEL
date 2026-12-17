@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newRealm, protectedPlot, tavernPlot } from '@pixel-hotel/shared';
+import { frontDoorColumn, newRealm, protectedPlot, tavernPlot } from '@pixel-hotel/shared';
 import { gridOf } from './realmSync.ts';
 import { footingHeight, frontPlan, groundY, ROOF_BEHIND_DEPTH, ROOF_FADE_FAR, ROOF_FADE_NEAR, roofOpacity, windowOffsets } from './tavernFrontPlan.ts';
 import { PORTAL_USE_R, portalStep } from './realmPortal.ts';
@@ -19,6 +19,8 @@ describe('tavern front plan (W2)', () => {
       // The door cell is the footprint's front row, one cell from the doorstep, at the doorstep column.
       expect(p.door.x).toBe(p.doorstep.x);
       expect(Math.abs(p.door.z - p.doorstep.z)).toBe(1);
+      // T15D-5: the shared walk wall leaves exactly this door cell open.
+      expect(frontDoorColumn(g)).toEqual({ x: p.door.x, z: p.door.z });
       expect(p.side).toBe(p.doorstep.z > p.door.z ? 'south' : 'north');
       expect(p.awayYaw).toBe(p.side === 'south' ? 0 : Math.PI);
       expect(p.doorstep.y).toBe(groundY(g, p.doorstep.x, p.doorstep.z));

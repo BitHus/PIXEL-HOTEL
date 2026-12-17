@@ -2,7 +2,7 @@
 // bounding box to a screen rectangle; this file turns a 3D box into that rectangle, names each thing's state (shared/src/interact.ts), chooses
 // what a tap uses (shared/src/tapPick.ts pickTap: a real hit first, then priority, then the nearest centre) and lists the screen points to aim at.
 
-import { interactPriority, isUsable, pickTap, type FurnitureType, type InteractState, type Point, type Rect, type TapTarget } from '@pixel-hotel/shared';
+import { GUIDE_TAP_PRIORITY, interactPriority, isUsable, pickTap, type FurnitureType, type InteractState, type Point, type Rect, type TapTarget } from '@pixel-hotel/shared';
 
 /** A 3D point as plain numbers (world units). */
 export interface Vec3 {
@@ -36,13 +36,15 @@ export function boxScreenRect(min: Vec3, max: Vec3, toScreen: (p: Vec3) => Point
 export type TapType = Pick<FurnitureType, 'servedFromBehind' | 'till' | 'taps' | 'stash' | 'cooks' | 'brews' | 'casks' | 'use' | 'seats'>;
 
 /** The state of a piece for a tap (null = a tap has no use for it: a plain table, a rug, a wall picture). Same mapping as 2D game/tapForgive.ts. */
-export function itemTapState(t: TapType, s: { ready?: boolean; pourWaiting?: boolean; ordersWaiting?: boolean } = {}): InteractState | null {
+export function itemTapState(t: TapType, s: { ready?: boolean; pourWaiting?: boolean } = {}): InteractState | null {
   if (t.cooks) return { kind: 'stove', ready: !!s.ready };
   if (t.brews) return { kind: 'barrel', ready: !!s.ready };
   if (t.casks) return { kind: 'cask' };
   if (t.stash) return { kind: 'stash' };
   if (t.taps) return s.pourWaiting ? { kind: 'pour' } : { kind: 'taps' };
-  if (t.servedFromBehind || t.till) return { kind: 'bar', ready: !!s.ordersWaiting };
+  // SERVE 17 DEC (tester 17 Dec): open orders no longer make the bar URGENT: its big box swallowed taps on the tap stand, the barrel behind
+  // it and the floor beside it (the Bar panel opened); the guests who order are urgent targets themselves.
+  if (t.servedFromBehind || t.till) return { kind: 'bar' };
   if (t.seats.length > 0) return { kind: 'seat' };
   if (isUsable(t)) return { kind: 'use' };
   return null;
@@ -56,6 +58,13 @@ export interface TapCandidate<T> {
   /** Depth for ties: bigger = nearer the camera (in front). */
   depth: number;
   state: InteractState;
+  /** SERVE 17 DEC: the piece the tutorial guide marks now (it beats every other target under the tap: GUIDE_TAP_PRIORITY). */
+  guide?: boolean;
+}
+
+/** A candidate's priority: the guide's piece first, then the shared interact priority. */
+export function candPriority(c: Pick<TapCandidate<unknown>, 'state' | 'guide'>): number {
+  return c.guide ? GUIDE_TAP_PRIORITY : interactPriority(c.state);
 }
 
 /** A forgiving pick: the candidate, its priority and whether the tap was inside its (grown) box. */
@@ -67,11 +76,11 @@ export interface ForgivePick<T> {
 
 /** The best candidate for a tap at `at` (shared pickTap with the interact priorities), or null when the tap is far from everything. */
 export function forgivePick<T>(at: Point, cands: readonly TapCandidate<T>[], opts: { tolerance: number; minSize: number }): ForgivePick<T> | null {
-  const targets: TapTarget<number>[] = cands.map((c, i) => ({ ref: i, bounds: c.bounds, depth: c.depth, priority: interactPriority(c.state) }));
+  const targets: TapTarget<number>[] = cands.map((c, i) => ({ ref: i, bounds: c.bounds, depth: c.depth, priority: candPriority(c) }));
   const p = pickTap(at, targets, opts);
   if (!p) return null;
   const cand = cands[p.target.ref]!;
-  return { cand, priority: interactPriority(cand.state), hit: p.hit };
+  return { cand, priority: candPriority(cand), hit: p.hit };
 }
 
 /**

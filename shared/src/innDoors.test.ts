@@ -6,7 +6,7 @@ import { blockProblem, placeBlock } from './blocks.ts';
 import { getBlockType } from './blockTypes.ts';
 import { canPlace, doorPoint, doorReachesMiddle, footprintRect, getFurnitureType, roomBlockers, staffZone } from './furniture.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
-import { doorAt, doorTapAt, doorWalkPoint, innDoorFile, innDoorHint, innDoorSpotRects, innDoorHasSprite, innDoorSpots, innDoorwayRects, innTravel, innTravelProblem } from './innDoors.ts';
+import { doorAt, doorTapAt, doorWalkPoint, innDoorFile, innDoorHint, innDoorSpotRects, innDoorHasSprite, innDoorSpots, innDoorWalkSpot, innDoorwayRects, innTravel, innTravelProblem } from './innDoors.ts';
 import { buildNavGrid, cellAt, isCellFree, reachableCells } from './nav.ts';
 import { configForChoice, createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
 import { guestZones, npcGrid } from './npcNav.ts';
@@ -107,6 +107,33 @@ describe('Inn door data', () => {
         }
       }
     }
+  });
+
+  it('T15D-1: the land door walk spot (the guide ring) is on the garden door, next to its doorway, and reachable, in every tavern layout', () => {
+    for (const sh of shopShapes) {
+      const s = tavernOf(sh.id);
+      const base = roomOfKind(s, 'shop');
+      for (const l of LEVELS) {
+        // The layout of a new game (apart back rooms on the square tavern, the annex above elsewhere) and the open annex of an older save.
+        const grown = roomAtLevel(base, l);
+        const { backRooms: _b, apartOffer: _o, ...annex } = grown;
+        for (const room of base.backRooms === 'apart' ? [grown, roomAtLevel(annex as Room, l)] : [grown]) {
+          const label = `${sh.id} L${l} ${room.backRooms ?? 'annex'}`;
+          const at = innDoorWalkSpot(room, 'tavern_to_garden');
+          expect(at, label).not.toBeNull();
+          const door = innDoorSpots(room).find((d) => d.id === 'tavern_to_garden')!;
+          expect(doorTapAt(room, at!)?.id, label).toBe('tavern_to_garden');
+          expect(at!.x >= door.spot.x && at!.x < door.spot.x + door.spot.w && at!.y >= door.spot.y && at!.y < door.spot.y + door.spot.h, label).toBe(true);
+          const items = room === grown ? s.items : [];
+          const grid = buildNavGrid(room, roomBlockers(room, items));
+          const main = cellAt(grid, doorPoint(room));
+          const reach = reachableCells(grid, main.r * grid.cols + main.c);
+          const c = cellAt(grid, at!);
+          expect(isCellFree(grid, c.c, c.r) && reach[c.r * grid.cols + c.c] === true, `${label} reachable`).toBe(true);
+        }
+      }
+    }
+    expect(innDoorWalkSpot(createRoom(1, 'hotel', 1, 1, 'square'), 'tavern_to_garden')).toBeNull();
   });
 
   it('keeps the spots reachable in a new hotel room and a new farm', () => {

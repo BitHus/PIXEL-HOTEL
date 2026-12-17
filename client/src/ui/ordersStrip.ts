@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -237,10 +237,11 @@ export function createOrdersStrip(
         s.button.classList.toggle('mixed-target', targets.has(c));
         s.button.classList.toggle('matching-order', learning && matchingOrder(c, chips));
         s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : '';
-        if (c === next) verbText = verbText ? `Next · ${verbText}` : 'Next';
+        // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : chipShort(c);
+        if (c === next) verbText = learning ? `Next · ${verbText}` : 'Next';
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
-        s.verb.hidden = !learning && c !== next;
+        s.verb.hidden = false;
       });
       // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
       // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows

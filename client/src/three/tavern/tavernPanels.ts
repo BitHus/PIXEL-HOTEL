@@ -8,7 +8,7 @@ import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
-import { ordersLearning } from '../../ui/ordersStripLogic.ts';
+import { grabAllSay, ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
@@ -272,7 +272,17 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const l = guestLook3dOf(g);
       return { skin: paletteColor(l.skin[1]), shirt: paletteColor(l.topColor[1]) };
     },
-    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab.')),
+    // SERVE 17 DEC (tester: 'Grab all seemed to do nothing'): say how many orders it took and where the avatar goes (grabAllSay).
+    onGrabAll: () => {
+      const before = new Set(store.view.serveQueue);
+      void api.grabAll().then(async (ok) => {
+        if (!ok) return toast('Nothing to grab.');
+        await store.refresh();
+        const added = store.view.serveQueue.filter((id) => !before.has(id));
+        const item = store.view.guests.find((g) => g.id === added[0])?.order?.item;
+        toast(grabAllSay(added.length, item ? getMaterialType(item).name : '', item !== undefined && isDrinkId(item)));
+      });
+    },
     onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
     onPutBack: () =>
       void api.returnTray().then(async (ok) => {

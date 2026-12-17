@@ -5,7 +5,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { Look } from '../people/look3d.ts';
 
-type Frame = (r: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig) => void;
+type Frame = (r: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig, night: boolean) => void;
 export let beachFrame: Frame | null = null;
 
 /** Keep the square mounted behind a solo trip. Use its renderer and the normal panel input lock. */
@@ -26,13 +26,13 @@ export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: 
         panels.close();
         tavern();
       }, bagChanged);
-      beachFrame = (renderer, dt, t, rig) => {
+      beachFrame = (renderer, dt, t, rig, night) => {
         const paused = ui.classList.contains('inv3d-on') || !!ui.querySelector('.confirm-shade');
         if (panel.inert !== paused) {
           panel.inert = paused;
           if (!paused) trip.resume(look());
         }
-        trip.frame(renderer, dt, t, rig);
+        trip.frame(renderer, dt, t, rig, night);
       };
       dispose = trip.dispose;
     }).catch(() => {

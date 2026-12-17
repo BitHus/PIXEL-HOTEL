@@ -14,7 +14,7 @@ import { blockHitCooldownOf, bonusesOf, growMsScaled } from '../skillRules.ts';
 import { recipeFor, spliceGrowMs } from '../splice.ts';
 import type { Rng, SeedId } from '../types.ts';
 import { getCell, inside, isSolid, kindOf, R_AIR, R_BEDROCK, type RealmCell, type RealmGrid } from './grid.ts';
-import { isStairKind, realmSoilHost } from './kinds.ts';
+import { isRoofKind, isStairKind, realmSoilHost } from './kinds.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { realmReachBonus, type RealmProblem } from './place.ts';
 import { inRealmReach } from './reach.ts';
@@ -69,7 +69,7 @@ export function realmPlantProblem(realm: Pick<RealmState, 'plants'>, g: RealmGri
   const plate = g.gen === REALM_GEN_PLATE;
   if (idx === R_BEDROCK && !(plate && host.y === 0)) return 'no_soil';
   const kind = kindOf(g, host.x, host.y, host.z);
-  if (isStairKind(kind)) return 'stairs';
+  if (isStairKind(kind) || isRoofKind(kind)) return 'stairs'; // a roof slope has no flat top either (like place.ts)
   if (realm.plants[realmKey(host)] || getCell(g, host.x, host.y + 1, host.z) !== R_AIR) return 'taken';
   if (seed !== null && isFoodSeed(seed) && !realmSoilHost(kind)) return 'needs_soil';
   const capped = realmPlantCapProblem(realm.plants, g.gen, seed);

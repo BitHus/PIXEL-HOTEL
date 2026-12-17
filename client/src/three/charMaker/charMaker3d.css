@@ -687,3 +687,21 @@
 @media (prefers-reduced-motion: reduce) {
   .cm3d.leaving { animation: none; opacity: 0; }
 }
+
+/* CALM UI 17 Dec (tester 17: the fifth room tile, Wide hall, stood cut off under the footer on a phone): phones show the five shapes in
+   three columns, so all fit without scrolling; the plan scales down whole (aspect kept). */
+@media (max-width: 759px) {
+  .cm3d-shapes {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .cm3d-shape {
+    min-height: 96px;
+    padding: 6px 4px;
+    font-size: 13px;
+  }
+  .cm3d-shape .cm3d-plan {
+    max-width: 100%;
+    height: auto;
+  }
+}

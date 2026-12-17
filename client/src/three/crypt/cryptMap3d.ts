@@ -10,12 +10,13 @@ import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, capLips, evenLowRuns,ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 import { CryptDressing3d } from './cryptDressing3d.ts';
+import { cryptCapTexture, cryptStoneFace, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
 const GHOST_H = 1.85;
@@ -31,6 +32,8 @@ const CHUNK = 8;
 
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
+/** WALLS 17 DEC: a wall block with softly chamfered top edges (chunky rounded, like the game's blocks); groups: 0 sides, 1 top. */
+const blockGeo = rockGeometry(0.06, CRYPT_CHAMFER, 0);
 const bracketGeo = new THREE.BoxGeometry(0.1, 0.34, 0.12).translate(0, 0.17, 0);
 /** The wall torch flames: the chunky layered flame (fx/flame3d.ts), instanced; matrices flicker them, the shader sways them. */
 function cryptFlames(): THREE.InstancedMesh {
@@ -61,59 +64,6 @@ function stoneTexture(base: string, line: string, spot: string, bricks: boolean)
     }
   });
 }
-
-/** RUN 3D-3 #6: the cap of every wall (cut stub, front wall, full wall): dark rubble fill inside a light stone rim, so a cut wall
- *  reads as the top of a wall (like a cut-away), never as a navy table or raised floor. Light from the top-left. */
-function wallCapTexture(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    // A solid pale stone top (clearly lighter than the floor, never a hole), with a light top-left rim and a dark seam at the outer edge.
-    g.fillStyle = '#6a7898';
-    g.fillRect(0, 0, 32, 32);
-    g.fillStyle = '#5a6988';
-    for (let i = 0; i < 34; i++) g.fillRect(2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2));
-    g.fillStyle = '#7f8eac';
-    for (let i = 0; i < 16; i++) g.fillRect(2 + Math.floor(rnd() * 27), 2 + Math.floor(rnd() * 27), 2, 1);
-    g.fillStyle = '#4a5578';
-    g.fillRect(0, 30, 32, 2);
-    g.fillRect(30, 0, 2, 32);
-    g.fillStyle = '#c0cbdc';
-    g.fillRect(0, 0, 32, 2);
-    g.fillRect(0, 0, 2, 32);
-  });
-}
-
-/**
- * FIXLIST S-2 (was RUN 3D-5 #10): the cap of a LOW wall (a cut stub or a front wall, cryptLayout.lowWall). The old cap was near-black
- * inside a bright rim on EVERY cell, so a row of low walls read as a grid of holes. Now the cap is the wall's own dark masonry seen from
- * above (rough set stones in the wall-side blues, darker than the full wall caps, no rim): neighbouring low walls join into ONE band,
- * and a thin pale stone LIP (a separate instanced strip, capLips) marks only the edge where it steps down to the floor. The texture has
- * no edge of its own, so it tiles seamlessly cell to cell. Light from the top-left.
- */
-function lowCapTexture(): THREE.CanvasTexture {
-  return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#2a3150';
-    g.fillRect(0, 0, 32, 32);
-    // Rough set stones: two courses of offset blocks (mortar = dark seams), each block lit on its top-left edge.
-    for (let row = 0; row < 4; row++) {
-      const y = row * 8;
-      for (let x = row % 2 ? -6 : 0; x < 32; x += 12) {
-        g.fillStyle = (row + x) % 3 === 0 ? '#323a5c' : '#2e3656';
-        g.fillRect(x + 1, y + 1, 10, 6);
-        g.fillStyle = '#3c4670';
-        g.fillRect(x + 1, y + 1, 10, 1);
-        g.fillRect(x + 1, y + 1, 1, 6);
-      }
-    }
-    g.fillStyle = '#1c1a30';
-    for (let row = 0; row < 4; row++) g.fillRect(0, row * 8, 32, 1);
-    g.fillStyle = '#262b44';
-    for (let i = 0; i < 14; i++) g.fillRect(Math.floor(rnd() * 31), Math.floor(rnd() * 31), 2, 1);
-  });
-}
-
-/** FIXLIST S-2: the lip strip (unit box, scaled per instance): LIP_W wide on the cap's edge, LIP_H proud of it. */
-const LIP_W = 0.07;
-const LIP_H = 0.03;
 
 /**
  * FIXLIST S-11: a wall banner (hangs on the wall block north of its cell, face toward the room): an iron rod with knobs, a swallow-tail
@@ -211,13 +161,11 @@ export class CryptMap3d {
   private readonly floorMat = new THREE.MeshStandardMaterial({ map: stoneTexture('#2c3350', '#1c1a30', '#3e4870', false), roughness: 1 });
   private readonly wallMats: THREE.MeshStandardMaterial[];
   private floor = instanced(tileGeo, this.floorMat, 1);
-  private walls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
-  /** RUN 3D-5 #10: cut stubs and front walls (one more draw call), with the dark cut-away cap. */
+  private walls = instanced(blockGeo, new THREE.MeshBasicMaterial(), 1);
+  /** RUN 3D-5 #10: cut stubs and front walls (one more draw call). WALLS 17 DEC: the same stone and cap as the full walls, a shade darker
+   *  (the old dark cap with pale lips and gold rims read as trays or holes in the room). */
   private readonly lowWallMats: THREE.MeshStandardMaterial[];
-  private lowWalls = instanced(wallGeo, new THREE.MeshBasicMaterial(), 1);
-  /** FIXLIST S-2: the pale stone lip on the low caps' step-down edges (one draw call). */
-  private readonly lipMat = new THREE.MeshStandardMaterial({ color: '#8b9bb4', emissive: '#8b9bb4', emissiveIntensity: 0.18, roughness: 1 });
-  private lips = instanced(wallGeo, this.lipMat, 1);
+  private lowWalls = instanced(blockGeo, new THREE.MeshBasicMaterial(), 1);
   /** FIXLIST S-11: wall banners (rod, cloth, gold), shown only while their wall stands at full height. */
   private readonly bannerGeos = wallBannerGeos();
   private readonly bannerMeshes: THREE.InstancedMesh[];
@@ -274,19 +222,21 @@ export class CryptMap3d {
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
-    const side = new THREE.MeshStandardMaterial({ map: stoneTexture('#323a5c', '#222440', '#445078', true), roughness: 1 });
+    // WALLS 17 DEC: chunky rounded masonry at world scale (worldScaleSides: never stretched on full walls or squashed on stubs).
+    const face = cryptStoneFace();
+    const side = new THREE.MeshStandardMaterial({ map: face, roughness: 1 });
     this.ground = new CryptGround3d(this.group, this.fade);
-    // RT1: the dim rock is ONE plain material (one draw call, no glowing caps): the wall's own brick, darker, fading into the fog.
-    this.ghostMat = new THREE.MeshLambertMaterial({ map: stoneTexture('#323a5c', '#222440', '#445078', true), color: '#6a7090' });
+    // RT1: the dim rock is ONE plain material (one draw call, no glowing caps): the wall's own stone, darker, fading into the fog.
+    this.ghostMat = new THREE.MeshLambertMaterial({ map: face, color: '#6a7090' });
     fadeToFog(this.ghostMat, this.fade);
-    // RUN 3D-1 #6: walls lighter than the floor and a light cap, so walls, floor and pillar tops read apart (all Endesga blues).
-    const capMap = wallCapTexture();
-    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.22, roughness: 1 });
-    this.wallMats = [side, side, top, side, side, side];
-    const lowMap = lowCapTexture();
-    // The rim glows a little (emissive map = the cap), the dark inside stays dark.
-    const lowTop = new THREE.MeshStandardMaterial({ map: lowMap, emissiveMap: lowMap, emissive: '#ffffff', emissiveIntensity: 0.3, roughness: 1 });
-    this.lowWallMats = [side, side, lowTop, side, side, side];
+    worldScaleSides(this.ghostMat, 'crypt-ghost');
+    // RUN 3D-1 #6: the cap lighter than the sides (top-lit) so walls and floor read apart. WALLS 17 DEC: one seamless matte flagstone
+    // cap (the old per-cell pale rim + glow made every wall top its own glowing tile); low walls share it, a shade darker.
+    const capMap = cryptCapTexture();
+    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.1, roughness: 1 });
+    this.wallMats = [side, top];
+    const lowTop = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.06, color: '#c8ccd8', roughness: 1 });
+    this.lowWallMats = [side, lowTop];
     const cloth = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
     this.bannerMeshes = [
       instanced(this.bannerGeos.rod, new THREE.MeshStandardMaterial({ color: hex('dusk'), roughness: 0.6, metalness: 0.4 }), 16),
@@ -304,8 +254,9 @@ export class CryptMap3d {
       this.lights.push(l);
       this.group.add(l);
     }
-    for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats, this.lipMat])) fadeToFog(m, this.dim);
-    for (const m of [top, lowTop, this.lipMat]) this.glows.push({ m, base: m.emissiveIntensity });
+    for (const m of new Set([this.floorMat, ...this.wallMats, ...this.lowWallMats])) fadeToFog(m, this.dim);
+    worldScaleSides(side, 'crypt-side');
+    for (const m of [top, lowTop]) this.glows.push({ m, base: m.emissiveIntensity });
     this.dressing = new CryptDressing3d(this.group, this.dim);
   }
 
@@ -335,11 +286,10 @@ export class CryptMap3d {
     const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
     this.puddles.setFloor(m, start, mood.puddles);
     this.cols = m.cols;
-    this.group.remove(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
+    this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts);
     this.floor.dispose();
     this.walls.dispose();
     this.lowWalls.dispose();
-    this.lips.dispose();
     this.ghosts.dispose();
     this.ground.setFloor(m.cols, m.rows);
     this.ghostAt = [];
@@ -347,11 +297,10 @@ export class CryptMap3d {
     this.floorsAt.push(...floorCells(m), ...propFloorCells(m));
     this.wallsAt = wallCells(m);
     this.floor = instanced(tileGeo, this.floorMat, this.floorsAt.length);
-    this.walls = instanced(wallGeo, this.wallMats, this.wallsAt.length);
-    this.lowWalls = instanced(wallGeo, this.lowWallMats, this.wallsAt.length);
-    this.lips = instanced(wallGeo, this.lipMat, this.wallsAt.length * 4);
+    this.walls = instanced(blockGeo, this.wallMats, this.wallsAt.length);
+    this.lowWalls = instanced(blockGeo, this.lowWallMats, this.wallsAt.length);
     this.ghosts = instanced(wallGeo, this.ghostMat, m.cols * m.rows);
-    this.group.add(this.floor, this.walls, this.lowWalls, this.lips, this.ghosts);
+    this.group.add(this.floor, this.walls, this.lowWalls, this.ghosts);
     this.lowCells = new Set();
     this.wallBanners = [];
     this.torches = torchCells(m);
@@ -533,30 +482,8 @@ export class CryptMap3d {
       }
       this.walls.count = n;
       this.lowWalls.count = low;
-      // FIXLIST S-2: the lip only where a low cap steps down (to the floor or a lower wall): a wall run reads as one low wall.
-      const blocks = run.map.blocks;
+      // WALLS 17 DEC: the pale S-2 lips are gone: low walls are the same chunky stone as the full ones, their chamfer marks the edge.
       const solid = new Set(propFloorCells(run.map).map((p) => p.r * cols + p.c));
-      const nextOf = (c: number, r: number): 'floor' | number | null => {
-        if (c < 0 || r < 0 || c >= cols || r >= run.map.rows) return null;
-        const k = r * cols + c;
-        if (blocks[k] === 'floor' || solid.has(k)) return 'floor';
-        return heights.get(k) ?? null;
-      };
-      let ln = 0;
-      for (const k of this.lowCells) {
-        const c = k % cols;
-        const r = (k - c) / cols;
-        const h = heights.get(k)!;
-        const lips = capLips(h, SIDES.map(([dc, dr]) => nextOf(c + dc, r + dr)));
-        SIDES.forEach(([dc, dr], i) => {
-          if (!lips[i] || ln >= this.lips.instanceMatrix.count) return;
-          const x = c + 0.5 + dc * (0.5 - LIP_W / 2);
-          const z = r + 0.5 + dr * (0.5 - LIP_W / 2);
-          this.m.compose(this.v.set(x, h - 0.004, z), this.q, this.s.set(dc === 0 ? 1 : LIP_W, LIP_H, dr === 0 ? 1 : LIP_W));
-          this.lips.setMatrixAt(ln++, this.m);
-        });
-      }
-      this.lips.count = ln;
       this.dressing.layout(run.map, heights, this.lowCells, seen, solid);
       // RT1: dim rock: behind and beside you a dim step above the walls (GHOST_H); on the camera side none at all (two rows of dark low
       // tops read as a black slab again: the rubble ground shows there instead).
@@ -575,7 +502,7 @@ export class CryptMap3d {
         this.ghosts.setColorAt(gn++, this.tint.setRGB(gs * gt[0], gs * gt[1], gs * gt[2]));
       }
       this.ghosts.count = gn;
-      for (const mesh of [this.walls, this.lowWalls, this.lips, this.ghosts]) {
+      for (const mesh of [this.walls, this.lowWalls, this.ghosts]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }

@@ -124,6 +124,9 @@ export interface RealmInputHooks {
   moved(): void;
   stopped(): void;
   walkTo(goal: RealmCell): void;
+  /** T15D-2: the distance along the tap ray to the tavern front (its door, walls, roof), null = missed; a hit walks to its door (frontTap). */
+  frontHit?(ray: THREE.Ray): number | null;
+  frontTap?(): void;
   /** W6 POND: the lake's pond hook (lakePlay3d place.pond); absent = no pond fishing. */
   pond?: Lake3d['pond'];
   /** REALM WATER 3D (realmWater3d.ts): a tap on water fishes, the bucket scoops / pours; true = taken. The Action button and its word with the bucket. */
@@ -396,6 +399,19 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const w = h.walker();
     if (!g || !w || !h.pond || !h.walkArrive || getCell(g, hit.x, hit.y, hit.z) !== R_WATER) return false;
     h.pond.tap({ scene: h.scene, grid: g, from: w.cell, water: { x: hit.x, z: hit.z }, walk: h.walkArrive });
+    return true;
+  }
+
+  /** T15D-2: the last pick's ray met the tavern front before any block: walk to its door (it fires there). True = handled. */
+  function frontTapped(hit: Face | null): boolean {
+    const dist = h.frontHit?.(ray.ray) ?? null;
+    if (dist === null) return false;
+    if (hit) {
+      const o = ray.ray.origin;
+      const face = new THREE.Vector3(hit.x + 0.5 + hit.n[0] / 2, hit.y + 0.5 + hit.n[1] / 2, hit.z + 0.5 + hit.n[2] / 2);
+      if (face.sub(o).dot(ray.ray.direction) < dist) return false;
+    }
+    h.frontTap?.();
     return true;
   }
 
@@ -740,7 +756,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       if (h.pond?.fishing) h.pond.release();
       if (!p || p.acted || !tap) return;
       const hit = pick(at);
-      if (!hit) return;
+      if (frontTapped(hit) || !hit) return;
       const does = doesOn(hit);
       if (does === 'walk') walkTo(hit);
       else if (does === 'far') tooFar(hit);
@@ -750,6 +766,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     /** A stick tap walks to a floor, tends a plant or uses the water under the thumb. */
     tapWalk(at: Screen): void {
       const hit = pick(at);
+      if (frontTapped(hit)) return;
       if (hit && castAt(hit, true)) return;
       // NB2: a tap on a plant (its crown or trunk) harvests or splices it, like a room's stick tap on a thing; never a walk onto it.
       if (hit && h.realm()?.plants[realmKey(hit)] !== undefined) {

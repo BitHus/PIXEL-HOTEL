@@ -346,6 +346,14 @@ export function setupInputRouter3d(h: InputRouter3dHooks) {
       if (cat.tap(rayAt(at))) return;
       // F8: another player under the finger (exact ray, before the forgiveness aims at a usable thing).
       if (h.people?.tap(rayAt(at).ray)) return;
+      // SERVE 17 DEC (tester 17 Dec: the 'Go out' ring lost to the stove beside it): a tap on the guide's doorstep ring walks through that door.
+      const ring = blocks.selected === null && !exactNext ? forgive.guideDoorAt(at) : null;
+      if (ring) {
+        const rr = rayAt(ring);
+        const ground = view.groundPoint(rr);
+        if (!places.tapDoor(rr, ground)) walkTo(ring, true);
+        return;
+      }
       // rayAt shares one Raycaster: aim() runs before the rayAt that sets r. A place's own exact hit (a stall) skips the forgiveness.
       const exact = exactNext || blocks.selected !== null || view.room.kind === 'lakeside' || (places.current.claims?.(rayAt(at)) ?? false);
       const r = rayAt(exact ? at : forgive.aim(at, me.c.walking));

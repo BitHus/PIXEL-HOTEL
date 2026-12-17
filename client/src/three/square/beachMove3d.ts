@@ -68,7 +68,7 @@ export function beachInput(deck: HTMLElement, allowed: () => boolean, tap: (e: P
   }, { signal });
   deck.addEventListener('pointermove', e => {
     if (!down || (e.pointerId !== down.pointerId && e.pointerId !== second?.id)) return;
-    if (!allowed()) return reset();
+    if (!allowed()) return release();
     if (down.button === 2) {
       if (!(e.buttons & 2)) return release();
       rig?.drag(e.clientX - first.x);
@@ -115,7 +115,11 @@ export function beachInput(deck: HTMLElement, allowed: () => boolean, tap: (e: P
     reset,
     direction(current: CameraRig) {
       rig = current;
-      if (!allowed()) reset();
+      // A held key survives a pause (pickup, storm step, trade): only blur / a hidden page clear the keys (reset above).
+      if (!allowed()) {
+        release();
+        return null;
+      }
       if (ring.hidden && !keys.size) return null;
       const v = ring.hidden ? keysDir(keys) : stick;
       return groundDir(v.x, v.y, Math.sin(current.yaw), Math.cos(current.yaw));

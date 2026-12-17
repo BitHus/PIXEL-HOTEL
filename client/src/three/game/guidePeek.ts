@@ -151,10 +151,21 @@ export const PEEK_ZOOM_FILL = 0.92;
  * The zoom factor (PEEK_ZOOM_MIN..1) that lets the target and the avatar (with PEEK_AVATAR_PAD) fit in `r` together: 1 = they fit
  * already, or they would not fit even at PEEK_ZOOM_MIN (then the edge arrow points the way, as before).
  */
-export function peekZoom(target: { x: number; y: number }, avatar: { x: number; y: number }, r: PeekRect): number {
+export function peekZoom(target: { x: number; y: number }, avatar: { x: number; y: number }, r: PeekRect, min = PEEK_ZOOM_MIN): number {
   const spanX = Math.abs(target.x - avatar.x) + PEEK_AVATAR_PAD;
   const spanY = Math.abs(target.y - avatar.y) + PEEK_AVATAR_PAD;
   if (spanX <= r.w && spanY <= r.h) return 1;
   const f = Math.min(r.w / spanX, r.h / spanY) * PEEK_ZOOM_FILL;
-  return f >= PEEK_ZOOM_MIN ? f : 1;
+  return f >= min ? f : 1;
+}
+
+/**
+ * SERVE 17 DEC (tester 17 Dec, 412 px: the garden door sat across the hall in the far kitchen, so the 'Go out' step never framed it and
+ * only an edge arrow showed): a DOORWAY target (the guide's garden door) zooms out as far as both need but never below PEEK_ZOOM_MIN_DOOR;
+ * when they still do not fit, the peek frames the door alone (the caller drops keepAvatar for it).
+ */
+export const PEEK_ZOOM_MIN_DOOR = 0.5;
+export function peekZoomDoor(target: { x: number; y: number }, avatar: { x: number; y: number }, r: PeekRect): number {
+  const f = peekZoom(target, avatar, r, 0);
+  return f >= 1 ? 1 : Math.max(PEEK_ZOOM_MIN_DOOR, f);
 }

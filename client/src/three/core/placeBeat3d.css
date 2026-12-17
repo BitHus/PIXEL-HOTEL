@@ -32,7 +32,7 @@
 /* DB-4: a toast (phone: above the hotbar) never sits under the ribbon: the ribbon rides above its height. */
 @media (max-width: 680px) {
   #ui.toast-lane .place-ribbon {
-    bottom: calc(env(safe-area-inset-bottom, 0px) + 140px + var(--toast-lane-h, 0px));
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 172px + var(--toast-lane-h, 0px)); /* CALM UI 17 Dec: the toast stands about 156 px up (it overlapped) */
   }
 }
 

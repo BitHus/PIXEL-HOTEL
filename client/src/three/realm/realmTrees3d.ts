@@ -13,6 +13,7 @@ import {
   realmKey,
   realmLandmarks,
   setRealmTrunks,
+  withFrontWall,
   type BlockResult,
   type Face,
   type GameAPI,
@@ -335,7 +336,7 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   function setTrunks(): void {
     const g = h.grid();
     if (!g) return;
-    setRealmTrunks(g, trunkCellsOf(trees));
+    setRealmTrunks(g, withFrontWall(trunkCellsOf(trees), g)); // T15D-5: the tavern front's walls too
     trunkGrid = g;
   }
 

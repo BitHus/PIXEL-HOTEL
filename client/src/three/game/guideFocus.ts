@@ -21,6 +21,15 @@ export function serveFirstNow(stepId: string | null, inTavern: boolean, learnCar
   return inTavern && learnCardWaiting && stepId !== null && SERVE_FIRST_STEPS.includes(stepId);
 }
 
+/** CALM UI 17 Dec (tester 17: the pill flipped "Serve guests" / "Tap the stove" as order cards changed state): serve-first holds this long. */
+export const SERVE_FIRST_HOLD_MS = 2500;
+/** Serve-first stays on for SERVE_FIRST_HOLD_MS after the last waiting card, while its other conditions (`base`) still hold. */
+export function serveFirstHeld(base: boolean, cardWaiting: boolean, now: number, lastAt: number): { on: boolean; lastAt: number } {
+  if (!base) return { on: false, lastAt: -Infinity };
+  if (cardWaiting) return { on: true, lastAt: now };
+  return { on: now - lastAt < SERVE_FIRST_HOLD_MS, lastAt };
+}
+
 /** When the next task needs a station upstairs, point at the actual cellar exit. */
 export function cellarReturn(room: Room, step: string | undefined) {
   if (room.kind !== 'cellar' || !step || !['pour', 'load_tap', 'brew', 'collect_brew', 'cook'].includes(step)) return null;
