@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_MS, openingRush, replayRush, serveRushRound } from '@pixel-hotel/shared';
-import { nightDeadline, rushCardRows, rushReplayReady, rushScore } from './night3d.ts';
+import { nightBadge, nightDeadline, rushCardRows, rushReplayReady, rushScore } from './night3d.ts';
 
 it('allows a retry after winning or timing out only if another full race fits', () => {
   const first = openingRush();
@@ -63,4 +63,10 @@ it('shows a deadline win briefly without extending the scoring window', () => {
   expect(rushScore(win, NIGHT_MS - end - 3000)).toBeNull();
   expect(rushScore(win, null)).toBeNull();
   expect(rushScore(serveRushRound(two, end + 1), NIGHT_MS - end - 1)).toBeNull();
+});
+
+it('Slice A quiet shift: a plain shift (no night clock) shows no rush or score badge', () => {
+  expect(nightBadge(null, null, null)).toBeNull();
+  expect(nightBadge(openingRush(), null, null)).toBeNull();
+  expect(nightBadge(serveRushRound(openingRush(), 1000), null, null)).toBeNull();
 });

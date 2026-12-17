@@ -3,6 +3,7 @@
 // whether it is on the menu now). No rules here: guests carry Guest.regular, visits are Player.seen (shared/src/regulars.ts).
 import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
+import { guideSpeaking } from '../game/guideVoice.ts';
 import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
 import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold } from '@pixel-hotel/shared';
@@ -65,6 +66,11 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     }
     return band;
   };
+  /** Slice A: first-meeting toasts that wait while the guide card speaks (never two voices at once). */
+  const waiting: string[] = [];
+  const flushWaiting = (): void => {
+    while (waiting.length > 0 && !guideSpeaking(performance.now())) h.toast(waiting.shift()!);
+  };
   /** Guest ids already greeted with a toast this session (one toast per visit). */
   const greeted = new Set<number>();
   let first = true;
@@ -113,7 +119,10 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       if (!greeted.has(g.id)) {
         greeted.add(g.id);
         // CR8 (cold reader 8 Dec: "Hob Wicket is back" on the very first day): no regular toasts while the tavern is new (first minutes focus).
-        if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN) h.toast(regularArrivalText(r, regularVisits(h.store.player.seen, r.id)));
+        // Slice A: a FIRST meeting is always told (the first regular comes right after the teaching serves), once the guide card is quiet.
+        const visits = regularVisits(h.store.player.seen, r.id);
+        if (!first && visits <= 1) waiting.push(regularArrivalText(r, visits));
+        else if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN) h.toast(regularArrivalText(r, visits));
       }
     }
     // RG2: a heart, a story step or the keepsake since the last change: one toast each, and the hearts show over their head.
@@ -128,6 +137,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       for (const g of here) if (g.regular === r.id) showHearts(g.id, r.id);
     }
     first = false;
+    flushWaiting();
   };
   h.store.onChange(sync);
   sync();
@@ -152,6 +162,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     decorateMenu,
     /** Every frame: the tags follow the heads. */
     update(): void {
+      if (waiting.length > 0) flushWaiting();
       for (const [id, tag] of tags) {
         const head = h.headOf(id);
         if (!head) {

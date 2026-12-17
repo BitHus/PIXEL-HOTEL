@@ -30,6 +30,8 @@
         "She bakes with my flour now. Here, take Dad's old flour barrel."
       ],
       "keepsake": "keepsake_flour_barrel",
+      "first": true,
+      "askHints": { "potato_stew": "Potatoes grow on your land. Seeds at the Seed Barrow on the square." },
       "lines": {
         "arrive": ["Flour in my hair, thirst in my throat.", "The wheel can turn without me a while."],
         "fav": ["Root ale. The mill can wait.", "Just how I like it. Bless you."],
