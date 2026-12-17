@@ -7,6 +7,21 @@ PC: start with docs/team/PC-HANDOVER-3DEC.md. PC research queue: docs/team/PC-RE
 Line format: [~] part built / [ ] open, id(s), what, size (S under a day, M a few days, L a week or more), layer (shared / three / art / server), Q = owner question ("Q no" = nothing blocks it). Per-item detail: docs/PLAN-BUILD-ORDER.md and the PLAN-* files.
 Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off at the centre. Fold research into an existing activity. Avoid new chores, boards and currencies. See docs/IDEAS-14DEC.md (IDEAS) and docs/PLAN-DEPTH-14DEC.md (DEPTH).
 
+## Owner, 17 December evening (wins over older lines below)
+
+Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
+
+- [~] Starter tavern perfect (OP-1..OP-4). Being built. three+art.
+- [~] Held tool or fist, no pickaxe button (OP-8). Built, ships next. three.
+- [~] Splicing: stars, the new plant at once, no confirm; 24 new blocks (SPLICE TREE S1, SAVE 58, PLAN-SPLICE-TREE). Art pass running. shared+three+server.
+- [~] South Beach: real pier, drop-sized finds with a soft glow, more life (OP-10). three+art.
+- [~] Farm: living field live; giant crops being built. Next from Travellers Rest / Stardew Valley after a play pass.
+- [~] Mine and crypt: walls live; dig and fight feel and the grey squares on ore being built (OP-5).
+- [~] Tavern: a face in the first ten minutes and a quiet shift being built (PLAN-TAVERN-FEEL slice A). Slice B (regulars have evenings) needs owner choices.
+- [ ] City ground as one calm whole (OP-12). Next free slot. three+art. M.
+- [ ] Two maps with one job each. PROPOSAL, waiting for the owner's yes: the globe always opens the World map (where to travel; town is one pin); a separate Town map button that only shows in town walks you to stalls and doors, no teleport, no world button on it; guide updated in the same batch. three. M.
+- [ ] Emptier block world: 10 to 20 base blocks grow into hundreds (SPLICE TREE S2+). Open question: a bare field as a second, swappable land (PLAN-SPLICE-TREE lane L1, needs a SAVE bump).
+
 ## Team priorities for 16 Dec
 
 [The keeper's island](PLAN-KEEPERS-ISLAND.md) connects the full roadmap. Earn at the tavern, build freely on Your land, fish in multiple places, mine for ore and fight in the crypt for loot. Show the results in your inn or hotel. The map and bag should make each trip useful on its own.

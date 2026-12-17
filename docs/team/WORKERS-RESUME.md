@@ -1,6 +1,9 @@
+## 17 Dec ~20:40: beach r2 6e867e3f in check+deploy; next to merge: punch 44379fde.
+RUNNING: tavern face (pb-face), giant (pb-giant), mine/crypt feel (pb-feel), splice art+anim (pb-splice), tavern neat (pb-tavern), find glow (pb-glow). NEXT: city ground OP-12; maps split ONLY after owner yes; tester on live.
+
 ## 17 Dec ~20:20: LIVE = b329e212 (SAVE 57): + walls r2, fishing feel.
 RUNNING 6: tavern face+calm shift (pb-face), giant crops (pb-giant), mine/crypt feel + mine grey squares (pb-feel), beach r2 pier + washed-up drops (pb-beach), splice block art + splice animation no confirm (pb-splice, SAVE 58), punch toggle -> held tool / fist (pb-punch).
-NEXT FREE SLOT (owner photos, scratchpad wa/): TAVERN POLISH: starter tavern must be perfect (rug skewed/half under table, chairs untidy, all layouts, with a test), persistent 'Out of turnips' toast, floating kitchen hearth/chimney, ghost translucent mug on the bar, odd tap handles, camera very close. Then tester pass on live.
+NEXT FREE SLOTS (owner photos in pixel-hotel-team/owner-photos-17dec; 2nd job: city floors as one calm whole, FIXLIST OP-12): TAVERN POLISH: starter tavern must be perfect (rug skewed/half under table, chairs untidy, all layouts, with a test), persistent 'Out of turnips' toast, floating kitchen hearth/chimney, ghost translucent mug on the bar, odd tap handles, camera very close. Then tester pass on live.
 
 ## 17 Dec ~19:50: LIVE = 12c7ec2d (SAVE 57): + beach restyle, calm bar panel + guide. Shipping bug fixes (815620e7) now.
 RUNNING 6: walls (pb-walls), splice S1 SAVE 58 (pb-splice), serving + taps (pb-serve), farm (pb-farm), fishing (pb-fish), tavern plan (fable, docs: scratchpad PLAN-TAVERN-FEEL.md).
