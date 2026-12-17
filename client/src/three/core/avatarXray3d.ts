@@ -3,13 +3,14 @@
 // player's own doll gets an X-RAY SILHOUETTE: a second skinned mesh on the SAME geometry and skeleton (no new triangles in memory, one
 // extra draw call; drawn only where something stands in front of the doll) in a soft warm cream. Order of the opaque pass: the world
 // (renderOrder 0), then the silhouette (1: depth test GREATER, no depth write: it paints only where a nearer surface hides the doll),
-// then the doll itself (2), so the doll's own arms never put a silhouette on its own body. Only on the square for now (indoors the bar
-// counter would show legs through it). No rules here.
+// then the doll itself (2), so the doll's own arms never put a silhouette on its own body. Match the silhouette to the destination. No rules here.
 import * as THREE from 'three';
 
 /** The silhouette's colour (Endesga cream) and strength. */
 export const XRAY_COLOR = 0xead4aa;
 export const XRAY_OPACITY = 0.55;
+// A cream silhouette vanishes against lantern glass and snow. Use a stronger cool colour on the island.
+const LAND_COLOR = 0x37cef5;
 
 /** A material for the occluded parts: blended in the OPAQUE pass (CustomBlending keeps it out of the transparent list, so it draws
  *  before the doll), depth test greater, pulled a hair toward the camera so the soles on the ground never count as hidden. */
@@ -32,11 +33,12 @@ export function xrayMaterial(): THREE.MeshBasicMaterial {
 
 export interface AvatarXray {
   /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here. */
-  update(root: THREE.Object3D, on: boolean): void;
+  update(root: THREE.Object3D, on: boolean, land?: boolean): void;
 }
 
 export function createAvatarXray(): AvatarXray {
   const material = xrayMaterial();
+  let onLand = false;
   let body: THREE.SkinnedMesh | null = null;
   let ghost: THREE.SkinnedMesh | null = null;
   const findBody = (root: THREE.Object3D): THREE.SkinnedMesh | null => {
@@ -50,7 +52,12 @@ export function createAvatarXray(): AvatarXray {
     body = null;
   };
   return {
-    update(root, on) {
+    update(root, on, land = false) {
+      if (land !== onLand) {
+        onLand = land;
+        material.color.setHex(land ? LAND_COLOR : XRAY_COLOR);
+        material.opacity = land ? 0.84 : XRAY_OPACITY;
+      }
       const b = on ? findBody(root) : null;
       if (b !== body) {
         drop(); // a new look built a new mesh (setLook): follow it

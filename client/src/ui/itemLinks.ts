@@ -3,7 +3,7 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, catalogPrice, catalogTypes, getClothing, getFurnitureType,
+  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
@@ -14,6 +14,7 @@ import { starterTool } from './starterTools.ts';
 export interface LinkLine {
   discovery?: string;
   catalogFurniture?: boolean;
+  catalogBlock?: boolean;
   /** An item id to show with icon and name; absent = plain text only. */
   id?: string;
   /** The text: the item's name when `id` is set, else the whole line. */
@@ -118,6 +119,11 @@ export function buildItemLinks(): Index {
   for (const { id } of catalogTypes()) {
     push(ix.foundIn, id, { text: 'Catalog · Furniture', note: moneyText(catalogPrice(id)), catalogFurniture: true });
   }
+  for (const id of ['sea_brick', 'granite', 'lantern_block', 'glass', 'leaded_window', 'shell_tile', 'tidestone', 'terracotta_edge', 'copper_plate']) {
+    push(ix.usedIn, id, { text: 'Lighthouse', note: 'See Lantern block' });
+  }
+  for (const id of ['dock_planks', 'landing_stairs']) push(ix.usedIn, id, { text: 'Pier', note: 'Walk to a lighthouse' });
+  for (const id of ['dock_planks', 'rope_post']) push(ix.usedIn, id, { text: 'Water gauge', note: 'Your land' });
   push(ix.usedIn, 'song_stand', { text: 'Rehearse', note: 'Your hotel room' });
   for (const c of CLOTHING) {
     if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });
@@ -132,6 +138,7 @@ export function buildItemLinks(): Index {
     push(ix.foundIn, c.id, { text: 'The farm', note: 'harvest' });
   }
   for (const b of BLOCK_TYPES) {
+    if (b.inCatalog) push(ix.foundIn, b.id, { text: 'Catalog \u00b7 Blocks', note: moneyText(blockPrice(b.id)), catalogBlock: true });
     if (!b.seedId) continue;
     push(ix.madeFrom, b.id, { ...item(b.seedId), note: 'Planted' });
     push(ix.usedIn, b.seedId, { ...item(b.id), note: 'Grows into' });
@@ -240,7 +247,9 @@ export function orchardHint(id: string): string | undefined {
   if (id === 'oak_log') return 'Stack logs as corner posts. Span the tops with a beam.';
   if (id === 'leaded_window') return 'A diamond-paned window block for a cabin wall.';
   if (id === 'shell_tile') return 'A scallop mosaic for a seaside floor. A full block indoors and on land.';
-  if (id === 'rope_post') return 'Stack these rope-bound blocks into pier posts. Full blocks indoors and on land.';
+  if (id === 'rope_post') return 'Place on Dock planks over a channel. Low orange means dry, middle blue means flowing, high green means a source.';
+  if (id === 'dock_planks') return 'Extend a pier over water. Set a Rope post on a plank to check the water underneath.';
+  if (id === 'landing_stairs') return 'Step up from dry land to a wooden pier over water. Follow the arrows to a working lighthouse and choose Back to shore to return.';
   if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';
   if (id === 'limewash') return 'Pale plaster with flecks of brick. A full block indoors and on land.';
   if (id === 'grape_trellis') return 'A turning fence in rooms. A full block on land.';

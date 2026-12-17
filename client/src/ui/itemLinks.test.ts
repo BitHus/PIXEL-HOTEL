@@ -1,9 +1,18 @@
-import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
+import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, BLOCK_TYPES, blockPrice, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { moneyText } from './moneyWord.ts';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
+  it('lists the actual Catalog price for sold blocks only and explains pier combinations', () => {
+    for (const block of BLOCK_TYPES) {
+      const offers = itemLinks(block.id).foundIn.filter(line => line.catalogBlock);
+      expect(offers.map(line => line.note), block.id).toEqual(block.inCatalog ? [moneyText(blockPrice(block.id))] : []);
+    }
+    expect(itemLinks('dock_planks').usedIn.map(line => line.text)).toEqual(expect.arrayContaining(['Pier', 'Water gauge']));
+    expect(itemFacts('rope_post').line).toContain('Dock planks');
+    expect(itemLinks('copper_plate').usedIn.some(line => line.text === 'Lighthouse')).toBe(true);
+  });
   it('shows the purchase price for each catalog furnishing and excludes workshop-only furniture', () => {
     for (const { id } of catalogTypes()) {
       expect(itemLinks(id).foundIn.filter(line => line.catalogFurniture), id).toEqual([

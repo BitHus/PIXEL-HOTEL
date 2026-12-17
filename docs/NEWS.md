@@ -1,3 +1,4 @@
+2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.
 2026-12-17 [Tavern] Open your bag after Collect to see fresh plates and drinks, even with a full hatch. Look for the golden mug beside the door when you turn the camera.
 2026-12-17 [Pier] Join the shore to a working lighthouse with wooden stairs and planks over water. Walk the gold arrows to ring the bell. Furniture cards now show the Catalog price.
 2026-12-17 [Your land] Build a five-block lighthouse. Hold Lantern block for the parts list. Take freshly harvested crops to the stove and open a newly discovered cross in the Book.

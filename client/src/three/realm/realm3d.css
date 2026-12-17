@@ -189,7 +189,7 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
   body.in-realm3d #ui .undo-chip3d {
     bottom: calc(var(--bottom-clear) + 68px);
   }
-  html body.in-realm3d #ui:has(.undo-chip3d:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+  html body.in-realm3d #ui:has(.undo-chip3d:not([hidden]), .pier-next:not([hidden])):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
     bottom: calc(var(--bottom-clear) + 120px);
   }
   html body.in-realm3d.thumbs-on.hand-left #ui:not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
@@ -268,7 +268,7 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 #ui .pier-next.btn:disabled { opacity: 0.6; }
 #ui .pier-next.btn[hidden],
 #ui.inv3d-on .pier-next.btn,
-#ui:has(.panel:not([hidden]):not(.panel-leaving), .undo-chip3d:not([hidden]), .confirm-shade, .mix-next, .toast.ui-hud:not([hidden]):not(.fading)) .pier-next.btn { display: none; }
+#ui:has(.panel:not([hidden]):not(.panel-leaving), .undo-chip3d:not([hidden]), .confirm-shade, .mix-next) .pier-next.btn { display: none; }
 
 #ui .stone-hunt {
   position: absolute;

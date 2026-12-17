@@ -29,12 +29,13 @@ export function createPierTrail(scene: THREE.Scene) {
   let routes: Route[] = [];
   let active: Route | null = null;
   let next = 0;
+  let home: RealmCell[] | null = null;
   let last: RealmCell | null = null;
 
   function draw() {
     if (dots) dots.visible = false;
     if (!active || next === active.path.length) return;
-    const path = active.path;
+    const path = home ?? active.path;
     if (!dots || dots.instanceMatrix.count < path.length) {
       if (dots) { scene.remove(dots); dots.dispose(); }
       dots = new THREE.InstancedMesh(geometry, material, path.length);
@@ -46,13 +47,17 @@ export function createPierTrail(scene: THREE.Scene) {
     const matrix = new THREE.Matrix4();
     const color = new THREE.Color();
     for (let i = next; i < path.length; i++) {
-      const c = path[i]!, to = path[i + 1] ?? active.lantern;
+      const c = path[i]!, prev = path[i - 1];
+      // On the bank keep pointing inland, away from the last stair.
+      const to = path[i + 1] ?? (home && prev ? { x: 2 * c.x - prev.x, z: 2 * c.z - prev.z } : active.lantern);
       const scale = i === next ? 1.15 : 0.67;
       matrix.makeRotationY(Math.atan2(to.x - c.x, to.z - c.z));
       matrix.scale(new THREE.Vector3(scale, 1, scale));
       matrix.setPosition(c.x + 0.5, c.y + 0.035, c.z + 0.5);
       dots.setMatrixAt(i - next, matrix);
-      dots.setColorAt(i - next, color.setHex(i === next ? 0xffc143 : 0xfff1bf));
+      const arrow = home ? 0x37baff : 0xffc143;
+      const trail = home ? 0x94dfff : 0xfff1bf;
+      dots.setColorAt(i - next, color.setHex(i === next ? arrow : trail));
     }
     dots.instanceMatrix.needsUpdate = true;
     if (dots.instanceColor) dots.instanceColor.needsUpdate = true;
@@ -60,6 +65,7 @@ export function createPierTrail(scene: THREE.Scene) {
   }
 
   function hide() {
+    home = null;
     last = active = null;
     next = 0;
     if (dots) dots.visible = false;
@@ -82,15 +88,36 @@ export function createPierTrail(scene: THREE.Scene) {
     last = null;
   }
 
-  function step(at: RealmCell, blocked: boolean): RealmCell | null {
+  /** Start only when the player chose the return at the beacon and the first step was accepted. */
+  function backToShore(at: RealmCell): boolean {
+    if (!active || home || next !== active.path.length || !same(at, active.path[next - 1]!)) return false;
+    home = [...active.path].reverse();
+    next = 1;
+    draw();
+    return true;
+  }
+
+  function cancelReturn() {
+    if (home) hide();
+  }
+
+  function step(at: RealmCell, blocked: boolean): RealmCell | 'shore' | null {
     if (!routes.length) return null;
     if (blocked) { hide(); return null; }
     if (last && same(at, last)) return null;
     last = { ...at };
     const previous = active;
     const before = next;
-    if (active) next = pierProgress(active.path, next, at);
+    if (active) next = pierProgress(home ?? active.path, next, at);
+    if (home && next === home.length) {
+      // The bank is also the first stand spot of the ordinary outward route.
+      home = null;
+      next = 1;
+      draw();
+      return 'shore';
+    }
     if (!next) {
+      home = null;
       active = null;
       let nearest = 2.5;
       for (const route of routes) {
@@ -105,7 +132,7 @@ export function createPierTrail(scene: THREE.Scene) {
   }
 
   return {
-    sync, step, clear() { hide(); routes = []; },
-    inspect: () => active ? { path: active.path, next, done: next === active.path.length } : null,
+    sync, step, backToShore, cancelReturn, clear() { hide(); routes = []; },
+    inspect: () => active ? { path: home ?? active.path, next, returning: !!home, done: next === active.path.length } : null,
   };
 }

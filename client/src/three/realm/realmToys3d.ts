@@ -12,6 +12,7 @@ import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { coastalBeacon } from './coastalBeacon.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { InstancedParts } from './instancedParts.ts';
+import { WaterGauges } from './waterGauge3d.ts';
 
 /** The colour of each note of the scale (0 = C4 ... 7 = E5): a rainbow, low = warm. */
 export const NOTE_COLORS: readonly PaletteName[] = ['red', 'orange', 'gold', 'lime', 'green', 'cyan', 'sky', 'orchid'];
@@ -170,6 +171,7 @@ function hasToys(g: RealmGrid): boolean {
 export class RealmToys3d {
   readonly group = new THREE.Group();
   private readonly parts = new InstancedParts(this.group);
+  private readonly waterGauges = new WaterGauges(this.parts);
   private readonly views = new Map<string, ToyView>();
   private readonly lights: THREE.PointLight[] = [];
   private reduced = false;
@@ -188,6 +190,13 @@ export class RealmToys3d {
   get count(): number {
     return this.views.size;
   }
+
+  // A rope post is an ordinary block, not a toy. Read it after water and piers settle.
+  syncGauges(g: RealmGrid, flows?: (x: number, y: number, z: number) => boolean): void {
+    this.waterGauges.sync(g, flows);
+  }
+
+  gauges() { return this.waterGauges.list(); }
 
   /** Every toy shown now (e2e). */
   list(): { use: ToyUse; x: number; y: number; z: number; note: number; beacon?: boolean }[] {
@@ -236,7 +245,8 @@ export class RealmToys3d {
 
   /** Animates the moving parts, puts the lights on the nearest lanterns and writes the instances. */
   update(t: number, feet: { x: number; y: number; z: number }): void {
-    if (t - this.lightAt > 0.25 && this.views.size) this.reduced = prefersReducedMotion();
+    if (t - this.lightAt > 0.25) this.reduced = prefersReducedMotion();
+    this.waterGauges.update(t, this.reduced);
     for (const v of this.views.values()) {
       if (v.rays) {
         const elapsed = (t - v.pulseAt) * 1000;
@@ -282,6 +292,7 @@ export class RealmToys3d {
   }
 
   dispose(): void {
+    this.waterGauges.clear();
     this.parts.dispose();
     this.views.clear();
   }

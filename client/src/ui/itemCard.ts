@@ -265,7 +265,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
   );
   // Personal items already explain how to use them. Only show applicable links.
-  const sold = links.foundIn.some(line => line.catalogFurniture);
+  const sold = links.foundIn.some(line => line.catalogFurniture || line.catalogBlock);
   if (links.madeFrom.length || (!personal && !sold)) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
   if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, 'Not used in anything yet.'));
   if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));

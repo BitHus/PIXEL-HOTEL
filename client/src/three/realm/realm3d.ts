@@ -319,7 +319,9 @@ export function setupRealm3d(h: Realm3dHooks) {
   const toys = new RealmToys3d(scene);
   const pierTrail = createPierTrail(scene);
   const refreshPier = () => {
-    if (active && grid) pierTrail.sync(grid, toys.list(), water?.flowsAt);
+    if (!active || !grid) return;
+    pierTrail.sync(grid, toys.list(), water?.flowsAt);
+    toys.syncGauges(grid, water?.flowsAt);
   };
   // RARE BLOCKS (owner 7 Dec): emblems, pulse, night aura, motes and break sparks on the rare+ blocks of the land (blocks/rareBlockFx.ts).
   const rares = new RareBlocks3d(scene);
@@ -547,10 +549,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   function plankGoal() {
     if (!active || !walker || respawning || input.tool || input.airborne || input.steering || h.lake?.pond.fishing) return null;
     const route = pierTrail.inspect();
-    if (!route || route.done || route.next < 1) return null;
+    if (!route || route.next < 1) return null;
     const from = route.path[route.next - 1]!;
     if (realmKey(walker.cell) !== realmKey(from)) return null;
-    return route.path[route.next] ?? null;
+    return route.path[route.done ? route.next - 2 : route.next] ?? null;
   }
 
   function updatePlankButton() {
@@ -560,6 +562,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     const hidden = noGoal && !holding;
     if (nextPlank.hidden !== hidden) nextPlank.hidden = hidden;
     if (hidden) return;
+    const label = pierTrail.inspect()?.done ? 'Back to shore' : 'Next plank';
+    if (nextPlank.textContent !== label) nextPlank.textContent = label;
     const disabled = noGoal || plankPending || busy || !!walker?.walking || me.c.walking || performance.now() < plankReadyAt;
     if (nextPlank.disabled !== disabled) nextPlank.disabled = disabled;
   }
@@ -580,6 +584,10 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (intent !== actionIntent || w !== walker || goal !== plankGoal() || w.walking || busy) return;
       if (!result?.reached || result.path.length !== 2 || realmKey(result.path[0]!) !== realmKey(from)
         || realmKey(result.path[1]!) !== realmKey(goal)) {
+        reportStand(true);
+        return;
+      }
+      if (pierTrail.inspect()?.done && !pierTrail.backToShore(from)) {
         reportStand(true);
         return;
       }
@@ -881,6 +889,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function respawn(): Promise<void> {
     if (!active || respawning || !grid || !walker) return;
     respawning = true;
+    pierTrail.cancelReturn();
     actionIntent++;
     try {
       input.reset();
@@ -1365,11 +1374,13 @@ export function setupRealm3d(h: Realm3dHooks) {
     rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => {
+      pierTrail.cancelReturn();
       actionIntent++;
       reportStand(false);
     },
     stopped: () => reportStand(true),
     walkTo: (goal) => {
+      pierTrail.cancelReturn();
       actionIntent++;
       void api.realmWalk(goal).then((r) => {
         if (r && walker) walker.follow(r.path);
@@ -1690,7 +1701,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       // BW1. Check the stand cell even on landing. A jump must not skip the shore or the stair.
       if (!input.airborne) {
         const finish = pierTrail.step(fc, !!landMark.mark || stoneHunt.active() || arrival.gliding || !!guideLandStep().step);
-        if (finish) {
+        if (finish === 'shore') {
+          audio3d.joy('clock', 1);
+        } else if (finish) {
           toys.poke(finish.x, finish.y, finish.z, t);
           audio3d.toy('bell');
           toast('Pier complete!');
@@ -1755,6 +1768,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
       pierTrail: pierTrail.inspect,
+      gauges: () => toys.gauges(),
       /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */
       rares: () => rares.stats(),
       /** LAND PLATE S4: plants drawn, baked into the batch, merged meshes and their triangles. */
