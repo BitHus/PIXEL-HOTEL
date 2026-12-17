@@ -110,7 +110,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       key = liveRoomKey(typed);
       owner = r.value.view.owner.name;
       doorWatch.reset();
-      d.toast(`${owner}'s room. Stand on the door mat and tap Leave the room to go.`);
+      d.toast(`${owner}'s room. To leave: door mat, Leave the room.`);
       return true;
     } finally {
       going = false;

@@ -49,7 +49,7 @@ describe('town dress and doll spots', () => {
     }
   });
 
-  it('stalls stand apart: at least 2 free cells between any two (their yards count)', () => {
+  it('MARKET RING (15 Dec): stalls stand close but apart: at least 1 free lane cell between any two (their yards count)', () => {
     const rect = (s: (typeof STALLS)[number]): { c0: number; c1: number; r0: number; r1: number } => {
       const y = stallYard(s);
       return { c0: Math.min(s.cell.c, y?.c ?? s.cell.c), c1: Math.max(s.cell.c + STALL_W - 1, y?.c ?? 0), r0: s.cell.r, r1: s.cell.r + STALL_D - 1 };
@@ -59,7 +59,7 @@ describe('town dress and doll spots', () => {
       const B = rect(b);
       const gapC = Math.max(B.c0 - A.c1, A.c0 - B.c1) - 1;
       const gapR = Math.max(B.r0 - A.r1, A.r0 - B.r1) - 1;
-      expect(Math.max(gapC, gapR), `${a.id} x ${b.id}`).toBeGreaterThanOrEqual(2);
+      expect(Math.max(gapC, gapR), `${a.id} x ${b.id}`).toBeGreaterThanOrEqual(1);
     }));
   });
 });

@@ -104,7 +104,7 @@ export function setupGoldExchange3d(h: GoldExchange3dHooks) {
 
   function done(next: GoldExchangeView | null, okText: string): void {
     if (!next) {
-      toast('That did not work: check your gold and your bag.');
+      toast('Did not work: check your gold and bag.');
       return void refresh();
     }
     view = next;
@@ -152,7 +152,7 @@ export function setupGoldExchange3d(h: GoldExchange3dHooks) {
   async function open(id?: string): Promise<void> {
     await refresh();
     if (!view?.enabled) {
-      toast('The gold exchange opens later, once gold lives on the server.');
+      toast('The gold exchange opens later.');
       return;
     }
     if (id && view.rows.some((r) => r.id === id)) chosen = id as GoldPieceId;

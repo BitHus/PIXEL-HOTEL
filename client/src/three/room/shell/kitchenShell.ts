@@ -149,7 +149,8 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   // Firebox (outward, v < 0): sooty inner skin, brick outer shell, side walls, roof, ash bed.
   slab(f, 2.5, H, 0.05, 'outline', cx, 0, -0.72);
   slab(f, 2.9, H + 0.15, 0.12, 'oak', cx, 0, -0.81);
-  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.27, 0, -0.45);
+  // HEARTH GLITCH 15 DEC: the side walls sit 1 cm back from the jambs' inner faces (at 1.27 they shared the jamb's face plane: z-fight).
+  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.28, 0, -0.45);
   slab(f, 2.9, 0.16, 0.8, 'oak', cx, H, -0.5);
   slab(f, 2.4, 0.06, 0.62, 'walnut', cx, 0, -0.42).castShadow = false;
   // The fire: three logs on glowing embers (the windows' lit glass), two flames (drawn instanced by the world).
@@ -191,7 +192,9 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   // The hood: two brick courses stepping in, a soot stain over the opening, the chimney breast up through the roof line.
   const h1 = H + 0.37;
   slab(f, 3.0, 2.3 - h1 - 0.25, 0.2 + D - 0.04, 'oak', cx, h1, (D - 0.04 - 0.2) / 2);
-  slab(f, 1.9, 0.2, 0.02, 'walnut', cx, h1, D - 0.03);
+  // HEARTH GLITCH 15 DEC (owner: 'the stones above the big fireplace glitch'): the soot stain's face was the brick course's face
+  // (both at D - 0.02): the bricks flickered against the walnut. The stain sits 1 cm behind the bricks' faces now (hood face + 1 cm).
+  slab(f, 1.86, 0.2, 0.01, 'walnut', cx, h1, D - 0.035); // 1.86: its ends never share a brick's end face either
   slab(f, 2.2, 0.25, 0.2 + D - 0.12, 'oak', cx, 2.05, (D - 0.12 - 0.2) / 2);
   for (let r = 0; r < 2; r++)
     for (let i = 0; i < 5; i++) {

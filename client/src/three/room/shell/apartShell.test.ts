@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { apartRoomsOf, apartWallCell, createRoom } from '@pixel-hotel/shared';
-import { apartFloorLook, apartUnits, BREW_FLOOR, buildApartShell, KITCHEN_FLOOR, RUNNER_FLOOR, vatAlcove } from './apartShell.ts';
+import { apartFloorLook, apartUnits, BEAM_Y, BREW_FLOOR, buildApartShell, KITCHEN_FLOOR, POST_H, RUNNER_FLOOR, VALANCE_LOW, vatAlcove, wallRuns } from './apartShell.ts';
 
 const u1 = apartUnits(apartRoomsOf('square_shop', 1)!);
 
@@ -48,5 +48,35 @@ describe('KITCHEN APART step 2: the apart look', () => {
     const none = new THREE.Group();
     buildApartShell(u1, null, { stat: new THREE.Group(), east: none, glass, wallCell: () => false });
     expect(none.children.length).toBe(0);
+  });
+
+  it('owner 15 Dec: a subtle division, no wall and no gate pieces in the wall row', () => {
+    const room = createRoom(2, 'shop', 1, 1, 'square_shop');
+    const wallCell = (c: number, r: number): boolean => apartWallCell(room, c, r);
+    // Level 1: brewhouse cells 0-2 (gate 3-4), kitchen cells 13-17 (pass 10-11, gate 12).
+    expect(wallRuns(u1, wallCell)).toEqual([[0, 3], [13, 18]]);
+    const stat = new THREE.Group();
+    const glass = new THREE.MeshStandardMaterial();
+    buildApartShell(u1, null, { stat, east: new THREE.Group(), glass, wallCell });
+    stat.updateMatrixWorld(true);
+    const r = u1.wallRow;
+    const inPass = (x: number): boolean => x > u1.pass.x0 - 0.2 && x < u1.pass.x1 + 0.2;
+    let posts = 0;
+    stat.traverse((o) => {
+      if (!(o instanceof THREE.Mesh)) return;
+      const b = new THREE.Box3().setFromObject(o);
+      const cz = (b.min.z + b.max.z) / 2;
+      if (cz < r - 0.05 || cz > r + 1.05 || inPass((b.min.x + b.max.x) / 2)) return;
+      // Between knee and head height nothing in the wall row is wider than a curtain fold (no wall, no rail, no gate leaf, no frame post).
+      if (b.max.y > POST_H + 0.1 && b.min.y < VALANCE_LOW - 0.01) expect(b.max.x - b.min.x).toBeLessThan(0.25);
+      // Nothing hangs into the gates' walking gap below the valance.
+      for (const g of u1.gates) {
+        const inGap = b.min.x > g.x0 + 0.2 && b.max.x < g.x1 - 0.2;
+        if (inGap && b.max.y > 0.05) expect(b.min.y).toBeGreaterThanOrEqual(VALANCE_LOW - 1e-6);
+      }
+      if (b.max.y > 0.3 && b.max.y <= POST_H + 0.07 && b.max.x - b.min.x < 0.2) posts++;
+    });
+    expect(posts).toBeGreaterThanOrEqual(4);
+    expect(BEAM_Y).toBeLessThan(2.3);
   });
 });

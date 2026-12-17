@@ -61,7 +61,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     if (!d.rules) return d.socket.chat(text);
     void d.rules.ensure().then((ok) => {
       if (ok) d.socket.chat(text);
-      else d.toast('Only you saw that line. Agree to the house rules to chat with others');
+      else d.toast('Only you saw that. Agree to the house rules to chat.');
     });
   });
 
@@ -123,7 +123,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
       const text = chatRefusalText(m.reason, m.until, Date.now());
       d.bus.post({ kind: 'system', text });
       d.toast(text);
-    } else if (m.t === 'reported') d.toast('Thank you. Your report was sent and will be read.');
+    } else if (m.t === 'reported') d.toast('Report sent. Thank you.');
     else if (m.t === 'error' && m.code === 'no_member') d.toast('That player is not here any more');
     if (m.t === 'mute_state' || m.t === 'reported' || m.t === 'joined' || m.t === 'left' || m.t === 'space_state' || was !== model.on) d.changed();
   }
@@ -212,7 +212,7 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     kinds.className = 'online-report-kinds';
     kinds.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;width:100%';
     const why = document.createElement('span');
-    why.textContent = 'Why? (the last lines here go with the report)';
+    why.textContent = 'Why? (recent lines go with it)';
     why.style.width = '100%';
     kinds.append(why);
     for (const k of REPORT_KINDS) {

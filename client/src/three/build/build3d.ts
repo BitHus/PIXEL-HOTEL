@@ -121,7 +121,7 @@ export function setupBuild3d(h: Build3dHooks) {
     saveSnapGrid(snapGrid);
     showSnap();
     placer.replan();
-    toast(snapGrid ? 'Snap to grid: small things go to the middle of a square.' : 'Free placing: small things go anywhere.');
+    toast(snapGrid ? 'Snap to grid.' : 'Free placing.');
   });
   h.ui.append(snapBtn);
   // D21 E3: 'Another one' (a docked bar with one button; the place bar's look).
@@ -210,7 +210,7 @@ export function setupBuild3d(h: Build3dHooks) {
       glow.set(glowSeats(view.room, all, placer.ghostItem(), placer.moving ? placer.uid : null));
       if (placer.slid && !slideSaid) {
         slideSaid = true;
-        toast('It did not fit there: it slid to the nearest spot that does.');
+        toast('Moved to the nearest free spot.');
       }
     },
   });
@@ -270,7 +270,7 @@ export function setupBuild3d(h: Build3dHooks) {
     onDuplicate: (uid) => {
       const it = view.item(uid);
       if (!it) return;
-      if (nextInventoryUid(all, it.typeId) === null) return void toast(`None in bag: no spare ${getFurnitureType(it.typeId).name}.`);
+      if (nextInventoryUid(all, it.typeId) === null) return void toast(`No spare ${getFurnitureType(it.typeId).name}.`);
       startCopyOf(it); // closes the menu; D21: the ghost of the copy starts right beside it, same facing (move it where you like)
     },
     onAlign: (uid) => {
@@ -352,7 +352,7 @@ export function setupBuild3d(h: Build3dHooks) {
   const startPlacing = (typeId: string, ready?: PlacingSession): boolean => {
     const type = getFurnitureType(typeId);
     if (h.away?.()) {
-      toast(`${type.name} goes in a room: walk into your tavern or your room to place it.`);
+      toast(`${type.name} goes in your tavern or room.`);
       return false;
     }
     if (!fitsRoomKind(type, view.room)) {
@@ -508,7 +508,7 @@ export function setupBuild3d(h: Build3dHooks) {
         if (placer.valid) void placer.place();
         else {
           placer.cancel();
-          toast('It does not fit there: it stays where it was.');
+          toast('Does not fit: it stays put.');
         }
       }
     },

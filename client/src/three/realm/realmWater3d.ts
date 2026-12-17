@@ -157,7 +157,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     // BAIT 4 DEC: water whose tier bites commons only takes no bait (the API keeps the dish in the bag): say so once per cast.
     const ranks = WATER_TIERS.find((t) => t.id === res.water.tier)?.ranks ?? [];
     const baited = !!bait && baitFitsRanks(bait.family, ranks);
-    if (bait && !baited) h.toast('Too small for bait fish: your bait stays in the bag.');
+    if (bait && !baited) h.toast('Too small for bait: it stays in the bag.');
     pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited });
   }
 

@@ -244,7 +244,7 @@ export function setupCat3d(h: Cat3dHooks) {
     window.setTimeout(() => field.focus(), 30);
     if ((await asked) !== true) return;
     const next = field.value.replace(/\s+/g, ' ').trim();
-    if (!(await api.renamePet(next))) return h.toast('That name will not do: letters, digits and spaces only.');
+    if (!(await api.renamePet(next))) return h.toast('Letters, digits and spaces only.');
     name = next;
     h.toast(`Your cat is now called ${name}.`);
   }

@@ -49,6 +49,7 @@ import { type FightStyle, sessionFightStyle, slackDrain, tensionStep, tensionTap
 import { BASE_CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
 import type { GameState } from './gameState.ts';
 import { ownedRod } from './gear.ts';
+import { rodBoost } from './rodUpgrades.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
 import { gemDrop } from './gems.ts';
@@ -179,7 +180,8 @@ export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: B
   if (odds !== 1) for (const r of RANKS) if (r !== 'common') mult[r] = (mult[r] ?? 1) * odds;
   const { type, rank } = rollCatch(rng, mult, pool);
   const cm = type.kind === 'fish' ? rngInt(rng, type.minCm ?? 10, type.maxCm ?? 30) : null;
-  const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0), 'boxSizePct', skill); // Wide box
+  const fit = rodBoost(gear); // F-A rod fittings (rodUpgrades.ts): bite window, box, drag; never the rank odds
+  const boxSize = effective(FISH_BOX_BASE + (rod?.boxBonus ?? 0) + fit.boxBonus, 'boxSizePct', skill); // Wide box
   return {
     fishPower: fishPowerOf(type, cm),
     phase: 'wait',
@@ -202,8 +204,9 @@ export function newFishSession(rng: Rng, gear: readonly string[] = [], skill?: B
     boxPos: boxSize / 2,
     boxVel: 0,
     boxSize,
-    gravityScale: rod?.gravityScale ?? 1,
+    gravityScale: (rod?.gravityScale ?? 1) * fit.gravityScale,
     ...(skill ? { strikeBonusMs: effective(0, 'strikeWindowMs', skill), drainScale: effective(1, 'tensionRisePct', skill) } : {}),
+    ...(fit.strikeMs > 0 ? { strikeBonusMs: (skill ? effective(0, 'strikeWindowMs', skill) : 0) + fit.strikeMs } : {}),
     held: false,
     reelMs: 0,
     timeMs: 0,

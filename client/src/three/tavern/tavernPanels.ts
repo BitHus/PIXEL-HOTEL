@@ -64,12 +64,12 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
         const d = getDrinkType(drink);
-        toast(ok ? `Brewing ${d.mugs} mugs of ${d.name}: ready in ${cookTimeText(d.minutes * 60_000)}.` : 'You need more crops, and a free barrel.');
+        toast(ok ? `Brewing ${d.mugs} x ${d.name}: ${cookTimeText(d.minutes * 60_000)}.` : 'Need more crops and a free barrel.');
         await after();
       }),
     collect: (barrelUid) =>
       void api.collectBrew(barrelUid).then(async (r) => {
-        if (r) toast(`${r.mugs} x ${getDrinkType(r.drink as DrinkId).name} are in your bag. Load them on a tap.`);
+        if (r) toast(`${r.mugs} x ${getDrinkType(r.drink as DrinkId).name} in your bag: load a tap.`);
         // GP3-2: the panel stays open so Again can repeat the brew in one tap.
         await after();
       }),
@@ -79,7 +79,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const cooking = createCookingPanel(ui, {
     start: (stoveUid, food, qty) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
-        toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food))}.` : 'You need more crops.');
+        toast(ok ? `Cooking ${qty} x ${food.name}: ${cookTimeText(cookMs(food))}.` : 'Need more crops.');
         await after();
       }),
     collect: (stoveUid) =>
@@ -95,7 +95,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     load: (standUid, slot, drink, qty) =>
       void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
         if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
-        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap. Guests can order it now.` : 'That did not fit on the tap.');
+        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap.` : 'That did not fit on the tap.');
         await after();
       }),
     unload: (standUid, slot, qty) =>
@@ -116,7 +116,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     put: (dish) =>
       void api.addToStash(dish as FoodId).then(async (n) => {
         if (n > 0) guideEvent('dish_stocked');
-        toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the serving hatch. Guests can order it now.` : 'The serving hatch has no room for that.');
+        toast(n > 0 ? `${n} x ${getMaterialType(dish).name} in the hatch.` : 'No room in the hatch.');
         await after();
       }),
     take: (pieceUid, slot) =>
@@ -168,7 +168,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const l = guestLook3dOf(g);
       return { skin: paletteColor(l.skin[1]), shirt: paletteColor(l.topColor[1]) };
     },
-    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),
+    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab.')),
     onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
     onPutBack: () =>
       void api.returnTray().then(async (ok) => {

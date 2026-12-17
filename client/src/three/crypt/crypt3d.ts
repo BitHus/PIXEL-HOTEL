@@ -566,6 +566,14 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           toast(e.pick === 'rest' ? 'You rest by the stone. It hums softly.' : 'A cool ward settles on you. The next blow on this floor will miss.');
           if (landmark) fx.pillar({ x: landmark.c + 0.5, z: landmark.r + 0.5 }, '#2ce8f5', 0.8);
           break;
+        case 'cache':
+          // COUNTED CACHES: the count is on the floor line; the first one of a run says why it matters, the last one of a floor cheers.
+          if (e.opened === e.total) toast('Every cache on this floor found!');
+          else if (e.opened === 1 && r.floor === 1) toast('A cache! What caches give stays yours, even if you fall.');
+          break;
+        case 'caches_kept':
+          toast(`The caches kept ${e.items} ${e.items === 1 ? 'thing' : 'things'} safe for you.`);
+          break;
         case 'shrine_pick': {
           // D23: the boon's name over the head, its line as a toast, a warm light pillar on the shrine, the gem cools.
           hud.float(e.healed > 0 ? `+${e.healed}` : 'blessed', 'heal', avatarAt(1.9));

@@ -277,3 +277,4 @@ export * from './wish.ts';
 export * from './parkour.ts';
 export * from './interactiveFurniture.ts';
 export * from './snowPlay.ts';
+export * from './rodUpgrades.ts';

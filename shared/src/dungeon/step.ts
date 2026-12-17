@@ -77,6 +77,8 @@ import { firstStrikePlus, floorShrine, ironSkinCut, shrineInput, stairsHealShare
 import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk, smashInput, smashNearest, wardEats, type SmashHooks } from './cryptLife.ts';
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
 import { floorTraps, trapTick } from './traps.ts';
+import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
+import { tallyBonus, withTally } from './mineTally.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -169,9 +171,11 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     const exitXp = (): void => gainRunXp(r, xpFor({ t: r.dig ? 'mine_exit' : 'floor_exit' }));
     if (input.choice === 'leave') {
       exitXp();
+      payTally(r);
       leave(r);
     } else if (input.choice === 'deeper' && r.floor < r.maxFloors) {
       exitXp();
+      payTally(r);
       deeper(r);
     }
     else if (input.choice === 'stay') {
@@ -307,6 +311,7 @@ function useInput(r: DungeonRun, rng: Rng): void {
   p.attackHold = false;
   if (r.dig && r.floor < r.maxFloors) {
     gainRunXp(r, xpFor({ t: 'mine_exit' }));
+    payTally(r);
     deeper(r);
     return;
   }
@@ -319,6 +324,7 @@ function useInput(r: DungeonRun, rng: Rng): void {
 function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): void {
   if (c.mimic) {
     r.chests = r.chests.filter((x) => x.id !== c.id);
+    if (r.caches) cacheOpened(r, []); // a sprung mimic counts, it pays nothing
     // It opens like a chest, then waits MIMIC_WAKE_MS before its first wind-up (fair to dodge).
     // (+ one tick: it already counts down in this tick.)
     const e = { ...makeEnemy(MIMIC_ID_BASE + c.id, 'skeleton', r.floor, c.x, c.y, true), cooldownMs: MIMIC_WAKE_MS + TICK };
@@ -328,12 +334,34 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   }
   c.opened = true;
   r.events.push({ t: 'chest', chestId: c.id });
-  addLoot(r, rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
+  // Counted caches: what the chest pays (items) is noted; the same calls in the same order as before (no extra rng).
+  const paid: Loot[] = [];
+  const add = (loot: readonly (Loot & { rank?: Rank })[]): void => {
+    paid.push(...loot);
+    addLoot(r, loot);
+  };
+  add(rollLoot(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
   // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
-  for (let i = extraChestRolls(r); i > 0; i--) addLoot(r, itemsOnlyRoll(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
+  for (let i = extraChestRolls(r); i > 0; i--) add(itemsOnlyRoll(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
   // Step 9b: sometimes a glowcap spore for the farm.
-  if (chestHasSpore(r.seed, c.id)) addLoot(r, [{ item: 'glowcap_spore', qty: 1 }]);
+  if (chestHasSpore(r.seed, c.id)) add([{ item: 'glowcap_spore', qty: 1 }]);
+  if (r.caches) cacheOpened(r, paid);
   dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
+}
+
+/** Counted caches (caches.ts): one more opened on this floor, its items kept on death. */
+function cacheOpened(r: DungeonRun, paid: readonly Loot[]): void {
+  r.caches = openCache(r.caches!, paid);
+  r.events.push({ t: 'cache', opened: r.caches.opened, total: r.caches.total });
+}
+
+/** Mine floor tally (mineTally.ts): every vein of this cave floor cleared = the sure bonus, once, as the player goes on through the ladder. */
+function payTally(r: DungeonRun): void {
+  const bonus = r.dig ? tallyBonus(r.dig) : null;
+  if (!bonus || !r.dig?.tally) return;
+  r.dig = { ...r.dig, tally: { ...r.dig.tally, paid: true } };
+  addLoot(r, [bonus]);
+  r.events.push({ t: 'tally_bonus', item: bonus.item, qty: bonus.qty });
 }
 
 /** D2 C3: the carved wooden chest's loot pops out of its breakable: the same rolls in the same order as opening that chest (table, the
@@ -346,6 +374,7 @@ function smashHooks(r: DungeonRun, rng: Rng): SmashHooks {
       for (let i = extraChestRolls(r); i > 0; i--) loot.push(...itemsOnlyRoll(table, rng));
       if (chestHasSpore(r.seed, chestId)) loot.push({ item: 'glowcap_spore', qty: 1 });
       dropLoot(r, loot, at);
+      if (r.caches) cacheOpened(r, loot); // counted caches: the carved stash is one
       dropGems(r, 'chest', 'common', at, rng);
     },
   };
@@ -669,7 +698,16 @@ function die(r: DungeonRun): void {
     carriedOut(r);
     return;
   }
-  loseDrops(r);
+  // Counted caches (caches.ts): of the bag and the floor's drops, what opened caches paid is kept (banked); the rest is lost as before.
+  if (r.caches && r.caches.kept.length > 0) {
+    const ground = dropsLoot((r.drops ?? []).filter((d) => !d.soft));
+    const split = splitOnDeath([...bagLoot(r.bag), ...ground], r.caches.kept);
+    r.drops = [];
+    r.banked = { ...addToBag(r.banked, split.keep, Infinity).bag, gold: r.banked.gold, gems: r.banked.gems };
+    r.bag = { ...r.bag, slots: addToBag(emptyRunBag(), split.lose, Infinity).bag.slots };
+    const items = split.keep.reduce((a, l) => a + l.qty, 0);
+    if (items > 0) r.events.push({ t: 'caches_kept', items });
+  } else loseDrops(r);
   const kept = Math.floor(r.bag.gold * (1 - DEATH_GOLD_LOSS));
   const keptGems = Math.floor(r.bag.gems * (1 - DEATH_GOLD_LOSS));
   const lostBag: RunBag = { slots: r.bag.slots, gold: r.bag.gold - kept, gems: r.bag.gems - keptGems };
@@ -739,8 +777,14 @@ function deeper(r: DungeonRun): void {
     else delete r.shrine;
     // D17: the next floor's traps (a run started with them; their own rng).
     if (r.traps) r.traps = floorTraps(r.seed, r.floor + 1, plan, r.smash, shrine ?? undefined);
+    // Counted caches: the next floor's count (the kept items stay).
+    if (r.caches) r.caches = startCacheFloor(r.caches, r.floor + 1, plan.chests, r.smash.stash);
   }
-  if (digPlan) r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
+  if (digPlan) {
+    const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
+    r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
+    if (tally) r.dig = withTally(r.dig, plan.map.cols, r.player.minesMithril);
+  }
   const p = r.player;
   r.floor += 1;
   r.map = plan.map;

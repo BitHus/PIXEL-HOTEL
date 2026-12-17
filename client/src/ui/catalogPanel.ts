@@ -256,10 +256,10 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       for (const [t] of TABS) if (t !== 'packs') addCards(t);
       return;
     }
-    if (tab === 'blocks') note.textContent = 'Select a block in the hotbar, tap a free cell to place it, tap a block to punch it. More kinds drop from punching.';
-    if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, which you only earn by playing. The odds and everything a pack can give are on its card. Duplicates are possible.`;
-    if (tab === 'seeds') note.textContent = `Plant seeds in the soil of your farm and punch them when grown. The glowcap spore (${getCropType('glowcap').name}) only drops in the dungeon.`;
-    if (tab === 'clothes') note.textContent = 'Hats for your avatar: wear them in the Avatar panel. Rarer hats cannot be bought: find them while you play. Tops, legs and shoes come from the clothes packs.';
+    if (tab === 'blocks') note.textContent = 'Pick a block in the hotbar: tap a free cell to place, a block to punch. Punching drops more kinds.';
+    if (tab === 'packs') note.textContent = `Packs cost ${moneyWords()}, earned only by playing. Odds and contents are on each card. Duplicates are possible.`;
+    if (tab === 'seeds') note.textContent = `Plant in farm soil, punch when grown. ${getCropType('glowcap').name} only drops in the dungeon.`;
+    if (tab === 'clothes') note.textContent = 'Wear hats from the Avatar panel. Rarer hats are found, not bought. Tops, legs and shoes come from clothes packs.';
     addCards(tab);
   };
 
@@ -268,7 +268,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     banner.hidden = true;
     sortBar.hidden = true;
     note.hidden = false;
-    note.textContent = 'Everything else is sold at the stalls on the castle square. Type a name to see which stall has it.';
+    note.textContent = 'Everything else is at the square stalls. Type a name to find its stall.';
     search.placeholder = 'Find a thing by name';
     const q = search.value.trim();
     const found = opts.find?.(q) ?? [];

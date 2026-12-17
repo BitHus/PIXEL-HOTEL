@@ -143,7 +143,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
       foodCount.textContent = String(p.food.length);
       food.disabled = p.food.length === 0 || run.status !== 'active';
       lunchHint.hidden = mine || p.food.length > 0;
-      lunchHint.textContent = 'Lunch box empty: pack cooked food at the tavern door before a run.';
+      lunchHint.textContent = 'Lunch box empty: pack food at the tavern door.';
       food.classList.toggle('empty', p.food.length === 0);
       food.title = p.food.length === 0 ? 'The lunch box is empty: pack cooked food at the door next time' : `Eat (E): ${p.food.map((id) => getFoodType(id).name).join(', ')}`;
     },

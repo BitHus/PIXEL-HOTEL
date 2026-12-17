@@ -43,6 +43,10 @@ import {
   makesStyle,
   recipeQty,
   maxSmelts,
+  rodUpgradesFor,
+  rodUpgradeCost,
+  ROD_UPGRADES_ENABLED,
+  type RodUpgrade,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -62,6 +66,8 @@ export interface WorkshopHooks {
   /** qty (GP3-2 Max): how many bars in one tap; absent = 1. */
   smelt(bar: BarId, qty?: number): void;
   forge(piece: GearPiece): void;
+  /** F-A: fits a rod fitting (rodUpgrades.ts) through GameAPI.forge(id). Absent = no fittings listed (the frozen 2D game). */
+  rodUpgrade?(u: RodUpgrade): void;
   /** SH7: one bench try (GameAPI.benchTry). Absent = no Bench tab (the frozen 2D game). */
   benchTry?(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
 }
@@ -126,6 +132,15 @@ export function pieceEffect(g: GearPiece): string {
   if (g.slot === 'bucket') return 'Carries water on your land: fill it at any water, pour it into a closed hole to make a pond.';
   if (g.slot === 'rod') return `The catch box is ${g.boxBonus} wider and falls ${Math.round((1 - g.gravityScale) * 100)}% slower. Better odds for rare fish: ${rodOdds(g.rankMultiplier)}.`;
   return pickaxeEffect(g);
+}
+
+/** F-A: what a rod fitting does, in words (one effect each). */
+export function rodUpgradeEffect(u: RodUpgrade): string {
+  const e = u.effect;
+  if (e.strikeMs) return `The bobber stays under ${e.strikeMs} ms longer: more time to hook.`;
+  if (e.boxBonus) return `The catch box is ${e.boxBonus} wider.`;
+  if (e.gravityScale) return `The catch box falls ${Math.round((1 - e.gravityScale) * 100)}% slower.`;
+  return '';
 }
 
 /** The rod's shifted odds in words: how much more often each rank above common comes (x1.5 ...). */
@@ -289,7 +304,32 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       }
       box.append(t);
     });
+    if (slot === 'rod' && current && hooks.rodUpgrade && ROD_UPGRADES_ENABLED) for (const u of rodUpgradesFor(current.id)) box.append(fittingRow(u, p));
     return box;
+  };
+  /** F-A: one rod fitting under the rod you own: what it does, what it uses (bars, caught fish, a fished-up thing), Fit. */
+  const fittingRow = (u: RodUpgrade, p: Player): HTMLElement => {
+    const owned = p.gear.includes(u.id);
+    const cost = Object.entries(rodUpgradeCost(u)) as [MaterialId, number][];
+    const ready = cost.every(([id, n]) => (p.materials[id] ?? 0) >= n);
+    const t = el('div', `forge-tier ${owned ? 'done' : 'next'}`);
+    const info = el('div', 'catalog-info');
+    info.append(el('div', 'catalog-name', owned ? `${u.name} (fitted)` : u.name), el('div', 'catalog-sub', rodUpgradeEffect(u)));
+    if (!owned) {
+      const needs = el('div', 'recipe-needs');
+      for (const [id, n] of cost) {
+        const have = p.materials[id] ?? 0;
+        needs.append(el('span', have < n ? 'need short' : 'need', `${getMaterialType(id).name} ${have}/${n}`));
+      }
+      info.append(needs);
+    }
+    t.append(iconSlot(img(materialIconUrl(u.thing))), info);
+    if (!owned) {
+      const b = textButton('Fit', () => hooks.rodUpgrade?.(u), 'forge-go');
+      b.disabled = !ready;
+      t.append(b);
+    }
+    return t;
   };
   const canFor = (g: GearPiece, p: Player): boolean =>
     barsText(g.bars).every(([bar, n]) => (p.materials[bar] ?? 0) >= n) && nextPiece(p.gear, g.slot)?.id === g.id;

@@ -5,9 +5,10 @@
 // No game rules. Skipped with ?notitle or ?e2e.
 import * as THREE from 'three';
 import { audio3d } from '../audio/audio3d.ts';
-import { hex } from '../kit.ts';
+import { hex, reducedMotion } from '../kit.ts';
 import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
+import { INTRO_TEXT } from './introCopy.ts';
 import { createLogo3d } from './logo3d.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
@@ -36,10 +37,14 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     const play = document.createElement('button');
     play.className = 'title3d-play';
     play.type = 'button';
-    play.textContent = 'Play';
+    play.textContent = INTRO_TEXT.play;
+    // INTRO POLISH: one short warm line above Play says what the game is.
+    const tag = document.createElement('div');
+    tag.className = 'title3d-tag';
+    tag.textContent = INTRO_TEXT.titleTag;
     const cover = document.createElement('div');
     cover.className = 'title3d-cover';
-    root.append(play, cover);
+    root.append(tag, play, cover);
     parent.appendChild(root);
 
     const own: { dispose(): void }[] = [];
@@ -109,6 +114,37 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
     scene.add(new THREE.Points(starGeo, ownMat(new THREE.PointsMaterial({ color: hex('butter'), size: 2, sizeAttenuation: false }))));
 
+    // INTRO POLISH (ui 15 Dec): a candlelit town behind the stage: two dark gabled houses with warm windows (unlit basic materials, no
+    // lights, no fog on the glass) so the title reads as an evening in the tavern street, not an empty night. Cheap: 4 meshes + glass.
+    const houseMat = ownMat(new THREE.MeshStandardMaterial({ color: '#2a2238', roughness: 1 }));
+    const roofMat = ownMat(new THREE.MeshStandardMaterial({ color: '#3e2731', roughness: 1 }));
+    const glassMat = ownMat(new THREE.MeshBasicMaterial({ color: hex('orange'), fog: false }));
+    const glowMat = ownMat(new THREE.MeshBasicMaterial({ color: hex('gold'), fog: false, transparent: true, opacity: 0.18, depthWrite: false }));
+    const houseGeo = ownGeo(new THREE.BoxGeometry(3, 2.4, 1.6));
+    // A 3-sided cylinder laid along x with its apex up = a gable roof (base 2.2 deep, overhangs the 1.6 deep house).
+    const roofGeo = ownGeo(new THREE.CylinderGeometry(1.25, 1.25, 3.3, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2));
+    const paneGeo = ownGeo(new THREE.PlaneGeometry(0.46, 0.58));
+    const glowGeo = ownGeo(new THREE.PlaneGeometry(0.9, 1));
+    for (const [x, z, s] of [[-4.6, -8.5, 1], [4.4, -9.5, 1.15]] as const) {
+      const house = new THREE.Group();
+      house.position.set(x, 0, z);
+      house.scale.setScalar(s);
+      const body = new THREE.Mesh(houseGeo, houseMat);
+      body.position.y = 1.2;
+      const roof = new THREE.Mesh(roofGeo, roofMat);
+      roof.scale.y = 0.6; // apex 0.75 above, base 0.375 below its centre
+      roof.position.y = 2.4 + 0.375;
+      house.add(body, roof);
+      for (const [wx, wy] of [[-0.75, 1.5], [0.75, 1.5], [0.75, 0.55]] as const) {
+        const glow = new THREE.Mesh(glowGeo, glowMat);
+        glow.position.set(wx, wy, 0.81);
+        const pane = new THREE.Mesh(paneGeo, glassMat);
+        pane.position.set(wx, wy, 0.82);
+        house.add(glow, pane);
+      }
+      scene.add(house);
+    }
+
     // The logo above the barrel.
     const logo = createLogo3d(0.12);
     own.push(logo);
@@ -169,6 +205,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       renderer.forceContextLoss();
       renderer.domElement.remove();
       play.remove();
+      tag.remove();
       // The warm cover stays a moment and fades away over the booting game.
       cover.classList.add('on');
       root.classList.add('gone');
@@ -183,7 +220,10 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       logo.finish();
       play.disabled = true;
       play.classList.add('pressed');
+      tag.classList.add('gone');
       audio3d.coinBurst();
+      // INTRO POLISH: reduced motion = no hop, no coins, no camera flight: the warm cover fades straight into the game.
+      if (reducedMotion()) return finish();
       coins.visible = true;
       cs.forEach((c, i) => {
         const a = (i / COINS) * Math.PI * 2 + rnd() * 0.4;

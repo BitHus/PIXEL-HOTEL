@@ -492,7 +492,9 @@ export interface LedgerEntry {
 
 /** Gear made at the forge (section 10c, shared/data/forge.json). Player.gear holds at most one
  *  piece per slot (weapon, armor, pickaxe): an upgrade replaces the piece before it. */
-export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can';
+export type GearId = 'copper_sword' | 'iron_sword' | 'mithril_sword' | 'leather_armor' | 'iron_armor' | 'mithril_armor' | 'copper_pickaxe' | 'iron_pickaxe' | 'steel_pickaxe' | 'copper_axe' | 'iron_axe' | 'steel_axe' | 'copper_shovel' | 'iron_shovel' | 'steel_shovel' | 'wide_hoe' | 'copper_reel_rod' | 'mithril_rod' | 'bucket' | 'watering_can' | RodUpgradeId;
+/** F-A rod fittings (shared/data/rodUpgrades.json, rodUpgrades.ts): kept in Player.gear next to the rod they fit. */
+export type RodUpgradeId = 'rodup_copper_keen' | 'rodup_copper_wide' | 'rodup_mithril_keen' | 'rodup_mithril_steady';
 
 /** The best catch of one fish species (Player.fishRecords). */
 export interface FishRecord {

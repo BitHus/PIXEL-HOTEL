@@ -48,7 +48,7 @@ describe('orders strip logic', () => {
     expect(bestGuestForTrayItem([chip(1, 'b', 'ready')], 'a' as never)).toBeNull();
   });
   it('titles say bar or table', () => {
-    expect(chipTitle({ state: 'ready', where: 'bar' })).toContain('hand it over');
+    expect(chipTitle({ state: 'ready', where: 'bar' })).toContain('Hand over');
     expect(chipTitle({ state: 'pouring', where: 'table' })).toContain('Pouring');
   });
 });
@@ -60,13 +60,13 @@ describe('FIRST MINUTES: chip cards with a verb line', () => {
     expect(ordersLearning(ORDERS_LEARN_RENOWN)).toBe(false);
   });
   it('the verb follows the state: tap, going, hold, hand over / carry; a riddle asks for the guess', () => {
-    expect(chipVerb(chip(1, 'root_ale', 'waiting'), 'Root ale')).toBe('Wants Root ale: tap here');
-    expect(chipVerb(chip(1, 'root_ale', 'queued'), 'Root ale')).toBe('Going to the tap...');
-    expect(chipVerb(chip(1, 'root_ale', 'pouring'), 'Root ale')).toBe('Hold anywhere to pour');
-    expect(chipVerb(chip(1, 'root_ale', 'ready', 'bar'), 'Root ale')).toBe('Tap here to hand it over');
-    expect(chipVerb(chip(1, 'root_ale', 'ready', 'table'), 'Root ale')).toBe('Tap here to carry it over');
-    expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'Something cold?' }, 'Root ale')).toBe('Guess the order: tap here');
-    expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'The usual, please.', usual: true }, 'Root ale')).toBe('The usual: tap here'); // F5-1
-    for (const s of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipVerb(chip(1, 'x', s), 'Spiced turnip soup').length).toBeLessThanOrEqual(40);
+    expect(chipVerb(chip(1, 'root_ale', 'waiting'), 'Root ale')).toBe('Root ale');
+    expect(chipVerb(chip(1, 'root_ale', 'queued'), 'Root ale')).toBe('Next...');
+    expect(chipVerb(chip(1, 'root_ale', 'pouring'), 'Root ale')).toBe('Hold to pour');
+    expect(chipVerb(chip(1, 'root_ale', 'ready', 'bar'), 'Root ale')).toBe('Hand over');
+    expect(chipVerb(chip(1, 'root_ale', 'ready', 'table'), 'Root ale')).toBe('Carry');
+    expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'Something cold?' }, 'Root ale')).toBe('Guess');
+    expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'The usual, please.', usual: true }, 'Root ale')).toBe('The usual'); // F5-1
+    for (const s of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipVerb(chip(1, 'x', s), 'Spiced turnip soup').length).toBeLessThanOrEqual(20); // TEXT TRIM 15 Dec: a button word, not a sentence;
   });
 });

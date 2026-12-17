@@ -1084,7 +1084,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         h.block('placed', { id: 'dirt' });
         await refresh();
         gains(res.gains);
-        if (res.kind === 'spliced') toast('Two seeds in one plant: something new will grow.');
+        if (res.kind === 'spliced') toast('Spliced! Something new will grow.');
         h.bagChanged();
         break;
       case 'harvested':

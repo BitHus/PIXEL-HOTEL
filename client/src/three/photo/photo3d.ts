@@ -181,7 +181,7 @@ export function setupPhoto3d(h: Photo3dHooks): Photo3d {
       });
     } else {
       download(s.blob, file.name);
-      toast('Sharing is not available here, so it was saved instead.');
+      toast('Saved (no sharing here).');
     }
   });
   delBtn.addEventListener('click', () => {

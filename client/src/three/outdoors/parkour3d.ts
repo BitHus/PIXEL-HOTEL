@@ -329,8 +329,8 @@ export function addParkour(place: Place3d & { readonly fishing?: boolean }, h: P
     const best = readBest();
     if (!seenBefore()) {
       writeKey(SEEN_KEY, '1');
-      h.toast('Practice course: run to the gold flag, past both blue flags. Jump with the button, Space or a tap; tap a block to hop to it.');
-    } else h.toast(best === null ? 'Go when you are ready. The clock starts when you jump.' : `Your best is ${pkTime(best)}. The clock starts when you jump.`);
+      h.toast('Run to the gold flag past both blue flags. Jump: button, Space or tap a block.');
+    } else h.toast(best === null ? 'The clock starts when you jump.' : `Best: ${pkTime(best)}. The clock starts when you jump.`);
   }
 
   /** Off the course into the park at this room spot. */

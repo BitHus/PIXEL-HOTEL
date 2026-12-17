@@ -152,7 +152,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
   async function dropFromBag(id: string): Promise<void> {
     if (!isMaterialId(id)) return;
-    if (!roomDropsHere(h.room().kind)) return toast('You can drop things in your rooms, the tavern and the farm.');
+    if (!roomDropsHere(h.room().kind)) return toast('Drop things in your rooms, tavern or farm.');
     const type = getMaterialType(id);
     const qty = await askDrop(h.ui, { name: type.name, rank: type.rank, have: inv.materials[id] ?? 0, image: materialIconUrl(id) });
     if (qty < 1) return;

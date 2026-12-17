@@ -153,7 +153,7 @@ export function setupRiddle3d(ui: HTMLElement, h: Riddle3dHooks) {
     onEvent(e: TavernClientEvent): void {
       if (e.t === 'pairing') {
         const n = (id: string): string => FOOD_TYPES.find((f) => f.id === id)?.name ?? DRINK_TYPES.find((d) => d.id === id)?.name ?? id;
-        toast(`A fine pairing: ${n(e.drink)} with ${n(e.dish)}. The house is talked about.`);
+        toast(`Fine pairing: ${n(e.drink)} with ${n(e.dish)}!`);
         return;
       }
       if (e.t !== 'whole_round') return;

@@ -94,6 +94,11 @@ export const CHAT_LOG_MAX = 100;
 export const TEXT_MIN_MS = 4000;
 export const TEXT_MS_PER_WORD = 350;
 export const TEXT_FADE_MS = 900;
+/** TEXT TRIM 15 DEC (owner: texts stay on screen too long): a plain toast stays TOAST_MIN_MS plus TEXT_MS_PER_WORD per word, never
+ *  longer than TOAST_MAX_MS (shortTextMs); a card that holds no decision at most CARD_MAX_MS. NPC bubbles keep readingMs. */
+export const TOAST_MIN_MS = 1800;
+export const TOAST_MAX_MS = 3200;
+export const CARD_MAX_MS = 4000;
 
 // ---------- Catalog, rooms and hints (step 7) ----------
 /** The first catalog purchase pops into placing: the ghost grows in over this many ms. */

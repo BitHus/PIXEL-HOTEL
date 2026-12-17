@@ -1,0 +1,29 @@
+/* INTRO POLISH (arrival3d.ts): a regular's warm first line, centred under the top bar, below the guide card's layer. Tap = gone. */
+#ui .arr3d-welcome.ui-panel {
+  position: absolute;
+  top: calc(108px + env(safe-area-inset-top));
+  left: 50%;
+  z-index: 11;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: var(--r-m, 12px);
+  font-family: var(--font), sans-serif;
+  text-align: center;
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: arr3d-in 0.35s ease-out both;
+}
+#ui .arr3d-who { font-size: 13px; color: var(--ui-accent, #feae34); }
+#ui .arr3d-say { font-size: 17px; line-height: 1.25; color: var(--ui-cream, #ead4aa); }
+#ui .arr3d-welcome.out { opacity: 0; transition: opacity 0.35s; pointer-events: none; }
+@keyframes arr3d-in { from { opacity: 0; transform: translate(-50%, -8px); } }
+@media (prefers-reduced-motion: reduce) {
+  #ui .arr3d-welcome.ui-panel { animation: none; }
+  #ui .arr3d-welcome.out { transition: none; }
+}

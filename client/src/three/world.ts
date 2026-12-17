@@ -467,9 +467,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     }
   }
 
-  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall is a LOW wall, so the brewhouse and the kitchen stay in view
-  // from the hall; its gates and the pass are floor. Step 2 (room/shell/apartShell.ts): stone base + oak rail, swing gates, the pass as hero,
-  // the brewhouse vat, worn lanes, one light tint per zone. The wall row's ends in the outer side walls get a full wall piece (else a hole).
+  // KITCHEN APART (SAVE 56): the wall row between the back rooms and the hall has no wall (its cells stay unwalkable by the shared rule);
+  // its gates and the pass are floor. Owner 15 Dec (room/shell/apartShell.ts): a SUBTLE DIVISION (threshold strip, rope posts, overhead beam
+  // with lanterns, curtained gates), the pass as hero, the brewhouse vat, worn lanes, one light tint per zone. The wall row's ends in the
+  // outer side walls get a full wall piece (else a hole).
   let apartPools: ReturnType<typeof buildApartShell>['pools'] = [];
   if (apart) {
     const wallCell = (c: number, r: number): boolean => apartWallCell(room, c, r);

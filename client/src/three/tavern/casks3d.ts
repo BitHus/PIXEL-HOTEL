@@ -48,7 +48,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
     fill: (rackUid, slot, drink, qty) => {
       void api.fillCask(rackUid, slot, drink, qty).then(async (ok) => {
         audio3d.sfx(ok ? 'collect' : 'click');
-        toast(ok ? `${qty} x ${getDrinkType(drink).name} are ripening in the cask.` : 'That did not fit in the cask.');
+        toast(ok ? `${qty} x ${getDrinkType(drink).name} ripening.` : 'That did not fit in the cask.');
         await after();
       });
     },
@@ -57,7 +57,7 @@ export function setupCasks3d(h: Casks3dHooks): Casks3d {
         if (!r) return toast('There is nothing to collect.');
         audio3d.sfx('collect');
         h.popups.show(r.gains);
-        toast(`${r.mugs} x ${getMaterialType(r.item).name} are in your bag. Load them on a tap.`);
+        toast(`${r.mugs} x ${getMaterialType(r.item).name} in your bag: load a tap.`);
         await after();
       });
     },

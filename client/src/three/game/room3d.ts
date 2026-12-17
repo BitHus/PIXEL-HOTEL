@@ -76,7 +76,7 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: gems }))) return;
       const room = await api.buildCellar();
       if (!room) return toast('The cellar cannot be built yet.');
-      toast('Your cellar is built. The door is in the back wall of the tavern.');
+      toast('Cellar built! Its door is in the tavern back wall.');
       panels.close();
       await h.refresh();
       await h.openRoom(room.id);

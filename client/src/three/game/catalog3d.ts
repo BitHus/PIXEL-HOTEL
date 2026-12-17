@@ -171,7 +171,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat for your wardrobe. Wear it: Menu, Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.hat(id);
       toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
@@ -181,7 +181,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = tailorPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes: one more copy in your wardrobe. Wear it from Menu, then Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes for your wardrobe. Wear it: Menu, Avatar.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
       const ok = await call.clothes(id);
       toast(ok ? `${c.name} is in your wardrobe.` : `Not enough ${moneyWords()}.`);
       await h.refresh();
@@ -193,7 +193,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!(await call.style(kind, id))) return toast(`Not enough ${moneyWords()}.`);
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
       if (isPublicRoomId(h.room().id)) {
-        toast(`${s.name} is yours. Put it on a room from the Room panel at home.`);
+        toast(`${s.name} is yours (Menu, Room).`);
         return void (await h.refresh());
       }
       const next = await api.applyStyle(h.room().id, kind, id);

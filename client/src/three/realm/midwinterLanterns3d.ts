@@ -145,7 +145,7 @@ export function createMidwinterLanterns3d(h: MidwinterLanternHooks) {
     if (r.ok) {
       h.faceTo(l.spot.x + 0.5, l.spot.z + 0.5);
       setLit(l, true);
-      h.toast(r.lit >= lanterns.length ? 'All three Midwinter lanterns glow. See the Midwinter card in the Menu.' : `A Midwinter lantern glows (${r.lit} of ${lanterns.length}).`);
+      h.toast(r.lit >= lanterns.length ? 'All three lanterns glow! (Menu, Midwinter)' : `A Midwinter lantern glows (${r.lit} of ${lanterns.length}).`);
       h.changed?.();
       return;
     }

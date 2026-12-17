@@ -201,7 +201,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     ownKey = liveRoomKey(name);
     nameKnown = 'set';
     heldFor = null;
-    d.toast(`You are online as ${name}. Meet others in the castle square and the Grand Hotel entrance`);
+    d.toast(`Online as ${name}: meet others in the square and Grand Hotel.`);
     // Join without a reload: the socket stopped on no_public_name; forget the space so the next tick joins again (start() reconnects).
     leaveSpace();
     joined = null;
@@ -411,7 +411,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     const g = gate();
     if (g === 'signed_out' || g === 'guest') {
       goingOnline = true;
-      d.toast('Make an account, then pick a name to meet other players');
+      d.toast('Make an account and pick a name to meet others.');
       d.openAccount();
       return;
     }

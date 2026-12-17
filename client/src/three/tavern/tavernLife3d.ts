@@ -232,14 +232,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   async function serveTap(guestId: number): Promise<void> {
     // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
     if (riddle.isRiddle(guestId)) {
-      if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from right now.');
+      if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from.');
       return;
     }
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
     if (guestsTrayCanServe(store.view).includes(guestId)) {
       if (!(await api.carryHeld(guestId))) toast('There is no way to that table.');
       else arcTo(guestId);
-    } else if (store.view.serveQueue.length >= queueMaxOf(store.view, SERVE_QUEUE_MAX)) toast(`${queueMaxOf(store.view, SERVE_QUEUE_MAX)} orders are waiting to be carried already.`); // D22: the queue follows the big tray
+    } else if (store.view.serveQueue.length >= queueMaxOf(store.view, SERVE_QUEUE_MAX)) toast(`${queueMaxOf(store.view, SERVE_QUEUE_MAX)} orders already waiting.`); // D22: the queue follows the big tray
     else {
       // R3-6: an empty tap / stash already said so by its own event toast (tap_empty / stash_empty): no second, wrong toast.
       emptySaid = false;
@@ -463,7 +463,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       const r = await api.collectBrew(uid);
       if (r) {
         audio3d.sfx('collect');
-        toast(`${r.mugs} x ${getMaterialType(r.drink).name} are in your bag. Load them on a tap.`);
+        toast(`${r.mugs} x ${getMaterialType(r.drink).name} in your bag: load a tap.`);
         return store.refresh();
       }
     }
@@ -511,7 +511,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh();
         break;
       case 'pour_cancel':
-        if (pour.waiting) toast('The pour was cancelled. The order stays open.');
+        if (pour.waiting) toast('Pour cancelled. The order stays open.');
         pour.stop();
         break;
       case 'poured': {
@@ -541,18 +541,18 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       case 'unhappy':
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
-        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest got tired of waiting and left. Serve sooner next time: tap their order card.');
+        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest left unserved. Tap order cards sooner.');
         unhappySaid = true;
         break;
       case 'tap_empty':
         pour.stop();
         emptySaid = true;
-        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
+        toast(`No ${getMaterialType(e.item).name} on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
         void store.refresh();
         break;
       case 'stash_empty':
         emptySaid = true;
-        toast(`The serving hatch has no ${getMaterialType(e.item).name}. Put some in; the order waits.`, { label: 'Hatch', run: () => panels.openStash() });
+        toast(`No ${getMaterialType(e.item).name} in the hatch. The order waits.`, { label: 'Hatch', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'quiet':
@@ -569,7 +569,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           const n = e.n;
           void dryTapLine(item).then((line) => {
             if (line !== null) toast(`Tap ${n} is empty. ${line}`, TRY_NEXT_ACTION);
-            else toast(`Tap ${n} is empty: refill it with ${getMaterialType(item).name}.`, { label: 'Taps', run: () => panels.openTaps() });
+            else toast(`Tap ${n} is empty (${getMaterialType(item).name}).`, { label: 'Taps', run: () => panels.openTaps() });
           });
           void store.refresh();
           break;

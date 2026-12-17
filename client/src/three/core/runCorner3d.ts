@@ -39,7 +39,7 @@ export function dockRunButtons(ui: HTMLElement, bar: HTMLElement, place: 'crypt'
  */
 export function emptyRunButtons(stack: HTMLElement, say: (text: string) => void): (run: DungeonRun) => void {
   const why = (b: HTMLElement): string =>
-    b.classList.contains('food-btn') ? 'Lunch box empty: pack cooked food at the tavern door before a run.' : 'No potions left: buy them at the Blacksmith before a run.';
+    b.classList.contains('food-btn') ? 'Lunch box empty: pack food at the tavern door.' : 'No potions: buy them at the Blacksmith.';
   stack.addEventListener(
     'click',
     (e) => {

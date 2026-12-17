@@ -2,7 +2,7 @@
 // in the OLD dig mine and in the cave floors on the same seeds and prints ore/h, gem drops/h, gems/h, rocks/h, xp/h per mode, bare
 // pickaxe and steel pickaxe, at two detours. Run: npx tsx tools/simulate-mine-caves.ts [seeds=8] [minutes=60]
 
-import { mineSimBaseline, type MineSimRow } from '../shared/src/dungeon/caveSim.ts';
+import { mineSimBaseline, simulateMine, type MineSimRow } from '../shared/src/dungeon/caveSim.ts';
 import type { GearId } from '../shared/src/types.ts';
 
 const n = Number(process.argv[2] ?? 8);
@@ -21,4 +21,19 @@ for (const [label, gear, detourMax] of configs) {
   console.log(`\n${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
   console.log('| mode |   ore/h | drops/h |  gems/h | rocks/h |   xp/h | depth/h | stalls |');
   for (const row of mineSimBaseline(seeds, { gear, detourMax, ms: minutes * 60_000 })) console.log(fmt(row));
+}
+
+// MINE FLOOR TALLY (mineTally.ts): the cave floors with the tally OFF / ON on the same seeds: item value per hour (baseValue of all bag
+// items), tally bonuses per hour and their value; ore per hour must not move (the bonus is a bar, never ore). Gate: value ratio <= 1.15.
+for (const [label, gear, detourMax] of [['bare pickaxe', [], 16], ['bare pickaxe', [], 40], ['steel pickaxe', ['steel_pickaxe'], 40]] as [string, GearId[], number][]) {
+  const sum = (tally: boolean) => {
+    const runs = seeds.map((seed) => simulateMine({ mode: 'cave', seed, gear, detourMax, ms: minutes * 60_000, tally }));
+    const h = runs.reduce((a, x) => a + x.hours, 0);
+    const per = (f: (x: (typeof runs)[number]) => number): number => Math.round((runs.reduce((a, x) => a + f(x), 0) / h) * 10) / 10;
+    return { ore: per((x) => x.ore), value: per((x) => x.value), bonuses: per((x) => x.tallyBonuses), bonusValue: per((x) => x.tallyValue), depths: per((x) => x.depths) };
+  };
+  const off = sum(false);
+  const on = sum(true);
+  console.log(`\nMINE FLOOR TALLY, cave floors, ${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
+  console.log(`  ore/h off ${off.ore} on ${on.ore} | value/h off ${off.value} on ${on.value} (ratio ${(on.value / Math.max(1, off.value)).toFixed(3)}, gate <= 1.15) | depths/h ${on.depths} | bonuses/h ${on.bonuses} worth ${on.bonusValue}`);
 }

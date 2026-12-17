@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { CATCH_TYPES, GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, getFurnitureType, goldPieceValue, isMaterialId, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl } from './itemIcon.ts';
@@ -93,6 +93,7 @@ export function buildItemCard(id: string, close: () => void): HTMLElement {
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
+    ...(CATCH_TYPES.find((c) => c.id === id)?.line ? [el('p', 'ic-line ic-note', CATCH_TYPES.find((c) => c.id === id)!.line!)] : []), // MI-12: the rusty key's / message bottle's line
     ...(linText ? [el('p', 'ic-line ic-lineage', linText)] : []),
     ...(firstText ? [el('p', 'ic-line ic-first', firstText)] : []),
     ...(companion ? [el('p', 'ic-line ic-companion', companion)] : []),

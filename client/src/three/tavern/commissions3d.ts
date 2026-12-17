@@ -114,7 +114,7 @@ export function setupCommissions3d(ui: HTMLElement, h: Commissions3dHooks) {
   all.addEventListener('click', () =>
     void api.handInAllCommissions(tz()).then(async (r) => {
       if (r.slots.length === 0) {
-        toast('Nothing to hand in yet: make what the board asks for first.');
+        toast('Nothing to hand in yet.');
         return refresh();
       }
       await after(r.gems, r.renown, r.tickets, r.tokensLost);

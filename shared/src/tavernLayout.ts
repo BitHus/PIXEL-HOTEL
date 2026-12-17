@@ -6,25 +6,29 @@
 //   'keep' (Keep mine): every piece that still stands well stays exactly where it is; the BAR always moves (its old row is the new wall) to the
 //     start bar row in the hall, the register and taps riding along; a station that no longer fits goes to the nearest free spot in its back
 //     room (T15B-2: never a bagged stove while the kitchen has room); whatever else no longer fits goes to the bag.
-//   'rearrange' (Rearrange for me): the same bar move, then the start pieces (first table, its chairs, bar stools, barrel, stove, hatch) go to
-//     the spots a new tavern has them on, the other brewing barrels and cask racks into the brewhouse and the other stoves, prep tables and
-//     hatches into the kitchen (nearest free spot in that room); other pieces that no longer fit go to the nearest free spot, else the bag.
+//   'rearrange' (Rearrange for me): the bar is ALWAYS laid again on the start bar row, then the start pieces (first table, its chairs, bar
+//     stools, barrel, stove, hatch) go to the spots a new tavern has them on, the other brewing barrels and cask racks into the brewhouse and
+//     the other stoves, prep tables and hatches into the kitchen, AGAINST A WALL (stationSpot; owner 15 Dec: nothing floats 'in front');
+//     a station with no spot left waits in the bag (never in the hall); other blocking pieces that no longer fit, or stand in the back rooms
+//     or the staff strip, go to the nearest free spot in the hall (hallSpot), else the bag; then every hall chair and stool faces a table or
+//     the bar front (seatTowardTables). Every spot keeps the stations, bar, gates, pass and doors reachable (apartLayoutCheck.ts).
 //   Blocks and plants on cells that are no floor any more (or on a gate or door spot) come back to the bag through the ledger ('block_return',
 //   'door_spot'); machines that went to the bag hand back their crops, casks and mugs (returnOrphan*). Nothing is ever lost.
 
+import { backToWall, facedTable, isSingleSeat, serviceProblems, sideCells, stationHome } from './apartLayoutCheck.ts';
 import { BUILD_CELL, TAVERN_START_ITEMS } from './config.ts';
 import { returnBlocks, returnPlants } from './economy.ts';
-import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, roomBlockers, snapToWallSpot, standPointFor } from './furniture.ts';
+import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, snapToWallSpot } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
 import { innDoorSpotRects } from './innDoors.ts';
+import { edgeAdjacent } from './kitchen.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
 import { returnOrphanCooks } from './cooking.ts';
 import { returnOrphanStash } from './stash.ts';
 import { returnOrphanTaps } from './taps.ts';
-import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, type Room } from './room.ts';
-import { standReachable } from './stashStart.ts';
+import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
 
 export type LayoutChoice = 'rearrange' | 'keep';
@@ -52,11 +56,7 @@ const START_KEYS: readonly (readonly [string, readonly string[]])[] = [
 ];
 const START_FACING = new Map<string, FurnitureItem['facing']>([...TAVERN_START_ITEMS.map((s) => [s.key, s.facing] as const), ['serving_hatch', 'down']]);
 /** Which back room a station belongs in (rearrange), or null for any other piece. */
-function homeOf(t: FurnitureType): 'brewhouse' | 'kitchen' | null {
-  if (t.brews === true || t.casks === true) return 'brewhouse';
-  if (t.cooks === true || t.preps === true || t.stash === true) return 'kitchen';
-  return null;
-}
+const homeOf = stationHome;
 
 const inside = (outer: Rect, r: Rect): boolean => r.x >= outer.x && r.y >= outer.y && r.x + r.w <= outer.x + outer.w && r.y + r.h <= outer.y + outer.h;
 
@@ -101,31 +101,140 @@ function barCells(room: Room): Point[] {
   return out;
 }
 
-/** A station's spot in its back room: its start spot when free, else the free cell nearest to it inside the room (stand point reachable). */
-function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureItem, area: Rect): { x: number; y: number; facing: 'down' } | null {
+/**
+ * A station's spot in its back room (owner 15 Dec: "the kitchen stands randomly in front; things must face the right way"): the spots
+ * with the station's BACK TO A WALL of that room first (facing down on its back row; a piece that also turns 'right' along its west wall),
+ * then a down-facing spot with a SIDE against its west or east wall, only then any spot; a prep table prefers a spot next to a stove (the
+ * prep bonus); nearest to its start spot after that. `wallOnly` (rearrange, a piece beyond the start ones): no free-standing spot at all. A spot is taken only when it keeps every station's front cell, the bar's staff cells,
+ * the gates, the pass and the door spots as free and reachable as they were (serviceProblems). Null = nowhere.
+ */
+function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureItem, area: Rect, wallOnly = false): { x: number; y: number; facing: FurnitureItem['facing'] } | null {
   const t = getFurnitureType(it.typeId);
   const spots = startSpotsOf(room) ?? {};
-  const want = spots[t.stash ? 'serving_hatch' : t.cooks ? 'stove' : t.brews ? 'brewing_barrel' : ''] ?? { x: area.x + area.w / 2, y: area.y + area.h };
+  const want = spots[t.stash ? 'serving_hatch' : t.cooks ? 'stove' : t.brews ? 'brewing_barrel' : t.preps ? 'stove' : ''] ?? { x: area.x + area.w / 2, y: area.y };
   // The hatch belongs on the pass (in the wall row), the rest inside the room.
   const back = roomApart(room)!;
   const target = t.stash ? { x: Math.min(area.x, back.pass.x), y: Math.min(area.y, back.pass.y), w: Math.max(area.x + area.w, back.pass.x + back.pass.w) - Math.min(area.x, back.pass.x), h: Math.max(area.y + area.h, back.pass.y + back.pass.h) - Math.min(area.y, back.pass.y) } : area;
+  const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
+  const stoves = rest.filter((o) => o.roomId === room.id && o.onItemUid === null && getFurnitureType(o.typeId).cooks === true).map((o) => footprintRect(o, getFurnitureType(o.typeId)));
+  const facings = t.facings.filter((f) => f === 'down' || f === 'right');
+  const poses: { x: number; y: number; facing: FurnitureItem['facing']; rank: number; d: number }[] = [];
+  for (const facing of facings) {
+    for (let r = Math.floor(target.y / BUILD_CELL); r < (target.y + target.h) / BUILD_CELL; r++) {
+      for (let c = Math.floor(target.x / BUILD_CELL); c < (target.x + target.w) / BUILD_CELL; c++) {
+        const pose = poseAtCell(t, facing, c, r);
+        const fp = footprintRect(pose, t);
+        if (!inside(target, fp)) continue;
+        const onPass = t.stash === true && inside(back.pass, fp);
+        const backed = onPass || backToWall(fp, facing, area);
+        const sideOn = facing === 'down' && (fp.x === area.x || fp.x + fp.w === area.x + area.w);
+        if (facing !== 'down' && !backed) continue; // a turned piece only with its back to the west wall
+        if (wallOnly && !backed && !sideOn) continue;
+        const rank = (backed ? 0 : sideOn ? 2 : 4) + (t.preps === true && !stoves.some((s) => edgeAdjacent(fp, s)) ? 1 : 0);
+        poses.push({ x: pose.x, y: pose.y, facing, rank, d: (pose.x - want.x) ** 2 + (pose.y - want.y) ** 2 });
+      }
+    }
+  }
+  poses.sort((a, b) => a.rank - b.rank || a.d - b.d || a.y - b.y || a.x - b.x);
+  const before = new Set(serviceProblems(room, rest));
+  for (const p of poses) {
+    if (!canPlace(room, rest, t, p.x, p.y, p.facing)) continue;
+    const placed = { ...it, roomId: room.id, onItemUid: null, x: p.x, y: p.y, facing: p.facing };
+    if (serviceProblems(room, [...rest, placed]).some((q) => !before.has(q))) continue;
+    return { x: p.x, y: p.y, facing: p.facing };
+  }
+  return null;
+}
+
+/**
+ * Rearrange, any other blocking piece (a table, a chair, a cupboard): the free spot in the HALL (outside the staff zone: never in the
+ * brewhouse, the kitchen, the wall row or the staff strip) nearest to `want`, that keeps the stations, the bar, the gates, the pass and
+ * the doors as free and reachable as they were. Null = nowhere.
+ */
+function hallSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureItem, want: Point): { x: number; y: number; facing: FurnitureItem['facing'] } | null {
+  const t = getFurnitureType(it.typeId);
+  const zone = roomAnnex(room);
+  const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
   const poses: { x: number; y: number; d: number }[] = [];
-  for (let r = Math.floor(target.y / BUILD_CELL); r < (target.y + target.h) / BUILD_CELL; r++) {
-    for (let c = Math.floor(target.x / BUILD_CELL); c < (target.x + target.w) / BUILD_CELL; c++) {
-      const pose = poseAtCell(t, 'down', c, r);
-      if (!inside(target, footprintRect(pose, t))) continue;
+  for (let r = 0; r < room.h / BUILD_CELL; r++) {
+    for (let c = 0; c < room.w / BUILD_CELL; c++) {
+      const pose = poseAtCell(t, it.facing, c, r);
+      const fp = footprintRect(pose, t);
+      if (zone && rectsOverlap(zone, fp)) continue;
       poses.push({ x: pose.x, y: pose.y, d: (pose.x - want.x) ** 2 + (pose.y - want.y) ** 2 });
     }
   }
   poses.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
-  const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
+  let before: Set<string> | null = null;
   for (const p of poses) {
-    if (!canPlace(room, rest, t, p.x, p.y, 'down')) continue;
-    const blockers = [...roomBlockers(room, rest), footprintRect({ ...p, facing: 'down' }, t)];
-    if (!standReachable(room, blockers, standPointFor({ ...p, facing: 'down' }, t))) continue;
-    return { x: p.x, y: p.y, facing: 'down' };
+    if (!canPlace(room, rest, t, p.x, p.y, it.facing)) continue;
+    before ??= new Set(serviceProblems(room, rest));
+    const placed = { ...it, roomId: room.id, onItemUid: null, x: p.x, y: p.y };
+    if (serviceProblems(room, [...rest, placed]).some((q) => !before!.has(q))) continue;
+    return { x: p.x, y: p.y, facing: it.facing };
   }
   return null;
+}
+
+/** True when a station stands where the rearrange wants it: in its back room (the hatch: on the pass) with its back to a wall. */
+function stationSettled(room: Room, back: NonNullable<ReturnType<typeof roomApart>>, items: readonly FurnitureItem[], it: FurnitureItem): boolean {
+  const t = getFurnitureType(it.typeId);
+  const home = stationHome(t);
+  if (!home) return true;
+  const fp = footprintRect(it, t);
+  if (t.stash === true && inside(back.pass, fp)) return standsWell(room, items, it);
+  return inside(back[home], fp) && backToWall(fp, it.facing, back[home]) && standsWell(room, items, it);
+}
+
+/**
+ * Rearrange, the seats (owner 15 Dec: chairs and stools face the tables): a single-cell seat in the hall that faces no table or bar front
+ * turns toward the table or bar front it stands beside; one beside none moves to the free spot beside a table (any side) or before a
+ * bar piece nearest to where it stands, facing it; nowhere free = it stays. Seats are taken in uid order.
+ */
+function seatTowardTables(room: Room, items: FurnitureItem[]): FurnitureItem[] {
+  const zone = roomAnnex(room);
+  const tableLike = (o: FurnitureItem): boolean => {
+    const ot = getFurnitureType(o.typeId);
+    return o.roomId === room.id && o.onItemUid === null && (ot.surface || ot.servedFromBehind === true) && !stationHome(ot) && !(zone && inside(zone, footprintRect(o, ot)));
+  };
+  const seats = items.filter((i) => i.roomId === room.id && i.onItemUid === null && isSingleSeat(getFurnitureType(i.typeId))).sort((a, b) => a.uid - b.uid);
+  for (const s0 of seats) {
+    const s = items.find((i) => i.uid === s0.uid)!;
+    const t = getFurnitureType(s.typeId);
+    if (zone && inside(zone, footprintRect(s, t))) continue;
+    if (facedTable(room, items, s, t)) continue;
+    const turned = t.facings.find((f) => facedTable(room, items, { ...s, facing: f }, t) !== null);
+    if (turned) {
+      items = items.map((i) => (i.uid === s.uid ? { ...i, facing: turned } : i));
+      continue;
+    }
+    const rest = items.filter((o) => o.uid !== s.uid);
+    const cands: { x: number; y: number; facing: FurnitureItem['facing']; d: number }[] = [];
+    for (const tb of rest.filter(tableLike)) {
+      const tt = getFurnitureType(tb.typeId);
+      const fp = footprintRect(tb, tt);
+      const sides: FurnitureItem['facing'][] = tt.servedFromBehind === true ? [tb.facing] : ['down', 'up', 'left', 'right'];
+      for (const side of sides) {
+        const face = ({ down: 'up', up: 'down', left: 'right', right: 'left' } as const)[side];
+        if (!t.facings.includes(face)) continue;
+        for (const [c, r] of sideCells(fp, side)) {
+          const pose = poseAtCell(t, face, c, r);
+          if (zone && inside(zone, footprintRect(pose, t))) continue;
+          cands.push({ x: pose.x, y: pose.y, facing: face, d: (pose.x - s.x) ** 2 + (pose.y - s.y) ** 2 });
+        }
+      }
+    }
+    cands.sort((a, b) => a.d - b.d || a.y - b.y || a.x - b.x);
+    const before = new Set(serviceProblems(room, rest));
+    for (const p of cands) {
+      if (!canPlace(room, rest, t, p.x, p.y, p.facing)) continue;
+      const moved = { ...s, x: p.x, y: p.y, facing: p.facing };
+      if (serviceProblems(room, [...rest, moved]).some((q) => !before.has(q))) continue;
+      items = moveTo(items, s, p);
+      break;
+    }
+  }
+  return items;
 }
 
 /**
@@ -162,7 +271,8 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
 
   // 1. The bar: if a piece of it no longer stands well, the whole bar is laid again on the start bar row (riders along).
   const bars = floorOf().filter((i) => isBar(getFurnitureType(i.typeId)));
-  const barOk = bars.every((b) => standsWell(room, items, b));
+  // Rearrange lays the bar again on the start bar row always (like a new tavern: the bar stools and the staff strip belong to it).
+  const barOk = mode === 'keep' && bars.every((b) => standsWell(room, items, b));
   if (!barOk && bars.length > 0) {
     const cells = barCells(room);
     const used = cells.slice(0, bars.length);
@@ -196,6 +306,8 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
         items = moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
       });
     }
+    // The other stations are lifted too (an old prep table must not hold the start stove's spot); they come back in their rooms below.
+    for (const it of floorOf()) if (homeOf(getFurnitureType(it.typeId))) items = moveTo(items, it, { x: -10000, y: -10000, facing: it.facing });
     for (const l of lifted) {
       const cur = items.find((i) => i.uid === l.uid)!;
       const t = getFurnitureType(cur.typeId);
@@ -208,35 +320,48 @@ export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: num
         if (spot) items = moveTo(items, cur, spot);
       }
     }
-    for (const it of floorOf()) {
+    // Stoves, barrels and racks before prep tables (a prep table looks for a stove to stand by), the hatch last.
+    const order = (t: FurnitureType): number => (t.stash ? 2 : t.preps ? 1 : 0);
+    for (const it of floorOf().sort((a, b) => order(getFurnitureType(a.typeId)) - order(getFurnitureType(b.typeId)) || a.uid - b.uid)) {
       const t = getFurnitureType(it.typeId);
       const home = homeOf(t);
       if (!home) continue;
       const area = back[home];
       const cur = items.find((i) => i.uid === it.uid)!;
-      const fp = footprintRect(cur, t);
-      if ((inside(area, fp) || (t.stash === true && inside(back.pass, fp))) && standsWell(room, items, cur)) continue;
-      const spot = stationSpot(room, items, cur, area);
-      if (spot) items = moveTo(items, cur, spot);
-      else items = moveTo(items, cur, { x: -10000, y: -10000, facing: cur.facing }); // placed again (or bagged) in step 3
+      if (stationSettled(room, back, items, cur)) continue;
+      items = moveTo(items, cur, { x: -10000, y: -10000, facing: cur.facing }); // lifted, so it never stands in its own way
+      const spot = stationSpot(room, items, items.find((i) => i.uid === it.uid)!, area, !lifted.some((l) => l.uid === it.uid));
+      if (spot) items = moveTo(items, items.find((i) => i.uid === it.uid)!, spot); // else: the bag in step 3 (its room has no wall spot left)
     }
   }
 
   // 3. Everything else that no longer stands well: keep -> the bag; rearrange -> the nearest free spot (from where it stood), else the bag.
   const before = new Map(state.items.map((i) => [i.uid, i] as const));
+  const zone = roomAnnex(room);
   for (const it of floorOf()) {
     const cur = items.find((i) => i.uid === it.uid)!;
-    if (cur.roomId !== id || standsWell(room, items, cur)) continue;
+    const ct = getFurnitureType(cur.typeId);
+    // Rearrange: a blocking piece that is no station leaves the staff zone (a table in the brewhouse, a chair in the kitchen) for the hall.
+    const inBack = mode === 'rearrange' && ct.blocks && !homeOf(ct) && !isBar(ct) && zone !== null && rectsOverlap(zone, footprintRect(cur, ct));
+    if (cur.roomId !== id || (standsWell(room, items, cur) && !inBack)) continue;
     if (mode === 'keep') {
       items = keepStation(room, back, items, cur);
       continue;
     }
     const t = getFurnitureType(cur.typeId);
+    if (homeOf(t)) {
+      items = toBag(room, items, cur); // a station never ends up in the hall: its back room is full, so it waits in the bag
+      continue;
+    }
     const was = before.get(cur.uid) ?? cur;
+    items = moveTo(items, cur, { x: -10000, y: -10000, facing: cur.facing });
+    const lifted = items.find((i) => i.uid === cur.uid)!;
     const rest = items.filter((o) => o.uid !== cur.uid && o.onItemUid !== cur.uid);
-    const pose = nearestValidPlacement(room, rest, t, cur.facing, { x: was.x, y: was.y });
-    items = pose ? moveTo(items, cur, pose) : toBag(room, items, cur);
+    const pose = t.blocks ? hallSpot(room, items, lifted, { x: was.x, y: was.y }) : nearestValidPlacement(room, rest, t, cur.facing, { x: was.x, y: was.y });
+    items = pose ? moveTo(items, lifted, pose) : toBag(room, items, lifted);
   }
+  // 3b. Rearrange: every chair and stool in the hall faces a table or the bar front (turned, or moved beside one).
+  if (mode === 'rearrange') items = seatTowardTables(room, items);
 
   // 4. Wall pieces: the ones that still hang well stay; keep -> the bag; rearrange -> the nearest wall spot, else the bag.
   for (const it of items.filter((i) => i.roomId === id && i.onItemUid === null && getFurnitureType(i.typeId).wall && !i.wallSide)) {

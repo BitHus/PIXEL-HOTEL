@@ -73,6 +73,7 @@ import { OwnAvatar3d } from './people/ownAvatar.ts';
 import type { Realm3d } from './realm/realm3d.ts';
 import { RoomView3d } from './room/roomView.ts';
 import { runTitle3d } from './title/title3d.ts';
+import { playArrival3d } from './title/arrival3d.ts';
 import { registerShapeWorld, registerWorld } from './world.ts';
 import { askGoSquare, squareEnabled } from './square/squareFlag.ts';
 import { setupNameplates3d } from './people/nameplateWire3d.ts';
@@ -135,6 +136,7 @@ async function start(): Promise<void> {
   // START BEHIND YOUR BAR: the first view of a new bar-start game sits between the avatar (behind the bar) and the table.
   const startTable = game.fresh === 'bar' ? items.find((i) => i.typeId === 'table') : undefined;
   const first = setupFirstView3d({ stage, rig, view, me, focus: startTable ? { x: (self.x + startTable.x) / 2 / U, z: (self.y + startTable.y) / 2 / U } : null });
+  if (game.fresh) void api.getPlayer().then((p) => playArrival3d(rig, ui, p.innName)); // INTRO POLISH (title/arrival3d.ts): a new game only
 
   const panels = createPanels();
   // GB1: gems from quests, the guide and finds fly as the gem beat from your head into the pill (one "+N"), not as boxed chips; in a run

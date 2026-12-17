@@ -81,9 +81,9 @@ export function wireCloud3d(env: CloudEnv, d: Cloud3dDeps): Cloud3d | null {
     clearTimer: d.clearTimer ?? ((h) => window.clearTimeout(h as number)),
     // O1: quiet while the pull card asks the same question.
     onBehind: () => {
-      if (!c.pullBusy()) d.toast('The cloud has a newer save: open Menu > Account and choose Sync now.');
+      if (!c.pullBusy()) d.toast('Newer cloud save: Menu, Account, Sync now.');
     },
-    onTooNew: () => d.toast('Server is updating. Your game is saved on this device; it will try again later.'),
+    onTooNew: () => d.toast('Server updating. Saved on this device.'),
     onNotSaving: (error) => d.toast(cloudNotSavingText(error)), // AU-4
   });
   const rawSet = d.storage.set.bind(d.storage);

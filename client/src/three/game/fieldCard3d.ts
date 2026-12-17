@@ -1,9 +1,9 @@
 // FV6 FIELD CARD (docs/PLAN-FARM-REVIVAL-4DEC.md FV6): press-and-hold a plant (or punch one that is not ripe) and a small Lantern Dark
 // card pops above it: the name (rank colour), the stage, the time left in words, and up to three plain lines from the real rules
 // (shared/src/fieldCard.ts: splice partner + clue ladder, companion row, watered only while watering is on). It replaces the "Not ripe
-// yet: N min" toast. It stays for the reading time of its text (shared readingMs), the time line ticks each second, and any press
+// yet: N min" toast. It stays a short while (shared shortTextMs, at most CARD_MAX_MS 4 s), the time line ticks each second, and any press
 // elsewhere closes it. Never a button, never over a panel (fieldCard3d.css). No rules here.
-import { fieldCard, readingMs, type GameAPI, type Plant } from '@pixel-hotel/shared';
+import { CARD_MAX_MS, fieldCard, shortTextMs, type GameAPI, type Plant } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import './fieldCard3d.css';
 
@@ -87,7 +87,7 @@ export function createFieldCard3d(ui: HTMLElement, api: GameAPI) {
       shown = s;
       card.hidden = false;
       const text = draw();
-      until = performance.now() + readingMs(text);
+      until = performance.now() + shortTextMs(text, CARD_MAX_MS); // TEXT TRIM 15 Dec: a card without a decision, at most 4 s
       if (timer === null)
         timer = setInterval(() => {
           if (!shown || performance.now() > until) return hide();

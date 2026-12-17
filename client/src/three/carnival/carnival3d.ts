@@ -114,7 +114,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (r.won) {
       h.popups?.show(r.gains);
       h.bagChanged?.();
-      toast('You won a prize token. Take it to the Prize Tent.');
+      toast('Prize token! Spend it at the Prize Tent.');
     } else toast(gaveUp ? 'The round is over. No token this time.' : 'No token this round. Thank you for playing.');
   }
   onMinigame((game, score) => void finish(game, score));
@@ -204,7 +204,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     if (v.gate.open) return void enter(me.pos);
     // Closing time: whoever is inside may walk out (the gate is not shut on them); new rounds are refused by the GameAPI.
     if (insideCarnival(me.pos)) {
-      if (said !== false) toast('The carnival is closing for today. Thank you for coming.');
+      if (said !== false) toast('The carnival closes for today.');
       said = false;
       return;
     }

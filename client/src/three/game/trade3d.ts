@@ -93,7 +93,7 @@ export function setupTrade3d(h: Trade3dHooks) {
     }
     const before = session;
     session = r.session;
-    if (session.phase === 'done' && before.phase !== 'done') toast('Test trade done. Nothing changed hands (test partner).');
+    if (session.phase === 'done' && before.phase !== 'done') toast('Test trade done: nothing changed hands.');
     draw();
     if (a.by === ME) partnerReact();
     return true;

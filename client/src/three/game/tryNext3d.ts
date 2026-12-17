@@ -31,7 +31,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   // LF6: while the guide shows, Try next is a button inside the guide card (game/guideCard3d.ts); its Menu tile steps aside.
   window.addEventListener('trynext-open', () => open());
   // LF6: 'First steps' left the Menu; the replay is a quiet button at the foot of this card (progress3d.ts hears 'guide-replay').
-  const replay = el('button', 'btn small tn-replay', 'Replay the first steps');
+  const replay = el('button', 'btn small tn-replay', 'Replay guide');
   replay.type = 'button';
   replay.addEventListener('click', () => {
     panels.close();
@@ -54,7 +54,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
     } else if (g.go === 'square') {
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
-      toast("The Seed Barrow on the castle square sells seeds: out of your tavern's front door.");
+      toast('The Seed Barrow on the castle square sells seeds.');
     } else if (g.go === 'forge') window.dispatchEvent(new CustomEvent('forge-open')); // T13B-7: the Workshop on its Forge tab (progress3d.ts)
     else panels.show(g.go);
   };

@@ -132,7 +132,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
     glug: (pitch) => audio3d.sfx('pourTick', pitch),
     toast: h.toast,
     // COLD READER round 2: say plainly why a quick tap near the tap did nothing.
-    onTapAway: () => h.toast('Hold your finger down to pour: let go when the mug is in the green.'),
+    onTapAway: () => h.toast('Hold to pour, let go in the green.'),
     // COLD READER round 2: a quick tap on a clear target (a station, another guest, floor away from the tap) acts as a normal tap.
     passTap: (s) => passTap?.(s, waitFor?.guestId ?? null) ?? false,
     // CR5 (cold reader 8 Dec): a press while the avatar still walks to the tap is kept for the pour; the fill starts at the tap.

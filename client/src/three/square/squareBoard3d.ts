@@ -8,7 +8,7 @@ import { box } from '../kit.ts';
 import { plate } from './townPieces3d.ts';
 
 /** The plaza lamp the board hangs on (a square_lamp of the square data; squareBoard3d.test.ts checks it is there). */
-export const TODAY_BOARD_LAMP: Readonly<{ col: number; row: number }> = { col: 25, row: 25 };
+export const TODAY_BOARD_LAMP: Readonly<{ col: number; row: number }> = { col: 25, row: 23 };
 
 /** The pole's ground point (world units): the middle of the lamp's cell. */
 const POLE = { x: TODAY_BOARD_LAMP.col + 0.5, z: TODAY_BOARD_LAMP.row + 0.5 };

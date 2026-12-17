@@ -94,7 +94,7 @@ export function setupRoomDrops3d(h: RoomDrops3dHooks) {
     if (v.picked.length > 0 || v.banked.length > 0) h.bagChanged();
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
-      h.toast('Bag full: make room, then walk over it again.');
+      h.toast('Bag full: make room, then walk over it.');
     }
   };
 

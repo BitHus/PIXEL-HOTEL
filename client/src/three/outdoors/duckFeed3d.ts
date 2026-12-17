@@ -30,7 +30,7 @@ export function addDuckFeeding(place: Place3d, h: DuckFeedHooks): void {
     if (!food) return false;
     audio3d.sfx('splash');
     activeParkLife()?.feed(meCells);
-    h.toast(`You throw the ducks a handful: 1 ${getMaterialType(food).name}.`);
+    h.toast(`You feed the ducks 1 ${getMaterialType(food).name}.`);
     h.afterChange();
     return true;
   }
@@ -52,7 +52,7 @@ export function addDuckFeeding(place: Place3d, h: DuckFeedHooks): void {
       if (await throwGrain()) return;
       if (hinted) return void tap.call(place, again, ground);
       hinted = true;
-      h.toast('The ducks look up, hopeful. Bring them some barley.');
+      h.toast('The ducks want barley.');
     })().finally(() => (busy = false));
     return true;
   };

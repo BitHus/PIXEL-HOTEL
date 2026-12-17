@@ -115,7 +115,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
-      h.toast('Bag full: make room, then walk over it again.');
+      h.toast('Bag full: make room, then walk over it.');
     }
   };
 

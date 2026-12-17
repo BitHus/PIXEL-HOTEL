@@ -82,7 +82,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
         const { look: next, missing } = applyOutfit(look, o, wardrobe);
         void put(next, (ok) => {
           if (!ok) say(`Outfit ${i + 1} could not be put on.`);
-          else if (missing.length > 0) say(`Outfit ${i + 1} on; not in your wardrobe: ${missing.map((id) => getClothing(id)?.name ?? id).join(', ')}.`);
+          else if (missing.length > 0) say(`Outfit ${i + 1} on. Missing: ${missing.map((id) => getClothing(id)?.name ?? id).join(', ')}.`);
           else say(`Outfit ${i + 1} on.`);
         });
       });

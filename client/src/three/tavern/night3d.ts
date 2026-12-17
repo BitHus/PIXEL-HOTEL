@@ -136,7 +136,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       toast(bellRefusedText(r.reason, r.restMs));
       return;
     }
-    toast('The bell rings! A tavern night: for 6 minutes guests come twice as often.');
+    toast('Tavern night! Twice the guests for 6 min.');
     await store.refresh();
   }
 
@@ -152,7 +152,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     /** A 'night' event from the tavern clock. */
     event(phase: 'start' | 'last_round' | 'end'): void {
       audio3d.night(phase);
-      if (phase === 'last_round') toast('Last round! No new guests now; those finishing may order once more.');
+      if (phase === 'last_round') toast('Last round! No new guests.');
       if (phase === 'end') cardWanted = true;
       void store.refresh();
     },

@@ -1,0 +1,6 @@
+[
+  {"id": "rodup_copper_keen", "name": "Keen cork bob", "rod": "copper_reel_rod", "bars": {"copper_bar": 2}, "fish": {"silver_dace": 4}, "thing": "cork_float", "effect": {"strikeMs": 120}},
+  {"id": "rodup_copper_wide", "name": "Wide brass spool", "rod": "copper_reel_rod", "bars": {"iron_bar": 2}, "fish": {"lantern_carp": 3}, "thing": "rusty_key", "effect": {"boxBonus": 4}},
+  {"id": "rodup_mithril_keen", "name": "Whisper line", "rod": "mithril_rod", "bars": {"mithril_bar": 1}, "fish": {"stripe_pike": 4}, "thing": "message_bottle", "effect": {"strikeMs": 150}},
+  {"id": "rodup_mithril_steady", "name": "Tide-glass drag", "rod": "mithril_rod", "bars": {"mithril_bar": 2}, "fish": {"moonscale_eel": 3}, "thing": "seaglass_heart", "effect": {"gravityScale": 0.9}}
+]

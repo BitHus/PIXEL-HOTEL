@@ -22,13 +22,13 @@ export function bestGuestForTrayItem(chips: readonly OrderChip[], item: Material
   return (ready ?? open[0])?.guestId ?? null;
 }
 
-/** The chip's hover text. */
+/** The chip's hover text (TEXT TRIM 15 Dec: short, the card already shows the item and its state). */
 export function chipTitle(c: Pick<OrderChip, 'state' | 'where'>): string {
   const where = c.where === 'bar' ? 'at the bar' : 'at a table';
-  if (c.state === 'ready') return c.where === 'bar' ? `A mug is ready: tap to hand it over (${where})` : `A mug is ready: tap to carry it over (${where})`;
-  if (c.state === 'pouring') return `Pouring now (${where})`;
-  if (c.state === 'queued') return `Waiting to be poured (${where})`;
-  return `Tap to pour this order (${where})`;
+  if (c.state === 'ready') return c.where === 'bar' ? `Hand over (${where})` : `Carry over (${where})`;
+  if (c.state === 'pouring') return `Pouring (${where})`;
+  if (c.state === 'queued') return `Next to pour (${where})`;
+  return `Tap to serve (${where})`;
 }
 
 /**
@@ -90,11 +90,14 @@ export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' 
   return out;
 }
 
-/** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
+/**
+ * The chip card's verb line: the ONE thing to do now, as a button word (TEXT TRIM 15 Dec, owner: 'Tap here to carry it over' is no handy
+ * button). `name` = the item's name ("Root ale"): it names the bare icon while the tavern is new (owner 8 Dec).
+ */
 export function chipVerb(c: Pick<OrderChip, 'state' | 'where' | 'riddle' | 'usual'>, name: string): string {
-  if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
-  if (c.state === 'ready') return c.where === 'bar' ? 'Tap here to hand it over' : 'Tap here to carry it over';
-  if (c.state === 'pouring') return 'Hold anywhere to pour';
-  if (c.state === 'queued') return 'Going to the tap...';
-  return `Wants ${name}: tap here`;
+  if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual' : 'Guess';
+  if (c.state === 'ready') return c.where === 'bar' ? 'Hand over' : 'Carry';
+  if (c.state === 'pouring') return 'Hold to pour';
+  if (c.state === 'queued') return 'Next...';
+  return name; // waiting: the card names the order (drink or dish); the card itself is the button
 }
