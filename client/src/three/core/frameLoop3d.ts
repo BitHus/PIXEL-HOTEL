@@ -172,7 +172,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     const behind = partition !== null && me.pos.y < partition.shift;
     xray.update(me.c.root, (townAvatar() !== null || behind) && me.c.root.visible);
     view.world.cull?.(rig.camera); // SQ3: the square's tight box cull (after every camera move of this frame)
-    if (beachFrame && panels.open === 'beach') beachFrame(stage.renderer, dt, t, rig);
+    if (beachFrame && panels.open === 'beach') beachFrame(stage.renderer, dt, t, rig, stage.night);
     else stage.renderer.render(stage.scene, rig.camera);
   }
 }

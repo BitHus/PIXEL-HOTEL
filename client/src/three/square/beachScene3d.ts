@@ -1,6 +1,7 @@
 // The shore is a 24 x 12 walkable rectangle. Keep the surf, piles and headlands outside it.
 import * as THREE from 'three';
 import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
+import { dressBeach } from './beachDress3d.ts';
 import { shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat, reducedMotion } from '../kit.ts';
@@ -28,7 +29,8 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   const slab = (p: THREE.Group, x: number, y: number, z: number, w: number, h: number, d: number, colour: PaletteName) =>
     box(p, w, h, d, colour, x, y, z, 0);
   const stone = (p: THREE.Group, x: number, y: number, z: number, r: number, colour: PaletteName) => {
-    const rock = ball(p, r, colour, x, y, z, 0);
+    // Rounded pebbles and bushes like the park's leafy trees (detail 1), not 20-face gems.
+    const rock = ball(p, r, colour, x, y, z, 1);
     rock.scale.set(1.15, 0.76, 1);
     rock.rotation.y = rand() * 3;
     return rock;
@@ -36,13 +38,15 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
 
   // In the distance the two arms of the cove frame the road. Open water wraps the whole island.
   slab(sea, 0, -1.05, 0, 130, 0.45, 130, 'navy');
-  slab(sea, 0, -0.63, 0, 80, 0.22, 65, 'sky');
+  // Deep navy water, one sky-blue band off the beach, cyan shallows: big areas stay calm (STYLE-GUIDE-FIVE R5).
+  slab(sea, 0, -0.63, 12.5, 80, 0.22, 9, 'sky');
   // The shallow shelf breaks into short steps around the rocks at either end.
   for (let i = -29; i <= 29; i++) {
     const x = i * 0.5;
     const tip = 8.52 + Math.sin(x * 0.78) * 0.23 + Math.cos(x * 1.65) * 0.11 - Math.max(0, Math.abs(x) - 12) * 0.82;
     slab(sea, x, -0.4, (tip + 4) / 2, 0.5, 0.13, tip - 4, 'cyan');
   }
+  dressBeach(shore, part, snow);
   if (snow) snowBeach(shore);
   else slab(shore, 0, -0.62, 0, 25.2, 0.62, 12, 'cream');
   for (let i = 0; i < 50; i++) {
@@ -56,7 +60,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   for (let i = 0; i < 200; i++) {
     const x = rand() * 54 - 27;
     const z = rand() * 39 - 20;
-    if (Math.abs(x) < 14 && z > -11 && z < 9) continue;
+    if ((Math.abs(x) < 14 && z > -11 && z < 9) || z < -9 || i % 2) continue;
     slab(glints, x, -0.36, z, 0.35 + rand() * 1.55, 0.018, 0.06 + rand() * 0.09, i % 4 ? 'cyan' : 'white');
   }
 
