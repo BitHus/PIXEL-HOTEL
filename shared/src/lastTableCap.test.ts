@@ -56,7 +56,7 @@ describe('D24 Last Table cap', () => {
       expect(reward.player.level).toBe(control.player.level);
       expect(Object.keys(reward.player).sort()).toEqual(Object.keys(control.player).sort());
       expect(Object.keys(reward.tavern).sort()).toEqual(Object.keys(wiped(control).tavern).sort());
-      expect(SAVE_VERSION).toBe(56);
+      expect(SAVE_VERSION).toBe(57); // 57 = the old-client guard (no shape change); the cap itself needs no bump
     });
   }
 

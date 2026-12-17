@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest';
+import { SAVE_VERSION, createNewPlayer, readSave, toSaveText } from './index.ts';
+import { idsFingerprint, repairKnownIds } from './saveIds.ts';
+
+/**
+ * OLD CLIENT GUARD (17 Dec): the ids saveRepair keeps, pinned PER SAVE VERSION. Added a block, furniture type, seed or tree kind? Then an
+ * older build would DROP it on load and save over the newer save: bump SAVE_VERSION (an identity MIGRATIONS entry is enough) and ADD a
+ * new line here for the new version. Never change the line of a version that already shipped. A removed id must be converted by a migration.
+ */
+const KNOWN_IDS_AT: Record<number, string> = {
+  56: '457:3ff0fb96', // build 41dd9640 (the live server on 17 Dec)
+  57: '483:6777db80', // + 10 blocks (granite, coast, orchard, waterside), 14 furniture types (stage, music, keepsakes), granite_seed, hurdy_gurdy_seed
+};
+
+describe('old client guard', () => {
+  it('the ids save repair keeps are pinned for this SAVE_VERSION (a new id needs a bump)', () => {
+    const now = idsFingerprint(repairKnownIds());
+    expect(KNOWN_IDS_AT[SAVE_VERSION], `new or changed repair ids (${now}): bump SAVE_VERSION and add a line for it`).toBe(now);
+  });
+
+  it('a version line is never reused: every pinned version has its own list', () => {
+    const lines = Object.values(KNOWN_IDS_AT);
+    expect(new Set(lines).size).toBe(lines.length);
+    expect(Math.max(...Object.keys(KNOWN_IDS_AT).map(Number))).toBe(SAVE_VERSION);
+  });
+
+  it('a SAVE 56 save with the new blocks and seeds loads at 57 with nothing dropped', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'granite', hits: 0, hitAt: 0 }];
+    hotel.blocks['6,5'] = [{ id: 'stone', hits: 0, hitAt: 0 }, { id: 'sea_brick', hits: 0, hitAt: 0 }];
+    hotel.plants['7,7'] = { seed: 'granite_seed', plantedAt: 0, readyAt: 1 };
+    s.realm.plants['3,4,3'] = { seed: 'granite_seed', plantedAt: 0, readyAt: 1 };
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 56;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+});

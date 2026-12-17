@@ -452,6 +452,11 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
     return { ...state, rooms: markApartOffer(state.rooms as Room[]) };
   },
+  // 56 -> 57 (OLD CLIENT GUARD, 17 Dec): no shape change. Builds after 41dd9640 added blocks (granite, coast, orchard, waterside), seeds
+  // (granite_seed, hurdy_gurdy_seed) and more that an older build does not know: its save repair (saveRepair.ts) DROPS unknown blocks and
+  // plants and then saves over the newer save (and the cloud). The version goes up so an older build refuses these saves ('too_new')
+  // instead. Every new id that saveRepair would drop needs a bump: saveIds.test.ts fails until it gets one.
+  56: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
