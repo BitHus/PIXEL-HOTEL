@@ -10,6 +10,7 @@
 2026-12-17 [Tavern] Calmer nights: the bell keeps only the 90-second opening rush. The Mixed round, the three night goals and Race again / hold-OPEN rematch are switched off (config MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, RUSH_REMATCH_ENABLED; code kept; old letters reworded).
 2026-12-17 [Packs] Glowshroom, Aurora glass and the Song block left the Random Blocks pack (splice only; 30 blocks remain, rank odds unchanged).
 2026-12-17 [South Beach] The shore now matches the town: the castle wall, red roofs and round trees stand behind the dunes, the light follows day and night with soft shadows and lantern glow, and boats, crates and dune grass dress the cove.
+2026-12-17 [Crypt] Free-standing pillars in crypt rooms are stone columns, or broken stumps when they stand between you and the camera. Walls stand out more from the floor, with a shadow at their foot.
 2026-12-17 [Mine and crypt] Crypt walls are chunky stone blocks with rounded tops and calm caps, without glowing tile tops or gold trays in the room. Mine caves have real rock walls with timber frames.
 2026-12-17 [Fishing] Hold a rod and tap a green gauge to cast beside a dock. Row planting leaves running water open. Buyable furniture and blocks show the Catalog price once.
 2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.

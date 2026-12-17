@@ -47,6 +47,15 @@ export function wallCells(m: DungeonMap): Cell[] {
   return out;
 }
 
+/** WALLS 17 DEC round 2: free-standing pillars = wall cells (not solid props) whose four sides are all floor; drawn as columns. */
+export function pillarCells(m: DungeonMap): Set<number> {
+  const out = new Set<number>();
+  for (const w of wallCells(m)) {
+    if (isFloor(m, w.c - 1, w.r) && isFloor(m, w.c + 1, w.r) && isFloor(m, w.c, w.r - 1) && isFloor(m, w.c, w.r + 1)) out.add(w.r * m.cols + w.c);
+  }
+  return out;
+}
+
 /** RT1 (FIXLIST M-2): how far past the seen blocks the dim rock silhouettes reach (Chebyshev blocks). */
 export const CRYPT_GHOST_RING = 2;
 

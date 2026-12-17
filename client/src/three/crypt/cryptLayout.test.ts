@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor, type DungeonMap } from '@pixel-hotel/shared';
-import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, evenLowRuns, floorCells, lowWall, gateAcrossX, nearestOnScreen, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
+import { CRYPT_GHOST_RING, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, SIDES, ghostCells, canSee, capLips, easeToward, evenLowRuns, floorCells, lowWall, gateAcrossX, nearestOnScreen, pillarCells, propLook, torchCells, wallCells, wallCut, wallNorth } from './cryptLayout.ts';
 
 describe('crypt 3D layout', () => {
   const plan = generateFloor(1234, 1, 1);
@@ -127,5 +127,19 @@ describe('crypt 3D layout', () => {
     const map = { cols: 3, rows: 3, blocks: rows.join('').split('').map((ch) => (ch === 'f' ? 'floor' : 'wall')) } as unknown as DungeonMap;
     expect(wallNorth(map, 1, 1)).toBe(true);
     expect(wallNorth(map, 1, 2)).toBe(false);
+  });
+});
+
+describe('crypt pillars (WALLS 17 DEC round 2)', () => {
+  it('a pillar is a drawn wall cell with floor on all four sides; a tiny map finds its one pillar', () => {
+    const blocks = ['wall', 'wall', 'wall', 'wall', 'wall', 'wall', 'floor', 'floor', 'floor', 'wall', 'wall', 'floor', 'wall', 'floor', 'wall', 'wall', 'floor', 'floor', 'floor', 'wall', 'wall', 'wall', 'wall', 'wall', 'wall'];
+    const tiny = { cols: 5, rows: 5, blocks, decor: [] } as unknown as DungeonMap;
+    expect([...pillarCells(tiny)]).toEqual([12]);
+    const m = generateFloor(1234, 1, 1).map;
+    const walls = new Set(wallCells(m).map((w) => w.r * m.cols + w.c));
+    for (const k of pillarCells(m)) {
+      expect(walls.has(k)).toBe(true);
+      for (const d of [-1, 1, -m.cols, m.cols]) expect(m.blocks[k + d]).toBe('floor');
+    }
   });
 });

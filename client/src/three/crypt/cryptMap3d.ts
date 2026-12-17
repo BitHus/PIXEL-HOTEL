@@ -10,13 +10,13 @@ import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { mergeInto, staticMeshes } from '../room/mergeStatic.ts';
-import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
+import { CRYPT_CHAMFER, CRYPT_WALL_FRONT, CRYPT_WALL_H, CRYPT_WALL_STUB, evenLowRuns, ghostCells, pillarCells, cellHash, frontWall, floorCells, gateAcrossX, lowWall, propBurns, propFloorCells, propLook, torchCells, wallCells, wallCut, wallNorth, type Cell, type PropLook } from './cryptLayout.ts';
 import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
 import { CryptDressing3d } from './cryptDressing3d.ts';
-import { cryptCapTexture, cryptStoneFace, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
+import { cryptCapTexture, cryptStoneFace, pillarGeometry, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
 const GHOST_H = 1.85;
@@ -34,6 +34,12 @@ const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.03, 0);
 const wallGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 /** WALLS 17 DEC: a wall block with softly chamfered top edges (chunky rounded, like the game's blocks); groups: 0 sides, 1 top. */
 const blockGeo = rockGeometry(0.06, CRYPT_CHAMFER, 0);
+/** WALLS 17 DEC round 2: free-standing pillars (cryptLayout.pillarCells) as columns, and the stump a cut pillar drops to. */
+const pillarGeo = pillarGeometry(false);
+const stumpGeo = pillarGeometry(true);
+const PILLAR_STUMP_H = 0.6;
+/** Floor next to a wall or pillar darkens this much per wall side (the contact shadow at the wall's foot). */
+const FOOT_SHADE = 0.14;
 const bracketGeo = new THREE.BoxGeometry(0.1, 0.34, 0.12).translate(0, 0.17, 0);
 /** The wall torch flames: the chunky layered flame (fx/flame3d.ts), instanced; matrices flicker them, the shader sways them. */
 function cryptFlames(): THREE.InstancedMesh {
@@ -166,6 +172,10 @@ export class CryptMap3d {
    *  (the old dark cap with pale lips and gold rims read as trays or holes in the room). */
   private readonly lowWallMats: THREE.MeshStandardMaterial[];
   private lowWalls = instanced(blockGeo, new THREE.MeshBasicMaterial(), 1);
+  /** WALLS 17 DEC round 2: free-standing pillars, full and cut to a stump (two draw calls each: sides, tops). */
+  private pillarSet = new Set<number>();
+  private pillars = instanced(pillarGeo, new THREE.MeshBasicMaterial(), 1);
+  private stumps = instanced(stumpGeo, new THREE.MeshBasicMaterial(), 1);
   /** FIXLIST S-11: wall banners (rod, cloth, gold), shown only while their wall stands at full height. */
   private readonly bannerGeos = wallBannerGeos();
   private readonly bannerMeshes: THREE.InstancedMesh[];
@@ -233,9 +243,9 @@ export class CryptMap3d {
     // RUN 3D-1 #6: the cap lighter than the sides (top-lit) so walls and floor read apart. WALLS 17 DEC: one seamless matte flagstone
     // cap (the old per-cell pale rim + glow made every wall top its own glowing tile); low walls share it, a shade darker.
     const capMap = cryptCapTexture();
-    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.1, roughness: 1 });
+    const top = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.16, roughness: 1 });
     this.wallMats = [side, top];
-    const lowTop = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.06, color: '#c8ccd8', roughness: 1 });
+    const lowTop = new THREE.MeshStandardMaterial({ map: capMap, emissiveMap: capMap, emissive: '#ffffff', emissiveIntensity: 0.12, color: '#e0e4ec', roughness: 1 });
     this.lowWallMats = [side, lowTop];
     const cloth = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.95 });
     this.bannerMeshes = [
@@ -286,10 +296,12 @@ export class CryptMap3d {
     const start = { c: Math.floor(run.player.x / 32), r: Math.floor(run.player.y / 32) };
     this.puddles.setFloor(m, start, mood.puddles);
     this.cols = m.cols;
-    this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts);
+    this.group.remove(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);
     this.floor.dispose();
     this.walls.dispose();
     this.lowWalls.dispose();
+    this.pillars.dispose();
+    this.stumps.dispose();
     this.ghosts.dispose();
     this.ground.setFloor(m.cols, m.rows);
     this.ghostAt = [];
@@ -300,7 +312,10 @@ export class CryptMap3d {
     this.walls = instanced(blockGeo, this.wallMats, this.wallsAt.length);
     this.lowWalls = instanced(blockGeo, this.lowWallMats, this.wallsAt.length);
     this.ghosts = instanced(wallGeo, this.ghostMat, m.cols * m.rows);
-    this.group.add(this.floor, this.walls, this.lowWalls, this.ghosts);
+    this.pillarSet = pillarCells(m);
+    this.pillars = instanced(pillarGeo, this.wallMats, this.pillarSet.size);
+    this.stumps = instanced(stumpGeo, this.wallMats, this.pillarSet.size);
+    this.group.add(this.floor, this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps);
     this.lowCells = new Set();
     this.wallBanners = [];
     this.torches = torchCells(m);
@@ -416,7 +431,15 @@ export class CryptMap3d {
         const h = 0.82 + (cellHash(f.c, f.r, 2) % 5) * 0.05;
         const tone = FLOOR_TONES[cellHash(Math.floor(f.c / 3), Math.floor(f.r / 3), 9) % FLOOR_TONES.length]!;
         const ft = this.mood?.floorTint ?? [1, 1, 1];
-        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * h * ft[0], tone[1] * h * ft[1], tone[2] * h * ft[2]));
+        // WALLS 17 DEC round 2: a contact shadow at the foot of walls and pillars (walls and floor read apart, blocks sit ON the floor).
+        const bl = run.map.blocks;
+        let sides = 0;
+        for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+          const k = (f.r + dr) * this.cols + f.c + dc;
+          if (f.c + dc >= 0 && f.c + dc < this.cols && bl[k] !== undefined && bl[k] !== 'floor') sides++;
+        }
+        const ao = h * (1 - Math.min(2, sides) * FOOT_SHADE);
+        this.floor.setColorAt(n, this.tint.setRGB(tone[0] * ao * ft[0], tone[1] * ao * ft[1], tone[2] * ao * ft[2]));
         n++;
       }
       this.floor.count = n;
@@ -467,9 +490,25 @@ export class CryptMap3d {
       // FIXLIST CX-9: a low run broken by one or two full blocks drops low as one piece (one continuous cap per run).
       const heights = evenLowRuns(raw, cols);
       const wt = this.mood?.floorTint ?? [1, 1, 1];
+      let pn = 0;
+      let sn = 0;
       for (const [k, h] of heights) {
         const c = k % cols;
         const r = (k - c) / cols;
+        if (this.pillarSet.has(k)) {
+          // A lone pillar: a column at full height, a solid stump when cut or low (never a flat tile); hashed quarter turn.
+          const stump = lowWall(h);
+          if (stump) this.lowCells.add(k);
+          this.q.setFromAxisAngle(this.v.set(0, 1, 0), (cellHash(c, r, 8) % 4) * (Math.PI / 2));
+          this.m.compose(this.v.set(c + 0.5, 0, r + 0.5), this.q, this.s.set(1, stump ? PILLAR_STUMP_H : h, 1));
+          this.q.identity();
+          const mesh = stump ? this.stumps : this.pillars;
+          const i = stump ? sn++ : pn++;
+          mesh.setMatrixAt(i, this.m);
+          const ps = 1.05 + (cellHash(c, r, 6) % 3) * 0.04;
+          mesh.setColorAt(i, this.tint.setRGB(ps * wt[0], ps * wt[1], ps * wt[2]));
+          continue;
+        }
         this.m.compose(this.v.set(c + 0.5, 0, r + 0.5), this.q, this.s.set(1, h, 1));
         const isLow = lowWall(h);
         if (isLow) this.lowCells.add(k);
@@ -482,9 +521,12 @@ export class CryptMap3d {
       }
       this.walls.count = n;
       this.lowWalls.count = low;
+      this.pillars.count = pn;
+      this.stumps.count = sn;
       // WALLS 17 DEC: the pale S-2 lips are gone: low walls are the same chunky stone as the full ones, their chamfer marks the edge.
       const solid = new Set(propFloorCells(run.map).map((p) => p.r * cols + p.c));
-      this.dressing.layout(run.map, heights, this.lowCells, seen, solid);
+      // Pillars carry no rims, chains, sconces or webs (they hung off a square face that a round column does not have).
+      this.dressing.layout(run.map, heights, new Set([...this.lowCells, ...this.pillarSet]), seen, solid);
       // RT1: dim rock: behind and beside you a dim step above the walls (GHOST_H); on the camera side none at all (two rows of dark low
       // tops read as a black slab again: the rubble ground shows there instead).
       let gn = 0;
@@ -502,7 +544,7 @@ export class CryptMap3d {
         this.ghosts.setColorAt(gn++, this.tint.setRGB(gs * gt[0], gs * gt[1], gs * gt[2]));
       }
       this.ghosts.count = gn;
-      for (const mesh of [this.walls, this.lowWalls, this.ghosts]) {
+      for (const mesh of [this.walls, this.lowWalls, this.ghosts, this.pillars, this.stumps]) {
         mesh.instanceMatrix.needsUpdate = true;
         if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       }
@@ -511,7 +553,8 @@ export class CryptMap3d {
       let t = 0;
       for (const c of this.torches) {
         if (!seen.has((c.r + 1) * cols + c.c) || this.lowCells.has(c.r * cols + c.c) || t >= 64) continue;
-        this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04);
+        // A torch on a pillar sits on the column's face (radius 0.3, not the block's 0.5).
+        this.m.makeTranslation(c.c + 0.5, 0.95, c.r + 1.04 - (this.pillarSet.has(c.r * cols + c.c) ? 0.2 : 0));
         this.brackets.setMatrixAt(t++, this.m);
       }
       this.brackets.count = t;
@@ -520,7 +563,7 @@ export class CryptMap3d {
       const [rodM, clothM, goldM] = this.bannerMeshes as [THREE.InstancedMesh, THREE.InstancedMesh, THREE.InstancedMesh];
       for (const wb of this.wallBanners) {
         const wall = (wb.r - 1) * cols + wb.c;
-        if (!seen.has(wb.r * cols + wb.c) || this.lowCells.has(wall) || !heights.has(wall)) continue;
+        if (!seen.has(wb.r * cols + wb.c) || this.lowCells.has(wall) || this.pillarSet.has(wall) || !heights.has(wall)) continue;
         this.m.makeTranslation(wb.c + 0.5, 0, wb.r + 0.5);
         for (const mesh of this.bannerMeshes) mesh.setMatrixAt(b, this.m);
         clothM.setColorAt(b, this.tint.set(hex(wb.navy ? 'navy' : 'crimson')));
@@ -576,7 +619,7 @@ export class CryptMap3d {
       if (!seen.has((c.r + 1) * this.cols + c.c) || this.lowCells.has(c.r * this.cols + c.c)) continue;
       const k = 0.85 + Math.sin(t * 11 + i * 1.7) * 0.1 + Math.sin(t * 23 + i) * 0.05;
       const low = this.look.flame;
-      this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
+      this.m.compose(this.v.set(c.c + 0.5, 1.29, c.r + 1.04 - (this.pillarSet.has(c.r * this.cols + c.c) ? 0.2 : 0)), this.q, this.s.set(0.4 + 0.6 * low, k * low, 0.4 + 0.6 * low));
       this.flames.setColorAt(n, this.flameTint);
       this.flames.setMatrixAt(n++, this.m);
     }
