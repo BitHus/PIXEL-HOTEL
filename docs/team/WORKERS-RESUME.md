@@ -1,3 +1,8 @@
+## 18 Dec START HERE (owner closed 17 Dec late)
+1. Build first: walk over a South Beach find to take it (top of docs/ROADMAP.md).
+2. Then: tester pass on live; open from 17 Dec: drag-place walks closer, land view rescans whole grid after each hit (docs/PERF-17DEC.md), two-maps proposal waits for the owner's yes, tavern slice B needs owner choices, bare-land second world question (PLAN-SPLICE-TREE L1).
+3. Work copy C:\Users\ajren\pb-work (branch merge/15dec). Ship in bigger bundles; max 6 workers, one tester. PB_NEWCOMERS is ON.
+
 ## 17 Dec late: LIVE ee017cc4 (SAVE 58). OWNER: start nothing new. Only pb-tavern + pb-perf wrapping up, then one last ship.
 ## 17 Dec: added worker pb-perf (perf/scale, optimise round).
 ## 17 Dec ~21:20: LIVE ad7bf199. READY bundle: giant 133dc8ab, dig feel 56163301. RUNNING: face(fix), splice art, tavern neat, find glow, city ground, newcomers (pb-newcomers). 6 slots full.
