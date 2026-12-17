@@ -3,7 +3,7 @@
 // health bar once hurt; ground drops (OB-8 run.drops: pop arc from shared popHeight, bob, magnet, then a fly into the avatar) and gem
 // piles. Draws only: positions and states come from the run (shared/ rules).
 import * as THREE from 'three';
-import { CRYPT_EYES_PX, DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy } from '@pixel-hotel/shared';
+import { CRYPT_EYES_PX, DUNGEON_BLOCK, popHeight, windupProgressOf, type DungeonRun, type Enemy, type Rank } from '@pixel-hotel/shared';
 import { disposeGeometry, disposeOwn } from '../core/disposeTree.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
 import { GemField, type GemSpot } from '../fx/gems3d.ts';
@@ -14,6 +14,8 @@ import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
 import { eyesInDark } from './darkEyes.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
+import { lootPop } from '../fx/lootPop.ts';
+import { reducedMotion } from '../core/particles3d.ts';
 
 const U = DUNGEON_BLOCK;
 /** Draw-only: an enemy body never comes nearer the avatar than this (world units; RUN 3D-3 #10). */
@@ -59,7 +61,13 @@ interface DropView {
   x: number;
   z: number;
   fly: number;
+  /** DIG + FIGHT FEEL: when it showed (s) and its rank: it hops out of the fallen enemy (fx/lootPop.ts). */
+  born: number;
+  rank: Rank;
 }
+
+/** The height (world units) a crypt drop hops out from: about an enemy's chest. */
+const LOOT_FROM_H = 0.5;
 
 export class CryptMobs3d {
   readonly group = new THREE.Group();
@@ -71,6 +79,8 @@ export class CryptMobs3d {
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
   private now = 0;
+  /** DIG + FIGHT FEEL: called once when a drop hops out (x, z world units, its rank): the host's sparkle for rare loot. */
+  onPop: ((x: number, z: number, rank: Rank) => void) | null = null;
   /** D11: the glinting eye pairs of awake enemies beyond the light (fog off: they glow through the dark). */
   private readonly eyes: THREE.InstancedMesh;
   private readonly eyeM = new THREE.Matrix4();
@@ -316,6 +326,7 @@ export class CryptMobs3d {
     spots.length = 0;
     const k = followK(dtS);
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
+    const reduced = reducedMotion();
     for (const d of run.drops ?? []) {
       if (d.item === 'gem') {
         spots.push({ id: `d${d.id}`, value: d.qty, x: d.x / U, z: d.y / U, lift: popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0) });
@@ -324,15 +335,18 @@ export class CryptMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: buildDrop(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1 };
+        v = { root: buildDrop(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: t, rank: d.rank };
         this.drops.set(d.id, v);
         this.group.add(v.root);
+        this.onPop?.(v.x, v.z, d.rank);
       }
       v.x += (d.x / U - v.x) * k;
       v.z += (d.y / U - v.z) * k;
       const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
       const arc = d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0;
-      v.root.position.set(v.x, 0.14 + popHeight(d) / U + bob + arc, v.z);
+      const pop = lootPop(t - v.born, v.rank, LOOT_FROM_H, reduced);
+      v.root.position.set(v.x, 0.14 + popHeight(d) / U + pop.lift + bob + arc, v.z);
+      v.root.scale.setScalar(pop.scale);
       v.root.rotation.y = t * 2 + d.id;
     }
     for (const [id, v] of this.drops) {
