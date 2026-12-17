@@ -19,6 +19,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { bubble, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
@@ -39,6 +40,8 @@ const TOWN_STALE_MS = 600;
 /** SQ8: between two strokes of the hour bell. */
 const BELL_GAP_MS = 1600;
 
+/** FISHING FEEL 17 DEC cue throttle gaps in ms (fishCues3d.ts). */
+const FISH_CUE_GAP_MS = { nibble: 150, strike: 300, zing: 380, creak: 700, leap: 250, landed: 800 } as const;
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
 const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250 } as const;
 
@@ -527,6 +530,14 @@ class Audio3d {
   fish(t: string): void {
     const s = fishSfx(t);
     if (s) this.sfx(s);
+  }
+
+  /** FISHING FEEL 17 DEC (fishCues3d.ts): the nibble plip, the strike zing, the line singing on a tug (`x` = tension 0..1), the rod creak,
+   *  a fish breaking the surface (`x` = size 0..1) and the landed flourish (`rank`). */
+  fishCue(kind: 'nibble' | 'strike' | 'zing' | 'creak' | 'leap' | 'landed', x = 0, rank: Rank = 'common'): void {
+    const parts = kind === 'nibble' ? nibblePlip(Math.random) : kind === 'strike' ? strikeZing() : kind === 'zing' ? lineZing(x, Math.random)
+      : kind === 'creak' ? rodCreak(Math.random) : kind === 'leap' ? fishSplash(x, Math.random) : landedFlourish(rank);
+    this.cue(parts, { key: `fish_${kind}`, gapMs: FISH_CUE_GAP_MS[kind] });
   }
 
   /** The catch bar while reeling: a tick each time it passes another tenth, higher as it fills. */

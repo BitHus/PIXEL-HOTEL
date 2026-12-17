@@ -10,7 +10,7 @@ import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -38,6 +38,9 @@ import { onlineLinks } from '../online/onlineLinks.ts';
 import { reelFeedback } from '../../lakeside/lakeFeel.ts';
 import { createFishWater, createSplash } from './fishWater3d.ts';
 import { createBiteMark } from './biteMark3d.ts';
+import { createFishLeap } from './fishLeap3d.ts';
+import { createFishLine } from './fishLine3d.ts';
+import { fightLeapNow, lineHum, lineSag, rodKick, rodLoad, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
 import {
@@ -249,9 +252,10 @@ export function setupLake3d(h: Lake3dHooks) {
   bobber.visible = false;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.16, 20).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
   const LINE_N = 16;
-  const lineGeo = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(LINE_N * 3), 3));
-  const line = new THREE.Line(lineGeo, new THREE.LineBasicMaterial({ color: 0xead4aa, transparent: true, opacity: 0.85 }));
-  line.frustumCulled = false;
+  // FISHING FEEL 17 DEC: a round thread (fishLine3d.ts), not a 1-pixel GL line: it read as a loose hair on a phone.
+  const linePts = new Float32Array(LINE_N * 3);
+  const thread = createFishLine(LINE_N);
+  const line = thread.mesh;
   line.visible = false;
   // A soft halo on the water round the floating bobber, so it is easy to find on a phone (RUN 3D-1 #15).
   const halo = new THREE.Mesh(new THREE.RingGeometry(0.24, 0.36, 24).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0, depthWrite: false }));
@@ -259,6 +263,13 @@ export function setupLake3d(h: Lake3dHooks) {
   // The line, bobber, ring and halo: their own group, in the lake's group or (W6) moved into the realm scene for a pond cast.
   const fishGroup = new THREE.Group();
   fishGroup.add(bobber, ring, halo, line, mark.sprite, splash.mesh, water.one, word.sprite);
+  // FISHING FEEL 17 DEC: the fish breaking the surface (fight leaps, the catch flying out to the angler) and the rod's bend spring.
+  const leap = createFishLeap();
+  fishGroup.add(leap.group);
+  let rod: RodSpring = { x: 0, v: 0 };
+  let lastLeapAt = -1e9;
+  let wakeMs = 0;
+  const RING_WHITE = new THREE.Color(0xffffff);
   const LINE_CALM = new THREE.Color(0xead4aa);
   const LINE_TAUT = new THREE.Color(0xe43b44);
   // The drifting shadows swim over the lake's water cells (cell centres, world units).
@@ -356,12 +367,15 @@ export function setupLake3d(h: Lake3dHooks) {
     redNote = false;
     diveDip = 0;
     bead.visible = false;
+    me.c.bendHeld(null, 0);
+    rod = { x: 0, v: 0 };
     me.c.hold(null);
   }
   function stopFishing(): void {
     if (!session && !casting) return;
     gen++;
     void api.fishStop();
+    leap.clear();
     endFishing();
   }
   window.addEventListener('keydown', (e) => {
@@ -413,7 +427,7 @@ export function setupLake3d(h: Lake3dHooks) {
     casting = true;
     bar.show(true);
     bar.set('wait', 'common');
-    me.c.hold('rod');
+    me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
     audio3d.sfx('cast');
     return my;
   }
@@ -541,7 +555,29 @@ export function setupLake3d(h: Lake3dHooks) {
     // FISHING 10 Dec: a new burst in the reel is a tug on the line (a light buzz).
     if (s.phase === 'reel') {
       // D3: every strain move buzzes in its own weight (a dash a tick, a heavy pull longer, a dive the hardest).
-      if (tugNow(prevMood, s.fishMood)) haptic(s.fight ? tugBuzz(s.fishMood) : 'tug');
+      if (tugNow(prevMood, s.fishMood)) {
+        haptic(s.fight ? tugBuzz(s.fishMood) : 'tug');
+        // FISHING FEEL 17 DEC: the tug SHOWS and SOUNDS: the rod snaps down, the line sings, the water thrashes, a dash may leap clear.
+        rod.v += rodKick('tug');
+        audio3d.fishCue('zing', s.tension ?? 0.4);
+        const wet = thrashSplash(s.fishMood);
+        if (wet > 0) splash.burst(bobber.position, wet);
+        const now = performance.now();
+        if (s.cm !== null && !leap.busy && fightLeapNow(prevMood, s.fishMood, now - lastLeapAt, Math.random())) {
+          lastLeapAt = now;
+          const side = s.fishFace === 'right' ? 1 : -1;
+          const me3 = me.c.root.position;
+          const ox = bobber.position.x - me3.x;
+          const oz = bobber.position.z - me3.z;
+          const ol = Math.hypot(ox, oz) || 1;
+          audio3d.fishCue('leap', 0.4);
+          splash.burst(bobber.position, 0.8);
+          leap.fight({ x: bobber.position.x, y: target?.y ?? bobber.position.y, z: bobber.position.z }, { x: (-oz / ol) * side, z: (ox / ol) * side }, shadowLength(s.cm), s.rank, (at) => {
+            splash.burst(at, 1);
+            audio3d.fishCue('leap', 0.7);
+          });
+        }
+      }
       prevMood = s.fishMood;
       // D3: a red line says 'let go' under the bar (three words), back to the fight's note once it has eased.
       const red = redLineNote(redNote, s.tension);
@@ -553,11 +589,16 @@ export function setupLake3d(h: Lake3dHooks) {
       audio3d.fish(e.t);
       if (e.t === 'bite') {
         if (roundLine) bar.note('');
+        rod.v += rodKick('bite');
+        (ring.material as THREE.MeshBasicMaterial).color.copy(RING_WHITE);
         ringAge = 0;
         mark.show(true);
         splash.burst(at, 0.7);
         haptic('bite'); // HF1: through the one helper (was a raw 40 ms buzz that ignored the Vibration switch)
       } else if (e.t === 'hooked') {
+        // FISHING FEEL 17 DEC: THE STRIKE: the rod whips back, the line zings tight.
+        rod.v += rodKick('hooked');
+        audio3d.fishCue('strike');
         mark.show(false);
         splash.burst(at, e.perfect ? 1.4 : 1);
         if (e.perfect) word.show('perfect', at); // F2
@@ -566,8 +607,19 @@ export function setupLake3d(h: Lake3dHooks) {
         haptic('tug');
       } else if (e.t === 'nibble') {
         ringAge = 350; // a small ring (the second half of the bite ring)
-      } else if (e.t === 'caught') splash.burst(at, 1.4);
-      else if (e.t === 'escaped') {
+        rod.v += rodKick('nibble');
+        audio3d.fishCue('nibble');
+      } else if (e.t === 'caught') {
+        // FISHING FEEL 17 DEC: the catch flies out of the water to the angler (glowing from rare up), a ring in the rank colour.
+        splash.burst(at, 1.4);
+        ringAge = 0;
+        (ring.material as THREE.MeshBasicMaterial).color.set(e.rank === 'common' ? '#ffffff' : (PALETTE[RANK_COLORS[e.rank]] ?? '#ffffff'));
+        fishGroup.updateWorldMatrix(true, false);
+        const hand = fishGroup.worldToLocal(me.c.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.7, 0)));
+        if (e.cm !== null) leap.landed({ x: at.x, y: target?.y ?? at.y, z: at.z }, hand, shadowLength(e.cm), e.rank);
+        audio3d.fishCue('landed', 0, e.rank);
+      } else if (e.t === 'escaped') {
+        rod.v += rodKick('escaped');
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
         toast((e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!') + progress, retryAction(round));
@@ -626,6 +678,7 @@ export function setupLake3d(h: Lake3dHooks) {
    *  a guessed point 0.75 ahead at a fixed height 1.55 in the avatar parent's space, which floated off the rod (and off the realm's
    *  ground height). Fallback without the rod model: above the avatar's root, in world space too. */
   const tipW = new THREE.Vector3();
+  const BEND_TO = new THREE.Vector3();
   const rodTip = (): THREE.Vector3 => {
     if (!me.c.heldTip(tipW)) {
       me.c.root.updateWorldMatrix(true, false);
@@ -634,13 +687,22 @@ export function setupLake3d(h: Lake3dHooks) {
     fishGroup.updateWorldMatrix(true, false);
     return fishGroup.worldToLocal(tipW.clone());
   };
-  const drawLine = (from: THREE.Vector3, to: THREE.Vector3, sag: number): void => {
-    const a = lineGeo.attributes.position as THREE.BufferAttribute;
+  /** FISHING FEEL 17 DEC: `sag` hangs the slack line (fishFeel lineSag); `strain` 0..1 makes a taut line hum sideways (lineHum). */
+  const drawLine = (from: THREE.Vector3, to: THREE.Vector3, sag: number, strain = 0, t = 0): void => {
+    // Sideways = across the line on the water (x/z).
+    const lx = to.x - from.x;
+    const lz = to.z - from.z;
+    const ll = Math.hypot(lx, lz) || 1;
     for (let i = 0; i < LINE_N; i++) {
       const k = i / (LINE_N - 1);
-      a.setXYZ(i, from.x + (to.x - from.x) * k, from.y + (to.y - from.y) * k - Math.sin(k * Math.PI) * sag, from.z + (to.z - from.z) * k);
+      const hum = strain > 0 ? lineHum(strain, k, t) : 0;
+      // A hanging line: the sag is deepest a little past the middle (the rod tip is higher than the bobber).
+      const drop = Math.sin(k * Math.PI) * (1 - 0.25 * Math.cos(k * Math.PI)) * sag;
+      linePts[i * 3] = from.x + lx * k - (lz / ll) * hum;
+      linePts[i * 3 + 1] = from.y + (to.y - from.y) * k - drop;
+      linePts[i * 3 + 2] = from.z + lz * k + (lx / ll) * hum;
     }
-    a.needsUpdate = true;
+    thread.set(linePts);
     line.visible = true;
   };
 
@@ -651,6 +713,7 @@ export function setupLake3d(h: Lake3dHooks) {
     ring.scale.setScalar(1 + ringAge / 200);
     splash.update(dtMs);
     word.update(dtMs);
+    leap.update(dtMs, t);
     const s = session;
     if (!s || !target) {
       if (!casting) line.visible = false;
@@ -696,10 +759,21 @@ export function setupLake3d(h: Lake3dHooks) {
       diveDip += ((s.fishMood === 'dive' ? DIVE_DIP : 0) - diveDip) * Math.min(1, dtMs / (s.fishMood === 'dive' ? 90 : 250));
       y -= diveDip;
       bar.set('reel', s.rank, r, fb);
+      // FISHING FEEL 17 DEC: a fish on the move leaves a little wake at the bobber (faster = more often and bigger).
+      wakeMs -= dtMs;
+      const speed = Math.abs(s.fishVel) / Math.max(1, fishTopSpeed(s.rank, s.fishPower ?? 1));
+      if (wakeMs <= 0 && speed > 0.25) {
+        splash.burst(bobber.position, 0.2 + 0.4 * Math.min(1, speed));
+        wakeMs = 420 - 220 * Math.min(1, speed);
+      }
     }
     // The bobber tips over on a nibble and rocks while the fish pulls.
     bobber.rotation.z = st.look === 'nibble' ? 0.35 : st.look === 'reel' ? Math.sin(t * 9) * (0.2 + 0.3 * strain) : Math.sin(t * 1.7) * 0.06;
     bobber.visible = true;
+    // FISHING FEEL 17 DEC: the rod bends toward the line by its load (a spring: twitches, yanks and the strike's whip ease out).
+    rod = springStep(rod, castAge !== null ? 0 : rodLoad(st.look, strain, s.fishMood), dtMs);
+    if (st.look === 'reel' && strain > 0.7) audio3d.fishCue('creak');
+    me.c.bendHeld(fishGroup.localToWorld(BEND_TO.copy(bobber.position)), rod.x);
     const tip = rodTip();
     if (castAge !== null) {
       castAge += dtMs;
@@ -726,8 +800,9 @@ export function setupLake3d(h: Lake3dHooks) {
       const yaw = s.phase === 'reel' ? Math.atan2(-ox * right, -oz * right) : Math.atan2(sz - bobber.position.z, bobber.position.x - sx);
       water.place(new THREE.Vector3(sx, wy, sz), yaw, s.phase === 'reel' ? 0.5 : shadowOpacity(dist), t);
     } else water.place(null, 0, 0, t);
-    (line.material as THREE.LineBasicMaterial).color.copy(LINE_CALM).lerp(LINE_TAUT, strain);
-    drawLine(tip, bobber.position.clone().add(new THREE.Vector3(0, 0.12 * BOBBER_SCALE, 0)), s.phase === 'reel' ? 0.02 * (1 - strain) : s.phase === 'bite' ? 0.04 : 0.18);
+    thread.material.color.copy(LINE_CALM).lerp(LINE_TAUT, strain);
+    const end = bobber.position.clone().add(new THREE.Vector3(0, 0.12 * BOBBER_SCALE, 0));
+    drawLine(tip, end, castAge !== null ? 0.18 : lineSag(st.look, tip.distanceTo(end), strain), st.look === 'reel' ? strain : 0, t);
     acc += dtMs;
     if (stepping) return;
     stepping = true;

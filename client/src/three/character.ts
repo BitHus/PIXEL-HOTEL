@@ -8,7 +8,11 @@ import { U } from './kit.ts';
 import { prefersReducedMotion } from './core/drawer3d.ts';
 import { figureOf } from './people/figure3d.ts';
 import { bodyMesh, loadBody, onBody } from './people/body3d.ts';
-import { HELD_TIP, heldModel, STRIKE_TOOLS } from './people/held3d.ts';
+import { HELD_TIP, heldModel, ROD_JOINT, ROD_SEGS, STRIKE_TOOLS } from './people/held3d.ts';
+/** Scratch for Character.bendHeld. */
+const BEND_V = new THREE.Vector3();
+const BEND_AXIS = new THREE.Vector3();
+const BEND_Q = new THREE.Quaternion();
 import { STRIKE_NUDGE_AMP, STRIKE_NUDGE_MS, strikeTiming } from './people/strike.ts';
 import type { HeldId, Look } from './people/look3d.ts';
 import { faceFor, gestureBlend, JOINTS, poseFor, STRIDE_PX, type BodyState, type Gesture, type JointName, type Mood, type Pose } from './people/pose3d.ts';
@@ -54,6 +58,8 @@ export class Character {
   private carrying = false;
   private mood: Mood = 'neutral';
   private heldId: HeldId | null = null;
+  /** FISHING FEEL 17 DEC: the held rod is the bendable one. */
+  private heldBend = false;
   private bagTool: HeldId | null = null;
   /** A cast or delivery temporarily takes priority. Restore the selected tool when it ends. */
   equipTool(id: HeldId | null): void {
@@ -239,12 +245,15 @@ export class Character {
   }
 
   /** Something in the right hand (null = empty). */
-  hold(id: HeldId | null): void {
+  /** `bendable` (FISHING FEEL 17 DEC, the rod only): the jointed rod that bendHeld can bend; else the cheap merged model. */
+  hold(id: HeldId | null, bendable = false): void {
     id ??= this.bagTool;
-    if (id === this.heldId) return;
+    const bend = bendable && id === 'rod';
+    if (id === this.heldId && bend === this.heldBend) return;
     if (this.heldObj) this.heldObj.removeFromParent();
-    this.heldObj = id ? heldModel(id) : null;
+    this.heldObj = id ? heldModel(id, bend) : null;
     this.heldId = id;
+    this.heldBend = bend;
     if (this.heldObj) this.bone('handR').add(this.heldObj);
   }
 
@@ -255,6 +264,32 @@ export class Character {
     if (!tip) return null;
     tip.updateWorldMatrix(true, false);
     return tip.getWorldPosition(out);
+  }
+
+  /** FISHING FEEL 17 DEC: bends the held rod's joint chain (held3d rodModel) toward `toward` (world; the line's far end) by `amount`
+   *  radians over the whole pole, more toward the tip; a negative amount whips it the other way; null or 0 = straight. No rod = nothing. */
+  bendHeld(toward: THREE.Vector3 | null, amount: number): void {
+    const root = this.heldObj;
+    if (!root || !this.heldBend) return;
+    let wsum = 0;
+    for (let i = 0; i < ROD_SEGS; i++) wsum += i + 1;
+    for (let i = 0; i < ROD_SEGS; i++) {
+      const j = root.getObjectByName(ROD_JOINT + i);
+      if (!j) return;
+      j.rotation.set(j.userData.restX as number, 0, 0);
+      if (!toward || amount === 0) continue;
+      j.updateWorldMatrix(true, false);
+      // The pull in the joint's own space: the pole runs along +y; turn about the axis across the pole and the pull.
+      const d = j.worldToLocal(BEND_V.copy(toward)).normalize();
+      BEND_AXIS.set(d.z, 0, -d.x); // (0,1,0) x d
+      const across = BEND_AXIS.length();
+      if (across < 1e-4) continue;
+      BEND_AXIS.divideScalar(across);
+      const a = (amount * (i + 1)) / wsum;
+      // Never past the pull itself (a joint already pointing at the line stays put).
+      const room = Math.acos(Math.max(-1, Math.min(1, d.y)));
+      j.quaternion.multiply(BEND_Q.setFromAxisAngle(BEND_AXIS, a > 0 ? Math.min(a, room) : a));
+    }
   }
 
   private bone(n: BoneName): THREE.Bone {

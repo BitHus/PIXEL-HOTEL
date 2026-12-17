@@ -23,3 +23,18 @@ describe('held rod tip', () => {
     expect(a).not.toBe(b);
   });
 });
+
+describe('bendable rod (FISHING FEEL 17 DEC)', () => {
+  it('its tip sits where the merged rod tip is, and only the angler asks for it', () => {
+    const merged = heldModel('rod');
+    const bend = heldModel('rod', true);
+    const a = merged.getObjectByName(HELD_TIP)!;
+    const b = bend.getObjectByName(HELD_TIP)!;
+    merged.updateMatrixWorld(true);
+    bend.updateMatrixWorld(true);
+    expect(b.getWorldPosition(new THREE.Vector3()).distanceTo(a.getWorldPosition(new THREE.Vector3()))).toBeLessThan(1e-6);
+    expect(bend.getObjectByName('rodJoint0')).toBeDefined();
+    expect(merged.getObjectByName('rodJoint0')).toBeUndefined();
+    expect(heldModel('mug', true).getObjectByName('rodJoint0')).toBeUndefined();
+  });
+});
