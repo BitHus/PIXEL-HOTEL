@@ -19,8 +19,20 @@ export const CHUNK_W = 16;
 // Row zero is grass/bevel. Keep the dock first for its north-facing weave.
 export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick', 'roof_tiles', 'slate_roof', 'wood_shingles', 'half_timber', 'oak_log', 'leaded_window', 'granite',
   // SPLICE TREE S1: the 24 family blocks, textured on the land like in rooms (realmRoof.test.ts checks this list = FAMILY_BLOCKS)
-  'sand', 'chalk', 'flint', 'mortar', 'grit', 'lichen', 'stone_bricks', 'granite_bricks', 'sandstone_bricks', 'chalk_bricks', 'flint_wall', 'marble_bricks', 'polished_stone', 'polished_granite', 'polished_sandstone', 'polished_flint', 'polished_marble', 'mossy_granite', 'mossy_sandstone', 'mossy_chalk', 'mossy_stone_bricks', 'mossy_granite_bricks', 'granite_tiles', 'chalk_tiles'];
-export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(1 + PAINTED.length));
+  'sand', 'chalk', 'flint', 'mortar', 'grit', 'lichen', 'stone_bricks', 'granite_bricks', 'sandstone_bricks', 'chalk_bricks', 'flint_wall', 'marble_bricks', 'polished_stone', 'polished_granite', 'polished_sandstone', 'polished_flint', 'polished_marble', 'mossy_granite', 'mossy_sandstone', 'mossy_chalk', 'mossy_stone_bricks', 'mossy_granite_bricks', 'granite_tiles', 'chalk_tiles',
+  // SPLICE TREE S2: the 39 wood / made / glazed / carved / weathered blocks (same check)
+  'kaolin', 'bog_oak', 'terracotta', 'glaze', 'whetstone', 'rock_salt', 'glazed_terracotta', 'porcelain', 'parquet', 'birch_parquet', 'bog_oak_parquet',
+  'glazed_sandstone', 'glazed_marble', 'glazed_roof_tiles', 'carved_planks', 'carved_oak', 'carved_bog_oak', 'carved_stone', 'carved_granite', 'carved_sandstone',
+  'carved_chalk', 'carved_marble', 'carved_terracotta', 'carved_brick', 'carved_stone_bricks', 'carved_porcelain', 'weathered_planks', 'weathered_birch',
+  'weathered_oak', 'weathered_bog_oak', 'weathered_stone', 'weathered_granite', 'weathered_sandstone', 'weathered_chalk', 'weathered_terracotta', 'verdigris',
+  'weathered_stone_bricks', 'mossy_carved_stone', 'worn_parquet'];
+/**
+ * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
+ * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
+ * floor(r / ATLAS_PAIRS). With one pair the UVs are exactly the old ones.
+ */
+export const ATLAS_PAIRS = 1 + PAINTED.length < 64 ? 1 : 2 ** Math.ceil(Math.log2((1 + PAINTED.length) / 64));
+export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(Math.ceil((1 + PAINTED.length) / ATLAS_PAIRS)));
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;
 /** Corner brightness by occlusion count (0 = fully open). */
@@ -99,7 +111,9 @@ function empty(): MeshArrays {
 
 /** Inset each tile by one texel to keep neighbouring patterns out of the rim. CanvasTexture flips Y. */
 function atlasUv(m: MeshArrays, row: number, side: boolean, u: number, v: number): void {
-  m.uv.push((side ? 0.51 : 0.01) + u * 0.48, (row + 0.02 + v * 0.96) / ATLAS_ROWS);
+  const pair = row % ATLAS_PAIRS;
+  const r = (row - pair) / ATLAS_PAIRS;
+  m.uv.push((pair * 2 + (side ? 1.02 : 0.02) + u * 0.96) / (2 * ATLAS_PAIRS), (r + 0.02 + v * 0.96) / ATLAS_ROWS);
 }
 
 /** The two step boxes of a stairs block in cell space (0..1), turned to `facing` (it rises toward FACING_VEC[facing]). */

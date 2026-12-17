@@ -5,7 +5,8 @@
 import data from './seedLooks.json';
 import { familyCell, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
-export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid'] as const;
+// SPLICE TREE S2 (plan 2.5): + hexes (glazed tiles), chevrons (carved), flakes (weathered), grain (wood)
+export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain'] as const;
 export type SeedPattern = (typeof SEED_PATTERNS)[number];
 export const SEED_TREES = ['puff', 'tiers', 'parasol', 'fork', 'gumdrop', 'bulb'] as const;
 export type SeedTree = (typeof SEED_TREES)[number];
@@ -25,9 +26,9 @@ type Row = readonly [string, string, string, string?];
 export const SEED_LOOK_ROWS = (data as unknown as { seeds: Readonly<Record<string, Row>> }).seeds;
 
 /** SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the pip pattern of each WORK (the same on every material). */
-export const WORK_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { bricks: 'bricks', polished: 'diamonds', mossy: 'spots' };
+export const WORK_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { bricks: 'bricks', polished: 'diamonds', mossy: 'spots', tiles: 'hexes', carved: 'chevrons', weathered: 'flakes' };
 /** The pattern colours of each work, best first: the first that stands out from the material's colour is used. */
-const WORK_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { bricks: ['cream', 'slate', 'ink'], polished: ['white', 'orchid', 'navy'], mossy: ['lime', 'forest', 'pine'] };
+const WORK_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { bricks: ['cream', 'slate', 'ink'], polished: ['white', 'orchid', 'navy'], mossy: ['lime', 'forest', 'pine'], tiles: ['cyan', 'navy', 'sky'], carved: ['butter', 'dusk', 'ink'], weathered: ['silver', 'steel', 'white'] };
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** Linear luminance of a palette colour (0..1), without three.js. */
 export function paletteLum(name: PaletteName): number {
@@ -169,6 +170,44 @@ export function patternAt(p: SeedPattern, u: number, v: number): boolean {
       }
       return d2 - d1 < 0.14;
     }
+    case 'hexes': {
+      // S2: a honeycomb: the pattern colour is the rim between hexagonal tiles (a regular lattice, 6 around)
+      const gy = y * 1.25;
+      let d1 = 9;
+      let d2 = 9;
+      for (let dj = -1; dj <= 1; dj++) {
+        const j = Math.floor(gy / 0.866) + dj;
+        for (let di = -1; di <= 1; di++) {
+          const i = Math.floor(x) + di;
+          const d = Math.hypot(x - (i + (mod(j, 2) ? 0.5 : 0) + 0.5), gy - (j * 0.866 + 0.433));
+          if (d < d1) [d1, d2] = [d, d1];
+          else if (d < d2) d2 = d;
+        }
+      }
+      return d2 - d1 < 0.16;
+    }
+    case 'chevrons':
+      // S2: sharp V bands, one point per cell around (a carved border)
+      return fr(y * 0.9 + Math.abs(fr(x) - 0.5) * 1.1) < 0.32;
+    case 'flakes': {
+      // S2: weathered flakes: whole cells of a wobbly cell noise filled, about two in five
+      const n = PATTERN_AROUND * 1.5;
+      const gx = x * 1.5;
+      const gy = y * 1.6;
+      let best = 9;
+      let pick = 0;
+      for (let di = -1; di <= 1; di++)
+        for (let dj = -1; dj <= 1; dj++) {
+          const i = Math.floor(gx) + di;
+          const j = Math.floor(gy) + dj;
+          const d = Math.hypot(gx - (i + 0.15 + cellRnd(mod(i, n), j, 3) * 0.7), gy - (j + 0.15 + cellRnd(mod(i, n), j, 4) * 0.7));
+          if (d < best) [best, pick] = [d, cellRnd(mod(i, n), j, 5)];
+        }
+      return pick < 0.4;
+    }
+    case 'grain':
+      // S2: wood grain: long wavy lines running along the pip, a knot-like bulge now and then
+      return fr(x * 1.5 + 0.22 * Math.sin(y * 4.1 + Math.floor(x * 1.5) * 1.7)) < 0.2;
     case 'stars': {
       const row = Math.floor(y);
       const sx = (fr(x / 1.5 + (row % 2) * 0.5) - 0.5) * 2;

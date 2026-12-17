@@ -1,22 +1,35 @@
 {
-  "_doc": "SPLICE TREE (docs/PLAN-SPLICE-TREE.md 2.6): MATERIAL seed + WORK seed -> the worked block. 'blocks' = hand-made rows (new bases and the work agents), appended after blocks.json in file order. 'works' = the treatments, each made with its AGENT seed. 'cells' = the allow-list: m (material block id, may be another cell) + w (work) -> id; 'existing' cells only place an old id in the grid (no new recipe). 'agents' = the recipes of the agent seeds. Every new block is specialOnly (out of the general splice pool, so no old pair moves: contentLocks.test.ts). shared/src/blockFamilies.ts expands this file.",
+  "_doc": "SPLICE TREE (docs/PLAN-SPLICE-TREE.md 2.6): MATERIAL seed + WORK seed -> the worked block. 'blocks' = hand-made rows (new bases and the work agents). A row or work with \"wave\": N (default 1) belongs to slice SN; BLOCK_TYPES appends wave by wave (its hand rows, then its cells, file order), so a later slice never moves an earlier block. 'works' = the treatments, each made with its AGENT seed. 'cells' = the allow-list: m (material block id, may be another cell) + w (work) -> id; 'existing' cells only place an old id in the grid (no new recipe). 'agents' = the recipes of the agent seeds. Every new block is specialOnly (out of the general splice pool, so no old pair moves: contentLocks.test.ts). shared/src/blockFamilies.ts expands this file.",
   "blocks": [
     {"id": "sand", "name": "Sand", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "sand_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["sand", "butter"]}, "basic": true, "growMs": 34000, "specialOnly": true},
     {"id": "chalk", "name": "Chalk", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "drops": [], "seedId": "chalk_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["cream", "white"]}, "basic": true, "growMs": 38000, "specialOnly": true},
     {"id": "flint", "name": "Flint", "hardness": 4, "rank": "common", "family": "stone", "baseValue": 5, "inCatalog": false, "drops": [], "seedId": "flint_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["ink", "slate"]}, "basic": true, "growMs": 41000, "specialOnly": true},
     {"id": "mortar", "name": "Mortar", "hardness": 2, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "mortar_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["cream", "silver"]}, "spliceOnly": true, "specialOnly": true},
     {"id": "grit", "name": "Grit", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "grit_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["steel", "sand"]}, "spliceOnly": true, "specialOnly": true},
-    {"id": "lichen", "name": "Lichen rock", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "lichen_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["slate", "lime"]}, "spliceOnly": true, "specialOnly": true}
+    {"id": "lichen", "name": "Lichen rock", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "lichen_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["slate", "lime"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "kaolin", "wave": 2, "name": "Kaolin", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "kaolin_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["silver", "cream"]}, "basic": true, "growMs": 34000, "specialOnly": true},
+    {"id": "bog_oak", "wave": 2, "name": "Bog oak", "hardness": 3, "rank": "common", "family": "wood", "baseValue": 4, "inCatalog": false, "drops": [], "seedId": "bog_oak_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["night", "walnut"]}, "basic": true, "growMs": 38000, "specialOnly": true},
+    {"id": "terracotta", "wave": 2, "name": "Terracotta", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "drops": [], "seedId": "terracotta_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["orange", "clay", "walnut"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "glaze", "wave": 2, "name": "Glaze", "hardness": 2, "rank": "common", "family": "glass", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "glaze_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["cyan", "navy"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "whetstone", "wave": 2, "name": "Whetstone", "hardness": 4, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "whetstone_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["dusk", "silver"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "rock_salt", "wave": 2, "name": "Rock salt", "hardness": 2, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "rock_salt_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["rose", "butter"]}, "spliceOnly": true, "specialOnly": true}
   ],
   "agents": [
     {"a": "sand_seed", "b": "chalk_seed", "result": "mortar_seed"},
     {"a": "sand_seed", "b": "flint_seed", "result": "grit_seed"},
-    {"a": "chalk_seed", "b": "dirt_seed", "result": "lichen_seed"}
+    {"a": "chalk_seed", "b": "dirt_seed", "result": "lichen_seed"},
+    {"a": "clay_seed", "b": "kaolin_seed", "result": "terracotta_seed"},
+    {"a": "kaolin_seed", "b": "sand_seed", "result": "glaze_seed"},
+    {"a": "kaolin_seed", "b": "flint_seed", "result": "whetstone_seed"},
+    {"a": "kaolin_seed", "b": "chalk_seed", "result": "rock_salt_seed"}
   ],
   "works": {
     "bricks": {"agent": "mortar", "name": "{M} bricks", "verb": "bricks", "rankFloor": "common", "hardness": 1, "value": 2, "color": "cream", "alt": "steel"},
     "polished": {"agent": "grit", "name": "Polished {m}", "verb": "polished", "rankFloor": "common", "hardness": 0, "value": 2, "color": "white", "alt": "orchid"},
-    "mossy": {"agent": "lichen", "name": "Mossy {m}", "verb": "mossy", "rankFloor": "common", "hardness": 1, "value": 2, "color": "lime", "alt": "green"}
+    "mossy": {"agent": "lichen", "name": "Mossy {m}", "verb": "mossy", "rankFloor": "common", "hardness": 1, "value": 2, "color": "lime", "alt": "green"},
+    "tiles": {"wave": 2, "agent": "glaze", "name": "Glazed {m}", "verb": "glazed tiles", "rankFloor": "common", "hardness": 0, "value": 2, "color": "cyan", "alt": "sky"},
+    "carved": {"wave": 2, "agent": "whetstone", "name": "Carved {m}", "verb": "carvings", "rankFloor": "rare", "hardness": 1, "value": 4, "color": "dusk", "alt": "ink"},
+    "weathered": {"wave": 2, "agent": "rock_salt", "name": "Weathered {m}", "verb": "weathered blocks", "rankFloor": "common", "hardness": 0, "value": 2, "color": "silver", "alt": "steel"}
   },
   "cells": [
     {"id": "stone_bricks", "m": "stone", "w": "bricks", "name": "Stone bricks"},
@@ -37,6 +50,39 @@
     {"id": "mossy_stone_bricks", "m": "stone_bricks", "w": "mossy", "name": "Mossy stone bricks"},
     {"id": "mossy_granite_bricks", "m": "granite_bricks", "w": "mossy", "name": "Mossy granite bricks"},
     {"id": "granite_tiles", "m": "granite_bricks", "w": "polished", "name": "Granite tiles"},
-    {"id": "chalk_tiles", "m": "chalk_bricks", "w": "polished", "name": "Chalk tiles", "icon": ["white", "steel", "cream"]}
+    {"id": "chalk_tiles", "m": "chalk_bricks", "w": "polished", "name": "Chalk tiles", "icon": ["white", "steel", "cream"]},
+    {"id": "glazed_terracotta", "m": "terracotta", "w": "tiles"},
+    {"id": "porcelain", "m": "kaolin", "w": "tiles", "name": "Porcelain tiles"},
+    {"id": "parquet", "m": "planks", "w": "tiles", "name": "Parquet"},
+    {"id": "birch_parquet", "m": "birch_planks", "w": "tiles", "name": "Birch parquet"},
+    {"id": "bog_oak_parquet", "m": "bog_oak", "w": "tiles", "name": "Bog oak parquet", "icon": ["night", "sky", "walnut"]},
+    {"id": "glazed_sandstone", "m": "sandstone", "w": "tiles"},
+    {"id": "glazed_marble", "m": "marble", "w": "tiles"},
+    {"id": "glazed_roof_tiles", "m": "roof_tiles", "w": "tiles", "name": "Glazed roof tiles"},
+    {"id": "carved_planks", "m": "planks", "w": "carved", "name": "Carved panels"},
+    {"id": "carved_oak", "m": "oak_log", "w": "carved", "name": "Carved oak"},
+    {"id": "carved_bog_oak", "m": "bog_oak", "w": "carved"},
+    {"id": "carved_stone", "m": "stone", "w": "carved", "name": "Carved stone"},
+    {"id": "carved_granite", "m": "granite", "w": "carved", "name": "Carved granite"},
+    {"id": "carved_sandstone", "m": "sandstone", "w": "carved"},
+    {"id": "carved_chalk", "m": "chalk", "w": "carved"},
+    {"id": "carved_marble", "m": "marble", "w": "carved"},
+    {"id": "carved_terracotta", "m": "terracotta", "w": "carved"},
+    {"id": "carved_brick", "m": "brick", "w": "carved", "name": "Carved brick"},
+    {"id": "carved_stone_bricks", "m": "stone_bricks", "w": "carved", "name": "Carved stone bricks", "look": {"top": "silver", "detail": "cream"}},
+    {"id": "carved_porcelain", "m": "porcelain", "w": "carved", "name": "Carved porcelain", "icon": ["silver", "dusk", "cyan"]},
+    {"id": "weathered_planks", "m": "planks", "w": "weathered", "name": "Weathered planks"},
+    {"id": "weathered_birch", "m": "birch_planks", "w": "weathered", "name": "Weathered birch", "icon": ["tan", "silver", "cream"]},
+    {"id": "weathered_oak", "m": "oak_log", "w": "weathered", "name": "Weathered oak"},
+    {"id": "weathered_bog_oak", "m": "bog_oak", "w": "weathered"},
+    {"id": "weathered_stone", "m": "stone", "w": "weathered", "name": "Weathered stone"},
+    {"id": "weathered_granite", "m": "granite", "w": "weathered", "name": "Weathered granite"},
+    {"id": "weathered_sandstone", "m": "sandstone", "w": "weathered"},
+    {"id": "weathered_chalk", "m": "chalk", "w": "weathered", "icon": ["silver", "white", "cream"], "look": {"detail": "cream"}},
+    {"id": "weathered_terracotta", "m": "terracotta", "w": "weathered"},
+    {"id": "verdigris", "m": "copper_plate", "w": "weathered", "name": "Verdigris copper", "icon": ["green", "orange", "rust"], "look": {"base": "pine", "top": "cyan", "detail": "orange"}},
+    {"id": "weathered_stone_bricks", "m": "stone_bricks", "w": "weathered", "name": "Crumbling stone bricks"},
+    {"id": "mossy_carved_stone", "m": "carved_stone", "w": "mossy", "name": "Mossy carved stone", "icon": ["lime", "dusk", "slate"]},
+    {"id": "worn_parquet", "m": "parquet", "w": "weathered", "name": "Worn parquet"}
   ]
 }

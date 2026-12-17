@@ -10,6 +10,12 @@ import {
   legendaryRoad,
   workRuleCards,
   workRuleLine,
+  worksGrids,
+  worksProgress,
+  cellParents,
+  getBlockType,
+  WORK_LABELS,
+  FAMILY_LABELS,
   BOOK_TABS,
   BOOK_TAB_NAMES,
   PALETTE,
@@ -107,7 +113,7 @@ export interface BookPanelOptions {
 }
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars' | 'land' | 'trophies';
+type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
 const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', lantern: 'lantern', find: 'shovel', critter: 'sprout', weather: 'look' };
@@ -177,14 +183,14 @@ function roadBox(p: { seen: Readonly<Record<string, unknown>>; splicesFound: rea
 
 /**
  * SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.7 LEARN THE VERB): one RULE CARD line per work whose first block was ever found, e.g.
- * "Mortar makes bricks: Stone block (Stone bricks), Rose granite ?, ...". Null until a card opens. Plain rows (art hook: book-works classes);
- * the grid tab "Block works" is S2.
+ * "Mortar makes bricks: Stone block (Stone bricks), Rose granite ?, ...". Null until a card opens. Plain rows (art hook: book-works classes).
+ * S2: shown on the "Block works" tab (above its grids), no longer on the Splice tab.
  */
 function worksBox(p: { seen: Readonly<Record<string, unknown>> }): HTMLElement | null {
   const cards = workRuleCards(p.seen, nameOfItem);
   if (cards.length === 0) return null;
   const box = el('div', 'panel-info book-works');
-  box.appendChild(el('div', 'book-works-title', 'Block works: one seed works every stone'));
+  box.appendChild(el('div', 'book-works-title', 'What each work seed does'));
   for (const c of cards) box.appendChild(el('div', 'book-works-rule', workRuleLine(c, nameOfItem)));
   return box;
 }
@@ -468,6 +474,52 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     return c;
   };
 
+  // ---------- SPLICE TREE S2: the "Block works" tab (plan 2.7): one grid per family, rows = materials, columns = works ----------
+  /** One grid cell: the block's icon (silhouette until found) and its name or '???'; a tap opens the sheet with its two seeds. */
+  const worksCell = (id: string, found: boolean, p: Player): HTMLElement => {
+    const url = materialIconUrl(id as MaterialId);
+    const c = el('div', `book-works-cell${found ? '' : ' unseen'}`);
+    c.appendChild(icon(url, found));
+    const name = found ? nameOfItem(id) : '???';
+    c.appendChild(found ? rankName('div', 'book-works-name', name, id) : el('div', 'book-works-name', name));
+    const parents = cellParents(id);
+    tappable(c, `works:${id}`, () => {
+      const facts: BookFact[] = [{ label: 'Rank', value: found ? RANK_NAMES[getBlockType(id).rank] : '?' }];
+      if (parents) facts.push({ label: found ? 'Made from' : 'Try', value: `${seedName(parents.material, p)} + ${seedName(parents.agent, p)}` });
+      else facts.push({ label: 'Made from', value: 'its own old splice' });
+      return [sheetHead(url, name, id, found ? getBlockType(id).rank : null), factList(facts)];
+    });
+    return c;
+  };
+  /** The seed's own name ("Stone seed"), '???' for the seed of a worked material not found yet. */
+  const seedName = (block: string, p: Player): string => (materialName(block, p) === '???' ? '??? seed' : isMaterialId(`${block}_seed`) ? nameOfItem(`${block}_seed`) : `${nameOfItem(block)} seed`);
+  /** A material row's name: a worked material stays '???' until found (its name would give the next step away). */
+  const materialName = (id: string, p: Player): string => (cellParents(id) && p.seen[id] === undefined ? '???' : nameOfItem(id));
+  const drawWorks = (p: Player): void => {
+    const prog = worksProgress(p.seen);
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', `${prog.found} / ${prog.total} found`), el('span', 'book-total', 'One seed works many blocks'));
+    const rules = worksBox(p);
+    head.replaceChildren(el('div', 'catalog-name', 'Block works'), line, el('div', 'panel-info', 'Splice a material seed with a work seed: mortar makes bricks, grit polishes, lichen grows moss, glaze glazes, whetstone carves, rock salt weathers.'), ...(rules ? [rules] : []));
+    const out: HTMLElement[] = [];
+    for (const g of worksGrids(p.seen)) {
+      const box = el('div', 'book-works-family');
+      box.appendChild(el('div', 'book-works-family-name', FAMILY_LABELS[g.family] ?? g.family));
+      const table = el('div', 'book-works-grid');
+      table.style.gridTemplateColumns = `minmax(64px, 1.2fr) repeat(${g.works.length}, minmax(48px, 1fr))`;
+      table.appendChild(el('div', 'book-works-corner', ''));
+      for (const w of g.works) table.appendChild(el('div', 'book-works-col', WORK_LABELS[w] ?? w));
+      for (const r of g.rows) {
+        table.appendChild(el('div', 'book-works-row', materialName(r.material, p)));
+        for (const c of r.cells) table.appendChild(c ? worksCell(c.id, c.found, p) : el('div', 'book-works-none', ''));
+      }
+      box.appendChild(table);
+      out.push(box);
+    }
+    grid.replaceChildren(...out);
+    mark(tab);
+  };
+
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
@@ -636,8 +688,13 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     details = new Map();
     cards.clear();
     grid.classList.toggle('trophy-list', tab === 'trophies');
+    grid.classList.toggle('works-list', tab === 'works');
     if (tab === 'trophies') {
       drawTrophies();
+      return keepSheet();
+    }
+    if (tab === 'works') {
+      drawWorks(p);
       return keepSheet();
     }
     if (tab === 'regulars') {
@@ -681,8 +738,6 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     if (tab === 'splice') head.appendChild(roadBox(p));
-    const works = tab === 'splice' ? worksBox(p) : null;
-    if (works) head.appendChild(works);
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
     if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));
@@ -692,7 +747,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();

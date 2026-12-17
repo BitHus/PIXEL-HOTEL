@@ -271,6 +271,11 @@ Generator 4 + golden test, first-find rule for the seams, the choice card, `land
 guide check (the land chapter of guideV2 must still point at real things on a field; TUTORIAL rule). New saves start on the field.
 
 ### S2: wood and made materials, three more works (tiles, carved, weathered), the "Block works" Book tab with rule cards, 4 seed patterns.
+BUILT 18 Dec on feat/splice-s2 (SAVE 59), 39 blocks: bases kaolin (wild clay) and bog oak (wild dirt), made material terracotta (clay +
+kaolin), agents glaze (kaolin + sand) = tiles, whetstone (kaolin + flint) = carved (rare floor), rock salt (kaolin + chalk) = weathered;
+33 cells on planks, birch, oak log, bog oak, stone, granite, sandstone, chalk, marble, terracotta, brick, roof tiles, copper, kaolin and
+S1 / S2 cells. Every recipe holds an S2 seed (S1 pairs are locked). The old works on OLD materials (planks + grit ...) are locked pairs,
+so they stay out. Details NOTES SPLICE TREE S2.
 ### S3: pigments and the dyed families (colour mixing).
 ### S4: forms (stairs, slab, post) + palette compaction and the spoken refusal.
 ### S5: the rare works (chequer, frosted, ember, gilded) with their scarce agents: the part that must look and be rare.

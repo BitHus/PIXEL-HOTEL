@@ -231,6 +231,13 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'stone_bricks' | 'granite_bricks' | 'sandstone_bricks' | 'chalk_bricks' | 'flint_wall' | 'marble_bricks'
   | 'polished_stone' | 'polished_granite' | 'polished_sandstone' | 'polished_flint' | 'polished_marble'
   | 'mossy_granite' | 'mossy_sandstone' | 'mossy_chalk' | 'mossy_stone_bricks' | 'mossy_granite_bricks' | 'granite_tiles' | 'chalk_tiles'
+  // SPLICE TREE S2: wood and made bases, the tiles / carved / weathered agents and their worked blocks.
+  | 'kaolin' | 'bog_oak' | 'terracotta' | 'glaze' | 'whetstone' | 'rock_salt'
+  | 'glazed_terracotta' | 'porcelain' | 'parquet' | 'birch_parquet' | 'bog_oak_parquet' | 'glazed_sandstone' | 'glazed_marble' | 'glazed_roof_tiles'
+  | 'carved_planks' | 'carved_oak' | 'carved_bog_oak' | 'carved_stone' | 'carved_granite' | 'carved_sandstone' | 'carved_chalk' | 'carved_marble'
+  | 'carved_terracotta' | 'carved_brick' | 'carved_stone_bricks' | 'carved_porcelain'
+  | 'weathered_planks' | 'weathered_birch' | 'weathered_oak' | 'weathered_bog_oak' | 'weathered_stone' | 'weathered_granite' | 'weathered_sandstone'
+  | 'weathered_chalk' | 'weathered_terracotta' | 'verdigris' | 'weathered_stone_bricks' | 'mossy_carved_stone' | 'worn_parquet'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

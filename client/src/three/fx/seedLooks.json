@@ -113,6 +113,12 @@
     "flint_seed": ["scales", "ink", "silver", "gumdrop"],
     "mortar_seed": ["waves", "cream", "slate", "tiers"],
     "grit_seed": ["plaid", "steel", "ink", "fork"],
-    "lichen_seed": ["stars", "slate", "lime", "parasol"]
+    "lichen_seed": ["stars", "slate", "lime", "parasol"],
+    "kaolin_seed": ["hexes", "white", "clay", "puff"],
+    "bog_oak_seed": ["grain", "night", "oak", "fork"],
+    "terracotta_seed": ["chevrons", "clay", "cream", "tiers"],
+    "glaze_seed": ["hexes", "cyan", "navy", "bulb"],
+    "whetstone_seed": ["chevrons", "dusk", "silver", "gumdrop"],
+    "rock_salt_seed": ["flakes", "rose", "white", "bulb"]
   }
 }

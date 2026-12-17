@@ -23,6 +23,8 @@ export interface BlockWork {
   /** Palette name: the work's colour on the icon and the seed pip; `alt` when the material already has that colour (chalk bricks). */
   color: string;
   alt: string;
+  /** The slice that added this work (default 1): BLOCK_TYPES appends wave by wave, so a later slice never moves an earlier block. */
+  wave?: number;
 }
 
 /** The work's colour beside a material colour (never the same colour twice). */
@@ -45,7 +47,7 @@ export interface FamilyCell {
 }
 
 interface FamilyFile {
-  blocks: BlockType[];
+  blocks: (BlockType & { wave?: number })[];
   agents: { a: SeedId; b: SeedId; result: SeedId }[];
   works: Record<string, BlockWork>;
   cells: FamilyCell[];
@@ -76,9 +78,19 @@ export function workChain(id: string): { root: string; works: string[] } {
   return { root: at, works };
 }
 
+/** The slice of a hand row or a cell: its own wave, else the highest of its work's and its material's (a base or an old block = 1). */
+function waveOf(id: string): number {
+  const hand = DATA.blocks.find((b) => b.id === id);
+  if (hand) return hand.wave ?? 1;
+  const c = CELL_BY_ID.get(id);
+  if (!c) return 1;
+  return Math.max(DATA.works[c.w]?.wave ?? 1, waveOf(c.m));
+}
+
 function expand(): BlockType[] {
-  const byId = new Map<string, BlockType>([...OLD, ...DATA.blocks].map((b) => [b.id as string, b]));
-  const out: BlockType[] = [...DATA.blocks];
+  const hand: BlockType[] = DATA.blocks.map(({ wave: _w, ...b }) => b as BlockType);
+  const byId = new Map<string, BlockType>([...OLD, ...hand].map((b) => [b.id as string, b]));
+  const made = new Map<string, BlockType>();
   for (const c of DATA.cells) {
     if (c.existing) continue;
     const m = byId.get(c.m);
@@ -106,7 +118,14 @@ function expand(): BlockType[] {
       specialOnly: true,
     };
     byId.set(c.id, b);
-    out.push(b);
+    made.set(c.id, b);
+  }
+  // wave by wave: that slice's hand rows, then its cells (file order)
+  const out: BlockType[] = [];
+  const last = Math.max(1, ...DATA.blocks.map((b) => waveOf(b.id)), ...DATA.cells.map((c) => waveOf(c.id)));
+  for (let w = 1; w <= last; w++) {
+    out.push(...hand.filter((b) => waveOf(b.id) === w));
+    out.push(...DATA.cells.filter((c) => !c.existing && waveOf(c.id) === w).map((c) => made.get(c.id)!));
   }
   return out;
 }
@@ -166,4 +185,63 @@ export function workRuleCards(seen: Readonly<Record<string, unknown>>, nameOf: (
 export function workRuleLine(card: WorkRuleCard, nameOf: (id: string) => string): string {
   const parts = card.entries.map((e) => (e.name ? `${nameOf(e.material)} (${e.name})` : `${nameOf(e.material)} ?`));
   return `${nameOf(card.agent)} makes ${card.verb}: ${parts.join(', ')}`;
+}
+
+// ---------- The Book tab "Block works" (plan 2.7, slice S2): one grid per family, rows = materials, columns = works ----------
+
+export interface WorksGridCell {
+  id: string;
+  /** True once the block was ever seen (harvested, picked up). */
+  found: boolean;
+}
+
+export interface WorksGrid {
+  /** The family of the row materials' root (stone, wood, soil, metal ...). */
+  family: string;
+  /** The works with at least one cell in this family, in file order. */
+  works: string[];
+  /** One row per material (a base, an old block or a worked block), in file order of its first cell; null = no such block (the allow-list). */
+  rows: { material: string; cells: (WorksGridCell | null)[] }[];
+}
+
+/**
+ * The "Block works" grids from the seen map: every allow-listed cell (an `existing` one too, it is a real block of that work) in the grid of
+ * its ROOT material's family. Pure. Families in the order their first cell appears in the file.
+ */
+export function worksGrids(seen: Readonly<Record<string, unknown>>): WorksGrid[] {
+  const byId = new Map<string, BlockType>([...OLD, ...FAMILY_BLOCKS].map((b) => [b.id as string, b]));
+  const fams = new Map<string, { works: string[]; rows: Map<string, Map<string, WorksGridCell>> }>();
+  for (const c of DATA.cells) {
+    const family = byId.get(workChain(c.id).root)?.family ?? 'stone';
+    let f = fams.get(family);
+    if (!f) fams.set(family, (f = { works: [], rows: new Map() }));
+    if (!f.works.includes(c.w)) f.works.push(c.w);
+    let row = f.rows.get(c.m);
+    if (!row) f.rows.set(c.m, (row = new Map()));
+    row.set(c.w, { id: c.id, found: seen[c.id] !== undefined });
+  }
+  const order = Object.keys(DATA.works);
+  return [...fams].map(([family, f]) => {
+    const works = order.filter((w) => f.works.includes(w));
+    return { family, works, rows: [...f.rows].map(([material, row]) => ({ material, cells: works.map((w) => row.get(w) ?? null) })) };
+  });
+}
+
+/** Found / total cells over every grid (the tab's own count; the old Book tabs never move). */
+export function worksProgress(seen: Readonly<Record<string, unknown>>): { found: number; total: number } {
+  const total = DATA.cells.length;
+  const found = DATA.cells.filter((c) => seen[c.id] !== undefined).length;
+  return { found, total };
+}
+
+/** The column and grid titles of the "Block works" tab. */
+/** Short (six columns fit a 360 px phone): Bricks, Polish, Moss, Glaze, Carve, Worn. */
+export const WORK_LABELS: Readonly<Record<string, string>> = { bricks: 'Bricks', polished: 'Polish', mossy: 'Moss', tiles: 'Glaze', carved: 'Carve', weathered: 'Worn' };
+export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass' };
+
+/** The two seeds of a cell: its material's and its work agent's (an `existing` cell: undefined, it has its own old recipe). */
+export function cellParents(id: string): { material: string; agent: string } | undefined {
+  const c = CELL_BY_ID.get(id);
+  if (!c || c.existing) return undefined;
+  return { material: c.m, agent: DATA.works[c.w]!.agent };
 }

@@ -76,6 +76,25 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   mossy_granite_bricks: ['moss', 'lime', 'butter', 'none'],
   granite_tiles: ['glint', 'white', 'white', 'none'],
   chalk_tiles: ['glint', 'white', 'white', 'none'],
+  // SPLICE TREE S2: carved blocks only a white glint (a glyph emblem drowned the relief in the icon sheet), marble keeps its vein, verdigris copper its rivets in patina,
+  // the crumbling bricks a steel crack, the moss its moss; worn parquet a white glint
+  carved_planks: ['glint', 'white', 'white', 'none'],
+  carved_oak: ['glint', 'white', 'white', 'none'],
+  carved_bog_oak: ['glint', 'white', 'white', 'none'],
+  carved_stone: ['glint', 'white', 'white', 'none'],
+  carved_granite: ['glint', 'white', 'white', 'none'],
+  carved_sandstone: ['glint', 'white', 'white', 'none'],
+  carved_chalk: ['glint', 'white', 'white', 'none'],
+  carved_terracotta: ['glint', 'white', 'white', 'none'],
+  carved_brick: ['glint', 'white', 'white', 'none'],
+  carved_stone_bricks: ['glint', 'white', 'white', 'none'],
+  carved_porcelain: ['glint', 'white', 'white', 'none'],
+  carved_marble: ['vein', 'gold', 'butter', 'none'],
+  glazed_marble: ['vein', 'gold', 'butter', 'none'],
+  verdigris: ['rivets', 'cyan', 'white', 'none'],
+  weathered_stone_bricks: ['cracks', 'steel', 'silver', 'none'],
+  mossy_carved_stone: ['moss', 'lime', 'butter', 'none'],
+  worn_parquet: ['glint', 'white', 'white', 'none'],
 };
 
 const cache = new Map<string, RareFx | null>();

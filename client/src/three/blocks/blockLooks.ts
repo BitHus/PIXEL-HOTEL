@@ -13,9 +13,11 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora',
   // SPLICE TREE S1: small square tiles (polished bricks: granite tiles, chalk tiles); art pass 17 Dec: polished slabs, flint nodules
   // in chalk, knapped flint courses, trowelled mortar, wind-rippled sand
-  'mosaic', 'slab', 'nodule', 'knapped', 'trowel', 'ripple'] as const;
+  'mosaic', 'slab', 'nodule', 'knapped', 'trowel', 'ripple',
+  // SPLICE TREE S2: glazed tiles (cut-corner lattice), varnished parquet (glazed wood), carved stone relief, carved wood panel
+  'hextile', 'parquet', 'relief', 'panel'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown'] as const;
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -116,6 +118,13 @@ const LIGHTER: Partial<Record<PaletteName, PaletteName>> = {
   ink: 'dusk', night: 'dusk', slate: 'steel', steel: 'silver', silver: 'white', rose: 'sand', plum: 'rose', sand: 'cream', tan: 'sand', cream: 'white', dusk: 'steel', clay: 'sand',
 };
 const PALE: ReadonlySet<PaletteName> = new Set(['white', 'cream', 'sand', 'silver', 'butter']);
+/** SPLICE TREE S2: one step bleached by sun and salt (paler and greyer; weathered wood goes silver). */
+const FADED: Partial<Record<PaletteName, PaletteName>> = {
+  oak: 'tan', walnut: 'oak', night: 'dusk', cream: 'silver', slate: 'steel', steel: 'silver', rose: 'skin', sand: 'cream', clay: 'sand', tan: 'sand',
+  rust: 'clay', dusk: 'steel', silver: 'white', red: 'rust', orange: 'clay', plum: 'rose', white: 'silver',
+};
+/** Wood patterns: a work on wood takes its wooden form (parquet, panel). */
+const WOODEN: ReadonlySet<string> = new Set(['planks', 'logs', 'timber', 'dock', 'herringbone']);
 
 /**
  * A WORK applied to a material look (pure data -> data). The material keeps its SIGNATURE (base and detail colours, its speckle or veins);
@@ -137,6 +146,17 @@ export function derivedLook(m: BlockLook, work: string, root: string, over: Bloc
   } else if (work === 'mossy') {
     // art pass 17 Dec: the material stays visible; moss clumps on the top and drips down the sides (the 'overgrown' overlay)
     e = { ...base, pattern: m.pattern, overlay: 'overgrown', detail: 'green' };
+  } else if (work === 'tiles') {
+    // S2: GLAZED: stone and clay become a cut-corner tile lattice in pale grout, wood becomes varnished parquet (its own top: a lighter white top drifted cyan); stone a glossy lighter top
+    const wood = WOODEN.has(m.pattern);
+    e = { ...base, pattern: wood ? 'parquet' : 'hextile', overlay: 'none', top: wood ? m.top : LIGHTER[m.top] ?? FADED[m.top] ?? m.top, mortar: wood ? m.detail : PALE.has(m.base) ? 'steel' : 'cream', shine: 0.7 };
+  } else if (work === 'carved') {
+    // S2: CARVED: stone gets a framed relief with a sunk field, wood a linenfold panel; the recess is dark (steel under a pale stone)
+    const wood = WOODEN.has(m.pattern);
+    e = { ...base, pattern: wood ? 'panel' : 'relief', overlay: signature, top: m.base, mortar: PALE.has(m.base) ? 'steel' : 'night' };
+  } else if (work === 'weathered') {
+    // S2: WEATHERED: same pattern, bleached a step (wood greys), cracks, chipped corners, pits and rain streaks
+    e = { ...base, pattern: m.pattern, overlay: 'weathered', base: FADED[m.base] ?? m.base, top: FADED[m.top] ?? m.top, shine: 0.05 };
   } else {
     e = { ...base, pattern: m.pattern, overlay: m.overlay };
   }

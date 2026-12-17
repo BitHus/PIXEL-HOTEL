@@ -126,3 +126,59 @@
   background: var(--ui-text, #ead4aa);
   box-shadow: inset 1px 1px 0 #ffffff, inset -1px -1px 0 #c28569, 0 0 0 1px var(--ui-line, #181425);
 }
+
+/* SPLICE TREE S2 (coder hook, plain on purpose; artist may restyle): the "Block works" tab (ui/bookPanel.ts drawWorks). One grid per
+   family: row label | one cell per work (icon + name or ???), an empty slot where no such block exists. */
+.book-grid.works-list {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.book-works-family-name {
+  margin: 2px 0 4px;
+  color: var(--ui-accent, #feae34);
+  font-family: var(--font);
+  font-size: var(--fs-md);
+}
+.book-works-grid {
+  display: grid;
+  gap: 3px;
+  align-items: stretch;
+}
+.book-works-col,
+.book-works-row {
+  font-family: var(--font);
+  font-size: var(--fs-sm);
+  align-self: center;
+  overflow-wrap: anywhere;
+}
+.book-works-col {
+  text-align: center;
+  font-size: var(--fs-xs, 10px);
+  color: var(--ui-accent, #feae34);
+}
+.book-works-cell,
+.book-works-none {
+  min-height: 44px;
+  border-radius: 3px;
+}
+.book-works-cell {
+  display: grid;
+  justify-items: center;
+  padding: 2px;
+  background: var(--ui-cell, #181425);
+  border: 1px solid var(--ui-line, #181425);
+}
+.book-works-cell .book-icon {
+  width: 32px;
+  height: 32px;
+}
+.book-works-name {
+  font-family: var(--font);
+  font-size: var(--fs-xs, 10px);
+  text-align: center;
+  line-height: 1.15;
+}
+.book-works-none {
+  border: 1px dashed var(--ui-lit, #3a4466);
+  opacity: 0.35;
+}

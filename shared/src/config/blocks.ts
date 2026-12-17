@@ -67,6 +67,9 @@ export const REALM_BLOCK_DROPS = {
 export const REALM_TERRAIN_SEEDS: Readonly<Record<string, readonly { seed: string; chance: number }[]>> = {
   't:stone': [{ seed: 'chalk_seed', chance: 0.025 }, { seed: 'flint_seed', chance: 0.025 }],
   't:sand': [{ seed: 'sand_seed', chance: 0.05 }],
+  // SPLICE TREE S2: wild dirt hides bog oak (sunk wood), wild clay pockets give kaolin (the tiles / carved / weathered agents start there)
+  't:dirt': [{ seed: 'bog_oak_seed', chance: 0.05 }],
+  't:clay': [{ seed: 'kaolin_seed', chance: 0.05 }],
 };
 /** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts). The balance gate counts them as starters. */
 export const WILD_SEEDS = ['granite_seed'] as const;
