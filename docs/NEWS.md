@@ -1,3 +1,4 @@
+2026-12-17 [Crypt] Free-standing pillars in crypt rooms are stone columns, or broken stumps when they stand between you and the camera. Walls stand out more from the floor, with a shadow at their foot.
 2026-12-17 [Mine and crypt] Crypt walls are chunky stone blocks with rounded tops and calm caps, without glowing tile tops or gold trays in the room. Mine caves have real rock walls with timber frames.
 2026-12-17 [Fishing] Hold a rod and tap a green gauge to cast beside a dock. Row planting leaves running water open. Buyable furniture and blocks show the Catalog price once.
 2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.

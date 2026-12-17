@@ -46,7 +46,7 @@ export function cryptStoneFace(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
     g.fillStyle = '#181425';
     g.fillRect(0, 0, 32, 32);
-    const bodies = ['#3a4466', '#343d5e', '#3e4870', '#363f62'];
+    const bodies = ['#46527a', '#404b72', '#4a5680', '#435078'];
     const courses: [number, number[]][] = [
       [0, [0, 13, 21]],
       [16, [6, 17, 27]],
@@ -55,7 +55,7 @@ export function cryptStoneFace(): THREE.CanvasTexture {
       for (let i = 0; i < cuts.length; i++) {
         const x0 = cuts[i]!;
         const x1 = i + 1 < cuts.length ? cuts[i + 1]! : cuts[0]! + 32;
-        stone(g, x0 + 1, y + 1, x1 - x0 - 1, 15, bodies[(i + y / 16) % bodies.length]!, '#5a6988', '#262b44', '#181425', 32);
+        stone(g, x0 + 1, y + 1, x1 - x0 - 1, 15, bodies[(i + y / 16) % bodies.length]!, '#6a7898', '#2c3350', '#181425', 32);
       }
     }
     g.fillStyle = '#2c3350';
@@ -245,4 +245,56 @@ export function timberFrameGeometry(): THREE.BufferGeometry {
   merged.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   merged.setAttribute('color', new THREE.BufferAttribute(col, 3));
   return merged;
+}
+
+/** Merges parts into one non-indexed geometry with two groups: 0 = sides (normal mostly sideways), 1 = tops (normal up). */
+function splitTops(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const side: number[][] = [[], [], []];
+  const top: number[][] = [[], [], []];
+  for (const p0 of parts) {
+    const p = p0.index ? p0.toNonIndexed() : p0;
+    p.computeVertexNormals();
+    const pos = p.attributes.position!;
+    const nor = p.attributes.normal!;
+    const uv = p.attributes.uv!;
+    for (let i = 0; i < pos.count; i += 3) {
+      const ny = (nor.getY(i) + nor.getY(i + 1) + nor.getY(i + 2)) / 3;
+      const into = ny > 0.7 ? top : side;
+      for (let k = i; k < i + 3; k++) {
+        into[0]!.push(pos.getX(k), pos.getY(k), pos.getZ(k));
+        into[1]!.push(nor.getX(k), nor.getY(k), nor.getZ(k));
+        into[2]!.push(uv.getX(k), uv.getY(k));
+      }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([...side[0]!, ...top[0]!], 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute([...side[1]!, ...top[1]!], 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute([...side[2]!, ...top[2]!], 2));
+  const n = side[0]!.length / 3;
+  g.addGroup(0, n, 0);
+  g.addGroup(n, top[0]!.length / 3, 1);
+  return g;
+}
+
+/**
+ * WALLS 17 DEC round 2: a free-standing crypt pillar (a lone wall cell in a room), unit height (scaled per instance): a square
+ * chamfered plinth, an eight-sided column and a square capital. stump = the cut-away version: the plinth and a short broken column
+ * (a slanted top), so a cut pillar reads as a solid stone stump, never a flat tile. Groups: 0 sides, 1 tops.
+ */
+export function pillarGeometry(stump: boolean): THREE.BufferGeometry {
+  const parts: THREE.BufferGeometry[] = [];
+  const plinthH = stump ? 0.42 : 0.14;
+  parts.push(rockGeometry(0.08, 0.2, 0).scale(0.94, plinthH, 0.94));
+  if (stump) {
+    const col = new THREE.CylinderGeometry(0.3, 0.33, 0.5, 8).translate(0, plinthH + 0.25, 0);
+    // A broken, slanted top: lift the top ring's +x side.
+    const p = col.attributes.position!;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > plinthH + 0.2) p.setY(i, p.getY(i) + p.getX(i) * 0.25);
+    parts.push(col);
+  } else {
+    parts.push(new THREE.CylinderGeometry(0.3, 0.34, 0.76, 8).translate(0, plinthH + 0.38, 0));
+    parts.push(rockGeometry(0.06, 0.3, 0).scale(0.86, 0.1, 0.86).translate(0, 0.9, 0));
+  }
+  return splitTops(parts);
 }
