@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -131,5 +131,26 @@ describe('FIRST MINUTES: chip cards with a verb line', () => {
     expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'Something cold?' }, 'Root ale')).toBe('Guess the order: tap here');
     expect(chipVerb({ ...chip(1, 'root_ale', 'waiting'), riddle: 'The usual, please.', usual: true }, 'Root ale')).toBe('The usual: tap here'); // F5-1
     for (const s of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipVerb(chip(1, 'x', s), 'Spiced turnip soup').length).toBeLessThanOrEqual(40);
+  });
+});
+
+describe('chipShort (serve 17 Dec)', () => {
+  it('gives every everyday card one short word for its state', () => {
+    expect(chipShort(chip(1, 'root_ale', 'waiting'))).toBe('Pour');
+    expect(chipShort(chip(1, 'root_ale', 'queued'))).toBe('Going');
+    expect(chipShort(chip(1, 'root_ale', 'pouring'))).toBe('Hold');
+    expect(chipShort(chip(1, 'root_ale', 'ready'))).toBe('Serve');
+    expect(chipShort(chip(1, 'roasted_turnip', 'waiting'))).toBe('Fetch');
+    expect(chipShort({ ...chip(1, 'root_ale', 'waiting'), riddle: '?' })).toBe('Guess');
+  });
+  it('fits the 50 px card (at most 5 letters)', () => {
+    for (const st of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipShort(chip(1, 'root_ale', st)).length).toBeLessThanOrEqual(5);
+  });
+});
+describe('grabAllSay (serve 17 Dec)', () => {
+  it('says how many orders Grab all took and where the avatar goes', () => {
+    expect(grabAllSay(2, 'Root ale', true)).toBe('2 × Root ale: walking to the tap.');
+    expect(grabAllSay(1, 'Potato stew', false)).toBe('1 × Potato stew: going to the hatch.');
+    expect(grabAllSay(0, 'Root ale', true)).toBe('Finish this round first.');
   });
 });

@@ -3,7 +3,7 @@ import { Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, createNewPlayer, innDoorSpots, LAND_DOOR_TARGET, onSquareTavernDoor, SQUARE_TAVERN_DOOR_TARGET, squareGuide, squareScene, skipTurnStep, tickGuideV2, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Current } from '@pixel-hotel/shared';
 import { cookTarget } from './guideFocus.ts';
-import { findTarget } from './highlight3d.ts';
+import { findTarget, gardenDoorFrame } from './highlight3d.ts';
 
 describe('guide highlight: the tavern door on the square', () => {
   it('a fresh save on the square gets a world mark ON the tavern door (not a HUD button)', () => {
@@ -36,6 +36,21 @@ describe('guide highlight: FH-B the garden door to your land', () => {
     expect(spot.z).toBeCloseTo(at.y / BUILD_CELL);
     expect(findTarget(LAND_DOOR_TARGET, { ...ctx, landDoor: null })).toBeNull();
     expect(findTarget(LAND_DOOR_TARGET, ctx)).toBeNull();
+  });
+  it('serve 17 Dec: the garden doorway gets an upright frame on its own wall edge, as wide as the door', () => {
+    const s = createNewPlayer(undefined, 7);
+    const room = s.rooms.find((r) => r.kind === 'shop')!;
+    const door = innDoorSpots(room).find((d) => d.id === 'tavern_to_garden')!;
+    const at = { x: door.spot.x + door.spot.w / 4, y: door.spot.y + door.spot.h / 2 };
+    const spot = findTarget(LAND_DOOR_TARGET, { room, items: [], avatar: { x: 4, z: 8 }, lastPunched: null, itemTop: () => null, landDoor: at });
+    const f = spot?.kind === 'world' ? spot.frame : undefined;
+    expect(f).toEqual(gardenDoorFrame(room));
+    const west = door.side === 'west';
+    expect(f!.w).toBeCloseTo((west ? door.spot.h : door.spot.w) / BUILD_CELL);
+    expect(f!.yaw).toBeCloseTo(west ? Math.PI / 2 : 0);
+    // The frame stands on the doorway's edge of the doorstep, beside the ring.
+    expect(Math.hypot(f!.x - at.x / BUILD_CELL, f!.z - at.y / BUILD_CELL)).toBeLessThan(1.5);
+    expect(gardenDoorFrame(s.rooms.find((r) => r.kind === 'hotel')!)).toBeNull();
   });
 });
 

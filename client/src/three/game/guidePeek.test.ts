@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { freeArea } from '../core/freeArea.ts';
-import { hudColumnLeft, PEEK_EASE_MAX_MS, PEEK_IDLE, PEEK_WINDOW_MS, PEEK_ZOOM_MIN, type PeekState, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
+import { hudColumnLeft, PEEK_EASE_MAX_MS, PEEK_IDLE, PEEK_WINDOW_MS, PEEK_ZOOM_MIN, PEEK_ZOOM_MIN_DOOR, peekZoomDoor, type PeekState, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 
 /** Runs frames of 16 ms; `busy(t)` says if the avatar walks / a finger is down at time t. Returns how many frames were allowed to nudge. */
 function run(s: PeekState, key: string | null, from: number, to: number, busy: (t: number) => boolean = () => false): { state: PeekState; nudges: number } {
@@ -178,5 +178,18 @@ describe('CAM 13 DEC: the cook-step stove off the right edge at 412 x 915 (probe
       expect(p.x + sh.dx).toBeGreaterThanOrEqual(r.x - 0.01);
       expect(p.x + sh.dx).toBeLessThan(412);
     }
+  });
+});
+
+describe('peekZoomDoor (serve 17 Dec: the garden door across the hall at 412)', () => {
+  it('a door too far for the station zoom zooms out further, never below its own floor; near = no zoom', () => {
+    const r = { x: 36, y: 168, w: 244, h: 495 };
+    const me = { x: 72, y: 521 };
+    expect(peekZoom({ x: 480, y: 430 }, me, r)).toBe(1); // a station would not zoom (below PEEK_ZOOM_MIN)
+    const f = peekZoomDoor({ x: 480, y: 430 }, me, r);
+    expect(f).toBeLessThan(PEEK_ZOOM_MIN);
+    expect(f).toBeGreaterThanOrEqual(PEEK_ZOOM_MIN_DOOR);
+    expect(peekZoomDoor({ x: 848, y: 430 }, me, r)).toBe(PEEK_ZOOM_MIN_DOOR);
+    expect(peekZoomDoor({ x: 150, y: 430 }, me, r)).toBe(1);
   });
 });

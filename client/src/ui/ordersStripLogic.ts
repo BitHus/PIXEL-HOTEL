@@ -23,6 +23,15 @@ export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): b
   return [...n.values()].some((v) => v >= 2);
 }
 
+/**
+ * SERVE 17 DEC (tester: 'Grab all seemed to do nothing'): what Grab all says once it ran: how many orders it took and where the avatar goes.
+ * `added` = orders newly queued, `name` = their item's name, `drink` = poured at the taps (else fetched at the hatch).
+ */
+export function grabAllSay(added: number, name: string, drink: boolean): string {
+  if (added <= 0) return 'Finish this round first.';
+  return `${added} × ${name}: ${drink ? 'walking to the tap' : 'going to the hatch'}.`;
+}
+
 /** Serve all shows when 2 or more orders have their mug ready on the tray. */
 export function showServeAll(chips: readonly OrderChip[]): boolean {
   return chips.filter((c) => c.state === 'ready').length >= 2;
@@ -116,6 +125,20 @@ export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' 
     out.add(c.guestId);
   }
   return out;
+}
+
+/**
+ * SERVE 17 DEC (tester 17 Dec: after the learn cards the row was bare icons, a tapped card gave no sign it was being worked on): every
+ * everyday card wears ONE short word over it that follows the order's state, so 'on the way' and 'pour now' read at a glance. At most
+ * 5 letters (the card is 50 px wide).
+ */
+export function chipShort(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): string {
+  if (c.riddle !== undefined && c.state === 'waiting') return 'Guess';
+  if (c.state === 'ready') return 'Serve';
+  if (c.state === 'pouring') return 'Hold';
+  if (c.state === 'queued') return 'Going';
+  if (isFoodId(c.item)) return 'Fetch';
+  return 'Pour';
 }
 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */

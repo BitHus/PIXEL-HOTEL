@@ -63,6 +63,10 @@ export const TAP_MIN_SIZE_PX = { touch: 44, mouse: 28 } as const;
 export const TAP_BIG_PX = { tolerance: 40, minSize: 56 } as const;
 /** Priority when targets overlap (higher first): ready/urgent (a guest with an order, a ready stove or barrel, the taps while a pour waits), machines, seats, other. */
 export const INTERACT_PRIORITY = { urgent: 3, machine: 2, seat: 1, other: 0 } as const;
+/** SERVE 17 DEC (tester 17 Dec): the piece the tutorial guide marks now beats every other target under the same tap (3D tapForgive3d.ts). */
+export const GUIDE_TAP_PRIORITY = INTERACT_PRIORITY.urgent + 1;
+/** SERVE 17 DEC: a tap within this many screen px of the guide's doorstep ring (the garden door) walks through that door, whatever stands beside it. */
+export const GUIDE_DOOR_TAP_PX = { touch: 40, mouse: 28 } as const;
 /** The E key and the phone CONTEXT BUTTON use the nearest usable thing within this many world px of the avatar's feet (2.5 cells). */
 export const INTERACT_REACH_PX = 80;
 /** The confirm ring shown after a pick, ms. */

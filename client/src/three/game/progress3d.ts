@@ -29,7 +29,7 @@ import { createGuideCard3d } from './guideCard3d.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
-import { guideStationClaimed, setGuideStation } from '../core/worldMarkStore.ts';
+import { guideStationClaimed, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
@@ -40,7 +40,7 @@ import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
-import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
+import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -1010,9 +1010,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     // WORLD MARKS: a station's guide mark is the family's pointer on the piece (it replaces the station's own mark); no 3D ring + arrow on top.
     const station = spot?.kind === 'world' && spot.uid !== undefined && guideStationClaimed() ? spot.uid : null;
     setGuideStation(station);
+    // SERVE 17 DEC: the guide's world target for the tap priority (tapForgive3d.ts): a station wins a tap, the garden doorstep ring walks.
+    const landDoorRing = target?.kind === 'cell' && LAND_DOOR_TARGET.kind === 'cell' && target.where === LAND_DOOR_TARGET.where;
+    setGuideTarget(spot?.kind === 'world' && v2PointCard === null ? { x: spot.x, y: spot.y, z: spot.z, ...(spot.uid !== undefined ? { uid: spot.uid } : {}), ...(landDoorRing ? { door: true } : {}) } : null);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
-    else hl.place(spot.x, spot.y, spot.z, spot.box);
+    else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
     const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
     if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) v2Edge = { x: scr.x, y: scr.y };
@@ -1024,12 +1027,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     const card = v2Card.el.getBoundingClientRect();
     const cardBottom = v2Card.isOpen ? card.bottom : 0;
-    const { dx, dy } = peekFrame(s, cardBottom, true);
+    // SERVE 17 DEC: the garden door may take the view on its own for its one peek (the avatar comes back by FREE LOOK's ease-back).
+    const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing);
     // R2-2: a tavern station that cannot share the view with the avatar (the barrel at 360 after the first serve) zooms out ONCE per
     // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
     // CAM 13 DEC: the one second peek of a key (target fully off screen after a walk) may zoom once more too.
     const zoomKey = peekKey === null ? null : `${peekKey}#${peekV2.key === peekKey && (peekV2.done || peekV2.again === true) ? 2 : 1}`;
-    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? peekZoom(s, avatarScreen(), peekRect(cardBottom)) : 1;
+    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom)) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
     const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen);

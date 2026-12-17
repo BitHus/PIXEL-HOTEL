@@ -4,14 +4,14 @@
 // claimed it: the family's small pointer replaces the station's own mark (core/worldMarkStore.ts); the cell / block mark here is 60% of the old size. No rules: shared/src/guideV2.ts says WHICH step; this file only finds it on screen and draws it.
 import * as THREE from 'three';
 import {
-  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
+  BUILD_CELL, blockList, blockStack, buildNavGrid, doorZoneRect, innDoorSpots, isCellFree, LAND_DOOR_TARGET, rectsOverlap, roomBlockers, SQUARE_TAVERN_DOOR_TARGET, squareTavernDoorSpot, type FurnitureItem, type GuideV2Target, type Room,
 } from '@pixel-hotel/shared';
 import { disposeOwn } from '../core/disposeTree.ts';
 import { BLOCK_H, cellTop } from '../blocks/blockLayout.ts';
 
 /** Where a target is: a point in the world (the mark's base centre, y = top of what it stands on), or a HUD element. */
 export type HighlightSpot =
-  | { kind: 'world'; x: number; y: number; z: number; box: boolean; /** A placed piece (a station): the WORLD MARK FAMILY draws its guide mark (core/worldMarkStore.ts). */ uid?: number }
+  | { kind: 'world'; x: number; y: number; z: number; box: boolean; /** A placed piece (a station): the WORLD MARK FAMILY draws its guide mark (core/worldMarkStore.ts). */ uid?: number; /** SERVE 17 DEC: a doorway to frame (garden door). */ frame?: DoorFrame }
   | { kind: 'dom'; el: HTMLElement };
 
 export interface HighlightCtx {
@@ -28,6 +28,30 @@ export interface HighlightCtx {
   /** FH-B: the garden door's spot (room px) in the room on screen, null / absent = no land door here (the 'land_door' target). */
   landDoor?: { x: number; y: number } | null;
 }
+
+/**
+ * SERVE 17 DEC (tester 17 Dec: from the default camera the garden door was a wall seen edge-on, only a small ring beside the stove): the
+ * doorway the guide points at gets an upright glowing FRAME drawn through the walls. x, z = the doorway's centre on the floor edge (world
+ * units), w = its width, yaw = 0 for a back-wall door, a quarter turn for a west-wall door.
+ */
+export interface DoorFrame {
+  x: number;
+  z: number;
+  w: number;
+  yaw: number;
+}
+
+/** The frame of the tavern's garden door in this room, or null (pure: room data only). */
+export function gardenDoorFrame(room: Room): DoorFrame | null {
+  const d = innDoorSpots(room).find((s) => s.id === 'tavern_to_garden');
+  if (!d) return null;
+  const s = d.spot;
+  return d.side === 'west'
+    ? { x: s.x / BUILD_CELL, z: (s.y + s.h / 2) / BUILD_CELL, w: s.h / BUILD_CELL, yaw: Math.PI / 2 }
+    : { x: (s.x + s.w / 2) / BUILD_CELL, z: s.y / BUILD_CELL, w: s.w / BUILD_CELL, yaw: 0 };
+}
+/** The frame's height (world units, about a door). */
+const FRAME_H = 1.8;
 
 /** furniture `object` of a building target -> the placed piece's type id. */
 const OBJECT_TYPE: Record<string, string> = { brewing_barrel: 'brewing_barrel', tap_stand: 'tap_stand', stove: 'stove', register: 'register', back_wall: 'register', serving_hatch: 'serving_hatch' };
@@ -142,7 +166,8 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         if (!d) return null;
         const x = d.x / BUILD_CELL;
         const z = d.y / BUILD_CELL;
-        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
+        const frame = gardenDoorFrame(ctx.room);
+        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false, ...(frame ? { frame } : {}) };
       }
       return null;
     }
@@ -177,18 +202,35 @@ export function createHighlight3d(parent: THREE.Object3D) {
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
   // GUIDE PULSE (owner 9 Dec, ui/guideGlow.css): ONE signal: the breathing floor ring OR the breathing box, no bouncing arrow on top.
-  for (const o of [fillMesh, lines, ring]) o.renderOrder = 20;
-  group.add(box, ring);
+  // SERVE 17 DEC: the doorway frame (two posts and a lintel), drawn through the walls like the ring, so a door seen edge-on still shows.
+  const frame = new THREE.Group();
+  const post = new THREE.BoxGeometry(0.08, FRAME_H, 0.08);
+  const posts = [new THREE.Mesh(post, ringMat), new THREE.Mesh(post, ringMat)];
+  const lintel = new THREE.Mesh(new THREE.BoxGeometry(1, 0.08, 0.08), ringMat);
+  frame.add(...posts, lintel);
+  frame.visible = false;
+  for (const o of [fillMesh, lines, ring, ...posts, lintel]) o.renderOrder = 20;
+  group.add(box, ring, frame);
   const still = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   parent.add(group);
   let baseY = 0;
   return {
-    place(x: number, y: number, z: number, asBox: boolean): void {
+    place(x: number, y: number, z: number, asBox: boolean, door?: DoorFrame): void {
       group.position.set(x, y, z);
       baseY = y;
       box.visible = asBox;
       box.position.y = -BLOCK_H / 2;
       ring.visible = !asBox;
+      frame.visible = door !== undefined;
+      if (door) {
+        frame.position.set(door.x - x, 0, door.z - z);
+        frame.rotation.y = door.yaw;
+        const half = door.w / 2;
+        posts[0]!.position.set(-half, FRAME_H / 2, 0);
+        posts[1]!.position.set(half, FRAME_H / 2, 0);
+        lintel.scale.x = door.w + 0.08;
+        lintel.position.set(0, FRAME_H, 0);
+      }
       group.visible = true;
     },
     hide(): void {

@@ -8,16 +8,16 @@
 // (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
 
 import * as THREE from 'three';
-import { bigTapsOn, getFurnitureType, guestsTrayCanServe, interactPriority, machineStates, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { bigTapsOn, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { HEIGHTS } from '../people/blocky/heights.ts';
 import { guestPose } from '../tavern/guestPose.ts';
-import { placedMarkOf } from '../core/worldMarkStore.ts';
+import { guideTarget, placedMarkOf } from '../core/worldMarkStore.ts';
 import { markThing, withTouchBox } from '../core/worldMarks.ts';
-import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
+import { aimSamples, boxScreenRect, candPriority, chooseTap3d, forgivePick, itemTapState, type ForgivePick, type TapCandidate, type Vec3 } from './tapForgivePick.ts';
 
 /** What a forgiving tap can pick: a placed piece or a guest. */
 export type Tap3dRef = { kind: 'item'; item: FurnitureItem } | { kind: 'guest'; id: number; at: Point };
@@ -69,7 +69,6 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       : itemTapState(getFurnitureType(item.typeId), {
       ready: ready?.get(item.uid) === 'ready',
       pourWaiting: h.pourWaiting?.() ?? false,
-      ordersWaiting: !!tv?.guests.some((g) => g.phase === 'order' && g.order !== null),
     });
 
   /** Every usable thing on screen with its projected box and state. */
@@ -77,6 +76,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
     const out: TapCandidate<Tap3dRef>[] = [];
     const tv = h.tavern?.() ?? null;
     const ready = tv ? machineStates(tv, (h.now ?? Date.now)()) : null;
+    const guideUid = guideTarget()?.uid;
     for (const item of h.view.items) {
       const state = stateOf(item, tv, ready);
       if (!state) continue;
@@ -86,7 +86,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       if (box.isEmpty()) continue;
       // WORLD MARKS: a piece's floating mark (timer ring, tick, tap dot, guide pointer) has a 44 px touch box; a tap in it counts as a tap on the piece.
       const bounds = boxScreenRect(box.min, box.max, project);
-      if (bounds) out.push({ ref: { kind: 'item', item }, bounds: withTouchBox(bounds, placedMarkOf(markThing('item', item.uid))), depth: item.y, state });
+      if (bounds) out.push({ ref: { kind: 'item', item }, bounds: withTouchBox(bounds, placedMarkOf(markThing('item', item.uid))), depth: item.y, state, ...(item.uid === guideUid ? { guide: true } : {}) });
     }
     if (tv) {
       const can = new Set(guestsTrayCanServe(tv));
@@ -127,6 +127,14 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
     return null;
   }
 
+  function guideDoorAt(at: Point): Point | null {
+    const g = guideTarget();
+    if (!g?.door) return null;
+    const s = h.toScreen(v.set(g.x, g.y, g.z));
+    const r = touch() ? GUIDE_DOOR_TAP_PX.touch : GUIDE_DOOR_TAP_PX.mouse;
+    return Math.hypot(s.x - at.x, s.y - at.y) <= r ? { x: s.x, y: s.y } : null;
+  }
+
   return {
     /** The pick options now (touch or mouse, Big tap targets). */
     options: opts,
@@ -137,9 +145,19 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
      * (nothing near: the tap goes on as before, usually a walk).
      */
     choose(at: Point, walking = false): 'exact' | ForgivePick<Tap3dRef> | null {
+      // SERVE 17 DEC: a tap on the guide's doorstep ring is no tap on the stove beside it (the caller walks through the door: guideDoorAt).
+      if (guideDoorAt(at)) return null;
       const ray = h.rayAt(at);
       const hit = h.view.pick(ray);
-      // These local interactions have no standard use tag. Keep direct hits.
+      // SERVE 17 DEC (tester 17 Dec: the tap stand / barrel behind the bar opened the Bar panel): the piece the guide marks wins a tap
+      // inside its (touch-sized) box over whatever the ray hits first.
+      const gUid = guideTarget()?.uid;
+      if (gUid !== undefined) {
+        if (hit?.uid === gUid) return 'exact';
+        const g = candidates().find((c) => c.guide);
+        const p = g ? forgivePick(at, [g], opts()) : null;
+        if (p?.hit) return p;
+      }      // These local interactions have no standard use tag. Keep direct hits.
       if (hit?.typeId === 'fish_tank' || hit?.typeId === 'song_stand' || hit?.typeId === 'skull_trophy' || hit?.typeId === 'pick_rack') return 'exact';
       // A tiny lamp on a table shares the chair's touch radius. Respect a direct hit on the lamp.
       if (hit) {
@@ -150,7 +168,7 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       // A direct prep table tap must not snap to a neighbouring machine.
       if (tv && hit?.typeId === 'prep_table' && hit.roomId === tv.roomId) return 'exact';
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
-      const exact = state ? { priority: interactPriority(state) } : null;
+      const exact = state ? { priority: candPriority({ state }) } : null;
       const onDoor = !hit && h.view.pickDoor(ray) !== null;
       const all = candidates();
       const choice = chooseTap3d(exact, forgivePick(at, all, opts()), onDoor);
@@ -176,6 +194,11 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       }
       return choice;
     },
+    /**
+     * SERVE 17 DEC: the screen point of the guide's doorstep ring (the garden door) when a tap at `at` is on it (GUIDE_DOOR_TAP_PX), else
+     * null. The input router then walks through that door instead of using the piece beside it.
+     */
+    guideDoorAt,
     /** The screen point a play-mode tap should use: `at` itself, or a point on the forgiven / higher-priority thing. */
     aim(at: Point, walking = false): Point {
       const c = this.choose(at, walking);
