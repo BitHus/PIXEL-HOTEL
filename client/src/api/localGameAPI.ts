@@ -666,6 +666,17 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     this.save();
   }
 
+  /**
+   * PERF 17 DEC (docs/PERF-17DEC.md): like commit, but the write joins the coalesced save (one write per SAVE_COALESCE_MS, flushed on
+   * hide / pagehide / beforeunload and by every explicit save). For the hot, repeated actions (block hits, places, plants, harvests,
+   * drop pickups): a held punch no longer writes the whole save 4 times a second. The state in memory is the truth at once; a write is
+   * always the whole state, so nothing can be doubled, and at most the last SAVE_COALESCE_MS is lost when the page dies without a hide.
+   */
+  commitSoon(state: GameState): void {
+    this.state = arrangeState(state);
+    this.saveSoon();
+  }
+
   emitTavern(e: TavernClientEvent): void { return tavernApi.emitTavern(this, e); }
 
   hintDone(state: GameState, index: number): GameState { return progressApi.hintDone(this, state, index); }

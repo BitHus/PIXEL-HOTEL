@@ -1102,18 +1102,18 @@ export function setupRealm3d(h: Realm3dHooks) {
     });
     return true;
   }
-  async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
+  async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true, follow = false): Promise<RealmResult | null> {
     if (kind === 'punch' && !quiet && grid && walker && (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
       const q = queueHit(waiting.length, HIT_QUEUE_MAX);
       if (q.queued) waiting.push(cell);
       drainSoon();
       return null;
     }
-    const res = await actNow(kind, cell, face, quiet, retry);
+    const res = await actNow(kind, cell, face, quiet, retry, follow);
     drainSoon();
     return res;
   }
-  async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean): Promise<RealmResult | null> {
+  async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean, follow = false): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     if (!quiet && retry) actionIntent++;
@@ -1289,6 +1289,11 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
         break;
       case 'walk': {
+        // HOLD AND SWEEP (sweepQueue.ts): the swept block is out of reach: walk closer, the hold's beat hits it on arrival.
+        if (follow && quiet) {
+          walker.follow(res.path);
+          break;
+        }
         h.block('walk', { id: voiceId(was) });
         if (quiet || !retry) break;
         input.stopSteer();
@@ -1361,6 +1366,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
+    sweepHit: (cell) => act('punch', cell, null, true, false, true),
     stoneHuntActive: stoneHunt.active,
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),

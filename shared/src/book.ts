@@ -153,8 +153,21 @@ export function sourceOf(id: string): string {
   return parts.length > 0 ? parts.join(', ') : 'Unknown';
 }
 
-/** The entries of a tab, in data order. */
+// PERF 17 DEC (docs/PERF-17DEC.md): the entries come from static data only, but every bag change (newEntries for the Book dot) built
+// all of them again with a sourceOf scan each: a held punch on the land spent hundreds of ms there on a phone. Built once per tab.
+const entriesByTab = new Map<BookTab, readonly BookEntry[]>();
+
+/** The entries of a tab, in data order (a fresh array; the entries are shared, never change them). */
 export function bookEntries(tab: BookTab): BookEntry[] {
+  let list = entriesByTab.get(tab);
+  if (!list) {
+    list = buildBookEntries(tab);
+    entriesByTab.set(tab, list);
+  }
+  return [...list];
+}
+
+function buildBookEntries(tab: BookTab): BookEntry[] {
   if (tab === 'splice') {
     // SG6: the special recipes (found by their pair), then one card per seed the general rule can make (found when the seed was ever owned).
     const special = SPLICE_RECIPES.map((r) => {

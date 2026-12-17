@@ -1,0 +1,88 @@
+import fc from 'fast-check';
+import { describe, expect, it } from 'vitest';
+import { SWEEP_QUEUE_MAX, startSweep, sweepOver, sweepTarget, type SweepLook } from './sweepQueue.ts';
+
+const c = (x: number, y = 5, z = 0) => ({ x, y, z });
+const k = (p: { x: number; y: number; z: number }) => `${p.x},${p.y},${p.z}`;
+
+describe('hold and sweep queue', () => {
+  it('finishes the block in work first, then the swept ones in order', () => {
+    const world = new Map<string, SweepLook>([[k(c(0)), 'block'], [k(c(1)), 'block'], [k(c(2)), 'block']]);
+    const look = (p: { x: number; y: number; z: number }) => world.get(k(p)) ?? 'none';
+    const q = startSweep(c(0), 'block');
+    expect(sweepOver(q, c(1), 'block')).toBe(true);
+    expect(sweepOver(q, c(2), 'block')).toBe(true);
+    expect(sweepTarget(q, look)).toEqual(c(0));
+    expect(sweepTarget(q, look)).toEqual(c(0)); // still there: keep hitting it
+    world.set(k(c(0)), 'none'); // broken
+    expect(sweepTarget(q, look)).toEqual(c(1));
+    world.set(k(c(1)), 'none');
+    expect(sweepTarget(q, look)).toEqual(c(2));
+    world.set(k(c(2)), 'none');
+    expect(sweepTarget(q, look)).toBeNull();
+  });
+
+  it('a passing drag skips precious blocks and growing plants; the press cell may be precious', () => {
+    const q = startSweep(c(0), 'precious');
+    expect(sweepTarget(q, () => 'precious')).toEqual(c(0)); // its own deliberate hold
+    expect(sweepOver(q, c(1), 'precious')).toBe(false);
+    expect(sweepOver(q, c(2), 'growing')).toBe(false);
+    expect(sweepOver(q, c(3), 'ripe')).toBe(true);
+    expect(q.queue.map((e) => e.cell)).toEqual([c(3)]);
+  });
+
+  it('a harvested plant is done: the sweep never goes on into its host block', () => {
+    const world = new Map<string, SweepLook>([[k(c(0)), 'ripe'], [k(c(1)), 'block']]);
+    const look = (p: { x: number; y: number; z: number }) => world.get(k(p)) ?? 'none';
+    const q = startSweep(c(0), 'ripe');
+    sweepOver(q, c(1), 'block');
+    expect(sweepTarget(q, look)).toEqual(c(0));
+    world.set(k(c(0)), 'block'); // picked: the host block shows again
+    expect(sweepTarget(q, look)).toEqual(c(1));
+  });
+
+  it('a queued plant that is no longer ripe, or a block already gone, is skipped when its turn comes', () => {
+    const world = new Map<string, SweepLook>([[k(c(1)), 'ripe'], [k(c(2)), 'block'], [k(c(3)), 'block']]);
+    const look = (p: { x: number; y: number; z: number }) => world.get(k(p)) ?? 'none';
+    const q = startSweep(c(0), 'none');
+    for (const x of [1, 2, 3]) sweepOver(q, c(x), look(c(x)));
+    world.set(k(c(1)), 'block'); // someone picked it
+    world.set(k(c(2)), 'none');
+    expect(sweepTarget(q, look)).toEqual(c(3));
+  });
+
+  it('a drag back over a cell does not take it twice; the queue has a cap', () => {
+    const q = startSweep(c(0), 'block');
+    expect(sweepOver(q, c(1), 'block')).toBe(true);
+    expect(sweepOver(q, c(1), 'block')).toBe(false);
+    expect(sweepOver(q, c(0), 'block')).toBe(false);
+    for (let x = 2; x < 100; x++) sweepOver(q, c(x), 'block');
+    expect(q.queue.length).toBe(SWEEP_QUEUE_MAX);
+  });
+
+  it('property: every target is a cell the sweep may take, each at most once per pass, never a skipped kind', () => {
+    const looks: SweepLook[] = ['block', 'precious', 'ripe', 'growing', 'none'];
+    fc.assert(
+      fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 12 }), fc.constantFrom(...looks)), { maxLength: 40 }), fc.constantFrom(...looks), (path, first) => {
+        const world = new Map<string, SweepLook>();
+        world.set(k(c(0)), first);
+        const q = startSweep(c(0), first);
+        for (const [x, l] of path) {
+          if (x !== 0 && !world.has(k(c(x)))) world.set(k(c(x)), l);
+          sweepOver(q, c(x), world.get(k(c(x)))!);
+        }
+        const hit: string[] = [];
+        for (let i = 0; i < 200; i++) {
+          const t = sweepTarget(q, (p) => world.get(k(p)) ?? 'none');
+          if (!t) break;
+          const l = world.get(k(t))!;
+          expect(l === 'block' || l === 'ripe' || (l === 'precious' && k(t) === '0,5,0')).toBe(true);
+          hit.push(k(t));
+          world.set(k(t), 'none'); // one hit breaks it here
+        }
+        expect(new Set(hit).size).toBe(hit.length);
+      }),
+      { numRuns: 300 },
+    );
+  });
+});

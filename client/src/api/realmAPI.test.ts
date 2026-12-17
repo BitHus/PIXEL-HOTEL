@@ -97,6 +97,7 @@ describe('the realm through the GameAPI', () => {
     }
     expect(api.snapshot().player.materials.dirt_seed ?? 0).toBeGreaterThanOrEqual(seedsBefore); // a basic seed comes back at least once
     // Reload: the dug cells are still dug.
+    api.flushSave(); // PERF 17 DEC: the page hides first (the pagehide flush)
     const again = LocalGameAPI.open(storage, clock, seededRng(1)).api;
     const g = decodeRealm((await again.getRealm()).realm);
     expect(kindOf(g, ground.x, ground.y, ground.z)).toBe('air');

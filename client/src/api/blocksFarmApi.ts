@@ -115,7 +115,7 @@ export const blocksFarmApi = {
     h.lastBlockHitAt = now;
     const swept = res.swept ? { swept: res.swept } : {};
     if (res.kind === 'cracked' && !res.swept) {
-      h.commit(res.state);
+      h.commitSoon(res.state); // PERF 17 DEC: hot block hits join the coalesced save
       return { kind: 'cracked', room: h.roomById(room.id)!, c, r, hits: res.hits, hardness: res.hardness, gains: [] };
     }
     const gains = gainsSince(h.state, res.state);
@@ -243,7 +243,7 @@ export const blocksFarmApi = {
     const me = h.avatarNow();
     const before = h.state;
     const r = stepRoomDrops(before, room.id, { x: me.x, y: me.y }, dt, now, { pickup: h.pickupFilter });
-    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
+    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commitSoon(r.state);
     else h.state = r.state;
     const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
     return { roomId: room.id, drops: [...roomDropsOf(h.roomById(room.id) ?? room)], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked };
@@ -269,11 +269,11 @@ export const blocksFarmApi = {
 
   /** A block was placed or broken: save, rebuild the grids and send the guests round the new walls. */
   commitBlocks(h: LocalGameAPI, next: GameState): void {
-    h.commit(next);
+    h.commitSoon(next);
     h.grid = h.buildGrid();
     h.tavernGrid = null;
     if (h.state.currentRoomId === h.state.tavern.roomId) {
-      h.commit(repathGuests(h.state, h.tavernWorld(h.state)));
+      h.commitSoon(repathGuests(h.state, h.tavernWorld(h.state)));
     }
   },
 };

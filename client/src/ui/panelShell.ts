@@ -5,6 +5,7 @@
 //     .panel-strip    a slim strip at the foot INSIDE the frame for secondary actions (empty = hidden)
 // tabBar fills .panel-tabs: the open tab is raised, warm orange and shows its name.
 
+import { insideHidden } from './lazyDraw.ts';
 import { el } from './dom.ts';
 import { scrollFade } from './scrollFade.ts';
 import { pixelIcon, pixelIconUrl, type IconName } from './pixelIcons.ts';
@@ -50,6 +51,7 @@ export function tabBar<T extends string>(host: HTMLElement, defs: readonly (read
   // A row wider than its panel scrolls sideways: the edge with more tabs behind it fades (.more-left / .more-right), an edge with
   // nothing behind it stays sharp, so a tab is never cut off by the frame without a hint (owner 4 Dec, Book "Furniture" clipped).
   const edges = (): void => {
+    if (insideHidden(host)) return; // PERF 17 DEC: a hidden panel's tab row reads no layout (the ResizeObserver catches up on show)
     const over = host.scrollWidth - host.clientWidth;
     host.classList.toggle('more-left', over > 1 && host.scrollLeft > 1);
     host.classList.toggle('more-right', over > 1 && host.scrollLeft < over - 1);
@@ -60,7 +62,7 @@ export function tabBar<T extends string>(host: HTMLElement, defs: readonly (read
     for (const [id, b] of buttons) {
       b.classList.toggle('on', id === open);
       // A tab row that scrolls (phone): bring the open tab into view, sideways only.
-      if (id === open && host.scrollWidth > host.clientWidth) host.scrollLeft = Math.max(0, b.offsetLeft - (host.clientWidth - b.offsetWidth) / 2);
+      if (id === open && !insideHidden(host) && host.scrollWidth > host.clientWidth) host.scrollLeft = Math.max(0, b.offsetLeft - (host.clientWidth - b.offsetWidth) / 2);
     }
     edges();
   };

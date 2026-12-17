@@ -6,6 +6,7 @@
 // Packs: a pack tile opens that pack's full card (everything inside and the rank odds, the fairness rule) before Buy can be pressed.
 // Escape / Back = one step back (picked thing, then one level, then the panel closes). The last open category is kept per session.
 // The old tab view stays the fallback (?shophub=0) until the tester has seen this one; both give a CatalogPanel.
+import { drawWhenShown } from './lazyDraw.ts';
 import {
   BLOCK_PACK, PACK_TYPES, SEED_PACK, SHOP_HUB, buildHub, fitsRoomKind, getBlockType, getFurnitureType, hubBack, hubColumns, hubCountText, hubIsNew,
   hubResolve, hubSearch, shopGoods, styleKey, HUB_TAB_PATHS, CROP_TYPES,
@@ -475,6 +476,9 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     true,
   );
 
+  // PERF 17 DEC: a closed Catalog redraws when it opens, not on every bag change (lazyDraw.ts).
+  const redraw = drawWhenShown(shell.el, () => draw(false));
+
   return {
     el: shell.el,
     refresh(g, u, r, packs) {
@@ -489,7 +493,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
         picked = null;
       }
       room = r;
-      draw(false);
+      redraw();
     },
   };
 }

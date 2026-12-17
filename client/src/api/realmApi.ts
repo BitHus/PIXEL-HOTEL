@@ -202,7 +202,7 @@ export const realmApi = {
 
   /** Saves a realm change; the grid cache stays (the rules wrote into it). */
   commitRealm(h: LocalGameAPI, next: GameState): void {
-    h.commit(next);
+    h.commitSoon(next); // PERF 17 DEC: hot realm actions join the coalesced save
     h.realmGridChunks = h.state.realm.chunks;
   },
 
@@ -313,7 +313,7 @@ export const realmApi = {
     }
     h.realmChopAt = now;
     if (res.kind === 'hit') {
-      h.commit(res.state);
+      h.commitSoon(res.state);
       return { kind: 'chopped', cell: host, tree: res.tree, hits: res.hits, need: treeHitsNeeded(h.state.player.gear, TREE_HITS) };
     }
     const felled = eventsApi.felled(h, res.state); // EV3-1: a pine bough while Midwinter Lights runs
@@ -341,7 +341,7 @@ export const realmApi = {
     const dt = Number.isFinite(dtMs) ? Math.max(0, Math.min(1000, dtMs)) : 0;
     const before = h.state;
     const r = stepRealmDrops(before, realmApi.body(h), dt, now, { pickup: h.pickupFilter });
-    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commit(r.state);
+    if (r.picked.length > 0 || r.banked.length > 0 || r.full.length > 0) h.commitSoon(r.state);
     else h.state = r.state;
     const gains = r.picked.length > 0 || r.banked.length > 0 ? gainsSince(before, h.state) : [];
     // WG12: a landmark the avatar stands at is found once (xp + its decor piece); the drops tick is the realm's steady poll.
