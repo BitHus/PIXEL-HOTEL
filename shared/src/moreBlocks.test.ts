@@ -120,7 +120,7 @@ describe('MORE BLOCKS 10 DEC: packs', () => {
     const pool = packPool('blocks');
     for (const id of STARTERS) expect(pool.some((p) => p.id === id), id).toBe(true);
     expect(pool.filter(p => SPLICED.some(id => p.id === id)).map(p => p.id)).toEqual([
-      'leaded_window', 'star_lantern', 'firefly_hedge', 'glowshroom', 'aurora_glass',
+      'leaded_window', 'star_lantern', 'firefly_hedge', // PACK 17 DEC: glowshroom and aurora glass are splice only now
     ]);
   });
   it('the Block Seeds Pack gains the 7 starter seeds and no splice-only seed', () => {

@@ -1,3 +1,5 @@
+2026-12-17 [Tavern] Calmer nights: the bell keeps only the 90-second opening rush. The Mixed round, the three night goals and Race again / hold-OPEN rematch are switched off (config MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, RUSH_REMATCH_ENABLED; code kept; old letters reworded).
+2026-12-17 [Packs] Quartz, Glowshroom, Aurora glass and the Song block left the Random Blocks pack (splice only; 29 blocks remain, rank odds unchanged, so the ultra rare row is now Cinder block alone and the rare row has 8).
 2026-12-17 [Fishing] Hold a rod and tap a green gauge to cast beside a dock. Row planting leaves running water open. Buyable furniture and blocks show the Catalog price once.
 2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.
 2026-12-17 [Tavern] Open your bag after Collect to see fresh plates and drinks, even with a full hatch. Look for the golden mug beside the door when you turn the camera.
