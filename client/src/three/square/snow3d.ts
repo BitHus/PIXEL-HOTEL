@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import '../crypt/fightButtons3d.css';
 import '../realm/realm3d.css';
+import './snow3d.css';
 import {
   BUILD_CELL, getClothing, gridSolid, ownedClothing, snowArc, snowArcAt, snowCanThrow, snowCharge, snowFlight, snowmanHat, snowmanTap, snowPileSpot, snowThrown,
   SNOW_PILE_FROM_ARRIVAL, SNOWMAN_STAGES, squareArrival, squareGrid,

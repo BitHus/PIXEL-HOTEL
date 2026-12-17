@@ -4,10 +4,12 @@
 // What a passing drag never takes: a PRECIOUS block (ultra rare, legendary) unless the press started on it (its own deliberate hold),
 // a growing plant (an unripe crop is left alone, never its host block), and what cannot break (bedrock, the bottom layer, lava, air).
 // A RIPE plant is harvested and then done: the sweep never goes on into the block it grew on. Pure (no DOM, no Three).
+// TESTER 18 DEC M1: a passing drag takes PLACED blocks and ripe crops; the land's own untouched GROUND (grass, dirt, stone as generated)
+// only when the press itself started on ground (a deliberate dig), so sweeping over your blocks never leaves a pit under the avatar.
 import type { RealmCell } from '@pixel-hotel/shared';
 
 /** What a swept cell holds, as far as the sweep cares. */
-export type SweepLook = 'block' | 'precious' | 'ripe' | 'growing' | 'none';
+export type SweepLook = 'block' | 'ground' | 'precious' | 'ripe' | 'growing' | 'none';
 
 /** At most this many cells wait behind the one in work (a long fast drag does not queue the whole land). */
 export const SWEEP_QUEUE_MAX = 24;
@@ -15,6 +17,8 @@ export const SWEEP_QUEUE_MAX = 24;
 export interface SweepQueue {
   /** The press cell "x,y,z": a precious block there may be broken (its own hold). */
   readonly origin: string;
+  /** The press started on natural ground: the drag digs ground too (else it leaves the land's own ground alone). */
+  readonly digs: boolean;
   /** The cell in work and what it was when it started (a harvested plant is done, its host stays). */
   current: RealmCell | null;
   currentLook: SweepLook | null;
@@ -29,7 +33,7 @@ const key = (c: RealmCell): string => `${c.x},${c.y},${c.z}`;
 /** A new sweep from the press cell (it is the first target). */
 export function startSweep(origin: RealmCell, look: SweepLook): SweepQueue {
   const k = key(origin);
-  const q: SweepQueue = { origin: k, current: null, currentLook: null, queue: [], seen: new Set([k]) };
+  const q: SweepQueue = { origin: k, digs: look === 'ground', current: null, currentLook: null, queue: [], seen: new Set([k]) };
   if (takes(q, k, look)) {
     q.current = { x: origin.x, y: origin.y, z: origin.z };
     q.currentLook = look;
@@ -39,6 +43,7 @@ export function startSweep(origin: RealmCell, look: SweepLook): SweepQueue {
 
 function takes(q: SweepQueue, k: string, look: SweepLook): boolean {
   if (look === 'block' || look === 'ripe') return true;
+  if (look === 'ground') return q.digs;
   return look === 'precious' && k === q.origin;
 }
 
@@ -55,7 +60,7 @@ export function sweepOver(q: SweepQueue, cell: RealmCell, look: SweepLook): bool
 
 /** The cell still holds what the sweep took it for (a ripe plant stays a ripe plant; a block may turn out precious, or back). */
 function still(q: SweepQueue, c: RealmCell, was: SweepLook | null, now: SweepLook): boolean {
-  const isBlock = (l: SweepLook | null): boolean => l === 'block' || l === 'precious';
+  const isBlock = (l: SweepLook | null): boolean => l === 'block' || l === 'ground' || l === 'precious';
   const same = now === was || (isBlock(was) && isBlock(now));
   return same && takes(q, key(c), now);
 }

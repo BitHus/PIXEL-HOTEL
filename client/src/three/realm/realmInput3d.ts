@@ -13,6 +13,7 @@
 // Nothing here decides what is allowed: the problems only pick the ghost's look and tag; the GameAPI answers.
 import * as THREE from 'three';
 import {
+  baseCell,
   BLOCK_HIT_COOLDOWN_MS,
   breakable,
   feetCell,
@@ -396,7 +397,18 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const face = placeFace(g, hit);
       void h.act('place', placeCellOf(face), face, quiet);
     } else if (kind === 'plant') sow({ x: hit.x, y: hit.y, z: hit.z }, quiet, true);
-    else if (!pickCrop(hit, true)) void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+    else {
+      // TESTER 18 DEC H2: a press that starts on a ripe crop harvests it (pickCrop clears `held`), but the press stays a sweep: dragging
+      // on over other ripe crops or placed blocks takes them too. The crop itself is pickCrop's job, so the sweep starts after it.
+      const sweeping = held?.kind === 'punch' && held.sweep ? held : null;
+      if (pickCrop(hit, true)) {
+        if (sweeping && held === null) {
+          sweeping.sweep!.current = null;
+          sweeping.sweep!.currentLook = null;
+          held = sweeping;
+        }
+      } else void h.act(kind, { x: hit.x, y: hit.y, z: hit.z }, null, quiet);
+    }
   }
 
   /** The selected block extends a deck above source water. */
@@ -551,7 +563,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     if (!breakable(g, c.x, c.y, c.z)) return 'none';
     const id = realmBlockId(kindOf(g, c.x, c.y, c.z));
-    return id && isPreciousBlock(id) ? 'precious' : 'block';
+    if (id && isPreciousBlock(id)) return 'precious';
+    // TESTER 18 DEC M1: the land's own untouched ground (same kind as the seed made it) is 'ground': a drag digs it only from a ground press.
+    return getCell(g, c.x, c.y, c.z) === baseCell(g.gen, g.seed, c.x, c.y, c.z) ? 'ground' : 'block';
   }
 
   /** A held press or the Action button repeats at the beat; the finger's target stays its world cell. */

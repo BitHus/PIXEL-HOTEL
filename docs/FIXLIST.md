@@ -1,3 +1,22 @@
+## TESTER 18 DEC (LIVE pocketbarrel.com, phone sizes 412x915 + 360x780; coder fix/tester-18dec filed this; shots were in the tester's scratchpad)
+HIGH
+- [x] H1 (coder 18 Dec: snow3d.css hides .sn3d while body has in-mine3d / in-crypt3d / in-realm3d / photo-mode; a run from the square keeps the square as the place underneath, so square.leave() never ran; checked: e2e/tools/tester18-h1-m2.mjs, elementFromPoint at the crypt's give-up button = the button, before: .sn3d-throw) In a mine or crypt run entered from the Castle Square the Midwinter Snowball button sat on top of 'Climb out' / 'Abandon': the player could not leave.
+- [x] H2 (coder 18 Dec: realmInput3d run(): the crop press harvests the crop itself and the press stays a sweep; realmInput3d.test.ts) Hold-and-sweep on the land: a press that started on a ripe crop harvested only that crop; dragging on over other ripe crops did nothing.
+MEDIUM
+- [x] M1 (coder 18 Dec: not deliberate in docs/PERF-17DEC.md; sweepQueue.ts 'ground' = the land's untouched seed kind, a passing drag takes it only when the press started on ground) A sweep also dug the natural ground it passed over, leaving a pit under the avatar.
+- [x] M2 (coder 18 Dec: inventory3d.ts keeps the tool shortcut on the device, key ph3d:hotbarQuickTool, never in the save) A held tool (fishing rod on hotbar slot 1) was gone from the hotbar after a reload; seeds stayed.
+- [ ] M3 The tavern turned 180 degrees frames mostly sky.
+- [ ] M4 South Beach: the awning is tilted / detached, the Christmas tree is a flat board seen side-on, the bushes are black blobs.
+- [ ] M5 South Beach stays dusk at ?hour=12.
+- [ ] M6 Crypt wall tops still have gold strips.
+LOW
+- [ ] L1 The fishing card sits under the rod label.
+- [ ] L2 Flat teal dragonflies in the park.
+- [ ] L3 A grey hoop arc on a crypt pillar.
+- [ ] L4 Grey sticks on the starter square table.
+- [ ] L5 A 'guest left unserved' toast while away from the tavern.
+- [ ] L6 The South Beach header lacks Menu / coins / Worlds.
+
 ## TESTER 15 DEC D (LIVE https://pocketbarrel.com build dbca80b9; headless Chromium touch emulation dpr 2, 412x915 (new game by touch to about minute 25 + quick looks) and 360x780 (reset, maker, first serves, brew, wardrobe, bag); no ?e2e on live, no account, websockets open; driver e2e/_t15d_driver.mjs (command-file loop, touch via CDP); extra coordinator checks on the local dev server localhost:5199/three.html?e2e (it reloaded mid-run from other workers' edits); shots docs/art-sheets/tester-15dec-d/ (412-NN / 360-NN / dev shots 412-01..04 + 412-dev-*); no console errors, page errors or HTTP 4xx logged on live in either size)
 GREAT RESET PASSES (412 + 360): a seeded old save (v56 key + backup + a cloud session key; at 360 a v55 key) -> title shows Play only -> Play: everything moves into ph3d:ph-archive-before-reset-1-1796778122124 (keys v56 + backup, old name inside), world-epoch 1, the ph3d cloud session key dropped, character maker appears, a fresh game (name You -> new name, 100 coins) starts and 'The world was reset: welcome back, start fresh.' shows once (about 5 s) in the tavern (412-01..06, 360-01..05).
 FIRST MINUTES PASS: walk -> Twist to turn (two-finger twist ticks) -> Pour ale (chip, hold, perfect, carry) -> Serve guests -> Brew ale (pin on the barrel, Brew) -> Go out (land chapter) -> land_walk, plant_turnip, punch, harvest_land all ticked in order -> collect brew (one tap) -> Serve -> Load the tap -> Tap the stove -> Take the dish -> To the hatch -> Decorate (Catalog glows, First buys, stool goes straight to placing) -> Walk out -> square -> guide ends with 'You run a tavern now!' + Try next. No idle 'still brewing' wait: the land chapter fills it.

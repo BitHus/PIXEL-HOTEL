@@ -48,6 +48,8 @@ everything swept over (Growtopia / Pixel Worlds feel). Rules, numbers, SAVE shap
   takes a PRECIOUS block (ultra rare, legendary) unless the press started on it, never a growing plant, never bedrock / y0 / lava; a RIPE
   plant is harvested and then done (its host block is not broken). Out of reach the avatar walks closer (realm3d sweepHit, follow on
   'walk'), the beat waits for the arrival; a cell that cannot be had is dropped. Queue cap 24. Mouse drag is the same path.
+- TESTER 18 DEC: a passing drag leaves the land's own untouched ground alone (sweepQueue 'ground': the cell still holds the seed's kind);
+  it digs ground only when the press itself started on ground. A press that starts on a ripe crop harvests it and stays a sweep.
 - Placing / planting along a drag already existed (one block per new cell every 130 ms, one seed per free top); out of reach it skips
   (no walk). Drops: past ROOM_DROP_CAP the rest goes straight into the bag (realm/drops.ts 'overflow'), so nothing is lost.
 - Rooms (tavern, hotel) unchanged; furniture is never broken.

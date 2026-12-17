@@ -51,6 +51,34 @@ describe('hold and sweep queue', () => {
     expect(sweepTarget(q, look)).toEqual(c(3));
   });
 
+  it('TESTER 18 DEC M1: a passing drag leaves natural ground alone unless the press started on ground', () => {
+    const q = startSweep(c(0), 'block');
+    expect(sweepOver(q, c(1), 'ground')).toBe(false); // the grass under your blocks stays
+    expect(sweepOver(q, c(2), 'block')).toBe(true);
+    expect(sweepOver(q, c(3), 'ripe')).toBe(true);
+    expect(q.queue.map((e) => e.cell)).toEqual([c(2), c(3)]);
+    const fromCrop = startSweep(c(0), 'ripe');
+    expect(sweepOver(fromCrop, c(1), 'ground')).toBe(false);
+    const dig = startSweep(c(0), 'ground');
+    expect(sweepTarget(dig, () => 'ground')).toEqual(c(0));
+    expect(sweepOver(dig, c(1), 'ground')).toBe(true); // a deliberate dig goes on digging
+    expect(sweepOver(dig, c(2), 'block')).toBe(true);
+  });
+
+  it('TESTER 18 DEC H2: a sweep whose press cell was taken elsewhere (a harvested crop) still takes the ripe crops dragged over', () => {
+    const world = new Map<string, SweepLook>([[k(c(1)), 'ripe'], [k(c(2)), 'ripe'], [k(c(3)), 'ground']]);
+    const look = (p: { x: number; y: number; z: number }) => world.get(k(p)) ?? 'none';
+    const q = startSweep(c(0), 'ripe');
+    q.current = null; // the press's own crop is harvested by the press itself
+    q.currentLook = null;
+    for (const x of [1, 2, 3]) sweepOver(q, c(x), look(c(x)));
+    expect(sweepTarget(q, look)).toEqual(c(1));
+    world.set(k(c(1)), 'ground');
+    expect(sweepTarget(q, look)).toEqual(c(2));
+    world.set(k(c(2)), 'ground');
+    expect(sweepTarget(q, look)).toBeNull(); // never the ground under them
+  });
+
   it('a drag back over a cell does not take it twice; the queue has a cap', () => {
     const q = startSweep(c(0), 'block');
     expect(sweepOver(q, c(1), 'block')).toBe(true);
@@ -61,7 +89,7 @@ describe('hold and sweep queue', () => {
   });
 
   it('property: every target is a cell the sweep may take, each at most once per pass, never a skipped kind', () => {
-    const looks: SweepLook[] = ['block', 'precious', 'ripe', 'growing', 'none'];
+    const looks: SweepLook[] = ['block', 'ground', 'precious', 'ripe', 'growing', 'none'];
     fc.assert(
       fc.property(fc.array(fc.tuple(fc.integer({ min: 0, max: 12 }), fc.constantFrom(...looks)), { maxLength: 40 }), fc.constantFrom(...looks), (path, first) => {
         const world = new Map<string, SweepLook>();
@@ -76,7 +104,7 @@ describe('hold and sweep queue', () => {
           const t = sweepTarget(q, (p) => world.get(k(p)) ?? 'none');
           if (!t) break;
           const l = world.get(k(t))!;
-          expect(l === 'block' || l === 'ripe' || (l === 'precious' && k(t) === '0,5,0')).toBe(true);
+          expect(l === 'block' || l === 'ripe' || (l === 'ground' && first === 'ground') || (l === 'precious' && k(t) === '0,5,0')).toBe(true);
           hit.push(k(t));
           world.set(k(t), 'none'); // one hit breaks it here
         }
