@@ -152,7 +152,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 
 ## 3. THE TAVERN LOOKS FULL (owner 10 Dec rework; plan docs/PLAN-TAVERN-LOOK-10DEC.md)
 - [ ] slice 0: shots of a furnished tavern (level 1 and 3) before (the cellar was shot with its slice; furnished not recorded).
-- [~] slice 3. Hall hearth and back bar in the split tavern, new windows and floor wear built. Confirm the cutaway with a decorated level 3 hall on device. Inspect hearth clearance and signage with the player camera.
+- [~] slice 3. Hall hearth and back bar in the split tavern, new windows and floor wear built. Confirm the cutaway with a decorated level 3 hall on device. Level 3 mobile Chromium checked the hearth and kitchen at opposite angles. The entrance sign keeps its shape when the wall lowers. Recheck on a phone with custom wall decor.
 - [~] slice 5 doors + polish: cellar door done; suite door, sill props, hanging row variety, day pass, low-quality cuts, Midwinter check open.
 - [ ] slice 6 (optional, after the owner look): the same shell for the hotel room.
 - [ ] LF4 rest: eased camera while serving, quarter turn in portrait. S-M. three. Owner look (O1 kitchen floor colour too).

@@ -1,3 +1,4 @@
+17 Dec, The golden mug. Base 948a09fe, SAVE 56. Check version.json for 2026-12-17-15. See docs/team/TRAVEL-17DEC.md for the bag test.
 17 Dec, Light on the water. Coastal beacon, garden guide, To stove and View mix. Check version.json for publication.
 17 Dec, A face with every order. Tavern service, mobile rewards and night results. Includes From stove to barrel. Check version.json for release 2026-12-17-13.
 17 Dec, At the hatch. Previous live 13501e9c, build 90ecc0f43e4bffb9, SAVE 56. Kitchen and travel handoff in docs/team/TRAVEL-17DEC.md. Check version.json for 2026-12-17-12.

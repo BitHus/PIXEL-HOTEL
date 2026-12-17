@@ -436,6 +436,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     return w.group;
   };
   let n = 0;
+  let signX = doorCx + 1.64;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
       if (!on(c, r)) continue;
@@ -460,6 +461,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         if (!cellar && dz === 1 && Math.abs(r + 1 - doorZ) < 0.1 && Math.abs(c + 0.5 - doorCx) < 1) continue;
         const piece = wallPieceIndex(room, c, r, n);
         const hasWindow = wallPieceHasWindow(room.kind, piece);
+        // The two jambs are consecutive wall pieces. If the right has glass the left is solid.
+        if (tavern && hasWindow && dz === 1 && z === doorZ && Math.abs(x - signX) < 0.5) signX = doorCx - 1.64;
         const doorway = (dz === -1 && doorCells.has(`${c},${r}`)) || (dx === -1 && westDoorCells.has(`${c},${r}`));
         if (inAnnex(c, r)) {
           // Kitchen walls: the north and west walls carry the hearth, oven, pans and shelves (no windows there); the east wall keeps its.
@@ -480,7 +483,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const apartPools = apart ? buildApartShell(apart, vatRow, { stat, east: dirGroup(1, 0) }).pools : [];
 
   // The front door: posts, lintel, two lanterns and (tavern only) a hanging sign.
-  // Everything tall here is part of the front wall: it lowers with it, so it never hides whoever stands in the doorway.
+  // The posts lower with the front wall. The little sign beside the door stays solid.
   const front = new THREE.Group();
   // The cellar's only exit is the north stair arch.
   if (!cellar) {
@@ -491,18 +494,27 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     }
   }
   const sign = new THREE.Group();
-  sign.userData.dynamic = true;
+  sign.name = 'tavern-sign';
   if (tavern) {
-    sign.position.set(doorCx + 1.9, 1.9, doorZ + 0.55);
-    box(sign, 0.04, 0.34, 0.04, 'ink', -0.28, -0.34, 0);
-    box(sign, 0.04, 0.34, 0.04, 'ink', 0.28, -0.34, 0);
-    box(sign, 0.84, 0.54, 0.09, 'oak', 0, -0.86, 0);
-    cyl(sign, 0.13, 0.13, 0.12, 'gold', -0.04, -0.72, 0.01).rotation.x = Math.PI / 2;
-    box(front, 1.1, 0.1, 0.1, 'ink', doorCx + 1.5, 1.9, doorZ + 0.55);
-    front.add(sign);
-    // TAVERN LOOK 13 DEC: the swinging sign's parts as ONE palette batch (4 + 4 draw calls -> 1 + 1), room for the kitchen shell.
-    if (shell) mergeStatic(sign, { palette: true });
+    // A freestanding board by the low sill, a bracket-mounted sign on the inside of a raised wall.
+    // The mug goes through the wood so both faces share one silhouette and one palette batch.
+    sign.position.set(signX, 2.14, doorZ - 0.32);
+    for (const x of [-0.44, 0.44]) {
+      box(sign, 0.09, 1.04, 0.12, 'walnut', x, -1.04, 0, 0);
+      box(sign, 0.13, 0.06, 0.16, 'gold', x, -0.03, 0, 0);
+      box(sign, 0.08, 0.08, 0.36, 'ink', x, -0.12, 0.18, 0);
+    }
+    box(sign, 1.04, 0.72, 0.13, 'oak', 0, -0.84, 0, 0);
+    box(sign, 0.92, 0.61, 0.15, 'walnut', 0, -0.785, 0, 0);
+    box(sign, 0.22, 0.26, 0.17, 'gold', 0.18, -0.63, 0, 0);
+    box(sign, 0.1, 0.13, 0.19, 'walnut', 0.18, -0.57, 0, 0);
+    box(sign, 0.34, 0.36, 0.2, 'gold', -0.07, -0.7, 0, 0);
+    box(sign, 0.4, 0.11, 0.22, 'cream', -0.07, -0.38, 0, 0);
+    mergeStatic(sign, { palette: true });
+    group.add(sign);
   }
+  const signBlocked = (items: readonly YieldBox[]) => wallSpans(items, 'south', doorZ, signX - 0.52, signX + 0.52).length > 0;
+  let signCovered = tavern && signBlocked(wallItems);
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);
   if (!cellar && !hasRunner) box(stat, 1.9, 0.06, 0.9, 'crimson', doorCx, 0.0, doorZ - 0.55);
@@ -695,8 +707,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     pool.raycast = () => {};
     group.add(pool);
   }
-  if (!cellarShellOn) fatBarrel(outside, doorCx - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
-  if (!cellarShellOn) fatBarrel(outside, doorCx - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
+  // Leave the left post clear of the barrel hoops when the right wall has a window.
+  const barrelX = signX < doorCx ? doorCx - 0.5 : doorCx;
+  if (!cellarShellOn) fatBarrel(outside, barrelX - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
+  if (!cellarShellOn) fatBarrel(outside, barrelX - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
   const sway = trees(outside, treeSpots);
 
   // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
@@ -739,6 +753,12 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const target = (w.nx * camX + w.nz * camZ) / len > 0.18 ? LOW : 1;
         w.group.scale.y += (target - w.group.scale.y) * (settled ? Math.min(1, dt * 9) : 1);
       }
+      if (tavern) {
+        const rise = (front.scale.y - LOW) / (1 - LOW);
+        sign.position.y = 1.04 + 1.1 * rise;
+        sign.position.z = doorZ + 0.62 - 0.94 * rise;
+        sign.visible = !signCovered || rise < 0.5;
+      }
       settled = true;
       if (kitchen) {
         kitchen.yields.setLowered('north', dirGroup(0, -1).scale.y < 0.6);
@@ -762,12 +782,12 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       pools.geometry = poolGeometry([...fixedPools, ...spots.map((p) => ({ x: p.x, z: p.z, r: p.r, s: p.s, color: tone[p.tone] }))]);
     },
     shellYield(items) {
+      if (tavern) signCovered = signBlocked(items);
       kitchen?.yields.yieldTo(items);
       vault?.yields.yieldTo(items);
       vault?.tips.yieldTo(items);
     },
     animate(t) {
-      sign.rotation.x = Math.sin(t * 1.3) * 0.09;
       if (fires) {
         // The kitchen fire hides while its wall is cut away (the hearth folds down with it).
         const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;

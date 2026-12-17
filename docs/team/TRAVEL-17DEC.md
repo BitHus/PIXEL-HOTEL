@@ -21,6 +21,10 @@ The owner wants one game across destinations. Keep the same character, camera an
 
 ## Kitchen follow-up for Claude
 - Check the current live letter before starting. Another helping adds the till refill and Put on menu. From stove to barrel adds split cooking and a two-stove guide fix. At the hatch adds the route back to a remembered recipe, a pass bell and visible brewing.
-- Start with a ripe bed and no raw turnips. Harvest, return via Tavern, use the Prep table, stock the hatch and serve the last plate. Let the notice expire and use the empty slot to reach that recipe. Verify the player can change direction and leave safely.
-- With two stoves, leave the wrong stove open until the other finishes. Check Close, Collect and Carry to hatch. Split a harvest and try a free barrel, a busy one and a full bag. Only Brew consumes the reserved ingredients. The split is a suggestion, no items are locked.
+- Start with a ripe bed and no raw turnips. Harvest, return via Tavern, use the Prep table, stock the hatch and serve the last plate. With no more of that dish in the bag or other slots, let the notice expire and tap Recipe on the empty slot. Verify the player can change direction and leave safely.
+- With two stoves, leave the wrong stove open until the other finishes. Check Close, Collect and Carry to hatch. Split a harvest and try a free barrel, a busy one and a full bag. The walk spends nothing. The remaining ingredients stay available for other recipes until you choose Brew.
 - Remaining device checks include offscreen markers, moving between serving and cooking, sound balance and the level-three cutaway. No server or save changes are required for these checks.
+
+## Bag and door regression
+- Leave the inn closed and disable the guide. Fill all four hatch slots with other dishes. Collect two roast turnips and try Carry to hatch. Open the bag and check both portions. Repeat after collecting a brew without loading it. Opening the normal bag refreshes it even if no coins changed.
+- Turn across the entrance in a level-three hall. Look for the mug on the low wall and inside the raised wall. Player decorations take priority on the inside. Keep the runner and path to the square clear.

@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-15",
+      "title": "The golden mug",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Look for the golden mug beside your tavern door. Turn the camera and watch it rise with the wall.",
+        "Full serving hatch? Open your bag after Collect to see the plates you just made.",
+        "Collected a brew? Check your bag for fresh drinks before you carry them to the taps."
+      ],
+      "ps": "P.S. Quill checked the mug. It is empty."
+    },
+    {
       "id": "2026-12-17-14",
       "title": "Light on the water",
       "seal": "ale",

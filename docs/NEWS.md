@@ -1,3 +1,4 @@
+2026-12-17 [Tavern] Open your bag after Collect to see fresh plates and drinks, even with a full hatch. Look for the golden mug beside the door when you turn the camera.
 2026-12-17 [Pier] Join the shore to a working lighthouse with wooden stairs and planks over water. Walk the gold arrows to ring the bell. Furniture cards now show the Catalog price.
 2026-12-17 [Your land] Build a five-block lighthouse. Hold Lantern block for the parts list. Take freshly harvested crops to the stove and open a newly discovered cross in the Book.
 2026-12-17 [Tavern] Match identical orders to guests by colour, watch the score light up and check your fastest rush at closing time. Look for fish and hops behind the bar.

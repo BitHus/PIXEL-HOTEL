@@ -371,7 +371,8 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (!open) return;
       h.ui.classList.add('bag-used');
       if (panels.open !== 'beach') panels.close();
-      if (browsing()) void refresh();
+      // Collect can change dishes and mugs without a wallet change or a successful carry.
+      void refresh();
     },
     place: (typeId) => {
       if (browsing()) return;
