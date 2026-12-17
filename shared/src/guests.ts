@@ -66,7 +66,7 @@ import {
   GUESTS_WAIT_FOR_MENU,
 } from './config.ts';
 import { canServeSoon } from './serveReady.ts';
-import { firstGuestsPatient } from './firstGuests.ts';
+import { firstGuestsPatient, firstRegularDue } from './firstGuests.ts';
 import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './queue.ts';
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
@@ -114,8 +114,8 @@ import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, 
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
-import { friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
-import { favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
+import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
+import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
 import { noteDelivery } from './wholeRound.ts';
@@ -463,6 +463,13 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown), s.player.level), seats.length + spots.length + lineMax()) - here.length);
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
     if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
+    // PLAN-TAVERN-FEEL Slice A: a new save that served its first guests and never met a regular gets the `first` regular as this arrival
+    // (a group of ONE in place of the rolled group: same timer, same cap; only while the player is here and their favourite is on offer).
+    const firstReg =
+      n > 0 && w.playerHere && (w.regulars ?? REGULARS_ENABLED) && firstRegularDue(s.player.seen, s.player.staged)
+        ? firstRegular(menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])))
+        : null;
+    if (firstReg) n = 1;
     // D-TR1: while guests wait in the door line, newcomers never jump it: they join its end (the first in line takes the next seat).
     const lineWaits = lineMax() > 0 && here.some((c) => c.phase === 'line');
     const freeSeats = n > 0 && !lineWaits ? reachable(g, door, freeTavernSeats(s.tavern, seats, w.seatsTaken)) : [];
@@ -496,10 +503,10 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       // C6 / GT9 / FH3: a lone table guest while the player is here may be this week's notable, the botanist or the house critic (visitors.ts; no rng).
       // NC-1: other guests with the right id are odd characters (guestKinds.ts; cosmetic). Both before the regulars, who skip a visitor.
-      s = arriveSpecials(s, w, group, picks, comfortOf, at);
+      if (!firstReg) s = arriveSpecials(s, w, group, picks, comfortOf, at);
       // G4 REGULARS: a lone table guest may be a regular (deterministic by the guest id, no rng; regulars.ts pickRegular).
       if (n === 1 && picks && group[0] && !group[0].visitor && (w.regulars ?? REGULARS_ENABLED)) {
-        const reg = pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at));
+        const reg = firstReg ?? pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at));
         if (reg) {
           // RG2: their own clothes, and their favourite seat when one is free (no rng: the first free seat of their list).
           const fav = favouriteSeat(reg, freeSeats, (uid) => w.items.find((i) => i.uid === uid)?.typeId);
@@ -649,7 +656,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           const visits = regularVisits(s.player.seen, reg.id);
           const ask = told ? null : requestDue(s.player.seen, reg);
           if (told) s = told.state;
-          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? requestLine('ask', getMaterialType(ask).name, visits) : regularLine(reg, 'arrive', visits);
+          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? [requestLine('ask', getMaterialType(ask).name, visits), askHint(reg, ask)].filter(Boolean).join(' ') : regularLine(reg, 'arrive', visits);
           events.push({ t: 'say', guestId: c.id, text });
           // D10 B4: a friend already inside answers (or they greet the friend); never on a story step.
           if (!told) {

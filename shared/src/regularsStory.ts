@@ -171,6 +171,11 @@ export function requestLine(moment: 'ask' | 'order' | 'thanks', itemName: string
   return nameFill(pick(TALK.request[moment], n), itemName);
 }
 
+/** Slice A: where the makings of an asked item come from, in the regular's data (askHints), or null. */
+export function askHint(r: { askHints?: Record<string, string> }, item: string): string | null {
+  return r.askHints?.[item] ?? null;
+}
+
 /** Their favourite seat among the free ones (first seat type of their list that is free), or null. */
 export function favouriteSeat<S extends { uid: number }>(r: Regular, free: readonly S[], typeOf: (uid: number) => string | undefined): S | null {
   for (const t of r.seats ?? []) {

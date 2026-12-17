@@ -14,6 +14,7 @@ import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { HUD_ICON } from '../core/hudIcons.ts';
 import { guideDots, guideShort } from './guideDots.ts';
 import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
+import { guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
 
@@ -202,6 +203,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const visible = state.active && !state.legacyDone;
     card.hidden = !visible;
     ui.classList.toggle('g2-on', visible);
+    // Slice A: an unfolded card is speaking (guideVoice.ts: the first regular's toast waits).
+    guideUnfolded(visible && open);
     if (!visible) {
       syncLane();
       return;
@@ -360,6 +363,8 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       void card.offsetWidth;
       cheerText = word;
       cheerWordNow = word;
+      // Slice A: the cheer and the next step sliding in are the card speaking (guideVoice.ts).
+      guideSpeaksUntil(performance.now() + GUIDE_CHEER_MS + 450);
       cheerGems = 0;
       if (last) draw();
       cheerTimer = window.setTimeout(() => {
