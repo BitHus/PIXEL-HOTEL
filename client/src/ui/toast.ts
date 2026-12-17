@@ -1,8 +1,8 @@
-// A short message just above the hotbar (save notices, refused actions, sales). It stays at
-// reading pace (readingMs: at least 4 s plus 0.35 s per word), then fades out slowly
-// (TEXT_FADE_MS). A tap on it hides it at once.
+// A short message just above the hotbar (save notices, refused actions, sales). TEXT TRIM 15 DEC (owner: texts stay too long): a plain
+// toast stays shortTextMs (1.8 s plus 0.35 s per word, at most about 3 s); one with a button (a decision) keeps reading pace
+// (readingMs). Then it fades out (TEXT_FADE_MS). A tap on it hides it at once.
 
-import { TEXT_FADE_MS, readingMs } from '@pixel-hotel/shared';
+import { TEXT_FADE_MS, readingMs, shortTextMs } from '@pixel-hotel/shared';
 import type { Rank } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { rarityNameEl } from './rarityName.ts';
@@ -127,7 +127,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
     }
     window.clearTimeout(showTimer);
     window.clearTimeout(hideTimer);
-    showTimer = window.setTimeout(hide, readingMs(text));
+    showTimer = window.setTimeout(hide, action ? readingMs(text) : shortTextMs(text));
   };
   show.clear = (only) => {
     if (only !== undefined && currentParts !== only) return;

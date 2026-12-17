@@ -75,7 +75,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
   }
   // P2 PREVIEW LINK: a branch build under /preview/<branch>/ says so here (a Settings row, never a HUD button); its saves are separate.
   const preview = previewName(location.pathname);
-  if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('A test copy of the game. Its saves are separate from the live game.'), 'A test build of a work branch. Your live save is not touched');
+  if (preview) menu.addSetting(() => `PREVIEW build: ${preview}`, () => h.toast('Test copy: its saves are separate.'), 'A test build of a work branch. Your live save is not touched');
   menu.addSetting(() => "What's new", () => {
     if (h.letter.openNews()) menu.close();
     else h.toast('No letters from Mabel yet.');
@@ -103,7 +103,7 @@ export function addSettingsRows3d(h: SettingsRows3dHooks): { quickBreak(): boole
       () => `Castle square: ${squareDebug() ? 'on' : 'off'}`,
       () => {
         setSquareDebug(!squareDebug());
-        h.toast('Reload the page to show or hide the castle square.');
+        h.toast('Reload the page to apply.');
       },
       'Trial: the market square with its stalls on the Travel map (same as ?square=1). Applies after a reload.',
       'Debug',

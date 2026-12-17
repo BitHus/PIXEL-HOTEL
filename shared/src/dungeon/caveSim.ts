@@ -11,6 +11,7 @@
 
 import { DUNGEON_TICK_MS } from '../config.ts';
 import { seededRng } from '../rng.ts';
+import { getMaterialType, isMaterialId } from '../materials.ts';
 import type { GearId, MaterialId } from '../types.ts';
 import { blockAt } from './grid.ts';
 import { CAVE_GEOM } from './caveGen.ts';
@@ -35,6 +36,8 @@ export interface MineSimOptions {
   /** D4 M1: the bot taps on the beat (every swing a fresh tap sent as the pickaxe comes ready: a perfect rhythm, the upper bound);
    *  false (default) = it holds, as before. Only a rhythm bot can open geodes. */
   rhythm?: boolean;
+  /** MINE FLOOR TALLY: false = visits without the tally (the 'before' column); missing = the config switch. */
+  tally?: boolean;
 }
 
 export interface MineSimResult {
@@ -57,6 +60,10 @@ export interface MineSimResult {
   visits: number;
   /** Times the bot found nothing to do for MINE_SIM_STALL_MS and gave the visit up (0 = healthy). */
   stalls: number;
+  /** MINE FLOOR TALLY: the baseValue of every item that entered the bag, the tally bonuses paid and their baseValue. */
+  value: number;
+  tallyBonuses: number;
+  tallyValue: number;
 }
 
 /** The bot's default detour: an ore block at most this dig cost away is worth it (about 4 stone blocks of digging). */
@@ -64,9 +71,9 @@ export const MINE_SIM_DETOUR = 16;
 const MINE_SIM_STALL_MS = 20_000;
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0 };
-  return mode === 'cave' ? newCaveRun({ ...o, seam }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, ...(tally === false ? { tally: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
@@ -120,21 +127,32 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
   return { t: 'click_point', x: at.x, y: at.y };
 }
 
+/** MINE FLOOR TALLY: the value of what entered the bag (loot events) and the tally bonuses among it. */
+function countValue(out: MineSimResult, events: DungeonRun['events']): void {
+  for (const e of events) {
+    if (e.t === 'loot' && isMaterialId(e.item)) out.value += getMaterialType(e.item).baseValue * e.qty;
+    else if (e.t === 'tally_bonus' && isMaterialId(e.item)) {
+      out.tallyBonuses += 1;
+      out.tallyValue += getMaterialType(e.item).baseValue * e.qty;
+    }
+  }
+}
+
 /** One bot for a focused stretch of play (default an hour) in one mode, from one seed. */
 export function simulateMine(o: MineSimOptions): MineSimResult {
   const ms = o.ms ?? 3_600_000;
   const gear = o.gear ?? [];
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
-  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam));
+  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0 };
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();
@@ -144,6 +162,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
     if (run.status === 'exit_choice') {
       const deeper = run.floor < run.maxFloors;
       run = step(run, [{ t: 'choose_exit', choice: deeper ? 'deeper' : 'leave' }], 0, rng);
+      countValue(out, run.events);
       out.depths += 1;
       lastProgress = t;
     }
@@ -161,6 +180,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
     run = step(run, input ? [input] : [], DUNGEON_TICK_MS, rng);
     t += DUNGEON_TICK_MS;
     if (run.player.x !== before.x || run.player.y !== before.y) lastProgress = t; // walking is progress too (long walks to the ladder)
+    countValue(out, run.events);
     for (const e of run.events) {
       if (e.t === 'dig_broken') {
         lastProgress = t;

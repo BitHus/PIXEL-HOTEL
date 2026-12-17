@@ -259,7 +259,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     () => {
       reset();
       phase = 'ready';
-      note.textContent = 'Tap to drop the mug. Only the part that lands on the stack stays.';
+      note.textContent = 'Tap to drop. Only what lands on the stack stays.';
       chalk.textContent = bestLine(best);
       last = performance.now();
       cancelAnimationFrame(raf);

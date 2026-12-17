@@ -20,8 +20,8 @@ export const HALL_TABLE_TOP = 0.8;
 export const HALL_BENCH_SEAT = 0.46;
 
 /** Stone courses on a face: thin darker strips every `step` units (looks like cut blocks). */
-function courses(g: THREE.Group, w: number, y0: number, y1: number, z: number, c: PaletteName = 'steel', step = 0.32): void {
-  for (let y = y0 + step; y < y1 - 0.05; y += step) bx(g, w, 0.025, 0.02, c, 0, y, z, 0);
+function courses(g: THREE.Group, w: number, y0: number, y1: number, z: number, c: PaletteName = 'steel', step = 0.32, x = 0): void {
+  for (let y = y0 + step; y < y1 - 0.05; y += step) bx(g, w, 0.025, 0.02, c, x, y, z, 0);
 }
 
 /** A barrel crest on a shield (the town's own mark): gold rim, crimson field, a little oak barrel with dark hoops. */
@@ -54,13 +54,14 @@ function hearth(g: THREE.Group, w: number, d: number): void {
   bx(g, w, 0.08, d, 'steel', 0, 0, 0, 0);
   for (const s of [-1, 1]) {
     bx(g, 0.55, 1.25, 0.9, 'silver', s * (w / 2 - 0.3), 0.08, back + 0.45, 0.04);
-    courses(g, 0.56, 0.08, 1.33, back + 0.91);
+    // HEARTH GLITCH 15 DEC: the jambs' courses were drawn at x 0 (twice, one on the other) and hung across the fire mouth; on the jambs now.
+    courses(g, 0.56, 0.08, 1.33, back + 0.91, 'steel', 0.32, s * (w / 2 - 0.3));
   }
   bx(g, w - 1.1, 1.0, 0.1, 'ink', 0, 0.08, back + 0.08, 0);
   bx(g, w - 1.1, 0.06, 0.7, 'night', 0, 0.08, back + 0.4, 0);
   // Firedogs and logs.
   for (const s of [-1, 1]) {
-    bx(g, 0.06, 0.32, 0.06, iron('slate'), s * 0.55, 0.12, back + 0.72, 0);
+    bx(g, 0.06, 0.32, 0.06, iron('slate'), s * 0.55, 0.12, back + 0.71, 0); // 1 cm behind the ash bed's front face (at 0.72 they shared it)
     bl(g, 0.05, brass(), s * 0.55, 0.47, back + 0.72, 0);
   }
   rod(g, [-0.6, 0.2, back + 0.5], [0.6, 0.24, back + 0.42], 0.08, 'walnut', 6);
@@ -315,6 +316,11 @@ export function hallModel(typeId: string, wPx: number, dPx: number): THREE.Group
   const g = instance(`castle:${typeId}:${wPx}x${dPx}`, (raw) => build?.(raw, wPx / U, dPx / U));
   g.userData.typeId = typeId;
   return g;
+}
+
+/** Builds a hall piece's parts into `raw` without the bake (tests: hearthGlitch.test.ts checks the boxes for coplanar faces). */
+export function buildHallModelRaw(raw: THREE.Group, typeId: string, wPx: number, dPx: number): void {
+  HALL_MODELS[typeId]?.(raw, wPx / U, dPx / U);
 }
 
 /** The ids with a model (castleTris.test.ts checks every hall type has one). */

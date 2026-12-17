@@ -53,7 +53,7 @@ export function showBootError(storage: SaveStorage, parent: HTMLElement = docume
       button('Start a new game', (b) => {
         if (!sure) {
           sure = true;
-          b.textContent = 'Tap again for a new game (the old save is kept)';
+          b.textContent = 'Tap again: new game (old save kept)';
           return;
         }
         swapTo(toSaveText(createNewPlayer(undefined, Date.now()), Date.now()));

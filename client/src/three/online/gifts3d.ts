@@ -119,7 +119,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
       return;
     }
     if (sendOutcome(r.error) === 'retry') {
-      if (first) d.toast('No connection. The gift goes out as soon as the server answers');
+      if (first) d.toast('No connection: the gift goes out later.');
       return;
     }
     await d.api.giftSettle(key, false);
@@ -208,7 +208,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
     }
     const fresh = newGiftIds(seen, box);
     for (const id of fresh) seen.add(id);
-    if (fresh.length > 0 && !firstLook) d.toast('A gift is waiting in your gift box (Menu, Gifts)');
+    if (fresh.length > 0 && !firstLook) d.toast('A gift is waiting (Menu, Gifts).');
     if (fresh.length > 0 && firstLook) d.toast(`${box.length === 1 ? 'A gift is' : `${box.length} gifts are`} waiting (Menu, Gifts)`);
     firstLook = false;
     syncTile();

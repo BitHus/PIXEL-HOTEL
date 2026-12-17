@@ -6,6 +6,8 @@
 
 import {
   BOSS_PHASES_ENABLED,
+  CACHES_ENABLED,
+  MINE_TALLY_ENABLED,
   TRAPS_ENABLED,
   type BossMoveId,
   DUNGEON_ROUND,
@@ -33,6 +35,8 @@ import { spreadFight } from './cryptFight.ts';
 import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import type { BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
+import { startCacheFloor, type CacheState } from './caches.ts';
+import { withTally, type MineTally } from './mineTally.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -153,6 +157,8 @@ export interface DigState {
   guardian?: { id: number; phase: 1 | 2 | 3; done?: boolean };
   /** D4 M2 FINDS IN THE ROCK (rockFinds.ts): what a node hides (cell -> find); missing = none (older floors and runs). */
   finds?: Record<number, RockFind>;
+  /** MINE FLOOR TALLY (mineTally.ts): this cave floor's ore veins to clear and whether its bonus was paid; missing = no tally. */
+  tally?: MineTally;
 }
 
 /** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
@@ -490,6 +496,10 @@ export type RunEvent =
   | { t: 'warded'; enemyId: number }
   /** D23 SHRINE: a boon was taken (healed hp for 'mend'); Iron Skin cut the floor's first enemy hit (saved hp). */
   | { t: 'shrine_pick'; boon: BoonId; healed: number }
+  /** Counted caches: a cache opened (or a mimic sprung); n of total on this floor. Mine tally: every vein cleared, the bonus paid. */
+  | { t: 'cache'; opened: number; total: number }
+  | { t: 'caches_kept'; items: number }
+  | { t: 'tally_bonus'; item: string; qty: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
   /** D17 CRYPT 3: the Bone King entered phase 2 / 3 (pieces = armour ids that fell off now); a phase move started (its wind-up ms, his
    *  spot, the rain's circles) / landed; a trap fired (hit = it hurt the player; a roll gives an extra 'dodged'). */
@@ -537,6 +547,8 @@ export interface DungeonRun {
   /** D17 CRYPT 3 (life runs started with the switches): the Bone King fights in phases (bossPhases.ts); this floor's traps (traps.ts). */
   bossPhases?: true;
   traps?: TrapState;
+  /** CRYPT COUNTED CACHES (caches.ts, life runs started with CACHES_ENABLED): this floor's cache count and the items kept on death. */
+  caches?: CacheState;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -640,6 +652,9 @@ export interface NewRunOptions {
   /** D17 CRYPT 3 (life runs only): false = no boss phases / no traps for this run (missing = the config switches). The simulation's old columns. */
   bossPhases?: boolean;
   traps?: boolean;
+  /** Counted caches (life runs) / the mine floor tally (cave runs): false = off for this run (missing = the config switches). The simulation's 'before' columns. */
+  caches?: boolean;
+  tally?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -677,7 +692,9 @@ function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
   // D17 CRYPT 3: the king's phases and floor 1's traps (their own rng; not solid, so nothing else moves).
   const phases = BOSS_PHASES_ENABLED && o.bossPhases !== false ? { bossPhases: true as const } : {};
   const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined) } : {};
-  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps };
+  // Counted caches: floor 1's chests + the carved stash (no rng).
+  const caches = CACHES_ENABLED && o.caches !== false ? { caches: startCacheFloor(undefined, 1, s.plan.chests, s.smash.stash) } : {};
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps, ...caches };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */
@@ -692,7 +709,9 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   const plan = generateCaveFloor(o.seed, depth, o.seam ?? null);
   const run = runFrom(o, plan, 1, 'mine');
-  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig: plan.dig, ...(o.seam ? { seam: o.seam } : {}) };
+  // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
+  const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
+  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

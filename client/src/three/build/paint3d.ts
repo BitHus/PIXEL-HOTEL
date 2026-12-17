@@ -100,7 +100,7 @@ export function setupPaint3d(h: Paint3dHooks): Paint3d {
     try {
       const room = h.room();
       const next = await h.api.paintFloor(room.id, a, b, brush);
-      if (!next) return h.toast('Nothing to paint there: pick cells on the floor.');
+      if (!next) return h.toast('Pick floor cells to paint.');
       h.roomChanged(next);
       grid.setRoom(next);
     } finally {
@@ -125,12 +125,12 @@ export function setupPaint3d(h: Paint3dHooks): Paint3d {
       unlocked = await h.unlocked();
       const room = h.room();
       const first = firstBrush(room, unlocked);
-      if (first === null) return h.toast('You have no floor to paint with yet. Buy floors in the Catalog (Decor).');
+      if (first === null) return h.toast('No floors yet: Catalog, Decor.');
       brush = first;
       grid.setRoom(room);
       sync();
       h.setActive(true);
-      h.toast(room.kind === 'farm' ? 'Tap a cell or drag a rectangle: soil grows seeds, grass takes soil away.' : 'Tap a cell or drag a rectangle to paint it.');
+      h.toast(room.kind === 'farm' ? 'Tap or drag to paint. Soil grows seeds; grass removes soil.' : 'Tap or drag to paint.');
     },
     end,
     press(at) {

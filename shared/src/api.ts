@@ -839,6 +839,6 @@ export interface GameAPI extends RealmGameAPI {
   mineStart(depth?: number): Promise<DungeonRun | null>;
   /** Smelts one bar (3 ore + the fee). Null without the ore or the gold. */
   smelt(bar: BarId): Promise<GainList | null>;
-  /** Makes the next gear piece at the forge (it replaces the one before). Null if it cannot. */
+  /** Makes the next gear piece at the forge (it replaces the one before). F-A: a rod fitting id (rodUpgrades.ts) fits it to the owned rod (empty list back). Null if it cannot. */
   forge(piece: GearId): Promise<GainList | null>;
 }

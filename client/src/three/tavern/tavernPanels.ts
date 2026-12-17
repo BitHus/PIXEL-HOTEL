@@ -147,7 +147,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     load: (standUid, slot, drink, qty) =>
       void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
         if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
-        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap. Guests can order it now.` : 'That did not fit on the tap.');
+        toast(ok ? `${qty} x ${getMaterialType(drink).name} on the tap.` : 'That did not fit on the tap.');
         await after();
       }),
     unload: (standUid, slot, qty) =>
@@ -272,7 +272,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       const l = guestLook3dOf(g);
       return { skin: paletteColor(l.skin[1]), shirt: paletteColor(l.topColor[1]) };
     },
-    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab: no matching orders, or the tray is full.')),
+    onGrabAll: () => void api.grabAll().then((ok) => ok || toast('Nothing to grab.')),
     onServeAll: () => void api.serveAll().then((ok) => ok || toast('Nothing on the tray matches an open order.')),
     onPutBack: () =>
       void api.returnTray().then(async (ok) => {

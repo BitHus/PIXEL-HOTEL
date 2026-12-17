@@ -55,7 +55,7 @@ describe('3D cloud save wiring', () => {
     expect(s.calls).toContain('PUT /api/save');
   });
 
-  it('too_new says Server is updating once and retries later', async () => {
+  it('too_new says Server updating once (TEXT TRIM 15 Dec: shorter toast) and retries later', async () => {
     const s = setup({
       'POST /api/login': { status: 200, body: { token: 't', username: 'Ann' } },
       'GET /api/save/meta': { status: 404 },
@@ -64,7 +64,7 @@ describe('3D cloud save wiring', () => {
     await s.c.cloud.login('Ann', 'pw123456');
     s.storage.set(saveKey(), file(20));
     await s.c.auto.flush();
-    expect(s.toast).toHaveBeenCalledWith(expect.stringContaining('Server is updating'));
+    expect(s.toast).toHaveBeenCalledWith(expect.stringContaining('Server updating'));
     expect(s.timers.length).toBeGreaterThan(0);
     await s.c.auto.flush();
     expect(s.toast).toHaveBeenCalledTimes(1);

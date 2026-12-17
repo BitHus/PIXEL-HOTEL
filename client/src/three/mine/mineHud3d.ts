@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { blockAt, getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, getMaterialType, getMineBlock, mineDepthLook, tallyLabel, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
@@ -234,11 +234,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let deepestEver = 1;
   let shownFloor = 1;
   let veilTimer = 0;
+  /** MINE FLOOR TALLY: this floor's 'veins n/m' (null = no tally), on the depth line. */
+  let tally: string | null = null;
   // MINE 10 Dec: "Deepest" only when it says something (deeper than here), so the line stays short on a phone.
   const depthText = (): void => {
     // D4 L1: each depth's own name (shared/data/mineDepths.json).
     const name = mineDepthLook(shownFloor).name;
-    depth.textContent = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
+    const line = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
+    depth.textContent = tally ? `${line} · ${tally}` : line;
   };
 
   return {
@@ -302,6 +305,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       refreshPair(run);
       const p = run.player;
       shownFloor = run.floor;
+      tally = tallyLabel(run.dig);
       depthText();
       arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
       hpFill.style.width = `${Math.max(0, Math.min(1, p.hp / p.maxHp)) * 100}%`;

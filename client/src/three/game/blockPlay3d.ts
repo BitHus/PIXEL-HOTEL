@@ -181,7 +181,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     else if (toy === 'spring') audio3d.toy('spring', 0.6);
     else if (toy === 'bell') {
       audio3d.toy('bell');
-      if (room?.kind === 'shop') void api.ringCallBell().then((r) => r && r.guestId !== null && toast('A waiting guest looks up: they will wait a little longer.'));
+      if (room?.kind === 'shop') void api.ringCallBell().then((r) => r && r.guestId !== null && toast('A guest will wait a little longer.'));
     }
   }
   /** C3: the cell the avatar stood in last frame (a step onto a song block plays its note). */
@@ -299,7 +299,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     // a punch needs a LONG press (the first hit waits PRECIOUS_HOLD_MS, the hit bar shows meanwhile), so a tap never breaks one.
     if (kind === 'place' && id && !isSeedId(id) && isPreciousBlock(id)) {
       if (o.line) {
-        toast('Precious blocks go one at a time: tap to place it.');
+        toast('Precious: one at a time. Tap to place.');
         return 'stop';
       }
       if (!o.tries && !(await askPrecious(id))) return 'stop';
@@ -662,7 +662,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     select(id: string | null): boolean {
       selected = id;
       if (id === null && aim && !aimTouch) aim = null;
-      if (id !== null && room?.kind === 'lakeside') toast('Blocks and seeds do not go on the lakeside. Try the farm, the tavern or your room.');
+      if (id !== null && room?.kind === 'lakeside') toast('No blocks or seeds by the lake.');
       return true;
     },
     /**
@@ -683,8 +683,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
           h.bagChanged();
           toast(top ? ['Back in your bag: ', { name: getBlockType(top.id).name, rank: getBlockType(top.id).rank }, '.'] : 'Back in your bag.');
         } else if (res.kind === 'refused') {
-          if (res.problem === 'precious') toast('A precious block cannot be picked up. Only breaking it frees it, and it will probably be lost.');
-          else if (res.problem === 'planted') toast('Something grows on it: harvest the plant first.');
+          if (res.problem === 'precious') toast('Precious blocks cannot be picked up. Hold to break (likely lost).');
+          else if (res.problem === 'planted') toast('Harvest the plant first.');
         }
       });
       return true;
@@ -720,7 +720,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       if (preciousWait) {
         preciousWait = false;
         label.hide();
-        toast('A precious block: press and HOLD to break it (it will probably be lost).');
+        toast('Precious: HOLD to break (likely lost).');
       }
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */

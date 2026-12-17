@@ -149,7 +149,8 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   // Firebox (outward, v < 0): sooty inner skin, brick outer shell, side walls, roof, ash bed.
   slab(f, 2.5, H, 0.05, 'outline', cx, 0, -0.72);
   slab(f, 2.9, H + 0.15, 0.12, 'oak', cx, 0, -0.81);
-  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.27, 0, -0.45);
+  // HEARTH GLITCH 15 DEC: the side walls sit 1 cm back from the jambs' inner faces (at 1.27 they shared the jamb's face plane: z-fight).
+  for (const s of [-1, 1]) slab(f, 0.16, H, 0.62, 'oak', cx + s * 1.28, 0, -0.45);
   slab(f, 2.9, 0.16, 0.8, 'oak', cx, H, -0.5);
   slab(f, 2.4, 0.06, 0.62, 'walnut', cx, 0, -0.42).castShadow = false;
   // The fire: three logs on glowing embers (the windows' lit glass), two flames (drawn instanced by the world).

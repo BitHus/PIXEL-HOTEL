@@ -285,7 +285,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       if (!(await call.style(kind, id))) return toast(`Not enough ${moneyWords()}.`);
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
       if (isPublicRoomId(h.room().id)) {
-        toast(`${s.name} is yours. Put it on a room from the Room panel at home.`);
+        toast(`${s.name} is yours (Menu, Room).`);
         return void (await h.refresh());
       }
       const next = await api.applyStyle(h.room().id, kind, id);

@@ -15,7 +15,7 @@ import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
-  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
@@ -64,7 +64,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
 import { createSkillsPanel } from '../../ui/skillsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { createWorkshopPanel, gearEffect, pieceEffect, recipeName } from '../../ui/workshopPanel.ts';
+import { createWorkshopPanel, gearEffect, pieceEffect, recipeName, rodUpgradeEffect } from '../../ui/workshopPanel.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface Progress3dHooks {
@@ -187,6 +187,15 @@ export function setupProgress3d(h: Progress3dHooks) {
         haptic('craft'); // HF1
       }
       toast(ok ? `${piece.name}: yours forever.` : 'You need more bars.');
+      await after();
+    },
+    // F-A: a rod fitting (rodUpgrades.ts) goes through the same GameAPI.forge call; the fish and the thing are used up.
+    rodUpgrade: async (u) => {
+      const uses = Object.entries(rodUpgradeCost(u)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
+      if (!(await confirmBuy(ui, { name: u.name, detail: `${rodUpgradeEffect(u)} Uses ${uses}.`, price: null, yes: 'Fit' }))) return;
+      const ok = await api.forge(u.id);
+      if (ok) haptic('craft');
+      toast(ok ? `${u.name}: fitted to your rod.` : 'You need more for this.');
       await after();
     },
     // SH7 + GP3-3: the Bench tab; the refresh hands the panel the player with the new bench notes.

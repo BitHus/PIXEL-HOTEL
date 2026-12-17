@@ -282,7 +282,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   async function serveTap(guestId: number): Promise<void> {
     // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
     if (riddle.isRiddle(guestId)) {
-      if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from right now.');
+      if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from.');
       return;
     }
     // A mug for this guest is on the tray: the avatar carries exactly that ONE mug over (a bar guest gets a hand-over).
@@ -723,7 +723,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh();
         break;
       case 'pour_cancel':
-        if (pour.waiting) toast('The pour was cancelled. The order stays open.');
+        if (pour.waiting) toast('Pour cancelled. The order stays open.');
         pour.stop();
         break;
       case 'poured': {
@@ -779,19 +779,19 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           break;
         }
         // CR7 (cold reader 8 Dec): a guest who leaves unserved says so (always while the tavern is new, then once a session).
-        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest got tired of waiting and left. Serve sooner next time: tap their order card.');
+        if (!unhappySaid || store.view.renown.renown < ORDERS_LEARN_RENOWN) toast('A guest left unserved. Tap order cards sooner.');
         unhappySaid = true;
         break;
       }
       case 'tap_empty':
         pour.stop();
         emptySaid = true;
-        toast(`Tap is empty: ${getMaterialType(e.item).name} is not on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
+        toast(`No ${getMaterialType(e.item).name} on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
         void store.refresh();
         break;
       case 'stash_empty':
         emptySaid = true;
-        toast(`The serving hatch has no ${getMaterialType(e.item).name}. Put some in; the order waits.`, { label: 'Hatch', run: () => panels.openStash() });
+        toast(`No ${getMaterialType(e.item).name} in the hatch. The order waits.`, { label: 'Hatch', run: () => panels.openStash() });
         void store.refresh();
         break;
       case 'quiet':

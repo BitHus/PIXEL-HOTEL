@@ -334,7 +334,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     search.setAttribute('aria-label', 'Find a thing by name');
     const row = el('div', 'catalog-search hub-search');
     row.appendChild(search);
-    box.append(row, el('div', 'panel-info', 'Everything else is sold at the stalls on the castle square. Type a name to see which stall has it.'));
+    box.append(row, el('div', 'panel-info', 'Everything else is at the square stalls. Type a name to find its stall.'));
     const q = query.trim();
     const found = opts.find?.(q) ?? [];
     for (const f of found) {

@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType,
+  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount,
 } from '@pixel-hotel/shared';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
@@ -28,6 +28,7 @@ import { createRunSteer } from '../core/runSteer.ts';
 import { runTapRoute } from '../core/thumbs.ts';
 import type { Stage } from '../core/stage.ts';
 import { hex } from '../kit.ts';
+import { itemName } from '../../ui/itemLinks.ts';
 import { RIM_COOL, RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import { floatAbove } from '../people/blocky/heights.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -453,7 +454,14 @@ export function setupMine3d(h: Mine3dHooks) {
     labelCell = cell;
   }
 
+  /** MINE FLOOR TALLY: the floor and veins cleared at the last frame (a toast once, when the last vein of a floor breaks). */
+  let tallySeen = { floor: -1, cleared: 0 };
   function effects(r: DungeonRun): void {
+    const tally = tallyCount(r.dig);
+    if (tally && tally.total > 0) {
+      if (tallySeen.floor === r.floor && tallySeen.cleared < tally.total && tally.cleared === tally.total) toast('Every vein on this floor cleared! Take the ladder for a bonus.');
+      tallySeen = { floor: r.floor, cleared: tally.cleared };
+    }
     for (const e of r.events) {
       if (e.t === 'dig') {
         // O20: the pickaxe strike (fits the dig cooldown); the knock, sound and chips land on its impact.
@@ -539,6 +547,8 @@ export function setupMine3d(h: Mine3dHooks) {
         // MINE 10 Dec: the ladder's welcome: warm sparks rise out of the hole.
         fx.sparkle(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5, hex('butter'), 18, 1.2);
         toast(r.floor < r.maxFloors ? 'You found the ladder down!' : 'Last depth! Use the ladder to take your bag home.');
+      } else if (e.t === 'tally_bonus') {
+        toast(`Floor cleared: +${e.qty} ${itemName(e.item)}`);
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
       else if (e.t === 'cave_in') {

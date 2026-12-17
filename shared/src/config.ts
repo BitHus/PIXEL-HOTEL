@@ -253,3 +253,5 @@ export * from './config/shrine.ts';
 export * from './config/crypt3.ts';
 export * from './config/pitcher.ts';
 export * from './config/snow.ts';
+export * from './config/runTally.ts';
+export * from './config/rodUpgrades.ts';

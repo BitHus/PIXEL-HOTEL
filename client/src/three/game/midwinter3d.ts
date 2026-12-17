@@ -91,7 +91,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     if (v.enabled && v.open && v.landWaits === null) announceEvent({ kind: 'season', key: v.label, text: `${v.label} has begun` });
     // MW8: one warning in the last day, the end in the player's own time.
     if (v.endsSoon && v.landWaits === null && once(WARN_KEY))
-      toast(`Midwinter Lights ends ${localEnd(v.endMs)} (your time). Trade your tickets at the stall before then.`);
+      toast(`Midwinter Lights ends ${localEnd(v.endMs)} (your time). Spend tickets at the stall first.`);
     // MW4: the event closed while the game ran (or this is the first look after it): say once what happens to the leftovers.
     if (v.ended && v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)) && once(ENDED_KEY)) toast(`Midwinter Lights has ended. ${MIDWINTER_LEFTOVER_LINE}`);
     wasOpen = v.open;
@@ -189,7 +189,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   };
 
   async function buyRow(id: string, name: string, price: number): Promise<void> {
-    const ok = await confirmBuy(h.ui, { name, detail: `Costs ${price} Midwinter tickets. A limited Midwinter Lights piece for your bag.`, price: null, noPrice: true, yes: 'Trade' });
+    const ok = await confirmBuy(h.ui, { name, detail: `${price} Midwinter tickets. A limited festival piece.`, price: null, noPrice: true, yes: 'Trade' });
     if (ok !== true) return;
     const r = await api.buyMidwinterStall(id);
     if (r.ok) {
@@ -215,7 +215,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       if (!r) {
         toast('Finish the three Midwinter tasks first.');
       } else {
-        toast('The Midwinter lantern string and your 2026 stamp are in your bag. Happy Midwinter!');
+        toast('Lantern string and 2026 stamp in your bag!');
         h.bagChanged?.();
       }
       await refresh();

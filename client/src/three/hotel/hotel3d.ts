@@ -180,7 +180,7 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'grand_stair':
       case 'upper_arch':
         // The upper floors go by lift (the rope is across the stairs): walk to the lift, its plate opens there.
-        toast('The stairs are roped off. The upper floors go by lift.');
+        toast('Roped off: take the lift.');
         return goSpot(centre(liftSpotRect()), { at: 'lift' });
       case 'hotel_desk':
       case 'guest_ledger':
@@ -195,16 +195,16 @@ export function setupHotel3d(h: Hotel3dHooks) {
       case 'hotel_notice_board':
         // JOB 6: online with the list on, the board is the OPEN DOORS list (rooms open now, tap one to walk in).
         if (onlineLinks()?.openDoors()) return;
-        return toast('House rules: be kind, wave back, no selling. The rest of the board opens soon.');
+        return toast('House rules: be kind, wave back, no selling.');
       case 'portrait_frame': {
         const ids = source.portraits(Math.floor(Date.now() / 86_400_000));
         const n = neighbourById(ids[0] ?? '');
         return toast(n ? `Rooms worth seeing: ${ids.map((id) => neighbourById(id)?.name ?? '').filter(Boolean).join(', ')}. Visits open soon.` : 'Rooms worth seeing hang here.');
       }
       case 'welcome_chest':
-        return toast('A welcome gift waits in this chest. It opens soon.');
+        return toast('A welcome gift: opens soon.');
       case 'welcome_lectern':
-        return toast('Rooms worth seeing hang on the wall. Wave at people. House rules are on the board.');
+        return toast('Rooms worth seeing. Rules are on the board.');
       default:
         return;
     }

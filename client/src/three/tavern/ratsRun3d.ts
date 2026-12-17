@@ -7,7 +7,7 @@ import { startCellarRats3d } from './cellarRats3d.ts';
 export async function maybeStartRats(h: { api: GameAPI; ui: HTMLElement; toast: Toast; bagChanged?(): void }): Promise<void> {
   const round = await h.api.getCellarRatsRound();
   if (!round) return;
-  h.toast('Mice in the cellar! Tap them before they reach the kegs.');
+  h.toast('Mice! Tap them before they reach the kegs.');
   startCellarRats3d(round, {
     parent: h.ui,
     onDone: (final, elapsedMs) => {

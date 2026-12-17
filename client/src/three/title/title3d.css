@@ -32,3 +32,12 @@
 @keyframes title3d-breathe { 50% { transform: translateX(-50%) scale(1.05); } }
 @keyframes title3d-fadeout { to { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .title3d-play { animation: none; } }
+/* INTRO POLISH (ui 15 Dec): one warm line right above Play (what the game is); it fades with the play-out. */
+.title3d-tag {
+  position: absolute; left: 50%; bottom: calc(max(64px, 11vh) + 80px); transform: translateX(-50%);
+  width: max-content; max-width: calc(100vw - 32px); text-align: center; pointer-events: none;
+  font-family: var(--font), sans-serif; font-size: 18px; line-height: 1.2; color: var(--ui-cream, #ead4aa);
+  text-shadow: 0 2px 0 #181425, 0 0 12px rgba(254, 174, 52, 0.35);
+  transition: opacity 0.3s;
+}
+.title3d-tag.gone { opacity: 0; }

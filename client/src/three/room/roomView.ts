@@ -223,7 +223,10 @@ export class RoomView3d {
   private shellYield(): void {
     if (!this.world.shellYield && this.world.shellKey === undefined) return;
     this.group.updateMatrixWorld(true);
-    const boxes = [...this.models.values()].filter((m) => m.wall).map((m) => new THREE.Box3().setFromObject(m.model, true));
+    // KITCHEN APART (owner 15 Dec): a stove stands with its back to the kitchen's back wall, so the fixed hearth gives way to it like to a
+    // wall item (wallSpans only counts boxes within WALL_REACH of the wall; a stove further in the room changes nothing).
+    const yieldsTo = (m: { wall: boolean; typeId: string }): boolean => m.wall || (this.room.kind === 'shop' && getFurnitureType(m.typeId).cooks === true);
+    const boxes = [...this.models.values()].filter(yieldsTo).map((m) => new THREE.Box3().setFromObject(m.model, true));
     const items = boxes.filter((b) => !b.isEmpty()).map((b) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z }));
     // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
     if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {

@@ -54,7 +54,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   // LF6: while the guide shows, Try next is a button inside the guide card (game/guideCard3d.ts); its Menu tile steps aside.
   window.addEventListener('trynext-open', () => open());
   // LF6: 'First steps' left the Menu; the replay is a quiet button at the foot of this card (progress3d.ts hears 'guide-replay').
-  const replay = el('button', 'btn small tn-replay', 'Replay the first steps');
+  const replay = el('button', 'btn small tn-replay', 'Replay guide');
   replay.type = 'button';
   replay.addEventListener('click', () => {
     panels.close();

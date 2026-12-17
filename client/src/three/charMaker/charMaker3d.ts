@@ -26,6 +26,7 @@ import { randomLook } from './lookOptions.ts';
 import { createPickers3d } from './pickers3d.ts';
 import { createLookPreview } from './preview3d.ts';
 import { disposeThumbs } from './thumbs3d.ts';
+import { INTRO_TEXT } from '../title/introCopy.ts';
 
 /** A top-down plan of a hotel shape at level 1 (floor with its cells, back walls, borders, the door in gold). */
 export function shapePlan(shape: RoomShape, maxW: number, maxH: number): HTMLCanvasElement {
@@ -77,7 +78,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     // ---------- The stage: the live preview, the title, turn buttons, Surprise me ----------
     const stageArea = el('div', 'cm3d-stage');
     const preview = createLookPreview('cm3d-big', look);
-    const title = el('h1', 'cm3d-title', 'Make your character');
+    const title = el('h1', 'cm3d-title', INTRO_TEXT.makerTitle);
     const turns = el('div', 'cm3d-turns');
     const dice = el('button', 'cm3d-dice', 'Surprise me');
     dice.type = 'button';
@@ -99,13 +100,13 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     const nameRow = el('label', 'cm3d-name');
     const name = el('input', 'cm3d-name-input');
     name.maxLength = DISPLAY_NAME_MAX;
-    name.placeholder = 'Your name';
+    name.placeholder = INTRO_TEXT.namePlaceholder;
     name.autocomplete = 'off';
     name.spellcheck = false;
     name.setAttribute('aria-label', 'Display name');
     const tavernLine = el('div', 'cm3d-tavern', 'Your tavern: ...');
     const problem = el('div', 'cm3d-problem');
-    nameRow.append(el('span', 'cm3d-label', 'Name'), name);
+    nameRow.append(el('span', 'cm3d-label', INTRO_TEXT.nameLabel), name);
     const showTavern = (): void => {
       const clean = cleanDisplayName(name.value);
       tavernLine.textContent = clean ? defaultTavernName(clean) : `Up to ${DISPLAY_NAME_MAX} letters, digits and spaces`;
@@ -119,9 +120,9 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       preview.setLook(next);
     });
     pickers.setLook(look);
-    const next = textButton('Next: your room', () => {
+    const next = textButton(INTRO_TEXT.next, () => {
       if (!cleanDisplayName(name.value)) {
-        problem.textContent = 'Pick a name first.'; // the line above already says the rule (start-up pass: one short line)
+        problem.textContent = INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
         name.focus();
         return;
       }
@@ -131,7 +132,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     const foot1 = el('div', 'cm3d-foot');
     foot1.append(next);
     // EI-R2: the maker GIVES the top and legs you pick (real wardrobe items); the other start pieces wait at the tailor.
-    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', 'The top and legs you pick are yours to keep.'));
+    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', INTRO_TEXT.keepHint));
 
     // Step 2
     const step2 = el('div', 'cm3d-page');
@@ -150,14 +151,19 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       return [shape.id, card] as const;
     });
     for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
-    step2.append(el('h2', 'cm3d-h2', 'Pick your hotel room'), el('div', 'cm3d-sub', 'Your own room to build in, for later. Next your tavern opens: your first guest is waiting.'), grid);
-    const back = textButton('Back', () => show(1), 'cm3d-back');
-    const go = textButton('Open my tavern', () => {
+    step2.append(el('h2', 'cm3d-h2', INTRO_TEXT.roomTitle), el('div', 'cm3d-sub', INTRO_TEXT.roomSub), grid);
+    const back = textButton(INTRO_TEXT.back, () => show(1), 'cm3d-back');
+    const go = textButton(INTRO_TEXT.go, () => {
       const clean = cleanDisplayName(name.value);
       if (!clean) return show(1);
-      preview.dispose();
       disposeThumbs();
-      root.remove();
+      // INTRO POLISH: a warm fade into the tavern instead of a hard cut (the game builds under it; reduced motion = gone at once).
+      root.classList.add('leaving');
+      root.setAttribute('aria-hidden', 'true');
+      setTimeout(() => {
+        preview.dispose();
+        root.remove();
+      }, 450);
       // ONBOARD-1: a blank innName = the derived "<Name>'s Tavern" (configForChoice).
       resolve({ name: clean, innName: '', look, hotelShape });
     }, 'primary cm3d-go');
@@ -165,7 +171,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     foot2.append(back, go);
 
     const show = (n: 1 | 2): void => {
-      stepLine.textContent = n === 1 ? 'Step 1 of 2 · You' : 'Step 2 of 2 · Your room';
+      stepLine.textContent = n === 1 ? INTRO_TEXT.step1 : INTRO_TEXT.step2;
       step1.hidden = n !== 1;
       foot1.hidden = n !== 1;
       step2.hidden = n !== 2;

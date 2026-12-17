@@ -122,7 +122,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
       // A sign-out during the request or the fade must not restore the previous account's visit.
       if (started === generation && member && member === d.member?.()) recent = recentVisit(member, key);
       doorWatch.reset();
-      d.toast(`${owner}'s room. Stand on the door mat and tap Leave the room to go.`);
+      d.toast(`${owner}'s room. To leave: door mat, Leave the room.`);
       return true;
     } finally {
       going = false;

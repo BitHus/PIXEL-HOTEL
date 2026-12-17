@@ -675,3 +675,15 @@
     transform: none;
   }
 }
+
+/* INTRO POLISH (ui 15 Dec): 'Open my tavern' fades the maker out over the booting tavern (no hard cut); reduced motion = gone at once. */
+.cm3d.leaving {
+  pointer-events: none;
+  animation: cm3d-leave 0.42s ease-in forwards;
+}
+@keyframes cm3d-leave {
+  to { opacity: 0; transform: scale(1.03); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cm3d.leaving { animation: none; opacity: 0; }
+}

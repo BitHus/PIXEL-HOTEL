@@ -931,7 +931,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const i = pickTree(ray, ground);
       if (i !== null) {
         const left = regrowLeft(i);
-        if (left !== null) toast(`This tree grows back in ${Math.max(1, Math.ceil(left / 60_000))} min.`);
+        if (left !== null) toast(`Regrows in ${Math.max(1, Math.ceil(left / 60_000))} min.`);
         return true;
       }
       // L2e S2: a park bench (it stands outside the walk area, so only its tap box finds it).

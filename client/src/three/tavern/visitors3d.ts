@@ -55,7 +55,7 @@ export function setupVisitors3d(ui: HTMLElement, h: Visitors3dHooks) {
       if (r) h.toast(`You joined the song! +${r.renown} renown${r.tip > 0 ? `, +${r.tip} tip` : ''}`);
     } else {
       const r = await h.api.hushSong(id);
-      if (r) h.toast(r.calmed.length > 0 ? 'The room goes quiet. The waiting guests relax.' : 'The room goes quiet.');
+      if (r) h.toast(r.calmed.length > 0 ? 'Quiet. The waiting guests relax.' : 'The room goes quiet.');
     }
     await h.store.refresh();
   };

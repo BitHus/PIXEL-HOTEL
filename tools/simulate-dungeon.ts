@@ -59,7 +59,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only';
+/** Counted caches: `caches` / `caches-only` adds the before / after section (caches.ts). */
+const CACHES = process.argv[4] === 'caches' || process.argv[4] === 'caches-only';
 /** D11: `crypt2` / `crypt2-only` adds the live-crypt section. */
 const CRYPT2 = process.argv[4] === 'crypt2' || process.argv[4] === 'crypt2-only';
 /** D17: `crypt3` / `crypt3-only` adds the boss phases + traps section. */
@@ -167,11 +169,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean } = {}): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}) });
   const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -454,5 +456,44 @@ if (CRYPT3) {
       const causes = [...ar.by].sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${pct(n / RUNS).trim()}`).join(', ');
       console.log(`${String(level).padEnd(8)}${pct(bp.dead).padStart(18)}${pct(ap.dead).padStart(7)}${pct(br.dead).padStart(21)}${pct(ar.dead).padStart(7)}${pct(bs.dead).padStart(24)}${pct(as.dead).padStart(7)}${pct(br.king).padStart(38)}${pct(ar.king).padStart(7)}${num(br.value).padStart(28)}${num(ar.value).padStart(7)}   ${causes}`);
     }
+  }
+}
+
+// ---------- COUNTED CACHES (argument `caches`): the live crypt run with caches OFF / ON per player level (caches.ts; gate: value <= 1.15x) ----------
+if (CACHES) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12, 20];
+  for (const round of ROUNDS) {
+    console.log(`\n=== COUNTED CACHES, round ${round}: live crypt (life, new monsters, dodge, phases, traps) caches OFF vs ON, bare gear, no potions, 500 ms rolling bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead   value/run: off      on   ratio   cache items paid/run   cache items kept on death/run');
+    let offAll = 0;
+    let onAll = 0;
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (caches: boolean) => {
+        let dead = 0;
+        let value = 0;
+        let opened = 0;
+        let keptItems = 0;
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], true, true, undefined, { mobs: true, life: true, caches });
+          value += bagValue(run.banked);
+          opened += (run.caches?.kept ?? []).reduce((a, l) => a + l.qty, 0); // items the caches paid this run
+          if (run.status === 'dead') dead++;
+          keptItems += run.events.filter((e) => e.t === 'caches_kept').reduce((a, e) => a + (e.t === 'caches_kept' ? e.items : 0), 0);
+        }
+        return { dead: dead / RUNS, value: value / RUNS, opened: opened / RUNS, kept: keptItems / RUNS };
+      };
+      const off = cell(false);
+      const on = cell(true);
+      offAll += off.value;
+      onAll += on.value;
+      console.log(`${String(level).padEnd(8)}${pct(on.dead).padStart(4)}   ${num(off.value).padStart(14)}  ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${on.opened.toFixed(2).padStart(17)}   ${on.kept.toFixed(2).padStart(29)}`);
+    }
+    console.log(`all levels: value/run off ${num(offAll / LEVELS.length)}  on ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (gate <= 1.15)`);
   }
 }
