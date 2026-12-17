@@ -5,7 +5,18 @@ import {
 } from '@pixel-hotel/shared';
 import { atlasTable } from './realmChunks.ts';
 import { meshLookOf } from './realmLooks.ts';
-import { ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_PAIRS, ATLAS_ROWS, buildPacked, meshSlab, POS_Q } from './realmMeshCore.ts';
+
+/** Undo the atlas layout (SPLICE TREE S2: ATLAS_PAIRS side + top pairs per physical row): logical row, side face, local u and v. */
+function atlasAt(u: number, v: number): { row: number; side: boolean; lu: number; lv: number } {
+  const cols = u * 2 * ATLAS_PAIRS;
+  const pair = Math.min(ATLAS_PAIRS - 1, Math.floor(cols / 2));
+  const within = cols - 2 * pair;
+  const side = within >= 1;
+  const t = v * ATLAS_ROWS;
+  const phys = Math.floor(t);
+  return { row: phys * ATLAS_PAIRS + pair, side, lu: (within - (side ? 1 : 0) - 0.02) / 0.96, lv: (t - phys - 0.02) / 0.96 };
+}
 import { chunkSlab, lookTable } from './realmMesher.ts';
 import { stairSample } from './stairMatch.ts';
 
@@ -31,21 +42,22 @@ describe('waterside blocks on the land', () => {
         const front = nrm[v * 3]! * dx + nrm[v * 3 + 2]! * dz < 0;
         if (!top && !front) continue;
         // Undo the atlas row, column and inset on the packed GPU coordinates.
-        const u = uv[v * 2]! / 65535;
-        const t = uv[v * 2 + 1]! / 65535 * ATLAS_ROWS;
-        const localV = (t - Math.floor(t) - 0.02) / 0.96;
+        const at = atlasAt(uv[v * 2]! / 65535, uv[v * 2 + 1]! / 65535);
+        const localV = at.lv;
         // The GPU stores a normalized uint16. Undoing the row and inset scales its half-step error.
         const expectV = (want: number) => expect(Math.abs(localV - want)).toBeLessThanOrEqual(ATLAS_ROWS / (2 * 65535 * 0.96) + 1e-12);
-        if (Math.floor(t) === 1) {
+        if (at.row === 1) {
           if (!top) continue;
           dock++;
-          expect((u - 0.01) / 0.48).toBeCloseTo(x - (6 + 2 * dx), 4);
+          expect(at.side).toBe(false);
+          expect(at.lu).toBeCloseTo(x - (6 + 2 * dx), 3);
           expectV(7 + 2 * dz - z);
           continue;
         }
         const across = -(x - 6.5) * dz + (z - 6.5) * dx + 0.5;
         const along = (x - 6.5) * dx + (z - 6.5) * dz + 0.5;
-        expect((u - (top ? 0.01 : 0.51)) / 0.48).toBeCloseTo(across, 4);
+        expect(at.side).toBe(!top);
+        expect(at.lu).toBeCloseTo(across, 3);
         if (top) {
           tops++;
           expectV(along - (y > 2 ? 1 : 0));
@@ -65,8 +77,9 @@ describe('waterside blocks on the land', () => {
       const { solid } = buildPacked(chunkSlab(grid, 0, 0), atlasTable(grid, meshLookOf(() => grid.palette)));
       const { uv, nrm } = solid!;
       for (let v = 0; v < uv.length / 2; v++) {
-        expect(Math.floor(uv[v * 2 + 1]! / 65535 * ATLAS_ROWS)).toBe(i + 4);
-        expect(uv[v * 2]! < 32768).toBe(nrm[v * 3 + 1]! > 0);
+        const at = atlasAt(uv[v * 2]! / 65535, uv[v * 2 + 1]! / 65535);
+        expect(at.row).toBe(i + 4);
+        expect(!at.side).toBe(nrm[v * 3 + 1]! > 0);
       }
     }
   });
@@ -122,8 +135,9 @@ describe('waterside blocks on the land', () => {
       const top: number[] = [];
       for (let v = 0; v < solid.pos.length / 3; v++) {
         const up = solid.nrm[v * 3 + 1] === 1;
-        expect(Math.floor(solid.uv[v * 2 + 1]! * ATLAS_ROWS)).toBe(Math.min(3, i));
-        expect(solid.uv[v * 2]! > 0.5).toBe(i !== 0 && !up);
+        const at = atlasAt(solid.uv[v * 2]!, solid.uv[v * 2 + 1]!);
+        expect(at.row).toBe(Math.min(3, i));
+        expect(at.side).toBe(i !== 0 && !up);
         if (up && solid.pos[v * 3 + 1] === 2) top.push(v);
       }
       if (i < 3) continue;

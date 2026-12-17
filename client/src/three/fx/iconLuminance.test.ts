@@ -32,7 +32,7 @@ const MIN_CONTRAST = 1.5;
 const KNOWN_DARK: string[] = [];
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
 // SPLICE TREE S1: marble_bricks and polished_marble are white marble like 'marble' (same reason, the white stone itself).
-const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_bricks', 'polished_marble', 'moon_membrane', 'thatch', 'thatch_rug'];
+const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_bricks', 'polished_marble', 'glazed_marble', 'carved_marble', 'moon_membrane', 'thatch', 'thatch_rug'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

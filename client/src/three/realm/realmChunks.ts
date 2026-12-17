@@ -12,7 +12,7 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
 import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
-import { ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_PAIRS, ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
 
@@ -33,7 +33,7 @@ export function atlasTable(realm: Realm, look: MeshLook): LookTable {
 function atlasTexture(): THREE.CanvasTexture {
   const s = 64;
   const c = document.createElement('canvas');
-  c.width = s * 2;
+  c.width = s * 2 * ATLAS_PAIRS;
   c.height = s * ATLAS_ROWS;
   const g = c.getContext('2d')!;
   const img = g.createImageData(s * 2, s);
@@ -62,9 +62,11 @@ function atlasTexture(): THREE.CanvasTexture {
   g.imageSmoothingEnabled = false;
   PAINTED.forEach((id, i) => {
     const faces = lookFaces(blockLook(id));
-    const y = s * (ATLAS_ROWS - 2 - i);
-    g.drawImage(faces.top.image, 0, y, s, s);
-    g.drawImage(faces.side.image, s, y, s, s);
+    // logical row i + 1 (row 0 = grass): pair (i + 1) % ATLAS_PAIRS of physical row floor((i + 1) / ATLAS_PAIRS), counted from the bottom
+    const pair = (i + 1) % ATLAS_PAIRS;
+    const y = s * (ATLAS_ROWS - 1 - Math.floor((i + 1) / ATLAS_PAIRS));
+    g.drawImage(faces.top.image, pair * 2 * s, y, s, s);
+    g.drawImage(faces.side.image, (pair * 2 + 1) * s, y, s, s);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;

@@ -85,5 +85,11 @@
   "flint": { "pattern": "nodule", "base": "ink", "detail": "dusk", "top": "night", "mortar": "silver", "shine": 0.5 },
   "mortar": { "pattern": "trowel", "base": "silver", "detail": "steel", "top": "cream" },
   "grit": { "pattern": "gravel", "base": "steel", "detail": "sand", "top": "silver" },
-  "lichen": { "pattern": "stone", "base": "steel", "detail": "lime", "top": "silver", "overlay": "lichen" }
+  "lichen": { "pattern": "stone", "base": "steel", "detail": "lime", "top": "silver", "overlay": "lichen" },
+  "kaolin": { "pattern": "soil", "base": "silver", "detail": "white", "top": "cream" },
+  "bog_oak": { "pattern": "planks", "base": "dusk", "detail": "night", "top": "walnut" },
+  "terracotta": { "pattern": "plain", "base": "clay", "detail": "rust", "top": "orange", "overlay": "speckle" },
+  "glaze": { "pattern": "trowel", "base": "cyan", "detail": "navy", "top": "sky", "shine": 0.7 },
+  "whetstone": { "pattern": "slab", "base": "dusk", "detail": "steel", "top": "steel", "mortar": "night", "shine": 0.3 },
+  "rock_salt": { "pattern": "crystal", "base": "rose", "detail": "white", "top": "skin" }
 }

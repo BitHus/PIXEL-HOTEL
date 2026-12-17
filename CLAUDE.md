@@ -195,7 +195,7 @@ CURRENT STATE (at most 15 lines; updated by the AI at the end of each step; chec
 - In it: tavern (taps, kitchen, cellar, regulars, claw), castle square with stalls and town, great hall, Grand Hotel, town park / lakeside fishing, the land (block realm, farming, splicing), mine, crypt (DUNGEON_ROUND 2: 3 floors, boss), wardrobe, trophies, staged discovery.
 - ONLINE IS LIVE (step 10 built: server/ = Node + ws + SQLite): accounts, cloud save, presence, room visits, chat, gifts. Live server flags per STATUS 9 Dec: PB_WS PB_PRESENCE PB_CHAT PB_WATCH PB_GIFTS PB_DOORS PB_PARK. Solo rules still run in the browser (LocalGameAPI); there is no RemoteGameAPI.
 - Built but OFF in config: carnival, big catch, trade, gold buying, guest accounts, watering / quality / giant crops, surveyor, new mobs, land plate trial.
-- SAVE_VERSION is 58 (58 SPLICE TREE S1: 24 new blocks + seeds, no shape change, docs/PLAN-SPLICE-TREE.md; 57 OLD CLIENT GUARD, no shape change: a NEW block, furniture, seed or tree id needs a bump, else an older build drops it and saves over the newer save; shared/src/saveIds.test.ts pins the ids per version; the server refuses a lower-version upload over a newer one; 56 KITCHEN APART offer; 55 WARDROBE; older migrations: shared/src/save.ts, docs/BRIEF.md MOVED-STATE-SAVES). A SAVE bump deploys the server first (tools/deploy.sh).
+- SAVE_VERSION is 59 (59 SPLICE TREE S2: 39 new blocks + seeds; 58 SPLICE TREE S1: 24 new blocks + seeds, no shape change, docs/PLAN-SPLICE-TREE.md; 57 OLD CLIENT GUARD, no shape change: a NEW block, furniture, seed or tree id needs a bump, else an older build drops it and saves over the newer save; shared/src/saveIds.test.ts pins the ids per version; the server refuses a lower-version upload over a newer one; 56 KITCHEN APART offer; 55 WARDROBE; older migrations: shared/src/save.ts, docs/BRIEF.md MOVED-STATE-SAVES). A SAVE bump deploys the server first (tools/deploy.sh).
 - OPEN (STATUS 9 Dec): contact e-mail (privacy page, Play), Play account + testers, own land S3-S6, owner phone test.
 - URL words (?square=0, ?park=0, ?stage=0, ?e2e and the other trial words) work only on the dev server and local hosts since 14 Dec; public hosts keep just ?hour, ?weather, ?quality, ?stats (NOTES URL WORDS).
 - The indoor lighting look is approved: keep it. The old 2D state lines: docs/BRIEF.md MOVED-STATE-2D-17NOV.
@@ -228,7 +228,7 @@ CONVENTIONS EVERY SESSION NEEDS (full text and the reasons: docs/NOTES.md)
   100 ms) and the dungeon run.
 - SAVING: LocalGameAPI writes the whole GameState after every change to localStorage as
   { version, savedAt, state }, plus one automatic backup (written only after the game STARTED:
-  api.confirmStarted; NOTES SAFE LOAD). When the GameState shape changes: bump SAVE_VERSION (now 58; also for every new block, furniture, seed or tree id) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
+  api.confirmStarted; NOTES SAFE LOAD). When the GameState shape changes: bump SAVE_VERSION (now 59; also for every new block, furniture, seed or tree id) and add MIGRATIONS[old] in shared/src/save.ts, with a test. Device
   settings (sound, lighting, grid) live in prefs, not in the GameState.
 - NAVIGATION: shared/src/nav.ts; cells are BUILD_CELL (32 px); a cell is free only if all of it is
   on the floor and no blocker touches it. Use roomBlockers(room, items) for room grids. Guests

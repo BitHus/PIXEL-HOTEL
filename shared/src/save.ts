@@ -460,6 +460,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 57 -> 58 (SPLICE TREE S1, 17 Dec, docs/PLAN-SPLICE-TREE.md): no shape change. 24 new blocks (sand, chalk, flint, mortar, grit, lichen
   // rock and 18 worked stone blocks) and their seeds: an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
   57: (state) => state,
+  // 58 -> 59 (SPLICE TREE S2, 17 Dec): no shape change. 39 new blocks (kaolin, bog oak, terracotta, glaze, whetstone, rock salt and 33
+  // glazed / carved / weathered blocks) and their seeds: an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
+  58: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
