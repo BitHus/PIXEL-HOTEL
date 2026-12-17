@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { realmSongNote, realmToyAt, isBlockId, isTapToy, toyUseOf, type PaletteName, type RealmGrid, type ToyUse } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { coastalBeacon } from './coastalBeacon.ts';
+import { type ChunkRef, type ColumnArea, chunkAreas, chunkSet, gridArea, inChunkSet } from './chunkScan.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { WaterGauges } from './waterGauge3d.ts';
@@ -205,30 +206,41 @@ export class RealmToys3d {
 
   /** Rescans the land: a toy that is new (or whose note changed) gets its model, a gone one is removed. */
   set(g: RealmGrid): void {
+    this.scan(g, [gridArea(g)], null);
+  }
+
+  /** LAND HOLD PERF: after a hit, place or plant: rescans only the `changed` chunks (realm3d refresh); toys elsewhere stay as they are. */
+  setChunks(g: RealmGrid, changed: readonly ChunkRef[]): void {
+    this.scan(g, chunkAreas(g, changed), chunkSet(changed));
+  }
+
+  /** Scans `areas`; a view in `within` (null = everywhere) that the scan did not see is removed. */
+  private scan(g: RealmGrid, areas: readonly ColumnArea[], within: ReadonlySet<string> | null): void {
     const seen = new Set<string>();
     if (hasToys(g)) {
-      for (let z = g.z0; z < g.z0 + g.size; z++)
-        for (let x = g.x0; x < g.x0 + g.size; x++)
-          for (let y = 1; y < g.h; y++) {
-            const use = realmToyAt(g, x, y, z);
-            if (!use) continue;
-            const key = `${x},${y},${z}`;
-            const note = use === 'song' ? (realmSongNote(g, x, y, z) ?? 0) : 0;
-            seen.add(key);
-            const had = this.views.get(key);
-            const side = use === 'lantern' ? coastalBeacon(g, x, y, z) : null;
-            if (had && had.use === use && had.note === note && had.side === side) continue;
-            if (had) this.parts.remove(had.root);
-            const root = template(use, note).clone();
-            root.position.set(x + 0.5, y, z + 0.5);
-            const part = root.getObjectByName(use === 'song' ? 'keys' : use === 'spring' ? 'pillow' : 'bell') ?? null;
-            const rays = side ? beaconLens(root, side) : null;
-            this.views.set(key, { side, rays, use, x, y, z, note, root, part, pulseAt: -Infinity, pulse: 0 });
-            this.parts.add(root);
-          }
+      for (const a of areas)
+        for (let z = a.z0; z < a.z1; z++)
+          for (let x = a.x0; x < a.x1; x++)
+            for (let y = 1; y < g.h; y++) {
+              const use = realmToyAt(g, x, y, z);
+              if (!use) continue;
+              const key = `${x},${y},${z}`;
+              const note = use === 'song' ? (realmSongNote(g, x, y, z) ?? 0) : 0;
+              seen.add(key);
+              const had = this.views.get(key);
+              const side = use === 'lantern' ? coastalBeacon(g, x, y, z) : null;
+              if (had && had.use === use && had.note === note && had.side === side) continue;
+              if (had) this.parts.remove(had.root);
+              const root = template(use, note).clone();
+              root.position.set(x + 0.5, y, z + 0.5);
+              const part = root.getObjectByName(use === 'song' ? 'keys' : use === 'spring' ? 'pillow' : 'bell') ?? null;
+              const rays = side ? beaconLens(root, side) : null;
+              this.views.set(key, { side, rays, use, x, y, z, note, root, part, pulseAt: -Infinity, pulse: 0 });
+              this.parts.add(root);
+            }
     }
     for (const [key, v] of this.views) {
-      if (seen.has(key)) continue;
+      if (seen.has(key) || (within && !inChunkSet(within, v.x, v.z))) continue;
       this.parts.remove(v.root);
       this.views.delete(key);
     }
