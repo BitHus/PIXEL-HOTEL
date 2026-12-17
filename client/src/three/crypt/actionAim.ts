@@ -20,10 +20,14 @@ export function nextFacing(prev: Vec, from: Vec, to: Vec, stick: Vec | null): Ve
 }
 
 /** The ACTION button's label: the run's meaning, with 'dig' when a mine block lies ahead and nothing else is there. */
-export type ActionLabel = ActionMeaning | 'dig';
+export type ActionLabel = ActionMeaning | 'dig' | 'stairs' | 'exit';
 
-export function actionLabel(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map'>, digAhead: boolean): ActionLabel {
+export function actionLabel(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map' | 'floor' | 'maxFloors' | 'place'>, digAhead: boolean): ActionLabel {
   const m = actionMeaning(r);
+  if (m === 'down') {
+    if (r.floor >= r.maxFloors) return 'exit';
+    if (r.place === 'crypt') return 'stairs';
+  }
   return m === 'none' && digAhead ? 'dig' : m;
 }
 

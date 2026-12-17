@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  brewMs, brewMugsOf, cookMs, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -117,8 +117,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
           harvestDrink = drink;
           catchSupper.cooking(food.id, stoveUid);
         }
-        toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.` : 'You need more crops.');
         await after();
+        if (!ok) return toast('You need more crops.');
+        const batch = cookOf(store.view.cooks, stoveUid);
+        if (batch?.food === food.id) toast(`Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.`);
       }),
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {
@@ -299,6 +301,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       toast(notice, {
         keepDuringDoubleTap: true,
         label: drink ? 'Carry to tap' : 'Carry to hatch',
+        ...(!drink ? { guideTarget: 'carry-hatch' as const } : {}),
         run: () => {
           if (used || h.room().id !== roomId || !hasStation()) return;
           used = true;

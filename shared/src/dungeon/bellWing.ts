@@ -9,6 +9,7 @@ export type WingExit = 'kiln' | 'gallery' | 'bridge';
 const exits: Record<Altar, WingExit> = { brazier: 'kiln', statue: 'gallery', basin: 'bridge' };
 const doors: readonly WingExit[] = ['kiln', 'gallery', 'bridge'];
 export const WING_LIMIT_MS = 45_000;
+export const WING_BEAT_MS = 2_000;
 export const WING_CHASE_MS = 12_000;
 export const WING_RISK = 'Light all three altars. Return to the bell before the shade. Retreat forfeits the wing trophy.';
 
@@ -35,7 +36,7 @@ export function offerWing(run: Run): BellWing | null {
 // Both crossings end at the same bell. No wrong turn can close the retreat action.
 export function wingDoors(w: BellWing) {
   const [first, second, last] = w.lit;
-  const sweep = w.phase === 'chase' && Math.floor((w.deadline - w.clock - 1) / 2000) % 2 === 0;
+  const sweep = w.phase === 'chase' && Math.floor((w.deadline - w.clock - 1) / WING_BEAT_MS) % 2 === 0;
   return doors.map(door => {
     const route = first && exits[first] === door ? 'guarded'
       : second && exits[second] === door ? 'long'

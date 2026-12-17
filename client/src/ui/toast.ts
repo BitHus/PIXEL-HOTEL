@@ -42,12 +42,14 @@ export function toastNodes(text: ToastText): (string | HTMLElement)[] {
 export interface ToastAction {
   label: string;
   keepDuringDoubleTap?: boolean;
+  /** Optional guide target. Keep the selector independent of translated button text. */
+  guideTarget?: 'carry-hatch';
   run: () => void;
 }
 
 export type Toast = ((text: ToastText, action?: ToastAction) => void) & {
-  /** Hides the toast at once (call on a room change so a stale tutorial line does not stay). */
-  clear?: () => void;
+  /** No argument clears the lane on room changes. Pass the original parts to dismiss only that message. */
+  clear?: (only?: readonly ToastPart[]) => void;
 };
 
 /** The avatar's screen column and its head and feet y (CSS px), so the toast can stay clear of it; null = unknown. */
@@ -84,7 +86,9 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
     window.clearTimeout(hideTimer);
     box.hidden = true;
   });
+  let currentParts: readonly ToastPart[] | null = null;
   const show: Toast = (input, action) => {
+    currentParts = typeof input === 'string' || action ? null : input;
     const text = toastPlain(input);
     const kind = toastKind(text);
     box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}`;
@@ -95,6 +99,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
     box.replaceChildren(icon, words);
     if (action) {
       const b = el('button', 'btn toast-action', action.label);
+      if (action.guideTarget) b.dataset.guideTarget = action.guideTarget;
       b.type = 'button';
       b.addEventListener('click', () => {
         window.clearTimeout(showTimer);
@@ -124,7 +129,9 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid): Toast {
     window.clearTimeout(hideTimer);
     showTimer = window.setTimeout(hide, readingMs(text));
   };
-  show.clear = () => {
+  show.clear = (only) => {
+    if (only !== undefined && currentParts !== only) return;
+    currentParts = null;
     window.clearTimeout(showTimer);
     window.clearTimeout(hideTimer);
     box.hidden = true;

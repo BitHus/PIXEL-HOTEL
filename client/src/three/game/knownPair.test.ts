@@ -1,6 +1,6 @@
 import { pairKey } from '@pixel-hotel/shared';
 import { expect, it } from 'vitest';
-import { knownPair } from './knownPair.ts';
+import { cardPair, knownPair } from './knownPair.ts';
 
 const result = 'gilded_chair_seed';
 const first = pairKey('pumpkin_seed', 'lantern_block_seed');
@@ -24,4 +24,15 @@ it('keeps journal order on ties and never suggests a better stocked undiscovered
   const both = { ...ready, baggy_seed: 1, glass_seed: 1 };
   const pair = knownPair(result, [other, first], both)!;
   expect(pairKey(pair.a, pair.b)).toBe(other);
+});
+
+it('offers the named Dirt and Stone experiment from either parent without revealing the result', () => {
+  const both = { dirt_seed: 1, stone_seed: 1 };
+  for (const id of Object.keys(both)) {
+    expect(cardPair(id, [], both)).toEqual({ a: 'dirt_seed', b: 'stone_seed', missing: [], experiment: true });
+    expect(cardPair(id, [], { dirt_seed: 1 })?.missing).toEqual(['stone_seed']);
+    expect(knownPair(id, [], both)).toBeNull();
+  }
+  expect(cardPair('mossy_stone_seed', [], both)).toBeNull();
+  expect(cardPair(result, [first], ready)).toEqual(knownPair(result, [first], ready));
 });

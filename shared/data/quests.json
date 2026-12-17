@@ -2,11 +2,11 @@
   "dailyCount": 3,
   "dailyGemsMax": 25,
   "daily": [
-    { "id": "d_serve6", "text": "Serve 6 tables.", "area": "tavern", "reasons": ["tavern"], "target": 6, "gems": 15 },
-    { "id": "d_serve12", "text": "Serve 12 tables.", "area": "tavern", "reasons": ["tavern"], "target": 12, "gems": 25 },
-    { "id": "d_brew", "text": "Brew a batch of drinks at the barrel.", "area": "brew", "reasons": ["brew"], "measure": "made", "target": 1, "gems": 10 },
-    { "id": "d_cook", "text": "Cook a batch of food at the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 1, "gems": 10 },
-    { "id": "d_cook3", "text": "Cook 3 batches of food.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 3, "gems": 20 },
+    { "id": "d_serve6", "text": "Collect payment from 6 guests.", "area": "tavern", "reasons": ["tavern"], "target": 6, "gems": 15 },
+    { "id": "d_serve12", "text": "Collect payment from 12 guests.", "area": "tavern", "reasons": ["tavern"], "target": 12, "gems": 25 },
+    { "id": "d_brew", "text": "Collect a batch from the barrel.", "area": "brew", "reasons": ["brew"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "d_cook", "text": "Collect a batch from the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "d_cook3", "text": "Collect 3 batches from the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 3, "gems": 20 },
     { "id": "d_plant4", "text": "Plant 4 seeds.", "area": "farm", "reasons": ["plant"], "target": 4, "gems": 10 },
     { "id": "d_harvest3", "text": "Harvest 3 plants.", "area": "farm", "reasons": ["harvest"], "target": 3, "gems": 15 },
     { "id": "d_chop3", "text": "Fell 3 trees.", "area": "lakeside", "reasons": ["chop"], "target": 3, "gems": 12 },
@@ -20,10 +20,10 @@
     { "id": "d_land_find", "text": "Dig up one of today's wild finds.", "area": "land", "reasons": ["wild_find"], "needs": "finds", "target": 1, "gems": 10 }
   ],
   "starter": [
-    { "id": "s_serve3", "text": "Serve 3 tables.", "area": "tavern", "reasons": ["tavern"], "target": 3, "gems": 10 },
-    { "id": "s_serve5", "text": "Serve 5 tables.", "area": "tavern", "reasons": ["tavern"], "target": 5, "gems": 12 },
-    { "id": "s_brew", "text": "Brew a batch of drinks at the barrel.", "area": "brew", "reasons": ["brew"], "measure": "made", "target": 1, "gems": 10 },
-    { "id": "s_cook", "text": "Cook a batch of food at the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "s_serve3", "text": "Collect payment from 3 guests.", "area": "tavern", "reasons": ["tavern"], "target": 3, "gems": 10 },
+    { "id": "s_serve5", "text": "Collect payment from 5 guests.", "area": "tavern", "reasons": ["tavern"], "target": 5, "gems": 12 },
+    { "id": "s_brew", "text": "Collect a batch from the barrel.", "area": "brew", "reasons": ["brew"], "measure": "made", "target": 1, "gems": 10 },
+    { "id": "s_cook", "text": "Collect a batch from the stove.", "area": "cook", "reasons": ["cook"], "measure": "made", "target": 1, "gems": 10 },
     { "id": "s_plant2", "text": "Plant 2 seeds.", "area": "farm", "reasons": ["plant"], "target": 2, "gems": 8 },
     { "id": "s_splice", "text": "Splice two seeds together once.", "area": "farm", "reasons": ["splice"], "target": 1, "gems": 10 },
     { "id": "s_break5", "text": "Break 5 blocks.", "area": "blocks", "reasons": ["block_break"], "target": 5, "gems": 8 },
@@ -38,9 +38,9 @@
       "blurb": "The village celebrates the last crops of the year. Cook, brew and share.",
       "twist": "Guests talk about the feast (decor and guest twist: planned, T-FUN-4).",
       "quests": [
-        { "id": "hf_cook", "text": "Cook 5 batches of food.", "reasons": ["cook"], "measure": "made", "target": 5, "gems": 25 },
+        { "id": "hf_cook", "text": "Collect 5 batches from the stove.", "reasons": ["cook"], "measure": "made", "target": 5, "gems": 25 },
         { "id": "hf_harvest", "text": "Harvest 10 plants.", "reasons": ["harvest"], "target": 10, "gems": 25 },
-        { "id": "hf_serve", "text": "Serve 15 tables.", "reasons": ["tavern"], "target": 15, "gems": 25 }
+        { "id": "hf_serve", "text": "Collect payment from 15 guests.", "reasons": ["tavern"], "target": 15, "gems": 25 }
       ]
     },
     {
@@ -51,9 +51,9 @@
       "blurb": "Long nights and a full tavern. Three cosy goals while Midwinter Lights runs (its stall is in the Catalog).",
       "twist": "Runs beside the Midwinter Lights festival.",
       "quests": [
-        { "id": "ml_brew", "text": "Brew 3 batches of drinks.", "reasons": ["brew"], "measure": "made", "target": 3, "gems": 25 },
-        { "id": "ml_serve", "text": "Serve 20 tables.", "reasons": ["tavern"], "target": 20, "gems": 25 },
-        { "id": "ml_cook", "text": "Cook 3 batches of food.", "reasons": ["cook"], "measure": "made", "target": 3, "gems": 25 }
+        { "id": "ml_brew", "text": "Collect 3 batches from the barrel.", "reasons": ["brew"], "measure": "made", "target": 3, "gems": 25 },
+        { "id": "ml_serve", "text": "Collect payment from 20 guests.", "reasons": ["tavern"], "target": 20, "gems": 25 },
+        { "id": "ml_cook", "text": "Collect 3 batches from the stove.", "reasons": ["cook"], "measure": "made", "target": 3, "gems": 25 }
       ]
     },
     {
@@ -79,17 +79,17 @@
       "quests": [
         { "id": "sf_fish", "text": "Catch 6 fish.", "reasons": ["fish"], "target": 6, "gems": 25 },
         { "id": "sf_chop", "text": "Fell 8 trees.", "reasons": ["chop"], "target": 8, "gems": 25 },
-        { "id": "sf_serve", "text": "Serve 15 tables.", "reasons": ["tavern"], "target": 15, "gems": 25 }
+        { "id": "sf_serve", "text": "Collect payment from 15 guests.", "reasons": ["tavern"], "target": 15, "gems": 25 }
       ]
     }
   ],
   "achievements": [
-    { "id": "serve_10", "text": "Serve 10 tables.", "reasons": ["tavern"], "target": 10, "gems": 20 },
-    { "id": "serve_50", "text": "Serve 50 tables.", "reasons": ["tavern"], "target": 50, "gems": 50 },
-    { "id": "serve_200", "text": "Serve 200 tables.", "reasons": ["tavern"], "target": 200, "gems": 100 },
-    { "id": "brew_10", "text": "Brew 10 batches of drinks.", "reasons": ["brew"], "measure": "made", "target": 10, "gems": 30 },
-    { "id": "cook_10", "text": "Cook 10 batches of food.", "reasons": ["cook"], "measure": "made", "target": 10, "gems": 30 },
-    { "id": "cook_50", "text": "Cook 50 batches of food.", "reasons": ["cook"], "measure": "made", "target": 50, "gems": 80 },
+    { "id": "serve_10", "text": "Collect payment from 10 guests.", "reasons": ["tavern"], "target": 10, "gems": 20 },
+    { "id": "serve_50", "text": "Collect payment from 50 guests.", "reasons": ["tavern"], "target": 50, "gems": 50 },
+    { "id": "serve_200", "text": "Collect payment from 200 guests.", "reasons": ["tavern"], "target": 200, "gems": 100 },
+    { "id": "brew_10", "text": "Collect 10 batches from the barrel.", "reasons": ["brew"], "measure": "made", "target": 10, "gems": 30 },
+    { "id": "cook_10", "text": "Collect 10 batches from the stove.", "reasons": ["cook"], "measure": "made", "target": 10, "gems": 30 },
+    { "id": "cook_50", "text": "Collect 50 batches from the stove.", "reasons": ["cook"], "measure": "made", "target": 50, "gems": 80 },
     { "id": "harvest_25", "text": "Harvest 25 plants.", "reasons": ["harvest"], "target": 25, "gems": 30 },
     { "id": "harvest_100", "text": "Harvest 100 plants.", "reasons": ["harvest"], "target": 100, "gems": 80 },
     { "id": "chop_25", "text": "Fell 25 trees.", "reasons": ["chop"], "target": 25, "gems": 30 },

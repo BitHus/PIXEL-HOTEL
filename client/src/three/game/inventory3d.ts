@@ -21,13 +21,13 @@ import { createHotbar } from '../../ui/hotbar.ts';
 import { iconButton } from '../../ui/dom.ts';
 import { watchLayout } from '../../ui/layoutVars.ts';
 import type { Panels } from '../../ui/panels.ts';
-import type { Toast } from '../../ui/toast.ts';
+import type { Toast, ToastPart } from '../../ui/toast.ts';
 import { bagIcon, createInventoryDrawer } from './inventoryDrawer3d.ts';
 import { furnitureMix } from './furnitureMix.ts';
 import { isPunchOn, onPunchChange, setPunchOn } from './punchToggle3d.ts';
 
 import { pairSlots } from './pairSlots.ts';
-import { knownPair } from './knownPair.ts';
+import { cardPair } from './knownPair.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
@@ -113,6 +113,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   setItemCardStock((id) => inv.materials[id] ?? 0);
   let selected: number | null = null;
   let material: string | null = null;
+  let putAwayNotice: { id: string; text: readonly ToastPart[] } | null = null;
+  // Called only once the room or land has accepted the block or seed.
+  function takeMaterial(id: string): void {
+    material = id;
+    if (putAwayNotice?.id === id) {
+      toast.clear?.(putAwayNotice.text);
+      putAwayNotice = null;
+    }
+  }
   /** REALM WATER 3D + FV7: the slots that show a tool now (index -> tool id) and the tool in the hand (null = none). */
   let toolAt = new Map<number, string>();
   let toolHeld: string | null = null;
@@ -225,7 +234,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
 
   async function changePair(result: string, a: string, b: string, remove: boolean): Promise<void> {
     const stock = await api.getInventory();
-    const pair = knownPair(result, (await api.getPlayer()).splicesFound ?? [], stock.materials);
+    const pair = cardPair(result, (await api.getPlayer()).splicesFound ?? [], stock.materials);
     if (!pair || pair.missing.length || pair.a !== a || pair.b !== b || adjacent(stock, a, b) !== remove) {
       return toast('Your bag changed. Check the seed again.');
     }
@@ -240,7 +249,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   function showCard(id: string): void {
-    const pair = knownPair(id, foundMixes, inv.materials);
+    const pair = cardPair(id, foundMixes, inv.materials);
     if (!pair) return openItemCard(h.ui, id);
     const pinned = adjacent(inv, pair.a, pair.b);
     openItemCard(h.ui, id, { ...pair, pinned, run() {
@@ -287,11 +296,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if (material === id) {
           putAway();
           select(null);
-          return toast([{ name, rank: rankOf(id) }, ' put away.']);
+          putAwayNotice = { id, text: [{ name, rank: rankOf(id) }, ' put away.'] };
+          return toast(putAwayNotice.text);
         }
         if ((inv.materials[id] ?? 0) === 0) return toast(['No ', { name, rank: rankOf(id) }, ' left.']);
         if (!h.selectMaterial(id)) return toast([{ name, rank: rankOf(id) }, ': blocks and seeds are not in the 3D rooms yet.']);
-        material = id;
+        takeMaterial(id);
         return select(index);
       }
       putAway();
@@ -433,7 +443,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (isSeedId(id) || isBlockId(id)) {
       if (material === id) return select(i);
       const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id).name;
-      if ((inv.materials[id] ?? 0) > 0 && h.selectMaterial(id)) material = id;
+      if ((inv.materials[id] ?? 0) > 0 && h.selectMaterial(id)) takeMaterial(id);
       else {
         putAway();
         toast([{ name, rank: rankOf(id) }, ': on the hotbar, but not usable in this place.']);
@@ -600,7 +610,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         toast([{ name, rank: rankOf(id) }, ': not in this place.']);
         return false;
       }
-      material = id;
+      takeMaterial(id);
       const i = inv.hotbar.indexOf(id);
       select(i >= 0 ? i : null);
       return true;

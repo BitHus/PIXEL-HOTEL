@@ -10,6 +10,8 @@ import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
 import { getBlockType } from '../blockTypes.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
+import { dropLying } from '../roomDrops.ts';
+import { addSeen, seenCount } from '../seen.ts';
 import { blockHitCooldownOf, bonusesOf } from '../skillRules.ts';
 import type { Rng } from '../types.ts';
 import { breakable, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
@@ -52,6 +54,21 @@ export function realmHitsNow(realm: Pick<RealmState, 'cracks'>, cell: RealmCell,
   return c ? hitsNow(c, at) : 0;
 }
 
+// BV1b. Only wild island blocks count. A planted, spent or still falling seed already counts as a find.
+// Keep the two counters outside the Book catalogue. Discovery and XP still happen on pickup.
+const FIRST_WILD_SEED_AT = 5;
+function firstWildSeed(state: GameState, kind: string, materials: BlockDrops['materials'], at: number): GameState {
+  if (state.realm.gen !== 2) return state;
+  const seed = kind === 'grass' || kind === 't:dirt' ? 'dirt_seed' : kind === 't:stone' ? 'stone_seed' : null;
+  if (!seed) return state;
+  const p = state.player;
+  const key = 'land:first-seed:' + seed;
+  const n = seenCount(p.seen, key);
+  if (n >= FIRST_WILD_SEED_AT || p.seen[seed] || (p.materials[seed] ?? 0) > 0 || materials[seed] || dropLying(state, seed)) return state;
+  if (n + 1 === FIRST_WILD_SEED_AT) materials[seed] = 1;
+  return { ...state, player: { ...p, seen: addSeen(p.seen, key, 1, at) } };
+}
+
 /** One punch at the block in `cell`. `body` null = no reach check. `lastHitAt` = the last punch (rooms and realm share it). */
 export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, opts: RealmHitOpts = {}): RealmHitResult {
   if (protectedPlot(g, cell.x, cell.z)) return { ok: false, problem: 'protected' };
@@ -83,10 +100,11 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
     materials.granite_seed = 1;
   }
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
+  const counted = firstWildSeed(state, kind, materials, at);
   const drops: BlockDrops = { materials, gems };
   const ground = !reclaim && opts.ground !== false;
   const inBag = !ground && Object.keys(drops.materials).length > 0;
-  const paid = applyChange(state, { reason: 'block_break', ...(inBag ? { materials: drops.materials } : {}), ...(gems > 0 ? { gems } : {}), note: `${kind}@realm@${key}` }, at);
+  const paid = applyChange(counted, { reason: 'block_break', ...(inBag ? { materials: drops.materials } : {}), ...(gems > 0 ? { gems } : {}), note: `${kind}@realm@${key}` }, at);
   if (!paid) return { ok: false, problem: 'no_block' };
   const realm = writeRealmCell({ ...state.realm, cracks }, g, cell, 'air');
   const broken: GameState = { ...paid, realm };

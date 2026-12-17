@@ -1,6 +1,6 @@
 import { getFurnitureType, TUNES, type FurnitureItem, type TuneNote } from '@pixel-hotel/shared';
 
-const instruments = new Map([
+export const instruments: ReadonlyMap<string, string> = new Map([
   ['hand_drum', 'Drum'],
   ['lute_stand', 'Lute'],
   ['whistle_rack', 'Whistle'],

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -39,6 +39,24 @@ describe('tutorial 10 Dec guide focus', () => {
   it('cheer words vary step to step', () => {
     expect(cheerWord(1)).not.toBe(cheerWord(2));
     expect(cheerWord(-3)).toBe(cheerWord(0));
+  });
+});
+
+describe('FH-B guide follows one cooked batch', () => {
+  const marks = (phase: CookPhase) => panelMarkSelectors('cook', null, false, false, phase);
+  it('only asks for another recipe at the start', () => {
+    expect(marks('start')).toEqual(['.cooking-panel button.primary:not(:disabled)']);
+    expect(marks('cooking')).toEqual([]);
+    expect(marks('ready')).toEqual(['.cooking-panel .collect-btn:not(:disabled)']);
+    expect(marks('stock')).toEqual(['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close']);
+  });
+  it('uses the live carry button even before the next bag poll and returns to the hatch after it fades', () => {
+    expect(cookPress('ready', true, true)?.short).toBe('Carry to hatch');
+    expect(cookPress('stock', false, true)?.short).toBe('Carry to hatch');
+    expect(cookPress('ready', true, false)?.short).toBe('Collect');
+    expect(cookPress('stock', true, false)?.short).toBe('Close cooking');
+    expect(cookPress('stock', false, false)).toBeNull();
+    expect(cookPress(null, false, true)).toBeNull();
   });
 });
 

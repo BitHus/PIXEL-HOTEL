@@ -365,7 +365,11 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       nodes.push(header);
       nodes.push(el('div', 'inv3d-bait', entries.some(eligibleBaitFamily) ? 'Pick a dish below, then tap Use bait.' : 'Cook a bait dish, such as Roasted turnip.'));
       const holder = el('div', 'inv3d-bait-goal');
-      createBagFishGoal(holder);
+      createBagFishGoal(holder, dish => {
+        picked = dish;
+        draw();
+        grid.querySelector<HTMLButtonElement>('.bait-goal')?.focus({ preventScroll: true });
+      });
       nodes.push(holder);
     }
     grid.replaceChildren(...nodes, ...(visible.length ? visible.map(cell) : [empty]));

@@ -25,8 +25,7 @@ import { leafyTree } from '../outdoors/outdoorKit.ts';
 import { WATER_Y } from '../outdoors/lakeScene.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { setupCatchShow3d } from './catchShow3d.ts';
-import { weeklyFish } from './fishGoal.ts';
-import { threeCasts, threeCastText, type ThreeCastRound } from './threeCasts.ts';
+import { catchBadge, threeCasts, threeCastText, threeCastWait, type ThreeCastRound } from './threeCasts.ts';
 import { catchMoment, RECORD_TUNE } from '../outdoors/fishShowCatch3d.ts';
 import type { Place3d } from './places3d.ts';
 import { guideEvent } from './guideEvents3d.ts';
@@ -317,11 +316,24 @@ export function setupLake3d(h: Lake3dHooks) {
     if (session) queue.push({ t });
   }
   type SupperCard = { id: string; add: (recipe: string) => void };
+  function retryAction(round: ThreeCastRound | null) {
+    if (!round?.done) return undefined;
+    const cast = gen, place = inPond ? pondScene : parkRoom;
+    return {
+      label: 'Retry',
+      run() {
+        if (cast !== gen || casting || session) return;
+        if (inPond ? !realmOn || place !== pondScene : !active || place !== parkRoom) return;
+        const next = threeCasts.retry(round);
+        if (next) toast('Three casts - ' + next.target.name + '. Tap water to cast.');
+      },
+    };
+  }
   function endFishing(card?: SupperCard): void {
     // A stopped line still spends its reserved try. An interrupted walk has no reservation.
     if (roundLine) {
       const stopped = finishRound(null);
-      if (stopped) toast(threeCastText(stopped));
+      if (stopped) toast(threeCastText(stopped), retryAction(stopped));
     }
     // Bait was paid at cast time. Cancelling or missing doesn't change the bag again.
     if (card) void refreshBait(card);
@@ -440,7 +452,7 @@ export function setupLake3d(h: Lake3dHooks) {
       shadowFrom = openWaterSide();
       prevMood = undefined;
       landWord = inPond ? null : castWord(s);
-      bar.note(inPond ? '' : tallyLine);
+      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : tallyLine);
       castAge = 0;
     });
   }
@@ -540,6 +552,7 @@ export function setupLake3d(h: Lake3dHooks) {
     for (const e of s.events) {
       audio3d.fish(e.t);
       if (e.t === 'bite') {
+        if (roundLine) bar.note('');
         ringAge = 0;
         mark.show(true);
         splash.burst(at, 0.7);
@@ -557,13 +570,13 @@ export function setupLake3d(h: Lake3dHooks) {
       else if (e.t === 'escaped') {
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
-        toast((e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!') + progress);
+        toast((e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!') + progress, retryAction(round));
       } else if (e.t === 'missed') {
         mark.show(false);
-        toast('Too slow: the bobber came back up.' + progress);
+        toast('Too slow: the bobber came back up.' + progress, retryAction(round));
       }
       else if (e.t === 'early') {
-        toast('Too early! Wait until the bobber goes under.' + progress);
+        toast('Too early! Wait until the bobber goes under.' + progress, retryAction(round));
         earlyAt = performance.now();
       }
     }
@@ -590,20 +603,20 @@ export function setupLake3d(h: Lake3dHooks) {
       // FISHING 10 Dec: the card's last line: the old best a record beat, or the Book tally a first catch of this pond raised.
       const old = bestCm[caught.id] ?? 0;
       const inBase = BASE_CATCH_TYPES.some((c) => c.id === caught.id);
-      const weekly = caught.id === weeklyFish(Date.now()).id;
+      const badge = catchBadge(round, caught.id, Date.now());
       const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
-        : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (weekly && old > 0 ? `Your best: ${old} cm` : '');
+        : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);
       if (caught.cm !== null) bestCm[caught.id] = Math.max(old, caught.cm);
       if (type.kind === 'fish') {
-        const add = (inPond && pondShow ? pondShow : show).show({ id: caught.id, weekly, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
+        const add = (inPond && pondShow ? pondShow : show).show({ id: caught.id, badge, rank: caught.rank, cm: caught.cm, record: caught.record, ...(caught.recordKind ? { recordKind: caught.recordKind } : {}), ...(extra ? { extra } : {}), stars: moment.stars, holdMs: moment.holdMs });
         supper = { id: caught.id, add };
       }
       if (!supper) void readBook();
       h.afterChange();
     }
-    if (round && !caught && (s.outcome === 'caught' || s.outcome === 'cancelled')) toast(threeCastText(round));
+    if (round && !caught && (s.outcome === 'caught' || s.outcome === 'cancelled')) toast(threeCastText(round), retryAction(round));
     endFishing(supper);
   };
 

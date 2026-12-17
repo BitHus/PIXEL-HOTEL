@@ -64,7 +64,9 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
 
   /** The state of a piece (null = a tap has no use for it). */
   const stateOf = (item: FurnitureItem, tv: TavernView | null, ready: Map<number, string> | null) =>
-    itemTapState(getFurnitureType(item.typeId), {
+    tv && item.roomId === tv.roomId && item.typeId === 'prep_table' && placedMarkOf(markThing('item', item.uid))
+      ? { kind: 'stove' as const }
+      : itemTapState(getFurnitureType(item.typeId), {
       ready: ready?.get(item.uid) === 'ready',
       pourWaiting: h.pourWaiting?.() ?? false,
       ordersWaiting: !!tv?.guests.some((g) => g.phase === 'order' && g.order !== null),
@@ -145,6 +147,8 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
         if (piece.show || (piece.onSurface && piece.use === 'toggle')) return 'exact';
       }
       const tv = h.tavern?.() ?? null;
+      // A direct prep table tap must not snap to a neighbouring machine.
+      if (tv && hit?.typeId === 'prep_table' && hit.roomId === tv.roomId) return 'exact';
       const state = hit ? stateOf(hit, tv, tv ? machineStates(tv, (h.now ?? Date.now)()) : null) : null;
       const exact = state ? { priority: interactPriority(state) } : null;
       const onDoor = !hit && h.view.pickDoor(ray) !== null;

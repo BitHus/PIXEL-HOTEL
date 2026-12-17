@@ -21,11 +21,12 @@ export class HitLabel {
   private readonly el = document.createElement('div');
   private readonly nameEl = document.createElement('div');
   private readonly fill = document.createElement('div');
+  private detailMargin = 0;
   private until = 0;
   private shown = false;
   private lastKey = '';
 
-  constructor(parent: HTMLElement) {
+  constructor(parent: HTMLElement, private readonly detail?: HTMLElement) {
     if (!document.getElementById('hit-label-css')) {
       const st = document.createElement('style');
       st.id = 'hit-label-css';
@@ -38,6 +39,7 @@ export class HitLabel {
     this.fill.className = 'hl-fill';
     bar.appendChild(this.fill);
     this.nameEl.className = 'hl-name';
+    if (detail) this.el.append(detail);
     this.el.append(this.nameEl, bar);
     parent.appendChild(this.el);
   }
@@ -53,6 +55,7 @@ export class HitLabel {
     this.shown = true;
     this.el.style.display = 'flex';
     this.el.classList.add('on');
+    this.detailMargin = this.detail && !this.detail.hidden ? this.detail.offsetWidth / 2 + 5 : 0;
   }
 
   /** Which block the label is on (null when hidden). */
@@ -65,6 +68,10 @@ export class HitLabel {
     if (!this.shown) return;
     if (nowMs >= this.until + 250) return this.hide();
     if (nowMs >= this.until) this.el.classList.remove('on');
+    if (this.detailMargin) {
+      const margin = Math.min(innerWidth / 2, this.detailMargin);
+      sx = Math.max(margin, Math.min(innerWidth - margin, sx));
+    }
     this.el.style.transform = `translate(${Math.round(sx)}px, ${Math.round(sy)}px) translate(-50%, -100%)`;
   }
 

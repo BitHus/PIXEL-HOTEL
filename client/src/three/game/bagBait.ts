@@ -4,7 +4,7 @@ import { el } from '../../ui/dom.ts';
 import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { threeCasts, threeCastText } from './threeCasts.ts';
 import { catchSupper } from './catchSupper.ts';
-import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
+import { goalCatch, goalComparison, goalHint, goalHook, knownTargets, startGoal, weeklyFish, type FishGoal } from './fishGoal.ts';
 
 let bag: Partial<Record<MaterialId, number>> = {};
 let pick: BaitOffer | null = null;
@@ -35,7 +35,7 @@ export function recordBagCatch(id: string, cm: number | null, oldBest: number): 
 }
 
 /** An inline picker with no floating HUD or global listeners. Redrawing the bag keeps the outing. */
-export function createBagFishGoal(parent: HTMLElement): void {
+export function createBagFishGoal(parent: HTMLElement, onHook: (dish: string | null) => void): void {
   const box = el('div', 'bag-fish-goal');
   const goalButton = el('button', 'bait-goal');
   goalButton.type = 'button';
@@ -49,10 +49,21 @@ export function createBagFishGoal(parent: HTMLElement): void {
   goalButton.append(targetIcon, el('span', '', 'Goal'), progress);
   const sheet = el('div', 'bait-goals');
   sheet.hidden = true;
-  box.append(goalButton, sheet);
+  const hook = el('button', 'bait-hook');
+  hook.type = 'button';
+  box.append(goalButton, hook, sheet);
   parent.append(box);
 
   let weekly = weeklyFish(Date.now());
+  const suggestion = () => {
+    const round = threeCasts.round;
+    if (round) return round.done || round.pending ? null : goalHook(round.target.id, pick, bag);
+    if (catchSupper.step) {
+      const needsPerch = catchSupper.step === 'catch' || (catchSupper.step === 'cook' && !bag.pebble_perch);
+      return needsPerch ? goalHook('pebble_perch', pick, bag) : null;
+    }
+    return goal ? goalHook(goal.species, pick, bag) : null;
+  };
   const drawGoal = (): void => {
     const round = threeCasts.round;
     goalButton.classList.toggle('on', !!goal || !!catchSupper.step || !!round);
@@ -84,6 +95,27 @@ export function createBagFishGoal(parent: HTMLElement): void {
         progress.append(el('span', 'bait-warning', 'Remove bait for this fish.'));
       }
     }
+    const action = suggestion();
+    hook.hidden = !action || !sheet.hidden;
+    if (action) {
+      const offer = action.offer;
+      hook.textContent = offer ? `Use ${offer.name} · 1 per cast` : 'Fish without bait';
+      if (offer) {
+        const image = el('img', 'bait-fish-icon');
+        image.src = gainIconUrl(offer.dish);
+        image.alt = '';
+        hook.prepend(image);
+        const warning = progress.querySelector('.bait-warning');
+        if (warning) warning.textContent = 'Current bait excludes this fish.';
+      }
+      hook.onclick = () => {
+        if (!box.isConnected) return;
+        const live = suggestion();
+        if (!live || live.offer?.dish !== offer?.dish) return drawGoal();
+        setBagBait(live.offer);
+        onHook(live.offer?.dish ?? null);
+      };
+    }
     goalButton.setAttribute('aria-label', goal || catchSupper.step || round ? 'Change fishing goal' : 'Set fishing goal');
   };
 
@@ -92,7 +124,10 @@ export function createBagFishGoal(parent: HTMLElement): void {
     goalButton.setAttribute('aria-expanded', 'false');
   };
   goalButton.addEventListener('click', () => {
-    if (!sheet.hidden) return closeSheet();
+    if (!sheet.hidden) {
+      closeSheet();
+      return drawGoal();
+    }
     weekly = weeklyFish(Date.now());
     drawGoal();
     sheet.replaceChildren(el('strong', '', 'Fishing goal'), el('div', 'bait-goal-note', 'Goals last this session. Fish vary by water.'));
@@ -131,6 +166,7 @@ export function createBagFishGoal(parent: HTMLElement): void {
         closeSheet();
         drawGoal();
         goalButton.focus({ preventScroll: true });
+        if (!hook.hidden) box.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
       });
       sheet.append(button);
     };
@@ -160,6 +196,7 @@ export function createBagFishGoal(parent: HTMLElement): void {
     for (const f of known) {
       if (f.id !== weekly.id) option(f.id, f.name + record(f.id), goalHint(f.id, pick, bag));
     }
+    hook.hidden = true;
     sheet.hidden = false;
     sheet.scrollTop = 0;
     goalButton.setAttribute('aria-expanded', 'true');

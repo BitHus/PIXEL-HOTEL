@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { expect, it } from 'vitest';
-import { blockCenter, newRun } from '@pixel-hotel/shared';
+import { BellTour, blockCenter, newRun } from '@pixel-hotel/shared';
 import { BellWing3d } from './bellWing3d.ts';
 import { WispTrail3d } from './wispTrail3d.ts';
 import type { CryptHud3d } from './cryptHud3d.ts';
@@ -31,4 +31,44 @@ it('offers the bell on its tile, stays optional, hides the panel on retreat and 
   expect(panel.root.hidden).toBe(true);
   view.clear();
   expect(scene.children.some(node => node.visible)).toBe(false);
+});
+
+it('teaches a missed shortcut and names the last available escape on the existing HUD', () => {
+  const panel = { root: { hidden: true }, line: {}, select: {}, retreat: {} } as CryptHud3d['wing'];
+  const scene = new THREE.Scene();
+  const r = newRun({ seed: 15, xp: 0, gear: [], potions: 1, life: true, mobs: true });
+  const wisps = new WispTrail3d(scene, () => {});
+  wisps.reset(r);
+  const view = new BellWing3d(scene, panel, () => r, wisps, () => {});
+  const seen = new Set(r.map.blocks.map((_, i) => i));
+  const tour = new BellTour();
+  tour.floor(r);
+  view.floor(r);
+  Object.assign(r.player, tour.target!.point);
+  tour.select(r, false);
+  panel.select.onclick!({} as PointerEvent);
+  for (let i = 0; i < 3; i++) {
+    Object.assign(r.player, tour.target!.point);
+    tour.update(r);
+    view.draw(r, seen);
+  }
+  tour.select(r, false);
+  panel.select.onclick!({} as PointerEvent);
+  view.draw(r, seen);
+  expect(panel.line.textContent).toContain('Cross now');
+  expect(panel.select.textContent).toBe('Long gate');
+  r.timeMs += 2000;
+  view.draw(r, seen);
+  expect(panel.line.textContent).toContain('Wait outside');
+  Object.assign(r.player, tour.target!.point);
+  view.draw(r, seen);
+  expect(panel.line.textContent).toContain('Step off');
+  r.timeMs += 2000;
+  view.draw(r, seen);
+  expect(panel.line.textContent).toContain('Re-enter on gold');
+  r.timeMs += 6000;
+  view.draw(r, seen);
+  expect(panel.line.textContent).toContain('Use long gate');
+  panel.retreat.onclick!({} as PointerEvent);
+  expect(view.draw(r, seen)).toBe(false);
 });

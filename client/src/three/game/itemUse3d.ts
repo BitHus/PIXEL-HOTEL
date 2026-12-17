@@ -13,6 +13,7 @@ import { flameFactor, flames, mat, reducedMotion, type Flame } from '../kit.ts';
 import { glowPartsOf, setGlowLevel, type GlowPart } from '../room/glowParts.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { pickRackLine, skullTrophyLine } from './skullTrophy.ts';
+import { setupRehearsal } from './rehearsal.ts';
 import { songStandMedley } from './songStand.ts';
 import { dartSpot, fadeStep, feedbackOf, tuneSeconds } from './usableFx.ts';
 
@@ -22,6 +23,7 @@ export interface ItemUse3dHooks {
   view: RoomView3d;
   panels: Panels;
   toast: Toast;
+  rehearsalOwner?(): number | null;
   sfx(name: Sfx3d): void;
   /** Plays a tune of [Hz, ms] notes (audio3d.tune). */
   tune(notes: readonly (readonly [number, number])[]): void;
@@ -103,6 +105,36 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
 
   /** The top centre of an item (world units), or null. */
   const topOf = (uid: number): THREE.Vector3 | null => view.topOf(uid);
+
+  // One note per beat. The usual floating medley lasts longer than the gap between cues.
+  let previousCue: THREE.Group | undefined;
+  const rehearsal = setupRehearsal({
+    owner: () => h.rehearsalOwner?.() ?? null, items: () => view.items,
+    toast: h.toast, now: () => performance.now(), random: Math.random,
+    sound: (uid, cue) => {
+      h.tune(cue);
+      const top = topOf(uid);
+      if (!top) return;
+      if (previousCue) previousCue.visible = false;
+      const note = new THREE.Group();
+      previousCue = note;
+      note.name = 'rehearsal-note';
+      const gold = fading(mat('gold', 1.4));
+      const stem = new THREE.Mesh(STEM_GEO, gold);
+      stem.position.set(0.04, 0.06, 0);
+      note.add(new THREE.Mesh(NOTE_GEO, gold), stem);
+      note.scale.setScalar(3.2);
+      note.position.copy(top);
+      note.position.y += 0.25;
+      const still = reducedMotion();
+      const room = view.room.id;
+      add(note, 0.78, (b) => {
+        if (view.room.id !== room) note.visible = false;
+        if (!still) note.position.y = top.y + 0.25 + 0.12 * Math.sin(Math.PI * b.age / b.life);
+        if (b.age >= b.life && previousCue === note) previousCue = undefined;
+      });
+    },
+  });
 
   // ---------- Effects ----------
   function notes(at: THREE.Vector3, seconds: number): void {
@@ -248,6 +280,10 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
   }
 
   function show(item: FurnitureItem, r: UseResult): void {
+    if (r.kind === 'music' && rehearsal.play(item, r.notes)) {
+      h.afterUse?.(item, r);
+      return;
+    }
     const f = feedbackOf(r);
     if (f.sfx) h.sfx(f.sfx);
     const top = topOf(item.uid);
@@ -305,13 +341,15 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
       return true;
     }
     if (item.typeId === 'song_stand') {
+      if (rehearsal.stop()) return true;
       const now = performance.now();
       if (now < medleyUntil) return true;
       const medley = songStandMedley(view.items, view.room.id);
-      h.toast(medley.text);
+      if (!medley.notes.length) h.toast(medley.text);
       if (medley.notes.length) {
         const seconds = tuneSeconds(medley.notes);
         medleyUntil = now + seconds * 1000;
+        if (!rehearsal.offer(item, medleyUntil)) h.toast(medley.text);
         h.tune(medley.notes);
         const top = topOf(item.uid);
         if (top && !reducedMotion()) notes(top, seconds);
@@ -433,7 +471,7 @@ export function setupItemUse3d(h: ItemUse3dHooks) {
     return on;
   }
 
-  return { tap, use, throwAimed, update, toggleLook };
+  return { tap, use, throwAimed, update, toggleLook, rehearsalTick: rehearsal.tick };
 }
 
 export type ItemUse3d = ReturnType<typeof setupItemUse3d>;

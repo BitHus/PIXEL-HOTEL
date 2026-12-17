@@ -7,6 +7,14 @@ function hasLoot(bag: RunBag): boolean {
   return bag.slots.length > 0 || bag.gold + bag.gems > 0;
 }
 
+/** Only carried loot is at risk. Secured boss loot needs no second collection. */
+export function stairHint(run: Pick<DungeonRun, 'bag' | 'floor' | 'maxFloors'>, visible: boolean): string {
+  if (!visible) return '';
+  const last = run.floor >= run.maxFloors;
+  if (!hasLoot(run.bag)) return last ? 'Exit' : '';
+  return last ? 'Exit · keep bag' : 'Leave or go deeper';
+}
+
 /** Boss banking removes the contents from the carried bag. Both still count toward this trip's goal. */
 export function cryptTripBag({ bag, banked }: Loot): RunBag {
   if (!hasLoot(banked)) return bag;

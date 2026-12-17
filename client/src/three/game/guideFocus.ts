@@ -79,6 +79,17 @@ export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: n
   if (cooks.some((c) => c.readyAt <= now)) return 'ready';
   return cooks.length > 0 ? 'cooking' : 'start';
 }
+/** Collect keeps the stove open for optional repeats. Follow this dish instead.
+ * The toast can precede the inventory poll or outlive the cook step. */
+export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: boolean) {
+  if (!phase) return null;
+  if (carry) return { line: 'Tap Carry to hatch', short: 'Carry to hatch' };
+  if (!stoveOpen) return null;
+  if (phase === 'stock') return { line: 'Close cooking to reach the serving hatch', short: 'Close cooking' };
+  if (phase === 'ready') return { line: 'Tap Collect to take your dish', short: 'Collect' };
+  return null;
+}
+
 /** The card line + pill word per cook phase (at most 8 words); `cooking` counts down the first batch's seconds. */
 export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: number }[], now: number): { line: string; short: string } {
   switch (phase) {
@@ -100,8 +111,10 @@ export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: n
  * brew = the first Brew a player can press (root ale), cook = the first Cook, then the dish row in the food stash; decorate = the bag's Place button (the wall piece picked). `wallCell` = the bag cell of a
  * wall piece (progress3d knows its id).
  */
-export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null, bagHasWallPiece = false, away = false): readonly string[] {
+export function panelMarkSelectors(stepId: string | null, wallCell: string | null = null, bagHasWallPiece = false, away = false, phase: CookPhase | null = 'start'): readonly string[] {
   switch (stepId) {
+    case 'plant_turnip':
+      return ['.inv3d .inv3d-grid [data-id="turnip_seed"]', '.hotbar-bag'];
     case 'brew':
       return ['.brewing-panel button.primary:not(:disabled)'];
     case 'collect_brew':
@@ -109,7 +122,10 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     case 'load_tap':
       return ['.taps-panel .tap-refill', '.taps-panel .tap-load:not(:disabled)'];
     case 'cook':
-      return ['.cooking-panel button.primary:not(:disabled)', '.stash-panel .stash-dish'];
+      if (phase === 'stock') return ['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close'];
+      if (phase === 'ready') return ['.cooking-panel .collect-btn:not(:disabled)'];
+      if (phase === 'start') return ['.cooking-panel button.primary:not(:disabled)'];
+      return [];
     case 'decorate':
       // T13B-1: the ghost of the wall piece fits = the docked Place button glows.
       // T13B-4: inside the Catalog: Buy (a wall piece picked), else a wall piece card, else the On the wall tile, else Furniture.

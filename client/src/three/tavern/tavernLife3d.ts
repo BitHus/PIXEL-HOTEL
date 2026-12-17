@@ -18,6 +18,7 @@ import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
 import { quickRefill } from './quickRefill.ts';
+import { prepWork } from './prepWork.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
 import type { Particles3d } from '../core/particles3d.ts';
@@ -187,6 +188,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   let lastTags: ReturnType<typeof serviceTags> = [];
   let tapStands: number[] = [];
+  const readPrep = () => prepWork(roomNow(), room.items, store.skills, store.view.cooks, Date.now());
+  let prep: ReturnType<typeof prepWork>;
   const guestSpot = new THREE.Vector3();
   const spots: MarkSpot[] = [];
   /** Every frame: the tavern's marks as data (tavernMarks.ts, one per thing) at their things. */
@@ -207,6 +210,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     // Give the nearest guest first choice of space beside the player, regardless of arrival order.
     if (orders.length > 1) orders.sort((a, b) => a.distance - b.distance || a.guestId - b.guestId);
     const list = tavernMarks({ rings: stationRings(view, Date.now(), store.skills), tags: lastTags, taps: view.taps, tapStands, near, orders, guideUid: guideStation() });
+    for (const [uid, link] of prep) {
+      if (link.mark && (near(uid) || near(link.stove.uid)) && guideStation() !== uid) list.push(link.mark);
+    }
     spots.length = 0;
     for (const mark of list) {
       const id = Number(mark.thing.slice(mark.thing.indexOf(':') + 1));
@@ -247,6 +253,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches);
     tapStands = room.items.filter((i) => getFurnitureType(i.typeId)?.taps).map((i) => i.uid);
+    prep = readPrep();
     tags.setTags(lastTags);
     barLooks.sync(store.view, menuRows);
     candles.sync();
@@ -555,9 +562,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
-  const stoveArrived = async (uid: number): Promise<void> => {
+  const stoveArrived = async (uid: number, tableUid?: number): Promise<void> => {
+    const expected = cookOf(store.view.cooks, uid);
+    const collecting = expected && cookReady(expected, Date.now());
     await store.refresh();
+    if (roomNow().id !== store.view.roomId || h.ui.classList.contains('away-from-tavern')) return;
+    if (tableUid !== undefined && readPrep().get(tableUid)?.stove.uid !== uid) return;
     const cook = cookOf(store.view.cooks, uid);
+    if (collecting && (!cook || cook.readyAt !== expected?.readyAt)) return;
     if (cook && cookReady(cook, Date.now())) {
       const r = await api.collectCook(uid);
       if (r) {
@@ -568,6 +580,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
     }
     panels.openCooking(uid);
+  };
+  // Both entry points share one collection path and its existing Carry to hatch action.
+  let openingStove = false;
+  const visitStove = (stove: FurnitureItem, tableUid?: number): void => {
+    walkNear(stove, STOVE_REACH_PX, 'stove', () => {
+      if (openingStove) return;
+      openingStove = true;
+      void stoveArrived(stove.uid, tableUid).finally(() => { openingStove = false; });
+    });
   };
   const barrelArrived = async (uid: number): Promise<void> => {
     await store.refresh();
@@ -646,7 +667,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'served':
-        night.served();
         // SERVING LOOP 4 DEC: a puff of foam where a mug lands, a curl of steam over a plate (the clink sound is audioMap3d 'serve').
         h.particles?.burst(isDrinkId(e.item) ? 'foam' : 'steam', e.spot.x / U, SERVED_FOAM_Y, e.spot.y / U, 8);
         guests.served(e.guestId); // TAVERN 10 DEC: a small cheer before the first sip
@@ -654,12 +674,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // CR8 (cold reader 8 Dec: 'what did I earn' was unclear, the coins come later): while the tavern is new, say when the coins come.
         {
           // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
+          const mixed = night.served(e.guestId, e.item) ?? '';
           const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
           const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
           const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
-          const say = [supper, supper && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
+          const say = [mixed, supper, (mixed || supper) && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
-          if (say) serveLine = { normal: say, reward: [supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
+          if (say) serveLine = { normal: say, reward: [mixed, supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
           void store.refresh().then(() => {
             if (sequence !== serveSequence) return;
@@ -874,7 +895,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       }
       // A machine under the pointer wins over a guest standing in front of it.
       if (item && type?.cooks) {
-        walkNear(item, STOVE_REACH_PX, 'stove', () => void stoveArrived(item.uid));
+        visitStove(item);
         return true;
       }
       if (item && type?.brews) {
@@ -886,6 +907,12 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       if (gid !== null && tapGuest(gid, false)) return true;
       if (tidy.tap(ground)) return true; // D-TR4: crumbs on the table (after guests: serving always wins)
       if (!item || !type) return false;
+      if (type.preps && item.roomId === store.view.roomId) {
+        const link = readPrep().get(item.uid);
+        if (link) visitStove(link.stove, item.uid);
+        else toast('Place this table beside a stove in the kitchen for an extra dish.');
+        return true;
+      }
       if (type.taps) panels.openTaps();
       else if (type.stash) panels.openStash();
       else if (type.till || item.typeId === 'bar') panels.openMenu();

@@ -49,6 +49,14 @@ describe('wallStartSpot', () => {
     // nothing visible: still a valid spot (the nearest)
     expect(wallStartSpot(tavern, items, 'banner', near, () => false)).toEqual(any);
   });
+  it('stops searching when the nearest wall spot fits and is visible', () => {
+    const at = wallStartSpot(tavern, items, 'banner', { x: 120, y: 0 })!;
+    const projected: { x: number; y: number }[] = [];
+    const spot = wallStartSpot(tavern, items, 'banner', at, p => { projected.push(p); return true; });
+    expect(spot).toEqual(at);
+    expect(projected).toEqual([at]);
+  });
+
   it('null for a piece that is not a wall piece', () => {
     expect(wallStartSpot(tavern, items, 'brewing_barrel', { x: 0, y: 0 })).toBeNull();
   });

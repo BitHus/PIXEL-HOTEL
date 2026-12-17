@@ -26,7 +26,7 @@ export interface WorldMark {
   /** dot: true = the amber warning dot (low or empty), false = the plain cream dot (a count the player asked to see by standing there). */
   warn?: boolean;
   /** dot: the digits beside it (null = none). */
-  count?: number | null;
+  count?: number | `+${number}` | null;
   /** order or counted low hatch: the item's id (its small icon). */
   icon?: string | null;
   /** order: a mug or plate for this guest is on the tray (gold rim + a small tick). */

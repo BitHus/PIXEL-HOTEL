@@ -1,9 +1,12 @@
+17 Dec, A scarf in the snow. Beach snowman, Mixed round and timed crypt shortcut. Check version.json for publication.
 17 Dec, Winter on the shore. Town camera, beach search, bed borders, brew follow-up and mine return. Check version.json for publication.
+17 Dec, Play it back. Hotel rehearsal, working Prep tables, first Dirt and Stone seeds with steps down, Pin pair, bait switching in the bag, Lantern block materials in the mine and last-floor exits.
 17 Dec, A share for the barrel. Guided harvesting, cooking with a brew in mind and optional ore hauling. Check version.json for publication.
 17 Dec, Along the tideline. Beach movement, continuous inventory, shovel bed sizes, seed plans, ore traces and optional crypt bell run. Check version.json for publication.
 17 Dec published 483cbe03. Room at the table. Guest progression, inn and lobby arrangement, quiet seeds, food rows and wider Random Blocks selection. Check the deployed build through version.json.
+16 Dec. Previous client cea8e87d, build e69866f218f4cd33, SAVE 56. Both branches match. 10188 tests passed. Mobile Chromium loaded Play and letter 38.
 16 Dec follow-up, letter 38. Local Coat rack outfits, cellar tap preview and Upstairs, shared ingredients on discovered pairings and shell furniture tide signal. Pier kit, stream diversion and Hotbar after block harvests.
-16 Dec. Live client bac17050, build 5e31730d4bc331fa, SAVE 56. Both branches match. 10165 tests passed. Mobile Chromium loaded Play and letter 37.
+16 Dec. Previous client bac17050, build 5e31730d4bc331fa, SAVE 56. Both branches match. 10165 tests passed. Mobile Chromium loaded Play and letter 37.
 16 Dec follow-up, letter 37. Refill one empty slot, identify mixed tap stock, and react to a mounted record. BV1a-c add Rose granite, a starter cross hint and a pack-to-hotbar action. Five game studies linked by task in ROADMAP.
 16 Dec. Previous client da4a6fa3, build f4b5285d7bfc4e54, SAVE 56. Both branches match. 10126 tests passed. Mobile Chromium loaded Play and letter 36.
 16 Dec follow-up, letter 36. Three casts at the Best-Catch Plaque, serving hatch dish and corrected refill hints. Build a pier by tapping water on Your Land.

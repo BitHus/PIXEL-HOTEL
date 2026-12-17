@@ -25,19 +25,26 @@ export function wallStartSpot(
 ): Point | null {
   const type = types(typeId);
   if (!type.wall) return null;
-  let best: { p: Point; d: number; seen: boolean } | null = null;
+  const candidates: { p: Point; d: number }[] = [];
   for (const b of wallBands(room)) {
     const lo = b.x + type.w / 2;
     const hi = b.x + b.w - type.w / 2;
     if (hi < lo) continue;
     const y = b.y + b.h / 2;
     for (let x = Math.ceil(lo / WALL_START_STEP) * WALL_START_STEP; x <= hi; x += WALL_START_STEP) {
-      const p = { x, y };
-      if (!planGhost(room, items, startNewPlacing(typeId, p, null, types), true, types).ok) continue;
-      const s = seen(p);
-      const d = (x - near.x) ** 2 + (y - near.y) ** 2;
-      if (!best || (s && !best.seen) || (s === best.seen && d < best.d)) best = { p, d, seen: s };
+      candidates.push({ p: { x, y }, d: (x - near.x) ** 2 + (y - near.y) ** 2 });
     }
   }
-  return best?.p ?? null;
+  // Stable sorting preserves band order on ties. Stop at the first fitting visible
+  // spot. Only the nearest fitting offscreen spot can ever be the fallback.
+  candidates.sort((a, b) => a.d - b.d);
+  let fallback: Point | null = null;
+  for (const { p } of candidates) {
+    const visible = seen(p);
+    if (!visible && fallback) continue;
+    if (!planGhost(room, items, startNewPlacing(typeId, p, null, types), true, types).ok) continue;
+    if (visible) return p;
+    fallback = p;
+  }
+  return fallback;
 }

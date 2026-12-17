@@ -247,4 +247,29 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 }
 #ui .rl3d-home[hidden] { display: none; }
 
+#ui .stone-hunt {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+  z-index: 4;
+}
+#ui .stone-hunt button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 3px 8px;
+  border: 2px solid #feae34;
+  color: #fff3cc;
+  background: #222641;
+  border-radius: 12px;
+  font: 13px var(--font);
+}
+#ui .stone-hunt button:first-child { width: 140px; }
+#ui .stone-hunt button:last-child { font-size: 19px; }
+#ui .stone-hunt[hidden], #ui:has(.panel:not([hidden]):not(.panel-leaving)) .stone-hunt { display: none; }
+
+
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) :is(.rl3d-home, .deed3d) { display:none; }

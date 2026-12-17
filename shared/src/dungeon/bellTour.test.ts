@@ -75,3 +75,81 @@ it('switches the guide without moving the player and supports manual retreat and
   t.floor({ ...r, daily: { day: 1, twist: 'cold' } });
   expect(t.target).toBeUndefined();
 });
+
+function shortcut() {
+  const r = floor();
+  const t = new BellTour();
+  t.floor(r);
+  Object.assign(r.player, t.target!.point);
+  t.select(r, false);
+  for (let i = 0; i < 3; i++) {
+    Object.assign(r.player, t.target!.point);
+    t.update(r);
+  }
+  expect(t.phase).toBe('chase');
+  const outside = { x: r.player.x, y: r.player.y };
+  const long = t.target!.point;
+  t.select(r, false);
+  const short = t.target!.point;
+  return { r, t, outside, long, short };
+}
+
+it('requires a new gold entrance after touching violet, even across a pause or guide swap', () => {
+  const { r, t, outside, short } = shortcut();
+  r.timeMs += 2000;
+  Object.assign(r.player, short);
+  t.update(r);
+  expect(t.stepOff).toBe(true);
+  expect(t.beatSeconds).toBe(2);
+  t.update(r);
+  expect(t.beatSeconds).toBe(2);
+  t.select(r, false);
+  t.select(r, false);
+  r.timeMs += 1999;
+  t.update(r);
+  expect(t.beatSeconds).toBe(1);
+  r.timeMs++;
+  t.update(r);
+  expect(t.target?.open).toBe(true);
+  expect(t.phase).toBe('chase');
+  expect(t.stepOff).toBe(true);
+  Object.assign(r.player, outside);
+  t.update(r);
+  expect(t.stepOff).toBe(false);
+  Object.assign(r.player, short);
+  t.update(r);
+  expect(t.phase).toBe('home');
+  Object.assign(r.player, t.target!.point);
+  t.update(r);
+  expect(t.crowned).toBe(true);
+});
+
+it('accepts a first gold step and always leaves the long path available after a miss', () => {
+  for (const late of [false, true]) {
+    const { r, t, long, short } = shortcut();
+    r.timeMs += late ? 2000 : 1999;
+    Object.assign(r.player, short);
+    t.update(r);
+    if (late) {
+      expect(t.phase).toBe('chase');
+      Object.assign(r.player, long);
+      t.update(r);
+    }
+    expect(t.phase).toBe('home');
+    expect(t.stepOff).toBe(false);
+  }
+});
+
+it('never carries a missed beat into another floor or earns a crown on timeout', () => {
+  const { r, t, short } = shortcut();
+  r.timeMs += 10000;
+  Object.assign(r.player, short);
+  t.update(r);
+  expect(t.stepOff).toBe(true);
+  r.timeMs += 2000;
+  t.update(r);
+  expect(t.phase).toBe('timeout');
+  expect(t.crowned).toBe(false);
+  t.floor(floor());
+  expect(t.stepOff).toBe(false);
+});

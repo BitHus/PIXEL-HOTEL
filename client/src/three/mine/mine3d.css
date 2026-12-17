@@ -19,6 +19,19 @@ body.in-mine3d .guide-pointer {
   }
 }
 
+/* D12. The two supplies gathered on this floor share the rock's existing hit marker. */
+.mine-lantern-plan:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid #b86f50;
+  background: #181425e8;
+}
+.mine-lantern-plan img { width: 26px; height: 26px; image-rendering: pixelated; }
+.mine-lantern-plan strong { display: block; color: #fee761; }
+
 .mine3d-top {
   position: absolute;
   left: var(--edge, 10px);

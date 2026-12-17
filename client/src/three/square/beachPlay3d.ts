@@ -15,6 +15,7 @@ import { roleLook } from '../people/roles3d.ts';
 import { createBeachScene, stormLight, stormPier } from './beachScene3d.ts';
 import { openBeachTrade } from './beachTrade.ts';
 import { beachRoute, beachStep, throughArch, tideSpots, type Spot } from './beachMove.ts';
+import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
 import { beachInput } from './beachMove3d.ts';
 import './beachPlay.css';
 
@@ -33,6 +34,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   scene.background = new THREE.Color(hex('sky'));
   const season = seasonLookAt(Date.now(), seasonForceFrom(pageSearch()));
   const world = createBeachScene(scene, (season?.snow ?? 0) > 0);
+  const lookout = createSnowLookout(scene, !!season?.snow);
   const snow = season?.snow ? createSnowfall3d(scene) : null;
   snow?.setOn(readEffects() === 'full' && !prefersReducedMotion());
   const sun = new THREE.DirectionalLight(hex('cream'), 2);
@@ -127,6 +129,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     try {
       const p = await api.getPlayer();
       if (!live || current !== request) return;
+      lookout?.wardrobe(p, look.hat);
       const next = stormBottleProgress(p.seen);
       if (stage !== next) note.textContent = next === 'done' && stage === 'nella' ? 'Beacon bottle packed for home!' : hints[next];
       stage = next;
@@ -168,6 +171,19 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     const r = deck.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2), camera);
     if (!ray.ray.intersectPlane(ground, pos)) return;
+    if (lookout?.hit(ray, pos)) {
+      const build = () => {
+        if (!live || busy || trading || distance(lookoutStand) > 1) return;
+        player.face(Math.atan2(lookoutPile[0] - player.pos.x / U, lookoutPile[1] - player.pos.y / U));
+        if (lookout.advance() === 'wave') {
+          player.gesture('cheer', 460);
+          nella.gesture('wave', 800);
+        } else player.gesture('punch', 340);
+      };
+      if (distance(lookoutStand) < 0.75) { player.stop(); build(); }
+      else walk(lookoutStand, build);
+      return;
+    }
     if (Math.hypot(pos.x - 7, pos.z + 3) < 2.4) return visit();
     if (Math.abs(pos.x) < 1.55 && pos.z < -5.3) return walk([0,-5.7], leave);
     if (pos.z > 5.7 && pos.z < 10.6 && Math.abs(pos.x + 4) < 1) return walk([-4, pos.z]);
@@ -240,6 +256,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     trading?.();
     player.dispose();
     nella.dispose();
+    lookout?.dispose();
     snow?.dispose();
     world.dispose();
     scene.clear();

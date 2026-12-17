@@ -113,6 +113,8 @@ export function buildItemLinks(): Index {
   for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your Land', note: 'Wild pink boulders' });
   for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your Land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });
   push(ix.foundIn, 'health_potion', { text: 'Blacksmith' });
+  push(ix.foundIn, 'song_stand', { text: 'Catalog', note: 'Furniture' });
+  push(ix.usedIn, 'song_stand', { text: 'Rehearse', note: 'Your hotel room' });
   for (const c of CLOTHING) {
     if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });
     else if (c.source === 'catalog') push(ix.foundIn, c.id, { text: 'Catalog · Hats' });
@@ -216,6 +218,7 @@ export function itemFacts(id: string): { name: string; rank: Rank; line: string;
   }
   try {
     const f = getFurnitureType(id);
+    if (id === 'song_stand') return { name, rank, line: 'Craft a Hand drum and Whistle rack in Workshop → Carpentry. Place two different instruments and tap the stand for a medley. Rehearse in your hotel room.', value: f.baseValue ?? null };
     if (id === 'deep_lamp') return { name, rank, line: 'A lamp for your room. For your land, make a Lantern block instead.', value: f.baseValue ?? null };
     if (id === 'pick_rack') return { name, rank, line: 'Tap the rack in your room to check mine visits and equipment rewards.', value: f.baseValue ?? null };
     if (id === 'skull_trophy') return { name, rank, line: 'Tap the trophy to see your Bone King wins and the next reward.', value: f.baseValue ?? null };

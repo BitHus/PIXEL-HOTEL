@@ -130,7 +130,7 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
     meaning(m) {
       if (m === shown) return;
       shown = m;
-      const word = m === 'use' ? 'Use' : m === 'down' ? 'Down' : m === 'dig' ? 'Dig' : '';
+      const word = m === 'exit' ? 'Exit' : m === 'stairs' ? 'Stairs' : m === 'use' ? 'Use' : m === 'down' ? 'Down' : m === 'dig' ? 'Dig' : '';
       if (m === null) attack.removeAttribute('data-act');
       else attack.dataset.act = m;
       attack.classList.toggle('dim', m === 'none');
@@ -138,6 +138,8 @@ export function createFightButtons3d(ui: HTMLElement, place: 'crypt' | 'mine', h
       actWord.hidden = word === '';
       attack.setAttribute('aria-label', word || 'Attack');
       attack.title =
+        m === 'exit' ? 'Choose whether to leave with your bag [F]' :
+        m === 'stairs' ? 'Choose whether to leave with your bag or go deeper [F]' :
         m === 'use' ? 'Open the chest [F]' : m === 'down' ? 'Climb down the ladder [F]' : m === 'dig' ? 'Dig the block ahead (hold to keep digging) [F]' : 'Attack the nearest enemy (hold to keep swinging) [F]';
     },
     show(on) {

@@ -2,7 +2,7 @@
 // one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import type { DungeonRun } from '@pixel-hotel/shared';
-import { cryptLootLines } from './cryptLoot.ts';
+import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
@@ -25,7 +25,7 @@ export interface CryptHud3d {
   float(text: string, kind: FloatKind, at: () => { x: number; y: number } | null): void;
   update(dtS: number): void;
   /** RUN 3D-3 #7: the exit arrow at the screen edge (like the mine's portal arrow) once the stairs were seen and while they are off screen. */
-  arrow(seen: boolean, from: { x: number; y: number }, to: { x: number; y: number }, t: number): void;
+  arrow(seen: boolean, from: { x: number; y: number }, to: { x: number; y: number }, t: number, run: DungeonRun, seenStairs: boolean): void;
   /** The potion / food buttons at 0: greyed, a tap explains (RUN 3D-3 #13). */
   empty(say: (text: string) => void): void;
   /** 3.1 TRIP LINE: "This trip: Skull lamp: 3 of 6 parts" under the floor (null = hidden). */
@@ -97,6 +97,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const arrowEl = el('div', 'mine3d-arrow crypt3d-arrow');
   arrowEl.hidden = true;
   arrowEl.title = 'The stairs are this way';
+  const stairs = el('div', 'crypt3d-stair-hint');
+  stairs.hidden = true;
+  layer.append(stairs);
   ui.append(arrowEl);
   const floats: Float[] = [];
 
@@ -145,8 +148,14 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       }
       emptyHints?.(run);
     },
-    arrow(seen, from, to, t) {
+    arrow(seen, from, to, t, run, seenStairs) {
       edgeArrow(arrowEl, seen, from, to, seen ? 0.6 : 0, t);
+      const text = stairHint(run, seenStairs && arrowEl.hidden && to.y > 150 && to.y < innerHeight - 108);
+      stairs.hidden = !text;
+      if (!text) return;
+      if (stairs.textContent !== text) stairs.textContent = text;
+      const x = Math.max(86, Math.min(innerWidth - 86, to.x));
+      stairs.style.transform = `translate(${x}px, ${to.y - 35}px) translate(-50%, -100%)`;
     },
     empty(say) {
       emptyHints = emptyRunButtons(corner, say);

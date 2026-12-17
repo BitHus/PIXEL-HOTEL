@@ -148,6 +148,12 @@ describe('setupTapForgive3d', () => {
     const s = scene([item(1, 'stove', 0, 0)]);
     expect(s.f.aim({ x: 360, y: 360 })).toEqual({ x: 360, y: 360 });
   });
+  it('keeps a direct tap on the prep table beside a stove and allows a miss', () => {
+    const tv = { roomId: 1, guests: [], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+    const s = scene([item(1, 'prep_table', 0, 0), item(2, 'stove', 32, 0)], tv);
+    expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');
+    expect(s.f.choose({ x: 340, y: 340 })).toBeNull();
+  });
   it('a real hit on a usable piece stays exact', () => {
     const s = scene([item(1, 'chair', 0, 0), item(2, 'stove', 48, 0)]);
     expect(s.f.choose({ x: 200, y: 200 })).toBe('exact');

@@ -12,7 +12,7 @@ import { starterTool } from './starterTools.ts';
 import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
-import { moneyWords } from './moneyWord.ts';
+import { moneyText } from './moneyWord.ts';
 import { tradeNote } from './itemTradeNote.ts';
 
 /** The picture of any item id, or null. */
@@ -172,6 +172,7 @@ function roofPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLEle
 }
 
 export interface PairAction {
+  experiment?: boolean;
   a: string;
   b: string;
   missing: string[];
@@ -203,7 +204,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
   const goldWorth = goldPieceValue(id);
-  const meta = `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${f.value} ${moneyWords()}` : ''}`;
+  const meta = `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
   const name = rarityNameEl(f.name, f.rank, 'div');
   name.classList.add('ic-name');
   who.append(name, el('div', 'ic-meta', meta));
@@ -213,7 +214,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const lin = spliceLineage(id, pd?.found ?? [], pd?.seen ?? {});
   const names = (seed: string) => itemFacts(seed).name;
   if (pd && lin) lin.lines = lin.lines.filter(line => line.found);
-  const linText = pair ? `Grown from ${names(pair.a)} + ${names(pair.b)}` : lin ? lineageText(lin, names) : null;
+  const linText = pair && !pair.experiment ? `Grown from ${names(pair.a)} + ${names(pair.b)}` : lin ? lineageText(lin, names) : null;
   const firstText = lin ? firstFoundText(lin) : null;
   const supper = cardStock && cropSupper(id, cardStock);
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));

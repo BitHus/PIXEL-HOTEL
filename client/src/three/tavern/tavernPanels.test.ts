@@ -141,7 +141,7 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   const skills = { brewMsPct: -20, brewYieldPlus: 1, cookMsPct: -40 };
   createTavernPanels({} as HTMLElement, {
     api: { startBrew: async () => true, startCook: async () => true },
-    store: { refresh: vi.fn(), skills }, panels: { add: vi.fn() }, toast,
+    store: { refresh: vi.fn(), skills, view: { cooks: [{ stoveUid: 2, food: 'roasted_turnip', qty: 1, bonus: 1, readyAt: 12000 }] } }, panels: { add: vi.fn() }, toast,
   } as unknown as TavernPanelHooks);
   const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
@@ -150,7 +150,7 @@ it('uses the same skill bonuses for the barrel preview and the brewing and cooki
   stove.start(2, getFoodType('roasted_turnip'), 1);
   await Promise.resolve();
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('8 mugs of Root ale: ready in 384000 ms'));
-  expect(toast).toHaveBeenCalledWith(expect.stringContaining('ready in 12000 ms'));
+  await vi.waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('Cooking 2 \u00d7 Roasted turnip: ready in 12000 ms')));
 });
 
 it('shows seeds in hand at the stove and barrel, then falls back when the last seed is planted', () => {
@@ -281,7 +281,7 @@ it('hands the split to the next free barrel only on success and forgets it after
     startBrew: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
   };
   createTavernPanels({} as HTMLElement, {
-    api, store: { refresh: vi.fn(), skills: {} }, panels: { add: vi.fn() }, toast: vi.fn(),
+    api, store: { refresh: vi.fn(), skills: {}, view: { cooks: [] } }, panels: { add: vi.fn() }, toast: vi.fn(),
   } as unknown as TavernPanelHooks);
   const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];

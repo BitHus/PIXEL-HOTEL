@@ -1,4 +1,4 @@
-import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId } from '@pixel-hotel/shared';
+import { BASE_CATCH_TYPES, FOOD_TYPES, baitFishIds, baitOffers, getCatchType, weekIndexOf, weekStartMs, type BaitOffer, type MaterialId } from '@pixel-hotel/shared';
 import { fishSupper } from '../../ui/fishSupper.ts';
 
 /** An empty species means a first outing for any fish. Only a banked cast can advance the goal. */
@@ -44,6 +44,17 @@ export function goalComparison(goal: FishGoal): string {
   const delta = goal.cm - goal.previousBest;
   if (delta === 0) return 'Tied best';
   return delta > 0 ? `Best +${delta} cm` : `${-delta} cm short`;
+}
+
+/** Only suggest an owned dish which can roll this species. Keeping the current hook
+ * or fishing bare remains free. Actual bait use belongs to the cast API. */
+export function goalHook(species: string, pick: BaitOffer | null, materials: Partial<Record<MaterialId, number>>) {
+  if (!species || !baseFish.some(f => f.id === species)) return null;
+  const fits = (bait: BaitOffer) => baitFishIds(bait.family).includes(species);
+  if (pick && fits(pick)) return null;
+  const offer = baitOffers(materials).filter(fits).sort((a, b) => b.count - a.count)[0];
+  if (offer) return { offer };
+  return pick ? { offer: null } : null;
 }
 
 export function goalHint(id: string, bait: BaitOffer | null, materials?: Partial<Record<MaterialId, number>>): string {

@@ -3,6 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
+  it('explains how to make a playable pair and where to rehearse before placing the Song stand', () => {
+    const tip = itemFacts('song_stand').line;
+    expect(itemLinks('song_stand').foundIn).toContainEqual({ text: 'Catalog', note: 'Furniture' });
+    expect(itemLinks('song_stand').usedIn.map(l => l.text)).toContain('Rehearse');
+    for (const id of ['hand_drum', 'whistle_rack']) {
+      expect(tip).toContain(itemName(id));
+      expect(itemLinks(id).madeFrom.some(link => link.note === 'Carpentry')).toBe(true);
+    }
+    expect(tip).toMatch(/Workshop → Carpentry.*two different instruments.*medley.*Rehearse.*your hotel room/);
+  });
   it('links each tide find to its actual swaps without merging Workshop costs', () => {
     for (const id of BEACH_FINDS) {
       expect(itemLinks(id).foundIn).toContainEqual({ text: 'South Beach', note: 'Every 20 min' });

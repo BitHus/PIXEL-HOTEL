@@ -40,6 +40,19 @@ describe('ActionAim', () => {
     expect(aim.keep).toEqual({ id: 1, until: 100 + ACTION_KEEP_MS });
   });
 
+  it('names the stair choice and final exit without changing enemy priority', () => {
+    const r = newRun({ seed: 1, round: 2, xp: 0, gear: [], potions: 0 });
+    const pos = blockCenter(r.map.exit.c, r.map.exit.r);
+    const stairs = { ...r, floor: 1, maxFloors: 2, player: { ...r.player, ...pos }, enemies: [], chests: [] };
+    expect(actionLabel(stairs, false)).toBe('stairs');
+    expect(actionLabel({ ...stairs, place: 'mine' }, false)).toBe('down');
+    for (const place of ['mine', 'crypt'] as const) {
+      const last = { ...stairs, floor: 2, place };
+      expect(actionLabel(last, true)).toBe('exit');
+      expect(actionLabel({ ...last, enemies: [{ ...foe(1, 0), ...pos }] }, true)).toBe('attack');
+    }
+  });
+
   it('actionLabel: dig only when nothing else is there', () => {
     expect(actionLabel(runWith([]), true)).toBe('dig');
     expect(actionLabel(runWith([]), false)).toBe('none');

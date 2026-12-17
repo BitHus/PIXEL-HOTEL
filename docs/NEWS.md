@@ -1,3 +1,10 @@
+2026-12-17 [Midwinter / Tavern / Crypt] Build a snowman for Nella, take a 45-second Mixed round during a busy night and time the gold shortcut in the bell wing.
+2026-12-17 [Build] A wall decoration starts at the nearest fitting spot in view. Reselecting a block clears its old put-away message.
+2026-12-17 [Fishing] Tap the fish in your bag and choose a goal to switch to a matching dish or clear the hook. Only casting uses bait.
+2026-12-17 [Hotel] Play back three short phrases with a Song stand and two different instruments. Follow the gold notes even with sound off.
+2026-12-17 [Kitchen] Tap a Prep table beside a stove to cook or collect. Its dish marker shows the extra serving. The guide now points from Collect to Carry to hatch.
+2026-12-17 [Your Land] Break up to five wild grass or dirt blocks and five wild stones for your first two seeds. Try Find stone after picking up a wild Dirt seed. Hold either seed and tap Pin pair.
+2026-12-17 [Mine and crypt] Check your Lantern block supplies as you mine copper or coal. The final stairs now say Exit.
 2026-12-17 [Tavern] Hold OPEN for a rematch after a service rush. Compare your last run with your first and best on the night card. Look for Bar and Table on matching beginner orders, flowers and painted shutters in the hall.
 2026-12-17 [South Beach] Carry the town camera to the snowy shore. Explore the tideline on foot to spot finds. No automatic nearest pickup or remaining count.
 2026-12-17 [Farm / Barrel / Mine] Framed crop beds, suggested brews from split harvests and a trail back to a mine floor entrance.

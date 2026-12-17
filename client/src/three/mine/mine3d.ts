@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
-  dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type RunResult, type RunUpdate,
+  dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType,
 } from '@pixel-hotel/shared';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
@@ -54,6 +54,9 @@ import { MineFinds3d } from './mineFinds3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
 import { forgeHint } from './forgeHint.ts';
+import { lanternPlan } from './lanternPlan.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
+import { el } from '../../ui/dom.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { fallenSince, fallShake, newRareSightings, oreSparkle, sightingLine } from './mineMoments.ts';
 import { nodeLook } from './mineLayout.ts';
@@ -296,6 +299,7 @@ export function setupMine3d(h: Mine3dHooks) {
   /** D12 M3: the deep bands already named (once each while this mine view lives). */
   const bandsSaid = new Set<string>();
   function newFloor(r: DungeonRun, deeper = false): void {
+    label.hide();
     prospecting = canProspect(r);
     hud.prospect(prospecting);
     fog.reset();
@@ -347,6 +351,7 @@ export function setupMine3d(h: Mine3dHooks) {
     me.setRunMode(true);
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
+    homeStock = null;
     const wantZoom = r.dig?.cave ? CAVE_ZOOM : MINE_ZOOM;
     if (wantZoom !== appliedZoom) rig.zoomBy(wantZoom / appliedZoom);
     appliedZoom = wantZoom;
@@ -356,6 +361,7 @@ export function setupMine3d(h: Mine3dHooks) {
     void api.getPlayer().then((p) => {
       hud.deepest(p.mineDeepest ?? 1);
       if (!active) return;
+      if (stageOpen('workshop')) homeStock = p.materials;
       trip = tripCard(p, 'mine');
       if (run) trip.hudUpdate(run.bag, hud.trip);
     });
@@ -423,12 +429,26 @@ export function setupMine3d(h: Mine3dHooks) {
   }
 
   // VS 14: name + hit bar over the block being dug (run.dig.hits / the kind's hits).
-  const label = new HitLabel(h.ui);
+  let homeStock: Player['materials'] | null = null;
+  const plan = el('div', 'mine-lantern-plan');
+  const icon = el('img');
+  icon.alt = '';
+  const detail = el('span');
+  const steps = el('span');
+  detail.append(el('strong', '', 'Lantern block'), steps);
+  plan.append(icon, detail);
+  const label = new HitLabel(h.ui, plan);
   let labelCell = -1;
   function showLabel(r: DungeonRun, cell: number): void {
     const kind = r.dig?.kinds[cell];
     if (!kind) return;
     const mb = getMineBlock(kind);
+    const line = lanternPlan(kind, homeStock, r.bag);
+    plan.hidden = !line;
+    if (line) {
+      if (!icon.src) icon.src = materialIconUrl('lantern_block');
+      steps.textContent = line;
+    }
     label.show(String(cell), mb.name, r.dig?.hits[cell] ?? 0, mb.hits, performance.now());
     labelCell = cell;
   }
@@ -970,10 +990,10 @@ export function setupMine3d(h: Mine3dHooks) {
       aim.track(disp, steerer.dir ?? (stickAim ? aimDir : null));
       const live = thumbsOn && r.status === 'active';
       const meaning = live ? actionLabel(r, aheadDig(r, fog.seen, r.player, aim.facing) !== null) : null;
-      const lastDepth = r.floor >= r.maxFloors;
-      fight.meaning(meaning === 'down' && lastDepth ? 'use' : meaning);
-      if (meaning === 'down' && !downSaid) toast(lastDepth ? 'Tap Use to choose whether to leave with your bag.' : 'The ladder: tap Down to climb deeper.');
-      downSaid = meaning === 'down';
+      fight.meaning(meaning);
+      const atLadder = meaning === 'down' || meaning === 'exit';
+      if (atLadder && !downSaid) toast(meaning === 'exit' ? 'Tap Exit to choose whether to leave with your bag.' : 'The ladder: tap Down to climb deeper.');
+      downSaid = atLadder;
       const tgt = live ? aim.ringTarget(r, r.timeMs + r.carryMs) : null;
       const tp = tgt ? (mobTrails.at(tgt.id, rt) ?? tgt) : null;
       ring.show(tp ? { x: tp.x / U, z: tp.y / U } : null, t, prefersReducedMotion());

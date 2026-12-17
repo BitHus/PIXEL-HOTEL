@@ -15,3 +15,12 @@ export function knownPair(
   }
   return best;
 }
+
+/** The two starter cards already name each other. Offer their experiment without
+ * unlocking its result or replacing a recipe the player has discovered. */
+export function cardPair(id: string, found: readonly string[], stock: Readonly<Record<string, number | undefined>>) {
+  const known = knownPair(id, found, stock);
+  if (known || (id !== 'dirt_seed' && id !== 'stone_seed')) return known;
+  const a = 'dirt_seed', b = 'stone_seed';
+  return { a, b, missing: [a, b].filter(seed => (stock[seed] ?? 0) < 1), experiment: true };
+}

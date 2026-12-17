@@ -1,6 +1,28 @@
 import { describe, expect, it } from 'vitest';
 import { BASE_CATCH_TYPES, baitOffers } from '@pixel-hotel/shared';
-import { goalCatch, goalComparison, goalHint, knownTargets, startGoal, weeklyFish } from './fishGoal.ts';
+import { goalCatch, goalComparison, goalHint, goalHook, knownTargets, startGoal, weeklyFish } from './fishGoal.ts';
+
+describe('hook for the chosen fishing goal', () => {
+  const bag = Object.freeze({ roasted_turnip: 2, grilled_perch: 1 });
+  const pond = baitOffers(bag).find(b => b.dish === 'roasted_turnip')!;
+
+  it('suggests a compatible dish without spending it, including a switch from deep bait', () => {
+    const deep = baitOffers(bag).find(b => b.dish === 'grilled_perch')!;
+    expect(goalHook('moss_catfish', null, bag)?.offer).toEqual(pond);
+    expect(goalHook('moss_catfish', deep, bag)).toBeNull();
+    expect(goalHook('lantern_carp', deep, bag)?.offer).toEqual(pond);
+    expect(goalHook('moss_catfish', pond, bag)).toBeNull();
+    expect(bag.roasted_turnip).toBe(2);
+  });
+
+  it('offers an empty hook for a common fish and ignores unowned dishes and untargeted casts', () => {
+    expect(goalHook('pebble_perch', pond, bag)).toEqual({ offer: null });
+    expect(goalHook('pebble_perch', null, bag)).toBeNull();
+    expect(goalHook('moss_catfish', null, { roasted_turnip: 0 })).toBeNull();
+    expect(goalHook('', pond, bag)).toBeNull();
+    expect(goalHook('cork_float', pond, bag)).toBeNull();
+  });
+});
 
 describe('weekly fish', () => {
   it('switches at Monday midnight UTC and leaves an active goal and record intact', () => {

@@ -1,10 +1,10 @@
 import { DUNGEON_BLOCK as U } from '../config.ts';
 import type { Point } from '../types.ts';
 import type { DungeonRun } from './run.ts';
-import { offerWing, type Altar, type WingAction } from './bellWing.ts';
+import { offerWing, WING_BEAT_MS, type Altar, type WingAction } from './bellWing.ts';
 import { touchWing, wingGates, wingLayout } from './bellWingMap.ts';
 
-type Target = { name: string; point: Point; open: boolean; blocked?: boolean; action: WingAction };
+type Target = { name: string; point: Point; open: boolean; blocked?: boolean; shortcut?: boolean; action: WingAction };
 const altars: Altar[] = ['brazier', 'statue', 'basin'];
 
 /** Owned by one crypt view. Never attached to the run, its input journal or a save. */
@@ -12,6 +12,7 @@ export class BellTour {
   private layout: ReturnType<typeof wingLayout> = null;
   private wing: ReturnType<typeof offerWing> = null;
   private choice = 0;
+  private onViolet = false;
   private lastTile = -1;
   private lastGoal?: Point;
   trail: Point[] = [];
@@ -19,6 +20,7 @@ export class BellTour {
 
   clear(): void {
     this.layout = this.wing = null;
+    this.onViolet = false;
     this.crowned = false;
     this.trail = [];
   }
@@ -27,6 +29,7 @@ export class BellTour {
     this.layout = wingLayout(run);
     this.wing = this.layout && offerWing(run);
     this.choice = 0;
+    this.onViolet = false;
     this.lastGoal = undefined;
     this.trail = [];
   }
@@ -35,6 +38,13 @@ export class BellTour {
   get active() { return this.phase === 'circuit' || this.phase === 'chase' || this.phase === 'home'; }
   get remaining() { return this.wing ? Math.ceil((this.wing.deadline - this.wing.clock) / 1000) : 0; }
   get count() { return this.wing?.lit.length ?? 0; }
+
+  get stepOff() { return this.phase === 'chase' && this.onViolet; }
+  get beatSeconds() {
+    const w = this.wing;
+    if (!w || w.phase !== 'chase') return 0;
+    return Math.floor(((w.deadline - w.clock - 1) % WING_BEAT_MS) / 1000) + 1;
+  }
 
   get targets(): Target[] {
     const w = this.wing, m = this.layout?.map;
@@ -52,7 +62,7 @@ export class BellTour {
     const gates = wingGates(m, w);
     return [paths.long, paths.short, paths.guarded].map(point => {
       const g = gates.find(candidate => candidate.point === point)!;
-      return { name: g.door, point, open: g.open, blocked: point === paths.guarded, action: { cross: g.door } };
+      return { name: g.door, point, open: g.open, blocked: point === paths.guarded, shortcut: point === paths.short, action: { cross: g.door } };
     });
   }
 
@@ -85,7 +95,13 @@ export class BellTour {
     if (!this.active || !this.layout) return;
     this.send(run, 'tick');
     for (const t of this.targets) {
-      if (!t.open || Math.hypot(t.point.x - run.player.x, t.point.y - run.player.y) > U * 0.48) continue;
+      const inside = Math.hypot(t.point.x - run.player.x, t.point.y - run.player.y) <= U * 0.48;
+      // Only entering on gold counts. Changing guides or waiting on the violet pad never crosses it.
+      if (t.shortcut) {
+        this.onViolet = inside && (this.onViolet || !t.open);
+        if (this.onViolet) continue;
+      }
+      if (!t.open || !inside) continue;
       this.send(run, t.action);
       break;
     }

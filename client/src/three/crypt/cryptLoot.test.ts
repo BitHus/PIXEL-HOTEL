@@ -1,12 +1,21 @@
 import type { RunBag } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { tripCard } from '../core/tripCard3d.ts';
-import { cryptLootLines, cryptTripBag } from './cryptLoot.ts';
+import { cryptLootLines, cryptTripBag, stairHint } from './cryptLoot.ts';
 
 const empty: RunBag = { slots: [], gold: 0, gems: 0 };
 const loot: RunBag = { slots: [{ kind: 'material', id: 'crystal', qty: 1 }], gold: 2, gems: 7 };
 
 describe('crypt loot after the king', () => {
+  it('never reveals an unseen exit or counts secured loot as carried', () => {
+    const last = { bag: empty, banked: loot, floor: 3, maxFloors: 3 };
+    expect(stairHint(last, false)).toBe('');
+    expect(stairHint(last, true)).toBe('Exit');
+    expect(stairHint({ ...last, bag: { ...empty, gold: 1 } }, true)).toBe('Exit · keep bag');
+    expect(stairHint({ ...last, floor: 2 }, true)).toBe('');
+    expect(stairHint({ ...last, floor: 2, bag: loot }, true)).toBe('Leave or go deeper');
+  });
+
   it('uses the ordinary bag before banking and shows secured coins even without items', () => {
     const run = { bag: loot, banked: empty };
     expect(cryptLootLines(run)).toBeUndefined();

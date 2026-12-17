@@ -50,6 +50,8 @@ export interface RealmDrops3dHooks {
   /** Something went into the bag (hotbar counts). */
   bagChanged(): void;
   pinHarvest(id: string): Promise<void>;
+  wildDirt?(): void;
+  stoneFound?(): void;
   onLand(): boolean;
 }
 
@@ -114,12 +116,13 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       if (g.itemId === 'stone_seed') guideEvent('stone_seed_gained');
     }
     if (v.picked.length > 0 || v.banked.length > 0 || v.landmarks?.some((l) => l.gift)) h.bagChanged();
+    if (h.onLand() && v.gains.some(g => g.itemId === 'stone_seed')) h.stoneFound?.();
     if (v.picked.length && !v.bagFull && !v.lanterns?.line && !v.landmarks?.length && h.onLand()) {
       const offer = crossNext(v.picked, offered);
       if (offer) {
         offered.add(offer.item);
         h.toast(offer.text, { label: 'Hotbar', keepDuringDoubleTap: true, run: () => void h.pinHarvest(offer.item) });
-      }
+      } else if (v.picked.some(d => d.from === 'block_break' && d.item === 'dirt_seed')) h.wildDirt?.();
     }
     hunt.take(v.lanterns);
     if (v.lanterns?.line) h.toast(`Lantern: ${v.lanterns.line}`); // DC15

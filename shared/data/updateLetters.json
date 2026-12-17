@@ -13,6 +13,34 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-08",
+      "title": "A scarf in the snow",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Look west of the South Beach gate for a red scarf. Tap the snow three times to build Nella a snowman for this visit.",
+        "After the opening rush, check the bar when one guest wants a dish and another wants a drink you have ready.",
+        "Try a Mixed round and serve both guests in 45 seconds. You choose who goes first.",
+        "In the crypt, enter the short gate on gold. Missed it? Step away and try again, or take the longer path."
+      ],
+      "ps": "P.S. Quill offered the snowman a warm drink. I caught him just in time."
+    },
+    {
+      "id": "2026-12-17-07",
+      "title": "Play it back",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "In your hotel room, place a Song stand and two different instruments. Tap the stand and choose Rehearse.",
+        "Watch the gold notes and play them back in order. Can you finish all three rounds?",
+        "Place a Prep table beside your kitchen stove. Tap the table to cook or collect a dish.",
+        "Break natural grass or dirt for Dirt seed. Pick it up and try Find stone to dig a stairway on Your Land.",
+        "Hold either seed and choose Pin pair to put both on your hotbar. Plant one and tap the sprout with the other.",
+        "Mine copper or coal to check supplies for a Lantern block. Look for Exit on the last floor of the mine or crypt."
+      ],
+      "ps": "P.S. Tap the fish in your bag and choose a goal. Switch to a matching dish or fish without bait."
+    },
+    {
       "id": "2026-12-17-06",
       "title": "One more rush",
       "seal": "ale",

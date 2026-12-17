@@ -59,7 +59,7 @@ export class BellWing3d {
     t.update(run);
     if (before !== t.phase) {
       if (t.phase === 'timeout') this.say('The shade caught the flame. Your crypt run continues.');
-      if (t.phase === 'chase') this.say('Gold gate stays open. Shortcut flickers every 2s.');
+      if (t.phase === 'chase') this.say('Long gate stays open. Enter the shortcut on gold.');
       if (t.phase === 'escaped') this.say('Bell crown earned for this run!');
     }
     const showing = run.status === 'active' && !this.wisps.racing;
@@ -73,9 +73,15 @@ export class BellWing3d {
       const note = offer ? 'Light 3 flames and escape for a crown this run. Leaving forfeits it.'
         : t.phase === 'circuit' ? t.count + '/3 flames - ' + focus.name
         : t.phase === 'home' ? 'Return to the bell'
-        : focus.name + (focus.open ? ' open' : ' - wait for gold');
+        : t.stepOff && !focus.shortcut ? 'Step off. Follow gold trail.'
+        : t.stepOff && t.remaining <= t.beatSeconds ? 'Step off. Use long gate.'
+        : t.stepOff ? 'Step off. Re-enter on gold.'
+        : !focus.shortcut ? focus.name + ' always open'
+        : focus.open ? 'Cross now! Gold for ' + t.beatSeconds + 's'
+        : t.remaining <= t.beatSeconds ? 'Closed. Use long gate.'
+        : 'Wait outside. Gold in ' + t.beatSeconds + 's';
       const message = offer ? note : t.remaining + 's - ' + note;
-      const label = offer ? 'Start wing (45s)' : t.phase === 'chase' ? 'Swap gate' : 'Swap flame';
+      const label = offer ? 'Start wing (45s)' : t.phase === 'chase' ? (focus.shortcut ? 'Long gate' : 'Shortcut') : 'Swap flame';
       if (line.textContent !== message) line.textContent = message;
       if (select.textContent !== label) select.textContent = label;
       if (select.hidden !== (!offer && !swap)) select.hidden = !offer && !swap;
@@ -105,7 +111,7 @@ export class BellWing3d {
           put(p, 0.65, 0.13, 0.15, light);
         } else if (t.phase === 'chase') {
           for (const x of [-0.33, 0.33]) put(p, 0.61, 0.12, 1.05, color, x);
-          if (!a.open) put(p, 0.68, 0.58, 0.14, shade);
+          if (!a.open || (a.shortcut && t.stepOff)) put(p, 0.68, 0.58, 0.14, shade);
         } else {
           put(p, 0.56, 0.25, 0.44, amber);
           put(p, 0.84, 0.13, 0.23, light);

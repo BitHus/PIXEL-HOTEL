@@ -17,6 +17,22 @@
 }
 #ui .bag-fish-goal .bait-fish-icon { width: 24px; height: 24px; object-fit: contain; }
 #ui .bag-fish-goal .bait-icon { width: 32px; height: 32px; object-fit: contain; }
+#ui .bag-fish-goal .bait-hook:not([hidden]) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  width: 100%;
+  margin-top: 4px;
+  padding: 5px 8px;
+  font: 12px/1.3 var(--font);
+  color: #acf0bc;
+  background: #19364a;
+  border: 1px solid #47736f;
+  border-radius: 8px;
+  cursor: pointer;
+}
 #ui .bag-fish-goal .bait-goal[aria-expanded=true] { border-color: #feae34; }
 #ui .bag-fish-goal .bait-goals:not([hidden]) {
   display: flex;

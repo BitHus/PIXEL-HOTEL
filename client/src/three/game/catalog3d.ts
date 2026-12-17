@@ -12,6 +12,7 @@ import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { seedPlans } from './seedPlans.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { itemFacts } from '../../ui/itemLinks.ts';
 import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
@@ -165,7 +166,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const detail = typeId === 'prep_table'
         ? `Goes into your bag. For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
         : typeId === 'song_stand'
-          ? 'Place two different instruments in the same room. Tap the stand to play them from left to right.'
+          ? itemFacts(typeId).line
           : `Goes into your bag. For ${WHERE[t.placeIn]}.`;
       const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
       if (!sure) return;

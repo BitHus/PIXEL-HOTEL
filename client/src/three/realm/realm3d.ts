@@ -138,6 +138,7 @@ import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
 import { streamDiversion } from './streamDiversion.ts';
+import { createStoneHunt } from './stoneHunt3d.ts';
 import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
@@ -341,6 +342,21 @@ export function setupRealm3d(h: Realm3dHooks) {
     toyLog.push({ kind, v });
     if (toyLog.length > 30) toyLog.shift();
   };
+  let hasFirstStone = false;
+  const stoneHunt = createStoneHunt({
+    ui: h.ui, toast,
+    site: () => active && grid && realm && walker && water && mayPunchNow() && !input.tool
+      ? { g: grid, realm, feet: walker.cell, now: apiNow(), flows: water.flowsAt } : null,
+    walk(at) {
+      const intent = ++actionIntent;
+      void api.realmWalk(at).then(r => {
+        if (active && intent === actionIntent && walker && r?.reached) walker.follow(r.path);
+      });
+    },
+    async hit(at) {
+      if (!busy && !me.c.walking && !input.airborne && !input.steering && mayPunchNow()) await act('punch',at,null,true,false);
+    },
+  });
   const drops = setupRealmDrops3d({
     api,
     parent: scene,
@@ -349,6 +365,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
     bagChanged: h.bagChanged,
     pinHarvest: h.pinHarvest,
+    wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
+    stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
     onLand: () => active,
   });
   // LW3 DAILY WILD FINDS: today's glint / crate / nest on the land (DAILY_FINDS_ENABLED / ?life=1); a tap digs one up (realmFinds3d.ts).
@@ -704,6 +722,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     await trees.sync();
     await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
     const player = await api.getPlayer();
+    hasFirstStone = !!player.seen.stone_seed || !!player.materials.stone_seed;
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
     kit = toolKitOf(player.gear);
@@ -833,6 +852,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     roadFolk.clear();
     jumps.clear();
     arrival.clear();
+    stoneHunt.reset();
     landMark.set(null);
     landMarkAt = -Infinity;
     landmarks.clear();
@@ -1249,6 +1269,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     clock: () => clock,
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
+    stoneHuntActive: stoneHunt.active,
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
@@ -1537,7 +1558,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const markNow = performance.now();
       if (markNow - landMarkAt >= LAND_MARK.everyMs) {
         landMarkAt = markNow;
-        landMark.set(pickGuideMark(landMark.mark));
+        landMark.set(stoneHunt.update() ?? pickGuideMark(landMark.mark));
         arrival.hush(landMark.mark?.shape === 'block');
       }
       landMark.update(t, prefersReducedMotion());

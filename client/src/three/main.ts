@@ -355,6 +355,11 @@ async function start(): Promise<void> {
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
     guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
   const usables = setupItemUse3d({ api, scene: stage.scene, view, panels, toast, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), itemsChanged, night: () => stage.night, petAdopted: (n) => cat.setPet(n), renamePet: () => void cat.rename(),
+    rehearsalOwner: () => {
+      const p = tavern.store.player;
+      return view.room.kind === 'hotel' && view.room.id === p.hotelRoomId && view.room.ownerId === p.id &&
+        !runOn() && !build.busy && !paint.active && panels.open === null && !hud.menu.isOpen ? p.id : null;
+    },
     afterUse: (i, r) => {
       interactive.afterUse(i, r);
       if (r.kind !== 'music' || i.typeId !== 'applause_bell' || view.room.kind !== 'shop' || i.roomId !== view.room.id) return;
@@ -410,6 +415,8 @@ async function start(): Promise<void> {
     landDoorSpot: () => places.realmDoorSpot(),
     // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
     inRealm: () => realm.active,
+    turnipsInBag: () => (inventory.inventory.materials.turnip_seed ?? 0) > 0
+      && inventory.held !== 'turnip_seed' && !inventory.inventory.hotbar.includes('turnip_seed'),
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,
@@ -500,7 +507,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

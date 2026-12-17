@@ -118,6 +118,7 @@ export interface RealmInputHooks {
   /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
   rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
+  stoneHuntActive?(): boolean;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
   stopped(): void;
@@ -555,6 +556,11 @@ export function createRealmInput3d(h: RealmInputHooks) {
       return null;
     }
     if (kind === 'fist') {
+      // The stone route draws its own block. Keep manual targeting and Punch available.
+      if (h.stoneHuntActive?.() && !held && !actionHeld && !hv) {
+        fx.target(null);
+        return target;
+      }
       fx.target(target);
       if (!picking && target.kind === 'punch' && h.sweepCells) showSweep(h.sweepCells(target, b));
       return target;

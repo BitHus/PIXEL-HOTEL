@@ -955,8 +955,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
         zzzAt = t;
         for (const b of r.enemies) if (b.kind === 'bat' && !b.awake && mobs.shown(b.id)) hud.float('z', 'miss', enemyPoint(b.id));
       }
-      const exitAt = woken || (r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c));
-      hud.arrow(exitAt, rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t);
+      const seenStairs = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
+      // The bell offer and its active route have their own directions. Keep the
+      // stairs usable, but avoid putting two gold directions over the same room.
+      const showStairs = hud.wing.root.hidden && !halted && r.status === 'active';
+      hud.arrow(showStairs && (woken || seenStairs), rig.toScreen(new THREE.Vector3(ax, 0.8, az)), rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.3, r.map.exit.r + 0.5)), t, r, showStairs && seenStairs);
       // TESTER 4 DEC DAY 3 #6: a corner disc (Potion / Food) over an unopened chest goes see-through and lets the tap through.
       hud.loot(r.chests.filter((c) => !c.opened && fog.seen.has(Math.floor(c.y / U) * r.map.cols + Math.floor(c.x / U))).map((c) => screenOf(new THREE.Vector3(c.x / U, 0.3, c.y / U))));
       torch.position.set(ax + 0.3, 2.7, az + 0.2);

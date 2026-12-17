@@ -236,7 +236,10 @@ describe('gen 2 in the realm rules', () => {
         for (let x = 0; x < W; x++)
           for (let y = 0; y < REALM_H; y++) {
             const k = cell2(w, x, y, z);
-            expect(k === R_WATER || k < REALM_BASE_PALETTE_2.length).toBe(true);
+            // Scan every voxel without allocating an assertion object for each one.
+            if (!(k === R_WATER || k < REALM_BASE_PALETTE_2.length)) {
+              throw new Error(`Invalid kind ${k} in seed ${s} at ${x},${y},${z}`);
+            }
             if (k === R_LAVA) expect((x - DOOR.x) ** 2 + (z - DOOR.z) ** 2).toBeGreaterThanOrEqual(900);
           }
     }

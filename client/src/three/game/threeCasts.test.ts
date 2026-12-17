@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { ThreeCasts, threeCastText } from './threeCasts.ts';
+import { catchBadge, ThreeCasts, threeCastText, threeCastWait } from './threeCasts.ts';
 
 const monday = Date.UTC(2026, 11, 14);
 
@@ -56,4 +56,39 @@ it('ignores a late line or start response after clearing or restarting the goal'
   expect(game.accept(original)).toBeNull();
   expect(game.finish(line, { id: next.target.id, cm: 100 })).toBeNull();
   expect(game.round).toBe(next);
+});
+
+it('shows the carried target and score on the line and labels the catch across Monday', () => {
+  const game = new ThreeCasts();
+  const old = game.start(monday - 1).target;
+  const fresh = new ThreeCasts().start(monday).target;
+  const first = game.accept()!;
+  expect(threeCastWait(first)).toBe(old.name + ' 1/3');
+  game.finish(first, { id: old.id, cm: 22 });
+  const second = game.accept()!;
+  expect(threeCastWait(second)).toBe(old.name + ' 2/3 - Beat 22 cm');
+  const result = game.finish(second, { id: fresh.id, cm: 100 })!;
+  expect(result.best).toBe(22);
+  expect(catchBadge(result, old.id, monday - 1)).toBe('Fish of the week');
+  expect(catchBadge(result, old.id, monday)).toBe('Round target');
+  expect(catchBadge(result, fresh.id, monday)).toBe('This week, outside round');
+  expect(catchBadge(null, fresh.id, monday)).toBe('Fish of the week');
+  expect(catchBadge(null, old.id, monday)).toBeUndefined();
+});
+
+it('retries a final miss only once using the current week and never spends a cast on retry', () => {
+  const game = new ThreeCasts();
+  const old = game.start(monday - 1);
+  game.finish(game.accept(), { id: old.target.id, cm: 22 });
+  const second = game.finish(game.accept(), null)!;
+  expect(game.retry(second, monday)).toBeNull();
+  const final = game.finish(game.accept(), null)!;
+  const next = game.retry(final, monday)!;
+  expect(next.target.id).not.toBe(old.target.id);
+  expect(next).toMatchObject({ tries: 0, pending: false, best: 0, done: false });
+  expect(game.retry(final, monday)).toBeNull();
+  expect(game.round).toBe(next);
+  game.clear();
+  expect(game.retry(final, monday)).toBeNull();
+  expect(game.round).toBeNull();
 });

@@ -19,7 +19,7 @@ export interface CatchInfo {
   recordKind?: 'first' | 'record';
   /** FISHING 10 Dec: one more line under the size (the old best a record beat, the Book tally of a first catch). */
   extra?: string;
-  weekly?: boolean;
+  badge?: string;
   /** D14: size stars (1..3, only on this card; 0 or missing = none). */
   stars?: number;
   /** D14: how long the card and the held-up fish stay at least (ms; the avatar holds it up that long). */
@@ -151,10 +151,10 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         bn.textContent = 'LEGENDARY!';
         el.append(bn);
       }
-      if (c.weekly) {
+      if (c.badge) {
         const label = document.createElement('div');
         label.className = 'catch-weekly';
-        label.textContent = 'Fish of the week';
+        label.textContent = c.badge;
         el.append(label);
       }
       el.append(rk, nm, st);
