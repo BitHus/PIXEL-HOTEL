@@ -3,7 +3,7 @@
 // block seed grows one of 6 tree silhouettes tinted the same way (blocks/seedTrees3d.ts). Pure (no three.js): the pattern is a function of
 // the surface (u around, v along), so the texture, the tests and any later 2D use agree. Food seeds keep their burlap sacks.
 import data from './seedLooks.json';
-import { isPaletteName, type PaletteName } from '@pixel-hotel/shared';
+import { familyCell, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
 export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid'] as const;
 export type SeedPattern = (typeof SEED_PATTERNS)[number];
@@ -24,6 +24,38 @@ export interface SeedLook {
 type Row = readonly [string, string, string, string?];
 export const SEED_LOOK_ROWS = (data as unknown as { seeds: Readonly<Record<string, Row>> }).seeds;
 
+/** SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the pip pattern of each WORK (the same on every material). */
+export const WORK_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { bricks: 'bricks', polished: 'diamonds', mossy: 'spots' };
+/** The pattern colours of each work, best first: the first that stands out from the material's colour is used. */
+const WORK_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { bricks: ['cream', 'slate', 'ink'], polished: ['white', 'orchid', 'navy'], mossy: ['lime', 'forest', 'pine'] };
+const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+/** Linear luminance of a palette colour (0..1), without three.js. */
+export function paletteLum(name: PaletteName): number {
+  const n = Number.parseInt(paletteColor(name).slice(1), 16);
+  return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
+}
+const contrast = (a: PaletteName, b: PaletteName): number => (Math.max(paletteLum(a), paletteLum(b)) + 0.05) / (Math.min(paletteLum(a), paletteLum(b)) + 0.05);
+
+/**
+ * The seed row of a WORKED block of the splice tree (no line in seedLooks.json): the pattern of its LAST work, the base colour and tree of
+ * its root material's seed (the material's signature), and the colour of its FIRST work (so polished granite and granite tiles differ).
+ * Undefined for any other seed. Pure.
+ */
+export function derivedSeedRow(id: string): Row | undefined {
+  if (!id.endsWith('_seed')) return undefined;
+  const block = id.slice(0, -'_seed'.length);
+  const cell = familyCell(block);
+  if (!cell || cell.existing) return undefined;
+  const { root, works } = workChain(block);
+  const rootRow = SEED_LOOK_ROWS[`${root}_seed`];
+  const colors = WORK_SEED_COLORS[works[0]!];
+  const pattern = WORK_SEED_PATTERN[cell.w];
+  if (!rootRow || !colors || !pattern || !isPaletteName(rootRow[1])) return undefined;
+  const a = rootRow[1];
+  const b = colors.find((c) => c !== a && contrast(a, c) >= 1.6) ?? colors[colors.length - 1]!;
+  return [pattern, a, b, rootRow[3]];
+}
+
 const hash = (s: string): number => {
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
@@ -33,7 +65,7 @@ const FALLBACK: readonly PaletteName[] = ['sand', 'clay', 'lime', 'sky', 'orchid
 
 /** The look of a seed: its data line, else a stable hashed one (colours from `colors`, the seed's icon colours, when given). */
 export function seedLook(id: string, colors: readonly string[] = []): SeedLook {
-  const row = SEED_LOOK_ROWS[id];
+  const row = SEED_LOOK_ROWS[id] ?? derivedSeedRow(id);
   const h = hash(id);
   const pal = (v: string | undefined, d: PaletteName): PaletteName => (v !== undefined && isPaletteName(v) ? v : d);
   const pattern = (row && (SEED_PATTERNS as readonly string[]).includes(row[0]) ? row[0] : SEED_PATTERNS[h % SEED_PATTERNS.length]) as SeedPattern;

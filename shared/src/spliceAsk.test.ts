@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { allSeedIds, seedRank } from './seeds.ts';
-import { spliceDialogText, spliceGrowText, spliceNeedsAsk } from './spliceAsk.ts';
+import { spliceDialogText, spliceGrowText, spliceNeedsAsk, splicePreciousAsk } from './spliceAsk.ts';
 import { splicePreview, pairKey } from './splice.ts';
 import type { Plant } from './room.ts';
 
@@ -64,5 +64,19 @@ describe('splice clue ladder (GP3-4)', () => {
       if (tried.clue) { seen++; expect(spliceDialogText(tried).clueText).toMatch(/^This grows /); expect(tried.result).toBeUndefined(); }
     }
     expect(seen).toBeGreaterThan(0);
+  });
+});
+
+describe('splicePreciousAsk (splice at once, owner 17 Dec)', () => {
+  it('asks only when an ultra rare or legendary seed would be used up', () => {
+    const common = allSeedIds().find((s) => seedRank(s) === 'common')!;
+    const rare = allSeedIds().find((s) => seedRank(s) === 'rare')!;
+    const precious = allSeedIds().find((s) => seedRank(s) === 'ultra_rare' || seedRank(s) === 'legendary')!;
+    expect(splicePreciousAsk({ status: 'new', uses: [common, common] } as never)).toBe(false);
+    expect(splicePreciousAsk({ status: 'known', uses: [rare, common] } as never)).toBe(false);
+    expect(splicePreciousAsk({ status: 'new', uses: [common, precious] } as never)).toBe(true);
+    expect(splicePreciousAsk({ status: 'known', uses: [precious, common] } as never)).toBe(true);
+    expect(splicePreciousAsk({ status: 'nothing', uses: [precious, common] } as never)).toBe(false);
+    expect(splicePreciousAsk({ status: 'no_plant', uses: null })).toBe(false);
   });
 });

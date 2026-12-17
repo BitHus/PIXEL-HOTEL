@@ -713,6 +713,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** The last block punch (ms), for the cooldown. Not saved. */
   lastBlockHitAt = -Infinity;
+  /** FV9: the punches the giant crop on `key` (its centre host) took so far. Not saved (a walk away and back starts again). */
+  giantHits: { key: string; hits: number } | null = null;
 
   standingPoints(): Point[] { return walkApi.standingPoints(this); }
 

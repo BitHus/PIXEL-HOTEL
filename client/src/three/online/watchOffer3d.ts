@@ -5,12 +5,13 @@ import './onlineCards3d.css';
 import './watchOffer3d.css';
 import { el, textButton } from '../../ui/dom.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
-import { WATCH_OFFER_KEY, WATCH_OFFER_TEXT } from './watchSquare.ts';
+import { WATCH_OFFER_KEY, WATCH_OFFER_TEXT, WATCH_OFFER_TEXT_SEEN } from './watchSquare.ts';
 
 export interface WatchOffer3d {
   /** True once it was shown on this device (it is never shown again). */
   readonly offered: boolean;
-  show(): void;
+  /** seen = others see you as a newcomer already (the text then asks for a name to be KNOWN, not seen). */
+  show(seen?: boolean): void;
   hide(): void;
 }
 
@@ -31,7 +32,7 @@ export function createWatchOffer3d(d: { ui: HTMLElement; storage: SaveStorage; p
     get offered() {
       return seen();
     },
-    show() {
+    show(seenAs = false) {
       if (box || seen()) return;
       try {
         d.storage.set(WATCH_OFFER_KEY, '1');
@@ -46,7 +47,7 @@ export function createWatchOffer3d(d: { ui: HTMLElement; storage: SaveStorage; p
         d.pick();
       }, 'wo3d-pick oc-primary');
       const later = textButton('Not now', () => hide(), 'wo3d-later oc-quiet');
-      box.append(el('span', 'wo3d-text', WATCH_OFFER_TEXT), pick, later);
+      box.append(el('span', 'wo3d-text', seenAs ? WATCH_OFFER_TEXT_SEEN : WATCH_OFFER_TEXT), pick, later);
       for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation());
       d.ui.append(box);
     },

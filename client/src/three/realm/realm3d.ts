@@ -11,6 +11,7 @@ import {
   hopPauseOn,
   isSaplingId,
   isSeedId,
+  type SeedId,
   kindOf,
   nearLava,
   parseRealmKey,
@@ -106,6 +107,7 @@ import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
+import { giantName } from './giantLook.ts';
 import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { Forage3d } from './forage3d.ts';
 import { createRealmArrival3d } from './realmArrival3d.ts';
@@ -315,6 +317,13 @@ export function setupRealm3d(h: Realm3dHooks) {
   plants.camera = cam.camera; // LAND PLATE S4: the ripe tags face it
   // FARM 17 DEC A LIVING FIELD: a plant that grows a stage in view puffs leaves, one that turns ripe sparkles gold (blocks/fieldLife.ts).
   plants.onTurn = (c, kind) => fx?.burst(c.x, c.y + 1, c.z, kind === 'ripe' ? rgb('butter') : rgb('green'), kind === 'ripe' ? 4 : 3);
+  // FV9 GIANT CROPS: a 3 x 3 that merges while you watch gets a gold and rainbow burst, a rare chime and a line.
+  plants.onGiant = (c, live, seed) => {
+    if (!live) return;
+    for (const col of ['butter', 'gold', 'orchid', 'sky'] as const) fx?.burst(c.x, c.y + 1.6, c.z, rgb(col), 5);
+    audio3d.find('ultra_rare');
+    toast(`A giant ${giantName(seed)} grew!`);
+  };
   // FV1 GROW RING on the land: the same station-timer ring over plants near the avatar (blocks/growRing.ts).
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
@@ -1263,7 +1272,13 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'planted':
       case 'spliced':
-        h.block('placed', { id: 'dirt' });
+        if (res.kind === 'spliced') {
+          // SPLICE AT ONCE (owner 17 Dec): the old plant shrinks away, the new one pops in with a sparkle burst and the splice chime
+          const host = realmKey(res.cell);
+          const old = realm?.plants[host];
+          plants.spliceFx(host, old && input.tool && isSeedId(input.tool) ? { ...old, with: input.tool } : old);
+          h.block('spliced', { id: 'dirt' });
+        } else h.block('placed', { id: 'dirt' });
         await refresh();
         gains(res.gains);
         if (res.kind === 'spliced') toast(spliceSuccess(realm?.plants[realmKey(res.cell)], (await api.getPlayer()).splicesFound ?? []));
@@ -1280,6 +1295,37 @@ export function setupRealm3d(h: Realm3dHooks) {
         drops.poke();
         h.bagChanged();
         break;
+      case 'giant_hit': {
+        // FV9: a giant takes GIANT_HITS punches: each one squashes it and knocks out a few leaves
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
+        await waitImpact(hitMs);
+        if (!active) return res;
+        plants.giantHit(realmKey(res.centre), res.hits, res.need);
+        h.block('cracked', { id: 'thatch', progress: res.hits / Math.max(1, res.need) });
+        fx?.burst(res.centre.x, res.centre.y + 1.2, res.centre.z, rgb('green'), 3 + res.hits);
+        haptic('hit');
+        break;
+      }
+      case 'giant_harvested': {
+        const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });
+        walker.faceTo(res.centre.x + 0.5, res.centre.z + 0.5);
+        await waitImpact(hitMs);
+        if (!active) return res;
+        plants.giantBurstFx(realmKey(res.centre));
+        const c = res.centre;
+        for (const [dx, dz] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) fx?.burst(c.x + dx, c.y + 1.4, c.z + dz, kindColors(was).side, 6);
+        for (const col of ['orange', 'gold', 'butter', 'lime', 'orchid', 'sky'] as const) fx?.burst(c.x, c.y + 1.8, c.z, rgb(col), 4);
+        haptic('break');
+        h.block('broken', { id: 'thatch', progress: 1 });
+        audio3d.find('legendary');
+        toast(`Giant ${giantName(res.seed)}! ${res.crops} crops.`);
+        await refresh(res.changed);
+        gains(res.gains);
+        drops.poke();
+        h.bagChanged();
+        break;
+      }
       case 'unripe':
         plants.shake(realmKey(cell));
         // FV6 FIELD CARD: the name, stage, time left in words and the plant's lines replace the "Not ripe yet" toast.
@@ -1321,7 +1367,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
     }
     // GUIDE V2: the realm punches, places, plants, splices and harvests tick the same steps as the rooms (cell = x, z).
-    guideBlockEvents(res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null), res.kind === 'broken' ? realmBlockId(was) : null);
+    guideBlockEvents(res.kind === 'giant_harvested' ? 'harvested' : res.kind, 'gains' in res ? res.gains : undefined, { c: cell.x, r: cell.z }, kind === 'punch' ? null : (input.tool ?? null), res.kind === 'broken' ? realmBlockId(was) : null);
     return res;
   }
 
@@ -1799,6 +1845,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       rares: () => rares.stats(),
       /** LAND PLATE S4: plants drawn, baked into the batch, merged meshes and their triangles. */
       plants: () => plants.counts,
+      /** FV9: ripe giants drawn now, and one punch at a host through the tap path (act). */
+      giants: () => plants.giantCount,
+      punch: (x: number, y: number, z: number) => act('punch', { x, y, z }, null, false),
       /** Re-reads the saved realm into the drawn land and toys. A test that calls api.realmPlace DIRECTLY (not a tap) must call this first:
        *  only the tap path refreshes the client grid (tester 3 Dec B 4: that was why far toys were missing from toys()). */
       resync: async (): Promise<void> => {
@@ -1837,6 +1886,18 @@ export function setupRealm3d(h: Realm3dHooks) {
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
       water: () => ({ flowing: water?.flowCount() ?? 0, ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
       waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
+      /** SPLICE AT ONCE: splices the plant on host (x, y, z) with seed by the API and shows it the way a tap does (old out, new in, sparkles). */
+      spliceAt: async (x: number, y: number, z: number, seed: string): Promise<string> => {
+        const host = realmKey({ x, y, z });
+        const old = realm?.plants[host];
+        const res = await api.realmPlant({ x, y, z }, seed as SeedId);
+        if (res.kind === 'spliced') {
+          plants.spliceFx(host, old ? { ...old, with: seed as SeedId } : old);
+          h.block('spliced', { id: 'dirt' });
+          await refresh();
+        }
+        return res.kind;
+      },
       /** Walks the avatar to the stand cell nearest (x, y, z) (the realm's tap-walk); resolves on arrival. */
       walkNear: (x: number, y: number, z: number): Promise<boolean> =>
         api.realmWalk({ x, y, z }).then((r) => {

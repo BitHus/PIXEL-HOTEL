@@ -5,7 +5,7 @@
 // are pooled (a hidden Character gets a new look instead of a new skeleton). Name plates come from people/nameplate3d.ts through
 // plateSource (kind 'player': they fade in when near). No rules here: positions come from the server, decisions from onlineSpace.ts.
 import * as THREE from 'three';
-import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_FIXED_SEAT_UID, LIVE_WALK_SPEED, PARK_SEAT_Y, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
+import { DANCE_LOOP_MS, EMOTE_MS, isDance, LIVE_FIXED_SEAT_UID, LIVE_WALK_SPEED, NEWCOMER_LABEL, PARK_SEAT_Y, type EmoteId, type LiveSpaceDef, type Point } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
 import { emoteLook } from '../game/emotes3dModel.ts';
@@ -27,6 +27,8 @@ interface Entry {
   c: Character;
   key: string;
   name: string;
+  /** NEWCOMERS VISIBLE: no account behind it: the plate says NEWCOMER_LABEL and a tap opens no card. */
+  newcomer: boolean;
   /** The emote start (client ms) already played, and when the emote face / loop ends. */
   emoteAt: number;
   emoteUntil: number;
@@ -114,9 +116,10 @@ export class RemoteAvatars3d {
   /** Name plates of the drawn figures (nameplate3d PlateSource). */
   plateSource = (_now: number, out: PlatePerson[]): void => {
     for (const [sid, e] of this.live) {
-      if (!e.name) continue; // WATCH: a watcher gets no names, so no plate
+      const name = e.newcomer ? NEWCOMER_LABEL : e.name;
+      if (!name) continue; // WATCH: a watcher gets no names, so no plate (a newcomer is labelled, never named)
       const p = e.c.root.position;
-      out.push({ id: `player:${sid}`, kind: 'player', name: e.name, dist: 0, head: { x: p.x, y: floatAbove(e.c.headTopY()), z: p.z } });
+      out.push({ id: `player:${sid}`, kind: 'player', name, dist: 0, head: { x: p.x, y: floatAbove(e.c.headTopY()), z: p.z } });
     }
   };
 
@@ -125,6 +128,7 @@ export class RemoteAvatars3d {
     let best: number | null = null;
     let bestD = Infinity;
     for (const [sid, e] of this.live) {
+      if (e.newcomer) continue; // NEWCOMERS: no card, no tapping through
       const p = e.c.root.position;
       pickBox.min.set(p.x - PICK_HALF, p.y, p.z - PICK_HALF);
       pickBox.max.set(p.x + PICK_HALF, e.c.headTopY() + 0.1, p.z + PICK_HALF);
@@ -162,7 +166,7 @@ export class RemoteAvatars3d {
     c.root.rotation.y = YAW[a.facing];
     c.face(YAW[a.facing]);
     this.scene.add(c.root);
-    const e: Entry = { c, key: lookKey(look), name: a.name, emoteAt: a.emote?.at ?? -1, emoteUntil: 0, emoting: false, seatKey: '' };
+    const e: Entry = { c, key: lookKey(look), name: a.name, newcomer: a.newcomer === true, emoteAt: a.emote?.at ?? -1, emoteUntil: 0, emoting: false, seatKey: '' };
     this.live.set(a.sid, e);
     return e;
   }
@@ -177,6 +181,7 @@ export class RemoteAvatars3d {
   private follow(e: Entry, a: RemoteAvatar, def: LiveSpaceDef | null, now: number): void {
     const c = e.c;
     e.name = a.name;
+    e.newcomer = a.newcomer === true;
     const look = lookOf(a.look, false);
     const key = lookKey(look);
     if (key !== e.key) {

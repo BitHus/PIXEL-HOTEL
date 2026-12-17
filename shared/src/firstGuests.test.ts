@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { FIRST_GUESTS_PATIENT, FIRST_GUESTS_RENOWN } from './config.ts';
-import { firstGuestsPatient, servedTotal } from './firstGuests.ts';
+import { firstGuestsPatient, firstRegularDue, servedTotal } from './firstGuests.ts';
 import type { SeenMap } from './types.ts';
 
 const seenOf = (served: Record<string, number>): SeenMap =>
@@ -18,5 +18,20 @@ describe('CR7: the first guests wait for a learning player', () => {
   });
   it('an old save with renown but no served counts is never a learner', () => {
     expect(firstGuestsPatient({} as SeenMap, FIRST_GUESTS_RENOWN)).toBe(false);
+  });
+});
+
+describe('Slice A: the first regular is due once', () => {
+  const served = seenOf({ root_ale: FIRST_GUESTS_PATIENT });
+  it('due on a new save after the teaching serves, before any regular was met', () => {
+    expect(firstRegularDue(served, true)).toBe(true);
+    expect(firstRegularDue(seenOf({ root_ale: FIRST_GUESTS_PATIENT - 1 }), true)).toBe(false);
+  });
+  it('never once a regular was met', () => {
+    expect(firstRegularDue({ ...served, 'regular:maudie_fenn': { count: 1, firstSeenAt: 0 } }, true)).toBe(false);
+  });
+  it('an old save (no staged field) is never due, whatever its renown or serves', () => {
+    expect(firstRegularDue(seenOf({ root_ale: 500 }), undefined)).toBe(false);
+    expect(firstRegularDue(served, false)).toBe(false);
   });
 });

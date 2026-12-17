@@ -4,7 +4,7 @@
 // 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
 // (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
 import { ground2, world2 } from './gen2/world.ts';
-import { BLOCK_HEAL_MS, REALM_BLOCK_DROPS } from '../config/blocks.ts';
+import { BLOCK_HEAL_MS, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
 import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
 import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
 import { getBlockType } from '../blockTypes.ts';
@@ -69,6 +69,21 @@ function firstWildSeed(state: GameState, kind: string, materials: BlockDrops['ma
   return { ...state, player: { ...p, seen: addSeen(p.seen, key, 1, at) } };
 }
 
+/** SPLICE TREE S1: a wild stone or sand break may pop one base seed of the tree (config REALM_TERRAIN_SEEDS; one rng draw, only for those kinds). */
+export function terrainSeed(kind: string, materials: BlockDrops['materials'], rng: Rng): void {
+  const finds = REALM_TERRAIN_SEEDS[kind];
+  if (!finds) return;
+  let x = rng();
+  for (const f of finds) {
+    if (x < f.chance) {
+      const id = f.seed as keyof typeof materials;
+      materials[id] = (materials[id] ?? 0) + 1;
+      return;
+    }
+    x -= f.chance;
+  }
+}
+
 /** One punch at the block in `cell`. `body` null = no reach check. `lastHitAt` = the last punch (rooms and realm share it). */
 export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, at: number, lastHitAt: number, rng: Rng, body: RealmBody | null, opts: RealmHitOpts = {}): RealmHitResult {
   if (protectedPlot(g, cell.x, cell.z)) return { ok: false, problem: 'protected' };
@@ -99,6 +114,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
     materials.granite = 1;
     materials.granite_seed = 1;
   }
+  terrainSeed(kind, materials, rng);
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
   const counted = firstWildSeed(state, kind, materials, at);
   const drops: BlockDrops = { materials, gems };

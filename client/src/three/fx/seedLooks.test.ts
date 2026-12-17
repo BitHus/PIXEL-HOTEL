@@ -2,16 +2,18 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK_TYPES, seedProduct, materialGroup, type SeedId } from '@pixel-hotel/shared';
 import { SEED_POD_ICONS } from './iconBakeList.ts';
 import { seedKind } from './seedPodCharms3d.ts';
-import { PATTERN_AROUND, SEED_LOOK_ROWS, SEED_PATTERNS, SEED_TREES, patternAt, patternCover, seedLook } from './seedLooks.ts';
+import { PATTERN_AROUND, SEED_LOOK_ROWS, SEED_PATTERNS, SEED_TREES, derivedSeedRow, patternAt, patternCover, seedLook } from './seedLooks.ts';
 import { lifted, lumOf } from './seedPip3d.ts';
 
 const seeds = SEED_POD_ICONS.filter((id) => seedKind(id) !== 'sapling');
+/** SPLICE TREE S1: the worked blocks' seeds get a DERIVED row (pattern by work, colour + tree by material; derivedSeedRow), no data line. */
+const handSeeds = seeds.filter((id) => !derivedSeedRow(id));
 const blockSeeds = seeds.filter((id) => materialGroup(seedProduct(id as SeedId)) === 'block');
 
 describe('seed looks (two colours + one pattern per seed)', () => {
-  it('every pip seed has its own data line with a known pattern, palette colours and tree', () => {
+  it('every pip seed has its own data line (or a derived splice tree row) with a known pattern, palette colours and tree', () => {
     for (const id of seeds) {
-      const row = SEED_LOOK_ROWS[id];
+      const row = SEED_LOOK_ROWS[id] ?? derivedSeedRow(id);
       expect(row, id).toBeDefined();
       expect(SEED_PATTERNS as readonly string[], id).toContain(row![0]);
       expect(SEED_TREES as readonly string[], id).toContain(row![3]);
@@ -20,10 +22,10 @@ describe('seed looks (two colours + one pattern per seed)', () => {
       expect(l.b, id).toBe(row![2]);
     }
   });
-  it('no two seeds look the same: pattern + base colour is unique, and pattern + both colours (either way round) too', () => {
+  it('no two seeds look the same: hand rows keep pattern + base colour unique, and pattern + both colours (either way round) too', () => {
     const base = new Map<string, string>();
     const both = new Map<string, string>();
-    for (const id of seeds) {
+    for (const id of handSeeds) {
       const l = seedLook(id);
       const k1 = `${l.pattern}|${l.a}`;
       const k2 = `${l.pattern}|${[l.a, l.b].sort().join('+')}`;
@@ -32,6 +34,16 @@ describe('seed looks (two colours + one pattern per seed)', () => {
       base.set(k1, id);
       both.set(k2, id);
     }
+  });
+  it('SPLICE TREE (plan 2.5): every seed, derived ones too, differs in pattern + both colours + tree', () => {
+    const all = new Map<string, string>();
+    for (const id of seeds) {
+      const l = seedLook(id);
+      const k = `${l.pattern}|${[l.a, l.b].sort().join('+')}|${l.tree}`;
+      expect(all.get(k), `${id} looks like ${all.get(k)}`).toBeUndefined();
+      all.set(k, id);
+    }
+    expect(seeds.length - handSeeds.length).toBe(18);
   });
   it('the two colours of every pip differ enough in light to show the pattern', () => {
     const weak: string[] = [];
@@ -44,9 +56,9 @@ describe('seed looks (two colours + one pattern per seed)', () => {
     }
     expect(weak).toEqual([]);
   });
-  it('the patterns are used widely (at least 12 of 13, none for more than 9 seeds); every block seed tree shape is used', () => {
+  it('the patterns are used widely (at least 12 of 13, none for more than 9 hand rows; derived rows share their work pattern); every block seed tree shape is used', () => {
     const by = new Map<string, number>();
-    for (const id of seeds) by.set(seedLook(id).pattern, (by.get(seedLook(id).pattern) ?? 0) + 1);
+    for (const id of handSeeds) by.set(seedLook(id).pattern, (by.get(seedLook(id).pattern) ?? 0) + 1);
     expect(by.size).toBeGreaterThanOrEqual(12);
     expect(Math.max(...by.values())).toBeLessThanOrEqual(9);
     expect(new Set(blockSeeds.map((id) => seedLook(id).tree)).size).toBe(SEED_TREES.length);

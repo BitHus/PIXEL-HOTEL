@@ -2,6 +2,7 @@
 // those). Blocks stack in the bag like materials (materials.ts adds them with group 'block').
 
 import blockData from '../data/blocks.json';
+import { FAMILY_BLOCKS } from './blockFamilies.ts';
 import type { Icon } from './icons.ts';
 import type { RoomKind } from './room.ts';
 import type { BlockId, MaterialId, Rank } from './types.ts';
@@ -86,7 +87,8 @@ export interface BlockCell {
   open?: boolean;
 }
 
-export const BLOCK_TYPES = blockData as BlockType[];
+/** blocks.json (hand-written, never reordered) and then the SPLICE TREE blocks (blockFamilies.ts, docs/PLAN-SPLICE-TREE.md). */
+export const BLOCK_TYPES: BlockType[] = [...(blockData as BlockType[]), ...FAMILY_BLOCKS];
 
 const BY_ID = new Map(BLOCK_TYPES.map((b) => [b.id as string, b]));
 

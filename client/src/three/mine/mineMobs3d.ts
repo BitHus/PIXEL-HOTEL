@@ -10,6 +10,8 @@ import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { createWindTell, knockOffset, type WindTell } from '../crypt/runFeel3d.ts';
 import { pushOut } from '../crypt/tickTrail.ts';
+import { holdFor, lootPop, pruneHolds, type PopHold } from '../fx/lootPop.ts';
+import { reducedMotion } from '../core/particles3d.ts';
 import type { MobDraw } from '../crypt/cryptMobs3d.ts';
 import { ball, box, hex, mat } from '../kit.ts';
 import { FLY_IN_S, flyCurve, followK, magnetLift } from '../fx/gemLook.ts';
@@ -40,6 +42,11 @@ interface DropView {
   z: number;
   /** Flying into the avatar after pickup: 0..1, or -1 while on the ground. */
   fly: number;
+  /** DIG + FIGHT FEEL: when it shows (s; hidden before, held until the pickaxe lands), the height it hops out from, its rank. */
+  born: number;
+  fromH: number;
+  rank: Rank;
+  popped: boolean;
 }
 
 function slimeModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Object3D[]; flashMat: THREE.MeshStandardMaterial } {
@@ -109,10 +116,19 @@ export class MineMobs3d {
   private readonly poofs: { mesh: THREE.Mesh; age: number }[] = [];
   private readonly dying: DyingMob[] = [];
   private now = 0;
+  /** DIG + FIGHT FEEL: rocks the rule broke whose ore stays hidden until the strike lands (fx/lootPop.ts). */
+  private readonly holds: PopHold[] = [];
+  /** Called once when a drop hops out (x, z world units, its rank): the host's sparkle for rare loot. */
+  onPop: ((x: number, z: number, rank: Rank) => void) | null = null;
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     this.gemField = new GemField(this.group);
+  }
+
+  /** DIG + FIGHT FEEL: new drops near (x, z) wait until `until` (s, the mobs clock) and then hop out from `fromH` units high. */
+  holdDrops(x: number, z: number, until: number, fromH: number): void {
+    this.holds.push({ x, z, until, fromH });
   }
 
   /** Clears everything (a new floor or the end of the visit). */
@@ -127,6 +143,7 @@ export class MineMobs3d {
     this.dying.length = 0;
     this.mobs.clear();
     this.drops.clear();
+    this.holds.length = 0;
   }
 
   /** An enemy was hit (squash) or killed (a poof where it stood). */
@@ -267,6 +284,7 @@ export class MineMobs3d {
     spots.length = 0;
     const k = followK(dtS);
     const distPx = (x: number, y: number): number => Math.hypot(x - avatar.x * U, y - avatar.z * U);
+    const reduced = reducedMotion();
     for (const d of run.drops ?? []) {
       if (d.item === 'gem') {
         spots.push({ id: `d${d.id}`, value: d.qty, x: d.x / U, z: d.y / U, lift: popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0) });
@@ -275,17 +293,29 @@ export class MineMobs3d {
       here.add(d.id);
       let v = this.drops.get(d.id);
       if (!v) {
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1 };
+        // DIG + FIGHT FEEL: a drop of a rock that has not burst yet waits for the strike, then hops out of the rock's top.
+        const hold = holdFor(this.holds, d.x / U, d.y / U, t);
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: hold ? hold.until : t, fromH: hold ? hold.fromH : 0.35, rank: d.rank, popped: false };
         this.drops.set(d.id, v);
         this.group.add(v.root);
       }
       v.x += (d.x / U - v.x) * k;
       v.z += (d.y / U - v.z) * k;
-      const lift = popHeight(d) / U + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0);
+      const age = t - v.born;
+      v.root.visible = age >= 0;
+      if (age < 0) continue;
+      if (!v.popped) {
+        v.popped = true;
+        this.onPop?.(v.x, v.z, v.rank);
+      }
+      const pop = lootPop(age, v.rank, v.fromH, reduced);
+      const lift = popHeight(d) / U + pop.lift + (d.state === 'magnet' ? magnetLift(distPx(d.x, d.y)) : 0);
       const bob = d.state === 'rest' ? Math.sin(t * 3 + d.id) * 0.04 : 0;
       v.root.position.set(v.x, lift + bob, v.z);
+      v.root.scale.setScalar(pop.scale);
       v.root.getObjectByName('chunk')!.rotation.y = t * 2 + d.id;
     }
+    pruneHolds(this.holds, t);
     for (const [id, v] of this.drops) {
       if (here.has(id)) continue;
       if (v.fly < 0) v.fly = 0;

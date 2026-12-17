@@ -3,16 +3,19 @@
 // (moss, speckle, veins, frost, bands) + palette colours + glow / glass / shine, + a RARITY effect from the block's rank.
 // A new block needs NO code: an optional line in blockLooks.json (else the look is derived from its name and icon colours).
 // Blocks with the same look share one texture, one material and one instanced mesh. Pure data, no three.js: tested in Node.
-import { BLOCK_TYPES, getBlockType, isPaletteName, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, getBlockType, isPaletteName, workChain, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 
 export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
   // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
   'limewash', 'trellis', 'coping', 'scallop', 'hawser', 'sea_brick',
   'dock', 'landing', 'gravel', 'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',
-  'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora'] as const;
+  'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora',
+  // SPLICE TREE S1: small square tiles (polished bricks: granite tiles, chalk tiles); art pass 17 Dec: polished slabs, flint nodules
+  // in chalk, knapped flint courses, trowelled mortar, wind-rippled sand
+  'mosaic', 'slab', 'nodule', 'knapped', 'trowel', 'ripple'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies'] as const;
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -106,6 +109,49 @@ export function makeLook(id: string, name: string, colors: readonly string[], ra
   return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, key };
 }
 
+// ---------- SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the look of a WORKED block is derived from its material's look ----------
+
+/** One step lighter (a polished top catches the light). */
+const LIGHTER: Partial<Record<PaletteName, PaletteName>> = {
+  ink: 'dusk', night: 'dusk', slate: 'steel', steel: 'silver', silver: 'white', rose: 'sand', plum: 'rose', sand: 'cream', tan: 'sand', cream: 'white', dusk: 'steel', clay: 'sand',
+};
+const PALE: ReadonlySet<PaletteName> = new Set(['white', 'cream', 'sand', 'silver', 'butter']);
+
+/**
+ * A WORK applied to a material look (pure data -> data). The material keeps its SIGNATURE (base and detail colours, its speckle or veins);
+ * the work changes the geometry and the finish: bricks = coursed blocks in pale joints (flint: knapped cobbles, chalk: big ashlar),
+ * polished = large tiles (small mosaic squares on bricks, ashlar on a tiled stone), a lighter top and shine; mossy = the moss overlay with
+ * a green top. `root` = the first material of the chain, `over` = the cell's own look overrides (blockFamilies.json `look`).
+ */
+export function derivedLook(m: BlockLook, work: string, root: string, over: BlockLookEntry = {}): BlockLookEntry {
+  const signature: BlockOverlay = m.overlay === 'speckle' || m.overlay === 'veins' ? m.overlay : 'none';
+  const base: BlockLookEntry = { base: m.base, detail: m.detail, top: m.top, ...(m.mortar ? { mortar: m.mortar } : {}) };
+  let e: BlockLookEntry;
+  if (work === 'bricks') {
+    const pattern = root === 'flint' ? 'knapped' : root === 'chalk' ? 'ashlar' : 'brick';
+    e = { ...base, pattern, overlay: signature, mortar: PALE.has(m.base) ? 'steel' : 'cream' };
+  } else if (work === 'polished') {
+    // art pass 17 Dec: one big glossy SLAB with a reflection (bricks polish into a grid of small checkered tiles)
+    const pattern = m.pattern === 'brick' || m.pattern === 'ashlar' ? 'mosaic' : 'slab';
+    e = { ...base, pattern, overlay: signature, top: LIGHTER[m.top] ?? m.top, shine: 0.6 };
+  } else if (work === 'mossy') {
+    // art pass 17 Dec: the material stays visible; moss clumps on the top and drips down the sides (the 'overgrown' overlay)
+    e = { ...base, pattern: m.pattern, overlay: 'overgrown', detail: 'green' };
+  } else {
+    e = { ...base, pattern: m.pattern, overlay: m.overlay };
+  }
+  return { ...e, ...over };
+}
+
+/** The data line of a block: blockLooks.json, else (a worked block of the splice tree) derived from its material. */
+function lookEntry(id: string): BlockLookEntry | undefined {
+  const own = BLOCK_LOOK_DATA[id];
+  if (own) return own;
+  const cell = familyCell(id);
+  if (!cell || cell.existing) return undefined;
+  return derivedLook(blockLook(cell.m), cell.w, workChain(id).root, cell.look as BlockLookEntry | undefined);
+}
+
 const cache = new Map<string, BlockLook>();
 
 /** The look of a block id (data line, else derived; never throws for a known block). */
@@ -113,7 +159,7 @@ export function blockLook(id: string): BlockLook {
   let look = cache.get(id);
   if (!look) {
     const t = getBlockType(id);
-    look = makeLook(id, t.name, t.icon.colors, t.rank, BLOCK_LOOK_DATA[id]);
+    look = makeLook(id, t.name, t.icon.colors, t.rank, lookEntry(id));
     cache.set(id, look);
   }
   return look;

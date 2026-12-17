@@ -16,6 +16,26 @@ describe('watch message', () => {
   });
 });
 
+describe('newcomer look on watch (owner 17 Dec)', () => {
+  it('a valid look rides along; extra keys go', () => {
+    const m = parseClientMessage(JSON.stringify({ t: 'watch', space: 'square', v: 1, look: { ...START_LOOK, junk: 1 } }));
+    expect(m?.t === 'watch' && m.look?.top).toBe(START_LOOK.top);
+    expect(m?.t === 'watch' && !!m.look && 'junk' in m.look).toBe(false);
+  });
+  it('a bad look is dropped (a plain watch), never a refused message', () => {
+    for (const look of [{ ...START_LOOK, top: 'nope' }, 'x', 5, null, { ...START_LOOK, skin: 999 }]) {
+      expect(parseClientMessage(JSON.stringify({ t: 'watch', space: 'hotel', v: 1, look }))).toEqual({ t: 'watch', space: 'hotel', v: 1 });
+    }
+  });
+  it('property: any junk look never breaks the watch itself', () => {
+    fc.assert(fc.property(fc.jsonValue(), (look) => parseClientMessage(JSON.stringify({ t: 'watch', space: 'park', v: 1, look }))?.t === 'watch'));
+  });
+  it('watcherView keeps the newcomer mark', () => {
+    const j = watcherView({ t: 'joined', member: { ...member(4, ''), newcomer: true } });
+    expect(j?.t === 'joined' && j.member.newcomer).toBe(true);
+  });
+});
+
 describe('watcherView', () => {
   it('blanks every name and passes positions', () => {
     const s = watcherView({ t: 'space_state', space: 'square', members: [member(1, 'Anna'), member(2, 'Bob')], at: 9 });

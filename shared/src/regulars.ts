@@ -41,6 +41,10 @@ export interface Regular {
   keepsake?: string;
   /** D10 (IDEAS B1): the place their story sends you to (mine, lake, crypt or garden). Only the D10 regulars have one. */
   place?: RegularPlace;
+  /** PLAN-TAVERN-FEEL Slice A: the regular a new save meets first, for certain (firstGuests.ts firstRegularDue, guests.ts). One only. */
+  first?: boolean;
+  /** Slice A: a line added to a request's ask, per asked item, saying where its makings come from (regularsStory.ts askHint). */
+  askHints?: Record<string, string>;
 }
 
 /** D10: the places a regular's story can point to. */
@@ -112,6 +116,15 @@ export function pickRegular(guestId: number, offerIds: readonly string[], presen
   if (REGULAR_EVERY <= 0 || n % REGULAR_EVERY !== 0) return null;
   const can = [...REGULARS, ...extra].filter((r) => !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) !== null));
   return can.length > 0 ? can[Math.floor(n / REGULAR_EVERY) % can.length]! : null;
+}
+
+/**
+ * Slice A: the regular marked `first`, when their favourite (any tier) is on offer now and they are not inside already; else null.
+ * guests.ts sends them as the next lone arrival while firstRegularDue holds.
+ */
+export function firstRegular(offerIds: readonly string[], present: readonly string[]): Regular | null {
+  const r = REGULARS.find((x) => x.first === true);
+  return r && !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) === 'fav') ? r : null;
 }
 
 /** The regular's part of the house bonus for an order (before the cap): favourite, taste or nothing. */

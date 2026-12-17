@@ -57,7 +57,7 @@ describe('first wild soil and stone seeds', () => {
     expect(h.dig('grass', 0, true).dirt_seed).toBe(1);
     for (let i = 0; i < 6; i++) expect(h.dig('grass')).toEqual({});
     for (let i = 0; i < 4; i++) h.dig('t:stone');
-    expect(h.dig('t:stone', 0)).toEqual({ stone: 1, stone_seed: 1 });
+    expect(h.dig('t:stone', 0)).toEqual({ stone: 1, stone_seed: 1, chalk_seed: 1 }); // a 0 roll also wins the splice tree's chalk find (REALM_TERRAIN_SEEDS)
     h.spend();
     expect(h.dig('t:stone')).toEqual({});
   });

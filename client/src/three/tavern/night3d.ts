@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getMaterialType, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { getMaterialType, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -15,9 +15,8 @@ import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
-import { bellLine, bellRefusedText, bestSeatName, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
+import { bellLine, bellRefusedText, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
-import { signatureNightRows } from './signature3d.ts';
 import { MIXED_MS, mixedOffer, mixedServed, mixedStep, matchesInvitation, type MixedRound } from './mixedRound.ts';
 import { nightGoals } from './nightGoals.ts';
 import './nightSummary.css';
@@ -100,12 +99,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     ...round.tickets.map(t => getMaterialType(t.item).name),
     ...(round.pendingDrinkDishGuestId !== undefined ? ['next drink'] : []),
   ].join(' + ');
-  /** RUN 3D-5 #17: the tavern's pieces as last seen there, so the card names the best seat also when it opens in another room. */
-  let tavernItems: readonly FurnitureItem[] | null = null;
   const inTavern = (): boolean => h.room.room.kind === 'shop';
-  const keepTavernItems = (): void => {
-    if (inTavern()) tavernItems = [...h.room.items];
-  };
 
   // The night card: one panel, a list of rows and a Close button; closing forgets the card (GameAPI closeNightCard).
   const shell = panelShell(ui, 'night-card-panel', 'Tavern night');
@@ -123,8 +117,6 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   const showCard = (): void => {
     const card = store.view.nightCard;
     if (!card) return;
-    keepTavernItems();
-    const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
     const goals = NIGHT_GOALS_ENABLED ? nightGoals(card) : [];
     const achieved = goals.filter(({ count, target }) => count >= target).length;
     end.textContent = nightEndText(card);
@@ -135,11 +127,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
       summary.append(score);
     }
-    if (rush?.bestMs != null) {
-      const best = el('div', 'night-total night-best');
-      best.append(el('span', '', 'Fastest rush'), el('strong', '', clockText(rush.bestMs)));
-      summary.append(best);
-    }
+    // PLAN-TAVERN-FEEL Slice A (quiet shift): no rush, mixed-round or signature rows on the card; three lines and the why lines.
     list.replaceChildren(
       summary,
       ...goals.map(({ label, count, target }) => {
@@ -148,11 +136,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         row.append(el('span', 'night-k', label), el('span', 'night-v', `${done ? '✓ ' : ''}${count}/${target}`));
         return row;
       }),
-      ...rushCardRows(rush, false).map((text) => el('div', 'night-row', text)),
-      ...(mixed ? [el('div', 'night-row', mixed.phase === 'won'
-        ? 'Mixed round won in ' + clockText(mixed.finishedMs!)
-        : 'Mixed round - ' + mixedServed(mixed) + '/2 served')] : []),
-      ...nightCardRows(card, seatName).filter(([k]) => !goals.some(({ label }) => label === k)).map(([k, v]) => {
+      ...nightCardRows(card).filter(([k]) => !goals.some(({ label }) => label === k)).map(([k, v]) => {
         const row = el('div', 'night-row');
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;
@@ -170,8 +154,6 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         }
         return row;
       }),
-      // D-TR6: the house signature dish (signature3d.ts; none = no line).
-      ...signatureNightRows(store.view.signature),
     );
     panels.show('night');
   };
@@ -389,13 +371,11 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     },
     enter(): void {
       here = true;
-      keepTavernItems();
       placeGlow();
       glow.visible = true;
       drawChip();
     },
     leave(): void {
-      keepTavernItems(); // still the tavern's view: the room switch calls leave before it draws the next room
       here = false;
       glow.visible = false;
       drawChip();

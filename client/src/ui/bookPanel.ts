@@ -8,6 +8,8 @@
 
 import {
   legendaryRoad,
+  workRuleCards,
+  workRuleLine,
   BOOK_TABS,
   BOOK_TAB_NAMES,
   PALETTE,
@@ -170,6 +172,20 @@ function roadBox(p: { seen: Readonly<Record<string, unknown>>; splicesFound: rea
     else if (n.clue) row.appendChild(el('span', 'book-road-clue', ` "${n.clue}"`));
     box.appendChild(row);
   }
+  return box;
+}
+
+/**
+ * SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.7 LEARN THE VERB): one RULE CARD line per work whose first block was ever found, e.g.
+ * "Mortar makes bricks: Stone block (Stone bricks), Rose granite ?, ...". Null until a card opens. Plain rows (art hook: book-works classes);
+ * the grid tab "Block works" is S2.
+ */
+function worksBox(p: { seen: Readonly<Record<string, unknown>> }): HTMLElement | null {
+  const cards = workRuleCards(p.seen, nameOfItem);
+  if (cards.length === 0) return null;
+  const box = el('div', 'panel-info book-works');
+  box.appendChild(el('div', 'book-works-title', 'Block works: one seed works every stone'));
+  for (const c of cards) box.appendChild(el('div', 'book-works-rule', workRuleLine(c, nameOfItem)));
   return box;
 }
 
@@ -665,6 +681,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     for (const t of [...bestOfLines(p, tab), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     if (tab === 'splice') head.appendChild(roadBox(p));
+    const works = tab === 'splice' ? worksBox(p) : null;
+    if (works) head.appendChild(works);
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));
     // S-10: the round medal on a card was unexplained; a legend line says what it is (only when a card has one).
     if (grid.querySelector('.book-seal')) head.appendChild(el('div', 'panel-info book-legend', 'Medal on a card: you found a lot of it (bronze, silver, gold).'));

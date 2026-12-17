@@ -1,6 +1,6 @@
 // Server configuration from the environment only (no secret is ever in the repo). Defaults are safe for local development.
 
-import { GUEST_INACTIVE_DAYS, LIVE_SOCKETS_PER_IP, LIVE_UPGRADES_PER_IP_MIN, LIVE_WATCH_MAX, LIVE_WATCH_PER_IP } from '@pixel-hotel/shared';
+import { GUEST_INACTIVE_DAYS, LIVE_SOCKETS_PER_IP, LIVE_UPGRADES_PER_IP_MIN, LIVE_NEWCOMER_MAX, LIVE_NEWCOMER_PER_IP, LIVE_WATCH_MAX, LIVE_WATCH_PER_IP } from '@pixel-hotel/shared';
 import { randomBytes } from 'node:crypto';
 import { SERVER_FLAGS, type ServerFlag } from './flagNames.ts';
 
@@ -50,6 +50,9 @@ export interface ServerConfig {
   /** WATCH (owner L20, flag PB_WATCH): read-only watch sockets on the whole server and per client IP (defaults LIVE_WATCH_MAX / LIVE_WATCH_PER_IP). */
   watchMax: number;
   watchPerIp: number;
+  /** NEWCOMERS VISIBLE (owner 17 Dec, flag PB_NEWCOMERS): newcomer members on the server and per client IP (defaults LIVE_NEWCOMER_MAX / LIVE_NEWCOMER_PER_IP). */
+  newcomerMax: number;
+  newcomerPerIp: number;
   /** U2: the git commit this server runs (PB_BUILD, or the BUILD_ID file deploy.sh writes into the release; index.ts). /api/health shows it
    *  so the auto-deploy can see what changed since the LIVE server. '' = unknown (anything but 7 to 40 hex characters). */
   build: string;
@@ -80,6 +83,8 @@ export function configProblems(env: Record<string, string | undefined>, config: 
   if (config.wsUpgradesPerIpMin < 1 || config.wsUpgradesPerIpMin > 10_000) out.push('PB_WS_UPGRADES_PER_MIN must be between 1 and 10000');
   if (config.watchMax < 0 || config.watchMax > 1000) out.push('PB_WATCH_MAX must be between 0 and 1000');
   if (config.watchPerIp < 1 || config.watchPerIp > 100) out.push('PB_WATCH_PER_IP must be between 1 and 100');
+  if (config.newcomerMax < 0 || config.newcomerMax > 1000) out.push('PB_NEWCOMER_MAX must be between 0 and 1000');
+  if (config.newcomerPerIp < 1 || config.newcomerPerIp > 100) out.push('PB_NEWCOMER_PER_IP must be between 1 and 100');
   if (!Number.isInteger(config.authBusyMax) || config.authBusyMax < 1 || config.authBusyMax > 64) out.push('PB_AUTH_BUSY_MAX must be a whole number between 1 and 64');
   return out;
 }
@@ -116,6 +121,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     wsUpgradesPerIpMin: num(env.PB_WS_UPGRADES_PER_MIN, LIVE_UPGRADES_PER_IP_MIN),
     watchMax: num(env.PB_WATCH_MAX, LIVE_WATCH_MAX),
     watchPerIp: num(env.PB_WATCH_PER_IP, LIVE_WATCH_PER_IP),
+    newcomerMax: num(env.PB_NEWCOMER_MAX, LIVE_NEWCOMER_MAX),
+    newcomerPerIp: num(env.PB_NEWCOMER_PER_IP, LIVE_NEWCOMER_PER_IP),
     build: /^[0-9a-f]{7,40}$/.test((env.PB_BUILD ?? '').trim()) ? (env.PB_BUILD ?? '').trim() : '',
   };
 }

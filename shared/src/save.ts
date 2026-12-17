@@ -457,6 +457,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // plants and then saves over the newer save (and the cloud). The version goes up so an older build refuses these saves ('too_new')
   // instead. Every new id that saveRepair would drop needs a bump: saveIds.test.ts fails until it gets one.
   56: (state) => state,
+  // 57 -> 58 (SPLICE TREE S1, 17 Dec, docs/PLAN-SPLICE-TREE.md): no shape change. 24 new blocks (sand, chalk, flint, mortar, grit, lichen
+  // rock and 18 worked stone blocks) and their seeds: an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
+  57: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
