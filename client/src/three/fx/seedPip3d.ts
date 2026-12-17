@@ -5,7 +5,9 @@
 // Food seeds keep their burlap sacks (fx/seedSackCharm3d.ts): the two families never share a silhouette.
 import * as THREE from 'three';
 import { paletteColor, type PaletteName } from '@pixel-hotel/shared';
-import { patternAt, type SeedLook } from './seedLooks.ts';
+import { lifted, patternAt, type SeedLook } from './seedLooks.ts';
+
+export { lifted };
 
 const TEX_W = 128;
 const TEX_H = 64;
@@ -15,13 +17,6 @@ const textures = new Map<string, THREE.DataTexture>();
 export function lumOf(name: PaletteName): number {
   const c = new THREE.Color(paletteColor(name));
   return 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
-}
-/** One step lighter for the very dark colours, so a pip never sinks into the dark bag slot or the night field. */
-const LIFT: Partial<Record<PaletteName, PaletteName>> = { ink: 'night', outline: 'plum', night: 'dusk', dusk: 'slate', walnut: 'oak', pine: 'forest', forest: 'green', navy: 'sky', plum: 'orchid' };
-export function lifted(c: PaletteName, min: number): PaletteName {
-  let out = c;
-  for (let i = 0; i < 3 && lumOf(out) < min && LIFT[out]; i++) out = LIFT[out]!;
-  return out;
 }
 /** The two colours a pip is drawn in (dark ones lifted one step). */
 export function pipColours(look: SeedLook): { a: PaletteName; b: PaletteName } {

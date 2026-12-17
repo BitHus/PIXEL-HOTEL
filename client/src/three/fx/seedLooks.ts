@@ -3,7 +3,7 @@
 // block seed grows one of 6 tree silhouettes tinted the same way (blocks/seedTrees3d.ts). Pure (no three.js): the pattern is a function of
 // the surface (u around, v along), so the texture, the tests and any later 2D use agree. Food seeds keep their burlap sacks.
 import data from './seedLooks.json';
-import { familyCell, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
 // SPLICE TREE S2 (plan 2.5): + hexes (glazed tiles), chevrons (carved), flakes (weathered), grain (wood)
 export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain'] as const;
@@ -35,26 +35,59 @@ export function paletteLum(name: PaletteName): number {
   const n = Number.parseInt(paletteColor(name).slice(1), 16);
   return 0.2126 * lin(((n >> 16) & 255) / 255) + 0.7152 * lin(((n >> 8) & 255) / 255) + 0.0722 * lin((n & 255) / 255);
 }
+/** One step lighter for the very dark colours, so a pip never sinks into the dark bag slot or the night field (seedPip3d draws with it). */
+const LIFT: Partial<Record<PaletteName, PaletteName>> = { ink: 'night', outline: 'plum', night: 'dusk', dusk: 'slate', walnut: 'oak', pine: 'forest', forest: 'green', navy: 'sky', plum: 'orchid' };
+export function lifted(c: PaletteName, min: number): PaletteName {
+  let out = c;
+  for (let i = 0; i < 3 && paletteLum(out) < min && LIFT[out]; i++) out = LIFT[out]!;
+  return out;
+}
 const contrast = (a: PaletteName, b: PaletteName): number => (Math.max(paletteLum(a), paletteLum(b)) + 0.05) / (Math.min(paletteLum(a), paletteLum(b)) + 0.05);
 
+/** S2 round 2: more pattern colours to fall back on when the work's own ones would repeat a look-alike pip. */
+const SPARE_SEED_COLORS: readonly PaletteName[] = ['ink', 'white', 'gold', 'navy', 'rust', 'plum', 'orange', 'green', 'red'];
+/** Hand picks where the rule's colour stands apart but reads weak on the pip (slate chevrons on steel). */
+const PICKED_SEED_COLOR: Readonly<Record<string, PaletteName>> = { carved_stone_bricks: 'white' };
+/** The S1 works: their seeds keep the first rule (their icons are baked); only later works step aside. */
+const S1_WORKS: ReadonlySet<string> = new Set(['bricks', 'polished', 'mossy']);
+let derivedRows: Map<string, Row> | null = null;
+
 /**
- * The seed row of a WORKED block of the splice tree (no line in seedLooks.json): the pattern of its LAST work, the base colour and tree of
- * its root material's seed (the material's signature), and the colour of its FIRST work (so polished granite and granite tiles differ).
- * Undefined for any other seed. Pure.
+ * The seed rows of all WORKED blocks, in block order: the pattern of the LAST work, the base colour and tree of the root material's seed
+ * (the material's signature), and the colour of the FIRST work (so polished granite and granite tiles differ). Round 2 (18 Dec): two pips
+ * of the same pattern on a look-alike base (the same base: carved planks and carved sandstone on sand, carved chalk and marble on white) never take
+ * look-alike pattern colours: the next colour that stands apart is used (the tree alone did not show on the icon).
  */
+function derivedAll(): Map<string, Row> {
+  if (derivedRows) return derivedRows;
+  derivedRows = new Map();
+  const used = new Map<string, [PaletteName, PaletteName][]>();
+  for (const t of BLOCK_TYPES) {
+    const block = t.id as string;
+    const cell = familyCell(block);
+    if (!cell || cell.existing) continue;
+    const { root, works } = workChain(block);
+    const rootRow = SEED_LOOK_ROWS[`${root}_seed`];
+    const colors = WORK_SEED_COLORS[works[0]!];
+    const pattern = WORK_SEED_PATTERN[cell.w];
+    if (!rootRow || !colors || !pattern || !isPaletteName(rootRow[1])) continue;
+    const a = rootRow[1];
+    const kin = (used.get(pattern) ?? []).filter(([ua]) => ua === a);
+    const fits = (c: PaletteName): boolean => c !== a && contrast(a, c) >= 1.6;
+    // compared as the pip SHOWS them (dark colours lifted: ink and dusk both show as slate)
+    const apart = (c: PaletteName): boolean => kin.every(([, ub]) => lifted(ub, 0.03) !== lifted(c, 0.03) && contrast(lifted(ub, 0.03), lifted(c, 0.03)) >= 1.5);
+    const s1 = works.every((w) => S1_WORKS.has(w));
+    const b = (s1 ? undefined : PICKED_SEED_COLOR[block] ?? [...colors, ...SPARE_SEED_COLORS].find((c) => fits(c) && apart(c))) ?? colors.find(fits) ?? colors[colors.length - 1]!;
+    used.set(pattern, [...(used.get(pattern) ?? []), [a, b]]);
+    derivedRows.set(`${block}_seed`, [pattern, a, b, rootRow[3]]);
+  }
+  return derivedRows;
+}
+
+/** The seed row of a WORKED block of the splice tree (no line in seedLooks.json; derivedAll). Undefined for any other seed. Pure. */
 export function derivedSeedRow(id: string): Row | undefined {
   if (!id.endsWith('_seed')) return undefined;
-  const block = id.slice(0, -'_seed'.length);
-  const cell = familyCell(block);
-  if (!cell || cell.existing) return undefined;
-  const { root, works } = workChain(block);
-  const rootRow = SEED_LOOK_ROWS[`${root}_seed`];
-  const colors = WORK_SEED_COLORS[works[0]!];
-  const pattern = WORK_SEED_PATTERN[cell.w];
-  if (!rootRow || !colors || !pattern || !isPaletteName(rootRow[1])) return undefined;
-  const a = rootRow[1];
-  const b = colors.find((c) => c !== a && contrast(a, c) >= 1.6) ?? colors[colors.length - 1]!;
-  return [pattern, a, b, rootRow[3]];
+  return derivedAll().get(id);
 }
 
 const hash = (s: string): number => {

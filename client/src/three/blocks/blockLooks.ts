@@ -15,9 +15,11 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   // in chalk, knapped flint courses, trowelled mortar, wind-rippled sand
   'mosaic', 'slab', 'nodule', 'knapped', 'trowel', 'ripple',
   // SPLICE TREE S2: glazed tiles (cut-corner lattice), varnished parquet (glazed wood), carved stone relief, carved wood panel
-  'hextile', 'parquet', 'relief', 'panel'] as const;
+  'hextile', 'parquet', 'relief', 'panel',
+  // SPLICE TREE S2 round 2 (18 Dec): every carved material its own carving (stone family reliefs, wood panels)
+  'tracery', 'sunwheel', 'chevron', 'spiral', 'fluted', 'fleur', 'diaper', 'vinescroll', 'leafboss', 'knotwork'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered'] as const;
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -125,6 +127,16 @@ const FADED: Partial<Record<PaletteName, PaletteName>> = {
 };
 /** Wood patterns: a work on wood takes its wooden form (parquet, panel). */
 const WOODEN: ReadonlySet<string> = new Set(['planks', 'logs', 'timber', 'dock', 'herringbone']);
+/**
+ * SPLICE TREE S2 round 2: the CARVING of each material (a carved block used to be the same lozenge or linenfold on every material).
+ * Stone family: a quatrefoil (stone), a twin lancet window (stone bricks), a spoked wheel (granite), Norman chevrons (sandstone), a
+ * spiral (chalk), a fluted pilaster (marble), a fleur-de-lis tile (terracotta), a diamond diaper (brick), a vine scroll (porcelain);
+ * wood: linenfold (planks), an oak-leaf boss (oak), a gilt knot (bog oak). A material with no line keeps the plain relief or panel.
+ */
+export const CARVING: Readonly<Record<string, BlockPattern>> = {
+  stone: 'relief', stone_bricks: 'tracery', granite: 'sunwheel', sandstone: 'chevron', chalk: 'spiral', marble: 'fluted', terracotta: 'fleur',
+  brick: 'diaper', porcelain: 'vinescroll', planks: 'panel', oak_log: 'leafboss', bog_oak: 'knotwork',
+};
 
 /**
  * A WORK applied to a material look (pure data -> data). The material keeps its SIGNATURE (base and detail colours, its speckle or veins);
@@ -132,7 +144,7 @@ const WOODEN: ReadonlySet<string> = new Set(['planks', 'logs', 'timber', 'dock',
  * polished = large tiles (small mosaic squares on bricks, ashlar on a tiled stone), a lighter top and shine; mossy = the moss overlay with
  * a green top. `root` = the first material of the chain, `over` = the cell's own look overrides (blockFamilies.json `look`).
  */
-export function derivedLook(m: BlockLook, work: string, root: string, over: BlockLookEntry = {}): BlockLookEntry {
+export function derivedLook(m: BlockLook, work: string, root: string, over: BlockLookEntry = {}, mat = ''): BlockLookEntry {
   const signature: BlockOverlay = m.overlay === 'speckle' || m.overlay === 'veins' ? m.overlay : 'none';
   const base: BlockLookEntry = { base: m.base, detail: m.detail, top: m.top, ...(m.mortar ? { mortar: m.mortar } : {}) };
   let e: BlockLookEntry;
@@ -153,10 +165,14 @@ export function derivedLook(m: BlockLook, work: string, root: string, over: Bloc
   } else if (work === 'carved') {
     // S2: CARVED: stone gets a framed relief with a sunk field, wood a linenfold panel; the recess is dark (steel under a pale stone)
     const wood = WOODEN.has(m.pattern);
-    e = { ...base, pattern: wood ? 'panel' : 'relief', overlay: signature, top: m.base, mortar: PALE.has(m.base) ? 'steel' : 'night' };
+    // round 2: the marble veins would scribble over the flutes, so the carved marble keeps its colours and drops them
+    const carving = CARVING[mat] ?? (wood ? 'panel' : 'relief');
+    e = { ...base, pattern: carving, overlay: carving === 'fluted' ? 'none' : signature, top: m.base, mortar: PALE.has(m.base) ? 'steel' : 'night' };
   } else if (work === 'weathered') {
-    // S2: WEATHERED: same pattern, bleached a step (wood greys), cracks, chipped corners, pits and rain streaks
-    e = { ...base, pattern: m.pattern, overlay: 'weathered', base: FADED[m.base] ?? m.base, top: FADED[m.top] ?? m.top, shine: 0.05 };
+    // S2: WEATHERED: same pattern, bleached a step; stone: salt honeycomb pits, a crack, a chipped corner and a white salt bloom at the
+    // foot (round 2); wood (and parquet): 'silvered', split open grain, rusty nails weeping down the boards
+    const wood = WOODEN.has(m.pattern) || m.pattern === 'parquet';
+    e = { ...base, pattern: m.pattern, overlay: wood ? 'silvered' : 'weathered', base: FADED[m.base] ?? m.base, top: FADED[m.top] ?? m.top, shine: 0.05 };
   } else {
     e = { ...base, pattern: m.pattern, overlay: m.overlay };
   }
@@ -169,7 +185,7 @@ function lookEntry(id: string): BlockLookEntry | undefined {
   if (own) return own;
   const cell = familyCell(id);
   if (!cell || cell.existing) return undefined;
-  return derivedLook(blockLook(cell.m), cell.w, workChain(id).root, cell.look as BlockLookEntry | undefined);
+  return derivedLook(blockLook(cell.m), cell.w, workChain(id).root, cell.look as BlockLookEntry | undefined, cell.m);
 }
 
 const cache = new Map<string, BlockLook>();
