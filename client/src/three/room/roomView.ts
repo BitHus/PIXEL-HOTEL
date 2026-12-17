@@ -170,6 +170,7 @@ export class RoomView3d {
     this.doors = buildDoors(room);
     this.group.add(this.world.group, this.doors);
     this.setItems(items);
+    this.onWorldRebuilt?.(); // T13C-5: the new room's night look and sky (a cellar's dark backdrop) follow at once
   }
 
   /** Shows these items of the current room (only changed ones are rebuilt). Items of other rooms and the bag are kept for lookups only. */

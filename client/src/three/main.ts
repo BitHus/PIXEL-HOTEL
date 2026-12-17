@@ -127,6 +127,7 @@ async function start(): Promise<void> {
   const lightRoom = (): void => {
     view.world.windowGlass.emissiveIntensity = stage.night ? 1.3 : 0.15;
     view.world.night?.(stage.night);
+    stage.setBackdrop?.(view.world.backdrop ?? null); // T13C-5: the cellar lies in dark earth, never under a pale day sky
   };
   stage.onNight(lightRoom);
   view.onWorldRebuilt = lightRoom; // T13C-1: the building is rebuilt round a wall item (the kitchen hearth gives way)
