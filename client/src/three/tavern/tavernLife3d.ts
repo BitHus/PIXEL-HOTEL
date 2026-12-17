@@ -375,7 +375,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     cravings.decorateMenu(p, rows);
     regulars.decorateMenu(p);
     visitors.decorateMenu(p);
-    groupMenu(p, new Set(room.items.map((i) => i.typeId))); // UI PASS 1 Dec + Slice A: Bell, Renown, Regulars, Cravings in the More fold
+    groupMenu(p); // UI PASS 1 Dec + Slice A: Bell, Renown, Regulars, Cravings, Tavern fun in the More fold
   };
   let carryTrip = 0;
   const panels = createTavernPanels(h.ui, {
