@@ -1,5 +1,7 @@
 # NOTES
 
+17 Dec, Another helping. In three/tavern, hatchSupper.ts follows the last handover to the same dish or its unfinished batch. quickRefill.ts recovers a remembered empty hatch or tap at the till. The button spends only the displayed amount from the bag. carryMenu.ts keeps manual menu choices until Put on menu is tapped. Recheck with two plates from a Prep table, switch the dish off, carry, enable it, serve both guests, then follow Recipe. Try leaving before tapping. No save or server changes.
+
 17 Dec, From bar to beach. The shore overlays the square and uses its camera projection, yaw control, zoom and inventory. Keep beach input paused under the bag. Public areas allow browsing without placing or dropping. The mine and crypt keep their separate trip contents on I. Lobby test follows the welcome rug moved in 6a229a61 and still checks that both rug types are hidden in the story nook.
 
 17 Dec, Mixed round. The invitation appears once per night. A stocked drink on the menu lets a dish start the round before another guest orders a drink. Gold cards track exact deliveries. No save or payout changes. In 25 seeded classic nights per level and cadence with automatic service and cleanup every 10 or 20 seconds, one starter plate gave 8/50 offers at level 1 and 6/50 at level 7. Keeping both stations stocked gave 46/50 and 50/50, with 18 and 41 wins. Mobile Chromium checked two staged orders through both the invitation and till.

@@ -1,6 +1,6 @@
 import { STASH_CAP, TAP_CAP, type Bonuses, type Inventory, type TavernView } from '@pixel-hotel/shared';
 import { expect, it, vi } from 'vitest';
-import { quickRefill } from './quickRefill.ts';
+import { quickRefill, tillRefill } from './quickRefill.ts';
 
 const dry = { t: 'ran_dry', kind: 'stash', uid: 8, slot: 2, n: 3, item: 'grilled_perch' } as const;
 
@@ -76,4 +76,27 @@ it.each(['loaded', 'forgotten', 'changed', 'spent', 'left'])('does not refill af
   });
   expect(await offer!.run()).toBe(change === 'left' ? undefined : false);
   expect(api.loadStash).not.toHaveBeenCalled();
+});
+
+it('recovers the dry slot at the till without touching another dish or a manually emptied slot', async () => {
+  const { store, here, api } = kitchen(3);
+  const lowStock: TavernView['lowStock'] = [
+    { uid: 7, kind: 'tap', level: 'empty' }, { uid: 8, kind: 'stash', level: 'empty' },
+  ];
+  const till = { ...store, view: { ...store.view, lowStock } };
+  till.inv.materials.root_ale = 2;
+  till.view.lastLoaded['tap:7:1'] = tap.item;
+  const plate = tillRefill(till, here, api)!;
+  expect(plate).toMatchObject({ kind: 'stash', qty: 3, item: dry.item });
+  await plate.run();
+  expect(api.loadStash).toHaveBeenCalledExactlyOnceWith(8, 2, dry.item, 3);
+  delete till.view.lastLoaded['stash:8:2'];
+  const mug = tillRefill(till, here, api)!;
+  expect(mug).toMatchObject({ kind: 'tap', qty: 2, item: tap.item });
+  here.mockReturnValue(false);
+  expect(await mug.run()).toBeUndefined();
+  expect(api.loadTap).not.toHaveBeenCalled();
+  here.mockReturnValue(true);
+  till.inv.materials.root_ale = 0;
+  expect(tillRefill(till, here, api)).toBeNull();
 });

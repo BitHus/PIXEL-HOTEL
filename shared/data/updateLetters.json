@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-10",
+      "title": "Another helping",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Served the last plate? Tap Recipe to walk back to the stove. If the next batch is ready, tap Collect instead.",
+        "Have more in your bag? Open the till to refill an empty hatch slot or tap. The button shows how much you will move.",
+        "If a fresh batch is off the menu, tap Put on menu to let guests order it again."
+      ],
+      "ps": "P.S. Quill is still waiting for a turnip of his own."
+    },
+    {
       "id": "2026-12-17-09",
       "title": "From bar to beach",
       "seal": "ale",

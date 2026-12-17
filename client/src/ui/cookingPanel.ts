@@ -14,7 +14,7 @@ import {
 import { el, textButton } from './dom.ts';
 import { filterStoveRecipes, heldStoveCrops, isBaseFish, stoveRecipes } from './fishSupper.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { showRecipeGrid } from './recipeJump.ts';
+import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 
@@ -79,6 +79,7 @@ export interface CookingPanel {
   readonly el: HTMLElement;
   /** The stove the panel is about (set before showing it), or null. */
   open(stoveUid: number): void;
+  focusRecipe(id: FoodType['id']): void;
   readonly stoveUid: number | null;
   refresh(player: Player): void;
   /** What cooks now (all stoves); call after anything changed. */
@@ -170,6 +171,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const can0 = can > 0;
     const n = Math.min(qty, can);
     const r = el('div', `catalog-row recipe-card${can0 ? ' ready' : ' cant'}`);
+    r.dataset.food = f.id;
     const slot = iconBox(materialIconUrl(f.id));
     const needs = el('div', 'recipe-needs');
     const inputs: RecipeInput[] = [];
@@ -299,11 +301,22 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const { ready, missing } = filterStoveRecipes(recipes, crop);
     const visible = [...ready, ...missing];
     const requests = recipeRequestHints(p.seen, visible);
+    const focused = list.querySelector<HTMLElement>('.recipe-card:focus')?.dataset.food;
     showRecipeGrid(shell.body, top, list, visible.map(food => row(food, p, requests.get(food.id))));
+    if (focused) recipeCard(focused)?.focus({ preventScroll: true });
   };
 
+  const recipeCard = (id: string) => {
+    const card = list.querySelector<HTMLElement>(`[data-food="${id}"]`);
+    if (card) card.tabIndex = -1;
+    return card;
+  };
   return {
     el: panel,
+    focusRecipe(id) {
+      const card = recipeCard(id);
+      if (card) jumpToRecipe(shell.body, card);
+    },
     get stoveUid() { return uid; },
     open(u) { crop = undefined; uid = u; render(); },
     refresh(p) { player = p; pairings = recipePairingHints(p.seen); render(); },

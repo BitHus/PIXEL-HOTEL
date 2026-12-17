@@ -1,3 +1,4 @@
+17 Dec, Another helping. Follow the last plate to a fresh batch. Kitchen handoff in NOTES. Check version.json for release 2026-12-17-10.
 17 Dec, Travel handoff for Claude and Codex in docs/team/TRAVEL-17DEC.md.
 17 Dec, From bar to beach. See OWNER-DECISIONS for travel checks. Shared camera controls and public bag access.
 17 Dec, Mixed round. Keep food in the hatch and drinks on the menu. Start from the invitation or the till. Check version.json for publication.

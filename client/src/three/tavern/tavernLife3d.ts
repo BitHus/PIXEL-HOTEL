@@ -17,7 +17,9 @@ import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
+import { carryMenuAction } from './carryMenu.ts';
 import { quickRefill } from './quickRefill.ts';
+import { hatchSupper, type DrySlot } from './hatchSupper.ts';
 import { prepWork } from './prepWork.ts';
 import { YAW } from '../core/facing.ts';
 import { haptic } from '../core/haptics3d.ts';
@@ -313,7 +315,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
   const menuIds = () => menuRows.filter(r => r.on && r.stock > 0).map(r => r.id);
-  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds, setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
+  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds, bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
@@ -432,7 +434,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const remaining = store.inv.materials[item] ?? 0;
         const where = drink ? ' on tap.' : ' in the serving hatch.';
         const result = fill.qty + ' × ' + getMaterialType(item).name + where + (remaining ? ' ' + remaining + ' in bag.' : '');
-        toast(ok ? result : 'Stock changed. Check the ' + station + ' again.', action);
+        if (!ok) return toast('Stock changed. Check the ' + station + ' again.', action);
+        const enable = await carryMenuAction(api, item, here, () => store.refresh(), toast);
+        if (here()) toast(enable ? result + ' Off menu.' : result, enable ?? action);
       }, true, item);
     },
     panels: h.panels,
@@ -564,12 +568,23 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
-  const stoveArrived = async (uid: number, tableUid?: number): Promise<void> => {
+  const supperPlan = (dry: DrySlot) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
+  type Supper = { dry: DrySlot; readyAt: number | null; here(): boolean };
+  const hatchAction = (here: () => boolean) => ({ label: 'Hatch', run: () => { if (here()) panels.openStash(); } });
+  const stoveArrived = async (uid: number, tableUid?: number, supper?: Supper): Promise<void> => {
     const expected = cookOf(store.view.cooks, uid);
     const collecting = expected && cookReady(expected, Date.now());
     await store.refresh();
     if (roomNow().id !== store.view.roomId || h.ui.classList.contains('away-from-tavern')) return;
     if (tableUid !== undefined && readPrep().get(tableUid)?.stove.uid !== uid) return;
+    if (supper) {
+      if (!supper.here()) return;
+      const current = supperPlan(supper.dry);
+      if (!current || current.stove.uid !== uid || current.readyAt !== supper.readyAt) {
+        return toast('Kitchen stock changed.', hatchAction(supper.here));
+      }
+      if (current.readyAt === null) return panels.openCooking(uid, current.food);
+    }
     const cook = cookOf(store.view.cooks, uid);
     if (collecting && (!cook || cook.readyAt !== expected?.readyAt)) return;
     if (cook && cookReady(cook, Date.now())) {
@@ -583,14 +598,26 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     }
     panels.openCooking(uid);
   };
-  // Both entry points share one collection path and its existing Carry to hatch action.
+  // All entry points share one collection path and its existing Carry to hatch action.
   let openingStove = false;
-  const visitStove = (stove: FurnitureItem, tableUid?: number): void => {
+  const visitStove = (stove: FurnitureItem, tableUid?: number, supper?: Supper): void => {
     walkNear(stove, STOVE_REACH_PX, 'stove', () => {
       if (openingStove) return;
       openingStove = true;
-      void stoveArrived(stove.uid, tableUid).finally(() => { openingStove = false; });
+      void stoveArrived(stove.uid, tableUid, supper).finally(() => { openingStove = false; });
     });
+  };
+  const offerSupper = (dry: DrySlot, served?: string): void => {
+    const trip = carryTrip, roomId = store.view.roomId;
+    const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+      && !h.ui.classList.contains('away-from-tavern');
+    if (!here()) return;
+    const plan = supperPlan(dry);
+    const name = getMaterialType(dry.item).name;
+    const text = [served, plan ? `Last ${name} served.` : `Check hatch slot ${dry.n} for ${name}.`].filter(Boolean).join(' ');
+    toast(text, plan ? { label: plan.label, run: () => {
+      if (here()) visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
+    } } : hatchAction(here));
   };
   const barrelArrived = async (uid: number): Promise<void> => {
     await store.refresh();
@@ -617,6 +644,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let capKnown = !!store.player.seen.last_table_cap;
   let coatKnown = !!store.player.seen.last_table_waistcoat;
   let serveSequence = 0;
+  // The hatch runs dry on pickup. Wait for the plate to reach its guest before offering a walk.
+  let lastPlate: DrySlot | undefined;
   let serveLine: { normal: string; reward: string } | undefined;
   api.onTavern((e) => {
     audio3d.tavern(e);
@@ -688,6 +717,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
             if (sequence !== serveSequence) return;
             const line = serveLine;
             serveLine = undefined;
+            const dry = lastPlate?.item === e.item ? lastPlate : undefined;
+            if (dry) lastPlate = undefined;
             const { seen, wardrobe } = store.player;
             const cap = !capKnown && !!seen.last_table_cap && !!wardrobe.last_table_cap;
             const coat = !coatKnown && !!seen.last_table_waistcoat && !!wardrobe.last_table_waistcoat;
@@ -697,7 +728,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
               const pieces = cap && coat ? 'cap and waistcoat' : cap ? 'cap' : 'waistcoat';
               toast([`Last Table ${pieces} unlocked!`, line?.reward].filter(Boolean).join(' '), { label: 'Wardrobe', run: () => h.panels.show('wardrobe') });
               if (line || coat) h.ui.querySelector('.toast')?.classList.add('toast-long');
-            } else if (line) toast(line.normal);
+            } else if (dry) offerSupper(dry, line?.reward);
+            else if (line) toast(line.normal);
           });
         }
         break;
@@ -744,8 +776,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
             if (line !== null) toast(`Tap ${n} is empty. ${line}`, TRY_NEXT_ACTION);
             else toast(`Tap ${n} is empty: refill it with ${getMaterialType(item).name}.`, open);
           });
-        } else if (!refill) toast(`Serving hatch slot ${e.n} is empty: put more food in.`, open);
-        else {
+        } else if (!refill) {
+          if (here()) lastPlate = e;
+        } else {
           const name = getMaterialType(e.item).name;
           if (tap && pouredFor) pouredFor.refillShown = true;
           toast(`${tap ? 'Tap' : 'Hatch slot'} ${e.n} ran out of ${name}.`, {
@@ -854,6 +887,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       void store.refresh();
     },
     leave(): void {
+      lastPlate = undefined;
       carryTrip++;
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');

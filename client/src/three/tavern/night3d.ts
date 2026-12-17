@@ -8,6 +8,9 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { carryMenuAction } from './carryMenu.ts';
+import { tillRefill } from './quickRefill.ts';
+import { guideEvent } from '../game/guideEvents3d.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -24,8 +27,9 @@ export interface Night3dHooks {
   toast: Toast;
   room: RoomView3d;
   scene: THREE.Scene;
-  /** The HUD chip under the OPEN sign (null = no night). */
+  bagChanged(): void;
   menuIds(): readonly MaterialId[];
+  /** The HUD chip under the OPEN sign (null = no night). */
   setChip(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
 }
 
@@ -213,6 +217,32 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       : 'Serve the two gold orders in either order. ' + MIXED_MS / 1000 + 's!');
   }
 
+  let refilling = false;
+  const atTill = () => here && inTavern() && panels.open === 'menu';
+  async function refillAtTill(offer: NonNullable<ReturnType<typeof tillRefill>>, button: HTMLButtonElement) {
+    if (refilling || !atTill()) return;
+    refilling = button.disabled = true;
+    try {
+      const loaded = await offer.run();
+      if (loaded === undefined) return;
+      if (loaded) {
+        if (offer.kind === 'stash') catchSupper.stocked(offer.item);
+        guideEvent(offer.kind === 'stash' ? 'dish_stocked' : 'tap_loaded');
+        h.bagChanged();
+      }
+      await store.refresh();
+      if (!atTill()) return;
+      if (!loaded) return toast('Stock changed. Check the till again.');
+      const enable = await carryMenuAction(api, offer.item, atTill, () => store.refresh(), toast);
+      const stock = offer.qty + ' x ' + getMaterialType(offer.item).name;
+      if (atTill()) toast(stock + (enable ? ' - Off menu.' : ' ready.'), enable ?? undefined);
+    } catch {
+      if (atTill()) toast('Check the stock at the bar.');
+    } finally {
+      refilling = button.disabled = false;
+    }
+  }
+
   /** The bell row at the top of the bar's Menu panel (tavernPanels decorateMenu). */
   const decorateMenu = (panel: HTMLElement): void => {
     const list2 = panel.querySelector('.catalog-list');
@@ -240,7 +270,10 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       challenge.addEventListener('click', () => {
         if (offered) startMixed(offered, panel);
       });
-      row.append(b, el('span', 'catalog-sub night-bell-line'), challenge);
+      const refill = el('button', 'btn night-refill');
+      refill.type = 'button';
+      refill.style.cssText = challenge.style.cssText;
+      row.append(b, el('span', 'catalog-sub night-bell-line'), challenge, refill);
       list2.parentElement.insertBefore(row, list2);
     }
     const n = store.view.night;
@@ -253,6 +286,14 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     if (offered) {
       const label = 'Mixed round (' + MIXED_MS / 1000 + 's) - ' + targets(offered);
       if (challenge.textContent !== label) challenge.textContent = label;
+    }
+    const refill = row.querySelector<HTMLButtonElement>('.night-refill')!;
+    const offer = tillRefill(store, atTill, api);
+    refill.hidden = !offer;
+    refill.onclick = offer ? () => void refillAtTill(offer, refill) : null;
+    if (offer) {
+      const label = 'Refill ' + (offer.kind === 'tap' ? 'tap' : 'hatch') + ' - ' + offer.qty + ' x ' + getMaterialType(offer.item).name;
+      if (refill.textContent !== label) refill.textContent = label;
     }
     const replay = mixed?.phase !== 'active' && rushReplayReady(rush, left, n?.lastRound ?? true);
     bell.hidden = n !== null && !replay;
