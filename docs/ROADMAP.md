@@ -11,7 +11,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 
 Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
 
-- [ ] FIRST NEXT SESSION (owner 17 Dec, closing): on South Beach you simply WALK OVER a washed-up find to take it, exactly like picking up the drops of a broken block (it flies into the bag); no tap needed, tapping may stay. three (+ rules only if the walk-over needs it). S.
+- [x] (built 17 Dec late) FIRST NEXT SESSION (owner 17 Dec, closing): on South Beach you simply WALK OVER a washed-up find to take it, exactly like picking up the drops of a broken block (it flies into the bag); no tap needed, tapping may stay. three (+ rules only if the walk-over needs it). S.
 - [~] Starter tavern perfect (OP-1..OP-4). Being built. three+art.
 - [~] Held tool or fist, no pickaxe button (OP-8). Built, ships next. three.
 - [~] Splicing: stars, the new plant at once, no confirm; 24 new blocks (SPLICE TREE S1, SAVE 58, PLAN-SPLICE-TREE). Art pass running. shared+three+server.

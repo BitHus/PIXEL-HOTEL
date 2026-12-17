@@ -7,6 +7,7 @@ import { readEffects } from '../core/particles3d.ts';
 import * as THREE from 'three';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { beachTide, seasonForceFrom, seasonLookAt, getMaterialType, stormBottleProgress, type GameAPI } from '@pixel-hotel/shared';
+import { gainIconUrl } from '../../ui/itemIcon.ts';
 import { registerBeachGate } from '../../api/beachGate.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { Character } from '../character.ts';
@@ -30,6 +31,9 @@ const hints = {
   done: 'Search the wet sand for washed-up treasures.',
 };
 const speed = 5;
+
+/** How near (in tiles) a find is taken by walking over it; the gate allows under 1. */
+const WALK_OVER = 0.8;
 
 export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: () => void, tavern?: () => void, bagChanged?: () => void) {
   const scene = new THREE.Scene();
@@ -77,6 +81,9 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   let busy = false;
   let trading: (() => void) | null = null;
   const spotted = new Set<number>();
+  // Walk-over pickup: the find in the air to the bag, and the ones already tried (until you step away).
+  let grabbing: number | null = null;
+  const tried = new Set<number>();
   let finds: readonly Spot[] = [];
   let tide: ReturnType<typeof beachTide> | undefined;
   let request = 0;
@@ -89,7 +96,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     if (id.startsWith('beach:swap:')) return !!trading && distance(counter) < 1;
     if (id.startsWith('beach:storm:')) return busy && (stage === 'shore' || stage === 'lighthouse')
       && id === 'beach:storm:' + stage && distance(steps[stage]) < 1;
-    return busy && tide.slots.some(i => id === 'beach:take:' + tide!.id + ':' + i && distance(finds[i]!) < 1);
+    return tide.slots.some(i => i === grabbing && id === 'beach:take:' + tide!.id + ':' + i && distance(finds[i]!) < 1);
   });
 
   const here = (): Spot => [player.pos.x / U, player.pos.y / U];
@@ -125,21 +132,43 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     });
   }
   function collect(i: number) {
-    const wave = tide;
-    if (!wave || !spotted.has(i) || !wave.slots.includes(i)) return;
-    walk(finds[i]!, () => {
-      const item = wave.items[i]!;
-      busy = true;
-      void api.craft('beach:take:' + wave.id + ':' + i).then(result => {
-        if (!live) return;
-        note.textContent = result ? '+1 ' + getMaterialType(item).name + ' in your bag'
-          : Date.now() >= wave.nextAt ? 'New tide! Pick a fresh find.' : 'Make room in your bag and try again.';
-        if (result) { player.gesture('cheer', 460); bagChanged?.(); }
-      }).catch(() => { note.textContent = 'Could not collect this find.'; }).finally(() => {
-        busy = false;
-        if (live) void refresh();
-      });
+    if (!tide || !spotted.has(i) || !tide.slots.includes(i)) return;
+    tried.delete(i); // A tap tries again, also when you already stand on it.
+    walk(finds[i]!);
+  }
+  /** Walking over a find takes it, like a block's drop: no stop, no tap. */
+  function grab(i: number) {
+    const wave = tide!;
+    const item = wave.items[i]!;
+    const from = tiles.find(m => m.button.dataset.slot === String(i))?.button.getBoundingClientRect();
+    grabbing = i;
+    tried.add(i);
+    void api.craft('beach:take:' + wave.id + ':' + i).then(result => {
+      if (!live) return;
+      note.textContent = result ? '+1 ' + getMaterialType(item).name + ' in your bag'
+        : Date.now() >= wave.nextAt ? 'New tide! Pick a fresh find.' : 'Make room in your bag and try again.';
+      if (!result) return;
+      if (!player.walking) player.gesture('cheer', 460);
+      if (from) flyToBag(item, from);
+      bagChanged?.();
+    }).catch(() => { note.textContent = 'Could not collect this find.'; }).finally(() => {
+      grabbing = null;
+      if (live) void refresh();
     });
+  }
+  function flyToBag(item: string, from: DOMRect) {
+    const to = document.querySelector('.hotbar-bag')?.getBoundingClientRect();
+    if (!to?.width || reducedMotion()) return;
+    const img = el('img');
+    img.src = gainIconUrl(item);
+    img.alt = '';
+    img.style.cssText = 'position:fixed;left:0;top:0;width:32px;height:32px;pointer-events:none;z-index:50';
+    document.body.append(img);
+    const at = (x: number, y: number, k: number) => ({ transform: `translate(${Math.round(x - 16)}px, ${Math.round(y - 16)}px) scale(${k})` });
+    const x = from.x + from.width / 2, y = from.y + from.height / 2;
+    const bx = to.x + to.width / 2, by = to.y + to.height / 2;
+    img.animate([at(x, y, 1), at((x + bx) / 2, Math.min(y, by) - 60, 1.2), at(bx, by, 0.7)], { duration: 450, easing: 'ease-in' })
+      .onfinish = () => img.remove();
   }
   async function refresh() {
     const current = ++request;
@@ -152,7 +181,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       stage = next;
       world.storm(stage === 'shore', stage === 'nella' || stage === 'done');
       const waveNow = beachTide(p.seen, Date.now());
-      if (waveNow.id !== tide?.id) spotted.clear();
+      if (waveNow.id !== tide?.id) { spotted.clear(); tried.clear(); }
       tide = waveNow;
       second = -1;
       const wave = tide;
@@ -255,6 +284,10 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         spotted.add(i);
         world.reveal(tide.items[i]!);
       }
+    }
+    if (tide) for (const i of tide.slots) {
+      if (distance(finds[i]!) >= WALK_OVER) tried.delete(i);
+      else if (grabbing === null && !busy && !trading && !panel.inert && spotted.has(i) && !tried.has(i)) grab(i);
     }
     world.update(t, x, z);
     renderer.render(scene,camera);
