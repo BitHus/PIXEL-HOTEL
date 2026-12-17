@@ -17,9 +17,9 @@ it.each([true, false])('snow %s keeps one grounded mesh per tide item and hides 
     expect(group.children).toHaveLength(1);
     expect([group.position.x, group.position.z]).toEqual(spots[i]);
     const bounds = new THREE.Box3().setFromObject(group);
-    expect(bounds.min.y).toBeCloseTo(0, 2);
-    expect(bounds.max.y).toBeGreaterThan(0.23);
-    expect(bounds.max.y).toBeLessThan(1.2);
+    expect(bounds.min.y).toBeGreaterThan(-0.05);
+    expect(bounds.max.y).toBeGreaterThan(0.06);
+    expect(bounds.max.y).toBeLessThan(0.45); // drop-sized, not avatar-sized (owner 17 Dec)
     return group;
   });
   world.finds({ ...wave, slots: wave.slots.slice(1) }, spots);

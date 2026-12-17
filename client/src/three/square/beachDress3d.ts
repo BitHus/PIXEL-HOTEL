@@ -98,7 +98,8 @@ function cove(shore: Group, part: Part, snow: boolean) {
   cyl(shore, 0.3, 0.27, 0.72, 'oak', -6.85, -0.04, 6.05, 9);
   for (const y of [0.1, 0.5]) cyl(shore, 0.31, 0.31, 0.06, 'dusk', -6.85, y, 6.05, 9);
   cyl(shore, 0.32, 0.36, 0.5, 'tan', -2.1, -0.04, 6.0, 8);
-  for (const y of [0.05, 0.25, 0.42]) cyl(shore, 0.37, 0.37, 0.05, 'walnut', -2.1, y, 6.0, 8);
+  for (const y of [0.08, 0.26]) cyl(shore, 0.345, 0.345, 0.03, 'walnut', -2.1, y, 6.0, 8);
+  cyl(shore, 0.12, 0.12, 0.03, 'outline', -2.1, 0.455, 6.0, 8);
   cyl(shore, 0.26, 0.28, 0.12, 'sand', -1.45, -0.03, 6.1, 9);
   cyl(shore, 0.12, 0.12, 0.14, 'oak', -1.45, -0.02, 6.1, 7);
   // An upturned rowboat drawn up on the east sand, past the finds.
@@ -115,12 +116,35 @@ function cove(shore: Group, part: Part, snow: boolean) {
   for (let i = 0; i < 4; i++) box(shore, 0.03, 1.0 - i * 0.06, 0.05, 'tan', -12.05, 0.36 + i * 0.03, -1.95 + i * 0.5, 0);
   for (let i = 0; i < 3; i++) box(shore, 0.03, 0.04, 1.9, 'tan', -12.05, 0.6 + i * 0.28, -1.2, 0);
   cyl(shore, 0.18, 0.2, 0.1, 'orange', -12.05, 0.5, -0.4, 7);
-  // Warmer dry-sand drifts so the big beach is not one flat tone (flat, under the feet; snow covers them).
+  // Break up the big sand without clutter (all flat, under the feet): two wavy tide lines with wrack along the upper one,
+  // backwash runnels in the wet strip, wind ripples on the dry sand and a few pebble clusters at the edges.
+  for (const [base, amp, colour] of [[4.05, 0.16, 'sand'], [3.25, 0.22, 'sand']] as const) {
+    for (let x = -11.4; x < 11.4; x += 0.42) {
+      if (x > -4.9 && x < -3.1) continue;
+      const z = base + amp * Math.sin(x * 0.7) + 0.06 * Math.sin(x * 2.3);
+      const slope = Math.atan(amp * 0.7 * Math.cos(x * 0.7));
+      box(shore, 0.44, 0.006, 0.05, colour, x + 0.21, 0, z, 0).rotation.y = -slope;
+    }
+  }
+  for (let x = -10.8; x < 11; x += 1.35) {
+    if (x > -5.4 && x < -2.6) continue;
+    const z = 4.05 + 0.16 * Math.sin(x * 0.7) - 0.05;
+    box(shore, 0.18, 0.012, 0.03, x % 2 > 0 ? 'forest' : 'pine', x, 0, z, 0).rotation.y = x;
+    box(shore, 0.1, 0.012, 0.025, 'walnut', x + 0.16, 0, z + 0.04, 0).rotation.y = -x;
+  }
+  for (let x = -11.2; x < 11.5; x += 0.9) {
+    if (x > -5.2 && x < -2.8) continue;
+    box(shore, 0.03, 0.004, 0.5 + 0.2 * Math.sin(x * 3), 'tan', x + 0.3 * Math.sin(x), -0.04, 5.85, 0).rotation.y = 0.15 * Math.sin(x * 5);
+  }
   if (!snow) {
-    for (const [x, z, r] of [[-8.6, -3.6, 1.3], [-2.8, -1.6, 0.9], [2.6, 1.4, 1.2], [8.2, 0.8, 1.0], [-6.4, 1.8, 1.1], [0.8, -4.6, 0.8], [10.4, -0.8, 0.7], [-10.6, 3.4, 0.8]] as const) {
-      const d = cyl(shore, r, r, 0.02, 'sand', x, 0, z, 9);
-      d.scale.z = 0.62;
-      cyl(shore, r * 0.45, r * 0.45, 0.03, 'tan', x + r * 0.2, 0, z - r * 0.1, 7).scale.z = 0.6;
+    for (const [x, z] of [[-9.4, -3.2], [-6.5, 0.6], [-1.6, -2.4], [2.4, 0.4], [8.6, -0.2], [10.4, 2.2], [-10.6, 1.9], [5.2, 2.5]] as const) {
+      for (let i = 0; i < 3; i++) box(shore, 0.62 - i * 0.12, 0.006, 0.035, 'sand', x + i * 0.05, 0, z + i * 0.17, 0).rotation.y = 0.25;
+    }
+  }
+  for (const [x, z, n] of [[-11.2, 2.4, 3], [11.1, 1.3, 3], [-10.9, -4.9, 2], [10.9, -4.4, 3], [-5.4, 5.75, 2], [-2.5, 5.7, 2]] as const) {
+    for (let i = 0; i < n; i++) {
+      const p = ball(shore, 0.09 + 0.04 * ((i * 7) % 3), i % 2 ? 'steel' : 'slate', x + i * 0.2 - 0.2, 0.02, z + (i % 2) * 0.14, 1);
+      p.scale.y = 0.6;
     }
   }
   // Dune grass tufts along the foot of the dunes and at the headland corners (outside the walkable sand).
