@@ -236,7 +236,12 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   if (url) head.append(iconBox(url, 'confirm-icon'));
   const who = el('div', 'ic-who');
   const goldWorth = goldPieceValue(id);
-  const meta = `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
+  const sold = links.foundIn.find(line => line.catalogFurniture || line.catalogBlock);
+  const meta = sold?.note
+    ? `${RANK_NAMES[f.rank]} · Catalog ${sold.note}`
+    : `${RANK_NAMES[f.rank]}${goldWorth > 0 ? `, worth ${goldWorth} gold` : f.value !== null ? `, worth ${moneyText(f.value)}` : ''}`;
+  // Keep the catalog category and every alternative source without editing cached links.
+  if (sold?.note) links.foundIn = links.foundIn.map(line => line === sold ? { text: line.text } : line);
   const name = rarityNameEl(f.name, f.rank, 'div');
   name.classList.add('ic-name');
   who.append(name, el('div', 'ic-meta', meta));
@@ -265,7 +270,6 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
   );
   // Personal items already explain how to use them. Only show applicable links.
-  const sold = links.foundIn.some(line => line.catalogFurniture || line.catalogBlock);
   if (links.madeFrom.length || (!personal && !sold)) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
   if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, 'Not used in anything yet.'));
   if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));

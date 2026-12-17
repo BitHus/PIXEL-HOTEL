@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-17",
+      "title": "Fish from the dock",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Double-tap your fishing rod in the bag. Tap a green Rope post on Dock planks to cast beside the dock. Leave a patch of open water next to the post.",
+        "Connect six water tiles to fish. With a small pond you keep your bait and see how many more water tiles you need to use it.",
+        "Use Plant to extend a vegetable row along a stream. The next seed goes on dry ground.",
+        "Hold a block or piece of furniture in the bag to check the Catalog price at the top."
+      ],
+      "ps": "P.S. Quill tried fishing in the current. Look for the green stripe instead."
+    },
+    {
       "id": "2026-12-17-16",
       "title": "Watch the water",
       "seal": "ale",

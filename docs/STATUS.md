@@ -1,3 +1,4 @@
+17 Dec, Fish from the dock. Gauge casts, stream-aware beds and Catalog card prices. Check version.json for publication.
 17 Dec, Watch the water. Return walk, water gauges, island silhouette and block sources. Check version.json for publication.
 17 Dec, The golden mug. Base 948a09fe, SAVE 56. Check version.json for 2026-12-17-15. See docs/team/TRAVEL-17DEC.md for the bag test.
 17 Dec, Light on the water. Coastal beacon, garden guide, To stove and View mix. Check version.json for publication.

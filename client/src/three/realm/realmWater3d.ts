@@ -24,6 +24,7 @@ import {
   type RealmWaterResult,
   WATER_TIERS,
 } from '@pixel-hotel/shared';
+import { pondBaitHint } from './pondBaitHint.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Lake3d } from '../game/lakePlay3d.ts';
 import type { RealmFx } from './realmFx.ts';
@@ -58,6 +59,8 @@ export const WATER_REFUSALS: Readonly<Record<string, string>> = {
 };
 
 export interface RealmWater3dHooks {
+  /** A held rod at a gauge can point to one open fishing cell or explain why it cannot. */
+  gaugeCast?(post: RealmCell): RealmCell | string | null;
   api: GameAPI;
   toast: Toast;
   scene: THREE.Scene;
@@ -131,9 +134,18 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
   }
 
   /** A tap on water with a non-bucket tool: realmFish walks to the bank (then asks again), then the lake's fishing flow runs. */
-  async function fish(cell: RealmCell, retry = true): Promise<void> {
+  async function fish(cell: RealmCell, retry = true, post?: RealmCell): Promise<void> {
     const pond = h.pond;
     if (!pond || busy) return;
+    if (post) {
+      // The API already knows the destination while the visible walk is still underway.
+      if (!h.active() || pond.fishing || (retry && h.walker()?.walking)) return;
+      if (!retry) {
+        // A tool swap, a closed channel or a newly covered cell cancels the queued cast.
+        const target = h.gaugeCast?.(post);
+        if (!target || typeof target === 'string' || target.x !== cell.x || target.y !== cell.y || target.z !== cell.z) return;
+      }
+    }
     if (retry && pond.fishing) pond.stop(); // a new cast brings the old line in first (before the API starts the new session)
     busy = true;
     let res;
@@ -149,7 +161,8 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     if (baited) h.bagChanged();
     if (!h.active()) return;
     if (res.kind === 'walk') {
-      if (retry) h.walker()?.follow(res.path, () => void fish(cell, false));
+      if (retry) h.walker()?.follow(res.path, () => void fish(cell, false, post));
+      else say('reach');
       return;
     }
     if (res.kind === 'refused') return say(res.problem);
@@ -159,7 +172,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     lastHint = hint;
     h.walker()?.faceTo(b.x + 0.5, b.z + 0.5);
     // BAIT 4 DEC: water whose tier bites commons only takes no bait (the API keeps the dish in the bag): say so once per cast.
-    if (bait && !baited) h.toast('Too small for bait fish: your bait stays in the bag.');
+    if (bait && !baited) h.toast(pondBaitHint(bait.family, res.water.surface.length));
     pond.castAt({ scene: h.scene, at: { x: b.x + 0.5, y: b.y + WATER_TOP, z: b.z + 0.5 }, baited });
   }
 
@@ -211,6 +224,14 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
         void stickTap;
         void useBucket(hit);
         return true;
+      }
+      if (!tool && h.pond && h.gaugeCast) {
+        const target = h.gaugeCast(hit);
+        if (target !== null) {
+          if (typeof target === 'string') h.toast(target);
+          else void fish(target, true, hit);
+          return true;
+        }
       }
       if (getCell(g, hit.x, hit.y, hit.z) !== R_WATER || !h.pond) return false;
       void fish({ x: hit.x, y: hit.y, z: hit.z });

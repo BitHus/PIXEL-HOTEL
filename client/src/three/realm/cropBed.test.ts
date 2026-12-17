@@ -25,6 +25,33 @@ it('offers the two sides of a food bed one press at a time without spending extr
   expect(Object.keys(state.realm.plants)).toHaveLength(3);
 });
 
+it('keeps runoff clear, offers the dry side and allows the player to plant in the stream by hand', () => {
+  const { s, g, ground, body } = realmKit();
+  const seed = 'turnip_seed';
+  const first = plantRealmSeed(s, g, ground, seed, 1, body);
+  if (!first.ok) throw Error(first.problem);
+  const wet = { ...ground, z: ground.z + 1 };
+  const dry = { ...ground, z: ground.z - 1 };
+  const stream = (x: number, y: number, z: number) => x === wet.x && y === wet.y + 1 && z === wet.z;
+  expect(nextBedCell(first.state.realm, g, body, ground, seed, 0, 'hand', stream)).toEqual(dry);
+  const second = plantRealmSeed(first.state, g, dry, seed, 2, body);
+  if (!second.ok) throw Error(second.problem);
+  expect(nextBedCell(second.state.realm, g, body, ground, seed, 0, 'hand', stream)).toBeNull();
+  expect(second.state.player.materials.turnip_seed).toBe(3);
+  // With the dam back, the same soil is available. The planting rule itself stays unchanged.
+  expect(nextBedCell(second.state.realm, g, body, ground, seed, 0, 'hand', () => false)).toEqual(wet);
+  expect(plantRealmSeed(second.state, g, wet, seed, 3, body).ok).toBe(true);
+});
+
+it('does not jump over a channel to reach a distant side or the next row', () => {
+  const { s, g, ground, body } = realmKit();
+  const centre: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 100 };
+  const realm = { ...s.realm, plants: { [realmKey(ground)]: centre } };
+  const stream = (x: number, y: number, z: number) => y === ground.y + 1
+    && (x === ground.x + 1 || Math.abs(z - ground.z) === 1);
+  expect(nextBedCell(realm, g, body, ground, 'turnip_seed', 0, 'steel', stream)).toBeNull();
+});
+
 it('ignores a changed seed, stone, an existing plant or an absent centre', () => {
   const { s, g, ground, body } = realmKit();
   const row = { ...s.realm, plants: { [realmKey(ground)]: { seed: 'turnip_seed', plantedAt: 0, readyAt: 100 } as Plant } };

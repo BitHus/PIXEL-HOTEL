@@ -115,6 +115,7 @@ export interface RealmInputHooks {
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
   harvest?: { now(): number | null; pick(cell: RealmCell): Promise<unknown> };
   shovel?(): ToolKit['shovel'];
+  flowsAt?(x: number, y: number, z: number): boolean;
   /** GP3-5: the side hosts a wide-hoe seed tap would try (the dotted ghost). */
   rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
@@ -277,7 +278,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (bed) {
       const realm = h.realm();
       const side = realm && tool === bed.seed && Math.hypot(b.x - bed.x, b.z - bed.z) < KEEP_MOVE
-        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus(), h.shovel?.()) : null;
+        ? nextBedCell(realm, g, b, bed.centre, bed.seed, h.bonus(), h.shovel?.(), h.flowsAt) : null;
       if (side) return { ...side, kind: 'punch', n: [0, 1, 0] };
       bed = null;
     }

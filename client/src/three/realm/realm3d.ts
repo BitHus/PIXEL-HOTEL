@@ -145,6 +145,7 @@ import { createStoneHunt } from './stoneHunt3d.ts';
 import { REALM_SUN_OFFSET, RealmView } from './realmCull.ts';
 import { createPondFish3d, type PondFish3d } from './pondFish3d.ts';
 import { BUCKET_TOOL, createRealmWater3d, WATER_REFUSALS } from './realmWater3d.ts';
+import { gaugeCast } from './gaugeCast.ts';
 import { CAN_TOOL, createRealmWatering3d } from './realmWatering3d.ts';
 import { frontPlan, type FrontPlan } from './tavernFrontPlan.ts';
 import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
@@ -1371,6 +1372,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       pick: cell => actNow('punch', cell, null, false, false),
     },
     shovel: () => kit.shovel,
+    flowsAt: (x, y, z) => water?.flowsAt(x, y, z) ?? false,
     rowCells: (host, body) => { const n = h.sweep() ? hoeLen : 1; return n > 1 ? rowLine3(feetCell(body), host, n) : []; },
     busy: () => busy,
     moved: () => {
@@ -1414,6 +1416,8 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
+    gaugeCast: post => active && grid && realm && me.c.heldBagTool === 'rod'
+      ? gaugeCast(grid, realm, post, water?.flowsAt) : null,
     api,
     toast,
     scene,

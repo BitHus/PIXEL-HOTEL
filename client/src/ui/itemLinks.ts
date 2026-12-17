@@ -247,7 +247,7 @@ export function orchardHint(id: string): string | undefined {
   if (id === 'oak_log') return 'Stack logs as corner posts. Span the tops with a beam.';
   if (id === 'leaded_window') return 'A diamond-paned window block for a cabin wall.';
   if (id === 'shell_tile') return 'A scallop mosaic for a seaside floor. A full block indoors and on land.';
-  if (id === 'rope_post') return 'Place on Dock planks over a channel. Low orange means dry, middle blue means flowing, high green means a source.';
+  if (id === 'rope_post') return 'Place on Dock planks over a channel. Orange is dry, blue is flow, green is a source. Hold a rod and tap a green post to fish.';
   if (id === 'dock_planks') return 'Extend a pier over water. Set a Rope post on a plank to check the water underneath.';
   if (id === 'landing_stairs') return 'Step up from dry land to a wooden pier over water. Follow the arrows to a working lighthouse and choose Back to shore to return.';
   if (id === 'sea_brick') return 'Blue-green bricks for a harbour wall. A full block indoors and on land.';
