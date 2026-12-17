@@ -19,12 +19,18 @@ import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
 import { CropBeds } from './cropBed3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { brushedHosts, stageTurn, swayTilt, SWAY_MS, TURN_FX_MAX, turnPose, type TurnKind } from '../blocks/fieldLife.ts';
 
 /** S4: ?plantbatch=0 draws every plant through InstancedParts as before (a kill switch and the before / after measure). */
 const PLANT_BATCH_ON = !/[?&]plantbatch=0/.test(pageSearch());
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
+/** FARM 17 DEC: the drawn "stage:ripe" back into its parts. */
+function parseStage(v: string): { stage: 'sprout' | 'small' | 'full'; ripe: boolean } {
+  const [stage, ripe] = v.split(':');
+  return { stage: stage === 'small' || stage === 'full' ? stage : 'sprout', ripe: ripe === 'true' };
+}
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 let spliceTemplate: THREE.Group | null = null;
@@ -83,6 +89,14 @@ interface View {
   tag: THREE.Group | null;
   /** The drawn plant in world units, for taps on its crown or trunk. */
   box: THREE.Box3;
+  /** FARM 17 DEC: the stage and ripeness drawn (a change while drawn = a turn). */
+  stage: string;
+  /** FARM 17 DEC: a stage-up / ripe boing running (age ms), or null. */
+  turn: { kind: TurnKind; age: number } | null;
+  /** FARM 17 DEC: a brush sway running (age ms, the step it leans along), or null. */
+  sway: { age: number; dx: number; dz: number } | null;
+  /** Out of the batch, drawn by the instanced drawer while it moves. */
+  lifted: boolean;
 }
 
 export class RealmPlants3d {
@@ -96,6 +110,11 @@ export class RealmPlants3d {
   private readonly beds = new CropBeds(this.group);
   /** S4: the camera the ripe tags face (realm3d sets it; null = tags keep their last turn). */
   camera: THREE.Camera | null = null;
+  /** FARM 17 DEC: reduced motion (realm3d sets it every frame): no boing, no sway. */
+  still = false;
+  /** FARM 17 DEC: a plant turned a stage (grow) or ripe while drawn: realm3d puffs leaves / sparkles there. At most TURN_FX_MAX per look. */
+  onTurn: ((cell: { x: number; y: number; z: number }, kind: TurnKind) => void) | null = null;
+  private lastFeet: { x: number; z: number } | null = null;
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
@@ -110,9 +129,15 @@ export class RealmPlants3d {
   }
 
   /** OW4: plant proxies shown and instanced meshes drawn (perf, e2e). */
-  get counts(): { plants: number; drawn: number; batched: number; batchMeshes: number; batchTris: number } {
+  get counts(): { plants: number; drawn: number; batched: number; batchMeshes: number; batchTris: number; moving: number; swaying: number } {
     const b = this.batch.stats;
-    return { plants: this.views.size, drawn: this.parts.drawn + b.meshes, batched: b.proxies, batchMeshes: b.meshes, batchTris: b.triangles };
+    let moving = 0;
+    let swaying = 0;
+    for (const v of this.views.values()) {
+      if (v.lifted) moving++;
+      if (v.sway) swaying++;
+    }
+    return { plants: this.views.size, drawn: this.parts.drawn + b.meshes, batched: b.proxies, batchMeshes: b.meshes, batchTris: b.triangles, moving, swaying };
   }
 
   /** Takes a view's proxies out of both drawers. */
@@ -138,6 +163,7 @@ export class RealmPlants3d {
     this.plants = plants;
     this.beds.set(plants);
     this.checkedAt = now;
+    let turns = 0;
     for (const [host, plant] of Object.entries(plants)) {
       const c = parseRealmKey(host);
       if (!c) continue;
@@ -146,6 +172,8 @@ export class RealmPlants3d {
       const key = `${plant.seed}:${s.stage}:${s.spliced}:${wet}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
+      // FARM 17 DEC: a stage-up or ripe while this plant was drawn (not a new plant, not entering the land)
+      const turnKind = had?.key.startsWith(`${plant.seed}:`) ? stageTurn(parseStage(had.stage), { stage: s.stage, ripe: s.ripe }) : null;
       if (had) this.unshow(host, had);
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
@@ -171,9 +199,19 @@ export class RealmPlants3d {
         tag.position.set(c.x + 0.5, c.y + 1 + RIPE_TAG_Y, c.z + 0.5);
         this.parts.add(tag);
       }
-      this.views.set(host, { root, glintRoot, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root) });
+      root.rotation.order = 'ZXY'; // FARM 17 DEC: x / z tilt in world axes after the y spin (a sway leans along the step)
+      const view: View = { root, glintRoot, key, ripe: s.ripe, shake: 0, glint, seed: c.x * 3 + c.z, tag, box: new THREE.Box3().setFromObject(root), stage: `${s.stage}:${s.ripe}`, turn: null, sway: null, lifted: false };
+      this.views.set(host, view);
       if (PLANT_BATCH_ON) this.batch.put(host, root);
       else this.parts.add(root);
+      if (turnKind && turns < TURN_FX_MAX) {
+        turns++;
+        if (!this.still) {
+          view.turn = { kind: turnKind, age: 0 };
+          this.lift(host, view);
+        }
+        this.onTurn?.(c, turnKind);
+      }
     }
     for (const [host, v] of this.views) {
       if (plants[host]) continue;
@@ -226,11 +264,68 @@ export class RealmPlants3d {
     const v = this.views.get(host);
     if (!v) return;
     // S4: a shaking plant leaves the batch for the instanced drawer until it is still again
-    if (v.shake <= 0 && PLANT_BATCH_ON) {
-      this.batch.setHidden(host, true);
-      this.parts.add(v.root);
-    }
+    this.lift(host, v);
     v.shake = SHAKE_MS;
+  }
+
+  /** FARM 17 DEC: a moving plant (shake, boing, sway) is drawn by the instanced drawer; a still one sits in the batch. */
+  private moving(v: View): boolean {
+    return v.shake > 0 || v.turn !== null || v.sway !== null;
+  }
+
+  /** Takes a plant out of the batch while it moves (no-op when it already moves). */
+  private lift(host: string, v: View): void {
+    if (v.lifted) return;
+    v.lifted = true;
+    if (!PLANT_BATCH_ON) return; // ?plantbatch=0: the plant is always in the instanced drawer
+    this.batch.setHidden(host, true);
+    this.parts.add(v.root);
+  }
+
+  /** Puts a plant that stopped moving back into the batch, upright and at rest. */
+  private settle(host: string, v: View): void {
+    v.root.scale.set(1, 1, 1);
+    v.root.rotation.x = 0;
+    v.root.rotation.z = 0;
+    if (v.tag) v.tag.scale.set(1, 1, 1);
+    const model = v.root.children[0];
+    if (model) model.rotation.z = 0;
+    if (!v.lifted) return;
+    v.lifted = false;
+    if (!PLANT_BATCH_ON) return;
+    this.parts.remove(v.root);
+    this.batch.setHidden(host, false);
+  }
+
+  /** FARM 17 DEC BRUSH: the avatar's feet (world units) this frame; a plant it walks through or past leans along the step and wobbles back. */
+  brush(feet: { x: number; y: number; z: number }): void {
+    const last = this.lastFeet;
+    this.lastFeet = { x: feet.x, z: feet.z };
+    if (!last || this.still) return;
+    const dx = feet.x - last.x;
+    const dz = feet.z - last.z;
+    if (Math.hypot(dx, dz) < 0.004) return; // standing still brushes nothing
+    for (const host of brushedHosts(feet, this.hostCells())) {
+      const v = this.views.get(host);
+      if (!v || v.sway) continue; // one sway at a time: it ends before the next step can start one
+      v.sway = { age: 0, dx, dz };
+      this.lift(host, v);
+    }
+  }
+
+  private hostCache: { key: string; x: number; y: number; z: number }[] = [];
+  private hostCacheOf: Readonly<Record<string, Plant>> | null = null;
+  /** The plant host cells (re-read only when the plant list changes). */
+  private hostCells(): { key: string; x: number; y: number; z: number }[] {
+    if (this.hostCacheOf !== this.plants) {
+      this.hostCacheOf = this.plants;
+      this.hostCache = [];
+      for (const key of Object.keys(this.plants)) {
+        const c = parseRealmKey(key);
+        if (c) this.hostCache.push({ key, x: c.x, y: c.y, z: c.z });
+      }
+    }
+    return this.hostCache;
   }
 
   /** A harvest: the old plant pops up and away (call before set() with the new plants). */
@@ -250,15 +345,25 @@ export class RealmPlants3d {
       if (model && v.shake > 0) {
         v.shake = Math.max(0, v.shake - dtS * 1000);
         model.rotation.z = Math.sin(v.shake * 0.06) * 0.22 * (v.shake / SHAKE_MS);
-        if (v.shake <= 0) {
-          // still again: back into the batch
-          model.rotation.z = 0;
-          if (PLANT_BATCH_ON) {
-            this.parts.remove(v.root);
-            this.batch.setHidden(host, false);
-          }
+      }
+      if (v.turn) {
+        v.turn.age += dtS * 1000;
+        const pose = turnPose(v.turn.kind, v.turn.age);
+        if (pose) {
+          v.root.scale.set(pose.sx, pose.sy, pose.sx);
+          if (v.tag) v.tag.scale.setScalar(Math.min(1, v.turn.age / 260)); // the ripe tag pops in with it
+        } else v.turn = null;
+      }
+      if (v.sway) {
+        v.sway.age += dtS * 1000;
+        if (v.sway.age >= SWAY_MS) v.sway = null;
+        else {
+          const tilt = swayTilt(v.sway.dx, v.sway.dz, v.sway.age / SWAY_MS);
+          v.root.rotation.x = tilt.rx;
+          v.root.rotation.z = tilt.rz;
         }
       }
+      if (v.lifted && !this.moving(v)) this.settle(host, v); // still again: back into the batch
       if (v.tag && q) v.tag.quaternion.copy(q);
       if (v.glint) {
         v.glint.rotation.y = t * 3;
@@ -286,6 +391,7 @@ export class RealmPlants3d {
     this.batch.clear();
     this.pops.length = 0;
     this.views.clear();
+    this.lastFeet = null;
     this.plants = {};
     this.setLinks({});
   }

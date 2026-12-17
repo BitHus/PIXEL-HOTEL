@@ -105,7 +105,7 @@ import { spliceSuccess } from './spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
-import { kindColors, meshLookOf } from './realmLooks.ts';
+import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
 import { RealmPlants3d } from './realmPlants3d.ts';
 import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { Forage3d } from './forage3d.ts';
@@ -314,6 +314,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   h.stage.onResize((w, hh) => cam.setSize(w, hh));
   const plants = new RealmPlants3d(scene);
   plants.camera = cam.camera; // LAND PLATE S4: the ripe tags face it
+  // FARM 17 DEC A LIVING FIELD: a plant that grows a stage in view puffs leaves, one that turns ripe sparkles gold (blocks/fieldLife.ts).
+  plants.onTurn = (c, kind) => fx?.burst(c.x, c.y + 1, c.z, kind === 'ripe' ? rgb('butter') : rgb('green'), kind === 'ripe' ? 4 : 3);
   // FV1 GROW RING on the land: the same station-timer ring over plants near the avatar (blocks/growRing.ts).
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
@@ -1684,6 +1686,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       pondFish?.update(t);
       fx.update(dt, t);
       fx.cracks(crackList());
+      plants.still = prefersReducedMotion();
+      plants.brush(feet); // FARM 17 DEC: crops lean as you walk through them
       plants.update(dt, t, apiNow());
       plantMarks.frame(plants.growSpots(), feet, apiNow());
       trees.update();
