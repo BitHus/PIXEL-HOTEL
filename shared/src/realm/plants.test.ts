@@ -6,6 +6,7 @@ import { ledgerMaterials } from '../testState.ts';
 import { R_LAVA, setCell } from './grid.ts';
 import { placeRealmBlock } from './place.ts';
 import { hitRealmPlant, plantRealmSeed, realmPlantProblem, spliceRealmSeed } from './plants.ts';
+import { realmTreePlantProblem } from './trees.ts';
 import { always, realmKit } from './testKit.ts';
 
 const up = [0, 1, 0] as const;
@@ -51,6 +52,15 @@ describe('realm plants (S2)', () => {
     if (!st.ok) throw new Error(st.problem);
     expect(plantRealmSeed(st.state, g, st.cell, 'turnip_seed', 2, body)).toEqual({ ok: false, problem: 'needs_soil' });
     expect(plantRealmSeed(st.state, g, st.cell, 'dirt_seed', 2, body).ok).toBe(true);
+  });
+
+  it('a roof slope refuses a seed like stairs (no flat top), for block seeds and saplings alike', () => {
+    const { s, g, ground, body } = realmKit({ dirt: 5, roof_tiles: 1, dirt_seed: 5, oak_sapling: 1 });
+    const roof = placeRealmBlock(s, g, { ...ground, n: up }, 'roof_tiles', 1, body);
+    if (!roof.ok) throw new Error(roof.problem);
+    expect(realmPlantProblem(roof.state.realm, g, roof.cell, 'dirt_seed', null)).toBe('stairs');
+    expect(plantRealmSeed(roof.state, g, roof.cell, 'dirt_seed', 2, body)).toEqual({ ok: false, problem: 'stairs' });
+    expect(realmTreePlantProblem(roof.state, g, roof.cell, 'oak_sapling', 2, null)).toBe('stairs');
   });
 
   it('refuses: unknown, empty, outside, air, lava, bedrock, stairs, taken, the cap, reach', () => {

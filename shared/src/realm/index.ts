@@ -22,6 +22,8 @@ export * from './hoeRow.ts';
 export * from './drops.ts';
 // W1 = the tavern plot rule.
 export * from './plots.ts';
+// T15D-5: the tavern front's footprint is solid for the walk (its door cell stays open).
+export * from './frontWall.ts';
 export * from './naturalLand.ts';
 // LAND PLATE S1 = gen 3, your own flat plate (flag REALM_PLATE_ENABLED off, trial ?plate=1 in a sandbox).
 export * from './plate.ts';

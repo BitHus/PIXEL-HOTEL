@@ -67,15 +67,31 @@ export interface GuidePointer {
 }
 
 /** avoid (T14-4): HUD boxes in the layer's px that the edge arrow steps beside (the 3D right button column); absent = none (2D). */
-export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avoid?: () => readonly EdgeBox[]): GuidePointer {
+export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avoid?: () => readonly EdgeBox[], onEdgeTap?: () => void): GuidePointer {
   const root = el('div', 'guide-pointer');
   root.setAttribute('aria-hidden', 'true');
+  // T15D-1: the EDGE arrow is tappable (onEdgeTap): a 44 px hit box over it, live only while the arrow sits at the edge; a tap there never
+  // falls through to the room (the tester's tap on the arrow opened the serving hatch behind it).
+  const hit = onEdgeTap ? el('button', 'guide-edge-hit') : null;
+  if (hit) {
+    hit.type = 'button';
+    hit.setAttribute('aria-label', 'Show the way');
+    Object.assign(hit.style, { position: 'absolute', left: '-22px', top: '-22px', width: '44px', height: '44px', padding: '0', border: '0', background: 'transparent', pointerEvents: 'none', touchAction: 'none' });
+    const stop = (e: Event): void => e.stopPropagation();
+    hit.addEventListener('pointerdown', stop);
+    hit.addEventListener('pointerup', stop);
+    hit.addEventListener('click', (e) => {
+      e.stopPropagation();
+      if (edge && shown) onEdgeTap?.();
+    });
+  }
   // GUIDE PULSE (9 Dec): a soft ROUND ring for a world point only (the R16 square corner brackets are gone from the guide).
   const ring = el('div', 'guide-ring');
   const hand = el('div', 'guide-hand');
   // A1c: the arrow is a small inline SVG (outline + fill), not CSS border triangles. R16: cream fill, tan shade on the right, stepped tip; no yellow.
   hand.innerHTML = '<svg viewBox="-1 -1 17 20" width="16" height="20" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0H11V8H15V10H13V12H11V14H10V16H9V18H6V16H5V14H4V12H2V10H0V8H4Z" fill="#ead4aa" stroke="#181425" stroke-width="2" stroke-linejoin="miter"/><rect x="8" y="1" width="3" height="8" fill="#e4a672"/></svg>';
   root.append(ring, hand);
+  if (hit) root.append(hit);
   parent.appendChild(root);
   let shown = false;
   let lx = Number.NaN;
@@ -100,6 +116,9 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avo
       if (shown) {
         root.classList.remove('on');
         shown = false;
+        if (hit) hit.style.pointerEvents = 'none';
+        edge = false;
+        root.classList.remove('edge');
       }
       return;
     }
@@ -120,6 +139,7 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avo
     if (off !== edge) {
       root.classList.toggle('edge', off);
       edge = off;
+      if (hit) hit.style.pointerEvents = off ? 'auto' : 'none';
     }
     if (rot !== lrot) {
       root.style.setProperty('--edge-rot', `${Math.round(rot)}deg`);

@@ -53,7 +53,7 @@ import { setupRareFindLife3d } from './room/rareFindLife3d.ts';
 import { setupFishShowTank3d } from './outdoors/fishShowTank3d.ts';
 import { setupBedchamberLife3d } from './room/bedchamberLife3d.ts';
 import { setupInteractive3d } from './room/interactive3d.ts';
-import { WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
+import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/oneWorld.ts';
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
@@ -416,6 +416,7 @@ async function start(): Promise<void> {
     // FH-B LAND CHAPTER: the land is reached by the tavern's garden door, so a land step points at that door (not at Worlds).
     oneWorld: landDoorOn(worldMode),
     landDoorSpot: () => places.realmDoorSpot(),
+    walkToLandDoor: () => void (places.realmDoorSpot() && places.walkToDoor(REALM_DOOR_ID)),
     // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
     inRealm: () => realm.active,
     turnipBag: () => ({

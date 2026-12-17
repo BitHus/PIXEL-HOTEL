@@ -49,6 +49,7 @@ import {
   realmRegrowMs,
   realmTreeAt,
   realmTreeTrunkCells,
+  withFrontWall,
   realmTrees,
   setRealmTrunks,
   settle,
@@ -110,7 +111,7 @@ export const realmApi = {
   /** WG2: the grid with the trees' trunk cells set as solid for the walk (shared walk.ts setRealmTrunks), worked out now. */
   walkGrid(h: LocalGameAPI): RealmGrid {
     const g = realmApi.grid(h);
-    return setRealmTrunks(g, realmTreeTrunkCells(h.state.realm, g, h.now()));
+    return setRealmTrunks(g, withFrontWall(realmTreeTrunkCells(h.state.realm, g, h.now()), g)); // T15D-5: the tavern front is solid
   },
 
   /** The avatar's body: where it stands now, else on the spawn (worked out, not saved, when the realm was never entered). */

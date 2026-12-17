@@ -513,6 +513,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const lastFeet = { x: 0, y: 0, z: 0 };
   let walkingNow = false;
   let portal: { cell: RealmCell; front: TavernFront; plan: FrontPlan; armed: boolean } | null = null;
+  /** T15D-2: the ray test of a tap against the tavern front. */
+  const frontRay = new THREE.Raycaster();
   function clearPortal(): void {
     if (portal) {
       scene.remove(portal.front.group);
@@ -1385,6 +1387,21 @@ export function setupRealm3d(h: Realm3dHooks) {
       pierTrail.cancelReturn();
       actionIntent++;
       void api.realmWalk(goal).then((r) => {
+        if (r && walker) walker.follow(r.path);
+      });
+    },
+    // T15D-2: a tap on the tavern front (the door picture, a wall, the roof) walks onto its door cell, where the door fires (portalStep).
+    frontHit: (ray) => {
+      if (!portal) return null;
+      frontRay.ray.copy(ray);
+      return frontRay.intersectObject(portal.front.group, true)[0]?.distance ?? null;
+    },
+    frontTap: () => {
+      const door = portal?.cell;
+      if (!door) return;
+      pierTrail.cancelReturn();
+      actionIntent++;
+      void api.realmWalk(door).then((r) => {
         if (r && walker) walker.follow(r.path);
       });
     },
