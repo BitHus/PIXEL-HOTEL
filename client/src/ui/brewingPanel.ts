@@ -16,6 +16,7 @@ import { cookTimeText, needChip, recipeCraving, shortText, vesselBar, type Recip
 import { moneyWords } from './moneyWord.ts';
 
 export interface BrewingHooks {
+  harvestDrink?(): BrewCard['id'] | undefined;
   skills?(): Bonuses;
   craved?(drink: BrewCard['id']): boolean;
   splicesFound?(): readonly string[];
@@ -143,18 +144,27 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       return;
     }
     const lastId = uid === null ? undefined : lastDrink.get(uid);
-    const again = lastId && canBrewAgain(materials, lastId, hooks.eventDrinks?.() ?? false)
+    // The barrel still owns the start action. Recheck the crops and season at every redraw.
+    const suggested = hooks.harvestDrink?.();
+    const eventOpen = hooks.eventDrinks?.() ?? false;
+    const harvest = suggested && canBrewAgain(materials, suggested, eventOpen)
+      ? textButton('Brew ' + getDrinkType(suggested).name, () => uid !== null && hooks.start(uid, suggested), 'primary brew-again brew-harvest')
+      : null;
+    const again = lastId && lastId !== suggested && canBrewAgain(materials, lastId, eventOpen)
       ? textButton(`Again: ${getDrinkType(lastId).name}`, () => uid !== null && hooks.start(uid, lastId), 'primary brew-again')
       : null;
-    top.replaceChildren(...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
+    top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
-    showRecipeGrid(shell.body, top, list, brewCards(materials, hooks.eventDrinks?.() ?? false).map((c, i) => ({ c, i })).sort((a, b) => Number(b.c.can) - Number(a.c.can) || a.i - b.i).map((x) => card(x.c)));
+    const cards = brewCards(materials, eventOpen);
+    const priority = (c: BrewCard) => !c.can ? 0 : c.id === suggested ? 2 : 1;
+    cards.sort((a, b) => priority(b) - priority(a));
+    showRecipeGrid(shell.body, top, list, cards.map(card));
   };
 
   return {
     el: shell.el,
     get barrelUid() { return uid; },
-    open(u) { uid = u; expanded.clear(); render(); },
+    open(u) { uid = u; expanded.clear(); render(); shell.body.scrollTop = 0; },
     refresh(m) { materials = m; render(); },
     setBrews(b) { brews = b; render(); },
     tick() { if (uid !== null && brews.some((b) => b.barrelUid === uid)) render(); },

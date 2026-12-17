@@ -1,19 +1,37 @@
+import { BEACH_FINDS, rngInt, rngPick, seededRng } from '@pixel-hotel/shared';
+
 // World units. The surf, jetty rails and stall must stop both steering and tap paths.
 export type Spot = readonly [number, number];
 const front = -1.35, surf = 5.7;
 const west = 4, east = 10;
 const pierLeft = -4.65, pierRight = -3.35;
 
-/** Stable for a tide, including revisits. Keep the pier mouth clear and all four finds on wet sand. */
+/** Draw the whole tide, even after pickups. A separate seed keeps the layout independent of item order. */
 export function tideSpots(id: number): readonly Spot[] {
-  return [
-    [-9.9 + (id % 4) * 0.65, 5.15],
-    [-6.6 + (id % 3) * 0.45, 4.55],
-    [-1.4 + (id % 5) * 0.75, 4.95],
-    [5.1 + (id % 4) * 0.65, 4.45],
-  ];
-}
+  const rand = seededRng(id ^ 0x74696465);
+  const spots: Spot[] = [];
+  const left = rngPick(rand, [0, 1, 1, 1, 2, 2, 2, 3]);
 
+  // Reserve enough room between neighbours before scattering the remaining space.
+  // Some tides carry a little cluster onto the shorter stretch west of the pier.
+  function scatter(lo: number, hi: number, count: number) {
+    const gap = (count === 3 && hi < 0) || rand() < 0.25 ? 2.3 : 3.1;
+    const slack = hi - lo - (count - 1) * gap;
+    const offsets = Array.from({ length: count }, () => rand() * slack).sort((a,b) => a - b);
+    offsets.forEach((offset, i) => {
+      const x = lo + i * gap + offset;
+      let z = 4.2 + rand() * 1.25;
+      // Leave room for the three decorative shells beside the surf.
+      if (Math.abs(x + 9) < 0.65) z = Math.max(z, 4.75);
+      if (Math.abs(x - 3) < 0.65) z = Math.min(z, 4.85);
+      if (Math.abs(x - 8) < 0.65) z = 5.45;
+      spots.splice(rngInt(rand, 0, spots.length), 0, [x, z]);
+    });
+  }
+  scatter(-11.1, -5.7, left);
+  scatter(-2.3, 11.1, BEACH_FINDS.length - left);
+  return spots;
+}
 
 /** Leave through the north posts. Sliding sideways along the sand must not take you away. */
 export function throughArch([x,z]: Spot, dx: number, dz: number): boolean {

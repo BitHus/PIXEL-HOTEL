@@ -1,3 +1,4 @@
+17 Dec, Winter on the shore. Town camera, beach search, bed borders, brew follow-up and mine return. Check version.json for publication.
 17 Dec, A share for the barrel. Guided harvesting, cooking with a brew in mind and optional ore hauling. Check version.json for publication.
 17 Dec, Along the tideline. Beach movement, continuous inventory, shovel bed sizes, seed plans, ore traces and optional crypt bell run. Check version.json for publication.
 17 Dec published 483cbe03. Room at the table. Guest progression, inn and lobby arrangement, quiet seeds, food rows and wider Random Blocks selection. Check the deployed build through version.json.

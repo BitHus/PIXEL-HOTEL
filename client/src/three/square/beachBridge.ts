@@ -1,10 +1,11 @@
+import type { CameraRig } from '../core/cameraRig.ts';
 import type * as THREE from 'three';
 import type { GameAPI } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { Look } from '../people/look3d.ts';
 
-type Frame = (r: THREE.WebGLRenderer, dt: number, t: number) => void;
+type Frame = (r: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig) => void;
 export let beachFrame: Frame | null = null;
 
 /** Keep the square mounted behind a solo trip. Use its renderer and the normal panel input lock. */

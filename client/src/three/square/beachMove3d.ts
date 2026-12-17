@@ -60,11 +60,11 @@ export function beachInput(deck: HTMLElement, allowed: () => boolean, tap: (e: P
 
   return {
     reset,
-    direction() {
+    direction(yaw: number) {
       if (!allowed()) reset();
       if (ring.hidden && !keys.size) return null;
       const v = ring.hidden ? keysDir(keys) : stick;
-      return groundDir(v.x, v.y, 4, 18);
+      return groundDir(v.x, v.y, Math.sin(yaw), Math.cos(yaw));
     },
     dispose() { events.abort(); },
   };

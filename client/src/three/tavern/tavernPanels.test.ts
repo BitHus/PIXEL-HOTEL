@@ -274,3 +274,66 @@ it('distinguishes cellar collection from missing stations and ignores shortcuts 
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to load the taps.'));
   expect(toast).toHaveBeenCalledWith(expect.stringContaining('Return to the tavern to stock the serving hatch.'));
 });
+
+it('hands the split to the next free barrel only on success and forgets it after brewing', async () => {
+  const api = {
+    startCook: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+    startBrew: vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true),
+  };
+  createTavernPanels({} as HTMLElement, {
+    api, store: { refresh: vi.fn(), skills: {} }, panels: { add: vi.fn() }, toast: vi.fn(),
+  } as unknown as TavernPanelHooks);
+  const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1];
+  const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
+  const soup = getFoodType('carrot_soup');
+  const cook = () => stove.start(2, soup, 2, 'carrot_cider');
+  cook();
+  await Promise.resolve();
+  expect(barrel.harvestDrink?.()).toBeUndefined();
+  cook();
+  await Promise.resolve();
+  expect(api.startCook).toHaveBeenLastCalledWith(2, soup.id, 2);
+  expect(barrel.harvestDrink?.()).toBe('carrot_cider');
+  expect(api.startBrew).not.toHaveBeenCalled();
+  barrel.start(3, 'carrot_cider');
+  await Promise.resolve();
+  expect(barrel.harvestDrink?.()).toBe('carrot_cider');
+  barrel.start(3, 'carrot_cider');
+  await Promise.resolve();
+  expect(api.startBrew).toHaveBeenLastCalledWith(3, 'carrot_cider');
+  expect(barrel.harvestDrink?.()).toBeUndefined();
+  cook();
+  await Promise.resolve();
+  stove.start(2, soup, 1);
+  await Promise.resolve();
+  expect(barrel.harvestDrink?.()).toBeUndefined();
+});
+
+it('shows seasonal follow-ups only after the open barrel confirms the event', async () => {
+  let late!: (v: { open: boolean }) => void;
+  const delayed = new Promise<{ open: boolean }>(resolve => { late = resolve; });
+  const getMidwinter = vi.fn().mockResolvedValueOnce({ open: true }).mockReturnValueOnce(delayed)
+    .mockResolvedValueOnce({ open: false }).mockRejectedValueOnce(new Error('offline'));
+  const panels = { add: vi.fn(), open: 'brewing', show: vi.fn() };
+  const host = createTavernPanels({} as HTMLElement, {
+    api: { getMidwinter }, store: { inv: { materials: {} }, view: { brews: [] } }, panels, toast: vi.fn(),
+  } as unknown as TavernPanelHooks);
+  const mock = vi.mocked(createBrewingPanel).mock;
+  const barrel = mock.calls.at(-1)![1];
+  const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1];
+  Object.assign(mock.results.at(-1)!.value, { barrelUid: 5, open: vi.fn(), refresh: vi.fn(), setBrews: vi.fn() });
+  host.openBrewing(5);
+  await Promise.resolve();
+  expect(barrel.eventDrinks?.()).toBe(true);
+  expect(stove.eventDrinks?.()).toBe(false);
+  host.openBrewing(5);
+  expect(barrel.eventDrinks?.()).toBe(false);
+  host.openBrewing(5);
+  await Promise.resolve();
+  late({ open: true });
+  await Promise.resolve();
+  expect(barrel.eventDrinks?.()).toBe(false);
+  host.openBrewing(5);
+  await Promise.resolve();
+  expect(barrel.eventDrinks?.()).toBe(false);
+});

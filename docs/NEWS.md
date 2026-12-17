@@ -1,3 +1,5 @@
+2026-12-17 [South Beach] Carry the town camera to the snowy shore. Explore the tideline on foot to spot finds. No automatic nearest pickup or remaining count.
+2026-12-17 [Farm / Barrel / Mine] Framed crop beds, suggested brews from split harvests and a trail back to a mine floor entrance.
 2026-12-17 [Harvest / Stove] Tap ripe food with empty hands and pick one neighbour per press. Split a harvest between dinner and a brew at the stove.
 2026-12-17 [Mine] After two ore types, try Haul for another visible deposit that fits in the bag.
 2026-12-17 [South Beach / Bag] Walk the shore year round with keys, stick or taps. Look for loose finds by the tide and walk back north. One continuous bag keeps block seeds beside blocks.

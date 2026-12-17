@@ -8,8 +8,8 @@ import { splitHarvest } from './splitHarvest.ts';
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
-  batchInputs, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getFoodType, getMaterialType, maxBatchWith,
-  cookYield, againCookQty, foundPairings, openRequest, regularVisits, REGULARS, REGULARS_ENABLED, type Cook, type FoodEffect, type FoodType, type MaterialId, type Player,
+  batchInputs, bonusesOf, slotOfDish, slotFamily, stoveBatchMaxOf, cookMs, cookReadyInMs, getDrinkType, getFoodType, getMaterialType, maxBatchWith,
+  cookYield, againCookQty, foundPairings, openRequest, regularVisits, REGULARS, REGULARS_ENABLED, type Cook, type DrinkId, type FoodEffect, type FoodType, type MaterialId, type Player,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { filterStoveRecipes, heldStoveCrops, isBaseFish, stoveRecipes } from './fishSupper.ts';
@@ -70,7 +70,7 @@ export interface CookingHooks {
   craved?(id: FoodType['id']): boolean;
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
   /** Start a batch of `qty` dishes on the open stove. */
-  start(stoveUid: number, food: FoodType, qty: number): void;
+  start(stoveUid: number, food: FoodType, qty: number, harvestDrink?: DrinkId): void;
   /** Collect the finished batch of the open stove. */
   collect(stoveUid: number): void;
 }
@@ -201,20 +201,21 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     if (can0 && (bonus > 0 || n < qty)) {
       info.append(el('div', 'catalog-sub', `Makes ${cookYield({ qty: n, bonus })} for this batch${bonus ? ` (+${bonus} included)` : ''}.`));
     }
-    const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => uid !== null && hooks.start(uid, f, n), can0 ? 'primary' : '');
+    const split = crop && can0 ? splitHarvest(f, p.materials, crop, n, hooks.eventDrinks?.() ?? false) : null;
+    const start = (amount: number) => {
+      if (uid !== null) hooks.start(uid, f, amount, split?.qty === amount ? split.drink : undefined);
+    };
+    const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => start(n), can0 ? 'primary' : '');
     b.disabled = can < 1;
     r.append(slot, info, b);
-    if (crop && can0) {
-      const split = splitHarvest(f, p.materials, crop, n, hooks.eventDrinks?.() ?? false);
-      if (split) {
-        const note = 'Leaves enough for ' + split.drink;
-        if (split.qty === n) info.append(el('div', 'catalog-sub cook-left', note));
-        else {
-          const alt = textButton('', () => uid !== null && hooks.start(uid, f, split.qty), 'cook-split');
-          const plates = bonus ? ' (' + cookYield({ qty: split.qty, bonus }) + ' total)' : '';
-          alt.append(el('span', '', 'Cook x' + split.qty + plates), el('span', '', note));
-          r.append(alt);
-        }
+    if (split) {
+      const note = 'Leaves enough for ' + getDrinkType(split.drink).name;
+      if (split.qty === n) info.append(el('div', 'catalog-sub cook-left', note));
+      else {
+        const alt = textButton('', () => start(split.qty), 'cook-split');
+        const plates = bonus ? ' (' + cookYield({ qty: split.qty, bonus }) + ' total)' : '';
+        alt.append(el('span', '', 'Cook x' + split.qty + plates), el('span', '', note));
+        r.append(alt);
       }
     }
     if (can < 1) b.title = shortText(inputs); // S-6: the chips already say what is missing

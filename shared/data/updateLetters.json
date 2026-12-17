@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-05",
+      "title": "Winter on the shore",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Walk through the south arch to see the snowy palms and Midwinter lights. Your view follows you from town.",
+        "Search the wet sand on both sides of the pier. Tap a treasure when you spot it. Each tide washes things up in different places.",
+        "Plant food side by side to make a timber bed. After cooking a smaller batch, check a free barrel for a matching brew.",
+        "Deep in the mine, tap Entry to retrace explored ground. Your lantern lights the next steps."
+      ],
+      "ps": "P.S. Quill has been following his own footprints in the snow."
+    },
+    {
       "id": "2026-12-17-04",
       "title": "A share for the barrel",
       "seal": "ale",

@@ -2,7 +2,8 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, getMaterialType, getMineBlock, mineDepthLook, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -18,7 +19,7 @@ export interface MineHud3d {
   show(on: boolean): void;
   refresh(run: DungeonRun): void;
   prospect(enabled: boolean): void;
-  prospectHint(run: DungeonRun, lit: ReadonlySet<number>, rig: CameraRig, from: { x: number; y: number }, t: number): void;
+  prospectHint(run: DungeonRun, lit: ReadonlySet<number>, seen: ReadonlySet<number>, rig: CameraRig, from: { x: number; y: number }, t: number): void;
   /** MINE LIFT: the deepest depth ever reached (Player.mineDeepest), shown next to the depth. */
   deepest(n: number): void;
   /** The portal arrow: hint (null = none), the screen point of the avatar and of the portal (CSS px). */
@@ -111,16 +112,17 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trace.title = next ? label + ' ' + getMaterialType(next.item).name : 'Clear ore trail';
     trace.setAttribute('aria-label', trace.title);
   }
-  function drawTrace(run: DungeonRun, rig: CameraRig) {
+  function drawTrace(run: DungeonRun, rig: CameraRig, steps = active?.steps, target = active?.cell) {
     for (const [index, mark] of marks.entries()) {
-      const cell = active?.steps[index];
+      const cell = steps?.[index];
       mark.hidden = cell === undefined;
       if (cell === undefined) continue;
       const solid = !!run.dig?.kinds[cell];
       const y = solid ? (run.dig?.cave ? nodeLook(cell).h : WALL_H) : 0.12;
       const p = rig.toScreen(oreAt.set(cell % run.map.cols + 0.5, y, Math.floor(cell / run.map.cols) + 0.5));
       mark.classList.toggle('cut', solid);
-      mark.classList.toggle('target', active?.cell === cell);
+      mark.classList.toggle('target', target === cell);
+      mark.classList.toggle('entry', returning);
       mark.style.transform = 'translate(' + p.x + 'px,' + p.y + 'px) rotate(45deg)';
     }
   }
@@ -153,7 +155,57 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     }
     pairLine.append(trace);
   }
-  top.append(depth, tripLine, pairLine, hpBar, ropeBar);
+  const entry = el('button', 'mine3d-entry', 'Entry');
+  entry.type = 'button';
+  entry.hidden = true;
+  entry.title = 'Trace the floor entrance. Climb out works anywhere.';
+  let returning = false;
+  let trail: number[] | null = null;
+  let trailKey = '';
+
+  function stopTrail() {
+    returning = false;
+    trailKey = '';
+    entry.hidden = true;
+    entry.setAttribute('aria-pressed', 'false');
+    resetTrace();
+  }
+  entry.onclick = () => {
+    if (returning) return stopTrail();
+    returning = true;
+    entry.setAttribute('aria-pressed', 'true');
+    resetTrace();
+    pairText.textContent = fallback;
+    bearing.hidden = true;
+    arrow.hidden = true;
+  };
+
+  function showTrail(run: DungeonRun, seen: ReadonlySet<number>, lit: ReadonlySet<number>, rig: CameraRig) {
+    const here = blockAt(run.player);
+    if (!returning) {
+      const spawn = blockAt(run.map.spawn);
+      const hidden = !seen.has(spawn.r * run.map.cols + spawn.c) || Math.abs(here.c - spawn.c) + Math.abs(here.r - spawn.r) < 3;
+      if (entry.hidden !== hidden) entry.hidden = hidden;
+      if (entry.textContent !== 'Entry') entry.textContent = 'Entry';
+      return false;
+    }
+    // Floor changes reset the HUD. Replan on a step, fresh light, digging or a hazard change.
+    const key = [here.c, here.r, seen.size, run.dig?.rev].join('/');
+    if (trailKey !== key) {
+      trailKey = key;
+      trail = entryTrail(run, seen);
+    }
+    if (!trail?.length) {
+      h.say?.(trail ? 'Back at the entrance. Climb out works anywhere.' : 'Trail blocked. You can climb out here.');
+      stopTrail();
+      return false;
+    }
+    const label = 'Entry (' + trail.length + ') \u00d7';
+    if (entry.textContent !== label) entry.textContent = label;
+    drawTrace(run, rig, litTrail(trail, lit, marks.length), trail.at(-1));
+    return true;
+  }
+  top.append(depth, tripLine, pairLine, hpBar, entry, ropeBar);
   const arrow = el('div', 'mine3d-arrow');
   arrow.hidden = true;
   arrow.title = 'The portal is this way';
@@ -193,18 +245,22 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     show(on) {
       top.hidden = !on;
       bar.setHidden(!on);
-      if (!on) { arrow.hidden = true; resetTrace(); }
+      if (!on) { arrow.hidden = true; stopTrail(); }
       document.body.classList.toggle('in-mine3d', on);
     },
     prospect(enabled) {
-      resetTrace();
+      stopTrail();
       pairLine.hidden = !enabled;
       lastPair = null;
     },
-    prospectHint(run, lit, rig, from, t) {
+    prospectHint(run, lit, seen, rig, from, t) {
+      if (run.status !== 'active' || run.player.ropeUpAt != null) {
+        if (returning || !entry.hidden || !trace.hidden) stopTrail();
+        return;
+      }
+      if (showTrail(run, seen, lit, rig)) return;
       // Route search is independent of the frame rate. Recheck immediately after a bag change.
       if (pairLine.hidden) return;
-      if (run.status !== 'active') return resetTrace();
       // Invalidate immediately when a step goes dark or the amount in the bag changes.
       const size = run.bag.slots.reduce((sum, slot) => sum + (slot.kind === 'material' ? slot.qty : 1), 0);
       if (size !== bagSize || active?.steps.some(cell => !lit.has(cell))) checkAfter = 0;
@@ -261,7 +317,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     },
     arrow(hint, from, to, t) {
       const onScreen = to.x > 24 && to.y > 60 && to.x < innerWidth - 24 && to.y < innerHeight - 90;
-      if (!hint || !hint.showArrow || onScreen) {
+      if (returning || !hint || !hint.showArrow || onScreen) {
         arrow.hidden = true;
         return;
       }

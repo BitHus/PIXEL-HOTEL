@@ -1013,7 +1013,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const portal = rig.toScreen(new THREE.Vector3(r.map.exit.c + 0.5, 0.6, r.map.exit.r + 0.5));
       const from = rig.toScreen(new THREE.Vector3(ax, 0.8, az));
       hud.arrow(hint, from, portal, t);
-      if (prospecting) hud.prospectHint(r, fog.lit, rig, from, t);
+      hud.prospectHint(r, fog.lit, fog.seen, rig, from, t);
       const ropeAt = r.player.ropeUpAt;
       hud.rope(ropeAt != null ? Math.max(0, Math.min(1, 1 - (ropeAt - r.timeMs) / ROPE_UP_MS)) : null);
       h.stage.renderer.render(scene, rig.camera);

@@ -82,10 +82,56 @@ it('merges neighbouring crops, keeps block seeds clear and removes the last bed 
   beds.set(plants);
   expect(parent.children).toHaveLength(1);
   const mesh = parent.children[0] as THREE.Mesh;
-  expect(mesh.geometry.getAttribute('position').count / 6).toBe(14);
-  expect(new THREE.Box3().setFromObject(mesh).max.x).toBe(2);
+  const bounds = new THREE.Box3().setFromObject(mesh);
+  expect(bounds.max.x).toBe(2);
+  expect(bounds.max.y).toBeCloseTo(4.229);
+  // No raised rail inside a continuous bed.
+  const pos = mesh.geometry.getAttribute('position');
+  for (let i = 0; i < pos.count; i++) {
+    if (pos.getX(i) === 1 && pos.getZ(i) > 0.18 && pos.getZ(i) < 0.82) expect(pos.getY(i)).toBeLessThan(4.019);
+  }
+  expect(pos.count / 3).toBeLessThan(110);
   beds.set(plants);
   expect(parent.children[0]).toBe(mesh);
   beds.set({});
   expect(parent.children).toHaveLength(0);
+});
+
+it('frames a raised bed independently and removes its footprint without touching a neighbouring block seed', () => {
+  const parent = new THREE.Group();
+  const beds = new CropBeds(parent);
+  const crop: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 100 };
+  const block: Plant = { ...crop, seed: 'stone_seed' };
+  const cells = { '4,3,7': crop, '4,4,8': crop, '4,4,9': block };
+  beds.set(cells);
+  const bounds = () => new THREE.Box3().setFromObject(parent);
+  expect(bounds().min.toArray()).toEqual([4, 4, 7]);
+  expect(bounds().max.z).toBe(9);
+  expect(bounds().max.y).toBeCloseTo(5.229);
+  const pos = (parent.children[0] as THREE.Mesh).geometry.getAttribute('position');
+  // Both independent end frames remain on the height change.
+  const tops = new Set<number>();
+  for (let i = 0; i < pos.count; i++) if (pos.getZ(i) === 8 && pos.getY(i) % 1 > 0.2) tops.add(Math.floor(pos.getY(i)));
+  expect([...tops].sort()).toEqual([4, 5]);
+  beds.set({ '4,3,7': crop, '4,4,9': block });
+  expect(bounds().max.z).toBe(8);
+  expect(bounds().max.y).toBeLessThan(5);
+  beds.set({ '4,4,9': block });
+  expect(parent.children).toHaveLength(0);
+});
+
+it('keeps a steel shovel bed to one mesh with only four corner posts', () => {
+  const parent = new THREE.Group();
+  const beds = new CropBeds(parent);
+  const plants: Record<string, Plant> = {};
+  for (let x = 0; x < 7; x++) for (let z = 0; z < 2; z++) {
+    plants[[x, 7, z].join(',')] = { seed: 'carrot_seed', plantedAt: 0, readyAt: 100 };
+  }
+  beds.set(plants);
+  expect(parent.children).toHaveLength(1);
+  const pos = (parent.children[0] as THREE.Mesh).geometry.getAttribute('position');
+  let caps = 0;
+  for (let i = 0; i < pos.count; i++) if (pos.getY(i) > 8.227) caps++;
+  expect(caps / 6).toBe(4);
+  expect(pos.count / 3).toBeLessThan(280);
 });

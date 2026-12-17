@@ -1,10 +1,10 @@
-import { brewCards, getDrinkType, maxBatchWith, type FoodType, type MaterialId, type Player } from '@pixel-hotel/shared';
+import { brewCards, getDrinkType, maxBatchWith, type DrinkId, type FoodType, type MaterialId, type Player } from '@pixel-hotel/shared';
 
 /** Try one barrel against the same harvest. Only a smaller cook spends less.
  * Keep the largest batch, favouring the seasonal recipe on a tie. */
 export function splitHarvest(food: FoodType, materials: Player['materials'], crop: MaterialId, limit: number, eventOpen: boolean) {
   if (!Object.hasOwn(food.inputs, crop)) return null;
-  let best: { qty: number; drink: string } | null = null;
+  let best: { qty: number; drink: DrinkId } | null = null;
   for (const card of brewCards(materials, eventOpen)) {
     if (!card.can || !card.inputs.some(i => i.id === crop)) continue;
     const rest = { ...materials };
@@ -13,7 +13,7 @@ export function splitHarvest(food: FoodType, materials: Player['materials'], cro
     if (!qty || (best && qty < best.qty)) continue;
     const drink = getDrinkType(card.id);
     if (best && qty === best.qty && !drink.event) continue;
-    best = { qty, drink: drink.name };
+    best = { qty, drink: card.id };
   }
   return best;
 }

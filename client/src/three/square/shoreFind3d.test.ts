@@ -11,6 +11,8 @@ it.each([true, false])('snow %s keeps one grounded mesh per tide item and hides 
   world.finds(wave, spots);
   const shapes = wave.items.map((id, i) => {
     const group = scene.getObjectByName('shore-' + id)!;
+    expect(group.visible).toBe(false);
+    world.reveal(id);
     expect(group.visible).toBe(true);
     expect(group.children).toHaveLength(1);
     expect([group.position.x, group.position.z]).toEqual(spots[i]);
@@ -21,11 +23,14 @@ it.each([true, false])('snow %s keeps one grounded mesh per tide item and hides 
     return group;
   });
   world.finds({ ...wave, slots: wave.slots.slice(1) }, spots);
+  for (const i of wave.slots.slice(1)) world.reveal(wave.items[i]!);
   expect(shapes.map(s => s.visible)).toEqual([false, true, true, true]);
   const next = beachTide({}, wave.nextAt);
   world.finds(next, spots);
   for (const [i, id] of next.items.entries()) {
     const group = shapes[wave.items.indexOf(id)]!;
+    expect(group.visible).toBe(false);
+    world.reveal(id);
     expect(group.visible).toBe(true);
     expect([group.position.x, group.position.z]).toEqual(spots[i]);
   }

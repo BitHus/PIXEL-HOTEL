@@ -7,7 +7,7 @@ const bag = { carrot: 7, potato: 3 };
 
 it('splits a harvest into soup and one cider without counting prep portions as crop costs', () => {
   const split = splitHarvest(soup, bag, 'carrot', 4, false)!;
-  expect(split).toEqual({ qty: 2, drink: 'Carrot cider' });
+  expect(split).toEqual({ qty: 2, drink: 'carrot_cider' });
   expect(cookYield({ qty: split.qty, bonus: 1 })).toBe(3);
   const fresh = createNewPlayer({ ...DEFAULT_NEW_PLAYER, materials: bag });
   const stove = fresh.items.find(i => i.typeId === 'stove')!;
@@ -22,7 +22,7 @@ it('splits a harvest into soup and one cider without counting prep portions as c
 
 it('checks every shared crop and declines splits that leave nothing to cook', () => {
   const stew = getFoodType('potato_stew');
-  expect(splitHarvest(stew, { turnip: 6, potato: 4 }, 'turnip', 4, false)).toEqual({ qty: 1, drink: 'Root ale' });
+  expect(splitHarvest(stew, { turnip: 6, potato: 4 }, 'turnip', 4, false)).toEqual({ qty: 1, drink: 'root_ale' });
   expect(splitHarvest(stew, { turnip: 6, potato: 2 }, 'turnip', 4, false)).toBeNull();
   expect(splitHarvest(soup, bag, 'turnip', 4, false)).toBeNull();
   expect(splitHarvest(soup, bag, 'carrot', 1, false)?.qty).toBe(1);
@@ -30,7 +30,7 @@ it('checks every shared crop and declines splits that leave nothing to cook', ()
 
 it('favours a seasonal barrel only when open and affordable', () => {
   const stock = { ...bag, pine_bough: 1 };
-  expect(splitHarvest(soup, stock, 'carrot', 4, false)?.drink).toBe('Carrot cider');
-  expect(splitHarvest(soup, stock, 'carrot', 4, true)?.drink).toBe('Pinewarm cider');
-  expect(splitHarvest(soup, bag, 'carrot', 4, true)?.drink).toBe('Carrot cider');
+  expect(splitHarvest(soup, stock, 'carrot', 4, false)?.drink).toBe('carrot_cider');
+  expect(splitHarvest(soup, stock, 'carrot', 4, true)?.drink).toBe('pinewarm_cider');
+  expect(splitHarvest(soup, bag, 'carrot', 4, true)?.drink).toBe('carrot_cider');
 });

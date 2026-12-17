@@ -53,3 +53,26 @@ it('puts all tide finds near the surf and away from the pier at every phase', ()
     }
   }
 });
+
+it('scatters each slot on either side of the pier, with occasional close pairs and room to tap', () => {
+  const westCounts = new Set<number>();
+  const sides = Array.from({ length: 4 }, () => new Set<boolean>());
+  let closest = Infinity, widest = 0;
+  for (let id = 5_980_000; id < 5_980_256; id++) {
+    const spots = tideSpots(id);
+    westCounts.add(spots.filter(([x]) => x < -4).length);
+    let gap = Infinity;
+    spots.forEach(([x, z], i) => {
+      sides[i]!.add(x < -4);
+      if (!onBeach([x,z]) || z <= 4 || Math.abs(x + 4) < 1.6) throw Error('Bad tide ' + id);
+      for (const [other] of spots.slice(i + 1)) gap = Math.min(gap, Math.abs(x - other));
+    });
+    closest = Math.min(closest, gap);
+    widest = Math.max(widest, gap);
+  }
+  expect(westCounts).toEqual(new Set([0,1,2,3]));
+  expect(sides.every(s => s.size === 2)).toBe(true);
+  expect(closest).toBeGreaterThanOrEqual(2.2);
+  expect(closest).toBeLessThan(2.6);
+  expect(widest).toBeGreaterThan(3);
+});

@@ -1,5 +1,6 @@
 // The shore is a 24 x 12 walkable rectangle. Keep the surf, piles and headlands outside it.
 import * as THREE from 'three';
+import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
 import { shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat, reducedMotion } from '../kit.ts';
@@ -42,7 +43,8 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     const tip = 8.52 + Math.sin(x * 0.78) * 0.23 + Math.cos(x * 1.65) * 0.11 - Math.max(0, Math.abs(x) - 12) * 0.82;
     slab(sea, x, -0.4, (tip + 4) / 2, 0.5, 0.13, tip - 4, 'cyan');
   }
-  slab(shore, 0, -0.62, 0, 25.2, 0.62, 12, 'cream');
+  if (snow) snowBeach(shore);
+  else slab(shore, 0, -0.62, 0, 25.2, 0.62, 12, 'cream');
   for (let i = 0; i < 50; i++) {
     const x = i * 0.5 - 12.25;
     const edge = 6.22 + 0.13 * Math.sin(x * 1.6) + rand() * 0.09;
@@ -62,8 +64,9 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   for (let i = 0; i < 215; i++) {
     const x = rand() * 24 - 12;
     const z = rand() * 11.6 - 5.8;
-    slab(shore, x, 0.003, z, 0.035 + rand() * 0.13, 0.009, 0.055, i % 5 ? 'sand' : 'white');
-    if (i % 4 === 0) slab(shore, x + 0.14, 0.003, z + 0.09, 0.06, 0.01, 0.05, 'tan');
+    const icy = snow && driftAt(x, z) !== 'cream';
+    slab(shore, x, 0.003, z, 0.035 + rand() * 0.13, 0.009, 0.055, icy ? 'silver' : i % 5 ? 'sand' : 'white');
+    if (i % 4 === 0) slab(shore, x + 0.14, 0.003, z + 0.09, 0.06, 0.01, 0.05, icy ? 'white' : 'tan');
   }
   for (const [x, z] of [[-9, 4], [-8, -4], [-2, 2.8], [4, -2.4], [8, 4.7], [10, -1], [3, 5.6]] as const) {
     const shell = part(x, 0.015, z);
@@ -111,6 +114,10 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       leaf.rotation.x = i % 2 ? -0.15 : 0.11;
       slab(leaf, 0, 0.12, 0.35, 0.46, 0.14, 0.85, 'forest').rotation.x = -0.41;
       slab(leaf, 0, 0.21, 1, 0.58, 0.15, 0.61, i % 2 ? 'green' : 'lime').rotation.x = 0.32;
+      if (snow) {
+        slab(leaf, 0, 0.25, 0.37, 0.4, 0.085, 0.75, 'white').rotation.x = -0.41;
+        slab(leaf, 0, 0.36, 1, 0.47, 0.08, 0.52, 'white').rotation.x = 0.32;
+      }
       slab(leaf, 0, -0.04, 1.48, 0.36, 0.13, 0.55, 'green').rotation.x = 0.78;
     }
     for (const dx of [-0.06, 0.62]) stone(tree, dx, height - 0.23, 0.09, 0.22, 'walnut');
@@ -120,24 +127,24 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       const x = side * (3.4 + i * 1.8);
       const h = 1.2 + rand() * 1.6;
       cyl(shore, 2.2, 2.5, h, 'slate', x, -0.52, -8.7, 7);
-      cyl(shore, 2.1, 2.28, 0.38, 'green', x, h - 0.52, -8.7, 7);
-      stone(shore, x, h, -8.3, 0.65 + rand(), i % 3 ? 'forest' : 'pine');
-      stone(shore, x + side * 0.62, h, -7.7, 0.53, 'lime');
+      cyl(shore, 2.1, 2.28, 0.38, snow ? 'silver' : 'green', x, h - 0.52, -8.7, 7);
+      stone(shore, x, h, -8.3, 0.65 + rand(), snow && i % 3 ? 'white' : i % 3 ? 'forest' : 'pine');
+      stone(shore, x + side * 0.62, h, -7.7, 0.53, snow ? 'silver' : 'lime');
     }
     for (let i = 0; i < 13; i++) {
       const z = i * 0.95 - 6;
       const x = side * (13.55 + rand() * 0.78);
       const h = 1.21 - 0.065 * i;
       stone(shore, x, 0, z, h + 0.72, i % 2 ? 'steel' : 'slate');
-      stone(shore, x, h, z, h + 0.47, i % 3 ? 'forest' : 'green');
-      stone(shore, x - side * 1.08, 0.19, z, 0.58, i % 2 ? 'lime' : 'green');
+      stone(shore, x, h, z, h + 0.47, snow && i < 10 && i % 3 ? 'white' : i % 3 ? 'forest' : 'green');
+      stone(shore, x - side * 1.08, 0.19, z, 0.58, snow && i < 9 ? 'silver' : i % 2 ? 'lime' : 'green');
     }
     palm(side * 12.85, 0.48, 2.9, side > 0 ? 3 : 3.8);
     palm(side * 4.65, 0.72, -6.94, 3.3);
     for (let i = 0; i < 10; i++) {
       const x = side * (2.4 + i);
-      stone(shore, x, 0.13, -6.2, 0.51 + rand() * 0.32, i % 3 ? 'green' : 'forest');
-      const bloom = i % 2 ? 'rose' : 'butter';
+      stone(shore, x, 0.13, -6.2, 0.51 + rand() * 0.32, snow && i % 3 ? 'white' : i % 3 ? 'green' : 'forest');
+      const bloom = snow ? (i % 2 ? 'crimson' : 'gold') : i % 2 ? 'rose' : 'butter';
       stone(shore, x, 0.58, -5.95, 0.17, bloom);
       stone(shore, x + 0.18, 0.46, -5.87, 0.11, bloom);
     }
@@ -165,8 +172,8 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   slab(shore, 0, -0.45, -9, 3.7, 0.44, 6, 'sand');
   for (let i = -2; i <= 2; i++) {
     const z = -12.06 + Math.abs(i) * 0.35;
-    stone(shore, i * 0.96, 0.32, z, 1.24, 'forest');
-    stone(shore, i * 0.96 + 0.35, 0.68, z + 0.46, 0.74, 'green');
+    stone(shore, i * 0.96, 0.32, z, 1.24, snow ? 'pine' : 'forest');
+    stone(shore, i * 0.96 + 0.35, 0.68, z + 0.46, 0.74, snow ? 'white' : 'green');
   }
   for (let i = 0; i < 17; i++) {
     slab(shore, 0, 0.016, -4.25 - i * 0.39, 3.15, 0.036, 0.36, i % 3 ? 'tan' : 'oak');
@@ -204,10 +211,11 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   }
   // Snow settles on the sheltered roof edges, with the fabric stripes still visible.
   if (snow) {
-    cyl(tower, 0.13, 0.67, 0.49, 'white', 0, 8.31, 0, 10);
+    dressShore(shore, stall, sign);
+    cyl(tower, 0.13, 0.86, 0.67, 'white', 0, 8.13, 0, 10);
     slab(sign, 0, 1.15, 0, 3.36, 0.09, 0.34, 'white');
     for (let i = 0; i < 9; i++) {
-      const depth = 0.39 + 0.095 * ((i * 3) % 5);
+      const depth = 1.15 + 0.125 * ((i * 3) % 5);
       const z = -1.08 + depth / 2;
       slab(stall, (i - 4) * 0.44, 2.44 - z * 0.234, z, 0.44, 0.085, depth, 'white').rotation.x = 0.23;
     }
@@ -281,8 +289,12 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
         }
         const [x, z] = spots[i]!;
         drop.position.set(x, 0, z);
-        drop.visible = true;
+        drop.visible = false;
       }
+    },
+    reveal(item: ThingId) {
+      const drop = drops.get(item);
+      if (drop) drop.visible = true;
     },
     storm(onPier: boolean, lit: boolean) {
       bottle.visible = onPier;

@@ -68,16 +68,21 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when either station opens).
   let eventDrinks = false;
+  let barrelRequest = 0;
+  // Only the most recent successful cooking choice. Nothing is reserved or saved.
+  let harvestDrink: DrinkId | undefined;
   let stoveEvent = false;
   let stoveRequest = 0;
   const brewing = createBrewingPanel(ui, {
     craved,
+    harvestDrink: () => harvestDrink,
     skills: () => store.skills,
     splicesFound: () => store.player.splicesFound,
     ingredientHint: (inputs) => ingredientHint(inputs, store.inv.materials),
     eventDrinks: () => eventDrinks,
     start: (barrelUid, drink) =>
       void api.startBrew(barrelUid, drink).then(async (ok) => {
+        if (ok && harvestDrink === drink) harvestDrink = undefined;
         const d = getDrinkType(drink);
         toast(ok ? `Brewing ${brewMugsOf(d.mugs, store.skills)} mugs of ${d.name}: ready in ${cookTimeText(brewMs(drink, store.skills))}.` : 'You need more crops, and a free barrel.');
         await after();
@@ -106,9 +111,12 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       };
     },
     ingredientHint: (inputs) => ingredientHint(inputs, store.player.materials),
-    start: (stoveUid, food, qty) =>
+    start: (stoveUid, food, qty, drink) =>
       void api.startCook(stoveUid, food.id, qty).then(async (ok) => {
-        if (ok) catchSupper.cooking(food.id, stoveUid);
+        if (ok) {
+          harvestDrink = drink;
+          catchSupper.cooking(food.id, stoveUid);
+        }
         toast(ok ? `Cooking ${qty} x ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.` : 'You need more crops.');
         await after();
       }),
@@ -302,13 +310,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       });
     },
     openBrewing(uid) {
+      const request = ++barrelRequest;
+      eventDrinks = false;
       brewing.open(uid);
       brewing.refresh(store.inv.materials);
       void api.getMidwinter().then((v) => {
-        if (v.open === eventDrinks) return;
-        eventDrinks = v.open;
+        if (request !== barrelRequest || !v.open || panels.open !== 'brewing' || brewing.barrelUid !== uid) return;
+        eventDrinks = true;
         brewing.refresh(store.inv.materials);
-      });
+      }).catch(() => {});
       brewing.setBrews(store.view.brews);
       panels.show('brewing');
     },

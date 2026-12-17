@@ -1,3 +1,8 @@
+import type { CameraRig } from '../core/cameraRig.ts';
+import { cameraOffset } from '../core/isoCamera.ts';
+import { createSnowfall3d } from '../realm/snowfall3d.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
+import { readEffects } from '../core/particles3d.ts';
 import * as THREE from 'three';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { beachTide, seasonForceFrom, seasonLookAt, getMaterialType, stormBottleProgress, type GameAPI } from '@pixel-hotel/shared';
@@ -19,7 +24,7 @@ const hints = {
   shore: 'Tap the storm bottle on the pier.',
   lighthouse: 'Light the striped tower. Tap the gold star.',
   nella: 'Beacon lit! Bring Nella a shell and driftwood.',
-  done: 'Tap a find to walk over and collect it.',
+  done: 'Search the wet sand for washed-up treasures.',
 };
 const speed = 5;
 
@@ -28,6 +33,8 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   scene.background = new THREE.Color(hex('sky'));
   const season = seasonLookAt(Date.now(), seasonForceFrom(pageSearch()));
   const world = createBeachScene(scene, (season?.snow ?? 0) > 0);
+  const snow = season?.snow ? createSnowfall3d(scene) : null;
+  snow?.setOn(readEffects() === 'full' && !prefersReducedMotion());
   const sun = new THREE.DirectionalLight(hex('cream'), 2);
   sun.position.set(-6, 11, 6);
   scene.add(sun, new THREE.HemisphereLight(hex('white'), hex('sand'), 1.95));
@@ -41,23 +48,17 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   const clock = el('span', 'shore-clock');
   title.append(el('strong', '', 'South Beach'), clock);
   bar.append(title, textButton('Castle Square', leave, 'shore-back'));
-  const note = el('div', 'shore-note', 'Tap a find to walk over and collect it.');
+  const note = el('div', 'shore-note', 'Search the wet sand for washed-up treasures.');
   note.setAttribute('role', 'status');
   const markers = el('div', 'shore-markers');
   const trade = textButton('Nella \u00b7 Swap', () => visit(), 'shore-nella');
-  const nearest = textButton('Collect nearest', () => {
-    if (!tide) return;
-    const i = [...tide.slots].sort((a,b) => distance(finds[a]!) - distance(finds[b]!))[0];
-    if (i !== undefined) collect(i);
-    else if (stage === 'shore' || stage === 'lighthouse') follow(stage);
-    else visit();
-  }, 'primary shore-nearest');
   const foot = el('div', 'shore-foot');
-  foot.append(note, nearest);
+  foot.append(note);
   panel.replaceChildren(deck, markers, trade, bar, foot);
   let live = true;
   let busy = false;
   let trading: (() => void) | null = null;
+  const spotted = new Set<number>();
   let finds: readonly Spot[] = [];
   let tide: ReturnType<typeof beachTide> | undefined;
   let request = 0;
@@ -106,7 +107,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   }
   function collect(i: number) {
     const wave = tide;
-    if (!wave || !wave.slots.includes(i)) return;
+    if (!wave || !spotted.has(i) || !wave.slots.includes(i)) return;
     walk(finds[i]!, () => {
       const item = wave.items[i]!;
       busy = true;
@@ -130,7 +131,9 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       if (stage !== next) note.textContent = next === 'done' && stage === 'nella' ? 'Beacon bottle packed for home!' : hints[next];
       stage = next;
       world.storm(stage === 'shore', stage === 'nella' || stage === 'done');
-      tide = beachTide(p.seen, Date.now());
+      const waveNow = beachTide(p.seen, Date.now());
+      if (waveNow.id !== tide?.id) spotted.clear();
+      tide = waveNow;
       second = -1;
       const wave = tide;
       finds = tideSpots(wave.id);
@@ -140,7 +143,9 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         const b = el('button', 'shore-find');
         b.type = 'button';
         b.addEventListener('click', () => collect(i));
+        b.hidden = true;
         b.dataset.slot = String(i);
+        if (spotted.has(i)) world.reveal(item);
         b.setAttribute('aria-label', 'Pick up ' + getMaterialType(item).name);
         return { button: b, spot: finds[i]! };
       });
@@ -151,7 +156,6 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         tiles.push({ button: b, spot: steps[step] });
       }
       markers.replaceChildren(...tiles.map(m => m.button));
-      nearest.textContent = tide.active ? 'Collect nearest' : stage === 'shore' ? 'Read bottle' : stage === 'lighthouse' ? 'Light tower' : 'Visit Nella';
     } catch {
       if (live && current === request) note.textContent = 'Could not load the shore. Revisit South Beach.';
     }
@@ -173,15 +177,13 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   function project(b: HTMLElement, [x,z]: Spot, y: number) {
     point.set(x,y,z).project(camera);
     const left = (point.x + 1) * 50;
-    if (b.dataset.slot !== undefined) {
-      // The hit area for a loose item must stay over its model, never pinned to a screen edge.
-      b.hidden = Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
-      b.style.left = left + '%';
-    } else b.style.left = THREE.MathUtils.clamp(left, 2600 / innerWidth, 100 - 2600 / innerWidth) + '%';
+    // Never pin a hidden find or character to the edge of the screen.
+    b.hidden = Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
+    b.style.left = left + '%';
     b.style.top = (1 - point.y) * 50 + '%';
   }
-  function frame(renderer: THREE.WebGLRenderer, dt: number, t: number) {
-    const dir = controls.direction();
+  function frame(renderer: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig) {
+    const dir = controls.direction(rig.yaw);
     if (dir) {
       const from = here();
       const dx = dir.x * speed * dt, dz = dir.z * speed * dt;
@@ -190,36 +192,45 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       if (next === from) player.stop();
       else player.walk([player.pos, { x: next[0] * U, y: next[1] * U }]);
     }
-    const w = innerWidth, h = innerHeight;
-    // Keep the tower and jetty in frame together on a shallow screen, even from the far end of the pier.
-    const wide = w >= 600 && w > h;
-    const span = Math.max(19.5, (wide ? 22.5 : 20) * w / h);
-    const height = span * h / w;
-    // Follow farther on narrow screens so both ends of the sand stay playable.
-    const x = wide ? THREE.MathUtils.clamp(player.pos.x / U * 0.25, -1.45, 1.45) : player.pos.x / U * 0.42;
-    const z = wide ? -2.1 : player.pos.y / U * 0.2;
-    camera.left = -span / 2;
-    camera.right = span / 2;
-    camera.top = height / 2;
-    camera.bottom = -height / 2;
-    camera.position.set(x + 4, 22, z + 18);
-    camera.lookAt(x, 0, z);
-    camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
     player.update(dt,t);
     if (!live) return; // A tap on the arch can close the trip on arrival.
     nella.update(dt,t);
+    // Keep the square camera untouched behind the beach. Only the point we follow changes.
+    const town = rig.camera;
+    const x = player.pos.x / U, z = player.pos.y / U;
+    const offset = cameraOffset(rig.yaw);
+    camera.left = town.left;
+    camera.right = town.right;
+    camera.top = town.top;
+    camera.bottom = town.bottom;
+    camera.zoom = town.zoom;
+    camera.position.set(x + offset.x, offset.y, z + offset.z);
+    camera.lookAt(x, 0, z);
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    snow?.update(dt, t, { x, y: 0, z });
+    // Search on foot. A find stays visible for this visit, even after turning away.
+    if (tide) for (const i of tide.slots) {
+      if (!spotted.has(i) && distance(finds[i]!) <= 5) {
+        spotted.add(i);
+        world.reveal(tide.items[i]!);
+      }
+    }
     world.update(t);
     renderer.render(scene,camera);
-    for (const m of tiles) project(m.button, m.spot, m.button.dataset.slot !== undefined ? 0.3 : reducedMotion() ? 0.4 : 0.4 + Math.sin(t * 3 + m.spot[0]) * 0.1);
-    project(trade, [7,-2], 2.35 + 26 * span / w);
-    trade.style.left = 'clamp(54px, ' + trade.style.left + ', calc(100% - 54px))';
+    for (const m of tiles) {
+      const slot = m.button.dataset.slot;
+      if (slot !== undefined && !spotted.has(Number(slot))) continue;
+      project(m.button, m.spot, slot !== undefined ? 0.3 : reducedMotion() ? 0.4 : 0.4 + Math.sin(t * 3 + m.spot[0]) * 0.1);
+    }
+    if (distance(counter) > 5) trade.hidden = true;
+    else project(trade, [7,-2], 2.35 + 26 * (camera.top - camera.bottom) / camera.zoom / innerHeight);
     const now = Date.now();
     if (tide && second !== Math.floor(now / 1000)) {
       second = Math.floor(now / 1000);
       if (now >= tide.nextAt) void refresh();
       const left = Math.max(0, Math.ceil((tide.nextAt-now)/1000));
-      clock.textContent = tide.slots.length + ' left \u00b7 Next tide ' + Math.floor(left/60) + ':' + String(left%60).padStart(2,'0');
+      clock.textContent = 'Next tide ' + Math.floor(left/60) + ':' + String(left%60).padStart(2,'0');
     }
   }
   function dispose() {
@@ -229,6 +240,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     trading?.();
     player.dispose();
     nella.dispose();
+    snow?.dispose();
     world.dispose();
     scene.clear();
   }
