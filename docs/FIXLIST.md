@@ -23,6 +23,7 @@ SEEN OK: bag filter chips + 'Seeds' header (412-108, 360-13); 'Another one (1)' 
 NOT REACHED: tip jar (not found on the bar at the zooms I used), tray of 4-5 mugs and pitcher (need renown rank 2-3), the new clothes' icons (a new player owns only the picked top + legs: shared/src/newPlayer.ts EI-R2, so CLAUDE.md's '13 start clothes' line is stale), coordinator checks 2 (kitchen hearth flicker, great hall hearth strips) and 3 at 360 ('Carry' / 'Hand over' verbs): the dev server reloaded mid-run and lost the hook; kitchen hearth not found in the dev views I took.
 
 ## OWNER 17 DEC PHOTOS (phone, 01:51-01:55, build before today's ships)
+- [ ] OP-12 City floors (square and town) look random: different stone patterns that do not form one whole. One calm ground style: one stone pattern on the plaza, clear paths, soft edges, no random patches (memory lego-baseplate-ground, ART-ONE-WORLD-LOOK).
 - [ ] OP-1 Starter tavern must be perfect: rug skewed and half under the table, chairs untidy; every layout straight, centred, no overlap, with a test.
 - [ ] OP-2 'Out of turnips' toast stays on screen (three shots).
 - [ ] OP-3 Kitchen hearth / chimney looks detached and floating; room looks cut off and messy.
