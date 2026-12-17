@@ -1,3 +1,4 @@
+17 Dec, A share for the barrel. Guided harvesting, cooking with a brew in mind and optional ore hauling. Check version.json for publication.
 17 Dec, Along the tideline. Beach movement, continuous inventory, shovel bed sizes, seed plans, ore traces and optional crypt bell run. Check version.json for publication.
 17 Dec published 483cbe03. Room at the table. Guest progression, inn and lobby arrangement, quiet seeds, food rows and wider Random Blocks selection. Check the deployed build through version.json.
 16 Dec follow-up, letter 38. Local Coat rack outfits, cellar tap preview and Upstairs, shared ingredients on discovered pairings and shell furniture tide signal. Pier kit, stream diversion and Hotbar after block harvests.

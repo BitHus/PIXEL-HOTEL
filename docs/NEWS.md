@@ -1,3 +1,5 @@
+2026-12-17 [Harvest / Stove] Tap ripe food with empty hands and pick one neighbour per press. Split a harvest between dinner and a brew at the stove.
+2026-12-17 [Mine] After two ore types, try Haul for another visible deposit that fits in the bag.
 2026-12-17 [South Beach / Bag] Walk the shore year round with keys, stick or taps. Look for loose finds by the tide and walk back north. One continuous bag keeps block seeds beside blocks.
 2026-12-17 [Farm / Mine / Crypt] Plan a seed purchase for a batch, extend beds with forged shovels, trace visible ore and try a timed three-flame run at the bell on select floors.
 2026-12-17 [Tavern / Hotel] Start with two guests and gain one place per level up to eight, plus bonuses. See the oak bar, continuous runner, copper stove, movable canopy and Grand Hotel reading corner.

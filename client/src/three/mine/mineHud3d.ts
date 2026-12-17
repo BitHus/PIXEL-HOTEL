@@ -7,7 +7,7 @@ import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { nodeLook, WALL_H } from './mineLayout.ts';
-import { oreTraces, type OreTrace } from './oreTrace.ts';
+import { carriedOre, oreTraces, type OreTrace } from './oreTrace.ts';
 import { nextProspect, orePair, prospectBlocked } from './prospect.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
@@ -68,25 +68,47 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   });
   let choices: OreTrace[] = [];
   let active: OreTrace | undefined;
+  let load: OreTrace | undefined;
+  let bagSize = 0;
   function resetTrace() {
     active = undefined;
     choices = [];
+    load = undefined;
     trace.hidden = true;
     for (const mark of marks) mark.hidden = true;
     checkAfter = 0;
   }
   trace.onclick = () => {
     active = choices[active ? choices.indexOf(active) + 1 : 0];
+    load = active?.haul ? active : undefined;
     checkAfter = 0;
   };
   function updateTrace(run: DungeonRun, lit: ReadonlySet<number>) {
-    choices = oreTraces(run, lit);
+    choices = oreTraces(run, lit, count === 2 ? 'haul' : 'pair');
+    if (load?.haul) {
+      const { item, cell, haul } = load;
+      if (!run.dig?.kinds[cell] && carriedOre(run, item) > haul.carried) {
+        fallback = getMaterialType(item).name + ' packed. Climb out';
+        pairText.textContent = fallback;
+        active = undefined;
+        load = undefined;
+      } else if (!run.dig?.kinds[cell] && run.drops?.some(d => d.item === item && !d.full)) {
+        // Follow through the magnet delay, without reporting the haul before it is in the bag.
+        active = undefined;
+        choices = [];
+        const pickup = 'Pick up ' + getMaterialType(item).name;
+        if (pairText.textContent !== pickup) pairText.textContent = pickup;
+      } else if (!choices.some(route => route.cell === cell)) {
+        load = undefined;
+        pairText.textContent = fallback;
+      }
+    }
     active = choices.find(route => route.cell === active?.cell);
     const next = choices[active ? choices.indexOf(active) + 1 : 0];
     trace.hidden = !choices.length;
-    const label = !active ? 'Trace' : next ? 'Next' : 'Clear';
+    const label = !active ? (count === 2 ? 'Haul' : 'Trace') : next ? 'Next' : 'Clear';
     if (trace.textContent !== label) trace.textContent = label;
-    trace.title = next ? 'Trace ' + getMaterialType(next.item).name : 'Clear ore trail';
+    trace.title = next ? label + ' ' + getMaterialType(next.item).name : 'Clear ore trail';
     trace.setAttribute('aria-label', trace.title);
   }
   function drawTrace(run: DungeonRun, rig: CameraRig) {
@@ -113,7 +135,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     count = pair.length;
     checkAfter = 0;
     pairLine.classList.toggle('done', count === 2);
-    fallback = blocked ?? (count === 2 ? 'Ore pair complete! Climb out to keep both.' : count ? 'Find a different ore' : 'Try collecting 2 ore types');
+    fallback = blocked ?? (count === 2 ? 'Pair packed. Climb out' : count ? 'Find a different ore' : 'Try collecting 2 ore types');
     pairText.textContent = fallback;
     bearing.hidden = true;
     pairLine.replaceChildren(pairText, bearing);
@@ -181,12 +203,22 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     },
     prospectHint(run, lit, rig, from, t) {
       // Route search is independent of the frame rate. Recheck immediately after a bag change.
-      if (pairLine.hidden || count === 2) return;
+      if (pairLine.hidden) return;
       if (run.status !== 'active') return resetTrace();
+      // Invalidate immediately when a step goes dark or the amount in the bag changes.
+      const size = run.bag.slots.reduce((sum, slot) => sum + (slot.kind === 'material' ? slot.qty : 1), 0);
+      if (size !== bagSize || active?.steps.some(cell => !lit.has(cell))) checkAfter = 0;
+      bagSize = size;
+      if (load?.haul && run.dig?.kinds[load.cell]) load.haul.carried = carriedOre(run, load.item);
       if (t >= checkAfter) updateTrace(run, lit);
       drawTrace(run, rig);
       if (t < checkAfter) return;
       checkAfter = t + 0.3;
+      if (count === 2 && !active) {
+        bearing.hidden = true;
+        if (!load && pairText.textContent !== fallback) pairText.textContent = fallback;
+        return;
+      }
       const cell = active?.cell ?? nextProspect(run, lit);
       const kind = cell === null ? null : run.dig?.kinds[cell];
       if (cell === null || !kind) {
@@ -196,7 +228,9 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
         }
         return;
       }
-      const text = active ? 'Trace ' + getMineBlock(kind).name + ' (' + active.steps.length + ')' : `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
+      const text = active?.haul
+        ? (active.haul.space === 'stack' ? 'Stack ' : 'Slot ') + getMaterialType(active.item).name + ' (' + active.steps.length + ')'
+        : active ? 'Trace ' + getMineBlock(kind).name + ' (' + active.steps.length + ')' : `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
       if (pairText.textContent !== text) pairText.textContent = text;
       // Project at the same height as the player so the arrow follows camera rotation.
       const cols = run.map.cols;

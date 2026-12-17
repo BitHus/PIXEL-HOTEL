@@ -36,6 +36,8 @@ The next service shift uses the [Travellers Rest cellar and meal study](RESEARCH
 
 ### Solo play first
 
+[~] FH-B, KITCHEN and MI-10. Pick follows a ripe bed for one harvest per press. The stove can leave enough of the selected crop for a brew. Haul helps fill existing stacks after the first two ore types. Next test an uninterrupted field to stove to barrel trip with a full bag, a half-grown row and a busy barrel. Keep watering optional. Expand the farm visually around player-chosen beds. Check return paths before adding deeper mine branches.
+
 [~] UI across every route (three, ongoing, Q no). The bag now flows without tabs or headings and keeps block seeds next to blocks. Check every new batch with a returning player, a fresh bag, touch and keyboard. Keep the warm pixel style and familiar water. Next review the shop purchase row, map exits, station prompts and button text at 320 px and landscape. Check long item names, overlapping actions, readable contrast and a clear way back. Test the active festival and ordinary days.
 [~] South Beach (three, Q no). Walk via the south arch in any season, search the waterline and leave on foot even between tides. Keep the existing layout. Next verify the winter and summer return paths on a phone and decide how to share the shore with friends.
 [~] Farm, mine and crypt. Forged shovels now guide longer food beds and the stall counts seeds for a batch. Verify a harvest through to dinner next. Ore traces guide visible deposits. Try a deeper mine route with a hauling choice next. The optional three-flame bell wing tests a timed escape before expanding crypt floor variety. Keep the daily race separate.

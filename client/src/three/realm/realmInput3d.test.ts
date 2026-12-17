@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { OrthographicCamera, Vector3 } from 'three';
-import { getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type RealmCell } from '@pixel-hotel/shared';
+import { getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { createRealmInput3d, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
@@ -8,24 +8,65 @@ afterEach(() => { vi.unstubAllGlobals(); });
 
 function controls() {
   vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 640);
+  const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 30);
+  camera.position.set(5, 12, 4.5);
+  camera.rotation.x = -Math.PI / 2;
+  camera.updateMatrixWorld();
   const grid = newGrid(1, 1, REALM_MAX);
   for (const x of [4, 5]) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
-    standFree() {}, setAir() {},
+    feet: { x: 4, y: 4, z: 4 }, standFree() {}, setAir() {}, stop() {},
   };
   const actions: string[] = [];
+  const plants: Record<string, Plant> = {};
   let time = 0;
   const input = createRealmInput3d({
     canvas: new EventTarget(), grid: () => grid, walker: () => walker,
-    realm: () => null, fx: () => null, clock: () => time, bonus: () => 0,
-    stick: () => ({ x: 0, y: 0, m: 0 }), camera: { toCamera: () => ({ x: 0, z: 1 }) },
+    realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
+    moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
+    stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
     act: async (kind: string) => { actions.push(kind); return null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
-  return { input, actions, tick };
+  return { input, actions, tick, plants };
 }
+
+it('ends a mining drag at a ripe crop and never repeats into its soil', () => {
+  const { input, actions, tick, plants } = controls();
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  input.press({ x: 90, y: 320 });
+  input.move({ x: 270, y: 320 });
+  tick(REPEAT_MS + 1);
+  delete plants['5,3,4'];
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual(['punch']);
+});
+
+it.each(['action', 'press'] as const)('ends %s when a plant appears under a held punch', method => {
+  const { input, actions, tick, plants } = controls();
+  if (method === 'action') input.action(true);
+  else input.press({ x: 270, y: 320 });
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual(['punch', 'punch']);
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  tick(REPEAT_MS + 1);
+  delete plants['5,3,4'];
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual(['punch', 'punch']);
+});
+
+it.each([4, 9])('requires a new press after targeting a crop with readyAt %i', readyAt => {
+  const { input, actions, tick, plants } = controls();
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt };
+  input.action(true);
+  delete plants['5,3,4'];
+  tick(REPEAT_MS + 1);
+  expect(actions).toEqual([readyAt === 4 ? 'pick' : 'punch']);
+});
 
 it('ends a held Plant on depletion and requires a fresh press to punch', () => {
   const { input, actions, tick } = controls();

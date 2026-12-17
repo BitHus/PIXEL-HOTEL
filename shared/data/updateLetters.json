@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-04",
+      "title": "A share for the barrel",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "With empty hands, tap a ripe crop on Your Land. Press Pick for each ripe neighbour of the same kind.",
+        "When you see Done, the soil is safe. Move away or change tools to start something else.",
+        "At the stove, choose a crop and try Max. Look for a smaller batch that leaves enough for a brew.",
+        "In the mine, gather two kinds of ore. Try Haul to find another visible vein that fits in your bag."
+      ],
+      "ps": "P.S. Quill counted seven carrots. Now he says he counted six."
+    },
+    {
       "id": "2026-12-17-03",
       "title": "Along the tideline",
       "seal": "ale",

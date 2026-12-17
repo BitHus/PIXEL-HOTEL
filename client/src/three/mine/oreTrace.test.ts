@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { digCellCenter, newCaveRun, RUN_BAG_SLOTS, type MineBlockId } from '@pixel-hotel/shared';
+import { digCellCenter, newCaveRun, MATERIAL_STACK_MAX, RUN_BAG_SLOTS, type MineBlockId } from '@pixel-hotel/shared';
 import { oreTraces } from './oreTrace.ts';
 
 function fixture(kinds: (MineBlockId | '')[], cols = kinds.length) {
@@ -53,5 +53,57 @@ describe('ore survey', () => {
     run.bag.slots = [];
     run.status = 'left';
     expect(oreTraces(run, lit)).toEqual([]);
+  });
+});
+
+describe('optional haul after a pair', () => {
+  function hauling() {
+    const f = fixture(['', 'copper', 'stone', 'coal'], 2);
+    f.run.bag.slots.push(
+      { kind: 'material', id: 'coal', qty: MATERIAL_STACK_MAX - 2 },
+      { kind: 'material', id: 'iron_ore', qty: 1 },
+    );
+    return f;
+  }
+
+  it('offers an existing stack before opening a fresh slot, keeping pair completion intact', () => {
+    const { run, lit } = hauling();
+    const before = structuredClone(run);
+    expect(oreTraces(run,lit)).toEqual([]);
+    expect(oreTraces(run,lit,'haul')).toEqual([
+      { item: 'coal', cell: 3, steps: [2,3], haul: { space: 'stack', carried: MATERIAL_STACK_MAX - 2 } },
+      { item: 'copper_ore', cell: 1, steps: [1], haul: { space: 'slot', carried: 0 } },
+    ]);
+    expect(run).toEqual(before);
+    run.bag.slots.pop();
+    expect(oreTraces(run,lit,'haul')).toEqual([]);
+  });
+
+  it('allows only stacks that can take a whole roll in a full bag, including Prospector', () => {
+    const { run, lit } = hauling();
+    run.player.bagSlots = 2;
+    const find = () => oreTraces(run,lit,'haul').map(route => route.item);
+    expect(find()).toEqual(['coal']);
+    run.player.skill = { oreBonusPct: 8 };
+    expect(find()).toEqual([]);
+    run.player.bagSlots = 3;
+    expect(find()).toEqual(['copper_ore', 'coal']);
+    run.player.bagSlots = 2;
+    run.player.skill = {};
+    run.bag.slots[0] = { kind: 'material', id: 'coal', qty: MATERIAL_STACK_MAX };
+    expect(find()).toEqual([]);
+  });
+
+  it('drops the choice when the path goes dark, the target breaks, or the trip ends', () => {
+    const { run,lit } = hauling();
+    lit.delete(2);
+    expect(oreTraces(run,lit,'haul').map(r => r.item)).toEqual(['copper_ore']);
+    run.dig!.kinds[1] = '';
+    run.map.blocks[1] = 'floor';
+    lit.delete(3);
+    expect(oreTraces(run,lit,'haul')).toEqual([]);
+    lit.add(3);
+    run.status = 'left';
+    expect(oreTraces(run,lit,'haul')).toEqual([]);
   });
 });

@@ -4,6 +4,7 @@
 // Cooking: what is on the stove and the time left. Ready: Collect (the dishes never reach the bag by themselves).
 // Dishes stack in the bag, go on the menu and the stall, and into the dungeon in the lunch box.
 
+import { splitHarvest } from './splitHarvest.ts';
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
@@ -64,6 +65,7 @@ export function recipeCraving(name: string): HTMLElement {
 }
 
 export interface CookingHooks {
+  eventDrinks?(): boolean;
   gardenWalk?(): (() => void) | null;
   craved?(id: FoodType['id']): boolean;
   ingredientHint?(inputs: readonly RecipeInput[]): string | null;
@@ -202,6 +204,19 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => uid !== null && hooks.start(uid, f, n), can0 ? 'primary' : '');
     b.disabled = can < 1;
     r.append(slot, info, b);
+    if (crop && can0) {
+      const split = splitHarvest(f, p.materials, crop, n, hooks.eventDrinks?.() ?? false);
+      if (split) {
+        const note = 'Leaves enough for ' + split.drink;
+        if (split.qty === n) info.append(el('div', 'catalog-sub cook-left', note));
+        else {
+          const alt = textButton('', () => uid !== null && hooks.start(uid, f, split.qty), 'cook-split');
+          const plates = bonus ? ' (' + cookYield({ qty: split.qty, bonus }) + ' total)' : '';
+          alt.append(el('span', '', 'Cook x' + split.qty + plates), el('span', '', note));
+          r.append(alt);
+        }
+      }
+    }
     if (can < 1) b.title = shortText(inputs); // S-6: the chips already say what is missing
     return r;
   };

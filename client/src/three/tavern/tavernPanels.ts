@@ -66,8 +66,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
 
   const craved = (id: string): boolean => stageOpen('cravings') && isCraved(id, store.view.craved ?? []);
 
-  // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when the barrel opens).
+  // EV3-1: the festive recipe shows only while Midwinter Lights runs (read when either station opens).
   let eventDrinks = false;
+  let stoveEvent = false;
+  let stoveRequest = 0;
   const brewing = createBrewingPanel(ui, {
     craved,
     skills: () => store.skills,
@@ -94,6 +96,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const needsTurnips = () => (store.player.materials.turnip ?? 0) < 1 && (store.player.materials.turnip_seed ?? 0) > 0;
   const cooking = createCookingPanel(ui, {
     craved,
+    eventDrinks: () => stoveEvent,
     gardenWalk: () => {
       if (!garden?.available() || !needsTurnips()) return null;
       return () => {
@@ -310,11 +313,18 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       panels.show('brewing');
     },
     openCooking(uid) {
+      const request = ++stoveRequest;
+      stoveEvent = false;
       cooking.open(uid);
       cooking.setBonus(prepBonus(h.items(), h.room(), uid, store.skills));
       cooking.refresh(store.player);
       cooking.setCooks(store.view.cooks);
       panels.show('cooking');
+      void api.getMidwinter().then((v) => {
+        if (request !== stoveRequest || !v.open || panels.open !== 'cooking' || cooking.stoveUid !== uid) return;
+        stoveEvent = true;
+        cooking.refresh(store.player);
+      }).catch(() => {});
     },
     openTaps() {
       drawTaps();

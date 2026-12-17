@@ -42,6 +42,18 @@
 .recipe-grid .recipe-card .recipe-needs { display: flex; flex-wrap: wrap; gap: 3px; }
 .panel-frame.ui-panel .recipe-grid .recipe-card .btn { flex: 0 0 auto; width: 100%; height: auto; min-height: 44px; margin-top: auto; }
 
+.panel-frame.ui-panel .recipe-grid .recipe-card .btn.cook-split {
+  display: grid;
+  gap: 3px;
+  margin-top: 3px;
+  padding: 6px 4px;
+  font-size: var(--fs-sm);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.35;
+}
+.recipe-card .cook-split span:last-child, .recipe-card .catalog-sub.cook-left { color: #a8e6b8; }
+
 /* Have/need: green when enough, red when short (the chip text stays dark on its light chip). */
 .recipe-grid .recipe-needs .need.ok { background: #a8e6b8; color: var(--night); box-shadow: 0 0 0 1px #265c42; }
 .recipe-grid .recipe-needs .need.short { background: #f6757a; color: var(--night); }
