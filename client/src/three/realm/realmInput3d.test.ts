@@ -1,6 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { OrthographicCamera, Vector3 } from 'three';
-import { getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
+import { baseCell, breakable, getCell, kindIndex, newGrid, R_AIR, R_WATER, REALM_MAX, realmPlaceProblem, setCell, type Plant, type RealmCell } from '@pixel-hotel/shared';
 import { createRealmInput3d, REPEAT_MS, type RealmInputHooks } from './realmInput3d.ts';
 
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
@@ -206,4 +206,76 @@ it('LAND HOLD: a released drag never acts on the far cell', () => {
   walker.feet = { x: 12, y: 4, z: 4 };
   tick(REPEAT_MS + 1);
   expect(acts).toHaveLength(1);
+});
+
+/** HOLD AND SWEEP: a row x 2..15 (y 3, z 4) with sweepHit; `ground` columns keep the seed's own kind (natural), the rest are placed blocks. */
+function sweepRow(ground: number[]) {
+  vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 640);
+  const camera = new OrthographicCamera(-8, 8, 8, -8, 0.1, 30);
+  camera.position.set(9, 12, 4.5);
+  camera.rotation.x = -Math.PI / 2;
+  camera.updateMatrixWorld();
+  const grid = newGrid(1, 1, REALM_MAX);
+  for (let x = 2; x <= 15; x++) {
+    const base = baseCell(1, 1, x, 3, 4);
+    const placed = grid.palette[base] === 'dirt' ? 'stone' : 'dirt';
+    setCell(grid, x, 3, 4, ground.includes(x) ? base : kindIndex(grid, placed));
+  }
+  const walker = {
+    body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+  };
+  const hits: string[] = [];
+  const picks: string[] = [];
+  const plants: Record<string, Plant> = {};
+  let time = 0;
+  const input = createRealmInput3d({
+    canvas: new EventTarget(), grid: () => grid, walker: () => walker,
+    realm: () => ({ plants }), fx: () => null, clock: () => time, bonus: () => 0,
+    moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
+    harvest: { now: () => 5, pick: async (c: RealmCell) => { picks.push(`${c.x}`); delete plants[`${c.x},${c.y},${c.z}`]; } },
+    act: async (_kind: string, c: RealmCell) => { hits.push(`act ${c.x}`); return null; },
+    // One beat breaks a block or picks a ripe crop (the API's punch).
+    sweepHit: async (c: RealmCell) => {
+      const k = `${c.x},${c.y},${c.z}`;
+      hits.push(`${c.x}`);
+      if (plants[k]) delete plants[k];
+      else setCell(grid, c.x, c.y, c.z, R_AIR);
+      return null;
+    },
+  } as unknown as RealmInputHooks);
+  const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
+  const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
+  const ripe = (x: number) => { plants[`${x},3,4`] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 }; };
+  return { input, hits, picks, tick, px, ripe, grid };
+}
+
+it('TESTER 18 DEC H2: a sweep that starts on a ripe crop goes on over the other ripe crops', () => {
+  const { input, hits, picks, tick, px, ripe } = sweepRow([]);
+  for (const x of [4, 5, 6]) ripe(x);
+  input.press({ x: px(4), y: 320 });
+  expect(picks).toEqual(['4']); // the press's own crop
+  input.move({ x: px(5), y: 320 });
+  input.move({ x: px(6), y: 320 });
+  for (let i = 0; i < 4; i++) tick(REPEAT_MS + 1);
+  expect(hits).toEqual(['5', '6']); // both dragged-over crops, never their host blocks
+  input.release({ x: px(6), y: 320 }, false);
+});
+
+it('TESTER 18 DEC M1: a passing sweep breaks placed blocks but leaves the natural ground; a ground press digs on', () => {
+  const placed = sweepRow([5]);
+  expect(breakable(placed.grid, 5, 3, 4)).toBe(true);
+  placed.input.press({ x: placed.px(4), y: 320 });
+  placed.input.move({ x: placed.px(5), y: 320 });
+  placed.input.move({ x: placed.px(6), y: 320 });
+  for (let i = 0; i < 6; i++) placed.tick(REPEAT_MS + 1);
+  expect(placed.hits).toEqual(['act 4', '4', '6']); // 5 is the land's own ground: left alone
+  const dig = sweepRow([4, 5]);
+  dig.input.press({ x: dig.px(4), y: 320 });
+  dig.input.move({ x: dig.px(5), y: 320 });
+  for (let i = 0; i < 4; i++) dig.tick(REPEAT_MS + 1);
+  expect(dig.hits).toEqual(['act 4', '4', '5']);
 });

@@ -143,13 +143,26 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let rendered: (InvEntry | null)[] = [];
   let quickId: string | null = null;
   let quickSlot: number | null = null;
+  /** TESTER 18 DEC M2: the tool shortcut (a rod on the hotbar) is device state, never the save: kept across a reload (paintBar still drops
+   *  it when the tool is gone or no visible slot is free). Read once, on the first refresh. */
+  const QUICK_KEY = 'hotbarQuickTool';
+  let quickRead = false;
+  const setQuick = (id: string | null): void => {
+    quickId = id;
+    try {
+      if (id === null) storage.remove(QUICK_KEY);
+      else storage.set(QUICK_KEY, id);
+    } catch {
+      /* a blocked storage only means the shortcut is not kept over a reload */
+    }
+  };
   let reserving: Promise<void> | null = null;
   // Only free a real slot when there is no visible space. Return its entire stack to the bag.
   async function pinQuick(id: string): Promise<void> {
     if (reserving) await reserving;
     if ([...toolAt.values()].includes(toolKey(id))) return;
     if (toolHeld && toolHeld === quickId && quickId !== id) { dropTool(); select(null); }
-    quickId = id;
+    setQuick(id);
     const visible = inv.hotbar.slice(0, visibleSlots());
     const tools = h.toolSlots?.() ?? [];
     const reserve = tools.length;
@@ -352,7 +365,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return;
       }
       if (toolHeld === e.id) { dropTool(); select(null); }
-      quickId = null;
+      setQuick(null);
       paintBar();
       drawer.refresh(stacks);
     },
@@ -466,7 +479,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
    */
   async function putOnBar(e: { id: string; hotbar: number | null }): Promise<void> {
     if (reserving) await reserving;
-    quickId = null;
+    setQuick(null);
     const pickedSlot = selected !== null && !toolAt.has(selected) ? selected : null;
     const put = hotbarPutSlot(inv.hotbar, e.id, pickedSlot, toolReserve(), visibleSlots());
     if (!put) return;
@@ -511,6 +524,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return { id: g.id, name: g.name, icon: live?.icon ?? gearIconUrl(g.id), title: live?.title ?? 'Used automatically' };
     });
     stacks = inventoryEntries(inv, p.wardrobe, [...starterTools(p.gear), ...tools], p.potions);
+    if (!quickRead) {
+      quickRead = true;
+      if (quickId === null) quickId = storage.get(QUICK_KEY) ?? null;
+    }
     paintBar();
     drawer.refresh(stacks);
   }
