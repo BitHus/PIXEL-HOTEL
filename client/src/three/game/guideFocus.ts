@@ -49,6 +49,17 @@ export function cookTarget(stepId: string | null, own: GuideV2Target | null, dis
  */
 export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
 
+/** Seeds stay in the bag until chosen. Only a selected seed with the drawer
+ * closed is ready to plant. Never put it in a slot on the player's behalf. */
+export function turnipPrompt(bag: { count: number; held: boolean; open: boolean }, slotVisible: boolean, filtered: boolean) {
+  if (bag.count < 1) return { aim: 'none', line: 'Get turnip seeds at the Seed Barrow', short: 'Need turnip seeds' } as const;
+  if (bag.held) return bag.open ? { aim: 'bag', line: 'Close your bag to plant turnips', short: 'Close bag' } as const : null;
+  if (bag.open && filtered) return { aim: 'search', line: 'Clear search to see turnip seeds', short: 'Clear search' } as const;
+  if (bag.open) return { aim: 'cell', line: 'Tap the turnip seeds in your bag', short: 'Pick turnip seeds' } as const;
+  if (slotVisible) return { aim: 'slot', line: 'Tap the turnip seeds on your hotbar', short: 'Pick turnip seeds' } as const;
+  return { aim: 'bag', line: 'Open your bag for turnip seeds', short: 'Open bag' } as const;
+}
+
 export type CookGarden = 'plant' | 'growing' | 'harvest' | null;
 
 /** A brew can use up both starter turnips. Keep any other cookable recipe available. */

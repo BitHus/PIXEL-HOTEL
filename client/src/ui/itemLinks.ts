@@ -3,15 +3,17 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, getClothing, getFurnitureType,
+  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
+import { moneyText } from './moneyWord.ts';
 import { starterTool } from './starterTools.ts';
 
 /** One line of a card section: an item (shown with its icon and rarity name) or plain text. */
 export interface LinkLine {
   discovery?: string;
+  catalogFurniture?: boolean;
   /** An item id to show with icon and name; absent = plain text only. */
   id?: string;
   /** The text: the item's name when `id` is set, else the whole line. */
@@ -113,7 +115,9 @@ export function buildItemLinks(): Index {
   for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your Land', note: 'Wild pink boulders' });
   for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your Land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });
   push(ix.foundIn, 'health_potion', { text: 'Blacksmith' });
-  push(ix.foundIn, 'song_stand', { text: 'Catalog', note: 'Furniture' });
+  for (const { id } of catalogTypes()) {
+    push(ix.foundIn, id, { text: 'Catalog · Furniture', note: moneyText(catalogPrice(id)), catalogFurniture: true });
+  }
   push(ix.usedIn, 'song_stand', { text: 'Rehearse', note: 'Your hotel room' });
   for (const c of CLOTHING) {
     if (TAILOR_GOODS.includes(c.id)) push(ix.foundIn, c.id, { text: 'The Loose Thread on Castle Square' });

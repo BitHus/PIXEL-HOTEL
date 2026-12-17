@@ -6,6 +6,7 @@ import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
 import { BED_SIZES, PATH_EDGES, gardenBlock, gardenBorder } from './gardenBorder.ts';
 import { ROOF_WIDTHS, roofPlan } from './roofPlan.ts';
+import { beaconPlan } from './beaconPlan.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl, starterIconUrl } from './itemIcon.ts';
 import { starterTool } from './starterTools.ts';
@@ -75,6 +76,37 @@ export function setItemCardLineage(f: typeof lineageData): void {
 let cardStock: ((id: MaterialId) => number) | null = null;
 export function setItemCardStock(stock: typeof cardStock): void {
   cardStock = stock;
+}
+
+function beaconPlanner(stock: (id: MaterialId) => number): HTMLElement {
+  const fold = el('details', 'garden-border ic-beacon-plan');
+  const summary = el('summary');
+  const preview = el('div', 'border-preview');
+  const grid = el('div', 'border-grid');
+  grid.setAttribute('aria-hidden', 'true');
+  const counts = el('div', 'border-counts');
+  preview.append(grid, counts);
+  fold.append(summary, preview);
+  const draw = () => {
+    const plan = beaconPlan(stock);
+    summary.textContent = `Lighthouse · ${plan.filter(p => p.held).length}/${plan.length} in bag`;
+    grid.replaceChildren();
+    counts.replaceChildren();
+    plan.forEach(({ id, held }, i) => {
+      const tile = el('span', 'border-tile' + (held ? '' : ' missing'));
+      tile.style.gridArea = `${3 - Math.floor(i / 2)} / ${1 + i % 2}`;
+      tile.style.backgroundImage = `url("${materialIconUrl(id)}")`;
+      grid.append(tile);
+      counts.append(el('span', held ? 'border-ready' : 'border-short', (held ? '✓ ' : 'Need ') + itemFacts(id).name));
+    });
+  };
+  draw();
+  fold.addEventListener('toggle', () => {
+    if (!fold.open) return;
+    draw();
+    fold.scrollIntoView({ block: 'start' });
+  });
+  return fold;
 }
 
 function borderPlanner(id: MaterialId, stock: (id: MaterialId) => number): HTMLElement {
@@ -220,6 +252,9 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
+    ...(id === 'lantern_block' || id === 'sea_brick' || id === 'shell_tile' ? [el('p', 'ic-line ic-beacon',
+      'Build a lighthouse on Your Land. Stack Sea brick, Lantern block and Terracotta edge from bottom to top. Place Shell tile against the Sea brick and a Glass block on the tile, beside the lantern.',
+    ), ...(cardStock ? [beaconPlanner(cardStock)] : [])] : []),
     ...(supper ? [el('p', 'ic-line ic-supper', supper)] : []),
     ...(cardStock && gardenBlock(id) ? [borderPlanner(id, cardStock)] : []),
     ...(cardStock && isMaterialId(id) && isRoofBlock(id) ? [roofPlanner(id, cardStock)] : []),
@@ -230,7 +265,8 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     ...(tradeNote(id) ? [el('p', 'ic-line ic-bound', tradeNote(id)!)] : []),
   );
   // Personal items already explain how to use them. Only show applicable links.
-  if (!personal || links.madeFrom.length) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
+  const sold = links.foundIn.some(line => line.catalogFurniture);
+  if (links.madeFrom.length || (!personal && !sold)) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
   if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, 'Not used in anything yet.'));
   if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));
   const actions = el('div', 'ic-actions');

@@ -300,6 +300,7 @@ async function start(): Promise<void> {
   const runs = setupRuns3d({
     api, ui, stage, me, toast, popups, view, rig, places, blocks,
     refresh: () => inventory.refresh(),
+    visitKitchen: crop => void tavern.visitKitchen(crop),
     pinHarvest: async id => {
       if (!realmRef?.active) return;
       await inventory.refresh();
@@ -415,8 +416,11 @@ async function start(): Promise<void> {
     landDoorSpot: () => places.realmDoorSpot(),
     // W8 "YOUR LAND": off the land a land step points at Worlds; on the own land the land_walk step ticks and the deed card shows once.
     inRealm: () => realm.active,
-    turnipsInBag: () => (inventory.inventory.materials.turnip_seed ?? 0) > 0
-      && inventory.held !== 'turnip_seed' && !inventory.inventory.hotbar.includes('turnip_seed'),
+    turnipBag: () => ({
+      count: inventory.inventory.materials.turnip_seed ?? 0,
+      held: inventory.held === 'turnip_seed',
+      open: inventory.drawer.isOpen,
+    }),
   });
   const startBar = setupStartBar3d({
     api, ui, panels, toast, storage: storage3d, menu: hud.menu,

@@ -1,0 +1,20 @@
+/* A first harvest and the resulting pickup can both offer an action. */
+#ui .mix-next.btn {
+  position: absolute;
+  z-index: 6;
+  pointer-events: auto;
+  left: 50%;
+  bottom: calc(var(--bottom-clear, 64px) + 64px);
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 14px;
+  white-space: nowrap;
+  border-radius: 22px;
+}
+#ui.inv3d-on .mix-next.btn,
+#ui:has(.undo-chip3d:not([hidden]), .confirm-shade) .mix-next.btn { display: none; }
+@media (max-width: 680px) {
+  html body #ui:not(.inv3d-on):has(.mix-next):not(:has(.panel:not([hidden]):not(.panel-leaving))) .toast.toast.ui-hud:not([hidden]) {
+    bottom: calc(var(--bottom-clear, 64px) + 120px);
+  }
+}

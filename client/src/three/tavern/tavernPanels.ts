@@ -27,7 +27,7 @@ export interface TavernPanels {
   readonly nextGuestId: number | null;
   panels: Panels;
   openBrewing(barrelUid: number): void;
-  openCooking(stoveUid: number, recipe?: FoodId): void;
+  openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId): void;
   setGardenWalk(available: () => boolean, walk: () => void): void;
   openTaps(): void;
   openStash(): void;
@@ -333,15 +333,16 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       brewing.setBrews(store.view.brews);
       panels.show('brewing');
     },
-    openCooking(uid, recipe) {
+    openCooking(uid, recipe, ingredient) {
       const request = ++stoveRequest;
       stoveEvent = false;
-      cooking.open(uid);
       cooking.setBonus(prepBonus(h.items(), h.room(), uid, store.skills));
       cooking.refresh(store.player);
       cooking.setCooks(store.view.cooks);
+      cooking.open(uid, ingredient);
       panels.show('cooking');
       if (recipe) cooking.focusRecipe(recipe);
+      else if (ingredient) cooking.el.querySelector('.cook-crop[aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
       void api.getMidwinter().then((v) => {
         if (request !== stoveRequest || !v.open || panels.open !== 'cooking' || cooking.stoveUid !== uid) return;
         stoveEvent = true;

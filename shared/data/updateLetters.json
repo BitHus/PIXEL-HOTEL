@@ -13,6 +13,20 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-14",
+      "title": "Light on the water",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Hold Lantern block in your bag for a lighthouse plan. Build two columns side by side on Your land.",
+        "Stack Sea brick, Lantern block and Terracotta edge. Put a Glass block on a Shell tile beside the lantern and watch the glass light up.",
+        "Connect the shore to the light with wooden stairs and planks over water. Walk the gold arrows from dry land to ring the bell.",
+        "Pick up a fresh crop and tap To stove to see what you can cook.",
+        "With the Book unlocked, tap View mix after discovering a new cross to see its parents."
+      ],
+      "ps": "P.S. Quill tried taking off the roof. The light went out."
+    },
+    {
       "id": "2026-12-17-13",
       "title": "A face with every order",
       "seal": "ale",

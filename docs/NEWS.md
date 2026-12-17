@@ -1,3 +1,5 @@
+2026-12-17 [Pier] Join the shore to a working lighthouse with wooden stairs and planks over water. Walk the gold arrows to ring the bell. Furniture cards now show the Catalog price.
+2026-12-17 [Your land] Build a five-block lighthouse. Hold Lantern block for the parts list. Take freshly harvested crops to the stove and open a newly discovered cross in the Book.
 2026-12-17 [Tavern] Match identical orders to guests by colour, watch the score light up and check your fastest rush at closing time. Look for fish and hops behind the bar.
 2026-12-17 [Kitchen] Tap a remembered empty dish at the hatch to find its recipe or check its stove. Listen for fresh plates and look for bubbles over a working barrel.
 2026-12-17 [Kitchen] Pick a crop to compare a regular's request with another dish. After a split batch, Walk to barrel takes you to a free barrel. Brew when ready.

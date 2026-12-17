@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -67,6 +67,17 @@ describe('FH-B guide follows one cooked batch', () => {
     expect(cookPress('stock', false, false)).toBeNull();
     expect(cookPress(null, false, true)).toBeNull();
   });
+});
+
+it('guides a first plant through bag, seed and closing the drawer before marking any ground', () => {
+  const full = { count: 3, open: false, held: false };
+  expect(turnipPrompt(full, false, false)?.aim).toBe('bag');
+  expect(turnipPrompt({ ...full, open: true }, false, false)?.aim).toBe('cell');
+  expect(turnipPrompt({ ...full, open: true }, false, true)?.aim).toBe('search');
+  expect(turnipPrompt({ ...full, open: true, held: true }, true, false)?.short).toBe('Close bag');
+  expect(turnipPrompt({ ...full, held: true }, true, false)).toBeNull();
+  expect(turnipPrompt(full, true, false)?.aim).toBe('slot');
+  expect(turnipPrompt({ ...full, count: 0 }, false, false)?.aim).toBe('none');
 });
 
 describe('OW-2 the cook step says every press', () => {

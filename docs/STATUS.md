@@ -1,3 +1,4 @@
+17 Dec, Light on the water. Coastal beacon, garden guide, To stove and View mix. Check version.json for publication.
 17 Dec, A face with every order. Tavern service, mobile rewards and night results. Includes From stove to barrel. Check version.json for release 2026-12-17-13.
 17 Dec, At the hatch. Previous live 13501e9c, build 90ecc0f43e4bffb9, SAVE 56. Kitchen and travel handoff in docs/team/TRAVEL-17DEC.md. Check version.json for 2026-12-17-12.
 17 Dec, From stove to barrel. Previous live 89e7474b, build 437a53c0dcc87782, SAVE 56. Kitchen route checks in NOTES. See version.json for release 2026-12-17-11.

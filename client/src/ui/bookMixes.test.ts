@@ -1,6 +1,15 @@
 import { expect, it } from 'vitest';
 import { pairKey } from '@pixel-hotel/shared';
-import { knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+
+it('opens only the exact harvested mix, even without a bonus seed', () => {
+  const clay = pairKey('turnip_seed', 'dirt_seed');
+  const brick = pairKey('clay_seed', 'stone_seed');
+  const player = { splicesFound: [clay], seen: {} };
+  expect(discoverySheet(clay, player)).toBe(clay);
+  expect(discoverySheet(brick, { ...player, seen: { brick_seed: {} } })).toBeNull();
+  expect(discoverySheet('unknown+key', { ...player, splicesFound: ['unknown+key'] })).toBeNull();
+});
 
 it('follows a known starter pair into a second block without revealing other recipes', () => {
   const clay = pairKey('turnip_seed', 'dirt_seed');

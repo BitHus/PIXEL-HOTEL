@@ -375,7 +375,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         const c = getClothing(res.clothing);
         toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
       }
-      if (res.recipe) toast('New splice recipe found! See the Book, Splice tab.');
+      if (res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
     } else if (res.kind === 'spliced') toast(spliceSuccess(res.room.plants?.[blockKey(c, r)], (await api.getPlayer()).splicesFound ?? []));
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
     if (struck) {

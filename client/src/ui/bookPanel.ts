@@ -74,7 +74,7 @@ import {
 } from './bookTrophiesText.ts';
 import './bookTrophies.css';
 import './bookSilhouette.css';
-import { knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
 import './bookMixes.css';
 import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
@@ -90,6 +90,7 @@ export interface BookPanel {
   readonly el: HTMLElement;
   /** Draws the book for this player. `fresh` = just opened: remember what is new now. */
   refresh(player: Player, fresh?: boolean): void;
+  showDiscovery(key: string): void;
   /** LW13: the facts of the Land tab (the save's land facts + this device's sightings); set before refresh. Only with opts.land. */
   setLand(facts: LandFacts | null): void;
   /** TP2: the Trophies rows (GameAPI getTrophies) + the facts their missing members are read from; redraws when that tab is open. Only with opts.trophies. */
@@ -691,6 +692,18 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       planned = player && player.id === p.id ? planned.filter(k => p.splicesFound.includes(k)) : [];
       player = p;
       draw();
+    },
+    showDiscovery(key) {
+      const target = player && discoverySheet(key, player);
+      if (!target) return;
+      closeSheet();
+      tab = 'splice';
+      unfolded.clear();
+      draw();
+      showSheet(target);
+      sheet.scrollTop = 0;
+      cards.get(target)?.scrollIntoView({ block: 'start' });
+      sheet.querySelector<HTMLButtonElement>('.book-sheet-close')?.focus({ preventScroll: true });
     },
     setLand(facts) {
       land = facts;

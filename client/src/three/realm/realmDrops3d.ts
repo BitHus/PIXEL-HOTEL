@@ -6,7 +6,8 @@
 // InstancedMesh per (geometry, material), so a drop party costs a handful of draw calls. The rank glow ring is ONE shared additive material
 // per rank; its per-drop pulse (and the legendary hue) is the instance colour (additive: colour x opacity looks the same as before).
 import * as THREE from 'three';
-import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
+import { gardenSupper } from './gardenSupper.ts';
+import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type CropType, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { U } from '../kit.ts';
@@ -52,6 +53,7 @@ export interface RealmDrops3dHooks {
   pinHarvest(id: string): Promise<void>;
   wildDirt?(): void;
   stoneFound?(): void;
+  harvestTrip?(crop: CropType): void;
   onLand(): boolean;
 }
 
@@ -123,6 +125,10 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         offered.add(offer.item);
         h.toast(offer.text, { label: 'Hotbar', keepDuringDoubleTap: true, run: () => void h.pinHarvest(offer.item) });
       } else if (v.picked.some(d => d.from === 'block_break' && d.item === 'dirt_seed')) h.wildDirt?.();
+      else {
+        const crop = gardenSupper(v.picked);
+        if (crop) h.harvestTrip?.(crop);
+      }
     }
     hunt.take(v.lanterns);
     if (v.lanterns?.line) h.toast(`Lantern: ${v.lanterns.line}`); // DC15

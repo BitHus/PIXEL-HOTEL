@@ -6,7 +6,7 @@ import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
-  BARREL_REACH_PX, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
+  BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
   tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -882,6 +882,36 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     store,
     pour,
     panels,
+    // T14-2. The garden shortcut is a visit, never a request to collect or start a batch.
+    async visitKitchen(crop: CropId) {
+      const roomId = roomNow().id;
+      const trip = carryTrip;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern') && h.panels.open === null;
+      const free = () => stoves(room.items,roomId).filter(s => !cookOf(store.view.cooks,s.uid));
+      const serving = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
+      const previous = me.c.route;
+      await store.refresh();
+      if (!here() || previous !== me.c.route || !(store.player.materials[crop] ?? 0)) return;
+      if (serving()) return toast('Finish serving first. Your harvest is in the bag.');
+      const choices = free();
+      const distance = (s: FurnitureItem) => Math.hypot(s.x-me.pos.x,s.y-me.pos.y);
+      const target = choices.sort((a,b) => distance(a)-distance(b))[0];
+      if (!target) return toast('No free stove. Your harvest is in the bag.');
+      const arrived = async () => {
+        const route = me.c.route;
+        await store.refresh();
+        if (!here() || route !== me.c.route || serving() || !(store.player.materials[crop] ?? 0)) return;
+        const c = room.centreOf(target.uid);
+        if (!c || Math.hypot(me.pos.x-c.x,me.pos.y-c.y)>STOVE_REACH_PX || !free().some(s=>s.uid===target.uid)) return;
+        panels.openCooking(target.uid, undefined, crop);
+      };
+      const path = await api.walk({x:target.x,y:target.y+16});
+      if (!here() || previous !== me.c.route || serving()) return;
+      if (!path) return toast('There is no way to the stove.');
+      if (!path.length) return arrived();
+      me.follow(path,()=>void arrived(),true);
+    },
     /** The keg racks: casks.cellarPlace(places.seats) is the cellar's place (main.ts registers it). */
     casks,
     /** K1 slice 5: opens the commission board (the Menu tile). */

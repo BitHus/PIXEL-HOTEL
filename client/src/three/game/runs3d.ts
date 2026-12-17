@@ -1,6 +1,6 @@
 // THE RUNS (3D, split out of main.ts, NOTES MAIN SPLIT): the dig mine, the crypt and the block realm, each with its own scene and camera,
 // their Worlds cards and the resume of a saved run. One backTo for both runs (the place the run's Leave goes back to). No rules here.
-import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type GameAPI } from '@pixel-hotel/shared';
+import { isSeedId, isBlockId, DOOR_SOUND_FADE_MS, MINE_UNLOCK_LEVEL, type CropId, type GameAPI } from '@pixel-hotel/shared';
 import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
@@ -36,6 +36,7 @@ export interface Runs3dHooks {
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
   pinHarvest(id: string): Promise<void>;
+  visitKitchen(crop: CropId): void;
   showOpenSign(on: boolean): void;
   /** The player level (the mine's Worlds card gate). */
   level(): number;
@@ -139,7 +140,12 @@ export function setupRuns3d(h: Runs3dHooks) {
     bagChanged: () => void h.refresh(),
     pinHarvest: h.pinHarvest,
     portal: () => h.oneWorld,
-    portalUsed: () => void places.backToTavern(),
+    portalUsed: (crop) => {
+      if (crop && (!realm.active || !h.steerOk())) return;
+      void places.backToTavern().then(() => {
+        if (crop && !realm.active && h.view.room.kind === 'shop' && h.steerOk()) h.visitKitchen(crop);
+      });
+    },
     shaftHouse: createShaftHouseSlot({ api, ui, toast, mine, crypt, leaveRealm: () => realm.leave() }),
     ...(h.lake ? { lake: h.lake } : {}),
   });

@@ -80,7 +80,7 @@ export interface CookingHooks {
 export interface CookingPanel {
   readonly el: HTMLElement;
   /** The stove the panel is about (set before showing it), or null. */
-  open(stoveUid: number): void;
+  open(stoveUid: number, ingredient?: MaterialId): void;
   focusRecipe(id: FoodType['id']): void;
   readonly stoveUid: number | null;
   refresh(player: Player): void;
@@ -338,7 +338,12 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       if (card) jumpToRecipe(shell.body, card);
     },
     get stoveUid() { return uid; },
-    open(u) { crop = undefined; uid = u; render(); },
+    open(u, ingredient) {
+      crop = ingredient;
+      uid = u;
+      render();
+      if (ingredient) shell.body.scrollTop = 0;
+    },
     refresh(p) { player = p; pairings = recipePairingHints(p.seen); render(); },
     setCooks(c) { cooks = c; render(); },
     setBonus(b) { bonus = b; render(); },

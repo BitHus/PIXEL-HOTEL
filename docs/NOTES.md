@@ -1,3 +1,5 @@
+17 Dec BW1. At 360 px the walker reached the lens, rang the bell and lost the trail when the stair was removed. The lens can hide the last plank from one side. Turn the view to reach it. The test used a staged channel and beacon.
+17 Dec, Light on the water. Lamp, cap and base form one column. Tile and lens form the next in any cardinal direction. The signal follows placed blocks, without save fields or extra lights. The checklist counts loose parts only. A garden pickup can open cooking with a crop filter. Last-plate recipe selection remains separate. Delay tutorial supplies until the player returns from Your land so that harvested turnips count. A new cross offers its Book entry only after discovery.
 # NOTES
 
 17 Dec. Matching orders retain destinations during early service. The mixed result stays for three seconds unless a replay starts. The night card groups goals and best time. Mobile reward and cooking actions have a separate row. Wide bar bays reuse the existing wall batch.

@@ -123,6 +123,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (realm.active) {
       stick.frame();
       audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
+      xray.update(me.c.root, me.c.root.visible);
       realm.frame(dt, t);
       return runTicks(now);
     }

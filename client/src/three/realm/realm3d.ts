@@ -50,10 +50,12 @@ import {
   realmToyAt,
   paletteColor,
   standable,
+  steps,
   type BlockResult,
   type SeasonLook,
   type Face,
   type GameAPI,
+  type CropId,
   type GainList,
   type RealmCell,
   type RealmGrid,
@@ -115,6 +117,7 @@ import { groundY } from './tavernFrontPlan.ts';
 import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
+import { createPierTrail } from './pierTrail3d.ts';
 import { RareBlocks3d } from '../blocks/rareBlocks3d.ts';
 import { realmRareSpots } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -228,7 +231,7 @@ export interface Realm3dHooks {
   /** ONE WORLD trial: a door back to the tavern stands near the spawn while this is true. */
   portal?(): boolean;
   /** The avatar walked into that door. */
-  portalUsed?(): void;
+  portalUsed?(crop?: CropId): void;
   /** W7: the shaft house on the shaft plot (one-world mode; its doors start the mine and the crypt). */
   shaftHouse?: import('./shaftHouse3d.ts').ShaftHouseSlot;
   /** W6 POND: the lakeside module (rooms3d); its pond hook fishes the realm pond. */
@@ -314,6 +317,10 @@ export function setupRealm3d(h: Realm3dHooks) {
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
+  const pierTrail = createPierTrail(scene);
+  const refreshPier = () => {
+    if (active && grid) pierTrail.sync(grid, toys.list(), water?.flowsAt);
+  };
   // RARE BLOCKS (owner 7 Dec): emblems, pulse, night aura, motes and break sparks on the rare+ blocks of the land (blocks/rareBlockFx.ts).
   const rares = new RareBlocks3d(scene);
   // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
@@ -357,6 +364,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       if (!busy && !me.c.walking && !input.airborne && !input.steering && mayPunchNow()) await act('punch',at,null,true,false);
     },
   });
+  let harvestTrip = 0;
   const drops = setupRealmDrops3d({
     api,
     parent: scene,
@@ -365,6 +373,18 @@ export function setupRealm3d(h: Realm3dHooks) {
     avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
     bagChanged: h.bagChanged,
     pinHarvest: h.pinHarvest,
+    harvestTrip(crop) {
+      if (!active || respawning || homeButton.hidden || !h.portalUsed) return;
+      const trip = ++harvestTrip;
+      toast(crop.name, {
+        label: 'To stove', keepDuringDoubleTap: true,
+        run() {
+          if (!active || respawning || trip !== harvestTrip || homeButton.hidden) return;
+          harvestTrip++;
+          h.portalUsed?.(crop.id);
+        },
+      });
+    },
     wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
     stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
     onLand: () => active,
@@ -514,6 +534,61 @@ export function setupRealm3d(h: Realm3dHooks) {
   homeButton.title = 'Back to your tavern';
   homeButton.addEventListener('click', () => { if (active && !respawning) h.portalUsed?.(); });
   h.ui.append(homeButton);
+  // BW1: a route tap means one step, even with glass between the camera and the deck.
+  const nextPlank = document.createElement('button');
+  nextPlank.type = 'button';
+  nextPlank.className = 'btn pier-next';
+  nextPlank.textContent = 'Next plank';
+  nextPlank.hidden = true;
+  h.ui.append(nextPlank);
+  let plankPending = false;
+  let plankReadyAt = 0;
+
+  function plankGoal() {
+    if (!active || !walker || respawning || input.tool || input.airborne || input.steering || h.lake?.pond.fishing) return null;
+    const route = pierTrail.inspect();
+    if (!route || route.done || route.next < 1) return null;
+    const from = route.path[route.next - 1]!;
+    if (realmKey(walker.cell) !== realmKey(from)) return null;
+    return route.path[route.next] ?? null;
+  }
+
+  function updatePlankButton() {
+    const noGoal = !plankGoal();
+    // Keep the tap target inert for the tail of a double tap, including on the last plank.
+    const holding = active && !input.tool && !nextPlank.hidden && performance.now() < plankReadyAt;
+    const hidden = noGoal && !holding;
+    if (nextPlank.hidden !== hidden) nextPlank.hidden = hidden;
+    if (hidden) return;
+    const disabled = noGoal || plankPending || busy || !!walker?.walking || me.c.walking || performance.now() < plankReadyAt;
+    if (nextPlank.disabled !== disabled) nextPlank.disabled = disabled;
+  }
+
+  nextPlank.addEventListener('click', async () => {
+    updatePlankButton();
+    const goal = plankGoal();
+    if (!goal || nextPlank.disabled || !nextPlank.getClientRects().length || !walker || !grid) return;
+    const w = walker;
+    const from = w.cell;
+    if (!steps(grid, from).some(s => realmKey(s.cell) === realmKey(goal))) return;
+    const intent = ++actionIntent;
+    plankPending = true;
+    nextPlank.disabled = true;
+    plankReadyAt = performance.now() + 320;
+    try {
+      const result = await api.realmWalk(goal);
+      if (intent !== actionIntent || w !== walker || goal !== plankGoal() || w.walking || busy) return;
+      if (!result?.reached || result.path.length !== 2 || realmKey(result.path[0]!) !== realmKey(from)
+        || realmKey(result.path[1]!) !== realmKey(goal)) {
+        reportStand(true);
+        return;
+      }
+      w.follow(result.path);
+    } finally {
+      plankPending = false;
+      updatePlankButton();
+    }
+  });
   const hud = createRealmHud3d(h.ui, {
     action: (down) => input.action(down),
     rotateRoof: () => input.rotateRoof(),
@@ -544,13 +619,15 @@ export function setupRealm3d(h: Realm3dHooks) {
     plants.set(v.realm.plants, v.at);
     // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
     const hostKey = Object.keys(v.realm.plants).sort().join('|');
-    if (changed?.length || hostKey !== decalHosts) water?.syncFlow(v.realm, prefersReducedMotion());
+    const flowChanged = changed?.length || hostKey !== decalHosts;
+    if (flowChanged) water?.syncFlow(v.realm, prefersReducedMotion());
     if (decals && hostKey !== decalHosts) {
       if (grid && !changed) pieces.set(grid, v.realm);
       decalHosts = hostKey;
       decals.rebuildAll(new Set(Object.keys(v.realm.plants)));
     }
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
+    if (flowChanged) refreshPier();
     await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
   }
 
@@ -734,6 +811,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     roomSpeed = me.c.speed;
     active = true;
     streamBridgeShown = false;
+    refreshPier();
     diversion.reset();
     scene.add(me.c.root);
     me.setApron(false);
@@ -852,8 +930,12 @@ export function setupRealm3d(h: Realm3dHooks) {
     roadFolk.clear();
     jumps.clear();
     arrival.clear();
+    harvestTrip++;
     stoneHunt.reset();
     landMark.set(null);
+    pierTrail.clear();
+    nextPlank.hidden = true;
+    plankReadyAt = 0;
     landMarkAt = -Infinity;
     landmarks.clear();
     if (arrivalZoom !== null) cam.zoomBy(arrivalZoom / cam.camera.zoom);
@@ -1180,6 +1262,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         break;
       case 'harvested':
         plants.harvestFx(realmKey(cell));
+        if (active && res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
         haptic('harvest'); // HF1
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
         h.block('broken', { id: 'thatch', progress: 1 });
@@ -1328,7 +1411,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     water: () => water,
     fx: () => fx,
     ...(h.lake ? { pond: h.lake.pond } : {}),
-    bagChanged: h.bagChanged,
+    bagChanged: () => { refreshPier(); h.bagChanged(); },
     sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
     active: () => active,
   });
@@ -1604,6 +1687,16 @@ export function setupRealm3d(h: Realm3dHooks) {
           toys.poke(fc.x, fc.y - 1, fc.z, t, 0.4);
         }
       }
+      // BW1. Check the stand cell even on landing. A jump must not skip the shore or the stair.
+      if (!input.airborne) {
+        const finish = pierTrail.step(fc, !!landMark.mark || stoneHunt.active() || arrival.gliding || !!guideLandStep().step);
+        if (finish) {
+          toys.poke(finish.x, finish.y, finish.z, t);
+          audio3d.toy('bell');
+          toast('Pier complete!');
+        }
+      }
+      updatePlankButton();
       toys.update(t, feet);
       rares.update(dt, t, feet, skyNow ? skyNow.look.night : h.stage.night, prefersReducedMotion());
       if (forage.due(performance.now())) void loadForage();
@@ -1661,6 +1754,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
+      pierTrail: pierTrail.inspect,
       /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */
       rares: () => rares.stats(),
       /** LAND PLATE S4: plants drawn, baked into the batch, merged meshes and their triangles. */

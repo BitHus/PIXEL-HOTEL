@@ -9,6 +9,8 @@
 import * as THREE from 'three';
 import { realmSongNote, realmToyAt, isBlockId, isTapToy, toyUseOf, type PaletteName, type RealmGrid, type ToyUse } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
+import { coastalBeacon } from './coastalBeacon.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { InstancedParts } from './instancedParts.ts';
 
 /** The colour of each note of the scale (0 = C4 ... 7 = E5): a rainbow, low = warm. */
@@ -110,7 +112,41 @@ function template(use: ToyUse, note: number): THREE.Group {
   return t;
 }
 
+// One instanced bucket for the entire beacon decoration. Keep it close to the glass
+// so the signal never projects through a neighbouring build. +z is the outward face.
+const signalBox = new THREE.BoxGeometry(1, 1, 1);
+function beaconLens(root: THREE.Group, side: NonNullable<ReturnType<typeof coastalBeacon>>): THREE.Group {
+  const lens = new THREE.Group();
+  lens.position.set(side.dx, 0.5, side.dz);
+  lens.rotation.y = Math.atan2(side.dx, side.dz);
+  root.add(lens);
+  const rays = new THREE.Group();
+  lens.add(rays);
+  const bar = (parent: THREE.Group, w: number, h: number, d: number, x: number, y: number, z: number) => {
+    const m = new THREE.Mesh(signalBox, glow('butter'));
+    m.scale.set(w, h, d);
+    m.position.set(x, y, z);
+    parent.add(m);
+    return m;
+  };
+  // Twin brass rings, a bright diamond and four short compass rays on the lens.
+  for (const y of [-0.43, 0.43]) {
+    for (const sign of [-1, 1]) {
+      bar(lens, 1.03, 0.045, 0.035, 0, y, sign * 0.5);
+      bar(lens, 0.035, 0.045, 0.965, sign * 0.5, y, 0);
+    }
+  }
+  bar(lens, 0.29, 0.29, 0.07, 0, 0, 0.52).rotation.z = Math.PI / 4;
+  for (const sign of [-1, 1]) {
+    bar(rays, 0.12, 0.05, 0.045, sign * 0.315, 0, 0.525);
+    bar(rays, 0.05, 0.12, 0.045, 0, sign * 0.315, 0.525);
+  }
+  return rays;
+}
+
 interface ToyView {
+  side: ReturnType<typeof coastalBeacon>;
+  rays: THREE.Group | null;
   use: ToyUse;
   x: number;
   y: number;
@@ -136,6 +172,7 @@ export class RealmToys3d {
   private readonly parts = new InstancedParts(this.group);
   private readonly views = new Map<string, ToyView>();
   private readonly lights: THREE.PointLight[] = [];
+  private reduced = false;
   private lightAt = -Infinity;
 
   constructor(parent: THREE.Object3D) {
@@ -153,8 +190,8 @@ export class RealmToys3d {
   }
 
   /** Every toy shown now (e2e). */
-  list(): { use: ToyUse; x: number; y: number; z: number; note: number }[] {
-    return [...this.views.values()].map((v) => ({ use: v.use, x: v.x, y: v.y, z: v.z, note: v.note }));
+  list(): { use: ToyUse; x: number; y: number; z: number; note: number; beacon?: boolean }[] {
+    return [...this.views.values()].map((v) => ({ use: v.use, x: v.x, y: v.y, z: v.z, note: v.note, ...(v.side ? { beacon: true } : {}) }));
   }
 
   /** Rescans the land: a toy that is new (or whose note changed) gets its model, a gone one is removed. */
@@ -170,12 +207,14 @@ export class RealmToys3d {
             const note = use === 'song' ? (realmSongNote(g, x, y, z) ?? 0) : 0;
             seen.add(key);
             const had = this.views.get(key);
-            if (had && had.use === use && had.note === note) continue;
+            const side = use === 'lantern' ? coastalBeacon(g, x, y, z) : null;
+            if (had && had.use === use && had.note === note && had.side === side) continue;
             if (had) this.parts.remove(had.root);
             const root = template(use, note).clone();
             root.position.set(x + 0.5, y, z + 0.5);
             const part = root.getObjectByName(use === 'song' ? 'keys' : use === 'spring' ? 'pillow' : 'bell') ?? null;
-            this.views.set(key, { use, x, y, z, note, root, part, pulseAt: -Infinity, pulse: 0 });
+            const rays = side ? beaconLens(root, side) : null;
+            this.views.set(key, { side, rays, use, x, y, z, note, root, part, pulseAt: -Infinity, pulse: 0 });
             this.parts.add(root);
           }
     }
@@ -197,7 +236,14 @@ export class RealmToys3d {
 
   /** Animates the moving parts, puts the lights on the nearest lanterns and writes the instances. */
   update(t: number, feet: { x: number; y: number; z: number }): void {
+    if (t - this.lightAt > 0.25 && this.views.size) this.reduced = prefersReducedMotion();
     for (const v of this.views.values()) {
+      if (v.rays) {
+        const elapsed = (t - v.pulseAt) * 1000;
+        const signal = elapsed >= 0 && elapsed < PULSE_MS ? 0.36 * Math.sin(Math.PI * elapsed / PULSE_MS) : 0;
+        const scale = this.reduced ? 1 : 0.96 + 0.08 * Math.sin(t * 1.6) + signal;
+        v.rays.scale.set(scale, scale, 1);
+      }
       if (!v.part) continue;
       const k = (t - v.pulseAt) * 1000;
       if (k < 0 || k > PULSE_MS) {
@@ -226,8 +272,10 @@ export class RealmToys3d {
         .sort((a, b) => a.d - b.d);
       this.lights.forEach((l, i) => {
         const n = near[i];
-        l.intensity = n && n.d < 30 * 30 ? 4 : 0;
-        if (n) l.position.set(n.v.x + 0.5, n.v.y + 0.6, n.v.z + 0.5);
+        const side = n?.v.side;
+        const power = side ? (this.reduced ? 2.7 : 2.7 + 0.5 * Math.sin(t * 1.6)) : 4;
+        l.intensity = n && n.d < 30 * 30 ? power : 0;
+        if (n) l.position.set(n.v.x + 0.5 + (side?.dx ?? 0) * 0.22, n.v.y + 0.5, n.v.z + 0.5 + (side?.dz ?? 0) * 0.22);
       });
     }
     this.parts.sync();

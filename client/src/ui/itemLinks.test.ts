@@ -1,11 +1,21 @@
-import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS } from '@pixel-hotel/shared';
+import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
+import { moneyText } from './moneyWord.ts';
 import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
+  it('shows the purchase price for each catalog furnishing and excludes workshop-only furniture', () => {
+    for (const { id } of catalogTypes()) {
+      expect(itemLinks(id).foundIn.filter(line => line.catalogFurniture), id).toEqual([
+        { text: 'Catalog · Furniture', note: moneyText(catalogPrice(id)), catalogFurniture: true },
+      ]);
+    }
+    expect(itemLinks('chair').foundIn).toContainEqual(expect.objectContaining({ note: moneyText(15) }));
+    expect(itemLinks('hand_drum').foundIn.some(line => line.catalogFurniture)).toBe(false);
+  });
   it('explains how to make a playable pair and where to rehearse before placing the Song stand', () => {
     const tip = itemFacts('song_stand').line;
-    expect(itemLinks('song_stand').foundIn).toContainEqual({ text: 'Catalog', note: 'Furniture' });
+    expect(itemLinks('song_stand').foundIn).toContainEqual(expect.objectContaining({ text: 'Catalog · Furniture', note: moneyText(catalogPrice('song_stand')) }));
     expect(itemLinks('song_stand').usedIn.map(l => l.text)).toContain('Rehearse');
     for (const id of ['hand_drum', 'whistle_rack']) {
       expect(tip).toContain(itemName(id));

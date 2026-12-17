@@ -247,6 +247,29 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
 }
 #ui .rl3d-home[hidden] { display: none; }
 
+/* BW1: reserve the route shortcut for an empty hand on the marked pier. */
+#ui .pier-next.btn {
+  position: absolute;
+  z-index: 4;
+  pointer-events: auto;
+  touch-action: manipulation;
+  left: 50%;
+  bottom: calc(var(--bottom-clear, 64px) + 68px);
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 12px;
+  border: 2px solid #feae34;
+  color: #fff3cc;
+  background: #222641;
+  border-radius: 12px;
+  font: 13px var(--font);
+  white-space: nowrap;
+}
+#ui .pier-next.btn:disabled { opacity: 0.6; }
+#ui .pier-next.btn[hidden],
+#ui.inv3d-on .pier-next.btn,
+#ui:has(.panel:not([hidden]):not(.panel-leaving), .undo-chip3d:not([hidden]), .confirm-shade, .mix-next, .toast.ui-hud:not([hidden]):not(.fading)) .pier-next.btn { display: none; }
+
 #ui .stone-hunt {
   position: absolute;
   top: calc(60px + env(safe-area-inset-top));

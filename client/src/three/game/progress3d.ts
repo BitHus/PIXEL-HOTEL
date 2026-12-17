@@ -39,12 +39,14 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
+import { discoverySheet } from '../../ui/bookMixes.ts';
+import './mixNext.css';
 import '../../ui/bookLand.css';
 import '../../ui/bookRoad.css';
 import { lifeFlags } from '../../api/lifeFlags.ts';
@@ -114,7 +116,7 @@ export interface Progress3dHooks {
   landDoorSpot?(): { x: number; y: number } | null;
   /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
   inRealm?(): boolean;
-  turnipsInBag?(): boolean;
+  turnipBag?(): { count: number; held: boolean; open: boolean };
 }
 
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
@@ -210,12 +212,48 @@ export function setupProgress3d(h: Progress3dHooks) {
   }, { land: bookLandOn(lifeFlags()), ...(trophies ? { trophies } : {}) });
   trophies?.attach(book);
   startLandSightings(() => Date.now()); // LW13: critters and weather seen on the land (this device only; behind ?life=1)
+  // A pickup can immediately offer Hotbar. Keep the harvest shortcut independent of that toast.
+  let pendingMix: string | null = null;
+  let bookVisit = 0;
+  let notice: { button: HTMLButtonElement; place: string; until: number } | null = null;
+  const placeKey = () => h.inRealm?.() ? 'land' : h.runOn() ?? 'room-' + h.room().id;
+  const clearMix = () => { notice?.button.remove(); notice = null; };
+  const canShowMix = () => stageOpen('book') && panels.open === null && !h.menuOpen() && !h.runOn();
+  let harvest = 0;
+  ui.addEventListener('new-mix', async event => {
+    const key = (event as CustomEvent<string>).detail;
+    if (!key || !canShowMix()) return;
+    const here = placeKey();
+    const ticket = ++harvest;
+    const [fresh, stage] = await Promise.all([api.getPlayer(), api.getStaging()]);
+    if (ticket !== harvest || here !== placeKey() || !canShowMix() || (stage.staged && !stage.open.includes('book'))) return;
+    if (!discoverySheet(key, fresh)) return;
+    clearMix();
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'btn mix-next';
+    button.textContent = 'View mix';
+    button.title = 'New discovery in the Book';
+    button.onclick = () => {
+      if (notice?.button !== button || here !== placeKey() || !canShowMix() || performance.now() >= notice.until) return;
+      clearMix();
+      pendingMix = key;
+      panels.show('book');
+    };
+    notice = { button, place: here, until: performance.now() + 8000 };
+    ui.appendChild(button);
+  });
   panels.add('book', book.el, () => {
+    const mix = pendingMix;
+    pendingMix = null;
+    const visit = ++bookVisit;
     void api.getPlayer().then(async (p) => {
       // LW13 BOOK OF THE LAND: the land facts of the save + this device's sightings (read when the Book opens).
       if (bookLandOn(lifeFlags())) book.setLand(landFacts({ realm: (await api.getRealm()).realm, player: p }, loadSightings()));
       const ready = trophies ? await trophies.update(p) : 0;
+      if (panels.open !== 'book' || visit !== bookVisit) return;
       book.refresh(p, true);
+      if (mix && stageOpen('book')) book.showDiscovery(mix);
       await api.bookOpened();
       bookBtn.querySelector<HTMLElement>('.new-dot')!.hidden = ready === 0; // a ready trophy keeps the dot until it is taken
     });
@@ -416,7 +454,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     for (const step of guideAutoEvents({ walked, cooking: t.cooks.length > 0, inFarm: kind === 'farm', buildOn: h.buildOn(), inDungeon: h.runOn() === 'crypt', inMine: h.runOn() === 'mine', inLakeside: kind === 'lakeside' })) guide.event(step);
     const waiting = guideWaiting(guide.state, ctx(p));
     guide.refresh(waiting, !v2On() && (kind === 'shop' || guide.state.done.length === 0), stock);
-    if (!cookAsked && firstTenGoal(guide.state, waiting) === 'stove') {
+    if (!cookAsked && !h.inRealm?.() && firstTenGoal(guide.state, waiting) === 'stove') {
       cookAsked = true;
       void api.ensureTutorialCookSupplies();
     }
@@ -730,14 +768,18 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) v2Event('cellar_built');
     // The cooking step never dead-ends on an empty bag: the same supplies the old guide gives (only when nothing can be cooked).
     const guidingCook = (v2Picked ?? guideV2Forced(v2)?.id ?? guideV2CurrentAside(v2, barrelStepsAside(v2, v2Brews, Date.now()))?.id) === 'cook';
-    if (!guidingCook || !suppliesSettled || !needsGarden) v2Garden = null;
-    if (guidingCook && cookSupplies === 'idle') {
+    // The harvest ticks before the drops reach the bag. Keep the land guide
+    // active, but wait until the player returns before offering spare crops.
+    const onLand = h.inRealm?.() === true;
+    const guideGarden = suppliesSettled || (onLand && cookSupplies === 'idle');
+    if (!guidingCook || !guideGarden || !needsGarden) v2Garden = null;
+    if (guidingCook && !onLand && cookSupplies === 'idle') {
       cookSupplies = 'pending';
       void api.ensureTutorialCookSupplies().finally(() => {
         cookSupplies = 'done';
         h.refresh();
       });
-    } else if (guidingCook && suppliesSettled && needsGarden) {
+    } else if (guidingCook && guideGarden && needsGarden) {
       const view = await api.getRealm();
       v2Garden = cookGardenAction(inv.materials.turnip_seed ?? 0, Object.values(view.realm.plants), view.at);
     }
@@ -856,9 +898,16 @@ export function setupProgress3d(h: Progress3dHooks) {
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
     const garden = cookPh === 'start' && v2Garden && h.runOn() === null ? cookGardenHint(cookPh, v2Garden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
     const landStep = garden ? (v2Garden === 'plant' ? 'plant_turnip' : 'harvest_turnip') : step?.id;
-    const seedInBag = inRealm && landStep === 'plant_turnip' && h.runOn() === null && h.turnipsInBag?.();
-    setGuideLandStep(step && !seedInBag && inRealm && h.runOn() === null && panels.open === null && guideV2CanDoNow(v2, step.id) ? landStep ?? null : null, v2HasSeed);
-    v2Card.setSquare(there?.line ?? null);
+    const onLand = step && inRealm && h.runOn() === null && panels.open === null && !h.menuOpen() && guideV2CanDoNow(v2, step.id);
+    const seeds = onLand && landStep === 'plant_turnip' ? h.turnipBag?.() : null;
+    const slot = seeds && !seeds.open && !seeds.held ? ui.querySelector<HTMLElement>('.hotbar-slot[data-tip-item="turnip_seed"]') : null;
+    const cell = seeds?.open && !seeds.held ? ui.querySelector<HTMLElement>('.inv3d-grid .inv3d-cell[data-id="turnip_seed"]') : null;
+    const seedHint = seeds ? turnipPrompt(seeds, !!slot?.getClientRects().length, !cell) : null;
+    const seedButton = seedHint?.aim === 'bag' ? ui.querySelector<HTMLElement>('.hotbar-bag')
+      : seedHint?.aim === 'search' ? ui.querySelector<HTMLElement>('.inv3d-find')
+      : seedHint?.aim === 'slot' ? slot : seedHint?.aim === 'cell' ? cell : null;
+    setGuideLandStep(onLand && !seedHint ? landStep ?? null : null, seeds ? seeds.count > 0 : v2HasSeed);
+    v2Card.setSquare(inRealm && garden ? null : there?.line ?? null);
     // LS3 (live smoke 8 Dec): until the first guest orders, the pour step says to wait and pins nothing (the pinned tap stand opened the
     // Taps panel). The tavern view is read twice a second while the pour step shows in the tavern.
     const inTavernNow = h.roomKind() === 'shop' && !inRealm && h.runOn() === null;
@@ -899,12 +948,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const carry = cookPh && inTavernNow && !v2ServeFirst && (panels.open === 'cooking' || panels.open === null)
       ? ui.querySelector<HTMLElement>('.toast:not([hidden]):not(.fading) [data-guide-target="carry-hatch"]:not(:disabled)') : null;
     const carryButton = carry && carry.getClientRects().length && getComputedStyle(carry).visibility === 'visible' ? carry : null;
-    const markStep = seedInBag ? 'plant_turnip' : garden || step?.id === 'plant_turnip' ? null : step?.id;
-    const inPanel = v2On() && markStep && !v2ServeFirst ? carryButton ?? findPanelMark(markStep, !inTavernNow, cookPh) : null;
-    const cookNow = seedInBag ? { line: 'Open your bag and tap the turnip seeds', short: 'Tap seeds in bag' }
-      : !v2ServeFirst && cookPh !== null ? garden ?? (inTavernNow
+    const markStep = garden || step?.id === 'plant_turnip' ? null : step?.id;
+    const inPanel = seedButton ?? (v2On() && markStep && !v2ServeFirst ? carryButton ?? findPanelMark(markStep, !inTavernNow, cookPh) : null);
+    const cookNow = seedHint ?? (!v2ServeFirst && cookPh !== null ? garden ?? (inTavernNow
       ? cookPress(cookPh, panels.open === 'cooking', !!carryButton, inPanel?.classList.contains('panel-close')) ?? cookLine(cookPh, v2Cooks, Date.now())
-      : null) : null;
+      : null) : null);
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     const upstairs = !inRealm && h.runOn() === null && h.roomKind() === 'cellar' ? cellarReturn(h.room(), step?.id) : null;
@@ -916,6 +964,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (inPanel !== panelDom) {
       panelDom?.classList.remove('g2-hl');
       inPanel?.classList.add('g2-hl');
+      if (cell && inPanel === cell) cell.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
       panelDom = inPanel;
     }
     if (v2On()) {
@@ -1015,6 +1064,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     frame(now);
     v2Frame(now);
     staging.tick(now);
+    if (notice && (performance.now() >= notice.until || notice.place !== placeKey() || !canShowMix())) clearMix();
     if (pollDue(now)) void poll();
     if (pollV2Due(now)) void pollV2();
     if (questsDue(now)) void refreshQuests();

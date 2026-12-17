@@ -1,4 +1,4 @@
-import { DRINK_TYPES, isSeedId, pairKey, recipeFor, seedGrows, type SeedId, type SpliceRecipe } from '@pixel-hotel/shared';
+import { bookEntries, DRINK_TYPES, isSeedId, pairKey, recipeFor, seedGrows, type SeedId, type SpliceRecipe } from '@pixel-hotel/shared';
 
 // Reconstruct only pairs in the player's journal. Owning a result does not reveal a pair.
 export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
@@ -10,6 +10,17 @@ export function knownMixes(keys: readonly string[]): SpliceRecipe[] {
     if (recipe) recipes.push(recipe);
   }
   return recipes;
+}
+
+/** A special mix has its own sheet. A general mix can lead only to a seed already seen. */
+export function discoverySheet(key: string, player: { splicesFound: readonly string[]; seen: Readonly<Record<string, unknown>> }): string | null {
+  if (!player.splicesFound.includes(key)) return null;
+  const recipe = knownMixes([key])[0];
+  if (!recipe) return null;
+  const entries = bookEntries('splice');
+  if (entries.some(e => e.key === key)) return key;
+  if (player.seen[recipe.result] === undefined) return null;
+  return entries.find(e => e.kind === 'spliceSeed' && e.id === recipe.result)?.key ?? null;
 }
 
 /** Bag checklist for starting each selected mix once, from scratch. */
