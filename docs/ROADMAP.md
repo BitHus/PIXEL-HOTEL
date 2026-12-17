@@ -18,7 +18,7 @@ Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
 - [~] Farm: living field live; giant crops being built. Next from Travellers Rest / Stardew Valley after a play pass.
 - [~] Mine and crypt: walls live; dig and fight feel and the grey squares on ore being built (OP-5).
 - [~] Tavern: a face in the first ten minutes and a quiet shift being built (PLAN-TAVERN-FEEL slice A). Slice B (regulars have evenings) needs owner choices.
-- [ ] City ground as one calm whole (OP-12). Next free slot. three+art. M.
+- [x] City ground as one calm whole (OP-12). Built 17 Dec (townGround3d.ts), owner look open. three+art. M.
 - [ ] Two maps with one job each. PROPOSAL, waiting for the owner's yes: the globe always opens the World map (where to travel; town is one pin); a separate Town map button that only shows in town walks you to stalls and doors, no teleport, no world button on it; guide updated in the same batch. three. M.
 - [ ] Emptier block world: 10 to 20 base blocks grow into hundreds (SPLICE TREE S2+). Open question: a bare field as a second, swappable land (PLAN-SPLICE-TREE lane L1, needs a SAVE bump).
 
