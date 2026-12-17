@@ -991,6 +991,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const g = rig.ground();
       map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
+      map.setView(rig.camera.quaternion);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       // TWO THUMBS: the ladder waits for ACTION 'Down' (the rule's manualExit follows the scheme), the facing, the ACTION word, the ring.
@@ -1022,6 +1023,7 @@ export function setupMine3d(h: Mine3dHooks) {
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
       depthLook.face(rig.camera);
+      fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).
       rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));

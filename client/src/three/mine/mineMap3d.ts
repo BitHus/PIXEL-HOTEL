@@ -9,6 +9,7 @@ import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, g
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
 import { glowTexture } from '../square/townNight3d.ts';
+import { starGeometry } from '../fx/starGlint.ts';
 import { reducedMotion } from '../core/particles3d.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
@@ -31,10 +32,12 @@ const crackGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012).translate(0, 0.5, 0)
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.06, 0);
 // 17 Dec: a soft round pool of ore light on the floor round the node's foot (was a flat square over the rock: read as a glitch).
 const lodeGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2);
-const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
+// 17 Dec: the glint is a flat four-point star facing the camera (was a white octahedron: read as a floating square).
+const glintGeo = starGeometry(0.13, 0.028);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const FWD = new THREE.Vector3(0, 0, 1);
 /** WALLS 17 DEC: the cave rock block (chunky, chamfered, a little bulge) and its timber frame; the frame's yaw per cave face (N S W E). */
 const rockGeo = rockGeometry(0.13, 0.16, 0.06);
 const timberGeo = timberFrameGeometry();
@@ -161,6 +164,9 @@ export class MineMap3d {
   private cutKey = '';
   private lastAvatar = { x: 0, z: 0 };
   private lastG = { x: 0, z: 1 };
+  /** The camera's rotation: the glint stars face it (setView, every frame from mine3d). */
+  private readonly viewQ = new THREE.Quaternion();
+  private readonly spinQ = new THREE.Quaternion();
   /** Cells punched just now (cell -> ms since, dug share 0..1), for the squash and flash (digFeel.ts). */
   private readonly punches = new Map<number, { age: number; progress: number }>();
   /** DIG + FIGHT FEEL: the hits each crack was last drawn with, and cells whose new crack waits for the pickaxe (cell -> hits shown). */
@@ -181,7 +187,7 @@ export class MineMap3d {
       this.cracks.push(c);
       this.group.add(c);
     }
-    this.glints = instanced(glintGeo, mat('white', 3), MAX_GLINTS);
+    this.glints = instanced(glintGeo, new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), MAX_GLINTS);
     this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
     this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
     this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW);
@@ -439,6 +445,11 @@ export class MineMap3d {
     if (!this.pending.has(cell)) this.pending.set(cell, this.shownHits.get(cell) ?? 0);
   }
 
+  /** The camera's rotation, so the glint stars face the player (called every frame before update). */
+  setView(q: THREE.Quaternion): void {
+    this.viewQ.copy(q);
+  }
+
   /** A block was hit (the pickaxe lands): the squash with its hold, the flash, the new crack. True when a new crack stage opened. */
   punch(cell: number, progress = 0): boolean {
     this.punches.set(cell, { age: 0, progress });
@@ -519,11 +530,14 @@ export class MineMap3d {
       }
     }
     glint.forEach((cell, i) => {
-      const tw = 0.5 + 0.5 * Math.sin(t * (cell === ladderGlint ? 3 : 5) + cell);
+      // A twinkle: the star flares up and shrinks almost to nothing (each cell its own phase), turning a little as it flares.
+      const ph = Math.sin(t * (cell === ladderGlint ? 2.6 : 3.4) + cell * 1.7);
+      const tw = Math.max(0, ph) ** 2;
       const top = this.cave ? nodeLook(cell).h * 1.05 : WALL_H;
-      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, top + 0.08 + tw * 0.08, Math.floor(cell / cols) + 0.7);
-      this.q.setFromAxisAngle(this.v.clone().set(0, 1, 0), t * 2 + cell);
-      this.s.setScalar((0.4 + tw * 0.9) * (cell === ladderGlint ? 1.5 : 1));
+      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, top + 0.12, Math.floor(cell / cols) + 0.7);
+      this.spinQ.setFromAxisAngle(FWD, tw * 0.6);
+      this.q.copy(this.viewQ).multiply(this.spinQ);
+      this.s.setScalar((0.05 + tw * 1.1) * (cell === ladderGlint ? 1.5 : 1));
       this.m.compose(this.v, this.q, this.s);
       this.glints.setMatrixAt(i, this.m);
     });
