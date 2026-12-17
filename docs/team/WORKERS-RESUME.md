@@ -1,3 +1,7 @@
+## 17 Dec ~21:20: LIVE ad7bf199. READY bundle: giant 133dc8ab, dig feel 56163301. RUNNING: face(fix), splice art, tavern neat, find glow, city ground, newcomers (pb-newcomers). 6 slots full.
+## 17 Dec ~21:00: LIVE 045d13f3; punch toggle 44379fde merging+deploy (b2jp3qc8e). SHIP IN BUNDLES (owner).
+READY for next bundle: giant crops 133dc8ab. Waiting fix then ready: tavern face bf74c67a (keep minigames reachable), mine/crypt feel 84ef6aeb (star glints). Running: splice art+anim, tavern neat, find glow, city ground. Then NEWCOMERS VISIBLE.
+## 17 Dec: FIRST free slot (below 6) = NEWCOMERS VISIBLE (ROADMAP, owner).
 ## 17 Dec ~20:40: beach r2 6e867e3f in check+deploy; next to merge: punch 44379fde.
 RUNNING: tavern face (pb-face), giant (pb-giant), mine/crypt feel (pb-feel), splice art+anim (pb-splice), tavern neat (pb-tavern), find glow (pb-glow). NEXT: city ground OP-12; maps split ONLY after owner yes; tester on live.
 
