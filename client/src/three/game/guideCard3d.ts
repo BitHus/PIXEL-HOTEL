@@ -253,7 +253,11 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const bonus = openBonus(state);
     // F7a: on the square a step that lives elsewhere says where to travel (never "Hold to pour" with no tap in reach).
     const line = override !== null && !square ? override : square ? square.text : bonus && cur && cur.id === bonus.stepId && phase === 'free' ? bonus.bonus.text : (cur ? walkLine(cur.id, moveModeOf(), cur.text, touchNow()) : 'Nothing to do right now');
-    text.textContent = line;
+    // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
+    const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
+    // CALM UI 17 Dec (tester 17: pill "To the tavern", card "Tap the barrel"): away from the tavern the card and the pill say the same.
+    const goTavern = override === null && !square && tavernStep && awayFromTavern();
+    text.textContent = goTavern ? 'To the tavern' : line;
     gesture.hidden = !(cur?.id === 'turn' && override === null && square === null && cheerText === null);
     gesture.classList.toggle('g2-gesture-touch', touchNow());
     card.classList.toggle('g2-turn', !gesture.hidden);
@@ -263,9 +267,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const d = guideDots(state, cur?.id ?? null);
     dotsRow.replaceChildren(...d.dots.map((k) => el('i', `g2-d g2-d-${k}`)));
     dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
-    // S-9: a tavern step (Cook a dish) says where to go while you are away from the tavern rooms (land, lake, crypt, mine), not the station name.
-    const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
-    short.textContent = override !== null && !square && overrideShort !== null ? overrideShort : !square && tavernStep && awayFromTavern() ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
+    short.textContent = override !== null && !square && overrideShort !== null ? overrideShort : goTavern ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
     // TURN STEP: the folded pill names the device's gesture too (the 8-word line shows only in the open card).
     if (!gesture.hidden) short.textContent = touchNow() ? 'Twist to turn' : 'Right-drag to turn';
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
@@ -297,7 +299,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
         const isCur = n.step.id === cur?.id;
         // S-9: only the step on the card is 'now' (gold); another doable step is 'ready', the rest 'later'. T13B-5: a step that steps
         // aside (the barrel while the ale still brews) says so and is 'later', never 'Your ale is ready ... ready'.
-        const row = listRow(walkLine(n.step.id, moveModeOf(), n.step.text, touchNow()), n.canDoNow, isCur, aside.includes(n.step.id));
+        // CALM UI 17 Dec (tester 17: header "Tap the stove, then press Cook" over a row "Stock the serving hatch"): the card's step row
+        // reads the header's own line (the phase line), away from the tavern prefixed with where it happens.
+        const own = isCur && cheerText === null ? (goTavern ? `In the tavern: ${line}` : line) : walkLine(n.step.id, moveModeOf(), n.step.text, touchNow());
+        const row = listRow(own, n.canDoNow, isCur, aside.includes(n.step.id));
         const b = el('button', `g2-step${row.status === 'now' ? ' now' : ''}${row.status === 'ready' ? ' ready' : ''}${isCur ? ' sel' : ''}`);
         b.type = 'button';
         b.append(el('span', 'g2-step-t', row.text), el('span', 'g2-step-s', row.status));

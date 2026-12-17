@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_FIRST_HOLD_MS, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -19,6 +19,13 @@ describe('tutorial 10 Dec guide focus', () => {
     expect(serveFirstNow('brew', false, true)).toBe(false);
     expect(serveFirstNow('brew', true, false)).toBe(false);
     expect(serveFirstNow(null, true, true)).toBe(false);
+  });
+  it('serve-first holds a moment after the last waiting card (no pill flicker)', () => {
+    const a = serveFirstHeld(true, true, 1000, -Infinity);
+    expect(a).toEqual({ on: true, lastAt: 1000 });
+    expect(serveFirstHeld(true, false, 1000 + SERVE_FIRST_HOLD_MS - 1, a.lastAt).on).toBe(true);
+    expect(serveFirstHeld(true, false, 1000 + SERVE_FIRST_HOLD_MS, a.lastAt).on).toBe(false);
+    expect(serveFirstHeld(false, true, 1000, a.lastAt)).toEqual({ on: false, lastAt: -Infinity }); // a panel opened: at once
   });
   it('the cook step points at the serving hatch once a dish is in the bag', () => {
     const own = GUIDE_V2_STEPS.find((s) => s.id === 'cook')!.target;

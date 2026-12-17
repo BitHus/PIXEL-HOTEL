@@ -39,7 +39,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -832,6 +832,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2PointCard: HTMLElement | null = null;
   /** TUTORIAL 10 DEC SERVE FIRST: this frame the guide steps aside for a waiting learning order card. */
   let v2ServeFirst = false;
+  /** CALM UI 17 Dec: when a learning card last waited (serve-first holds a moment: guideFocus serveFirstHeld). */
+  let v2ServeFirstAt = -Infinity;
   /** TUTORIAL 10 DEC PANEL MARKS: the control glowing inside an open panel or the bag drawer. */
   let panelDom: HTMLElement | null = null;
   const findPanelMark = (stepId: string, away: boolean, phase: CookPhase | null): HTMLElement | null => {
@@ -948,7 +950,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // (the order cards hide in build mode, so "Serve your waiting guests" would point at nothing); T13B-4: so does an open panel (its marks lead).
     const ghost = h.placing?.() ?? null;
     const decPh = step?.id === 'decorate' ? decoratePhase({ bagHasWallPiece: v2BagWall, buildOn: h.buildOn(), placing: ghost ? { wall: getFurnitureType(ghost.typeId).wall === true, valid: ghost.valid } : null }) : null;
-    v2ServeFirst = v2On() && ghost === null && panels.open === null && serveFirstNow(step?.id ?? null, inTavernNow, pointCard() !== null);
+    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && serveFirstNow(step?.id ?? null, inTavernNow, true), pointCard() !== null, now, v2ServeFirstAt);
+    v2ServeFirst = sf.on;
+    v2ServeFirstAt = sf.lastAt;
     // T13C-2: away from the tavern a piece waiting in the bag says go inside (it only goes up there).
     const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow || decorateAway(decPh, inTavernNow)) ? decorateLine(decPh, inTavernNow || ghost !== null) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).
