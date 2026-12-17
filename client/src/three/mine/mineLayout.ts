@@ -145,3 +145,48 @@ export function ladderOpen(run: DungeonRun): boolean {
   const d = run.dig;
   return !!d?.cave && d.ladder != null && !d.kinds[d.ladder];
 }
+
+// ---------- WALLS 17 DEC: the cave rims become chunky rock walls with timber (look only) ----------
+
+/** Rock wall height behind and beside the avatar, the low height of a FRONT rock (its far side, seen from the camera, is cave) and of a
+ *  rock cut away between the avatar and the camera (world units). */
+export const ROCK_H = 1.15;
+export const ROCK_FRONT_H = 0.42;
+export const ROCK_CUT_H = 0.24;
+
+/** True when the cell at (c, r) is cave (floor or node), never bedrock and never off the map. */
+function caveAt(run: DungeonRun, c: number, r: number): boolean {
+  const { cols, rows } = run.map;
+  if (c < 0 || r < 0 || c >= cols || r >= rows) return false;
+  return (run.dig?.kinds ?? [])[r * cols + c] !== 'bedrock';
+}
+
+/**
+ * The drawn height of a rim rock (cell index): cut low between the avatar and the camera (cutsView), low as a FRONT rock when the
+ * cell one step away from the camera is cave (it would hide that floor), else full with a little hashed variety. g = ground direction
+ * from the view's target toward the camera (unit length).
+ */
+export function rockHeight(run: DungeonRun, cell: number, ax: number, az: number, g: { x: number; z: number }): number {
+  const cols = run.map.cols;
+  const c = cell % cols;
+  const r = Math.floor(cell / cols);
+  if (cutsView(c, r, ax, az, g)) return ROCK_CUT_H;
+  const sx = Math.abs(g.x) > 0.2 ? Math.sign(g.x) : 0;
+  const sz = Math.abs(g.z) > 0.2 ? Math.sign(g.z) : 0;
+  if ((sx !== 0 && caveAt(run, c - sx, r)) || (sz !== 0 && caveAt(run, c, r - sz)) || (sx !== 0 && sz !== 0 && caveAt(run, c - sx, r - sz))) return ROCK_FRONT_H;
+  return ROCK_H * (0.86 + cellHash(cell, 21) * 0.28);
+}
+
+/** The side of a rim rock that faces cave (0 north r-1, 1 south r+1, 2 west c-1, 3 east c+1), the first found; -1 = none (a corner). */
+export function rockFace(run: DungeonRun, cell: number): number {
+  const cols = run.map.cols;
+  const c = cell % cols;
+  const r = Math.floor(cell / cols);
+  const sides: [number, number][] = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  return sides.findIndex(([dc, dr]) => caveAt(run, c + dc, r + dr));
+}
+
+/** True when a rim rock carries a timber shoring frame on its cave face (about one rock in six, hashed, stable). */
+export function rockTimber(cell: number): boolean {
+  return cellHash(cell, 33) < 0.17;
+}

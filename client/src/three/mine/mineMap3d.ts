@@ -10,8 +10,9 @@ import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
-import { buildLadder, buildPool, buildRimChunk, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
-import { CUT_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, seenCells, WALL_H } from './mineLayout.ts';
+import { buildLadder, buildPool, nodeGeometry, nodeMaterial, type LadderLook } from './caveNodes.ts';
+import { mineRockFace, mineRockTop, rockGeometry, timberFrameGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
+import { CUT_H, ROCK_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rockFace, rockHeight, rockTimber, seenCells, WALL_H } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
@@ -30,6 +31,10 @@ const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+/** WALLS 17 DEC: the cave rock block (chunky, chamfered, a little bulge) and its timber frame; the frame's yaw per cave face (N S W E). */
+const rockGeo = rockGeometry(0.13, 0.16, 0.06);
+const timberGeo = timberFrameGeometry();
+const FACE_YAW = [Math.PI, 0, -Math.PI / 2, Math.PI / 2];
 /** Seconds the ladder takes to pop in. */
 const LADDER_POP_S = 0.45;
 
@@ -132,7 +137,12 @@ export class MineMap3d {
   private caves: { x: number; z: number; color: string; intensity: number; range: number }[] = [];
   // MINE CAVES: cave mode state.
   private cave = false;
-  private readonly rims = new Map<number, { mesh: THREE.Mesh | null; n: number }>();
+  /** WALLS 17 DEC: the cave's rock walls (was a knee-high black slab per chunk): chunky rock blocks, cut low in front of the avatar,
+   *  ONE instanced draw call; timber shoring frames on some cave faces (one more). */
+  private rocks: THREE.InstancedMesh;
+  private readonly rockMats: THREE.MeshStandardMaterial[];
+  private timbers: THREE.InstancedMesh;
+  private readonly timberMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
   private readonly ladder: LadderLook = buildLadder();
   private readonly pool = buildPool();
   /** Seconds since the ladder was revealed (null = not shown yet); it pops in over LADDER_POP_S. */
@@ -199,20 +209,26 @@ export class MineMap3d {
     this.group.add(this.portal);
     this.group.add(this.ladder.group, this.pool);
     this.pool.visible = false;
+    const side = new THREE.MeshStandardMaterial({ map: mineRockFace(), roughness: 1 });
+    worldScaleSides(side, 'mine-rock');
+    this.rockMats = [side, new THREE.MeshStandardMaterial({ map: mineRockTop(), roughness: 1 })];
+    this.rocks = instanced(rockGeo, this.rockMats, 1);
+    this.timbers = instanced(timberGeo, this.timberMat, 1);
+    this.group.add(this.rocks, this.timbers);
   }
 
   /** A new floor (enter, deeper): the kind meshes are sized to it, the caves' lights and the portal are placed. */
   setFloor(run: DungeonRun): void {
     for (const k of this.kinds.values()) this.group.remove(k.mesh);
     this.kinds.clear();
-    for (const r of this.rims.values()) {
-      if (r.mesh) {
-        this.group.remove(r.mesh);
-        r.mesh.geometry.dispose();
-      }
-    }
-    this.rims.clear();
     this.cave = isCaveRun(run);
+    this.group.remove(this.rocks, this.timbers);
+    this.rocks.dispose();
+    this.timbers.dispose();
+    const cells = this.cave ? run.map.cols * run.map.rows : 1;
+    this.rocks = instanced(rockGeo, this.rockMats, cells);
+    this.timbers = instanced(timberGeo, this.timberMat, Math.ceil(cells / 3));
+    this.group.add(this.rocks, this.timbers);
     this.pool.visible = this.cave;
     this.ladder.parts.visible = false;
     this.ladder.light.intensity = 0;
@@ -270,7 +286,7 @@ export class MineMap3d {
         k.mesh.instanceMatrix.needsUpdate = true;
       }
       open = caveFloorCells(run, seen);
-      this.updateRims(run, seen);
+      this.updateRocks(run, seen, avatar, g);
     } else {
       const sc = seenCells(run, seen);
       open = sc.open;
@@ -336,25 +352,37 @@ export class MineMap3d {
     this.ladder.parts.visible = open2;
   }
 
-  /** Cave mode: the rim lips of the seen bedrock, one merged mesh per RIM_CHUNK x RIM_CHUNK chunk (rebuilt only when its count grew). */
-  private updateRims(run: DungeonRun, seen: ReadonlySet<number>): void {
+  /**
+   * Cave mode (WALLS 17 DEC): the seen bedrock next to the cave as chunky rock blocks (rockHeight: cut low between the avatar and the
+   * camera, low as a front rock, else full), a quarter-turn and a little size per rock so no two read alike; a timber frame on the
+   * cave face of about one full rock in six.
+   */
+  private updateRocks(run: DungeonRun, seen: ReadonlySet<number>, avatar: { x: number; z: number }, g: { x: number; z: number }): void {
     const cols = run.map.cols;
-    const by = new Map<number, number[]>();
+    let n = 0;
+    let t = 0;
     for (const cell of rimCells(run, seen)) {
-      const key = rimChunkOf(cell, cols);
-      let list = by.get(key);
-      if (!list) by.set(key, (list = []));
-      list.push(cell);
-    }
-    for (const [key, cells] of by) {
-      const old = this.rims.get(key);
-      if (old && old.n === cells.length) continue;
-      if (old?.mesh) {
-        this.group.remove(old.mesh);
-        old.mesh.geometry.dispose();
+      if (n >= this.rocks.instanceMatrix.count) break;
+      const h = rockHeight(run, cell, avatar.x, avatar.z, g);
+      const x = (cell % cols) + 0.5;
+      const z = Math.floor(cell / cols) + 0.5;
+      this.q.setFromAxisAngle(UP, Math.floor(cellHash(cell, 22) * 4) * (Math.PI / 2));
+      const w = 1.02 + cellHash(cell, 23) * 0.06;
+      this.m.compose(this.v.set(x, -0.02, z), this.q, this.s.set(w, h, w));
+      this.rocks.setMatrixAt(n, this.m);
+      this.rocks.setColorAt(n++, this.tint.setScalar(0.82 + cellHash(cell, 24) * 0.26));
+      const face = h >= ROCK_H * 0.8 && rockTimber(cell) ? rockFace(run, cell) : -1;
+      if (face >= 0 && t < this.timbers.instanceMatrix.count) {
+        this.q.setFromAxisAngle(UP, FACE_YAW[face]!);
+        this.m.compose(this.v.set(x, -0.02, z), this.q, this.s.set(1, h * 0.92, 1));
+        this.timbers.setMatrixAt(t++, this.m);
       }
-      this.rims.set(key, { mesh: buildRimChunk(cells, cols, this.group), n: cells.length });
     }
+    this.q.identity();
+    this.rocks.count = n;
+    this.timbers.count = t;
+    for (const mesh of [this.rocks, this.timbers]) mesh.instanceMatrix.needsUpdate = true;
+    if (this.rocks.instanceColor) this.rocks.instanceColor.needsUpdate = true;
   }
 
   /** The ladder rock broke just now (event ladder_found): the ladder pops in with a soft light. */
@@ -528,7 +556,7 @@ export class MineMap3d {
 
   /** Draw calls of the map (for the perf check). */
   calls(): number {
-    const rims = [...this.rims.values()].filter((r) => r.mesh).length;
-    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rims + (this.ladder.parts.visible ? 3 : 0);
+    const rocks = (this.rocks.count > 0 ? 2 : 0) + (this.timbers.count > 0 ? 1 : 0);
+    return [...this.kinds.values()].filter((k) => k.mesh.count > 0).length + (this.floor.count > 0 ? 1 : 0) + this.cracks.filter((c) => c.count > 0).length + rocks + (this.ladder.parts.visible ? 3 : 0);
   }
 }
