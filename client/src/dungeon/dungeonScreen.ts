@@ -347,7 +347,7 @@ export class DungeonScreen {
     const run = this.run;
     if (!run || this.halted || run.status !== 'exit_choice') return;
     this.halted = true;
-    void showExitChoice(this.ctx.ui, { floor: run.floor, maxFloors: run.maxFloors, slots: run.bag.slots.length, gold: run.bag.gold }).then((choice) => {
+    void showExitChoice(this.ctx.ui, { floor: run.floor, maxFloors: run.maxFloors, slots: run.bag.slots.length, gold: run.bag.gold, ...(run.runes && run.runes.floor === run.floor && run.runes.got < run.runes.need ? { sealed: { got: run.runes.got, need: run.runes.need } } : {}) }).then((choice) => {
       this.halted = false;
       this.pendingMs = 0;
       this.input({ t: 'choose_exit', choice });

@@ -19,6 +19,9 @@
 // AFTER (the config switches), per player level: deaths (plain bot, rolling bot, rolling + shrine bot), how often the king falls when met,
 // value per run. The rolling bot also rolls out of the king's slam / rain circles and out of a trap about to fire.
 //   npm run simulate:dungeon -- 200 2 crypt3-only
+// C5 RUNE GATE: a third argument `runes` (or `runes-only`) adds one section: the live crypt run without and with rune keys, per player
+// level: deaths, value per run, floors reached, run minutes. The bot walks over every key before the stairs (sealed stairs = it leaves).
+//   npm run simulate:dungeon -- 200 2 runes-only
 
 import {
   DODGE_ENEMIES_ENABLED,
@@ -36,6 +39,7 @@ import {
   rollLoot,
   PLAYER_ATTACK_REACH,
   distance,
+  exitChoices,
   getFurnitureType,
   getMaterialType,
   levelForXp,
@@ -59,7 +63,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only';
+/** C5 RUNE GATE: `runes` / `runes-only` adds the without / with rune keys section. */
+const RUNES = process.argv[4] === 'runes' || process.argv[4] === 'runes-only';
 /** Counted caches: `caches` / `caches-only` adds the before / after section (caches.ts). */
 const CACHES = process.argv[4] === 'caches' || process.argv[4] === 'caches-only';
 /** D11: `crypt2` / `crypt2-only` adds the live-crypt section. */
@@ -78,7 +84,7 @@ interface BotState {
 function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
   const p = run.player;
   if (run.status === 'exit_choice') {
-    const deeper = run.floor < run.maxFloors && p.hp >= p.maxHp * 0.5;
+    const deeper = exitChoices(run).includes('deeper') && p.hp >= p.maxHp * 0.5; // C5: sealed stairs offer no deeper
     return [{ t: 'choose_exit', choice: deeper ? 'deeper' : 'leave' }];
   }
   if (p.potions > 0 && p.hp < p.maxHp * 0.4) return [{ t: 'drink_potion' }];
@@ -117,7 +123,9 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
     bot.goal = { x: box.x, y: box.y };
     return [{ t: 'smash', id: box.id }];
   }
-  const goal = chest ? { x: chest.x, y: chest.y } : exit;
+  // C5 RUNE GATE: then every rune key of the floor (walking over one takes it), the nearest first.
+  const key = chest ? null : (run.runes?.floor === run.floor ? run.runes.items : []).slice().sort((a, b) => distance(a, p) - distance(b, p))[0];
+  const goal = chest ? { x: chest.x, y: chest.y } : key ? { x: key.x, y: key.y } : exit;
   if (bot.goal && bot.goal.x === goal.x && bot.goal.y === goal.y && p.path.length > 0 && p.targetEnemyId === null) return [];
   bot.goal = goal;
   return [{ t: 'click_point', x: goal.x, y: goal.y }];
@@ -169,11 +177,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean } = {}): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean; runes?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}), ...(extra.runes ? { runes: true } : {}) });
   const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -495,5 +503,44 @@ if (CACHES) {
       console.log(`${String(level).padEnd(8)}${pct(on.dead).padStart(4)}   ${num(off.value).padStart(14)}  ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${on.opened.toFixed(2).padStart(17)}   ${on.kept.toFixed(2).padStart(29)}`);
     }
     console.log(`all levels: value/run off ${num(offAll / LEVELS.length)}  on ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (gate <= 1.15)`);
+  }
+}
+
+// ---------- C5 RUNE GATE (argument `runes`): the live crypt run without / with rune keys, per player level ----------
+if (RUNES) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12, 20];
+  for (const round of ROUNDS) {
+    console.log(`\n=== C5 RUNE GATE, round ${round}: live crypt (life, new monsters, dodge, phases, traps, caches) runes OFF vs ON, bare gear, no potions, 500 ms rolling bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead: off    on   value/run: off      on   ratio   floors: off    on   minutes: off    on');
+    let offAll = 0;
+    let onAll = 0;
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (runes: boolean) => {
+        let dead = 0;
+        let value = 0;
+        let floors = 0;
+        let ms = 0;
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], true, true, undefined, { mobs: true, life: true, runes });
+          value += bagValue(run.banked);
+          floors += run.floor;
+          ms += run.timeMs;
+          if (run.status === 'dead') dead++;
+        }
+        return { dead: dead / RUNS, value: value / RUNS, floors: floors / RUNS, min: ms / RUNS / 60000 };
+      };
+      const off = cell(false);
+      const on = cell(true);
+      offAll += off.value;
+      onAll += on.value;
+      console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(9)} ${pct(on.dead)}   ${num(off.value).padStart(14)}  ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${off.floors.toFixed(2).padStart(11)} ${on.floors.toFixed(2).padStart(5)}   ${off.min.toFixed(1).padStart(12)} ${on.min.toFixed(1).padStart(5)}`);
+    }
+    console.log(`all levels: value/run off ${num(offAll / LEVELS.length)}  on ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (keys pay nothing: the change is only more floor walked)`);
   }
 }

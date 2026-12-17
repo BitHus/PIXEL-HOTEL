@@ -49,17 +49,24 @@ export function exitDescription(place: 'mine' | 'crypt', floor: number, maxFloor
   return `${place === 'mine' ? 'Depth' : 'Floor'} ${floor} of ${maxFloors}. Go deeper and your bag stays at risk. Leave to keep it safe.`;
 }
 
-export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; bagLines?: string[]; notes?: string[] }): Promise<ExitAnswer> {
+/** C5 RUNE GATE: the sealed stairs' line (keys still missing on this floor). */
+export function sealedLine(got: number, need: number): string {
+  const left = need - got;
+  return `The stairs down are sealed. Find ${left} more rune ${left === 1 ? 'key' : 'keys'} (${got} of ${need}). Leaving is always open.`;
+}
+
+export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt'; floor: number; maxFloors: number; slots: number; gold: number; bagLines?: string[]; notes?: string[]; sealed?: { got: number; need: number } }): Promise<ExitAnswer> {
   return new Promise((resolve) => {
-    const deeper = o.floor < o.maxFloors;
-    const { shade, box } = modal(parent, deeper ? 'Stairs down' : 'The way out');
+    const sealed = o.sealed && o.sealed.got < o.sealed.need ? o.sealed : null;
+    const deeper = o.floor < o.maxFloors && !sealed;
+    const { shade, box } = modal(parent, sealed ? 'Sealed stairs' : deeper ? 'Stairs down' : 'The way out');
     const finish = (a: ExitAnswer): void => {
       shade.remove();
       resolve(a);
     };
     const bag = o.slots === 0 && o.gold === 0 ? 'Your bag is empty.' : `In your bag: ${o.slots} ${o.slots === 1 ? 'slot' : 'slots'} and ${o.gold} ${moneyWords()}.`;
     box.append(
-      el('div', 'panel-info', exitDescription(o.place ?? 'crypt', o.floor, o.maxFloors)),
+      el('div', 'panel-info', sealed ? sealedLine(sealed.got, sealed.need) : exitDescription(o.place ?? 'crypt', o.floor, o.maxFloors)),
       ...(o.bagLines ?? [bag]).map(line => el('div', 'panel-info', line)),
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).
@@ -67,7 +74,7 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
     const row = el('div', 'confirm-buttons');
     row.append(textButton('Not yet', () => finish('stay')));
     if (deeper) row.append(textButton('Go deeper (risk it)', () => finish('deeper'), 'run-deeper'));
-    const leave = textButton(deeper ? 'Leave (keep bag)' : 'Leave', () => finish('leave'), 'confirm-yes');
+    const leave = textButton(o.floor < o.maxFloors ? 'Leave (keep bag)' : 'Leave', () => finish('leave'), 'confirm-yes');
     row.append(leave);
     box.append(row);
     leave.focus();
