@@ -3,6 +3,7 @@
 // steps down the loop (seed -> crop -> drink -> the taps). Pure lookups over the existing data (drinks, food + slot dishes, forge, recipes,
 // crops, blocks, splice seeds, trees): no new numbers, no timer, no pressure words, no splice result is ever named (spliceClue.ts owns that).
 // The bag only picks between options: a recipe the bag can make now beats one it cannot, then the fewest missing inputs, then data order.
+import { isFamilyBlock } from './blockFamilies.ts';
 import { RECIPES, type Recipe } from './crafting.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
 import { getClothing } from './clothing.ts';
@@ -63,7 +64,8 @@ function nameOf(id: string): string {
 /** "a root ale", "an oak tree" (lower case). */
 const an = (words: string): string => `${/^[aeiou]/.test(words) ? 'an' : 'a'} ${words}`;
 /** The item's name with its article: "a root ale", "an iron bar". */
-const aName = (id: string): string => an(nameOf(id).toLowerCase());
+// SPLICE TREE S1: the tree's blocks are materials ("sand", "granite bricks"): no article.
+const aName = (id: string): string => (isFamilyBlock(id) ? nameOf(id).toLowerCase() : an(nameOf(id).toLowerCase()));
 
 /** Inputs the bag still lacks for a recipe (the item asked about counts as at least 1 in hand). */
 function missing(inputs: Readonly<Record<string, number | undefined>>, f: ChainFacts, self: string): number {
@@ -131,6 +133,8 @@ function seedStep(id: string): ChainStep | null {
   const crop = CROP_TYPES.find((c) => c.seed === id);
   if (crop) return plant(id, crop.id, 'soil', aName(crop.id), crop.name);
   const block = BLOCK_TYPES.find((b) => b.seedId === id);
+  // SPLICE TREE S1: the tree's long names ("Mossy granite bricks") would make the line too long twice over: the seed's name already says it.
+  if (block && isFamilyBlock(block.id)) return { ...plant(id, block.id, 'block', aName(block.id), block.name), phrase: `plant it ${AT.block} to grow it` };
   if (block) return plant(id, block.id, 'block', aName(block.id), block.name);
   const tree = TREE_DATA.find((t) => `${t.id}_sapling` === id);
   if (tree) return plant(id, null, 'land', an(`${tree.name.toLowerCase()} tree`), `${tree.name} tree`);

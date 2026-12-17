@@ -18,6 +18,7 @@ import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
+import { isFamilyBlock, isFamilySeed } from './blockFamilies.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { CROP_TYPES, MATERIAL_TYPES, getDrinkType, isDrinkId } from './materials.ts';
@@ -178,7 +179,8 @@ export function bookEntries(tab: BookTab): BookEntry[] {
   if (tab === 'fish') {
     return CATCH_TYPES.map((c) => ({ key: c.id, id: c.id, kind: 'material' as const, name: c.name, rank: c.rank, source: sourceOf(c.id), ...(c.kind === 'fish' ? { cm: { min: c.minCm ?? 0, max: c.maxCm ?? 0 } } : {}) }));
   }
-  return MATERIAL_TYPES.filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  // SPLICE TREE S1: the tree's blocks and seeds stay out of the old tabs, so their percentages and paid rewards never move (their own tab: S2).
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */

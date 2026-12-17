@@ -32,7 +32,7 @@ export const BAG_COLUMNS = 9;
 export const BAG_COLUMNS_PHONE = 6;
 /** Version of the save format. Bump it (and add a migration in save.ts) when GameState changes, AND when a new block, furniture, seed or
  *  tree id is added (an older build's save repair drops ids it does not know, then saves over the newer save: saveIds.test.ts). */
-export const SAVE_VERSION = 57;
+export const SAVE_VERSION = 58;
 /** CODE HEALTH 5: tavern-event saves are coalesced into one write per this window (ms); hide, pagehide, import, export and confirmStarted write at once. */
 export const SAVE_COALESCE_MS = 500;
 /**

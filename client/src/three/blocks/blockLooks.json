@@ -79,5 +79,11 @@
   "sea_brick": { "pattern": "sea_brick", "base": "pine", "top": "navy", "detail": "sky", "mortar": "silver" },
   "dock_planks": { "pattern": "dock", "base": "walnut", "top": "oak", "detail": "cream" },
   "pale_gravel": { "pattern": "gravel", "base": "tan", "top": "cream", "detail": "steel" },
-  "landing_stairs": { "pattern": "landing", "base": "navy", "top": "sky", "detail": "cream" }
+  "landing_stairs": { "pattern": "landing", "base": "navy", "top": "sky", "detail": "cream" },
+  "sand": { "pattern": "ripple", "base": "sand", "detail": "tan", "top": "sand" },
+  "chalk": { "pattern": "stone", "base": "cream", "detail": "silver", "top": "cream", "overlay": "bands" },
+  "flint": { "pattern": "nodule", "base": "ink", "detail": "dusk", "top": "night", "mortar": "silver", "shine": 0.5 },
+  "mortar": { "pattern": "trowel", "base": "silver", "detail": "steel", "top": "cream" },
+  "grit": { "pattern": "gravel", "base": "steel", "detail": "sand", "top": "silver" },
+  "lichen": { "pattern": "stone", "base": "steel", "detail": "lime", "top": "silver", "overlay": "lichen" }
 }

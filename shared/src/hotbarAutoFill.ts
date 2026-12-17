@@ -28,7 +28,7 @@ export function hotbarAutoFill(inv: Pick<Inventory, 'hotbar' | 'materials' | 'ba
 }
 
 /**
- * LF9 / I2c: true while the hotbar should show NO empty slots (only the Bag button and the punch toggle): every slot is empty and the bag
+ * LF9 / I2c: true while the hotbar should show NO empty slots (only the Bag button): every slot is empty and the bag
  * holds nothing placeable yet (no block with a count, no unplaced furniture). A seed reveals slots only after an explicit pin.
  */
 export function hotbarBare(inv: Pick<Inventory, 'hotbar' | 'materials' | 'furniture'>): boolean {

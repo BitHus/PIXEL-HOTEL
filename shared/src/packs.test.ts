@@ -67,11 +67,13 @@ describe('the pack data', () => {
       'marble', 'frost_brick', 'quartz', 'hearthstar', 'moonwell', 'plank_stairs', 'oak_stairs', 'plank_fence', 'stone_slab', 'window_pane',
       'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
       'leaded_window', 'star_lantern', 'firefly_hedge',
+      // SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.8): the new bases and the three work agents; worked blocks only by splicing
+      'sand', 'chalk', 'flint', 'mortar', 'grit', 'lichen',
     ]);
   });
   it('PACK 17 DEC: glowshroom, aurora glass and the song block are splice only (out of the pack, each still has a splice road)', () => {
     const pool = packPool('blocks').map((i) => i.id);
-    expect(pool).toHaveLength(30);
+    expect(pool).toHaveLength(36); // 30 + the splice tree's 3 bases and 3 agents (S1)
     for (const id of ['glowshroom', 'aurora_glass', 'song_block']) {
       expect(pool).not.toContain(id);
       const block = BLOCK_TYPES.find((b) => b.id === id)!;
@@ -90,7 +92,7 @@ describe('the pack data', () => {
     const pack = getPack('random_blocks')!;
     expect(pack).toMatchObject({ gemPrice: 320, rolls: 5, rankWeights: { common: 1, rare: 1, ultra_rare: 1, legendary: 0.4 } });
     const rows = packOdds(pack);
-    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 18], ['rare', 8], ['ultra_rare', 2], ['legendary', 2]]);
+    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 24], ['rare', 8], ['ultra_rare', 2], ['legendary', 2]]);
     const seeds = new Set(packPool('seeds').map(s => s.id));
     for (const row of rows) {
       const chance = packItemOdds(row, pack.rolls);

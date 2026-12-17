@@ -1,7 +1,7 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
 import { CLAW_TOKEN_CAP, NIGHT_GOALS_ENABLED, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
-import { goalPreview, PAID_POURS } from './nightGoals.ts';
+import { goalPreview } from './nightGoals.ts';
 
 /**
  * RUN 3D-5 #17: the name of the night's best seat piece. The card can open in another room (the farm): look in the room on screen
@@ -41,23 +41,21 @@ export function bellLine(night: { leftMs: number; lastRound: boolean } | null, r
   return `Serve 3 in the first 90 seconds!${goals ? ` In 6 minutes aim for ${goalPreview}.` : ''}`;
 }
 
-/** The night card's rows [label, value]. `seatName` = the name of the best seat's piece (null = unknown). */
-export function nightCardRows(card: NightCard, seatName: string | null): [string, string][] {
+/**
+ * The night card's rows [label, value]. PLAN-TAVERN-FEEL Slice A (quiet shift): guests served, coins and the regulars who came (the warm
+ * line); claw tries stay when some were earned (a thing to collect is never hidden). Tips, house bonus, pours, renown and the best seat left.
+ */
+export function nightCardRows(card: NightCard): [string, string][] {
   const rows: [string, string][] = [
-    ['Payments collected', String(card.served)],
+    ['Guests served', String(card.served)],
     [moneyWords(true), String(card.gems)],
-    ['of it tips', String(card.tips)],
-    ['of it house bonus', String(card.extra)],
-    [PAID_POURS, String(card.perfect)],
-    ['Renown', `+${card.renown}`],
   ];
   if (card.tokens > 0) rows.push(['Claw tries', `+${card.tokens}`]);
   // AD7 #9: a full token pouch is said, never dropped silently.
   else if ((card.tokensLost ?? 0) > 0) rows.push(['Claw tries', `pouch full (${CLAW_TOKEN_CAP})`]);
-  // G4 REGULARS: who of the six locals came in tonight.
+  // G4 REGULARS: who of the locals came in tonight.
   const regs = (card.regulars ?? []).map((id) => regularOf(id)?.name).filter((n): n is string => !!n);
   if (regs.length > 0) rows.push(['Regulars', regs.join(', ')]);
-  if (card.bestSeat) rows.push(['Best seat', `${seatName ?? 'A seat'} (${card.bestSeat.gems} ${moneyWords()})`]);
   return rows;
 }
 

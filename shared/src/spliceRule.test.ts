@@ -3,7 +3,7 @@ import { SEED_GROW_MS, SPLICE_BONUS_MS, SPLICE_RANK_CAP, SPLICE_UP_ONE_IN } from
 import { SEED_CATEGORIES, seedCategory } from './seedCategory.ts';
 import { allRecipes, categoryWeights, fnv1a32, generalResult, isSpecialPair, resultRankIndex, spliceResult } from './spliceRule.ts';
 import { allSeedIds, isSpliceable, isStarterSeed, seedGrowMs, seedRank } from './seeds.ts';
-import { SPLICE_RECIPES, pairKey, recipeFor, splicePreview, spliceGrowMs } from './splice.ts';
+import { SPECIAL_RECIPES, SPLICE_RECIPES, pairKey, recipeFor, splicePreview, spliceGrowMs } from './splice.ts';
 import { RANKS } from './ranks.ts';
 import type { Plant } from './room.ts';
 import type { SeedId } from './types.ts';
@@ -74,13 +74,13 @@ describe('the general splice rule (step SG1)', () => {
 
   it('special recipes win, all of them, in both orders, and allRecipes marks them', () => {
     expect(SPLICE_RECIPES.length).toBeGreaterThanOrEqual(38);
-    for (const r of SPLICE_RECIPES) {
+    for (const r of SPECIAL_RECIPES) {
       expect(spliceResult(r.a, r.b)).toBe(r.result);
       expect(spliceResult(r.b, r.a)).toBe(r.result);
       expect(recipeFor(r.a, r.b)).toEqual(r);
       expect(isSpecialPair(r.a, r.b)).toBe(true);
     }
-    expect(allRecipes().filter((r) => r.special).length).toBe(SPLICE_RECIPES.length);
+    expect(allRecipes().filter((r) => r.special).length).toBe(SPECIAL_RECIPES.length);
   });
 
   it('the rank rule: never legendary, never above the cap, never a starter seed or an ingredient', () => {

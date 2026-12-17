@@ -193,6 +193,7 @@ export * from './menuEdit.ts';
 export * from './guests.ts';
 export * from './guestSpacing.ts';
 export * from './blockTypes.ts';
+export * from './blockFamilies.ts';
 export * from './blocks.ts';
 export * from './blockUndo.ts';
 export * from './toyBlocks.ts';

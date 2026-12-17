@@ -1,6 +1,6 @@
 // A1 (PLAN-HUD-TUTORIAL-REDO): every HUD glyph is centred in its disc by its VISIBLE pixels: the bbox centre of the
 // non-transparent pixels is at most MAX_OFF px off the canvas centre. Reads the PNGs named in hudIcons.ts.
-// HUD CENTRE R1 (owner 3 Dec, shot 6): also every other glyph that sits in a round HUD disc (hotbar punch toggle + bag, realm Punch /
+// HUD CENTRE R1 (owner 3 Dec, shot 6): also every other glyph that sits in a round HUD disc (hotbar bag, realm Punch /
 // Jump, run Attack / Dodge, gem pill + gain chip gem) and every drink / dish an ORDER CHIP shows (the beer mug in its patience ring).
 // The disc side (CSS: grid-centred, no padding, disc at the box centre) is measured in a browser by e2e/tools/hudcentre.mjs.
 import fs from 'node:fs';

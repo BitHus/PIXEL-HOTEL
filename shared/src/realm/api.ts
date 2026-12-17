@@ -41,6 +41,10 @@ export type RealmResult =
   | { kind: 'spliced'; cell: RealmCell; changed: RealmChunkList; gains: GainList }
   | { kind: 'harvested'; cell: RealmCell; changed: RealmChunkList; gains: GainList; clothing?: string; recipe?: string }
   | { kind: 'unripe'; cell: RealmCell; leftMs: number }
+  /** FV9 GIANT CROPS: a punch on a ripe giant (`centre` = its middle host) that did not burst it yet (hits of need). */
+  | { kind: 'giant_hit'; cell: RealmCell; centre: RealmCell; seed: string; hits: number; need: number }
+  /** FV9: the last punch: the giant burst (all nine plants gone; `crops` + seeds pop as drops). */
+  | { kind: 'giant_harvested'; cell: RealmCell; centre: RealmCell; seed: string; crops: number; changed: RealmChunkList; gains: GainList }
   /** FV7: the young plant took a watering ('sprout' or 'small' = the stage it was watered in); leftMs = its new time left. */
   | { kind: 'watered'; cell: RealmCell; stage: 'sprout' | 'small'; leftMs: number; changed: RealmChunkList }
   // WG1 trees: a swing that did not fell it (hits of TREE_HITS), a fell (loot as gains; a wild tree is now a stump), a stump or a young tree (leftMs).

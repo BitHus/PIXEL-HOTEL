@@ -167,12 +167,20 @@ export function createLiveChat3d(d: LiveChat3dDeps): LiveChat3d {
     box.replaceChildren();
     if (!d.inSpace()) return;
     const people = d.store.avatars(now);
-    const others = people.filter((a) => !a.self);
+    // NEWCOMERS VISIBLE: players without an account are counted, never listed (no name, no mute / report / visit: nothing to act on).
+    const others = people.filter((a) => !a.self && !a.newcomer);
+    const newcomers = people.filter((a) => !a.self && a.newcomer).length;
     const head = document.createElement('span');
     head.className = 'online-people-head';
-    head.textContent = others.length === 0 ? 'Nobody else here yet.' : `Here now (${others.length}):`;
+    head.textContent = others.length + newcomers === 0 ? 'Nobody else here yet.' : `Here now (${others.length + newcomers}):`;
     box.append(head);
     for (const a of others.slice(0, 30)) box.append(personRow(a, people));
+    if (newcomers > 0) {
+      const line = document.createElement('span');
+      line.className = 'online-people-head';
+      line.textContent = `${newcomers} newcomer${newcomers === 1 ? '' : 's'} without a name yet`;
+      box.append(line);
+    }
     // AU-3: someone who said something nasty and walked off can still be muted or reported for a few minutes.
     const gone = model.on ? model.leftLately(now).filter((g) => !others.some((a) => a.sid === g.sid)) : [];
     if (gone.length > 0) {

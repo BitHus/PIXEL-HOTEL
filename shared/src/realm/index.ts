@@ -18,6 +18,8 @@ export * from './punch.ts';
 // GP3-5 = tool sweeps (the line of one swing).
 export * from './sweepHit.ts';
 export * from './plants.ts';
+// FV9 = giant crops (a ripe 3 x 3 merges, derived from the plants).
+export * from './giantCrops.ts';
 export * from './hoeRow.ts';
 export * from './drops.ts';
 // W1 = the tavern plot rule.

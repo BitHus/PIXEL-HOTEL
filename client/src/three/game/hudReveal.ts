@@ -10,7 +10,7 @@ export interface HudReveal {
   shop: boolean;
   /** The letter envelope. */
   letter: boolean;
-  /** The hotbar row with the punch toggle, the bag and the drawer handle. */
+  /** The hotbar row with the bag and the drawer handle. */
   hotbar: boolean;
   /** The compass under the top bar. */
   compass: boolean;

@@ -41,6 +41,19 @@ export function watchHealthDue(s: { wantsSpace: boolean; asking: boolean; askedA
   return s.wantsSpace && !s.asking && s.now - s.askedAt >= WATCH_HEALTH_MS;
 }
 
+/** NEWCOMERS VISIBLE (owner 17 Dec): does the server also show watchers as newcomers (PB_NEWCOMERS on top of the watch flags)?
+ * Only then does the client send its look with `watch` (no look goes to a server that would not use it). */
+export function newcomersOnByHealth(health: unknown): boolean {
+  const flags = (health as { flags?: unknown } | null)?.flags;
+  return watchOnByHealth(health) && Array.isArray(flags) && flags.includes('PB_NEWCOMERS');
+}
+
+/** NEWCOMERS: may this device send walks and sits now? Only a watch socket the server granted newcomer (hello newcomer: true) whose
+ * own sid stands in the space shown (the server may keep it a plain watcher when its caps are full). */
+export function newcomerSends(s: { watching: LiveWatchSpace | null; granted: boolean; storeSpace: LiveSpaceId | null; standing: boolean }): boolean {
+  return s.watching !== null && s.granted && s.storeSpace === s.watching && s.standing;
+}
+
 /** The one in-place offer: while watching, once at least one other player is drawn, never again on this device. */
 export function watchOfferDue(s: { watching: boolean; others: number; offered: boolean }): boolean {
   return s.watching && s.others > 0 && !s.offered;
@@ -48,3 +61,5 @@ export function watchOfferDue(s: { watching: boolean; others: number; offered: b
 
 /** The offer text (one line, in place on the square / lobby). */
 export const WATCH_OFFER_TEXT = 'Pick a name so others can see you';
+/** The offer while others already see you as a newcomer (no name, no chat). */
+export const WATCH_OFFER_TEXT_SEEN = 'Pick a name so others know who you are';

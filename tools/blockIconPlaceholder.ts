@@ -4,7 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { PNG } from 'pngjs';
-import { getBlockType } from '../shared/src/blockTypes.ts';
+import { getMaterialType } from '../shared/src/materials.ts';
 import { iconPixels } from '../client/src/render/iconPixels.ts';
 
 const args = process.argv.slice(2);
@@ -18,7 +18,7 @@ for (const id of ids) {
     console.log(`skip ${id} (exists)`);
     continue;
   }
-  const px = iconPixels(getBlockType(id).icon);
+  const px = iconPixels(getMaterialType(id as never).icon); // a block or (SPLICE TREE S1) a block seed
   const png = new PNG({ width: 32, height: 32 });
   px.forEach((hex, i) => {
     if (!hex) return;

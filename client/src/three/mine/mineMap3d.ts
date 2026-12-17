@@ -7,6 +7,10 @@
 import * as THREE from 'three';
 import { DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_ROWS, digHitProgress, getMineBlock, getMineCave, glintingCells, type DungeonRun, type MineBlockId } from '@pixel-hotel/shared';
 import { crackTexture, lookFaces } from '../blocks/blockTextures.ts';
+import { PUNCH_FLASH_MS, PUNCH_MS, punchSquash } from './digFeel.ts';
+import { glowTexture } from '../square/townNight3d.ts';
+import { starGeometry } from '../fx/starGlint.ts';
+import { reducedMotion } from '../core/particles3d.ts';
 import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
@@ -26,11 +30,14 @@ const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
 const crackGeo = new THREE.BoxGeometry(1.012, 1.012, 1.012).translate(0, 0.5, 0);
 // The dug floor sits a little LOWER than the rock's foot (RUN 3D-3 #4: open ground reads as a pit, the rock as raised blocks).
 const tileGeo = new THREE.BoxGeometry(1, 0.06, 1).translate(0, -0.06, 0);
-const lodeGeo = new THREE.PlaneGeometry(1.05, 1.05).rotateX(-Math.PI / 2);
-const glintGeo = new THREE.OctahedronGeometry(0.12, 0);
+// 17 Dec: a soft round pool of ore light on the floor round the node's foot (was a flat square over the rock: read as a glitch).
+const lodeGeo = new THREE.PlaneGeometry(1.7, 1.7).rotateX(-Math.PI / 2);
+// 17 Dec: the glint is a flat four-point star facing the camera (was a white octahedron: read as a floating square).
+const glintGeo = starGeometry(0.13, 0.028);
 const tellGeo = new THREE.PlaneGeometry(0.92, 0.92).rotateX(-Math.PI / 2);
 const rubbleGeo = new THREE.DodecahedronGeometry(0.22, 0);
 const UP = new THREE.Vector3(0, 1, 0);
+const FWD = new THREE.Vector3(0, 0, 1);
 /** WALLS 17 DEC: the cave rock block (chunky, chamfered, a little bulge) and its timber frame; the frame's yaw per cave face (N S W E). */
 const rockGeo = rockGeometry(0.13, 0.16, 0.06);
 const timberGeo = timberFrameGeometry();
@@ -157,8 +164,14 @@ export class MineMap3d {
   private cutKey = '';
   private lastAvatar = { x: 0, z: 0 };
   private lastG = { x: 0, z: 1 };
-  /** Cells punched just now (cell -> ms since), for the squash and flash. */
-  private readonly punches = new Map<number, number>();
+  /** The camera's rotation: the glint stars face it (setView, every frame from mine3d). */
+  private readonly viewQ = new THREE.Quaternion();
+  private readonly spinQ = new THREE.Quaternion();
+  /** Cells punched just now (cell -> ms since, dug share 0..1), for the squash and flash (digFeel.ts). */
+  private readonly punches = new Map<number, { age: number; progress: number }>();
+  /** DIG + FIGHT FEEL: the hits each crack was last drawn with, and cells whose new crack waits for the pickaxe (cell -> hits shown). */
+  private shownHits = new Map<number, number>();
+  private readonly pending = new Map<number, number>();
   private readonly white = new THREE.Color(1, 1, 1);
   private readonly tint = new THREE.Color();
   private readonly flash = new THREE.Color(2, 2, 2);
@@ -174,10 +187,10 @@ export class MineMap3d {
       this.cracks.push(c);
       this.group.add(c);
     }
-    this.glints = instanced(glintGeo, mat('white', 3), MAX_GLINTS);
+    this.glints = instanced(glintGeo, new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), MAX_GLINTS);
     this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
     this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
-    this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.32, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW);
+    this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW);
     this.group.add(this.glints, this.tells, this.rubble, this.lodes);
     for (let i = 0; i < CAVE_LIGHTS; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 8, 1.4);
@@ -235,6 +248,8 @@ export class MineMap3d {
     this.ladderAge = null;
     this.ladderFresh = false;
     this.lingering.clear();
+    this.pending.clear();
+    this.punches.clear();
     for (const [id, n] of this.cave ? nodeCounts(run) : kindCounts(run)) {
       const look = mineBlockLook(id);
       const mesh = this.cave ? instanced(nodeGeometry(id, look), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
@@ -314,14 +329,20 @@ export class MineMap3d {
     this.floor.count = open.length;
     this.floor.instanceMatrix.needsUpdate = true;
     // Cracks on blocks being dug (stage by the part dug).
+    // DIG + FIGHT FEEL: a crack the rule made at the tap waits (pend) until the pickaxe lands (punch); a lingering rock shows all cracks.
     const byStage: number[][] = [[], [], []];
+    const shown = new Map<number, number>();
     for (const [cellS, hits] of Object.entries(run.dig?.hits ?? {})) {
       const cell = Number(cellS);
       const kind = run.dig?.kinds[cell];
       if (!kind || !seen.has(cell)) continue;
-      const stage = digHitProgress(hits, getMineBlock(kind).hits).stage;
+      const h = this.pending.get(cell) ?? hits;
+      shown.set(cell, h);
+      const stage = digHitProgress(h, getMineBlock(kind).hits).stage;
       if (stage > 0) byStage[stage - 1]!.push(cell);
     }
+    this.shownHits = shown;
+    if (cave) for (const cell of this.lingering.keys()) if (seen.has(cell)) byStage[2]!.push(cell);
     byStage.forEach((cells, i) => {
       const mesh = this.cracks[i]!;
       const list = cells.slice(0, 64);
@@ -419,9 +440,28 @@ export class MineMap3d {
     mesh.setMatrixAt(i, this.m);
   }
 
-  /** A block was hit: a short squash and a white flash. */
-  punch(cell: number): void {
-    this.punches.set(cell, 0);
+  /** DIG + FIGHT FEEL: the rule hit this cell at the tap; its new crack waits until punch() (the pickaxe's impact). */
+  pend(cell: number): void {
+    if (!this.pending.has(cell)) this.pending.set(cell, this.shownHits.get(cell) ?? 0);
+  }
+
+  /** The camera's rotation, so the glint stars face the player (called every frame before update). */
+  setView(q: THREE.Quaternion): void {
+    this.viewQ.copy(q);
+  }
+
+  /** A block was hit (the pickaxe lands): the squash with its hold, the flash, the new crack. True when a new crack stage opened. */
+  punch(cell: number, progress = 0): boolean {
+    this.punches.set(cell, { age: 0, progress });
+    const before = this.pending.get(cell);
+    if (before === undefined) return false;
+    this.pending.delete(cell);
+    this.key = '';
+    const kind = this.run?.dig?.kinds[cell];
+    const now = this.run?.dig?.hits[cell];
+    if (!kind || now === undefined) return false;
+    const total = getMineBlock(kind).hits;
+    return digHitProgress(now, total).stage > digHitProgress(before, total).stage;
   }
 
   /** MINE 10 Dec: cells whose node the rule broke but that stay drawn until the pickaxe's impact (cell -> kind). */
@@ -456,24 +496,24 @@ export class MineMap3d {
     const run = this.run;
     if (!run) return;
     const cols = run.map.cols;
-    for (const [cell, age] of this.punches) {
-      const next = age + dtS * 1000;
+    const reduced = reducedMotion();
+    for (const [cell, p] of this.punches) {
+      const next = p.age + dtS * 1000;
       const k = this.kinds.get((run.dig?.kinds[cell] || this.lingering.get(cell)) as MineBlockId);
       const i = k ? k.cells.indexOf(cell) : -1;
       if (k && i >= 0) {
-        const f = Math.min(1, next / 140);
-        const sq = 1 - Math.sin(f * Math.PI) * 0.08;
+        const sq = punchSquash(next, p.progress, reduced);
         if (this.cave) this.placeNode(k.mesh, i, cell, cols, sq);
         else {
           const cut = cutsView(cell % cols, Math.floor(cell / cols), this.lastAvatar.x, this.lastAvatar.z, this.lastG);
           this.place(k.mesh, i, cell, cols, (cut ? CUT_H : WALL_H) * sq, 1 + (1 - sq) * 0.6);
         }
-        k.mesh.setColorAt(i, next < 70 ? this.flash : this.white);
+        k.mesh.setColorAt(i, next < PUNCH_FLASH_MS ? this.flash : this.white);
         k.mesh.instanceMatrix.needsUpdate = true;
         if (k.mesh.instanceColor) k.mesh.instanceColor.needsUpdate = true;
       }
-      if (next >= 140) this.punches.delete(cell);
-      else this.punches.set(cell, next);
+      if (next >= PUNCH_MS) this.punches.delete(cell);
+      else p.age = next;
     }
     // The rare blocks near the avatar glint (the Ore sense radius is in the rule).
     const glint = glintingCells(run).filter((c) => this.seen.has(c)).slice(0, MAX_GLINTS - 1);
@@ -490,11 +530,14 @@ export class MineMap3d {
       }
     }
     glint.forEach((cell, i) => {
-      const tw = 0.5 + 0.5 * Math.sin(t * (cell === ladderGlint ? 3 : 5) + cell);
+      // A twinkle: the star flares up and shrinks almost to nothing (each cell its own phase), turning a little as it flares.
+      const ph = Math.sin(t * (cell === ladderGlint ? 2.6 : 3.4) + cell * 1.7);
+      const tw = Math.max(0, ph) ** 2;
       const top = this.cave ? nodeLook(cell).h * 1.05 : WALL_H;
-      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, top + 0.08 + tw * 0.08, Math.floor(cell / cols) + 0.7);
-      this.q.setFromAxisAngle(this.v.clone().set(0, 1, 0), t * 2 + cell);
-      this.s.setScalar((0.4 + tw * 0.9) * (cell === ladderGlint ? 1.5 : 1));
+      this.v.set((cell % cols) + 0.3 + 0.4 * ((cell * 7) % 3) / 2, top + 0.12, Math.floor(cell / cols) + 0.7);
+      this.spinQ.setFromAxisAngle(FWD, tw * 0.6);
+      this.q.copy(this.viewQ).multiply(this.spinQ);
+      this.s.setScalar((0.05 + tw * 1.1) * (cell === ladderGlint ? 1.5 : 1));
       this.m.compose(this.v, this.q, this.s);
       this.glints.setMatrixAt(i, this.m);
     });
@@ -504,7 +547,7 @@ export class MineMap3d {
     // GP3-8: the lode veins glow softly in their ore colour (a slow pulse, only nodes still standing and seen).
     const lode = this.cave ? lodeGlowCells(run, this.seen, MAX_LODE_GLOW) : [];
     lode.forEach((cell, i) => {
-      this.v.set((cell % cols) + 0.5, nodeLook(cell).h * 1.02 + 0.03, Math.floor(cell / cols) + 0.5);
+      this.v.set((cell % cols) + 0.5, 0.025, Math.floor(cell / cols) + 0.5);
       this.s.setScalar(0.9 + 0.1 * Math.sin(t * 2 + cell));
       this.m.compose(this.v, this.q, this.s);
       this.lodes.setMatrixAt(i, this.m);

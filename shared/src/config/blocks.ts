@@ -59,6 +59,17 @@ export const REALM_BLOCK_DROPS = {
   ultra_rare: { block: 0.45, seed: 0.08, gem: 0, gemMin: 0, gemMax: 0 },
   legendary: { block: 0.4, seed: 0.06, gem: 0, gemMin: 0, gemMax: 0 },
 } as const;
+/**
+ * SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 3): a broken WILD terrain kind may also pop ONE base seed of the tree, on its own roll after the
+ * table above (the kind keeps its old block drop). One roll at REALM_BLOCK_DROPS.common.seed (0.05); stone splits it between chalk and flint.
+ * Never gems. The seeds are basic (they multiply) and in the Block Seeds Pack too.
+ */
+export const REALM_TERRAIN_SEEDS: Readonly<Record<string, readonly { seed: string; chance: number }[]>> = {
+  't:stone': [{ seed: 'chalk_seed', chance: 0.025 }, { seed: 'flint_seed', chance: 0.025 }],
+  't:sand': [{ seed: 'sand_seed', chance: 0.05 }],
+};
+/** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts). The balance gate counts them as starters. */
+export const WILD_SEEDS = ['granite_seed'] as const;
 /** LR1: PRECIOUS blocks (these ranks) have no safe pick-up once placed: breaking is the only way back (owner 9 Dec, the old diamond rooms). */
 export const PRECIOUS_RANKS = ['ultra_rare', 'legendary'] as const;
 /**

@@ -2,9 +2,10 @@
 import * as THREE from 'three';
 import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
 import { dressBeach } from './beachDress3d.ts';
-import { shoreFind } from './shoreFind3d.ts';
+import { createBeachLife } from './beachLife3d.ts';
+import { createFindGlow, shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
-import { ball, box, cyl, mat, reducedMotion } from '../kit.ts';
+import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 
 export const stormPier = [-4, 9.9] as const;
@@ -39,7 +40,10 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   // In the distance the two arms of the cove frame the road. Open water wraps the whole island.
   slab(sea, 0, -1.05, 0, 130, 0.45, 130, 'navy');
   // Deep navy water, one sky-blue band off the beach, cyan shallows: big areas stay calm (STYLE-GUIDE-FIVE R5).
-  slab(sea, 0, -0.63, 12.5, 80, 0.22, 9, 'sky');
+  for (let i = -40; i < 40; i++) {
+    const far = 17 + 1.6 * Math.sin(i * 0.9) + 0.9 * Math.sin(i * 2.3);
+    slab(sea, i + 0.5, -0.63, (8 + far) / 2, 1, 0.22, far - 8, 'sky');
+  }
   // The shallow shelf breaks into short steps around the rocks at either end.
   for (let i = -29; i <= 29; i++) {
     const x = i * 0.5;
@@ -77,15 +81,15 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     shell.rotation.y = rand() * 6;
     for (let i = -2; i <= 2; i++) {
       const a = i * 0.42;
-      slab(shell, Math.sin(a) * 0.11, 0, Math.cos(a) * 0.11, 0.075, 0.08 - Math.abs(i) * 0.018, 0.21, i % 2 ? 'skin' : 'white').rotation.y = a;
+      slab(shell, Math.sin(a) * 0.065, 0, Math.cos(a) * 0.065, 0.045, 0.045 - Math.abs(i) * 0.01, 0.13, i % 2 ? 'skin' : 'white').rotation.y = a;
     }
   }
   for (const [x, z] of [[-10.5, -0.4], [-3.8, 5.45], [3.8, 1], [10.5, 3.6]] as const) {
     for (let i = 0; i < 5; i++) {
       const a = i * Math.PI * 0.4;
-      slab(shore, x + Math.sin(a) * 0.115, 0.012, z + Math.cos(a) * 0.115, 0.09, 0.045, 0.25, 'clay').rotation.y = a;
+      slab(shore, x + Math.sin(a) * 0.07, 0.006, z + Math.cos(a) * 0.07, 0.055, 0.03, 0.15, 'clay').rotation.y = a;
     }
-    cyl(shore, 0.07, 0.11, 0.072, 'orange', x, 0.012, z, 5);
+    cyl(shore, 0.045, 0.065, 0.045, 'orange', x, 0.006, z, 5);
   }
 
   // Timber jetty with a salt-bleached edge and mooring piles.
@@ -102,18 +106,54 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     slab(shore, -4, 0, z, 1.8, 0.11, 0.315, i % 3 ? 'oak' : 'tan');
     for (const x of [-4.72, -3.28]) slab(shore, x, 0.11, z, 0.065, 0.02, 0.065, 'walnut');
   }
+  // The pier runs on out to sea (scenery past the walkable end at z 10.5) and ends in a T-head with a lamp, ropes and a tied boat.
+  for (let i = 14; i < 32; i++) {
+    const z = 6.16 + 0.34 * i;
+    slab(shore, -4, 0, z, 1.8, 0.11, 0.315, i % 3 ? 'oak' : 'tan');
+    for (const x of [-4.72, -3.28]) slab(shore, x, 0.11, z, 0.065, 0.02, 0.065, 'walnut');
+  }
+  for (const x of [-4.94, -3.06]) {
+    slab(shore, x, -0.28, 13.95, 0.17, 0.35, 6.4, 'walnut');
+    for (const z of [12.65, 14.75, 16.6]) {
+      cyl(shore, 0.15, 0.18, 1.04, 'walnut', x, -0.54, z, 8);
+      cyl(shore, 0.16, 0.16, 0.1, 'sand', x, 0.38, z, 8);
+    }
+  }
+  for (let i = 0; i < 6; i++) {
+    const z = 17.0 + 0.34 * i;
+    slab(shore, -4, 0, z, 4.6, 0.11, 0.315, i % 2 ? 'oak' : 'tan');
+  }
+  slab(shore, -4, -0.28, 18.0, 4.7, 0.35, 0.17, 'walnut');
+  for (const x of [-6.2, -1.8]) for (const z of [17.1, 18.8]) {
+    cyl(shore, 0.15, 0.18, 1.3, 'walnut', x, -0.54, z, 8);
+    cyl(shore, 0.16, 0.16, 0.1, 'sand', x, 0.66, z, 8);
+  }
+  for (const x of [-6.2, -1.8]) slab(shore, x, 0.5, 17.95, 0.07, 0.06, 1.7, 'sand');
+  slab(shore, -4, 0.5, 18.8, 4.4, 0.06, 0.07, 'sand');
+  cyl(shore, 0.06, 0.07, 1.5, 'walnut', -1.8, 0.11, 18.8, 6);
+  cyl(shore, 0.15, 0.13, 0.3, mat('gold', 1.3), -1.8, 1.6, 18.8, 6);
+  cyl(shore, 0.02, 0.21, 0.16, 'night', -1.8, 1.9, 18.8, 6);
+  cyl(shore, 0.24, 0.26, 0.12, 'sand', -5.4, 0.11, 18.4, 9);
+  cyl(shore, 0.1, 0.1, 0.13, 'oak', -5.4, 0.12, 18.4, 7);
+  slab(shore, -2.6, 0.11, 18.3, 0.55, 0.45, 0.55, 'oak');
+  slab(shore, -2.6, 0.56, 18.3, 0.57, 0.06, 0.57, 'walnut');
+  slab(shore, -6.25, 0.4, 16.5, 0.03, 0.03, 0.9, 'sand').rotation.x = 0.4;
 
   // Stepped green capes, with a pair of tall palms on the outside of each path.
+  const crowns: { template: THREE.Group; at: THREE.Vector3; turn: number }[] = [];
   function palm(x: number, y: number, z: number, height: number) {
     const tree = part(x, y, z);
     tree.rotation.y = rand() * 6;
+    // The crown is baked on its own so it can sway in the sea wind.
+    const crown = new THREE.Group();
+    const turn = tree.rotation.y;
+    crowns.push({ template: crown, turn, at: new THREE.Vector3(x + 0.3 * Math.cos(turn), y + height - 0.1, z - 0.3 * Math.sin(turn)) });
     for (let i = 0; i < 6; i++) {
       cyl(tree, 0.145, 0.18, height / 6 + 0.02, i % 2 ? 'oak' : 'walnut', i * 0.055, i * height / 6, 0, 7);
     }
     for (let i = 0; i < 7; i++) {
       const leaf = new THREE.Group();
-      tree.add(leaf);
-      leaf.position.set(0.3, height - 0.1, 0);
+      crown.add(leaf);
       leaf.rotation.y = i * Math.PI * 2 / 7;
       leaf.rotation.x = i % 2 ? -0.15 : 0.11;
       slab(leaf, 0, 0.12, 0.35, 0.46, 0.14, 0.85, 'forest').rotation.x = -0.41;
@@ -124,7 +164,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       }
       slab(leaf, 0, -0.04, 1.48, 0.36, 0.13, 0.55, 'green').rotation.x = 0.78;
     }
-    for (const dx of [-0.06, 0.62]) stone(tree, dx, height - 0.23, 0.09, 0.22, 'walnut');
+    for (const dx of [-0.36, 0.32]) stone(crown, dx, -0.13, 0.09, 0.22, 'walnut');
   }
   for (const side of [-1, 1]) {
     for (let i = 0; i < 9; i++) {
@@ -272,40 +312,87 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   const breakers = batch(foam, false);
   const ripples = batch(glints, false);
   const bottle = batch(letter, true);
-  bottle.position.set(stormPier[0], 0.12, stormPier[1]);
+  bottle.position.set(stormPier[0], 0.11, stormPier[1]);
+  bottle.scale.setScalar(0.36); // a bottle at the avatar's knee, not a barrel (owner 17 Dec: true-to-scale finds)
+  const sway = crowns.map(({ template, at, turn }) => {
+    const c = batch(template, true);
+    c.position.copy(at);
+    c.rotation.y = turn;
+    return c;
+  });
+  // A thin lap of foam that runs up the wet sand and back.
+  const lap = new THREE.Group();
+  for (let i = 0; i < 50; i++) {
+    const x = i * 0.5 - 12.25;
+    if (x > -5.1 && x < -2.9) continue;
+    const edge = 6.22 + 0.13 * Math.sin(x * 1.6);
+    slab(lap, x, -0.035, edge - 0.15 + 0.06 * Math.sin(x * 3.1), 0.52, 0.012, 0.07 + 0.04 * Math.sin(x * 2.2), 'white');
+  }
+  const wash = batch(lap, false);
+  const life = createBeachLife(root, snow);
   const light = batch(lens, false);
   light.position.copy(tower.position);
   light.scale.copy(tower.scale);
   light.visible = bottle.visible = false;
   // Each tide has one of each item. Reposition the same four meshes on refresh.
   const drops = new Map<ThingId, THREE.Group>();
+  const twinkles = new Map<ThingId, THREE.Mesh>();
+  const twinkleGeo = new THREE.OctahedronGeometry(0.06, 0);
+  twinkleGeo.scale(1, 1.8, 0.35);
+  const twinkleMat = new THREE.MeshBasicMaterial({ color: hex('butter'), toneMapped: false });
+  const glow = createFindGlow();
   return {
     finds(wave: ReturnType<typeof beachTide>, spots: readonly (readonly [number, number])[]) {
       for (const drop of drops.values()) drop.visible = false;
+      for (const star of twinkles.values()) star.visible = false;
+      glow.hideAll();
       for (const i of wave.slots) {
         const id = wave.items[i]!;
         let drop = drops.get(id);
         if (!drop) {
           drop = batch(shoreFind(id), true);
           drop.name = 'shore-' + id;
-          drop.scale.setScalar(1.18);
+          // A soft twinkle above the find keeps it findable now that it is drop-sized.
+          const star = new THREE.Mesh(twinkleGeo, twinkleMat);
+          star.name = 'twinkle';
+          star.position.set(0, 0.3, 0);
+          root.add(star);
+          twinkles.set(id, star);
           drops.set(id, drop);
         }
         const [x, z] = spots[i]!;
         drop.position.set(x, 0, z);
         drop.visible = false;
+        twinkles.get(id)?.position.set(x, 0.3, z);
+        glow.place(root, id, x, z);
       }
     },
     reveal(item: ThingId) {
       const drop = drops.get(item);
       if (drop) drop.visible = true;
+      const star = twinkles.get(item);
+      if (star) star.visible = true;
+      glow.show(item);
     },
     storm(onPier: boolean, lit: boolean) {
       bottle.visible = onPier;
       light.visible = lit;
     },
-    update(t: number) {
+    update(t: number, px = 0, pz = 0) {
       if (reducedMotion()) return;
+      life.update(t, px, pz);
+      wash.position.z = Math.sin(t * 1.45 - 1.1) * 0.22 - 0.08;
+      for (const [i, c] of sway.entries()) {
+        c.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.045;
+        c.rotation.x = Math.sin(t * 0.7 + i) * 0.03;
+      }
+      glow.update(t);
+      let k = 0;
+      for (const star of twinkles.values()) {
+        const pulse = Math.max(0, Math.sin(t * 2.2 + k++ * 1.9));
+        star.scale.setScalar(0.25 + pulse * pulse * 0.9);
+        star.rotation.y = t * 1.5;
+      }
       breakers.position.z = Math.sin(t * 1.45) * 0.24;
       ripples.position.x = Math.cos(t * 0.66) * 0.38;
       ripples.position.z = Math.sin(t * 0.94) * 0.27;
@@ -313,6 +400,9 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     dispose() {
       root.removeFromParent();
       freeTemplate(root);
+      life.dispose();
+      twinkleMat.dispose();
+      glow.dispose();
     },
   };
 }

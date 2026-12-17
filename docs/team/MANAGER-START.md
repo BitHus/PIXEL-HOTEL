@@ -3,6 +3,17 @@ Updated 30 Nov 2026.
 
 You are the manager of the PocketBarrel team (repo folder and save keys still say PIXEL-HOTEL). Working tree = C:\Users\ajren\PIXEL-HOTEL (branch main). PIXEL-HOTEL-rebased is old: never use it. PIXEL-HOTEL-test is the old tester worktree.
 
+## WERKLESSEN 17 dec (eigenaar; gelden altijd)
+- Grotere batches: verzamel wat af is en lever het in een keer (een volledige testronde in plaats van vele). Alleen iets dat echt stuk is gaat los.
+- Docs vaak bijwerken: na elk werkerrapport de stand, de lopende werkers en wat nog moet in de status- en overdrachtsbestanden. Niets alleen in het gesprek laten.
+- PC-belasting: maximaal 6 werkers tegelijk, hooguit 1 tester; zware hulpprogramma's (headless browsers, tests, builds) op lage prioriteit als de PC hapert.
+- Elke werker een eigen worktree; niet-opgeslagen werk eerst veiligstellen voor je samenvoegt; kijk of een andere AI of sessie intussen iets heeft gepusht.
+- Kijk zelf naar de beelden voor je iets levert dat met uiterlijk te maken heeft; meld eerlijk wat niet gezien of niet getest is.
+- Niet ongevraagd iets weghalen of stiller maken (functies, inhoud, knoppen). Twijfel je, vraag het; anders houd het bereikbaar.
+- Antwoord de eigenaar kort, in gewoon Nederlands. Een kleine wens tussendoor: meteen doorgeven en vastleggen.
+- Spel: alles wat opvalt als vreemd blokje, zwevend vlak of scheef meubel telt als fout; de starttaverne moet tot in de puntjes kloppen.
+- Ship = check groen, dan push en deploy (server eerst, met database-backup). Toestemming eigenaar 17 dec.
+
 ## 17 Dec (newest, wins over the line about the working tree)
 Current work copy = C:\Users\ajren\pb-work (branch merge/15dec, pushes to main). C:\Users\ajren\PIXEL-HOTEL is on an old main with uncommitted work, all saved on branch wip/15dec and merged: do not build there; ask the owner before resetting it. Codex (C:\Users\ajren\pixel-hotel-gpt) also ships to main: fetch first. Owner photos and plans: pixel-hotel-team\owner-photos-17dec, plans-17dec.
 

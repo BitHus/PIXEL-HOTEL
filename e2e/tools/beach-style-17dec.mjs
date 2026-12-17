@@ -54,7 +54,7 @@ async function square(page) {
 
 for (const size of (process.env.SIZES ?? '412x915,360x780').split(',').map((v) => v.split('x').map(Number))) {
   for (const place of only) {
-    const { ctx, page } = await start(size, place === 'beachsummer' || place === 'beachday');
+    const { ctx, page } = await start(size, place === 'beachsummer' || place === 'beachday' || place === 'beachclose' || place === 'beachpier');
     try {
       if (place === 'square') await square(page);
       if (place === 'park') {
@@ -68,7 +68,10 @@ for (const size of (process.env.SIZES ?? '412x915,360x780').split(',').map((v) =
         await page.locator('.tw-beach').first().click();
         await page.waitForFunction(() => !!document.querySelector('.shore-bar'), null, { timeout: 60000 });
         await page.waitForTimeout(3500);
-        if (place === 'beachnight' || place === 'beachday' || place === 'beachsnowday') {
+        const hold = async (key, ms) => { await page.keyboard.down(key); await page.waitForTimeout(ms); await page.keyboard.up(key); };
+        if (place === 'beachclose') { await hold('KeyS', 1500); await page.evaluate(() => window.__ph3d.rig.zoomBy(1.8)); await page.waitForTimeout(2500); }
+        if (place === 'beachpier') { await hold('KeyA', 800); await hold('KeyS', 3200); await page.waitForTimeout(2500); }
+        if (place === 'beachnight' || place === 'beachday' || place === 'beachsnowday' || place === 'beachclose' || place === 'beachpier') {
           await page.evaluate((n) => window.__ph3d.stage.setNight(n), place === 'beachnight');
           await page.waitForTimeout(1200);
         }

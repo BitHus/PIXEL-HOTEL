@@ -31,11 +31,12 @@ describe('tavern night texts', () => {
     expect(bestSeatName(3, [], null)).toBeNull();
   });
   it('card rows and the end line', () => {
-    expect(nightCardRows(card, 'Bar stool')).toContainEqual(['Best seat', 'Bar stool (40 coins)']);
-    expect(nightCardRows({ ...card, bestSeat: null, tokens: 0 }, null)).toHaveLength(6);
-    expect(nightCardRows(card, null)).toContainEqual(['Claw tries', '+1']);
-    expect(nightCardRows(card, null)).toContainEqual(['Renown', '+150']);
-    expect(nightCardRows({ ...card, regulars: ['hob_wicket', 'nobody'] }, null)).toContainEqual(['Regulars', 'Hob Wicket']);
+    // Slice A quiet shift: served, coins, claw tries when earned, the regulars; no tips, bonus, pours, renown or best seat.
+    expect(nightCardRows({ ...card, tokens: 0 })).toEqual([['Guests served', '12'], ['Coins', '140']]);
+    expect(nightCardRows(card)).toContainEqual(['Claw tries', '+1']);
+    expect(nightCardRows(card).map(([k]) => k)).not.toContain('Best seat');
+    expect(nightCardRows(card).map(([k]) => k)).not.toContain('Renown');
+    expect(nightCardRows({ ...card, regulars: ['hob_wicket', 'nobody'] })).toContainEqual(['Regulars', 'Hob Wicket']);
     expect(nightEndText(card)).toContain('6:00');
     expect(nightEndText({ ...card, ended: 'left', playedMs: 90_000 })).toContain('left the tavern');
   });

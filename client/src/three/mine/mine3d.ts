@@ -9,8 +9,9 @@ import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
-  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount,
+  PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
+import { chipCount } from './digFeel.ts';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
 import { FogMemory } from '../../dungeon/fog.ts';
@@ -141,6 +142,10 @@ export function setupMine3d(h: Mine3dHooks) {
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
+  // DIG + FIGHT FEEL: rare loot hops out of the rock with a burst of sparks in its rank colour (common loot just hops).
+  mobs.onPop = (x, z, rank) => {
+    if (rank !== 'common') fx.sparkle(x, 0.45, z, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', rank === 'rare' ? 8 : 16, rank === 'rare' ? 0.8 : 1.2);
+  };
   h.stage.onResize((w, hh) => rig.setSize(w, hh));
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -471,15 +476,17 @@ export function setupMine3d(h: Mine3dHooks) {
         const progress = blockProgress(r, e.cell);
         showLabel(r, e.cell);
         faceCell(e.cell);
+        map.pend(e.cell); // DIG + FIGHT FEEL: the new crack shows when the pickaxe lands, not at the tap
         void waitImpact(hitMs).then(() => {
           if (!active) return;
-          map.punch(e.cell);
+          const stageUp = map.punch(e.cell, progress);
           // D4 M1: a timed tap rings higher and throws a spark (it counted double).
           if (cave && h.block) h.block('hit', kind, e.timed ? Math.min(1, progress + 0.45) : progress);
           else h.sfx?.('punch');
-          spawnChips(e.cell, kind, 5);
+          // DIG + FIGHT FEEL: more chips as the rock gives; a new crack stage throws a burst and nudges a little harder.
+          spawnChips(e.cell, kind, chipCount(progress, stageUp));
           if (e.timed) rhythmSpark(e.cell);
-          nudgeToCell(e.cell, 'dig'); // AF10: a whisper toward the rock, a faint tick
+          nudgeToCell(e.cell, stageUp ? 'bump' : 'dig'); // AF10: a whisper toward the rock, a faint tick
           haptic('hit');
         });
       } else if (e.t === 'dig_broken') {
@@ -489,11 +496,16 @@ export function setupMine3d(h: Mine3dHooks) {
         const cave = !!r.dig?.cave;
         if (cave) map.linger(e.cell, e.kind);
         faceCell(e.cell);
+        // DIG + FIGHT FEEL: what the rock drops stays inside it until the pickaxe lands, then hops out of its top.
+        {
+          const cols = r.map.cols;
+          mobs.holdDrops((e.cell % cols) + 0.5, Math.floor(e.cell / cols) + 0.5, clockS + hitMs / 1000, Math.max(0.3, map.nodeTop(e.cell)));
+        }
         const floorN = r.map.n;
         void waitImpact(hitMs).then(() => {
           map.unlinger(e.cell);
           if (!active || run?.map.n !== floorN) return;
-          map.punch(e.cell);
+          map.punch(e.cell, 1);
           breakBurst(e.cell, e.kind);
           if (cave && h.block) h.block('break', e.kind, 1);
           else h.sfx?.('break');
@@ -989,6 +1001,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const g = rig.ground();
       map.refresh(r, fog.seen, fog.seen.size, { x: ax, z: az }, g);
       const hint = ladderHintAfterGuardian(r); // a cave floor: the ladder hint; an old dig run: the portal hint
+      map.setView(rig.camera.quaternion);
       map.update(dt, t, { x: ax, z: az }, hint?.near ?? 0);
       mobs.update(dt, t, r, fog.lit, { x: ax, z: az }, { pos: (id) => mobTrails.at(id, rt), frozen: t < hitStopUntil });
       // TWO THUMBS: the ladder waits for ACTION 'Down' (the rule's manualExit follows the scheme), the facing, the ACTION word, the ring.
@@ -1020,6 +1033,7 @@ export function setupMine3d(h: Mine3dHooks) {
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
       depthLook.face(rig.camera);
+      fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });
       // A tight follow (the cave is dark: the avatar stays near the middle; on a narrow phone the slack shrinks with the width).
       rig.update(dt, { x: ax, z: az }, MINE_FOLLOW_SLACK * Math.min(1, innerWidth / innerHeight));

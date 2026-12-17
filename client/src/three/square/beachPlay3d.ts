@@ -256,7 +256,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         world.reveal(tide.items[i]!);
       }
     }
-    world.update(t);
+    world.update(t, x, z);
     renderer.render(scene,camera);
     for (const m of tiles) {
       const slot = m.button.dataset.slot;
