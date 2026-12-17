@@ -56,3 +56,6 @@
 - [Ship, less small testing](ship-without-small-testing.md) — Owner 7 Dec: keep building; no test rounds for small things; still verify saves/online/safety
 - [Newcomers get lost](newcomers-lost.md) — Owner saw real people not knowing where to start or click (7 Dec)
 - [Gifts, park, watching](gifts-park-watch.md) — Owner 8 Dec: gifts go to the player, never placed in their room; park + big catch; watch square
+- [GPT is second builder](gpt-codex-second-builder.md) — since 15 Dec Codex ships to main too; fetch + check origin/main first
+- [Delegation 17 Dec](owner-17dec-delegation.md) — decide roadmap yourself, keep workers filled; beach off-style; calm tavern goals
+- [Empty block world + splice tree](block-world-empty-splice-tree.md) — owner 17 Dec: bare land, 10-20 base blocks, hundreds made from them

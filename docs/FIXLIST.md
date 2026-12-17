@@ -22,6 +22,19 @@ LOW
 SEEN OK: bag filter chips + 'Seeds' header (412-108, 360-13); 'Another one (1)' docked button after placing a candle stand, shown 6.1 s then gone, none when the last copy is placed (tap on it NOT tested); a stool dragged onto the table SLID beside it with 'It did not fit there: it slid to the nearest spot that does.' (412-103); closing the tavern: CLOSED sign, darker room, chairs go up once the last guest is gone, reopening brings them down and lights the table candle (412-120..130); wardrobe panel (wear / take off, 'Taken off.' / 'Wearing it.', Save outfit 1 = '2 pcs'); new block icons in the catalog: plank fence, stone slab, window pane read well (412-146); order chips on dev show the item name ('Root ale') at 412 (412-02-dev-zoomout); hall hearth bricks steady over a slow 12-step orbit (412-dev-orbit-sheet). A first barrel-panel close tap did nothing once at 412; not reproduced at 360.
 NOT REACHED: tip jar (not found on the bar at the zooms I used), tray of 4-5 mugs and pitcher (need renown rank 2-3), the new clothes' icons (a new player owns only the picked top + legs: shared/src/newPlayer.ts EI-R2, so CLAUDE.md's '13 start clothes' line is stale), coordinator checks 2 (kitchen hearth flicker, great hall hearth strips) and 3 at 360 ('Carry' / 'Hand over' verbs): the dev server reloaded mid-run and lost the hook; kitchen hearth not found in the dev views I took.
 
+## OWNER 17 DEC PHOTOS (phone, 01:51-01:55, build before today's ships)
+- [ ] OP-1 Starter tavern must be perfect: rug skewed and half under the table, chairs untidy; every layout straight, centred, no overlap, with a test.
+- [ ] OP-2 'Out of turnips' toast stays on screen (three shots).
+- [ ] OP-3 Kitchen hearth / chimney looks detached and floating; room looks cut off and messy.
+- [ ] OP-4 Half-transparent ghost mug on the bar; tap handles look odd; camera very close.
+- [ ] OP-5 Mine: grey see-through squares over the ore rocks (with the mine/crypt feel job).
+- [x] OP-6 Old crypt walls with glowing rims (walls 17 Dec, live).
+- [x] OP-7 See-through hotbar slots (calm UI 17 Dec, live).
+- [ ] OP-8 Remove the extra pickaxe button: the held tool or the fist does it (double tap takes / puts away).
+- [ ] OP-9 Splicing: stars animation, the new plant at once, no confirm, never two plants in one block.
+- [ ] OP-10 Beach: washed-up finds look like small real drops; a pier and more life.
+- [ ] OP-11 Block world emptier (Growtopia / Pixel Worlds): from 10-20 base blocks to hundreds (PLAN-SPLICE-TREE). OPEN: bare field as a second land.
+
 ## TESTER 15 DEC B (LIVE https://pocketbarrel.com build 41dd9640, SAVE 56; real Chromium via Playwright MCP, fresh profile, 412x915, 360x780 briefly; new game by real taps (name Tess, square shape); first hour played, then browser save edited for P2 / P3: staged removed + 5000 coins + level 15 for park / blocks / crypt, and an APPROXIMATED v55 save (key ph3d:pixel-hotel.save.v55 = the v56 save with annexAbove back, no backRooms, items put on the old start spots, bar row y 192); shots docs/art-sheets/tester-15dec-b/; no spec added)
 NEW PLAYER FIRST HOUR PASSES: character -> square-shape hotel -> tavern; first guest, hold-pour (perfect), carry, coins, 3 guests -> level 2; run the tap dry ('Tap 1 is empty: refill it...' + Taps button); brew (barrel reached through the brewhouse, 8 min), cook roasted turnip (stove reached), collect, put out at the serving hatch, collect brew (7 ale in bag), load tap through the Taps panel (Load 7), buy + place a candle stand and a wall mug shelf, walk out to the square. NO HIGH. Guests sit at the table and at the bar stools and get served.
 HIGH: none.

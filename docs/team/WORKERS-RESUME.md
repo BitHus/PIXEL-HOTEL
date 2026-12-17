@@ -1,3 +1,37 @@
+## 17 Dec ~20:20: LIVE = b329e212 (SAVE 57): + walls r2, fishing feel.
+RUNNING 6: tavern face+calm shift (pb-face), giant crops (pb-giant), mine/crypt feel + mine grey squares (pb-feel), beach r2 pier + washed-up drops (pb-beach), splice block art + splice animation no confirm (pb-splice, SAVE 58), punch toggle -> held tool / fist (pb-punch).
+NEXT FREE SLOT (owner photos, scratchpad wa/): TAVERN POLISH: starter tavern must be perfect (rug skewed/half under table, chairs untidy, all layouts, with a test), persistent 'Out of turnips' toast, floating kitchen hearth/chimney, ghost translucent mug on the bar, odd tap handles, camera very close. Then tester pass on live.
+
+## 17 Dec ~19:50: LIVE = 12c7ec2d (SAVE 57): + beach restyle, calm bar panel + guide. Shipping bug fixes (815620e7) now.
+RUNNING 6: walls (pb-walls), splice S1 SAVE 58 (pb-splice), serving + taps (pb-serve), farm (pb-farm), fishing (pb-fish), tavern plan (fable, docs: scratchpad PLAN-TAVERN-FEEL.md).
+NEXT: beach round 2 (flat sand/sea), song + lute stand legs + icon rebake, sea brick / shell tile colours; mine + crypt feel; events/blocks ideas; tester pass after the next ships.
+
+## 17 Dec ~19:15: LIVE = a742fc40 (client + server, SAVE 57; origin/main same). Shipped: old-client save guard, 15 Dec jobs merged onto Codex, calm tavern night, 3 blocks out of packs. Work copy = C:\Users\ajren\pb-work (branch merge/15dec); PIXEL-HOTEL main is stale + dirty (all of it saved on branch wip/15dec; do not merge/reset it blindly).
+RUNNING 6 (max 6, one tester): beach restyle (pb-beach), crypt+mine walls (pb-walls), splice S1 SAVE 58 (pb-splice), small bugs (pb-bugs), serving + tap targets (pb-serve), calm bar panel + guide (pb-ui). Ship: merge finished branches in pb-work, npm run check, push, DB backup, DEPLOY_SERVER=1.
+OWNER OPEN: bare field + island as second land (PLAN-SPLICE-TREE L1). NEXT: farm, tavern depth (TR/Stardew), events, fishing/mine/crypt feel; land looks washed out; tester pass after the next ship.
+
+## 17 Dec (manager, ~19:00): LIVE = origin/main cb35652e (Codex's 50 commits; server still 41dd9640). Owner OK: push + deploy every fully checked batch (server too, DB backup first). Max 6 workers (PC lagged at 7).
+RUNNING 7: tester first hour (live); tester later game (live); merger wip/15dec -> C:\Users\ajren\pb-work (branch merge/15dec); save safety for old clients (pb-savefix, fix/old-client-save); bug hunt (read-only); beach restyle (pb-beach, art/beach-style); calm tavern + 4 blocks out of packs + chairs up (pb-calm, fix/calm-tavern).
+SHIP ORDER: merge/15dec first, then the others on top; full npm run check; server first if server/ or shared rules changed.
+NEXT (as slots free; first check ROADMAP + docs/RESEARCH-* for what is done): 1) splice tree design (10-20 base blocks -> hundreds) + bare empty land (fable); 2) farm revival, Stardew / Travellers Rest (check PLAN-FARM-REVIVAL-4DEC); 3) crypt + mine walls art (owner: very strange); 4) tavern depth, TR / Stardew; 5) events/blocks patterns (Growtopia, Cubic Castles, Pixel Worlds); 6) fishing/mine/crypt feel; roadmap clean-up (scratchpad roadmap-proposal.md from 17 Dec).
+
+## 14 Dec night: LIVE 6d5783e9 (client+server). NOTHING RUNNING, owner said wrap up. NEXT: owner answers (kitchen: mock or compact; door sheet; PWA worker on?), then ROADMAP depth batches (D10+), FIXLIST DB-2..7. Scratch e2e/_* and shared/_p.mjs never commit.
+## 13 Dec END (usage 98%): LIVE f0bb69a4, nothing running. NEXT: refine mock of CS-1 C + sea + beach (stopped half way), show owner, then build.
+## 13 Dec night: LIVE f0bb69a4. NOTHING RUNNING.
+## 13 Dec (usage 75%, owner: add workers): LIVE 46e3a356. RUNNING 5: hearth/wall items + T13C fixes (coder 5435), Midwinter check (artist 5436), MI-8 (coder 5437), outer ring mockups (fable 5438, docs only), stale docs (sonnet). Ship per finished batch.
+## 13 Dec END of batches: LIVE b7553a6e. NOTHING RUNNING. NEXT: tester (cellar, first hour fixes), T13B-10/11/12/14, tavern slices 3/5/6, URL flags off on live, stale doc lines. e2e/_* and tools/_* and shared/_p.mjs are scratch, never commit.
+## 13 Dec SHIPPED 0b6080f4 (client+server). RUNNING 1: HUD worker (5429). Then: ship it; A2 guide steps brew/tap; T13-2..6; tavern slices 2-6 + cellar (triangle headroom 1.4k: save first); URL flags off on live.
+## 13 Dec: tester done (FIXLIST TESTER 13 DEC). T13-1 HIGH fixed by manager (hud3d.css, not yet seen). LOW/MED T13-2..6 queued.
+## 13 Dec DONE uncommitted: square fountain+stall, lobby budget, MI-6. LOBBY HOOK after tavern artist: client/src/three/world.ts line ~521 add lean: room.shape.startsWith('grand_') to the lite options. Still running: tavern artist, tester, camera/guide/prices (acc8), GW-1 guests.
+## 13 Dec audit (docs/AUDIT-13DEC.md) filed. QUEUE after GW-1: A2 guide steps collect brew + load tap (after camera/guide worker ends); URL feature flags off on live + look trust (server); Midwinter check by tester before 15 Dec; stale ROADMAP/FIXLIST/CLAUDE lines (sonnet). Owner asked: coins vs gems, SHOP_PACKS_ONLY, Blaster 3x3, contact e-mail.
+## 13 Dec: MI-6 continues (owner wants content mixed with polish). Audit docs running (docs/AUDIT-13DEC.md). NEXT FREE SLOT order: 1) GW-1 guests overlapping in the tavern, 2) HUD worker (mail bird, hanging sign, chat, gems to pill).
+## 13 Dec: HUD worker also gets GM-1 gems fly to pill. CS-1 outer ring: waiting for owner choice (landscape recommended).
+## 13 Dec: queued HUD worker also gets CH-1 chat (FIXLIST OWNER 13 DEC).
+## 13 Dec: QUEUED next free slot (one ui/artist opus worker): MAIL BIRD MB-1..3 + OPEN sign as hanging sign SG-1 (three/core/hud.ts signWrap + hud3d.css).
+## 13 Dec: owner small fixes. 6th worker square (stall card + fountain water, artist opus 5427, screenshot Desktop\kleinefixes.png). QUEUED next free slot: MAIL BIRD MB-1..3 (FIXLIST OWNER 13 DEC).
+## 13 Dec SHIPPED 52e29592 (client). RUNNING 5: tavern kitchen (artist), lobby budget, MI-6, tester live, camera stove-off-screen + land card overlap (coder opus, 5426).
+## 13 Dec later: owner: keep the team working. DONE uncommitted (check green): order UI bottom centre + B2/B3; first-hour A3/A4/A6 (hook left for guide owner: progress3d.ts setupStaging3d add guideOn: () => v2On()). RUNNING 5: OW-1+2 guide (opus, 5420), tavern rework kitchen first (artist opus, 5423), lobby budget (coder opus, 5424), MI-6 items (coder opus, 5425), tester on LIVE (sonnet). Owner OPEN: 5 questions in docs/PLAN-FIRST-HOUR-13DEC.md.
+## 13 Dec: manager start (site + health 200, no new reports, name-audit clean, no cloud work to merge). RUNNING 3, shared tree, workers do not commit: OW-1+2 guide arrow + cook turnip (coder opus, port 5420), OW-3 order UI + tester B2/B3 (ui opus, 5421), OW-4..6 first hour + My Land PLAN (fable, docs, returns text). Then: check, commit, verify:snapshot, push, deploy, ONE cold-reader tester.
 ## NEXT SESSION FIRST: FIXLIST "OWNER 10 DEC EVENING" OW-1..3 (bugs), then OW-4 first hour, OW-6 plan; tavern rework after.
 ## 10 Dec END: LIVE = e324ed8a (client + server). NOTHING RUNNING. NEXT: tavern rework build (PLAN-TAVERN-LOOK-10DEC, kitchen first), tester B mediums, lobby triangles, MI-6+, NOTES/ROADMAP ticks for MI-3/4/5, ONE tester on e324ed8a. OWNER OPEN: claw prize where, numbers of new items, contact e-mail, Play account.
 ## 10 Dec: tester B1 FIXED by manager (typecheck ok). Waiting only: MI-3, MI-4+5, hotel; then check, commit, verify:snapshot, push, deploy.
