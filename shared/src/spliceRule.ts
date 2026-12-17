@@ -12,7 +12,7 @@ import { SPLICE_RANK_CAP, SPLICE_SALT, SPLICE_UP_ONE_IN } from './config.ts';
 import rulesData from '../data/spliceRules.json';
 import { SEED_CATEGORIES, seedCategory, type SeedCategory } from './seedCategory.ts';
 import { allSeedIds, isSpecialOnlySeed, isSpliceable, isStarterSeed, seedRank } from './seeds.ts';
-import { SPLICE_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
+import { SPECIAL_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
 import type { Rank, SeedId } from './types.ts';
 
 /** 32 bit FNV-1a of a string (the hash of the rule). */
@@ -28,7 +28,7 @@ export function fnv1a32(text: string): number {
 type Weights = Partial<Record<SeedCategory, number>>;
 const RULES = rulesData as unknown as Record<string, Weights | string>;
 
-const SPECIAL = new Map<string, SpliceRecipe>(SPLICE_RECIPES.map((r) => [pairKey(r.a, r.b), r]));
+const SPECIAL = new Map<string, SpliceRecipe>(SPECIAL_RECIPES.map((r) => [pairKey(r.a, r.b), r]));
 const RANK_INDEX: Record<Rank, number> = { common: 0, rare: 1, ultra_rare: 2, legendary: 3 };
 const CAP_INDEX = RANK_INDEX[SPLICE_RANK_CAP];
 

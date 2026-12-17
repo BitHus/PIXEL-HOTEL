@@ -1,0 +1,169 @@
+// THE SPLICE TREE (docs/PLAN-SPLICE-TREE.md 2, slice S1): MATERIAL seed + WORK seed -> the worked block, from shared/data/blockFamilies.json.
+// This file EXPANDS the data into BlockType rows (appended after blocks.json, file order) and SPECIAL splice recipes (material seed + agent
+// seed -> cell seed; the agents' own recipes). RANK = DEPTH: the higher of the material's rank and the work's floor, and a second work on a
+// worked material lifts a common to rare. Every expanded block is spliceOnly + specialOnly (out of the general pool: no old pair moves).
+// Pure, data only; imports blocks.json directly (not blockTypes.ts) so blockTypes.ts and spliceData.ts can both read it without a cycle.
+
+import baseData from '../data/blocks.json';
+import familyData from '../data/blockFamilies.json';
+import type { BlockType } from './blockTypes.ts';
+import type { Rank, SeedId } from './types.ts';
+
+export interface BlockWork {
+  /** The block whose seed applies this work (mortar, grit, lichen). */
+  agent: string;
+  /** Name template: {M} = the material's name, {m} = the same in lower case. */
+  name: string;
+  /** The word on the Book rule card ("Mortar makes bricks"). */
+  verb: string;
+  rankFloor: Rank;
+  /** Added to the material's hardness (capped at 8) and baseValue. */
+  hardness: number;
+  value: number;
+  /** Palette name: the work's colour on the icon and the seed pip; `alt` when the material already has that colour (chalk bricks). */
+  color: string;
+  alt: string;
+}
+
+/** The work's colour beside a material colour (never the same colour twice). */
+export function workColor(w: BlockWork, materialColor: string): string {
+  return w.color === materialColor ? w.alt : w.color;
+}
+
+export interface FamilyCell {
+  id: string;
+  /** The material block (a base, an old block or another cell). */
+  m: string;
+  w: string;
+  name?: string;
+  /** True = an old block only shown in the grid: keeps its old recipe, gets no new one. */
+  existing?: boolean;
+  /** Icon colours when the derived pair would clash with another item's icon (icons.test.ts). */
+  icon?: string[];
+  /** Look overrides for client/src/three/blocks/blockLooks.ts derivedLook (shine ...). */
+  look?: Record<string, number | string>;
+}
+
+interface FamilyFile {
+  blocks: BlockType[];
+  agents: { a: SeedId; b: SeedId; result: SeedId }[];
+  works: Record<string, BlockWork>;
+  cells: FamilyCell[];
+}
+
+const DATA = familyData as unknown as FamilyFile;
+const OLD = baseData as BlockType[];
+const RANKS: readonly Rank[] = ['common', 'rare', 'ultra_rare', 'legendary'];
+const maxRank = (a: Rank, b: Rank): Rank => (RANKS.indexOf(a) >= RANKS.indexOf(b) ? a : b);
+
+export const BLOCK_WORKS: Readonly<Record<string, BlockWork>> = DATA.works;
+export const FAMILY_CELLS: readonly FamilyCell[] = DATA.cells;
+const CELL_BY_ID = new Map(DATA.cells.map((c) => [c.id, c]));
+
+/** The cell row of a block id (also for an 'existing' cell), or undefined. */
+export function familyCell(id: string): FamilyCell | undefined {
+  return CELL_BY_ID.get(id);
+}
+
+/** The work chain of a block, root material first: granite_tiles -> { root: 'granite', works: ['bricks', 'polished'] }. */
+export function workChain(id: string): { root: string; works: string[] } {
+  const works: string[] = [];
+  let at = id;
+  for (let c = CELL_BY_ID.get(at); c; c = CELL_BY_ID.get(at)) {
+    works.unshift(c.w);
+    at = c.m;
+  }
+  return { root: at, works };
+}
+
+function expand(): BlockType[] {
+  const byId = new Map<string, BlockType>([...OLD, ...DATA.blocks].map((b) => [b.id as string, b]));
+  const out: BlockType[] = [...DATA.blocks];
+  for (const c of DATA.cells) {
+    if (c.existing) continue;
+    const m = byId.get(c.m);
+    const w = DATA.works[c.w];
+    if (!m || !w) throw new Error(`blockFamilies: cell ${c.id} needs ${c.m} and work ${c.w}`);
+    let rank = maxRank(m.rank, w.rankFloor);
+    if (CELL_BY_ID.has(c.m) && rank === 'common') rank = 'rare'; // a second work lifts a common to rare
+    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase());
+    const b: BlockType = {
+      id: c.id as BlockType['id'],
+      name,
+      hardness: Math.min(8, m.hardness + w.hardness),
+      rank,
+      family: m.family,
+      baseValue: m.baseValue + w.value,
+      inCatalog: false,
+      inPack: false,
+      inSeedPack: false,
+      drops: [],
+      seedId: `${c.id}_seed` as BlockType['seedId'],
+      placeIn: ['hotel', 'shop', 'farm'],
+      // icon: material colour + work colour; at depth 2 the second work's colour LEADS (drawn icons use the first two colours: icons.test, iconPixels.test)
+      icon: { shape: 'block', colors: (c.icon ?? (CELL_BY_ID.has(c.m) ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!, m.icon.colors[1]!] : [m.icon.colors[0]!, workColor(w, m.icon.colors[0]!)])) as BlockType['icon']['colors'] },
+      spliceOnly: true,
+      specialOnly: true,
+    };
+    byId.set(c.id, b);
+    out.push(b);
+  }
+  return out;
+}
+
+/** Every block the family file adds (bases, agents, then the new cells, file order). */
+export const FAMILY_BLOCKS: readonly BlockType[] = expand();
+const FAMILY_IDS = new Set(FAMILY_BLOCKS.map((b) => b.id as string));
+
+/** True for a block id the splice tree added (S1 onward). The old Book tabs leave these out so their percentages never move. */
+export function isFamilyBlock(id: string): boolean {
+  return FAMILY_IDS.has(id);
+}
+
+/** True for the seed of a family block. */
+export function isFamilySeed(id: string): boolean {
+  return id.endsWith('_seed') && FAMILY_IDS.has(id.slice(0, -'_seed'.length));
+}
+
+/** The family's SPECIAL recipes: the agents' own, then material seed + agent seed -> cell seed (never one for an 'existing' cell). */
+export const FAMILY_RECIPES: readonly { a: SeedId; b: SeedId; result: SeedId }[] = [
+  ...DATA.agents,
+  ...DATA.cells
+    .filter((c) => !c.existing)
+    .map((c) => ({ a: `${c.m}_seed` as SeedId, b: `${DATA.works[c.w]!.agent}_seed` as SeedId, result: `${c.id}_seed` as SeedId })),
+];
+
+// ---------- The Book RULE CARD (plan 2.7 LEARN THE VERB) ----------
+
+export interface WorkRuleCard {
+  work: string;
+  agent: string;
+  verb: string;
+  /** One entry per cell of this work: the material, and the cell's name once it was ever seen (else null = "?"). */
+  entries: { material: string; cell: string; name: string | null }[];
+}
+
+/**
+ * The rule cards a player has opened: a work's card opens once ANY block of that work was ever seen (harvested or picked up). Names of
+ * cells not seen yet stay null ("?"); the materials show, so the player knows what to try. `nameOf` = a block id -> its display name.
+ */
+export function workRuleCards(seen: Readonly<Record<string, unknown>>, nameOf: (id: string) => string): WorkRuleCard[] {
+  const out: WorkRuleCard[] = [];
+  for (const [work, w] of Object.entries(DATA.works)) {
+    const cells = DATA.cells.filter((c) => c.w === work && !c.existing); // an old block made another way is not on the card
+    if (!cells.some((c) => seen[c.id] !== undefined)) continue;
+    out.push({
+      work,
+      agent: w.agent,
+      verb: w.verb,
+      entries: cells.map((c) => ({ material: c.m, cell: c.id, name: seen[c.id] !== undefined ? nameOf(c.id) : null })),
+    });
+  }
+  return out;
+}
+
+/** The card as one plain line: "Mortar makes bricks: Stone (Stone bricks), Rose granite ?, ...". */
+export function workRuleLine(card: WorkRuleCard, nameOf: (id: string) => string): string {
+  const parts = card.entries.map((e) => (e.name ? `${nameOf(e.material)} (${e.name})` : `${nameOf(e.material)} ?`));
+  return `${nameOf(card.agent)} makes ${card.verb}: ${parts.join(', ')}`;
+}

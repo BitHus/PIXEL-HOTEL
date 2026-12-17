@@ -346,6 +346,10 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     case 'tile':
       courses(g, rnd, base, mortar, 2, 2, 0.08);
       break;
+    case 'mosaic':
+      // SPLICE TREE S1: small square tiles (polished bricks), four by four, barely varied
+      courses(g, rnd, base, mortar, 4, 4, 0.06);
+      break;
     case 'glass':
     case 'crystal':
       if (look.pattern === 'glass' && look.mortar) {

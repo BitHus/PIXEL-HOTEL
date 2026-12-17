@@ -1,7 +1,7 @@
 // 3D blocks and plants: every block id and every seed has a look, the looks are data-driven (a block with no data line still gets one),
 // stacks and cracks map to instances, and plants map to the right growth stage and ripe state.
 import { describe, expect, it } from 'vitest';
-import { allSeedIds, BLOCK_CRACK_STAGES, BLOCK_STACK_MAX, BLOCK_TYPES, createRoom, isPaletteName, type Plant, type Room } from '@pixel-hotel/shared';
+import { allSeedIds, BLOCK_CRACK_STAGES, BLOCK_STACK_MAX, BLOCK_TYPES, FAMILY_CELLS, createRoom, familyCell, isPaletteName, type Plant, type Room } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W, blockInstances, blockY, cellTop, groupBy, groupByCrack, isTopOfStack, nextHealAt, SOIL_TOP } from './blockLayout.ts';
 import { BLOCK_LOOK_DATA, BLOCK_OVERLAY_LIST, BLOCK_PATTERN_LIST, blockLook, makeLook, patternFromName } from './blockLooks.ts';
 import { PLANT_FORMS, plantLook, plantState, stageScale } from './plantLooks.ts';
@@ -11,15 +11,36 @@ function roomWith(blocks: Room['blocks'], plants: Room['plants'] = {}): Room {
 }
 
 describe('3D block looks (data-driven)', () => {
-  it('every block id in blocks.json has a data line and a valid look', () => {
+  it('every block id has a data line (or is a worked block of the splice tree, derived) and a valid look', () => {
     for (const b of BLOCK_TYPES) {
-      expect(BLOCK_LOOK_DATA[b.id], b.id).toBeDefined();
+      const derived = familyCell(b.id) !== undefined && familyCell(b.id)!.existing !== true;
+      expect(BLOCK_LOOK_DATA[b.id] !== undefined || derived, b.id).toBe(true);
+      expect(BLOCK_LOOK_DATA[b.id] !== undefined && derived, `${b.id}: a derived block needs no data line`).toBe(false);
       const l = blockLook(b.id);
       expect(BLOCK_PATTERN_LIST).toContain(l.pattern);
       expect(BLOCK_OVERLAY_LIST).toContain(l.overlay);
       for (const c of [l.base, l.detail, l.top]) expect(isPaletteName(c), `${b.id} ${c}`).toBe(true);
       expect(l.opacity).toBeGreaterThan(0);
       expect(l.opacity).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it('SPLICE TREE (plan 2.4 machine check): no two blocks share a look key; a worked block differs from its material and from every block of the same work in two channels', () => {
+    const keys = new Map<string, string>();
+    for (const b of BLOCK_TYPES) {
+      const k = blockLook(b.id).key;
+      expect(keys.get(k), `${b.id} looks like ${keys.get(k)}`).toBeUndefined();
+      keys.set(k, b.id);
+    }
+    const channels = (x: string, y: string): number => {
+      const a = blockLook(x);
+      const c = blockLook(y);
+      return [a.pattern !== c.pattern, a.overlay !== c.overlay, a.top !== c.top, a.base !== c.base, a.detail !== c.detail, a.mortar !== c.mortar, Math.abs(a.shine - c.shine) >= 0.2].filter(Boolean).length;
+    };
+    const cells = FAMILY_CELLS.filter((c) => !c.existing);
+    for (const c of cells) {
+      expect(channels(c.id, c.m), `${c.id} vs its material ${c.m}`).toBeGreaterThanOrEqual(2);
+      for (const o of cells) if (o.id !== c.id && o.w === c.w) expect(channels(c.id, o.id), `${c.id} vs ${o.id}`).toBeGreaterThanOrEqual(2);
     }
   });
 

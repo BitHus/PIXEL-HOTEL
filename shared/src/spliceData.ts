@@ -3,6 +3,7 @@
 
 import recipeData from '../data/splice.json';
 import seedData from '../data/spliceSeeds.json';
+import { FAMILY_RECIPES } from './blockFamilies.ts';
 import type { Icon } from './icons.ts';
 import type { MaterialId, Rank, SeedId, SpliceSeedId } from './types.ts';
 
@@ -31,6 +32,8 @@ export interface SpliceRecipe {
 
 export const SPLICE_SEEDS = seedData as SpliceSeedType[];
 export const SPLICE_RECIPES = recipeData as SpliceRecipe[];
+/** Every hand-made recipe the splice rule obeys: splice.json, then the SPLICE TREE's (blockFamilies.ts; kept out of the old Book Splice tab). */
+export const SPECIAL_RECIPES: readonly SpliceRecipe[] = [...SPLICE_RECIPES, ...FAMILY_RECIPES];
 
 /** The key of a pair: the two ids sorted, joined with '+' (a + b and b + a are the same key). */
 export function pairKey(a: string, b: string): string {
