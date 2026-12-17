@@ -1,6 +1,41 @@
 import { expect, it } from 'vitest';
-import { NIGHT_MS, RUSH_MS, openingRush, replayRush, serveRushRound } from '@pixel-hotel/shared';
-import { nightDeadline, rushScore } from './night3d.ts';
+import { NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_MS, openingRush, replayRush, serveRushRound } from '@pixel-hotel/shared';
+import { nightDeadline, rushCardRows, rushReplayReady, rushScore } from './night3d.ts';
+
+it('allows a retry after winning or timing out only if another full race fits', () => {
+  const first = openingRush();
+  const won = [1000, 2000, 3000].reduce(serveRushRound, first);
+  expect(rushReplayReady(won, NIGHT_MS - 3000, false)).toBe(true);
+  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS, false)).toBe(false);
+  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS - 1, false)).toBe(true);
+  const cutoff = NIGHT_LAST_ROUND_MS + RUSH_MS;
+  expect(rushReplayReady(first, cutoff, false)).toBe(true);
+  expect(rushReplayReady(first, cutoff - 1, false)).toBe(false);
+  expect(rushReplayReady(first, cutoff, true)).toBe(false);
+  expect(rushReplayReady(won, null, false)).toBe(false);
+  expect(rushReplayReady(null, cutoff, false)).toBe(false);
+  expect(rushReplayReady(replayRush(won, 3000), NIGHT_MS - 3001, false)).toBe(false);
+});
+
+it('keeps the last result alongside the fastest time even after a missed retry', () => {
+  const first = [10_000, 20_000, 30_000].reduce(serveRushRound, openingRush());
+  expect(rushCardRows(first)).toEqual(['✓ Opening rush · 3/3 in 0:30']);
+  const retry = [110_000, 120_000].reduce(serveRushRound, replayRush(first, 100_000));
+  expect(rushCardRows(retry)).toEqual([
+    '✓ Opening rush · 3/3 in 0:30',
+    'Last rush · 2/3 served',
+    'Fastest rush tonight · 0:30',
+  ]);
+  expect(rushCardRows(serveRushRound(retry, 145_000)).slice(1)).toEqual([
+    '✓ Last rush · 3/3 in 0:45',
+    'Fastest rush tonight · 0:30',
+  ]);
+});
+
+it('omits missing history and does not invent a fastest time without a win', () => {
+  expect(rushCardRows(null)).toEqual([]);
+  expect(rushCardRows(replayRush(openingRush(), 100_000))).toEqual(['Opening rush · 0/3 served', 'Last rush · 0/3 served']);
+});
 
 it('keeps a retry moving when the store reads the same tick twice', () => {
   const left = NIGHT_MS - 100_000;

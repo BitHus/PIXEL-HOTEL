@@ -8,7 +8,7 @@ import { slab } from './shellKit.ts';
 export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Material): void {
   // Window pieces are numbered 2, 6, 10, ... along the wall run.
   const index = Math.floor(i / 4);
-  const shutter = index % 2 ? 'forest' : 'crimson';
+  const shutter = (['crimson', 'forest', 'navy', 'plum'] as const)[index % 4] ?? 'crimson';
 
   // Flat details face inward. Only the solid timbers need a shadow proxy.
   function face(color: PaletteName | THREE.Material, w: number, h: number, x: number, y: number, z: number, angle = 0): void {
@@ -27,7 +27,8 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
     const x = side * 0.321;
     slab(group, 0.118, 0.68, 0.105, 'walnut', x, 1.08, 0.055);
     face(shutter, 0.098, 0.64, x, 1.42, 0.111);
-    face('oak', 0.027, 0.46, x, 1.42, 0.116, side * 0.15);
+    // Brass diamonds echo the leadwork.
+    face('gold', 0.055, 0.055, x, 1.42, 0.125, Math.PI / 4);
     for (const y of [1.18, 1.66]) face('dusk', 0.098, 0.038, x, y, 0.121);
   }
 
@@ -39,15 +40,24 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
     for (const sy of [-1, 1]) face('dusk', 0.23, 0.024, sx * 0.08, 1.42 + sy * 0.08, 0.068, -sx * sy * Math.PI / 4);
   }
 
-  // One silhouette on the sill, kept to one side of the leadwork.
+  // Two offset blooms above the rim. Keep the centre of the leadwork clear.
+  function blooms(x: number, rim: number, petals: PaletteName): void {
+    for (const side of [-1, 1]) {
+      face('green', 0.026, 0.094, x + side * 0.024, rim + 0.035, 0.13, -side * 0.55);
+      face(petals, 0.065, 0.065, x + side * 0.046, rim + 0.076 + side * 0.013, 0.14, Math.PI / 4);
+    }
+  }
+
   switch (index % 4) {
     case 0: // earthenware jug
+      blooms(-0.15, 1.24, 'butter');
       face('clay', 0.125, 0.115, -0.15, 1.1375, 0.145);
       face('clay', 0.07, 0.05, -0.15, 1.215, 0.145);
       face('tan', 0.095, 0.027, -0.15, 1.24, 0.15);
       break;
-    case 1: // potted herbs
-      for (const side of [-1, 0, 1]) face('forest', 0.05, 0.13, 0.14 + side * 0.046, 1.226, 0.135 + side * 0.005, -side * 0.69);
+    case 1: // flowering herbs
+      blooms(0.14, 1.22, 'rose');
+      for (const side of [-1, 1]) face('forest', 0.05, 0.13, 0.14 + side * 0.046, 1.226, 0.135 + side * 0.005, -side * 0.69);
       face('rust', 0.12, 0.096, 0.14, 1.128, 0.145);
       face('clay', 0.15, 0.033, 0.14, 1.17, 0.15);
       break;
@@ -56,8 +66,9 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
       face('cream', 0.067, 0.098, 0.15, 1.16, 0.145);
       face(glass, 0.044, 0.044, 0.15, 1.24, 0.145, Math.PI / 4);
       break;
-    default: // striped folded cloth
-      face('cream', 0.195, 0.07, -0.135, 1.115, 0.15);
-      face('crimson', 0.195, 0.02, -0.135, 1.115, 0.155);
+    default: // painted window box
+      blooms(-0.135, 1.16, 'orange');
+      face('forest', 0.175, 0.08, -0.135, 1.12, 0.15);
+      face('cream', 0.195, 0.025, -0.135, 1.16, 0.155);
   }
 }

@@ -6,6 +6,16 @@ const chip = (guestId: number, item: string, state: OrderChip['state'], where: O
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
 
 describe('orders cards 9 Dec (look only)', () => {
+  it('names the destination on duplicate learning cards without guessing screen direction', () => {
+    const bar = chip(1, 'root_ale', 'waiting', 'bar');
+    const table = chip(2, 'root_ale', 'waiting');
+    const pair = [table, bar];
+    expect(chipVerb(bar, 'Root ale', pair)).toBe('Bar: Root ale · tap');
+    expect(chipVerb(table, 'Root ale', pair)).toBe('Table: Root ale · tap');
+    expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: tap here');
+    expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: tap here');
+    expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold anywhere to pour');
+  });
   it('keeps unsolved orders out of tray taps and group pours', () => {
     const hidden = { ...chip(1, 'root_ale', 'waiting'), riddle: 'Guess my usual.' };
     const plain = chip(2, 'root_ale', 'waiting');

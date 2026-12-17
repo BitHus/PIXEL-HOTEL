@@ -1,5 +1,7 @@
 # NOTES
 
+17 Dec INN RUSH. The sign and menu share the same 90-second retry check. A drag cancels the sign gesture. The card keeps failed retries visible alongside a prior win. Window flowers use the existing wall batches. Matching orders show destinations during onboarding and exclude hidden riddles. No economy or save changes.
+
 17 Dec, Winter on the shore. The beach mirrors town yaw, pitch and zoom. Steering follows yaw. Midwinter adds festive evergreens, snow banks and the square snowfall effect under its normal motion settings. Walk within five units to discover each item. It stays visible this visit until collected or replaced by the next tide. Spacing varies by tide. No change to contents, schedule or server. The storm quest remains separate. Tested in Chromium with Midwinter and a local player. No physical phone or live two-account check.
 Bed borders now follow connected food rows. A successful split cook can suggest a matching brew at an empty barrel while the ingredients last. Entry in the mine shows a trail over explored ground within lantern light. Check with an actual device and a long session next.
 

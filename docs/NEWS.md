@@ -1,3 +1,4 @@
+2026-12-17 [Tavern] Hold OPEN for a rematch after a service rush. Compare your last run with your first and best on the night card. Look for Bar and Table on matching beginner orders, flowers and painted shutters in the hall.
 2026-12-17 [South Beach] Carry the town camera to the snowy shore. Explore the tideline on foot to spot finds. No automatic nearest pickup or remaining count.
 2026-12-17 [Farm / Barrel / Mine] Framed crop beds, suggested brews from split harvests and a trail back to a mine floor entrance.
 2026-12-17 [Harvest / Stove] Tap ripe food with empty hands and pick one neighbour per press. Split a harvest between dinner and a brew at the stove.

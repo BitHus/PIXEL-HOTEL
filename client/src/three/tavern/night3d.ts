@@ -45,6 +45,24 @@ export function rushScore(rush: RushRound | null, left: number | null): string |
   return elapsed <= RUSH_MS ? `${served}/${RUSH_TARGET} · ${clockText(RUSH_MS - elapsed)}` : null;
 }
 
+export function rushReplayReady(rush: RushRound | null, left: number | null, last: boolean): boolean {
+  return !last && rush !== null && left !== null && canReplayRush(rush, NIGHT_MS - left);
+}
+
+export function rushCardRows(rush: RushRound | null): string[] {
+  if (!rush) return [];
+  const result = (label: string, { served, finishedMs }: RushRound['attempt']) =>
+    finishedMs === null
+      ? `${label} · ${served}/${RUSH_TARGET} served`
+      : `✓ ${label} · ${served}/${RUSH_TARGET} in ${clockText(finishedMs)}`;
+  const rows = [result('Opening rush', rush.opening ?? rush.attempt)];
+  if (rush.opening) {
+    rows.push(result('Last rush', rush.attempt));
+    if (rush.bestMs !== null) rows.push(`Fastest rush tonight · ${clockText(rush.bestMs)}`);
+  }
+  return rows;
+}
+
 export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   const { api, store, panels, toast } = h;
   /** When the store last read the night (ms, Date.now): the chip counts down locally between reads. */
@@ -81,15 +99,9 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
     const goals = nightGoals(card);
     const achieved = goals.filter(({ count, target }) => count >= target).length;
-    const opening = rush?.opening ?? rush?.attempt;
     end.textContent = `${nightEndText(card)} Night goals: ${achieved}/${goals.length}`;
     list.replaceChildren(
-      ...(opening ? [el('div', 'night-row', opening.finishedMs === null
-        ? `Opening rush · ${opening.served}/${RUSH_TARGET} served`
-        : `✓ Opening rush · ${RUSH_TARGET}/${RUSH_TARGET} in ${clockText(opening.finishedMs)}`)] : []),
-      ...(rush?.opening ? [el('div', 'night-row', rush.bestMs === null
-        ? `Last rush · ${rush.attempt.served}/${RUSH_TARGET} served`
-        : `Fastest rush tonight · ${clockText(rush.bestMs)}`)] : []),
+      ...rushCardRows(rush).map((text) => el('div', 'night-row', text)),
       ...goals.map(({ label, count, target }) => {
         const row = el('div', 'night-row');
         row.append(el('span', 'night-k', label), el('span', 'night-v', `${count >= target ? '✓ ' : ''}${count}/${target}`));
@@ -140,11 +152,27 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   h.scene.add(glow);
 
   const leftNow = (): number | null => deadline === null ? null : Math.max(0, deadline - Date.now());
+  let hintedRush: RushRound | null = null;
   const drawChip = (): void => {
     const n = store.view.night;
     const left = here ? leftNow() : null;
     h.setChip(left, n?.lastRound === true || (left !== null && left <= NIGHT_LAST_ROUND_MS), rushScore(rush, left));
+    if (rush && hintedRush !== rush && !panels.open && rushReplayReady(rush, left, n?.lastRound ?? true)) {
+      hintedRush = rush;
+      const time = rush.attempt.finishedMs;
+      const result = time === null ? `${rush.attempt.served}/${RUSH_TARGET} served` : `Rush won in ${clockText(time)}`;
+      toast(`${result}. Hold OPEN to race again.`);
+    }
   };
+
+  function retry(): boolean {
+    const left = leftNow();
+    if (!here || !inTavern() || !rush || left === null || !rushReplayReady(rush, left, store.view.night?.lastRound ?? true)) return false;
+    rush = replayRush(rush, NIGHT_MS - left);
+    drawChip();
+    toast(`Serve ${RUSH_TARGET} orders in ${RUSH_MS / 1000} seconds!`);
+    return true;
+  }
 
   /** The bell row at the top of the bar's Menu panel (tavernPanels decorateMenu). */
   const decorateMenu = (panel: HTMLElement): void => {
@@ -157,18 +185,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       b.type = 'button';
       b.addEventListener('click', () => {
         if (b.dataset.action !== 'replay') return void ring();
-        const left = leftNow();
-        if (!rush || left === null || !inTavern()) return;
-        const next = replayRush(rush, NIGHT_MS - left);
-        if (next === rush) {
+        if (!retry()) {
           decorateMenu(panel);
           toast('Too close to last round for another race.');
           return;
         }
-        rush = next;
         panels.close();
-        drawChip();
-        toast(`Serve ${RUSH_TARGET} orders in ${RUSH_MS / 1000} seconds!`);
       });
       row.append(b, el('span', 'catalog-sub night-bell-line'));
       list2.parentElement.insertBefore(row, list2);
@@ -177,7 +199,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const bell = row.querySelector('button')!;
     const left = leftNow();
     const rest = Math.max(0, store.view.nightRestMs - Math.max(0, Date.now() - readAt));
-    const replay = rush !== null && left !== null && !n?.lastRound && canReplayRush(rush, NIGHT_MS - left);
+    const replay = rushReplayReady(rush, left, n?.lastRound ?? true);
     bell.hidden = n !== null && !replay;
     bell.disabled = !replay && (n !== null || rest > 0);
     bell.dataset.action = replay ? 'replay' : 'bell';
@@ -208,7 +230,10 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   });
 
   return {
-    ring: () => void ring(),
+    ring(): void {
+      if (!store.view.night) void ring();
+      else if (!retry()) toast('The tavern night is already on!');
+    },
     served(): void {
       const left = leftNow();
       if (!rush || left === null || rush.attempt.finishedMs !== null) return;

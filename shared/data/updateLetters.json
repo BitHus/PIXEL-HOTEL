@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-06",
+      "title": "One more rush",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Hold OPEN to ring the bell. Can you serve three orders in 90 seconds?",
+        "After a win or a timeout, hold OPEN again for another race. Leave enough time before the last round.",
+        "Compare your first and latest attempts with your fastest time when the night ends.",
+        "During your first shifts, look for Bar or Table when two guests ask for the same drink."
+      ],
+      "ps": "P.S. I watered the flowers on the windowsills. I left the candle alone."
+    },
+    {
       "id": "2026-12-17-05",
       "title": "Winter on the shore",
       "seal": "ale",

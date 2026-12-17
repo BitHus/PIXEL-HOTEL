@@ -233,7 +233,7 @@ export function createOrdersStrip(
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.title = (c === next ? 'Serve next · ' : '') + chipTitle(c);
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item)) : '';
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : '';
         if (c === next) verbText = verbText ? `Next · ${verbText}` : 'Next';
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = !learning && c !== next;

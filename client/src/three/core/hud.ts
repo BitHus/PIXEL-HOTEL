@@ -12,7 +12,7 @@ import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { setupHudBadges } from './hudBadges.ts';
-import { LONG_PRESS_MS } from '@pixel-hotel/shared';
+import { LONG_PRESS_MS, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
@@ -34,7 +34,7 @@ export interface HudHooks {
   togglePickup(): 'all' | 'rare';
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
-  /** K1 slice 3: a HOLD on the OPEN sign rings the bell (the tavern night). */
+  /** Hold OPEN to ring the bell or retry a rush when available. */
   ringBell(): void;
   worlds(): void;
   catalog(): void;
@@ -114,39 +114,48 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   signBtn.type = 'button';
   signBtn.title = 'Open or close the tavern';
   signBtn.setAttribute('aria-label', 'Open or close the tavern');
-  // K1 slice 3: a short tap opens or closes; a HOLD (LONG_PRESS_MS) rings the bell and swallows the click that follows.
+  // Touch can keep sending events to the sign even when the finger slides away.
   let holdTimer = 0;
-  let downAt: number | null = null;
-  let rang = false;
-  const ringNow = (): void => {
-    downAt = null;
-    rang = true;
-    h.ringBell();
-  };
-  const stopHold = (): void => {
+  let press: PointerEvent | null = null;
+  const toast = createToast(ui);
+  let skipClick = false;
+  const cancelPress = (): void => {
     window.clearTimeout(holdTimer);
-    downAt = null;
+    if (press) skipClick = true;
+    press = null;
   };
-  signBtn.addEventListener('pointerdown', () => {
-    stopHold();
-    rang = false;
-    downAt = performance.now();
+  const ringNow = (): void => {
+    if (!press) return;
+    cancelPress();
+    if (signBtn.hidden || signWrap.hidden) return;
+    if (signOpen) h.ringBell();
+    else toast('Tap CLOSED to open the tavern first.');
+  };
+  signBtn.addEventListener('pointerdown', (e) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    cancelPress();
+    skipClick = false;
+    press = e;
     holdTimer = window.setTimeout(ringNow, LONG_PRESS_MS);
   });
+  const checkDrag = (e: PointerEvent): void => {
+    if (press?.pointerId === e.pointerId && Math.hypot(e.clientX - press.clientX, e.clientY - press.clientY) >= TAP_MAX_MOVE_PX) cancelPress();
+  };
+  signBtn.addEventListener('pointermove', checkDrag);
   // A busy frame can hold the timer back: the release also rings when the press lasted long enough.
-  signBtn.addEventListener('pointerup', () => {
-    const held = downAt !== null && performance.now() - downAt >= LONG_PRESS_MS;
+  signBtn.addEventListener('pointerup', (e) => {
+    checkDrag(e);
+    if (press?.pointerId !== e.pointerId) return;
     window.clearTimeout(holdTimer);
-    if (held && !rang) ringNow();
-    downAt = null;
+    if (e.timeStamp - press.timeStamp >= LONG_PRESS_MS) ringNow();
+    press = null;
   });
-  for (const ev of ['pointerleave', 'pointercancel'] as const) signBtn.addEventListener(ev, stopHold);
+  for (const ev of ['pointerleave', 'pointercancel'] as const) signBtn.addEventListener(ev, (e) => {
+    if (press?.pointerId === e.pointerId) cancelPress();
+  });
   signBtn.addEventListener('contextmenu', (e) => e.preventDefault());
-  signBtn.addEventListener('click', () => {
-    if (rang) {
-      rang = false;
-      return;
-    }
+  signBtn.addEventListener('click', (e) => {
+    if (skipClick && e.detail !== 0) return; // Keyboard activation still works after a cancelled touch.
     void h.toggleOpen().then((o) => setOpen(o));
   });
   const signWrap = el('span', 'hud3d-signwrap');
@@ -280,8 +289,15 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const bellHint = el('span', 'hang-bell-hint', 'Hold for bell');
   signBtn.append(board, bellHint);
   let signOpen: boolean | null = null;
+  const labelSign = (): void => {
+    signBtn.title = !signOpen ? 'The tavern is CLOSED: tap to open'
+      : nightOn ? 'The tavern is OPEN: tap to close, hold to race again when available'
+      : 'The tavern is OPEN: tap to close, hold to ring the bell';
+    signBtn.setAttribute('aria-label', signBtn.title);
+  };
   const setOpen = (open: boolean): void => {
     if (signOpen !== null && signOpen !== open) {
+      cancelPress();
       board.classList.remove('hang-swing');
       void board.offsetWidth; // restart the swing
       board.classList.add('hang-swing');
@@ -289,13 +305,12 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     signOpen = open;
     word.textContent = open ? 'OPEN' : 'CLOSED';
     signBtn.classList.toggle('on', open);
-    signBtn.title = open ? 'The tavern is OPEN: tap to close, hold to ring the bell' : 'The tavern is CLOSED: tap to open';
-    signBtn.setAttribute('aria-label', signBtn.title);
+    labelSign();
   };
   board.addEventListener('animationend', () => board.classList.remove('hang-swing'));
   setOpen(true);
   return {
-    toast: createToast(ui),
+    toast,
     info,
     menu,
     setGold(g) {
@@ -315,12 +330,17 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     },
     setOpen,
     showOpenSign(on) {
+      if (!on) cancelPress();
       signBtn.hidden = !on;
       signWrap.hidden = !on;
     },
     setNight(leftMs, last, rush) {
       if (leftMs !== null && !nightOn) announceEvent({ kind: 'night', key: String(Math.floor(Date.now() / 3_600_000)), text: 'Tavern night: guests come twice as often' });
-      nightOn = leftMs !== null;
+      if (nightOn !== (leftMs !== null)) {
+        cancelPress();
+        nightOn = leftMs !== null;
+        labelSign();
+      }
       bellHint.hidden = nightOn;
       nightChip.hidden = leftMs === null;
       if (leftMs === null) return;
