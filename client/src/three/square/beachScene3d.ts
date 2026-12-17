@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
 import { dressBeach } from './beachDress3d.ts';
 import { createBeachLife } from './beachLife3d.ts';
-import { shoreFind } from './shoreFind3d.ts';
+import { createFindGlow, shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
@@ -340,10 +340,12 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   const twinkleGeo = new THREE.OctahedronGeometry(0.06, 0);
   twinkleGeo.scale(1, 1.8, 0.35);
   const twinkleMat = new THREE.MeshBasicMaterial({ color: hex('butter'), toneMapped: false });
+  const glow = createFindGlow();
   return {
     finds(wave: ReturnType<typeof beachTide>, spots: readonly (readonly [number, number])[]) {
       for (const drop of drops.values()) drop.visible = false;
       for (const star of twinkles.values()) star.visible = false;
+      glow.hideAll();
       for (const i of wave.slots) {
         const id = wave.items[i]!;
         let drop = drops.get(id);
@@ -362,6 +364,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
         drop.position.set(x, 0, z);
         drop.visible = false;
         twinkles.get(id)?.position.set(x, 0.3, z);
+        glow.place(root, id, x, z);
       }
     },
     reveal(item: ThingId) {
@@ -369,6 +372,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       if (drop) drop.visible = true;
       const star = twinkles.get(item);
       if (star) star.visible = true;
+      glow.show(item);
     },
     storm(onPier: boolean, lit: boolean) {
       bottle.visible = onPier;
@@ -382,6 +386,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
         c.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.045;
         c.rotation.x = Math.sin(t * 0.7 + i) * 0.03;
       }
+      glow.update(t);
       let k = 0;
       for (const star of twinkles.values()) {
         const pulse = Math.max(0, Math.sin(t * 2.2 + k++ * 1.9));
@@ -397,6 +402,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       freeTemplate(root);
       life.dispose();
       twinkleMat.dispose();
+      glow.dispose();
     },
   };
 }

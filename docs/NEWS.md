@@ -1,3 +1,4 @@
+2026-12-17 [South Beach] A small soft glow now sits under each washed-up find (warm orange; the rare shell glows blue) with a slow pulse, so the drop-sized finds catch your eye by day, night and snow.
 2026-12-17 [South Beach] Washed-up finds are drop-sized now, half sunk in wet sand with a foam ring and a twinkle. Look out along the longer pier to a tied rowboat and watch gulls take off, a crab scuttle and smoke curl by Nella's stall.
 2026-12-17 [Tavern / Guide / Land] The Bar's Menu tab shows just the taps and the menu; the bell, renown, regulars and the rest sit in one More fold. The guide card, its pill and its step list now say the same thing (away from the tavern: To the tavern). Punch the glowing dirt block with the round Punch button. Pickaxe off shows a red slash; empty hotbar cells are solid.
 
