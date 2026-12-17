@@ -25,6 +25,26 @@ export function guideStationClaimed(): boolean {
   return claimed;
 }
 
+/**
+ * SERVE 17 DEC (tester: taps landed on the bar instead of the tap stand the guide marked, the 'Go out' ring lost to the stove): the guide's
+ * world target this frame, set by game/progress3d.ts whether or not a mark layer draws it; game/tapForgive3d.ts lets it win a tap.
+ * x, y, z = world units; uid = a placed piece; door = a doorstep ring (a tap there walks through the door).
+ */
+export interface GuideTarget3d {
+  x: number;
+  y: number;
+  z: number;
+  uid?: number;
+  door?: boolean;
+}
+let guideTargetNow: GuideTarget3d | null = null;
+export function setGuideTarget(t: GuideTarget3d | null): void {
+  guideTargetNow = t;
+}
+export function guideTarget(): GuideTarget3d | null {
+  return guideTargetNow;
+}
+
 export function setPlacedMarks(list: readonly PlacedMark[]): void {
   placed = list;
 }

@@ -1,10 +1,11 @@
 // 3D tap forgiveness (gap 3): the pure choosing (tapForgivePick.ts) and the module on a real orthographic camera with box models.
-import { INTERACT_PRIORITY, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
+import { GUIDE_TAP_PRIORITY, INTERACT_PRIORITY, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { U } from '../kit.ts';
+import { setGuideTarget } from '../core/worldMarkStore.ts';
 import { setupTapForgive3d } from './tapForgive3d.ts';
-import { aimSamples, boxScreenRect, chooseTap3d, forgivePick, itemTapState, type TapCandidate } from './tapForgivePick.ts';
+import { aimSamples, boxScreenRect, candPriority, chooseTap3d, forgivePick, itemTapState, type TapCandidate } from './tapForgivePick.ts';
 
 const T = (id: string) => getFurnitureType(id);
 
@@ -38,7 +39,8 @@ describe('itemTapState', () => {
     expect(itemTapState(T('brewing_barrel'))).toEqual({ kind: 'barrel', ready: false });
     expect(itemTapState(T('tap_stand'))).toEqual({ kind: 'taps' });
     expect(itemTapState(T('tap_stand'), { pourWaiting: true })).toEqual({ kind: 'pour' });
-    expect(itemTapState(T('register'), { ordersWaiting: true })).toEqual({ kind: 'bar', ready: true });
+    // SERVE 17 DEC: open orders no longer make the bar urgent (its box swallowed taps on the stand and the barrel behind it).
+    expect(itemTapState(T('register'))).toEqual({ kind: 'bar' });
     expect(itemTapState(T('bar'))?.kind).toBe('bar');
     expect(itemTapState(T('keg_rack'))?.kind).toBe('cask');
     expect(itemTapState(T('serving_hatch'))?.kind).toBe('stash');
@@ -211,5 +213,43 @@ describe('setupTapForgive3d', () => {
     expect(c !== null && c !== 'exact' && c.cand.ref.kind).toBe('guest');
     const aim = s.f.aim({ x: 200 + 22, y: 200 });
     expect(Math.abs(aim.x - (200 + 40))).toBeLessThan(2);
+  });
+});
+
+describe('serve 17 Dec: taps land on the thing the player means', () => {
+  afterEach(() => setGuideTarget(null));
+  const guest = { id: 8, x: -200, y: -200, path: [], seated: true, facing: 'down', phase: 'order', order: { item: 'root_ale' } } as unknown as Guest;
+  const busy = { roomId: 1, guests: [guest], tray: [], cooks: [], brews: [] } as unknown as TavernView;
+  it('the guide piece outranks even an urgent target', () => {
+    expect(candPriority({ state: { kind: 'taps' }, guide: true })).toBe(GUIDE_TAP_PRIORITY);
+    expect(GUIDE_TAP_PRIORITY).toBeGreaterThan(INTERACT_PRIORITY.urgent);
+    const a = cand('guest', 100, 100, 40, 40, { kind: 'guest', ready: true });
+    const b = { ...cand('stand', 100, 100, 40, 40, { kind: 'taps' }), guide: true };
+    expect(forgivePick({ x: 120, y: 120 }, [a, b], touch)?.cand.ref).toBe('stand');
+  });
+  it('with orders open a tap on the stand beside the bar is no longer taken by the bar', () => {
+    const bar = item(1, 'bar', 0, 0);
+    const stand = { ...item(2, 'tap_stand', 32, 0), onItemUid: bar.uid };
+    const s = scene([bar, stand], busy);
+    expect(s.f.choose({ x: 232, y: 200 })).toBe('exact');
+    expect(s.view.pick(s.rayAt(s.f.aim({ x: 232, y: 200 })))?.uid).toBe(stand.uid);
+  });
+  it('the guide-marked barrel wins a tap that hits the bar in front of it', () => {
+    const s = scene([item(1, 'bar', 0, 0), item(2, 'brewing_barrel', 32, 0)], busy);
+    const at = { x: 212, y: 200 }; // on the bar, inside the barrel's 44 px touch box
+    expect(s.view.pick(s.rayAt(at))?.uid).toBe(1);
+    setGuideTarget({ x: 1, y: 1, z: 0, uid: 2 });
+    expect(s.view.pick(s.rayAt(s.f.aim(at)))?.uid).toBe(2);
+    setGuideTarget(null);
+    expect(s.view.pick(s.rayAt(s.f.aim(at)))?.uid).toBe(1);
+  });
+  it("a tap on the guide's doorstep ring never snaps to the stove beside it", () => {
+    const s = scene([item(1, 'stove', 0, 0)]);
+    const at = { x: 200 + 16 + 12, y: 200 };
+    expect(s.f.choose(at)).not.toBeNull(); // without the ring: the near miss uses the stove
+    setGuideTarget({ x: (16 + 24) / U, y: 0, z: 0, door: true });
+    expect(s.f.choose(at)).toBeNull();
+    expect(s.f.guideDoorAt(at)).not.toBeNull();
+    expect(s.f.guideDoorAt({ x: 380, y: 380 })).toBeNull();
   });
 });

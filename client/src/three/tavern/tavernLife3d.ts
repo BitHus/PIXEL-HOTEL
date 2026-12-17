@@ -7,7 +7,7 @@ import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import {
   BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, midwinterServeLine, firstGuestsPatient, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -76,6 +76,7 @@ import { moneyFly } from '../fx/moneyFly3d.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { flyCarryArc } from './carryArc3d.ts';
 import { autoCarryOn, autoCarryTarget, secondStopHint, spareTrayHint } from './serveLoop.ts';
+import { pourArrived } from './pourArrive.ts';
 import { U } from '../kit.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { setupGuestNotice3d } from './guestNotice3d.ts';
@@ -489,7 +490,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         c.holdStart(false);
         return true;
       }
-      if (store.view.toTap === true && me.c.walking && store.view.serveQueue[0] === id) {
+      if ((store.view.toTap === true && me.c.walking && store.view.serveQueue[0] === id) || pourReady?.guestId === id) {
         c.holdStart();
         return true;
       }
@@ -502,12 +503,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     store,
     toast,
     blocked: () => panels.panels.open !== null,
-    coming: () => store.view.toTap === true && me.c.walking,
+    // SERVE 17 DEC: a pour the API armed while the avatar on screen still walks counts as coming (the press is kept for it).
+    coming: () => (store.view.toTap === true && me.c.walking) || pourReady !== null,
     standScreen: (uid) => {
       const top = room.topOf(uid);
       return top ? h.toScreen(top) : null;
     },
   });
+  /** SERVE 17 DEC: the API's 'pour_ready' waiting for the avatar on screen to reach the tap (null = none). */
+  let pourReady: { standUid: number; item: MaterialId; guestId: number; since: number } | null = null;
+  function armPour(): void {
+    if (!pourReady || !pourArrived(pourReady.since, me.c.walking, performance.now())) return;
+    const p = pourReady;
+    pourReady = null;
+    pour.wait(p.standUid, p.item, p.guestId);
+    panels.sync(pour.guestId); // the order card says 'Hold anywhere to pour' from now on
+  }
 
   // SERVING LOOP 4 DEC (owner YES): ONE-TAP CARRY (trial: ?autocarry=1 or Settings 'One-tap carry', default off, read at every pour):
   // the mug just poured for the guest you tapped is carried at once by the existing carry action (api.carryHeld, no rule change);
@@ -709,7 +720,10 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         void store.refresh(); // CR5: the view knows when the avatar walks to the taps (toTap)
         break;
       case 'tray':
-        if (e.mugs.length > store.view.tray.length) pour.stop();
+        if (e.mugs.length > store.view.tray.length) {
+          pourReady = null;
+          pour.stop();
+        }
         showTray(me, e.mugs); // D22
         if (pouredFor) {
           const p = pouredFor;
@@ -718,11 +732,14 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         } else void store.refresh();
         break;
       case 'pour_ready':
-        pour.wait(e.standUid, e.item, e.guestId);
+        // SERVE 17 DEC: the gauge waits until the avatar on screen stands at the tap (pourArrive.ts; armed in update()).
+        pourReady = { standUid: e.standUid, item: e.item, guestId: e.guestId, since: performance.now() };
+        armPour();
         if (panels.panels.open === 'menu') panels.panels.close();
         void store.refresh();
         break;
       case 'pour_cancel':
+        pourReady = null;
         if (pour.waiting) toast('Pour cancelled. The order stays open.');
         pour.stop();
         break;
@@ -784,6 +801,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'tap_empty':
+        pourReady = null;
         pour.stop();
         emptySaid = true;
         toast(`No ${getMaterialType(e.item).name} on a tap. The order waits.`, { label: 'Taps', run: () => panels.openTaps() });
@@ -957,6 +975,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       carryTrip++;
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');
+      pourReady = null;
       pour.stop();
       guests.setVisible(false);
       tables.setVisible(false);
@@ -1037,6 +1056,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
+      armPour();
       pour.update();
       drawMarks();
       const ps = pour.state;

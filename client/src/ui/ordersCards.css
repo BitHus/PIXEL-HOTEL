@@ -121,6 +121,14 @@
 #ui .orders-strip.ev:has(.orders-chip:not(.leaving) .orders-verb:not([hidden])) .orders-bulk.grab-all:not([hidden]) {
   bottom: calc(100% + 30px);
 }
+/* SERVE 17 DEC: every everyday card wears its short state word (ordersStripLogic chipShort): calm cream while it waits, candle while the
+   avatar is on the way, ale while you pour, green when the mug is ready; the gold 'Next' stays the loudest. */
+#ui .orders-strip.ev .orders-chip:not(.leaving) .orders-verb:not([hidden]) { inset-inline: 0; font-size: 12px; white-space: nowrap; overflow: hidden; }
+#ui .orders-strip.ev .orders-chip[data-state='waiting'] .orders-verb { background: #f4e6c8; }
+#ui .orders-strip.ev .orders-chip[data-state='queued'] .orders-verb { background: #feae34; }
+#ui .orders-strip.ev .orders-chip[data-state='pouring'] .orders-verb { background: #f7d06a; }
+#ui .orders-strip.ev .orders-chip[data-state='ready'] .orders-verb { background: #8fdc6a; }
+#ui .orders-strip.ev .orders-chip[data-state='ready'][title^='Serve next'] .orders-verb { background: #ffd37a; }
 
 /* POLISH 9 DEC (manager: crowded edges): face and seat live in a FOOTER row inside the card, under the ring; nothing pokes out
    sideways, so a card never touches its neighbour and the ring stays whole. The seat (stool = bar, table = table) lower right. */
