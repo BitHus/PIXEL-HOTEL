@@ -58,13 +58,18 @@ it('zooms by wheel and ends a right drag on cancellation without tapping', () =>
   expect(tap).not.toHaveBeenCalled();
 });
 
-it('clears held keys on a lock and ignores controls during trade or after leaving', () => {
+it('keeps a held key through a lock (pickup, storm step, trade), clears it on blur, and ignores controls during trade or after leaving', () => {
   const { key, pointer, wheel, lock, direction, dispose, rig, tap } = shore();
   rig.yaw = Math.PI / 2;
   key();
   expect(direction()?.x).toBeCloseTo(-1);
   lock(true);
   expect(direction()).toBeNull();
+  lock(false);
+  expect(direction()?.x).toBeCloseTo(-1); // still held: walking goes on after the pause
+  window.dispatchEvent(new Event('blur'));
+  expect(direction()).toBeNull();
+  lock(true);
   for (const leaving of [false, true]) {
     if (leaving) {
       lock(false);

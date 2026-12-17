@@ -8,7 +8,7 @@ import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorSpots, isPublicRoomId,
+  CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
   suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -540,8 +540,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
 
   function spotOf(id: string): Point | null {
-    const d = innDoorSpots(view.room).find((s) => s.id === id);
-    return d ? { x: d.spot.x + d.spot.w / 4, y: d.spot.y + d.spot.h / 2 } : null;
+    return innDoorWalkSpot(view.room, id);
   }
 }
 

@@ -114,6 +114,8 @@ export interface Progress3dHooks {
   oneWorld?: boolean;
   /** FH-B: the garden door's spot (room px) in the room on screen, null = no land door here (places3d realmDoorSpot). */
   landDoorSpot?(): { x: number; y: number } | null;
+  /** T15D-1: walk to the garden door and step through (a tap on the guide's edge arrow while it points there). */
+  walkToLandDoor?(): void;
   /** W8 "YOUR LAND": true while the player is in the realm (the land and its wilds; absent = never). */
   inRealm?(): boolean;
   turnipBag?(): { count: number; held: boolean; open: boolean };
@@ -401,7 +403,14 @@ export function setupProgress3d(h: Progress3dHooks) {
       if (r.width > 0 && r.height > 0) out.push({ x: r.left - o.left, y: r.top - o.top, w: r.width, h: r.height });
     }
     return out;
+  }, () => {
+    // T15D-1: a tap on the edge arrow: toward the land door the avatar walks there (and steps through); any other target gets one more
+    // camera peek (the view eases over to it).
+    if (v2EdgeLand && h.walkToLandDoor) h.walkToLandDoor();
+    else peekV2 = PEEK_IDLE;
   });
+  /** T15D-1: the edge arrow points at the garden door to the land this frame. */
+  let v2EdgeLand = false;
   let tv: TavernView | null = null;
   let pouring = false;
   let stock: GuideStock | undefined;
@@ -808,6 +817,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2Edge: { x: number; y: number } | null = null;
   const v2Frame = (now: number): void => {
     v2Edge = null;
+    v2EdgeLand = false;
     v2FrameMarks(now);
     // ONE POINTER (manager 8 Dec): while an order card says "tap here" during the first-guest step, THE CARD is the pointed thing: it
     // wears the pointer (class g2-point, ordersStrip.css) and no world mark or edge arrow competes; after the tap the pointer moves on.
@@ -1015,7 +1025,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     else hl.place(spot.x, spot.y, spot.z, spot.box);
     const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
-    if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) v2Edge = { x: scr.x, y: scr.y };
+    if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
+      v2Edge = { x: scr.x, y: scr.y };
+      v2EdgeLand = target === LAND_DOOR_TARGET;
+    }
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
     const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null;

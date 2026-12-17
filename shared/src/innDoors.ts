@@ -167,6 +167,15 @@ export function doorWalkPoint(room: DoorRoom, p: Point, margin = 0): Point {
   return { x: c * BUILD_CELL + BUILD_CELL / 2, y: d.spot.y + BUILD_CELL / 2 };
 }
 
+/**
+ * Where the client walks to use a door, and where the guide's ring stands (T15D-1): the first cell of the door's spot, centred (a quarter in
+ * along a 2-cell spot). Null = this room has no such door.
+ */
+export function innDoorWalkSpot(room: DoorRoom, id: string): Point | null {
+  const d = innDoorSpots(room).find((s) => s.id === id);
+  return d ? { x: d.spot.x + d.spot.w / 4, y: d.spot.y + d.spot.h / 2 } : null;
+}
+
 /** The point where a door leads to: the matching door's spot (its first cell, centred), facing down (the avatar then steps one cell down). */
 export interface InnArrival {
   roomId: number;
