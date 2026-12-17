@@ -207,7 +207,9 @@ describe('open public use: register caps over HTTP', () => {
 describe('AU-1 / AU-2 name-audit (names claimed before the 9 Dec rules)', () => {
   it('lists staff / NPC names, non A-Z names and later look-alikes; plain unique names stay off the list', async () => {
     const db = openDb(':memory:');
-    const ids = await Promise.all(['Ann', 'Ben', 'Cas', 'Dee', 'Eve'].map((n) => acc(db, n)));
+    // One after the other: the audit reads account order, and parallel hashing finishes in any order on a busy machine.
+    const ids: Awaited<ReturnType<typeof acc>>[] = [];
+    for (const n of ['Ann', 'Ben', 'Cas', 'Dee', 'Eve']) ids.push(await acc(db, n));
     const set = db.prepare('UPDATE accounts SET public_name = ?, public_name_key = ? WHERE id = ?');
     const names = ['Admin', 'Bob Brewer', 'B0b Brewer', 'Zoë', 'Fine Name'];
     names.forEach((n, i) => set.run(n, n.toLowerCase(), ids[i]));
