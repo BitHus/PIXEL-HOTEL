@@ -99,6 +99,35 @@ function bottle(g: THREE.Group, x: number, colour: PaletteName, tall: boolean): 
   face(g, 'silver', 0.025, 0.057, x - 0.041, 1.58 + h - 0.042, 0.263);
 }
 
+// A brass peg holds the catch or a hop spray in the space of one bottle.
+// Each silhouette uses fewer triangles than that bottle and shares its wall batch.
+function hangingStock(g: THREE.Group, x: number, fish: boolean): void {
+  face(g, 'tan', 0.024, 0.12, x, 1.925, 0.216);
+  slab(g, 0.065, 0.054, 0.13, 'gold', x, 1.954, 0.232);
+  if (fish) {
+    // Forked tail tied high, silver flank and a dark eye towards the shelf.
+    for (const side of [-1, 1]) {
+      face(g, 'orange', 0.049, 0.104, x + side * 0.032, 1.873, 0.195, -side * 0.7);
+    }
+    const body = new THREE.Mesh(new THREE.CircleGeometry(1, 8), mat('silver'));
+    body.position.set(x, 1.731, 0.205);
+    body.scale.set(0.083, 0.116, 1);
+    body.receiveShadow = true;
+    g.add(body);
+    face(g, 'cream', 0.026, 0.095, x - 0.039, 1.754, 0.212);
+    face(g, 'rust', 0.061, 0.061, x + 0.057, 1.756, 0.218, Math.PI / 4);
+    face(g, 'outline', 0.042, 0.042, x + 0.019, 1.675, 0.224);
+  } else {
+    // Leaves fan out over three golden cones, the middle one hanging lowest.
+    for (const side of [-1, 1]) {
+      face(g, side < 0 ? 'forest' : 'green', 0.081, 0.15, x + side * 0.047, 1.829, 0.19 + side * 0.006, side * 0.65);
+      face(g, 'gold', 0.081, 0.081, x + side * 0.052, 1.74, 0.206 + side * 0.004, Math.PI / 4);
+    }
+    face(g, 'butter', 0.096, 0.096, x, 1.675, 0.222, Math.PI / 4);
+    face(g, 'oak', 0.077, 0.033, x, 1.884, 0.228);
+  }
+}
+
 function keg(g: THREE.Group, x: number): void {
   disc(g, 0.229, 0.18, 'dusk', x, 1.263, 0.147, 8);
   const head = new THREE.Mesh(new THREE.CircleGeometry(0.194, 8), mat('clay'));
@@ -134,7 +163,12 @@ export function buildBackBar(room: Room, north: THREE.Group, yields: YieldBatch)
 
     const row: PaletteName[] = !bay.wide ? ['forest', 'crimson']
       : i ? ['plum', 'rust', 'forest', 'green', 'crimson', 'pine'] : ['pine', 'green', 'crimson', 'forest', 'clay', 'plum'];
-    row.forEach((colour, n) => bottle(g, (n - (row.length - 1) / 2) * 0.24, colour, (n + i) % 3 !== 1));
+    row.forEach((colour, n) => {
+      const x = (n - (row.length - 1) / 2) * 0.24;
+      // Mirror the pair across adjacent bays. A narrow bay keeps one bottle.
+      if (n === 1 || n === 4) hangingStock(g, x, (room.id + i + n) % 2 === 0);
+      else bottle(g, x, colour, (n + i) % 3 !== 1);
+    });
     if (!bay.wide) {
       keg(g, 0);
       continue;

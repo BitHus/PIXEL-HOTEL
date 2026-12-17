@@ -12,7 +12,7 @@ import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { setupHudBadges } from './hudBadges.ts';
-import { LONG_PRESS_MS, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
+import { LONG_PRESS_MS, RUSH_TARGET, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
@@ -162,6 +162,22 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   const nightChip = el('span', 'hud3d-night');
   const nightClock = el('span');
   const rushBadge = el('span', 'hud3d-rush');
+  // Compare only the score prefix. Both the rush and Mixed round redraw their clocks every second.
+  let lastScore: { served: number; target: number } | null = null;
+  const showRush = (label?: string | null): void => {
+    const won = label?.startsWith('✓');
+    const score = label?.match(/^(\d+)\/(\d+)\b/);
+    const next = won ? { served: RUSH_TARGET, target: RUSH_TARGET }
+      : score ? { served: Number(score[1]), target: Number(score[2]) } : null;
+    rushBadge.hidden = !label;
+    rushBadge.textContent = label ? (label.includes('✓') ? label : `Serve ${label}`) : '';
+    if (lastScore && next && next.target === lastScore.target && next.served > lastScore.served && !countReduced()) {
+      rushBadge.animate?.([
+        { offset: 0, backgroundColor: '#80511c', color: '#fff4bd', boxShadow: '0 0 7px #feae34' },
+      ], { duration: 420, easing: 'ease-out' });
+    }
+    lastScore = next;
+  };
   nightChip.setAttribute('role', 'timer');
   nightChip.append(nightClock, rushBadge);
   nightChip.hidden = true;
@@ -343,11 +359,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       }
       bellHint.hidden = nightOn;
       nightChip.hidden = leftMs === null;
+      showRush(leftMs === null ? null : rush);
       if (leftMs === null) return;
       const clock = clockText(leftMs);
       nightClock.textContent = last ? `Last ${clock}` : clock;
-      rushBadge.hidden = !rush;
-      rushBadge.textContent = rush ? (rush.startsWith('✓') ? rush : `Serve ${rush}`) : '';
       nightChip.classList.toggle('last', last);
       const phase = last ? 'Last round: no new guests, finishing guests may order once more' : 'Tavern night: guests come twice as often';
       nightChip.title = `${phase}. ${clock} left.${rush ? ` Service rush: ${rushBadge.textContent}` : ''}`;

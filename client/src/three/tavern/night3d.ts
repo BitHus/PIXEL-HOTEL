@@ -20,6 +20,7 @@ import type { TavernStore } from './tavernStore.ts';
 import { signatureNightRows } from './signature3d.ts';
 import { MIXED_MS, mixedOffer, mixedServed, mixedStep, matchesInvitation, type MixedRound } from './mixedRound.ts';
 import { nightGoals } from './nightGoals.ts';
+import './nightSummary.css';
 
 export interface Night3dHooks {
   api: GameAPI;
@@ -52,11 +53,23 @@ export function rushScore(rush: RushRound | null, left: number | null): string |
   return elapsed <= RUSH_MS ? `${served}/${RUSH_TARGET} · ${clockText(RUSH_MS - elapsed)}` : null;
 }
 
+export function nightBadge(rush: RushRound | null, mixed: MixedRound | null, left: number | null): string | null {
+  if (left === null) return null;
+  if (mixed?.phase === 'active') return mixedServed(mixed) + '/2 - ' + clockText(MIXED_MS - mixed.startLeft + left);
+  // A fast win can leave time on the old rush clock. Only show a later replay.
+  if (!mixed || (rush && NIGHT_MS - rush.startMs < mixed.startLeft)) return rushScore(rush, left);
+  if (mixed.phase === 'won' && mixed.finishedMs !== undefined) {
+    const sinceWin = mixed.startLeft - mixed.finishedMs - left;
+    if (sinceWin >= 0 && sinceWin < 3000) return '2/2 ✓ ' + clockText(mixed.finishedMs);
+  }
+  return null;
+}
+
 export function rushReplayReady(rush: RushRound | null, left: number | null, last: boolean): boolean {
   return !last && rush !== null && left !== null && canReplayRush(rush, NIGHT_MS - left);
 }
 
-export function rushCardRows(rush: RushRound | null): string[] {
+export function rushCardRows(rush: RushRound | null, includeBest = true): string[] {
   if (!rush) return [];
   const result = (label: string, { served, finishedMs }: RushRound['attempt']) =>
     finishedMs === null
@@ -65,7 +78,7 @@ export function rushCardRows(rush: RushRound | null): string[] {
   const rows = [result('Opening rush', rush.opening ?? rush.attempt)];
   if (rush.opening) {
     rows.push(result('Last rush', rush.attempt));
-    if (rush.bestMs !== null) rows.push(`Fastest rush tonight · ${clockText(rush.bestMs)}`);
+    if (includeBest && rush.bestMs !== null) rows.push(`Fastest rush tonight · ${clockText(rush.bestMs)}`);
   }
   return rows;
 }
@@ -113,17 +126,29 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
     const goals = nightGoals(card);
     const achieved = goals.filter(({ count, target }) => count >= target).length;
-    end.textContent = `${nightEndText(card)} Night goals: ${achieved}/${goals.length}`;
+    end.textContent = nightEndText(card);
+    // Keep the result above the scrolling breakdown, even after an unsuccessful retry.
+    const summary = el('div', 'night-summary');
+    const score = el('div', 'night-total');
+    score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
+    summary.append(score);
+    if (rush?.bestMs != null) {
+      const best = el('div', 'night-total night-best');
+      best.append(el('span', '', 'Fastest rush'), el('strong', '', clockText(rush.bestMs)));
+      summary.append(best);
+    }
     list.replaceChildren(
-      ...rushCardRows(rush).map((text) => el('div', 'night-row', text)),
+      summary,
+      ...goals.map(({ label, count, target }) => {
+        const done = count >= target;
+        const row = el('div', done ? 'night-row night-goal achieved' : 'night-row night-goal');
+        row.append(el('span', 'night-k', label), el('span', 'night-v', `${done ? '✓ ' : ''}${count}/${target}`));
+        return row;
+      }),
+      ...rushCardRows(rush, false).map((text) => el('div', 'night-row', text)),
       ...(mixed ? [el('div', 'night-row', mixed.phase === 'won'
         ? 'Mixed round won in ' + clockText(mixed.finishedMs!)
         : 'Mixed round - ' + mixedServed(mixed) + '/2 served')] : []),
-      ...goals.map(({ label, count, target }) => {
-        const row = el('div', 'night-row');
-        row.append(el('span', 'night-k', label), el('span', 'night-v', `${count >= target ? '✓ ' : ''}${count}/${target}`));
-        return row;
-      }),
       ...nightCardRows(card, seatName).filter(([k]) => !goals.some(({ label }) => label === k)).map(([k, v]) => {
         const row = el('div', 'night-row');
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
@@ -174,15 +199,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   const drawChip = (): void => {
     const n = store.view.night;
     const left = here ? leftNow() : null;
-    let badge = rushScore(rush, left);
     if (mixed?.phase === 'active' && here) {
       const current = mixedStep(mixed, left, store.view);
       if (current.phase !== 'active') toast(current.phase === 'left' ? 'Mixed round ended. A guest left.' : 'Mixed round time is up.');
       mixed = current;
-      if (mixed.phase === 'active' && left !== null) {
-        badge = mixedServed(mixed) + '/2 - ' + clockText(MIXED_MS - mixed.startLeft + left);
-      }
     }
+    const badge = nightBadge(rush, mixed, left);
     h.setChip(left, n?.lastRound === true || (left !== null && left <= NIGHT_LAST_ROUND_MS), badge);
     if (mixed?.phase !== 'active' && rush && hintedRush !== rush && !panels.open && rushReplayReady(rush, left, n?.lastRound ?? true)) {
       hintedRush = rush;

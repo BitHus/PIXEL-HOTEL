@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -147,7 +147,7 @@ export function createOrdersStrip(
       // The first ready card is the same guest a tap on this tray item serves.
       // Only call it out when another visible order asks for the same thing.
       const firstReady = allChips.find((c) => c.state === 'ready');
-      const next = firstReady && chips.includes(firstReady) && chips.some((c) => c !== firstReady && !c.riddle && c.item === firstReady.item) ? firstReady : null;
+      const next = firstReady && chips.includes(firstReady) && matchingOrder(firstReady, chips) ? firstReady : null;
       nextGuestId = next?.guestId ?? null;
       chips.forEach((c, index) => {
         let s = shown.get(c.guestId);
@@ -168,6 +168,7 @@ export function createOrdersStrip(
           face.setAttribute('aria-hidden', 'true');
           const look = h.who?.(c.guestId) ?? null;
           if (look) {
+            face.classList.add('has-look');
             face.style.setProperty('--skin', look.skin);
             face.style.setProperty('--shirt', look.shirt);
           }
@@ -234,6 +235,7 @@ export function createOrdersStrip(
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.classList.toggle('mixed-target', targets.has(c));
+        s.button.classList.toggle('matching-order', learning && matchingOrder(c, chips));
         s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
         let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : '';
         if (c === next) verbText = verbText ? `Next · ${verbText}` : 'Next';

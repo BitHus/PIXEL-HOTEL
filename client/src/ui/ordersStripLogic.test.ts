@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -29,6 +29,24 @@ describe('orders cards 9 Dec (look only)', () => {
     expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: tap here');
     expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: tap here');
     expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold anywhere to pour');
+  });
+  it('keeps the destination on ready orders and ignores a copy of the same ticket', () => {
+    const bar = chip(1, 'root_ale', 'ready', 'bar');
+    const table = chip(2, 'root_ale', 'ready');
+    expect(chipVerb(bar, 'Root ale', [table, bar])).toBe('Bar · tap to serve');
+    expect(chipVerb(table, 'Root ale', [bar, table])).toBe('Table · tap to serve');
+    expect(matchingOrder(bar, [{ ...bar }])).toBe(false);
+    expect(matchingOrder(table, [table, { ...bar, riddle: 'Guess!' }])).toBe(false);
+    expect(chipVerb(table, 'Root ale', [table])).toBe('Tap here to carry it over');
+  });
+  it('distinguishes matching plates without changing the Mixed round target or tray order', () => {
+    const first = chip(8, 'grilled_perch', 'ready');
+    const second = chip(9, 'grilled_perch', 'ready');
+    const { chips, targets } = visibleOrders([first, second], 2, [second]);
+    expect(matchingOrder(first, chips)).toBe(true);
+    expect(chipVerb(second, 'Grilled perch', chips)).toBe('Table · tap to serve');
+    expect(targets).toEqual(new Set([second]));
+    expect(bestGuestForTrayItem(chips, first.item)).toBe(8);
   });
   it('keeps unsolved orders out of tray taps and group pours', () => {
     const hidden = { ...chip(1, 'root_ale', 'waiting'), riddle: 'Guess my usual.' };

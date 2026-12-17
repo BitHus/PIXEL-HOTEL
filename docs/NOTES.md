@@ -1,5 +1,7 @@
 # NOTES
 
+17 Dec. Matching orders retain destinations during early service. The mixed result stays for three seconds unless a replay starts. The night card groups goals and best time. Mobile reward and cooking actions have a separate row. Wide bar bays reuse the existing wall batch.
+
 17 Dec, At the hatch. Empty remembered dish slots reuse hatchSupper and the real stove walk. The order tray takes priority. A successful load dispatches one pass bell via hatchStocked, including bulk stock. brewBubbles reuses the particle pool with a ceiling of eight per second and respects reduced motion. kitchenShell keeps the herbs and utensils within the existing wall batches. Desktop and mobile Chromium checked the kitchen at two angles. Audio verified through dispatched cues.
 
 17 Dec, From stove to barrel. brewWalk.ts chooses an idle barrel in this room and rechecks stock and service on arrival. cropPair.ts promotes a known request and the stocked or cookable alternative within the current filter. Hatch counts exclude waiting orders. guideFocus.ts distinguishes a ready dish elsewhere from one on the open stove. Mobile Chromium at 360 px tested a staged regular request, a full bag and a partially ripe row via the shared rules, a walk to a free barrel and a busy barrel with cider. The garden return used screen controls with starter stock. Physical phone remains open.

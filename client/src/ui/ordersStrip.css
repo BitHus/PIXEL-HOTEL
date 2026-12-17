@@ -203,6 +203,27 @@
 #ui .orders-strip.learn .orders-chip::after { display: none; }
 #ui .orders-strip.learn .orders-chip > img { flex: 0 0 28px; width: 28px; height: 28px; }
 #ui .orders-strip.learn .orders-where { display: none; }
+/* Matching orders keep their existing icon column. The guest's shirt stays visible
+   under the drink or plate even when two table guests swap patience order. */
+#ui .orders-strip.learn .matching-order:has(.has-look) > img {
+  height: 22px;
+  top: -8px;
+}
+#ui .orders-strip.learn .matching-order .orders-face.has-look {
+  display: block;
+  position: absolute;
+  left: 12px;
+  top: calc(50% + 5px);
+  width: 16px;
+  height: 13px;
+  border-radius: 4px 4px 2px 2px;
+  background:
+    linear-gradient(#181425 0 0) 4px 3px / 2px 3px no-repeat,
+    linear-gradient(#181425 0 0) 10px 3px / 2px 3px no-repeat,
+    linear-gradient(var(--skin) 8px, var(--shirt) 8px);
+  box-shadow: 0 0 0 1px #181425;
+  pointer-events: none;
+}
 #ui .orders-strip.learn .orders-verb:not([hidden]) {
   display: block;
   min-width: 0;

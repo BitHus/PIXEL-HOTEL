@@ -35,7 +35,14 @@ export function bestGuestForTrayItem(chips: readonly OrderChip[], item: Material
   return (ready ?? open[0])?.guestId ?? null;
 }
 
-type ChipAction = Pick<OrderChip, 'item' | 'state' | 'where' | 'riddle' | 'usual'>;
+type ChipAction = Pick<OrderChip, 'item' | 'state' | 'where' | 'riddle' | 'usual'> & Partial<Pick<OrderChip, 'guestId'>>;
+
+/** Match only revealed orders, even when a guest's chip is recreated during a refresh. */
+export function matchingOrder(c: ChipAction, visible: readonly ChipAction[]): boolean {
+  return c.riddle === undefined && visible.some(other => other !== c &&
+    (c.guestId === undefined || other.guestId !== c.guestId) &&
+    other.riddle === undefined && other.item === c.item);
+}
 
 /** The chip's hover text. Keep the type of a mystery order hidden too. */
 export function chipTitle(c: ChipAction): string {
@@ -114,9 +121,10 @@ export function perfectReady(chips: readonly Pick<OrderChip, 'guestId' | 'item' 
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
 export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = []): string {
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.
-  if (c.state === 'waiting' && c.riddle === undefined &&
-      visible.some(other => other !== c && other.riddle === undefined && other.item === c.item)) {
-    return `${c.where === 'bar' ? 'Bar' : 'Table'}: ${name} · tap`;
+  if (matchingOrder(c, visible)) {
+    const destination = c.where === 'bar' ? 'Bar' : 'Table';
+    if (c.state === 'waiting') return `${destination}: ${name} · tap`;
+    if (c.state === 'ready') return `${destination} · tap to serve`;
   }
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
   // The waiter carries a plate straight to the table after fetching it.

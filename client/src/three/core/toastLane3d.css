@@ -7,12 +7,26 @@
   #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) {
     --toast-lane: var(--toast-lane-h, 0px);
   }
-  /* Long rewards with an action need the whole line for text. Keep the compact chip beside open panels. */
-  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip:not([hidden]) {
+  /* Rewards and the stove's "Walk to barrel" need the full line for text.
+     The measured lane reserves both rows when the stove panel is open. */
+  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip:not([hidden]),
+  #ui:has(.panel.cooking-panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud.toast-chip:not([hidden]) {
     display: grid;
-    grid-template-columns: auto 1fr;
+    grid-template-columns: auto minmax(0, 1fr);
+    /* Two rows need more than the ordinary 5.5em cap. A fixed intrinsic
+       height also keeps a lifted toast from stretching between top and bottom. */
+    height: max-content;
+    max-height: none;
   }
-  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip .toast-action { grid-column: 2; }
+  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip .toast-text {
+    word-spacing: 1px;
+    text-wrap: balance;
+  }
+  #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip .toast-action,
+  #ui:has(.cooking-panel:not([hidden]):not(.panel-leaving)) .toast.toast-chip .toast-action {
+    grid-column: 2;
+    margin-left: 0;
+  }
   /* The bag is a bottom sheet: it lifts by the lane instead of growing under the toast. */
   #ui.toast-lane:has(.panel:not([hidden]):not(.panel-leaving)) .panel.bag {
     bottom: calc(var(--bottom-clear) + var(--toast-lane));
@@ -27,5 +41,11 @@
     line-clamp: 3;
     font-size: var(--fs-xs);
     line-height: 15px;
+  }
+  #ui:has(.cooking-panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud.toast-chip .toast-text {
+    display: block;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+    line-clamp: none;
   }
 }

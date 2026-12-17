@@ -1,3 +1,4 @@
+2026-12-17 [Tavern] Match identical orders to guests by colour, watch the score light up and check your fastest rush at closing time. Look for fish and hops behind the bar.
 2026-12-17 [Kitchen] Tap a remembered empty dish at the hatch to find its recipe or check its stove. Listen for fresh plates and look for bubbles over a working barrel.
 2026-12-17 [Kitchen] Pick a crop to compare a regular's request with another dish. After a split batch, Walk to barrel takes you to a free barrel. Brew when ready.
 2026-12-17 [Tavern] After the last plate, follow Recipe back to the stove. Recover empty slots at the till and put a stocked special back on the menu.

@@ -6,6 +6,9 @@ import * as THREE from 'three';
 import { BUILD_CELL, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { innDoorCells } from '../room/doorCells.ts';
+import { backBarBays } from '../room/shell/backBar.ts';
+import { shellOn } from '../room/shell/shellFlags.ts';
+import { SHELL_DEPTH } from '../room/shell/shellKit.ts';
 
 /** Pine beads per wall cell and the swag shape (world units; the wall top is 2.3, its trim starts at 2.18). */
 const BEADS = 8;
@@ -13,6 +16,8 @@ const TOP_Y = 2.1;
 const SAG = 0.22;
 /** In front of the wall's inner face (z = row) and its trim (to +0.06). */
 const OFF_Z = 0.12;
+// The furthest rotated pine tip reaches 0.075 * 1.25. Leave a small gap at the cabinet front.
+const CABINET_Z = SHELL_DEPTH + 0.11;
 /** world.ts cutaway lowers a wall when (normal . camera dir) > 0.18; the back wall's normal is (0, -1). */
 const LOWER_DOT = 0.18;
 
@@ -74,13 +79,23 @@ export class WinterGarland3d {
     if (!this.on) return;
     const room = this.room();
     if (room.kind !== 'shop') return this.clear();
-    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}`;
+    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${!!room.annexAbove}`;
     if (key === this.key) return;
     this.clear();
     this.key = key;
     const cells = garlandCells(room);
     if (!cells.length) return;
-    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), cells.length * BEADS);
+    const bays = shellOn() ? backBarBays(room) : [];
+    const run = cells.map(({ c, r }) => ({
+      c, r, cabinet: bays.some(bay => bay.z === r && Math.abs(c + 0.5 - bay.x) <= (bay.wide ? 0.5 : 0)),
+    }));
+    // At a shared edge only, curve the strand forward through the gap beside the cabinet.
+    // Never bridge an open doorway. Keep the two original instanced draws.
+    const bends = run.filter(({ c, r, cabinet }, i) => {
+      const prev = run[i - 1];
+      return prev && prev.r === r && prev.c + 1 === c && prev.cabinet !== cabinet;
+    });
+    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), cells.length * BEADS + bends.length * 2);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit: each bulb glows in its own instance colour
     const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), bulbMat, cells.length * 2);
     const m4 = new THREE.Matrix4();
@@ -91,18 +106,27 @@ export class WinterGarland3d {
     const col = new THREE.Color();
     let b = 0;
     let k = 0;
-    for (const { c, r } of cells) {
+    for (const { c, r, cabinet } of run) {
+      const z = r + (cabinet ? CABINET_Z : OFF_Z);
+      const top = cabinet ? 2.2 : TOP_Y;
+      const sag = cabinet ? 0.10 : SAG;
       for (let i = 0; i < BEADS; i++) {
         const t = (i + 0.5) / BEADS;
         q.setFromEuler(e.set(i * 1.3, i * 0.7, 0));
-        m4.compose(v.set(c + t, TOP_Y - Math.sin(Math.PI * t) * SAG, r + OFF_Z), q, s.set(1.25, 0.9, 1));
+        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag, z), q, s.set(1.25, 0.9, 1));
         beads.setMatrixAt(b++, m4);
       }
       for (const t of [0.3, 0.7]) {
-        m4.compose(v.set(c + t, TOP_Y - Math.sin(Math.PI * t) * SAG - 0.07, r + OFF_Z + 0.05), q.identity(), s.setScalar(1));
+        m4.compose(v.set(c + t, top - Math.sin(Math.PI * t) * sag - 0.07, z + 0.05), q.identity(), s.setScalar(1));
         bulbs.setMatrixAt(k, m4);
         bulbs.setColorAt(k, col.set(BULB_COLORS[k % BULB_COLORS.length]!));
         k++;
+      }
+    }
+    for (const { c, r } of bends) {
+      for (const t of [1 / 3, 2 / 3]) {
+        m4.compose(v.set(c, TOP_Y + 0.12 * t - 0.04, r + OFF_Z + t * (CABINET_Z - OFF_Z)), q.identity(), s.set(1, 1, 1.25));
+        beads.setMatrixAt(b++, m4);
       }
     }
     for (const im of [beads, bulbs]) {

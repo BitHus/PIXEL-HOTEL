@@ -1,0 +1,52 @@
+#ui .night-card .night-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0;
+  color: #fff2d6;
+  line-height: 1.2;
+}
+
+#ui .night-card .night-total {
+  flex: 1 1 96px;
+  padding: 6px 4px;
+  background: #302333;
+  box-shadow: inset 0 0 0 1px #b87946;
+  border-radius: 6px;
+  text-align: center;
+  font-size: 14px;
+}
+
+#ui .night-card .night-total strong {
+  display: block;
+  margin-top: 2px;
+  font-size: 22px;
+  font-variant-numeric: tabular-nums;
+  color: #a7f3cc;
+}
+
+#ui .night-card .night-best strong {
+  color: #fee761;
+}
+
+#ui .night-card .night-row.night-goal {
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+  line-height: 1.25;
+}
+
+#ui .night-card .night-goal .night-v {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  color: #fff2d6;
+}
+
+#ui .night-card .night-goal.achieved {
+  background: #193438;
+  border-radius: 4px;
+}
+
+#ui .night-card .night-goal.achieved .night-v {
+  color: #a7f3cc;
+}
