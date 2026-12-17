@@ -6,7 +6,7 @@
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
 import { addSeen, enemyKey } from '../seen.ts';
-import { CRYPT_LIFE_ENABLED, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL } from '../config.ts';
+import { CRYPT_LIFE_ENABLED, RUNE_GATE_ENABLED, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
@@ -60,7 +60,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true } : {}) }); // D2 CRYPT LIFE
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 

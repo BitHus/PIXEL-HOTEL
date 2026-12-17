@@ -78,6 +78,7 @@ import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
 import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
+import { floorRunes, runeTick, runesSealed } from './runeGate.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -157,9 +158,9 @@ export function isPaused(run: DungeonRun): boolean {
   return run.status === 'exit_choice';
 }
 
-/** The choices at the exit: deeper only when there is a deeper floor. */
+/** The choices at the exit: deeper only when there is a deeper floor and (C5 RUNE GATE) every rune key of the floor was taken. */
 export function exitChoices(run: DungeonRun): ExitChoice[] {
-  return run.floor < run.maxFloors ? ['deeper', 'leave', 'stay'] : ['leave', 'stay'];
+  return run.floor < run.maxFloors && !runesSealed(run) ? ['deeper', 'leave', 'stay'] : ['leave', 'stay'];
 }
 
 function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
@@ -173,7 +174,7 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
       exitXp();
       payTally(r);
       leave(r);
-    } else if (input.choice === 'deeper' && r.floor < r.maxFloors) {
+    } else if (input.choice === 'deeper' && r.floor < r.maxFloors && !runesSealed(r)) {
       exitXp();
       payTally(r);
       deeper(r);
@@ -779,6 +780,8 @@ function deeper(r: DungeonRun): void {
     if (r.traps) r.traps = floorTraps(r.seed, r.floor + 1, plan, r.smash, shrine ?? undefined);
     // Counted caches: the next floor's count (the kept items stay).
     if (r.caches) r.caches = startCacheFloor(r.caches, r.floor + 1, plan.chests, r.smash.stash);
+    // C5 RUNE GATE: the next floor's rune keys (a run started with them; their own rng).
+    if (r.runes) r.runes = floorRunes(r.seed, r.floor + 1, r.maxFloors, plan, { smash: r.smash, ...(shrine ? { shrine } : {}), ...(r.traps ? { traps: r.traps } : {}) });
   }
   if (digPlan) {
     const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
@@ -889,6 +892,7 @@ function tick(r: DungeonRun, rng: Rng): void {
   // Gem piles are picked up by walking close (step BG4).
   collectGems(r);
   tickDrops(r);
+  if (r.runes) runeTick(r); // C5 RUNE GATE: walking over a key takes it
 
   // Chests open (or wake as a mimic) when walked onto.
   for (const c of [...r.chests]) {

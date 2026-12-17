@@ -1,7 +1,7 @@
 // 3D crypt HUD (HTML over the canvas, no frames on the permanent HUD): hp and floor in the top bar, the 2D run bar (ui/runBar.ts: bag,
 // one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
-import { cacheLabel, type DungeonRun } from '@pixel-hotel/shared';
+import { cacheLabel, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
 import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
@@ -127,9 +127,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     refresh(run) {
       const p = run.player;
       // COUNTED CACHES: the floor's count rides on the floor line ('caches 1/4'; none counted = the line as before).
+      // C5 RUNE GATE: the floor's rune keys ride on it too ('runes 1/3'; a floor without a gate shows nothing).
       const caches = cacheLabel(run.caches);
+      const runes = runeLabel(run);
       const where = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
-      floor.textContent = caches ? `${where} · ${caches}` : where;
+      floor.textContent = [where, runes, caches].filter(Boolean).join(' · ');
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
       hpFill.style.width = `${share * 100}%`;
       if (share < hpShare) {
