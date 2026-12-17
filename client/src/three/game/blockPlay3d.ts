@@ -15,7 +15,6 @@ import { spliceSuccess } from '../realm/spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
-import { mayPunchNow } from './punchToggle3d.ts';
 import { fieldCard3dFor } from './fieldCard3d.ts';
 import { createToolFlash, toolInHand } from './toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -277,7 +276,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const doBlock = async (kind: 'place' | 'hit', c: number, r: number, id: string | null, o: { tries?: number; line?: boolean; hold?: boolean } = {}): Promise<HoldResult> => {
     if (!room) return 'stop';
     const plain = kind === 'hit' && !o.hold && !o.line && !o.tries && !plantInCell(room, c, r);
-    if (plain && mayPunchNow() && (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
+    if (plain && (inFlight || hitDueIn(lastHitAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
       if (queueHit(waiting.length, HIT_QUEUE_MAX).queued) waiting.push({ c, r });
       drainSoon();
       return 'stop';
@@ -328,7 +327,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const toyNote = toy === 'song' ? roomSongNote(room, c, r) : null;
     // W-B5: a hit on a plain block thocks and puffs on the press; the answer confirms it or takes it back.
     let predicted = false;
-    if (kind === 'hit' && !wasSeed && was.length > 0 && mayPunchNow()) {
+    if (kind === 'hit' && !wasSeed && was.length > 0) {
       const top = was[was.length - 1]!;
       predicted = true;
       lastHitAt = performance.now();
@@ -468,7 +467,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   };
   /** A held thing under the pointer (a block to punch, a plant to harvest), or null. */
   const holdTargetAt = (s: Screen): HoldTarget | null => {
-    if (!room || room.kind === 'lakeside' || h.busy() || !mayPunchNow()) return null; // 2.5: chill mode never breaks or harvests
+    if (!room || room.kind === 'lakeside' || h.busy()) return null;
     const at = cellAt(s);
     if (!at || at.on === 'floor') return null;
     const { c, r } = at;
@@ -549,7 +548,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const turn = !isSeedId(selected) && isTurnableId(selected) && topTurnable(room, c, r) !== null && (problem === 'stairs' || problem === 'no_top');
       return { c, r, mode: problem === null || turn ? 'place' : 'bad', problem: turn ? null : problem, turn };
     }
-    if (mayPunchNow() && at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
+    if (at.on !== 'floor' && (hasBlock || hasPlant) && (aimTouch || selected !== null)) return { c, r, mode: 'punch', problem: null, turn: false };
     return null;
   };
   /** D16: the ghost mesh of a block id (a cube, or its shape: stairs, fence, slab, pane). */
@@ -725,7 +724,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     },
     /** A tap with a block or seed selected: place it, stack it or plant it. True = used (else the tap walks). */
     tap(s: Screen): boolean {
-      // D7: a tap on a door, ball or campfire uses it (also in chill mode and with nothing in the hand).
+      // D7: a tap on a door, ball or campfire uses it (also with nothing in the hand).
       if (room && room.kind !== 'lakeside' && !h.busy()) {
         const t = cellAt(s);
         if (t && t.on === 'block' && roomTapToyAt(room, t.c, t.r) !== null && !stackTap(t.c, t.r)) {
@@ -766,7 +765,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     /**
      * Holding still on the floor with a BLOCK selected places a line of blocks along the cells the pointer passes. FV5 HOLD TO PLANT: with
      * a SEED it plants a row (soil cells and free block tops it passes), but only when the first held cell takes the seed: anywhere else
-     * the hold still walks. FV6: a still hold on a plant the press did not take (chill mode) shows its field card. True = used.
+     * the hold still walks. FV6: a still hold on a plant the press did not take shows its field card. True = used.
      */
     holdPlace(s: Screen): boolean {
       if (!room || room.kind === 'lakeside') return false;

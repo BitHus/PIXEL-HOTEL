@@ -88,7 +88,6 @@ import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
-import { mayPunchNow } from '../game/punchToggle3d.ts';
 import { fieldCard3dFor } from '../game/fieldCard3d.ts';
 import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -357,7 +356,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   let hasFirstStone = false;
   const stoneHunt = createStoneHunt({
     ui: h.ui, toast,
-    site: () => active && grid && realm && walker && water && mayPunchNow() && !input.tool
+    site: () => active && grid && realm && walker && water && !input.tool
       ? { g: grid, realm, feet: walker.cell, now: apiNow(), flows: water.flowsAt } : null,
     walk(at) {
       const intent = ++actionIntent;
@@ -366,7 +365,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       });
     },
     async hit(at) {
-      if (!busy && !me.c.walking && !input.airborne && !input.steering && mayPunchNow()) await act('punch',at,null,true,false);
+      if (!busy && !me.c.walking && !input.airborne && !input.steering) await act('punch',at,null,true,false);
     },
   });
   let harvestTrip = 0;
@@ -1104,7 +1103,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     return true;
   }
   async function act(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry = true): Promise<RealmResult | null> {
-    if (kind === 'punch' && !quiet && grid && walker && mayPunchNow() && (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
+    if (kind === 'punch' && !quiet && grid && walker && (busy || hitDueIn(lastPunchAt, performance.now(), BLOCK_HIT_COOLDOWN_MS) > 0)) {
       const q = queueHit(waiting.length, HIT_QUEUE_MAX);
       if (q.queued) waiting.push(cell);
       drainSoon();
@@ -1116,10 +1115,6 @@ export function setupRealm3d(h: Realm3dHooks) {
   }
   async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
-    if (kind === 'punch' && !mayPunchNow()) {
-      if (!quiet) showFieldCard(cell); // FV6: chill mode never harvests, but a press on a plant still shows its field card
-      return null; // 2.5 chill mode: never breaks or harvests
-    }
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
     if (!quiet && retry) actionIntent++;
     busy = true;
@@ -1372,7 +1367,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).
     // Crop picks must never enter the delayed mining queue or walk-retry onto an empty host.
     harvest: {
-      now: () => mayPunchNow() ? apiNow() : null,
+      now: () => apiNow(),
       pick: cell => actNow('punch', cell, null, false, false),
     },
     shovel: () => kit.shovel,
