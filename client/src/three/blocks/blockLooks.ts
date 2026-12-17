@@ -11,10 +11,11 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   'limewash', 'trellis', 'coping', 'scallop', 'hawser', 'sea_brick',
   'dock', 'landing', 'gravel', 'shingles', 'cobble', 'ashlar', 'timber', 'logs', 'herringbone', 'lattice', 'window', 'hedge', 'snow', 'moss', 'flowers', 'toadstool',
   'glowshroom', 'gift', 'banner', 'rug', 'gingerbread', 'starlight', 'aurora',
-  // SPLICE TREE S1: small square tiles (polished bricks: granite tiles, chalk tiles)
-  'mosaic'] as const;
+  // SPLICE TREE S1: small square tiles (polished bricks: granite tiles, chalk tiles); art pass 17 Dec: polished slabs, flint nodules
+  // in chalk, knapped flint courses, trowelled mortar, wind-rippled sand
+  'mosaic', 'slab', 'nodule', 'knapped', 'trowel', 'ripple'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies'] as const;
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -112,7 +113,7 @@ export function makeLook(id: string, name: string, colors: readonly string[], ra
 
 /** One step lighter (a polished top catches the light). */
 const LIGHTER: Partial<Record<PaletteName, PaletteName>> = {
-  ink: 'slate', slate: 'steel', steel: 'silver', silver: 'white', rose: 'sand', plum: 'rose', sand: 'cream', tan: 'sand', cream: 'white', dusk: 'steel', clay: 'sand',
+  ink: 'dusk', night: 'dusk', slate: 'steel', steel: 'silver', silver: 'white', rose: 'sand', plum: 'rose', sand: 'cream', tan: 'sand', cream: 'white', dusk: 'steel', clay: 'sand',
 };
 const PALE: ReadonlySet<PaletteName> = new Set(['white', 'cream', 'sand', 'silver', 'butter']);
 
@@ -127,13 +128,15 @@ export function derivedLook(m: BlockLook, work: string, root: string, over: Bloc
   const base: BlockLookEntry = { base: m.base, detail: m.detail, top: m.top, ...(m.mortar ? { mortar: m.mortar } : {}) };
   let e: BlockLookEntry;
   if (work === 'bricks') {
-    const pattern = root === 'flint' ? 'cobble' : root === 'chalk' ? 'ashlar' : 'brick';
+    const pattern = root === 'flint' ? 'knapped' : root === 'chalk' ? 'ashlar' : 'brick';
     e = { ...base, pattern, overlay: signature, mortar: PALE.has(m.base) ? 'steel' : 'cream' };
   } else if (work === 'polished') {
-    const pattern = m.pattern === 'tile' ? 'ashlar' : m.pattern === 'brick' || m.pattern === 'ashlar' ? 'mosaic' : 'tile';
+    // art pass 17 Dec: one big glossy SLAB with a reflection (bricks polish into a grid of small checkered tiles)
+    const pattern = m.pattern === 'brick' || m.pattern === 'ashlar' ? 'mosaic' : 'slab';
     e = { ...base, pattern, overlay: signature, top: LIGHTER[m.top] ?? m.top, shine: 0.6 };
   } else if (work === 'mossy') {
-    e = { ...base, pattern: m.pattern, overlay: 'moss', detail: 'green', top: PALE.has(m.top) ? 'lime' : 'green' }; // moss on a pale top reads lime
+    // art pass 17 Dec: the material stays visible; moss clumps on the top and drips down the sides (the 'overgrown' overlay)
+    e = { ...base, pattern: m.pattern, overlay: 'overgrown', detail: 'green' };
   } else {
     e = { ...base, pattern: m.pattern, overlay: m.overlay };
   }

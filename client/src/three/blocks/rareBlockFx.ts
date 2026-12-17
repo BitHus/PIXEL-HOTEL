@@ -68,6 +68,14 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   firefly_hedge: ['glint', 'butter', 'white', 'none'],
   glowshroom: ['bubble', 'cyan', 'white', 'motes'],
   aurora_glass: ['glint', 'white', 'cyan', 'sparks'],
+  // SPLICE TREE art pass 17 Dec: the six rare worked blocks wear their material's emblem (marble's gold vein, mossy stone's moss), the
+  // two polished tile floors a white glint (the default sky star read as a stray blue cross on stone)
+  marble_bricks: ['vein', 'gold', 'butter', 'none'],
+  polished_marble: ['vein', 'gold', 'butter', 'none'],
+  mossy_stone_bricks: ['moss', 'lime', 'butter', 'none'],
+  mossy_granite_bricks: ['moss', 'lime', 'butter', 'none'],
+  granite_tiles: ['glint', 'white', 'white', 'none'],
+  chalk_tiles: ['glint', 'white', 'white', 'none'],
 };
 
 const cache = new Map<string, RareFx | null>();

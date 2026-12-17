@@ -17,7 +17,9 @@ export const LAVA = 5;
 export const WATER = 255;
 export const CHUNK_W = 16;
 // Row zero is grass/bevel. Keep the dock first for its north-facing weave.
-export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick', 'roof_tiles', 'slate_roof', 'wood_shingles', 'half_timber', 'oak_log', 'leaded_window', 'granite'];
+export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landing_stairs', 'limewash', 'grape_trellis', 'terracotta_edge', 'shell_tile', 'rope_post', 'sea_brick', 'roof_tiles', 'slate_roof', 'wood_shingles', 'half_timber', 'oak_log', 'leaded_window', 'granite',
+  // SPLICE TREE S1: the 24 family blocks, textured on the land like in rooms (realmRoof.test.ts checks this list = FAMILY_BLOCKS)
+  'sand', 'chalk', 'flint', 'mortar', 'grit', 'lichen', 'stone_bricks', 'granite_bricks', 'sandstone_bricks', 'chalk_bricks', 'flint_wall', 'marble_bricks', 'polished_stone', 'polished_granite', 'polished_sandstone', 'polished_flint', 'polished_marble', 'mossy_granite', 'mossy_sandstone', 'mossy_chalk', 'mossy_stone_bricks', 'mossy_granite_bricks', 'granite_tiles', 'chalk_tiles'];
 export const ATLAS_ROWS = 2 ** Math.ceil(Math.log2(1 + PAINTED.length));
 /** The lava surface sits this high in its cell (a liquid, below the rim). */
 export const LAVA_TOP = 0.82;

@@ -2,7 +2,7 @@
 // stages, standing on its soil tile or on the top face of its block. Ripe plants bob and glint; a punch on an unripe plant shakes it;
 // a harvest pops. Stages move on by themselves with the clock (re-read every second). Draws only: rules are in shared/.
 import * as THREE from 'three';
-import { companionLinks, plantList, roomKeyNeighbours, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { companionLinks, plantList, roomKeyNeighbours, type PaletteName, type Plant, type Room } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, matLook } from '../kit.ts';
 import { cellTop } from './blockLayout.ts';
 import type { GrowSpot } from './growRing.ts';
@@ -12,6 +12,8 @@ import { plantLook, plantState, stageScale, type PlantForm, type PlantLook } fro
 import { cropModelForSeed } from './cropModels3d.ts';
 import { seedTreeModel } from './seedTrees3d.ts';
 import { InstancedParts } from '../realm/instancedParts.ts';
+import { shownSeed, spliceInPose, spliceOutPose, spliceRank } from './spliceFx.ts';
+import { SpliceSparkles3d } from './spliceSparkles3d.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
@@ -173,20 +175,12 @@ interface PlantView {
   tag: THREE.Sprite | null;
   c: number;
   r: number;
+  /** SPLICE AT ONCE: ms since the splice while the new plant pops in, else null. */
+  popIn: number | null;
 }
 
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
-let spliceTemplate: THREE.Group | null = null;
-/** The splice marker (a stake with a ball), one template, cloned (shared geometry: instanced). */
-function spliceMarker(): THREE.Group {
-  if (!spliceTemplate) {
-    spliceTemplate = new THREE.Group();
-    cyl(spliceTemplate, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
-    ball(spliceTemplate, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
-  }
-  return spliceTemplate.clone();
-}
 const invGroup = new THREE.Matrix4();
 const localRay = new THREE.Raycaster();
 
@@ -198,12 +192,21 @@ export class PlantLayer3d {
   private room: Room | null = null;
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
+  /** SPLICE AT ONCE: old plants shrinking away, cells whose next view pops in, the sparkle bursts. */
+  private readonly outs: { mesh: THREE.Group; age: number; spin0: number }[] = [];
+  private readonly splicing = new Set<string>();
+  private readonly sparkles: SpliceSparkles3d;
+  /** The camera the sparkles face (blockPlay3d sets it; null = they keep their turn). */
+  camera: THREE.Camera | null = null;
+  /** Reduced motion: no shrink / pop, a third of the sparkles. */
+  still = false;
   private readonly parts = new InstancedParts(this.group);
   private links: THREE.LineSegments | null = null;
   private linkSig = '';
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
+    this.sparkles = new SpliceSparkles3d(this.group);
   }
 
   /** Shows the plants of this room at `now` (the API clock); only changed plants are rebuilt. */
@@ -216,7 +219,8 @@ export class PlantLayer3d {
       keep.add(cell);
       const s = plantState(plant, now);
       const y = cellTop(room, c, r);
-      const key = `${plant.seed}:${s.stage}:${s.spliced}:${y}`;
+      const shown = shownSeed(plant); // SPLICE AT ONCE: a spliced plant shows its result, one plant per cell
+      const key = `${shown}:${s.stage}:${s.spliced}:${y}`;
       const had = this.views.get(cell);
       if (had?.key === key) continue;
       if (had) this.drop(had);
@@ -224,8 +228,7 @@ export class PlantLayer3d {
       root.position.set(c + 0.5, y, r + 0.5);
       root.rotation.y = ((c * 7 + r * 13) % 8) * 0.4; // a little variety
       root.userData.cell = cell;
-      root.add(plantModel(plant.seed, s.stage));
-      if (s.spliced) root.add(spliceMarker());
+      root.add(plantModel(shown, s.stage));
       let glint: THREE.Mesh | null = null;
       let tag: THREE.Sprite | null = null;
       if (s.ripe) {
@@ -239,7 +242,9 @@ export class PlantLayer3d {
           this.group.add(tag);
         }
       }
-      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, tag, c, r });
+      const popIn = this.splicing.delete(cell) && !this.still ? 0 : null;
+      if (popIn !== null) root.scale.setScalar(0.001);
+      this.views.set(cell, { root, key, ripe: s.ripe, shake: 0, glint, tag, c, r, popIn });
       this.parts.add(root);
     }
     for (const [cell, v] of this.views) {
@@ -295,6 +300,20 @@ export class PlantLayer3d {
     this.pops.push({ mesh: ghost, age: 0, baseY: ghost.position.y });
   }
 
+  /** SPLICE AT ONCE: call before set() with the spliced room: the old plant shrinks away, the new one pops in with a sparkle burst
+   *  (more for a rarer result). `plant` = the spliced plant (its result decides the rank). */
+  spliceFx(c: number, r: number, plant: Plant | undefined): void {
+    const v = this.views.get(`${c},${r}`);
+    if (v && !this.still) {
+      const ghost = v.root.clone();
+      this.parts.add(ghost);
+      this.outs.push({ mesh: ghost, age: 0, spin0: ghost.rotation.y });
+    }
+    this.splicing.add(`${c},${r}`);
+    const y = this.room ? cellTop(this.room, c, r) : 0;
+    this.sparkles.burst(c + 0.5, y, r + 0.5, plant ? spliceRank(plant) : 'common', this.still);
+  }
+
   /** The cell of the plant under a ray, or null (the proxies live in the group's space: the ray is moved there first). */
   pick(ray: THREE.Raycaster): { c: number; r: number } | null {
     this.group.updateMatrixWorld();
@@ -328,7 +347,30 @@ export class PlantLayer3d {
         v.glint.rotation.y = t * 3;
         v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6);
       }
+      if (v.popIn !== null) {
+        v.popIn += dtS * 1000;
+        const pose = spliceInPose(v.popIn);
+        if (pose) v.root.scale.set(pose.sx, pose.sy, pose.sx);
+        else {
+          v.root.scale.set(1, 1, 1);
+          v.popIn = null;
+        }
+      }
     }
+    for (let i = this.outs.length - 1; i >= 0; i--) {
+      const o = this.outs[i]!;
+      o.age += dtS * 1000;
+      const pose = spliceOutPose(o.age);
+      if (!pose) {
+        this.parts.remove(o.mesh);
+        this.outs.splice(i, 1);
+        continue;
+      }
+      o.mesh.scale.setScalar(Math.max(0.001, pose.s));
+      o.mesh.rotation.y = o.spin0 + pose.spin;
+    }
+    this.sparkles.camera = this.camera;
+    this.sparkles.update(dtS);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]!;
       p.age += dtS * 1000;

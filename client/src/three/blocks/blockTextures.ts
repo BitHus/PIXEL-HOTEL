@@ -17,6 +17,11 @@ function speckle(g: G, rnd: () => number, color: string, n: number, size = 1): v
   for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), size, size);
 }
 
+/** One step darker on its ramp; white steps to silver (its water ramp would turn it cyan). */
+function dim(color: string): string {
+  return color.toLowerCase() === hex('white').toLowerCase() ? hex('silver') : shiftStep(color, -1);
+}
+
 /** The bevel colours of a face colour: one step lighter (top, left) and one step darker (bottom, right). */
 export function bevelColors(face: string): { light: string; dark: string } {
   return { light: shiftStep(face, 1), dark: shiftStep(face, -1) };
@@ -346,10 +351,127 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     case 'tile':
       courses(g, rnd, base, mortar, 2, 2, 0.08);
       break;
-    case 'mosaic':
-      // SPLICE TREE S1: small square tiles (polished bricks), four by four, barely varied
-      courses(g, rnd, base, mortar, 4, 4, 0.06);
+    case 'mosaic': {
+      // SPLICE TREE S1 (art pass 17 Dec): a grid of small square tiles, four by four, CHECKERED in two tones of the stone, each tile lit
+      // on its top edge, in thin joints: reads as laid tiles at a glance (polished bricks: granite tiles, chalk tiles)
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      const alt = dim(base);
+      for (let row = 0; row < 4; row++)
+        for (let col = 0; col < 4; col++) {
+          const c = (row + col) % 2 ? alt : base;
+          g.fillStyle = c;
+          g.fillRect(col * 8, row * 8, 7, 7);
+          g.fillStyle = shiftStep(c, 1);
+          g.fillRect(col * 8, row * 8, 6, 1);
+        }
       break;
+    }
+    case 'slab': {
+      // SPLICE TREE art pass 17 Dec: POLISHED stone. One big smooth slab (two on a side, a hairline joint) with a glossy diagonal
+      // reflection (a wide band and a thin one), so polish reads at a glance and never as rough stone.
+      const gleam = shiftStep(base, 1) === base ? dim(base) : shiftStep(base, 1);
+      for (let y = 0; y < S; y++)
+        for (let x = 0; x < S; x++) {
+          const d = x + y;
+          if ((d >= 20 && d <= 24) || d === 29) {
+            g.fillStyle = gleam;
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+      g.fillStyle = shiftStep(gleam, 1);
+      g.fillRect(8, 13, 2, 1);
+      g.fillRect(9, 12, 1, 3);
+      if (!top) {
+        g.fillStyle = mortar;
+        g.fillRect(0, 15, S, 1);
+        g.fillRect(20, 16, 1, 16);
+      }
+      break;
+    }
+    case 'nodule': {
+      // SPLICE TREE art pass 17 Dec: raw FLINT: dark glassy nodules bedded in their pale chalky rind (the mortar colour), each with a
+      // lit facet and a white glint
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      speckle(g, rnd, dim(mortar), 5);
+      const lumps = [[1, 1, 12, 9], [15, 2, 15, 8], [1, 12, 9, 9], [12, 12, 11, 8], [25, 12, 6, 9], [2, 23, 12, 8], [16, 22, 14, 9]] as const;
+      for (const [x, y, w, h] of lumps) {
+        g.fillStyle = base;
+        g.fillRect(x + 1, y, w - 2, h);
+        g.fillRect(x, y + 1, w, h - 2);
+        g.fillStyle = detail;
+        g.fillRect(x + 2, y + 1, w - 5, 1);
+        g.fillRect(x + 1, y + 2, 2, h - 5);
+        g.fillStyle = hex('white');
+        g.fillRect(x + 2, y + 2, 1, 1);
+      }
+      break;
+    }
+    case 'knapped': {
+      // SPLICE TREE art pass 17 Dec: KNAPPED FLINT walling: squared black flints of mixed widths, coursed in pale lime mortar, each split
+      // face lit with a facet and a white glint (flushwork)
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      const widths = [[7, 9, 6, 10], [9, 6, 8, 9], [6, 10, 7, 9], [8, 7, 9, 8]] as const;
+      for (let row = 0; row < 4; row++) {
+        let x = row % 2 ? -3 : 0;
+        for (let i = 0; x < S; i = (i + 1) % 4) {
+          const w = widths[row]![i]!;
+          const c = rnd() < 0.3 ? detail : base;
+          g.fillStyle = c;
+          g.fillRect(x + 1, row * 8 + 1, w - 2, 6);
+          g.fillStyle = shiftStep(c, 1);
+          g.fillRect(x + 1, row * 8 + 1, w - 3, 1);
+          g.fillRect(x + 1, row * 8 + 2, 1, 2);
+          if ((row + i) % 2 === 0) {
+            g.fillStyle = hex('white');
+            g.fillRect(x + 2, row * 8 + 2, 1, 1);
+          }
+          x += w;
+        }
+      }
+      break;
+    }
+    case 'trowel': {
+      // SPLICE TREE art pass 17 Dec: MORTAR: wet lime, smoothed in sweeping trowel ridges (a lit crest over a shaded trough), a little grit
+      for (let k = 0; k < 5; k++) {
+        const y0 = 3 + k * 7;
+        for (let x = 0; x < S; x++) {
+          const y = y0 + Math.round(1.6 * Math.sin((x + k * 5) / 4.5));
+          g.fillStyle = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
+          g.fillRect(x, y, 1, 1);
+          g.fillStyle = dim(base);
+          g.fillRect(x, y + 1, 1, 1);
+        }
+      }
+      speckle(g, rnd, detail, 7);
+      break;
+    }
+    case 'ripple': {
+      // SPLICE TREE art pass 17 Dec: SAND: wind ripples on top (lit crest, soft trough); the sides are loose sand with grains, darker at
+      // the foot
+      if (top) {
+        for (let k = 0; k < 6; k++) {
+          const y0 = 2 + Math.round(k * 5.3);
+          for (let x = 0; x < S; x++) {
+            const y = y0 + Math.round(1.2 * Math.sin(x / 3.2 + k * 1.3));
+            g.fillStyle = shiftStep(base, 1);
+            g.fillRect(x, y, 1, 1);
+            g.fillStyle = dim(base);
+            g.fillRect(x, y + 1, 1, 1);
+          }
+        }
+      } else {
+        g.fillStyle = dim(base);
+        g.fillRect(0, S - 7, S, 7);
+        g.fillStyle = shiftStep(base, 1);
+        g.fillRect(0, 1, S, 2);
+        speckle(g, rnd, detail, 14);
+        speckle(g, rnd, shiftStep(base, 1), 8);
+      }
+      break;
+    }
     case 'glass':
     case 'crystal':
       if (look.pattern === 'glass' && look.mortar) {
@@ -962,6 +1084,62 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         g.fillRect(0, 22, S, 2);
       }
       break;
+    case 'lichen':
+      // SPLICE TREE art pass 17 Dec: LICHEN: round crusty rosettes in lime, gold and butter (rim a step darker, a lit heart)
+      for (const [cx, cy, r, name] of [[7, 7, 3, 'lime'], [22, 9, 4, 'gold'], [12, 21, 3, 'butter'], [26, 24, 2, 'lime'], [4, 27, 2, 'gold'], [18, 15, 1, 'lime']] as const) {
+        const c = hex(name);
+        for (let dy = -r; dy <= r; dy++)
+          for (let dx = -r; dx <= r; dx++) {
+            const q = dx * dx + dy * dy;
+            if (q > r * r + 0.5) continue;
+            g.fillStyle = q > (r - 1) * (r - 1) + 0.5 ? shiftStep(c, -1) : c;
+            g.fillRect(cx + dx, cy + dy, 1, 1);
+          }
+        g.fillStyle = shiftStep(c, 1);
+        g.fillRect(cx - 1, cy - 1, 1, 1);
+      }
+      break;
+    case 'overgrown': {
+      // SPLICE TREE art pass 17 Dec: MOSSY work: the stone stays visible; thick moss clumps on the top and a ragged fringe dripping down the
+      // sides with a few tufts in the joints (green, a lime light, a forest shadow under each clump)
+      const moss = hex('green');
+      const light = hex('lime');
+      const shadow = hex('forest');
+      if (top) {
+        const clumps = [[0, 0, 13, 8], [2, 8, 8, 4], [13, 0, 6, 4], [18, 15, 14, 10], [21, 25, 9, 5], [15, 18, 4, 5], [2, 22, 8, 6]] as const;
+        for (const [x, y, w, h] of clumps) {
+          g.fillStyle = shadow;
+          g.fillRect(x + 1, y + h, w - 2, 1);
+        }
+        for (const [x, y, w, h] of clumps) {
+          g.fillStyle = moss;
+          g.fillRect(x, y, w, h);
+          g.fillStyle = light;
+          g.fillRect(x + 1, y, Math.max(1, w - 3), 1);
+        }
+        g.fillStyle = light;
+        for (const [x, y] of [[4, 3], [9, 5], [23, 18], [27, 21], [5, 24], [25, 27]] as const) g.fillRect(x, y, 1, 1);
+      } else {
+        for (let x = 0; x < S; x++) {
+          const len = 3 + ((x * 5 + (x >> 2) * 3) % 4) + (x % 11 === 3 ? 6 : 0) + (x % 7 === 5 ? 3 : 0);
+          g.fillStyle = moss;
+          g.fillRect(x, 0, 1, len);
+          g.fillStyle = shadow;
+          g.fillRect(x, len, 1, 1);
+          g.fillStyle = light;
+          g.fillRect(x, 0, 1, x % 3 === 0 ? 2 : 1);
+        }
+        for (const [x, y] of [[5, 19], [23, 26], [14, 13]] as const) {
+          g.fillStyle = moss;
+          g.fillRect(x, y, 4, 2);
+          g.fillStyle = light;
+          g.fillRect(x + 1, y, 2, 1);
+          g.fillStyle = shadow;
+          g.fillRect(x, y + 2, 4, 1);
+        }
+      }
+      break;
+    }
     case 'fireflies':
       // MORE BLOCKS 10 DEC: fireflies resting in a hedge (butter with a white heart; they glow through glowOnly)
       for (const [x, y] of [[6, 8], [19, 5], [27, 16], [11, 21], [22, 26], [4, 28], [15, 13]] as const) {
