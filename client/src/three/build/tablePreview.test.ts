@@ -25,6 +25,7 @@ function positions(mesh: THREE.InstancedMesh): THREE.Vector3[] {
 }
 
 describe('F-TR5 table preview', () => {
+  // OP-1 (17 Dec): the start table's fourth chair sits behind it beside the third (no pinwheel), so both back places are at z 11.275.
   it('uses the four actual served positions, with one unpickable mesh and no gameplay changes', () => {
     const { state, items, room, ghost, scene, preview, mesh } = fixture();
     const before = JSON.stringify(state);
@@ -33,7 +34,7 @@ describe('F-TR5 table preview', () => {
     expect(mesh().visible).toBe(true);
     const points = positions(mesh());
     expect(points).toHaveLength(4);
-    for (const [x, y, z] of [[5.26, 0.85, 11.5], [6.74, 0.85, 11.5], [5.64, 0.867, 11.275], [6.36, 0.867, 11.725]] as const) {
+    for (const [x, y, z] of [[5.26, 0.85, 11.5], [6.74, 0.85, 11.5], [5.64, 0.867, 11.275], [6.36, 0.867, 11.275]] as const) {
       expect(points.some(p => p.distanceTo(new THREE.Vector3(x, y, z)) < 0.0001)).toBe(true);
     }
     const ray = new THREE.Raycaster(new THREE.Vector3(points[0]!.x + 0.17, 3, points[0]!.z), new THREE.Vector3(0, -1, 0));

@@ -2,10 +2,11 @@
 // CLOSING (the OPEN sign turns Closed): a soft veil dims the room (the HUD stays bright: the veil is the first child of the UI layer), the
 // candles go out and fires dim. The jar by the register fills a step per tip this session and rings empty when you close. Reduced motion: every change at once, no pop.
 import * as THREE from 'three';
-import { getFurnitureType, type FurnitureItem, type TavernClientEvent } from '@pixel-hotel/shared';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { getFurnitureType, type FurnitureItem, type PaletteName, type TavernClientEvent } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { flameGeometry } from '../fx/flame3d.ts';
-import { flames, reducedMotion, U, mat, type Flame } from '../kit.ts';
+import { flames, hex, reducedMotion, U, mat, type Flame } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { CANDLE_SIZE_MAX, CLOSED_FIRE, candleOrder, candlesLit, isTip, jarLevel, veilStep } from './moments.ts';
@@ -14,6 +15,31 @@ import { CANDLE_SIZE_MAX, CLOSED_FIRE, candleOrder, candlesLit, isTip, jarLevel,
 const JAR_R = 0.085;
 const JAR_H = 0.2;
 const COIN_R = 0.07;
+/** The few coins that always lie on the jar's floor, and the oak foot under the glass (world units high). */
+const JAR_SEED_H = 0.018;
+const JAR_FOOT_H = 0.022;
+
+/** One part of the jar in its own colour and alpha (palette colour, so the jar stays in Endesga 32). */
+function tinted(g: THREE.BufferGeometry, name: PaletteName, alpha: number): THREE.BufferGeometry {
+  const c = new THREE.Color(hex(name));
+  const n = g.getAttribute('position').count;
+  const col = new Float32Array(n * 4);
+  for (let i = 0; i < n; i++) col.set([c.r, c.g, c.b, alpha], i * 4);
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  g.deleteAttribute('uv');
+  return g;
+}
+
+/** OP-4: the tip jar as ONE geometry: see-through glass (white, alpha 0.3) on an oak foot, a brass rim, a twine band and a brass tag (~110 tris). */
+function jarGeometry(): THREE.BufferGeometry {
+  const glass = tinted(new THREE.CylinderGeometry(JAR_R, JAR_R * 0.92, JAR_H - JAR_FOOT_H, 10, 1, true).translate(0, JAR_FOOT_H + (JAR_H - JAR_FOOT_H) / 2, 0), 'white', 0.3);
+  const foot = tinted(new THREE.CylinderGeometry(JAR_R + 0.012, JAR_R + 0.016, JAR_FOOT_H, 8).translate(0, JAR_FOOT_H / 2, 0), 'oak', 1);
+  const rim = tinted(new THREE.CylinderGeometry(JAR_R + 0.008, JAR_R + 0.008, 0.018, 10, 1, true).translate(0, JAR_H - 0.009, 0), 'gold', 1);
+  const band = tinted(new THREE.CylinderGeometry(JAR_R * 0.99, JAR_R * 0.98, 0.024, 10, 1, true).translate(0, JAR_H * 0.6, 0), 'sand', 1);
+  const tag = tinted(new THREE.BoxGeometry(0.05, 0.04, 0.008).translate(0, JAR_H * 0.53, JAR_R + 0.004), 'gold', 1);
+  const all = [glass, foot, rim, band, tag].map((g) => (g.index ? g.toNonIndexed() : g));
+  return mergeGeometries(all, false)!;
+}
 /** The jar's small hop when a tip drops in (s). */
 const JAR_POP_S = 0.25;
 
@@ -76,14 +102,12 @@ export class TavernMoments3d {
 
   constructor(private readonly h: MomentsHooks) {
     this.jar.name = 'tavern-tip-jar';
-    const glass = new THREE.Mesh(
-      new THREE.CylinderGeometry(JAR_R, JAR_R * 0.92, JAR_H, 10, 1, true),
-      new THREE.MeshStandardMaterial({ color: 0xd8eef2, roughness: 0.15, metalness: 0, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide }),
-    );
-    glass.position.y = JAR_H / 2;
+    // OP-4 (owner 17 Dec: "a half see-through ghost mug on the bar"): the bare glass read as a ghost mug. An oak foot, a brass rim and a
+    // twine band with a small brass tag make it a TIP JAR at any zoom, all in the glass's own mesh (vertex colours with alpha: still two
+    // draw calls), and a few coins always lie on its floor (a seeded jar invites tips).
+    const glass = new THREE.Mesh(jarGeometry(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
     glass.renderOrder = 3;
     this.coins = new THREE.Mesh(new THREE.CylinderGeometry(COIN_R, COIN_R * 0.95, 1, 10), mat('gold'));
-    this.coins.visible = false;
     for (const m of [glass, this.coins]) {
       m.castShadow = false;
       m.receiveShadow = false;
@@ -183,10 +207,10 @@ export class TavernMoments3d {
 
   private drawJar(dt: number): void {
     if (!this.jar.visible) return;
-    const fill = Math.max(0, Math.min(1, this.level)) * (JAR_H - 0.03);
-    this.coins.visible = fill > 0.004;
-    this.coins.scale.y = Math.max(0.001, fill);
-    this.coins.position.y = 0.01 + fill / 2;
+    // The coin column stands on the foot: always the seed coins, a step higher per tip.
+    const fill = JAR_SEED_H + Math.max(0, Math.min(1, this.level)) * (JAR_H - 0.03 - JAR_FOOT_H - JAR_SEED_H);
+    this.coins.scale.y = fill;
+    this.coins.position.y = JAR_FOOT_H + fill / 2;
     if (this.popT > 0) {
       this.popT = Math.max(0, this.popT - dt);
       const k = this.popT / JAR_POP_S;

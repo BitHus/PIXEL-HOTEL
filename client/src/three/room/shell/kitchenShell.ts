@@ -202,11 +202,14 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
     }
   for (let i = 0; i < 4; i++) slab(f, 0.44, 0.1, 0.02, 'tan', cx - 0.8 + i * 0.53, 2.12, D - 0.11);
   // Chimney breast above the wall top (outward, seen over the roof line from the room and from the island).
-  slab(f, 1.3, 1.05, 0.95, 'oak', cx, 2.3, -0.32);
-  slab(f, 1.5, 0.12, 1.1, 'tan', cx, 3.35, -0.32);
+  // OP-3 (owner 17 Dec: "the hearth / chimney looks loose and floating"): the stack starts INSIDE the hood's top course (no seam at the
+  // wall top), sits on a stone collar as wide as the wall is deep, and stops lower (a squat stack with a cap, no tall box in the air).
+  slab(f, 1.6, 0.1, 1.2, 'tan', cx, 2.28, -0.36);
+  slab(f, 1.3, 0.78, 0.95, 'oak', cx, 2.1, -0.32);
+  slab(f, 1.5, 0.12, 1.1, 'tan', cx, 2.88, -0.32);
   // Two full bricks alternate with a centred brick and two half bricks inside the 1.3-wide flue.
-  for (const y of [2.42, 3.02]) for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'tan', cx + dx, y, 0.16);
-  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'tan', cx + dx, 2.72, 0.16);
+  for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'tan', cx + dx, 2.44, 0.16);
+  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'tan', cx + dx, 2.66, 0.16);
   return [
     { x: cx - 0.2, y: 0.1, z: -0.4, s: 0.3 },
     { x: cx + 0.35, y: 0.1, z: -0.45, s: 0.22 },

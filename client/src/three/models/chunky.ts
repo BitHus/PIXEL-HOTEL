@@ -278,11 +278,13 @@ function tapStand(g: THREE.Group): void {
   [-0.22, 0.22].forEach((x, i) => {
     cy(g, 0.055, 0.045, 0.13, brass(), x, 0.3, -0.04, 8);
     rb(g, 0.1, 0.1, 0.14, brass(), x, 0.4, -0.05, 0.03);
-    // ICONS R12: the paddles 1.3x taller and wider with a brass knob, so two coloured handles read at 32 px.
-    rod(g, [x, 0.58, -0.12], [x, 0.72, -0.1], 0.045, brass(), 8);
-    rb(g, 0.22, 0.34, 0.12, i === 0 ? 'crimson' : 'green', x, 0.7, -0.1, 0.06, 2);
-    bx(g, 0.225, 0.06, 0.125, 'cream', x, 0.82, -0.1, 0);
-    sph(g, 0.065, brass(), x, 1.07, -0.1);
+    // ICONS R12: two coloured handles must read at 32 px. OP-4 (owner 17 Dec: "the tap handles look odd": the square paddles read as two
+    // bottles): classic beer-tap handles now, a brass collar, a round handle that widens to the top in the tap's colour, a cream label
+    // band and a brass cap.
+    cy(g, 0.05, 0.05, 0.07, brass(), x, 0.57, -0.11, 8);
+    cy(g, 0.072, 0.04, 0.36, i === 0 ? 'crimson' : 'green', x, 0.64, -0.11, 8);
+    cy(g, 0.075, 0.066, 0.07, 'cream', x, 0.85, -0.11, 8);
+    cy(g, 0.055, 0.074, 0.045, brass(), x, 1.0, -0.11, 8);
   });
 }
 
@@ -330,10 +332,13 @@ function stove(g: THREE.Group, w: number): void {
   rod(g, [0.55, 1.22, 0.06], [0.84, 1.36, 0.14], 0.03, 'tan', 8);
   cy(g, 0.2, 0.17, 0.07, iron('outline'), -0.3, 0.94, 0.12, 12);
   rod(g, [-0.3, 0.99, 0.28], [-0.3, 1.0, 0.56], 0.032, 'walnut', 8);
-  // Copper flue with brass bands.
-  rb(g, 0.34, 1.6, 0.34, iron('rust'), -0.66, 0.94, -0.26, 0.06);
-  rb(g, 0.42, 0.1, 0.42, brass(), -0.66, 1.5, -0.26, 0.03);
-  rb(g, 0.44, 0.12, 0.44, brass(), -0.66, 2.5, -0.26, 0.04);
+  // Copper flue with brass bands. OP-3 (owner 17 Dec: "the chimney looks loose and floating"): the flue no longer runs up to 2.6 and stops
+  // in mid-air under no ceiling; a shorter stovepipe ends in a brass collar and a conical rain cap, a finished top from every side.
+  rb(g, 0.34, 0.96, 0.34, iron('rust'), -0.66, 0.94, -0.26, 0.06);
+  rb(g, 0.42, 0.1, 0.42, brass(), -0.66, 1.34, -0.26, 0.03);
+  rb(g, 0.44, 0.12, 0.44, brass(), -0.66, 1.86, -0.26, 0.04);
+  cy(g, 0.04, 0.32, 0.22, iron('rust'), -0.66, 1.98, -0.26, 10);
+  sph(g, 0.05, brass(), -0.66, 2.21, -0.26);
   fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 

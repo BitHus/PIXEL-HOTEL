@@ -1,9 +1,10 @@
 // A4 OUT OF SUPPLY LINE (docs/PLAN-FIRST-HOUR-13DEC.md "THE CLIFF"): in the tavern, when nothing can be served and nothing brews or cooks,
 // ONE plain line under the top bar names the missing thing and where it comes from ("Out of turnips: grow more on your land"). The rule is
 // shared/src/supplyHint.ts; this file only asks the API every POLL_MS and shows the line. Quiet while a panel, the menu, a run, the
-// first-steps guide card or a New card is on screen. A tap hides that same line until the missing thing changes. No save, no money.
+// first-steps guide card or a New card is on screen. A tap, or its reading time running out (OP-2), hides that same line until the missing
+// thing changes or you walk into the tavern again. No save, no money.
 import './supplyHint3d.css';
-import { supplyHint, type GameAPI, type SupplyHint } from '@pixel-hotel/shared';
+import { readingMs, supplyHint, type GameAPI, type SupplyHint } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { stageOpen } from './stageStore.ts';
 
@@ -34,6 +35,12 @@ export function supplyLineOf(h: SupplyHint | null, dismissed: string | null): st
 
 export const keyOf = (h: SupplyHint): string => `${h.kind}:${h.item ?? ''}`;
 
+/** OP-2: how long the line stays before it goes away by itself: its reading time plus a moment to look where it points. */
+export const SUPPLY_LINE_EXTRA_MS = 2500;
+export function supplyLineMs(text: string): number {
+  return readingMs(text) + SUPPLY_LINE_EXTRA_MS;
+}
+
 export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   const line = el('button', 'ui-panel supply3d');
   line.type = 'button';
@@ -44,6 +51,8 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   let dismissed: string | null = null;
   let at = -Infinity;
   let asking = false;
+  /** When the line now on screen first showed (ms, tick clock), null = none. */
+  let shownSince: number | null = null;
   line.addEventListener('click', () => {
     if (hint) dismissed = keyOf(hint);
     line.hidden = true;
@@ -73,6 +82,8 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
     tick(now: number): void {
       if (!h.inTavern()) {
         line.hidden = true;
+        shownSince = null;
+        dismissed = null; // back in the tavern the line may speak once more
         return;
       }
       if (now - at >= POLL_MS) {
@@ -82,9 +93,22 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       const text = quiet() ? null : supplyLineOf(hint, dismissed);
       if (text === null) {
         line.hidden = true;
+        shownSince = null;
         return;
       }
-      if (line.textContent !== text) line.textContent = text;
+      if (line.textContent !== text) {
+        line.textContent = text;
+        shownSince = null;
+      }
+      shownSince ??= now;
+      // OP-2 (owner 17 Dec: "Out of turnips" stayed on screen in three shots): the line shows for its reading time, then goes away
+      // like a tap would; the same shortage speaks again only after the stock changed or the next time you walk into the tavern.
+      if (hint && now - shownSince >= supplyLineMs(text)) {
+        dismissed = keyOf(hint);
+        line.hidden = true;
+        shownSince = null;
+        return;
+      }
       line.hidden = false;
     },
     shown: () => (line.hidden ? null : line.textContent),
