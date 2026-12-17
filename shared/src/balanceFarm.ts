@@ -9,6 +9,7 @@ import {
   BLOCK_HIT_COOLDOWN_MS,
   COMFORT_GEMS,
   FARM_ORDER,
+  GIANT_BONUS_ITEMS,
   GIANT_CROPS,
   GIANT_ITEMS,
   MENU_BREADTH_MAX,
@@ -16,6 +17,7 @@ import {
   QUALITY_CHANCE,
   QUALITY_HOUSE_BONUS,
   QUALITY_RENOWN,
+  SEED_YIELD,
   WATER_GROW_MULT,
   WATER_HARVEST_GEMS,
 } from './config.ts';
@@ -133,11 +135,31 @@ export function qualityValue(bonus: { silver: number; gold: number } = QUALITY_H
 
 // ---------- FV9 giantYield ----------
 
-/** FV9: per giant crop the items of one giant (max + 1 rainbow crop) against the 9 plain harvests of the 3 x 3 it replaces; gems 0. */
+/** The chance table of the sum of `n` whole uniform rolls min..max (index = sum). */
+function sumDist(n: number, min: number, max: number): number[] {
+  let dist = [1];
+  for (let i = 0; i < n; i++) {
+    const next: number[] = new Array(dist.length + max).fill(0);
+    for (let s = 0; s < dist.length; s++) for (let v = min; v <= max; v++) next[s + v]! += dist[s]! / (max - min + 1);
+    dist = next;
+  }
+  return dist;
+}
+
+/**
+ * FV9: per giant crop the EXPECTED crops of one giant (max(GIANT_ITEMS roll, the nine plain crop rolls) + GIANT_BONUS_ITEMS, the rule in
+ * realm/giantCrops.ts) against the 9 plain harvests of the 3 x 3 it replaces; seeds are the nine plain seed rolls on both sides; gems 0.
+ */
 export function giantYield(): { seed: SeedId; plainItems: number; giantItems: number; ratio: number; gems: number }[] {
   return GIANT_CROPS.map((seed) => {
+    const y = SEED_YIELD[seedRank(seed)];
     const plainItems = 9 * harvestYield(seedRank(seed));
-    const giantItems = GIANT_ITEMS.max + 1;
+    const plain = sumDist(9, y.min, y.max);
+    let giant = 0;
+    for (let g = GIANT_ITEMS.min; g <= GIANT_ITEMS.max; g++) {
+      for (let s = 0; s < plain.length; s++) giant += (plain[s]! * Math.max(g, s)) / (GIANT_ITEMS.max - GIANT_ITEMS.min + 1);
+    }
+    const giantItems = Math.round((giant + GIANT_BONUS_ITEMS) * 100) / 100;
     return { seed, plainItems, giantItems, ratio: giantItems / plainItems, gems: 0 };
   });
 }

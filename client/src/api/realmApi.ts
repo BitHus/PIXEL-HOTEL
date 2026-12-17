@@ -34,6 +34,7 @@ import {
   sweepHitRealm,
   toolKitOf,
   treeHitsNeeded,
+  hitRealmGiant,
   hitRealmPlant,
   inRealmReach,
   inside,
@@ -44,6 +45,8 @@ import {
   plantRealmRow,
   hoeRowLength,
   plantRealmTree,
+  parseRealmKey,
+  realmGiantAt,
   realmKey,
   realmReachBonus,
   realmRegrowMs,
@@ -231,6 +234,28 @@ export const realmApi = {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const now = h.now();
     const body = realmApi.body(h);
+    const giant = h.state.realm.plants[realmKey(cell)] ? realmGiantAt(h.state.realm.plants, realmKey(cell), now) : null;
+    if (giant) {
+      // FV9: a ripe giant takes GIANT_HITS punches (the count lives here, like lastBlockHitAt), then bursts as one harvest.
+      const gk = realmKey(giant.centre);
+      const before = h.giantHits?.key === gk ? h.giantHits.hits : 0;
+      const res = hitRealmGiant(h.state, giant, cell, now, h.lastBlockHitAt, before, h.rng, body, realmApi.ground(h));
+      if (!res.ok) return res.problem === 'reach' ? realmApi.walkCloser(h, cell) : { kind: 'refused', problem: res.problem };
+      h.lastBlockHitAt = now;
+      if (!res.done) {
+        h.giantHits = { key: gk, hits: res.hits };
+        return { kind: 'giant_hit', cell, centre: giant.centre, seed: giant.seed, hits: res.hits, need: res.need };
+      }
+      h.giantHits = null;
+      const gains = gainsSince(h.state, res.state);
+      realmApi.commitRealm(h, res.state);
+      const changed = changedChunks(giant.centre);
+      for (const k of giant.keys) {
+        const c = parseRealmKey(k);
+        if (c) for (const ch of changedChunks(c)) if (!changed.some((o) => o.cx === ch.cx && o.cz === ch.cz)) changed.push(ch);
+      }
+      return { kind: 'giant_harvested', cell, centre: giant.centre, seed: giant.seed, crops: res.crops, changed, gains };
+    }
     if (h.state.realm.plants[realmKey(cell)]) {
       const res = hitRealmPlant(h.state, cell, now, h.lastBlockHitAt, h.rng, body, realmApi.ground(h));
       if (!res.ok) {

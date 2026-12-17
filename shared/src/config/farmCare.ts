@@ -28,11 +28,19 @@ export const QUALITY_HOUSE_BONUS = { silver: 0, gold: 0 } as const;
 /** FV8 placeholder: renown a silver / gold dish adds (the plan's +2 / +5). Renown is not money. OWNER OPEN. */
 export const QUALITY_RENOWN = { silver: 2, gold: 5 } as const;
 
-/** FV9 kill switch (giant crops, not built). */
-export const GIANT_ENABLED = false;
+/** FV9 kill switch (giant crops, built 17 Dec on the land: shared/src/realm/giantCrops.ts). false = no 3 x 3 ever merges. */
+export const GIANT_ENABLED = true;
+/** FV9 (manager pick, owner lets the manager choose small numbers): the chance a ripe 3 x 3 merges, decided ONCE by a pure hash of its nine plants. */
+export const GIANT_MERGE_CHANCE = 0.1;
+/** FV9: the nine plants count as one field only when planted within this span (ms) of each other: keeping six ripe and replanting three never rolls again. */
+export const GIANT_PLANT_SPAN_MS = 10 * 60_000;
+/** FV9: punches a giant takes before it bursts (hold to repeat at the plant cooldown). */
+export const GIANT_HITS = 5;
+/** FV9: extra crops on top of the giant roll (the plan's '+1 rainbow crop' until crop quality exists). */
+export const GIANT_BONUS_ITEMS = 1;
 /** FV9 (FV-Q4): the crops that can merge into a giant (a ripe 3 x 3). OWNER OPEN list. */
 export const GIANT_CROPS = ['pumpkin_seed', 'sunmelon_seed'] as const;
-/** FV9 placeholder: crops a giant gives (plus 1 rainbow-quality crop and a bound decor piece); a giant pays no gems. OWNER OPEN. */
+/** FV9: crops a giant rolls; it gives max(this roll, the nine plain harvests' crops) + GIANT_BONUS_ITEMS, so it is never worse; no gems. */
 export const GIANT_ITEMS = { min: 9, max: 15 } as const;
 /** FV20 test limit (plan number), OWNER OPEN: a giant gives at most this x the items of the 9 plain harvests it replaces. */
 export const GIANT_YIELD_GAIN_MAX = 1.25;

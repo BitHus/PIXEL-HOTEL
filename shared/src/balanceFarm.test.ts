@@ -17,10 +17,10 @@ import { farmCropSeeds, farmOrderValue, giantYield, qualityValue, waterGainRows,
 // means a game number must change, never the limit.
 
 describe('FV20 the farm slices are off (the live economy is unchanged)', () => {
-  it('watering, quality, giants and farm orders all default off', () => {
+  it('watering, quality and farm orders default off; giants are ON since 17 Dec (FV9 built, owner FV-Q4 yes)', () => {
     expect(WATERING_ENABLED).toBe(false);
     expect(QUALITY_ENABLED).toBe(false);
-    expect(GIANT_ENABLED).toBe(false);
+    expect(GIANT_ENABLED).toBe(true);
     expect(FARM_ORDER_ENABLED).toBe(false);
   });
 });
@@ -69,6 +69,7 @@ describe('FV20 farm payoffs never raise gems per hour', () => {
     for (const g of giantYield()) {
       expect(g.gems, g.seed).toBe(0);
       expect(g.ratio, g.seed).toBeLessThanOrEqual(GIANT_YIELD_GAIN_MAX + 1e-9);
+      expect(g.ratio, `${g.seed}: a giant is never worse than its 3 x 3`).toBeGreaterThanOrEqual(1);
     }
   });
 
