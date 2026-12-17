@@ -107,6 +107,12 @@
     "starcanopy_bed_seed": ["bricks", "navy", "butter", "puff"],
     "bouquet_seed": ["plaid", "rose", "green", "gumdrop"],
     "greenleaf_wings_seed": ["zigzag", "forest", "lime", "puff"],
-    "hurdy_gurdy_seed": ["speckles", "crimson", "butter", "fork"]
+    "hurdy_gurdy_seed": ["speckles", "crimson", "butter", "fork"],
+    "sand_seed": ["diamonds", "sand", "walnut", "puff"],
+    "chalk_seed": ["stripes", "white", "steel", "gumdrop"],
+    "flint_seed": ["scales", "ink", "silver", "gumdrop"],
+    "mortar_seed": ["waves", "cream", "slate", "tiers"],
+    "grit_seed": ["plaid", "steel", "ink", "fork"],
+    "lichen_seed": ["stars", "slate", "lime", "parasol"]
   }
 }

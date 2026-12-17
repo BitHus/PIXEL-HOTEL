@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { FACING_VEC, kindIndex, newGrid, REALM_MAX, setCell } from '@pixel-hotel/shared';
+import { FACING_VEC, FAMILY_BLOCKS, kindIndex, newGrid, REALM_MAX, setCell } from '@pixel-hotel/shared';
 import { roofStandY } from './realmWalker.ts';
 import { meshLookOf } from './realmLooks.ts';
 import { chunkSlab, meshChunk } from './realmMesher.ts';
@@ -72,4 +72,13 @@ it('draws the feet on the sloped surface including the folded outside corner', (
   put(6, 5, 'roof_tiles@0');
   expect(roofStandY(g, body)).toBeCloseTo(4.28);
   expect(body.y).toBe(5);
+});
+
+it('paints every splice-tree family block from the atlas on the land (never a plain colour cube)', () => {
+  const { g, put, look } = scene();
+  for (const b of FAMILY_BLOCKS) {
+    expect(PAINTED).toContain(b.id);
+    put(5, 5, b.id);
+    expect(atlasTable(g, look).atlasRow![kindIndex(g, b.id)]).toBe(PAINTED.indexOf(b.id) + 1);
+  }
 });

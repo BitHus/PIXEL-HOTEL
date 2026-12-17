@@ -11,6 +11,7 @@ import {
   hopPauseOn,
   isSaplingId,
   isSeedId,
+  type SeedId,
   kindOf,
   nearLava,
   parseRealmKey,
@@ -1271,7 +1272,13 @@ export function setupRealm3d(h: Realm3dHooks) {
       }
       case 'planted':
       case 'spliced':
-        h.block('placed', { id: 'dirt' });
+        if (res.kind === 'spliced') {
+          // SPLICE AT ONCE (owner 17 Dec): the old plant shrinks away, the new one pops in with a sparkle burst and the splice chime
+          const host = realmKey(res.cell);
+          const old = realm?.plants[host];
+          plants.spliceFx(host, old && input.tool && isSeedId(input.tool) ? { ...old, with: input.tool } : old);
+          h.block('spliced', { id: 'dirt' });
+        } else h.block('placed', { id: 'dirt' });
         await refresh();
         gains(res.gains);
         if (res.kind === 'spliced') toast(spliceSuccess(realm?.plants[realmKey(res.cell)], (await api.getPlayer()).splicesFound ?? []));
@@ -1873,6 +1880,18 @@ export function setupRealm3d(h: Realm3dHooks) {
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
       water: () => ({ flowing: water?.flowCount() ?? 0, ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
       waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
+      /** SPLICE AT ONCE: splices the plant on host (x, y, z) with seed by the API and shows it the way a tap does (old out, new in, sparkles). */
+      spliceAt: async (x: number, y: number, z: number, seed: string): Promise<string> => {
+        const host = realmKey({ x, y, z });
+        const old = realm?.plants[host];
+        const res = await api.realmPlant({ x, y, z }, seed as SeedId);
+        if (res.kind === 'spliced') {
+          plants.spliceFx(host, old ? { ...old, with: seed as SeedId } : old);
+          h.block('spliced', { id: 'dirt' });
+          await refresh();
+        }
+        return res.kind;
+      },
       /** Walks the avatar to the stand cell nearest (x, y, z) (the realm's tap-walk); resolves on arrival. */
       walkNear: (x: number, y: number, z: number): Promise<boolean> =>
         api.realmWalk({ x, y, z }).then((r) => {

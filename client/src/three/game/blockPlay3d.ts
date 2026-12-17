@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isPreciousBlock, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, spliceNeedsAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isPreciousBlock, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -242,7 +242,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         if (spliceBusy === key || spliceDeclined === key) return { kind: 'refused', problem: 'taken' };
         spliceBusy = key;
         const preview = await api.previewSplice(c, r, seed);
-        if (spliceNeedsAsk(preview)) {
+        if (splicePreciousAsk(preview)) { // splice at once (owner 17 Dec); only a precious (ultra rare+) seed asks
           const yes = await askSplice(h.ui, preview);
           spliceBusy = null;
           if (!yes) {
@@ -375,7 +375,10 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         toast(['New clothes unlocked: ', c ? { name: c.name, rank: rankOf(res.clothing) } : res.clothing, '.']);
       }
       if (res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
-    } else if (res.kind === 'spliced') toast(spliceSuccess(res.room.plants?.[blockKey(c, r)], (await api.getPlayer()).splicesFound ?? []));
+    } else if (res.kind === 'spliced') {
+      plants.spliceFx(c, r, res.room.plants?.[blockKey(c, r)]); // SPLICE AT ONCE: old plant out, the new one pops in, sparkles
+      toast(spliceSuccess(res.room.plants?.[blockKey(c, r)], (await api.getPlayer()).splicesFound ?? []));
+    }
     if ((res.kind === 'cracked' || res.kind === 'broken') && toy) playToy(toy, toyNote);
     if (struck) {
       const topId = was[was.length - 1]!.id;
@@ -823,6 +826,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const now = Date.now();
       blocks.update(dt, now);
       audio3d.campfire(blocks.fireCells(), me.c.root.position.x, me.c.root.position.z); // D19: crackle loop by distance
+      plants.camera = h.rayAt({ x: 0, y: 0 }).camera;
+      plants.still = prefersReducedMotion();
       plants.update(dt, t, now);
       plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
     },

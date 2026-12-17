@@ -15,6 +15,15 @@ export function spliceNeedsAsk(p: SplicePreview): boolean {
   return p.uses.some((s) => seedRank(s) !== 'common') || (p.rank !== undefined && p.rank !== 'common');
 }
 
+/**
+ * SPLICE AT ONCE (owner 17 Dec): the 3D game splices on the tap, no question. The ONE kept case: an ULTRA RARE or LEGENDARY seed would be
+ * used up (planted or in the hand), an irreversible loss of a precious seed. Not a splice (refusals) = false, the normal path answers.
+ */
+export function splicePreciousAsk(p: SplicePreview): boolean {
+  if ((p.status !== 'known' && p.status !== 'new') || !p.uses) return false;
+  return p.uses.some((s) => seedRank(s) === 'ultra_rare' || seedRank(s) === 'legendary');
+}
+
 export interface SpliceDialogText {
   /** The result's name slot: the seed id when known, else null (the dialog draws "?"). */
   resultId: string | null;

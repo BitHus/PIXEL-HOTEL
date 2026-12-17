@@ -4,6 +4,7 @@
 //   is a bigger boing and a gold sparkle (the FV18 ripe chime of plantMarks3d plays with it).
 // - BRUSH: walking through or past a plant makes it lean away from your step and wobble back.
 import type { PlantStage } from '@pixel-hotel/shared';
+import { spliceInPose } from './spliceFx.ts';
 
 /** A stage-up boing, ms. */
 export const GROW_BOING_MS = 420;
@@ -21,7 +22,8 @@ export const BRUSH_RADIUS = 0.62;
 /** At most this many turn effects (puffs, sparkles) start per re-check: a long pause never fires a whole field at once. */
 export const TURN_FX_MAX = 6;
 
-export type TurnKind = 'grow' | 'ripe';
+/** 'splice' = SPLICE AT ONCE: the new plant pops in (spliceFx.ts), never from stageTurn. */
+export type TurnKind = 'grow' | 'ripe' | 'splice';
 
 const ORDER: Record<PlantStage, number> = { sprout: 0, small: 1, full: 2 };
 
@@ -44,6 +46,7 @@ export function boingPose(k: number, amp: number): { sx: number; sy: number } {
 
 /** The boing of a turn kind at age ms (null once it is over). */
 export function turnPose(kind: TurnKind, ageMs: number): { sx: number; sy: number } | null {
+  if (kind === 'splice') return spliceInPose(ageMs);
   const dur = kind === 'ripe' ? RIPE_BOING_MS : GROW_BOING_MS;
   if (ageMs >= dur) return null;
   return boingPose(ageMs / dur, kind === 'ripe' ? RIPE_BOING_AMP : GROW_BOING_AMP);

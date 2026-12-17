@@ -60,7 +60,7 @@ import { cravingBonus } from './cravings.ts';
 import { houseBonus } from './houseBonus.ts';
 import { coinsFor } from './tavern.ts';
 import { getDrinkType, getFoodType } from './materials.ts';
-import { ROCK_ORE_MAX, ROCK_ORE_MIN, RARE_DROP_CHANCE } from './config.ts';
+import { ROCK_ORE_MAX, ROCK_ORE_MIN, RARE_DROP_CHANCE, WILD_SEEDS } from './config.ts';
 import { isMaterialId } from './materials.ts';
 import type { MaterialId, Rng } from './types.ts';
 import { seedGrowMs, seedGrows, seedRank } from './seeds.ts';
@@ -388,7 +388,8 @@ export { getPack };
 
 /** The seeds a player can hold without splicing: the plain crop seeds (seed stall, chests) and the block seeds the seeds pack gives. */
 export function starterSeeds(): Set<SeedId> {
-  return new Set([...CROP_TYPES.filter((c) => !c.spliceOnly).map((c) => c.seed as SeedId), ...packPool('seeds').map((i) => i.id as SeedId)]);
+  // SPLICE TREE S1: plus the seeds only the wild land hands out (WILD_SEEDS: a granite boulder), so the tree's granite branch is reachable.
+  return new Set([...CROP_TYPES.filter((c) => !c.spliceOnly).map((c) => c.seed as SeedId), ...packPool('seeds').map((i) => i.id as SeedId), ...(WILD_SEEDS as readonly SeedId[])]);
 }
 
 /** Gold a seed costs to get (crop seeds: the shop price; block and other seeds: their baseValue). */
@@ -500,8 +501,9 @@ export function spliceGemRows(): { seed: SeedId; gems: number; perCellMin: numbe
 export function cheapestSpliceCycle(depth: number): { seed: SeedId; cost: number }[] {
   const ch = chains();
   const rate = bestCropGoldPerCellMinute();
-  const recipes = allRecipes().filter((x) => x.result !== x.a && x.result !== x.b);
-  const step = (partner: SeedId, a: SeedId, b: SeedId): number => ch.get(partner)!.gold + ((ch.get(partner)!.cellMs + spliceGrowMs(a, b)) / 60_000) * rate;
+  // SPLICE TREE S1: each pair's grow time is worked out once (the same numbers as before; the walk below visits every pair roots x depth times).
+  const recipes = allRecipes().filter((x) => x.result !== x.a && x.result !== x.b).map((x) => ({ ...x, grow: spliceGrowMs(x.a, x.b) }));
+  const step = (partner: SeedId, grow: number): number => ch.get(partner)!.gold + ((ch.get(partner)!.cellMs + grow) / 60_000) * rate;
   const roots = new Set<SeedId>(recipes.flatMap((x) => [x.a, x.b]));
   const out: { seed: SeedId; cost: number }[] = [];
   for (const root of roots) {
@@ -513,7 +515,7 @@ export function cheapestSpliceCycle(depth: number): { seed: SeedId; cost: number
         for (const [at, partner] of [[x.a, x.b], [x.b, x.a]] as const) {
           const have = best.get(at);
           if (have === undefined) continue;
-          const cost = have + step(partner, x.a, x.b);
+          const cost = have + step(partner, x.grow);
           if (x.result === root) back = Math.min(back, cost);
           else if (cost < (next.get(x.result) ?? Infinity)) next.set(x.result, cost);
         }

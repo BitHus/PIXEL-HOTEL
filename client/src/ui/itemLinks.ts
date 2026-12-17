@@ -3,7 +3,7 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
+  CLOTHING, CLOTHING_SETS, RECIPES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
@@ -149,7 +149,7 @@ export function buildItemLinks(): Index {
     push(ix.madeFrom, g.id, { ...item(s.id), note: 'Planted' });
     push(ix.usedIn, s.id, { ...item(g.id), note: 'Grows into' });
   }
-  for (const r of SPLICE_RECIPES) {
+  for (const r of SPECIAL_RECIPES) {
     const discovery = pairKey(r.a, r.b);
     push(ix.madeFrom, r.result, { discovery, text: `${itemName(r.a)} + ${itemName(r.b)}`, note: 'Splice' });
     push(ix.usedIn, r.a, { discovery, ...item(r.result), note: `Splice with ${itemName(r.b)}` });

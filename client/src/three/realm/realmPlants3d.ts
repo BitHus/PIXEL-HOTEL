@@ -2,18 +2,20 @@
 // plantModel, three growth stages) standing on the host's top face. Ripe plants bob and glint, a punch on an unripe one shakes it, a
 // harvest pops it. The stage is re-read every second from the API clock. Draws only.
 // OW4: the plant groups are PROXIES (never in the scene) drawn by InstancedParts: one InstancedMesh per (geometry, material) of a kind
-// and stage, so 100 turnips cost the draw calls of one. plantModel clones share their template's geometry; the splice marker and the
-// glint are shared too.
+// and stage, so 100 turnips cost the draw calls of one. plantModel clones share their template's geometry (a spliced plant shows its result, spliceFx.ts); the
+// glint is shared too.
 // LAND PLATE S4: STILL plants are baked into PlantBatch (one merged mesh per material family and region: a full plate in budget); only a
 // shaking or popping plant, the ripe glints and the ripe tags (billboards, one instanced plane per text) stay in InstancedParts. A ripe
 // plant no longer bobs (it glints and shows its tag); the pick box stays per plant, so a tap on a crown or trunk still means that plant.
 import * as THREE from 'three';
 import { companionLinks, parseRealmKey, realmGiants, realmKey, realmKeyNeighbours, type Plant, type RealmGiantField } from '@pixel-hotel/shared';
-import { ball, cyl, hex, mat } from '../kit.ts';
+import { cyl, hex, mat } from '../kit.ts';
 import type { GrowSpot } from '../blocks/growRing.ts';
 import { HARVEST_POP_MS, harvestPop } from '../blocks/harvestPop.ts';
 import { plantModel } from '../blocks/plants3d.ts';
 import { plantState } from '../blocks/plantLooks.ts';
+import { shownSeed, spliceOutPose, spliceRank } from '../blocks/spliceFx.ts';
+import { SpliceSparkles3d } from '../blocks/spliceSparkles3d.ts';
 import { ripeTagSprite, ripeTagText, RIPE_TAG_Y } from '../blocks/ripeTag.ts';
 import { InstancedParts } from './instancedParts.ts';
 import { PlantBatch } from './plantBatch.ts';
@@ -34,17 +36,6 @@ function parseStage(v: string): { stage: 'sprout' | 'small' | 'full'; ripe: bool
 }
 const linkMat = new THREE.LineBasicMaterial({ color: hex('lime'), transparent: true, opacity: 0.7 });
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
-let spliceTemplate: THREE.Group | null = null;
-/** The splice marker (a stake with a ball), one template, cloned (shared geometry: instanced). */
-function spliceMarker(): THREE.Group {
-  if (!spliceTemplate) {
-    spliceTemplate = new THREE.Group();
-    cyl(spliceTemplate, 0.012, 0.012, 0.3, 'walnut', 0.24, 0, 0.18, 4);
-    ball(spliceTemplate, 0.045, 'orchid', 0.24, 0.32, 0.18, 0);
-  }
-  return spliceTemplate.clone();
-}
-
 let wetTemplate: THREE.Group | null = null;
 /** FV7 WATERED: a dark wet soil patch at the plant's foot while it is watered in its growth stage (one template, cloned: instanced). */
 function wetPatch(): THREE.Group {
@@ -146,6 +137,8 @@ interface View {
   sway: { age: number; dx: number; dz: number } | null;
   /** Out of the batch, drawn by the instanced drawer while it moves. */
   lifted: boolean;
+  /** SPLICE AT ONCE: the popping-in plant is not in the batch yet; settle() bakes it at rest. */
+  bakeLater?: boolean;
 }
 
 export class RealmPlants3d {
@@ -154,6 +147,10 @@ export class RealmPlants3d {
   private plants: Readonly<Record<string, Plant>> = {};
   private checkedAt = 0;
   private readonly pops: { mesh: THREE.Group; age: number; baseY: number }[] = [];
+  /** SPLICE AT ONCE: old plants shrinking away, the hosts whose next view pops in, and the sparkle bursts. */
+  private readonly outs: { mesh: THREE.Group; age: number; spin0: number }[] = [];
+  private readonly splicing = new Set<string>();
+  private readonly sparkles: SpliceSparkles3d;
   private readonly parts = new InstancedParts(this.group);
   private readonly batch = new PlantBatch(this.group);
   private readonly beds = new CropBeds(this.group);
@@ -175,6 +172,7 @@ export class RealmPlants3d {
   constructor(parent: THREE.Object3D) {
     this.group.name = 'realmPlants';
     parent.add(this.group);
+    this.sparkles = new SpliceSparkles3d(this.group);
   }
 
   /** G2-1: the realm's view test for the plant proxies (realmCull.ts; null = draw them all). */
@@ -229,11 +227,12 @@ export class RealmPlants3d {
       const s = plantState(plant, now);
       const wet = plantIsWet(plant, s.stage);
       const giant = giantOf.get(host) ?? null;
-      const key = `${plant.seed}:${s.stage}:${s.spliced}:${wet}:${giant ?? ''}`;
+      const shown = shownSeed(plant); // SPLICE AT ONCE: a spliced plant shows its result, one plant per cell
+      const key = `${shown}:${s.stage}:${s.spliced}:${wet}:${giant ?? ''}`;
       const had = this.views.get(host);
       if (had?.key === key) continue;
       // FARM 17 DEC: a stage-up or ripe while this plant was drawn (not a new plant, not entering the land)
-      const turnKind = had?.key.startsWith(`${plant.seed}:`) ? stageTurn(parseStage(had.stage), { stage: s.stage, ripe: s.ripe }) : null;
+      const turnKind = had?.key.startsWith(`${shown}:`) ? stageTurn(parseStage(had.stage), { stage: s.stage, ripe: s.ripe }) : null;
       if (had) this.unshow(host, had);
       if (giant) {
         if (had && !had.giant) mergedLive.add(giant); // the nine were drawn as plants: the merge happens before your eyes
@@ -244,8 +243,7 @@ export class RealmPlants3d {
       const root = new THREE.Group();
       root.position.set(c.x + 0.5, c.y + 1, c.z + 0.5);
       root.rotation.y = ((c.x * 7 + c.z * 13) % 8) * 0.4; // a little variety
-      root.add(plantModel(plant.seed, s.stage));
-      if (s.spliced) root.add(spliceMarker());
+      root.add(plantModel(shown, s.stage));
       if (wet) root.add(wetPatch());
       let glint: THREE.Mesh | null = null;
       let glintRoot: THREE.Group | null = null;
@@ -270,7 +268,17 @@ export class RealmPlants3d {
       this.views.set(host, view);
       if (PLANT_BATCH_ON) this.batch.put(host, root);
       else this.parts.add(root);
-      if (turnKind && turns < TURN_FX_MAX) {
+      if (this.splicing.delete(host) && !this.still) {
+        // SPLICE AT ONCE: the new plant pops in from nothing; it stays out of the batch until it rests (a batch bakes the pose it sees)
+        view.turn = { kind: 'splice', age: 0 };
+        view.root.scale.setScalar(0.001);
+        if (PLANT_BATCH_ON) {
+          this.batch.drop(host);
+          this.parts.add(root);
+          view.lifted = true;
+          view.bakeLater = true;
+        }
+      } else if (turnKind && turns < TURN_FX_MAX) {
         turns++;
         if (!this.still) {
           view.turn = { kind: turnKind, age: 0 };
@@ -408,6 +416,14 @@ export class RealmPlants3d {
   /** Puts a plant that stopped moving back into the batch, upright and at rest. */
   private settle(host: string, v: View): void {
     v.root.scale.set(1, 1, 1);
+    if (v.bakeLater) {
+      // SPLICE AT ONCE: first time in the batch, baked now at rest
+      v.bakeLater = false;
+      v.lifted = false;
+      this.parts.remove(v.root);
+      this.batch.put(host, v.root);
+      return;
+    }
     v.root.rotation.x = 0;
     v.root.rotation.z = 0;
     if (v.tag) v.tag.scale.set(1, 1, 1);
@@ -458,6 +474,22 @@ export class RealmPlants3d {
     const ghost = v.root.clone();
     this.parts.add(ghost);
     this.pops.push({ mesh: ghost, age: 0, baseY: ghost.position.y });
+  }
+
+  /** SPLICE AT ONCE: call before set() with the spliced plant: the old plant shrinks away, the new one pops in with a sparkle burst
+   *  (more for a rarer result). `plant` = the spliced plant (its result decides the rank). */
+  spliceFx(host: string, plant: Plant | undefined): void {
+    const c = parseRealmKey(host);
+    if (!c) return;
+    const v = this.views.get(host);
+    if (v && !this.still) {
+      const ghost = v.root.clone();
+      ghost.scale.set(1, 1, 1);
+      this.parts.add(ghost);
+      this.outs.push({ mesh: ghost, age: 0, spin0: ghost.rotation.y });
+    }
+    this.splicing.add(host);
+    this.sparkles.burst(c.x + 0.5, c.y + 1, c.z + 0.5, plant ? spliceRank(plant) : 'common', this.still);
   }
 
   update(dtS: number, t: number, now: number): void {
@@ -520,6 +552,20 @@ export class RealmPlants3d {
         this.bursts.splice(i, 1);
       }
     }
+    for (let i = this.outs.length - 1; i >= 0; i--) {
+      const o = this.outs[i]!;
+      o.age += dtS * 1000;
+      const pose = spliceOutPose(o.age);
+      if (!pose) {
+        this.parts.remove(o.mesh);
+        this.outs.splice(i, 1);
+        continue;
+      }
+      o.mesh.scale.setScalar(Math.max(0.001, pose.s));
+      o.mesh.rotation.y = o.spin0 + pose.spin;
+    }
+    this.sparkles.camera = this.camera;
+    this.sparkles.update(dtS);
     for (let i = this.pops.length - 1; i >= 0; i--) {
       const p = this.pops[i]!;
       p.age += dtS * 1000;
@@ -544,6 +590,9 @@ export class RealmPlants3d {
     for (const b of this.bursts) this.group.remove(b.g.outer);
     this.giants.clear();
     this.bursts.length = 0;
+    this.outs.length = 0;
+    this.splicing.clear();
+    this.sparkles.clear();
     this.views.clear();
     this.lastFeet = null;
     this.plants = {};

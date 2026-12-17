@@ -10,13 +10,13 @@ import { seedCategory, type SeedCategory } from './seedCategory.ts';
 import { clueRung } from './spliceClue.ts';
 import type { Plant } from './room.ts';
 import type { Rank } from './types.ts';
-import { SPLICE_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
+import { SPECIAL_RECIPES, pairKey, type SpliceRecipe } from './spliceData.ts';
 import type { SeedId } from './types.ts';
 
-export { SPLICE_RECIPES, SPLICE_SEEDS, pairKey } from './spliceData.ts';
+export { SPECIAL_RECIPES, SPLICE_RECIPES, SPLICE_SEEDS, pairKey } from './spliceData.ts';
 export type { SeedGrows, SpliceRecipe, SpliceSeedType } from './spliceData.ts';
 
-const BY_PAIR = new Map<string, SpliceRecipe>(SPLICE_RECIPES.map((r) => [pairKey(r.a, r.b), r]));
+const BY_PAIR = new Map<string, SpliceRecipe>(SPECIAL_RECIPES.map((r) => [pairKey(r.a, r.b), r]));
 
 /** The recipe of a pair (any order): the special one, else the general rule's; null when nothing happens. */
 export function recipeFor(a: SeedId, b: SeedId): SpliceRecipe | null {
@@ -42,12 +42,12 @@ export function spliceGrowMs(a: SeedId, b: SeedId, skills?: Bonuses): number {
 
 /** True if this seed can be the result of a splice. */
 export function isSpliceResult(seed: string): boolean {
-  return SPLICE_RECIPES.some((r) => r.result === seed);
+  return SPECIAL_RECIPES.some((r) => r.result === seed);
 }
 
 /** The recipes a seed is part of (as an ingredient). */
 export function recipesWith(seed: SeedId): SpliceRecipe[] {
-  return SPLICE_RECIPES.filter((r) => r.a === seed || r.b === seed);
+  return SPECIAL_RECIPES.filter((r) => r.a === seed || r.b === seed);
 }
 
 /** The ingredient the Book shows for a recipe not found yet: the first one the player has seen (a seeds' own ids), else null. */

@@ -10,6 +10,7 @@ import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 const KNOWN_IDS_AT: Record<number, string> = {
   56: '457:3ff0fb96', // build 41dd9640 (the live server on 17 Dec)
   57: '483:6777db80', // + 10 blocks (granite, coast, orchard, waterside), 14 furniture types (stage, music, keepsakes), granite_seed, hurdy_gurdy_seed
+  58: '531:d030e586', // + SPLICE TREE S1: 24 blocks (sand, chalk, flint, mortar, grit, lichen, 18 worked stone blocks) and their 24 seeds
 };
 
 describe('old client guard', () => {
@@ -33,6 +34,21 @@ describe('old client guard', () => {
     s.realm.plants['3,4,3'] = { seed: 'granite_seed', plantedAt: 0, readyAt: 1 };
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 56;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+
+  it('SPLICE TREE S1: a SAVE 57 save loads at 58 unchanged, and the new blocks and seeds survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'stone_bricks', hits: 0, hitAt: 0 }];
+    hotel.plants['7,7'] = { seed: 'mortar_seed', plantedAt: 0, readyAt: 1 };
+    s.realm.plants['3,4,3'] = { seed: 'chalk_seed', plantedAt: 0, readyAt: 1 };
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 57;
     const r = readSave(JSON.stringify(file));
     expect(r.ok && r.dropped).toBe(0);
     expect(r.ok && r.migrated).toBe(true);
