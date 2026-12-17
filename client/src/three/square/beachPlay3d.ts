@@ -212,7 +212,8 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     const left = (point.x + 1) * 50;
     // Never pin a hidden find or character to the edge of the screen.
     b.hidden = Math.abs(point.x) > 1 || Math.abs(point.y) > 1;
-    b.style.left = left + '%';
+    // CALM UI 17 Dec (tester 17: the gold star stood half off the left edge): a clue button stays whole on screen (46 px + its ring).
+    b.style.left = b.classList.contains('shore-clue') ? `clamp(28px, ${left}%, calc(100% - 28px))` : left + '%';
     b.style.top = (1 - point.y) * 50 + '%';
   }
   let target = { x: player.pos.x / U, z: player.pos.y / U };

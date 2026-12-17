@@ -30,26 +30,35 @@ export function groupMenu(panel: HTMLElement): void {
   const board = panel.querySelector<HTMLElement>('.craving-board');
   const craves = fold(panel, 'craving-fold', 'Cravings this week');
   if (board && board.parentElement !== craves) craves.append(board);
-  // Order: variety line, renown row, regulars fold (G4), fun fold, cravings fold, then the list.
+  // CALM UI 17 Dec (tester 17: the Menu tab stacked eleven sections above the taps): the tab shows the taps and the menu list; every other
+  // section (bell, variety, renown, house cheer, signature, regulars, visitors, fun, cravings) sits in ONE closed fold "More" under the list.
+  const more = fold(panel, 'menu-more', 'More');
   const wanted: (Element | null)[] = [
     panel.querySelector('.night-bell'),
     panel.querySelector('.menu-variety'),
-    panel.querySelector('.renown-row'),
+    panel.querySelector('.renown-row:not(.house-cheer-row):not(.signature-row)'),
     panel.querySelector('.house-cheer-row'), // D-TR2: the house cheer gauge right under the renown row
+    panel.querySelector('.signature-row'),
     panel.querySelector('details.regulars-fold'),
+    panel.querySelector('details.visitors-fold'),
     hasFun ? fun : null,
     board ? craves : null,
   ];
-  let at: Element | null = list.previousElementSibling;
   const present = wanted.filter((e): e is Element => !!e);
-  // Walk back from the list: when the siblings already stand in the wanted order, do nothing.
+  if (more.parentElement !== parent || more.previousElementSibling !== list) parent.insertBefore(more, list.nextSibling);
+  // When the fold's children already stand in the wanted order, do nothing (the decorators call this after every redraw).
+  let at: Element | null = more.querySelector(':scope > summary')?.nextElementSibling ?? null;
   let ok = true;
-  for (let i = present.length - 1; i >= 0; i--) {
-    if (at !== present[i]) {
+  for (const e of present) {
+    if (at !== e) {
       ok = false;
       break;
     }
-    at = at.previousElementSibling;
+    at = at.nextElementSibling;
   }
-  if (!ok) for (const e of present) parent.insertBefore(e, list);
+  if (!ok) for (const e of present) more.append(e);
+  // A renown gift waiting shows on the closed fold, so nothing to collect hides in it.
+  const sum = more.querySelector(':scope > summary');
+  const label = panel.querySelector('.renown-row-name')?.textContent?.includes('(collect!)') ? 'More: a gift to collect' : 'More';
+  if (sum && sum.textContent !== label) sum.textContent = label;
 }

@@ -21,6 +21,31 @@
   background: rgba(58, 68, 102, 0.85);
   box-shadow: inset 0 0 0 2px var(--ui-accent), 0 0 0 1px var(--ui-line), 0 2px 0 1px rgba(24, 20, 37, 0.35);
 }
+/* CALM UI 17 Dec (tester 17: off had no visible state, only a dimmer disc): OFF = a solid disc, a grey pickaxe and a red slash across it.
+   (::before: the narrow-screen rule below uses ::after for the 44 px touch box.) */
+.punch-toggle3d:not(.on) {
+  position: relative;
+  opacity: 1;
+  background: rgba(24, 20, 37, 0.88);
+  box-shadow: inset 0 0 0 2px #8b9bb4, 0 0 0 1px var(--ui-line), 0 2px 0 1px rgba(24, 20, 37, 0.35);
+}
+.punch-toggle3d:not(.on) svg {
+  opacity: 0.5;
+  filter: grayscale(1);
+}
+.punch-toggle3d:not(.on)::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 34px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e43b44;
+  box-shadow: 0 0 0 1px #181425;
+  transform: translate(-50%, -50%) rotate(-45deg);
+  pointer-events: none;
+}
 .punch-toggle3d:active {
   transform: translateY(1px);
 }
