@@ -1,4 +1,4 @@
-17 Dec 2026 (closing): last bundle in check+deploy = starter tavern neat + perf + hold-and-drag on the land. Next: walk over beach finds to take them (top of ROADMAP).
+17 Dec 2026 (closed): LIVE = cd27ca5c (server + site, SAVE 58, PB_NEWCOMERS on), everything shipped; nothing running. Next: walk over beach finds to take them (top of ROADMAP).
 17 Dec 2026 (manager, late): LIVE = ee017cc4 (server + site, SAVE 58, PB_NEWCOMERS on): splice tree S1 (24 blocks, stars, no confirm), giant crops, Hob early + calm night card, mine/crypt feel, one city ground, newcomers visible, beach glow. Owner: START NOTHING NEW, ship the rest: starter tavern polish and perf + hold-and-drag (both wrapping up). PROPOSAL waiting: two separate maps.
 17 Dec, Fish from the dock. Gauge casts, stream-aware beds and Catalog card prices. Check version.json for publication.
 17 Dec, Watch the water. Return walk, water gauges, island silhouette and block sources. Check version.json for publication.
