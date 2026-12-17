@@ -46,7 +46,10 @@ export function putSave(db: Db, accountId: number, text: string, now: number, ba
   const blob = gzipSync(Buffer.from(text, 'utf8'));
   return db.transaction((): PutResult => {
     const cur = db.prepare('SELECT revision, version, saved_at AS savedAt, blob FROM saves WHERE account_id = ?').get(accountId) as (SaveMeta & { blob: Buffer }) | undefined;
-    if (cur && cur.savedAt > savedAt) return { ok: false, error: 'newer_on_server', current: { revision: cur.revision, version: cur.version, savedAt: cur.savedAt } };
+    // OLD CLIENT GUARD (17 Dec): a save of a LOWER version never replaces a newer-version one, whatever its time: an older build cannot
+    // read the newer save, so what it sends was made without it (and its repair may have dropped ids it does not know). Old builds
+    // already know this answer ('behind': local progress stays on the device until it updates).
+    if (cur && (cur.savedAt > savedAt || cur.version > file.version)) return { ok: false, error: 'newer_on_server', current: { revision: cur.revision, version: cur.version, savedAt: cur.savedAt } };
     const revision = (cur?.revision ?? 0) + 1;
     if (cur) {
       db.prepare('INSERT OR REPLACE INTO save_backups (account_id, revision, version, saved_at, blob) VALUES (?, ?, ?, ?, ?)').run(accountId, cur.revision, cur.version, cur.savedAt, cur.blob);

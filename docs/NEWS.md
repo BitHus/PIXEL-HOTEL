@@ -1,3 +1,4 @@
+2026-12-17 [Saves] SAVE 57 (no shape change): an older cached build no longer opens saves with the new blocks, furniture and seeds (it used to drop them and save over the newer save); the server refuses a lower-version upload over a newer one. Deploy the server first. New repair ids need a bump (saveIds.test.ts).
 2026-12-17 [Fishing] Hold a rod and tap a green gauge to cast beside a dock. Row planting leaves running water open. Buyable furniture and blocks show the Catalog price once.
 2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.
 2026-12-17 [Tavern] Open your bag after Collect to see fresh plates and drinks, even with a full hatch. Look for the golden mug beside the door when you turn the camera.

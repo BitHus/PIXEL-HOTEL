@@ -48,7 +48,7 @@ describe('the apart tavern (new game)', () => {
 
   it('has the brewhouse and the kitchen as floor, both open to the hall, the hall where it always was', () => {
     expect(room.backRooms).toBe('apart');
-    expect(SAVE_VERSION).toBe(56);
+    expect(SAVE_VERSION).toBeGreaterThanOrEqual(56); // 56 = KITCHEN APART (57 = the old-client guard, no shape change)
     expect(back.shift).toBe(6 * BUILD_CELL);
     expect([room.w, room.h]).toEqual([18 * BUILD_CELL, 16 * BUILD_CELL]);
     expect(cellOnFloor(room, 2, 2) && cellOnFloor(room, 14, 3) && cellOnFloor(room, 9, 10)).toBe(true);
