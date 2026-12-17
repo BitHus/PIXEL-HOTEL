@@ -2,7 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
-  furnishInn, furnishCellar,
+  furnishInn, furnishCellar, tidyStarterInn,
   emoteAllowed,
   emoteAfterState,
   emoteAt,
@@ -72,7 +72,8 @@ function freeAt(at: PlaceAt): Pick<PlacingSession, 'rot' | 'side' | 'mid'> {
 export function prepareInn(h: LocalGameAPI): void {
   if (h.state.run) return;
   const at = h.now();
-  const next = furnishCellar(furnishInn(h.state, at), at);
+  // OP-1: an old untouched starter layout is tidied first (starterTidy.ts), so a new-pose start table can still be furnished.
+  const next = furnishCellar(furnishInn(tidyStarterInn(h.state, at), at), at);
   if (next === h.state) return;
   h.commit(next);
   h.tavernGrid = null;

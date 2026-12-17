@@ -12,12 +12,14 @@ type Piece = readonly [string, number, number, Facing?];
 
 // Keep a clear run from the front mat to the taps and around the end of the bar.
 // Floor anchors are the top left of each footprint. A chair is never a rider.
+// OP-1 (owner 17 Dec): the round table's chairs sit in two square pairs (two behind, two in front, one per table cell), no pinwheel; the
+// 3 x 2 rug can never be centred under a 2 x 2 table, so it lies flush in front of the bench and the plant (a sitting nook, same width).
 const plan: Piece[] = [
-  ['rug', 13, 11], ['round_table', 13, 11],
-  ['chair', 12, 11, 'right'], ['chair', 15, 12, 'left'],
-  ['chair', 13, 10, 'down'], ['chair', 14, 13, 'up'],
+  ['round_table', 13, 11],
+  ['chair', 13, 10, 'down'], ['chair', 14, 10, 'down'],
+  ['chair', 13, 13, 'up'], ['chair', 14, 13, 'up'],
   ['plant', 17, 9], ['shelf', 16, 7],
-  ['bench', 1, 14, 'up'], ['plant', 3, 14],
+  ['bench', 1, 14, 'up'], ['plant', 3, 14], ['rug', 1, 12],
   ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
   ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 10, 0],
 ];

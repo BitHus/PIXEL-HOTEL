@@ -57,7 +57,9 @@ export const TAVERN_START_ITEMS = [
   { key: 'chair_left', typeId: 'chair', x: 144, y: 320, facing: 'right' },
   { key: 'chair_right', typeId: 'chair', x: 240, y: 320, facing: 'left' },
   { key: 'chair_back', typeId: 'chair', x: 176, y: 288, facing: 'down' },
-  { key: 'chair_front', typeId: 'chair', x: 208, y: 352, facing: 'up' },
+  // OP-1 (owner 17 Dec, "everything must be perfect in a starter tavern"): no pinwheel. The two side chairs sit centred on the table's ends and the
+  // other two side by side behind it, one per table cell, facing the camera; the key 'chair_front' stays (saves, rearrange) but it is the back right chair.
+  { key: 'chair_front', typeId: 'chair', x: 208, y: 288, facing: 'down' },
   { key: 'bar_stool_1', typeId: 'bar_stool', x: 272, y: 224, facing: 'up' },
   { key: 'bar_stool_2', typeId: 'bar_stool', x: 304, y: 224, facing: 'up' },
   { key: 'brewing_barrel', typeId: 'brewing_barrel', x: 144, y: 96, facing: 'down' },

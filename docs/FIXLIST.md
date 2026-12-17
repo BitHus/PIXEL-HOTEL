@@ -24,10 +24,10 @@ NOT REACHED: tip jar (not found on the bar at the zooms I used), tray of 4-5 mug
 
 ## OWNER 17 DEC PHOTOS (phone, 01:51-01:55, build before today's ships)
 - [ ] OP-12 City floors (square and town) look random: different stone patterns that do not form one whole. One calm ground style: one stone pattern on the plaza, clear paths, soft edges, no random patches (memory lego-baseplate-ground, ART-ONE-WORLD-LOOK).
-- [ ] OP-1 Starter tavern must be perfect: rug skewed and half under the table, chairs untidy; every layout straight, centred, no overlap, with a test.
-- [ ] OP-2 'Out of turnips' toast stays on screen (three shots).
-- [ ] OP-3 Kitchen hearth / chimney looks detached and floating; room looks cut off and messy.
-- [ ] OP-4 Half-transparent ghost mug on the bar; tap handles look odd; camera very close.
+- [x] OP-1 Starter tavern must be perfect: rug skewed and half under the table, chairs untidy; every layout straight, centred, no overlap, with a test. (art/tavern-neat 17 Dec: no pinwheel chairs on any shape (start table: chairs on both ends + two side by side behind; round table: two square pairs); the 3 x 2 rug cannot centre under a 2 x 2 table, so it lies flush in front of the bench nook; old untouched starter groups are tidied once on load (shared/src/starterTidy.ts, nothing the player moved); guard shared/src/starterNeat.test.ts.)
+- [x] OP-2 'Out of turnips' toast stays on screen (three shots). (17 Dec: the supply line goes by itself after its reading time + 2.5 s; it may speak once more on the next walk into the tavern or when the shortage changes.)
+- [x] OP-3 Kitchen hearth / chimney looks detached and floating; room looks cut off and messy. (17 Dec: the stove flue is a short stovepipe with a rain cap, no pipe ending in mid-air; the annex hearth's stack is squat on a stone collar over the wall top. Reproduced on an old open-annex save. OPEN: 'room looks cut off' = the open annex / wall cut-away seen zoomed in; not changed.)
+- [x] OP-4 Half-transparent ghost mug on the bar; tap handles look odd; camera very close. (17 Dec: the ghost mug was the TIP JAR: oak foot, brass rim, twine band, tag and seed coins now; tap handles are round tapered beer-tap handles; the gauge tubes are light glass, not black posts. Camera: a new tavern arrives at zoom 0.70 on 412x915; the photos are pinch-zoomed near the max 3, limits not changed.)
 - [ ] OP-5 Mine: grey see-through squares over the ore rocks (with the mine/crypt feel job).
 - [x] OP-6 Old crypt walls with glowing rims (walls 17 Dec, live).
 - [x] OP-7 See-through hotbar slots (calm UI 17 Dec, live).

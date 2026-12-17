@@ -281,5 +281,6 @@ export * from './interactiveFurniture.ts';
 export * from './snowPlay.ts';
 
 export * from './innFurnishing.ts';
+export * from './starterTidy.ts';
 export * from './cellarFurnishing.ts';
 export * from './rodUpgrades.ts';

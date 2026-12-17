@@ -129,7 +129,7 @@
       },
       "chair_front": {
         "x": 208,
-        "y": 352
+        "y": 288
       },
       "brewing_barrel": {
         "x": 144,
@@ -175,7 +175,7 @@
       "chair_left": { "x": 144, "y": 384 },
       "chair_right": { "x": 240, "y": 384 },
       "chair_back": { "x": 176, "y": 352 },
-      "chair_front": { "x": 208, "y": 416 },
+      "chair_front": { "x": 208, "y": 352 },
       "brewing_barrel": { "x": 80, "y": 32 },
       "stove": { "x": 384, "y": 32 },
       "serving_hatch": { "x": 352, "y": 192 }
@@ -277,7 +277,7 @@
       },
       "chair_front": {
         "x": 80,
-        "y": 416
+        "y": 352
       },
       "brewing_barrel": {
         "x": 112,
@@ -431,7 +431,7 @@
       },
       "chair_front": {
         "x": 80,
-        "y": 352
+        "y": 288
       },
       "brewing_barrel": {
         "x": 16,
@@ -599,7 +599,7 @@
       },
       "chair_front": {
         "x": 304,
-        "y": 448
+        "y": 384
       },
       "brewing_barrel": {
         "x": 208,
@@ -739,7 +739,7 @@
       },
       "chair_front": {
         "x": 208,
-        "y": 352
+        "y": 288
       },
       "brewing_barrel": {
         "x": 144,
