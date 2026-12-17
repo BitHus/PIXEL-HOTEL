@@ -17,12 +17,18 @@
 // TOWN PARK (L2e S2, PB_PARK + PB_PRESENCE): 'park' is a data space like the square (the lakeside walk grid, ten bench seats); joining
 // or watching it while PB_PARK is off = space_closed, and the sweep empties it when the flag goes off. Chat, cards, mutes, reports as in
 // the square (they follow c.space).
+// NEWCOMERS VISIBLE (owner 17 Dec, PB_NEWCOMERS + PB_WATCH + PB_PRESENCE): a watcher whose `watch` carries a valid look is granted
+// newcomer (hello newcomer: true) and ALSO stands in the watched space as a nameless member (LiveSpace.joinNewcomer: name '', newcomer
+// true, its own per-space cap LIVE_NEWCOMER_SPACE_MAX; account players keep all LIVE_SPACE_MAX places). It may then walk and sit there,
+// nothing else: chat, emote, profile, mute, report, doors and join stay a breach like for any watcher. A walk or sit it cannot do now
+// (not in a space, the space full, a bad path, the flag off) is dropped QUIETLY (a watcher client stops on any error). Caps apart from
+// the watch caps: config.newcomerMax on the server, config.newcomerPerIp per client IP. No DB row, no name, nothing kept after it goes.
 
 import {
   LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
   LIVE_SPACE_MAX, LIVE_WATCH_GAP_MS, LIVE_WATCH_IDLE_MS, LIVE_WS_PATH, liveSpaceDef, newChatGate, parseClientMessage, watcherView, type ChatGateState,
   LIVE_DOORS_GAP_MS, liveRoomId, pickOpenDoors, type DoorHost,
-  takeToken, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
+  takeToken, LIVE_NEWCOMER_SPACE_MAX, type AvatarLook, type LiveBucket, type LiveClientMessage, type LiveErrorCode, type LiveServerMessage, type LiveSpaceDef, type LiveSpaceId,
 } from '@pixel-hotel/shared';
 import type { IncomingMessage, Server } from 'node:http';
 import type { Duplex } from 'node:stream';
@@ -81,6 +87,9 @@ interface Conn {
   watchedAt: number;
   /** OPEN DOORS: when this socket last asked for the list. */
   doorsAt: number;
+  /** NEWCOMERS: the look this watcher sent (null = a plain watcher, never seen); member = it stands in c.watch as a newcomer now. */
+  newcomerLook: AvatarLook | null;
+  newcomerIn: boolean;
 }
 
 export interface LiveHub {
@@ -92,6 +101,8 @@ export interface LiveHub {
   spaceSize: (id: LiveSpaceId) => number;
   /** WATCH: read-only watchers of a space now. */
   watchers: (id: LiveSpaceId) => number;
+  /** NEWCOMERS: newcomer members of a space now. */
+  newcomers: (id: LiveSpaceId) => number;
 }
 
 export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
@@ -108,7 +119,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
   // F8 player card: the public profile of a member in the same space (ws/profile.ts).
   const profiles = createLiveProfiles({ db, conns: () => conns, send: (c, m) => send(c as Conn, m), roomOpen: deps.roomOpen });
 
-  const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK'): boolean => isOn(db, config.flagEnv, f);
+  const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK' | 'PB_NEWCOMERS'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
     if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
   };
@@ -116,7 +127,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     let forWatch: LiveServerMessage | null | undefined;
     for (const c of conns) {
       if (c.space === space && c.sid !== except) send(c, m);
-      else if (c.watch === space) {
+      else if (c.watch === space && c.sid !== except) {
         if (forWatch === undefined) forWatch = watcherView(m);
         if (forWatch) send(c, forWatch);
       }
@@ -136,17 +147,62 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       }
       if (all >= config.watchMax || fromIp >= config.watchPerIp) return refuse(c, 'server_full');
       c.watcher = true;
-      send(c, { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true });
+      // NEWCOMERS: a look with the first watch (and the switch on) = this socket may be seen; the look is kept for space changes.
+      if (m.look && on('PB_NEWCOMERS')) c.newcomerLook = m.look;
+      send(c, c.newcomerLook ? { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true, newcomer: true } : { t: 'hello', you: c.sid, v: LIVE_PROTOCOL_VERSION, watch: true });
     } else if (t - c.watchedAt < LIVE_WATCH_GAP_MS) return; // a fast switcher is dropped quietly
+    else if (c.newcomerLook && m.look) c.newcomerLook = m.look; // a changed outfit comes with the next place
     c.watchedAt = t;
     const s = spaceFor(m.space, 0);
     if (!s) return send(c, { t: 'error', code: 'no_space' });
+    leaveNewcomer(c);
     c.watch = s;
+    joinNewcomer(c, s, t);
     const state = watcherView({ t: 'space_state', space: s.def.id, members: s.views(), at: t });
     if (state) send(c, state);
   };
+  /** NEWCOMERS: stand in the watched space when the switch is on and the caps allow (else it simply stays a watcher there). */
+  const joinNewcomer = (c: Conn, s: LiveSpace, t: number): void => {
+    if (!c.newcomerLook || !on('PB_NEWCOMERS')) return;
+    let all = 0;
+    let fromIp = 0;
+    for (const o of conns) {
+      if (o === c || !o.newcomerIn) continue;
+      all++;
+      if (o.ip === c.ip) fromIp++;
+    }
+    if (all >= config.newcomerMax || fromIp >= config.newcomerPerIp) return;
+    const r = s.joinNewcomer({ sid: c.sid, look: c.newcomerLook }, t, LIVE_NEWCOMER_SPACE_MAX);
+    if (!r.ok) return;
+    c.newcomerIn = true;
+    broadcast(s, { t: 'joined', member: r.member }, c.sid);
+  };
+  /** NEWCOMERS: out of the watched space as a member (the socket stays a watcher). */
+  const leaveNewcomer = (c: Conn): void => {
+    const s = c.watch;
+    if (!c.newcomerIn || !s) return;
+    c.newcomerIn = false;
+    s.leave(c.sid);
+    broadcast(s, { t: 'left', sid: c.sid }, c.sid);
+  };
+  /** NEWCOMERS: a walk or sit of a newcomer member; anything it cannot do now is dropped quietly (no error: a watcher stops on one). */
+  const newcomerMove = (c: Conn, m: Extract<LiveClientMessage, { t: 'walk' } | { t: 'sit' }>, t: number): void => {
+    const s = c.watch;
+    if (!c.newcomerIn || !s || !on('PB_NEWCOMERS')) return;
+    c.watchedAt = t; // a newcomer walking about is not idle
+    if (m.t === 'walk') {
+      const r = s.walk(c.sid, { x: m.x, y: m.y }, t);
+      if (r.ok) broadcast(s, { t: 'avatar_path', sid: c.sid, path: r.path, at: r.at });
+      return;
+    }
+    const r = s.sit(c.sid, m.uid, m.index, t);
+    if (!r.ok) return;
+    broadcast(s, { t: 'avatar_path', sid: c.sid, path: r.path, at: r.at });
+    broadcast(s, { t: 'sat', sid: c.sid, uid: m.uid, index: m.index, x: r.spot.x, y: r.spot.y, facing: r.spot.facing });
+  };
   const refuse = (c: Conn, code: LiveErrorCode, closeCode: number = LIVE_CLOSE.policy): void => {
     send(c, { t: 'error', code });
+    leaveNewcomer(c);
     leaveSpace(c);
     c.ws.close(closeCode, code);
   };
@@ -205,9 +261,12 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (m.t === 'ping') return send(c, { t: 'pong', at: t });
         if (m.t === 'watch') return watch(c, m, t);
         if (m.t === 'leave') {
+          leaveNewcomer(c);
           c.watch = null;
           return;
         }
+        // NEWCOMERS: a granted newcomer may walk and sit (quietly dropped when it cannot now); for a plain watcher it stays a breach.
+        if ((m.t === 'walk' || m.t === 'sit') && c.newcomerLook) return newcomerMove(c, m, t);
         return refuse(c, 'bad_message', LIVE_CLOSE.breach);
       }
       if (m.t === 'watch') return watch(c, m, t);
@@ -282,6 +341,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
       ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, doorsAt: -Infinity,
+      newcomerLook: null, newcomerIn: false,
     };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
@@ -306,6 +366,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       }
     });
     ws.on('close', () => {
+      leaveNewcomer(c);
       c.watch = null;
       leaveSpace(c);
       if (c.accountId !== null) markOffline(db, c.accountId, c.sid);
@@ -340,6 +401,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const wsOn = on('PB_WS');
     const presenceOn = on('PB_PRESENCE');
     const parkOff = !on('PB_PARK');
+    const newcomersOff = !on('PB_NEWCOMERS');
     if (t - lastPrune >= LIVE_PRUNE_MS) {
       lastPrune = t;
       pruneChat(db, t);
@@ -355,6 +417,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         if (!presenceOn || !on('PB_WATCH') || (parkOff && c.watch?.def.id === 'park')) refuse(c, 'space_closed', LIVE_CLOSE.off);
         else if (t - c.watchedAt > LIVE_WATCH_IDLE_MS) refuse(c, 'idle', LIVE_CLOSE.idle);
         else if (t - c.heard > LIVE_SILENCE_MS) refuse(c, 'bad_message', LIVE_CLOSE.silent);
+        else if (newcomersOff) leaveNewcomer(c); // NEWCOMERS switched off: unseen again at once, still watching
       } else if (c.accountId === null && t - c.opened > LIVE_AUTH_MS) refuse(c, 'unauthorized', LIVE_CLOSE.silent);
       else if (check && !check.ok) refuse(c, 'unauthorized');
       else if (check?.ok && check.name !== c.name) refuse(c, 'no_public_name');
@@ -392,5 +455,6 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       for (const c of conns) if (c.watch && c.watch.def.id === id) n++;
       return n;
     },
+    newcomers: (id) => spaces.get(id)?.newcomers ?? 0,
   };
 }

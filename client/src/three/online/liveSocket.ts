@@ -2,7 +2,8 @@
 // with backoff (1, 2, 5, 10, 30 s) after a drop, re-join the last space after a reconnect. A refusal that will not change by trying
 // again (not_tester, guest_not_allowed, no_public_name, too_old, unauthorized, replaced) stops the reconnects. WATCH (owner L20): watch(space)
 // opens a READ-ONLY socket without a token ({t:'watch'} instead of auth); a refusal or a drop of a watch socket stops it (no retry loop:
-// the wiring watches again on the next place change). The WebSocket class and the
+// the wiring watches again on the next place change). NEWCOMERS (owner 17 Dec): watch(space, look) sends the look too; when the server's
+// hello says newcomer, walk and sit go out on the watch socket (nothing else ever does). The WebSocket class and the
 // timers are passed in, so it runs in tests without a network. It only sends requests and hands server messages on; it draws nothing.
 import {
   backoffJitterMs, backoffMs, LIVE_PING_MS, LIVE_PROTOCOL_VERSION, type AvatarLook, type ChatReportKind, type EmoteId, type LiveErrorCode, type LiveServerMessage, type LiveSpaceId, type LiveWatchSpace,
@@ -62,6 +63,9 @@ export class LiveSocket {
   private wanted: { space: LiveSpaceId; look: AvatarLook } | null = null;
   /** WATCH: the space watched read-only (no token sent); null = a member socket. */
   private watching: LiveWatchSpace | null = null;
+  /** NEWCOMERS: the look sent with watch (null = a plain watcher) and whether the server's hello granted newcomer. */
+  private watchLook: AvatarLook | null = null;
+  private granted = false;
   private readonly listeners = new Set<(m: LiveServerMessage) => void>();
 
   constructor(private readonly deps: LiveSocketDeps) {}
@@ -84,7 +88,7 @@ export class LiveSocket {
     this.hello = false;
     const s = this.deps.makeSocket(this.deps.url);
     this.sock = s;
-    s.onopen = () => s.send(JSON.stringify(watching ? { t: 'watch', space: watching, v: LIVE_PROTOCOL_VERSION } : { t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
+    s.onopen = () => s.send(JSON.stringify(watching ? this.watchMsg(watching) : { t: 'auth', token, v: LIVE_PROTOCOL_VERSION }));
     s.onmessage = (e) => this.receive(e.data);
     s.onerror = () => {};
     s.onclose = () => this.dropped(s);
@@ -94,6 +98,8 @@ export class LiveSocket {
   stop(): void {
     this.wanted = null;
     this.watching = null;
+    this.watchLook = null;
+    this.granted = false;
     this.hello = false; // the next join / watch opens a fresh socket (the old one's close is ignored)
     this.status = 'stopped';
     this.clearTimers();
@@ -111,16 +117,31 @@ export class LiveSocket {
   }
 
   /** WATCH (owner L20): see a space read-only, without an account (a new socket, or a space change on the open watch socket). */
-  watch(space: LiveWatchSpace): void {
+  watch(space: LiveWatchSpace, look: AvatarLook | null = null): void {
     if (this.watching === null && this.status !== 'off' && this.status !== 'stopped') this.stop(); // a member socket is closed first
     this.watching = space;
-    if (this.hello) this.raw({ t: 'watch', space, v: LIVE_PROTOCOL_VERSION });
+    this.watchLook = look ? joinLook(look) : null;
+    if (this.hello) this.raw(this.watchMsg(space));
     else this.start();
+  }
+
+  private watchMsg(space: LiveWatchSpace): object {
+    return this.watchLook ? { t: 'watch', space, v: LIVE_PROTOCOL_VERSION, look: this.watchLook } : { t: 'watch', space, v: LIVE_PROTOCOL_VERSION };
   }
 
   /** True while this is a read-only watch socket. */
   get watchOnly(): boolean {
     return this.watching !== null;
+  }
+
+  /** NEWCOMERS: the server granted this watch socket to be seen (hello newcomer: true); walk and sit may go out. */
+  get newcomer(): boolean {
+    return this.watching !== null && this.granted && this.hello;
+  }
+
+  /** May a request go out now: a member socket after hello; on a watch socket only walk / sit of a granted newcomer. */
+  private canAct(move = false): boolean {
+    return this.hello && (!this.watching || (move && this.granted));
   }
 
   leave(): void {
@@ -129,35 +150,35 @@ export class LiveSocket {
   }
 
   walk(x: number, y: number): void {
-    if (this.hello) this.raw({ t: 'walk', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
+    if (this.canAct(true)) this.raw({ t: 'walk', x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
   }
 
   sit(uid: number, index: number): void {
-    if (this.hello) this.raw({ t: 'sit', uid, index });
+    if (this.canAct(true)) this.raw({ t: 'sit', uid, index });
   }
 
   emote(id: EmoteId): void {
-    if (this.hello) this.raw({ t: 'emote', id });
+    if (this.canAct()) this.raw({ t: 'emote', id });
   }
 
   /** S3: one public line to the space (the server filters, rate-limits and may refuse with chat_refused). */
   chat(text: string): void {
-    if (this.hello) this.raw({ t: 'chat', text });
+    if (this.canAct()) this.raw({ t: 'chat', text });
   }
 
   /** S3: mute (on) or unmute a member for me (kept on the server). */
   mute(sid: number, on: boolean): void {
-    if (this.hello) this.raw({ t: 'mute', sid, on });
+    if (this.canAct()) this.raw({ t: 'mute', sid, on });
   }
 
   /** S3: report a member (and one of its lines). */
   report(sid: number, kind: ChatReportKind, lineId?: number): void {
-    if (this.hello) this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
+    if (this.canAct()) this.raw(lineId === undefined ? { t: 'report', sid, kind } : { t: 'report', sid, kind, lineId });
   }
 
   /** F8 player card: ask the public profile of a member in my space (answer: { t: 'profile' } or error no_member / busy). */
   profile(sid: number): void {
-    if (this.hello) this.raw({ t: 'profile', sid });
+    if (this.canAct()) this.raw({ t: 'profile', sid });
   }
 
   /** OPEN DOORS: ask the listed rooms open now (answer: { t: 'doors' }; the server drops one asked within LIVE_DOORS_GAP_MS). */
@@ -204,6 +225,7 @@ export class LiveSocket {
       this.status = 'open';
       this.tries = 0;
       this.lastError = null;
+      this.granted = this.watching !== null && this.watchLook !== null && m.newcomer === true;
       this.schedulePing();
       if (this.wanted) this.raw({ t: 'join', ...this.wanted });
     } else if (m.t === 'error') {

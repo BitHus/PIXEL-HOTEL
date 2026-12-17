@@ -42,7 +42,7 @@ import { createVisit3d, type Visit3d } from './visit3d.ts';
 import { createVisitPanel3d, type VisitPanel3d } from './visitPanel3d.ts';
 import { createWatchOffer3d } from './watchOffer3d.ts';
 import { createGifts3d, type Gifts3d } from './gifts3d.ts';
-import { mayWatch, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { mayWatch, newcomerSends, newcomersOnByHealth, WATCH_HOLD_MS, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 import { createOpenDoors3d, type OpenDoors3d } from './openDoors3d.ts';
 import { refreshReception, setOnlineLinks } from './onlineLinks.ts';
 import { applyDoors, doorsAskDue, doorsSpace, listedHere, newDoorsState, todayExtrasOf, visitAgain as recentDoor } from './openDoorsModel.ts';
@@ -256,6 +256,10 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   // WATCH (owner L20): the space watched read-only now, the server's switch (health), and a hold after a refusal or drop.
   let watching: LiveWatchSpace | null = null;
   let watchServerOn: boolean | null = null;
+  /** NEWCOMERS VISIBLE (owner 17 Dec): the server shows watchers as newcomers (health PB_NEWCOMERS): only then is the look sent. */
+  let newcomersServerOn = false;
+  /** NEWCOMERS: this watch socket stands in the watched space as a newcomer now (walks and sits go out). */
+  const seenNow = (): boolean => newcomerSends({ watching, granted: socket.newcomer, storeSpace: store.space, standing: store.standing });
   let watchAsking = false;
   let watchAskedAt = -Infinity;
   let watchHeldUntil = 0;
@@ -265,6 +269,7 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     socket.stop();
     store.clear();
     remote.clear();
+    walks.reset();
     offer.hide();
     if (hold) watchHeldUntil = performance.now() + WATCH_HOLD_MS;
   }
@@ -277,9 +282,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
       .then((r) => r.json())
       .then((h: unknown) => {
         watchServerOn = watchOnByHealth(h);
+        newcomersServerOn = newcomersOnByHealth(h);
       })
       .catch(() => {
         watchServerOn = false;
+        newcomersServerOn = false;
       })
       .finally(() => {
         watchAsking = false;
@@ -332,6 +339,11 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
     if (watching) {
       // A watcher is silent: no toasts; a refusal holds watching for a while (never a reconnect loop).
       if (m.t === 'error') stopWatch(true);
+      // NEWCOMERS: put in the space at the server's arrival spot: walk it to where we stand (as a member does).
+      if (m.t === 'space_state' && seenNow()) {
+        walks.reset();
+        walks.push(d.me.pos);
+      }
       return;
     }
     if (m.t === 'space_state') {
@@ -409,14 +421,16 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
   d.me.follow = (path, arrive = null, ring = false) => {
     const end = path[path.length - 1];
     wake();
-    if (joined && end && !onFixedSeat(defFor(joined), end)) walks.push(end);
+    const here = joined ?? (seenNow() ? watching : null);
+    if (here && end && !onFixedSeat(defFor(here), end)) walks.push(end);
     follow(path, arrive, ring);
   };
   const sit = d.me.sit.bind(d.me);
   d.me.sit = (at: Point & { index?: number }, yaw, seatY) => {
     sit(at, yaw, seatY);
     wake();
-    const def = joined ? defFor(joined) : null;
+    const here = joined ?? (seenNow() ? watching : null);
+    const def = here ? defFor(here) : null;
     const uid = def ? seatUidAt(def, at) : null;
     if (uid !== null && typeof at.index === 'number') socket.sit(uid, at.index);
   };
@@ -632,14 +646,26 @@ export function setupOnline3d(d: Online3dDeps): Online3d | null {
           remote.clear();
         }
         watching = w;
-        socket.watch(w);
+        // NEWCOMERS: the look goes along only while the server shows newcomers (no look to a server that would not use it).
+        socket.watch(w, newcomersServerOn ? look : null);
       }
     }
     if (!watching) return;
     if (store.space !== watching) return remote.clear();
     const drawn = store.avatars(now);
     remote.update(drawn, d.me.pos, phone ? REMOTE_DRAW_MAX_PHONE : REMOTE_DRAW_MAX, defFor(watching), now);
-    if (watchOfferDue({ watching: true, others: drawn.length, offered: offer.offered })) offer.show();
+    const seen = seenNow();
+    if (seen) {
+      // NEWCOMERS: the own walks go out like a member's (a stop short of the target too).
+      const walking = d.me.c.walking;
+      const last = walks.lastSent;
+      if (wasWalking && !walking && !d.me.c.seated && last && Math.hypot(last.x - d.me.pos.x, last.y - d.me.pos.y) > STOP_SEND_PX) walks.push(d.me.pos);
+      wasWalking = walking;
+      const send = walks.tick(now);
+      if (send) socket.walk(send.x, send.y);
+    }
+    const others = drawn.filter((a) => !a.self).length;
+    if (watchOfferDue({ watching: true, others, offered: offer.offered })) offer.show(seen);
   }
 
   // The Online card: status, public name, visit a room by public name, leave, open or close your own door.

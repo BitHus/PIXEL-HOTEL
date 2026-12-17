@@ -17,6 +17,8 @@ interface MemberState {
   facing: Facing;
   seat: { uid: number; index: number } | null;
   lastEmote: number;
+  /** NEWCOMERS VISIBLE: a nameless member without an account (accountId 0, name ''). */
+  newcomer: boolean;
 }
 
 export type SpaceResult<T> = ({ ok: true } & T) | { ok: false; code: LiveErrorCode };
@@ -39,8 +41,17 @@ export class LiveSpace {
     return this.members.size;
   }
 
+  /** NEWCOMERS VISIBLE: newcomer members here (they have their own cap; account players never wait for them). */
+  get newcomers(): number {
+    let n = 0;
+    for (const m of this.members.values()) if (m.newcomer) n++;
+    return n;
+  }
+
   view(m: MemberState): LiveMember {
-    return { sid: m.sid, name: m.name, look: m.look, path: m.path, at: m.at, facing: m.facing, seat: m.seat };
+    const v: LiveMember = { sid: m.sid, name: m.name, look: m.look, path: m.path, at: m.at, facing: m.facing, seat: m.seat };
+    if (m.newcomer) v.newcomer = true;
+    return v;
   }
 
   views(): LiveMember[] {
@@ -55,11 +66,23 @@ export class LiveSpace {
   /** A new member stands at the arrival point. */
   join(input: { sid: number; accountId: number; name: string; look: AvatarLook }, now: number): SpaceResult<{ member: LiveMember }> {
     if (this.members.has(input.sid)) return { ok: false, code: 'bad_message' };
-    if (this.members.size >= this.cap) return { ok: false, code: 'space_full' };
+    // Account players count only themselves: newcomers never take their places.
+    if (this.members.size - this.newcomers >= this.cap) return { ok: false, code: 'space_full' };
+    return { ok: true, member: this.add({ ...input, newcomer: false }, now) };
+  }
+
+  /** NEWCOMERS VISIBLE: a nameless member without an account (its own cap per space), at the arrival point like everyone. */
+  joinNewcomer(input: { sid: number; look: AvatarLook }, now: number, cap: number): SpaceResult<{ member: LiveMember }> {
+    if (this.members.has(input.sid)) return { ok: false, code: 'bad_message' };
+    if (this.newcomers >= cap) return { ok: false, code: 'space_full' };
+    return { ok: true, member: this.add({ sid: input.sid, accountId: 0, name: '', look: input.look, newcomer: true }, now) };
+  }
+
+  private add(input: { sid: number; accountId: number; name: string; look: AvatarLook; newcomer: boolean }, now: number): LiveMember {
     const a = this.def.arrival;
     const m: MemberState = { ...input, path: [{ x: a.x, y: a.y }], at: now, facing: 'up', seat: null, lastEmote: -Infinity };
     this.members.set(input.sid, m);
-    return { ok: true, member: this.view(m) };
+    return this.view(m);
   }
 
   leave(sid: number): boolean {

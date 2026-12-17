@@ -2,7 +2,8 @@
 import { START_LOOK, type LiveServerMessage } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { LiveSocket, type SocketLike } from './liveSocket.ts';
-import { mayWatch, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
+import { PresenceStore } from './presence.ts';
+import { mayWatch, newcomerSends, newcomersOnByHealth, watchHealthDue, watchOfferDue, watchOnByHealth, watchWanted } from './watchSquare.ts';
 
 class FakeSocket implements SocketLike {
   readyState = 0;
@@ -127,5 +128,75 @@ describe('LiveSocket watch mode', () => {
     expect(r.live.watchOnly).toBe(false);
     r.sockets[1]!.open();
     expect(r.sockets[1]!.sent).toEqual([{ t: 'auth', token: 'tok', v: 1 }]);
+  });
+});
+
+describe('NEWCOMERS VISIBLE (owner 17 Dec)', () => {
+  it('the look goes along only while health lists PB_NEWCOMERS with the watch flags', () => {
+    expect(newcomersOnByHealth({ flags: ['PB_WS', 'PB_PRESENCE', 'PB_WATCH', 'PB_NEWCOMERS'] })).toBe(true);
+    expect(newcomersOnByHealth({ flags: ['PB_WS', 'PB_PRESENCE', 'PB_WATCH'] })).toBe(false);
+    expect(newcomersOnByHealth({ flags: ['PB_WS', 'PB_PRESENCE', 'PB_NEWCOMERS'] })).toBe(false);
+    expect(newcomersOnByHealth(null)).toBe(false);
+  });
+  it('walks go out only when granted AND standing in the watched space', () => {
+    const base = { watching: 'square' as const, granted: true, storeSpace: 'square' as const, standing: true };
+    expect(newcomerSends(base)).toBe(true);
+    expect(newcomerSends({ ...base, granted: false })).toBe(false);
+    expect(newcomerSends({ ...base, standing: false })).toBe(false);
+    expect(newcomerSends({ ...base, storeSpace: 'hotel' })).toBe(false);
+    expect(newcomerSends({ ...base, watching: null })).toBe(false);
+  });
+  it('LiveSocket: watch with a look sends it; walk / sit only after hello newcomer; chat, emote, profile never', () => {
+    const r = rig(null);
+    r.live.watch('square', { ...START_LOOK });
+    const s = r.sockets[0]!;
+    s.open();
+    expect(s.sent[0]).toMatchObject({ t: 'watch', space: 'square', v: 1, look: { top: START_LOOK.top } });
+    s.server({ t: 'hello', you: 4, v: 1, watch: true, newcomer: true });
+    expect(r.live.newcomer).toBe(true);
+    r.live.walk(10, 20);
+    r.live.sit(0, 1);
+    r.live.chat('hi');
+    r.live.emote('wave');
+    r.live.profile(3);
+    r.live.mute(3, true);
+    r.live.report(3, 'rude');
+    expect(s.sent.slice(1)).toEqual([{ t: 'walk', x: 10, y: 20 }, { t: 'sit', uid: 0, index: 1 }]);
+    // A space change keeps the look.
+    r.live.watch('hotel', { ...START_LOOK });
+    expect(s.sent[3]).toMatchObject({ t: 'watch', space: 'hotel', look: { top: START_LOOK.top } });
+  });
+  it('LiveSocket: an old server (hello without newcomer) or no look = nothing but watch goes out', () => {
+    const r = rig(null);
+    r.live.watch('square', { ...START_LOOK });
+    r.sockets[0]!.open();
+    r.sockets[0]!.server({ t: 'hello', you: 4, v: 1, watch: true });
+    expect(r.live.newcomer).toBe(false);
+    r.live.walk(10, 20);
+    r.live.sit(0, 1);
+    expect(r.sockets[0]!.sent).toHaveLength(1);
+    const r2 = rig(null);
+    r2.live.watch('square');
+    r2.sockets[0]!.open();
+    expect(r2.sockets[0]!.sent).toEqual([{ t: 'watch', space: 'square', v: 1 }]);
+    r2.sockets[0]!.server({ t: 'hello', you: 4, v: 1, watch: true, newcomer: true });
+    expect(r2.live.newcomer).toBe(false);
+    r2.live.walk(1, 1);
+    expect(r2.sockets[0]!.sent).toHaveLength(1);
+  });
+});
+
+describe('PresenceStore newcomers', () => {
+  it('marks newcomer members and knows when the own sid stands in the space', () => {
+    const st = new PresenceStore();
+    st.apply({ t: 'hello', you: 7, v: 1, watch: true, newcomer: true }, 0);
+    const mem = (sid: number, newcomer: boolean) => ({ sid, name: '', look: { ...START_LOOK }, path: [{ x: 1, y: 1 }], at: 0, facing: 'down' as const, seat: null, ...(newcomer ? { newcomer: true as const } : {}) });
+    st.apply({ t: 'space_state', space: 'square', members: [mem(3, false)], at: 0 }, 0);
+    expect(st.standing).toBe(false);
+    st.apply({ t: 'joined', member: mem(7, true) }, 0);
+    expect(st.standing).toBe(true);
+    const all = st.avatars(0);
+    expect(all.find((a) => a.sid === 7)).toMatchObject({ self: true, newcomer: true });
+    expect(all.find((a) => a.sid === 3)?.newcomer).toBe(false);
   });
 });
