@@ -619,10 +619,38 @@ export function saveKey(version = SAVE_VERSION): string {
   return `${SAVE_KEY_PREFIX}${version}`;
 }
 
-/** The save text for a state. */
+// PERF 17 DEC (docs/PERF-17DEC.md): the ledger is about 90% of a save (up to LEDGER_TRIM_AT entries) and every write stringified it all
+// again. Ledger entries are never changed once written (applyChange appends a new object, foldLedger keeps the newest ones), so each
+// entry's JSON is remembered by its object. The text is the SAME string JSON.stringify(file) gives (save.test.ts proves it).
+const entryText = new WeakMap<object, string>();
+const LEDGER_MARK = '\u0001pb-ledger\u0001';
+const LEDGER_SLOT = `"ledger":${JSON.stringify(LEDGER_MARK)}`;
+
+function ledgerText(ledger: readonly unknown[]): string {
+  let out = '[';
+  for (let i = 0; i < ledger.length; i++) {
+    const e = ledger[i];
+    const keep = typeof e === 'object' && e !== null;
+    let s = keep ? entryText.get(e) : undefined;
+    if (s === undefined) {
+      s = JSON.stringify(e) ?? 'null';
+      if (keep) entryText.set(e, s);
+    }
+    out += i === 0 ? s : `,${s}`;
+  }
+  return `${out}]`;
+}
+
+/** The save text for a state (= JSON.stringify({ version, savedAt, state }), with the ledger entries' text cached). */
 export function toSaveText(state: GameState, savedAt: number): string {
-  const file: SaveFile = { version: SAVE_VERSION, savedAt, state };
-  return JSON.stringify(file);
+  const ledger = (state as { ledger?: unknown }).ledger;
+  if (!Array.isArray(ledger) || ledger.length === 0) return JSON.stringify({ version: SAVE_VERSION, savedAt, state } satisfies SaveFile);
+  const file = { version: SAVE_VERSION, savedAt, state: { ...state, ledger: LEDGER_MARK } };
+  const text = JSON.stringify(file);
+  // The slot is a real key: a player's text containing it would be escaped (\"), so the first match is the state's ledger.
+  const at = text.indexOf(LEDGER_SLOT);
+  if (at < 0 || text.indexOf(LEDGER_SLOT, at + 1) >= 0) return JSON.stringify({ version: SAVE_VERSION, savedAt, state } satisfies SaveFile);
+  return `${text.slice(0, at)}"ledger":${ledgerText(ledger)}${text.slice(at + LEDGER_SLOT.length)}`;
 }
 
 /**

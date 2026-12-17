@@ -2,6 +2,7 @@
 // (shared/src/questBoard.ts); a ready row has a Claim button that pays gold. No timers, no streaks, nothing to buy.
 // Row = icon, text + progress bar, and at the right the reward chip (open), the Claim button (ready) or a Done stamp.
 
+import { drawWhenShown } from './lazyDraw.ts';
 import type { QuestBoard, QuestRow, SurveyBoard } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { panelShell, tabBar } from './panelShell.ts';
@@ -178,17 +179,20 @@ export function createQuestPanel(parent: HTMLElement, take: (claimId: string) =>
     shell.body.scrollTop = keep;
   }
 
+  // PERF 17 DEC: a closed quest panel redraws when it opens, not on every bag change (lazyDraw.ts).
+  const redraw = drawWhenShown(shell.el, draw);
+
   return {
     el: shell.el,
     refresh(b, step = null) {
       board = b;
       firstStep = step;
-      draw();
+      redraw();
     },
     setSurvey(b) {
       survey = b;
       surveyTab.hidden = b === null;
-      draw();
+      redraw();
     },
   };
 }

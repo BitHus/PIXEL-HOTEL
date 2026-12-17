@@ -2,6 +2,7 @@
 // right-edge button column and always end above the hotbar (ui.css). Panels are built with
 // panelShell.ts; the ✗ goes on the corner of the panel's frame.
 
+import { PANEL_SHOW_EVENT } from './lazyDraw.ts';
 import { panelPurse, syncPurses } from './panelShell.ts';
 
 export type PanelName = 'beach' | 'bag' | 'catalog' | 'room' | 'avatar' | 'chat' | 'settings' | 'workshop' | 'travel' | 'cooking' | 'brewing' | 'menu' | 'taps' | 'stash' | 'casks' | 'book' | 'quests' | 'skills' | 'account' | 'night' | 'renown' | 'commissions' | 'mugtower' | 'claw' | 'barrelbowling' | 'bardbeat' | 'trade' | 'goldExchange' | 'firstNight' | 'landNote' | 'riddle' | 'midwinter' | 'stall' | 'trynext' | 'squareBoard' | 'squareToday' | 'squareErrand' | 'pond' | 'townMap' | 'carnivalBooth' | 'carnivalPrize' | 'carnivalDarts' | 'showcase' | 'wardrobe' | 'rack';
@@ -48,6 +49,7 @@ export function createPanels(): Panels {
     if (now) {
       now.el.classList.remove('panel-leaving');
       now.el.hidden = false;
+      now.el.dispatchEvent(new Event(PANEL_SHOW_EVENT)); // PERF 17 DEC: a lazily drawn panel (lazyDraw.ts) catches up before onOpen
       now.onOpen?.();
       if (now.el.querySelector('.panel-purse')) syncPurses();
     }

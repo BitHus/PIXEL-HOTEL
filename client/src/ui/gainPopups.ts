@@ -17,6 +17,8 @@ import { pixelIconUrl } from './pixelIcons.ts';
 interface Shown {
   node: HTMLElement;
   born: number;
+  /** PERF 17 DEC: its width, measured once (a chip never changes size). */
+  w?: number;
 }
 
 export interface GainPopups {
@@ -101,6 +103,10 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?
     }
   };
 
+  let barH = 62;
+  let barAt = -Infinity;
+  let layerH = 0;
+
   return {
     show(gains, note) {
       if (document.hidden) return;
@@ -159,9 +165,15 @@ export function createGainPopups(parent: HTMLElement, enabled: boolean, onMoney?
       }
       // One row, centred above the head, rising a little while it lives; chips side by side.
       // Keep clear of the hotbar and its name plate at the bottom edge (--bar-h).
-      const barH = parseFloat(getComputedStyle(layer).getPropertyValue('--bar-h')) || 62;
-      const floorY = (layer.clientHeight || window.innerHeight) - barH - 80;
-      const widths = shown.map((s) => s.node.offsetWidth || 36);
+      // PERF 17 DEC: nothing shown = no layout reads; the bar height is read at most once a second (it was every frame).
+      if (shown.length === 0) return;
+      if (now - barAt > 1000) {
+        barH = parseFloat(getComputedStyle(layer).getPropertyValue('--bar-h')) || 62;
+        layerH = layer.clientHeight || window.innerHeight;
+        barAt = now;
+      }
+      const floorY = layerH - barH - 80;
+      const widths = shown.map((s) => (s.w ??= s.node.offsetWidth || 36));
       const total = widths.reduce((a, w) => a + w, 0) + 4 * Math.max(0, shown.length - 1);
       let x = head.x - total / 2;
       shown.forEach((s, i) => {

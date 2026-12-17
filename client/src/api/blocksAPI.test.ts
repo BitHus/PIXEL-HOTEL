@@ -211,6 +211,7 @@ describe('blocks through the GameAPI', () => {
     const { api, storage } = open(s);
     await api.enterRoom(s.player.hotelRoomId);
     expect(await api.placeBlock(9, 9, 'dirt')).toMatchObject({ kind: 'placed' });
+    api.flushSave(); // PERF 17 DEC: the page hides first (the pagehide flush writes the coalesced save)
     const again = LocalGameAPI.open(storage, clock, seededRng(2)).api;
     expect((await again.getRoom(s.player.hotelRoomId))!.blocks['9,9']![0]).toMatchObject({ id: 'dirt' });
     // A wall across row 9. A cell the avatar stands on is refused ('avatar'): it moves on and tries again.

@@ -23,6 +23,10 @@ import {
   isBlockId,
   isFoodSeed,
   isRoofBlock,
+  isPreciousBlock,
+  isRipe,
+  kindOf,
+  realmBlockId,
   isSaplingId,
   isSeedId,
   isSolid,
@@ -76,6 +80,7 @@ import type { RealmWalker } from './realmWalker.ts';
 import { BUCKET_TOOL } from './realmWater3d.ts';
 import { StairMatch, stairSample, stairTool } from './stairMatch.ts';
 import { CAN_TOOL } from './realmWatering3d.ts';
+import { startSweep, sweepOver, sweepTarget, type SweepLook, type SweepQueue } from './sweepQueue.ts';
 
 /** A held punch (finger or Action) repeats at this beat; the rule's cooldown (BLOCK_HIT_COOLDOWN_MS + skills) refuses anything faster. */
 export const REPEAT_MS = BLOCK_HIT_COOLDOWN_MS + 10;
@@ -111,6 +116,8 @@ export interface RealmInputHooks {
   /** True during the auto-hop pause after a place (clock s). */
   hopPaused(now: number): boolean;
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
+  /** HOLD AND SWEEP: one quiet punch at `cell`; out of reach the avatar walks closer (no hit on arrival: the hold's beat goes on). */
+  sweepHit?(cell: RealmCell): Promise<RealmResult | null>;
   /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
   harvest?: { now(): number | null; pick(cell: RealmCell): Promise<unknown> };
@@ -148,6 +155,8 @@ interface Held {
   anchor: Screen;
   at: number;
   placed: Set<string>;
+  /** HOLD AND SWEEP (punch presses on the land): the cells the finger passed over, broken one after the other (sweepQueue.ts). */
+  sweep?: SweepQueue;
 }
 
 const typing = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
@@ -519,6 +528,21 @@ export function createRealmInput3d(h: RealmInputHooks) {
     else void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, repeated);
   }
 
+  /** HOLD AND SWEEP: what a swept cell holds now (sweepQueue.ts decides what a passing drag takes). */
+  function sweepLook(c: RealmCell): SweepLook {
+    const g = h.grid();
+    const realm = h.realm();
+    if (!g || !realm) return 'none';
+    const plant = realm.plants[realmKey(c)];
+    if (plant) {
+      const at = h.harvest?.now();
+      return at != null && isRipe(plant, at) ? 'ripe' : 'growing';
+    }
+    if (!breakable(g, c.x, c.y, c.z)) return 'none';
+    const id = realmBlockId(kindOf(g, c.x, c.y, c.z));
+    return id && isPreciousBlock(id) ? 'precious' : 'block';
+  }
+
   /** A held press or the Action button repeats at the beat; the finger's target stays its world cell. */
   function repeat(): void {
     const now = h.clock();
@@ -527,6 +551,23 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const g = h.grid();
     const f = feet();
     if (!g || !f) return;
+    if (held.kind === 'punch' && held.sweep && h.sweepHit) {
+      // HOLD AND SWEEP: the block in work until it is gone, then the next swept one; out of reach the avatar walks closer first.
+      const t = sweepTarget(held.sweep, sweepLook);
+      if (!t) return;
+      held.cell = t;
+      if (!inRealmReach(f, t, h.bonus()) && h.walker()?.walking) return; // on the way: the beat waits for the arrival
+      lastRepeat = now;
+      const q = held.sweep;
+      void h.sweepHit(t).then((r) => {
+        // A swept cell that cannot be had (no way there, a plant's rule, a protected plot ...) is dropped, not tried every beat.
+        if (r?.kind === 'refused' && r.problem !== 'cooldown' && q.current === t) {
+          q.current = null;
+          q.currentLook = null;
+        }
+      });
+      return;
+    }
     const c = held.cell;
     if (held.kind === 'punch' && (stopAtPlant(c) || !breakable(g, c.x, c.y, c.z))) return;
     if (!inRealmReach(f, c, h.bonus())) return;
@@ -706,6 +747,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
         const b = body();
         if (b) kept = { t: { ...held.cell, kind: 'punch', n: hit.n }, x: b.x, z: b.z };
         lastRepeat = h.clock();
+        if (h.sweepHit) held.sweep = startSweep(held.cell, sweepLook(held.cell));
       }
       if (does === 'place' && g) held.placed.add(realmKey(placeCellOf(placeFace(g, hit))));
       if (does === 'plant') held.placed.add(realmKey(hit)); // FV5: the row starts on the pressed cell
@@ -718,6 +760,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
       const hit = pick(at);
       const f = feet();
       const g = h.grid();
+      if (held.kind === 'punch' && held.sweep && hit) {
+        // HOLD AND SWEEP: every block or ripe crop the finger passes joins the queue (reach is the hold's job: it walks closer).
+        held.anchor = at;
+        sweepOver(held.sweep, { x: hit.x, y: hit.y, z: hit.z }, sweepLook(hit));
+        return;
+      }
       if (!hit || !f || !g || !inRealmReach(f, hit, h.bonus())) return;
       held.anchor = at;
       if (held.kind === 'punch') {

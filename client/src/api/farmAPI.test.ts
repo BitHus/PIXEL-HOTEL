@@ -66,6 +66,7 @@ describe('the farm through the GameAPI', () => {
     expect(await api.getFarm()).toMatchObject({ growing: 6 });
     // Close the game and come back 20 minutes later: still growing by time.
     t += 20 * MIN;
+    api.flushSave(); // PERF 17 DEC: closing the page flushes the coalesced save
     const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
     again.roomDrops = false;
     expect(await again.getFarm()).toMatchObject({ ripe: 6, growing: 0 });

@@ -11,6 +11,7 @@
 // - RF (10 Dec): the Crafting tab ends with a 'Rare finds' header: the 12 pieces made around one rare find each (shared/src/rareFinds.ts).
 // - Bench (SH7 + GP3-3, 7 Dec; only with the benchTry hook): free-form discovery grid, ui/workshopBench.ts.
 
+import { drawWhenShown } from './lazyDraw.ts';
 import { rankName } from './rank.ts';
 import {
   FORGE,
@@ -390,11 +391,14 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
   };
 
+  // PERF 17 DEC: a closed Workshop redraws when it opens, not on every bag change (lazyDraw.ts).
+  const redraw = drawWhenShown(panel, draw);
+
   return {
     el: panel,
     refresh(p) {
       player = p;
-      draw();
+      redraw();
     },
     setTab,
   };
