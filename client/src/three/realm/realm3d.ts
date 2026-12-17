@@ -119,8 +119,8 @@ import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } fr
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { createPierTrail } from './pierTrail3d.ts';
-import { RareBlocks3d } from '../blocks/rareBlocks3d.ts';
-import { realmRareSpots } from './realmRares.ts';
+import { RareBlocks3d, type RareSpot } from '../blocks/rareBlocks3d.ts';
+import { realmRareSpots, realmRareSpotsChanged } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { createRealmTrees3d } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
@@ -336,6 +336,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   };
   // RARE BLOCKS (owner 7 Dec): emblems, pulse, night aura, motes and break sparks on the rare+ blocks of the land (blocks/rareBlockFx.ts).
   const rares = new RareBlocks3d(scene);
+  /** The rare spots drawn now (a full scan on entry, then only the changed chunks: realmRareSpotsChanged). */
+  let rareSpots: RareSpot[] = [];
   // G6 WILD PATCHES: the forage spots of the island (instanced markers; a punch on one picks it via api.realmForage).
   const forage = new Forage3d(scene);
   const loadForage = async (): Promise<void> => {
@@ -629,13 +631,14 @@ export function setupRealm3d(h: Realm3dHooks) {
         water?.dirtyChunk(c.cx, c.cz); // a block beside water hides or opens a side face
       }
     if (grid && changed) {
-      toys.set(grid);
-      rares.set(realmRareSpots(grid), walker?.feet);
+      // LAND HOLD PERF (17 Dec): toys and rare blocks rescan only the changed chunks (they were whole-grid scans on every hit). Critters
+      // and fish jumps read the live grid (the same object, synced in place), so a hit no longer resets their pick.
+      toys.setChunks(grid, changed);
+      rareSpots = realmRareSpotsChanged(rareSpots, grid, changed);
+      rares.set(rareSpots, walker?.feet);
       pieces.set(grid, v.realm);
       life.set(grid);
-      critters.set(grid);
       if (grid.gen !== 2) roadFolk.set(grid);
-      jumps.set(grid);
     }
     plants.set(v.realm.plants, v.at);
     // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
@@ -752,7 +755,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     decals.rebuildAll(new Set(Object.keys(r.plants)));
     scene.add(decals.group);
     toys.set(grid);
-    rares.set(realmRareSpots(grid), walker?.feet);
+    rareSpots = realmRareSpots(grid);
+    rares.set(rareSpots, walker?.feet);
     pieces.set(grid, r);
     life.set(grid);
     critters.set(grid);
@@ -1413,6 +1417,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     hopPaused: (now) => hopPauseOn((now - lastPlaceAt) * 1000, placedStill),
     act: (kind, cell, face, quiet) => act(kind, cell, face, quiet),
     sweepHit: (cell) => act('punch', cell, null, true, false, true),
+    reachFor: (kind, cell, face) => act(kind, cell, face, true, false, true), // LAND HOLD: a place / plant drag out of reach walks closer
     stoneHuntActive: stoneHunt.active,
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),

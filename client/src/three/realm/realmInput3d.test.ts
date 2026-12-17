@@ -139,3 +139,71 @@ it.each([null, '@bucket', '@can', 'turnip_seed'])('restores water controls when 
   expect(water).toHaveBeenCalledOnce();
   expect(act).not.toHaveBeenCalled();
 });
+
+function wide() {
+  vi.stubGlobal('addEventListener', vi.fn());
+  vi.stubGlobal('innerWidth', 360);
+  vi.stubGlobal('innerHeight', 640);
+  const camera = new OrthographicCamera(-8, 8, 8, -8, 0.1, 30);
+  camera.position.set(9, 12, 4.5);
+  camera.rotation.x = -Math.PI / 2;
+  camera.updateMatrixWorld();
+  const grid = newGrid(1, 1, REALM_MAX);
+  for (let x = 2; x <= 15; x++) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
+  const walker = {
+    body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
+    feet: { x: 4, y: 4, z: 4 }, walking: false, standFree() {}, setAir() {}, stop() {},
+  };
+  const acts: [string, RealmCell][] = [];
+  const reach: [string, RealmCell][] = [];
+  let time = 0;
+  const input = createRealmInput3d({
+    canvas: new EventTarget(), grid: () => grid, walker: () => walker,
+    realm: () => ({ plants: {} }), fx: () => null, clock: () => time, bonus: () => 0,
+    moveMode: () => 'both', stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
+    busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
+    act: async (kind: string, cell: RealmCell) => { acts.push([kind, cell]); return null; },
+    reachFor: async (kind: 'place' | 'plant', cell: RealmCell) => { reach.push([kind, cell]); walker.walking = true; return { kind: 'walk', path: [] }; },
+  } as unknown as RealmInputHooks);
+  const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
+  /** The screen x of a column's middle (z 4). */
+  const px = (x: number) => ((x + 0.5 - 9) / 8 + 1) * 180;
+  return { input, acts, reach, tick, walker, px };
+}
+
+it.each([['stone', 'place'], ['turnip_seed', 'plant']] as const)('LAND HOLD: a %s drag out of reach walks closer, then acts on arrival', async (tool, kind) => {
+  const { input, acts, reach, tick, walker, px } = wide();
+  input.select(tool);
+  input.press({ x: px(5), y: 320 });
+  expect(acts.map((a) => a[0])).toEqual([kind]);
+  tick(400);
+  input.move({ x: px(14), y: 320 });
+  expect(reach.map((r) => r[0])).toEqual([kind]);
+  const far = reach[0]![1];
+  expect(far.x).toBe(14);
+  input.move({ x: px(14) + 2, y: 320 }); // the same far cell: no second walk
+  expect(reach).toHaveLength(1);
+  tick(REPEAT_MS + 1);
+  expect(acts).toHaveLength(1); // on the way: the beat waits
+  walker.walking = false;
+  walker.feet = { x: 12, y: 4, z: 4 };
+  walker.body = { x: 12.5, y: 4, z: 4.5 };
+  tick(REPEAT_MS + 1);
+  expect(acts).toHaveLength(2);
+  expect(acts[1]).toEqual([kind, far]);
+  input.release({ x: px(14), y: 320 }, false);
+});
+
+it('LAND HOLD: a released drag never acts on the far cell', () => {
+  const { input, acts, reach, tick, walker, px } = wide();
+  input.select('stone');
+  input.press({ x: px(5), y: 320 });
+  tick(400);
+  input.move({ x: px(14), y: 320 });
+  expect(reach).toHaveLength(1);
+  input.release({ x: px(14), y: 320 }, false);
+  walker.walking = false;
+  walker.feet = { x: 12, y: 4, z: 4 };
+  tick(REPEAT_MS + 1);
+  expect(acts).toHaveLength(1);
+});

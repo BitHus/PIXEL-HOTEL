@@ -57,5 +57,8 @@ everything swept over (Growtopia / Pixel Worlds feel). Rules, numbers, SAVE shap
 - Per frame: guide marks (progress3d v2FrameMarks), realmPlants3d.update and instancedParts.sync scan every frame; worth a dirty flag.
 - realm3d refresh() after each hit re-sets toys / rares / pieces / life / critters / jumps over the whole grid (about 5 ms per hit at
   4x): limit to the changed chunks.
-- Place / plant drag out of reach does not walk closer yet; trees in a sweep use the punch path (chop) and then the host block.
+- DONE 17 Dec (branch fix/land-hold-perf): refresh() rescans toys and rare blocks only in the changed chunks (chunkScan.ts,
+  realmRareSpotsChanged; 2.37 -> 0.06 ms per hit, `npx tsx tools/realm-refresh.bench.ts`); critters / fish jumps keep their pick on a hit;
+  a place / plant drag out of reach walks closer and acts on arrival (realmInput3d farTarget / reachStep, realm3d reachFor).
+- (was) Place / plant drag out of reach did not walk closer; trees in a sweep use the punch path (chop) and then the host block.
 - `npm run bench` does not include realm-scale.bench.ts (it needs about 30 s); run it by hand after save or ledger changes.

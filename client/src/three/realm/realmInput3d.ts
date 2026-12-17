@@ -118,6 +118,8 @@ export interface RealmInputHooks {
   act(kind: 'punch' | 'place' | 'plant', cell: RealmCell, face: Face | null, quiet: boolean): Promise<RealmResult | null>;
   /** HOLD AND SWEEP: one quiet punch at `cell`; out of reach the avatar walks closer (no hit on arrival: the hold's beat goes on). */
   sweepHit?(cell: RealmCell): Promise<RealmResult | null>;
+  /** LAND HOLD: a quiet place or plant along a held drag; out of reach the avatar walks closer (the hold's beat acts on arrival). */
+  reachFor?(kind: 'place' | 'plant', cell: RealmCell, face: Face | null): Promise<RealmResult | null>;
   /** GP3-5 TOOL SWEEPS: the cells behind a punch target that the same swing also hits (shared realmSweepPreview); absent = none. */
   sweepCells?(hit: RealmCell, body: RealmBody): RealmCell[];
   harvest?: { now(): number | null; pick(cell: RealmCell): Promise<unknown> };
@@ -157,6 +159,15 @@ interface Held {
   placed: Set<string>;
   /** HOLD AND SWEEP (punch presses on the land): the cells the finger passed over, broken one after the other (sweepQueue.ts). */
   sweep?: SweepQueue;
+  /** LAND HOLD (place / plant presses): the out-of-reach cell the finger slid to; the avatar walks closer, the beat acts on arrival. */
+  far?: FarTarget;
+}
+
+interface FarTarget {
+  kind: 'place' | 'plant';
+  cell: RealmCell;
+  face: Face | null;
+  key: string;
 }
 
 const typing = (e: KeyboardEvent): boolean => e.target instanceof HTMLElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName);
@@ -547,6 +558,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function repeat(): void {
     const now = h.clock();
     if (actionHeld && now - lastAction >= REPEAT_MS / 1000 && !h.busy()) actOnTarget(true);
+    if (held?.far) return reachStep(held, now);
     if (!held || held.kind === 'place' || now - lastRepeat < REPEAT_MS / 1000 || h.busy()) return;
     const g = h.grid();
     const f = feet();
@@ -574,6 +586,51 @@ export function createRealmInput3d(h: RealmInputHooks) {
     lastRepeat = now;
     if (held.kind === 'plant') return; // one seed per press
     void h.act('punch', c, null, true);
+  }
+
+  /** LAND HOLD: what a held place / plant finger wants at an out-of-reach `hit` (null = nothing to do there; the API decides for real). */
+  function farTarget(hd: Held, hit: Face, g: RealmGrid): FarTarget | null {
+    if (hd.kind === 'plant') {
+      const realm = h.realm();
+      const k = realmKey(hit);
+      if (hit.n[1] !== 1 || !tool || !isSeedId(tool) || isSaplingId(tool) || !realm || hd.placed.has(k) || realm.plants[k]) return null;
+      // body null: every rule but reach (bedrock, lava, protected plot, cap, soil ... refuse here as on a tap)
+      if (realmPlantProblem(realm, g, hit, tool, null, h.bonus()) !== null) return null;
+      return { kind: 'plant', cell: { x: hit.x, y: hit.y, z: hit.z }, face: null, key: k };
+    }
+    if (hd.kind !== 'place') return null;
+    const face = placeFace(g, hit);
+    const cell = placeCellOf(face);
+    const k = realmKey(cell);
+    return hd.placed.has(k) ? null : { kind: 'place', cell, face, key: k };
+  }
+
+  /** LAND HOLD: one quiet try at the far target: the API walks the avatar closer ('walk'), acts when already in reach, or refuses (dropped). */
+  function goFar(hd: Held, t: FarTarget): void {
+    lastRepeat = h.clock();
+    void h.reachFor?.(t.kind, t.cell, t.face).then((r) => {
+      if (!r || hd.far !== t || r.kind === 'walk') return; // busy: the beat tries again; walking: the beat acts on arrival
+      hd.far = undefined;
+      if (r.kind !== 'refused') {
+        hd.placed.add(t.key);
+        hd.at = h.clock();
+      }
+    });
+  }
+
+  /** LAND HOLD beat: on the way it waits; arrived in reach it places / plants the far cell; still short it asks the way again. */
+  function reachStep(hd: Held, now: number): void {
+    const t = hd.far;
+    const f = feet();
+    if (!t || !f || h.busy() || h.walker()?.walking || now - lastRepeat < REPEAT_MS / 1000) return;
+    if (!inRealmReach(f, t.cell, h.bonus())) return goFar(hd, t);
+    lastRepeat = now;
+    hd.far = undefined;
+    hd.placed.add(t.key);
+    hd.at = h.clock();
+    void h.act(t.kind, t.cell, t.face, true).then((r) => {
+      if (!r) hd.placed.delete(t.key); // busy: a later slide over it tries again
+    });
   }
 
   /** The ghost: what a tap or the Action button would do now (PC: under the mouse; touch: the target in front). */
@@ -766,8 +823,19 @@ export function createRealmInput3d(h: RealmInputHooks) {
         sweepOver(held.sweep, { x: hit.x, y: hit.y, z: hit.z }, sweepLook(hit));
         return;
       }
+      if (hit && f && g && held.kind !== 'punch' && h.reachFor && !inRealmReach(f, hit, h.bonus())) {
+        // LAND HOLD: a placing or planting finger that slides out of reach walks the avatar closer (like the punch sweep).
+        held.anchor = at;
+        const t = farTarget(held, hit, g);
+        if (t && held.far?.key !== t.key) {
+          held.far = t;
+          goFar(held, t);
+        }
+        return;
+      }
       if (!hit || !f || !g || !inRealmReach(f, hit, h.bonus())) return;
       held.anchor = at;
+      if (held.kind !== 'punch') held.far = undefined; // back in reach: the finger leads again
       if (held.kind === 'punch') {
         if (stopAtPlant(hit)) return;
         held.cell = { x: hit.x, y: hit.y, z: hit.z };
