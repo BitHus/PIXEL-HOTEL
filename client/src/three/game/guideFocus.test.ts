@@ -47,8 +47,17 @@ describe('FH-B guide follows one cooked batch', () => {
   it('only asks for another recipe at the start', () => {
     expect(marks('start')).toEqual(['.cooking-panel button.primary:not(:disabled)']);
     expect(marks('cooking')).toEqual([]);
-    expect(marks('ready')).toEqual(['.cooking-panel .collect-btn:not(:disabled)']);
+    expect(marks('ready')).toEqual(['.cooking-panel .collect-btn:not(:disabled)', '.cooking-panel .panel-close']);
     expect(marks('stock')).toEqual(['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close']);
+  });
+  it('leaves a busy stove when another batch is ready, then follows Collect and Carry', () => {
+    const batches = [{ stoveUid: 2, readyAt: 9000 }, { stoveUid: 3, readyAt: 5000 }];
+    const phase = cookPhase(batches, 5000, false);
+    expect(phase).toBe('ready');
+    expect(cookPress(phase, true, false, true)?.short).toBe('Close cooking');
+    expect(cookPress(phase, false, false)).toBeNull();
+    expect(cookPress(phase, true, false, false)?.short).toBe('Collect');
+    expect(cookPress(phase, true, true, true)?.short).toBe('Carry to hatch');
   });
   it('uses the live carry button even before the next bag poll and returns to the hatch after it fades', () => {
     expect(cookPress('ready', true, true)?.short).toBe('Carry to hatch');

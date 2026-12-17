@@ -81,11 +81,12 @@ export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: n
 }
 /** Collect keeps the stove open for optional repeats. Follow this dish instead.
  * The toast can precede the inventory poll or outlive the cook step. */
-export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: boolean) {
+export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: boolean, closeMarked = false) {
   if (!phase) return null;
   if (carry) return { line: 'Tap Carry to hatch', short: 'Carry to hatch' };
   if (!stoveOpen) return null;
   if (phase === 'stock') return { line: 'Close cooking to reach the serving hatch', short: 'Close cooking' };
+  if (phase === 'ready' && closeMarked) return { line: 'Close cooking to find the ready stove', short: 'Close cooking' };
   if (phase === 'ready') return { line: 'Tap Collect to take your dish', short: 'Collect' };
   return null;
 }
@@ -123,7 +124,8 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
       return ['.taps-panel .tap-refill', '.taps-panel .tap-load:not(:disabled)'];
     case 'cook':
       if (phase === 'stock') return ['.stash-panel .stash-dish:not(:disabled)', '.cooking-panel .panel-close'];
-      if (phase === 'ready') return ['.cooking-panel .collect-btn:not(:disabled)'];
+      // The earliest ready batch may be on another stove. Closing restores its world marker.
+      if (phase === 'ready') return ['.cooking-panel .collect-btn:not(:disabled)', '.cooking-panel .panel-close'];
       if (phase === 'start') return ['.cooking-panel button.primary:not(:disabled)'];
       return [];
     case 'decorate':

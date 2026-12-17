@@ -899,9 +899,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const carry = cookPh && inTavernNow && !v2ServeFirst && (panels.open === 'cooking' || panels.open === null)
       ? ui.querySelector<HTMLElement>('.toast:not([hidden]):not(.fading) [data-guide-target="carry-hatch"]:not(:disabled)') : null;
     const carryButton = carry && carry.getClientRects().length && getComputedStyle(carry).visibility === 'visible' ? carry : null;
+    const markStep = seedInBag ? 'plant_turnip' : garden || step?.id === 'plant_turnip' ? null : step?.id;
+    const inPanel = v2On() && markStep && !v2ServeFirst ? carryButton ?? findPanelMark(markStep, !inTavernNow, cookPh) : null;
     const cookNow = seedInBag ? { line: 'Open your bag and tap the turnip seeds', short: 'Tap seeds in bag' }
       : !v2ServeFirst && cookPh !== null ? garden ?? (inTavernNow
-      ? cookPress(cookPh, panels.open === 'cooking', !!carryButton) ?? cookLine(cookPh, v2Cooks, Date.now())
+      ? cookPress(cookPh, panels.open === 'cooking', !!carryButton, inPanel?.classList.contains('panel-close')) ?? cookLine(cookPh, v2Cooks, Date.now())
       : null) : null;
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
@@ -911,8 +913,6 @@ export function setupProgress3d(h: Progress3dHooks) {
       upstairs ? 'Back upstairs' : fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
-    const markStep = seedInBag ? 'plant_turnip' : garden || step?.id === 'plant_turnip' ? null : step?.id;
-    const inPanel = v2On() && markStep && !v2ServeFirst ? carryButton ?? findPanelMark(markStep, !inTavernNow, cookPh) : null;
     if (inPanel !== panelDom) {
       panelDom?.classList.remove('g2-hl');
       inPanel?.classList.add('g2-hl');

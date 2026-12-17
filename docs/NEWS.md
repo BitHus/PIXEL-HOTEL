@@ -1,3 +1,4 @@
+2026-12-17 [Kitchen] Pick a crop to compare a regular's request with another dish. After a split batch, Walk to barrel takes you to a free barrel. Brew when ready.
 2026-12-17 [Tavern] After the last plate, follow Recipe back to the stove. Recover empty slots at the till and put a stocked special back on the menu.
 2026-12-17 [Town] Carry your bag and camera from the square to South Beach. Twist or right-drag to turn, pinch or scroll to zoom. I opens the trip bag in a mine or crypt.
 2026-12-17 [Tavern] Tap Start 45s after the rush. Serve the gold dish and drink cards, even when the drink order comes later.

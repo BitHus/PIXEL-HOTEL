@@ -2,7 +2,7 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -47,6 +47,7 @@ export interface TavernPanelHooks {
   toast: Toast;
   /** The same as tapping that guest (pour or carry). */
   serveTap(guestId: number): void;
+  brewTrip?(drink: DrinkId, seasonal: boolean): (() => void) | undefined;
   carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
@@ -102,6 +103,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   const needsTurnips = () => (store.player.materials.turnip ?? 0) < 1 && (store.player.materials.turnip_seed ?? 0) > 0;
   const cooking = createCookingPanel(ui, {
     craved,
+    availablePlates: dish => stashStockFor(store.view, dish),
     eventDrinks: () => stoveEvent,
     gardenWalk: () => {
       if (!garden?.available() || !needsTurnips()) return null;
@@ -121,7 +123,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         await after();
         if (!ok) return toast('You need more crops.');
         const batch = cookOf(store.view.cooks, stoveUid);
-        if (batch?.food === food.id) toast(`Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.`);
+        if (batch?.food !== food.id) return;
+        const walk = drink && harvestDrink === drink ? h.brewTrip?.(drink, stoveEvent) : undefined;
+        const notice = `Cooking ${cookYield(batch)} × ${food.name}: ready in ${cookTimeText(cookMs(food, store.skills))}.`;
+        if (walk && drink) toast(notice + ' Next: ' + getDrinkType(drink).name + '.', { label: 'Walk to barrel', run: walk });
+        else toast(notice);
       }),
     collect: (stoveUid) =>
       void api.collectCook(stoveUid).then(async (r) => {

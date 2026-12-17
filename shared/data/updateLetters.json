@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-11",
+      "title": "From stove to barrel",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Pick a crop under Cook with. If a regular you know has asked for a matching dish, look for it first. Check the bag and hatch counts before cooking.",
+        "Leave enough of your harvest for a drink. Tap Walk to barrel to reach a free barrel, then choose Brew.",
+        "If another stove finishes first, the guide helps you close the current stove and find the dish."
+      ],
+      "ps": "P.S. Quill recommends checking the hatch before making another thirty bowls of soup."
+    },
+    {
       "id": "2026-12-17-10",
       "title": "Another helping",
       "seal": "ale",

@@ -5,6 +5,7 @@
 // Dishes stack in the bag, go on the menu and the stall, and into the dungeon in the lunch box.
 
 import { splitHarvest } from './splitHarvest.ts';
+import { cropPair } from './cropPair.ts';
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
 import {
@@ -65,6 +66,7 @@ export function recipeCraving(name: string): HTMLElement {
 }
 
 export interface CookingHooks {
+  availablePlates?(dish: FoodType['id']): number;
   eventDrinks?(): boolean;
   gardenWalk?(): (() => void) | null;
   craved?(id: FoodType['id']): boolean;
@@ -165,7 +167,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   const lastBatch = new Map<number, { food: string; qty: number }>();
   const batchMax = (): number => stoveBatchMaxOf(bonusesOf(player ?? { skills: undefined }));
 
-  const row = (f: FoodType, p: Player, request?: string): HTMLElement => {
+  const row = (f: FoodType, p: Player, request?: string, stock?: { bag: number; hatch: number }): HTMLElement => {
     const skills = bonusesOf(p);
     const can = maxBatchWith(p.materials, f, stoveBatchMaxOf(skills));
     const can0 = can > 0;
@@ -184,9 +186,14 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     if (hasFishIngredient(inputs)) r.dataset.catchRecipe = f.name;
     const owned = p.materials[f.id] ?? 0;
     const info = el('div', 'catalog-info');
-    info.append(rankName('div', 'catalog-name', owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
+    info.append(rankName('div', 'catalog-name', !stock && owned > 0 ? `${f.name} (${owned})` : f.name, f.id));
     if (hooks.craved?.(f.id)) info.append(recipeCraving(f.name));
     if (request) info.append(el('div', 'catalog-sub recipe-request', request));
+    if (stock) {
+      const counts = el('div', 'catalog-sub', `Bag ${stock.bag} · Hatch ${stock.hatch} left`);
+      if (stock.bag || stock.hatch) counts.classList.add('cook-left');
+      info.append(counts);
+    }
     const pairing = pairings.get(f.id);
     if (pairing) info.append(el('div', 'catalog-sub recipe-pairing', pairing));
     const variant = slotOfDish(f.id);
@@ -301,8 +308,21 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const { ready, missing } = filterStoveRecipes(recipes, crop);
     const visible = [...ready, ...missing];
     const requests = recipeRequestHints(p.seen, visible);
+    const pair = cropPair(crop, visible, ready, requests, p.materials, hooks.availablePlates);
     const focused = list.querySelector<HTMLElement>('.recipe-card:focus')?.dataset.food;
-    showRecipeGrid(shell.body, top, list, visible.map(food => row(food, p, requests.get(food.id))));
+    // Choose the catch shortcut in the original ready-first order before promoting a requested dish.
+    const cards = visible.map(food => row(food, p, requests.get(food.id), pair.get(food.id)));
+    if (pair.size) {
+      const catchCard = cards.find(card => card.dataset.catchRecipe);
+      for (const card of cards) if (card !== catchCard) delete card.dataset.catchRecipe;
+      for (const id of [...pair.keys()].reverse()) {
+        const index = cards.findIndex(card => card.dataset.food === id);
+        if (index > 0) cards.unshift(...cards.splice(index, 1));
+      }
+      // A shortcut to the first card would push its Cook button below the phone viewport.
+      if (catchCard && cards[0] === catchCard) delete catchCard.dataset.catchRecipe;
+    }
+    showRecipeGrid(shell.body, top, list, cards);
     if (focused) recipeCard(focused)?.focus({ preventScroll: true });
   };
 

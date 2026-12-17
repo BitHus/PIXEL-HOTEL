@@ -1,3 +1,4 @@
+17 Dec, From stove to barrel. Previous live 89e7474b, build 437a53c0dcc87782, SAVE 56. Kitchen route checks in NOTES. See version.json for release 2026-12-17-11.
 17 Dec, Another helping. Follow the last plate to a fresh batch. Kitchen handoff in NOTES. Check version.json for release 2026-12-17-10.
 17 Dec, Travel handoff for Claude and Codex in docs/team/TRAVEL-17DEC.md.
 17 Dec, From bar to beach. See OWNER-DECISIONS for travel checks. Shared camera controls and public bag access.

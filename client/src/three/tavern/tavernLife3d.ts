@@ -17,6 +17,7 @@ import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
+import { brewWalk } from './brewWalk.ts';
 import { carryMenuAction } from './carryMenu.ts';
 import { quickRefill } from './quickRefill.ts';
 import { hatchSupper, type DrySlot } from './hatchSupper.ts';
@@ -383,6 +384,30 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     items: () => room.items,
     toast,
     serveTap: (id) => void serveTap(id),
+    brewTrip(drink, seasonal) {
+      const trip = carryTrip;
+      const roomId = store.view.roomId;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      const plan = (uid?: number) => !pour.control.waiting && here()
+        ? brewWalk(room.items, store.view, store.inv.materials, drink, seasonal, me.pos, uid) : undefined;
+      if (!plan()) return;
+      let used = false;
+      return () => {
+        if (used || !here() || (h.panels.open && h.panels.open !== 'cooking')) return;
+        used = true;
+        const barrel = plan();
+        if (!barrel) return toast('Check the barrel and ingredients again.');
+        if (h.panels.open === 'cooking') h.panels.close();
+        walkNear(barrel, BARREL_REACH_PX, 'barrel', () => {
+          void store.refresh().then(() => {
+            if (!here() || h.panels.open) return;
+            if (!plan(barrel.uid)) return toast('Check the barrel and ingredients again.');
+            panels.openBrewing(barrel.uid);
+          });
+        });
+      };
+    },
     carryBatch: async (item, qty) => {
       const drink = isDrinkId(item);
       const station = drink ? 'tap' : 'hatch';

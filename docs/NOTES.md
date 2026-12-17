@@ -1,5 +1,7 @@
 # NOTES
 
+17 Dec, From stove to barrel. brewWalk.ts chooses an idle barrel in this room and rechecks stock and service on arrival. cropPair.ts promotes a known request and the stocked or cookable alternative within the current filter. Hatch counts exclude waiting orders. guideFocus.ts distinguishes a ready dish elsewhere from one on the open stove. Mobile Chromium at 360 px tested a staged regular request, a full bag and a partially ripe row via the shared rules, a walk to a free barrel and a busy barrel with cider. The garden return used screen controls with starter stock. Physical phone remains open.
+
 17 Dec, Another helping. In three/tavern, hatchSupper.ts follows the last handover to the same dish or its unfinished batch. quickRefill.ts recovers a remembered empty hatch or tap at the till. The button spends only the displayed amount from the bag. carryMenu.ts keeps manual menu choices until Put on menu is tapped. Recheck with two plates from a Prep table, switch the dish off, carry, enable it, serve both guests, then follow Recipe. Try leaving before tapping. No save or server changes.
 
 17 Dec, From bar to beach. The shore overlays the square and uses its camera projection, yaw control, zoom and inventory. Keep beach input paused under the bag. Public areas allow browsing without placing or dropping. The mine and crypt keep their separate trip contents on I. Lobby test follows the welcome rug moved in 6a229a61 and still checks that both rug types are hidden in the story nook.
