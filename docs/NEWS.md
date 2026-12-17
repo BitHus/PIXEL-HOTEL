@@ -1,3 +1,4 @@
+2026-12-17 [South Beach] The shore now matches the town: the castle wall, red roofs and round trees stand behind the dunes, the light follows day and night with soft shadows and lantern glow, and boats, crates and dune grass dress the cove.
 2026-12-17 [Fishing] Hold a rod and tap a green gauge to cast beside a dock. Row planting leaves running water open. Buyable furniture and blocks show the Catalog price once.
 2026-12-17 [Your land] Place a Rope post on Dock planks to read the water underneath. After walking a pier, choose Back to shore to follow blue arrows home. Block cards now list Catalog prices.
 2026-12-17 [Tavern] Open your bag after Collect to see fresh plates and drinks, even with a full hatch. Look for the golden mug beside the door when you turn the camera.

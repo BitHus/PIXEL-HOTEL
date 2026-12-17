@@ -14,6 +14,7 @@ import { U, hex, reducedMotion } from '../kit.ts';
 import type { Look } from '../people/look3d.ts';
 import { roleLook } from '../people/roles3d.ts';
 import { createBeachScene, stormLight, stormPier } from './beachScene3d.ts';
+import { beachLight } from './beachDress3d.ts';
 import { openBeachTrade } from './beachTrade.ts';
 import { beachRoute, beachStep, throughArch, tideSpots, type Spot } from './beachMove.ts';
 import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
@@ -38,9 +39,23 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   const lookout = createSnowLookout(scene, !!season?.snow);
   const snow = season?.snow ? createSnowfall3d(scene) : null;
   snow?.setOn(readEffects() === 'full' && !prefersReducedMotion());
-  const sun = new THREE.DirectionalLight(hex('cream'), 2);
-  sun.position.set(-6, 11, 6);
-  scene.add(sun, new THREE.HemisphereLight(hex('white'), hex('sand'), 1.95));
+  // The stage's outdoor rig (day and night, sun from the top-left with soft shadows), so the beach matches the square and the park.
+  const sun = new THREE.DirectionalLight();
+  sun.position.set(-14, 24, 10);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -20, right: 20, top: 20, bottom: -20, far: 80 });
+  sun.shadow.bias = -0.0006;
+  sun.shadow.normalBias = 0.03;
+  const hemi = new THREE.HemisphereLight();
+  // Warm lamp pools at night: the boardwalk gate, Nella's stall and the pier lanterns.
+  const lamps = ([[0, 3, -6], [7, 2.6, -2.2], [-4, 1.8, 6.4]] as const).map(([x, y, z]) => {
+    const l = new THREE.PointLight(hex('orange'), 0, 9, 1.6);
+    l.position.set(x, y, z);
+    return l;
+  });
+  scene.add(sun, hemi, ...lamps);
+  let night: boolean | null = null;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
   const player = new Character(look, { x: 0, y: -4.5 * U }, speed * U);
   const nella = new Character(roleLook('fisher'), { x: 7 * U, y: -2 * U }, 0);
@@ -203,7 +218,8 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   let target = { x: player.pos.x / U, z: player.pos.y / U };
   let followX = { value: target.x, vel: 0 };
   let followZ = { value: target.z, vel: 0 };
-  function frame(renderer: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig) {
+  function frame(renderer: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig, dark = false) {
+    if (dark !== night) beachLight(scene, sun, hemi, lamps, (night = dark));
     if (panel.inert && player.walking) player.stop();
     const dir = controls.direction(rig);
     if (dir) {
