@@ -8,7 +8,7 @@ import type { BlockLook } from '../blocks/blockLooks.ts';
 import { rampShade } from '../core/ramps.ts';
 import { hex, mat, pixelTexture } from '../kit.ts';
 import { mergeInto } from '../room/mergeStatic.ts';
-import { cellHash, RIM_H } from './mineLayout.ts';
+import { cellHash } from './mineLayout.ts';
 
 /** Kinds drawn as crystal prisms (emissive); every other kind is a rock (ore kinds get studs). */
 const CRYSTALS: ReadonlySet<string> = new Set(['crystal', 'diamond']);
@@ -169,64 +169,7 @@ export function nodeMaterial(kind: MineBlockId, look: BlockLook): THREE.MeshStan
   return m;
 }
 
-// ---------- rims ----------
-
-let rimMat: THREE.MeshStandardMaterial | null = null;
-let rimGeo: THREE.BufferGeometry | null = null;
-
-/** The rim material: one small texture, left half the dark stone sides, right half the ink top (the box UVs are squeezed into the halves). */
-function rimMaterial(): THREE.MeshStandardMaterial {
-  if (rimMat) return rimMat;
-  const tex = pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#3a4466';
-    g.fillRect(0, 0, 16, 32);
-    g.fillStyle = '#181425';
-    g.fillRect(16, 0, 16, 32);
-    const dots = (c: string, n: number, x0: number, w: number): void => {
-      g.fillStyle = c;
-      for (let i = 0; i < n; i++) g.fillRect(x0 + Math.floor(rnd() * (16 - w)), Math.floor(rnd() * 31), w, 1);
-    };
-    dots('#262b44', 22, 0, 3);
-    dots('#5a6988', 14, 0, 2);
-    dots('#262b44', 10, 16, 2);
-    g.fillStyle = '#5a6988';
-    g.fillRect(0, 0, 16, 2);
-    g.fillStyle = '#181425';
-    g.fillRect(0, 30, 16, 2);
-  });
-  rimMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1 });
-  return rimMat;
-}
-
-function rimGeometry(): THREE.BufferGeometry {
-  if (rimGeo) return rimGeo;
-  const g = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-  const uv = g.attributes.uv as THREE.BufferAttribute;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * 0.5 + (Math.floor(i / 4) === 2 ? 0.5 : 0));
-  rimGeo = g;
-  return g;
-}
-
-/**
- * One merged mesh of rim lips (RIM_H tall, a little hashed height, ink tops) for the given cells: a chunk's rims. Added to `into`
- * (it must sit at the origin); null for no cells. One draw call per chunk.
- */
-export function buildRimChunk(cells: readonly number[], cols: number, into: THREE.Object3D): THREE.Mesh | null {
-  const m = rimMaterial();
-  const geo = rimGeometry();
-  const meshes: THREE.Mesh[] = [];
-  for (const cell of cells) {
-    const mesh = new THREE.Mesh(geo, m);
-    const h = RIM_H * (0.88 + cellHash(cell, 21) * 0.24);
-    mesh.position.set((cell % cols) + 0.5, -0.02, Math.floor(cell / cols) + 0.5);
-    mesh.scale.set(1.02, h, 1.02);
-    mesh.updateMatrix();
-    mesh.matrixWorld.copy(mesh.matrix);
-    meshes.push(mesh);
-  }
-  const made = mergeInto(meshes, into);
-  return made[0] ?? null;
-}
+// (WALLS 17 DEC: the cave rims are chunky rock walls now, drawn instanced in mineMap3d.ts updateRocks.)
 
 // ---------- the ladder ----------
 

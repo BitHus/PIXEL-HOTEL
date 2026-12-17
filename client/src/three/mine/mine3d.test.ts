@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DUNGEON_BLOCK, MINE_BLOCKS, MINE_CAVES, generateCaveFloor, generateDigMine, type DungeonRun } from '@pixel-hotel/shared';
-import { caveFloorCells, cellAtPx, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, RIM_CHUNK, seenCells } from './mineLayout.ts';
+import { caveFloorCells, cellAtPx, cutsView, diggableCell, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rimChunkOf, RIM_CHUNK, ROCK_CUT_H, ROCK_FRONT_H, ROCK_H, rockFace, rockHeight, rockTimber, seenCells } from './mineLayout.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
 
 function digRun(): DungeonRun {
@@ -113,5 +113,40 @@ describe('3D cave layout (MINE CAVES slice 2)', () => {
     expect(ladderOpen(r)).toBe(false);
     r.dig!.kinds[r.dig!.ladder!] = '';
     expect(ladderOpen(r)).toBe(true);
+  });
+});
+
+describe('3D cave rock walls (WALLS 17 DEC)', () => {
+  const run = caveRun();
+  const all = new Set(run.dig!.kinds.map((_, i) => i));
+  const rims = rimCells(run, all);
+  const cols = run.map.cols;
+  it('a rock right in front of the avatar toward the camera is cut low; far rocks stand full or front-low', () => {
+    const g = { x: 0, z: 1 };
+    const cell = rims[Math.floor(rims.length / 2)]!;
+    const cx = (cell % cols) + 0.5;
+    const cz = Math.floor(cell / cols) + 0.5;
+    expect(rockHeight(run, cell, cx, cz - 1, g)).toBe(ROCK_CUT_H);
+    for (const r of rims) {
+      const h = rockHeight(run, r, -100, -100, g);
+      expect(h === ROCK_FRONT_H || (h >= ROCK_H * 0.86 - 1e-9 && h <= ROCK_H * 1.14 + 1e-9)).toBe(true);
+    }
+  });
+  it('a front rock has cave on its far side from the camera; the face points at cave; timber is stable and rare', () => {
+    const g = { x: 0, z: 1 };
+    for (const r of rims) {
+      if (rockHeight(run, r, -100, -100, g) !== ROCK_FRONT_H) continue;
+      const above = r - cols;
+      expect(run.dig!.kinds[above] !== 'bedrock' || run.dig!.kinds[above - 1] !== 'bedrock' || run.dig!.kinds[above + 1] !== 'bedrock' || run.dig!.kinds[r - 1] !== 'bedrock' || run.dig!.kinds[r + 1] !== 'bedrock').toBe(true);
+    }
+    const d = [-cols, cols, -1, 1];
+    for (const r of rims) {
+      const f = rockFace(run, r);
+      if (f >= 0) expect(run.dig!.kinds[r + d[f]!]).not.toBe('bedrock');
+      expect(rockTimber(r)).toBe(rockTimber(r));
+    }
+    const share = rims.filter(rockTimber).length / rims.length;
+    expect(share).toBeGreaterThan(0.05);
+    expect(share).toBeLessThan(0.35);
   });
 });

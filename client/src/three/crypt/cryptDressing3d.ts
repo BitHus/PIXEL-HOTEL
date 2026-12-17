@@ -9,7 +9,7 @@ import type { DungeonMap } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex, reducedMotion } from '../kit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
-import { cellHash, SIDES } from './cryptLayout.ts';
+import { CRYPT_CHAMFER, cellHash, SIDES } from './cryptLayout.ts';
 import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, dressingCells, rimEdges, rimWarmth, type Dressing, type RimEdge } from './cryptDressing.ts';
 
 const RIM_W = 0.09;
@@ -230,12 +230,14 @@ export class CryptDressing3d {
    */
   layout(m: DungeonMap, heights: ReadonlyMap<number, number>, low: ReadonlySet<number>, seen: ReadonlySet<number>, solid: ReadonlySet<number>): void {
     const cols = this.cols;
-    this.edges = rimEdges(m, heights, solid).slice(0, this.rims.instanceMatrix.count);
+    // WALLS 17 DEC: rims only on walls standing full height (on low walls the gold frame made every stub read as a tray), just under the
+    // rounded top edge (CRYPT_CHAMFER).
+    this.edges = rimEdges(m, heights, solid).filter((e) => !low.has(e.r * cols + e.c)).slice(0, this.rims.instanceMatrix.count);
     this.edges.forEach((ed, i) => {
       const [dc, dr] = SIDES[ed.side]!;
       const x = ed.c + 0.5 + dc * 0.5;
       const z = ed.r + 0.5 + dr * 0.5;
-      this.m.compose(this.v.set(x, ed.h - 0.03, z), this.q.identity(), this.s.set(dc === 0 ? 1 : RIM_W, RIM_H, dr === 0 ? 1 : RIM_W));
+      this.m.compose(this.v.set(x, ed.h * (1 - CRYPT_CHAMFER) - RIM_H / 2 - 0.005, z), this.q.identity(), this.s.set(dc === 0 ? 1 : RIM_W, RIM_H, dr === 0 ? 1 : RIM_W));
       this.rims.setMatrixAt(i, this.m);
     });
     this.rims.count = this.edges.length;

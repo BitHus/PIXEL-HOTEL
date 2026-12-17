@@ -12,6 +12,8 @@ export interface Cell {
 export const CRYPT_WALL_H = 1.6;
 /** A cut wall drops to this stub. */
 export const CRYPT_WALL_STUB = 0.18;
+/** WALLS 17 DEC: the wall block's top chamfer drop (fraction of its height): the rounded top edge; rims sit just under it. */
+export const CRYPT_CHAMFER = 0.04;
 /** Gate lintels sit above this height (the avatar walks under them). */
 export const CRYPT_LINTEL_Y = 2.05;
 
