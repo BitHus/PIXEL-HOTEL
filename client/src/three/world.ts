@@ -52,6 +52,8 @@ export interface World {
   shellPools?(spots: readonly PoolSpot[]): void;
   /** Optional (T13C-1): the shell plan this world was built with (shellPlanKey); the room view rebuilds when the wall items change it. */
   shellKey?: string;
+  /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
+  backdrop?: string;
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -521,6 +523,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
 
   // The hearth (tavern only) stands outside the west wall's inner face; its chimney smokes.
   const fireWall = plan.hallFire ? dirGroup(-1, 0) : null;
+  /** T14-7 (artist 17 Dec): the hearth and its chimney always lower with the west wall (a standing chimney in front of a cut-away wall
+   * read as a lone brick block); fireWall still picks the built-in hall hearth's look and spot. */
+  const hearthWall = tavern ? dirGroup(-1, 0) : null;
   let smoke: ChimneySmoke | null = null;
   const fireSpots: (ShellFlame & { kitchen: boolean })[] = [];
   // A wall decoration in either square hall owns the whole bay, including the flue.
@@ -562,7 +567,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     const fire = new THREE.PointLight(hex('orange'), 12, 9, 1.4);
     fire.position.set(1.24, 0.7, hz);
     stat.add(fire);
-    (fireWall ?? stat).add(hearth);
+    (hearthWall ?? stat).add(hearth);
     smoke = chimneySmoke(SMOKE_PUFFS);
     group.add(smoke.mesh);
   }
@@ -612,8 +617,11 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const radius = Math.hypot(cx, cz) + 3.4;
   // CELLAR 13 DEC: the cellar is dug into dark earth (no grass, no pines, no flowers, no fireflies: it is under the tavern).
   cyl(stat, radius, radius - 0.4, 0.5, cellarShellOn ? 'outline' : 'forest', cx, -1.15, cz, 40).castShadow = false;
-  cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
-  cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
+  // T13C-5 (artist 17 Dec): the cellar has no floating rock under it: its earth melts into the dark backdrop (World.backdrop).
+  if (!cellarShellOn) {
+    cyl(stat, radius - 0.4, radius * 0.45, 3.2, 'walnut', cx, -4.35, cz, 11);
+    cyl(stat, radius * 0.45, 0.2, 2.2, 'outline', cx, -6.55, cz, 9);
+  }
   // TESTER 4 DEC DAY 3 #9: the island's rim read as a hard black line against the flat void. A soft HAZE RING lies just over the rim in
   // the sky colour (stage.ts setNight: the scene background; night() below follows it): clear over the grass, full at the rim, clear
   // again over the void, so the edge melts into the fog instead of a black cut. Not tone mapped, so it matches the background exactly.
@@ -642,20 +650,8 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     // FIXLIST S-14: the scatter read as loose gems floating in the night void (faceted 20-triangle balls; the flowers hung 0.06 above
     // the grass). Now every piece is plainly rooted: rocks are low, rounded boulders half sunk in the grass, flowers stand on a stem,
     // tufts are three grass blades growing out of the ground.
-    if (cellarShellOn) {
-      // Earth: half-sunk stones and a few roots instead of grass, flowers and pines.
-      if (i % 3 === 0) {
-        const r = 0.12 + rnd() * 0.26;
-        const rock = ball(outside, r, i % 2 ? 'walnut' : 'dusk', x, r * 0.1, z, 1);
-        rock.scale.set(1, 0.45, 0.8);
-        rock.rotation.y = rnd() * Math.PI;
-      } else if (i % 7 === 1) {
-        const root = cyl(outside, 0.03, 0.05, 0.5 + rnd() * 0.4, 'walnut', x, 0, z, 5);
-        root.rotation.set(Math.PI / 2 - 0.15, rnd() * Math.PI, 0);
-        root.castShadow = false;
-      }
-      continue;
-    }
+    // T14-6 (artist 17 Dec): the cellar's earth stays bare: its stones and roots read as garden bits lying in the void when turned.
+    if (cellarShellOn) continue;
     if (i % 7 === 0 && d > radius - 2.6) treeSpots.push({ x, z, s: 0.7 + rnd() * 0.6 });
     else if (i % 11 === 0) {
       const r = 0.2 + rnd() * 0.2;
@@ -747,6 +743,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     floor,
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
+    ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {
@@ -793,7 +790,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         const kitchenUp = (kitchenWall?.scale.y ?? 1) > 0.5;
         const still = reducedMotion();
         fireSpots.forEach((f, i) => {
-          const hidden = f.kitchen ? !kitchenUp : (fireWall?.scale.y ?? 1) < 0.5;
+          const hidden = f.kitchen ? !kitchenUp : (hearthWall?.scale.y ?? 1) < 0.5;
           const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
           puffAt.set(f.x, f.y, f.z);
           puffSize.set(f.s / FIRE_BASE, k * 1.08, f.s / FIRE_BASE);
@@ -809,7 +806,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         (vault.pools.material as THREE.MeshBasicMaterial).opacity = isNight ? 1 : 0.4;
       }
       if (kitchen) kitchen.light.intensity = 9 * flameFactor(2.3, t * 1.3, reducedMotion()) * (isNight ? 1 : 0.35);
-      if (smoke) smoke.mesh.visible = (fireWall?.scale.y ?? 1) > 0.5;
+      if (smoke) smoke.mesh.visible = (hearthWall?.scale.y ?? 1) > 0.5;
       if (smoke?.mesh.visible) {
         for (let i = 0; i < SMOKE_PUFFS; i++) {
           const k = (t * 0.14 + i / SMOKE_PUFFS) % 1;

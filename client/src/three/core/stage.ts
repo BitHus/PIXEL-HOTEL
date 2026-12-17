@@ -15,6 +15,8 @@ export interface Stage {
   /** Night (warm lamps, blue sky) or day. */
   setNight(on: boolean): void;
   readonly night: boolean;
+  /** T13C-5 (artist 17 Dec): a room's own sky colour (the cellar's dark earth) over night and day; null = the night / day sky. */
+  setBackdrop?(color: string | null): void;
   /** The chunky low-resolution look (a toggle, not the default). */
   setPixel(on: boolean): void;
   readonly pixel: boolean;
@@ -70,6 +72,8 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
   const resizeHooks: ((w: number, h: number) => void)[] = [];
   const nightHooks: ((n: boolean) => void)[] = [];
   let night = true;
+  let backdrop: string | null = null;
+  const sky = (): string => backdrop ?? (night ? '#141a33' : '#8fc9ee');
   let pixel = false;
 
   // LIGHT POOL (4.6): on Medium / Low N pooled lights stand in for the room lights that matter most to the middle of the view; the probe times the first frames.
@@ -151,7 +155,7 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
     },
     setNight(on) {
       night = on;
-      scene.background = new THREE.Color(on ? '#141a33' : '#8fc9ee');
+      scene.background = new THREE.Color(sky());
       hemi.color.set(on ? '#6f7fc4' : '#fff4e0');
       hemi.groundColor.set(on ? '#2a1a24' : '#8a6a4a');
       hemi.intensity = on ? 1.5 : 1.7;
@@ -159,6 +163,11 @@ export function createStage(host: HTMLElement, centre: THREE.Vector3): Stage {
       sun.color.set(on ? '#8ea4ff' : '#ffe9c2');
       sun.intensity = on ? 1.1 : 2.4;
       for (const f of nightHooks) f(on);
+    },
+    setBackdrop(color) {
+      if (color === backdrop) return;
+      backdrop = color;
+      scene.background = new THREE.Color(sky());
     },
     setPixel(on) {
       pixel = on;

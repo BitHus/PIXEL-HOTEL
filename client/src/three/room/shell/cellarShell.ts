@@ -343,7 +343,7 @@ function arch(f: THREE.Group, a: number, b: number): void {
   slab(f, 0.16, 0.2, 0.12, RIB_EDGE, cx, y0 + rise - 0.1, 0.06);
 }
 
-/** C2 THE GREAT CASK: a huge barrel head set into the wall (the body is behind it), staves, a chime and iron ring, a tap, chalk and a seal. */
+/** C2 THE GREAT CASK: a huge barrel half set into the wall (its hooped belly comes out), a chime ring round the head, a tap, chalk and a seal. */
 function cask(c: THREE.Group, f: THREE.Group, x: number, seed: number): void {
   const R = CASK_D / 2;
   const cy = R + 0.12;
@@ -351,26 +351,30 @@ function cask(c: THREE.Group, f: THREE.Group, x: number, seed: number): void {
   disc(c, R + 0.1, 0.02, 'outline', x, cy, 0.01, 16);
   for (const s of [-1, 1]) slab(f, 0.32, 0.34, 0.26, 'walnut', x + s * R * 0.62, 0, 0.13);
   slab(f, CASK_D * 0.95, 0.08, 0.26, 'walnut', x, 0, 0.13);
-  disc(c, R, 0.06, 'outline', x, cy, 0.05, 16);
-  disc(c, R - 0.05, 0.05, 'walnut', x, cy, 0.09, 16);
-  disc(c, R - 0.11, 0.05, 'oak', x, cy, 0.13, 16);
-  // Staves: dark seams across the head, their length the chord at that x.
-  for (const dx of [-0.48, -0.24, 0, 0.24, 0.48]) {
-    const ch = 2 * Math.sqrt(Math.max(0, (R - 0.13) ** 2 - dx * dx));
-    slab(c, 0.018, ch, 0.01, 'walnut', x + dx + 0.12, cy - ch / 2, 0.157);
+  // T14-5 (artist 17 Dec): the flat head with upright boards and a cross bar under the bay's arch read as a SECOND DOOR. It is a barrel
+  // now: a hooped belly comes out of the wall, an iron chime ring rims the head, the head boards run across, no bar; a fat tap.
+  disc(c, R, 0.16, 'walnut', x, cy, 0.08, 20);
+  for (const z of [0.04, 0.12]) disc(c, R + 0.025, 0.035, 'dusk', x, cy, z, 20);
+  disc(c, R - 0.06, 0.04, 'oak', x, cy, 0.17, 20);
+  const chime = new THREE.Mesh(new THREE.TorusGeometry(R - 0.04, 0.045, 5, 24), new THREE.MeshStandardMaterial({ color: hex('dusk') }));
+  chime.position.set(x, cy, 0.19);
+  c.add(chime);
+  // Head boards: dark seams across the head, their length the chord at that height.
+  for (const dy of [-0.48, -0.24, 0, 0.24, 0.48]) {
+    const cw = 2 * Math.sqrt(Math.max(0, (R - 0.1) ** 2 - dy * dy));
+    slab(c, cw, 0.018, 0.01, 'walnut', x, cy + dy, 0.195);
   }
-  // A cross batten across the head (the head's bar), with two nails.
-  slab(c, CASK_D * 0.62, 0.09, 0.02, 'walnut', x, cy - 0.32, 0.165);
-  // The tap (dull pewter, plan T1), a crimson wax seal, the cellarman's chalk tally.
-  const spout = cyl(c, 0.035, 0.045, 0.14, 'steel', x + 0.28, 0, 0, 6);
+  // The tap (dull pewter, plan T1) on a bung block, a crimson wax seal, the cellarman's chalk tally.
+  slab(c, 0.16, 0.14, 0.05, 'walnut', x + 0.28, 0.36, 0.2);
+  const spout = cyl(c, 0.045, 0.055, 0.1, 'steel', x + 0.28, 0, 0, 6);
   spout.rotation.x = Math.PI / 2;
-  spout.position.set(x + 0.28, 0.42, 0.22);
-  slab(c, 0.03, 0.12, 0.03, 'steel', x + 0.28, 0.44, 0.27);
-  disc(c, 0.055, 0.02, 'crimson', x - 0.05, cy + 0.42, 0.165, 8);
+  spout.position.set(x + 0.28, 0.43, 0.245);
+  slab(c, 0.035, 0.16, 0.035, 'steel', x + 0.28, 0.45, 0.265);
+  disc(c, 0.055, 0.02, 'crimson', x - 0.05, cy + 0.42, 0.2, 8);
   const marks = 3 + (Math.floor(seed) % 3);
-  for (let i = 0; i < marks; i++) slab(c, 0.018, 0.13, 0.008, 'cream', x + 0.18 + i * 0.05, cy + 0.12, 0.165);
-  const bar = slab(c, 0.018, 0.26, 0.008, 'cream', 0, 0, 0.166);
-  bar.position.set(x + 0.18 + (marks - 1) * 0.025, cy + 0.185, 0.166);
+  for (let i = 0; i < marks; i++) slab(c, 0.018, 0.13, 0.008, 'cream', x + 0.18 + i * 0.05, cy + 0.14, 0.2);
+  const bar = slab(c, 0.018, 0.26, 0.008, 'cream', 0, 0, 0.201);
+  bar.position.set(x + 0.18 + (marks - 1) * 0.025, cy + 0.205, 0.201);
   bar.rotation.z = 1.1;
 }
 
