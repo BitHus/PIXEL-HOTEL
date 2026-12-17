@@ -1,0 +1,62 @@
+// PURE (fishCues3d.test.ts): FISHING FEEL 17 DEC sound cues, built as tone and noise parts (cues3d.ts CuePart) that audio3d.fishCue plays.
+// All synthesised. Random variation comes in as rng, so every cue is testable. Gains stay small (the master volume does the rest).
+import type { Rank } from '@pixel-hotel/shared';
+import type { CuePart, Rng } from './cues3d.ts';
+
+const clamp01 = (v: number): number => Math.max(0, Math.min(1, v));
+
+/** A nibble: a tiny wet plip (the bobber ticks down). */
+export function nibblePlip(rng: Rng): CuePart[] {
+  const hz = 900 + rng() * 200;
+  return [
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz * 0.55, s: 0.06, g: 0.05 },
+    { t: 'hiss', s: 0.04, g: 0.015, filter: 'bandpass', freq: 2400 },
+  ];
+}
+
+/** The strike: a rod whoosh up and the line snapping tight with a rising zing. */
+export function strikeZing(): CuePart[] {
+  return [
+    { t: 'hiss', s: 0.12, g: 0.05, filter: 'bandpass', freq: 1500 },
+    { t: 'tone', wave: 'sawtooth', f0: 420, f1: 1250, s: 0.14, g: 0.03, delay: 0.03 },
+    { t: 'tone', wave: 'sine', f0: 140, f1: 90, s: 0.1, g: 0.06 },
+  ];
+}
+
+/** A tug in the fight: the line sings as it runs out; higher and brighter with the tension (0..1). */
+export function lineZing(tension: number, rng: Rng): CuePart[] {
+  const k = clamp01(tension);
+  const hz = (520 + 700 * k) * (0.97 + rng() * 0.06);
+  return [
+    { t: 'tone', wave: 'sawtooth', f0: hz, f1: hz * 1.25, s: 0.16, g: 0.018 + 0.017 * k },
+    { t: 'hiss', s: 0.1, g: 0.02, filter: 'highpass', freq: 3200 },
+  ];
+}
+
+/** The rod creaks under a heavy strain (only played from a high tension). */
+export function rodCreak(rng: Rng): CuePart[] {
+  const hz = 95 + rng() * 25;
+  return [
+    { t: 'tone', wave: 'square', f0: hz, f1: hz * 0.8, s: 0.12, g: 0.02 },
+    { t: 'tone', wave: 'square', f0: hz * 1.3, f1: hz * 1.05, s: 0.08, g: 0.014, delay: 0.09 },
+  ];
+}
+
+/** The fish breaks the surface (a fight leap or the catch): a splash; `big` 0..1 makes it fuller. */
+export function fishSplash(big: number, rng: Rng): CuePart[] {
+  const b = clamp01(big);
+  return [
+    { t: 'hiss', s: 0.18 + 0.14 * b, g: 0.05 + 0.03 * b, filter: 'lowpass', freq: 1800 + rng() * 400 },
+    { t: 'tone', wave: 'sine', f0: 320 - 80 * b, f1: 110, s: 0.12, g: 0.05 },
+  ];
+}
+
+/** The catch lands: a splash out of the water and a rising flourish, one note more per rank (rarer = more and higher). */
+export function landedFlourish(rank: Rank): CuePart[] {
+  const n = { common: 2, rare: 3, ultra_rare: 4, legendary: 5 }[rank];
+  const base = { common: 784, rare: 880, ultra_rare: 988, legendary: 1047 }[rank];
+  const steps = [1, 1.26, 1.5, 2, 2.52];
+  const parts: CuePart[] = [{ t: 'hiss', s: 0.22, g: 0.05, filter: 'lowpass', freq: 1600 }];
+  for (let i = 0; i < n; i++) parts.push({ t: 'tone', wave: 'triangle', f0: base * steps[i]!, f1: base * steps[i]!, s: 0.16 + (i === n - 1 ? 0.2 : 0), g: 0.05, delay: 0.12 + i * 0.075 });
+  return parts;
+}

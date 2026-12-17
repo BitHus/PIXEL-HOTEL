@@ -137,8 +137,50 @@ const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = {
 
 const templates = new Map<HeldId, THREE.Group>();
 
-/** A held item (shared geometry and materials; one mesh per material). */
-export function heldModel(id: HeldId): THREE.Group {
+/** FISHING FEEL 17 DEC: the BENDABLE rod (heldModel('rod', true): only the angler's own rod while a line is out; every other holder
+ *  keeps the cheap merged rod, so the town's draw-call budgets hold): the pole is a chain of ROD_SEGS joints (named ROD_JOINT + i, nested, each segment along its own +y) so it can
+ *  BEND toward the line (Character.bendHeld); the tip marker sits at the end of the last one. The reel stays on the butt. */
+export const ROD_JOINT = 'rodJoint';
+export const ROD_SEGS = 5;
+function rodModel(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = mat('oak');
+  const reel = new THREE.Mesh(C(0.04, 0.04, 0.04, 8).rotateX(Math.PI / 2), metal('slate'));
+  reel.position.set(0, ROD_BUTT_Y + 0.1, 0.1);
+  reel.castShadow = true;
+  g.add(reel);
+  const seg = ROD_LEN / ROD_SEGS;
+  const r = (k: number): number => 0.028 + (0.012 - 0.028) * k;
+  let parent: THREE.Object3D = g;
+  for (let i = 0; i < ROD_SEGS; i++) {
+    const j = new THREE.Group();
+    j.name = ROD_JOINT + i;
+    if (i === 0) {
+      j.position.set(0, ROD_BUTT_Y, 0);
+      j.rotation.x = ROD_TILT;
+    } else j.position.y = seg;
+    j.userData.restX = j.rotation.x;
+    const m = new THREE.Mesh(C(r((i + 1) / ROD_SEGS), r(i / ROD_SEGS), seg * 1.02, 6).translate(0, seg / 2, 0), wood);
+    m.castShadow = true;
+    j.add(m);
+    parent.add(j);
+    parent = j;
+  }
+  const tip = new THREE.Object3D();
+  tip.name = HELD_TIP;
+  tip.position.y = seg;
+  parent.add(tip);
+  return g;
+}
+
+let bendRod: THREE.Group | null = null;
+
+/** A held item (shared geometry and materials; one mesh per material). `bendable` (the rod only): the jointed rod (rodModel). */
+export function heldModel(id: HeldId, bendable = false): THREE.Group {
+  if (bendable && id === 'rod') {
+    bendRod ??= rodModel();
+    return bendRod.clone();
+  }
   let t = templates.get(id);
   if (!t) {
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
