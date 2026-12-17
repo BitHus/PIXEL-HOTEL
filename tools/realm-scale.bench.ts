@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 // PERF 17 DEC: how the land scales (npm run bench:realm, a plain tsx script; not part of npm test). Builds a STRESS LAND through the
 // real rules and GameAPI (thousands of placed blocks, hundreds of plants), then times one punch, a held punch run, a planted row and a
 // save write, split into the rule, the API (commit) and the save text. Numbers are desktop-node milliseconds: a mid phone is 4-6x slower.
