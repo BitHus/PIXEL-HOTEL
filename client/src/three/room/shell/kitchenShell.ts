@@ -235,28 +235,45 @@ function oven(f: THREE.Group, ox: number, glass: THREE.Material): void {
   slab(f, 1.45, 0.6, 1.0, 'tan', ox, 0, -0.72);
 }
 
-/** K3 THE POT RAIL: an iron bar on two brackets with copper pans, a pot, a ladle and a sieve (round shapes, never boxes). */
+/** Flat details face into the room from an existing wall prop, sharing its cutaway and palette batch. */
+function inlay(g: THREE.Group, x: number, y: number, z: number, w: number, h: number, colour: PaletteName, sides = 8, turn = 0): void {
+  const face = new THREE.Mesh(new THREE.CircleGeometry(1, sides), mat(colour));
+  face.scale.set(w / 2, h / 2, 1);
+  face.position.set(x, y, z);
+  face.rotation.z = turn;
+  face.receiveShadow = true;
+  g.add(face);
+}
+
+/** K3 THE POT RAIL: a copper pan, a pot, a ladle and a perforated skimmer. */
 function potRail(c: THREE.Group, x0: number, x1: number): void {
   if (x1 - x0 < RAIL_MIN - 0.01) return;
   const Y = 1.8;
   slab(c, x1 - x0, 0.045, 0.045, 'dusk', (x0 + x1) / 2, Y, 0.2);
   for (const x of [x0 + 0.05, x1 - 0.05]) slab(c, 0.04, 0.04, 0.2, 'dusk', x, Y, 0.1);
-  // A short rail hangs fewer things: small pan + ladle, then a pot, then the big pan.
-  const kinds = x1 - x0 >= 1.3 ? ['big', 'pot', 'small', 'ladle'] : x1 - x0 >= 0.8 ? ['small', 'pot', 'ladle'] : ['small', 'ladle'];
+  // The skimmer replaces the second pan on wide rails. Keep the two-piece rail clear.
+  const kinds = x1 - x0 >= 1.3 ? ['big', 'pot', 'skimmer', 'ladle'] : x1 - x0 >= 0.8 ? ['small', 'pot', 'ladle'] : ['small', 'ladle'];
   const step = (x1 - x0 - 0.1) / kinds.length;
   kinds.forEach((k, i) => {
     const x = x0 + 0.05 + step * (i + 0.5);
     // copper = clay, handles oak, pewter = silver
-    if (k === 'big') {
-      disc(c, 0.17, 0.04, 'clay', x, Y - 0.42, 0.16);
-      slab(c, 0.04, 0.24, 0.03, 'oak', x, Y - 0.26, 0.16);
+    if (k === 'big' || k === 'small') {
+      const r = k === 'big' ? 0.17 : 0.12;
+      const y = Y - (k === 'big' ? 0.42 : 0.3);
+      slab(c, 0.04, Y - y - r + 0.045, 0.04, 'oak', x, y + r - 0.02, 0.17);
+      disc(c, r, 0.04, 'clay', x, y, 0.18);
+      inlay(c, x, y, 0.204, r * 1.55, r * 1.55, 'orange');
+      inlay(c, x, y, 0.208, r * 1.16, r * 1.16, 'rust');
     } else if (k === 'pot') {
       cyl(c, 0.12, 0.1, 0.2, 'clay', x, Y - 0.42, 0.17, 8);
-      slab(c, 0.18, 0.03, 0.03, 'dusk', x, Y - 0.2, 0.17);
-      cord(c, x, Y, Y - 0.2, 0.17, 'dusk');
-    } else if (k === 'small') {
-      disc(c, 0.12, 0.035, 'clay', x, Y - 0.3, 0.16);
-      slab(c, 0.03, 0.17, 0.03, 'oak', x, Y - 0.19, 0.16);
+      slab(c, 0.18, 0.03, 0.03, 'dusk', x, Y - 0.225, 0.17);
+      cord(c, x, Y + 0.02, Y - 0.21, 0.17, 'dusk');
+    } else if (k === 'skimmer') {
+      slab(c, 0.035, 0.22, 0.035, 'silver', x, Y - 0.2, 0.18);
+      disc(c, 0.12, 0.035, 'silver', x, Y - 0.3, 0.18);
+      for (const [dx, dy] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+        inlay(c, x + dx * 0.047, Y - 0.3 + dy * 0.047, 0.202, 0.044, 0.044, 'dusk', 4);
+      }
     } else {
       slab(c, 0.025, 0.38, 0.025, 'silver', x, Y - 0.36, 0.18);
       cyl(c, 0.06, 0.04, 0.06, 'silver', x, Y - 0.42, 0.18, 6);
@@ -264,15 +281,20 @@ function potRail(c: THREE.Group, x0: number, x1: number): void {
   });
 }
 
-/** K5 (north): herb bundles hung from the wall plate above the oven. */
+/** K5 (west): tied herbs and lavender drying upside down over the bread oven. */
 function herbs(c: THREE.Group, ox: number): void {
-  const cols: PaletteName[] = ['forest', 'green', 'forest'];
-  cols.forEach((col, i) => {
-    const x = ox - 0.35 + i * 0.35;
-    cord(c, x, 2.2, 2.08, 0.14, 'tan');
-    const b = cyl(c, 0.07, 0.02, 0.24, col, x, 1.84, 0.14, 5);
-    b.rotation.z = (i - 1) * 0.12;
-  });
+  for (const i of [-1, 0, 1]) {
+    const x = ox + i * 0.35, y = i === 0 ? 2.03 : 2.08;
+    cord(c, x, 2.2, y - 0.04, 0.14, 'tan');
+    for (const side of [-1, 1]) {
+      inlay(c, x + side * 0.06, y - 0.135, 0.16, 0.108, 0.3, 'forest', 6, side * 0.45);
+    }
+    inlay(c, x, y - 0.16, 0.17, 0.13, 0.35, 'green', 6);
+    inlay(c, x, y - 0.034, 0.18, 0.14, 0.06, 'butter', 6);
+    if (!i) for (const side of [-1, 0, 1]) {
+      inlay(c, x + side * 0.092, y - (side ? 0.24 : 0.31), 0.18, 0.084, 0.135, 'orchid', 6, side * 0.45);
+    }
+  }
 }
 
 /** K4 + K5 (west wall): two plank shelves with crocks, jars, a cheese and bowls; pegs with sacks, onions and garlic; hams and sausages. */

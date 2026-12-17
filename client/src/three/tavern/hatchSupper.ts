@@ -9,7 +9,7 @@ export type DrySlot = Extract<TavernClientEvent, { t: 'ran_dry' }>;
 /** Recheck after the handover and the walk. Never collect a different batch or
  * send a player hunting for a recipe hidden by the stove's ingredient filters. */
 export function hatchSupper(
-  dry: DrySlot, items: readonly FurnitureItem[], view: Pick<TavernView, 'roomId' | 'cooks' | 'stash' | 'lastLoaded'>,
+  dry: Pick<DrySlot, 'uid' | 'kind' | 'item' | 'slot'>, items: readonly FurnitureItem[], view: Pick<TavernView, 'roomId' | 'cooks' | 'stash' | 'lastLoaded'>,
   bag: Inventory['materials'], now: number,
 ) {
   const { item, uid, slot } = dry;

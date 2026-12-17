@@ -18,3 +18,9 @@ The owner wants one game across destinations. Keep the same character, camera an
 - Open and close the bag by button and I. Check a find, the hotbar and Nella's counter. Confirm the player stays in place and inventory actions cannot build behind the beach.
 - Test the mixed round from the till and invitation, including a later drink order. Check that the gold marks clear after delivery or timeout.
 - Run `npm run check` on the integrated revision. Follow the project release rules and verify the deployed build against version.json and a fresh browser session.
+
+## Kitchen follow-up for Claude
+- Check the current live letter before starting. Another helping adds the till refill and Put on menu. From stove to barrel adds split cooking and a two-stove guide fix. At the hatch adds the route back to a remembered recipe, a pass bell and visible brewing.
+- Start with a ripe bed and no raw turnips. Harvest, return via Tavern, use the Prep table, stock the hatch and serve the last plate. Let the notice expire and use the empty slot to reach that recipe. Verify the player can change direction and leave safely.
+- With two stoves, leave the wrong stove open until the other finishes. Check Close, Collect and Carry to hatch. Split a harvest and try a free barrel, a busy one and a full bag. Only Brew consumes the reserved ingredients. The split is a suggestion, no items are locked.
+- Remaining device checks include offscreen markers, moving between serving and cooking, sound balance and the level-three cutaway. No server or save changes are required for these checks.

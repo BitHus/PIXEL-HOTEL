@@ -11,6 +11,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import { carryMenuAction } from './carryMenu.ts';
 import { tillRefill } from './quickRefill.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
+import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { hex, U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
@@ -152,6 +153,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       b.disabled = true;
       const checkRefill = fix === 'refill_stash' ? catchSupper.watchRefill(() => store.inv.materials) : null;
       const moved = await api.refillAll(fix === 'refill_taps' ? 'taps' : 'stash');
+      if (checkRefill && moved > 0) audio3d.kitchenCue('passBell');
       toast(whyRefillText(fix, moved));
       if (moved <= 0) b.disabled = false;
       await store.refresh();
@@ -226,8 +228,8 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       const loaded = await offer.run();
       if (loaded === undefined) return;
       if (loaded) {
-        if (offer.kind === 'stash') catchSupper.stocked(offer.item);
-        guideEvent(offer.kind === 'stash' ? 'dish_stocked' : 'tap_loaded');
+        if (offer.kind === 'stash') hatchStocked(offer.item);
+        else guideEvent('tap_loaded');
         h.bagChanged();
       }
       await store.refresh();

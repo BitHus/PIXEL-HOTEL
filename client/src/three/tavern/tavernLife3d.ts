@@ -13,6 +13,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
+import { hatchStocked } from './hatchStocked.ts';
 import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
@@ -384,6 +385,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     items: () => room.items,
     toast,
     serveTap: (id) => void serveTap(id),
+    emptyDish(uid, slot, item) {
+      // The short last-plate notice can expire while the player serves another table.
+      const dry = { uid, slot, item, kind: 'stash' as const };
+      const plan = supperPlan(dry);
+      if (!plan) return;
+      const trip = carryTrip;
+      const here = () => trip === carryTrip && roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern');
+      return { label: plan.label, run() {
+        if (!here() || h.panels.open !== 'stash') return;
+        if (store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting) return toast('Finish serving first.');
+        const fresh = supperPlan(dry);
+        if (!fresh || plan.stove.uid !== fresh.stove.uid || plan.readyAt !== fresh.readyAt) return toast('Kitchen stock changed.');
+        h.panels.close();
+        visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
+      } };
+    },
     brewTrip(drink, seasonal) {
       const trip = carryTrip;
       const roomId = store.view.roomId;
@@ -448,10 +465,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           : await api.loadStash(fill.uid, fill.slot, item, fill.qty);
         if (ok) {
           if (drink) guideEvent('tap_loaded');
-          else {
-            catchSupper.stocked(item);
-            guideEvent('dish_stocked');
-          }
+          else hatchStocked(item);
           h.bagChanged?.();
         }
         await store.refresh();
@@ -593,8 +607,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     });
   };
 
-  const supperPlan = (dry: DrySlot) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
-  type Supper = { dry: DrySlot; readyAt: number | null; here(): boolean };
+  const supperPlan = (dry: Parameters<typeof hatchSupper>[0]) => hatchSupper(dry, room.items, store.view, store.inv.materials, Date.now());
+  type Supper = { dry: Parameters<typeof hatchSupper>[0]; readyAt: number | null; here(): boolean };
   const hatchAction = (here: () => boolean) => ({ label: 'Hatch', run: () => { if (here()) panels.openStash(); } });
   const stoveArrived = async (uid: number, tableUid?: number, supper?: Supper): Promise<void> => {
     const expected = cookOf(store.view.cooks, uid);
@@ -814,10 +828,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
               if (ok === undefined) return;
               if (ok) {
                 if (tap) guideEvent('tap_loaded');
-                else {
-                  catchSupper.stocked(e.item);
-                  guideEvent('dish_stocked');
-                }
+                else hatchStocked(e.item);
                 h.bagChanged?.();
                 await store.refresh();
               }

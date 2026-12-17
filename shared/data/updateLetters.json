@@ -13,6 +13,18 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-12",
+      "title": "At the hatch",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Missed the last plate notice? Open the serving hatch and tap Recipe on an empty dish to walk to its stove.",
+        "If another batch is cooking, check it from the same slot. Collect it when ready and carry the plates back.",
+        "Listen for the bell when you stock the hatch. Look for copper pans, hanging herbs and bubbles over brewing barrels."
+      ],
+      "ps": "P.S. Quill insists a second helping is part of the recipe."
+    },
+    {
       "id": "2026-12-17-11",
       "title": "From stove to barrel",
       "seal": "ale",

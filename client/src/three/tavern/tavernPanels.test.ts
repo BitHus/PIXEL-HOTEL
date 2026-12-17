@@ -5,8 +5,11 @@ import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
 import { stageOpen } from '../game/stageStore.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { createTavernPanels, type TavernPanelHooks } from './tavernPanels.ts';
+
+vi.mock('../audio/audio3d.ts', () => ({ audio3d: { kitchenCue: vi.fn() } }));
 
 // Capture the real panel callbacks without mounting the DOM panels.
 vi.mock('../../ui/brewingPanel.ts', () => ({ createBrewingPanel: vi.fn(() => ({})) }));
@@ -28,10 +31,12 @@ it('OW-2 completes the cooking step only if Refill all moved plates into the hat
   await Promise.resolve();
   expect(refillAll).toHaveBeenCalledWith('stash');
   expect(guideEvent).not.toHaveBeenCalled();
+  expect(audio3d.kitchenCue).not.toHaveBeenCalled();
 
   hatch.refillAll();
   await Promise.resolve();
   expect(guideEvent).toHaveBeenCalledExactlyOnceWith('dish_stocked');
+  expect(audio3d.kitchenCue).toHaveBeenCalledExactlyOnceWith('passBell');
   const walked = tickGuideV2(GUIDE_V2_NEW, 'walk').state;
   expect(tickGuideV2(walked, vi.mocked(guideEvent).mock.calls[0]![0]).ticked).toContain('cook');
 });

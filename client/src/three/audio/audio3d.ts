@@ -469,6 +469,7 @@ class Audio3d {
 
   /** D19 kitchen one-shots for the kitchen build: the pass bell, a swing gate, a cask thunk on a collected brew, a pan clank on a batch start. */
   kitchenCue(kind: 'passBell' | 'gate' | 'cask' | 'pan'): void {
+    if (ambienceScene(this.place) !== 'tavern') return;
     const parts = kind === 'passBell' ? callBellDing() : kind === 'gate' ? toyDoor(true) : kind === 'cask' ? caskThunk() : panClank(Math.random);
     this.cue(parts, { key: `kitchen_${kind}`, gapMs: CUE_GAP_MS.kitchenOne });
   }

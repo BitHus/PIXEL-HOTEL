@@ -10,6 +10,7 @@ import { PRESETS, type Particles3d, type Preset } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { KitchenDishes3d } from './kitchenDishes3d.ts';
+import { BrewBubbles } from './brewBubbles.ts';
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 /** 2.26: at most this many gems rise for one payment, and how long each rises before it pops (s). */
@@ -20,6 +21,7 @@ const SPIT: Preset = { count: 2.2, life: [0.25, 0.45], speed: [0.1, 0.35], rise:
 
 export class TavernFx3d {
   private readonly dishes = new KitchenDishes3d();
+  private readonly bubbles = new BrewBubbles();
   /** 2.26: the paid gems rising over a table (world units; age < 0 = not out yet). */
   private readonly coins: { value: number; x: number; z: number; age: number; seed: number }[] = [];
   private coinLayer: GemLayer | null = null;
@@ -41,6 +43,7 @@ export class TavernFx3d {
   /** Drops every machine mark (the items moved, or the room changed); setMachines puts them back where the machines stand now. */
   clear(): void {
     this.dishes.clear();
+    this.bubbles.clear();
     this.steam.clear();
     this.pouring = null;
   }
@@ -65,6 +68,7 @@ export class TavernFx3d {
 
   /** AF3: a stove that cooks or holds a ready batch steams (ready more), a serving hatch with plates steams a little. */
   private findSteam(view: TavernView, states: Map<number, MachineState>): void {
+    this.bubbles.sync(this.room, view.roomId, states);
     const out: typeof this.steam = new Map();
     // The puff counters carry over (this runs more than once a second; a reset would starve the emitter).
     const add = (uid: number, top: THREE.Vector3, rate: number, spit = false): void =>
@@ -137,6 +141,7 @@ export class TavernFx3d {
   private emit(dt: number): void {
     const pt = this.particles;
     if (!pt || !this.shown) return;
+    this.bubbles.emit(pt, dt);
     const scale = pt.effects === 'full' ? 1 : 0.4;
     for (const s of this.steam.values()) {
       s.acc += s.rate * scale * dt;

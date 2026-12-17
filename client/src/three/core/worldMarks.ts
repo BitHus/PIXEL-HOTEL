@@ -69,8 +69,8 @@ export const MARK = {
     /** busy: soft cream. */
     busy: '#ead4aa',
     /** a ring's ink rim (it reads on a bright wall) and its dim cream track (it reads on a dark one); the middle is never filled. */
-    rimAlpha: 0.75,
-    trackAlpha: 0.5,
+    rimAlpha: 0.9,
+    trackAlpha: 0.66,
     /** ready and guide: gold. */
     ready: '#feae34',
     /** low and empty: amber. */
