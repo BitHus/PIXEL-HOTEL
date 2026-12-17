@@ -46,7 +46,7 @@ describe('square arrival view (SQ2 FIRST VIEW; was FIXLIST tester 3 Dec evening 
   });
 
   for (const [w, h] of [[412, 915], [360, 780], [1280, 800]] as const) {
-    for (const yaw of [SQUARE_ARRIVAL_YAW, Math.PI / 4]) {
+    for (const yaw of Array.from({ length: 8 }, (_, i) => i * Math.PI / 4)) {
       it(`R3-7: out of the tavern door at ${w} x ${h} (yaw ${yaw.toFixed(2)}) you are inside the free area`, () => {
         const rig = createCameraRig({ x: 24, z: 18 });
         rig.setSize(w, h);

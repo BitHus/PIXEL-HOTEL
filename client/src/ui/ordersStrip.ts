@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, perfectReady, showGrabAll, showServeAll } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, chipVerb, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -16,7 +16,7 @@ export interface OrdersStrip {
   /** Guest wearing the visible Next label, if any. */
   readonly nextGuestId: number | null;
   /** Draws these chips and the tray; an empty list with an empty tray hides the strip. */
-  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[], /** D22: the tray's size now (big tray); absent = TRAY_MAX. */ trayMax?: number): void;
+  sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[], /** D22: the tray's size now (big tray); absent = TRAY_MAX. */ trayMax?: number, mixedTickets?: readonly Pick<OrderChip, 'guestId' | 'item'>[]): void;
   /** Hides the strip (not in the tavern). */
   hide(): void;
 }
@@ -94,6 +94,7 @@ export function createOrdersStrip(
   /** ORDERS UI 9 DEC: a card whose guest is gone stays a moment (served = a little celebration, else it fades), then folds away. */
   const leave = (button: HTMLButtonElement, served: boolean): void => {
     if (wasLearning || reduced() || !button.isConnected) return button.remove();
+    button.classList.remove('mixed-target');
     button.classList.add('leaving', served ? 'served' : 'gone');
     button.removeAttribute('data-guest');
     button.disabled = true;
@@ -113,7 +114,7 @@ export function createOrdersStrip(
   });
   return {
     get nextGuestId() { return nextGuestId; },
-    sync(allChips, tray, learn, trayPerfect, trayMaxNow) {
+    sync(allChips, tray, learn, trayPerfect, trayMaxNow, mixedTickets) {
       const max = trayMaxNow ?? TRAY_MAX; // D22: the big tray draws BIG_TRAY_MAX sockets
       // CR8 (cold reader 8 Dec): the wide learn cards never shrink to chips UNDER the thumb: the switch waits until no order shows.
       const learning = learn?.on === true || (wasLearning && allChips.length > 0);
@@ -132,7 +133,7 @@ export function createOrdersStrip(
       moreEl.hidden = hidden === 0;
       moreEl.textContent = `+${hidden}`;
       moreEl.title = `${hidden} more open orders`;
-      const chips = allChips.slice(0, cap);
+      const { chips, targets } = visibleOrders(allChips, cap, mixedTickets);
       const ids = new Set(chips.map((c) => c.guestId));
       const still = new Set(allChips.map((c) => c.guestId));
       for (const [id, s] of shown) {
@@ -142,11 +143,11 @@ export function createOrdersStrip(
         else leave(s.button, s.state === 'ready');
         shown.delete(id);
       }
-      const stars = perfectReady(chips, tray, trayPerfect ?? []);
+      const stars = perfectReady(allChips, tray, trayPerfect ?? []);
       // The first ready card is the same guest a tap on this tray item serves.
       // Only call it out when another visible order asks for the same thing.
-      const firstReady = chips.find((c) => c.state === 'ready');
-      const next = firstReady && chips.some((c) => c !== firstReady && !c.riddle && c.item === firstReady.item) ? firstReady : null;
+      const firstReady = allChips.find((c) => c.state === 'ready');
+      const next = firstReady && chips.includes(firstReady) && chips.some((c) => c !== firstReady && !c.riddle && c.item === firstReady.item) ? firstReady : null;
       nextGuestId = next?.guestId ?? null;
       chips.forEach((c, index) => {
         let s = shown.get(c.guestId);
@@ -232,7 +233,8 @@ export function createOrdersStrip(
         s.bar.style.width = `${Math.round(c.patience * 100)}%`;
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
-        s.button.title = (c === next ? 'Serve next · ' : '') + chipTitle(c);
+        s.button.classList.toggle('mixed-target', targets.has(c));
+        s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
         let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : '';
         if (c === next) verbText = verbText ? `Next · ${verbText}` : 'Next';
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;

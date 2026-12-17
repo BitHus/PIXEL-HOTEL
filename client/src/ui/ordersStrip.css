@@ -234,3 +234,9 @@
 /* The learning strip never scrolls (two cards fit), so the pointer arrow above a card is not clipped. */
 #ui .orders-strip.learn,
 #ui .orders-strip.learn[class] { overflow: visible !important; background: transparent; border-color: transparent; box-shadow: none; }
+
+/* Mixed round uses the same gold frame on both sizes of order card. */
+#ui .orders-strip .orders-chip.mixed-target:not(:focus-visible) {
+  outline: 2px solid #ffe77a;
+  outline-offset: 1px;
+}

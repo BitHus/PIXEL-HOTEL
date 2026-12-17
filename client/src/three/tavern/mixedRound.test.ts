@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { START_CROPS, createNewPlayer, DEFAULT_NEW_PLAYER, guestMaxOf, startCook, collectCook, loadStash, menuOffers, startNight, stepNight, readSave, toSaveText, NIGHT_MS, NIGHT_LAST_ROUND_MS, openingRush, RUSH_MS, type Guest, type MaterialId } from '@pixel-hotel/shared';
-import { mixedOffer, mixedStep, sameTickets, MIXED_MS } from './mixedRound.ts';
+import { mixedOffer, mixedServed, mixedStep, matchesInvitation, MIXED_MS } from './mixedRound.ts';
 
 const dish = { guestId: -1, item: 'roasted_turnip' } as const;
 const drink = { guestId: -2, item: 'root_ale' } as const;
@@ -26,16 +26,19 @@ it('leaves the opening rush and last round alone and waits through the opening o
   expect(mixedOffer(floor(), rush, left)?.tickets).toEqual([dish, drink]);
 });
 
-it('matches only available orders, including tray stock, without revealing riddles or ambiguous customers', () => {
+it('matches only available orders and tray stock without revealing riddles', () => {
   const v = floor();
   v.taps = [];
   expect(mixedOffer(v, rush, left)).toBeNull();
   v.tray = [{ item: drink.item }];
   const a = mixedOffer(v, rush, left)!;
   v.guests[0] = order(-3, dish.item);
-  expect(sameTickets(a, mixedOffer(v, rush, left)!)).toBe(false);
+  expect(matchesInvitation(a, mixedOffer(v, rush, left)!)).toBe(false);
   v.guests.push(order(-4, dish.item));
+  expect(mixedOffer(v, rush, left)?.tickets[0]?.guestId).toBe(-3);
+  v.guests[1] = { ...v.guests[1]!, patienceMs: 12 };
   expect(mixedOffer(v, rush, left)).toBeNull();
+  v.guests[1] = order(-2, drink.item);
   v.guests.pop();
   v.guests[0] = order(-3, dish.item, true);
   expect(mixedOffer(v, rush, left)).toBeNull();
@@ -90,4 +93,26 @@ it('requires a loaded hatch and an actual drink after a restored starter night',
     const t = save.state.tavern;
     expect(mixedOffer({ ...t, guests: floor().guests }, null, t.night!.leftMs)?.tickets).toEqual([dish, drink]);
   }
+});
+
+it('can start with a dish and bind the next stocked drink to a different guest', () => {
+  const v = floor();
+  v.guests.pop();
+  expect(mixedOffer(v, rush, left, [])).toBeNull();
+  const start = mixedOffer(v, rush, left, [drink.item])!;
+  expect(mixedServed(start)).toBe(0);
+  const pair = mixedOffer(floor(), rush, left)!;
+  expect(matchesInvitation(start, pair)).toBe(true);
+  expect(matchesInvitation(pair, start)).toBe(false);
+  const one = mixedStep(start, left, dish);
+  expect(mixedServed(one)).toBe(1);
+  expect(mixedStep(one, left, drink)).toBe(one);
+  v.guests = [order(dish.guestId, drink.item), order(drink.guestId, drink.item, true)];
+  expect(mixedStep(one, left, v)).toBe(one);
+  v.guests = [order(drink.guestId, drink.item)];
+  const bound = mixedStep(one, left - 5000, v);
+  expect(bound.tickets).toEqual([drink]);
+  expect(mixedServed(bound)).toBe(1);
+  expect(mixedStep(bound, left - 7000, drink).phase).toBe('won');
+  expect(mixedStep(one, left - MIXED_MS - 1, v).phase).toBe('expired');
 });

@@ -63,7 +63,7 @@ export interface CameraRig {
   /**
    * SQ2: jump the yaw to this PLACE'S OWN yaw now (the square's north view, a room switch under the fade). TESTER 7 DEC H2: it stays
    * local: the shared session yaw (cameraPrefs) is not written while a place yaw is on, and setHomeYaw(null) (the next place's arrival)
-   * turns back to the player's own yaw. One yaw per session, never overwritten by the square.
+   * turns back to the player's own yaw. A manual turn ends the temporary view and travels with the player.
    */
   faceYaw(yaw: number): void;
   /** TESTER 7 DEC H2: true while a place's own yaw (faceYaw) holds the view; the player's own yaw waits in the session. */
@@ -167,18 +167,21 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     camera,
     turn(dir) {
       follow();
+      ownYaw = null;
       pivotTurn = true;
       yawCtl.nudge(dir, cameraSnap());
       keep();
     },
     spin(dir) {
       follow();
+      if (dir !== 0) ownYaw = null;
       pivotTurn = true;
       yawCtl.spin(dir, cameraSnap());
       if (dir === 0) keep();
     },
     rotate(rad) {
       follow();
+      if (rad !== 0) ownYaw = null;
       pivotTurn = true;
       const y = yawCtl.yaw;
       yawCtl.rotate(rad, performance.now());
@@ -208,6 +211,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     snapNow() {
       follow();
+      ownYaw = null;
       yawCtl.snapNow();
       keep();
     },
@@ -216,6 +220,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     },
     drag(dx) {
       follow();
+      if (dx !== 0) ownYaw = null;
       pivotTurn = true;
       const y = yawCtl.yaw;
       yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());

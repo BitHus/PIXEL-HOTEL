@@ -50,6 +50,7 @@ export interface TavernPanelHooks {
   carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
   panels: Panels;
+  mixedTickets?(): import('./mixedRound.ts').MixedRound['tickets'] | undefined;
   /** K1 slice 3: adds the bell row to the bar's Menu panel (night3d.ts). Optional. */
   decorateMenu?(panel: HTMLElement, rows: readonly MenuRowView[]): void;
   /** CR5: a press on an order chip; true = the pour took it (hold to pour on the card). chipRelease ends it. */
@@ -357,7 +358,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       // FIRST MINUTES: while the tavern is new the chips are cards with a verb line ("Wants Root ale: tap here", "Hold anywhere to pour").
       const chips = ordersStrip(store.view, pouringId);
       readyGuests = chips.filter(c => c.state === 'ready').map(c => c.guestId);
-      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax); // D22: the big tray's sockets
+      strip.sync(chips, store.view.tray.map((m) => m.item), { on: ordersLearning(store.view.renown.renown), name: (id) => getMaterialType(id).name }, store.view.tray.map((m) => m.perfect === true), store.view.trayMax, h.mixedTickets?.()); // D22: the big tray's sockets
       if (panels.open === 'brewing') {
         brewing.refresh(store.inv.materials);
         brewing.setBrews(store.view.brews);

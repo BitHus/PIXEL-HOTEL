@@ -37,7 +37,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   // The bag is a small pill (bag icon + used/12); a tap opens the 12 slots above it (a drawer), a second tap closes it.
   const bagBtn = el('button', 'run-bag-pill') as HTMLButtonElement;
   bagBtn.type = 'button';
-  bagBtn.title = 'Run bag: tap to see what you carry';
+  bagBtn.title = 'Run bag (I)';
   bagBtn.setAttribute('aria-expanded', 'false');
   const bagCount = el('span', 'run-bag-count', '0/12');
   bagBtn.append(pixelIcon('bag'), bagCount);
@@ -94,6 +94,7 @@ export function createRunBar(parent: HTMLElement, onPotion: () => void, onEat: (
   window.addEventListener('keydown', (e) => {
     if (bar.hidden || e.repeat || e.ctrlKey || e.metaKey || e.altKey || typing(e)) return;
     const k = e.key.toLowerCase();
+    if (k === 'i') { e.preventDefault(); bagBtn.click(); return; }
     if (k !== 'q' && k !== 'e') return;
     e.preventDefault();
     if (k === 'q') onPotion();

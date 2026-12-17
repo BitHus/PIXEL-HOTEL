@@ -11,6 +11,7 @@ import type { YawCtl } from './yawCtl.ts';
 const KEY = 'pb_cam_yaw';
 let snap = false;
 let yaw: number | null = null;
+let restoredYaw = false;
 /** Bumped on every new remembered yaw; a camera keeps the last version it saw. */
 let version = 0;
 let writer: unknown = null;
@@ -29,12 +30,19 @@ export function sessionYaw(): number {
     try {
       const raw = sessionStorage.getItem(KEY);
       const v = Number(raw);
-      yaw = raw !== null && Number.isFinite(v) ? v : viewYaw(0);
+      restoredYaw = raw !== null && Number.isFinite(v);
+      yaw = restoredYaw ? v : viewYaw(0);
     } catch {
       yaw = viewYaw(0);
     }
   }
   return yaw;
+}
+
+/** Automatic arrival views yield to a remembered turn, including one made before reload. */
+export function hasChosenYaw(): boolean {
+  sessionYaw();
+  return restoredYaw || version > 0;
 }
 
 /** A camera settled on this yaw (its goal): remember it for the session; `by` = the camera that wrote it. */

@@ -1,11 +1,25 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipTitle, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
 
 describe('orders cards 9 Dec (look only)', () => {
+  it('keeps both Mixed round cards on a phone, then frees one slot for the oldest order', () => {
+    const other = chip(1, 'root_ale', 'ready');
+    const food = chip(2, 'soup', 'waiting');
+    const drink = chip(3, 'root_ale', 'waiting');
+    const all = [other, food, drink];
+    expect(visibleOrders(all, 2, [drink, food])).toEqual({ chips: [food, drink], targets: new Set([food, drink]) });
+    expect(visibleOrders([other, drink], 2, [drink])).toEqual({ chips: [other, drink], targets: new Set([drink]) });
+    expect(visibleOrders(all, 2)).toEqual({ chips: [other, food], targets: new Set() });
+  });
+  it('never marks a riddle or a replacement order for the same guest', () => {
+    const drink = chip(3, 'root_ale', 'waiting');
+    const food = chip(2, 'soup', 'waiting');
+    expect(visibleOrders([{ ...drink, riddle: 'Guess!' }, { ...food, item: drink.item }], 2, [drink, food]).targets.size).toBe(0);
+  });
   it('names the destination on duplicate learning cards without guessing screen direction', () => {
     const bar = chip(1, 'root_ale', 'waiting', 'bar');
     const table = chip(2, 'root_ale', 'waiting');

@@ -2,7 +2,7 @@
 // session yaw, and the next place's arrival (setHomeYaw(null)) turns back to the player's own yaw.
 import { describe, expect, it } from 'vitest';
 import { createCameraRig } from './cameraRig.ts';
-import { rememberYaw, sessionYaw } from './cameraPrefs.ts';
+import { hasChosenYaw, rememberYaw, sessionYaw } from './cameraPrefs.ts';
 import { ISO_YAW0 } from './isoCamera.ts';
 
 const settle = (rig: ReturnType<typeof createCameraRig>): void => {
@@ -27,16 +27,38 @@ describe('a place yaw stays local (H2)', () => {
     expect(rig.placeYaw).toBe(false);
     expect(Math.cos(rig.yaw - ISO_YAW0)).toBeCloseTo(1, 5);
   });
-  it('turning the camera on the square does not overwrite the session yaw either', () => {
+  it.each(['key', 'twist', 'drag', 'spin'])('keeps a %s turn across the square, tavern and land', (mode) => {
     rememberYaw(ISO_YAW0);
     const rig = createCameraRig({ x: 0, z: 0 });
     rig.setHomeYaw(0);
     rig.faceYaw(0);
-    rig.turn(1);
+    if (mode === 'twist') { rig.rotate(0.35); rig.rotateEnd(); }
+    if (mode === 'drag') { rig.drag(40); rig.dragEnd(); }
+    if (mode === 'spin') { rig.spin(1); rig.update(0.1, null); rig.spin(0); }
+    if (mode === 'key') rig.turn(1);
     settle(rig);
-    expect(sessionYaw()).toBeCloseTo(ISO_YAW0, 5);
+    expect(rig.placeYaw).toBe(false);
+    expect(hasChosenYaw()).toBe(true);
+    const chosen = rig.yaw;
+    expect(chosen).not.toBeCloseTo(0, 5);
+    expect(sessionYaw()).toBeCloseTo(chosen, 5);
+    expect(createCameraRig({ x: 0, z: 0 }).yaw).toBeCloseTo(chosen, 5);
     rig.setHomeYaw(null);
-    expect(Math.cos(rig.yaw - ISO_YAW0)).toBeCloseTo(1, 5);
+    expect(rig.yaw).toBeCloseTo(chosen, 5);
+    rig.setHomeYaw(0);
+    rig.resetYaw();
+    settle(rig);
+    expect(rig.yaw).toBeCloseTo(0, 5);
+  });
+  it('ignores a pinch without a twist on the north arrival view', () => {
+    rememberYaw(ISO_YAW0);
+    const rig = createCameraRig({ x: 0, z: 0 });
+    rig.setHomeYaw(0);
+    rig.faceYaw(0);
+    rig.rotate(0);
+    rig.rotateEnd();
+    expect(rig.placeYaw).toBe(true);
+    expect(sessionYaw()).toBeCloseTo(ISO_YAW0, 5);
   });
   it('without a place yaw the player turn is shared as before', () => {
     rememberYaw(ISO_YAW0);

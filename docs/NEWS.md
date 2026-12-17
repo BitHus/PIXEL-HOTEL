@@ -1,3 +1,5 @@
+2026-12-17 [Town] Carry your bag and camera from the square to South Beach. Twist or right-drag to turn, pinch or scroll to zoom. I opens the trip bag in a mine or crypt.
+2026-12-17 [Tavern] Tap Start 45s after the rush. Serve the gold dish and drink cards, even when the drink order comes later.
 2026-12-17 [Midwinter / Tavern / Crypt] Build a snowman for Nella, take a 45-second Mixed round during a busy night and time the gold shortcut in the bell wing.
 2026-12-17 [Build] A wall decoration starts at the nearest fitting spot in view. Reselecting a block clears its old put-away message.
 2026-12-17 [Fishing] Tap the fish in your bag and choose a goal to switch to a matching dish or clear the hook. Only casting uses bait.

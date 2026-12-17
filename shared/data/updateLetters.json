@@ -13,6 +13,19 @@
   },
   "letters": [
     {
+      "id": "2026-12-17-09",
+      "title": "From bar to beach",
+      "seal": "ale",
+      "doodle": "mug",
+      "lines": [
+        "Turn the view in Castle Square and take it with you to South Beach. Twist with two fingers or drag with the right mouse button.",
+        "Open your bag on the sand to check your finds. Close it and keep walking from the same spot.",
+        "Back at the bar, keep a dish in the hatch and a drink on the menu. Tap Start 45s after the rush.",
+        "Serve the gold orders. If the drink comes later, look for its gold card when the next guest orders."
+      ],
+      "ps": "P.S. In the mine and crypt, press I to check what you are carrying home."
+    },
+    {
       "id": "2026-12-17-08",
       "title": "A scarf in the snow",
       "seal": "ale",

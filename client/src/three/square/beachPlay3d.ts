@@ -1,5 +1,6 @@
 import type { CameraRig } from '../core/cameraRig.ts';
-import { cameraOffset } from '../core/isoCamera.ts';
+import { cameraOffset, followTarget, FOLLOW_DEADZONE } from '../core/isoCamera.ts';
+import { smoothDamp, FOLLOW_SMOOTH_S } from '../core/mouseFeel.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { readEffects } from '../core/particles3d.ts';
@@ -29,7 +30,7 @@ const hints = {
 };
 const speed = 5;
 
-export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: () => void, tavern?: () => void) {
+export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: () => void, tavern?: () => void, bagChanged?: () => void) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(hex('sky'));
   const season = seasonLookAt(Date.now(), seasonForceFrom(pageSearch()));
@@ -92,7 +93,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       const result = await api.craft('beach:storm:' + step).catch(() => null);
       if (!live) return;
       busy = false;
-      if (result) player.gesture('cheer', 460);
+      if (result) { player.gesture('cheer', 460); bagChanged?.(); }
       else note.textContent = 'Try the marked spot again.';
       void refresh();
     });
@@ -102,6 +103,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       player.face(Math.PI);
       nella.gesture('wave', 800);
       trading = openBeachTrade(panel, api, () => {
+        bagChanged?.();
         note.textContent = 'New item in your bag.';
         void refresh();
       }, () => { trading = null; }, tavern);
@@ -117,7 +119,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         if (!live) return;
         note.textContent = result ? '+1 ' + getMaterialType(item).name + ' in your bag'
           : Date.now() >= wave.nextAt ? 'New tide! Pick a fresh find.' : 'Make room in your bag and try again.';
-        if (result) player.gesture('cheer', 460);
+        if (result) { player.gesture('cheer', 460); bagChanged?.(); }
       }).catch(() => { note.textContent = 'Could not collect this find.'; }).finally(() => {
         busy = false;
         if (live) void refresh();
@@ -129,7 +131,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     try {
       const p = await api.getPlayer();
       if (!live || current !== request) return;
-      lookout?.wardrobe(p, look.hat);
+      lookout?.wardrobe(p, player.look.hat);
       const next = stormBottleProgress(p.seen);
       if (stage !== next) note.textContent = next === 'done' && stage === 'nella' ? 'Beacon bottle packed for home!' : hints[next];
       stage = next;
@@ -167,7 +169,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const pos = new THREE.Vector3();
-  const controls = beachInput(deck, () => live && !busy && !trading, e => {
+  const controls = beachInput(deck, () => live && !panel.inert && !busy && !trading, e => {
     const r = deck.getBoundingClientRect();
     ray.setFromCamera(new THREE.Vector2((e.clientX-r.left)/r.width*2-1, 1-(e.clientY-r.top)/r.height*2), camera);
     if (!ray.ray.intersectPlane(ground, pos)) return;
@@ -198,8 +200,12 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     b.style.left = left + '%';
     b.style.top = (1 - point.y) * 50 + '%';
   }
+  let target = { x: player.pos.x / U, z: player.pos.y / U };
+  let followX = { value: target.x, vel: 0 };
+  let followZ = { value: target.z, vel: 0 };
   function frame(renderer: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig) {
-    const dir = controls.direction(rig.yaw);
+    if (panel.inert && player.walking) player.stop();
+    const dir = controls.direction(rig);
     if (dir) {
       const from = here();
       const dx = dir.x * speed * dt, dz = dir.z * speed * dt;
@@ -214,15 +220,16 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     // Keep the square camera untouched behind the beach. Only the point we follow changes.
     const town = rig.camera;
     const x = player.pos.x / U, z = player.pos.y / U;
+    // Use the town projection and walking response, with a separate follow point for the beach.
+    const slack = FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight);
+    target = followTarget(target, { x, z }, (town.top - town.bottom) * slack / town.zoom);
+    followX = smoothDamp(followX, target.x, FOLLOW_SMOOTH_S, dt);
+    followZ = smoothDamp(followZ, target.z, FOLLOW_SMOOTH_S, dt);
     const offset = cameraOffset(rig.yaw);
-    camera.left = town.left;
-    camera.right = town.right;
-    camera.top = town.top;
-    camera.bottom = town.bottom;
-    camera.zoom = town.zoom;
-    camera.position.set(x + offset.x, offset.y, z + offset.z);
-    camera.lookAt(x, 0, z);
-    camera.updateProjectionMatrix();
+    camera.projectionMatrix.copy(town.projectionMatrix);
+    camera.projectionMatrixInverse.copy(town.projectionMatrixInverse);
+    camera.quaternion.copy(town.quaternion);
+    camera.position.set(followX.value + offset.x, offset.y, followZ.value + offset.z);
     camera.updateMatrixWorld();
     snow?.update(dt, t, { x, y: 0, z });
     // Search on foot. A find stays visible for this visit, even after turning away.
@@ -240,7 +247,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       project(m.button, m.spot, slot !== undefined ? 0.3 : reducedMotion() ? 0.4 : 0.4 + Math.sin(t * 3 + m.spot[0]) * 0.1);
     }
     if (distance(counter) > 5) trade.hidden = true;
-    else project(trade, [7,-2], 2.35 + 26 * (camera.top - camera.bottom) / camera.zoom / innerHeight);
+    else project(trade, [7,-2], 2.35 + 26 * (town.top - town.bottom) / town.zoom / innerHeight);
     const now = Date.now();
     if (tide && second !== Math.floor(now / 1000)) {
       second = Math.floor(now / 1000);
@@ -261,5 +268,9 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     world.dispose();
     scene.clear();
   }
-  return { frame, dispose };
+  function resume(appearance: Look) {
+    if (appearance !== player.look) player.setLook(appearance);
+    void refresh();
+  }
+  return { frame, dispose, resume };
 }

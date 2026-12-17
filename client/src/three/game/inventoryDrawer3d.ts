@@ -199,12 +199,12 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     draw();
   });
   find.addEventListener('keydown', (e) => {
-    // Keys typed here are the field's (I, digits, WASD): only Escape leaves it.
-    if (e.key === 'Escape') {
-      find.blur();
-      return;
-    }
+    // Never pass a search keystroke through to the place behind the drawer.
     e.stopPropagation();
+    if (e.key === 'Escape' && !e.isComposing) {
+      e.preventDefault();
+      d.close();
+    }
   });
 
   const paintSort = (): void => {

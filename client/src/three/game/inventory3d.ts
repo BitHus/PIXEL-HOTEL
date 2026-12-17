@@ -70,15 +70,11 @@ export interface HotbarTool {
   title: string;
 }
 
-/** Why the hotbar hides: a ghost being placed / paint mode ('placing'), the castle square or carnival ('square'). */
-export type HotbarHideReason = 'placing' | 'square';
-
-/**
- * HOTBAR VANISHED IN THE REALM (owner 4 Dec): each owner keeps its OWN reason (one shared flag let the last writer win). The square's
- * reason never hides the bar in the realm: the realm can open while the square never ran its exit (Travel / land hook). Pure.
- */
-export function hotbarHidden(reasons: ReadonlySet<HotbarHideReason>, inRealm: boolean): boolean {
-  return reasons.has('placing') || (reasons.has('square') && !inRealm);
+/** Public places keep inventory access without applying actions to the room behind them.
+ * Travel can still open the realm before the square exits. */
+export function inventoryMode(placing: boolean, town: boolean, inRealm: boolean) {
+  if (placing) return 'hidden';
+  return town && !inRealm ? 'browse' : 'play';
 }
 
 /** The hotbar index of each tool: the last empty slots from the right, the LAST tool in the last empty slot. Pure. */
@@ -109,6 +105,10 @@ export function hotbarToolTaps() {
 
 export async function setupInventory3d(h: Inventory3dHooks) {
   const { api, toast, panels } = h;
+  let placing = false;
+  let town = false;
+  const mode = () => inventoryMode(placing, town, h.anywhere?.() === true);
+  const browsing = () => mode() === 'browse';
   let inv: Inventory = await api.getInventory();
   setItemCardStock((id) => inv.materials[id] ?? 0);
   let selected: number | null = null;
@@ -182,7 +182,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     || (material === null && selected !== null && inv.hotbar[selected] === id);
   const action = (e: InvEntry): string | null => {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
-    if (e.kind !== 'tool') return null;
+    if (e.kind !== 'tool' || browsing()) return null;
     if (handTool(e.id) || e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
     return null;
   };
@@ -272,6 +272,11 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
       if (h.ui.querySelector('.confirm-shade .item-card')) return;
+      if (browsing()) {
+        const entry = rendered[index];
+        if (entry && !h.ui.querySelector('dialog[open]')) showCard(entry.id);
+        return;
+      }
       const shortcut = index === quickSlot ? quickId : toolAt.get(index);
       const accept = toolTap(rendered[index]?.kind === 'tool' ? shortcut ?? null : null, performance.now());
       if (shortcut) {
@@ -315,6 +320,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
 
   /** ROOM DROPS: the Drop button (amount stepper, a second ask for ranked or big stacks), then GameAPI dropItem. */
   async function dropFromBag(id: string): Promise<void> {
+    if (browsing()) return;
     if (!isMaterialId(id)) return;
     if (!roomDropsHere(h.room().kind)) return toast('You can drop things in your rooms, the tavern and the farm.');
     const type = getMaterialType(id);
@@ -359,11 +365,16 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       paintBar();
       drawer.refresh(stacks);
     },
-    canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true),
+    canOpen: () => !hotbar.el.hidden && (h.canOpenDrawer?.() ?? true)
+      && !(browsing() && h.ui.querySelector('dialog[open], .confirm-shade')),
     changed: (open) => {
-      if (open) { h.ui.classList.add('bag-used'); panels.close(); }
+      if (!open) return;
+      h.ui.classList.add('bag-used');
+      if (panels.open !== 'beach') panels.close();
+      if (browsing()) void refresh();
     },
     place: (typeId) => {
+      if (browsing()) return;
       if (countInInventory(inv.furniture, typeId) === 0) return toast(`No ${getFurnitureType(typeId).name} left in the bag.`);
       dropTool();
       putAway();
@@ -394,12 +405,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
     card: showCard,
     drop: (id) => void dropFromBag(id),
-    canDrop: (id) => isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
-    usable: (typeId) => countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
+    canDrop: (id) => !browsing() && isMaterialId(id) && getMaterialType(id).noDrop !== true && roomDropsHere(h.room().kind),
+    usable: (typeId) => !browsing() && countInInventory(inv.furniture, typeId) > 0 && fitsRoomKind(getFurnitureType(typeId), h.room()),
   });
-  // A side panel and the drawer never show together.
+  // The beach is a destination hosted inside a panel. Only leaving it closes its open bag.
+  let atBeach = false;
   panels.onChange(() => {
-    if (panels.open !== null) drawer.close();
+    if (atBeach || panels.open !== null) drawer.close();
+    atBeach = panels.open === 'beach';
   });
   watchLayout(h.ui, h.info, [hotbar.el]);
 
@@ -439,6 +452,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   function pickOnBar(id: string): void {
     const i = inv.hotbar.indexOf(id);
     if (i < 0) return;
+    if (browsing()) return select(i);
     dropTool();
     if (isSeedId(id) || isBlockId(id)) {
       if (material === id) return select(i);
@@ -484,7 +498,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   }
 
   async function refresh(): Promise<void> {
-    applyHidden(); // the realm came or went (its entered / left hooks refresh): the square's reason may stop or start counting
+    applyMode(); // Realm entry and exit can change the mode even when the square remains mounted.
     inv = await api.getInventory();
     await h.bagItems?.(inv.furniture);
     await autoFill();
@@ -553,17 +567,11 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (e.key === 'i' || e.key === 'I') drawer.toggle();
   });
 
-  const hideReasons = new Set<HotbarHideReason>();
-  /** One reason on or off; the bar's hidden state follows all reasons (and the realm, re-read on every refresh). */
-  function hideFor(reason: HotbarHideReason, on: boolean): void {
-    if (on) hideReasons.add(reason);
-    else hideReasons.delete(reason);
-    applyHidden();
-  }
-  function applyHidden(): void {
-    const hide = hotbarHidden(hideReasons, h.anywhere?.() === true);
-    if (hide && !hotbar.el.hidden) drawer.close();
-    hotbar.setHidden(hide);
+  function applyMode(): void {
+    const current = mode();
+    h.ui.classList.toggle('town-bag', current === 'browse');
+    if (current === 'hidden' && !hotbar.el.hidden) drawer.close();
+    hotbar.setHidden(current === 'hidden');
   }
 
   onPunchChange(on => {
@@ -595,6 +603,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
     /** FV5 SEED POUCH: take a seed (or block) in the hand like the bag's Hold, or put it away (null). False = refused (toast said why). */
     pickMaterial(id: string | null): boolean {
+      if (id !== null && browsing()) return false;
       if (id === null) {
         putAway();
         select(null);
@@ -617,12 +626,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     },
     /** The hotbar hides while a ghost is being placed (as in 2D). */
     setPlacing(on: boolean) {
-      hideFor('placing', on);
+      placing = on;
+      applyMode();
       if (!on) select(material === null ? null : selected);
     },
-    /** The castle square / carnival hide the hotbar (their own reason; never in the realm). */
+    /** Square, beach, castle and carnival share the public inventory. */
     setSquare(on: boolean) {
-      hideFor('square', on);
+      town = on;
+      applyMode();
     },
   };
 }

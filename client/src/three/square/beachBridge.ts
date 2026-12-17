@@ -25,8 +25,15 @@ export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: 
         if (current !== generation || panels.open !== 'beach') return;
         panels.close();
         tavern();
-      });
-      beachFrame = trip.frame;
+      }, bagChanged);
+      beachFrame = (renderer, dt, t, rig) => {
+        const paused = ui.classList.contains('inv3d-on') || !!ui.querySelector('.confirm-shade');
+        if (panel.inert !== paused) {
+          panel.inert = paused;
+          if (!paused) trip.resume(look());
+        }
+        trip.frame(renderer, dt, t, rig);
+      };
       dispose = trip.dispose;
     }).catch(() => {
       if (current === generation) panel.append(el('span', '', 'Beach unavailable. Try again.'));
@@ -37,6 +44,7 @@ export function setupBeach(ui: HTMLElement, panels: Panels, api: GameAPI, look: 
     dispose?.();
     if (dispose) bagChanged();
     dispose = null;
+    panel.inert = false;
     panel.replaceChildren();
     panel.hidden = true;
   }, closeHost);

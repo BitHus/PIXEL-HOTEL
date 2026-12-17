@@ -1,5 +1,7 @@
 # OWNER-BESLISSINGEN (30 nov 2026, 1 lijst, kort antwoord)
 
+17 dec 2026. PocketBarrel vormt een geheel. Nieuwe gebieden gebruiken dezelfde speler, camera, besturing, tas en snelbalk. Houd de gekozen kijkhoek vast. Test de heen- en terugweg vanaf de herberg via het plein met muis en aanraakscherm, inclusief draaien en de tas openen en sluiten.
+
 BESLIST (owner, 30 nov late): "Doe bij elke vraag wat je aanraadt." Alle 30 vragen zijn dus beantwoord met de AANRADER; de owner mag later per nummer wijzigen. Het getal blijft een voorstel dat in config staat en te tunen is. Vraag 24 (echt geld) = nee, niets bouwen. Vraag 23 = pas verhandelbaar na de server.
 
 Antwoord met het nummer + ja / nee / een getal, bv. "1 ja, 2 nee, 9 3". De manager raadt overal aan wat bij AANRADER staat.

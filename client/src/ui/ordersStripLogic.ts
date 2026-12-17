@@ -2,6 +2,19 @@
 
 import { TRAY_MAX, isFoodId, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 
+/** Keep the remaining Mixed round guests visible even under the two-card phone cap.
+ * Fill spare slots by patience, retaining the original order for tray actions. */
+export function visibleOrders(all: readonly OrderChip[], cap: number, tickets?: readonly Pick<OrderChip, 'guestId' | 'item'>[]) {
+  const targets = new Set<OrderChip>();
+  if (!tickets?.length) return { chips: all.slice(0, cap), targets };
+  for (const c of all) {
+    if (c.riddle === undefined && tickets.some(t => t.guestId === c.guestId && t.item === c.item)) targets.add(c);
+  }
+  let spare = cap - targets.size;
+  const chips = all.filter(c => targets.has(c) || spare-- > 0);
+  return { chips, targets };
+}
+
 /** Grab all shows when 2 or more orders that nobody works on share one item AND the tray has room for a mug (trayFree, default: unknown = free). */
 export function showGrabAll(chips: readonly OrderChip[], trayFree = TRAY_MAX): boolean {
   if (trayFree <= 0) return false;

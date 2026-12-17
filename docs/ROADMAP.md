@@ -1,4 +1,5 @@
 # PocketBarrel 3D roadmap
+OWNER 17 DEC 2026, ONE GAME. New places extend the existing world. Reuse the camera, player, movement, rotation, zoom, compass, bag and hotbar. Keep the chosen view and inventory across travel. Check the actual route from the tavern via the square to the destination and back on desktop and touch. Test turning, opening and closing the bag and using the place before shipping.
 Only OPEN [ ] and PART BUILT [~] work is here. Done, obsolete and merged lines are word for word in docs/ROADMAP-ARCHIVE.md (search an id there too). The frozen 2D history is in docs/ROADMAP-2D-ARCHIVE.md.
 Many archived [x] lines end with a small "OPEN:" note (mostly browser or phone looks); search the archive for the id before saying something is finished.
 When you finish a line, tick it [x]; the next cleanup moves it to the archive. New research: merge into an existing line, never a second list.
@@ -36,7 +37,7 @@ The next service shift uses the [Travellers Rest cellar and meal study](RESEARCH
 
 ### Solo play first
 
-[~] Winter, tavern and crypt. Build the scarf snowman on a Midwinter beach visit. Try a Mixed round after the opening rush when a meal and a drink are ready for different guests. Check natural order frequency at level one and seven. Time the short gate on gold, with the longer escape route always available. Next play the full crypt wing on a phone without a staged start. For fishing, show progress while waiting in Three casts and offer a deliberate retry after a miss.
+[~] Winter, tavern and crypt. Build the scarf snowman on a Midwinter beach visit. Try a Mixed round after the opening rush when a meal and a drink are ready for different guests. Natural order frequency checked at levels one and seven (NOTES, Mixed round). A drink can follow the dish. Time the short gate on gold, with the longer escape route always available. Next play the full crypt wing on a phone without a staged start. For fishing, show progress while waiting in Three casts and offer a deliberate retry after a miss.
 
 [~] FH-B, KITCHEN and MI-10. Pick follows a ripe bed for one harvest per press. The stove can leave enough of the selected crop for a brew. Haul helps fill existing stacks after the first two ore types. Next test an uninterrupted field to stove to barrel trip with a full bag, a half-grown row and a busy barrel. Keep watering optional. Connected beds now share a timber frame. Check irrigation and shed placement next. A free barrel suggests the brew after a split cook. Test the Entry trail across a deeper mine branch before adding more routes.
 

@@ -312,14 +312,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   let emptySaid = false;
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
-  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
+  const menuIds = () => menuRows.filter(r => r.on && r.stock > 0).map(r => r.id);
+  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds, setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
-  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds: () => menuRows.filter((r) => r.on && r.stock > 0).map((r) => r.id) });
+  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds });
   // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
   const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
@@ -436,6 +437,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     panels: h.panels,
     decorateMenu,
+    mixedTickets: night.mixedTickets,
     // CR5 (cold reader 8 Dec): holding the order card pours (the card says 'Hold anywhere to pour'); a quick tap pours nothing.
     chipPress: (id) => {
       const c = pour.control;

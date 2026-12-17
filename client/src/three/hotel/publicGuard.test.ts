@@ -15,11 +15,16 @@ function open() {
 }
 
 describe('public room guard', () => {
-  it('only replaces the two story rugs, leaving the lounge rug and every public seat in place', () => {
+  it('only replaces the story rug, leaving the lounge and welcome rugs and public seats in place', () => {
     const scene = lobbyScene();
     const shown = viewItemsOf(scene);
     expect(shown.filter(i => i.typeId === 'rug')).toHaveLength(1);
-    expect(shown.some(i => i.typeId === 'thatch_rug')).toBe(false);
+    const welcome = scene.items.find(i => i.typeId === 'thatch_rug')!;
+    expect(shown).toContain(welcome);
+    // Moving that rug into the story nook must still hide it under the woven carpet.
+    const story = scene.items.find(i => i.typeId === 'rug' && !shown.includes(i))!;
+    const moved = { ...welcome, x: story.x, y: story.y };
+    expect(viewItemsOf({ room: scene.room, items: [moved] })).not.toContain(moved);
     for (const item of scene.items.filter(i => ['lord_chair', 'gilded_chair', 'cushion_bench', 'cask_table'].includes(i.typeId))) {
       expect(shown).toContain(item);
     }

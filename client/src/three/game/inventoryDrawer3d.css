@@ -15,6 +15,10 @@
 #ui .hotbar {
   z-index: 7;
 }
+#ui.town-bag .hotbar .punch-toggle3d,
+#ui.town-bag .inv3d .inv3d-place {
+  display: none;
+}
 
 /* The grab handle: a short rounded bar on the hotbar's top edge; its touch box is wider and taller than the bar. */
 #ui .inv3d-handle {

@@ -14,7 +14,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import { bellLine, bellRefusedText, bestSeatName, clockText, nightCardRows, nightEndText, nightWhyRows, whyFixLabel, whyRefillText } from './nightText.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { signatureNightRows } from './signature3d.ts';
-import { MIXED_MS, mixedOffer, mixedStep, sameTickets, type MixedRound } from './mixedRound.ts';
+import { MIXED_MS, mixedOffer, mixedServed, mixedStep, matchesInvitation, type MixedRound } from './mixedRound.ts';
 import { nightGoals } from './nightGoals.ts';
 
 export interface Night3dHooks {
@@ -25,6 +25,7 @@ export interface Night3dHooks {
   room: RoomView3d;
   scene: THREE.Scene;
   /** The HUD chip under the OPEN sign (null = no night). */
+  menuIds(): readonly MaterialId[];
   setChip(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
 }
 
@@ -74,8 +75,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   // Only score nights whose start we witnessed. A reload has no delivery history.
   let rush: RushRound | null = null;
   let mixed: MixedRound | null = null;
+  let invited = false;
   let offered: MixedRound | null = null;
-  const targets = (round: MixedRound) => round.tickets.map(t => getMaterialType(t.item).name).join(' + ');
+  const targets = (round: MixedRound) => [
+    ...round.tickets.map(t => getMaterialType(t.item).name),
+    ...(round.pendingDrinkDishGuestId !== undefined ? ['next drink'] : []),
+  ].join(' + ');
   /** RUN 3D-5 #17: the tavern's pieces as last seen there, so the card names the best seat also when it opens in another room. */
   let tavernItems: readonly FurnitureItem[] | null = null;
   const inTavern = (): boolean => h.room.room.kind === 'shop';
@@ -108,7 +113,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       ...rushCardRows(rush).map((text) => el('div', 'night-row', text)),
       ...(mixed ? [el('div', 'night-row', mixed.phase === 'won'
         ? 'Mixed round won in ' + clockText(mixed.finishedMs!)
-        : 'Mixed round - ' + (2 - mixed.tickets.length) + '/2 served')] : []),
+        : 'Mixed round - ' + mixedServed(mixed) + '/2 served')] : []),
       ...goals.map(({ label, count, target }) => {
         const row = el('div', 'night-row');
         row.append(el('span', 'night-k', label), el('span', 'night-v', `${count >= target ? '✓ ' : ''}${count}/${target}`));
@@ -169,7 +174,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       if (current.phase !== 'active') toast(current.phase === 'left' ? 'Mixed round ended. A guest left.' : 'Mixed round time is up.');
       mixed = current;
       if (mixed.phase === 'active' && left !== null) {
-        badge = (2 - mixed.tickets.length) + '/2 - ' + clockText(MIXED_MS - mixed.startLeft + left);
+        badge = mixedServed(mixed) + '/2 - ' + clockText(MIXED_MS - mixed.startLeft + left);
       }
     }
     h.setChip(left, n?.lastRound === true || (left !== null && left <= NIGHT_LAST_ROUND_MS), badge);
@@ -188,6 +193,24 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     drawChip();
     toast(`Serve ${RUSH_TARGET} orders in ${RUSH_MS / 1000} seconds!`);
     return true;
+  }
+
+  function startMixed(invitation: MixedRound, menu?: HTMLElement): void {
+    if (mixed || !here || !inTavern() || (menu ? panels.open !== 'menu' : panels.open)) return;
+    const now = mixedOffer(store.view, rush, leftNow(), h.menuIds());
+    if (!now || !matchesInvitation(invitation, now)) {
+      if (menu) decorateMenu(menu);
+      toast('Those orders changed. Check the bell again.');
+      return;
+    }
+    mixed = now;
+    offered = null;
+    if (menu) panels.close();
+    drawChip();
+    void store.refresh();
+    toast(now.pendingDrinkDishGuestId !== undefined
+      ? 'Serve the gold dish and the next gold drink in ' + MIXED_MS / 1000 + 's!'
+      : 'Serve the two gold orders in either order. ' + MIXED_MS / 1000 + 's!');
   }
 
   /** The bell row at the top of the bar's Menu panel (tavernPanels decorateMenu). */
@@ -215,18 +238,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       challenge.style.cssText = 'flex:1 0 100%;min-width:0;height:auto;white-space:normal;overflow-wrap:anywhere;font-size:var(--fs-sm);padding:6px;line-height:1.35';
       row.style.flexWrap = 'wrap';
       challenge.addEventListener('click', () => {
-        if (!offered || mixed || !here || !inTavern() || panels.open !== 'menu') return;
-        const now = mixedOffer(store.view, rush, leftNow());
-        if (!now || !sameTickets(offered, now)) {
-          decorateMenu(panel);
-          toast('Those orders changed. Check the bell again.');
-          return;
-        }
-        mixed = now;
-        offered = null;
-        panels.close();
-        drawChip();
-        toast('Serve ' + targets(now) + ' in either order. ' + MIXED_MS / 1000 + 's!');
+        if (offered) startMixed(offered, panel);
       });
       row.append(b, el('span', 'catalog-sub night-bell-line'), challenge);
       list2.parentElement.insertBefore(row, list2);
@@ -235,7 +247,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const bell = row.querySelector('button')!;
     const left = leftNow();
     const rest = Math.max(0, store.view.nightRestMs - Math.max(0, Date.now() - readAt));
-    offered = mixed || !here || !inTavern() || !n || n.lastRound ? null : mixedOffer(store.view, rush, left);
+    offered = mixed || !here || !inTavern() || !n || n.lastRound ? null : mixedOffer(store.view, rush, left, h.menuIds());
     const challenge = row.querySelector<HTMLButtonElement>('.night-mixed')!;
     challenge.hidden = !offered;
     if (offered) {
@@ -274,6 +286,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   });
 
   return {
+    mixedTickets: () => mixed?.phase === 'active' ? mixed.tickets : undefined,
     ring(): void {
       if (!store.view.night) void ring();
       else if (mixed?.phase === 'active') toast('Mixed round - serve ' + targets(mixed));
@@ -298,6 +311,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     event(phase: 'start' | 'last_round' | 'end'): void {
       audio3d.night(phase);
       if (phase === 'start') {
+        invited = false;
         rush = openingRush();
         mixed = offered = null;
       }
@@ -325,7 +339,19 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     },
     /** About once a second: the chip and the bell line count down. */
     tick(): void {
+      const active = mixed?.phase === 'active';
       drawChip();
+      if (active && mixed?.phase !== 'active') void store.refresh();
+      // Offer once per night on the floor. Keep the menu route when the invitation fades.
+      if (!invited && !mixed && here && inTavern() && !panels.open && store.view.night && !store.view.night.lastRound) {
+        const pair = mixedOffer(store.view, rush, leftNow(), h.menuIds());
+        if (pair) {
+          invited = true;
+          toast('Mixed round: ' + targets(pair), {
+            label: 'Start ' + MIXED_MS / 1000 + 's', run: () => startMixed(pair),
+          });
+        }
+      }
       if (panels.open === 'menu') {
         const p = document.querySelector<HTMLElement>('.night-bell')?.closest<HTMLElement>('.panel');
         if (p) decorateMenu(p);

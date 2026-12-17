@@ -1,0 +1,20 @@
+# PocketBarrel handoff for Claude, 17 December 2026
+
+The owner wants one game across destinations. Keep the same character, camera angle, controls, inventory and hotbar throughout a trip. See docs/OWNER-DECISIONS.md.
+
+## Sync safely
+- Codex integration copy is `C:\Users\ajren\pixel-hotel-gpt\tools\out\inn60` on `cloud/gpt-1`. Leave this copy and the outer workspace untouched.
+- In your own checkout, read CLAUDE.md and docs/STATUS.md. Run `git status -sb`, `git fetch origin` and `git log -3 --oneline origin/main`. Verify the latest published letter and build via version.json.
+- On a clean main branch use `git merge --ff-only origin/main`. If dirty or divergent, preserve the work and use a separate clean checkout. Never copy a whole working tree over another.
+
+## Developer map
+- Under client/src/three, core/cameraPrefs.ts and cameraRig.ts share turns. firstView3d.ts keeps the initial square view facing north until the player chooses a direction.
+- square/beachBridge.ts, beachPlay3d.ts and beachMove3d.ts handle the beach scene, input and return to town. Opening the bag must keep the visit alive.
+- game/inventory3d.ts controls public browsing and prevents building in the room behind it. Keep the mine and crypt trip bag separate in client/src/ui/runBar.ts.
+- tavern/mixedRound.ts and night3d.ts track the optional 45-second challenge. client/src/ui/ordersStrip.ts highlights the exact guests.
+
+## Before release
+- Test tavern → square → South Beach → square → tavern on desktop and touch. Rotate and zoom before and after each crossing. Tap Into your tavern at the door. Check compass reset, movement direction and visibility of the avatar.
+- Open and close the bag by button and I. Check a find, the hotbar and Nella's counter. Confirm the player stays in place and inventory actions cannot build behind the beach.
+- Test the mixed round from the till and invitation, including a later drink order. Check that the gold marks clear after delivery or timeout.
+- Run `npm run check` on the integrated revision. Follow the project release rules and verify the deployed build against version.json and a fresh browser session.

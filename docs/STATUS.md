@@ -1,3 +1,6 @@
+17 Dec, Travel handoff for Claude and Codex in docs/team/TRAVEL-17DEC.md.
+17 Dec, From bar to beach. See OWNER-DECISIONS for travel checks. Shared camera controls and public bag access.
+17 Dec, Mixed round. Keep food in the hatch and drinks on the menu. Start from the invitation or the till. Check version.json for publication.
 17 Dec, A scarf in the snow. Beach snowman, Mixed round and timed crypt shortcut. Check version.json for publication.
 17 Dec, Winter on the shore. Town camera, beach search, bed borders, brew follow-up and mine return. Check version.json for publication.
 17 Dec, Play it back. Hotel rehearsal, working Prep tables, first Dirt and Stone seeds with steps down, Pin pair, bait switching in the bag, Lantern block materials in the mine and last-floor exits.

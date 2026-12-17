@@ -11,6 +11,7 @@ import { arrivalShift, arrivalZoom, type Pt, screenBox } from './arrivalFrame.ts
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
+import { hasChosenYaw } from './cameraPrefs.ts';
 import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
 
@@ -171,7 +172,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       rig.setZoomSpan(square ? squareZoomSpan() : null);
       rig.setHomeYaw(square ? SQUARE_ARRIVAL_YAW : null);
       const yaw = squareArrivalYaw(room, me.pos);
-      if (yaw !== null) rig.faceYaw(yaw);
+      if (yaw !== null && !hasChosenYaw()) rig.faceYaw(yaw);
       // RUN 3D-1 #11: outdoors the arrival frames the soil beds (farm) or the pond (lakeside) with the avatar. LF4 / LF14 / LF17:
       // indoors (tavern, hotel, cellar) the room's furniture with the avatar, so the room fills the screen, not the outside strip.
       const arrive = arrivalPoints(room, me.pos);

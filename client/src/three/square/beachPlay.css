@@ -1,5 +1,12 @@
 #ui .shore-trip { position:fixed; inset:0; z-index:450; pointer-events:auto; touch-action:manipulation; font-family:var(--font); color:var(--ui-text,#ead4aa); }
-#ui:has(.shore-trip:not([hidden])) > :not(.shore-trip) { visibility:hidden !important; }
+#ui:has(.shore-trip:not([hidden])) > :not(.shore-trip,.rot3d,.hotbar,.inv3d-back,.inv3d,.confirm-shade,.toast) { visibility:hidden !important; }
+#ui:has(.shore-trip:not([hidden]):not([inert])) > .rot3d { z-index:451; }
+#ui:has(.shore-trip[inert]:not([hidden])) > .rot3d { visibility:hidden; }
+#ui:has(.shore-trip:not([hidden])) > .inv3d-back { z-index:452; }
+#ui:has(.shore-trip:not([hidden])) > .inv3d { z-index:453; }
+#ui:has(.shore-trip:not([hidden])) > .hotbar { z-index:454; }
+#ui:has(.shore-trip:not([hidden])) > .confirm-shade { z-index:455; }
+#ui:has(.shore-trip:not([hidden])) > .toast { z-index:456; }
 #ui .shore-trip[hidden] {display:none}
 .shore-deck,.shore-markers {position:absolute;inset:0}
 .shore-markers {pointer-events:none}
@@ -17,7 +24,7 @@
 #ui .shore-trip .shore-nella {min-width:102px;height:44px;font-size:13px;background:#262b44;color:#feae34;border:2px solid #feae34;}
 .shore-bar,.shore-foot {position:absolute;left:50%;transform:translateX(-50%);width:min(440px,calc(100% - 20px));display:flex;align-items:center;justify-content:space-between;gap:6px;box-sizing:border-box;padding:8px 10px;border-radius:13px;background:#181425ed;box-shadow:0 2px 0 #3a4466;font-size:var(--fs-sm);}
 .shore-bar {top:max(10px,env(safe-area-inset-top))}
-.shore-foot {bottom:max(12px,env(safe-area-inset-bottom))}
+.shore-foot {bottom:calc(86px + env(safe-area-inset-bottom))}
 /* The pier and the beacon occupy the left half on landscape screens. */
 @media (min-width:600px) and (orientation:landscape) {
   .shore-bar,.shore-foot {left:auto;right:max(10px,env(safe-area-inset-right));transform:none;width:min(560px,48vw);}
@@ -28,3 +35,14 @@
 #ui .shore-trip .shore-bar button,#ui .shore-trip .shore-foot button {flex:none;min-height:44px;font-size:12px;padding:4px 8px}
 
 .shore-foot { width: fit-content; max-width: calc(100% - 24px); pointer-events: none; }
+
+/* The tutorial may hide the compass indoors. On the beach keep the normal reset within reach. */
+#ui:has(.shore-trip:not([hidden]):not([inert])) > .rot3d {
+  top: calc(78px + env(safe-area-inset-top)) !important;
+  visibility: visible;
+}
+#ui:has(.shore-trip:not([hidden]):not([inert])) > .rot3d .rot3d-compass {
+  visibility: visible;
+}
+/* Town announcements and the shore hint share one lane above the hotbar. */
+#ui.toast-lane .shore-foot, .shore-trip[inert] .shore-foot { visibility: hidden; }
