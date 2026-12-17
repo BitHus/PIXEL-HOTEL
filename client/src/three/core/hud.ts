@@ -12,7 +12,7 @@ import { prefixedStorage } from './storage3d.ts';
 import { createGameMenu, type GameMenu } from './gameMenu3d.ts';
 import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import { setupHudBadges } from './hudBadges.ts';
-import { LONG_PRESS_MS, RUSH_TARGET, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
+import { LONG_PRESS_MS, RUSH_REMATCH_ENABLED, RUSH_TARGET, TAP_MAX_MOVE_PX } from '@pixel-hotel/shared';
 import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
@@ -307,7 +307,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   let signOpen: boolean | null = null;
   const labelSign = (): void => {
     signBtn.title = !signOpen ? 'The tavern is CLOSED: tap to open'
-      : nightOn ? 'The tavern is OPEN: tap to close, hold to race again when available'
+      : nightOn ? (RUSH_REMATCH_ENABLED ? 'The tavern is OPEN: tap to close, hold to race again when available' : 'The tavern is OPEN: tap to close')
       : 'The tavern is OPEN: tap to close, hold to ring the bell';
     signBtn.setAttribute('aria-label', signBtn.title);
   };

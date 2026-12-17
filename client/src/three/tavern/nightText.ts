@@ -1,5 +1,5 @@
 // K1 slice 3 THE TAVERN NIGHT: the words of the bell and the night card (pure, tested in nightText.test.ts). No rules: the numbers come from the GameAPI.
-import { CLAW_TOKEN_CAP, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
+import { CLAW_TOKEN_CAP, NIGHT_GOALS_ENABLED, getFurnitureType, nightWhyLines, regularOf, type FurnitureItem, type NightCard, type NightFix, type NightRefusal, type NightWhyLine } from '@pixel-hotel/shared';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { goalPreview, PAID_POURS } from './nightGoals.ts';
 
@@ -35,10 +35,10 @@ export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): 
 }
 
 /** The line under the bell button in the bar's Menu panel. */
-export function bellLine(night: { leftMs: number; lastRound: boolean } | null, restMs: number): string {
-  if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left. Collect payments!` : `Tavern night: ${clockText(night.leftMs)} left. Aim for ${goalPreview}.`;
+export function bellLine(night: { leftMs: number; lastRound: boolean } | null, restMs: number, goals = NIGHT_GOALS_ENABLED): string {
+  if (night) return night.lastRound ? `Last round! ${clockText(night.leftMs)} left. Collect payments!` : `Tavern night: ${clockText(night.leftMs)} left.${goals ? ` Aim for ${goalPreview}.` : ''}`;
   if (restMs > 0) return `The bell rests: ${clockText(restMs)}.`;
-  return `Serve 3 in the first 90 seconds! In 6 minutes aim for ${goalPreview}.`;
+  return `Serve 3 in the first 90 seconds!${goals ? ` In 6 minutes aim for ${goalPreview}.` : ''}`;
 }
 
 /** The night card's rows [label, value]. `seatName` = the name of the best seat's piece (null = unknown). */

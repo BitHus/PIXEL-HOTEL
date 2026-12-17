@@ -5,16 +5,22 @@ import { nightDeadline, rushCardRows, rushReplayReady, rushScore } from './night
 it('allows a retry after winning or timing out only if another full race fits', () => {
   const first = openingRush();
   const won = [1000, 2000, 3000].reduce(serveRushRound, first);
-  expect(rushReplayReady(won, NIGHT_MS - 3000, false)).toBe(true);
-  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS, false)).toBe(false);
-  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS - 1, false)).toBe(true);
+  expect(rushReplayReady(won, NIGHT_MS - 3000, false, true)).toBe(true);
+  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS, false, true)).toBe(false);
+  expect(rushReplayReady(first, NIGHT_MS - RUSH_MS - 1, false, true)).toBe(true);
   const cutoff = NIGHT_LAST_ROUND_MS + RUSH_MS;
-  expect(rushReplayReady(first, cutoff, false)).toBe(true);
-  expect(rushReplayReady(first, cutoff - 1, false)).toBe(false);
-  expect(rushReplayReady(first, cutoff, true)).toBe(false);
-  expect(rushReplayReady(won, null, false)).toBe(false);
-  expect(rushReplayReady(null, cutoff, false)).toBe(false);
-  expect(rushReplayReady(replayRush(won, 3000), NIGHT_MS - 3001, false)).toBe(false);
+  expect(rushReplayReady(first, cutoff, false, true)).toBe(true);
+  expect(rushReplayReady(first, cutoff - 1, false, true)).toBe(false);
+  expect(rushReplayReady(first, cutoff, true, true)).toBe(false);
+  expect(rushReplayReady(won, null, false, true)).toBe(false);
+  expect(rushReplayReady(null, cutoff, false, true)).toBe(false);
+  expect(rushReplayReady(replayRush(won, 3000), NIGHT_MS - 3001, false, true)).toBe(false);
+});
+
+it('CALM NIGHT: the rematch is switched off by default (no Race again, no hold-OPEN rematch)', () => {
+  const won = [1000, 2000, 3000].reduce(serveRushRound, openingRush());
+  expect(rushReplayReady(won, NIGHT_MS - 3000, false)).toBe(false);
+  expect(rushReplayReady(openingRush(), NIGHT_MS - RUSH_MS - 1, false)).toBe(false);
 });
 
 it('keeps the last result alongside the fastest time even after a missed retry', () => {

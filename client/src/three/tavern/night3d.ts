@@ -2,7 +2,7 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getMaterialType, type MaterialId, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { getMaterialType, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type FurnitureItem, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -65,8 +65,9 @@ export function nightBadge(rush: RushRound | null, mixed: MixedRound | null, lef
   return null;
 }
 
-export function rushReplayReady(rush: RushRound | null, left: number | null, last: boolean): boolean {
-  return !last && rush !== null && left !== null && canReplayRush(rush, NIGHT_MS - left);
+/** CALM NIGHT: `enabled` = the RUSH_REMATCH_ENABLED kill switch (off = no "Race again", no hold-OPEN rematch, no hint toast). */
+export function rushReplayReady(rush: RushRound | null, left: number | null, last: boolean, enabled = RUSH_REMATCH_ENABLED): boolean {
+  return enabled && !last && rush !== null && left !== null && canReplayRush(rush, NIGHT_MS - left);
 }
 
 export function rushCardRows(rush: RushRound | null, includeBest = true): string[] {
@@ -124,14 +125,16 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     if (!card) return;
     keepTavernItems();
     const seatName = card.bestSeat ? bestSeatName(card.bestSeat.uid, inTavern() ? h.room.items : [], tavernItems) : null;
-    const goals = nightGoals(card);
+    const goals = NIGHT_GOALS_ENABLED ? nightGoals(card) : [];
     const achieved = goals.filter(({ count, target }) => count >= target).length;
     end.textContent = nightEndText(card);
     // Keep the result above the scrolling breakdown, even after an unsuccessful retry.
     const summary = el('div', 'night-summary');
-    const score = el('div', 'night-total');
-    score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
-    summary.append(score);
+    if (goals.length > 0) {
+      const score = el('div', 'night-total');
+      score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
+      summary.append(score);
+    }
     if (rush?.bestMs != null) {
       const best = el('div', 'night-total night-best');
       best.append(el('span', '', 'Fastest rush'), el('strong', '', clockText(rush.bestMs)));
@@ -224,7 +227,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
   }
 
   function startMixed(invitation: MixedRound, menu?: HTMLElement): void {
-    if (mixed || !here || !inTavern() || (menu ? panels.open !== 'menu' : panels.open)) return;
+    if (!MIXED_ROUND_ENABLED || mixed || !here || !inTavern() || (menu ? panels.open !== 'menu' : panels.open)) return;
     const now = mixedOffer(store.view, rush, leftNow(), h.menuIds());
     if (!now || !matchesInvitation(invitation, now)) {
       if (menu) decorateMenu(menu);
@@ -304,7 +307,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const bell = row.querySelector('button')!;
     const left = leftNow();
     const rest = Math.max(0, store.view.nightRestMs - Math.max(0, Date.now() - readAt));
-    offered = mixed || !here || !inTavern() || !n || n.lastRound ? null : mixedOffer(store.view, rush, left, h.menuIds());
+    offered = !MIXED_ROUND_ENABLED || mixed || !here || !inTavern() || !n || n.lastRound ? null : mixedOffer(store.view, rush, left, h.menuIds());
     const challenge = row.querySelector<HTMLButtonElement>('.night-mixed')!;
     challenge.hidden = !offered;
     if (offered) {
@@ -408,7 +411,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       drawChip();
       if (active && mixed?.phase !== 'active') void store.refresh();
       // Offer once per night on the floor. Keep the menu route when the invitation fades.
-      if (!invited && !mixed && here && inTavern() && !panels.open && store.view.night && !store.view.night.lastRound) {
+      if (MIXED_ROUND_ENABLED && !invited && !mixed && here && inTavern() && !panels.open && store.view.night && !store.view.night.lastRound) {
         const pair = mixedOffer(store.view, rush, leftNow(), h.menuIds());
         if (pair) {
           invited = true;

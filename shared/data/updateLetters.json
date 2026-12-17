@@ -71,8 +71,8 @@
       "doodle": "mug",
       "lines": [
         "Two guests asking for the same drink? Look for the little faces on their cards and match the colours to their clothes.",
-        "Watch the count light up as you serve. Finish both gold orders in a Mixed round to see 2/2.",
-        "At closing time, check your night goals and fastest rush at the top of the results."
+        "Watch the count light up as you serve in the opening rush.",
+        "At closing time, check your rush time at the top of the results."
       ],
       "ps": "P.S. Look behind the bar. Someone hung a silver fish among the bottles."
     },
@@ -120,8 +120,7 @@
       "lines": [
         "Turn the view in Castle Square and take it with you to South Beach. Twist with two fingers or drag with the right mouse button.",
         "Open your bag on the sand to check your finds. Close it and keep walking from the same spot.",
-        "Back at the bar, keep a dish in the hatch and a drink on the menu. Tap Start 45s after the rush.",
-        "Serve the gold orders. If the drink comes later, look for its gold card when the next guest orders."
+        "Back at the bar, keep a dish in the hatch and a drink on the menu."
       ],
       "ps": "P.S. In the mine and crypt, press I to check what you are carrying home."
     },
@@ -132,8 +131,7 @@
       "doodle": "mug",
       "lines": [
         "Look west of the South Beach gate for a red scarf. Tap the snow three times to build Nella a snowman for this visit.",
-        "After the opening rush, check the bar when one guest wants a dish and another wants a drink you have ready.",
-        "Try a Mixed round and serve both guests in 45 seconds. You choose who goes first.",
+        "After the opening rush, keep a tap loaded and a dish in the hatch for the guests still coming in.",
         "In the crypt, enter the short gate on gold. Missed it? Step away and try again, or take the longer path."
       ],
       "ps": "P.S. Quill offered the snowman a warm drink. I caught him just in time."
@@ -155,13 +153,12 @@
     },
     {
       "id": "2026-12-17-06",
-      "title": "One more rush",
+      "title": "The opening rush",
       "seal": "ale",
       "doodle": "mug",
       "lines": [
         "Hold OPEN to ring the bell. Can you serve three orders in 90 seconds?",
-        "After a win or a timeout, hold OPEN again for another race. Leave enough time before the last round.",
-        "Compare your first and latest attempts with your fastest time when the night ends.",
+        "See your rush time when the night ends.",
         "During your first shifts, look for Bar or Table when two guests ask for the same drink."
       ],
       "ps": "P.S. I watered the flowers on the windowsills. I left the candle alone."
@@ -530,16 +527,15 @@
     },
     {
       "id": "2026-12-16-14",
-      "title": "Race again",
+      "title": "Ninety seconds",
       "seal": "star",
       "doodle": "mug",
       "lines": [
         "Ring the bell, then serve three orders in 90 seconds.",
-        "After a finish or a timeout, tap the bar and choose Race again. Leave 90 seconds before last round.",
-        "See your opening result and fastest time on the night card.",
+        "See your rush result on the night card.",
         "Two guests want the same drink? Tap the icon above the guest you want to serve."
       ],
-      "ps": "P.S. Perfect pours count towards your night goals when guests pay."
+      "ps": "P.S. Perfect pours earn a tip when guests pay."
     },
     {
       "id": "2026-12-16-13",
@@ -575,7 +571,7 @@
       "lines": [
         "Hold OPEN to ring the bell. Can you serve three orders in the first 90 seconds?",
         "Watch the little counter beside OPEN. Each delivery counts right away.",
-        "See your time at closing. The rest of the six minutes is yours for the three night goals."
+        "See your time at closing. The rest of the six minutes is yours."
       ],
       "ps": "P.S. Quill offered to deliver soup. I have seen him land."
     },

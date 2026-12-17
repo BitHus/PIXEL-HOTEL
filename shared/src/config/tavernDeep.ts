@@ -38,6 +38,13 @@ export const HOUSE_BONUS_BEST = MENU_BREADTH_MAX + COMFORT_GEMS[COMFORT_GEMS.len
 export const NIGHT_MS = 360_000;
 /** The final part of the night: "Last round!", no new groups, finishing guests may order once more. */
 export const NIGHT_LAST_ROUND_MS = 60_000;
+// CALM NIGHT (manager 17 Dec, owner delegated): the night keeps only the 90 s opening Tavern Rush. Kill switches (code kept):
+/** The 45 s Mixed round (client tavern/mixedRound.ts): offer, invitation toast, chip, card row. */
+export const MIXED_ROUND_ENABLED = false;
+/** The three night goals (client tavern/nightGoals.ts): the bell line's "aim for" and the card's goal score. */
+export const NIGHT_GOALS_ENABLED = false;
+/** The rush rematch (hold OPEN / "Race again" after a finish or timeout; shared tavernRush.ts replayRush). */
+export const RUSH_REMATCH_ENABLED = false;
 /** Guests come this many times as often during a night (the arrival interval is divided by it). GUEST_MAX stays. */
 export const NIGHT_ARRIVAL_MULT = 2;
 /** The bell rests this long after a night STARTS before it can be rung again (20 min). */

@@ -10,6 +10,7 @@ import { isValidIcon } from './icons.ts';
 import { applyChange } from './ledger.ts';
 import { MATERIAL_TYPES } from './materials.ts';
 import { createNewPlayer } from './newPlayer.ts';
+import { splice } from './splice.ts';
 import { PACK_TYPES, copiesOwned, getPack, openPack, packItemOdds, packOdds, packPool, piecesMissing } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { readSave, toSaveText } from './save.ts';
@@ -64,15 +65,32 @@ describe('the pack data', () => {
     expect(packPool('blocks').map(i => i.id)).toEqual([
       'dirt', 'clay', 'thatch', 'glass', 'planks', 'lantern_block', 'stone', 'brick', 'mossy_stone', 'cinder_block',
       'marble', 'frost_brick', 'quartz', 'hearthstar', 'moonwell', 'plank_stairs', 'oak_stairs', 'plank_fence', 'stone_slab', 'window_pane',
-      'song_block', 'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
-      'leaded_window', 'star_lantern', 'firefly_hedge', 'glowshroom', 'aurora_glass',
+      'roof_tiles', 'cobblestone', 'half_timber', 'birch_planks', 'oak_log', 'hedge_block', 'snow_block',
+      'leaded_window', 'star_lantern', 'firefly_hedge',
     ]);
+  });
+  it('PACK 17 DEC: glowshroom, aurora glass and the song block are splice only (out of the pack, each still has a splice road)', () => {
+    const pool = packPool('blocks').map((i) => i.id);
+    expect(pool).toHaveLength(30);
+    for (const id of ['glowshroom', 'aurora_glass', 'song_block']) {
+      expect(pool).not.toContain(id);
+      const block = BLOCK_TYPES.find((b) => b.id === id)!;
+      expect(block.inPack).toBe(false);
+      expect(block.spliceOnly).toBe(true);
+    }
+    expect(splice('cinder_block_seed', 'honeybloom_seed')).toBe('quartz_seed');
+    expect(splice('toadstool_seed', 'glowcap_spore')).toBe('glowshroom_seed');
+    expect(splice('star_lantern_seed', 'frost_brick_seed')).toBe('aurora_glass_seed');
+    expect(splice('glass_seed', 'stone_seed')).toBe('song_block_seed');
+    // Their parents come from splices or breaks too, never only from these three.
+    expect(splice('oak_log_seed', 'mossy_stone_seed')).toBe('toadstool_seed');
+    expect(splice('snow_block_seed', 'lantern_block_seed')).toBe('star_lantern_seed');
   });
   it('splits the original rank chances equally across the expanded block choices without adding their seeds', () => {
     const pack = getPack('random_blocks')!;
     expect(pack).toMatchObject({ gemPrice: 320, rolls: 5, rankWeights: { common: 1, rare: 1, ultra_rare: 1, legendary: 0.4 } });
     const rows = packOdds(pack);
-    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 18], ['rare', 9], ['ultra_rare', 4], ['legendary', 2]]);
+    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 18], ['rare', 8], ['ultra_rare', 2], ['legendary', 2]]);
     const seeds = new Set(packPool('seeds').map(s => s.id));
     for (const row of rows) {
       const chance = packItemOdds(row, pack.rolls);
