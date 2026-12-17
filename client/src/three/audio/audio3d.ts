@@ -18,7 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
-import { bubble, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, crowCaw, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -43,7 +43,7 @@ const BELL_GAP_MS = 1600;
 /** FISHING FEEL 17 DEC cue throttle gaps in ms (fishCues3d.ts). */
 const FISH_CUE_GAP_MS = { nibble: 150, strike: 300, zing: 380, creak: 700, leap: 250, landed: 800 } as const;
 /** THE LIVING TAVERN cue names (cues3d.ts) with their throttle gap in ms. */
-const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250 } as const;
+const CUE_GAP_MS = { gurgle: 70, clink: 120, kaching: 180, cheer: 900, party: 3000, laugh: 1500, bell: 1500, tick: 40, whoosh: 120, toast: 350, fanfare: 1200, error: 250, step: 110, pill: 90, ripe: 700, buy: 300, quest: 1500, unhappy: 2500, empty: 1200, dry: 800, ready: 1500, kitchenOne: 250, crows: 2500 } as const;
 
 class Audio3d {
   private sound: Sound | null = null;
@@ -361,6 +361,11 @@ class Audio3d {
   /** FV18: a plant you can see just ripened (quiet; one chime at most every 0.7 s, so a ripe row is not a siren). */
   ripe(): void {
     this.cue(ripeChime(), { key: 'ripe', gapMs: CUE_GAP_MS.ripe });
+  }
+
+  /** FV10: crows on your field burst up as you walk up (one caw at most every 2.5 s, however many go up). */
+  crows(): void {
+    this.cue(crowCaw(Math.random), { key: 'crows', gapMs: CUE_GAP_MS.crows });
   }
 
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */

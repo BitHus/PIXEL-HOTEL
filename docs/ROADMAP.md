@@ -168,6 +168,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 - [ ] RL1 Try one further branch for a speciality crop and matching display piece. Test with a veteran who already owns both parents. A new combination must not overwrite an existing discovery. Each bigger update may add something rarer than before (owner 9 Dec): deeper splice steps from Hearthstar / Moonwell; never make older rare things worthless. M per update. Q look + numbers per update.
 ### Test before enabling
 - [x] GIANT CROPS on (FV9, built + ON 17 Dec, shared/src/realm/giantCrops.ts): 3 x 3 pumpkin / sunmelon, 1 in 10 merges (pure hash), 5 punches; decor piece open. S. Q FV-Q4. Watering and silver / gold quality stay off (KEUZE: chore / twijfel).
+- [~] FV10 CROWS ON THE FIELD (18 Dec, feat/farm-fv, look only): crows peck on a land field of 4+ food crops and burst up cawing when you walk up (client three/realm/fieldCrows.ts + fieldCrows3d.ts, audio crowCaw). Open: the scarecrow half (keeps crows off within 4 cells; needs a scarecrow on the land) and its quality bonus (FV8, off). S. three.
 - [ ] BIG CATCH on (L2e S3, built, off): everyone fills one meter and reels in the Old One together; when it lands the park claps and the ducks fly up (IDEAS G12). S. server flag. Tune proposed numbers after play.
 - [ ] 2.21 CONTROLS BY PLACE + one-tap carry + thumbs (trials built): the owner plays and picks, then the loser is deleted. S. Q84.
 - [ ] L2c CARNIVAL. Test the five existing booths, then enable the small version as agreed 14 Dec. Keep EF1-EF7 parked. S. three.

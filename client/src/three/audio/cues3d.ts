@@ -238,6 +238,19 @@ export function gullCry(rng: Rng): CuePart[] {
   ];
 }
 
+/** FV10 crows on the field: two or three hoarse "kraa"s (a falling sawtooth through a rasp) and a flutter of wings taking off. */
+export function crowCaw(rng: Rng): CuePart[] {
+  const n = 2 + Math.floor(rng() * 2);
+  const out: CuePart[] = [{ t: 'hiss', s: 0.35, g: 0.014, filter: 'bandpass', freq: 1800 + rng() * 600 }];
+  for (let i = 0; i < n; i++) {
+    const hz = 520 + rng() * 120;
+    const at = 0.05 + i * (0.22 + rng() * 0.08);
+    out.push({ t: 'tone', wave: 'sawtooth', f0: hz, f1: hz * 0.72, s: 0.16, g: 0.016, delay: at });
+    out.push({ t: 'hiss', s: 0.14, g: 0.01, filter: 'bandpass', freq: 1100 + rng() * 300, at });
+  }
+  return out;
+}
+
 /** LW4 mill: a slow wooden creak (a rough saw sliding down) and a soft thump of the sail beam. */
 export function millCreak(rng: Rng): CuePart[] {
   const hz = 95 + rng() * 30;

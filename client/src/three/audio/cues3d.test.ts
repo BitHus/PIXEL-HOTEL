@@ -122,3 +122,17 @@ describe('cues are soft, finite and short', () => {
     expect(C.nightBell(3).length).toBe(3 * C.nightBell(1).length);
   });
 });
+
+describe('FV10 crow caw', () => {
+  it('is soft, 2 or 3 hoarse falling kraas, under a second', () => {
+    for (const seed of [1, 7, 99]) {
+      const parts = C.crowCaw(rng(seed));
+      sane(parts);
+      const tones = parts.filter((p) => p.t === 'tone');
+      expect(tones.length).toBeGreaterThanOrEqual(2);
+      expect(tones.length).toBeLessThanOrEqual(3);
+      for (const t of tones) if (t.t === 'tone') expect(t.f1).toBeLessThan(t.f0);
+      expect(cueMs(parts)).toBeLessThan(1000);
+    }
+  });
+});
