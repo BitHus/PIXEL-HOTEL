@@ -33,6 +33,7 @@ import {
   serializeGuideV2,
   skip,
   skipForced,
+  skipAll,
   tick,
   tickGuideV2,
   validateGuideV2,
@@ -202,6 +203,20 @@ describe('skip', () => {
     expect(s.skipped).toEqual(['walk']);
     expect(guideV2Phase(s)).toBe('free');
     expect(skipForced(s)).toBe(s);
+  });
+  it('18E-2: the old-hand skip ends the whole guide at once, from the start and mid-run, keeping what was done', () => {
+    for (const from of [GUIDE_V2_NEW, free(), upTo(5)]) {
+      const s = skipAll(from);
+      expect(s.active).toBe(false);
+      expect(guideV2Phase(s)).toBe('off');
+      expect(guideV2Finished(s)).toBe(true);
+      expect(s.done).toEqual(from.done);
+      expect(nextSteps(s)).toEqual([]);
+      expect(tickGuideV2(s, 'walk').gems).toBe(0);
+      // a reload keeps it over
+      expect(parseGuideV2(serializeGuideV2(s), null).active).toBe(false);
+    }
+    expect(skipAll(GUIDE_V2_OFF)).toBe(GUIDE_V2_OFF);
   });
 });
 

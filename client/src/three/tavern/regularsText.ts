@@ -68,3 +68,12 @@ export function usualChipTitle(name: string): string {
 export function usualGuessText(reply: string, hit: boolean, item: string): string {
   return hit ? `"${reply}" ${itemName(item)} it is.` : `"${reply}" They want ${itemName(item)}.`;
 }
+
+/** 18E-7: the margin a regular's name tag keeps from the screen's side edges (CSS px). */
+export const TAG_EDGE_PX = 4;
+/** 18E-7: the centre x of a name tag (translate -50%) so all of it stays on a layer `layerW` wide; a tag wider than the layer stays centred. */
+export function tagLeft(x: number, tagW: number, layerW: number): number {
+  const half = tagW / 2 + TAG_EDGE_PX;
+  if (layerW <= half * 2) return layerW / 2;
+  return Math.min(layerW - half, Math.max(half, x));
+}

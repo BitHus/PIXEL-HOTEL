@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { phoneFloorOf, phoneZoomCentre, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
+import { HOTEL_LOBBY_ID } from '@pixel-hotel/shared';
+import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
 
 describe('T15B-5 the tavern frames its whole work line on a phone', () => {
   it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
@@ -19,5 +20,15 @@ describe('phone zoom-in centre', () => {
   it('the first view keeps its start focus, else the avatar + work box', () => {
     expect(phoneZoomCentre(false, { x: 1, z: 1 }, work, avatar)).toEqual({ x: 1, z: 1 });
     expect(phoneZoomCentre(false, null, work, avatar)).toEqual({ x: 6, z: 3 });
+  });
+});
+
+describe('18E-4 an own hotel room frames the room on a phone', () => {
+  it('the suite (not the lobby) gets its own lower floor, still above the tavern floor', () => {
+    expect(isOwnRoom({ kind: 'hotel', id: 1 })).toBe(true);
+    expect(isOwnRoom({ kind: 'hotel', id: HOTEL_LOBBY_ID })).toBe(false);
+    expect(isOwnRoom({ kind: 'shop', id: 2 })).toBe(false);
+    expect(SUITE_PHONE_ZOOM).toBeLessThan(phoneFloorOf('hotel'));
+    expect(SUITE_PHONE_ZOOM).toBeGreaterThanOrEqual(TAVERN_PHONE_ZOOM);
   });
 });

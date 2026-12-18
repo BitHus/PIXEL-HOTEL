@@ -185,3 +185,7 @@
   transform: rotate(45deg);
   filter: drop-shadow(0 1px 1px #181425);
 }
+/* 18E-8 (tester 18 Dec E): the long Sets list over a busy room read see-through at --ui-bg 0.92: the wardrobe frame is near opaque Lantern Dark. */
+#ui .wd3d > .panel-frame.ui-panel {
+  background-color: rgba(38, 43, 68, 0.985);
+}

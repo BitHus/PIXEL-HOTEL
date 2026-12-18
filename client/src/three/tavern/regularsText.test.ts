@@ -1,6 +1,6 @@
 import { regularOf, regularRows } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularRowText, regularsFoldTitle, regularTagText, storyStepText, USUAL_HOW, USUAL_TITLE, usualChipTitle, usualGuessText } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularRowText, regularsFoldTitle, regularTagText, storyStepText, tagLeft, USUAL_HOW, USUAL_TITLE, usualChipTitle, usualGuessText } from './regularsText.ts';
 
 const hob = regularOf('hob_wicket')!;
 
@@ -33,5 +33,14 @@ describe('RG2 + F5-1 texts', () => {
     expect(usualGuessText('Spot on.', true, 'root_ale')).toBe('"Spot on." Root ale it is.');
     expect(usualGuessText('Ha!', false, 'root_ale')).toBe('"Ha!" They want Root ale.');
     for (const t of [USUAL_TITLE, USUAL_HOW]) expect(t.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe('18E-7 name tag clamp', () => {
+  it('keeps the whole tag on screen near an edge and leaves it alone in the middle', () => {
+    expect(tagLeft(5, 80, 360)).toBe(44);
+    expect(tagLeft(355, 80, 360)).toBe(316);
+    expect(tagLeft(180, 80, 360)).toBe(180);
+    expect(tagLeft(10, 400, 360)).toBe(180);
   });
 });

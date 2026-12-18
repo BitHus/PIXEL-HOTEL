@@ -15,6 +15,7 @@ import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { moneyText } from './moneyWord.ts';
 import { tradeNote } from './itemTradeNote.ts';
+import { ticketSpendLine } from './ticketHint.ts';
 
 /** The picture of any item id, or null. */
 export function anyItemIconUrl(id: string): string | null {
@@ -271,7 +272,8 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   );
   // Personal items already explain how to use them. Only show applicable links.
   if (links.madeFrom.length || (!personal && !sold)) body.append(section('Made from', links.madeFrom, lin ? 'Discover this mix by crossing seeds.' : 'Not made: you find it.'));
-  if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, 'Not used in anything yet.'));
+  // 18E-6: an event ticket with its stall open says where it is spent (ticketHint.ts), not 'Not used in anything yet'.
+  if (!personal || links.usedIn.length) body.append(section('Used in', links.usedIn, ticketSpendLine(id, Date.now()) ?? 'Not used in anything yet.'));
   if (!personal || links.foundIn.length) body.append(section('Found in', links.foundIn, 'No fixed source.'));
   const actions = el('div', 'ic-actions');
   if (pair && !pair.missing.length) {

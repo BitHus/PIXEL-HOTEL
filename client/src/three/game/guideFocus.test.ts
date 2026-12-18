@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -189,5 +189,17 @@ describe('FIRST HOUR 18 DEC: the guide does not send the player out while a gues
     expect(serveBeforeLeaving('land_walk', true, false)).toBe(false);
     expect(serveBeforeLeaving('pour', true, true)).toBe(false);
     expect(serveBeforeLeaving(null, true, true)).toBe(false);
+  });
+});
+
+describe('18E-3 serve first only for an order that can be served now', () => {
+  const guests = [{ phase: 'order', order: { item: 'root_ale' } }];
+  it('a dry tap and an empty hatch do not count; a loaded tap or a stocked dish does', () => {
+    expect(servableOrderWaiting(guests, [{ drink: 'root_ale', mugs: 0 }], [])).toBe(false);
+    expect(servableOrderWaiting(guests, [{ drink: 'root_ale', mugs: 2 }], [])).toBe(true);
+    const dish = [{ phase: 'order', order: { item: 'roasted_turnip' } }];
+    expect(servableOrderWaiting(dish, [], [{ dish: 'roasted_turnip', plates: 0 }])).toBe(false);
+    expect(servableOrderWaiting(dish, [], [{ dish: 'roasted_turnip', plates: 1 }])).toBe(true);
+    expect(servableOrderWaiting([{ phase: 'walk', order: { item: 'root_ale' } }], [{ drink: 'root_ale', mugs: 2 }], [])).toBe(false);
   });
 });

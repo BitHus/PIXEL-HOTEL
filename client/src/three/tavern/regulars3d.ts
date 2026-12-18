@@ -11,7 +11,7 @@ import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularsFoldTitle, regularTagText, storyStepText } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Regulars3dHooks {
@@ -184,10 +184,17 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
           tag.style.display = 'none';
           continue;
         }
+        // 18E-7 (tester 18 Dec E: 'ob Wicket' cut at the left edge): a head off screen hides its tag; one near an edge keeps the whole tag in.
+        const x = mark ? mark.x : p.x;
+        const w = layer.clientWidth;
+        if (x < 0 || x > w) {
+          tag.style.display = 'none';
+          continue;
+        }
         tag.style.display = '';
         const hearts = tag.querySelector<HTMLElement>('.regular-hearts');
         if (hearts) hearts.style.display = (heartsUntil.get(id) ?? 0) > performance.now() ? '' : 'none';
-        tag.style.left = `${Math.round(mark ? mark.x : p.x)}px`;
+        tag.style.left = `${Math.round(tagLeft(x, tag.offsetWidth, w))}px`;
         tag.style.top = `${Math.round(y)}px`;
       }
     },
