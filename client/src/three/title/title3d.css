@@ -41,3 +41,9 @@
   transition: opacity 0.3s;
 }
 .title3d-tag.gone { opacity: 0; }
+/* L9 (b) START-UP LOOK (ui 18 Dec): on a wide, short screen (desktop 1280x800) the tag line sat on the stage's rim; Play and the tag
+   move down so the stage stands free. Phones unchanged. */
+@media (min-width: 760px) {
+  .title3d-play { bottom: max(40px, 6vh); }
+  .title3d-tag { bottom: calc(max(40px, 6vh) + 80px); }
+}

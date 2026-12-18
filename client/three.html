@@ -27,11 +27,21 @@
     #ui.away-from-tavern .orders-strip { display: none !important; }
     :root[data-size='phone'] #ui .orders-strip[class][class] { max-width: calc(100vw - 2 * var(--edge) - 64px); overflow-x: auto; }
     :root[data-size='phone'] #ui .orders-strip[class][class] > * { flex: 0 0 auto; min-width: max-content; }
+    /* L9 (b) START-UP LOOK (ui 18 Dec): while the game's code loads, the screen is already the title's night blue with three candle
+       dots breathing (it was a bare ink page); title3d.ts takes it away when the title (or the game) starts. Reduced motion: still dots. */
+    html { background: #141a33; }
+    #boot-splash { position: fixed; inset: 0; z-index: 150; display: flex; align-items: center; justify-content: center; gap: 12px; background: #141a33; pointer-events: none; }
+    #boot-splash i { width: 12px; height: 12px; border-radius: 50%; background: #feae34; box-shadow: 0 0 0 2px #181425, 0 0 14px rgba(254, 174, 52, 0.45); opacity: 0.35; animation: boot-dot 1.2s ease-in-out infinite; }
+    #boot-splash i:nth-child(2) { animation-delay: 0.2s; }
+    #boot-splash i:nth-child(3) { animation-delay: 0.4s; }
+    @keyframes boot-dot { 40% { opacity: 1; transform: translateY(-4px); } }
+    @media (prefers-reduced-motion: reduce) { #boot-splash i { animation: none; opacity: 0.8; } }
   </style>
 </head>
 <body>
   <div id="game"></div>
   <div id="ui"></div>
+  <div id="boot-splash" aria-hidden="true"><i></i><i></i><i></i></div>
   <script type="module" src="./src/three/main.ts"></script>
 </body>
 </html>
