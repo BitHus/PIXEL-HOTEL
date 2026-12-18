@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
+import { suiteLanterns } from './room/doors3d.ts';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
@@ -16,7 +17,7 @@ import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
-import { shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
+import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
 import { lookFor, type StyleLook, styleMaterial } from './room/styleLooks.ts';
@@ -188,7 +189,7 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
   }
   if (hasWindow && !doorway) {
     if (back) taproomWindow(group, glass);
-    else tavernWindow(group, i, glass);
+    else tavernWindow(group, i, glass, !shellLow());
   }
 }
 
@@ -574,7 +575,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // TAVERN LOOK 13 DEC SLICE 1: the kitchen annex's architecture (room/shell/kitchenShell.ts): never a cell, merged into the wall batches.
   let kitchen: KitchenShell | null = null;
   if (annex) {
-    kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass, apart: apart !== null });
+    kitchen = buildKitchenShell(annex, layout!, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), stat, glass, apart: apart !== null, seed: room.id, low: shellLow() });
     buildBackBar(room, dirGroup(0, -1), kitchen.yields);
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
@@ -591,13 +592,16 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   }
   let vault: CellarShell | null = null;
   if (cellarShellOn && plan.cellar) {
-    vault = buildCellarShell(cols, rows, plan.cellar,{ north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group });
+    vault = buildCellarShell(cols, rows, plan.cellar, { north: dirGroup(0, -1), west: dirGroup(-1, 0), east: dirGroup(1, 0), south: dirGroup(0, 1), stat, group, low: shellLow() });
   }
   // TAVERN LOOK 13 DEC SLICE 2 (plan L1, L5, T2): warm light POOLS on the floor, one additive mesh: the hearth, the door, the kitchen
   // fire (fixed) and every table and station (shellPools, from the room view on each item change). Dimmer by day.
   const fixedPools: PoolDisc[] = [];
   let pools: THREE.Mesh | null = null;
+  // TAVERN SLICE 5 (plan T3): a lit lantern beside each suite door, in its wall's glass batch (the cellar has no suite door).
+  const lanterns = cellar ? [] : suiteLanterns(room, dirGroup, glass);
   if (tavern && shell) {
+    for (const l of lanterns) fixedPools.push({ x: l.x, z: l.z, r: 0.9, s: 0.12, color: new THREE.Color(hex('gold')) });
     if (showFire) fixedPools.push({ x: 1.0, z: hz, r: 2.6, s: 0.26, color: new THREE.Color(hex('orange')) });
     fixedPools.push({ x: doorCx, z: doorZ - 0.8, r: 1.4, s: 0.1, color: new THREE.Color(hex('gold')) });
     if (annex && hearthCols.length) fixedPools.push({ x: hearthCols[0]! + 1.5, z: annex.z0 + 0.9, r: 2.2, s: 0.22, color: new THREE.Color(hex('orange')) });
