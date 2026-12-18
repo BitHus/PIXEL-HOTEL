@@ -14,6 +14,8 @@ interface Float {
   node: HTMLElement;
   at: () => { x: number; y: number } | null;
   age: number;
+  /** VISUAL 18 DEC: px this float sits higher, so two words born together at one spot ('dart!' + '-2') never print over each other. */
+  lift: number;
 }
 
 export interface CryptHud3d {
@@ -44,6 +46,10 @@ export interface CryptHud3d {
 const HP_LAG_MS = 260;
 
 const FLOAT_S = 0.9;
+/** VISUAL 18 DEC: floats this young and this close stack instead of overlapping; one line = FLOAT_LINE_PX. */
+const FLOAT_STACK_S = 0.35;
+const FLOAT_STACK_PX = 40;
+const FLOAT_LINE_PX = 24;
 
 export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void }): CryptHud3d {
   const top = el('div', 'crypt3d-top');
@@ -198,7 +204,14 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     float(text, kind, at) {
       const node = el('div', `crypt3d-float ${kind}`, text);
       layer.append(node);
-      floats.push({ node, at, age: 0 });
+      // VISUAL 18 DEC: a word born next to a still-young float at the same spot stacks one line above it.
+      const p = at();
+      let lift = 0;
+      if (p) for (const f of floats) {
+        const q = f.at();
+        if (q && f.age < FLOAT_STACK_S && Math.abs(q.x - p.x) < FLOAT_STACK_PX && Math.abs(q.y - p.y) < FLOAT_STACK_PX) lift = Math.max(lift, f.lift + FLOAT_LINE_PX);
+      }
+      floats.push({ node, at, age: 0, lift });
     },
     update(dtS) {
       for (let i = floats.length - 1; i >= 0; i--) {
@@ -211,7 +224,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
           continue;
         }
         const k = f.age / FLOAT_S;
-        f.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 10 - k * 34)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
+        f.node.style.transform = `translate(${Math.round(p.x)}px, ${Math.round(p.y - 10 - f.lift - k * 34)}px) translate(-50%, -100%) scale(${k < 0.15 ? 0.7 + k * 3 : 1})`;
         f.node.style.opacity = String(k > 0.6 ? 1 - (k - 0.6) / 0.4 : 1);
       }
     },

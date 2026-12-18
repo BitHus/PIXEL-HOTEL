@@ -77,7 +77,8 @@ export class CryptPuddles3d {
         vDecl: 'attribute float aShore;\nvarying float vShore;',
         vBody: '#ifdef USE_INSTANCING\n    vShore = aShore * length(instanceMatrix[0].xyz);\n    #else\n    vShore = aShore;\n    #endif',
         fDecl: 'varying float vShore;',
-        fBody: 'wShore = vShore;\n    wDeep = clamp(vShore * 3.0, 0.0, 1.0);',
+        // VISUAL 18 DEC: the shore distance runs 4x faster, so the white foam is a hairline wet edge, not a thick pale hoop round a small puddle.
+        fBody: 'wShore = vShore * 4.0;\n    wDeep = clamp(vShore * 3.0, 0.0, 1.0);',
       },
       { tone: 'crypt' },
     );
