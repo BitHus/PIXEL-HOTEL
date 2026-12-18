@@ -120,6 +120,12 @@ export const ROPE_UP_MS = 3000;
 export const MINE_CAVES_ENABLED = true;
 /** MINE LIFT (slice 4, SAVE 53): the free start depths a visit may begin at, once that depth was REACHED (Player.mineDeepest). */
 export const MINE_LIFT_DEPTHS: readonly number[] = [1, 4, 7];
+/** M5 ORE CART (docs/PLAN-DEPTH-14DEC.md Mine M5; shared/src/dungeon/oreCart.ts): every ORE_CART_EVERY-th cave depth (3, 6, 9: the depth
+ *  just above a lift landing) has an ore cart by the ladder; going DEEPER there sends the whole run bag up SAFE (banked: a later carry-out
+ *  loses none of it, and the bag is empty for the next depths). It only moves what you carry, it never adds anything. Kill switch.
+ *  PROPOSAL (OWNER OPEN). */
+export const ORE_CART_ENABLED = true;
+export const ORE_CART_EVERY = 3;
 /** RT3 TODAY'S SEAM (docs/RESEARCH-RETURN-D2D7-7DEC.md RT3; shared/src/dungeon/mineSeam.ts): each UTC day names ONE depth whose cave floor holds a
  *  rich seam (one extra connected vein of a rarer ore), the same for every player; it comes OUT OF the floor's ore budget (no extra ore,
  *  never gems or gold). Missing a day loses nothing. Kill switch. */

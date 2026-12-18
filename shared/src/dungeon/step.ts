@@ -80,6 +80,7 @@ import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, runeTick, runesSealed } from './runeGate.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
+import { bagThings, cartBanksHere } from './oreCart.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -748,7 +749,19 @@ function carriedOut(r: DungeonRun): void {
 }
 
 function deeper(r: DungeonRun): void {
+  // M5 ORE CART (oreCart.ts): from a cart depth the bag rides up safe. Bank first so the floor's drops get the whole bag's room, then
+  // sweep them in and bank again (nothing on the floor is left behind for want of a slot).
+  const cart = cartBanksHere(r);
+  const things = cart ? bagThings(r.bag) : 0;
+  const gems = cart ? r.bag.gems + r.bag.gold : 0;
+  if (cart) bankBag(r);
   sweepDrops(r);
+  if (cart) {
+    const swept = bagThings(r.bag);
+    const sweptGems = r.bag.gems + r.bag.gold;
+    bankBag(r);
+    if (things + swept + gems + sweptGems > 0) r.events.push({ t: 'cart_banked', items: things + swept, gems: gems + sweptGems });
+  }
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
   const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null) : generateDigMine(r.seed, r.floor + 1)) : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
