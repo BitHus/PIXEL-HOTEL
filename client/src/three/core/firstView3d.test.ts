@@ -5,7 +5,7 @@ describe('T15B-5 the tavern frames its whole work line on a phone', () => {
   it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
     expect(phoneFloorOf('shop')).toBe(TAVERN_PHONE_ZOOM);
     expect(phoneFloorOf('hotel')).toBeGreaterThan(TAVERN_PHONE_ZOOM);
-    expect(TAVERN_PHONE_ZOOM).toBeGreaterThanOrEqual(0.7);
+    expect(TAVERN_PHONE_ZOOM).toBeGreaterThanOrEqual(0.55); // fix/first-view 18 Dec: 0.7 cut the barrel off at 412 wide
   });
 });
 

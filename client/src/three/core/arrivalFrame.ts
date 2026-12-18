@@ -80,6 +80,24 @@ export function interestShare(interest: readonly Pt[], free: Rect, dx: number, d
   return n / interest.length;
 }
 
+/**
+ * fix/first-view 18 Dec (tester 412x915: the lower third empty outside, the room pushed up): the lowest third of the fill area is worth
+ * this much extra floor; while the whole room is on screen a slide changes no plain coverage, and empty space reads better above the
+ * far walls than under the near floor edge.
+ */
+export const LOW_THIRD_WEIGHT = 0.5;
+
+/** The lowest third of a rect. */
+export function lowThird(r: Rect): Rect {
+  return { x: r.x, y: r.y + (r.h * 2) / 3, w: r.w, h: r.h / 3 };
+}
+
+/** The floor score of a slide: the coverage of `fill` plus `lowWeight` times the coverage of its lowest third. */
+export function roomCover(floor: readonly Pt[], fill: Rect, dx: number, dy: number, lowWeight: number): number {
+  const all = floorCoverage(floor, fill, dx, dy);
+  return lowWeight > 0 ? all + lowWeight * floorCoverage(floor, lowThird(fill), dx, dy) : all;
+}
+
 /** Candidate steps per axis in the shift search. */
 const SEARCH_STEPS = 20;
 
@@ -95,9 +113,9 @@ function avatarRange(f0: number, f1: number, a0: number, a1: number): [number, n
  * is the floor's coverage of the free area plus the share of the interest points on screen; a tie goes to the shift nearest the one
  * that centres the interest box (so an even room keeps the plain framing). `fill` (default `free`) = the screen part the floor
  * coverage is measured on: on a phone it runs down to the hotbar (the corner stack only holds the bottom-right), so no void band shows
- * there either, while the avatar and the interest keep to the free area.
+ * there either, while the avatar and the interest keep to the free area. `lowWeight` (LOW_THIRD_WEIGHT) favours floor in the lowest third.
  */
-export function arrivalShift(free: Rect, floor: readonly Pt[], interest: readonly Pt[], avatar: ScreenBox, fill: Rect = free): { dx: number; dy: number } {
+export function arrivalShift(free: Rect, floor: readonly Pt[], interest: readonly Pt[], avatar: ScreenBox, fill: Rect = free, lowWeight = 0): { dx: number; dy: number } {
   const ib = screenBox(interest) ?? avatar;
   const cx = free.x + free.w / 2 - (ib.x0 + ib.x1) / 2;
   const cy = free.y + free.h / 2 - (ib.y0 + ib.y1) / 2;
@@ -107,7 +125,7 @@ export function arrivalShift(free: Rect, floor: readonly Pt[], interest: readonl
   const clampY = Math.min(yh, Math.max(yl, cy));
   const diag = Math.hypot(free.w, free.h);
   const score = (dx: number, dy: number): number =>
-    floorCoverage(floor, fill, dx, dy) + interestShare(interest, free, dx, dy) - (1e-3 * Math.hypot(dx - clampX, dy - clampY)) / diag;
+    roomCover(floor, fill, dx, dy, lowWeight) + interestShare(interest, free, dx, dy) - (1e-3 * Math.hypot(dx - clampX, dy - clampY)) / diag;
   let best = { dx: clampX, dy: clampY };
   let bestScore = score(clampX, clampY);
   for (let j = 0; j <= SEARCH_STEPS; j++) {

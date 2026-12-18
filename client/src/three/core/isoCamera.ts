@@ -57,18 +57,8 @@ export function springAngle(now: number, vel: number, goal: number, dtS: number,
   return { yaw: goal + (x + k) * e, vel: (vel - w * k) * e };
 }
 
-/**
- * T18-1 (tester 18 Dec, 412x915): a player turn pivots round the avatar (T13B-11), so an avatar framed at the room's edge kept its screen
- * spot after a 180 degree turn and the room swung off screen (mostly sky). When the turn settles in a SMALL place, the view eases to the
- * room's middle as far as the avatar stays within `share` of the view width from the centre. Big places (square, land, runs) keep the view.
- */
-export const TURN_SETTLE_SHARE = 0.25;
-/** A place counts as small (the settle applies) while its longer side is at most this many view heights. */
-export const TURN_SETTLE_MAX_VIEWS = 3;
-export function turnSettleTarget(avatar: Vec2, bounds: { w: number; d: number }, viewW: number, viewH: number): Vec2 | null {
-  if (Math.max(bounds.w, bounds.d) > TURN_SETTLE_MAX_VIEWS * viewH) return null;
-  return followTarget({ x: bounds.w / 2, z: bounds.d / 2 }, avatar, viewW * TURN_SETTLE_SHARE);
-}
+// T18-1 (tester 18 Dec): the view settle after a turn (a turn pivots round the avatar, so the room could swing off screen) lives in
+// core/viewSettle.ts: it slides the picture to show the most floor with the avatar kept in the middle of the free area.
 
 /** The quarter view (step) to settle on when a drag ends at `yaw` while turning at `vel` rad/s. */
 export function snapStep(yaw: number, vel: number): number {
