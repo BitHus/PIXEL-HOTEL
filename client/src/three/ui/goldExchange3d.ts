@@ -4,6 +4,7 @@
 // only from the Settings > Debug row, which turns it on for the session and grants test gold. The item card of a gold piece gets an
 // Exchange button while it is on. No rules here.
 import { getFurnitureType, type GameAPI, type GoldExchangeView, type GoldPieceId } from '@pixel-hotel/shared';
+import { cheatsAllowed } from '../../api/cheatGate.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { setItemCardExtra } from '../../ui/itemCard.ts';
@@ -170,8 +171,9 @@ export function setupGoldExchange3d(h: GoldExchange3dHooks) {
       void open(id);
     });
   });
-  // Settings > Debug: turn the exchange on for this session, grant test gold, open the panel.
-  if (api.debugGoldFurni) {
+  // Settings > Debug: turn the exchange on for this session, grant test gold, open the panel. Dev server and local hosts only
+  // (cheatGate.ts, tester 18 Dec HIGH 1): a public host never shows the row, and the API call refuses there too.
+  if (api.debugGoldFurni && cheatsAllowed()) {
     const grant = api.debugGoldFurni.bind(api);
     h.menu.addSetting(
       () => `Gold exchange: +${GOLD_FURNI_DEBUG_GRANT} test gold`,

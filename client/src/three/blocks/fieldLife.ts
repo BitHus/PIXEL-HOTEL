@@ -19,6 +19,14 @@ export const RIPE_BOING_AMP = 0.26;
 export const SWAY_MAX_RAD = 0.35;
 /** A plant whose middle is within this of the feet (world units, flat) is brushed. */
 export const BRUSH_RADIUS = 0.62;
+/** In ROOMS a plant stands on its own block cell the avatar cannot step into, so the feet pass about 1 cell from its middle:
+ *  a plant within this of the feet (flat) is brushed (tester 18 Dec: 0.62 almost never fired there). Next cell yes, diagonal no. */
+export const ROOM_BRUSH_RADIUS = 1.15;
+
+/** True when feet at (x, z) brush the room plant of cell (c, r) (its middle at c + 0.5, r + 0.5). Pure. */
+export function roomPlantBrushed(c: number, r: number, x: number, z: number): boolean {
+  return Math.hypot(c + 0.5 - x, r + 0.5 - z) <= ROOM_BRUSH_RADIUS;
+}
 /** At most this many turn effects (puffs, sparkles) start per re-check: a long pause never fires a whole field at once. */
 export const TURN_FX_MAX = 6;
 

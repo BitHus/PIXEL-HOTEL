@@ -132,7 +132,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       const runes = runeLabel(run);
       const where = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
       // With runes the counts take their own line (.crypt3d-floor is pre-line): a wrap never leaves a stray dot at a line end.
-      floor.textContent = runes ? `${where}\n${[runes, caches].filter(Boolean).join(' · ')}` : [where, caches].filter(Boolean).join(' · ');
+      // Tester 18 Dec (412 wide): 'caches' wrapped away from its '0/5'. Every count now takes the second line, and no piece breaks inside
+      // (no-break spaces), so a narrow screen wraps only between pieces.
+      const keep = (s: string): string => s.replace(/ /g, '\u00a0');
+      const counts = [runes, caches].filter(Boolean).map((s) => keep(s as string)).join(' · ');
+      floor.textContent = counts ? `${keep(where)}\n${counts}` : keep(where);
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
       hpFill.style.width = `${share * 100}%`;
       if (share < hpShare) {

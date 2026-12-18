@@ -13,18 +13,21 @@ let showing: HTMLElement | null = null;
 export function showSpliceCard(parent: HTMLElement, seedId: string): void {
   showing?.remove();
   const rank = rankOf(seedId);
-  const color = PALETTE[RANK_COLORS[rank]] ?? '#ead4aa';
+  // Tester 18 Dec: the common rank colour (dark brown) is unreadable on the dark slate; common names show in light parchment.
+  const color = rank === 'common' ? PALETTE[2]! : (PALETTE[RANK_COLORS[rank]] ?? PALETTE[2]!);
   const still = reducedMotion();
   const card = document.createElement('div');
   card.className = 'ui-panel splice-card';
   card.setAttribute('role', 'status');
   Object.assign(card.style, {
     position: 'fixed', left: '50%', top: '22%', transform: 'translateX(-50%)', zIndex: '40', pointerEvents: 'none',
-    padding: '10px 18px', textAlign: 'center', fontFamily: 'var(--font)', minWidth: '180px',
+    padding: '10px 18px', textAlign: 'center', fontFamily: 'var(--font)', minWidth: '180px', maxWidth: 'calc(100vw - 32px)',
+    // .ui-panel is a flex row: stack the kicker over the name (tester 18 Dec: the kicker wrapped in four short lines beside it).
+    display: 'flex', flexDirection: 'column', alignItems: 'center',
   });
   const kicker = document.createElement('div');
   kicker.textContent = 'A new seed...';
-  Object.assign(kicker.style, { fontSize: '12px', opacity: '0.8' });
+  Object.assign(kicker.style, { fontSize: '12px', opacity: '0.8', whiteSpace: 'nowrap' });
   const name = document.createElement('div');
   name.textContent = '?';
   Object.assign(name.style, { fontSize: '18px', marginTop: '4px', color });

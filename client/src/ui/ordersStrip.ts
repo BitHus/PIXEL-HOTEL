@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -104,6 +104,8 @@ export function createOrdersStrip(
   let lastChips: readonly OrderChip[] = [];
   let nextGuestId: number | null = null;
   let wasLearning = false;
+  let trim = 0; // cards taken off after the row was measured past a screen edge (phone)
+  let trimFor = -1; // the number of orders that trim was measured for
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
   trayIcons.addEventListener('click', (e) => {
     const item = (e.target as HTMLElement).dataset.item as MaterialId | undefined;
@@ -128,7 +130,14 @@ export function createOrdersStrip(
       // OA-11: the chips that fit (the least patient first); the rest is a +N badge.
       const size = document.documentElement.dataset.size ?? 'desktop';
       // ORDERS UI 9 DEC: on a phone the everyday cards that fit beside the tray (cardsThatFit), so the row never scrolls.
-      const cap = learning ? ORDERS_LEARN_CAP : size === 'phone' ? cardsThatFit(innerWidth - 24, allChips.length) : (CHIP_CAP[size] ?? 7);
+      // Tester 18 Dec: the tray's real width (its sockets + Put back, or as drawn when wider), not a fixed guess.
+      const trayW = Math.max(trayBlockWidth(max), trayEl.hidden ? 0 : trayEl.offsetWidth + 6);
+      const fit = cardsThatFit(innerWidth - 24, allChips.length, 4, trayW);
+      if (allChips.length !== trimFor) {
+        trim = 0;
+        trimFor = allChips.length;
+      }
+      const cap = learning ? ORDERS_LEARN_CAP : size === 'phone' ? Math.max(1, fit - trim) : (CHIP_CAP[size] ?? 7);
       const hidden = Math.max(0, allChips.length - cap);
       moreEl.hidden = hidden === 0;
       moreEl.textContent = `+${hidden}`;
@@ -270,6 +279,12 @@ export function createOrdersStrip(
       trayEl.classList.toggle('full', tray.length >= max);
       putBack.hidden = tray.length === 0;
       trayEl.dataset.count = `${tray.length}/${max}`;
+      // Tester 18 Dec (412 wide, 4+ orders: the first card cut at x 0): a safety net under the sum above. Still past an edge on a phone =
+      // one card fewer from the next sync on (until the number of orders changes). A card that is folding away does not count.
+      if (!learning && size === 'phone' && !root.hidden && cap > 1 && !chipsEl.querySelector('.leaving, .arriving')) {
+        const r = root.getBoundingClientRect();
+        if (r.width > 0 && (r.left < 0 || r.right > innerWidth)) trim++;
+      }
     },
     hide() {
       nextGuestId = null;

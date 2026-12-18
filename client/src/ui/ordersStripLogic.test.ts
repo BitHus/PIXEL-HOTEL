@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { ORDERS_LEARN_RENOWN, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -63,14 +63,27 @@ describe('orders cards 9 Dec (look only)', () => {
     expect(chipMood(0.25, false)).toBe('cross');
     expect(chipMood(0.9, true)).toBe('cross');
   });
-  it('cards that fit next to the tray: 3 at 412 px (388 free), 2 at 360 px (336 free), 4 from 428 px, never under 2', () => {
+  it('cards that fit next to the tray: 3 at 412 px (388 free), 2 at 360 px (336 free), 4 from 428 px, under 2 only when 2 cannot fit', () => {
     expect(cardsThatFit(388, 4)).toBe(3);
     expect(cardsThatFit(388, 6)).toBe(3);
     expect(cardsThatFit(404, 4)).toBe(4);
     expect(cardsThatFit(336, 3)).toBe(2);
     expect(cardsThatFit(336, 5)).toBe(2);
-    expect(cardsThatFit(120, 5)).toBe(2);
     expect(cardsThatFit(2000, 9, 6)).toBe(6);
+    // Tester 18 Dec: a row too narrow for two cards shows one rather than a card cut at the screen edge (was forced to 2).
+    expect(cardsThatFit(120, 5)).toBe(1);
+  });
+  it('tester 18 Dec: the tray width counts its sockets and Put back, so the big tray leaves room and nothing is cut at 412 px', () => {
+    expect(trayBlockWidth(3)).toBe(192);
+    expect(trayBlockWidth(5)).toBe(280);
+    for (const sockets of [3, 5]) {
+      for (const orders of [4, 5, 6, 8]) {
+        const n = cardsThatFit(388, orders, 4, trayBlockWidth(sockets));
+        expect(n).toBeGreaterThanOrEqual(1);
+        // cards + the +N badge + the tray stay inside the 388 px row
+        expect(n * CARD_PITCH + (orders > n ? MORE_BADGE_W : 0) + trayBlockWidth(sockets)).toBeLessThanOrEqual(388);
+      }
+    }
   });
   it('perfect mugs star the ready orders of their item, one each, in strip order', () => {
     const chips = [chip(1, 'root_ale', 'ready'), chip(2, 'root_ale', 'ready'), chip(3, 'carrot_cider', 'ready'), chip(4, 'root_ale', 'waiting')];
