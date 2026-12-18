@@ -87,7 +87,10 @@ export function setupAvatar3d(d: Avatar3dDeps): BagOutfit {
       'wardrobe',
       wardrobe.el,
       () => void d.api.getPlayer().then((p) => wardrobe.opened(p.wardrobe, look, p.seen)),
-      () => portrait(),
+      () => {
+        wardrobe.closed();
+        portrait();
+      },
     );
     d.addWardrobeEntry(() => d.panels.toggle('wardrobe'));
   }

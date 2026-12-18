@@ -3,6 +3,9 @@
 // (rank frame, count bottom-right; a worn piece gets the gold bar), tap = wear / take off; the line under the cards names the last
 // piece (rank, copies, spares). Bottom: the outfit sets with owned / worn progress. No rules here: wardrobeModel3d.ts decides the
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
+// T15D-13 (18 Dec): the panel covered the room, so a wear / take off showed nothing. A fixed DRESSING ROW above the scrolling list:
+// a live figure (preview3d.ts, made on open, freed on close) beside the four outfit cards (2 x 2) and the line about the last piece.
+import './charMaker3d.css';
 import './wardrobe3d.css';
 import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, wornClothing, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
@@ -10,16 +13,21 @@ import { clothingIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
+import { createLookPreview, type LookPreview } from './preview3d.ts';
 import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, togglePiece, wardrobeGroups, wearOwnedSet, type Outfit } from './wardrobeModel3d.ts';
 
 const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
 /** A second Save tap on a filled card within this time overwrites it. */
 const SAVE_CONFIRM_MS = 3000;
+/** The figure fills its narrow box (1 = full body plus the whole stage disc, which leaves it small in a 104 px column). */
+const FIGURE_ZOOM = 1.4;
 
 export interface WardrobePanel3d {
   readonly el: HTMLElement;
   /** Panel opened: draw with this wardrobe and look. */
   opened(wardrobe: Readonly<Record<string, number>>, look: AvatarLook, seen: SeenMap): void;
+  /** Panel closed: the live figure's renderer is freed. */
+  closed(): void;
 }
 
 export interface WardrobeDeps {
@@ -47,7 +55,16 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     title.append(rarityNameEl(coat.name, coat.rank), document.createTextNode(' · How to earn'));
     route.append(title, el('div', '', coat.unlock));
   }
-  shell.body.append(outfitsRow, info, deed, route, pieces, sets);
+  // The dressing row stays put above the scrolling body (inside the frame, like the header purse), so the figure is always in sight.
+  const figure = el('div', 'wd3d-figure');
+  figure.setAttribute('aria-hidden', 'true');
+  const side = el('div', 'wd3d-side');
+  side.append(outfitsRow, info);
+  const head = el('div', 'wd3d-head');
+  head.append(figure, side);
+  shell.frame.insertBefore(head, shell.body);
+  shell.body.append(deed, route, pieces, sets);
+  let preview: LookPreview | null = null;
 
   let wardrobe: Readonly<Record<string, number>> = {};
   let look: AvatarLook | null = null;
@@ -68,6 +85,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       const saved = await d.wear(next);
       const ok = sameLook(saved, tidyLook(next));
       look = saved;
+      preview?.setLook(saved);
+      if (ok) preview?.cheer();
       done(ok);
     } finally {
       busy = false;
@@ -215,7 +234,14 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       look = { ...l };
       armed = -1;
       say('Tap a piece to wear it or take it off.');
+      preview?.dispose();
+      preview = createLookPreview('wd3d-preview', look, FIGURE_ZOOM);
+      figure.replaceChildren(preview.el);
       draw();
+    },
+    closed() {
+      preview?.dispose();
+      preview = null;
     },
   };
 }
