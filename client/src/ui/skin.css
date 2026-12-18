@@ -2850,7 +2850,7 @@
   left: var(--edge);
   transform: none;
   max-width: max(200px, calc(50vw - 170px - 2 * var(--edge)));
-  z-index: 7;
+  z-index: var(--z-toast, 7);
 }
 
 @media (max-width: 700px) {

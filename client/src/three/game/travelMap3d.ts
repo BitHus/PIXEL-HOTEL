@@ -51,8 +51,9 @@ const LAYOUT: Record<PinId, { place: Place | null; name: string; x: number; y: n
   dungeon: { place: 'dungeon', name: 'The crypt', x: 52, y: 88, status: 'Fight and bring loot home' },
 };
 
-/** L2e TOWN PARK: while the park is on the lakeside pin is the town park, on the board just west of the castle square. */
-const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 30, y: 24, status: 'By the castle square: fish and chop wood' };
+/** L2e TOWN PARK: while the park is on the lakeside pin is the town park, on the board just south-west of the castle square
+ * (NO CLUTTER 18 Dec: at 30 / 24 its 44 px button covered the farm and land pins on a phone; pins keep 12 % across or 15 % down apart). */
+const PARK_PIN = { place: 'lakeside' as Place, name: TOWN_PARK_NAME, x: 36, y: 28, status: 'By the castle square: fish and chop wood' };
 
 const ORDER: readonly PinId[] = ['farm', 'grand', 'square', 'realm', 'tavern', 'mine', 'lakeside', 'dungeon'];
 

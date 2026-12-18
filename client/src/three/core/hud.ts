@@ -26,6 +26,7 @@ import './hangSign3d.css';
 const GAIN_WAIT_MS = 260;
 const countReduced = (): boolean => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 import './toastLane3d.css';
+import '../../ui/layers.css';
 
 export interface HudHooks {
   toggleNight(): void;
@@ -117,7 +118,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   // Touch can keep sending events to the sign even when the finger slides away.
   let holdTimer = 0;
   let press: PointerEvent | null = null;
-  const toast = createToast(ui);
+  const toast = createToast(ui, undefined, { place: true }); // NO CLUTTER: toasts go in free space (ui/layers.ts)
   let skipClick = false;
   const cancelPress = (): void => {
     window.clearTimeout(holdTimer);

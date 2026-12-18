@@ -1,0 +1,39 @@
+/* NO CLUTTER LAYERS (ui 18 Dec; contract in docs/NOTES.md NO CLUTTER LAYERS, numbers mirrored in ui/layers.ts Z).
+   ONE z scale for everything floating over the 3D game. A new layer uses the band of its kind (var(--z-...)), never a new number.
+     --z-panel 1     side panels (.panel)
+     --z-hud 2..9    HUD lanes: side buttons, run tops, orders strip 6, hotbar 7, build bars 8-9
+     --z-chat 10     chat drawer
+     --z-card 12     guide card, world marks, small cards on the room (11-12)
+     --z-fade 20     scene fades
+     --z-menu 30     Menu popup, emote wheel, lift, pour gauge (30-31)
+     --z-sheet 40    sheets that ask: welcome back, letter, player card, catch card, photo (36-41)
+     --z-toast 45    the toast: over every menu and sheet, but PLACED IN FREE SPACE by ui/toast.ts (never covers anything)
+     --z-screen 60   character maker, big find
+     --z-title 200   title screen (the beach trip lifts its own HUD to 450+, beachPlay.css) */
+:root {
+  --z-panel: 1;
+  --z-hud: 2;
+  --z-hotbar: 7;
+  --z-chat: 10;
+  --z-card: 12;
+  --z-fade: 20;
+  --z-menu: 30;
+  --z-sheet: 40;
+  --z-toast: 45;
+  --z-screen: 60;
+  --z-title: 200;
+}
+
+/* A re-placed toast slides to its new spot (the first spot is set before it shows, so it never slides in). */
+#ui .toast.toast.ui-hud:not(.fading) {
+  transition: translate 0.15s steps(3, end);
+}
+
+/* TOAST SQUEEZE: a toast that finds no free room asks the tall layers to end above it (toast.ts sets #ui.toast-squeeze and
+   --toast-lane-h). The Menu popup (and every Menu page: Settings, Book ...) and the guide's long cards make room at the bottom. */
+#ui.toast-squeeze .gm3d-back {
+  padding-bottom: calc(var(--toast-squeeze-b, var(--bottom-clear, 64px)) + var(--toast-lane-h, 0px));
+}
+#ui.toast-squeeze .gm3d {
+  max-height: calc(100dvh - var(--hud3d-top-h, 52px) - 8px - env(safe-area-inset-top) - var(--toast-squeeze-b, var(--bottom-clear, 64px)) - var(--toast-lane-h, 0px));
+}
