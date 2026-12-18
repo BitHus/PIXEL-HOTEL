@@ -20,6 +20,17 @@ interface Debris {
   done: boolean;
 }
 
+const restBox = new THREE.Box3();
+/** OPEN VISUALS 18 Dec: a settled piece lies ON the floor (its pivot is the joint, so a pivot at floor height left a pauldron half
+ *  sunk through the tiles): lift or lower it so its lowest point sits just above the floor. */
+function restOnFloor(o: THREE.Object3D): void {
+  o.updateMatrixWorld(true);
+  restBox.setFromObject(o);
+  if (Number.isFinite(restBox.min.y)) o.position.y += DEBRIS_REST_Y - restBox.min.y;
+}
+/** The floor height a fallen piece's lowest point rests at (world units; just over the floor tiles). */
+const DEBRIS_REST_Y = 0.015;
+
 export class Boss3d {
   private readonly group = new THREE.Group();
   private readonly rings: THREE.InstancedMesh;
@@ -40,6 +51,7 @@ export class Boss3d {
       im.renderOrder = 1;
       this.group.add(im);
     }
+    this.group.name = 'crypt-boss-fx'; // e2e: the rings and the fallen armour
     scene.add(this.group);
   }
 
@@ -76,9 +88,13 @@ export class Boss3d {
       joint.matrixWorld.decompose(copy.position, copy.quaternion, copy.scale);
       this.group.add(copy);
       const out = Math.atan2(copy.position.x - model.position.x, copy.position.z - model.position.z) + (i % 2 ? 0.5 : -0.5);
-      const d: Debris = { obj: copy, y0: copy.position.y, vx: Math.sin(out) * 0.9, vz: Math.cos(out) * 0.9, spin: new THREE.Vector3(3 + i, 2 - i, 4), age: 0, done: false };
+      // OPEN VISUALS 18 Dec: a piece thrown backwards landed behind him, hidden by his own body and cloak; they now always fall toward
+      // the camera side (+z), still left or right by where they sat.
+      const d: Debris = { obj: copy, y0: copy.position.y, vx: Math.sin(out) * 0.9, vz: Math.abs(Math.cos(out)) * 0.9 + 0.25, spin: new THREE.Vector3(3 + i, 2 - i, 4), age: 0, done: false };
       if (reduced) {
         copy.position.set(copy.position.x + d.vx * 0.4, 0.06, copy.position.z + d.vz * 0.4);
+        copy.rotation.set(0, copy.rotation.y, 0);
+        restOnFloor(copy);
         d.done = true;
       }
       this.debris.push(d);
@@ -132,6 +148,7 @@ export class Boss3d {
         // It settles flat-ish on the floor.
         d.obj.rotation.x = Math.round(d.obj.rotation.x / (Math.PI / 2)) * (Math.PI / 2);
         d.obj.rotation.z = Math.round(d.obj.rotation.z / (Math.PI / 2)) * (Math.PI / 2);
+        restOnFloor(d.obj);
       }
     }
   }

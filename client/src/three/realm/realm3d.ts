@@ -159,6 +159,8 @@ import { createRainfall3d } from './rainfall3d.ts';
 import { setRealmSkyNow } from './realmSkyNow.ts';
 import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { duskGlow } from '../fx/duskGlow.ts';
+import { RealmGlow3d } from './realmGlow3d.ts';
 
 /** LW7: the sun's distance from the avatar (the WG3 offset's length; the sky clock only turns it). */
 const SUN_LEN = Math.hypot(REALM_SUN_OFFSET.x, REALM_SUN_OFFSET.y, REALM_SUN_OFFSET.z);
@@ -332,6 +334,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const plantMarks = createPlantMarks3d(h.ui, (p) => cam.toScreen(p), () => ({ w: innerWidth, h: innerHeight }));
   // C3 TOY BLOCKS: song keys, cushion, bell, lantern panes + lights on the toy blocks of the land.
   const toys = new RealmToys3d(scene);
+  // D27 on the land: a soft glow shell on every glowing block (realmGlow3d.ts), by the land's dusk share like the rooms' blocks.
+  const glows = new RealmGlow3d(scene);
   const pierTrail = createPierTrail(scene);
   const refreshPier = () => {
     if (!active || !grid) return;
@@ -644,6 +648,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       // LAND HOLD PERF (17 Dec): toys and rare blocks rescan only the changed chunks (they were whole-grid scans on every hit). Critters
       // and fish jumps read the live grid (the same object, synced in place), so a hit no longer resets their pick.
       toys.setChunks(grid, changed);
+      glows.setChunks(grid, changed);
       rareSpots = realmRareSpotsChanged(rareSpots, grid, changed);
       rares.set(rareSpots, walker?.feet);
       pieces.set(grid, v.realm);
@@ -727,6 +732,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     portal?.front.setGlow(look.glow);
     setLanternGlow(look.dark);
+    // D27: glowing blocks and lantern toys burn low by day, full from dusk to dawn (the land's own hour: ?hour or the local clock).
+    const dusk = duskGlow(hour);
+    glows.setDusk(dusk);
+    toys.setDusk(dusk);
     const now = performance.now();
     if (now - skyPrefsAt > 1000) {
       skyPrefsAt = now;
@@ -766,6 +775,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     decals.rebuildAll(new Set(Object.keys(r.plants)));
     scene.add(decals.group);
     toys.set(grid);
+    glows.set(grid);
     rareSpots = realmRareSpots(grid);
     rares.set(rareSpots, walker?.feet);
     pieces.set(grid, r);
@@ -1859,6 +1869,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       picked: () => drops.picked,
       /** C3: the toy blocks drawn (use, cell, note). */
       toys: () => toys.list(),
+      /** D27: the glowing blocks drawn with a glow shell and its strength now. */
+      glows: () => ({ list: glows.list(), opacity: (glows.mesh.material as { opacity: number }).opacity }),
       pierTrail: pierTrail.inspect,
       gauges: () => toys.gauges(),
       /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */

@@ -27,6 +27,10 @@ export interface MobDraw {
   frozen?: boolean;
 }
 const red = new THREE.Color('#e43b44');
+/** D11: one eye's width / depth and height (world units) and the half gap between the two (OPEN VISUALS 18 Dec: bigger, cube-like). */
+const EYE_W = 0.13;
+const EYE_H = 0.1;
+const EYE_GAP = 0.12;
 /** D11 EYES IN THE DARK: the most enemies whose eyes show at once (two boxes each, one instanced draw call, none while empty). */
 const EYES_MAX = 16;
 const REDUCED_EYES = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -91,7 +95,7 @@ export class CryptMobs3d {
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
     this.gemField = new GemField(this.group);
-    this.eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#feae34', fog: false }), EYES_MAX * 2);
+    this.eyes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: '#feae34', fog: false, toneMapped: false }), EYES_MAX * 2);
     this.eyes.count = 0;
     this.eyes.frustumCulled = false;
     this.eyes.renderOrder = 2;
@@ -311,9 +315,11 @@ export class CryptMobs3d {
     const blink = !REDUCED_EYES && (t * 0.45 + id * 0.37) % 1 < 0.05 ? 0.15 : 1;
     const h = (v.kind === 'bat' ? 1.0 : v.top * 0.78) + (v.kind === 'bat' ? Math.sin(t * 6 + id) * 0.1 : 0);
     this.eyeQ.setFromAxisAngle(this.eyeV.set(0, 1, 0), Math.atan2(dx, dz));
-    this.eyeS.set(0.09, 0.07 * blink, 0.04);
+    // OPEN VISUALS 18 Dec: seen on a phone the eyes were 2 px pale slivers (thin boxes turned to the avatar, seen edge-on by the camera,
+    // and tone-mapped toward white): now chunky little cubes that read as two amber dots from any side (material toneMapped off).
+    this.eyeS.set(EYE_W, EYE_H * blink, EYE_W);
     for (const side of [-1, 1]) {
-      this.eyeV.set(v.x + sx * side * 0.09 + (dx / d) * 0.2, h, v.z + sz * side * 0.09 + (dz / d) * 0.2);
+      this.eyeV.set(v.x + sx * side * EYE_GAP + (dx / d) * 0.2, h, v.z + sz * side * EYE_GAP + (dz / d) * 0.2);
       this.eyeM.compose(this.eyeV, this.eyeQ, this.eyeS);
       this.eyes.setMatrixAt(i * 2 + (side < 0 ? 0 : 1), this.eyeM);
     }

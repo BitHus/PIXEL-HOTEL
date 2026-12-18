@@ -20,6 +20,8 @@ export const NOTE_COLORS: readonly PaletteName[] = ['red', 'orange', 'gold', 'li
 /** Real point lights for the lantern blocks nearest the avatar (the rest only glow). */
 export const LANTERN_LIGHTS = 3;
 const PULSE_MS = 320;
+/** D27: the lit panes' brightness by full day (lerps to 1 with the dusk share); a lamp turned low, never dead. */
+const DUSK_PANE_DAY_MIN = 0.55;
 
 const unlit = new Map<PaletteName, THREE.MeshBasicMaterial>();
 /** A flat, unlit colour (a glow that never goes dark at night). */
@@ -177,6 +179,8 @@ export class RealmToys3d {
   private readonly lights: THREE.PointLight[] = [];
   private reduced = false;
   private lightAt = -Infinity;
+  /** D27 on the land: the dusk share (fx/duskGlow.ts; 1 = night or no clock): the lantern lights and lit panes burn low by day. */
+  private dusk = 1;
 
   constructor(parent: THREE.Object3D) {
     this.group.name = 'realmToys';
@@ -198,6 +202,17 @@ export class RealmToys3d {
   }
 
   gauges() { return this.waterGauges.list(); }
+
+  /** D27: the land's dusk share (DUSK_GLOW_DAY by day .. 1 from dusk to dawn): lantern lights x share, the lit panes and beacon bars
+   *  dim to DUSK_PANE_DAY_MIN .. 1 (shared unlit materials, so no extra draw call). */
+  setDusk(share: number): void {
+    const k = Math.max(0, Math.min(1, share));
+    if (k === this.dusk) return;
+    this.dusk = k;
+    this.lightAt = -Infinity;
+    const lit = DUSK_PANE_DAY_MIN + (1 - DUSK_PANE_DAY_MIN) * k;
+    for (const n of ['butter', 'white'] as const) glow(n).color.set(hex(n)).multiplyScalar(lit);
+  }
 
   /** Every toy shown now (e2e). */
   list(): { use: ToyUse; x: number; y: number; z: number; note: number; beacon?: boolean }[] {
@@ -296,7 +311,7 @@ export class RealmToys3d {
         const n = near[i];
         const side = n?.v.side;
         const power = side ? (this.reduced ? 2.7 : 2.7 + 0.5 * Math.sin(t * 1.6)) : 4;
-        l.intensity = n && n.d < 30 * 30 ? power : 0;
+        l.intensity = n && n.d < 30 * 30 ? power * this.dusk : 0;
         if (n) l.position.set(n.v.x + 0.5 + (side?.dx ?? 0) * 0.22, n.v.y + 0.5, n.v.z + 0.5 + (side?.dz ?? 0) * 0.22);
       });
     }

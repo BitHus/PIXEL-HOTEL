@@ -261,6 +261,7 @@ export * from './serveSpot.ts';
 export * from './firstGuests.ts';
 export * from './guideBrewWait.ts';
 export * from './guideFirstSeed.ts';
+export * from './guideGrantCap.ts';
 export * from './landDeed.ts';
 export * from './squareFestival.ts';
 export * from './townMap.ts';

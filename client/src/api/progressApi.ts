@@ -2,6 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
+  capGuideGrant,
   completeQuest,
   GEMS_GAIN_ID,
   mergeGains,
@@ -165,9 +166,11 @@ export const progressApi = {
 
   /** GUIDE V2: a tutorial gem gift and/or starter seeds, ledger reason 'guide'. Unknown material ids are dropped. */
   async grantGuide(h: LocalGameAPI, gems: number, materials: Record<string, number> = {}): Promise<GainList | null> {
-    const mats = Object.fromEntries(Object.entries(materials).filter(([id, n]) => isMaterialId(id) && n > 0));
-    if (gems <= 0 && Object.keys(mats).length === 0) return null;
-    const next = applyChange(h.state, { reason: 'guide', gems: Math.max(0, Math.floor(gems)), materials: mats, note: 'guide v2' }, h.now());
+    // GUIDE GRANT CAP (18 Dec): never more than the largest real guide reward (shared/src/guideGrantCap.ts).
+    const capped = capGuideGrant(gems, Object.fromEntries(Object.entries(materials).filter(([id, n]) => isMaterialId(id) && n > 0)));
+    const mats = capped.materials;
+    if (capped.gems <= 0 && Object.keys(mats).length === 0) return null;
+    const next = applyChange(h.state, { reason: 'guide', gems: capped.gems, materials: mats, note: 'guide v2' }, h.now());
     if (!next) return null;
     const gains = gainsSince(h.state, next);
     h.commit(next);
