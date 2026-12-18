@@ -69,6 +69,7 @@ import { getLootTable, rollLoot, type EnemyTableId, type Loot } from './loot.ts'
 import { emptyRunBag, type DungeonInput, type DungeonRun, type Enemy, type ExitChoice, type FoodBuff, type GemPickup, type Rock, type RunBag, type RunPlayer } from './run.ts';
 import { addToBag, bagLoot } from './runBag.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyElders, elderHit, elderOf, elderRestMs, elderSpeedMult, elderWander, elderXp } from './elders.ts';
 import { applyNewMobs, isNewMobKind, newMobTick } from './newMobs.ts';
 import { applyTwist, extraChestRolls, runTwist } from './dailyTwists.ts';
 import { isRangedKind, rangedEnemyTick, rangedWindupOf, resetDodge, tickDodge } from './ranged.ts';
@@ -618,8 +619,8 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
     p.pendingHit = false;
     p.attackHold = false; // Q10: a held attack stops when its target dies
   }
-  const xp = e.mimic ? MIMIC_XP : ENEMIES[e.kind].xp;
-  r.events.push({ t: 'kill', enemyId: e.id, kind: e.kind, xp, mimic: e.mimic === true });
+  const xp = elderXp(e, e.mimic ? MIMIC_XP : ENEMIES[e.kind].xp); // C-C: an elder gives more xp
+  r.events.push({ t: 'kill', enemyId: e.id, kind: e.kind, xp, mimic: e.mimic === true, ...(e.elder ? { elder: true as const } : {}) });
   // The Book: a kill counts for the enemy's type (a mimic is its own type).
   const type = enemyTypeOf(e);
   r.kills[type] = (r.kills[type] ?? 0) + 1;
@@ -632,7 +633,8 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
   // A small ooze is a leftover: xp only, no drop roll and no gems.
   const bit = e.kind === 'ooze_bit';
-  if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
+  // C-C: an elder always drops a find from its kind's table (items only; its gem roll below is the kind's usual one).
+  if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || elderOf(e) !== null || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
     const drop = rollLoot(getLootTable(type), rng);
     if (e.kind === 'bone_king') addLoot(r, drop);
     else dropLoot(r, drop, e);
@@ -798,6 +800,8 @@ function deeper(r: DungeonRun): void {
   }
   // 3.2b: the next floor's Wicklings and Tomb Rams (own rng; only a run started with the flag).
   if (r.mobs && !digPlan && r.place === 'crypt') plan = applyNewMobs(plan, r.seed, r.floor + 1);
+  // C-C: the next floor's elders (own rng; a run started with them).
+  if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1);
   // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
   if (r.life && !digPlan && r.place === 'crypt') {
     const s = applySmash(plan, r.seed, r.floor + 1);
@@ -1012,12 +1016,12 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     if (d <= ENEMY_MISS_RANGE && isDodgeSafe(p, r.timeMs)) {
       r.events.push({ t: 'dodged', enemyId: e.id });
     } else if (d <= ENEMY_MISS_RANGE) {
-      hurtPlayer(r, rngInt(rng, stats.hitMin, stats.hitMax), e.mimic ? 'mimic' : e.kind, e.id);
+      hurtPlayer(r, elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), e.mimic ? 'mimic' : e.kind, e.id); // C-C: an elder hits one harder
     } else {
       r.events.push({ t: 'enemy_miss', enemyId: e.id });
     }
-    // Then it waits its attack cooldown (section 10: wind-up, attack, then the cooldown).
-    e.cooldownMs = stats.attackEveryMs;
+    // Then it waits its attack cooldown (section 10: wind-up, attack, then the cooldown; C-C: a Grave Elder rests shorter).
+    e.cooldownMs = elderRestMs(e);
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
@@ -1044,8 +1048,9 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const type = enemyTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
   if (d <= ENEMY_STOP_PX) return;
-  const move = (stats.speed * (mood?.enemySpeed ?? 1) * TICK) / 1000;
-  if (stats.randomMoveChance > 0 && rng() < stats.randomMoveChance) {
+  const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
+  const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
+  if (wander > 0 && rng() < wander) {
     const a = rng() * Math.PI * 2;
     const to = { x: e.x + Math.cos(a) * move, y: e.y + Math.sin(a) * move };
     if (onFloor(r.map, to) && lineOfSight(grid, e, to)) {

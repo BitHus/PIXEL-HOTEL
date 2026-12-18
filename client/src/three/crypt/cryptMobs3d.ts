@@ -20,6 +20,8 @@ import { reducedMotion } from '../core/particles3d.ts';
 const U = DUNGEON_BLOCK;
 /** Draw-only: an enemy body never comes nearer the avatar than this (world units; RUN 3D-3 #10). */
 const BODY_GAP = 0.55;
+/** C-C: an elder is drawn this much bigger than its kind (draw only). */
+const ELDER_SCALE = 1.22;
 
 /** Per frame drawing input: the interpolated run position of an enemy (px), and whether the hit-stop freezes the enemies. */
 export interface MobDraw {
@@ -206,8 +208,10 @@ export class CryptMobs3d {
       alive.add(e.id);
       let v = this.mobs.get(e.id);
       if (!v) {
-        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit' }) : undefined;
+        // C-C ELDER (shared elders.ts): the mob's elite look (outline + circling gold embers, mobs/createMob.ts) and a bigger body.
+        const mob = BLOCKY_MOBS ? createMob(mobKindOf(e, false), { seed: e.id, small: e.kind === 'ooze_bit', ...(e.elder ? { elite: true } : {}) }) : undefined;
         const root = mob ? mob.root : buildEnemy(e.kind, e.mimic);
+        if (e.elder) root.scale.setScalar(ELDER_SCALE);
         // The wind-up ring needs a body to outline: the blocky mob has its own flash, so the ring gets an empty group.
         const body = mob ? new THREE.Group() : root.getObjectByName('body')!;
         const mats: THREE.MeshStandardMaterial[] = [];
@@ -217,8 +221,9 @@ export class CryptMobs3d {
           });
         }
         const bar = buildHealthBar();
-        const top = mob ? mob.height : e.kind === 'bat' ? 1.35 : e.kind === 'slime' ? 0.62 : e.kind === 'bone_king' ? 2.05 : 1.5;
-        bar.root.position.y = top + 0.15;
+        const top0 = mob ? mob.height : e.kind === 'bat' ? 1.35 : e.kind === 'slime' ? 0.62 : e.kind === 'bone_king' ? 2.05 : 1.5;
+        bar.root.position.y = top0 + 0.15; // local: the elder's scale lifts it with the body
+        const top = top0 * (e.elder ? ELDER_SCALE : 1);
         bar.root.visible = false;
         root.add(bar.root);
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);

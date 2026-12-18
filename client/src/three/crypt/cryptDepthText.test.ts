@@ -1,6 +1,6 @@
 import { floorMoodOf, RUNE_WARD_ITEMS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
+import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 
 const seedFor = (id: string, floor: number): number => {
   for (let s = 1; s < 5000; s++) if (floorMoodOf(s, floor).id === id) return s;
@@ -25,5 +25,14 @@ describe('BIG-CRYPT-1 crypt words', () => {
     expect(gatePickText('mend', 12)).toBe('Mend: +12 hp.');
     expect(gatePickText('ward', 0)).toContain(String(RUNE_WARD_ITEMS));
     expect(wardKeptText(1)).toBe('The rune ward kept 1 find safe for you.');
+  });
+});
+
+describe('C-C elder words', () => {
+  it('a floor with an elder names it; a floor without says nothing; a felled elder gets its toast', () => {
+    expect(elderFloorText([{ kind: 'slime' }, { kind: 'skeleton', elder: true }])).toBe('An elder walks here: the Grave Elder, an old skeleton that swings again sooner.');
+    expect(elderFloorText([{ kind: 'slime' }])).toBe('');
+    expect(elderFelledText('bat')).toBe('You felled the Pale Elder! It always leaves a find.');
+    expect(elderFelledText('bone_king')).toBe('');
   });
 });
