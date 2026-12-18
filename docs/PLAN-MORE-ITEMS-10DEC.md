@@ -286,6 +286,7 @@ Why: sets are the reason to chase a single missing piece; four loops have none. 
 | Greenfinger (splicing) | flower crown (have), **Leaf jerkin** (top, rare), **Vine wrap** (bottoms, rare), Greenleaf wings (MI-6) | jerkin and wrap = splicing (clothing seeds) |
 
 ### MI-11 GARDEN AND BARN (furniture, farm, 12 pieces, M)
+BUILT 18 Dec (NOTES MI-11). Deviations: placeIn 'both' (hotel, tavern and the farm room; the farm room is retiring), theme 'farm'; the picket fence makes ONE per craft (qty is for materials only) at baseValue 3; the rose arch comes from the WORKSHOP (planks 4, berry 3, red dye 2), not a splice: every existing seed pair is frozen by the splice lock, so a special recipe between old seeds would change a locked result; crop crates 36 px tall (not in the plan). Rain-barrel ripples, a bird landing and roses opening through the day: not built (look only, OPEN). SAVE 60 (old-client guard: new furniture ids).
 Why: the farm has 3 pieces. Farm furniture already sells at Plank & Peg.
 
 | Item | Rank | Size | Source | Why | Use / reaction |

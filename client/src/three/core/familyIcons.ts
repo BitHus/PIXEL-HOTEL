@@ -155,6 +155,9 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart',
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
   'hurdy_gurdy_seed',
+  // MI-11 Garden and Barn
+  'wheelbarrow', 'rain_barrel', 'crop_crates', 'hay_cart', 'picket_fence', 'bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well',
+  'pumpkin_scarecrow', 'rose_arch',
   // SPLICE TREE S1 (17 Dec): the 24 tree blocks and their seeds; CODE PLACEHOLDERS (tools/blockIconPlaceholder.ts) until the cube and pod bake runs
   ...FAMILY_BLOCKS.flatMap((b) => [b.id as string, `${b.id}_seed`]),
 ];
