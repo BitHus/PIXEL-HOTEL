@@ -89,11 +89,11 @@ describe('D4 M2 on the real cave floors', () => {
 });
 
 describe('D4 L1 depth looks', () => {
-  it('every depth 1-10 has its own name and tint; past 10 repeats the last', () => {
+  it('every depth 1-11 has its own name and tint (11 = the Lantern Hollow, BIG-MINE-1); past it repeats the last', () => {
     const names = new Set<string>();
-    for (let d = 1; d <= 10; d++) names.add(mineDepthLook(d).name);
-    expect(names.size).toBe(10);
-    expect(mineDepthLook(12)).toEqual(mineDepthLook(10));
+    for (let d = 1; d <= 11; d++) names.add(mineDepthLook(d).name);
+    expect(names.size).toBe(11);
+    expect(mineDepthLook(12)).toEqual(mineDepthLook(11));
     expect(mineDepthLook(0)).toEqual(mineDepthLook(1));
   });
 });

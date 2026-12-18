@@ -80,6 +80,7 @@ import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
 import { floorRunes, runeTick, runesSealed } from './runeGate.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
+import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
@@ -763,7 +764,14 @@ function deeper(r: DungeonRun): void {
     if (things + swept + gems + sweptGems > 0) r.events.push({ t: 'cart_banked', items: things + swept, gems: gems + sweptGems });
   }
   // MINE CAVES: a cave run goes on in caves; an old dig run (no dig.cave) keeps the dig mine until it ends.
-  const digPlan = r.dig ? (r.dig.cave ? generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null) : generateDigMine(r.seed, r.floor + 1)) : null;
+  // BIG-MINE-1: past the last depth a cave visit reaches THE LANTERN HOLLOW (mineHollow.ts; only when the run's maxFloors allows it).
+  const digPlan = r.dig
+    ? r.dig.cave
+      ? isHollowDepth(r.floor + 1)
+        ? generateHollow(r.seed, r.floor + 1)
+        : generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null)
+      : generateDigMine(r.seed, r.floor + 1)
+    : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);
   // RT2 TODAY'S CRYPT: every floor of a daily run gets its twist.
   const twist = !digPlan && r.place === 'crypt' ? runTwist(r) : null;

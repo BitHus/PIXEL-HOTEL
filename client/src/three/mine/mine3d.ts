@@ -80,6 +80,13 @@ const MINE_FOLLOW_SLACK = 0.08;
 const HOLD_REAIM_PX = 8;
 /** At most one 'cannot reach' toast per this many ms. */
 const NO_REACH_TOAST_MS = 2500;
+/** BIG-MINE-1 THE LANTERN HOLLOW: the miners' notes (shared mineHollow.ts HOLLOW_NOTES picks one per visit). Original words. */
+const HOLLOW_LINES: readonly string[] = [
+  'The Lantern Hollow: someone left a kettle warm down here.',
+  "The Lantern Hollow. Scratched in the wall: 'Rest your boots, friend.'",
+  'The Lantern Hollow: a little shrine of pebbles and a wooden mug.',
+  'The Lantern Hollow. Old miners\' songs still hum in the stone.',
+];
 
 /** Chips fly into the run bar money pill (the top-bar gem pill is not the run counter). One per page. */
 const runMoneyFly = createMoneyFly(() => document.querySelector<HTMLElement>('.run-gems'));
@@ -308,6 +315,8 @@ export function setupMine3d(h: Mine3dHooks) {
 
   /** D12 M3: the deep bands already named (once each while this mine view lives). */
   const bandsSaid = new Set<string>();
+  /** BIG-MINE-1: the hollow's rule is said once per visit to the mine view. */
+  let hollowRuleSaid = false;
   function newFloor(r: DungeonRun, deeper = false): void {
     label.hide();
     prospecting = canProspect(r);
@@ -323,6 +332,9 @@ export function setupMine3d(h: Mine3dHooks) {
     announced.clear();
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
     if (deeper) hud.descend(r.floor);
+    // BIG-MINE-1 THE LANTERN HOLLOW: a warm word at its door, and a hint on the last depth that something waits below.
+    if (deeper && r.dig?.hollow) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
+    else if (deeper && r.dig?.cave && r.floor === DIG_DEPTH_MAX && r.maxFloors > r.floor) toast('The last dark. Below its ladder, something warm glows...');
     // D12 M3: going down into a deep band names what its stone may hold (once per band).
     const band = deepBandAt(r.floor);
     if (band && deeper && !bandsSaid.has(band.block)) {
@@ -401,7 +413,7 @@ export function setupMine3d(h: Mine3dHooks) {
   function judgeDig(r: DungeonRun): void {
     const w = digWant;
     if (!w || r.timeMs <= w.at) return; // judged only after the rule ran a tick with it
-    const swung = r.events.some((e) => (e.t === 'dig' || e.t === 'dig_broken' || e.t === 'dig_too_hard') && e.cell === w.cell);
+    const swung = r.events.some((e) => (e.t === 'dig' || e.t === 'dig_broken' || e.t === 'dig_too_hard' || e.t === 'hollow_lantern' || e.t === 'hollow_locked') && e.cell === w.cell);
     if (swung || r.player.targetDig === w.cell) {
       if (swung) digWant = null;
       return;
@@ -567,6 +579,34 @@ export function setupMine3d(h: Mine3dHooks) {
         toast(r.floor >= r.maxFloors ? 'Last depth! Use the ladder to take your bag home.' : cartBanksHere(r) ? 'You found the ladder down! The ore cart waits there: go down and your bag rides up safe.' : 'You found the ladder down!');
       } else if (e.t === 'tally_bonus') {
         toast(`Floor cleared: +${e.qty} ${itemName(e.item)}`);
+      } else if (e.t === 'tally_full') {
+        // BIG-MINE-1: the last vein of the floor broke; the sure bonus waits at the ladder.
+        toast(`Every vein cleared! Take the ladder for +${e.qty} ${itemName(e.item)}.`);
+      } else if (e.t === 'seam_cleared') {
+        // BIG-MINE-1 SEAM BONUS: today's seam fully broken; its bar pops out where the last node stood.
+        haptic('break');
+        toast(`Today's seam is yours: +${e.qty} ${itemName(e.item)}!`);
+      } else if (e.t === 'hollow_lantern') {
+        // BIG-MINE-1 LANTERN HOLLOW: a lantern flipped with its neighbours.
+        me.c.strike(PICKAXE_COOLDOWN_MS, { tool: 'pickaxe', reduced: prefersReducedMotion() });
+        faceCell(e.cell);
+        const cols = r.map.cols;
+        fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('butter'), 8, 0.6);
+        if (!hollowRuleSaid) {
+          hollowRuleSaid = true;
+          toast(`Each tap flips a lantern and its two neighbours. ${e.lit} of ${e.total} burn.`);
+        }
+      } else if (e.t === 'hollow_open') {
+        haptic('break');
+        const h = r.dig?.hollow;
+        if (h) fx.sparkle((h.chest % r.map.cols) + 0.5, 0.6, Math.floor(h.chest / r.map.cols) + 0.5, hex('gold'), 24, 1.2);
+        toast("Every lantern burns! The miners' chest clicks open.");
+      } else if (e.t === 'hollow_locked') {
+        faceCell(e.cell);
+        toast("The miners' chest is locked. Light every lantern first.");
+      } else if (e.t === 'hollow_chest') {
+        haptic('break');
+        toast(`The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');
@@ -845,6 +885,7 @@ export function setupMine3d(h: Mine3dHooks) {
     const now = r.timeMs + r.carryMs;
     const p = r.player;
     if (p.pendingDig && p.targetDig === cell) return; // that swing is on its way
+    if (r.dig.kinds[cell] === 'lantern_dark' || r.dig.kinds[cell] === 'lantern_lit') return; // BIG-MINE-1: a held press never flips a lantern again
     if (!digHoldReady(now, p.pickReadyAt) || now - lastDigSent < DUNGEON_TICK_MS) return;
     sendDig(cell);
   }

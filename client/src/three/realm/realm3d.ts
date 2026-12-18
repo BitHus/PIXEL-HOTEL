@@ -91,6 +91,7 @@ import { HAZE } from '../blocks/heightReads.ts';
 import { RIM_WARM, setPeopleRim } from '../people/blocky/rim.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import { guideBlockEvents } from '../game/guideEvents3d.ts';
+import { stageOpen } from '../game/stageStore.ts';
 import { fieldCard3dFor } from '../game/fieldCard3d.ts';
 import { createToolFlash, toolInHand } from '../game/toolInHand.ts';
 import { waitImpact } from '../people/strike.ts';
@@ -583,6 +584,8 @@ export function setupRealm3d(h: Realm3dHooks) {
   const lastFeet = { x: 0, y: 0, z: 0 };
   let walkingNow = false;
   let portal: { cell: RealmCell; front: TavernFront; plan: FrontPlan; armed: boolean } | null = null;
+  /** BIG-MINE-1: the shaft house stands without the tavern front too (set on enter, by staging). */
+  let shaftLand = false;
   /** T15D-2: the ray test of a tap against the tavern front. */
   const frontRay = new THREE.Raycaster();
   function clearPortal(): void {
@@ -940,6 +943,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     let stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
     // ONE WORLD (W2): the tavern front stands on its plot and its lit door leads back; coming out of the door you stand on the doorstep, looking away from the front.
     let faceYaw: number | null = null;
+    // BIG-MINE-1: every land's shaft plot (protected and flattened, gen 1 and gen 2) gets the shaft house once the crypt or the mine is staged
+    // open, also without the one-world trial (it used to stand only with the tavern front), so new players (gen 2, garden door) find both
+    // doors on their own land (shaftHouse3d.ts; the Travel map pins stay).
+    shaftLand = stageOpen('crypt') || stageOpen('mine');
     if (h.portal?.() && grid && grid.gen !== 2 && chunks) {
       const plan = frontPlan(grid);
       const front = createTavernFront(grid, plan, tavernName, chunks.cut);
@@ -1875,7 +1882,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync(portal && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt, walking: walker.walking } : null); // a plate has no shaft house
+      h.shaftHouse?.sync((portal || shaftLand) && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt, walking: walker.walking } : null); // a plate has no shaft house
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;

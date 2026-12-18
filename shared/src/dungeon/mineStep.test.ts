@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CAVE_COLS, CAVE_ROWS, LADDER_HINT_NODES, LADDER_HINT_NODES_FIRST, LADDER_PITY_MS, DIG_CAVEIN_DAMAGE, DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_DEPTH_MAX, DIG_FILLER_DROP_CHANCE, DIG_GLINT_BLOCKS, DIG_LIGHT_BLOCKS, DIG_QUEUE_MS, DUNGEON_BLOCK, PICKAXE_COOLDOWN_MS } from '../config.ts';
+import { CAVE_COLS, CAVE_ROWS, LADDER_HINT_NODES, LADDER_HINT_NODES_FIRST, LADDER_PITY_MS, DIG_CAVEIN_DAMAGE, DIG_CAVEIN_TELL_MS, DIG_COLS, DIG_DEPTH_MAX, DIG_FILLER_DROP_CHANCE, DIG_GLINT_BLOCKS, DIG_LIGHT_BLOCKS, DIG_QUEUE_MS, DUNGEON_BLOCK, MINE_HOLLOW_ENABLED, PICKAXE_COOLDOWN_MS } from '../config.ts';
 import { seededRng } from '../rng.ts';
 import { caveTellMsOf, chestGlintBlocksOf, digLightPxOf, glintBlocksOf, hazardDamageOf, HOOKED_STATS } from '../skillRules.ts';
 import type { Bonuses } from '../stats.ts';
@@ -430,7 +430,7 @@ describe('cave floors: the ladder, the hint, deeper', () => {
     const r = newCaveRun({ seed: 11, xp: 0, gear: [], potions: 0 });
     expect(r.place).toBe('mine');
     expect(r.floor).toBe(1);
-    expect(r.maxFloors).toBe(DIG_DEPTH_MAX);
+    expect(r.maxFloors).toBe(DIG_DEPTH_MAX + (MINE_HOLLOW_ENABLED ? 1 : 0)); // BIG-MINE-1: the Lantern Hollow past the last depth
     expect(r.lanternEndsAt).toBeNull();
     expect(r.map.cols).toBe(CAVE_COLS);
     expect(r.map.cave).toBe(true);

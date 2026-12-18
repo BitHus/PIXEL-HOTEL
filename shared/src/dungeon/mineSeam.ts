@@ -5,10 +5,11 @@
 //   (MINE_SEAM_NODES_MIN..MAX nodes) OUT OF the floor's ore budget: the same ore count per floor, the value shifted to the rarer ore.
 //   Never gems or gold as a reward; missing a day loses nothing (no streak, nothing saved). Kill switch MINE_SEAM_ENABLED.
 
-import { MINE_SEAM_DEPTHS, MINE_SEAM_ENABLED, MINE_SEAM_KINDS } from '../config/mine.ts';
+import { MINE_SEAM_BONUS, MINE_SEAM_DEPTHS, MINE_SEAM_ENABLED, MINE_SEAM_KINDS } from '../config/mine.ts';
 import { utcDay } from '../realm/dailyFinds.ts';
 import { seededRng } from '../rng.ts';
 import type { MineBlockId } from './mineBlocks.ts';
+import type { DigState, DungeonRun } from './run.ts';
 
 export interface MineSeam {
   /** The UTC day it belongs to. */
@@ -40,4 +41,37 @@ const SEAM_NAMES: Partial<Record<MineBlockId, string>> = { iron: 'an iron', mith
 export function seamLine(seam: MineSeam | null): string | null {
   if (!seam) return null;
   return `Today: ${SEAM_NAMES[seam.kind] ?? `a ${seam.kind}`} seam at depth ${seam.depth}`;
+}
+
+// ---------- BIG-MINE-1 SEAM BONUS + HUD (items only, never gems or gold) ----------
+
+/** The seam vein's broken nodes and its size on this floor (null = no seam here). */
+export function seamCount(dig: Pick<DigState, 'kinds' | 'seam'> | undefined): { broken: number; total: number } | null {
+  const cells = dig?.seam;
+  if (!cells || cells.length === 0) return null;
+  return { broken: cells.filter((c) => dig!.kinds[c] === '').length, total: cells.length };
+}
+
+/** The sure bonus for fully breaking a seam of this ore kind (null for a kind without one). */
+export function seamBonusFor(kind: MineBlockId | undefined): { item: string; qty: number } | null {
+  const b = kind === 'iron' || kind === 'mithril' ? MINE_SEAM_BONUS[kind] : null;
+  return b ? { item: b.item, qty: b.qty } : null;
+}
+
+/** What breaking the seam pays NOW: the bonus when every seam node is broken and it was not paid yet; else null. */
+export function seamBonus(dig: Pick<DigState, 'kinds' | 'seam' | 'seamPaid'> | undefined, kind: MineBlockId | undefined): { item: string; qty: number } | null {
+  const n = seamCount(dig);
+  if (!n || n.broken < n.total || dig!.seamPaid) return null;
+  return seamBonusFor(kind);
+}
+
+/** The mine HUD word for today's seam: 'iron seam 3/9' on its floor ('seam done' once paid), 'seam at depth 6' above it, else null. */
+export function seamLabel(r: Pick<DungeonRun, 'floor' | 'seam' | 'dig'>): string | null {
+  const seam = r.seam;
+  if (!seam || r.dig?.cave !== true) return null;
+  if (r.floor < seam.depth) return `seam at depth ${seam.depth}`;
+  if (r.floor > seam.depth) return null;
+  if (r.dig.seamPaid) return 'seam done';
+  const n = seamCount(r.dig);
+  return n ? `${seam.kind} seam ${n.broken}/${n.total}` : null;
 }

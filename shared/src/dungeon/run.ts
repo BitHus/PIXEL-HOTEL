@@ -13,6 +13,7 @@ import {
   DUNGEON_ROUND,
   DUNGEON_ROUNDS,
   DIG_DEPTH_MAX,
+  MINE_HOLLOW_ENABLED,
   MINE_LANTERN_MS,
   PLAYER_ATTACK_COOLDOWN_MS,
   PLAYER_BASE_ATTACK_MAX,
@@ -38,6 +39,7 @@ import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
 import { floorRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
+import type { MineHollow } from './mineHollow.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -160,6 +162,11 @@ export interface DigState {
   finds?: Record<number, RockFind>;
   /** MINE FLOOR TALLY (mineTally.ts): this cave floor's ore veins to clear and whether its bonus was paid; missing = no tally. */
   tally?: MineTally;
+  /** BIG-MINE-1 SEAM BONUS (mineSeam.ts): today's seam vein on this floor was fully broken and its bonus paid (never twice). */
+  seamPaid?: true;
+  /** BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): the floor past the last depth: its lantern ring (cells in ring order), the chest cell,
+   *  a flavour line index, and `open` once every lantern burned (the chest then breaks like a node). Missing = an ordinary floor. */
+  hollow?: MineHollow;
 }
 
 /** D4 M2: a geode (a rare node opened by GEODE_TAPS timed taps; `taps` so far), a gas pocket, a fossil (bone), or a buried crate holding
@@ -501,6 +508,14 @@ export type RunEvent =
   | { t: 'cache'; opened: number; total: number }
   | { t: 'caches_kept'; items: number }
   | { t: 'tally_bonus'; item: string; qty: number }
+  /** BIG-MINE-1: every vein of the floor is now cleared (the bonus waits at the ladder); today's seam fully broken (bonus paid at once). */
+  | { t: 'tally_full'; item: string; qty: number }
+  | { t: 'seam_cleared'; item: string; qty: number }
+  /** BIG-MINE-1 LANTERN HOLLOW: a lantern tap (lit of total now), every lantern burns (the chest opens), the chest is still shut, the chest broke. */
+  | { t: 'hollow_lantern'; cell: number; lit: number; total: number }
+  | { t: 'hollow_open' }
+  | { t: 'hollow_locked'; cell: number }
+  | { t: 'hollow_chest'; items: number }
   /** M5 ORE CART (oreCart.ts): going deeper from a cart depth sent the bag up safe (items = things moved, gems = gems moved). */
   | { t: 'cart_banked'; items: number; gems: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
@@ -718,13 +733,15 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   const plan = generateCaveFloor(o.seed, depth, o.seam ?? null);
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
-  return { ...run, floor: depth, maxFloors: DIG_DEPTH_MAX, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}) };
+  // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
+  const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */
