@@ -1,5 +1,6 @@
-// 3D TITLE SCREEN (artist 29 Nov): the PocketBarrel barrel turning slowly on a plank stage in warm candle light against the blue
-// night, the chunky voxel logo (logo3d.ts) dropping in, a Play button. Play = the barrel hops, coins tumble out and the camera
+// 3D TITLE SCREEN (artist 29 Nov; INTRO CAST artist 18 Dec): a game doll greets you on a plank stage in front of a candlelit
+// timber tavern (introCast3d.ts: the keeper waves and raises a mug, the guide frog sits on the PocketBarrel barrel), lantern posts,
+// snow in winter or rising embers, the chunky voxel logo (logo3d.ts) dropping in, a Play button. Play = the barrel hops, coins tumble out and the camera
 // eases into the barrel while a warm fade covers the screen; then the game boots (tavern or character maker). Any tap during the
 // drop-in finishes it; any tap during the play-out skips to the end. Own small renderer, fully freed before the game's own.
 // No game rules. Skipped with ?notitle or ?e2e.
@@ -10,6 +11,8 @@ import { flameMesh } from '../fx/flame3d.ts';
 import { barrel } from '../models/barrel.ts';
 import { INTRO_TEXT } from './introCopy.ts';
 import { createLogo3d } from './logo3d.ts';
+import { BARREL_AT, BARREL_S, createIntroCast, introFrogStyle, introTake } from './introCast3d.ts';
+import { introFacade, introFlurry } from './introSet3d.ts';
 import './title3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
 
@@ -89,17 +92,30 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     shadow.position.y = 0.065;
     stage.add(shadow);
 
-    // The PocketBarrel barrel (the shared furniture barrel), slowly turning.
+    // The PocketBarrel barrel (the shared furniture barrel) beside the doll; the guide frog sits on it (introCast3d.ts).
     const spin = new THREE.Group();
-    spin.position.y = 0.06;
+    spin.position.copy(BARREL_AT);
+    spin.rotation.y = 0.5;
     scene.add(spin);
-    const keg = barrel(spin, 0, 0, 0, 1.6);
+    const keg = barrel(spin, 0, 0, 0, BARREL_S);
+    shadow.position.set(BARREL_AT.x, 0.065, BARREL_AT.z);
+    shadow.scale.setScalar(0.6);
+    const take = introTake(pageSearch());
+    const cast = createIntroCast(scene, take, introFrogStyle(pageSearch()));
+    // The candlelit tavern front behind the stage, two lantern posts, and snow (winter) or embers (introSet3d.ts).
+    const facade = introFacade(scene);
+    own.push(facade);
+    const flurry = introFlurry(scene, new Date().getMonth());
+    own.push(flurry);
+    const tipLight = take === 'lantern' ? new THREE.PointLight(hex('gold'), 3, 4, 1.5) : null;
+    if (tipLight) scene.add(tipLight);
+    const tipAt = new THREE.Vector3();
 
     // Two candles on the stage edge: wax, a flame, a warm point light each (flicker below).
     const flames: { mesh: THREE.Mesh; light: THREE.PointLight; phase: number }[] = [];
     const wax = ownMat(new THREE.MeshStandardMaterial({ color: hex('cream'), roughness: 0.7 }));
     const waxGeo = ownGeo(new THREE.CylinderGeometry(0.08, 0.09, 0.42, 8));
-    for (const [x, z, s] of [[-1.25, 0.75, 1], [1.3, 0.55, 0.75]] as const) {
+    for (const [x, z, s] of [[-1.35, 0.8, 1], [1.4, 0.6, 0.75]] as const) {
       const w = new THREE.Mesh(waxGeo, wax);
       w.scale.y = s;
       w.position.set(x, 0.06 + 0.21 * s, z);
@@ -131,9 +147,10 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     const roofGeo = ownGeo(new THREE.CylinderGeometry(1.25, 1.25, 3.3, 3).rotateZ(Math.PI / 2).rotateX(-Math.PI / 2));
     const paneGeo = ownGeo(new THREE.PlaneGeometry(0.46, 0.58));
     const glowGeo = ownGeo(new THREE.PlaneGeometry(0.9, 1));
-    for (const [x, z, s] of [[-4.6, -8.5, 1], [4.4, -9.5, 1.15]] as const) {
+    // INTRO CAST 18 Dec: they now stand beside the tavern front (introSet3d.ts) as its dark neighbours, one street.
+    for (const [x, z, s] of [[-3.5, -5.1, 0.68], [3.6, -5.3, 0.78]] as const) {
       const house = new THREE.Group();
-      house.position.set(x, 0, z);
+      house.position.set(x, -0.2, z);
       house.scale.setScalar(s);
       const body = new THREE.Mesh(houseGeo, houseMat);
       body.position.y = 1.2;
@@ -154,7 +171,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     // The logo above the barrel.
     const logo = createLogo3d(0.12);
     own.push(logo);
-    logo.group.position.set(0, 2.95, 0.2);
+    logo.group.position.set(0, 4.35, 0.2);
     scene.add(logo.group);
 
     // Coins for the play-out (one InstancedMesh, hidden until Play).
@@ -178,11 +195,11 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       camera.aspect = w / h;
       camera.updateProjectionMatrix();
       const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
-      const needW = 4.6;
-      const needH = 4.9;
+      const needW = 4.8;
+      const needH = 6.3;
       const d = Math.max(needH / 2 / t / 0.78, needW / 2 / (t * camera.aspect));
       const visH = 2 * d * t;
-      look.set(0, 1.75 - visH * 0.13, 0); // content in the upper part, the Play button below
+      look.set(0, 2.3 - visH * 0.05, 0); // content in the upper part, the Play button below
       home.set(0, look.y + d * 0.28, d);
       if (state !== 'out') camera.position.copy(home);
       camera.lookAt(look);
@@ -206,6 +223,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       root.removeEventListener('pointerdown', onPress);
       // Free every GPU resource of this screen; the kit materials of the barrel stay cached for the game.
       keg.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      cast.dispose();
       for (const o of own) o.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
@@ -228,13 +246,15 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       play.classList.add('pressed');
       tag.classList.add('gone');
       audio3d.coinBurst();
+      cast.celebrate();
+      audio3d.frog('happy');
       // INTRO POLISH: reduced motion = no hop, no coins, no camera flight: the warm cover fades straight into the game.
       if (reducedMotion()) return finish();
       coins.visible = true;
       cs.forEach((c, i) => {
         const a = (i / COINS) * Math.PI * 2 + rnd() * 0.4;
         const out = 0.6 + rnd() * 1.4;
-        c.p.set(Math.cos(a) * 0.15, 1.5, Math.sin(a) * 0.15);
+        c.p.set(BARREL_AT.x + Math.cos(a) * 0.15, BARREL_AT.y + 1.0, BARREL_AT.z + Math.sin(a) * 0.15);
         c.v.set(Math.cos(a) * out, 3.6 + rnd() * 2.4, Math.sin(a) * out + 0.4);
         c.r.set(rnd() * 6, rnd() * 6, rnd() * 6);
         c.w.set(rnd() * 14 - 7, rnd() * 10 - 5, rnd() * 14 - 7);
@@ -266,7 +286,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     const q = new THREE.Quaternion();
     const one = new THREE.Vector3(1, 1, 1);
     const ease = (k: number): number => (k < 0.5 ? 2 * k * k : 1 - (-2 * k + 2) ** 2 / 2);
-    const target = new THREE.Vector3(0, 1.35, 0.9);
+    const target = new THREE.Vector3(0.25, 1.5, 0.9);
     // Reused every frame of the play-out (no per-frame allocation: 30 coins + camera maths used to make ~35 objects a frame).
     const hidden = new THREE.Vector3(0.001, 0.001, 0.001);
     const camTo = target.clone().add(new THREE.Vector3(0, 0.25, 1.2));
@@ -279,7 +299,11 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
       last = now;
       t += dt;
       if (state === 'intro' && t > 1.6) state = 'idle';
-      spin.rotation.y = t * 0.45;
+      const still = reducedMotion();
+      cast.update(dt, t, still);
+      flurry.update(dt, still);
+      facade.update(t);
+      if (tipLight && cast.tip(tipAt)) tipLight.position.copy(tipAt);
       logo.update(t);
       for (const f of flames) {
         const k = 0.85 + Math.sin(t * 9 + f.phase) * 0.08 + Math.sin(t * 23 + f.phase * 3) * 0.06;
@@ -292,13 +316,13 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
         const hop = o < 0.12 ? -o * 0.8 : Math.max(0, Math.sin(((o - 0.12) / 0.4) * Math.PI)) * 0.35 * (o < 0.52 ? 1 : 0);
         keg.position.y = Math.max(0, hop);
         keg.scale.set(1.6 * (o < 0.12 ? 1 + o : 1), 1.6 * (o < 0.12 ? 1 - o * 1.2 : 1), 1.6 * (o < 0.12 ? 1 + o : 1));
-        spin.rotation.y = outAt * 0.45 + o * 2.5;
+        spin.rotation.y = 0.5 + Math.min(1, o / 0.6) * Math.PI * 2;
         cs.forEach((c, i) => {
           const ct = o - c.delay;
           if (ct > 0) {
             c.v.y -= GRAVITY * dt;
             c.p.addScaledVector(c.v, dt);
-            if (c.p.y < 0.08 && c.v.y < 0 && Math.hypot(c.p.x, c.p.z) < 1.6) {
+            if (c.p.y < 0.08 && c.v.y < 0 && Math.hypot(c.p.x, c.p.z) < 1.7) {
               c.p.y = 0.08;
               c.v.y *= -0.35;
               c.v.x *= 0.6;

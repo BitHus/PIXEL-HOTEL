@@ -19,7 +19,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
-import { bubble, crowCaw, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
+import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
@@ -363,6 +363,11 @@ class Audio3d {
   joy(kind: 'clock' | 'frog', v = 1): void {
     if (kind === 'clock') this.cue(nightBell(Math.max(1, Math.min(12, v))), { key: 'clock', gapMs: 2000 });
     else this.cue(frogCroak(Math.random), { key: 'joyfrog', gapMs: 400 });
+  }
+
+  /** ARTIST 18 DEC: the guide frog's voice (cues3d frogVoice): a happy ribbit, an 'oops' hrm, a hello croak. */
+  frog(kind: 'happy' | 'oops' | 'hello'): void {
+    this.cue(frogVoice(kind, Math.random), { key: 'guidefrog', gapMs: 350 });
   }
 
   /** D18 FEEL PASS: a rare block's bang per rank, the precious ceremony's one tone, the drum roll before a new seed's name. */
