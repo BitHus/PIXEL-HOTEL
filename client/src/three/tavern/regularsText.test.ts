@@ -1,6 +1,6 @@
 import { regularOf, regularRows } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { heartsUpText, keepsakeText, regularArrivalText, regularRowText, regularsFoldTitle, regularTagText, storyStepText, USUAL_HOW, USUAL_TITLE, usualChipTitle, usualGuessText } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularRowText, regularsFoldTitle, regularTagText, storyStepText, USUAL_HOW, USUAL_TITLE, usualChipTitle, usualGuessText } from './regularsText.ts';
 
 const hob = regularOf('hob_wicket')!;
 
@@ -16,6 +16,9 @@ describe('regulars text (G4)', () => {
     expect(regularsFoldTitle(rows)).toBe('Regulars (1 / 10 met)');
     expect(regularRowText(rows[0]!)).toBe('Hob Wicket, miller: loves Root ale (on the menu)');
     expect(regularRowText(rows.find((r) => r.id === 'tam_rook')!)).toBe('???: loves Grilled perch');
+    // Slice B: a met row names the evenings, an unmet row never does.
+    expect(regularRowEveningText(rows[0]!, 'Mon, Thu')).toBe('Hob Wicket, miller: loves Root ale (on the menu). Evenings: Mon, Thu');
+    expect(regularRowEveningText(rows.find((r) => r.id === 'tam_rook')!, 'Mon, Wed')).toBe('???: loves Grilled perch');
   });
 });
 

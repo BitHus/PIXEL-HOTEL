@@ -10,7 +10,7 @@
 // missed simply comes another time. The Book's Regulars view and the visit count live in Player.seen under 'regular:<id>' (no SAVE bump).
 
 import data from '../data/regulars.json';
-import { REGULAR_EVENING_EVERY, REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
+import { REGULAR_EVENING_WEIGHT, REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { menuFamily } from './houseBonus.ts';
 import { ERRANDS } from './errands.ts';
@@ -125,11 +125,12 @@ export function pickRegular(
   const can = [...REGULARS, ...extra].filter((r) => !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) !== null));
   if (can.length === 0) return null;
   const k = Math.floor(n / REGULAR_EVERY);
-  // Slice B: on a day that is some regulars' evening (`tonight`, regularEvenings.ts regularsTonight), every REGULAR_EVENING_EVERY-th turn
-  // goes to one of them; the other turns keep the old rotation (so the others still drop in). Without `tonight` nothing changes.
-  const due = tonight && tonight.length > 0 && REGULAR_EVENING_EVERY > 0 ? can.filter((r) => tonight.includes(r.id)) : [];
-  if (due.length > 0 && k % REGULAR_EVENING_EVERY === 0) return due[Math.floor(k / REGULAR_EVENING_EVERY) % due.length]!;
-  return can[k % can.length]!;
+  // Slice B: on a day that is some regulars' evening (`tonight`, regularEvenings.ts regularsTonight) they stand first in the rotation and
+  // REGULAR_EVENING_WEIGHT times in it, so they come more often while the others still drop in. When every regular who can come is due (or
+  // none is, or no `tonight`) the rotation is exactly the old one. The count of regulars does not change: only which one comes.
+  const due = tonight && tonight.length > 0 ? can.filter((r) => tonight.includes(r.id)) : [];
+  const list = due.length > 0 && due.length < can.length ? [...Array.from({ length: Math.max(0, REGULAR_EVENING_WEIGHT - 1) }, () => due).flat(), ...can] : can;
+  return list[k % list.length]!;
 }
 
 /**

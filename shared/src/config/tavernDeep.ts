@@ -119,9 +119,9 @@ export const THEME_BONUS_MIN_SHARE = 0.5;
 export const REGULAR_EVERY = 4;
 /** Kill switch: regulars come (TavernWorld.regulars overrides it per step; the older seeded rules tests run without them, like bar guests). */
 export const REGULARS_ENABLED = true;
-/** PLAN-TAVERN-FEEL Slice B (regularEvenings.ts): on a day that is some regulars' evening, every n-th regular arrival goes to one of them
- *  (the others keep the old rotation). The count of regulars per hour does not change: still every REGULAR_EVERY-th lone guest. */
-export const REGULAR_EVENING_EVERY = 2;
+/** PLAN-TAVERN-FEEL Slice B (regularEvenings.ts): on a day that is some regulars' evening they stand first in the regulars' rotation and
+ *  count this many times in it (1 = no change). The count of regulars per hour does not change: still every REGULAR_EVERY-th lone guest. */
+export const REGULAR_EVENING_WEIGHT = 2;
 /** Slice B: the week's big evening (0 Sun .. 6 Sat, UTC), when every regular the player has MET counts as on their evening. null = none.
  *  OWNER OPEN (PLAN-TAVERN-FEEL section 3, advice Friday = 5); off until the owner picks a day. */
 export const REGULAR_BIG_EVENING: number | null = null;

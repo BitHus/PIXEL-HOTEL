@@ -6,12 +6,12 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { guideSpeaking } from '../game/guideVoice.ts';
 import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold } from '@pixel-hotel/shared';
+import { eveningsLabel, HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold, tonightLine } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { heartsUpText, keepsakeText, regularArrivalText, regularRowText, regularsFoldTitle, regularTagText, storyStepText } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularsFoldTitle, regularTagText, storyStepText } from './regularsText.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Regulars3dHooks {
@@ -155,7 +155,10 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     }
     const rows = regularRows(h.store.player.seen, h.menuIds());
     fold.querySelector('summary')!.textContent = regularsFoldTitle(rows);
-    fold.querySelector('.regulars-list')!.replaceChildren(...rows.map((r) => el('div', `catalog-sub regular-row${r.met ? '' : ' unmet'}${r.favOnMenu ? ' on-menu' : ''}`, regularRowText(r))));
+    // Slice B: who comes tonight (met regulars only; the rules clock is UTC, the client passes its own time) and each met regular's evenings.
+    const tonight = tonightLine(Date.now(), h.store.player.seen);
+    const items = rows.map((r) => el('div', `catalog-sub regular-row${r.met ? '' : ' unmet'}${r.favOnMenu ? ' on-menu' : ''}`, regularRowEveningText(r, eveningsLabel(regularOf(r.id) ?? {}))));
+    fold.querySelector('.regulars-list')!.replaceChildren(...(tonight ? [el('div', 'catalog-sub regulars-tonight', tonight)] : []), ...items);
   };
 
   return {

@@ -657,7 +657,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           const visits = regularVisits(s.player.seen, reg.id);
           const ask = told ? null : requestDue(s.player.seen, reg);
           if (told) s = told.state;
-          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? [requestLine('ask', getMaterialType(ask).name, visits), askHint(reg, ask)].filter(Boolean).join(' ') : isEvening(reg, weekdayOf(at), visits > 0) ? eveningArriveLine(visits) : regularLine(reg, 'arrive', visits);
+          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? [requestLine('ask', getMaterialType(ask).name, visits), askHint(reg, ask)].filter(Boolean).join(' ') : visits > 1 && isEvening(reg, weekdayOf(at), true) ? eveningArriveLine(visits) : regularLine(reg, 'arrive', visits);
           events.push({ t: 'say', guestId: c.id, text });
           // D10 B4: a friend already inside answers (or they greet the friend); never on a story step.
           if (!told) {

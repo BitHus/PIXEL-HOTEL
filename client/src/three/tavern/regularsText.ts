@@ -26,6 +26,11 @@ export function regularRowText(row: RegularRow): string {
   return `${who}: loves ${itemName(row.favourite)}${row.favOnMenu ? ' (on the menu)' : ''}`;
 }
 
+/** Slice B: a met regular's row with their evenings, e.g. "... (on the menu). Evenings: Mon, Thu"; an unmet row stays as it was. */
+export function regularRowEveningText(row: RegularRow, evenings: string): string {
+  return row.met && evenings ? `${regularRowText(row)}. Evenings: ${evenings}` : regularRowText(row);
+}
+
 // ---------- RG2 REGULARS REFRESH + F5-1 THE USUAL ----------
 const furnName = (id: string): string => {
   try {
