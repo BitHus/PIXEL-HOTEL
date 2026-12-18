@@ -5,7 +5,7 @@ import {
   buildingCols, buildingRows, canalCells, isCanalWater, lineCells, onBridge, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareArrival, squareGrid,
   squareLookup, squarePath, squareScene, stallFront, stallYard, STALLS, TOWN, waterRuns,
 } from './square.ts';
-import { SQUARE_FESTIVALS } from './squareFestival.ts';
+import { festivalStallFront, SQUARE_FESTIVALS, withFestivalStall } from './squareFestival.ts';
 import { carnivalTownArrival, carnivalTownExit, carnivalTownExitRect, onCarnivalTownExit } from './carnivalGrounds.ts';
 import { CARNIVAL_ENABLED } from './config.ts';
 import {
@@ -509,5 +509,43 @@ describe('L2c: the road to the carnival on the town map (the exit with to: carni
     expect(exitWalk({ ...moved, walk: { col: 3, row: 19 } })).toEqual({ x: 3 * BUILD_CELL + BUILD_CELL / 2, y: 19 * BUILD_CELL + BUILD_CELL / 2 });
     // An exit that leads elsewhere is never opened by the carnival.
     expect(townExits([{ id: 'x', label: 'Docks', col: 0, row: 5, dir: 'left', open: false, to: 'docks' }], true)[0]!.open).toBe(false);
+  });
+});
+
+describe('BIG-ALL-6: the event stall pin (only while the festival stall stands on the square)', () => {
+  const stall = SQUARE_FESTIVALS.find((f) => f.stall)?.stall ?? null;
+
+  it('no event = the old pins; with the stall one more pin after the stalls, kind event, walking to the booth front', () => {
+    expect(stall).not.toBeNull();
+    const plain = townPins();
+    expect(plain.some((p) => p.kind === 'event')).toBe(false);
+    const pins = townPins(stall);
+    expect(pins).toHaveLength(plain.length + 1);
+    const ev = pins[STALLS.length]!;
+    expect(ev).toMatchObject({ id: 'event:midwinter', kind: 'event', name: 'Midwinter stall', event: 'midwinter' });
+    expect(ev.walkTo).toEqual(festivalStallFront(stall!));
+    expect(townMap(false, false, stall).pins).toEqual(pins);
+    // The booth's front is reachable from the arrival with the booth standing (it blocks its own cells only).
+    const sc = withFestivalStall(squareScene(), SQUARE_FESTIVALS.find((f) => f.stall)!);
+    expect(squarePath(sc, squareArrival(), ev.walkTo, squareGrid(sc))).not.toBeNull();
+  });
+
+  it('its word is laid out like the key places (before the stalls) and never overlaps a dot, a word or the edge (phone and wide)', () => {
+    for (const board of [PHONE, WIDE, { w: 280, h: 210 }, { w: 420, h: 315 }]) {
+      const lay = townBoardLayout(board, measure, { x: board.w / 2, y: board.h / 2 }, townExits(), {}, stall);
+      expect(lay.pins).toHaveLength(townPins(stall).length);
+      const dots: PxBox[] = [
+        ...lay.pins.map((s) => ({ x: s.x - MAP_PX.pin, y: s.y - MAP_PX.pin, w: 2 * MAP_PX.pin, h: 2 * MAP_PX.pin })),
+        ...lay.exits.map((s) => ({ x: s.x - MAP_PX.exit, y: s.y - MAP_PX.exit, w: 2 * MAP_PX.exit, h: 2 * MAP_PX.exit })),
+      ];
+      lay.labels.forEach((a, i) => {
+        expect(inside(a, board), `${a.id} on ${board.w}`).toBe(true);
+        for (const d of dots) expect(boxesOverlap(a, d), `${a.id} over a dot on ${board.w}`).toBe(false);
+        lay.labels.slice(i + 1).forEach((b) => expect(boxesOverlap(a, b), `${a.id} x ${b.id} on ${board.w}`).toBe(false));
+      });
+    }
+    // With the stall words capped, the event word still shows (it is a key place while the event runs).
+    const capped = townBoardLayout(WIDE, measure, null, townExits(), { maxStalls: 0 }, stall);
+    expect(capped.labels.some((l) => l.id === 'event:midwinter')).toBe(true);
   });
 });

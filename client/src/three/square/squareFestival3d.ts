@@ -6,9 +6,10 @@
 // with Effects Full and motion not reduced. About 2k baked triangles while a festival is on (squareTris.test.ts keeps the whole square under budget).
 // The square world is built by world.ts from the room alone, so square3d.ts sets the festival here BEFORE the room is shown.
 import * as THREE from 'three';
-import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALLS, STALL_W, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
+import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALLS, STALL_D, STALL_W, type FestivalStall, type PaletteName, type SquareFestival } from '@pixel-hotel/shared';
 import { box, cyl, mat } from '../kit.ts';
-import { awningSnow } from './stallAwning3d.ts';
+import { AWNING_EDGE, AWNING_FRONT, awningSnow } from './stallAwning3d.ts';
+import { booth, COUNTER_BACK, COUNTER_H, type Booth } from './stallBooths3d.ts';
 
 let current: SquareFestival | null = null;
 
@@ -99,12 +100,50 @@ function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly {
   }
 }
 
+/** BIG-ALL-6 THE EVENT STALL's build: a cloth counter under a gable awning with a lantern string (the stall booth kit, stallBooths3d.ts). */
+const EVENT_BOOTH: Booth = { counter: 'cloth', roof: 'awning', wood: 'walnut', mark: 'lanternstring' };
+/** The event stall's awning shape (snow lies on it in a snowy festival). */
+const EVENT_AWNING = 'gable' as const;
+
+/**
+ * BIG-ALL-6: the festival's own stall (FestivalStall: cells, awning colour), in the stall's frame like stalls3d.ts (x 0..3 along the
+ * counter, z 0 = the back), baked into the square's static mesh with the rest of the dressing: 0 draw calls. On the counter: little
+ * lanterns (glow), pine boughs and wrapped parcels; a pine swag on the canopy's front edge; snow on the canopy in a snowy festival.
+ * The seller doll, the sign word and the tap box are in stalls3d.ts. Code-built from the kit, no new art asset. About 1.2k triangles.
+ */
+function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): void {
+  const g = new THREE.Group();
+  g.position.set(s.col, 0, s.row);
+  booth(g, EVENT_BOOTH, s.awning, false, EVENT_AWNING, 'stripe');
+  if (f.snow) awningSnow(g, STALL_W, EVENT_AWNING);
+  const top = COUNTER_H + 0.06;
+  const z = (COUNTER_BACK + STALL_D - 0.18) / 2;
+  // Three little lanterns (a glowing glass in a dark frame), pine boughs between them, two wrapped parcels with a ribbon.
+  for (const x of [0.55, 1.5, 2.45]) {
+    box(g, 0.2, 0.04, 0.2, 'outline', x, top, z, 0);
+    box(g, 0.14, 0.2, 0.14, mat(f.bulbs[0] as PaletteName, 1.6), x, top + 0.04, z, 0);
+    box(g, 0.2, 0.04, 0.2, 'outline', x, top + 0.24, z, 0);
+  }
+  for (const x of [1.0, 2.0]) {
+    box(g, 0.34, 0.08, 0.14, f.garland[0], x, top, z - 0.12, 0);
+    box(g, 0.22, 0.06, 0.1, f.garland[1], x, top + 0.06, z - 0.12, 0);
+  }
+  for (const [x, c] of [[1.0, f.bulbs[1] ?? 'crimson'], [2.0, f.bulbs[3] ?? 'sky']] as const) {
+    box(g, 0.2, 0.16, 0.18, c as PaletteName, x, top, z + 0.16, 0);
+    box(g, 0.04, 0.17, 0.19, 'gold', x, top, z + 0.16, 0);
+  }
+  t.add(g);
+  swag(t, f, s.col + 0.12, s.col + STALL_W - 0.12, s.row + AWNING_EDGE + 0.1, Math.min(2.2, AWNING_FRONT + 0.1), 0.15, 1);
+}
+
 /** Adds the festival's dressing to the square's static template `t` (world units = cells). Baked with it by squareWorld3d.ts. */
 export function dressSquare(t: THREE.Object3D, f: SquareFestival, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   festivalSwags().forEach((s, i) => swag(t, f, s.x0, s.x1, s.z, s.y, s.sag, i));
   if (f.tree) pine(t, f, f.tree.col + 0.5, f.tree.row + 0.5);
   board(t, f, f.sign.col, signZ(f));
   if (f.snow) snowCaps(t, w, wallH, lamps);
+  // BIG-ALL-6: the event's stall (square3d.ts drops it from the festival while the event stall is closed: festivalWithStall).
+  if (f.stall) eventStall(t, f, f.stall);
 }
 
 /** The festival board's plane: where the stalls' sign atlas row is drawn (stalls3d.ts). World units. */

@@ -96,8 +96,8 @@ describe('buildHub: the full catalog', () => {
     expect(on.slice(1).map((t) => t.id)).toEqual(tiles.map((t) => t.id));
   });
   it('BIG-ALL-6: the season tile shows the event top line as its sub line when given, else no sub line', () => {
-    const plain = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter' } })[0];
-    const lead = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter', line: '12 days left.' } })[0];
+    const plain = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter' } })[0]!;
+    const lead = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter', line: '12 days left.' } })[0]!;
     expect(hubCountText(plain)).toBe('');
     expect(hubCountText(lead)).toBe('12 days left.');
     expect(lead.line).toBe(plain.line);

@@ -20,6 +20,7 @@ import {
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
+  festivalStallFront, festivalWithStall, withFestivalStall, type FestivalStall,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
@@ -176,6 +177,7 @@ export function setupSquare3d(h: Square3dHooks) {
     goPin: (p: TownPin) => {
       h.panels.close();
       if (p.stall) return void talk(p.stall);
+      if (p.event) return talkEvent(p.event);
       if (p.id === 'board')
         return walkThen(p.walkTo, () => {
           me.c.face(YAW.up);
@@ -233,6 +235,20 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
 
+  /** BIG-ALL-6 THE EVENT STALL (the festival's own booth while its event stall is open): the booth of this visit, null = none. */
+  let eventStall: FestivalStall | null = null;
+  /** Walk to the event stall's front, its seller waves, then the event's card opens (the Catalog hub's event route: 'pb-hub-event',
+   * game/midwinter3d.ts listens; the literal avoids an import cycle, as in catalog3d.ts HUB_EVENT_OPEN). */
+  function talkEvent(event: string): void {
+    const s = eventStall;
+    if (!s || s.event !== event) return;
+    walkThen(festivalStallFront(s), () => {
+      me.c.face(YAW.up);
+      stalls?.greetEvent();
+      globalThis.dispatchEvent?.(new CustomEvent('pb-hub-event', { detail: event }));
+    });
+  }
+
   /** SQ10: stepping onto the castle gate: into the great hall while it is open, else one calm line per visit (the portcullis is down). */
   function gateStep(): void {
     if (h.castleOpen?.()) return void h.goCastle?.();
@@ -267,12 +283,17 @@ export function setupSquare3d(h: Square3dHooks) {
   let hail: string | null = null;
 
   const place: Place3d = {
-    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
+    claims: (ray) => !!scene && ((stalls?.pick(ray) ?? null) !== null || (stalls?.pickEvent(ray) ?? null) !== null || (life?.pick(ray) ?? null) !== null || (todayHit?.pick(ray) ?? false) || hitsPlazaSeat(ray, scene) || (life?.pickFolk(ray) ?? null) !== null || snowPlay.claims(ray) || secrets.claims(ray)),
     tap(ray: THREE.Raycaster, ground: Point | null): boolean {
       if (!scene) return false;
       const hit = stalls?.pick(ray) ?? null;
       if (hit) {
         void talk(hit);
+        return true;
+      }
+      const evHit = stalls?.pickEvent(ray) ?? null;
+      if (evHit) {
+        talkEvent(evHit);
         return true;
       }
       if (snowPlay.tap(ray)) return true; // D20: the snow pile / snowman
@@ -412,6 +433,7 @@ export function setupSquare3d(h: Square3dHooks) {
       snow?.dispose();
       snow = null;
       scene = null;
+      eventStall = null;
       if (doorMats) {
         doorMats.removeFromParent();
         doorMats.geometry.dispose();
@@ -480,14 +502,18 @@ export function setupSquare3d(h: Square3dHooks) {
 
   /** Onto the square: by the south arch (South Beach) or out of the Grand Hotel's front door. */
   async function enter(from: 'arch' | 'hotel' | 'tavern' | 'carnival' | 'park' | 'castle' = 'arch'): Promise<void> {
-    const next = squareScene();
     // SQ10: the portcullis is up while the great hall is open to you (baked into the square's static mesh: set before the world is built).
     setCastleGateOpen(!!h.goCastle && h.castleOpen?.() === true);
     const at = from === 'hotel' ? squareHotelArrival() : from === 'tavern' ? squareTavernArrival() : from === 'carnival' ? (carnivalTownArrival() ?? squareArrival()) : from === 'park' ? (parkTownArrival() ?? squareArrival()) : from === 'castle' ? (castleSquareArrival() ?? squareArrival()) : squareArrival();
-    const viewItems = squareViewItems(next);
     // CS7: the festival of the day must be known before the world is built (it bakes into the square's static mesh).
-    const v = await api.getSquare();
+    const v0 = await api.getSquare();
+    // BIG-ALL-6: the festival's own stall stands only while its event stall is open (a later year's season shows no booth).
+    const evOpen = v0.festival?.stall?.event === 'midwinter' ? (await api.getMidwinterStall().catch(() => null))?.open === true : false;
+    const v = { ...v0, festival: festivalWithStall(v0.festival, evOpen) };
     setSquareFestival(v.festival);
+    // The booth blocks walking like a stall piece (the guard's grid, the townsfolk and the snowballs read the scene).
+    const next = withFestivalStall(squareScene(), v.festival);
+    const viewItems = squareViewItems(next);
     hail = await keeperHail();
     crierNews = { craving: v.board.cravingsOpen && v.board.weeks[0] ? { drink: v.board.weeks[0].drink, dish: v.board.weeks[0].dish } : null, festival: v.festival?.name ?? null };
     guard.enter(next, () => me.pos, { lookup: squareLookup, viewItems, anchor: at });
@@ -496,6 +522,7 @@ export function setupSquare3d(h: Square3dHooks) {
       return;
     }
     scene = next;
+    eventStall = v.festival?.stall ?? null;
     h.sunFollow?.({ x: at.x / U, z: at.y / U });
     doorWatch.reset();
     carnivalArmed = false;

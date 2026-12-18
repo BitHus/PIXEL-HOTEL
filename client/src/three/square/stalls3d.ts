@@ -39,8 +39,12 @@ export interface Stalls3d {
   readonly group: THREE.Group;
   /** The stall under a ray (its counter, awning, sign or seller), or null. */
   pick(ray: THREE.Raycaster): StallId | null;
+  /** BIG-ALL-6: the event whose festival stall is under a ray (the nearest hit), or null. */
+  pickEvent(ray: THREE.Raycaster): string | null;
   /** The seller of a stall turns to the player and nods. */
   greet(id: StallId): void;
+  /** BIG-ALL-6: the festival stall's seller waves. */
+  greetEvent(): void;
   /** The sellers standing behind open counters (town life: who calls out as you pass). */
   sellers(): { id: StallId; at: Point; root: THREE.Object3D }[];
   update(dt: number, t: number): void;
@@ -293,8 +297,24 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       console.warn('stall seller look', s.seller.role, e);
     }
   }
+  // BIG-ALL-6 THE EVENT STALL: its booth is baked with the festival dressing (squareFestival3d.ts); here its seller, sign and tap box.
+  const fest = view.festival;
+  const ev = fest?.stall ?? null;
+  let evSeller: Character | null = null;
+  if (ev) {
+    try {
+      evSeller = new Character(sellerLook(ev.role), { x: (ev.col + STALL_W / 2) * BUILD_CELL, y: (ev.row + SELLER_Z) * BUILD_CELL }, 0, 40 + STALLS.length);
+      evSeller.face(YAW.down);
+      evSeller.root.rotation.y = YAW.down;
+      evSeller.root.traverse((o) => void (o.castShadow = false));
+      group.add(evSeller.root);
+      cullDolls(evSeller.root);
+    } catch (e) {
+      console.warn('event stall seller look', ev.role, e);
+    }
+  }
   // SQ3: the sellers' contact shadows are ONE instanced mesh (dollShadows3d.ts).
-  const shadows = mergeDollShadows(group, [...sellers.values()].map((c) => c.root));
+  const shadows = mergeDollShadows(group, [...sellers.values(), ...(evSeller ? [evSeller] : [])].map((c) => c.root));
   if (glows.length > 0) {
     const merged = new THREE.Mesh(glows.length === 1 ? glows[0]! : mergeAll(glows), bakedGlow);
     group.add(merged);
@@ -305,7 +325,6 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   // CS STALL EMBLEMS (owner 4 Dec): a stall's sign is its trade EMBLEM plaque (stallEmblems.ts), not its name: the name stays in the stall
   // panel title, the town map label and the seller's nameplate. Same count of planes as the old word boards: 0 new triangles or calls.
   // CS7: a festival adds its word board as one more atlas row (no extra draw call).
-  const fest = view.festival;
   const words: SignBoard[] = fest ? [{ sign: fest.sign.text, band: fest.bulbs[1] ?? fest.bulbs[0] ?? 'crimson', sub: null }] : [];
   // SQ5 YOUR TAVERN'S FRONT: the name plaque and the OPEN / CLOSED board are two more word rows (the wooden backs are in townHouses3d.ts).
   const tavernHouse = TOWN.buildings.find((b) => b.typeId === 'town_tavern') ?? null;
@@ -331,6 +350,13 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     g.translate(pose.x, pose.y, pose.z);
     planes.push(g);
   }
+  // BIG-ALL-6: the event stall wears the festival's word board on its canopy's front edge (the same atlas row: 0 new texture).
+  if (ev) {
+    const g = atlasPlane(1.6, 0.4, atlas.word[0]!);
+    g.rotateX(-0.25);
+    g.translate(ev.col + STALL_W / 2, PLAQUE_Y - 0.1, ev.row + AWNING_EDGE + 0.06);
+    planes.push(g);
+  }
   if (tavernHouse)
     (['plaque', 'board'] as const).forEach((which, k) => {
       const pose = tavernBoardPose(tavernHouse, which);
@@ -354,6 +380,14 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     m.userData.stall = s.id;
     hits.add(m);
   }
+  if (ev) {
+    const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
+    owned.push(geo);
+    const m = new THREE.Mesh(geo, hitMat);
+    m.position.set(ev.col + STALL_W / 2, hitH / 2, ev.row + (STALL_D + 0.1) / 2);
+    m.userData.event = ev.event;
+    hits.add(m);
+  }
 
   parent.add(group);
   const cull = townCull();
@@ -364,21 +398,30 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
       const hit = ray.intersectObjects(hits.children, false)[0];
       return (hit?.object.userData.stall as StallId | undefined) ?? null;
     },
+    pickEvent(ray) {
+      const hit = ray.intersectObjects(hits.children, false)[0];
+      return (hit?.object.userData.event as string | undefined) ?? null;
+    },
     greet(id) {
       const c = sellers.get(id);
       if (!c) return;
       c.gesture('wave', 1200);
       greetAt.set(id, performance.now());
     },
+    greetEvent() {
+      evSeller?.gesture('wave', 1200);
+    },
     sellers: () => [...sellers].map(([id, c]) => ({ id, at: c.pos, root: c.root })),
     update(dt, t) {
       for (const c of sellers.values()) c.update(dt, t);
+      evSeller?.update(dt, t);
       shadows.sync();
     },
     dispose() {
       group.removeFromParent();
       for (const o of culled) cull?.remove(o);
       for (const c of sellers.values()) c.dispose();
+      evSeller?.dispose();
       shadows.dispose();
       for (const o of owned) o.dispose();
     },

@@ -2,8 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { BUILD_CELL, MIDWINTER_ENABLED, SQUARE_H, SQUARE_W } from './config.ts';
 import { isPaletteName } from './palette.ts';
 import stallData from '../data/stalls.json';
-import { buildingCols, getStall, SQUARE_HOTEL_DOOR, STALLS, TOWN } from './square.ts';
-import { festivalSwags, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX } from './squareFestival.ts';
+import { buildingCols, getStall, SQUARE_HOTEL_DOOR, squareArrival, squareGrid, squareScene, STALLS, stallYard, STALL_D, STALL_W, TOWN } from './square.ts';
+import {
+  FESTIVAL_STALL_UID, festivalStallFront, festivalStallRect, festivalSwags, festivalWithStall, onSquareCells, SQUARE_FESTIVALS, squareFestivalAt, WALL_SWAG_MAX, withFestivalStall,
+} from './squareFestival.ts';
+import { stallFront } from './square.ts';
+import type { NavGrid } from './nav.ts';
 import { squareView } from './squareLife.ts';
 import { SEASONS } from './seasons.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -84,5 +88,100 @@ describe('CS7 SQUARE EVENTS (festival dressing from the event calendar)', () => 
     expect(plain.festival).toBeNull();
     if (MIDWINTER_ENABLED) expect(dressed.festival?.season).toBe('midwinter');
     expect(dressed.stalls.map((x) => x.rows.map((r) => r.price))).toEqual(plain.stalls.map((x) => x.rows.map((r) => r.price)));
+  });
+});
+
+/** The cells a walker reaches from `from` (px) on a grid (4-way flood; enough to find a cut-off area). */
+function reach(g: NavGrid, from: { x: number; y: number }): Set<number> {
+  const start = Math.floor(from.y / BUILD_CELL) * g.cols + Math.floor(from.x / BUILD_CELL);
+  const seen = new Set<number>([start]);
+  const todo = [start];
+  while (todo.length > 0) {
+    const i = todo.pop()!;
+    const c = i % g.cols;
+    const r = Math.floor(i / g.cols);
+    for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+      const nc = c + dc;
+      const nr = r + dr;
+      const j = nr * g.cols + nc;
+      if (nc < 0 || nr < 0 || nc >= g.cols || nr >= g.rows || g.blocked[j] || seen.has(j)) continue;
+      seen.add(j);
+      todo.push(j);
+    }
+  }
+  return seen;
+}
+
+describe('BIG-ALL-6 EVENT STALL on the square (the festival brings its own booth while its event stall is open)', () => {
+  const withStall = SQUARE_FESTIVALS.filter((f) => f.stall);
+
+  it('Midwinter Lights brings a stall that opens the midwinter card', () => {
+    const mw = SQUARE_FESTIVALS.find((f) => f.season === 'midwinter');
+    expect(mw?.stall?.event).toBe('midwinter');
+    expect(mw?.stall?.name).toBe('Midwinter stall');
+  });
+
+  it('the booth stands on free square cells, off every stall, stall front, side yard, stander and door, and its front is free', () => {
+    const plain = squareGrid(squareScene());
+    const taken = new Set<string>();
+    for (const s of STALLS) {
+      const front = stallFront(s.id)!;
+      taken.add(`${Math.floor(front.x / BUILD_CELL)},${Math.floor(front.y / BUILD_CELL)}`);
+      const y = stallYard(s);
+      if (y) for (const r of [0, 1]) taken.add(`${y.c},${y.r + r}`);
+    }
+    for (const st of TOWN.standers) for (const [c, r] of st.cells) taken.add(`${c},${r}`);
+    for (const f of withStall) {
+      const s = f.stall!;
+      expect(isPaletteName(s.awning), s.awning).toBe(true);
+      expect(s.name.length).toBeLessThanOrEqual(20);
+      const rect = festivalStallRect(s);
+      expect(rect).toEqual({ x: s.col * BUILD_CELL, y: s.row * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL });
+      for (let c = s.col; c < s.col + STALL_W; c++)
+        for (let r = s.row; r < s.row + STALL_D; r++) {
+          expect(onSquareCells(c, r)).toBe(true);
+          expect(plain.blocked[r * plain.cols + c], `${f.season} cell ${c},${r}`).toBeFalsy();
+          expect(taken.has(`${c},${r}`), `${f.season} cell ${c},${r} is a stall front / yard / stander`).toBe(false);
+        }
+      const front = festivalStallFront(s);
+      expect(plain.blocked[Math.floor(front.y / BUILD_CELL) * plain.cols + Math.floor(front.x / BUILD_CELL)]).toBeFalsy();
+      expect(taken.has(`${Math.floor(front.x / BUILD_CELL)},${Math.floor(front.y / BUILD_CELL)}`)).toBe(false);
+    }
+  });
+
+  it('the booth blocks walking, and nothing else is cut off: every cell reached from the arrival before is reached after', () => {
+    const scene = squareScene();
+    const plain = squareGrid(scene);
+    const before = reach(plain, squareArrival());
+    for (const f of withStall) {
+      const next = withFestivalStall(scene, f);
+      expect(next.items.length).toBe(scene.items.length + 1);
+      expect(scene.items.some((i) => i.uid === FESTIVAL_STALL_UID)).toBe(false); // the plain scene is untouched
+      expect(withFestivalStall(next, f).items.length).toBe(next.items.length); // never twice
+      const g = squareGrid(next);
+      const s = f.stall!;
+      const booth = new Set<number>();
+      for (let c = s.col; c < s.col + STALL_W; c++)
+        for (let r = s.row; r < s.row + STALL_D; r++) {
+          booth.add(r * g.cols + c);
+          expect(g.blocked[r * g.cols + c], `${c},${r}`).toBeTruthy();
+        }
+      const after = reach(g, squareArrival());
+      for (const i of before) if (!booth.has(i)) expect(after.has(i), `cell ${i % g.cols},${Math.floor(i / g.cols)} cut off`).toBe(true);
+      const front = festivalStallFront(s);
+      expect(after.has(Math.floor(front.y / BUILD_CELL) * g.cols + Math.floor(front.x / BUILD_CELL))).toBe(true);
+    }
+    expect(withFestivalStall(scene, null)).toBe(scene);
+  });
+
+  it('festivalWithStall: an open event stall keeps it, a closed one (a later year of the season) drops it, the rest is unchanged', () => {
+    for (const f of withStall) {
+      expect(festivalWithStall(f, true)).toBe(f);
+      const shut = festivalWithStall(f, false)!;
+      expect(shut.stall).toBeUndefined();
+      expect({ ...shut, stall: f.stall }).toEqual(f);
+      expect(withFestivalStall(squareScene(), shut).items.length).toBe(squareScene().items.length);
+    }
+    expect(festivalWithStall(null, true)).toBeNull();
   });
 });
