@@ -37,7 +37,7 @@ async function player(name: string, save: boolean): Promise<{ token: string; id:
   claimPublicName(db, r.accountId, `${name} Pub`);
   if (save) {
     const s = createNewPlayer(undefined, 0);
-    const st = { ...s, playerCreated: true, player: { ...s.player, name: 'Secret Display', innName: 'Hidden Inn', wallet: { gold: 0, gems: 424_242 }, mineDeepest: 5 }, tavern: { ...s.tavern, renown: 1600 } };
+    const st = { ...s, playerCreated: true, player: { ...s.player, name: 'Secret Display', innName: 'Hidden Inn', wallet: { gold: 0, gems: 424_242 }, mineDeepest: 5, wardrobe: { ...s.player.wardrobe, jerkin: 1 } }, tavern: { ...s.tavern, renown: 1600 } };
     const put = putSave(db, r.accountId, toSaveText(st, now), now, 3);
     if (!put.ok) throw new Error(put.error);
   }

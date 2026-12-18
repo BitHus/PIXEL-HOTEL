@@ -23,6 +23,9 @@
 // nothing else: chat, emote, profile, mute, report, doors and join stay a breach like for any watcher. A walk or sit it cannot do now
 // (not in a space, the space full, a bad path, the flag off) is dropped QUIETLY (a watcher client stops on any error). Caps apart from
 // the watch caps: config.newcomerMax on the server, config.newcomerPerIp per client IP. No DB row, no name, nothing kept after it goes.
+// AD6 SERVER-CHECKED LOOK (ws/lookCheck.ts): a member is SEEN only in worn pieces its stored cloud save wardrobe holds (a newcomer: the
+// start set only); the asked look is kept, and saveStored (the save route, after every stored upload) re-checks it and re-sends the
+// member as 'joined' when the shown look changed (a save that lagged the client by a sync interval heals within seconds).
 
 import {
   LIVE_AUTH_MS, LIVE_BREACHES_CLOSE, LIVE_IDLE_MS, LIVE_MSG_MAX_BYTES, LIVE_MSG_PER_S, LIVE_PROTOCOL_VERSION, LIVE_ROOM_MAX, LIVE_SILENCE_MS, LIVE_SOCKETS_MAX,
@@ -43,6 +46,7 @@ import { RateLimiter } from '../rateLimit.ts';
 import { getPublicName } from '../rooms.ts';
 import { isTester } from '../testers.ts';
 import { createLiveChat } from './chat.ts';
+import { createLookCheck } from './lookCheck.ts';
 import { createLiveProfiles } from './profile.ts';
 import { LiveSpace } from './space.ts';
 
@@ -90,6 +94,8 @@ interface Conn {
   /** NEWCOMERS: the look this watcher sent (null = a plain watcher, never seen); member = it stands in c.watch as a newcomer now. */
   newcomerLook: AvatarLook | null;
   newcomerIn: boolean;
+  /** AD6: the look this member asked to wear at its last join (null = not a member); others see lookCheck's version of it. */
+  askedLook: AvatarLook | null;
 }
 
 export interface LiveHub {
@@ -103,6 +109,8 @@ export interface LiveHub {
   watchers: (id: LiveSpaceId) => number;
   /** NEWCOMERS: newcomer members of a space now. */
   newcomers: (id: LiveSpaceId) => number;
+  /** AD6: a cloud save of this account was stored: re-check the look its member is seen in (a change is re-sent as 'joined'). */
+  saveStored: (accountId: number) => void;
 }
 
 export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
@@ -118,6 +126,8 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
 
   // F8 player card: the public profile of a member in the same space (ws/profile.ts).
   const profiles = createLiveProfiles({ db, conns: () => conns, send: (c, m) => send(c as Conn, m), roomOpen: deps.roomOpen });
+  // AD6: the look others see (stored wardrobe only).
+  const looks = createLookCheck(db);
 
   const on = (f: 'PB_WS' | 'PB_PRESENCE' | 'PB_CHAT' | 'PB_WATCH' | 'PB_DOORS' | 'PB_PARK' | 'PB_NEWCOMERS'): boolean => isOn(db, config.flagEnv, f);
   const send = (c: Conn, m: LiveServerMessage): void => {
@@ -172,7 +182,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       if (o.ip === c.ip) fromIp++;
     }
     if (all >= config.newcomerMax || fromIp >= config.newcomerPerIp) return;
-    const r = s.joinNewcomer({ sid: c.sid, look: c.newcomerLook }, t, LIVE_NEWCOMER_SPACE_MAX);
+    const r = s.joinNewcomer({ sid: c.sid, look: looks.forNewcomer(c.newcomerLook) }, t, LIVE_NEWCOMER_SPACE_MAX);
     if (!r.ok) return;
     c.newcomerIn = true;
     broadcast(s, { t: 'joined', member: r.member }, c.sid);
@@ -297,9 +307,10 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
         leaveSpace(c);
         const s = spaceFor(m.space, c.accountId);
         if (!s) return send(c, { t: 'error', code: 'no_space' });
-        const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: m.look }, t);
+        const r = s.join({ sid: c.sid, accountId: c.accountId, name: c.name, look: looks.forAccount(c.accountId, m.look) }, t);
         if (!r.ok) return send(c, { t: 'error', code: r.code });
         c.space = s;
+        c.askedLook = m.look;
         markSpace(db, c.accountId, c.sid, s.def.id);
         send(c, { t: 'space_state', space: s.def.id, members: s.views(), at: t });
         broadcast(s, { t: 'joined', member: r.member }, c.sid);
@@ -341,7 +352,7 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
     const c: Conn = {
       ws, sid: nextSid++, accountId: null, name: '', bucket: { tokens: LIVE_MSG_PER_S, at: t }, breaches: 0, heard: t, opened: t, space: null,
       ip: ipKeyOf(req), tokenHash: '', acted: t, mutes: new Set(), gate: newChatGate(), watcher: false, watch: null, watchedAt: t, doorsAt: -Infinity,
-      newcomerLook: null, newcomerIn: false,
+      newcomerLook: null, newcomerIn: false, askedLook: null,
     };
     conns.add(c);
     ws.on('message', (data, isBinary) => {
@@ -456,5 +467,16 @@ export function attachLiveHub(server: Server, deps: LiveHubDeps): LiveHub {
       return n;
     },
     newcomers: (id) => spaces.get(id)?.newcomers ?? 0,
+    saveStored: (accountId) => {
+      for (const c of conns) {
+        if (c.accountId !== accountId || !c.space || !c.askedLook) continue;
+        const member = c.space.members.get(c.sid);
+        if (!member) continue;
+        const look = looks.forAccount(accountId, c.askedLook);
+        if (JSON.stringify(look) === JSON.stringify(member.look)) continue;
+        member.look = look;
+        broadcast(c.space, { t: 'joined', member: c.space.view(member) }, c.sid);
+      }
+    },
   };
 }

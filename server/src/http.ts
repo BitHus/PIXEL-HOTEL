@@ -29,6 +29,8 @@ export interface AppDeps {
   db: Db;
   /** Wall clock in ms (passed in so tests can drive it). */
   now: () => number;
+  /** AD6: a cloud save of this account was stored (the live hub re-checks the look that account is seen in). */
+  saveStored?: (accountId: number) => void;
 }
 
 /** Slow or stuck clients are cut off (slowloris): whole request 30 s (a 1 MB save on a slow phone fits), headers 10 s, idle keep-alive 5 s. */
@@ -270,6 +272,7 @@ export function createApp(deps: AppDeps): { handle: (req: IncomingMessage, res: 
       const r = putSave(db, who.accountId, text, t, who.guest ? config.guestBackupsKept : config.backupsKept);
       if (r.ok) {
         refreshShares(db, who.accountId, t);
+        deps.saveStored?.(who.accountId);
         return send(res, 200, r.meta, origin);
       }
       if (r.error === 'newer_on_server') return send(res, 409, { error: r.error, current: r.current }, origin);
@@ -472,12 +475,15 @@ const hubs = new WeakMap<Server, LiveHub>();
 export const liveHubOf = (server: Server): LiveHub | undefined => hubs.get(server);
 
 export function createApiServer(deps: AppDeps): Server {
-  const app = createApp(deps);
+  // AD6: the hub is made after the app; a stored save reaches it late-bound.
+  let hubRef: LiveHub | null = null;
+  const app = createApp({ ...deps, saveStored: (id) => hubRef?.saveStored(id) });
   const server = createServer({ requestTimeout: HTTP_TIMEOUTS.requestMs, headersTimeout: HTTP_TIMEOUTS.headersMs, keepAliveTimeout: HTTP_TIMEOUTS.keepAliveMs }, app.handle);
   server.maxConnections = HTTP_MAX_CONNECTIONS;
   // S2: a visited suite is a live space room:<public name key> (ws/roomSpace.ts); a test may pass its own hooks.
   const hub = attachLiveHub(server, { roomSpace: roomSpaceFor(deps.db), roomOpen: roomOpenFor(deps.db), listedHosts: listedHostsFor(deps.db), ...deps });
   hubs.set(server, hub);
+  hubRef = hub;
   // Upgraded sockets are not the http server's any more: end them first, or close() would wait for them.
   const close = server.close.bind(server);
   server.close = ((cb?: (err?: Error) => void) => {
