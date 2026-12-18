@@ -27,6 +27,7 @@ import { rarityNameEl } from '../../ui/rarityName.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { mirrorOffer, PARTNER_DELAY_MS, TEST_PARTNER_ID, TEST_PARTNER_NAME, tradeStatus, tradeWarnings } from './tradePartner.ts';
 import './trade3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 export interface Trade3dHooks {
   api: GameAPI;
@@ -150,7 +151,7 @@ export function setupTrade3d(h: Trade3dHooks) {
     head.append(el('span', 'catalog-name', title), el('span', `trade-badge${locked ? ' on' : ''}`, accepted ? 'Accepted' : locked ? 'Locked' : 'Open'));
     const list = el('div', 'trade-list');
     for (const l of offer) list.append(row(l, mine, !mine && e !== null && e.side === 1 && e.added.some((x) => sameLine(x, l))));
-    if (offer.length === 0) list.append(el('div', 'catalog-sub', 'Nothing yet.'));
+    if (offer.length === 0) list.append(el('div', 'catalog-sub', mine ? EMPTY_LINES.tradeMine : EMPTY_LINES.tradeTheirs));
     host.replaceChildren(head, list);
   }
 

@@ -1,4 +1,4 @@
-// INTRO POLISH (ui 15 Dec): every word of the new-game path in one place (title -> character maker -> room -> arrival), short and
+// INTRO POLISH (ui 15 Dec): every word of the new-game path in one place (title -> character maker -> arrival; FH-S: no room step), short and
 // warm, plus the pure timings of the arrival (camera glide, welcome line at reading pace). No DOM, no rules: tested in introCopy.test.ts.
 import { readingMs } from '@pixel-hotel/shared';
 import regularsData from '../../../../shared/data/regulars.json';
@@ -8,16 +8,11 @@ export const INTRO_TEXT = {
   titleTag: 'Your own cosy tavern awaits',
   play: 'Play',
   makerTitle: 'Make your character',
-  step1: 'Step 1 of 2 · You',
-  step2: 'Step 2 of 2 · Your room',
+  step1: 'Your tavern keeper',
   nameLabel: 'Name',
   namePlaceholder: 'Your name',
   nameMissing: 'Pick a name first.',
   keepHint: 'The top and legs you pick are yours.',
-  next: 'Next: your room',
-  roomTitle: 'Pick your hotel room',
-  roomSub: 'A room to build in later.',
-  back: 'Back',
   go: 'Open my tavern',
 } as const;
 

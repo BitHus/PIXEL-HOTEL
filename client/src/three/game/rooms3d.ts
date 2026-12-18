@@ -25,6 +25,7 @@ import { withFrontDoor } from './tavernFrontDoor.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { carnivalOn } from '../../api/carnivalFlag.ts';
 import { setupRoom3d } from './room3d.ts';
+import { maybeShapeHint } from './hotelShapePicker3d.ts';
 import type { RoomDrops3d } from './roomDrops3d.ts';
 import type { Places3dHooks } from './places3d.ts';
 
@@ -84,6 +85,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
       // KITCHEN APART (SAVE 56): an old tavern is asked once per visit how it moves into the new rooms (tavern/layoutOffer3d.ts).
       if (state.room.kind === 'shop') void maybeAskLayout({ api, ui, toast, reopen: (room) => places.open(room.id) });
       h.first.arrived(state.room);
+      if (state.room.kind === 'hotel') void api.getPlayer().then((p) => maybeShapeHint(state.room, next, p.hotelRoomId, toast)); // FH-S
       await h.refresh();
       await roomPanel.refresh();
     },

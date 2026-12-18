@@ -28,7 +28,7 @@ for (const [name, w, h] of [['p412', 412, 915], ['p360', 360, 780]]) {
   };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")');
   await page.waitForTimeout(3500);
   // Put a lantern string on the tavern's back wall (a gift through the debug API when it exists) and let guests in.

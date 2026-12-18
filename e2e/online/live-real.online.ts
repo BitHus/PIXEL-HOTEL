@@ -110,7 +110,7 @@ async function newPlayer(browser: Browser, name: string, viewport: { width: numb
   await expect(fresh.or(page.getByLabel('Display name')).first()).toBeVisible({ timeout: 60_000 });
   if (await fresh.isVisible()) await fresh.click();
   await page.getByLabel('Display name').fill(name);
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(3000);
   // Not signed in: solo exactly as before, and the one way in is the Menu tile 'Go online'.

@@ -51,6 +51,7 @@ import { addTownSound } from './townSound3d.ts';
 import { setWorldsRoute } from './worldsRoute.ts';
 import { setCastleGateOpen } from './castleFront3d.ts';
 import { createDoorWatch, type DoorHere, OUT_DOWN, OUT_UP } from '../game/doorIntent.ts';
+import { TRAVEL_ROOMS_EVENT } from '../game/travelTabs.ts';
 
 export interface Square3dHooks {
   api: GameAPI;
@@ -187,6 +188,7 @@ export function setupSquare3d(h: Square3dHooks) {
       walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
+    rooms: () => globalThis.dispatchEvent?.(new CustomEvent(TRAVEL_ROOMS_EVENT)), // P4: the Travel sheet's Rooms tab (places3d.ts)
     beach,
     beachSeen: async () => (await api.getPlayer()).seen,
     carnival: () => !!h.goCarnival,

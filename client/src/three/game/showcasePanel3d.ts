@@ -13,6 +13,7 @@ import type { Toast } from '../../ui/toast.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { threeCasts } from './threeCasts.ts';
 import './showcasePanel3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 export interface ShowcasePanelHooks {
   api: GameAPI;
@@ -91,7 +92,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
         shell.body.append(off);
       }
       shell.body.append(el('h3', '', 'From your bag'));
-      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), 'Your bag is empty.'));
+      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), EMPTY_LINES.showcase));
     } else {
       const p = v.plaque;
       shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'Pick a fish you hold a record of. The plaque updates itself when you beat it.'));

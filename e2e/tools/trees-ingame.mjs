@@ -30,7 +30,7 @@ async function run(w, hgt) {
   };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")');
   await page.waitForTimeout(3000);
   await click('button:has-text("Thanks")');

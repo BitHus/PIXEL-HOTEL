@@ -13,6 +13,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { furnitureIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox } from '../../ui/panelShell.ts';
 import { GIFT_POLL_MS, GIFT_RETRY_MS, giftLine, giftName, giftTileLabel, newGiftIds, sendOutcome } from './giftsModel.ts';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 /** ONLINE POLISH 8 Dec: the thing's real bag icon in a rank-framed slot (the same picture as the bag), or a plain slot for an unknown id. */
 function giftIcon(item: GiftItem, cls = ''): HTMLElement {
@@ -216,7 +217,7 @@ export function createGifts3d(d: Gifts3dDeps): Gifts3d {
 
   function renderBox(): void {
     const p = frame('Gift box');
-    if (box.length === 0) p.append(el('div', 'gf3d-note', 'No gifts right now.'));
+    if (box.length === 0) p.append(el('div', 'gf3d-note', EMPTY_LINES.giftBox));
     for (const g of box) {
       const row = el('div', 'gf3d-row');
       row.append(line(g.item, giftLine(g)));

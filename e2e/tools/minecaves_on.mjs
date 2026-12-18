@@ -22,7 +22,7 @@ const click = async (sel) => {
 };
 const nm = page.locator('input[type="text"], input:not([type])').first();
 if (await nm.count()) await nm.fill('Tess');
-await click('button:has-text("Next: your room")');
+
 await click('button:has-text("Open my tavern")');
 await page.waitForTimeout(3500);
 await page.evaluate(() => { window.__ph3d.api.state.player.level = 3; void window.__ph3d.mine.askEnter(); });

@@ -1,8 +1,8 @@
 /* H1 TRAVEL MAP (game/travelMap3d.ts): a parchment board with pins, a list of the same places under it, and a Rooms tab. Lantern Dark; targets 44 px. */
 #ui .travel-map .panel-body { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
-#ui .travel-map .tm-tabs { display: flex; gap: 6px; flex: none; }
-#ui .travel-map .tm-tab, #ui .travel-map .tm-sort { flex: 1; min-height: 44px; font-family: var(--font), sans-serif; }
-#ui .travel-map .tm-tab.on, #ui .travel-map .tm-sort.on { border-color: var(--ui-accent, #feae34); color: var(--ui-accent, #feae34); }
+#ui .travel-map .tm-tabs, #ui .town-map .tm-tabs { display: flex; gap: 6px; flex: none; }
+#ui .travel-map .tm-tab, #ui .town-map .tm-tab, #ui .travel-map .tm-sort { flex: 1; min-height: 44px; font-family: var(--font), sans-serif; }
+#ui .travel-map .tm-tab.on, #ui .town-map .tm-tab.on, #ui .travel-map .tm-sort.on { border-color: var(--ui-accent, #feae34); color: var(--ui-accent, #feae34); }
 #ui .travel-map .tm-content { display: flex; flex-direction: column; gap: 8px; flex: none; }
 
 /* The board: cream parchment, a dark warm edge, the drawn land (inline SVG) behind the pins. */

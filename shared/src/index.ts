@@ -48,6 +48,8 @@ export * from './drops.ts';
 export * from './gemStacks.ts';
 export * from './roomDrops.ts';
 export * from './worldType.ts';
+export * from './hotelShape.ts';
+export * from './oldHand.ts';
 export * from './rarityView.ts';
 export * from './gains.ts';
 export * from './seen.ts';

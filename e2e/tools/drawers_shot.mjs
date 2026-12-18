@@ -41,7 +41,7 @@ for (const [name, w, h] of [['phone', 360, 780], ['land', 780, 360], ['desk', 12
   };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")');
   await page.waitForTimeout(3500);
   await page.screenshot({ path: `${out}/${tag}-${name}-0-closed.png` });

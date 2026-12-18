@@ -6,6 +6,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import './boardPanel3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 export interface BoardPanel {
   open(): Promise<void>;
@@ -31,7 +32,7 @@ export function createBoardPanel(h: { ui: HTMLElement; panels: Panels; board(): 
     );
     const reqs = el('div', 'sb-reqs');
     if (!b.commissionsOpen) reqs.appendChild(el('p', 'sb-note', `Requests are pinned here once your tavern reaches renown rank ${b.commissionFromRank}.`));
-    else if (b.requests.length === 0) reqs.appendChild(el('p', 'sb-note', 'No requests pinned up right now.'));
+    else if (b.requests.length === 0) reqs.appendChild(el('p', 'sb-note', EMPTY_LINES.board));
     else
       for (const r of b.requests) {
         const row = el('div', `sb-req${r.filled ? ' done' : ''}`);

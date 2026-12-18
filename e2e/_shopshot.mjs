@@ -17,7 +17,7 @@ for (const [w, h] of [[360, 780], [412, 915]]) {
   const click = async (sel, wait = 600) => { const l = page.locator(sel).first(); if (await l.count()) await l.dispatchEvent('click'); await page.waitForTimeout(wait); };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")', 4000);
   // Plenty of gems so cards show their Buy state (state only in this headless page).
   await page.evaluate(() => { try { const g = window.__ph3d; const p = g?.api?.state?.player ?? g?.api?.s?.player; if (p) p.wallet.gems = 400; } catch {} });

@@ -17,6 +17,7 @@ import { setupCat3d } from './cat/cat3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
+import { addOldHandSetting, markPlayed, offerOldHand, playedBefore } from './game/oldHand3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
@@ -107,7 +108,9 @@ async function start(): Promise<void> {
   const storage3d = plateTrial ? sandboxStorage(prefixedStorage(browserStorage())) : prefixedStorage(browserStorage());
   runWorldEpoch(storage3d, pageSearch(), Date.now()); // GREAT RESET (api/epoch.ts): an old-world save moves to an archive key, then a new game
   startStepTimings(storage3d, performance.now()); // 2.1
+  const veteran = playedBefore(storage3d); // F5-10 OLD-HAND START: read before this start marks the device (game/oldHand3d.ts)
   const game = await openGame3d(storage3d, Date.now, Math.random, () => runCharMaker3d(ui), (a) => (opened = a), startChoice(storage3d));
+  markPlayed(storage3d);
   // START BEHIND YOUR BAR (trial, game/startBar3d.ts): a new bar-start game begins its guide at the tap and its first evening.
   if (game.fresh === 'bar') beginBarStart(storage3d);
   else if (game.fresh) clearBarStart(storage3d);
@@ -225,7 +228,7 @@ async function start(): Promise<void> {
   });
   blocks.setRoom(room);
   // ROOM DROPS: ground items of the room (breaks, harvests, the Drop button), stepped through the GameAPI and drawn here.
-  const avatarAt = (): { x: number; z: number } => ({ x: me.c.root.position.x, z: me.c.root.position.z });
+  const avatarAt = (): { x: number; y: number; z: number } => ({ x: me.c.root.position.x, y: me.c.root.position.y, z: me.c.root.position.z });
   const roomDrops = setupRoomDrops3d({ api, parent: stage.scene, toast, popups, avatar: avatarAt, stepY: p => view.barStepY(p), bagChanged: () => void invRef?.refresh(), active: () => !mine.active && !crypt.active && !realm.active });
   const rackPanel = setupRackPanel3d({ api, ui, panels, toast, view });
   const bagOutfit = setupAvatar3d({ api, ui, panels, me, look: self.look, addEntry: (open) => hud.addToMenu('avatar', 'Avatar', 'Avatar: your look', open), portrait: (url) => hud.setPortrait(url), addWardrobeEntry: (open) => hud.addToMenu('wardrobe', 'Wardrobe', 'Wardrobe: your clothes, saved outfits and sets', open) });
@@ -347,6 +350,9 @@ async function start(): Promise<void> {
   });
   chatBus.on((l) => { if (l.who) names.plates.noteSaid(l.who, performance.now()); });
   const rows = addSettingsRows3d({ names, menu: hud.menu, storage: storage3d, toast, particles, welcome, letter, worldMode, modes, releaseStick: () => input.stick.release(), thumbsChanged: () => stickHint.sync(), snapNow: () => rig.snapNow() });
+  // F5-10 OLD-HAND START: Settings > Controls 'First-hour guide'; a new game on a device that played before is asked once (game/oldHand3d.ts).
+  addOldHandSetting({ api, menu: hud.menu, ui, toast });
+  if (game.fresh && veteran) window.setTimeout(() => offerOldHand({ api, ui, toast }), 2500);
   // A1 INSTALLABLE APP (pwa/pwaClient.ts): the service worker (production only), the 'New version' chip, Settings > App rows.
   // U1: the chip names the new Quill letter and waits while the player is busy (a run, a pour, a panel, the menu, building).
   setupPwa({

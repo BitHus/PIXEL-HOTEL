@@ -10,7 +10,7 @@ const cdp=await ctx.newCDPSession(page);
 const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(p=>({x:p.x,y:p.y,id:p.id,radiusX:8,radiusY:8}))});
 const shot=n=>page.screenshot({path:`${OUT}/${W}-${n}.png`,scale:'css'});
 await page.goto('http://localhost:5391/three.html?e2e'); await page.waitForTimeout(6000);
-if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click();}
+if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Open my tavern').click();}
 await page.waitForTimeout(7000);
 const letter=()=>page.evaluate(()=>{const e=document.querySelector('.letter-env');if(!e)return 'none';const r=e.getBoundingClientRect();return {vis:getComputedStyle(e).visibility,cls:e.className,x:r.x,y:r.y,sq:document.body.classList.contains('in-square3d')}});
 console.log('letter', JSON.stringify(await letter()));

@@ -49,7 +49,7 @@ try {
     page.on('pageerror', (e) => console.error('page error arrival', e.message));
     await page.goto(`http://localhost:${PORT}/three.html?e2e`);
     await page.getByLabel('Display name').fill('Tess', { timeout: 120_000 });
-    await page.getByText('Next: your room').click();
+    
     await page.getByText('Open my tavern').click();
     await page.waitForTimeout(9000);
     await page.screenshot({ path: `${OUT}/${tag}-arrival-game.png` });

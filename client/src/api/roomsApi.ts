@@ -13,6 +13,7 @@ import {
   type Avatar,
   applyStyle,
   setWorldType,
+  reshapeHotel,
   setShown,
   showcaseView,
   returnOrphanShown,
@@ -211,6 +212,15 @@ export const roomsApi = {
     const next = setWorldType(h.state, roomId, type);
     if (!next) return null;
     h.commit(next);
+    return h.roomById(roomId);
+  },
+
+  /** FH-S: the empty level 1 suite in another hotel shape (free); the caller reopens the room. */
+  async reshapeHotel(h: LocalGameAPI, roomId: number, shapeId: string): Promise<Room | null> {
+    const next = reshapeHotel(h.state, roomId, shapeId);
+    if (!next) return null;
+    h.commit(next);
+    if (h.state.currentRoomId === roomId) h.grid = h.buildGrid();
     return h.roomById(roomId);
   },
 

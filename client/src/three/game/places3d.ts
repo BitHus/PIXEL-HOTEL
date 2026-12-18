@@ -36,6 +36,8 @@ import { hallOn } from '../castle/hallFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import { lakeName, parkOn } from '../square/parkFlag.ts';
 import { stageOpen } from './stageStore.ts';
+import { TRAVEL_ROOMS_EVENT } from './travelTabs.ts';
+import { worldsPanel } from '../square/worldsRoute.ts';
 
 /** What a room kind adds: its taps (true = used) and its per-frame update. */
 export interface Place3d {
@@ -335,9 +337,16 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
+    // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
+    town: { here: () => worldsPanel() === 'townMap', open: () => panels.show('townMap') },
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
   panels.add('travel', travel.el, () => travel.refresh(cards()));
+  // P4 ONE TRAVEL SHEET: the Town map's Rooms tab opens this sheet on its Rooms tab.
+  globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, () => {
+    panels.show('travel');
+    travel.showRooms();
+  });
   /** Shows a public room of the Grand Hotel (no api room switch: it is data): fade, the view, the avatar, the room hooks. */
   const showPublic = (scene: PublicScene, at: Point): Promise<boolean> => showData(scene.room, viewItemsOf(scene), at);
   /** Shows a data room (the hotel's public rooms, the castle square): `items` are the pieces the room view draws. */

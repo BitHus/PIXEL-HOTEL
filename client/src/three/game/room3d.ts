@@ -11,6 +11,7 @@ import { createRoomPanel } from '../../ui/roomPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldTypePicker } from './worldTypePicker3d.ts';
+import { hotelShapePicker } from './hotelShapePicker3d.ts';
 import { stageOpen } from './stageStore.ts';
 
 export interface Room3dHooks {
@@ -93,6 +94,17 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
     const stored = (await api.getRoom(room.id)) ?? room;
     const picker = worldTypePicker(stored, { api, changed: () => void draw(), refused: () => toast('That room cannot carry a world type.') });
     if (picker) (panel.el.querySelector('.panel-section') ?? panel.el).append(picker);
+    // FH-S: the hotel shape is picked here now (not in the start flow), only while the suite is empty at level 1.
+    const shapes = hotelShapePicker(stored, h.items(), p.hotelRoomId, {
+      api,
+      changed: (next) => {
+        toast('Your room has its new shape.');
+        panels.close();
+        void h.openRoom(next.id);
+      },
+      refused: () => toast('Only an empty room can change shape.'),
+    });
+    if (shapes) (panel.el.querySelector('.panel-section') ?? panel.el).append(shapes);
     // WG8b: one Garden view line in the tavern (a made pond near the tavern door on your land adds appeal).
     if (tavern?.garden) {
       const line = document.createElement('div');

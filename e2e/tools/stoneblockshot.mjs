@@ -14,7 +14,7 @@ await page.waitForTimeout(3000);
 const click = async (sel) => { const l = page.locator(sel).first(); if (await l.count()) await l.dispatchEvent('click'); await page.waitForTimeout(700); };
 const nm = page.locator('input[type="text"], input:not([type])').first();
 if (await nm.count()) await nm.fill('Tess');
-await click('button:has-text("Next: your room")');
+
 await click('button:has-text("Open my tavern")');
 await page.waitForTimeout(4000);
 const info = await page.evaluate(async () => {

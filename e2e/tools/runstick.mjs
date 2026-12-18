@@ -25,7 +25,7 @@ for (const [name, w, h, touch] of [['phone', 360, 780, true], ['desk', 1280, 800
   };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")');
   await page.waitForTimeout(3500);
   if (mine) await page.evaluate(() => { window.__ph3d.api.state.player.level = 3; void window.__ph3d.mine.askEnter(); });

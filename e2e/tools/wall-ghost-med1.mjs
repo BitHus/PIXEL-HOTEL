@@ -19,7 +19,7 @@ const boot = async (page, q = "") => {
   await page.waitForTimeout(4000);
   if (await page.getByLabel('Display name').count()) {
     await page.getByLabel('Display name').fill('Tess');
-    await page.getByText('Next: your room').click();
+    
     await page.getByText('Open my tavern').click();
   }
   await page.waitForFunction(() => !!window.__ph3d, null, { timeout: 60000 });

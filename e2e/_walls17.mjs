@@ -21,7 +21,7 @@ for (const [W, H] of (process.argv[5] === 'one' ? [[412, 915]] : [[412, 915], [3
   await page.goto(BASE); await page.waitForTimeout(5000);
   if (await page.getByLabel('Display name').count()) {
     await page.getByLabel('Display name').fill('Tess');
-    await page.getByText('Next: your room').click();
+    
     await page.getByText('Open my tavern').click();
   }
   await page.waitForTimeout(6000);

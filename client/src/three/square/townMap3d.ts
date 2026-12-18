@@ -24,6 +24,7 @@ import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
 import { labelShift, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
+import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
 
 export interface TownMapHooks {
   ui: HTMLElement;
@@ -36,6 +37,8 @@ export interface TownMapHooks {
   goExit(id: string): void;
   /** The Travel map (the button under the board). */
   travel(): void;
+  /** P4: the Rooms tab (the Travel sheet on its Rooms tab). */
+  rooms?(): void;
   beach(): void;
   beachSeen(): Promise<SeenMap>;
   /** L2c: true while the carnival is on for this page (absent = off: its road stays a grey road for later). */
@@ -182,7 +185,13 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
 const ARROW: Record<TownExitView['dir'], string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
 export function createTownMap3d(h: TownMapHooks): TownMap3d {
-  const shell = panelShell(h.ui, 'town-map', 'Town map');
+  // P4 ONE TRAVEL SHEET (game/travelTabs.ts): titled Travel like the Travel map, with the same Town / Places / Rooms strip on top.
+  const shell = panelShell(h.ui, 'town-map', TRAVEL_SHEET_TITLE);
+  const sheetTabs = travelTabStrip(travelTabsShown(true), (t) => {
+    if (t === 'places') h.travel();
+    else if (t === 'rooms') h.rooms?.();
+  });
+  sheetTabs.light('town');
   const board = el('div', 'tw-board');
   const scroller = el('div', 'tw-scroll');
   const stage = el('div', 'tw-stage');
@@ -226,7 +235,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   tools.append(zOut, zIn, zMe, note);
   const routes = el('div', 'tw-routes');
   routes.append(beach, travel);
-  shell.body.append(board, tools, legend, routes);
+  shell.body.append(sheetTabs.el, board, tools, legend, routes);
 
   let pinEls: HTMLButtonElement[] = [];
   /** The town's width / height in cells (the stage keeps it). */

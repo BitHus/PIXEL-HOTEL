@@ -274,7 +274,7 @@ NOT SEEN: real phone, Firefox, a catch or the reel, the plaza by eye per hour be
 
 ## OWNER 8 Dec
 - [~] (8 Dec SQ6: the castle is finished from behind; the other town buildings from all sides not checked) CASTLE BACK is a bare box (the camera rotates, so you see it); check every town building from all sides. With the SQ6 artist.
-- [ ] 360x780: the guide card draws over the title of tall dialogs (crypt door, mine lift). S.
+- [x] 360x780: the guide card draws over the title of tall dialogs (crypt door, mine lift). S. FIXED 18 Dec (FH-S: the card steps aside while a dialog is open).
 
 ## LIVE SMOKE 8 DEC (https://pocketbarrel.com, commit 99a195e6; headless Chromium with GPU, fresh profiles, 412x915 and 360x780 touch dpr 2, real taps and holds; no account made, nothing submitted; shots docs/art-sheets/live-smoke-8dec/, a* = 412, b* = 360, c* = third fresh profile 412)
 PASSED: new player (maker, hotel room, starts inside the tavern), 2 guests served by touch at both sizes, Menu, Castle Square (anonymous watch socket answers, members [] = nobody online, so other players were NOT seen), reload keeps the save (coins, level), 0 console errors, 0 failed requests, 0 responses >= 400, only pocketbarrel.com + server.pocketbarrel.com contacted, privacy page opens.

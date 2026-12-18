@@ -421,6 +421,8 @@ export interface GameAPI extends RealmGameAPI {
   getPlayer(): Promise<Player>;
   /** STAGED DISCOVERY (staging.ts): which places and side features this save shows now, and the next one to come. */
   getStaging(): Promise<StageView>;
+  /** F5-10 OLD-HAND START (oldHand.ts): true = 'skip the guide, open what I had' (a staged save opens everything); false = the Settings undo (stages it again). False = refused. */
+  setOldHand(on: boolean): Promise<boolean>;
   /** The room the player was in last (a new player starts in the hotel room). */
   currentRoomId(): Promise<number>;
   /** Enter a room and get its full state. The own avatar stands in the door zone. */
@@ -477,6 +479,8 @@ export interface GameAPI extends RealmGameAPI {
   applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null>;
   /** TW0 / R5-1: tags one of the player's visitable rooms (the suite) with a world type, or clears it with null (free). Null = refused. */
   setWorldType(roomId: number, type: WorldType | null): Promise<Room | null>;
+  /** FH-S: the player's hotel room in another shape, free, only while it is empty at level 1 (hotelShape.ts). Null = refused. */
+  reshapeHotel(roomId: number, shapeId: string): Promise<Room | null>;
   /** L20 GIFTS (net/gift.ts), the save side only (the server side is the cloud API): the bag things that may be sent now. */
   giftable(): Promise<GiftItem[]>;
   /** L20: takes ONE out of the bag for a gift to `to` under the send key (ledger 'gift'); false = refused (blocked, not in the bag, one pending). */

@@ -1,6 +1,6 @@
 // 3D NEW GAME: the character maker of client/three.html (a new 3D save only). Step 1: the chunky avatar big and live in
 // 3D (drag or the arrows to turn it), the look pickers (pickers3d.ts), the display name (the tavern is "<Name>'s Tavern").
-// Step 2: the hotel room shape, as in 2D (the tavern is one fixed shape). Resolves with the choice; createPlayer checks it
+// FH-S: no step 2 any more; the hotel gets the default shape (pick another in the empty suite's Room panel). Resolves; createPlayer checks it
 // again. Phone first (360 x 780): preview on top, a bottom sheet with the pickers; desktop: preview left, panel right.
 import './charMaker3d.css';
 import {
@@ -66,11 +66,10 @@ function roundBtn(text: string, label: string, on: () => void): HTMLButtonElemen
   return b;
 }
 
-/** The whole new-game setup on the 3D page: character, then the hotel shape. */
+/** The whole new-game setup on the 3D page: the character (the hotel shape is the default, picked later in the suite). */
 export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LOOK): Promise<NewPlayerChoice> {
   return new Promise((resolve) => {
     let look: AvatarLook = { ...start };
-    let hotelShape = '';
     const root = el('div', 'cm3d');
     root.setAttribute('role', 'dialog');
     root.setAttribute('aria-label', 'Make your character');
@@ -91,7 +90,7 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     turns.append(roundBtn('⟲', 'Turn left', () => preview.turn(-1)), dice, roundBtn('⟳', 'Turn right', () => preview.turn(1)));
     stageArea.append(preview.el, title, turns);
 
-    // ---------- The panel: step 1 (name + look), step 2 (room shape) ----------
+    // ---------- The panel: name + look (one step since FH-S) ----------
     const panel = el('div', 'ui-panel cm3d-panel');
     const stepLine = el('div', 'cm3d-step');
 
@@ -120,42 +119,16 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       preview.setLook(next);
     });
     pickers.setLook(look);
-    const next = textButton(INTRO_TEXT.next, () => {
-      if (!cleanDisplayName(name.value)) {
+    // FH-S (LF12 part, owner OK 14 Dec): ONE step; the hotel shape is the default here and picked later in the Room panel of
+    // the empty suite (game/hotelShapePicker3d.ts).
+    const hotelShape = shapesFor('hotel')[0]?.id ?? '';
+    const go = textButton(INTRO_TEXT.go, () => {
+      const clean = cleanDisplayName(name.value);
+      if (!clean) {
         problem.textContent = INTRO_TEXT.nameMissing; // the line above already says the rule (start-up pass: one short line)
         name.focus();
         return;
       }
-      show(2);
-    }, 'primary cm3d-go');
-    name.addEventListener('keydown', (e) => e.key === 'Enter' && next.click());
-    const foot1 = el('div', 'cm3d-foot');
-    foot1.append(next);
-    // EI-R2: the maker GIVES the top and legs you pick (real wardrobe items); the other start pieces wait at the tailor.
-    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', INTRO_TEXT.keepHint));
-
-    // Step 2
-    const step2 = el('div', 'cm3d-page');
-    const grid = el('div', 'cm3d-shapes');
-    const shapes = shapesFor('hotel');
-    hotelShape = shapes[0]?.id ?? '';
-    const cards = shapes.map((shape) => {
-      const card = el('button', 'cm3d-shape');
-      card.type = 'button';
-      card.append(shapePlan(shape, 120, 84), el('span', 'cm3d-shape-name', shape.name));
-      card.addEventListener('click', () => {
-        hotelShape = shape.id;
-        for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
-      });
-      grid.appendChild(card);
-      return [shape.id, card] as const;
-    });
-    for (const [id, c] of cards) c.classList.toggle('selected', id === hotelShape);
-    step2.append(el('h2', 'cm3d-h2', INTRO_TEXT.roomTitle), el('div', 'cm3d-sub', INTRO_TEXT.roomSub), grid);
-    const back = textButton(INTRO_TEXT.back, () => show(1), 'cm3d-back');
-    const go = textButton(INTRO_TEXT.go, () => {
-      const clean = cleanDisplayName(name.value);
-      if (!clean) return show(1);
       disposeThumbs();
       // INTRO POLISH: a warm fade into the tavern instead of a hard cut (the game builds under it; reduced motion = gone at once).
       root.classList.add('leaving');
@@ -167,21 +140,17 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
       // ONBOARD-1: a blank innName = the derived "<Name>'s Tavern" (configForChoice).
       resolve({ name: clean, innName: '', look, hotelShape });
     }, 'primary cm3d-go');
-    const foot2 = el('div', 'cm3d-foot');
-    foot2.append(back, go);
+    name.addEventListener('keydown', (e) => e.key === 'Enter' && go.click());
+    const foot1 = el('div', 'cm3d-foot');
+    foot1.append(go);
+    // EI-R2: the maker GIVES the top and legs you pick (real wardrobe items); the other start pieces wait at the tailor.
+    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', INTRO_TEXT.keepHint));
 
-    const show = (n: 1 | 2): void => {
-      stepLine.textContent = n === 1 ? INTRO_TEXT.step1 : INTRO_TEXT.step2;
-      step1.hidden = n !== 1;
-      foot1.hidden = n !== 1;
-      step2.hidden = n !== 2;
-      foot2.hidden = n !== 2;
-      root.dataset.step = String(n);
-    };
+    stepLine.textContent = INTRO_TEXT.step1;
+    root.dataset.step = '1';
     const scroll = el('div', 'cm3d-scroll');
-    scroll.append(step1, step2);
-    panel.append(stepLine, scroll, foot1, foot2);
-    show(1);
+    scroll.append(step1);
+    panel.append(stepLine, scroll, foot1);
 
     root.append(stageArea, panel);
     parent.appendChild(root);

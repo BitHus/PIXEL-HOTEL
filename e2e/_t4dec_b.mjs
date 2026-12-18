@@ -10,7 +10,7 @@ const shot=n=>page.screenshot({path:`${OUT}/${W}-${n}.png`,scale:'css'});
 const cdp=await ctx.newCDPSession(page);
 const touch=(type,pts)=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:pts.map(p=>({x:p.x,y:p.y,id:p.id,radiusX:8,radiusY:8}))});
 await page.goto('https://pocketbarrel.com/?e2e&controls=thumbs'); await page.waitForTimeout(4000);
-await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click(); await page.waitForTimeout(6000);
+await page.getByLabel('Display name').fill('Tess'); await page.getByText('Open my tavern').click(); await page.waitForTimeout(6000);
 const th=page.locator('button:visible:has-text("Thanks")').first(); if(await th.count()) await th.tap().catch(()=>{});
 await page.evaluate(()=>{void window.__ph3d.crypt.askEnter();}); await page.waitForTimeout(1200);
 await page.getByRole('button',{name:'Enter'}).click(); await page.waitForTimeout(3500);

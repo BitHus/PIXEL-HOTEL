@@ -8,7 +8,7 @@ test.use({ viewport: { width: 412, height: 915 }, hasTouch: true, isMobile: true
 async function newGame(page: Page): Promise<void> {
   await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&stage=0` : '/three.html?e2e&stage=0');
   await page.getByLabel('Display name').fill('Tess');
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(6000);
 }

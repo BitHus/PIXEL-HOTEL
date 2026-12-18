@@ -5,7 +5,7 @@ import { ARRIVAL_FROM_SCALE, arrivalGlide, glideScale, INTRO_TEXT, WELCOME_LINES
 describe('intro copy', () => {
   it('keeps every line short and every button at most 3 words', () => {
     for (const t of Object.values(INTRO_TEXT)) expect(wordCount(t)).toBeLessThanOrEqual(8);
-    for (const b of [INTRO_TEXT.play, INTRO_TEXT.next, INTRO_TEXT.back, INTRO_TEXT.go]) expect(wordCount(b)).toBeLessThanOrEqual(3);
+    for (const b of [INTRO_TEXT.play, INTRO_TEXT.go]) expect(wordCount(b)).toBeLessThanOrEqual(3);
   });
 
   it('says tavern, never inn, and asks no tavern name', () => {
