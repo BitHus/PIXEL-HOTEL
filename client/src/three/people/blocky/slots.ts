@@ -15,7 +15,7 @@ import { glintGeo } from './rarityFx.ts';
 import { capeSpec } from './clothes.ts';
 import { BACK_MI6 } from './backPieces.ts';
 import { addDrape } from './drape.ts';
-import { flatPoly, oval, ring } from './shapes.ts';
+import { curve, flatPoly, oval, ring } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
 
 type F = BlockyBuilder;
@@ -454,4 +454,118 @@ HAND.toasting_fork = (f, a, b) => {
   const [bx, by] = at(0.66);
   f.box('handL', 0.17, 0.17, 0.035, 'tan', bx, by, 0.03, { r: 0.04, s: 0, rz: lean });
   f.box('handL', 0.13, 0.13, 0.04, 'butter', bx, by, 0.03, { r: 0.03, s: 0, rz: lean });
+};
+
+// ---------- MI-16 FACES AND FOOTWEAR (19 Dec) ----------
+// common (butter + tan): a CHEWING STRAW out of the right corner of the mouth, poking up and out past the cheek (the outline), a tan
+// grain head on its tip.
+FACE.chewing_straw = (f, a, b) => {
+  const F = faceLines(f.P);
+  const z = f.P.headD / 2 + 0.02;
+  const rz = -1.05;
+  const len = 0.46;
+  const [dx, dy] = [Math.sin(-rz), Math.cos(rz)];
+  const [x0, y0] = [0.05, F.mouthY];
+  f.box('head', 0.028, len, 0.028, a, x0 + (dx * len) / 2, y0 + (dy * len) / 2, z, { s: 0, rz });
+  const [tx, ty] = [x0 + dx * len, y0 + dy * len];
+  f.ball('head', 0.04, b, tx, ty, z, 0.8, 1.6, 0.8, 1, { rz });
+  for (const k of [-1, 1]) f.spike('head', 0.03, 0.07, 0.02, b, tx - dx * 0.03, ty - dy * 0.03 + k * 0.02, z, { rz: rz + k * 0.7 });
+};
+// rare (Master Builder, orange + cyan, SHEEN): DUST GOGGLES: two thick copper rims round the eyes (the eyes show through), a bridge, a
+// walnut strap round the head and a brass clamp standing out on each side (the outline); a cyan SHEEN glint on each lens.
+FACE.dust_goggles = (f, a, b) => {
+  const P = f.P;
+  const F = faceLines(P);
+  const z = P.headD / 2 + 0.016;
+  for (const [, sx] of SIDES) {
+    f.add('head', ring(0.11, 0.075, 7), a, sx * F.eyeX, F.eyeY, z, { kind: 'metal' });
+    f.add('head', oval(0.045, 0.035, 5), b, sx * F.eyeX - 0.05, F.eyeY + 0.05, z + 0.003, { kind: 'sheen' });
+    f.ball('head', 0.07, a, sx * (P.headW / 2 + 0.05), F.eyeY, P.headD / 2 - 0.12, 1, 0.9, 0.9, 1, { kind: 'metal' });
+  }
+  f.box('head', F.eyeX * 2 - 0.2, 0.035, 0.02, a, 0, F.eyeY + 0.01, z, { s: 0, kind: 'metal' });
+  f.span('head', P.headW + 0.03, F.eyeY - 0.035, F.eyeY + 0.035, P.headD + 0.03, 'walnut', 0, 0, { r: 0.16, top: 0.01, bot: 0.01, s: 0 });
+};
+// ultra rare (steel + cyan, TWINKLE + GLOW): a MOON MASK: a steel-blue band over both eyes with dark eye holes ringed in GLOWING cyan, and a
+// big silver crescent moon rising beside the left of the head (the outline), three star glints round it.
+FACE.moon_mask = (f, a, b) => {
+  const P = f.P;
+  const F = faceLines(P);
+  const z = P.headD / 2 + 0.016;
+  const w = P.headW / 2 + 0.03;
+  for (const sx of [1, -1]) {
+    const pts: Pt[] = [[0, F.eyeY - 0.06], [sx * (F.eyeX + 0.1), F.eyeY - 0.1], [sx * w, F.eyeY], [sx * (w - 0.04), F.eyeY + 0.11], [sx * F.eyeX, F.eyeY + 0.12], [0, F.eyeY + 0.07]];
+    f.add('head', flatPoly(sx > 0 ? pts : [...pts].reverse()), a, 0, 0, z);
+    f.add('head', oval(0.085, 0.07, 6), b, sx * F.eyeX, F.eyeY, z + 0.004, { kind: 'glow' });
+  }
+  const cx = -P.headW / 2 - 0.08;
+  const cy = F.eyeY + 0.14;
+  f.add('head', curve(0.54, 0.2, 0.12, 4), 'silver', cx, cy, P.headD / 2 - 0.08, { rz: -PI / 2, kind: 'metal' });
+  f.add('head', oval(0.05, 0.05, 5), b, cx - 0.1, cy, P.headD / 2 - 0.075, { kind: 'glow' });
+  for (const [x, y, seed] of [[cx + 0.12, cy + 0.3, 71], [w + 0.06, F.eyeY + 0.2, 73]] as const) f.add('head', glintGeo(0.045, seed), 'white', x, y, z + 0.02, { kind: 'spark' });
+};
+
+// common (Master Builder, walnut + steel): HOBNAIL BOOTS: a chunky walnut work boot with a square toe well past the foot, a steel toe
+// cap, a dark sole with a row of steel nail heads along its side and a short shaft.
+SHOES.hobnail_boots = (f, a, b) => {
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.025;
+  for (const [s, sx] of SIDES) {
+    f.span(`shin${s}`, w, y + 0.03, y + 0.12, w + 0.1, a, 0, 0.045, { r: 0.04, s: 0 });
+    f.span(`shin${s}`, w - 0.01, y + 0.1, y + 0.2, w - 0.01, a, 0, 0, { r: 0.04, s: 0 });
+    f.span(`shin${s}`, w + 0.015, y, y + 0.035, w + 0.12, 'outline', 0, 0.045, { r: 0.02, top: 0.006, bot: 0.006, s: 0 });
+    f.box(`shin${s}`, w + 0.01, 0.07, 0.07, b, 0, y + 0.075, 0.045 + (w + 0.1) / 2 - 0.03, { r: 0.025, s: 0, kind: 'metal' });
+    for (const dz of [-0.05, 0.03, 0.11]) f.ball(`shin${s}`, 0.014, b, sx * ((w + 0.02) / 2 + 0.004), y + 0.018, dz, 1, 1, 1, 1, { kind: 'metal' });
+  }
+};
+// rare (steel + gold, SHEEN): STEEL SABATONS: plate shoes of three overlapping steel lames over the instep, a long pointed steel toe
+// reaching well past the foot (the outline), a gold SHEEN rivet on the ankle plate.
+SHOES.steel_sabatons = (f, a, b) => {
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.015;
+  for (const [s] of SIDES) {
+    f.span(`shin${s}`, w, y, y + 0.1, w + 0.08, a, 0, 0.035, { r: 0.035, s: 0, kind: 'metal' });
+    for (const [i, dz] of [[0, 0.02], [1, 0.07], [2, 0.12]] as const) f.box(`shin${s}`, w + 0.015 - i * 0.02, 0.05, 0.07, a, 0, y + 0.09 - i * 0.015, dz, { r: 0.02, s: 0, kind: 'metal', rx: -0.35 });
+    f.spike(`shin${s}`, w * 0.7, 0.29, 0.06, a, 0, y + 0.035, 0.07 + w / 2, { rx: PI / 2 - 0.08, kind: 'metal' });
+    f.span(`shin${s}`, w + 0.03, y + 0.1, y + 0.2, w + 0.03, a, 0, 0, { r: 0.03, s: 0, kind: 'metal' });
+    f.box(`shin${s}`, 0.05, 0.05, 0.02, b, 0, y + 0.15, (w + 0.03) / 2 + 0.008, { s: 0, kind: 'sheen' });
+  }
+};
+// ultra rare (navy + butter, TWINKLE + GLOW): STARSTEP BOOTS: soft navy boots with a butter line on the cuff, a GLOWING star on each toe and a
+// pair of glowing butter star-fins at each ankle spreading out past the legs (the outline); one glint winks on each foot.
+SHOES.starstep_boots = (f, a, b) => {
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.025;
+  for (const [s, sx] of SIDES) {
+    f.span(`shin${s}`, w, y, y + 0.16, w + 0.09, a, 0, 0.04, { r: 0.05, top: 0.045, bot: 0.012, s: 1 });
+    f.box(`shin${s}`, w + 0.01, 0.022, 0.01, b, 0, y + 0.135, 0.04 + (w + 0.09) / 2 - 0.004, { s: 0 });
+    f.add(`shin${s}`, oval(0.09, 0.09, 5), b, 0, y + 0.07, 0.04 + (w + 0.09) / 2 + 0.004, { rz: PI / 10, kind: 'glow' });
+    const ox = sx * (w / 2 + 0.03);
+    const fin: Pt[] = [[0, 0], [0.26, -0.02], [0.36, 0.08], [0.3, 0.2], [0.04, 0.1]];
+    // two feathers per ankle: the long one navy like the boot (so boot and wing read as one shape), the short one glowing butter in front
+    const up = 0.35;
+    for (const [dy, k, c, dz] of [[0.06, 1.05, a, -0.012], [0.06, 0.62, b, -0.004]] as const) {
+      const pts = fin.map(([x, yy]) => [sx * k * (x * Math.cos(up) - yy * Math.sin(up)), k * (x * Math.sin(up) + yy * Math.cos(up))] as Pt);
+      f.add(`shin${s}`, flatPoly(sx > 0 ? pts : [...pts].reverse()), c, ox, y + dy, dz, c === b ? { kind: 'glow' } : {});
+    }
+    f.add(`shin${s}`, glintGeo(0.04, 74 + (sx > 0 ? 1 : 0)), 'white', ox + sx * 0.2, y + 0.24, 0.02, { kind: 'spark' });
+  }
+};
+
+// common (Master Builder, steel + walnut): a MASON'S TROWEL held out low: a walnut handle with a steel ferrule, a bent steel tang and a
+// broad pointed steel blade with a grey dab of mortar on it.
+HAND.mason_trowel = (f, a, b) => {
+  const lean = 0.55;
+  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const [hx, hy] = at(0.03);
+  f.box('handL', 0.06, 0.2, 0.06, b, hx, hy, 0.03, { r: 0.02, s: 0, rz: lean });
+  const [fx, fy] = at(0.15);
+  f.box('handL', 0.07, 0.04, 0.07, a, fx, fy, 0.03, { s: 0, rz: lean, kind: 'metal' });
+  // the cranked tang: up out of the ferrule, then out to the side, so the blade sits beside the handle line (it reads as a trowel, not a spear)
+  const [ox, oy] = [-Math.cos(lean), -Math.sin(lean)];
+  const [tx, ty] = at(0.2);
+  f.box('handL', 0.11, 0.025, 0.025, a, tx + ox * 0.05, ty + oy * 0.05, 0.03, { s: 0, rz: lean, kind: 'metal' });
+  const [cx, cy] = at(0.36);
+  const [bx, by] = [cx + ox * 0.1, cy + oy * 0.1];
+  f.box('handL', 0.26, 0.3, 0.025, a, bx, by, 0.03, { r: 0.01, s: 0, rz: lean, taperTop: 0.25, kind: 'metal' });
+  f.ball('handL', 0.075, 'slate', bx, by - 0.04, 0.06, 1.3, 0.8, 0.6, 1, { rz: lean });
 };

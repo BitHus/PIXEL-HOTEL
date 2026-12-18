@@ -1034,3 +1034,43 @@ Object.assign(OUTER, {
     for (const [x, yy, z, seed] of [[-rx + 0.04, y + 0.06, 0.03, 61], [rx - 0.05, y + 0.04, 0.05, 62], [0.06, y - h * 0.3, rz + 0.04, 63]] as const) glint(f, 'chest', 'white', 0.045, seed, x, yy, z);
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// ---------- MI-16 FACES AND FOOTWEAR (19 Dec): two outer pieces ----------
+Object.assign(OUTER, {
+  // common (Master Builder, tan + steel): a thick leather MASON'S APRON: a bib on the chest on a walnut neck strap, the skirt to the knee
+  // with a walnut pocket band, a steel chisel standing up out of the pocket, and a small steel hammer hung
+  // on the right hip outside the leg (the outline).
+  mason_apron: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    const h = P.torsoH;
+    plate(f, a, P.torsoW * 0.6, h * 0.12, h * 0.86, 0, 0.03, 1);
+    for (const sx of [-1, 1]) f.box('chest', 0.035, h * 0.3, 0.02, 'walnut', sx * P.torsoW * 0.24, h * 0.92, frontZ(f, h * 0.92) + 0.01, { s: 0, rz: -sx * 0.25 });
+    if (!f.belted) belt(f, 'walnut', b);
+    const z = Math.max(P.torsoD / 2 + 0.03, (f.hemFront ?? 0) + 0.016);
+    const rx = f.hemFront ? -0.12 : 0;
+    const H = drop(f, 0.62);
+    f.box('hips', P.torsoW * 0.8, H, 0.03, a, 0, 0.03 - H / 2, z, { r: 0.014, s: 0, rx });
+    const py = 0.03 - H * 0.42;
+    f.box('hips', P.torsoW * 0.7, H * 0.26, 0.026, 'walnut', 0, py, z + 0.02, { r: 0.01, s: 0, rx });
+    f.box('hips', 0.035, 0.13, 0.03, b, -0.07, py + 0.07, z + 0.01, { s: 0, kind: 'metal' });
+    // the hammer on the right hip: an oak haft hanging down, the steel head across it
+    const hx = P.torsoW / 2 + 0.06;
+    f.box('hips', 0.04, 0.22, 0.04, 'oak', hx, -0.13, 0.02, { s: 0 });
+    f.box('hips', 0.15, 0.06, 0.06, b, hx, -0.03, 0.02, { r: 0.012, s: 0, kind: 'metal' });
+  },
+  // rare (red + gold, SHEEN): a HERALD'S SASH: a broad red band from the right shoulder across the chest to the left hip (front and
+  // back), a gold medallion on the chest (the one sheen accent), and a big bow at the left hip whose two loops stand out past the hand
+  // (the outline) with two tails hanging below.
+  herald_sash: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    const h = P.torsoH;
+    for (const dir of [1, -1]) f.box('chest', 0.1, h * 1.3, 0.024, a, 0, h * 0.48, dir * (frontZ(f, h * 0.48) + 0.016), { r: 0.012, s: 0, rz: 0.62, rx: dir * lean(f) });
+    f.add('chest', oval(0.09, 0.09, 8), b, 0.02, h * 0.56, frontZ(f, h * 0.56) + 0.034, { rx: lean(f), kind: 'sheen' });
+    f.add('chest', ring(0.065, 0.045, 8), 'walnut', 0.02, h * 0.56, frontZ(f, h * 0.56) + 0.038, { rx: lean(f) });
+    const bx = -(P.torsoW / 2 + 0.05);
+    f.ball('hips', 0.05, a, bx, 0.0, 0.06, 1, 1, 0.8, 1);
+    for (const [sx, rz] of [[-1, 0.35], [1, -0.35]] as const) f.add('hips', oval(0.22, 0.13, 8), a, bx + sx * 0.12, 0.02, 0.07, { rz });
+    for (const [dx, rz] of [[-0.04, 0.25], [0.03, -0.15]] as const) f.box('hips', 0.06, 0.2, 0.02, a, bx + dx, -0.11, 0.07, { s: 0, rz });
+    f.box('hips', 0.07, 0.025, 0.025, b, bx - 0.065, -0.21, 0.07, { s: 0, rz: 0.25, kind: 'metal' });
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

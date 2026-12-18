@@ -85,6 +85,16 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   // ART POLISH 18 DEC: the felt boots from the side like the other boots; the shawl hangs square on
   felt_boots: { turn: 1.1, lift: -0.25 },
   ember_shawl: { turn: 0.12, lift: -0.4 },
+  // MI-16 (19 Dec): boots from the side like the other boots, masks and goggles square on, the trowel across the square
+  hobnail_boots: { turn: 1.2, lift: -0.25 },
+  steel_sabatons: { turn: 1.3, lift: -0.25 },
+  starstep_boots: { turn: 0.3, lift: 0.42 },
+  dust_goggles: { turn: 0, lift: -0.55 },
+  moon_mask: { turn: 0, lift: -0.55 },
+  chewing_straw: { turn: 0, lift: -0.55 },
+  mason_trowel: { turn: 0.3, roll: -0.6 },
+  herald_sash: { turn: 0.12, lift: -0.4 },
+  mason_apron: { turn: 0.12, lift: -0.4 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {

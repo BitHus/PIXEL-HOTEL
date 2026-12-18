@@ -188,6 +188,9 @@ const A2: [string, keyof Look][] = [
   ['hatchet', 'hand'], ['pauldrons', 'top'], ['fur_mantle', 'outer'], ['jester_cap', 'hat'],
   // EI-A3 piece 19 (18 Dec): the keg pack (renown rank 2 gift)
   ['keg_pack', 'back'],
+  // MI-16 (19 Dec): faces and footwear (Master Builder set + pack pieces)
+  ['chewing_straw', 'face'], ['dust_goggles', 'face'], ['moon_mask', 'face'], ['hobnail_boots', 'shoesStyle'], ['steel_sabatons', 'shoesStyle'],
+  ['starstep_boots', 'shoesStyle'], ['mason_apron', 'outer'], ['herald_sash', 'outer'], ['mason_trowel', 'hand'],
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);

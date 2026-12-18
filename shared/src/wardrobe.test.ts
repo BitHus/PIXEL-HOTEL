@@ -173,10 +173,10 @@ describe('EI-R1 pack pools and odds (owner L19 Q6)', () => {
     const rare = packOdds(getPack('rare_clothes')!);
     // EI-R2: the new pack pieces (moth wings, orb staff; poncho, bell skirt, bedroll pack, scarf; ruff, lantern, cape, pointed hat).
     expect(rare.find((r) => r.rank === 'legendary')!.items.map((i) => i.id).sort()).toEqual(['ember_robe', 'moth_wings']);
-    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['ember_shawl', 'gilded_slippers', 'half_mask', 'moonweave', 'orb_staff', 'wayfarer_cloak']); // MI-15: + the ember shawl
+    expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['ember_shawl', 'gilded_slippers', 'half_mask', 'moon_mask', 'moonweave', 'orb_staff', 'starstep_boots', 'wayfarer_cloak']); // MI-15: + the ember shawl; MI-16: + moon mask, starstep boots
     const common = packOdds(getPack('common_clothes')!);
     expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'bedroll_pack', 'bell_skirt', 'hoodie', 'long_scarf', 'overalls', 'poncho', 'quiver']);
     // MI-10: + the outfit rares (plumed beret, motley doublet, lute, peddler's pack; 18 Dec: the woodsman's cap, leaf jerkin and vine wrap moved to deeds).
-    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'candle_crown', 'hand_lantern', 'jerkin', 'kilt', 'lute', 'monocle', 'motley_doublet', 'peddler_pack', 'pilgrim_cape', 'plumed_beret', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape']); // MI-15: + the candle crown
+    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'candle_crown', 'dust_goggles', 'hand_lantern', 'herald_sash', 'jerkin', 'kilt', 'lute', 'monocle', 'motley_doublet', 'peddler_pack', 'pilgrim_cape', 'plumed_beret', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape', 'steel_sabatons']); // MI-15: + the candle crown; MI-16: + goggles, sash, sabatons
   });
 });

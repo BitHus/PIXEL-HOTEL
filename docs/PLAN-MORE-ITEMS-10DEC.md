@@ -332,6 +332,9 @@ Why: small things to hunt, with Book pages, from two sources that exist. ONE fra
 - PRESSED BLOOMS: a wall frame (24 x 4) per crop, 13 today (19 after MI-8). Workshop: 1 of the crop, glass 1, wood 1. Rank = the crop's rank; ultra rare frames get a gilt edge and a slow shimmer. Each is its own furniture row, so the Book furniture tab and a wall of frames show the collection. No gems.
 - WILD CURIOS: 8 small decor pieces added to the daily wild finds list (dailyFinds.json decor; every N-th find, no repeats until the list ends): Bird nest (on surface, common), Feather jar (on surface, common), Spiral shell (on surface, common), Pebble stack (32 x 32, common), Lucky horseshoe (wall 24 x 4, common), Acorn garland (wall 40 x 4, rare), Amber bug (on surface, rare; resin drop with a beetle inside), Fox skull (on surface, rare). inCatalog false; found only. The daily-find gate (balanceRealm.test.ts) holds: items only, 0 gems.
 
+### MI-16 FACES AND FOOTWEAR (clothes, 9 pieces, built 19 Dec; NOTES MI-16)
+Chewing straw, hobnail boots, mason's apron, mason's trowel (tailor); dust goggles, steel sabatons, herald's sash (pack rares); moon mask, starstep boots (Rare Clothes Pack ultra rares); Master Builder set. Clothes because new furniture ids need a SAVE bump (saveIds.test).
+
 ### MI-14 BARD'S CORNER (furniture with tunes, 9 pieces, M)
 Why: three pieces play music today; a small stage makes a tavern feel alive and gives the bard set (MI-10) a home. Tunes are data (tunes.json).
 

@@ -11,6 +11,7 @@
     { "id": "wandering_bard", "name": "Wandering Bard", "color": "rose", "loop": "tavern", "pieces": ["plumed_beret", "motley_doublet", "striped_hose", "lute"] },
     { "id": "market_peddler", "name": "Market Peddler", "color": "butter", "loop": "square", "pieces": ["peddler_hat", "patch_coat", "coin_purse", "peddler_pack"] },
     { "id": "greenfinger", "name": "Greenfinger", "color": "green", "loop": "splicing", "pieces": ["flower_crown", "leaf_jerkin", "vine_wrap", "greenleaf_wings"] },
-    { "id": "hearth_host", "name": "Hearth Host", "color": "orange", "loop": "tavern", "pieces": ["candle_crown", "ember_shawl", "felt_boots", "toasting_fork"] }
+    { "id": "hearth_host", "name": "Hearth Host", "color": "orange", "loop": "tavern", "pieces": ["candle_crown", "ember_shawl", "felt_boots", "toasting_fork"] },
+    { "id": "master_builder", "name": "Master Builder", "color": "steel", "loop": "land", "pieces": ["dust_goggles", "mason_apron", "hobnail_boots", "mason_trowel"] }
   ]
 }

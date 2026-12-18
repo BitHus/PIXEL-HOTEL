@@ -113,3 +113,10 @@ export const HEARTH_HOST_PIECES: readonly string[] = ['felt_boots', 'toasting_fo
 export const HEARTH_SUPPER_DISHES: readonly string[] = [
   'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
 ];
+
+/** MI-16 FACES AND FOOTWEAR (19 Dec): 9 clothes for the three thinnest slots (face, shoes, outer) and a hand tool (clothing.json). Commons at
+ *  Sela's tailor (gems, a sink), rares and ultra rares in the clothes packs (rank first, then the piece: pack rank odds unchanged). Four of them
+ *  make the Master Builder set (clothingSets.json, loop land). Looks only, no money, no new id that save repair keeps (no SAVE bump). */
+export const MI16_PIECES: readonly string[] = [
+  'chewing_straw', 'dust_goggles', 'moon_mask', 'hobnail_boots', 'steel_sabatons', 'starstep_boots', 'mason_apron', 'herald_sash', 'mason_trowel',
+];
