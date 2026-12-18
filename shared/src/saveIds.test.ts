@@ -16,7 +16,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   61: '660:e8a58c91', // + MI-9 CLAW SECOND SHELF (12 prizes) + MI-13 PRESSED BLOOMS (19 frames) and WILD CURIOS (8): 39 furniture types
   62: '740:06d42eb1', // + SPLICE TREE S3: 40 blocks (madder, weld, woad, marigold, sap green, mulberry, gall ink, 33 dyed blocks) and their 40 seeds
   63: '748:c4224be6', // + MI-15 HEARTH SUPPER: 8 furniture types (log basket ... ember punch bowl)
-  // 64 = SPLICE TREE S4 (branch next/splice-s4-content: '850:1c86531a'). After that merge, 65 = '865:<recompute>' (s4 + the 15 finds).
+  // 64 = SPLICE TREE S4 (branch next/splice-s4-content: '850:1c86531a'). After that merge, 65 = '865:cfa91429' (s4 + the 15 finds; computed 18 Dec on a trial merge of both branches).
   65: '763:d4802caf', // + BIG-LAND-4 WILD FINDS: 15 blocks (wild bush ... ice crystal, fairy cap), no seeds
 };
 
