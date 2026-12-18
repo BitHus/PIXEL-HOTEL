@@ -14,8 +14,23 @@ import { isTrophy } from './trophyIds.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'commissions', 'castle', 'tailor', 'lake', 'workshop', 'crypt', 'book', 'cellar', 'cravings', 'carnival', 'skills', 'mine', 'claw', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'lake', 'crypt', 'mine', 'commissions', 'workshop', 'quests', 'castle', 'tailor', 'book', 'cellar', 'cravings', 'skills', 'carnival', 'claw', 'photo', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
+
+/**
+ * BIG-ALL-0 THE SIX PILLARS (owner 18 Dec): the game is mining, fighting (the crypt), fishing, farming and blocks (your land) and the
+ * tavern. The tavern is always open; these four places are the FIRST steps of the ladder, before any side feature (staging.test.ts).
+ */
+export const PILLAR_STAGES = ['land', 'lake', 'crypt', 'mine'] as const satisfies readonly StageId[];
+
+/**
+ * BIG-LAND-6 step 1 (owner 18 Dec: you farm by planting on your land, so the separate farm place goes): the old farm room shows as a
+ * Travel pin only while it still has plants on it (a save from before, so nothing growing there is lost); an empty farm room (every new
+ * save) has no pin anywhere. Its data stays in the save. null = no farm view.
+ */
+export function farmPlaceShown(farm: { ripe: number; growing: number } | null | undefined): boolean {
+  return farm != null && farm.ripe + farm.growing > 0;
+}
 
 export interface StageStep {
   id: StageId;

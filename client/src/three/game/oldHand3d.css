@@ -1,6 +1,7 @@
-/* L9 (b) START-UP LOOK (ui 18 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the 'Played before?' card is part of the first minute, so it
-   wears the start-up look of Play and 'Open my tavern': the two lines sit on the card (no square inset box), the choices are 44 px
-   pills, 'Skip the guide' the one candle primary, 'Show me around' a quiet ink pill. Scoped to .old-hand: other confirms unchanged. */
+/* L9 (b) START-UP LOOK (ui 18 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the 'Skip the guide?' confirm (Settings > Controls > First-hour
+   guide; the played-before card at a new game is gone, owner 18 Dec) wears the start-up look: the two lines sit on the card, the choices
+   are 44 px. OWNER 18 DEC: 'Keep the guide' is the one candle primary, 'Skip the guide' QUIET text (no fill, no glow, muted). Scoped to
+   .old-hand: other confirms unchanged. */
 #ui .old-hand.confirm-panel {
   width: min(360px, calc(100vw - 24px));
   font-family: var(--font);
@@ -46,6 +47,12 @@
   background: var(--ui-accent, #feae34);
   box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
   color: var(--ui-ink, #181425);
+}
+#ui .old-hand .confirm-buttons .btn.quiet {
+  background: none;
+  box-shadow: none;
+  color: var(--ui-muted, #8b9bb4);
+  font-size: 13px;
 }
 #ui .old-hand .confirm-buttons .btn:active {
   transform: translateY(1px);

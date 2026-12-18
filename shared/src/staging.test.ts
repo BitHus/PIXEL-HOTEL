@@ -4,7 +4,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { readSave, toSaveText } from './save.ts';
 import { goodsRows } from './square.ts';
 import {
-  ALWAYS_OPEN, STAGE_IDS, STAGE_LADDER, isUnlocked, nextStage, parseStageSeen, allOpen, furnitureStage, goodOpen, stallGoodOpen, stageCardsDue, stageFacts, stageView, stagingOnOf, unlocked, unlockedFrom, validateStaging, type StageFacts,
+  ALWAYS_OPEN, PILLAR_STAGES, STAGE_IDS, STAGE_LADDER, farmPlaceShown, isUnlocked, stageStep, nextStage, parseStageSeen, allOpen, furnitureStage, goodOpen, stallGoodOpen, stageCardsDue, stageFacts, stageView, stagingOnOf, unlocked, unlockedFrom, validateStaging, type StageFacts,
 } from './staging.ts';
 import stagingData from '../data/staging.json';
 import type { GameState } from './gameState.ts';
@@ -108,7 +108,7 @@ describe('staged discovery: the carnival (L2c small version)', () => {
   it('opens at its renown, or at once when a round or a prize token is already in the save; a ticket alone does not', () => {
     const s = fresh();
     expect(unlocked(s)).not.toContain('carnival');
-    expect(unlocked(withRenown(s, 650))).toContain('carnival');
+    expect(unlocked(withRenown(s, stageStep('carnival').renown))).toContain('carnival');
     const ticket = { ...s, player: { ...s.player, materials: { ...s.player.materials, carnival_ticket: 3 } } } as GameState;
     expect(unlocked(ticket)).not.toContain('carnival');
     const token = { ...s, player: { ...s.player, materials: { ...s.player.materials, carnival_token: 1 } } } as GameState;
@@ -145,7 +145,7 @@ describe('staged discovery: claw and showcase goods', () => {
     const rows = (s: GameState) => goodsRows([{ kind: 'furniture', id: 'claw_cabinet' }, { kind: 'furniture', id: 'curio_shelf' }, { kind: 'furniture', id: 'bar' }], s).map((r) => r.id);
     expect(rows(neu)).toEqual(['bar']);
     expect(rows(allOpen(neu))).toEqual(['claw_cabinet', 'curio_shelf', 'bar']);
-    expect(rows(withRenown(neu, 950))).toContain('claw_cabinet');
+    expect(rows(withRenown(neu, stageStep('claw').renown))).toContain('claw_cabinet');
   });
   it('owning a claw cabinet or a showcase piece opens that thing at once', () => {
     const s = fresh();
@@ -167,8 +167,35 @@ describe('staged discovery: the tailor gate on a stall BUY (EI-R2)', () => {
   });
   it('the tailor opens at its renown, an older save has it open, and the switch off opens everything', () => {
     const s = fresh();
-    expect(stallGoodOpen(withRenown(s, 185), 'clothes', 'spectacles')).toBe(true);
+    expect(stallGoodOpen(withRenown(s, stageStep('tailor').renown), 'clothes', 'spectacles')).toBe(true);
     expect(stallGoodOpen(allOpen(s), 'clothes', 'spectacles')).toBe(true);
     expect(stallGoodOpen(s, 'clothes', 'spectacles', false)).toBe(true);
+  });
+});
+
+describe('BIG-ALL-0 the six pillars first (owner 18 Dec)', () => {
+  it('the four pillar places (land, lake, crypt, mine) are the first four ladder steps; every side feature comes after them', () => {
+    expect(STAGE_LADDER.slice(0, PILLAR_STAGES.length).map((s) => s.id)).toEqual([...PILLAR_STAGES]);
+    const lastPillar = Math.max(...PILLAR_STAGES.map((id) => stageStep(id).renown));
+    for (const s of STAGE_LADDER.slice(PILLAR_STAGES.length)) expect(s.renown, s.id).toBeGreaterThan(lastPillar);
+  });
+  it('a new player at the last pillar\'s renown (level 3) has the pillars open and no side feature yet', () => {
+    const at = withRenown(fresh(), stageStep('mine').renown, 3);
+    expect(unlocked(at)).toEqual([...PILLAR_STAGES]);
+  });
+  it('side features wait: a new save has no quests, photo, tailor (wardrobe), board, claw, carnival or trophies; an older save has them', () => {
+    const open = unlocked(fresh());
+    for (const id of ['quests', 'photo', 'tailor', 'commissions', 'claw', 'carnival', 'trophies'] as const) expect(open).not.toContain(id);
+    expect(unlocked(allOpen(fresh()))).toEqual(expect.arrayContaining(['quests', 'photo']));
+  });
+});
+
+describe('BIG-LAND-6 step 1: the separate farm place is hidden', () => {
+  it('a farm room with nothing growing (every new save) has no pin; an old farm with plants keeps its pin until they are harvested', () => {
+    expect(farmPlaceShown(null)).toBe(false);
+    expect(farmPlaceShown(undefined)).toBe(false);
+    expect(farmPlaceShown({ ripe: 0, growing: 0 })).toBe(false);
+    expect(farmPlaceShown({ ripe: 0, growing: 2 })).toBe(true);
+    expect(farmPlaceShown({ ripe: 1, growing: 0 })).toBe(true);
   });
 });

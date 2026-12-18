@@ -44,7 +44,7 @@ export interface TryNextFacts {
 }
 
 /** T13C-3 (tester 13 Dec C): the staged thing a loop's Go opens; a loop whose thing the Menu still hides is not offered. */
-const LOOP_STAGE: Partial<Record<TryNextLoop, string>> = { commission: 'commissions', book: 'book', gear: 'workshop' };
+const LOOP_STAGE: Partial<Record<TryNextLoop, string>> = { commission: 'commissions', book: 'book', gear: 'workshop', quest: 'quests' };
 
 export interface BookFact {
   tab: BookTab;
