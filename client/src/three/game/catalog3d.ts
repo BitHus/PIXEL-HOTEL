@@ -26,6 +26,7 @@ import { askGoSquare, shopPacksOnly } from '../square/squareFlag.ts';
 import { haptic } from '../core/haptics3d.ts';
 import './shop3d.css';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { eventTopLineFor } from './eventTop.ts';
 
 /** UI-HUB: the hub's season tile asks for the event's own panel with this window event (detail = the event id; game/midwinter3d.ts listens). */
 export const HUB_EVENT_OPEN = 'pb-hub-event';
@@ -328,7 +329,8 @@ export function setupCatalog3d(h: Catalog3dHooks) {
         // The season's stall tile shows while a season with an event runs (the Midwinter card owns the stall itself).
         season: () => {
           const s = seasonAt(Date.now(), seasonForceFrom(pageSearch()));
-          return s?.event ? { id: s.event, name: s.name } : null;
+          // BIG-ALL-6: the event card's top line (days left, tickets, pieces in reach) leads the tile's line.
+          return s?.event ? { id: s.event, name: s.name, line: eventTopLineFor(s.event) } : null;
         },
         openEvent: (id) => window.dispatchEvent(new CustomEvent(HUB_EVENT_OPEN, { detail: id })),
       })

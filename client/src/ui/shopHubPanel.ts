@@ -31,7 +31,7 @@ import { stylePreviewUrl } from '../render/stylePaint.ts';
 
 export interface ShopHubOptions extends CatalogOptions {
   /** The running season that has a stall (its tile shows first, with the accent frame); null = none. Asked at every redraw. */
-  season?(): { id: string; name: string } | null;
+  season?(): { id: string; name: string; line?: string } | null;
   /** A tap on the season tile. */
   openEvent?(seasonId: string): void;
   /** Escape at the hub's first page (default: nothing, the game's own Escape closes the panel). */
