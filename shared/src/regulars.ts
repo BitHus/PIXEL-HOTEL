@@ -10,7 +10,7 @@
 // missed simply comes another time. The Book's Regulars view and the visit count live in Player.seen under 'regular:<id>' (no SAVE bump).
 
 import data from '../data/regulars.json';
-import { REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
+import { REGULAR_EVENING_EVERY, REGULAR_EVERY, REGULAR_FAV_GEMS, REGULAR_TASTE_GEMS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { menuFamily } from './houseBonus.ts';
 import { ERRANDS } from './errands.ts';
@@ -45,6 +45,8 @@ export interface Regular {
   first?: boolean;
   /** Slice A: a line added to a request's ask, per asked item, saying where its makings come from (regularsStory.ts askHint). */
   askHints?: Record<string, string>;
+  /** Slice B (regularEvenings.ts): their evenings, 0 Sun .. 6 Sat (UTC). Friends share one. Errand regular-lites have none. */
+  days?: number[];
 }
 
 /** D10: the places a regular's story can point to. */
@@ -111,11 +113,23 @@ export function wishOffers<T extends { id: string }>(r: Regular, offers: readonl
  * The regular a guest who comes in alone is, or null. Deterministic (no rng): only every REGULAR_EVERY-th guest id, only regulars whose
  * favourite or a taste is on the menu now (offerIds) and who are not in the tavern already (present).
  */
-export function pickRegular(guestId: number, offerIds: readonly string[], present: readonly string[], extra: readonly Regular[] = []): Regular | null {
+export function pickRegular(
+  guestId: number,
+  offerIds: readonly string[],
+  present: readonly string[],
+  extra: readonly Regular[] = [],
+  tonight?: readonly string[],
+): Regular | null {
   const n = Math.abs(guestId);
   if (REGULAR_EVERY <= 0 || n % REGULAR_EVERY !== 0) return null;
   const can = [...REGULARS, ...extra].filter((r) => !present.includes(r.id) && offerIds.some((id) => regularWish(r, id) !== null));
-  return can.length > 0 ? can[Math.floor(n / REGULAR_EVERY) % can.length]! : null;
+  if (can.length === 0) return null;
+  const k = Math.floor(n / REGULAR_EVERY);
+  // Slice B: on a day that is some regulars' evening (`tonight`, regularEvenings.ts regularsTonight), every REGULAR_EVENING_EVERY-th turn
+  // goes to one of them; the other turns keep the old rotation (so the others still drop in). Without `tonight` nothing changes.
+  const due = tonight && tonight.length > 0 && REGULAR_EVENING_EVERY > 0 ? can.filter((r) => tonight.includes(r.id)) : [];
+  if (due.length > 0 && k % REGULAR_EVENING_EVERY === 0) return due[Math.floor(k / REGULAR_EVENING_EVERY) % due.length]!;
+  return can[k % can.length]!;
 }
 
 /**

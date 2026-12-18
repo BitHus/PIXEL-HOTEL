@@ -114,6 +114,7 @@ import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, 
 import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
+import { eveningArriveLine, isEvening, regularsTonight, seeYouLine, weekdayOf } from './regularEvenings.ts';
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
@@ -506,7 +507,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       if (!firstReg) s = arriveSpecials(s, w, group, picks, comfortOf, at);
       // G4 REGULARS: a lone table guest may be a regular (deterministic by the guest id, no rng; regulars.ts pickRegular).
       if (n === 1 && picks && group[0] && !group[0].visitor && (w.regulars ?? REGULARS_ENABLED)) {
-        const reg = firstReg ?? pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at));
+        const reg = firstReg ?? pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at), regularsTonight(at, s.player.seen));
         if (reg) {
           // RG2: their own clothes, and their favourite seat when one is free (no rng: the first free seat of their list).
           const fav = favouriteSeat(reg, freeSeats, (uid) => w.items.find((i) => i.uid === uid)?.typeId);
@@ -656,7 +657,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
           const visits = regularVisits(s.player.seen, reg.id);
           const ask = told ? null : requestDue(s.player.seen, reg);
           if (told) s = told.state;
-          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? [requestLine('ask', getMaterialType(ask).name, visits), askHint(reg, ask)].filter(Boolean).join(' ') : regularLine(reg, 'arrive', visits);
+          const text = told ? told.text : ask && !menuOffers(s).some((o) => o.id === ask) ? [requestLine('ask', getMaterialType(ask).name, visits), askHint(reg, ask)].filter(Boolean).join(' ') : isEvening(reg, weekdayOf(at), visits > 0) ? eveningArriveLine(visits) : regularLine(reg, 'arrive', visits);
           events.push({ t: 'say', guestId: c.id, text });
           // D10 B4: a friend already inside answers (or they greet the friend); never on a story step.
           if (!told) {
@@ -813,7 +814,9 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
             if (told) s = told.state;
             const n = regularVisits(s.player.seen, reg.id);
             const text = told ? told.text : c.order.request ? requestLine('thanks', getMaterialType(c.order.item).name, n) : regularLine(reg, regularWish(reg, c.order.item) === 'fav' ? 'fav' : 'plain', n);
-            events.push({ t: 'say', guestId: c.id, text });
+            // Slice B: now and then they name their next evening (never after a story step).
+            const seeYou = told ? null : seeYouLine(reg, at, n);
+            events.push({ t: 'say', guestId: c.id, text: seeYou ? `${text} ${seeYou}` : text });
           }
           else if (oddLine) events.push({ t: 'say', guestId: c.id, text: oddLine });
           else sayOut(c, thanks ? 'thanks' : 'leave_happy', 'leave');
