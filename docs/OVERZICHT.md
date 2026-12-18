@@ -2,15 +2,11 @@
 
 Dit is de ene pagina om niet de draad te verliezen. De manager houdt hem bij na elk werkrapport. Details staan in ROADMAP.md (kopje THE BIG PLAN), STATUS.md en NEWS.md.
 
-## 1. Live nu (pocketbarrel.com, bouw c200b4b3, SAVE 63)
-- Tester-restpunten, gewassenkist en gewassenlimiet, parkourbaan met spook, garderobe met live figuur, ertskar in de mijn, Hearth Supper (8 stukken, 6 gerechten, kledingset, 2 kamerthema's).
+## 1. Live nu (pocketbarrel.com, bouw a6d8714f, SAVE 64)
+- Alles van vandaag: tavern opgeruimd (keuken, muren), geen rommel op het scherm (lagen en meldingen), deuren met lichtmatten, 51 vormblokken, ertskar, gewassenkist, parkourbaan, garderobe met figuur, Hearth Supper, tester-fixes. Earn-coins-tegel uit de shop.
 
-## 2. Klaar op een branch, nog niet live (komt in de volgende bundel)
-- art/polish-18dec: ertskar-model, nieuwe iconen, gewassenkist-stijl, parkour-timer.
-- next/splice-s4-content: 51 vormblokken (SAVE 64, server eerst).
-- next/doors-18dec: lichtmatten bij deuren, tuinboog.
-- fix/tester-18e: gids overslaan, gidsvolgorde, suite-camera e.a.
-- Lokaal, nog niet gepusht: roadmap-grote-plan, Earn coins uit de shop.
+## 2. Klaar op een branch, nog niet live
+- Niets: alles is samengevoegd en live.
 
 ## 3. Nu bezig (max 5 tegelijk)
 - UI zonder rommel (lagen, meldingen), tavern opruimen (keuken, muren, stoelen), deuren ronde 2 (mijn, park), tester op dev-build, intro en kikker (eerst een ideeënblad voor jou).
