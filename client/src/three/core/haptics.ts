@@ -7,7 +7,7 @@
 export type HapticKind =
   | 'pay' | 'payRich' | 'perfect' | 'window' | 'serve'
   | 'harvest' | 'break' | 'hit' | 'hurt'
-  | 'bite' | 'tug' | 'catch' | 'craft' | 'buy' | 'levelUp';
+  | 'bite' | 'tug' | 'catch' | 'craft' | 'buy' | 'levelUp' | 'tap';
 
 /** One pulse (ms) or an on / off / on pattern (ms) per moment. */
 export const HAPTIC_PATTERN: Record<HapticKind, number | readonly number[]> = {
@@ -27,13 +27,15 @@ export const HAPTIC_PATTERN: Record<HapticKind, number | readonly number[]> = {
   craft: 18,
   buy: 14,
   levelUp: [18, 40, 18, 40, 30],
+  // D18 T7: a button press (core/buttonSpring3d.ts): the lightest tick; it never holds back the moment's own buzz (haptics3d).
+  tap: 8,
 };
 /** The longest single pulse (ms). */
 export const HAPTIC_MAX_PULSE_MS = 30;
 /** At most one buzz per this many ms (big moments excepted). */
 export const HAPTIC_GAP_MS = 120;
 /** Small and frequent: skipped with reduced motion. */
-export const HAPTIC_LIGHT: ReadonlySet<HapticKind> = new Set(['hit', 'break', 'harvest', 'window', 'tug']);
+export const HAPTIC_LIGHT: ReadonlySet<HapticKind> = new Set(['hit', 'break', 'harvest', 'window', 'tug', 'tap']);
 /** Big moments: never swallowed by the gap. */
 export const HAPTIC_BIG: ReadonlySet<HapticKind> = new Set(['catch', 'levelUp']);
 /** Device storage key of Settings > Effects 'Vibration: on / off' (default on). */

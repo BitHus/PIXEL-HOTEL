@@ -20,6 +20,7 @@ import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
+import { installButtonSpring } from './core/buttonSpring3d.ts';
 import { setCameraSnap } from './core/cameraPrefs.ts';
 import { setupRotateControl3d } from './core/rotateControl3d.ts';
 import { createCameraRig } from './core/cameraRig.ts';
@@ -30,6 +31,7 @@ import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
+import { bagLiftTick } from './core/bagLift3d.ts';
 import type { Screen } from './core/input.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
 import { createStickHint3d } from './core/stickHint3d.ts';
@@ -93,6 +95,7 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
   if (!webglAvailable()) return showNoWebgl();
+  installButtonSpring(); // D18 T7: every button springs the same, with a short buzz
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   installThumbs3d(); // THUMBS 3D (flag off; ?thumbs3d=1): furniture pictures rendered from the real 3D models
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
@@ -511,11 +514,12 @@ async function start(): Promise<void> {
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
+  const bagLift = bagLiftTick(ui, rig, () => me.c.root.position); // T15-6: the avatar stays above the hotbar while the bag is open
   startFrameLoop3d({
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

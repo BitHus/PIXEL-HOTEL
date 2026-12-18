@@ -19,6 +19,7 @@ import { markThing } from '../core/worldMarks.ts';
 import { pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
+import { feelBlink } from '../fx/feelBlink3d.ts';
 import './pour3d.css';
 
 /** The gauge stays under the top HUD band (top bar + guide chip, CSS px). */
@@ -227,6 +228,7 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       grade.style.left = `${Math.max(margin, Math.min(at.x, innerWidth - margin))}px`;
       if (g === 'perfect') {
         haptic('perfect');
+        feelBlink('perfect'); // D18 T10: a warm flash and a blink of slow motion
         // LF3: the tip is paid on delivery; the next payment's coins land rich (a coin shower, a longer pill bump).
         moneyFly().markTip();
       }

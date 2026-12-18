@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import type { DungeonMap } from '@pixel-hotel/shared';
 import { createWaterLook, tagWater, waterBlob, type WaterLook } from '../fx/waterLook3d.ts';
-import { cellHash, floorCells } from './cryptLayout.ts';
+import { cellHash, floorCells, pillarCells } from './cryptLayout.ts';
 
 /** Share of plain floor cells with a puddle (per mille), the most per floor, and the puddle size range (blocks across). */
 export const CRYPT_PUDDLES = { perMille: 45, max: 24, min: 0.42, span: 0.3 } as const;
@@ -32,6 +32,12 @@ export function puddleSpots(m: DungeonMap, start: { c: number; r: number } | nul
   const most = Math.min(PUDDLE_CAP, Math.round(CRYPT_PUDDLES.max * mult));
   const busy = new Set((m.decor ?? []).map((d) => d.r * m.cols + d.c));
   busy.add(m.exit.r * m.cols + m.exit.c);
+  // CRYPT 18 DEC: none beside a free-standing pillar: a puddle just behind a stump peeked over its top as a grey hoop on the pillar.
+  for (const k of pillarCells(m)) {
+    const pc = k % m.cols;
+    const pr = (k - pc) / m.cols;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) busy.add((pr + dr) * m.cols + pc + dc);
+  }
   const out: PuddleSpot[] = [];
   for (const f of floorCells(m)) {
     if (out.length >= most) break;

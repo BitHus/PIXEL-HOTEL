@@ -26,6 +26,9 @@ import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, turnLabel, REFUSAL_TAGS, type GhostMode, type GhostShape } from '../blocks/ghost3d.ts';
 import { hex } from '../kit.ts';
 import { PlantLayer3d } from '../blocks/plants3d.ts';
+import { rankBreakFeel } from '../fx/feelMoments3d.ts';
+import { BLINK } from '../fx/feelPass.ts';
+import { PreciousBeam3d } from '../fx/preciousBeam3d.ts';
 import { createPlantMarks3d } from '../blocks/plantMarks3d.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import type { Screen } from '../core/input.ts';
@@ -93,6 +96,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   const { api, me, toast } = h;
   const blocks = new BlockLayer3d(h.parent);
   const plants = new PlantLayer3d(h.parent);
+  /** D18 I7: the light that comes down on a precious block as it lands. */
+  const beam = new PreciousBeam3d(h.parent);
   // FV1 GROW RING: the station timer ring over every growing plant near the avatar (blocks/growRing.ts, drawn by the world mark family).
   const ringV = new THREE.Vector3();
   const plantMarks = createPlantMarks3d(
@@ -399,7 +404,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     } else if (res.kind === 'broken') {
       label.hide();
       const top = was[was.length - 1];
-      if (top) blocks.breakFx(c, r, top.id, was.length - 1);
+      if (top) {
+        blocks.breakFx(c, r, top.id, was.length - 1);
+        // D18 I4: a rare block breaks with its own pop per rank (sound, tinted flash, sparks in the rank colour).
+        const y = blockY(was.length - 1) + BLOCK_H / 2;
+        rankBreakFeel(getBlockType(top.id).rank, (n, tint) => h.particles?.burst('dust', c + 0.5, y, r + 0.5, n, tint));
+      }
       haptic('break'); // HF1: on the impact, with the puff (rooms never move the camera on a hit: AF10)
     }
     // GP3-5 TOOL SWEEPS: the extra blocks of the swing's line crack or break with their own puff.
@@ -423,6 +433,12 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       // AF5: the block settles and a small dust puff rises at its foot (no camera move).
       blocks.settle(c, r);
       h.particles?.burst('dust', c + 0.5, blockY(blockStack(res.room, c, r).length - 1) + 0.05, r + 0.5);
+      // D18 I7 PRECIOUS CEREMONY: light comes down onto an ultra rare or legendary block as it lands, with one clear tone.
+      if (id && isPreciousBlock(id)) {
+        const rank = getBlockType(id).rank;
+        audio3d.feel('ceremony', rank);
+        if (!prefersReducedMotion()) beam.start(c + 0.5, blockY(blockStack(res.room, c, r).length - 1) + BLOCK_H, r + 0.5, BLINK[rank === 'legendary' ? 'legendary' : 'ultra_rare'].color);
+      }
       // W-B7: a real new block (a stair turn answers 'placed' too, but the stack did not grow) joins or starts the undo line.
       const grew = blockStack(res.room, c, r).length;
       if (id && grew > was.length) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);
@@ -825,9 +841,11 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       }
       const now = Date.now();
       blocks.update(dt, now);
+      beam.update(dt);
       audio3d.campfire(blocks.fireCells(), me.c.root.position.x, me.c.root.position.z); // D19: crackle loop by distance
       plants.camera = h.rayAt({ x: 0, y: 0 }).camera;
       plants.still = prefersReducedMotion();
+      plants.brush(me.c.root.position.x, me.c.root.position.z); // D18 H2: plants lean as you walk past
       plants.update(dt, t, now);
       plantMarks.frame(plants.growSpots(), { x: me.c.root.position.x, z: me.c.root.position.z }, now);
     },

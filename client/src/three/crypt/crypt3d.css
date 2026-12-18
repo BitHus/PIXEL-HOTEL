@@ -42,6 +42,7 @@ body.in-crypt3d .guide-pointer {
 }
 .crypt3d-floor {
   font-size: var(--fs-md, 16px);
+  white-space: pre-line;
 }
 
 .crypt3d-hp {
