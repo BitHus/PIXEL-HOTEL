@@ -11,6 +11,7 @@ import {
   bardAdvance,
   bardBeatMs,
   bardBeats,
+  bardBeatTunes,
   bardBestLine,
   bardCrowd,
   bardCueAt,
@@ -19,12 +20,12 @@ import {
   bardPerfectSong,
   bardSongMs,
   bardTap,
-  bardTunes,
   newBardRun,
   recordBardBest,
   type BardBeat,
   type BardRun,
   type BardTune,
+  type SeenMap,
 } from '@pixel-hotel/shared';
 import { loadPrefs, reduceShakeOn, savePrefs } from '../../api/prefs.ts';
 import type { SaveStorage } from '../../api/saveStorage.ts';
@@ -46,6 +47,8 @@ export interface BardBeat3dHooks {
   onBest?: () => void;
   /** A good streak: seated guests hum along or clap (look only). */
   onCrowd?: (kind: 'hum' | 'clap') => void;
+  /** A9: Player.seen, so the tunes the travelling bard taught show (bardVisit.ts bardBeatTunes). Without it only the house tunes. */
+  seen?: () => SeenMap;
 }
 
 /** The lane canvas in its own pixels (CSS scales it, nearest-neighbour). */
@@ -75,7 +78,7 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
   };
   let best = prefs()?.bardBeatBest ?? 0;
 
-  const tunes = bardTunes();
+  let tunes = bardBeatTunes(h.seen?.() ?? {});
   let tune: BardTune | null = tunes[0] ?? null;
   let beats: BardBeat[] = tune ? bardBeats(tune) : [];
   let run: BardRun = newBardRun(beats);
@@ -113,13 +116,24 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
   shell.strip.append(listen, again, closeBtn);
   closeBtn.addEventListener('click', () => panels.close());
 
-  const tuneBtns = tunes.map((t) => {
-    const b = el('button', 'btn small bard-tune', t.name);
+  const tuneBtn = (t: BardTune) => {
+    const b = el('button', `btn small bard-tune${t.taught ? ' taught' : ''}`, t.name);
     b.type = 'button';
     b.addEventListener('click', () => pick(t));
     picker.append(b);
     return { t, b };
-  });
+  };
+  let tuneBtns = tunes.map(tuneBtn);
+  /** A9: a tune the bard taught since the last open joins the picker (data order). */
+  function syncTunes(): void {
+    const now = bardBeatTunes(h.seen?.() ?? {});
+    if (now.length === tunes.length) return;
+    tunes = now;
+    picker.replaceChildren();
+    tuneBtns = tunes.map(tuneBtn);
+    tune = tunes.find((t) => t.id === tune?.id) ?? tunes[0] ?? null;
+    beats = tune ? bardBeats(tune) : [];
+  }
 
   const g = canvas.getContext('2d')!;
   g.imageSmoothingEnabled = false;
@@ -374,6 +388,7 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
     shell.el,
     () => {
       best = prefs()?.bardBeatBest ?? best;
+      syncTunes();
       font = getComputedStyle(canvas).fontFamily || 'sans-serif';
       run = newBardRun(beats);
       phase = 'ready';
@@ -414,5 +429,12 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
     row.querySelector('.bard-row-line')!.textContent = bardBestLine(best);
   };
 
-  return { decorateMenu, open: (): void => panels.show('bardbeat') };
+  /** A9: opens the game on one tune (the one the bard just taught). */
+  const openTune = (id: string): void => {
+    panels.show('bardbeat');
+    const t = tunes.find((x) => x.id === id);
+    if (t) pick(t);
+  };
+
+  return { decorateMenu, open: (): void => panels.show('bardbeat'), openTune };
 }

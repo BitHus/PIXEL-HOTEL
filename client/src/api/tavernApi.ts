@@ -3,6 +3,7 @@
 
 import {
   deliverPitcher,
+  learnBardTune,
   gradeLastPour,
   trayMaxFor,
   serveStandPoint,
@@ -209,6 +210,15 @@ export const tavernApi = {
   onTavern(h: LocalGameAPI, listener: (e: TavernClientEvent) => void): () => void {
     h.tavernListeners.add(listener);
     return () => h.tavernListeners.delete(listener);
+  },
+
+  /** A9: the bard's tune is learned (shared bardVisit.ts learnBardTune: Player.seen only). */
+  async learnBardTune(h: LocalGameAPI, tuneId: string): Promise<boolean> {
+    if (!h.inTavern()) return false;
+    const next = learnBardTune(h.state, tuneId, h.now());
+    if (!next) return false;
+    h.commit(next);
+    return true;
   },
 
   async serveGuest(h: LocalGameAPI, guestId: number): Promise<boolean> {

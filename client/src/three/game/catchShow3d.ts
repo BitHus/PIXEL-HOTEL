@@ -4,7 +4,7 @@
 // burst and stay longer. One shared group, reused for every catch.
 
 import * as THREE from 'three';
-import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, paletteColor, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWeight, getCatchType, paletteColor, readingMs, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
@@ -158,6 +158,14 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
         el.append(label);
       }
       el.append(rk, nm, st);
+      // MI-12: a fished-up thing's own line (fish.json `line`: the message bottle's note, the rusty key), at reading pace.
+      const said = type.line ?? null;
+      if (said) {
+        const ln = document.createElement('div');
+        ln.className = 'catch-extra catch-line';
+        ln.textContent = said;
+        el.append(ln);
+      }
       if (c.extra) {
         const ex = document.createElement('div');
         ex.className = 'catch-extra';
@@ -167,7 +175,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       h.ui.appendChild(el);
       card = el;
       age = 0;
-      life = Math.max(RANK_MS[c.rank] + (c.extra ? 600 : 0), c.holdMs ?? 0);
+      life = Math.max(RANK_MS[c.rank] + (c.extra ? 600 : 0) + (said ? readingMs(said) : 0), c.holdMs ?? 0);
       burst = nSparks > 0 ? 1 : 0;
       root.visible = true;
       // Inventory arrives after the catch. Never attach the line to a later catch.

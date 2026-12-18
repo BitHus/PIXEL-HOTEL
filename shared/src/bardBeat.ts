@@ -37,6 +37,8 @@ export interface BardTune {
   scale: BardScale;
   /** [beat, scale step, length in beats], in beat order. */
   notes: readonly (readonly [number, number, number])[];
+  /** A9: the travelling bard teaches this tune (bardVisit.ts): it shows in Bard's Beat only once learned. */
+  taught?: true;
 }
 
 /** One note of a song on the clock: when to tap and what sounds. */
@@ -70,7 +72,7 @@ export function bardTunes(): BardTune[] {
     if (typeof t.id !== 'string' || typeof t.name !== 'string' || typeof t.bpm !== 'number' || typeof t.root !== 'number' || !isScale(t.scale) || !Array.isArray(t.notes)) continue;
     const notes = (t.notes as unknown[]).filter((n): n is [number, number, number] => Array.isArray(n) && n.length === 3 && n.every((v) => typeof v === 'number' && Number.isFinite(v)));
     if (notes.length === 0) continue;
-    out.push({ id: t.id, name: t.name, bpm: t.bpm, root: t.root, scale: t.scale, notes });
+    out.push({ id: t.id, name: t.name, bpm: t.bpm, root: t.root, scale: t.scale, notes, ...(t.taught === true ? { taught: true as const } : {}) });
   }
   return out;
 }
