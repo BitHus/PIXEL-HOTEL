@@ -3,7 +3,10 @@
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout, turnSettleTarget } from './isoCamera.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
+import { FREE_BOTTOM, freeArea } from './freeArea.ts';
+import { screenBox } from './arrivalFrame.ts';
+import { convexHull, settleApplies, settleShift } from './viewSettle.ts';
 import { YawCtl } from './yawCtl.ts';
 import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
@@ -34,8 +37,8 @@ export interface CameraRig {
   /** Moves the view with the finger (CSS px): the floor follows it. */
   /** `unclamped` (the guide peek): no room-bounds clamp, so a target near the room edge can still be eased into view. */
   pan(dx: number, dy: number, unclamped?: boolean): void;
-  /** The room's size in world units: panning stays within PAN_MARGIN of it. */
-  setBounds(w: number, d: number): void;
+  /** The room's size in world units: panning stays within PAN_MARGIN of it. `wallH` (indoors) = its back walls' height, for the view settle. */
+  setBounds(w: number, d: number, wallH?: number): void;
   /** Multiplies the zoom at once (callers that read camera.zoom right after). */
   zoomBy(f: number): void;
   /** PC MOUSE: multiplies the zoom GOAL; the zoom eases to it (critically damped, frame-rate independent). `pinch` = a tighter ease. */
@@ -105,6 +108,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   /** toScreen's scratch vector (no clone per call). */
   const projected = new THREE.Vector3();
   let bounds = { w: start.x * 2, d: start.z * 2 };
+  /** The room's back wall height (units; 0 = outdoors): the view settle counts the walls above the floor as room, not sky. */
+  let wallH = 0;
   /** FREE LOOK (owner 4 Dec): the look state, an action since the last frame, an ease back running, and the avatar's last known spot. */
   let look = FREE_LOOK_OFF;
   let actedSince = false;
@@ -121,10 +126,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
    * looks elsewhere) and an ease back still turn round the view's middle. A place's own yaw, a frame or a jump turn no pivot.
    */
   let pivotTurn = false;
-  /** T18-1: a player turn ended; when the yaw settles the view eases toward the room's middle (isoCamera turnSettleTarget). */
+  /** T18-1: a player turn (or a compass reset) ended; when the yaw settles the view slides to show more floor (core/viewSettle.ts). */
   let settleTurn = false;
-  /** T18-1: the settle's goal; it holds the follow target (a guide peek pan in between does not drop it) until reached or the player acts. */
+  /** The settle's goal; it holds the follow target until reached, the player acts or a guide peek takes the view. */
   let settleAt: { x: number; z: number } | null = null;
+  /** fix/first-view 18 Dec: the avatar walked last frame (a stop in a small place settles the view too). */
+  let wasMoving = false;
   const swing = (before: number): void => {
     const d = yawCtl.yaw - before;
     if (!pivotTurn || d === 0 || !home || look.on || recentring) return;
@@ -179,6 +186,34 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     place();
   };
 
+  /** Scratch for the settle's projections. */
+  const sp = new THREE.Vector3();
+  const screenOf = (x: number, y: number, z: number): { x: number; y: number } => {
+    const v = sp.set(x, y, z).project(camera);
+    return { x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h };
+  };
+  /**
+   * The ground goal of a view settle (core/viewSettle.ts) with the avatar at `at`: the room's floor (the bounds) covers more of the free
+   * area, the avatar stays in its middle; null = a big place, or no clear gain.
+   */
+  const settleGoal = (at: { x: number; z: number }): { x: number; z: number } | null => {
+    if (!settleApplies(bounds, ISO_VIEW_H / zoom)) return null;
+    place();
+    // The room box (floor + back wall height): what lies above the floor's far edges is wall, not sky.
+    const corners = [[0, 0], [bounds.w, 0], [bounds.w, bounds.d], [0, bounds.d]] as const;
+    const floor = convexHull(corners.flatMap(([x, z]) => [screenOf(x, 0, z), screenOf(x, wallH, z)]));
+    const pad = 0.7;
+    const body = [];
+    for (const [ox, oz] of [[-pad, -pad], [pad, pad], [-pad, pad], [pad, -pad]] as const) body.push(screenOf(at.x + ox, 0, at.z + oz), screenOf(at.x + ox, 2, at.z + oz));
+    const box = screenBox(body);
+    if (!box) return null;
+    const free = freeArea(w, h);
+    const s = settleShift(free, { ...free, h: Math.max(free.h, h - free.y - FREE_BOTTOM) }, floor, box);
+    if (!s) return null;
+    const g = panGround(s.dx, s.dy, yawCtl.yaw, ISO_VIEW_H / zoom / h);
+    return { x: shown.x + g.x, z: shown.z + g.z };
+  };
+
   return {
     camera,
     turn(dir) {
@@ -218,6 +253,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       follow();
       pivotTurn = true;
       yawCtl.reset(homeYaw ?? ISO_YAW0);
+      settleAt = null;
+      settleTurn = true; // T15D-6: the compass view settles like a turn (it framed the room in the lower half with sky above)
       keep();
       if (look.on) {
         look = FREE_LOOK_OFF;
@@ -264,9 +301,10 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
         // A player pan: the free look starts (or goes on); an ease back that was running stops under the finger.
         look = freeLookPan(look, now, home);
         recentring = false;
-      } else if (look.on || recentring) {
-        // The guide peek (a NEW target) takes the view: it is no free look, so the idle re-centre never undoes it.
-        endLook();
+      } else {
+        // The guide peek (a NEW target) takes the view: it is no free look, so the idle re-centre never undoes it, nor does a settle.
+        if (look.on || recentring) endLook();
+        settleAt = null;
       }
       applyPan(dx, dy, unclamped);
     },
@@ -275,8 +313,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       panning = false;
       if (performance.now() - panAt > GLIDE_REST_MS) panSpeed = { x: 0, y: 0 };
     },
-    setBounds(bw, bd) {
+    setBounds(bw, bd, wh = 0) {
       bounds = { w: bw, d: bd };
+      wallH = wh;
     },
     zoomBy(f) {
       zoom = clampZ(zoom * f);
@@ -335,11 +374,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       const visible = ISO_VIEW_H / zoom;
       // FREE LOOK: while the player looks around the view stays where they put it; the ease back aims at the avatar itself (centred).
       // T18-1: a player turn that settled (not dragging, at its goal) with the avatar standing: show the room, not the sky beside it.
-      if (settleTurn && !yawCtl.dragging && yawCtl.spinning === 0 && Math.abs(yawCtl.goal - yawCtl.yaw) < 1e-3) {
-        settleTurn = false;
-        const t = home && !avatar && !look.on && !recentring ? turnSettleTarget(home, bounds, visible * (w / h), visible) : null;
-        settleAt = t;
-      }
+      // fix/first-view 18 Dec: the same when the avatar comes to rest in a room (after a serve the lower third was often empty sky).
+      const turned = settleTurn && !yawCtl.dragging && yawCtl.spinning === 0 && Math.abs(yawCtl.goal - yawCtl.yaw) < 1e-3;
+      if (turned) settleTurn = false;
+      const stopped = wasMoving && !avatar && here !== undefined;
+      wasMoving = avatar !== null && here !== undefined;
+      if ((turned || stopped) && here && !here.hold && !avatar && !look.on && !recentring) settleAt = settleGoal(here.at);
       if (settleAt && (avatar || look.on || recentring)) settleAt = null;
       if (settleAt) {
         target = { ...settleAt };

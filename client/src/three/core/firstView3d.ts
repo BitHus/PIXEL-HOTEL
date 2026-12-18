@@ -7,11 +7,12 @@ import * as THREE from 'three';
 import { arrivalDoorMat, HOTEL_LOBBY_ID, isSquareRoomId, type Room } from '@pixel-hotel/shared';
 import { U } from '../kit.ts';
 import { ARRIVAL_MAX_ZOOM, arrivalFree, arrivalKeepsZoom, arrivalPoints, frameArrival, SQUARE_ARRIVAL_YAW, squareArrivalYaw, squareZoomSpan } from '../outdoors/arrivalView.ts';
-import { arrivalShift, arrivalZoom, type Pt, screenBox } from './arrivalFrame.ts';
+import { arrivalShift, arrivalZoom, LOW_THIRD_WEIGHT, type Pt, screenBox } from './arrivalFrame.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
 import { hasChosenYaw } from './cameraPrefs.ts';
+import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
 import { FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
 
@@ -29,11 +30,17 @@ const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register',
  * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
  * the door on a re-entry. In the tavern a phone runs the arrival search (avatar always in) over the bar, taps, register and barrel, and may
  * sit this far out (dev server 412x915: avatar at the door, table, register, taps and barrel on screen; the stove's step has its own mark).
+ * fix/first-view 18 Dec (tester 412x915: still about half the bar, the barrel cut off at the right): 0.7 was not far enough for the avatar
+ * at the door plus the whole bar and the barrel (they need about 0.62 at 412 and 360 wide); the search zooms only as far out as they need.
  */
-export const TAVERN_PHONE_ZOOM = 0.7;
+export const TAVERN_PHONE_ZOOM = 0.56;
 /** The phone zoom floor of a room: the tavern frames its whole work line, every other room keeps VS 3. */
 export function phoneFloorOf(kind: string): number {
   return kind === 'shop' ? TAVERN_PHONE_ZOOM : PHONE_ROOM_ZOOM;
+}
+/** The back wall height of a room kind for the framing (units): outdoor places (farm, lakeside / park) have none. */
+export function wallHOf(kind: string): number {
+  return kind === 'farm' || kind === 'lakeside' ? 0 : ROOM_WALL_UNITS;
 }
 const isPhoneSize =(): boolean => Math.min(innerWidth, innerHeight) <= PHONE_MAX_SIDE_PX;
 
@@ -136,6 +143,16 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   };
   const project = (pts: readonly THREE.Vector3[]): Pt[] => pts.map((p) => rig.toScreen(p, { x: 0, y: 0 }));
   /**
+   * fix/first-view 18 Dec: the room's outline on screen. Indoors the box of the floor and its back walls (what lies above the far floor
+   * edges is wall): with the floor alone a sideways or up-down slide changed nothing while the whole floor was on screen, so the first
+   * tavern view kept the room high with the lower third empty outside (tester 412x915).
+   */
+  const outline = (): Pt[] => {
+    const wh = wallHOf(view.room.kind);
+    if (wh === 0) return project(floorPoints());
+    return convexHull(project(floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)])));
+  };
+  /**
    * LF4 / LF14 / LF17 (core/arrivalFrame.ts): an arrival fills the free area with the room and what matters (`interest`): frame it
    * (zoom capped at `cap`, a phone never below PHONE_ROOM_ZOOM), then move the picture so the floor covers as much of the free area
    * and as much of the interest is on screen as it can, the own avatar always in.
@@ -151,7 +168,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     if (!a) return;
     // The floor should also cover the band beside the corner stack, down to the hotbar (phone).
     const fill = { ...free, h: Math.max(free.h, innerHeight - free.y - FREE_BOTTOM) };
-    const s = arrivalShift(free, project(floorPoints()), project(interest), a, fill);
+    const s = arrivalShift(free, outline(), project(interest), a, fill, wallHOf(view.room.kind) > 0 ? LOW_THIRD_WEIGHT : 0);
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
@@ -164,7 +181,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     walked: false,
     followOn: (now) => now >= followHoldUntil,
     arrived(room) {
-      rig.setBounds(view.room.w / U, view.room.h / U);
+      rig.setBounds(view.room.w / U, view.room.h / U, wallHOf(room.kind));
       focus = null;
       // SQ2: the castle square has a zoom floor (town wall + a ring, S-21) and looks north when you come in by the arch (SQ-Q1: the plan's
       // recommendation); every other place drops both. The yaw goes first: the frame below measures along the view it settles on.
@@ -191,6 +208,6 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   });
   rig.setSize(innerWidth, innerHeight);
   frameRoom();
-  rig.setBounds(view.room.w / U, view.room.h / U);
+  rig.setBounds(view.room.w / U, view.room.h / U, wallHOf(view.room.kind));
   return fv;
 }
