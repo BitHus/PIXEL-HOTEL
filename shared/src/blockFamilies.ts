@@ -25,6 +25,9 @@ export interface BlockWork {
   alt: string;
   /** The slice that added this work (default 1): BLOCK_TYPES appends wave by wave, so a later slice never moves an earlier block. */
   wave?: number;
+  /** SPLICE TREE S3: a PIGMENT (the colour is the point): its name template uses {d} (the material's dyed noun, dyeNouns), its cells
+   *  sit in their own "Dyed" grid of the Book, and the rule card says "dyes". */
+  dye?: boolean;
 }
 
 /** The work's colour beside a material colour (never the same colour twice). */
@@ -50,6 +53,8 @@ interface FamilyFile {
   blocks: (BlockType & { wave?: number })[];
   agents: { a: SeedId; b: SeedId; result: SeedId }[];
   works: Record<string, BlockWork>;
+  /** S3: the noun of a dyeable material in a dyed block's name (mortar -> "plaster": "Red plaster"). */
+  dyeNouns: Record<string, string>;
   cells: FamilyCell[];
 }
 
@@ -98,7 +103,7 @@ function expand(): BlockType[] {
     if (!m || !w) throw new Error(`blockFamilies: cell ${c.id} needs ${c.m} and work ${c.w}`);
     let rank = maxRank(m.rank, w.rankFloor);
     if (CELL_BY_ID.has(c.m) && rank === 'common') rank = 'rare'; // a second work lifts a common to rare
-    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase());
+    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase()).replace('{d}', DATA.dyeNouns[c.m] ?? m.name.toLowerCase());
     const b: BlockType = {
       id: c.id as BlockType['id'],
       name,
@@ -113,7 +118,8 @@ function expand(): BlockType[] {
       seedId: `${c.id}_seed` as BlockType['seedId'],
       placeIn: ['hotel', 'shop', 'farm'],
       // icon: material colour + work colour; at depth 2 the second work's colour LEADS (drawn icons use the first two colours: icons.test, iconPixels.test)
-      icon: { shape: 'block', colors: (c.icon ?? (CELL_BY_ID.has(c.m) ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!, m.icon.colors[1]!] : [m.icon.colors[0]!, workColor(w, m.icon.colors[0]!)])) as BlockType['icon']['colors'] },
+      // a DYED block: the pigment colour leads, the material's colour second (the colour is the point)
+      icon: { shape: 'block', colors: (c.icon ?? (w.dye ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!] : CELL_BY_ID.has(c.m) ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!, m.icon.colors[1]!] : [m.icon.colors[0]!, workColor(w, m.icon.colors[0]!)])) as BlockType['icon']['colors'] },
       spliceOnly: true,
       specialOnly: true,
     };
@@ -184,7 +190,7 @@ export function workRuleCards(seen: Readonly<Record<string, unknown>>, nameOf: (
 /** The card as one plain line: "Mortar makes bricks: Stone (Stone bricks), Rose granite ?, ...". */
 export function workRuleLine(card: WorkRuleCard, nameOf: (id: string) => string): string {
   const parts = card.entries.map((e) => (e.name ? `${nameOf(e.material)} (${e.name})` : `${nameOf(e.material)} ?`));
-  return `${nameOf(card.agent)} makes ${card.verb}: ${parts.join(', ')}`;
+  return `${nameOf(card.agent)} ${DATA.works[card.work]?.dye ? 'dyes' : 'makes'} ${card.verb}: ${parts.join(', ')}`;
 }
 
 // ---------- The Book tab "Block works" (plan 2.7, slice S2): one grid per family, rows = materials, columns = works ----------
@@ -212,7 +218,7 @@ export function worksGrids(seen: Readonly<Record<string, unknown>>): WorksGrid[]
   const byId = new Map<string, BlockType>([...OLD, ...FAMILY_BLOCKS].map((b) => [b.id as string, b]));
   const fams = new Map<string, { works: string[]; rows: Map<string, Map<string, WorksGridCell>> }>();
   for (const c of DATA.cells) {
-    const family = byId.get(workChain(c.id).root)?.family ?? 'stone';
+    const family = DATA.works[c.w]?.dye ? 'dyed' : byId.get(workChain(c.id).root)?.family ?? 'stone'; // S3: the dyed blocks have their own grid
     let f = fams.get(family);
     if (!f) fams.set(family, (f = { works: [], rows: new Map() }));
     if (!f.works.includes(c.w)) f.works.push(c.w);
@@ -236,8 +242,17 @@ export function worksProgress(seen: Readonly<Record<string, unknown>>): { found:
 
 /** The column and grid titles of the "Block works" tab. */
 /** Short (six columns fit a 360 px phone): Bricks, Polish, Moss, Glaze, Carve, Worn. */
-export const WORK_LABELS: Readonly<Record<string, string>> = { bricks: 'Bricks', polished: 'Polish', mossy: 'Moss', tiles: 'Glaze', carved: 'Carve', weathered: 'Worn' };
-export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass' };
+export const WORK_LABELS: Readonly<Record<string, string>> = {
+  bricks: 'Bricks', polished: 'Polish', mossy: 'Moss', tiles: 'Glaze', carved: 'Carve', weathered: 'Worn',
+  // S3 pigments
+  red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange', green: 'Green', purple: 'Purple', black: 'Black',
+};
+export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass', dyed: 'Dyed' };
+
+/** S3: true for a PIGMENT work (red, yellow ... black). */
+export function isDyeWork(work: string): boolean {
+  return DATA.works[work]?.dye === true;
+}
 
 /** The two seeds of a cell: its material's and its work agent's (an `existing` cell: undefined, it has its own old recipe). */
 export function cellParents(id: string): { material: string; agent: string } | undefined {

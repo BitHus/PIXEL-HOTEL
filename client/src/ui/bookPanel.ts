@@ -501,7 +501,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${prog.found} / ${prog.total} found`), el('span', 'book-total', 'One seed works many blocks'));
     const rules = worksBox(p);
-    head.replaceChildren(el('div', 'catalog-name', 'Block works'), line, el('div', 'panel-info', 'Splice a material seed with a work seed: mortar makes bricks, grit polishes, lichen grows moss, glaze glazes, whetstone carves, rock salt weathers.'), ...(rules ? [rules] : []));
+    head.replaceChildren(el('div', 'catalog-name', 'Block works'), line, el('div', 'panel-info', 'Splice a material seed with a work seed: mortar makes bricks, grit polishes, lichen grows moss, glaze glazes, whetstone carves, rock salt weathers. Madder, weld and woad dye plaster, planks, rugs, roof tiles and porcelain; two dye seeds mix a new colour.'), ...(rules ? [rules] : []));
     const out: HTMLElement[] = [];
     for (const g of worksGrids(p.seen)) {
       const box = el('div', 'book-works-family');

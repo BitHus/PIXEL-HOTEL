@@ -96,6 +96,14 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   weathered_stone_bricks: ['cracks', 'steel', 'silver', 'none'],
   mossy_carved_stone: ['moss', 'lime', 'butter', 'none'],
   worn_parquet: ['glint', 'white', 'white', 'none'],
+  // SPLICE TREE S3: painted porcelain (rare): a glaze glint in its own colour
+  red_porcelain: ['glint', 'red', 'white', 'none'],
+  yellow_porcelain: ['glint', 'gold', 'white', 'none'],
+  blue_porcelain: ['glint', 'sky', 'white', 'none'],
+  orange_porcelain: ['glint', 'orange', 'white', 'none'],
+  green_porcelain: ['glint', 'green', 'white', 'none'],
+  purple_porcelain: ['glint', 'orchid', 'white', 'none'],
+  black_porcelain: ['glint', 'silver', 'white', 'none'],
 };
 
 const cache = new Map<string, RareFx | null>();

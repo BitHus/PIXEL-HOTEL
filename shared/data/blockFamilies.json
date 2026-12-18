@@ -1,5 +1,5 @@
 {
-  "_doc": "SPLICE TREE (docs/PLAN-SPLICE-TREE.md 2.6): MATERIAL seed + WORK seed -> the worked block. 'blocks' = hand-made rows (new bases and the work agents). A row or work with \"wave\": N (default 1) belongs to slice SN; BLOCK_TYPES appends wave by wave (its hand rows, then its cells, file order), so a later slice never moves an earlier block. 'works' = the treatments, each made with its AGENT seed. 'cells' = the allow-list: m (material block id, may be another cell) + w (work) -> id; 'existing' cells only place an old id in the grid (no new recipe). 'agents' = the recipes of the agent seeds. Every new block is specialOnly (out of the general splice pool, so no old pair moves: contentLocks.test.ts). shared/src/blockFamilies.ts expands this file.",
+  "_doc": "SPLICE TREE (docs/PLAN-SPLICE-TREE.md 2.6; S3 PIGMENTS: a work with \"dye\": true is a colour, its name template takes {d} = the material's noun from \"dyeNouns\", two pigment seeds mix a third in \"agents\"): MATERIAL seed + WORK seed -> the worked block. 'blocks' = hand-made rows (new bases and the work agents). A row or work with \"wave\": N (default 1) belongs to slice SN; BLOCK_TYPES appends wave by wave (its hand rows, then its cells, file order), so a later slice never moves an earlier block. 'works' = the treatments, each made with its AGENT seed. 'cells' = the allow-list: m (material block id, may be another cell) + w (work) -> id; 'existing' cells only place an old id in the grid (no new recipe). 'agents' = the recipes of the agent seeds. Every new block is specialOnly (out of the general splice pool, so no old pair moves: contentLocks.test.ts). shared/src/blockFamilies.ts expands this file.",
   "blocks": [
     {"id": "sand", "name": "Sand", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "sand_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["sand", "butter"]}, "basic": true, "growMs": 34000, "specialOnly": true},
     {"id": "chalk", "name": "Chalk", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "drops": [], "seedId": "chalk_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["cream", "white"]}, "basic": true, "growMs": 38000, "specialOnly": true},
@@ -12,7 +12,14 @@
     {"id": "terracotta", "wave": 2, "name": "Terracotta", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "drops": [], "seedId": "terracotta_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["orange", "clay", "walnut"]}, "spliceOnly": true, "specialOnly": true},
     {"id": "glaze", "wave": 2, "name": "Glaze", "hardness": 2, "rank": "common", "family": "glass", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "glaze_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["cyan", "navy"]}, "spliceOnly": true, "specialOnly": true},
     {"id": "whetstone", "wave": 2, "name": "Whetstone", "hardness": 4, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "whetstone_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["dusk", "silver"]}, "spliceOnly": true, "specialOnly": true},
-    {"id": "rock_salt", "wave": 2, "name": "Rock salt", "hardness": 2, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "rock_salt_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["rose", "butter"]}, "spliceOnly": true, "specialOnly": true}
+    {"id": "rock_salt", "wave": 2, "name": "Rock salt", "hardness": 2, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "rock_salt_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["rose", "butter"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "madder", "wave": 3, "name": "Madder", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "madder_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["red", "walnut"]}, "basic": true, "growMs": 34000, "specialOnly": true},
+    {"id": "weld", "wave": 3, "name": "Weld", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "weld_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["gold", "forest"]}, "basic": true, "growMs": 30000, "specialOnly": true},
+    {"id": "woad", "wave": 3, "name": "Woad", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 3, "inCatalog": false, "drops": [], "seedId": "woad_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["navy", "lime"]}, "basic": true, "growMs": 34000, "specialOnly": true},
+    {"id": "marigold", "wave": 3, "name": "Marigold", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 4, "inCatalog": false, "inPack": false, "drops": [], "seedId": "marigold_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["orange", "forest"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "sap_green", "wave": 3, "name": "Sap green", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 4, "inCatalog": false, "inPack": false, "drops": [], "seedId": "sap_green_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["green", "walnut"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "mulberry", "wave": 3, "name": "Mulberry", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 4, "inCatalog": false, "inPack": false, "drops": [], "seedId": "mulberry_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["plum", "walnut"]}, "spliceOnly": true, "specialOnly": true},
+    {"id": "gall_ink", "wave": 3, "name": "Gall ink", "hardness": 2, "rank": "common", "family": "soil", "baseValue": 4, "inCatalog": false, "inPack": false, "drops": [], "seedId": "gall_ink_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["night", "steel"]}, "spliceOnly": true, "specialOnly": true}
   ],
   "agents": [
     {"a": "sand_seed", "b": "chalk_seed", "result": "mortar_seed"},
@@ -21,7 +28,13 @@
     {"a": "clay_seed", "b": "kaolin_seed", "result": "terracotta_seed"},
     {"a": "kaolin_seed", "b": "sand_seed", "result": "glaze_seed"},
     {"a": "kaolin_seed", "b": "flint_seed", "result": "whetstone_seed"},
-    {"a": "kaolin_seed", "b": "chalk_seed", "result": "rock_salt_seed"}
+    {"a": "kaolin_seed", "b": "chalk_seed", "result": "rock_salt_seed"},
+    {"a": "madder_seed", "b": "weld_seed", "result": "marigold_seed"},
+    {"a": "weld_seed", "b": "woad_seed", "result": "sap_green_seed"},
+    {"a": "madder_seed", "b": "woad_seed", "result": "mulberry_seed"},
+    {"a": "marigold_seed", "b": "woad_seed", "result": "gall_ink_seed"},
+    {"a": "sap_green_seed", "b": "madder_seed", "result": "gall_ink_seed"},
+    {"a": "mulberry_seed", "b": "weld_seed", "result": "gall_ink_seed"}
   ],
   "works": {
     "bricks": {"agent": "mortar", "name": "{M} bricks", "verb": "bricks", "rankFloor": "common", "hardness": 1, "value": 2, "color": "cream", "alt": "steel"},
@@ -29,8 +42,16 @@
     "mossy": {"agent": "lichen", "name": "Mossy {m}", "verb": "mossy", "rankFloor": "common", "hardness": 1, "value": 2, "color": "lime", "alt": "green"},
     "tiles": {"wave": 2, "agent": "glaze", "name": "Glazed {m}", "verb": "glazed tiles", "rankFloor": "common", "hardness": 0, "value": 2, "color": "cyan", "alt": "sky"},
     "carved": {"wave": 2, "agent": "whetstone", "name": "Carved {m}", "verb": "carvings", "rankFloor": "rare", "hardness": 1, "value": 4, "color": "dusk", "alt": "ink"},
-    "weathered": {"wave": 2, "agent": "rock_salt", "name": "Weathered {m}", "verb": "weathered blocks", "rankFloor": "common", "hardness": 0, "value": 2, "color": "silver", "alt": "steel"}
+    "weathered": {"wave": 2, "agent": "rock_salt", "name": "Weathered {m}", "verb": "weathered blocks", "rankFloor": "common", "hardness": 0, "value": 2, "color": "silver", "alt": "steel"},
+    "red": {"wave": 3, "dye": true, "agent": "madder", "name": "Red {d}", "verb": "red", "rankFloor": "common", "hardness": 0, "value": 2, "color": "red", "alt": "crimson"},
+    "yellow": {"wave": 3, "dye": true, "agent": "weld", "name": "Yellow {d}", "verb": "yellow", "rankFloor": "common", "hardness": 0, "value": 2, "color": "gold", "alt": "butter"},
+    "blue": {"wave": 3, "dye": true, "agent": "woad", "name": "Blue {d}", "verb": "blue", "rankFloor": "common", "hardness": 0, "value": 2, "color": "sky", "alt": "navy"},
+    "orange": {"wave": 3, "dye": true, "agent": "marigold", "name": "Orange {d}", "verb": "orange", "rankFloor": "common", "hardness": 0, "value": 2, "color": "orange", "alt": "clay"},
+    "green": {"wave": 3, "dye": true, "agent": "sap_green", "name": "Green {d}", "verb": "green", "rankFloor": "common", "hardness": 0, "value": 2, "color": "green", "alt": "forest"},
+    "purple": {"wave": 3, "dye": true, "agent": "mulberry", "name": "Purple {d}", "verb": "purple", "rankFloor": "common", "hardness": 0, "value": 2, "color": "plum", "alt": "orchid"},
+    "black": {"wave": 3, "dye": true, "agent": "gall_ink", "name": "Black {d}", "verb": "black", "rankFloor": "common", "hardness": 0, "value": 2, "color": "night", "alt": "ink"}
   },
+  "dyeNouns": {"mortar": "plaster", "planks": "planks", "woven_rug": "rug", "roof_tiles": "roof tiles", "porcelain": "porcelain"},
   "cells": [
     {"id": "stone_bricks", "m": "stone", "w": "bricks", "name": "Stone bricks"},
     {"id": "granite_bricks", "m": "granite", "w": "bricks", "name": "Granite bricks"},
@@ -83,6 +104,39 @@
     {"id": "verdigris", "m": "copper_plate", "w": "weathered", "name": "Verdigris copper", "icon": ["green", "orange", "rust"], "look": {"base": "pine", "top": "cyan", "detail": "orange"}},
     {"id": "weathered_stone_bricks", "m": "stone_bricks", "w": "weathered", "name": "Crumbling stone bricks"},
     {"id": "mossy_carved_stone", "m": "carved_stone", "w": "mossy", "name": "Mossy carved stone", "icon": ["lime", "dusk", "slate"]},
-    {"id": "worn_parquet", "m": "parquet", "w": "weathered", "name": "Worn parquet"}
+    {"id": "worn_parquet", "m": "parquet", "w": "weathered", "name": "Worn parquet"},
+    {"id": "red_plaster", "m": "mortar", "w": "red"},
+    {"id": "yellow_plaster", "m": "mortar", "w": "yellow"},
+    {"id": "blue_plaster", "m": "mortar", "w": "blue"},
+    {"id": "orange_plaster", "m": "mortar", "w": "orange"},
+    {"id": "green_plaster", "m": "mortar", "w": "green"},
+    {"id": "purple_plaster", "m": "mortar", "w": "purple"},
+    {"id": "black_plaster", "m": "mortar", "w": "black"},
+    {"id": "red_planks", "m": "planks", "w": "red"},
+    {"id": "yellow_planks", "m": "planks", "w": "yellow"},
+    {"id": "blue_planks", "m": "planks", "w": "blue"},
+    {"id": "orange_planks", "m": "planks", "w": "orange"},
+    {"id": "green_planks", "m": "planks", "w": "green"},
+    {"id": "purple_planks", "m": "planks", "w": "purple"},
+    {"id": "tarred_planks", "m": "planks", "w": "black", "name": "Tarred planks"},
+    {"id": "yellow_rug", "m": "woven_rug", "w": "yellow", "icon": ["gold", "plum", "tan"]},
+    {"id": "blue_rug", "m": "woven_rug", "w": "blue"},
+    {"id": "orange_rug", "m": "woven_rug", "w": "orange"},
+    {"id": "green_rug", "m": "woven_rug", "w": "green"},
+    {"id": "purple_rug", "m": "woven_rug", "w": "purple"},
+    {"id": "black_rug", "m": "woven_rug", "w": "black"},
+    {"id": "yellow_roof_tiles", "m": "roof_tiles", "w": "yellow", "icon": ["gold", "clay", "rust"]},
+    {"id": "blue_roof_tiles", "m": "roof_tiles", "w": "blue", "icon": ["sky", "clay", "walnut"]},
+    {"id": "orange_roof_tiles", "m": "roof_tiles", "w": "orange", "icon": ["orange", "sand", "rust"]},
+    {"id": "green_roof_tiles", "m": "roof_tiles", "w": "green"},
+    {"id": "purple_roof_tiles", "m": "roof_tiles", "w": "purple"},
+    {"id": "black_roof_tiles", "m": "roof_tiles", "w": "black", "look": {"mortar": "steel", "detail": "slate"}},
+    {"id": "red_porcelain", "m": "porcelain", "w": "red"},
+    {"id": "yellow_porcelain", "m": "porcelain", "w": "yellow"},
+    {"id": "blue_porcelain", "m": "porcelain", "w": "blue"},
+    {"id": "orange_porcelain", "m": "porcelain", "w": "orange", "icon": ["orange", "white", "silver"]},
+    {"id": "green_porcelain", "m": "porcelain", "w": "green"},
+    {"id": "purple_porcelain", "m": "porcelain", "w": "purple"},
+    {"id": "black_porcelain", "m": "porcelain", "w": "black", "icon": ["night", "white", "silver"]}
   ]
 }

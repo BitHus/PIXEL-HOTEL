@@ -3,10 +3,11 @@
 // block seed grows one of 6 tree silhouettes tinted the same way (blocks/seedTrees3d.ts). Pure (no three.js): the pattern is a function of
 // the surface (u around, v along), so the texture, the tests and any later 2D use agree. Food seeds keep their burlap sacks.
 import data from './seedLooks.json';
-import { BLOCK_TYPES, familyCell, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, isDyeWork, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
 // SPLICE TREE S2 (plan 2.5): + hexes (glazed tiles), chevrons (carved), flakes (weathered), grain (wood)
-export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain'] as const;
+// SPLICE TREE S3: + drops (dye drops: the seven pigments' seeds; a dyed block's seed is its material's seed in the pigment's colour)
+export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain', 'drops'] as const;
 export type SeedPattern = (typeof SEED_PATTERNS)[number];
 export const SEED_TREES = ['puff', 'tiers', 'parasol', 'fork', 'gumdrop', 'bulb'] as const;
 export type SeedTree = (typeof SEED_TREES)[number];
@@ -51,6 +52,8 @@ const PICKED_SEED_COLOR: Readonly<Record<string, PaletteName>> = { carved_stone_
 /** The S1 works: their seeds keep the first rule (their icons are baked); only later works step aside. */
 const S1_WORKS: ReadonlySet<string> = new Set(['bricks', 'polished', 'mossy']);
 let derivedRows: Map<string, Row> | null = null;
+/** S3: the pip colour of each pigment (a dyed seed's pip IS the colour; the pigments' own seeds are hand rows with dye drops). */
+const DYE_PIP: Readonly<Record<string, PaletteName>> = { red: 'red', yellow: 'gold', blue: 'sky', orange: 'orange', green: 'green', purple: 'plum', black: 'night' };
 
 /**
  * The seed rows of all WORKED blocks, in block order: the pattern of the LAST work, the base colour and tree of the root material's seed
@@ -68,6 +71,20 @@ function derivedAll(): Map<string, Row> {
     if (!cell || cell.existing) continue;
     const { root, works } = workChain(block);
     const rootRow = SEED_LOOK_ROWS[`${root}_seed`];
+    if (isDyeWork(cell.w)) {
+      // S3 DYED: the MATERIAL's own seed dyed: its pattern and tree, the pip in the pigment's colour, the pattern in the material seed's
+      // pattern colour (else the first that shows and is not taken by this colour + pattern). Red plaster = mortar's waves on a red pip.
+      const a = DYE_PIP[cell.w];
+      const mat = SEED_LOOK_ROWS[`${cell.m}_seed`] ?? derivedRows.get(`${cell.m}_seed`); // porcelain comes earlier in block order
+      if (!a || !mat) continue;
+      const pat = mat[0] as SeedPattern;
+      const kin = (used.get(pat) ?? []).filter(([ua]) => ua === a);
+      const show = (c: string): c is PaletteName => isPaletteName(c) && c !== a && contrast(lifted(a, 0.035), lifted(c, 0.03)) >= 1.6 && kin.every(([, ub]) => ub !== c);
+      const b = [mat[2], mat[1], 'white', 'cream', 'ink', 'night', ...SPARE_SEED_COLORS].find(show) as PaletteName | undefined ?? 'white';
+      used.set(pat, [...(used.get(pat) ?? []), [a, b]]);
+      derivedRows.set(`${block}_seed`, [pat, a, b, mat[3]]);
+      continue;
+    }
     const colors = WORK_SEED_COLORS[works[0]!];
     const pattern = WORK_SEED_PATTERN[cell.w];
     if (!rootRow || !colors || !pattern || !isPaletteName(rootRow[1])) continue;
@@ -237,6 +254,13 @@ export function patternAt(p: SeedPattern, u: number, v: number): boolean {
           if (d < best) [best, pick] = [d, cellRnd(mod(i, n), j, 5)];
         }
       return pick < 0.4;
+    }
+    case 'drops': {
+      // S3: dye drops: rows of teardrops (a round belly, a point upwards), staggered, three around
+      const row = Math.floor(y);
+      const sx = (fr(x / 2 + (row % 2) * 0.5) - 0.5) * 2;
+      const sy = (fr(y) - 0.5) * 2;
+      return Math.hypot(sx, sy - 0.25) < 0.52 || (sy > -0.85 && sy <= 0.25 && Math.abs(sx) < (0.5 * (sy + 0.85)) / 1.1);
     }
     case 'grain':
       // S2: wood grain: long wavy lines running along the pip, a knot-like bulge now and then

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import baseData from '../data/blocks.json';
-import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, isFamilyBlock, isFamilySeed, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
+import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, isDyeWork, isFamilyBlock, isFamilySeed, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
 import { BLOCK_TYPES, getBlockType } from './blockTypes.ts';
 import { REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from './config.ts';
 import { getMaterialType } from './materials.ts';
@@ -16,7 +16,7 @@ const seed = (id: string): SeedId => `${id}_seed` as SeedId;
 
 describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
   it('adds 24 + 39 blocks after the 80 of blocks.json, every one new, specialOnly, with its own seed', () => {
-    expect(FAMILY_BLOCKS).toHaveLength(24 + 39); // S1 + S2
+    expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40); // S1 + S2 + S3
     expect(BLOCK_TYPES.slice(80).map((b) => b.id)).toEqual(FAMILY_BLOCKS.map((b) => b.id));
     for (const b of FAMILY_BLOCKS) {
       expect(OLD.has(b.id), b.id).toBe(false);
@@ -61,7 +61,7 @@ describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
     const old = new Set(SPLICE_RECIPES.map((r) => pairKey(r.a, r.b)));
     const keys = FAMILY_RECIPES.map((r) => pairKey(r.a, r.b));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells
+    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33 + 6 + 33); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells; S3: 6 mixes + 33 dyed
     for (const r of FAMILY_RECIPES) {
       expect(isFamilySeed(r.a) || isFamilySeed(r.b), `${r.a} + ${r.b}`).toBe(true);
       expect(old.has(pairKey(r.a, r.b))).toBe(false);
@@ -132,14 +132,14 @@ describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
     expect(run('t:clay', 0)).toEqual({ kaolin_seed: 1 });
     expect(run('t:clay', 0.05)).toEqual({});
     let calls = 0;
-    terrainSeed('grass', {}, () => (calls++, 0));
+    terrainSeed('t:path', {}, () => (calls++, 0)); // S3 gave the wild grass its dye plants (below); a path still never rolls
     expect(calls).toBe(0);
     for (const finds of Object.values(REALM_TERRAIN_SEEDS)) expect(finds.reduce((s, f) => s + f.chance, 0)).toBeCloseTo(REALM_BLOCK_DROPS.common.seed, 10);
   });
 });
 
 describe('the splice tree S2: wood and made materials, tiles / carved / weathered (docs/PLAN-SPLICE-TREE.md 3)', () => {
-  const s2 = FAMILY_BLOCKS.slice(24);
+  const s2 = FAMILY_BLOCKS.slice(24, 24 + 39);
   it('39 new blocks: kaolin and bog oak multiply (found in wild clay and dirt), terracotta and the three agents are spliced from kaolin', () => {
     expect(s2).toHaveLength(39);
     expect(s2.slice(0, 6).map((b) => b.id)).toEqual(['kaolin', 'bog_oak', 'terracotta', 'glaze', 'whetstone', 'rock_salt']);
@@ -176,7 +176,7 @@ describe('the splice tree S2: wood and made materials, tiles / carved / weathere
 
   it('the Block works grids: one per root family, rows = materials, columns = the works used there; every cell once', () => {
     const grids = worksGrids({ parquet: { count: 1 } });
-    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal']);
+    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal', 'dyed']);
     const wood = grids.find((g) => g.family === 'wood')!;
     expect(wood.works).toEqual(['tiles', 'carved', 'weathered']);
     const planks = wood.rows.find((r) => r.material === 'planks')!;
@@ -198,5 +198,88 @@ describe('the splice tree S2: wood and made materials, tiles / carved / weathere
     const cards = workRuleCards({ carved_stone: { count: 1, firstSeenAt: 0 } }, name);
     expect(cards.map((c) => c.work)).toEqual(['carved']);
     expect(workRuleLine(cards[0]!, name)).toBe('Whetstone makes carvings: Plank block ?, Oak log ?, Bog oak ?, Stone block (Carved stone), Rose granite ?, Sandstone ?, Chalk ?, Marble ?, Terracotta ?, Brick block ?, Stone bricks ?, Porcelain tiles ?');
+  });
+});
+
+describe('the splice tree S3: pigments, colour mixing and the dyed families (docs/PLAN-SPLICE-TREE.md 3)', () => {
+  const s3 = FAMILY_BLOCKS.slice(24 + 39);
+  const dyes = ['red', 'yellow', 'blue', 'orange', 'green', 'purple', 'black'];
+  it('40 new blocks: madder, weld and woad multiply (wild grass, Block Seeds Pack); the mixed pigments only by splicing', () => {
+    expect(s3).toHaveLength(40);
+    expect(s3.slice(0, 7).map((b) => b.id)).toEqual(['madder', 'weld', 'woad', 'marigold', 'sap_green', 'mulberry', 'gall_ink']);
+    const seedsPack = new Set(packPool('seeds').map((i) => i.id));
+    const blocksPack = new Set(packPool('blocks').map((i) => i.id));
+    for (const id of ['madder', 'weld', 'woad']) {
+      const b = getBlockType(id);
+      expect(b.basic && b.rank === 'common' && !b.spliceOnly).toBe(true);
+      expect(seedsPack.has(seed(id)) && blocksPack.has(id) && isStarterSeed(seed(id))).toBe(true);
+    }
+    for (const id of ['marigold', 'sap_green', 'mulberry', 'gall_ink']) {
+      expect(getBlockType(id).spliceOnly && getBlockType(id).rank === 'common').toBe(true);
+      expect(seedsPack.has(seed(id)) || blocksPack.has(id), id).toBe(false); // mixing is the only way: plan 2.8 packs hold the FOUND pigments
+    }
+    expect(Object.keys(BLOCK_WORKS).filter(isDyeWork)).toEqual(dyes);
+  });
+
+  it('colour mixing: two primaries make the secondary, a colour and its opposite make black (three ways)', () => {
+    expect(spliceResult('madder_seed', 'weld_seed')).toBe('marigold_seed');
+    expect(spliceResult('woad_seed', 'weld_seed')).toBe('sap_green_seed');
+    expect(spliceResult('madder_seed', 'woad_seed')).toBe('mulberry_seed');
+    expect(spliceResult('marigold_seed', 'woad_seed')).toBe('gall_ink_seed');
+    expect(spliceResult('madder_seed', 'sap_green_seed')).toBe('gall_ink_seed');
+    expect(spliceResult('weld_seed', 'mulberry_seed')).toBe('gall_ink_seed');
+  });
+
+  it('every S3 recipe holds an S3 seed (S1 and S2 pairs are locked), each pigment dyes its materials, names say the colour', () => {
+    const s3Seeds = new Set(s3.map((b) => seed(b.id)));
+    const recipes = FAMILY_RECIPES.filter((r) => s3Seeds.has(r.result));
+    expect(recipes).toHaveLength(6 + 33);
+    for (const r of recipes) expect(s3Seeds.has(r.a) || s3Seeds.has(r.b), `${r.a} + ${r.b}`).toBe(true);
+    expect(spliceResult('mortar_seed', 'madder_seed')).toBe('red_plaster_seed');
+    expect(spliceResult('planks_seed', 'gall_ink_seed')).toBe('tarred_planks_seed');
+    expect(spliceResult('porcelain_seed', 'woad_seed')).toBe('blue_porcelain_seed');
+    expect(spliceResult('woven_rug_seed', 'sap_green_seed')).toBe('green_rug_seed');
+    expect(spliceResult('roof_tiles_seed', 'mulberry_seed')).toBe('purple_roof_tiles_seed');
+    expect(getBlockType('red_plaster').name).toBe('Red plaster');
+    expect(getBlockType('blue_roof_tiles').name).toBe('Blue roof tiles');
+    expect(getBlockType('orange_rug').name).toBe('Orange rug');
+    const dyed = FAMILY_CELLS.filter((c) => isDyeWork(c.w));
+    expect(dyed).toHaveLength(33);
+    // a red rug and red roof tiles would only repeat the old woven rug and roof tiles: not on the allow-list
+    expect(familyCell('red_rug') ?? familyCell('red_roof_tiles')).toBeUndefined();
+    for (const c of dyed) expect(getBlockType(c.id).icon.colors[0], c.id).toBe(BLOCK_WORKS[c.w]!.color === getBlockType(c.m).icon.colors[0] ? BLOCK_WORKS[c.w]!.alt : BLOCK_WORKS[c.w]!.color);
+  });
+
+  it('rank = depth: dyed plaster, planks, rugs and roofs stay common, dyed porcelain (a second work) is rare', () => {
+    expect(seedRank('red_plaster_seed')).toBe('common');
+    expect(seedRank('black_rug_seed')).toBe('common');
+    expect(seedRank('blue_porcelain_seed')).toBe('rare');
+    expect(workChain('blue_porcelain')).toEqual({ root: 'kaolin', works: ['tiles', 'blue'] });
+    expect(seedGrowMs('red_porcelain_seed')).toBe(seedGrowMs('marble_bricks_seed'));
+  });
+
+  it('wild grass pops one dye plant seed on one roll at the common seed chance', () => {
+    const run = (x: number): Record<string, number> => {
+      const m: Record<string, number> = {};
+      terrainSeed('grass', m, () => x);
+      return m;
+    };
+    expect(run(0)).toEqual({ madder_seed: 1 });
+    expect(run(0.025)).toEqual({ weld_seed: 1 });
+    expect(run(0.04)).toEqual({ woad_seed: 1 });
+    expect(run(0.05)).toEqual({});
+  });
+
+  it('the Book: the dyed blocks have one grid (rows = plaster, planks, rug, roof tiles, porcelain; seven colour columns); the rule card says dyes', () => {
+    const dyedGrid = worksGrids({}).find((g) => g.family === 'dyed')!;
+    expect(dyedGrid.works).toEqual(dyes);
+    expect(dyedGrid.rows.map((r) => r.material)).toEqual(['mortar', 'planks', 'woven_rug', 'roof_tiles', 'porcelain']);
+    expect(dyedGrid.rows.find((r) => r.material === 'woven_rug')!.cells[0]).toBeNull();
+    for (const w of dyes) expect(WORK_LABELS[w]).toBeDefined();
+    expect(FAMILY_LABELS.dyed).toBe('Dyed');
+    const name = (id: string): string => getMaterialType(id as never).name;
+    const cards = workRuleCards({ red_plaster: { count: 1, firstSeenAt: 0 } }, name);
+    expect(workRuleLine(cards[0]!, name)).toBe('Madder dyes red: Mortar (Red plaster), Plank block ?, Porcelain tiles ?');
+    expect(cellParents('tarred_planks')).toEqual({ material: 'planks', agent: 'gall_ink' });
   });
 });

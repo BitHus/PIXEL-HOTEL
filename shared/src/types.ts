@@ -238,6 +238,13 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'carved_terracotta' | 'carved_brick' | 'carved_stone_bricks' | 'carved_porcelain'
   | 'weathered_planks' | 'weathered_birch' | 'weathered_oak' | 'weathered_bog_oak' | 'weathered_stone' | 'weathered_granite' | 'weathered_sandstone'
   | 'weathered_chalk' | 'weathered_terracotta' | 'verdigris' | 'weathered_stone_bricks' | 'mossy_carved_stone' | 'worn_parquet'
+  // SPLICE TREE S3: the pigments (madder, weld, woad multiply; the mixed ones are spliced) and the dyed plaster, planks, rugs, roof tiles, porcelain.
+  | 'madder' | 'weld' | 'woad' | 'marigold' | 'sap_green' | 'mulberry' | 'gall_ink'
+  | 'red_plaster' | 'yellow_plaster' | 'blue_plaster' | 'orange_plaster' | 'green_plaster' | 'purple_plaster' | 'black_plaster'
+  | 'red_planks' | 'yellow_planks' | 'blue_planks' | 'orange_planks' | 'green_planks' | 'purple_planks' | 'tarred_planks'
+  | 'yellow_rug' | 'blue_rug' | 'orange_rug' | 'green_rug' | 'purple_rug' | 'black_rug'
+  | 'yellow_roof_tiles' | 'blue_roof_tiles' | 'orange_roof_tiles' | 'green_roof_tiles' | 'purple_roof_tiles' | 'black_roof_tiles'
+  | 'red_porcelain' | 'yellow_porcelain' | 'blue_porcelain' | 'orange_porcelain' | 'green_porcelain' | 'purple_porcelain' | 'black_porcelain'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

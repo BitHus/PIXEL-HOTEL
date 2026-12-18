@@ -470,6 +470,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 60 -> 61 (MI-9 CLAW SECOND SHELF + MI-13 PRESSED BLOOMS AND WILD CURIOS, 18 Dec): no shape change. 39 new furniture types (12 claw
   // prizes, 19 pressed-bloom frames pressed_<crop>, 8 wild curios): an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
   60: (state) => state,
+  // 61 -> 62 (SPLICE TREE S3, 18 Dec): no shape change. 40 new blocks (the pigments madder, weld, woad, marigold, sap green, mulberry,
+  // gall ink and 33 dyed plaster / planks / rug / roof tile / porcelain blocks) and their seeds: an older build would drop them (OLD
+  // CLIENT GUARD, saveIds.test.ts).
+  61: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

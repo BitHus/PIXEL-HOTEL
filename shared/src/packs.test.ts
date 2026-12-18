@@ -71,11 +71,13 @@ describe('the pack data', () => {
       'sand', 'chalk', 'flint', 'mortar', 'grit', 'lichen',
       // SPLICE TREE S2: the two new bases and the three new work agents
       'kaolin', 'bog_oak', 'glaze', 'whetstone', 'rock_salt',
+      // SPLICE TREE S3: the three FOUND pigments (the mixed ones and the dyed blocks only by splicing)
+      'madder', 'weld', 'woad',
     ]);
   });
   it('PACK 17 DEC: glowshroom, aurora glass and the song block are splice only (out of the pack, each still has a splice road)', () => {
     const pool = packPool('blocks').map((i) => i.id);
-    expect(pool).toHaveLength(41); // 30 + the splice tree's 3 bases and 3 agents (S1) + 2 bases and 3 agents (S2)
+    expect(pool).toHaveLength(44); // 30 + the splice tree's 3 bases and 3 agents (S1) + 2 bases and 3 agents (S2) + 3 found pigments (S3)
     for (const id of ['glowshroom', 'aurora_glass', 'song_block']) {
       expect(pool).not.toContain(id);
       const block = BLOCK_TYPES.find((b) => b.id === id)!;
@@ -94,7 +96,7 @@ describe('the pack data', () => {
     const pack = getPack('random_blocks')!;
     expect(pack).toMatchObject({ gemPrice: 320, rolls: 5, rankWeights: { common: 1, rare: 1, ultra_rare: 1, legendary: 0.4 } });
     const rows = packOdds(pack);
-    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 29], ['rare', 8], ['ultra_rare', 2], ['legendary', 2]]);
+    expect(rows.map(r => [r.rank, r.items.length])).toEqual([['common', 32], ['rare', 8], ['ultra_rare', 2], ['legendary', 2]]);
     const seeds = new Set(packPool('seeds').map(s => s.id));
     for (const row of rows) {
       const chance = packItemOdds(row, pack.rolls);
