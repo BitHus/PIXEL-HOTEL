@@ -25,7 +25,12 @@ export function titleSkipped(): boolean {
 
 /** Shows the title until Play (or a skip) and its play-out; resolves when the game may boot. */
 export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
-  if (titleSkipped()) return Promise.resolve();
+  // L9 (b): the boot splash of three.html (night blue + candle dots while the code loads) goes as the title takes over.
+  const splash = document.getElementById('boot-splash');
+  if (titleSkipped()) {
+    splash?.remove();
+    return Promise.resolve();
+  }
   return new Promise((resolve) => {
     const root = document.createElement('div');
     root.className = 'title3d';
@@ -46,6 +51,7 @@ export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
     cover.className = 'title3d-cover';
     root.append(tag, play, cover);
     parent.appendChild(root);
+    splash?.remove();
 
     const own: { dispose(): void }[] = [];
     const ownMat = <T extends THREE.Material>(m: T): T => (own.push(m), m);

@@ -8,6 +8,7 @@ import type { SaveStorage } from '../../api/saveStorage.ts';
 import type { GameMenu } from '../core/gameMenu3d.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import type { Toast } from '../../ui/toast.ts';
+import './oldHand3d.css';
 
 export const PLAYED_KEY = 'pb_played';
 

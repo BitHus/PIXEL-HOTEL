@@ -705,3 +705,42 @@
     height: auto;
   }
 }
+
+/* L9 (b) START-UP LOOK (ui 18 Dec, docs/ART-ONE-WORLD-LOOK.md D4-D7): the maker sheet reads as one card of the panel family. 'Your
+   tavern keeper' is the sheet's header like every panel title (candle title, one candle hairline under it; it was a muted 13 px
+   caption); the Name label is cream; the 'Surprise me' mark is a small cream die with three ink pips (it read as a stray blob);
+   the name problem line reads at body size. Look only: no class, text or flow change. */
+.cm3d-step {
+  margin: 0 0 10px;
+  padding: 2px 2px 6px;
+  font-size: 18px;
+  line-height: 1.2;
+  letter-spacing: 0.5px;
+  color: var(--butter, #fee761);
+  box-shadow: 0 1px 0 rgba(254, 174, 52, 0.55);
+}
+.cm3d-label {
+  color: var(--ui-cream, #ead4aa);
+}
+.cm3d-dice::before {
+  width: 16px;
+  height: 16px;
+  margin-right: 8px;
+  vertical-align: -3px;
+  border-radius: 4px;
+  background:
+    radial-gradient(circle at 28% 28%, var(--ui-ink, #181425) 0 1.6px, transparent 2.1px),
+    radial-gradient(circle at 50% 50%, var(--ui-ink, #181425) 0 1.6px, transparent 2.1px),
+    radial-gradient(circle at 72% 72%, var(--ui-ink, #181425) 0 1.6px, transparent 2.1px),
+    var(--ui-cream, #ead4aa);
+  box-shadow: inset 0 -2px 0 rgba(24, 20, 37, 0.28);
+  transform: rotate(-10deg);
+}
+.cm3d-problem {
+  font-size: 14px;
+}
+@media (min-width: 760px) and (min-height: 480px) {
+  .cm3d-step {
+    font-size: 20px;
+  }
+}

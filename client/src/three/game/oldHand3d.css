@@ -1,0 +1,55 @@
+/* L9 (b) START-UP LOOK (ui 18 Dec, docs/ART-ONE-WORLD-LOOK.md D5-D7): the 'Played before?' card is part of the first minute, so it
+   wears the start-up look of Play and 'Open my tavern': the two lines sit on the card (no square inset box), the choices are 44 px
+   pills, 'Skip the guide' the one candle primary, 'Show me around' a quiet ink pill. Scoped to .old-hand: other confirms unchanged. */
+#ui .old-hand.confirm-panel {
+  width: min(360px, calc(100vw - 24px));
+  font-family: var(--font);
+}
+#ui .old-hand .confirm-what.inset {
+  padding: 2px 2px 4px;
+  border: 0;
+  border-image: none;
+  background: none;
+  box-shadow: none;
+}
+#ui .old-hand .confirm-info .catalog-sub {
+  font-size: 15px;
+  line-height: 1.35;
+  color: var(--ui-cream, #ead4aa);
+}
+#ui .old-hand .confirm-info .catalog-sub + .catalog-sub {
+  font-size: 13px;
+  color: var(--ui-muted, #8b9bb4);
+}
+#ui .old-hand .confirm-buttons {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+#ui .old-hand .confirm-buttons .btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-full, 999px);
+  background: var(--ui-well, rgba(24, 20, 37, 0.72));
+  box-shadow: var(--ui-surface);
+  color: var(--ui-cream, #ead4aa);
+  font-family: var(--font);
+  font-size: 15px;
+  font-weight: 400;
+  text-shadow: none;
+}
+#ui .old-hand .confirm-buttons .btn.primary {
+  background: var(--ui-accent, #feae34);
+  box-shadow: inset 0 1px 0 #fee761, var(--ui-ring), var(--ui-drop);
+  color: var(--ui-ink, #181425);
+}
+#ui .old-hand .confirm-buttons .btn:active {
+  transform: translateY(1px);
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .old-hand .confirm-buttons .btn:active { transform: none; }
+}
