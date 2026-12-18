@@ -39,6 +39,9 @@ import { createSnowPlay3d } from './snow3d.ts';
 import { guardHail } from './joys2.ts';
 import { createSquareSecrets } from './secrets3d.ts';
 import { setSquareFestival } from './squareFestival3d.ts';
+import { roadTavernOf } from '../realm/realmRoadFolk3d.ts';
+import type { RoadTavern } from '../realm/roadFolkPlan.ts';
+import { TW_POLL_MS } from './tavernWalk.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
@@ -122,6 +125,9 @@ export function setupSquare3d(h: Square3dHooks) {
   /** SQ10: the shut gate's line is said once per visit. */
   let gateSaid = false;
   let life: SquareLife3d | null = null;
+  /** TW-NPC: the last tavern reading (sign, guest timer, places) and when it was read (performance.now ms); polled every TW_POLL_MS. */
+  let tavernSeen: { t: RoadTavern; at: number } | null = null;
+  let tavernPollT = 0;
   /** CS7: falling snow while a festival with snow dresses the square (Effects Full, motion not reduced): one Points object. */
   let snow: ReturnType<typeof createSnowfall3d> | null = null;
   /** CS7: the festival line shows once per page (not on every visit). */
@@ -339,6 +345,11 @@ export function setupSquare3d(h: Square3dHooks) {
       if (!scene) return;
       stalls?.update(dt, t);
       life?.update(dt, t);
+      tavernPollT -= dt * 1000;
+      if (tavernPollT <= 0) {
+        tavernPollT = TW_POLL_MS;
+        void api.getTavern().then((v) => void (tavernSeen = { t: roadTavernOf(v), at: performance.now() })).catch(() => void (tavernSeen = null));
+      }
       wish.update(dt);
       clock.update();
       snowPlay.update(dt);
@@ -381,6 +392,8 @@ export function setupSquare3d(h: Square3dHooks) {
       stalls = null;
       life?.dispose();
       life = null;
+      tavernSeen = null;
+      tavernPollT = 0;
       todayHit?.dispose();
       todayHit = null;
       snow?.dispose();
@@ -405,6 +418,12 @@ export function setupSquare3d(h: Square3dHooks) {
     // SQ9: the town crier tells this week's craving (once your guests crave things) and the festival (informs only).
     news: () => crierNews,
     hail: () => hail,
+    // TW-NPC: the guest timer counted down since the last reading (tavernWalk.ts).
+    tavern: () => {
+      if (!tavernSeen) return null;
+      const { t, at } = tavernSeen;
+      return t.arrival ? { ...t, arrival: { inMs: t.arrival.inMs - (performance.now() - at), nextId: t.arrival.nextId } } : t;
+    },
   };
 
   /** GP3-13: the asker stands on the square only while an errand is on offer; rebuild the life group after a hand-in. */
