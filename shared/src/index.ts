@@ -177,6 +177,7 @@ export * from './pairings.ts';
 export * from './regulars.ts';
 export * from './regularsStory.ts';
 export * from './keepsakeSeat.ts';
+export * from './regularEvenings.ts';
 export * from './song.ts';
 export * from './notables.ts';
 export * from './visitors.ts';

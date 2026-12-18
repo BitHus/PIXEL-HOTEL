@@ -18,7 +18,7 @@ Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
 - [~] South Beach: real pier, drop-sized finds with a soft glow, more life (OP-10). three+art.
 - [~] Farm: living field live; giant crops being built. Next from Travellers Rest / Stardew Valley after a play pass.
 - [~] Mine and crypt: walls live; dig and fight feel and the grey squares on ore being built (OP-5).
-- [~] Tavern: a face in the first ten minutes and a quiet shift being built (PLAN-TAVERN-FEEL slice A). Slice B (regulars have evenings) needs owner choices.
+- [~] Tavern: a face in the first ten minutes and a quiet shift being built (PLAN-TAVERN-FEEL slice A). Slice B (regulars have evenings) built 18 Dec (2 evenings each, Tonight row in the Regulars fold); open: the big evening day (owner, advice Friday) and calendar faces.
 - [ ] NEWCOMERS VISIBLE (owner 17 Dec, changes L20 'watchers are invisible'): players without an account are seen in the square and Grand Hotel (and park) as figures with their picked look, labelled Newcomer; no name, no chat, no card actions, no gifts; own cap; server flag to switch off; privacy page says their look and position are sent. Server + client. M. Next free worker slot.
 - [~] HOLD AND DRAG ON YOUR LAND (owner 17 Dec, Growtopia / Pixel Worlds feel): press on a block and drag to break everything you pass, one at a time; with a block or seed held, drag to place or plant; place anywhere the rules allow; bedrock, lava and a passing drag over precious blocks stay safe. Being built with the optimise round. client+shared. M.
 - [~] OPTIMISE ROUND (owner 17 Dec): punching blocks and plants and other actions stay smooth at large scale on a phone; measure first, then fix. Being built (perf/scale). shared+client. M.

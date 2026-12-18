@@ -1,0 +1,160 @@
+import { describe, expect, it } from 'vitest';
+import data from '../data/regulars.json';
+import { REGULAR_EVERY, REGULAR_EVENING_WEIGHT, REGULAR_SEE_YOU_EVERY } from './config.ts';
+import { weekStartMs } from './cravings.ts';
+import {
+  eveningArriveLine,
+  eveningsLabel,
+  eveningsOf,
+  isEvening,
+  nextEvening,
+  regularsOn,
+  regularsTonight,
+  seeYouLine,
+  tonightLine,
+  WEEKDAY_NAMES,
+  weekdayOf,
+} from './regularEvenings.ts';
+import { pickRegular, REGULARS, regularOf, regularKey } from './regulars.ts';
+import { REGULAR_SHARE_MAX } from './balanceFaucets.ts';
+import type { SeenMap } from './types.ts';
+
+const DAY = 86_400_000;
+const met = (...ids: string[]): SeenMap => Object.fromEntries(ids.map((id) => [regularKey(id), { count: 2, firstSeenAt: 0 }]));
+const hob = regularOf('hob_wicket')!;
+const ALL_FAVS = REGULARS.map((r) => r.favourite);
+
+describe('Slice B: the weekday clock (UTC, like cravings.ts)', () => {
+  it('weekdayOf matches the UTC day, before 1970 too', () => {
+    for (const t of [0, 1, DAY - 1, DAY, 1_765_000_000_000, 1_800_000_123_456, -1, -DAY - 5]) expect(weekdayOf(t)).toBe(new Date(t).getUTCDay());
+  });
+
+  it('a cravings week starts on a Monday at 00:00 UTC; one ms before is Sunday', () => {
+    for (const w of [0, 3, 50]) {
+      expect(weekdayOf(weekStartMs(w))).toBe(1);
+      expect(weekdayOf(weekStartMs(w) - 1)).toBe(0);
+    }
+  });
+});
+
+describe('Slice B: the data', () => {
+  it('every regular has two evenings, 0..6, and friends share one', () => {
+    for (const r of REGULARS) expect(eveningsOf(r)).toHaveLength(2);
+    for (const f of (data as unknown as { friends: { a: string; b: string }[] }).friends) {
+      const a = eveningsOf(regularOf(f.a)!);
+      expect(eveningsOf(regularOf(f.b)!).some((d) => a.includes(d))).toBe(true);
+    }
+  });
+
+  it('every day of the week is the evening of someone', () => {
+    for (let d = 0; d < 7; d++) expect(REGULARS.some((r) => isEvening(r, d, false, null))).toBe(true);
+  });
+
+  it('eveningsOf sorts, drops doubles and bad days; the label reads short', () => {
+    expect(eveningsOf({ days: [4, 1, 4, 9, -1, 2.5] })).toEqual([1, 4]);
+    expect(eveningsOf({})).toEqual([]);
+    expect(eveningsLabel(hob)).toBe('Mon, Thu');
+  });
+});
+
+describe('Slice B: who comes first (pickRegular `tonight`)', () => {
+  it('without tonight (or an empty one) the old rotation is unchanged', () => {
+    for (let k = 1; k <= 80; k++) {
+      const old = pickRegular(-k, ALL_FAVS, []);
+      expect(pickRegular(-k, ALL_FAVS, [], [], undefined)).toBe(old);
+      expect(pickRegular(-k, ALL_FAVS, [], [], [])).toBe(old);
+    }
+  });
+
+  it('the count of regulars does not change: still only every REGULAR_EVERY-th guest id', () => {
+    const tonight = ['tam_rook', 'nell_brackwater'];
+    let withDay = 0;
+    let without = 0;
+    for (let k = 1; k <= 400; k++) {
+      if (pickRegular(-k, ALL_FAVS, [], [], tonight)) withDay++;
+      if (pickRegular(-k, ALL_FAVS, [])) without++;
+    }
+    expect(withDay).toBe(without);
+    expect(withDay / 400).toBeLessThanOrEqual(REGULAR_SHARE_MAX);
+  });
+
+  it('on their evening they count REGULAR_EVENING_WEIGHT times in the rotation; the others still drop in', () => {
+    const tonight = ['tam_rook', 'nell_brackwater'];
+    const turns = 120;
+    const got: string[] = [];
+    const old: string[] = [];
+    for (let k = 1; k <= turns; k++) {
+      got.push(pickRegular(-k * REGULAR_EVERY, ALL_FAVS, [], [], tonight)!.id);
+      old.push(pickRegular(-k * REGULAR_EVERY, ALL_FAVS, [])!.id);
+    }
+    const share = (l: string[]): number => l.filter((id) => tonight.includes(id)).length / l.length;
+    const n = REGULARS.length;
+    expect(share(got)).toBeCloseTo((REGULAR_EVENING_WEIGHT * 2) / ((REGULAR_EVENING_WEIGHT - 1) * 2 + n), 1);
+    expect(share(got)).toBeGreaterThan(share(old));
+    expect(new Set(got).size).toBe(n); // everyone else still comes
+  });
+
+  it('when everyone who can come is due, the rotation is the old one', () => {
+    const all = REGULARS.map((r) => r.id);
+    for (let k = 1; k <= 60; k++) expect(pickRegular(-k * REGULAR_EVERY, ALL_FAVS, [], [], all)).toBe(pickRegular(-k * REGULAR_EVERY, ALL_FAVS, []));
+  });
+
+  it('a due regular who is inside already, or whose wishes are off the menu, does not block the rotation', () => {
+    expect(pickRegular(-REGULAR_EVERY * 2, ALL_FAVS, ['tam_rook'], [], ['tam_rook'])).not.toBeNull();
+    expect(pickRegular(-REGULAR_EVERY * 2, ['root_ale'], [], [], ['tam_rook'])?.id).not.toBe('tam_rook');
+  });
+
+  it('a week walk: every regular comes at least once', () => {
+    const seen = new Set<string>();
+    const monday = weekStartMs(10);
+    for (let d = 0; d < 7; d++) {
+      const tonight = regularsTonight(monday + d * DAY + 18 * 3_600_000);
+      for (let k = 1; k <= 12; k++) seen.add(pickRegular(-k * REGULAR_EVERY, ALL_FAVS, [], [], tonight)!.id);
+    }
+    expect(seen.size).toBe(REGULARS.length);
+  });
+});
+
+describe('Slice B: the big evening (config, owner open) and the met list', () => {
+  it('the big evening counts only met regulars; null = none', () => {
+    const friday = 5; // Hob's evenings are Monday and Thursday
+    expect(isEvening(hob, friday, true, null)).toBe(false);
+    expect(isEvening(hob, friday, false, friday)).toBe(false);
+    expect(isEvening(hob, friday, true, friday)).toBe(true);
+    const fridayMs = weekStartMs(4) + 4 * DAY;
+    expect(regularsTonight(fridayMs, met('hob_wicket'), 5)).toContain('hob_wicket');
+    expect(regularsTonight(fridayMs, {}, 5)).not.toContain('hob_wicket');
+  });
+
+  it('the fold lists only met regulars of the day (no grey checklist)', () => {
+    const monday = weekStartMs(4) + 20 * 3_600_000;
+    expect(tonightLine(monday, {}, null)).toBeNull();
+    expect(regularsOn(1, met('hob_wicket', 'maudie_fenn'), null).map((r) => r.id)).toEqual(['hob_wicket']);
+    expect(tonightLine(monday, met('hob_wicket', 'tam_rook', 'maudie_fenn'), null)).toBe('Tonight: Hob Wicket, Tam Rook');
+  });
+});
+
+describe('Slice B: the lines', () => {
+  it('the evening hello is fixed per visit count', () => {
+    expect(eveningArriveLine(3)).toBe(eveningArriveLine(3));
+    expect(eveningArriveLine(3)).not.toBe('');
+  });
+
+  it('nextEvening is never today and wraps the week', () => {
+    const monday = weekStartMs(7);
+    expect(nextEvening(hob, monday)).toBe(4); // Monday -> Thursday
+    expect(nextEvening(hob, monday + 3 * DAY)).toBe(1); // Thursday -> next Monday
+    expect(nextEvening({ days: [3] }, monday + 2 * DAY)).toBe(3); // the only evening, a week on
+    expect(nextEvening({}, monday)).toBeNull();
+  });
+
+  it('"See you Thursday." only every REGULAR_SEE_YOU_EVERY-th visit, never without evenings', () => {
+    const monday = weekStartMs(7);
+    const k = REGULAR_SEE_YOU_EVERY;
+    expect(seeYouLine(hob, monday, k + 1)).toBeNull();
+    const line = seeYouLine(hob, monday, k);
+    expect(line).toContain(WEEKDAY_NAMES[4]);
+    expect(line).not.toContain('{day}');
+    expect(seeYouLine({}, monday, k)).toBeNull();
+  });
+});
