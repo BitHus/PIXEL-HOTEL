@@ -14,7 +14,7 @@ import './progress3d.css';
 import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
-  CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced,
+  CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
@@ -40,7 +40,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -664,8 +664,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Card.update(v2, null);
   }
   // F5-10 OLD-HAND START (game/oldHand3d.ts): 'Skip the guide' skips every forced step and ends the old checklist too.
+  // 18E-2: it ends the WHOLE guide at once (free steps too), so every HUD hide (g2-hide-*) lifts on the next frame and the card goes; set
+  // directly, not through v2Set: the old hand gets its own toast, not the 'You run a tavern now' end beat and Try next.
   window.addEventListener('guide-skip-all', () => {
-    v2Set(skipGuideV2Forced(v2), 0);
+    v2 = skipGuideV2All(v2);
+    v2Picked = null;
+    v2Save();
+    v2Card.update(v2, null);
     if (guide.state.active) guide.skip();
   });
   window.addEventListener(GUIDE_EVENT, (e) => {
@@ -725,6 +730,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2BagWall = false;
   /** FIRST HOUR 18 DEC: a seated guest waits for a drink that is on a tap (polled; guideFocus.ts servableDrinkWaiting). */
   let v2Servable = false;
+  /** 18E-3: some seated order (drink on a tap or dish in the hatch) can be served now (guideFocus.ts servableOrderWaiting). */
+  let v2ServeAny = false;
   /** TUTORIAL 10 DEC: the wall piece's id in the bag (its drawer cell glows in the decorate step) and a cooked dish in the bag (polled). */
   let v2WallId: string | null = null;
   let v2Dish = false;
@@ -785,6 +792,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     for (const e of barrelStateEvents(v2, t.brews.length, drinksInBag)) v2Event(e);
     if (recoverCookStep(v2, t.stash)) v2Event('dish_stocked');
     v2Servable = servableDrinkWaiting(t.guests, t.taps);
+    v2ServeAny = servableOrderWaiting(t.guests, t.taps, t.stash);
     v2Brews = t.brews;
     v2Cooks = t.cooks;
     // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
@@ -987,7 +995,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     const decPh = step?.id === 'decorate' ? decoratePhase({ bagHasWallPiece: v2BagWall, buildOn: h.buildOn(), placing: ghost ? { wall: getFurnitureType(ghost.typeId).wall === true, valid: ghost.valid } : null }) : null;
     // FIRST HOUR 18 DEC: a step that leads out of the tavern also waits while a guest's drink can be poured now (guideFocus.ts).
     const leaveWait = serveBeforeLeaving(step?.id ?? null, inTavernNow, v2Servable);
-    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), pointCard() !== null || leaveWait, now, v2ServeFirstAt);
+    // 18E-3: a waiting card counts only when it can be served now (its drink on a tap / dish in the hatch, or a mug already in hand): two
+    // 'Root ale' cards over a dry tap held "Serve guests" on the card while the brew step was the real next thing.
+    const inHand = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:is([data-state="ready"], [data-state="pouring"], [data-state="queued"])') !== null;
+    const cardWaiting = pointCard() !== null && (v2ServeAny || inHand);
+    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), cardWaiting || leaveWait, now, v2ServeFirstAt);
     v2ServeFirst = sf.on;
     v2ServeFirstAt = sf.lastAt;
     // The travel line (garden door, square) would win over SERVE FIRST on the card: it waits while a guest can be served first.

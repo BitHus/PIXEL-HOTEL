@@ -43,6 +43,10 @@ export const TAVERN_PHONE_ZOOM = 0.56;
 export function phoneFloorOf(kind: string): number {
   return kind === 'shop' ? TAVERN_PHONE_ZOOM : PHONE_ROOM_ZOOM;
 }
+/** 18E-4: the phone zoom floor of an own hotel room's arrival: far enough out for the whole suite (floor and walls) on 360 and 412 wide. */
+export const SUITE_PHONE_ZOOM = 0.6;
+/** 18E-4: an own hotel room (the suite, a named room), not the Grand Hotel lobby. */
+export const isOwnRoom = (room: Pick<Room, 'kind' | 'id'>): boolean => room.kind === 'hotel' && room.id !== HOTEL_LOBBY_ID;
 /** The back wall height of a room kind for the framing (units): outdoor places (farm, lakeside / park) have none. */
 export function wallHOf(kind: string): number {
   return kind === 'farm' || kind === 'lakeside' ? 0 : ROOM_WALL_UNITS;
@@ -208,6 +212,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // EVENING #7: the square's arrival frame IS the first view; the zoom stays free after it.
       if (arrive && arrivalKeepsZoom(room)) frameArrival(rig, room, me.pos, arrivalFree(room, innerWidth, innerHeight));
       // T15B-5: back in the tavern (from the square) the barrel, taps and stove come on screen with the avatar at the door.
+      // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite
+      // showed planks and one wall strip); its phone floor is SUITE_PHONE_ZOOM.
+      else if (!arrive && isOwnRoom(room)) settleArrival([...roomPoints(), ...floorPoints(), ...floorPoints().map((p) => new THREE.Vector3(p.x, wallHOf(room.kind), p.z))], 1, [], SUITE_PHONE_ZOOM);
       else settleArrival(arrive ?? (room.kind === 'shop' ? workPoints() : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room), arrive ? PHONE_ROOM_ZOOM : phoneFloorOf(room.kind));
     },
   };

@@ -36,6 +36,19 @@ export function servableDrinkWaiting(
   return guests.some((g) => g.phase === 'order' && g.order !== null && taps.some((t) => t.mugs > 0 && t.drink === g.order?.item));
 }
 
+/**
+ * 18E-3 (tester 18 Dec E: "Serve guests" over two 'Root ale' cards while the tap was dry, the pour hold then did nothing): a seated guest
+ * waits for something the player can hand over NOW: a drink on a tap with mugs, or a dish with plates in the serving hatch. SERVE FIRST
+ * only takes over the guide card for such an order (or a mug already on the tray); an order nobody can serve leaves the step on the card.
+ */
+export function servableOrderWaiting(
+  guests: readonly { phase: string; order: { item: string } | null }[],
+  taps: readonly { drink: string; mugs: number }[],
+  stash: readonly { dish: string; plates: number }[],
+): boolean {
+  return servableDrinkWaiting(guests, taps) || guests.some((g) => g.phase === 'order' && g.order !== null && stash.some((s) => s.plates > 0 && s.dish === g.order?.item));
+}
+
 /** True = a step that leads out of the tavern steps aside: in the tavern while a servable drink order waits. */
 export function serveBeforeLeaving(stepId: string | null, inTavern: boolean, servable: boolean): boolean {
   return inTavern && servable && stepId !== null && SERVE_BEFORE_LEAVING_STEPS.includes(stepId);

@@ -444,6 +444,17 @@ export function skipForced(s: GuideV2State): GuideV2State {
   return finish({ ...s, skipped: GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || forced.some((f) => f.id === k)) }).state;
 }
 
+/**
+ * 18E-2 OLD-HAND SKIP (Settings > First-hour guide > Skip, and the played-before card): the WHOLE guide ends at once. Every unresolved
+ * shown step is skipped (free steps too, no gift) and the run is no longer active, so no HUD part stays hidden and the card goes away.
+ * skipForced only ended the forced phase: the free steps kept the guide (and its HUD hides) running.
+ */
+export function skipAll(s: GuideV2State): GuideV2State {
+  if (!s.active) return s;
+  const open = GUIDE_V2_STEPS.filter((st) => isShown(st) && !isResolved(s, st.id));
+  return { ...s, active: false, skipped: GUIDE_V2_IDS.filter((k) => s.skipped.includes(k) || open.some((o) => o.id === k)) };
+}
+
 // ---------- TURN STEP (owner 13 Dec) ----------
 
 /** The turn step gives way (never blocks): it can be done now and a guest waits (after GUIDE_TURN_FAIR_MS on the card, T13B-2), the player is away from the tavern, or it has been on
