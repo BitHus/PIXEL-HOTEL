@@ -1,0 +1,258 @@
+// BIG-LAND-4 WILD FINDS in the realm (3D; rule shared/src/realm/wildFinds.ts, API realmWildApi.ts). The finds standing now
+// (api.getRealmWild) grow on their ground block (y + 1): bushes, clover, flowers, reeds, cattails, pebbles, driftwood, pines, ferns,
+// frosted stones and the rare golden clover, pearl shell and ice crystal (wildFindsPlan.ts WILD_MODELS). Only the nearest within WILD_SEE
+// are drawn, ALL by ONE InstancedMesh (1 draw call, no shadows), with THE MUSHROOM RING's mushrooms in the same mesh: their caps glow and
+// pulse while the avatar stands in the ring (ring(), from the drops step). A press near a find on screen, or a punch on its cell (the
+// Action button / E / a tap on its ground), asks api.realmWildFind: 'walk' walks there and asks once more on arrival, 'taken' pops the
+// find as a realm drop. No counter, no chore: a find is just there to take. Draw + call only.
+import * as THREE from 'three';
+import { getMaterialType, getWildFindDef, type GameAPI, type GainList, type MaterialId, type MushroomRing, type RealmCell, type RealmWildResult, type WildFindView } from '@pixel-hotel/shared';
+import type { Toast } from '../../ui/toast.ts';
+import type { Screen } from '../core/input.ts';
+import { hex } from '../kit.ts';
+import { nearestFinds, pickWildOnScreen, RING_MUSHROOM, RING_MUSHROOMS_MAX, ringGlow, WILD_BUDGET, WILD_MODELS, WILD_PARTS_MAX, WILD_POLL_MS, wildPhase, wildPose, wildTakeLine } from './wildFindsPlan.ts';
+
+export interface WildFindsHooks {
+  api: GameAPI;
+  parent: THREE.Object3D;
+  toast: Toast;
+  /** World point -> CSS px (the realm camera). */
+  toScreen(p: THREE.Vector3): { x: number; y: number };
+  /** The avatar's feet (blocks). */
+  avatar(): { x: number; y: number; z: number };
+  /** Follow a walk path; `arrived` runs on arrival. */
+  follow(path: RealmCell[], arrived: () => void): void;
+  faceTo(x: number, z: number): void;
+  /** After a take: the sound, gain popups, drops poked, the bag redrawn; `rank` for a rare chime. */
+  taken(gains: GainList, rank: string, at: { x: number; y: number; z: number }): void;
+  /** The ring: the avatar stepped in (a soft chime and glow) or it left a gift (a sparkle burst there). */
+  ringEvent(kind: 'in' | 'gift', at: { x: number; y: number; z: number }): void;
+  /** False once the realm was left. */
+  active(): boolean;
+}
+
+interface Shown {
+  view: WildFindView;
+  phase: number;
+}
+
+const GLOW_K = 1.7;
+const SPARK_K = 1.6;
+
+export function createWildFinds3d(h: WildFindsHooks) {
+  const group = new THREE.Group();
+  group.name = 'wildFinds';
+  h.parent.add(group);
+  const cap = WILD_BUDGET.shown * WILD_PARTS_MAX + RING_MUSHROOMS_MAX * RING_MUSHROOM.length;
+  const geo = new THREE.BoxGeometry(1, 1, 1);
+  geo.translate(0, 0.5, 0); // bottom-centre anchor: a part's y is where it sits
+  const mesh = new THREE.InstancedMesh(geo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 }), cap);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.frustumCulled = false; // a handful of near finds: the whole set is drawn or none
+  mesh.count = 0;
+  mesh.visible = false;
+  mesh.setColorAt(0, new THREE.Color(1, 1, 1)); // makes instanceColor
+  group.add(mesh);
+
+  let all: WildFindView[] = [];
+  let ring: MushroomRing | null = null;
+  let shown: Shown[] = [];
+  let lastPoll = -Infinity;
+  let loading = false;
+  let busy = false;
+  let lit = 0;
+  let inRing = false;
+  let lastPick = -Infinity;
+  /** The spot last taken and when (performance ms): a held Action right after a take must not punch the ground under it. */
+  let lastTaken: { id: string; at: number } | null = null;
+  const m4 = new THREE.Matrix4();
+  const q = new THREE.Quaternion();
+  const e = new THREE.Euler();
+  const pos = new THREE.Vector3();
+  const sc = new THREE.Vector3();
+  const col = new THREE.Color();
+  const mid = new THREE.Vector3();
+
+  async function load(): Promise<void> {
+    if (loading) return;
+    loading = true;
+    try {
+      const v = await h.api.getRealmWild();
+      lastPoll = performance.now();
+      all = h.active() ? v.finds : [];
+      ring = h.active() ? v.ring : null;
+      lastPick = -Infinity;
+    } finally {
+      loading = false;
+    }
+  }
+
+  /** Re-picks the nearest finds (twice a second is plenty: the avatar walks 4 blocks a second). */
+  function pick(): void {
+    const me = h.avatar();
+    const near = nearestFinds(all.map((v) => ({ v, x: v.spot.x, z: v.spot.z })), me);
+    const keep = new Map(shown.map((s) => [s.view.spot.id, s]));
+    shown = near.map((n) => keep.get(n.v.spot.id) ?? { view: n.v, phase: wildPhase(n.v.spot.id) });
+    for (const s of shown) s.view = all.find((v) => v.spot.id === s.view.spot.id) ?? s.view;
+  }
+
+  async function take(s: Shown, retry: boolean): Promise<void> {
+    const sp = s.view.spot;
+    const r: RealmWildResult = await h.api.realmWildFind({ x: sp.x, y: sp.y, z: sp.z });
+    if (!h.active()) return;
+    switch (r.kind) {
+      case 'taken': {
+        lastTaken = { id: sp.id, at: performance.now() };
+        h.faceTo(sp.x + 0.5, sp.z + 0.5);
+        const def = getWildFindDef(sp.kind);
+        const extra = Object.keys(r.items).find((id) => id !== sp.kind) ?? null;
+        const line = wildTakeLine(r.name, def.rank !== 'common', extra ? getMaterialType(extra as MaterialId).name : null);
+        if (line) h.toast(line);
+        all = all.filter((v) => v.spot.id !== sp.id);
+        shown = shown.filter((x) => x.view.spot.id !== sp.id);
+        h.taken(r.gains, def.rank, { x: sp.x + 0.5, y: sp.y + 1, z: sp.z + 0.5 });
+        break;
+      }
+      case 'walk':
+        if (retry) h.follow(r.path, () => void run(s, false));
+        else h.toast('Walk up to it to take it.');
+        break;
+      case 'refused':
+        if (r.problem === 'reach') h.toast('Walk up to it to take it.');
+        await load();
+        break;
+    }
+  }
+
+  function run(s: Shown, retry: boolean): Promise<void> {
+    if (busy) return Promise.resolve();
+    busy = true;
+    return take(s, retry).finally(() => (busy = false));
+  }
+
+  function put(n: number, pt: (typeof RING_MUSHROOM)[number], x: number, y: number, z: number, sway: number, k: number, bright: number): void {
+    e.set(0, pt.ry, pt.rz + sway * (pt.y + pt.sy) * 0.6);
+    pos.set(x + pt.x, y + pt.y, z + pt.z);
+    m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * k, pt.sy * k, pt.sz * k));
+    mesh.setMatrixAt(n, m4);
+    col.set(hex(pt.pal));
+    if (bright !== 1) col.multiplyScalar(bright);
+    mesh.setColorAt(n, col);
+  }
+
+  return {
+    group,
+    load,
+    /** A press near a find on screen takes it (walks there first when far). True = the press is taken. */
+    press(at: Screen): boolean {
+      if (shown.length === 0 || busy) return false;
+      const pts = shown.map((s) => {
+        const sp = s.view.spot;
+        const c = h.toScreen(mid.set(sp.x + 0.5, sp.y + 1.25, sp.z + 0.5));
+        return { x: c.x, y: c.y, shown: true };
+      });
+      const i = pickWildOnScreen(pts, at);
+      if (i < 0) return false;
+      void run(shown[i]!, true);
+      return true;
+    },
+    /**
+     * A punch on a cell (the Action button / E / a tap that hits its ground): true = it was a find's column and it is taken. A repeat
+     * (`quiet`) on the column just taken is swallowed for 2 s (a held Action must not break the ground the find grew on).
+     */
+    punch(cell: RealmCell, quiet: boolean): boolean {
+      const s = shown.find((x) => x.view.spot.x === cell.x && x.view.spot.z === cell.z) ?? null;
+      if (quiet) return !s && !!lastTaken && lastTaken.id === `${cell.x},${cell.z}` && performance.now() - lastTaken.at < 2000;
+      if (!s || (cell.y !== s.view.spot.y && cell.y !== s.view.spot.y + 1) || busy) return false;
+      void run(s, true);
+      return true;
+    },
+    /** The drops step's ring news: null = not in the ring; `gift` = what it left this step. */
+    ring(v: { gift: string | null } | null): void {
+      const was = inRing;
+      inRing = v !== null;
+      if (!ring) return;
+      const at = { x: ring.x + 0.5, y: ring.y + 1, z: ring.z + 0.5 };
+      if (inRing && !was) h.ringEvent('in', at);
+      if (v?.gift) h.ringEvent('gift', at);
+    },
+    /** The land changed (a block placed or broken): ask again soon (a built-over find vanishes, a dug one too). */
+    poke(): void {
+      lastPoll = -Infinity;
+    },
+    /** Once a frame: poll, pick the nearest, move. `still` = reduced motion. */
+    update(t: number, still: boolean): void {
+      const now = performance.now();
+      if (now - lastPoll >= WILD_POLL_MS) {
+        lastPoll = now; // one ask at a time, even while it is out
+        void load();
+      }
+      if (now - lastPick >= 500) {
+        lastPick = now;
+        pick();
+      }
+      lit += ((inRing ? 1 : 0) - lit) * (still ? 1 : 0.08);
+      let n = 0;
+      for (const s of shown) {
+        const sp = s.view.spot;
+        const parts = WILD_MODELS[sp.kind];
+        if (!parts) continue;
+        const pose = wildPose(t, s.phase, still);
+        for (const pt of parts) {
+          if (n >= cap) break;
+          if (pt.spark) {
+            e.set(0, pt.ry + pose.spin, pt.rz);
+            pos.set(sp.x + 0.5 + pt.x, sp.y + 1 + pt.y, sp.z + 0.5 + pt.z);
+            m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * pose.spark, pt.sy * pose.spark, pt.sz * pose.spark));
+            mesh.setMatrixAt(n, m4);
+            mesh.setColorAt(n, col.set(hex(pt.pal)).multiplyScalar(SPARK_K));
+            n++;
+            continue;
+          }
+          put(n++, pt, sp.x + 0.5, sp.y + 1, sp.z + 0.5, pose.sway, 1, pt.glow ? GLOW_K : 1);
+        }
+      }
+      if (ring) {
+        const me = h.avatar();
+        if (Math.hypot(ring.x + 0.5 - me.x, ring.z + 0.5 - me.z) <= 24) {
+          const glow = ringGlow(t, lit, still);
+          for (const c of ring.cells.slice(0, RING_MUSHROOMS_MAX)) {
+            const k = 0.85 + 0.3 * ((wildPhase(`${c.x},${c.z}`) / (Math.PI * 2)) % 1);
+            for (const pt of RING_MUSHROOM) if (n < cap) put(n++, pt, c.x + 0.5, ring.y + 1, c.z + 0.5, 0, k, pt.glow ? glow : 1);
+          }
+        }
+      }
+      mesh.count = n;
+      mesh.visible = n > 0;
+      mesh.instanceMatrix.needsUpdate = true;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    },
+    /** Leaving the realm: nothing shown until the next load. */
+    clear(): void {
+      all = [];
+      shown = [];
+      ring = null;
+      inRing = false;
+      lit = 0;
+      lastTaken = null;
+      lastPoll = -Infinity;
+      mesh.count = 0;
+      mesh.visible = false;
+    },
+    /** e2e / perf: finds standing, drawn, instances, draw calls, the ring, the drawn spots. */
+    stats(): { finds: number; shown: number; parts: number; calls: number; ring: MushroomRing | null; inRing: boolean; spots: { id: string; kind: string; x: number; y: number; z: number }[] } {
+      return {
+        finds: all.length,
+        shown: shown.length,
+        parts: mesh.count,
+        calls: mesh.visible ? 1 : 0,
+        ring,
+        inRing,
+        spots: shown.map((s) => ({ id: s.view.spot.id, kind: s.view.spot.kind, x: s.view.spot.x, y: s.view.spot.y, z: s.view.spot.z })),
+      };
+    },
+  };
+}
+
+export type WildFinds3d = ReturnType<typeof createWildFinds3d>;

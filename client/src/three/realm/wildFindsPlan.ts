@@ -1,0 +1,231 @@
+// BIG-LAND-4 WILD FINDS, the PURE part of the 3D look (rule: shared/src/realm/wildFinds.ts). Each find kind is a handful of box PARTS
+// (one unit box, instanced: ONE draw call for every find and the mushroom ring), chunky, cute and medieval-cosy, our own designs. RARE
+// finds LOOK rare: their glowing parts are drawn brighter and a small sparkle twinkles over them (commons have none: they are just nature).
+// Also: which finds are drawn (the nearest within WILD_SEE, at most WILD_BUDGET.shown), the motion, the ring's glow, the tap pick and the
+// toast words. No THREE here (tested in wildFindsPlan.test.ts); wildFinds3d.ts draws.
+import type { PaletteName } from '@pixel-hotel/shared';
+
+/** One box: palette colour, bottom-centre offset from the ground block top's middle (blocks), size, turn about y / z (rad). */
+export interface WildPart {
+  pal: PaletteName;
+  x: number;
+  y: number;
+  z: number;
+  sx: number;
+  sy: number;
+  sz: number;
+  ry: number;
+  rz: number;
+  /** Drawn brighter than the lit world (a rare find's glow, the ring's caps when lit). */
+  glow?: boolean;
+  /** The sparkle: twinkles and spins. */
+  spark?: boolean;
+}
+
+const p = (pal: PaletteName, x: number, y: number, z: number, sx: number, sy: number, sz: number, ry = 0, rz = 0, extra: { glow?: boolean; spark?: boolean } = {}): WildPart => ({
+  pal, x, y, z, sx, sy, sz, ry, rz, ...extra,
+});
+const g = { glow: true } as const;
+
+/** Height of a rare find's sparkle over the ground top. */
+export const WILD_SPARK_Y = 0.85;
+/** The rare sparkle: two crossed bars (the same "something special here" look as the daily finds, a little higher). */
+const SPARKLE: WildPart[] = [
+  p('butter', 0, WILD_SPARK_Y, 0, 0.22, 0.05, 0.05, Math.PI / 4, 0, { spark: true }),
+  p('white', 0, WILD_SPARK_Y - 0.09, 0, 0.05, 0.22, 0.05, Math.PI / 4, 0, { spark: true }),
+];
+
+/** The models of the 15 wild finds (fairy_cap is the ring's gift: never stands wild, drawn when it drops only as a block). */
+export const WILD_MODELS: Readonly<Record<string, readonly WildPart[]>> = {
+  // MEADOW: a round green bush, a darker bush with red berries, a low clover patch, a tuft of wild flowers, a golden clover (rare).
+  wild_bush: [
+    p('green', 0, 0, 0, 0.56, 0.3, 0.5, 0.3),
+    p('lime', -0.06, 0.22, 0.04, 0.38, 0.22, 0.36, 0.8),
+    p('green', 0.16, 0.12, -0.1, 0.26, 0.2, 0.26, 0.2),
+    p('forest', -0.18, 0.06, -0.12, 0.22, 0.18, 0.22, 0.5),
+  ],
+  berry_bush: [
+    p('forest', 0, 0, 0, 0.54, 0.32, 0.5, 0.5),
+    p('green', 0.04, 0.24, 0, 0.36, 0.2, 0.34, 0.1),
+    p('red', 0.2, 0.24, 0.18, 0.08, 0.08, 0.08, 0.4),
+    p('red', -0.16, 0.3, 0.12, 0.08, 0.08, 0.08, 0.2),
+    p('crimson', 0.08, 0.36, -0.14, 0.08, 0.08, 0.08, 0.7),
+    p('red', -0.22, 0.14, -0.16, 0.08, 0.08, 0.08),
+  ],
+  clover_patch: [
+    p('green', 0, 0, 0, 0.6, 0.04, 0.54, 0.2),
+    p('lime', -0.14, 0.04, -0.1, 0.16, 0.05, 0.16, Math.PI / 4),
+    p('lime', 0.12, 0.04, 0.08, 0.16, 0.05, 0.16, Math.PI / 4),
+    p('lime', 0.1, 0.04, -0.16, 0.14, 0.05, 0.14, Math.PI / 4),
+    p('white', -0.04, 0.06, 0.14, 0.07, 0.08, 0.07),
+  ],
+  wildflowers: [
+    p('green', -0.14, 0, -0.08, 0.04, 0.3, 0.04),
+    p('green', 0.1, 0, 0.1, 0.04, 0.24, 0.04),
+    p('green', 0.14, 0, -0.14, 0.04, 0.34, 0.04),
+    p('green', -0.08, 0, 0.16, 0.04, 0.2, 0.04),
+    p('orchid', -0.14, 0.28, -0.08, 0.12, 0.08, 0.12, 0.4),
+    p('butter', 0.1, 0.22, 0.1, 0.12, 0.08, 0.12, 0.7),
+    p('red', 0.14, 0.32, -0.14, 0.12, 0.08, 0.12, 0.2),
+    p('sky', -0.08, 0.18, 0.16, 0.1, 0.07, 0.1, 0.9),
+  ],
+  golden_clover: [
+    p('green', 0, 0, 0, 0.04, 0.3, 0.04),
+    p('gold', 0.09, 0.28, 0, 0.16, 0.04, 0.12, 0, 0, g),
+    p('gold', -0.09, 0.28, 0, 0.16, 0.04, 0.12, 0, 0, g),
+    p('gold', 0, 0.28, 0.09, 0.12, 0.04, 0.16, 0, 0, g),
+    p('butter', 0, 0.28, -0.09, 0.12, 0.04, 0.16, 0, 0, g),
+    p('lime', 0, 0, 0, 0.36, 0.04, 0.32, 0.5),
+    ...SPARKLE,
+  ],
+  // SHORE: a bound reed bundle, cattails, smooth sea pebbles, a grey driftwood log, a pearl shell (rare).
+  reed_bundle: [
+    p('tan', -0.06, 0, 0, 0.05, 0.72, 0.05, 0, 0.12),
+    p('sand', 0.02, 0, 0.04, 0.05, 0.78, 0.05, 0, -0.05),
+    p('tan', 0.08, 0, -0.04, 0.05, 0.66, 0.05, 0, -0.16),
+    p('sand', -0.02, 0, -0.07, 0.05, 0.7, 0.05, 0, 0.06),
+    p('walnut', 0, 0.26, 0, 0.2, 0.06, 0.18),
+  ],
+  cattails: [
+    p('green', -0.12, 0, 0.02, 0.04, 0.62, 0.04, 0, 0.08),
+    p('green', 0.06, 0, -0.08, 0.04, 0.7, 0.04, 0, -0.06),
+    p('green', 0.12, 0, 0.12, 0.04, 0.5, 0.04, 0, -0.14),
+    p('walnut', -0.17, 0.46, 0.02, 0.09, 0.18, 0.09, 0, 0.08),
+    p('walnut', 0.1, 0.56, -0.08, 0.09, 0.18, 0.09, 0, -0.06),
+    p('oak', 0.2, 0.36, 0.12, 0.09, 0.16, 0.09, 0, -0.14),
+  ],
+  sea_pebbles: [
+    p('silver', -0.12, 0, -0.06, 0.2, 0.1, 0.16, 0.4),
+    p('steel', 0.12, 0, 0.08, 0.16, 0.12, 0.14, 1.1),
+    p('cream', 0.04, 0, -0.16, 0.12, 0.08, 0.12, 0.2),
+    p('slate', -0.04, 0, 0.16, 0.14, 0.09, 0.1, 0.8),
+    p('white', -0.12, 0.1, -0.06, 0.12, 0.03, 0.08, 0.4),
+  ],
+  driftwood_log: [
+    p('silver', 0, 0, 0, 0.7, 0.16, 0.18, 0.5),
+    p('tan', 0.06, 0.16, -0.02, 0.5, 0.03, 0.14, 0.5),
+    p('silver', -0.12, 0.1, 0.14, 0.08, 0.2, 0.08, 0.5, 0.6),
+    p('steel', 0.3, 0.02, -0.2, 0.06, 0.12, 0.18, 0.5),
+  ],
+  pearl_shell: [
+    p('rose', 0, 0, 0, 0.36, 0.08, 0.3, 0.2, 0, g),
+    p('cream', 0, 0.06, -0.04, 0.3, 0.18, 0.06, 0.2, 0, g),
+    p('rose', -0.1, 0.06, 0, 0.06, 0.16, 0.24, 0.2, 0.3, g),
+    p('rose', 0.1, 0.06, 0, 0.06, 0.16, 0.24, 0.2, -0.3, g),
+    p('white', 0.02, 0.08, 0.06, 0.08, 0.08, 0.08, 0.6, 0, g),
+    ...SPARKLE,
+  ],
+  // HIGHLAND (the cold pine heights): a small snowy pine, a frosted fern, a frosted stone, an ice crystal (rare).
+  pine_shrub: [
+    p('walnut', 0, 0, 0, 0.08, 0.14, 0.08),
+    p('pine', 0, 0.1, 0, 0.46, 0.18, 0.46, Math.PI / 4),
+    p('forest', 0, 0.26, 0, 0.32, 0.16, 0.32, Math.PI / 4),
+    p('pine', 0, 0.4, 0, 0.18, 0.16, 0.18, Math.PI / 4),
+    p('white', 0, 0.26, 0, 0.34, 0.03, 0.2, Math.PI / 4),
+    p('white', 0, 0.55, 0, 0.1, 0.04, 0.1, Math.PI / 4),
+  ],
+  frost_fern: [
+    p('green', 0, 0, 0, 0.06, 0.18, 0.06),
+    p('green', 0.12, 0.1, 0, 0.28, 0.04, 0.1, 0, 0.45),
+    p('green', -0.12, 0.1, 0, 0.28, 0.04, 0.1, 0, -0.45),
+    p('pine', 0, 0.1, 0.12, 0.1, 0.04, 0.28, 0, 0, {}),
+    p('sky', 0.22, 0.2, 0, 0.08, 0.04, 0.08, 0, 0.45),
+    p('white', -0.22, 0.2, 0, 0.08, 0.04, 0.08, 0, -0.45),
+    p('white', 0, 0.16, 0.24, 0.08, 0.04, 0.08),
+  ],
+  frosted_stone: [
+    p('steel', 0, 0, 0, 0.44, 0.26, 0.38, 0.3),
+    p('slate', 0.14, 0, 0.12, 0.2, 0.14, 0.18, 0.9),
+    p('white', 0, 0.26, 0, 0.4, 0.05, 0.32, 0.3),
+    p('sky', -0.1, 0.2, -0.17, 0.16, 0.06, 0.04, 0.3),
+  ],
+  ice_crystal: [
+    p('sky', 0, 0, 0, 0.3, 0.06, 0.26, 0.3),
+    p('cyan', 0, 0.04, 0, 0.12, 0.56, 0.12, Math.PI / 4, 0, g),
+    p('cyan', -0.1, 0.02, 0.04, 0.09, 0.36, 0.09, Math.PI / 4, 0.35, g),
+    p('sky', 0.1, 0.02, -0.03, 0.08, 0.3, 0.08, Math.PI / 4, -0.4, g),
+    p('white', 0, 0.2, 0, 0.06, 0.22, 0.06, Math.PI / 4, 0, g),
+    ...SPARKLE,
+  ],
+  // THE RING'S GIFT (placed as a block it is a cube; this is how it lies when it pops).
+  fairy_cap: [
+    p('cream', 0, 0, 0, 0.08, 0.16, 0.08),
+    p('orchid', 0, 0.14, 0, 0.24, 0.08, 0.24, 0, 0, g),
+    p('butter', 0.06, 0.22, 0.04, 0.05, 0.03, 0.05, 0, 0, g),
+    ...SPARKLE,
+  ],
+};
+
+/** One mushroom of the ring (stem + cap + a dot); its cap glows while the avatar stands in the ring. */
+export const RING_MUSHROOM: readonly WildPart[] = [
+  p('cream', 0, 0, 0, 0.07, 0.14, 0.07),
+  p('rose', 0, 0.12, 0, 0.2, 0.07, 0.2, 0.3, 0, g),
+  p('white', 0.05, 0.19, 0.03, 0.04, 0.02, 0.04, 0.3),
+];
+
+/** Triangles of the unit box every part uses. */
+export const BOX_TRIS = 12;
+/** The most parts any find model has (the instance buffer is sized by it). */
+export const WILD_PARTS_MAX = Math.max(...Object.values(WILD_MODELS).map((m) => m.length));
+/** At most this many ring mushrooms (a radius-2 ring has 12 cells). */
+export const RING_MUSHROOMS_MAX = 16;
+/** ONE instanced mesh for every wild find and the ring: at most `shown` finds drawn (the nearest), within WILD_SEE columns. */
+export const WILD_BUDGET = { calls: 1, shown: 32, tris: 5000 } as const;
+export const WILD_SEE = 20;
+export const wildTris = (n: number): number => (Math.min(n, WILD_BUDGET.shown) * WILD_PARTS_MAX + RING_MUSHROOMS_MAX * RING_MUSHROOM.length) * BOX_TRIS;
+
+/** The nearest `max` of the spots within `see` columns of (x, z), nearest first. */
+export function nearestFinds<T extends { x: number; z: number }>(spots: readonly T[], at: { x: number; z: number }, see = WILD_SEE, max: number = WILD_BUDGET.shown): T[] {
+  return spots
+    .map((s) => ({ s, d: Math.hypot(s.x + 0.5 - at.x, s.z + 0.5 - at.z) }))
+    .filter((e) => e.d <= see)
+    .sort((a, b) => a.d - b.d)
+    .slice(0, max)
+    .map((e) => e.s);
+}
+
+/** A stable phase per spot id (finds next to each other never sway in step). */
+export function wildPhase(id: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < id.length; i++) h = Math.imul(h ^ id.charCodeAt(i), 16777619) >>> 0;
+  return ((h % 1000) / 1000) * Math.PI * 2;
+}
+
+/** The motion at clock t (s): plants sway a hair, the sparkle twinkles and turns. `still` (reduced motion) = all rest. */
+export function wildPose(t: number, phase: number, still: boolean): { sway: number; spark: number; spin: number } {
+  if (still) return { sway: 0, spark: 1, spin: 0 };
+  return { sway: 0.05 * Math.sin(t * 1.1 + phase), spark: 0.75 + 0.35 * Math.max(0, Math.sin(t * 2.4 + phase)), spin: t * 1.3 + phase };
+}
+
+/** The ring's caps: their brightness (1 = as lit; more = glowing). Lit = the avatar stands in it: they pulse warm; else a faint shimmer. */
+export function ringGlow(t: number, lit: number, still: boolean): number {
+  const base = 1 + 0.6 * lit;
+  return still ? base : base + (0.12 + 0.35 * lit) * (0.5 + 0.5 * Math.sin(t * 2.2));
+}
+
+/** A press within this many CSS px of a find's middle on screen takes it (finds are small and many: a little under the daily finds). */
+export const WILD_TAP_PX = 26;
+
+/** The nearest shown find to the press within `radius` px, or -1. */
+export function pickWildOnScreen(points: readonly { x: number; y: number; shown: boolean }[], at: { x: number; y: number }, radius = WILD_TAP_PX): number {
+  let best = -1;
+  let bestD = radius;
+  points.forEach((pt, i) => {
+    if (!pt.shown) return;
+    const d = Math.hypot(pt.x - at.x, pt.y - at.y);
+    if (d <= bestD) {
+      best = i;
+      bestD = d;
+    }
+  });
+  return best;
+}
+
+/** The toast after a take: only for a rare one or an extra ("Golden clover!" / "Berry bush, and a Berry."); a plain common says nothing (the popup does). */
+export function wildTakeLine(name: string, rare: boolean, extraName: string | null): string | null {
+  if (extraName) return `${name}, and a ${extraName}.`;
+  return rare ? `${name}: a rare find.` : null;
+}
+
+/** How often the standing finds are asked for again while in the realm (taken ones grow back; built-over ones vanish). */
+export const WILD_POLL_MS = 30_000;

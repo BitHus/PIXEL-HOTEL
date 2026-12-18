@@ -31,19 +31,20 @@ import { BOOK_REWARD_STEPS, LAND_WEATHER_SEEN_MIN } from './config.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { FIND_KINDS, findSeenKey } from './realm/dailyFinds.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
-import { LANTERN_HUNT_COUNT } from './realm/lanternHunt.ts';
 import { lifeFlagsOf } from './realm/lifeFlags.ts';
 import { addSeen } from './seen.ts';
 import { pointsEarned } from './skills.ts';
+import { WILD_FIND_DEFS } from './wildFindTypes.ts';
 
 const none: LandFacts = { landmarks: {}, lanterns: [], seen: {}, sightings: {} };
-const COUNTED = LANDMARKS.length + LANTERN_HUNT_COUNT + FIND_KINDS.length;
+const COUNTED = LANDMARKS.length + WILD_FIND_DEFS.length + FIND_KINDS.length;
 
 describe('the Land tab entries', () => {
-  it('lists every landmark, the lanterns, the find kinds, the critters and the weather, each key once', () => {
+  it('lists every landmark, the wild finds (no lantern glimmers: no counters), the find kinds, the critters and the weather, each key once', () => {
     const es = landEntries();
     expect(es.filter((e) => e.group === 'landmark').map((e) => e.id)).toEqual(LANDMARKS.map((l) => l.id));
-    expect(es.filter((e) => e.group === 'lantern')).toHaveLength(LANTERN_HUNT_COUNT);
+    expect(es.filter((e) => e.group === 'wild').map((e) => e.id)).toEqual(WILD_FIND_DEFS.map((f) => f.id));
+    expect(es.some((e) => e.key.startsWith('lantern:'))).toBe(false);
     expect(es.filter((e) => e.group === 'find').map((e) => e.id)).toEqual(FIND_KINDS.map((k) => k.id));
     expect(es.filter((e) => e.group === 'critter').map((e) => e.id)).toEqual(LAND_CRITTERS.map((c) => c.id));
     expect(es.filter((e) => e.group === 'weather').map((e) => e.id).sort()).toEqual(['clear', 'drizzle', 'rain', 'snow']);
@@ -57,7 +58,7 @@ describe('the Land tab entries', () => {
     }
   });
   it('only save-backed groups count; critters and weather are sightings', () => {
-    for (const e of landEntries()) expect(e.counted, e.key).toBe(e.group === 'landmark' || e.group === 'lantern' || e.group === 'find');
+    for (const e of landEntries()) expect(e.counted, e.key).toBe(e.group === 'landmark' || e.group === 'wild' || e.group === 'find');
     expect(landProgress(none)).toEqual({ found: 0, total: COUNTED });
     expect(landSightingsProgress(none)).toEqual({ found: 0, total: LAND_CRITTERS.length + LAND_WEATHER.length });
   });
@@ -78,10 +79,12 @@ describe('an entry flips on its first fact', () => {
     expect(landEntryFound(e, none).found).toBe(false);
     expect(landEntryFound(e, { ...none, landmarks: { old_well: 77 } })).toEqual({ found: true, at: 77, count: 0 });
   });
-  it('a lantern by its index in RealmState.lanternHunt', () => {
-    const e = landEntries().find((x) => x.key === 'lantern:3')!;
-    expect(landEntryFound(e, { ...none, lanterns: [0, 1] }).found).toBe(false);
-    expect(landEntryFound(e, { ...none, lanterns: [3] }).found).toBe(true);
+  it('a wild find by Player.seen of its block (the ledger marks it when it first comes into the bag); rare ones get the rare frame', () => {
+    const e = landEntries().find((x) => x.key === 'wild:pearl_shell')!;
+    expect(e.rare).toBe(true);
+    expect(landEntries().find((x) => x.key === 'wild:wild_bush')!.rare).toBe(false);
+    expect(landEntryFound(e, none).found).toBe(false);
+    expect(landEntryFound(e, { ...none, seen: addSeen({}, 'pearl_shell', 1, 44) })).toEqual({ found: true, at: 44, count: 1 });
   });
   it('a find kind by Player.seen, with the dug-up count', () => {
     const e = landEntries().find((x) => x.key === 'find:crate')!;
@@ -97,7 +100,7 @@ describe('an entry flips on its first fact', () => {
     expect(landSightingsProgress(f).found).toBe(2);
     expect(landRewards(f).every((r) => r.state === 'locked')).toBe(true);
   });
-  it('landFacts reads the save (missing fields = nothing found) and cleans the lantern list', () => {
+  it('landFacts reads the save (missing fields = nothing found) and cleans the lantern list (kept for the trophies)', () => {
     const s = createNewPlayer(undefined, 0);
     expect(landProgress(landFacts(s)).found).toBe(0);
     const t = { ...s, realm: { ...s.realm, landmarks: { old_well: 5, hollow_oak: 6 }, lanternHunt: [2, 2, 9, -1] } };
@@ -106,17 +109,16 @@ describe('an entry flips on its first fact', () => {
     expect(landFacts({ ...t, realm: { ...t.realm, gen: 1 } }).island).toBe(false);
     expect(f.lanterns).toEqual([2]);
     expect(landGroupProgress(f, 'landmark')).toEqual({ found: 2, total: LANDMARKS.length });
-    expect(landGroupProgress(f, 'lantern')).toEqual({ found: 1, total: LANTERN_HUNT_COUNT });
     expect(landGroupProgress(f, 'weather').found).toBe(1);
-    expect(landProgress(f).found).toBe(3);
+    expect(landProgress(f).found).toBe(2);
   });
   it('found first inside each group, the groups stay in order', () => {
-    const f = { ...none, landmarks: { hollow_oak: 1 }, lanterns: [4], sightings: { 'weather:snow': 3 } };
+    const f = { ...none, landmarks: { hollow_oak: 1 }, seen: addSeen({}, 'ice_crystal', 1, 2), sightings: { 'weather:snow': 3 } };
     const order = landFoundFirst(landEntries(), f);
     expect(order).toHaveLength(landEntries().length);
     expect(order[0]!.key).toBe('landmark:hollow_oak');
     expect(order.map((e) => e.group).filter((g, i, a) => a[i - 1] !== g)).toEqual([...LAND_GROUPS]);
-    expect(order.find((e) => e.group === 'lantern')!.key).toBe('lantern:4');
+    expect(order.find((e) => e.group === 'wild')!.key).toBe('wild:ice_crystal');
     expect(order.find((e) => e.group === 'weather')!.key).toBe('weather:snow');
   });
 });
@@ -161,12 +163,14 @@ describe('the milestones (reward 0 until the owner sets the numbers)', () => {
     const lm = Object.fromEntries(LANDMARKS.map((l, i) => [l.id, i + 1]));
     const st = (f: LandFacts): string[] => landRewards(f).map((r) => r.state);
     expect(st(none)).toEqual(['locked', 'locked', 'locked', 'locked']);
-    expect(st({ ...none, landmarks: { old_well: 1, hollow_oak: 2, path_pride: 3 } })).toEqual(['locked', 'locked', 'locked', 'locked']); // 3 of 15
-    expect(st({ ...none, landmarks: { old_well: 1, hollow_oak: 2, path_pride: 3 }, lanterns: [0] })).toEqual(['reached', 'locked', 'locked', 'locked']); // 4 of 15
-    expect(st({ ...none, landmarks: lm, lanterns: [0] })).toEqual(['reached', 'reached', 'locked', 'locked']); // 8 of 15
+    expect(st({ ...none, landmarks: { old_well: 1, hollow_oak: 2, path_pride: 3 } })).toEqual(['locked', 'locked', 'locked', 'locked']);
+    let wild = {};
+    for (const f of WILD_FIND_DEFS.slice(0, 4)) wild = addSeen(wild, f.id, 1, 1);
+    expect(st({ ...none, landmarks: lm, seen: wild })).toEqual(['reached', 'locked', 'locked', 'locked']);
     let seen = {};
     for (const k of FIND_KINDS) seen = addSeen(seen, findSeenKey(k.id), 1, 1);
-    expect(st({ ...none, landmarks: lm, lanterns: [0, 1, 2, 3, 4], seen })).toEqual(['reached', 'reached', 'reached', 'reached']);
+    for (const f of WILD_FIND_DEFS) seen = addSeen(seen, f.id, 1, 1);
+    expect(st({ ...none, landmarks: lm, seen })).toEqual(['reached', 'reached', 'reached', 'reached']);
   });
 });
 

@@ -90,5 +90,5 @@ export function discoverLanterns(state: GameState, stand: { x: number; z: number
   return { state: { ...state, realm: { ...state.realm, lanternHunt: all } }, newly, found: all.length };
 }
 
-/** The toast line after a find. */
-export const lanternLine = (found: number): string => `${found} of ${LANTERN_HUNT_COUNT} lanterns found${found >= LANTERN_HUNT_COUNT ? ': the island glows.' : '.'}`;
+/** The toast line after a find. BIG-LAND-4 (owner 18 Dec: no counters on the land): no 'n of 5', just the find. */
+export const lanternLine = (): string => 'A small lantern lights up here.';

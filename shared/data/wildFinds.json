@@ -1,0 +1,26 @@
+{
+  "_help": "BIG-LAND-4 SLICE 1 WILD FINDS (shared/src/realm/wildFinds.ts, docs/NOTES.md WILD FINDS). Natural build pieces that grow on the gen 2 land by BIOME: meadow (grass of the home meadow, orchard, birchwood and heath), shore (beach sand and the marsh's water edge), highland (the cold pine heights). The seed places the spots (nothing about a place is saved); a punch takes one: it pops as a drop and is a BLOCK in the bag (blockTypes.ts appends these after the splice tree blocks, so no earlier block moves). Placed again it is a block like any other. weight = how often the kind grows in its biome; rare ones look rare (sparkle + glow, client wildFindsPlan.ts). extra = an existing item that sometimes comes along (chance 0..1). ring = THE MUSHROOM RING: once a UTC day standing in it may pop its gift (chance). No gems, no gold, no counter.",
+  "finds": [
+    { "id": "wild_bush", "name": "Wild bush", "line": "A round green bush. Good for hedges and garden edges.", "biome": "meadow", "weight": 30, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 2, "icon": { "shape": "block", "colors": ["forest", "lime"] } },
+    { "id": "berry_bush", "name": "Berry bush", "line": "A bush with red berries. Sometimes a berry falls off.", "biome": "meadow", "weight": 18, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 3, "icon": { "shape": "block", "colors": ["forest", "red"] }, "extra": { "item": "berry", "chance": 0.35 } },
+    { "id": "clover_patch", "name": "Clover patch", "line": "A soft patch of clover, low and green.", "biome": "meadow", "weight": 24, "rank": "common", "hardness": 1, "family": "soil", "baseValue": 2, "icon": { "shape": "block", "colors": ["lime", "green"] } },
+    { "id": "wildflowers", "name": "Wildflowers", "line": "A tuft of wild flowers in every colour.", "biome": "meadow", "weight": 24, "rank": "common", "hardness": 1, "family": "soil", "baseValue": 2, "icon": { "shape": "block", "colors": ["green", "orchid"] } },
+    { "id": "golden_clover", "name": "Golden clover", "line": "Clover with golden leaves that catch the light. Rare.", "biome": "meadow", "weight": 4, "rank": "rare", "hardness": 2, "family": "soil", "baseValue": 10, "icon": { "shape": "block", "colors": ["gold", "butter"] } },
+    { "id": "reed_bundle", "name": "Reed bundle", "line": "Tall reeds from the water's edge, tied in a bundle.", "biome": "shore", "weight": 26, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 2, "icon": { "shape": "block", "colors": ["tan", "sand"] } },
+    { "id": "cattails", "name": "Cattails", "line": "Brown cattails on long stems by the water.", "biome": "shore", "weight": 22, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 2, "icon": { "shape": "block", "colors": ["walnut", "green"] } },
+    { "id": "sea_pebbles", "name": "Sea pebbles", "line": "Round pebbles, smooth from the waves.", "biome": "shore", "weight": 24, "rank": "common", "hardness": 1, "family": "stone", "baseValue": 2, "icon": { "shape": "block", "colors": ["steel", "cream"] } },
+    { "id": "driftwood_log", "name": "Driftwood log", "line": "Grey wood the sea brought in. Sometimes a piece breaks off.", "biome": "shore", "weight": 24, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 3, "icon": { "shape": "block", "colors": ["silver", "tan"] }, "extra": { "item": "driftwood", "chance": 0.3 } },
+    { "id": "pearl_shell", "name": "Pearl shell", "line": "A shell that shines pink and cream. Rare.", "biome": "shore", "weight": 4, "rank": "rare", "hardness": 2, "family": "stone", "baseValue": 10, "icon": { "shape": "block", "colors": ["cream", "rose"] }, "extra": { "item": "shell", "chance": 0.5 } },
+    { "id": "pine_shrub", "name": "Pine shrub", "line": "A small pine that grows on the cold heights.", "biome": "highland", "weight": 32, "rank": "common", "hardness": 1, "family": "wood", "baseValue": 2, "icon": { "shape": "block", "colors": ["pine", "forest"] } },
+    { "id": "frost_fern", "name": "Frost fern", "line": "A fern with frost on every leaf.", "biome": "highland", "weight": 30, "rank": "common", "hardness": 1, "family": "soil", "baseValue": 2, "icon": { "shape": "block", "colors": ["white", "green"] } },
+    { "id": "frosted_stone", "name": "Frosted stone", "line": "A stone with a white coat of frost.", "biome": "highland", "weight": 30, "rank": "common", "hardness": 2, "family": "stone", "baseValue": 2, "icon": { "shape": "block", "colors": ["steel", "white"] } },
+    { "id": "ice_crystal", "name": "Ice crystal", "line": "A clear crystal of ice that never melts. Rare.", "biome": "highland", "weight": 5, "rank": "rare", "hardness": 2, "family": "glass", "baseValue": 10, "icon": { "shape": "block", "colors": ["cyan", "sky"] } },
+    { "id": "fairy_cap", "name": "Fairy cap", "line": "A glowing little mushroom the ring leaves behind. Rare.", "biome": "ring", "weight": 0, "rank": "rare", "hardness": 2, "family": "soil", "baseValue": 10, "icon": { "shape": "block", "colors": ["orchid", "butter"] } }
+  ],
+  "ring": {
+    "gift": "fairy_cap",
+    "chance": 0.4,
+    "line": "The mushroom ring hums. Something small is left in the grass.",
+    "quiet": "The mushroom ring glows softly around you."
+  }
+}

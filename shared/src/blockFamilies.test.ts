@@ -19,7 +19,7 @@ const seed = (id: string): SeedId => `${id}_seed` as SeedId;
 describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
   it('adds 24 + 39 blocks after the 80 of blocks.json, every one new, specialOnly, with its own seed', () => {
     expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40 + 51); // S1 + S2 + S3 + S4
-    expect(BLOCK_TYPES.slice(80).map((b) => b.id)).toEqual(FAMILY_BLOCKS.map((b) => b.id));
+    expect(BLOCK_TYPES.slice(80, 80 + FAMILY_BLOCKS.length).map((b) => b.id)).toEqual(FAMILY_BLOCKS.map((b) => b.id));
     for (const b of FAMILY_BLOCKS) {
       expect(OLD.has(b.id), b.id).toBe(false);
       expect(b.specialOnly, b.id).toBe(true);

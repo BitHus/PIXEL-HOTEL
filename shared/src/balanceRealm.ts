@@ -2,7 +2,7 @@
 // the expected drop rates (REALM_BLOCK_DROPS by the block a terrain kind breaks as), how long it takes at the punch cooldown, and the gems it pays
 // (REALM_TERRAIN_GEMS per terrain break: 0 in B1). balanceRealm.test.ts holds the gems under one hour of mixed play (balance.ts
 // mixedGemsPerHour('new')), so a later terrain gem source cannot outpay play. Pure (the terrain is seeded).
-import { REALM_BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
+import { REALM_BLOCK_DROPS, BLOCK_DROPS, BLOCK_HIT_COOLDOWN_MS } from './config.ts';
 import { REALM_GEN, REALM_H, REALM_TERRAIN_GEMS } from './config/realm.ts';
 import { getBlockType } from './blockTypes.ts';
 import { getMaterialType } from './materials.ts';
@@ -18,6 +18,7 @@ import { AVG_TREE_WOOD, chopSecondsPerTree } from './balanceWorld.ts';
 import { getFurnitureType } from './furniture.ts';
 import { FORAGE_KINDS } from './realm/forage.ts';
 import { FIND_DECOR, FIND_KINDS } from './realm/dailyFinds.ts';
+import { getWildFindDef, WILD_FIND_DEFS, WILD_RING } from './wildFindTypes.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
 import type { MaterialId } from './types.ts';
 import { xpFor } from './xp.ts';
@@ -120,6 +121,27 @@ export function dailyFindsValuePerDay(perDay: number): { itemValue: number; gems
   const best = Math.max(...FIND_KINDS.flatMap((k) => k.bundles.map(bundleValue)));
   const decor = Math.max(0, ...FIND_DECOR.map((id) => getFurnitureType(id).baseValue));
   return { itemValue: perDay * best + decor, gems: 0, gold: 0 };
+}
+
+/**
+ * BIG-LAND-4 WILD FINDS (value per hour, never a faucet of gems): every spot taken the moment it grows back, all in the dearest BIOME
+ * (its weighted mean find: baseValue + the extra item x its chance; the seed fixes each spot's kind by these weights), plus the ring's
+ * gift every hour (the ring asks once a UTC day: this is the worst case x 24). takeWildFind pays items only. The one gem path is indirect: a find placed in a ROOM and broken again rolls the LR1 break table
+ * (config BLOCK_DROPS); `roomGems` is that expected gem value per hour when every find of the hour is broken in a room.
+ */
+export function wildFindsValuePerHour(spots: number, regrowMs: number): { itemValue: number; gems: number; gold: number; roomGems: number } {
+  const value = (f: (typeof WILD_FIND_DEFS)[number]): number => f.baseValue + (f.extra ? f.extra.chance * getMaterialType(f.extra.item as MaterialId).baseValue : 0);
+  const grown = WILD_FIND_DEFS.filter((f) => f.weight > 0);
+  const mean = (biome: string): number => {
+    const list = grown.filter((f) => f.biome === biome);
+    return list.reduce((v, f) => v + f.weight * value(f), 0) / list.reduce((w, f) => w + f.weight, 0);
+  };
+  const best = Math.max(...[...new Set(grown.map((f) => f.biome))].map(mean));
+  const perHour = (spots * 3_600_000) / regrowMs;
+  const gift = value(getWildFindDef(WILD_RING.gift));
+  const gemOf = (rank: keyof typeof BLOCK_DROPS): number => BLOCK_DROPS[rank].gem * ((BLOCK_DROPS[rank].gemMin + BLOCK_DROPS[rank].gemMax) / 2);
+  const worstGem = Math.max(...grown.map((f) => gemOf(f.rank)));
+  return { itemValue: perHour * best + gift, gems: 0, gold: 0, roomGems: (perHour + 1) * worstGem };
 }
 
 export function forageValuePerHour(spots: number, regrowMs: number): { itemValue: number; gems: number; gold: number } {

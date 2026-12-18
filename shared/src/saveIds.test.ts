@@ -17,6 +17,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   62: '740:06d42eb1', // + SPLICE TREE S3: 40 blocks (madder, weld, woad, marigold, sap green, mulberry, gall ink, 33 dyed blocks) and their 40 seeds
   63: '748:c4224be6', // + MI-15 HEARTH SUPPER: 8 furniture types (log basket ... ember punch bowl)
   64: '850:1c86531a', // + SPLICE TREE S4: 51 blocks (slate, tread, ledge, stake, 47 stairs / slabs / posts) and their 51 seeds
+  65: '865:cfa91429', // + BIG-LAND-4 WILD FINDS: 15 blocks (wild bush ... ice crystal, fairy cap), no seeds (s4 + finds)
 };
 
 describe('old client guard', () => {
@@ -149,6 +150,21 @@ describe('old client guard', () => {
     s.realm.plants['3,4,3'] = { seed: 'stone_brick_stairs_seed', plantedAt: 0, readyAt: 1 };
     s.player.materials.ledge_seed = 2;
     s.player.materials.bog_oak_stairs = 3;
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 63;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+
+  it('BIG-LAND-4 WILD FINDS: a SAVE 63 save loads at 65 unchanged; the finds, realm.wild and realm.ringDay survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'golden_clover', hits: 0, hitAt: 0 }, { id: 'driftwood_log', hits: 0, hitAt: 0 }];
+    s.player.materials.ice_crystal = 2;
+    s.realm = { ...s.realm, wild: { '40,40': 900 }, ringDay: 3 };
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 63;
     const r = readSave(JSON.stringify(file));

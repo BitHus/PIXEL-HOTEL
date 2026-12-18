@@ -78,6 +78,7 @@ import {
   dailyQuestIdOf,
   rareCritterNow,
   type RareCritterKind,
+  WILD_RING,
 } from '@pixel-hotel/shared';
 import { createLandTodayCard3d, readLastVisit, writeLastVisit } from './landTodayCard3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
@@ -118,6 +119,7 @@ import { createLandMark3d } from './guideMark3d.ts';
 import { groundY } from './tavernFrontPlan.ts';
 import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
+import { createWildFinds3d } from './wildFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { createPierTrail } from './pierTrail3d.ts';
 import { createLandCourse3d } from './landCourse3d.ts';
@@ -424,6 +426,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
     stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
     onLand: () => active,
+    ring: (v) => wild.ring(v ?? null), // BIG-LAND-4 THE MUSHROOM RING (wildFinds3d.ts)
   });
   // LW3 DAILY WILD FINDS: today's glint / crate / nest on the land (DAILY_FINDS_ENABLED / ?life=1); a tap digs one up (realmFinds3d.ts).
   const finds = createRealmFinds3d({
@@ -442,6 +445,40 @@ export function setupRealm3d(h: Realm3dHooks) {
       gains(g);
       drops.poke();
       h.bagChanged();
+    },
+    active: () => active,
+  });
+  // BIG-LAND-4 WILD FINDS: bushes, flowers, reeds, pebbles, pines ... by biome, and the mushroom ring; a punch or a tap takes one (wildFinds3d.ts).
+  const wild = createWildFinds3d({
+    api,
+    parent: scene,
+    toast,
+    toScreen: (p) => cam.toScreen(p),
+    avatar: () => walker?.feet ?? { x: 0, y: 0, z: 0 },
+    follow: (path, arrived) => {
+      input.stopSteer();
+      walker?.follow(path, arrived);
+    },
+    faceTo: (x, z) => walker?.faceTo(x, z),
+    taken: (g, rank, at) => {
+      h.block('broken', { id: 'hedge_block', progress: 1 });
+      if (rank !== 'common') {
+        audio3d.find('rare');
+        for (const col of ['butter', 'white'] as const) fx?.burst(at.x, at.y + 0.3, at.z, rgb(col), 4);
+      }
+      gains(g);
+      drops.poke();
+      h.bagChanged();
+    },
+    ringEvent: (kind, at) => {
+      if (kind === 'in') {
+        audio3d.tune([[659, 90], [784, 90], [988, 180]]);
+        fx?.burst(at.x, at.y + 0.2, at.z, rgb('rose'), 4);
+        return;
+      }
+      audio3d.find('rare');
+      for (const col of ['orchid', 'butter', 'sky'] as const) fx?.burst(at.x, at.y + 0.4, at.z, rgb(col), 5);
+      toast(WILD_RING.line);
     },
     active: () => active,
   });
@@ -699,6 +736,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     await trees.sync(); // WG2: a block change may free or cover a wild tree's column
     if (flowChanged) refreshPier();
     await lanterns.sync(); // EV3-1: a lantern stands on the top of its column
+    if (changed?.length) wild.poke(); // BIG-LAND-4: a find dug or built over vanishes
   }
 
   function lavaPools(g: RealmGrid): RealmCell[] {
@@ -1009,6 +1047,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     trees.reset();
     lanterns.reset();
     finds.clear();
+    wild.clear();
     critters.clear();
     crows.setPlants(null, 0);
     ducks.setWater(null, null, false);
@@ -1188,6 +1227,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function actNow(kind: Kind, cell: RealmCell, face: Face | null, quiet: boolean, retry: boolean, follow = false): Promise<RealmResult | null> {
     if (!grid || !walker || busy) return null;
     if (kind === 'punch' && finds.punch(cell, quiet)) return null; // LW3: the Action button / E on a find digs it up (a tap, no repeat)
+    if (kind === 'punch' && wild.punch(cell, quiet)) return null; // BIG-LAND-4: a punch on a wild find's cell takes it
     if (!quiet && retry) actionIntent++;
     busy = true;
     let res: RealmResult;
@@ -1720,7 +1760,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     press: (at: Screen) => {
       if (!active) return input.press(at);
-      if (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at)) return true;
+      if (arrival.skip() || glintPress(at) || lanterns.press(at) || finds.press(at) || wild.press(at)) return true;
       // NB2: a press on a plant (its crown or trunk, input.pick) means that plant: a landmark or piece card nearby never takes it.
       const hit = input.pick(at);
       const onPlant = hit !== null && realm?.plants[realmKey(hit)] !== undefined;
@@ -1798,6 +1838,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       critters.update(apiNow(), feet, view.needs, prefersReducedMotion());
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
+      wild.update(t, prefersReducedMotion());
       landmarks.update(feet, view.needs, prefersReducedMotion());
       // LAND MARKS: the guide's mark (the first-visit punch glow keeps quiet while the guide marks a block itself).
       const markNow = performance.now();
@@ -1968,6 +2009,9 @@ export function setupRealm3d(h: Realm3dHooks) {
       arrivalSkip: () => arrival.skip(),
       /** LW3 DAILY WILD FINDS: flag, today's open finds, drawn, instances, draw calls, the spots; findTap = the press path on a find. */
       finds: () => finds.stats(),
+      /** BIG-LAND-4 WILD FINDS: standing, drawn, instances, draw calls, the mushroom ring, the drawn spots; wildTap = the press path. */
+      wild: () => wild.stats(),
+      wildTap: (x: number, y: number) => wild.press({ x, y }),
       /** LW8 LANDMARKS: flag, landmarks, in view, instances, triangles, draw calls, the open card, each one's state; landmarkTap = the press path. */
       landmarks: () => landmarks.stats(),
       landmarkTap: (x: number, y: number) => landmarks.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),

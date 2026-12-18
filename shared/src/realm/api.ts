@@ -17,6 +17,7 @@ import type { ForageSpot, ForageView } from './forage.ts';
 import type { PondStockView, StockedPond } from './pondStock.ts';
 import type { PondRenownGain } from './pondCharm.ts';
 import type { WaterBodyView } from './waterFish.ts';
+import type { MushroomRing, WildFindView, WildSpot } from './wildFinds.ts';
 
 /** The realm as the client needs it: the saved realm (decode it for the grid), the avatar's accepted body, the clock. */
 export interface RealmView {
@@ -87,6 +88,22 @@ export type RealmFindResult =
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };
 
+/**
+ * BIG-LAND-4 WILD FINDS: the answer to punching a wild find. 'taken' = it popped as drops on the spot (`items`: the find block, maybe its
+ * extra; `gains` for the popup); 'walk' = out of reach, walk this path then ask again; 'refused': outside (not in the realm), no_plant (no
+ * standing find there: taken, growing back, dug or built over), reach (no stand cell).
+ */
+export type RealmWildResult =
+  | { kind: 'taken'; spot: WildSpot; name: string; items: Partial<Record<MaterialId, number>>; gains: GainList }
+  | { kind: 'walk'; path: RealmCell[] }
+  | { kind: 'refused'; problem: RealmProblem };
+
+/** BIG-LAND-4: the wild finds standing now and the island's mushroom ring (null: none, gen 1 or outside the realm). */
+export interface RealmWildView {
+  finds: WildFindView[];
+  ring: MushroomRing | null;
+}
+
 /** WG8: the answer to a release / take-back: `stocked` = the fish is in the pond now; `view` the pond afterwards. */
 export type RealmStockResult = { kind: 'ok'; fish: string; stocked: boolean; view: PondStockView | null; /** WG8b: pond renown one-offs this release earned. */ renown?: PondRenownGain } | { kind: 'refused'; problem: RealmProblem };
 
@@ -112,6 +129,8 @@ export interface RealmDropsView {
   landmarks?: { id: string; name: string; line: string; gift: string | null }[];
   /** DC15: the lantern hunt (gen 2 islands only): every glimmer spot with its found flag, and the indexes found on this step. Cosmetic. */
   lanterns?: { total: number; found: number; newly: number[]; line: string | null; spots: { i: number; x: number; y: number; z: number; found: boolean }[] };
+  /** BIG-LAND-4 THE MUSHROOM RING: present while the avatar stands in it; `gift` = the find it left on this step (once a UTC day at most). */
+  ring?: { gift: string | null };
 }
 
 export interface RealmGameAPI {
@@ -185,6 +204,10 @@ export interface RealmGameAPI {
   getRealmFinds(): Promise<DailyFindView[]>;
   /** LW3: digs up today's find at `cell` (its ground block or the cell above); out of reach walks closer. Items (+ every Nth a decor piece), never gems or gold. */
   realmDailyFind(cell: RealmCell): Promise<RealmFindResult>;
+  /** BIG-LAND-4: the wild finds standing now on this island and its mushroom ring (empty outside the realm and on gen 1 lands). */
+  getRealmWild(): Promise<RealmWildView>;
+  /** BIG-LAND-4: takes the wild find at `cell` (its ground block or the cell above); out of reach walks closer. Items only, never gems or gold. */
+  realmWildFind(cell: RealmCell): Promise<RealmWildResult>;
   /** WG8: takes one fish back out (of the pond in reach, or adrift fish of a drained one when `adrift`); it returns to the bag. */
   realmUnstock(fish: string, adrift?: boolean): Promise<RealmStockResult>;
   /** Moves the realm's drops on by dtMs (pickups into the bag, life ends banked). */

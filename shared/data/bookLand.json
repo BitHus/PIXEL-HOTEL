@@ -1,5 +1,5 @@
 {
-  "_help": "LW13 BOOK OF THE LAND (shared/src/bookLand.ts, docs/PLAN-LIVELY-WORLDS-4DEC.md LW13). The Land tab of the Book lists the landmarks (landmarks.json), the 5 lantern glimmers (lanternHunt.ts) and the daily find kinds (dailyFinds.json): these COUNT (their facts are in the save). Critters and weather are SIGHTINGS: kept on the device only, shown, never counted for the percent. ids of critters must match client critterPlan CRITTER_KINDS, ids of weather must match realm/sky.ts Weather (tests). hints = what a grey card says in its sheet. rewards: the usual 25 / 50 / 75 / 100 steps; gems 0 and hat null = a milestone only (nothing to take). SHIPPED AT 0: landmarks, lanterns and finds pay NEVER gems or gold today (balanceRealm.test.ts), so a paid Land tab is the owner's call. proposed = the numbers put to the owner (OWNER OPEN), not read by the game.",
+  "_help": "LW13 BOOK OF THE LAND (shared/src/bookLand.ts, docs/PLAN-LIVELY-WORLDS-4DEC.md LW13). The Land tab of the Book lists the landmarks (landmarks.json), the wild finds (wildFinds.json, BIG-LAND-4; the lantern glimmers left the tab 18 Dec: no counters) and the daily find kinds (dailyFinds.json): these COUNT (their facts are in the save). Critters and weather are SIGHTINGS: kept on the device only, shown, never counted for the percent. ids of critters must match client critterPlan CRITTER_KINDS, ids of weather must match realm/sky.ts Weather (tests). hints = what a grey card says in its sheet. rewards: the usual 25 / 50 / 75 / 100 steps; gems 0 and hat null = a milestone only (nothing to take). SHIPPED AT 0: landmarks, lanterns and finds pay NEVER gems or gold today (balanceRealm.test.ts), so a paid Land tab is the owner's call. proposed = the numbers put to the owner (OWNER OPEN), not read by the game.",
   "critters": [
     { "id": "rabbit", "name": "Meadow rabbit", "line": "Nibbles in the open meadow. Hops off when you come close." },
     { "id": "frog", "name": "Bank frog", "line": "Sits on the water's edge. Dives when you come close." },
@@ -21,10 +21,9 @@
     "crate": "The water leaves a crate on the sand.",
     "nest": "A nest lies under the trees of a grove."
   },
-  "lanternLine": "A small light that hangs in the air, far from the road.",
   "hints": {
     "landmark": "Walk your land. A grey pennant stands by each landmark.",
-    "lantern": "Five small lights hide on your land. Walk close to one.",
+    "wild": "Things grow wild on the meadow, by the water and up high. Punch one to take it.",
     "find": "New finds lie on your land every day. Dig one up.",
     "critter": "Look around your land. Some live by the water.",
     "weather": "The sky over your land changes through the day."

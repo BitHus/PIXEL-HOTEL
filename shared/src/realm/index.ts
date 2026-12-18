@@ -60,6 +60,8 @@ export * from './lanternHunt.ts';
 export * from './forage.ts';
 // LW3 = daily wild finds (3 seeded spots a UTC day, items only); LIVELY WORLDS flags (?life=1).
 export * from './dailyFinds.ts';
+// BIG-LAND-4 = wild finds by biome (seeded, punch to take, regrow) and the mushroom ring.
+export * from './wildFinds.ts';
 export * from './lifeFlags.ts';
 // LW7 = sky clock + weather (real local hour, seeded weather per 3 h block; looks only).
 export * from './sky.ts';

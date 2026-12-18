@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { mixedGemsPerHour, seedRatio } from './balance.ts';
 import { FORAGE_REGROW_MS, FORAGE_SPOTS_MAX } from './config/realmForage.ts';
 import { DAILY_FINDS_PER_DAY } from './config/realmLife.ts';
-import { dailyFindsValuePerDay, forageValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
+import { WILD_FINDS_MAX, WILD_FINDS_REGROW_MS } from './config/realmWild.ts';
+import { dailyFindsValuePerDay, forageValuePerHour, wildFindsValuePerHour, landmarkOneOffs, realmStartYield, worldStartYield } from './balanceRealm.ts';
 import { claimDailyFind, realmDayFinds } from './realm/dailyFinds.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import { decodeRealm } from './realm/codec.ts';
@@ -80,6 +81,16 @@ describe('G6 wild patches stay a calm side loop', () => {
     expect(v.gems).toBe(0);
     expect(v.gold).toBe(0);
     expect(v.itemValue).toBeLessThanOrEqual(mixedGemsPerHour('new') / 2);
+  });
+});
+
+describe('BIG-LAND-4 wild finds stay a calm side loop', () => {
+  it('taking every find as it grows back (+ the ring gift every hour) is worth under half a mixed hour, pays no gems or gold, and breaking them all in a room adds under 2% of the mixed hour in gems', () => {
+    const v = wildFindsValuePerHour(WILD_FINDS_MAX, WILD_FINDS_REGROW_MS);
+    expect(v.gems).toBe(0);
+    expect(v.gold).toBe(0);
+    expect(v.itemValue).toBeLessThanOrEqual(mixedGemsPerHour('new') / 2);
+    expect(v.roomGems).toBeLessThanOrEqual(mixedGemsPerHour('new') * 0.02);
   });
 });
 

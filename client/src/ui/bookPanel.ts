@@ -52,10 +52,6 @@ import {
   landEntries,
   landEntryFound,
   landFoundFirst,
-  landGroupProgress,
-  landProgress,
-  landRewards,
-  landSightingsProgress,
   getTrophySet,
   trophyMissing,
   type GameState,
@@ -84,7 +80,7 @@ import './bookTrophies.css';
 import './bookSilhouette.css';
 import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
 import './bookMixes.css';
-import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
+import { landCardFacts, landCardStatus } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
 import { friendFacts, friendStatus, storyLines } from './bookRegularsText.ts';
 import { heartRow } from './regularHearts.ts';
@@ -116,7 +112,7 @@ export interface BookPanelOptions {
 type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
-const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', lantern: 'lantern', find: 'shovel', critter: 'sprout', weather: 'look' };
+const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', wild: 'sprout', find: 'shovel', critter: 'sprout', weather: 'look' };
 
 const TAB_ICONS: Record<BookTab, IconName> = { materials: 'wood', blocks: 'bricks', furniture: 'chair', food: 'food', fish: 'fish', enemies: 'sword', splice: 'hammer' };
 
@@ -533,7 +529,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
   /** A Land card: the house card (icon, name, ONE status line); grey "???" until found or seen. A grey card opens a sheet too (how to find it). */
   const landCard = (e: LandEntry, f: LandFacts): HTMLElement => {
     const found = landEntryFound(e, f).found;
-    const url = pixelIconUrl(LAND_ICONS[e.group]);
+    // BIG-LAND-4: a wild find shows its own block icon (it is a block in the bag); the other groups their group icon.
+    const url = e.group === 'wild' ? iconUrl({ kind: 'material', id: e.id }) : pixelIconUrl(LAND_ICONS[e.group]);
     const c = el('div', `book-card book-land${found ? '' : ' unseen'}${e.counted ? '' : ' book-sighting'}${e.rare ? ' book-land-rare' : ''}`);
     c.appendChild(icon(url, found));
     c.append(el('div', 'book-name', found ? e.name : '???'), el('div', `${found ? 'book-count' : 'book-sub'} book-status`, landCardStatus(e, f)));
@@ -548,29 +545,15 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       grid.replaceChildren();
       return mark(tab);
     }
-    const prog = landProgress(f);
-    const sight = landSightingsProgress(f);
-    const line = el('div', 'book-progress');
-    line.append(el('span', 'book-found', landFoundLine(prog.found, prog.total)), el('span', 'book-total', landSightingsLine(sight.found, sight.total)));
-    const ribbon = el('div', 'skin-bar book-ribbon');
-    const fill = el('i');
-    fill.style.width = `${prog.total > 0 ? Math.min(100, Math.round((prog.found / prog.total) * 100)) : 0}%`;
-    ribbon.appendChild(fill);
-    // The milestones: the usual 25 / 50 / 75 / 100 steps. Nothing is paid (bookLand.json rewards are 0), so nothing is taken here.
-    const steps = el('div', 'book-rewards book-land-steps');
-    for (const r of landRewards(f)) {
-      const box = el('div', `book-reward ${r.state === 'reached' ? 'taken' : 'locked'}`);
-      box.append(el('span', 'book-reward-step', `${r.percent}%`), el('span', 'book-reward-gold', r.state === 'reached' ? 'Reached' : 'Not yet'));
-      steps.appendChild(box);
-    }
-    head.replaceChildren(el('div', 'catalog-name', LAND_TAB_NAME), line, ribbon, steps, el('div', 'panel-info', LAND_TAB_INFO));
+    // BIG-LAND-4 (owner 18 Dec: no counters, no chores on the land): no 'n / N found' line, no ribbon, no milestone steps and no group
+    // counts here. The tab is a found-first list (grey ??? until found or seen); the rules still compute the share (bookLand.ts).
+    head.replaceChildren(el('div', 'catalog-name', LAND_TAB_NAME), el('div', 'panel-info', LAND_TAB_INFO));
     if (f.island === false) head.appendChild(el('div', 'panel-info', LAND_TAB_OLD_LAND));
     const order = landFoundFirst(landEntries(), f);
     const rows: HTMLElement[] = [];
     for (const g of LAND_GROUPS) {
-      const gp = landGroupProgress(f, g);
       const title = el('div', 'book-group');
-      title.append(el('span', 'book-group-name', LAND_GROUP_NAMES[g]), el('span', 'book-group-count', `${gp.found} / ${gp.total}`));
+      title.append(el('span', 'book-group-name', LAND_GROUP_NAMES[g]));
       rows.push(title, ...order.filter((e) => e.group === g).map((e) => landCard(e, f)));
     }
     grid.replaceChildren(...rows);

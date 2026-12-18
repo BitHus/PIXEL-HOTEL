@@ -481,6 +481,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // posts) and their seeds, and two new land kinds (a slab "<id>@h", a post): an older build would drop them (OLD CLIENT GUARD,
   // saveIds.test.ts). The land's palette is compacted on load (realm/paletteCompact.ts, saveRepair.ts), which needs no migration.
   63: (state) => state,
+  // 64 -> 65 (BIG-LAND-4 WILD FINDS, 18 Dec): no shape change. 15 new blocks (the wild finds of the land: bushes, clover, flowers, reeds,
+  // cattails, pebbles, driftwood, a pearl shell, pine shrub, frost fern, frosted stone, ice crystal, the fairy cap): an older build would
+  // drop them (OLD CLIENT GUARD, saveIds.test.ts). realm.wild and realm.ringDay are optional fields (saveRepair.ts checks them).
+  64: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
