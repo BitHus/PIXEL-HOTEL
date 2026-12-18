@@ -27,6 +27,7 @@ import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
 import { TownBed } from './townBed.ts';
 import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, Ducker, emberTick, emptyTapKnock, gemTick, harvestPop, lastDrip, panClank, pickupClink, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind } from './eventCues3d.ts';
 import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
+import { RoomMusicPlayer } from './roomMusicPlayer.ts';
 import { chipLookOf } from '../fx/moneyChips.ts';
 import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
 import { anvilTaps, canalPlop, tavernSpill, townBell, waterDrop } from './townCues.ts';
@@ -61,6 +62,8 @@ class Audio3d {
   private nightOn = false;
   private kitchenNow = { cooking: false, brewing: false };
   private readonly voices = new VoiceLimiter();
+  /** D19 T1: the musical layer that grows with the room (roomMusic.ts). */
+  private readonly roomMusic = new RoomMusicPlayer(() => this.sound?.musicGrid() ?? null);
   private readonly clock = new AmbienceClock();
   private ambience = true;
   /** LW4: where the avatar stands on the island (soundWire3d), null outside the realm. */
@@ -259,6 +262,7 @@ class Audio3d {
     const before = this.place;
     this.place = kind;
     this.sound?.setMusic(musicFor3d(kind), fadeS);
+    if (ambienceScene(kind) !== 'tavern') this.roomMusic.update(null);
     this.applyAmbience();
     if (before !== null && before !== 'title') this.sfx('door');
   }
@@ -587,6 +591,9 @@ class Audio3d {
     if (panelOpen !== this.panelWas) this.sfx(panelOpen ? 'uiOpen' : 'uiClose');
     this.panelWas = panelOpen;
     this.applyDuck();
+    // D19 T1: the room plays along (a music layer, so it follows Sound and the Music slider, not Ambience); quieter in the back rooms.
+    const inTavern = ambienceScene(this.place) === 'tavern' && !document.hidden;
+    this.roomMusic.update(inTavern ? this.crowd() : null, zoneCrowd(this.indoor, 1));
     // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
     if (this.ambience && this.sound && !document.hidden) {
       this.updateZone(dt);
