@@ -39,6 +39,8 @@ export interface Regular {
   asks?: string[];
   story?: string[];
   keepsake?: string;
+  /** B13 KEEPSAKE SEAT (keepsakeSeat.ts): what they say when they sit down by their own keepsake in your tavern. */
+  keepsakeLines?: string[];
   /** D10 (IDEAS B1): the place their story sends you to (mine, lake, crypt or garden). Only the D10 regulars have one. */
   place?: RegularPlace;
   /** PLAN-TAVERN-FEEL Slice A: the regular a new save meets first, for certain (firstGuests.ts firstRegularDue, guests.ts). One only. */

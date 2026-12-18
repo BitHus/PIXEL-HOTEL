@@ -23,7 +23,7 @@ describe('the Book page of a regular (RG2)', () => {
     expect(friendStatus(f)).toBe('True friend');
     expect(storyLines(f)).toHaveLength(5);
     expect(friendFacts(f)).toContainEqual({ label: 'The usual', value: 'Root ale' });
-    expect(friendFacts(f)).toContainEqual({ label: 'Keepsake', value: "Hob's flour barrel" });
+    expect(friendFacts(f)).toContainEqual({ label: 'Keepsake', value: "Hob's flour barrel. Place it in your tavern: they sit by it." });
     expect(friendFacts(f).some((x) => x.label === 'Asked for')).toBe(false);
   });
 

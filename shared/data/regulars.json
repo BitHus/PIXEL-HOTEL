@@ -30,6 +30,7 @@
         "She bakes with my flour now. Here, take Dad's old flour barrel."
       ],
       "keepsake": "keepsake_flour_barrel",
+      "keepsakeLines": ["Dad's barrel, right by my seat. The mill feels near.", "Still smells of flour. I'll sit by it, if you don't mind."],
       "first": true,
       "askHints": { "potato_stew": "Potatoes grow on your land. Seeds at the Seed Barrow on the square." },
       "lines": {
@@ -57,6 +58,7 @@
         "She wrote every week and never sent one. Keep my washing basket."
       ],
       "keepsake": "keepsake_washing_basket",
+      "keepsakeLines": ["My old basket! You kept it out where I can see it.", "I'll sit by my basket. Feels like a washday, only nicer."],
       "lines": {
         "arrive": ["Sheets are on the line. I'm off duty.", "My hands are pink. My feet are done.", "Odo's cloak is in my tub again."],
         "fav": ["Roast turnip! You remembered.", "Warm and crisp. Just right."],
@@ -82,6 +84,7 @@
         "Next I'll catch my own perch. Keep my old net, for luck."
       ],
       "keepsake": "keepsake_lucky_net",
+      "keepsakeLines": ["My net on your wall! Luck's in tonight.", "I sit by the net. Old habit."],
       "lines": {
         "arrive": ["Smell of the lake? Sorry. It sticks.", "Boats are tied. Belly's empty.", "Nell beat me to the pier again."],
         "fav": ["Perch off the grill. Perfect.", "Tastes like the pier at dawn."],
@@ -107,6 +110,7 @@
         "He asked me to dance at the fair. I said yes! Take my work lamp."
       ],
       "keepsake": "keepsake_work_lamp",
+      "keepsakeLines": ["My lamp! I'll sit right here, it lit a hundred shoes.", "By the lamp, please. I like its company."],
       "lines": {
         "arrive": ["Twelve boots mended. One cider earned.", "My thumbs need a rest."],
         "fav": ["Carrot cider. Sweet as new soles.", "That's the one. Thank you."],
@@ -132,6 +136,7 @@
         "He wants to mine like me. Keep my old lantern. It knows the way."
       ],
       "keepsake": "keepsake_mine_lantern",
+      "keepsakeLines": ["My lantern, still lit. I'll take the seat by it.", "Sit an old miner by his lamp and he's happy."],
       "lines": {
         "arrive": ["Forty years under. Now I sit.", "Mind the dust. It's mine.", "Seen young Brannoc? He's my pupil."],
         "fav": ["Pumpkin stout. Dark as a seam.", "Now that's worth the climb up."],
@@ -157,6 +162,7 @@
         "We pick together now. Hang this posy on your wall for me."
       ],
       "keepsake": "keepsake_herb_posy",
+      "keepsakeLines": ["My posy! It hasn't wilted a bit. I'll sit near it.", "I can smell the hills from this seat."],
       "lines": {
         "arrive": ["Muddy boots, full basket. Hello!", "The hedges were kind today.", "Fenna's roses are out. Go and see!"],
         "fav": ["Nettle wine! Green and bright.", "Exactly what the woods ordered."],
@@ -183,6 +189,7 @@
         "Go and look deep in the mine. Keep my canary cage. She sings for luck."
       ],
       "keepsake": "keepsake_canary_cage",
+      "keepsakeLines": ["The cage! I'll sit by her. Quiet now, little one.", "A seat by the canary. Feels safe."],
       "lines": {
         "arrive": ["Stone dust and a big grin. Hello!", "Gorran beat me up the ladder again."],
         "fav": ["Cap skewers! Proper mine food.", "Hot and salty. Like a good seam."],
@@ -209,6 +216,7 @@
         "Fish the park lake when the water is still. Keep my bottle boat."
       ],
       "keepsake": "keepsake_bottle_boat",
+      "keepsakeLines": ["My bottle boat! I'll sit by it and watch it sail nowhere.", "Near the boat, please. Reminds me of still water."],
       "lines": {
         "arrive": ["Wet boots, good catch. Evening!", "Tam says hello. He's tying up."],
         "fav": ["Smoked dace! Like home.", "The lake on a plate. Lovely."],
@@ -235,6 +243,7 @@
         "Bring a torch and peek into the crypt. Here, my dice cup. Go on."
       ],
       "keepsake": "keepsake_dice_cup",
+      "keepsakeLines": ["My dice cup! Sit me there, I'll guard it.", "By the cup. Nobody's been cheating, I hope."],
       "lines": {
         "arrive": ["Candles are lit. I can rest.", "Maudie washed my cloak. It's pink now."],
         "fav": ["Glowcap tonic. I glow inside.", "Bright as a crypt candle. Thanks."],
@@ -261,6 +270,7 @@
         "Plant two seeds in your garden and splice them. Keep my boot planter."
       ],
       "keepsake": "keepsake_boot_planter",
+      "keepsakeLines": ["My boot! Is it growing? I'll sit by it.", "A seat by the planter. Something's sprouting, I can tell."],
       "lines": {
         "arrive": ["Soil under my nails. Happy!", "Linnet sends her love. And seeds."],
         "fav": ["Honeyed roots! Sweet as summer.", "Grown well, cooked well. Bless."],

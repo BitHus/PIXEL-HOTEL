@@ -115,6 +115,7 @@ import { seatGems } from './seatComfort.ts';
 import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
+import { keepsakeSeat, keepsakeSitLine, placedKeepsake, seatByKeepsake } from './keepsakeSeat.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
@@ -509,7 +510,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         const reg = firstReg ?? pickRegular(group[0].id, menuOffers(s, here).map((o) => o.id), here.flatMap((o) => (o.regular ? [o.regular] : [])), errandRegulars(s.player.seen, at));
         if (reg) {
           // RG2: their own clothes, and their favourite seat when one is free (no rng: the first free seat of their list).
-          const fav = favouriteSeat(reg, freeSeats, (uid) => w.items.find((i) => i.uid === uid)?.typeId);
+          // B13: by their own keepsake when it stands here and a seat near it is free; else their favourite seat type.
+          const fav = keepsakeSeat(reg, freeSeats, w.items, w.room.id) ?? favouriteSeat(reg, freeSeats, (uid) => w.items.find((i) => i.uid === uid)?.typeId);
           group[0] = { ...group[0], regular: reg.id, look: regularLook(reg), ...(fav ? { seat: { uid: fav.uid, index: fav.index } } : {}) };
           s = meetRegular(s, reg.id, at).state;
         }
@@ -691,6 +693,16 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     } else if (c.phase === 'to_seat' && seat) {
       c = { ...c, x: seat.x, y: seat.y, facing: seat.facing, seated: true, phase: 'settle', waitMs: orderAfter(c, between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS)) };
       changed = true;
+      // B13: a regular sitting down by their own keepsake says so (the first time always, then now and then; no rng).
+      const sitReg = w.playerHere ? regularOf(c.regular) : null;
+      const kept = sitReg ? placedKeepsake(sitReg, w.items, w.room.id) : null;
+      if (sitReg && kept && seatByKeepsake(seat, kept)) {
+        const said = keepsakeSitLine(sitReg, s.player.seen, regularVisits(s.player.seen, sitReg.id), at);
+        if (said.text) {
+          s = { ...s, player: { ...s.player, seen: said.seen } };
+          events.push({ t: 'say', guestId: c.id, text: said.text });
+        }
+      }
       // FG1: sitting down, the first of a group may remark on the menu (its own rng stream by guest id; never a regular, visitor or odd guest).
       if (w.playerHere && c.groupId === c.id && !c.regular && !c.visitor && !specialArriveLine(c)) {
         const m = menuRemark(s.tavern.lastLines, menuOffers(s), c.kind, menuTalkRng(c.id));

@@ -25,7 +25,7 @@ describe('RG2 + F5-1 texts', () => {
     expect(heartsUpText(hob, 5)).toBe('Hob Wicket is a true friend now: 5 of 5 hearts.');
     expect(storyStepText(hob, 2, 5)).toBe('Hob Wicket told you a bit more (2 of 5). Read it in the Book.');
     expect(storyStepText(hob, 5, 5)).toBe('Hob Wicket told you the end of their story. Read it in the Book.');
-    expect(keepsakeText(hob, hob.keepsake!)).toBe("Hob Wicket gave you a keepsake: Hob's flour barrel. It is in your bag.");
+    expect(keepsakeText(hob, hob.keepsake!)).toBe("Hob Wicket gave you a keepsake: Hob's flour barrel. It is in your bag. Place it in your tavern: Hob Wicket will sit by it.");
     expect(usualChipTitle('Hob Wicket')).toBe('Hob Wicket wants the usual. Tap to pick it.');
     expect(usualGuessText('Spot on.', true, 'root_ale')).toBe('"Spot on." Root ale it is.');
     expect(usualGuessText('Ha!', false, 'root_ale')).toBe('"Ha!" They want Root ale.');

@@ -47,7 +47,7 @@ export function storyStepText(r: Regular, step: number, total: number): string {
 
 /** The toast when the keepsake went into the bag. */
 export function keepsakeText(r: Regular, keepsake: string): string {
-  return `${r.name} gave you a keepsake: ${furnName(keepsake)}. It is in your bag.`;
+  return `${r.name} gave you a keepsake: ${furnName(keepsake)}. It is in your bag. Place it in your tavern: ${r.name} will sit by it.`;
 }
 
 /** The guess sheet of "the usual". */

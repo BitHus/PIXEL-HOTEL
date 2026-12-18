@@ -134,6 +134,11 @@ export const REGULAR_USUAL_HEARTS = 3;
 export const REGULAR_USUAL_MIN_OFFERS = 2;
 /** A regular with hearts asks for their next request on every n-th visit ("now and then"). */
 export const REGULAR_REQUEST_EVERY = 2;
+// B13 KEEPSAKE SEAT (IDEAS-14DEC B13, keepsakeSeat.ts): a regular whose keepsake stands in your tavern sits by it. Looks and words only, no money.
+/** A free seat counts as "by the keepsake" when its sit point is at most this far (px; 3 build cells) from the keepsake's anchor. */
+export const KEEPSAKE_SEAT_RANGE_PX = 96;
+/** After the first time (always said), they say their keepsake line on every n-th visit they sit by it. */
+export const KEEPSAKE_LINE_EVERY = 3;
 
 // D-TR1 WAITING BENCH + DOOR LINE (docs/RESEARCH-DEEP-TRAVELLERS-REST.md D-TR1). queue.ts. PROPOSAL numbers, OWNER OPEN. No money of its own.
 /** Kill switch: guests who find no free seat wait in a line by the door (TavernWorld.doorLine overrides it per step; older rules tests run without it). */

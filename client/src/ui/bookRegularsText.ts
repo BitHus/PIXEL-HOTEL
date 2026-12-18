@@ -21,7 +21,7 @@ export function friendFacts(f: FriendView): { label: string; value: string }[] {
   if (f.usual) out.push({ label: 'The usual', value: itemName(f.usual) });
   if (f.request) out.push({ label: 'Asked for', value: itemName(f.request) });
   if (f.seatName) out.push({ label: 'Likes to sit', value: f.seatName.charAt(0).toUpperCase() + f.seatName.slice(1) });
-  if (f.keepsake) out.push({ label: 'Keepsake', value: f.keepsakeGiven ? furnName(f.keepsake) : 'At the end of their story' });
+  if (f.keepsake) out.push({ label: 'Keepsake', value: f.keepsakeGiven ? `${furnName(f.keepsake)}. Place it in your tavern: they sit by it.` : 'At the end of their story' });
   return out;
 }
 
