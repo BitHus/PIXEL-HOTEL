@@ -6,6 +6,8 @@ import { beachFrame } from '../square/beachBridge.ts';
 import * as THREE from 'three';
 import type { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { findSlowScale } from '../../ui/findMoment.ts';
+import { feelSlowScale } from '../fx/feelBlink3d.ts';
+import { DUST_START_N, DUST_STOP_N, dustStart, dustStep } from '../fx/feelPass.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -78,6 +80,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
   let frames = 0;
   /** TESTER 4 DEC DAY 2 #1: the own doll shows as a soft silhouette where a roof or wall hides it (on the square). */
   const xray = createAvatarXray();
+  /** D18 T11: a small dust puff at the feet when a walk starts and when it stops. */
+  const dust = dustStart();
   const runTicks = (now: number): void => {
     for (const tick of h.ticks) tick(now);
   };
@@ -98,7 +102,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
       markStarted();
     }
     // FIND MOMENT: a legendary find slows the room's animation for 0.25 s (draw only; the mine and crypt run at full speed).
-    const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now));
+    const dt = frameDt(now, last) * (mine.active || crypt.active ? 1 : findSlowScale(now) * feelSlowScale(now));
     last = now;
     t += dt;
     // In the mine its own scene and camera draw (mine/mine3d.ts); the room waits behind it.
@@ -130,6 +134,11 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     stick.frame();
     stickWalk.update(now);
     me.update(dt, t);
+    const puff = dustStep(dust, me.c.walking, now, reducedMotion());
+    if (puff) {
+      const p = me.c.root.position;
+      particles.burst('dust', p.x, p.y + 0.04, p.z, puff === 'start' ? DUST_START_N : DUST_STOP_N, [0.42, 0.36, 0.28]);
+    }
     audio3d.frame(dt, me.c.walking, panels.open !== null);
     if (me.c.walking) first.walked = true;
     // The follow slack shrinks on a narrow (portrait) screen, as in the runs: a stick walk sideways never leaves the avatar at the edge.

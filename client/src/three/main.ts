@@ -20,6 +20,7 @@ import { runCharMaker3d } from './charMaker/charMaker3d.ts';
 import { openGame3d } from './core/boot.ts';
 import { showBootError, showNoWebgl, webglAvailable } from './core/bootError.ts';
 import { installCrashGuard } from './core/crashGuard3d.ts';
+import { installButtonSpring } from './core/buttonSpring3d.ts';
 import { setCameraSnap } from './core/cameraPrefs.ts';
 import { setupRotateControl3d } from './core/rotateControl3d.ts';
 import { createCameraRig } from './core/cameraRig.ts';
@@ -94,6 +95,7 @@ async function start(): Promise<void> {
   const ui = document.getElementById('ui');
   if (!host || !ui) throw new Error('#game or #ui element missing');
   if (!webglAvailable()) return showNoWebgl();
+  installButtonSpring(); // D18 T7: every button springs the same, with a short buzz
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   installThumbs3d(); // THUMBS 3D (flag off; ?thumbs3d=1): furniture pictures rendered from the real 3D models
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)

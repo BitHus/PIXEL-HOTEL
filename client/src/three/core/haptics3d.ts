@@ -41,7 +41,7 @@ export function haptic(kind: HapticKind): void {
   const now = performance.now();
   const p = hapticPattern(kind, vibrationOn(), reducedMotion(), lastAt, now);
   if (p === 0) return;
-  lastAt = now;
+  if (kind !== 'tap') lastAt = now; // D18: a button tick never swallows the buy / craft buzz right after it
   try {
     navigator.vibrate(p);
   } catch {

@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HEAL_MS,
+  rankOf,
   getCell,
   hopPauseOn,
   isSaplingId,
@@ -142,6 +143,7 @@ import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
 import { readEffects } from '../core/particles3d.ts';
+import { rankBreakFeel } from '../fx/feelMoments3d.ts';
 import { createWater3d, type Water3d } from './water3d.ts';
 import { streamDiversion } from './streamDiversion.ts';
 import { createStoneHunt } from './stoneHunt3d.ts';
@@ -1273,6 +1275,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         fx?.hideCrack();
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 12);
         rares.burst(cell.x + 0.5, cell.y, cell.z + 0.5, realmBlockId(was) ?? '');
+        rankBreakFeel(rankOf(realmBlockId(was) ?? ''), (n, tint) => fx?.burst(cell.x, cell.y, cell.z, tint, n)); // D18 I4: a rare block's own pop per rank
         haptic('break'); // HF1
         sweptFx(res.swept, was);
         await refresh(res.changed);

@@ -1,0 +1,56 @@
+// D18 FEEL PASS sounds (pure, feelCues3d.test.ts): a rare block's BANG per rank (I4), the one tone of the PRECIOUS ceremony (I7) and
+// the DRUM ROLL before a new seed's name (H12). Synthesised tone and noise parts like cues3d.ts; audio3d.ts plays them (feel()).
+import type { Rank } from '@pixel-hotel/shared';
+import { rollBeats } from '../fx/feelPass.ts';
+import type { CuePart } from './cues3d.ts';
+
+/** A rare block breaks: a glassy pop on top of its own break sound. Rare = one bright ping, ultra rare = a ping and a fifth with a low
+ *  thump, legendary = a deep boom, a rising sparkle and a held top note. Common = nothing extra. */
+export function rankBangCue(rank: Rank): CuePart[] {
+  if (rank === 'rare') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 1480, f1: 1320, s: 0.22, g: 0.04 },
+      { t: 'hiss', s: 0.08, g: 0.03, filter: 'highpass', freq: 3200 },
+    ];
+  }
+  if (rank === 'ultra_rare') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 140, f1: 70, s: 0.18, g: 0.06 },
+      { t: 'tone', wave: 'sine', f0: 1175, f1: 1175, s: 0.3, g: 0.04 },
+      { t: 'tone', wave: 'sine', f0: 1760, f1: 1760, s: 0.36, g: 0.035, delay: 0.07 },
+      { t: 'hiss', s: 0.14, g: 0.035, filter: 'highpass', freq: 2600 },
+    ];
+  }
+  if (rank === 'legendary') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 110, f1: 48, s: 0.4, g: 0.08 },
+      { t: 'hiss', s: 0.22, g: 0.05, filter: 'lowpass', freq: 600 },
+      { t: 'tone', wave: 'triangle', f0: 784, f1: 784, s: 0.12, g: 0.035, delay: 0.06 },
+      { t: 'tone', wave: 'triangle', f0: 1047, f1: 1047, s: 0.12, g: 0.035, delay: 0.12 },
+      { t: 'tone', wave: 'triangle', f0: 1319, f1: 1319, s: 0.12, g: 0.035, delay: 0.18 },
+      { t: 'tone', wave: 'sine', f0: 1568, f1: 1568, s: 0.7, g: 0.045, delay: 0.24 },
+      { t: 'hiss', s: 0.3, g: 0.025, filter: 'highpass', freq: 4000, at: 0.24 },
+    ];
+  }
+  return [];
+}
+
+/** A precious block lands: one clear bell-like tone with a soft air swell under it. */
+export function ceremonyTone(): CuePart[] {
+  return [
+    { t: 'hiss', s: 0.5, g: 0.02, filter: 'bandpass', freq: 2400 },
+    { t: 'tone', wave: 'sine', f0: 1046, f1: 1046, s: 1.1, g: 0.05, delay: 0.32 },
+    { t: 'tone', wave: 'sine', f0: 2093, f1: 2093, s: 0.5, g: 0.015, delay: 0.32 },
+  ];
+}
+
+/** A short drum roll that speeds up, then one bright hit on the reveal (at the end of the roll). */
+export function drumRoll(): CuePart[] {
+  const beats = rollBeats();
+  const parts: CuePart[] = beats.map((at, i) => ({ t: 'hiss' as const, s: 0.05, g: 0.025 + (i / beats.length) * 0.03, filter: 'lowpass' as BiquadFilterType, freq: 900, ...(at > 0 ? { at } : {}) }));
+  const end = beats[beats.length - 1]! + 0.08;
+  parts.push({ t: 'tone', wave: 'sine', f0: 120, f1: 60, s: 0.2, g: 0.07, delay: end });
+  parts.push({ t: 'tone', wave: 'triangle', f0: 1319, f1: 1319, s: 0.35, g: 0.04, delay: end });
+  parts.push({ t: 'tone', wave: 'triangle', f0: 1976, f1: 1976, s: 0.45, g: 0.03, delay: end + 0.06 });
+  return parts;
+}

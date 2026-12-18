@@ -45,7 +45,8 @@ import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { createBookPanel } from '../../ui/bookPanel.ts';
-import { discoverySheet } from '../../ui/bookMixes.ts';
+import { discoverySheet, knownMixes } from '../../ui/bookMixes.ts';
+import { showSpliceCard } from './spliceCard3d.ts';
 import './mixNext.css';
 import '../../ui/bookLand.css';
 import '../../ui/bookRoad.css';
@@ -233,6 +234,9 @@ export function setupProgress3d(h: Progress3dHooks) {
   let harvest = 0;
   ui.addEventListener('new-mix', async event => {
     const key = (event as CustomEvent<string>).detail;
+    // D18 H12: the first harvest of a new pair names its seed on a card with a drum roll (not in a run; the Book gate is separate).
+    const found = key ? knownMixes([key])[0]?.result : undefined;
+    if (found && !h.runOn()) showSpliceCard(ui, found);
     if (!key || !canShowMix()) return;
     const here = placeKey();
     const ticket = ++harvest;
