@@ -47,6 +47,7 @@ import {
   bossMoveReaches,
   trapFiresIn,
   trapReaches,
+  gateChoiceOpen,
   shrineChoiceOpen,
   seededRng,
   step,
@@ -63,7 +64,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only';
+/** BIG-CRYPT-1: `depth` / `depth-only` adds the before / after section (one rune gate floor with its choice + floor mood rules). */
+const DEPTH = process.argv[4] === 'depth' || process.argv[4] === 'depth-only';
 /** C5 RUNE GATE: `runes` / `runes-only` adds the without / with rune keys section. */
 const RUNES = process.argv[4] === 'runes' || process.argv[4] === 'runes-only';
 /** Counted caches: `caches` / `caches-only` adds the before / after section (caches.ts). */
@@ -104,6 +107,8 @@ function botInputs(run: DungeonRun, bot: BotState): DungeonInput[] {
   if (near) {
     return [{ t: 'click_enemy', id: near.id }];
   }
+  // BIG-CRYPT-1: at the open rune gate the bot mends when hurt, else takes the ward.
+  if (gateChoiceOpen(run)) return [{ t: 'gate', pick: p.hp < p.maxHp * 0.6 ? 'mend' : 'ward' }];
   // D23: the shrine bot takes the first boon offered at this floor's shrine (walks there first).
   const sh = run.shrine;
   if (bot.shrine && sh && sh.floor === run.floor && !sh.taken) {
@@ -177,11 +182,11 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean; runes?: boolean } = {}): DungeonRun {
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean; runes?: boolean; runeOneFloor?: boolean; moodRules?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}), ...(extra.runes ? { runes: true } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}), ...(extra.runes ? { runes: true } : {}), ...(extra.runeOneFloor ? { runeOneFloor: true } : {}), ...(extra.moodRules ? { moodRules: true } : {}) });
   const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
@@ -542,5 +547,47 @@ if (RUNES) {
       console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(9)} ${pct(on.dead)}   ${num(off.value).padStart(14)}  ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${off.floors.toFixed(2).padStart(11)} ${on.floors.toFixed(2).padStart(5)}   ${off.min.toFixed(1).padStart(12)} ${on.min.toFixed(1).padStart(5)}`);
     }
     console.log(`all levels: value/run off ${num(offAll / LEVELS.length)}  on ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (keys pay nothing: the change is only more floor walked)`);
+  }
+}
+
+// ---------- BIG-CRYPT-1 (argument `depth`): the live crypt BEFORE (no rune gate, moods look only) vs AFTER (one rune gate floor with its
+// Ward / Mend choice + the floor mood rules), per player level. Gate: value per run <= 1.15x. ----------
+if (DEPTH) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12];
+  for (const round of ROUNDS) {
+    console.log(`\n=== BIG-CRYPT-1, round ${round}: live crypt (life, new monsters, dodge, phases, traps, caches) BEFORE vs AFTER (one gate floor + choice, mood rules), bare gear, no potions, 500 ms rolling bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead: before after   value/run: before  after   ratio   floors: before after   minutes: before after   ward kept/run');
+    let offAll = 0;
+    let onAll = 0;
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (after: boolean) => {
+        let dead = 0;
+        let value = 0;
+        let floors = 0;
+        let ms = 0;
+        let warded = 0;
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], true, true, undefined, { mobs: true, life: true, ...(after ? { runes: true, runeOneFloor: true, moodRules: true } : {}) });
+          value += bagValue(run.banked);
+          floors += run.floor;
+          ms += run.timeMs;
+          if (run.status === 'dead') dead++;
+          for (const e of run.events) if (e.t === 'ward_kept') warded += e.items;
+        }
+        return { dead: dead / RUNS, value: value / RUNS, floors: floors / RUNS, min: ms / RUNS / 60000, warded: warded / RUNS };
+      };
+      const off = cell(false);
+      const on = cell(true);
+      offAll += off.value;
+      onAll += on.value;
+      console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(11)} ${pct(on.dead).padStart(5)}   ${num(off.value).padStart(16)} ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${off.floors.toFixed(2).padStart(14)} ${on.floors.toFixed(2).padStart(5)}   ${off.min.toFixed(1).padStart(15)} ${on.min.toFixed(1).padStart(5)}   ${on.warded.toFixed(2).padStart(13)}`);
+    }
+    console.log(`all levels: value/run before ${num(offAll / LEVELS.length)}  after ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (gate <= 1.15)`);
   }
 }

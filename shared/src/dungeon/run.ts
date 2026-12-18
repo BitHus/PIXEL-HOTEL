@@ -37,7 +37,8 @@ import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import type { BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
-import { floorRunes, type RuneState } from './runeGate.ts';
+import { runeFloorOf, type GatePick, type GateState } from './gateChoice.ts';
+import { floorRunes, noRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
 import type { MineHollow } from './mineHollow.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
@@ -528,6 +529,9 @@ export type RunEvent =
   /** C5 RUNE GATE: a rune key was taken (got of need on this floor); the last one opened the stairs down. */
   | { t: 'rune'; id: number; x: number; y: number; got: number; need: number }
   | { t: 'runes_done' }
+  /** BIG-CRYPT-1: the rune gate's gift was taken (healed hp for 'mend'); on death the ward kept these many finds. */
+  | { t: 'gate_pick'; pick: GatePick; healed: number }
+  | { t: 'ward_kept'; items: number }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -572,6 +576,11 @@ export interface DungeonRun {
   caches?: CacheState;
   /** C5 RUNE GATE (runeGate.ts, life runs started with runes): this floor's rune keys; the stairs down stay sealed until all are taken. */
   runes?: RuneState;
+  /** BIG-CRYPT-1 (gateChoice.ts): the run's ONE rune gate floor (missing = every floor with a way deeper, the C5 rule) and the gate's gift. */
+  runeFloor?: number;
+  gate?: GateState;
+  /** BIG-CRYPT-1 FLOOR MOOD RULES (floorMood.ts moodRuleOf): each floor's mood also sets a small rule (missing = look only, as before). */
+  moodRules?: true;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -638,7 +647,9 @@ export type DungeonInput =
   /** D2 M10: take the landmark's gift (near it, once per floor). */
   | { t: 'landmark'; pick: LandmarkPick }
   /** D23: take one of the shrine's boons (near it, once per shrine). */
-  | { t: 'shrine'; pick: BoonId };
+  | { t: 'shrine'; pick: BoonId }
+  /** BIG-CRYPT-1: take the open rune gate's gift (near the stairs, once a run). */
+  | { t: 'gate'; pick: GatePick };
 
 /** Combat numbers from the level and the gear (section 10). */
 export function combatStats(level: number, gear: readonly GearId[], skill?: Bonuses) {
@@ -681,6 +692,10 @@ export interface NewRunOptions {
   /** C5 RUNE GATE (life runs only): true = every floor with a way deeper holds rune keys (bank.ts startRun passes RUNE_GATE_ENABLED;
    *  missing = none, so tests and the simulation's old columns play as before). */
   runes?: boolean;
+  /** BIG-CRYPT-1 (with runes): true = only ONE seeded floor (runeFloorOf) holds keys, and its open gate asks a choice. */
+  runeOneFloor?: boolean;
+  /** BIG-CRYPT-1 (life runs): true = each floor's mood sets a small rule (moodRuleOf). Missing = look only (tests, old columns). */
+  moodRules?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -721,8 +736,11 @@ function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
   // Counted caches: floor 1's chests + the carved stash (no rng).
   const caches = CACHES_ENABLED && o.caches !== false ? { caches: startCacheFloor(undefined, 1, s.plan.chests, s.smash.stash) } : {};
   // C5 RUNE GATE: floor 1's rune keys (their own rng; not solid, so nothing else moves).
-  const runes = o.runes ? { runes: floorRunes(o.seed, 1, run.maxFloors, s.plan, { smash: s.smash, ...(shrine ? { shrine } : {}), ...('traps' in traps ? { traps: traps.traps } : {}) }) } : {};
-  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps, ...caches, ...runes };
+  const runeFloor = o.runes && o.runeOneFloor ? runeFloorOf(o.seed, run.maxFloors) : undefined;
+  const runes = o.runes ? { runes: runeFloor !== undefined && runeFloor !== 1 ? noRunes(1) : floorRunes(o.seed, 1, run.maxFloors, s.plan, { smash: s.smash, ...(shrine ? { shrine } : {}), ...('traps' in traps ? { traps: traps.traps } : {}) }) } : {};
+  const gateFloor = runeFloor !== undefined ? { runeFloor } : {};
+  const moods = o.moodRules ? { moodRules: true as const } : {};
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps, ...caches, ...runes, ...gateFloor, ...moods };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

@@ -78,7 +78,9 @@ import { applySmash, batAsleep, headOff, headTick, landmarkInput, smashAfterWalk
 import { bossAfterHit, bossExposedPlus, bossMoveWindup, bossTick } from './bossPhases.ts';
 import { floorTraps, trapTick } from './traps.ts';
 import { openCache, splitOnDeath, startCacheFloor } from './caches.ts';
-import { floorRunes, runeTick, runesSealed } from './runeGate.ts';
+import { floorRunes, noRunes, runeTick, runesSealed } from './runeGate.ts';
+import { gateInput, hasWard, wardPicks } from './gateChoice.ts';
+import { moodRuleOf } from './floorMood.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
@@ -102,13 +104,16 @@ export function enemyTypeOf(e: Pick<Enemy, 'kind' | 'mimic'>): EnemyTableId {
 }
 
 /** PER-ENEMY WIND-UP: the full wind-up of this enemy in this run (its kind + the player's Parry), ms. */
-export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'boss'>): number {
+export function windupTotalOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor'>>, e: Pick<Enemy, 'kind' | 'boss'>): number {
   if (e.boss?.move) return bossMoveWindup(r, e.boss.move); // D17: the king's phase moves
-  return isRangedKind(e.kind) ? rangedWindupOf(r, e.kind) : enemyWindupOf(e.kind, r.player.skill);
+  if (isRangedKind(e.kind)) return rangedWindupOf(r, e.kind);
+  // BIG-CRYPT-1 'Echoing': the plain melee wind-up (not the new monsters' own) rings longer.
+  const plus = !isNewMobKind(e.kind) && r.moodRules && r.place !== undefined && r.seed !== undefined && r.floor !== undefined ? (moodRuleOf({ moodRules: r.moodRules, place: r.place, seed: r.seed, floor: r.floor })?.windupPlusMs ?? 0) : 0;
+  return enemyWindupOf(e.kind, r.player.skill) + plus;
 }
 
 /** How far this enemy's wind-up is, 0 (just started or none) to 1 (the hit lands); for the client tell. */
-export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'>, e: Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
+export function windupProgressOf(r: Pick<DungeonRun, 'player' | 'dodge'> & Partial<Pick<DungeonRun, 'moodRules' | 'place' | 'seed' | 'floor'>>, e: Pick<Enemy, 'kind' | 'windupMs' | 'boss'>): number {
   if (e.windupMs <= 0) return 0;
   const total = windupTotalOf(r, e);
   return Math.min(1, Math.max(0, 1 - e.windupMs / total));
@@ -288,6 +293,8 @@ function applyInput(r: DungeonRun, input: DungeonInput, rng: Rng): void {
     landmarkInput(r, input.pick); // D2 M10
   } else if (input.t === 'shrine') {
     shrineInput(r, input.pick); // D23 SHRINE
+  } else if (input.t === 'gate') {
+    gateInput(r, input.pick); // BIG-CRYPT-1 the rune gate's gift
   }
 }
 
@@ -347,7 +354,7 @@ function openChest(r: DungeonRun, c: DungeonRun['chests'][number], rng: Rng): vo
   // RT2 TODAY'S CRYPT: a 'gilded chests' twist rolls the same table again, ITEMS ONLY (never more gold; the gems below stay as they are).
   for (let i = extraChestRolls(r); i > 0; i--) add(itemsOnlyRoll(getLootTable(c.kind === 'golden' ? 'golden_chest' : 'wooden_chest'), rng));
   // Step 9b: sometimes a glowcap spore for the farm.
-  if (chestHasSpore(r.seed, c.id)) add([{ item: 'glowcap_spore', qty: 1 }]);
+  if (chestHasSpore(r.seed, c.id) || moodRuleOf(r)?.sporeChests) add([{ item: 'glowcap_spore', qty: 1 }]); // BIG-CRYPT-1 'Glowing'
   if (r.caches) cacheOpened(r, paid);
   dropGems(r, 'chest', c.kind === 'golden' ? 'rare' : 'common', c, rng);
 }
@@ -375,7 +382,7 @@ function smashHooks(r: DungeonRun, rng: Rng): SmashHooks {
       const table = getLootTable('wooden_chest');
       const loot: (Loot & { rank?: Rank })[] = [...rollLoot(table, rng)];
       for (let i = extraChestRolls(r); i > 0; i--) loot.push(...itemsOnlyRoll(table, rng));
-      if (chestHasSpore(r.seed, chestId)) loot.push({ item: 'glowcap_spore', qty: 1 });
+      if (chestHasSpore(r.seed, chestId) || moodRuleOf(r)?.sporeChests) loot.push({ item: 'glowcap_spore', qty: 1 });
       dropLoot(r, loot, at);
       if (r.caches) cacheOpened(r, loot); // counted caches: the carved stash is one
       dropGems(r, 'chest', 'common', at, rng);
@@ -625,7 +632,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
   // A small ooze is a leftover: xp only, no drop roll and no gems.
   const bit = e.kind === 'ooze_bit';
-  if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || rng() < RARE_DROP_CHANCE)) {
+  if (!bit && r.place === 'crypt' && (e.kind === 'bone_king' || rng() < RARE_DROP_CHANCE + (moodRuleOf(r)?.dropChancePlus ?? 0))) {
     const drop = rollLoot(getLootTable(type), rng);
     if (e.kind === 'bone_king') addLoot(r, drop);
     else dropLoot(r, drop, e);
@@ -702,14 +709,19 @@ function die(r: DungeonRun): void {
     return;
   }
   // Counted caches (caches.ts): of the bag and the floor's drops, what opened caches paid is kept (banked); the rest is lost as before.
-  if (r.caches && r.caches.kept.length > 0) {
+  // BIG-CRYPT-1: the rune gate's WARD then keeps the best finds of what the caches did not (one of each, by base value).
+  const ward = hasWard(r);
+  if ((r.caches && r.caches.kept.length > 0) || ward) {
     const ground = dropsLoot((r.drops ?? []).filter((d) => !d.soft));
-    const split = splitOnDeath([...bagLoot(r.bag), ...ground], r.caches.kept);
+    const split = splitOnDeath([...bagLoot(r.bag), ...ground], r.caches?.kept ?? []);
+    const byWard = ward ? splitOnDeath(split.lose, wardPicks(split.lose)) : { keep: [], lose: split.lose };
     r.drops = [];
-    r.banked = { ...addToBag(r.banked, split.keep, Infinity).bag, gold: r.banked.gold, gems: r.banked.gems };
-    r.bag = { ...r.bag, slots: addToBag(emptyRunBag(), split.lose, Infinity).bag.slots };
+    r.banked = { ...addToBag(r.banked, [...split.keep, ...byWard.keep], Infinity).bag, gold: r.banked.gold, gems: r.banked.gems };
+    r.bag = { ...r.bag, slots: addToBag(emptyRunBag(), byWard.lose, Infinity).bag.slots };
     const items = split.keep.reduce((a, l) => a + l.qty, 0);
     if (items > 0) r.events.push({ t: 'caches_kept', items });
+    const warded = byWard.keep.reduce((a, l) => a + l.qty, 0);
+    if (warded > 0) r.events.push({ t: 'ward_kept', items: warded });
   } else loseDrops(r);
   const kept = Math.floor(r.bag.gold * (1 - DEATH_GOLD_LOSS));
   const keptGems = Math.floor(r.bag.gems * (1 - DEATH_GOLD_LOSS));
@@ -802,7 +814,8 @@ function deeper(r: DungeonRun): void {
     // Counted caches: the next floor's count (the kept items stay).
     if (r.caches) r.caches = startCacheFloor(r.caches, r.floor + 1, plan.chests, r.smash.stash);
     // C5 RUNE GATE: the next floor's rune keys (a run started with them; their own rng).
-    if (r.runes) r.runes = floorRunes(r.seed, r.floor + 1, r.maxFloors, plan, { smash: r.smash, ...(shrine ? { shrine } : {}), ...(r.traps ? { traps: r.traps } : {}) });
+    if (r.runes && r.runeFloor !== undefined && r.runeFloor !== r.floor + 1) r.runes = noRunes(r.floor + 1); // BIG-CRYPT-1: one gate floor
+    else if (r.runes) r.runes = floorRunes(r.seed, r.floor + 1, r.maxFloors, plan, { smash: r.smash, ...(shrine ? { shrine } : {}), ...(r.traps ? { traps: r.traps } : {}) });
   }
   if (digPlan) {
     const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
@@ -885,7 +898,7 @@ function tick(r: DungeonRun, rng: Rng): void {
     const end = p.path[p.path.length - 1];
     if (!end || distance(end, target) > ENEMY_STOP_PX) p.path = findPath(grid, p, target)?.slice(1) ?? [];
   }
-  if (!rolling) p.path = walk(p, p.path, (runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * TICK) / 1000);
+  if (!rolling) p.path = walk(p, p.path, (runSpeedOf(PLAYER_DUNGEON_SPEED, p.skill) * (moodRuleOf(r)?.playerSpeed ?? 1) * TICK) / 1000); // BIG-CRYPT-1 'Damp'
   if (!rolling && target && distance(p, target) <= PLAYER_ATTACK_REACH) {
     p.path = [];
     if (p.pendingHit && now >= p.attackReadyAt) hit(r, target, now, rng);
@@ -1009,7 +1022,7 @@ function enemyTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (d <= ATTACK_REACH && e.cooldownMs === 0) {
-    e.windupMs = enemyWindupOf(e.kind, p.skill);
+    e.windupMs = enemyWindupOf(e.kind, p.skill) + (moodRuleOf(r)?.windupPlusMs ?? 0); // BIG-CRYPT-1 'Echoing'
     e.path = [];
     r.events.push({ t: 'windup', enemyId: e.id, ms: e.windupMs });
     return;
@@ -1022,7 +1035,8 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const p = r.player;
   const stats = ENEMIES[e.kind];
   const d = distance(e, p);
-  if (d > ENEMY_CHASE_RANGE) {
+  const mood = moodRuleOf(r); // BIG-CRYPT-1 'Candle-lit' / 'Echoing' notice range, 'Chilled' speed
+  if (d > ENEMY_CHASE_RANGE * (mood?.chaseRange ?? 1)) {
     e.path = [];
     return;
   }
@@ -1030,7 +1044,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const type = enemyTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
   if (d <= ENEMY_STOP_PX) return;
-  const move = (stats.speed * TICK) / 1000;
+  const move = (stats.speed * (mood?.enemySpeed ?? 1) * TICK) / 1000;
   if (stats.randomMoveChance > 0 && rng() < stats.randomMoveChance) {
     const a = rng() * Math.PI * 2;
     const to = { x: e.x + Math.cos(a) * move, y: e.y + Math.sin(a) * move };

@@ -34,6 +34,7 @@ export { applyNewMobs, isNewMobKind, newMobsOnOf, ramLaneOf } from './newMobs.ts
 export { bossExposedPlus, bossMoveReaches, bossMoveWindup, bossNextMove, bossPhased, bossPhaseOf, type BossPhase, type BossState } from './bossPhases.ts';
 export { dartLine, floorTraps, planTraps, TRAP_ID_BASE, trapCells, trapFiresIn, trapLook, trapPhaseMs, trapReaches, trapWarnProgress, type Trap, type TrapKind, type TrapLook, type TrapState } from './traps.ts';
 export { cacheLabel, type CacheState } from './caches.ts';
-export { floorRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';
+export { floorRunes, noRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';
+export * from './gateChoice.ts';
 export { tallyBonus, tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
 export { bagThings, cartBanksHere, cartLabel, isCartDepth, nextCartDepth } from './oreCart.ts';

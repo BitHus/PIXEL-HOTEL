@@ -2,6 +2,7 @@
 // one gem counter: run coins are gems) at the bottom, potion Q, food E and Abandon as corner discs bottom-right (core/runCorner3d.ts), and floating damage text that follows its world point. Buttons only call hooks.
 import './crypt3d.css';
 import { cacheLabel, runeLabel, type DungeonRun } from '@pixel-hotel/shared';
+import { moodHudWord } from './cryptDepthText.ts';
 import { cryptLootLines, stairHint } from './cryptLoot.ts';
 import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
@@ -137,12 +138,15 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       const caches = cacheLabel(run.caches);
       const runes = runeLabel(run);
       const where = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
+      // BIG-CRYPT-1: the floor mood's rule word rides on the first line ('Crypt floor 2 / 3 · Damp'; no mood rules = as before).
+      const mood = moodHudWord(run);
       // With runes the counts take their own line (.crypt3d-floor is pre-line): a wrap never leaves a stray dot at a line end.
       // Tester 18 Dec (412 wide): 'caches' wrapped away from its '0/5'. Every count now takes the second line, and no piece breaks inside
       // (no-break spaces), so a narrow screen wraps only between pieces.
       const keep = (s: string): string => s.replace(/ /g, '\u00a0');
       const counts = [runes, caches].filter(Boolean).map((s) => keep(s as string)).join(' · ');
-      floor.textContent = counts ? `${keep(where)}\n${counts}` : keep(where);
+      const head = mood ? `${keep(where)} · ${keep(mood)}` : keep(where);
+      floor.textContent = counts ? `${head}\n${counts}` : head;
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
       hpFill.style.width = `${share * 100}%`;
       if (share < hpShare) {

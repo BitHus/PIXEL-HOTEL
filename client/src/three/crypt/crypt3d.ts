@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -52,6 +52,8 @@ import { Shrine3d } from './shrine3d.ts';
 import { Boss3d } from './boss3d.ts';
 import { Traps3d } from './traps3d.ts';
 import { Runes3d } from './runes3d.ts';
+import { GateCard3d } from './gateCard3d.ts';
+import { floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -165,6 +167,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   const traps = new Traps3d(scene);
   /** C5 RUNE GATE (runes3d.ts): the floor's rune keys (the stairs down stay sealed until all are walked over). */
   const runes = new Runes3d(scene);
+  /** BIG-CRYPT-1: the open rune gate's Ward / Mend card (gateCard3d.ts). */
+  const gateCard = new GateCard3d(h.ui, (pick) => input({ t: 'gate', pick }));
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -346,10 +350,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     me.setRunMode(true);
     wing.clear();
     newFloor(r);
-    // RT4: the first floor's mood line (deeper floors say it with the stairs toast).
-    if (!paused) toast(moodLine(moodOf(r), r.floor));
-    // C5 RUNE GATE: the first floor says once what the glowing stones are for.
-    if (!paused && r.floor === 1 && (r.runes?.need ?? 0) > 0) toast(`${r.runes!.need} rune keys glow on this floor. Walk over them to unseal the stairs down.`);
+    // RT4: the first floor's mood line (deeper floors say it with the stairs toast); BIG-CRYPT-1 adds the mood's rule.
+    if (!paused) toast(floorCardText(r));
+    // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
+    const intro = runesIntro(r);
+    if (!paused && intro) toast(intro);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
@@ -390,7 +395,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     if (u.run.map.n !== before.map.n || u.run.map.seed !== before.map.seed) {
       newFloor(u.run);
       // CRYPT 10 DEC STAIRS VEIL: the new floor fades in under its number and mood name (the veil went dark at 'Go deeper').
-      if (!prefersReducedMotion()) veilFor(`Floor ${u.run.floor}`, moodOf(u.run).name, 650);
+      if (!prefersReducedMotion()) veilFor(`Floor ${u.run.floor}`, moodHudWord(u.run) ? `${moodOf(u.run).name} · ${moodHudWord(u.run)}` : moodOf(u.run).name, 650); // BIG-CRYPT-1: + the mood's rule word
     } else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
@@ -535,7 +540,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'stairs':
           // RT4: the new floor's mood line, then the heal.
-          toast(e.healed > 0 ? `${moodLine(moodOf(r), e.floor)} The stairs healed ${e.healed} hp.` : moodLine(moodOf(r), e.floor));
+          toast(e.healed > 0 ? `${floorCardText(r, e.floor)} The stairs healed ${e.healed} hp.` : floorCardText(r, e.floor));
+          {
+            const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
+            if (intro) toast(intro);
+          }
           h.sfx?.('door');
           break;
         // C5 RUNE GATE: a key taken (its count over the head, a cool pillar), the last one unseals the stairs.
@@ -548,7 +557,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         }
         case 'runes_done':
-          toast('The last rune key! The stairs down are unsealed.');
+          toast(runesDoneText(r));
           h.sfx?.('door');
           break;
         case 'level_up':
@@ -606,6 +615,17 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           // COUNTED CACHES: the count is on the floor line; the first one of a run says why it matters, the last one of a floor cheers.
           if (e.opened === e.total) toast('Every cache on this floor found!');
           else if (e.opened === 1 && r.floor === 1) toast('A cache! What caches give stays yours, even if you fall.');
+          break;
+        // BIG-CRYPT-1: the gate's gift taken (a warm pillar on the stairs), the ward's keep on death.
+        case 'gate_pick':
+          hud.float(e.pick === 'mend' && e.healed > 0 ? `+${e.healed}` : e.pick, 'heal', avatarAt(1.9));
+          toast(gatePickText(e.pick, e.healed));
+          fx.pillar({ x: r.map.exit.c + 0.5, z: r.map.exit.r + 0.5 }, '#2ce8f5', 0.9);
+          h.sfx?.('collect');
+          haptic('hit');
+          break;
+        case 'ward_kept':
+          toast(wardKeptText(e.items));
           break;
         case 'caches_kept':
           toast(`The caches kept ${e.items} ${e.items === 1 ? 'thing' : 'things'} safe for you.`);
@@ -740,6 +760,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     life.clear();
     shrine.clear();
     runes.clear();
+    gateCard.clear();
     wing.clear();
     bossFx.clear();
     traps.clear();
@@ -980,6 +1001,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       fx.update(dt);
       shrine.update(t, r, fog.seen);
       runes.update(t, r, fog.seen, prefersReducedMotion());
+      gateCard.update(r);
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
