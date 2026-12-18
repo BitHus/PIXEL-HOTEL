@@ -171,6 +171,10 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot',
   'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland', 'curio_amber_bug',
   'curio_fox_skull',
+  // MI-15 Hearth Supper (18 Dec): 8 pieces, 6 dishes, the Hearth Host clothes
+  'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
+  'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
+  'felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl',
   // SPLICE TREE S1 (17 Dec): the 24 tree blocks and their seeds; CODE PLACEHOLDERS (tools/blockIconPlaceholder.ts) until the cube and pod bake runs
   ...FAMILY_BLOCKS.flatMap((b) => [b.id as string, `${b.id}_seed`]),
 ];

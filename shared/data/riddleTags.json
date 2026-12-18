@@ -83,7 +83,13 @@
     "stormwhisker_stew": ["warm", "savoury"],
     "gar_steak": ["warm", "savoury"],
     "koi_glaze": ["warm", "sweet"],
-    "northlight_supper": ["cold", "savoury"]
+    "northlight_supper": ["cold", "savoury"],
+    "hearth_porridge": ["warm", "sweet"],
+    "root_hash": ["warm", "savoury"],
+    "winter_roots_bake": ["warm", "savoury"],
+    "spiced_plum_pudding": ["warm", "sweet"],
+    "pepper_pot": ["warm", "savoury"],
+    "ember_hearth_pie": ["warm", "savoury"]
   },
   "templates": {
     "root_pot": ["warm", "savoury"],

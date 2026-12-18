@@ -82,19 +82,19 @@ describe('TP1 trophies: data', () => {
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
       brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
       cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks
-      dishes: 69, // MI-12b: + 8 shore supper dishes; MI-8: + 6 field dishes; MI-2: + 10 fish dishes
+      dishes: 75, // MI-15: + 6 winter dishes; MI-12b: + 8 shore supper dishes; MI-8: + 6 field dishes; MI-2: + 10 fish dishes
       blocks: 80, // BV1: + granite. Coast: + shell_tile, rope_post, sea_brick. Orchard: + limewash, grape_trellis, terracotta_edge; Waterside: + dock_planks, pale_gravel, landing_stairs; D16: + plank_fence, stone_slab, window_pane; D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
       enemies: 5,
       spoils: 21,
-      carpenter: 108, // MI-13: + 19 pressed blooms; MI-11: + 8 Garden and Barn workshop pieces; MI-14: + hand drum, lute stand, whistle rack, stage curtain, applause bell; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
-      market: 83, // MI-11: + wheelbarrow, rain barrel, crop crates, hay cart; MI-14: + stage boards, song stand, footlights; MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
+      carpenter: 112, // MI-15: + 4 Hearth Supper workshop pieces; MI-13: + 19 pressed blooms; MI-11: + 8 Garden and Barn workshop pieces; MI-14: + hand drum, lute stand, whistle rack, stage curtain, applause bell; MI-7: + 12 Fisher's Rest pieces; MI-5: + 12 lodge pieces; MI-1: + rocking_chair, folding_screen, warming_pan, box_bed; C5: + best_catch_plaque (crafted); RT2: + shard_lantern, shard_reliquary, shard_obelisk (crypt shards)
+      market: 87, // MI-15: + log basket, spice rack, herb swag, cheese board; MI-11: + wheelbarrow, rain barrel, crop crates, hay cart; MI-14: + stage boards, song stand, footlights; MI-1: + the 7 stall bedchamber pieces; TW0: + the 8 market decor pieces (catalog furniture); C5: + curio_shelf
       claw: 28, // MI-9: + 12 second-shelf prizes (rule 8: a Claw trophy already earned stays)
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 20, // Nella adds the Sailor cap; EI-A3 the jester cap
-      wardrobe: 39, // D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
+      hats: 21, // MI-15 the candle crown; Nella adds the Sailor cap; EI-A3 the jester cap
+      wardrobe: 40, // MI-15 the ember shawl; D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
       landmarks: 7,
       lanterns: 5,
     });
@@ -213,7 +213,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), hats);
     expect(trophyState(complete, hats)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, [id]: 0 } } };
-    expect(trophyProgress(old, hats)).toEqual({ found: 19, total: 20 });
+    expect(trophyProgress(old, hats)).toEqual({ found: 20, total: 21 }); // MI-15: + the candle crown
     expect(trophyState(old, hats)).toBe('locked');
     expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
   });
@@ -223,7 +223,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), wardrobe);
     expect(trophyState(complete, wardrobe)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_waistcoat: 0 } } };
-    expect(trophyProgress(old, wardrobe)).toEqual({ found: 38, total: 39 });
+    expect(trophyProgress(old, wardrobe)).toEqual({ found: 39, total: 40 }); // MI-15: + the ember shawl
     expect(trophyState(old, wardrobe)).toBe('locked');
     expect(trophyState(takeN(old, 1, [wardrobe]), wardrobe)).toBe('taken');
   });
@@ -253,7 +253,7 @@ describe('TP1 trophies: state and claim', () => {
   });
 
   it('10. Book hygiene: the Furniture tab, the Book total and New! never include a trophy', () => {
-    expect(bookEntries('furniture')).toHaveLength(273); // MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
+    expect(bookEntries('furniture')).toHaveLength(281); // MI-15: + 8 Hearth Supper pieces. MI-9: + 12 claw prizes; MI-13: + 19 pressed blooms + 8 wild curios. South Beach adds Beacon in a Bottle. MI-11: + 12 Garden and Barn pieces.
     expect(bookEntries('furniture').filter(e => e.id === 'beacon_bottle')).toHaveLength(1);
     expect(bookEntries('furniture').some((e) => isTrophy(e.id))).toBe(false);
     const full = fill(fresh(), set('fish'));

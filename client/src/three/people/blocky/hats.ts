@@ -352,3 +352,33 @@ HATS.jester_cap = { hides: 'front', fallback: ['crimson', 'gold'], build: (f, a,
   }
   f.add('head', glintGeo(0.045, 33), 'white', 0, y + 0.27, hd - 0.05, { kind: 'spark' });
 } };
+
+// MI-15 HEARTH HOST (rare, forest + butter, SHEEN; the clothes packs' rare rows). A CANDLE CROWN for a winter supper: a ring of dark
+// holly leaves resting on the head with red berries, four little cream candles standing up round it (the outline above the head),
+// each with a small GLOWING butter flame, and a gold band under the leaves with one sheen accent at the front.
+HATS.candle_crown = { hides: 'front', onHair: true, fallback: ['forest', 'butter'], build: (f, a, b) => {
+  const { hw, hd } = dims(f);
+  const y0 = seat(f) + 0.005;
+  const y1 = y0 + 0.04;
+  const g0 = ringGrow(f, y0, y1, 0.016);
+  slab(f, 'gold', g0, y0, y0 + 0.022, {}, 0);
+  f.box('head', 0.08, 0.03, 0.02, 'gold', 0, y0 + 0.012, hd + g0 + 0.006, { s: 0, kind: 'sheen' });
+  const sq = (v: number): number => Math.sign(v) * Math.abs(v) ** 0.7;
+  const out = g0 + 0.01;
+  // eight holly leaves round the ring, a red berry between every second pair
+  for (let i = 0; i < 8; i++) {
+    const g = (i / 8) * Math.PI * 2 + Math.PI / 8;
+    const x = sq(Math.sin(g)) * (hw + out);
+    const z = sq(Math.cos(g)) * (hd + out);
+    f.box('head', 0.1, 0.03, 0.055, a, x, y1 - 0.006, z, { r: 0.012, s: 0, ry: g, taperTop: 0.6 });
+    if (i % 2 === 0) f.ball('head', 0.028, 'red', x * 0.97, y1 + 0.012, z * 0.97, 1, 1, 1, 1);
+  }
+  // four candles (front left, front right, back left, back right) with glowing flames
+  for (let i = 0; i < 4; i++) {
+    const g = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const x = sq(Math.sin(g)) * (hw + out - 0.03);
+    const z = sq(Math.cos(g)) * (hd + out - 0.03);
+    f.box('head', 0.045, 0.13, 0.045, 'cream', x, y1 + 0.06, z, { r: 0.012, s: 0 });
+    f.ball('head', 0.03, b, x, y1 + 0.15, z, 1, 1.5, 1, 1, { kind: 'glow' });
+  }
+} };

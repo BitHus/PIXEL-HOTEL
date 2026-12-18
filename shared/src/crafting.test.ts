@@ -17,7 +17,7 @@ import { createNewPlayer } from './newPlayer.ts';
 import { findStyle } from './styles.ts';
 import type { GameState } from './gameState.ts';
 import type { MaterialId } from './types.ts';
-import { BARDS_CORNER_PIECES, BEDCHAMBER_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, MINER_LODGE_PIECES } from './moreItems.ts';
+import { BARDS_CORNER_PIECES, BEDCHAMBER_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, HEARTH_SUPPER_PIECES, MINER_LODGE_PIECES } from './moreItems.ts';
 
 function withMaterials(m: Partial<Record<MaterialId, number>>): GameState {
   const s = createNewPlayer();
@@ -76,7 +76,7 @@ describe('carpentry (step M-A, MA-1)', () => {
 
   it('has the 12 pieces of PLAN-1B with fixed ids and cell sizes, not in the catalog, one recipe each', () => {
     // MI-1 SNUG BEDCHAMBER adds 4 carpentry pieces of its own (moreItems.test.ts); the PLAN-1B 12 stay as they are.
-    const plan1b = recipesAt('carpentry').filter((r) => r.makesKind === 'furniture' && !BEDCHAMBER_PIECES.includes(r.makes) && !MINER_LODGE_PIECES.includes(r.makes) && !FISHERS_REST_PIECES.includes(r.makes) && !BARDS_CORNER_PIECES.includes(r.makes) && !GARDEN_BARN_PIECES.includes(r.makes) && !r.makes.startsWith('pressed_')); // MI-13: + 19 pressed blooms; MI-5: + 12 lodge pieces; MI-7: + 12 Fisher's Rest pieces; MI-14: + 5 Bard's Corner pieces; MI-11: + 8 Garden and Barn pieces
+    const plan1b = recipesAt('carpentry').filter((r) => r.makesKind === 'furniture' && !BEDCHAMBER_PIECES.includes(r.makes) && !MINER_LODGE_PIECES.includes(r.makes) && !FISHERS_REST_PIECES.includes(r.makes) && !BARDS_CORNER_PIECES.includes(r.makes) && !GARDEN_BARN_PIECES.includes(r.makes) && !HEARTH_SUPPER_PIECES.includes(r.makes) && !r.makes.startsWith('pressed_')); // MI-13: + 19 pressed blooms; MI-5: + 12 lodge pieces; MI-7: + 12 Fisher's Rest pieces; MI-14: + 5 Bard's Corner pieces; MI-11: + 8 Garden and Barn pieces
     expect(plan1b.map((r) => r.id)).toEqual(IDS);
     expect(plan1b.map((r) => r.makes)).toEqual(IDS);
     expect(cells('plank_stool')).toEqual([1, 1]);

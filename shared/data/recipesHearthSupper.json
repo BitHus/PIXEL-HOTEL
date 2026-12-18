@@ -1,0 +1,6 @@
+[
+  {"id": "pewter_rack", "makes": "pewter_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"iron_bar": 1, "planks": 2}},
+  {"id": "copper_kettle", "makes": "copper_kettle", "makesKind": "furniture", "station": "carpentry", "inputs": {"copper_bar": 2, "planks": 1}},
+  {"id": "mulling_cauldron", "makes": "mulling_cauldron", "makesKind": "furniture", "station": "carpentry", "inputs": {"iron_bar": 2, "coal": 3, "planks": 1}},
+  {"id": "ember_punch_bowl", "makes": "ember_punch_bowl", "makesKind": "furniture", "station": "carpentry", "inputs": {"emberroot": 1, "glass": 2, "copper_bar": 2}}
+]

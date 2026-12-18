@@ -338,7 +338,8 @@
             "mug_shelf",
             "tankard_rack",
             "menu_board",
-            "stage_boards"
+            "stage_boards",
+            "cheese_board"
           ]
         }
       ],
@@ -381,7 +382,9 @@
             "wall_clock",
             "night_candle",
             "song_stand",
-            "footlights"
+            "footlights",
+            "spice_rack",
+            "herb_swag"
           ]
         }
       ],

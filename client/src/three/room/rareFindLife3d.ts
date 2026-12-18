@@ -3,7 +3,7 @@
 // so they are drawn with the model and follow it; this only sets their local transform each frame. Look only: no rule, no state, nothing
 // is given or taken. A piece switched off (item.on false) rests its offStill parts; reduced motion or the low quality tier = all still.
 import * as THREE from 'three';
-import { BARDS_CORNER_PIECES, CLAW_SHELF2_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, isRareFindPiece, MINER_LODGE_PIECES, WILD_CURIOS, type FurnitureItem } from '@pixel-hotel/shared';
+import { BARDS_CORNER_PIECES, CLAW_SHELF2_PIECES, FISHERS_REST_PIECES, GARDEN_BARN_PIECES, HEARTH_SUPPER_PIECES, isRareFindPiece, MINER_LODGE_PIECES, WILD_CURIOS, type FurnitureItem } from '@pixel-hotel/shared';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { reducedMotion } from '../kit.ts';
 import type { LiveRecipe } from '../models/rareFinds.ts';
@@ -98,7 +98,7 @@ export function setupRareFindLife3d(h: { view: RoomView3d }): { update(now: numb
     if (changed) {
       seen = h.view.items;
       // MI-5 + MI-7 + MI-14 + MI-11 + MI-9 + MI-13: the lodge's, Fisher's Rest's and Bard's Corner's live parts too
-      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId) || BARDS_CORNER_PIECES.includes(i.typeId) || GARDEN_BARN_PIECES.includes(i.typeId) || CLAW_SHELF2_PIECES.includes(i.typeId) || WILD_CURIOS.includes(i.typeId) || i.typeId.startsWith('pressed_'));
+      mine = seen.filter((i) => isRareFindPiece(i.typeId) || MINER_LODGE_PIECES.includes(i.typeId) || FISHERS_REST_PIECES.includes(i.typeId) || BARDS_CORNER_PIECES.includes(i.typeId) || GARDEN_BARN_PIECES.includes(i.typeId) || HEARTH_SUPPER_PIECES.includes(i.typeId) || CLAW_SHELF2_PIECES.includes(i.typeId) || WILD_CURIOS.includes(i.typeId) || i.typeId.startsWith('pressed_'));
     }
     const dt = lastNow > 0 ? Math.min(0.1, (now - lastNow) / 1000) : 0;
     lastNow = now;

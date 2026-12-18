@@ -97,3 +97,19 @@ export const WILD_CURIOS: readonly string[] = [
   'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland',
   'curio_amber_bug', 'curio_fox_skull',
 ];
+
+/** MI-15 HEARTH SUPPER (18 Dec): 8 winter-supper tavern pieces (shared/data/furniture/hearthSupper.json + recipesHearthSupper.json). Log basket
+ *  at Plank & Peg, spice rack and herb swag at the Tinker's Rack, cheese board at Hook & Kettle (gem sinks); pewter plate rack, copper kettle,
+ *  mulling cauldron and the ultra rare ember punch bowl from the workshop (materials only). Room theme winter_supper (badge Supper Keeper). */
+export const HEARTH_SUPPER_PIECES: readonly string[] = [
+  'log_basket', 'spice_rack', 'herb_swag', 'cheese_board', 'pewter_rack', 'copper_kettle', 'mulling_cauldron', 'ember_punch_bowl',
+];
+
+/** MI-15 HEARTH SUPPER: the Hearth Host set (clothing.json): felt boots and toasting fork at Sela's tailor, candle crown (rare) and ember
+ *  shawl (ultra rare) in the clothes packs (rank first, then the piece: pack rank odds unchanged). */
+export const HEARTH_HOST_PIECES: readonly string[] = ['felt_boots', 'toasting_fork', 'candle_crown', 'ember_shawl'];
+
+/** MI-15 HEARTH SUPPER: six winter supper dishes (food.json) from crops that exist, each inside its rank's price, effect and cook band. */
+export const HEARTH_SUPPER_DISHES: readonly string[] = [
+  'hearth_porridge', 'root_hash', 'winter_roots_bake', 'spiced_plum_pudding', 'pepper_pot', 'ember_hearth_pie',
+];

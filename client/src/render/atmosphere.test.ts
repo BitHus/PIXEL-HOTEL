@@ -66,7 +66,9 @@ describe('lights from furniture data', () => {
       // MI-14 Bard's Corner (shared/data/furniture/bardsCorner.json)
       'footlights', 'hurdy_gurdy',
       // MI-11 Garden and Barn (shared/data/furniture/gardenBarn.json)
-      'pumpkin_scarecrow', 'rose_arch'].sort());
+      'pumpkin_scarecrow', 'rose_arch',
+      // MI-15 Hearth Supper (shared/data/furniture/hearthSupper.json)
+      'mulling_cauldron', 'ember_punch_bowl'].sort());
     for (const t of FURNITURE_TYPES) {
       if (!t.light) continue;
       expect(PALETTE[t.light.color]).toBeDefined();

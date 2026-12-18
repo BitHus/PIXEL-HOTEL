@@ -655,3 +655,6 @@ Object.assign(OUTER, { rope_sash: OUTER.belt!, coin_purse: OUTER.belt! });
 Object.assign(TOPS, { pauldrons: TOPS.long_sleeve! });
 Object.assign(HATS, { jester_cap: HATS.feather_cap! });
 Object.assign(OUTER, { fur_mantle: OUTER.cloak! });
+// MI-15 Hearth Host: the old Blender body maps the candle crown to the flower crown and the ember shawl to the cloak.
+Object.assign(HATS, { candle_crown: HATS.flower_crown! });
+Object.assign(OUTER, { ember_shawl: OUTER.cloak! });

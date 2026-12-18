@@ -15,13 +15,13 @@ import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
 const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'tavern', 'beach', 'pack', 'tailor', 'woods', 'event', 'claw'];
 /** EI-R2: the pointed hat is a pack prize (the Rare Clothes pack; plan 5.7); MI-10 adds the woodsman's cap and the plumed beret
  *  (the rare row of both clothes packs). */
-const PACK_HATS = ['pointed_hat', 'plumed_beret'];
+const PACK_HATS = ['pointed_hat', 'plumed_beret', 'candle_crown']; // MI-15: the candle crown joins the rare rows like the plumed beret
 
 describe('hat data', () => {
   // MI-10: 14 -> 17 (woodsman's cap, plumed beret, peddler's hat at the tailor).
-  it('has 20 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
-    expect(HATS.length).toBe(20);
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(20);
+  it('has 21 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
+    expect(HATS.length).toBe(21); // MI-15: + the candle crown
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(21);
     for (const h of HATS) {
       expect(h.free).toBe(false);
       expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));
