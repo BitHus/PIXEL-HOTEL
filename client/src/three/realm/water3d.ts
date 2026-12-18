@@ -58,6 +58,50 @@ export type FlowAt = (x: number, y: number, z: number) => { level: number; falli
 export const FLOW_FULL_LEVEL = 5;
 /** The thin film's share of WATER_TOP (level 1). */
 export const FLOW_FILM = 0.15;
+/** WATER CUT-AWAY (tester 19 Dec B item 6): on the land, water that stands between the avatar and the camera above the feet (a poured
+ *  source on flat ground is a near-full cell of water) goes nearly clear in the same tube as the blocks' cut-away (realmChunks CUT_RADIUS),
+ *  so the avatar never stands half hidden behind it. Water is see-through, so it FADES (alpha x WATER_CUT_ALPHA, soft edge) instead of
+ *  being cut out; lakes and ponds whose surface lies at or below the feet never fade. The tube's axis starts WATER_CUT_DROP below the
+ *  blocks' (chest) point, at the avatar's legs, which is what a low water cell hides. */
+export const WATER_CUT_ALPHA = 0.18;
+export const WATER_CUT_ABOVE = 0.05;
+export const WATER_CUT_DROP = 0.5;
+export const WATER_CUT_START = 0.3;
+export const WATER_CUT_SOFT = 0.3;
+
+/** The cut-away uniforms the land shares with its blocks (realmChunks CutUniforms: uCut = the chest point, uCam = toward the camera
+ *  (unit), uFeet, uR = the tube radius). */
+export interface WaterCut {
+  uCut: { value: THREE.Vector3 };
+  uCam: { value: THREE.Vector3 };
+  uFeet: { value: number };
+  uR: { value: number };
+}
+
+/** The alpha factor the water shader gives a fragment at world `p` (the GLSL below does the same sum; tested in water3d.test.ts). */
+export function waterCutAlpha(p: THREE.Vector3Like, chest: THREE.Vector3Like, toCam: THREE.Vector3Like, feetY: number, r: number): number {
+  if (p.y <= feetY + WATER_CUT_ABOVE) return 1;
+  const vx = p.x - chest.x;
+  const vy = p.y - (chest.y - WATER_CUT_DROP);
+  const vz = p.z - chest.z;
+  const t = vx * toCam.x + vy * toCam.y + vz * toCam.z;
+  if (t <= WATER_CUT_START) return 1;
+  const edge = r - Math.hypot(vx - toCam.x * t, vy - toCam.y * t, vz - toCam.z * t);
+  const x = Math.max(0, Math.min(1, edge / WATER_CUT_SOFT));
+  const k = x * x * (3 - 2 * x);
+  return 1 - k * (1 - WATER_CUT_ALPHA);
+}
+
+const WATER_CUT_GLSL = `
+    if (vWaterPos.y > uFeet + ${WATER_CUT_ABOVE.toFixed(2)}) {
+      vec3 cv = vWaterPos - (uCut - vec3(0.0, ${WATER_CUT_DROP.toFixed(2)}, 0.0));
+      float ct = dot(cv, uCam);
+      if (ct > ${WATER_CUT_START.toFixed(2)}) {
+        float ck = smoothstep(0.0, ${WATER_CUT_SOFT.toFixed(2)}, uR - length(cv - uCam * ct));
+        diffuseColor.a *= 1.0 - ck * ${(1 - WATER_CUT_ALPHA).toFixed(2)};
+      }
+    }`;
+
 /** A falling stream is drawn as a narrower column: this far in from each side of its cell. */
 export const FALL_INSET = 0.22;
 
@@ -317,14 +361,14 @@ export interface Water3d {
   stats(): { meshes: number; quads: number; shown: number; buildMs: { last: number; max: number } };
 }
 
-export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number } = {}): Water3d {
+export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number; cut?: WaterCut } = {}): Water3d {
   const group = new THREE.Group();
   group.name = 'realmWater';
   // WT1: the ONE shared water look (fx/waterLook3d.ts); this file only tells it where the bank is (per-cell edge flags, exact) and how
   // deep a corner reads (bilinear over the cell), plus the vertex wave on surface corners.
   const look = createWaterLook(
     {
-      key: 'realm',
+      key: opts.cut ? 'realm-cut' : 'realm',
       vDecl:
         'attribute float aWave;\nattribute vec4 aEdges;\nattribute float aShade;\nattribute vec4 aDeep;\nattribute vec2 aFlow;\nattribute float aKind;\nvarying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;',
       vBody: `transformed.y += aWave * uAmp * sin(wp.x * 1.7 + uTime * ${WATER_WAVE.speed.toFixed(2)}) * cos(wp.z * 1.3 + uTime * ${(WATER_WAVE.speed * 0.8).toFixed(2)});
@@ -333,7 +377,8 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     vDeep = aDeep;
     vFlow = aFlow;
     vKind = aKind;`,
-      fDecl: 'varying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;',
+      fDecl: `varying vec4 vEdges;\nvarying float vShade;\nvarying vec4 vDeep;\nvarying vec2 vFlow;\nvarying float vKind;${opts.cut ? '\nuniform vec3 uCut;\nuniform vec3 uCam;\nuniform float uFeet;\nuniform float uR;' : ''}`,
+      uniforms: opts.cut ? { uCut: opts.cut.uCut, uCam: opts.cut.uCam, uFeet: opts.cut.uFeet, uR: opts.cut.uR } : undefined,
       fBody: `vec2 cl = fract(vWaterPos.xz);
     wDeep = mix(mix(vDeep.x, vDeep.w, cl.x), mix(vDeep.y, vDeep.z, cl.x), cl.y);
     wShade = vShade;
@@ -354,7 +399,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
       float m = smoothstep(0.45, 1.0, rip) * min(1.0, fl * 3.0) * 0.28;
       diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.9, 0.96, 1.0), m);
       diffuseColor.a = min(1.0, diffuseColor.a + m * 0.3);
-    }`,
+    }${opts.cut ? WATER_CUT_GLSL : ''}`,
     },
     { tone: 'clear', calm: opts.calm, wave: WATER_WAVE.amp },
   );
