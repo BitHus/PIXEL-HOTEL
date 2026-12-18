@@ -445,7 +445,7 @@ export function skipForced(s: GuideV2State): GuideV2State {
 }
 
 /**
- * 18E-2 OLD-HAND SKIP (Settings > First-hour guide > Skip, and the played-before card): the WHOLE guide ends at once. Every unresolved
+ * 18E-2 OLD-HAND SKIP (Settings > First-hour guide > Skip; the played-before card is gone, owner 18 Dec): the WHOLE guide ends at once. Every unresolved
  * shown step is skipped (free steps too, no gift) and the run is no longer active, so no HUD part stays hidden and the card goes away.
  * skipForced only ended the forced phase: the free steps kept the guide (and its HUD hides) running.
  */

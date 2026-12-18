@@ -1,6 +1,6 @@
 // CS1 THE CASTLE SQUARE through the GameAPI: getSquare is read only; a stall buy is the catalog's own buy (same price, same ledger reason).
 import { describe, expect, it } from 'vitest';
-import { START_GEMS, allOpen, applyChange, catalogPrice, createNewPlayer, everythingForSale, goodsPrice, oddPool, oddShelf, saveKey, stallOfItem, toSaveText, weekIndexOf, type GameState } from '@pixel-hotel/shared';
+import { START_GEMS, allOpen, applyChange, catalogPrice, createNewPlayer, everythingForSale, stageStep, goodsPrice, oddPool, oddShelf, saveKey, stallOfItem, toSaveText, weekIndexOf, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -57,7 +57,7 @@ describe('GameAPI buyAtStall: the tailor stage (EI-R2)', () => {
     const s = fresh(500);
     const old = open(allOpen(s));
     expect(await old.buyAtStall('loose_thread', 'clothes', 'spectacles')).not.toBeNull();
-    const ripe = open({ ...s, tavern: { ...s.tavern, renown: 185 } });
+    const ripe = open({ ...s, tavern: { ...s.tavern, renown: stageStep('tailor').renown } });
     expect(await ripe.buyAtStall('loose_thread', 'clothes', 'spectacles')).not.toBeNull();
     expect(ripe.snapshot().player.wardrobe?.spectacles).toBe(1);
   });

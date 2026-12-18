@@ -83,7 +83,8 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       toast(g.loop === 'brew' ? 'Tap the brewing barrel with your batch.' : 'Tap the stove cooking your dish.');
     } else if (g.go === 'travel') {
       panels.show('travel');
-      toast('Choose the farm on the map to harvest your plants.');
+      // BIG-LAND-6: only an old farm room with plants still has its pin (shared farmPlaceShown).
+      toast('Pick Your farm on the map: harvest what still grows there.');
     } else if (g.go === 'land') {
       goToLand({ panels, toast, landDoor: landDoor() }, g.loop === 'plant' ? 'then punch the ripe plants' : 'then plant your seeds');
     } else if (g.go === 'square') {

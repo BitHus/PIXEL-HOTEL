@@ -8,7 +8,7 @@ import { MINER_SEAT_TOP } from '../models/minerLodge.ts';
 import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
-  CELLAR_BUILD_COST, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
+  CELLAR_BUILD_COST, farmPlaceShown, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
   suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -316,6 +316,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   const goSquare = (): void => goSquareFrom('arch');
   // CS4: Find it in the Shop and the Build pieces list ask for the square (squareFlag askGoSquare); R3-7: the tavern front door arrives at the facade.
   if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => goSquareFrom(squareGoFrom(e)));
+  /** BIG-LAND-6: the old farm room still has plants (its Travel pin shows); false for every new save. */
+  let farmInUse = false;
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     park: parkOn(),
@@ -341,7 +343,17 @@ export function setupPlaces3d(h: Places3dHooks) {
     town: { here: () => worldsPanel() === 'townMap', open: () => panels.show('townMap') },
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
-  panels.add('travel', travel.el, () => travel.refresh(cards()));
+  // BIG-LAND-6 step 1 (owner 18 Dec): farming happens on your land; the old farm room keeps a pin only while plants still grow on it
+  // (shared farmPlaceShown). Read when the sheet opens; the pin comes or goes with the answer.
+  panels.add('travel', travel.el, () => {
+    travel.refresh(cards());
+    void api.getFarm().then((f) => {
+      const shown = farmPlaceShown(f);
+      if (shown === farmInUse) return;
+      farmInUse = shown;
+      if (panels.open === 'travel') travel.refresh(cards());
+    });
+  });
   // P4 ONE TRAVEL SHEET: the Town map's Rooms tab opens this sheet on its Rooms tab.
   globalThis.addEventListener?.(TRAVEL_ROOMS_EVENT, () => {
     panels.show('travel');
@@ -462,6 +474,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   }
   const cards = (): PlaceCard[] =>
     (['realm', 'hotel', 'shop', 'farm', 'lakeside', 'mine', 'dungeon'] as const).flatMap((place) => {
+      if (place === 'farm' && !farmInUse) return [];
       const kind = CARD_KIND[place];
       const run = runs.get(place);
       if (run) return [{ place, status: run.status, locked: run.locked(), here: run.here?.() ?? false }];

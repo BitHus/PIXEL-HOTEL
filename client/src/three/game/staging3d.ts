@@ -14,8 +14,9 @@ export const STAGE_SEEN_KEY = 'pixel-hotel.stage-seen';
 /** A3: when the last New card was closed (Date.now ms, device storage): one card per gap, also across reloads. */
 export const STAGE_CARD_AT_KEY = 'pixel-hotel.stage-card-at';
 
-/** The Menu tiles (data-tile) of staged things. */
-export const TILE_STAGE: Readonly<Record<string, StageId>> = { workshop: 'workshop', book: 'book', skills: 'skills', commissions: 'commissions' };
+/** The Menu tiles (data-tile) of staged things. BIG-ALL-0 (owner 18 Dec, six pillars first): Quests, Photo and the Wardrobe (with the
+ *  tailor's step: its card says 'Wear it: Menu, Wardrobe') wait too. */
+export const TILE_STAGE: Readonly<Record<string, StageId>> = { workshop: 'workshop', book: 'book', skills: 'skills', commissions: 'commissions', quests: 'quests', photo: 'photo', wardrobe: 'tailor' };
 
 export interface Staging3dHooks {
   api: GameAPI;

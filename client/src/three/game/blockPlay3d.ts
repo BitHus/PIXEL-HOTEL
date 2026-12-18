@@ -50,7 +50,7 @@ const REFUSALS: Partial<Record<string, string>> = {
   wrong_room: 'That block cannot go here.',
   empty: 'None left.',
   not_buildable: 'You cannot build here.',
-  no_soil: 'Seeds only grow on soil (the brown beds on the farm).',
+  no_soil: 'Seeds grow on a block or soil: plant them on your land, out the garden door.',
   nothing_happens: 'Nothing happens. Both seeds are safe in your bag.',
   already_spliced: 'This cell already holds two seeds.',
   needs_soil: 'This seed needs soil or a block that holds soil (dirt, rich soil).',

@@ -71,7 +71,7 @@ describe('guide v2 data', () => {
     const moved = Object.fromEntries(GUIDE_V2_STEPS.filter((s) => s.movedTo !== undefined).map((s) => [s.id, s.movedTo]));
     expect(moved).toEqual({
       pickup_place: 'land', first_seed: 'land', plant_dirt: 'land', stone_seed: 'land', splice_first: 'land',
-      fishing: 'lake', spend_gems: 'square', cellar: 'cellar', mine_shaft: 'mine', crypt: 'crypt', quests: 'square', board: 'commissions', craving: 'cravings',
+      fishing: 'lake', spend_gems: 'square', cellar: 'cellar', mine_shaft: 'mine', crypt: 'crypt', quests: 'quests', board: 'commissions', craving: 'cravings',
     });
     for (const id of Object.keys(moved)) expect(isShown(GUIDE_V2_STEPS.find((s) => s.id === id)!)).toBe(false);
     let s = tick(GUIDE_V2_NEW, 'walk');
