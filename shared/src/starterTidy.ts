@@ -56,21 +56,55 @@ const at = (i: FurnitureItem, typeId: string, p: Pose): boolean => i.typeId === 
 
 /** Tidies the untouched old starter groups of the tavern once (see the file head). Returns `s` itself when nothing changes. */
 export function tidyStarterInn(s: GameState, now: number): GameState {
-  if (s.player.seen[TIDY_MARK] || s.run) return s;
+  return applyGroups(s, TIDY_MARK, groupsOf, now);
+}
+
+/** TAVERN CLUTTER 18 DEC: the second tidy pass (its own mark, so saves tidied on 17 Dec get it too). */
+export const KITCHEN_TIDY_MARK = 'inn:tidy-18dec';
+
+/**
+ * TAVERN CLUTTER 18 DEC (owner: "the kitchen corner is full, things stand inside each other"): the opening furniture's kitchen before
+ * 18 Dec put the prep table in front of the bread oven (kitchenFixtures.ts ovenCells) and the pantry over the west wall's shelves, the stove
+ * moved off its start cells to make room. An untouched kitchen like that moves as one group: the stove back to its start cells, the prep
+ * table beside it, the pantry to the free east wall (innFurnishing.ts plan). A kitchen the player changed stays as it is.
+ */
+function kitchenGroups(room: GameState['rooms'][number]): Group[] {
+  if (room.shape !== 'square_shop' || room.backRooms !== 'apart') return [];
+  return [{
+    stay: [{ typeId: 'sink', ...cellPose('sink', 17, 0) }],
+    moves: [
+      { typeId: 'pantry', from: cellPose('pantry', 10, 2, 'right'), to: cellPose('pantry', 17, 2, 'left') },
+      { typeId: 'stove', from: cellPose('stove', 12, 0), to: cellPose('stove', 11, 0) },
+      { typeId: 'prep_table', from: cellPose('prep_table', 10, 0), to: cellPose('prep_table', 13, 0) },
+    ],
+  }];
+}
+
+/** Tidies an untouched old opening kitchen once (kitchenGroups). Returns `s` itself when it already ran. */
+export function tidyKitchen18(s: GameState, now: number): GameState {
+  return applyGroups(s, KITCHEN_TIDY_MARK, kitchenGroups, now);
+}
+
+/** Moves every group whose pieces all still stand on their old poses (the moving pieces of a group make room for each other), once per mark. */
+function applyGroups(s: GameState, mark: string, groups: (room: GameState['rooms'][number]) => Group[], now: number): GameState {
+  if (s.player.seen[mark] || s.run) return s;
   const room = s.rooms.find((r) => r.id === s.tavern.roomId);
   if (!room) return s;
   let items = s.items;
   let moved = 0;
-  for (const g of groupsOf(room)) {
+  for (const g of groups(room)) {
     const here = items.filter((i) => i.roomId === room.id);
     if (!g.stay.every((p) => here.some((i) => at(i, p.typeId, p)))) continue;
     const pieces = g.moves.map((m) => here.find((i) => at(i, m.typeId, m.from)));
     if (pieces.some((p) => !p)) continue;
+    const pending = new Set(pieces.map((p) => p!.uid));
     let next = items;
     let ok = true;
     for (const [k, m] of g.moves.entries()) {
       const piece = pieces[k]!;
-      const rest = next.filter((i) => i.uid !== piece.uid);
+      pending.delete(piece.uid);
+      // the group's pieces still waiting to move are leaving their spots: they never block a move of the same group
+      const rest = next.filter((i) => i.uid !== piece.uid && !pending.has(i.uid) && i.onItemUid !== piece.uid);
       if (!canPlace(room, rest, getFurnitureType(m.typeId), m.to.x, m.to.y, m.to.facing)) {
         ok = false;
         break;
@@ -81,6 +115,6 @@ export function tidyStarterInn(s: GameState, now: number): GameState {
     items = next;
     moved += g.moves.length;
   }
-  const seen = { ...s.player.seen, [TIDY_MARK]: { count: 1, firstSeenAt: now } };
+  const seen = { ...s.player.seen, [mark]: { count: 1, firstSeenAt: now } };
   return { ...s, ...(moved ? { items } : {}), player: { ...s.player, seen } };
 }

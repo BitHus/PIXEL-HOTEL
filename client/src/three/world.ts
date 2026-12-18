@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { suiteLanterns } from './room/doors3d.ts';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex } from '@pixel-hotel/shared';
-import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove } from './room/shell/apartShell.ts';
+import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
 import { fatBarrel } from './models/chunky.ts';
@@ -17,6 +17,7 @@ import { buildEntryRunner } from './room/shell/entryRunner.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
+import { braceFits, sconceFits, wallThings } from './room/shell/wallClutter.ts';
 import { shellLow, shellOn, tavernLeanOn } from './room/shell/shellFlags.ts';
 import { type PoolDisc, poolGeometry, poolMaterial, wallSpans, type YieldBox } from './room/shell/shellKit.ts';
 import type { PoolSpot } from './room/shell/lightPoolPlan.ts';
@@ -80,6 +81,9 @@ interface PieceLook {
   kitchen?: boolean;
   /** TAVERN LOOK 13 DEC slice 2 (plan A1, A2, A6): a tavern piece in the timber frame: brick footing, wall plate, posts, braces, sconces. */
   frame?: boolean;
+  /** TAVERN CLUTTER 18 DEC (room/shell/wallClutter.ts): false = this post's sconce / brace would sit on a window, lantern or door. */
+  sconce?: boolean;
+  brace?: boolean;
   /** CELLAR 13 DEC: a cellar piece: a rough stone footing, no wooden rail, no pilaster (the shell's ribs stand there). */
   cellar?: boolean;
   /** The piece starts at this height (the hearth below it is the shell's). */
@@ -139,7 +143,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
     return;
   }
   if (look.frame) {
-    framePiece(group, i, hasWindow, glass, uppers, doorway, nz === -1);
+    framePiece(group, i, hasWindow, glass, uppers, doorway, nz === -1, look.sconce !== false, look.brace !== false);
     p.add(group);
     return;
   }
@@ -165,7 +169,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
  * the oak rail, the daub above, a walnut WALL PLATE on top; every third piece a walnut POST on a stone plinth with a knee BRACE to the
  * plate, every sixth an iron SCONCE with a candle (its tip shares the windows' lit glass: no new draw call). Never deeper than 0.3.
  */
-function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, back: boolean): void {
+function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: THREE.Material, uppers: THREE.Material[], doorway: boolean, back: boolean, sconce = true, brace = true): void {
   box(group, 1.02, 0.3, 0.21, 'clay', 0, 0, -0.095, 0);
   for (const [w, sx, sy] of [[0.3, -0.3, 0.04], [0.26, 0.12, 0.04], [0.28, -0.1, 0.16], [0.24, 0.34, 0.16]] as const) box(group, w, 0.1, 0.02, (i + sx * 10) % 3 > 1 ? 'oak' : 'rust', sx + ((i % 2) * 0.08 - 0.04), sy, 0.02, 0);
   box(group, 1.02, 0.45, 0.2, 'walnut', 0, 0.3, -0.1, 0);
@@ -175,12 +179,12 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
   if (i % 3 === 0 && !doorway) {
     box(group, 0.24, WALL_H, 0.28, 'walnut', -0.5, 0, -0.07, 0);
     box(group, 0.32, 0.24, 0.3, 'tan', -0.5, 0, -0.06, 0);
-    if (!hasWindow) {
-      const brace = box(group, 0.82, 0.1, 0.06, 'walnut', 0, 0, 0.0, 0);
-      brace.position.set(-0.13, 1.78, 0.0);
-      brace.rotation.z = 0.68;
+    if (!hasWindow && brace) {
+      const knee = box(group, 0.82, 0.1, 0.06, 'walnut', 0, 0, 0.0, 0);
+      knee.position.set(-0.13, 1.78, 0.0);
+      knee.rotation.z = 0.68;
     }
-    if (i % 6 === 0) {
+    if (i % 6 === 0 && sconce) {
       box(group, 0.05, 0.05, 0.2, 'dusk', -0.5, 1.48, 0.15, 0);
       box(group, 0.14, 0.03, 0.14, 'dusk', -0.5, 1.48, 0.22, 0);
       cyl(group, 0.04, 0.045, 0.12, 'cream', -0.5, 1.51, 0.22, 6);
@@ -348,8 +352,10 @@ export interface ShellPlan {
  * ribs, arches and bays are fixed architecture (they cannot fold like the shelves): they are laid out round the player's wall items, and
  * the room view rebuilds the world when a placed wall item changes this plan (shellPlanKey). The player's items never move.
  */
-export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): ShellPlan {
+export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPlan {
   const none: ShellPlan = { kitchen: null, cellar: null };
+  // TAVERN CLUTTER 18 DEC: floor pieces (tagged floor) only move the kitchen's hearth and oven; the rest is laid out round wall items.
+  const wallItems = boxes.filter((b) => !b.floor);
   if (BY_SHAPE.has(room.shape) || OUTDOOR.has(room.kind) || !shellOn()) return none;
   const doorCells = [...innDoorCells(room)].map((k) => k.split(',').map(Number) as [number, number]);
   if (room.kind === 'shop') {
@@ -359,11 +365,11 @@ export function shellPlan(room: Room, wallItems: readonly YieldBox[] = []): Shel
     const doorCols = doorCells.filter(([, r]) => r === a.z0).map(([c]) => c);
     const back = roomApart(room);
     const u = back ? apartUnits(back) : null;
-    const vat = u ? { vat: vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) } : {};
+    const vat = u ? { vat: YARD_VAT ? vatAlcove(u, wallSpans(wallItems, 'east', u.brew.x1, u.brew.z0, u.brew.z1)) : null } : {};
     const hz = doorY(room) / U - 2.6;
     const hallFire = (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
       && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < hz + 1.2 && (d.spot.y + d.spot.h) / U > hz - 1.2);
-    return { hallFire, kitchen: kitchenLayout(a, doorCols, wallSpans(wallItems, 'north', a.z0, a.x0, a.x1)), cellar: null, ...vat };
+    return { hallFire, kitchen: kitchenLayout(a, doorCols, wallSpans(boxes, 'north', a.z0, a.x0, a.x1), wallSpans(boxes, 'west', a.x0, a.z0, a.z1)), cellar: null, ...vat };
   }
   if (room.kind === 'cellar') {
     const cols = Math.ceil(room.w / U);
@@ -413,6 +419,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const annex = ax ? { x0: ax.x / U, z0: ax.y / U, x1: (ax.x + ax.w) / U, z1: (ax.y + ax.h) / U } : null;
   const inAnnex = (c: number, r: number): boolean => annex !== null && c >= annex.x0 && c < annex.x1 && r >= annex.z0 && r < annex.z1;
   const doorCells = innDoorCells(room);
+  // TAVERN CLUTTER 18 DEC: the windows, lanterns and doors the timber frame's sconces and braces keep clear of.
+  const things = tavern && shell ? wallThings(room) : [];
+  // The hall hearth's stone surround and mantel on the west wall (hallHearth.ts) count as a wide thing there.
+  if (tavern && shell && plan.hallFire) things.push({ x: 0, z: doorY(room) / U - 2.6, half: 1.75, kind: 'door' });
   // KITCHEN APART (SAVE 56): doors in the west wall (the suite and the cellar door of the apart tavern): the side-wall cells they stand in.
   const westDoorCells = new Set<string>();
   for (const d of innDoorSpots(room)) if (d.side === 'west') for (let y = d.spot.y; y < d.spot.y + d.spot.h; y += BUILD_CELL) westDoorCells.add(`${d.spot.x / BUILD_CELL},${y / BUILD_CELL}`);
@@ -475,8 +485,11 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
         } else if (shell && inBrew(c, r)) {
           // KITCHEN APART step 2: the brewhouse wall: a cool stone footing (no timber frame), the vat alcove cut below its lintel.
           const alcove = dx === 1 && vatRow !== null && r >= vatRow && r < vatRow + 2;
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, !alcove && hasWindow, glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true } : {});
+          // TAVERN CLUTTER 18 DEC: the shared window rule gave EVERY east-wall piece of the brewhouse a window (five in a row onto the yard):
+          // only every second piece from the third row keeps one, clear of the start barrel and crate in the corner.
+          const brewWin = hasWindow && (dx !== 1 || (r - apart!.brew.z0 >= 2 && (r - apart!.brew.z0) % 2 === 0));
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, !alcove && brewWin, glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
+        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz) } : {});
         n++;
       }
     }
@@ -516,7 +529,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     mergeStatic(sign, { palette: true });
     group.add(sign);
   }
-  const signBlocked = (items: readonly YieldBox[]) => wallSpans(items, 'south', doorZ, signX - 0.52, signX + 0.52).length > 0;
+  const signBlocked = (items: readonly YieldBox[]) => wallSpans(items.filter((b) => !b.floor), 'south', doorZ, signX - 0.52, signX + 0.52).length > 0;
   let signCovered = tavern && signBlocked(wallItems);
   if (shell && tavern) buildHallInlay(room, stat);
   const hasRunner = shell && tavern && buildEntryRunner(room, stat);

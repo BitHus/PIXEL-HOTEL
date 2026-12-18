@@ -18,6 +18,7 @@
 import { backToWall, facedTable, isSingleSeat, serviceProblems, sideCells, stationHome } from './apartLayoutCheck.ts';
 import { BUILD_CELL, TAVERN_START_ITEMS } from './config.ts';
 import { returnBlocks, returnPlants } from './economy.ts';
+import { ovenCells } from './kitchenFixtures.ts';
 import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, snapToWallSpot } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
@@ -117,6 +118,9 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
   const target = t.stash ? { x: Math.min(area.x, back.pass.x), y: Math.min(area.y, back.pass.y), w: Math.max(area.x + area.w, back.pass.x + back.pass.w) - Math.min(area.x, back.pass.x), h: Math.max(area.y + area.h, back.pass.y + back.pass.h) - Math.min(area.y, back.pass.y) } : area;
   const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
   const stoves = rest.filter((o) => o.roomId === room.id && o.onItemUid === null && getFurnitureType(o.typeId).cooks === true).map((o) => footprintRect(o, getFurnitureType(o.typeId)));
+  // TAVERN CLUTTER 18 DEC: the bread oven's cells (kitchenFixtures.ts) only as a last resort: a piece there stands inside the oven.
+  const oven = ovenCells(room);
+  const inOven = (fp: Rect): boolean => oven.some(([c, r]) => fp.x < (c + 1) * BUILD_CELL && fp.x + fp.w > c * BUILD_CELL && fp.y < (r + 1) * BUILD_CELL && fp.y + fp.h > r * BUILD_CELL);
   const facings = t.facings.filter((f) => f === 'down' || f === 'right');
   const poses: { x: number; y: number; facing: FurnitureItem['facing']; rank: number; d: number }[] = [];
   for (const facing of facings) {
@@ -130,7 +134,7 @@ function stationSpot(room: Room, items: readonly FurnitureItem[], it: FurnitureI
         const sideOn = facing === 'down' && (fp.x === area.x || fp.x + fp.w === area.x + area.w);
         if (facing !== 'down' && !backed) continue; // a turned piece only with its back to the west wall
         if (wallOnly && !backed && !sideOn) continue;
-        const rank = (backed ? 0 : sideOn ? 2 : 4) + (t.preps === true && !stoves.some((s) => edgeAdjacent(fp, s)) ? 1 : 0);
+        const rank = (backed ? 0 : sideOn ? 2 : 4) + (t.preps === true && !stoves.some((s) => edgeAdjacent(fp, s)) ? 1 : 0) + (inOven(fp) ? 8 : 0);
         poses.push({ x: pose.x, y: pose.y, facing, rank, d: (pose.x - want.x) ** 2 + (pose.y - want.y) ** 2 });
       }
     }

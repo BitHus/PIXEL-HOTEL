@@ -21,7 +21,9 @@ const plan: Piece[] = [
   ['plant', 17, 9], ['shelf', 16, 7],
   ['bench', 1, 14, 'up'], ['plant', 3, 14], ['rug', 1, 12],
   ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
-  ['sink', 17, 0], ['pantry', 10, 2, 'right'], ['prep_table', 10, 0],
+  // TAVERN CLUTTER 18 DEC (owner: the kitchen corner was full, things stood inside each other): the prep table stands beside the stove,
+  // not in front of the bread oven (kitchenFixtures.ts ovenCells), the pantry on the free east wall, not over the west wall's shelves.
+  ['sink', 17, 0], ['pantry', 17, 2, 'left'], ['prep_table', 13, 0],
 ];
 
 /** Dress only an original, untouched starter room. All pieces are movable and granted once. */
@@ -47,9 +49,9 @@ export function furnishInn(s: GameState, at: number): GameState {
   const gift = applyChange(s, { reason: 'start', addFurniture: plan.map(([id]) => id), note: 'opening furniture' }, at);
   if (!gift) return s;
   const items = [...s.items];
-  // Line the stove up with the back wall and leave the centre aisle open to the right of the bar.
+  // Leave the centre aisle open to the right of the bar (the hatch moves); the stove keeps its start cells (11-12) by the oven corner.
   // Keep the original UIDs so cooks and loaded plates follow their stations.
-  for (const [id, c, r] of [['stove', 12, 0], ['serving_hatch', 13, 5]] as const) {
+  for (const [id, c, r] of [['serving_hatch', 13, 5]] as const) {
     const index = items.findIndex(i => i.roomId === room.id && i.typeId === id);
     const piece = items[index]!;
     const t = getFurnitureType(id);

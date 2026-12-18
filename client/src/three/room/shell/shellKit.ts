@@ -70,6 +70,8 @@ export interface YieldBox {
   maxY: number;
   minZ: number;
   maxZ: number;
+  /** TAVERN CLUTTER 18 DEC: a FLOOR piece (not a wall item): shelves and the oven give way to it, the hall hearth, vat, sign and cellar plan do not. */
+  floor?: boolean;
 }
 
 const YIELD_MAT = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0 });

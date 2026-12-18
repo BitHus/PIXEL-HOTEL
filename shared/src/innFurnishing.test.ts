@@ -27,7 +27,7 @@ describe('opening furniture in the starter inn', () => {
     expect(inn.player.wallet).toEqual(original.player.wallet);
     expect(inn.player.xp).toBe(original.player.xp);
     const moved = original.items.map(item => {
-      const cell = item.typeId === 'stove' ? [12, 0] as const : item.typeId === 'serving_hatch' ? [13, 5] as const : null;
+      const cell = item.typeId === 'serving_hatch' ? [13, 5] as const : null; // TAVERN CLUTTER 18 DEC: the stove keeps its start cells
       if (!cell) return item;
       const pose = poseAtCell(getFurnitureType(item.typeId), item.facing, cell[0], cell[1]);
       return { ...item, ...pose };
