@@ -1,0 +1,866 @@
+{
+ "info": {
+  "room": {
+   "id": 2,
+   "kind": "shop",
+   "shape": "square_shop",
+   "level": 1,
+   "w": 576,
+   "h": 512,
+   "backRooms": "apart",
+   "wallStyle": "bare",
+   "floorStyle": "bare"
+  },
+  "shared": true,
+  "season": {
+   "snow": 0.72,
+   "snowColor": "white",
+   "groundTint": [
+    0.93,
+    0.97,
+    1.04
+   ],
+   "lanternLight": "gold",
+   "sky": "silver"
+  },
+  "items": [
+   "bar@176,256",
+   "bar@208,256",
+   "bar@240,256",
+   "bar@272,256",
+   "bar@304,256",
+   "bar@336,256",
+   "table@192,384",
+   "chair@144,384",
+   "chair@240,384",
+   "chair@176,352",
+   "chair@208,352",
+   "bar_stool@304,288",
+   "bar_stool@336,288",
+   "brewing_barrel@80,32",
+   "stove@384,32",
+   "register@176,256 on",
+   "tap_stand@240,256 on",
+   "serving_hatch@448,192",
+   "round_table@448,416",
+   "chair@432,352",
+   "chair@464,352",
+   "chair@432,448",
+   "chair@464,448",
+   "plant@560,320",
+   "shelf@544,256",
+   "bench@64,480",
+   "plant@112,480",
+   "rug@80,448",
+   "barrel@144,32",
+   "crate@144,64",
+   "barrel@16,32",
+   "sink@560,32",
+   "pantry@560,128",
+   "prep_table@448,32"
+  ]
+ },
+ "start": [
+  {
+   "uid": 7,
+   "type": "table",
+   "at": "192,384",
+   "who": "shell:midwinter-table-candles|#ffd479",
+   "tris": 30,
+   "reach": [
+    0.05,
+    0.05,
+    0.05
+   ],
+   "y": [
+    0.99,
+    1.04
+   ],
+   "x": [
+    5.97,
+    6.03
+   ],
+   "z": [
+    11.48,
+    11.52
+   ]
+  },
+  {
+   "uid": 15,
+   "type": "stove",
+   "at": "384,32",
+   "who": "shell:-|white",
+   "tris": 84,
+   "reach": [
+    1.84,
+    2.04,
+    0.11
+   ],
+   "y": [
+    0.19,
+    2.23
+   ],
+   "x": [
+    11.07,
+    12.91
+   ],
+   "z": [
+    -0.05,
+    0.06
+   ]
+  },
+  {
+   "uid": 15,
+   "type": "stove",
+   "at": "384,32",
+   "who": "shell:midwinter-garland|pine",
+   "tris": 593,
+   "reach": [
+    1.84,
+    0.31,
+    0.16
+   ],
+   "y": [
+    1.81,
+    2.13
+   ],
+   "x": [
+    11.07,
+    12.91
+   ],
+   "z": [
+    0.04,
+    0.2
+   ]
+  },
+  {
+   "uid": 15,
+   "type": "stove",
+   "at": "384,32",
+   "who": "shell:midwinter-garland|white",
+   "tris": 288,
+   "reach": [
+    1.49,
+    0.09,
+    0.08
+   ],
+   "y": [
+    1.81,
+    1.9
+   ],
+   "x": [
+    11.26,
+    12.74
+   ],
+   "z": [
+    0.13,
+    0.21
+   ]
+  },
+  {
+   "uid": 19,
+   "type": "round_table",
+   "at": "448,416",
+   "who": "shell:midwinter-table-candles|#ffd479",
+   "tris": 30,
+   "reach": [
+    0.05,
+    0.04,
+    0.05
+   ],
+   "y": [
+    0.99,
+    1.03
+   ],
+   "x": [
+    13.97,
+    14.03
+   ],
+   "z": [
+    11.98,
+    12.02
+   ]
+  }
+ ],
+ "sweep": {
+  "sign": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 13,
+   "itemSpots": 17
+  },
+  "banner": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 43,
+   "itemSpots": 22
+  },
+  "wall_torch": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 21,
+   "itemSpots": 14
+  },
+  "bat_wing_fan": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 12,
+   "itemSpots": 13
+  },
+  "kings_banner": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 33,
+   "itemSpots": 22
+  },
+  "mounted_fish": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 25,
+   "itemSpots": 14
+  },
+  "fishing_net": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 14,
+   "itemSpots": 14
+  },
+  "pearl_chandelier": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 18,
+   "itemSpots": 16
+  },
+  "mug_shelf": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 54,
+   "itemSpots": 18
+  },
+  "menu_board": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 14,
+   "itemSpots": 11
+  },
+  "curio_shelf": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 28,
+   "itemSpots": 32
+  },
+  "best_catch_plaque": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 24,
+   "itemSpots": 22
+  },
+  "whistle_rack": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 27,
+   "itemSpots": 13
+  },
+  "stage_curtain": {
+   "placed": 36,
+   "bySide": {
+    "back": 9,
+    "front": 4,
+    "left": 7,
+    "right": 16
+   },
+   "shellSpots": 16,
+   "itemSpots": 15
+  },
+  "warming_pan": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 11,
+   "itemSpots": 19
+  },
+  "pressed_turnip": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 0,
+   "itemSpots": 0
+  },
+  "curio_lucky_horseshoe": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 0,
+   "itemSpots": 0
+  },
+  "curio_acorn_garland": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 12,
+   "itemSpots": 10
+  },
+  "claw_pennant": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 24,
+   "itemSpots": 2
+  },
+  "claw_sticker_star": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 22,
+   "itemSpots": 10
+  },
+  "claw_barrel_banner": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 24,
+   "itemSpots": 5
+  },
+  "claw_sticker_moon": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 25,
+   "itemSpots": 10
+  },
+  "claw_rainbow_pennant": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 23,
+   "itemSpots": 2
+  },
+  "claw_sticker_sun": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 21,
+   "itemSpots": 6
+  },
+  "claw_paper_lantern": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 25,
+   "itemSpots": 17
+  },
+  "claw_fair_bunting": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 0,
+   "itemSpots": 0
+  },
+  "midwinter_lantern_string": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 26,
+   "itemSpots": 24
+  },
+  "midwinter_pine_sprigs": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 38,
+   "itemSpots": 16
+  },
+  "midwinter_banner": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 32,
+   "itemSpots": 22
+  },
+  "rod_rack": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 19,
+   "itemSpots": 18
+  },
+  "shell_chime": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 0,
+   "itemSpots": 0
+  },
+  "tide_clock": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 26,
+   "itemSpots": 13
+  },
+  "spice_rack": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 24,
+   "itemSpots": 15
+  },
+  "herb_swag": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 12,
+   "itemSpots": 15
+  },
+  "pewter_rack": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 22,
+   "itemSpots": 18
+  },
+  "iron_chandelier": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 17,
+   "itemSpots": 12
+  },
+  "pick_rack": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 17,
+   "itemSpots": 14
+  },
+  "ore_sampler": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 23,
+   "itemSpots": 24
+  },
+  "mithril_lantern": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 24,
+   "itemSpots": 15
+  },
+  "gilded_vault_door": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 26,
+   "itemSpots": 29
+  },
+  "jewel_window": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 24,
+   "itemSpots": 28
+  },
+  "keepsake_lucky_net": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 26,
+   "itemSpots": 23
+  },
+  "keepsake_mine_lantern": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 31,
+   "itemSpots": 17
+  },
+  "keepsake_herb_posy": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 30,
+   "itemSpots": 18
+  },
+  "renown_tally_board": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 19,
+   "itemSpots": 13
+  },
+  "renown_swing_sign": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 42,
+   "itemSpots": 18
+  },
+  "wall_clock": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 41,
+   "itemSpots": 22
+  },
+  "wall_mirror": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 32,
+   "itemSpots": 22
+  },
+  "brass_wall_lantern": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 28,
+   "itemSpots": 15
+  },
+  "hanging_lantern": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 29,
+   "itemSpots": 12
+  },
+  "tankard_rack": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 16,
+   "itemSpots": 14
+  },
+  "dartboard": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 29,
+   "itemSpots": 15
+  },
+  "spice_bundle": {
+   "placed": 112,
+   "bySide": {
+    "back": 28,
+    "front": 22,
+    "left": 28,
+    "right": 34
+   },
+   "shellSpots": 38,
+   "itemSpots": 16
+  },
+  "antler_mount": {
+   "placed": 72,
+   "bySide": {
+    "back": 18,
+    "front": 8,
+    "left": 14,
+    "right": 32
+   },
+   "shellSpots": 23,
+   "itemSpots": 15
+  },
+  "window_curtains": {
+   "placed": 122,
+   "bySide": {
+    "back": 18,
+    "front": 32,
+    "left": 28,
+    "right": 44
+   },
+   "shellSpots": 69,
+   "itemSpots": 36
+  }
+ },
+ "tall": {
+  "pantry": {
+   "placed": 36,
+   "shellSpots": 23
+  },
+  "wine_rack": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "display_case": {
+   "placed": 36,
+   "shellSpots": 18
+  },
+  "glass_cabinet": {
+   "placed": 18,
+   "shellSpots": 12
+  },
+  "stone_fireplace": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "brick_oven": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "folding_screen": {
+   "placed": 36,
+   "shellSpots": 5
+  },
+  "keg_rack": {
+   "placed": 13,
+   "shellSpots": 4
+  },
+  "shelf": {
+   "placed": 36,
+   "shellSpots": 21
+  },
+  "weapon_rack": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "coat_rack": {
+   "placed": 3,
+   "shellSpots": 0
+  },
+  "banner_stand": {
+   "placed": 3,
+   "shellSpots": 0
+  },
+  "claw_cabinet": {
+   "placed": 36,
+   "shellSpots": 26
+  },
+  "golden_oak": {
+   "placed": 3,
+   "shellSpots": 3
+  },
+  "stove": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "bar": {
+   "placed": 0,
+   "shellSpots": 0
+  },
+  "sofa": {
+   "placed": 28,
+   "shellSpots": 11
+  },
+  "chair": {
+   "placed": 50,
+   "shellSpots": 6
+  }
+ }
+}
