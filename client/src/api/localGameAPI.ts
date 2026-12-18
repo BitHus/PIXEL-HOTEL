@@ -462,6 +462,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyAtStall(stall: StallId, kind: GoodsKind, id: string, qty?: number): Promise<StallBuyResult | null> { return squareApi.buyAtStall(this, stall, kind, id, qty); }
   async getErrand() { return errandsApi.getErrand(this); }
   async handInErrand(id: string) { return errandsApi.handInErrand(this, id); }
+  async getCropBox() { return errandsApi.getCropBox(this); }
+  async handInCropBox() { return errandsApi.handInCropBox(this); }
   async getCellarRatsRound() { return ratsApi.getCellarRatsRound(this); }
   async finishCellarRats(round: RatsRound, elapsedMs: number) { return ratsApi.finishCellarRats(this, round, elapsedMs); }
   async getVisitors(): Promise<VisitorsView> { return visitorsApi.getVisitors(this); }

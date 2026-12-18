@@ -2,7 +2,7 @@
 // air above (RealmState.plants keyed by the host "x,y,z"); food crops need a soil host (dirt, grass, rich soil); bedrock and lava never host;
 // at most REALM_PLANT_CAP plants. Growth, splicing and the harvest reuse the farm's pure parts (farm.ts harvestPlant / harvestToState,
 // splice.ts); the ledger reasons are the room ones ('plant', 'splice', 'harvest'), notes "<seed>@realm@x,y,z". Plants do not block walking.
-import { REALM_GEN_PLATE, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
+import { REALM_CROP_CAP, REALM_GEN_PLATE, REALM_LAND_PLANT_CAP, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
 import { harvestPlant, harvestToState, isRipe, readyInMs, type HarvestRoll } from '../farm.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -52,11 +52,17 @@ export function landRipeCounts(plants: Readonly<Record<string, Plant>> | undefin
 /**
  * The plant caps. A PLATE (gen 3) counts crops (REALM_PLATE_CROP_CAP) and seed trees (REALM_PLATE_SEED_TREE_CAP) apart: a food seed is
  * refused 'too_many_plants' when the crops are full, any other seed 'too_many_seed_trees' when the trees are; without a seed only a full
- * plate refuses. Every other land keeps ONE cap for all plants (REALM_PLANT_CAP), as before.
+ * plate refuses. FV17 OWN CAP FOR CROPS: every other land counts crops (REALM_CROP_CAP) and seed trees (REALM_PLANT_CAP, the old cap for all
+ * plants, so nobody loses room) apart, both together at most REALM_LAND_PLANT_CAP; a full land refuses any seed with 'too_many_plants'.
  */
 export function realmPlantCapProblem(plants: Readonly<Record<string, Plant>>, gen: number, seed: SeedId | null): RealmProblem | null {
-  if (gen !== REALM_GEN_PLATE) return Object.keys(plants).length >= REALM_PLANT_CAP ? 'too_many_plants' : null;
   const n = realmPlantCounts(plants);
+  if (gen !== REALM_GEN_PLATE) {
+    if (n.crops + n.trees >= REALM_LAND_PLANT_CAP) return 'too_many_plants';
+    if (seed === null) return n.crops >= REALM_CROP_CAP && n.trees >= REALM_PLANT_CAP ? 'too_many_plants' : null;
+    if (isFoodSeed(seed)) return n.crops >= REALM_CROP_CAP ? 'too_many_plants' : null;
+    return n.trees >= REALM_PLANT_CAP ? 'too_many_seed_trees' : null;
+  }
   const cropsFull = n.crops >= REALM_PLATE_CROP_CAP;
   const treesFull = n.trees >= REALM_PLATE_SEED_TREE_CAP;
   if (seed === null) return cropsFull && treesFull ? 'too_many_plants' : null;

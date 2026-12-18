@@ -17,11 +17,11 @@ import { farmCropSeeds, farmOrderValue, giantYield, qualityValue, waterGainRows,
 // means a game number must change, never the limit.
 
 describe('FV20 the farm slices are off (the live economy is unchanged)', () => {
-  it('watering, quality and farm orders default off; giants are ON since 17 Dec (FV9 built, owner FV-Q4 yes)', () => {
+  it('watering and quality default off; giants are ON since 17 Dec (FV9 built, owner FV-Q4 yes), the crop box since 18 Dec (FV13, no gems)', () => {
     expect(WATERING_ENABLED).toBe(false);
     expect(QUALITY_ENABLED).toBe(false);
     expect(GIANT_ENABLED).toBe(true);
-    expect(FARM_ORDER_ENABLED).toBe(false);
+    expect(FARM_ORDER_ENABLED).toBe(true);
   });
 });
 

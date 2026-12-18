@@ -45,7 +45,11 @@ export const GIANT_ITEMS = { min: 9, max: 15 } as const;
 /** FV20 test limit (plan number), OWNER OPEN: a giant gives at most this x the items of the 9 plain harvests it replaces. */
 export const GIANT_YIELD_GAIN_MAX = 1.25;
 
-/** FV13 kill switch (farm orders, not built). */
-export const FARM_ORDER_ENABLED = false;
+/** FV13 kill switch (THE CROP BOX, built 18 Dec: shared/src/farmOrders.ts; the Seed Barrow stall shows it). Pays seeds, renown and a
+ *  farm decor piece, NEVER gems (FARM_ORDER.gems 0, gate balanceFarm.test.ts). false = the stall shows no box. */
+export const FARM_ORDER_ENABLED = true;
 /** FV13 placeholders, OWNER OPEN: boxes a week, crops per box, each crop's quantity, seeds paid per box, gems paid per box (0 = none). */
 export const FARM_ORDER = { perWeek: 1, crops: 3, qty: 5, seedsPaid: 3, gems: 0, renown: 24 } as const;
+/** FV13 (manager pick, small): the farm decor pieces the first crop boxes give, one per box in this order (the 7th box on gives none:
+ *  seeds and renown only, so a long player never piles up gifts). Existing garden pieces, also made at carpentry. */
+export const FARM_ORDER_GIFTS = ['bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well', 'pumpkin_scarecrow'] as const;

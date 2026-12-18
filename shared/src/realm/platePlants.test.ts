@@ -1,10 +1,10 @@
 // LAND PLATE S4 (docs/PLAN-LAND-PLATE.md): farming on the plate. Seed trees grow on the plate itself or any block, food crops need a soil
 // block you place, a pond is a basin you build, splicing / grow times / drops / the legendary road are the realm's own rules, and the plate
-// counts 120 crops + 60 seed trees apart (older lands keep one REALM_PLANT_CAP).
+// counts 120 crops + 60 seed trees apart (FV17: older lands count 120 crops + 120 seed trees apart, 180 together).
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { REALM_BUCKET_CAP } from '../config/realmWater.ts';
-import { REALM_GEN_PLATE, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
+import { REALM_CROP_CAP, REALM_GEN_PLATE, REALM_LAND_PLANT_CAP, REALM_PLANT_CAP, REALM_PLATE_CROP_CAP, REALM_PLATE_SEED_TREE_CAP } from '../config/realm.ts';
 import { SEED_GROW_MS } from '../config/farm.ts';
 import type { GameState } from '../gameState.ts';
 import type { Plant } from '../room.ts';
@@ -123,12 +123,40 @@ describe('LAND PLATE S4: the caps (plate only)', () => {
     void s;
   });
 
-  it('older lands keep ONE cap for all plants (REALM_PLANT_CAP), and the plate never holds more crops than it (gem ceiling)', () => {
+  it('FV17 OWN CAP FOR CROPS on every other land: crops REALM_CROP_CAP, seed trees still REALM_PLANT_CAP, together REALM_LAND_PLANT_CAP', () => {
     for (const gen of [1, 2]) {
-      expect(realmPlantCapProblem(many(REALM_PLANT_CAP, 'dirt_seed'), gen, 'turnip_seed')).toBe('too_many_plants');
+      // a land full of seed trees (the old cap) still takes crops now: the crops have a cap of their own
+      expect(realmPlantCapProblem(many(REALM_PLANT_CAP, 'dirt_seed'), gen, 'turnip_seed')).toBeNull();
+      expect(realmPlantCapProblem(many(REALM_PLANT_CAP, 'dirt_seed'), gen, 'dirt_seed')).toBe('too_many_seed_trees');
       expect(realmPlantCapProblem(many(REALM_PLANT_CAP - 1, 'dirt_seed'), gen, 'dirt_seed')).toBeNull();
+      // the crops stop at their own cap
+      expect(realmPlantCapProblem(many(REALM_CROP_CAP, 'turnip_seed'), gen, 'turnip_seed')).toBe('too_many_plants');
+      expect(realmPlantCapProblem(many(REALM_CROP_CAP, 'turnip_seed'), gen, 'dirt_seed')).toBeNull();
+      // both together at most REALM_LAND_PLANT_CAP
+      const mixed = { ...many(REALM_PLANT_CAP, 'dirt_seed'), ...many(REALM_LAND_PLANT_CAP - REALM_PLANT_CAP, 'turnip_seed', 1) };
+      expect(realmPlantCapProblem(mixed, gen, 'turnip_seed')).toBe('too_many_plants');
+      expect(realmPlantCapProblem(mixed, gen, null)).toBe('too_many_plants');
+      expect(realmPlantCapProblem(many(REALM_PLANT_CAP, 'dirt_seed'), gen, null)).toBeNull();
     }
+  });
+
+  it('FV17: nobody loses room (seed trees keep the old 120), the crop gem ceiling cannot grow, the plant batch budget holds', () => {
+    expect(REALM_CROP_CAP).toBeLessThanOrEqual(REALM_PLANT_CAP);
     expect(REALM_PLATE_CROP_CAP).toBeLessThanOrEqual(REALM_PLANT_CAP);
+    expect(REALM_LAND_PLANT_CAP).toBeGreaterThanOrEqual(REALM_PLANT_CAP);
+    // plantBatch.test.ts proves a full plate (crops + seed trees) in budget: no land holds more plants than that
+    expect(REALM_LAND_PLANT_CAP).toBeLessThanOrEqual(REALM_PLATE_CROP_CAP + REALM_PLATE_SEED_TREE_CAP);
+  });
+
+  it('FV17 property: on an older land a crop is refused only at the crop cap or the land cap, a seed tree only at its cap or the land cap', () => {
+    fc.assert(
+      fc.property(fc.integer({ min: 0, max: REALM_CROP_CAP }), fc.integer({ min: 0, max: REALM_PLANT_CAP }), fc.constantFrom(1, 2), (c, t, gen) => {
+        const plants = { ...many(c, 'turnip_seed'), ...many(t, 'dirt_seed', 1) };
+        const landFull = c + t >= REALM_LAND_PLANT_CAP;
+        expect(realmPlantCapProblem(plants, gen, 'turnip_seed')).toBe(c >= REALM_CROP_CAP || landFull ? 'too_many_plants' : null);
+        expect(realmPlantCapProblem(plants, gen, 'dirt_seed')).toBe(landFull ? 'too_many_plants' : t >= REALM_PLANT_CAP ? 'too_many_seed_trees' : null);
+      }),
+    );
   });
 
   it('property: below both caps a plate never refuses for the cap; at a full kind only that kind is refused', () => {

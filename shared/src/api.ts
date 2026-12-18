@@ -36,6 +36,7 @@ import type { CastleView } from './castle.ts';
 import type { BigCatchView } from './bigCatch.ts';
 import type { VisitorsView } from './visitors.ts';
 import type { ErrandView } from './errands.ts';
+import type { FarmBoxView } from './farmOrders.ts';
 import type { RatsRound } from './cellarRats.ts';
 import type { LanternProblem, MidwinterServeNote, MidwinterView } from './events/midwinter.ts';
 import type { MidwinterStallView, MidwinterStallProblem } from './events/midwinterTickets.ts';
@@ -684,6 +685,10 @@ export interface GameAPI extends RealmGameAPI {
   getErrand(): Promise<ErrandView | null>;
   /** GP3-13: hand the asked items over (once per errand): the thank-you note and the gift's name, or null when refused. */
   handInErrand(id: string): Promise<{ thanks: string; gift: string; giftName: string; tickets?: number } | null>;
+  /** FV13 THE CROP BOX: this week's box at The Seed Barrow (null while closed: switch off or renown under rank 1); read only. */
+  getCropBox(): Promise<FarmBoxView | null>;
+  /** FV13: hand this week's box in (crops from the bag; seeds, renown and maybe a decor piece back, never gems); null when refused. */
+  handInCropBox(): Promise<{ seedName: string; seeds: number; renown: number; giftName: string | null } | null>;
   /** F4 CELLAR RATS: the round to play now (only on a tavern night, in time, once per night), or null. */
   getCellarRatsRound(): Promise<RatsRound | null>;
   /** F4 CELLAR RATS: ends the round (win = nothing but the flag, loss = ONE mug of the fullest cask); the toast line, or null when refused. */
