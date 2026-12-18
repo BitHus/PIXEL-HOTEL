@@ -16,6 +16,7 @@ import { caveMineDebug } from '../../api/caveDebug.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { MINE_FINDS_LINE } from '../crypt/entryLines.ts';
 import { tripEntryLine } from '../core/tripCard3d.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { rampHex } from '../core/ramps.ts';
@@ -392,7 +393,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
       : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
     const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
     const aim = tripEntryLine(p, 'mine');
-    if (!(await confirmBuy(h.ui, { name: 'The mine', detail: aim ? `${detail} ${aim}` : detail, price: null, yes: 'Enter', extra: lift.el }))) return;
+    if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
     await h.leaveRealm();
     const r = await h.api.mineStart(lift.depth());
     if (!r) return h.toast('The mine cannot be entered now.');
