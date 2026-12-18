@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import {
   ATTACK_AUTO_REACH, CHEST_OPEN_REACH, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, steerCellChange,
-  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
+  dungeonNavGrid, floorLandmark, landmarkNear, landmarkWhisper, moodLine, runesSealed, smashInReach, torchMult, useTarget, type DecorProp, type DungeonInput, type DungeonRun, type GameAPI, type Player, type RunResult, type RunUpdate, PALETTE, RANK_COLORS,
 } from '@pixel-hotel/shared';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { ActionAim, actionLabel } from './actionAim.ts';
@@ -51,6 +51,7 @@ import { cryptSightPx } from './darkEyes.ts';
 import { Shrine3d } from './shrine3d.ts';
 import { Boss3d } from './boss3d.ts';
 import { Traps3d } from './traps3d.ts';
+import { Runes3d } from './runes3d.ts';
 import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -162,6 +163,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
   /** D17 CRYPT 3: the Bone King's phase rings + falling armour (boss3d.ts), the floor's spike plates and dart walls (traps3d.ts). */
   const bossFx = new Boss3d(scene);
   const traps = new Traps3d(scene);
+  /** C5 RUNE GATE (runes3d.ts): the floor's rune keys (the stairs down stay sealed until all are walked over). */
+  const runes = new Runes3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
   mobs.gemField.onArrive = (v, p) => runMoneyFly.fly(rig.toScreen(p), v);
@@ -307,6 +310,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     life.setFloor(r);
     shrine.setFloor(r);
+    runes.setFloor(r);
     bossFx.clear();
     traps.setFloor(r);
     landmark = floorLandmark(r.map);
@@ -344,6 +348,8 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     newFloor(r);
     // RT4: the first floor's mood line (deeper floors say it with the stairs toast).
     if (!paused) toast(moodLine(moodOf(r), r.floor));
+    // C5 RUNE GATE: the first floor says once what the glowing stones are for.
+    if (!paused && r.floor === 1 && (r.runes?.need ?? 0) > 0) toast(`${r.runes!.need} rune keys glow on this floor. Walk over them to unseal the stairs down.`);
     rig.setSize(innerWidth, innerHeight);
     if (!zoomed) rig.zoomBy(cryptZoom(innerWidth, innerHeight));
     zoomed = true;
@@ -532,6 +538,19 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           toast(e.healed > 0 ? `${moodLine(moodOf(r), e.floor)} The stairs healed ${e.healed} hp.` : moodLine(moodOf(r), e.floor));
           h.sfx?.('door');
           break;
+        // C5 RUNE GATE: a key taken (its count over the head, a cool pillar), the last one unseals the stairs.
+        case 'rune': {
+          const at = runes.where(e.id) ?? { x: e.x / U, z: e.y / U };
+          fx.pillar(at, '#2ce8f5', 0.9);
+          hud.float(`rune ${e.got}/${e.need}`, 'xp', avatarAt(1.9));
+          h.sfx?.('collect');
+          haptic('hit');
+          break;
+        }
+        case 'runes_done':
+          toast('The last rune key! The stairs down are unsealed.');
+          h.sfx?.('door');
+          break;
         case 'level_up':
           toast(`Level ${e.level}!`);
           flashScreen(h.ui, 200);
@@ -670,7 +689,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const notes = trip?.exitNotes(cryptTripBag(r), !!bagLines) ?? [];
     const best = wispFloorNote(r.floor, wisps.bestMs);
     if (best) notes.push(best);
-    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, bagLines, notes }).then((choice) => {
+    void showExitChoice(h.ui, { floor: r.floor, maxFloors: r.maxFloors, slots: r.bag.slots.length, gold: r.bag.gold + r.bag.gems, bagLines, notes, ...(runesSealed(r) && r.runes ? { sealed: { got: r.runes.got, need: r.runes.need } } : {}) }).then((choice) => {
       // CRYPT 10 DEC STAIRS VEIL: going deeper fades to dark first; the new floor fades in under its name (newFloor).
       const go = (): void => {
         halted = false;
@@ -720,6 +739,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     fx.clear();
     life.clear();
     shrine.clear();
+    runes.clear();
     wing.clear();
     bossFx.clear();
     traps.clear();
@@ -959,6 +979,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       shrine.update(t, r, fog.seen);
+      runes.update(t, r, prefersReducedMotion());
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));

@@ -36,6 +36,7 @@ import { floorShrine, type BoonId, type ShrineState } from './shrine.ts';
 import type { BossState } from './bossPhases.ts';
 import { floorTraps, type TrapKind, type TrapState } from './traps.ts';
 import { startCacheFloor, type CacheState } from './caches.ts';
+import { floorRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
@@ -507,6 +508,9 @@ export type RunEvent =
   | { t: 'boss_move'; enemyId: number; move: BossMoveId; ms: number; x: number; y: number; spots?: Point[] }
   | { t: 'boss_land'; enemyId: number; move: BossMoveId }
   | { t: 'trap_fire'; id: number; kind: TrapKind; hit: boolean }
+  /** C5 RUNE GATE: a rune key was taken (got of need on this floor); the last one opened the stairs down. */
+  | { t: 'rune'; id: number; x: number; y: number; got: number; need: number }
+  | { t: 'runes_done' }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -549,6 +553,8 @@ export interface DungeonRun {
   traps?: TrapState;
   /** CRYPT COUNTED CACHES (caches.ts, life runs started with CACHES_ENABLED): this floor's cache count and the items kept on death. */
   caches?: CacheState;
+  /** C5 RUNE GATE (runeGate.ts, life runs started with runes): this floor's rune keys; the stairs down stay sealed until all are taken. */
+  runes?: RuneState;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -655,6 +661,9 @@ export interface NewRunOptions {
   /** Counted caches (life runs) / the mine floor tally (cave runs): false = off for this run (missing = the config switches). The simulation's 'before' columns. */
   caches?: boolean;
   tally?: boolean;
+  /** C5 RUNE GATE (life runs only): true = every floor with a way deeper holds rune keys (bank.ts startRun passes RUNE_GATE_ENABLED;
+   *  missing = none, so tests and the simulation's old columns play as before). */
+  runes?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -694,7 +703,9 @@ function withLife(run: DungeonRun, o: NewRunOptions): DungeonRun {
   const traps = TRAPS_ENABLED && o.traps !== false ? { traps: floorTraps(o.seed, 1, s.plan, s.smash, shrine ?? undefined) } : {};
   // Counted caches: floor 1's chests + the carved stash (no rng).
   const caches = CACHES_ENABLED && o.caches !== false ? { caches: startCacheFloor(undefined, 1, s.plan.chests, s.smash.stash) } : {};
-  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps, ...caches };
+  // C5 RUNE GATE: floor 1's rune keys (their own rng; not solid, so nothing else moves).
+  const runes = o.runes ? { runes: floorRunes(o.seed, 1, run.maxFloors, s.plan, { smash: s.smash, ...(shrine ? { shrine } : {}), ...('traps' in traps ? { traps: traps.traps } : {}) }) } : {};
+  return { ...run, chests: s.plan.chests, life: true, smash: s.smash, ...(shrine ? { shrine } : {}), ...phases, ...traps, ...caches, ...runes };
 }
 
 /** MG-3: a new dig mine visit at depth 1 (no lantern; the exit leads deeper up to DIG_DEPTH_MAX). The old rock mine (newMineRun) stays for its tests. */

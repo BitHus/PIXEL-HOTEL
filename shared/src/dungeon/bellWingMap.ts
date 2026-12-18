@@ -36,7 +36,7 @@ export function wingLayout(run: DungeonRun) {
   const landmark = floorLandmark(map);
   const mark = landmark && blockCenter(landmark.c, landmark.r);
   const avoid = new Set([key(map.exit), ...decor.filter(d => d.solid).map(key),
-    ...(run.traps?.items ?? []).map(key), ...(run.smash?.items ?? []).map(cell), ...run.chests.map(cell)]);
+    ...(run.traps?.items ?? []).map(key), ...(run.smash?.items ?? []).map(cell), ...(run.runes?.items ?? []).map(cell), ...run.chests.map(cell)]);
   const occupied = new Set(decor.map(key));
   const race = wispCourse(run);
   if (race) for (const i of race.stops) avoid.add(cell(race.path[i]!));
