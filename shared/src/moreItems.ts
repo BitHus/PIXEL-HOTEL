@@ -47,7 +47,12 @@ export const MI8_DISHES: readonly string[] = ['barley_broth', 'parsnip_mash', 's
 export const MI10_OUTFIT_PIECES: readonly string[] = [
   'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute',
   'peddler_hat', 'patch_coat', 'coin_purse', 'peddler_pack', 'leaf_jerkin', 'vine_wrap',
+  // 18 Dec: the Woodsman's hatchet (a trees-felled deed, like the cap)
+  'hatchet',
 ];
+
+/** EI-A3 pieces 20, 22, 24 (docs/PLAN-EVERYTHING-ITEM.md 5.6; 21 orb staff and 23 spectacles already shipped): Bone King deed, Midwinter stall, claw deed. */
+export const EI_A3_LATE_PIECES: readonly string[] = ['pauldrons', 'fur_mantle', 'jester_cap'];
 
 /** MI-12 NEW WATERS: 8 fish (fish.json, all `only`: they bite in the land's water while their hour, weather or water holds, never at the
  *  lakeside, so the base table and its value per cast are untouched) and 4 flotsam things (base table, weight 1 like every thing). */

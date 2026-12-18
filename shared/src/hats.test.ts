@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CLOTHING, HATS, SLOT_FIELD, hatCatalogPrice, lookAllowed } from './clothing.ts';
-import { SKULL_CAP_KILLS, buyHat, earnedHats, grantEarnedHats } from './hats.ts';
-import { addSeen, enemyKey } from './seen.ts';
+import { HATCHET_TREES, JESTER_CAP_CLAW_FINDS, LEAF_JERKIN_SPLICES, PAULDRONS_KINGS, SKULL_CAP_KILLS, VINE_WRAP_SPLICES, WOODSMAN_CAP_TREES, buyHat, earnedHats, grantEarnedHats, recordTreeFelled } from './hats.ts';
+import { CLAW_PRIZES } from './claw.ts';
+import { chop } from './woodcut.ts';
+import { FELLED_KEY, addSeen, enemyKey, seenCount } from './seen.ts';
 import { startMine } from './dungeon/bank.ts';
 import { FISH_TYPES } from './fish.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -10,16 +12,16 @@ import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
 
-const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'tavern', 'beach', 'pack', 'tailor'];
+const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'tavern', 'beach', 'pack', 'tailor', 'woods', 'event', 'claw'];
 /** EI-R2: the pointed hat is a pack prize (the Rare Clothes pack; plan 5.7); MI-10 adds the woodsman's cap and the plumed beret
  *  (the rare row of both clothes packs). */
-const PACK_HATS = ['pointed_hat', 'woodsman_cap', 'plumed_beret'];
+const PACK_HATS = ['pointed_hat', 'plumed_beret'];
 
 describe('hat data', () => {
   // MI-10: 14 -> 17 (woodsman's cap, plumed beret, peddler's hat at the tailor).
-  it('has 19 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
-    expect(HATS.length).toBe(19);
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(19);
+  it('has 20 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
+    expect(HATS.length).toBe(20);
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(20);
     for (const h of HATS) {
       expect(h.free).toBe(false);
       expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));
@@ -136,5 +138,44 @@ describe('event hats', () => {
   });
   it('a splice seed grows the flower crown, and harvesting unlocks it', () => {
     expect(HATS.find((h) => h.id === 'flower_crown')!.source).toBe('splice');
+  });
+});
+
+describe('MI-10 + EI-A3 deeds (18 Dec): woodsman, greenfinger, crypt knight, claw', () => {
+  const base = createNewPlayer(undefined, 0);
+  const seenWith = (id: string, n: number) => ({ ...base.player, seen: addSeen(base.player.seen, id, n, 1) });
+  it('trees felled earn the woodsman cap (15) and the hatchet (50)', () => {
+    expect(earnedHats(seenWith(FELLED_KEY, WOODSMAN_CAP_TREES - 1))).toEqual([]);
+    expect(earnedHats(seenWith(FELLED_KEY, WOODSMAN_CAP_TREES))).toEqual(['woodsman_cap']);
+    expect(earnedHats(seenWith(FELLED_KEY, HATCHET_TREES))).toEqual(['woodsman_cap', 'hatchet']);
+  });
+  it('a felled tree is counted and the 15th hands out the cap once (ledger deed)', () => {
+    let s = { ...base, player: seenWith(FELLED_KEY, WOODSMAN_CAP_TREES - 1) };
+    s = recordTreeFelled(s, 9);
+    expect(seenCount(s.player.seen, FELLED_KEY)).toBe(WOODSMAN_CAP_TREES);
+    expect(clothingCount(s.player, 'woodsman_cap')).toBe(1);
+    expect(s.ledger.at(-1)).toMatchObject({ reason: 'deed', clothing: { woodsman_cap: 1 } });
+    expect(clothingCount(recordTreeFelled(s, 10).player, 'woodsman_cap')).toBe(1);
+  });
+  it('the lakeside chop counts a felled tree', () => {
+    let s = base;
+    let at = 1000;
+    for (let i = 0; i < 20 && seenCount(s.player.seen, FELLED_KEY) === 0; i++, at += 1000) s = chop(s, 0, at, () => 0.5)!.state;
+    expect(seenCount(s.player.seen, FELLED_KEY)).toBe(1);
+  });
+  it('splice recipes found earn the leaf jerkin (10) and the vine wrap (25)', () => {
+    const keys = (k: number) => Array.from({ length: k }, (_, i) => `a${i}+b${i}`);
+    expect(earnedHats({ ...base.player, splicesFound: keys(LEAF_JERKIN_SPLICES - 1) })).toEqual([]);
+    expect(earnedHats({ ...base.player, splicesFound: keys(LEAF_JERKIN_SPLICES) })).toEqual(['leaf_jerkin']);
+    expect(earnedHats({ ...base.player, splicesFound: keys(VINE_WRAP_SPLICES) })).toEqual(['leaf_jerkin', 'vine_wrap']);
+  });
+  it('the second Bone King earns the pauldrons (1 = helm, 3 = torch)', () => {
+    expect(earnedHats(seenWith(enemyKey('bone_king'), PAULDRONS_KINGS))).toEqual(['knight_helm', 'pauldrons']);
+  });
+  it('12 different claw prizes earn the jester cap; copies of one prize do not', () => {
+    expect(earnedHats(seenWith(CLAW_PRIZES[0]!.id, 40))).toEqual([]);
+    let seen = base.player.seen;
+    for (const p of CLAW_PRIZES.slice(0, JESTER_CAP_CLAW_FINDS)) seen = addSeen(seen, p.id, 1, 1);
+    expect(earnedHats({ ...base.player, seen })).toEqual(['jester_cap']);
   });
 });

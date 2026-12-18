@@ -946,3 +946,64 @@ Object.assign(OUTER, {
     for (const [dx, dz] of [[-0.02, 0.0], [0.025, 0.02]] as const) f.add('hips', oval(0.055, 0.055, 6), b, x + dx, y + 0.14, 0.04 + dz, { rx: -0.4, kind: 'metal' });
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// ---------- EI-A3 pieces 20 and 22 (docs/PLAN-EVERYTHING-ITEM.md 5.6; artist 18 Dec) ----------
+// ultra rare (Crypt Knight, silver + crimson, TWINKLE; earned: the Bone King twice). KNIGHT PAULDRONS over a quilted crimson
+// gambeson: huge silver shoulder plates of three stacked lames each, standing out past the arms (the outline), a round gorget at the
+// neck, a silver plackart on the belly; rivets in gold; star glints wink on both pauldrons and the gorget. Metal, no sheen.
+Object.assign(TOPS, {
+  pauldrons: (f: F) => {
+    const [T, acc] = fixedRamp('pauldrons', 'silver');
+    const C = ramp4(acc);
+    const P = f.P;
+    const h = P.torsoH;
+    torso(f, C[1], 0.014);
+    sleeves(f, C[1], C[2], T[2], 0.012);
+    // quilting: two dark lines across the gambeson
+    for (const k of [0.56]) {
+      const y = h * k;
+      const s = taperAt(f, y);
+      f.span('chest', P.torsoW * s + 0.02, y - 0.012, y + 0.012, P.torsoD * s + 0.02, C[3], 0, 0, { r: 0.1, top: 0.006, bot: 0.006, s: 0 });
+    }
+    // the plackart: a steel plate on the belly with a gold rivet each side
+    plate(f, T[1], P.torsoW * 0.56, -0.02, h * 0.42, 0, 0.022, 1, 'metal');
+    for (const sx of [-1, 1]) dot(f, 'gold', 0.035, sx * 0.11, h * 0.3, 0.03, 'metal');
+    // the gorget: a short silver collar ring under the chin
+    f.span('chest', P.torsoW * P.taper + 0.05, h - 0.07, h + 0.03, P.torsoD * P.taper + 0.05, T[1], 0, 0, { r: 0.1, top: 0.03, bot: 0.02, s: 0, kind: 'metal' });
+    for (const s of SIDES) {
+      const sx = s === 'L' ? -1 : 1;
+      // three lames, the top one biggest, each a flattened dome stepping down the arm and out
+      const lames: [number, number, number, PaletteName][] = [[0.19, 0.07, 0.05, T[0]], [0.17, -0.02, 0.1, T[1]], [0.15, -0.1, 0.14, T[2]]];
+      for (const [rad, dy, dx, c] of lames) f.ball(`arm${s}`, rad, c, sx * dx, dy, 0, 1.15, 0.75, 1.1, 1, { kind: 'metal', rz: -sx * 0.45 });
+      // a gold rivet on the top lame
+      f.ball(`arm${s}`, 0.03, 'gold', sx * 0.05, 0.16, 0.13, 1, 1, 0.6, 1, { kind: 'metal' });
+      f.add(`arm${s}`, glintGeo(0.05, s === 'L' ? 41 : 42), 'white', sx * 0.2, 0.17, 0.08, { kind: 'spark' });
+    }
+    glint(f, 'chest', 'white', 0.045, 43, 0.12, h + 0.02, frontZ(f, h) + 0.06);
+    belt(f, 'walnut', 'gold');
+  },
+} satisfies Record<string, Part>);
+
+// ultra rare (Midwinter Lights, white + crimson, TWINKLE; limited: the Midwinter stall). A FUR MANTLE: a fat, bumpy ring of white fur
+// round the shoulders, wider than the head (the outline), over a short crimson cape behind, two gold rosettes clasping it in
+// front; snowflake glints sit in the fur.
+Object.assign(OUTER, {
+  fur_mantle: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    const h = P.torsoH;
+    f.box('cape', P.torsoW * 0.95, h * 0.95, 0.04, b, 0, -h * 0.45, -capeCz(f) + 0.01, { r: 0.02, s: 0, taperTop: 0.8 });
+    const y = h - 0.04;
+    const rx = P.headW / 2 + 0.17;
+    const rz = P.headD / 2 + 0.12;
+    f.span('chest', rx * 2 - 0.08, y - 0.08, y + 0.05, rz * 2 - 0.08, a, 0, 0, { r: 0.22, top: 0.06, bot: 0.04, s: 1 });
+    // the bumps: 6 fur tufts round the ring, alternating a touch of cream so the fur reads
+    for (let i = 0; i < 6; i++) {
+      const t = (i / 6) * Math.PI * 2;
+      f.ball('chest', 0.095, i % 2 === 1 ? 'cream' : a, Math.sin(t) * (rx - 0.06), y - 0.005 + (i % 2) * 0.02, Math.cos(t) * (rz - 0.06), 1.15, 0.8, 1.15, 1);
+    }
+    // the clasp: two gold rosettes and a chain between them
+    const cz = rz - 0.02;
+    for (const sx of [-1, 1]) f.add('chest', oval(0.07, 0.07, 6), 'gold', sx * 0.08, y - 0.07, cz + 0.02, { kind: 'metal' });
+    for (const [x, z, seed] of [[-rx + 0.06, 0.04, 51], [rx - 0.1, 0.06, 52]] as const) glint(f, 'chest', 'white', 0.045, seed, x, y + 0.09, z);
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

@@ -93,8 +93,8 @@ describe('TP1 trophies: data', () => {
       claw: 28, // MI-9: + 12 second-shelf prizes (rule 8: a Claw trophy already earned stays)
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 19, // Nella adds the Sailor cap
-      wardrobe: 38, // D24 adds the Last Table waistcoat
+      hats: 20, // Nella adds the Sailor cap; EI-A3 the jester cap
+      wardrobe: 39, // D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
       landmarks: 7,
       lanterns: 5,
     });
@@ -213,7 +213,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), hats);
     expect(trophyState(complete, hats)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, [id]: 0 } } };
-    expect(trophyProgress(old, hats)).toEqual({ found: 18, total: 19 });
+    expect(trophyProgress(old, hats)).toEqual({ found: 19, total: 20 });
     expect(trophyState(old, hats)).toBe('locked');
     expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
   });
@@ -223,7 +223,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), wardrobe);
     expect(trophyState(complete, wardrobe)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_waistcoat: 0 } } };
-    expect(trophyProgress(old, wardrobe)).toEqual({ found: 37, total: 38 });
+    expect(trophyProgress(old, wardrobe)).toEqual({ found: 38, total: 39 });
     expect(trophyState(old, wardrobe)).toBe('locked');
     expect(trophyState(takeN(old, 1, [wardrobe]), wardrobe)).toBe('taken');
   });
@@ -305,7 +305,7 @@ function clothingObtainable(id: string): boolean {
   if (c.source === 'tavern') return (id === 'last_table_cap' && TIDY_ENABLED) || (id === 'last_table_waistcoat' && TRAY_MAX >= 2);
   if (sourceOf(id).includes('Splicing')) return true;
   const round2 = DUNGEON_ROUND === 2;
-  return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || ((c.source === 'loot' || c.source === 'boss') && round2);
+  return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || c.source === 'woods' || (c.source === 'claw' && CLAW_ENABLED) || ((c.source === 'loot' || c.source === 'boss') && round2);
 }
 function unreachable(s: TrophySet): string[] {
   const r = s.rule;

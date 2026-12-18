@@ -184,6 +184,8 @@ const A2: [string, keyof Look][] = [
   // MI-10 (15 Dec): four outfits (Woodsman, Wandering Bard, Market Peddler, Greenfinger)
   ['woodsman_cap', 'hat'], ['check_overshirt', 'top'], ['rope_sash', 'outer'], ['plumed_beret', 'hat'], ['motley_doublet', 'top'], ['lute', 'hand'],
   ['peddler_hat', 'hat'], ['patch_coat', 'top'], ['coin_purse', 'outer'], ['peddler_pack', 'back'], ['leaf_jerkin', 'top'], ['vine_wrap', 'bottoms'],
+  // 18 Dec: the Woodsman's hatchet; EI-A3 pieces 20, 22, 24 (pauldrons, fur mantle, jester cap)
+  ['hatchet', 'hand'], ['pauldrons', 'top'], ['fur_mantle', 'outer'], ['jester_cap', 'hat'],
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);

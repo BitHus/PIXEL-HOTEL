@@ -36,6 +36,14 @@ export function servedKey(item: string): string {
   return `served:${item}`;
 }
 
+/** MI-10 Woodsman deeds: the Player.seen key that counts trees felled (lakeside and land; no Book entry of its own, like 'served:'). */
+export const FELLED_KEY = 'felled:tree';
+
+/** One tree felled (woodcut.ts chop, realm/trees.ts chopRealmTree). */
+export function recordFelled(seen: SeenMap, at: number): SeenMap {
+  return addSeen(seen, FELLED_KEY, 1, at);
+}
+
 /** D-TR11: one order of `item` handed over (guests.ts deliverOrder). */
 export function recordServed(seen: SeenMap, item: string, at: number): SeenMap {
   return addSeen(seen, servedKey(item), 1, at);

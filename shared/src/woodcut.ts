@@ -17,6 +17,7 @@ import { ownedAxe } from './gear.ts';
 import { treeHitsNeeded } from './sweep.ts';
 import { applyChange } from './ledger.ts';
 import { grantXp } from './xp.ts';
+import { recordTreeFelled } from './hats.ts';
 import { bonusesOf, chopCooldownOf, treeRegrowMsOf } from './skillRules.ts';
 import { TREE_COUNT } from './lakeLayout.ts';
 import { gemDrop } from './gems.ts';
@@ -110,5 +111,5 @@ export function chop(state: GameState, index: number, now: number, rng: Rng): { 
   const paid = applyChange(state, { reason: 'chop', materials: loot, ...(gems > 0 ? { gems } : {}), note: `felled tree ${index}` }, now);
   if (!paid) return null;
   const trees = lake.trees.map((t, i) => (i === index ? { hits: 0, felledAt: now } : t));
-  return { state: grantXp({ ...paid, lakeside: { ...lake, trees, axeReadyAt: ready } }, { t: 'tree' }, now), result: { kind: 'felled', hits: 0, loot } };
+  return { state: recordTreeFelled(grantXp({ ...paid, lakeside: { ...lake, trees, axeReadyAt: ready } }, { t: 'tree' }, now), now), result: { kind: 'felled', hits: 0, loot } };
 }

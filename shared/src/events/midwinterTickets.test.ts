@@ -9,6 +9,7 @@ import {
   MIDWINTER_TICKETS_PER_SERVE,
   MIDWINTER_TICKETS_WARM_BONUS,
 } from '../config.ts';
+import { getClothing } from '../clothing.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -73,6 +74,14 @@ describe('EV3 Midwinter stall: limited decor for tickets only', () => {
     expect(MIDWINTER.shop.rows.length).toBeGreaterThanOrEqual(4);
     expect(MIDWINTER.shop.rows.length).toBeLessThanOrEqual(6);
     for (const r of MIDWINTER.shop.rows) {
+      const c = getClothing(r.id);
+      if (c) {
+        // EI-A3: the fur mantle is a limited WARDROBE piece: never free, never in a pack, Book source the event, a tradeable clothing line
+        expect([c.free, c.pack, c.rank], r.id).toEqual([false, false, 'ultra_rare']);
+        expect(lineBlocked({ kind: 'clothing', id: r.id, qty: 1 } as never), r.id).toBeNull();
+        expect(sourceOf(r.id)).toContain('Midwinter Lights 2026');
+        continue;
+      }
       const t = getFurnitureType(r.id);
       expect(t.inCatalog, r.id).toBe(false);
       expect(t.noDrop, r.id).toBeFalsy();
@@ -109,6 +118,17 @@ describe('EV3 Midwinter stall: limited decor for tickets only', () => {
     expect(buyMidwinterStall(s, row.id, T0)).toEqual({ ok: false, problem: 'sold_out' });
     const poor = fresh();
     expect(buyMidwinterStall(poor, row.id, T0)).toEqual({ ok: false, problem: 'tickets' });
+  });
+
+  it('EI-A3: the fur mantle row goes to the wardrobe (one copy), not the bag; stock 1', () => {
+    const s0 = withTickets(fresh(), 500);
+    const r = buyMidwinterStall(s0, 'fur_mantle', T0);
+    if (!r.ok) throw new Error(r.problem);
+    expect(r.state.player.wardrobe.fur_mantle).toBe(1);
+    expect(r.state.items.length).toBe(s0.items.length);
+    expect(tickets(r.state)).toBe(500 - MIDWINTER.shop.rows.find((x) => x.id === 'fur_mantle')!.price);
+    expect(midwinterStallView(r.state, T0).rows.find((x) => x.id === 'fur_mantle')).toMatchObject({ kind: 'clothing', left: 0, rank: 'ultra_rare' });
+    expect(buyMidwinterStall(r.state, 'fur_mantle', T0)).toEqual({ ok: false, problem: 'sold_out' });
   });
 
   it('the view shows rows, stock left and what can be bought', () => {

@@ -16,6 +16,7 @@ import {
   MIDWINTER_TICKETS_PER_SERVE,
   MIDWINTER_TICKETS_WARM_BONUS,
 } from '../config.ts';
+import { getClothing } from '../clothing.ts';
 import { getFurnitureType } from '../furniture.ts';
 import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
@@ -63,6 +64,8 @@ export function earnMidwinterTickets(state: GameState, item: string, at: number,
 
 export interface MidwinterStallRow {
   id: string;
+  /** EI-A3: 'clothing' = a wardrobe piece (the fur mantle), else a decor piece for the bag. */
+  kind: 'furniture' | 'clothing';
   name: string;
   rank: Rank;
   price: number;
@@ -87,6 +90,14 @@ export interface MidwinterStallView {
   rows: MidwinterStallRow[];
 }
 
+/** A stall row's piece: a clothing id (EI-A3 fur mantle: a wardrobe copy) or a furniture id (decor for the bag). */
+function stallPiece(id: string): { kind: 'furniture' | 'clothing'; name: string; rank: Rank } {
+  const c = getClothing(id);
+  if (c) return { kind: 'clothing', name: c.name, rank: c.rank };
+  const f = getFurnitureType(id);
+  return { kind: 'furniture', name: f.name, rank: f.rank };
+}
+
 /** Everything the event stall panel shows. */
 export function midwinterStallView(state: GameState, at: number, force = false): MidwinterStallView {
   const open = midwinterTicketsOpen(at, force);
@@ -100,10 +111,10 @@ export function midwinterStallView(state: GameState, at: number, force = false):
     earned: shop.earned,
     streak: shop.streak,
     rows: MIDWINTER.shop.rows.map((r) => {
-      const t = getFurnitureType(r.id);
+      const t = stallPiece(r.id);
       const bought = shop.bought[r.id] ?? 0;
       const left = Math.max(0, r.stock - bought);
-      return { id: r.id, name: t.name, rank: t.rank, price: r.price, stock: r.stock, bought, left, canBuy: open && left > 0 && tickets >= r.price };
+      return { id: r.id, kind: t.kind, name: t.name, rank: t.rank, price: r.price, stock: r.stock, bought, left, canBuy: open && left > 0 && tickets >= r.price };
     }),
   };
 }
@@ -121,7 +132,7 @@ export function buyMidwinterStall(state: GameState, id: string, at: number, forc
   if ((state.player.materials[MIDWINTER_TICKET] ?? 0) < row.price) return { ok: false, problem: 'tickets' };
   const paid = applyChange(
     state,
-    { reason: 'event', materials: { [MIDWINTER_TICKET]: -row.price } as Partial<Record<MaterialId, number>>, addFurniture: [id], note: `${MIDWINTER.id}:stall` },
+    { reason: 'event', materials: { [MIDWINTER_TICKET]: -row.price } as Partial<Record<MaterialId, number>>, ...(stallPiece(id).kind === 'clothing' ? { addClothing: [id] } : { addFurniture: [id] }), note: `${MIDWINTER.id}:stall` },
     at,
   );
   if (!paid) return { ok: false, problem: 'tickets' };

@@ -21,6 +21,7 @@ import {
   MIDWINTER_TICKETS_WARM_BONUS,
   MIDWINTER_YEAR,
 } from '../config.ts';
+import { getClothing } from '../clothing.ts';
 import { FURNITURE_TYPES } from '../furniture.ts';
 import { getDrinkType, isDrinkId, isMaterialId } from '../materials.ts';
 import { MIDWINTER, midwinterOpen } from './midwinter.ts';
@@ -43,7 +44,7 @@ const HOOKS = ['serve', 'serveTag', 'lanternLit', 'treeFelled'];
 const KINDS = ['week', 'day', 'fair'];
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
-const isItem = (id: string) => isMaterialId(id) || FURNITURE_TYPES.some((f) => f.id === id);
+const isItem = (id: string) => isMaterialId(id) || FURNITURE_TYPES.some((f) => f.id === id) || getClothing(id) !== undefined;
 /** Every key anywhere in a value (to prove a row never names gems or gold). */
 const keysOf = (v: unknown): string[] =>
   Array.isArray(v) ? v.flatMap(keysOf) : v && typeof v === 'object' ? Object.entries(v).flatMap(([k, x]) => [k, ...keysOf(x)]) : [];
@@ -138,7 +139,8 @@ describe('EF10 event frame: every row', () => {
         for (const r of def.stall) {
           expect(Number.isInteger(r.stock) && r.stock >= 1, r.item).toBe(true);
           expect(Number.isInteger(r.price) && r.price >= 1, r.item).toBe(true);
-          expect(FURNITURE_TYPES.some((f) => f.id === r.item), r.item).toBe(true);
+          // EI-A3: a stall row is limited decor or a limited wardrobe piece (the Midwinter fur mantle)
+          expect(FURNITURE_TYPES.some((f) => f.id === r.item) || getClothing(r.item) !== undefined, r.item).toBe(true);
         }
       });
 

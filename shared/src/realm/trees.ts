@@ -37,6 +37,7 @@ import { getTreeKind, isTreeKindId, saplingOf, TREE_DATA, treeKindOfSapling, typ
 import type { MaterialId, Rank, Rng, TreeKindId } from '../types.ts';
 import { fellRoll } from '../woodcut.ts';
 import { grantXp } from '../xp.ts';
+import { recordTreeFelled } from '../hats.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { getCell, inside, isSolid, kindOf, R_AIR, R_BEDROCK, R_GRASS, type RealmCell, type RealmGrid } from './grid.ts';
 import { isRoofKind, isStairKind, realmSoilHost } from './kinds.ts';
@@ -334,7 +335,7 @@ export function chopRealmTree(state: GameState, g: RealmGrid, host: RealmCell, a
   const next = { ...trees };
   if (tree.wild) next[key] = { kind: tree.kind, hits: 0, felledAt: at };
   else delete next[key];
-  let s = grantXp(withTrees(paid, next), { t: 'tree' }, at);
+  let s = recordTreeFelled(grantXp(withTrees(paid, next), { t: 'tree' }, at), at);
   if (ground) s = popRealmBreakDrops(s, trunkOf(host), loot, 'chop', at);
   return { ok: true, kind: 'felled', state: s, tree: { ...tree, hits: 0, stage: tree.wild ? 'stump' : tree.stage }, loot, rank };
 }

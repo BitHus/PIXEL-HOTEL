@@ -17,6 +17,7 @@ import { gemDrop } from './gems.ts';
 import { applyChange } from './ledger.ts';
 import { dropLying, popBreakDrops } from './roomDrops.ts';
 import { grantXp } from './xp.ts';
+import { grantEarnedHats } from './hats.ts';
 import { CROP_TYPES, isSeedId } from './materials.ts';
 import { isFoodSeed, seedGrowMs, seedGrows, seedRank } from './seeds.ts';
 import { pairKey } from './spliceData.ts';
@@ -314,6 +315,8 @@ export function harvestToState(state: GameState, plant: Plant, roll: HarvestRoll
   if (roll.recipe && !player.splicesFound.includes(roll.recipe)) player = { ...player, splicesFound: [...player.splicesFound, roll.recipe] };
   // SK-2: xp by the seed's rank, plus a bonus the first time a splice result seed is made.
   let done = grantXp(where.remove({ ...paid, player }), { t: 'harvest', rank: seedRank(plant.seed) }, at);
+  // MI-10 Greenfinger: a newly found recipe may earn the leaf jerkin or the vine wrap (hats.ts deeds).
+  if (roll.recipe && !paid.player.splicesFound.includes(roll.recipe)) done = grantEarnedHats(done, at);
   if (where.pop) done = where.pop(done, materials, reason);
   // (A result still lying on a floor, not picked up yet, is not a first any more.)
   // LR1: a block splice counts as a first when neither its seed nor its block was seen (nor lies on a floor).
