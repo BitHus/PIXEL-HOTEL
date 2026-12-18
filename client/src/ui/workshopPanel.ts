@@ -49,6 +49,10 @@ import {
   rodUpgradeCost,
   ROD_UPGRADES_ENABLED,
   type RodUpgrade,
+  pickUpgradesFor,
+  pickUpgradeCost,
+  PICK_UPGRADES_ENABLED,
+  type PickUpgrade,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -69,6 +73,8 @@ export interface WorkshopHooks {
   forge(piece: GearPiece): void;
   /** F-A: fits a rod fitting (rodUpgrades.ts) through GameAPI.forge(id). Absent = no fittings listed (the frozen 2D game). */
   rodUpgrade?(u: RodUpgrade): void;
+  /** M-C: fits a pick fitting (pickUpgrades.ts) through GameAPI.forge(id). Absent = no pick fittings listed (the frozen 2D game). */
+  pickUpgrade?(u: PickUpgrade): void;
   /** SH7: one bench try (GameAPI.benchTry). Absent = no Bench tab (the frozen 2D game). */
   benchTry?(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
 }
@@ -142,6 +148,15 @@ export function rodUpgradeEffect(u: RodUpgrade): string {
   if (e.strikeMs) return `The bobber stays under ${e.strikeMs} ms longer: more time to hook.`;
   if (e.boxBonus) return `The catch box is ${e.boxBonus} wider.`;
   if (e.gravityScale) return `The catch box falls ${Math.round((1 - e.gravityScale) * 100)}% slower.`;
+  return '';
+}
+
+/** M-C: what a pick fitting does, in words (one effect each). */
+export function pickUpgradeEffect(u: PickUpgrade): string {
+  const e = u.effect;
+  if (e.findHitsLess) return `Buried crates and cracked walls need ${e.findHitsLess} fewer hits.`;
+  if (e.geodeTapsLess) return `A geode opens with ${e.geodeTapsLess} timed tap${e.geodeTapsLess === 1 ? '' : 's'} less.`;
+  if (e.rhythmLateMs) return `The pick beat stays open ${e.rhythmLateMs} ms longer: timed taps come easier.`;
   return '';
 }
 
@@ -314,17 +329,21 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       }
       box.append(t);
     });
-    if (slot === 'rod' && current && hooks.rodUpgrade && ROD_UPGRADES_ENABLED) for (const u of rodUpgradesFor(current.id)) box.append(fittingRow(u, p));
+    if (slot === 'rod' && current && hooks.rodUpgrade && ROD_UPGRADES_ENABLED)
+      for (const u of rodUpgradesFor(current.id)) box.append(fittingRow(u, rodUpgradeCost(u), rodUpgradeEffect(u), materialIconUrl(u.thing), p, () => hooks.rodUpgrade?.(u)));
+    // M-C: the pick fittings the owned pickaxe can take (its tier and below), under the pickaxe tree.
+    if (slot === 'pickaxe' && current && hooks.pickUpgrade && PICK_UPGRADES_ENABLED)
+      for (const u of pickUpgradesFor(p.gear)) box.append(fittingRow(u, pickUpgradeCost(u), pickUpgradeEffect(u), materialIconUrl(Object.keys(u.finds).at(-1) as MaterialId), p, () => hooks.pickUpgrade?.(u)));
     return box;
   };
-  /** F-A: one rod fitting under the rod you own: what it does, what it uses (bars, caught fish, a fished-up thing), Fit. */
-  const fittingRow = (u: RodUpgrade, p: Player): HTMLElement => {
-    const owned = p.gear.includes(u.id);
-    const cost = Object.entries(rodUpgradeCost(u)) as [MaterialId, number][];
+  /** F-A / M-C: one fitting under the rod or pickaxe you own: what it does, what it uses (bars + fish and a thing, or mine finds), Fit. */
+  const fittingRow = (u: { id: string; name: string }, costList: Partial<Record<MaterialId, number>>, effect: string, icon: string, p: Player, fit: () => void): HTMLElement => {
+    const owned = p.gear.includes(u.id as never);
+    const cost = Object.entries(costList) as [MaterialId, number][];
     const ready = cost.every(([id, n]) => (p.materials[id] ?? 0) >= n);
     const t = el('div', `forge-tier ${owned ? 'done' : 'next'}`);
     const info = el('div', 'catalog-info');
-    info.append(el('div', 'catalog-name', owned ? `${u.name} (fitted)` : u.name), el('div', 'catalog-sub', rodUpgradeEffect(u)));
+    info.append(el('div', 'catalog-name', owned ? `${u.name} (fitted)` : u.name), el('div', 'catalog-sub', effect));
     if (!owned) {
       const needs = el('div', 'recipe-needs');
       for (const [id, n] of cost) {
@@ -333,9 +352,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       }
       info.append(needs);
     }
-    t.append(iconSlot(img(materialIconUrl(u.thing))), info);
+    t.append(iconSlot(img(icon)), info);
     if (!owned) {
-      const b = textButton('Fit', () => hooks.rodUpgrade?.(u), 'forge-go');
+      const b = textButton('Fit', fit, 'forge-go');
       b.disabled = !ready;
       t.append(b);
     }

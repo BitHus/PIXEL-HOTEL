@@ -11,6 +11,7 @@ import {
   chop,
   fishDone,
   applyChange,
+  baitKept,
   baitOk,
   baitPool,
   FISH_FAMILIES,
@@ -110,7 +111,8 @@ export const lakesideApi = {
       // streak shorten the wait, and the perfect strike window is set (fishSpots.ts).
       const cast = FISH_DEPTH_ENABLED && h.fishCastAt ? castWaterAt(h.fishCastAt, h.now()) : null;
       const s = newWaterSession('lake', h.rng, h.state.player.gear, bonusesOf(h.state.player), cast ? castPool(cast, pool) : pool);
-      h.fish = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
+      const lake = FISH_DEPTH_ENABLED ? lakeCastSession(s, cast, h.fishStreak) : s;
+      h.fish = bait ? { ...lake, bait: bait.dish } : lake; // BAIT KEPT (fishEscape.ts): remembered for a perfect escape
     }
     return structuredClone(h.fish);
   },
@@ -123,9 +125,19 @@ export const lakesideApi = {
     let gains: GainList = [];
     let pondRenown: FishUpdate['pondRenown'];
     let streak: number | undefined;
+    let baitBack: string | undefined;
     if (next.phase === 'done') {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
+      // BAIT KEPT (fishEscape.ts): a perfect hook that got away gives the dish back (only what the cast used).
+      const keep = baitKept(next);
+      if (keep) {
+        const back = applyChange(h.state, { reason: 'fish', materials: { [keep]: 1 } as Partial<Record<MaterialId, number>>, note: `bait back ${keep}` }, h.now());
+        if (back) {
+          h.commit(back);
+          baitBack = keep;
+        }
+      }
       // F2: the lake's catch streak (realm water keeps none).
       if (FISH_DEPTH_ENABLED && !h.inRealm && next.outcome) {
         h.fishStreak = nextStreak(h.fishStreak, next.outcome, next.quick === true);
@@ -149,7 +161,7 @@ export const lakesideApi = {
         }
       }
     }
-    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}) };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {

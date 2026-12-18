@@ -388,6 +388,8 @@ export interface FishUpdate {
   pondRenown?: PondRenownGain;
   /** F2 (lake, FISH_DEPTH_ENABLED): the catch streak after this line ended (present only when the line ended). */
   streak?: number;
+  /** BAIT KEPT (fishEscape.ts): the bait dish that came back to the bag (a perfect hook, then the fish got away). */
+  baitBack?: string;
 }
 
 /**

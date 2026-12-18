@@ -16,6 +16,7 @@ import {
   type FishInput,
   type FishUpdate,
   type GameState,
+  applyChange,
 } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
@@ -105,5 +106,49 @@ describe('F2 streak through the GameAPI', () => {
     const miss = await play(api, true);
     expect(miss.session.outcome).toBe('missed');
     expect(miss.streak).toBe(0);
+  });
+});
+
+describe('BAIT KEPT through the GameAPI', () => {
+  async function baited(seed: number): Promise<LocalGameAPI> {
+    const state: GameState = { ...applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { roasted_turnip: 1 } }, 0)!, playerCreated: true };
+    const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(state, 0) }), clock, seededRng(seed)).api;
+    await api.enterRoom((await api.getPlayer()).lakesideRoomId);
+    return api;
+  }
+  /** Taps the moment the bobber dips (a perfect hook), then never holds: the fish gets away. */
+  async function hookAndLetGo(api: LocalGameAPI): Promise<FishUpdate> {
+    for (let k = 0; k < 3000; k++) {
+      const cur = (await api.fishStep([], 0))!.session;
+      const u = (await api.fishStep(cur.phase === 'bite' ? [{ t: 'tap' }] : [], FISH_TICK_MS))!;
+      if (u.session.phase === 'done') return u;
+    }
+    throw new Error('never ended');
+  }
+
+  it('a perfect hook that got away gives the dish back (ledger fish, note bait back); a missed bite does not', async () => {
+    const api = await baited(5);
+    const s = await api.fishStart({ dish: 'roasted_turnip', family: 'pond' });
+    expect(s?.bait).toBe('roasted_turnip');
+    expect((await api.getPlayer()).materials.roasted_turnip).toBeUndefined();
+    const u = await hookAndLetGo(api);
+    expect(u.session.outcome).toBe('escaped');
+    expect(u.session.perfect).toBe(true);
+    expect(u.baitBack).toBe('roasted_turnip');
+    const p = await api.getPlayer();
+    expect(p.materials.roasted_turnip).toBe(1);
+    t += 5000;
+    await api.fishStart({ dish: 'roasted_turnip', family: 'pond' });
+    const miss = await play(api, true);
+    expect(miss.session.outcome).toBe('missed');
+    expect(miss.baitBack).toBeUndefined();
+    expect((await api.getPlayer()).materials.roasted_turnip).toBeUndefined();
+  });
+
+  it('a cast without bait has nothing to give back', async () => {
+    const api = await baited(5);
+    expect((await api.fishStart())?.bait).toBeUndefined();
+    expect((await hookAndLetGo(api)).baitBack).toBeUndefined();
+    expect((await api.getPlayer()).materials.roasted_turnip).toBe(1);
   });
 });

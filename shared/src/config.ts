@@ -261,3 +261,4 @@ export * from './config/pitcher.ts';
 export * from './config/snow.ts';
 export * from './config/runTally.ts';
 export * from './config/rodUpgrades.ts';
+export * from './config/pickUpgrades.ts';

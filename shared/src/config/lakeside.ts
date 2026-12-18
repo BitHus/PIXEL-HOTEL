@@ -244,3 +244,9 @@ export const LAKE_LEAF_GAP_MS = 6000;
 export const TOWN_PARK_ENABLED = true;
 /** The park's name where the lakeside was called 'Lake and woods' (Travel pin, ribbon, cards) while the park is on. */
 export const TOWN_PARK_NAME = 'Town park';
+/** F-E THE ONE THAT GOT AWAY (fishEscape.ts, display only): an escaped fish whose size is at least this far up its species' range
+ *  (0..1) is called 'a big one'. */
+export const FISH_BIG_ESCAPE_T = 0.7;
+/** BAIT KEPT (fishEscape.ts): a baited lake cast that was hooked PERFECTLY and then escaped gives the bait dish back (ledger 'fish').
+ *  Kill switch. It only returns what the cast used, never adds: gems per hour can only fall short of a catch. */
+export const FISH_BAIT_KEPT_ENABLED = true;
