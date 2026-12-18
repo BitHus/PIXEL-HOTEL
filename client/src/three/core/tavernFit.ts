@@ -1,0 +1,60 @@
+// TAVERN FIT (T19-2, owner 19 Dec "the starter tavern must be exactly right"): the phone first view of the tavern. The room is a wide
+// diamond on a tall screen, so the WIDTH decides the zoom: the picture uses the whole width (a small margin, no reserved right column:
+// the corner stack hangs above the room top and the compass sits in the left column under the guide pill) and the room sits in the
+// MIDDLE of the band between the top HUD and the hotbar (it sat low with about 45% empty sky above). Pure screen maths (CSS px);
+// firstView3d.ts projects the points, zooms and pans by the result. No rules here.
+import type { Rect, ScreenBox } from './arrivalFrame.ts';
+import { FREE_BOTTOM, FREE_TOP } from './freeArea.ts';
+
+/** Side margin (CSS px) left and right of the tavern picture on a phone. */
+export const TAVERN_SIDE_PAD = 8;
+/** Room kept round what must be seen (px), so nothing touches an edge. */
+export const TAVERN_KEEP_PAD = 14;
+/**
+ * The whole room (back rooms, kitchen side and the far floor corners) is shown when that zoom is at least this share of the zoom that
+ * shows only what must be seen; otherwise the must-see zoom wins and the room's far corners may fall off.
+ */
+export const WHOLE_ROOM_SHARE = 0.9;
+
+/** The band the tavern is framed in: the full width minus a small margin, from under the top HUD to above the hotbar. */
+export function tavernArea(width: number, height: number): Rect {
+  return { x: TAVERN_SIDE_PAD, y: FREE_TOP, w: Math.max(120, width - 2 * TAVERN_SIDE_PAD), h: Math.max(120, height - FREE_TOP - FREE_BOTTOM) };
+}
+
+/** The same band shrunk by TAVERN_KEEP_PAD on every side: what must be seen is fitted into this. */
+export function keepArea(a: Rect): Rect {
+  return { x: a.x + TAVERN_KEEP_PAD, y: a.y + TAVERN_KEEP_PAD, w: Math.max(1, a.w - 2 * TAVERN_KEEP_PAD), h: Math.max(1, a.h - 2 * TAVERN_KEEP_PAD) };
+}
+
+/**
+ * The tavern zoom from nested fits: `fits[0]` = the fit of what must be seen (work line, door mat, rugs, avatar), each next one the fit
+ * with more added (the stove side, then the whole room). As large as possible with fits[0] on screen; a wider set is taken while its
+ * fit is at least WHOLE_ROOM_SHARE of fits[0] (it costs little); never above `cap` and never below `floor`.
+ */
+export function tavernZoom(fits: readonly number[], cap: number, floor: number): number {
+  const first = fits[0];
+  if (first === undefined) return Math.max(floor, cap);
+  let z = first;
+  for (const f of fits.slice(1)) if (f >= first * WHOLE_ROOM_SHARE) z = Math.min(z, f);
+  return Math.max(floor, Math.min(cap, z));
+}
+
+/** Centre `c` of [lo, hi] clamped so the span [s0, s1] moved by the result stays in [lo, hi] (a span too wide is centred). */
+function axisShift(lo: number, hi: number, room0: number, room1: number, s0: number, s1: number): number {
+  const want = (lo + hi) / 2 - (room0 + room1) / 2;
+  const min = lo - s0;
+  const max = hi - s1;
+  if (min > max) return (min + max) / 2;
+  return Math.min(max, Math.max(min, want));
+}
+
+/**
+ * The shift (px; the picture moves by it) that centres the room box in `area` on both axes, then slides it as little as needed so the
+ * must-see box stays inside `area`. A must-see box wider (or taller) than the area is centred on that axis.
+ */
+export function tavernShift(area: Rect, room: ScreenBox, need: ScreenBox): { dx: number; dy: number } {
+  return {
+    dx: axisShift(area.x, area.x + area.w, room.x0, room.x1, need.x0, need.x1),
+    dy: axisShift(area.y, area.y + area.h, room.y0, room.y1, need.y0, need.y1),
+  };
+}

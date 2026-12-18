@@ -15,6 +15,7 @@ import { hasChosenYaw } from './cameraPrefs.ts';
 import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
 import { edgeArea, FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
+import { keepArea, tavernArea, tavernShift, tavernZoom } from './tavernFit.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
 const AV_PAD = 0.7;
@@ -30,6 +31,8 @@ const PHONE_ROOM_ZOOM = 1.05;
  * working piece is framed with this much room round it (units), and the tavern frames into the area clear of the right column (edgeArea).
  */
 const WORK_PAD = 0.45;
+/** T19-2: half the side (units) of the box kept round a rug's centre: a 3 x 2 cell rug either way round, plus 0.3. */
+const RUG_HALF = 1.8;
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
 /**
  * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
@@ -121,12 +124,7 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
   const phoneZoom = (): void => {
     if (!isPhoneSize() || rig.camera.zoom >= PHONE_ROOM_ZOOM) return;
     if (view.room.kind === 'shop') {
-      // T15B-5: the whole work line (bar, taps, register, barrel, stove) with the avatar and, on a bar start, the first guest's table (the
-      // focus is the midpoint of avatar and table), at most PHONE_ROOM_ZOOM, never below the tavern's phone floor.
-      const pts = workPoints();
-      if (focus) pts.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
-      // The arrival search keeps the own avatar inside and shows as much of the work line and the floor as the zoom allows.
-      settleArrival([...pts, ...tavernExtras()], PHONE_ROOM_ZOOM, [], TAVERN_FIT_ZOOM_MIN);
+      tavernPhoneFrame();
       return;
     }
     if (!focus) {
@@ -190,6 +188,19 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     const s = arrivalShift(free, outline(), project(interest), a, fill, wallHOf(view.room.kind) > 0 ? LOW_THIRD_WEIGHT : 0);
     if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
+  /** T19-2: the kitchen side of the first view: the stove (the cook step), ground and 1.2 up with WORK_PAD round it. */
+  const kitchenPoints = (): THREE.Vector3[] => {
+    const pts: THREE.Vector3[] = [];
+    for (const i of view.items) {
+      if (i.typeId !== 'stove') continue;
+      const c = view.centreOf(i.uid);
+      if (!c) continue;
+      for (const [ox, oz] of [[-WORK_PAD, -WORK_PAD], [WORK_PAD, WORK_PAD], [-WORK_PAD, WORK_PAD], [WORK_PAD, -WORK_PAD]] as const) {
+        pts.push(new THREE.Vector3(c.x / U + ox, 0, c.y / U + oz), new THREE.Vector3(c.x / U + ox, 1.2, c.y / U + oz));
+      }
+    }
+    return pts;
+  };
   /** T19-1: what the tavern's first view must show besides the work line: the front door mat and the rugs (ground corners). */
   const tavernExtras = (): THREE.Vector3[] => {
     const m = doorZoneRect(view.room);
@@ -197,9 +208,33 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     for (const i of view.items) {
       if (i.typeId !== 'rug') continue;
       const c = view.centreOf(i.uid);
-      if (c) for (const [ox, oz] of [[-2.6, -1.6], [2.6, 1.6], [-2.6, 1.6], [2.6, -1.6]] as const) pts.push(new THREE.Vector3(c.x / U + ox, 0, c.y / U + oz));
+      // T19-2: the rug's own footprint (3 x 2 cells, either way round) plus a little; 2.6 x 1.6 reached past the room's edge.
+      if (c) for (const [ox, oz] of [[-RUG_HALF, -RUG_HALF], [RUG_HALF, RUG_HALF], [-RUG_HALF, RUG_HALF], [RUG_HALF, -RUG_HALF]] as const) pts.push(new THREE.Vector3(c.x / U + ox, 0, c.y / U + oz));
     }
     return pts;
+  };
+  /**
+   * T19-2 (owner 19 Dec, 412x915 and 360x780: the tavern sat low with ~45% empty sky, the left rug on the edge): the phone tavern view.
+   * Must be seen: the work line (bar, taps, register, brewing barrel) with the avatar, the front door mat, the rugs and, on a bar start,
+   * the first guest's table (about zoom 0.46 on both phones). The stove side, then the whole room, join while they cost little zoom (the
+   * stove needs about 0.31, the whole room about 0.25: the avatar would be a speck, core/tavernFit.ts). Then the room box sits in the
+   * middle of the band between the top HUD and the hotbar, slid only as far as keeps the must-see part on screen.
+   */
+  const tavernPhoneFrame = (): void => {
+    const keepIn = keepArea(tavernArea(innerWidth, innerHeight));
+    const need = [...workPoints(), ...tavernExtras()];
+    if (focus) need.push(new THREE.Vector3(2 * focus.x - me.pos.x / U, 0, 2 * focus.z - me.pos.y / U), new THREE.Vector3(2 * focus.x - me.pos.x / U, 1.2, 2 * focus.z - me.pos.y / U));
+    const wh = wallHOf(view.room.kind);
+    const whole = floorPoints().flatMap((p) => [p, new THREE.Vector3(p.x, wh, p.z)]);
+    const withKitchen = [...need, ...kitchenPoints()];
+    const fits = [need, withKitchen, [...withKitchen, ...whole]].map((pts) => rig.frame(pts, keepIn, PHONE_ROOM_ZOOM));
+    const z = tavernZoom(fits, PHONE_ROOM_ZOOM, TAVERN_FIT_ZOOM_MIN);
+    if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
+    const room = screenBox(outline());
+    const must = screenBox(project(need));
+    if (!room || !must) return;
+    const s = tavernShift(keepIn, room, must);
+    if (Math.abs(s.dx) > 0.5 || Math.abs(s.dy) > 0.5) rig.pan(s.dx, s.dy, true);
   };
   /** DB-5: in the Grand Hotel lobby, arriving by the front door, the mat's corners (ground) stay on screen with the avatar (it was cut off). */
   const lobbyMat = (room: Room): THREE.Vector3[] => {
@@ -232,6 +267,8 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
       // 18E-4 (tester 18 Dec E): an own hotel room (not the lobby) frames its floor and walls too, not only the avatar (an empty suite
       // showed planks and one wall strip); its phone floor is SUITE_PHONE_ZOOM.
       else if (!arrive && isOwnRoom(room)) settleArrival([...roomPoints(), ...floorPoints(), ...floorPoints().map((p) => new THREE.Vector3(p.x, wallHOf(room.kind), p.z))], 1, [], SUITE_PHONE_ZOOM);
+      // T19-2: the tavern on a phone (first view and every arrival) uses the tavern fit.
+      else if (!arrive && room.kind === 'shop' && isPhoneSize()) tavernPhoneFrame();
       else settleArrival(arrive ?? (room.kind === 'shop' ? [...workPoints(), ...tavernExtras()] : roomPoints()), arrive ? ARRIVAL_MAX_ZOOM : 1, lobbyMat(room), arrive ? PHONE_ROOM_ZOOM : phoneFloorOf(room.kind));
     },
   };
