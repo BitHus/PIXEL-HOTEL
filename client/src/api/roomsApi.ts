@@ -2,7 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
-  furnishInn, furnishCellar, tidyStarterInn,
+  furnishInn, furnishCellar, tidyStarterInn, grantRankWear,
   emoteAllowed,
   emoteAfterState,
   emoteAt,
@@ -74,7 +74,8 @@ export function prepareInn(h: LocalGameAPI): void {
   if (h.state.run) return;
   const at = h.now();
   // OP-1: an old untouched starter layout is tidied first (starterTidy.ts), so a new-pose start table can still be furnished.
-  const next = furnishCellar(furnishInn(tidyStarterInn(h.state, at), at), at);
+  // EI-A3 piece 19: a save that collected renown rank 2 before it had the keg pack gets it once (renown.ts grantRankWear).
+  const next = grantRankWear(furnishCellar(furnishInn(tidyStarterInn(h.state, at), at), at), at);
   if (next === h.state) return;
   h.commit(next);
   h.tavernGrid = null;

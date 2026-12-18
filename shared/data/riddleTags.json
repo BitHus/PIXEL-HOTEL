@@ -75,7 +75,15 @@
     "stuffed_cabbage": ["warm", "savoury"],
     "squash_bake": ["warm", "sweet"],
     "plum_dumplings": ["warm", "sweet"],
-    "emberroot_roast": ["warm", "savoury"]
+    "emberroot_roast": ["warm", "savoury"],
+    "sunspot_fry": ["warm", "savoury"],
+    "shiner_glaze": ["warm", "sweet"],
+    "mistveil_soup": ["warm", "savoury"],
+    "tench_pie": ["warm", "savoury"],
+    "stormwhisker_stew": ["warm", "savoury"],
+    "gar_steak": ["warm", "savoury"],
+    "koi_glaze": ["warm", "sweet"],
+    "northlight_supper": ["cold", "savoury"]
   },
   "templates": {
     "root_pot": ["warm", "savoury"],

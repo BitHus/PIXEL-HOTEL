@@ -442,7 +442,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async chooseTavernLayout(mode: 'rearrange' | 'keep'): Promise<Room | null> { return tavernApi.chooseTavernLayout(this, mode); }
   async ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> { return tavernApi.ringBell(this); }
   async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }
-  async claimRenownRank(rank: number): Promise<{ gift: string | null; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }
+  async claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }
   async getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard> { return tavernApi.getCommissionBoard(this, tzOffsetMin); }
   async handInCommission(slot: number, tzOffsetMin: number): Promise<{ gems: number; renown: number; tickets?: number; tokensLost?: number } | { refused: CommissionRefusal }> { return tavernApi.handInCommission(this, slot, tzOffsetMin); }
   async handInAllCommissions(tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> { return tavernApi.handInAllCommissions(this, tzOffsetMin); }

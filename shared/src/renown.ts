@@ -7,6 +7,7 @@
 
 import renownData from '../data/renown.json';
 import { CLAW_TOKENS_RANK, COMFORT_GEMS, RENOWN_BACKFILL_MAX, RENOWN_BACKFILL_PER, RENOWN_BASE, RENOWN_PER_SEAT_TIER, RENOWN_PERFECT } from './config.ts';
+import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { menuBonus, menuBreadth } from './houseBonus.ts';
@@ -14,6 +15,8 @@ import { applyChange } from './ledger.ts';
 import { addClawTokens } from './claw.ts';
 import type { TavernState } from './tavern.ts';
 import type { LedgerEntry } from './types.ts';
+import { clothingCount } from './wardrobe.ts';
+import { isSeen } from './seen.ts';
 
 export interface RenownRank {
   rank: number;
@@ -24,6 +27,8 @@ export interface RenownRank {
   seats?: number;
   /** The gift: a furniture type id, given once when the rank is collected. */
   gift?: string;
+  /** EI-A3 piece 19 (18 Dec): a clothing id given once per account when the rank is collected (one wardrobe copy, same ledger line). */
+  wear?: string;
   /** Named unlocks shown as text: rank 1 the commission board (commissions.ts), rank 2 the cravings chalkboard (cravings.ts), later slices. */
   later?: string[];
 }
@@ -75,6 +80,7 @@ export function unlockLines(rank: number, guestMaxBefore = 8): string[] {
     lines.push(`Guest limit ${guestMaxBefore + before + k.seats}`);
   }
   if (k.gift) lines.push(`Gift: ${getFurnitureType(k.gift).name}`);
+  if (k.wear) lines.push(`Gift: ${getClothing(k.wear)?.name ?? k.wear}`);
   for (const t of k.later ?? []) lines.push(t);
   return lines;
 }
@@ -95,21 +101,39 @@ export function pendingRanks(t: Pick<TavernState, 'renown' | 'renownClaimed'>): 
 export type ClaimRefusal = 'not_reached' | 'claimed' | 'unknown';
 
 /** The player collects a reached rank: its gift (if any) goes into the bag once (ledger 'renown'); a rank without a gift is just marked seen. */
-export function claimRank(state: GameState, rank: number, at: number): { state: GameState; gift: string | null } | { refused: ClaimRefusal } {
+export function claimRank(state: GameState, rank: number, at: number): { state: GameState; gift: string | null; wear?: string } | { refused: ClaimRefusal } {
   const k = rankInfo(rank);
   if (!k) return { refused: 'unknown' };
   const t = state.tavern;
   if ((t.renown ?? 0) < k.renown) return { refused: 'not_reached' };
   if ((t.renownClaimed ?? []).includes(rank)) return { refused: 'claimed' };
   let s = state;
-  if (k.gift) {
-    const paid = applyChange(state, { reason: 'renown', addFurniture: [k.gift], note: `renown rank ${rank}: ${k.name}` }, at);
+  // EI-A3 piece 19: the rank's wearable (keg pack at rank 2) comes once per account: never again after it was traded away (Book).
+  const wear = k.wear && wearUnearned(state, k.wear) ? k.wear : undefined;
+  if (k.gift || wear) {
+    const paid = applyChange(state, { reason: 'renown', ...(k.gift ? { addFurniture: [k.gift] } : {}), ...(wear ? { addClothing: [wear] } : {}), note: `renown rank ${rank}: ${k.name}` }, at);
     if (!paid) return { refused: 'unknown' };
     s = paid;
   }
   const renownClaimed = [...(t.renownClaimed ?? []), rank].sort((a, b) => a - b);
   // F1: every rank collected earns CLAW_TOKENS_RANK tavern token(s) for the claw.
-  return { state: { ...s, tavern: addClawTokens({ ...s.tavern, renownClaimed }, CLAW_TOKENS_RANK) }, gift: k.gift ?? null };
+  return { state: { ...s, tavern: addClawTokens({ ...s.tavern, renownClaimed }, CLAW_TOKENS_RANK) }, gift: k.gift ?? null, ...(wear ? { wear } : {}) };
+}
+
+/** True while the player holds no copy of a rank wearable and never had one (not in the Book). */
+function wearUnearned(state: GameState, id: string): boolean {
+  return clothingCount(state.player, id) === 0 && !isSeen(state.player.seen, id);
+}
+
+/**
+ * EI-A3 piece 19 backfill: a save that collected a rank BEFORE the rank had a wearable gets it once (ledger 'renown'); the same state
+ * when there is nothing to give. Called where the game hands out deeds (hats.ts grantEarnedHats callers) and on a rank claim.
+ */
+export function grantRankWear(state: GameState, at: number): GameState {
+  const claimed = state.tavern.renownClaimed ?? [];
+  const fresh = RENOWN_RANKS.filter((k) => k.wear && claimed.includes(k.rank) && wearUnearned(state, k.wear)).map((k) => k.wear!);
+  if (fresh.length === 0) return state;
+  return applyChange(state, { reason: 'renown', addClothing: fresh, note: `renown wear ${fresh.join(',')}` }, at) ?? state;
 }
 
 /** What the Renown tab shows. */

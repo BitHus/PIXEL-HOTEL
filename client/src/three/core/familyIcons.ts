@@ -96,6 +96,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'sailor_cap', 'last_table_cap', 'last_table_waistcoat',
   // 18 Dec: the Woodsman's hatchet + EI-A3 pieces 20, 22, 24 (--set=clothes --ids=hatchet,pauldrons,fur_mantle,jester_cap)
   'hatchet', 'pauldrons', 'fur_mantle', 'jester_cap',
+  // EI-A3 piece 19 (18 Dec): the keg pack, renown rank 2 gift (--set=clothes --ids=keg_pack)
+  'keg_pack',
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
   'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
   'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',
@@ -152,6 +154,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'barley_bitter_aged', 'barley_bitter_vintage', 'barley_bitter_reserve', 'harvest_porter_aged', 'harvest_porter_vintage', 'harvest_porter_reserve',
   'plum_wine_aged', 'plum_wine_vintage', 'plum_wine_reserve', 'emberroot_toddy_aged', 'emberroot_toddy_vintage', 'emberroot_toddy_reserve',
   'barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast',
+  // MI-12b Shore Supper (18 Dec; fx/dishCharms3d.ts, --set=dish --ids=...)
+  'sunspot_fry', 'shiner_glaze', 'mistveil_soup', 'tench_pie', 'stormwhisker_stew', 'gar_steak', 'koi_glaze', 'northlight_supper',
   // MI-12 New waters and MI-14 Bard instruments
   'sunspot_bream', 'ember_shiner', 'mistveil_roach', 'clover_tench', 'stormwhisker', 'lodestone_gar', 'mirage_koi', 'northlight_char',
   'cork_float', 'rusty_key', 'message_bottle', 'seaglass_heart',

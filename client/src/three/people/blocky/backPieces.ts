@@ -229,6 +229,40 @@ export const BACK_MI6: Record<string, Piece> = {
   // the wrist that fans, a lower leaf that tucks), forest edges, lime midribs, a leafy knot on the back and two dew glints.
   greenleaf_wings: (f, a, b) => buildGreenleaf(f, a, b),
   dusk_wings: (f, a, b) => buildDusk(f, a, b),
+  // EI-A3 piece 19, rare (oak + gold): the KEG PACK (renown rank 2 gift). A fat oak keg stood upright on a walnut carrying frame,
+  // its lid and a foam-capped bung well over the head; dark iron hoops, the TOP hoop gold, a gold tap (SHEEN) sticking out past the
+  // right arm at the keg's foot, a little steel mug hung by its handle past the left arm; straps down the chest. About 270 triangles
+  // (back budget 280): the body is two banded prisms, every band and fitting a plain box.
+  keg_pack: (f, a, b) => {
+    const P = f.P;
+    const z = backZ(f) - 0.27;
+    const y0 = P.torsoH * 0.18;
+    const top = headTop(f) + 0.16;
+    const mid = (y0 + top) / 2;
+    const W = 0.52;
+    // the bulging body: two halves narrowing to the ends
+    f.span('chest', W, y0, mid, W, a, 0, z, { r: 0.12, top: 0.02, bot: 0.02, s: 1, taperBot: 0.8 });
+    f.span('chest', W, mid, top, W, a, 0, z, { r: 0.12, top: 0.02, bot: 0.02, s: 1, taperTop: 0.8 });
+    // hoops: iron at the foot and the belly, gold round the head
+    for (const [y, w] of [[y0 + 0.07, W * 0.86], [mid, W + 0.02]] as const) f.box('chest', w + 0.02, 0.05, w + 0.02, 'night', 0, y, z, { s: 0 });
+    f.box('chest', W * 0.86, 0.055, W * 0.86, b, 0, top - 0.07, z, { s: 0, kind: 'metal' });
+    // the lid, the bung and its foam head
+    f.box('chest', W * 0.74, 0.03, W * 0.74, 'walnut', 0, top + 0.005, z, { s: 0 });
+    f.box('chest', 0.09, 0.05, 0.09, 'walnut', 0.08, top + 0.035, z, { s: 0 });
+    f.ball('chest', 0.075, 'cream', 0.08, top + 0.08, z, 1.25, 0.85, 1.25, 1);
+    // the foot shelf it stands on and the straps
+    for (const [, sx] of SIDES) strap(f, sx, 'walnut');
+    f.box('chest', W + 0.06, 0.05, W * 0.7, 'walnut', 0, y0 - 0.02, z, { s: 0 });
+    // the gold tap at the keg's foot, out past the right arm, with its lever
+    const tx = W / 2 + P.torsoW * 0.18;
+    const ty = y0 + 0.16;
+    f.box('chest', tx * 0.9, 0.06, 0.06, b, tx / 2 + 0.05, ty, z, { s: 0, kind: 'metal' });
+    f.box('chest', 0.07, 0.11, 0.07, b, tx + 0.02, ty - 0.03, z, { r: 0.02, s: 1, kind: 'sheen' });
+    f.box('chest', 0.03, 0.12, 0.03, 'walnut', tx + 0.02, ty + 0.08, z, { s: 0, rz: -0.25 });
+    // a little steel mug hung by its handle, past the left arm
+    f.box('chest', 0.13, 0.15, 0.13, 'steel', -(W / 2 + 0.145), mid - 0.14, z, { s: 0 });
+    f.box('chest', 0.07, 0.09, 0.03, 'steel', -(W / 2 + 0.05), mid - 0.13, z, { s: 0 });
+  },
 };
 
 /** The bag pictures of the two wing pairs (fx/garmentCharms3d.ts): pinned open, upper plates raised by WING_ICON_RAISE. */

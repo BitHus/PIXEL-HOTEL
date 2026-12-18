@@ -7,7 +7,7 @@ import * as THREE from 'three';
 import { CROP_TYPES, paletteColor, type PaletteName } from '@pixel-hotel/shared';
 import { ISO_YAW0 } from '../core/isoCamera.ts';
 import { cropProduce } from '../blocks/cropModels3d.ts';
-import { C, ca, co, cy, sp, to, type Part, type V3 } from './charmGeo.ts';
+import { C, ca, co, cy, ic, sp, to, type Part, type V3 } from './charmGeo.ts';
 import { fishCharmParts } from './fishCharms3d.ts';
 
 const PI = Math.PI;
@@ -77,7 +77,7 @@ function pieDish(): Vessel {
   ] };
 }
 /** A closed crust on a pie dish (fluted edge of lumps). */
-function crust(top: number, lit = C.sand, dark = C.oak): Part[] {
+function crust(top: number, lit: string = C.sand, dark: string = C.oak): Part[] {
   const out: Part[] = [{ geo: cap(0.86, 1), c: lit, p: [0, top - 0.04, 0], s: [1, 0.34, 1] }];
   for (let i = 0; i < 16; i++) {
     const a = (i / 16) * PI * 2;
@@ -282,7 +282,57 @@ const FIXED: Readonly<Record<string, Build>> = {
     add(g, [...v.parts, ...glazeDrips(v.top + 0.25), ...[[0.45, 0.35], [0.5, -0.3], [-0.4, 0.45]].map(([f, r], i): Part => ({ geo: sp(0.07), c: i % 2 ? C.butter : C.orange, p: at(f!, r!, v.top + 0.5 + i * 0.12) }))],
       crop('emberroot', 1.2, at(0, -0.1, v.top), 0.2), crop('parsnip', 0.7, at(-0.2, 0.4, v.top + 0.05), -1.0));
   },
+  // MI-12b SHORE SUPPER (18 Dec): each dish shows its MI-12 fish (the bag fish, same-model rule). Rare things look rare: the three
+  // ultra rare dishes sit on a GOLD-rimmed plate or bowl with gold flecks; the Northlight supper adds an aurora ribbon over the char.
+  sunspot_fry: (g) => {
+    const v = plate();
+    add(g, [...v.parts, ...[[0.35, -0.4], [-0.3, -0.4], [0.4, 0.4]].map(([f, r]): Part => ({ geo: new THREE.BoxGeometry(0.24, 0.16, 0.24), c: C.amber, p: at(f!, r!, v.top + 0.1), r: [0, f! * 3, 0.2] })),
+      { geo: cy(0.16, 0.16, 0.04, 16), c: C.butter, p: at(-0.35, 0.45, v.top + 0.05) }, ...garnish(v)],
+      fish('sunspot_bream', 1.3, at(0.05, 0, v.top + 0.34), 0.12), crop('potato', 0.55, at(-0.4, -0.05, v.top), 0.2));
+  },
+  shiner_glaze: (g) => {
+    const v = plate(C.rust);
+    add(g, [...v.parts, ...glazeDrips(v.top + 0.25), ...[[0.45, 0.4], [-0.35, 0.45]].map(([f, r]): Part => ({ geo: sp(0.06), c: C.red, p: at(f!, r!, v.top + 0.06) }))],
+      fish('ember_shiner', 0.95, at(0.15, -0.2, v.top + 0.3), 0.15), fish('ember_shiner', 0.95, at(-0.15, 0.25, v.top + 0.3), -0.15), crop('carrot', 0.6, at(-0.4, -0.35, v.top), -1.0));
+  },
+  mistveil_soup: (g) => {
+    const v = bowl();
+    add(g, [...v.parts, ...surface(v, C.silver, C.white, [C.green, C.cream, C.green]), ...[[0.3, 0.25], [-0.25, 0.35]].map(([f, r]): Part => ({ geo: to(0.12, 0.05), c: C.lime, p: at(f!, r!, v.top + 0.04), r: [PI / 2, 0, 0] }))],
+      fish('mistveil_roach', 1.0, at(-0.15, 0.1, v.top + 0.36), -PI / 2 + 0.4));
+  },
+  tench_pie: (g) => {
+    const v = pieDish();
+    add(g, [...v.parts, ...crust(v.top, C.sand, C.forest), ...[[0.45, 0.35], [-0.4, -0.4]].map(([f, r]): Part => ({ geo: sp(0.12), c: C.lime, p: at(f!, r!, v.top + 0.2), s: [1.3, 0.4, 0.9] }))],
+      fish('clover_tench', 1.3, at(0.1, 0.1, v.top + 0.6), -PI / 2 + 0.2), crop('cabbage', 0.5, at(-0.45, 0.4, v.top), 0.2));
+  },
+  stormwhisker_stew: (g) => {
+    const v = bowl();
+    add(g, [...v.parts, { geo: to(0.79, 0.07), c: C.amber, p: [0, v.rim - 0.12, 0], r: [PI / 2, 0, 0] }, ...surface(v, C.dusk, C.steel, [C.sand, C.cream]), ...goldFlecks(v.top + 0.55)],
+      fish('stormwhisker', 1.35, at(-0.05, 0.05, v.top + 0.42), -PI / 2 + 0.35));
+  },
+  gar_steak: (g) => {
+    const v = plate(C.amber, C.cream);
+    add(g, [...v.parts, ...[-0.3, 0, 0.3].map((r): Part => ({ geo: ca(0.03, 0.9), c: C.walnut, p: at(0, r, v.top + 0.03), r: [PI / 2, ISO_YAW0, 0] })), ...goldFlecks(v.top + 0.55)],
+      fish('lodestone_gar', 1.6, at(0.05, 0, v.top + 0.34), 0.1), crop('parsnip', 0.65, at(-0.3, 0.45, v.top + 0.05), -1.0));
+  },
+  koi_glaze: (g) => {
+    const v = plate(C.amber, C.cream);
+    add(g, [...v.parts, ...glazeDrips(v.top + 0.25), ...goldFlecks(v.top + 0.55)],
+      fish('mirage_koi', 1.4, at(0.05, -0.05, v.top + 0.35), 0.12), crop('berry', 0.45, at(-0.35, 0.45, v.top), 0.2), crop('berry', 0.4, at(-0.45, 0.2, v.top), -0.3));
+  },
+  northlight_supper: (g) => {
+    const v = plate(C.amber, C.white);
+    add(g, [...v.parts, ...[[-0.35, 0.1], [-0.1, 0.1], [0.15, 0.1], [0.4, 0.1]].map(([f, r]): Part => ({ geo: ca(0.07, 0.5), c: C.lime, p: at(f!, r!, v.top + 0.06), r: [PI / 2, ISO_YAW0, 0] })),
+      // the aurora: two thin bent ribbons (cyan over orchid) arching over the fish, and gold flecks
+      { geo: to(0.7, 0.05, PI), c: C.cyan, p: at(-0.1, 0, v.top + 0.15), r: [0, ISO_YAW0 + 0.12, 0] },
+      { geo: to(0.58, 0.045, PI), c: C.orchid, p: at(-0.1, 0, v.top + 0.15), r: [0, ISO_YAW0 + 0.12, 0] }, ...goldFlecks(v.top + 0.8)],
+      fish('northlight_char', 1.4, at(0.05, -0.05, v.top + 0.36), 0.1), crop('butter_squash', 0.5, at(-0.35, -0.45, v.top), 0.2));
+  },
 };
+/** Ultra rare dishes (MI-12b): three small gold flecks floating over the food (the bag's 'this is special' read). */
+function goldFlecks(y: number): Part[] {
+  return [[0.25, -0.5, 0], [-0.3, 0.55, 0.15], [0.15, 0.6, 0.35], [-0.1, -0.55, 0.3]].map(([f, r, dy]): Part => ({ geo: ic(0.11), c: C.butter, p: at(f!, r!, y + dy!) }));
+}
 
 /** The free-slot templates: root_pot / root_roast / fruit_glaze / fish_pie + member. */
 function slotDish(id: string, g: THREE.Group): boolean {
@@ -309,7 +359,7 @@ function slotDish(id: string, g: THREE.Group): boolean {
   return true;
 }
 
-const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+|mudfin_fritters|minnow_skewers|smoked_dace|frostfin_on_leeks|peppered_pike|sturgeon_roast|stuffed_cabbage|emberroot_roast)$/;
+const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+|mudfin_fritters|minnow_skewers|smoked_dace|frostfin_on_leeks|peppered_pike|sturgeon_roast|stuffed_cabbage|emberroot_roast|sunspot_fry|shiner_glaze|gar_steak|koi_glaze|northlight_supper)$/;
 /** The dish charm model for a food id, or null. */
 export function dishModel(id: string): THREE.Group | null {
   const g = new THREE.Group();

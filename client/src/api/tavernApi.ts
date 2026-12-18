@@ -358,12 +358,12 @@ export const tavernApi = {
   },
 
   /** K1 slice 4: collects a reached renown rank (renown.ts claimRank). */
-  async claimRenownRank(h: LocalGameAPI, rank: number): Promise<{ gift: string | null; tokensLost?: number } | null> {
+  async claimRenownRank(h: LocalGameAPI, rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> {
     const r = claimRank(h.state, rank, h.now());
     if ('refused' in r) return null;
     const lost = clawTokensLostBy(h.state, r.state, CLAW_TOKENS_RANK); // AD7 #9: a full pouch is told, never silent
     h.commit(r.state);
-    return { gift: r.gift, ...(lost > 0 ? { tokensLost: lost } : {}) };
+    return { gift: r.gift, ...(r.wear ? { wear: r.wear } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
   },
 
   /** K1 slice 5: the commission board (commissions.ts); rolls empty and yesterday's filled slots first (saved). */
