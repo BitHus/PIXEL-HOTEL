@@ -303,3 +303,24 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
     --fish-bar-h: 84px;
   }
 }
+
+/* PK1 course on your land: the run timer (tap = stop the run). Coder placeholder look; artist may restyle. */
+#ui .course-chip3d.btn {
+  position: absolute;
+  z-index: 4;
+  pointer-events: auto;
+  touch-action: manipulation;
+  top: calc(56px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  padding: 0 14px;
+  border: 2px solid #feae34;
+  border-radius: 12px;
+  background: #262b44;
+  color: #fee761;
+  font: 15px var(--font);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#ui .course-chip3d.btn[hidden] { display: none; }

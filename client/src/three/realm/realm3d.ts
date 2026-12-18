@@ -120,6 +120,7 @@ import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } fr
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { createPierTrail } from './pierTrail3d.ts';
+import { createLandCourse3d } from './landCourse3d.ts';
 import { RareBlocks3d, type RareSpot } from '../blocks/rareBlocks3d.ts';
 import { realmRareSpots, realmRareSpotsChanged } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -571,6 +572,28 @@ export function setupRealm3d(h: Realm3dHooks) {
   homeButton.title = 'Back to your tavern';
   homeButton.addEventListener('click', () => { if (active && !respawning) h.portalUsed?.(); });
   h.ui.append(homeButton);
+  // PK1: a course from a Banner block to a Call bell (lanterns = checkpoints); a miss puts you back on the last checkpoint.
+  const course = createLandCourse3d(scene, {
+    ui: h.ui,
+    toast,
+    respawnAt(at) {
+      if (!walker) return;
+      input.reset();
+      walker.stop();
+      walker.place(at);
+      const body = { x: at.x + 0.5, y: at.y, z: at.z + 0.5 };
+      void api.realmStand(body);
+      cam.jumpTo(new THREE.Vector3(body.x, body.y + 0.8, body.z));
+    },
+    sound(kind) {
+      if (kind === 'finish') audio3d.toy('bell');
+      else if (kind === 'start' || kind === 'restart') audio3d.joy('clock', 1);
+      else if (kind === 'check') audio3d.toy('song', 4);
+      else if (kind === 'miss') audio3d.toy('spring', 0.3);
+    },
+    poke: (b) => toys.poke(b.x, b.y, b.z, clock),
+    cheer: () => me.c.gesture('cheer', 1200),
+  });
   // BW1: a route tap means one step, even with glass between the camera and the deck.
   const nextPlank = document.createElement('button');
   nextPlank.type = 'button';
@@ -937,6 +960,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (!active || respawning || !grid || !walker) return;
     respawning = true;
     pierTrail.cancelReturn();
+    course.reset();
     actionIntent++;
     try {
       input.reset();
@@ -979,6 +1003,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     walkingNow = false;
     clearPortal();
     input.reset();
+    course.reset();
     trees.reset();
     lanterns.reset();
     finds.clear();
@@ -1824,6 +1849,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         }
       }
       updatePlankButton();
+      if (!respawning) course.frame(grid, fc, !input.airborne, feet, me.c.root, performance.now());
       toys.update(t, feet);
       rares.update(dt, t, feet, skyNow ? skyNow.look.night : h.stage.night, prefersReducedMotion());
       if (forage.due(performance.now())) void loadForage();
@@ -1884,6 +1910,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       /** D27: the glowing blocks drawn with a glow shell and its strength now. */
       glows: () => ({ list: glows.list(), opacity: (glows.mesh.material as { opacity: number }).opacity }),
       pierTrail: pierTrail.inspect,
+      /** PK1: the land course run (phase, checkpoints, misses, best ms on this device, ghost shown). */
+      course: () => course.state(),
       gauges: () => toys.gauges(),
       /** RARE BLOCKS (7 Dec): rare+ blocks decorated, emblem bars, motes alive, draw calls. */
       rares: () => rares.stats(),
