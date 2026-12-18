@@ -94,6 +94,8 @@ export interface HubTile {
   link: string | null;
   /** The data's `since` day (a group: the newest of its sub-tiles); null = none. */
   since: string | null;
+  /** BIG-ALL-6, the event link only: the event's top line (days left, tickets, pieces in reach), shown as the tile's sub line. */
+  note?: string;
 }
 
 /** Pictures on one tile. */
@@ -141,7 +143,7 @@ export function hubMatches(f: HubFilter, g: HubGood): boolean {
 export interface HubContext {
   packsOnly?: boolean;
   /** The running season with a stall (its tile shows and takes the accent frame); null = none. */
-  season?: { id: string; name: string } | null;
+  season?: { id: string; name: string; line?: string } | null;
 }
 
 const leavesOf = (defs: readonly HubNodeDef[]): HubNodeDef[] => defs.flatMap((d) => (d.children ? leavesOf(d.children) : d.filter ? [d] : []));
@@ -191,7 +193,9 @@ export function buildHub(goods: readonly HubGood[], ctx: HubContext = {}, hub: H
   const season = ctx.season ?? null;
   if (season && hub.event) {
     const e = hub.event;
-    out.push({ id: e.id, name: e.name.replace('{season}', season.name), line: e.line, tint: e.tint, kind: 'link', count: 0, cover: ['glyph:event'], accent: true, children: [], goods: [], page: null, link: season.id, since: null });
+    // BIG-ALL-6: the event's own top line (days left, tickets, pieces in reach) is the tile's sub line (shown at every width).
+    const note = season.line ? { note: season.line } : {};
+    out.push({ ...note, id: e.id, name: e.name.replace('{season}', season.name), line: e.line, tint: e.tint, kind: 'link', count: 0, cover: ['glyph:event'], accent: true, children: [], goods: [], page: null, link: season.id, since: null });
   }
   if (hub.featured) {
     const f = hub.featured;
@@ -273,8 +277,9 @@ export function hubColumns(widthPx: number): 2 | 3 | 4 {
 }
 
 /** The tile's count line: '12 pieces', '1 piece', '' for a page or link (LF9: was 'things'). */
-export function hubCountText(t: Pick<HubTile, 'count' | 'kind'>): string {
-  if (t.kind === 'page' || t.kind === 'link') return '';
+export function hubCountText(t: Pick<HubTile, 'count' | 'kind' | 'note'>): string {
+  if (t.kind === 'link') return t.note ?? '';
+  if (t.kind === 'page') return '';
   return t.count === 1 ? '1 piece' : `${t.count} pieces`;
 }
 

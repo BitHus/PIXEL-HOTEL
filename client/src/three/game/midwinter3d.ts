@@ -20,6 +20,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
+import { eventTopLine, setEventTopLine } from './eventTop.ts';
 import { midwinterGoal } from './midwinterGoal.ts';
 import './midwinter3d.css';
 
@@ -78,7 +79,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   take.type = 'button';
   // EV3: the event stall (tickets from serving, limited decor; no earn cap on screen, the stall's stock is the limit).
   const stall = el('div', 'renown-card mw-stall');
-  shell.body.append(intro, tasks, recipe, reward, take, stall);
+  // BIG-ALL-6: the prizes come first (the top line, the reward and the stall), then the tasks, the recipe and the long intro.
+  const top = el('div', 'mw-top');
+  top.setAttribute('role', 'status');
+  shell.body.append(top, reward, take, stall, tasks, recipe, intro);
   panels.add('midwinter', shell.el);
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
@@ -203,6 +207,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall()]);
     draw(v);
     drawStall(s);
+    const line = v.ended ? '' : eventTopLine({ open: s.open, endMs: v.endMs, tickets: s.tickets, rows: s.rows }, Date.now());
+    top.textContent = line;
+    top.style.display = line ? '' : 'none';
+    setEventTopLine('midwinter', line);
     return v;
   }
 

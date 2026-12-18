@@ -95,6 +95,14 @@ describe('buildHub: the full catalog', () => {
     expect(all(on).filter((t) => t.accent)).toHaveLength(1);
     expect(on.slice(1).map((t) => t.id)).toEqual(tiles.map((t) => t.id));
   });
+  it('BIG-ALL-6: the season tile shows the event top line as its sub line when given, else no sub line', () => {
+    const plain = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter' } })[0];
+    const lead = buildHub(goods, { season: { id: 'midwinter', name: 'Midwinter', line: '12 days left.' } })[0];
+    expect(hubCountText(plain)).toBe('');
+    expect(hubCountText(lead)).toBe('12 days left.');
+    expect(lead.line).toBe(plain.line);
+    expect(lead.accent).toBe(true);
+  });
   it('never a real-money tile: no tile or earn line offers money for coins', () => {
     const words = [...all(tiles).flatMap((t) => [t.name, t.line]), ...SHOP_HUB.earn.flatMap((e) => [e.name, e.line])].join(' ').toLowerCase();
     expect(words).not.toMatch(/\$|€|euro|dollar|buy coins|buy gems/);
