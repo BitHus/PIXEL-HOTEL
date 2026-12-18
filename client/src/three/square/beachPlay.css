@@ -1,5 +1,5 @@
 #ui .shore-trip { position:fixed; inset:0; z-index:450; pointer-events:auto; touch-action:manipulation; font-family:var(--font); color:var(--ui-text,#ead4aa); }
-#ui:has(.shore-trip:not([hidden])) > :not(.shore-trip,.rot3d,.hotbar,.inv3d-back,.inv3d,.confirm-shade,.toast) { visibility:hidden !important; }
+#ui:has(.shore-trip:not([hidden])) > :not(.shore-trip,.rot3d,.hotbar,.inv3d-back,.inv3d,.confirm-shade,.toast,.hud3d-info,.hud3d-top,.hud3d-col,.gm3d-back) { visibility:hidden !important; }
 #ui:has(.shore-trip:not([hidden]):not([inert])) > .rot3d { z-index:451; }
 #ui:has(.shore-trip[inert]:not([hidden])) > .rot3d { visibility:hidden; }
 #ui:has(.shore-trip:not([hidden])) > .inv3d-back { z-index:452; }
@@ -53,3 +53,20 @@
   box-shadow: var(--ui-surface, 0 2px 0 #181425); padding: 4px 12px;
 }
 #ui .shore-trip .shore-bar .shore-back:active { transform: translateY(1px); }
+
+/* T18-2 (tester 18 Dec, 412x915): the beach kept no Menu, coins or Worlds. The top bar (chip, gem pill, Menu), the Menu popup and the
+   corner stack's Worlds disc stay over the trip like in every other place (Catalog and Build wait in town); the beach card sits under
+   the top bar and the compass under the card. While the trip is paused (bag open) they hide with it. */
+#ui:has(.shore-trip:not([hidden])) > :is(.hud3d-info,.hud3d-top,.hud3d-col) { z-index:451; }
+#ui:has(.shore-trip:not([hidden])) > .gm3d-back { z-index:457; }
+#ui:has(.shore-trip:not([hidden])) > .hud3d-col > :not([data-label="Worlds"]) { visibility:hidden !important; }
+#ui:has(.shore-trip[inert]:not([hidden])) > :is(.hud3d-info,.hud3d-top,.hud3d-col) { visibility:hidden !important; }
+#ui .shore-trip .shore-bar {
+  top: calc(64px + env(safe-area-inset-top));
+  /* The Worlds disc stands at the right under the top bar: the card keeps clear of its column (52 px + margins). */
+  left: max(10px, env(safe-area-inset-left)); right: calc(72px + env(safe-area-inset-right)); width: auto; max-width: 440px; transform: none;
+}
+@media (min-width:600px) and (orientation:landscape) {
+  #ui .shore-trip .shore-bar { left: auto; width: min(560px, 48vw); max-width: none; }
+}
+#ui:has(.shore-trip:not([hidden]):not([inert])) > .rot3d { top: calc(140px + env(safe-area-inset-top)) !important; }
