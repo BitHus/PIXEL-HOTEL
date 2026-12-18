@@ -61,7 +61,7 @@ describe('GP3-3 near-miss words', () => {
   });
   it('two of these belong together / one is used', () => {
     expect(read({ royal_jelly: 1, cloth: 4, pearl: 1 }).hint).toBe('pair');
-    expect(read({ pearl: 1, stone: 1 }).hint).toBe('one');
+    expect(read({ pearl: 1, bone: 1 }).hint).toBe('one'); // MI-11: stone alone makes the bird bath, so pearl + stone now reads 'extra'
   });
   it('nothing comes of it', () => {
     expect(read({})).toMatchObject({ hint: 'none', near: null });

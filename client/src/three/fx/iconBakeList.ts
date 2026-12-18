@@ -211,6 +211,9 @@ export const FURNITURE_ICONS: readonly string[] = [
   'shell_chime', 'boat_shelf', 'net_hammock', 'ship_in_bottle', 'tide_clock', 'pearl_table',
   // MI-14 Bard's Corner
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
+  // MI-11 Garden and Barn (models/gardenBarn.ts; bake: --set=furniture --ids=<the 12>)
+  'wheelbarrow', 'rain_barrel', 'crop_crates', 'hay_cart', 'picket_fence', 'bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well',
+  'pumpkin_scarecrow', 'rose_arch',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

@@ -1,0 +1,10 @@
+[
+  {"id": "picket_fence", "makes": "picket_fence", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 1}},
+  {"id": "bird_bath", "makes": "bird_bath", "makesKind": "furniture", "station": "carpentry", "inputs": {"stone": 4}},
+  {"id": "tool_rack", "makes": "tool_rack", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 3, "copper_bar": 1}},
+  {"id": "bee_skep", "makes": "bee_skep", "makesKind": "furniture", "station": "carpentry", "inputs": {"thatch": 4, "honey_root": 1}},
+  {"id": "sundial", "makes": "sundial", "makesKind": "furniture", "station": "carpentry", "inputs": {"stone": 4, "copper_bar": 1}},
+  {"id": "garden_well", "makes": "garden_well", "makesKind": "furniture", "station": "carpentry", "inputs": {"stone": 12, "wood": 4, "cloth": 1}},
+  {"id": "pumpkin_scarecrow", "makes": "pumpkin_scarecrow", "makesKind": "furniture", "station": "carpentry", "inputs": {"pumpkin": 2, "hay_bale": 2, "cloth": 1}},
+  {"id": "rose_arch", "makes": "rose_arch", "makesKind": "furniture", "station": "carpentry", "inputs": {"planks": 4, "berry": 3, "red_dye": 2}}
+]

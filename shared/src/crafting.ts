@@ -13,6 +13,8 @@ import minerLodgeRecipes from '../data/recipesMinerLodge.json';
 import fishersRestRecipes from '../data/recipesFishersRest.json';
 // MI-14 BARD'S CORNER (5 carpentry pieces: drum, lute stand, whistle rack, stage curtain, applause bell): shared/data/recipesBardsCorner.json.
 import bardsCornerRecipes from '../data/recipesBardsCorner.json';
+// MI-11 GARDEN AND BARN (8 carpentry pieces: fence, bird bath, tool rack, bee skep, sundial, garden well, pumpkin scarecrow, rose arch).
+import gardenBarnRecipes from '../data/recipesGardenBarn.json';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { styleKey } from './newPlayer.ts';
@@ -33,7 +35,7 @@ export interface Recipe {
   inputs: Partial<Record<MaterialId, number>>;
 }
 
-export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[])];
+export const RECIPES = [...(recipeData as Recipe[]), ...(bedchamberRecipes as Recipe[]), ...(minerLodgeRecipes as Recipe[]), ...(fishersRestRecipes as Recipe[]), ...(bardsCornerRecipes as Recipe[]), ...(gardenBarnRecipes as Recipe[])];
 
 /** True for a recipe whose result is a stackable item (dyes, stained glass), made again and again like furniture. */
 export function makesItem(recipe: Recipe): boolean {

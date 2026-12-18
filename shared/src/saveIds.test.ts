@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAVE_VERSION, createNewPlayer, readSave, toSaveText } from './index.ts';
+import { SAVE_VERSION, craft, createNewPlayer, getRecipe, readSave, toSaveText } from './index.ts';
 import { idsFingerprint, repairKnownIds } from './saveIds.ts';
 
 /**
@@ -12,6 +12,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   57: '483:6777db80', // + 10 blocks (granite, coast, orchard, waterside), 14 furniture types (stage, music, keepsakes), granite_seed, hurdy_gurdy_seed
   58: '531:d030e586', // + SPLICE TREE S1: 24 blocks (sand, chalk, flint, mortar, grit, lichen, 18 worked stone blocks) and their 24 seeds
   59: '609:5a76208c', // + SPLICE TREE S2: 39 blocks (kaolin, bog oak, terracotta, glaze, whetstone, rock salt, 33 glazed / carved / weathered blocks) and their 39 seeds
+  60: '621:6ce6d276', // + MI-11 GARDEN AND BARN: 12 furniture types (wheelbarrow ... rose arch)
 };
 
 describe('old client guard', () => {
@@ -71,5 +72,19 @@ describe('old client guard', () => {
     expect(r.ok && r.migrated).toBe(true);
     if (!r.ok) return;
     expect(r.state).toEqual(s);
+  });
+
+  it('MI-11 GARDEN AND BARN: a SAVE 59 save loads at 60 unchanged, and the new furniture survives repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const rich = { ...s, player: { ...s.player, materials: { ...s.player.materials, stone: 12, wood: 4, cloth: 1 } } };
+    const made = craft(getRecipe('garden_well'), rich, 1_500)!;
+    expect(made.items.some((i) => i.typeId === 'garden_well')).toBe(true);
+    const file = JSON.parse(toSaveText(made, 2_000)) as { version: number };
+    file.version = 59;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(made);
   });
 });

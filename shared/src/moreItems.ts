@@ -61,3 +61,11 @@ export const MI12_THINGS: readonly string[] = ['cork_float', 'rusty_key', 'messa
 export const BARDS_CORNER_PIECES: readonly string[] = [
   'stage_boards', 'song_stand', 'footlights', 'hand_drum', 'lute_stand', 'whistle_rack', 'stage_curtain', 'hurdy_gurdy', 'applause_bell',
 ];
+
+/** MI-11 GARDEN AND BARN: the 12 garden and yard pieces (shared/data/furniture/gardenBarn.json + recipesGardenBarn.json). Wheelbarrow,
+ *  rain barrel, crop crates and hay cart at Plank & Peg (farm_furniture, gem sinks); the other 8 from the workshop. placeIn 'both' (the farm
+ *  room takes them too). */
+export const GARDEN_BARN_PIECES: readonly string[] = [
+  'wheelbarrow', 'rain_barrel', 'crop_crates', 'hay_cart', 'picket_fence', 'bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well',
+  'pumpkin_scarecrow', 'rose_arch',
+];
