@@ -29,7 +29,7 @@
 }
 /* Phone, a panel open: a toast WITH a button (a pack's "Wear it") takes the whole top band, so the names and the button are not clipped. */
 @media (max-width: 700px) {
-  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action):not([hidden]) { display: flex; align-items: center; gap: 8px; left: 8px; right: 68px; max-width: none; max-height: 62px; width: auto; transform: none; background: #181425; z-index: 40; }
+  #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action):not([hidden]) { display: flex; align-items: center; gap: 8px; left: 8px; right: 68px; max-width: none; max-height: 62px; width: auto; transform: none; background: #181425; z-index: var(--z-toast, 40); }
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:has(.toast-action) .toast-text { flex: 1; min-width: 0; }
   #ui .toast.toast.ui-hud .toast-action { flex: none; min-height: 44px; }
 }
@@ -38,7 +38,7 @@
 @media (max-width: 700px) {
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud:not([hidden]) {
     display: flex; align-items: center; gap: 8px; top: auto; bottom: calc(var(--bottom-clear) + 4px); left: 8px; right: 68px;
-    width: auto; max-width: none; max-height: none; transform: none; overflow: visible; background: #181425; z-index: 40;
+    width: auto; max-width: none; max-height: none; transform: none; overflow: visible; background: #181425; z-index: var(--z-toast, 40);
   }
   #ui:has(.panel:not([hidden]):not(.panel-leaving)) .toast.toast.ui-hud .toast-text {
     flex: 1; min-width: 0; white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden;
@@ -279,3 +279,6 @@
 
 /* S-23 (4 Dec eve): the tab row stood detached above the frame's top bar; it now overlaps the bar so the tabs sit ON the frame. */
 :root #ui .panel > .panel-tabs { position: relative; z-index: 2; margin-bottom: -9px; pointer-events: auto; }
+/* NO CLUTTER (18 Dec, e2e/overlap.mjs): the tab row sits 9 px into the frame's top bar, so it ends left of the Close corner (the last
+   tab's 44 px box ran under the Close button's); the row scrolls as before. */
+:root #ui .panel.panel:has(> .panel-frame > .panel-close) > .panel-tabs { max-width: calc(100% - 52px); }

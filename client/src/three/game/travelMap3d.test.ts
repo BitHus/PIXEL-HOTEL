@@ -65,11 +65,24 @@ describe('travelPins', () => {
   });
 });
 
+describe('pins never overlap (NO CLUTTER)', () => {
+  const square = { status: 'Market stalls', here: false };
+  it('every two pins keep 12 % across or 15 % down apart (a 44 px button each on a 360 px phone map)', () => {
+    for (const oneWorld of [true, false]) for (const park of [true, false]) {
+      const pins = travelPins(cards, oneWorld, { status: 'Open', here: false }, square, () => true, park);
+      for (let i = 0; i < pins.length; i++) for (let j = i + 1; j < pins.length; j++) {
+        const a = pins[i]!, b = pins[j]!;
+        expect(Math.abs(a.x - b.x) >= 12 || Math.abs(a.y - b.y) >= 15, `${a.id} x ${b.id}`).toBe(true);
+      }
+    }
+  });
+});
+
 describe('travelRoads', () => {
   const square = { status: 'Market stalls', here: false };
   it('connects Town park to the west road of Castle Square and leaves the old lake alone', () => {
     const roads = travelRoads(travelPins(cards, true, null, square, () => true, true), true);
-    expect(roads).toContain('M50 18 L30 24');
+    expect(roads).toContain('M50 18 L36 28');
     expect(roads).toContain('M50 42 L50 18');
     expect(roads).not.toContain('M50 42 L22 72');
     expect(roads).toContain('M50 42 L20 58');
