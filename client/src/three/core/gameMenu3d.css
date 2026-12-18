@@ -285,3 +285,12 @@
 #ui.g2-on .gm3d-tile[data-tile='tryNext'] {
   display: none;
 }
+
+/* RESET ACCOUNT (owner 18 Dec): the one red row, alone in the last group at the very bottom of Settings. */
+#ui .gm3d .gm3d-settings .btn.gm3d-danger {
+  background: var(--ui-danger, #a22633);
+  color: #ead4aa;
+}
+#ui .gm3d .gm3d-settings .btn.gm3d-danger .gm3d-opt-hint {
+  color: #ead4aa;
+}

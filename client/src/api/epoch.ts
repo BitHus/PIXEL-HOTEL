@@ -18,6 +18,9 @@ export const ARCHIVE_PREFIX = 'ph-archive-before-reset-';
 /** The list of archive keys on this device (JSON string array), so the dev restore finds them without scanning storage. */
 export const ARCHIVE_LIST_KEY = 'pixel-hotel.world-archives';
 export const RESET_NOTE = 'The world was reset: welcome back, start fresh.';
+/** RESET ACCOUNT (Settings, owner 18 Dec): EPOCH_NOTE_KEY holds this value after the player's own reset; its note is PLAYER_RESET_NOTE. */
+export const PLAYER_RESET_MARK = 'player';
+export const PLAYER_RESET_NOTE = 'A fresh start. Your old game is kept as a copy on this device.';
 /** The URL word (dev server / local host only) that puts the newest archive back. */
 export const RESTORE_WORD = 'restorearchive';
 /** Newer save versions looked for (a build rolled back), the same reach as safeLoad. */
@@ -82,6 +85,8 @@ export interface SaveArchive {
   savedAt: number | null;
   archivedAt: number;
   keys: Record<string, string>;
+  /** RESET ACCOUNT: 'player-reset' = the player reset this device in Settings (fromEpoch === toEpoch then); absent = a world reset or a restore. */
+  reason?: 'player-reset';
 }
 
 /** savedAt of the newest save text among `keys` (the current-version key first, then the rest). Pure. */
@@ -154,9 +159,26 @@ export function applyWorldEpoch(storage: SaveStorage, now: number, worldEpoch: n
 
 /** The one-time reset note: returned once (and forgotten), then null. */
 export function takeResetNote(storage: SaveStorage): string | null {
-  if (storage.get(EPOCH_NOTE_KEY) === null) return null;
+  const mark = storage.get(EPOCH_NOTE_KEY);
+  if (mark === null) return null;
   storage.remove(EPOCH_NOTE_KEY);
-  return RESET_NOTE;
+  return mark === PLAYER_RESET_MARK ? PLAYER_RESET_NOTE : RESET_NOTE;
+}
+
+/**
+ * RESET ACCOUNT (Settings): moves every save key on this device into ONE archive (reason 'player-reset', the device epoch stays) and
+ * removes the originals only after the archive reads back the same. { archivedTo } = done; { failed } = storage refused, NOTHING changed;
+ * {} = there was no save to keep.
+ */
+export function archiveForPlayerReset(storage: SaveStorage, now: number): { archivedTo?: string; failed?: boolean } {
+  const keys = presentSaveKeys(storage);
+  if (Object.keys(keys).length === 0) return {};
+  const epoch = Math.max(WORLD_EPOCH, parseEpoch(storage.get(EPOCH_KEY)));
+  const key = writeArchive(storage, { kind: 'ph-save-archive', fromEpoch: epoch, toEpoch: epoch, savedAt: archiveSavedAt(keys), archivedAt: now, keys, reason: 'player-reset' });
+  if (key === null) return { failed: true };
+  for (const k of Object.keys(keys)) storage.remove(k);
+  storage.set(EPOCH_KEY, String(epoch));
+  return { archivedTo: key };
 }
 
 /** The archive keys on this device, oldest first. */
@@ -169,11 +191,12 @@ export function archiveKeys(storage: SaveStorage): string[] {
  * (nothing lost), the epoch stays set (so the next boot keeps the restored save). False = nothing changed.
  */
 export function restoreArchive(storage: SaveStorage, now: number, key: string | null = null): boolean {
-  // Default: the newest archive a RESET made (a save set aside by an earlier restore has fromEpoch === toEpoch and is skipped).
+  // Default: the newest archive a RESET made, a world reset or the player's own (a save set aside by an earlier restore has
+  // fromEpoch === toEpoch and no reason, and is skipped).
   const resets = archiveKeys(storage).filter((a) => {
     try {
       const v = JSON.parse(storage.get(a) ?? 'null') as SaveArchive | null;
-      return v !== null && v.fromEpoch < v.toEpoch;
+      return v !== null && (v.fromEpoch < v.toEpoch || v.reason === 'player-reset');
     } catch {
       return false;
     }

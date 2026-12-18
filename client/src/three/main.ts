@@ -64,7 +64,7 @@ import { setupRooms3d } from './game/rooms3d.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
-import { addMenuExtras3d, addSettingsRows3d } from './game/settingsRows3d.ts';
+import { addMenuExtras3d, addResetRow3d, addSettingsRows3d } from './game/settingsRows3d.ts';
 import { setupPwa } from '../pwa/pwaClient.ts';
 import { beginBarStart, clearBarStart, setupStartBar3d, startChoice } from './game/startBar3d.ts';
 import { setupTapForgive3d } from './game/tapForgive3d.ts';
@@ -489,6 +489,7 @@ async function start(): Promise<void> {
   hud.showOpenSign(view.room.kind === 'shop');
   audio3d.setPlace(view.room.kind);
   const stats = addMenuExtras3d(hud.menu, stage.renderer, storage3d, () => api.halt(), toast); // sound, debug stats, save file, cave debug
+  addResetRow3d(hud.menu, ui, storage3d, browserStorage(), () => api.halt()); // RESET ACCOUNT: the red row at the bottom of Settings
   if (game.notice) toast(game.notice);
   const resetNote = takeResetNote(storage3d); // GREAT RESET: the one-time 'The world was reset' note
   if (resetNote) toast(resetNote);

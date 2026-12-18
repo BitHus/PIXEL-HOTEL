@@ -26,6 +26,9 @@ import { setupSaveFile3d } from '../core/saveFile3d.ts';
 import { WORLD_MODE_KEY, type WorldMode } from './oneWorld.ts';
 import { timingsText } from './stepTimings3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import { RESET_TEXT, resetForNewGame } from '../../api/accountReset.ts';
+import { sessionToken } from '../../api/cloudSave.ts';
+import { askResetAccount } from '../../ui/resetAccountSheet.ts';
 
 export interface SettingsRows3dHooks {
   menu: GameMenu;
@@ -240,4 +243,26 @@ export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, s
   // MINE CAVES slice 2: a Debug toggle; the next mine visit is a cave floor while the live flag (MINE_CAVES_ENABLED) stays off.
   if (!MINE_CAVES_ENABLED) menu.addSetting(() => `Start cave mine: ${caveMineDebug() ? 'on' : 'off'}`, () => setCaveMineDebug(!caveMineDebug()), 'Test: the next mine visit is a cave floor', 'Debug');
   return stats;
+}
+
+/**
+ * RESET ACCOUNT (owner 18 Dec): the red row at the very bottom of Settings (its own last group 'Start over'). Two confirms
+ * (ui/resetAccountSheet.ts), then: halt the game (nothing writes the old state back), archive the save and forget the first-hour device
+ * marks (api/accountReset.ts; signed in = signed out on this device, the cloud save untouched), reload into a new game.
+ */
+export function addResetRow3d(menu: GameMenu, ui: HTMLElement, storage: SaveStorage, raw: SaveStorage, halt: () => void): void {
+  const row = menu.addSetting(() => RESET_TEXT.row, () => {
+    menu.close(); // one thing at a time: the sheet replaces the menu
+    void askResetAccount(ui, sessionToken(storage) !== null).then((yes) => {
+      if (!yes) return;
+      halt();
+      if (!resetForNewGame(storage, raw, Date.now()).ok) {
+        alert(RESET_TEXT.failed); // blocking, so it is read before the reload
+        location.reload(); // the game was halted: a reload brings the untouched save back
+        return;
+      }
+      location.reload();
+    });
+  }, RESET_TEXT.rowHint, 'Start over');
+  row.classList.add('danger', 'gm3d-danger');
 }

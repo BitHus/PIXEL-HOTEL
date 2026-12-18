@@ -17,8 +17,9 @@ const tileOrder = (icon: HudIcon): number => {
   return i < 0 ? ORDER.length : i;
 };
 
-export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'App' | 'Debug';
-const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'App', 'Debug'];
+// 'Start over' is LAST on purpose (owner 18 Dec): the red Reset account row sits at the very bottom of Settings.
+export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'App' | 'Debug' | 'Start over';
+const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'App', 'Debug', 'Start over'];
 
 export interface GameMenu {
   /** The round Menu button (the HUD places it). */
