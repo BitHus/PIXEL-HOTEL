@@ -2,7 +2,7 @@
 // audio context is only made after the first tap or key (browsers do not allow sound before).
 
 import type { Rank } from '@pixel-hotel/shared';
-import { Music } from './music.ts';
+import { Music, type MusicGrid } from './music.ts';
 import type { TrackId } from './musicData.ts';
 import { volumeGain } from './sequencer.ts';
 import { AmbienceBed } from './ambienceBed.ts';
@@ -138,6 +138,11 @@ export class Sound {
   /** Music for a place (AU-2): a TrackId from sequencer.ts trackFor(), or null for none. Crossfades; starts after the first tap. */
   setMusic(id: TrackId | null, fadeS?: number): void {
     this.music.play(id, fadeS);
+  }
+
+  /** D19 T1: the step grid of the music playing now (null = none). */
+  musicGrid(): MusicGrid | null {
+    return this.music.grid();
   }
 
   /** Music volume 0 to 1 (its own slider); `setVolume` stays the sound-effects volume. */

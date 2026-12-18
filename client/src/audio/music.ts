@@ -35,6 +35,17 @@ interface Live {
   loopLen: number;
 }
 
+/** D19 T1: the step grid and buses of the track playing now, for a layer that plays along (three/audio/roomMusicPlayer.ts). */
+export interface MusicGrid {
+  id: TrackId;
+  ctx: AudioContext;
+  noise: AudioBuffer;
+  bus: GainNode;
+  revBus: GainNode;
+  t0: number;
+  stepS: number;
+}
+
 export class Music {
   private ctx: AudioContext | null = null;
   private out: GainNode | null = null;
@@ -51,6 +62,12 @@ export class Music {
   private delay: DelayNode | null = null;
   private readonly impulses = new Map<string, AudioBuffer>();
   private readonly rng = mulberry32(0x0b9);
+
+  /** The playing track's grid (not one that is fading out); null = no music. */
+  grid(): MusicGrid | null {
+    const l = this.live.find((x) => !this.fading.has(x));
+    return l && this.ctx && this.noise ? { id: l.id, ctx: this.ctx, noise: this.noise, bus: l.bus, revBus: l.revBus, t0: l.t0, stepS: l.stepS } : null;
+  }
 
   /** Called once the audio context exists (after the first tap). */
   attach(ctx: AudioContext, noise: AudioBuffer): void {
