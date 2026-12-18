@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { HOTEL_LOBBY_ID } from '@pixel-hotel/shared';
-import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
+import { isOwnRoom, phoneFloorOf, phoneZoomCentre, SUITE_PHONE_ZOOM, TAVERN_FIT_ZOOM_MIN, TAVERN_PHONE_ZOOM } from './firstView3d.ts';
 
 describe('T15B-5 the tavern frames its whole work line on a phone', () => {
   it('the tavern may sit further out than other rooms (bar, taps, barrel and stove together), never below a readable avatar', () => {
-    expect(phoneFloorOf('shop')).toBe(TAVERN_PHONE_ZOOM);
-    expect(phoneFloorOf('hotel')).toBeGreaterThan(TAVERN_PHONE_ZOOM);
-    expect(TAVERN_PHONE_ZOOM).toBeGreaterThanOrEqual(0.55); // fix/first-view 18 Dec: 0.7 cut the barrel off at 412 wide
+    expect(phoneFloorOf('shop')).toBe(TAVERN_FIT_ZOOM_MIN);
+    expect(phoneFloorOf('hotel')).toBeGreaterThan(TAVERN_FIT_ZOOM_MIN);
+    expect(TAVERN_FIT_ZOOM_MIN).toBeGreaterThanOrEqual(0.4); // T19-1: door, rug and bar end must fit at 360 wide; below 0.4 the avatar is too small
+    expect(TAVERN_PHONE_ZOOM).toBeGreaterThan(TAVERN_FIT_ZOOM_MIN);
   });
 });
 

@@ -69,6 +69,31 @@ export function labelShift(at: number, size: number, view: number, viewSize: num
   return 0;
 }
 
+/** A box in px (x, y = top left). */
+export interface PxRect { x: number; y: number; w: number; h: number }
+const hits = (a: PxRect, b: PxRect): boolean => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/**
+ * TESTER 19 DEC T19-3 (360 wide): a word slid inside the visible edge (labelShift) landed on its own pin ('Grand Hotel' hid the hotel pin).
+ * `box` = the word where the layout put it, (dx, dy) the slide that keeps it in view, `view` = the visible window, `obstacles` = pins and arrows.
+ * Returns the slide to use: the plain one when it covers nothing; else the word hops to the free side of what it would cover (right, left,
+ * below, above) while it still fits the window; null = no free place (the word waits hidden until a scroll gives room).
+ */
+export function slideClear(box: PxRect, dx: number, dy: number, view: PxRect, obstacles: readonly PxRect[]): { dx: number; dy: number } | null {
+  const at = (x: number, y: number): PxRect => ({ x, y, w: box.w, h: box.h });
+  const inView = (r: PxRect): boolean => r.x >= view.x && r.y >= view.y && r.x + r.w <= view.x + view.w && r.y + r.h <= view.y + view.h;
+  const free = (r: PxRect): boolean => inView(r) && !obstacles.some((o) => hits(r, o));
+  if (dx === 0 && dy === 0) return { dx, dy };
+  const moved = at(box.x + dx, box.y + dy);
+  const blocker = obstacles.find((o) => hits(moved, o));
+  if (!blocker) return { dx, dy };
+  const tries: [number, number][] = [
+    [blocker.x + blocker.w + 2, moved.y], [blocker.x - box.w - 2, moved.y],
+    [moved.x, blocker.y + blocker.h + 2], [moved.x, blocker.y - box.h - 2],
+  ];
+  for (const [x, y] of tries) if (free(at(x, y))) return { dx: x - box.x, dy: y - box.y };
+  return null;
+}
+
 /** 0 at the opening zoom (or below), 1 at the largest zoom (or above). */
 export function townZoomT(zoom: number, open: number, max: number): number {
   if (!(zoom > 0) || !(open > 0) || !(max > open)) return 0;
