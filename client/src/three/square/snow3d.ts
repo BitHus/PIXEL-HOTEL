@@ -104,7 +104,8 @@ export function createSnowPlay3d(h: SnowPlayHooks) {
   const ballMat = new THREE.MeshStandardMaterial({ color: SNOW, roughness: 0.9, metalness: 0 });
   const ball = new THREE.Mesh(new THREE.IcosahedronGeometry(BALL_R, 1), ballMat);
   ball.visible = false;
-  const dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.035, 0), new THREE.MeshBasicMaterial({ color: SNOW, transparent: true, opacity: 0.75, depthWrite: false }), AIM_DOTS);
+  // VISUAL 18 DEC: bigger warm aim dots: small white ones vanished among the snow flecks on the square (seen at 412 px: no arc at all).
+  const dots = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.06, 0), new THREE.MeshBasicMaterial({ color: hex('butter'), transparent: true, opacity: 0.9, depthWrite: false }), AIM_DOTS);
   dots.visible = false;
   dots.frustumCulled = false;
   const puffs = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.05, 0), ballMat, SPLAT_PUFFS);

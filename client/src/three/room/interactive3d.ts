@@ -17,7 +17,7 @@ import { getFurnitureType, interactiveAct, type FurnitureItem, type InteractiveA
 import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { tuneSeconds } from '../game/usableFx.ts';
-import { flames, mat, reducedMotion } from '../kit.ts';
+import { flames, mat, matLook, reducedMotion } from '../kit.ts';
 import { chimeNotes, chimeTimes, curtainStep, nightLook, nightWake, POKE_HOLD_S, pokeOpen, rattleAngle, squishScale, type PokeAct } from './interactiveFx.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -200,17 +200,25 @@ export function setupInteractive3d(h: Interactive3dHooks) {
       const dw = w * 0.78;
       const dh = ht * 0.72;
       const cy = box.min.y + ht * 0.47;
-      const inside = slab('ink', dw, dh, 0.01);
-      inside.position.set(cx, cy, box.max.z + 0.006);
+      // VISUAL 18 DEC: the door is the cabinet's own kind (an oak frame round a glass pane), not a solid dark slab; the shelves stay
+      // seen through the open front (no black 'inside' panel), and it swings to about square so it never cuts into the cabinet's side.
       const hinge = new THREE.Group();
       hinge.position.set(cx - dw / 2, cy, box.max.z + 0.025);
-      const door = slab('walnut', dw, dh, 0.035);
-      door.position.x = dw / 2;
+      const bar = 0.06;
+      const pane = new THREE.Mesh(BOX, matLook('cyan', { rough: 0.15, opacity: 0.3 }));
+      pane.scale.set(dw - bar, dh - bar, 0.012);
+      pane.position.x = dw / 2;
+      hinge.add(pane);
+      for (const [sx, sy, px, py] of [[bar, dh, bar / 2, 0], [bar, dh, dw - bar / 2, 0], [dw, bar, dw / 2, dh / 2 - bar / 2], [dw, bar, dw / 2, -dh / 2 + bar / 2]] as const) {
+        const b = slab('oak', sx, sy, 0.035);
+        b.position.set(px, py, 0);
+        hinge.add(b);
+      }
       const knob = slab('gold', 0.04, 0.04, 0.04, 0.3);
       knob.position.set(dw - 0.06, 0, 0.03);
-      hinge.add(door, knob);
-      root.add(inside, hinge);
-      pose = (k) => (hinge.rotation.y = -k * 1.85);
+      hinge.add(knob);
+      root.add(hinge);
+      pose = (k) => (hinge.rotation.y = -k * 1.55);
     } else if (act === 'book') {
       const pick = item.uid % 5;
       const book = slab((['crimson', 'navy', 'forest', 'plum', 'rust'] as const)[pick]!, 0.07, Math.min(0.26, ht * 0.18), Math.min(0.22, d * 0.8));
