@@ -4,6 +4,7 @@
 //   'slab'  = a half-height block. Walked at n - 0.5 on every edge (a half step up from the floor, a half step on to a full block).
 //             Nothing goes on top (the stack model has whole levels only).
 //   'pane'  = a thin window pane standing in the middle of the cell, along an axis like the fence. A wall for the player; nothing on top.
+//   'post'  = SPLICE TREE S4: a square pillar in the middle of the cell (no axis, no facing). A wall for the player; nothing on top.
 // Guests, the cat and the door / counter / seat refusals treat every block as a wall (unchanged), so a shape never cuts the door route.
 // No facing on a slab; old saves have no shaped blocks: no SAVE bump.
 import { TOY_WALL_LEVEL } from './config.ts';
@@ -22,7 +23,7 @@ export function isAxisShape(shape: BlockShape): boolean {
 
 /** True for the shapes that are a wall for the player (never stood on). */
 export function isWallShape(shape: BlockShape): boolean {
-  return shape === 'fence' || shape === 'pane';
+  return shape === 'fence' || shape === 'pane' || shape === 'post';
 }
 
 /** The shape of the block on top of a cell's stack, or null for an empty cell. */
@@ -31,11 +32,11 @@ export function topShape(room: Room, c: number, r: number): BlockShape | null {
   return top ? shapeOf(top.id) : null;
 }
 
-/** D16: true when the top of the cell is a fence, slab or pane (nothing is stacked or planted on it: problem 'no_top'). Stairs keep
+/** D16: true when the top of the cell is a fence, slab, pane or (S4) post (nothing is stacked or planted on it: problem 'no_top'). Stairs keep
  *  their own problem ('stairs'). */
 export function topHasNoFlatTop(room: Room, c: number, r: number): boolean {
   const s = topShape(room, c, r);
-  return s === 'fence' || s === 'slab' || s === 'pane';
+  return s === 'fence' || s === 'slab' || s === 'pane' || s === 'post';
 }
 
 /** D16: the PLAYER's walk level of a cell whose top is a fence, slab or pane (n = stack size, the shape included), else null (the normal

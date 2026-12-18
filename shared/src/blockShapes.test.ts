@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isFamilyBlock } from './blockFamilies.ts';
 import { BLOCK_TYPES, getBlockType, type BlockCell } from './blockTypes.ts';
 import { blockProblem, hitBlock, placeBlock, rotateStair, type BlockContext } from './blocks.ts';
 import { isAxisShape, isWallShape, shapeAxis, shapeOf, shapeWalkLevel, topHasNoFlatTop, topShape } from './blockShapes.ts';
@@ -45,7 +46,8 @@ describe('D16 shape data', () => {
     }
     const s = buyBlocks(createNewPlayer(undefined, 0), 'plank_fence', 2, 1)!;
     expect(s.player.materials.plank_fence).toBe(2);
-    expect(BLOCK_TYPES.filter((b) => b.shape && b.shape !== 'full' && b.shape !== 'stairs').map((b) => b.id).sort()).toEqual([...SHAPED, 'grape_trellis', 'terracotta_edge'].sort());
+    // SPLICE TREE S4: the grown slabs and posts of the tree are checked in blockFamilies.test (formOf); here the hand-made shapes
+    expect(BLOCK_TYPES.filter((b) => b.shape && b.shape !== 'full' && b.shape !== 'stairs' && !isFamilyBlock(b.id)).map((b) => b.id).sort()).toEqual([...SHAPED, 'grape_trellis', 'terracotta_edge'].sort());
     for (const id of ['grape_trellis', 'terracotta_edge']) {
       expect(packPool('blocks').some(x => x.id === id), id).toBe(false);
     }
@@ -56,7 +58,7 @@ describe('D16 shape data', () => {
     expect(shapeOf(null)).toBe('full');
     expect(shapeOf('oak_stairs')).toBe('stairs');
     expect([isAxisShape('fence'), isAxisShape('pane'), isAxisShape('slab'), isAxisShape('stairs')]).toEqual([true, true, false, false]);
-    expect([isWallShape('fence'), isWallShape('pane'), isWallShape('slab')]).toEqual([true, true, false]);
+    expect([isWallShape('fence'), isWallShape('pane'), isWallShape('slab'), isWallShape('post')]).toEqual([true, true, false, true]); // S4: a post is a wall
     expect([shapeAxis(0), shapeAxis(1), shapeAxis(2), shapeAxis(3), shapeAxis('x')]).toEqual([0, 1, 0, 1, 0]);
     expect(['plank_fence', 'window_pane', 'oak_stairs', 'stone_slab', 'dirt'].map(isTurnableId)).toEqual([true, true, true, false, false]);
     expect(shapeFacing('plank_fence', 3)).toBe(1);

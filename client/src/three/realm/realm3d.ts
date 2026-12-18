@@ -181,6 +181,7 @@ export const REALM_REFUSALS: Partial<Record<string, string>> = {
   unknown: 'That cannot go on your land.',
   reach: 'Too far: walk closer.',
   stairs: 'Choose a block with a flat top.',
+  palette_full: 'This land already holds as many kinds of block as it can: use a kind that is already here.', // S4 (grid.ts REALM_PALETTE_MAX)
   support: 'A block needs a block next to it.',
   no_block: 'That never breaks.',
   planted: 'Harvest the plant on it first.',

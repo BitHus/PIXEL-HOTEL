@@ -10,6 +10,7 @@ import { isTreeKindId } from './treeData.ts';
 import { REALM_CHUNK, REALM_GEN, REALM_H } from './config/realm.ts';
 import { chunksOf, decodeChunk } from './realm/codec.ts';
 import { basePaletteOf } from './realm/grid.ts';
+import { compactRealmPalette } from './realm/paletteCompact.ts';
 import { newRealm, realmSeedFrom } from './realm/state.ts';
 
 type Obj = Record<string, unknown>;
@@ -204,7 +205,10 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
       dropped++;
     }
   }
-  return dropped > 0 ? { realm: out, dropped } : { realm, dropped: 0 };
+  // SPLICE TREE S4: kinds no chunk names any more leave the palette (paletteCompact.ts; nothing is dropped, cells stay the same).
+  const kept = dropped > 0 ? out : realm;
+  const compact = compactRealmPalette(kept as Parameters<typeof compactRealmPalette>[0]);
+  return { realm: compact, dropped };
 }
 
 /** True when the rooms the game cannot run without are in the save (hotel, tavern). */

@@ -9,8 +9,8 @@ import type { GameState } from '../gameState.ts';
 import { applyChange } from '../ledger.ts';
 import type { Player } from '../types.ts';
 import { chunkOf, storeChunk } from './codec.ts';
-import { isSolid, kindIndex, kindOf, setCell, type RealmCell, type RealmGrid } from './grid.ts';
-import { isRoofKind, isStairKind, placedKind } from './kinds.ts';
+import { isSolid, kindIndex, kindOf, realmPaletteFull, setCell, type RealmCell, type RealmGrid } from './grid.ts';
+import { placedKind, realmNoTop } from './kinds.ts';
 import { realmBuildTop } from './plate.ts';
 import { protectedPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
@@ -28,7 +28,8 @@ export type RealmProblem =
   | 'empty' // none of it in the bag
   | 'unknown' // not a block / not a seed
   | 'reach' // too far from the avatar's feet (the API walks closer)
-  | 'stairs' // on top of a stair or roof slope (no flat top)
+  | 'stairs' // on top of a stair, roof slope, half slab or post (no flat top)
+  | 'palette_full' // S4: the land already holds the most kinds a land can (grid.ts REALM_PALETTE_MAX) and this one is new
   | 'support' // nothing solid next to the cell
   | 'no_block' // nothing to hit or plant on (air, lava, bedrock, the bottom layer)
   | 'cooldown' // too soon after the last hit (not an error)
@@ -87,7 +88,7 @@ export function realmPlaceProblem(realm: Pick<RealmState, 'plants'>, g: RealmGri
   if (open) return open;
   if (realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
   const below = kindOf(g, cell.x, cell.y - 1, cell.z);
-  if (isStairKind(below) || isRoofKind(below)) return 'stairs';
+  if (realmNoTop(below)) return 'stairs'; // S4: a half slab and a post have no flat top either
   const next = [
     [1, 0, 0],
     [-1, 0, 0],
@@ -147,6 +148,7 @@ export function placeRealmBlock(state: GameState, g: RealmGrid, face: Face, bloc
   if (problem) return { ok: false, problem };
   if (realmTreeTrunkAt(state.realm, g, cell, at)) return { ok: false, problem: 'tree' }; // WG1: a trunk fills the cell
   const kind = placedKind(blockId, facing);
+  if (realmPaletteFull(g, kind)) return { ok: false, problem: 'palette_full' }; // S4: a spoken refusal instead of the old throw
   const paid = applyChange(state, { reason: 'block_place', materials: { [blockId]: -1 }, note: `${kind}@realm@${realmKey(cell)}` }, at);
   if (!paid) return { ok: false, problem: 'empty' };
   return { ok: true, state: { ...paid, realm: writeRealmCell(state.realm, g, cell, kind) }, cell, kind };

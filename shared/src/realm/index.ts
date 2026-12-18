@@ -67,3 +67,4 @@ export * from './landJobs.ts';
 export * from './rareCritter.ts';
 export * from './landToday.ts';
 export * from './api.ts';
+export * from './paletteCompact.ts';

@@ -36,7 +36,7 @@ const landingGeo = landingGeometry();
 const stairCrackGeo = stairGeometry(0.012);
 const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
-const SHAPED = /\|(fence|trellis|slab|pane)$/;
+const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
 const shapeSuffix = (b: BlockInstance): string => (b.stairs ? STAIRS : b.shape ? `|${b.shape}` : '');
 /** DB-3: the group key prefix of the tap toys (one instanced REAL model per toy kind, blocks/toyModels3d.ts). */
 const TOY = 'toy:';

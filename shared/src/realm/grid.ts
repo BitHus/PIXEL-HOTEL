@@ -2,6 +2,7 @@
 // palette is the realm's own, append-only list of kinds: the fixed base kinds first (REALM_BASE_PALETTE), then blocks.json ids
 // ("<id>", stairs "<id>@<0-3>"). The grid always spans the full REALM_MAX x REALM_H x REALM_MAX footprint; only the centred window of
 // `size` columns is playable: outside it every read is air (and below y 0 bedrock, so no bottom faces are drawn).
+import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { REALM_GEN_PLATE, REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX, REALM_PLATE_MAX } from '../config/realm.ts';
 
 /** The base kinds, always the first palette entries in this order (gen 1 terrain uses only these). */
@@ -36,6 +37,8 @@ export const KIND_LAVA = 2;
 export const KIND_UNBREAKABLE = 4;
 /** W6: pond water (not solid, never stood in, never filled). */
 export const KIND_WATER = 8;
+/** SPLICE TREE S4: a POST (a pillar): solid, but nothing stands on it (walk.ts standable / supported). */
+export const KIND_NO_STAND = 16;
 
 export interface RealmCell {
   x: number;
@@ -84,6 +87,7 @@ export function kindFlags(kind: string): number {
   if (kind === 'lava') return KIND_LAVA;
   if (kind === 'water') return KIND_WATER;
   if (kind === 'bedrock') return KIND_SOLID | KIND_UNBREAKABLE;
+  if (!kind.startsWith('t:') && !kind.includes('@') && isBlockId(kind) && getBlockType(kind).shape === 'post') return KIND_SOLID | KIND_NO_STAND; // S4
   return KIND_SOLID;
 }
 
@@ -97,6 +101,14 @@ export function newGrid(gen: number, seed: number, size: number, palette: string
   });
   flags[R_WATER] = KIND_WATER;
   return { gen, seed, w: foot.w, h: REALM_H, d: foot.d, size: win.x1 - win.x0, x0: win.x0, z0: win.z0, cells: new Uint8Array(foot.w * REALM_H * foot.d), palette, flags };
+}
+
+/** S4: the most kinds one land's palette holds (indices 0..R_WATER - 1; R_WATER is the pond's fixed index). */
+export const REALM_PALETTE_MAX = R_WATER;
+
+/** S4: true when `kind` is NEW to this grid's palette and the palette is full (placeRealmBlock refuses it with 'palette_full'). */
+export function realmPaletteFull(g: RealmGrid, kind: string): boolean {
+  return g.palette.length >= REALM_PALETTE_MAX && !g.palette.includes(kind);
 }
 
 /** The palette index of a kind in this grid, appended (with its flags) when new. */
@@ -135,6 +147,8 @@ export function kindOf(g: RealmGrid, x: number, y: number, z: number): string {
 
 export const solidIdx = (g: RealmGrid, idx: number): boolean => (g.flags[idx]! & KIND_SOLID) !== 0;
 export const isSolid = (g: RealmGrid, x: number, y: number, z: number): boolean => solidIdx(g, getCell(g, x, y, z));
+/** S4: a solid block something can STAND on (not a post). */
+export const isStandTop = (g: RealmGrid, x: number, y: number, z: number): boolean => (g.flags[getCell(g, x, y, z)]! & (KIND_SOLID | KIND_NO_STAND)) === KIND_SOLID;
 export const isLava = (g: RealmGrid, x: number, y: number, z: number): boolean => (g.flags[getCell(g, x, y, z)]! & KIND_LAVA) !== 0;
 /** W6: pond water at a cell (named so it never clashes with lakeLayout's isWater). */
 export const isRealmWater = (g: RealmGrid, x: number, y: number, z: number): boolean => getCell(g, x, y, z) === R_WATER;

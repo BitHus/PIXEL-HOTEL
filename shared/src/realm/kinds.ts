@@ -1,6 +1,7 @@
 // REALM KINDS (B1 S2): what a palette kind is in the block rules. Terrain kinds keep their origin ("t:dirt", "t:stone", "grass"), so a
-// later terrain gem source can never pay for placed blocks; placed blocks are "<id>" and stairs "<id>@<0-3>". Breaking terrain dirt and
+// later terrain gem source can never pay for placed blocks; placed blocks are "<id>", stairs "<id>@<0-3>", (S4) slabs "<id>@h". Breaking terrain dirt and
 // putting it back stores "dirt". bedrock, lava and air are no blocks.
+import { isFamilyBlock } from '../blockFamilies.ts';
 import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { TERRAIN_HARDNESS } from '../config/blocks.ts';
 import { REALM_QUICK_DIV } from '../config/realm.ts';
@@ -27,9 +28,27 @@ export const isRoofKind = (kind: string): boolean => /@[0-3]$/.test(kind) && isR
 /** True for a placed stairs kind (no flat top: nothing goes on it). */
 export const isStairKind = (kind: string): boolean => kind.includes('@') && isStairsId(kind.split('@')[0]!);
 
-/** The kind a placed block is stored as: "<id>", or "<id>@<facing 0-3>" for stairs and slopes. */
+/** SPLICE TREE S4: a splice-tree SLAB (granite slab ...) is stored on the land as "<id>@h" (a half block: drawn half high, nothing on
+ *  top). The older slab blocks (stone_slab, terracotta_edge) stay the full land cubes they always were (blocks.test), so no block ever floats. */
+export const HALF_SUFFIX = '@h';
+const isSlabId = (id: string): boolean => isFamilyBlock(id) && getBlockType(id).shape === 'slab';
+/** S4: true for a POST block id (a pillar: nothing on top, never stood on). */
+export const isPostId = (id: string): boolean => isBlockId(id) && getBlockType(id).shape === 'post';
+/** S4: true for a half slab kind ("<id>@h"). */
+export const isHalfKind = (kind: string): boolean => kind.endsWith(HALF_SUFFIX) && isSlabId(kind.slice(0, -HALF_SUFFIX.length));
+/** S4: true for a placed post kind. */
+export const isPostKind = (kind: string): boolean => !kind.startsWith('t:') && !kind.includes('@') && isPostId(kind);
+/** S4: the land shape of a kind: 'slab' (a half block), 'post' (a pillar) or null (a cube, a stair or a roof slope). */
+export function realmShapeOf(kind: string): 'slab' | 'post' | null {
+  return isHalfKind(kind) ? 'slab' : isPostKind(kind) ? 'post' : null;
+}
+/** True when nothing goes ON TOP of this kind (no block, no plant, no tree): a stair, a roof slope, a half slab or a post (S4). */
+export const realmNoTop = (kind: string): boolean => isStairKind(kind) || isRoofKind(kind) || isHalfKind(kind) || isPostKind(kind);
+
+/** The kind a placed block is stored as: "<id>", "<id>@<facing 0-3>" for stairs and slopes, "<id>@h" for a slab (S4). */
 export function placedKind(blockId: string, facing?: number): string {
-  return isRoofBlock(blockId) || isStairsId(blockId) ? `${blockId}@${stairFacing(facing)}` : blockId;
+  if (isRoofBlock(blockId) || isStairsId(blockId)) return `${blockId}@${stairFacing(facing)}`;
+  return isSlabId(blockId) ? `${blockId}${HALF_SUFFIX}` : blockId;
 }
 
 /** Hits to break a kind: its block's hardness, with QUICK BREAK ceil(hardness / REALM_QUICK_DIV). Null when it never breaks. */
