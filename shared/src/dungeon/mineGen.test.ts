@@ -155,7 +155,7 @@ describe('generateDigMine', () => {
   });
 
   it('has the block table the plan lists', () => {
-    expect(MINE_BLOCKS.map((b) => b.id)).toEqual(['stone', 'dirt', 'clay', 'coal', 'copper', 'iron', 'mithril', 'crystal', 'gold_vein', 'diamond', 'bedrock']);
+    expect(MINE_BLOCKS.map((b) => b.id)).toEqual(['stone', 'dirt', 'clay', 'coal', 'copper', 'iron', 'mithril', 'crystal', 'gold_vein', 'diamond', 'bedrock', 'lantern_dark', 'lantern_lit', 'hollow_chest']);
     expect(MINE_BLOCKS.filter((b) => b.drop).every((b) => b.hits > 0)).toBe(true);
     expect(getMineBlock('diamond')).toMatchObject({ hits: 12, rank: 'ultra_rare' });
     expect(getMineBlock('coal').drop).toMatchObject({ item: 'coal' });

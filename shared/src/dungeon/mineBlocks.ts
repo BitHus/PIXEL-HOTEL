@@ -4,7 +4,7 @@ import blockData from '../../data/mineBlocks.json';
 import type { PaletteName } from '../palette.ts';
 import type { MaterialId, Rank } from '../types.ts';
 
-export type MineBlockId = 'stone' | 'dirt' | 'clay' | 'coal' | 'copper' | 'iron' | 'mithril' | 'crystal' | 'gold_vein' | 'diamond' | 'bedrock';
+export type MineBlockId = 'stone' | 'dirt' | 'clay' | 'coal' | 'copper' | 'iron' | 'mithril' | 'crystal' | 'gold_vein' | 'diamond' | 'bedrock' | 'lantern_dark' | 'lantern_lit' | 'hollow_chest';
 
 export interface MineBlockType {
   id: MineBlockId;

@@ -11,7 +11,10 @@
     "crystal": { "pattern": "crystal", "base": "cyan", "detail": "white", "glow": 0.6, "opacity": 0.9 },
     "gold_vein": { "pattern": "stone", "base": "slate", "detail": "gold", "top": "steel", "overlay": "veins", "glow": 0.25, "shine": 0.7 },
     "diamond": { "pattern": "crystal", "base": "white", "detail": "cyan", "glow": 0.5, "shine": 0.9 },
-    "bedrock": { "pattern": "stone", "base": "night", "detail": "ink", "top": "ink", "overlay": "speckle" }
+    "bedrock": { "pattern": "stone", "base": "night", "detail": "ink", "top": "ink", "overlay": "speckle" },
+    "lantern_dark": { "pattern": "plain", "base": "walnut", "detail": "slate", "top": "outline" },
+    "lantern_lit": { "pattern": "plain", "base": "orange", "detail": "butter", "top": "butter", "glow": 0.8, "light": true },
+    "hollow_chest": { "pattern": "plain", "base": "oak", "detail": "gold", "top": "walnut", "overlay": "bands", "shine": 0.5 }
   },
   "dress": {
     "_doc": "MINE 10 Dec (caveDress.ts dressPlan): per mineCaves.json id, the small look-only pieces along the rim (kinds, about per10 per 10 open rim cells; puddles go anywhere at half that) and a lantern post at the lit middle (lantern true).",

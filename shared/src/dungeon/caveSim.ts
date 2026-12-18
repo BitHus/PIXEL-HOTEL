@@ -73,7 +73,7 @@ const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.d
 
 function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0 };
-  return mode === 'cave' ? newCaveRun({ ...o, seam, ...(tally === false ? { tally: false } : {}) }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */

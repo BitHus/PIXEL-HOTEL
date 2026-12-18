@@ -33,6 +33,9 @@ import { getMineBlock, type MineBlockId } from './mineBlocks.ts';
 import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 import { findHits, geodeSwing, openFind } from './rockFinds.ts';
 import { deepBlockDrop } from './mineBands.ts';
+import { hollowChest, hollowTap } from './mineHollow.ts';
+import { seamBonus } from './mineSeam.ts';
+import { tallyBonus } from './mineTally.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -180,6 +183,24 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
   const timed = mult > 1;
   delete p.pendingTimed;
   delete p.rhythmBroken;
+  // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a lantern flips with its two ring neighbours (nothing breaks); the chest stays shut
+  // until every lantern burns.
+  if (d.hollow && (kind === 'lantern_dark' || kind === 'lantern_lit')) {
+    p.targetDig = null;
+    const t = hollowTap(d, cell);
+    if (!t) return;
+    d.kinds = t.kinds;
+    d.hollow = t.hollow;
+    d.rev += 1;
+    r.events.push({ t: 'hollow_lantern', cell, lit: t.lit, total: t.total });
+    if (t.opened) r.events.push({ t: 'hollow_open' });
+    return;
+  }
+  if (kind === 'hollow_chest' && !d.hollow?.open) {
+    r.events.push({ t: 'hollow_locked', cell });
+    p.targetDig = null;
+    return;
+  }
   if (d.cave && cell === d.ladder && guardianBlocksLadder(r)) {
     // GP3-8: the cave guardian keeps the ladder rock shut until it falls.
     r.events.push({ t: 'guardian_blocks', cell });
@@ -230,6 +251,25 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     }
   }
   const at = digCellCenter(cell, r.map.cols);
+  // BIG-MINE-1: the hollow's chest pays its sure contents (items only).
+  if (kind === 'hollow_chest') {
+    const loot = hollowChest();
+    hooks.addLoot(loot, at);
+    r.events.push({ t: 'hollow_chest', items: loot.reduce((n, l) => n + l.qty, 0) });
+    return;
+  }
+  // BIG-MINE-1 SEAM BONUS: the last node of today's seam pays a sure bar at once (items only, never gems).
+  const seamPay = d.seam?.includes(cell) ? seamBonus(d, r.seam?.kind) : null;
+  if (seamPay) {
+    d.seamPaid = true;
+    hooks.addLoot([seamPay], at);
+    r.events.push({ t: 'seam_cleared', item: seamPay.item, qty: seamPay.qty });
+  }
+  // BIG-MINE-1: the floor's last vein node: say what waits at the ladder (the tally bonus itself is paid there, step.ts payTally).
+  if (d.tally && d.tally.veins.some((v) => v.includes(cell))) {
+    const waits = tallyBonus(d);
+    if (waits) r.events.push({ t: 'tally_full', item: waits.item, qty: waits.qty });
+  }
   // D4 M2: a gas pocket, fossil or crate pays its own way (and replaces the filler drop); a geode drops its rare item below.
   if (find && openFind(r, cell, find, now, rng, hooks, at)) return;
   if (!b.drop) return;

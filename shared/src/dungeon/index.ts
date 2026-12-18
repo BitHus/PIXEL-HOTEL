@@ -15,7 +15,8 @@ export { applyDodge, dodgeEnemiesOnOf, laserRoomEmitters, LASER_ROOMS, type Lase
 export * from './mineBlocks.ts';
 export { blockSteps, cheapestRoute, DIG_GEOM, digDistances, generateDigMine, placePortal, type DigCave, type DigPlan, type GenGeom } from './mineGen.ts';
 export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChests, ladderHintOn, portalHint, runLadderHint, runPortalHint, type DigHooks, type PortalHint } from './mineStep.ts';
-export { seamAt, seamLine, seamOfDay, type MineSeam } from './mineSeam.ts';
+export { seamAt, seamBonus, seamBonusFor, seamCount, seamLabel, seamLine, seamOfDay, type MineSeam } from './mineSeam.ts';
+export { generateHollow, hollowChest, hollowLabel, hollowLit, hollowTap, isHollowDepth, ringFlip, ringSolve, HOLLOW_NOTES, type MineHollow } from './mineHollow.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 export { findHits, placeRockFinds, type FindsInput } from './rockFinds.ts';
 export { bandRoll, deepBandAt, deepBlockDrop, planVault, vaultLoot, vaultWallHits, type DeepBand, type VaultPlan } from './mineBands.ts';
@@ -34,5 +35,5 @@ export { bossExposedPlus, bossMoveReaches, bossMoveWindup, bossNextMove, bossPha
 export { dartLine, floorTraps, planTraps, TRAP_ID_BASE, trapCells, trapFiresIn, trapLook, trapPhaseMs, trapReaches, trapWarnProgress, type Trap, type TrapKind, type TrapLook, type TrapState } from './traps.ts';
 export { cacheLabel, type CacheState } from './caches.ts';
 export { floorRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';
-export { tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
+export { tallyBonus, tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
 export { bagThings, cartBanksHere, cartLabel, isCartDepth, nextCartDepth } from './oreCart.ts';

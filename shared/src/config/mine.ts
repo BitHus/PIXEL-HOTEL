@@ -248,3 +248,26 @@ export const VAULT_CHANCE = 0.35;
 export const VAULT_WALL_HITS = 5;
 export const VAULT_BLOCKS_MIN = 2;
 export const VAULT_BLOCKS_MAX = 3;
+
+// ---------- BIG-MINE-1 (18 Dec; docs/ROADMAP.md BIG-MINE-1, NOTES BIG-MINE-1). Items only, never gems or gold. PROPOSAL (OWNER OPEN). ----------
+/** RT3 SEAM BONUS: breaking the LAST node of today's seam vein pays this once per floor (by the seam's ore kind), as ground loot. */
+export const MINE_SEAM_BONUS: Readonly<Record<'iron' | 'mithril', { readonly item: string; readonly qty: number }>> = {
+  iron: { item: 'iron_bar', qty: 1 },
+  mithril: { item: 'mithril_bar', qty: 1 },
+};
+/** THE LANTERN HOLLOW (mineHollow.ts): a cave visit started with this on has ONE more floor after DIG_DEPTH_MAX: a quiet round chamber,
+ *  no mobs, no hazards, a ring of lanterns round an old miners' chest. Kill switch (a run started with it off ends at DIG_DEPTH_MAX). */
+export const MINE_HOLLOW_ENABLED = true;
+/** Lanterns in the ring (one is picked per visit, seeded). A tap flips a lantern and its two ring neighbours; never a multiple of 3, so
+ *  every start can be solved. */
+export const MINE_HOLLOW_LANTERNS: readonly number[] = [5, 7];
+/** The chamber's radius in blocks (a disc inside the bedrock). */
+export const MINE_HOLLOW_RADIUS = 6;
+/** Hits the chest takes once every lantern burns. */
+export const MINE_HOLLOW_CHEST_HITS = 3;
+/** What the chest holds: SURE, the same every time (items only, never gems or gold). */
+export const MINE_HOLLOW_CHEST: readonly { readonly item: string; readonly qty: number }[] = [
+  { item: 'mithril_bar', qty: 1 },
+  { item: 'crystal', qty: 1 },
+  { item: 'obsidian', qty: 1 },
+];

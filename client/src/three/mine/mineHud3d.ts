@@ -2,7 +2,7 @@
 // edge (runPortalHint: shows within the hint radius or after the pity time, stronger and pulsing the nearer the portal is), a rope-up
 // progress line, the 2D run bar (ui/runBar.ts: bag, gems) and the potion + ROPE UP (its Leave) as corner discs. Buttons only call hooks.
 import './mine3d.css';
-import { blockAt, cartLabel, getMaterialType, getMineBlock, mineDepthLook, tallyLabel, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
+import { blockAt, cartLabel, getMaterialType, getMineBlock, hollowLabel, mineDepthLook, seamLabel, tallyLabel, type DungeonRun, type PortalHint } from '@pixel-hotel/shared';
 import { entryTrail, litTrail } from './entryTrail.ts';
 import { Vector3 } from 'three';
 import { el } from '../../ui/dom.ts';
@@ -238,12 +238,14 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   let tally: string | null = null;
   /** M5 ORE CART: 'ore cart here' / 'cart at depth N' (null = none ahead), on the depth line. */
   let cart: string | null = null;
+  /** BIG-MINE-1: today's seam ('iron seam 3/9' on its floor, 'seam at depth N' above it while no cart word shows). */
+  let seam: string | null = null;
   // MINE 10 Dec: "Deepest" only when it says something (deeper than here), so the line stays short on a phone.
   const depthText = (): void => {
     // D4 L1: each depth's own name (shared/data/mineDepths.json).
     const name = mineDepthLook(shownFloor).name;
     const line = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
-    depth.textContent = [line, tally, cart].filter(Boolean).join(' · ');
+    depth.textContent = [line, tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
   };
 
   return {
@@ -307,7 +309,8 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       refreshPair(run);
       const p = run.player;
       shownFloor = run.floor;
-      tally = tallyLabel(run.dig);
+      tally = hollowLabel(run.dig) ?? tallyLabel(run.dig); // BIG-MINE-1: the hollow counts its lanterns instead
+      seam = seamLabel(run);
       cart = cartLabel(run);
       depthText();
       arrow.title = run.dig?.cave ? 'The ladder down is this way' : 'The portal is this way';
