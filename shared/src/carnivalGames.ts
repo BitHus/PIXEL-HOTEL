@@ -49,6 +49,14 @@ const UNIT: Record<CarnivalGameId, (n: number) => string> = {
 /** The line a booth shows before play: what a round needs for a token. */
 export const carnivalWinLine = (game: CarnivalGameId): string => `Reach ${UNIT[game](carnivalWinScore(game))} for a prize token.`;
 
+/** FUN 19 Dec: the booth card's 'your best' line from the device best of the game (score only); null for the claw (no score to beat). */
+export function carnivalBestLine(game: CarnivalGameId, best: number): string | null {
+  if (game === 'claw') return null;
+  const b = Number.isFinite(best) ? Math.max(0, Math.floor(best)) : 0;
+  if (b <= 0) return 'Your best: no round yet.';
+  return `Your best: ${UNIT[game](b)}.${carnivalWon(game, b) ? ' That would win a token.' : ''}`;
+}
+
 /**
  * Starts a round at a booth: ONE ticket out of the bag (ledger 'carnival'). Refused while the flag is off, the fair is closed, the booth is
  * unknown or still setting up, another round is running, or there is no ticket. Never touches gems or gold.
