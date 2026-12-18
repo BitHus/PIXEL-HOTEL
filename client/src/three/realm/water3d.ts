@@ -191,7 +191,7 @@ export interface Water3d {
   stats(): { meshes: number; quads: number; shown: number; buildMs: { last: number; max: number } };
 }
 
-export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Water3d {
+export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number } = {}): Water3d {
   const group = new THREE.Group();
   group.name = 'realmWater';
   // WT1: the ONE shared water look (fx/waterLook3d.ts); this file only tells it where the bank is (per-cell edge flags, exact) and how
@@ -284,7 +284,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean } = {}): Wate
 
   return {
     group,
-    syncFlow(r, instant) { stream.sync(realmWaterFlow(g, r), instant); },
+    syncFlow(r, instant) { stream.sync(realmWaterFlow(g, r, opts.now?.()), instant); }, // BIG-LAND-1b: poured streams dry by the API clock
     advanceFlow: stream.advance,
     flowCount: stream.count,
     flowsAt: stream.flowsAt,

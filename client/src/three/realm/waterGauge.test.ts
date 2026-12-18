@@ -39,6 +39,9 @@ it('reads the first exposed surface and stops at air or an intervening block', (
 it('tracks a dug channel, a dam and a restored stream without a saved reading', () => {
   const { g, post, put } = gauge();
   for (let dx = -2; dx <= 0; dx++) put(3, R_STONE, dx);
+  // BIG-LAND-1b: the channel needs banks (open sides are drop-offs the stream would run to).
+  for (let dx = -3; dx <= 0; dx++) for (const dz of [-1, 1]) setCell(g, post.x + dx, 4, post.z + dz, R_STONE);
+  setCell(g, post.x - 3, 4, post.z, R_STONE);
   put(4, R_WATER, -2);
   const read = () => {
     const flow = realmWaterFlow(g, { plants: {} });

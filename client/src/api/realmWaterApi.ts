@@ -98,7 +98,7 @@ export const realmWaterApi = {
   async realmFill(h: LocalGameAPI, cell: RealmCell): Promise<RealmWaterResult> {
     if (!h.inRealm) return { kind: 'refused', problem: 'outside' };
     const g = realmApi.grid(h);
-    const res = fillBucket(h.state, g, cell, realmApi.body(h));
+    const res = fillBucket(h.state, g, cell, realmApi.body(h), h.now());
     if (!res.ok) {
       if (res.problem === 'reach') {
         const r = realmApi.walkCloser(h, waterTopAt(g, cell) ?? cell);

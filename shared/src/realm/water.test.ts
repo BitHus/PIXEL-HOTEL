@@ -6,7 +6,8 @@ import { placeRealmBlock, writeRealmCell } from './place.ts';
 import { hitRealmBlock } from './punch.ts';
 import { newRealm } from './state.ts';
 import { flat, realmKit } from './testKit.ts';
-import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, realmWaterFlow, runoffAt, scoopTakes, waterBodyAt } from './water.ts';
+import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, runoffAt, scoopTakes, waterBodyAt } from './water.ts';
+import { realmWaterFlow } from './waterFlow.ts';
 import { world2 } from './gen2/world.ts';
 import { pondOf } from './pond.ts';
 import { realmKey } from './state.ts';
@@ -64,9 +65,12 @@ describe('the basin rule', () => {
   });
 });
 
+/** The cells of a stream without their level / falling marks. */
+const at = (f: readonly { x: number; y: number; z: number; step: number }[]) => f.map(({ x, y, z, step }) => ({ x, y, z, step }));
+
 describe('gen 2 runoff', () => {
   const land = newRealm(7, undefined, 2);
-  it('runs five steps from natural water and drains only the disconnected side of a dam', () => {
+  it('runs five steps from natural water, toward the drop-off only, and drains only the disconnected side of a dam', () => {
     const g = newGrid(2, land.seed, land.size);
     for (let x = 0; x <= 12; x++) {
       setCell(g, x, 2, 0, R_STONE);
@@ -74,15 +78,18 @@ describe('gen 2 runoff', () => {
     }
     const line = (x: number) => ({ x, y: 3, z: 0, step: x });
     setCell(g, 0, 3, 0, R_WATER);
-    expect(realmWaterFlow(g, land)).toEqual([1, 2, 3, 4, 5].map(line));
+    expect(at(realmWaterFlow(g, land))).toEqual([1, 2, 3, 4, 5].map(line));
+    expect(realmWaterFlow(g, land).map(c => c.level)).toEqual([5, 4, 3, 2, 1]); // thinner every block
     setCell(g, 8, 3, 0, R_WATER);
     setCell(g, 2, 3, 0, R_STONE);
     const streams = realmWaterFlow(g, land);
-    expect(streams).toContainEqual({ ...line(3), step: 5 });
+    // BIG-LAND-1b slope find: x 13 has nothing under it (4 blocks from x 9), so the x 8 spring runs only that way, never back to x 3.
+    expect(streams.some(c => c.x >= 3 && c.x <= 7)).toBe(false);
+    expect(at(streams.filter(c => c.x > 8))).toEqual([9, 10, 11, 12, 13].map(x => ({ x, y: 3, z: 0, step: x - 8 })));
     expect(streams.some(c => c.x === 2)).toBe(false);
     expect(new Set(streams.map(c => c.x)).size).toBe(streams.length);
     setCell(g, 8, 3, 0, R_AIR);
-    expect(realmWaterFlow(g, land)).toEqual([line(1)]);
+    expect(at(realmWaterFlow(g, land))).toEqual([line(1)]);
   });
 
   it('falls before spreading, spends the same budget downhill and avoids lava and planted cells', () => {
@@ -94,8 +101,9 @@ describe('gen 2 runoff', () => {
     const plants = { '4,1,5': { seed: 'turnip_seed' as const, plantedAt: 0, readyAt: 100 } };
     const stream = realmWaterFlow(g, { plants });
     expect(stream).toHaveLength(6);
-    expect(stream.slice(0, 4)).toEqual([5, 4, 3, 2].map(y => ({ x: 5, y, z: 5, step: 6 - y })));
-    expect(stream.slice(4)).toEqual(expect.arrayContaining([{ x: 5, y: 2, z: 4, step: 5 }, { x: 5, y: 2, z: 6, step: 5 }]));
+    expect(at(stream.slice(0, 4))).toEqual([5, 4, 3, 2].map(y => ({ x: 5, y, z: 5, step: 6 - y })));
+    expect(stream.slice(0, 4).every(c => c.falling)).toBe(true);
+    expect(at(stream.slice(4))).toEqual(expect.arrayContaining([{ x: 5, y: 2, z: 4, step: 5 }, { x: 5, y: 2, z: 6, step: 5 }]));
   });
 
   it('breaches a poured basin, restores the stream on decode and lets the player dam it or reclaim the one bucket', () => {
@@ -117,8 +125,8 @@ describe('gen 2 runoff', () => {
       if (hit.kind === 'broken') break;
     }
     const stream = realmWaterFlow(g, state.realm);
-    expect(stream).toContainEqual({ ...bank, step: 1 });
-    expect(stream).toContainEqual({ ...bank, y: bank.y - 1, step: 2 });
+    expect(at(stream)).toContainEqual({ ...bank, step: 1 });
+    expect(at(stream)).toContainEqual({ ...bank, y: bank.y - 1, step: 2 });
     expect(getCell(g, bank.x, bank.y, bank.z)).toBe(R_AIR);
     expect(waterBodyAt(state.realm, g, source)?.surface).toEqual([source]);
     // BUCKET 18 DEC: the stream itself (or its bed) is never scooped: only its source.

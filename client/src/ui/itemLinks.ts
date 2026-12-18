@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_FLOW_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, RECIPES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
@@ -183,7 +183,7 @@ const SLOT_NAMES: Record<ClothingSlot, string> = {
 function gearUse(piece: GearPiece | WateringCanType): string {
   switch (piece.slot) {
     case 'can': return 'When watering is enabled, select the can on your land and tap a young plant to water it.';
-    case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. Open the bank for a stream of up to ' + REALM_FLOW_REACH + ' blocks.';
+    case 'bucket': return 'Tap water to fill the bucket. Pour into an enclosed hole on your land to make a pond. On open land it runs downhill like a little spring for up to ' + REALM_POUR_REACH + ' blocks, then dries to a small puddle.';
     case 'hoe': return 'Retired tool. Plant one seed per tap.';
     case 'weapon': return `Double-tap to hold. Deals ${piece.attackMin} to ${piece.attackMax} damage per hit.`;
     case 'armor': return `Equipped automatically. Reduces each hit by ${piece.damageReduction}, down to ${piece.minDamage} damage.`;
