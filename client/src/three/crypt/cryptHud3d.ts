@@ -131,7 +131,8 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       const caches = cacheLabel(run.caches);
       const runes = runeLabel(run);
       const where = run.maxFloors > 1 ? `Crypt floor ${run.floor} / ${run.maxFloors}` : 'The crypt';
-      floor.textContent = [where, runes, caches].filter(Boolean).join(' · ');
+      // With runes the counts take their own line (.crypt3d-floor is pre-line): a wrap never leaves a stray dot at a line end.
+      floor.textContent = runes ? `${where}\n${[runes, caches].filter(Boolean).join(' · ')}` : [where, caches].filter(Boolean).join(' · ');
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
       hpFill.style.width = `${share * 100}%`;
       if (share < hpShare) {

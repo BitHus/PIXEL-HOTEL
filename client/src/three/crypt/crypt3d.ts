@@ -979,7 +979,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       shrine.update(t, r, fog.seen);
-      runes.update(t, r, prefersReducedMotion());
+      runes.update(t, r, fog.seen, prefersReducedMotion());
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));

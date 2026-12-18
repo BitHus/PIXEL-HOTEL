@@ -66,6 +66,9 @@ function glyphGeo(): THREE.BufferGeometry {
 interface KeyView {
   group: THREE.Group;
   crystal: THREE.Mesh;
+  /** The light column and the key's block index: hidden until the fog has revealed that block (no bar floating in the black). */
+  column: THREE.Mesh;
+  cell: number;
   phase: number;
 }
 
@@ -88,7 +91,7 @@ export class Runes3d {
     scene.add(this.root);
   }
 
-  private add(k: RuneKey): void {
+  private add(k: RuneKey, cols: number): void {
     const group = new THREE.Group();
     const stone = new THREE.Mesh(this.stoneGeo, this.stoneMat);
     stone.castShadow = true;
@@ -97,6 +100,7 @@ export class Runes3d {
     crystal.position.y = CRYSTAL_Y;
     const column = new THREE.Mesh(this.columnGeo, this.columnMat);
     column.position.y = 2.2;
+    column.visible = false;
     const ring = new THREE.Mesh(this.ringGeo, this.ringMat);
     ring.position.y = 0.015;
     ring.renderOrder = 1;
@@ -105,7 +109,7 @@ export class Runes3d {
     group.rotation.y = ((k.id * 7) % 4) * (Math.PI / 2) + Math.PI / 4;
     group.position.set(k.x / U, 0, k.y / U);
     this.root.add(group);
-    this.views.set(k.id, { group, crystal, phase: k.id * 1.7 });
+    this.views.set(k.id, { group, crystal, column, cell: Math.floor(k.y / U) * cols + Math.floor(k.x / U), phase: k.id * 1.7 });
   }
 
   /** A new floor: the keys of r.runes (none = nothing drawn). */
@@ -113,7 +117,7 @@ export class Runes3d {
     this.clear();
     const s = r.runes?.floor === r.floor ? r.runes : undefined;
     this.floor = r.floor;
-    for (const k of s?.items ?? []) this.add(k);
+    for (const k of s?.items ?? []) this.add(k, r.map.cols);
   }
 
   clear(): void {
@@ -129,7 +133,7 @@ export class Runes3d {
   }
 
   /** Every frame: keys no longer in the run leave; the crystals bob and turn, the glow breathes (still with reduced motion). */
-  update(t: number, r: DungeonRun, still: boolean): void {
+  update(t: number, r: DungeonRun, seen: ReadonlySet<number>, still: boolean): void {
     if (r.floor !== this.floor) this.setFloor(r);
     const left = new Set((r.runes?.floor === r.floor ? r.runes.items : []).map((k) => k.id));
     for (const [id, v] of this.views) {
@@ -138,6 +142,7 @@ export class Runes3d {
         this.views.delete(id);
         continue;
       }
+      v.column.visible = seen.has(v.cell);
       if (still) continue;
       v.crystal.position.y = CRYSTAL_Y + Math.sin(t * 2.4 + v.phase) * 0.05;
       v.crystal.rotation.y = t * 1.3 + v.phase;
