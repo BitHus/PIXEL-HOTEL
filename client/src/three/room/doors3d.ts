@@ -7,6 +7,7 @@ import { archTop } from './shell/shellKit.ts';
 import { shellOn } from './shell/shellFlags.ts';
 import { WALL_FACE } from './itemPose.ts';
 import { mergeStatic } from './mergeStatic.ts';
+import { buildDoorMats } from './doorMats3d.ts';
 
 export const DOOR_H = 1.75;
 
@@ -41,31 +42,92 @@ export function buildDoors(room: Room): THREE.Group {
       group.add(g);
       continue;
     }
-    const garden = d.id === 'tavern_to_garden';
+    // DOORS D4 (PLAN-DOORS-14DEC 3, nr 3): the way out to your land is a GARDEN ARCH, not a plank door.
+    if (shellOn() && d.id === 'tavern_to_garden') {
+      gardenArch(g, w);
+      mergeStatic(g, lite);
+      group.add(g);
+      continue;
+    }
     // Frame posts and lintel stand a little out of the wall; the door itself is flush with it.
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', -w / 2 + 0.12, 0, 0.06);
     box(g, 0.16, DOOR_H + 0.12, 0.14, 'oak', w / 2 - 0.12, 0, 0.06);
     box(g, w - 0.04, 0.18, 0.16, 'oak', 0, DOOR_H, 0.07);
     box(g, w - 0.4, DOOR_H, 0.05, 'outline', 0, 0, 0.02, 0);
+    const garden = d.id === 'tavern_to_garden'; // only without the shell (the arch above has it)
     for (let i = 0; i < 4; i++) box(g, (w - 0.44) / 4 - 0.03, DOOR_H, 0.06, garden ? 'forest' : 'walnut', -w / 2 + 0.22 + ((w - 0.44) / 4) * (i + 0.5), 0, 0.03, 0.01);
     box(g, w - 0.44, 0.07, 0.08, 'ink', 0, 0.45, 0.06, 0);
     box(g, w - 0.44, 0.07, 0.08, 'ink', 0, 1.3, 0.06, 0);
     cyl(g, 0.05, 0.05, 0.05, 'gold', w / 4, 0.85, 0.09).rotation.x = Math.PI / 2;
-    // A step mat in front of the door: the spot you walk onto.
-    box(g, w - 0.3, 0.03, 0.7, garden ? 'green' : 'crimson', 0, 0, 0.5, 0);
-    if (garden) {
-      // A brass sprout reads at phone size. All pieces belong to the same walkable door target.
-      box(g, 0.065, 0.36, 0.04, 'gold', 0, 0.59, 0.105, 0);
-      for (const side of [-1, 1]) {
-        const leaf = box(g, 0.33, 0.17, 0.04, 'butter', side * 0.15, 0.9 + side * 0.055, 0.11, 0);
-        leaf.rotation.z = side * 0.52;
-        box(g, 0.06, 0.008, 0.68, 'gold', side * (w / 2 - 0.29), 0.03, 0.5, 0);
-      }
-    }
+    // DOORS D1: the red step mat gave way to the light mat (doorMats3d.ts); a low oak threshold stays.
+    box(g, w - 0.3, 0.03, 0.12, 'walnut', 0, 0, 0.12, 0);
+    // DOORS D1 picture sign: a door back to the tavern hangs a board with a foaming mug over its lintel.
+    if (d.id.endsWith('_to_tavern')) mugSign(g);
     mergeStatic(g, lite);
     group.add(g);
   }
+  // DOORS D1: the light mats of every doorway (one mesh, one draw call; not a pick target).
+  const mats = buildDoorMats(room);
+  if (mats) group.add(mats);
   return group;
+}
+
+/** DOORS D1: a small oak board on two chains over the lintel with a foaming mug on it (the same mug as the map's tavern pin). */
+function mugSign(g: THREE.Group): void {
+  const y = DOOR_H + 0.32;
+  for (const s of [-1, 1]) box(g, 0.02, 0.16, 0.02, 'dusk', s * 0.2, DOOR_H + 0.17, 0.12, 0);
+  box(g, 0.56, 0.34, 0.05, 'walnut', 0, y - 0.17, 0.12, 0);
+  box(g, 0.5, 0.28, 0.02, 'oak', 0, y - 0.14, 0.15, 0);
+  // The mug: body, foam, handle.
+  box(g, 0.14, 0.15, 0.03, 'butter', -0.02, y - 0.12, 0.17, 0);
+  box(g, 0.17, 0.05, 0.035, 'cream', -0.02, y + 0.02, 0.17, 0);
+  box(g, 0.05, 0.1, 0.03, 'butter', 0.08, y - 0.095, 0.17, 0);
+}
+
+/**
+ * DOORS D4 (PLAN-DOORS-14DEC nr 3): the GARDEN ARCH: two oak posts wound with ivy under a round oak arch with leaves and a few flowers,
+ * daylight and a hedge seen through it, and a low picket gate in the opening. Same size and spot as every Inn door (the tap target is the
+ * group); nothing reaches past the spot into the room. Under the 1,000 triangles the plan allows a door (flat boxes, no rounding).
+ */
+function gardenArch(g: THREE.Group, w: number): void {
+  const H = DOOR_H - 0.45;
+  const R = w / 2 - 0.12;
+  // What you see through it: sky above a hedge (a cut in the wall, so the land outside reads).
+  box(g, w - 0.36, H, 0.04, 'sky', 0, 0, 0.01, 0);
+  box(g, w - 0.36, 0.75, 0.05, 'forest', 0, 0, 0.02, 0);
+  for (const x of [-0.5, -0.17, 0.17, 0.5]) box(g, 0.34, 0.16, 0.05, 'green', x * (w / 2 - 0.2) * 2, 0.7, 0.025, 0);
+  // Posts and the arch.
+  for (const s of [-1, 1]) {
+    box(g, 0.18, H, 0.16, 'oak', s * (w / 2 - 0.12), 0, 0.07, 0);
+    box(g, 0.26, 0.18, 0.2, 'tan', s * (w / 2 - 0.12), 0, 0.08, 0);
+  }
+  archTop(g, R + 0.04, 0.14, 'oak', 0, H, 0.03, 10);
+  archTop(g, R - 0.12, 0.15, 'sky', 0, H, 0.035, 10);
+  // Ivy up the posts and along the arch, flowers in it.
+  const leaf = (x: number, y: number, c: 'forest' | 'green' | 'lime', r = 0.6): void => {
+    const m = box(g, 0.13, 0.09, 0.04, c, x, y, 0.17, 0);
+    m.rotation.z = r;
+  };
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 5; k++) leaf(s * (w / 2 - 0.12) + (k % 2 ? 0.06 : -0.06), 0.25 + k * 0.24, k % 2 ? 'forest' : 'green', s * (k % 2 ? 0.7 : -0.5));
+  }
+  for (let k = 0; k <= 8; k++) {
+    const a = (k / 8) * Math.PI;
+    leaf(Math.cos(a) * (R - 0.02), H + Math.sin(a) * (R - 0.02), k % 3 === 0 ? 'lime' : k % 2 ? 'forest' : 'green', a + 0.4);
+  }
+  for (const [x, y, c] of [[-(w / 2 - 0.14), 0.95, 'rose'], [w / 2 - 0.1, 0.6, 'butter'], [-0.42, H + 0.62, 'rose'], [0.3, H + 0.7, 'butter'], [0.62, H + 0.36, 'rose']] as const) {
+    box(g, 0.08, 0.08, 0.04, c, x, y, 0.2, 0);
+  }
+  // The low picket gate (two leaves, a small gap in the middle), a latch.
+  const gw = (w - 0.4) / 2 - 0.03;
+  for (const s of [-1, 1]) {
+    const cx = s * (gw / 2 + 0.03);
+    for (const y of [0.18, 0.5]) box(g, gw, 0.06, 0.04, 'walnut', cx, y, 0.1, 0);
+    for (let i = 0; i < 4; i++) box(g, 0.07, 0.72, 0.04, 'oak', cx - gw / 2 + 0.06 + ((gw - 0.12) / 3) * i, 0.02, 0.12, 0);
+  }
+  box(g, 0.1, 0.04, 0.04, 'dusk', 0, 0.5, 0.15, 0);
+  // A worn plank step: the spot you walk onto (the light mat lies over it).
+  box(g, w - 0.3, 0.03, 0.12, 'walnut', 0, 0, 0.12, 0);
 }
 
 /**
