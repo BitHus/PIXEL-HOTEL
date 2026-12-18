@@ -4,7 +4,7 @@
 // an evening line coming in and, now and then, name their next evening going out. The Regulars fold shows who comes tonight and each met
 // regular's evenings. Guardrails: no streak, no "you missed them", nothing counts visits per week, no reward for a full evening.
 import data from '../data/regulars.json';
-import { REGULAR_BIG_EVENING, REGULAR_SEE_YOU_EVERY } from './config.ts';
+import { REGULAR_BIG_EVENING, REGULAR_EVENING_HOUR_UTC, REGULAR_SEE_YOU_EVERY } from './config.ts';
 import { REGULARS, regularVisits, type Regular } from './regulars.ts';
 import type { SeenMap } from './types.ts';
 
@@ -73,4 +73,28 @@ export function tonightLine(atMs: number, seen: SeenMap, big: number | null = RE
 /** "Mon, Thu" for a regular's row. */
 export function eveningsLabel(r: Pick<Regular, 'days'>): string {
   return eveningsOf(r).map((d) => WEEKDAY_SHORT[d]).join(', ');
+}
+
+/**
+ * IDEAS B11 ASKED AFTER YOU (welcome back card, awaySummary.ts): the latest regular's evening (REGULAR_EVENING_HOUR_UTC on one of their days)
+ * that passed while the game was closed, as ONE met regular (unmet ones never: no checklist). Several met regulars that evening: the day
+ * number picks one, so the same gap always names the same face. Looks back at most 7 days. Warm only: nothing was missed or lost, it pays
+ * nothing and nothing counts. Null when no evening of a met regular fell in (lastSeenMs, nowMs].
+ */
+export function askedAfterYou(seen: SeenMap, lastSeenMs: number, nowMs: number, big: number | null = REGULAR_BIG_EVENING): { regular: Regular; weekday: number } | null {
+  if (!(nowMs > lastSeenMs)) return null;
+  const today = Math.floor(nowMs / DAY_MS);
+  for (let day = today; day >= today - 7; day--) {
+    const at = day * DAY_MS + REGULAR_EVENING_HOUR_UTC * 3_600_000;
+    if (at > nowMs) continue;
+    if (at <= lastSeenMs) break;
+    const met = regularsOn(weekdayOf(at), seen, big);
+    if (met.length > 0) return { regular: met[((day % met.length) + met.length) % met.length]!, weekday: weekdayOf(at) };
+  }
+  return null;
+}
+
+/** The welcome back line for askedAfterYou. */
+export function askedAfterYouLine(name: string, weekday: number): string {
+  return `${name} came by on ${WEEKDAY_NAMES[((weekday % 7) + 7) % 7]} evening and asked after you.`;
 }

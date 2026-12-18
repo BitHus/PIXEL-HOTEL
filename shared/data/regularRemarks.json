@@ -1,0 +1,20 @@
+{
+  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (once per regular per piece). {piece} = the clothing name. Words only, no money.",
+  "worn": {
+    "rare": [
+      "Is that a {piece}? Suits you.",
+      "A new {piece}! Very fancy.",
+      "That {piece} - going somewhere nice after?"
+    ],
+    "ultra_rare": [
+      "A real {piece}? I've only ever heard of those.",
+      "Is that a {piece}? Mind if I look closer later?",
+      "Now there's a {piece}. The whole street will talk."
+    ],
+    "legendary": [
+      "A {piece}... in this tavern? Now I've seen everything.",
+      "Stars above, a {piece}! Keep it away from the soup.",
+      "I'll tell my grandchildren I saw a {piece} here."
+    ]
+  }
+}
