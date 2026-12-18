@@ -82,6 +82,9 @@ export interface LookTable {
 
 export const FORM_SLAB = 1;
 export const FORM_POST = 2;
+/** BIG-LAND-4 (19 Dec): a placed wild find: no faces here (wildFinds3d.ts draws its model) unless a solid block sits on it (an older
+ *  stack): then it keeps its cube, so nothing ever floats over a bush. */
+export const FORM_FIND = 3;
 /** The land post: as wide as the room post (blocks/shapeGeo.ts POST_W 0.44), on 0.01 steps so the packed positions stay exact. */
 const POST_LO = 0.28;
 const POST_HI = 0.72;
@@ -312,7 +315,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         const j = toneJitter(x, y, z) * levelTone(y);
         const facing = isLava ? -1 : t.stair[id]!;
         const shaped = form?.[id] ?? 0;
-        if (shaped) {
+        if (shaped === FORM_FIND && t.solid[get(x, y + 1, z)] !== 1) continue;
+        if (shaped && shaped !== FORM_FIND) {
           if (shaped === FORM_SLAB) boxQuads(m, x, y, z, [0, 0, 0], [1, 0.5, 1], t, ci, j);
           else boxQuads(m, x, y, z, [POST_LO, 0, POST_LO], [POST_HI, 1, POST_HI], t, ci, j);
           continue;

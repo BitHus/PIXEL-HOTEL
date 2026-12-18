@@ -482,6 +482,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       toast(WILD_RING.line);
     },
     active: () => active,
+    grid: () => (active ? grid : null), // BIG-LAND-4 (19 Dec): placed finds draw as their models
   });
   // LW5 ARRIVAL: once-only glide to the doorstep, birds off the roof, the signpost, the first-day guide glint (?life=1; realmArrival3d.ts).
   const arrival = createRealmArrival3d({ parent: scene, ui: h.ui, toast, toScreen: (p) => cam.toScreen(p), now: () => apiNow() });

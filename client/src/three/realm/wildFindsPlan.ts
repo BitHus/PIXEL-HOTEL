@@ -3,7 +3,7 @@
 // finds LOOK rare: their glowing parts are drawn brighter and a small sparkle twinkles over them (commons have none: they are just nature).
 // Also: which finds are drawn (the nearest within WILD_SEE, at most WILD_BUDGET.shown), the motion, the ring's glow, the tap pick and the
 // toast words. No THREE here (tested in wildFindsPlan.test.ts); wildFinds3d.ts draws.
-import type { PaletteName } from '@pixel-hotel/shared';
+import { getCell, isFindKind, KIND_SOLID, type PaletteName, type RealmGrid } from '@pixel-hotel/shared';
 
 /** One box: palette colour, bottom-centre offset from the ground block top's middle (blocks), size, turn about y / z (rad). */
 export interface WildPart {
@@ -229,3 +229,42 @@ export function wildTakeLine(name: string, rare: boolean, extraName: string | nu
 
 /** How often the standing finds are asked for again while in the realm (taken ones grow back; built-over ones vanish). */
 export const WILD_POLL_MS = 30_000;
+
+/** BIG-LAND-4 (19 Dec): a wild find PLACED as a block on the land (kinds.ts isFindKind): drawn as its find model in its own cell. */
+export interface PlacedFind {
+  id: string;
+  kind: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+/** Does this placed kind draw as a find model (it has one)? Else it stays a cube (realmLooks.ts meshLookOf shape). */
+export const placedFindModel = (kind: string): boolean => isFindKind(kind) && WILD_MODELS[kind] !== undefined;
+
+/**
+ * The placed finds within `see` columns of (at.x, at.z) that show their model: a find kind with a model and NO solid block on top (an
+ * older stack keeps the cube look, realmMeshCore FORM_FIND). Nearest first, at most `max`. Same grid = same list.
+ */
+export function placedFindsNear(g: RealmGrid, at: { x: number; z: number }, see = WILD_SEE, max: number = WILD_BUDGET.shown): PlacedFind[] {
+  const isFind = new Uint8Array(256);
+  let any = false;
+  g.palette.forEach((k, i) => {
+    if (i < 256 && placedFindModel(k)) {
+      isFind[i] = 1;
+      any = true;
+    }
+  });
+  if (!any) return [];
+  const out: PlacedFind[] = [];
+  const cx = Math.floor(at.x);
+  const cz = Math.floor(at.z);
+  for (let z = cz - see; z <= cz + see; z++)
+    for (let x = cx - see; x <= cx + see; x++)
+      for (let y = 0; y < g.h; y++) {
+        const idx = getCell(g, x, y, z);
+        if (isFind[idx] !== 1 || (g.flags[getCell(g, x, y + 1, z)]! & KIND_SOLID) !== 0) continue;
+        out.push({ id: `p${x},${y},${z}`, kind: g.palette[idx]!, x, y, z });
+      }
+  return nearestFinds(out, at, see, max);
+}

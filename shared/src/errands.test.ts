@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { CARNIVAL_TICKET_PER_QUEST, ERRAND_TICKET_HANDINS_MAX } from './config.ts';
+import { FARM_BOX_POOL } from './farmOrders.ts';
 import { ERRAND_SOURCES, ERRANDS, errandAskable, errandDone, errandOffer, errandRegulars, errandView, handInErrand } from './errands.ts';
 import { STAGE_IDS, unlocked } from './staging.ts';
 import { getFurnitureType } from './furniture.ts';
@@ -14,7 +15,10 @@ const T0 = 100 * DAY + 3_600_000;
 
 function stocked(): GameState {
   const s = createNewPlayer(undefined, T0 - 1);
-  return applyChange(s, { reason: 'debug', materials: { wood: 10, cloth: 5, turnip: 5, potato: 5, carrot: 5 } }, T0)!;
+  // Enough of everything any errand asks: the rotation by day picks the asker, and the list may grow (FV13 crop errands).
+  const all: Record<string, number> = {};
+  for (const e of ERRANDS) for (const m of Object.keys(e.ask)) all[m] = 10;
+  return applyChange(s, { reason: 'debug', materials: all }, T0)!;
 }
 
 describe('errand data', () => {
@@ -122,6 +126,15 @@ describe('TK2 twenty askers, only what the save can get', () => {
     expect(Math.max(...Object.values(count))).toBeLessThanOrEqual(4);
     expect(new Set(ERRANDS.map((e) => e.regular.lookSeed)).size).toBe(ERRANDS.length);
     expect(new Set(ERRANDS.map((e) => e.name)).size).toBe(ERRANDS.length);
+  });
+
+  it('FV13 second half: every crop the Seed Barrow sells is asked by some errand; land crops wait for the land', () => {
+    const asked = new Set(ERRANDS.flatMap((e) => Object.keys(e.ask)));
+    for (const c of FARM_BOX_POOL) expect(asked.has(c.id), c.id).toBe(true);
+    for (const id of ['errand_wat', 'errand_hester', 'errand_abel']) {
+      const e = ERRANDS.find((x) => x.id === id)!;
+      expect(e.needs, id).toBe('land');
+    }
   });
 
   it('a new staged save is only asked for start things; every place opens its askers', () => {

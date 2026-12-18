@@ -6,6 +6,7 @@ import { getBlockType, isBlockId } from '../blockTypes.ts';
 import { TERRAIN_HARDNESS } from '../config/blocks.ts';
 import { REALM_QUICK_DIV } from '../config/realm.ts';
 import { isStairsId, stairFacing } from '../stairs.ts';
+import { isWildFindId } from '../wildFindTypes.ts';
 
 /** GEN 2 terrain aliases (grid.ts REALM_GEN2_KINDS): a look of their own, but they break as a cheap common block (never a splice-only one). */
 const TERRAIN_ALIAS: Readonly<Record<string, string>> = { sand: 'dirt', path: 'dirt', tilled: 'dirt', moss: 'dirt', heath: 'dirt', fence: 'planks', cobble: 'stone' };
@@ -38,12 +39,15 @@ export const isPostId = (id: string): boolean => isBlockId(id) && getBlockType(i
 export const isHalfKind = (kind: string): boolean => kind.endsWith(HALF_SUFFIX) && isSlabId(kind.slice(0, -HALF_SUFFIX.length));
 /** S4: true for a placed post kind. */
 export const isPostKind = (kind: string): boolean => !kind.startsWith('t:') && !kind.includes('@') && isPostId(kind);
-/** S4: the land shape of a kind: 'slab' (a half block), 'post' (a pillar) or null (a cube, a stair or a roof slope). */
-export function realmShapeOf(kind: string): 'slab' | 'post' | null {
-  return isHalfKind(kind) ? 'slab' : isPostKind(kind) ? 'post' : null;
+/** BIG-LAND-4 (19 Dec): a PLACED wild find (wild bush, reed bundle, ice crystal ...) on the land: drawn as its find model, not a cube;
+ *  nothing goes on top and nobody stands on it (like a post). One placed under a block before this keeps its cube look (realmMeshCore). */
+export const isFindKind = (kind: string): boolean => !kind.startsWith('t:') && !kind.includes('@') && isWildFindId(kind);
+/** S4: the land shape of a kind: 'slab' (a half block), 'post' (a pillar), 'find' (a placed wild find's model) or null (a cube, a stair or a roof slope). */
+export function realmShapeOf(kind: string): 'slab' | 'post' | 'find' | null {
+  return isHalfKind(kind) ? 'slab' : isPostKind(kind) ? 'post' : isFindKind(kind) ? 'find' : null;
 }
-/** True when nothing goes ON TOP of this kind (no block, no plant, no tree): a stair, a roof slope, a half slab or a post (S4). */
-export const realmNoTop = (kind: string): boolean => isStairKind(kind) || isRoofKind(kind) || isHalfKind(kind) || isPostKind(kind);
+/** True when nothing goes ON TOP of this kind (no block, no plant, no tree): a stair, a roof slope, a half slab, a post (S4) or a placed find. */
+export const realmNoTop = (kind: string): boolean => isStairKind(kind) || isRoofKind(kind) || isHalfKind(kind) || isPostKind(kind) || isFindKind(kind);
 
 /** The kind a placed block is stored as: "<id>", "<id>@<facing 0-3>" for stairs and slopes, "<id>@h" for a slab (S4). */
 export function placedKind(blockId: string, facing?: number): string {
