@@ -4,9 +4,11 @@
 // The 3D dressing (garlands on the wall and every stall's awning, a dressed pine, snow caps, falling snow, the festival sign) is
 // client/src/three/square/squareFestival3d.ts.
 import data from '../data/squareFestivals.json';
-import { buildingCols, SQUARE_HOTEL_DOOR, STALLS, STALL_W, TOWN } from './square.ts';
-import { SQUARE_H, SQUARE_W } from './config.ts';
+import { buildingCols, SQUARE_HOTEL_DOOR, squareLookup, STALLS, STALL_D, STALL_W, TOWN, type SquareScene } from './square.ts';
+import { BUILD_CELL, SQUARE_H, SQUARE_W } from './config.ts';
+import { poseAtCell } from './furniture.ts';
 import type { PaletteName } from './palette.ts';
+import type { FurnitureItem, Point, Rect } from './types.ts';
 import { seasonAt, type SeasonId } from './seasons.ts';
 
 export interface FestivalCell {
@@ -34,6 +36,57 @@ export interface SquareFestival {
   tree: FestivalCell | null;
   /** One calm line for the square (a toast when you arrive); no hurry or end-time words. */
   line: string;
+  /** BIG-ALL-6: the event's own stall on the square (a 3 x 2 booth facing down, like the trade stalls), shown only while its event's
+   * stall is open (the client drops it otherwise, festivalWithStall). Absent = the festival brings no stall. */
+  stall?: FestivalStall;
+}
+
+/** BIG-ALL-6 EVENT STALL: where the event's booth stands and what it is. Looks + a way in only: it sells nothing itself (a tap opens
+ * the event card, whose stall buys through GameAPI as before). */
+export interface FestivalStall {
+  /** The event id of events.json whose card the booth opens (the 'pb-hub-event' detail). */
+  event: string;
+  /** The map pin's name. */
+  name: string;
+  /** The map pin's line under the name (the client shows the event's top line instead once the card has looked). */
+  sub: string;
+  /** The booth's back-left cell (3 x 2 cells, like STALL_W x STALL_D). */
+  col: number;
+  row: number;
+  /** The awning colour (palette name). */
+  awning: PaletteName;
+  /** The seller's role look (npcRoles.json). */
+  role: string;
+}
+
+/** The festival as the square shows it: without its stall while the event's stall is closed (e.g. a later year's Midwinter season). */
+export function festivalWithStall(f: SquareFestival | null, stallOpen: boolean): SquareFestival | null {
+  if (!f || !f.stall || stallOpen) return f;
+  const { stall: _gone, ...rest } = f;
+  return rest;
+}
+
+/** The booth's footprint (px), like stallRect. */
+export function festivalStallRect(s: FestivalStall): Rect {
+  return { x: s.col * BUILD_CELL, y: s.row * BUILD_CELL, w: STALL_W * BUILD_CELL, h: STALL_D * BUILD_CELL };
+}
+
+/** Where a customer stands to talk at the booth (px): the middle cell in front of its counter, like stallFront. */
+export function festivalStallFront(s: FestivalStall): Point {
+  return { x: (s.col + 1) * BUILD_CELL + BUILD_CELL / 2, y: (s.row + STALL_D) * BUILD_CELL + BUILD_CELL / 2 };
+}
+
+/** The booth's stable piece uid in the square scene. */
+export const FESTIVAL_STALL_UID = -3990;
+
+/** The square scene with the festival's booth as one more blocking stall piece (nobody walks through it); the scene itself when there
+ * is none. Pure: a new scene, the old one untouched. */
+export function withFestivalStall(scene: SquareScene, f: SquareFestival | null): SquareScene {
+  const s = f?.stall;
+  if (!s) return scene;
+  const p = poseAtCell(squareLookup('square_stall'), 'down', s.col, s.row);
+  const item: FurnitureItem = { uid: FESTIVAL_STALL_UID, typeId: 'square_stall', ownerId: 0, roomId: scene.room.id, x: p.x, y: p.y, facing: 'down', onItemUid: null };
+  return { ...scene, items: [...scene.items.filter((i) => i.uid !== FESTIVAL_STALL_UID), item] };
 }
 
 export const SQUARE_FESTIVALS: readonly SquareFestival[] = (data as unknown as { festivals: SquareFestival[] }).festivals;

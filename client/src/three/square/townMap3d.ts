@@ -15,8 +15,9 @@
 // label rule re-run with the zoomed sizes) and the level of detail caps the stall words (the opening overview: only the key places).
 import {
   exitLegend, exitText, houseTipBox, isCarnivalExit, readingMs, townBoardLayout, townExits, townFestivalMarks, townHere, townMap, townPct, type Point, type ShopSign, type TownBuildingView,
-  stormBottleProgress, weeklyBeachOffer, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
+  stormBottleProgress, weeklyBeachOffer, type FestivalStall, type SeenMap, type TownExitView, type TownFestivalMarks, type TownPin,
 } from '@pixel-hotel/shared';
+import { eventTopLineFor } from '../game/eventTop.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -160,6 +161,11 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
     parts.push(rect(s.rect.c + 0.15, s.rect.r + 0.15, s.rect.w - 0.3, s.rect.h - 0.3, '#feae34', 'opacity=".3"'));
     if (snow) parts.push(rect(s.rect.c + 0.25, s.rect.r + 0.25, s.rect.w - 0.5, 0.4, '#ffffff', 'opacity=".9"'));
   }
+  // BIG-ALL-6: the festival's own stall (its pin stands on the booth's middle, 3 x 2 cells), in the pin's green.
+  for (const p of v.pins.filter((x) => x.kind === 'event')) {
+    parts.push(rect(p.col - 1.35, p.row - 0.85, 2.7, 1.7, '#63c74d', 'opacity=".35"'));
+    if (snow) parts.push(rect(p.col - 1.25, p.row - 0.75, 2.5, 0.4, '#ffffff', 'opacity=".9"'));
+  }
   // Walls: the castle wall on top, the battlement wall at the bottom, the low side walls; every exit of the data cuts its own gap.
   const wall = '#5a6988';
   const side = (dir: TownExitView['dir']): TownExitView[] => v.exits.filter((e) => e.dir === dir);
@@ -251,6 +257,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   /** TOWN MAP ZOOM: how many stalls the town has (the level of detail caps their words) and the look of the last layout. */
   let stallCount = 0;
   let look: TownZoomLook | null = null;
+  /** BIG-ALL-6: the festival's own stall on the square this visit (null = none): one more pin, laid out like the key places. */
+  let eventStall: FestivalStall | null = null;
 
   // ---- Text widths: measured in the page with the label's own type (at the zoom's font), so a placed word is never wider than its box. ----
   const widths = new Map<string, number>();
@@ -298,7 +306,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     if (w <= 0 || hgt <= 0 || pinEls.length === 0) return;
     const me = townHere(h.me());
     const lk = applyLook();
-    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk);
+    const lay = townBoardLayout({ w, h: hgt }, measure, { x: (me.x / 100) * w, y: (me.y / 100) * hgt }, exits, lk, eventStall);
     lastLay = lay;
     lay.pins.forEach((s, i) => {
       const b = pinEls[i];
@@ -578,8 +586,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     const dot = el('span', 'tw-dot');
     dot.setAttribute('aria-hidden', 'true');
     b.append(dot);
-    b.title = `${p.name}: ${p.sub}`;
-    b.setAttribute('aria-label', `${p.name}. ${p.sub}`);
+    // BIG-ALL-6: the event stall's pin says the event's top line (days left, tickets, pieces in reach) once the card has looked.
+    const sub = (p.event ? eventTopLineFor(p.event) : undefined) || p.sub;
+    b.title = `${p.name}: ${sub}`;
+    b.setAttribute('aria-label', `${p.name}. ${sub}`);
     if (p.id === 'tavern' && guidePin() === 'tavern') b.classList.add('g2-hl');
     b.addEventListener('click', () => h.goPin(p));
     return b;
@@ -626,6 +636,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   function drawLegend(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null): void {
     const rows: HTMLLIElement[] = [
       legendRow(sampleDot('kind-stall'), 'Stall'),
+      ...(eventStall ? [legendRow(sampleDot('kind-event'), eventStall.name)] : []),
       ...(v.canal ? [legendRow(sampleSvg('<rect x="-1" y="-.45" width="2" height=".9" fill="#0099db"/><rect x="-.35" y="-.7" width=".7" height="1.4" fill="#c0cbdc" stroke="#3e2731" stroke-width=".12"/>'), 'Canal and bridge')] : []),
       legendRow(sampleSvg(`<rect x="-.9" y="-.7" width="1.8" height="1.4" fill="#a22633" stroke="#3e2731" stroke-width=".12"/><path d="M-.9,0 H.9" stroke="#3e2731" stroke-width=".12"/>`), 'House (hold for its name)'),
       legendRow(sampleDot('kind-tavern'), 'Door you can walk in'),
@@ -654,7 +665,8 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     }).catch(() => { /* Keep the route available if the player snapshot is unavailable. */ });
     const fair = h.carnival?.() === true;
     const park = h.park?.() === true;
-    const v = townMap(fair, park);
+    eventStall = squareFestival()?.stall ?? null;
+    const v = townMap(fair, park, eventStall);
     aspect = v.w > 0 && v.h > 0 ? v.w / v.h : 4 / 3;
     cols = v.w > 0 ? v.w : cols;
     stallCount = v.pins.filter((p) => p.kind === 'stall').length;

@@ -9,7 +9,7 @@ import {
   STALLS, stallFront, stallOpen, TOWN, type StallId, type TownCanal, type TownDistrict, type TownExit, type TownGround, type TownStreet,
 } from './square.ts';
 import { paletteColor } from './palette.ts';
-import type { SquareFestival } from './squareFestival.ts';
+import { festivalStallFront, type FestivalStall, type SquareFestival } from './squareFestival.ts';
 import { townFacades, type ShopSign } from './townLook.ts';
 import type { Point } from './types.ts';
 
@@ -21,10 +21,10 @@ export interface CellRect {
   h: number;
 }
 
-export type TownPinKind = 'stall' | 'tavern' | 'fountain' | 'board' | 'hotel';
+export type TownPinKind = 'stall' | 'tavern' | 'fountain' | 'board' | 'hotel' | 'event';
 
 export interface TownPin {
-  /** Stable id: the stall id, or 'tavern' / 'fountain' / 'board' / 'hotel'. */
+  /** Stable id: the stall id, or 'tavern' / 'fountain' / 'board' / 'hotel', or 'event:<event id>' (BIG-ALL-6: the festival's own stall). */
   id: string;
   kind: TownPinKind;
   name: string;
@@ -36,6 +36,8 @@ export interface TownPin {
   /** Where a tap on the pin walks to (room px): the stall's customer cell, the door's step, the fountain's front. */
   walkTo: Point;
   stall?: StallId;
+  /** BIG-ALL-6: the event whose card a tap opens (kind 'event' only). */
+  event?: string;
 }
 
 export interface TownBuildingView {
@@ -130,8 +132,9 @@ export function fountainRect(): CellRect | null {
 }
 
 /** Every pin of the town map: the stalls (open ones; a covered stall is still a pin), the fountain, the notice board, your tavern and the
- * Grand Hotel. A tap on a pin walks to its walkTo point. */
-export function townPins(): TownPin[] {
+ * Grand Hotel. A tap on a pin walks to its walkTo point. BIG-ALL-6: `event` = the festival's own stall while it stands on the square
+ * (festivalWithStall), one more pin right after the stalls. */
+export function townPins(event: FestivalStall | null = null): TownPin[] {
   const pins: TownPin[] = [];
   for (const s of STALLS) {
     pins.push({
@@ -139,6 +142,8 @@ export function townPins(): TownPin[] {
       col: s.cell.c + STALL_W / 2, row: s.cell.r + STALL_D / 2, walkTo: stallFront(s.id)!, stall: s.id,
     });
   }
+  if (event)
+    pins.push({ id: `event:${event.event}`, kind: 'event', name: event.name, sub: event.sub, col: event.col + STALL_W / 2, row: event.row + STALL_D / 2, walkTo: festivalStallFront(event), event: event.event });
   const f = fountainRect();
   if (f) pins.push({ id: 'fountain', kind: 'fountain', name: 'Fountain', sub: 'The middle of town', col: f.c + f.w / 2, row: f.r + f.h / 2, walkTo: cellCentre(f.c + 1, f.r + f.h) });
   const b = SQUARE_BOARD_CELL;
@@ -156,7 +161,7 @@ export function townPin(id: string): TownPin | null {
 }
 
 /** Everything the TOWN MAP panel draws, in cells. `carnival` as in townExits (the carnival's road shows open only while it is on). */
-export function townMap(carnival: boolean = CARNIVAL_ENABLED, park = false): TownMapView {
+export function townMap(carnival: boolean = CARNIVAL_ENABLED, park = false, event: FestivalStall | null = null): TownMapView {
   const stalls = STALLS.map((s) => ({ id: s.id, rect: { c: s.cell.c, r: s.cell.r, w: STALL_W, h: STALL_D } }));
   const looks = townFacades();
   const buildings = TOWN.buildings.map((b, i) => ({
@@ -167,7 +172,7 @@ export function townMap(carnival: boolean = CARNIVAL_ENABLED, park = false): Tow
   return {
     w: SQUARE_W, h: SQUARE_H, streets: TOWN.streets.map((x) => ({ ...x, pts: x.pts.map((q) => [q[0], q[1]] as [number, number]) })), districts: TOWN.districts.map((d) => ({ ...d, rects: d.rects.map((x) => ({ ...x })) })),
     canal: TOWN.canal ? { ...TOWN.canal, pts: TOWN.canal.pts.map((q) => [q[0], q[1]] as [number, number]), bridges: TOWN.canal.bridges.map((x) => ({ ...x })) } : null,
-    plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, props, pins: townPins(), exits: townExits(TOWN.exits, carnival, park),
+    plaza: { ...TOWN.plaza }, fountain: fountainRect(), buildings, stalls, props, pins: townPins(event), exits: townExits(TOWN.exits, carnival, park),
   };
 }
 
@@ -365,18 +370,19 @@ export interface MapSpot {
 }
 
 const BIG_KINDS: readonly TownPinKind[] = ['tavern', 'hotel'];
-const KIND_PRIORITY: Record<TownPinKind, number> = { tavern: 0, hotel: 1, fountain: 2, board: 3, stall: 20 };
+// BIG-ALL-6: the event stall's word comes right after the notice board (prizes first while an event runs), before 'You are here'.
+const KIND_PRIORITY: Record<TownPinKind, number> = { tavern: 0, hotel: 1, fountain: 2, board: 3, event: 4, stall: 20 };
 
 /** Where every pin and exit arrow stands on a board of this size (px, middles). Exits sit just inside their edge; a pin that would
  * cover an exit's arrow steps inward (away from that edge) until both show. */
-export function townSpots(board: { w: number; h: number }, exits: readonly TownExitView[] = townExits(), sizes: Partial<TownBoardSizes> = {}): { pins: MapSpot[]; exits: MapSpot[] } {
+export function townSpots(board: { w: number; h: number }, exits: readonly TownExitView[] = townExits(), sizes: Partial<TownBoardSizes> = {}, event: FestivalStall | null = null): { pins: MapSpot[]; exits: MapSpot[] } {
   const px = mapPx(sizes);
   const at = (col: number, row: number, edge: number): { x: number; y: number } => ({
     x: Math.round(clamp((col / SQUARE_W) * board.w, edge, Math.max(edge, board.w - edge))),
     y: Math.round(clamp((row / SQUARE_H) * board.h, edge, Math.max(edge, board.h - edge))),
   });
   const ex = exits.map((e) => ({ id: e.id, dir: e.dir, ...at(e.col, e.row, px.exitEdge) }));
-  const pins = townPins().map((p) => {
+  const pins = townPins(event).map((p) => {
     const s = at(p.col, p.row, px.pinEdge);
     const r = (BIG_KINDS.includes(p.kind) ? px.big : px.pin) + px.exit + LABEL_GAP;
     for (const e of ex) {
@@ -418,16 +424,17 @@ export const HERE_TEXT = 'You are here';
 
 /** The whole board at one size: the spots and the labels that fit. `measure` = the width in px of a text INCLUDING its padding (big =
  * the larger type of your tavern / the Grand Hotel); `here` = the avatar's dot (px): labels keep clear of it and its word is a label too (id 'here').
- * Order of room: your tavern, the Grand Hotel, the fountain, the notice board, 'You are here', the exits (data order; one named like a pin shows no
+ * Order of room: your tavern, the Grand Hotel, the fountain, the notice board, the event stall (BIG-ALL-6, `event`), 'You are here', the exits (data order; one named like a pin shows no
  * word of its own), then the stalls in data order (short sign words): on a narrow board the later stalls hide first. */
 export function townBoardLayout(
   board: { w: number; h: number }, measure: (text: string, big: boolean) => number, here: { x: number; y: number } | null = null,
   exits: readonly TownExitView[] = townExits(),
   sizes: Partial<TownBoardSizes> = {},
+  event: FestivalStall | null = null,
 ): TownBoardLayout {
   const px = mapPx(sizes);
-  const spots = townSpots(board, exits, sizes);
-  const pins = townPins();
+  const spots = townSpots(board, exits, sizes, event);
+  const pins = townPins(event);
   const asks: LabelAsk[] = [];
   const obstacles: PxBox[] = [];
   const disc = (s: MapSpot, r: number): PxBox => ({ x: s.x - r, y: s.y - r, w: 2 * r, h: 2 * r });
