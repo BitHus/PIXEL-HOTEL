@@ -130,6 +130,8 @@ import { RealmRoadFolk3d, ROAD_TAVERN_POLL_MS } from './realmRoadFolk3d.ts';
 import { ROAD_PARTS_MAX } from './roadFolkPlan.ts';
 import { FieldCrows3d } from './fieldCrows3d.ts';
 import { CROW_PARTS_MAX } from './fieldCrows.ts';
+import { LandDucks3d } from './landDucks3d.ts';
+import { LAND_DUCK_PARTS_MAX } from './landDucks.ts';
 import { RealmFishJumps3d } from './realmFishJumps3d.ts';
 import { createRealmLandmarks3d } from './realmLandmarks3d.ts';
 import { RealmPieces3d, setLanternGlow } from './realmPieces3d.ts';
@@ -352,16 +354,19 @@ export function setupRealm3d(h: Realm3dHooks) {
     forage.set(await api.getRealmForage());
   };
   const pieces = new RealmPieces3d(scene); // GEN 2: the island's seeded decor (lantern posts, woodpile, reeds, flowers)
-  const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX + CROW_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes and FV10's crows
+  const critters = new RealmCritters3d(scene, undefined, ROAD_PARTS_MAX + CROW_PARTS_MAX + LAND_DUCK_PARTS_MAX); // LW6 CRITTERS (?life=1); its box mesh also carries LW9's boxes, FV10's crows and D25's ducks
   // FV10 CROWS ON THE FIELD (look only): crows peck on a field of food crops and burst up cawing when you walk up (fieldCrows.ts).
   const crows = new FieldCrows3d();
   crows.onScare = () => audio3d.crows();
+  // D25 DUCKS IN YOUR POND (look only): ducks hop into a pond you built and paddle about on it (landDucks.ts).
+  const ducks = new LandDucks3d();
   // LW9 GUESTS ON THE PATH + ROAD FOLK (?life=1, look only): reads the tavern's sign and guest timer every ROAD_TAVERN_POLL_MS.
   // A6 LAND CALM (owner 13 Dec): no people on your land unless REALM_FOLK_ENABLED or ?life=1 (lifeFlags().folk); the animals stay.
   const roadFolk = new RealmRoadFolk3d(scene, { toScreen: (p) => cam.toScreen(p) }, lifeFlags().life && lifeFlags().folk);
   critters.extra = (b) => {
     roadFolk.fill(b);
     crows.fill(b, prefersReducedMotion());
+    ducks.fill(b, prefersReducedMotion());
   };
   let roadTavernAt = -Infinity;
   const jumps = new RealmFishJumps3d(scene); // LW10 FISH JUMPS (?life=1)
@@ -657,6 +662,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     }
     plants.set(v.realm.plants, v.at);
     crows.setPlants(v.realm.plants, grid?.seed ?? 0);
+    ducks.setWater(v.realm.water, grid ?? null, prefersReducedMotion());
     // A plant on a cell clears its decal (a harvest brings it back): rebuilt only when the set of plant hosts changed.
     const hostKey = Object.keys(v.realm.plants).sort().join('|');
     const flowChanged = changed?.length || hostKey !== decalHosts;
@@ -843,6 +849,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     if (h.portal?.() && h.roomZoom) cam.zoomBy(h.roomZoom() / cam.camera.zoom);
     plants.set(v.realm.plants, v.at);
     crows.setPlants(v.realm.plants, grid?.seed ?? 0);
+    ducks.setWater(v.realm.water, grid ?? null, prefersReducedMotion());
     await trees.sync();
     await lanterns.sync(); // EV3-1: the Midwinter lanterns (nothing while the event is closed)
     const player = await api.getPlayer();
@@ -976,6 +983,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     finds.clear();
     critters.clear();
     crows.setPlants(null, 0);
+    ducks.setWater(null, null, false);
     roadFolk.clear();
     jumps.clear();
     arrival.clear();
@@ -1746,6 +1754,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       };
       critters.setSky({ rare: rareNow, ...critterMood });
       crows.update(apiNow(), feet, critterMood, prefersReducedMotion()); // FV10: before the critters draw them
+      ducks.update(feet, prefersReducedMotion()); // D25: before the critters draw them
       critters.update(apiNow(), feet, view.needs, prefersReducedMotion());
       jumps.update(performance.now(), feet, skyNow ? skyNow.look.night : h.stage.night, view.needs, prefersReducedMotion());
       finds.update(t, view.needs, prefersReducedMotion());
@@ -1899,6 +1908,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       critters: () => critters.stats(),
       /** FV10 CROWS ON THE FIELD: crows picked, phases, take-offs. */
       crows: () => crows.stats(),
+      /** D25 DUCKS IN YOUR POND: the built pond and the ducks (phase, place). */
+      landDucks: () => ducks.stats(),
       /** LW9 ROAD FOLK: flag, road length, walkers, folk, full figures, boxes, lines said, cost, spots; roadFolkTap = the press path. */
       roadFolk: () => roadFolk.stats(),
       roadFolkTap: (x: number, y: number) => roadFolk.press({ x, y }, walker?.feet ?? { x: 0, z: 0 }),
