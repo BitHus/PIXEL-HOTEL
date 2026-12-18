@@ -86,3 +86,28 @@ describe('D5 a short night', () => {
     expect(nightWake(NIGHT_TOTAL_MS - 1)).toBe(NIGHT_TOTAL_MS - 1);
   });
 });
+
+describe('MI-9 squish and rattle', () => {
+  it('the slime squashes flat, springs back through 1 and ends; reduced motion = nothing', async () => {
+    const { squishScale, SQUISH_S } = await import('./interactiveFx.ts');
+    expect(squishScale(0, false)!.y).toBeCloseTo(1);
+    const low = squishScale(SQUISH_S * 0.15, false)!;
+    expect(low.y).toBeLessThan(0.7);
+    expect(low.xz).toBeGreaterThan(1.1);
+    let over = false;
+    for (let t = SQUISH_S * 0.2; t < SQUISH_S; t += 0.01) if (squishScale(t, false)!.y > 1.02) over = true;
+    expect(over).toBe(true);
+    expect(Math.abs(squishScale(SQUISH_S * 0.99, false)!.y - 1)).toBeLessThan(0.02);
+    expect(squishScale(SQUISH_S, false)).toBeNull();
+    expect(squishScale(0.1, true)).toBeNull();
+  });
+  it('Rattles shakes both ways and dies away; reduced motion = nothing', async () => {
+    const { rattleAngle, RATTLE_S } = await import('./interactiveFx.ts');
+    const a = Array.from({ length: 40 }, (_, i) => rattleAngle((i / 40) * RATTLE_S, false)!);
+    expect(Math.max(...a)).toBeGreaterThan(0.1);
+    expect(Math.min(...a)).toBeLessThan(-0.1);
+    expect(Math.abs(rattleAngle(RATTLE_S * 0.98, false)!)).toBeLessThan(0.02);
+    expect(rattleAngle(RATTLE_S, false)).toBeNull();
+    expect(rattleAngle(0.2, true)).toBeNull();
+  });
+});

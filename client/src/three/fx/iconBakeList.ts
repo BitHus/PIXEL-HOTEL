@@ -214,6 +214,13 @@ export const FURNITURE_ICONS: readonly string[] = [
   // MI-11 Garden and Barn (models/gardenBarn.ts; bake: --set=furniture --ids=<the 12>)
   'wheelbarrow', 'rain_barrel', 'crop_crates', 'hay_cart', 'picket_fence', 'bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well',
   'pumpkin_scarecrow', 'rose_arch',
+  // MI-9 Claw second shelf (models/clawShelf2.ts) + MI-13 pressed blooms and wild curios (models/bloomsCurios.ts)
+  'claw_plush_slime', 'claw_plush_duck', 'claw_toy_barrow', 'claw_sticker_sun', 'claw_paper_lantern', 'claw_plush_bat', 'claw_plush_skeleton',
+  'claw_toy_windmill', 'claw_fair_bunting', 'claw_plush_bone_king', 'claw_toy_tavern', 'claw_barrelby',
+  'pressed_turnip', 'pressed_potato', 'pressed_carrot', 'pressed_pumpkin', 'pressed_glowcap', 'pressed_beet', 'pressed_leek', 'pressed_onion',
+  'pressed_pepper', 'pressed_berry', 'pressed_brown_cap', 'pressed_sunmelon', 'pressed_honey_root', 'pressed_barley', 'pressed_cabbage', 'pressed_parsnip', 'pressed_butter_squash', 'pressed_hedge_plum', 'pressed_emberroot',
+  'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland', 'curio_amber_bug',
+  'curio_fox_skull',
 ];
 /** ICONS R11 kept 43 pieces on their old picture; ICONS R12 moved all of them to FURNITURE_ICONS (gold_ingot is an ORES charm, not a
  *  furniture bake). A piece whose world model loses its identity at 32 px goes back here, with the reason in a comment. */

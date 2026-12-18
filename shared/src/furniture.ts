@@ -37,6 +37,8 @@ import minerLodgeFurnitureData from '../data/furniture/minerLodge.json';
 import fishersRestFurnitureData from '../data/furniture/fishersRest.json';
 import bardsCornerFurnitureData from '../data/furniture/bardsCorner.json';
 import gardenBarnFurnitureData from '../data/furniture/gardenBarn.json';
+import claw2FurnitureData from '../data/furniture/claw2.json';
+import bloomsCuriosFurnitureData from '../data/furniture/bloomsCurios.json';
 import { APPROACH_REACH_PX, BUILD_CELL, CASHIER_BEHIND_PX, CELLAR_RACK_MAX_BY_LEVEL, PLACE_FREE_GAP, WALL_WINDOWS_FREE_BACK,
   STAFF_ZONE_DEPTH_PX,
   STAFF_ZONE_SIDE_PX, SNAP, WALL_BAND } from './config.ts';
@@ -82,6 +84,11 @@ export const FURNITURE_TYPES = [
   ...(bardsCornerFurnitureData as FurnitureType[]),
   // MI-11 GARDEN AND BARN: 12 garden and yard pieces (4 at Plank & Peg, 8 workshop; recipesGardenBarn.json; models/gardenBarn.ts).
   ...(gardenBarnFurnitureData as FurnitureType[]),
+  // MI-9 CLAW PILE, SECOND SHELF: 12 more claw prizes (clawPrizes.json; skill only, earned tokens only; models/clawShelf2.ts).
+  ...(claw2FurnitureData as FurnitureType[]),
+  // MI-13 PRESSED BLOOMS (19 wall frames, one per crop, workshop: crop + glass + wood; recipesBlooms.json) AND WILD CURIOS (8 pieces from
+  // the daily wild finds, dailyFinds.json decor; models/bloomsCurios.ts).
+  ...(bloomsCuriosFurnitureData as FurnitureType[]),
 ];
 
 const TYPES_BY_ID = new Map(FURNITURE_TYPES.map((t) => [t.id, t]));

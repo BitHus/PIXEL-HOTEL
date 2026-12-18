@@ -256,6 +256,7 @@ Why: 13 crops and 11 drinks is a short menu for a tavern game; new crops feed sp
 Needs: 6 plant models (3 growth stages each), 12 icons, the drop rows in loot.json at the SAME total weight per rank (new seeds share the rank with the old ones). Cravings, the cellar tiers and the wild patches pick the new rows up from data.
 
 ### MI-9 CLAW PILE, SECOND SHELF (collectables, 12 prizes, M)
+BUILT 18 Dec (NOTES MI-9 + MI-13; SAVE 61 guard). Ids claw_plush_slime ... claw_barrelby; Rattles = claw_plush_skeleton; the windmill spins and the toy tavern lights only while switched on; heights fitted to the models (toy tavern and Barrelby 28 px).
 Why: the claw has 16 prizes; a keen player has most of them. Skill only, tokens only, decor only: unchanged.
 
 | Prize | Rank | Kind | Why | Reaction |
@@ -325,6 +326,7 @@ Why: fills the empty midday, gives meadow, rock and desert a prize fish. After M
 Needs 8 fish looks (fishLook.ts), 12 icons, weights by rule 6. Fish are never sold; the commission board day cap (12 / 25 / 30 gems) already limits what any catch can earn.
 
 ### MI-13 PRESSED BLOOMS AND WILD CURIOS (collectables, 13 + 8, S-M)
+BUILT 18 Dec (NOTES MI-9 + MI-13; SAVE 61 guard): 19 frames (MI-8 crops included), glass = the glass block. Deviation: the 3 rare curios are worth 8 (not a rare's usual 12-15) so the wild-find day gate (balanceRealm.test.ts, 10 mixed minutes) holds unchanged; pressed values common 12 / rare 30 / ultra rare 50, each under its inputs.
 Why: small things to hunt, with Book pages, from two sources that exist. ONE frame model with 13 pictures; 8 small models.
 
 - PRESSED BLOOMS: a wall frame (24 x 4) per crop, 13 today (19 after MI-8). Workshop: 1 of the crop, glass 1, wood 1. Rank = the crop's rank; ultra rare frames get a gilt edge and a slow shimmer. Each is its own furniture row, so the Book furniture tab and a wall of frames show the collection. No gems.

@@ -79,6 +79,18 @@
       "id": "claw_rainbow_pennant",
       "rank": "legendary",
       "kind": "wall"
-    }
+    },
+    { "id": "claw_plush_slime", "rank": "common", "kind": "surface" },
+    { "id": "claw_plush_duck", "rank": "common", "kind": "surface" },
+    { "id": "claw_toy_barrow", "rank": "common", "kind": "floor" },
+    { "id": "claw_sticker_sun", "rank": "common", "kind": "wall" },
+    { "id": "claw_paper_lantern", "rank": "common", "kind": "wall" },
+    { "id": "claw_plush_bat", "rank": "rare", "kind": "surface" },
+    { "id": "claw_plush_skeleton", "rank": "rare", "kind": "surface" },
+    { "id": "claw_toy_windmill", "rank": "rare", "kind": "floor" },
+    { "id": "claw_fair_bunting", "rank": "rare", "kind": "wall" },
+    { "id": "claw_plush_bone_king", "rank": "ultra_rare", "kind": "surface" },
+    { "id": "claw_toy_tavern", "rank": "ultra_rare", "kind": "floor" },
+    { "id": "claw_barrelby", "rank": "legendary", "kind": "surface" }
   ]
 }

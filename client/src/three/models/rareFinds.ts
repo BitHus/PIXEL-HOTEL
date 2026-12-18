@@ -39,7 +39,7 @@ export interface LiveRecipe {
    *  edge); OFF = 1 (fallen shut). A state, not a motion: it follows the switch under reduced motion too. */
   gather?: number;
   /** The one-shot of a tap (client only, changes nothing): quarter turn, snap, rock, shake. */
-  poke?: 'quarter' | 'snap' | 'rock' | 'shake';
+  poke?: 'quarter' | 'snap' | 'rock' | 'shake' | 'squish';
 }
 
 /** A live group at (x, y, z) with its motion recipe. */

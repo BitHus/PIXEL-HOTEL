@@ -3,6 +3,7 @@ import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { DAILY_FINDS_DAY_SPACING, DAILY_FINDS_DECOR_EVERY, DAILY_FINDS_CLEARANCE, DAILY_FINDS_FIRST_R, DAILY_FINDS_FIRST_SLACK, DAILY_FINDS_PER_DAY, DAILY_FINDS_SPOTS, DAILY_FINDS_SPOTS_MIN } from '../config/realmLife.ts';
 import { getFurnitureType } from '../furniture.ts';
+import { WILD_CURIOS } from '../moreItems.ts';
 import { applyChange } from '../ledger.ts';
 import { isMaterialId } from '../materials.ts';
 import { readSave, toSaveText } from '../save.ts';
@@ -103,12 +104,12 @@ describe('the day picks (seed + UTC day)', () => {
 });
 
 describe('bundles and decor', () => {
-  it('every bundle item is an existing material; every decor piece is an existing common piece', () => {
+  it('every bundle item is an existing material; every decor piece is an existing common piece (MI-13: or a rare wild curio)', () => {
     for (const k of FIND_KINDS) {
       expect(k.bundles.length).toBeGreaterThan(0);
       for (const b of k.bundles) for (const [id, n] of Object.entries(b)) expect(isMaterialId(id) && Number.isInteger(n) && n > 0, `${k.id} ${id}`).toBe(true);
     }
-    for (const id of FIND_DECOR) expect(getFurnitureType(id).rank).toBe('common');
+    for (const id of FIND_DECOR) expect(getFurnitureType(id).rank === 'common' || (WILD_CURIOS.includes(id) && getFurnitureType(id).rank === 'rare'), id).toBe(true);
   });
   it('a bundle is fixed by seed + day + spot', () => {
     const seed = seeds[1]!;

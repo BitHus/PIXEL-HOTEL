@@ -1,0 +1,21 @@
+[
+  {"id":"pressed_turnip","makes":"pressed_turnip","makesKind":"furniture","station":"carpentry","inputs":{"turnip":1,"glass":1,"wood":1}},
+  {"id":"pressed_potato","makes":"pressed_potato","makesKind":"furniture","station":"carpentry","inputs":{"potato":1,"glass":1,"wood":1}},
+  {"id":"pressed_carrot","makes":"pressed_carrot","makesKind":"furniture","station":"carpentry","inputs":{"carrot":1,"glass":1,"wood":1}},
+  {"id":"pressed_pumpkin","makes":"pressed_pumpkin","makesKind":"furniture","station":"carpentry","inputs":{"pumpkin":1,"glass":1,"wood":1}},
+  {"id":"pressed_glowcap","makes":"pressed_glowcap","makesKind":"furniture","station":"carpentry","inputs":{"glowcap":1,"glass":1,"wood":1}},
+  {"id":"pressed_beet","makes":"pressed_beet","makesKind":"furniture","station":"carpentry","inputs":{"beet":1,"glass":1,"wood":1}},
+  {"id":"pressed_leek","makes":"pressed_leek","makesKind":"furniture","station":"carpentry","inputs":{"leek":1,"glass":1,"wood":1}},
+  {"id":"pressed_onion","makes":"pressed_onion","makesKind":"furniture","station":"carpentry","inputs":{"onion":1,"glass":1,"wood":1}},
+  {"id":"pressed_pepper","makes":"pressed_pepper","makesKind":"furniture","station":"carpentry","inputs":{"pepper":1,"glass":1,"wood":1}},
+  {"id":"pressed_berry","makes":"pressed_berry","makesKind":"furniture","station":"carpentry","inputs":{"berry":1,"glass":1,"wood":1}},
+  {"id":"pressed_brown_cap","makes":"pressed_brown_cap","makesKind":"furniture","station":"carpentry","inputs":{"brown_cap":1,"glass":1,"wood":1}},
+  {"id":"pressed_sunmelon","makes":"pressed_sunmelon","makesKind":"furniture","station":"carpentry","inputs":{"sunmelon":1,"glass":1,"wood":1}},
+  {"id":"pressed_honey_root","makes":"pressed_honey_root","makesKind":"furniture","station":"carpentry","inputs":{"honey_root":1,"glass":1,"wood":1}},
+  {"id":"pressed_barley","makes":"pressed_barley","makesKind":"furniture","station":"carpentry","inputs":{"barley":1,"glass":1,"wood":1}},
+  {"id":"pressed_cabbage","makes":"pressed_cabbage","makesKind":"furniture","station":"carpentry","inputs":{"cabbage":1,"glass":1,"wood":1}},
+  {"id":"pressed_parsnip","makes":"pressed_parsnip","makesKind":"furniture","station":"carpentry","inputs":{"parsnip":1,"glass":1,"wood":1}},
+  {"id":"pressed_butter_squash","makes":"pressed_butter_squash","makesKind":"furniture","station":"carpentry","inputs":{"butter_squash":1,"glass":1,"wood":1}},
+  {"id":"pressed_hedge_plum","makes":"pressed_hedge_plum","makesKind":"furniture","station":"carpentry","inputs":{"hedge_plum":1,"glass":1,"wood":1}},
+  {"id":"pressed_emberroot","makes":"pressed_emberroot","makesKind":"furniture","station":"carpentry","inputs":{"emberroot":1,"glass":1,"wood":1}}
+]

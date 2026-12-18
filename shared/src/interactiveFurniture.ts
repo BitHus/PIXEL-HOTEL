@@ -7,10 +7,11 @@ import table from '../data/interactiveFurniture.json';
 
 /** door: a front door swings open and shut; curtain: drawn / opened (stays until tapped again); light / snuff: a look-only on and off of
  * its flame; chime: the clock strikes the hour; lid: the lid lifts while the tune plays; chest: the lid lifts with a glint; chomp: the
- * lid snaps shut; flare: the fire flares with embers; book: one book slides out and back. */
-export type InteractiveAct = 'door' | 'curtain' | 'light' | 'snuff' | 'chime' | 'lid' | 'chest' | 'chomp' | 'flare' | 'book';
+ * lid snaps shut; flare: the fire flares with embers; book: one book slides out and back; squish (MI-9 plush slime): it squashes flat and
+ * springs back; rattle (MI-9 Rattles the plush skeleton): it shakes and its bones rattle. */
+export type InteractiveAct = 'door' | 'curtain' | 'light' | 'snuff' | 'chime' | 'lid' | 'chest' | 'chomp' | 'flare' | 'book' | 'squish' | 'rattle';
 
-export const INTERACTIVE_ACTS: readonly InteractiveAct[] = ['door', 'curtain', 'light', 'snuff', 'chime', 'lid', 'chest', 'chomp', 'flare', 'book'];
+export const INTERACTIVE_ACTS: readonly InteractiveAct[] = ['door', 'curtain', 'light', 'snuff', 'chime', 'lid', 'chest', 'chomp', 'flare', 'book', 'squish', 'rattle'];
 
 export interface InteractivePiece {
   id: string;
