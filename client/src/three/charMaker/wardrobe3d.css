@@ -1,21 +1,51 @@
 /* D24 EI-U1 WARDROBE PANEL + FH1 outfits (wardrobePanel3d.ts). Lantern Dark via panelShell; touch targets 44 px; font only var(--font). */
-#ui .wd3d-outfits {
+/* T15D-13: the dressing row, fixed above the scrolling body: the live figure left, the outfit cards (2 x 2) and the info line right. */
+#ui .wd3d-head {
+  flex: none;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 6px;
-  margin-bottom: 6px;
+  grid-template-columns: 104px minmax(0, 1fr);
+  gap: 8px;
+  margin: 0 0 6px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(234, 212, 170, 0.14);
 }
-#ui .wd3d-outfit {
+#ui .wd3d-figure {
+  position: relative;
+  height: 148px;
+  border-radius: var(--r-m, 12px);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse 70% 40% at 50% 84%, rgba(254, 174, 52, 0.24), transparent 72%),
+    var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px rgba(234, 212, 170, 0.12);
+}
+#ui .wd3d-side {
   display: flex;
   flex-direction: column;
+  min-width: 0;
+}
+#ui .wd3d-side .wd3d-info {
+  margin: 4px 0 0;
+}
+#ui .wd3d-outfits {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 4px;
+}
+#ui .wd3d-outfit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 3px;
   min-width: 0;
 }
 #ui .wd3d-outfit .btn {
+  box-sizing: border-box;
   min-height: 44px;
   min-width: 0;
   width: 100%;
-  padding: 2px 4px;
+  padding: 2px;
+  justify-content: center;
+  text-align: center;
   font-family: var(--font), sans-serif;
 }
 /* Already 44px tall. The small-button hit area would overlap its neighbours and widen the grid. */
