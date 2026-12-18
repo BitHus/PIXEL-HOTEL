@@ -18,6 +18,6 @@
     { "id": "showcase", "renown": 1100, "title": "Showcase pieces", "line": "Show off your best catch and finds on a curio shelf or plaque.", "how": "Place a showcase piece and fill it." },
     { "id": "bench", "renown": 1250, "title": "The bench", "line": "Lay things on the workshop bench and find hidden recipes.", "how": "Open Menu, Workshop, then the Bench tab." },
     { "id": "trophies", "renown": 1300, "title": "Trophies", "line": "Fill a Book set and take its trophy: decor to show off.", "how": "Open Menu, Book, then the Trophies tab." },
-    { "id": "bardsBeat", "renown": 1400, "title": "The bard's beat", "line": "A bard drops by: tap along to the beat for the room's cheer.", "how": "Wait for the bard in your tavern." }
+    { "id": "bardsBeat", "renown": 1400, "title": "The bard's beat", "line": "A travelling bard drops by: stay for his set to learn his tune.", "how": "Keep the tavern open with guests seated. His tunes join Bard's Beat (tap the register, Tavern fun)." }
   ]
 }

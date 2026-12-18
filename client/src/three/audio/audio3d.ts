@@ -35,6 +35,8 @@ import { HourBell, TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTa
 
 /** Device key of the Settings > Sound 'Ambience' toggle ('0' = off; default on). */
 const AMBIENCE_KEY = 'pixelhotel.ambience3d';
+/** A9: the music level while the travelling bard plays (his notes lead). */
+const BARD_MUSIC_DUCK = 0.4;
 /** Length a plain 2D sound counts for in the voice limiter. */
 const PLAIN_SFX_MS = 250;
 /** SQ8: no town frame for this long = the square is gone (a run or the land opened over it): silence. */
@@ -380,6 +382,11 @@ class Audio3d {
     this.cue(crowCaw(Math.random), { key: 'crows', gapMs: CUE_GAP_MS.crows });
   }
 
+  /** A9: one note of the travelling bard's lute (the tune voice: Sound off and volume 0 mute it). */
+  bardNote(hz: number, ms: number): void {
+    this.tune([[hz, ms]]);
+  }
+
   /** A short tune of [Hz, ms] notes (a music box, the bard's stool; 2D Sound.playTune). */
   tune(notes: readonly (readonly [number, number])[]): void {
     this.sound?.playTune(notes);
@@ -510,8 +517,14 @@ class Audio3d {
   }
 
   /** Applies the music dip (only when it moved, about 25 small steps per sting). */
+  /** A9: the travelling bard is playing in the tavern: the room's band rests and the music steps back (his tune leads). */
+  private bardOn = false;
+  bardPlaying(on: boolean): void {
+    this.bardOn = on;
+  }
+
   private applyDuck(): void {
-    const f = this.ducker.level(performance.now());
+    const f = this.ducker.level(performance.now()) * (this.bardOn ? BARD_MUSIC_DUCK : 1);
     if (Math.abs(f - this.duckNow) < 0.02 && !(f === 1 && this.duckNow !== 1)) return;
     this.duckNow = f;
     if (this.prefs) this.sound?.setMusicVolume(this.prefs.musicVolume * f);
@@ -593,7 +606,7 @@ class Audio3d {
     this.applyDuck();
     // D19 T1: the room plays along (a music layer, so it follows Sound and the Music slider, not Ambience); quieter in the back rooms.
     const inTavern = ambienceScene(this.place) === 'tavern' && !document.hidden;
-    this.roomMusic.update(inTavern ? this.crowd() : null, zoneCrowd(this.indoor, 1));
+    this.roomMusic.update(inTavern && !this.bardOn ? this.crowd() : null, zoneCrowd(this.indoor, 1));
     // The ambient one-shots (hearth, chatter, wind, birds or crickets); nothing while Ambience is off or the tab sleeps.
     if (this.ambience && this.sound && !document.hidden) {
       this.updateZone(dt);

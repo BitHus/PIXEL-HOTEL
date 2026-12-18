@@ -63,6 +63,7 @@ import { setupCravings3d } from './cravings3d.ts';
 import { messAnchor, setupLanternEye3d } from './lanternEye3d.ts';
 import { registerMinigame } from '../carnival/minigameBus.ts';
 import { setupBarrelBowling3d } from './barrelBowling3d.ts';
+import { setupBard3d } from './bard3d.ts';
 import { setupBardBeat3d } from './bardBeat3d.ts';
 import { setupMugTower3d } from './mugTower3d.ts';
 import { setupBests3d } from './bests3d.ts';
@@ -354,6 +355,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     toast,
     storage: h.storage,
     onBest: cheerForBest,
+    seen: () => store.player.seen,
     onCrowd: (kind) => {
       const g = store.view.guests.find((x) => x.seated);
       if (g) guests.react({ x: g.x, y: g.y }, kind === 'clap' ? 4 : 2, kind === 'clap' ? 'cheer' : 'wave', kind === 'clap' ? 200 : 120);
@@ -363,6 +365,22 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   registerMinigame('mug_tower', mugTower.open);
   registerMinigame('bowling', bowling.open);
   registerMinigame('bard_beat', bardBeat.open);
+  // A9 THE TRAVELLING BARD: now and then the busker plays a two-minute set; a full set of a new tune teaches it for Bard's Beat (bard3d.ts).
+  const bard = setupBard3d({
+    scene: h.scene,
+    api,
+    room,
+    toast,
+    storage: h.storage,
+    seated: () => store.view.guests.filter((g) => g.seated),
+    isOpen: () => store.view.open,
+    seen: () => store.player.seen,
+    staged: () => stageOpen('bardsBeat'),
+    busy: () => h.panels.open !== null,
+    react: (from, count, g, range, ms) => guests.react(from, count, g, range, ms),
+    learned: () => void store.refresh(),
+    openTune: (id) => bardBeat.openTune(id),
+  });
   registerMinigame('claw', claw.open);
   const decorateMenu = (p: HTMLElement, rows: readonly MenuRowView[]): void => {
     night.decorateMenu(p);
@@ -985,6 +1003,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tidy.setVisible(false);
       fx.setVisible(false);
       tideChime.clear();
+      bard.leave();
       tags.setVisible(false);
       marks.setVisible(false);
       claimGuideStation(false);
@@ -1056,6 +1075,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
       fx.update(dt, t);
       tideChime.update(dt);
+      bard.update(dt, t, room.room.id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d'));
       garland.update(cameraYaw);
       tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);

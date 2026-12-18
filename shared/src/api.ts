@@ -586,6 +586,8 @@ export interface GameAPI extends RealmGameAPI {
    * guest's table, one tap. False = refused (no open order, queue full, not in the tavern, no way).
    */
   serveGuest(guestId: number): Promise<boolean>;
+  /** A9 THE TRAVELLING BARD (bardVisit.ts): the player stayed for a whole set of a tune he teaches; it goes into Player.seen. False = refused (not in the tavern, not a taught tune, known already). */
+  learnBardTune(tuneId: string): Promise<boolean>;
   /** G2: the avatar waits at the taps (event 'pour_ready'); the player held the pour for heldMs (capped) on the tap `pick` (default: the first tap holding the drink). Takes the mug; false = nothing to pour. */
   pourHeld(heldMs: number, pick?: { standUid: number; slot: number }): Promise<boolean>;
   /** COD-1: the player taps a guest who waits for something on the tray: the avatar carries exactly ONE matching mug to their table (a dish goes by itself). False = no matching mug or no way. */
