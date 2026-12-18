@@ -14,7 +14,7 @@ import { seamAt, seamLine } from './dungeon/mineSeam.ts';
 import { utcDay } from './realm/dailyFinds.ts';
 
 /** Where a line points; the client maps the ones it can open (commissions, claw) and shows the rest as plain lines. */
-export type AwayGo = 'brewing' | 'cooking' | 'farm' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
+export type AwayGo = 'brewing' | 'cooking' | 'farm' | 'land' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
 
 export interface AwayLine {
   kind: AwayGo;
@@ -67,6 +67,10 @@ export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number,
   let ripe = 0;
   for (const r of state.rooms) for (const p of Object.values(r.plants ?? {})) if (during(p.readyAt, lastSeenMs, nowMs)) ripe++;
   if (ripe > 0) lines.push({ kind: 'farm', go: 'farm', count: ripe, text: `${plural(ripe, 'plant is', 'plants are')} ripe in the garden.` });
+  // FH-C1: plants on your land ripen too (the land is where the first hour farms; the farm room keeps its own line until FH-C3).
+  let landRipe = 0;
+  for (const p of Object.values(state.realm?.plants ?? {})) if (during(p.readyAt, lastSeenMs, nowMs)) landRipe++;
+  if (landRipe > 0) lines.push({ kind: 'land', go: 'land', count: landRipe, text: `${plural(landRipe, 'plant is', 'plants are')} ripe on your land.` });
   const trees = state.lakeside.trees.filter((tr) => tr.felledAt !== null && during(tr.felledAt + TREE_REGROW_MS, lastSeenMs, nowMs)).length;
   if (trees > 0) lines.push({ kind: 'lakeside', go: 'lakeside', count: trees, text: `${plural(trees, 'tree has', 'trees have')} grown back by the lake.` });
 

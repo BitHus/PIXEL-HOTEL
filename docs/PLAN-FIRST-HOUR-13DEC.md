@@ -51,7 +51,7 @@ B. Land chapter (needs Q1, Q2, Q5)
 
 C. Farm retirement (needs Q3)
 - C1 wording and targets (quests.json, awaySummary.ts, hints.ts, try-next), no SAVE bump.
-- C2 crate rule, pure, not wired: shared/src/farmToLand.ts + test, GameAPI getCrate / crateTake / cratePlant.
+- C2 crate rule, pure, not wired: shared/src/farmToLand.ts + test, GameAPI getCrate / crateTake / cratePlant. BUILT 18 Dec as pure rules (packFarm, crateTake, crateHarvest, crateReplant, crateCounts / farmCounts); the GameAPI calls wait for C3 (the crate needs a place in the state). C1 part built: awaySummary counts land plants.
 - C3 SAVE 56: save.ts + fixtures, "Moving day" card + crate panel, remove farm pin / door / rows, CLAUDE.md + BRIEF.
 - C4 one version later: delete farmScene.ts and farmPond3d.ts, drop farmArchive, rerun simulate.
 
