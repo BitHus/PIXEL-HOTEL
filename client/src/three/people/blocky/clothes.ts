@@ -1007,3 +1007,30 @@ Object.assign(OUTER, {
     for (const [x, z, seed] of [[-rx + 0.06, 0.04, 51], [rx - 0.1, 0.06, 52]] as const) glint(f, 'chest', 'white', 0.045, seed, x, y + 0.09, z);
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// MI-15 HEARTH HOST (ultra rare, crimson + orange, TWINKLE + GLOW; the Rare Clothes Pack). An EMBER SHAWL: a thick crimson knitted
+// shawl over the shoulders, wider than them (the outline), its point hanging down the back; the front edges end in a fringe of
+// GLOWING ember-orange knots, a gold pin closes it at the chest and three glints wink in the wool like sparks off a fire.
+Object.assign(OUTER, {
+  ember_shawl: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    const h = P.torsoH;
+    // the point down the back (on the cape bone, tapering to a tip)
+    f.box('cape', P.torsoW * 1.0, h * 0.7, 0.045, a, 0, -h * 0.3, -capeCz(f) + 0.01, { r: 0.02, s: 0, taperTop: 0.05 });
+    const y = h - 0.06;
+    const rx = P.torsoW / 2 + 0.09;
+    const rz = (P.torsoD * P.taper) / 2 + 0.06;
+    // the thick roll over the shoulders
+    f.span('chest', rx * 2, y - 0.07, y + 0.04, rz * 2, a, 0, 0, { r: 0.12, top: 0.05, bot: 0.03, s: 0 });
+    // two front tails crossing at the chest
+    for (const sx of [-1, 1]) {
+      f.box('chest', 0.11, h * 0.38, 0.05, a, sx * 0.09, y - h * 0.24, rz - 0.01, { r: 0.02, s: 0, rz: sx * 0.22 });
+      // the glowing fringe at the end of each tail
+      f.box('chest', 0.12, 0.045, 0.03, b, sx * 0.11, y - h * 0.44, rz + 0.01, { s: 0, rz: sx * 0.22, kind: 'glow' });
+    }
+    // a glowing ember band along the roll's front edge
+    f.box('chest', rx * 1.6, 0.025, 0.02, b, 0, y - 0.065, rz + 0.005, { s: 0, kind: 'glow' });
+    f.add('chest', oval(0.055, 0.055, 6), 'gold', 0, y - h * 0.16, rz + 0.03, { kind: 'metal' });
+    for (const [x, yy, z, seed] of [[-rx + 0.04, y + 0.06, 0.03, 61], [rx - 0.05, y + 0.04, 0.05, 62], [0.06, y - h * 0.3, rz + 0.04, 63]] as const) glint(f, 'chest', 'white', 0.045, seed, x, yy, z);
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

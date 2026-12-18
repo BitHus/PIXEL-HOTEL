@@ -104,6 +104,32 @@
         { "label": "a boat shelf or a hammock", "anyOf": ["boat_shelf", "net_hammock"], "count": 1 },
         { "label": "a mounted catch", "anyOf": ["mounted_fish", "best_catch_plaque"], "count": 1 }
       ]
+    },
+    {
+      "id": "players_stage",
+      "name": "Players' Stage",
+      "badge": "Crowd Pleaser",
+      "blurb": "Boards to play on, lights at the front, a song stand, an instrument and a curtain or a bell.",
+      "needs": [
+        { "label": "a stage", "anyOf": ["stage_boards"], "count": 1 },
+        { "label": "a row of footlights", "anyOf": ["footlights"], "count": 1 },
+        { "label": "a song stand", "anyOf": ["song_stand"], "count": 1 },
+        { "label": "an instrument", "anyOf": ["hand_drum", "lute_stand", "whistle_rack", "hurdy_gurdy"], "count": 1 },
+        { "label": "a curtain or a bell", "anyOf": ["stage_curtain", "applause_bell"], "count": 1 }
+      ]
+    },
+    {
+      "id": "winter_supper",
+      "name": "Winter Supper",
+      "badge": "Supper Keeper",
+      "blurb": "Something mulling, logs by the fire, herbs or spice on the wall, a board to share and a table.",
+      "needs": [
+        { "label": "a cauldron or a kettle", "anyOf": ["mulling_cauldron", "copper_kettle"], "count": 1 },
+        { "label": "a log basket", "anyOf": ["log_basket"], "count": 1 },
+        { "label": "a spice rack or herb swag", "anyOf": ["spice_rack", "herb_swag"], "count": 1 },
+        { "label": "a board to share", "anyOf": ["cheese_board", "ember_punch_bowl"], "count": 1 },
+        { "label": "a table", "anyOf": ["table", "round_table", "long_table", "plank_table", "trestle_table"], "count": 1 }
+      ]
     }
   ]
 }

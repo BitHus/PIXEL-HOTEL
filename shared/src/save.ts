@@ -474,6 +474,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // gall ink and 33 dyed plaster / planks / rug / roof tile / porcelain blocks) and their seeds: an older build would drop them (OLD
   // CLIENT GUARD, saveIds.test.ts).
   61: (state) => state,
+  // 62 -> 63 (MI-15 HEARTH SUPPER, 18 Dec): no shape change. 8 new furniture types (log basket, spice rack, herb swag, cheese board, pewter
+  // plate rack, copper kettle, mulling cauldron, ember punch bowl): an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
+  62: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

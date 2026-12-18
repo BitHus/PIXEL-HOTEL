@@ -426,3 +426,32 @@ HAND.hatchet = (f, a, b) => {
   // the poll (the blunt back of the head)
   f.box('handL', 0.07, 0.09, 0.07, 'slate', hx - ox * 0.07, hy - oy * 0.07, 0.03, { r: 0.012, s: 0, rz: lean });
 };
+
+// ---------- MI-15 HEARTH HOST (18 Dec) ----------
+// common (clay + cream): FELT BOOTS for a cold evening: a soft round clay boot a little past the foot, a fat rolled cream cuff
+// high on the shin (the read at phone size) and a cream stitch line over the toe.
+SHOES.felt_boots = (f, a, b) => {
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.04;
+  for (const [s] of SIDES) {
+    f.span(`shin${s}`, w, y, y + 0.11, w + 0.1, a, 0, 0.045, { r: 0.06, top: 0.05, bot: 0.014, s: 1 });
+    f.span(`shin${s}`, w, y + 0.09, y + 0.2, w, a, 0, 0, { r: 0.05, s: 0 });
+    f.span(`shin${s}`, w + 0.08, y + 0.19, y + 0.27, w + 0.08, b, 0, 0, { r: 0.04, s: 0 });
+    f.box(`shin${s}`, w * 0.5, 0.02, 0.012, b, 0, y + 0.08, 0.1 + w / 2, { s: 0 });
+  }
+};
+// common (steel + oak): a long TOASTING FORK held out from the body: an oak handle with a steel ferrule, a long steel shaft and three
+// prongs with a toasted slice of bread on them (the tan crust, a butter face), so it reads as supper by the fire.
+HAND.toasting_fork = (f, a, b) => {
+  const lean = 0.5;
+  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const [hx, hy] = at(0.04);
+  f.box('handL', 0.06, 0.24, 0.06, b, hx, hy, 0.03, { r: 0.02, s: 0, rz: lean });
+  const [sx, sy] = at(0.36);
+  f.box('handL', 0.025, 0.5, 0.025, a, sx, sy, 0.03, { s: 0, rz: lean, kind: 'metal' });
+  const [px, py] = at(0.64);
+  for (const dz of [-0.03, 0, 0.03]) f.box('handL', 0.015, 0.12, 0.015, a, px, py, 0.03 + dz, { s: 0, rz: lean, kind: 'metal' });
+  const [bx, by] = at(0.66);
+  f.box('handL', 0.17, 0.17, 0.035, 'tan', bx, by, 0.03, { r: 0.04, s: 0, rz: lean });
+  f.box('handL', 0.13, 0.13, 0.04, 'butter', bx, by, 0.03, { r: 0.03, s: 0, rz: lean });
+};

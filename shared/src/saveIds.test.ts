@@ -15,6 +15,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   60: '621:6ce6d276', // + MI-11 GARDEN AND BARN: 12 furniture types (wheelbarrow ... rose arch)
   61: '660:e8a58c91', // + MI-9 CLAW SECOND SHELF (12 prizes) + MI-13 PRESSED BLOOMS (19 frames) and WILD CURIOS (8): 39 furniture types
   62: '740:06d42eb1', // + SPLICE TREE S3: 40 blocks (madder, weld, woad, marigold, sap green, mulberry, gall ink, 33 dyed blocks) and their 40 seeds
+  63: '748:c4224be6', // + MI-15 HEARTH SUPPER: 8 furniture types (log basket ... ember punch bowl)
 };
 
 describe('old client guard', () => {
@@ -120,5 +121,21 @@ describe('old client guard', () => {
     expect(r.ok && r.migrated).toBe(true);
     if (!r.ok) return;
     expect(r.state).toEqual(s);
+  });
+
+  it('MI-15 HEARTH SUPPER: a SAVE 62 save loads at 63 unchanged, and the ember punch bowl and a log basket survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const rich = { ...s, player: { ...s.player, materials: { ...s.player.materials, emberroot: 1, glass: 2, copper_bar: 2 } } };
+    const made = craft(getRecipe('ember_punch_bowl'), rich, 1_500)!;
+    const bowl = made.items.find((i) => i.typeId === 'ember_punch_bowl')!;
+    expect(bowl).toBeDefined();
+    const withMore = { ...made, nextUid: 90_002, items: [...made.items, { ...bowl, uid: 90_001, typeId: 'log_basket' }] };
+    const file = JSON.parse(toSaveText(withMore, 2_000)) as { version: number };
+    file.version = 62;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(withMore);
   });
 });

@@ -333,6 +333,8 @@ export type FoodId = 'roasted_turnip' | 'potato_stew' | 'carrot_soup' | 'pumpkin
   | 'barley_broth' | 'parsnip_mash' | 'stuffed_cabbage' | 'squash_bake' | 'plum_dumplings' | 'emberroot_roast'
   // MI-12b SHORE SUPPER (18 Dec): one dish per MI-12 land-water fish.
   | 'sunspot_fry' | 'shiner_glaze' | 'mistveil_soup' | 'tench_pie' | 'stormwhisker_stew' | 'gar_steak' | 'koi_glaze' | 'northlight_supper'
+  // MI-15 HEARTH SUPPER (18 Dec): six winter supper dishes from crops that exist.
+  | 'hearth_porridge' | 'root_hash' | 'winter_roots_bake' | 'spiced_plum_pudding' | 'pepper_pot' | 'ember_hearth_pie'
   | SlotFoodId;
 /** TC 7 free-slot dishes (slotRecipes.ts expands template x family member into `<template>_<member>`). */
 export type SlotFoodId = `${'root_pot' | 'root_roast'}_${CropId}` | `fruit_glaze_${CropId}` | `fish_pie_${FishId}`;

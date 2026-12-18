@@ -328,6 +328,38 @@ const FIXED: Readonly<Record<string, Build>> = {
       { geo: to(0.58, 0.045, PI), c: C.orchid, p: at(-0.1, 0, v.top + 0.15), r: [0, ISO_YAW0 + 0.12, 0] }, ...goldFlecks(v.top + 0.8)],
       fish('northlight_char', 1.4, at(0.05, -0.05, v.top + 0.36), 0.1), crop('butter_squash', 0.5, at(-0.35, -0.45, v.top), 0.2));
   },
+  // MI-15 HEARTH SUPPER (18 Dec): six winter supper dishes, each showing its crops (same-model rule). The ultra rare ember hearth pie
+  // has the gold flecks of the ultra rare dishes and a glowing ember-orange crust.
+  hearth_porridge: (g) => {
+    const v = bowl();
+    add(g, [...v.parts, ...surface(v, C.cream, C.sand, [C.butter, C.cream]), { geo: sp(0.12), c: C.amber, p: at(0.15, 0.1, v.top + 0.06), s: [1.4, 0.4, 1] }],
+      crop('carrot', 0.7, at(-0.2, -0.3, v.top - 0.05), 0.9), crop('barley', 0.8, at(-0.25, 0.3, v.top - 0.05), -0.5));
+  },
+  root_hash: (g) => {
+    const v = plate(C.rust, C.cream);
+    add(g, [...v.parts, ...[[0.35, -0.4, C.amber], [-0.3, -0.35, C.sand], [0.4, 0.35, C.cream], [0.05, 0.45, C.amber], [-0.4, 0.2, C.sand]].map(([f, r, c]): Part => ({ geo: new THREE.BoxGeometry(0.22, 0.16, 0.22), c: c as string, p: at(f as number, r as number, v.top + 0.1), r: [0, (f as number) * 3, 0.2] })), ...garnish(v)],
+      crop('turnip', 0.75, at(-0.05, -0.05, v.top), 0.2), crop('onion', 0.5, at(0.3, 0.1, v.top), -0.3));
+  },
+  winter_roots_bake: (g) => {
+    const v = pieDish();
+    add(g, [...v.parts, { geo: cy(0.82, 0.82, 0.06, 36), c: C.butter, p: [0, v.top, 0] }, ...[[0.3, 0.3, C.wine], [-0.3, 0.25, C.cream], [0.35, -0.3, C.orange], [-0.25, -0.35, C.wine]].map(([f, r, c]): Part => ({ geo: cap(0.2, 1), c: c as string, p: at(f as number, r as number, v.top + 0.02), s: [1.2, 0.6, 1] })), ...steam(v.top)],
+      crop('beet', 0.8, at(-0.05, 0, v.top + 0.05), 0.2));
+  },
+  spiced_plum_pudding: (g) => {
+    const v = plate(C.plum, C.cream);
+    add(g, [...v.parts, { geo: cap(0.55, 1), c: C.plum, p: [0, v.top, 0], s: [1, 0.9, 1] }, { geo: cap(0.4, 0.6), c: C.cream, p: [0, v.top + 0.32, 0], s: [1, 0.5, 1] }, ...glazeDrips(v.top + 0.3),
+      { geo: sp(0.08), c: C.red, p: at(0, 0, v.top + 0.55) }, { geo: sp(0.08), c: C.green, p: at(0.08, 0.12, v.top + 0.55), s: [1.4, 0.4, 0.8] }],
+      crop('hedge_plum', 0.5, at(-0.4, -0.4, v.top), 0.2), crop('berry', 0.4, at(0.4, 0.45, v.top), -0.3));
+  },
+  pepper_pot: (g) => {
+    const v = pot();
+    add(g, [...v.parts, ...surface(v, C.red, C.orange, [C.sand, C.cream, C.red])], crop('pepper', 0.9, at(0.05, -0.15, v.top - 0.1), 0.4));
+  },
+  ember_hearth_pie: (g) => {
+    const v = pieDish();
+    add(g, [...v.parts, ...crust(v.top, C.amber, C.orange), ...[[0.3, 0.2], [-0.25, -0.3], [0.05, 0.4]].map(([f, r]): Part => ({ geo: sp(0.07), c: C.red, p: at(f!, r!, v.top + 0.3) })), ...goldFlecks(v.top + 0.6)],
+      crop('emberroot', 0.9, at(0.05, 0.05, v.top + 0.35), 0.3), crop('pumpkin', 0.5, at(-0.4, 0.4, v.top), 0.2));
+  },
 };
 /** Ultra rare dishes (MI-12b): three small gold flecks floating over the food (the bag's 'this is special' read). */
 function goldFlecks(y: number): Part[] {
@@ -359,7 +391,7 @@ function slotDish(id: string, g: THREE.Group): boolean {
   return true;
 }
 
-const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+|mudfin_fritters|minnow_skewers|smoked_dace|frostfin_on_leeks|peppered_pike|sturgeon_roast|stuffed_cabbage|emberroot_roast|sunspot_fry|shiner_glaze|gar_steak|koi_glaze|northlight_supper)$/;
+const FLAT = /^(roasted_turnip|grilled_perch|onion_tart|pepper_roast|cap_skewers|sunmelon_tart|honeyed_roots|root_roast_.+|fruit_glaze_.+|mudfin_fritters|minnow_skewers|smoked_dace|frostfin_on_leeks|peppered_pike|sturgeon_roast|stuffed_cabbage|emberroot_roast|sunspot_fry|shiner_glaze|gar_steak|koi_glaze|northlight_supper|root_hash|spiced_plum_pudding)$/;
 /** The dish charm model for a food id, or null. */
 export function dishModel(id: string): THREE.Group | null {
   const g = new THREE.Group();
