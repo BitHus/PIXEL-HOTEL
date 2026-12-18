@@ -8,6 +8,7 @@ import {
   gainsSince,
   CHOP_REACH_PX,
   bankCatchResult,
+  weighInCatch,
   chop,
   fishDone,
   applyChange,
@@ -126,6 +127,7 @@ export const lakesideApi = {
     let pondRenown: FishUpdate['pondRenown'];
     let streak: number | undefined;
     let baitBack: string | undefined;
+    let weighIn: FishUpdate['weighIn'];
     if (next.phase === 'done') {
       h.fish = null;
       if (next.outcome === 'early') h.fishEarlyAt = h.now();
@@ -149,6 +151,13 @@ export const lakesideApi = {
           gains = gainsSince(h.state, res.state);
           h.commit(res.state);
           if (!h.inRealm && getCatchType(next.catchId).kind === 'fish') bigCatchApi.onFish(h); // L2e S3: a park pond fish fills the big catch meter
+          // F-C WEEKLY WEIGH-IN: this week's fish is weighed in as it lands (lake, park and realm water alike); marks pay items only.
+          const weighed = weighInCatch(h.state, next.catchId, next.cm, h.now());
+          if (weighed) {
+            if (weighed.marks.length > 0) gains = gains.concat(gainsSince(h.state, weighed.state));
+            h.commit(weighed.state);
+            weighIn = { best: weighed.best, bestG: weighed.view.bestG, marks: weighed.marks };
+          }
           caught = { id: next.catchId, rank: next.rank, cm: next.cm, record: res.record !== null, ...(res.record ? { recordKind: res.record } : {}), ...(h.inRealm && realmWaterApi.castHome(h) ? { home: true } : {}) };
           // WG8b: a record (or a first) out of your own pond earns its renown once.
           if (caught.home && caught.record) {
@@ -161,7 +170,7 @@ export const lakesideApi = {
         }
       }
     }
-    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}) };
+    return { session: structuredClone(next), caught, gains, ...(pondRenown ? { pondRenown } : {}), ...(streak !== undefined ? { streak } : {}), ...(baitBack ? { baitBack } : {}), ...(weighIn ? { weighIn } : {}) };
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {

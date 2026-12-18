@@ -250,3 +250,13 @@ export const FISH_BIG_ESCAPE_T = 0.7;
 /** BAIT KEPT (fishEscape.ts): a baited lake cast that was hooked PERFECTLY and then escaped gives the bait dish back (ledger 'fish').
  *  Kill switch. It only returns what the cast used, never adds: gems per hour can only fall short of a catch. */
 export const FISH_BAIT_KEPT_ENABLED = true;
+/** F-C THE WEEKLY WEIGH-IN (weighIn.ts, RESEARCH-PIXELWORLDS-NETHER-FISH-MINE F-C, solo first): each week (Monday 00:00 UTC) one target
+ *  species of the lake's common and rare fish (the same for everyone); your heaviest of the week is weighed in when you land it. Three
+ *  fixed marks (a share of the species' size range, 0..1) each pay their prize ONCE a week: items only, NEVER gems or gold, no entry
+ *  ticket, no ranking. Kill switch. PROPOSAL, OWNER OPEN: the shares and the prizes. */
+export const WEIGH_IN_ENABLED = true;
+export const WEIGH_IN_MARKS: readonly { id: 'bronze' | 'silver' | 'gold'; share: number; materials?: Readonly<Record<string, number>>; furniture?: string }[] = [
+  { id: 'bronze', share: 0.4, materials: { grilled_perch: 2 } },
+  { id: 'silver', share: 0.7, furniture: 'fishing_net' },
+  { id: 'gold', share: 0.9, furniture: 'mounted_fish' },
+];

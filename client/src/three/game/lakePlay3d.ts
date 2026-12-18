@@ -10,7 +10,7 @@ import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInView,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -48,6 +48,7 @@ import {
   DIVE_DIP, LET_GO_NOTE, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
   shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
+import { weighInCatchText, weighInWaitText } from './weighInText.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -321,6 +322,8 @@ export function setupLake3d(h: Lake3dHooks) {
   let reelLine = '';
   let shadowFrom = 0;
   let tallyLine = '';
+  // F-C WEEKLY WEIGH-IN: this week's fish and the next mark (the lake's wait line shows it before the Book tally while a mark is open).
+  let weighLine = '';
   let bestCm: Record<string, number> = {};
   let pondFound: { found: number; total: number } | null = null;
 
@@ -415,6 +418,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const p = await api.getPlayer();
     pondFound = pondTally(p.seen);
     tallyLine = pondTallyText(pondFound);
+    weighLine = weighInWaitText(weighInView(p.seen, Date.now()));
     bestCm = {};
     for (const [id, cm] of Object.entries(p.biggest ?? {})) bestCm[id] = cm;
     for (const [id, r] of Object.entries(p.fishRecords ?? {})) bestCm[id] = Math.max(bestCm[id] ?? 0, r.cm);
@@ -467,7 +471,7 @@ export function setupLake3d(h: Lake3dHooks) {
       shadowFrom = openWaterSide();
       prevMood = undefined;
       landWord = inPond ? null : castWord(s);
-      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : tallyLine);
+      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || tallyLine);
       castAge = 0;
     });
   }
@@ -541,7 +545,7 @@ export function setupLake3d(h: Lake3dHooks) {
     return { fishPos: mix(p.fishPos, c.fishPos), boxPos: mix(p.boxPos, c.boxPos), boxSize: c.boxSize, fill: mix(p.fill, c.fill) };
   };
 
-  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string): void => {
+  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn']): void => {
     session = s.phase === 'done' ? null : s;
     const round = s.phase === 'done' ? finishRound(caught) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
@@ -660,7 +664,9 @@ export function setupLake3d(h: Lake3dHooks) {
       const old = bestCm[caught.id] ?? 0;
       const inBase = BASE_CATCH_TYPES.some((c) => c.id === caught.id);
       const badge = catchBadge(round, caught.id, Date.now());
-      const extra = caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
+      // F-C: a weigh-in mark (or this week's best) leads the card's last line.
+      const weighText = weighInCatchText(weighIn);
+      const extra = weighText ? weighText : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');
       recordBagCatch(caught.id, caught.cm, old);
@@ -821,7 +827,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (u.gains.length > 0) h.popups.show(u.gains);
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
-      apply(u.session, u.caught, u.baitBack);
+      apply(u.session, u.caught, u.baitBack, u.weighIn);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
   };

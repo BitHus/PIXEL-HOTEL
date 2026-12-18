@@ -390,6 +390,9 @@ export interface FishUpdate {
   streak?: number;
   /** BAIT KEPT (fishEscape.ts): the bait dish that came back to the bag (a perfect hook, then the fish got away). */
   baitBack?: string;
+  /** F-C WEEKLY WEIGH-IN (weighIn.ts): this week's target fish was landed: whether it is the week's best and the marks it newly passed
+   *  (with what each paid). Absent for any other catch. */
+  weighIn?: { best: boolean; bestG: number; marks: { id: 'bronze' | 'silver' | 'gold'; prize: string }[] };
 }
 
 /**
