@@ -21,6 +21,8 @@ import { beachRoute, beachStep, throughArch, tideSpots, type Spot } from './beac
 import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
 import { townHour, townTarget } from './townNight3d.ts';
 import { beachInput } from './beachMove3d.ts';
+import { TOWN_SHORE, waveAt } from './shoreWave.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import './beachPlay.css';
 
 const counter = [7, -1] as const;
@@ -29,7 +31,7 @@ const hints = {
   shore: 'Tap the storm bottle on the pier.',
   lighthouse: 'Light the striped tower. Tap the gold star.',
   nella: 'Beacon lit! Bring Nella a shell and driftwood.',
-  done: 'Search the wet sand for washed-up treasures.',
+  done: 'Watch the waves: they wash treasures up the sand.',
 };
 const speed = 5;
 
@@ -72,7 +74,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   const clock = el('span', 'shore-clock');
   title.append(el('strong', '', 'South Beach'), clock);
   bar.append(title, textButton('Castle Square', leave, 'shore-back'));
-  const note = el('div', 'shore-note', 'Search the wet sand for washed-up treasures.');
+  const note = el('div', 'shore-note', 'Watch the waves: they wash treasures up the sand.');
   note.setAttribute('role', 'status');
   const markers = el('div', 'shore-markers');
   const trade = textButton('Nella \u00b7 Swap', () => visit(), 'shore-nella');
@@ -89,6 +91,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   let finds: readonly Spot[] = [];
   let tide: ReturnType<typeof beachTide> | undefined;
   let request = 0;
+  let lastWave: number | null = null;
   let stage: ReturnType<typeof stormBottleProgress> | undefined;
   let second = -1;
   let tiles: { spot: Spot; button: HTMLElement }[] = [];
@@ -196,7 +199,9 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
         b.addEventListener('click', () => collect(i));
         b.hidden = true;
         b.dataset.slot = String(i);
-        if (spotted.has(i)) world.reveal(item);
+        // Already washed up when the shore loads (or this tide's earlier waves): shown at once, no 'Washed up' line.
+        const phase = world.findPhase(i);
+        if (phase === 'washed' || phase === 'resting') spotted.add(i);
         b.setAttribute('aria-label', 'Pick up ' + getMaterialType(item).name);
         return { button: b, spot: finds[i]! };
       });
@@ -284,18 +289,24 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     camera.position.set(followX.value + offset.x, offset.y, followZ.value + offset.z);
     camera.updateMatrixWorld();
     snow?.update(dt, t, { x, y: 0, z });
-    // Search on foot. A find stays visible for this visit, even after turning away.
+    // BIG-BEACH-1: finds wash up with the waves (not by coming near). One laid down by a wave shows its marker; it is taken by
+    // walking over it once the backwash has drawn off it ('resting').
+    const nowS = Date.now() / 1000;
+    world.update(t, x, z, nowS);
     if (tide) for (const i of tide.slots) {
-      if (!spotted.has(i) && distance(finds[i]!) <= 5) {
+      const phase = world.findPhase(i);
+      if (!spotted.has(i) && (phase === 'washed' || phase === 'resting')) {
         spotted.add(i);
-        world.reveal(tide.items[i]!);
+        if (stage === 'done' && distance(finds[i]!) < 9 && !trading && !busy) note.textContent = 'Washed up: ' + getMaterialType(tide.items[i]!).name;
       }
-    }
-    if (tide) for (const i of tide.slots) {
       if (distance(finds[i]!) >= WALK_OVER) tried.delete(i);
-      else if (grabbing === null && !busy && !trading && !panel.inert && spotted.has(i) && !tried.has(i)) grab(i);
+      else if (grabbing === null && !busy && !trading && !panel.inert && phase === 'resting' && !tried.has(i)) grab(i);
     }
-    world.update(t, x, z);
+    const surf = waveAt(TOWN_SHORE, nowS, x);
+    if (surf.k !== lastWave) {
+      if (lastWave !== null && !reducedMotion()) audio3d.surf(Math.max(0, 1 - Math.max(0, TOWN_SHORE.rest(x) - z) / 12));
+      lastWave = surf.k;
+    }
     renderer.render(scene,camera);
     for (const m of tiles) {
       const slot = m.button.dataset.slot;

@@ -7,6 +7,9 @@ import { createFindGlow, shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
+import { createBeachSwash } from './beachSwash3d.ts';
+import { findLanding, findPhase, TOWN_SHORE, waterline, type FindPhase, type Landing } from './shoreWave.ts';
+import { BEACH_TIDE_MS } from '@pixel-hotel/shared';
 
 export const stormPier = [-4, 9.9] as const;
 export const stormLight = [-9.4, -5.3] as const;
@@ -329,15 +332,8 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     c.rotation.y = turn;
     return c;
   });
-  // A thin lap of foam that runs up the wet sand and back.
-  const lap = new THREE.Group();
-  for (let i = 0; i < 50; i++) {
-    const x = i * 0.5 - 12.25;
-    if (x > -5.1 && x < -2.9) continue;
-    const edge = 6.22 + 0.13 * Math.sin(x * 1.6);
-    slab(lap, x, -0.035, edge - 0.15 + 0.06 * Math.sin(x * 3.1), 0.52, 0.012, 0.07 + 0.04 * Math.sin(x * 2.2), 'white');
-  }
-  const wash = batch(lap, false);
+  // BIG-BEACH-1: waves run up the sand and slide back (one mesh, the shoreWave height field); it replaces the old foam lap.
+  const swash = createBeachSwash(root, TOWN_SHORE, snow);
   const life = createBeachLife(root, snow);
   const light = batch(lens, false);
   light.position.copy(tower.position);
@@ -350,11 +346,42 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
   twinkleGeo.scale(1, 1.8, 0.35);
   const twinkleMat = new THREE.MeshBasicMaterial({ color: hex('butter'), toneMapped: false });
   const glow = createFindGlow();
+  // BIG-BEACH-1: each find rides in on its own wave (slot i waits i waves after the tide turns), lands at its spot, and rests
+  // once the backwash has drawn off it. A find of a tide that turned long ago simply rests there already.
+  let landed: { slot: number; id: ThingId; x: number; z: number; landing: Landing; phase: FindPhase }[] = [];
+  function place(entry: (typeof landed)[number], nowS: number, still: boolean) {
+    const phase = still ? 'resting' : findPhase(entry.landing, nowS);
+    entry.phase = phase;
+    const drop = drops.get(entry.id)!;
+    const star = twinkles.get(entry.id);
+    drop.visible = phase !== 'away';
+    if (star) star.visible = phase === 'washed' || phase === 'resting';
+    if (phase === 'washed' || phase === 'resting') glow.show(entry.id);
+    else glow.hide(entry.id);
+    if (phase === 'riding') {
+      // Tumbling in the front, a little sunk in the water.
+      const z = Math.max(entry.z, waterline(TOWN_SHORE, nowS, entry.x));
+      const tumble = nowS - entry.landing.rideS;
+      drop.position.set(entry.x, -0.035, z);
+      drop.rotation.set(Math.sin(tumble * 5.1) * 0.25, Math.sin(tumble * 2.3) * 0.6, Math.sin(tumble * 4.3) * 0.2);
+    } else if (phase === 'washed') {
+      // Laid down: one soft settling rock while the water slides back over it.
+      const s = nowS - entry.landing.landS;
+      const rock = Math.exp(-s * 2.2) * Math.sin(s * 9);
+      drop.position.set(entry.x, -0.02 * Math.exp(-s * 3), entry.z);
+      drop.rotation.set(rock * 0.12, 0, rock * 0.08);
+    } else {
+      drop.position.set(entry.x, 0, entry.z);
+      drop.rotation.set(0, 0, 0);
+    }
+  }
   return {
-    finds(wave: ReturnType<typeof beachTide>, spots: readonly (readonly [number, number])[]) {
+    finds(wave: ReturnType<typeof beachTide>, spots: readonly (readonly [number, number])[], nowS = Date.now() / 1000) {
       for (const drop of drops.values()) drop.visible = false;
       for (const star of twinkles.values()) star.visible = false;
       glow.hideAll();
+      landed = [];
+      const turnedS = (wave.id * BEACH_TIDE_MS) / 1000;
       for (const i of wave.slots) {
         const id = wave.items[i]!;
         let drop = drops.get(id);
@@ -374,23 +401,26 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
         drop.visible = false;
         twinkles.get(id)?.position.set(x, 0.3, z);
         glow.place(root, id, x, z);
+        const entry = { slot: i, id, x, z, landing: findLanding(TOWN_SHORE, turnedS, i, x, z), phase: 'away' as FindPhase };
+        landed.push(entry);
+        place(entry, nowS, reducedMotion());
       }
     },
-    reveal(item: ThingId) {
-      const drop = drops.get(item);
-      if (drop) drop.visible = true;
-      const star = twinkles.get(item);
-      if (star) star.visible = true;
-      glow.show(item);
+    /** Where a find of this tide is: 'away' (not washed up yet), 'riding', 'washed' (laid down, water over it), 'resting'. */
+    findPhase(slot: number): FindPhase {
+      return landed.find(e => e.slot === slot)?.phase ?? 'away';
     },
     storm(onPier: boolean, lit: boolean) {
       bottle.visible = onPier;
       light.visible = lit;
     },
-    update(t: number, px = 0, pz = 0) {
-      if (reducedMotion()) return;
+    /** `t` = render time (s) for the idle life; `nowS` = wall clock (s): the waves and the finds follow it on every device. */
+    update(t: number, px = 0, pz = 0, nowS = Date.now() / 1000) {
+      const still = reducedMotion();
+      swash.update(nowS, still);
+      for (const entry of landed) place(entry, nowS, still);
+      if (still) return;
       life.update(t, px, pz);
-      wash.position.z = Math.sin(t * 1.45 - 1.1) * 0.22 - 0.08;
       for (const [i, c] of sway.entries()) {
         c.rotation.z = Math.sin(t * 0.9 + i * 1.7) * 0.045;
         c.rotation.x = Math.sin(t * 0.7 + i) * 0.03;
@@ -410,6 +440,7 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       root.removeFromParent();
       freeTemplate(root);
       life.dispose();
+      swash.dispose();
       twinkleMat.dispose();
       glow.dispose();
     },

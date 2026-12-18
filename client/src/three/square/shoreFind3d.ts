@@ -116,6 +116,10 @@ export function createFindGlow() {
       const d = discs.get(item);
       if (d) d.visible = true;
     },
+    hide(item: ThingId) {
+      const d = discs.get(item);
+      if (d) d.visible = false;
+    },
     /** Not called with reduced motion: the halo then stays still at full strength. */
     update(t: number) {
       let k = 0;

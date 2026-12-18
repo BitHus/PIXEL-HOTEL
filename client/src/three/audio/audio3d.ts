@@ -30,7 +30,7 @@ import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
 import { RoomMusicPlayer } from './roomMusicPlayer.ts';
 import { chipLookOf } from '../fx/moneyChips.ts';
 import { CampfireLoop, campfireLevel, FIRE_LOOP_GAIN, popGapMs } from './campfireLoop3d.ts';
-import { anvilTaps, canalPlop, tavernSpill, townBell, waterDrop } from './townCues.ts';
+import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
 import { HourBell, TOWN_PANEL_DUCK, TownClock, townCues, townHearing, townLoopTargets, type TownCue, type TownSoundMap } from './townMix.ts';
 
 /** Device key of the Settings > Sound 'Ambience' toggle ('0' = off; default on). */
@@ -120,6 +120,14 @@ class Audio3d {
     this.firePopAt = now + popGapMs(level, Math.random);
     this.cue(scaleParts(fireCrackle(Math.random), level * gain), { key: 'campfire', priority: 'ambient' });
   }
+  /** BIG-BEACH-1: a wave washing up the town beach (square/beachPlay3d.ts, once per wave), `near` 0..1 by distance to the water.
+   *  Follows the Ambience slider; silent with Sound off, Ambience 0, 'Reduce effects' or a hidden tab. */
+  surf(near: number): void {
+    const gain = this.ambience && !this.prefs?.reduceEffects ? ambienceGain(this.prefs?.ambienceVolume ?? AMBIENCE_DEFAULT_VOLUME) : 0;
+    if (near <= 0.05 || gain <= 0 || document.hidden) return;
+    this.cue(scaleParts(surfWash(near, Math.random), gain), { key: 'surf', gapMs: 3000, priority: 'ambient' });
+  }
+
   private readonly fireLoop = new CampfireLoop();
   private fireStale = 0;
   private firePopAt = 0;

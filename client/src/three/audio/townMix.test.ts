@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
 import { townSoundMap } from '../square/townSound3d.ts';
-import { anvilTaps, canalPlop, tavernSpill, townBell, waterDrop } from './townCues.ts';
+import { anvilTaps, canalPlop, surfWash, tavernSpill, townBell, waterDrop } from './townCues.ts';
 import {
   bellStrokes, distanceGain, HourBell, TOWN_BED_MAX, TOWN_GAP_MS, TOWN_LOOPS, TOWN_ZONES, TownClock, townCues, townHearing, townLoopTargets, townSurface, ZONE_RANGE,
 } from './townMix.ts';
@@ -79,6 +79,14 @@ describe('one-shots', () => {
         expect(parts.every((p) => p.g > 0 && p.g <= 0.05)).toBe(true);
         expect(cueMs(parts)).toBeLessThanOrEqual(2000);
       }
+    }
+  });
+  it('the beach wave is soft, a little longer, and silent far from the water', () => {
+    for (const rng of [() => 0, () => 0.5, () => 0.99]) {
+      const parts = surfWash(1, rng);
+      expect(parts.every((p) => p.g > 0 && p.g <= 0.05)).toBe(true);
+      expect(cueMs(parts)).toBeLessThanOrEqual(3500);
+      expect(surfWash(0, rng).every((p) => p.g === 0)).toBe(true);
     }
   });
 });
