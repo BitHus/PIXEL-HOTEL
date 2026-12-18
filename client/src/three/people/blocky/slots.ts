@@ -401,3 +401,28 @@ export function buildNewSlots(f: F, L: Look, fixed: (id: string) => [PaletteName
   put(FACE, L.face);
   if (L.setColor) buildSetSparkle(f, L.setColor);
 }
+
+// 18 Dec MI-10 Woodsman (rare, steel + oak, SHEEN; earned: 50 trees felled). A WOODSMAN'S HATCHET held low at the side, head up
+// and out past the hip: an oak haft with a dark leather grip wrap, a broad steel head (a wedge flaring to a tall blade, the outline) on a dark collar, the bright cutting edge the one sheen accent.
+HAND.hatchet = (f, a, b) => {
+  const lean = 0.42;
+  const at = (h: number): [number, number] => [-0.08 - Math.sin(lean) * h, Math.cos(lean) * h];
+  const [mx, my] = at(0.12);
+  f.box('handL', 0.055, 0.56, 0.055, b, mx, my, 0.03, { s: 0, rz: lean });
+  const [gx, gy] = at(-0.06);
+  f.box('handL', 0.075, 0.13, 0.075, 'walnut', gx, gy, 0.03, { s: 0, rz: lean });
+  f.ball('handL', 0.04, b, ...at(-0.15), 0.03, 1, 1, 1, 1);
+  const [hx, hy] = at(0.36);
+  // the collar round the haft, then the head pointing out (away from the body: -x for the left hand)
+  f.box('handL', 0.09, 0.11, 0.09, 'slate', hx, hy, 0.03, { r: 0.015, s: 0, rz: lean });
+  const ox = -Math.cos(lean);
+  const oy = -Math.sin(lean);
+  f.box('handL', 0.2, 0.12, 0.05, a, hx + ox * 0.12, hy + oy * 0.12, 0.03, { r: 0.01, s: 0, rz: lean, taperTop: 1 });
+  // the bearded blade: a tall flat plate at the tip, hooked down
+  const ex = hx + ox * 0.23;
+  const ey = hy + oy * 0.23;
+  f.box('handL', 0.09, 0.3, 0.045, a, ex, ey - 0.05, 0.03, { r: 0.012, s: 0, rz: lean, taperTop: 0.75 });
+  f.box('handL', 0.03, 0.3, 0.05, 'silver', ex + ox * 0.05, ey - 0.05 + oy * 0.05, 0.03, { s: 0, rz: lean, kind: 'sheen' });
+  // the poll (the blunt back of the head)
+  f.box('handL', 0.07, 0.09, 0.07, 'slate', hx - ox * 0.07, hy - oy * 0.07, 0.03, { r: 0.012, s: 0, rz: lean });
+};

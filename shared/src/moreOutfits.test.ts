@@ -14,7 +14,7 @@ import { TAILOR_GOODS, buyClothes, tailorPrice } from './tailorStall.ts';
 import { clothingCount } from './wardrobe.ts';
 
 const MI10: Record<string, [string, string, string]> = {
-  woodsman_cap: ['hat', 'rare', 'pack'],
+  woodsman_cap: ['hat', 'rare', 'woods'],
   check_overshirt: ['top', 'common', 'tailor'],
   rope_sash: ['outer', 'common', 'tailor'],
   plumed_beret: ['hat', 'rare', 'pack'],
@@ -24,21 +24,22 @@ const MI10: Record<string, [string, string, string]> = {
   patch_coat: ['top', 'common', 'tailor'],
   coin_purse: ['outer', 'common', 'tailor'],
   peddler_pack: ['back', 'rare', 'pack'],
-  leaf_jerkin: ['top', 'rare', 'pack'],
-  vine_wrap: ['bottoms', 'rare', 'pack'],
+  leaf_jerkin: ['top', 'rare', 'splice'],
+  vine_wrap: ['bottoms', 'rare', 'splice'],
+  hatchet: ['hand', 'rare', 'woods'],
 };
 const VALUE: Record<string, number> = { common: 20, rare: 60 };
 const SETS: Record<string, string[]> = {
-  woodsman: ['woodsman_cap', 'check_overshirt', 'rope_sash', 'leather_boots'],
+  woodsman: ['woodsman_cap', 'check_overshirt', 'rope_sash', 'leather_boots', 'hatchet'],
   wandering_bard: ['plumed_beret', 'motley_doublet', 'striped_hose', 'lute'],
   market_peddler: ['peddler_hat', 'patch_coat', 'coin_purse', 'peddler_pack'],
   greenfinger: ['flower_crown', 'leaf_jerkin', 'vine_wrap', 'greenleaf_wings'],
 };
 
 describe('MI-10 four outfits', () => {
-  it('12 pieces, each once, slot / rank / source as planned, value in its rank band, a valid icon, never free or hair', () => {
+  it('13 pieces, each once, slot / rank / source as planned, value in its rank band, a valid icon, never free or hair', () => {
     expect(Object.keys(MI10).sort()).toEqual([...MI10_OUTFIT_PIECES].sort());
-    expect(MI10_OUTFIT_PIECES).toHaveLength(12);
+    expect(MI10_OUTFIT_PIECES).toHaveLength(13);
     for (const [id, [slot, rank, source]] of Object.entries(MI10)) {
       expect(CLOTHING.filter((c) => c.id === id), id).toHaveLength(1);
       const c = getClothing(id)!;
@@ -64,13 +65,18 @@ describe('MI-10 four outfits', () => {
     expect(s1.ledger.at(-1)).toMatchObject({ reason: 'catalog' });
   });
 
-  it('packs: the 7 rares join the rare row of both clothes packs; the rank odds stay 80 / 20 and 70 / 25 / 5; commons never in a pack', () => {
+  it('packs: the 4 pack rares join the rare row of both clothes packs; the rank odds stay 80 / 20 and 70 / 25 / 5; commons never in a pack', () => {
     const pct = (id: string) => Object.fromEntries(packOdds(getPack(id)!).map((r) => [r.rank, Math.round(r.percent * 1000) / 1000]));
     expect(pct('common_clothes')).toEqual({ common: 80, rare: 20 });
     expect(pct('rare_clothes')).toEqual({ rare: 70, ultra_rare: 25, legendary: 5 });
     const ids = (pack: string, rank: string): string[] => packOdds(getPack(pack)!).find((r) => r.rank === rank)!.items.map((i) => i.id);
-    const rares = MI10_OUTFIT_PIECES.filter((id) => getClothing(id)!.rank === 'rare');
-    expect(rares).toHaveLength(7);
+    const rares = MI10_OUTFIT_PIECES.filter((id) => getClothing(id)!.rank === 'rare' && getClothing(id)!.source === 'pack');
+    expect(rares).toHaveLength(4);
+    // 18 Dec: the deed pieces (trees felled, splice recipes found) are never in a pack
+    for (const id of ['woodsman_cap', 'hatchet', 'leaf_jerkin', 'vine_wrap']) {
+      expect(ids('common_clothes', 'rare'), id).not.toContain(id);
+      expect(ids('rare_clothes', 'rare'), id).not.toContain(id);
+    }
     for (const id of rares) {
       expect(ids('common_clothes', 'rare'), id).toContain(id);
       expect(ids('rare_clothes', 'rare'), id).toContain(id);

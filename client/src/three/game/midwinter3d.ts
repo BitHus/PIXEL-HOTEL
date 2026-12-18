@@ -19,7 +19,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
-import { furnitureIconUrl } from '../../ui/itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { midwinterGoal } from './midwinterGoal.ts';
 import './midwinter3d.css';
 
@@ -147,7 +147,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       pick.disabled = r.left === 0;
       const icon = el('img');
       icon.alt = '';
-      icon.src = furnitureIconUrl(r.id, r.rank);
+      icon.src = r.kind === 'clothing' ? clothingIconUrl(r.id) : furnitureIconUrl(r.id, r.rank);
       const label = el('span', 'mw-text', r.name);
       label.append(el('span', 'mw-count', `${r.left} left`));
       pick.append(icon, label);
@@ -156,7 +156,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       buy.type = 'button';
       buy.disabled = !r.canBuy;
       buy.setAttribute('aria-label', r.name + ', ' + buy.textContent);
-      buy.addEventListener('click', () => void buyRow(r.id, r.name, r.price));
+      buy.addEventListener('click', () => void buyRow(r.id, r.name, r.price, r.kind));
       row.append(pick, buy);
       return { id: r.id, row, pick };
     });
@@ -188,12 +188,12 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     tickets: 'Not enough Midwinter tickets yet: serve a few more guests.',
   };
 
-  async function buyRow(id: string, name: string, price: number): Promise<void> {
+  async function buyRow(id: string, name: string, price: number, kind: 'furniture' | 'clothing' = 'furniture'): Promise<void> {
     const ok = await confirmBuy(h.ui, { name, detail: `${price} Midwinter tickets. A limited festival piece.`, price: null, noPrice: true, yes: 'Trade' });
     if (ok !== true) return;
     const r = await api.buyMidwinterStall(id);
     if (r.ok) {
-      toast(`${name} is in your bag.`);
+      toast(kind === 'clothing' ? `${name} is in your wardrobe.` : `${name} is in your bag.`);
       h.bagChanged?.();
     } else toast(STALL_SAYS[r.problem]);
     await refresh();

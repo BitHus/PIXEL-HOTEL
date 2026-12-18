@@ -176,7 +176,7 @@ describe('EI-R1 pack pools and odds (owner L19 Q6)', () => {
     expect(rare.find((r) => r.rank === 'ultra_rare')!.items.map((i) => i.id).sort()).toEqual(['gilded_slippers', 'half_mask', 'moonweave', 'orb_staff', 'wayfarer_cloak']);
     const common = packOdds(getPack('common_clothes')!);
     expect(common.find((r) => r.rank === 'common')!.items.map((i) => i.id).sort()).toEqual(['apron', 'baggy', 'bedroll_pack', 'bell_skirt', 'hoodie', 'long_scarf', 'overalls', 'poncho', 'quiver']);
-    // MI-10: + the 7 outfit rares (woodsman's cap, plumed beret, motley doublet, lute, peddler's pack, leaf jerkin, vine wrap).
-    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'hand_lantern', 'jerkin', 'kilt', 'leaf_jerkin', 'lute', 'monocle', 'motley_doublet', 'peddler_pack', 'pilgrim_cape', 'plumed_beret', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape', 'vine_wrap', 'woodsman_cap']);
+    // MI-10: + the outfit rares (plumed beret, motley doublet, lute, peddler's pack; 18 Dec: the woodsman's cap, leaf jerkin and vine wrap moved to deeds).
+    expect(common.find((r) => r.rank === 'rare')!.items.map((i) => i.id).sort()).toEqual(['breeches', 'hand_lantern', 'jerkin', 'kilt', 'lute', 'monocle', 'motley_doublet', 'peddler_pack', 'pilgrim_cape', 'plumed_beret', 'pointed_hat', 'riding_boots', 'ruff', 'short_cape']);
   });
 });

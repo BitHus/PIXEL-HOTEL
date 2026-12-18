@@ -146,7 +146,8 @@ const memberCache = new Map<string, readonly string[]>();
 export function trophyMembers(set: TrophySet): readonly string[] {
   const hit = memberCache.get(set.id);
   if (hit) return hit;
-  const keepAll = set.rule.kind === 'enemy' || set.rule.kind === 'splice' || set.rule.kind === 'clothing' || set.rule.kind === 'landmark' || set.rule.kind === 'lantern';
+  // EI-A3 (18 Dec): clothing follows rule S1 too (the Midwinter fur mantle is a limited event piece; no earlier clothing member is excluded).
+  const keepAll = set.rule.kind === 'enemy' || set.rule.kind === 'splice' || set.rule.kind === 'landmark' || set.rule.kind === 'lantern';
   const out = rawMembers(set.rule).filter((id) => keepAll || !trophyExcluded(id));
   memberCache.set(set.id, out);
   return out;

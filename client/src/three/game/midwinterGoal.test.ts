@@ -3,7 +3,7 @@ import type { MidwinterStallRow } from '@pixel-hotel/shared';
 import { midwinterGoal } from './midwinterGoal.ts';
 
 const row = (id: string, price: number, left = 2): MidwinterStallRow =>
-  ({ id, name: id, price, left, stock: 2, bought: 2 - left, rank: 'common', canBuy: false });
+  ({ id, kind: 'furniture', name: id, price, left, stock: 2, bought: 2 - left, rank: 'common', canBuy: false });
 const stall = { open: true, tickets: 10, rows: [row('post', 100), row('stand', 20), row('pot', 40)] };
 
 describe('Midwinter ticket goal', () => {

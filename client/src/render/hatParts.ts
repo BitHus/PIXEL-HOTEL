@@ -15,6 +15,7 @@ export const HAT_IDS = [
   'pointed_hat', // EI-R2 (frozen 2D team page: plain boxes)
   'woodsman_cap', 'plumed_beret', 'peddler_hat', // MI-10 (frozen 2D team page: plain boxes)
   'last_table_cap', 'sailor_cap',
+  'jester_cap', // EI-A3 (frozen 2D team page: plain boxes)
 ] as const;
 export type HatId = (typeof HAT_IDS)[number];
 
@@ -112,6 +113,9 @@ function build(id: HatId, f: Facing3): Part[] {
     case 'peddler_hat':
       // MI-10: a broad oak travelling hat, a sand band, a red tag.
       return [[x0 - 3, -58, w + 6, 2, c(4)], [x0 + 1, -64, w - 2, 7, c(4)], [x0 + 1, -61, w - 2, 1, c(3)], [fr - 4, -63, 2, 2, c(8)]];
+    case 'jester_cap':
+      // EI-A3: a crimson crown, a gold band, a crimson and a gold horn with gold bells.
+      return [[x0, -63, w, 5, c(7)], [x0 - 1, -59, w + 2, 2, c(10)], [x0 - 2, -67, 4, 3, c(7)], [fr - 2, -67, 4, 3, c(10)], [x0 - 3, -65, 2, 2, c(10)], [fr + 1, -65, 2, 2, c(10)]];
   }
 }
 

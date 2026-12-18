@@ -5,6 +5,7 @@
 import type { PaletteName } from '@pixel-hotel/shared';
 import type { BlockyBuilder, BoxOpts } from './builder.ts';
 import { HEAD_BOTTOM } from './proportions.ts';
+import { glintGeo } from './rarityFx.ts';
 import { flatPoly, oval, prism } from './shapes.ts';
 
 type F = BlockyBuilder;
@@ -318,4 +319,36 @@ HATS.last_table_cap = { hides: 'front', fallback: ['navy', 'cream'], build: (f, 
     { rx: 0.24, rz: -0.35, s: 0, taperTop: 0.35 });
   f.ball('head', 0.042, 'gold', hw + 0.051, y + 0.067, 0.077, 0.68, 1, 1, 1, { kind: 'metal' });
   for (const sign of [-1, 1]) f.add('head', oval(0.033, 0.033, 6), 'gold', sign * w * 0.185, y + 0.033, hd + 0.017, { kind: 'metal' });
+} };
+
+// EI-A3 piece 24 (ultra rare, TWINKLE; earned: 12 different tavern claw prizes). A JESTER'S CAP of two-tone felt: a snug crimson
+// crown split down the middle by a gold seam, a dagged gold band, and two long floppy HORNS (one crimson, one gold) that rise and
+// curl out and down past the head on both sides (the outline), each ending in a round gold BELL; glints wink on the bells.
+HATS.jester_cap = { hides: 'front', fallback: ['crimson', 'gold'], build: (f, a, b) => {
+  const { hw, hd, r } = dims(f);
+  const y = seat(f) + 0.015;
+  slab(f, a, 0.016, y + 0.04, y + 0.2, { r: r + 0.02, top: 0.12, bot: 0.02, s: 1 }, -0.012);
+  f.box('head', 0.035, 0.17, dims(f).d + 0.05, b, 0, y + 0.14, -0.012, { r: 0.015, s: 0 });
+  slab(f, b, 0.045, y, y + 0.07, { top: 0.025, bot: 0.025, s: 1 }, -0.01);
+  // the dagged band: small points hanging over the brow
+  for (const x of [-0.12, 0.0, 0.12]) f.spike('head', 0.09, 0.07, 0.03, b, x, y - 0.02, hd + 0.04, { rx: Math.PI });
+  // two horns: three tapering segments each, up and out, then out and down; a bell at the tip
+  for (const sx of [-1, 1]) {
+    const c = sx < 0 ? a : b;
+    const segs: [number, number, number, number, number][] = [
+      // dx, dy, length, width, angle (radians from +y, toward the side)
+      [hw * 0.45, 0.2, 0.2, 0.15, 0.55],
+      [hw * 0.45 + 0.15, 0.33, 0.2, 0.12, 1.25],
+      [hw * 0.45 + 0.33, 0.3, 0.18, 0.09, 2.15],
+    ];
+    for (const [dx, dy, len, w, ang] of segs) {
+      f.box('head', w, len, w, c, sx * dx, y + dy, -0.04, { r: w * 0.3, s: 0, rz: -sx * ang, taperTop: 0.72 });
+    }
+    const bx = sx * (hw * 0.45 + 0.43);
+    const by = y + 0.19;
+    f.ball('head', 0.065, 'gold', bx, by, -0.04, 1, 1, 1, 1, { kind: 'metal' });
+    f.box('head', 0.05, 0.012, 0.03, 'outline', bx, by - 0.035, -0.04 + 0.05, { s: 0 });
+    f.add('head', glintGeo(0.05, sx < 0 ? 31 : 32), 'white', bx + sx * 0.05, by + 0.07, 0.0, { kind: 'spark' });
+  }
+  f.add('head', glintGeo(0.045, 33), 'white', 0, y + 0.27, hd - 0.05, { kind: 'spark' });
 } };

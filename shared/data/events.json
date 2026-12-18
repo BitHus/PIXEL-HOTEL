@@ -33,7 +33,8 @@
         { "item": "midwinter_pine_sprigs", "price": 30, "stock": 2 },
         { "item": "midwinter_snowberry_pot", "price": 40, "stock": 2 },
         { "item": "midwinter_banner", "price": 60, "stock": 1 },
-        { "item": "midwinter_lantern_post", "price": 100, "stock": 1 }
+        { "item": "midwinter_lantern_post", "price": 100, "stock": 1 },
+        { "item": "fur_mantle", "price": 120, "stock": 1 }
       ]
     }
   ]

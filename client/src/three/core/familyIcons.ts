@@ -94,6 +94,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'woodsman_cap', 'check_overshirt', 'rope_sash', 'plumed_beret', 'motley_doublet', 'lute', 'peddler_hat', 'patch_coat', 'coin_purse',
   'peddler_pack', 'leaf_jerkin', 'vine_wrap',
   'sailor_cap', 'last_table_cap', 'last_table_waistcoat',
+  // 18 Dec: the Woodsman's hatchet + EI-A3 pieces 20, 22, 24 (--set=clothes --ids=hatchet,pauldrons,fur_mantle,jester_cap)
+  'hatchet', 'pauldrons', 'fur_mantle', 'jester_cap',
   // ICON AUDIT 4 DEC DISH CHARMS R1 (fx/dishCharms3d.ts): the 27 free-slot dishes (were CODE placeholders)
   'root_pot_turnip', 'root_pot_potato', 'root_pot_carrot', 'root_pot_onion', 'root_pot_beet', 'root_pot_leek', 'root_pot_honey_root',
   'root_roast_turnip', 'root_roast_potato', 'root_roast_carrot', 'root_roast_onion', 'root_roast_beet', 'root_roast_leek', 'root_roast_honey_root',

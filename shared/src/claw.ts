@@ -41,6 +41,7 @@ import { CLAW_MOTION, clawLanding, type ClawInput, type ClawMotion } from './cla
 export * from './clawMotion.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
+import { grantEarnedHats } from './hats.ts';
 import { seededRng } from './rng.ts';
 import type { Rank, Rng } from './types.ts';
 
@@ -389,7 +390,7 @@ export function playClaw(state0: GameState, input: ClawInput, todayKey: string, 
   if (prize) {
     const paid = applyChange(s, { reason: 'claw', addFurniture: [prize], note: `claw prize ${prize}` }, at);
     if (!paid) return { refused: 'empty' };
-    s = paid;
+    s = grantEarnedHats(paid, at); // EI-A3: 12 different prizes earn the jester cap
   }
   return { state: s, outcome, prize, paidWith };
 }

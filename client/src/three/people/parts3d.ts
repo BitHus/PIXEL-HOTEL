@@ -651,3 +651,7 @@ Object.assign(TOPS, { check_overshirt: TOPS.long_sleeve!, patch_coat: TOPS.tunic
 Object.assign(BOTTOMS, { vine_wrap: BOTTOMS.trousers! });
 Object.assign(HATS, { woodsman_cap: HATS.wool_cap!, plumed_beret: HATS.feather_cap!, peddler_hat: HATS.straw_hat! });
 Object.assign(OUTER, { rope_sash: OUTER.belt!, coin_purse: OUTER.belt! });
+// EI-A3 pieces 20, 22, 24 (18 Dec): the same nearest-piece map.
+Object.assign(TOPS, { pauldrons: TOPS.long_sleeve! });
+Object.assign(HATS, { jester_cap: HATS.feather_cap! });
+Object.assign(OUTER, { fur_mantle: OUTER.cloak! });
