@@ -14,6 +14,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   59: '609:5a76208c', // + SPLICE TREE S2: 39 blocks (kaolin, bog oak, terracotta, glaze, whetstone, rock salt, 33 glazed / carved / weathered blocks) and their 39 seeds
   60: '621:6ce6d276', // + MI-11 GARDEN AND BARN: 12 furniture types (wheelbarrow ... rose arch)
   61: '660:e8a58c91', // + MI-9 CLAW SECOND SHELF (12 prizes) + MI-13 PRESSED BLOOMS (19 frames) and WILD CURIOS (8): 39 furniture types
+  62: '740:06d42eb1', // + SPLICE TREE S3: 40 blocks (madder, weld, woad, marigold, sap green, mulberry, gall ink, 33 dyed blocks) and their 40 seeds
 };
 
 describe('old client guard', () => {
@@ -102,5 +103,22 @@ describe('old client guard', () => {
     expect(r.ok && r.migrated).toBe(true);
     if (!r.ok) return;
     expect(r.state).toEqual(withMore);
+  });
+
+  it('SPLICE TREE S3: a SAVE 61 save loads at 62 unchanged, and the pigments and dyed blocks survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'red_plaster', hits: 0, hitAt: 0 }, { id: 'blue_porcelain', hits: 0, hitAt: 0 }];
+    hotel.plants['7,7'] = { seed: 'madder_seed', plantedAt: 0, readyAt: 1 };
+    s.realm.plants['3,4,3'] = { seed: 'gall_ink_seed', plantedAt: 0, readyAt: 1 };
+    s.player.materials.tarred_planks_seed = 2;
+    s.player.materials.woad = 3;
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 61;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
   });
 });

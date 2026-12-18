@@ -4,7 +4,7 @@ import { roofStandY } from './realmWalker.ts';
 import { meshLookOf } from './realmLooks.ts';
 import { chunkSlab, meshChunk } from './realmMesher.ts';
 import { atlasTable } from './realmChunks.ts';
-import { buildPacked, PAINTED, POS_Q } from './realmMeshCore.ts';
+import { ATLAS_PAIRS, ATLAS_ROWS, buildPacked, PAINTED, POS_Q } from './realmMeshCore.ts';
 
 function scene() {
   const g = newGrid(1, 1, REALM_MAX);
@@ -81,4 +81,7 @@ it('paints every splice-tree family block from the atlas on the land (never a pl
     put(5, 5, b.id);
     expect(atlasTable(g, look).atlasRow![kindIndex(g, b.id)]).toBe(PAINTED.indexOf(b.id) + 1);
   }
+  // the atlas stays inside every phone's texture limit (64 px rows, at most 4096 px each way; SPLICE TREE S3: 120 rows in 2 pairs)
+  expect(ATLAS_ROWS * 64).toBeLessThanOrEqual(4096);
+  expect(ATLAS_PAIRS * 2 * 64).toBeLessThanOrEqual(4096);
 });

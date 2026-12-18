@@ -91,5 +91,12 @@
   "terracotta": { "pattern": "plain", "base": "clay", "detail": "rust", "top": "orange", "overlay": "speckle" },
   "glaze": { "pattern": "trowel", "base": "cyan", "detail": "navy", "top": "sky", "shine": 0.7 },
   "whetstone": { "pattern": "slab", "base": "dusk", "detail": "steel", "top": "steel", "mortar": "night", "shine": 0.3 },
-  "rock_salt": { "pattern": "crystal", "base": "rose", "detail": "white", "top": "skin" }
+  "rock_salt": { "pattern": "crystal", "base": "rose", "detail": "white", "top": "skin" },
+  "madder": { "pattern": "dyecake", "base": "red", "detail": "crimson", "top": "rose", "mortar": "walnut" },
+  "weld": { "pattern": "dyecake", "base": "gold", "detail": "orange", "top": "butter", "mortar": "forest" },
+  "woad": { "pattern": "dyecake", "base": "navy", "detail": "ink", "top": "sky", "mortar": "green" },
+  "marigold": { "pattern": "dyecake", "base": "orange", "detail": "rust", "top": "butter", "mortar": "pine" },
+  "sap_green": { "pattern": "dyecake", "base": "green", "detail": "forest", "top": "lime", "mortar": "walnut" },
+  "mulberry": { "pattern": "dyecake", "base": "plum", "detail": "outline", "top": "orchid", "mortar": "sand" },
+  "gall_ink": { "pattern": "dyecake", "base": "dusk", "detail": "ink", "top": "slate", "mortar": "silver" }
 }

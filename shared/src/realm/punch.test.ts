@@ -42,8 +42,9 @@ describe('realm punch (S2)', () => {
     const r = hitRealmBlock(s, g, ground, 1000, 0, always(0), body, { ground: false, quick: true });
     if (!r.ok || r.kind !== 'broken') throw new Error('not broken');
     expect(r.block).toBe('dirt');
-    expect(r.drops).toEqual({ materials: { dirt: 1, dirt_seed: 1 }, gems: 0 });
+    expect(r.drops).toEqual({ materials: { dirt: 1, dirt_seed: 1, madder_seed: 1 }, gems: 0 }); // SPLICE TREE S3: wild grass rolls a dye plant (rng 0 = madder)
     expect(r.state.player.materials.dirt).toBe(21);
+    expect(r.state.player.materials.madder_seed).toBe(1);
     expect(r.state.player.materials.dirt_seed).toBe(6);
     expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems);
     expect(ledgerGems(r.state)).toBe(r.state.player.wallet.gems);
@@ -70,6 +71,7 @@ describe('realm punch (S2)', () => {
     expect(r.state.realm.drops.map((d) => [d.item, d.qty, d.lvl])).toEqual([
       ['dirt', 1, ground.y],
       ['dirt_seed', 1, ground.y],
+      ['madder_seed', 1, ground.y], // S3: the grass dye plant roll
     ]);
   });
 

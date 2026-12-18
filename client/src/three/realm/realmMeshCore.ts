@@ -25,7 +25,14 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   'glazed_sandstone', 'glazed_marble', 'glazed_roof_tiles', 'carved_planks', 'carved_oak', 'carved_bog_oak', 'carved_stone', 'carved_granite', 'carved_sandstone',
   'carved_chalk', 'carved_marble', 'carved_terracotta', 'carved_brick', 'carved_stone_bricks', 'carved_porcelain', 'weathered_planks', 'weathered_birch',
   'weathered_oak', 'weathered_bog_oak', 'weathered_stone', 'weathered_granite', 'weathered_sandstone', 'weathered_chalk', 'weathered_terracotta', 'verdigris',
-  'weathered_stone_bricks', 'mossy_carved_stone', 'worn_parquet'];
+  'weathered_stone_bricks', 'mossy_carved_stone', 'worn_parquet',
+  // SPLICE TREE S3: the 7 pigments and the 33 dyed blocks (same check; 120 painted rows = 2 pairs per row, still 64 rows = 4096 px)
+  'madder', 'weld', 'woad', 'marigold', 'sap_green', 'mulberry', 'gall_ink',
+  'red_plaster', 'yellow_plaster', 'blue_plaster', 'orange_plaster', 'green_plaster', 'purple_plaster', 'black_plaster',
+  'red_planks', 'yellow_planks', 'blue_planks', 'orange_planks', 'green_planks', 'purple_planks', 'tarred_planks',
+  'yellow_rug', 'blue_rug', 'orange_rug', 'green_rug', 'purple_rug', 'black_rug',
+  'yellow_roof_tiles', 'blue_roof_tiles', 'orange_roof_tiles', 'green_roof_tiles', 'purple_roof_tiles', 'black_roof_tiles',
+  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain', 'purple_porcelain', 'black_porcelain'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row

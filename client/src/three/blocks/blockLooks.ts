@@ -17,7 +17,11 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   // SPLICE TREE S2: glazed tiles (cut-corner lattice), varnished parquet (glazed wood), carved stone relief, carved wood panel
   'hextile', 'parquet', 'relief', 'panel',
   // SPLICE TREE S2 round 2 (18 Dec): every carved material its own carving (stone family reliefs, wood panels)
-  'tracery', 'sunwheel', 'chevron', 'spiral', 'fluted', 'fleur', 'diaper', 'vinescroll', 'leafboss', 'knotwork'] as const;
+  'tracery', 'sunwheel', 'chevron', 'spiral', 'fluted', 'fleur', 'diaper', 'vinescroll', 'leafboss', 'knotwork',
+  // SPLICE TREE S3: the dyed families each have their own face (the colour is the point, the face says what was dyed): coloured plaster
+  // with a stencilled frieze, painted upright boards worn to the wood, a flat-woven kilim, round pantiles, painted porcelain tiles;
+  // and the pressed dye cake of the seven pigments
+  'plaster', 'painted', 'kilim', 'pantile', 'delft', 'dyecake'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
@@ -179,13 +183,49 @@ export function derivedLook(m: BlockLook, work: string, root: string, over: Bloc
   return { ...e, ...over };
 }
 
+// ---------- SPLICE TREE S3: the PIGMENTS and the dyed families ----------
+
+/** The palette ramp of each pigment: the paint, a deeper shade (frieze, shadow, motif) and a light one (lit crests). */
+export const DYE_RAMP: Readonly<Record<string, { base: PaletteName; deep: PaletteName; light: PaletteName }>> = {
+  red: { base: 'red', deep: 'crimson', light: 'rose' },
+  yellow: { base: 'gold', deep: 'orange', light: 'butter' },
+  blue: { base: 'sky', deep: 'navy', light: 'cyan' },
+  orange: { base: 'orange', deep: 'rust', light: 'butter' },
+  green: { base: 'green', deep: 'forest', light: 'lime' },
+  purple: { base: 'plum', deep: 'outline', light: 'orchid' },
+  black: { base: 'dusk', deep: 'ink', light: 'slate' }, // night and ink sink into the dark bag slot (iconLuminance.test); dusk reads as soot-black on the land
+};
+/**
+ * The face of each dyeable material (two channels apart from the plain material AND from the same colour on another material: own pattern,
+ * own joint colour): plaster (mortar) = a stencilled frieze in cream joints, planks = upright painted boards chipped to the oak, the woven
+ * rug = a kilim with tan weft, roof tiles = pantiles in walnut gaps, porcelain = white tiles with a painted flower in the colour.
+ */
+export const DYED_FACE: Readonly<Record<string, { pattern: BlockPattern; mortar: PaletteName }>> = {
+  mortar: { pattern: 'plaster', mortar: 'cream' },
+  planks: { pattern: 'painted', mortar: 'oak' },
+  woven_rug: { pattern: 'kilim', mortar: 'tan' },
+  roof_tiles: { pattern: 'pantile', mortar: 'walnut' },
+  porcelain: { pattern: 'delft', mortar: 'silver' },
+};
+
+/** A PIGMENT applied to a dyeable material (pure). Porcelain stays white and takes the colour in its painted motif. */
+export function dyedLook(work: string, mat: string, over: BlockLookEntry = {}): BlockLookEntry | undefined {
+  const d = DYE_RAMP[work];
+  const f = DYED_FACE[mat];
+  if (!d || !f) return undefined;
+  const e: BlockLookEntry = mat === 'porcelain'
+    ? { pattern: f.pattern, overlay: 'none', base: 'white', top: 'white', detail: d.base, mortar: f.mortar, shine: 0.75 }
+    : { pattern: f.pattern, overlay: 'none', base: d.base, top: mat === 'mortar' ? d.light : d.base, detail: d.deep, mortar: f.mortar, shine: mat === 'roof_tiles' ? 0.35 : 0.1 };
+  return { ...e, ...over };
+}
+
 /** The data line of a block: blockLooks.json, else (a worked block of the splice tree) derived from its material. */
 function lookEntry(id: string): BlockLookEntry | undefined {
   const own = BLOCK_LOOK_DATA[id];
   if (own) return own;
   const cell = familyCell(id);
   if (!cell || cell.existing) return undefined;
-  return derivedLook(blockLook(cell.m), cell.w, workChain(id).root, cell.look as BlockLookEntry | undefined, cell.m);
+  return dyedLook(cell.w, cell.m, cell.look as BlockLookEntry | undefined) ?? derivedLook(blockLook(cell.m), cell.w, workChain(id).root, cell.look as BlockLookEntry | undefined, cell.m);
 }
 
 const cache = new Map<string, BlockLook>();

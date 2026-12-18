@@ -768,6 +768,193 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
           if (rings.some(([cx, cy]) => Math.abs(Math.sqrt(r2(x, y, cx + 0.5, cy + 0.5)) - 4.6) <= 0.35)) g.fillRect(x, y, 1, 1);
       break;
     }
+    // ---------- SPLICE TREE S3: the dyed families (each its own face) and the pigment cake ----------
+    case 'plaster': {
+      // DYED PLASTER (mortar + a pigment): a coloured lime wall, a few broad trowel sweeps one step lighter, and on the sides a STENCILLED
+      // FRIEZE under the top (a deep band between two cream lines with cream lozenges and dots) and a deep skirting at the foot
+      const lit = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
+      for (const [x0, y0, len] of [[3, 14, 11], [17, 19, 12], [6, 24, 9], [20, 12, 8]] as const)
+        for (let i = 0; i < len; i++) {
+          g.fillStyle = lit;
+          g.fillRect(x0 + i, y0 + Math.round(1.4 * Math.sin(i / 3)), 1, 1);
+        }
+      speckle(g, rnd, dim(base), 6);
+      if (top) {
+        g.fillStyle = mortar;
+        g.fillRect(2, 2, S - 4, 1);
+        g.fillRect(2, S - 3, S - 4, 1);
+        g.fillRect(2, 2, 1, S - 4);
+        g.fillRect(S - 3, 2, 1, S - 4);
+        break;
+      }
+      g.fillStyle = detail;
+      g.fillRect(0, 3, S, 7);
+      g.fillRect(0, S - 4, S, 3);
+      g.fillStyle = mortar;
+      g.fillRect(0, 2, S, 1);
+      g.fillRect(0, 10, S, 1);
+      g.fillRect(0, S - 5, S, 1);
+      for (let k = 0; k < 4; k++) {
+        const cx = k * 8 + 4;
+        g.fillRect(cx - 1, 5, 3, 3);
+        g.fillRect(cx, 4, 1, 5);
+        g.fillRect(cx - 2, 6, 5, 1);
+        g.fillRect(k * 8, 6, 1, 1);
+      }
+      break;
+    }
+    case 'painted': {
+      // PAINTED PLANKS: four UPRIGHT boards (plain planks lie flat), each in the paint with a lit left edge and a dark seam; the paint is
+      // worn back to the bare oak at the board ends and in a few chips along the seams; two nail heads per board
+      const lit = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
+      for (let k = 0; k < 4; k++) {
+        const x0 = k * 8;
+        g.fillStyle = dark;
+        g.fillRect(x0, 0, 1, S);
+        g.fillStyle = lit;
+        g.fillRect(x0 + 1, 0, 1, S);
+        g.fillStyle = mortar;
+        for (const [dx, y, w, h] of [[2 + ((k * 3) % 4), 0, 3, 1], [3, 0, 1, 2], [1 + ((k * 5) % 5), S - 1, 4, 1], [5, S - 2, 2, 1]] as const) g.fillRect(x0 + dx, y, w, h);
+        for (let n = 0; n < 2; n++) {
+          const y = 6 + Math.floor(rnd() * 20);
+          g.fillRect(x0 + 1, y, 1, 2 + n);
+          if (rnd() < 0.6) g.fillRect(x0 + 2, y + 1, 1, 1);
+        }
+        g.fillStyle = detail;
+        g.fillRect(x0 + 6, 2 + ((k * 7) % 5), 1, 9);
+        g.fillRect(x0 + 5, 17 + ((k * 3) % 6), 1, 7);
+        g.fillStyle = hex('ink');
+        g.fillRect(x0 + 4, 3, 1, 1);
+        g.fillRect(x0 + 4, S - 5, 1, 1);
+        g.fillStyle = hex('silver');
+        g.fillRect(x0 + 4, 2, 1, 1);
+        g.fillRect(x0 + 4, S - 6, 1, 1);
+      }
+      break;
+    }
+    case 'kilim': {
+      // DYED RUG: a flat-woven KILIM (the plain woven rug has a medallion): tan weft stripes at both ends, a deep line, and across the middle
+      // a row of stepped lozenges in the deep colour with tan hearts, saw-teeth above and below; a fine horizontal weave over it all
+      for (let y = 1; y < S; y += 2) for (let x = y % 4 === 1 ? 0 : 1; x < S; x += 2) {
+        g.fillStyle = shade(base, -0.15);
+        g.fillRect(x, y, 1, 1);
+      }
+      g.fillStyle = mortar;
+      g.fillRect(0, 1, S, 2);
+      g.fillRect(0, S - 3, S, 2);
+      g.fillStyle = detail;
+      g.fillRect(0, 4, S, 1);
+      g.fillRect(0, S - 5, S, 1);
+      for (let x = 0; x < S; x++) {
+        if (x % 4 < 2) {
+          g.fillRect(x, 8, 1, 1);
+          g.fillRect(x, 23, 1, 1);
+        }
+        if (x % 4 === 0 || x % 4 === 3) {
+          g.fillRect(x, 7, 1, 1);
+          g.fillRect(x, 24, 1, 1);
+        }
+      }
+      for (let y = 9; y <= 22; y++)
+        for (let x = 0; x < S; x++) {
+          const dx = Math.abs(((x + 8) % 16) - 7.5);
+          const dy = Math.abs(y - 15.5);
+          const d = Math.floor(dx / 2) * 2 + Math.floor(dy / 2) * 2;
+          if (d >= 6 && d <= 8) {
+            g.fillStyle = detail;
+            g.fillRect(x, y, 1, 1);
+          } else if (d <= 2) {
+            g.fillStyle = mortar;
+            g.fillRect(x, y, 1, 1);
+          }
+        }
+      break;
+    }
+    case 'pantile': {
+      // DYED ROOF TILES: round PANTILES (the plain roof is fish scales): four upright rolls, each lit on its left flank and shaded on its
+      // right, every other roll a sunk pan one step darker; courses every 8 px end in a lit lip over a dark shadow; walnut gaps
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, S);
+      // the ends of a ramp (plum, night) have no darker step: there the pans stay and the deep colour shades the right flank; plum lights
+      // to orchid (its ramp's next step would be a red)
+      const up = (c: string): string => (c === hex('plum') ? hex('orchid') : shiftStep(c, 1) === c ? hex('white') : shiftStep(c, 1));
+      for (let k = 0; k < 4; k++) {
+        const body = k % 2 ? dim(base) : base;
+        const low = dim(body) === body ? detail : dim(body);
+        const ramp = [mortar, up(body), body, body, body, body, low, dim(low) === low ? hex('ink') : dim(low)];
+        for (let u = 1; u < 8; u++) {
+          g.fillStyle = ramp[u]!;
+          g.fillRect(k * 8 + u, 0, 1, S);
+        }
+        for (let row = 0; row < 4; row++) {
+          const y = row * 8 + (k % 2 ? 4 : 0);
+          g.fillStyle = dark;
+          g.fillRect(k * 8 + 1, (y + 7) % S, 7, 1);
+          g.fillStyle = detail;
+          g.fillRect(k * 8 + 2, (y + 6) % S, 5, 1);
+          g.fillStyle = up(body);
+          g.fillRect(k * 8 + 2, y % S, 4, 1);
+        }
+      }
+      break;
+    }
+    case 'delft': {
+      // DYED PORCELAIN: four white glazed tiles in silver grout, each with a PAINTED FLOWER in the colour (four petals, a dark heart, a lit
+      // petal edge) and quarter rings in the corners that close into a ring where four tiles meet; a glaze glint top-left
+      g.fillStyle = mortar;
+      g.fillRect(0, 0, S, 1);
+      g.fillRect(0, 16, S, 1);
+      g.fillRect(0, 0, 1, S);
+      g.fillRect(16, 0, 1, S);
+      const deep = dim(detail) === detail ? hex('ink') : dim(detail);
+      const lit = shiftStep(detail, 1) === detail ? hex('silver') : shiftStep(detail, 1);
+      for (const [ox, oy] of [[0, 0], [16, 0], [0, 16], [16, 16]] as const)
+        for (let y = 1; y < 16; y++)
+          for (let x = 1; x < 16; x++) {
+            const px = ox + x;
+            const py = oy + y;
+            const u = x - 8.5;
+            const v = y - 8.5;
+            const petal = ([[-3, 0], [3, 0], [0, -3], [0, 3]] as const).some(([a, b]) => (u - a) ** 2 + (v - b) ** 2 <= 3.6);
+            const ring = Math.min(...([[0, 0], [16, 0], [0, 16], [16, 16]] as const).map(([cx, cy]) => Math.hypot(x - cx, y - cy)));
+            if (Math.abs(u) <= 1 && Math.abs(v) <= 1) g.fillStyle = deep;
+            else if (petal) g.fillStyle = (u < 0 && v < 0 && Math.abs(u) + Math.abs(v) > 3.2) ? lit : detail;
+            else if (ring >= 3.5 && ring < 5) g.fillStyle = detail;
+            else continue;
+            g.fillRect(px, py, 1, 1);
+          }
+      g.fillStyle = hex('white');
+      for (const [ox, oy] of [[0, 0], [16, 0], [0, 16], [16, 16]] as const) g.fillRect(ox + 2, oy + 2, 2, 1);
+      break;
+    }
+    case 'dyecake': {
+      // THE PIGMENTS: a pressed DYE CAKE: grainy colour, a lit rim at the top, a sunk round seal with the dye plant's leaf on every side;
+      // the top is a heap of loose powder, lighter towards its peak
+      speckle(g, rnd, detail, 14);
+      speckle(g, rnd, hex(look.top), 8);
+      const lit = shiftStep(base, 1) === base ? hex('white') : shiftStep(base, 1);
+      if (top) {
+        for (let y = 0; y < S; y++)
+          for (let x = 0; x < S; x++) {
+            const r = Math.hypot(x - 15.5, y - 15.5);
+            if (r < 4) g.fillStyle = shiftStep(lit, 1) === lit ? hex('white') : shiftStep(lit, 1);
+            else if (r < 9 && (x + y) % 3 !== 0) g.fillStyle = lit;
+            else continue;
+            g.fillRect(x, y, 1, 1);
+          }
+        break;
+      }
+      g.fillStyle = lit;
+      g.fillRect(1, 1, S - 2, 2);
+      sunk(g, (x, y) => Math.hypot(x - 15.5, y - 17) <= 8, dim(base), base);
+      raised(g, (x, y) => {
+        const dy = y - 17;
+        return Math.abs(dy) <= 5 && Math.abs(x - 15.5) <= 3.2 - Math.abs(dy) * 0.55;
+      }, mortar);
+      g.fillStyle = dark;
+      g.fillRect(15, 13, 1, 9);
+      break;
+    }
     case 'glass':
     case 'crystal':
       if (look.pattern === 'glass' && look.mortar) {

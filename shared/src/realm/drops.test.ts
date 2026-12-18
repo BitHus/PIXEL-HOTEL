@@ -19,10 +19,10 @@ describe('realm drops (S2)', () => {
       st = step.state;
       picked += step.picked.length;
     }
-    expect(picked).toBe(2);
+    expect(picked).toBe(3); // dirt, its seed and (S3, rng 0) a madder seed from the wild grass
     expect(st.realm.drops).toEqual([]);
     expect(st.player.materials.dirt).toBe(21);
-    expect(st.ledger.filter((e) => e.reason === 'pickup').length).toBe(2);
+    expect(st.ledger.filter((e) => e.reason === 'pickup').length).toBe(3);
     expect(ledgerMaterials(st).dirt_seed).toBe(6);
   });
 

@@ -70,6 +70,8 @@ export const REALM_TERRAIN_SEEDS: Readonly<Record<string, readonly { seed: strin
   // SPLICE TREE S2: wild dirt hides bog oak (sunk wood), wild clay pockets give kaolin (the tiles / carved / weathered agents start there)
   't:dirt': [{ seed: 'bog_oak_seed', chance: 0.05 }],
   't:clay': [{ seed: 'kaolin_seed', chance: 0.05 }],
+  // SPLICE TREE S3: the wild grass top hides the three dye plants (madder red, weld yellow, woad blue); the other colours are mixed by splicing
+  grass: [{ seed: 'madder_seed', chance: 0.02 }, { seed: 'weld_seed', chance: 0.015 }, { seed: 'woad_seed', chance: 0.015 }],
 };
 /** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts). The balance gate counts them as starters. */
 export const WILD_SEEDS = ['granite_seed'] as const;

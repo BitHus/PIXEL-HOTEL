@@ -119,6 +119,13 @@
     "terracotta_seed": ["chevrons", "clay", "cream", "tiers"],
     "glaze_seed": ["hexes", "cyan", "navy", "bulb"],
     "whetstone_seed": ["chevrons", "dusk", "silver", "gumdrop"],
-    "rock_salt_seed": ["flakes", "rose", "white", "bulb"]
+    "rock_salt_seed": ["flakes", "rose", "white", "bulb"],
+    "madder_seed": ["drops", "red", "walnut", "bulb"],
+    "weld_seed": ["drops", "gold", "forest", "bulb"],
+    "woad_seed": ["drops", "navy", "lime", "bulb"],
+    "marigold_seed": ["drops", "orange", "pine", "bulb"],
+    "sap_green_seed": ["drops", "green", "walnut", "bulb"],
+    "mulberry_seed": ["drops", "plum", "butter", "bulb"],
+    "gall_ink_seed": ["drops", "night", "silver", "bulb"]
   }
 }

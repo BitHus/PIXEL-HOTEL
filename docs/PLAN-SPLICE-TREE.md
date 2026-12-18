@@ -277,6 +277,11 @@ kaolin), agents glaze (kaolin + sand) = tiles, whetstone (kaolin + flint) = carv
 S1 / S2 cells. Every recipe holds an S2 seed (S1 pairs are locked). The old works on OLD materials (planks + grit ...) are locked pairs,
 so they stay out. Details NOTES SPLICE TREE S2.
 ### S3: pigments and the dyed families (colour mixing).
+BUILT 18 Dec on feat/splice-s3 (SAVE 62), 40 blocks: found pigments madder (red), weld (yellow), woad (blue) = basic, wild grass (one roll
+0.02 / 0.015 / 0.015) + both block packs; mixed (spliceOnly, in no pack) marigold = madder + weld, sap green = weld + woad, mulberry =
+madder + woad, gall ink (black) = a secondary + the primary it lacks (3 recipes). Seven pigment works (`dye`) on five materials: mortar
+(plaster), planks, woven rug, roof tiles (no red on these two, they are red already), porcelain (rare: a second work); 33 cells. WHITE is
+the undyed material (chalk pairs with old materials are locked, so no white pigment). Details NOTES SPLICE TREE S3.
 ### S4: forms (stairs, slab, post) + palette compaction and the spoken refusal.
 ### S5: the rare works (chequer, frosted, ember, gilded) with their scarce agents: the part that must look and be rare.
 ### S6: new specials on top of worked blocks and one deeper legendary step (RL1: never cheaper than Hearthstar and Moonwell).
