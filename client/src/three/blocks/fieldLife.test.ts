@@ -3,7 +3,9 @@ import {
   BRUSH_RADIUS,
   GROW_BOING_MS,
   RIPE_BOING_MS,
+  ROOM_BRUSH_RADIUS,
   SWAY_MAX_RAD,
+  roomPlantBrushed,
   boingPose,
   brushedHosts,
   stageTurn,
@@ -92,5 +94,16 @@ describe('brushedHosts', () => {
   });
   it('a plant just out of reach is not brushed', () => {
     expect(brushedHosts({ x: 4.5 + BRUSH_RADIUS + 0.01, y: 8, z: 6 }, hosts)).toEqual([]);
+  });
+});
+
+describe('roomPlantBrushed (tester 18 Dec: rooms)', () => {
+  it('fires when walking along the next cell, not from a diagonal or two cells off', () => {
+    // plant at cell (4, 4): middle 4.5, 4.5; the avatar walks along row 5 (z 5.5)
+    expect(roomPlantBrushed(4, 4, 4.5, 5.5)).toBe(true);
+    expect(roomPlantBrushed(4, 4, 4.9, 5.5)).toBe(true);
+    expect(roomPlantBrushed(4, 4, 5.5, 5.5)).toBe(false);
+    expect(roomPlantBrushed(4, 4, 4.5, 6.5)).toBe(false);
+    expect(ROOM_BRUSH_RADIUS).toBeGreaterThan(1);
   });
 });

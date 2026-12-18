@@ -6,7 +6,7 @@
 // with Rename). Rename: GameAPI.renamePet through a small box (ui/confirmBuy.ts with a name field). The cat's place is never saved.
 import * as THREE from 'three';
 import {
-  buildNavGrid, catStools, findPath, PET_NAME_MAX, petBasketPoint, petLivesHere, petPerch, petTap, petWorldOf, roomBlockers, spawnPerch, spawnPet,
+  buildNavGrid, catStools, doorY, findPath, PET_NAME_MAX, petBasketPoint, petLivesHere, petPerch, petTap, petWorldOf, roomBlockers, spawnPerch, spawnPet,
   stepCatPerch, stepPet, type CatPerch, type CatStool, type GameAPI, type PetBrain,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
@@ -20,7 +20,7 @@ import { fadeStep } from '../game/usableFx.ts';
 import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
 import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
 import { huntPose, huntToys, spawnHunt, stepHunt, type CatHunt, type HuntStep } from './catHunt.ts';
-import { napRugs, spawnNap, stepNap, type CatNap, type NapRug } from './catNap.ts';
+import { napRugs, spawnNap, stepNap, tavernHearthSpot, type CatNap, type NapRug } from './catNap.ts';
 
 /** Cap on one brain step so a stalled frame never teleports the cat (as in 2D). */
 const MAX_DT_MS = 100;
@@ -133,7 +133,8 @@ export function setupCat3d(h: Cat3dHooks) {
       grid = buildNavGrid(view.room, roomBlockers(view.room, view.items));
       stools = catStools(view.items, view.room.id);
       toys = huntToys(view.items, view.room.id);
-      rugs = napRugs(view.items, view.room.id);
+      // Tester 18 Dec: the tavern's own built-in hearth (west wall) warms its rugs too, not only placed lights and the stove.
+      rugs = napRugs(view.items, view.room.id, view.room.kind === 'shop' ? [tavernHearthSpot(doorY(view.room), U)] : []);
       gridItems = view.items;
       gridRoom = view.room;
     }

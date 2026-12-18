@@ -30,6 +30,7 @@ import type { CarnivalGameId, CarnivalPlay, CarnivalView } from '@pixel-hotel/sh
 import type { BenchSlot, BenchTryResult } from '@pixel-hotel/shared';
 import { carnivalApi } from './carnivalApi.ts';
 import { carnivalOn } from './carnivalFlag.ts';
+import { cheatsAllowed } from './cheatGate.ts';
 import { seasonForceFrom, squareView, type CastleView, type GoodsKind, type StallBuyResult, type StallId, type LanternProblem, type MidwinterView, type MidwinterStallView, type MidwinterStallProblem, type SeasonLook } from '@pixel-hotel/shared';
 import type { ActiveEmote, UseResult, DropItemReply, RoomDropsView, RoomKind, NightRefusal, CommissionBoard, CommissionRefusal, WeekCravings, CalendarWeek, WeeklyRoundUp, ClawInput, ClawOutcome, ClawRefusal, ClawView, AwaySummary, VisitorsView, SquareView } from '@pixel-hotel/shared';
 import { bankExpiredDrops, roomDropsHere, ROOM_DROPS_ENABLED, realmSeedFrom, retireDigRun, DIG_RUN_RETIRED_NOTICE, SAVE_COALESCE_MS } from '@pixel-hotel/shared';
@@ -552,6 +553,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   /** Tests only: furniture of these types into the bag (ledger reason 'debug'). */
   debugGiveFurniture(typeIds: readonly string[]): void {
+    if (!cheatsAllowed()) return; // never on a public host (cheatGate.ts)
     const next = applyChange(this.state, { reason: 'debug', addFurniture: [...typeIds] }, this.now());
     if (next) this.commit(next);
   }

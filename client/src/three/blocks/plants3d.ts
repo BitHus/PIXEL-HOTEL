@@ -14,7 +14,7 @@ import { seedTreeModel } from './seedTrees3d.ts';
 import { InstancedParts } from '../realm/instancedParts.ts';
 import { shownSeed, spliceInPose, spliceOutPose, spliceRank } from './spliceFx.ts';
 import { SpliceSparkles3d } from './spliceSparkles3d.ts';
-import { BRUSH_RADIUS, SWAY_MS, swayTilt } from './fieldLife.ts';
+import { roomPlantBrushed, SWAY_MS, swayTilt } from './fieldLife.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
@@ -299,7 +299,7 @@ export class PlantLayer3d {
     const dz = z - last.z;
     if (Math.hypot(dx, dz) < 0.004) return;
     for (const v of this.views.values()) {
-      if (v.sway || Math.hypot(v.c + 0.5 - x, v.r + 0.5 - z) > BRUSH_RADIUS) continue;
+      if (v.sway || !roomPlantBrushed(v.c, v.r, x, z)) continue;
       const model = v.root.children[0];
       if (model) v.sway = { age: 0, dx, dz, rx0: model.rotation.x };
     }

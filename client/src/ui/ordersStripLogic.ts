@@ -100,11 +100,19 @@ export const MORE_BADGE_W = 30;
  * How many everyday cards fit next to the tray in `width` CSS px (the rest is the +N badge), between 2 and `max`. Measured instead of a
  * fixed count, so a 360 px phone never scrolls the row and a card never hides under the tray.
  */
-export function cardsThatFit(width: number, total: number, max = 4): number {
-  const room = width - TRAY_BLOCK_W;
+export function cardsThatFit(width: number, total: number, max = 4, trayW = TRAY_BLOCK_W): number {
+  const room = width - trayW;
   const all = Math.floor(room / CARD_PITCH);
-  if (total <= all) return Math.max(2, Math.min(max, all));
-  return Math.max(2, Math.min(max, Math.floor((room - MORE_BADGE_W) / CARD_PITCH)));
+  // Tester 18 Dec: two cards is the floor only while two fit; on a very narrow row (the big tray) one card beats a card cut at the edge.
+  const floor = room >= 2 * CARD_PITCH ? 2 : 1;
+  if (total <= all) return Math.max(floor, Math.min(max, all));
+  return Math.max(floor, Math.min(max, Math.floor((room - MORE_BADGE_W) / CARD_PITCH)));
+}
+
+/** The tray's real width on the everyday row (ordersCards.css): 10 px padding, one 44 px socket per mug place plus the Put back disc,
+ *  6 px gap. TRAY_BLOCK_W (180) was a 3-socket guess without Put back; the D22 big tray (5) is far wider (tester 18 Dec: cards cut at x 0). */
+export function trayBlockWidth(sockets: number): number {
+  return Math.max(TRAY_BLOCK_W, 16 + 44 * (sockets + 1));
 }
 
 /**

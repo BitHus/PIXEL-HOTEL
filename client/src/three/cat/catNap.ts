@@ -67,13 +67,28 @@ export function spawnNap(nowMs: number, rng: () => number): CatNap {
 
 const isRug = (typeId: string): boolean => /(^|_)rug($|_)/.test(typeId);
 
-/** The rugs on this room's floor with their warmth (the room's lights, a bigger light more), the warmest first; ties by uid. */
-export function napRugs(items: readonly FurnitureItem[], roomId: number): NapRug[] {
+/** Tester 18 Dec: the warmth of a built-in fire (the tavern's own hearth, part of the room, not a placed piece): a big fire. */
+export const NAP_HEARTH_K = 2;
+/** A placed piece that cooks (the stove) is a fire even without a light of its own: at least this warmth. */
+export const NAP_STOVE_K = 1.5;
+
+/** Where the tavern's built-in hearth warms (px): it stands in the west wall (world.ts, 2.6 cells above the door row). Pure. */
+export function tavernHearthSpot(doorYPx: number, cellPx: number): Point {
+  return { x: cellPx / 2, y: doorYPx - 2.6 * cellPx };
+}
+
+/** The rugs on this room's floor with their warmth (the room's lights, a bigger light more; a stove and the built-in hearth `fires`
+ *  count as fires: tester 18 Dec, the default tavern's hearth rug was never picked), the warmest first; ties by uid. */
+export function napRugs(items: readonly FurnitureItem[], roomId: number, fires: readonly Point[] = []): NapRug[] {
   const here = items.filter((i) => i.roomId === roomId && (i.onItemUid ?? null) === null);
   const heat = here
-    .map((i) => ({ i, light: safeType(i.typeId)?.light }))
-    .filter((x): x is { i: FurnitureItem; light: NonNullable<ReturnType<typeof getFurnitureType>['light']> } => !!x.light)
-    .map(({ i, light }) => ({ x: i.x, y: i.y, k: Math.max(0.25, light.radius / 64) }));
+    .map((i) => {
+      const t = safeType(i.typeId);
+      const k = Math.max(t?.light ? Math.max(0.25, t.light.radius / 64) : 0, t?.cooks ? NAP_STOVE_K : 0);
+      return { x: i.x, y: i.y, k };
+    })
+    .filter((h) => h.k > 0);
+  for (const f of fires) heat.push({ x: f.x, y: f.y, k: NAP_HEARTH_K });
   return here
     .filter((i) => isRug(i.typeId))
     .map((i) => {

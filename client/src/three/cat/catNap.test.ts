@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { FurnitureItem, Point } from '@pixel-hotel/shared';
-import { NAP_FIRST_MS, NAP_PATH_MAX_PX, napRugs, spawnNap, stepNap, type NapInput } from './catNap.ts';
+import { NAP_FIRST_MS, NAP_MIN_WARMTH, NAP_PATH_MAX_PX, napRugs, spawnNap, stepNap, tavernHearthSpot, type NapInput } from './catNap.ts';
 
 const item = (uid: number, typeId: string, x: number, y: number, extra: Partial<FurnitureItem> = {}): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', ...extra }) as FurnitureItem;
 const line = (a: Point, b: Point): Point[] => [a, b];
@@ -15,6 +15,17 @@ describe('D25 the cat picks the warmest rug', () => {
     expect(napRugs([item(1, 'rug', 100, 300)], 1)[0]!.warmth).toBe(0);
     // A rug on a table is not on the floor.
     expect(napRugs([item(1, 'rug', 100, 300, { onItemUid: 9 })], 1)).toEqual([]);
+  });
+
+  it('tester 18 Dec: the tavern built-in hearth warms a rug with no placed light near it, enough for a nap', () => {
+    const hearth = tavernHearthSpot(416, 32);
+    expect(hearth).toEqual({ x: 16, y: 416 - 2.6 * 32 });
+    const items = [item(1, 'rug', 48, hearth.y + 16), item(2, 'rug', 600, 300)];
+    expect(napRugs(items, 1).every((r) => r.warmth === 0)).toBe(true);
+    const warm = napRugs(items, 1, [hearth]);
+    expect(warm[0]!.uid).toBe(1);
+    expect(warm[0]!.warmth).toBeGreaterThanOrEqual(NAP_MIN_WARMTH);
+    expect(warm[0]!.warmth).toBeGreaterThan(warm[1]!.warmth);
   });
 
   it('rests first, then walks to the warmest rug, sleeps, wakes', () => {
