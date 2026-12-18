@@ -107,6 +107,11 @@ export function floorRunes(seed: number, floor: number, maxFloors: number, plan:
   return planRunes(plan, avoid, floor, maxFloors, floorRng((seed ^ SALT) >>> 0, 8000 + floor));
 }
 
+/** A floor without a gate (BIG-CRYPT-1: every floor but the run's rune gate floor). */
+export function noRunes(floor: number): RuneState {
+  return { floor, items: [], need: 0, got: 0 };
+}
+
 /** True while this floor's stairs down are sealed (keys missing). No runes on this floor = never sealed. */
 export function runesSealed(r: Pick<DungeonRun, 'runes' | 'floor'>): boolean {
   const s = r.runes;

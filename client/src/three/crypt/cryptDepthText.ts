@@ -1,0 +1,42 @@
+// BIG-CRYPT-1 words for the crypt (pure, no DOM, no three): the floor card line with the mood's rule, the HUD's mood word, the rune
+// gate floor's intro and the gate's gift toasts. Rules: shared/src/dungeon/floorMood.ts (moodRuleOf) and gateChoice.ts.
+import { floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type GatePick } from '@pixel-hotel/shared';
+
+type RunFacts = Pick<DungeonRun, 'seed' | 'floor' | 'place'> & Partial<Pick<DungeonRun, 'moodRules' | 'runes' | 'runeFloor'>>;
+
+/** The floor card (entry toast): with mood rules "Floor 2: The Drowned Ossuary. Damp: You wade slower, but more finds wash up.",
+ *  else the old look line. */
+export function floorCardText(r: RunFacts, floor: number = r.floor): string {
+  const mood = floorMoodOf(r.seed, floor);
+  if (!r.moodRules) return moodLine(mood, floor);
+  return `Floor ${floor}: ${mood.name}. ${moodRuleLine(mood)}`;
+}
+
+/** The HUD's mood word for this floor ('Damp'), or '' without mood rules. */
+export function moodHudWord(r: RunFacts): string {
+  return moodRuleOf(r)?.label ?? '';
+}
+
+/** The rune keys' intro when a floor with keys starts (null = no keys here). One gate floor a run says so. */
+export function runesIntro(r: RunFacts): string | null {
+  const s = r.runes;
+  if (!s || s.floor !== r.floor || s.need <= 0) return null;
+  if (r.runeFloor !== undefined) return `The rune gate floor: ${s.need} keys glow here. Take them all to open the stairs down.`;
+  return `${s.need} rune keys glow on this floor. Walk over them to unseal the stairs down.`;
+}
+
+/** The toast when the last key is taken. */
+export function runesDoneText(r: RunFacts): string {
+  return r.runeFloor !== undefined ? 'The last rune key! The gate at the stairs offers you a gift.' : 'The last rune key! The stairs down are unsealed.';
+}
+
+/** The toast after a gift was taken. */
+export function gatePickText(pick: GatePick, healed: number): string {
+  if (pick === 'mend') return healed > 0 ? `Mend: +${healed} hp.` : 'Mend: you were already whole.';
+  return `Ward: ${GATE_CARDS.ward.note}`;
+}
+
+/** The toast on death when the ward kept finds. */
+export function wardKeptText(items: number): string {
+  return `The rune ward kept ${items} ${items === 1 ? 'find' : 'finds'} safe for you.`;
+}

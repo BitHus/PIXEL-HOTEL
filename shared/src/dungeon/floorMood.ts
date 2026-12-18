@@ -1,6 +1,8 @@
 // RT4 CRYPT FLOOR MOODS: every crypt floor of a run gets ONE seeded mood (its own light, props, particles and a one-line name), so
-// going deeper LOOKS deeper and day 4 does not look like day 1. LOOK ONLY: no rule reads a mood; the layout's rolls, enemies, chests,
-// drops, gold and gems stay exactly as they are (the pick uses its own hash, never the floor's rng). Data: shared/data/floorMoods.json.
+// going deeper LOOKS deeper and day 4 does not look like day 1. The pick uses its own hash, never the floor's rng, so the layout's rolls,
+// enemies and chests stay exactly as they are. Data: shared/data/floorMoods.json.
+// BIG-CRYPT-1 MOOD RULES: each mood also carries a small RULE (Candle-lit, Damp, Glowing, Chilled, Echoing: speeds, notice range, wind-up
+// length, kill drop chance, a spore in chests), read only in a run started with moodRules (moodRuleOf). Items only: never gold or gems.
 // A daily run has one seed for everyone, so everyone sees the same moods that day. Pure.
 
 import moodData from '../../data/floorMoods.json';
@@ -26,6 +28,38 @@ export interface FloorMood {
   /** Prop looks drawn as another look (the prop and its rule stay: a solid one stays solid). */
   swap: Record<string, string>;
   scatter: { look: string; perMille: number } | null;
+  /** BIG-CRYPT-1: the small rule of this mood (a run started with moodRules). */
+  rule: MoodRuleData;
+}
+
+/** A mood's rule as written in the data (missing numbers = no change). */
+export interface MoodRuleData {
+  /** The HUD word ('Damp') and its one line on the floor card. */
+  label: string;
+  note: string;
+  playerSpeed?: number;
+  enemySpeed?: number;
+  /** Multiplier on the range an enemy notices (and starts to chase) the player. */
+  chaseRange?: number;
+  /** Extra ms on a melee enemy's wind-up (a longer, easier tell). */
+  windupPlusMs?: number;
+  /** Added to the kill drop chance (items only). */
+  dropChancePlus?: number;
+  /** Every chest (and the carved stash) also holds a glowcap spore. */
+  sporeChests?: boolean;
+}
+
+/** A mood rule with every number filled in. */
+export interface MoodRule {
+  id: string;
+  label: string;
+  note: string;
+  playerSpeed: number;
+  enemySpeed: number;
+  chaseRange: number;
+  windupPlusMs: number;
+  dropChancePlus: number;
+  sporeChests: boolean;
 }
 
 export const FLOOR_MOODS: readonly FloorMood[] = moodData.moods as FloorMood[];
@@ -68,4 +102,31 @@ export function moodLine(mood: Pick<FloorMood, 'name' | 'line'>, floor: number):
 /** The look a prop is drawn with on this mood's floor (the swap table, else its own). */
 export function moodPropLook(mood: Pick<FloorMood, 'swap'>, look: string): string {
   return mood.swap[look] ?? look;
+}
+
+/** The filled-in rule of a mood. */
+export function moodRule(mood: Pick<FloorMood, 'id' | 'rule'>): MoodRule {
+  const d = mood.rule;
+  return {
+    id: mood.id,
+    label: d.label,
+    note: d.note,
+    playerSpeed: d.playerSpeed ?? 1,
+    enemySpeed: d.enemySpeed ?? 1,
+    chaseRange: d.chaseRange ?? 1,
+    windupPlusMs: d.windupPlusMs ?? 0,
+    dropChancePlus: d.dropChancePlus ?? 0,
+    sporeChests: d.sporeChests === true,
+  };
+}
+
+/** The rule in force on the run's current floor, or null (a run without moodRules, or not the crypt: as before). */
+export function moodRuleOf(r: { moodRules?: true; place: string; seed: number; floor: number }): MoodRule | null {
+  if (!r.moodRules || r.place !== 'crypt') return null;
+  return moodRule(floorMoodOf(r.seed, r.floor));
+}
+
+/** The floor card's rule line: "Damp: You wade slower, but more finds wash up." */
+export function moodRuleLine(mood: Pick<FloorMood, 'rule'>): string {
+  return `${mood.rule.label}: ${mood.rule.note}`;
 }
