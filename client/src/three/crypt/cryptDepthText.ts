@@ -1,6 +1,6 @@
 // BIG-CRYPT-1 words for the crypt (pure, no DOM, no three): the floor card line with the mood's rule, the HUD's mood word, the rune
 // gate floor's intro and the gate's gift toasts. Rules: shared/src/dungeon/floorMood.ts (moodRuleOf) and gateChoice.ts.
-import { floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type GatePick } from '@pixel-hotel/shared';
+import { elderTypeOf, floorMoodOf, GATE_CARDS, moodLine, moodRuleLine, moodRuleOf, type DungeonRun, type EnemyKind, type GatePick } from '@pixel-hotel/shared';
 
 type RunFacts = Pick<DungeonRun, 'seed' | 'floor' | 'place'> & Partial<Pick<DungeonRun, 'moodRules' | 'runes' | 'runeFloor'>>;
 
@@ -39,4 +39,18 @@ export function gatePickText(pick: GatePick, healed: number): string {
 /** The toast on death when the ward kept finds. */
 export function wardKeptText(items: number): string {
   return `The rune ward kept ${items} ${items === 1 ? 'find' : 'finds'} safe for you.`;
+}
+
+/** C-C ELDERS: the floor card's extra line when this floor holds an elder ('' = none): "An elder walks here: the Grave Elder, an old
+ *  skeleton that swings again sooner." */
+export function elderFloorText(enemies: ReadonlyArray<{ kind: EnemyKind; elder?: true }>): string {
+  const e = enemies.find((x) => x.elder);
+  const t = e ? elderTypeOf(e.kind) : null;
+  return t ? `An elder walks here: the ${t.name}, ${t.line}.` : '';
+}
+
+/** C-C: the toast when an elder falls. */
+export function elderFelledText(kind: EnemyKind): string {
+  const t = elderTypeOf(kind);
+  return t ? `You felled the ${t.name}! It always leaves a find.` : '';
 }

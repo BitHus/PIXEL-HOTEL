@@ -1,0 +1,31 @@
+{
+  "elders": [
+    {
+      "kind": "slime",
+      "name": "Moss Elder",
+      "hpMult": 1.8,
+      "hitPlus": 1,
+      "move": "creep",
+      "speedMult": 1.5,
+      "line": "an old green slime that creeps faster than its young"
+    },
+    {
+      "kind": "skeleton",
+      "name": "Grave Elder",
+      "hpMult": 1.6,
+      "hitPlus": 1,
+      "move": "quick_rest",
+      "restMult": 0.7,
+      "line": "an old skeleton that swings again sooner"
+    },
+    {
+      "kind": "bat",
+      "name": "Pale Elder",
+      "hpMult": 1.6,
+      "hitPlus": 1,
+      "move": "straight",
+      "wander": 0,
+      "line": "an old white bat that flies straight at you"
+    }
+  ]
+}

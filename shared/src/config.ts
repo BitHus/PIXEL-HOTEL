@@ -257,6 +257,7 @@ export * from './config/fishShow.ts';
 export * from './config/shrine.ts';
 export * from './config/crypt3.ts';
 export * from './config/runeGate.ts';
+export * from './config/elders.ts';
 export * from './config/pitcher.ts';
 export * from './config/snow.ts';
 export * from './config/runTally.ts';

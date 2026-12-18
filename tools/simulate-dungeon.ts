@@ -64,7 +64,9 @@ import {
 const RUNS = Number(process.argv[2] ?? 1000);
 const ROUNDS: DungeonRoundId[] = process.argv[3] ? [Number(process.argv[3]) as DungeonRoundId] : [1, 2];
 /** L7: `dodge-only` as the third argument prints just the L7 table. */
-const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only';
+const ONLY_DODGE = process.argv[4] === 'dodge-only' || process.argv[4] === 'crypt2-only' || process.argv[4] === 'crypt3-only' || process.argv[4] === 'caches-only' || process.argv[4] === 'runes-only' || process.argv[4] === 'depth-only' || process.argv[4] === 'elders-only';
+/** C-C ELDERS: `elders` / `elders-only` adds the without / with elders section. */
+const ELDERS_SIM = process.argv[4] === 'elders' || process.argv[4] === 'elders-only';
 /** BIG-CRYPT-1: `depth` / `depth-only` adds the before / after section (one rune gate floor with its choice + floor mood rules). */
 const DEPTH = process.argv[4] === 'depth' || process.argv[4] === 'depth-only';
 /** C5 RUNE GATE: `runes` / `runes-only` adds the without / with rune keys section. */
@@ -182,16 +184,20 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   return null;
 }
 
-function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean; runes?: boolean; runeOneFloor?: boolean; moodRules?: boolean } = {}): DungeonRun {
+/** C-C: elders felled over all runs played (the events list holds one step only). */
+let eldersFelled = 0;
+
+function playRun(seed: number, round: DungeonRoundId, clickMs: number, xp: number, gear: GearId[], food: FoodId[] = [], dodge: boolean = DODGE_ENEMIES_ENABLED, dodgeBot = false, daily?: { day: number; twist: string }, extra: { mobs?: boolean; life?: boolean; shrine?: boolean; bossPhases?: boolean; traps?: boolean; caches?: boolean; runes?: boolean; runeOneFloor?: boolean; moodRules?: boolean; elders?: boolean } = {}): DungeonRun {
   const rng = seededRng(seed * 7 + clickMs);
   // Today's crypt never gets the new monsters (client dungeonApi): the daily rows keep them off.
   const mobs = extra.mobs ?? (NEW_MOBS_ENABLED && !daily);
-  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}), ...(extra.runes ? { runes: true } : {}), ...(extra.runeOneFloor ? { runeOneFloor: true } : {}), ...(extra.moodRules ? { moodRules: true } : {}) });
+  let run = newRun({ seed, round, xp, gear, potions: 0, food, ...(dodge ? { dodge: true } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs: true } : {}), ...(extra.life ? { life: true } : {}), ...(extra.bossPhases === false ? { bossPhases: false } : {}), ...(extra.traps === false ? { traps: false } : {}), ...(extra.caches === false ? { caches: false } : {}), ...(extra.runes ? { runes: true } : {}), ...(extra.runeOneFloor ? { runeOneFloor: true } : {}), ...(extra.moodRules ? { moodRules: true } : {}), ...(extra.elders ? { elders: true } : {}) });
   const bot: BotState = { goal: null, ...(extra.shrine ? { shrine: true } : {}) };
   while ((run.status === 'active' || run.status === 'exit_choice') && run.timeMs < MAX_RUN_MS) {
     const roll = dodgeBot ? dodgeInput(run, clickMs) : null;
     if (roll) bot.goal = null; // the roll clears the walk: the bot clicks its goal again on the next turn
     run = step(run, roll ? [roll] : botInputs(run, bot), clickMs, rng);
+    for (const e of run.events) if (e.t === 'kill' && e.elder) eldersFelled++; // C-C (events are per step)
   }
   return run;
 }
@@ -589,5 +595,44 @@ if (DEPTH) {
       console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(11)} ${pct(on.dead).padStart(5)}   ${num(off.value).padStart(16)} ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${off.floors.toFixed(2).padStart(14)} ${on.floors.toFixed(2).padStart(5)}   ${off.min.toFixed(1).padStart(15)} ${on.min.toFixed(1).padStart(5)}   ${on.warded.toFixed(2).padStart(13)}`);
     }
     console.log(`all levels: value/run before ${num(offAll / LEVELS.length)}  after ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (gate <= 1.15)`);
+  }
+}
+
+// ---------- C-C ELDERS (argument `elders`): the live crypt (life, new monsters, dodge, phases, traps, caches, one rune gate floor, mood rules)
+// WITHOUT vs WITH elders, per player level. Gates: value per run <= 1.15x, deaths at most +5 points per level. ----------
+if (ELDERS_SIM) {
+  const xpOfLevel = (level: number): number => {
+    let xp = 0;
+    while (levelForXp(xp) < level) xp += 5;
+    return xp;
+  };
+  const LEVELS = [1, 3, 5, 8, 12];
+  for (const round of ROUNDS) {
+    console.log(`\n=== C-C ELDERS, round ${round}: live crypt WITHOUT vs WITH elders, bare gear, no potions, 500 ms rolling bot, ${RUNS} runs per cell ===`);
+    console.log('level   dead: without with   value/run: without  with   ratio   elders felled/run   xp/run: without with');
+    let offAll = 0;
+    let onAll = 0;
+    for (const level of LEVELS) {
+      const xp = xpOfLevel(level);
+      const cell = (elders: boolean) => {
+        let dead = 0;
+        let value = 0;
+        const felledBefore = eldersFelled;
+        let xpRun = 0;
+        for (let i = 0; i < RUNS; i++) {
+          const run = playRun(i + 1, round, 500, xp, [], [], true, true, undefined, { mobs: true, life: true, runes: true, runeOneFloor: true, moodRules: true, elders });
+          value += bagValue(run.banked);
+          xpRun += run.xpGained;
+          if (run.status === 'dead') dead++;
+        }
+        return { dead: dead / RUNS, value: value / RUNS, felled: (eldersFelled - felledBefore) / RUNS, xp: xpRun / RUNS };
+      };
+      const off = cell(false);
+      const on = cell(true);
+      offAll += off.value;
+      onAll += on.value;
+      console.log(`${String(level).padEnd(8)}${pct(off.dead).padStart(13)} ${pct(on.dead).padStart(5)}   ${num(off.value).padStart(18)} ${num(on.value).padStart(6)}   ${(on.value / Math.max(1, off.value)).toFixed(3).padStart(5)}   ${on.felled.toFixed(2).padStart(17)}   ${off.xp.toFixed(0).padStart(14)} ${on.xp.toFixed(0).padStart(4)}`);
+    }
+    console.log(`all levels: value/run without ${num(offAll / LEVELS.length)}  with ${num(onAll / LEVELS.length)}  ratio ${(onAll / Math.max(1, offAll)).toFixed(3)} (gate <= 1.15)`);
   }
 }

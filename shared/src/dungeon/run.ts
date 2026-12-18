@@ -31,6 +31,7 @@ import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
 import { applyDodge } from './dodgeSpawn.ts';
+import { applyElders } from './elders.ts';
 import { applyNewMobs } from './newMobs.ts';
 import { applySmash } from './cryptLife.ts';
 import { spreadFight } from './cryptFight.ts';
@@ -213,6 +214,8 @@ export interface Enemy {
   headDone?: boolean;
   /** D17 CRYPT 3 (bossPhases.ts, run.bossPhases only): the Bone King's phase, the armour off, the move being wound up. Missing = phase 1. */
   boss?: BossState;
+  /** C-C ELDER (elders.ts, a run started with elders): an old, bigger version of its kind (more hp, one harder hit, one changed move). */
+  elder?: true;
 }
 
 /** L7: an arrow in flight (ranged.ts). Plain data; it flies straight, a wall or solid prop ends it. */
@@ -448,7 +451,7 @@ export type RunEvent =
   | { t: 'dazed'; enemyId: number; ms: number }
   /** TWO THUMBS: the 'use' input found no chest or open exit within ACTION_USE_REACH. */
   | { t: 'no_use' }
-  | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean }
+  | { t: 'kill'; enemyId: number; kind: EnemyKind; xp: number; mimic: boolean; elder?: true }
   | { t: 'level_up'; level: number }
   /** rank: only for drops that rolled a rank above common (step 9e: the coloured, sparkling drop text). */
   | { t: 'loot'; item: string; qty: number; rank?: Rank }
@@ -584,6 +587,8 @@ export interface DungeonRun {
   gate?: GateState;
   /** BIG-CRYPT-1 FLOOR MOOD RULES (floorMood.ts moodRuleOf): each floor's mood also sets a small rule (missing = look only, as before). */
   moodRules?: true;
+  /** C-C ELDER VERSIONS (elders.ts): deep floors turn one plain enemy into an elder (missing = none, as before). */
+  elders?: true;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -699,6 +704,8 @@ export interface NewRunOptions {
   runeOneFloor?: boolean;
   /** BIG-CRYPT-1 (life runs): true = each floor's mood sets a small rule (moodRuleOf). Missing = look only (tests, old columns). */
   moodRules?: boolean;
+  /** C-C (crypt runs): true = deep floors hold elders (applyElders). Missing = none (tests, the simulation's old columns). */
+  elders?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -717,8 +724,10 @@ export function newRun(o: NewRunOptions): DungeonRun {
   // D11 CRYPT 2: a life run's enemies keep clear of the spawn and spread over the fight rooms (moved, never added; no rng).
   const plain = o.life ? spreadFight(twisted, o.seed, 1) : twisted;
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
-  const floor1 = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
-  const mobs = o.mobs ? { mobs: true as const } : {};
+  const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
+  // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
+  const floor1 = o.elders ? applyElders(mobbed, o.seed, 1) : mobbed;
+  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
   if (!o.dodge) return withLife({ ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs }, o);
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).

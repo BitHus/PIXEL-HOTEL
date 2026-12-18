@@ -53,7 +53,7 @@ import { Boss3d } from './boss3d.ts';
 import { Traps3d } from './traps3d.ts';
 import { Runes3d } from './runes3d.ts';
 import { GateCard3d } from './gateCard3d.ts';
-import { floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
+import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
@@ -351,7 +351,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     wing.clear();
     newFloor(r);
     // RT4: the first floor's mood line (deeper floors say it with the stairs toast); BIG-CRYPT-1 adds the mood's rule.
-    if (!paused) toast(floorCardText(r));
+    if (!paused) toast([floorCardText(r), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ')); // C-C: a resumed elder floor says so
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
     if (!paused && intro) toast(intro);
@@ -508,6 +508,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           life.headOn(e.enemyId);
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
+          if (e.elder) toast(elderFelledText(e.kind)); // C-C
           h.sfx?.('break');
           // AF10: the killing blow holds a little longer and pushes a little further.
           hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
@@ -540,7 +541,11 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           break;
         case 'stairs':
           // RT4: the new floor's mood line, then the heal.
-          toast(e.healed > 0 ? `${floorCardText(r, e.floor)} The stairs healed ${e.healed} hp.` : floorCardText(r, e.floor));
+          {
+            // C-C: a floor with an elder says so after the mood line.
+            const card = [floorCardText(r, e.floor), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ');
+            toast(e.healed > 0 ? `${card} The stairs healed ${e.healed} hp.` : card);
+          }
           {
             const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
             if (intro) toast(intro);
