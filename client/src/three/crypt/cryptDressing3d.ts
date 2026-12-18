@@ -17,6 +17,8 @@ const RIM_H = 0.05;
 /** Rim strength on a plain floor and on the dark twist (where the outline matters most but the light is low). */
 const RIM_GAIN = 0.55;
 const RIM_GAIN_DARK = 0.42;
+/** CRYPT 18 DEC: the wall-top rims are off (they read as loose gold planks); the chunky chamfered tops carry the outline alone. */
+const RIMS_ON = false;
 
 /** Paints a geometry one flat colour (vertex colours) so several parts merge into one mesh and one draw call. */
 function paint(g: THREE.BufferGeometry, colour: string): THREE.BufferGeometry {
@@ -232,7 +234,8 @@ export class CryptDressing3d {
     const cols = this.cols;
     // WALLS 17 DEC: rims only on walls standing full height (on low walls the gold frame made every stub read as a tray), just under the
     // rounded top edge (CRYPT_CHAMFER).
-    this.edges = rimEdges(m, heights, solid).filter((e) => !low.has(e.r * cols + e.c)).slice(0, this.rims.instanceMatrix.count);
+    // CRYPT 18 DEC: rims off (RIMS_ON): a tester still read the warm strips as loose yellow planks on the wall tops.
+    this.edges = RIMS_ON ? rimEdges(m, heights, solid).filter((e) => !low.has(e.r * cols + e.c)).slice(0, this.rims.instanceMatrix.count) : [];
     this.edges.forEach((ed, i) => {
       const [dc, dr] = SIDES[ed.side]!;
       const x = ed.c + 0.5 + dc * 0.5;

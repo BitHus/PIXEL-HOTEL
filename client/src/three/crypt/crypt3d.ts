@@ -979,14 +979,22 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       hud.boss(bossSeen ? bossBar(r, () => true) : null);
       fx.update(dt);
       shrine.update(t, r, fog.seen);
-      runes.update(t, r, prefersReducedMotion());
+      runes.update(t, r, fog.seen, prefersReducedMotion());
       bossFx.update(dt, r, (id) => mobs.modelOf(id));
       traps.update(t, r, fog.seen, prefersReducedMotion());
       life.update(dt, t, r, fog.seen, woken, new Set(r.enemies.filter((x) => x.head).map((x) => x.id)));
       // D2 M2: a sleeping bat in sight breathes a small 'z' now and then.
       if (r.life && t - zzzAt > 1.6) {
         zzzAt = t;
-        for (const b of r.enemies) if (b.kind === 'bat' && !b.awake && mobs.shown(b.id)) hud.float('z', 'miss', enemyPoint(b.id));
+        // CRYPT 18 DEC (FIXLIST T15-5, look only): no 'z' from a bat under or beside the Attack / Roll discs (it drifted through them
+        // and read as an HUD glitch); the bat sleeps on as before.
+        const fb = fight.el.hidden ? null : fight.el.getBoundingClientRect();
+        const underDiscs = (p: { x: number; y: number } | null): boolean => !!fb && !!p && fb.width > 0 && p.y > fb.top - 60 && p.x > fb.left - 60 && p.x < fb.right + 60;
+        for (const b of r.enemies) {
+          if (b.kind !== 'bat' || b.awake || !mobs.shown(b.id)) continue;
+          const at = enemyPoint(b.id);
+          if (!underDiscs(at())) hud.float('z', 'miss', at);
+        }
       }
       const seenStairs = r.map.exit.c >= 0 && fog.seen.has(r.map.exit.r * r.map.cols + r.map.exit.c);
       // The bell offer and its active route have their own directions. Keep the

@@ -476,10 +476,11 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   // ---------- SPLICE TREE S2: the "Block works" tab (plan 2.7): one grid per family, rows = materials, columns = works ----------
   /** One grid cell: the block's icon (silhouette until found) and its name or '???'; a tap opens the sheet with its two seeds. */
-  const worksCell = (id: string, found: boolean, p: Player): HTMLElement => {
+  const worksCell = (id: string, found: boolean, work: string, p: Player): HTMLElement => {
     const url = materialIconUrl(id as MaterialId);
     const c = el('div', `book-works-cell${found ? '' : ' unseen'}`);
-    c.appendChild(icon(url, found));
+    // The work's name on the cell itself: shown when the panel is too narrow for the column heads (bookLand.css).
+    c.append(el('div', 'book-works-work', work), icon(url, found));
     const name = found ? nameOfItem(id) : '???';
     c.appendChild(found ? rankName('div', 'book-works-name', name, id) : el('div', 'book-works-name', name));
     const parents = cellParents(id);
@@ -506,12 +507,12 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const box = el('div', 'book-works-family');
       box.appendChild(el('div', 'book-works-family-name', FAMILY_LABELS[g.family] ?? g.family));
       const table = el('div', 'book-works-grid');
-      table.style.gridTemplateColumns = `minmax(64px, 1.2fr) repeat(${g.works.length}, minmax(48px, 1fr))`;
+      table.style.setProperty('--works', String(g.works.length));
       table.appendChild(el('div', 'book-works-corner', ''));
       for (const w of g.works) table.appendChild(el('div', 'book-works-col', WORK_LABELS[w] ?? w));
       for (const r of g.rows) {
         table.appendChild(el('div', 'book-works-row', materialName(r.material, p)));
-        for (const c of r.cells) table.appendChild(c ? worksCell(c.id, c.found, p) : el('div', 'book-works-none', ''));
+        r.cells.forEach((c, i) => table.appendChild(c ? worksCell(c.id, c.found, WORK_LABELS[g.works[i]!] ?? g.works[i]!, p) : el('div', 'book-works-none', '')));
       }
       box.appendChild(table);
       out.push(box);

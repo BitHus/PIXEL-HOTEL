@@ -139,17 +139,27 @@
   font-family: var(--font);
   font-size: var(--fs-md);
 }
+.book-works-family {
+  min-width: 0;
+  container-type: inline-size;
+}
 .book-works-grid {
   display: grid;
+  grid-template-columns: minmax(80px, 1.2fr) repeat(var(--works), minmax(0, 1fr));
   gap: 3px;
   align-items: stretch;
+}
+.book-works-work {
+  display: none;
+  font-family: var(--font);
+  font-size: var(--fs-xs, 10px);
+  color: var(--ui-accent, #feae34);
 }
 .book-works-col,
 .book-works-row {
   font-family: var(--font);
   font-size: var(--fs-sm);
   align-self: center;
-  overflow-wrap: anywhere;
 }
 .book-works-col {
   text-align: center;
@@ -181,4 +191,24 @@
 .book-works-none {
   border: 1px dashed var(--ui-lit, #3a4466);
   opacity: 0.35;
+}
+
+/* NARROW PANEL (every phone): six columns cannot hold a whole word each, so the column heads go and each material gets its own line with
+   three cells under it, every cell naming its work. Nothing is off screen and no name breaks in the middle. */
+@container (max-width: 539px) {
+  .book-works-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .book-works-corner,
+  .book-works-col,
+  .book-works-none {
+    display: none;
+  }
+  .book-works-row {
+    grid-column: 1 / -1;
+    margin-top: 6px;
+  }
+  .book-works-work {
+    display: block;
+  }
 }
