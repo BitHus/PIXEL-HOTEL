@@ -1,0 +1,224 @@
+// DOORS D1 (docs/PLAN-DOORS-14DEC.md section 5): the LIGHT MATS of a room, drawn. In front of every Inn door and the front door (tavern,
+// own suite) a soft fan of light lies on the floor in the colour of the place behind (doorLanguage.ts DOOR_GLOW) and three chevrons point
+// at the doorway, lighting one after another toward it (chevronGlow). All mats of a room are ONE mesh with ONE shared unlit material (one
+// draw call a room); the wave is three uniforms set before each draw. Never a pick target (raycast off): door intent is unchanged.
+import * as THREE from 'three';
+import { doorX, doorY, doorZoneRect, innDoorSpots, type Rect, type Room } from '@pixel-hotel/shared';
+import { hex, reducedMotion, U } from '../kit.ts';
+import { WALL_FACE } from './itemPose.ts';
+import { chevronGlow, DOOR_GLOW, type DoorKey, type DoorPlace, doorPlace, frontMatOn, MAT_CHEVRONS } from './doorLanguage.ts';
+
+/** Height of the mat over the floor (above the plank / stone mats under it, under every foot). */
+export const MAT_Y = 0.045;
+
+/** One mat in its own frame: x across the doorway, z out into the room (the doorway line at z 0), all in units. */
+export interface MatSpec {
+  /** Width of the doorway. */
+  w: number;
+  /** How far the fan of light reaches into the room. */
+  depth: number;
+  /** Middle of the chevron row from the doorway (the farthest chevron ends near here + spacing). */
+  chevronStart: number;
+  chevronGap: number;
+  color: THREE.Color;
+}
+
+/**
+ * Pure (no GPU): the triangles of one mat in its frame. Per vertex: position, colour (rgb), alpha, idx (-1 = the fan, 0.. = chevron i,
+ * 0 next to the door). The fan is a half ellipse from the doorway; each chevron is a V whose tip points at the doorway (lower z).
+ */
+export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const alpha: number[] = [];
+  const idx: number[] = [];
+  const white = new THREE.Color(1, 1, 1);
+  const tip = s.color.clone().lerp(white, 0.2);
+  const put = (x: number, z: number, c: THREE.Color, a: number, i: number): void => {
+    pos.push(x, 0, z);
+    col.push(c.r, c.g, c.b);
+    alpha.push(a);
+    idx.push(i);
+  };
+  // The fan: bright along the doorway, still warm two thirds out, gone at the rim (an inner half ellipse and a ring round it).
+  const rx = s.w / 2 + 0.25;
+  const seg = 12;
+  const MID = 0.62;
+  for (let k = 0; k < seg; k++) {
+    const a0 = (k / seg) * Math.PI;
+    const a1 = ((k + 1) / seg) * Math.PI;
+    const at = (a: number, f: number): [number, number] => [Math.cos(a) * rx * f, Math.sin(a) * s.depth * f];
+    const [m0x, m0z] = at(a0, MID);
+    const [m1x, m1z] = at(a1, MID);
+    const [o0x, o0z] = at(a0, 1);
+    const [o1x, o1z] = at(a1, 1);
+    put(0, 0.02, s.color, 0.9, -1);
+    put(m1x, m1z, s.color, 0.55, -1);
+    put(m0x, m0z, s.color, 0.55, -1);
+    put(m0x, m0z, s.color, 0.55, -1);
+    put(m1x, m1z, s.color, 0.55, -1);
+    put(o1x, o1z, s.color, 0, -1);
+    put(m0x, m0z, s.color, 0.55, -1);
+    put(o1x, o1z, s.color, 0, -1);
+    put(o0x, o0z, s.color, 0, -1);
+  }
+  // A brighter band right at the doorway (light falling out of it).
+  const bw = s.w / 2 - 0.1;
+  put(-bw, 0, s.color, 0.8, -1);
+  put(-bw, 0.22, s.color, 0, -1);
+  put(bw, 0, s.color, 0.8, -1);
+  put(bw, 0, s.color, 0.8, -1);
+  put(-bw, 0.22, s.color, 0, -1);
+  put(bw, 0.22, s.color, 0, -1);
+  // The chevrons: two arms each, tip toward the doorway.
+  const arm = Math.min(0.3, s.w / 2 - 0.25);
+  const rise = 0.17;
+  const th = 0.1;
+  for (let i = 0; i < MAT_CHEVRONS; i++) {
+    const zc = s.chevronStart + i * s.chevronGap;
+    for (const side of [-1, 1]) {
+      // A quad from the tip (0, zc) to the arm end (side * arm, zc + rise), th thick along z.
+      const ax = side * arm;
+      const az = zc + rise;
+      put(0, zc, tip, 1, i);
+      put(ax, az, tip, 1, i);
+      put(0, zc + th, tip, 1, i);
+      put(0, zc + th, tip, 1, i);
+      put(ax, az, tip, 1, i);
+      put(ax, az + th, tip, 1, i);
+    }
+  }
+  return { pos, col, alpha, idx };
+}
+
+// One unlit see-through material for every mat (shared, never disposed with a room). uWave = the glow of chevron 0..2; uFan = the fan's breath.
+const uniforms = { uWave: { value: [1, 1, 1] }, uFan: { value: 1 } };
+let shared: THREE.ShaderMaterial | null = null;
+function matMaterial(): THREE.ShaderMaterial {
+  shared ??= new THREE.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    // Premultiplied blend (ONE, ONE_MINUS_SRC_ALPHA): the fan writes alpha 0 = light that ADDS to the floor (reads as light at night, a warm
+    // sheen by day); a chevron writes its alpha = an ordinary see-through cover, so it keeps its own colour over any mat under it.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    side: THREE.DoubleSide,
+    vertexShader: `
+      attribute vec3 aColor; attribute float aAlpha; attribute float aIdx;
+      varying vec3 vColor; varying float vAlpha; varying float vCover;
+      uniform float uWave[3]; uniform float uFan;
+      void main() {
+        vColor = aColor;
+        vCover = aIdx < -0.5 ? 0.0 : 1.0;
+        float g = aIdx < -0.5 ? uFan : (aIdx < 0.5 ? uWave[0] : (aIdx < 1.5 ? uWave[1] : uWave[2]));
+        vAlpha = aAlpha * g;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }`,
+    fragmentShader: `
+      varying vec3 vColor; varying float vAlpha; varying float vCover;
+      void main() {
+        gl_FragColor = vec4(vColor, 1.0);
+        #include <colorspace_fragment>
+        gl_FragColor = vec4(gl_FragColor.rgb * vAlpha, vAlpha * vCover);
+      }`,
+  });
+  return shared;
+}
+
+/** Sets the wave for this frame (called right before a mat mesh draws; cheap, same numbers for every mat). */
+function setWave(): void {
+  const t = performance.now() / 1000;
+  const reduced = reducedMotion();
+  for (let i = 0; i < MAT_CHEVRONS; i++) uniforms.uWave.value[i] = chevronGlow(i, t, reduced);
+  uniforms.uFan.value = reduced ? 1 : 0.85 + 0.15 * Math.sin((t * Math.PI * 2) / 2.4);
+}
+
+/** One mat placed in the world. */
+export interface DoorMat {
+  key: DoorKey | 'town';
+  spec: MatSpec;
+  /** Where the doorway line's middle is (units) and the yaw that turns the mat's +z into the room. */
+  x: number;
+  z: number;
+  yaw: number;
+}
+
+/** The mats of a room: every Inn door, plus the front door where it leads somewhere (frontMatOn). */
+export function roomMats(room: Room): DoorMat[] {
+  const out: DoorMat[] = [];
+  const spec = (key: DoorKey, w: number, depth: number, start: number, gap: number): MatSpec => ({
+    w,
+    depth,
+    chevronStart: start,
+    chevronGap: gap,
+    color: new THREE.Color(hex(DOOR_GLOW[doorPlace(key, room.kind)])),
+  });
+  for (const d of innDoorSpots(room)) {
+    const w = (d.w * 32) / U;
+    if (d.side === 'west') out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: d.spot.x / U + WALL_FACE, z: (d.spot.y + d.spot.h / 2) / U, yaw: Math.PI / 2 });
+    else out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: (d.spot.x + d.spot.w / 2) / U, z: d.spot.y / U + WALL_FACE, yaw: 0 });
+  }
+  if (frontMatOn(room)) {
+    const zone = doorZoneRect(room);
+    // The front doorway is the room's bottom edge: the mat's +z turns up into the room (yaw PI).
+    out.push({ key: 'front', spec: spec('front', zone.w / U, 1.8, 0.3, 0.38), x: doorX(room) / U, z: doorY(room) / U, yaw: Math.PI });
+  }
+  return out;
+}
+
+/** One mesh with every mat of the room (null = the room has none). */
+export function buildDoorMats(room: Room): THREE.Mesh | null {
+  return matsMesh(roomMats(room));
+}
+
+/**
+ * A mat on a doorstep rectangle (px) of an outdoor place (the castle square's doors): the doorway is the rectangle's top edge ('up': a facade
+ * to the north) or its bottom edge ('down': an arch at the south). Its light is the colour of `place`.
+ */
+export function stepMat(place: DoorPlace, r: Rect, edge: 'up' | 'down'): DoorMat {
+  const w = r.w / U;
+  const spec: MatSpec = { w, depth: 1.35, chevronStart: 0.25, chevronGap: 0.3, color: new THREE.Color(hex(DOOR_GLOW[place])) };
+  return edge === 'up'
+    ? { key: 'town', spec, x: (r.x + r.w / 2) / U, z: r.y / U, yaw: 0 }
+    : { key: 'town', spec, x: (r.x + r.w / 2) / U, z: (r.y + r.h) / U, yaw: Math.PI };
+}
+
+/** One mesh (one draw call) with these mats, null for none. */
+export function matsMesh(mats: readonly DoorMat[]): THREE.Mesh | null {
+  if (mats.length === 0) return null;
+  const pos: number[] = [];
+  const col: number[] = [];
+  const alpha: number[] = [];
+  const idx: number[] = [];
+  const v = new THREE.Vector3();
+  for (const m of mats) {
+    const t = matTriangles(m.spec);
+    const c = Math.cos(m.yaw);
+    const s = Math.sin(m.yaw);
+    for (let k = 0; k < t.pos.length; k += 3) {
+      v.set(t.pos[k]!, 0, t.pos[k + 2]!);
+      // Rotation about y: x' = x cos + z sin, z' = -x sin + z cos.
+      pos.push(m.x + v.x * c + v.z * s, MAT_Y, m.z - v.x * s + v.z * c);
+    }
+    col.push(...t.col);
+    alpha.push(...t.alpha);
+    idx.push(...t.idx);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('aColor', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('aAlpha', new THREE.Float32BufferAttribute(alpha, 1));
+  g.setAttribute('aIdx', new THREE.Float32BufferAttribute(idx, 1));
+  g.computeBoundingSphere();
+  const mesh = new THREE.Mesh(g, matMaterial());
+  mesh.name = 'door-mats';
+  mesh.userData.onFloor = true; // roomView applyVisibility: never hidden with a cut-away wall
+  mesh.renderOrder = 1;
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.raycast = () => {};
+  mesh.onBeforeRender = setWave;
+  return mesh;
+}

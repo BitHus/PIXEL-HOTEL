@@ -12,9 +12,10 @@ import type * as THREE from 'three';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { readEffects } from '../core/particles3d.ts';
 import { U } from '../kit.ts';
+import { matsMesh, stepMat } from '../room/doorMats3d.ts';
 import { createSnowfall3d } from '../realm/snowfall3d.ts';
 import {
-  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
+  carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StallId, type TownPin,
   ownedClothing,
   castleGateMid, castleSquareArrival, onCastleGate, townTalkLine,
@@ -114,6 +115,8 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
   let scene: SquareScene | null = null;
+  /** DOORS D1: the light mats of the square's doors (your tavern, the Grand Hotel, the south arch): one mesh while on the square. */
+  let doorMats: THREE.Mesh | null = null;
   let stalls: Stalls3d | null = null;
   /** DOOR INTENT (game/doorIntent.ts, owner 14 Dec): the arch, the Grand Hotel door, your tavern's door and the open castle gate go only
    *  when meant: a tap on the door itself (the facade, the gate), the door button while standing on it, or the stick pushed into it.
@@ -409,6 +412,11 @@ export function setupSquare3d(h: Square3dHooks) {
       snow?.dispose();
       snow = null;
       scene = null;
+      if (doorMats) {
+        doorMats.removeFromParent();
+        doorMats.geometry.dispose();
+        doorMats = null;
+      }
       setTownAvatar(null);
       h.sunFollow?.(null);
       h.hudForSquare(false);
@@ -496,6 +504,11 @@ export function setupSquare3d(h: Square3dHooks) {
     gateSaid = false;
     const parent = view.group.parent ?? view.group;
     stalls = buildStalls(parent, v);
+    // DOORS D1 (PLAN-DOORS-14DEC 5): the same light mat as every room door, pointing into your tavern, the Grand Hotel and out by the arch.
+    doorMats?.removeFromParent();
+    doorMats?.geometry.dispose();
+    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', squareArchRect(), 'down')]);
+    if (doorMats) parent.add(doorMats);
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);
       snow.setOn(readEffects() === 'full' && !prefersReducedMotion());
