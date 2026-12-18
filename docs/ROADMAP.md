@@ -192,7 +192,7 @@ After these: pick again from docs/KEUZE-14DEC.md "twijfel" with the owner; do NO
 ## 4. ONLINE, SAFETY, PRIVACY, LEGAL, OPS (not about fun; never cut)
 - [~] NEXT-15 item 3: privacy page: the contact e-mail is still missing (FIXLIST LS1). S. OWNER: a contact e-mail address.
 - [~] SWITCH ON TOGETHER: server flags PB_CHAT, PB_PARK, PB_DOORS (live since 9 Dec); left: one real two-phone run. S. ops.
-- [ ] AD6 SERVER-CHECKED LOOK: at join keep only worn pieces the stored cloud save's wardrobe holds (server/src/ws/profile.ts); without it anyone wears any legendary piece in the square. S. server. Q no.
+- [x] AD6 SERVER-CHECKED LOOK (built 18 Dec, NOTES AD6): at join keep only worn pieces the stored cloud save's wardrobe holds (server/src/ws/profile.ts); without it anyone wears any legendary piece in the square. S. server. Q no.
 - [ ] 1.10 OPS: VPS security updates + reboot (not recorded as done). S. server. Q no (a few minutes of downtime).
 - [ ] 1.14 OPS STANDING CHECKLIST (incident 2 Dec, docs/OPS.md INCIDENT): before every domain renewal and once a quarter: registrar CONTACT VERIFICATION done (a failed one parks the domain), A records pocketbarrel.com / www / server = the VPS IP, cert expiry, off-box backup. S. owner+ops. Q no (owner holds the registrar login).
 - [ ] P1 AUTO DEPLOY: workflow ready; owner adds secrets on the PC (PC-HANDOVER-3DEC step 1).

@@ -237,6 +237,7 @@ export * from './net/liveSpace.ts';
 export * from './net/liveChat.ts';
 export * from './net/visitRoom.ts';
 export * from './net/profile.ts';
+export * from './net/checkedLook.ts';
 export * from './net/gift.ts';
 export * from './net/doors.ts';
 export * from './saveConflict.ts';
