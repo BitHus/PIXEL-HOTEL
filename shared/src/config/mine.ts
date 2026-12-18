@@ -271,3 +271,20 @@ export const MINE_HOLLOW_CHEST: readonly { readonly item: string; readonly qty: 
   { item: 'crystal', qty: 1 },
   { item: 'obsidian', qty: 1 },
 ];
+/** M-G MINE CRITTERS (mineCritters.ts): a slime or bat killed in the mine drops, with this chance, ONE mine find (the forge's pick
+ *  fittings use them). Items only, never gems or gold; no new item. Kill switch MINE_CRITTERS_ENABLED. PROPOSAL (OWNER OPEN). */
+export const MINE_CRITTERS_ENABLED = true;
+export const MINE_CRITTER_DROP_CHANCE = 0.3;
+/** What each mine critter may carry (weights; an entry counts only from its depth on). On a deep band depth the band's block
+ *  (marble, quartz, obsidian) joins with MINE_CRITTER_BAND_WEIGHT. Other kinds use 'slime'. */
+export const MINE_CRITTER_FINDS: Readonly<Record<'slime' | 'bat', readonly { readonly item: string; readonly fromDepth: number; readonly weight: number }[]>> = {
+  slime: [
+    { item: 'bone', fromDepth: 1, weight: 3 },
+    { item: 'crystal', fromDepth: 3, weight: 1 },
+  ],
+  bat: [
+    { item: 'bone', fromDepth: 1, weight: 2 },
+    { item: 'crystal', fromDepth: 2, weight: 2 },
+  ],
+};
+export const MINE_CRITTER_BAND_WEIGHT = 1;

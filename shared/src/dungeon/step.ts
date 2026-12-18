@@ -85,6 +85,7 @@ import { moodRuleOf } from './floorMood.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
+import { mineCritterDrop } from './mineCritters.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
 import { damageTakenOf, enemyWindupOf, foodHealOf, heavyHitOf, maxHpScaled, oreQtyOf, pickCooldownOf, potionHealOf, rockGemChanceOf, runSpeedOf } from '../skillRules.ts';
 
@@ -629,7 +630,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng));
   if (e.kind === 'bone_king') addLoot(r, rollLoot(getLootTable('boss'), rng));
   // The enemy's own drop table (step 9e): RARE_DROP_CHANCE per kill, and the table decides the
-  // rank. The Bone King always drops. No such drops in the mine (step 9c): only ore and gems.
+  // rank. The Bone King always drops. No such drops in the mine (step 9c): there only the M-G mine find below.
   // OB-8: it lands on the ground at the enemy (the boss's goes in at once: its bag is banked in this step).
   // A small ooze is a leftover: xp only, no drop roll and no gems.
   const bit = e.kind === 'ooze_bit';
@@ -638,6 +639,11 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
     const drop = rollLoot(getLootTable(type), rng);
     if (e.kind === 'bone_king') addLoot(r, drop);
     else dropLoot(r, drop, e);
+  }
+  // M-G: a mine critter may drop ONE mine find (bone, crystal, the band's block) on the ground; a hash roll, no rng drawn.
+  if (!bit && r.place === 'mine' && r.dig && r.dig.guardian?.id !== e.id) {
+    const find = mineCritterDrop(r.seed, r.dig.depth, e.id, e.kind);
+    if (find) dropLoot(r, [find], e);
   }
   // Gems (step BG4): a mimic and the boss have their own sources, every other kill rolls by the enemy's rank.
   if (e.kind === 'bone_king') dropGems(r, 'boss', 'ultra_rare', e, rng, true);
