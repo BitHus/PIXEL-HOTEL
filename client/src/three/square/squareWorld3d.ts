@@ -18,7 +18,7 @@
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
 import * as THREE from 'three';
 import {
-  BUILD_CELL, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BUILD_CELL, canalCells, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -37,6 +37,7 @@ import { BoxCull, setTownCull } from './squareCull.ts';
 const TIGHT_CULL = /^town-(q\d|block-|back-|scape-|ring-)/;
 import { buildTownBackdrop, townLandGeometry } from './townBackdrop3d.ts';
 import { buildOuterRing, ringOn } from './outerRing3d.ts';
+import { buildTownWall } from './townWall3d.ts';
 import { createTownSmoke } from './townSmoke3d.ts';
 import { createTownWater } from './townWater3d.ts';
 import { townDarkNow } from './townNight3d.ts';
@@ -50,42 +51,15 @@ import { seasonLeaf, seasonOfPage, seasonTint, setTownSeason } from './townSeaso
 const WALL_H = 3.0;
 
 /** A round tower with a cone roof and a little flag. */
-function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roof: PaletteName): void {
+function tower(p: THREE.Object3D, x: number, z: number, r: number, h: number, roof: PaletteName, snow = false): void {
   cyl(p, r, r * 1.06, h, 'steel', x, 0, z, 12);
   for (let k = 0; k < 2; k++) cyl(p, r + 0.02, r + 0.02, 0.06, 'slate', x, 0.7 + k * (h / 2.4), z, 12);
   cyl(p, r + 0.14, r + 0.1, 0.3, 'slate', x, h, z, 12);
-  cyl(p, 0, r + 0.22, r * 2.1, roof, x, h + 0.3, z, 10);
+  cyl(p, 0, r + 0.22, r * 2.1, snow ? 'white' : roof, x, h + 0.3, z, 10);
   box(p, 0.05, 0.7, 0.05, 'walnut', x, h + 0.3 + r * 2.1, z, 0);
   box(p, 0.42, 0.24, 0.03, 'gold', x + 0.23, h + 0.65 + r * 2.1, z, 0);
   // Arrow slits facing the square.
   box(p, 0.1, 0.42, 0.06, 'outline', x, h * 0.55, z + r - 0.01, 0);
-}
-
-/** A course of long stones along x at height y, on the wall face z (TM2: each stone is a PLATE on the wall's one backing box, 2 triangles
- * instead of a 12-triangle box; the mortar is the backing showing through the gaps). */
-function longCourse(p: THREE.Object3D, x0: number, x1: number, y: number, h: number, z: number, row: number, back = false): void {
-  const tones: PaletteName[] = ['steel', 'silver', 'steel', 'silver'];
-  const len = 2.2;
-  let x = x0 - (row % 2 ? len / 2 : 0);
-  let i = 0;
-  while (x < x1) {
-    const a = Math.max(x, x0);
-    const b = Math.min(x + len, x1);
-    if (b - a > 0.05) {
-      const stone = plate(p, b - a - 0.06, h - 0.06, tones[Math.floor(hash2(i, row, back ? 9 : 5) * tones.length)]!, (a + b) / 2, y + 0.03, z);
-      if (back) stone.rotation.y = Math.PI;
-    }
-    x += len;
-    i++;
-  }
-}
-
-/** TOWN MAP slice 1: the SOUTH WALL with battlements (merlons every 1.5) from x0 to x1 along z, behind the last row. */
-function southWall(p: THREE.Object3D, x0: number, x1: number, z: number): void {
-  if (x1 - x0 < 0.2) return;
-  box(p, x1 - x0, 1.6, 0.7, 'slate', (x0 + x1) / 2, 0, z, 0);
-  box(p, x1 - x0 + 0.1, 0.12, 0.84, 'silver', (x0 + x1) / 2, 1.6, z, 0);
-  for (let x = x0 + 0.35; x < x1 - 0.2; x += 1.5) box(p, 0.5, 0.45, 0.6, hash2(Math.round(x * 4), 2, 3) > 0.5 ? 'steel' : 'silver', x, 1.72, z, 0);
 }
 
 /** A side-exit post with an arrow board (TOWN MAP: the west and east roads, for later). */
@@ -251,52 +225,27 @@ export function buildSquareWorld(room: Room): World {
 
   // Everything static goes into one template, then is baked.
   const t = new THREE.Group();
-  // The castle wall: long stone courses (cheap), a walkway lip, merlons.
-  const courses = 3;
-  // TM3: long pieces are built per half (west / east of the middle), so each lies inside one quadrant mesh.
-  for (const [x0, x1] of [[-3, midX], [midX, w + 3]] as const) {
-    box(t, x1 - x0, WALL_H, 0.9, 'slate', (x0 + x1) / 2, 0, -0.5, 0);
-    for (let i = 0; i < courses; i++) longCourse(t, x0, x1, (i * WALL_H) / courses, WALL_H / courses, -0.04, i);
-    for (let i = 0; i < courses; i++) longCourse(t, x0, x1, (i * WALL_H) / courses, WALL_H / courses, -0.96, i + 1, true);
-    box(t, x1 - x0 + 0.1, 0.16, 1.1, 'slate', (x0 + x1) / 2 + (x0 < 0 ? -0.05 : 0.05), WALL_H, -0.52, 0);
-  }
   // SQ4 CASTLE FRONT (castleFront3d.ts): the gatehouse at the north exit, the keep behind it and the Grand Hotel door as the castle's guest
   // wing (square.hotelDoor); the wall's own merlons leave room for them.
   const front = { gateX: TOWN.exits.find((e) => e.id === 'north')?.col ?? midX, doorX: SQUARE_HOTEL_DOOR.col + SQUARE_HOTEL_DOOR.w / 2, doorW: SQUARE_HOTEL_DOOR.w, wallH: WALL_H, snow: snowy };
-  const gaps = castleWallGaps(front);
-  for (let x = -2.75; x < w + 3; x += 1.5) {
-    if (gaps.some(([a, b]) => x + 0.3 > a && x - 0.3 < b)) continue;
-    box(t, 0.6, 0.5, 0.8, hash2(Math.round(x * 4), 1, 3) > 0.5 ? 'steel' : 'silver', x, WALL_H + 0.16, -0.5, 0);
-  }
+  // CS-1 TOWN WALL (townWall3d.ts, 18 Dec): the whole town wall (castle curtain, south wall with its gatehouse at the arch, side walls with
+  // gate piers, interval and corner towers) in one ashlar look: the bodies are ONE textured mesh, the small pieces bake with the town.
+  const sideExits = TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right').map((x) => ({ dir: x.dir as 'left' | 'right', row: x.row }));
+  const outCells = [...canalCells()].map((k) => k.split(',').map(Number) as [number, number]).filter(([, r]) => r === h - 1).map(([c]) => c);
+  const wallMesh = buildTownWall(t, {
+    w, h, northH: WALL_H, northGaps: castleWallGaps(front), sideExits, archL: SQUARE_ARCH_COL - 1, archR: SQUARE_ARCH_COL + 1,
+    canalOut: outCells.length > 0 ? [Math.min(...outCells), Math.max(...outCells) + 1] : null, snow: snowy,
+  });
   buildCastleFront(t, front);
-  // Towers at the two ends of the wall.
-  tower(t, -1.6, -0.6, 1.3, 4.6, 'plum');
-  tower(t, w + 1.6, -0.6, 1.3, 4.6, 'plum');
-  // Side walls (low, with a coping), open at the west and east roads; a post with an arrow board at each (roads for later).
+  // Towers at the two ends of the castle wall.
+  tower(t, -1.6, -0.6, 1.3, 4.6, 'plum', snowy);
+  tower(t, w + 1.6, -0.6, 1.3, 4.6, 'plum', snowy);
+  // The arrow-board posts at the side roads (roads for later).
   for (const e of TOWN.exits.filter((x) => x.dir === 'left' || x.dir === 'right')) {
-    const sx = e.dir === 'left' ? -0.35 : w + 0.35;
     const gap0 = e.row - 1.4;
-    const gap1 = e.row + 1.4;
-    for (const [z0, z1] of [[-0.2, gap0], [gap1, h + 0.7]] as const) {
-      box(t, 0.7, 1.1, z1 - z0, 'slate', sx, 0, (z0 + z1) / 2, 0);
-      box(t, 0.84, 0.12, z1 - z0 + 0.1, 'silver', sx, 1.1, (z0 + z1) / 2, 0);
-    }
     exitPost(t, e.dir === 'left' ? 0.4 : w - 0.4, gap0 - 0.2, e.dir === 'left' ? -1 : 1);
     // L2e TOWN PARK sign: the park road's board carries a little painted tree on a cream patch (baked: 0 draw calls, 36 tris).
     if (e.to === 'park') parkSign(t, e.dir === 'left' ? 0.4 : w - 0.4, gap0 - 0.2, e.dir === 'left' ? -1 : 1);
-  }
-  // The SOUTH WALL with battlements and the arch (the way back to the Travel map).
-  const archL = SQUARE_ARCH_COL - 1;
-  const archR = SQUARE_ARCH_COL + 1;
-  southWall(t, -0.7, archL - 0.25, h + 0.4);
-  southWall(t, archR + 0.25, w + 0.7, h + 0.4);
-  for (const x of [archL - 0.25, archR + 0.25]) {
-    box(t, 0.6, 2.4, 0.8, 'steel', x, 0, h + 0.4, 0);
-    box(t, 0.72, 0.14, 0.9, 'silver', x, 2.4, h + 0.4, 0);
-  }
-  for (let k = 0; k < 5; k++) {
-    const a = Math.PI * (k / 4);
-    box(t, 0.5, 0.3, 0.5, k % 2 ? 'silver' : 'steel', midX + Math.cos(a) * 1.2, 2.45 + Math.sin(a) * 0.4, h + 0.4, 0);
   }
   // TM6 / TM9: the canal (sunken water between quay walls), its bridges, the water gate in the castle wall, mooring posts, the wheel's
   // mount; the street props and washing lines of the data (townCanal3d.ts, townProps3d.ts). All baked with the town.
@@ -343,6 +292,7 @@ export function buildSquareWorld(room: Room): World {
   const ring = ringOn() ? buildOuterRing(w, h, snowy) : null;
   for (const m of buildTownBackdrop(w, h, TOWN.exits, snowy, ring !== null)) group.add(m);
   if (ring) for (const m of ring.meshes) group.add(m);
+  group.add(wallMesh);
   // TM7 REAL HOUSES (townHouses3d.ts): every BLOCK of houses is ONE baked mesh with its own material, culled on its own, and it fades
   // when one of its houses hides the avatar (townFade3d.ts). Lit windows go to the town's one glow mesh.
   const looks = townFacades();
