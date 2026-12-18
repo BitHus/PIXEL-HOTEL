@@ -59,8 +59,15 @@ export const REALM_FALL_MAX = 20;
 export const REALM_COYOTE_MS = 100;
 /** JUMP BUFFER: a Jump pressed this long before landing fires on landing. */
 export const REALM_JUMP_BUFFER_MS = 120;
-/** S2: plants in one realm at most (decision c). */
+/** S2: plants in one realm at most (decision c). FV17 (18 Dec): on a land that is not a plate this is now the SEED TREE cap (every plant
+ *  that is not a food crop), so nobody loses room; the crops count apart (REALM_CROP_CAP) and both together stop at REALM_LAND_PLANT_CAP. */
 export const REALM_PLANT_CAP = 120;
+/** FV17 OWN CAP FOR CROPS (FV-Q7 yes, plan proposal 120): food crops on a land at most. Never above REALM_PLANT_CAP, so the crop gem
+ *  ceiling (balanceFarm.test.ts, basicFarmRate) cannot grow. */
+export const REALM_CROP_CAP = 120;
+/** FV17: crops + seed trees together on a land that is not a plate (= a full plate's 120 + 60, the plant batch budget plantBatch.test.ts
+ *  proves). A land full of seed trees still takes 60 crops; a land full of crops still takes 60 seed trees. */
+export const REALM_LAND_PLANT_CAP = 180;
 /** SPLICE TREE S4: on load a land's palette is compacted (realm/paletteCompact.ts) only once it holds at least this many kinds (of at most
  *  255): below it a save reloads to exactly the state that was written (the palette stays append-only while you play). */
 export const REALM_PALETTE_COMPACT_AT = 200;

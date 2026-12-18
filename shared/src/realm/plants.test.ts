@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
 import { COMPANION_GROW_MULT, SEED_GROW_MS } from '../config/farm.ts';
-import { REALM_PLANT_CAP } from '../config/realm.ts';
+import { REALM_LAND_PLANT_CAP, REALM_PLANT_CAP } from '../config/realm.ts';
 import { ledgerMaterials } from '../testState.ts';
 import { R_LAVA, setCell } from './grid.ts';
 import { placeRealmBlock } from './place.ts';
 import { hitRealmPlant, plantRealmSeed, realmPlantProblem, spliceRealmSeed } from './plants.ts';
+import type { Plant } from '../room.ts';
 import { realmTreePlantProblem } from './trees.ts';
 import { always, realmKit } from './testKit.ts';
 
@@ -81,7 +82,7 @@ describe('realm plants (S2)', () => {
     const planted = plantRealmSeed(s, g, near, 'dirt_seed', 1, body);
     if (!planted.ok) throw new Error(planted.problem);
     expect(realmPlantProblem(planted.state.realm, g, near, null, null)).toBe('taken');
-    const full = Object.fromEntries(Array.from({ length: REALM_PLANT_CAP }, (_, i) => [`${i},99,0`, { seed: 'dirt_seed' as const, plantedAt: 0, readyAt: 1 }]));
+    const full = Object.fromEntries(Array.from({ length: REALM_LAND_PLANT_CAP }, (_, i) => [`${i},99,0`, { seed: (i < REALM_PLANT_CAP ? 'dirt_seed' : 'turnip_seed') as Plant['seed'], plantedAt: 0, readyAt: 1 }]));
     expect(realmPlantProblem({ plants: full }, g, { x: ground.x, y: ground.y, z: ground.z - 1 }, null, null)).toBe('too_many_plants');
     expect(realmPlantProblem(s.realm, g, { x: ground.x + 4, y: ground.y, z: ground.z }, null, body)).toBe('reach');
   });

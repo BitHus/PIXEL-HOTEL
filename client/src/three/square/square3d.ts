@@ -161,6 +161,7 @@ export function setupSquare3d(h: Square3dHooks) {
       const p = await api.getPlayer();
       return { unlocked: ownedClothing(p), spares: wardrobeSpares(p) };
     },
+    cropBox: { cropBox: () => api.getCropBox(), handInCropBox: () => api.handInCropBox(), toast: (t) => h.toast(t) },
   });
 
   // TOWN MAP slice 1: on the square the Worlds button opens the town map; a pin walks there.

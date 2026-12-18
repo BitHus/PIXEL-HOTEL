@@ -18,6 +18,7 @@ import { gemImg, panelShell, priceTag } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rankName, setRank } from '../../ui/rank.ts';
 import { thumbOfLook } from '../charMaker/thumbs3d.ts';
+import { cropBoxSection, type CropBoxHooks } from './cropBox3d.ts';
 import { sellerLook } from './townDress3d.ts';
 import './stallPanel3d.css';
 
@@ -47,6 +48,8 @@ export interface StallPanelHooks {
   gems(): number;
   /** CS3: hats and clothes you have (the pack cards tick owned pieces). */
   wardrobe?(): Promise<{ unlocked: readonly string[]; spares: Readonly<Record<string, number>> }>;
+  /** FV13: The Seed Barrow's weekly crop box (absent = no box section). */
+  cropBox?: CropBoxHooks;
 }
 
 export interface StallPanel {
@@ -241,9 +244,11 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const purse = el('div', 'purse-strip');
     purse.append(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(gems)));
     const body = v.fixed.length > 0 || v.opens !== null ? await fixedBody(v, gems) : frontTableBody(v, gems);
+    // FV13: the weekly crop box sits on top of The Seed Barrow's goods.
+    const box = v.id === 'seed_barrow' && h.cropBox ? await cropBoxSection(h.cropBox, () => void (current === 'seed_barrow' ? draw() : undefined)) : null;
     if (current !== v.id) return;
     const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
-    shell.body.replaceChildren(head, purse, ...body, note);
+    shell.body.replaceChildren(head, purse, ...(box ? [box] : []), ...body, note);
   }
 
   h.panels.add('stall', shell.el, undefined, () => {
