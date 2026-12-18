@@ -142,6 +142,8 @@ export interface CellarShellParts {
   stat: THREE.Group;
   /** The world group (light pools, the candle tips' batch). */
   group: THREE.Group;
+  /** TAVERN SLICE 5: the Low graphics tier drops the C5 cobwebs (plan section 7). */
+  low?: boolean;
 }
 
 export interface CellarShell {
@@ -204,8 +206,8 @@ export function buildCellarShell(w: number, h: number, lay: CellarLayout, p: Cel
     lump(moss, 0.18, 0.08, 0.04, 'forest', x + s * 0.2, 0.22, 0.04);
     lump(moss, 0.12, 0.06, 0.035, 'pine', x - s * 0.15, 0.3, 0.035);
   }
-  if (lay.webs[0]) web(frames.north, 0.02, 1);
-  if (lay.webs[1]) web(frames.north, w - 0.02, -1);
+  if (lay.webs[0] && !p.low) web(frames.north, 0.02, 1);
+  if (lay.webs[1] && !p.low) web(frames.north, w - 0.02, -1);
   const eastRib = lay.ribs.filter((r) => r.wall === 'east').sort((a, b) => a.at - b.at)[1];
   if (eastRib) {
     const c = yields.chunk(frames.east, 'east');

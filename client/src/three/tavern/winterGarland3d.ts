@@ -3,12 +3,13 @@
 // instanced meshes = two draw calls for the whole room (phone budget). When the camera turns so the back wall lowers (world.ts cutaway),
 // the garland hides with it instead of floating in the air.
 import * as THREE from 'three';
-import { BUILD_CELL, rectInsideFloor, type Room } from '@pixel-hotel/shared';
+import { BUILD_CELL, kitchenRoomRect, rectInsideFloor, type Room } from '@pixel-hotel/shared';
 import { hex, mat } from '../kit.ts';
 import { innDoorCells } from '../room/doorCells.ts';
 import { backBarBays } from '../room/shell/backBar.ts';
 import { shellOn } from '../room/shell/shellFlags.ts';
 import { SHELL_DEPTH } from '../room/shell/shellKit.ts';
+import { shellPlan, type ShellPlan } from '../world.ts';
 
 /** Pine beads per wall cell and the swag shape (world units; the wall top is 2.3, its trim starts at 2.18). */
 const BEADS = 8;
@@ -21,10 +22,18 @@ const CABINET_Z = SHELL_DEPTH + 0.11;
 /** world.ts cutaway lowers a wall when (normal . camera dir) > 0.18; the back wall's normal is (0, -1). */
 const LOWER_DOT = 0.18;
 
-/** The back-wall cells that carry a swag: floor cells with no floor above them, minus the Inn door cells. Pure. */
-export function garlandCells(room: Room): { c: number; r: number }[] {
+/**
+ * The back-wall cells that carry a swag: floor cells with no floor above them, minus the Inn door cells and (shell on) the kitchen cooking
+ * hearth's three columns: TAVERN SLICE 5 MIDWINTER CHECK (18 Dec): the swag ran through the hearth's brick hood there and its pine tips
+ * vanished into the hood's side; now it ends at the chimney breast on each side. `hearth` = the columns the world really built the hearth in
+ * (it gives way to wall items and the stove: the world's shellKey); absent = the plan for the bare room. Pure.
+ */
+export function garlandCells(room: Room, hearth?: readonly number[]): { c: number; r: number }[] {
   const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
   const doors = innDoorCells(room);
+  const kitchen = kitchenRoomRect(room);
+  const fire = !kitchen || !shellOn() ? [] : (hearth ?? shellPlan(room).kitchen?.hearth ?? []);
+  for (const c of fire) doors.add(`${c},${kitchen!.y / BUILD_CELL}`);
   const out: { c: number; r: number }[] = [];
   const cols = Math.ceil(room.w / BUILD_CELL);
   const rows = Math.ceil(room.h / BUILD_CELL);
@@ -47,7 +56,8 @@ export class WinterGarland3d {
   private on = false;
   private shown = true;
 
-  constructor(scene: THREE.Scene, private readonly room: () => Room) {
+  /** hearth (TAVERN SLICE 5): the kitchen hearth's columns as the world built them (from the room view's World.shellKey). */
+  constructor(scene: THREE.Scene, private readonly room: () => Room, private readonly hearth?: () => readonly number[] | undefined) {
     this.group.name = 'midwinter-garland';
     scene.add(this.group);
   }
@@ -79,11 +89,12 @@ export class WinterGarland3d {
     if (!this.on) return;
     const room = this.room();
     if (room.kind !== 'shop') return this.clear();
-    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${!!room.annexAbove}`;
+    const hearth = this.hearth?.();
+    const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${!!room.annexAbove}:${hearth?.join() ?? ''}`;
     if (key === this.key) return;
     this.clear();
     this.key = key;
-    const cells = garlandCells(room);
+    const cells = garlandCells(room, hearth);
     if (!cells.length) return;
     const bays = shellOn() ? backBarBays(room) : [];
     const run = cells.map(({ c, r }) => ({
@@ -136,5 +147,15 @@ export class WinterGarland3d {
       this.group.add(im);
     }
     if (bulbs.instanceColor) bulbs.instanceColor.needsUpdate = true;
+  }
+}
+
+/** The kitchen hearth's columns from a world's shellKey (shellPlanKey JSON), or undefined without one. */
+export function hearthFromKey(key: string | undefined): number[] | undefined {
+  if (!key) return undefined;
+  try {
+    return (JSON.parse(key) as ShellPlan).kitchen?.hearth ?? [];
+  } catch {
+    return undefined;
   }
 }

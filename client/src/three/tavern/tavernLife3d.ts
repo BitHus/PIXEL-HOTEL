@@ -31,7 +31,7 @@ import { BLOCKY } from '../people/blocky/proportions.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import { BarLooks3d } from './barLooks3d.ts';
 import { TableCandles3d } from './tableCandles3d.ts';
-import { WinterGarland3d } from './winterGarland3d.ts';
+import { hearthFromKey, WinterGarland3d } from './winterGarland3d.ts';
 import { TavernMoments3d } from './moments3d.ts';
 import { seatHeight, wantedItem } from './guestPose.ts';
 import { stationRings } from './stationTimer.ts';
@@ -249,7 +249,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   guests.winter = season !== null;
   candles.setSeason(season !== null);
   // TESTER 3 DEC EVENING #5: the candles alone were too small to read the season; a pine garland with bulbs swags along the back wall.
-  const garland = new WinterGarland3d(h.scene, roomNow);
+  const garland = new WinterGarland3d(h.scene, roomNow, () => hearthFromKey(room.world.shellKey));
   garland.setSeason(season !== null);
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });

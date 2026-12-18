@@ -5,7 +5,8 @@ import type { PaletteName } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 import { slab } from './shellKit.ts';
 
-export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Material): void {
+/** props = the sill prop and its blooms (TAVERN SLICE 5: false on the Low graphics tier, plan section 7). */
+export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Material, props = true): void {
   // Window pieces are numbered 2, 6, 10, ... along the wall run.
   const index = Math.floor(i / 4);
   const shutter = (['crimson', 'forest', 'navy', 'plum'] as const)[index % 4] ?? 'crimson';
@@ -48,6 +49,7 @@ export function tavernWindow(group: THREE.Group, i: number, glass: THREE.Materia
     }
   }
 
+  if (!props) return;
   switch (index % 4) {
     case 0: // earthenware jug
       blooms(-0.15, 1.24, 'butter');

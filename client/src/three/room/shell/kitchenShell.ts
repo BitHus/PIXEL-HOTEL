@@ -97,6 +97,10 @@ export interface KitchenShellParts {
   glass: THREE.Material;
   /** KITCHEN APART (SAVE 56): apartShell.ts trims the open kitchen floor. */
   apart?: boolean;
+  /** TAVERN SLICE 5 (K5): the room's id: which food hangs from the wall plate and the herbs' colours (same room = same row). */
+  seed?: number;
+  /** TAVERN SLICE 5: the Low graphics tier drops the hanging row and the herbs (plan section 7). */
+  low?: boolean;
 }
 
 export interface KitchenShell {
@@ -116,9 +120,10 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
   // The bread oven and its herbs stand at the north end of the WEST wall (the north wall is the hearth's and the cellar door's).
   const oz = a.z0 + 0.95;
   oven(west, -oz, p.glass);
-  herbs(yields.chunk(west, 'west'), -oz);
+  const seed = p.seed ?? 0;
+  if (!p.low) herbs(yields.chunk(west, 'west'), -oz, seed);
   if (lay.rail) potRail(yields.chunk(north, 'north'), lay.rail[0], lay.rail[1]);
-  shelves(yields, west, a);
+  shelves(yields, west, a, seed, !p.low);
   // Small details cast no shadow (the proxy budget): only the masses (firebox, hood, chimney, oven) do.
   for (const fr of [north, west]) fr.traverse((o) => {
     if (!(o instanceof THREE.Mesh) || o.userData.dynamic) return;
@@ -285,8 +290,12 @@ function potRail(c: THREE.Group, x0: number, x1: number): void {
   });
 }
 
-/** K5 (west): tied herbs and lavender drying upside down over the bread oven. */
-function herbs(c: THREE.Group, ox: number): void {
+/** K5 herb bloom colours by room seed: lavender, tansy, rose hips. */
+const HERB_BLOOM: readonly PaletteName[] = ['orchid', 'butter', 'rose'];
+
+/** K5 (west): tied herbs drying upside down over the bread oven; the middle bundle's bloom colour comes from the room seed. */
+function herbs(c: THREE.Group, ox: number, seed: number): void {
+  const bloom = HERB_BLOOM[hungHash(seed, 7) % HERB_BLOOM.length]!;
   for (const i of [-1, 0, 1]) {
     const x = ox + i * 0.35, y = i === 0 ? 2.03 : 2.08;
     cord(c, x, 2.2, y - 0.04, 0.14, 'tan');
@@ -296,13 +305,13 @@ function herbs(c: THREE.Group, ox: number): void {
     inlay(c, x, y - 0.16, 0.17, 0.13, 0.35, 'green', 6);
     inlay(c, x, y - 0.034, 0.18, 0.14, 0.06, 'butter', 6);
     if (!i) for (const side of [-1, 0, 1]) {
-      inlay(c, x + side * 0.092, y - (side ? 0.24 : 0.31), 0.18, 0.084, 0.135, 'orchid', 6, side * 0.45);
+      inlay(c, x + side * 0.092, y - (side ? 0.24 : 0.31), 0.18, 0.084, 0.135, bloom, 6, side * 0.45);
     }
   }
 }
 
 /** K4 + K5 (west wall): two plank shelves with crocks, jars, a cheese and bowls; pegs with sacks, onions and garlic; hams and sausages. */
-function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits): void {
+function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits, seed: number, hungRow: boolean): void {
   // local x = -world z: shelves from world z 1.8 to 3.45 (above the barrel), pegs from z 3.65 to 4.85 (the oven has the north end).
   const D = 0.26;
   const s0 = -(a.z0 + 3.45);
@@ -348,20 +357,62 @@ function shelves(y: YieldBatch, f: THREE.Group, a: AnnexUnits): void {
     cord(pegs, x, 1.46, 0.9, 0.08, 'tan');
     for (let i = 0; i < 4; i++) lump(pegs, 0.065, 0.06, 0.06, col, x + (i % 2 ? 0.04 : -0.04), 1.32 - i * 0.12, 0.1);
   }
-  // Hung high from the wall plate: two hams and a string of sausages.
+  // K5 Hung high from the wall plate: three pieces picked by the room seed (hungRow; the Low tier drops them).
+  if (!hungRow) return;
   const hung = y.chunk(f, 'west');
-  for (const [x, kind] of [[-(a.z0 + 3.8), 'ham'], [-(a.z0 + 4.3), 'sausage'], [-(a.z0 + 4.8), 'ham']] as const) {
-    if (kind === 'ham') {
-      cord(hung, x, 2.22, 2.02, 0.13, 'tan');
-      lump(hung, 0.12, 0.17, 0.1, 'oak', x, 1.86, 0.13, 1);
-      lump(hung, 0.08, 0.06, 0.07, 'rose', x, 1.73, 0.15);
-      cyl(hung, 0.03, 0.03, 0.06, 'cream', x, 2.0, 0.13, 5);
-    } else {
-      for (let i = 0; i < 3; i++) {
-        const s = cyl(hung, 0.04, 0.04, 0.16, 'rust', x + (i - 1) * 0.12, 1.96 - Math.abs(i - 1) * 0.06, 0.12, 6);
-        s.rotation.z = (i - 1) * 0.5;
-      }
-      slab(hung, 0.36, 0.02, 0.02, 'tan', x, 2.14, 0.12);
+  hungRowKinds(seed).forEach((kind, i) => hungPiece(hung, -(a.z0 + 3.8 + i * 0.5), kind));
+}
+
+/** K5 what can hang from the kitchen's wall plate. */
+export type HungKind = 'ham' | 'sausage' | 'fish' | 'chili';
+const HUNG_KINDS: readonly HungKind[] = ['ham', 'sausage', 'fish', 'chili'];
+
+/** A small integer hash (pure): the same seed and slot always give the same number. */
+function hungHash(seed: number, slot: number): number {
+  let h = (Math.imul(seed | 0, 2654435761) ^ Math.imul(slot + 1, 40503)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0;
+  return (h ^ (h >>> 13)) >>> 0;
+}
+
+/**
+ * K5 HANGING ROW VARIETY (pure): the three pieces on the west wall plate for a room seed. Never the same kind twice in a row and always
+ * one ham (the piece that reads as 'kitchen' from far away), so every tavern's row differs a little but never looks random.
+ */
+export function hungRowKinds(seed: number): HungKind[] {
+  const out: HungKind[] = [];
+  for (let i = 0; i < 3; i++) {
+    const opts = HUNG_KINDS.filter((k) => k !== out[i - 1]);
+    out.push(opts[hungHash(seed, i) % opts.length]!);
+  }
+  if (!out.includes('ham')) out[hungHash(seed, 3) % 2 === 0 ? 0 : 2] = 'ham';
+  return out;
+}
+
+/** One hung piece at local x, cord up to the plate (y 2.22): a ham, a sausage string, a dried fish or a chili string. */
+function hungPiece(c: THREE.Group, x: number, kind: HungKind): void {
+  if (kind === 'ham') {
+    cord(c, x, 2.22, 2.02, 0.13, 'tan');
+    lump(c, 0.12, 0.17, 0.1, 'oak', x, 1.86, 0.13, 1);
+    lump(c, 0.08, 0.06, 0.07, 'rose', x, 1.73, 0.15);
+    cyl(c, 0.03, 0.03, 0.06, 'cream', x, 2.0, 0.13, 5);
+  } else if (kind === 'sausage') {
+    for (let i = 0; i < 3; i++) {
+      const s = cyl(c, 0.04, 0.04, 0.16, 'rust', x + (i - 1) * 0.12, 1.96 - Math.abs(i - 1) * 0.06, 0.12, 6);
+      s.rotation.z = (i - 1) * 0.5;
     }
+    slab(c, 0.36, 0.02, 0.02, 'tan', x, 2.14, 0.12);
+  } else if (kind === 'fish') {
+    // A dried fish hung by the tail: a long silver-grey body, a dark tail fork on top, a small head at the bottom.
+    cord(c, x, 2.22, 2.08, 0.12, 'tan');
+    lump(c, 0.06, 0.17, 0.04, 'silver', x, 1.9, 0.12);
+    lump(c, 0.045, 0.06, 0.035, 'steel', x, 1.73, 0.125);
+    for (const s of [-1, 1]) {
+      const fin = slab(c, 0.03, 0.08, 0.02, 'steel', x + s * 0.03, 2.04, 0.12);
+      fin.rotation.z = s * 0.5;
+    }
+  } else {
+    // A chili string: small red pods tied down a cord (the pegs below already hold the onions and the garlic).
+    cord(c, x, 2.22, 1.76, 0.11, 'tan');
+    for (let i = 0; i < 5; i++) lump(c, 0.032, 0.06, 0.03, i % 2 ? 'red' : 'crimson', x + (i % 2 ? 0.03 : -0.03), 2.1 - i * 0.075, 0.12);
   }
 }
