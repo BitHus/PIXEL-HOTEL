@@ -14,6 +14,7 @@ import { createPanels } from '../ui/panels.ts';
 import { audio3d } from './audio/audio3d.ts';
 import { setupBuild3d } from './build/build3d.ts';
 import { setupCat3d } from './cat/cat3d.ts';
+import { setupCompanion3d, type Companion3d } from './pet/companion3d.ts';
 import { setupAvatar3d } from './charMaker/avatar3d.ts';
 import { setupPhoto3d } from './photo/photo3d.ts';
 import { runCharMaker3d } from './charMaker/charMaker3d.ts';
@@ -238,6 +239,8 @@ async function start(): Promise<void> {
   /** THE BLOCK REALM (set up later, after the runs): the bag's hooks read it through this. */
   let realmRef: Realm3d | null = null;
   let invRef: Inventory3d | null = null;
+  /** L2c THE CARNIVAL PET that follows you (pet/companion3d.ts; set up after the runs, the bag reaches it late). */
+  let companion: Companion3d | null = null;
   let progress: Progress3d | null = null;
   /** The player level (the mine's Worlds card gate). */
   let level = 1;
@@ -255,8 +258,9 @@ async function start(): Promise<void> {
       gold = p.wallet.gems;
       hud.setGold(gold);
     },
-    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p); },
+    onPlayer: (p) => { rackPanel.onPlayer(p); progress?.onPlayer(p); companion?.onPlayer(p); },
     roomRedrawn: lightRoom,
+    companion: { out: () => companion?.out() ?? null, toggle: async (id) => companion?.toggle(id) },
   });
   invRef = inventory;
   walletChanged = () => void inventory.refresh();
@@ -364,6 +368,9 @@ async function start(): Promise<void> {
   resumeRun3d(api, runs);
   /** The run that owns the screen and the input (the mine, the crypt or the realm), or null in a room. */
   const runOn = () => (mine.active ? mine : crypt.active ? crypt : realm.active ? realm : null);
+  // L2c THE CARNIVAL PET (pet/companion3d.ts): the pet you let out follows you in rooms and on the square; hidden in runs and the land.
+  companion = setupCompanion3d({ api, scene: stage.scene, me, toast, away: () => runOn() !== null });
+  companion.onPlayer(await api.getPlayer());
   // The cat and the usable pieces (lamps, music box, the bard's stool, the pet basket): their own modules.
   const cat = setupCat3d({ api, scene: stage.scene, view, me, ui, toast, sfx: (n) => audio3d.sfx(n),
     guestSeats: () => tavern.store.view.guests.flatMap((g) => (g.seat ? [g.seat] : [])), guestUnder: (ray) => view.room.kind === 'shop' && tavern.guestUnder(ray) });
@@ -515,7 +522,7 @@ async function start(): Promise<void> {
   const rotate = setupRotateControl3d(ui, () => runOn() ?? rig);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
-  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch } });
+  if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
   const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
@@ -525,7 +532,7 @@ async function start(): Promise<void> {
     api, stage, rig, view, me, panels, first, input, stats, mine, crypt, realm, places, build, blocks, particles, roomDrops, usables, cat, popups, emotes,
     controls: modes.controls,
     viewFocus: () => lake.focus(),
-    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now)],
+    ticks: [bagLift, usables.rehearsalTick, rackPanel.update, () => showcaseThings.update(), (now) => rareFindLife.update(now), (now) => fishTanks.update(now), (now) => bedLife.update(now), (now) => interactive.update(now), (now) => progress?.tick(now), (now) => names.tick(now), () => rotate.tick(), runs.doorTick, (now) => online?.tick(now), () => chat.syncEnabled(), (now) => bigCatch?.tick(now), (now) => supply.tick(now), (now) => companion?.tick(now)],
   });
   // START IN THE TOWN (owner 3 Dec, flag only): a new game with the square on opens on the castle square (shared squareStart.ts).
   // CR2 (cold reader 8 Dec): a player who never served a guest stays in the tavern (renown 0); the square is a later guide step.

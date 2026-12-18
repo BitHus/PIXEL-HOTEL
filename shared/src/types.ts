@@ -624,6 +624,9 @@ export interface Player {
   staged?: boolean;
   /** F5-10 OLD-HAND START: set when a new staged save chose 'skip the guide, open what I had' (staged then false); only such a save may turn staging back on (Settings). Optional, no SAVE bump. */
   oldHand?: boolean;
+  /** L2c THE CARNIVAL PET THAT FOLLOWS YOU (companion.ts): the carnival pet (CARNIVAL_PET_IDS) walking with you; it stays a bag item.
+   *  Missing = nobody out. Optional, no SAVE bump. */
+  companion?: string;
 }
 
 export interface SeenEntry {

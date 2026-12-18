@@ -19,6 +19,25 @@ describe('minigame bus', () => {
   });
 });
 
+describe('the next paid round', () => {
+  it('a restart goes to the carnival only while it offers the next round', async () => {
+    const { againLabel, offerPaidAgain, paidAgain, PAID_AGAIN_LABEL } = await import('./minigameBus.ts');
+    let n = 0;
+    expect(againLabel('mug_tower', 'Play again')).toBe('Play again');
+    expect(paidAgain('mug_tower')).toBe(false); // free practice in the tavern
+    offerPaidAgain('mug_tower', () => n++);
+    expect(againLabel('mug_tower', 'Play again')).toBe(PAID_AGAIN_LABEL);
+    expect(againLabel('bowling', 'New game')).toBe('New game');
+    expect(paidAgain('mug_tower')).toBe(true);
+    expect(n).toBe(1);
+    expect(paidAgain('mug_tower')).toBe(false); // taken once: a second press waits for the next offer
+    offerPaidAgain('darts', () => n++);
+    offerPaidAgain('darts', null);
+    expect(paidAgain('darts')).toBe(false);
+    expect(n).toBe(1);
+  });
+});
+
 describe('minigame openers', () => {
   it('opens a registered game and says no for an unknown one', async () => {
     const { hasMinigame, openMinigame, registerMinigame } = await import('./minigameBus.ts');

@@ -34,7 +34,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { stageOpen } from '../game/stageStore.ts';
-import { reportMinigame } from '../carnival/minigameBus.ts';
+import { againLabel, PAID_AGAIN_LABEL, paidAgain, reportMinigame } from '../carnival/minigameBus.ts';
 import './bardBeat3d.css';
 
 export interface BardBeat3dHooks {
@@ -133,8 +133,10 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
       b.disabled = phase === 'play';
     }
     listen.disabled = phase === 'play' || !soundOn();
-    again.textContent = phase === 'over' ? 'Play again' : phase === 'play' ? 'Restart' : 'Play';
-    pad.textContent = phase === 'play' ? 'Tap on the beat' : phase === 'over' ? 'Tap to play again' : 'Tap to start';
+    // L2c: after a paid booth round both restarts offer the next ticketed round (minigameBus paidAgain).
+    const paid = phase === 'over' && againLabel('bard_beat', '') === PAID_AGAIN_LABEL;
+    again.textContent = phase === 'over' ? againLabel('bard_beat', 'Play again') : phase === 'play' ? 'Restart' : 'Play';
+    pad.textContent = phase === 'play' ? 'Tap on the beat' : phase === 'over' ? (paid ? `${PAID_AGAIN_LABEL} (tap)` : 'Tap to play again') : 'Tap to start';
     streakEl.textContent = `Streak ${run.streak}`;
     streakEl.classList.toggle('hot', run.streak >= BARD_HUM_STREAK);
     scoreEl.textContent = `Score ${run.score}`;
@@ -193,6 +195,7 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
 
   /** One tap at `now` (performance clock). */
   function tap(now: number): void {
+    if (phase === 'over' && paidAgain('bard_beat')) return;
     if (phase !== 'play') return start(now);
     const before = run.streak;
     const r = bardTap(run, beats, now - t0);
@@ -356,6 +359,7 @@ export function setupBardBeat3d(ui: HTMLElement, h: BardBeat3dHooks) {
   };
   window.addEventListener('keydown', onKey, true);
   again.addEventListener('click', () => {
+    if (phase === 'over' && paidAgain('bard_beat')) return;
     if (phase === 'play') bank();
     start(performance.now());
   });

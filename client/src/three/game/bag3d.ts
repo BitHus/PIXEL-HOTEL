@@ -11,7 +11,7 @@ import type { Realm3d } from '../realm/realm3d.ts';
 import type { RoomView3d } from '../room/roomView.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { setupCatalog3d } from './catalog3d.ts';
-import { setupInventory3d, type HotbarTool } from './inventory3d.ts';
+import { setupInventory3d, type HotbarTool, type Inventory3dHooks } from './inventory3d.ts';
 import { bucketIconUrl, gearIconUrl } from '../../ui/itemIcon.ts';
 import { BUCKET_TOOL } from '../realm/realmWater3d.ts';
 import { CAN_TOOL } from '../realm/realmWatering3d.ts';
@@ -38,6 +38,8 @@ export interface Bag3dHooks {
   onPlayer(p: Player): void;
   /** A style went onto the room you are in (the catalog redrew it). */
   roomRedrawn(): void;
+  /** L2c THE CARNIVAL PET (pet/companion3d.ts): passed to the bag (its Let out / Put away). */
+  companion?: Inventory3dHooks['companion'];
 }
 
 export async function setupBag3d(h: Bag3dHooks) {
@@ -75,6 +77,7 @@ export async function setupBag3d(h: Bag3dHooks) {
       return out;
     },
     pickTool: (id) => h.realm()?.select(id),
+    ...(h.companion ? { companion: h.companion } : {}),
     dropped: h.dropped,
     canOpenDrawer: h.canOpenDrawer,
     onPlayer: (p) => {

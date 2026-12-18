@@ -7,7 +7,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { registerMinigame, reportMinigame } from './minigameBus.ts';
+import { againLabel, paidAgain, registerMinigame, reportMinigame } from './minigameBus.ts';
 
 export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
   const shell = panelShell(ui, 'carnival-panel carnival-darts-panel', 'Three Darts');
@@ -48,6 +48,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
     mark.hidden = true;
     fill.style.height = '0%';
     again.hidden = true;
+    again.textContent = 'Throw again';
     note.textContent = `Press on the board and swipe up. ${CARNIVAL_DARTS_PER_ROUND} darts, the total counts.`;
   }
 
@@ -68,6 +69,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
     note.textContent = `Round over: ${total} points with ${CARNIVAL_DARTS_PER_ROUND} darts.`;
     again.hidden = false;
     reportMinigame('darts', total);
+    again.textContent = againLabel('darts', 'Throw again'); // the next round takes a ticket (the booth offers it)
   }
 
   board.addEventListener('pointerdown', (e) => {
@@ -101,7 +103,10 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
     e.stopPropagation();
     throwDart({ x: 0, y: 1 }, 0.5 + 0.5 * Math.abs(Math.sin(performance.now() / 600)));
   });
-  again.addEventListener('click', reset);
+  again.addEventListener('click', () => {
+    if (thrown >= CARNIVAL_DARTS_PER_ROUND && paidAgain('darts')) return;
+    reset();
+  });
   closeBtn.addEventListener('click', () => panels.close());
 
   panels.add('carnivalDarts', shell.el, reset);
