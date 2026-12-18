@@ -4,9 +4,9 @@
 // only PICKS it: the info bar at the foot names it (rank colour), explains it in one line and shows the price and what you own, with
 // Back and Buy beside it. Buy runs the SAME hooks as the old tab view (catalogPanel.ts), so every buy still asks first (confirmBuy).
 // Packs: a pack tile opens that pack's full card (everything inside and the rank odds, the fairness rule) before Buy can be pressed.
-// Escape / Back = one step back (picked thing, then one level, then the panel closes). The last open category is kept per session.
+// Escape / Back = one step back (picked thing, then one level, then the panel closes). It opens on its first page every time (18 Dec).
 // The old tab view stays the fallback (?shophub=0) until the tester has seen this one; both give a CatalogPanel.
-import { drawWhenShown } from './lazyDraw.ts';
+import { drawWhenShown, PANEL_SHOW_EVENT } from './lazyDraw.ts';
 import {
   BLOCK_PACK, PACK_TYPES, SEED_PACK, SHOP_HUB, buildHub, fitsRoomKind, getBlockType, getFurnitureType, hubBack, hubColumns, hubCountText, hubIsNew,
   hubResolve, hubSearch, shopGoods, styleKey, HUB_TAB_PATHS, CROP_TYPES,
@@ -36,25 +36,6 @@ export interface ShopHubOptions extends CatalogOptions {
   openEvent?(seasonId: string): void;
   /** Escape at the hub's first page (default: nothing, the game's own Escape closes the panel). */
   close?(): void;
-}
-
-const MEMORY_KEY = 'pb_hub_path';
-
-function recall(): string[] {
-  try {
-    const v: unknown = JSON.parse(globalThis.sessionStorage?.getItem(MEMORY_KEY) ?? '[]');
-    return Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
-}
-
-function remember(path: readonly string[]): void {
-  try {
-    globalThis.sessionStorage?.setItem(MEMORY_KEY, JSON.stringify(path));
-  } catch {
-    /* private window: the hub just opens on its first page */
-  }
 }
 
 const SEEN_KEY = 'pb_hub_seen';
@@ -104,7 +85,8 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   const goods = shopGoods(packsOnly);
   const byKey = new Map(goods.map((g) => [g.key, g]));
   let tiles: HubTile[] = [];
-  let path: string[] = recall();
+  // FIRST HOUR 18 DEC: the Catalog opens on its first page every time (it reopened inside the last sub-page; a cold player was lost).
+  let path: string[] = [];
   let picked: HubGood | null = null;
   let query = '';
   let gems = 0;
@@ -176,7 +158,6 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     picked = null;
     query = '';
     search.value = '';
-    remember(path);
     draw(true);
   };
   const back = (): boolean => {
@@ -286,6 +267,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     const c = el('button', `shop-card hub-card${has ? ' owned' : poor ? ' poor' : ''}${picked?.key === g.key ? ' on' : ''}`);
     c.type = 'button';
     c.dataset.kind = g.kind;
+    c.dataset.id = g.id; // FIRST HOUR 18 DEC: the decorate step marks the candle stand by its id
     // T13B-4: the guide's decorate step marks a wall piece inside the catalog (game/guideFocus.ts panelMarkSelectors).
     if (g.kind === 'furniture' && getFurnitureType(g.id).wall === true) c.dataset.wall = '1';
     c.setAttribute('aria-pressed', String(picked?.key === g.key));
@@ -406,7 +388,6 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     if (at.length !== path.length) {
       path = at.map((t) => t.id);
       picked = null;
-      remember(path);
     }
     if (picked && !scope.goods.includes(picked)) picked = null;
     const here = at[at.length - 1] ?? null;
@@ -415,7 +396,11 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     if (here) {
       const steps = [{ name: 'Catalog', go: () => go([]) }, ...at.map((t, i) => ({ name: t.name, go: () => go(path.slice(0, i + 1)) }))];
       if (picked?.kind === 'pack') steps.push({ name: picked.name, go: () => undefined });
-      out.push(hubCrumbs(steps, () => void back()));
+      // FIRST HOUR 18 DEC: the Back chip goes up one level in ONE tap (a lit thing is let go on the way; Escape still unpicks first).
+      out.push(hubCrumbs(steps, () => {
+        if (picked && picked.kind !== 'pack') picked = null;
+        void back();
+      }));
       if (scope.available) out.push(furnitureFilter());
     }
     if (picked?.kind === 'pack') out.push(packPage(picked));
@@ -478,6 +463,17 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
 
   // PERF 17 DEC: a closed Catalog redraws when it opens, not on every bag change (lazyDraw.ts).
   const redraw = drawWhenShown(shell.el, () => draw(false));
+  // FIRST HOUR 18 DEC: every open starts on the first page (a Menu tile or the guide still sends its own path after this).
+  shell.el.addEventListener(PANEL_SHOW_EVENT, () => {
+    if (path.length === 0 && picked === null && query === '') return;
+    path = [];
+    picked = null;
+    query = '';
+    search.value = '';
+    onlyHere = false;
+    buildStyle = null;
+    draw(true);
+  });
 
   return {
     el: shell.el,

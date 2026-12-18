@@ -685,7 +685,13 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   const sitOn = (item: FurnitureItem, tap: Point | null): void => {
     void api.sit(item.uid, tap ?? undefined).then((r) => {
-      if (!r) return toast('That seat cannot be reached.');
+      // FIRST HOUR 18 DEC (tester: the first floor tap after the intro hit a chair and only said 'That seat cannot be reached.'):
+      // a seat that cannot be taken (a guest's, or boxed in) walks to the tapped spot like a floor tap; the line is the last resort.
+      if (!r) {
+        const to = tap ?? { x: item.x, y: item.y };
+        void api.walk(to).then((path) => (path && path.length > 0 ? me.follow(path, null) : toast('That seat cannot be reached.')));
+        return;
+      }
       me.follow(r.path, () => me.sit(r.seat, YAW[r.seat.facing], seatHeight(item.typeId)));
     });
   };

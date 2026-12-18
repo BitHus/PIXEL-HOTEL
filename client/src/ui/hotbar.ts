@@ -48,7 +48,14 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
     plate.hidden = n === '';
     // Centred over the chosen slot (the bar is the plate's offset parent).
     const slot = selected === null ? undefined : slots[selected]?.root;
-    if (slot) plate.style.left = `${slot.offsetLeft + slot.offsetWidth / 2}px`;
+    if (!slot) return;
+    // FIRST HOUR 18 DEC (tester: 'Turnip seeds x3' over the first slot ran off the left edge): the plate stays 4 px inside the screen.
+    const want = slot.offsetLeft + slot.offsetWidth / 2;
+    const half = plate.offsetWidth / 2;
+    const barLeft = bar.getBoundingClientRect().left;
+    const lo = 4 + half - barLeft;
+    const hi = window.innerWidth - 4 - half - barLeft;
+    plate.style.left = `${half > 0 && lo <= hi ? Math.min(hi, Math.max(lo, want)) : want}px`;
   };
   const slots: { root: HTMLElement; img: HTMLImageElement; count: HTMLElement }[] = [];
   for (let i = 0; i < HOTBAR_SLOTS; i++) {

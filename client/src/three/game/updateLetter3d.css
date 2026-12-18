@@ -10,7 +10,9 @@
   position: fixed;
   top: 0;
   left: 0;
-  z-index: 38;
+  /* FIRST HOUR 18 DEC (tester: Quill hovered ON the guide chip): under the guide card (z 12) and the disc (37); the letter sinks
+     into the disc instead of over it. */
+  z-index: 11;
   width: 72px;
   height: 72px;
   pointer-events: none;

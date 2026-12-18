@@ -56,6 +56,9 @@ export function tavernPieceCount(roomKind: string, items: readonly { typeId: str
 /** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */
 export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag', short: 'Go to the tavern' } as const;
 
+/** FIRST HOUR 18 DEC: the 'buy' line: the Catalog's First buys tile and its cheapest piece (the candle stand, any tavern piece ticks). */
+export const DECORATE_BUY = { line: 'Tap Catalog, First buys, then the candle stand', short: 'Buy a candle' } as const;
+
 /** True when the step's line is the 'go into the tavern' one: a piece in the bag (no ghost out) while away from the tavern. */
 export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {
   return !inTavern && (phase === 'bag' || phase === 'leave_build');
@@ -67,7 +70,8 @@ export function decorateLine(phase: DecoratePhase, inTavern = true): { line: str
   if (decorateAway(phase, inTavern)) return DECORATE_AWAY;
   switch (phase) {
     case 'buy':
-      return null;
+      // FIRST HOUR 18 DEC (tester: the pill said only 'Decorate' and the player opened Build, which lists placed pieces): name the path.
+      return DECORATE_BUY;
     case 'bag':
       return { line: 'Open your bag, tap the piece, then Place', short: 'Open your bag' };
     case 'leave_build':

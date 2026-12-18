@@ -33,5 +33,7 @@ describe('guideShort (folded pill)', () => {
     expect(guideShort('zzz', 'Stack three red blocks')).toBe('Stack three red');
     expect(guideShort(null, 'Climb up to the roof')).toBe('Climb up');
     expect(guideShort(null, "Walk to your tavern's lit door")).toBe('To the tavern');
+    // FIRST HOUR 18 DEC: the land door line never folds to 'Go out' (it read like a pantry door).
+    expect(guideShort(null, 'Through the garden door to your land')).toBe('To your land');
   });
 });
