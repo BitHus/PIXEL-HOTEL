@@ -6,7 +6,12 @@ import { placeRealmBlock, writeRealmCell } from './place.ts';
 import { hitRealmBlock } from './punch.ts';
 import { newRealm } from './state.ts';
 import { flat, realmKit } from './testKit.ts';
-import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, realmWaterFlow, waterBodyAt } from './water.ts';
+import { basinOf, changeLeaks, fillBucket, holdsWater, pourBucket, realmWaterFlow, runoffAt, scoopTakes, waterBodyAt } from './water.ts';
+import { world2 } from './gen2/world.ts';
+import { pondOf } from './pond.ts';
+import { realmKey } from './state.ts';
+import { REALM_BUCKET_CAP } from '../config/realmWater.ts';
+import type { GameState } from '../gameState.ts';
 import { catchValue, waterCatchTable, waterTierOf, WATER_TIERS } from './waterFish.ts';
 
 /** A flat grid with a 2 x 1 hole dug in the grass at (4..5, 3, 4). */
@@ -116,7 +121,9 @@ describe('gen 2 runoff', () => {
     expect(stream).toContainEqual({ ...bank, y: bank.y - 1, step: 2 });
     expect(getCell(g, bank.x, bank.y, bank.z)).toBe(R_AIR);
     expect(waterBodyAt(state.realm, g, source)?.surface).toEqual([source]);
-    expect(fillBucket(state, g, bank, null)).toEqual({ ok: false, problem: 'no_water' });
+    // BUCKET 18 DEC: the stream itself (or its bed) is never scooped: only its source.
+    expect(fillBucket(state, g, bank, null)).toEqual({ ok: false, problem: 'running_water' });
+    expect(fillBucket(state, g, { ...bank, y: bank.y - 1 }, null)).toEqual({ ok: false, problem: 'running_water' });
     const loaded = decodeRealm(state.realm);
     expect(realmWaterFlow(loaded, state.realm)).toEqual(stream);
     const dam = placeRealmBlock(state, g, { ...bank, z: bank.z + 1, n: [0, 0, -1] }, 'stone', 6000, null);
@@ -126,6 +133,71 @@ describe('gen 2 runoff', () => {
     if (!scooped.ok) throw new Error(scooped.problem);
     expect(scooped.state.realm).toMatchObject({ water: [], bucket: 1 });
     expect(realmWaterFlow(loaded, scooped.state.realm)).not.toContainEqual(expect.objectContaining(bank));
+  });
+});
+
+describe('BUCKET 18 DEC: what a scoop takes', () => {
+  /** A gen 2 land with a bucket (empty) and every natural body (one cell each, surface size). */
+  function land(seed: number) {
+    const { s } = realmKit({ stone: 1 }, 2);
+    const realm = newRealm(seed, undefined, 2);
+    const state: GameState = { ...s, player: { ...s.player, gear: [...s.player.gear, 'bucket'] }, realm: { ...realm, bucket: 0 } };
+    const g = decodeRealm(state.realm);
+    const bodies: { at: { x: number; y: number; z: number }; surface: number; capped: boolean }[] = [];
+    const seen = new Set<string>();
+    for (let i = g.cells.indexOf(R_WATER); i >= 0; i = g.cells.indexOf(R_WATER, i + 1)) {
+      const at = { x: i % g.w, z: Math.floor(i / g.w) % g.d, y: Math.floor(i / (g.w * g.d)) };
+      if (seen.has(realmKey(at))) continue;
+      const b = waterBodyAt(state.realm, g, at)!;
+      for (const k of b.cells) seen.add(k);
+      bodies.push({ at, surface: b.surface.length, capped: b.capped });
+    }
+    return { state, g, bodies };
+  }
+
+  it('a small natural puddle really goes: the cell is air, saved in the chunk diff, and the bucket is full', () => {
+    const { state, g, bodies } = land(123);
+    const well = world2(123).sites.find((s) => s.kind === 'well')!.plot;
+    const puddle = bodies.find((b) => b.surface === 1 && !(b.at.x >= well.x0 && b.at.x < well.x0 + well.w && b.at.z >= well.z0 && b.at.z < well.z0 + well.d));
+    expect(puddle).toBeDefined();
+    const at = puddle!.at;
+    expect(scoopTakes(state.realm, g, at)).toBe('puddle');
+    const res = fillBucket(state, g, at, null);
+    if (!res.ok) throw new Error(res.problem);
+    expect(res).toMatchObject({ natural: false, puddle: true });
+    expect(res.state.realm.bucket).toBe(REALM_BUCKET_CAP);
+    expect(res.state.realm.water ?? []).toEqual([]);
+    expect(getCell(g, at.x, at.y, at.z)).toBe(R_AIR);
+    expect(getCell(decodeRealm(res.state.realm), at.x, at.y, at.z)).toBe(R_AIR); // saved: the reload keeps it gone
+    // Poured back it is a made cell like any other, and scooped again.
+    const back = pourBucket(res.state, g, at, null, 0);
+    if (!back.ok) throw new Error(back.problem);
+    expect(scoopTakes(back.state.realm, g, at)).toBe('placed');
+  });
+
+  it('the well, the W6 pond and big water (lake, sea) never run out', () => {
+    const { state, g, bodies } = land(123);
+    const well = world2(123).sites.find((s) => s.kind === 'well')!.plot;
+    const wellCell = bodies.find((b) => b.at.x >= well.x0 && b.at.x < well.x0 + well.w && b.at.z >= well.z0 && b.at.z < well.z0 + well.d)!.at;
+    const pond = pondOf(state.realm);
+    const pondCell = { x: pond.x0, y: pond.level, z: pond.z0 };
+    const sea = bodies.find((b) => b.capped)!.at;
+    for (const c of [wellCell, pondCell, sea]) {
+      expect(getCell(g, c.x, c.y, c.z)).toBe(R_WATER);
+      expect(scoopTakes(state.realm, g, c)).toBeNull();
+      const res = fillBucket(state, g, c, null);
+      if (!res.ok) throw new Error(res.problem);
+      expect(res.natural).toBe(true);
+      expect(res.state.realm.bucket).toBe(REALM_BUCKET_CAP);
+      expect(getCell(g, c.x, c.y, c.z)).toBe(R_WATER);
+      expect(res.state.realm.chunks).toEqual(state.realm.chunks);
+    }
+  });
+
+  it('runoffAt is gen 2 only', () => {
+    const g = hole();
+    setCell(g, 4, 3, 4, R_WATER);
+    expect(runoffAt(g, { water: ['4,3,4'], plants: {} }, { x: 5, y: 3, z: 4 })).toBe(false);
   });
 });
 

@@ -43,6 +43,7 @@ export const WATER_REFUSALS: Readonly<Record<string, string>> = {
   water_cap: 'Your land holds no more poured water.',
   body_cap: 'This pond is as big as a made pond gets.',
   no_water: 'There is no water there.',
+  running_water: 'That water is running: scoop it where it comes from.',
   no_bucket: 'Forge a bucket at the forge first.',
   bucket_empty: 'The bucket is empty: fill it at any water.',
   bucket_full: 'The bucket is full: pour it out first.',
@@ -72,6 +73,9 @@ export interface RealmWater3dHooks {
   pond?: Lake3d['pond'];
   /** The bucket's water changed (the hotbar slot's marker). */
   bagChanged(): void;
+  /** BUCKET 18 DEC: re-read the realm after a pour or scoop (saved water keys, chunk diffs); the gen 2 runoff is synced from it, so a
+   *  scooped source drains its stream and a pour starts one. */
+  refresh(changed: readonly { cx: number; cz: number }[]): Promise<void>;
   /** A splash / pour voice. */
   sound(kind: 'scoop' | 'pour'): void;
   /** The realm is still on screen. */
@@ -97,8 +101,8 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     else if (text) h.toast(text);
   }
 
-  /** The API's answer on the client grid and the water mesh. */
-  function apply(res: RealmWaterResult): void {
+  /** The API's answer on the client grid and the water mesh; then the realm is re-read so the runoff follows (BUCKET 18 DEC). */
+  async function apply(res: RealmWaterResult): Promise<void> {
     const g = h.grid();
     if (!g || (res.kind !== 'filled' && res.kind !== 'poured')) return;
     const c = res.cell;
@@ -110,6 +114,13 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
     h.walker()?.faceTo(c.x + 0.5, c.z + 0.5);
     h.sound(res.kind === 'poured' ? 'pour' : 'scoop');
     h.bagChanged();
+    if (res.changed.length === 0) return;
+    const before = h.water()?.flowCount() ?? 0;
+    await h.refresh(res.changed);
+    if (!h.active()) return;
+    const after = h.water()?.flowCount() ?? 0;
+    if (res.kind === 'filled' && res.puddle) h.toast(after < before ? 'You scooped up the puddle, and its trickle dries up.' : 'You scooped up the puddle.');
+    else if (res.kind === 'filled' && after < before) h.toast('The stream it fed dries up.');
   }
 
   /** One bucket use: scoop at `hit` (empty bucket) or pour through the face `hit` (full). A 'walk' walks closer and tries once more. */
@@ -128,7 +139,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
       return;
     }
     if (res.kind === 'refused') return say(res.problem);
-    apply(res);
+    await apply(res);
     if (res.kind === 'poured' && res.body.surface.length === REALM_FISH_MIN_SURFACE && res.body.home) h.toast(res.renown ? `Big enough for fish now: cast a line! ${res.renown.text}` : 'Big enough for fish now: cast a line!');
     else if (res.kind === 'poured' && res.renown) h.toast(res.renown.text); // WG8b: the first made pond that fishes
   }
@@ -190,6 +201,18 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
   }
 
 
+  /** BUCKET 18 DEC: runoff (mesh only) in front of / beside the avatar: the Action button then says to scoop the source instead. */
+  function runoffInFront(): boolean {
+    const w = h.walker();
+    const flows = h.water()?.flowsAt;
+    if (!w || !flows) return false;
+    const f = feetCell(w.body);
+    const ahead = { x: Math.floor(w.body.x + w.facing.x * 0.9), z: Math.floor(w.body.z + w.facing.z * 0.9) };
+    for (const col of [ahead, { x: f.x + 1, z: f.z }, { x: f.x - 1, z: f.z }, { x: f.x, z: f.z + 1 }, { x: f.x, z: f.z - 1 }])
+      for (let y = f.y + 1; y >= Math.max(1, f.y - 3); y--) if (flows(col.x, y, col.z)) return true;
+    return false;
+  }
+
   /** The face the Action button pours through: the open cell in front (on the ground there), seen from above. */
   function pourInFront(): Face | null {
     const g = h.grid();
@@ -246,6 +269,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
       } else {
         const c = waterInFront();
         if (c) void useBucket({ ...c, n: [0, 1, 0] });
+        else if (runoffInFront()) say('running_water');
         else h.toast('Face some water to fill the bucket.');
       }
     },

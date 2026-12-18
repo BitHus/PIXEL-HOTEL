@@ -6,7 +6,7 @@ import { toolKind } from './realmInput3d.ts';
 
 describe('realm water play', () => {
   it('says something friendly for every water problem the rules can give', () => {
-    for (const p of ['leaks', 'holds_water', 'scoop_top', 'too_deep', 'water_cap', 'body_cap', 'no_water', 'no_bucket', 'bucket_empty', 'bucket_full', 'too_small', 'reach', 'taken', 'tree', 'protected']) {
+    for (const p of ['leaks', 'holds_water', 'scoop_top', 'too_deep', 'water_cap', 'body_cap', 'no_water', 'running_water', 'no_bucket', 'bucket_empty', 'bucket_full', 'too_small', 'reach', 'taken', 'tree', 'protected']) {
       expect(WATER_REFUSALS[p], p).toBeTruthy();
       expect(WATER_REFUSALS[p]).not.toMatch(/_/); // never an id
     }
@@ -80,5 +80,50 @@ describe('casting from a water gauge', () => {
     expect(h.follow).toHaveBeenCalledTimes(1);
     expect(h.castAt).not.toHaveBeenCalled();
     expect(h.toast).toHaveBeenCalledWith(WATER_REFUSALS.reach);
+  });
+});
+
+describe('BUCKET 18 DEC: a scoop re-reads the realm so the runoff follows', () => {
+  function play(res: object, flowAfter: number) {
+    const grid = newGrid(2, 17, 16);
+    let flow = 6;
+    const refresh = vi.fn(async () => { flow = flowAfter; });
+    const toast = vi.fn(), bagChanged = vi.fn();
+    const water = createRealmWater3d({
+      api: { getRealmBucket: async () => ({ owned: true, water: 0 }), realmFill: vi.fn(async () => res) },
+      grid: () => grid, walker: () => ({ faceTo: vi.fn() }), water: () => ({ changed: vi.fn(), flowCount: () => flow, flowsAt: () => false }),
+      fx: () => null, active: () => true, sound: vi.fn(), toast, bagChanged, refresh,
+    } as unknown as RealmWater3dHooks);
+    return { water, refresh, toast, bagChanged };
+  }
+  const hit: Face = { x: 3, y: 5, z: 3, n: [0, 1, 0] };
+  const flush = () => new Promise((r) => setTimeout(r, 0));
+
+  it('a scooped source drains its stream (refresh with the changed chunks, a short toast)', async () => {
+    const h = play({ kind: 'filled', cell: hit, natural: false, bucket: 1, changed: [{ cx: 0, cz: 0 }] }, 0);
+    await h.water.sync();
+    h.water.tap(hit, BUCKET_TOOL, false);
+    await flush();
+    expect(h.refresh).toHaveBeenCalledWith([{ cx: 0, cz: 0 }]);
+    expect(h.toast).toHaveBeenCalledWith('The stream it fed dries up.');
+    expect(h.water.slot()).toEqual({ full: true });
+  });
+
+  it('natural water that stays changes no chunk: no re-read, no toast', async () => {
+    const h = play({ kind: 'filled', cell: hit, natural: true, bucket: 1, changed: [] }, 6);
+    await h.water.sync();
+    h.water.tap(hit, BUCKET_TOOL, false);
+    await flush();
+    expect(h.refresh).not.toHaveBeenCalled();
+    expect(h.toast).not.toHaveBeenCalled();
+    expect(h.bagChanged).toHaveBeenCalled();
+  });
+
+  it('a natural puddle says it is gone', async () => {
+    const h = play({ kind: 'filled', cell: hit, natural: false, puddle: true, bucket: 1, changed: [{ cx: 0, cz: 0 }] }, 6);
+    await h.water.sync();
+    h.water.tap(hit, BUCKET_TOOL, false);
+    await flush();
+    expect(h.toast).toHaveBeenCalledWith('You scooped up the puddle.');
   });
 });

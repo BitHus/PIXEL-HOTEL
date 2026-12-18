@@ -87,6 +87,10 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(C(0.016, 0.026, 0.22, 6), metal('orange'), 0, -0.12, 0.17, -0.9);
     a(C(0.045, 0.02, 0.05, 8), metal('rust'), 0, -0.05, 0.25, -0.9);
   },
+  // BUCKET 18 DEC: the realm's water bucket hangs from the fist by its bail like the can: an iron-hooped oak pail; FULL = a bright water
+  // disc just under the rim (empty = the dark inside shows). HOOK for the artist: polish freely, keep the two ids.
+  bucket: (a) => bucketParts(a, false),
+  bucket_full: (a) => bucketParts(a, true),
   ladle: (a) => {
     a(B(0.03, 0.34, 0.03), 'oak', 0, 0.1, 0.03);
     a(new THREE.SphereGeometry(0.06, 8, 6, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), metal('silver'), 0, 0.3, 0.06);
@@ -108,6 +112,17 @@ const BUILD: Record<HeldId, (a: Add) => void> = {
     a(new THREE.SphereGeometry(0.055, 8, 6), 'crimson', 0.03, -0.3, 0.1);
   },
 };
+
+function bucketParts(a: Add, full: boolean): void {
+  a(C(0.12, 0.095, 0.19, 12), 'oak', 0, -0.2, 0.03);
+  a(C(0.125, 0.125, 0.025, 12), metal('slate'), 0, -0.13, 0.03);
+  a(C(0.1, 0.1, 0.022, 12), metal('slate'), 0, -0.27, 0.03);
+  // The body's top is at -0.105: the inside disc sits just over it (empty = dark wood), the water a little higher and brighter.
+  a(C(0.105, 0.105, 0.012, 12), full ? mat('cyan', 0.6) : 'walnut', 0, full ? -0.094 : -0.1, 0.03);
+  a(B(0.012, 0.13, 0.012), metal('steel'), 0.11, -0.07, 0.03, 0, 0.35);
+  a(B(0.012, 0.13, 0.012), metal('steel'), -0.11, -0.07, 0.03, 0, -0.35);
+  a(B(0.1, 0.014, 0.014), metal('steel'), 0, -0.01, 0.03);
+}
 
 /** Turn (rx, radians) of a held item about the hand's x axis: built along +y, the blade continues the forearm 0.8 rad forward (the
  *  slash in pose3d.ts SWING reads with it). FIXLIST S-4: between slashes pose3d.ts SWORD_HOLD turns the wrist so the blade stands up. */
