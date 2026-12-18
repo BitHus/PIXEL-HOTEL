@@ -29,8 +29,3 @@ export function landCardFacts(e: Entry, f: LandFacts): BookFact[] {
   if (!e.counted) facts.push({ label: 'Sighting', value: 'Kept on this device. Does not count.' });
   return facts;
 }
-
-/** The head line of the tab: the counted share. */
-export const landFoundLine = (found: number, total: number): string => `${found} / ${total} found`;
-/** The second head line: the sightings of this device. */
-export const landSightingsLine = (found: number, total: number): string => `Sightings: ${found} / ${total}`;

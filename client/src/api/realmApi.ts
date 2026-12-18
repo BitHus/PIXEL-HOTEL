@@ -19,6 +19,7 @@ import {
   decodeRealm,
   discoverLandmarks,
   discoverLanterns,
+  visitMushroomRing,
   LANTERN_HUNT_COUNT,
   lanternLine,
   lanternSpots,
@@ -382,11 +383,18 @@ export const realmApi = {
         total: LANTERN_HUNT_COUNT,
         found: have.length,
         newly: lt.newly,
-        line: lt.newly.length > 0 ? lanternLine(have.length) : null,
+        line: lt.newly.length > 0 ? lanternLine() : null,
         spots: lanternSpots(2, h.state.realm.seed).map((p) => ({ i: p.i, x: p.x, y: p.y, z: p.z, found: have.includes(p.i) })),
       };
     }
+    // BIG-LAND-4 THE MUSHROOM RING: standing in it asks once a UTC day whether it leaves its gift (a realm drop in the middle).
+    let ring: RealmDropsView['ring'];
+    if (h.inRealm && h.state.realm.gen === 2) {
+      const rv = visitMushroomRing(h.state, realmApi.body(h), now, h.rng);
+      if (rv.state !== h.state) realmApi.commitRealm(h, rv.state);
+      if (rv.inRing) ring = { gift: rv.gift };
+    }
     const landmarks = lm?.found.map((d) => ({ id: d.id, name: d.name, line: d.line, gift: d.gift })) ?? [];
-    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}) };
+    return { drops: [...h.state.realm.drops], picked: r.picked, gains, bagFull: r.full.length > 0, banked: r.banked, ...(landmarks.length > 0 ? { landmarks } : {}), ...(lanterns ? { lanterns } : {}), ...(ring ? { ring } : {}) };
   },
 };

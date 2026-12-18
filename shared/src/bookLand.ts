@@ -1,7 +1,9 @@
 // LW13 BOOK OF THE LAND (docs/PLAN-LIVELY-WORLDS-4DEC.md LW13): the Book's "Land" tab, the to-do list of the land. Pure.
 // TWO kinds of entry:
-//  - COUNTED (their fact is in the save, so they count for the tab's percent): the landmarks (RealmState.landmarks), the lantern glimmers
-//    (RealmState.lanternHunt) and the daily find kinds (Player.seen 'find:<kind>', written by claimDailyFind; no SAVE bump).
+//  - COUNTED (their fact is in the save): the landmarks (RealmState.landmarks), the WILD FINDS (BIG-LAND-4: a find block in Player.seen,
+//    written by the ledger when it first came into the bag) and the daily find kinds (Player.seen 'find:<kind>', written by claimDailyFind).
+//    BIG-LAND-4 (owner 18 Dec: no counters on the land): the lantern glimmers are no longer entries (a numbered list was a counter); the
+//    tab shows no group counts (client bookPanel.ts).
 //  - SIGHTINGS (critters, weather): only the client can see them, so they live on the DEVICE (a small list the client keeps), are shown
 //    with "???" until seen and NEVER count for the percent or a reward.
 // The tab is its own list (not a BookTab): it is not part of the Book's whole percent, the "New!" marks or the skill points.
@@ -12,20 +14,21 @@ import { BOOK_REWARD_STEPS, LAND_SIGHTINGS_MAX, LAND_WEATHER_SEEN_MIN } from './
 import type { GameState } from './gameState.ts';
 import { FIND_KINDS, findSeenKey } from './realm/dailyFinds.ts';
 import { LANDMARKS } from './realm/landmarks.ts';
-import { LANTERN_HUNT_COUNT, lanternsFound } from './realm/lanternHunt.ts';
+import { lanternsFound } from './realm/lanternHunt.ts';
 import type { LifeFlags } from './realm/lifeFlags.ts';
 import type { Weather } from './realm/sky.ts';
 import type { SeenMap } from './types.ts';
+import { WILD_FIND_DEFS } from './wildFindTypes.ts';
 
-export type LandGroup = 'landmark' | 'lantern' | 'find' | 'critter' | 'weather';
-export const LAND_GROUPS: readonly LandGroup[] = ['landmark', 'lantern', 'find', 'critter', 'weather'];
-export const LAND_GROUP_NAMES: Record<LandGroup, string> = { landmark: 'Landmarks', lantern: 'Lanterns', find: 'Daily finds', critter: 'Critters', weather: 'Weather' };
+export type LandGroup = 'landmark' | 'wild' | 'find' | 'critter' | 'weather';
+export const LAND_GROUPS: readonly LandGroup[] = ['landmark', 'wild', 'find', 'critter', 'weather'];
+export const LAND_GROUP_NAMES: Record<LandGroup, string> = { landmark: 'Landmarks', wild: 'Wild finds', find: 'Daily finds', critter: 'Critters', weather: 'Weather' };
 /** The groups whose facts are in the save: only these count for the percent. */
-const COUNTED: readonly LandGroup[] = ['landmark', 'lantern', 'find'];
+const COUNTED: readonly LandGroup[] = ['landmark', 'wild', 'find'];
 
 export const LAND_TAB_NAME = 'Land';
 /** Shown on an old (generator 1) land. */
-export const LAND_TAB_OLD_LAND = 'This old land has no landmarks, lanterns or daily finds.';
+export const LAND_TAB_OLD_LAND = 'This old land has no landmarks, wild finds or daily finds.';
 export const LAND_TAB_INFO = 'What you found on your land. Sightings are kept on this device and do not count.';
 
 interface NamedRow {
@@ -39,7 +42,6 @@ const D = data as unknown as {
   critters: NamedRow[];
   weather: NamedRow[];
   findLines: Record<string, string>;
-  lanternLine: string;
   hints: Record<LandGroup, string>;
   rewards: LandReward[];
   proposed: { percent: number; gems: number }[];
@@ -49,7 +51,7 @@ export const LAND_CRITTERS: readonly NamedRow[] = D.critters;
 export const LAND_WEATHER: readonly NamedRow[] = D.weather;
 
 export interface LandEntry {
-  /** '<group>:<id>' ("landmark:old_well", "lantern:0", "find:glint", "critter:frog", "weather:rain"); unique in the tab. */
+  /** '<group>:<id>' ("landmark:old_well", "wild:wild_bush", "find:glint", "critter:frog", "weather:rain"); unique in the tab. */
   key: string;
   id: string;
   group: LandGroup;
@@ -68,7 +70,7 @@ const entry = (group: LandGroup, id: string, name: string, line: string, rare = 
 
 const ENTRIES: readonly LandEntry[] = [
   ...LANDMARKS.map((l) => entry('landmark', l.id, l.name, l.line)),
-  ...Array.from({ length: LANTERN_HUNT_COUNT }, (_, i) => entry('lantern', String(i), `Lantern glimmer ${i + 1}`, D.lanternLine)),
+  ...WILD_FIND_DEFS.map((f) => entry('wild', f.id, f.name, f.line, f.rank === 'rare')),
   ...FIND_KINDS.map((k) => entry('find', k.id, k.name, D.findLines[k.id] ?? '')),
   ...LAND_CRITTERS.map((c) => entry('critter', c.id, c.name, c.line, c.rare === true)),
   ...LAND_WEATHER.map((w) => entry('weather', w.id, w.name, w.line)),
@@ -132,7 +134,7 @@ export interface LandFacts {
   lanterns: readonly number[];
   seen: SeenMap;
   sightings: LandSightings;
-  /** False = an old (generator 1) land: it has no landmarks, lanterns or daily finds, so the counted entries stay grey there. Missing = true. */
+  /** False = an old (generator 1) land: it has no landmarks, wild finds or daily finds, so the counted entries stay grey there. Missing = true. */
   island?: boolean;
 }
 
@@ -142,7 +144,7 @@ export function landFacts(state: { realm: Pick<GameState['realm'], 'landmarks' |
 
 export interface LandFound {
   found: boolean;
-  /** When first found or seen (0 = not known: a lantern has no time in the save). */
+  /** When first found or seen (0 = not known). */
   at: number;
   /** Daily find kinds only: how many were dug up. */
   count: number;
@@ -156,7 +158,10 @@ export function landEntryFound(e: Pick<LandEntry, 'group' | 'id' | 'key'>, f: La
     const at = f.landmarks[e.id];
     return at === undefined ? NOT : { found: true, at, count: 0 };
   }
-  if (e.group === 'lantern') return f.lanterns.includes(Number(e.id)) ? { found: true, at: 0, count: 0 } : NOT;
+  if (e.group === 'wild') {
+    const s = f.seen[e.id];
+    return s ? { found: true, at: s.firstSeenAt, count: s.count } : NOT;
+  }
   if (e.group === 'find') {
     const s = f.seen[findSeenKey(e.id)];
     return s ? { found: true, at: s.firstSeenAt, count: s.count } : NOT;

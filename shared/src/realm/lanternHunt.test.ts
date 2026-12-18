@@ -47,7 +47,8 @@ describe('DC15 lantern hunt', () => {
     expect(lanternsFound(r.state.realm)).toEqual([1]);
     expect({ ...r.state, realm: s.realm }).toEqual(s);
     expect(discoverLanterns(r.state, { x: p.x, z: p.z }).newly).toEqual([]);
-    expect(lanternLine(2)).toBe('2 of 5 lanterns found.');
+    expect(lanternLine()).toBe('A small lantern lights up here.');
+    expect(lanternLine()).not.toMatch(/\d/); // BIG-LAND-4: no counter on the land
   });
 
   it('ignores junk in the saved list', () => {

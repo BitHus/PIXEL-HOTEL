@@ -5,6 +5,7 @@
 // Three Pocket Barrels count the set trophies taken: 5, 10 and every OPEN set.
 
 import { isFamilyBlock, isFamilySeed } from './blockFamilies.ts';
+import { isWildFindId } from './wildFindTypes.ts';
 import data from '../data/trophies.json';
 import midwinterData from '../data/midwinter.json';
 import { bookEntries, sourceOf } from './book.ts';
@@ -103,6 +104,7 @@ const RIPENED = /_(aged|vintage|reserve)$/;
 export function trophyExcluded(id: string): boolean {
   if (isTrophy(id) || isGoldPiece(id) || id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) return true;
   if (isFamilyBlock(id) || isFamilySeed(id)) return true; // SPLICE TREE S1: the tree's blocks get their own completion (S2); old sets never move
+  if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
   const src = sourceOf(id);
   if (src.includes(midwinterData.label) || /carnival/i.test(src)) return true;
   // A ripened tier of an event-only drink (pinewarm_cider_aged ...) is event-only too.

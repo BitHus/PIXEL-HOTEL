@@ -1,7 +1,7 @@
 import { LAND_GROUPS, landEntries, type LandFacts, RARE_CRITTER_KINDS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { CRITTER_KINDS } from '../three/realm/critterPlan.ts';
-import { landCardFacts, landCardStatus, landFoundLine, landSightingsLine } from './bookLandText.ts';
+import { landCardFacts, landCardStatus } from './bookLandText.ts';
 
 const DEC3 = Date.UTC(2026, 11, 3, 12);
 const none: LandFacts = { landmarks: {}, lanterns: [], seen: {}, sightings: {} };
@@ -14,7 +14,7 @@ describe('landCardStatus (ONE short line per card)', () => {
   });
   it('found cards: Found, Seen, or the dug-up count', () => {
     expect(landCardStatus(of('landmark:old_well'), { ...none, landmarks: { old_well: DEC3 } })).toBe('Found');
-    expect(landCardStatus(of('lantern:0'), { ...none, lanterns: [0] })).toBe('Found');
+    expect(landCardStatus(of('wild:cattails'), { ...none, seen: { cattails: { count: 2, firstSeenAt: DEC3 } } })).toBe('Found');
     expect(landCardStatus(of('find:glint'), { ...none, seen: { 'find:glint': { count: 3, firstSeenAt: DEC3 } } })).toBe('Dug up 3');
     expect(landCardStatus(of('weather:rain'), { ...none, sightings: { 'weather:rain': DEC3 } })).toBe('Seen');
   });
@@ -36,23 +36,19 @@ describe('landCardFacts (the detail sheet)', () => {
     expect(facts.map((x) => x.label)).toEqual(['Kind', 'First found', 'Note']);
     expect(facts[1]!.value).toBe('3 Dec 2026');
   });
-  it('a lantern has no date in the save; a find kind has its count; a sighting says it does not count', () => {
-    expect(landCardFacts(of('lantern:2'), { ...none, lanterns: [2] }).map((x) => x.label)).toEqual(['Kind', 'Note']);
+  it('a wild find has its first date; a find kind has its count; a sighting says it does not count', () => {
+    expect(landCardFacts(of('wild:frost_fern'), { ...none, seen: { frost_fern: { count: 1, firstSeenAt: DEC3 } } }).map((x) => x.label)).toEqual(['Kind', 'First found', 'Note']);
     expect(landCardFacts(of('find:nest'), { ...none, seen: { 'find:nest': { count: 2, firstSeenAt: DEC3 } } }).map((x) => x.label)).toEqual(['Kind', 'Dug up', 'First found', 'Note']);
     const s = landCardFacts(of('critter:rabbit'), { ...none, sightings: { 'critter:rabbit': DEC3 } });
     expect(s.map((x) => x.label)).toEqual(['Kind', 'First seen', 'Note', 'Sighting']);
     expect(s[3]!.value).toMatch(/does not count/i);
-  });
-  it('the head lines', () => {
-    expect(landFoundLine(3, 15)).toBe('3 / 15 found');
-    expect(landSightingsLine(2, 8)).toBe('Sightings: 2 / 8');
   });
 });
 
 describe('the Land tab knows every critter the land draws', () => {
   it('critter ids in bookLand.json = critterPlan CRITTER_KINDS + the WA3 rare kinds (rare rows flagged)', () => {
     expect(landEntries().filter((e) => e.group === 'critter').map((e) => e.id).sort()).toEqual([...CRITTER_KINDS, ...RARE_CRITTER_KINDS].sort());
-    expect(landEntries().filter((e) => e.rare).map((e) => e.id).sort()).toEqual([...RARE_CRITTER_KINDS].sort());
+    expect(landEntries().filter((e) => e.rare && e.group === 'critter').map((e) => e.id).sort()).toEqual([...RARE_CRITTER_KINDS].sort());
     expect(LAND_GROUPS).toContain('critter');
   });
 });

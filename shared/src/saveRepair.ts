@@ -205,6 +205,18 @@ function repairRealm(realm: unknown, player: unknown): { realm: unknown; dropped
       dropped++;
     }
   }
+  // BIG-LAND-4: optional realm.wild (spot id -> time taken) keeps only numeric times; realm.ringDay must be a whole day number.
+  if (realm.wild !== undefined) {
+    const good = isObj(realm.wild) && Object.values(realm.wild).every((t) => typeof t === 'number' && Number.isFinite(t));
+    if (!good) {
+      delete out.wild;
+      dropped++;
+    }
+  }
+  if (realm.ringDay !== undefined && !Number.isInteger(realm.ringDay)) {
+    delete out.ringDay;
+    dropped++;
+  }
   // SPLICE TREE S4: kinds no chunk names any more leave the palette (paletteCompact.ts; nothing is dropped, cells stay the same).
   const kept = dropped > 0 ? out : realm;
   const compact = compactRealmPalette(kept as Parameters<typeof compactRealmPalette>[0]);

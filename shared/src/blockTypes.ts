@@ -6,6 +6,7 @@ import { FAMILY_BLOCKS } from './blockFamilies.ts';
 import type { Icon } from './icons.ts';
 import type { RoomKind } from './room.ts';
 import type { BlockId, MaterialId, Rank } from './types.ts';
+import { WILD_FIND_BLOCKS } from './wildFindTypes.ts';
 
 /** WG10 BLOCK FAMILIES (docs/PLAN-WORLD-GAMEPLAY.md 2): soil (shovel), wood (axe), stone and metal (pickaxe), glass (any tool). */
 export const BLOCK_FAMILIES = ['soil', 'wood', 'stone', 'glass', 'metal'] as const;
@@ -88,8 +89,9 @@ export interface BlockCell {
   open?: boolean;
 }
 
-/** blocks.json (hand-written, never reordered) and then the SPLICE TREE blocks (blockFamilies.ts, docs/PLAN-SPLICE-TREE.md). */
-export const BLOCK_TYPES: BlockType[] = [...(blockData as BlockType[]), ...FAMILY_BLOCKS];
+/** blocks.json (hand-written, never reordered), then the SPLICE TREE blocks (blockFamilies.ts, docs/PLAN-SPLICE-TREE.md), then the
+ *  BIG-LAND-4 wild finds (wildFindTypes.ts; last, so no earlier block moves). */
+export const BLOCK_TYPES: BlockType[] = [...(blockData as BlockType[]), ...FAMILY_BLOCKS, ...WILD_FIND_BLOCKS];
 
 const BY_ID = new Map(BLOCK_TYPES.map((b) => [b.id as string, b]));
 

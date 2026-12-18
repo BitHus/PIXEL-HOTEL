@@ -226,6 +226,9 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'dock_planks' | 'pale_gravel' | 'landing_stairs'
   | 'limewash' | 'grape_trellis' | 'terracotta_edge'
   | 'shell_tile' | 'rope_post' | 'sea_brick' | 'granite'
+  // BIG-LAND-4 WILD FINDS (shared/data/wildFinds.json): natural build pieces of the land, by biome, and the mushroom ring's gift.
+  | 'wild_bush' | 'berry_bush' | 'clover_patch' | 'wildflowers' | 'golden_clover' | 'reed_bundle' | 'cattails' | 'sea_pebbles' | 'driftwood_log'
+  | 'pearl_shell' | 'pine_shrub' | 'frost_fern' | 'frosted_stone' | 'ice_crystal' | 'fairy_cap'
   // SPLICE TREE S1 (shared/data/blockFamilies.json): bases, work agents and the worked stone blocks.
   | 'sand' | 'chalk' | 'flint' | 'mortar' | 'grit' | 'lichen'
   | 'stone_bricks' | 'granite_bricks' | 'sandstone_bricks' | 'chalk_bricks' | 'flint_wall' | 'marble_bricks'

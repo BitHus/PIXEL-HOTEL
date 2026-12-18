@@ -55,6 +55,8 @@ export interface RealmDrops3dHooks {
   stoneFound?(): void;
   harvestTrip?(crop: CropType): void;
   onLand(): boolean;
+  /** BIG-LAND-4 THE MUSHROOM RING: every drops step says whether the avatar stands in it (null = not) and the gift it left, if any. */
+  ring?(v: RealmDropsView['ring'] | null): void;
 }
 
 const glowGeo = new THREE.RingGeometry(0.2, 0.3, 24).rotateX(-Math.PI / 2);
@@ -130,8 +132,9 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
         if (crop) h.harvestTrip?.(crop);
       }
     }
+    h.ring?.(v.ring ?? null);
     hunt.take(v.lanterns);
-    if (v.lanterns?.line) h.toast(`Lantern: ${v.lanterns.line}`); // DC15
+    if (v.lanterns?.line) h.toast(v.lanterns.line); // DC15 (BIG-LAND-4: no 'n of 5' counter)
     for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();

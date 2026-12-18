@@ -52,6 +52,10 @@ export interface RealmState extends RealmTerrain {
    * day means none taken today), `count` = finds dug up ever (drives the every-Nth decor piece). Missing = nothing taken yet.
    */
   dailyFinds?: { day: number; taken: string[]; count: number };
+  /** BIG-LAND-4 WILD FINDS (optional; wildFinds.ts): spot id "x,z" -> the time it was taken (gone while it grows back). Missing = all there. */
+  wild?: Record<string, number>;
+  /** BIG-LAND-4 THE MUSHROOM RING (optional; wildFinds.ts): the UTC day the ring was last asked for its gift. Missing = never. */
+  ringDay?: number;
 }
 
 /** WG1: a touched WILD tree (hits so far; felledAt = a stump until it regrows). */
