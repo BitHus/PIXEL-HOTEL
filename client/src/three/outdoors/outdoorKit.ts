@@ -103,19 +103,30 @@ export class Flyers {
   readonly group = new THREE.Group();
   private readonly list: Flyer[] = [];
 
-  constructor(homes: readonly { x: number; z: number }[], colours: readonly string[], range = 2, height = 0.8) {
-    const wingGeo = new THREE.PlaneGeometry(0.14, 0.1);
-    wingGeo.translate(0.07, 0, 0);
+  constructor(homes: readonly { x: number; z: number }[], colours: readonly string[], range = 2, height = 0.8, kind: 'butterfly' | 'dragonfly' = 'butterfly') {
+    // LOOK 18 DEC (tester: park dragonflies read as flat teal rectangles floating in the air): the wing plane stood UPRIGHT (PlaneGeometry
+    // is x-y) and the flap about z only spun it inside its own plane. Now it lies flat (x-z) so the flap lifts it; a dragonfly has a long
+    // coloured body with two pairs of thin pale wings instead of two big coloured cards.
+    const dragon = kind === 'dragonfly';
+    this.group.name = kind;
+    const wingGeo = dragon ? new THREE.PlaneGeometry(0.18, 0.05) : new THREE.PlaneGeometry(0.14, 0.1);
+    wingGeo.rotateX(-Math.PI / 2);
+    wingGeo.translate(dragon ? 0.095 : 0.07, 0, 0);
+    const glassy = dragon ? new THREE.MeshStandardMaterial({ color: hex('white'), side: THREE.DoubleSide, roughness: 0.6, transparent: true, opacity: 0.75, depthWrite: false }) : null;
     homes.forEach((h, i) => {
       const root = new THREE.Group();
       const m = new THREE.MeshStandardMaterial({ color: colours[i % colours.length], side: THREE.DoubleSide, roughness: 0.8 });
-      const wings = [0, 1].map((w) => {
-        const wing = new THREE.Mesh(wingGeo, m);
-        wing.rotation.y = w ? Math.PI : 0;
+      const wings = (dragon ? [0, 1, 2, 3] : [0, 1]).map((w) => {
+        const wing = new THREE.Mesh(wingGeo, glassy ?? m);
+        wing.rotation.y = w % 2 ? Math.PI : 0;
+        if (dragon) wing.position.z = w < 2 ? 0.035 : -0.02;
         root.add(wing);
         return wing;
       });
-      box(root, 0.03, 0.03, 0.12, 'outline', 0, -0.015, 0, 0);
+      if (dragon) {
+        box(root, 0.05, 0.045, 0.28, m, 0, -0.03, -0.05, 0);
+        box(root, 0.065, 0.055, 0.06, 'outline', 0, -0.035, 0.1, 0);
+      } else box(root, 0.03, 0.03, 0.12, 'outline', 0, -0.015, 0, 0);
       this.list.push({ root, wings, phase: i * 1.9, home: new THREE.Vector3(h.x, height, h.z), range });
       this.group.add(root);
     });
@@ -126,8 +137,8 @@ export class Flyers {
       const p = flyerPose(t, f.phase, f.home, f.range);
       f.root.position.set(p.x, p.y, p.z);
       f.root.rotation.y = p.yaw;
-      f.wings[0]!.rotation.z = p.flap;
-      f.wings[1]!.rotation.z = -p.flap;
+      // The second wing of a pair is turned PI about y AFTER its flap (Euler XYZ), so the same angle lifts both tips together.
+      for (const wing of f.wings) wing.rotation.z = p.flap;
     }
   }
 }
