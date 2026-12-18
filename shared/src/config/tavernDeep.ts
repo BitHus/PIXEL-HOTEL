@@ -127,6 +127,11 @@ export const REGULAR_EVENING_WEIGHT = 2;
 export const REGULAR_BIG_EVENING: number | null = null;
 /** Slice B: a regular names their next evening on leaving every n-th visit (after their fav / plain word, never on a story step). */
 export const REGULAR_SEE_YOU_EVERY = 2;
+/** IDEAS B11 ASKED AFTER YOU (regularEvenings.ts askedAfterYou): the hour (UTC) a regular's evening counts as 'been'. A gap that passes it
+ *  gives ONE warm line on the welcome back card ('Hob Wicket came by on Thursday evening and asked after you.'); no loss, no counter. */
+export const REGULAR_EVENING_HOUR_UTC = 18;
+/** IDEAS B5 THEY NOTICE (regularRemark.ts): a regular from this many visits on remarks once on a worn piece of this rank or better. */
+export const REGULAR_REMARK_MIN_VISITS = 2;
 /** A regular who orders their favourite adds this many gems to the house bonus (INSIDE the house-bonus cap, never on top of it) ... */
 export const REGULAR_FAV_GEMS = 2;
 /** ... and this many for a dish or drink of their taste. */

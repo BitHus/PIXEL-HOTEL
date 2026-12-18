@@ -12,9 +12,10 @@ import { dayInfo } from './questBoard.ts';
 import { MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL } from './config.ts';
 import { seamAt, seamLine } from './dungeon/mineSeam.ts';
 import { utcDay } from './realm/dailyFinds.ts';
+import { askedAfterYou, askedAfterYouLine } from './regularEvenings.ts';
 
 /** Where a line points; the client maps the ones it can open (commissions, claw) and shows the rest as plain lines. */
-export type AwayGo = 'brewing' | 'cooking' | 'farm' | 'land' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
+export type AwayGo = 'brewing' | 'cooking' | 'regular' | 'farm' | 'land' | 'lakeside' | 'commissions' | 'cravings' | 'claw' | 'bag' | 'mine';
 
 export interface AwayLine {
   kind: AwayGo;
@@ -64,6 +65,9 @@ export function awaySummary(state: GameState, lastSeenMs: number, nowMs: number,
     const dishes = cooks.reduce((a, c) => a + c.qty + (c.bonus ?? 0), 0);
     lines.push({ kind: 'cooking', go: 'cooking', count: dishes, text: `The stove kept ${plural(dishes, 'dish', 'dishes')} warm for you.` });
   }
+  // IDEAS B11: a met regular whose evening passed while away asked after you (one line, a notice: nothing was missed, nothing pays).
+  const asked = askedAfterYou(state.player.seen, lastSeenMs, nowMs);
+  if (asked) lines.push({ kind: 'regular', go: 'regular', count: 0, text: askedAfterYouLine(asked.regular.name, asked.weekday) });
   let ripe = 0;
   for (const r of state.rooms) for (const p of Object.values(r.plants ?? {})) if (during(p.readyAt, lastSeenMs, nowMs)) ripe++;
   if (ripe > 0) lines.push({ kind: 'farm', go: 'farm', count: ripe, text: `${plural(ripe, 'plant is', 'plants are')} ripe in the garden.` });
