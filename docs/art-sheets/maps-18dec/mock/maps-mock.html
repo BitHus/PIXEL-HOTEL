@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<!-- THROW-AWAY design mock for BIG-ALL-8 step 1 (maps sheet, 18 Dec). Not game code. ?opt=A|B|C&page=world|town|hud|out|in&pc=1 ; shot by shoot.mjs -->
+<html><head><meta charset="utf-8">
+<style>
+@font-face { font-family: 'Pixelify Sans'; src: url('../../../../client/src/fonts/pixelify-sans-latin-400-normal.woff2'); font-weight: 400; }
+@font-face { font-family: 'Pixelify Sans'; src: url('../../../../client/src/fonts/pixelify-sans-latin-700-normal.woff2'); font-weight: 700; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; font-family: 'Pixelify Sans', sans-serif; color: #ead4aa; background: #181425; }
+.scene { position: absolute; inset: 0; image-rendering: pixelated; }
+.top { position: absolute; left: 8px; right: 8px; top: 8px; height: 44px; display: flex; align-items: center; gap: 8px; z-index: 2; }
+.chip, .pill, .menu { height: 40px; border-radius: 20px; background: rgba(24,20,37,.72); display: flex; align-items: center; padding: 0 12px; gap: 6px; font-size: 15px; }
+.chip .face { width: 26px; height: 26px; border-radius: 8px; background: #e8b796; border: 2px solid #3e2731; }
+.grow { flex: 1; }
+.coin { width: 14px; height: 14px; border-radius: 7px; background: #feae34; border: 2px solid #733e39; }
+.hotbar { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: flex; gap: 4px; z-index: 7; }
+.hotbar div { width: 44px; height: 44px; border-radius: 8px; background: rgba(24,20,37,.85); border: 2px solid #3a4466; }
+.hotbar div.pick { border-color: #feae34; }
+.panel { position: absolute; left: 8px; right: 8px; top: 58px; bottom: 62px; z-index: 30; background: #262b44; border-radius: 10px;
+  border: 2px solid #181425; box-shadow: inset 0 1px 0 rgba(234,212,170,.14); display: flex; flex-direction: column; padding: 8px; gap: 8px; }
+.head { display: flex; align-items: center; height: 44px; gap: 8px; flex: none; }
+.head h1 { font-size: 20px; margin: 0 0 0 6px; flex: 1; font-weight: 700; }
+.x { width: 44px; height: 44px; border-radius: 22px; background: #181425; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.tabs { display: flex; gap: 4px; height: 44px; flex: none; background: #181425; border-radius: 10px; padding: 3px; }
+.tabs div { flex: 1; border-radius: 8px; display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 17px; color: #8b9bb4; }
+.tabs div.on { background: #ead4aa; color: #3e2731; font-weight: 700; box-shadow: inset 0 -3px 0 #e4a672; }
+canvas { image-rendering: pixelated; }
+.board { position: relative; flex: 1 1 auto; min-height: 0; border-radius: 8px; overflow: hidden; border: 2px solid #3e2731; background: #ead4aa; }
+.board canvas.art { position: absolute; left: 0; top: 0; }
+.lbl { position: absolute; transform: translate(-50%, 0); white-space: nowrap; font-size: 12px; line-height: 13px; color: #3e2731; font-weight: 700;
+  text-shadow: -1px 0 #ead4aa, 1px 0 #ead4aa, 0 -1px #ead4aa, 0 1px #ead4aa; }
+.lbl.sm { font-size: 11px; }
+.lbl.hint { color: #5a6988; font-weight: 400; font-size: 11px; }
+.lbl.plain { text-shadow: none; background: rgba(255,255,255,.8); border-radius: 4px; padding: 0 3px; font-weight: 400; }
+.lbl.sel { background: #feae34; text-shadow: none; border-radius: 4px; padding: 1px 4px; }
+.legend { flex: none; display: flex; gap: 12px; justify-content: center; font-size: 13px; height: 18px; color: #c0cbdc; }
+.legend i { display: inline-block; width: 11px; height: 11px; border-radius: 6px; border: 2px solid #181425; margin-right: 5px; vertical-align: -1px; }
+.card { flex: none; display: flex; gap: 10px; align-items: center; background: #181425; border-radius: 10px; padding: 8px; min-height: 72px; }
+.card canvas { flex: none; background: #ead4aa; border-radius: 8px; border: 2px solid #3e2731; }
+.card .t { flex: 1; min-width: 0; } .card b { display: block; font-size: 16px; } .card span { display: block; font-size: 13px; color: #c0cbdc; line-height: 16px; margin-top: 2px; }
+.go { flex: none; min-width: 92px; height: 48px; border-radius: 10px; background: #feae34; color: #3e2731; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; box-shadow: inset 0 -4px 0 #f77622; padding: 0 10px; }
+.go.off { background: #3a4466; color: #c0cbdc; box-shadow: none; font-weight: 400; font-size: 13px; }
+.tools { flex: none; display: flex; gap: 6px; }
+.tools div { width: 44px; height: 44px; border-radius: 10px; background: #181425; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.tools .crumb { width: auto; flex: 1; justify-content: flex-start; padding: 0 12px; font-size: 14px; color: #c0cbdc; }
+.tools .crumb u { text-decoration: none; color: #feae34; margin-right: 6px; }
+.stack { position: absolute; right: 8px; top: 64px; display: flex; flex-direction: column; gap: 8px; z-index: 3; }
+.stack div { width: 56px; height: 56px; border-radius: 28px; background: rgba(24,20,37,.8); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 11px; }
+.stack div.hl { box-shadow: 0 0 0 3px #feae34; }
+.note { position: absolute; left: 50%; bottom: 120px; transform: translateX(-50%); width: 300px; text-align: center; font-size: 14px; background: rgba(24,20,37,.9); border-radius: 10px; padding: 8px; z-index: 3; }
+.side { width: 300px; flex: none; display: flex; flex-direction: column; gap: 6px; }
+.row { display: flex; align-items: center; gap: 8px; height: 46px; border-radius: 8px; background: #181425; padding: 0 8px; font-size: 15px; }
+.row small { color: #8b9bb4; font-size: 12px; margin-left: auto; } .row.on { box-shadow: inset 0 0 0 2px #feae34; } .row.cl { color: #8b9bb4; }
+</style></head><body>
+<canvas class="scene" id="scene"></canvas>
+<div class="top"><div class="chip"><div class="face"></div>Pip</div><div class="grow"></div><div class="pill"><div class="coin"></div>240</div><div class="menu">Menu</div></div>
+<div class="hotbar"><div class="pick"></div><div></div><div></div><div></div><div></div><div></div><div></div></div>
+<div id="root"></div>
+<script>
+const q = new URLSearchParams(location.search);
+const OPT = q.get('opt') || 'A', PAGE = q.get('page') || 'world', PC = q.get('pc') === '1';
+const E = { red1:'#be4a2f', orange1:'#d77643', parch:'#ead4aa', tan:'#e4a672', brown1:'#b86f50', brown2:'#733e39', ink:'#3e2731', wine:'#a22633',
+  red:'#e43b44', orange:'#f77622', gold:'#feae34', yellow:'#fee761', green:'#63c74d', green2:'#3e8948', green3:'#265c42',
+  blue2:'#124e89', blue:'#0099db', cyan:'#2ce8f5', white:'#ffffff', grey1:'#c0cbdc', grey2:'#8b9bb4', grey3:'#5a6988', grey4:'#3a4466',
+  black:'#181425', pink:'#b55088', rose:'#f6757a', skin:'#e8b796', skin2:'#c28569' };
+const PLAIN = OPT === 'B', S = PC ? 3 : 2;
+function mk(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x]; }
+const R = (x, X, Y, W, H, col) => { x.fillStyle = col; x.fillRect(Math.round(X), Math.round(Y), Math.round(W), Math.round(H)); };
+function ell(x, cx, cy, rx, ry, col) { x.fillStyle = col; for (let y = -ry; y <= ry; y++) { const s = Math.round(rx * Math.sqrt(Math.max(0, 1 - (y*y)/(ry*ry+0.01)))); x.fillRect(Math.round(cx - s), Math.round(cy + y), 2*s + 1, 1); } }
+function outline(c) { const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height, o = [];
+  const op = (i, j) => i >= 0 && j >= 0 && i < W && j < H && a[(j*W+i)*4+3] > 0;
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) if (!op(i, j) && (op(i-1,j)||op(i+1,j)||op(i,j-1)||op(i,j+1))) o.push([i, j]);
+  x.fillStyle = E.ink; o.forEach(([i, j]) => x.fillRect(i, j, 1, 1)); return c; }
+function spr(w, h, fn, ol = true) { const [c, x] = mk(w + 2, h + 6); x.translate(1, 5); fn(x); return ol ? outline(c) : c; }
+function hash(i, j) { let h = (i * 374761393 + j * 668265263) ^ 0x5bd1e995; h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+const ART = {
+  tavern: () => spr(22, 20, x => { R(x,14,0,3,5,E.grey3); R(x,14,0,1,5,E.grey2);
+    for (let i = 0; i < 8; i++) R(x, 7 - i, 2 + i, 8 + 2*i, 1, i < 3 ? E.red : E.red1); R(x,0,10,22,1,E.wine);
+    R(x,2,11,18,9,E.brown1); R(x,2,11,2,9,E.orange1); R(x,2,14,18,1,E.brown2); R(x,2,17,18,1,E.brown2);
+    R(x,9,15,4,5,E.brown2); R(x,4,12,4,3,E.gold); R(x,14,12,4,3,E.gold); R(x,4,12,1,1,E.yellow); R(x,14,12,1,1,E.yellow); }),
+  town: () => spr(24, 20, x => { const T = (X, Y, h) => { R(x,X,Y,6,h,E.grey1); R(x,X+4,Y,2,h,E.grey2); R(x,X,Y-2,2,2,E.grey1); R(x,X+4,Y-2,2,2,E.grey2); };
+    R(x,3,9,18,11,E.grey2); R(x,3,9,18,2,E.grey1); T(0,6,14); T(18,6,14); T(9,2,18); R(x,11,-4,1,4,E.ink); R(x,12,-4,4,2,E.red);
+    R(x,10,14,4,6,E.black); R(x,11,7,2,2,E.black); R(x,2,9,2,2,E.black); R(x,20,9,2,2,E.black); }),
+  land: () => spr(24, 18, x => { ell(x,12,10,11,7,E.green2); ell(x,11,9,10,6,E.green); for (let r=0;r<3;r++) for (let k=0;k<3;k++){ R(x,3+k*3,7+r*3,2,1,E.green3); R(x,3+k*3,6+r*3,1,1,E.yellow);}
+    R(x,14,4,4,4,E.brown1); R(x,14,4,4,1,E.tan); R(x,14,8,4,4,E.grey2); R(x,14,8,4,1,E.grey1); R(x,18,8,4,4,E.green2); R(x,18,8,4,1,E.green);
+    for (let k=1;k<23;k+=4) R(x,k,14,1,4,E.brown2); R(x,0,15,24,1,E.brown1); }),
+  mine: () => spr(24, 20, x => { for (let y=0;y<20;y++){ const s = Math.min(12, 2 + y*0.62); R(x,12-s,y,2*s,1, y<4?E.white:(y<9?E.grey2:E.grey3)); R(x,12-s,y,Math.max(1,s*0.6),1, y<4?E.white:E.grey1); }
+    R(x,8,11,8,9,E.brown1); R(x,9,12,6,8,E.black); R(x,15,16,7,4,E.brown2); R(x,16,15,5,2,E.orange); }),
+  crypt: () => spr(22, 18, x => { R(x,4,4,14,14,E.grey3); R(x,4,4,3,14,E.grey2); for (let i=0;i<4;i++) R(x,3+i,4-i,16-2*i,1,E.grey4);
+    R(x,8,9,6,9,E.black); R(x,9,10,4,8,E.blue2); R(x,10,11,2,7,E.cyan); R(x,0,12,3,6,E.grey2); R(x,19,13,3,5,E.grey2); }),
+  lake: () => spr(26, 16, x => { ell(x,12,8,12,7,E.blue2); ell(x,12,8,11,6,E.blue); R(x,6,6,3,1,E.white); R(x,14,10,4,1,E.cyan); R(x,18,4,8,2,E.brown1); R(x,19,6,1,2,E.brown2); R(x,24,6,1,2,E.brown2); }),
+  beach: () => spr(26, 18, x => { R(x,0,11,26,7,E.blue); R(x,0,11,26,1,E.white); ell(x,12,9,13,3,E.gold); ell(x,12,8,11,2,E.yellow);
+    R(x,7,1,1,8,E.ink); for (let i=0;i<4;i++) R(x,7-(5-i),i,2*(5-i)+1,1, i%2?E.white:E.red); R(x,17,6,5,2,E.white); R(x,17,6,2,1,E.rose); }),
+  park: () => spr(24, 18, x => { const tree = (X, Y, r) => { R(x,X,Y,2,5,E.brown2); ell(x,X+1,Y-r+1,r,r,E.green2); ell(x,X,Y-r,r-1,r-1,E.green); };
+    ell(x,12,14,12,4,E.green2); tree(5,12,5); tree(18,11,5); tree(11,8,4); R(x,8,14,8,1,E.brown1); R(x,8,15,1,2,E.brown2); R(x,15,15,1,2,E.brown2); R(x,3,16,3,2,E.white); R(x,5,15,2,1,E.gold); }),
+  hotel: () => spr(20, 24, x => { R(x,1,6,18,18,E.skin); R(x,1,6,3,18,E.parch); for (let i=0;i<5;i++) R(x,i,6-i,20-2*i,1,E.grey3);
+    for (let r=0;r<3;r++) for (let k=0;k<4;k++) R(x,3+k*4,9+r*4,2,2, (r+k)%3 ? E.gold : E.blue2); R(x,8,19,4,5,E.wine); R(x,9,-4,1,4,E.ink); R(x,10,-4,3,2,E.blue); }),
+  cloud: () => spr(30, 16, x => { ell(x,8,10,7,5,E.grey1); ell(x,18,8,9,7,E.grey1); ell(x,24,11,5,4,E.grey1); ell(x,17,6,8,5,E.white); ell(x,8,9,5,3,E.white); }),
+  doll: () => spr(10, 16, x => { R(x,1,0,8,7,E.skin); R(x,2,-1,6,1,E.skin); R(x,1,0,8,1,E.parch); R(x,3,3,1,2,E.ink); R(x,6,3,1,2,E.ink);
+    R(x,1,8,8,5,E.blue); R(x,1,8,2,5,E.cyan); R(x,0,9,1,3,E.skin); R(x,9,9,1,3,E.skin); R(x,2,13,2,3,E.brown2); R(x,6,13,2,3,E.brown2); }),
+  flag: () => spr(10, 12, x => { R(x,0,0,1,12,E.ink); R(x,1,0,8,5,E.red); R(x,1,0,8,1,E.rose); R(x,1,5,4,1,E.red1); R(x,3,2,2,1,E.yellow); }),
+  stall: (c1 = E.blue, c2 = E.white) => spr(14, 12, x => { for (let k=0;k<14;k+=4){ R(x,k,0,2,4,c1); R(x,k+2,0,2,4,c2);} R(x,0,4,14,1,E.brown2); R(x,1,5,1,7,E.brown2); R(x,12,5,1,7,E.brown2);
+    R(x,1,8,12,4,E.brown1); R(x,1,8,12,1,E.tan); R(x,3,6,2,2,E.green); R(x,7,6,3,2,E.gold); }),
+  house: (roof) => spr(12, 11, x => { for (let i=0;i<4;i++) R(x,4-i,i,4+2*i,1,roof); R(x,0,4,12,1,roof); R(x,1,5,10,6,E.skin); R(x,1,5,2,6,E.parch); R(x,5,7,2,4,E.brown2); R(x,8,6,2,2,E.gold); }),
+  tree: () => spr(8, 10, x => { R(x,3,6,2,4,E.brown2); ell(x,4,4,4,4,E.green2); ell(x,3,3,3,3,E.green); }),
+  pine: () => spr(7, 10, x => { for (let i=0;i<7;i++) R(x,3-(i>>1),i,1+2*(i>>1),1, i<2?E.green:E.green2); R(x,3,7,1,3,E.brown2); }),
+  fountain: () => spr(22, 16, x => { ell(x,11,11,11,5,E.grey3); ell(x,11,10,10,4,E.grey1); ell(x,11,10,8,3,E.blue); R(x,6,9,3,1,E.white); R(x,9,2,4,8,E.grey2); R(x,9,2,1,8,E.grey1); R(x,10,-2,2,4,E.cyan); }),
+  gate: () => spr(14, 14, x => { R(x,0,2,14,12,E.grey2); R(x,0,2,14,2,E.grey1); R(x,0,0,3,2,E.grey1); R(x,5,0,4,2,E.grey1); R(x,11,0,3,2,E.grey2); R(x,4,6,6,8,E.black); R(x,5,5,4,1,E.black); }),
+  compass: () => spr(15, 15, x => { R(x,7,0,1,15,E.brown2); R(x,0,7,15,1,E.brown2); R(x,6,1,3,6,E.red); R(x,6,8,3,6,E.ink); R(x,6,6,3,3,E.gold); }, false),
+  pin: (col, k) => spr(10, 13, x => { ell(x,5,4,5,5,col); for (let i=0;i<4;i++) R(x,5-(3-i),9+i,2*(3-i)+1,1,col); ell(x,5,4,3,3,E.white);
+    if (k === 'shop') { R(x,3,2,5,1,E.red); R(x,3,3,5,1,E.white); R(x,4,4,3,2,E.brown1); } else if (k === 'door') { R(x,4,2,3,5,E.brown2); R(x,6,4,1,1,E.gold); } else { R(x,5,1,1,6,E.red); R(x,3,3,5,2,E.red); } }),
+};
+const WORLD = [
+  ['town','Castle square','town',.52,.43,.50,.44,'open','Stalls, town and friends online.'],
+  ['tavern','Your tavern','tavern',.28,.25,.30,.30,'here',''],
+  ['hotel','Grand Hotel','hotel',.78,.27,.68,.22,'open',''],
+  ['land','Your land','land',.26,.62,.22,.66,'new',''],
+  ['park','Town park','park',.76,.56,.74,.58,'open',''],
+  ['lake','Lake','lake',.52,.70,.52,.74,'open',''],
+  ['beach','Beach','beach',.74,.86,.88,.84,'open',''],
+  ['mine','Mine','mine',.22,.86,.10,.26,'closed','Opens at level 3'],
+  ['crypt','Crypt','crypt',.80,.09,.90,.14,'closed','Opens at renown rank 2'],
+];
+const PATHS = [['tavern','town'],['town','hotel'],['town','land'],['town','park'],['park','lake'],['land','lake'],['park','beach'],['land','mine'],['hotel','crypt']];
+const STALLS = [['Seed Barrow','Wenna',.16,.70,E.green,E.white],['Plank & Peg','Odo',.36,.70,E.brown1,E.tan],['Loose Thread','Sela',.16,.86,E.pink,E.white],
+  ['Square Anvil','Bram',.36,.86,E.grey3,E.grey1],['Hook & Kettle','Morwen',.70,.64,E.blue,E.white],['Odd Shelf','Pim',.84,.74,E.orange,E.yellow]];
+const DOORS = [['Great hall',.50,.07],['Town park',.06,.47],['Your land',.94,.47],['Beach',.50,.93]];
+function parchment(x, W, H) { if (PLAIN) { R(x,0,0,W,H,E.parch); return; }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const d = Math.max(Math.abs(i/W-.5), Math.abs(j/H-.5))*2, h = hash(i, j);
+    let c = E.parch; if (d > .94 + h*.04) c = E.tan; else if (d > .88 + h*.08 && h > .5) c = E.skin; if (h > .99) c = E.skin; R(x,i,j,1,1,c); } }
+function dots(x, a, b, col, solid) { const n = Math.ceil(Math.hypot(b[0]-a[0], b[1]-a[1])) || 1;
+  for (let k = 0; k <= n; k++) { if (!solid && (k % 4) > 1) continue; const t = k/n; R(x, a[0]+(b[0]-a[0])*t, a[1]+(b[1]-a[1])*t, solid?2:1, solid?2:1, col); } }
+function put(x, c, cx, by) { x.drawImage(c, Math.round(cx - c.width/2), Math.round(by - c.height)); }
+function paintWorld(x, W, H, land, labels, sel) {
+  parchment(x, W, H); const P = {}; WORLD.forEach(p => P[p[0]] = [Math.round((land ? p[5] : p[3]) * W), Math.round((land ? p[6] : p[4]) * H)]);
+  if (!PLAIN) { for (let i = 0; i < W; i++) { const w = Math.round(H*.95 + Math.sin(i/9)*2); R(x,i,w,1,H-w,E.blue); R(x,i,w,1,1,E.cyan); }
+    for (let k = 0; k < 50; k++) { const i = 6 + hash(k,1)*(W-12), j = 12 + hash(k,2)*H*.82; if (WORLD.every(p => Math.hypot(P[p[0]][0]-i, P[p[0]][1]-6-j) > 24)) put(x, k%3 ? ART.tree() : ART.pine(), i, j); }
+    put(x, ART.compass(), 12, 22); }
+  PATHS.forEach(([a, b]) => dots(x, [P[a][0], P[a][1]-3], [P[b][0], P[b][1]-3], PLAIN ? E.grey2 : E.brown2, PLAIN));
+  WORLD.forEach(p => { const [id, name, art, , , , , st, line] = p, [cx, cy] = P[id];
+    if (PLAIN) { const col = st === 'closed' ? E.grey2 : (id === sel ? E.gold : E.blue); ell(x, cx, cy-8, 10, 10, E.ink); ell(x, cx, cy-8, 9, 9, col); ell(x, cx, cy-8, 6, 6, E.white);
+      const ic = ART[art](); x.drawImage(ic, cx-6, cy-14, 12, Math.round(12*ic.height/ic.width));
+      labels.push([cx, cy+3, name + (st === 'closed' ? ' - ' + line : ''), 'plain' + (id === sel ? ' sel' : '')]); return; }
+    if (st === 'closed') { put(x, ART.cloud(), cx, cy); labels.push([cx, cy+1, name, 'sm']); labels.push([cx, cy+8, line, 'hint']); return; }
+    put(x, ART[art](), cx, cy); labels.push([cx, cy+1, name, id === sel ? 'sel' : '']); if (st === 'new') put(x, ART.flag(), cx + 15, cy - 8); });
+  const t = P.tavern; put(x, ART.doll(), t[0] - 16, t[1] + 2); labels.push([t[0]-16, t[1]+3, 'You', 'sm']);
+}
+function paintTown(x, W, H, labels, route, sel) {
+  parchment(x, W, H); const p = (fx, fy) => [Math.round(fx*W), Math.round(fy*H)];
+  const wallC = PLAIN ? E.grey2 : E.grey3, road = PLAIN ? E.skin : E.skin2;
+  R(x,6,6,W-12,2,wallC); R(x,6,H-10,W-12,2,wallC); R(x,6,6,2,H-14,wallC); R(x,W-8,6,2,H-14,wallC);
+  const c = p(.5,.45); R(x,c[0]-3,8,6,H-18,road); R(x,8,c[1]-3,W-16,6,road);
+  const rr = Math.min(W,H)*.2; for (let a = 0; a < 6.283; a += .01) R(x, c[0]+Math.cos(a)*rr*1.15-2, c[1]+Math.sin(a)*rr-2, 5, 5, road);
+  const m = p(.26,.78); R(x, m[0]-W*.18, m[1]-H*.12, W*.36, H*.22, PLAIN ? '#f3e6c8' : E.tan);
+  [[.14,.2],[.27,.2],[.14,.32],[.27,.32],[.74,.36],[.87,.36],[.72,.86],[.88,.88]].forEach(([fx, fy], i) => { const qq = p(fx, fy);
+    if (PLAIN) { R(x,qq[0]-6,qq[1]-9,12,9,E.ink); R(x,qq[0]-5,qq[1]-8,10,7,E.grey1); } else put(x, ART.house([E.red1, E.green2, E.blue2, E.brown2][i%4]), qq[0], qq[1]); });
+  const tv = p(.72,.21), ho = p(.88,.21);
+  if (PLAIN) { R(x,tv[0]-9,tv[1]-12,18,12,E.ink); R(x,tv[0]-8,tv[1]-11,16,10,E.gold); R(x,ho[0]-7,ho[1]-14,14,14,E.ink); R(x,ho[0]-6,ho[1]-13,12,12,E.blue); }
+  else { put(x, ART.tavern(), tv[0], tv[1]); put(x, ART.hotel(), ho[0], ho[1]); }
+  labels.push([tv[0], tv[1]+1, 'Tavern', PLAIN ? 'plain' : 'sm']); labels.push([ho[0]+2, ho[1]+1, 'Hotel', PLAIN ? 'plain' : 'sm']);
+  if (PLAIN) { ell(x,c[0],c[1],8,6,E.ink); ell(x,c[0],c[1],7,5,E.blue); } else put(x, ART.fountain(), c[0], c[1]+7);
+  labels.push([c[0], c[1]+9, 'Fountain', PLAIN ? 'plain' : 'sm']);
+  if (!PLAIN) { DOORS.forEach(([n, fx, fy]) => { const qq = p(fx, fy); put(x, ART.gate(), qq[0], qq[1] + 8); }); }
+  STALLS.forEach(([sg, who, fx, fy, c1, c2]) => { const qq = p(fx, fy); if (PLAIN) { R(x,qq[0]-6,qq[1]-8,12,8,E.ink); R(x,qq[0]-5,qq[1]-7,10,6,c1); } else put(x, ART.stall(c1, c2), qq[0], qq[1]); });
+  const me = p(.72,.25);
+  if (route) { const st = STALLS.find(s => s[1] === sel), qq = p(st[2], st[3]); const pts = [me, [me[0], c[1]], [qq[0], c[1]], [qq[0], qq[1]+2]];
+    for (let k = 0; k < 3; k++) dots(x, pts[k], pts[k+1], E.orange, true); ell(x, qq[0], qq[1]+3, 5, 2, E.orange); }
+  put(x, ART.doll(), me[0], me[1]+8);
+  STALLS.forEach(([sg, who, fx, fy]) => { const qq = p(fx, fy); put(x, ART.pin(E.gold, 'shop'), qq[0], qq[1]-12); labels.push([qq[0], qq[1]+1, who, who === sel ? 'sel' : (PLAIN ? 'plain' : 'sm')]); });
+  DOORS.forEach(([n, fx, fy]) => { const qq = p(fx, fy), lx = Math.min(W-24, Math.max(24, qq[0])); put(x, ART.pin(E.blue, 'door'), lx, qq[1] - 4);
+    labels.push([lx, qq[1] + (fy > .9 ? -26 : 0) + 1, n, PLAIN ? 'plain' : 'sm']); });
+  const sp = p(.26,.6); put(x, ART.pin(E.red, 'star'), sp[0], sp[1]); labels.push([sp[0], sp[1]+1, 'Midwinter fair', PLAIN ? 'plain' : 'sm']);
+}
+const root = document.getElementById('root');
+function el(tag, cls, html, parent = root) { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; parent.appendChild(e); return e; }
+function icon(art, scale, ...a) { const c = ART[art](...a); c.style.width = c.width*scale + 'px'; c.style.height = c.height*scale + 'px'; return c; }
+let pending = 0;
+function board(parent, painter) { const b = el('div', 'board', '', parent); pending++;
+  requestAnimationFrame(() => { const W = Math.floor(b.clientWidth / S), H = Math.floor(b.clientHeight / S); const [c, x] = mk(W, H); c.className = 'art';
+    c.style.width = W*S + 'px'; c.style.height = H*S + 'px'; const labels = []; painter(x, W, H, labels); b.appendChild(c);
+    labels.forEach(([lx, ly, t, k]) => { const s = el('div', 'lbl ' + (k || ''), t, b); s.style.left = lx*S + 'px'; s.style.top = ly*S + 'px'; });
+    if (--pending === 0) document.body.dataset.ready = '1'; }); }
+function card(parent, art, title, line, btn, off) { const c = el('div', 'card', '', parent); const ic = icon(art, 2); c.appendChild(ic);
+  el('div', 't', `<b>${title}</b><span>${line}</span>`, c); if (btn) el('div', 'go' + (off ? ' off' : ''), btn, c); }
+function legend(parent) { el('div', 'legend', `<span><i style="background:${E.gold}"></i>Shops</span><span><i style="background:${E.blue}"></i>Doors out</span><span><i style="background:${E.red}"></i>Today</span>`, parent); }
+function tabs(parent, on) { const t = el('div', 'tabs', '', parent); const a = el('div', on === 'world' ? 'on' : '', '', t); a.appendChild(icon('town', 1)); a.append('World');
+  const b = el('div', on === 'town' ? 'on' : '', '', t); b.appendChild(icon('fountain', 1)); b.append('Town'); }
+function head(parent, title) { const h = el('div', 'head', '', parent); el('h1', '', title, h); el('div', 'x', '&#x2715;', h); }
+(function scene() { const c = document.getElementById('scene'), W = 140, H = 300; c.width = W; c.height = H; const x = c.getContext('2d');
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const h = hash(i>>2, j>>2); R(x,i,j,1,1, ((i>>3) ^ (j>>3)) & 1 ? (h > .5 ? E.brown2 : E.ink) : E.black); }
+  c.style.width = '100%'; c.style.height = '100%'; })();
+function worldPanel(pn, title, withTabs) { head(pn, title); if (withTabs) tabs(pn, 'world'); board(pn, (x, W, H, L) => paintWorld(x, W, H, W > H, L, 'land'));
+  if (OPT === 'B') card(pn, 'land', 'Your land', 'Build, farm and splice. Out of the east gate.', 'Show only', true);
+  else card(pn, 'land', 'Your land', 'Build, farm and splice. 2 crops ready.', 'Go there'); }
+function townPanel(pn, title, withTabs) { head(pn, title); if (withTabs) tabs(pn, 'town'); board(pn, (x, W, H, L) => paintTown(x, W, H, L, OPT !== 'B', 'Morwen')); legend(pn);
+  if (OPT === 'B') card(pn, 'stall', 'Hook & Kettle', 'Morwen: rods and bait. East of the fountain.', 'Show only', true);
+  else card(pn, 'stall', 'Hook & Kettle', 'Morwen: rods and bait. 40 steps.', 'Walk there'); }
+if (PC) { const pn = el('div', 'panel'); pn.style.left = '90px'; pn.style.right = '90px'; head(pn, 'Map'); tabs(pn, 'world'); pn.querySelector('.tabs').style.width = '420px';
+  const row = el('div', '', '', pn); row.style.cssText = 'display:flex;gap:10px;flex:1;min-height:0';
+  board(row, (x, W, H, L) => paintWorld(x, W, H, true, L, 'land')); const side = el('div', 'side', '', row);
+  WORLD.forEach(p => { const r = el('div', 'row' + (p[0] === 'land' ? ' on' : '') + (p[7] === 'closed' ? ' cl' : ''), '', side);
+    r.appendChild(icon(p[7] === 'closed' ? 'cloud' : p[2], 1)); r.append(p[1]); el('small', '', p[7] === 'closed' ? p[8] : (p[7] === 'here' ? 'you are here' : (p[7] === 'new' ? 'new today' : '')), r); });
+  card(side, 'land', 'Your land', '2 crops ready.', 'Go there');
+} else if (PAGE === 'hud') { const st = el('div', 'stack'); const a = el('div', 'hl', '', st); a.appendChild(icon('town', 1)); a.append('World');
+  const b = el('div', 'hl', '', st); b.appendChild(icon('fountain', 1)); b.append('Town'); ['Catalog', 'Build'].forEach(n => el('div', '', n, st));
+  el('div', 'note', 'Option B: two buttons. World = travel map, Town = town plan.'); document.body.dataset.ready = '1';
+} else if (OPT === 'A') { const pn = el('div', 'panel'); PAGE === 'town' ? townPanel(pn, 'Map', true) : worldPanel(pn, 'Map', true);
+} else if (OPT === 'B') { const pn = el('div', 'panel'); PAGE === 'town' ? townPanel(pn, 'Town map', false) : worldPanel(pn, 'World map', false);
+} else { const pn = el('div', 'panel'); head(pn, 'Map'); const t = el('div', 'tools', '', pn);
+  el('div', 'crumb', PAGE === 'in' ? '<u>&#x2190; World</u> Town' : 'World: pinch or tap the town', t); el('div', '', '&#x2212;', t); el('div', '', '+', t);
+  if (PAGE === 'in') { board(pn, (x, W, H, L) => paintTown(x, W, H, L, true, 'Morwen')); legend(pn); card(pn, 'stall', 'Hook & Kettle', 'Morwen: rods and bait. 40 steps.', 'Walk there'); }
+  else { board(pn, (x, W, H, L) => { paintWorld(x, W, H, false, L, 'land');
+      const cx = Math.round(.52*W), cy = Math.round(.40*H), r = Math.round(Math.min(W, H)*.22), [ic, ix] = mk(2*r, 2*r); paintTown(ix, 2*r, 2*r, [], false, null);
+      x.save(); x.beginPath(); x.arc(cx, cy, r, 0, 6.283); x.clip(); x.drawImage(ic, cx-r, cy-r); x.restore();
+      for (let a = 0; a < 6.283; a += .02) { R(x, cx + Math.cos(a)*r - 1, cy + Math.sin(a)*r - 1, 3, 3, E.ink); R(x, cx + Math.cos(a)*(r-2), cy + Math.sin(a)*(r-2), 1, 1, E.gold); }
+      for (let i = L.length - 1; i >= 0; i--) if (L[i][2] === 'Castle square') L.splice(i, 1); L.push([cx, cy + r + 2, 'Town: tap to look closer', 'sel']); });
+    card(pn, 'land', 'Your land', 'Build, farm and splice. 2 crops ready.', 'Go there'); } }
+</script></body></html>
