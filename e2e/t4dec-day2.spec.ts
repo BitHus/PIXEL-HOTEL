@@ -11,7 +11,7 @@ test('after the first stick walk the avatar stays in view and the tavern door is
   test.setTimeout(90_000);
   await page.goto(process.env.PH_URL ? `${process.env.PH_URL}?e2e&stage=0` : '/three.html?e2e&stage=0');
   await page.getByLabel('Display name').fill('Tess');
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(6000);
   // The stick: a real touch drag in the left zone (CDP touch events; page.mouse does not move the stick).

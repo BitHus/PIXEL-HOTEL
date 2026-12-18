@@ -52,3 +52,5 @@ export const GUIDE_FIRST_SEED_PITY_BLOCK = 'dirt';
 export const GUIDE_FIRST_SEED_KEY = 'pixel-hotel.guide-first-seed';
 /** STUCK (owner 8 Dec): no guide progress for this long = a stronger mark on the target and the card unfolds once (client progress3d.ts). */
 export const GUIDE_STUCK_MS = 10_000;
+/** U15 THE GUIDE FROG (owner 18 Dec: a frog, not the tavern cat): after this long without guide progress a little frog hops to the thing to tap (client game/guideFrog3d.ts). */
+export const GUIDE_FROG_MS = 20_000;

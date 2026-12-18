@@ -24,7 +24,7 @@ for (const [name, w, h] of [['360', 360, 780], ['412', 412, 915]]) {
   };
   const nm = page.locator('input[type="text"], input:not([type])').first();
   if (await nm.count()) await nm.fill('Tess');
-  await click('button:has-text("Next: your room")');
+  
   await click('button:has-text("Open my tavern")');
   await page.waitForTimeout(3500);
   // Place a cabinet as close above the avatar as fits, then centre the camera between the two.

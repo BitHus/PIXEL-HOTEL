@@ -21,7 +21,7 @@ const click = async (sel) => {
 };
 const nm = page.locator('input[type="text"], input:not([type])').first();
 if (await nm.count()) await nm.fill('Tess');
-await click('button:has-text("Next: your room")');
+
 await click('button:has-text("Open my tavern")');
 await page.waitForTimeout(5000);
 // Walk to open floor (away from the bar and the guests) and hold the camera on the avatar.

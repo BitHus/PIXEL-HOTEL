@@ -12,7 +12,7 @@ await page.goto(`http://localhost:${port}/three.html?e2e`);
 await wait(4000);
 if (await page.getByLabel('Display name').count()) {
   await page.getByLabel('Display name').fill('Tess');
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
 }
 await wait(6000);

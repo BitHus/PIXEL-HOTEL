@@ -102,7 +102,7 @@ async function phone(browser: Browser, name: string, token: string): Promise<Pag
   );
   await page.goto(`${clientUrl}?e2e&notitle`);
   await page.getByLabel('Display name').fill(name);
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(3000);
   return page;

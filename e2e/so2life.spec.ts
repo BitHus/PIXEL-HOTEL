@@ -13,7 +13,7 @@ test('the Today card leaves the compass free', async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto(`${process.env.PH_URL ?? '/'}?e2e&life=1&hour=12`);
   await page.getByLabel('Display name').fill('Tess');
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(4000);
   await enter(page);

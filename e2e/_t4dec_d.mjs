@@ -6,7 +6,7 @@ const ctx=await b.newContext({viewport:{width:W,height:H},deviceScaleFactor:2,ha
 const page=await ctx.newPage();
 await page.addInitScript(()=>localStorage.setItem('ph3d:updateLettersOff','1'));
 await page.goto('https://pocketbarrel.com/?e2e'+q); await page.waitForTimeout(4000);
-await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click(); await page.waitForTimeout(6000);
+await page.getByLabel('Display name').fill('Tess'); await page.getByText('Open my tavern').click(); await page.waitForTimeout(6000);
 const th=page.locator('button:visible:has-text("Thanks")').first(); if(await th.count()) await th.tap().catch(()=>{});
 await page.evaluate(()=>{void window.__ph3d.realm.askEnter();}); await page.waitForTimeout(1500);
 const ent=page.getByRole('button',{name:/Enter|Go|Visit/}).first(); if(await ent.count()) await ent.tap(); await page.waitForTimeout(6000);

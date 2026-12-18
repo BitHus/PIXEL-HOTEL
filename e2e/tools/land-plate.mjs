@@ -34,7 +34,7 @@ async function boot(q) {
   const nm = page.getByLabel('Display name').or(page.getByPlaceholder('Your name'));
   if (await nm.count()) {
     await nm.first().fill('Tess');
-    await page.getByText('Next: your room').click();
+    
     await page.getByText('Open my tavern').click();
   }
   await page.waitForFunction(() => !!window.__ph3d, null, { timeout: 60000 });

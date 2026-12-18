@@ -10,6 +10,8 @@ import { guidePin } from './guidePin.ts';
 import { placeTravelLabels } from './travelLabels.ts';
 import { TOWN_PARK_NAME, type StageId } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
+import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
 
 /** The map pins: the six places of the plan; 'grand' is the Grand Hotel (H2), 'farm' only outside one-world mode. */
 /** 'square' = the castle square market (CS1), only while its flag is on. */
@@ -110,7 +112,7 @@ export interface RoomsView {
   empty: string | null;
 }
 
-export const ROOMS_EMPTY = 'Rooms of other players will appear here.';
+export const ROOMS_EMPTY = EMPTY_LINES.rooms;
 
 /** Filters, searches by name (case, spaces ignored at the ends) and sorts. Offline `all` is empty until the townsfolk rooms exist (H3). */
 export function roomsView(all: readonly RoomRow[], sort: RoomsSort, query: string): RoomsView {
@@ -140,6 +142,8 @@ export interface TravelMapOptions {
   square?: { status(): string; here(): boolean; go(): void };
   /** L2e TOWN PARK: the lakeside pin reads 'Town park' and sits by the square. */
   park?: boolean;
+  /** P4 ONE TRAVEL SHEET: the Town tab (shown while here() = on the castle square) swaps to the town map. */
+  town?: { here(): boolean; open(): void };
 }
 
 export interface TravelMap {
@@ -186,25 +190,17 @@ function boardArt(roads: readonly string[]): SVGSVGElement {
 }
 
 export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
-  const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', 'Travel');
+  const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', TRAVEL_SHEET_TITLE);
   let tab: Tab = 'map';
   let sort: RoomsSort = 'mine';
   let query = '';
   let lastCards: readonly PlaceCard[] = [];
 
-  const tabs = el('div', 'tm-tabs');
-  const tabBtns = (['map', 'rooms'] as const).map((id) => {
-    const b = el('button', 'btn tm-tab', id === 'map' ? 'Map' : 'Rooms');
-    b.type = 'button';
-    b.addEventListener('click', () => {
-      tab = id;
-      render();
-    });
-    tabs.appendChild(b);
-    return [id, b] as const;
-  });
+  // P4 ONE TRAVEL SHEET (travelTabs.ts): Town (on the square: swaps to the town map) / Places / Rooms; the strip is rebuilt per render
+  // because Town comes and goes with the square.
+  const tabsHost = el('div', 'tm-tabs-host');
   const content = el('div', 'tm-content');
-  shell.body.append(tabs, content);
+  shell.body.append(tabsHost, content);
 
   const reason = el('div', 'tm-reason');
   reason.setAttribute('role', 'status');
@@ -368,7 +364,15 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
   }
 
   function render(): void {
-    for (const [id, b] of tabBtns) b.classList.toggle('on', id === tab);
+    const strip = travelTabStrip(travelTabsShown(opts.town?.here() ?? false), (t) => {
+      if (t === 'town') return opts.town?.open();
+      const next: Tab = t === 'rooms' ? 'rooms' : 'map';
+      if (next === tab) return;
+      tab = next;
+      render();
+    });
+    strip.light(tab === 'rooms' ? 'rooms' : 'places');
+    tabsHost.replaceChildren(strip.el);
     content.replaceChildren(...(tab === 'map' ? mapTab() : roomsTab()));
   }
 

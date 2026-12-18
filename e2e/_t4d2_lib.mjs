@@ -17,6 +17,6 @@ export async function open(b,W,H,{seed=null}={}){
   return {ctx,page,log,touch,shot,txt,btn,tapB};
 }
 export async function maker(page){
-  if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click();}
+  if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Open my tavern').click();}
 }
 export { chromium };

@@ -18,7 +18,7 @@ import {
   starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
-  GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
+  GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
 } from '@pixel-hotel/shared';
@@ -29,6 +29,7 @@ import { createGuideCard3d } from './guideCard3d.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
+import { createGuideFrog3d } from './guideFrog3d.ts';
 import { guideStationClaimed, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
@@ -89,7 +90,7 @@ export interface Progress3dHooks {
   /** GUIDE V2: the scene (the highlight lives in it), the room on screen and the avatar's world position. */
   scene: THREE.Object3D;
   room(): Room;
-  avatar(): { x: number; z: number };
+  avatar(): { x: number; y?: number; z: number };
   roomItems(): readonly FurnitureItem[];
   /** World point (3D) of the top of a placed item, null when not in this room. */
   itemTop(uid: number): THREE.Vector3 | null;
@@ -656,6 +657,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     v2Save();
     v2Card.update(v2, null);
   }
+  // F5-10 OLD-HAND START (game/oldHand3d.ts): 'Skip the guide' skips every forced step and ends the old checklist too.
+  window.addEventListener('guide-skip-all', () => {
+    v2Set(skipGuideV2Forced(v2), 0);
+    if (guide.state.active) guide.skip();
+  });
   window.addEventListener(GUIDE_EVENT, (e) => {
     const d = (e as CustomEvent<GuideEventDetail>).detail;
     v2Event(d.name, d.cell);
@@ -811,6 +817,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const pollV2Due = everyMs(400, performance.now());
   // The mark on the current (or picked) step's target, every frame; a target out of the free area is eased in like the old guide peek.
   const hl = createHighlight3d(h.scene);
+  const frog = createGuideFrog3d(h.scene); // U15 (game/guideFrog3d.ts)
   let hlDom: HTMLElement | null = null;
   let glowDom: HTMLElement | null = null;
   /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
@@ -1027,6 +1034,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // SERVE 17 DEC: the guide's world target for the tap priority (tapForgive3d.ts): a station wins a tap, the garden doorstep ring walks.
     const landDoorRing = target?.kind === 'cell' && LAND_DOOR_TARGET.kind === 'cell' && target.where === LAND_DOOR_TARGET.where;
     setGuideTarget(spot?.kind === 'world' && v2PointCard === null ? { x: spot.x, y: spot.y, z: spot.z, ...(spot.uid !== undefined ? { uid: spot.uid } : {}), ...(landDoorRing ? { door: true } : {}) } : null);
+    // U15 THE GUIDE FROG (owner 18 Dec): stuck on a step with a thing to tap in this room for GUIDE_FROG_MS: the frog hops to it; it
+    // hops away once the step moves on (the stuck clock resets) or the target goes. Rooms only (not the land, not a run).
+    frog.update(now, spot?.kind === 'world' && !inRealm && h.runOn() === null && v2StuckMs >= GUIDE_FROG_MS ? { x: spot.x, z: spot.z } : null, h.avatar(), h.avatar().y ?? 0);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);

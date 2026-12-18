@@ -622,6 +622,8 @@ export interface Player {
    * and side features open one at a time. Missing = an older save: everything stays open.
    */
   staged?: boolean;
+  /** F5-10 OLD-HAND START: set when a new staged save chose 'skip the guide, open what I had' (staged then false); only such a save may turn staging back on (Settings). Optional, no SAVE bump. */
+  oldHand?: boolean;
 }
 
 export interface SeenEntry {

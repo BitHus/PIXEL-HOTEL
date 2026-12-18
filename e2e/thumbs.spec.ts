@@ -14,7 +14,7 @@ async function newGame(page: Page): Promise<void> {
   await page.addInitScript(() => localStorage.setItem('updateLettersOff', '1'));
   await page.goto(`${URL0}?e2e&stage=0&controls=thumbs`);
   await page.getByLabel('Display name').fill('Tess');
-  await page.getByText('Next: your room').click();
+  
   await page.getByText('Open my tavern').click();
   await page.waitForTimeout(4000);
 }

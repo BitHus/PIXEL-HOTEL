@@ -3,7 +3,7 @@ const W=+process.argv[2]||360,H=+process.argv[3]||780;
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});
 const {page,log,touch,shot}=await open(b,W,H);
 await page.goto('https://pocketbarrel.com/?e2e&square=1'); await page.waitForTimeout(4000);
-if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click();}
+if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Tess'); await page.getByText('Open my tavern').click();}
 await page.waitForTimeout(8000);
 for(const t of ['Continue','Thanks']){const l=page.locator(`button:visible:has-text("${t}")`).first(); if(await l.count()){await l.tap().catch(()=>{}); await page.waitForTimeout(1500);}}
 await shot('80-square'); 

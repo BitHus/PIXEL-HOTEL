@@ -71,7 +71,7 @@ for (const size of [
       await play.first().waitFor({ timeout: 15_000 }).catch(() => undefined);
       if (await play.count()) await play.first().click({ force: true });
       await page.getByLabel('Display name').fill('Tess');
-      await page.getByText('Next: your room').click();
+      
       await page.getByText('Open my tavern').click();
       await page.waitForTimeout(6000);
       // CR2: the new player is INSIDE the tavern (not on the castle square).

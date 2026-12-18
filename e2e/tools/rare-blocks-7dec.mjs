@@ -20,7 +20,7 @@ for (const [when, hour] of [['day', 12], ['night', 23]]) {
   await wait(4000);
   if (await page.getByLabel('Display name').count()) {
     await page.getByLabel('Display name').fill('Tess');
-    await page.getByText('Next: your room').click();
+    
     await page.getByText('Open my tavern').click();
   }
   await wait(6000);

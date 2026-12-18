@@ -17,6 +17,9 @@
   cursor: pointer;
 }
 #ui .g2[hidden] { display: none; }
+/* FH-S (FIXLIST 360x780, NEXT-15 item 2): a dialog (crypt door, mine lift, any ask) sits under the card's z-index 12; the card steps
+   aside while one is open so it never covers the dialog's title. */
+#ui:has(.confirm-shade) .g2.ui-panel { visibility: hidden; }
 /* C3: pinned = the free phase folded to the round button with its dot (no line, no bar); the percent is in its title and the open card. */
 #ui .g2.pinned.ui-panel { padding: 2px; gap: 0; }
 /* OWNER PHONE 2 DEC #5: pinned, the Lantern Dark panel frame showed as a dark SQUARE round the round button: no frame, only the disc. */

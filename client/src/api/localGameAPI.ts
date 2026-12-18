@@ -52,7 +52,7 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
-import { stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
+import { startOldHand, undoOldHand, stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
@@ -282,6 +282,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
     return stageView(this.state, stagingOn());
   }
 
+  async setOldHand(on: boolean): Promise<boolean> {
+    const next = on ? startOldHand(this.state) : undoOldHand(this.state);
+    if (!next) return false;
+    this.commit(next);
+    return true;
+  }
+
   async currentRoomId(): Promise<number> {
     return this.state.currentRoomId;
   }
@@ -324,6 +331,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async buyStyle(kind: StyleKind, id: string): Promise<boolean> { return roomsApi.buyStyle(this, kind, id); }
   async applyStyle(roomId: number, kind: StyleKind, id: string): Promise<Room | null> { return roomsApi.applyStyle(this, roomId, kind, id); }
   async setWorldType(roomId: number, type: WorldType | null): Promise<Room | null> { return roomsApi.setWorldType(this, roomId, type); }
+  async reshapeHotel(roomId: number, shapeId: string): Promise<Room | null> { return roomsApi.reshapeHotel(this, roomId, shapeId); }
   async giftable(): Promise<GiftItem[]> { return giftsApi.giftable(this); }
   async giftTake(item: GiftItem, to: string, key: string): Promise<boolean> { return giftsApi.giftTake(this, item, to, key); }
   async giftsOut(): Promise<GiftOut[]> { return giftsApi.giftsOut(this); }

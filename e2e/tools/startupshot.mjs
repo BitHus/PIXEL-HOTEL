@@ -50,12 +50,12 @@ for (const [w, h] of [
     const s = document.querySelector('.cm3d-scroll');
     if (s) s.scrollTop = 0;
   });
-  await click('button:has-text("Next: your room")');
+  
   await page.waitForTimeout(400);
   await S('06-maker-noname');
   await page.locator('.cm3d-name-input').fill('Tess');
   await page.waitForTimeout(200);
-  await click('button:has-text("Next: your room")');
+  
   await page.waitForTimeout(600);
   await S('07-maker-room');
   await click('button:has-text("Open my tavern")');

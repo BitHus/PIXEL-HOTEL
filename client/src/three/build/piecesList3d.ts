@@ -7,6 +7,7 @@ import { el } from '../../ui/dom.ts';
 import { furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { groupPieces, nextPiece } from './piecesGroup.ts';
 import './piecesList3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 export interface PiecesListHooks {
   room(): Room;
@@ -53,7 +54,7 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
     const groups = groupPieces(hooks.items(), hooks.room().id);
     title.textContent = `Pieces in this room (${groups.reduce((n, g) => n + g.uids.length, 0)})`;
     body.replaceChildren();
-    if (groups.length === 0) body.append(el('div', 'pieces-empty', 'Nothing placed here yet.'));
+    if (groups.length === 0) body.append(el('div', 'pieces-empty', EMPTY_LINES.pieces));
     for (const g of groups) {
       const row = el('button', 'pieces-row');
       row.type = 'button';

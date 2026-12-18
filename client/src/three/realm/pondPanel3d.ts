@@ -11,6 +11,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import './pondPanel3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 export interface PondPanel3dHooks {
   api: GameAPI;
@@ -99,7 +100,7 @@ export function setupPondPanel3d(h: PondPanel3dHooks) {
     head.textContent = `${v.tier}, ${v.surface} squares: holds ${v.cap} kind${v.cap === 1 ? '' : 's'} (${v.kinds.length} now). Stocked fish bite more here; the catch per hour stays the same.`;
     const mine = v.kinds.map((id) => row(id, button('Take back', `Take ${nameOf(id)} back`, () => void act(id, false))));
     const adrift = v.adrift.map((id) => row(id, button('Take back', `Take ${nameOf(id)} back`, () => void act(id, false, true)), 'From a pond you drained'));
-    swim.replaceChildren(...(mine.length + adrift.length > 0 ? [...mine, ...adrift] : [el('div', 'pp-empty', 'No fish yet.')]));
+    swim.replaceChildren(...(mine.length + adrift.length > 0 ? [...mine, ...adrift] : [el('div', 'pp-empty', EMPTY_LINES.pondSwim)]));
     bagList.replaceChildren(
       ...(v.bag.length > 0
         ? v.bag.map((b) => row(b.id, button('Release', `Release ${nameOf(b.id)}`, () => void act(b.id, true), b.problem !== null), b.problem ? (STOCK_WORDS[b.problem] ?? '') : `x${b.count}`))

@@ -14,7 +14,7 @@ export async function open(b,W,H){
 }
 export async function newGame(page){
   await page.goto(URL); await page.waitForTimeout(4000);
-  if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Bartholomew Long'); await page.getByText('Next: your room').click(); await page.getByText('Open my tavern').click();}
+  if(await page.getByLabel('Display name').count()){await page.getByLabel('Display name').fill('Bartholomew Long'); await page.getByText('Open my tavern').click();}
   await page.waitForTimeout(3000);
 }
 /** overlap report: pairs of visible text boxes inside sel that intersect, plus children clipped by sel bounds */

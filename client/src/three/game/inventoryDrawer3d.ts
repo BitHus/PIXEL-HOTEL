@@ -20,6 +20,7 @@ import {
   applyGains, isFavourite, isNew, markSeen, META_KEY, nextSort, parseMeta, SORT_LABEL, sortEntries, toggleFavourite, type BagMeta,
 } from './inventoryMeta3d.ts';
 import './inventoryDrawer3d.css';
+import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 
 
 /** The top bar's height plus a gap: the lifted hotbar never goes under it (CSS px). */
@@ -249,7 +250,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const e = entries.find((x) => x.id === picked);
     info.classList.toggle('equip', !!e && !!h.action(e));
     if (!e) {
-      info.replaceChildren(el('span', 'inv3d-hint', entries.length === 0 ? 'Your bag is empty.' : idleHint()));
+      info.replaceChildren(el('span', 'inv3d-hint', entries.length === 0 ? EMPTY_LINES.bag : idleHint()));
       return;
     }
     const icon = el('img', 'inv3d-info-icon');
@@ -354,7 +355,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       });
       return c;
     };
-    empty.textContent = entries.length === 0 ? 'Nothing here yet.' : 'Nothing by that name.';
+    empty.textContent = entries.length === 0 ? EMPTY_LINES.bagTab : 'Nothing by that name.';
     const nodes: HTMLElement[] = [];
     if (fishing) {
       const header = el('div', 'inv3d-bait');
