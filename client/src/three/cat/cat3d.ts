@@ -20,6 +20,7 @@ import { fadeStep } from '../game/usableFx.ts';
 import { applyCatPose, buildCat, heartMesh, type CatParts } from './catModel.ts';
 import { blendTarget, CAT_BLEND_S, turnToward, type CatBlend } from './catPose.ts';
 import { huntPose, huntToys, spawnHunt, stepHunt, type CatHunt, type HuntStep } from './catHunt.ts';
+import { napRugs, spawnNap, stepNap, type CatNap, type NapRug } from './catNap.ts';
 
 /** Cap on one brain step so a stalled frame never teleports the cat (as in 2D). */
 const MAX_DT_MS = 100;
@@ -60,12 +61,14 @@ export function setupCat3d(h: Cat3dHooks) {
   let lastPoll = -Infinity;
   let polling = false;
   let roomId = -1;
-  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch; hunt: CatHunt } | null = null;
+  let cat: { brain: PetBrain; parts: CatParts; blend: CatBlend; yaw: number; inBasket: number; heartT: number; perch: CatPerch; hunt: CatHunt; nap: CatNap } | null = null;
   /** Your tavern's room id (she walks there too). */
   let tavernId: number | null = null;
   let stools: CatStool[] = [];
   /** D25 LITTLE SECRETS: the mouse plushes on this room's floor (catHunt.ts). */
   let toys: ReturnType<typeof huntToys> = [];
+  /** D25 LITTLE SECRETS: this room's rugs, the warmest first (catNap.ts). */
+  let rugs: NapRug[] = [];
   let grid: ReturnType<typeof buildNavGrid> | null = null;
   let gridItems: unknown = null;
   let gridRoom: unknown = null;
@@ -130,6 +133,7 @@ export function setupCat3d(h: Cat3dHooks) {
       grid = buildNavGrid(view.room, roomBlockers(view.room, view.items));
       stools = catStools(view.items, view.room.id);
       toys = huntToys(view.items, view.room.id);
+      rugs = napRugs(view.items, view.room.id);
       gridItems = view.items;
       gridRoom = view.room;
     }
@@ -138,7 +142,7 @@ export function setupCat3d(h: Cat3dHooks) {
       const parts = buildCat();
       // In the tavern without a basket she comes in beside you.
       const brain = spawnPet(basket ?? { x: h.me.pos.x, y: h.me.pos.y }, nowMs);
-      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random) };
+      cat = { brain, parts, blend: { walk: 0, sit: 1, sleep: 0 }, yaw: brain.dir > 0 ? Math.PI / 2 : -Math.PI / 2, inBasket: basket ? 1 : 0, heartT: 0, perch: spawnPerch(nowMs, Math.random), hunt: spawnHunt(nowMs, Math.random), nap: spawnNap(nowMs, Math.random) };
       h.scene.add(parts.root);
     }
     const before = { x: cat.brain.x, y: cat.brain.y };
@@ -175,7 +179,19 @@ export function setupCat3d(h: Cat3dHooks) {
         cat.brain = { ...cat.brain, x: hs.x, y: hs.y, tx: hs.x, ty: hs.y, mode: hs.moving ? 'walk' : 'sit', untilMs: nowMs + 2000 };
       }
     }
-    if (!onPerch && !hunting) cat.brain = stepPet(cat.brain, dtMs, nowMs, Math.random, w);
+    // D25 LITTLE SECRETS: now and then she walks to the warmest rug (nearest the room's lights) and naps there (catNap.ts).
+    let napping = false;
+    if (!onPerch && !hunting) {
+      const free = cat.inBasket < 0.05 && nowMs >= cat.brain.purrUntilMs && cat.hunt.phase === 'rest' && (cat.nap.phase !== 'rest' || cat.brain.mode !== 'sleep');
+      const ns = stepNap(cat.nap, { nowMs, dtMs, rng: Math.random, cat: { x: cat.brain.x, y: cat.brain.y }, free, rugs, approach: (a, b) => findPath(grid!, a, b) });
+      const was = cat.nap.phase;
+      cat.nap = ns.nap;
+      if (ns.active) {
+        napping = true;
+        cat.brain = { ...cat.brain, x: ns.x, y: ns.y, tx: ns.x, ty: ns.y, mode: ns.asleep ? 'sleep' : ns.moving ? 'walk' : 'sit', untilMs: nowMs + 2000 };
+      } else if (was === 'sleep' && cat.brain.mode === 'sleep') cat.brain = { ...cat.brain, mode: 'sit', untilMs: nowMs + 2000 }; // awake again
+    } else if (cat.nap.phase !== 'rest') cat.nap = spawnNap(nowMs, Math.random); // a stool or a hunt took her: the nap is off
+    if (!onPerch && !hunting && !napping) cat.brain = stepPet(cat.brain, dtMs, nowMs, Math.random, w);
     const dx = cat.brain.x - before.x;
     const dy = cat.brain.y - before.y;
     const moving = Math.hypot(dx, dy) > 0.01;

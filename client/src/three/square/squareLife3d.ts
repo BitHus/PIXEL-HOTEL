@@ -3,7 +3,7 @@
 // they go next is pure (shared squareLife.ts squareFolk / folkNext); this only walks them on the square's grid. No rules here.
 import * as THREE from 'three';
 import {
-  barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS,
+  barkLine, BUILD_CELL, canChat, carriesCrate, fountainRect, TOWN, SQUARE_BOARD_CELL, SQUARE_ERRAND_CELL, squareTavernArrival, squareTavernDoorRect, folkChat, folkIdleLine, folkNext, folkStops, guestLook, noticeStart, noticeStep, PLAZA_HOUR_CHECK_MS,
   plazaFolkPool, plazaHourAt, plazaSpots, readingMs, rimSitter, squareFolk, squareGrid, squareHotelDoorRect, squarePath, TOWN_DAY_HOUR, TOWN_NIGHT_HOUR, type CrierNews, type NoticeState, type PlazaHour, type Point,
   type SquareScene, type StallId,
 } from '@pixel-hotel/shared';
@@ -20,6 +20,8 @@ import { CARRY_SLOTS, createTownCritters } from './townCritters3d.ts';
 import { RIM_SEAT_Y } from './fountainSeats3d.ts';
 import { createPlazaRoles } from './plazaRoles3d.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
+import type { RoadTavern } from '../realm/roadFolkPlan.ts';
+import { createTavernWalk } from './tavernWalk3d.ts';
 
 export type SquareSpot = 'board' | 'hotel' | 'errand' | 'tavern';
 
@@ -37,6 +39,8 @@ export interface TownLifeHooks {
   news?(): CrierNews;
   /** D25: the line a gate guard hails you with as it salutes (a famous keeper), or null. */
   hail?(): string | null;
+  /** TW-NPC: your tavern now (sign, live guest timer, places free; tavernWalk.ts), or null while unknown. */
+  tavern?(): RoadTavern | null;
 }
 
 /** TK1: a tap within this many world units of a townsperson's body line counts as a tap on them (tap forgiveness). */
@@ -457,8 +461,21 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
     });
   }
 
+  // TW-NPC: the guests on their way to your tavern's door, and a passer-by at the closed door (tavernWalk3d.ts; looks only).
+  const tavernWalk = createTavernWalk({
+    group,
+    ways: spots.exits,
+    front: squareTavernArrival(),
+    inside: { x: tav.x + tav.w / 2, y: tav.y + tav.h / 2 },
+    path: (a, b) => squarePath(scene, a, b, grid),
+    tavern: () => town.tavern?.() ?? null,
+    me: () => town.me?.() ?? null,
+    say: (who, text) => bubbles.say(who, text, now),
+    reduced: reducedMotion,
+    seed: day,
+  });
   parent.add(group);
-  const dolls = [...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c), ...roles.dolls];
+  const dolls = [...tavernWalk.dolls, ...(asker ? [asker] : []), ...folk.map((f) => f.c), ...standers.map((s) => s.c), ...roles.dolls];
   // SQ3: the townsfolk's contact shadows are ONE instanced mesh (dollShadows3d.ts).
   // SQ9: the hour's people stand in place from the first frame (no walking in on opening).
   applyHour(plazaHourAt(hourNow()), true);
@@ -574,6 +591,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
         f.c.update(dt, t);
         if (f.crate >= 0) critters.carry(f.crate, { x: f.c.pos.x, y: f.c.pos.y, h: 0.78, yaw: f.c.root.rotation.y });
       }
+      tavernWalk.update(dt, t);
       critters.update(dt, t, town.me?.() ?? null, reduced);
       night.update(dt, t, reduced);
       shadows.sync();
@@ -586,6 +604,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       critters.dispose();
       roles.dispose();
       asker?.dispose();
+      tavernWalk.dispose();
       for (const st of standers) st.c.dispose();
       for (const f of folk) f.c.dispose();
       for (const o of owned) o.dispose();

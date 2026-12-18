@@ -988,3 +988,4 @@ Original entries from the active roadmap. Follow the active file for remaining w
 - [ ] PK1 + F5-3 PARKOUR ON YOUR OWN LAND (owner yes 9 Dec), after D13 and the land: start flag, checkpoints, finish bell as pieces; visitors race it, best times on a board. M. shared+three (+server for visits). Q no.
 - A contact e-mail (privacy page, Play Store). Auto deploy: the 3 GitHub secrets (P1). Money word: coins or gems (EC12).
 - [ ] BIG CATCH on (L2e S3, built, off): everyone fills one meter and reels in the Old One together; when it lands the park claps and the ducks fly up (IDEAS G12). S. server flag. Q owner: the numbers.
+- [x] TW-NPC (built 18 Dec, NOTES TW-NPC): now and then a townsperson walks from the square to your tavern door and arrives inside as a guest; a passer-by looks at the sign when closed. Looks only: no change to guest rate or money. Open: 'sometimes a happy guest walks out' (not built). M. three.
