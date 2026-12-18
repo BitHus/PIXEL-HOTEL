@@ -124,6 +124,8 @@ export interface FishSession {
   perfectStart?: number;
   /** F2: this session was hooked perfectly. */
   perfect?: boolean;
+  /** BAIT KEPT (fishEscape.ts): the bait dish this cast used (set by the API at a baited lake cast; absent = no bait). */
+  bait?: string;
   /** F1 / F2 (look only, set by the API at the cast): the bobber is in a hot spot, the water's depth there, and the streak's quick bite. */
   hot?: boolean;
   depth?: 'shallow' | 'deep';

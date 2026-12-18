@@ -10,7 +10,7 @@ import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
+  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -541,7 +541,7 @@ export function setupLake3d(h: Lake3dHooks) {
     return { fishPos: mix(p.fishPos, c.fishPos), boxPos: mix(p.boxPos, c.boxPos), boxSize: c.boxSize, fill: mix(p.fill, c.fill) };
   };
 
-  const apply = (s: FishSession, caught: FishUpdate['caught']): void => {
+  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string): void => {
     session = s.phase === 'done' ? null : s;
     const round = s.phase === 'done' ? finishRound(caught) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
@@ -626,7 +626,7 @@ export function setupLake3d(h: Lake3dHooks) {
         rod.v += rodKick('escaped');
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
-        toast((e.snapped ? 'Snap! The line broke. Let go when it turns red.' : 'It got away!') + progress, retryAction(round));
+        toast(escapeText(s, e.snapped === true, baitBack !== undefined) + progress, retryAction(round)); // F-E: the one that got away; BAIT KEPT
       } else if (e.t === 'missed') {
         mark.show(false);
         toast('Too slow: the bobber came back up.' + progress, retryAction(round));
@@ -821,7 +821,7 @@ export function setupLake3d(h: Lake3dHooks) {
       if (u.gains.length > 0) h.popups.show(u.gains);
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
-      apply(u.session, u.caught);
+      apply(u.session, u.caught, u.baitBack);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
   };

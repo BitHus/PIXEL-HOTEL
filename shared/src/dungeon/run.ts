@@ -23,6 +23,7 @@ import {
 } from '../config.ts';
 import type { Drop } from '../drops.ts';
 import { ownedArmor, ownedPickaxe, ownedWeapon } from '../gear.ts';
+import { pickFitOf } from '../pickUpgrades.ts';
 import { attackBonusAt, levelForXp, maxHpAt } from '../levels.ts';
 import { attackCooldownOf, maxHpScaled, runBagSlotsOf } from '../skillRules.ts';
 import { effective, type Bonuses } from '../stats.ts';
@@ -393,6 +394,8 @@ export interface RunPlayer {
   /** The pickaxe: hits per swing (basic 1, steel 2) and whether it breaks mithril. */
   hitsPerSwing: number;
   minesMithril: boolean;
+  /** M-C pick fittings (pickUpgrades.ts, a snapshot from the start; absent = none): hits off crates / cracked walls, taps off geodes, ms on the late beat. */
+  pickFit?: { findHitsLess: number; geodeTapsLess: number; rhythmLateMs: number };
   /** MG-7: the skill bonuses of this run (a snapshot from the start; absent = none), the bag's slots, and whether Last stand was spent. */
   skill?: Bonuses;
   bagSlots?: number;
@@ -799,6 +802,7 @@ function runFrom(o: NewRunOptions, plan: FloorPlan, round: DungeonRoundId, place
       pickReadyAt: 0,
       hitsPerSwing: pick?.hitsPerSwing ?? 1,
       minesMithril: pick?.minesMithril ?? false,
+      ...(place === 'mine' && pickFitOf(o.gear) ? { pickFit: pickFitOf(o.gear) } : {}),
       exitArmed: true,
       ...(o.skills ? { skill: o.skills, bagSlots: runBagSlotsOf(place, o.skills) } : {}),
     },

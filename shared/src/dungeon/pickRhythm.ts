@@ -6,9 +6,9 @@ import { DIG_QUEUE_MS, PICK_RHYTHM_EARLY_MS, PICK_RHYTHM_ENABLED, PICK_RHYTHM_LA
 
 /** True when a fresh tap at `now` is on the beat: from PICK_RHYTHM_EARLY_MS before the pickaxe is ready to PICK_RHYTHM_LATE_MS after.
  *  The very first swing of a visit (readyAt 0) or a tap long after the pick came ready is never timed. */
-export function rhythmTimed(now: number, readyAt: number, on: boolean = PICK_RHYTHM_ENABLED): boolean {
+export function rhythmTimed(now: number, readyAt: number, on: boolean = PICK_RHYTHM_ENABLED, lateMs = 0): boolean {
   if (!on || readyAt <= 0) return false;
-  return now >= readyAt - PICK_RHYTHM_EARLY_MS && now <= readyAt + PICK_RHYTHM_LATE_MS;
+  return now >= readyAt - PICK_RHYTHM_EARLY_MS && now <= readyAt + PICK_RHYTHM_LATE_MS + lateMs; // M-C: a Beat grip adds lateMs
 }
 
 /** True when a fresh tap at `now` comes too early (the rule ignores it; the queue window has not begun): it breaks the rhythm. */

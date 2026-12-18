@@ -80,7 +80,7 @@ export function digInput(r: DungeonRun, c: number, row: number, now: number, rng
   p.pendingSwing = false;
   p.path = [];
   // D4 M1: only a FRESH tap can be timed; a fresh tap before the queue window breaks the rhythm (mashing never pays).
-  const timed = tap && rhythmTimed(now, p.pickReadyAt);
+  const timed = tap && rhythmTimed(now, p.pickReadyAt, undefined, p.pickFit?.rhythmLateMs); // M-C Beat grip: a longer late beat
   if (tap && rhythmMash(now, p.pickReadyAt)) p.rhythmBroken = true;
   if (now < p.pickReadyAt) {
     // J4: a tap just before the pickaxe is ready is queued (digAfterWalk lands it on the first ready tick: an even hold beat, also
@@ -224,7 +224,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     const strong = (p.skill?.doubleStrikePct ?? 0) > 0 && rng() < (p.skill?.doubleStrikePct ?? 0) / 100; // Double strike
     const total = (d.hits[cell] ?? 0) + p.hitsPerSwing * (strong ? 2 : 1) * mult;
     d.rev += 1;
-    if (total < findHits(d, cell, b.hits)) {
+    if (total < findHits(d, cell, b.hits, p.pickFit?.findHitsLess)) {
       d.hits[cell] = total;
       r.events.push({ t: 'dig', cell, hits: total, ...(timed ? { timed: true as const } : {}) });
       return;

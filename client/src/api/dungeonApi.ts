@@ -10,6 +10,8 @@ import {
   forgePiece,
   applyRodUpgrade,
   isRodUpgradeId,
+  applyPickUpgrade,
+  isPickUpgradeId,
   smelt,
   startMine,
   noteMineDepth,
@@ -144,10 +146,16 @@ export const dungeonApi = {
 
   async forge(h: LocalGameAPI, piece: GearId): Promise<GainList | null> {
     // F-A: a rod fitting id (rodUpgrades.json) goes through the same Forge call: bars + fish + thing through the ledger.
-    const next = isRodUpgradeId(piece) ? applyRodUpgrade(h.state, piece, h.now()) : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
+    // M-C: a pick fitting id (pickUpgrades.json) too: bars + mine finds through the ledger.
+    const fitting = isRodUpgradeId(piece) || isPickUpgradeId(piece);
+    const next = isRodUpgradeId(piece)
+      ? applyRodUpgrade(h.state, piece, h.now())
+      : isPickUpgradeId(piece)
+        ? applyPickUpgrade(h.state, piece, h.now())
+        : forgePiece(h.state, piece, h.now(), h.wateringOn()); // FV7: the watering can only while watering is on (?water=1 trial)
     if (!next) return null;
     h.commit(next);
-    return isRodUpgradeId(piece) ? [] : [gain(piece)]; // a fitting is no bag item: no popup
+    return fitting ? [] : [gain(piece)]; // a fitting is no bag item: no popup
   },
 
   /**

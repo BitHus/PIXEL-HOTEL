@@ -1,0 +1,5 @@
+[
+  {"id": "pickup_pry_wedge", "name": "Pry wedge", "pick": "copper_pickaxe", "bars": {"iron_bar": 2}, "finds": {"bone": 3, "marble": 2}, "effect": {"findHitsLess": 2}},
+  {"id": "pickup_geode_chisel", "name": "Geode chisel", "pick": "iron_pickaxe", "bars": {"iron_bar": 2}, "finds": {"crystal": 3, "quartz": 2}, "effect": {"geodeTapsLess": 1}},
+  {"id": "pickup_beat_grip", "name": "Beat grip", "pick": "steel_pickaxe", "bars": {"mithril_bar": 1}, "finds": {"crystal": 2, "obsidian": 2}, "effect": {"rhythmLateMs": 80}}
+]

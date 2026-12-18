@@ -106,11 +106,15 @@ export function placeRockFinds(
 }
 
 /** The hits a node needs: a crate CRATE_HITS (at least its own), a cracked vault wall VAULT_WALL_HITS, anything else its kind's hits. */
-export function findHits(d: Pick<DigState, 'finds'>, cell: number, base: number): number {
+export function findHits(d: Pick<DigState, 'finds'>, cell: number, base: number, hitsLess = 0): number {
   const kind = d.finds?.[cell]?.kind;
-  if (kind === 'vault') return vaultWallHits(base); // D12 M4: the cracked wall
-  return kind === 'crate' ? Math.max(base, CRATE_HITS) : base;
+  // M-C: a Pry wedge takes `hitsLess` off a crate or a cracked wall, never below the rock's own hits.
+  if (kind === 'vault') return Math.max(base, vaultWallHits(base) - hitsLess); // D12 M4: the cracked wall
+  return kind === 'crate' ? Math.max(base, CRATE_HITS - hitsLess) : base;
 }
+
+/** M-C: the timed taps a geode needs (GEODE_TAPS less a Geode chisel's `tapsLess`, never below 1). */
+export const geodeTapsNeeded = (tapsLess = 0): number => Math.max(1, GEODE_TAPS - tapsLess);
 
 /** A swing on a geode: a timed one adds a tap ('geode_tap'), anything else clinks ('geode_dull'). True = this tap opened it (the
  *  caller breaks the node as usual and it drops its rare item). */
@@ -123,9 +127,10 @@ export function geodeSwing(r: DungeonRun, cell: number, timed: boolean): boolean
     return false;
   }
   const taps = (g.taps ?? 0) + 1;
-  if (taps >= GEODE_TAPS) return true;
+  const need = geodeTapsNeeded(r.player.pickFit?.geodeTapsLess);
+  if (taps >= need) return true;
   d.finds = { ...d.finds, [cell]: { ...g, taps } };
-  r.events.push({ t: 'geode_tap', cell, taps, need: GEODE_TAPS });
+  r.events.push({ t: 'geode_tap', cell, taps, need });
   return false;
 }
 
