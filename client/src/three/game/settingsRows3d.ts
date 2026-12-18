@@ -228,7 +228,6 @@ function addOldMoveRows(h: SettingsRows3dHooks): void {
 export function addMenuExtras3d(menu: GameMenu, renderer: THREE.WebGLRenderer, storage: SaveStorage, halt: () => void, toast: Toast): DebugStats3d {
   audio3d.mountSettings(menu.group('Sound'), menu.group('Effects'));
   menu.addSetting(() => `Ambience: ${audio3d.ambienceOn() ? 'on' : 'off'}`, () => audio3d.setAmbienceOn(!audio3d.ambienceOn()), 'Tavern murmur and hearth, wind, birds and crickets outside', 'Sound');
-  audio3d.mountSettings(menu.settings);
   const stats = setupDebugStats3d(renderer, menu);
   setupSaveFile3d(menu, storage, halt);
   // 2.1 STEP TIMINGS: when each guide step ticked and the first pour (this session, else the last one).

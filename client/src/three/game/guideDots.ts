@@ -70,6 +70,8 @@ const FILLER = new Set(['to', 'the', 'your', 'a', 'an', 'at', 'on', 'of', 'and',
 /** 2 to 3 words for the folded pill; an unknown step uses the first three words of its line. */
 export function guideShort(stepId: string | null, line: string): string {
   if (stepId && SHORT[stepId]) return SHORT[stepId];
+  // FIRST HOUR 18 DEC: 'Go out' (the first words of the garden door line) read like a pantry door: the pill names where it leads.
+  if (/\bgarden door\b/i.test(line)) return 'To your land';
   if (/\btavern\b/i.test(line) && /\b(walk|go|door|enter)\b/i.test(line)) return 'To the tavern';
   const words = line.split(/\s+/).filter(Boolean).slice(0, 3).map((w) => w.replace(/[:,.!]$/, ''));
   while (words.length > 1 && FILLER.has((words[words.length - 1] ?? '').toLowerCase())) words.pop();

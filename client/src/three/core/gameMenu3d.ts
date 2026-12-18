@@ -10,7 +10,12 @@ import { HUD_ICON, type HudIcon } from './hudIcons.ts';
 import './gameMenu3d.css';
 
 /** The tile order in the grid (a tile added later still lands in its place). */
-const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'wardrobe', 'room', 'commissions', 'midwinter', 'tryNext', 'pond', 'worlds', 'firstSteps', 'account', 'settings'];
+const ORDER: readonly HudIcon[] = ['quests', 'skills', 'book', 'packs', 'workshop', 'emotes', 'photo', 'avatar', 'wardrobe', 'room', 'commissions', 'midwinter', 'tryNext', 'pond', 'worlds', 'leave', 'firstSteps', 'online', 'trade', 'account', 'settings'];
+/** FIRST HOUR 18 DEC: a tile whose icon is not in ORDER goes LAST (it took order 0 before, so late tiles jumped to the front). */
+const tileOrder = (icon: HudIcon): number => {
+  const i = ORDER.indexOf(icon);
+  return i < 0 ? ORDER.length : i;
+};
 
 export type SettingsGroup = 'Controls' | 'Effects' | 'Sound' | 'Account' | 'App' | 'Debug';
 const GROUPS: readonly SettingsGroup[] = ['Controls', 'Effects', 'Sound', 'Account', 'App', 'Debug'];
@@ -151,7 +156,7 @@ export function createGameMenu(ui: HTMLElement, panels: Panels): GameMenu {
     b.type = 'button';
     b.title = tip;
     b.setAttribute('aria-label', tip);
-    b.style.order = String(Math.max(0, ORDER.indexOf(icon)));
+    b.style.order = String(tileOrder(icon));
     b.dataset.tile = icon;
     const dot = el('span', 'new-dot');
     dot.hidden = true;

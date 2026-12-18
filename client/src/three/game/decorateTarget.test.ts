@@ -57,7 +57,9 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
   it('no piece yet = the step\'s own line and the Catalog; T15B-1: any other piece being placed also leads to Place', () => {
     expect(v(false, false, null)).toBe('buy');
     expect(v(false, true, null)).toBe('buy');
-    expect(decorateLine('buy')).toBeNull();
+    // FIRST HOUR 18 DEC: the buy phase names the Catalog path (the pill said only 'Decorate'), and the candle is in First buys.
+    expect(decorateLine('buy')?.line).toMatch(/Catalog.*First buys.*candle/);
+    expect(hub.featured.keys).toContain('furniture:lamp');
     expect(v(false, true, { wall: false, valid: true })).toBe('place');
     expect(v(false, true, { wall: false, valid: false })).toBe('aim_free');
     expect(decorateLine('aim_free')?.line).not.toMatch(/wall/i);

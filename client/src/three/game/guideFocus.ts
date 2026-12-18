@@ -21,6 +21,26 @@ export function serveFirstNow(stepId: string | null, inTavern: boolean, learnCar
   return inTavern && learnCardWaiting && stepId !== null && SERVE_FIRST_STEPS.includes(stepId);
 }
 
+/**
+ * FIRST HOUR 18 DEC (tester: three guests left while the guide sent the player out to the land): the steps that send you OUT of the
+ * tavern wait while a guest's drink can be served right now (its drink is on a tap). Guest rules and numbers are untouched: only the
+ * guide's line changes ("Serve your waiting guests first"), and a drink nobody can pour (empty tap) never holds the guide.
+ */
+export const SERVE_BEFORE_LEAVING_STEPS: readonly string[] = ['land_walk', 'plant_turnip', 'punch', 'harvest_land', 'square'];
+
+/** A seated guest waits for a drink that is on a tap with mugs (pure: the tavern view's guests and taps). */
+export function servableDrinkWaiting(
+  guests: readonly { phase: string; order: { item: string } | null }[],
+  taps: readonly { drink: string; mugs: number }[],
+): boolean {
+  return guests.some((g) => g.phase === 'order' && g.order !== null && taps.some((t) => t.mugs > 0 && t.drink === g.order?.item));
+}
+
+/** True = a step that leads out of the tavern steps aside: in the tavern while a servable drink order waits. */
+export function serveBeforeLeaving(stepId: string | null, inTavern: boolean, servable: boolean): boolean {
+  return inTavern && servable && stepId !== null && SERVE_BEFORE_LEAVING_STEPS.includes(stepId);
+}
+
 /** CALM UI 17 Dec (tester 17: the pill flipped "Serve guests" / "Tap the stove" as order cards changed state): serve-first holds this long. */
 export const SERVE_FIRST_HOLD_MS = 2500;
 /** Serve-first stays on for SERVE_FIRST_HOLD_MS after the last waiting card, while its other conditions (`base`) still hold. */
@@ -159,6 +179,10 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
         '.place-bar:not([hidden]) .ok:not(:disabled)',
         '.inv3d .inv3d-acts .inv3d-place:not(:disabled)',
         ...(wallCell ? [wallCell] : []),
+        // FIRST HOUR 18 DEC: the card names First buys and the candle stand: Buy (candle picked), the candle card, the First buys tile.
+        '.ui-panel:has(.hub-card[data-id="lamp"].on) .hub-info-act:not(:disabled)',
+        '.hub-card[data-id="lamp"]:not(.poor):not(.on)',
+        '.hub-tile[aria-label^="First buys"]',
         '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)',
         '.hub-card[data-wall]:not(.poor):not(.owned)',
         '.hub-tile[aria-label^="On the wall"]',

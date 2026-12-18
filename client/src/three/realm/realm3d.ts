@@ -1433,6 +1433,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     sweepHit: (cell) => act('punch', cell, null, true, false, true),
     reachFor: (kind, cell, face) => act(kind, cell, face, true, false, true), // LAND HOLD: a place / plant drag out of reach walks closer
     stoneHuntActive: stoneHunt.active,
+    // FIRST HOUR 18 DEC: the guide's marked block is the fist's target when nothing (or a growing plant) is in front (realmInput3d guideFist).
+    guideBlock: () => (landMark.mark?.shape === 'block' ? landMark.mark.cell : null),
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).

@@ -20,7 +20,13 @@
 /* RG2 fix (9 Dec): the gauge ('Hold anywhere to pour') sat at z-index 30 over an open Book or any side panel; a press there goes to the
    panel anyway (pour3d blocked()), so the gauge and the grade word hide while a panel is open, like the 2D .pour-hint (skin.css). */
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d,
-#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d-grade {
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .pour3d-grade,
+/* FIRST HOUR 18 DEC: the same while the Menu popup (Settings is a page in it) is open: the gauge drew over Settings at 360. */
+#ui:has(.gm3d-back:not([hidden])) .pour3d,
+#ui:has(.gm3d-back:not([hidden])) .pour3d-grade,
+/* FIRST HOUR 18 DEC: the singer's Join / Hush circles and the visitor name tags (visitors3d.ts, z-index 12) sat on the Travel map. */
+#ui:has(.panel:not([hidden]):not(.panel-leaving)) .visitor-tags,
+#ui:has(.gm3d-back:not([hidden])) .visitor-tags {
   display: none !important;
 }
 #ui .pour3d-cue {

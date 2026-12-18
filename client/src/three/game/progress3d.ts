@@ -40,7 +40,7 @@ import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -126,6 +126,8 @@ export interface Progress3dHooks {
 const FISH_IDS = CATCH_TYPES.map((c) => c.id);
 /** Device guide storage: the steps the guide card already unfolded for (comma list of step ids). */
 const GUIDE_CARD_SEEN_KEY = 'pixel-hotel.guide-card-seen';
+/** FIRST HOUR 18 DEC: this device has stood on the castle square (the square step ticks later from it: a visit before the pour was lost). */
+const GUIDE_SQUARE_SEEN_KEY = 'pixel-hotel.guide-square-seen';
 /** Guide peek: a pointed-at target is eased into the free area (core/freeArea.ts); the arrow needs room above the target. */
 const PEEK_ARROW = 64;
 const PEEK_SIDE = 24;
@@ -721,6 +723,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let v2HasSeed = false;
   /** Cold reader round 3: a wall piece waits in the bag (the decorate step then points at the Bag, else at the Catalog; polled). */
   let v2BagWall = false;
+  /** FIRST HOUR 18 DEC: a seated guest waits for a drink that is on a tap (polled; guideFocus.ts servableDrinkWaiting). */
+  let v2Servable = false;
   /** TUTORIAL 10 DEC: the wall piece's id in the bag (its drawer cell glows in the decorate step) and a cooked dish in the bag (polled). */
   let v2WallId: string | null = null;
   let v2Dish = false;
@@ -731,6 +735,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   // Standing there ticks the land_walk step (a state, like the cellar: sent on every poll) and shows the deed card once per device.
   const deed = createDeedCard3d(ui);
   let deedSeen = v2Store.get(LAND_DEED_KEY) !== null;
+  let squareSeen = v2Store.get(GUIDE_SQUARE_SEEN_KEY) !== null;
   async function pollLand(): Promise<void> {
     if (!(h.inRealm?.() ?? false)) return deed.hide();
     if (deedSeen && !guideV2CanDoNow(v2, 'land_walk')) return; // nothing left to learn from where the avatar stands
@@ -750,7 +755,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     if (!v2On()) return;
     if (h.walking()) v2Event('walk');
     // GUIDE CUT (8 Dec): the last step is the castle square (a state: standing there; with the square off nothing waits on it).
-    if ((h.onSquare?.() ?? false) || !squareEnabled()) v2Event('square_visited');
+    // FIRST HOUR 18 DEC (tester: the step asked again after a visit): a visit made before the step could tick counts later (a state).
+    const onSq = h.onSquare?.() ?? false;
+    if (onSq && !squareSeen) {
+      squareSeen = true;
+      v2Store.set(GUIDE_SQUARE_SEEN_KEY, '1');
+    }
+    if (onSq || squareSeen || !squareEnabled()) v2Event('square_visited');
     const kind = h.roomKind();
     if (v2Last.kind !== '' && kind !== v2Last.kind) {
       if (kind === 'shop') v2Event('tavern_entered');
@@ -773,6 +784,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     const drinksInBag = Object.entries(inv.materials as Record<string, number | undefined>).some(([id, n]) => (n ?? 0) > 0 && isDrinkId(id));
     for (const e of barrelStateEvents(v2, t.brews.length, drinksInBag)) v2Event(e);
     if (recoverCookStep(v2, t.stash)) v2Event('dish_stocked');
+    v2Servable = servableDrinkWaiting(t.guests, t.taps);
     v2Brews = t.brews;
     v2Cooks = t.cooks;
     // T15B-1 (tester 15 Dec B): the decorate step looped for a player who bought from First buys (no wall piece there). In the TAVERN any
@@ -939,7 +951,6 @@ export function setupProgress3d(h: Progress3dHooks) {
       : seedHint?.aim === 'search' ? ui.querySelector<HTMLElement>('.inv3d-find')
       : seedHint?.aim === 'slot' ? slot : seedHint?.aim === 'cell' ? cell : null;
     setGuideLandStep(onLand && !seedHint ? landStep ?? null : null, seeds ? seeds.count > 0 : v2HasSeed);
-    v2Card.setSquare(inRealm && garden ? null : there?.line ?? null);
     // LS3 (live smoke 8 Dec): until the first guest orders, the pour step says to wait and pins nothing (the pinned tap stand opened the
     // Taps panel). The tavern view is read twice a second while the pour step shows in the tavern.
     const inTavernNow = h.roomKind() === 'shop' && !inRealm && h.runOn() === null;
@@ -958,8 +969,11 @@ export function setupProgress3d(h: Progress3dHooks) {
       }
       if (!covered) turnShownMs += dt;
       const guestWaiting = ui.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null;
+      // FIRST HOUR 18 DEC (tester: 'Twist to turn' on the pill while 'Hold anywhere to pour' was the thing to do): once the player
+      // serves (an order chip past 'waiting': queued, pouring or ready) the turn step gives way at once, like away from the tavern.
+      const serving = ui.querySelector('.orders-strip:not([hidden]) .orders-chip:not([data-state="waiting"])') !== null;
       if (turnedEnough(turnAcc)) v2Event('view_turned');
-      else if (turnStepLapses(v2, { shownMs: turnShownMs, guestWaiting, away: !inTavernNow })) v2Set(skipTurnStep(v2), 0);
+      else if (turnStepLapses(v2, { shownMs: turnShownMs, guestWaiting, away: !inTavernNow || serving })) v2Set(skipTurnStep(v2), 0);
     } else {
       turnYaw = null;
       turnAcc = 0;
@@ -971,9 +985,13 @@ export function setupProgress3d(h: Progress3dHooks) {
     // (the order cards hide in build mode, so "Serve your waiting guests" would point at nothing); T13B-4: so does an open panel (its marks lead).
     const ghost = h.placing?.() ?? null;
     const decPh = step?.id === 'decorate' ? decoratePhase({ bagHasWallPiece: v2BagWall, buildOn: h.buildOn(), placing: ghost ? { wall: getFurnitureType(ghost.typeId).wall === true, valid: ghost.valid } : null }) : null;
-    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && serveFirstNow(step?.id ?? null, inTavernNow, true), pointCard() !== null, now, v2ServeFirstAt);
+    // FIRST HOUR 18 DEC: a step that leads out of the tavern also waits while a guest's drink can be poured now (guideFocus.ts).
+    const leaveWait = serveBeforeLeaving(step?.id ?? null, inTavernNow, v2Servable);
+    const sf = serveFirstHeld(v2On() && ghost === null && panels.open === null && (serveFirstNow(step?.id ?? null, inTavernNow, true) || leaveWait), pointCard() !== null || leaveWait, now, v2ServeFirstAt);
     v2ServeFirst = sf.on;
     v2ServeFirstAt = sf.lastAt;
+    // The travel line (garden door, square) would win over SERVE FIRST on the card: it waits while a guest can be served first.
+    v2Card.setSquare(inRealm && garden ? null : v2ServeFirst && leaveWait ? null : (there?.line ?? null));
     // T13C-2: away from the tavern a piece waiting in the bag says go inside (it only goes up there).
     const decNow = !v2ServeFirst && decPh !== null && (ghost !== null || inTavernNow || decorateAway(decPh, inTavernNow)) ? decorateLine(decPh, inTavernNow || ghost !== null) : null;
     // OW-2: in the tavern the cook step names the press of its phase (Cook at the stove / it cooks, N s / take the dish / the hatch).

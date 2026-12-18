@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_FIRST_HOLD_MS, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -170,5 +170,24 @@ describe('T13B-5 the step list never calls a brewing barrel ready', () => {
     expect(listRow('Cook a dish', true, true, false).status).toBe('now');
     expect(listRow('Cook a dish', false, false, false).status).toBe('later');
     expect(LIST_ASIDE_LINE).toBe(BREW_STILL_LINE);
+  });
+});
+
+describe('FIRST HOUR 18 DEC: the guide does not send the player out while a guest can be served', () => {
+  const waiting = [{ phase: 'order', order: { item: 'root_ale' } }];
+  it('a seated order whose drink is on a tap counts; an empty tap, another drink or no order does not', () => {
+    expect(servableDrinkWaiting(waiting, [{ drink: 'root_ale', mugs: 3 }])).toBe(true);
+    expect(servableDrinkWaiting(waiting, [{ drink: 'root_ale', mugs: 0 }])).toBe(false);
+    expect(servableDrinkWaiting(waiting, [{ drink: 'honey_mead', mugs: 3 }])).toBe(false);
+    expect(servableDrinkWaiting([{ phase: 'eat', order: { item: 'root_ale' } }], [{ drink: 'root_ale', mugs: 3 }])).toBe(false);
+    expect(servableDrinkWaiting([{ phase: 'order', order: null }], [{ drink: 'root_ale', mugs: 3 }])).toBe(false);
+  });
+  it('only the steps that lead out of the tavern wait, and only inside the tavern', () => {
+    expect(SERVE_BEFORE_LEAVING_STEPS).toContain('land_walk');
+    expect(serveBeforeLeaving('land_walk', true, true)).toBe(true);
+    expect(serveBeforeLeaving('land_walk', false, true)).toBe(false);
+    expect(serveBeforeLeaving('land_walk', true, false)).toBe(false);
+    expect(serveBeforeLeaving('pour', true, true)).toBe(false);
+    expect(serveBeforeLeaving(null, true, true)).toBe(false);
   });
 });

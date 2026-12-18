@@ -15,6 +15,16 @@ export function createLandMark3d(parent: THREE.Object3D) {
   group.renderOrder = 6;
   group.visible = false;
   parent.add(group);
+  // FIRST HOUR 18 DEC (tester at night: 'no block is marked'; the thin box read like the aim box): a gold arrow bobs over an active mark
+  // (+1 draw call while shown). Not over a calm mark (a plant still growing).
+  const arrowGeo = new THREE.ConeGeometry(0.3, 0.55, 4);
+  arrowGeo.rotateX(Math.PI); // the tip points down at the mark
+  const arrow = new THREE.Mesh(arrowGeo, new THREE.MeshBasicMaterial({ color: 0xfeae34, depthTest: false }));
+  arrow.name = 'landMarkArrow';
+  arrow.renderOrder = 7;
+  arrow.visible = false;
+  parent.add(arrow);
+  let arrowY = 0;
   let mark: LandMark | null = null;
 
   return {
@@ -28,15 +38,22 @@ export function createLandMark3d(parent: THREE.Object3D) {
       if (sameLandMark(mark, next)) return;
       mark = next;
       group.visible = next !== null;
+      arrow.visible = next !== null && !next.calm;
       if (!next) return;
       const s = LAND_MARK_SIZE[next.shape];
       group.position.set(next.at.x, next.at.y, next.at.z);
+      arrowY = next.at.y + s.y / 2 + 1.1; // above the avatar's head height, so the body never hides it
+      arrow.position.set(next.at.x, arrowY, next.at.z);
       group.scale.set(s.x, s.y, s.z);
       line.opacity = next.calm ? 0.45 : 0.9;
     },
     /** Once a frame: the pulse (`still` = reduced motion). */
     update(t: number, still: boolean): void {
       if (mark) fill.opacity = landMarkGlow(t, mark.calm, still);
+      if (arrow.visible) {
+        arrow.position.y = arrowY + (still ? 0 : 0.12 * Math.sin(t * 4));
+        arrow.rotation.y = still ? 0 : t * 1.5;
+      }
     },
   };
 }

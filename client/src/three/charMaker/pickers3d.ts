@@ -91,7 +91,8 @@ export function createPickers3d(onChange: (look: AvatarLook) => void): Pickers3d
       const { field, list, label } = t.color;
       const grid = el('div', 'cm3d-tiles');
       list.forEach((i, n) => grid.appendChild(tile(`${label} ${n + 1}`, l[field] === i, thumbOf({ ...l, [field]: i }, 'head'), () => set({ ...l, [field]: i }))));
-      body.append(grid, el('div', 'cm3d-hint', 'Drag the figure to turn it.'));
+      // FIRST HOUR 18 DEC (360 x 780: the line under the tiles sat half under the Open button's edge): it leads the Body page now.
+      body.append(el('div', 'cm3d-hint', 'Drag the figure to turn it.'), grid);
     } else if (t.color) {
       const { field, list, label } = t.color;
       const row = el('div', 'cm3d-colors');

@@ -130,6 +130,8 @@ export interface RealmInputHooks {
   rowCells?(host: RealmCell, body: RealmBody): RealmCell[];
   busy(): boolean;
   stoneHuntActive?(): boolean;
+  /** FIRST HOUR 18 DEC: the block the guide marks for a punch step (guideMarkPlan.ts), or null. */
+  guideBlock?(): RealmCell | null;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
   stopped(): void;
@@ -310,7 +312,27 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
     if (kind === 'seed') return seedHost(g, b, w.facing);
-    return pickTarget(g, b, w.facing, kind === 'fist' ? 'fist' : (tool as string), h.bonus());
+    const front = pickTarget(g, b, w.facing, kind === 'fist' ? 'fist' : (tool as string), h.bonus());
+    return kind === 'fist' ? guideFist(g, front) ?? front : front;
+  }
+
+  /**
+   * FIRST HOUR 18 DEC (tester: on 'Punch the marked dirt block' the Punch button only opened the young turnip's card, the marked block
+   * was beside it): with the fist and NOTHING or a growing plant in front, the guide's marked block in reach is the target (the yellow
+   * box moves onto it, Punch breaks it). A ripe plant or a block in front keeps its place.
+   */
+  function guideFist(g: RealmGrid, front: RealmTarget | null): RealmTarget | null {
+    const c = h.guideBlock?.();
+    const f = feet();
+    if (!c || !f || !breakable(g, c.x, c.y, c.z) || !inRealmReach(f, c, h.bonus())) return null;
+    if (front) {
+      // the target may be the plant's host or the plant's own cell above it
+      const plants = h.realm()?.plants;
+      const plant = plants?.[realmKey(front)] ?? plants?.[realmKey({ x: front.x, y: front.y - 1, z: front.z })];
+      const at = h.harvest?.now();
+      if (!plant || at == null || isRipe(plant, at)) return null;
+    }
+    return { x: c.x, y: c.y, z: c.z, kind: 'punch', n: [0, 1, 0] };
   }
 
   function tooFar(c: RealmCell): void {
