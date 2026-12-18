@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import fc from 'fast-check';
-import { chevronGlow, doorPlace, DOOR_GLOW, frontMatOn, MAT_CHEVRONS, MAT_DIM, MAT_STILL, MAT_WAVE_S } from './doorLanguage.ts';
+import { CASTLE_ROOM_ID } from '@pixel-hotel/shared';
+import { chevronGlow, doorPlace, DOOR_GLOW, frontMatOn, frontPlace, MAT_CHEVRONS, MAT_DIM, MAT_STILL, MAT_WAVE_S } from './doorLanguage.ts';
 
 describe('door language (DOORS D1)', () => {
   it('names the place behind every door', () => {
@@ -26,6 +27,16 @@ describe('door language (DOORS D1)', () => {
     expect(frontMatOn({ id: -3, kind: 'hotel' })).toBe(false);
     expect(frontMatOn({ id: 4, kind: 'farm' })).toBe(false);
     expect(frontMatOn({ id: 5, kind: 'cellar' })).toBe(false);
+  });
+
+  it('DOORS D5 / D9: the great hall and the town park lead back to the square; the park only while it is on', () => {
+    expect(frontPlace({ id: CASTLE_ROOM_ID, kind: 'hotel' })).toBe('square');
+    expect(frontPlace({ id: 6, kind: 'lakeside' }, true)).toBe('square');
+    expect(frontPlace({ id: 6, kind: 'lakeside' }, false)).toBeNull();
+    expect(frontPlace({ id: 1, kind: 'hotel' })).toBe('landing');
+    expect(frontPlace({ id: -3, kind: 'hotel' })).toBeNull();
+    expect(DOOR_GLOW.crypt).not.toBe(DOOR_GLOW.mine);
+    expect(DOOR_GLOW.hall).toBe(DOOR_GLOW.tavern);
   });
 
   it('the light runs toward the door: farthest chevron first, the one at the door last', () => {

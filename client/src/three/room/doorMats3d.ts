@@ -6,10 +6,21 @@ import * as THREE from 'three';
 import { doorX, doorY, doorZoneRect, innDoorSpots, type Rect, type Room } from '@pixel-hotel/shared';
 import { hex, reducedMotion, U } from '../kit.ts';
 import { WALL_FACE } from './itemPose.ts';
-import { chevronGlow, DOOR_GLOW, type DoorKey, type DoorPlace, doorPlace, frontMatOn, MAT_CHEVRONS } from './doorLanguage.ts';
+import { parkOn } from '../square/parkFlag.ts';
+import { chevronGlow, DOOR_GLOW, type DoorKey, type DoorPlace, doorPlace, frontPlace, MAT_CHEVRONS } from './doorLanguage.ts';
 
 /** Height of the mat over the floor (above the plank / stone mats under it, under every foot). */
 export const MAT_Y = 0.045;
+/** DOORS 18 DEC (day look): how much of the fan also COVERS the floor (0 = pure added light, which a sunny floor swallows; a little cover
+ *  tints a bright floor warm by day and stays light at night). */
+export const FAN_COVER = 0.4;
+/** How far a chevron's colour goes to white (less = a deeper, more readable colour on a bright floor). */
+export const TIP_WHITE = 0.06;
+/** The soft dark rim under each chevron (its share of the mat colour, its opacity): the shape reads on a sunny stone square. */
+export const RIM_SHADE = 0.3;
+export const RIM_ALPHA = 0.55;
+/** DOORS D5 rune ring: runes round the plate. */
+export const RING_RUNES = 7;
 
 /** One mat in its own frame: x across the doorway, z out into the room (the doorway line at z 0), all in units. */
 export interface MatSpec {
@@ -33,7 +44,8 @@ export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha:
   const alpha: number[] = [];
   const idx: number[] = [];
   const white = new THREE.Color(1, 1, 1);
-  const tip = s.color.clone().lerp(white, 0.2);
+  const tip = s.color.clone().lerp(white, TIP_WHITE);
+  const rim = s.color.clone().multiplyScalar(RIM_SHADE);
   const put = (x: number, z: number, c: THREE.Color, a: number, i: number): void => {
     pos.push(x, 0, z);
     col.push(c.r, c.g, c.b);
@@ -76,6 +88,17 @@ export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha:
   const th = 0.1;
   for (let i = 0; i < MAT_CHEVRONS; i++) {
     const zc = s.chevronStart + i * s.chevronGap;
+    // The rim first (drawn under the chevron): the same V a little wider and longer, dark, half see-through.
+    for (const side of [-1, 1]) {
+      const ax = side * (arm + 0.045);
+      const az = zc - 0.035 + rise + 0.02;
+      put(0, zc - 0.035, rim, RIM_ALPHA, i);
+      put(ax, az, rim, RIM_ALPHA, i);
+      put(0, zc + th + 0.035, rim, RIM_ALPHA, i);
+      put(0, zc + th + 0.035, rim, RIM_ALPHA, i);
+      put(ax, az, rim, RIM_ALPHA, i);
+      put(ax, az + th + 0.05, rim, RIM_ALPHA, i);
+    }
     for (const side of [-1, 1]) {
       // A quad from the tip (0, zc) to the arm end (side * arm, zc + rise), th thick along z.
       const ax = side * arm;
@@ -86,6 +109,55 @@ export function matTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha:
       put(0, zc + th, tip, 1, i);
       put(ax, az, tip, 1, i);
       put(ax, az + th, tip, 1, i);
+    }
+  }
+  return { pos, col, alpha, idx };
+}
+
+/**
+ * DOORS D5 RUNE RING (PLAN-DOORS-14DEC 3 nr 5): a round glowing plate (w = its diameter) and RING_RUNES small rune diamonds round its rim
+ * that light in turn (rune k follows wave k % 3, so the light runs round the ring). Same vertex layout as matTriangles; centred on (0, 0).
+ */
+export function ringTriangles(s: MatSpec): { pos: number[]; col: number[]; alpha: number[]; idx: number[] } {
+  const pos: number[] = [];
+  const col: number[] = [];
+  const alpha: number[] = [];
+  const idx: number[] = [];
+  const tip = s.color.clone().lerp(new THREE.Color(1, 1, 1), TIP_WHITE);
+  const rim = s.color.clone().multiplyScalar(RIM_SHADE);
+  const put = (x: number, z: number, c: THREE.Color, a: number, i: number): void => {
+    pos.push(x, 0, z);
+    col.push(c.r, c.g, c.b);
+    alpha.push(a);
+    idx.push(i);
+  };
+  const r = s.w / 2;
+  const seg = 16;
+  for (let k = 0; k < seg; k++) {
+    const a0 = (k / seg) * Math.PI * 2;
+    const a1 = ((k + 1) / seg) * Math.PI * 2;
+    put(0, 0, s.color, 0.85, -1);
+    put(Math.cos(a1) * r, Math.sin(a1) * r, s.color, 0, -1);
+    put(Math.cos(a0) * r, Math.sin(a0) * r, s.color, 0, -1);
+  }
+  const rr = r * 0.74;
+  for (let k = 0; k < RING_RUNES; k++) {
+    const a = -Math.PI / 2 + ((k + 0.5) / RING_RUNES) * Math.PI * 2;
+    const ux = Math.cos(a);
+    const uz = Math.sin(a);
+    const cx = ux * rr;
+    const cz = uz * rr;
+    // A diamond, long along the rim: a dark rim under it first, then the rune.
+    for (const [c, al, grow] of [[rim, RIM_ALPHA, 0.035], [tip, 1, 0]] as const) {
+      const L = 0.11 + grow;
+      const W = 0.05 + grow;
+      const p: [number, number][] = [
+        [cx - uz * L, cz + ux * L],
+        [cx + ux * W, cz + uz * W],
+        [cx + uz * L, cz - ux * L],
+        [cx - ux * W, cz - uz * W],
+      ];
+      for (const q of [0, 1, 2, 0, 2, 3]) put(p[q]![0], p[q]![1], c, al, k % MAT_CHEVRONS);
     }
   }
   return { pos, col, alpha, idx };
@@ -111,7 +183,7 @@ function matMaterial(): THREE.ShaderMaterial {
       uniform float uWave[3]; uniform float uFan;
       void main() {
         vColor = aColor;
-        vCover = aIdx < -0.5 ? 0.0 : 1.0;
+        vCover = aIdx < -0.5 ? ${FAN_COVER.toFixed(2)} : 1.0;
         float g = aIdx < -0.5 ? uFan : (aIdx < 0.5 ? uWave[0] : (aIdx < 1.5 ? uWave[1] : uWave[2]));
         vAlpha = aAlpha * g;
         gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
@@ -139,6 +211,10 @@ function setWave(): void {
 export interface DoorMat {
   key: DoorKey | 'town';
   spec: MatSpec;
+  /** 'ring' = the D5 rune ring (ringTriangles, centred on x, z); default the light mat. */
+  shape?: 'mat' | 'ring';
+  /** Height of the ground under it (units; the realm's block tops); the mat lies MAT_Y over it. Default 0 (a room floor). */
+  ground?: number;
   /** Where the doorway line's middle is (units) and the yaw that turns the mat's +z into the room. */
   x: number;
   z: number;
@@ -160,10 +236,14 @@ export function roomMats(room: Room): DoorMat[] {
     if (d.side === 'west') out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: d.spot.x / U + WALL_FACE, z: (d.spot.y + d.spot.h / 2) / U, yaw: Math.PI / 2 });
     else out.push({ key: d.id, spec: spec(d.id, w, 1.25, 0.22, 0.28), x: (d.spot.x + d.spot.w / 2) / U, z: d.spot.y / U + WALL_FACE, yaw: 0 });
   }
-  if (frontMatOn(room)) {
+  // DOORS D5 / D9: the great hall's door and the park's south gate light too (back out onto the square).
+  const front = frontPlace(room, room.kind === 'lakeside' && parkOn());
+  if (front) {
     const zone = doorZoneRect(room);
     // The front doorway is the room's bottom edge: the mat's +z turns up into the room (yaw PI).
-    out.push({ key: 'front', spec: spec('front', zone.w / U, 1.8, 0.3, 0.38), x: doorX(room) / U, z: doorY(room) / U, yaw: Math.PI });
+    const s = spec('front', zone.w / U, 1.8, 0.3, 0.38);
+    s.color = new THREE.Color(hex(DOOR_GLOW[front]));
+    out.push({ key: 'front', spec: s, x: doorX(room) / U, z: doorY(room) / U, yaw: Math.PI });
   }
   return out;
 }
@@ -194,13 +274,14 @@ export function matsMesh(mats: readonly DoorMat[]): THREE.Mesh | null {
   const idx: number[] = [];
   const v = new THREE.Vector3();
   for (const m of mats) {
-    const t = matTriangles(m.spec);
+    const t = m.shape === 'ring' ? ringTriangles(m.spec) : matTriangles(m.spec);
     const c = Math.cos(m.yaw);
     const s = Math.sin(m.yaw);
+    const y = (m.ground ?? 0) + MAT_Y;
     for (let k = 0; k < t.pos.length; k += 3) {
       v.set(t.pos[k]!, 0, t.pos[k + 2]!);
       // Rotation about y: x' = x cos + z sin, z' = -x sin + z cos.
-      pos.push(m.x + v.x * c + v.z * s, MAT_Y, m.z - v.x * s + v.z * c);
+      pos.push(m.x + v.x * c + v.z * s, y, m.z - v.x * s + v.z * c);
     }
     col.push(...t.col);
     alpha.push(...t.alpha);

@@ -25,6 +25,8 @@ import { applyRoofFade, easeRoof } from './roofFade3d.ts';
 import { roofOpacity } from './tavernFrontPlan.ts';
 import { portalStep } from './realmPortal.ts';
 import { FACES, mineLockText, shaftPlan, type ShaftPlan } from './shaftHousePlan.ts';
+import { matsMesh } from '../room/doorMats3d.ts';
+import { RING_OUT, RING_STONE_R, RING_STONES, shaftMats } from './realmDoorMats.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 
 const STONE = rampHex('stone');
@@ -158,6 +160,8 @@ export interface ShaftHouseMesh {
   mesh: THREE.Mesh;
   /** Roof, ridge, gables and hoist wheel: their own mesh so it can fade away near the hut (TESTER 3 DEC #4). */
   roof: THREE.Mesh;
+  /** DOORS D5: the light mat + rune ring (null never in practice: both doors always have one). */
+  mats: THREE.Mesh | null;
   /** Every frame: eases the roof opacity from the avatar's distance to the plot. */
   fade(feet: { x: number; z: number }, dtS: number): void;
   dispose(): void;
@@ -220,7 +224,7 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   box(parts, DOOR_W + 0.62, 0.26, 0.28, 0, y0 + DOOR_H + 0.12, fz + 0.06, WOOD[1]!);
   for (const s of [-1, 1]) box(parts, 0.05, 0.05, 1.7, s * 0.28, y0 + 0.06, hd + 0.55, STONE[3]!);
   for (let k = 0; k < 5; k++) box(parts, 0.8, 0.05, 0.12, 0, y0 + 0.025, fz + 0.1 + k * 0.36, WOOD[1]!);
-  box(parts, DOOR_W, 0.03, 0.5, 0, y0 + 0.07, hd + 0.2, EMBER[3]!, 'dim');
+  // DOORS D5: the warm spill on the ground is the light mat now (realmDoorMats.ts shaftMats, its chevrons over the rails).
   // The loaded cart beside the door: an oak tub with iron bands, ore lumps on top, four small wheels.
   const cx = -(hw - 0.42);
   const cz = hd + 0.42;
@@ -252,7 +256,28 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   box(side, 0.2, 0.26, 0.26, 0, y0 + GATE_H + 0.14, fz + 0.07, STONE[4]!);
   for (let k = -2; k <= 2; k++) box(side, 0.04, GATE_H - 0.05, 0.04, k * 0.16, y0 + (GATE_H - 0.05) / 2, fz + 0.09, STONE[0]!);
   for (const yy of [0.35, GATE_H - 0.3]) box(side, GATE_W, 0.05, 0.04, 0, y0 + yy, fz + 0.1, STONE[0]!);
-  box(side, GATE_W, 0.03, 0.4, 0, y0 + 0.06, hd + 0.15, WATER[2]!, 'cool');
+  // DOORS D5 RUNE RING (PLAN-DOORS-14DEC 3 nr 5): seven standing stones round the ice-blue plate (the plate and its runes are the mat mesh),
+  // open toward the gate; each carries a glowing rune chip on its inner face.
+  const rz = hd + RING_OUT;
+  for (let k = 0; k < RING_STONES; k++) {
+    const a = -Math.PI / 2 + ((k + 0.5) / RING_STONES) * Math.PI * 2;
+    const sx = Math.cos(a) * RING_STONE_R;
+    const sz = rz + Math.sin(a) * RING_STONE_R;
+    const tall = 0.4 + ((k * 37) % 5) * 0.035;
+    const face = Math.atan2(-Math.cos(a), -Math.sin(a)); // the chip faces the ring's middle
+    for (const [w, h, d, yy, fwd, color, sw] of [
+      [0.18, tall, 0.14, tall / 2, 0, STONE[3]!, 'solid'],
+      [0.15, 0.08, 0.12, tall + 0.03, 0, STONE[4]!, 'solid'],
+      [0.07, 0.11, 0.02, tall * 0.6, 0.075, WATER[3]!, 'cool'],
+    ] as const) {
+      const g = new THREE.BoxGeometry(w, h, d);
+      g.translate(0, 0, fwd);
+      g.rotateZ(((k % 3) - 1) * 0.06); // standing stones lean a little, not a row of posts
+      g.rotateY(face);
+      g.translate(sx, y0 + yy, sz);
+      side.push(paint(g, color, sw));
+    }
+  }
   box(side, 1.3, 0.42, 0.08, 0, y0 + GATE_H + 0.6, fz + 0.12, WOOD[1]!);
   signPlane(side, 'crypt', 1.2, 0.37, 0, y0 + GATE_H + 0.6, fz + 0.165);
   const turnSide = new THREE.Matrix4().makeRotationY((plan.cryptSide * Math.PI) / 2);
@@ -272,6 +297,8 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   };
   const geo = bake(parts);
   const roofGeo = bake(roof);
+  // DOORS D5: the mine door's light mat and the crypt's rune ring plate (one mesh on the shared mat material, never a pick target).
+  const mats = matsMesh(shaftMats(plan));
   const { map, glow } = atlasTextures();
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, map, emissiveMap: glow, emissive: '#ffffff', roughness: 0.85 });
   const roofMat = mat.clone();
@@ -291,6 +318,7 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
   return {
     mesh,
     roof: roofMesh,
+    mats,
     fade(feet, dtS): void {
       roofNow = easeRoof(roofNow, roofOpacity(plan.plot, feet), dtS);
       applyRoofFade(roofMesh, roofMat, roofNow);
@@ -298,6 +326,7 @@ export function createShaftHouse(plan: ShaftPlan, cut: CutUniforms | null): Shaf
     dispose(): void {
       geo.dispose();
       roofGeo.dispose();
+      mats?.geometry.dispose();
       roofMat.dispose();
       map.dispose();
       glow.dispose();
@@ -316,6 +345,8 @@ export interface ShaftFrame {
   feet: { x: number; y: number; z: number };
   /** Seconds since the last frame (the roof fade). */
   dt?: number;
+  /** DOOR INTENT: the avatar is on a tap-walk now (a walk passing a door never uses it). */
+  walking?: boolean;
 }
 
 export interface ShaftHouseHooks {
@@ -342,6 +373,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
   function clear(): void {
     if (!house) return;
     house.scene.remove(house.built.mesh, house.built.roof);
+    house.built.mats?.removeFromParent();
     house.built.dispose();
     house = null;
   }
@@ -388,13 +420,16 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
         const plan = shaftPlan(at.grid);
         const built = createShaftHouse(plan, at.cut);
         at.scene.add(built.mesh, built.roof);
+        if (built.mats) at.scene.add(built.mats);
         // Armed only once the avatar is away from a door (an arrival never fires one).
         house = { grid: at.grid, scene: at.scene, plan, built, mineArmed: false, cryptArmed: false };
       }
       house.built.fade(at.feet, at.dt ?? 0.016);
-      const m = portalStep(house.mineArmed, at.feet, house.plan.mineDoor);
+      // DOOR INTENT (owner 14 Dec, PLAN-DOORS R1): a tap-walk passing a door never asks; the walk must END at it (or the stick push into it).
+      const meant = !at.walking;
+      const m = portalStep(house.mineArmed, at.feet, house.plan.mineDoor, meant);
       house.mineArmed = m.armed;
-      const c = portalStep(house.cryptArmed, at.feet, house.plan.cryptDoor);
+      const c = portalStep(house.cryptArmed, at.feet, house.plan.cryptDoor, meant);
       house.cryptArmed = c.armed;
       if (m.fire) ask(goMine);
       else if (c.fire) ask(goCrypt);

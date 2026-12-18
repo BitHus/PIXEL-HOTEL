@@ -18,7 +18,7 @@ import {
   carnivalTownArrival, onCarnivalTownExit, onParkTownExit, parkTownArrival, getStall, onSquareArch, onSquareHotelDoor, onSquareTavernDoor, squareArchRect, squareArrival, squareHotelDoorRect, squareTavernDoorRect, townExitWalk, squareDayOf, squareHotelArrival, squareLookup, squareTavernArrival, squareScene, squareViewItems, stallFront,
   type FurnitureItem, type GameAPI, type Point, type TodayExtras, type Room, type SquareScene, type StallId, type TownPin,
   ownedClothing,
-  castleGateMid, castleSquareArrival, onCastleGate, townTalkLine,
+  castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
@@ -507,7 +507,9 @@ export function setupSquare3d(h: Square3dHooks) {
     // DOORS D1 (PLAN-DOORS-14DEC 5): the same light mat as every room door, pointing into your tavern, the Grand Hotel and out by the arch.
     doorMats?.removeFromParent();
     doorMats?.geometry.dispose();
-    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', squareArchRect(), 'down')]);
+    // DOORS D5: the castle gate lights too while it is open (a closed portcullis gives no light: PLAN-DOORS 5, 'closed = no glow').
+    const gate = h.goCastle && h.castleOpen?.() ? castleGateRect() : null;
+    doorMats = matsMesh([stepMat('tavern', squareTavernDoorRect(), 'up'), stepMat('landing', squareHotelDoorRect(), 'up'), stepMat('square', squareArchRect(), 'down'), ...(gate ? [stepMat('hall', gate, 'up')] : [])]);
     if (doorMats) parent.add(doorMats);
     if (v.festival?.snow) {
       snow = createSnowfall3d(parent as THREE.Scene);

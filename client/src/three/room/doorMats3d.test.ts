@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { createRoom, innDoorSpots } from '@pixel-hotel/shared';
-import { buildDoorMats, matTriangles, roomMats } from './doorMats3d.ts';
+import { castleRoom, createRoom, innDoorSpots } from '@pixel-hotel/shared';
+import { setParkOnForTest } from '../square/parkFlag.ts';
+import { buildDoorMats, matTriangles, RING_RUNES, ringTriangles, roomMats } from './doorMats3d.ts';
 import { MAT_CHEVRONS } from './doorLanguage.ts';
 
 describe('door light mats (DOORS D1)', () => {
@@ -48,5 +49,35 @@ describe('door light mats (DOORS D1)', () => {
     const front = roomMats(tavern).find((m) => m.key === 'front')!;
     expect(front.yaw).toBeCloseTo(Math.PI, 6);
     expect(roomMats(createRoom(3, 'farm', 1, 1)).some((m) => m.key === 'front')).toBe(false);
+  });
+
+  it('DOORS 18 DEC day look: every chevron has a dark rim drawn UNDER it (earlier in the buffer), so it reads on a sunny floor', () => {
+    const t = matTriangles(spec);
+    for (let i = 0; i < MAT_CHEVRONS; i++) {
+      const verts = t.idx.flatMap((v, k) => (v === i ? [k] : []));
+      const dark = verts.filter((k) => t.col[k * 3]! < 0.5);
+      const bright = verts.filter((k) => t.col[k * 3]! >= 0.5);
+      expect(dark.length).toBeGreaterThan(0);
+      expect(bright.length).toBeGreaterThan(0);
+      expect(Math.max(...dark)).toBeLessThan(Math.min(...bright));
+    }
+  });
+
+  it('DOORS D5 rune ring: a round plate with RING_RUNES runes on three waves, all inside its radius', () => {
+    const t = ringTriangles({ ...spec, w: 1.2 });
+    for (let k = 0; k < t.pos.length; k += 3) expect(Math.hypot(t.pos[k]!, t.pos[k + 2]!)).toBeLessThanOrEqual(0.6 + 1e-6);
+    // Each rune = a rim diamond + a bright diamond = 12 vertices.
+    expect(t.idx.filter((i) => i >= 0).length).toBe(RING_RUNES * 12);
+    expect(new Set(t.idx.filter((i) => i >= 0))).toEqual(new Set([0, 1, 2]));
+  });
+
+  it('DOORS D5 / D9: the great hall and (park on) the town park light their way back out', () => {
+    expect(roomMats(castleRoom()).map((m) => m.key)).toContain('front');
+    const lake = createRoom(7, 'lakeside', 1, 1);
+    setParkOnForTest(true);
+    expect(roomMats(lake).some((m) => m.key === 'front')).toBe(true);
+    setParkOnForTest(false);
+    expect(roomMats(lake).some((m) => m.key === 'front')).toBe(false);
+    setParkOnForTest(null);
   });
 });

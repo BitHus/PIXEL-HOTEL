@@ -3,10 +3,11 @@
 // down to the cellar) with three chevrons that light one after another TOWARD the door (a calm 1.2 s wave). The sign is the shape (chevrons +
 // glow), not the colour (colour blind safe). Look only: no rule, no tap target (door intent stays doorIntent.ts / places3d.ts).
 // Pure parts here (which place a door leads to, its colour, the wave); doorMats3d.ts draws them.
-import { isPublicRoomId, type InnDoorId, type PaletteName, type Room } from '@pixel-hotel/shared';
+import { CASTLE_ROOM_ID, isPublicRoomId, type InnDoorId, type PaletteName, type Room } from '@pixel-hotel/shared';
 
 /** Where a doorway leads, as the player reads it. */
-export type DoorPlace = 'tavern' | 'suite' | 'garden' | 'cellar' | 'square' | 'landing';
+/** DOORS D5 (18 Dec): 'hall' = the square's castle gate into the great hall, 'mine' / 'crypt' = the shaft house doors on your land. */
+export type DoorPlace = 'tavern' | 'suite' | 'garden' | 'cellar' | 'square' | 'landing' | 'hall' | 'mine' | 'crypt';
 
 /** The front door (the room's door zone at the bottom edge) or one of the Inn doors in a wall. */
 export type DoorKey = InnDoorId | 'front';
@@ -28,11 +29,26 @@ export const DOOR_GLOW: Record<DoorPlace, PaletteName> = {
   garden: 'butter',
   square: 'butter',
   cellar: 'orange',
+  hall: 'gold',
+  mine: 'orange',
+  // PLAN-DOORS-14DEC 5: ice blue out of the crypt.
+  crypt: 'cyan',
 };
 
-/** Rooms whose FRONT door (the door zone) leads somewhere you can go: the tavern (out to the square) and your own suite (the landing). */
-export function frontMatOn(room: Pick<Room, 'id' | 'kind'>): boolean {
-  return !isPublicRoomId(room.id) && (room.kind === 'shop' || room.kind === 'hotel');
+/**
+ * Where a room's FRONT door (the door zone) leads, or null when it leads nowhere you can walk: the tavern (out to the square), your own
+ * suite (the landing), the great hall (DOORS D5: back out onto the square) and the town park's south gate (only while the park is on).
+ */
+export function frontPlace(room: Pick<Room, 'id' | 'kind'>, park = false): DoorPlace | null {
+  if (room.id === CASTLE_ROOM_ID) return 'square';
+  if (room.kind === 'lakeside') return park ? 'square' : null;
+  if (isPublicRoomId(room.id)) return null;
+  return room.kind === 'shop' ? 'square' : room.kind === 'hotel' ? 'landing' : null;
+}
+
+/** Rooms whose front door leads somewhere you can go (frontPlace). */
+export function frontMatOn(room: Pick<Room, 'id' | 'kind'>, park = false): boolean {
+  return frontPlace(room, park) !== null;
 }
 
 /** One wave of the chevrons (s). */
