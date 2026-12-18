@@ -24,7 +24,7 @@ import { setupCarnivalDarts3d } from './carnivalDarts3d.ts';
 import { buildBoothHits, type BoothHits } from './carnivalHits3d.ts';
 import { createCarnivalPanels } from './carnivalPanels3d.ts';
 import { buildCarnivalWorld, setCarnivalLook } from './carnivalWorld3d.ts';
-import { hasMinigame, onMinigame, openMinigame } from './minigameBus.ts';
+import { hasMinigame, offerPaidAgain, onMinigame, openMinigame } from './minigameBus.ts';
 
 export interface Carnival3dHooks {
   api: GameAPI;
@@ -63,7 +63,13 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   let exitArmed = false;
   let sinceCheck = 0;
   /** The round a ticket paid for: its game, whether its panel has been seen open, and how long it has run. */
-  let round: { game: CarnivalGameId; seen: boolean; age: number } | null = null;
+  let round: { game: CarnivalGameId; booth: string; seen: boolean; age: number } | null = null;
+  /** The game whose own restart button offers the next ticketed round (its panel is still open after a paid round). */
+  let offered: CarnivalGameId | null = null;
+  const takeOffer = (): void => {
+    if (offered) offerPaidAgain(offered, null);
+    offered = null;
+  };
   /** The gate's line was said for this state of the gate (once per change, not on every tap). */
   let said: boolean | null = null;
 
@@ -100,7 +106,8 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       return cards.refresh();
     }
     h.bagChanged?.();
-    round = { game: r.game, seen: false, age: 0 };
+    takeOffer();
+    round = { game: r.game, booth: boothId, seen: false, age: 0 };
     panels.close();
     openMinigame(r.game);
   }
@@ -108,7 +115,15 @@ export function setupCarnival3d(h: Carnival3dHooks) {
   /** The round ended with a score (or was given up: score 0): through the GameAPI, then one calm line. */
   async function finish(game: CarnivalGameId, score: number, gaveUp = false): Promise<void> {
     if (!round || round.game !== game) return;
+    const booth = round.booth;
     round = null;
+    // The game's panel stays open on its score: its own restart now offers the next TICKETED round (never a free one that counts
+    // for nothing). Set before the game draws its button (this runs inside reportMinigame); taken back when the panel closes.
+    if (!gaveUp) {
+      takeOffer();
+      offered = game;
+      offerPaidAgain(game, () => void play(booth));
+    }
     const r = await api.finishCarnivalGame(game, score);
     if (!r.counted) return;
     if (r.won) {
@@ -180,7 +195,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
         const open = panels.open === GAME_PANEL[round.game];
         if (open) round.seen = true;
         else if (round.seen || round.age > OPEN_GRACE_S) void finish(round.game, 0, true);
-      }
+      } else if (offered && panels.open !== GAME_PANEL[offered]) takeOffer();
       sinceCheck += dt;
       if (sinceCheck >= GATE_CHECK_S) {
         sinceCheck = 0;
@@ -188,6 +203,7 @@ export function setupCarnival3d(h: Carnival3dHooks) {
       }
     },
     leave() {
+      takeOffer();
       hits?.dispose();
       hits = null;
       scene = null;

@@ -162,6 +162,7 @@ export * from './trophies.ts';
 export * from './showcase.ts';
 export * from './fishShow.ts';
 export * from './carnival.ts';
+export * from './companion.ts';
 export * from './carnivalPrizes.ts';
 export * from './carnivalGames.ts';
 export * from './carnivalGrounds.ts';

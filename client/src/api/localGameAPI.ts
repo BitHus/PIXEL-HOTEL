@@ -52,7 +52,7 @@ import type { GoldExchangeView, UndoCell } from '@pixel-hotel/shared';
 import type { SignatureView } from '@pixel-hotel/shared';
 import { progressApi } from './progressApi.ts';
 import { surveyApi } from './surveyApi.ts';
-import { startOldHand, undoOldHand, stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
+import { setCompanion, startOldHand, undoOldHand, stageView, townTalkFacts, townToday, unlocked, type StageView, type TodayExtras, type TownTalkFacts, type TownToday } from '@pixel-hotel/shared';
 import { stagingOn } from './stageFlag.ts';
 import { savesApi } from './savesApi.ts';
 import { tavernApi } from './tavernApi.ts';
@@ -284,6 +284,13 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   async setOldHand(on: boolean): Promise<boolean> {
     const next = on ? startOldHand(this.state) : undoOldHand(this.state);
+    if (!next) return false;
+    this.commit(next);
+    return true;
+  }
+
+  async setCompanion(id: string | null): Promise<boolean> {
+    const next = setCompanion(this.state, id);
     if (!next) return false;
     this.commit(next);
     return true;

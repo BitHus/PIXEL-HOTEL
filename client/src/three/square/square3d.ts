@@ -72,6 +72,8 @@ export interface Square3dHooks {
   goTavern(): void;
   /** L2c: onto the carnival grounds by the town road that leads there (absent = the carnival is off: the road stays a road for later). */
   goCarnival?(): void;
+  /** L2c: true while the carnival road is open (its staged step 'carnival' is open); absent = open whenever goCarnival is there. */
+  carnivalOpen?(): boolean;
   /** L2e TOWN PARK: true while the west road to the park is open (park on + the lake discovered); with goPark, stepping on it opens the park. */
   park?(): boolean;
   /** L2e: into the town park (the lakeside room) by the west road. */
@@ -181,19 +183,24 @@ export function setupSquare3d(h: Square3dHooks) {
       h.panels.close();
       if (id === 'south') return beach();
       // L2c: with the carnival on its road is an open exit: the walk ends on the road cells and update() below enters the grounds.
-      const to = townExitWalk(id, !!h.goCarnival, parkRoad());
+      const to = townExitWalk(id, fairRoad(), parkRoad());
       if (!to) return;
       if (h.goPark && parkRoad() && onParkTownExit(to) && onParkTownExit(me.pos)) return void h.goPark();
-      if (h.goCarnival && onCarnivalTownExit(to) && onCarnivalTownExit(me.pos)) return void h.goCarnival(); // already standing on the road
+      if (h.goCarnival && fairRoad() && onCarnivalTownExit(to) && onCarnivalTownExit(me.pos)) return void h.goCarnival(); // already standing on the road
       walkThen(to, null);
     },
     travel: () => h.panels.show('travel'),
     rooms: () => globalThis.dispatchEvent?.(new CustomEvent(TRAVEL_ROOMS_EVENT)), // P4: the Travel sheet's Rooms tab (places3d.ts)
     beach,
     beachSeen: async () => (await api.getPlayer()).seen,
-    carnival: () => !!h.goCarnival,
+    carnival: () => fairRoad(),
     park: () => parkRoad(),
   });
+
+  /** L2c: the carnival road is open now (the carnival on for this page + its staged step; re-asked each time, like the park). */
+  function fairRoad(): boolean {
+    return !!h.goCarnival && h.carnivalOpen?.() !== false;
+  }
 
   /** L2e: the park's road is open now (re-asked each time: the lake step can open during a visit). */
   function parkRoad(): boolean {
@@ -361,7 +368,7 @@ export function setupSquare3d(h: Square3dHooks) {
       // TM7: the house blocks fade when they hide you (townFade3d.ts; the world's cutaway does the easing).
       setTownAvatar({ x: me.pos.x / U, z: me.pos.y / U });
       doorWatch.frame(doorHere(), me.c.walking, dt, h.panels.open === null);
-      if (h.goCarnival) {
+      if (h.goCarnival && fairRoad()) {
         const atRoad = onCarnivalTownExit(me.pos);
         if (atRoad && carnivalArmed) {
           carnivalArmed = false;

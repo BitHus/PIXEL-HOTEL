@@ -9,7 +9,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { reportMinigame } from '../carnival/minigameBus.ts';
+import { againLabel, paidAgain, reportMinigame } from '../carnival/minigameBus.ts';
 import { FIELD, bestLine, dropMug, endLine, heightOf, newTower, recordBest, slideSpeed, sliderX, swayAt, type DropKind, type TowerState } from './mugTower.ts';
 
 export interface MugTower3dHooks {
@@ -85,6 +85,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   const start = (now: number): void => {
     reset();
     phase = 'play';
+    again.textContent = 'Play again';
     slideT0 = now;
     note.textContent = 'Tap to drop. A perfect landing keeps the mug whole.';
   };
@@ -111,6 +112,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     }
     note.textContent = endLine(height, best, rec.isNewBest);
     reportMinigame('mug_tower', height); // L2c: a carnival booth may be listening (no reward here)
+    again.textContent = againLabel('mug_tower', 'Play again'); // after a paid booth round: the next round takes a ticket
   }
 
   function drop(now: number): void {
@@ -250,7 +252,10 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
   canvas.addEventListener('pointerdown', tap);
   // The note line under the board is a 44 px tap area too (one thumb on a phone).
   note.addEventListener('pointerdown', tap);
-  again.addEventListener('click', () => start(performance.now()));
+  again.addEventListener('click', () => {
+    if (phase === 'over' && paidAgain('mug_tower')) return; // L2c: after a paid booth round the carnival offers the next ticketed one
+    start(performance.now());
+  });
   window.addEventListener('keydown', onKey, true);
 
   panels.add(
@@ -259,6 +264,7 @@ export function setupMugTower3d(ui: HTMLElement, h: MugTower3dHooks) {
     () => {
       reset();
       phase = 'ready';
+      again.textContent = 'Play again';
       note.textContent = 'Tap to drop. Only what lands on the stack stays.';
       chalk.textContent = bestLine(best);
       last = performance.now();

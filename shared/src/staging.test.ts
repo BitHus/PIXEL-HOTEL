@@ -104,6 +104,20 @@ describe('staged discovery: a NEW player', () => {
   });
 });
 
+describe('staged discovery: the carnival (L2c small version)', () => {
+  it('opens at its renown, or at once when a round or a prize token is already in the save; a ticket alone does not', () => {
+    const s = fresh();
+    expect(unlocked(s)).not.toContain('carnival');
+    expect(unlocked(withRenown(s, 650))).toContain('carnival');
+    const ticket = { ...s, player: { ...s.player, materials: { ...s.player.materials, carnival_ticket: 3 } } } as GameState;
+    expect(unlocked(ticket)).not.toContain('carnival');
+    const token = { ...s, player: { ...s.player, materials: { ...s.player.materials, carnival_token: 1 } } } as GameState;
+    expect(unlocked(token)).toContain('carnival');
+    const played = { ...s, ledger: [...s.ledger, { at: 1, reason: 'carnival', note: 'play:darts' }] } as GameState;
+    expect(stageFacts(played).used).toContain('carnival');
+  });
+});
+
 describe('staged discovery: EXISTING saves keep everything', () => {
   it('a save without Player.staged (every save made before 8 Dec) has every place and feature open, and gets no New cards', () => {
     const old = fresh();

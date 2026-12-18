@@ -406,7 +406,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       },
       ...(h.square.sunFollow ? { sunFollow: h.square.sunFollow } : {}),
       // L2c: the town road that leads to the carnival grounds (only while the carnival is on for this page).
-      ...(h.carnival ? { goCarnival: () => void enterCarnival() } : {}),
+      ...(h.carnival ? { goCarnival: () => void enterCarnival(), carnivalOpen: () => stageOpen('carnival') } : {}),
       // SQ10: the castle gate walks into the great hall once its staged step is open (portcullis down before).
       ...(hallOn() ? { castleOpen: () => stageOpen('castle'), goCastle: () => void enterCastle() } : {}),
       // L2e TOWN PARK: the west road walks into the park (the lakeside room) once the lake is discovered (staged step 'lake').

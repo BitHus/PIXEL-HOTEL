@@ -14,7 +14,7 @@ import { isTrophy } from './trophyIds.ts';
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
 export type AlwaysOpenId = (typeof ALWAYS_OPEN)[number];
 
-export const STAGE_IDS = ['land', 'commissions', 'castle', 'tailor', 'lake', 'workshop', 'crypt', 'book', 'cellar', 'cravings', 'skills', 'mine', 'claw', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
+export const STAGE_IDS = ['land', 'commissions', 'castle', 'tailor', 'lake', 'workshop', 'crypt', 'book', 'cellar', 'cravings', 'carnival', 'skills', 'mine', 'claw', 'showcase', 'bench', 'trophies', 'bardsBeat'] as const;
 export type StageId = (typeof STAGE_IDS)[number];
 
 export interface StageStep {
@@ -88,6 +88,8 @@ export function stageFacts(state: GameState): StageFacts {
   // TP1: a trophy already taken (Player.seen holds its id) = trophies are in use.
   if (Object.keys(p.seen ?? {}).some(isTrophy)) used.push('trophies');
   if ((p.bookRewards ?? []).length > 0) used.push('book');
+  // L2c: a carnival round or prize already in the ledger, or a prize token in the bag = the grounds are in use.
+  if (((p.materials as Record<string, number | undefined>).carnival_token ?? 0) > 0 || (state.ledger ?? []).some((e) => e.reason === 'carnival')) used.push('carnival');
   if (Object.keys(p.skills?.ranks ?? {}).length > 0) used.push('skills');
   // EI-R2: any piece beyond the start set (a pack, a deed hat, a tailor buy) = clothes are already in use: the tailor's goods show.
   if (Object.entries(p.wardrobe ?? {}).some(([id, n]) => n > 0 && !STARTER_WARDROBE.includes(id))) used.push('tailor');

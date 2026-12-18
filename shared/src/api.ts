@@ -423,6 +423,8 @@ export interface GameAPI extends RealmGameAPI {
   getStaging(): Promise<StageView>;
   /** F5-10 OLD-HAND START (oldHand.ts): true = 'skip the guide, open what I had' (a staged save opens everything); false = the Settings undo (stages it again). False = refused. */
   setOldHand(on: boolean): Promise<boolean>;
+  /** L2c the carnival pet that follows you (companion.ts): an owned pet id = it walks with you, null = put away. False = refused. */
+  setCompanion(id: string | null): Promise<boolean>;
   /** The room the player was in last (a new player starts in the hotel room). */
   currentRoomId(): Promise<number>;
   /** Enter a room and get its full state. The own avatar stands in the door zone. */

@@ -20,10 +20,10 @@ function open(state: GameState, at: number, on: boolean) {
 }
 
 describe('GameAPI carnival', () => {
-  it('flag off (the shipped default): no carnival, every call is refused and nothing changes', async () => {
+  it('flag off (the kill switch, ?carnival=0): no carnival, every call is refused and nothing changes', async () => {
     const api = open(bagOf(2, 1), SAT_NOON, false);
-    // The page flag defaults to the shipped config (off) when the address says nothing.
-    expect(LocalGameAPI.open(memoryStorage(), () => 0, () => 0.5).api.carnivalOn).toBe(false);
+    // The page flag defaults to the shipped config (ON since 18 Dec, the small version) when the address says nothing.
+    expect(LocalGameAPI.open(memoryStorage(), () => 0, () => 0.5).api.carnivalOn).toBe(true);
     const v = await api.getCarnival(0);
     expect(v.on).toBe(false);
     expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'off' });
@@ -68,12 +68,12 @@ describe('GameAPI carnival', () => {
     expect((await api.startCarnivalGame('bowling')).ok).toBe(true);
   });
 
-  it('on but closed: the gate sign names the opening and no round starts', async () => {
+  it('the small version (KEUZE-14DEC 5) is open at every hour: a weekday morning plays too', async () => {
     const api = open(bagOf(1, 1), WED_MORNING, true);
     const v = await api.getCarnival(0);
-    expect(v.gate).toMatchObject({ open: false, sign: 'Opens at 18:00' });
-    expect(await api.startCarnivalGame('darts')).toEqual({ ok: false, problem: 'closed' });
-    expect(await api.drawCarnivalPrize()).toEqual({ ok: false, problem: 'closed' });
+    expect(v.gate).toMatchObject({ open: true, sign: 'Open' });
+    expect((await api.startCarnivalGame('darts')).ok).toBe(true);
+    expect((await api.drawCarnivalPrize()).ok).toBe(true);
   });
 });
 

@@ -32,10 +32,17 @@ export function playBlock(v: CarnivalView, boothId: string): string | null {
   return null;
 }
 
+/** The prize line in three parts so the card can colour the name by rank (once, not repeated): before, the name, after. */
+export function prizeLineParts(p: CarnivalPrize, name: string, spare: boolean): [string, string, string] {
+  const line = prizeLine(p, name, spare);
+  const at = p.kind === 'gems' || name === '' ? -1 : line.indexOf(name);
+  return at < 0 ? [line, '', ''] : [line.slice(0, at), name, line.slice(at + name.length)];
+}
+
 /** The line after a prize roll. */
 export function prizeLine(p: CarnivalPrize, name: string, spare: boolean): string {
   if (p.kind === 'gems') return `You drew ${p.qty} coins.`;
   if (p.kind === 'pet') return `You drew a tiny follower: ${name}. It waits in your bag.`;
-  if (spare) return `You drew ${name}. You have it already, so this one is a spare in your bag.`;
+  if (spare) return `You drew ${name}. You have it already, so this one is a spare in your ${p.kind === 'clothing' ? 'wardrobe' : 'bag'}.`;
   return `You drew ${name}. It is in your ${p.kind === 'clothing' ? 'wardrobe' : 'bag'}.`;
 }

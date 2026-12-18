@@ -9,7 +9,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { reportMinigame } from '../carnival/minigameBus.ts';
+import { againLabel, paidAgain, reportMinigame } from '../carnival/minigameBus.ts';
 import {
   BALL_R, BALL_START, FRAMES, LANE_L, LANE_W, MAX_AIM, PIN_COUNT, PIN_R, addRoll, bestLine, endLine, frameViews, isDone, newBowl, pathBend, pinSpots, position, recordBest,
   rollKind, simulateRoll, swipeToInput, totalOf, type BowlState, type RollFrame, type RollInput, type Vec,
@@ -94,7 +94,13 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     lying = [];
     firstAtSetup = all;
   };
+  /** A restart by the player: L2c after a paid booth round the carnival offers the next ticketed game (minigameBus paidAgain). */
+  const restart = (): void => {
+    if (phase === 'over' && paidAgain('bowling')) return;
+    resetGame();
+  };
   const resetGame = (): void => {
+    again.textContent = 'New game';
     bowl = newBowl();
     phase = 'ready';
     sparks = [];
@@ -208,6 +214,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     }
     note.textContent = endLine(total, best, rec.isNewBest);
     reportMinigame('bowling', total); // L2c: a carnival booth may be listening (no reward here)
+    again.textContent = againLabel('bowling', 'New game'); // after a paid booth round: the next game takes a ticket
     banner = { text: rec.isNewBest ? 'New best!' : 'Game over', t: 0 };
   }
 
@@ -386,7 +393,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   };
   canvas.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    if (phase === 'over') return resetGame();
+    if (phase === 'over') return restart();
     if (phase !== 'ready') return;
     drag = { pts: [local(e)], id: e.pointerId };
     try {
@@ -414,7 +421,7 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
   canvas.addEventListener('pointerup', (e) => end(e, false));
   canvas.addEventListener('pointercancel', (e) => end(e, true));
   note.addEventListener('pointerdown', () => {
-    if (phase === 'over') resetGame();
+    if (phase === 'over') restart();
   });
 
   const onKey = (e: KeyboardEvent): void => {
@@ -426,11 +433,11 @@ export function setupBarrelBowling3d(ui: HTMLElement, h: BarrelBowling3dHooks) {
     } else if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) {
       e.preventDefault();
       e.stopPropagation();
-      if (phase === 'over') resetGame();
+      if (phase === 'over') restart();
       else roll({ angle: kbAim, power: 0.75, curve: 0 });
     }
   };
-  again.addEventListener('click', () => resetGame());
+  again.addEventListener('click', () => restart());
   window.addEventListener('keydown', onKey, true);
 
   panels.add(

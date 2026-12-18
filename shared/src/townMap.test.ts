@@ -24,9 +24,11 @@ describe('TOWN MAP slice 1: the layout', () => {
       const e = TOWN.exits.find((x) => x.id === id)!;
       expect(e.col === 0 || e.col === SQUARE_W || e.row === 0 || e.row === SQUARE_H, id).toBe(true);
     }
-    // West and east are roads for later; north (Grand Hotel) and south (the arch) work.
+    // West is a road for later (the park opens it apart); east is the carnival road, open only while the carnival is on (it is in the
+    // shipped config since 18 Dec, KEUZE-14DEC 5); north (Grand Hotel) and south (the arch) work.
     expect(townExitWalk('west')).toBeNull();
-    expect(townExitWalk('east')).toBeNull();
+    expect(townExitWalk('east', false)).toBeNull();
+    expect(townExitWalk('east', true)).not.toBeNull();
     expect(onSquareArch(townExitWalk('south')!)).toBe(true);
     expect(onSquareHotelDoor(townExitWalk('north')!)).toBe(true);
   });
@@ -461,11 +463,11 @@ describe('L2c: the road to the carnival on the town map (the exit with to: carni
     expect(exitLegend(townExits(TOWN.exits, false)).map((r) => r.kind)).toEqual(['open', 'later']);
   });
 
-  it('the shipped default follows the kill switch (off: nothing changes for anyone)', () => {
-    expect(CARNIVAL_ENABLED).toBe(false);
-    expect(townExits()).toEqual(townExits(TOWN.exits, false));
-    expect(townMap().exits).toEqual(townMap(false).exits);
-    expect(townExitWalk(id)).toBeNull();
+  it('the shipped default follows the kill switch (on since 18 Dec, the small version)', () => {
+    expect(CARNIVAL_ENABLED).toBe(true);
+    expect(townExits()).toEqual(townExits(TOWN.exits, true));
+    expect(townMap().exits).toEqual(townMap(true).exits);
+    expect(townExitWalk(id)).not.toBeNull();
   });
 
   it('carnival on: it is open, reads Carnival, and a tap walks to the middle of the road cells that enter the grounds', () => {

@@ -8,7 +8,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  GEAR_PIECES, getClothing,
+  GEAR_PIECES, getClothing, isCompanionPet,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -58,6 +58,8 @@ export interface Inventory3dHooks {
   pickTool?(id: string | null): void;
   /** The bag's furniture as the GameAPI just returned it (every refresh): the build side keeps its own item list in step with it. */
   bagItems?(items: Inventory['furniture']): void | Promise<void>;
+  /** L2c THE CARNIVAL PET (pet/companion3d.ts): which pet follows you, and let one out / put it away. */
+  companion?: { out(): string | null; toggle(id: string): Promise<void> };
 }
 
 /** One hotbar tool slot (REALM WATER 3D bucket, FV7 watering can): its tool id for pickTool, its name, icon, water marker and tip. */
@@ -189,6 +191,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     || (material === null && selected !== null && inv.hotbar[selected] === id);
   const action = (e: InvEntry): string | null => {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
+    if (h.companion && isCompanionPet(e.id) && !browsing()) return h.companion.out() === e.id ? 'Put away' : 'Let out';
     if (e.kind !== 'tool' || browsing()) return null;
     if (handTool(e.id) || e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
     return null;
@@ -200,6 +203,16 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       equipping = true;
       try {
         if (!(await h.bagOutfit.toggle(e.id))) toast('Could not change this piece.');
+      } finally {
+        equipping = false;
+        drawer.refresh(stacks);
+      }
+      return;
+    }
+    if (isCompanionPet(e.id)) {
+      equipping = true;
+      try {
+        await h.companion?.toggle(e.id);
       } finally {
         equipping = false;
         drawer.refresh(stacks);
@@ -299,6 +312,12 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (!id) {
         putAway();
         return select(index);
+      }
+      // L2c: a carnival pet on the hotbar: a tap lets it out or puts it away (it never goes into the hand).
+      if (isCompanionPet(id) && h.companion) {
+        const e = stacks.find(s => s.id === id);
+        if (e) void equip(e);
+        return;
       }
       if (isSeedId(id) || isBlockId(id)) {
         const name = isBlockId(id) ? getBlockType(id).name : getMaterialType(id).name;
