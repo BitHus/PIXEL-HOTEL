@@ -166,12 +166,15 @@ export function dressBeach(shore: Group, part: Part, snow: boolean) {
 }
 
 /** Day and night light for the beach, the same values as the stage's outdoor rig (core/stage.ts setNight), so the trip never jumps. */
-export function beachLight(scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, lamps: THREE.PointLight[], night: boolean) {
+export function beachLight(scene: THREE.Scene, sun: THREE.DirectionalLight, hemi: THREE.HemisphereLight, lamps: THREE.PointLight[], night: boolean, exposure = night ? 1.25 : 1) {
+  // LOOK 18 DEC (M5): the beach follows the town's clock, not the stage's own toggle, so the renderer may still run the other look's exposure;
+  // scale the lights so the picture is the same as with the matching exposure (stage.ts: night 1.25, day 1).
+  const k = (night ? 1.25 : 1) / exposure;
   scene.background = new THREE.Color(night ? '#141a33' : '#8fc9ee');
   hemi.color.set(night ? '#6f7fc4' : '#fff4e0');
   hemi.groundColor.set(night ? '#2a1a24' : '#8a6a4a');
-  hemi.intensity = night ? 1.5 : 1.7;
+  hemi.intensity = (night ? 1.5 : 1.7) * k;
   sun.color.set(night ? '#8ea4ff' : '#ffe9c2');
-  sun.intensity = night ? 1.1 : 2.4;
-  for (const l of lamps) l.intensity = night ? 9 : 0;
+  sun.intensity = (night ? 1.1 : 2.4) * k;
+  for (const l of lamps) l.intensity = (night ? 9 : 0) * k;
 }

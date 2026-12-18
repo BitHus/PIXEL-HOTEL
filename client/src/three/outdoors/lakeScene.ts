@@ -240,7 +240,7 @@ export function buildLakeWorld(room: Room): World {
   }
   group.add(tuftMesh(inner));
 
-  const dragonflies = new Flyers([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, { x: x0 + 2, z: z1 - 1 }], [hex('sky'), hex('cyan')], 2.4, 0.55);
+  const dragonflies = new Flyers([{ x: (x0 + x1) / 2, z: (z0 + z1) / 2 }, { x: x0 + 2, z: z1 - 1 }], [hex('sky'), hex('cyan')], 2.4, 0.55, 'dragonfly');
   const fireflies = new Fireflies({ x0: 0, z0: 0, x1: w, z1: h }, 18, 8);
   group.add(dragonflies.group, fireflies.group);
   let isNight = true;

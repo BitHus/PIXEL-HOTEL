@@ -19,6 +19,7 @@ import { beachLight } from './beachDress3d.ts';
 import { openBeachTrade } from './beachTrade.ts';
 import { beachRoute, beachStep, throughArch, tideSpots, type Spot } from './beachMove.ts';
 import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
+import { townHour, townTarget } from './townNight3d.ts';
 import { beachInput } from './beachMove3d.ts';
 import './beachPlay.css';
 
@@ -60,6 +61,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   });
   scene.add(sun, hemi, ...lamps);
   let night: boolean | null = null;
+  let litExposure = 0;
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
   const player = new Character(look, { x: 0, y: -4.5 * U }, speed * U);
   const nella = new Character(roleLook('fisher'), { x: 7 * U, y: -2 * U }, 0);
@@ -249,7 +251,11 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   let followX = { value: target.x, vel: 0 };
   let followZ = { value: target.z, vel: 0 };
   function frame(renderer: THREE.WebGLRenderer, dt: number, t: number, rig: CameraRig, dark = false) {
-    if (dark !== night) beachLight(scene, sun, hemi, lamps, (night = dark));
+    // LOOK 18 DEC (M5, tester: the beach stayed dusk-blue at ?hour=12 while the square was in daylight): the stage's toggle starts at
+    // night for the indoor look; the beach follows the same clock as the square (?hour=H or the sky clock), else the toggle.
+    const clockDark = townTarget(dark, townHour()).pools > 0.5;
+    const exposure = renderer.toneMappingExposure;
+    if (clockDark !== night || exposure !== litExposure) beachLight(scene, sun, hemi, lamps, (night = clockDark), (litExposure = exposure));
     if (panel.inert && player.walking) player.stop();
     const dir = controls.direction(rig);
     if (dir) {

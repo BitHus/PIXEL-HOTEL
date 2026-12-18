@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { crumbAt, crumbsInReach, wipeText, type Crumb, type GameAPI, type Point } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
-import { U } from '../kit.ts';
+import { hex, U } from '../kit.ts';
 import { SURFACE_Y } from '../models.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
 import type { TavernStore } from './tavernStore.ts';
@@ -17,21 +17,24 @@ export interface Tidy3dHooks {
   me: OwnAvatar3d;
 }
 
-/** Speck offsets (world units) and sizes: a small scatter around the seat spot. */
-const SPECKS: [number, number, number][] = [
-  [0, 0, 0.05],
-  [0.09, 0.05, 0.035],
-  [-0.08, 0.07, 0.04],
-  [0.04, -0.09, 0.03],
-  [-0.05, -0.05, 0.03],
+/** Speck offsets (world units), sizes and crust tone (0 = crust, 1 = crumb): a small scatter around the seat spot.
+ *  LOOK 18 DEC (tester a-t1: 'grey sticks on the table'): the specks were paper-thin flat tiles that the lamp light turned grey; now they are
+ *  small chunky bread bits in two warm tones, a little proud of the table top, so they read as crumbs. Same spots, same tap, same wipe. */
+const SPECKS: [number, number, number, number][] = [
+  [0, 0, 0.055, 0],
+  [0.09, 0.05, 0.04, 1],
+  [-0.08, 0.07, 0.045, 0],
+  [0.04, -0.09, 0.035, 1],
+  [-0.05, -0.05, 0.035, 0],
 ];
 const noRaycast = (): void => {};
 
 export function setupTidy3d(h: Tidy3dHooks) {
   const root = new THREE.Group();
   h.scene.add(root);
-  const geo = new THREE.BoxGeometry(1, 0.012, 1);
-  const mat = new THREE.MeshLambertMaterial({ color: 0xc28569 });
+  const geo = new THREE.BoxGeometry(1, 0.6, 1);
+  geo.translate(0, 0.3, 0);
+  const tones = [new THREE.MeshLambertMaterial({ color: hex('oak') }), new THREE.MeshLambertMaterial({ color: hex('tan') })];
   const shown = new Map<string, THREE.Group>();
   /** Seat keys with a wipe on its way (no double calls while the API answers). */
   const busy = new Set<string>();
@@ -41,10 +44,11 @@ export function setupTidy3d(h: Tidy3dHooks) {
 
   const make = (c: Crumb): THREE.Group => {
     const g = new THREE.Group();
-    for (const [dx, dz, s] of SPECKS) {
-      const m = new THREE.Mesh(geo, mat);
-      m.scale.set(s, 1, s);
+    for (const [dx, dz, s, tone] of SPECKS) {
+      const m = new THREE.Mesh(geo, tones[tone]!);
+      m.scale.set(s, s, s * 0.8);
       m.position.set(dx, 0, dz);
+      m.rotation.y = dx * 9 + dz * 5;
       m.raycast = noRaycast;
       g.add(m);
     }

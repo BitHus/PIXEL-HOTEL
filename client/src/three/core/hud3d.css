@@ -1217,7 +1217,9 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
 #ui.toast-lane .hotbar .hotbar-name,
 #ui.inv3d-on .hotbar .hotbar-name,
 #ui:has(.panel:not([hidden]):not(.panel-leaving)) .hotbar .hotbar-name,
-#ui:has(.gm3d-back:not([hidden])) .hotbar .hotbar-name {
+#ui:has(.gm3d-back:not([hidden])) .hotbar .hotbar-name,
+#ui:has(.fish-bar:not([hidden])) .hotbar .hotbar-name {
+  /* LOOK 18 DEC (tester e-n0/e-n1): the rod's plate sat on the fishing card's corner, over the Tap! / Hold! row: it steps aside too. */
   visibility: hidden;
 }
 /* Toast: radius 8, at least 40 / 44 tall, two lines at most, the D6 ring and drop. */
