@@ -1,6 +1,6 @@
 // WELCOME BACK CARD (3D; PLAN-BUILD-ORDER 2.4, EE1): after a gap of AWAY_MIN_GAP_MS or more since the game was last open, one warm card lists
 // what happened (shared/src/awaySummary.ts, through GameAPI.getAwaySummary). Nothing is paid, nothing expires, no loss words. A line that
-// can be opened is a button (the commission board); the rest are plain lines. One card per open; Settings has an off switch.
+// can be opened is a button (the commission board; FH-C1: land plants say the way to the land); the rest are plain lines. One card per open; Settings has an off switch.
 // The last-seen time lives on the device (the 3D page's own storage), not in the save: no SAVE bump.
 
 import { AWAY_CARD_ENABLED, AWAY_MIN_GAP_MS, type AwayLine } from '@pixel-hotel/shared';

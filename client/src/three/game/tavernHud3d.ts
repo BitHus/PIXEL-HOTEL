@@ -32,8 +32,8 @@ async function giftAwayExtra(): Promise<WelcomeExtra[]> {
 }
 import { readyFlags, readyTitle } from '../core/readyBadge.ts';
 import { setupMidwinter3d } from './midwinter3d.ts';
-import { WORLD_MODE_KEY, worldModeOf } from './oneWorld.ts';
-import { setupTryNext3d } from './tryNext3d.ts';
+import { WORLD_MODE_KEY, landDoorOn, worldModeOf } from './oneWorld.ts';
+import { goToLand, setupTryNext3d } from './tryNext3d.ts';
 import { setupPondPanel3d } from '../realm/pondPanel3d.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { worldsPanel } from '../square/worldsRoute.ts';
@@ -124,7 +124,8 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
   // WG8 POND STOCKING: the Pond card (Menu tile, only once a bucket is forged).
   setupPondPanel3d({ api, ui, panels, toast, addToMenu: hud.addToMenu, bagChanged: h.bagChanged });
   const oneWorld = worldModeOf(new URLSearchParams(pageSearch()).get('world'), storage.get(WORLD_MODE_KEY)) === 'one';
-  setupTryNext3d({ api, ui, panels, toast, oneWorld, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions() });
+  const landDoor = landDoorOn(oneWorld ? 'one' : 'worlds');
+  setupTryNext3d({ api, ui, panels, toast, oneWorld, landDoor, addToMenu: hud.addToMenu, openCommissions: () => void tavern.openCommissions() });
   // WELCOME BACK CARD (2.4): after a gap of 2 h or more, one warm card of what happened; a line that can open something is a button.
   // UPDATE LETTER (owner 3 Dec): first, when a newer letter is waiting; the welcome card waits for it.
   // LF1: a save younger than a day gets the welcome letter instead of the update letters.
@@ -136,7 +137,9 @@ export async function setupTavernHud3d(h: TavernHud3dHooks) {
       return start === null ? null : api.now() - start;
     },
   });
-  const welcome = setupWelcomeBack3d({ gate: letter.gate, extra: giftAwayExtra, api, storage, ui, canGo: (g) => g === 'commissions', go: (g) => g === 'commissions' && tavern.openCommissions() });
+  const welcome = setupWelcomeBack3d({ gate: letter.gate, extra: giftAwayExtra, api, storage, ui, canGo: (g) => g === 'commissions' || g === 'land',
+    // FH-C1: 'N plants are ripe on your land' says the way there (garden door or Travel map).
+    go: (g) => (g === 'land' ? goToLand({ panels, toast, landDoor }, 'then punch the ripe plants') : g === 'commissions' && tavern.openCommissions()) });
   // O2 3D CLOUD SAVE: Account tile + autosync on the prefixed 3D storage; nothing without VITE_CLOUD_SAVE=1 + VITE_SERVER_URL.
   setupCloud3d(trialEnv(import.meta.env) as { VITE_CLOUD_SAVE?: string; VITE_SERVER_URL?: string }, // LAND PLATE TRIAL: no cloud
     { storage, toast }, { ui, panels, addToMenu: hud.addToMenu, importSave: (t) => api.importSave(t), menu: hud.menu, bootLocalAt: api.openedSavedAt });

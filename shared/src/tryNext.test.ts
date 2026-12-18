@@ -93,4 +93,14 @@ describe('tryNext', () => {
     expect(s.title).toBe('Get turnips and potatoes for root ale');
     expect(tryNext({ ...base, supply: null })).toEqual([]);
   });
+
+  it('FH-C1: ripe plants on your land are the plant goal (Go = land), the farm room only when the land has none', () => {
+    const both = tryNext({ ...base, farm: { ripe: 3, growing: 0 }, land: { ripe: 2, growing: 1 } });
+    expect(both.filter((g) => g.loop === 'plant')).toHaveLength(1);
+    expect(both[0]).toMatchObject({ loop: 'plant', go: 'land', title: 'Harvest your land' });
+    expect(both[0]!.why).toContain('2 plants ripe on your land');
+    expect(tryNext({ ...base, farm: { ripe: 3, growing: 0 }, land: { ripe: 0, growing: 4 } })[0]).toMatchObject({ go: 'travel' });
+    expect(tryNext({ ...base, land: { ripe: 0, growing: 4 } })).toEqual([]);
+    expect(tryNext({ ...base, land: null })).toEqual([]);
+  });
 });

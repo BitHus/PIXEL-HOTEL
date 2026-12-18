@@ -33,6 +33,7 @@ import {
   splicePreview,
   plantInCell,
   farmCounts,
+  landRipeCounts,
   repathGuests,
   findPath,
   type GainList,
@@ -227,7 +228,7 @@ export const blocksFarmApi = {
     const room = h.roomById(h.state.player.farmRoomId);
     const at = h.now();
     const counts = room ? farmCounts(room, at) : { ripe: 0, growing: 0, free: 0 };
-    return { roomId: h.state.player.farmRoomId, level: (room?.level ?? 1) as RoomLevel, ...counts, at };
+    return { roomId: h.state.player.farmRoomId, level: (room?.level ?? 1) as RoomLevel, ...counts, at, land: landRipeCounts(h.state.realm?.plants, at) };
   },
 
   /**
