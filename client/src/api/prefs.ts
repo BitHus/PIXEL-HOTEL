@@ -54,6 +54,12 @@ export interface Prefs {
   barrelBowlingBest: number;
   /** BARD'S BEAT: the best streak (notes in a row) on this device; score only, 0 = none yet. */
   bardBeatBest: number;
+  /** FUN 19 Dec THREE DARTS (carnival darts card): the best round total on this device; score only, 0 = none yet. */
+  dartsBest: number;
+  /** THREE DARTS: the week (cravings.ts weekIndexOf, Monday 00:00 UTC) of dartsWeekBest; -1 = none. */
+  dartsWeek: number;
+  /** THREE DARTS: the best round total of week dartsWeek; score only. */
+  dartsWeekBest: number;
   /** REALM S4 QUICK BREAK (Settings, never paid): realm blocks break in half the hits (shared realmHardness quick). */
   quickBreak: boolean;
   /** GP3-5 TOOL SWEEPS (Settings 'Sweep: On / Off'): an iron or steel pickaxe also hits the line behind the block; false = one block per swing. */
@@ -69,7 +75,7 @@ export interface Prefs {
 /** The old device key of 'Find effects' (before it moved into prefs); read once as a fallback, then removed. */
 export const LEGACY_FIND_EFFECTS_KEY = 'pb_find_effects';
 
-export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE, autoCarry: false };
+export const DEFAULT_PREFS: Prefs = { sound: true, volume: SOUND_DEFAULT_VOLUME, musicVolume: MUSIC_DEFAULT_VOLUME, ambienceVolume: AMBIENCE_DEFAULT_VOLUME, lighting: true, cellGrid: true, popups: true, nameTags: true, doorHintSeen: false, reduceEffects: false, hintsSeen: [], bigTaps: null, reduceShake: null, findEffects: true, pickup: 'all', moveWith: null, controls: null, leftHand: false, stickHintDone: false, stickHintRuns: 0, mugTowerBest: 0, barrelBowlingBest: 0, bardBeatBest: 0, dartsBest: 0, dartsWeek: -1, dartsWeekBest: 0, quickBreak: false, sweep: true, cameraSnap: false, nameplates: NAMEPLATE_DEFAULT_MODE, autoCarry: false };
 
 /** J4: the effective Reduce shake: the player's choice, else on when the device asks for reduced motion. */
 export function reduceShakeOn(pref: boolean | null, reducedMotion: boolean = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches): boolean {
@@ -105,6 +111,9 @@ export function parsePrefs(text: string | null): Prefs {
     mugTowerBest: typeof o.mugTowerBest === 'number' && Number.isFinite(o.mugTowerBest) ? Math.max(0, Math.min(999, Math.floor(o.mugTowerBest))) : 0,
     barrelBowlingBest: typeof o.barrelBowlingBest === 'number' && Number.isFinite(o.barrelBowlingBest) ? Math.max(0, Math.min(999, Math.floor(o.barrelBowlingBest))) : 0,
     bardBeatBest: typeof o.bardBeatBest === 'number' && Number.isFinite(o.bardBeatBest) ? Math.max(0, Math.min(999, Math.floor(o.bardBeatBest))) : 0,
+    dartsBest: typeof o.dartsBest === 'number' && Number.isFinite(o.dartsBest) ? Math.max(0, Math.min(999, Math.floor(o.dartsBest))) : 0,
+    dartsWeek: typeof o.dartsWeek === 'number' && Number.isFinite(o.dartsWeek) ? Math.max(-1, Math.floor(o.dartsWeek)) : -1,
+    dartsWeekBest: typeof o.dartsWeekBest === 'number' && Number.isFinite(o.dartsWeekBest) ? Math.max(0, Math.min(999, Math.floor(o.dartsWeekBest))) : 0,
     controls: o.controls === 'same' || o.controls === 'place' || o.controls === 'thumbs' ? o.controls : null,
     leftHand: o.leftHand === true,
     stickHintDone: o.stickHintDone === true,

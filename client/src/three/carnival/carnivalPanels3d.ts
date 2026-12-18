@@ -1,7 +1,9 @@
 // L2c: the carnival's two cards (Lantern Dark side panels, 44 px targets): the GAME BOOTH card (what the game is, what a round needs
 // for a prize token, the ticket cost, Play) and the PRIZE TENT card (the odds of one roll, shown BEFORE any token is spent; Draw).
 // Everything shown comes from GameAPI.getCarnival; Play and Draw are one GameAPI call each (carnival3d.ts). No rules here.
-import { getClothing, getFurnitureType, getMaterialType, type CarnivalPrize, type CarnivalView, type MaterialId, type Rank } from '@pixel-hotel/shared';
+import {
+  carnivalBestLine, getCarnivalBooth, getClothing, getFurnitureType, getMaterialType, type CarnivalGameId, type CarnivalPrize, type CarnivalView, type MaterialId, type Rank,
+} from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -13,6 +15,8 @@ export interface CarnivalPanelsHooks {
   ui: HTMLElement;
   panels: Panels;
   view(): Promise<CarnivalView>;
+  /** FUN 19 Dec: the device best of a game (score only); without it the booth card shows no 'Your best' line. */
+  best?(game: CarnivalGameId): number;
   /** Play was pressed at this booth (the caller takes the ticket through the GameAPI and opens the game). */
   play(boothId: string): void;
   /** Draw was pressed: one GameAPI call; null = refused (the caller already said why). */
@@ -41,10 +45,11 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
   const who = el('div', 'carn-who');
   const blurb = el('p', 'carn-line');
   const win = el('p', 'carn-line carn-win');
+  const mine = el('p', 'carn-line carn-best');
   const cost = el('p', 'carn-line');
   const have = el('p', 'carn-line carn-have');
   const fair = el('p', 'carn-note', 'A round pays no coins. A win gives a prize token for the Prize Tent.');
-  booth.body.append(who, blurb, win, cost, have, fair);
+  booth.body.append(who, blurb, win, mine, cost, have, fair);
   const playBtn = button('Play');
   const boothClose = button('Close');
   booth.strip.append(playBtn, boothClose);
@@ -57,6 +62,10 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
     who.textContent = `${b.keeper} keeps this booth.`;
     blurb.textContent = b.blurb;
     win.textContent = b.winLine;
+    const game = getCarnivalBooth(boothId)?.game;
+    const bestLine = game && h.best ? carnivalBestLine(game, h.best(game)) : null;
+    mine.textContent = bestLine ?? '';
+    mine.hidden = bestLine === null;
     cost.textContent = `A round costs ${v.ticketsPerGame} carnival ticket${v.ticketsPerGame === 1 ? '' : 's'}.`;
     const block = playBlock(v, boothId);
     have.textContent = block ?? ticketsLine(v.tickets);

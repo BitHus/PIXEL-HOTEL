@@ -222,6 +222,7 @@ export * from './balanceXp.ts';
 export * from './itemUse.ts';
 export * from './pastimes.ts';
 export * from './dartsAim.ts';
+export * from './minigameBests.ts';
 export * from './bardBeat.ts';
 export * from './bardVisit.ts';
 export * from './pet.ts';

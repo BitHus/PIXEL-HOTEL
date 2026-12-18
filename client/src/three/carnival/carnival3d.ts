@@ -11,10 +11,13 @@ import {
   carnivalViewItems, getCarnivalBooth, insideCarnival, onCarnivalExit, CARNIVAL_PRIZE_BOOTH_ID,
   type CarnivalGameId, type CarnivalScene, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
+import { loadPrefs } from '../../api/prefs.ts';
+import { browserStorage } from '../../api/saveStorage.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { PanelName, Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { YAW } from '../core/facing.ts';
+import { prefixedStorage } from '../core/storage3d.ts';
 import type { Place3d } from '../game/places3d.ts';
 import { createPublicGuard } from '../hotel/publicGuard.ts';
 import type { OwnAvatar3d } from '../people/ownAvatar.ts';
@@ -55,7 +58,9 @@ const tz = (): number => new Date().getTimezoneOffset();
 export function setupCarnival3d(h: Carnival3dHooks) {
   const { api, toast, view, me, panels } = h;
   registerShapeWorld('carnival_grounds', buildCarnivalWorld);
-  setupCarnivalDarts3d(h.ui, panels);
+  // FUN 19 Dec: the device bests (score only) for the darts card's chalk line and each booth card's 'Your best' line.
+  const storage = prefixedStorage(browserStorage());
+  setupCarnivalDarts3d(h.ui, panels, { storage, toast });
   const guard = createPublicGuard(api);
   let scene: CarnivalScene | null = null;
   let hits: BoothHits | null = null;
@@ -77,6 +82,10 @@ export function setupCarnival3d(h: Carnival3dHooks) {
     ui: h.ui,
     panels,
     view: () => api.getCarnival(tz()),
+    best: (game) => {
+      const p = loadPrefs(storage);
+      return { darts: p.dartsBest, mug_tower: p.mugTowerBest, bowling: p.barrelBowlingBest, bard_beat: p.bardBeatBest, claw: 0 }[game];
+    },
     play: (boothId) => void play(boothId),
     draw: async () => {
       const r = await api.drawCarnivalPrize();

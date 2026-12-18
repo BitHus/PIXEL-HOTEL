@@ -2,15 +2,38 @@
 // length is the power (sweet spot 0.7). Three darts make a round; the total is reported on the minigame bus (a booth may be listening).
 // Rules: shared dartsAim.ts swipeToDart + pastimes.ts throwDartsAimed (the same throw as a tavern dartboard). The roll uses Math.random
 // like the tavern board does; nothing is paid here. PC: Space / Enter throws a straight dart at the power the bar shows.
-import { CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, swipeToDart, throwDartsAimed } from '@pixel-hotel/shared';
+// FUN 19 Dec: a chalk line keeps THIS WEEK's best and the best ever (device prefs dartsBest / dartsWeek / dartsWeekBest; rules in
+// shared minigameBests.ts; score only, no reward). Paid and free rounds both count: the score is the same throw.
+import {
+  CARNIVAL_DARTS_PER_ROUND, DART_SWEET_POWER, dartsBestLine, dartsEndLine, recordBests, swipeToDart, throwDartsAimed, weekBestAt, type WeeklyBest,
+} from '@pixel-hotel/shared';
+import { loadPrefs, savePrefs } from '../../api/prefs.ts';
+import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { againLabel, paidAgain, registerMinigame, reportMinigame } from './minigameBus.ts';
 
-export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
+export interface CarnivalDartsHooks {
+  /** The device storage for the bests. Without it the bests last for the session. */
+  storage?: SaveStorage;
+  /** A toast line (a new best is said once). */
+  toast?: (text: string) => void;
+  /** The clock (ms); the week of a best is taken from it. */
+  now?: () => number;
+}
+
+export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels, h: CarnivalDartsHooks = {}) {
   const shell = panelShell(ui, 'carnival-panel carnival-darts-panel', 'Three Darts');
+  const now = h.now ?? Date.now;
+  const prefs = h.storage ? loadPrefs(h.storage) : null;
+  let best = prefs?.dartsBest ?? 0;
+  let week: WeeklyBest | null = prefs && prefs.dartsWeek >= 0 ? { week: prefs.dartsWeek, best: prefs.dartsWeekBest } : null;
+  const chalk = el('div', 'catalog-sub mug-chalk carn-darts-best');
+  const showBest = (): void => {
+    chalk.textContent = dartsBestLine(best, weekBestAt(week, now()));
+  };
   const note = el('p', 'carn-line');
   const board = el('div', 'carn-board');
   board.setAttribute('role', 'button');
@@ -28,7 +51,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
   row.append(board, track);
   const throws = el('div', 'carn-throws');
   throws.setAttribute('aria-live', 'polite');
-  shell.body.append(note, row, throws);
+  shell.body.append(chalk, note, row, throws);
   const again = el('button', 'btn', 'Throw again');
   again.type = 'button';
   const closeBtn = el('button', 'btn', 'Close');
@@ -50,6 +73,7 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
     again.hidden = true;
     again.textContent = 'Throw again';
     note.textContent = `Press on the board and swipe up. ${CARNIVAL_DARTS_PER_ROUND} darts, the total counts.`;
+    showBest();
   }
 
   function throwDart(aim: { x: number; y: number }, power: number): void {
@@ -66,7 +90,13 @@ export function setupCarnivalDarts3d(ui: HTMLElement, panels: Panels) {
     audio3d.sfx(r.score >= 30 ? 'perfect' : 'place');
     throws.append(el('div', 'carn-throw', `Dart ${thrown}: ${r.text}`));
     if (thrown < CARNIVAL_DARTS_PER_ROUND) return;
-    note.textContent = `Round over: ${total} points with ${CARNIVAL_DARTS_PER_ROUND} darts.`;
+    const after = recordBests(best, week, total, now());
+    best = after.allTime;
+    week = after.week;
+    if (h.storage && (after.newAllTime || after.newWeek)) savePrefs(h.storage, { ...loadPrefs(h.storage), dartsBest: best, dartsWeek: week.week, dartsWeekBest: week.best });
+    note.textContent = dartsEndLine(total, after);
+    showBest();
+    if (after.newAllTime) h.toast?.(`New best: ${total} points!`);
     again.hidden = false;
     reportMinigame('darts', total);
     again.textContent = againLabel('darts', 'Throw again'); // the next round takes a ticket (the booth offers it)
