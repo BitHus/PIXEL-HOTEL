@@ -34,7 +34,7 @@ export async function cropBoxSection(h: CropBoxHooks, redraw: () => void): Promi
   }
   const reqs = el('div', 'sb-reqs');
   for (const a of v.ask) {
-    const row = el('div', 'sb-req');
+    const row = el('div', a.have >= a.qty ? 'sb-req ok' : 'sb-req');
     row.append(el('span', 'sb-req-name', `${a.qty} x ${a.name}`), el('span', 'sb-req-have', `You have ${a.have}`));
     reqs.appendChild(row);
   }
@@ -52,7 +52,7 @@ export async function cropBoxSection(h: CropBoxHooks, redraw: () => void): Promi
     el('h3', 'stall-sub', 'Crop box this week'),
     el('p', 'sb-note', 'Grow these on your land and bring a box by:'),
     reqs,
-    el('p', 'sb-note', cropBoxPayText(v)),
+    el('p', 'sb-note sb-pay', cropBoxPayText(v)),
     btn,
     ...next,
   );

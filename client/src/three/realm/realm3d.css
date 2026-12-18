@@ -304,7 +304,8 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
   }
 }
 
-/* PK1 course on your land: the run timer (tap = stop the run). Coder placeholder look; artist may restyle. */
+/* PK1 course on your land: the run timer (tap = stop the run). ART POLISH 18 DEC: a Lantern Dark race clock, a gold stopwatch dot that
+   ticks, the time in tabular digits, a small stop square at the end (the tap meaning); it sits under the stone hunt (and the guide card) when they show. */
 #ui .course-chip3d.btn {
   position: absolute;
   z-index: 4;
@@ -313,14 +314,42 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
   top: calc(56px + env(safe-area-inset-top));
   left: 50%;
   transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   min-height: 44px;
-  padding: 0 14px;
+  padding: 0 10px 0 12px;
   border: 2px solid #feae34;
-  border-radius: 12px;
-  background: #262b44;
+  border-radius: 22px;
+  background: linear-gradient(#2f3556, #1d2038);
+  box-shadow: inset 0 1px 0 rgba(254, 231, 97, 0.25), 0 2px 0 #181425;
   color: #fee761;
   font: 15px var(--font);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
+  text-shadow: 0 1px 0 #181425;
 }
+#ui .course-chip3d.btn::before {
+  content: '';
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #feae34;
+  box-shadow: 0 0 0 2px #733e39, 0 0 6px rgba(254, 174, 52, 0.7);
+  animation: course-chip3d-tick 1s steps(2, end) infinite;
+}
+#ui .course-chip3d.btn::after {
+  content: '';
+  flex: none;
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-radius: 2px;
+  background: #8b9bb4;
+}
+#ui .course-chip3d.btn:active { transform: translateX(-50%) translateY(1px); }
+@keyframes course-chip3d-tick { 50% { background: #fee761; } }
+@media (prefers-reduced-motion: reduce) { #ui .course-chip3d.btn::before { animation: none; } }
+#ui:has(.stone-hunt:not([hidden]), .g2:not([hidden])) .course-chip3d.btn { top: calc(112px + env(safe-area-inset-top)); }
 #ui .course-chip3d.btn[hidden] { display: none; }

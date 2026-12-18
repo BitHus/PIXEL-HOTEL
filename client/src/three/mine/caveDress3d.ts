@@ -11,7 +11,7 @@ import { CAVE_DRESS } from './mineLooks.ts';
 type Part = THREE.BufferGeometry;
 
 /** A primitive in one colour, moved into place (non-indexed, with a colour attribute). */
-function part(geo: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0, rx = 0, rz = 0): Part {
+export function part(geo: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0, rx = 0, rz = 0): Part {
   const g = geo.index ? geo.toNonIndexed() : geo;
   g.rotateX(rx);
   g.rotateZ(rz);
@@ -25,7 +25,7 @@ function part(geo: THREE.BufferGeometry, color: string, x = 0, y = 0, z = 0, rx 
   return g;
 }
 
-function merge(parts: Part[]): THREE.BufferGeometry {
+export function merge(parts: Part[]): THREE.BufferGeometry {
   const n = parts.reduce((a, g) => a + g.attributes.position!.count, 0);
   const pos = new Float32Array(n * 3);
   const col = new Float32Array(n * 3);
