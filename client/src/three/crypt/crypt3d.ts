@@ -58,6 +58,7 @@ import { boonToast } from './shrineCards.ts';
 import { knockOffset, playSwing, rollSquash, ROLL_ANIM_S } from './runFeel3d.ts';
 import { hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { chestApproach, RenderClock, TickTrail, TickTrails } from './tickTrail.ts';
 import { tripCard, type TripCard } from '../core/tripCard3d.ts';
 import { createMoneyFly } from '../fx/moneyFly3d.ts';
@@ -352,6 +353,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     newFloor(r);
     // RT4: the first floor's mood line (deeper floors say it with the stairs toast); BIG-CRYPT-1 adds the mood's rule.
     if (!paused) toast([floorCardText(r), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ')); // C-C: a resumed elder floor says so
+    if (!paused && elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
     // C5 RUNE GATE: a floor with keys says once what the glowing stones are for (BIG-CRYPT-1: the one gate floor says so).
     const intro = runesIntro(r);
     if (!paused && intro) toast(intro);
@@ -508,7 +510,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
           life.headOn(e.enemyId);
           mobs.kill(e.enemyId);
           hud.float(`+${e.xp} xp`, 'xp', at);
-          if (e.elder) toast(elderFelledText(e.kind)); // C-C
+          if (e.elder) { toast(elderFelledText(e.kind)); audio3d.day('elderFelled'); } // C-C + 19 DEC SOUND
           h.sfx?.('break');
           // AF10: the killing blow holds a little longer and pushes a little further.
           hitStopUntil = Math.max(hitStopUntil, clockS + hitStopS('kill', prefersReducedMotion()));
@@ -545,6 +547,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
             // C-C: a floor with an elder says so after the mood line.
             const card = [floorCardText(r, e.floor), elderFloorText(r.enemies)].filter((s) => s !== '').join(' ');
             toast(e.healed > 0 ? `${card} The stairs healed ${e.healed} hp.` : card);
+            if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
           }
           {
             const intro = runesIntro(r); // BIG-CRYPT-1: arriving on the rune gate floor
@@ -998,6 +1001,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       if (boss && !bossSeen) {
         bossSeen = true;
         toast([`${boss.name} rises!`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
+        if (elderFloorText(r.enemies) !== '') audio3d.day('elderRise'); // 19 DEC SOUND
         shake = Math.max(shake, 0.24);
         flashScreen(h.ui, 160, 'hurt');
         haptic('hurt');

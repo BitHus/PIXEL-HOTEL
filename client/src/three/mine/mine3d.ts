@@ -38,6 +38,7 @@ import { aheadDig } from './mineReach.ts';
 import { playSwing, rollSquash, ROLL_ANIM_S } from '../crypt/runFeel3d.ts';
 import { type FeelKind, hitStopS, nextNudge, type Nudge, nudgeOffset, shakeAmp } from '../core/hitFeel.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { waitImpact } from '../people/strike.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
@@ -158,6 +159,8 @@ export function setupMine3d(h: Mine3dHooks) {
   mobs.onPop = (x, z, rank) => {
     if (rank !== 'common') fx.sparkle(x, 0.45, z, PALETTE[RANK_COLORS[rank]] ?? '#ffffff', rank === 'rare' ? 8 : 16, rank === 'rare' ? 0.8 : 1.2);
   };
+  // 19 DEC SOUND: a critter find (bone, crystal) flying into the bag has its own small cue (audio/dayCues3d.ts).
+  mobs.onPickup = (item) => { if (item === 'bone' || item === 'crystal') audio3d.day('critter'); };
   h.stage.onResize((w, hh) => rig.setSize(w, hh));
   const ray = new THREE.Raycaster();
   const ground = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);

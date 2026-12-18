@@ -39,6 +39,7 @@ import { stageOpen } from './stageStore.ts';
 import { hudReveal } from './hudReveal.ts';
 import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
 import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
@@ -209,7 +210,10 @@ export function setupProgress3d(h: Progress3dHooks) {
       const uses = Object.entries(pickUpgradeCost(u)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
       if (!(await confirmBuy(ui, { name: u.name, detail: `${pickUpgradeEffect(u)} Uses ${uses}.`, price: null, yes: 'Fit' }))) return;
       const ok = await api.forge(u.id);
-      if (ok) haptic('craft');
+      if (ok) {
+        haptic('craft');
+        audio3d.day('fit'); // 19 DEC SOUND
+      }
       toast(ok ? `${u.name}: fitted to your pickaxe.` : 'You need more for this.');
       await after();
     },

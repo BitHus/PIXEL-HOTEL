@@ -47,6 +47,7 @@ interface DropView {
   fromH: number;
   rank: Rank;
   popped: boolean;
+  item: string;
 }
 
 function slimeModel(): { root: THREE.Group; body: THREE.Object3D; wings: THREE.Object3D[]; flashMat: THREE.MeshStandardMaterial } {
@@ -120,6 +121,8 @@ export class MineMobs3d {
   private readonly holds: PopHold[] = [];
   /** Called once when a drop hops out (x, z world units, its rank): the host's sparkle for rare loot. */
   onPop: ((x: number, z: number, rank: Rank) => void) | null = null;
+  /** Called once when a drop is picked up (flies into the avatar), with its item id. */
+  onPickup: ((item: string) => void) | null = null;
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -295,7 +298,7 @@ export class MineMobs3d {
       if (!v) {
         // DIG + FIGHT FEEL: a drop of a rock that has not burst yet waits for the strike, then hops out of the rock's top.
         const hold = holdFor(this.holds, d.x / U, d.y / U, t);
-        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: hold ? hold.until : t, fromH: hold ? hold.fromH : 0.35, rank: d.rank, popped: false };
+        v = { root: dropModel(d.item, d.rank), x: d.x / U, z: d.y / U, fly: -1, born: hold ? hold.until : t, fromH: hold ? hold.fromH : 0.35, rank: d.rank, popped: false, item: d.item };
         this.drops.set(d.id, v);
         this.group.add(v.root);
       }
@@ -318,7 +321,10 @@ export class MineMobs3d {
     pruneHolds(this.holds, t);
     for (const [id, v] of this.drops) {
       if (here.has(id)) continue;
-      if (v.fly < 0) v.fly = 0;
+      if (v.fly < 0) {
+        v.fly = 0;
+        this.onPickup?.(v.item);
+      }
       v.fly += dtS / FLY_IN_S;
       const c = flyCurve(v.fly);
       v.root.position.set(v.x + (avatar.x - v.x) * c.p, 0.7 * c.p + c.lift, v.z + (avatar.z - v.z) * c.p);

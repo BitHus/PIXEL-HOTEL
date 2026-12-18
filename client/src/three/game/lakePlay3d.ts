@@ -14,6 +14,7 @@ import {
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
+import { topMark } from '../audio/dayCues3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
 import { fishSupper } from '../../ui/fishSupper.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
@@ -666,6 +667,8 @@ export function setupLake3d(h: Lake3dHooks) {
       const badge = catchBadge(round, caught.id, Date.now());
       // F-C: a weigh-in mark (or this week's best) leads the card's last line.
       const weighText = weighInCatchText(weighIn);
+      const paidMark = topMark(weighIn);
+      if (paidMark) window.setTimeout(() => audio3d.day('weighIn', paidMark), 500); // 19 DEC SOUND: after the catch sting
       const extra = weighText ? weighText : caught.recordKind === 'record' && old > 0 ? `Old best: ${old} cm`
         : caught.recordKind === 'first' && !inPond && inBase && pondFound ? `New in your Book (${Math.min(pondFound.total, pondFound.found + 1)} of ${pondFound.total} here)`
         : caught.recordKind === 'first' ? 'New in your Book!' : moment.closeLine ?? (badge && old > 0 ? `Your best: ${old} cm` : '');

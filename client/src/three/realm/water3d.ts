@@ -361,7 +361,7 @@ export interface Water3d {
   stats(): { meshes: number; quads: number; shown: number; buildMs: { last: number; max: number } };
 }
 
-export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number; cut?: WaterCut } = {}): Water3d {
+export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => number; cut?: WaterCut; onRecede?: () => void } = {}): Water3d {
   const group = new THREE.Group();
   group.name = 'realmWater';
   // WT1: the ONE shared water look (fx/waterLook3d.ts); this file only tells it where the bank is (per-cell edge flags, exact) and how
@@ -469,7 +469,7 @@ export function createWater3d(g: RealmGrid, opts: { calm?: boolean; now?: () => 
     for (const [dx,dz] of [[-1,0],[1,0],[0,-1],[0,1]] as const) {
       mark(Math.floor((x+dx)/REALM_CHUNK), Math.floor((z+dz)/REALM_CHUNK));
     }
-  });
+  }, opts.onRecede);
 
   // BIG-LAND-1b tickFlow: the realm the stream was last read from and when its next poured edge dries (realmFlowNextChange).
   let flowRealm: RealmState | null = null;

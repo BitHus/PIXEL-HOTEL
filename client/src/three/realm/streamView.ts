@@ -17,7 +17,7 @@ export interface FlowLook {
  * BIG-LAND-1b RECEDING: a cell that leaves the stream (its source scooped, its edge dried) does not vanish at once: in order of its old
  * step (the source end first) it thins to a film, then one step later it is gone; a block built into it drops it at once. Building
  * checks (flowsAt) never see a drying cell. */
-export function streamView(g: RealmGrid, redraw: (x: number, z: number) => void) {
+export function streamView(g: RealmGrid, redraw: (x: number, z: number) => void, onRecede?: () => void) {
   const view = { ...g, cells: g.cells.slice() };
   let wet = new Map<number, FlowCell>();
   const pending = new Set<number>();
@@ -88,6 +88,7 @@ export function streamView(g: RealmGrid, redraw: (x: number, z: number) => void)
     }
     wet = keep;
     if (instant) advance(Infinity);
+    else if (drying.size > 0) onRecede?.(); // 19 DEC SOUND: the stream starts to dry (one soft trickle per change)
   }
   // Building checks use the settled stream even while its front is moving.
   function flowsAt(x: number, y: number, z: number): boolean {

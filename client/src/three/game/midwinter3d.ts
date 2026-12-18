@@ -18,6 +18,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
+import { audio3d } from '../audio/audio3d.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { eventTopLine, setEventTopLine } from './eventTop.ts';
@@ -155,7 +156,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       const label = el('span', 'mw-text', r.name);
       label.append(el('span', 'mw-count', `${r.left} left`));
       pick.append(icon, label);
-      pick.addEventListener('click', () => select(r.id));
+      pick.addEventListener('click', () => { audio3d.day('stall'); select(r.id); });
       const buy = el('button', 'btn mw-stall-buy', r.left === 0 ? 'Taken' : `${r.price} tickets`);
       buy.type = 'button';
       buy.disabled = !r.canBuy;

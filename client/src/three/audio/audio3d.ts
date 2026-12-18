@@ -19,6 +19,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
+import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
 import { bubble, crowCaw, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
@@ -378,6 +379,11 @@ class Audio3d {
     if (kind === 'bang') this.cue(rankBangCue(rank), { key: 'rankbang', gapMs: 120 });
     else if (kind === 'ceremony') this.cue(ceremonyTone(), { key: 'ceremony', gapMs: 600 });
     else this.cue(drumRoll(), { key: 'drumroll', gapMs: 1200 });
+  }
+
+  /** 19 DEC: small calm cues for things that were silent (dayCues3d.ts): fitting, elders, weigh-in mark, stream drying, mine find, Midwinter stall. */
+  day(kind: DayCue, mark: 'bronze' | 'silver' | 'gold' = 'bronze'): void {
+    this.cue(dayParts(kind, Math.random, mark), { key: `day_${kind}`, gapMs: DAY_GAP_MS[kind] });
   }
 
   /** FV18: a plant you can see just ripened (quiet; one chime at most every 0.7 s, so a ripe row is not a siren). */

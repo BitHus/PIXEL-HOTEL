@@ -868,7 +868,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       scene.remove(water.group);
       water.dispose();
     }
-    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut }); // T19B-6: water in front of the avatar fades
+    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut, onRecede: () => audio3d.day('recede') }); // T19B-6: water in front of the avatar fades
     water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);
