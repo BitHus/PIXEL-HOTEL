@@ -107,7 +107,7 @@ export const realmWaterApi = {
       return { kind: 'refused', problem: res.problem };
     }
     realmApi.commitRealm(h, res.state);
-    return { kind: 'filled', cell: res.cell, natural: res.natural, bucket: bucketOf(h.state).water, changed: res.natural ? [] : changedChunks(res.cell) };
+    return { kind: 'filled', cell: res.cell, natural: res.natural, bucket: bucketOf(h.state).water, changed: res.natural ? [] : changedChunks(res.cell), ...(res.ok && res.puddle ? { puddle: true as const } : {}) };
   },
 
   async realmBucket(h: LocalGameAPI, face: Face): Promise<RealmWaterResult> {

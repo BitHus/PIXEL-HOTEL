@@ -896,6 +896,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     setPeopleRim(RIM_WARM);
     me.setRunMode(true);
     me.c.hold(null);
+    bucketHand(); // BUCKET 18 DEC: a bucket still picked from the last visit is back in the hand
     clearPortal();
     let body = v.body;
     let stand = { x: Math.floor(v.body.x), y: v.body.y, z: Math.floor(v.body.z) };
@@ -993,6 +994,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   async function leave(): Promise<void> {
     if (!active) return;
     active = false;
+    bucketHand(); // BUCKET 18 DEC: the bucket stays on the land
     actionIntent++;
     setRealmSkyNow(null); // LW7: the rain bed stops indoors
     todayCard?.hide();
@@ -1557,10 +1559,21 @@ export function setupRealm3d(h: Realm3dHooks) {
     water: () => water,
     fx: () => fx,
     ...(h.lake ? { pond: h.lake.pond } : {}),
-    bagChanged: () => { refreshPier(); h.bagChanged(); },
+    bagChanged: () => { refreshPier(); bucketHand(); h.bagChanged(); },
+    refresh: (changed) => refresh(changed),
     sound: (kind) => h.sfx(kind === 'pour' ? 'pourWater' : 'scoop'),
     active: () => active,
   });
+
+  /** BUCKET 18 DEC: the bucket in the hand while it is the picked tool, full or empty as it is (people/held3d.ts 'bucket' / 'bucket_full');
+   *  picking anything else puts it away (only a bucket is taken from the hand). */
+  function bucketHand(): void {
+    const inHand = active && input.tool === BUCKET_TOOL;
+    const want = inHand ? (waterPlay.bucket.water >= 1 ? 'bucket_full' : 'bucket') : null;
+    const held = me.c.held;
+    if (want && held !== want && (held === null || held === 'bucket' || held === 'bucket_full')) me.c.hold(want);
+    else if (!want && (held === 'bucket' || held === 'bucket_full')) me.c.hold(null);
+  }
 
   // FV7 WATERING CAN: one young plant per tap, the rain (realmWatering3d.ts).
   const watering = createRealmWatering3d({
@@ -1691,6 +1704,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       const wasCan = input.tool === CAN_TOOL;
       input.select(id);
       if (wasCan !== (id === CAN_TOOL)) watering.held(id === CAN_TOOL); // FV7: the can in the hand while picked
+      bucketHand();
     },
     /** FV7: the hotbar's watering can slot while in the realm (true = watering on and the can forged). */
     canSlot(): boolean {
@@ -1960,7 +1974,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       findTap: (x: number, y: number) => finds.press({ x, y }),
       toyLog: () => toyLog.slice(),
       /** REALM WATER 3D: water meshes / quads, the bucket, and one water use or cast at a cell (the same path a tap takes). */
-      water: () => ({ flowing: water?.flowCount() ?? 0, ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket }),
+      water: () => ({ flowing: water?.flowCount() ?? 0, ...(water?.stats() ?? { meshes: 0, quads: 0, buildMs: { last: 0, max: 0 } }), bucket: waterPlay.bucket, held: me.c.held }),
       waterTap: (x: number, y: number, z: number, n: [number, number, number] = [0, 1, 0]) => waterPlay.tap({ x, y, z, n }, input.tool, false),
       /** SPLICE AT ONCE: splices the plant on host (x, y, z) with seed by the API and shows it the way a tap does (old out, new in, sparkles). */
       spliceAt: async (x: number, y: number, z: number, seed: string): Promise<string> => {

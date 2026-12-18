@@ -18,6 +18,10 @@ export const REALM_WATER_CAP_MAX = 256;
 export const REALM_WATER_BODY_MAX = 100;
 /** The bucket carries this much water (1; a later barrel cart carries 8). */
 export const REALM_BUCKET_CAP = 1;
+/** BUCKET 18 DEC: a NATURAL body of at most this many surface columns (under REALM_FISH_MIN_SURFACE: too small for fish) is a PUDDLE: a
+ * scoop really takes its top cell (saved as air in the chunk diff). Bigger natural water (the W6 pond, lakes, rivers, the sea), the
+ * homestead well and anything on a protected plot never run out. */
+export const REALM_PUDDLE_MAX = 5;
 /** Water pays nothing: no gems for pouring, scooping or fishing in the realm (fish keep their items and xp). */
 export const REALM_WATER_GEMS = 0;
 /** WG5: a body needs this many surface columns before fish live in it (smaller: "Too small to hold fish"). */

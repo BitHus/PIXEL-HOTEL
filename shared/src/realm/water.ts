@@ -11,11 +11,13 @@
 //   - scoop (bucket fill from placed water): the top cell of a column only, and never one that a higher water level leans on ('scoop_top').
 //   - a block never goes into water (target.ts openCellProblem: taken).
 // The BUCKET is forged (forge.json 'bucket', gear slot 'bucket'); it carries REALM_BUCKET_CAP water (RealmState.bucket). Natural water never
-// runs out (a fill there changes nothing); a placed cell is removed. Water is never bought, never sold, pays nothing (REALM_WATER_GEMS 0).
+// runs out (a fill there changes nothing) EXCEPT a natural PUDDLE (BUCKET 18 DEC, scoopTakes: REALM_PUDDLE_MAX columns, written as air in
+// the chunk diff); a placed cell is removed. Runoff is never scooped by itself ('running_water'): its source is, and the stream goes. Water is never bought, never sold, pays nothing (REALM_WATER_GEMS 0).
 import { REALM_START_SIZE } from '../config/realm.ts';
 import {
   REALM_BUCKET_CAP,
   REALM_FISH_MIN_SURFACE,
+  REALM_PUDDLE_MAX,
   REALM_WATER_BANK_UP,
   REALM_WATER_BODY_MAX,
   REALM_WATER_CAP_BASE,
@@ -30,8 +32,8 @@ import type { GameState } from '../gameState.ts';
 import { ownedPiece } from '../gear.ts';
 import { world2 } from './gen2/world.ts';
 import { getCell, inside, isSolid, R_AIR, R_LAVA, R_WATER, setCell, type RealmCell, type RealmGrid } from './grid.ts';
-import { realmReachBonus, type RealmProblem } from './place.ts';
-import { protectedPlot } from './plots.ts';
+import { realmReachBonus, writeRealmCell, type RealmProblem } from './place.ts';
+import { protectedPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
 import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem } from './target.ts';
@@ -346,31 +348,71 @@ export function pourBucket(state: GameState, g: RealmGrid, cell: RealmCell, body
   return { ok: true, state: { ...state, realm }, cell, natural: false };
 }
 
+/**
+ * BUCKET 18 DEC: true when `c` is RUNOFF (gen 2 realmWaterFlow: mesh only, never a grid cell), at `c` or right above it (a tap on the
+ * stream's bed). Runoff is never scooped by itself: scoop its source and the stream drains with it.
+ */
+export function runoffAt(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants'>, c: RealmCell): boolean {
+  if (g.gen !== 2) return false;
+  return realmWaterFlow(g, realm).some((f) => f.x === c.x && f.z === c.z && (f.y === c.y || f.y === c.y + 1));
+}
+
+/** True when column (x, z) is natural water that must never run out: the W6 pond plot, a protected plot, the gen 2 homestead well. */
+function lastingSpot(g: RealmGrid, x: number, z: number): boolean {
+  if (protectedPlot(g, x, z)) return true;
+  const p = tavernPlot(g).pond;
+  if (p.w > 0 && x >= p.x0 && x < p.x0 + p.w && z >= p.z0 && z < p.z0 + p.d) return true;
+  if (g.gen !== 2) return false;
+  return world2(g.seed).sites.some((s) => s.kind === 'well' && x >= s.plot.x0 && x < s.plot.x0 + s.plot.w && z >= s.plot.z0 && z < s.plot.z0 + s.plot.d);
+}
+
+/**
+ * What a scoop at the water cell `top` takes (BUCKET 18 DEC): 'placed' = a poured cell (saved key), 'puddle' = natural water of a small
+ * body (REALM_PUDDLE_MAX surface columns or fewer, not capped, no lasting spot): the cell really goes; null = natural water that
+ * never runs out (the bucket fills, the water stays).
+ */
+export function scoopTakes(realm: Pick<RealmState, 'water'>, g: RealmGrid, top: RealmCell): 'placed' | 'puddle' | null {
+  if (isPlacedWater(realm, top)) return 'placed';
+  const body = waterBodyAt(realm, g, top);
+  if (!body || body.capped || body.surface.length > REALM_PUDDLE_MAX) return null;
+  for (const k of body.cells) {
+    const [x, , z] = k.split(',').map(Number) as [number, number, number];
+    if (lastingSpot(g, x, z)) return null;
+  }
+  return 'puddle';
+}
+
 /** Why the bucket cannot be filled at `cell` now (null = it can); the cell it fills from is waterTopAt(g, cell). */
 export function fillProblem(state: Pick<GameState, 'player' | 'realm'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null): RealmProblem | null {
   const bucket = bucketOf(state);
   if (!bucket.owned) return 'no_bucket';
   if (bucket.water >= REALM_BUCKET_CAP) return 'bucket_full';
   const top = waterTopAt(g, cell);
-  if (!top) return 'no_water';
-  if (isPlacedWater(state.realm, top) && changeLeaks(g, top, R_AIR)) return 'scoop_top';
+  if (!top) return runoffAt(g, state.realm, cell) ? 'running_water' : 'no_water';
+  if (scoopTakes(state.realm, g, top) && changeLeaks(g, top, R_AIR)) return 'scoop_top';
   if (body && !inRealmReach(feetCell(body), top, realmReachBonus(state.player))) return 'reach';
   return null;
 }
 
-/** Fills the bucket from the water at `cell`: natural water stays (it never runs out), a placed cell is scooped out (air). */
-export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body: RealmBody | null): WaterResult {
+/**
+ * Fills the bucket from the water at `cell`. A placed cell is scooped out (air, its key leaves RealmState.water); a natural PUDDLE cell
+ * goes too (air written into the chunk diff, BUCKET 18 DEC); other natural water stays (it never runs out). `natural` = the water stayed.
+ * Gen 2 runoff is derived from the grid's water, so a scooped source takes its whole stream with it.
+ */
+export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body: RealmBody | null): WaterResult & { puddle?: true } {
   const problem = fillProblem(state, g, cell, body);
   if (problem) return { ok: false, problem };
   const top = waterTopAt(g, cell)!;
   const key = realmKey(top);
-  const placed = isPlacedWater(state.realm, top);
-  const realm: RealmState = { ...state.realm, bucket: bucketOf(state).water + 1 };
-  if (placed) {
+  const takes = scoopTakes(state.realm, g, top);
+  let realm: RealmState = { ...state.realm, bucket: bucketOf(state).water + 1 };
+  if (takes === 'placed') {
     setCell(g, top.x, top.y, top.z, R_AIR);
     realm.water = (state.realm.water ?? []).filter((k) => k !== key);
+  } else if (takes === 'puddle') {
+    realm = writeRealmCell(realm, g, top, 'air'); // a puddle is under REALM_FISH_MIN_SURFACE: never stocked, nothing else to clear
   }
-  return { ok: true, state: { ...state, realm }, cell: top, natural: !placed };
+  return { ok: true, state: { ...state, realm }, cell: top, natural: takes === null, ...(takes === 'puddle' ? { puddle: true as const } : {}) };
 }
 
 /** Are all placed sources still enclosed? An open source is valid on gen 2 after digging. */

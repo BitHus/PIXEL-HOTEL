@@ -61,7 +61,7 @@ export type RealmResult =
  * (the terrain diff does not change: placed water is kept in realm.water). 'walk' and 'refused' as RealmResult.
  */
 export type RealmWaterResult =
-  | { kind: 'filled'; cell: RealmCell; natural: boolean; bucket: number; changed: RealmChunkList }
+  | { kind: 'filled'; cell: RealmCell; /** The water stayed (natural water that never runs out). */ natural: boolean; bucket: number; changed: RealmChunkList; /** BUCKET 18 DEC: a natural puddle cell was taken (water.ts scoopTakes). */ puddle?: true }
   | { kind: 'poured'; cell: RealmCell; bucket: number; changed: RealmChunkList; body: WaterBodyView; /** WG8b: a pond renown one-off this pour earned (the first made pond that fishes). */ renown?: PondRenownGain }
   | { kind: 'walk'; path: RealmCell[] }
   | { kind: 'refused'; problem: RealmProblem };

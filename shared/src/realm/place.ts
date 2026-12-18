@@ -69,6 +69,7 @@ export type RealmProblem =
   | 'water_cap' // the land's placed water columns are full (realmWaterCap)
   | 'body_cap' // one made body would pass REALM_WATER_BODY_MAX surface columns
   | 'no_water' // no water there
+  | 'running_water' // BUCKET 18 DEC: gen 2 runoff (mesh only): scoop where it comes from (the source) and the stream goes with it
   | 'no_bucket' // forge a bucket first
   | 'bucket_empty' // fill the bucket at any water first
   | 'bucket_full' // pour it out first
