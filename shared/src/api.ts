@@ -643,7 +643,7 @@ export interface GameAPI extends RealmGameAPI {
   /** K1 slice 3: the player closed the night card (the ended night is forgotten). */
   closeNightCard(): Promise<void>;
   /** K1 slice 4: collects a reached renown rank (its gift item into the bag once, ledger 'renown'); the gift's furniture id (null = no gift), or null when refused. */
-  claimRenownRank(rank: number): Promise<{ gift: string | null; tokensLost?: number } | null>;
+  claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null>;
   /** K1 slice 5: the commission board for the local day (tzOffsetMin = Date.getTimezoneOffset()); empty slots and slots filled on an earlier day are rolled first. */
   getCommissionBoard(tzOffsetMin: number): Promise<CommissionBoard>;
   /** K1 slice 5: hands one request in from the bag (gems, ledger 'commission', + renown), or why not. */

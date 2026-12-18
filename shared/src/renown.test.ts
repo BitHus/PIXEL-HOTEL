@@ -5,10 +5,13 @@ import type { GameState } from './gameState.ts';
 import { deliverOrder, makeOrder, stepTavern } from './guests.ts';
 
 import { createNewPlayer } from './newPlayer.ts';
+import { getClothing } from './clothing.ts';
+import { clothingCount } from './wardrobe.ts';
 import {
   addRenown,
   backfillRenown,
   claimRank,
+  grantRankWear,
   orderRenownBonus,
   pendingRanks,
   renownRankOf,
@@ -70,7 +73,7 @@ describe('renown: the ladder data (K1 slice 4)', () => {
     expect(unlockLines(3)).toEqual(["Guest limit 9", "Gift: Regulars' tally board", 'Big tray: carry 5']); // D22
     expect(unlockLines(5)[0]).toBe('Guest limit 10');
     expect(unlockLines(1)).toEqual(['Commission board']);
-    expect(unlockLines(2)).toEqual(['Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
+    expect(unlockLines(2)).toEqual(['Gift: Keg pack', 'Weekly cravings chalkboard', 'Pitcher rounds: one pour serves a whole table']); // D22
   });
 
   it('guest limit with and without skills', () => {
@@ -150,6 +153,33 @@ describe('renown: rank-up and the gift', () => {
     expect(claimRank(three.state, 3, 7)).toEqual({ refused: 'claimed' });
     expect(pendingRanks(three.state.tavern)).toEqual([2]);
     expect(three.state.tavern.renownClaimed).toEqual([1, 3]);
+  });
+
+  it('EI-A3 piece 19: rank 2 gives the keg pack once per account (wardrobe copy, ledger renown); an old claim gets it once', () => {
+    const s = withRenown(createNewPlayer(undefined, 0), 700);
+    expect(clothingCount(s.player, 'keg_pack')).toBe(0);
+    const two = claimRank(s, 2, 5);
+    if (!('state' in two)) throw new Error('refused');
+    expect(two.gift).toBeNull();
+    expect(two.wear).toBe('keg_pack');
+    expect(clothingCount(two.state.player, 'keg_pack')).toBe(1);
+    expect(two.state.ledger.at(-1)).toMatchObject({ reason: 'renown', goldDelta: 0 });
+    expect(two.state.ledger.at(-1)!.gemsDelta ?? 0).toBe(0);
+    expect(grantRankWear(two.state, 6)).toBe(two.state); // nothing twice
+    // traded away (no copy, but in the Book): never again
+    const gone = { ...two.state, player: { ...two.state.player, wardrobe: { ...two.state.player.wardrobe, keg_pack: 0 } } };
+    expect(grantRankWear(gone, 7)).toBe(gone);
+    // a save that collected rank 2 before the keg pack existed gets it once on load
+    const old = { ...s, tavern: { ...s.tavern, renownClaimed: [1, 2] } };
+    const back = grantRankWear(old, 8);
+    expect(clothingCount(back.player, 'keg_pack')).toBe(1);
+    expect(back.ledger.at(-1)).toMatchObject({ reason: 'renown' });
+    expect(grantRankWear(back, 9)).toBe(back);
+    // not collected yet: nothing
+    expect(grantRankWear(s, 10)).toBe(s);
+    // only rank 2 carries a wearable, and it is a real back piece
+    expect(RENOWN_RANKS.filter((k) => k.wear).map((k) => [k.rank, k.wear])).toEqual([[2, 'keg_pack']]);
+    expect(getClothing('keg_pack')).toMatchObject({ slot: 'back', rank: 'rare', source: 'tavern', pack: false });
   });
 
   it('the view: rank name, bar progress and the next 3 unlocks', () => {

@@ -42,6 +42,12 @@ export const MI8_CROPS: readonly string[] = ['barley', 'cabbage', 'parsnip', 'bu
 export const MI8_DRINKS: readonly string[] = ['barley_bitter', 'harvest_porter', 'plum_wine', 'emberroot_toddy'];
 export const MI8_DISHES: readonly string[] = ['barley_broth', 'parsnip_mash', 'stuffed_cabbage', 'squash_bake', 'plum_dumplings', 'emberroot_roast'];
 
+/** MI-12b SHORE SUPPER (18 Dec; the plan's 'new fish get dishes in a later round'): one stove dish per MI-12 fish (food.json), each
+ *  inside its rank's price, effect and cook-time band; the legendary Northlight char cooks into the dearest ultra rare dish (70). */
+export const MI12_DISHES: readonly string[] = [
+  'sunspot_fry', 'shiner_glaze', 'mistveil_soup', 'tench_pie', 'stormwhisker_stew', 'gar_steak', 'koi_glaze', 'northlight_supper',
+];
+
 /** MI-10 FOUR OUTFITS: the 12 new clothing pieces (clothing.json) of the Woodsman, Wandering Bard, Market Peddler and Greenfinger
  *  sets (clothingSets.json). Commons at the tailor (gems, a sink), rares in the clothes packs' rare row; looks only, no money. */
 export const MI10_OUTFIT_PIECES: readonly string[] = [
@@ -51,8 +57,8 @@ export const MI10_OUTFIT_PIECES: readonly string[] = [
   'hatchet',
 ];
 
-/** EI-A3 pieces 20, 22, 24 (docs/PLAN-EVERYTHING-ITEM.md 5.6; 21 orb staff and 23 spectacles already shipped): Bone King deed, Midwinter stall, claw deed. */
-export const EI_A3_LATE_PIECES: readonly string[] = ['pauldrons', 'fur_mantle', 'jester_cap'];
+/** EI-A3 pieces 20, 22, 24 (docs/PLAN-EVERYTHING-ITEM.md 5.6; 21 orb staff and 23 spectacles already shipped): Bone King deed, Midwinter stall, claw deed; piece 19 the keg pack (renown rank 2 gift, 18 Dec). */
+export const EI_A3_LATE_PIECES: readonly string[] = ['pauldrons', 'fur_mantle', 'jester_cap', 'keg_pack'];
 
 /** MI-12 NEW WATERS: 8 fish (fish.json, all `only`: they bite in the land's water while their hour, weather or water holds, never at the
  *  lakeside, so the base table and its value per cast are untouched) and 4 flotsam things (base table, weight 1 like every thing). */

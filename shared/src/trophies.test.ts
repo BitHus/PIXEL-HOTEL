@@ -82,7 +82,7 @@ describe('TP1 trophies: data', () => {
       // Spec table said 11 / 33: pinewarm_cider (+ its 3 tiers) is a Midwinter-only drink, so rule S1 leaves it out.
       brews: 14, // MI-8: + barley bitter, harvest porter, plum wine, emberroot toddy
       cellar: 42, // MI-8: + the 3 cask tiers of the 4 new drinks
-      dishes: 61, // MI-8: + 6 field dishes; MI-2: + 10 fish dishes
+      dishes: 69, // MI-12b: + 8 shore supper dishes; MI-8: + 6 field dishes; MI-2: + 10 fish dishes
       blocks: 80, // BV1: + granite. Coast: + shell_tile, rope_post, sea_brick. Orchard: + limewash, grape_trellis, terracotta_edge; Waterside: + dock_planks, pale_gravel, landing_stairs; D16: + plank_fence, stone_slab, window_pane; D7: + toy_door, kick_ball, campfire_block; LR1: + sunstone, starcore, tidestone, hearthstar, moonwell; MORE BLOCKS 10 DEC: + 24
       forester: 4,
       dyes: 8,
