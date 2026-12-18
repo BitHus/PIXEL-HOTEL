@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { getCell, isBlockId, PALETTE, PALETTE_NAMES, type RealmGrid, realmBlockId, toyUseOf } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { type ChunkRef, type ColumnArea, chunkAreas, chunkSet, gridArea, inChunkSet } from './chunkScan.ts';
+import { placedFindModel } from './wildFindsPlan.ts';
 
 /** The most glowing blocks drawn with a shell (the rest stay plain; the land's block cap keeps this far off). */
 export const GLOW_SHELL_CAP = 400;
@@ -18,7 +19,7 @@ export const GLOW_SHELL_NIGHT = 0.45;
 
 /** The glow colour (palette name) of a block id on the land, or null when it does not glow (or is a toy with its own look). Pure. */
 export function landGlowColor(id: string | null): string | null {
-  if (!id || !isBlockId(id) || toyUseOf(id) !== null) return null;
+  if (!id || !isBlockId(id) || toyUseOf(id) !== null || placedFindModel(id)) return null; // BIG-LAND-4: a placed find glows in its own model
   const look = blockLook(id);
   if (!(look.glow > 0)) return null;
   return look.glowOnly[0] ?? look.top;

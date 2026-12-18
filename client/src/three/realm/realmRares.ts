@@ -4,6 +4,7 @@ import { getCell, realmBlockId, type RealmGrid } from '@pixel-hotel/shared';
 import { rareFxOf } from '../blocks/rareBlockFx.ts';
 import type { RareSpot } from '../blocks/rareBlocks3d.ts';
 import { type ChunkRef, type ColumnArea, chunkAreas, chunkSet, gridArea, inChunkSet } from './chunkScan.ts';
+import { placedFindModel } from './wildFindsPlan.ts';
 
 const rareOfPalette = new WeakMap<readonly string[], (string | null)[]>();
 
@@ -12,7 +13,7 @@ function rareIds(g: RealmGrid): (string | null)[] {
   let list = rareOfPalette.get(g.palette);
   if (!list || list.length !== g.palette.length) {
     list = g.palette.map((k, i) => {
-      if (i === 0) return null;
+      if (i === 0 || placedFindModel(k)) return null; // BIG-LAND-4: a placed find wears its own model (glow + sparkle), no cube shell
       const id = realmBlockId(k);
       return id && rareFxOf(id) ? id : null;
     });

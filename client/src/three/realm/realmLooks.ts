@@ -6,6 +6,7 @@ import { isStairKind, PALETTE, PALETTE_NAMES, type PaletteName, R_BEDROCK, R_DIR
 import { blockLook } from '../blocks/blockLooks.ts';
 import { REALM_TOY } from '../blocks/heightReads.ts';
 import type { BlockColors, MeshLook, Rgb } from './realmMesher.ts';
+import { placedFindModel } from './wildFindsPlan.ts';
 
 export function rgb(n: PaletteName): Rgb {
   // THREE.Color reads a hex as sRGB and stores it in the linear working space (what vertex colours need).
@@ -86,7 +87,9 @@ export function meshLookOf(palette: () => readonly string[]): MeshLook {
     // SPLICE TREE S4: a grown slab ("<id>@h") is a half block, a post a pillar
     shape: (idx) => {
       const k = palette()[idx];
-      return k === undefined ? null : realmShapeOf(k);
+      if (k === undefined) return null;
+      const sh = realmShapeOf(k);
+      return sh === 'find' && !placedFindModel(k) ? null : sh; // BIG-LAND-4: a placed find draws as its model (wildFinds3d.ts)
     },
   };
 }

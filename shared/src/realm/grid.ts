@@ -3,6 +3,7 @@
 // ("<id>", stairs "<id>@<0-3>"). The grid always spans the full REALM_MAX x REALM_H x REALM_MAX footprint; only the centred window of
 // `size` columns is playable: outside it every read is air (and below y 0 bedrock, so no bottom faces are drawn).
 import { getBlockType, isBlockId } from '../blockTypes.ts';
+import { isWildFindId } from '../wildFindTypes.ts';
 import { REALM_GEN_PLATE, REALM_H, REALM_ISLAND_H, REALM_ISLAND_W, REALM_MAX, REALM_PLATE_MAX } from '../config/realm.ts';
 
 /** The base kinds, always the first palette entries in this order (gen 1 terrain uses only these). */
@@ -88,6 +89,7 @@ export function kindFlags(kind: string): number {
   if (kind === 'water') return KIND_WATER;
   if (kind === 'bedrock') return KIND_SOLID | KIND_UNBREAKABLE;
   if (!kind.startsWith('t:') && !kind.includes('@') && isBlockId(kind) && getBlockType(kind).shape === 'post') return KIND_SOLID | KIND_NO_STAND; // S4
+  if (!kind.startsWith('t:') && !kind.includes('@') && isWildFindId(kind)) return KIND_SOLID | KIND_NO_STAND; // BIG-LAND-4: a placed find (kinds.ts isFindKind)
   return KIND_SOLID;
 }
 

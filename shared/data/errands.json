@@ -2,7 +2,7 @@
   "_help": "TK2 (errands.ts): one asker a day by UTC day, each errand once per save. needs = the staged place (staging.ts StageId) whose things are asked; no needs = things a new save can get (start bag, seed stall, barrel, stove). sources = what each place can give; the test checks every ask against its place. Gifts stay small decor (no coins).",
   "sources": {
     "start": ["wood", "cloth", "turnip", "potato", "carrot", "pumpkin", "root_ale", "carrot_cider", "roasted_turnip", "potato_stew", "carrot_soup"],
-    "land": ["dirt", "dirt_seed"],
+    "land": ["dirt", "dirt_seed", "turnip", "barley", "cabbage"],
     "lake": ["wood", "mudfin", "reed_minnow", "pebble_perch", "grilled_perch"],
     "crypt": ["slime_gel", "bone", "bone_dust", "wood", "cloth"],
     "mine": ["copper_ore", "coal"],
@@ -278,6 +278,48 @@
       "regular": {
         "id": "mother_brindle", "name": "Mother Brindle", "role": "Old alewife", "favourite": "root_ale", "tastes": ["potato_stew", "carrot_cider"], "lookSeed": 7020,
         "lines": { "arrive": ["Let me see how you pour.", "In my day the mugs were bigger."], "fav": ["That is a proper ale.", "You learn fast."], "plain": ["Hm. Passable.", "Could be worse."] }
+      }
+    },
+    {
+      "id": "errand_wat",
+      "name": "Wat Malten",
+      "role": "Maltster",
+      "needs": "land",
+      "ask": { "barley": 4 },
+      "askLine": "My malt floor is bare. Four sheaves of barley from your land would set it going.",
+      "thanks": "Wat's note: 'The barley is sprouting on the floor. Smells like a good brew coming.'",
+      "gift": "barrel",
+      "regular": {
+        "id": "wat_malten", "name": "Wat Malten", "role": "Maltster", "favourite": "barley_bitter", "tastes": ["root_ale", "barley_broth"], "lookSeed": 7121,
+        "lines": { "arrive": ["Malt dust on my boots, sorry.", "The kiln can mind itself."], "fav": ["Barley bitter! My barley, maybe.", "Now that is malt."], "plain": ["Not bad.", "Thanks, friend."] }
+      }
+    },
+    {
+      "id": "errand_hester",
+      "name": "Hester Crane",
+      "role": "Pickler",
+      "needs": "land",
+      "ask": { "cabbage": 3 },
+      "askLine": "My crocks stand empty. Three good cabbages and I can start the winter pickle.",
+      "thanks": "Hester's note: 'Three crocks full and salted. You will taste the first jar.'",
+      "gift": "crate",
+      "regular": {
+        "id": "hester_crane", "name": "Hester Crane", "role": "Pickler", "favourite": "stuffed_cabbage", "tastes": ["potato_stew", "carrot_cider"], "lookSeed": 7222,
+        "lines": { "arrive": ["My hands smell of brine.", "The crocks can wait an hour."], "fav": ["Stuffed cabbage! You do it right.", "Just like my mother's."], "plain": ["Very nice.", "Kind of you."] }
+      }
+    },
+    {
+      "id": "errand_abel",
+      "name": "Abel Furrow",
+      "role": "Miller's lad",
+      "needs": "land",
+      "ask": { "barley": 2, "turnip": 3 },
+      "askLine": "The mill horse is off his feed. Barley and turnips would cheer him up.",
+      "thanks": "Abel's note: 'The old horse ate it all and turned the mill till dark. Thank you!'",
+      "gift": "bench",
+      "regular": {
+        "id": "abel_furrow", "name": "Abel Furrow", "role": "Miller's lad", "favourite": "barley_broth", "tastes": ["roasted_turnip", "root_ale"], "lookSeed": 7323,
+        "lines": { "arrive": ["Flour all over me again.", "The wheel stopped. My turn to rest."], "fav": ["Barley broth, warm and thick.", "That fills a lad up."], "plain": ["Tasty.", "Thanks a lot."] }
       }
     }
   ]

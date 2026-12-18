@@ -6,11 +6,11 @@
 // Action button / E / a tap on its ground), asks api.realmWildFind: 'walk' walks there and asks once more on arrival, 'taken' pops the
 // find as a realm drop. No counter, no chore: a find is just there to take. Draw + call only.
 import * as THREE from 'three';
-import { getMaterialType, getWildFindDef, type GameAPI, type GainList, type MaterialId, type MushroomRing, type RealmCell, type RealmWildResult, type WildFindView } from '@pixel-hotel/shared';
+import { getMaterialType, getWildFindDef, type GameAPI, type GainList, type MaterialId, type MushroomRing, type RealmCell, type RealmGrid, type RealmWildResult, type WildFindView } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import type { Screen } from '../core/input.ts';
 import { hex } from '../kit.ts';
-import { nearestFinds, pickWildOnScreen, RING_MUSHROOM, RING_MUSHROOMS_MAX, ringGlow, WILD_BUDGET, WILD_MODELS, WILD_PARTS_MAX, WILD_POLL_MS, wildPhase, wildPose, wildTakeLine } from './wildFindsPlan.ts';
+import { nearestFinds, type PlacedFind, placedFindsNear, pickWildOnScreen, RING_MUSHROOM, RING_MUSHROOMS_MAX, ringGlow, WILD_BUDGET, WILD_MODELS, WILD_PARTS_MAX, WILD_POLL_MS, WILD_SEE, wildPhase, wildPose, wildTakeLine } from './wildFindsPlan.ts';
 
 export interface WildFindsHooks {
   api: GameAPI;
@@ -29,6 +29,8 @@ export interface WildFindsHooks {
   ringEvent(kind: 'in' | 'gift', at: { x: number; y: number; z: number }): void;
   /** False once the realm was left. */
   active(): boolean;
+  /** BIG-LAND-4 (19 Dec): the land's grid, to draw PLACED finds as their models (null = none yet). */
+  grid?(): RealmGrid | null;
 }
 
 interface Shown {
@@ -58,6 +60,9 @@ export function createWildFinds3d(h: WildFindsHooks) {
   let all: WildFindView[] = [];
   let ring: MushroomRing | null = null;
   let shown: Shown[] = [];
+  /** Placed finds drawn (blocks on the land shown as their find model; never taken here: they break like any block). */
+  let placed: PlacedFind[] = [];
+  let placedAt: { x: number; z: number } | null = null;
   let lastPoll = -Infinity;
   let loading = false;
   let busy = false;
@@ -95,6 +100,13 @@ export function createWildFinds3d(h: WildFindsHooks) {
     const keep = new Map(shown.map((s) => [s.view.spot.id, s]));
     shown = near.map((n) => keep.get(n.v.spot.id) ?? { view: n.v, phase: wildPhase(n.v.spot.id) });
     for (const s of shown) s.view = all.find((v) => v.spot.id === s.view.spot.id) ?? s.view;
+    // Placed finds: re-read the grid when the land changed (poke) or the avatar walked 4 columns; they share the one budget.
+    const g = h.grid?.() ?? null;
+    if (!g) placed = [];
+    else if (!placedAt || Math.abs(placedAt.x - me.x) >= 4 || Math.abs(placedAt.z - me.z) >= 4) {
+      placedAt = { x: me.x, z: me.z };
+      placed = placedFindsNear(g, me, WILD_SEE, WILD_BUDGET.shown);
+    }
   }
 
   async function take(s: Shown, retry: boolean): Promise<void> {
@@ -180,6 +192,8 @@ export function createWildFinds3d(h: WildFindsHooks) {
     /** The land changed (a block placed or broken): ask again soon (a built-over find vanishes, a dug one too). */
     poke(): void {
       lastPoll = -Infinity;
+      placedAt = null;
+      lastPick = -Infinity;
     },
     /** Once a frame: poll, pick the nearest, move. `still` = reduced motion. */
     update(t: number, still: boolean): void {
@@ -213,6 +227,25 @@ export function createWildFinds3d(h: WildFindsHooks) {
           put(n++, pt, sp.x + 0.5, sp.y + 1, sp.z + 0.5, pose.sway, 1, pt.glow ? GLOW_K : 1);
         }
       }
+      const room = Math.max(0, WILD_BUDGET.shown - shown.length);
+      for (const f of placed.slice(0, room)) {
+        const parts = WILD_MODELS[f.kind];
+        if (!parts) continue;
+        const pose = wildPose(t, wildPhase(f.id), still);
+        for (const pt of parts) {
+          if (n >= cap) break;
+          if (pt.spark) {
+            e.set(0, pt.ry + pose.spin, pt.rz);
+            pos.set(f.x + 0.5 + pt.x, f.y + pt.y, f.z + 0.5 + pt.z);
+            m4.compose(pos, q.setFromEuler(e), sc.set(pt.sx * pose.spark, pt.sy * pose.spark, pt.sz * pose.spark));
+            mesh.setMatrixAt(n, m4);
+            mesh.setColorAt(n, col.set(hex(pt.pal)).multiplyScalar(SPARK_K));
+            n++;
+            continue;
+          }
+          put(n++, pt, f.x + 0.5, f.y, f.z + 0.5, pose.sway, 1, pt.glow ? GLOW_K : 1);
+        }
+      }
       if (ring) {
         const me = h.avatar();
         if (Math.hypot(ring.x + 0.5 - me.x, ring.z + 0.5 - me.z) <= 24) {
@@ -232,6 +265,8 @@ export function createWildFinds3d(h: WildFindsHooks) {
     clear(): void {
       all = [];
       shown = [];
+      placed = [];
+      placedAt = null;
       ring = null;
       inRing = false;
       lit = 0;
@@ -241,8 +276,9 @@ export function createWildFinds3d(h: WildFindsHooks) {
       mesh.visible = false;
     },
     /** e2e / perf: finds standing, drawn, instances, draw calls, the ring, the drawn spots. */
-    stats(): { finds: number; shown: number; parts: number; calls: number; ring: MushroomRing | null; inRing: boolean; spots: { id: string; kind: string; x: number; y: number; z: number }[] } {
+    stats(): { placed: { kind: string; x: number; y: number; z: number }[]; finds: number; shown: number; parts: number; calls: number; ring: MushroomRing | null; inRing: boolean; spots: { id: string; kind: string; x: number; y: number; z: number }[] } {
       return {
+        placed: placed.map((f) => ({ kind: f.kind, x: f.x, y: f.y, z: f.z })),
         finds: all.length,
         shown: shown.length,
         parts: mesh.count,
