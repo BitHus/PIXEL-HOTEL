@@ -793,8 +793,17 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
           if (say) serveLine = { normal: say, reward: [mixed, supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
-          void store.refresh().then(() => {
+          // T15D-8 (tester 15 Dec D: 'the coins come when they finish' while the pill had just jumped +20): a guest pays later, so a rise
+          // right at the serve is a bonus (the guide's gift, a tip): the line says so instead of denying the jump.
+          // The guide's gift lands in the same event round (progress3d), maybe after this refresh read the player: read the wallet again.
+          const gemsBefore = store.player.wallet.gems;
+          void store.refresh().then(async () => {
+            const gemsNow = learn ? (await api.getPlayer()).wallet.gems : gemsBefore;
             if (sequence !== serveSequence) return;
+            if (serveLine && learn && gemsNow > gemsBefore) {
+              const bonus = `Served! That coin jump is a bonus: the guest's own coins come when they finish the ${isDrinkId(e.item) ? 'drink' : 'dish'}.`;
+              serveLine = { ...serveLine, normal: serveLine.normal.replace(learn, bonus) };
+            }
             const line = serveLine;
             serveLine = undefined;
             const dry = lastPlate?.item === e.item ? lastPlate : undefined;

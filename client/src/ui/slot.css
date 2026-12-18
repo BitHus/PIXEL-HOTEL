@@ -31,9 +31,11 @@
   transform: scale(0.94);
 }
 /* S-22: a dim slot (a block at the lake) kept 40% opacity and two different blocks turned the same dark brown; now it is a muted grey-out that keeps the colours apart. */
+/* T15D-10 (tester 15 Dec D: the turnip seeds read as a grey sack in the tavern, a coloured one on the land): dim keeps the item's own
+   colours (the same icon everywhere) and only fades and darkens it a little. */
 #ui .slot.dim .slot-icon {
   opacity: 0.7;
-  filter: saturate(0.35) brightness(0.95);
+  filter: saturate(0.8) brightness(0.8);
 }
 #ui .slot-icon {
   position: absolute;

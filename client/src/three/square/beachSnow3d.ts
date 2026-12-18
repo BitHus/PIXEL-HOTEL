@@ -72,5 +72,7 @@ export function dressShore(shore: Group, stall: Group, sign: Group) {
     const star = mat('gold', 1.7);
     box(shore, 0.45, 0.15, 0.12, star, px, 3.49, z, 0);
     box(shore, 0.15, 0.5, 0.13, star, px, 3.32, z, 0);
+    // TESTER 18 DEC M4 (the tree read as a flat board side-on): the star's cross bar also runs front to back, so it is a star from every side.
+    box(shore, 0.12, 0.15, 0.45, star, px, 3.49, z, 0);
   }
 }

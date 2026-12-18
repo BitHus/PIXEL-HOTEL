@@ -236,7 +236,9 @@ export function setupBuild3d(h: Build3dHooks) {
     const moving = placer.moving ? placer.uid : null;
     const ap = build.on || placer.active ? aislePlan(view.room, all, ghost, moving) : { cells: [], line: null };
     plates.set(view.room, all, ghost, moving);
-    const preview = ghost && getFurnitureType(ghost.typeId).preps ? prepPreview(view.room, all, ghost, moving, h.skills()) : null;
+    const prep = ghost && getFurnitureType(ghost.typeId).preps ? prepPreview(view.room, all, ghost, moving, h.skills()) : null;
+    // T15D-12 (tester 15 Dec D: Place stayed grey with no line saying why): a red ghost says what to do over the bar.
+    const preview = prep ?? (placer.active && plan && !plan.ok ? 'Tap or drag to a free spot, then Place.' : null);
     if (prepLabel.textContent !== (preview ?? '')) prepLabel.textContent = preview ?? '';
     prepLabel.hidden = !preview;
     aisle.set(ap.cells);
