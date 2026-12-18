@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_STONE, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { streamView } from './streamView.ts';
-import { createWater3d, FALL_INSET, type FlowAt, flowTop, meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
+import { createWater3d, FALL_INSET, WATER_CUT_ALPHA, waterCutAlpha, type FlowAt, flowTop, meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
 import { REALM_POUR_DRY_MS, realmWaterFlow } from '@pixel-hotel/shared';
 
 /** An all-air grid whose window is the whole footprint. */
@@ -299,5 +299,32 @@ describe('realm water mesh', () => {
       expect(w.flowCount()).toBeLessThan(fresh);
       w.dispose();
     });
+  });
+});
+
+// T19B-6: a poured source on flat ground in front of the avatar went over its legs; water between the avatar and the camera fades.
+describe('water cut-away (T19B-6)', () => {
+  const feet = { x: 10, y: 9, z: 10 };
+  const chest = { x: 10, y: 9.9, z: 10 };
+  const toCam = (() => {
+    const v = { x: 0, y: 1, z: 1 };
+    const l = Math.hypot(v.x, v.y, v.z);
+    return { x: v.x / l, y: v.y / l, z: v.z / l };
+  })();
+  const R = 1.35;
+  it('the top of a source cell one block toward the camera goes nearly clear', () => {
+    expect(waterCutAlpha({ x: 10.5, y: feet.y + WATER_TOP, z: 11.5 }, chest, toCam, feet.y, R)).toBeCloseTo(WATER_CUT_ALPHA, 2);
+  });
+  it('water behind the avatar keeps its look', () => {
+    expect(waterCutAlpha({ x: 10.5, y: feet.y + WATER_TOP, z: 8.5 }, chest, toCam, feet.y, R)).toBe(1);
+  });
+  it('a pond surface at or below the feet never fades', () => {
+    expect(waterCutAlpha({ x: 10.5, y: feet.y - 0.2, z: 11.5 }, chest, toCam, feet.y, R)).toBe(1);
+  });
+  it('water well off to the side keeps its look, with a soft edge in between', () => {
+    expect(waterCutAlpha({ x: 14.5, y: feet.y + WATER_TOP, z: 11.5 }, chest, toCam, feet.y, R)).toBe(1);
+    const mid = waterCutAlpha({ x: 11, y: feet.y + WATER_TOP, z: 11.4 }, chest, toCam, feet.y, R);
+    expect(mid).toBeGreaterThan(WATER_CUT_ALPHA);
+    expect(mid).toBeLessThan(1);
   });
 });

@@ -51,6 +51,8 @@ export interface WaterSite {
   fBody: string;
   /** Fragment, after the shared look (BIG-LAND-1b): may adjust diffuseColor / wGlow (t, the live clock, and p = vWaterPos.xz are set). */
   fAfter?: string;
+  /** Extra uniforms the site's own GLSL reads (shared objects: the owner of the values keeps them live, e.g. the land's cut-away). */
+  uniforms?: Record<string, THREE.IUniform>;
 }
 
 /** The vertex wave a site may use (uAmp is 0 under reduced motion). */
@@ -178,7 +180,7 @@ export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; c
   });
   material.name = `water-${site.key}`;
   material.onBeforeCompile = (sh) => {
-    Object.assign(sh.uniforms, u);
+    Object.assign(sh.uniforms, u, site.uniforms ?? {});
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nuniform float uTime;\nuniform float uAmp;\nvarying vec3 vWaterPos;\n${site.vDecl ?? ''}`)
       .replace(

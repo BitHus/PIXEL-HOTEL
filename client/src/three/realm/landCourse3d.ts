@@ -32,6 +32,15 @@ export interface LandCourseHooks {
   cheer: () => void;
   /** Device memory (default localStorage; null = none, tests). */
   store?: Pick<Storage, 'getItem' | 'setItem'> | null;
+  /** PK1 MUG IN HAND (19 Dec): the run starts (true) or ends (false); the land puts the delivery mug in a free hand (courseHand). */
+  hold?: (on: boolean) => void;
+}
+
+/** PK1 MUG IN HAND: what the hand should hold when a run starts or ends. 'mug' = take the mug (only into a FREE hand: a bucket or can
+ *  the player picked stays), null = put the course mug away (only the mug: anything else in the hand stays), undefined = no change. */
+export function courseHand(on: boolean, held: string | null): 'mug' | null | undefined {
+  if (on) return held === null ? 'mug' : undefined;
+  return held === 'mug' ? null : undefined;
 }
 
 const keyOf = (c: RealmCell): string => `${c.x},${c.y},${c.z}`;
@@ -69,6 +78,7 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
   }
 
   function stop(): void {
+    if (run.phase === 'running') h.hold?.(false);
     run = courseIdle();
     rec = null;
     clearGhost();
@@ -145,7 +155,9 @@ export function createLandCourse3d(scene: THREE.Scene, h: LandCourseHooks) {
       if (!gate.has && run.phase === 'idle') return;
       const checksBefore = run.checks.length;
       const r = stepCourse(run, g, stand, grounded, nowMs);
+      const was = run.phase === 'running';
       run = r.run;
+      if (was !== (run.phase === 'running')) h.hold?.(!was);
       if (r.event) onEvent(r.event, nowMs, avatar, checksBefore);
       if (run.phase !== 'running') {
         if (!chip.hidden) chip.hidden = true;

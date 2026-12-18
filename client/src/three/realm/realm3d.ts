@@ -123,7 +123,7 @@ import { createRealmFinds3d } from './realmFinds3d.ts';
 import { createWildFinds3d } from './wildFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
 import { createPierTrail } from './pierTrail3d.ts';
-import { createLandCourse3d } from './landCourse3d.ts';
+import { courseHand, createLandCourse3d } from './landCourse3d.ts';
 import { RareBlocks3d, type RareSpot } from '../blocks/rareBlocks3d.ts';
 import { realmRareSpots, realmRareSpotsChanged } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -634,6 +634,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     },
     poke: (b) => toys.poke(b.x, b.y, b.z, clock),
     cheer: () => me.c.gesture('cheer', 1200),
+    hold(on) {
+      const want = courseHand(on, me.c.held); // PK1 MUG IN HAND: the pretend delivery's mug while a run goes
+      if (want !== undefined) me.c.hold(want);
+    },
   });
   // BW1: a route tap means one step, even with glass between the camera and the deck.
   const nextPlank = document.createElement('button');
@@ -864,7 +868,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       scene.remove(water.group);
       water.dispose();
     }
-    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow });
+    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow, cut: chunks.cut }); // T19B-6: water in front of the avatar fades
     water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);
