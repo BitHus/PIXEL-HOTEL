@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { isFamilyBlock } from './blockFamilies.ts';
 import { BLOCK_TYPES, getBlockType, type BlockCell } from './blockTypes.ts';
 import { blockProblem, hitBlock, placeBlock, rotateStair, type BlockContext } from './blocks.ts';
 import { BUILD_CELL, NAV_STEP_MAX } from './config.ts';
@@ -36,7 +37,8 @@ describe('stairs data', () => {
       expect(blockPrice(id)).toBe(t.baseValue * 3);
     }
     expect(buyBlocks(createNewPlayer(undefined, 0), 'oak_stairs', 2, 1)!.player.materials.oak_stairs).toBe(2);
-    expect(BLOCK_TYPES.filter((b) => b.shape === 'stairs').map((b) => b.id).sort()).toEqual(['landing_stairs', 'oak_stairs', 'plank_stairs']);
+    // SPLICE TREE S4: the 16 grown stairs of the tree (blockFamilies.test) are left out here
+    expect(BLOCK_TYPES.filter((b) => b.shape === 'stairs' && !isFamilyBlock(b.id)).map((b) => b.id).sort()).toEqual(['landing_stairs', 'oak_stairs', 'plank_stairs']);
     expect(isStairsId('dirt')).toBe(false);
   });
 });

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 
-export type ShapeKind = 'trellis' | 'fence' | 'slab' | 'pane';
+export type ShapeKind = 'trellis' | 'fence' | 'slab' | 'pane' | 'post';
 
 export interface ShapeBox {
   cx: number;
@@ -22,11 +22,14 @@ export const FENCE_POST = 0.16;
 export const FENCE_RAIL_H = 0.12;
 export const FENCE_RAIL_D = 0.08;
 export const PANE_D = 0.12;
+/** SPLICE TREE S4: the post's square side (a pillar in the middle of the cell, full height). */
+export const POST_W = 0.44;
 
 /** The boxes of a shape (pure numbers, tested). `grow` widens every box (the crack overlay and the ghost sit just outside). */
 export function shapeBoxes(kind: ShapeKind, w = BLOCK_W, h = BLOCK_H): ShapeBox[] {
   if (kind === 'slab') return [{ cx: 0, cy: -h / 4, cz: 0, sx: w, sy: h / 2, sz: w }];
   if (kind === 'pane') return [{ cx: 0, cy: 0, cz: 0, sx: w, sy: h, sz: PANE_D }];
+  if (kind === 'post') return [{ cx: 0, cy: 0, cz: 0, sx: POST_W, sy: h, sz: POST_W }];
   // fence: two posts near the ends and two rails across the whole cell (neighbour fences meet rail to rail)
   if (kind === 'trellis') {
     const posts = shapeBoxes('fence', w, h).slice(0, 2);

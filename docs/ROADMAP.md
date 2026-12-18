@@ -26,7 +26,7 @@ Status per line; details in FIXLIST 'OWNER 17 DEC PHOTOS' and STATUS.
 - [ ] City ground as one calm whole (OP-12). Next free slot. three+art. M.
 - [x] City ground as one calm whole (OP-12). Built 17 Dec (townGround3d.ts), owner look open. three+art. M.
 - [ ] Two maps with one job each. PROPOSAL, waiting for the owner's yes: the globe always opens the World map (where to travel; town is one pin); a separate Town map button that only shows in town walks you to stalls and doors, no teleport, no world button on it; guide updated in the same batch. three. M.
-- [~] Emptier block world: 10 to 20 base blocks grow into hundreds. S2 BUILT 18 Dec (feat/splice-s2, SAVE 59): wood + made materials, glazed / carved / weathered, Book tab Block works, 4 seed patterns, 39 blocks (143 in all). S3 BUILT 18 Dec (feat/splice-s3, SAVE 62): pigments + colour mixing + 33 dyed blocks (183 in all). Next S4 forms (stairs, slab, post). Open question: a bare field as a second, swappable land (PLAN-SPLICE-TREE lane L1, needs a SAVE bump).
+- [~] Emptier block world: 10 to 20 base blocks grow into hundreds. S2 BUILT 18 Dec (feat/splice-s2, SAVE 59): wood + made materials, glazed / carved / weathered, Book tab Block works, 4 seed patterns, 39 blocks (143 in all). S3 BUILT 18 Dec (feat/splice-s3, SAVE 62): pigments + colour mixing + 33 dyed blocks (183 in all). S4 ENGINE PART BUILT 18 Dec (feat/splice-s4, no SAVE bump: post shape, land half slabs, palette compaction + spoken refusal); S4 CONTENT PARKED (51 forms blocks: data in commit 6c706169, needs looks, seed rows, icons, locks, SAVE 63). Open question: a bare field as a second, swappable land (PLAN-SPLICE-TREE lane L1, needs a SAVE bump).
 
 ## Team priorities for 16 Dec
 

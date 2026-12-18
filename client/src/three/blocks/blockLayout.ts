@@ -22,7 +22,7 @@ export interface BlockInstance {
   stairs?: boolean;
   facing?: number;
   /** D16: a fence, slab or window pane (its own mesh, blocks/shapeGeo.ts); a fence or pane is turned by facing (0 east-west, 1 north-south). */
-  shape?: 'trellis' | 'fence' | 'slab' | 'pane';
+  shape?: 'trellis' | 'fence' | 'slab' | 'pane' | 'post';
   /** D7 TOY BLOCKS: the tap toy it is (its own proportions in blocks3d: a low fire, a smaller ball, a door slab when open). */
   toy?: 'door' | 'ball' | 'campfire';
   /** D7: a toy door that stands open. */
@@ -36,7 +36,7 @@ export function blockInstances(room: Room, now: number): BlockInstance[] {
     const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
     if (type.use === 'door' || type.use === 'ball' || type.use === 'campfire') return block.open === true ? { ...b, toy: type.use, open: true } : { ...b, toy: type.use };
     if (type.shape === 'fence' || type.shape === 'pane') return { ...b, shape: roomMeshKind(type.id, type.shape), facing: shapeAxis(block.facing) };
-    if (type.shape === 'slab') return { ...b, shape: 'slab' };
+    if (type.shape === 'slab' || type.shape === 'post') return { ...b, shape: type.shape }; // S4: a post has no facing
     return type.shape === 'stairs' ? { ...b, stairs: true, facing: stairFacing(block.facing) } : b;
   });
 }

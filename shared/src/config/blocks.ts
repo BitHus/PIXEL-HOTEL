@@ -72,8 +72,6 @@ export const REALM_TERRAIN_SEEDS: Readonly<Record<string, readonly { seed: strin
   't:clay': [{ seed: 'kaolin_seed', chance: 0.05 }],
   // SPLICE TREE S3: the wild grass top hides the three dye plants (madder red, weld yellow, woad blue); the other colours are mixed by splicing
   grass: [{ seed: 'madder_seed', chance: 0.02 }, { seed: 'weld_seed', chance: 0.015 }, { seed: 'woad_seed', chance: 0.015 }],
-  // SPLICE TREE S4: wild granite (gen 2 seams and boulders) hides slate, the base of the three form seeds (tread, ledge, stake)
-  't:granite': [{ seed: 'slate_seed', chance: 0.05 }],
 };
 /** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts). The balance gate counts them as starters. */
 export const WILD_SEEDS = ['granite_seed'] as const;

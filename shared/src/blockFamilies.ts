@@ -59,7 +59,7 @@ interface FamilyFile {
   /** S3: the noun of a dyeable material in a dyed block's name (mortar -> "plaster": "Red plaster"). */
   dyeNouns: Record<string, string>;
   /** S4: the short noun of a material in a shaped block's name (stone_bricks -> "Stone brick": "Stone brick stairs"). */
-  formNouns: Record<string, string>;
+  formNouns?: Record<string, string>;
   cells: FamilyCell[];
 }
 
@@ -108,7 +108,7 @@ function expand(): BlockType[] {
     if (!m || !w) throw new Error(`blockFamilies: cell ${c.id} needs ${c.m} and work ${c.w}`);
     let rank = maxRank(m.rank, w.rankFloor);
     if (CELL_BY_ID.has(c.m) && rank === 'common') rank = 'rare'; // a second work lifts a common to rare
-    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase()).replace('{d}', DATA.dyeNouns[c.m] ?? m.name.toLowerCase()).replace('{f}', DATA.formNouns[c.m] ?? m.name);
+    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase()).replace('{d}', DATA.dyeNouns[c.m] ?? m.name.toLowerCase()).replace('{f}', DATA.formNouns?.[c.m] ?? m.name);
     const b: BlockType = {
       id: c.id as BlockType['id'],
       name,

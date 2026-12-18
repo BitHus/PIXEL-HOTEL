@@ -61,6 +61,9 @@ export const REALM_COYOTE_MS = 100;
 export const REALM_JUMP_BUFFER_MS = 120;
 /** S2: plants in one realm at most (decision c). */
 export const REALM_PLANT_CAP = 120;
+/** SPLICE TREE S4: on load a land's palette is compacted (realm/paletteCompact.ts) only once it holds at least this many kinds (of at most
+ *  255): below it a save reloads to exactly the state that was written (the palette stays append-only while you play). */
+export const REALM_PALETTE_COMPACT_AT = 200;
 /** S2: a realm drop is picked up only by a body standing within this many levels of the drop's level. */
 export const REALM_DROP_LEVELS = 2;
 /** S2: QUICK BREAK (a setting, never paid): a block takes ceil(hardness / REALM_QUICK_DIV) hits. */

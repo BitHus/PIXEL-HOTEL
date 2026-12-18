@@ -35,6 +35,7 @@ const roomShapeTips = {
   fence: 'In rooms, fences block your path. Tap one with a fence selected to turn it.',
   pane: 'In rooms, panes block your path. Tap one with a pane selected to turn it.',
   slab: 'In rooms, you can walk up this half step. Guests go around it.',
+  post: 'In rooms, posts block your path. Nothing goes on top.',
   stairs: 'In rooms, new stairs rise away from you. Tap them with stairs selected to turn them.',
   full: '',
 };

@@ -199,6 +199,7 @@ export const REFUSAL_TAGS: Partial<Record<string, string>> = {
   furniture: 'Furniture there',
   floor: 'Not floor',
   stairs: 'Needs a flat top',
+  palette_full: 'Land is full of kinds',
   no_top: 'No top',
   stacked: 'Single block only',
   wrong_room: 'Not here',

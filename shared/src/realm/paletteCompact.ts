@@ -3,6 +3,7 @@
 // no saved chunk names any more are taken out and the chunk strings renumbered. Kept always: the base palette of the generator (the
 // codec's base terrain uses those indices) and every terrain kind "t:..." (granite.ts reads the palette to know its veins were laid).
 // Pure string work on the codec's diff format: no terrain is generated, the cells never change, only the numbers that name them.
+import { REALM_PALETTE_COMPACT_AT } from '../config/realm.ts';
 import { basePaletteOf } from './grid.ts';
 
 const LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz';
@@ -37,9 +38,10 @@ const token = (idx: number): string => (idx < 0 ? '.' : idx < LETTERS.length ? L
 
 /**
  * The realm with its unused palette kinds taken out and every chunk renumbered (the SAME object when nothing is unused). A kind is used
- * when any chunk diff names its index. Never touches the base kinds or a "t:" kind. Pure.
+ * when any chunk diff names its index. Never touches the base kinds or a "t:" kind. Only from `at` kinds on (REALM_PALETTE_COMPACT_AT). Pure.
  */
-export function compactRealmPalette<R extends { gen: number; palette: string[]; chunks: Record<string, string> }>(realm: R): R {
+export function compactRealmPalette<R extends { gen: number; palette: string[]; chunks: Record<string, string> }>(realm: R, at = REALM_PALETTE_COMPACT_AT): R {
+  if (realm.palette.length < at) return realm; // far from full: keep the save exactly as written
   const base = basePaletteOf(realm.gen).length;
   const used = new Set<number>();
   const parsed = new Map<string, [number, string][]>();

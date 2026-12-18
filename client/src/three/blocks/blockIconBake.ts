@@ -175,7 +175,7 @@ const stairs = stairGeometry().translate(0, BLOCK_H / 2, 0);
 /** The icon geometry of a block shape: stairs, the D16 shapes (block-centred like the cube, lifted onto y 0) or the cube. */
 function geoOf(shape: string | undefined): THREE.BufferGeometry {
   if (shape === 'stairs') return stairs;
-  if (shape === 'trellis' || shape === 'fence' || shape === 'slab' || shape === 'pane') return shapeGeometry(shape as ShapeKind).clone().translate(0, BLOCK_H / 2, 0);
+  if (shape === 'trellis' || shape === 'fence' || shape === 'slab' || shape === 'pane' || shape === 'post') return shapeGeometry(shape as ShapeKind).clone().translate(0, BLOCK_H / 2, 0);
   return cube;
 }
 
