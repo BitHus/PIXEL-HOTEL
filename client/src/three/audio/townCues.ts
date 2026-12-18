@@ -17,6 +17,16 @@ export function canalPlop(rng: Rng): CuePart[] {
   ];
 }
 
+/** BIG-BEACH-1: one wave washing up the sand (`near` 0..1 by distance to the water): a low swell, then the brighter fizz of the
+ *  wash running out (both noise, fading; a hiss part starts loud and dies away, so two of them make the rise and the hush). */
+export function surfWash(near: number, rng: Rng): CuePart[] {
+  const g = Math.max(0, Math.min(1, near)) ** 1.5;
+  return [
+    { t: 'hiss', s: 1.4 + rng() * 0.5, g: 0.035 * g, filter: 'lowpass', freq: 380 + rng() * 120 },
+    { t: 'hiss', s: 1.9 + rng() * 0.6, g: 0.022 * g, filter: 'bandpass', freq: 1500 + rng() * 500, at: 0.45 },
+  ];
+}
+
 /** The smith at the anvil: two or three bright taps, the last one a lighter bounce. */
 export function anvilTaps(rng: Rng): CuePart[] {
   const n = rng() < 0.5 ? 2 : 3;
