@@ -22,7 +22,7 @@ import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { guidePin } from '../game/guidePin.ts';
 import { squareFestival } from './squareFestival3d.ts';
-import { labelShift, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
+import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
 
@@ -325,6 +325,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   }
   /** TESTER 4 DEC DAY 2 #6: the stage is bigger than the board (a phone opens zoomed to fill it), so a word at the board's edge was cut
    *  ('rand Hotel'). A word that crosses the visible edge slides inside it (labelShift) when at most half of it is cut; a word mostly out of view hides. */
+  const SLIDE_OBSTACLE_R = 13; // px: the drawn pin or arrow (the 44 px hit area is bigger)
   function keepLabelsInView(): void {
     const lay = lastLay;
     if (!lay) return;
@@ -338,8 +339,15 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
       const dx = labelShift(l.x, l.w, vx, vw);
       const dy = labelShift(l.y, l.h, vy, vh);
       // A word mostly out of view would slide onto its neighbours: it waits off the board until a scroll brings its place in.
-      const away = Math.abs(dx) > l.w / 2 || Math.abs(dy) > l.h / 2;
-      const t = away || (dx === 0 && dy === 0) ? '' : `translate(${dx}px, ${dy}px)`;
+      let away = Math.abs(dx) > l.w / 2 || Math.abs(dy) > l.h / 2;
+      let sx = dx;
+      let sy = dy;
+      if (!away && (dx !== 0 || dy !== 0)) {
+        // T19-3: the slide must not land on a pin or an arrow (the hotel's word hid its own pin at 360 wide).
+        const clear = slideClear({ x: l.x, y: l.y, w: l.w, h: l.h }, dx, dy, { x: vx, y: vy, w: vw, h: vh }, [...lay.pins, ...lay.exits].map((p) => ({ x: p.x - SLIDE_OBSTACLE_R, y: p.y - SLIDE_OBSTACLE_R, w: 2 * SLIDE_OBSTACLE_R, h: 2 * SLIDE_OBSTACLE_R })));
+        if (clear) { sx = clear.dx; sy = clear.dy; } else away = true;
+      }
+      const t = away || (sx === 0 && sy === 0) ? '' : `translate(${sx}px, ${sy}px)`;
       if (e.style.transform !== t) e.style.transform = t;
       const vis = away ? 'hidden' : '';
       if (e.style.visibility !== vis) e.style.visibility = vis;

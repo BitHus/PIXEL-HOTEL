@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, townFillZoom, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
+import { TOWN_ALL_STALLS_T, TOWN_FONT, TOWN_KEEP_PAD, TOWN_OPEN_STALL_SHARE, TOWN_OVERVIEW_T, TOWN_PIN_GROW, labelShift, slideClear, townFillZoom, townLabelH, townOpenScroll, townStallCap, townZoomLook, townZoomT } from './townMapView.ts';
 
 describe('town map opening view (TESTER 4 DEC DAY #1, #4)', () => {
   it('the smallest zoom fills a tall phone board (no empty parchment above and below)', () => {
@@ -91,5 +91,22 @@ describe('TOWN MAP ZOOM: words and pins follow the zoom (owner 4 Dec)', () => {
     expect(labelShift(400, 80, 0, 300)).toBe(0);
     // the window scrolled: the same rule in stage px
     expect(labelShift(95, 40, 100, 300)).toBe(7);
+  });
+});
+
+describe('T19-3 a slid word never lands on a pin', () => {
+  const view = { x: 0, y: 0, w: 300, h: 300 };
+  const pin = { x: 80, y: 10, w: 26, h: 26 };
+  it('keeps the plain slide when it covers nothing', () => {
+    expect(slideClear({ x: -10, y: 100, w: 80, h: 16 }, 12, 0, view, [pin])).toEqual({ dx: 12, dy: 0 });
+  });
+  it('hops to the free side of the pin it would cover', () => {
+    const r = slideClear({ x: -30, y: 12, w: 80, h: 16 }, 32, 0, view, [pin]);
+    expect(r).not.toBeNull();
+    const x = -30 + r!.dx;
+    expect(x >= pin.x + pin.w || x + 80 <= pin.x).toBe(true);
+  });
+  it('null when there is no free place in the window', () => {
+    expect(slideClear({ x: 0, y: 0, w: 80, h: 16 }, 4, 0, { x: 0, y: 0, w: 90, h: 20 }, [{ x: 0, y: 0, w: 90, h: 20 }])).toBeNull();
   });
 });

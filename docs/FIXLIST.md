@@ -1210,3 +1210,10 @@ PASS (seen live)
 - Frog: tapped the frog on its lily pad, it plopped (ripples), pad empty then back about 10 s later (32-frog.png, 34-west.png). Croak sound NOT HEARD (headless).
 - Console: 0 errors. 360x780 crypt HUD fine (60-360-crypt.png).
 NOT SEEN: (2) skip-stone throw and 'N skips' line (pile not found, T15C-3); (5) parkour medal; (6) crypt SHRINE and boon pick (two random runs on floor 1, about 25 taps each, no shrine reached; a new enemy name could not be confirmed, purple boxes + green goblin-like mobs seen, no laser room, no bowman seen), Wickling / Tomb Ram / Ash Bowman / Laser Sentinel identification; (7) mine depth 4+ marble and cracked-wall vault; (10) Decorate guide step finish and Keep mine on an old save (this save was already staged-off); door swing animation; sound; Firefox; real phone.
+
+## TESTER 19 DEC fixes (branch fix/tester-19dec)
+- [x] T19-1 tavern first view frames door, left rug, bar, barrel at 412x915 and 360x780 (firstView3d.ts, TAVERN_FIT_ZOOM_MIN 0.4).
+- [x] T19-2 not a bug: the wish toast is an opaque card at z 45 above the walls (looked at 360); the tester shot caught the fade.
+- [x] T19-3 town map: slideClear keeps a slid word off pins and arrows (townMapView.ts + test).
+- [x] T19-4 checked in code: flowers skip tree cells (gen2/world.ts), a canopy overhangs in the view; not changed.
+- [x] T19-6 by design: the guide card 'Skip' skips the current step (skipOne); Settings skips the guide.
