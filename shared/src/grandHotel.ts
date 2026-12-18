@@ -429,5 +429,6 @@ export function neighbourRows(neighbours: readonly Neighbour[] = NEIGHBOURS): { 
 export const PUBLIC_REFUSED_CALLS = [
   'useDoor', 'placeItem', 'moveItem', 'rotateItem', 'pickUpItem', 'serve', 'applyStyle', 'paintFloor', 'placeBlock', 'rotateBlock', 'hitBlock',
   'upgradeRoom', 'plantSeed', 'hitPlant', 'spliceSeed', 'dropItem', 'useItem', 'castAt', 'chopTree',
+  'setShown', // SHOWCASES FOR VISITORS (19 Dec): a host's uid must never reach the visitor's own shelf
 ] as const;
 export type PublicRefusedCall = (typeof PUBLIC_REFUSED_CALLS)[number];

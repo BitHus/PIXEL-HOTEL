@@ -245,6 +245,10 @@ export interface RoomViewItem {
   facing: Facing;
   onItemUid: number | null;
   on?: boolean;
+  /** SHOWCASES FOR VISITORS (19 Dec, optional: an older server sends none): what a curio shelf / best-catch plaque shows (FurnitureItem.shown ids). */
+  shown?: (string | null)[];
+  /** The plaque's species record (cm, g): only that one record, nothing else of the host's fish book. */
+  rec?: { cm: number; g: number };
 }
 
 export interface RoomViewPlant {

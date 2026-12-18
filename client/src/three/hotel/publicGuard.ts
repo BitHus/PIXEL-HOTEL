@@ -6,7 +6,7 @@
 // STAND-IN: the plan's GameAPI enterPublic / leavePublic + an inPublicRoom guard inside LocalGameAPI replace this (HOOKS NEEDED in NOTES).
 import {
   HOTEL_LOBBY_ID, lobbyZone, PUBLIC_REFUSED_CALLS, buildNavGrid, doorZoneRect, hotelLookup, safeStandSpot, walkPathSafe, isHotelType, planSit, roomBlockers, type BlockResult, type DropItemReply, type FurnitureItem,
-  type FurnitureLookup, type GameAPI, type NavGrid, type Point, type PublicScene, type Room, type RoomDropsView, type SitResult,
+  type FurnitureLookup, type GameAPI, type NavGrid, type Point, type PublicScene, type Room, type RoomDropsView, type ShowcaseView, type SitResult,
 } from '@pixel-hotel/shared';
 
 /** Refusal replies by call (the shape each caller expects; null where the API answers null). */
@@ -15,7 +15,7 @@ const DROP_NO: DropItemReply = { ok: false, problem: 'no_room' };
 const REFUSAL: Record<(typeof PUBLIC_REFUSED_CALLS)[number], unknown> = {
   useDoor: null, placeItem: null, moveItem: null, rotateItem: null, pickUpItem: null, serve: null, applyStyle: null, paintFloor: null,
   placeBlock: BLOCK_NO, rotateBlock: BLOCK_NO, hitBlock: BLOCK_NO, plantSeed: BLOCK_NO, hitPlant: BLOCK_NO, spliceSeed: BLOCK_NO,
-  upgradeRoom: null, dropItem: DROP_NO, useItem: null, castAt: null, chopTree: null,
+  upgradeRoom: null, dropItem: DROP_NO, useItem: null, castAt: null, chopTree: null, setShown: null,
 };
 
 /** The scene's pieces the room view may draw (registered furniture types only; hotel-only types are drawn by hotel/lobby3d.ts). */
@@ -45,7 +45,11 @@ export interface PublicGuard {
    * Shadows the api for this scene; `from` is where the avatar stands now (px). Any data room works (the castle square, CS1): `lookup`
    * resolves its local types (default: the hotel's), `viewItems` are the pieces the room view draws (default: the registered ones).
    */
-  enter(scene: { room: Room; items: FurnitureItem[] }, from: () => Point, opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[]; anchor?: Point }): void;
+  enter(
+    scene: { room: Room; items: FurnitureItem[] },
+    from: () => Point,
+    opts?: { lookup?: FurnitureLookup; viewItems?: FurnitureItem[]; anchor?: Point; showcases?: ReadonlyMap<number, ShowcaseView> },
+  ): void;
   /** Takes every shadow off. */
   exit(): void;
 }
@@ -86,6 +90,13 @@ export function createPublicGuard(api: GameAPI): PublicGuard {
         return { ...plan, path: [{ ...at }, ...plan.path] };
       });
       shadow('getItems', async (): Promise<FurnitureItem[]> => viewItems.map((i) => ({ ...i })));
+      // SHOWCASES FOR VISITORS (19 Dec): a showcase here is the scene's (a visited host's shelf / plaque, read only), never one of the
+      // player's own saved pieces that happens to share its uid; a room without showcases answers null.
+      const showcases = opts?.showcases ?? new Map<number, ShowcaseView>();
+      shadow('getShowcase', async (uid: number): Promise<ShowcaseView | null> => {
+        const v = showcases.get(uid);
+        return v ? { ...v, slots: [...v.slots], choices: [] } : null;
+      });
       shadow('stepRoomDrops', async (): Promise<RoomDropsView> => ({ roomId: scene.room.id, drops: [], picked: [], gains: [], bagFull: false, banked: [] }));
       for (const n of PUBLIC_REFUSED_CALLS) {
         const reply = REFUSAL[n];

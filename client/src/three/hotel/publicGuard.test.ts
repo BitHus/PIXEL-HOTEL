@@ -1,7 +1,7 @@
 // GH2 public-room guard + the lobby BALANCE GATE (docs/PLAN-GRAND-HOTEL.md 11): while the player is in the lobby or on a landing, no call writes
 // a ledger entry, the wallet and the items stay as they were, the walk and the sit run on the public grid, and leaving restores the real api.
 import { describe, expect, it } from 'vitest';
-import { applyChange, createNewPlayer, lobbyScene, landingScene, publicArrival, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { applyChange, createNewPlayer, lobbyScene, landingScene, publicArrival, saveKey, seededRng, toSaveText, visitShowcaseView, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from '../../api/localGameAPI.ts';
 import { memoryStorage } from '../../api/saveStorage.ts';
 import { createPublicGuard, viewItemsOf } from './publicGuard.ts';
@@ -86,5 +86,29 @@ describe('public room guard', () => {
     expect(Object.prototype.hasOwnProperty.call(api, 'walk')).toBe(false);
     await api.enterRoom(s.player.hotelRoomId);
     expect((await api.getItems()).every((i) => i.uid >= 0)).toBe(true);
+  });
+  it('SHOWCASES FOR VISITORS: a showcase uid of the scene never reaches the own saved piece with the same uid; setShown is refused', async () => {
+    const s0 = createNewPlayer(undefined, 0);
+    let s: GameState = { ...applyChange(s0, { reason: 'debug', addFurniture: ['curio_shelf'], materials: { pearl: 2 } }, 0)!, playerCreated: true };
+    const own = s.items.find((i) => i.typeId === 'curio_shelf')!;
+    s = { ...s, items: s.items.map((i) => (i.uid === own.uid ? { ...i, roomId: s.player.hotelRoomId, x: 96, y: 0, shown: { ids: ['pearl', null, null] } } : i)) };
+    const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), () => t, seededRng(3)).api;
+    expect((await api.getShowcase(own.uid))?.visit).toBeUndefined();
+    const host = { uid: own.uid, typeId: 'best_catch_plaque', shown: { ids: ['mudfin'] } };
+    const guard = createPublicGuard(api);
+    const scene = lobbyScene();
+    guard.enter(scene, () => publicArrival('lobby', 'door'), { showcases: new Map([[own.uid, visitShowcaseView(host, { cm: 15, g: 0 })!]]) });
+    const v = await api.getShowcase(own.uid);
+    expect(v).toMatchObject({ visit: true, kind: 'fish', typeId: 'best_catch_plaque', choices: [] });
+    expect(v!.plaque!.cm).toBe(15);
+    expect(await api.getShowcase(own.uid + 1)).toBeNull();
+    expect(await api.setShown(own.uid, 1, 'pearl')).toBeNull();
+    expect(api.snapshot().player.materials.pearl).toBe(2); // untouched: the refused call moved nothing
+    guard.exit();
+    // A public room without showcases: the own piece is not reachable from there either.
+    guard.enter(scene, () => publicArrival('lobby', 'door'));
+    expect(await api.getShowcase(own.uid)).toBeNull();
+    guard.exit();
+    expect((await api.getShowcase(own.uid))?.kind).toBe('items');
   });
 });

@@ -70,6 +70,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     shell.title.textContent = getFurnitureType(v.typeId).name;
     pressed = null;
     shell.body.replaceChildren();
+    if (v.visit) return drawVisit(v);
     if (v.kind === 'items') {
       shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
       const row = el('div', 'showcase-slots');
@@ -111,6 +112,24 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
       shell.body.append(el('h3', '', 'Your records'));
       shell.body.append(choiceList(records, (c) => set(0, c.id), 'No fish records yet. Catch one at the lake.'));
     }
+  };
+
+  // SHOWCASES FOR VISITORS (19 Dec): someone else's shelf or plaque on a visit: what it shows, look only (no bag, no buttons).
+  const drawVisit = (v: ShowcaseView): void => {
+    if (v.kind === 'items') {
+      const row = el('div', 'showcase-slots');
+      for (const s of v.slots) {
+        const b = el('div', `showcase-slot${s ? ` ${rankClassOf(s.rank)}` : ''}`);
+        b.append(s ? icon(s.id) : el('span', 'showcase-icon empty'), el('span', 'showcase-name', s ? s.name : 'Empty'));
+        row.append(b);
+      }
+      shell.body.append(row);
+      if (!v.slots.some((s) => s)) shell.body.append(el('div', 'panel-info', 'Nothing on show yet.'));
+    } else {
+      const p = v.plaque;
+      shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'No fish on this plaque yet.'));
+    }
+    shell.body.append(el('div', 'panel-info', 'On show in this room. Look only.'));
   };
 
   const choiceList = (choices: readonly ShowChoice[], pick: (c: ShowChoice) => void, empty: string): HTMLElement => {

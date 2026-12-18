@@ -5,7 +5,7 @@
 // the door button on its mat, the stick pushed out through it; walking over the mat never) or Leave opens the own suite.
 // While a visit is shown, onlineTile3d.ts joins its live space room:<key>, so the host and other visitors walk in it live. No rules here.
 import type * as THREE from 'three';
-import { getFurnitureType, liveRoomKey, onMainDoor, roomArrival, roomFromView, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
+import { getFurnitureType, liveRoomKey, onMainDoor, roomArrival, roomFromView, visitShowcases, type FurnitureItem, type GameAPI, type Point, type Room } from '@pixel-hotel/shared';
 import type { CloudApi } from '../../api/cloudApi.ts';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from '../game/doorIntent.ts';
 import type { Place3d, VisitPlace3d } from '../game/places3d.ts';
@@ -112,7 +112,7 @@ export function createVisit3d(d: Visit3dDeps): Visit3d {
         return false;
       }
       const at = roomArrival(made.room);
-      guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at });
+      guard.enter(made, () => d.me.pos, { lookup: getFurnitureType, viewItems: made.items, anchor: at, showcases: visitShowcases(r.value.view, made.items) });
       if (!(await d.show(made.room, made.items, at))) {
         guard.exit();
         return false;
