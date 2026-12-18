@@ -227,8 +227,10 @@ export class RoomView3d {
     // KITCHEN APART (owner 15 Dec): a stove stands with its back to the kitchen's back wall, so the fixed hearth gives way to it like to a
     // wall item (wallSpans only counts boxes within WALL_REACH of the wall; a stove further in the room changes nothing).
     const yieldsTo = (m: { wall: boolean; typeId: string }): boolean => m.wall || (this.room.kind === 'shop' && getFurnitureType(m.typeId).cooks === true);
-    const boxes = [...this.models.values()].filter(yieldsTo).map((m) => new THREE.Box3().setFromObject(m.model, true));
-    const items = boxes.filter((b) => !b.isEmpty()).map((b) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z }));
+    // TAVERN CLUTTER 18 DEC (owner: things stood inside each other): every other FLOOR piece counts too, tagged floor: the shelves, pegs, pans
+    // and hung food fold away behind it and the bread oven gives way, so no built-in prop stands inside a placed piece.
+    const boxes = [...this.models.values()].map((m) => ({ b: new THREE.Box3().setFromObject(m.model, true), floor: !yieldsTo(m) }));
+    const items = boxes.filter(({ b }) => !b.isEmpty()).map(({ b, floor }) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z, ...(floor ? { floor: true } : {}) }));
     // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
     if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {
       this.group.remove(this.world.group);

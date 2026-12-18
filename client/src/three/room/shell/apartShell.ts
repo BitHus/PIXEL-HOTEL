@@ -65,6 +65,13 @@ export function apartFloorLook(u: ApartUnits, c: number, r: number): StyleLook |
   return inside(u.staff, c, r) ? RUNNER_FLOOR : null;
 }
 
+/**
+ * TAVERN CLUTTER 18 DEC (owner: strange shapes, things inside each other): OFF. The yard vat stood outside in the dark gap between the back
+ * rooms; its domed lid and pipe lay level with the wall tops and read as a loose plate on the back bar wall (and a lone object in the yard
+ * from behind). vatAlcove stays for a later roofed yard; world.ts builds no alcove while this is false (the brewhouse wall stays whole).
+ */
+export const YARD_VAT = false;
+
 /** Height of the vat alcove's lintel in the brewhouse east wall (the wall pieces there start at it). */
 export const VAT_LINTEL_Y = 1.75;
 

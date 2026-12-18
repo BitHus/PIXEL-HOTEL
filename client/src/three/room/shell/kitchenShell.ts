@@ -4,7 +4,7 @@
 // onions and garlic, hams, sausages and herbs hung high, stone posts at the mouth and a kerb in the floor. It never takes a cell (S2):
 // every part is in the wall (at most SHELL_DEPTH into the room), outward through it, or hangs above head height. Look only.
 import * as THREE from 'three';
-import type { PaletteName } from '@pixel-hotel/shared';
+import { OVEN_Z0, OVEN_Z1, type PaletteName } from '@pixel-hotel/shared';
 import { cyl, hex, mat } from '../../kit.ts';
 import { archTop, cord, disc, lump, SHELL_DEPTH, slab, wallFrame, YieldBatch } from './shellKit.ts';
 
@@ -30,6 +30,8 @@ export interface KitchenLayout {
   hearth: number[];
   /** The pot rail's x span, or null. */
   rail: [number, number] | null;
+  /** TAVERN CLUTTER 18 DEC: false = a piece stands in the bread oven's cells (shared kitchenFixtures.ts ovenCells): the oven gives way. */
+  oven?: boolean;
 }
 
 /**
@@ -40,7 +42,7 @@ export interface KitchenLayout {
  * GIVES WAY: it only stands where its whole width (mantel overhang HEARTH_SPILL included) is clear of them, else elsewhere, else nowhere.
  * The player's items are never moved or refused. The pot rail keeps its spot (it folds away behind an item, S3).
  */
-export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[], blocked: readonly (readonly [number, number])[] = []): KitchenLayout {
+export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[], blocked: readonly (readonly [number, number])[] = [], westBlocked: readonly (readonly [number, number])[] = []): KitchenLayout {
   const free = (c: number): boolean => c >= a.x0 && c < a.x1 && !doorCols.includes(c);
   const clear = (c: number): boolean => free(c) && !blocked.some(([b0, b1]) => b0 < c + 1 + HEARTH_SPILL && b1 > c - HEARTH_SPILL);
   const runs = (used: readonly number[], ok = free): [number, number][] => {
@@ -75,7 +77,9 @@ export function kitchenLayout(a: AnnexUnits, doorCols: readonly number[], blocke
       rail = [mid - half, mid + half];
     }
   }
-  return { hearth, rail };
+  // TAVERN CLUTTER 18 DEC: the bread oven (west wall, z0 + OVEN_Z0 .. OVEN_Z1) gives way to anything that stands against it.
+  const oven = !westBlocked.some(([b0, b1]) => b0 < a.z0 + OVEN_Z1 && b1 > a.z0 + OVEN_Z0);
+  return oven ? { hearth, rail } : { hearth, rail, oven: false };
 }
 
 /** How far the hearth's mantel reaches past its three columns on each side (units): 3.5 wide over 3 columns. */
@@ -119,7 +123,7 @@ export function buildKitchenShell(a: AnnexUnits, lay: KitchenLayout, p: KitchenS
   const flames = cx === null ? [] : hearth(north, cx, p.glass, yields);
   // The bread oven and its herbs stand at the north end of the WEST wall (the north wall is the hearth's and the cellar door's).
   const oz = a.z0 + 0.95;
-  oven(west, -oz, p.glass);
+  if (lay.oven !== false) oven(west, -oz, p.glass);
   const seed = p.seed ?? 0;
   if (!p.low) herbs(yields.chunk(west, 'west'), -oz, seed);
   if (lay.rail) potRail(yields.chunk(north, 'north'), lay.rail[0], lay.rail[1]);

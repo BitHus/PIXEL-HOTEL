@@ -13,7 +13,7 @@ import type { RoomView3d } from '../room/roomView.ts';
 import type { CameraRig } from './cameraRig.ts';
 import { hasChosenYaw } from './cameraPrefs.ts';
 import { convexHull, ROOM_WALL_UNITS } from './viewSettle.ts';
-import { FREE_BOTTOM, freeArea } from './freeArea.ts';
+import { edgeArea, FREE_BOTTOM, freeArea } from './freeArea.ts';
 import type { Stage } from './stage.ts';
 
 /** First view: half the width (world units) of the box kept round the own avatar. */
@@ -25,6 +25,11 @@ const PHONE_MAX_SIDE_PX = 500;
 /** Zoom that makes the own avatar about 12% of the screen height (it was about 8% at the fitted 0.56); the camera stays locked on it. */
 const PHONE_ROOM_ZOOM = 1.05;
 /** The furniture types that make the tavern's first view: the bar, taps, register and the brewing barrel (CR6, cold reader 8 Dec: the first steps are pour then brew, so the tap stand and the barrel must be on screen; the stove's step comes later). */
+/**
+ * TESTER 18 DEC E 18E-1 (360x780 and 412x915): the tap stand and the barrel sat on the right edge (under where the corner stack comes): each
+ * working piece is framed with this much room round it (units), and the tavern frames into the area clear of the right column (edgeArea).
+ */
+const WORK_PAD = 0.45;
 const WORK_TYPES: ReadonlySet<string> = new Set(['bar', 'tap_stand', 'register', 'brewing_barrel']);
 /**
  * T15B-5 (tester 15 Dec B, 412x915): in the apart tavern the phone zoom 1.05 cut the right half of the bar off at the start and showed only
@@ -88,7 +93,10 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
     for (const i of view.items) {
       if (!WORK_TYPES.has(i.typeId) && !i.typeId.startsWith('bar_')) continue;
       const c = view.centreOf(i.uid);
-      if (c) pts.push(new THREE.Vector3(c.x / U, 0, c.y / U), new THREE.Vector3(c.x / U, 1.2, c.y / U));
+      if (!c) continue;
+      for (const [ox, oz] of [[-WORK_PAD, -WORK_PAD], [WORK_PAD, WORK_PAD], [-WORK_PAD, WORK_PAD], [WORK_PAD, -WORK_PAD]] as const) {
+        pts.push(new THREE.Vector3(c.x / U + ox, 0, c.y / U + oz), new THREE.Vector3(c.x / U + ox, 1.2, c.y / U + oz));
+      }
     }
     return pts;
   };
@@ -158,8 +166,9 @@ export function setupFirstView3d(h: { stage: Stage; rig: CameraRig; view: RoomVi
    * and as much of the interest is on screen as it can, the own avatar always in.
    */
   const settleArrival = (interest: THREE.Vector3[], cap: number, keep: THREE.Vector3[] = [], phoneFloor = PHONE_ROOM_ZOOM): void => {
-    const free = freeArea(innerWidth, innerHeight);
     const phone = isPhoneSize();
+    // 18E-1: the tavern on a phone keeps the right column clear (the corner stack and the compass come there).
+    const free = phone && view.room.kind === 'shop' ? edgeArea(innerWidth, innerHeight) : freeArea(innerWidth, innerHeight);
     const fit = rig.frame([...interest, ...keep], free, phone ? Math.max(cap, phoneFloor) : cap);
     const z = arrivalZoom(phone, fit, phone ? Math.max(cap, phoneFloor) : cap, phoneFloor);
     if (Math.abs(z - rig.camera.zoom) > 1e-6) rig.zoomBy(z / rig.camera.zoom);
