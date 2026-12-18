@@ -61,6 +61,12 @@ export interface TrophySet {
   open: boolean;
   /** A feature switch the set also needs (claw = CLAW_ENABLED, life = the lively-worlds flag, sky = the sky clock + weather; both on with ?life=1). */
   flag?: TrophyFlag;
+  /**
+   * RETIRED (owner 18 Dec, ROADMAP DECIDED (1): the land has no counters, so the Lanterns set goes): the row hides from the Book and the set
+   * no longer counts as open (the all-trophies barrel stops asking for it). What a player already earned stays: a taken trophy stays taken
+   * and listed, and a set already complete can still be taken (it shows only then).
+   */
+  retired?: boolean;
   rule: TrophyRule;
 }
 
@@ -190,17 +196,27 @@ export function trophyMissing(state: TrophyFacts, set: TrophySet): string[] {
 
 export type TrophyState = 'later' | 'locked' | 'ready' | 'taken';
 
-/** True when the set can be worked on now (rule S3 and its feature switch). */
-export function trophySetOpen(set: TrophySet, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): boolean {
+/** The set's own switches (rule S3 and its feature switch), retired or not. */
+function setSwitchedOn(set: TrophySet, flags: Readonly<TrophyFlags>): boolean {
   return set.open && (set.flag === undefined || flags[set.flag]);
 }
 
-/** taken = the trophy's seen mark exists (an earned trophy stays earned, even if its set grows or closes later); later = closed; ready = all found. */
+/** True when the set can be worked on now (rule S3 and its feature switch; a retired set never). */
+export function trophySetOpen(set: TrophySet, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): boolean {
+  return set.retired !== true && setSwitchedOn(set, flags);
+}
+
+/**
+ * taken = the trophy's seen mark exists (an earned trophy stays earned, even if its set grows, closes or retires later); later = closed;
+ * ready = all found. A retired set is 'later' unless it was already complete (then 'ready': what a player earned is kept).
+ */
 export function trophyState(state: TrophyFacts, set: TrophySet, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): TrophyState {
   if (state.player.seen[set.trophy] !== undefined) return 'taken';
-  if (!trophySetOpen(set, flags)) return 'later';
+  if (!setSwitchedOn(set, flags)) return 'later';
   const { found, total } = trophyProgress(state, set);
-  return total > 0 && found === total ? 'ready' : 'locked';
+  const full = total > 0 && found === total;
+  if (set.retired === true) return full ? 'ready' : 'later';
+  return full ? 'ready' : 'locked';
 }
 
 /** Set trophies taken (open or not; the barrels do not count themselves). */
@@ -240,10 +256,11 @@ export interface TrophyRow {
 
 const STATE_ORDER: Record<TrophyState, number> = { ready: 0, locked: 1, taken: 2, later: 3 };
 
-/** The Book's rows: sets (ready first, then locked by percent, then taken, then later), then the three barrels. */
+/** The Book's rows: sets (ready first, then locked by percent, then taken, then later), then the three barrels. A retired set shows only when taken or ready. */
 export function trophyList(state: TrophyFacts, flags: Readonly<TrophyFlags> = TROPHY_FLAGS_DEFAULT): TrophyRow[] {
   const earned = (trophy: string) => state.player.seen[trophy]?.firstSeenAt;
-  const sets = SETS.map((s): TrophyRow => {
+  const shown = SETS.filter((s) => s.retired !== true || trophyState(state, s, flags) !== 'later');
+  const sets = shown.map((s): TrophyRow => {
     const st = trophyState(state, s, flags);
     const t = getFurnitureType(s.trophy);
     const at = earned(s.trophy);

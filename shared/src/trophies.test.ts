@@ -155,10 +155,10 @@ describe('TP1 trophies: state and claim', () => {
   it('5. claimTrophy: null when locked / taken / later / unknown; one ledger entry, no money, twice = one item', () => {
     expect(claimTrophy(fresh(), 'fish', 1)).toBeNull();
     expect(claimTrophy(fresh(), 'nope', 1)).toBeNull();
-    const lantern = fill(fresh(), set('lanterns'));
-    expect(trophyState(lantern, set('lanterns'), { claw: true, life: false, sky: false })).toBe('later');
-    expect(claimTrophy(lantern, 'lanterns', 1, { claw: true, life: false, sky: false })).toBeNull();
-    expect(claimTrophy(lantern, 'lanterns', 1, ON)).not.toBeNull();
+    const marks = fill(fresh(), set('landmarks'));
+    expect(trophyState(marks, set('landmarks'), { claw: true, life: false, sky: false })).toBe('later');
+    expect(claimTrophy(marks, 'landmarks', 1, { claw: true, life: false, sky: false })).toBeNull();
+    expect(claimTrophy(marks, 'landmarks', 1, ON)).not.toBeNull();
     const full = fill(fresh(), set('fish'));
     const once = claimTrophy(full, 'fish', 50)!;
     const entry = once.ledger[once.ledger.length - 1]!;
@@ -275,6 +275,30 @@ describe('TP1 trophies: state and claim', () => {
     expect(old.ledger).toHaveLength(ledger);
     expect(old.items).toHaveLength(items);
     expect(old.player.seen.trophy_fish).toBeUndefined();
+  });
+
+  it('13. RETIRED Lanterns set (owner 18 Dec): hidden and never asked by the golden barrel; earned or complete stays', () => {
+    const lanterns = set('lanterns');
+    expect(lanterns.retired).toBe(true);
+    expect(trophySets().filter((s) => s.retired === true).map((s) => s.id)).toEqual(['lanterns']);
+    // Not started / half done: hidden, never open, nothing to claim.
+    const half = fill(fresh(), lanterns, 2);
+    expect(trophyState(half, lanterns, ON)).toBe('later');
+    expect(trophyList(half, ON).some((r) => r.id === 'lanterns')).toBe(false);
+    expect(claimTrophy(half, 'lanterns', 1, ON)).toBeNull();
+    // Already complete before it retired: shown as ready and takeable once.
+    const full = fill(fresh(), lanterns);
+    expect(trophyList(full, ON).find((r) => r.id === 'lanterns')?.state).toBe('ready');
+    const took = claimTrophy(full, 'lanterns', 3, ON)!;
+    expect(took.items.some((i) => i.typeId === 'trophy_lanterns')).toBe(true);
+    // Taken: stays listed as taken and counts for the 5 / 10 barrels.
+    expect(trophyList(took, ON).find((r) => r.id === 'lanterns')?.state).toBe('taken');
+    expect(trophyList(fresh(), ON).some((r) => r.id === 'lanterns')).toBe(false);
+    // The golden barrel: every other open set taken is enough (the retired one is not asked); its row total leaves it out.
+    const gold = TROPHY_BARRELS.find((b) => b.need === 'all')!;
+    const others = trophySets().filter((s) => s.open && s.retired !== true);
+    expect(barrelState(takeN(fresh(), others.length, others), gold, ON)).toBe('ready');
+    expect(trophyList(fresh(), ON).find((r) => r.id === gold.trophy)?.total).toBe(others.length);
   });
 });
 
