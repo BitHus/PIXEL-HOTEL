@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '@pixel-hotel/shared';
+import { pillarCells } from './cryptLayout.ts';
 import { CRYPT_PUDDLES, puddleSpots } from './cryptPuddles3d.ts';
 
 describe('WT1 crypt puddles', () => {
@@ -11,12 +12,15 @@ describe('WT1 crypt puddles', () => {
       const a = puddleSpots(m, start);
       expect(puddleSpots(m, start)).toEqual(a);
       expect(a.length).toBeLessThanOrEqual(CRYPT_PUDDLES.max);
+      const pillars = pillarCells(m);
       const decor = new Set((m.decor ?? []).map((d) => `${d.c},${d.r}`));
       for (const p of a) {
         expect(m.blocks[p.r * m.cols + p.c]).toBe('floor');
         expect(decor.has(`${p.c},${p.r}`)).toBe(false);
         expect(p.c === m.exit.c && p.r === m.exit.r).toBe(false);
         expect(Math.abs(p.c - start.c) <= 1 && Math.abs(p.r - start.r) <= 1).toBe(false);
+        // CRYPT 18 DEC: never beside a free-standing pillar (it peeked over a stump as a grey hoop).
+        for (const k of pillars) expect(Math.abs(p.c - (k % m.cols)) <= 1 && Math.abs(p.r - Math.floor(k / m.cols)) <= 1).toBe(false);
         expect(p.x - p.s).toBeGreaterThanOrEqual(p.c);
         expect(p.x + p.s).toBeLessThanOrEqual(p.c + 1);
         expect(p.z - p.s).toBeGreaterThanOrEqual(p.r);
