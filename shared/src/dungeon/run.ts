@@ -501,6 +501,8 @@ export type RunEvent =
   | { t: 'cache'; opened: number; total: number }
   | { t: 'caches_kept'; items: number }
   | { t: 'tally_bonus'; item: string; qty: number }
+  /** M5 ORE CART (oreCart.ts): going deeper from a cart depth sent the bag up safe (items = things moved, gems = gems moved). */
+  | { t: 'cart_banked'; items: number; gems: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
   /** D17 CRYPT 3: the Bone King entered phase 2 / 3 (pieces = armour ids that fell off now); a phase move started (its wind-up ms, his
    *  spot, the rain's circles) / landed; a trap fired (hit = it hurt the player; a roll gives an extra 'dodged'). */

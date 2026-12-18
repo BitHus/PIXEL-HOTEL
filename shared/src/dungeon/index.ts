@@ -35,3 +35,4 @@ export { dartLine, floorTraps, planTraps, TRAP_ID_BASE, trapCells, trapFiresIn, 
 export { cacheLabel, type CacheState } from './caches.ts';
 export { floorRunes, planRunes, runeLabel, runesSealed, runeTick, type RuneKey, type RuneState } from './runeGate.ts';
 export { tallyBonusFor, tallyCount, tallyLabel, type MineTally } from './mineTally.ts';
+export { bagThings, cartBanksHere, cartLabel, isCartDepth, nextCartDepth } from './oreCart.ts';
