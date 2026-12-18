@@ -25,6 +25,10 @@
     {"id": "tread", "wave": 4, "name": "Tread", "hardness": 3, "rank": "common", "family": "wood", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "tread_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["tan", "dusk"]}, "spliceOnly": true, "specialOnly": true},
     {"id": "ledge", "wave": 4, "name": "Ledge", "hardness": 3, "rank": "common", "family": "stone", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "ledge_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["silver", "navy"]}, "spliceOnly": true, "specialOnly": true},
     {"id": "stake", "wave": 4, "name": "Stake", "hardness": 3, "rank": "common", "family": "wood", "baseValue": 4, "inCatalog": false, "inPack": true, "drops": [], "seedId": "stake_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["oak", "night"]}, "spliceOnly": true, "specialOnly": true}
+,
+    {"id": "rime", "wave": 5, "name": "Rime", "hardness": 3, "rank": "rare", "family": "stone", "baseValue": 6, "inCatalog": false, "inPack": false, "inSeedPack": false, "drops": [], "seedId": "rime_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["white", "navy"]}, "specialOnly": true},
+    {"id": "cinder", "wave": 5, "name": "Live cinder", "hardness": 7, "rank": "ultra_rare", "family": "stone", "baseValue": 9, "inCatalog": false, "inPack": false, "inSeedPack": false, "drops": [], "seedId": "cinder_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["ink", "orange"]}, "specialOnly": true},
+    {"id": "gilt", "wave": 5, "name": "Gilt", "hardness": 7, "rank": "ultra_rare", "family": "metal", "baseValue": 9, "inCatalog": false, "inPack": false, "inSeedPack": false, "drops": [], "seedId": "gilt_seed", "placeIn": ["hotel", "shop", "farm"], "icon": {"shape": "block", "colors": ["gold", "night"]}, "specialOnly": true}
   ],
   "agents": [
     {"a": "sand_seed", "b": "chalk_seed", "result": "mortar_seed"},
@@ -62,6 +66,10 @@
     "stairs": {"wave": 4, "form": "stairs", "agent": "tread", "name": "{f} stairs", "verb": "stairs", "rankFloor": "common", "hardness": 0, "value": 0, "color": "oak", "alt": "tan"},
     "slab": {"wave": 4, "form": "slab", "agent": "ledge", "name": "{f} slab", "verb": "slabs", "rankFloor": "common", "hardness": 0, "value": -1, "color": "sky", "alt": "cyan"},
     "post": {"wave": 4, "form": "post", "agent": "stake", "name": "{f} post", "verb": "posts", "rankFloor": "common", "hardness": 0, "value": -1, "color": "rust", "alt": "walnut"}
+,
+    "frosted": {"wave": 5, "rare": true, "agent": "rime", "name": "Rimed {m}", "verb": "rimed blocks", "rankFloor": "rare", "hardness": 0, "value": 3, "color": "white", "alt": "cyan"},
+    "ember": {"wave": 5, "rare": true, "agent": "cinder", "name": "Ember {m}", "verb": "ember blocks", "rankFloor": "ultra_rare", "hardness": 1, "minHardness": 7, "value": 8, "color": "orange", "alt": "gold"},
+    "gilded": {"wave": 5, "rare": true, "agent": "gilt", "name": "Gilded {m}", "verb": "gilded blocks", "rankFloor": "ultra_rare", "hardness": 0, "minHardness": 7, "value": 8, "color": "gold", "alt": "butter"}
   },
   "dyeNouns": {"mortar": "plaster", "planks": "planks", "woven_rug": "rug", "roof_tiles": "roof tiles", "porcelain": "porcelain"},
   "formNouns": {"slate": "Slate", "stone": "Stone", "cobblestone": "Cobblestone", "granite": "Granite", "sandstone": "Sandstone", "chalk": "Chalk", "marble": "Marble", "brick": "Brick", "stone_bricks": "Stone brick", "granite_bricks": "Granite brick", "sandstone_bricks": "Sandstone brick", "mossy_stone_bricks": "Mossy stone brick", "planks": "Plank", "birch_planks": "Birch", "bog_oak": "Bog oak", "terracotta": "Terracotta", "thatch": "Thatch"},
@@ -201,5 +209,26 @@
     {"id": "birch_post", "m": "birch_planks", "w": "post", "icon": ["cream", "clay"]},
     {"id": "bog_oak_post", "m": "bog_oak", "w": "post", "icon": ["night", "slate"]},
     {"id": "terracotta_post", "m": "terracotta", "w": "post", "icon": ["orange", "steel"]}
+,
+    {"id": "rimed_stone", "m": "stone", "w": "frosted", "name": "Rimed stone", "icon": ["white", "slate"]},
+    {"id": "rimed_granite", "m": "granite", "w": "frosted", "name": "Rimed granite", "icon": ["rose", "cyan"]},
+    {"id": "rimed_slate", "m": "slate", "w": "frosted"},
+    {"id": "rimed_chalk", "m": "chalk", "w": "frosted", "icon": ["white", "sand"]},
+    {"id": "rimed_marble", "m": "marble", "w": "frosted", "icon": ["cyan", "cream"], "look": {"detail": "sky"}},
+    {"id": "rimed_glass", "m": "glass", "w": "frosted", "name": "Rimed glass", "icon": ["cyan", "silver"], "look": {"base": "silver", "opacity": 0.78}},
+    {"id": "rimed_stone_bricks", "m": "stone_bricks", "w": "frosted", "name": "Rimed stone bricks", "icon": ["cyan", "slate"]},
+    {"id": "ember_stone", "m": "stone", "w": "ember", "name": "Ember stone"},
+    {"id": "ember_granite", "m": "granite", "w": "ember", "name": "Ember granite"},
+    {"id": "ember_slate", "m": "slate", "w": "ember"},
+    {"id": "ember_flint", "m": "flint", "w": "ember", "icon": ["orange", "ink"]},
+    {"id": "ember_brick", "m": "brick", "w": "ember", "name": "Ember brick", "icon": ["rust", "orange"]},
+    {"id": "ember_stone_bricks", "m": "stone_bricks", "w": "ember", "name": "Ember stone bricks", "icon": ["butter", "slate"]},
+    {"id": "gilded_marble", "m": "marble", "w": "gilded"},
+    {"id": "gilded_granite", "m": "granite", "w": "gilded", "name": "Gilded granite"},
+    {"id": "gilded_porcelain", "m": "porcelain", "w": "gilded", "name": "Gilded porcelain", "icon": ["butter", "white"]},
+    {"id": "gilded_obsidian", "m": "obsidian", "w": "gilded"},
+    {"id": "gilded_slate", "m": "slate", "w": "gilded", "icon": ["gold", "navy"]},
+    {"id": "gilded_bog_oak", "m": "bog_oak", "w": "gilded"},
+    {"id": "gilded_terracotta", "m": "terracotta", "w": "gilded", "icon": ["clay", "gold"]}
   ]
 }

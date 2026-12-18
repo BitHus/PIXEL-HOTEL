@@ -3,7 +3,7 @@
 // block seed grows one of 6 tree silhouettes tinted the same way (blocks/seedTrees3d.ts). Pure (no three.js): the pattern is a function of
 // the surface (u around, v along), so the texture, the tests and any later 2D use agree. Food seeds keep their burlap sacks.
 import data from './seedLooks.json';
-import { BLOCK_TYPES, familyCell, formOf, isDyeWork, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, formOf, isDyeWork, isPaletteName, isRareWork, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
 // SPLICE TREE S2 (plan 2.5): + hexes (glazed tiles), chevrons (carved), flakes (weathered), grain (wood)
 // SPLICE TREE S3: + drops (dye drops: the seven pigments' seeds; a dyed block's seed is its material's seed in the pigment's colour)
@@ -28,9 +28,9 @@ type Row = readonly [string, string, string, string?];
 export const SEED_LOOK_ROWS = (data as unknown as { seeds: Readonly<Record<string, Row>> }).seeds;
 
 /** SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the pip pattern of each WORK (the same on every material). */
-export const WORK_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { bricks: 'bricks', polished: 'diamonds', mossy: 'spots', tiles: 'hexes', carved: 'chevrons', weathered: 'flakes' };
+export const WORK_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { bricks: 'bricks', polished: 'diamonds', mossy: 'spots', tiles: 'hexes', carved: 'chevrons', weathered: 'flakes', frosted: 'stars', ember: 'cracks', gilded: 'rings' };
 /** The pattern colours of each work, best first: the first that stands out from the material's colour is used. */
-const WORK_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { bricks: ['cream', 'slate', 'ink'], polished: ['white', 'orchid', 'navy'], mossy: ['lime', 'forest', 'pine'], tiles: ['cyan', 'navy', 'sky'], carved: ['butter', 'dusk', 'ink'], weathered: ['silver', 'steel', 'white'] };
+const WORK_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { bricks: ['cream', 'slate', 'ink'], polished: ['white', 'orchid', 'navy'], mossy: ['lime', 'forest', 'pine'], tiles: ['cyan', 'navy', 'sky'], carved: ['butter', 'dusk', 'ink'], weathered: ['silver', 'steel', 'white'], frosted: ['white', 'cyan', 'sky'], ember: ['orange', 'butter', 'red', 'gold', 'clay'], gilded: ['gold', 'butter', 'orange'] };
 const lin = (c: number): number => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
 /** Linear luminance of a palette colour (0..1), without three.js. */
 export function paletteLum(name: PaletteName): number {
@@ -58,6 +58,8 @@ const DYE_PIP: Readonly<Record<string, PaletteName>> = { red: 'red', yellow: 'go
 /** S4: the pattern of each SHAPE (the shape drawn on the material's pip) and its pattern colours, best first. */
 const FORM_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { stairs: 'steps', slab: 'ledges', post: 'pillars' };
 const FORM_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { stairs: ['dusk', 'tan', 'cream'], slab: ['navy', 'silver', 'white'], post: ['night', 'oak', 'butter'] };
+/** S5: the charred pip of an ember seed (one step darker, so the orange cracks show). */
+const CHARRED_PIP: Partial<Record<PaletteName, PaletteName>> = { steel: 'slate', slate: 'dusk', rose: 'plum', white: 'silver', cream: 'tan', sand: 'tan', navy: 'night', red: 'crimson', ink: 'night' };
 const rowKey = (r: Row): string => `${r[0]}|${[r[1], r[2]].sort().join('+')}|${r[3] ?? ''}`;
 
 /**
@@ -102,6 +104,19 @@ function derivedAll(): Map<string, Row> {
       const show = (c: string): c is PaletteName => isPaletteName(c) && c !== a && contrast(lifted(a, 0.035), lifted(c, 0.03)) >= 1.6 && !taken.has(rowKey([pattern, a, c, mat[3]]));
       const b = [...(FORM_SEED_COLORS[form.form] ?? []), mat[2], 'white', 'ink', ...SPARE_SEED_COLORS, 'butter', 'lime', 'cyan', 'rose'].find(show) as PaletteName | undefined ?? 'white';
       derivedRows.set(`${block}_seed`, [pattern, a, b, mat[3]]);
+      continue;
+    }
+    if (isRareWork(cell.w)) {
+      // S5 RARE WORKS: the root material's base colour and tree, the rare work's pattern (frost stars, ember cracks, gold rings) in the
+      // rare work's own colour first, else the next that shows and keeps the whole pip apart from every other seed
+      const pattern = WORK_SEED_PATTERN[cell.w];
+      if (!rootRow || !pattern || !isPaletteName(rootRow[1])) continue;
+      // an ember seed is CHARRED a step (like its block), so the glowing orange cracks stand out on it
+      const a = cell.w === 'ember' ? CHARRED_PIP[rootRow[1]] ?? rootRow[1] : rootRow[1];
+      const taken = new Set([...Object.values(SEED_LOOK_ROWS), ...derivedRows.values()].map(rowKey));
+      const show = (c: string): c is PaletteName => isPaletteName(c) && c !== a && contrast(lifted(a, 0.035), lifted(c, 0.03)) >= 1.6 && !taken.has(rowKey([pattern, a, c, rootRow[3]]));
+      const b = [...(WORK_SEED_COLORS[cell.w] ?? []), 'white', 'ink', ...SPARE_SEED_COLORS, 'butter', 'lime', 'cyan', 'rose'].find(show) as PaletteName | undefined ?? 'white';
+      derivedRows.set(`${block}_seed`, [pattern, a, b, rootRow[3]]);
       continue;
     }
     const colors = WORK_SEED_COLORS[works[0]!];

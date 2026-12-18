@@ -9,7 +9,7 @@
 //   BURST     a break throws rank-coloured sparks (rare 6, ultra rare 12, legendary 18).
 // RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): rare sky, ultra rare orchid, legendary gold (cycling hue).
 // RANK_COLORS (config, 2D borders) are their darker siblings navy / plum / gold. docs/NOTES.md RARE BLOCK LOOK.
-import { formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { familyCell, formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
 
 export type RareEmblem = 'cracks' | 'flake' | 'facets' | 'glyph' | 'rivets' | 'vein' | 'bubble' | 'moss' | 'star' | 'glint';
 export type RareMotes = 'embers' | 'flakes' | 'sparks' | 'motes' | 'none';
@@ -104,6 +104,17 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   green_porcelain: ['glint', 'green', 'white', 'none'],
   purple_porcelain: ['glint', 'orchid', 'white', 'none'],
   black_porcelain: ['glint', 'silver', 'white', 'none'],
+  // SPLICE TREE S5: the three scarce agents (their works below wear the same emblem)
+  rime: ['flake', 'white', 'cyan', 'flakes'],
+  cinder: ['cracks', 'orange', 'butter', 'embers'],
+  gilt: ['vein', 'gold', 'butter', 'sparks'],
+};
+
+/** SPLICE TREE S5: every block of a RARE work wears its work's emblem: frost flakes (rimed), glowing cracks and rising embers (ember), gold sparks (gilded). */
+const WORK_FX: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteName, RareMotes]>> = {
+  frosted: ['flake', 'white', 'cyan', 'flakes'],
+  ember: ['cracks', 'orange', 'butter', 'embers'],
+  gilded: ['glint', 'gold', 'butter', 'sparks'],
 };
 
 const FORM_GLINT = ['glint', 'butter', 'white', 'none'] as const;
@@ -121,7 +132,8 @@ export function rareFxOf(id: string): RareFx | null {
       // SPLICE TREE S4: a rare SHAPE (stairs, slab, post) wears its material's emblem (marble's gold vein); a shape made rare by depth
       // (stone brick stairs: a common material) a butter glint
       const form = formOf(id);
-      const row = TABLE[id] ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
+      const work = familyCell(id)?.w;
+      const row = TABLE[id] ?? (work ? WORK_FX[work] : undefined) ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
       const hot = rank !== 'rare';
       out = {
         rank,

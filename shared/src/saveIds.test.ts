@@ -18,6 +18,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   63: '748:c4224be6', // + MI-15 HEARTH SUPPER: 8 furniture types (log basket ... ember punch bowl)
   64: '850:1c86531a', // + SPLICE TREE S4: 51 blocks (slate, tread, ledge, stake, 47 stairs / slabs / posts) and their 51 seeds
   65: '865:cfa91429', // + BIG-LAND-4 WILD FINDS: 15 blocks (wild bush ... ice crystal, fairy cap), no seeds (s4 + finds)
+  66: '911:746d4e8f', // + SPLICE TREE S5: 23 blocks (rime, cinder, gilt, 20 rimed / ember / gilded blocks) and their 23 seeds
 };
 
 describe('old client guard', () => {
@@ -167,6 +168,26 @@ describe('old client guard', () => {
     s.realm = { ...s.realm, wild: { '40,40': 900 }, ringDay: 3 };
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 63;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+});
+
+describe('SPLICE TREE S5 save', () => {
+  it('a SAVE 65 save loads at 66 unchanged, and the scarce agents, the rare works and their seeds survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'rimed_stone', hits: 0, hitAt: 0 }, { id: 'gilded_marble', hits: 0, hitAt: 0 }];
+    hotel.blocks['6,5'] = [{ id: 'ember_brick', hits: 0, hitAt: 0 }];
+    hotel.plants['7,7'] = { seed: 'cinder_seed', plantedAt: 0, readyAt: 1 };
+    s.realm.plants['3,4,3'] = { seed: 'gilded_slate_seed', plantedAt: 0, readyAt: 1 };
+    s.player.materials.rime_seed = 1;
+    s.player.materials.gilt = 2;
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 65;
     const r = readSave(JSON.stringify(file));
     expect(r.ok && r.dropped).toBe(0);
     expect(r.ok && r.migrated).toBe(true);

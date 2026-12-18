@@ -284,6 +284,13 @@ madder + woad, gall ink (black) = a secondary + the primary it lacks (3 recipes)
 the undyed material (chalk pairs with old materials are locked, so no white pigment). Details NOTES SPLICE TREE S3.
 ### S4: forms (stairs, slab, post) + palette compaction and the spoken refusal.
 ### S5: the rare works (chequer, frosted, ember, gilded) with their scarce agents: the part that must look and be rare.
+BUILT 19 Dec on feat/splice-19dec (SAVE 66), 23 blocks, chequer NOT built: chequer = polished + a second polished material, and every pair of
+two S1-S4 seeds is locked (splice.lock.json), so it needs a new agent seed (owner pick). Agents are FOUND only (no recipe, never multiply,
+no pack, WILD_SEEDS): rime (rare) on wild stone / granite with air above, cinder ('Live cinder', ultra rare; cinder_block was taken) beside
+lava, gilt (ultra rare) at y <= 2, on the same one terrain roll after REALM_TERRAIN_SEEDS (config REALM_AGENT_FINDS). Work 'frosted' makes
+'rimed_*' (frosted_stone is a BIG-LAND-4 wild find): stone, granite, slate, chalk, marble, glass, stone bricks; ember: stone, granite, slate,
+flint, brick, stone bricks; gilded: marble, granite, porcelain, obsidian, slate, bog oak, terracotta. Ember and gilded get minHardness 7 (the
+old ultra rare range). Book grid family 'rare' (Rare works). Details NOTES SPLICE TREE S5.
 ### S6: new specials on top of worked blocks and one deeper legendary step (RL1: never cheaper than Hearthstar and Moonwell).
 Each of S2-S6 is one batch, one SAVE bump, one contact sheet.
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import baseData from '../data/blocks.json';
-import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, formOf, isDyeWork, isFamilyBlock, isFamilySeed, isFormWork, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
+import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, formOf, isDyeWork, isFamilyBlock, isFamilySeed, isFormWork, isRareWork, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
 import { BLOCK_TYPES, getBlockType } from './blockTypes.ts';
-import { REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from './config.ts';
+import { REALM_AGENT_FINDS, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS, WILD_SEEDS } from './config.ts';
 import { getMaterialType } from './materials.ts';
 import { packPool } from './packs.ts';
 import { placedKind, realmNoTop, realmShapeOf } from './realm/kinds.ts';
@@ -18,7 +18,7 @@ const seed = (id: string): SeedId => `${id}_seed` as SeedId;
 
 describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
   it('adds 24 + 39 blocks after the 80 of blocks.json, every one new, specialOnly, with its own seed', () => {
-    expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40 + 51); // S1 + S2 + S3 + S4
+    expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40 + 51 + 23); // S1 + S2 + S3 + S4 + S5
     expect(BLOCK_TYPES.slice(80, 80 + FAMILY_BLOCKS.length).map((b) => b.id)).toEqual(FAMILY_BLOCKS.map((b) => b.id));
     for (const b of FAMILY_BLOCKS) {
       expect(OLD.has(b.id), b.id).toBe(false);
@@ -63,7 +63,7 @@ describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
     const old = new Set(SPLICE_RECIPES.map((r) => pairKey(r.a, r.b)));
     const keys = FAMILY_RECIPES.map((r) => pairKey(r.a, r.b));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33 + 6 + 33 + 3 + 47); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells; S3: 6 mixes + 33 dyed; S4: 3 form agents + 47 shapes
+    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33 + 6 + 33 + 3 + 47 + 20); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells; S3: 6 mixes + 33 dyed; S4: 3 form agents + 47 shapes; S5: 20 rare works (the agents are found)
     for (const r of FAMILY_RECIPES) {
       expect(isFamilySeed(r.a) || isFamilySeed(r.b), `${r.a} + ${r.b}`).toBe(true);
       expect(old.has(pairKey(r.a, r.b))).toBe(false);
@@ -104,7 +104,8 @@ describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
       expect(b.baseValue, b.id).toBeLessThanOrEqual(Math.max(...same.map((o) => o.baseValue)));
       if (b.growMs !== undefined) expect(old.some((o) => o.basic && o.growMs === b.growMs), b.id).toBe(true);
     }
-    for (const w of Object.values(BLOCK_WORKS)) expect(getBlockType(w.agent).rank).toBe('common');
+    // S5: only a RARE work's agent is scarce (rare or ultra rare, found, never multiplies); every other agent is common
+    for (const w of Object.values(BLOCK_WORKS)) expect(getBlockType(w.agent).rank === 'common', w.agent).toBe(w.rare !== true);
   });
 
   it('a Book rule card opens with the first block of a work and names only what was found', () => {
@@ -178,7 +179,7 @@ describe('the splice tree S2: wood and made materials, tiles / carved / weathere
 
   it('the Block works grids: one per root family, rows = materials, columns = the works used there; every cell once', () => {
     const grids = worksGrids({ parquet: { count: 1 } });
-    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal', 'dyed', 'forms']);
+    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal', 'dyed', 'forms', 'rare']);
     const wood = grids.find((g) => g.family === 'wood')!;
     expect(wood.works).toEqual(['tiles', 'carved', 'weathered']);
     const planks = wood.rows.find((r) => r.material === 'planks')!;
@@ -287,7 +288,7 @@ describe('the splice tree S3: pigments, colour mixing and the dyed families (doc
 });
 
 describe('the splice tree S4: shapes (stairs, slab, post) on 17 materials (docs/PLAN-SPLICE-TREE.md 2.2 FORMS)', () => {
-  const s4 = FAMILY_BLOCKS.slice(24 + 39 + 40);
+  const s4 = FAMILY_BLOCKS.slice(24 + 39 + 40, 24 + 39 + 40 + 51);
   const forms = FAMILY_CELLS.filter((c) => isFormWork(c.w));
   it('51 new blocks: slate multiplies (wild granite, Block Seeds Pack); the form agents tread, ledge and stake are spliced from slate', () => {
     expect(s4).toHaveLength(51);
@@ -379,5 +380,83 @@ describe('the splice tree S4: shapes (stairs, slab, post) on 17 materials (docs/
     expect(realmShapeOf('granite')).toBeNull();
     for (const k of ['granite_slab@h', 'granite_post', 'granite_stairs@0']) expect(realmNoTop(k), k).toBe(true);
     expect(realmNoTop('granite')).toBe(false);
+  });
+});
+
+describe('the splice tree S5: the rare works rimed / ember / gilded and their scarce found agents (docs/PLAN-SPLICE-TREE.md 2.2 WORKS)', () => {
+  const s5 = FAMILY_BLOCKS.slice(24 + 39 + 40 + 51);
+  const rare = FAMILY_CELLS.filter((c) => isRareWork(c.w));
+  it('23 new blocks: rime (rare), cinder and gilt (ultra rare) are FOUND: no recipe, never multiply, in no pack; 20 cells', () => {
+    expect(s5).toHaveLength(23);
+    expect(s5.slice(0, 3).map((b) => b.id)).toEqual(['rime', 'cinder', 'gilt']);
+    expect(s5.slice(0, 3).map((b) => b.rank)).toEqual(['rare', 'ultra_rare', 'ultra_rare']);
+    const seedsPack = new Set(packPool('seeds').map((i) => i.id));
+    const blocksPack = new Set(packPool('blocks').map((i) => i.id));
+    for (const id of ['rime', 'cinder', 'gilt']) {
+      const b = getBlockType(id);
+      expect(b.basic === true || b.spliceOnly === true, id).toBe(false);
+      expect(seedsPack.has(seed(id)) || blocksPack.has(id), id).toBe(false);
+      expect(FAMILY_RECIPES.some((r) => r.result === seed(id)), id).toBe(false);
+      expect((WILD_SEEDS as readonly string[]).includes(seed(id)), id).toBe(true);
+      expect(isStarterSeed(seed(id)), id).toBe(true);
+    }
+    expect(Object.keys(BLOCK_WORKS).filter(isRareWork)).toEqual(['frosted', 'ember', 'gilded']);
+    expect(rare).toHaveLength(20);
+    for (const c of rare) {
+      expect(c.existing, c.id).toBeUndefined();
+      expect(spliceResult(seed(c.m), seed(BLOCK_WORKS[c.w]!.agent)), c.id).toBe(seed(c.id));
+      expect(blocksPack.has(c.id) || seedsPack.has(seed(c.id)), c.id).toBe(false);
+    }
+  });
+
+  it('rank = the work: rimed is rare, ember and gilded are ultra rare (precious) and never softer than the old ultra rare blocks', () => {
+    for (const c of rare) {
+      const b = getBlockType(c.id);
+      expect(b.rank, c.id).toBe(c.w === 'frosted' ? 'rare' : 'ultra_rare');
+      if (b.rank === 'ultra_rare') expect(b.hardness, c.id).toBeGreaterThanOrEqual(7);
+    }
+    expect(seedRank('rimed_stone_seed')).toBe('rare');
+    expect(seedRank('gilded_bog_oak_seed')).toBe('ultra_rare');
+    expect(getBlockType('rimed_stone').name).toBe('Rimed stone');
+    expect(getBlockType('ember_slate').name).toBe('Ember slate');
+    expect(getBlockType('gilded_granite').name).toBe('Gilded granite');
+  });
+
+  it('the scarce agents ride the ONE terrain roll past the old table: rime on open rock, cinder beside lava, gilt deep down; nothing else moves', () => {
+    const run = (kind: string, x: number, spot?: { sky: boolean; lava: boolean; y: number }): Record<string, number> => {
+      const m: Record<string, number> = {};
+      let draws = 0;
+      terrainSeed(kind, m, () => (draws++, x), spot);
+      expect(draws).toBeLessThanOrEqual(1);
+      return m;
+    };
+    const base = REALM_BLOCK_DROPS.common.seed; // the old table fills [0, 0.05)
+    const buried = { sky: false, lava: false, y: 5 };
+    expect(run('t:stone', 0, { sky: true, lava: true, y: 1 })).toEqual({ chalk_seed: 1 }); // the old finds come first
+    expect(run('t:stone', base, buried)).toEqual({});
+    expect(run('t:stone', base, { sky: true, lava: false, y: 5 })).toEqual({ rime_seed: 1 });
+    expect(run('t:granite', base, { sky: false, lava: true, y: 5 })).toEqual({ cinder_seed: 1 });
+    expect(run('t:stone', base, { sky: false, lava: false, y: 2 })).toEqual({ gilt_seed: 1 });
+    expect(run('t:stone', base, { sky: false, lava: false, y: 3 })).toEqual({});
+    expect(run('t:stone', base)).toEqual({}); // no spot (an old caller): the old table only
+    expect(run('t:dirt', base, { sky: true, lava: true, y: 1 })).toEqual({});
+    // all three at once stack in config order: rime, then cinder, then gilt
+    const all = { sky: true, lava: true, y: 1 };
+    const [r, c] = REALM_AGENT_FINDS.map((f) => f.chance);
+    expect(run('t:stone', base + r! + 0.0001, all)).toEqual({ cinder_seed: 1 });
+    expect(run('t:stone', base + r! + c! + 0.0001, all)).toEqual({ gilt_seed: 1 });
+    for (const f of REALM_AGENT_FINDS) expect(f.chance, f.seed).toBeLessThan(REALM_BLOCK_DROPS.common.seed);
+  });
+
+  it('the Book: one Rare works grid (columns Rime / Ember / Gilt); the rule card says makes', () => {
+    const g = worksGrids({ ember_stone: { count: 1 } }).find((x) => x.family === 'rare')!;
+    expect(g.works).toEqual(['frosted', 'ember', 'gilded']);
+    expect(g.rows.find((r) => r.material === 'stone')!.cells).toEqual([{ id: 'rimed_stone', found: false }, { id: 'ember_stone', found: true }, null]);
+    expect(g.rows.find((r) => r.material === 'slate')!.cells.every((c) => c !== null)).toBe(true);
+    expect(FAMILY_LABELS.rare).toBe('Rare works');
+    expect([WORK_LABELS.frosted, WORK_LABELS.ember, WORK_LABELS.gilded]).toEqual(['Rime', 'Ember', 'Gilt']);
+    const name = (id: string): string => getMaterialType(id as never).name;
+    const cards = workRuleCards({ ember_stone: { count: 1, firstSeenAt: 0 } }, name);
+    expect(workRuleLine(cards[0]!, name)).toMatch(/^Live cinder makes ember blocks: Stone block \(Ember stone\), Rose granite \?/);
   });
 });

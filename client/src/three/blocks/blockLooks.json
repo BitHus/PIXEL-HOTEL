@@ -119,5 +119,9 @@
   "slate": { "pattern": "stone", "base": "slate", "detail": "navy", "top": "steel", "mortar": "night", "overlay": "bands" },
   "tread": { "pattern": "herringbone", "base": "tan", "detail": "dusk", "top": "sand" },
   "ledge": { "pattern": "coping", "base": "silver", "detail": "navy", "top": "white", "mortar": "steel" },
-  "stake": { "pattern": "logs", "base": "oak", "detail": "night", "top": "walnut" }
+  "stake": { "pattern": "logs", "base": "oak", "detail": "night", "top": "walnut" },
+  "_s5": "SPLICE TREE S5: the three scarce agents: rime (a block of hoarfrost crystal), live cinder (black coals in glowing seams, a real light), gilt (a gold nugget block); their works (rimed / ember / gilded) are derived (blockLooks.ts derivedLook)",
+  "rime": { "pattern": "crystal", "base": "white", "detail": "cyan", "top": "white", "overlay": "rime", "shine": 0.7 },
+  "cinder": { "pattern": "cobble", "base": "ink", "detail": "dusk", "top": "night", "mortar": "orange", "overlay": "embers", "glow": 0.9, "glowOnly": ["orange", "butter"], "light": true },
+  "gilt": { "pattern": "nodule", "base": "gold", "detail": "butter", "top": "butter", "mortar": "rust", "shine": 0.9 }
 }

@@ -130,6 +130,9 @@
     "slate_seed": ["flakes", "navy", "silver", "gumdrop"],
     "tread_seed": ["steps", "tan", "dusk", "tiers"],
     "ledge_seed": ["ledges", "silver", "navy", "tiers"],
-    "stake_seed": ["pillars", "oak", "night", "fork"]
+    "stake_seed": ["pillars", "oak", "night", "fork"],
+    "rime_seed": ["flakes", "white", "sky", "tiers"],
+    "cinder_seed": ["checks", "ink", "orange", "fork"],
+    "gilt_seed": ["bricks", "gold", "rust", "gumdrop"]
   }
 }

@@ -485,6 +485,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // cattails, pebbles, driftwood, a pearl shell, pine shrub, frost fern, frosted stone, ice crystal, the fairy cap): an older build would
   // drop them (OLD CLIENT GUARD, saveIds.test.ts). realm.wild and realm.ringDay are optional fields (saveRepair.ts checks them).
   64: (state) => state,
+  // 65 -> 66 (SPLICE TREE S5, 19 Dec): no shape change. 23 blocks (the scarce agents rime, cinder, gilt and 20 rimed / ember / gilded
+  // blocks) and their 23 seeds: an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
+  65: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;
