@@ -3,7 +3,7 @@
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
   BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
-  CLOTHING, CLOTHING_SETS, RECIPES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
+  CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
 } from '@pixel-hotel/shared';
@@ -112,6 +112,14 @@ export function buildItemLinks(): Index {
       push(ix.madeFrom, p.id, item(p.needs, 'Upgrades'));
       push(ix.usedIn, p.needs, item(p.id, 'Upgrade'));
     }
+  }
+  // FITTINGS: the things dug up (pick) or caught (rod) that a Forge fitting uses up.
+  for (const u of PICK_UPGRADES) {
+    for (const [k, n] of Object.entries(u.finds)) push(ix.usedIn, k, { text: u.name, note: `Pick fitting at the Forge, needs ${n}` });
+  }
+  for (const u of ROD_UPGRADES) {
+    for (const [k, n] of Object.entries(u.fish)) push(ix.usedIn, k, { text: u.name, note: `Rod fitting at the Forge, needs ${n}` });
+    push(ix.usedIn, u.thing, { text: u.name, note: 'Rod fitting at the Forge' });
   }
   for (const id of ['granite', 'granite_seed']) push(ix.foundIn, id, { text: 'Your Land', note: 'Wild pink boulders' });
   for (const id of ['dirt_seed', 'stone_seed']) push(ix.foundIn, id, { text: 'Your Land', note: id === 'dirt_seed' ? 'Break dirt or grass' : 'Break stone' });

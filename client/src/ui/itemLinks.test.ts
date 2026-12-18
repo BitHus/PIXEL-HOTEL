@@ -165,3 +165,15 @@ describe('itemLinks', () => {
     expect(clipLines([1]).more).toBe(0);
   });
 });
+
+describe('pick and rod fittings on item cards', () => {
+  it('bone, crystal, marble, quartz, obsidian list a pick fitting', () => {
+    for (const id of ['bone', 'marble', 'crystal', 'quartz', 'obsidian']) {
+      expect(itemLinks(id).usedIn.some((l) => /Pick fitting/.test(l.note ?? ''))).toBe(true);
+    }
+  });
+  it('rod fitting fish and things list their fitting', () => {
+    expect(itemLinks('silver_dace').usedIn.some((l) => /Rod fitting/.test(l.note ?? ''))).toBe(true);
+    expect(itemLinks('cork_float').usedIn.some((l) => /Rod fitting/.test(l.note ?? ''))).toBe(true);
+  });
+});

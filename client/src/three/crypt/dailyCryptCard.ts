@@ -7,6 +7,7 @@ import { confirmBuy } from '../../ui/confirmBuy.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { createLunchPicker } from '../../ui/lunchPicker.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
+import { elderEntryLine } from './entryLines.ts';
 import { tripEntryLine } from '../core/tripCard3d.ts';
 import './dailyCrypt3d.css';
 
@@ -51,8 +52,10 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, before?: () => 
   const p = await api.getPlayer();
   const free = p.wallet.gems < DUNGEON_KEY_COST;
   const aim = tripEntryLine(p, 'crypt');
+  const elder = elderEntryLine();
   const detail =
     (free ? `A free run, because you have less than 10 ${moneyWords()}. Fight, open chests, bring the loot home.` : `The key costs 10 ${moneyWords()}. Fight, open chests, bring the loot home.`) +
+    (elder ? ` ${elder}` : '') +
     (aim ? ` ${aim}` : '');
   const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
   const choice = createRunChoice(await api.getDailyCrypt());

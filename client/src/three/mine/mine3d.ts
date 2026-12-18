@@ -44,6 +44,7 @@ import { createFightButtons3d } from '../crypt/fightButtons3d.ts';
 import { RenderClock, TickTrail, TickTrails } from '../crypt/tickTrail.ts';
 import { HitLabel } from '../blocks/hitLabel.ts';
 import { createMineHud3d } from './mineHud3d.ts';
+import { MINE_FINDS_LINE } from '../crypt/entryLines.ts';
 import { tripCard, tripEntryLine, type TripCard } from '../core/tripCard3d.ts';
 import { mineBlockLook } from './mineLooks.ts';
 import { MineMap3d } from './mineMap3d.ts';
@@ -918,7 +919,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const deepest = p.mineDeepest ?? 1;
       const lift = liftPicker(liftDepths(p), deepest);
       const aim = tripEntryLine(p, 'mine');
-      if (!(await confirmBuy(h.ui, { name: 'The mine', detail: aim ? `${detail} ${aim}` : detail, price: null, yes: 'Enter', extra: lift.el }))) return;
+      if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
       const r = await api.mineStart(lift.depth());
       if (!r) return toast('The mine cannot be entered now.');
       await enter(r, false);
