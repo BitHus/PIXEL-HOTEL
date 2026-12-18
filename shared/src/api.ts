@@ -333,6 +333,8 @@ export interface FarmView {
   /** Soil cells with nothing planted. */
   free: number;
   at: number;
+  /** FH-C1: ripe and growing plants on your land (realm/plants.ts landRipeCounts). */
+  land?: { ripe: number; growing: number };
 }
 
 /** One tree as the client sees it (step 9f). */

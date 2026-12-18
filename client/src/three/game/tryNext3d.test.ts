@@ -1,6 +1,6 @@
 ﻿import { afterEach, describe, expect, it } from 'vitest';
 import { tryNext, type StageView, type TryNextFacts } from '@pixel-hotel/shared';
-import { nextLandGoals } from './tryNext3d.ts';
+import { goToLand, nextLandGoals } from './tryNext3d.ts';
 import { setStageView } from './stageStore.ts';
 import { travelPins } from './travelMap3d.ts';
 
@@ -40,5 +40,24 @@ describe('Try next land destinations', () => {
     expect(loops(old, false)).toEqual(['brew', 'cook', 'plant']);
     expect(loops(opened, true)).toEqual(['brew', 'cook', 'quest']);
     expect(loops(locked, false)).toEqual(['brew', 'cook', 'quest']);
+  });
+});
+
+describe('FH-C1 land plants in Try next and the welcome card', () => {
+  it('passes the land counts only while the land is open', () => {
+    const land = { ripe: 2, growing: 0 };
+    expect(nextLandGoals(null, {}, old, false, land).land).toEqual(land);
+    expect(nextLandGoals(null, {}, locked, false, land).land).toBeNull();
+    expect(nextLandGoals(null, {}, old, false).land).toBeNull();
+    expect(tryNext({ now: 0, commissions: null, brews: [], cooks: [], quests: [], book: [], gear: [], ...nextLandGoals(null, {}, old, false, land) })[0]).toMatchObject({ go: 'land' });
+  });
+
+  it('goToLand says the garden door when the land door is on, else opens the Travel map', () => {
+    const calls: string[] = [];
+    const panels = { close: () => calls.push('close'), show: (n: string) => calls.push(`show:${n}`) } as unknown as Parameters<typeof goToLand>[0]['panels'];
+    const toast = ((t: string) => calls.push(t)) as unknown as Parameters<typeof goToLand>[0]['toast'];
+    goToLand({ panels, toast, landDoor: true }, 'then punch the ripe plants');
+    goToLand({ panels, toast, landDoor: false });
+    expect(calls).toEqual(['close', 'Take the garden door in your tavern, then punch the ripe plants.', 'show:travel', 'Pick Your land on the map, then plant your seeds.']);
   });
 });

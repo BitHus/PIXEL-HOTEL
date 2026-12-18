@@ -42,6 +42,15 @@ describe('awaySummary (welcome back card)', () => {
     expect(r.lines.map((l) => l.kind)).toEqual(['farm', 'lakeside']);
   });
 
+  it('FH-C1: lists plants that ripened on your land on their own line', () => {
+    let s = base();
+    s = { ...s, realm: { ...s.realm, plants: { '1,8,1': { seed: 'turnip_seed' as never, plantedAt: T0 - H, readyAt: T0 + H }, '2,8,1': { seed: 'turnip_seed' as never, plantedAt: T0 - H, readyAt: T0 + 2 * H }, '3,8,1': { seed: 'turnip_seed' as never, plantedAt: T0 - 2 * H, readyAt: T0 - H } } } };
+    const r = awaySummary(s, T0, T0 + 4 * H);
+    const land = r.lines.find((l) => l.kind === 'land')!;
+    expect(land.count).toBe(2);
+    expect(land.text).toBe('2 plants are ripe on your land.');
+  });
+
   it('lists the lost-and-found drops from the ledger, and a new claw day', () => {
     let s = base();
     s = { ...s, ledger: [{ id: 1, at: T0 + H, playerId: 1, reason: 'pickup', goldDelta: 0, note: 'expired block_break' }] };

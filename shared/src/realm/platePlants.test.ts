@@ -14,7 +14,7 @@ import { bonusesOf } from '../skillRules.ts';
 import { R_BEDROCK, getCell } from './grid.ts';
 import { placeRealmBlock } from './place.ts';
 import { platePlots } from './plate.ts';
-import { hitRealmPlant, isRealmCrop, plantRealmSeed, realmPlantCapProblem, realmPlantCounts, realmPlantProblem, spliceRealmSeed } from './plants.ts';
+import { hitRealmPlant, isRealmCrop, landRipeCounts, plantRealmSeed, realmPlantCapProblem, realmPlantCounts, realmPlantProblem, spliceRealmSeed } from './plants.ts';
 import { always, realmKit } from './testKit.ts';
 import { basinOf, pourBucket } from './water.ts';
 
@@ -141,5 +141,14 @@ describe('LAND PLATE S4: the caps (plate only)', () => {
         expect(tree).toBe(t >= REALM_PLATE_SEED_TREE_CAP ? 'too_many_seed_trees' : null);
       }),
     );
+  });
+});
+
+describe('FH-C1 landRipeCounts', () => {
+  it('counts ripe (now >= readyAt) and growing plants; no plants = zero', () => {
+    const plants = { ...many(2, 'turnip_seed', 0), '9,9,9': { seed: 'turnip_seed' as Plant['seed'], plantedAt: 0, readyAt: 500 } };
+    expect(landRipeCounts(plants, 1)).toEqual({ ripe: 2, growing: 1 });
+    expect(landRipeCounts(plants, 500)).toEqual({ ripe: 3, growing: 0 });
+    expect(landRipeCounts(undefined, 1)).toEqual({ ripe: 0, growing: 0 });
   });
 });

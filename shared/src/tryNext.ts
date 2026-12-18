@@ -29,6 +29,8 @@ export interface TryNextFacts {
   cooks: readonly { readyAt: number }[];
   /** getFarm(): ripe plants waiting, plants still growing. */
   farm: { ripe: number; growing: number } | null;
+  /** FH-C1: getFarm().land: ripe and growing plants on your land (absent / null = none or the land is not open yet). */
+  land?: { ripe: number; growing: number } | null;
   /** getQuestBoard() daily + event rows (claimed rows are ignored; a ready row is a goal at 0). */
   quests: readonly { text: string; progress: number; target: number; claimed: boolean; ready: boolean }[];
   /** bookFacts(player). */
@@ -142,7 +144,9 @@ function candidates(f: TryNextFacts): TryNextGoal[] {
   // T14-2: the bar would run dry with nothing to brew: name the missing crop and the Seed Barrow (or the seeds already in the bag).
   if (f.supply) add({ loop: 'supply', go: f.supply.go, atBar: true, remaining: 0.2, title: f.supply.title, why: f.supply.why });
 
-  if (f.farm && f.farm.ripe > 0) add({ loop: 'plant', go: 'travel', atBar: false, remaining: 0.05, title: 'Harvest ripe plants', why: `${plural(f.farm.ripe, 'plant')} full grown and waiting for a punch.` });
+  // FH-C1: the land is where the first hour farms; its ripe plants are a goal of their own (one 'plant' goal at most: the land first, else the farm room).
+  if (f.land && f.land.ripe > 0) add({ loop: 'plant', go: 'land', atBar: false, remaining: 0.04, title: 'Harvest your land', why: `${plural(f.land.ripe, 'plant')} ripe on your land, waiting for a punch.` });
+  else if (f.farm && f.farm.ripe > 0) add({ loop: 'plant', go: 'travel', atBar: false, remaining: 0.05, title: 'Harvest ripe plants', why: `${plural(f.farm.ripe, 'plant')} full grown and waiting for a punch.` });
 
   const open = f.quests.filter((q) => !q.claimed && q.target > 0);
   const ready = open.find((q) => q.ready);

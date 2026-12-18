@@ -31,6 +31,8 @@ export interface TryNext3dHooks {
   toast: Toast;
   /** One-world mode hides the land pin on Travel. */
   oneWorld?: boolean;
+  /** FH-C1: the tavern's garden door opens the land (oneWorld.ts landDoorOn): Go on a land goal says the way instead of opening the map. */
+  landDoor?: boolean;
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
   /** Opens the tavern's commission board. */
   openCommissions(): void;
@@ -38,9 +40,20 @@ export interface TryNext3dHooks {
 
 // T14-2: exclude hidden farm goals before ranking so another goal can fill the third slot.
 // The garden door still reaches land in one-world mode, even though neither pin is shown.
-export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false) {
+export function nextLandGoals(farm: TryNextFacts['farm'], materials: Partial<Record<MaterialId, number>>, stage: StageView, oneWorld = false, land?: TryNextFacts['land']) {
   const landOpen = (!stage.staged || stage.open.includes('land')) && stageOpen('land');
-  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen) };
+  return { farm: landOpen && !oneWorld ? farm : null, supply: supplyGoal(materials, landOpen), land: landOpen ? (land ?? null) : null };
+}
+
+/** FH-C1: the way to your land, for Try next and the welcome card: through the garden door (said as a toast) or the Travel map. */
+export function goToLand(h: { panels: Panels; toast: Toast; landDoor: boolean }, then = 'then plant your seeds'): void {
+  if (h.landDoor) {
+    h.panels.close();
+    h.toast(`Take the garden door in your tavern, ${then}.`);
+  } else {
+    h.panels.show('travel');
+    h.toast(`Pick Your land on the map, ${then}.`);
+  }
 }
 
 export function setupTryNext3d(h: TryNext3dHooks) {
@@ -62,6 +75,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   });
   shell.strip.append(replay);
 
+  const landDoor = (): boolean => !!(h.landDoor || h.oneWorld);
   const go = (g: TryNextGoal): void => {
     if (g.go === 'commissions') h.openCommissions();
     else if (g.go === 'tavern') {
@@ -71,13 +85,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       panels.show('travel');
       toast('Choose the farm on the map to harvest your plants.');
     } else if (g.go === 'land') {
-      if (h.oneWorld) {
-        panels.close();
-        toast('Take the garden door in your tavern, then plant your seeds.');
-      } else {
-        panels.show('travel');
-        toast('Pick Your land on the map, then plant your seeds.');
-      }
+      goToLand({ panels, toast, landDoor: landDoor() }, g.loop === 'plant' ? 'then punch the ripe plants' : 'then plant your seeds');
     } else if (g.go === 'square') {
       // T14-2: the Seed Barrow stands on the castle square, out of the tavern's front door.
       panels.close();
@@ -94,7 +102,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
       commissions: board,
       brews: t.brews,
       cooks: t.cooks,
-      ...nextLandGoals(farm, inv.materials, stage, h.oneWorld),
+      ...nextLandGoals(farm, inv.materials, stage, h.oneWorld, farm.land),
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),
@@ -115,7 +123,7 @@ export function setupTryNext3d(h: TryNext3dHooks) {
         const title = el('div', 'tn-title');
         title.append(goalIcon(g.loop), g.title);
         text.append(title, el('div', 'tn-why', g.why));
-        const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && h.oneWorld);
+        const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && landDoor());
         const label = directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
         const b = el('button', 'btn small tn-go', label);
         b.type = 'button';

@@ -40,6 +40,15 @@ export function realmPlantCounts(plants: Readonly<Record<string, Plant>>): { cro
   return { crops, trees };
 }
 
+/** FH-C1: ripe and growing plants on the land (Try next and the welcome card point at the land like at the farm room). */
+export function landRipeCounts(plants: Readonly<Record<string, Plant>> | undefined, now: number): { ripe: number; growing: number } {
+  let ripe = 0;
+  let growing = 0;
+  for (const p of Object.values(plants ?? {})) if (isRipe(p, now)) ripe++;
+  else growing++;
+  return { ripe, growing };
+}
+
 /**
  * The plant caps. A PLATE (gen 3) counts crops (REALM_PLATE_CROP_CAP) and seed trees (REALM_PLATE_SEED_TREE_CAP) apart: a food seed is
  * refused 'too_many_plants' when the crops are full, any other seed 'too_many_seed_trees' when the trees are; without a seed only a full
