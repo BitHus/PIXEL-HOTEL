@@ -26,6 +26,7 @@ export * from './config/realmForage.ts';
 export * from './config/realmLife.ts';
 export * from './config/realmTrees.ts';
 export * from './config/realmWater.ts';
+export * from './config/landCourse.ts';
 export * from './config/claw.ts';
 export * from './config/chat.ts';
 export * from './config/trade.ts';

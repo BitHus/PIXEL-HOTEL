@@ -47,6 +47,8 @@ export * from './pondStock.ts';
 export * from './pondCharm.ts';
 // C3 = toy blocks on the realm grid (song notes, the spring under the feet).
 export * from './toys.ts';
+// PK1 = a parkour course on your land (banner start, lantern checkpoints, call bell finish; nothing paid).
+export * from './landCourse.ts';
 // WG12 = first landmarks (fixed list, found once each, xp + one decor piece).
 export * from './landmarks.ts';
 // DC2 = the Surveyor's tasks (six pure checkers over the own land, the one-time chain; config/surveyor.ts comes with surveyor.ts).
