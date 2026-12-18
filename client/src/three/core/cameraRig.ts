@@ -3,7 +3,7 @@
 // between ISO_ZOOM_MIN and ISO_ZOOM_MAX, and the camera follows the avatar only as far as needed.
 import * as THREE from 'three';
 import { cameraSnap, followShared, rememberYaw, sessionYaw, yawSync } from './cameraPrefs.ts';
-import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout } from './isoCamera.ts';
+import { cameraOffset, clampZoom, DRAG_TURN_RAD_PER_PX, FOLLOW_DEADZONE, followTarget, frameZoom, ISO_DISTANCE, ISO_VIEW_H, ISO_YAW0, panGround, spanZoomFloor, turnAbout, turnSettleTarget } from './isoCamera.ts';
 import { YawCtl } from './yawCtl.ts';
 import { clampPan, FREE_LOOK_OFF, freeLookPan, freeLookStep, RECENTRE_SMOOTH_S } from './freeLook.ts';
 import { FOLLOW_SMOOTH_S, GLIDE_REST_MS, PINCH_ZOOM_SMOOTH_S, smoothDamp, smoothZoom, stepGlide, trackGlide, WHEEL_ZOOM_SMOOTH_S } from './mouseFeel.ts';
@@ -68,6 +68,13 @@ export interface CameraRig {
   faceYaw(yaw: number): void;
   /** TESTER 7 DEC H2: true while a place's own yaw (faceYaw) holds the view; the player's own yaw waits in the session. */
   readonly placeYaw: boolean;
+  /**
+   * T15-6 (tester 15 Dec, 360x780): while the bag drawer is open the whole picture sits this many CSS px higher, so the avatar stands
+   * above the hotbar; 0 = none. Eased; projection and taps follow it (frustum shift).
+   */
+  setLift(px: number): void;
+  /** T15-6: the lift (CSS px) shown now (eased toward the last setLift). */
+  readonly lift: number;
   /** Jumps the view to this ground point (a room change). */
   jumpTo(p: { x: number; z: number }): void;
 }
@@ -114,6 +121,10 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
    * looks elsewhere) and an ease back still turn round the view's middle. A place's own yaw, a frame or a jump turn no pivot.
    */
   let pivotTurn = false;
+  /** T18-1: a player turn ended; when the yaw settles the view eases toward the room's middle (isoCamera turnSettleTarget). */
+  let settleTurn = false;
+  /** T18-1: the settle's goal; it holds the follow target (a guide peek pan in between does not drop it) until reached or the player acts. */
+  let settleAt: { x: number; z: number } | null = null;
   const swing = (before: number): void => {
     const d = yawCtl.yaw - before;
     if (!pivotTurn || d === 0 || !home || look.on || recentring) return;
@@ -124,6 +135,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   };
   let w = 1;
   let h = 1;
+  /** T15-6: the picture lift (CSS px) now and its goal. */
+  let lift = 0;
+  let liftGoal = 0;
   /** SQ2: the place's ground span cap (the zoom floor) and its first-view yaw (null = none / the usual one). */
   let span: number | null = null;
   let homeYaw: number | null = null;
@@ -141,7 +155,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const frustum = (): void => {
     const hh = ISO_VIEW_H / 2;
     const hw = hh * (w / h);
-    Object.assign(camera, { left: -hw, right: hw, top: hh, bottom: -hh });
+    // T15-6: a lift moves the look point up the screen by `lift` CSS px (the frustum slides down under it; before the zoom divide).
+    const o = (lift / h) * ISO_VIEW_H;
+    Object.assign(camera, { left: -hw, right: hw, top: hh - o, bottom: -hh - o });
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
   };
@@ -168,20 +184,25 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     turn(dir) {
       follow();
       ownYaw = null;
+      settleAt = null; // T18-1: a new turn takes the view
       pivotTurn = true;
       yawCtl.nudge(dir, cameraSnap());
+      settleTurn = true;
       keep();
     },
     spin(dir) {
       follow();
       if (dir !== 0) ownYaw = null;
+      settleAt = null; // T18-1: a new turn takes the view
       pivotTurn = true;
       yawCtl.spin(dir, cameraSnap());
+      if (dir === 0) settleTurn = true;
       if (dir === 0) keep();
     },
     rotate(rad) {
       follow();
       if (rad !== 0) ownYaw = null;
+      settleAt = null; // T18-1: a new turn takes the view
       pivotTurn = true;
       const y = yawCtl.yaw;
       yawCtl.rotate(rad, performance.now());
@@ -189,6 +210,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
     },
     rotateEnd() {
+      settleTurn = true;
       yawCtl.end(performance.now(), cameraSnap());
       keep();
     },
@@ -221,6 +243,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     drag(dx) {
       follow();
       if (dx !== 0) ownYaw = null;
+      settleAt = null; // T18-1: a new turn takes the view
       pivotTurn = true;
       const y = yawCtl.yaw;
       yawCtl.rotate(-dx * DRAG_TURN_RAD_PER_PX, performance.now());
@@ -228,6 +251,7 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       place();
     },
     dragEnd() {
+      settleTurn = true;
       yawCtl.end(performance.now(), cameraSnap());
       keep();
     },
@@ -289,6 +313,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       const y0 = yawCtl.yaw;
       yawCtl.update(dtS);
       swing(y0);
+      // T15-6: the bag lift eases (about 0.2 s) and lands on whole px.
+      if (lift !== liftGoal) {
+        lift += (liftGoal - lift) * Math.min(1, dtS * 12);
+        if (Math.abs(liftGoal - lift) < 0.5) lift = liftGoal;
+        frustum();
+      }
       // Eased zoom (wheel / pinch): critically damped in log space.
       if (zoom !== zoomGoal) {
         const z = smoothZoom({ value: zoom, vel: zoomVel }, zoomGoal, zoomSmooth, dtS);
@@ -304,6 +334,17 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       }
       const visible = ISO_VIEW_H / zoom;
       // FREE LOOK: while the player looks around the view stays where they put it; the ease back aims at the avatar itself (centred).
+      // T18-1: a player turn that settled (not dragging, at its goal) with the avatar standing: show the room, not the sky beside it.
+      if (settleTurn && !yawCtl.dragging && yawCtl.spinning === 0 && Math.abs(yawCtl.goal - yawCtl.yaw) < 1e-3) {
+        settleTurn = false;
+        const t = home && !avatar && !look.on && !recentring ? turnSettleTarget(home, bounds, visible * (w / h), visible) : null;
+        settleAt = t;
+      }
+      if (settleAt && (avatar || look.on || recentring)) settleAt = null;
+      if (settleAt) {
+        target = { ...settleAt };
+        if (Math.hypot(settleAt.x - shown.x, settleAt.z - shown.z) < 0.02) settleAt = null;
+      }
       if (recentring && home) target = { ...home };
       else if (avatar && !look.on) target = followTarget(target, avatar, visible * deadzone);
       // The follow: critically damped, so any frame rate gives the same glide (no stop-start).
@@ -358,11 +399,12 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       // The middle of the points lands on the middle of the free rectangle; then slide along the view line down to the ground.
       const mid = r.clone().multiplyScalar((rx0 + rx1) / 2).add(u.clone().multiplyScalar((uy0 + uy1) / 2));
       const ox = free.x + free.w / 2 - w / 2;
-      const oy = free.y + free.h / 2 - h / 2;
+      const oy = free.y + free.h / 2 - (h / 2 - lift); // T15-6: the look point sits `lift` px above the middle
       const c = mid.sub(r.clone().multiplyScalar(ox / ppu)).add(u.clone().multiplyScalar(oy / ppu));
       const t = -c.y / f.y;
       c.add(f.clone().multiplyScalar(t));
       endLook();
+      settleAt = null;
       pivotTurn = false;
       target = { x: c.x, z: c.z };
       shown = { ...target };
@@ -396,8 +438,15 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
     get placeYaw() {
       return ownYaw !== null;
     },
+    setLift(px) {
+      liftGoal = Math.max(0, Math.round(px));
+    },
+    get lift() {
+      return lift;
+    },
     jumpTo(p) {
       endLook();
+      settleAt = null;
       pivotTurn = false;
       target = { ...p };
       shown = { ...p };

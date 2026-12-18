@@ -790,6 +790,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         }
         break;
       case 'unhappy': {
+        // T18-3 (tester 18 Dec): only while the player is in the tavern (it popped up on the land and in the square, where no card can be tapped).
+        const inTavern = roomNow().id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d') && h.panels.open !== 'beach';
+        if (!inTavern) break;
         const hint = spareTrayHint(e.guestId, { guests: previousGuests, tray: store.view.tray });
         if (hint) {
           toast(hint);
