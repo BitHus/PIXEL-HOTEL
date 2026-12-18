@@ -122,6 +122,6 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     parent.appendChild(shade);
     open = finish;
     window.addEventListener('keydown', onKey, true);
-    yes.focus();
+    yes.focus({ preventScroll: true });
   });
 }

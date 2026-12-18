@@ -217,3 +217,9 @@
     grid-template-rows: var(--side-icon) auto;
   }
 }
+
+/* UI 19 Dec: a long entry question (crypt, mine) never fills the phone: the text scrolls inside, buttons stay in view. */
+.confirm-panel { max-height: calc(100dvh - 220px); min-height: 0; }
+.confirm-panel > .confirm-what { align-items: safe center; flex: 0 1 auto; min-height: 56px; overflow-y: auto; -webkit-overflow-scrolling: touch; }
+.confirm-panel > * { flex-shrink: 0; }
+.confirm-panel > .confirm-what { flex-shrink: 1; }
