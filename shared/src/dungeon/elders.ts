@@ -1,15 +1,16 @@
-// C-C ELDER VERSIONS (config/elders.ts, data shared/data/elders.json): on deep crypt floors ONE plain enemy (slime, skeleton or bat; never
-// a mimic, the boss or a new monster) becomes an ELDER: more hp, one harder hit and ONE changed move (creep: walks faster; quick_rest:
-// swings again sooner; straight: never flutters off course). Felled, it always drops a find from its kind's own table and gives
+// C-C ELDER VERSIONS (config/elders.ts, data shared/data/elders.json): on deep crypt floors ONE plain enemy (slime, skeleton or bat; since
+// 19 Dec B also a Wickling or a Tomb Ram; never a mimic, the boss, a bowman or a sentinel) becomes an ELDER: more hp, one harder hit and
+// ONE changed move (creep: walks faster; quick_rest: swings again sooner; straight: never flutters off course; wide_burst: a Wickling's
+// burst reaches further; long_charge: a Tomb Ram's charge runs longer, its drawn lane too). Felled, it always drops a find from its kind's own table and gives
 // ELDER_XP_MULT times the xp (step.ts kill). The pick uses its own rng salt, so the layout's rolls, the other enemies and chests stay.
 // Only a run started with `elders` (bank.ts startRun, ELDER_ENABLED) gets them. Pure.
 
 import elderData from '../../data/elders.json';
-import { ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, type EnemyKind } from '../config.ts';
+import { ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX, type EnemyKind } from '../config.ts';
 import { floorRng, type FloorPlan } from './layoutCommon.ts';
 import type { Enemy } from './run.ts';
 
-export type ElderMove = 'creep' | 'quick_rest' | 'straight';
+export type ElderMove = 'creep' | 'quick_rest' | 'straight' | 'wide_burst' | 'long_charge';
 
 export interface ElderType {
   kind: EnemyKind;
@@ -23,6 +24,8 @@ export interface ElderType {
   restMult?: number;
   /** straight: the chance of a random flutter (the kind's own is used without it). */
   wander?: number;
+  /** wide_burst: multiplier on WICKLING_BURST_PX; long_charge: multiplier on RAM_CHARGE_MAX_PX. */
+  reachMult?: number;
   line: string;
 }
 
@@ -93,4 +96,16 @@ export function elderWander(e: Pick<Enemy, 'kind' | 'elder'>): number {
 /** The xp of a kill (a mimic keeps its own xp, passed in as `base`). */
 export function elderXp(e: Pick<Enemy, 'kind' | 'elder'>, base: number): number {
   return elderOf(e) ? base * ELDER_XP_MULT : base;
+}
+
+/** A Wickling's burst reach (px): a Tallow Elder's reaches further (wide_burst). */
+export function wicklingBurstPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
+  const t = elderOf(e);
+  return t?.move === 'wide_burst' ? Math.round(WICKLING_BURST_PX * (t.reachMult ?? 1)) : WICKLING_BURST_PX;
+}
+
+/** A Tomb Ram's longest charge (px): a Barrow Elder's runs longer (long_charge). */
+export function ramChargeMaxPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
+  const t = elderOf(e);
+  return t?.move === 'long_charge' ? Math.round(RAM_CHARGE_MAX_PX * (t.reachMult ?? 1)) : RAM_CHARGE_MAX_PX;
 }

@@ -26,6 +26,24 @@
       "move": "straight",
       "wander": 0,
       "line": "an old white bat that flies straight at you"
+    },
+    {
+      "kind": "wickling",
+      "name": "Tallow Elder",
+      "hpMult": 2,
+      "hitPlus": 1,
+      "move": "wide_burst",
+      "reachMult": 1.25,
+      "line": "an old fat candle whose burst reaches further"
+    },
+    {
+      "kind": "tomb_ram",
+      "name": "Barrow Elder",
+      "hpMult": 1.4,
+      "hitPlus": 1,
+      "move": "long_charge",
+      "reachMult": 1.3,
+      "line": "an old ram whose charge runs longer"
     }
   ]
 }

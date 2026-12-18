@@ -26,9 +26,9 @@
 import {
   DODGE_ENEMIES_ENABLED,
   NEW_MOBS_ENABLED,
-  RAM_CHARGE_MAX_PX,
   RAM_HIT_PX,
-  WICKLING_BURST_PX,
+  ramChargeMaxPx,
+  wicklingBurstPx,
   DAILY_TWISTS,
   DUNGEON_ROUND,
   ENEMY_TABLES,
@@ -147,12 +147,12 @@ function dodgeInput(run: DungeonRun, clickMs: number): DungeonInput | null {
   // 3.2b: away from a Wickling about to burst, sideways out of a Tomb Ram's lane while it paws or charges.
   for (const e of run.enemies) {
     if (e.hp <= 0) continue;
-    if (e.kind === 'wickling' && e.windupMs > 0 && e.windupMs <= clickMs + 100 && distance(e, p) <= WICKLING_BURST_PX + 6) {
+    if (e.kind === 'wickling' && e.windupMs > 0 && e.windupMs <= clickMs + 100 && distance(e, p) <= wicklingBurstPx(e) + 6) {
       const d = distance(e, p) || 1;
       return { t: 'dodge', dx: (p.x - e.x) / d, dy: (p.y - e.y) / d };
     }
     if (e.kind === 'tomb_ram' && e.aim && ((e.windupMs > 0 && e.windupMs <= clickMs + 100) || (e.charge && !e.charge.hit))) {
-      const left = e.charge ? e.charge.leftPx : RAM_CHARGE_MAX_PX;
+      const left = e.charge ? e.charge.leftPx : ramChargeMaxPx(e);
       if (distToSegment(p, e.x, e.y, e.x + e.aim.dx * left, e.y + e.aim.dy * left) <= RAM_HIT_PX + 8) return { t: 'dodge', dx: -e.aim.dy, dy: e.aim.dx };
     }
   }

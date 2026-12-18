@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { ELDER_ENABLED, ELDER_XP_MULT, ENEMIES } from '../config.ts';
+import { ELDER_ENABLED, ELDER_XP_MULT, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX } from '../config.ts';
 import { seededRng } from '../rng.ts';
-import { applyElders, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor } from './elders.ts';
+import { applyElders, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor, ramChargeMaxPx, wicklingBurstPx } from './elders.ts';
 import { generateFloor } from './generate.ts';
+import { blockCenter, dungeonNavGrid } from './grid.ts';
+import { applyNewMobs, ramLaneOf } from './newMobs.ts';
 import { newRun, type DungeonRun, type Enemy } from './run.ts';
 import { step } from './step.ts';
-import { B, enemyAt, testRun } from './testRun.ts';
+import { B, enemyAt, openMap, testRun } from './testRun.ts';
 
 const elder = (e: Enemy): Enemy => {
   const t = elderTypeOf(e.kind)!;
@@ -14,9 +16,9 @@ const elder = (e: Enemy): Enemy => {
 };
 
 describe('C-C elders: the data and the floors', () => {
-  it('is on; every elder is a plain kind (slime, skeleton, bat) with more hp, one harder hit and one move', () => {
+  it('is on; every elder is a plain kind (slime, skeleton, bat) or a Wickling / Tomb Ram with more hp, one harder hit and one move', () => {
     expect(ELDER_ENABLED).toBe(true);
-    expect(ELDERS.map((x) => x.kind).sort()).toEqual(['bat', 'skeleton', 'slime']);
+    expect(ELDERS.map((x) => x.kind).sort()).toEqual(['bat', 'skeleton', 'slime', 'tomb_ram', 'wickling']);
     for (const t of ELDERS) {
       expect(ENEMIES[t.kind]).toBeDefined();
       expect(t.hpMult).toBeGreaterThan(1);
@@ -25,9 +27,12 @@ describe('C-C elders: the data and the floors', () => {
       if (t.move === 'creep') expect(t.speedMult).toBeGreaterThan(1);
       if (t.move === 'quick_rest') expect(t.restMult).toBeLessThan(1);
       if (t.move === 'straight') expect(t.wander).toBe(0);
+      if (t.move === 'wide_burst' || t.move === 'long_charge') expect(t.reachMult).toBeGreaterThan(1);
     }
     expect(elderTypeOf('bone_king')).toBeNull();
-    expect(elderTypeOf('tomb_ram')).toBeNull();
+    expect(elderTypeOf('ash_bowman')).toBeNull();
+    expect(elderTypeOf('laser_sentinel')).toBeNull();
+    expect(elderTypeOf('twin_ooze')).toBeNull();
   });
 
   it('floor 1 and 2 hold none, floor 3 and deeper one', () => {
@@ -135,5 +140,91 @@ describe('C-C elders: how they fight', () => {
     expect(old.kill).toMatchObject({ t: 'kill', elder: true, xp: ENEMIES.skeleton.xp * ELDER_XP_MULT });
     expect(plain.r.drops?.length ?? 0).toBe(0);
     expect(old.r.drops?.length ?? 0).toBeGreaterThan(0);
+  });
+});
+
+const tick = (r: DungeonRun, n = 1): DungeonRun => {
+  let x = r;
+  for (let i = 0; i < n; i++) x = step(x, [], 100, seededRng(3 + i));
+  return x;
+};
+
+describe('C-C 19 Dec B: the Tallow Elder (Wickling) and the Barrow Elder (Tomb Ram)', () => {
+  it('the pure reach helpers: an elder reaches further, a plain one and another elder kind keep the config value', () => {
+    const wick = elder(enemyAt(1, 0, 0, 'wickling'));
+    const ram = elder(enemyAt(2, 0, 0, 'tomb_ram'));
+    expect(wicklingBurstPx(wick)).toBe(Math.round(WICKLING_BURST_PX * elderTypeOf('wickling')!.reachMult!));
+    expect(wicklingBurstPx(wick)).toBeGreaterThan(WICKLING_BURST_PX);
+    expect(wicklingBurstPx(enemyAt(3, 0, 0, 'wickling'))).toBe(WICKLING_BURST_PX);
+    expect(ramChargeMaxPx(ram)).toBe(Math.round(RAM_CHARGE_MAX_PX * elderTypeOf('tomb_ram')!.reachMult!));
+    expect(ramChargeMaxPx(ram)).toBeGreaterThan(RAM_CHARGE_MAX_PX);
+    expect(ramChargeMaxPx(enemyAt(4, 0, 0, 'tomb_ram'))).toBe(RAM_CHARGE_MAX_PX);
+    expect(ramChargeMaxPx(elder(enemyAt(5, 0, 0, 'skeleton')))).toBe(RAM_CHARGE_MAX_PX);
+    // still dodgeable by the same tell: wind-ups are the kind's own (the tell is never shortened)
+    expect(elderTypeOf('wickling')!.hpMult).toBeGreaterThan(1);
+    expect(Math.ceil(ENEMIES.wickling.hp * elderTypeOf('wickling')!.hpMult)).toBeLessThanOrEqual(8); // two hits of the weakest sword
+  });
+
+  it('a Tallow Elder bursts further and one harder: standing just outside a plain burst still hurts', () => {
+    const start = blockCenter(4, 4);
+    const play = (e: Enemy): { lost: number; gone: boolean } => {
+      let r = testRun({ at: start, enemies: [e] });
+      r = tick(r); // next to you: the flame starts to grow
+      expect(r.enemies[0]!.windupMs).toBe(ENEMIES.wickling.windupMs);
+      const mid = (WICKLING_BURST_PX + wicklingBurstPx(elder(e))) / 2; // between the plain and the elder reach
+      r = { ...r, player: { ...r.player, x: r.enemies[0]!.x - mid, y: r.enemies[0]!.y } };
+      const hp = r.player.hp;
+      r = tick(r, ENEMIES.wickling.windupMs / 100);
+      return { lost: hp - r.player.hp, gone: r.enemies.length === 0 };
+    };
+    const plain = play(enemyAt(1, start.x + 30, start.y, 'wickling'));
+    const old = play(elder(enemyAt(1, start.x + 30, start.y, 'wickling')));
+    expect(plain).toEqual({ lost: 0, gone: true });
+    expect(old.gone).toBe(true);
+    expect(old.lost).toBeGreaterThanOrEqual(ENEMIES.wickling.hitMin + 1);
+    expect(old.lost).toBeLessThanOrEqual(ENEMIES.wickling.hitMax + 1);
+  });
+
+  it('a Barrow Elder charges farther than a plain ram (at most its own reach) and its drawn lane shows the whole charge', () => {
+    const wide = openMap(34, 7);
+    const from = blockCenter(30, 3);
+    const run = (e: Enemy): { moved: number; laneLen: number } => {
+      let r = testRun({ map: wide, at: blockCenter(26, 3), enemies: [e] });
+      r = tick(r);
+      const lane = ramLaneOf(r.enemies[0]!, dungeonNavGrid(wide))!;
+      r = { ...r, player: { ...r.player, y: r.player.y + 2 * B } }; // step out of the lane
+      r = tick(r, ENEMIES.tomb_ram.windupMs / 100 + 25);
+      return { moved: from.x - r.enemies[0]!.x, laneLen: Math.hypot(lane.x2 - lane.x1, lane.y2 - lane.y1) };
+    };
+    const plain = run(enemyAt(1, from.x, from.y, 'tomb_ram', 99));
+    const oldRam = elder({ ...enemyAt(1, from.x, from.y, 'tomb_ram'), hp: 99, maxHp: 99 });
+    const old = run(oldRam);
+    expect(plain.moved).toBeLessThanOrEqual(RAM_CHARGE_MAX_PX + 0.5);
+    expect(old.moved).toBeGreaterThan(RAM_CHARGE_MAX_PX + 1);
+    expect(old.moved).toBeLessThanOrEqual(ramChargeMaxPx(oldRam) + 0.5);
+    expect(old.laneLen).toBeCloseTo(ramChargeMaxPx(oldRam), 0);
+    expect(plain.laneLen).toBeCloseTo(RAM_CHARGE_MAX_PX, 0);
+  });
+
+  it('a Barrow Elder in its lane hits one harder', () => {
+    const map = openMap(16, 7);
+    const youAt = blockCenter(8, 3);
+    const at = blockCenter(12, 3);
+    let r = testRun({ map, at: youAt, enemies: [elder({ ...enemyAt(1, at.x, at.y, 'tomb_ram'), hp: 99, maxHp: 99 })] });
+    const hp = r.player.hp;
+    r = tick(r, ENEMIES.tomb_ram.windupMs / 100 + 22);
+    const lost = hp - r.player.hp;
+    expect(lost).toBeGreaterThanOrEqual(ENEMIES.tomb_ram.hitMin + 1);
+    expect(lost).toBeLessThanOrEqual(ENEMIES.tomb_ram.hitMax + 1);
+  });
+
+  it('on floor 3 of a run with new monsters, the elder is sometimes a Wickling or a Tomb Ram (never a bowman, sentinel, ooze, mimic or the boss)', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 80; seed++) {
+      const plan = applyNewMobs(generateFloor(seed * 389, 3, 2), seed * 389, 3);
+      for (const e of applyElders(plan, seed * 389, 3).enemies) if (e.elder) kinds.add(e.kind);
+    }
+    expect(kinds.has('wickling') || kinds.has('tomb_ram')).toBe(true);
+    for (const k of kinds) expect(['slime', 'skeleton', 'bat', 'wickling', 'tomb_ram']).toContain(k);
   });
 });
