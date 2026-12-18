@@ -99,8 +99,8 @@ describe('CLAW 10 DEC: every placeable piece is kept and drawn after a place', (
     expect(placedNowhere).toEqual([]);
   }, 240_000);
 
-  it('the claw prizes are all placeable furniture with a model (the 16 of clawPrizes.json)', () => {
-    expect(CLAW_PRIZES.length).toBe(16);
+  it('the claw prizes are all placeable furniture with a model (the 28 of clawPrizes.json, MI-9)', () => {
+    expect(CLAW_PRIZES.length).toBe(28); // MI-9: + 12 second-shelf prizes
     for (const p of CLAW_PRIZES) expect(FURNITURE_TYPES.some((t) => t.id === p.id), p.id).toBe(true);
   });
 });

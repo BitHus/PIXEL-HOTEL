@@ -28,6 +28,30 @@ export function pokeOpen(act: PokeAct, ageS: number, holdS: number, still: boole
   return ease(1 - (ageS - POKE_OPEN_S - holdS) / close);
 }
 
+/** MI-9 a plush slime's squish: how long it lasts (s). */
+export const SQUISH_S = 0.7;
+/** MI-9 Rattles' shake: how long it lasts (s). */
+export const RATTLE_S = 0.8;
+
+/**
+ * MI-9 the squish of a tapped plush slime at `ageS`: { y, xz } scale factors (squashed flat and wide, then a springy overshoot that settles),
+ * or null once it is over. The volume look stays: xz = 1 / sqrt(y). `still` (reduced motion) = no squish at all (null).
+ */
+export function squishScale(ageS: number, still: boolean): { y: number; xz: number } | null {
+  if (still || ageS < 0 || ageS >= SQUISH_S) return null;
+  const t = ageS / SQUISH_S;
+  // Down to 0.62 in the first 15%, then a damped spring back through 1.
+  const y = t < 0.15 ? 1 - 0.38 * ease(t / 0.15) : 1 - 0.38 * Math.cos(((t - 0.15) / 0.85) * Math.PI * 2.5) * (1 - (t - 0.15) / 0.85) ** 2;
+  return { y, xz: 1 / Math.sqrt(Math.max(0.3, y)) };
+}
+
+/** MI-9 Rattles' shake at `ageS`: a roll angle (rad) that shakes fast and dies away, or null once it is over. `still` = null. */
+export function rattleAngle(ageS: number, still: boolean): number | null {
+  if (still || ageS < 0 || ageS >= RATTLE_S) return null;
+  const t = ageS / RATTLE_S;
+  return Math.sin(t * Math.PI * 2 * 7) * 0.22 * (1 - t);
+}
+
 /** A drawn curtain slides over this many seconds. */
 export const CURTAIN_S = 0.45;
 

@@ -667,9 +667,9 @@ function gildedCask(g: THREE.Group, w: number): void {
 
 // ---------- 5. claw prizes: real plush toys and toys ----------
 
-interface Plush { body: PaletteName; belly: PaletteName; ear: 'round' | 'point' | 'none' | 'tuft'; extra?: (g: THREE.Group) => void; snout?: PaletteName }
+export interface Plush { body: PaletteName; belly: PaletteName; ear: 'round' | 'point' | 'none' | 'tuft'; extra?: (g: THREE.Group) => void; snout?: PaletteName }
 /** A sitting plush (surface prop, about 0.6 wide, 0.8 tall): bean body, big head, stub arms and feet, belly patch, bead eyes, blush. */
-function plush(g: THREE.Group, p: Plush): void {
+export function plush(g: THREE.Group, p: Plush): void {
   sph(g, 0.25, p.body, 0, 0.23, 0).scale.set(1, 0.95, 0.9);
   sph(g, 0.17, p.belly, 0, 0.22, 0.1).scale.set(1, 1, 0.7);
   for (const s of [-1, 1]) {

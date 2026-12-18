@@ -11,5 +11,7 @@
   { "id": "mimic_chest", "act": "chomp" },
   { "id": "brick_oven", "act": "flare" },
   { "id": "stone_fireplace", "act": "flare" },
-  { "id": "bookshelf", "act": "book" }
+  { "id": "bookshelf", "act": "book" },
+  { "id": "claw_plush_slime", "act": "squish" },
+  { "id": "claw_plush_skeleton", "act": "rattle" }
 ]

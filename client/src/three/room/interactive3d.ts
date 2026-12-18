@@ -7,6 +7,7 @@
 //   chime    wall clock, tide clock: after the clock's own answer it strikes the local hour (a call, then 1 to 12 strikes, a ring each);
 //   lid      music box: the lid lifts while its tune plays; chest = vault chest (lid + gold glint); chomp = the mimic snaps its lid;
 //   flare    brick oven, stone fireplace (when lit): embers and a flash; book = bookshelf: one book slides out and back.
+//   squish   MI-9 plush slime: squashes flat and springs back; rattle = Rattles the plush skeleton shakes (the model's poke part).
 // The overlay parts hang under the piece's model as a dynamic subtree (never merged, room/mergeStatic.ts), only while they move.
 // TAP PRIORITY (misclick-proof, shared/interact.ts): the router asks this LAST of the room taps (after guests, orders, stations, seats,
 // usables and the place's own taps) and only on an EXACT hit (forgiveness never aims at these pieces). Reduced motion: no swing, no sparks.
@@ -17,7 +18,7 @@ import type { Sfx3d } from '../audio/audioMap3d.ts';
 import { activeQuality } from '../core/qualityStage3d.ts';
 import { tuneSeconds } from '../game/usableFx.ts';
 import { flames, mat, reducedMotion } from '../kit.ts';
-import { chimeNotes, chimeTimes, curtainStep, nightLook, nightWake, POKE_HOLD_S, pokeOpen, type PokeAct } from './interactiveFx.ts';
+import { chimeNotes, chimeTimes, curtainStep, nightLook, nightWake, POKE_HOLD_S, pokeOpen, rattleAngle, squishScale, type PokeAct } from './interactiveFx.ts';
 import type { RoomView3d } from './roomView.ts';
 
 export interface Interactive3dHooks {
@@ -103,6 +104,8 @@ export function setupInteractive3d(h: Interactive3dHooks) {
   const { view } = h;
   const pokes = new Map<number, Poke>();
   const curtains = new Map<number, Curtain>();
+  /** MI-9 squish / rattle: the model's poke part (a live group with userData.poke, never merged) and its rest pose. */
+  const wobbles = new Map<number, { model: THREE.Group; part: THREE.Object3D; act: 'squish' | 'rattle'; start: number; sy: number; sxz: number; rz: number }>();
   const bits: Bit[] = [];
   let lastMs = 0;
   let nowS = 0;
@@ -315,6 +318,20 @@ export function setupInteractive3d(h: Interactive3dHooks) {
         sparks(at, 'orange', 10, 1.3);
         return true;
       }
+      case 'squish':
+      case 'rattle': {
+        // MI-9: the plush slime squashes and springs back; Rattles shakes his bones. A tap while it still moves changes nothing.
+        h.sfx(act === 'squish' ? 'plant' : 'click');
+        const had = wobbles.get(item.uid);
+        if (had && had.model === model) return true;
+        let part: THREE.Object3D | undefined;
+        model.traverse((o) => {
+          if (!part && o.userData.poke !== undefined) part = o;
+        });
+        if (!part) return true;
+        wobbles.set(item.uid, { model, part, act, start: nowS, sy: part.scale.y, sxz: part.scale.x, rz: part.rotation.z });
+        return true;
+      }
     }
   }
 
@@ -397,6 +414,19 @@ export function setupInteractive3d(h: Interactive3dHooks) {
       if (k >= 1 && !p.done) {
         p.done = true;
         p.opened?.();
+      }
+    }
+    for (const [uid, w] of wobbles) {
+      const age = nowS - w.start;
+      const gone = view.model(uid) !== w.model;
+      if (w.act === 'squish') {
+        const s = gone ? null : squishScale(age, still());
+        w.part.scale.set(w.sxz * (s?.xz ?? 1), w.sy * (s?.y ?? 1), w.sxz * (s?.xz ?? 1));
+        if (!s) wobbles.delete(uid);
+      } else {
+        const a = gone ? null : rattleAngle(age, still());
+        w.part.rotation.z = w.rz + (a ?? 0);
+        if (a === null) wobbles.delete(uid);
       }
     }
     for (const [uid, c] of curtains) {

@@ -64,8 +64,8 @@ const MISS = { xMs: 0, zMs: 0, dropMs: 0 }; // lands in the back-left corner
 const withTokens = (s: GameState, tokens: number): GameState => ({ ...s, tavern: { ...s.tavern, claw: { ...s.tavern.claw, tokens } } });
 
 describe('claw data', () => {
-  it('16 original decor prizes over all four ranks; real furniture, not in the catalog, bound (noDrop)', () => {
-    expect(CLAW_PRIZES.length).toBe(16);
+  it('28 decor prizes (16 original + 12 MI-9 second shelf) over all four ranks; real furniture, not in the catalog, bound (noDrop)', () => {
+    expect(CLAW_PRIZES.length).toBe(28);
     for (const r of ['common', 'rare', 'ultra_rare', 'legendary'] as const) expect(CLAW_PRIZES.some((p) => p.rank === r)).toBe(true);
     for (const p of CLAW_PRIZES) {
       const t = getFurnitureType(p.id);

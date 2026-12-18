@@ -30,5 +30,5 @@
       ]
     }
   ],
-  "decor": ["plant", "crate", "barrel", "lamp", "chair"]
+  "decor": ["plant", "crate", "barrel", "lamp", "chair", "curio_bird_nest", "curio_feather_jar", "curio_spiral_shell", "curio_pebble_stack", "curio_lucky_horseshoe", "curio_acorn_garland", "curio_amber_bug", "curio_fox_skull"]
 }

@@ -8,6 +8,7 @@ import { isGoldPiece } from './goldFurni.ts';
 import { isTrophy } from './trophyIds.ts';
 import { isKeepsake } from './keepsakeIds.ts';
 import { isRareFindPiece, rareFindMakesLine } from './rareFinds.ts';
+import { WILD_CURIOS } from './moreItems.ts';
 import { RETIRED_TABLE } from './retireRoundTable.ts';
 import { RETIRED_BAR_TYPES } from './modularBar.ts';
 import rewardData from '../data/bookRewards.json';
@@ -139,6 +140,7 @@ export function sourceOf(id: string): string {
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');
+  if (WILD_CURIOS.includes(id)) parts.push('Wild finds on your land'); // MI-13
   if (isGoldPiece(id)) parts.push('Gold exchange');
   if (id === 'carnival_ticket') parts.push('Quests (carnival)'); // L14b
   if (id === 'carnival_token') parts.push('Carnival games');

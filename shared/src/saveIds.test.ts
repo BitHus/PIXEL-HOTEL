@@ -13,6 +13,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   58: '531:d030e586', // + SPLICE TREE S1: 24 blocks (sand, chalk, flint, mortar, grit, lichen, 18 worked stone blocks) and their 24 seeds
   59: '609:5a76208c', // + SPLICE TREE S2: 39 blocks (kaolin, bog oak, terracotta, glaze, whetstone, rock salt, 33 glazed / carved / weathered blocks) and their 39 seeds
   60: '621:6ce6d276', // + MI-11 GARDEN AND BARN: 12 furniture types (wheelbarrow ... rose arch)
+  61: '660:e8a58c91', // + MI-9 CLAW SECOND SHELF (12 prizes) + MI-13 PRESSED BLOOMS (19 frames) and WILD CURIOS (8): 39 furniture types
 };
 
 describe('old client guard', () => {
@@ -86,5 +87,20 @@ describe('old client guard', () => {
     expect(r.ok && r.migrated).toBe(true);
     if (!r.ok) return;
     expect(r.state).toEqual(made);
+  });
+
+  it('MI-9 + MI-13: a SAVE 60 save loads at 61 unchanged, and a claw prize, a pressed bloom and a wild curio survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const rich = { ...s, player: { ...s.player, materials: { ...s.player.materials, turnip: 1, glass: 1, wood: 1 } } };
+    const made = craft(getRecipe('pressed_turnip'), rich, 1_500)!;
+    expect(made.items.some((i) => i.typeId === 'pressed_turnip')).toBe(true);
+    const withMore = { ...made, nextUid: 90_003, items: [...made.items, { ...made.items.find((i) => i.typeId === 'pressed_turnip')!, uid: 90_001, typeId: 'claw_barrelby' }, { ...made.items.find((i) => i.typeId === 'pressed_turnip')!, uid: 90_002, typeId: 'curio_fox_skull' }] };
+    const file = JSON.parse(toSaveText(withMore, 2_000)) as { version: number };
+    file.version = 60;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(withMore);
   });
 });

@@ -69,3 +69,20 @@ export const GARDEN_BARN_PIECES: readonly string[] = [
   'wheelbarrow', 'rain_barrel', 'crop_crates', 'hay_cart', 'picket_fence', 'bird_bath', 'tool_rack', 'bee_skep', 'sundial', 'garden_well',
   'pumpkin_scarecrow', 'rose_arch',
 ];
+
+/** MI-9 CLAW PILE, SECOND SHELF: 12 more claw prizes (shared/data/furniture/claw2.json + clawPrizes.json). Won at the tavern claw only (skill
+ *  only, free tries + earned tavern tokens; rank first, then the prize: CLAW_PILE_MIX unchanged); Barrelby lies only in the special pile. */
+export const CLAW_SHELF2_PIECES: readonly string[] = [
+  'claw_plush_slime', 'claw_plush_duck', 'claw_toy_barrow', 'claw_sticker_sun', 'claw_paper_lantern', 'claw_plush_bat', 'claw_plush_skeleton',
+  'claw_toy_windmill', 'claw_fair_bunting', 'claw_plush_bone_king', 'claw_toy_tavern', 'claw_barrelby',
+];
+
+/** MI-13 PRESSED BLOOMS: one wall frame per crop (`pressed_<crop id>`, shared/data/furniture/bloomsCurios.json), made at the workshop from 1 of
+ *  the crop + 1 glass block + 1 wood (recipesBlooms.json). Rank = the crop's rank. */
+export const pressedBloomId = (cropId: string): string => `pressed_${cropId}`;
+
+/** MI-13 WILD CURIOS: 8 small decor pieces found only in the daily wild finds on your land (dailyFinds.json decor). */
+export const WILD_CURIOS: readonly string[] = [
+  'curio_bird_nest', 'curio_feather_jar', 'curio_spiral_shell', 'curio_pebble_stack', 'curio_lucky_horseshoe', 'curio_acorn_garland',
+  'curio_amber_bug', 'curio_fox_skull',
+];
