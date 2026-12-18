@@ -18,6 +18,7 @@ import { areaSoundOn } from './areaSoundFlag.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
+import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
 import { bubble, crowCaw, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
 import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
@@ -356,6 +357,13 @@ class Audio3d {
   joy(kind: 'clock' | 'frog', v = 1): void {
     if (kind === 'clock') this.cue(nightBell(Math.max(1, Math.min(12, v))), { key: 'clock', gapMs: 2000 });
     else this.cue(frogCroak(Math.random), { key: 'joyfrog', gapMs: 400 });
+  }
+
+  /** D18 FEEL PASS: a rare block's bang per rank, the precious ceremony's one tone, the drum roll before a new seed's name. */
+  feel(kind: 'bang' | 'ceremony' | 'roll', rank: Rank = 'common'): void {
+    if (kind === 'bang') this.cue(rankBangCue(rank), { key: 'rankbang', gapMs: 120 });
+    else if (kind === 'ceremony') this.cue(ceremonyTone(), { key: 'ceremony', gapMs: 600 });
+    else this.cue(drumRoll(), { key: 'drumroll', gapMs: 1200 });
   }
 
   /** FV18: a plant you can see just ripened (quiet; one chime at most every 0.7 s, so a ripe row is not a siren). */

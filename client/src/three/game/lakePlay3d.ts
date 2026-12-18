@@ -43,6 +43,7 @@ import { createFishLine } from './fishLine3d.ts';
 import { fightLeapNow, lineHum, lineSag, rodKick, rodLoad, springStep, thrashSplash, type RodSpring } from './fishFeel.ts';
 import { createFishSpots, createWordPop } from './fishSpots3d.ts';
 import { castWord, endWord, type FishWord } from './fishSpotLook.ts';
+import { feelBlink } from '../fx/feelBlink3d.ts';
 import {
   DIVE_DIP, LET_GO_NOTE, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
   shadowShimmers, tugBuzz, tugNow,
@@ -601,7 +602,10 @@ export function setupLake3d(h: Lake3dHooks) {
         audio3d.fishCue('strike');
         mark.show(false);
         splash.burst(at, e.perfect ? 1.4 : 1);
-        if (e.perfect) word.show('perfect', at); // F2
+        if (e.perfect) {
+          word.show('perfect', at); // F2
+          feelBlink('strike'); // D18 T10: a cool flash and a blink of slow motion on a perfect strike
+        }
         reelLine = reelNote(s.rank, s.fishPower ?? 1, s.fight);
         bar.note(reelLine);
         haptic('tug');

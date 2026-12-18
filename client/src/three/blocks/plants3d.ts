@@ -14,6 +14,7 @@ import { seedTreeModel } from './seedTrees3d.ts';
 import { InstancedParts } from '../realm/instancedParts.ts';
 import { shownSeed, spliceInPose, spliceOutPose, spliceRank } from './spliceFx.ts';
 import { SpliceSparkles3d } from './spliceSparkles3d.ts';
+import { BRUSH_RADIUS, SWAY_MS, swayTilt } from './fieldLife.ts';
 
 const RECHECK_MS = 1000;
 const SHAKE_MS = 360;
@@ -177,6 +178,8 @@ interface PlantView {
   r: number;
   /** SPLICE AT ONCE: ms since the splice while the new plant pops in, else null. */
   popIn: number | null;
+  /** D18 H2: a brush by the avatar's feet (ms, step direction) and the model's own x tilt to come back to, else null. */
+  sway?: { age: number; dx: number; dz: number; rx0: number } | null;
 }
 
 const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
@@ -285,6 +288,23 @@ export class PlantLayer3d {
     this.group.add(this.links);
   }
 
+  private lastFeet: { x: number; z: number } | null = null;
+  /** D18 H2 (the land has it since FARM 17 DEC): the avatar's feet (world x, z) this frame; a plant it walks past leans away from the
+   *  step and wobbles back (fieldLife.ts swayTilt). Standing still brushes nothing; reduced motion (still) = no sway. */
+  brush(x: number, z: number): void {
+    const last = this.lastFeet;
+    this.lastFeet = { x, z };
+    if (!last || this.still) return;
+    const dx = x - last.x;
+    const dz = z - last.z;
+    if (Math.hypot(dx, dz) < 0.004) return;
+    for (const v of this.views.values()) {
+      if (v.sway || Math.hypot(v.c + 0.5 - x, v.r + 0.5 - z) > BRUSH_RADIUS) continue;
+      const model = v.root.children[0];
+      if (model) v.sway = { age: 0, dx, dz, rx0: model.rotation.x };
+    }
+  }
+
   /** A punch on an unripe plant: it shakes. */
   shake(c: number, r: number): void {
     const v = this.views.get(`${c},${r}`);
@@ -343,6 +363,19 @@ export class PlantLayer3d {
         model.position.y = Math.abs(Math.sin(t * 2.6 + v.c)) * 0.03;
         model.rotation.z = Math.sin(t * 1.3 + v.r) * 0.04;
       } else model.rotation.z = Math.sin(t * 1.1 + v.c * 0.7 + v.r) * 0.03; // a breeze
+      if (v.sway) {
+        v.sway.age += dtS * 1000;
+        if (v.sway.age >= SWAY_MS || this.still) {
+          model.rotation.x = v.sway.rx0;
+          v.sway = null;
+        } else {
+          // The step direction in the root's own (turned) frame, so the lean goes away from the feet whatever the plant's turn.
+          const a = v.root.rotation.y;
+          const tilt = swayTilt(v.sway.dx * Math.cos(a) - v.sway.dz * Math.sin(a), v.sway.dx * Math.sin(a) + v.sway.dz * Math.cos(a), v.sway.age / SWAY_MS);
+          model.rotation.x = v.sway.rx0 + tilt.rx;
+          model.rotation.z += tilt.rz;
+        }
+      }
       if (v.glint) {
         v.glint.rotation.y = t * 3;
         v.glint.scale.setScalar(0.7 + Math.abs(Math.sin(t * 4 + v.c)) * 0.6);
