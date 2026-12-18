@@ -1,5 +1,5 @@
 // L2c CARNIVAL (docs/NOTES.md "L2c CARNIVAL"): the town map's road to the fair, the grounds, a booth card, the Prize Tent card and the
-// road back, with ?carnival=1 (the shipped flag CARNIVAL_ENABLED is off). Uses the e2e hooks of the 3D page: places.square() (enter,
+// road back, with ?carnival=1 (the shipped flag CARNIVAL_ENABLED is ON since 18 Dec, the small version; ?carnival=0 turns it off). Uses the e2e hooks of the 3D page: places.square() (enter,
 // openTownMap), places.carnival() (booths, openBooth, openPrizes, exitMid, inGrounds). Skipped unless PB_URL points at a 3D build
 // (like thumbs.spec.ts and run3d5.spec.ts), e.g.
 //   PB_URL=http://localhost:4173/three.html npx playwright test e2e/carnival.spec.ts --project=desktop
@@ -46,7 +46,7 @@ const openTownMap = (page: Page): Promise<void> =>
 /** The exit arrow whose road leads to the fair (stalls.json town.exits `to: carnival`: the east road now). */
 const FAIR_EXIT = '#ui .town-map .tw-exit[data-exit="east"]';
 
-test.describe('carnival off (?carnival=0, the shipped default)', () => {
+test.describe('carnival off (?carnival=0, the kill switch)', () => {
   test('the town map keeps the road grey and for later; there are no grounds', async ({ page }) => {
     await toTown(page, '0');
     expect(await page.evaluate(() => (window as unknown as { __ph3d: Ph3d }).__ph3d.places.carnival())).toBeNull();
@@ -95,7 +95,7 @@ test.describe('carnival on (?carnival=1)', () => {
     await expect(booth.locator('.carn-note')).toContainText('A round pays no coins');
     const play = booth.getByRole('button', { name: /^Play \(1 ticket\)$/ });
     await expect(play).toBeVisible();
-    // A new game has no ticket (and the gate may be shut at this hour): the round cannot start, and the card says why.
+    // A new game has no ticket (the small version is open at every hour): the round cannot start, and the card says why.
     await expect(play).toBeDisabled();
     await expect(booth.locator('.carn-have')).not.toBeEmpty();
     await page.keyboard.press('Escape');

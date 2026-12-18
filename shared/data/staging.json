@@ -11,6 +11,7 @@
     { "id": "book", "renown": 500, "title": "The Book", "line": "Everything you ever found, and rewards for filling it.", "how": "Open Menu, then Book." },
     { "id": "cellar", "renown": 560, "level": 2, "title": "The cellar", "line": "Dig a cellar under the tavern: mugs left to ripen on a keg rack sell for more.", "how": "Through the cellar door in your tavern (or Menu, Room)." },
     { "id": "cravings", "renown": 600, "title": "Weekly cravings", "line": "One craved drink and dish each week: they pay a little extra.", "how": "Chalkboard by the bar; put them on your menu at the register." },
+    { "id": "carnival", "renown": 650, "title": "The carnival", "line": "Five booths of skill games past the east road. Quests, board requests and errands give carnival tickets.", "how": "East road out of the square (the town map names it). One ticket a round; a good score wins a prize token for the Prize Tent." },
     { "id": "skills", "renown": 700, "level": 2, "title": "Skills", "line": "Every level gives skill points to spend.", "how": "Open Menu, then Skills." },
     { "id": "mine", "renown": 800, "level": 3, "title": "The mine", "line": "Dig ore in the caves; the forge turns it into bars and gear.", "how": "Open Worlds and pick Mine tunnel." },
     { "id": "claw", "renown": 950, "title": "The tavern claw", "line": "A daily pile of cute prizes. Skill only: three free tries a day.", "how": "Buy it from Pim at The Odd Shelf, set it in your tavern, tap it." },

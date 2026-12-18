@@ -5,7 +5,7 @@
 //   shown BEFORE (carnivalOdds, part of the view), rank first, a duplicate is a spare. So one ticket is at most one roll.
 //   NO SAVE FIELD: tickets, tokens and pets are bag items; the round in play (CarnivalPlay) lives in the API's memory only, so a round
 //   cut off by a reload is simply over (the ticket was spent when it began).
-import { CARNIVAL_ENABLED, CARNIVAL_TICKETS_PER_GAME, CARNIVAL_WIN_SCORE } from './config.ts';
+import { CARNIVAL_ALWAYS_OPEN, CARNIVAL_ENABLED, CARNIVAL_TICKETS_PER_GAME, CARNIVAL_WIN_SCORE } from './config.ts';
 import { carnivalGateSign, isCarnivalOpen, type CarnivalGateSign } from './carnival.ts';
 import { CARNIVAL, CARNIVAL_BOOTHS, CARNIVAL_GAME_IDS, getCarnivalBooth, type CarnivalGameId } from './carnivalGrounds.ts';
 import { carnivalOdds, rollCarnivalPrize, type CarnivalOddsRow, type CarnivalPrize } from './carnivalPrizes.ts';
@@ -54,10 +54,10 @@ export const carnivalWinLine = (game: CarnivalGameId): string => `Reach ${UNIT[g
  * unknown or still setting up, another round is running, or there is no ticket. Never touches gems or gold.
  */
 export function startCarnivalGame(
-  state: GameState, boothId: string, at: number, running: CarnivalPlay | null = null, enabled: boolean = CARNIVAL_ENABLED,
+  state: GameState, boothId: string, at: number, running: CarnivalPlay | null = null, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN,
 ): { ok: true; state: GameState; play: CarnivalPlay } | { ok: false; problem: CarnivalProblem } {
   if (!enabled) return { ok: false, problem: 'off' };
-  if (!isCarnivalOpen(at, enabled)) return { ok: false, problem: 'closed' };
+  if (!isCarnivalOpen(at, enabled, alwaysOpen)) return { ok: false, problem: 'closed' };
   const booth = getCarnivalBooth(boothId);
   if (!booth || !CARNIVAL_GAME_IDS.includes(booth.game)) return { ok: false, problem: 'unknown' };
   if (!booth.open) return { ok: false, problem: 'setting_up' };
@@ -91,10 +91,10 @@ export interface CarnivalDraw {
  * or the bag holds no token. Rank first, then the kind, then the item (carnivalPrizes.ts); gems are the small capped amount of the table.
  */
 export function drawCarnivalPrize(
-  state: GameState, rng: Rng, at: number, enabled: boolean = CARNIVAL_ENABLED,
+  state: GameState, rng: Rng, at: number, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN,
 ): ({ ok: true; state: GameState } & CarnivalDraw) | { ok: false; problem: 'off' | 'closed' | 'token' } {
   if (!enabled) return { ok: false, problem: 'off' };
-  if (!isCarnivalOpen(at, enabled)) return { ok: false, problem: 'closed' };
+  if (!isCarnivalOpen(at, enabled, alwaysOpen)) return { ok: false, problem: 'closed' };
   if (carnivalTokens(state) < 1) return { ok: false, problem: 'token' };
   const prize = rollCarnivalPrize(rng, enabled);
   if (!prize) return { ok: false, problem: 'off' };
@@ -138,8 +138,8 @@ export interface CarnivalView {
 }
 
 /** Everything the grounds, the booth cards and the prize card show. Read only. */
-export function carnivalView(state: GameState, at: number, tzOffsetMin: number, enabled: boolean = CARNIVAL_ENABLED): CarnivalView {
-  const gate = carnivalGateSign(at, tzOffsetMin, enabled);
+export function carnivalView(state: GameState, at: number, tzOffsetMin: number, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN): CarnivalView {
+  const gate = carnivalGateSign(at, tzOffsetMin, enabled, alwaysOpen);
   const tickets = carnivalTickets(state);
   const tokens = carnivalTokens(state);
   return {

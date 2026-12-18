@@ -164,15 +164,15 @@ describe('L14b carnival tickets from commission hand-ins (carnival.ts carnivalTi
   };
   const tickets = (s: GameState): number => (s.player.materials as Record<string, number>).carnival_ticket ?? 0;
 
-  it('off (the shipped flag and an explicit false): no ticket, the ledger entry is as before', () => {
-    expect(CARNIVAL_ENABLED).toBe(false);
-    for (const r of [handIn(ready(), 0, '2026-12-01', 5), handIn(ready(), 0, '2026-12-01', 5, false)]) {
+  it('off (the kill switch, an explicit false): no ticket, the ledger entry is as before', () => {
+    expect(CARNIVAL_ENABLED).toBe(true); // shipped on since 18 Dec (the small version); off is the kill switch
+    for (const r of [handIn(ready(), 0, '2026-12-01', 5, false)]) {
       if (!('state' in r)) throw new Error(r.refused);
       expect(r.tickets).toBe(0);
       expect(tickets(r.state)).toBe(0);
       expect(r.state.ledger.at(-1)!.materials).toEqual({ root_ale: -1 });
     }
-    expect(handInAll(ready(), '2026-12-01', 5).tickets).toBe(0);
+    expect(handInAll(ready(), '2026-12-01', 5, false).tickets).toBe(0);
   });
 
   it('on: the ticket comes in the SAME ledger entry as the gems (one entry, reason commission)', () => {

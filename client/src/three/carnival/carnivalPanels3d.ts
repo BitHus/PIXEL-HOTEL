@@ -6,7 +6,7 @@ import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
-import { oddsLine, playBlock, prizeLine, ticketsLine, tokensLine } from './carnivalText.ts';
+import { oddsLine, playBlock, prizeLineParts, ticketsLine, tokensLine } from './carnivalText.ts';
 import './carnival3d.css';
 
 export interface CarnivalPanelsHooks {
@@ -108,7 +108,9 @@ export function createCarnivalPanels(h: CarnivalPanelsHooks) {
       busy = false;
       if (r) {
         const name = prizeName(r.prize);
-        result.replaceChildren(el('span', '', prizeLine(r.prize, name, r.spare)), el('span', '', ' '), rarityNameEl(`(${name})`, r.prize.rank));
+        // The name once, in its rank colour, inside the sentence (was: the sentence, then the name again in brackets).
+        const [before, named, after] = prizeLineParts(r.prize, name, r.spare);
+        result.replaceChildren(el('span', '', before), ...(named ? [rarityNameEl(named, r.prize.rank)] : []), el('span', '', after));
       }
       void drawPrize();
     });

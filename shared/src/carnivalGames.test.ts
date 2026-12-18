@@ -44,10 +44,11 @@ describe('carnival page flag (?carnival=1)', () => {
 describe('the gate sign', () => {
   it('says Open while open and names the next opening on the player clock while shut', () => {
     expect(carnivalGateSign(OPEN, 0, true)).toMatchObject({ open: true, sign: 'Open' });
-    expect(carnivalGateSign(SHUT, 0, true)).toMatchObject({ open: false, sign: 'Opens at 18:00' });
+    expect(carnivalGateSign(SHUT, 0, true)).toMatchObject({ open: true, sign: 'Open' }); // the small version: always open
+    expect(carnivalGateSign(SHUT, 0, true, false)).toMatchObject({ open: false, sign: 'Opens at 18:00' });
     // Amsterdam winter (UTC+1): getTimezoneOffset() is -60, so 18:00 UTC reads 19:00.
-    expect(carnivalGateSign(SHUT, -60, true).sign).toBe('Opens at 19:00');
-    expect(carnivalGateSign(SHUT, 300, true).sign).toBe('Opens at 13:00');
+    expect(carnivalGateSign(SHUT, -60, true, false).sign).toBe('Opens at 19:00');
+    expect(carnivalGateSign(SHUT, 300, true, false).sign).toBe('Opens at 13:00');
     expect(carnivalClock(wed + 23 * H + 30 * 60_000, -60)).toBe('00:30');
   });
   it('is shut and calm while the flag is off', () => {
@@ -57,7 +58,7 @@ describe('the gate sign', () => {
   });
   it('never uses pressure words', () => {
     const lines = [
-      ...[OPEN, SHUT].flatMap((t) => [carnivalGateSign(t, 0, true), carnivalGateSign(t, 0, false)]).flatMap((g) => [g.sign, g.line]),
+      ...[OPEN, SHUT].flatMap((t) => [carnivalGateSign(t, 0, true), carnivalGateSign(t, 0, true, false), carnivalGateSign(t, 0, false)]).flatMap((g) => [g.sign, g.line]),
       ...(['off', 'closed', 'unknown', 'setting_up', 'ticket', 'busy', 'token'] as const).map(carnivalProblemLine),
       ...CARNIVAL_GAME_IDS.map(carnivalWinLine),
       ...CARNIVAL_BOOTHS.flatMap((b) => [b.name, b.blurb]),
@@ -67,11 +68,11 @@ describe('the gate sign', () => {
 });
 
 describe('game booths: one ticket a round, no gems, no gold', () => {
-  it('is inert while the flag is off (the shipped config)', () => {
+  it('is inert while the flag is off (the kill switch)', () => {
     const s = withBag(3, 2);
-    expect(startCarnivalGame(s, 'darts', OPEN)).toEqual({ ok: false, problem: 'off' });
-    expect(drawCarnivalPrize(s, seededRng(1), OPEN)).toEqual({ ok: false, problem: 'off' });
-    const v = carnivalView(s, OPEN, 0);
+    expect(startCarnivalGame(s, 'darts', OPEN, null, false)).toEqual({ ok: false, problem: 'off' });
+    expect(drawCarnivalPrize(s, seededRng(1), OPEN, false)).toEqual({ ok: false, problem: 'off' });
+    const v = carnivalView(s, OPEN, 0, false);
     expect(v.on).toBe(false);
     expect(v.gate.open).toBe(false);
     expect(v.booths.every((b) => !b.canPlay)).toBe(true);
@@ -91,7 +92,8 @@ describe('game booths: one ticket a round, no gems, no gold', () => {
   });
   it('refuses without a ticket, while closed, at an unknown booth and while a round runs', () => {
     expect(startCarnivalGame(withBag(0), 'darts', OPEN, null, true)).toEqual({ ok: false, problem: 'ticket' });
-    expect(startCarnivalGame(withBag(1), 'darts', SHUT, null, true)).toEqual({ ok: false, problem: 'closed' });
+    expect(startCarnivalGame(withBag(1), 'darts', SHUT, null, true, false)).toEqual({ ok: false, problem: 'closed' });
+    expect(startCarnivalGame(withBag(1), 'darts', SHUT, null, true).ok).toBe(true); // the small version: open at every hour
     expect(startCarnivalGame(withBag(1), 'nope', OPEN, null, true)).toEqual({ ok: false, problem: 'unknown' });
     expect(startCarnivalGame(withBag(1), CARNIVAL_PRIZE_BOOTH_ID, OPEN, null, true)).toEqual({ ok: false, problem: 'unknown' });
     expect(startCarnivalGame(withBag(1), 'darts', OPEN, { booth: 'bowling', game: 'bowling', startedAt: OPEN }, true)).toEqual({ ok: false, problem: 'busy' });
@@ -128,7 +130,7 @@ describe('game booths: one ticket a round, no gems, no gold', () => {
 describe('the prize booth: one token = one roll, odds shown first, duplicates are spares', () => {
   it('refuses without a token and while closed', () => {
     expect(drawCarnivalPrize(withBag(5, 0), seededRng(1), OPEN, true)).toEqual({ ok: false, problem: 'token' });
-    expect(drawCarnivalPrize(withBag(0, 1), seededRng(1), SHUT, true)).toEqual({ ok: false, problem: 'closed' });
+    expect(drawCarnivalPrize(withBag(0, 1), seededRng(1), SHUT, true, false)).toEqual({ ok: false, problem: 'closed' });
   });
   it('the view carries the odds (rank chances sum to 1) before any token is spent', () => {
     const v = carnivalView(withBag(1, 0), OPEN, 0, true);
@@ -137,7 +139,7 @@ describe('the prize booth: one token = one roll, odds shown first, duplicates ar
     expect(v.prizeBooth.canDraw).toBe(false);
     expect(v.booths.filter((b) => b.open).every((b) => b.canPlay)).toBe(true);
     expect(carnivalView(withBag(0, 1), OPEN, 0, true).prizeBooth.canDraw).toBe(true);
-    expect(carnivalView(withBag(1, 1), SHUT, 0, true).booths.some((b) => b.canPlay)).toBe(false);
+    expect(carnivalView(withBag(1, 1), SHUT, 0, true, false).booths.some((b) => b.canPlay)).toBe(false);
   });
   it('every roll takes one token and gives exactly its prize in one ledger entry; gold never moves', () => {
     let s = withBag(0, 400);
@@ -188,10 +190,10 @@ describe('tickets from quests (L14b)', () => {
     }
     return st;
   };
-  it('off (shipped): a claim pays its gems and no ticket', () => {
+  it('off (the kill switch): a claim pays its gems and no ticket', () => {
     const s = ready();
     const row = questBoard(s, day).daily.find((r) => r.ready)!;
-    const next = claimQuest(s, row.claimId, day, day.startMs + 5000)!;
+    const next = claimQuest(s, row.claimId, day, day.startMs + 5000, {}, false)!;
     expect(carnivalTickets(next)).toBe(0);
     expect(next.player.wallet.gems - s.player.wallet.gems).toBe(row.gems);
   });
@@ -274,7 +276,8 @@ describe('the town exit that leads to the carnival (data: stalls.json town.exits
     const back = carnivalTownArrival()!;
     expect(onCarnivalTownExit(back)).toBe(false);
     expect(squarePath(scene, back, squareArrival(), grid)).not.toBeNull();
-    // The town map's own exit rule is untouched: the east road stays a road for later there (worker hook: square/townMap3d.ts).
-    expect(townExitWalk('east')).toBeNull();
+    // The town map's own exit rule follows the flag: a road for later while off, the walk to the grounds while on.
+    expect(townExitWalk('east', false)).toBeNull();
+    expect(townExitWalk('east', true)).not.toBeNull();
   });
 });

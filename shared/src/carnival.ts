@@ -1,6 +1,7 @@
 // L2c CARNIVAL (owner L14/L14b/L14d, docs/PLAN-WHOLE-GAME.md): the pure opening rule and the ticket reward line. Time is passed in (UTC ms), no Date.now.
-// Open every evening 18:00-23:00 UTC and all weekend (Sat + Sun). Everything is behind CARNIVAL_ENABLED (false: never open, no tickets).
+// Small version (KEUZE-14DEC 5): always open (CARNIVAL_ALWAYS_OPEN); with it false, every evening 18:00-23:00 UTC and all weekend (Sat + Sun). Everything is behind CARNIVAL_ENABLED (false: never open, no tickets).
 import {
+  CARNIVAL_ALWAYS_OPEN,
   CARNIVAL_ENABLED,
   CARNIVAL_EVENING_END_HOUR,
   CARNIVAL_EVENING_START_HOUR,
@@ -18,21 +19,22 @@ export function carnivalWindowOfDay(dayStart: number): { start: number; end: num
   return { start: dayStart + CARNIVAL_EVENING_START_HOUR * HOUR_MS, end: dayStart + CARNIVAL_EVENING_END_HOUR * HOUR_MS };
 }
 
-/** The schedule alone (ignores the flag): is the grounds' clock open at nowMs? */
-export function carnivalScheduleOpen(nowMs: number): boolean {
+/** The schedule alone (ignores the flag): is the grounds' clock open at nowMs? Always true while alwaysOpen (the small version). */
+export function carnivalScheduleOpen(nowMs: number, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN): boolean {
+  if (alwaysOpen) return true;
   const w = carnivalWindowOfDay(Math.floor(nowMs / DAY_MS) * DAY_MS);
   return nowMs >= w.start && nowMs < w.end;
 }
 
 /** Is the carnival open now? False whenever the flag is off. */
-export function isCarnivalOpen(nowMs: number, enabled: boolean = CARNIVAL_ENABLED): boolean {
-  return enabled && carnivalScheduleOpen(nowMs);
+export function isCarnivalOpen(nowMs: number, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN): boolean {
+  return enabled && carnivalScheduleOpen(nowMs, alwaysOpen);
 }
 
 /** When the grounds next open (UTC ms): nowMs while open, else the next window start. null while the flag is off. */
-export function nextOpening(nowMs: number, enabled: boolean = CARNIVAL_ENABLED): number | null {
+export function nextOpening(nowMs: number, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN): number | null {
   if (!enabled) return null;
-  if (carnivalScheduleOpen(nowMs)) return nowMs;
+  if (carnivalScheduleOpen(nowMs, alwaysOpen)) return nowMs;
   const today = Math.floor(nowMs / DAY_MS) * DAY_MS;
   for (let d = 0; d <= 8; d++) {
     const w = carnivalWindowOfDay(today + d * DAY_MS);
@@ -98,9 +100,9 @@ export interface CarnivalGateSign {
 }
 
 /** What the gate sign says at nowMs. The gate stays shut while closed; the sign only names the next opening. */
-export function carnivalGateSign(nowMs: number, tzOffsetMin: number, enabled: boolean = CARNIVAL_ENABLED): CarnivalGateSign {
-  if (isCarnivalOpen(nowMs, enabled)) return { open: true, sign: 'Open', line: 'The carnival is open. Come on in.' };
-  const next = nextOpening(nowMs, enabled);
+export function carnivalGateSign(nowMs: number, tzOffsetMin: number, enabled: boolean = CARNIVAL_ENABLED, alwaysOpen: boolean = CARNIVAL_ALWAYS_OPEN): CarnivalGateSign {
+  if (isCarnivalOpen(nowMs, enabled, alwaysOpen)) return { open: true, sign: 'Open', line: 'The carnival is open. Come on in.' };
+  const next = nextOpening(nowMs, enabled, alwaysOpen);
   if (next === null) return { open: false, sign: 'Closed', line: 'The carnival is still being set up.' };
   const at = carnivalClock(next, tzOffsetMin);
   return { open: false, sign: `Opens at ${at}`, line: `The gate is shut for now. The carnival opens at ${at}.` };

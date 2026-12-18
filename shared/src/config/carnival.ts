@@ -1,8 +1,11 @@
 // CARNIVAL (owner 3 Dec late, docs/OWNER-DECISIONS.md L14 / L14b / L14c / L14d; ROADMAP L2c). Pure rules only, all behind ONE flag. All numbers PROPOSALS.
 // Time is always passed in (UTC ms); nothing here reads a clock.
 
-/** Kill switch: false = the carnival is never open, tickets are not earned from quests, no prize rolls. Pure rules only, no client yet. */
-export const CARNIVAL_ENABLED = false;
+/** Kill switch: false = the carnival is never open, tickets are not earned from quests, no prize rolls. ON since 18 Dec (KEUZE-14DEC 5: the SMALL
+ *  version, five booths + the prize tent, always open); ?carnival=0 turns it off for a page on the dev server. */
+export const CARNIVAL_ENABLED = true;
+/** KEUZE-14DEC 5 (owner 14 Dec, small version): the grounds are open at every hour; false = the L14d evening + weekend hours below. */
+export const CARNIVAL_ALWAYS_OPEN = true;
 /** Open every evening from this UTC hour (inclusive) ... */
 export const CARNIVAL_EVENING_START_HOUR = 18;
 /** ... to this UTC hour (exclusive): 18:00 to 23:00. */

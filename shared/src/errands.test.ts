@@ -75,10 +75,10 @@ describe('errand rules', () => {
 describe('L14b carnival tickets from errands (carnival.ts carnivalTicketsForErrand)', () => {
   const tickets = (s: GameState): number => (s.player.materials as Record<string, number>).carnival_ticket ?? 0;
 
-  it('off (the shipped flag and an explicit false): no ticket', () => {
+  it('off (the kill switch, an explicit false): no ticket', () => {
     const s = stocked();
     const e = errandOffer(s.player.seen, T0)!;
-    for (const r of [handInErrand(s, e.id, T0)!, handInErrand(s, e.id, T0, false)!]) {
+    for (const r of [handInErrand(s, e.id, T0, false)!]) {
       expect(r.tickets).toBe(0);
       expect(tickets(r.state)).toBe(0);
     }
