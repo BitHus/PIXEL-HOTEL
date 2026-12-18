@@ -22,6 +22,17 @@ export const REALM_BUCKET_CAP = 1;
  * scoop really takes its top cell (saved as air in the chunk diff). Bigger natural water (the W6 pond, lakes, rivers, the sea), the
  * homestead well and anything on a protected plot never run out. */
 export const REALM_PUDDLE_MAX = 5;
+/** BIG-LAND-1b WATER FLOWS (owner 18 Dec, shared/src/realm/waterFlow.ts): a poured bucket on open gen 2 ground runs like a spring but is a
+ * FINITE volume: it reaches this many blocks sideways (levels drop one per block, thinner at the edge) ... */
+export const REALM_POUR_REACH = 4;
+/** ... wets at most this many cells per bucket (the source not counted; a fall and its pool count too) ... */
+export const REALM_POUR_CELL_CAP = 40;
+/** ... and its thin edge dries by itself: every this many ms after the pour the reach drops one step ... */
+export const REALM_POUR_DRY_MS = 30_000;
+/** ... down to this (1 = the source and one thin ring: a small puddle patch that stays). A pour without a time (older saves) is settled. */
+export const REALM_POUR_SETTLED_REACH = 1;
+/** A flowing cell looks this many blocks ahead for the nearest drop-off and runs only that way (the Minecraft slope find: slant, not a plus). */
+export const REALM_FLOW_SLOPE_FIND = 4;
 /** Water pays nothing: no gems for pouring, scooping or fishing in the realm (fish keep their items and xp). */
 export const REALM_WATER_GEMS = 0;
 /** WG5: a body needs this many surface columns before fish live in it (smaller: "Too small to hold fish"). */

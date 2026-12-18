@@ -3,7 +3,7 @@ import { getCell, newGrid, R_AIR, R_STONE, R_WATER, setCell } from '@pixel-hotel
 import { streamView } from './streamView.ts';
 
 describe('water front on the land', () => {
-  const a = { x: 48, y: 7, z: 48, step: 1 };
+  const a = { x: 48, y: 7, z: 48, step: 1, level: 2 };
   const b = { ...a, x: 49, step: 2 };
   it('moves out in steps and cancels pending movement when a dam is built', () => {
     const grid = newGrid(2, 1, 96);

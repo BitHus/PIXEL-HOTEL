@@ -39,6 +39,7 @@ export * from './gen2/land.ts';
 export * from './road.ts';
 // WG4 + WG5 = water blocks (basin rule, bucket) and fishing any water.
 export * from './water.ts';
+export * from './waterFlow.ts';
 export * from './waterFish.ts';
 // WA4 = the surroundings (biome) of a water body: what the place brings to the hook.
 export * from './waterBiome.ts';

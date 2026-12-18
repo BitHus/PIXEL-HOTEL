@@ -7,7 +7,7 @@ import { kindIndex, newGrid, R_AIR, R_GRASS, R_STONE, R_WATER, setCell, type Rea
 import { tavernPlot } from './plots.ts';
 import { newRealm, realmSeedFrom } from './state.ts';
 import { checkBridge, checkFloor, checkLantern, checkPlants, checkStair, checkWall, streamBridgeAt, SURVEY_TASK_IDS, surveyCheck, surveyScan } from './surveyChecks.ts';
-import { realmWaterFlow } from './water.ts';
+import { realmWaterFlow } from './waterFlow.ts';
 import { flat } from './testKit.ts';
 import type { Plant } from '../room.ts';
 

@@ -863,7 +863,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       scene.remove(water.group);
       water.dispose();
     }
-    water = createWater3d(grid, { calm: prefersReducedMotion() });
+    water = createWater3d(grid, { calm: prefersReducedMotion(), now: apiNow });
     water.syncFlow(r, true);
     water.flush();
     scene.add(water.group);

@@ -39,6 +39,11 @@ export interface RealmState extends RealmTerrain {
    * cell is in it; an entry whose cell is no longer water is ADRIFT and can be taken back). Missing = none.
    */
   pondStock?: Record<string, string[]>;
+  /**
+   * BIG-LAND-1b (optional, no SAVE bump): when each placed water cell "x,y,z" was poured (waterFlow.ts: its stream's reach dries by
+   * the age). A placed cell without an entry is SETTLED (its small patch only). An entry whose key is no longer placed water means nothing.
+   */
+  pouredAt?: Record<string, number>;
   /** WG4 (optional): water in the bucket now (0..REALM_BUCKET_CAP). Missing = empty. */
   bucket?: number;
   /** WG12 (optional, no SAVE bump): landmarks found, id -> the time found (landmarks.ts; each once). Missing = none found. */

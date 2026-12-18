@@ -1,6 +1,6 @@
 // WG4 WATER (docs/PLAN-WORLD-GAMEPLAY.md 3.2): natural water (the W6 pond, gen 2 lake, river,
 // sea) is part of the seeded base and never saved; PLACED water is the realm-only kind R_WATER in the grid, saved as keys in
-// RealmState.water (codec.ts stores air there and lays the keys back on decode). Gen 2 runoff is derived from these sources.
+// RealmState.water (codec.ts stores air there and lays the keys back on decode). Gen 2 runoff is derived from these sources (waterFlow.ts, BIG-LAND-1b).
 //
 // THE BASIN RULE: a cell may receive a bucket only when its BASIN is closed: the flood of non-solid cells (air or water)
 // at its level, side to side, stays inside the land, never touches lava, holds at most REALM_WATER_FLOOD_CAP cells, and every cell of it
@@ -39,6 +39,7 @@ import { realmKey, type RealmState } from './state.ts';
 import { feetCell, openCellProblem } from './target.ts';
 import { realmTreeTrunkAt } from './trees.ts';
 import { bodyCells, standable, type RealmBody } from './walk.ts';
+import { realmWaterFlow } from './waterFlow.ts';
 
 const SIDES = [
   [1, 0],
@@ -74,55 +75,6 @@ export function placedWaterColumns(realm: Pick<RealmState, 'water'>): Set<string
     out.add(`${p[0]},${p[2]}`);
   }
   return out;
-}
-
-/** Downhill and lateral steps share this budget. A fall never resets the reach. */
-export const REALM_FLOW_REACH = 5;
-
-/**
- * Gen 2 runoff after a terrain or source change. Only the real grid's water cells are sources.
- * The returned cells belong to the water mesh only. The grid stays open for building a dam,
- * and a stream cannot be scooped, stocked, fished, saved or counted towards a pond's size.
- * Recompute from scratch to drain disconnected branches and keep another source's supply.
- */
-export function realmWaterFlow(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants'>): (RealmCell & { step: number })[] {
-  if (g.gen !== 2) return [];
-  const flow: (RealmCell & { step: number })[] = [];
-  let step = 1;
-  const seen = new Set<number>();
-  const enter = (x: number, y: number, z: number) => {
-    if (y <= 0 || !inside(g, x, y, z)) return;
-    const index = (y * g.d + z) * g.w + x;
-    if (g.cells[index] !== R_AIR || seen.has(index) || realm.plants[`${x},${y - 1},${z}`]) return;
-    seen.add(index);
-    flow.push({ x, y, z, step });
-  };
-  const spread = (x: number, y: number, z: number) => {
-    const below = getCell(g, x, y - 1, z);
-    if (below === R_AIR) {
-      enter(x, y - 1, z);
-      return;
-    }
-    if (below === R_LAVA) return;
-    for (const [dx, dz] of SIDES) enter(x + dx, y, z + dz);
-  };
-  // Seed the whole shoreline before advancing any stream. The first visit is then always shortest.
-  for (let i = g.cells.indexOf(R_WATER); i >= 0; i = g.cells.indexOf(R_WATER, i + 1)) {
-    const x = i % g.w;
-    const z = Math.floor(i / g.w) % g.d;
-    const y = Math.floor(i / (g.w * g.d));
-    if (inside(g, x, y, z)) spread(x, y, z);
-  }
-  let head = 0;
-  while (step < REALM_FLOW_REACH && head < flow.length) {
-    step++;
-    const end = flow.length;
-    while (head < end) {
-      const { x, y, z } = flow[head++]!;
-      spread(x, y, z);
-    }
-  }
-  return flow;
 }
 
 /** A basin: the non-solid cells at one level reached side to side from a start; `ok` = closed (see the header). */
@@ -313,7 +265,8 @@ export function bucketOf(state: Pick<GameState, 'player' | 'realm'>): { owned: b
  * outside, taken (a block, lava, water: pour on top of water instead), avatar, tree), the basin (leaks), depth (too_deep), the caps
  * (water_cap, body_cap) and reach. `body` null = no reach and no body check.
  */
-export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, at: number): RealmProblem | null {
+export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: RealmGrid, at0: RealmCell, body: RealmBody | null, at: number): RealmProblem | null {
+  const cell = pourLanding(g, at0);
   const bucket = bucketOf(state);
   if (!bucket.owned) return 'no_bucket';
   if (bucket.water < 1) return 'bucket_empty';
@@ -325,7 +278,9 @@ export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: Realm
   if (getCell(g, cell.x, cell.y, cell.z) !== R_AIR) return 'taken';
   if (state.realm.plants[realmKey({ x: cell.x, y: cell.y - 1, z: cell.z })]) return 'taken';
   if (realmTreeTrunkAt(state.realm, g, cell, at)) return 'tree';
-  if (!basinOf(g, cell).ok) return 'leaks';
+  // BIG-LAND-1b: on gen 2 a pour on open ground is a finite spring (waterFlow.ts); gen 1 keeps the basin rule.
+  if (g.gen !== 2 && !basinOf(g, cell).ok) return 'leaks';
+  if (getCell(g, cell.x, cell.y - 1, cell.z) === R_LAVA) return 'leaks';
   if (waterBelow(g, cell) + 1 > REALM_WATER_DEPTH_MAX) return 'too_deep';
   const cols = placedWaterColumns(state.realm);
   if (!cols.has(colKey(cell.x, cell.z)) && cols.size >= realmWaterCap(g.size)) return 'water_cap';
@@ -339,12 +294,31 @@ export function pourProblem(state: Pick<GameState, 'player' | 'realm'>, g: Realm
 
 export type WaterResult = { ok: true; state: GameState; cell: RealmCell; natural: boolean } | { ok: false; problem: RealmProblem };
 
-/** Pours the bucket into `cell` (the grid is the API's cache: the cell turns to water in it). */
-export function pourBucket(state: GameState, g: RealmGrid, cell: RealmCell, body: RealmBody | null, at: number): WaterResult {
-  const problem = pourProblem(state, g, cell, body, at);
+/**
+ * BIG-LAND-1b: where a pour at `cell` comes to rest: on gen 2 water poured over open air falls down the column to the first floor (a
+ * block, water or lava under it); gen 1 keeps the cell.
+ */
+export function pourLanding(g: RealmGrid, cell: RealmCell): RealmCell {
+  if (g.gen !== 2 || getCell(g, cell.x, cell.y, cell.z) !== R_AIR) return cell;
+  let y = cell.y;
+  while (y > 1 && getCell(g, cell.x, y - 1, cell.z) === R_AIR) y--;
+  return { x: cell.x, y, z: cell.z };
+}
+
+/** Pours the bucket into `cell` (the grid is the API's cache: the cell turns to water in it); `at` is kept (pouredAt: the stream dries). */
+export function pourBucket(state: GameState, g: RealmGrid, at0: RealmCell, body: RealmBody | null, at: number): WaterResult {
+  const problem = pourProblem(state, g, at0, body, at);
   if (problem) return { ok: false, problem };
+  const cell = pourLanding(g, at0);
   setCell(g, cell.x, cell.y, cell.z, R_WATER);
-  const realm: RealmState = { ...state.realm, water: [...(state.realm.water ?? []), realmKey(cell)], bucket: bucketOf(state).water - 1 };
+  const key = realmKey(cell);
+  const water = [...(state.realm.water ?? []), key];
+  const realm: RealmState = {
+    ...state.realm,
+    water,
+    bucket: bucketOf(state).water - 1,
+    ...(g.gen === 2 ? { pouredAt: { ...pruneTimes({ water, pouredAt: state.realm.pouredAt }), [key]: at } } : {}),
+  };
   return { ok: true, state: { ...state, realm }, cell, natural: false };
 }
 
@@ -352,9 +326,17 @@ export function pourBucket(state: GameState, g: RealmGrid, cell: RealmCell, body
  * BUCKET 18 DEC: true when `c` is RUNOFF (gen 2 realmWaterFlow: mesh only, never a grid cell), at `c` or right above it (a tap on the
  * stream's bed). Runoff is never scooped by itself: scoop its source and the stream drains with it.
  */
-export function runoffAt(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants'>, c: RealmCell): boolean {
+export function runoffAt(g: RealmGrid, realm: Pick<RealmState, 'water' | 'plants' | 'pouredAt'>, c: RealmCell, now?: number): boolean {
   if (g.gen !== 2) return false;
-  return realmWaterFlow(g, realm).some((f) => f.x === c.x && f.z === c.z && (f.y === c.y || f.y === c.y + 1));
+  return realmWaterFlow(g, realm, now).some((f) => f.x === c.x && f.z === c.z && (f.y === c.y || f.y === c.y + 1));
+}
+
+/** The pour times of cells that are still placed water (a scooped key drops out, so the map never grows). */
+function pruneTimes(realm: Pick<RealmState, 'water' | 'pouredAt'>): Record<string, number> {
+  const placed = new Set(realm.water ?? []);
+  const out: Record<string, number> = {};
+  for (const [k, t] of Object.entries(realm.pouredAt ?? {})) if (placed.has(k)) out[k] = t;
+  return out;
 }
 
 /** True when column (x, z) is natural water that must never run out: the W6 pond plot, a protected plot, the gen 2 homestead well. */
@@ -383,12 +365,12 @@ export function scoopTakes(realm: Pick<RealmState, 'water'>, g: RealmGrid, top: 
 }
 
 /** Why the bucket cannot be filled at `cell` now (null = it can); the cell it fills from is waterTopAt(g, cell). */
-export function fillProblem(state: Pick<GameState, 'player' | 'realm'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null): RealmProblem | null {
+export function fillProblem(state: Pick<GameState, 'player' | 'realm'>, g: RealmGrid, cell: RealmCell, body: RealmBody | null, at?: number): RealmProblem | null {
   const bucket = bucketOf(state);
   if (!bucket.owned) return 'no_bucket';
   if (bucket.water >= REALM_BUCKET_CAP) return 'bucket_full';
   const top = waterTopAt(g, cell);
-  if (!top) return runoffAt(g, state.realm, cell) ? 'running_water' : 'no_water';
+  if (!top) return runoffAt(g, state.realm, cell, at) ? 'running_water' : 'no_water';
   if (scoopTakes(state.realm, g, top) && changeLeaks(g, top, R_AIR)) return 'scoop_top';
   if (body && !inRealmReach(feetCell(body), top, realmReachBonus(state.player))) return 'reach';
   return null;
@@ -399,8 +381,8 @@ export function fillProblem(state: Pick<GameState, 'player' | 'realm'>, g: Realm
  * goes too (air written into the chunk diff, BUCKET 18 DEC); other natural water stays (it never runs out). `natural` = the water stayed.
  * Gen 2 runoff is derived from the grid's water, so a scooped source takes its whole stream with it.
  */
-export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body: RealmBody | null): WaterResult & { puddle?: true } {
-  const problem = fillProblem(state, g, cell, body);
+export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body: RealmBody | null, at?: number): WaterResult & { puddle?: true } {
+  const problem = fillProblem(state, g, cell, body, at);
   if (problem) return { ok: false, problem };
   const top = waterTopAt(g, cell)!;
   const key = realmKey(top);
@@ -409,6 +391,7 @@ export function fillBucket(state: GameState, g: RealmGrid, cell: RealmCell, body
   if (takes === 'placed') {
     setCell(g, top.x, top.y, top.z, R_AIR);
     realm.water = (state.realm.water ?? []).filter((k) => k !== key);
+    if (realm.pouredAt) realm.pouredAt = pruneTimes(realm);
   } else if (takes === 'puddle') {
     realm = writeRealmCell(realm, g, top, 'air'); // a puddle is under REALM_FISH_MIN_SURFACE: never stocked, nothing else to clear
   }
