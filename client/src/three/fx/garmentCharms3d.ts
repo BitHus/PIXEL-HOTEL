@@ -17,7 +17,7 @@ import { BACK, FACE, HAND, SHOES } from '../people/blocky/slots.ts';
 import { buildLanternWings } from '../people/blocky/wings.ts';
 import { HEAD_BOTTOM } from '../people/blocky/proportions.ts';
 import { BLOCKY_MATS } from '../people/blocky/rim.ts';
-import { C, ca, co, cy, ext, rb, sp, to, type Part } from './charmGeo.ts';
+import { C, ca, co, cy, ext, line, rb, sp, to, type Part } from './charmGeo.ts';
 import { meshes } from './dishCharms3d.ts';
 
 const PI = Math.PI;
@@ -82,6 +82,9 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   ore_hod: { turn: PI - 0.5, lift: -0.25 },
   buckler: { turn: PI, lift: -0.3 },
   pilgrim_cape: { turn: PI - 0.6, lift: -0.3 },
+  // ART POLISH 18 DEC: the felt boots from the side like the other boots; the shawl hangs square on
+  felt_boots: { turn: 1.1, lift: -0.25 },
+  ember_shawl: { turn: 0.12, lift: -0.4 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {
@@ -261,7 +264,7 @@ function legwearCharm(id: string): THREE.Group {
  *  crown = a green disc, the hood a green box, the cloak a slab), the picture is the piece itself made bolder, like the belt: same
  *  colours and the same marks as on the doll (skull badge, the ring of flowers, the hood's dark face opening, gold clasps), built
  *  facing +z. */
-export const SHAPED_IDS = ['skull_cap', 'flower_crown', 'hood_coif', 'cloak', 'fisher_hat'] as const;
+export const SHAPED_IDS = ['skull_cap', 'flower_crown', 'hood_coif', 'cloak', 'fisher_hat', 'felt_boots', 'ember_shawl'] as const;
 const dome = (r: number): THREE.BufferGeometry => new THREE.SphereGeometry(r, 28, 14, 0, PI * 2, 0, PI / 2);
 function shapedCharm(id: string): THREE.Group {
   const [an, bn] = (getClothing(id)?.icon?.colors as PaletteName[] | undefined) ?? ['walnut', 'gold'];
@@ -318,6 +321,69 @@ function shapedCharm(id: string): THREE.Group {
       { geo: sp(0.31), c: C.walnut, p: [0, 0.2, 0.45], s: [1, 1.2, 0.4] },
       { geo: sp(0.24), c: C.tan, p: [0, 0.14, 0.5], s: [1, 1, 0.35] },
       { geo: sp(0.14), c: C.lime, p: [-0.28, 0.62, 0.3], s: [1.3, 0.7, 0.5] },
+    );
+  } else if (id === 'felt_boots') {
+    // ART POLISH 18 DEC: the doll's boots without legs were two stubs under a cream slab at 32 px. The picture is the pair itself, from
+    // the side like the other boots: soft clay felt, a round toe, a dark sole, the slouched shaft with a fold, the turned-down cream cuff
+    // and the cream strap the doll wears; the second boot a step behind and darker, so the pair reads.
+    for (const [dx, dz, k] of [[0.3, -0.3, 0], [-0.22, 0.22, 1]] as const) {
+      // R2 after the critic: a duller felt (oak, the back boot rust), no white cuff edge specks
+      const felt = k === 0 ? C.rust : C.oak;
+      parts.push(
+        { geo: rb(0.5, 0.12, 0.98, 0.05), c: C.ink, p: [dx, -0.66, dz + 0.12] },
+        { geo: rb(0.5, 0.34, 0.92, 0.17), c: felt, p: [dx, -0.47, dz + 0.12] },
+        { geo: sp(0.25), c: felt, p: [dx, -0.43, dz + 0.5], s: [1, 0.78, 0.9] },
+        { geo: rb(0.5, 0.82, 0.5, 0.16), c: felt, p: [dx, -0.04, dz - 0.12], r: [-0.08, 0, 0] },
+        // a soft fold where the felt slouches (one darker crease round the front)
+        { geo: rb(0.53, 0.07, 0.53, 0.03), c: C.walnut, p: [dx, -0.08, dz - 0.1], r: [-0.18, 0, 0] },
+        // the turned-down cuff, wider than the shaft, a lighter top edge
+        { geo: rb(0.64, 0.26, 0.62, 0.1), c: B, p: [dx, 0.42, dz - 0.15] },
+        // the cream strap across the instep with a walnut button
+        { geo: rb(0.54, 0.09, 0.16, 0.03), c: B, p: [dx, -0.3, dz + 0.34], r: [0.5, 0, 0] },
+        { geo: sp(0.05), c: C.walnut, p: [dx + 0.27, -0.3, dz + 0.36] },
+      );
+    }
+  } else if (id === 'ember_shawl') {
+    // ART POLISH 18 DEC: the worn shawl without a body was a flat red smear. The picture is the shawl itself hanging from its roll: a
+    // crimson triangle with darker fold lines, the thick red roll along the top, the glowing ember band and fringe down both edges,
+    // amber diamonds woven in and the gold pin at the throat (ultra rare: warm and bright, not a dull rag).
+    // R2 after the critic (it read as a pennant): the top edge sags like cloth over the shoulders, the side tips hang lower than the
+    // middle of the top, ONE bright butter ember line inside each lower edge, one woven diamond, and the pin the brightest point.
+    const sag = (x: number): number => 0.5 - 0.16 * (1 - x * x);
+    const top: [number, number][] = [];
+    for (let i = 0; i <= 10; i++) {
+      const x = 1 - i / 5;
+      top.push([x, sag(x)]);
+    }
+    const shape: [number, number][] = [[1.08, -0.08], ...top, [-1.08, -0.08], [-0.08, -0.98], [0.08, -0.98]];
+    parts.push({ geo: ext(shape, 0.08, 0.04), c: A, r: [-0.18, 0, 0] });
+    // the roll along the sagging top: a run of soft red beads, a rose top light on each
+    for (let i = 0; i <= 8; i++) {
+      const x = -0.96 + (i / 8) * 1.92;
+      parts.push({ geo: sp(0.17), c: C.red, p: [x, sag(x) + 0.04, 0.05], s: [1.1, 1, 1] });
+      parts.push({ geo: sp(0.08), c: C.rose, p: [x - 0.03, sag(x) + 0.13, 0.12], s: [1.3, 0.7, 1] });
+    }
+    parts.push(
+      ...line(-0.3, 0.3, -0.08, -0.6, 0.025, C.ink, 0.16),
+      ...line(0.3, 0.3, 0.08, -0.6, 0.025, C.ink, 0.16),
+      ...line(-0.92, -0.06, -0.04, -0.84, 0.05, C.butter, 0.15),
+      ...line(0.92, -0.06, 0.04, -0.84, 0.05, C.butter, 0.15),
+      ...line(-1.0, -0.02, -0.06, -0.9, 0.03, B, 0.13),
+      ...line(1.0, -0.02, 0.06, -0.9, 0.03, B, 0.13),
+    );
+    for (let i = 0; i < 5; i++) {
+      const t = (i + 0.5) / 5;
+      for (const sx of [-1, 1]) {
+        const x = sx * (1.06 - t * 1.0);
+        const y = -0.08 - t * 0.86;
+        parts.push({ geo: ca(0.04, 0.18), c: B, p: [x + sx * 0.02, y - 0.16, 0.1], r: [0, 0, sx * 0.1] });
+      }
+    }
+    parts.push(
+      { geo: ext([[0, 0.13], [0.1, 0], [0, -0.13], [-0.1, 0]], 0.03, 0.01), c: C.amber, p: [0, -0.3, 0.15], r: [-0.18, 0, 0] },
+      { geo: cy(0.17, 0.17, 0.07, 20), c: C.amber, p: [0.0, 0.42, 0.26], r: [PI / 2 - 0.3, 0, 0] },
+      { geo: sp(0.09), c: C.butter, p: [0.0, 0.43, 0.31] },
+      { geo: sp(0.045), c: C.white, p: [-0.03, 0.47, 0.37] },
     );
   } else if (id === 'cloak') {
     // a long cloak hanging open from the shoulders: a flared bell of cloth with darker fold lines, a pine shoulder mantle, the hood

@@ -24,3 +24,26 @@
 
 /* FIXLIST 3 DEC C #4: the errand thank-you toast may wrap to 5 lines (the phone rule clamps at 2 and cut the gift line). */
 :root[data-size] #ui .toast.toast.ui-hud.toast-long .toast-text { -webkit-line-clamp: 5; line-clamp: 5; }
+
+/* ART POLISH 18 DEC, FV13 THE CROP BOX in The Seed Barrow's stall panel (square/cropBox3d.ts): one Lantern Dark card on top of the goods,
+   a warm title rule, one row per crop (a green edge once you have enough), the pay line in the accent, Hand in full width at 44 px. */
+#ui .stall-panel .crop-box {
+  display: flex; flex-direction: column; gap: 6px; padding: 8px 10px 10px; border-radius: 8px; font-family: var(--font), sans-serif;
+  background: var(--ui-cell, #181425); border: 1px solid var(--ui-lit, #3a4466);
+  box-shadow: inset 0 1px 0 rgba(254, 174, 52, 0.18), 0 2px 0 rgba(24, 20, 37, 0.6);
+}
+#ui .stall-panel .crop-box .stall-sub { margin: 0; color: var(--ui-accent, #feae34); border-bottom-color: rgba(254, 174, 52, 0.35); }
+#ui .stall-panel .crop-box .sb-note { margin: 0; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-sm, 13px); line-height: 1.35; }
+#ui .stall-panel .crop-box .sb-pay { color: var(--ui-text, #ead4aa); }
+#ui .stall-panel .crop-box .sb-reqs { display: flex; flex-direction: column; gap: 4px; }
+#ui .stall-panel .crop-box .sb-req {
+  display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 36px; padding: 4px 8px;
+  border-radius: 6px; background: rgba(58, 68, 102, 0.35); box-shadow: inset 3px 0 0 var(--ui-lit, #3a4466);
+  color: var(--ui-text, #ead4aa); font-size: var(--fs-md, 15px);
+}
+#ui .stall-panel .crop-box .sb-req.ok { box-shadow: inset 3px 0 0 #63c74d; }
+#ui .stall-panel .crop-box .sb-req-name { min-width: 0; overflow-wrap: anywhere; }
+#ui .stall-panel .crop-box .sb-req-have { flex: none; color: var(--ui-muted, #8b9bb4); font-size: var(--fs-sm, 13px); }
+#ui .stall-panel .crop-box .sb-req.ok .sb-req-have { color: #63c74d; }
+#ui .stall-panel .crop-box .sb-handin { align-self: stretch; min-height: 44px; }
+#ui .stall-panel .crop-box .stall-next { margin: 0; }

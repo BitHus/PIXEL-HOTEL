@@ -52,6 +52,7 @@ import { createMoneyFly } from '../fx/moneyFly3d.ts';
 import { stepToward } from './mineReach.ts';
 import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
+import { OreCart3d } from './oreCart3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
@@ -129,6 +130,8 @@ export function setupMine3d(h: Mine3dHooks) {
   // MINE 10 Dec: the cave dressing (stalagmites, mushrooms, timber, lantern posts, the camp) and the effects layers (chips, dust, sparks).
   const dress = new CaveDress3d(scene);
   const fx = new MineFx3d(scene);
+  // M5 ORE CART (art): the walnut cart beside the ladder on a cart depth; it rolls off and rides up when the bag is banked.
+  const cart = new OreCart3d(scene);
   // D4 M2 + L1: the find markers and gas clouds, and each depth's own colours and name sign.
   const finds = new MineFinds3d(scene);
   const depthLook = createMineDepth3d(scene, hemi);
@@ -312,6 +315,7 @@ export function setupMine3d(h: Mine3dHooks) {
     fog.reset();
     map.setFloor(r);
     dress.setFloor(r);
+    cart.setFloor();
     fx.clear();
     finds.clear();
     depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U });
@@ -566,6 +570,7 @@ export function setupMine3d(h: Mine3dHooks) {
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');
+        cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
       else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
@@ -1043,6 +1048,10 @@ export function setupMine3d(h: Mine3dHooks) {
       fx.setReduced(reduced);
       dress.refresh(fog.seen);
       dress.update(t, reduced);
+      cart.refresh(r, fog.seen, Math.floor(az) * r.map.cols + Math.floor(ax));
+      const cartBeat = cart.update(dt, reduced);
+      if (cartBeat === 'roll') fx.puff(cart.mesh.position.x, 0.1, cart.mesh.position.z, 6, 0.2);
+      else if (cartBeat === 'gone') fx.sparkle(cart.mesh.position.x, 1.4, cart.mesh.position.z, hex('gold'), 14, 0.8);
       caveMoments(r, dt, ax, az);
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
