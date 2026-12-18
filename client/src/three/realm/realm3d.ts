@@ -1822,6 +1822,7 @@ export function setupRealm3d(h: Realm3dHooks) {
       chunks.flush();
       chunks.cull(view.needs);
       chunks.update(t);
+      water?.tickFlow(); // BIG-LAND-1b: a poured stream's edge dries on screen
       water?.advanceFlow(dt * 1000);
       water?.flush();
       water?.cull(view.needs);

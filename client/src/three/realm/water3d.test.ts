@@ -2,7 +2,9 @@
 import { describe, expect, it } from 'vitest';
 import { chunkOf, decodeRealm, R_AIR, getCell, kindIndex, newGrid, newRealmTerrain, R_STONE, R_WATER, REALM_CHUNK, REALM_MAX, type RealmGrid, setCell, storeChunk } from '@pixel-hotel/shared';
 import { gridOf, syncChunks } from './realmSync.ts';
-import { meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
+import { streamView } from './streamView.ts';
+import { createWater3d, FALL_INSET, type FlowAt, flowTop, meshWater, WATER_SIDE_SHADE, WATER_TOP, type WaterMesh } from './water3d.ts';
+import { REALM_POUR_DRY_MS, realmWaterFlow } from '@pixel-hotel/shared';
 
 /** An all-air grid whose window is the whole footprint. */
 const empty = (): RealmGrid => newGrid(1, 1, REALM_MAX);
@@ -179,5 +181,123 @@ describe('realm water mesh', () => {
     expect(open).toBeGreaterThan(64); // the lake alone is 64+ columns
     expect(tops).toBe(open);
     expect(ms).toBeLessThan(2000); // a few ms in a browser; generous for a loaded CI box
+  });
+
+  describe('BIG-LAND-1b running water look', () => {
+    /** A flowAt from a list of running cells. */
+    const flowOf = (cells: { x: number; y: number; z: number; level: number; falling?: true }[]): FlowAt => {
+      const m = new Map(cells.map((c) => [`${c.x},${c.y},${c.z}`, c]));
+      return (x, y, z) => m.get(`${x},${y},${z}`);
+    };
+    /** Top-quad vertices as [x, y, z] (normal up). */
+    const topVerts = (m: WaterMesh): number[][] => {
+      const out: number[][] = [];
+      for (let v = 0; v < m.pos.length / 3; v++) if (m.nrm[v * 3 + 1] === 1) out.push([m.pos[v * 3]!, m.pos[v * 3 + 1]!, m.pos[v * 3 + 2]!]);
+      return out;
+    };
+
+    it('a stream thins by level: lower surface per block, never full height away from its source, sloped corners shared (no cracks), ripple downhill', () => {
+      const g = empty();
+      floor(g, 4);
+      for (let x = 3; x <= 7; x++) setCell(g, x, 4, 4, R_WATER); // x 3 = the source (still water), 4..7 running, thinner each block
+      const fa = flowOf([4, 3, 2, 1].map((level, i) => ({ x: 4 + i, y: 4, z: 4, level })));
+      const m = meshWater(g, 0, 0, fa);
+      expect(flowTop(1)).toBeCloseTo(WATER_TOP * 0.15);
+      expect(flowTop(9)).toBe(WATER_TOP);
+      const tv = topVerts(m);
+      // Every surface corner at the same spot has the same height (neighbours share it: the stream never cracks).
+      const at = new Map<string, number>();
+      for (const [x, y, z] of tv) {
+        const k = `${x},${z}`;
+        if (at.has(k)) expect(at.get(k)).toBeCloseTo(y!);
+        else at.set(k, y!);
+      }
+      // Downhill: each corner along +x is lower than the one before; the source's far side stays at WATER_TOP; no running corner is full.
+      const line = [3, 4, 5, 6, 7, 8].map((x) => at.get(`${x},4`)!);
+      expect(line[0]).toBe(4 + WATER_TOP);
+      for (let i = 1; i < line.length; i++) expect(line[i]).toBeLessThan(line[i - 1]!);
+      for (const [x, y] of tv) if (x! >= 5) expect(y).toBeLessThan(4 + WATER_TOP - 0.1);
+      expect(line[5]).toBeCloseTo(4 + flowTop(1));
+      // The sloped tops carry the downhill way (+x) for the ripple; the still source's own quad slopes too at its running side.
+      const flows = m.flow.filter((_, i) => i % 2 === 0);
+      expect(flows.some((f) => f > 0)).toBe(true);
+      expect(flows.every((f) => f >= 0)).toBe(true);
+      // Sides toward the air (n, s) follow the slope too: no side vertex of a running cell stands above its surface corner.
+      for (let v = 0; v < m.pos.length / 3; v++) {
+        if (m.nrm[v * 3 + 1] === 1) continue;
+        const x = m.pos[v * 3]!;
+        const y = m.pos[v * 3 + 1]!;
+        if (x >= 5) expect(y).toBeLessThan(4 + WATER_TOP - 0.1);
+      }
+      // Without flowAt the same grid is still water: every top at WATER_TOP.
+      expect(topVerts(meshWater(g, 0, 0)).every(([, y]) => y === 4 + WATER_TOP)).toBe(true);
+    });
+
+    it('a fall is a narrow column of drip faces; the cell it lands in has its own pool surface; no full-width block shows in the air', () => {
+      const g = empty();
+      floor(g, 4);
+      for (let y = 4; y <= 6; y++) setCell(g, 4, y, 4, R_WATER);
+      setCell(g, 5, 4, 4, R_WATER);
+      const fa = flowOf([
+        { x: 4, y: 6, z: 4, level: 5, falling: true },
+        { x: 4, y: 5, z: 4, level: 5, falling: true },
+        { x: 4, y: 4, z: 4, level: 5, falling: true }, // lands here (stone below) and spreads
+        { x: 5, y: 4, z: 4, level: 4 },
+      ]);
+      const m = meshWater(g, 0, 0, fa);
+      const kinds = m.kind.filter((_, i) => i % 4 === 0);
+      expect(kinds.filter((k) => k === 1).length).toBe(3 * 4); // 4 drip faces per falling cell
+      for (let q = 0; q < kinds.length; q++) {
+        const xs = [0, 1, 2, 3].map((i) => m.pos[(q * 4 + i) * 3]!);
+        const ys = [0, 1, 2, 3].map((i) => m.pos[(q * 4 + i) * 3 + 1]!);
+        if (kinds[q] === 1) {
+          // Inset: never on a cell border.
+          for (const x of xs) expect(x - Math.floor(x)).toBeGreaterThanOrEqual(FALL_INSET - 1e-9);
+        } else {
+          expect(Math.max(...ys)).toBeLessThanOrEqual(5); // nothing but drip faces above the pool cell
+        }
+      }
+      // The landing cell has a top quad at its own level (full: a fresh fall), the spread cell beside it a lower one.
+      const tv = topVerts(m);
+      expect(tv.some(([x, y, z]) => x === 4 && z === 4 && y === 4 + WATER_TOP)).toBe(true);
+      expect(tv.filter(([x]) => x === 6).every(([, y]) => y! < 4 + WATER_TOP)).toBe(true);
+    });
+
+    it('a real poured stream (realmWaterFlow on open gen 2 ground) draws no running cell at full height away from its source', () => {
+      const g = newGrid(2, 1, 96);
+      const FY = 10;
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, FY - 1, z, R_STONE);
+      setCell(g, 40, FY, 40, R_WATER);
+      const realm = { water: ['40,10,40'], plants: {}, pouredAt: { '40,10,40': 0 } };
+      const flow = realmWaterFlow(g, realm, 0);
+      expect(flow.length).toBeGreaterThan(8);
+      const sv = streamView(g, () => {});
+      sv.sync(flow, true);
+      let maxRun = 0;
+      for (let cz = 1; cz <= 3; cz++)
+        for (let cx = 1; cx <= 3; cx++) {
+          const m = meshWater(sv.view, cx, cz, sv.flowAt);
+          for (const [x, y, z] of topVerts(m)) if (Math.abs(x! - 40.5) + Math.abs(z! - 40.5) > 2.5) maxRun = Math.max(maxRun, y! - FY);
+        }
+      expect(maxRun).toBeGreaterThan(0);
+      expect(maxRun).toBeLessThan(WATER_TOP * 0.75);
+    });
+
+    it('tickFlow: the edge of a poured stream dries on screen when its time comes, with no block change', () => {
+      const g = newGrid(2, 1, 96);
+      for (let x = 30; x <= 60; x++) for (let z = 30; z <= 60; z++) setCell(g, x, 9, z, R_STONE);
+      setCell(g, 40, 10, 40, R_WATER);
+      let now = 1000;
+      const w = createWater3d(g, { calm: true, now: () => now });
+      const realm = { water: ['40,10,40'], plants: {}, pouredAt: { '40,10,40': 1000 } } as never;
+      w.syncFlow(realm, true);
+      const fresh = w.flowCount();
+      w.tickFlow();
+      expect(w.flowCount()).toBe(fresh);
+      now += REALM_POUR_DRY_MS + 1;
+      w.tickFlow();
+      expect(w.flowCount()).toBeLessThan(fresh);
+      w.dispose();
+    });
   });
 });

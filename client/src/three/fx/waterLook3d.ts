@@ -49,6 +49,8 @@ export interface WaterSite {
   fDecl?: string;
   /** Fragment: sets wShore, wDeep (and maybe wKind, wShade) from the varyings; vWaterPos (world) is there too. */
   fBody: string;
+  /** Fragment, after the shared look (BIG-LAND-1b): may adjust diffuseColor / wGlow (t, the live clock, and p = vWaterPos.xz are set). */
+  fAfter?: string;
 }
 
 /** The vertex wave a site may use (uAmp is 0 under reduced motion). */
@@ -208,6 +210,7 @@ export function createWaterLook(site: WaterSite, opts: { tone?: WaterToneName; c
     float wShade = 1.0;
     ${site.fBody}
     ${WATER_LOOK_GLSL}
+    ${site.fAfter ?? ''}
   }`,
       )
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance += wGlow;');
