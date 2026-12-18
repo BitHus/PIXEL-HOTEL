@@ -32,9 +32,12 @@ Dit is de ene pagina om niet de draad te verliezen. De manager houdt hem bij na 
 - Slotblok: één gratis, meer met gems, ruilbaar uit je tas; een niet-vergrendelde wereld is privé; hele werelden worden niet verhandeld.
 - Geen tellers op het land, geen rommel, geen een-op-een kopieën, logische plaatsing.
 
-## 7. Wat ik van jou nodig heb
-- Mag het groter eiland (ongeveer 96 bij 96)? Carnaval aan? Samen spelen voor of na handel?
-- Welke wereld is de belangrijkste voor de komende maand?
-- Strandgolven (stap 1) starten: ja of nee?
-- FARM_ORDER (gewassenkist) aan laten staan, ja of nee?
-- Intro: zwaaien of zwaard (ik adviseer zwaaien met een mok); je ziet eerst het blad.
+## 7. Jouw antwoorden van 18 dec (verwerkt)
+- Strandgolven: ja, starten. Gewassenkist: blijft aan. Intro: zwaaien met een mok.
+- Volgorde: 1 tavern, 2 jouw wereld, 3 mijn, 4 crypt, daarna de rest. Eiland-grootte en de rest van de volgorde beslist de manager.
+- Carnaval: nu alvast bouwen, de vlag blijft uit tot na kerst.
+- Samen spelen of handel: eerst handel (hangt aan de server), daarna samen spelen met twee.
+- Opruimen: veilige dingen gedaan (9 verouderde worktrees). Niets anders verwijderd zonder lijst.
+
+## 8. Nog open voor jou
+- Niets dringends. Je ziet het intro-ideeenblad voordat het live gaat.
