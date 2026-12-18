@@ -121,15 +121,6 @@
       "when": "packsOnly",
       "page": "find",
       "cover": ["glyph:glass"]
-    },
-    {
-      "id": "earn",
-      "name": "Earn coins",
-      "line": "Coins come from playing. They are never sold for money.",
-      "tint": "gold",
-      "page": "earn",
-      "since": "2026-12-04",
-      "cover": ["glyph:gem"]
     }
   ],
   "earn": [

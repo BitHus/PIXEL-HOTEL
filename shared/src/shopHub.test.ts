@@ -50,7 +50,7 @@ describe('buildHub: the full catalog', () => {
     for (const t of all(tiles)) if (t.kind === 'leaf' || t.kind === 'group' || t.kind === 'featured') expect(t.count, t.id).toBeGreaterThan(0);
   });
   it('the root is in data order: the featured shortcut, then the nodes shown in the full catalog', () => {
-    expect(tiles.map((t) => t.id)).toEqual(['first_buys', 'packs', 'furniture', 'styles', 'blocks', 'seeds', 'hats', 'earn']);
+    expect(tiles.map((t) => t.id)).toEqual(['first_buys', 'packs', 'furniture', 'styles', 'blocks', 'seeds', 'hats']);
     expect(tiles.find((t) => t.id === 'furniture')!.children.map((c) => c.id)).toEqual(['bar_kitchen', 'seats', 'tables', 'wall', 'decor', 'farm', 'storage']);
     expect(buildHub(goods).map((t) => t.id)).toEqual(tiles.map((t) => t.id));
   });
@@ -59,10 +59,8 @@ describe('buildHub: the full catalog', () => {
     expect(f.count).toBe(catalogTypes().length);
     expect(f.count).toBe(f.children.reduce((a, c) => a + c.count, 0));
     expect(tiles.find((t) => t.id === 'packs')!.count).toBe(PACK_TYPES.length);
-    expect(tiles.find((t) => t.id === 'earn')!.count).toBe(0);
     expect(hubCountText(f)).toBe(`${f.count} pieces`);
     expect(hubCountText({ count: 1, kind: 'leaf' })).toBe('1 piece');
-    expect(hubCountText(tiles.find((t) => t.id === 'earn')!)).toBe('');
   });
   it('the furniture leaves hold what their names say', () => {
     const ids = (id: string) => all(tiles).find((t) => t.id === id)!.goods.map((g) => g.id);
@@ -108,8 +106,8 @@ describe('buildHub: the full catalog', () => {
 describe('buildHub: packs only (CS4 SHOP_PACKS_ONLY)', () => {
   const goods = shopGoods(true);
   const tiles = buildHub(goods, { packsOnly: true });
-  it('shows Packs, Find it and the earn page; furniture, styles, blocks, seeds and hats hide', () => {
-    expect(tiles.map((t) => t.id)).toEqual(['packs', 'find', 'earn']);
+  it('shows Packs and Find it (the Earn coins tile left the shop, owner 18 Dec); furniture, styles, blocks, seeds and hats hide', () => {
+    expect(tiles.map((t) => t.id)).toEqual(['packs', 'find']);
     expect(tiles.find((t) => t.id === 'find')).toMatchObject({ kind: 'page', page: 'find' });
   });
   it('every pack sits in exactly one leaf; the featured shortcut hides (its goods are not sold here)', () => {
@@ -213,7 +211,6 @@ describe('moving through the hub', () => {
   it('every since in the data is a real day', () => {
     const days = (ts: readonly HubTile[]): string[] => ts.flatMap((t) => [...(t.since ? [t.since] : []), ...days(t.children)]);
     for (const s of days(tiles)) expect(Number.isNaN(Date.parse(`${s}T00:00:00Z`)), s).toBe(false);
-    expect(/^\d{4}-\d{2}-\d{2}$/.test(tiles.find((t) => t.id === 'earn')!.since ?? '')).toBe(true);
   });
   it('columns: 2 on a phone, 3 on a wide panel, 4 from there', () => {
     expect([238, 360, 439, 440, 639, 640, 1200].map(hubColumns)).toEqual([2, 2, 2, 3, 3, 4, 4]);
