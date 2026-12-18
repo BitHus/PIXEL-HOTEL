@@ -5,6 +5,7 @@ import { chunkKey, chunkOf, decodeRealm } from './codec.ts';
 import { getCell, kindOf, R_LAVA, setCell } from './grid.ts';
 import { changedChunks, placeRealmBlock, realmPlaceProblem } from './place.ts';
 import { realmKit } from './testKit.ts';
+import { standable } from './walk.ts';
 
 const up = [0, 1, 0] as const;
 
@@ -38,6 +39,21 @@ describe('realm place (S2)', () => {
     // Nothing goes on a stair's top.
     const on = placeRealmBlock(r.state, g, { ...r.cell, n: up }, 'dirt', 200, null);
     expect(on).toEqual({ ok: false, problem: 'stairs' });
+  });
+
+  it('SPLICE TREE S4: a grown slab is stored half high, a post is a pillar; nothing goes on either and nobody stands on a post', () => {
+    const { s, g, ground, body } = realmKit({ granite_slab: 2, granite_post: 2, dirt: 5 });
+    const slab = placeRealmBlock(s, g, { ...ground, n: up }, 'granite_slab', 100, body);
+    if (!slab.ok) throw new Error(slab.problem);
+    expect(slab.kind).toBe('granite_slab@h');
+    expect(slab.state.player.materials.granite_slab).toBe(1);
+    expect(placeRealmBlock(slab.state, g, { ...slab.cell, n: up }, 'dirt', 200, null)).toEqual({ ok: false, problem: 'stairs' });
+    const next = { ...ground, x: ground.x + 1 };
+    const post = placeRealmBlock(slab.state, g, { ...next, n: up }, 'granite_post', 300, body);
+    if (!post.ok) throw new Error(post.problem);
+    expect(post.kind).toBe('granite_post');
+    expect(placeRealmBlock(post.state, g, { ...post.cell, n: up }, 'dirt', 400, null)).toEqual({ ok: false, problem: 'stairs' });
+    expect(standable(g, post.cell.x, post.cell.y + 1, post.cell.z)).toBe(false);
   });
 
   it('refuses: unknown, empty, outside, too high, taken, avatar, support, reach', () => {

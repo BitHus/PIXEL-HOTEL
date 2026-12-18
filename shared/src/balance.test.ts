@@ -70,7 +70,7 @@ describe('the seed loop is closed', () => {
   it('K2: the ten basic terrain blocks multiply: harvest only >= 1.1, the whole lineage (every block punched) <= 1.5', () => {
     const basic = BLOCK_TYPES.filter((b) => isBasicTerrain(b.id));
     // SPLICE TREE S1: + sand, chalk, flint (the tree's new bases multiply like the others; same gate)
-    expect(basic.map((b) => b.id).sort()).toEqual(['bog_oak', 'brick', 'chalk', 'clay', 'dirt', 'flint', 'hay_bale', 'kaolin', 'madder', 'planks', 'rich_soil', 'sand', 'sandstone', 'stone', 'thatch', 'weld', 'wicker', 'woad']); // S3: + the dye plants
+    expect(basic.map((b) => b.id).sort()).toEqual(['bog_oak', 'brick', 'chalk', 'clay', 'dirt', 'flint', 'hay_bale', 'kaolin', 'madder', 'planks', 'rich_soil', 'sand', 'sandstone', 'slate', 'stone', 'thatch', 'weld', 'wicker', 'woad']); // S3: + the dye plants; S4: + slate
     for (const b of basic) {
       expect(seedHarvestReturn(b.id), b.id).toBeGreaterThanOrEqual(BALANCE_TARGETS.minBasicSeedReturn);
       expect(seedRatio(b.id), b.id).toBeLessThanOrEqual(BALANCE_TARGETS.maxBasicSeedRatio);

@@ -3,11 +3,12 @@
 // block seed grows one of 6 tree silhouettes tinted the same way (blocks/seedTrees3d.ts). Pure (no three.js): the pattern is a function of
 // the surface (u around, v along), so the texture, the tests and any later 2D use agree. Food seeds keep their burlap sacks.
 import data from './seedLooks.json';
-import { BLOCK_TYPES, familyCell, isDyeWork, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, formOf, isDyeWork, isPaletteName, paletteColor, workChain, type PaletteName } from '@pixel-hotel/shared';
 
 // SPLICE TREE S2 (plan 2.5): + hexes (glazed tiles), chevrons (carved), flakes (weathered), grain (wood)
 // SPLICE TREE S3: + drops (dye drops: the seven pigments' seeds; a dyed block's seed is its material's seed in the pigment's colour)
-export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain', 'drops'] as const;
+// SPLICE TREE S4: + steps (stairs), ledges (slabs), pillars (posts): a shaped block's seed is its material's seed with the shape drawn on it
+export const SEED_PATTERNS = ['stripes', 'spots', 'checks', 'bricks', 'waves', 'cracks', 'rings', 'speckles', 'stars', 'zigzag', 'diamonds', 'scales', 'plaid', 'hexes', 'chevrons', 'flakes', 'grain', 'drops', 'steps', 'ledges', 'pillars'] as const;
 export type SeedPattern = (typeof SEED_PATTERNS)[number];
 export const SEED_TREES = ['puff', 'tiers', 'parasol', 'fork', 'gumdrop', 'bulb'] as const;
 export type SeedTree = (typeof SEED_TREES)[number];
@@ -54,6 +55,10 @@ const S1_WORKS: ReadonlySet<string> = new Set(['bricks', 'polished', 'mossy']);
 let derivedRows: Map<string, Row> | null = null;
 /** S3: the pip colour of each pigment (a dyed seed's pip IS the colour; the pigments' own seeds are hand rows with dye drops). */
 const DYE_PIP: Readonly<Record<string, PaletteName>> = { red: 'red', yellow: 'gold', blue: 'sky', orange: 'orange', green: 'green', purple: 'plum', black: 'night' };
+/** S4: the pattern of each SHAPE (the shape drawn on the material's pip) and its pattern colours, best first. */
+const FORM_SEED_PATTERN: Readonly<Record<string, SeedPattern>> = { stairs: 'steps', slab: 'ledges', post: 'pillars' };
+const FORM_SEED_COLORS: Readonly<Record<string, readonly PaletteName[]>> = { stairs: ['dusk', 'tan', 'cream'], slab: ['navy', 'silver', 'white'], post: ['night', 'oak', 'butter'] };
+const rowKey = (r: Row): string => `${r[0]}|${[r[1], r[2]].sort().join('+')}|${r[3] ?? ''}`;
 
 /**
  * The seed rows of all WORKED blocks, in block order: the pattern of the LAST work, the base colour and tree of the root material's seed
@@ -83,6 +88,20 @@ function derivedAll(): Map<string, Row> {
       const b = [mat[2], mat[1], 'white', 'cream', 'ink', 'night', ...SPARE_SEED_COLORS].find(show) as PaletteName | undefined ?? 'white';
       used.set(pat, [...(used.get(pat) ?? []), [a, b]]);
       derivedRows.set(`${block}_seed`, [pat, a, b, mat[3]]);
+      continue;
+    }
+    const form = formOf(block);
+    if (form) {
+      // S4 SHAPED: the MATERIAL's seed (its base colour and tree) with the shape's pattern in the first colour that shows and keeps the
+      // pip apart from every other seed (granite stairs and granite bricks stairs share a base: the colour tells them apart)
+      const mat = SEED_LOOK_ROWS[`${cell.m}_seed`] ?? derivedRows.get(`${cell.m}_seed`);
+      const pattern = FORM_SEED_PATTERN[form.form];
+      if (!mat || !pattern || !isPaletteName(mat[1])) continue;
+      const a = mat[1];
+      const taken = new Set([...Object.values(SEED_LOOK_ROWS), ...derivedRows.values()].map(rowKey));
+      const show = (c: string): c is PaletteName => isPaletteName(c) && c !== a && contrast(lifted(a, 0.035), lifted(c, 0.03)) >= 1.6 && !taken.has(rowKey([pattern, a, c, mat[3]]));
+      const b = [...(FORM_SEED_COLORS[form.form] ?? []), mat[2], 'white', 'ink', ...SPARE_SEED_COLORS, 'butter', 'lime', 'cyan', 'rose'].find(show) as PaletteName | undefined ?? 'white';
+      derivedRows.set(`${block}_seed`, [pattern, a, b, mat[3]]);
       continue;
     }
     const colors = WORK_SEED_COLORS[works[0]!];
@@ -261,6 +280,21 @@ export function patternAt(p: SeedPattern, u: number, v: number): boolean {
       const sx = (fr(x / 2 + (row % 2) * 0.5) - 0.5) * 2;
       const sy = (fr(y) - 0.5) * 2;
       return Math.hypot(sx, sy - 0.25) < 0.52 || (sy > -0.85 && sy <= 0.25 && Math.abs(sx) < (0.5 * (sy + 0.85)) / 1.1);
+    }
+    case 'steps': {
+      // S4: stairs: a three-step staircase rising to the right, three around
+      const k = Math.floor(fr(x / 2) * 3);
+      return 1 - fr(y) < ((k + 1) / 3) * 0.72;
+    }
+    case 'ledges': {
+      // S4: slabs: short thick ledges laid in staggered courses
+      const row = Math.floor(y * 1.5);
+      return fr(y * 1.5) < 0.36 && fr(x / 3 + (row % 2) * 0.5) < 0.78;
+    }
+    case 'pillars': {
+      // S4: posts: upright pillars with a wider cap, four around
+      const sx = fr(x / 1.5);
+      return sx < 0.28 || (fr(y) < 0.16 && sx < 0.48);
     }
     case 'grain':
       // S2: wood grain: long wavy lines running along the pip, a knot-like bulge now and then

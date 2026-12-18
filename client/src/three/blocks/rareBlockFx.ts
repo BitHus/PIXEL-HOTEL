@@ -9,7 +9,7 @@
 //   BURST     a break throws rank-coloured sparks (rare 6, ultra rare 12, legendary 18).
 // RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): rare sky, ultra rare orchid, legendary gold (cycling hue).
 // RANK_COLORS (config, 2D borders) are their darker siblings navy / plum / gold. docs/NOTES.md RARE BLOCK LOOK.
-import { getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
 
 export type RareEmblem = 'cracks' | 'flake' | 'facets' | 'glyph' | 'rivets' | 'vein' | 'bubble' | 'moss' | 'star' | 'glint';
 export type RareMotes = 'embers' | 'flakes' | 'sparks' | 'motes' | 'none';
@@ -106,6 +106,8 @@ const TABLE: Readonly<Record<string, readonly [RareEmblem, PaletteName, PaletteN
   black_porcelain: ['glint', 'silver', 'white', 'none'],
 };
 
+const FORM_GLINT = ['glint', 'butter', 'white', 'none'] as const;
+
 const cache = new Map<string, RareFx | null>();
 
 /** The rare look of a block id, or null for a common block / not a block. The crafted coloured glass panes keep only their glint. */
@@ -116,7 +118,10 @@ export function rareFxOf(id: string): RareFx | null {
   if (isBlockId(id)) {
     const rank = getBlockType(id).rank;
     if (rank !== 'common') {
-      const row = TABLE[id] ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
+      // SPLICE TREE S4: a rare SHAPE (stairs, slab, post) wears its material's emblem (marble's gold vein); a shape made rare by depth
+      // (stone brick stairs: a common material) a butter glint
+      const form = formOf(id);
+      const row = TABLE[id] ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
       const hot = rank !== 'rare';
       out = {
         rank,

@@ -43,7 +43,7 @@ describe('seed looks (two colours + one pattern per seed)', () => {
       expect(all.get(k), `${id} looks like ${all.get(k)}`).toBeUndefined();
       all.set(k, id);
     }
-    expect(seeds.length - handSeeds.length).toBe(18 + 33 + 33); // S1 + S2 worked blocks + S3 dyed blocks
+    expect(seeds.length - handSeeds.length).toBe(18 + 33 + 33 + 47); // S1 + S2 worked blocks + S3 dyed blocks + S4 shapes
   });
   it('the two colours of every pip differ enough in light to show the pattern', () => {
     const weak: string[] = [];

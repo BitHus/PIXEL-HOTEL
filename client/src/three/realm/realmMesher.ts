@@ -7,7 +7,7 @@
 // padded SLAB and a LOOK TABLE (chunkSlab, lookTable) and keeps the grid helpers (touchedChunks, rayBlock).
 import { stairSteps } from '../blocks/stairGeo.ts';
 import { getCell, inside, isRoofKind, KIND_SOLID, R_AIR as AIR, R_WATER as WATER, REALM_CHUNK, REALM_GEN_PLATE, type RealmGrid } from '@pixel-hotel/shared';
-import { AO, type ChunkSlab, LAVA_TOP, type LookTable, type MeshArrays, meshSlab, SLAB_W } from './realmMeshCore.ts';
+import { AO, type ChunkSlab, FORM_POST, FORM_SLAB, LAVA_TOP, type LookTable, type MeshArrays, meshSlab, SLAB_W } from './realmMeshCore.ts';
 
 export { AO, LAVA_TOP, type MeshArrays };
 export const CHUNK = REALM_CHUNK;
@@ -26,6 +26,8 @@ export interface MeshLook {
   stair(idx: number): number | null;
   /** SH4: true for a see-through glass kind (absent = none). */
   glass?(idx: number): boolean;
+  /** SPLICE TREE S4: 'slab' = a half block, 'post' = a pillar, null = a cube (absent = none). */
+  shape?(idx: number): 'slab' | 'post' | null;
 }
 
 const STEPS = Float64Array.from(stairSteps(1, 1).flatMap((s) => [s.cx, s.cy, s.cz, s.sx, s.sy, s.sz]));
@@ -49,6 +51,8 @@ export function lookTable(r: RealmGrid, look: MeshLook): LookTable {
     t.col.set([c.top[0], c.top[1], c.top[2], c.side[0], c.side[1], c.side[2]], i * 6);
     t.sideTile[i] = c.sideTile ? 1 : 0;
     if (t.glass && t.stair[i]! < 0 && look.glass!(i)) t.glass[i] = 1;
+    const shape = t.stair[i]! < 0 ? look.shape?.(i) : null;
+    if (shape) (t.form ??= new Uint8Array(256))[i] = shape === 'slab' ? FORM_SLAB : FORM_POST;
   }
   return t;
 }

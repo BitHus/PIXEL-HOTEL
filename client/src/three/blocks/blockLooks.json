@@ -98,5 +98,10 @@
   "marigold": { "pattern": "dyecake", "base": "orange", "detail": "rust", "top": "butter", "mortar": "pine" },
   "sap_green": { "pattern": "dyecake", "base": "green", "detail": "forest", "top": "lime", "mortar": "walnut" },
   "mulberry": { "pattern": "dyecake", "base": "plum", "detail": "outline", "top": "orchid", "mortar": "sand" },
-  "gall_ink": { "pattern": "dyecake", "base": "dusk", "detail": "ink", "top": "slate", "mortar": "silver" }
+  "gall_ink": { "pattern": "dyecake", "base": "dusk", "detail": "ink", "top": "slate", "mortar": "silver" },
+  "_s4": "SPLICE TREE S4: slate (cleft blue-grey layers) and the three form agents: tread (a herringbone of treads), ledge (a coped ledge stone), stake (split stakes); the 47 shapes wear their material's look (blockLooks.ts blockLook)",
+  "slate": { "pattern": "stone", "base": "slate", "detail": "navy", "top": "steel", "mortar": "night", "overlay": "bands" },
+  "tread": { "pattern": "herringbone", "base": "tan", "detail": "dusk", "top": "sand" },
+  "ledge": { "pattern": "coping", "base": "silver", "detail": "navy", "top": "white", "mortar": "steel" },
+  "stake": { "pattern": "logs", "base": "oak", "detail": "night", "top": "walnut" }
 }

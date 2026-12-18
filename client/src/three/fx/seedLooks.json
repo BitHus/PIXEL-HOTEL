@@ -126,6 +126,10 @@
     "marigold_seed": ["drops", "orange", "pine", "bulb"],
     "sap_green_seed": ["drops", "green", "walnut", "bulb"],
     "mulberry_seed": ["drops", "plum", "butter", "bulb"],
-    "gall_ink_seed": ["drops", "night", "silver", "bulb"]
+    "gall_ink_seed": ["drops", "night", "silver", "bulb"],
+    "slate_seed": ["flakes", "navy", "silver", "gumdrop"],
+    "tread_seed": ["steps", "tan", "dusk", "tiers"],
+    "ledge_seed": ["ledges", "silver", "navy", "tiers"],
+    "stake_seed": ["pillars", "oak", "night", "fork"]
   }
 }

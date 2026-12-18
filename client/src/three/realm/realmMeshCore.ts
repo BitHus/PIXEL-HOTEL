@@ -32,7 +32,9 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   'red_planks', 'yellow_planks', 'blue_planks', 'orange_planks', 'green_planks', 'purple_planks', 'tarred_planks',
   'yellow_rug', 'blue_rug', 'orange_rug', 'green_rug', 'purple_rug', 'black_rug',
   'yellow_roof_tiles', 'blue_roof_tiles', 'orange_roof_tiles', 'green_roof_tiles', 'purple_roof_tiles', 'black_roof_tiles',
-  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain', 'purple_porcelain', 'black_porcelain'];
+  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain', 'purple_porcelain', 'black_porcelain',
+  // SPLICE TREE S4: slate and the three form agents (124 painted rows, still 2 pairs x 64 rows); the 47 shapes use their material's row (realmChunks.ts atlasId)
+  'slate', 'tread', 'ledge', 'stake'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
@@ -73,7 +75,16 @@ export interface LookTable {
   glass?: Uint8Array;
   /** The stair step boxes in cell space (stairGeo.ts stairSteps(1, 1)): cx, cy, cz, sx, sy, sz per box. */
   steps: Float64Array;
+  /** SPLICE TREE S4: FORM_SLAB = a half block (the lower half of its cell), FORM_POST = a pillar (POST_W wide, full height); 0 / absent = a
+   *  cube. Never opaque for its neighbours (like a stair), so the faces beside it are drawn. Optional so an older table meshes as before. */
+  form?: Uint8Array;
 }
+
+export const FORM_SLAB = 1;
+export const FORM_POST = 2;
+/** The land post: as wide as the room post (blocks/shapeGeo.ts POST_W 0.44), on 0.01 steps so the packed positions stay exact. */
+const POST_LO = 0.28;
+const POST_HI = 0.72;
 
 /** One column chunk's cells with a one-cell border: x and z from origin - 1 to origin + CHUNK_W, y 0..h-1, at (y * S + z) * S + x. */
 export interface ChunkSlab {
@@ -169,6 +180,30 @@ function stairQuads(m: MeshArrays, x: number, y: number, z: number, facing: numb
   }
 }
 
+/** S4: one box (lo..hi in cell space) of a slab or post: six faces, the material's atlas tile (or colour), shaded like a stair step. */
+function boxQuads(m: MeshArrays, x: number, y: number, z: number, lo: readonly number[], hi: readonly number[], t: LookTable, ci: number, tone: number): void {
+  const row = t.atlasRow?.[ci / 6] ?? 0;
+  for (const f of FACES) {
+    const base = m.pos.length / 3;
+    const ax = f.n[0] !== 0 ? 0 : f.n[1] !== 0 ? 1 : 2;
+    const t1 = ax === 0 ? 2 : 0;
+    const t2 = ax === 1 ? 2 : 1;
+    for (const c of f.c) {
+      const p = [c[0] ? hi[0]! : lo[0]!, c[1] ? hi[1]! : lo[1]!, c[2] ? hi[2]! : lo[2]!];
+      m.pos.push(x + p[0]!, y + p[1]!, z + p[2]!);
+      m.nrm.push(f.n[0], f.n[1], f.n[2]);
+      // the tile is sampled where the box sits in its cell (a slab shows the lower half of the side tile, a post its middle strip)
+      if (t.atlasRow) atlasUv(m, row, row !== 0 && f.n[1] !== 1, p[t1]!, p[t2]!);
+      else m.uv.push(0.01 + p[t1]! * 0.48, p[t2]!);
+      const o = f.n[1] === 1 ? ci : ci + 3;
+      const shade = tone * (f.n[1] === -1 ? 0.6 : 1);
+      if (row) m.col.push(shade, shade, shade);
+      else m.col.push(t.col[o]! * shade, t.col[o + 1]! * shade, t.col[o + 2]! * shade);
+    }
+    m.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  }
+}
+
 // The corner reads cardinal neighbours only. A turned row must have a matching
 // return on the other side, so two isolated pieces never both become corners.
 const UPHILL = [[0, -1], [1, 0], [0, 1], [-1, 0]] as const;
@@ -260,7 +295,8 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
   const h = s.h;
   /** The grid's getCell over the slab: bedrock below y 0, air above (the border holds the window's air already). */
   const get = (x: number, y: number, z: number): number => (y < 0 ? BEDROCK : y >= h ? AIR : cells[(y * SLAB_W + (z - z0 + 1)) * SLAB_W + (x - x0 + 1)]!);
-  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1);
+  const form = t.form;
+  const opaque = (idx: number): boolean => t.solid[idx] === 1 && t.stair[idx]! < 0 && (see === undefined || see[idx] !== 1) && (form === undefined || form[idx] === 0);
   const occ = (x: number, y: number, z: number): number => (opaque(get(x, y, z)) ? 1 : 0);
   for (let y = s.from ?? 0; y < h; y++)
     for (let z = z0; z < z0 + CHUNK_W; z++)
@@ -275,6 +311,12 @@ export function meshSlab(s: ChunkSlab, t: LookTable): { solid: MeshArrays; lava:
         // Height reads (heightReads.ts): each level a little lighter, a small tone jitter per block.
         const j = toneJitter(x, y, z) * levelTone(y);
         const facing = isLava ? -1 : t.stair[id]!;
+        const shaped = form?.[id] ?? 0;
+        if (shaped) {
+          if (shaped === FORM_SLAB) boxQuads(m, x, y, z, [0, 0, 0], [1, 0.5, 1], t, ci, j);
+          else boxQuads(m, x, y, z, [POST_LO, 0, POST_LO], [POST_HI, 1, POST_HI], t, ci, j);
+          continue;
+        }
         if (facing >= 0) {
           if (t.roof?.[id]) roofQuads(m, x, y, z, facing, t, ci, j, get);
           else stairQuads(m, x, y, z, facing, t, ci, j);

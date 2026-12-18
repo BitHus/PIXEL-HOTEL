@@ -29,12 +29,15 @@ const MIN_CONTRAST = 1.5;
 
 /** Dark slot misses. ICON AUDIT R5 (7 Dec): empty: the dark seed pods (cinder block, obsidian, rich soil, rune stone) got a light rim
  *  (fx/seedPodCharms3d.ts darkBlock). */
-const KNOWN_DARK: string[] = [];
+// SPLICE TREE S4: the bog oak post is the bog oak block's own dark wood as a slim pillar (1.48: the artist may give it a light rim)
+const KNOWN_DARK: string[] = ['bog_oak_post'];
 /** Pale charms whose darkest quarter is still near the cream card (see the header). */
 // SPLICE TREE S1: marble_bricks and polished_marble are white marble like 'marble' (same reason, the white stone itself).
 const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_glaze_sunmelon', 'marble', 'marble_bricks', 'polished_marble', 'glazed_marble', 'carved_marble', 'moon_membrane', 'thatch', 'thatch_rug',
   // SPLICE TREE S3: painted porcelain is white glazed tile with a coloured flower (white like marble)
-  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain'];
+  'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain',
+  // SPLICE TREE S4: the marble and thatch shapes wear the marble and thatch look (same reason as their material)
+  'marble_stairs', 'marble_slab', 'marble_post', 'thatch_stairs', 'thatch_slab'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

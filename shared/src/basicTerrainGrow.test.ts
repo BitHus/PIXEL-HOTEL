@@ -14,7 +14,7 @@ const BASIC = BLOCK_TYPES.filter((b) => isBasicTerrain(b.id));
 
 describe('W-B8 grow times', () => {
   it('the ten basic terrain blocks each have their own grow time inside 30-45 s; seedGrowMs reads it', () => {
-    expect(BASIC).toHaveLength(18); // SPLICE TREE S1: + sand, chalk, flint; S2: + kaolin, bog oak; S3: + madder, weld, woad
+    expect(BASIC).toHaveLength(19); // SPLICE TREE S1: + sand, chalk, flint; S2: + kaolin, bog oak; S3: + madder, weld, woad; S4: + slate
     for (const b of BASIC) {
       expect(b.growMs, b.id).toBeGreaterThanOrEqual(BASIC_GROW_MS_MIN);
       expect(b.growMs, b.id).toBeLessThanOrEqual(BASIC_GROW_MS_MAX);

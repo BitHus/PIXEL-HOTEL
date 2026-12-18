@@ -7,7 +7,7 @@
 // arrays (19 bytes a vertex, transferred, no copy); the main thread only uploads, at most ONE finished edit batch per frame. When the
 // worker cannot run, the same core runs here (the old cost). The look is the old mesher's, proven by realmMeshGolden.test.ts.
 import * as THREE from 'three';
-import { isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
+import { formOf, isRoofBlock, PALETTE, PALETTE_NAMES, R_GRASS as GRASS, type RealmGrid as Realm } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { lookFaces } from '../blocks/blockTextures.ts';
 import { HAZE, SEAM } from '../blocks/heightReads.ts';
@@ -22,10 +22,17 @@ export const CUT_START = 0.6;
 /** Only what is higher than this above the feet is cut (a low wall in front stays: it hides only the legs). */
 export const CUT_ABOVE = 1;
 
+/** The block whose painted row a kind uses: wild granite = granite; SPLICE TREE S4: a grown shape (granite stairs, a slab "<id>@h", a post)
+ *  uses its MATERIAL's row (no row of its own: the shape is the difference). */
+export function atlasId(kind: string): string {
+  const id = kind === 't:granite' ? 'granite' : kind.split('@')[0]!;
+  return formOf(id)?.material ?? id;
+}
+
 /** Use a fixed atlas layout even when a new kind is appended. Already drawn chunks keep their UVs. */
 export function atlasTable(realm: Realm, look: MeshLook): LookTable {
   const table = lookTable(realm, look);
-  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(kind === 't:granite' ? 'granite' : kind.split('@')[0]!) + 1);
+  table.atlasRow = Uint8Array.from(realm.palette, (kind) => isRoofBlock(kind) ? 0 : PAINTED.indexOf(atlasId(kind)) + 1);
   return table;
 }
 
