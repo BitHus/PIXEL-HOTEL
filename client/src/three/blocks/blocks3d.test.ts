@@ -1,9 +1,10 @@
 // 3D blocks and plants: every block id and every seed has a look, the looks are data-driven (a block with no data line still gets one),
 // stacks and cracks map to instances, and plants map to the right growth stage and ripe state.
 import { describe, expect, it } from 'vitest';
-import { allSeedIds, BLOCK_CRACK_STAGES, BLOCK_STACK_MAX, BLOCK_TYPES, FAMILY_CELLS, createRoom, familyCell, isPaletteName, type Plant, type Room } from '@pixel-hotel/shared';
+import { allSeedIds, BLOCK_CRACK_STAGES, BLOCK_STACK_MAX, BLOCK_TYPES, FAMILY_CELLS, createRoom, familyCell, formOf, getBlockType, isFormWork, isPaletteName, type Plant, type Room } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W, blockInstances, blockY, cellTop, groupBy, groupByCrack, isTopOfStack, nextHealAt, SOIL_TOP } from './blockLayout.ts';
 import { BLOCK_LOOK_DATA, BLOCK_OVERLAY_LIST, BLOCK_PATTERN_LIST, blockLook, makeLook, patternFromName } from './blockLooks.ts';
+import { rareFxOf } from './rareBlockFx.ts';
 import { PLANT_FORMS, plantLook, plantState, stageScale } from './plantLooks.ts';
 
 function roomWith(blocks: Room['blocks'], plants: Room['plants'] = {}): Room {
@@ -27,7 +28,9 @@ describe('3D block looks (data-driven)', () => {
 
   it('SPLICE TREE (plan 2.4 machine check): no two blocks share a look key; a worked block differs from its material and from every block of the same work in two channels', () => {
     const keys = new Map<string, string>();
-    for (const b of BLOCK_TYPES) {
+    // S4: a grown shape (granite stairs) shares its material's look on purpose (checked below); every other block has its own
+    const shape = (id: string): boolean => formOf(id) !== undefined && familyCell(id)?.existing !== true;
+    for (const b of BLOCK_TYPES.filter((x) => !shape(x.id))) {
       const k = blockLook(b.id).key;
       expect(keys.get(k), `${b.id} looks like ${keys.get(k)}`).toBeUndefined();
       keys.set(k, b.id);
@@ -37,11 +40,29 @@ describe('3D block looks (data-driven)', () => {
       const c = blockLook(y);
       return [a.pattern !== c.pattern, a.overlay !== c.overlay, a.top !== c.top, a.base !== c.base, a.detail !== c.detail, a.mortar !== c.mortar, Math.abs(a.shine - c.shine) >= 0.2].filter(Boolean).length;
     };
-    const cells = FAMILY_CELLS.filter((c) => !c.existing);
+    const cells = FAMILY_CELLS.filter((c) => !c.existing && !isFormWork(c.w));
     for (const c of cells) {
       expect(channels(c.id, c.m), `${c.id} vs its material ${c.m}`).toBeGreaterThanOrEqual(2);
       for (const o of cells) if (o.id !== c.id && o.w === c.w) expect(channels(c.id, o.id), `${c.id} vs ${o.id}`).toBeGreaterThanOrEqual(2);
     }
+  });
+
+  it('SPLICE TREE S4: a grown shape wears its material\'s look (same face, one shared texture); a rare shape shows its rank (sheen + emblem)', () => {
+    const shapes = FAMILY_CELLS.filter((c) => !c.existing && isFormWork(c.w));
+    expect(shapes).toHaveLength(47);
+    for (const c of shapes) {
+      const a = blockLook(c.id);
+      const m = blockLook(c.m);
+      expect([a.pattern, a.overlay, a.base, a.detail, a.top, a.mortar], c.id).toEqual([m.pattern, m.overlay, m.base, m.detail, m.top, m.mortar]);
+      const rank = getBlockType(c.id).rank;
+      if (rank === getBlockType(c.m).rank) expect(a.key, c.id).toBe(m.key);
+      else expect(a.rarity, c.id).toBe('sheen');
+      expect(rareFxOf(c.id) !== null, c.id).toBe(rank !== 'common');
+    }
+    expect(blockLook('stone_brick_stairs').rarity).toBe('sheen'); // a second work: rare, though stone bricks are common
+    expect(rareFxOf('stone_brick_stairs')!.emblem).toBe('glint');
+    expect(rareFxOf('marble_post')!.emblem).toBe('vein'); // marble's own gold vein
+    expect(blockLook('granite_slab').key).toBe(blockLook('granite').key);
   });
 
   it('every data line names a real block, a known pattern and palette colours (no typos)', () => {

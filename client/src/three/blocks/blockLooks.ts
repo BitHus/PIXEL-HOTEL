@@ -3,7 +3,7 @@
 // (moss, speckle, veins, frost, bands) + palette colours + glow / glass / shine, + a RARITY effect from the block's rank.
 // A new block needs NO code: an optional line in blockLooks.json (else the look is derived from its name and icon colours).
 // Blocks with the same look share one texture, one material and one instanced mesh. Pure data, no three.js: tested in Node.
-import { BLOCK_TYPES, familyCell, getBlockType, isPaletteName, workChain, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { BLOCK_TYPES, familyCell, formOf, getBlockType, isPaletteName, workChain, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 
 export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
@@ -235,7 +235,11 @@ export function blockLook(id: string): BlockLook {
   let look = cache.get(id);
   if (!look) {
     const t = getBlockType(id);
-    look = makeLook(id, t.name, t.icon.colors, t.rank, lookEntry(id));
+    // SPLICE TREE S4: a grown SHAPE (granite stairs, a marble post) wears its MATERIAL's look exactly (the shape is the difference), with
+    // its own rank's rarity: a rare shape of a common material gets the sheen. The two old shaped blocks keep their own data lines.
+    const form = familyCell(id)?.existing ? undefined : formOf(id);
+    const m = form ? getBlockType(form.material) : t;
+    look = makeLook(m.id, m.name, m.icon.colors, t.rank, lookEntry(m.id));
     cache.set(id, look);
   }
   return look;

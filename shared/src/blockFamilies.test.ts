@@ -1,12 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import baseData from '../data/blocks.json';
-import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, isDyeWork, isFamilyBlock, isFamilySeed, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
+import { BLOCK_WORKS, FAMILY_BLOCKS, FAMILY_CELLS, FAMILY_RECIPES, familyCell, formOf, isDyeWork, isFamilyBlock, isFamilySeed, isFormWork, workChain, workRuleCards, workRuleLine, worksGrids, worksProgress, WORK_LABELS, FAMILY_LABELS, cellParents } from './blockFamilies.ts';
 import { BLOCK_TYPES, getBlockType } from './blockTypes.ts';
 import { REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from './config.ts';
 import { getMaterialType } from './materials.ts';
 import { packPool } from './packs.ts';
+import { placedKind, realmNoTop, realmShapeOf } from './realm/kinds.ts';
 import { terrainSeed } from './realm/punch.ts';
 import { isSpecialOnlySeed, isStarterSeed, seedGrowMs, seedRank } from './seeds.ts';
+import { isWallShape, shapeOf } from './blockShapes.ts';
 import { SPLICE_RECIPES, pairKey } from './spliceData.ts';
 import { poolResultSeeds, spliceResult } from './spliceRule.ts';
 import type { Rank, SeedId } from './types.ts';
@@ -16,7 +18,7 @@ const seed = (id: string): SeedId => `${id}_seed` as SeedId;
 
 describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
   it('adds 24 + 39 blocks after the 80 of blocks.json, every one new, specialOnly, with its own seed', () => {
-    expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40); // S1 + S2 + S3
+    expect(FAMILY_BLOCKS).toHaveLength(24 + 39 + 40 + 51); // S1 + S2 + S3 + S4
     expect(BLOCK_TYPES.slice(80).map((b) => b.id)).toEqual(FAMILY_BLOCKS.map((b) => b.id));
     for (const b of FAMILY_BLOCKS) {
       expect(OLD.has(b.id), b.id).toBe(false);
@@ -61,7 +63,7 @@ describe('the splice tree S1 (docs/PLAN-SPLICE-TREE.md 3)', () => {
     const old = new Set(SPLICE_RECIPES.map((r) => pairKey(r.a, r.b)));
     const keys = FAMILY_RECIPES.map((r) => pairKey(r.a, r.b));
     expect(new Set(keys).size).toBe(keys.length);
-    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33 + 6 + 33); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells; S3: 6 mixes + 33 dyed
+    expect(FAMILY_RECIPES).toHaveLength(3 + 18 + 4 + 33 + 6 + 33 + 3 + 47); // S1: 3 agents + 18 cells; S2: terracotta + 3 agents + 33 cells; S3: 6 mixes + 33 dyed; S4: 3 form agents + 47 shapes
     for (const r of FAMILY_RECIPES) {
       expect(isFamilySeed(r.a) || isFamilySeed(r.b), `${r.a} + ${r.b}`).toBe(true);
       expect(old.has(pairKey(r.a, r.b))).toBe(false);
@@ -176,7 +178,7 @@ describe('the splice tree S2: wood and made materials, tiles / carved / weathere
 
   it('the Block works grids: one per root family, rows = materials, columns = the works used there; every cell once', () => {
     const grids = worksGrids({ parquet: { count: 1 } });
-    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal', 'dyed']);
+    expect(grids.map((g) => g.family)).toEqual(['stone', 'soil', 'wood', 'metal', 'dyed', 'forms']);
     const wood = grids.find((g) => g.family === 'wood')!;
     expect(wood.works).toEqual(['tiles', 'carved', 'weathered']);
     const planks = wood.rows.find((r) => r.material === 'planks')!;
@@ -202,7 +204,7 @@ describe('the splice tree S2: wood and made materials, tiles / carved / weathere
 });
 
 describe('the splice tree S3: pigments, colour mixing and the dyed families (docs/PLAN-SPLICE-TREE.md 3)', () => {
-  const s3 = FAMILY_BLOCKS.slice(24 + 39);
+  const s3 = FAMILY_BLOCKS.slice(24 + 39, 24 + 39 + 40);
   const dyes = ['red', 'yellow', 'blue', 'orange', 'green', 'purple', 'black'];
   it('40 new blocks: madder, weld and woad multiply (wild grass, Block Seeds Pack); the mixed pigments only by splicing', () => {
     expect(s3).toHaveLength(40);
@@ -281,5 +283,101 @@ describe('the splice tree S3: pigments, colour mixing and the dyed families (doc
     const cards = workRuleCards({ red_plaster: { count: 1, firstSeenAt: 0 } }, name);
     expect(workRuleLine(cards[0]!, name)).toBe('Madder dyes red: Mortar (Red plaster), Plank block ?, Porcelain tiles ?');
     expect(cellParents('tarred_planks')).toEqual({ material: 'planks', agent: 'gall_ink' });
+  });
+});
+
+describe('the splice tree S4: shapes (stairs, slab, post) on 17 materials (docs/PLAN-SPLICE-TREE.md 2.2 FORMS)', () => {
+  const s4 = FAMILY_BLOCKS.slice(24 + 39 + 40);
+  const forms = FAMILY_CELLS.filter((c) => isFormWork(c.w));
+  it('51 new blocks: slate multiplies (wild granite, Block Seeds Pack); the form agents tread, ledge and stake are spliced from slate', () => {
+    expect(s4).toHaveLength(51);
+    expect(s4.slice(0, 4).map((b) => b.id)).toEqual(['slate', 'tread', 'ledge', 'stake']);
+    const slate = getBlockType('slate');
+    expect(slate.basic && slate.rank === 'common' && !slate.spliceOnly).toBe(true);
+    expect(isStarterSeed('slate_seed') && packPool('seeds').some((i) => i.id === 'slate_seed')).toBe(true);
+    expect(spliceResult('slate_seed', 'planks_seed')).toBe('tread_seed');
+    expect(spliceResult('slate_seed', 'chalk_seed')).toBe('ledge_seed');
+    expect(spliceResult('slate_seed', 'bog_oak_seed')).toBe('stake_seed');
+    const blocksPack = new Set(packPool('blocks').map((i) => i.id));
+    for (const id of ['tread', 'ledge', 'stake']) expect(getBlockType(id).spliceOnly && blocksPack.has(id), id).toBe(true);
+    expect(Object.keys(BLOCK_WORKS).filter(isFormWork)).toEqual(['stairs', 'slab', 'post']);
+    expect([BLOCK_WORKS.stairs!.agent, BLOCK_WORKS.slab!.agent, BLOCK_WORKS.post!.agent]).toEqual(['tread', 'ledge', 'stake']);
+  });
+
+  it('wild granite pops a slate seed on one roll at the common seed chance', () => {
+    const run = (x: number): Record<string, number> => {
+      const m: Record<string, number> = {};
+      terrainSeed('t:granite', m, () => x);
+      return m;
+    };
+    expect(run(0)).toEqual({ slate_seed: 1 });
+    expect(run(0.05)).toEqual({});
+  });
+
+  it('every form cell takes its shape and its material (formOf), named by the material; the two old shaped blocks keep their own recipe', () => {
+    expect(forms).toHaveLength(49);
+    expect(forms.filter((c) => c.existing).map((c) => c.id)).toEqual(['plank_stairs', 'stone_slab']);
+    for (const c of forms) {
+      const f = formOf(c.id)!;
+      expect(f, c.id).toEqual({ form: BLOCK_WORKS[c.w]!.form, material: c.m });
+      if (c.existing) continue;
+      expect(shapeOf(c.id), c.id).toBe(f.form);
+      expect(spliceResult(seed(c.m), seed(BLOCK_WORKS[c.w]!.agent))).toBe(seed(c.id));
+    }
+    expect(formOf('stone')).toBeUndefined();
+    expect(formOf('stone_bricks')).toBeUndefined();
+    expect(getBlockType('granite_stairs').name).toBe('Granite stairs');
+    expect(getBlockType('stone_brick_slab').name).toBe('Stone brick slab');
+    expect(getBlockType('plank_post').name).toBe('Plank post');
+    expect(getBlockType('mossy_stone_brick_stairs').name).toBe('Mossy stone brick stairs');
+    expect(isWallShape(shapeOf('marble_post'))).toBe(true); // a post is a wall in rooms
+    expect(FAMILY_RECIPES.some((r) => r.result === 'plank_stairs_seed' || r.result === 'stone_slab_seed')).toBe(false);
+  });
+
+  it('every S4 recipe holds an S4 seed (S1-S3 pairs are locked); hardness of the material, a slab and a post a little cheaper', () => {
+    const s4Seeds = new Set(s4.map((b) => seed(b.id)));
+    const recipes = FAMILY_RECIPES.filter((r) => s4Seeds.has(r.result));
+    expect(recipes).toHaveLength(3 + 47);
+    for (const r of recipes) expect(s4Seeds.has(r.a) || s4Seeds.has(r.b), `${r.a} + ${r.b}`).toBe(true);
+    for (const c of forms.filter((x) => !x.existing)) {
+      const b = getBlockType(c.id);
+      const m = getBlockType(c.m);
+      expect(b.hardness, c.id).toBe(m.hardness);
+      expect(b.baseValue, c.id).toBe(m.baseValue + BLOCK_WORKS[c.w]!.value);
+    }
+  });
+
+  it('rank = depth: a shape keeps its material rank, a shape of a worked material is rare (it LOOKS rare: blockLooks rarity by rank)', () => {
+    expect(seedRank('granite_stairs_seed')).toBe('common');
+    expect(seedRank('slate_slab_seed')).toBe('common');
+    expect(seedRank('marble_post_seed')).toBe('rare'); // marble is rare
+    expect(seedRank('stone_brick_stairs_seed')).toBe('rare'); // a second work
+    expect(seedRank('mossy_stone_brick_slab_seed')).toBe('rare');
+    expect(workChain('mossy_stone_brick_post')).toEqual({ root: 'stone', works: ['bricks', 'mossy', 'post'] });
+  });
+
+  it('the Book: one Shapes grid (rows = 17 materials, columns stairs / slab / post); the rule card says makes', () => {
+    const g = worksGrids({ granite_slab: { count: 1 } }).find((x) => x.family === 'forms')!;
+    expect(g.works).toEqual(['stairs', 'slab', 'post']);
+    expect(g.rows).toHaveLength(17);
+    expect(g.rows.find((r) => r.material === 'granite')!.cells).toEqual([{ id: 'granite_stairs', found: false }, { id: 'granite_slab', found: true }, { id: 'granite_post', found: false }]);
+    expect(g.rows.find((r) => r.material === 'thatch')!.cells[2]).toBeNull(); // no thatch post
+    expect(FAMILY_LABELS.forms).toBe('Shapes');
+    const name = (id: string): string => getMaterialType(id as never).name;
+    const cards = workRuleCards({ granite_slab: { count: 1, firstSeenAt: 0 } }, name);
+    expect(cards.map((c) => c.work)).toEqual(['slab']);
+    expect(workRuleLine(cards[0]!, name)).toMatch(/^Ledge makes slabs: Slate \?, Cobblestone \?, Rose granite \(Granite slab\), /);
+  });
+
+  it('on the land: a slab is a half block "<id>@h", a post a pillar, stairs keep a facing; nothing goes on top of any', () => {
+    expect(placedKind('granite_slab')).toBe('granite_slab@h');
+    expect(placedKind('granite_stairs', 3)).toBe('granite_stairs@3');
+    expect(placedKind('granite_post')).toBe('granite_post');
+    expect(placedKind('stone_slab')).toBe('stone_slab'); // the old slab stays a full land cube
+    expect(realmShapeOf('granite_slab@h')).toBe('slab');
+    expect(realmShapeOf('granite_post')).toBe('post');
+    expect(realmShapeOf('granite')).toBeNull();
+    for (const k of ['granite_slab@h', 'granite_post', 'granite_stairs@0']) expect(realmNoTop(k), k).toBe(true);
+    expect(realmNoTop('granite')).toBe(false);
   });
 });

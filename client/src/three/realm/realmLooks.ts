@@ -2,7 +2,7 @@
 // prototype's soft Endesga mixes; a placed block ("<id>", stairs "<id>@<f>") takes the colours of its room look (three/blocks/
 // blockLooks.ts: top and base), so a block looks the same colour in a room and in the realm. Draws only.
 import * as THREE from 'three';
-import { isStairKind, PALETTE, PALETTE_NAMES, type PaletteName, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmBlockId, stairFacing } from '@pixel-hotel/shared';
+import { isStairKind, PALETTE, PALETTE_NAMES, type PaletteName, R_BEDROCK, R_DIRT, R_GRASS, R_LAVA, R_STONE, realmBlockId, realmShapeOf, stairFacing } from '@pixel-hotel/shared';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { REALM_TOY } from '../blocks/heightReads.ts';
 import type { BlockColors, MeshLook, Rgb } from './realmMesher.ts';
@@ -82,6 +82,11 @@ export function meshLookOf(palette: () => readonly string[]): MeshLook {
     stair: (idx) => {
       const k = palette()[idx];
       return k !== undefined && isStairKind(k) ? stairFacing(Number(k.split('@')[1])) : null;
+    },
+    // SPLICE TREE S4: a grown slab ("<id>@h") is a half block, a post a pillar
+    shape: (idx) => {
+      const k = palette()[idx];
+      return k === undefined ? null : realmShapeOf(k);
     },
   };
 }

@@ -4,7 +4,7 @@
 // block it jumps a bit before the edge, down it steps off and drops). W-B3: in the air (a real jump or a fall, shared stepMotion) the
 // height is the motion's own (setAir), no eased hop. Draws only.
 import { roofProfile } from './realmMeshCore.ts';
-import { HOTEL_WALK_SPEED, isRoofKind, kindOf, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
+import { HOTEL_WALK_SPEED, isHalfKind, isRoofKind, kindOf, type RealmGrid, type RealmBody, type RealmCell } from '@pixel-hotel/shared';
 import type { Character } from '../character.ts';
 import { U } from '../kit.ts';
 
@@ -18,6 +18,7 @@ export function roofStandY(g: RealmGrid, body: RealmBody): number {
   const z = Math.floor(body.z);
   const y = body.y - 1;
   const kind = kindOf(g, x, y, z);
+  if (isHalfKind(kind)) return y + 0.5; // SPLICE TREE S4: on a grown slab the boots sit on its half-high top
   if (!isRoofKind(kind)) return body.y;
   const roof = roofProfile(Number(kind.slice(-1)), (a, b) => {
     const n = kindOf(g, x + a, y, z + b);
