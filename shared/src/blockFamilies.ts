@@ -28,6 +28,9 @@ export interface BlockWork {
   /** SPLICE TREE S3: a PIGMENT (the colour is the point): its name template uses {d} (the material's dyed noun, dyeNouns), its cells
    *  sit in their own "Dyed" grid of the Book, and the rule card says "dyes". */
   dye?: boolean;
+  /** SPLICE TREE S4: a FORM (the shape is the point): the made block takes this `shape` (stairs, slab, post), its name template uses {f}
+   *  (the material's short noun, formNouns), its cells sit in their own "Shapes" grid of the Book. Rank stays rank = depth. */
+  form?: 'stairs' | 'slab' | 'post';
 }
 
 /** The work's colour beside a material colour (never the same colour twice). */
@@ -55,6 +58,8 @@ interface FamilyFile {
   works: Record<string, BlockWork>;
   /** S3: the noun of a dyeable material in a dyed block's name (mortar -> "plaster": "Red plaster"). */
   dyeNouns: Record<string, string>;
+  /** S4: the short noun of a material in a shaped block's name (stone_bricks -> "Stone brick": "Stone brick stairs"). */
+  formNouns: Record<string, string>;
   cells: FamilyCell[];
 }
 
@@ -103,7 +108,7 @@ function expand(): BlockType[] {
     if (!m || !w) throw new Error(`blockFamilies: cell ${c.id} needs ${c.m} and work ${c.w}`);
     let rank = maxRank(m.rank, w.rankFloor);
     if (CELL_BY_ID.has(c.m) && rank === 'common') rank = 'rare'; // a second work lifts a common to rare
-    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase()).replace('{d}', DATA.dyeNouns[c.m] ?? m.name.toLowerCase());
+    const name = c.name ?? w.name.replace('{M}', m.name).replace('{m}', m.name.toLowerCase()).replace('{d}', DATA.dyeNouns[c.m] ?? m.name.toLowerCase()).replace('{f}', DATA.formNouns[c.m] ?? m.name);
     const b: BlockType = {
       id: c.id as BlockType['id'],
       name,
@@ -122,6 +127,7 @@ function expand(): BlockType[] {
       icon: { shape: 'block', colors: (c.icon ?? (w.dye ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!] : CELL_BY_ID.has(c.m) ? [workColor(w, m.icon.colors[0]!), m.icon.colors[0]!, m.icon.colors[1]!] : [m.icon.colors[0]!, workColor(w, m.icon.colors[0]!)])) as BlockType['icon']['colors'] },
       spliceOnly: true,
       specialOnly: true,
+      ...(w.form ? { shape: w.form } : {}),
     };
     byId.set(c.id, b);
     made.set(c.id, b);
@@ -218,7 +224,7 @@ export function worksGrids(seen: Readonly<Record<string, unknown>>): WorksGrid[]
   const byId = new Map<string, BlockType>([...OLD, ...FAMILY_BLOCKS].map((b) => [b.id as string, b]));
   const fams = new Map<string, { works: string[]; rows: Map<string, Map<string, WorksGridCell>> }>();
   for (const c of DATA.cells) {
-    const family = DATA.works[c.w]?.dye ? 'dyed' : byId.get(workChain(c.id).root)?.family ?? 'stone'; // S3: the dyed blocks have their own grid
+    const family = DATA.works[c.w]?.dye ? 'dyed' : DATA.works[c.w]?.form ? 'forms' : byId.get(workChain(c.id).root)?.family ?? 'stone'; // S3: the dyed blocks have their own grid
     let f = fams.get(family);
     if (!f) fams.set(family, (f = { works: [], rows: new Map() }));
     if (!f.works.includes(c.w)) f.works.push(c.w);
@@ -246,8 +252,10 @@ export const WORK_LABELS: Readonly<Record<string, string>> = {
   bricks: 'Bricks', polished: 'Polish', mossy: 'Moss', tiles: 'Glaze', carved: 'Carve', weathered: 'Worn',
   // S3 pigments
   red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange', green: 'Green', purple: 'Purple', black: 'Black',
+  // S4 forms
+  stairs: 'Stairs', slab: 'Slab', post: 'Post',
 };
-export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass', dyed: 'Dyed' };
+export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass', dyed: 'Dyed', forms: 'Shapes' };
 
 /** S3: true for a PIGMENT work (red, yellow ... black). */
 export function isDyeWork(work: string): boolean {
@@ -259,4 +267,19 @@ export function cellParents(id: string): { material: string; agent: string } | u
   const c = CELL_BY_ID.get(id);
   if (!c || c.existing) return undefined;
   return { material: c.m, agent: DATA.works[c.w]!.agent };
+}
+
+/** S4: true for a FORM work (stairs, slab, post). */
+export function isFormWork(work: string): boolean {
+  return DATA.works[work]?.form !== undefined;
+}
+
+/**
+ * S4: the form and the MATERIAL of a shaped block of the tree (an `existing` cell too: plank_stairs -> planks), else undefined. The client
+ * draws a shaped block in its material's look (the shape is the difference: blocks/blockLooks.ts, the land atlas row).
+ */
+export function formOf(id: string): { form: 'stairs' | 'slab' | 'post'; material: string } | undefined {
+  const c = CELL_BY_ID.get(id);
+  const f = c ? DATA.works[c.w]?.form : undefined;
+  return c && f ? { form: f, material: c.m } : undefined;
 }

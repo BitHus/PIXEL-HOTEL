@@ -6,7 +6,7 @@
 //   SLIDE), walks up a one-block step by itself (AUTO HOP, needs head room; off with noHop), steps off a ledge of up to REALM_MAX_DROP
 //   (LEDGE STOP: with ledgeStop on and a soft push only REALM_LEDGE_SOFT_DROP), and a deeper drop, lava or a two-high wall stops it.
 import { REALM_BODY_R, REALM_LEDGE_PUSH, REALM_LEDGE_SOFT_DROP, REALM_MAX_DROP } from '../config/realm.ts';
-import { getCell, inside, isLava, isRealmWater, isSolid, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
+import { getCell, inside, isLava, isRealmWater, isSolid, isStandTop, R_AIR, type RealmCell, type RealmGrid } from './grid.ts';
 import { nearLava } from './terrain.ts';
 
 const MAX_NODES = 8000;
@@ -30,7 +30,7 @@ export function setRealmTrunks<G extends RealmGrid>(g: G, cells: ReadonlySet<str
 export const trunkAt = (g: RealmGrid, x: number, y: number, z: number): boolean => (g as TrunkGrid).trunks?.has(`${x},${y},${z}`) === true;
 
 export function standable(g: RealmGrid, x: number, y: number, z: number): boolean {
-  return y >= 1 && inside(g, x, y, z) && isSolid(g, x, y - 1, z) && getCell(g, x, y, z) === R_AIR && getCell(g, x, y + 1, z) === R_AIR && !trunkAt(g, x, y, z) && !trunkAt(g, x, y + 1, z);
+  return y >= 1 && inside(g, x, y, z) && isStandTop(g, x, y - 1, z) && getCell(g, x, y, z) === R_AIR && getCell(g, x, y + 1, z) === R_AIR && !trunkAt(g, x, y, z) && !trunkAt(g, x, y + 1, z);
 }
 
 const DIRS = [
@@ -216,7 +216,7 @@ export function fits(g: RealmGrid, x: number, z: number, y: number): boolean {
 
 /** Something to stand on under at least one covered column (standing on an edge is fine). */
 function supported(g: RealmGrid, x: number, z: number, y: number): boolean {
-  for (const [cx, cz] of bodyColumns(x, z)) if (isSolid(g, cx, y - 1, cz)) return true;
+  for (const [cx, cz] of bodyColumns(x, z)) if (isStandTop(g, cx, y - 1, cz)) return true; // S4: never on a post
   return false;
 }
 

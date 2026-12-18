@@ -245,6 +245,15 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'yellow_rug' | 'blue_rug' | 'orange_rug' | 'green_rug' | 'purple_rug' | 'black_rug'
   | 'yellow_roof_tiles' | 'blue_roof_tiles' | 'orange_roof_tiles' | 'green_roof_tiles' | 'purple_roof_tiles' | 'black_roof_tiles'
   | 'red_porcelain' | 'yellow_porcelain' | 'blue_porcelain' | 'orange_porcelain' | 'green_porcelain' | 'purple_porcelain' | 'black_porcelain'
+  // SPLICE TREE S4: slate (multiplies), the form agents tread / ledge / stake, and the stairs, slabs and posts of 17 materials.
+  | 'slate' | 'tread' | 'ledge' | 'stake'
+  | 'slate_stairs' | 'stone_stairs' | 'cobblestone_stairs' | 'granite_stairs' | 'sandstone_stairs' | 'chalk_stairs' | 'marble_stairs' | 'brick_stairs'
+  | 'stone_brick_stairs' | 'granite_brick_stairs' | 'sandstone_brick_stairs' | 'mossy_stone_brick_stairs' | 'birch_stairs' | 'bog_oak_stairs'
+  | 'terracotta_stairs' | 'thatch_stairs'
+  | 'slate_slab' | 'cobblestone_slab' | 'granite_slab' | 'sandstone_slab' | 'chalk_slab' | 'marble_slab' | 'brick_slab' | 'stone_brick_slab'
+  | 'granite_brick_slab' | 'sandstone_brick_slab' | 'mossy_stone_brick_slab' | 'plank_slab' | 'birch_slab' | 'bog_oak_slab' | 'terracotta_slab' | 'thatch_slab'
+  | 'slate_post' | 'stone_post' | 'cobblestone_post' | 'granite_post' | 'sandstone_post' | 'chalk_post' | 'marble_post' | 'brick_post' | 'stone_brick_post'
+  | 'granite_brick_post' | 'mossy_stone_brick_post' | 'plank_post' | 'birch_post' | 'bog_oak_post' | 'terracotta_post'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

@@ -40,7 +40,7 @@ import { grantXp } from '../xp.ts';
 import { recordTreeFelled } from '../hats.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { getCell, inside, isSolid, kindOf, R_AIR, R_BEDROCK, R_GRASS, type RealmCell, type RealmGrid } from './grid.ts';
-import { isRoofKind, isStairKind, realmSoilHost } from './kinds.ts';
+import { realmNoTop, realmSoilHost } from './kinds.ts';
 import type { RealmProblem } from './place.ts';
 import { protectedPlot, tavernPlot } from './plots.ts';
 import { inRealmReach } from './reach.ts';
@@ -350,7 +350,7 @@ export function realmTreePlantProblem(state: GameState, g: RealmGrid, host: Real
   if (protectedPlot(g, host.x, host.z)) return 'protected';
   if (!isSolid(g, host.x, host.y, host.z) || getCell(g, host.x, host.y, host.z) === R_BEDROCK) return 'no_block';
   const kind = kindOf(g, host.x, host.y, host.z);
-  if (isStairKind(kind) || isRoofKind(kind)) return 'stairs'; // a roof slope has no flat top either (like place.ts)
+  if (realmNoTop(kind)) return 'stairs'; // a roof slope, a half slab or a post (S4) has no flat top either (like place.ts)
   if (!realmSoilHost(kind)) return 'needs_soil';
   for (let k = 1; k <= REALM_TREE_HEIGHT; k++) if (getCell(g, host.x, host.y + k, host.z) !== R_AIR) return 'taken';
   if (state.realm.plants[realmKey(host)]) return 'taken';

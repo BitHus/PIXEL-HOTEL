@@ -474,6 +474,10 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // gall ink and 33 dyed plaster / planks / rug / roof tile / porcelain blocks) and their seeds: an older build would drop them (OLD
   // CLIENT GUARD, saveIds.test.ts).
   61: (state) => state,
+  // 62 -> 63 (SPLICE TREE S4, 18 Dec): no shape change. 51 new blocks (slate, the form agents tread / ledge / stake, 47 stairs / slabs /
+  // posts) and their seeds, and two new land kinds (a slab "<id>@h", a post): an older build would drop them (OLD CLIENT GUARD,
+  // saveIds.test.ts). The land's palette is compacted on load (realm/paletteCompact.ts, saveRepair.ts), which needs no migration.
+  62: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

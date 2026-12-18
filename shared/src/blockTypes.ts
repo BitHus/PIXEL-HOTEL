@@ -71,8 +71,9 @@ export interface BlockType {
 export type ToyUse = 'song' | 'spring' | 'bell' | 'lantern' | 'door' | 'ball' | 'campfire';
 
 /** STYLE 7: block shapes. 'full' = a cube (the default); 'stairs' = two steps rising toward the cell's facing. D16 (blockShapes.ts):
- *  'fence' and 'pane' = walls along an axis (facing 0 east-west, 1 north-south), 'slab' = a half block walked at n - 0.5. */
-export type BlockShape = 'full' | 'stairs' | 'fence' | 'slab' | 'pane';
+ *  'fence' and 'pane' = walls along an axis (facing 0 east-west, 1 north-south), 'slab' = a half block walked at n - 0.5.
+ *  SPLICE TREE S4: 'post' = a square pillar in the middle of the cell (no axis, no facing): a wall for the player, nothing on top. */
+export type BlockShape = 'full' | 'stairs' | 'fence' | 'slab' | 'pane' | 'post';
 
 /** One block standing in a cell of a room's foreground layer (Room.blocks, key "col,row"). */
 export interface BlockCell {
