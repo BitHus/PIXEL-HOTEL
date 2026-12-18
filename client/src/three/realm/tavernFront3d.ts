@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RealmGrid } from '@pixel-hotel/shared';
 import { rampHex } from '../core/ramps.ts';
+import { matsMesh } from '../room/doorMats3d.ts';
+import { frontMat } from './realmDoorMats.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
 import { applyRoofFade, easeRoof } from './roofFade3d.ts';
 import { footingHeight, roofOpacity, windowOffsets, type FrontPlan } from './tavernFrontPlan.ts';
@@ -232,6 +234,10 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     if (m) mats.add(m);
   });
   for (const m of mats) withCut(m, cut, m === sMesh?.material ? 'roof' : false); // ST3-2 (MED-3: 'roof' = full cover): snow on the roof and wall tops only (not the glow or the sign)
+  // DOORS D5: the land's door back to the tavern lights like every door (the shared mat material: added after the set above, never disposed
+  // here; its geometry goes with the group's traverse in dispose).
+  const lightMat = matsMesh([frontMat(plan)]);
+  if (lightMat) group.add(lightMat);
   return {
     group,
     update(feet, dtS): void {

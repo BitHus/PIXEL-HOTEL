@@ -285,7 +285,8 @@ export class RoomView3d {
   private applyVisibility(): void {
     for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.sideShows[m.side]);
     // KITCHEN APART step 2: a door hides with its own wall (a west-wall door: userData.wallSide 'left', doors3d.ts), else with the back walls.
-    for (const d of this.doors.children) d.visible = d.userData.wallSide ? this.sideShows[d.userData.wallSide as WallSide] : this.wallsShow;
+    // DOORS D1: the light mats lie on the floor (userData.onFloor) and always show.
+    for (const d of this.doors.children) d.visible = d.userData.onFloor ? true : d.userData.wallSide ?this.sideShows[d.userData.wallSide as WallSide] : this.wallsShow;
     for (const s of WALL_SIDES) this.batchWall[s].visible = this.sideShows[s];
   }
 

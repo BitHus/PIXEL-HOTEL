@@ -1,11 +1,11 @@
-// L2e TOWN PARK slice 1 (docs/PLAN-TOWN-PARK.md): the lakeside dressed as the town park. The south GATE (two stone posts, a timber arch
-// with a 'Castle Square' board and two lanterns: the way back to the square), low clipped HEDGES with flower strips, wooden BENCHES that
+// L2e TOWN PARK slice 1 (docs/PLAN-TOWN-PARK.md): the lakeside dressed as the town park. The south GATE (DOORS D9: two old trees bent into an arch
+// with a castle board and a hanging lantern: the way back to the square), low clipped HEDGES with flower strips, wooden BENCHES that
 // face the pond, iron LAMP POSTS that glow at night with a soft pool on the grass, and a GRAVEL PATH from the gate to the pier. Look only
 // (parkPlan.ts keeps it out of the way). Every plain colour is ONE lite batch (room/mergeStatic.ts): the dressing costs 4 draw calls
 // (batch, lamp glass, night pools, flowers) + a shadow proxy. No rules here.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { box, cyl, hex, U } from '../kit.ts';
+import { ball, box, cyl, hex, U } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
 import { flowerMesh, hash2 } from './outdoorKit.ts';
 import { parkPlan, type ParkPlan } from './parkPlan.ts';
@@ -56,27 +56,55 @@ function hedge(p: THREE.Object3D, r: ParkPlan['hedges'][number], salt: number): 
   }
 }
 
-/** The gate: two stone posts with caps, a timber arch with a sign board, two lanterns (glass = the night glow material). */
+/** A tapering limb from a to b (x, y in the gate's plane at depth z): one 7-sided cylinder turned about z. */
+function limb(p: THREE.Object3D, a: readonly [number, number], b: readonly [number, number], r0: number, r1: number, z: number): void {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const len = Math.hypot(dx, dy);
+  const m = cyl(p, r1, r0, len + 0.06, 'walnut', (a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - (len + 0.06) / 2, z, 7);
+  m.rotation.z = -Math.atan2(dx, dy);
+}
+
+/**
+ * DOORS D9 (PLAN-DOORS-14DEC 3, 'PARK'): the south gate is TWO OLD TREES that bend toward each other into an arch, their crowns meeting
+ * over the path, a lantern hanging where they touch (glass = the night glow material) and the little castle board nailed to the left trunk
+ * (the way back to the square). Same spot and width as the old stone gate; about 600 triangles, all in the park's one lite batch.
+ */
 function gate(p: THREE.Object3D, glass: THREE.Material, g: ParkPlan['gate']): void {
-  const half = g.gap / 2 + 0.2;
+  const half = g.gap / 2 + 0.3;
+  // Each trunk: four limbs from a wide root to the meeting point over the middle (mirrored).
+  const bend: readonly (readonly [number, number])[] = [[half, 0], [half - 0.05, 0.85], [half - 0.3, 1.65], [0.62, 2.25], [0, 2.42]];
+  const radius = [0.22, 0.18, 0.15, 0.12, 0.09];
   for (const s of [-1, 1]) {
-    const x = g.x + s * half;
-    box(p, 0.44, 1.7, 0.44, 'silver', x, 0, g.z, 0.05);
-    box(p, 0.54, 0.12, 0.54, 'steel', x, 1.7, g.z, 0.03);
-    box(p, 0.18, 0.24, 0.18, glass, x, 1.82, g.z, 0.02);
-    box(p, 0.24, 0.05, 0.24, 'ink', x, 2.06, g.z, 0);
+    for (let i = 0; i < bend.length - 1; i++) {
+      const a = bend[i]!;
+      const b = bend[i + 1]!;
+      limb(p, [g.x + s * a[0], a[1]], [g.x + s * b[0], b[1]], radius[i]!, radius[i + 1]!, g.z);
+    }
+    // Roots spreading over the grass, and a short side branch.
+    for (const [rx, rz, ry] of [[0.26, 0.12, 0.5], [-0.2, 0.18, -0.6], [0.05, -0.24, 1.4]] as const)
+      box(p, 0.34, 0.1, 0.12, 'walnut', g.x + s * (half + rx), 0, g.z + rz, 0).rotation.y = ry * s;
+    limb(p, [g.x + s * (half - 0.1), 1.35], [g.x + s * (half + 0.45), 1.95], 0.07, 0.04, g.z);
   }
-  // The arch: a beam across, a lower rail, the sign board hanging under it.
-  box(p, g.gap + 0.9, 0.16, 0.2, 'walnut', g.x, 2.16, g.z, 0.04);
-  box(p, g.gap + 0.4, 0.08, 0.14, 'walnut', g.x, 1.88, g.z, 0.02);
-  box(p, 1.3, 0.36, 0.06, 'oak', g.x, 1.42, g.z + 0.02, 0.03);
-  box(p, 1.1, 0.2, 0.02, 'cream', g.x, 1.5, g.z + 0.06, 0);
-  // A little castle painted on the board (the way to the square): a wall with three merlons and a door.
-  box(p, 0.36, 0.08, 0.01, 'slate', g.x, 1.53, g.z + 0.075, 0);
-  for (const mx of [-0.14, 0, 0.14]) box(p, 0.07, 0.05, 0.01, 'slate', g.x + mx, 1.61, g.z + 0.075, 0);
-  box(p, 0.08, 0.06, 0.012, 'walnut', g.x, 1.53, g.z + 0.08, 0);
-  // Two little ropes from the beam to the board.
-  for (const s of [-0.5, 0.5]) box(p, 0.03, 0.1, 0.03, 'tan', g.x + s, 1.78, g.z + 0.02, 0);
+  // The crowns: leafy clumps along the arch (green and forest), one on the side branches.
+  const clumps: readonly (readonly [number, number, number, 'green' | 'forest'])[] = [
+    [half + 0.45, 2.0, 0.34, 'forest'], [half - 0.15, 2.05, 0.4, 'green'], [0.75, 2.5, 0.42, 'forest'], [0.22, 2.68, 0.36, 'green'],
+  ];
+  for (const s of [-1, 1]) for (const [cx, cy, r, tone] of clumps) ball(p, r, tone, g.x + s * cx, cy, g.z + (s > 0 ? 0.06 : -0.04), 0);
+  ball(p, 0.32, 'forest', g.x, 2.78, g.z - 0.05, 0);
+  // The lantern hanging where the trees meet: a short chain, an iron cap, the lit glass, an iron base.
+  box(p, 0.03, 0.22, 0.03, 'ink', g.x, 2.12, g.z + 0.02, 0);
+  box(p, 0.24, 0.05, 0.24, 'ink', g.x, 2.08, g.z + 0.02, 0);
+  box(p, 0.18, 0.24, 0.18, glass, g.x, 1.84, g.z + 0.02, 0);
+  box(p, 0.22, 0.04, 0.22, 'ink', g.x, 1.8, g.z + 0.02, 0);
+  // The board on the left trunk, facing the park: a little castle painted on it (a wall with three merlons and a door).
+  const bx = g.x - half + 0.02;
+  const bz = g.z + 0.22;
+  box(p, 0.62, 0.34, 0.05, 'oak', bx, 0.95, bz, 0);
+  box(p, 0.52, 0.24, 0.02, 'cream', bx, 1.0, bz + 0.03, 0);
+  box(p, 0.3, 0.08, 0.01, 'slate', bx, 1.06, bz + 0.045, 0);
+  for (const mx of [-0.11, 0, 0.11]) box(p, 0.06, 0.05, 0.01, 'slate', bx + mx, 1.14, bz + 0.045, 0);
+  box(p, 0.07, 0.06, 0.012, 'walnut', bx, 1.06, bz + 0.05, 0);
 }
 
 /** The gravel path: a ribbon along the plan's points, slightly above the grass, warm tan with a soft speckle (vertex colours). */

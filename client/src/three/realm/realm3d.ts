@@ -1820,7 +1820,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         portal.front.update(feet, dt);
         if (st.fire) h.portalUsed?.();
       }
-      h.shaftHouse?.sync(portal && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt } : null); // a plate has no shaft house
+      h.shaftHouse?.sync(portal && grid.gen !== REALM_GEN_PLATE ? { scene, grid, cut: chunks.cut, feet, dt, walking: walker.walking } : null); // a plate has no shaft house
       const fc = walker.cell;
       // C3 SONG BLOCK: a step (or a landing) onto a song block plays its note.
       const sk = `${fc.x},${fc.y},${fc.z}`;
