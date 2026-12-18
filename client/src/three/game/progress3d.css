@@ -282,3 +282,8 @@
 /* NO CLUTTER (18 Dec, e2e/overlap.mjs): the tab row sits 9 px into the frame's top bar, so it ends left of the Close corner (the last
    tab's 44 px box ran under the Close button's); the row scrolls as before. */
 :root #ui .panel.panel:has(> .panel-frame > .panel-close) > .panel-tabs { max-width: calc(100% - 52px); }
+
+/* TESTER 19 DEC B (T19B-4): on a phone the tab row no longer touches the very top edge, and the header purse sits level with the close disc. */
+@media (max-width: 680px) {
+  :root #ui .panel > .panel-tabs { margin-top: 6px; }
+}

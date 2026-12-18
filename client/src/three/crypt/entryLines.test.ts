@@ -8,4 +8,7 @@ describe('entry lines', () => {
   it('mine finds line mentions the Forge', () => {
     expect(MINE_FINDS_LINE).toContain('Forge');
   });
+  it('mine finds line says slimes and bats drop finds (30%)', () => {
+    expect(MINE_FINDS_LINE).toMatch(/slimes and bats drop bone and crystal.*3 in 10/);
+  });
 });

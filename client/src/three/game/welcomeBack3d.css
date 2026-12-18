@@ -72,3 +72,8 @@
   box-shadow: inset 3px 0 0 var(--ui-accent, #feae34), 0 0 0 1px rgba(254, 174, 52, 0.55);
 }
 #ui .welcome-back .welcome-extra::after { content: '\203A'; font-size: 20px; line-height: 1; }
+
+/* TESTER 19 DEC B (T19B-5): at 360 the card keeps a side margin (never edge to edge). */
+@media (max-width: 420px) {
+  #ui .welcome-back { width: calc(100vw - 40px); max-width: 340px; }
+}

@@ -2,7 +2,7 @@
 // Pure lookups over the shared data (recipes, food, drinks, forge, splice, crops, seeds, loot, packs, fish, mine blocks). The reverse
 // index is built once, on the first question, and cached. No rules here and nothing is changed: the card only reads.
 import {
-  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, PACK_TYPES,
+  BEACH_FINDS, BEACH_OFFERS, BEACH_PIER_KIT, BEACH_WEEKLY_OFFERS, BEACH_TIDE_MS, REALM_POUR_REACH, BLOCK_TYPES, CATCH_TYPES, CROP_TYPES, DRINK_TYPES, FIXED_FOOD_TYPES, FORGE, GEAR_PIECES, LOOT_TABLES, MINE_BLOCKS, MINE_CRITTER_DROP_CHANCE, MINE_CRITTER_FINDS, PACK_TYPES,
   CLOTHING, CLOTHING_SETS, PICK_UPGRADES, RECIPES, ROD_UPGRADES, SPECIAL_RECIPES, SPLICE_SEEDS, TAILOR_GOODS, axeEffect, blockPrice, catalogPrice, catalogTypes, getClothing, getFurnitureType,
   getGear, getMaterialType, isMaterialId, isRoofBlock, packOdds, pairKey, pickaxeEffect, rankOf, shovelEffect,
   type ClothingSlot, type GearPiece, type Rank, type WateringCanType,
@@ -35,6 +35,12 @@ export const CARD_MAX_LINES = 6;
 /** A section cut to `max` lines plus how many were left out. */
 export function clipLines<T>(lines: readonly T[], max = CARD_MAX_LINES): { shown: T[]; more: number } {
   return { shown: lines.slice(0, max), more: Math.max(0, lines.length - max) };
+}
+
+/** Pick and rod FITTING lines first (stable), so a crowded card never hides them behind '+N more'. */
+export function fittingsFirst<T extends { note?: string }>(lines: readonly T[]): T[] {
+  const fit = (l: T): number => (l.note && /fitting/.test(l.note) ? 0 : 1);
+  return lines.map((l, i) => ({ l, i })).sort((a, b) => fit(a.l) - fit(b.l) || a.i - b.i).map((x) => x.l);
 }
 
 /** Display name of any item id, else a tidied id. */
@@ -172,6 +178,10 @@ export function buildItemLinks(): Index {
   // WA4: a place / weather / night fish lives only in the land water (fish.json `only`), never at the lake.
   for (const c of CATCH_TYPES) push(ix.foundIn, c.id, { text: c.only ? 'Fishing in the land water' : 'Fishing at the lake', note: c.kind === 'fish' ? 'fish' : 'junk' });
   for (const m of MINE_BLOCKS) if (m.drop) push(ix.foundIn, m.drop.item, { text: `${m.name} in the mine`, note: 'dig' });
+  // M-G: slimes and bats in the mine drop bone and crystal (shared/src/dungeon/mineCritters.ts).
+  for (const kind of ['slime', 'bat'] as const) {
+    for (const f of MINE_CRITTER_FINDS[kind]) push(ix.foundIn, f.item, { text: `${kind === 'bat' ? 'Bats' : 'Slimes'} in the mine`, note: `${Math.round(MINE_CRITTER_DROP_CHANCE * 100)}% drop` });
+  }
   push(ix.foundIn, 'wood', { text: 'Trees at the lakeside', note: 'chop' });
   return ix;
 }

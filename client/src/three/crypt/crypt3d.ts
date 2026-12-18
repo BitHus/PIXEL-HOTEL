@@ -997,7 +997,7 @@ export function setupCrypt3d(h: Crypt3dHooks) {
       const boss = bossBar(r, (id) => mobs.shown(id));
       if (boss && !bossSeen) {
         bossSeen = true;
-        toast(`${boss.name} rises!`);
+        toast([`${boss.name} rises!`, elderFloorText(r.enemies)].filter((t) => t !== '').join(' ')); // the Elder on the boss floor is named too
         shake = Math.max(shake, 0.24);
         flashScreen(h.ui, 160, 'hurt');
         haptic('hurt');

@@ -10,7 +10,7 @@ import { beaconPlan } from './beaconPlan.ts';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl, starterIconUrl } from './itemIcon.ts';
 import { starterTool } from './starterTools.ts';
-import { CARD_MAX_LINES, clipLines, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
+import { CARD_MAX_LINES, clipLines, fittingsFirst, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { moneyText } from './moneyWord.ts';
@@ -40,9 +40,10 @@ function section(title: string, lines: readonly LinkLine[], emptyText: string): 
     sec.append(el('div', 'ic-none', emptyText));
     return sec;
   }
-  const { shown, more } = clipLines(lines, CARD_MAX_LINES);
+  const sorted = fittingsFirst(lines);
+  const { shown, more } = clipLines(sorted, CARD_MAX_LINES);
   const list = el('ul', 'ic-list');
-  for (const l of shown) {
+  const addRow = (l: LinkLine): void => {
     const row = el('li', 'ic-row');
     const url = l.id ? anyItemIconUrl(l.id) : null;
     if (url) {
@@ -55,9 +56,20 @@ function section(title: string, lines: readonly LinkLine[], emptyText: string): 
     else row.append(el('span', '', l.text));
     if (l.note) row.append(el('span', 'ic-note', l.note));
     list.append(row);
-  }
+  };
+  for (const l of shown) addRow(l);
   sec.append(list);
-  if (more > 0) sec.append(el('div', 'ic-more', `+${more} more`));
+  if (more > 0) {
+    // A tap on '+N more' shows the rest of the section (min 44 px target).
+    const btn = el('button', 'ic-more', `+${more} more`);
+    btn.type = 'button';
+    btn.style.cssText = 'min-height:44px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer;padding:0';
+    btn.addEventListener('click', () => {
+      for (const l of sorted.slice(CARD_MAX_LINES)) addRow(l);
+      btn.remove();
+    });
+    sec.append(btn);
+  }
   return sec;
 }
 

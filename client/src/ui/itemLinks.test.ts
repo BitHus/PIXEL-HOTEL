@@ -1,7 +1,7 @@
 import { BEACH_FINDS, BEACH_OFFERS, BEACH_WEEKLY_OFFERS, GEAR_PIECES, POTION, RARE_FINDS, BLOCK_TYPES, blockPrice, catalogPrice, catalogTypes } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { moneyText } from './moneyWord.ts';
-import { CARD_MAX_LINES, buildItemLinks, clipLines, itemFacts, itemLinks, itemName } from './itemLinks.ts';
+import { CARD_MAX_LINES, buildItemLinks, clipLines, fittingsFirst, itemFacts, itemLinks, itemName } from './itemLinks.ts';
 
 describe('itemLinks', () => {
   it('lists the actual Catalog price for sold blocks only and explains pier combinations', () => {
@@ -175,5 +175,13 @@ describe('pick and rod fittings on item cards', () => {
   it('rod fitting fish and things list their fitting', () => {
     expect(itemLinks('silver_dace').usedIn.some((l) => /Rod fitting/.test(l.note ?? ''))).toBe(true);
     expect(itemLinks('cork_float').usedIn.some((l) => /Rod fitting/.test(l.note ?? ''))).toBe(true);
+  });
+  it('puts fittings inside the first CARD_MAX_LINES for bone and crystal, and the mine critters are a source', () => {
+    for (const id of ['bone', 'crystal']) {
+      const shown = clipLines(fittingsFirst(itemLinks(id).usedIn)).shown;
+      expect(shown.some((l) => /Pick fitting/.test(l.note ?? '')), id).toBe(true);
+      expect(itemLinks(id).foundIn.some((l) => /in the mine/.test(l.text) && /Slimes|Bats/.test(l.text)), id).toBe(true);
+    }
+    expect(fittingsFirst([{ note: 'a' }, { note: 'Rod fitting' }, { note: 'b' }])).toEqual([{ note: 'Rod fitting' }, { note: 'a' }, { note: 'b' }]);
   });
 });
