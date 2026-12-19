@@ -189,3 +189,23 @@
 #ui .wd3d > .panel-frame.ui-panel {
   background-color: rgba(38, 43, 68, 0.985);
 }
+
+/* 19 Dec: the All / Spares view toggle above the pieces and the worn mine gear line (wardrobePanel3d.ts). */
+#ui .wd3d-viewbar, #ui .wd3d-mine { flex: none; }
+#ui .wd3d-viewbar {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 0;
+}
+#ui .wd3d-viewbar:empty { display: none; }
+#ui .wd3d-view {
+  min-height: 44px;
+  min-width: 72px;
+  font-family: var(--font), sans-serif;
+}
+#ui .wd3d-view::after { content: none; }
+#ui .wd3d-view:not(.on) { opacity: 0.7; }
+#ui .wd3d-view.on { box-shadow: inset 0 -3px 0 var(--ui-accent, #feae34); }
+#ui .wd3d-mine { min-height: 0; margin-bottom: 4px; }
+#ui .wd3d-mine-head { opacity: 0.8; }
+#ui .wd3d-mine-line + .wd3d-mine-line { margin-top: 2px; }
