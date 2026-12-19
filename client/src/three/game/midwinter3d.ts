@@ -50,10 +50,11 @@ const localEnd = (ms: number): string =>
 /** MW4: what is left in the bag after the end (one line, the card and the end toast). */
 export const MIDWINTER_LEFTOVER_LINE = 'Left-over Midwinter tickets and pine boughs stay in your bag as keepsakes of Midwinter Lights 2026.';
 
-/** MW3: the card line while a new save's land is not open yet ('' = nothing waits). Pure. */
+/** MW3: the card line while a new save's land is not open yet ('' = nothing waits). Pure. BIG-ALL-6 (19 Dec): it stands right above
+ * the tasks it is about (it was the last words of the long intro at the very bottom of the card) and says first what works now. */
 export function midwinterLandLine(w: MidwinterView['landWaits']): string {
   if (!w) return '';
-  return `The lanterns and the pine bough wait for Your land: it opens at ${w.need} tavern renown (you have ${w.renown}). Serving and the stall work now.`;
+  return `Serving and the stall work now. The lantern and pine bough tasks wait for Your land: it opens at ${w.need} tavern renown (you have ${w.renown}).`;
 }
 
 /** MW8: the one-time warning (device key, so it says it once). */
@@ -74,6 +75,8 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const shell = panelShell(h.ui, 'midwinter-panel', 'Midwinter Lights');
   const intro = el('div', 'catalog-sub mw-intro');
   const tasks = el('div', 'mw-tasks');
+  // BIG-ALL-6: a new save's 'Your land opens at ...' line, right above the tasks (empty and hidden once the land is open).
+  const land = el('div', 'catalog-sub mw-land');
   const recipe = el('div', 'catalog-sub mw-recipe');
   const reward = el('div', 'renown-card mw-reward');
   const take = el('button', 'btn primary mw-take', 'Take the reward');
@@ -83,7 +86,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   // BIG-ALL-6: the prizes come first (the top line, the reward and the stall), then the tasks, the recipe and the long intro.
   const top = el('div', 'mw-top');
   top.setAttribute('role', 'status');
-  shell.body.append(top, reward, take, stall, tasks, recipe, intro);
+  shell.body.append(top, reward, take, stall, land, tasks, recipe, intro);
   panels.add('midwinter', shell.el);
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
@@ -101,12 +104,14 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     if (v.ended && v.landWaits === null && (wasOpen === true || v.canClaim || v.tasks.some((t) => t.have > 0)) && once(ENDED_KEY)) toast(`Midwinter Lights has ended. ${MIDWINTER_LEFTOVER_LINE}`);
     wasOpen = v.open;
     // The end day is the last day IN the window (endMs is the first ms after it).
-    const land = midwinterLandLine(v.landWaits);
+    const landLine = midwinterLandLine(v.landWaits);
+    land.textContent = v.ended ? '' : landLine;
+    land.style.display = land.textContent ? '' : 'none';
     if (v.ended) {
       intro.textContent = `Midwinter Lights has ended.${v.canClaim ? ' Your reward is waiting: take it below.' : ''} ${MIDWINTER_LEFTOVER_LINE}`;
     } else {
       const soon = v.endsSoon ? ` It ends ${localEnd(v.endMs)} (your time).` : '';
-      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for coins or money: do it at your own pace.${land ? ` ${land}` : ''}`;
+      intro.textContent = `A calm winter festival, ${dateText(v.startMs)} to ${dateText(v.endMs - 1)}.${soon} No rush and nothing sold for coins or money: do it at your own pace.`;
     }
     tasks.replaceChildren(
       ...v.tasks.map((t) => {

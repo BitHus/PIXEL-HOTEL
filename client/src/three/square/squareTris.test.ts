@@ -206,6 +206,23 @@ describe('castle square triangle budget', () => {
     console.info('square zoomed out', out);
   }, 240_000);
 
+  it('MIDWINTER BUDGET 19 DEC: zoomed all the way out with the Midwinter dressing and its stall, at the busy hours, the worst window stays under its cap', async () => {
+    // The dressing (garlands, bulbs, snow caps, the dressed pine, the event booth and its seller) is baked into the town: zoomed all the way
+    // out a phone sees most of it. Never tested before 19 Dec (owner open: 63.1k against the plain 60k).
+    const out: Record<string, unknown> = {};
+    for (const hour of [undefined, 8, 17.5, 19.5]) {
+      const b = await build('midwinter', hour);
+      for (const [name, sw, sh] of [['412x915', 412, 915], ['360x780', 360, 780]] as const) {
+        const zoom = spanZoomFloor(squareZoomSpan(), sw, sh);
+        const w = worst(b, sw / sh, zoom, 3);
+        out[`${hour ?? 'midday'} ${name} z${zoom.toFixed(2)}`] = w;
+        expect(w.tris).toBeLessThan(ZOOMED_OUT_CAPS.winterTris);
+        expect(w.maxCalls).toBeLessThanOrEqual(ZOOMED_OUT_CAPS.calls);
+      }
+    }
+    console.info('square zoomed out midwinter', out);
+  }, 240_000);
+
   it('TM3: the town is TOWN_COLS x TOWN_ROWS part meshes that stay inside their part, one outskirts mesh and one glow mesh', async () => {
     const b = await build('midwinter');
     const room = squareRoom();
@@ -298,6 +315,10 @@ const SQ3_PHONE_ROOM = 45_000;
  * and 360 x 780; a doll is then still ~32-38 CSS px tall, far too big for a box stand-in). Never tested before; with the box figures it
  * measured 47.9k-50.9k / at most 76 calls, now ~50.3k-52.2k / at most 70 calls. */
 // CS-1 OUTER RING (14 Dec, before -> after, worst of midday / 17:30 at 412 x 915 and 360 x 780): 50.99k -> 57.19k, most calls 69 -> 78.
-const ZOOMED_OUT_CAPS = { tris: 60_000, calls: 82 };
+// MIDWINTER BUDGET 19 DEC (same tree, before -> after, worst of midday / 8:00 / 17:30 / 19:30, every cell): 63.2k -> 61.8k (the plain town's
+// worst is 59.6k at 8:00). Paid by: the bake drops faces nobody sees (garland undersides, the bulbs' tops and undersides, snow cap
+// undersides: squareBake.ts bakeHide), snowy flower beds lie under a white blanket like the plaza tubs, one dune blade of three pokes out of
+// the snow, and the hills keep summer's layout under snow (no reshuffle). The rest is the booth seller (a doll, 1.5k) and the bulbs.
+const ZOOMED_OUT_CAPS = { tris: 60_000, winterTris: 62_500, calls: 82 };
 /** The worst camera window: the phone is the real limit. */
 const WINDOW_CAPS = { plainPhone: 45_000, plainPc: WHOLE_CAPS.plain, winterPhone: 48_000, winterPc: WHOLE_CAPS.winter };

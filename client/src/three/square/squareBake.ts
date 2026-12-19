@@ -41,14 +41,30 @@ function lowPoly(g: THREE.BufferGeometry): THREE.BufferGeometry {
   return g;
 }
 
-/** F7b: triangles that face down and lie on the ground (y 0) are never seen (the floor is above them): dropped from the baked geometry. */
-function dropGroundFaces(g: THREE.BufferGeometry): THREE.BufferGeometry {
+/**
+ * MIDWINTER BUDGET 19 DEC: faces a template mesh says are never seen (mesh.userData.bakeHide): 'down' = faces looking straight down (the
+ * camera is always above them: the underside of a thin garland piece or a snow cap), 'flat' = straight down AND straight up (a garland
+ * bulb, its top flush under the rope). Only for small pieces whose shadow does not need them (squareFestival3d.ts marks them).
+ */
+export type BakeHide = 'down' | 'flat';
+
+/** Marks a template mesh (and everything under it) so the bake drops its never-seen faces. Returns the object for chaining. */
+export function bakeHide<T extends THREE.Object3D>(o: T, hide: BakeHide): T {
+  o.traverse((c) => void (c.userData.bakeHide = hide));
+  return o;
+}
+
+/** F7b: triangles that face down and lie on the ground (y 0) are never seen (the floor is above them): dropped from the baked geometry.
+ *  MIDWINTER BUDGET 19 DEC: plus the faces `hide` names (any height). */
+function dropGroundFaces(g: THREE.BufferGeometry, hide?: BakeHide): THREE.BufferGeometry {
   const pos = g.getAttribute('position');
   const nor = g.getAttribute('normal');
   const keep: number[] = [];
   for (let i = 0; i + 2 < pos.count; i += 3) {
     const onGround = pos.getY(i) < 0.01 && pos.getY(i + 1) < 0.01 && pos.getY(i + 2) < 0.01;
-    if (!(onGround && nor.getY(i) < -0.9)) keep.push(i, i + 1, i + 2);
+    const ny = nor.getY(i);
+    const hidden = (hide !== undefined && ny < -0.9) || (hide === 'flat' && ny > 0.9);
+    if (!(onGround && ny < -0.9) && !hidden) keep.push(i, i + 1, i + 2);
   }
   if (keep.length === pos.count) return g;
   const out = new THREE.BufferGeometry();
@@ -82,7 +98,7 @@ function part(mesh: THREE.Mesh, toRoot: THREE.Matrix4, group: { start: number; c
   for (const name of Object.keys(geo.attributes)) if (name !== 'position' && name !== 'normal' && !(own && name === 'color')) geo.deleteAttribute(name);
   if (!geo.getAttribute('normal')) geo.computeVertexNormals();
   geo.applyMatrix4(toRoot);
-  geo = dropGroundFaces(geo);
+  geo = dropGroundFaces(geo, mesh.userData.bakeHide as BakeHide | undefined);
   const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
   const { c, glow } = colourOf(mats[group?.materialIndex ?? 0]);
   const n = geo.getAttribute('position').count;
