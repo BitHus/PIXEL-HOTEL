@@ -29,3 +29,9 @@ export const JEWEL_WORK_PER_AGENT: Readonly<Record<string, number>> = { rime_see
 /** The research targets (keen days): the first jewel after 3 to 5, all six after 14 to 21 (2 to 3 weeks). */
 export const JEWEL_FIRST_DAYS = { min: 3, max: 5 } as const;
 export const JEWEL_ALL_DAYS = { min: 14, max: 21 } as const;
+/**
+ * RB7 SEVENFOLD: the research target (keen days) for the legendary jewel: 4 to 6 weeks. Measured by `npm run simulate:jewels` (300 players,
+ * 20 Dec): keen p10 32 / median 36 / p90 42 days, casual 56 / 62 / 70 (recipe: all six + a Hearthstar or Moonwell + 4 diamond + 80 gold
+ * nugget + 40 crystal). The supply estimate (sevenfoldDays) must land inside this range too (jewels.test.ts gate).
+ */
+export const SEVENFOLD_DAYS = { min: 28, max: 42 } as const;

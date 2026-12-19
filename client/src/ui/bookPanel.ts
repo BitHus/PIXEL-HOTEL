@@ -533,10 +533,12 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
         const c = el('div', `book-card book-jewel${e.found ? '' : ' unseen'}`);
         c.appendChild(icon(materialIconUrl(e.id as MaterialId), e.found));
         const name = e.found ? rankName('div', 'book-name', e.name, e.id) : el('div', 'book-name', e.name);
-        if (e.found) setRank(name, e.id, 'ultra_rare');
-        const recipe = e.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}`).join(', ');
+        if (e.found) setRank(name, e.id, e.rank);
+        // RB7: the Sevenfold's Hearthstar may be a Moonwell (`or`); its two settings are set first, each named with what it takes
+        const recipe = e.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}${x.or ? ` or ${nameOfItem(x.or)}` : ''}`).join(', ');
+        const settings = (e.settings ?? []).map((st) => ({ label: nameOfItem(st.id), value: st.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}`).join(', ') }));
         c.append(name, el('div', `${e.found ? 'book-count' : 'book-sub'} book-status`, e.found ? 'Set' : 'Not set yet'));
-        tappable(c, `jewel:${e.id}`, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.found ? 'ultra_rare' : null), factList([{ label: 'Look', value: e.look }, { label: 'Set from', value: recipe }, { label: 'Where', value: 'Carpentry bench' }])]);
+        tappable(c, `jewel:${e.id}`, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.found ? e.rank : null), factList([{ label: 'Look', value: e.look }, { label: 'Set from', value: recipe }, ...settings, { label: 'Where', value: 'Carpentry bench' }])]);
         return c;
       }),
     );

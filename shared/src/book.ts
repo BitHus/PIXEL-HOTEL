@@ -142,6 +142,7 @@ export function sourceOf(id: string): string {
   if (makes) parts.push(makes);
   if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4
   if (JEWEL_BLOCKS.has(id)) parts.push('Crafted at the carpentry bench'); // RB2: a jewel is set, never grown
+  if (id === 'sunward_setting' || id === 'moonward_setting' || id === 'dowsing_lantern') parts.push('Crafted at the carpentry bench'); // RB7 settings, RB6 lantern
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');

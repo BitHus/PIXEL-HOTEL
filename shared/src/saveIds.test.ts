@@ -21,6 +21,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   66: '911:746d4e8f', // + SPLICE TREE S5: 23 blocks (rime, cinder, gilt, 20 rimed / ember / gilded blocks) and their 23 seeds
   67: '917:f218eb34', // + RB2 / RB5 JEWEL BLOCKS: 6 blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault, stillfrost), no seeds
   68: '918:1902055d', // + RB4 JEWEL PLINTH: 1 furniture type (jewel_plinth)
+  69: '919:e4d8ce9a', // + RB7 SEVENFOLD: 1 block (sevenfold), no seed (RB6 dowsing_lantern is a plain bag item: not a repair id)
 };
 
 describe('old client guard', () => {
@@ -225,6 +226,23 @@ describe('RB4 JEWEL PLINTH save', () => {
     s.items.push({ uid: s.nextUid++, typeId: 'jewel_plinth', ownerId: s.player.id, roomId: hotel.id, x: 160, y: 160, facing: 'down', onItemUid: null, shown: { ids: ['sunvault'] } } as (typeof s.items)[number]);
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 67;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+});
+
+describe('RB7 SEVENFOLD save', () => {
+  it('a SAVE 68 save loads at 69 unchanged; the Sevenfold (room, bag) and the dowsing lantern survive repair', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'stone', hits: 0, hitAt: 0 }, { id: 'sevenfold', hits: 0, hitAt: 0 }];
+    s.player.materials.sevenfold = 1;
+    s.player.materials.dowsing_lantern = 1;
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 68;
     const r = readSave(JSON.stringify(file));
     expect(r.ok && r.dropped).toBe(0);
     expect(r.ok && r.migrated).toBe(true);
