@@ -564,8 +564,9 @@ export interface GameAPI extends RealmGameAPI {
   getRun(): Promise<RunView | null>;
   /** Starts a run: pays the 10 gold key (free under 10 gold) and packs the lunch box (at most 3
    *  food items from the bag, step 9b). Null if a run is already going. RT2: opts.daily = TODAY'S CRYPT (that day's seed and twist,
-   *  the same for everyone; null while DAILY_CRYPT_ENABLED is off). */
-  dungeonStart(lunch?: readonly FoodId[], opts?: { daily?: boolean }): Promise<DungeonRun | null>;
+   *  the same for everyone; null while DAILY_CRYPT_ENABLED is off). opts.elderTier = THE ELDER CRYPT (every enemy an elder; honoured only
+   *  once the Bone King has been felled, elders.ts elderTierOpen; never with daily). */
+  dungeonStart(lunch?: readonly FoodId[], opts?: { daily?: boolean; elderTier?: boolean }): Promise<DungeonRun | null>;
   /** RT2 TODAY'S CRYPT: today's run for the crypt door: the twist, whether today's shards were earned, the shard decor ladder. */
   getDailyCrypt(): Promise<DailyCryptView>;
   /** One player input (applied at once, at the exact run time). Null without a running run. */

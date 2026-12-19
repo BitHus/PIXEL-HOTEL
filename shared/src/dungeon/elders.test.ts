@@ -1,13 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { ELDER_ENABLED, ELDER_XP_MULT, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX } from '../config.ts';
 import { seededRng } from '../rng.ts';
-import { applyElders, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor, ramChargeMaxPx, wicklingBurstPx } from './elders.ts';
+import { applyElders, elderTierOpen, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor, ramChargeMaxPx, wicklingBurstPx } from './elders.ts';
 import { generateFloor } from './generate.ts';
 import { blockCenter, dungeonNavGrid } from './grid.ts';
 import { applyNewMobs, ramLaneOf } from './newMobs.ts';
 import { newRun, type DungeonRun, type Enemy } from './run.ts';
 import { step } from './step.ts';
 import { B, enemyAt, openMap, testRun } from './testRun.ts';
+import { createNewPlayer } from '../newPlayer.ts';
+import { addSeen, enemyKey } from '../seen.ts';
+import { startRun } from './bank.ts';
 
 const elder = (e: Enemy): Enemy => {
   const t = elderTypeOf(e.kind)!;
@@ -226,5 +229,57 @@ describe('C-C 19 Dec B: the Tallow Elder (Wickling) and the Barrow Elder (Tomb R
     }
     expect(kinds.has('wickling') || kinds.has('tomb_ram')).toBe(true);
     for (const k of kinds) expect(['slime', 'skeleton', 'bat', 'wickling', 'tomb_ram']).toContain(k);
+  });
+});
+
+describe('THE ELDER CRYPT (19 Dec C): the all-elder tier', () => {
+  it('applyElders with all: every enemy with an elder type becomes one, on every floor; mimics and the rest stay; same ids and places', () => {
+    let elders = 0;
+    for (let seed = 1; seed <= 20; seed++) {
+      for (const n of [1, 2, 3]) {
+        const plan = applyNewMobs(generateFloor(seed * 77, n, 2), seed * 77, n);
+        const out = applyElders(plan, seed * 77, n, true);
+        expect(out.enemies.map((e) => [e.id, e.kind, e.x, e.y, e.mimic])).toEqual(plan.enemies.map((e) => [e.id, e.kind, e.x, e.y, e.mimic]));
+        for (const e of out.enemies) {
+          const want = !e.mimic && elderTypeOf(e.kind) !== null;
+          expect(e.elder === true).toBe(want);
+          if (want) elders++;
+        }
+      }
+    }
+    expect(elders).toBeGreaterThan(100);
+  });
+
+  it('opens only once the Bone King has been felled (the Book kill count; met alone is not enough)', () => {
+    expect(elderTierOpen({})).toBe(false);
+    expect(elderTierOpen(addSeen({}, enemyKey('bone_king'), 0, 1))).toBe(false);
+    expect(elderTierOpen(addSeen({}, enemyKey('bone_king'), 1, 1))).toBe(true);
+    expect(elderTierOpen(addSeen({}, enemyKey('skeleton'), 9, 1))).toBe(false);
+  });
+
+  it('startRun honours the ask only while the tier is open; the run keeps the mark and floor 1 is all elders', () => {
+    const s = createNewPlayer();
+    const closed = startRun(s, 7, 1, undefined, [], undefined, undefined, true, true).run;
+    expect(closed.elderTier).toBeUndefined();
+    expect(closed.enemies.some((e) => e.elder)).toBe(false);
+    const open = { ...s, player: { ...s.player, seen: addSeen(s.player.seen, enemyKey('bone_king'), 1, 1) } };
+    const plain = startRun(open, 7, 1, undefined, [], undefined, undefined, true).run;
+    expect(plain.elderTier).toBeUndefined();
+    const tier = startRun(open, 7, 1, undefined, [], undefined, undefined, true, true).run;
+    expect(tier.elderTier).toBe(true);
+    const pool = tier.enemies.filter((e) => !e.mimic && elderTypeOf(e.kind) !== null);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.every((e) => e.elder)).toBe(true);
+    // the tier needs the elders flag: a run without it never turns into one
+    expect(newRun({ seed: 7, xp: 0, gear: [], potions: 0, elderTier: true }).elderTier).toBeUndefined();
+  });
+
+  it('the mark rides along: floor 2 of a tier run is all elders too', () => {
+    let r: DungeonRun = newRun({ seed: 31, round: 2, xp: 0, gear: [], potions: 0, elders: true, elderTier: true });
+    r = step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(2));
+    expect(r.floor).toBe(2);
+    const pool = r.enemies.filter((e) => !e.mimic && elderTypeOf(e.kind) !== null);
+    expect(pool.length).toBeGreaterThan(0);
+    expect(pool.every((e) => e.elder)).toBe(true);
   });
 });

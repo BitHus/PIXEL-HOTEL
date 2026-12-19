@@ -6,9 +6,11 @@
 // Only a run started with `elders` (bank.ts startRun, ELDER_ENABLED) gets them. Pure.
 
 import elderData from '../../data/elders.json';
-import { ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX, type EnemyKind } from '../config.ts';
+import { ELDER_ENABLED, ELDER_TIER_ENABLED, ELDER_TIER_UNLOCK_KIND, ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX, type EnemyKind } from '../config.ts';
 import { floorRng, type FloorPlan } from './layoutCommon.ts';
 import type { Enemy } from './run.ts';
+import { enemyKey, seenCount } from '../seen.ts';
+import type { SeenMap } from '../types.ts';
 
 export type ElderMove = 'creep' | 'quick_rest' | 'straight' | 'wide_burst' | 'long_charge';
 
@@ -47,9 +49,10 @@ export function eldersOnFloor(n: number): number {
   return Math.max(0, ELDERS_PER_FLOOR[i] ?? 0);
 }
 
-/** The plan with this floor's elders (own rng; no enemy added or moved). The plan given is not changed. */
-export function applyElders(plan: FloorPlan, seed: number, n: number): FloorPlan {
-  const want = eldersOnFloor(n);
+/** The plan with this floor's elders (own rng; no enemy added or moved). The plan given is not changed. `all` = THE ELDER CRYPT
+ *  (a run started with elderTier): every enemy that has an elder type becomes one, on every floor. */
+export function applyElders(plan: FloorPlan, seed: number, n: number, all = false): FloorPlan {
+  const want = all ? plan.enemies.length : eldersOnFloor(n);
   if (want <= 0) return plan;
   const rng = floorRng(seed ^ 0x0e1de5, n + 3000);
   const pool = plan.enemies.filter((e) => !e.mimic && !e.elder && elderTypeOf(e.kind) !== null);
@@ -108,4 +111,10 @@ export function wicklingBurstPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
 export function ramChargeMaxPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
   const t = elderOf(e);
   return t?.move === 'long_charge' ? Math.round(RAM_CHARGE_MAX_PX * (t.reachMult ?? 1)) : RAM_CHARGE_MAX_PX;
+}
+
+/** THE ELDER CRYPT (a harder run tier, every enemy an elder): open once the player has felled the Bone King (the Book's kill count in
+ *  Player.seen, kept after death like xp; no new save field). False while the elders or the tier are switched off. */
+export function elderTierOpen(seen: SeenMap): boolean {
+  return ELDER_ENABLED && ELDER_TIER_ENABLED && seenCount(seen, enemyKey(ELDER_TIER_UNLOCK_KIND)) > 0;
 }

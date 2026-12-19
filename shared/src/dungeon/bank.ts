@@ -18,6 +18,7 @@ import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
 import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
 import { leaveNow } from './step.ts';
 import { seamAt } from './mineSeam.ts';
+import { elderTierOpen } from './elders.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -51,6 +52,8 @@ export function startRun(
   daily?: { day: number; twist: string },
   /** 3.2b NEW MONSTERS: the page's ?mobs=1 trial flag; missing or false = a run as always. */
   mobs?: boolean,
+  /** THE ELDER CRYPT: the player asked for the all-elder tier; honoured only while it is open (elders.ts elderTierOpen). */
+  elderTier?: boolean,
 ): { state: GameState; run: DungeonRun } {
   let s = state;
   if (!runIsFree(s)) s = applyChange(s, { reason: 'dungeon_key', gems: -DUNGEON_KEY_COST, note: 'dungeon key' }, at) ?? s;
@@ -61,7 +64,7 @@ export function startRun(
     s = applyChange(s, { reason: 'lunch_box', materials: used, note: 'lunch box' }, at) ?? s;
   }
   const p = s.player;
-  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
+  const run = newRun({ seed, ...(round ? { round } : {}), xp: p.xp, gear: p.gear, potions: p.potions, food, skills: bonusesOf(p), ...(dodge ? { dodge } : {}), ...(daily ? { daily } : {}), ...(mobs ? { mobs } : {}), ...(CRYPT_LIFE_ENABLED ? { life: true, ...(RUNE_GATE_ENABLED ? { runes: true, ...(RUNE_GATE_ONE_FLOOR ? { runeOneFloor: true } : {}) } : {}), ...(FLOOR_MOOD_RULES_ENABLED ? { moodRules: true } : {}), ...(ELDER_ENABLED ? { elders: true, ...(elderTier && elderTierOpen(p.seen) ? { elderTier: true } : {}) } : {}) } : {}) }); // D2 CRYPT LIFE, C5 RUNE GATE, BIG-CRYPT-1, C-C ELDERS
   return { state: { ...s, player: { ...p, potions: 0 } }, run };
 }
 

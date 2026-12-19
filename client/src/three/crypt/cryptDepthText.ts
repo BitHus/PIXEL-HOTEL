@@ -43,10 +43,18 @@ export function wardKeptText(items: number): string {
 
 /** C-C ELDERS: the floor card's extra line when this floor holds an elder ('' = none): "An elder walks here: the Grave Elder, an old
  *  skeleton that swings again sooner." */
-export function elderFloorText(enemies: ReadonlyArray<{ kind: EnemyKind; elder?: true }>): string {
-  const e = enemies.find((x) => x.elder);
+export function elderFloorText(enemies: ReadonlyArray<{ kind: EnemyKind; elder?: true; hp?: number }>): string {
+  const all = enemies.filter((x) => x.elder && (x.hp ?? 1) > 0);
+  // THE ELDER CRYPT: a floor of elders says how many, not one name.
+  if (all.length >= 2) return `${all.length} Elders walk here: every old one tougher, each worth double xp and a sure find.`;
+  const e = all[0];
   const t = e ? elderTypeOf(e.kind) : null;
   return t ? `An elder walks here: the ${t.name}, ${t.line}.` : '';
+}
+
+/** C-C 19 Dec C: the name shown over an elder's health bar (null = not an elder: no label). */
+export function elderLabelText(e: { kind: EnemyKind; elder?: true }): string | null {
+  return e.elder ? (elderTypeOf(e.kind)?.name ?? null) : null;
 }
 
 /** C-C: the toast when an elder falls. */

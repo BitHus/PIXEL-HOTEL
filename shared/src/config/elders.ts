@@ -10,3 +10,6 @@ export const ELDER_ENABLED = true;
 export const ELDERS_PER_FLOOR: readonly number[] = [0, 0, 1];
 /** An elder's xp = its kind's xp times this. */
 export const ELDER_XP_MULT = 2;
+/** THE ELDER CRYPT (harder run tier, 19 Dec C): kill switch. Open once the player has felled this kind (the Book's kill count). */
+export const ELDER_TIER_ENABLED = true;
+export const ELDER_TIER_UNLOCK_KIND = 'bone_king';

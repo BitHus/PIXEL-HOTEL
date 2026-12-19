@@ -367,7 +367,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   // ---------- The dungeon (step 9) ----------
 
   async getRun(): Promise<RunView | null> { return dungeonApi.getRun(this); }
-  async dungeonStart(lunch: readonly FoodId[] = [], opts: { daily?: boolean } = {}): Promise<DungeonRun | null> { return dungeonApi.dungeonStart(this, lunch, opts); }
+  async dungeonStart(lunch: readonly FoodId[] = [], opts: { daily?: boolean; elderTier?: boolean } = {}): Promise<DungeonRun | null> { return dungeonApi.dungeonStart(this, lunch, opts); }
   async getDailyCrypt(): Promise<DailyCryptView> { return dungeonApi.getDailyCrypt(this); }
   async dungeonInput(input: DungeonInput): Promise<RunUpdate | null> { return dungeonApi.dungeonInput(this, input); }
   async dungeonAdvance(dtMs: number): Promise<RunUpdate | null> { return dungeonApi.dungeonAdvance(this, dtMs); }
