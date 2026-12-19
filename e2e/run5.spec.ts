@@ -1,6 +1,7 @@
 // TESTER RUN 5: tutorial start/continue, phone layout, counter_ext buy/place, wall items, ST3 stairs, farm splice, Book Splice tab, camera follow.
 import { test, expect } from '@playwright/test';
 import { notes, openSide, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run5', async ({ page }) => {
   test.setTimeout(420000);

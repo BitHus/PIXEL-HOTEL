@@ -3,6 +3,7 @@
 // Then the equip path itself is driven through the Avatar panel (Hat tab). Shots: test-results/<project>-hat-<id>-<pose>.png
 import { test, expect } from '@playwright/test';
 import { calibrate, debugOn, newGame, notes, openSide, saveState, shot, toScreen, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 const HATS = ['straw_hat', 'hood_coif', 'felt_cap', 'wool_cap', 'cook_cap', 'feather_cap', 'tavern_keeper_hat', 'fisher_hat', 'skull_cap', 'flower_crown', 'knight_helm', 'gold_crown', 'sunken_crown_hat', 'miner_lamp_cap'];
 

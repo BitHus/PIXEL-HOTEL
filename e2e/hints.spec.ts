@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { shot, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 // VG-1: the one-time hint chip bobs on a thing in reach (shown once), and SG4b: the seed hint chip.
 test('hint chip near a stove shows once', async ({ page }) => {

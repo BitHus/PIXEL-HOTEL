@@ -2,6 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { kit } from './run6kit';
 import { watchErrors, openSide } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 const tagOf = (page: any) => (page.viewportSize().width < 600 ? 'phone' : 'desktop');
 const S = (page: any, n: string) => page.screenshot({ path: `r10b-shots/${tagOf(page)}-${n}.png` });

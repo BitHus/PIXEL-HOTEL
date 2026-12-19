@@ -1,6 +1,7 @@
 // Stack by tap (TESTER RUN 3 finding 1): with a block selected, tap 1 places, tap 2 on the SAME cell stacks on top (never removes).
 import { test, expect } from '@playwright/test';
 import { newGame, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('tap twice on one cell stacks the block', async ({ page }) => {
   test.setTimeout(120000);

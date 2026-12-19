@@ -2,6 +2,7 @@
 // Needs the e2e hook window.__ph.guestViews (GuestViews; reads its private `shown` map). Samples every animation frame.
 import { test, expect } from '@playwright/test';
 import { newGame, openSide } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 interface Sample { t: number; av: { x: number; y: number }; cam: { x: number; y: number; zoom: number }; shown: { x: number; y: number; zoom: number }; g: Record<number, { x: number; y: number; mx: number; my: number; walking: boolean }> }
 

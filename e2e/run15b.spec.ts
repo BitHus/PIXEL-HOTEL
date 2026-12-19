@@ -2,6 +2,7 @@
 import { test } from '@playwright/test';
 import { kit } from './run6kit';
 import { watchErrors, openMore } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 const tagOf = (p: any) => (p.viewportSize().width < 600 ? 'phone' : 'desktop');
 const S = (p: any, n: string) => p.screenshot({ path: `r15-shots/${tagOf(p)}-${n}.png` });
 const tap = async (p: any, x: number, y: number) => { if (tagOf(p) === 'phone') await p.touchscreen.tap(x, y); else await p.mouse.click(x, y); };

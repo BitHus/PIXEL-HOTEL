@@ -2,6 +2,7 @@
 // the camera must not pan by the drag and the avatar must be walking (it used to turn into a room pan).
 import { test, expect } from '@playwright/test';
 import { newGame } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('mouse press + quick move steers the walk, never pans', async ({ page }) => {
   test.setTimeout(120000);

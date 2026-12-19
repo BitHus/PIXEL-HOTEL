@@ -1,6 +1,7 @@
 // TESTER RUN 3b: stack taps, farm splice dialog, Book splice tab, stove panel (seeded save).
 import { test } from '@playwright/test';
 import { debugOn, newGame, notes, openSide, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run3b', async ({ page }) => {
   test.setTimeout(300000);
