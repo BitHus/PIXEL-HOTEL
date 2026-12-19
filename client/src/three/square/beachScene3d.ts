@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
 import { dressBeach } from './beachDress3d.ts';
-import { dressCoast } from './beachCoast3d.ts';
+import { COAST_STRETCH, dressCoast } from './beachCoast3d.ts';
 import { createBeachLife } from './beachLife3d.ts';
 import { createFindGlow, shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
 import { ball, box, cyl, hex, mat, reducedMotion } from '../kit.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
-import { createBeachSwash } from './beachSwash3d.ts';
+import { COVE_STRETCH, createBeachSwash } from './beachSwash3d.ts';
 import { findLanding, findPhase, TOWN_SHORE, waterline, type FindPhase, type Landing } from './shoreWave.ts';
 import { BEACH_TIDE_MS } from '@pixel-hotel/shared';
 
@@ -339,7 +339,8 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     return c;
   });
   // BIG-BEACH-1: waves run up the sand and slide back (one mesh, the shoreWave height field); it replaces the old foam lap.
-  const swash = createBeachSwash(root, TOWN_SHORE, snow);
+  // BIG-BEACH-2 slice 2: the coast walk's stretch rides in the same mesh (no extra draw call).
+  const swash = createBeachSwash(root, [{ ...COVE_STRETCH, shape: TOWN_SHORE }, COAST_STRETCH], snow);
   const life = createBeachLife(root, snow);
   const light = batch(lens, false);
   light.position.copy(tower.position);

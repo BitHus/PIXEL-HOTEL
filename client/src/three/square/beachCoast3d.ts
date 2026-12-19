@@ -6,6 +6,8 @@ import type { Group } from 'three';
 import type { PaletteName } from '@pixel-hotel/shared';
 import { ball, box, cyl, mat } from '../kit.ts';
 import { EAST_COAST } from './beachMove.ts';
+import type { ShoreShape } from './shoreWave.ts';
+import type { SwashStretch } from './beachSwash3d.ts';
 
 type Part = (x: number, y: number, z: number) => Group;
 
@@ -16,6 +18,20 @@ export const COAST_LIGHT = [26.7, 3.1] as const;
 export function coastEdge(x: number): number {
   return 5.95 + 0.14 * Math.sin(x * 1.3) + 0.08 * Math.sin(x * 3.1 + 1);
 }
+
+/** BIG-BEACH-2 slice 2: the coast walk's own rolling waves (the BIG-BEACH-1 height field): calm edge at the sand's edge, the
+ *  biggest wave runs about 1.7 up the sand (to z 4.2, well short of the dune grass), a touch slower than the cove's. */
+export const COAST_SHORE: ShoreShape = {
+  rest: x => coastEdge(x) + 0.05,
+  periodS: 8.2,
+  riseShare: 0.3,
+  maxRun: 1.7,
+  minShare: 0.4,
+  dryS: 11,
+};
+
+/** Where the coast swash runs: from behind the headland corner rocks to the rocky point (steps a little wider than the cove's). */
+export const COAST_STRETCH: SwashStretch = { shape: COAST_SHORE, x0: 11.9, x1: 25.3, step: 0.335, fade: 0.9 };
 
 function crag(p: Group, r: number, colour: PaletteName, x: number, y: number, z: number) {
   const m = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), mat(colour));

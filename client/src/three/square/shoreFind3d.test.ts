@@ -63,6 +63,7 @@ it('the waves cost one mesh: the swash sits on the sand and replaces the old foa
   const box = new THREE.Box3().setFromObject(swash);
   expect(box.max.y).toBeLessThan(0.03);
   expect(box.min.z).toBeGreaterThan(TOWN_SHORE.rest(0) - TOWN_SHORE.maxRun - 0.6);
-  expect(swash.geometry.index!.count / 3).toBeLessThan(2600);
+  // BIG-BEACH-2 slice 2: the coast walk's stretch rides in the same mesh (cove 2178 + coast 880 triangles).
+  expect(swash.geometry.index!.count / 3).toBeLessThan(3200);
   world.dispose();
 });
