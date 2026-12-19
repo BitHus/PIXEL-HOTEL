@@ -26,6 +26,7 @@ import { squareFestival } from './squareFestival3d.ts';
 import { labelShift, slideClear, type TownZoomLook, type ViewBox, townFillZoom, townOpenScroll, townZoomLook } from './townMapView.ts';
 import './townMap3d.css';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from '../game/travelTabs.ts';
+import { mapArtImg } from '../game/mapArt.ts';
 
 export interface TownMapHooks {
   ui: HTMLElement;
@@ -191,13 +192,14 @@ function townArt(v: ReturnType<typeof townMap>, fest: TownFestivalMarks | null):
 const ARROW: Record<TownExitView['dir'], string> = { up: '↑', down: '↓', left: '←', right: '→' };
 
 export function createTownMap3d(h: TownMapHooks): TownMap3d {
-  // P4 ONE TRAVEL SHEET (game/travelTabs.ts): titled Travel like the Travel map, with the same Town / Places / Rooms strip on top.
+  // BIG-ALL-8 THE MAPS (game/travelTabs.ts): the TOWN page of the one Map screen, with the same World / Town strip on top. The World tab is
+  // the way out of town on the map (it carries .tw-travel: the guide's pointer glows it when the step's place is not in town).
   const shell = panelShell(h.ui, 'town-map', TRAVEL_SHEET_TITLE);
   const sheetTabs = travelTabStrip(travelTabsShown(true), (t) => {
-    if (t === 'places') h.travel();
-    else if (t === 'rooms') h.rooms?.();
+    if (t === 'world') h.travel();
   });
   sheetTabs.light('town');
+  sheetTabs.button('world')?.classList.add('tw-travel');
   const board = el('div', 'tw-board');
   const scroller = el('div', 'tw-scroll');
   const stage = el('div', 'tw-stage');
@@ -213,8 +215,10 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const zOut = zoomBtn('tw-zout', '-', 'Zoom out');
   const zMe = zoomBtn('tw-zme', 'Me', 'Show where you are');
   board.append(scroller);
+  // You are here: the green ring on the ground and the little doll standing on it (the World page's doll, mapArt.ts).
   const here = el('span', 'tw-here');
   here.setAttribute('aria-label', 'You are here');
+  here.append(mapArtImg('doll', 1, 'tw-doll'));
   const tip = el('span', 'tw-tip');
   tip.setAttribute('role', 'tooltip');
   tip.hidden = true;
@@ -227,9 +231,6 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   beach.append(task);
   beach.type = 'button';
   beach.addEventListener('click', () => h.beach());
-  const travel = el('button', 'btn tw-travel', 'Travel map');
-  travel.type = 'button';
-  travel.addEventListener('click', () => h.travel());
   const note = el('p', 'tw-note', 'Tap a stall or a door to walk there.');
   const legend = el('details', 'tw-legend');
   const legendHead = el('summary', 'tw-legend-head', 'Legend');
@@ -240,7 +241,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
   const tools = el('div', 'tw-tools');
   tools.append(zOut, zIn, zMe, note);
   const routes = el('div', 'tw-routes');
-  routes.append(beach, travel);
+  routes.append(beach);
   shell.body.append(sheetTabs.el, board, tools, legend, routes);
 
   let pinEls: HTMLButtonElement[] = [];
@@ -692,7 +693,7 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
     stage.replaceChildren(townArt(v, fest), ...v.buildings.filter((b) => !b.tavern).map(houseButton), ...exitEls, ...pinEls, labels, here, tip, ruler);
     note.textContent = fest ? `${fest.name} is on. Tap a stall or a door to walk there.` : 'Tap a stall or a door to walk there.';
     drawLegend(v, fest);
-    travel.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
+    sheetTabs.button('world')?.classList.toggle('g2-hl', guidePin() !== null && guidePin() !== 'tavern');
     sizeStage();
     // The panel may only get its size after this call: size and place again on the next frame.
     if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => sizeStage());

@@ -19,7 +19,7 @@ describe('Try next land destinations', () => {
       const pins = travelPins([{ place: 'farm', status: '', locked: null, here: false }], oneWorld,
         null, null, id => !stage.staged || stage.open.includes(id));
       const goals = nextLandGoals(ripe, seeds, stage, oneWorld);
-      expect(goals.farm).toEqual(pins.some(p => p.id === 'farm') ? ripe : null);
+      expect(goals.farm).toEqual(pins.some(p => p.id === 'farm' && !p.staged) ? ripe : null); // BIG-ALL-8: a staged place is a cloud, not a way
       expect(goals.supply?.go).toBe(stage === locked ? 'square' : 'land');
     }
   });

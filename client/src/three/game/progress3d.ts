@@ -1072,7 +1072,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         (there?.pin === 'tavern' ? document.querySelector<HTMLElement>('.town-map .tw-pin.pin-tavern') : null) ?? document.querySelector<HTMLElement>('.town-map .tw-travel');
       // OWNER 4 Dec: no frame laid over the button; the button ITSELF glows and pulses (class g2-glow), so it is clear where to press.
       const glowTarget =
-        at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`) : at === 'leave' ? leave() : null;
+        at === 'worlds' ? hudButtonEl('worlds') : at === 'pin' && there?.pin ? (document.querySelector<HTMLElement>(`.travel-map .tm-go[data-pin="${there.pin}"]:not([hidden])`) ?? document.querySelector<HTMLElement>(`.travel-map .tm-pin.pin-${there.pin}`)) : at === 'leave' ? leave() : null;
       if (glowTarget !== glowDom) {
         glowDom?.classList.remove('g2-glow');
         glowTarget?.classList.add('g2-glow');

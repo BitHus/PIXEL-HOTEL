@@ -1,28 +1,31 @@
-// P4 ONE TRAVEL SHEET (ROADMAP FH-S): the Town map (square/townMap3d.ts, on the castle square) and the Travel map (travelMap3d.ts) read as
-// ONE sheet titled Travel with the same tab strip: Town (only on the square) / Places / Rooms. A tab of the other panel swaps the panel in
-// place (panels.show), so there is one name and one way. Words and the strip only; no rules.
+// BIG-ALL-8 THE MAPS (owner 18 Dec, docs/PLAN-MAPS-18DEC.md, design option A): ONE Map screen with two clear tabs, WORLD (where you travel:
+// game/travelMap3d.ts) and TOWN (where you walk in town: square/townMap3d.ts). A tab of the other panel swaps the panel in place
+// (panels.show), so there is one name and one way. The Rooms list of the Grand Hotel lives under the World page (a button), not as a tab.
+// (Was P4 ONE TRAVEL SHEET: 'Travel' with Town / Places / Rooms.) Words, the strip and its two little drawings only; no rules.
 import { el } from '../../ui/dom.ts';
+import { mapArtImg } from './mapArt.ts';
 
-export type TravelTab = 'town' | 'places' | 'rooms';
+export type TravelTab = 'world' | 'town';
 
-export const TRAVEL_SHEET_TITLE = 'Travel';
-export const TRAVEL_TAB_NAMES: Record<TravelTab, string> = { town: 'Town', places: 'Places', rooms: 'Rooms' };
-/** The Travel panel asks for its Rooms tab (sent by the Town map's Rooms tab; places3d.ts listens). */
+export const TRAVEL_SHEET_TITLE = 'Map';
+export const TRAVEL_TAB_NAMES: Record<TravelTab, string> = { world: 'World', town: 'Town' };
+/** The Map panel asks for its Rooms list (sent by the hotel desk / lift; places3d.ts listens). */
 export const TRAVEL_ROOMS_EVENT = 'travel-rooms';
 
-/** The tabs shown: Town only while the town map can be opened (on the square). */
+/** The tabs shown: Town only while the town exists (the castle square is on). */
 export function travelTabsShown(town: boolean): TravelTab[] {
-  return town ? ['town', 'places', 'rooms'] : ['places', 'rooms'];
+  return town ? ['world', 'town'] : ['world'];
 }
 
-/** The strip; `pick` gets the tapped tab (the current one does nothing). Returns the strip and a setter for the lit tab. */
-export function travelTabStrip(tabs: readonly TravelTab[], pick: (t: TravelTab) => void): { el: HTMLElement; light(t: TravelTab): void } {
+/** The strip; `pick` gets the tapped tab (the current one does nothing). Returns the strip, a setter for the lit tab and the buttons. */
+export function travelTabStrip(tabs: readonly TravelTab[], pick: (t: TravelTab) => void): { el: HTMLElement; light(t: TravelTab): void; button(t: TravelTab): HTMLButtonElement | undefined } {
   const strip = el('div', 'tm-tabs');
   strip.setAttribute('role', 'tablist');
   const btns = tabs.map((t) => {
-    const b = el('button', 'btn tm-tab', TRAVEL_TAB_NAMES[t]);
+    const b = el('button', `btn tm-tab tab-${t}`);
     b.type = 'button';
     b.setAttribute('role', 'tab');
+    b.append(mapArtImg(t === 'world' ? 'square' : 'fountain', 1, 'tm-tab-pic'), el('span', 'tm-tab-word', TRAVEL_TAB_NAMES[t]));
     b.addEventListener('click', () => pick(t));
     strip.append(b);
     return [t, b] as const;
@@ -34,6 +37,9 @@ export function travelTabStrip(tabs: readonly TravelTab[], pick: (t: TravelTab) 
         b.classList.toggle('on', id === t);
         b.setAttribute('aria-selected', String(id === t));
       }
+    },
+    button(t) {
+      return btns.find(([id]) => id === t)?.[1];
     },
   };
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { PlaceCard } from '../../ui/travelPanel.ts';
-import { ROOMS_EMPTY, roomsView, travelLabel, travelPins, travelRoads, type RoomRow } from './travelMap3d.ts';
+import { pickLine, ROOMS_EMPTY, roomsView, shortLock, travelLabel, travelPins, travelRoads, type RoomRow } from './travelMap3d.ts';
 
 const card = (place: PlaceCard['place'], locked: string | null = null, here = false): PlaceCard => ({ place, status: 's', locked, here });
 const cards = [card('realm'), card('hotel'), card('shop', null, true), card('farm'), card('lakeside'), card('mine', 'Opens at level 3'), card('dungeon')];
@@ -24,18 +24,37 @@ describe('travelPins', () => {
     expect(sq).toMatchObject({ locked: null, place: null, status: 'Market stalls', here: false });
     expect(travelPins(cards, true, null, { status: 's', here: true }).find((p) => p.id === 'square')?.here).toBe(true);
   });
-  it('STAGED DISCOVERY: a new player sees only tavern, hotel and square; each place pin comes with its staged thing', () => {
-    const none = travelPins(cards, false, null, { status: 's', here: false }, () => false).map((p) => p.id);
-    expect(none.sort()).toEqual(['grand', 'square', 'tavern']);
-    const lake = travelPins(cards, false, null, null, (id) => id === 'lake').map((p) => p.id);
-    expect(lake).toContain('lakeside');
-    expect(lake).not.toContain('dungeon');
-    expect(travelPins(cards, false, null, null, (id) => id === 'land').map((p) => p.id)).toEqual(expect.arrayContaining(['realm', 'farm']));
+  it('STAGED DISCOVERY + BIG-ALL-8: a place not open yet stays on the map as a cloud with a short hint; it opens nothing', () => {
+    const none = travelPins(cards, false, null, { status: 's', here: false }, () => false);
+    expect(none.filter((p) => !p.staged).map((p) => p.id).sort()).toEqual(['grand', 'square', 'tavern']);
+    const crypt = none.find((p) => p.id === 'dungeon')!;
+    expect(crypt).toMatchObject({ staged: true, here: false, hint: 'Serve more guests' });
+    expect(crypt.locked).toMatch(/Serve more guests/);
+    const mine = none.find((p) => p.id === 'mine')!;
+    expect(mine.hint).toBe('Serve guests, Lv 3');
+    expect(mine.locked).toMatch(/level 3/);
+    const lake = travelPins(cards, false, null, null, (id) => id === 'lake');
+    expect(lake.find((p) => p.id === 'lakeside')?.staged).toBeUndefined();
+    expect(lake.find((p) => p.id === 'dungeon')?.staged).toBe(true);
+    const land = travelPins(cards, false, null, null, (id) => id === 'land');
+    expect(land.filter((p) => !p.staged).map((p) => p.id)).toEqual(expect.arrayContaining(['realm', 'farm']));
+  });
+  it('a level lock gets a short hint under its cloud; an open place none', () => {
+    expect(shortLock('Opens at level 3')).toBe('Level 3');
+    expect(shortLock('Not in 3D yet')).toBe('Not in 3D yet');
+    const pins = travelPins(cards, false);
+    expect(pins.find((p) => p.id === 'mine')?.hint).toBe('Level 3');
+    expect(pins.find((p) => p.id === 'dungeon')?.hint).toBeUndefined();
+  });
+  it('the pick card: Go there only for an open place that is not here', () => {
+    expect(pickLine({ here: false, locked: null, status: 'Fight' })).toEqual({ line: 'Fight', go: true });
+    expect(pickLine({ here: true, locked: null, status: 'Fight' })).toEqual({ line: 'You are here.', go: false });
+    expect(pickLine({ here: false, locked: 'Opens at level 3', status: 'Fight' })).toEqual({ line: 'Opens at level 3', go: false });
   });
   it('one world keeps Your land as the shared destination for farms and building', () => {
     const ids = travelPins(cards, true).map((p) => p.id);
     expect(ids).toContain('realm');
-    expect(travelPins(cards, true, null, null, () => false).some(p => p.id === 'realm')).toBe(false);
+    expect(travelPins(cards, true, null, null, () => false).find(p => p.id === 'realm')?.staged).toBe(true);
     expect(ids).not.toContain('farm');
     expect(ids).toContain('tavern');
   });

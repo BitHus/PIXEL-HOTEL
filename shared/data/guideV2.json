@@ -5,8 +5,8 @@
   "_squareTravel": "F7a START IN THE TOWN: while the player stands on the castle square, a step whose target lives elsewhere shows this card line + hint (by the Travel map pin it needs, shared/src/squareStart.ts squareGuide) instead of its own; the pointer goes to the Worlds button, then to that pin on the Travel map. F7 (4 Dec): the tavern is no trip, its door stands in the town: a tavern step marks that door in the world (squareStart.ts SQUARE_TAVERN_DOOR_TARGET), entering the tavern (a tap on the door, or the door button on its step) shows the step's own line again. text at most 8 words.",
   "squareTravel": {
     "tavern": {"text":"Walk to your tavern's lit door","hint":"Follow the arrow up the street to the lit door and tap it: your first guest waits. Lost? Worlds, then Your tavern."},
-    "realm": {"text":"Open Worlds and travel to your land","hint":"Tap the Worlds button, then the Your land pin."},
-    "lakeside": {"text":"Walk to the town park","hint":"Walk out of the castle square by the west road, or tap Worlds, then the Town park pin."}
+    "realm": {"text":"Open Worlds and travel to your land","hint":"Tap the Worlds button, then the World tab, Your land and Go there."},
+    "lakeside": {"text":"Walk to the town park","hint":"Walk out of the castle square by the west road, or tap Worlds, then the World tab, Town park and Go there."}
   },
   "_landDoor": "W8 YOUR LAND + FH-B LAND CHAPTER (15 Dec): the land is reached by the tavern's garden door (in the kitchen's back wall; for everyone while LAND_DOOR_ENABLED): the card line + hint of a land step while the player is indoors (the guide mark stands on that door). text at most 8 words.",
   "landDoor": {"text":"Through the garden door to your land","hint":"The garden door is the glowing ring in the kitchen's back wall: walk through it, your land is right outside. Your ale brews meanwhile."},
