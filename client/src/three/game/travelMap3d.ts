@@ -1,14 +1,18 @@
-// H1 TRAVEL MAP (docs/PLAN-OVERWORLD.md 3, PLAN-WORLD-BLEND W3): the Worlds panel in 3D becomes TRAVEL. A MAP tab (a code-drawn parchment board
-// with pins: Your tavern, Your land, Grand Hotel, Lake and woods, Mine tunnel, The crypt) and a ROOMS tab (My room, Popular, New, Search by name).
-// Pins come from the pure travelPins(); the rooms list from the pure roomsView(). Offline there is no room list yet: an empty state and your own
-// suite. A tap on a pin calls go(place), the same entry the old cards used (places3d.ts), after a short fade. Lantern Dark, 44 px targets.
+// H1 TRAVEL MAP (docs/PLAN-OVERWORLD.md 3, PLAN-WORLD-BLEND W3) -> BIG-ALL-8 THE MAPS (owner 18 Dec, docs/PLAN-MAPS-18DEC.md option A): the
+// WORLD page of the one Map screen (World / Town tabs, travelTabs.ts). A drawn parchment board (mapArt.ts): one little drawing per place
+// (Your tavern, Castle Square, Your land, Grand Hotel, Town park / Lake and woods, Mine tunnel, The crypt), dotted roads, trees, a compass,
+// a place not open yet as a CLOUD with a short hint, and the 'you are here' doll. DOOR INTENT: one tap PICKS a place (the card under the
+// board says what it is), Go there or a second tap travels through go(place), the same entry as before (places3d.ts). Under it every place as
+// a row and the Grand Hotel's Rooms list (My room, Popular, New, Search by name). Pins come from the pure travelPins(); rooms from roomsView().
+// Lantern Dark panel, 44 px targets.
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import './travelMap3d.css';
 import { guidePin } from './guidePin.ts';
-import { placeTravelLabels } from './travelLabels.ts';
-import { TOWN_PARK_NAME, type StageId } from '@pixel-hotel/shared';
+import { type LabelBox, placeTravelLabels } from './travelLabels.ts';
+import { type MapArt, mapArtImg, paintWorldBoard } from './mapArt.ts';
+import { TOWN_PARK_NAME, stageStep, type StageId } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
 import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 import { TRAVEL_SHEET_TITLE, travelTabStrip, travelTabsShown } from './travelTabs.ts';
@@ -25,6 +29,10 @@ export interface Pin {
   status: string;
   /** null = open; else why not. */
   locked: string | null;
+  /** BIG-ALL-8: a few words under a closed place's cloud on the board ('Level 3', 'Serve more guests'); absent while open. */
+  hint?: string;
+  /** BIG-ALL-8: the place's staged thing is not open yet (a cloud, no road). */
+  staged?: true;
   here: boolean;
   badge?: string;
   /** Position on the board, in percent. */
@@ -63,20 +71,36 @@ export interface GrandPin {
   here: boolean;
 }
 
-/** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin; a pin whose thing is not open yet is not on the map. */
+/** STAGED DISCOVERY (shared staging.ts): the staged thing behind each place pin. BIG-ALL-8 THE MAPS (owner 18 Dec): a place whose thing
+ *  is not open yet stays on the map as a CLOUD with a short hint (it still opens nothing; the ladder decides when it opens). */
 export const PIN_STAGE: Partial<Record<PinId, StageId>> = { realm: 'land', farm: 'land', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
+
+/** A staged place's lock: the full line (the card and the list) and the few words under its cloud. Renown comes from serving guests. */
+export function stageLock(stage: StageId): { locked: string; hint: string } {
+  const level = stageStep(stage).level;
+  return level > 1
+    ? { locked: `Serve more guests and reach level ${level} to open it.`, hint: `Serve guests, Lv ${level}` }
+    : { locked: 'Serve more guests at your tavern to open it.', hint: 'Serve more guests' };
+}
+
+/** The few words under a locked place's cloud ('Opens at level 3' -> 'Level 3'). */
+export function shortLock(locked: string): string {
+  const level = /level (\d+)/i.exec(locked);
+  return level ? `Level ${level[1]}` : locked.replace(/\.$/, '');
+}
 
 /** The pins for these cards. W3: in one-world mode the farm shares Your land, also reached through the tavern. Flag off: every card shows. */
 export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand: GrandPin | null = null, square: GrandPin | null = null, open: (id: StageId) => boolean = () => true, park = false): Pin[] {
   const byPlace = new Map(cards.map((c) => [c.place, c] as const));
   const pins: Pin[] = [];
   for (const id of ORDER) {
-    const l = id === 'lakeside' && park ? PARK_PIN : id === 'realm' && park && oneWorld ? { ...LAYOUT.realm, x: 20, y: 58 } : LAYOUT[id];
+    // While the park is on, Your land moves to the empty south-west (the park takes the north-west; BIG-ALL-8: a cloud's two-line word fits there).
+    const l = id === 'lakeside' && park ? PARK_PIN : id === 'realm' && park ? { ...LAYOUT.realm, x: 20, y: 58 } : LAYOUT[id];
     if (oneWorld && id === 'farm') continue;
     const stage = PIN_STAGE[id];
-    if (stage && !open(stage)) continue;
+    const closed = stage !== undefined && !open(stage);
     if (id === 'grand') {
-      pins.push({ id, place: null, name: l.name, status: grand?.status ?? l.status, locked: grand ? null : GRAND_SOON, here: grand?.here ?? false, x: l.x, y: l.y });
+      pins.push({ id, place: null, name: l.name, status: grand?.status ?? l.status, locked: grand ? null : GRAND_SOON, ...(grand ? {} : { hint: GRAND_SOON }), here: grand?.here ?? false, x: l.x, y: l.y });
       continue;
     }
     // CS1: the square pin only exists while its flag is on (no Coming soon pin).
@@ -87,7 +111,12 @@ export function travelPins(cards: readonly PlaceCard[], oneWorld: boolean, grand
     const c = l.place ? byPlace.get(l.place) : undefined;
     // A card the host did not make (the realm before its run exists) is not a pin.
     if (!c) continue;
-    pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: c.locked, here: c.here, badge: c.badge, x: l.x, y: l.y });
+    if (closed && stage) {
+      const lock = stageLock(stage);
+      pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: lock.locked, hint: lock.hint, staged: true, here: false, x: l.x, y: l.y });
+      continue;
+    }
+    pins.push({ id, place: l.place, name: l.name, status: c.status || l.status, locked: c.locked, ...(c.locked ? { hint: shortLock(c.locked) } : {}), here: c.here, badge: c.badge, x: l.x, y: l.y });
   }
   return pins;
 }
@@ -155,116 +184,197 @@ export interface TravelMap {
   refreshVisits(): void;
 }
 
-type Tab = 'map' | 'rooms';
+type View = 'map' | 'rooms';
 
-const SVG_NS = 'http://www.w3.org/2000/svg';
+/** BIG-ALL-8: the drawing of each place on the World page (the lakeside reads as the town park while the park is on). */
+const PIC: Record<PinId, MapArt> = { tavern: 'tavern', realm: 'land', farm: 'land', grand: 'hotel', square: 'square', lakeside: 'lake', mine: 'mine', dungeon: 'crypt' };
+/** css px per art px of the World page's drawings and parchment (crisp, whole px). */
+const ART_SCALE = 2;
+/** Half the box of a place's drawing on the board (px): the words keep clear of it. */
+const PIC_R = 22;
 
-/** Use the pins left after discovery and mode filtering. Town park is reached by the square's west road. */
-export function travelRoads(pins: readonly Pin[], park: boolean): string[] {
-  const byId = new Map(pins.map((pin) => [pin.id, pin] as const));
-  const roads: string[] = [];
+/** The roads as pin pairs: every discovered place to its origin (the farm from your land, the park from the square's west road, the rest from
+ *  your tavern). A place still in its cloud (staged) gets no road. */
+export function travelRoadPairs(pins: readonly Pin[], park: boolean): [Pin, Pin][] {
+  const byId = new Map(pins.filter((p) => !p.staged).map((pin) => [pin.id, pin] as const));
+  const roads: [Pin, Pin][] = [];
   for (const pin of pins) {
-    if (pin.id === 'tavern') continue;
+    if (pin.id === 'tavern' || pin.staged) continue;
     const origin = pin.id === 'farm' ? 'realm' : pin.id === 'lakeside' && park ? 'square' : 'tavern';
     const from = byId.get(origin);
-    if (from) roads.push(`M${from.x} ${from.y} L${pin.x} ${pin.y}`);
+    if (from) roads.push([from, pin]);
   }
   return roads;
 }
 
-/** The parchment board: a lake, a wood, hills and the dotted roads between the pins, all inline SVG on one cream sheet. */
-function boardArt(roads: readonly string[]): SVGSVGElement {
-  const svg = document.createElementNS(SVG_NS, 'svg');
-  svg.setAttribute('viewBox', '0 0 100 100');
-  svg.setAttribute('preserveAspectRatio', 'none');
-  svg.setAttribute('class', 'tm-art');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.innerHTML = `
-    <path d="M6 66 Q14 58 30 62 Q40 70 30 82 Q14 88 6 80 Z" fill="#3a6f9a" opacity=".55"/>
-    <path d="M62 54 L72 44 L82 56 L92 50 L96 70 L60 70 Z" fill="#7a5a3a" opacity=".45"/>
-    <path d="M60 4 L68 -2 L100 -2 L100 22 L56 22 Z" fill="#8a7d5a" opacity=".35"/>
-    <circle cx="12" cy="30" r="4" fill="#3e7a3a" opacity=".5"/><circle cx="8" cy="40" r="3" fill="#3e7a3a" opacity=".5"/>
-    <g fill="none" stroke="#5b4326" stroke-width=".9" stroke-dasharray="2 2" stroke-linecap="round" opacity=".75">
-      ${roads.map((d) => `<path d="${d}"/>`).join('')}
-    </g>`;
-  return svg;
+/** The same roads as SVG path words (percent of the board). */
+export function travelRoads(pins: readonly Pin[], park: boolean): string[] {
+  return travelRoadPairs(pins, park).map(([a, b]) => `M${a.x} ${a.y} L${b.x} ${b.y}`);
+}
+
+/** What the pick card says about a place, and whether its Go button shows. */
+export function pickLine(p: Pick<Pin, 'here' | 'locked' | 'status'>): { line: string; go: boolean } {
+  if (p.here) return { line: 'You are here.', go: false };
+  if (p.locked !== null) return { line: p.locked, go: false };
+  return { line: p.status, go: true };
 }
 
 export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): TravelMap {
   const shell = panelShell(parent, 'travel-panel worlds-panel travel-map', TRAVEL_SHEET_TITLE);
-  let tab: Tab = 'map';
+  let view: View = 'map';
   let sort: RoomsSort = 'mine';
   let query = '';
   let lastCards: readonly PlaceCard[] = [];
+  /** The place picked on the board (one tap picks, Go there or a second tap travels: door intent). */
+  let sel: PinId | null = null;
 
-  // P4 ONE TRAVEL SHEET (travelTabs.ts): Town (on the square: swaps to the town map) / Places / Rooms; the strip is rebuilt per render
-  // because Town comes and goes with the square.
+  // BIG-ALL-8: World (this panel) / Town (the town map, swapped in place); the strip is rebuilt per render because Town comes with the square.
   const tabsHost = el('div', 'tm-tabs-host');
   const content = el('div', 'tm-content');
   shell.body.append(tabsHost, content);
 
-  const reason = el('div', 'tm-reason');
-  reason.setAttribute('role', 'status');
-  const pinGo = (p: Pin): void => {
-    if (p.here) return;
-    if (p.locked !== null) {
-      reason.textContent = p.name + ' · ' + p.locked;
-      reason.hidden = false;
-      reason.scrollIntoView({ block: 'nearest' });
-      return;
-    }
+  const canGo = (p: Pin): boolean =>
+    !p.here && p.locked === null && (p.place !== null || (p.id === 'grand' && opts.grand !== undefined) || (p.id === 'square' && opts.square !== undefined));
+  const travelTo = (p: Pin): void => {
+    if (!canGo(p)) return;
     if (p.id === 'grand') return opts.grand?.go();
     if (p.id === 'square') return opts.square?.go();
     if (p.place) opts.go(p.place);
   };
 
-  function pinButton(p: Pin): HTMLButtonElement {
-    const b = el('button', `tm-pin pin-${p.id}${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
-    b.type = 'button';
-    b.style.left = `${p.x}%`;
-    b.style.top = `${p.y}%`;
-    const dot = el('span', 'tm-dot');
-    dot.setAttribute('aria-hidden', 'true');
-    b.append(dot);
-    if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
-    // START IN THE TOWN: the pin the guide's current step needs pulses like a guided HUD button (game/guidePin.ts).
-    if (guidePin() === p.id && !p.here) b.classList.add('g2-hl');
-    const open = p.place !== null || (p.id === 'grand' && opts.grand !== undefined) || (p.id === 'square' && opts.square !== undefined);
-    // Locked pins explain access. The destination itself stays unavailable.
-    b.disabled = p.here || (!open && p.locked === null);
-    b.title = p.locked ?? (p.here ? `You are at ${p.name}` : `Go to ${p.name}`);
-    b.setAttribute('aria-label', `${p.name}. ${p.locked ?? (p.here ? 'You are here' : p.status)}`);
-    b.addEventListener('click', () => pinGo(p));
-    return b;
-  }
-
   function mapTab(): HTMLElement[] {
     const pins = travelPins(lastCards, opts.oneWorld, opts.grand ? { status: opts.grand.status(), here: opts.grand.here() } : null, opts.square ? { status: opts.square.status(), here: opts.square.here() } : null, stageOpen, opts.park === true);
-    reason.hidden = true;
+    const park = opts.park === true;
+    // The guide's place is picked when the map opens, so one tap on Go there follows the guide.
+    const guided = pins.find((p) => p.id === guidePin() && !p.here);
+    if (guided && sel !== guided.id) sel = guided.id;
+    if (sel && !pins.some((p) => p.id === sel && !p.here)) sel = null;
+
     const board = el('div', 'tm-board');
-    const art = boardArt(travelRoads(pins, opts.park === true));
-    // OWNER 4 DEC: the words live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
+    const art = document.createElement('canvas');
+    art.className = 'tm-art map-px';
+    art.setAttribute('aria-hidden', 'true');
+    const doll = mapArtImg('doll', ART_SCALE, 'tm-doll');
+    const here = pins.find((p) => p.here);
+    doll.hidden = !here;
+    // The words live in their own layer, placed by the pure label rule (travelLabels.ts): they never overlap or leave the board.
     const words = el('div', 'tm-words');
     words.setAttribute('aria-hidden', 'true');
-    const wordEls = pins.map((p) => el('span', `tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, travelLabel(p)));
+    const wordEls = pins.map((p) => {
+      const w = el('span', `tm-label${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`, p.name);
+      if (p.locked && p.hint) w.append(el('span', 'tm-hint', p.hint));
+      return w;
+    });
     words.append(...wordEls);
-    board.append(art, ...pins.map(pinButton), words);
+
+    // The pick card under the board: the picture, the name, one line, and Go there (only when it can go).
+    const pick = el('div', 'tm-pick');
+    pick.setAttribute('role', 'status');
+    const pickPic = el('span', 'tm-pick-pic');
+    const pickName = el('span', 'tm-pick-name');
+    const pickLineEl = el('span', 'tm-pick-line');
+    const pickText = el('span', 'tm-pick-text');
+    pickText.append(pickName, pickLineEl);
+    const go = el('button', 'btn primary tm-go', 'Go there');
+    go.type = 'button';
+    pick.append(pickPic, pickText, go);
+    const showPick = (note?: string): void => {
+      const p = pins.find((x) => x.id === sel);
+      for (const b of pinEls) b.classList.toggle('sel', b.dataset.pin === sel);
+      if (!p) {
+        pickPic.replaceChildren(mapArtImg('compass', ART_SCALE));
+        pickName.textContent = here ? `You are at ${here.name}` : 'Where to?';
+        pickLineEl.textContent = note ?? 'Tap a place on the map to see it.';
+        go.hidden = true;
+        delete go.dataset.pin;
+        return;
+      }
+      const l = pickLine(p);
+      pickPic.replaceChildren(mapArtImg(p.locked ? 'cloud' : p.id === 'lakeside' && park ? 'park' : PIC[p.id], ART_SCALE));
+      pickName.textContent = p.name;
+      pickLineEl.textContent = note ?? l.line;
+      go.hidden = !(l.go && canGo(p));
+      go.dataset.pin = p.id;
+      go.classList.toggle('g2-hl', guidePin() === p.id);
+    };
+    go.addEventListener('click', () => {
+      const p = pins.find((x) => x.id === sel);
+      if (p) travelTo(p);
+    });
+
+    const tapPin = (p: Pin): void => {
+      // A second tap on the picked place travels; the first one only picks (nothing travels by accident).
+      if (sel === p.id && canGo(p)) return travelTo(p);
+      sel = p.id;
+      showPick();
+    };
+    const pinEls = pins.map((p) => {
+      const b = el('button', `tm-pin pin-${p.id}${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
+      b.type = 'button';
+      b.dataset.pin = p.id;
+      b.style.left = `${p.x}%`;
+      b.style.top = `${p.y}%`;
+      b.append(mapArtImg(p.locked ? 'cloud' : p.id === 'lakeside' && park ? 'park' : PIC[p.id], ART_SCALE, 'tm-pic'));
+      if (p.badge) b.append(el('span', 'btn-badge tm-badge', p.badge));
+      // START IN THE TOWN: the pin the guide's current step needs pulses like a guided HUD button (game/guidePin.ts).
+      if (guidePin() === p.id && !p.here) b.classList.add('g2-hl');
+      b.title = p.locked ?? (p.here ? `You are at ${p.name}` : p.name);
+      b.setAttribute('aria-label', `${p.name}. ${p.locked ?? (p.here ? 'You are here' : p.status)}`);
+      b.addEventListener('click', () => tapPin(p));
+      return b;
+    });
+    board.append(art, ...pinEls, doll, words);
+    showPick();
+
+    let painted = '';
     const place = (): void => {
       const bw = board.clientWidth;
       const bh = board.clientHeight;
       if (bw <= 0 || bh <= 0) return;
+      const px = (p: Pin): { x: number; y: number } => ({ x: (p.x / 100) * bw, y: (p.y / 100) * bh });
+      // The parchment, trees, compass and roads: drawn once per board size, 2 css px per art px.
+      const W = Math.floor(bw / ART_SCALE);
+      const H = Math.floor(bh / ART_SCALE);
+      if (painted !== `${W}x${H}`) {
+        painted = `${W}x${H}`;
+        const a = (p: Pin): { x: number; y: number } => ({ x: px(p).x / ART_SCALE, y: px(p).y / ART_SCALE });
+        paintWorldBoard(art, W, H, pins.map(a), travelRoadPairs(pins, park).map(([f, t]) => [a(f).x, a(f).y, a(t).x, a(t).y] as [number, number, number, number]));
+        art.style.width = `${W * ART_SCALE}px`;
+        art.style.height = `${H * ART_SCALE}px`;
+      }
+      // You are here: the doll stands just left of your place's drawing, or right of it at the board's edge or when the left side
+      // would crowd another place (its word would lose its spot).
+      const extra: LabelBox[] = [];
+      if (here) {
+        const at = px(here);
+        const dw = doll.width || 24;
+        const dh = doll.height || 44;
+        const top = at.y + PIC_R - dh;
+        const crowds = (x: number): boolean =>
+          x < 0 || x + dw > bw || pins.some((q) => q !== here && Math.abs(px(q).x - (x + dw / 2)) < PIC_R + dw / 2 + 8 && Math.abs(px(q).y - (top + dh / 2)) < PIC_R + dh / 2 + 8);
+        const leftSide = at.x - PIC_R - dw + 4;
+        const rightSide = at.x + PIC_R - 4;
+        const left = !crowds(leftSide) || crowds(rightSide) ? (leftSide >= 0 ? leftSide : rightSide) : rightSide;
+        doll.style.left = `${Math.round(left)}px`;
+        doll.style.top = `${Math.round(top)}px`;
+        extra.push({ x: left, y: top + 10, w: dw, h: dh - 10 });
+      }
       // Measure the whole word (a cap from an earlier pass, e.g. before the pixel font loaded, would cut it short).
-      // An absolute word at a big `left` also shrinks to the room on its right: measure it at left 0.
       for (const e of wordEls) {
         e.style.maxWidth = '';
         e.style.left = '0px';
       }
-      // Here first, then the guided pin, then data order: the important words win a shared spot.
-      const rank = (p: Pin | undefined): number => (p?.here ? 2 : 0) + (p && guidePin() === p.id ? 1 : 0);
+      // Here first, then the picked and the guided place, then data order: the important words win a shared spot.
+      const rank = (p: Pin | undefined): number => (p?.here ? 4 : 0) + (p && p.id === sel ? 2 : 0) + (p && guidePin() === p.id ? 1 : 0);
       const order = pins.map((_, i) => i).sort((a, b) => rank(pins[b]) - rank(pins[a]) || a - b);
       const boxes = placeTravelLabels(
-        order.map((i) => ({ x: ((pins[i]?.x ?? 0) / 100) * bw, y: ((pins[i]?.y ?? 0) / 100) * bh, w: (wordEls[i]?.offsetWidth ?? 0) + 1 /* offsetWidth rounds a 69.4 px word down: an ellipsis */, h: wordEls[i]?.offsetHeight ?? 0 })),
+        order.map((i) => {
+          const p = pins[i];
+          const at = p ? px(p) : { x: 0, y: 0 };
+          return { x: at.x, y: at.y, w: (wordEls[i]?.offsetWidth ?? 0) + 1 /* offsetWidth rounds a 69.4 px word down: an ellipsis */, h: wordEls[i]?.offsetHeight ?? 0 };
+        }),
         { w: bw, h: bh },
+        { r: PIC_R, tail: 0, extra, self: true },
       );
       order.forEach((i, k) => {
         const e = wordEls[i];
@@ -283,22 +393,45 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     // The pixel font may load only once a word first uses it (after `ready`), and the panel's opening animation: place again then.
     document.fonts?.addEventListener?.('loadingdone', place, { once: true });
     window.setTimeout(place, 450);
+
+    // Every place as a row too (a list for a quick look; a row travels at once: its name is plain).
     const rows = el('div', 'tm-rows');
     for (const p of pins) {
       const r = el('button', `tm-row${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
       r.type = 'button';
-      r.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));
+      r.append(mapArtImg(p.locked ? 'cloud' : p.id === 'lakeside' && park ? 'park' : PIC[p.id], 1, 'tm-row-pic'));
+      const t = el('span', 'tm-row-text');
+      t.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));
+      r.append(t);
       if (p.locked) r.append(el('span', 'lock-tag', p.place === null ? 'Soon' : 'Locked'));
       if (p.here) r.append(el('span', 'plate here-tag', 'Here'));
-      r.disabled = p.locked !== null || p.here || (p.place === null && !(p.id === 'grand' && opts.grand) && !(p.id === 'square' && opts.square));
-      r.addEventListener('click', () => pinGo(p));
+      r.disabled = !canGo(p);
+      r.addEventListener('click', () => travelTo(p));
       rows.appendChild(r);
     }
-    return [board, reason, rows];
+    const roomsBtn = el('button', 'btn tm-rooms-open', 'Rooms in the Grand Hotel');
+    roomsBtn.type = 'button';
+    roomsBtn.addEventListener('click', () => {
+      view = 'rooms';
+      render();
+    });
+    townNote = (line) => {
+      if (pins.some((p) => p.id === 'square')) sel = 'square';
+      showPick(line);
+    };
+    return [board, pick, rows, roomsBtn];
   }
+  /** The Town tab away from town: says so in the pick card (set by the World page). */
+  let townNote: (line: string) => void = () => {};
 
   let refreshVisits = (): void => {};
   function roomsTab(): HTMLElement[] {
+    const back = el('button', 'btn tm-back', 'Back to the map');
+    back.type = 'button';
+    back.addEventListener('click', () => {
+      view = 'map';
+      render();
+    });
     const bar = el('div', 'tm-sorts');
     for (const [id, label] of [['mine', 'My room'], ['popular', 'Popular'], ['new', 'New']] as const) {
       const b = el('button', `btn tm-sort${sort === id ? ' on' : ''}`, label);
@@ -361,20 +494,28 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       fill();
     });
     fill();
-    return [bar, search, list];
+    return [back, el('p', 'tm-rooms-title', 'Rooms in the Grand Hotel'), bar, search, list];
   }
 
   function render(): void {
-    const strip = travelTabStrip(travelTabsShown(opts.town?.here() ?? false), (t) => {
-      if (t === 'town') return opts.town?.open();
-      const next: Tab = t === 'rooms' ? 'rooms' : 'map';
-      if (next === tab) return;
-      tab = next;
+    const strip = travelTabStrip(travelTabsShown(opts.town !== undefined && opts.square !== undefined), (t) => {
+      if (t === 'town') {
+        if (opts.town?.here()) return opts.town.open();
+        // Away from town the Town page has nothing to walk to: say how to get there (the square is picked, Go there walks in).
+        if (view !== 'map') {
+          view = 'map';
+          render();
+        }
+        return townNote('The Town page opens in town. Go to Castle Square first.');
+      }
+      if (view === 'map') return;
+      view = 'map';
       render();
     });
-    strip.light(tab === 'rooms' ? 'rooms' : 'places');
+    strip.light('world');
+    strip.button('town')?.classList.toggle('away', !(opts.town?.here() ?? false));
     tabsHost.replaceChildren(strip.el);
-    content.replaceChildren(...(tab === 'map' ? mapTab() : roomsTab()));
+    content.replaceChildren(...(view === 'map' ? mapTab() : roomsTab()));
   }
 
   return {
@@ -384,10 +525,10 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
       render();
     },
     refreshVisits() {
-      if (tab === 'rooms') refreshVisits();
+      if (view === 'rooms') refreshVisits();
     },
     showRooms() {
-      tab = 'rooms';
+      view = 'rooms';
       sort = 'popular';
       query = '';
       render();

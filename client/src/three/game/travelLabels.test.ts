@@ -67,4 +67,15 @@ describe('placeTravelLabels', () => {
     const out = placeTravelLabels([{ x: 30, y: 30, w: 50, h: 16 }, { x: 30, y: 30, w: 50, h: 16 }], board);
     expect(out[1]).toBeNull();
   });
+  it('BIG-ALL-8: drawn pictures keep words off their box, off the doll, and off their own picture when there is room', () => {
+    const board = { w: 300, h: 200 };
+    // A place at the bottom edge: below would clamp onto its own picture, so the word goes above it.
+    const [low] = placeTravelLabels([{ x: 150, y: 185, w: 80, h: 16 }], board, { r: 22, tail: 0, self: true });
+    expect(low).not.toBeNull();
+    expect(overlap(low!, { x: 150 - 18, y: 185 - 18, w: 36, h: 36 })).toBe(false);
+    // The doll box is never covered.
+    const doll = { x: 100, y: 120, w: 30, h: 40 };
+    const [w] = placeTravelLabels([{ x: 110, y: 100, w: 60, h: 16 }], board, { r: 22, tail: 0, extra: [doll] });
+    expect(w && overlap(w, doll)).toBe(false);
+  });
 });

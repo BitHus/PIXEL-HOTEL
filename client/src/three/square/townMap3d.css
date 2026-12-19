@@ -39,7 +39,9 @@
 @media (min-width: 681px) {
   #ui .panel.town-map { width: min(680px, calc(100vw - var(--side-col, 64px) - 2 * var(--edge, 8px))); }
   /* One row under the board: tools + hint | Legend | Travel map, so the board keeps the height of a short window. */
-  #ui .town-map .panel-body { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: minmax(200px, 1fr) auto; align-items: start; }
+  #ui .town-map .panel-body { display: grid; grid-template-columns: 1fr auto auto; grid-template-rows: auto minmax(200px, 1fr) auto; align-items: start; }
+  /* BIG-ALL-8: the World / Town strip spans the top row (it took the board's row before). */
+  #ui .town-map .tm-tabs { grid-column: 1 / -1; }
   #ui .town-map .tw-board { grid-column: 1 / -1; align-self: stretch; height: auto; min-height: 200px; }
   #ui .town-map .tw-legend { min-width: 150px; }
   #ui .town-map .tw-travel { padding: 0 16px; }
@@ -109,6 +111,11 @@
   animation: tw-here 1.6s ease-in-out infinite;
 }
 @keyframes tw-here { 50% { box-shadow: 0 0 0 6px rgba(99, 199, 77, 0.15); } }
+/* BIG-ALL-8: the little doll (mapArt.ts, 1 css px per art px) stands in the ring, inside the dot's box (the words keep clear of it). */
+#ui .town-map .tw-here .tw-doll { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -13px); pointer-events: none; }
+#ui .town-map .tw-here.still .tw-doll { display: none; }
+/* The parchment board's dark warm edge (same as the World page). */
+#ui .town-map .tw-board { border-radius: 8px; }
 #ui .town-map .tw-here.still { position: static; transform: none; animation: none; display: inline-block; }
 @media (prefers-reduced-motion: reduce) { #ui .town-map .tw-here { animation: none; } }
 
