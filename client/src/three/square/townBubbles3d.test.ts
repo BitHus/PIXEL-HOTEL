@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
 
 describe('NB5 a bubble at the screen edge slides inward', () => {
   it('stays centred in the open and slides in at both edges', () => {
@@ -11,6 +11,24 @@ describe('NB5 a bubble at the screen edge slides inward', () => {
       expect(left + 160).toBeLessThanOrEqual(394);
     }
     expect(bubbleAnchorX(-20, 160, 400)).toBe(0.5); // the figure is off the screen
+    expect(bubbleOnScreen(-20, 400)).toBe(false);
+    expect(bubbleOnScreen(399, 400)).toBe(true);
+  });
+
+  it('tester 19 Dec D: the tail stays under the speaker and the bubble keeps clear of the right column', () => {
+    // A speaker at x 385 on a 412 px phone, a 252 px bubble, the HUD column taking the right 60 px.
+    const a = bubbleAnchorX(385, 252, 412, 6, 60);
+    const left = 385 - a * 252;
+    expect(left + 252).toBeLessThanOrEqual(412 - 60);
+    expect(left).toBeGreaterThanOrEqual(6);
+    // The tail is drawn at the speaker's x (kept on the straight edge), not in the middle.
+    expect(left + bubbleTailX(a) * 252).toBeGreaterThan(330);
+    expect(bubbleTailX(-0.2)).toBeCloseTo(0.08);
+    expect(bubbleTailX(1.3)).toBeCloseTo(0.92);
+    // Too wide to keep the column free: the plain margin, still inside the screen.
+    const b = bubbleAnchorX(380, 380, 412, 6, 60);
+    expect(380 - b * 380).toBeGreaterThanOrEqual(6);
+    expect(380 - b * 380 + 380).toBeLessThanOrEqual(406);
   });
 });
 

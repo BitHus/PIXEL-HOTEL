@@ -1026,6 +1026,17 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
   opacity: 0.85;
   margin-top: 2px;
 }
+/* Tester 19 Dec D: the stairs card's three buttons wrapped unevenly ('Leave (keep bag)' alone on the right, 'Go deeper (risk it)' over
+   two lines in a half column). Three full-width rows, one line each. */
+#ui .confirm-buttons.exit-buttons:has(> :nth-child(3)) {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 8px;
+}
+#ui .confirm-buttons.exit-buttons:has(> :nth-child(3)) > * {
+  width: 100%;
+  margin: 0;
+}
 
 /* HUD CUT (owner 2 Dec, real phone: "too many icons on the right"): the right column is Worlds + Catalog + Build (the compass sits alone under
    the top bar). The round emote button stays in the DOM for T and the code, but the wheel opens from the Menu tile "Emotes". */

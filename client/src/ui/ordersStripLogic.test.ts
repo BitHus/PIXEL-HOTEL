@@ -24,8 +24,8 @@ describe('orders cards 9 Dec (look only)', () => {
     const bar = chip(1, 'root_ale', 'waiting', 'bar');
     const table = chip(2, 'root_ale', 'waiting');
     const pair = [table, bar];
-    expect(chipVerb(bar, 'Root ale', pair)).toBe('Bar: Root ale · tap');
-    expect(chipVerb(table, 'Root ale', pair)).toBe('Table: Root ale · tap');
+    expect(chipVerb(bar, 'Root ale', pair)).toBe('Bar: Root ale');
+    expect(chipVerb(table, 'Root ale', pair)).toBe('Table: Root ale');
     expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: tap here');
     expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: tap here');
     expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold anywhere to pour');
@@ -33,8 +33,8 @@ describe('orders cards 9 Dec (look only)', () => {
   it('keeps the destination on ready orders and ignores a copy of the same ticket', () => {
     const bar = chip(1, 'root_ale', 'ready', 'bar');
     const table = chip(2, 'root_ale', 'ready');
-    expect(chipVerb(bar, 'Root ale', [table, bar])).toBe('Bar · tap to serve');
-    expect(chipVerb(table, 'Root ale', [bar, table])).toBe('Table · tap to serve');
+    expect(chipVerb(bar, 'Root ale', [table, bar])).toBe('Serve at bar');
+    expect(chipVerb(table, 'Root ale', [bar, table])).toBe('Serve at table');
     expect(matchingOrder(bar, [{ ...bar }])).toBe(false);
     expect(matchingOrder(table, [table, { ...bar, riddle: 'Guess!' }])).toBe(false);
     expect(chipVerb(table, 'Root ale', [table])).toBe('Tap here to carry it over');
@@ -44,7 +44,7 @@ describe('orders cards 9 Dec (look only)', () => {
     const second = chip(9, 'grilled_perch', 'ready');
     const { chips, targets } = visibleOrders([first, second], 2, [second]);
     expect(matchingOrder(first, chips)).toBe(true);
-    expect(chipVerb(second, 'Grilled perch', chips)).toBe('Table · tap to serve');
+    expect(chipVerb(second, 'Grilled perch', chips)).toBe('Serve at table');
     expect(targets).toEqual(new Set([second]));
     expect(bestGuestForTrayItem(chips, first.item)).toBe(8);
   });

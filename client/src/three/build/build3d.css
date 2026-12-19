@@ -116,3 +116,12 @@
   white-space: normal;
   pointer-events: none;
 }
+
+/* Tester 19 Dec D: on a phone the bar is docked at the left edge, so a centred line ran off the screen. Align it to the bar's left. */
+@media (max-width: 680px) {
+  .place-bar.docked .prep-preview {
+    left: 0;
+    transform: none;
+    max-width: calc(100vw - 16px - 64px);
+  }
+}

@@ -154,8 +154,9 @@ export function chipVerb(c: ChipAction, name: string, visible: readonly ChipActi
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.
   if (matchingOrder(c, visible)) {
     const destination = c.where === 'bar' ? 'Bar' : 'Table';
-    if (c.state === 'waiting') return `${destination}: ${name} · tap`;
-    if (c.state === 'ready') return `${destination} · tap to serve`;
+    // Tester 19 Dec D (360 px: 'Table: Root ale · tap' broke over 2 lines): one short line; the glowing card itself says tap.
+    if (c.state === 'waiting') return `${destination}: ${name}`;
+    if (c.state === 'ready') return `Serve at ${destination.toLowerCase()}`;
   }
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
   // The waiter carries a plate straight to the table after fetching it.

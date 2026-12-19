@@ -35,6 +35,33 @@ describe('placeTravelLabels', () => {
     }
   });
 
+  it('tester 19 Dec D: with the town park on, every word shows and none sits right under another pin (412 and 360 px phones)', () => {
+    // The travel map's park layout (travelMap3d.ts LAYOUT + PARK_PIN), in % of the board; word widths as measured in the pixel font.
+    const pins = [
+      { x: 50, y: 42, w: 80 }, // Your tavern (here: placed first)
+      { x: 78, y: 12, w: 76 }, // Grand Hotel
+      { x: 50, y: 18, w: 92 }, // Castle Square
+      { x: 22, y: 36, w: 66 }, // Your land
+      { x: 78, y: 62, w: 76 }, // Mine tunnel
+      { x: 36, y: 28, w: 72 }, // Town park
+      { x: 52, y: 88, w: 66 }, // The crypt
+    ];
+    for (const bw of [356, 304]) {
+      const board = { w: bw, h: 340 };
+      const at = pins.map((p) => ({ x: (p.x / 100) * bw, y: (p.y / 100) * 340, w: p.w, h: 16 }));
+      const out = placeTravelLabels(at, board);
+      out.forEach((b, i) => {
+        expect(b).not.toBeNull();
+        if (!b) return;
+        at.forEach((q, j) => {
+          if (j === i) return;
+          // The strip under another pin's dot (to its tip and a little air) stays free.
+          expect(overlap(b, { x: q.x - 12, y: q.y, w: 24, h: 12 + 16 })).toBe(false);
+        });
+      });
+    }
+  });
+
   it('never covers another pin and hides a word that fits nowhere', () => {
     const board = { w: 60, h: 60 };
     const out = placeTravelLabels([{ x: 30, y: 30, w: 50, h: 16 }, { x: 30, y: 30, w: 50, h: 16 }], board);
