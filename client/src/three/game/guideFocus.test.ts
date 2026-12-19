@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -201,5 +201,17 @@ describe('18E-3 serve first only for an order that can be served now', () => {
     expect(servableOrderWaiting(dish, [], [{ dish: 'roasted_turnip', plates: 0 }])).toBe(false);
     expect(servableOrderWaiting(dish, [], [{ dish: 'roasted_turnip', plates: 1 }])).toBe(true);
     expect(servableOrderWaiting([{ phase: 'walk', order: { item: 'root_ale' } }], [{ drink: 'root_ale', mugs: 2 }], [])).toBe(false);
+  });
+});
+
+describe('guide audit 19 Dec: a dialog covers the guide', () => {
+  const open = { panelOpen: false, menuOpen: false, cardShown: true, makerOpen: false, guideOn: true, docHidden: false, dialogOpen: false };
+  it('runs the guide clocks only while the card can be seen', () => {
+    expect(guideCovered(open)).toBe(false);
+    // An item card or confirm sheet (.confirm-shade) hides the card by CSS (visibility), so its layout box stays: the dialog flag counts.
+    expect(guideCovered({ ...open, dialogOpen: true })).toBe(true);
+    expect(guideCovered({ ...open, panelOpen: true })).toBe(true);
+    expect(guideCovered({ ...open, cardShown: false })).toBe(true);
+    expect(guideCovered({ ...open, guideOn: false })).toBe(true);
   });
 });

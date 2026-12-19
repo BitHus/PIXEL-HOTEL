@@ -20,7 +20,7 @@ import {
   ownedClothing,
   castleGateMid, castleGateRect, castleSquareArrival, onCastleGate, townTalkLine,
   wardrobeSpares,
-  festivalStallFront, festivalWithStall, withFestivalStall, type FestivalStall,
+  festivalStallFront, festivalWithStall, withFestivalStall, type FestivalStall, doorstepTapWins,
 } from '@pixel-hotel/shared';
 import type { CrierNews } from '@pixel-hotel/shared';
 import type { Panels } from '../../ui/panels.ts';
@@ -291,7 +291,8 @@ export function setupSquare3d(h: Square3dHooks) {
         void talk(hit);
         return true;
       }
-      const evHit = stalls?.pickEvent(ray) ?? null;
+      // GUIDE AUDIT 19 DEC: the booth's tap box reaches over the tavern's doorstep (the guide's lit door mark): a doorstep tap is the door's.
+      const evHit = doorstepTapWins(ground) ? null : (stalls?.pickEvent(ray) ?? null);
       if (evHit) {
         talkEvent(evHit);
         return true;

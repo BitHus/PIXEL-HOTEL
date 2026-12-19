@@ -7,7 +7,7 @@
 import guideV2Data from '../data/guideV2.json';
 import { BUILD_CELL, GUIDE_V2_TEXT_MAX_WORDS } from './config.ts';
 import type { GuideV2Step, GuideV2Target } from './guideV2.ts';
-import { squareTavernDoorRect } from './square.ts';
+import { onSquareTavernDoor, squareTavernDoorRect } from './square.ts';
 import type { StartVariant } from './startBar.ts';
 
 /** A Travel map pin a guide step needs (client three/game/travelMap3d.ts PinId names). */
@@ -26,6 +26,15 @@ export const SQUARE_TAVERN_DOOR_TARGET: GuideV2Target = { kind: 'cell', where: '
 export function squareTavernDoorSpot(): { x: number; z: number } {
   const r = squareTavernDoorRect();
   return { x: (r.x + r.w / 2) / BUILD_CELL, z: (r.y + r.h / 2) / BUILD_CELL };
+}
+
+/**
+ * GUIDE AUDIT 19 DEC: a tap whose ground point is on your tavern's doorstep goes to the DOOR, even when the ray also passes through a tap
+ * box standing in front of it (the Midwinter booth, BIG-ALL-6, stands 5 rows in front of the door and its tap box is taller than its
+ * awning: a tap on the guide's lit door mark opened the Midwinter card and walked you to the booth). Pure; null ground = no doorstep.
+ */
+export function doorstepTapWins(ground: { x: number; y: number } | null): boolean {
+  return ground !== null && onSquareTavernDoor(ground);
 }
 
 /**

@@ -41,7 +41,7 @@ import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, guideCovered, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -939,7 +939,15 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).
     const stuckKey = `${step?.id ?? ''}:${v2.done.length}:${v2.skipped.length}:${ui.classList.contains('away-from-tavern')}`;
     // The clock only runs while the guide card is on screen and nothing covers play (the character maker, a panel, the menu).
-    const covered = panels.open !== null || h.menuOpen() || v2Card.el.getClientRects().length === 0 || document.querySelector('.cm3d') !== null || !ui.classList.contains('g2-on') || document.hidden;
+    const covered = guideCovered({
+      panelOpen: panels.open !== null,
+      menuOpen: h.menuOpen(),
+      cardShown: v2Card.el.getClientRects().length > 0,
+      makerOpen: document.querySelector('.cm3d') !== null,
+      guideOn: ui.classList.contains('g2-on'),
+      docHidden: document.hidden,
+      dialogOpen: ui.querySelector('.confirm-shade') !== null,
+    });
     // Played time only: a frame counts at most 50 ms, so a long load (one slow frame after another) does not count as being stuck.
     const dt = Math.min(50, Math.max(0, now - v2StuckLast));
     v2StuckLast = now;

@@ -4,8 +4,9 @@ import { currentStep as guideV2Current, GUIDE_V2_NEW, GUIDE_V2_STEPS, guideV2Ste
 import { isShown } from './guideV2.ts';
 import { BUILD_CELL } from './config.ts';
 import { onSquareTavernDoor } from './square.ts';
+import { festivalStallFront, festivalStallRect, SQUARE_FESTIVALS } from './squareFestival.ts';
 import {
-  isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+  doorstepTapWins, isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
@@ -181,5 +182,19 @@ describe('START IN THE TOWN (square start)', () => {
     expect(startsOnSquare('classic', true)).toBe(false);
     expect(startsOnSquare(null, CASTLE_SQUARE_ENABLED)).toBe(true);
     expect(startsOnSquare('bar', true)).toBe(false);
+  });
+});
+
+describe('guide audit 19 Dec: the lit door mark beats the Midwinter booth', () => {
+  it('a tap on the doorstep (where the guide mark stands) is the door, never the booth in front of it', () => {
+    const spot = squareTavernDoorSpot();
+    expect(doorstepTapWins({ x: spot.x * BUILD_CELL, y: spot.z * BUILD_CELL })).toBe(true);
+    const fest = SQUARE_FESTIVALS.find((f) => f.stall)!;
+    expect(fest.stall).toBeDefined();
+    // The booth's own front and its counter middle stay the booth's.
+    expect(doorstepTapWins(festivalStallFront(fest.stall!))).toBe(false);
+    const r = festivalStallRect(fest.stall!);
+    expect(doorstepTapWins({ x: r.x + r.w / 2, y: r.y + r.h / 2 })).toBe(false);
+    expect(doorstepTapWins(null)).toBe(false);
   });
 });
