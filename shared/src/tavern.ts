@@ -134,6 +134,10 @@ export interface Guest {
   odd?: string;
   /** C3 CALL BELL: true once a ring of the call bell gave this guest more patience (toyBlocks.ts bellCall; once per guest; runtime). */
   belled?: boolean;
+  /** IDEAS B8 (regularHint.ts): this regular already pointed at a waiting order this visit (runtime, no SAVE bump). */
+  hinted?: true;
+  /** IDEAS B8: a regular already named this guest's waiting order (runtime, no SAVE bump). */
+  pointedAt?: true;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */

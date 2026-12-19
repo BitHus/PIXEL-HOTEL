@@ -1,5 +1,5 @@
 {
-  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (once per regular per piece). {piece} = the clothing name. Words only, no money.",
+  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (worn) or a rare-or-better block placed in the tavern (block), once per regular per piece. {piece} = the clothing or block name. busy = IDEAS B8 (regularHint.ts): a served regular points at the most urgent order on a busy night, {item} = the order. Words only, no money.",
   "worn": {
     "rare": [
       "Is that a {piece}? Suits you.",
@@ -16,5 +16,27 @@
       "Stars above, a {piece}! Keep it away from the soup.",
       "I'll tell my grandchildren I saw a {piece} here."
     ]
-  }
+  },
+  "block": {
+    "rare": [
+      "Is that a {piece} over there? Nice touch.",
+      "A {piece} in here now? Looks good on the place.",
+      "Didn't you have a plain wall there? That {piece} is new."
+    ],
+    "ultra_rare": [
+      "A {piece}, here? Folk will come just to look.",
+      "Where on earth did you find a {piece}?",
+      "That {piece} - I've only seen one in a castle."
+    ],
+    "legendary": [
+      "Is that a real {piece}? My hands are shaking.",
+      "A {piece} in a tavern... the bards will sing of it.",
+      "Stars above, a {piece}. Mind nobody pockets it."
+    ]
+  },
+  "busy": [
+    "Psst - the {item} over there has waited longest.",
+    "Don't forget the {item}, friend. They've been patient.",
+    "Busy night! I'd do that {item} next, if I were you."
+  ]
 }

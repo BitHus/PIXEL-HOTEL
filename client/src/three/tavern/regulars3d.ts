@@ -6,7 +6,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { guideSpeaking } from '../game/guideVoice.ts';
 import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { eveningsLabel, HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, regularVisits, riddleOpen, storyTold, tonightLine } from '@pixel-hotel/shared';
+import { eveningsLabel, HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, riddleOpen, storyTold, tonightLine } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
@@ -48,6 +48,10 @@ export const HEARTS_SHOW_MS = 4500;
 /** T13B-14: a tag's height (CSS px: 12 px text + padding) and how often the top bar's bottom is read (ms). */
 const TAG_H_PX = 18;
 const BAND_READ_MS = 500;
+/** TAVERN 19 DEC B: a regular's own line (B5 they notice, B8 they point, B13 keepsake) sits in the name tag, above the name, for its reading time. */
+const LINE_CSS = 'display:block;white-space:normal;width:max-content;max-width:min(200px,70vw);margin:0 auto 3px;font-size:12px;line-height:1.25;color:#fff;text-align:center';
+/** How long a line waits for its tag to appear (the say event can come a step before the tag is made), ms. */
+const LINE_WAIT_MS = 2000;
 const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
@@ -55,6 +59,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   layer.style.cssText = 'position:absolute;inset:0;z-index:12;pointer-events:none;overflow:hidden';
   ui.append(layer);
   const tags = new Map<number, HTMLElement>();
+  /** TAVERN 19 DEC B: per guest id, the line shown in the tag and until when (performance.now ms); `at` = when it was said. */
+  const lines = new Map<number, { text: string; at: number; until: number }>();
   /** T13B-14 (tester 13 Dec B: a regular's name tag sat over the OPEN sign): the top bar's bottom, read twice a second like the world marks. */
   let band = 0;
   let bandAt = -Infinity;
@@ -97,6 +103,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       if (!ids.has(id)) {
         tag.remove();
         tags.delete(id);
+        lines.delete(id);
         heartsUntil.delete(id);
       }
     }
@@ -161,11 +168,33 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     fold.querySelector('.regulars-list')!.replaceChildren(...(tonight ? [el('div', 'catalog-sub regulars-tonight', tonight)] : []), ...items);
   };
 
+  /** TAVERN 19 DEC B: puts (or clears) the line in a guest's tag. */
+  const showLine = (tag: HTMLElement, text: string | null): void => {
+    let line = tag.querySelector<HTMLElement>('.regular-line');
+    if (text === null) {
+      line?.remove();
+      return;
+    }
+    if (!line) {
+      line = el('div', 'regular-line');
+      line.style.cssText = LINE_CSS;
+      tag.prepend(line);
+    }
+    if (line.textContent !== text) line.textContent = text;
+  };
+
   return {
     decorateMenu,
+    /** TAVERN 19 DEC B: a regular said a line (a tavern 'say' event): it shows in their name tag, above the name, at reading pace. */
+    say(guestId: number, text: string): void {
+      const now = performance.now();
+      lines.set(guestId, { text, at: now, until: now + readingMs(text) });
+    },
     /** Every frame: the tags follow the heads. */
     update(): void {
       if (waiting.length > 0) flushWaiting();
+      const nowMs = performance.now();
+      for (const [id, l] of lines) if (!tags.has(id) && nowMs - l.at > LINE_WAIT_MS) lines.delete(id);
       for (const [id, tag] of tags) {
         const head = h.headOf(id);
         if (!head) {
@@ -180,7 +209,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         const mark = placedMarkOf(markThing('guest', id));
         const y = mark ? Math.min(p.y, mark.y - MARK.order / 2 - NAME_OVER_MARK_PX) : p.y;
         // Under the top bar (the OPEN sign, the gem pill) a tag hides, as the order marks do (worldMarks placeMark, MARK_HUD_PAD).
-        if (y - TAG_H_PX < bandBottom(performance.now()) + MARK_HUD_PAD) {
+        // TAVERN 19 DEC B: a tag with a said line is taller: its real height counts (0 while hidden, so at least the one-row height).
+        if (y - Math.max(TAG_H_PX, tag.offsetHeight) < bandBottom(performance.now()) + MARK_HUD_PAD) {
           tag.style.display = 'none';
           continue;
         }
@@ -192,6 +222,9 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
           continue;
         }
         tag.style.display = '';
+        const said = lines.get(id);
+        if (said && said.until <= performance.now()) lines.delete(id);
+        showLine(tag, said && said.until > performance.now() ? said.text : null);
         const hearts = tag.querySelector<HTMLElement>('.regular-hearts');
         if (hearts) hearts.style.display = (heartsUntil.get(id) ?? 0) > performance.now() ? '' : 'none';
         tag.style.left = `${Math.round(tagLeft(x, tag.offsetWidth, w))}px`;

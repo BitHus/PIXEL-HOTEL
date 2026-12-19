@@ -132,6 +132,11 @@ export const REGULAR_SEE_YOU_EVERY = 2;
 export const REGULAR_EVENING_HOUR_UTC = 18;
 /** IDEAS B5 THEY NOTICE (regularRemark.ts): a regular from this many visits on remarks once on a worn piece of this rank or better. */
 export const REGULAR_REMARK_MIN_VISITS = 2;
+/** IDEAS B8 A REGULAR POINTS (regularHint.ts): on a busy night a regular who knows you (this many visits) and was already served names the
+ *  most urgent order (one that already called out), once per regular per visit and once per waiting guest. A hint only: no money, no rng. */
+export const REGULAR_HINT_MIN_VISITS = 2;
+/** IDEAS B8: 'busy' = at least this many table guests waiting on an order at once. */
+export const REGULAR_HINT_MIN_WAITING = 2;
 /** A regular who orders their favourite adds this many gems to the house bonus (INSIDE the house-bonus cap, never on top of it) ... */
 export const REGULAR_FAV_GEMS = 2;
 /** ... and this many for a dish or drink of their taste. */

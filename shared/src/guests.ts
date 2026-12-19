@@ -117,7 +117,8 @@ import { errandRegulars } from './errands.ts';
 import { eveningArriveLine, isEvening, regularsTonight, seeYouLine, weekdayOf } from './regularEvenings.ts';
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { keepsakeSeat, keepsakeSitLine, placedKeepsake, seatByKeepsake } from './keepsakeSeat.ts';
-import { wornRemark } from './regularRemark.ts';
+import { busyHint } from './regularHint.ts';
+import { blockRemark, wornRemark } from './regularRemark.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
@@ -713,6 +714,15 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         if (noticed) {
           s = { ...s, player: { ...s.player, seen: noticed.seen } };
           events.push({ t: 'say', guestId: c.id, text: noticed.text });
+          sitSaid = true;
+        }
+      }
+      // IDEAS B5 second half: else a rare-or-better block placed in the tavern (once per regular per block type).
+      if (sitReg && !sitSaid) {
+        const noticed = blockRemark(sitReg, w.room, s.player.seen, regularVisits(s.player.seen, sitReg.id), at);
+        if (noticed) {
+          s = { ...s, player: { ...s.player, seen: noticed.seen } };
+          events.push({ t: 'say', guestId: c.id, text: noticed.text });
         }
       }
       // FG1: sitting down, the first of a group may remark on the menu (its own rng stream by guest id; never a regular, visitor or odd guest).
@@ -895,6 +905,18 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
     }
     out.push(c);
+  }
+  // IDEAS B8: on a busy night a served regular who knows you names the order that waited most (a hint, no money, no rng).
+  if (w.playerHere && !learning && (w.regulars ?? REGULARS_ENABLED)) {
+    const hint = busyHint(out, (id) => regularVisits(s.player.seen, id));
+    if (hint) {
+      for (let i = 0; i < out.length; i++) {
+        const o = out[i]!;
+        if (o.id === hint.fromId) out[i] = { ...o, hinted: true };
+        else if (o.id === hint.targetId) out[i] = { ...o, pointedAt: true };
+      }
+      events.push({ t: 'say', guestId: hint.fromId, text: hint.text });
+    }
   }
   s = withTavern(s, { guests: out, updatedAt: at });
   if (changed) events.unshift({ t: 'guests', guests: out });
