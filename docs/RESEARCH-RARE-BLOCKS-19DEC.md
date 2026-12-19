@@ -51,7 +51,7 @@ names and shapes.
 What we already have: 154 tree blocks (incl. the 23 rare works: rimed, ember, gilded; their agents rime / live cinder / gilt are
 found only in wild rock), Hearthstar and Moonwell at the top of the legendary road, the precious-block rule (ultra rare and
 legendary: asked before placing, long press to break), and mine finds that have few uses (crystal, gold nugget, diamond, amber,
-pearl, resin).
+night pearl, resin).
 
 **Idea: jewel blocks are SET, not grown.** You make them at the carpentry bench (`recipes.json`, `makesKind: material`, as the
 lantern block already is) from mine finds plus rare worked blocks. So one jewel needs the mine AND the land. No seed, no
@@ -64,7 +64,7 @@ by shape as well as colour. It fits the tavern.
 | # | Name | Rank | Look | Made from (proposed) |
 | --- | --- | --- | --- | --- |
 | 1 | Cinderheart | ultra rare | deep red facets, a coal that pulses, warm light | 6 crystal + 2 ember brick |
-| 2 | Tarnwater | ultra rare | blue facets, a slow water line inside | 6 crystal + 2 rimed glass + 1 pearl |
+| 2 | Tarnwater | ultra rare | blue facets, a slow water line inside | 6 crystal + 2 rimed glass + 1 night pearl |
 | 3 | Fernlight | ultra rare | green facets, a curled fern that glows | 6 crystal + 2 green porcelain + 3 resin |
 | 4 | Honeyknot | ultra rare | amber with a small leaf caught inside | 2 amber + 2 gilded bog oak |
 | 5 | Sunvault | ultra rare | beaten gold, rivets, a shine that sweeps across | 8 gold nugget + 2 gilded marble |
@@ -74,7 +74,7 @@ by shape as well as colour. It fits the tavern.
 | 9 | Stormjar | ultra rare, moving | dark glass, a white flash now and then | 1 rimed glass + 1 gilded obsidian + 1 Tarnwater |
 | 10 | Rootheart | ultra rare, moving | living wood that opens and closes its leaves | 2 gilded bog oak + 1 Fernlight + 1 golden acorn |
 | 11 | Jewel stairs and slabs | as the jewel | the same facets in shapes | 1 jewel block gives 2 pieces, needs a Jeweller's saw |
-| 12 | Jeweller's saw (tool) | ultra rare | small frame saw with a bright blade | 2 diamond + 1 steel bar (once) |
+| 12 | Jeweller's saw (tool) | ultra rare | small frame saw with a bright blade | 2 diamond + 1 mithril bar (once) |
 | 13 | Dowsing lantern (tool) | rare | a hand lantern that glows brighter near a rare node or a rime / cinder / gilt spot | 3 crystal + 1 lantern block |
 | 14 | Jewel plinth (tavern furniture) | rare | stone foot, one jewel turns slowly above it | 4 marble + 2 gold nugget + 1 crystal |
 
