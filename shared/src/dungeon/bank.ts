@@ -12,6 +12,7 @@ import type { GameState } from '../gameState.ts';
 import { addXp } from '../levels.ts';
 import { applyChange } from '../ledger.ts';
 import { grantEarnedHats } from '../hats.ts';
+import { wornClothing } from '../wardrobe.ts';
 import type { FoodId, MaterialId } from '../types.ts';
 import { bonusesOf, lunchBoxMaxOf } from '../skillRules.ts';
 import { newCaveRun, newDigRun, newRun, type DungeonRoundId, type DungeonRun } from './run.ts';
@@ -88,7 +89,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   if (p.level < MINE_UNLOCK_LEVEL) return null;
   if (!liftDepths(p).includes(depth)) return null;
   const visit = p.mineVisits + 1;
-  const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) };
+  const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
   const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };

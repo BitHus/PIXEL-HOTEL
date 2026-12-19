@@ -24,6 +24,7 @@ import {
 import type { Drop } from '../drops.ts';
 import { ownedArmor, ownedPickaxe, ownedWeapon } from '../gear.ts';
 import { pickFitOf } from '../pickUpgrades.ts';
+import { mineWearOf, type MineWear } from '../mineGear.ts';
 import { attackBonusAt, levelForXp, maxHpAt } from '../levels.ts';
 import { attackCooldownOf, maxHpScaled, runBagSlotsOf } from '../skillRules.ts';
 import { effective, type Bonuses } from '../stats.ts';
@@ -399,6 +400,8 @@ export interface RunPlayer {
   minesMithril: boolean;
   /** M-C pick fittings (pickUpgrades.ts, a snapshot from the start; absent = none): hits off crates / cracked walls, taps off geodes, ms on the late beat. */
   pickFit?: { findHitsLess: number; geodeTapsLess: number; rhythmLateMs: number };
+  /** M-E mine gear WORN at the start (mineGear.ts, a snapshot; absent = none): glint blocks added, cave-in / gas damage off, crack tell ms added. */
+  mineWear?: MineWear;
   /** MG-7: the skill bonuses of this run (a snapshot from the start; absent = none), the bag's slots, and whether Last stand was spent. */
   skill?: Bonuses;
   bagSlots?: number;
@@ -675,6 +678,8 @@ export function combatStats(level: number, gear: readonly GearId[], skill?: Bonu
 
 export interface NewRunOptions {
   seed: number;
+  /** M-E: the clothing ids the player WEARS (wardrobe.ts wornClothing); mine visits read the mine gear from it. Missing = none. */
+  worn?: readonly string[];
   round?: DungeonRoundId;
   xp: number;
   gear: readonly GearId[];
@@ -812,6 +817,7 @@ function runFrom(o: NewRunOptions, plan: FloorPlan, round: DungeonRoundId, place
       hitsPerSwing: pick?.hitsPerSwing ?? 1,
       minesMithril: pick?.minesMithril ?? false,
       ...(place === 'mine' && pickFitOf(o.gear) ? { pickFit: pickFitOf(o.gear) } : {}),
+      ...(place === 'mine' && mineWearOf(o.worn ?? []) ? { mineWear: mineWearOf(o.worn ?? []) } : {}),
       exitArmed: true,
       ...(o.skills ? { skill: o.skills, bagSlots: runBagSlotsOf(place, o.skills) } : {}),
     },

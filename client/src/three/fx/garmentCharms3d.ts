@@ -95,6 +95,9 @@ export const GARMENT_VIEWS: Readonly<Record<string, GarmentView>> = {
   mason_trowel: { turn: 0.3, roll: -0.6 },
   herald_sash: { turn: 0.12, lift: -0.4 },
   mason_apron: { turn: 0.12, lift: -0.4 },
+  // M-E mine gear (19 Dec): the boots from the side like the other boots, the coat square on
+  surefoot_boots: { turn: 1.2, lift: -0.25 },
+  padded_mine_coat: { turn: 0.12, lift: -0.4 },
 };
 
 function lookFor(id: string, skin: PaletteName): Look {

@@ -382,3 +382,17 @@ HATS.candle_crown = { hides: 'front', onHair: true, fallback: ['forest', 'butter
     f.ball('head', 0.03, b, x, y1 + 0.15, z, 1, 1.5, 1, 1, { kind: 'glow' });
   }
 } };
+
+// ---------- M-E MINE GEAR (19 Dec): the glowcap helm (forge-made, shared/src/mineGear.ts) ----------
+// rare (slate + cyan, SHEEN): a GLOWCAP HELM: a round slate steel miner's helmet with a wide brim all round (the outline), a raised
+// ridge over the crown, and on the front a copper lamp cup (the sheen) holding a big glowing cyan CRYSTAL instead of a flame.
+HATS.glowcap_helm = { hides: 'front', fallback: ['slate', 'cyan'], build: (f, a, b) => {
+  const { hd } = dims(f);
+  const y = seat(f) + 0.025;
+  brim(f, a, 0.12, 0.04, -0.06, y);
+  slab(f, a, 0.03, y, y + 0.23, { r: dims(f).r + 0.03, top: 0.17, bot: 0.016, s: 2, kind: 'metal' }, -0.012);
+  f.box('head', 0.06, 0.05, dims(f).d * 0.75, a, 0, y + 0.225, -0.02, { r: 0.022, s: 1, kind: 'metal' });
+  f.box('head', 0.2, 0.17, 0.07, 'orange', 0, y + 0.11, hd + 0.045, { r: 0.05, flat: true, kind: 'sheen' });
+  f.spike('head', 0.14, 0.17, 0.07, b, 0, y + 0.07, hd + 0.09, { kind: 'glow' });
+  f.add('head', oval(0.045, 0.045, 6), 'white', -0.02, y + 0.12, hd + 0.115, { kind: 'glow' });
+} };

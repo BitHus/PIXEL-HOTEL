@@ -15,7 +15,7 @@ import {
   catchUpTavern, stepTavern, collectBrew, upgradeRoom,
   feedDucks,
   configForChoice, SAVE_BACKUP_KEY, START_CROPS, applyChange, cleanChatText, createNewPlayer, pickUpItem, readSave,
-  saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId,
+  saveKey, saveSummary, arrangeState, hotbarToBag, moveSlot, toSaveText, type BookClaim, type TrophyRow, type QuestBoard, type SurveyBoard, type SkillsView, type GainList, type BarId, type GearId, type MineGearId,
   type PackOpenResult, type BlockResult, type ToyResult, type CastPlan, type FishBait, type ChopUpdate, type FishInput, type FishSession,
   type FishUpdate, type LakesideView, type BookTab, type FarmView, type FoodId, type SeedId, type DungeonInput,
   type DungeonRun, type DailyCryptView, type RunUpdate, type RunView, type ShopGearId, type MaterialId, type TavernClientEvent,
@@ -381,7 +381,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
 
   async mineStart(depth?: number): Promise<DungeonRun | null> { return dungeonApi.mineStart(this, depth); }
   async smelt(bar: BarId): Promise<GainList | null> { return dungeonApi.smelt(this, bar); }
-  async forge(piece: GearId): Promise<GainList | null> { return dungeonApi.forge(this, piece); }
+  async forge(piece: GearId | MineGearId): Promise<GainList | null> { return dungeonApi.forge(this, piece); }
 
   // ---------- The farm and cooking (step 9b) ----------
 

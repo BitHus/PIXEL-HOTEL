@@ -36,6 +36,7 @@ import { deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
 import { seamBonus } from './mineSeam.ts';
 import { tallyBonus } from './mineTally.ts';
+import { wornHazardDamage } from '../mineGear.ts';
 import type { DungeonBlock, DungeonRun } from './run.ts';
 
 /** What step.ts gives the dig code: the run's loot bag (with its popups and left-behind events) and the gem piles. */
@@ -308,7 +309,7 @@ export function digHazardTick(r: DungeonRun): void {
       if (h.crackMs > 0) continue;
       h.state = 'fallen';
       d.rev += 1;
-      const damage = on ? hazardDamageOf(GAS_DAMAGE, p.skill) : 0;
+      const damage = on ? wornHazardDamage(hazardDamageOf(GAS_DAMAGE, p.skill), p.mineWear) : 0; // M-E Padded mine coat
       if (damage > 0) {
         p.hp -= damage;
         if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
@@ -322,7 +323,7 @@ export function digHazardTick(r: DungeonRun): void {
     }
     if (h.state === 'armed' && on) {
       h.state = 'cracking';
-      h.crackMs = caveTellMsOf(p.skill); // Sure footing
+      h.crackMs = caveTellMsOf(p.skill) + (p.mineWear?.tellMs ?? 0); // Sure footing, M-E Surefoot boots
       d.rev += 1;
       r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c });
     } else if (h.state === 'cracking') {
@@ -331,7 +332,7 @@ export function digHazardTick(r: DungeonRun): void {
       h.state = 'fallen';
       d.rev += 1;
       if (on) {
-        const damage = hazardDamageOf(DIG_CAVEIN_DAMAGE, p.skill);
+        const damage = wornHazardDamage(hazardDamageOf(DIG_CAVEIN_DAMAGE, p.skill), p.mineWear); // M-E Padded mine coat
         p.hp -= damage;
         if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
           p.hp = 1;
@@ -344,11 +345,14 @@ export function digHazardTick(r: DungeonRun): void {
   }
 }
 
+/** The glint radius in blocks: the Keen eye skill plus the worn M-E Glowcap helm. */
+export const runGlintBlocks = (p: Pick<DungeonRun['player'], 'skill' | 'mineWear'>): number => glintBlocksOf(p.skill) + (p.mineWear?.glintPlus ?? 0);
+
 /** The rare blocks that glint now: unbroken rare cells within the glint radius (blocks) of the player. */
 export function glintingCells(r: DungeonRun): number[] {
   const d = r.dig;
   if (!d) return [];
-  const reach = glintBlocksOf(r.player.skill) * DUNGEON_BLOCK;
+  const reach = runGlintBlocks(r.player) * DUNGEON_BLOCK;
   return d.rare.filter((cell) => dist(r.player, digCellCenter(cell, r.map.cols)) <= reach);
 }
 

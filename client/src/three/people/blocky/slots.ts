@@ -569,3 +569,19 @@ HAND.mason_trowel = (f, a, b) => {
   f.box('handL', 0.26, 0.3, 0.025, a, bx, by, 0.03, { r: 0.01, s: 0, rz: lean, taperTop: 0.25, kind: 'metal' });
   f.ball('handL', 0.075, 'slate', bx, by - 0.04, 0.06, 1.3, 0.8, 0.6, 1, { rz: lean });
 };
+
+// ---------- M-E MINE GEAR (19 Dec): the surefoot boots (forge-made, shared/src/mineGear.ts) ----------
+// rare (walnut + night, SHEEN): SUREFOOT BOOTS: tall walnut work boots with a thick dark sole that juts out at the toe and the heel and
+// two dark iron CLEATS standing out from each side of the sole (the outline: they bite into a cracking floor) and one copper
+// buckle on the shaft (the sheen).
+SHOES.surefoot_boots = (f, a, b) => {
+  const y = -shinLen(f);
+  const w = f.P.legW + 0.03;
+  for (const [s, sx] of SIDES) {
+    f.span(`shin${s}`, w + 0.04, y, y + 0.045, w + 0.16, b, 0, 0.04, { r: 0.02, top: 0.008, bot: 0.008, s: 0 });
+    f.span(`shin${s}`, w, y + 0.04, y + 0.13, w + 0.09, a, 0, 0.04, { r: 0.04, s: 0 });
+    f.span(`shin${s}`, w - 0.005, y + 0.12, y + 0.24, w - 0.005, a, 0, 0, { r: 0.04, s: 0 });
+    for (const dz of [-0.04, 0.12]) f.box(`shin${s}`, 0.07, 0.035, 0.035, b, sx * ((w + 0.04) / 2 + 0.04), y + 0.02, dz, { s: 0, kind: 'metal' });
+    f.box(`shin${s}`, 0.05, 0.045, 0.02, 'orange', 0, y + 0.18, (w - 0.005) / 2 + 0.008, { s: 0, kind: 'sheen' });
+  }
+};

@@ -53,9 +53,14 @@ import {
   pickUpgradeCost,
   PICK_UPGRADES_ENABLED,
   type PickUpgrade,
+  MINE_GEAR,
+  MINE_GEAR_ENABLED,
+  mineGearCost,
+  mineGearName,
+  type MineGear,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
-import { furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
+import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
 import { panelShell, priceTag, tabBar } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { stylePreviewUrl } from '../render/stylePaint.ts';
@@ -75,6 +80,8 @@ export interface WorkshopHooks {
   rodUpgrade?(u: RodUpgrade): void;
   /** M-C: fits a pick fitting (pickUpgrades.ts) through GameAPI.forge(id). Absent = no pick fittings listed (the frozen 2D game). */
   pickUpgrade?(u: PickUpgrade): void;
+  /** M-E: makes one mine gear clothing piece (mineGear.ts) through GameAPI.forge(id). Absent = no mine gear listed (the frozen 2D game). */
+  mineGear?(g: MineGear): void;
   /** SH7: one bench try (GameAPI.benchTry). Absent = no Bench tab (the frozen 2D game). */
   benchTry?(slots: readonly BenchSlot[]): Promise<BenchTryResult | null>;
 }
@@ -157,6 +164,15 @@ export function pickUpgradeEffect(u: PickUpgrade): string {
   if (e.findHitsLess) return `Buried crates and cracked walls need ${e.findHitsLess} fewer hits.`;
   if (e.geodeTapsLess) return `A geode opens with ${e.geodeTapsLess} timed tap${e.geodeTapsLess === 1 ? '' : 's'} less.`;
   if (e.rhythmLateMs) return `The pick beat stays open ${e.rhythmLateMs} ms longer: timed taps come easier.`;
+  return '';
+}
+
+/** M-E: what a mine gear piece does when worn in the mine, in words (one effect each). */
+export function mineGearEffect(g: MineGear): string {
+  const e = g.effect;
+  if (e.glintPlus) return `Worn in the mine: rare blocks glint ${e.glintPlus} block${e.glintPlus === 1 ? '' : 's'} farther away.`;
+  if (e.hazardLess) return `Worn in the mine: cave-ins and gas hurt ${e.hazardLess} less.`;
+  if (e.tellMs) return `Worn in the mine: a cracking floor holds ${(e.tellMs / 1000).toFixed(1)} s longer before it falls.`;
   return '';
 }
 
@@ -360,6 +376,26 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     }
     return t;
   };
+  /** M-E: one mine gear piece: what it does when worn, what it uses (a bar + mine finds), Make (again = a spare). */
+  const mineGearRow = (g: MineGear, p: Player): HTMLElement => {
+    const have = p.wardrobe[g.id] ?? 0;
+    const cost = Object.entries(mineGearCost(g)) as [MaterialId, number][];
+    const ready = cost.every(([id, n]) => (p.materials[id] ?? 0) >= n);
+    const t = el('div', `forge-tier ${have > 0 ? 'done' : 'next'}`);
+    const info = el('div', 'catalog-info');
+    info.append(el('div', 'catalog-name', have > 0 ? `${mineGearName(g)} (you have ${have})` : mineGearName(g)), el('div', 'catalog-sub', mineGearEffect(g)));
+    const needs = el('div', 'recipe-needs');
+    for (const [id, n] of cost) {
+      const own = p.materials[id] ?? 0;
+      needs.append(el('span', own < n ? 'need short' : 'need', `${getMaterialType(id).name} ${own}/${n}`));
+    }
+    info.append(needs);
+    t.append(iconSlot(img(clothingIconUrl(g.id))), info);
+    const b = textButton('Make', () => hooks.mineGear?.(g), 'forge-go');
+    b.disabled = !ready;
+    t.append(b);
+    return t;
+  };
   const canFor = (g: GearPiece, p: Player): boolean =>
     barsText(g.bars).every(([bar, n]) => (p.materials[bar] ?? 0) >= n) && nextPiece(p.gear, g.slot)?.id === g.id;
 
@@ -405,6 +441,15 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
       // GP3-5 (owner 3 Dec): the wide hoe slot shows only while HOE_ENABLED (no multi-cell tools).
       for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) if (forgeSlotOpen(slot)) upgrades.append(tree(slot, p));
+      // M-E: mine gear (clothes made from a bar and mine finds), once the pickaxe tree shows.
+      if (hooks.mineGear && MINE_GEAR_ENABLED && forgeSlotOpen('pickaxe')) {
+        const box = el('div', 'forge-tree');
+        const title = el('h3', 'forge-slot');
+        title.append(pixelIcon(SLOT_ICON.pickaxe), el('span', '', 'Mine gear'));
+        box.append(title, el('div', 'panel-info', 'Clothes for the mine. Wear one on a visit for its effect.'));
+        for (const g of MINE_GEAR) box.append(mineGearRow(g, p));
+        upgrades.append(box);
+      }
       grid.append(smelting, upgrades);
       list.append(grid);
     }

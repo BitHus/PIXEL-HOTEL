@@ -1074,3 +1074,22 @@ Object.assign(OUTER, {
     f.box('hips', 0.07, 0.025, 0.025, b, bx - 0.065, -0.21, 0.07, { s: 0, rz: 0.25, kind: 'metal' });
   },
 } satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);
+
+// ---------- M-E MINE GEAR (19 Dec): the padded mine coat (forge-made, shared/src/mineGear.ts) ----------
+Object.assign(OUTER, {
+  // rare (oak + cream, SHEEN): a PADDED MINE COAT: a thick quilted oak vest over the chest (three cream quilting seams), two fat padded
+  // shoulder ROLLS that stand out past the arms (the outline: it takes the knocks of a cave-in), a short skirt to the hip and one copper
+  // buckle on the chest strap (the sheen).
+  padded_mine_coat: (f: F, a: PaletteName, b: PaletteName) => {
+    const P = f.P;
+    const h = P.torsoH;
+    for (const dir of [1, -1]) plate(f, a, P.torsoW * 0.98, h * 0.08, h * 0.95, 0, 0.026, dir);
+    for (const y of [h * 0.3, h * 0.52, h * 0.74]) plate(f, b, P.torsoW * 0.9, y - 0.012, y + 0.012, 0, 0.034);
+    f.box('chest', 0.05, h * 0.8, 0.02, 'walnut', 0, h * 0.5, frontZ(f, h * 0.5) + 0.04, { s: 0, rx: lean(f) });
+    dot(f, 'orange', 0.075, 0, h * 0.56, 0.05, 'sheen');
+    const sy = h - 0.03;
+    for (const sx of [-1, 1]) f.ball('chest', 0.1, a, sx * (P.torsoW / 2 + 0.07), sy, 0, 1.5, 0.95, 1.25, 1);
+    const H = drop(f, 0.3);
+    f.box('hips', P.torsoW + 0.05, H, P.torsoD + 0.05, a, 0, 0.03 - H / 2, 0, { r: 0.03, s: 0 });
+  },
+} satisfies Record<string, (f: F, a: PaletteName, b: PaletteName) => void>);

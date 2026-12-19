@@ -191,6 +191,8 @@ const A2: [string, keyof Look][] = [
   // MI-16 (19 Dec): faces and footwear (Master Builder set + pack pieces)
   ['chewing_straw', 'face'], ['dust_goggles', 'face'], ['moon_mask', 'face'], ['hobnail_boots', 'shoesStyle'], ['steel_sabatons', 'shoesStyle'],
   ['starstep_boots', 'shoesStyle'], ['mason_apron', 'outer'], ['herald_sash', 'outer'], ['mason_trowel', 'hand'],
+  // M-E mine gear (19 Dec): forge-made pieces
+  ['glowcap_helm', 'hat'], ['padded_mine_coat', 'outer'], ['surefoot_boots', 'shoesStyle'],
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);
