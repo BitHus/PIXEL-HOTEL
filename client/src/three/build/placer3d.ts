@@ -32,6 +32,12 @@ const PLATE_OK = new THREE.MeshBasicMaterial({ color: 0x63c74d, transparent: tru
 const PLATE_BAD = new THREE.MeshBasicMaterial({ color: 0xe43b44, transparent: true, opacity: 0.35, depthWrite: false });
 /** E14: the short line from where the ghost was aimed to the spot it slid to (candle gold, on the floor). */
 const SLIDE_LINE = new THREE.LineBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.9, depthTest: false });
+/** TESTER 19 DEC H2 (live: the bought candle stand's ghost was too small to find): small decor gets a bright ring and a pointer over it. */
+const SMALL_OK = new THREE.MeshBasicMaterial({ color: 0x63c74d, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide });
+const SMALL_BAD = new THREE.MeshBasicMaterial({ color: 0xe43b44, transparent: true, opacity: 0.95, depthTest: false, side: THREE.DoubleSide });
+/** Ring radius (world units) and the pointer's height over the piece's foot. */
+const SMALL_RING = 0.55;
+const SMALL_POINTER_Y = 1.2;
 
 /** A model as a ghost: one see-through material, no lights (adding or removing lights recompiles every shader). */
 function ghostOf(typeId: string): THREE.Group {
@@ -70,6 +76,9 @@ export class Placer3d {
   /** E14: the centre the plan came from (the aim, or the slid spot) and whether it slid. */
   private planCenter: Point | null = null;
   private slidNow = false;
+  /** H2: the ring round a small piece's foot and the pointer over it (only for placeFree decor). */
+  private readonly ring = new THREE.Mesh(new THREE.RingGeometry(SMALL_RING - 0.07, SMALL_RING, 32), SMALL_OK);
+  private readonly pointer = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.44, 4), SMALL_OK);
   private readonly slideLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]), SLIDE_LINE);
 
   constructor(scene: THREE.Scene, private readonly h: Placer3dHooks) {
@@ -78,7 +87,10 @@ export class Placer3d {
     this.slideLine.renderOrder = 4;
     this.slideLine.visible = false;
     this.slideLine.frustumCulled = false;
-    this.group.add(this.plate, this.riders, this.slideLine);
+    this.ring.renderOrder = 5;
+    this.pointer.renderOrder = 5;
+    this.pointer.rotation.x = Math.PI; // tip down
+    this.group.add(this.plate, this.riders, this.slideLine, this.ring, this.pointer);
     this.group.visible = false;
     scene.add(this.group);
     window.addEventListener('keydown', (e) => this.setShift(e.shiftKey));
@@ -282,6 +294,16 @@ export class Placer3d {
       this.plate.rotation.set(-Math.PI / 2, 0, 0);
       this.plate.scale.set(r.w / U, r.h / U, 1);
       this.plate.position.set((r.x + r.w / 2) / U, (lift ?? 0) + 0.02, (r.y + r.h / 2) / U);
+    }
+    // H2: small decor (not on a wall) shows a ring round its foot and a pointer over it, drawn over everything, so it is easy to find.
+    const small = type.placeFree === true && !type.wall;
+    this.ring.visible = this.pointer.visible = small;
+    if (small) {
+      const m = plan.ok ? SMALL_OK : SMALL_BAD;
+      this.ring.material = this.pointer.material = m;
+      this.ring.rotation.set(-Math.PI / 2, 0, 0);
+      this.ring.position.set(p.x, (lift ?? 0) + 0.03, p.z);
+      this.pointer.position.set(p.x, (lift ?? 0) + Math.max(SMALL_POINTER_Y, type.height / U + 0.5), p.z);
     }
     // E14: a short gold line on the floor from the aim to the slid spot.
     // (A wall piece slides along its wall: the ghost itself shows it, no floor line.)

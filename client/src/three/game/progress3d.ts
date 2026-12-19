@@ -933,7 +933,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     // FIRST HOUR A2: the barrel step steps aside while the ale still brews (the cook step leads meanwhile); the card does the same.
     const aside = v2On() ? barrelStepsAside(v2, v2Brews, Date.now()) : [];
     v2Card.setAside(aside);
-    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? guideV2CurrentAside(v2, aside)) : null;
+    // TESTER 19 DEC H2 (live: right after the guided candle buy the card said 'Tap the barrel' over the placing): the brew became ready and
+    // collect_brew (an earlier step) took the card mid-placing. While a piece's ghost is out in the tavern the open decorate step keeps it.
+    const placingDecor = v2On() && h.placing?.() != null && h.roomKind() === 'shop' && !h.inRealm?.() && guideV2CanDoNow(v2, 'decorate');
+    const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (placingDecor ? guideV2Step('decorate') : null) ?? guideV2CurrentAside(v2, aside)) : null;
     // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
     // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
     // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).

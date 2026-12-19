@@ -237,11 +237,18 @@ export function setupPlaces3d(h: Places3dHooks) {
     const p = await api.getPlayer();
     const id = kind === 'hotel' ? p.hotelRoomId : kind === 'shop' ? p.shopRoomId : kind === 'lakeside' ? p.lakesideRoomId : kind === 'farm' ? p.farmRoomId : p.cellarRoomId;
     if (id === undefined) return;
+    // TESTER 19 DEC LIVE M3: from the Travel list the park opened with you ON its gate (half in the arch, the near edge of the park
+    // under you, the lower third of the screen empty): every way into the park now stands you on the path, as the west road does.
+    let spot = at;
+    if (spot === undefined && kind === 'lakeside') {
+      const room = await api.getRoom(id);
+      if (room) spot = parkArrival(room);
+    }
     busy = true;
     try {
       await beat.through(async () => {
         await before?.();
-        await open(id, undefined, at);
+        await open(id, undefined, spot);
       }, titleNow);
     } finally {
       busy = false;

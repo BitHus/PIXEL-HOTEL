@@ -28,7 +28,10 @@ describe('orders cards 9 Dec (look only)', () => {
     expect(chipVerb(table, 'Root ale', pair)).toBe('Table: Root ale');
     expect(chipVerb(table, 'Root ale', [table])).toBe('Wants Root ale: tap here');
     expect(chipVerb(table, 'Root ale', [table, { ...bar, riddle: 'Guess!' }])).toBe('Wants Root ale: tap here');
-    expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold anywhere to pour');
+    // TESTER 19 DEC LIVE M2: the one-line matching card says it short ('Hold anywhere to ...' was cut); a single card keeps the long line.
+    expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', pair)).toBe('Hold to pour');
+    expect(chipVerb({ ...bar, state: 'queued' }, 'Root ale', pair)).toBe('To the tap...');
+    expect(chipVerb({ ...bar, state: 'pouring' }, 'Root ale', [{ ...bar, state: 'pouring' }])).toBe('Hold anywhere to pour');
   });
   it('keeps the destination on ready orders and ignores a copy of the same ticket', () => {
     const bar = chip(1, 'root_ale', 'ready', 'bar');

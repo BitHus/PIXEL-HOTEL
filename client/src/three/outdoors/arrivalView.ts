@@ -101,7 +101,7 @@ export function arrivalKeepsZoom(room: Room): boolean {
  * step away. Returns the zoom it set.
  */
 export const LAKE_ARRIVAL_MIN_ZOOM = 0.75;
-/** The highest the avatar's middle may slide (share of the free area's height from its top) when the floor is pulled up. */
+/** The avatar's middle stays inside [BAND, 1 - BAND] of the free area's height when the floor is pulled down to the bottom. */
 export const LAKE_AVATAR_BAND = 0.38;
 export function frameLakeside(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): number {
   const pts = arrivalPoints(room, at) ?? [];
@@ -114,8 +114,9 @@ export function frameLakeside(rig: CameraRig, room: Room, at: { x: number; y: nu
   const me: THREE.Vector3[] = [];
   corners(me, ax - AV_PAD, az - AV_PAD, 2 * AV_PAD, AV_H);
   rig.frame(me, free, z);
-  // Near the park's edge (the west gate) a centred view shows the void under the island: slide the picture up until the floor's near
-  // edge reaches the bottom of the free area, but never so far that you leave the middle band (LAKE_AVATAR_BAND of the height).
+  // Near the park's edge (the gate) a centred view shows the void under the island: slide the picture DOWN (you go lower on screen)
+  // until the floor's near edge reaches the bottom of the free area, but never so far that you leave the middle band (you stay above
+  // 1 - LAKE_AVATAR_BAND of the height). TESTER 19 DEC LIVE M3: this pan went the other way (up), which showed MORE void below you.
   const s = { x: 0, y: 0 };
   let floorBottom = -Infinity;
   for (const [x, zz] of [[0, 0], [room.w / U, 0], [0, room.h / U], [room.w / U, room.h / U]] as const) {
@@ -123,8 +124,8 @@ export function frameLakeside(rig: CameraRig, room: Room, at: { x: number; y: nu
     floorBottom = Math.max(floorBottom, s.y);
   }
   rig.toScreen(new THREE.Vector3(ax, AV_H / 2, az), s);
-  const up = Math.min(Math.max(0, free.y + free.h - floorBottom), Math.max(0, s.y - (free.y + free.h * LAKE_AVATAR_BAND)));
-  if (up > 0) rig.pan(0, -up, true);
+  const down = Math.min(Math.max(0, free.y + free.h - floorBottom), Math.max(0, free.y + free.h * (1 - LAKE_AVATAR_BAND) - s.y));
+  if (down > 0) rig.pan(0, down, true);
   return rig.camera.zoom;
 }
 

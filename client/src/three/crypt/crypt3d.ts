@@ -747,6 +747,9 @@ export function setupCrypt3d(h: Crypt3dHooks) {
     const wearables = player ? newCryptWearables(entryPlayer, player) : [];
     const trophy = player && skullTrophyHint(result.banked, player.materials);
     if (trophy) notes.push(trophy);
+    // TESTER 19 DEC LIVE L5: an Abandon ends the run as a death (shared step die), so the HUD behind the card read 'hp 0 / 36' as if
+    // you died; the run HUD goes before the card on an Abandon.
+    if (abandoned) hud.show(false);
     await showRunResult(h.ui, result, h.backTo(), abandoned && result.status === 'dead', notes, wearables);
     entryPlayer = null;
     abandoned = false;
