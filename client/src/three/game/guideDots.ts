@@ -55,6 +55,7 @@ const SHORT: Readonly<Record<string, string>> = {
   home: 'Build a home',
   spend_gems: 'Buy a piece',
   decorate: 'Decorate',
+  square: 'To the square',
   cellar: 'Dig the cellar',
   mine_shaft: 'Visit the mine',
   crypt: 'Visit the crypt',

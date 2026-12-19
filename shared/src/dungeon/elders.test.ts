@@ -282,4 +282,19 @@ describe('THE ELDER CRYPT (19 Dec C): the all-elder tier', () => {
     expect(pool.length).toBeGreaterThan(0);
     expect(pool.every((e) => e.elder)).toBe(true);
   });
+
+  it('TESTER 19 DEC: on the boss floor 3 of a tier run every elder-capable enemy is an elder; bowmen, sentinels and the Bone King stay plain', () => {
+    for (const seed of [31, 77, 1234]) {
+      let r: DungeonRun = newRun({ seed, round: 2, xp: 0, gear: [], potions: 0, elders: true, elderTier: true });
+      for (const f of [2, 3]) {
+        r = step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(f));
+        expect(r.floor).toBe(f);
+      }
+      for (const e of r.enemies) {
+        if (e.mimic) continue;
+        expect(e.elder === true).toBe(elderTypeOf(e.kind) !== null);
+      }
+      for (const k of ['ash_bowman', 'laser_sentinel', 'bone_king'] as const) expect(elderTypeOf(k)).toBeNull();
+    }
+  });
 });

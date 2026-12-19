@@ -5,6 +5,8 @@ import { createDoorPush } from '../core/doorPush3d.ts';
 import { PLACE_READY_MAX_MS, placeTitle } from '../core/placeBeat.ts';
 import { createTapPing } from '../core/tapPing3d.ts';
 import { nearRealmDoor } from './oneWorld.ts';
+import { runBackTo } from './runBackTo.ts';
+import { lakeName } from '../square/parkFlag.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -72,7 +74,7 @@ export function setupRuns3d(h: Runs3dHooks) {
   /** WG3: through the land door the music crossfades in DOOR_SOUND_FADE_MS (the Worlds card keeps the long fade). */
   const doorFade = (): number | undefined => (h.oneWorld ? DOOR_SOUND_FADE_MS / 1000 : undefined);
   /** Where a run's Leave goes back to (the Worlds name of the room under it). */
-  const backTo = (): string => (view.room.kind === 'shop' ? 'tavern' : view.room.kind === 'hotel' ? 'room' : view.room.kind);
+  const backTo = (): string => runBackTo(view.room.kind, lakeName());
   const done = async (): Promise<void> => {
     audio3d.setPlace(view.room.kind);
     places.beat.arrive(places.titleNow()); // P1: back from a run, the room's name

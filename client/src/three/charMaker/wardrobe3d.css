@@ -121,6 +121,8 @@
   color: var(--set-color, var(--text));
 }
 #ui .wd3d-set-text {
+  /* TESTER 19 DEC: '0/4' read like '8/4' at 12 px; 13 px keeps 0, 6 and 8 apart. */
+  font-size: 13px;
   opacity: 0.8;
   text-align: right;
 }
@@ -202,6 +204,8 @@
   min-height: 44px;
   min-width: 72px;
   font-family: var(--font), sans-serif;
+  /* TESTER 19 DEC: at 14-15 px the pixel digits' 6 closes into an 8 ('Spares 8'); 13 px sits on the digit font's own grid. */
+  font-size: 13px;
 }
 #ui .wd3d-view::after { content: none; }
 #ui .wd3d-view:not(.on) { opacity: 0.7; }

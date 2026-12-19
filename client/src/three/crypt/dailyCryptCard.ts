@@ -15,8 +15,8 @@ export interface RunChoice {
   readonly el: HTMLElement;
   /** True = today's crypt is picked. */
   daily(): boolean;
-  /** Picks today's crypt (true) or a random run (false). */
-  set(daily: boolean): void;
+  /** Picks today's crypt (true) or a random run (false); null = a random run chosen elsewhere (the Elder crypt): neither button is outlined. */
+  set(daily: boolean | null): void;
 }
 
 /** The two-way choice; null while the daily crypt is switched off (the door asks as before). */
@@ -32,13 +32,14 @@ export function createRunChoice(v: DailyCryptView, onPick?: (daily: boolean) => 
   const random = textButton('A random run', () => { set(false); onPick?.(false); }, 'daily-crypt-btn');
   today.dataset.run = 'daily';
   random.dataset.run = 'random';
-  function set(d: boolean): void {
-    daily = d;
-    for (const [b, on] of [[today, d], [random, !d]] as const) {
+  function set(d: boolean | null): void {
+    daily = d === true;
+    // TESTER 19 DEC: only the chosen run is outlined; with the Elder crypt picked, 'A random run' is not lit as well.
+    for (const [b, on] of [[today, d === true], [random, d === false]] as const) {
       b.classList.toggle('on', on);
       b.setAttribute('aria-pressed', String(on));
     }
-    card.classList.toggle('off', !d);
+    card.classList.toggle('off', d !== true);
   }
   set(daily);
   row.append(today, random);
@@ -84,8 +85,8 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, before?: () => 
   const lunch = createLunchPicker(p.materials, lunchBoxMaxOf(bonusesOf(p)));
   // THE ELDER CRYPT: picking it picks a random run; picking today's crypt turns it off.
   let tier: ReturnType<typeof createElderTierToggle> | null = null;
-  const choice = createRunChoice(await api.getDailyCrypt(), (d) => { if (d) tier?.set(false); });
-  if (elderTierOpen(p.seen)) tier = createElderTierToggle((on) => { if (on) choice?.set(false); });
+  const choice = createRunChoice(await api.getDailyCrypt(), () => tier?.set(false));
+  if (elderTierOpen(p.seen)) tier = createElderTierToggle((on) => choice?.set(on ? null : false));
   const extra = el('div', 'daily-crypt-extra');
   if (choice) extra.append(choice.el);
   if (tier) extra.append(tier.el);

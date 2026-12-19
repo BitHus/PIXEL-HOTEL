@@ -116,6 +116,13 @@ describe('guide v2 data', () => {
     const w = tick(GUIDE_V2_NEW, 'walk');
     expect(tick(w, 'square_visited')).toBe(w);
   });
+  it('TESTER 19 DEC: the square step names what it points at (Worlds), not the suite door in the back wall', () => {
+    const sq = GUIDE_V2_STEPS.find((x) => x.id === 'square')!;
+    expect(sq.target).toEqual({ kind: 'hudButton', button: 'worlds' });
+    expect(sq.text).toMatch(/\bWorlds\b/);
+    expect(sq.hint).toMatch(/\bWorlds\b/);
+    expect(sq.hint).not.toMatch(/door mat/i);
+  });
   it('a skipped start still caps at 100 through the cut guide', () => {
     let s = skipForced(GUIDE_V2_NEW);
     s = evAll(SHOWN.filter((id) => !GUIDE_V2_STEPS.find((x) => x.id === id)!.force), s);

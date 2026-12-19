@@ -440,15 +440,18 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       const upgrades = el('div', 'forge-upgrades');
       upgrades.append(el('h3', '', 'Gear'), el('div', 'panel-info', 'Each piece replaces the one before it. Gear is yours forever.'));
       // GP3-5 (owner 3 Dec): the wide hoe slot shows only while HOE_ENABLED (no multi-cell tools).
-      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) if (forgeSlotOpen(slot)) upgrades.append(tree(slot, p));
-      // M-E: mine gear (clothes made from a bar and mine finds), once the pickaxe tree shows.
-      if (hooks.mineGear && MINE_GEAR_ENABLED && forgeSlotOpen('pickaxe')) {
-        const box = el('div', 'forge-tree');
-        const title = el('h3', 'forge-slot');
-        title.append(pixelIcon(SLOT_ICON.pickaxe), el('span', '', 'Mine gear'));
-        box.append(title, el('div', 'panel-info', 'Clothes for the mine. Wear one on a visit for its effect.'));
-        for (const g of MINE_GEAR) box.append(mineGearRow(g, p));
-        upgrades.append(box);
+      for (const slot of ['weapon', 'armor', 'pickaxe', 'axe', 'shovel', 'hoe', 'rod', 'bucket'] as const) {
+        if (!forgeSlotOpen(slot)) continue;
+        upgrades.append(tree(slot, p));
+        // M-E: mine gear (clothes made from a bar and mine finds) right under the pickaxe tree (TESTER 19 DEC: it sat after the Bucket).
+        if (slot === 'pickaxe' && hooks.mineGear && MINE_GEAR_ENABLED) {
+          const box = el('div', 'forge-tree');
+          const title = el('h3', 'forge-slot');
+          title.append(pixelIcon(SLOT_ICON.pickaxe), el('span', '', 'Mine gear'));
+          box.append(title, el('div', 'panel-info', 'Clothes for the mine. Wear one on a visit for its effect.'));
+          for (const g of MINE_GEAR) box.append(mineGearRow(g, p));
+          upgrades.append(box);
+        }
       }
       grid.append(smelting, upgrades);
       list.append(grid);
