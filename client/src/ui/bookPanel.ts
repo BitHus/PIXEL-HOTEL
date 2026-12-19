@@ -55,6 +55,8 @@ import {
   getTrophySet,
   trophyMissing,
   weighInBookLine,
+  weighInNextLine,
+  elderBookLines,
   type GameState,
   type TrophyRow,
   type BookEntry,
@@ -722,7 +724,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     const stamps = stampsLine(tabStamps(p.seen, tab));
     // BOOK WEIGH-IN (19 Dec): the Fish tab remembers the weekly weigh-ins in one calm line (none before the first).
     const weigh = tab === 'fish' ? weighInBookLine(p.seen) : null;
-    for (const t of [...bestOfLines(p, tab), ...(weigh ? [weigh] : []), ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
+    // BOOK 19 DEC B: next week's weigh-in fish (Fish tab) and one calm line per elder met (Enemies tab; nothing before the first).
+    const nextWeigh = tab === 'fish' ? weighInNextLine(p.seen, Date.now()) : null;
+    const elders = tab === 'enemies' ? elderBookLines(p.seen) : [];
+    for (const t of [...bestOfLines(p, tab), ...(weigh ? [weigh] : []), ...(nextWeigh ? [nextWeigh] : []), ...elders, ...(stamps ? [stamps] : [])]) head.appendChild(el('div', 'panel-info book-best', t));
     if (tab === 'splice' && prog.found === 0) head.appendChild(el('div', 'panel-info book-splice-hint', SPLICE_BOOK_HINT));
     if (tab === 'splice') head.appendChild(roadBox(p));
     grid.replaceChildren(...bookFoundFirst(bookEntries(tab), p.seen, p.splicesFound).map((e) => (e.kind === 'recipe' ? recipeCard(e, p) : card(e, p))));

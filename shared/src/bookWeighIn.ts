@@ -4,7 +4,7 @@
 
 import { WEIGH_IN_ENABLED, WEIGH_IN_MARKS } from './config.ts';
 import type { SeenMap } from './types.ts';
-import { type WeighMarkId, weighCmKey, weighInTarget, weighPaidKey } from './weighIn.ts';
+import { type WeighMarkId, weighCmKey, weighInTarget, weighInView, weighPaidKey } from './weighIn.ts';
 
 export interface WeighInBest {
   week: number;
@@ -43,6 +43,12 @@ export function weighInRecord(seen: SeenMap): WeighInRecord {
     if (better) best = { week, name: fish.name, cm, mark: paid > 0 ? WEIGH_IN_MARKS[paid - 1]!.id : null, paid, share };
   }
   return { weeks, best: best ? { week: best.week, name: best.name, cm: best.cm, mark: best.mark } : null };
+}
+
+/** BOOK NEXT WEIGH-IN (19 Dec): the Fish tab's look-ahead ('Next week's weigh-in fish: the copper trout.'); null while it is off. */
+export function weighInNextLine(seen: SeenMap, at: number): string | null {
+  const v = weighInView(seen, at);
+  return v ? `Next week's weigh-in fish: the ${v.nextWeekName.toLowerCase()}.` : null;
 }
 
 /** The Fish tab's line ('Weigh-ins: 3 weeks. Best: Perch, 41 cm, gold mark.'), or null before the first weigh-in / while it is off. */

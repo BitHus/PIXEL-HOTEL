@@ -178,6 +178,7 @@ export * from './farmOrders.ts';
 export * from './weighIn.ts';
 export * from './weighInTalk.ts';
 export * from './bookWeighIn.ts';
+export * from './bookElders.ts';
 export * from './pairings.ts';
 export * from './regulars.ts';
 export * from './regularsStory.ts';

@@ -31,6 +31,12 @@ export function seenCount(seen: SeenMap, id: string): number {
   return seen[id]?.count ?? 0;
 }
 
+/** BOOK ELDERS (19 Dec): the Player.seen key of an elder kind (count = elders of that kind felled, 0 = met only; no Book entry of
+ *  its own, like 'served:'; written by finishRun, read by bookElders.ts). */
+export function elderKey(kind: string): string {
+  return `elder:${kind}`;
+}
+
 /** D-TR11: the Player.seen key that counts the orders of one item handed over to guests (bookCounts.ts reads it; no Book entry of its own). */
 export function servedKey(item: string): string {
   return `served:${item}`;

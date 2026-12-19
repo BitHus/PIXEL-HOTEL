@@ -5,7 +5,7 @@
 // Step 9b: the lunch box. startRun takes up to LUNCH_BOX_MAX food items out of the bag (ledger
 // 'lunch_box'); finishRun gives back the food not eaten (after death the box is lost: step.ts empties it).
 
-import { addSeen, enemyKey } from '../seen.ts';
+import { addSeen, elderKey, enemyKey } from '../seen.ts';
 import { CRYPT_LIFE_ENABLED, ELDER_ENABLED, FLOOR_MOOD_RULES_ENABLED, RUNE_GATE_ENABLED, RUNE_GATE_ONE_FLOOR, DIG_DEPTH_MAX, DUNGEON_KEY_COST, MINE_CAVES_ENABLED, MINE_LIFT_DEPTHS, MINE_UNLOCK_LEVEL } from '../config.ts';
 import { isFoodId } from '../materials.ts';
 import type { GameState } from '../gameState.ts';
@@ -126,6 +126,9 @@ export function finishRun(state: GameState, run: DungeonRun, at: number): GameSt
   let seen = player.seen;
   for (const type of run.met) seen = addSeen(seen, enemyKey(type), 0, at);
   for (const [type, n] of Object.entries(run.kills)) seen = addSeen(seen, enemyKey(type), n ?? 0, at);
+  // BOOK ELDERS (19 Dec): elders met and felled, by kind (also after death).
+  for (const kind of run.elderMet ?? []) seen = addSeen(seen, elderKey(kind), 0, at);
+  for (const [kind, n] of Object.entries(run.elderKills ?? {})) seen = addSeen(seen, elderKey(kind), n ?? 0, at);
   return grantEarnedHats({ ...banked, player: { ...player, seen, potions: player.potions + run.player.potions } }, at);
 }
 

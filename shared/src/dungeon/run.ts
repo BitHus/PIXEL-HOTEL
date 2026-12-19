@@ -619,6 +619,10 @@ export interface DungeonRun {
   /** The Book (step 9e): kills per enemy type ('slime', 'mimic', ...) and the types met, kept after death like xp. */
   kills: Partial<Record<string, number>>;
   met: string[];
+  /** BOOK ELDERS (19 Dec): the elder kinds that noticed the player and the elders felled per kind; finishRun writes them as Player.seen
+   *  'elder:<kind>' keys (count = felled, 0 = met). Optional: missing = none (older saved runs). */
+  elderMet?: string[];
+  elderKills?: Partial<Record<string, number>>;
   bossDefeated: boolean;
   /** What dealt the last hit to the player: an enemy kind, or 'mimic' (for the death screen). */
   lastHitBy: string | null;
