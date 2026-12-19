@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { ELDER_ENABLED, ELDER_XP_MULT, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX } from '../config.ts';
+import { ELDER_ENABLED, ELDER_XP_MULT, ENEMIES, RAM_CHARGE_MAX_PX, SENTINEL_BEAM_PX, WICKLING_BURST_PX } from '../config.ts';
 import { seededRng } from '../rng.ts';
-import { applyElders, elderTierOpen, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor, ramChargeMaxPx, wicklingBurstPx } from './elders.ts';
-import { generateFloor } from './generate.ts';
+import { applyElders, elderTierOpen, ELDERS, elderHit, elderRestMs, elderSpeedMult, elderTypeOf, elderWander, elderXp, eldersOnFloor, ramChargeMaxPx, sentinelBeamPx, wicklingBurstPx } from './elders.ts';
+import { aimLineOf, newDodgeState } from './ranged.ts';
+import { enemyHp, generateFloor } from './generate.ts';
 import { blockCenter, dungeonNavGrid } from './grid.ts';
 import { applyNewMobs, ramLaneOf } from './newMobs.ts';
 import { newRun, type DungeonRun, type Enemy } from './run.ts';
@@ -21,7 +22,7 @@ const elder = (e: Enemy): Enemy => {
 describe('C-C elders: the data and the floors', () => {
   it('is on; every elder is a plain kind (slime, skeleton, bat) or a Wickling / Tomb Ram with more hp, one harder hit and one move', () => {
     expect(ELDER_ENABLED).toBe(true);
-    expect(ELDERS.map((x) => x.kind).sort()).toEqual(['bat', 'skeleton', 'slime', 'tomb_ram', 'wickling']);
+    expect(ELDERS.map((x) => x.kind).sort()).toEqual(['ash_bowman', 'bat', 'laser_sentinel', 'skeleton', 'slime', 'tomb_ram', 'wickling']);
     for (const t of ELDERS) {
       expect(ENEMIES[t.kind]).toBeDefined();
       expect(t.hpMult).toBeGreaterThan(1);
@@ -30,11 +31,9 @@ describe('C-C elders: the data and the floors', () => {
       if (t.move === 'creep') expect(t.speedMult).toBeGreaterThan(1);
       if (t.move === 'quick_rest') expect(t.restMult).toBeLessThan(1);
       if (t.move === 'straight') expect(t.wander).toBe(0);
-      if (t.move === 'wide_burst' || t.move === 'long_charge') expect(t.reachMult).toBeGreaterThan(1);
+      if (t.move === 'wide_burst' || t.move === 'long_charge' || t.move === 'long_beam') expect(t.reachMult).toBeGreaterThan(1);
     }
     expect(elderTypeOf('bone_king')).toBeNull();
-    expect(elderTypeOf('ash_bowman')).toBeNull();
-    expect(elderTypeOf('laser_sentinel')).toBeNull();
     expect(elderTypeOf('twin_ooze')).toBeNull();
   });
 
@@ -221,14 +220,14 @@ describe('C-C 19 Dec B: the Tallow Elder (Wickling) and the Barrow Elder (Tomb R
     expect(lost).toBeLessThanOrEqual(ENEMIES.tomb_ram.hitMax + 1);
   });
 
-  it('on floor 3 of a run with new monsters, the elder is sometimes a Wickling or a Tomb Ram (never a bowman, sentinel, ooze, mimic or the boss)', () => {
+  it('on floor 3 of a run with new monsters, the elder is sometimes a Wickling or a Tomb Ram (never an ooze, a mimic or the boss)', () => {
     const kinds = new Set<string>();
     for (let seed = 1; seed <= 80; seed++) {
       const plan = applyNewMobs(generateFloor(seed * 389, 3, 2), seed * 389, 3);
       for (const e of applyElders(plan, seed * 389, 3).enemies) if (e.elder) kinds.add(e.kind);
     }
     expect(kinds.has('wickling') || kinds.has('tomb_ram')).toBe(true);
-    for (const k of kinds) expect(['slime', 'skeleton', 'bat', 'wickling', 'tomb_ram']).toContain(k);
+    for (const k of kinds) expect(['slime', 'skeleton', 'bat', 'wickling', 'tomb_ram', 'ash_bowman', 'laser_sentinel']).toContain(k);
   });
 });
 
@@ -283,7 +282,7 @@ describe('THE ELDER CRYPT (19 Dec C): the all-elder tier', () => {
     expect(pool.every((e) => e.elder)).toBe(true);
   });
 
-  it('TESTER 19 DEC: on the boss floor 3 of a tier run every elder-capable enemy is an elder; bowmen, sentinels and the Bone King stay plain', () => {
+  it('TESTER 19 DEC: on the boss floor 3 of a tier run every elder-capable enemy is an elder (bowmen and sentinels too since 19 Dec D); the Bone King stays plain', () => {
     for (const seed of [31, 77, 1234]) {
       let r: DungeonRun = newRun({ seed, round: 2, xp: 0, gear: [], potions: 0, elders: true, elderTier: true });
       for (const f of [2, 3]) {
@@ -294,7 +293,113 @@ describe('THE ELDER CRYPT (19 Dec C): the all-elder tier', () => {
         if (e.mimic) continue;
         expect(e.elder === true).toBe(elderTypeOf(e.kind) !== null);
       }
-      for (const k of ['ash_bowman', 'laser_sentinel', 'bone_king'] as const) expect(elderTypeOf(k)).toBeNull();
+      expect(elderTypeOf('bone_king')).toBeNull();
     }
+  });
+});
+
+describe('C-C 19 Dec D: the Cinder Elder (Ash Bowman) and the Watcher Elder (Laser Sentinel)', () => {
+  const dodgeRun = (o: Parameters<typeof testRun>[0]): DungeonRun => ({ ...testRun(o), dodge: newDodgeState() });
+  const playLog = (run: DungeonRun, ticks: number): { run: DungeonRun; log: { at: number; t: string }[] } => {
+    const log: { at: number; t: string }[] = [];
+    let r = run;
+    for (let i = 0; i < ticks; i++) {
+      r = step(r, [], 100, () => 0.5);
+      for (const e of r.events) log.push({ at: r.timeMs, t: e.t });
+    }
+    return { run: r, log };
+  };
+
+  it('the pure helpers: a Cinder Elder rests shorter after a shot; a Watcher Elder beam reaches further; plain ones keep the config', () => {
+    const bow = elder(enemyAt(1, 0, 0, 'ash_bowman'));
+    const eye = elder(enemyAt(2, 0, 0, 'laser_sentinel'));
+    expect(elderRestMs(bow)).toBe(Math.round(ENEMIES.ash_bowman.attackEveryMs * elderTypeOf('ash_bowman')!.restMult!));
+    expect(elderRestMs(bow)).toBeLessThan(ENEMIES.ash_bowman.attackEveryMs);
+    expect(elderRestMs(enemyAt(3, 0, 0, 'ash_bowman'))).toBe(ENEMIES.ash_bowman.attackEveryMs);
+    expect(sentinelBeamPx(eye)).toBe(Math.round(SENTINEL_BEAM_PX * elderTypeOf('laser_sentinel')!.reachMult!));
+    expect(sentinelBeamPx(eye)).toBeGreaterThan(SENTINEL_BEAM_PX);
+    expect(sentinelBeamPx(enemyAt(4, 0, 0, 'laser_sentinel'))).toBe(SENTINEL_BEAM_PX);
+    expect(sentinelBeamPx(elder(enemyAt(5, 0, 0, 'skeleton')))).toBe(SENTINEL_BEAM_PX);
+    expect(elderHit(bow, 3)).toBe(4);
+    expect(elderHit(eye, 4)).toBe(5);
+    expect(elderXp(bow, ENEMIES.ash_bowman.xp)).toBe(ENEMIES.ash_bowman.xp * ELDER_XP_MULT);
+    expect(elderTypeOf('ash_bowman')!.name).toBe('Cinder Elder');
+    expect(elderTypeOf('laser_sentinel')!.name).toBe('Watcher Elder');
+  });
+
+  it('a Cinder Elder aims the same wind-up (the tell), shoots one harder and nocks the next arrow sooner', () => {
+    const at = blockCenter(2, 5);
+    const run = (e: Enemy) => {
+      const { run: r, log } = playLog(dodgeRun({ at, enemies: [e] }), 70);
+      const shots = log.filter((x) => x.t === 'shot').map((x) => x.at);
+      const aims = log.filter((x) => x.t === 'windup').map((x) => x.at);
+      return { shots, aims, r };
+    };
+    const plain = run(enemyAt(1, at.x + 144, at.y, 'ash_bowman', 99));
+    const old = run(elder({ ...enemyAt(1, at.x + 144, at.y, 'ash_bowman'), hp: 99, maxHp: 99 }));
+    expect(old.shots[0]! - old.aims[0]!).toBe(ENEMIES.ash_bowman.windupMs);
+    expect(plain.shots[0]! - plain.aims[0]!).toBe(ENEMIES.ash_bowman.windupMs);
+    expect(old.shots.length).toBeGreaterThanOrEqual(2);
+    expect(old.shots[1]! - old.shots[0]!).toBeLessThan(plain.shots[1]! - plain.shots[0]!);
+    // one harder: an elder arrow in flight carries the kind's roll + 1
+    let r = dodgeRun({ at, enemies: [elder({ ...enemyAt(1, at.x + 144, at.y, 'ash_bowman'), hp: 99, maxHp: 99 })] });
+    let dmg = -1;
+    for (let i = 0; i < 20 && dmg < 0; i++) {
+      r = step(r, [], 100, () => 0.5);
+      const s = r.dodge!.shots[0];
+      if (s) dmg = s.damage;
+    }
+    expect(dmg).toBeGreaterThanOrEqual(ENEMIES.ash_bowman.hitMin + 1);
+    expect(dmg).toBeLessThanOrEqual(ENEMIES.ash_bowman.hitMax + 1);
+  });
+
+  it('a Watcher Elder warns as long, its beam and warning line reach further (still stopped by walls) and burn one harder', () => {
+    const map = openMap(18, 7);
+    const eyeAt = blockCenter(16, 3);
+    const at = blockCenter(13, 3);
+    const run = (e: Enemy) => {
+      const { run: r, log } = playLog(dodgeRun({ map, at, enemies: [e] }), 2);
+      const b = r.dodge!.beams[0]!;
+      const line = aimLineOf(r, r.enemies[0]!, dungeonNavGrid(map))!;
+      return { len: b.x1 - b.x2, lineLen: line.x1 - line.x2, warn: b.fireAt - b.warnAt, dmg: b.damage, log };
+    };
+    const plain = run(enemyAt(1, eyeAt.x, eyeAt.y, 'laser_sentinel', 99));
+    const oldEye = elder({ ...enemyAt(1, eyeAt.x, eyeAt.y, 'laser_sentinel'), hp: 99, maxHp: 99 });
+    const old = run(oldEye);
+    expect(plain.len).toBeCloseTo(SENTINEL_BEAM_PX, 0);
+    expect(old.len).toBeGreaterThan(SENTINEL_BEAM_PX + 1);
+    expect(old.len).toBeLessThanOrEqual(sentinelBeamPx(oldEye) + 0.5);
+    expect(old.lineLen).toBeCloseTo(old.len, 0); // the drawn warning line shows the whole beam
+    expect(old.warn).toBe(plain.warn);
+    expect(old.warn).toBe(ENEMIES.laser_sentinel.windupMs);
+    expect(old.dmg).toBeGreaterThanOrEqual(ENEMIES.laser_sentinel.hitMin + 1);
+    expect(old.dmg).toBeLessThanOrEqual(ENEMIES.laser_sentinel.hitMax + 1);
+    // a wall still stops it: a short room keeps the elder beam at the wall
+    const small = openMap(8, 7);
+    const s = playLog(dodgeRun({ map: small, at: blockCenter(3, 3), enemies: [elder({ ...enemyAt(1, blockCenter(6, 3).x, blockCenter(6, 3).y, 'laser_sentinel'), hp: 99, maxHp: 99 })] }), 2).run.dodge!.beams[0]!;
+    expect(s.x2).toBeGreaterThanOrEqual(B);
+  });
+
+  it('on floor 3 of a dodge run the elder is sometimes a bowman or a sentinel; a tier run floor 1 bowman / sentinel is an elder too', () => {
+    const kinds = new Set<string>();
+    for (let seed = 1; seed <= 60; seed++) {
+      let r: DungeonRun = newRun({ seed: seed * 131, round: 2, xp: 0, gear: [], potions: 0, dodge: true, elders: true });
+      for (const f of [2, 3]) r = step({ ...r, status: 'exit_choice' }, [{ t: 'choose_exit', choice: 'deeper' }], 0, seededRng(f));
+      for (const e of r.enemies) if (e.elder) kinds.add(e.kind);
+    }
+    expect(kinds.has('ash_bowman') || kinds.has('laser_sentinel')).toBe(true);
+    let ranged = 0;
+    for (const seed of [31, 77, 1234]) {
+      const t = newRun({ seed, round: 2, xp: 0, gear: [], potions: 0, dodge: true, elders: true, elderTier: true });
+      for (const e of t.enemies) {
+        if (e.kind !== 'ash_bowman' && e.kind !== 'laser_sentinel') continue;
+        ranged++;
+        expect(e.elder).toBe(true);
+        expect(e.maxHp).toBe(Math.ceil(enemyHp(e.kind, 1) * elderTypeOf(e.kind)!.hpMult));
+      }
+    }
+    expect(ranged).toBeGreaterThan(0);
+    // a plain floor 1 (no tier) has no elder at all, ranged or not
+    expect(newRun({ seed: 31, round: 2, xp: 0, gear: [], potions: 0, dodge: true, elders: true }).enemies.some((e) => e.elder)).toBe(false);
   });
 });

@@ -10,18 +10,21 @@
 // - BEAM: a line from warnAt, it hurts from fireAt to endAt whoever stands within BEAM_HALF_PX of it, at most once per firing; the
 //   roll's safe window counts as that once ('dodged'). Laser room eyes (BeamEmitter) fire the same beams on a rhythm from the clock.
 // - Every tell (aim line, warning line) lasts at least its wind-up before any damage; run.dodge.slow makes them TELEGRAPH_SLOW_MULT longer.
+// C-C 19 Dec D ELDERS (elders.ts): a Cinder Elder (bowman) hits one harder and rests shorter after a shot; a Watcher Elder (sentinel)
+// hits one harder and its beam (and warning line) reaches further. Wind-ups (the tells) stay the kind's own.
 // No rng but the damage rolls (when the arrow leaves / the charge starts), so the same run, inputs and rng give the same run.
 
 import {
   ARROW_HIT_PX, ARROW_RANGE_PX, ARROW_SPEED_PX_S, BEAM_FIRE_MS, BEAM_HALF_PX, BOWMAN_CLOSE_PX, BOWMAN_KEEP_MAX_PX, BOWMAN_KEEP_MIN_PX,
   BOWMAN_LOCK_MS, BOWMAN_SHOOT_RANGE_PX, DUNGEON_TICK_MS, ENEMIES, ENEMY_CHASE_RANGE, ENEMY_REPATH_MS, LASER_ROOM_WAKE_PX,
-  SENTINEL_BEAM_PX, SENTINEL_RANGE_PX, TELEGRAPH_SLOW_MULT, type EnemyKind,
+  SENTINEL_RANGE_PX, TELEGRAPH_SLOW_MULT, type EnemyKind,
 } from '../config.ts';
 import { cellAt, findPath, isCellFree, lineOfSight, type NavGrid } from '../nav.ts';
 import { rngInt } from '../rng.ts';
 import { enemyWindupOf } from '../skillRules.ts';
 import type { Point, Rng } from '../types.ts';
 import { isDodgeSafe } from './combat.ts';
+import { elderHit, elderRestMs, sentinelBeamPx } from './elders.ts';
 import type { Beam, DodgeState, DungeonRun, Enemy } from './run.ts';
 
 const TICK = DUNGEON_TICK_MS;
@@ -82,9 +85,9 @@ export function distToSegment(p: Point, ax: number, ay: number, bx: number, by: 
 }
 
 /** The floor line of an aiming bowman or charging sentinel (from the enemy to the first wall), or null when it is not aiming. For drawing. */
-export function aimLineOf(r: Pick<DungeonRun, 'dodge'>, e: Pick<Enemy, 'x' | 'y' | 'aim' | 'windupMs' | 'kind'>, grid: NavGrid): { x1: number; y1: number; x2: number; y2: number } | null {
+export function aimLineOf(r: Pick<DungeonRun, 'dodge'>, e: Pick<Enemy, 'x' | 'y' | 'aim' | 'windupMs' | 'kind' | 'elder'>, grid: NavGrid): { x1: number; y1: number; x2: number; y2: number } | null {
   if (!e.aim || e.windupMs <= 0) return null;
-  const end = rayEnd(grid, e, e.aim.dx, e.aim.dy, e.kind === 'laser_sentinel' ? SENTINEL_BEAM_PX : ARROW_RANGE_PX);
+  const end = rayEnd(grid, e, e.aim.dx, e.aim.dy, e.kind === 'laser_sentinel' ? sentinelBeamPx(e) : ARROW_RANGE_PX);
   return { x1: e.x, y1: e.y, x2: end.x, y2: end.y };
 }
 
@@ -107,8 +110,10 @@ function unitTo(from: Point, to: Point): { dx: number; dy: number } {
   return d > 1e-6 ? { dx: (to.x - from.x) / d, dy: (to.y - from.y) / d } : { dx: 0, dy: 1 };
 }
 
-function meet(r: DungeonRun, type: string): void {
+function meet(r: DungeonRun, type: string, e: Enemy): void {
   if (!r.met.includes(type)) r.met.push(type);
+  // BOOK ELDERS (19 Dec D): a Cinder / Watcher Elder that noticed the player is met (as step.ts noteElder; finishRun writes it).
+  if (e.elder && !r.elderMet?.includes(e.kind)) r.elderMet = [...(r.elderMet ?? []), e.kind];
 }
 
 function bowmanTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
@@ -130,11 +135,11 @@ function bowmanTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     }
     const aim = e.aim ?? unitTo(e, p);
     const id = dg.nextId++;
-    dg.shots.push({ id, ownerId: e.id, by: e.kind, x: e.x, y: e.y, dx: aim.dx, dy: aim.dy, speed: ARROW_SPEED_PX_S, damage: rngInt(rng, stats.hitMin, stats.hitMax), leftPx: ARROW_RANGE_PX });
+    dg.shots.push({ id, ownerId: e.id, by: e.kind, x: e.x, y: e.y, dx: aim.dx, dy: aim.dy, speed: ARROW_SPEED_PX_S, damage: elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)), leftPx: ARROW_RANGE_PX });
     r.events.push({ t: 'shot', id, enemyId: e.id });
     delete e.aim;
     delete e.aimLocked;
-    e.cooldownMs = stats.attackEveryMs;
+    e.cooldownMs = elderRestMs(e);
     return;
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
@@ -143,7 +148,7 @@ function bowmanTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
     e.path = [];
     return;
   }
-  meet(r, 'skeleton');
+  meet(r, 'skeleton', e);
   const sees = lineOfSight(grid, e, p);
   if (sees && e.cooldownMs === 0 && d >= BOWMAN_CLOSE_PX && d <= BOWMAN_SHOOT_RANGE_PX) {
     e.windupMs = rangedWindupOf(r, e.kind);
@@ -224,7 +229,7 @@ function sentinelTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   }
   e.cooldownMs = Math.max(0, e.cooldownMs - TICK);
   if (dist(e, p) > SENTINEL_RANGE_PX || !lineOfSight(grid, e, p)) return;
-  meet(r, 'skeleton');
+  meet(r, 'skeleton', e);
   if (e.cooldownMs > 0) return;
   // Along its row or its column: the side the player is on most; if a wall is right there, the other axis.
   const dx = p.x - e.x;
@@ -232,12 +237,12 @@ function sentinelTick(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   const row = { dx: dx >= 0 ? 1 : -1, dy: 0 };
   const col = { dx: 0, dy: dy >= 0 ? 1 : -1 };
   for (const dir of Math.abs(dx) >= Math.abs(dy) ? [row, col] : [col, row]) {
-    const end = rayEnd(grid, e, dir.dx, dir.dy, SENTINEL_BEAM_PX);
+    const end = rayEnd(grid, e, dir.dx, dir.dy, sentinelBeamPx(e));
     if (dist(e, end) < 24) continue;
     const warn = rangedWindupOf(r, e.kind);
     const now = r.timeMs;
     const id = dg.nextId++;
-    dg.beams.push({ id, ownerId: e.id, x1: e.x, y1: e.y, x2: end.x, y2: end.y, warnAt: now, fireAt: now + warn, endAt: now + warn + BEAM_FIRE_MS, damage: rngInt(rng, stats.hitMin, stats.hitMax) });
+    dg.beams.push({ id, ownerId: e.id, x1: e.x, y1: e.y, x2: end.x, y2: end.y, warnAt: now, fireAt: now + warn, endAt: now + warn + BEAM_FIRE_MS, damage: elderHit(e, rngInt(rng, stats.hitMin, stats.hitMax)) });
     e.windupMs = warn;
     e.aim = dir;
     r.events.push({ t: 'windup', enemyId: e.id, ms: warn });

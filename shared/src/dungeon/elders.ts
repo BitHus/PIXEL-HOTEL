@@ -1,18 +1,19 @@
 // C-C ELDER VERSIONS (config/elders.ts, data shared/data/elders.json): on deep crypt floors ONE plain enemy (slime, skeleton or bat; since
-// 19 Dec B also a Wickling or a Tomb Ram; never a mimic, the boss, a bowman or a sentinel) becomes an ELDER: more hp, one harder hit and
+// 19 Dec B also a Wickling or a Tomb Ram, 19 Dec D an Ash Bowman or a Laser Sentinel; never a mimic or the boss) becomes an ELDER: more hp, one harder hit and
 // ONE changed move (creep: walks faster; quick_rest: swings again sooner; straight: never flutters off course; wide_burst: a Wickling's
-// burst reaches further; long_charge: a Tomb Ram's charge runs longer, its drawn lane too). Felled, it always drops a find from its kind's own table and gives
+// burst reaches further; long_charge: a Tomb Ram's charge runs longer, its drawn lane too; since 19 Dec D the Ash Bowman (quick_rest:
+// nocks the next arrow sooner) and the Laser Sentinel (long_beam: its beam and warning line reach further)). Felled, it always drops a find from its kind's own table and gives
 // ELDER_XP_MULT times the xp (step.ts kill). The pick uses its own rng salt, so the layout's rolls, the other enemies and chests stay.
 // Only a run started with `elders` (bank.ts startRun, ELDER_ENABLED) gets them. Pure.
 
 import elderData from '../../data/elders.json';
-import { ELDER_ENABLED, ELDER_TIER_ENABLED, ELDER_TIER_UNLOCK_KIND, ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, RAM_CHARGE_MAX_PX, WICKLING_BURST_PX, type EnemyKind } from '../config.ts';
+import { ELDER_ENABLED, ELDER_TIER_ENABLED, ELDER_TIER_UNLOCK_KIND, ELDER_XP_MULT, ELDERS_PER_FLOOR, ENEMIES, RAM_CHARGE_MAX_PX, SENTINEL_BEAM_PX, WICKLING_BURST_PX, type EnemyKind } from '../config.ts';
 import { floorRng, type FloorPlan } from './layoutCommon.ts';
 import type { Enemy } from './run.ts';
 import { enemyKey, seenCount } from '../seen.ts';
 import type { SeenMap } from '../types.ts';
 
-export type ElderMove = 'creep' | 'quick_rest' | 'straight' | 'wide_burst' | 'long_charge';
+export type ElderMove = 'creep' | 'quick_rest' | 'straight' | 'wide_burst' | 'long_charge' | 'long_beam';
 
 export interface ElderType {
   kind: EnemyKind;
@@ -26,7 +27,7 @@ export interface ElderType {
   restMult?: number;
   /** straight: the chance of a random flutter (the kind's own is used without it). */
   wander?: number;
-  /** wide_burst: multiplier on WICKLING_BURST_PX; long_charge: multiplier on RAM_CHARGE_MAX_PX. */
+  /** wide_burst: multiplier on WICKLING_BURST_PX; long_charge: multiplier on RAM_CHARGE_MAX_PX; long_beam: multiplier on SENTINEL_BEAM_PX. */
   reachMult?: number;
   line: string;
 }
@@ -111,6 +112,12 @@ export function wicklingBurstPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
 export function ramChargeMaxPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
   const t = elderOf(e);
   return t?.move === 'long_charge' ? Math.round(RAM_CHARGE_MAX_PX * (t.reachMult ?? 1)) : RAM_CHARGE_MAX_PX;
+}
+
+/** A Laser Sentinel's beam reach (px; the warning line shows the same): a Watcher Elder's reaches further (long_beam). */
+export function sentinelBeamPx(e: Pick<Enemy, 'kind' | 'elder'>): number {
+  const t = elderOf(e);
+  return t?.move === 'long_beam' ? Math.round(SENTINEL_BEAM_PX * (t.reachMult ?? 1)) : SENTINEL_BEAM_PX;
 }
 
 /** THE ELDER CRYPT (a harder run tier, every enemy an elder): open once the player has felled the Bone King (the Book's kill count in

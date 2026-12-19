@@ -743,14 +743,15 @@ export function newRun(o: NewRunOptions): DungeonRun {
   const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
   const tier = o.elders === true && o.elderTier === true;
-  const floor1 = o.elders ? applyElders(mobbed, o.seed, 1, tier) : mobbed;
+  // 19 Dec D: the elders come AFTER the bowmen / sentinels (as on deeper floors in step.ts), so a tier run's floor 1 bowman or sentinel is an elder too.
+  const elderOf1 = (p: typeof mobbed): typeof mobbed => (o.elders ? applyElders(p, o.seed, 1, tier) : p);
   const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
-  if (!o.dodge) return withLife({ ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs }, o);
+  if (!o.dodge) return withLife({ ...runFrom(o, elderOf1(mobbed), round, 'crypt'), ...daily, ...mobs }, o);
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
-  const d = applyDodge(floor1, o.seed, 1);
+  const d = applyDodge(mobbed, o.seed, 1);
   const slow = typeof o.dodge === 'object' && o.dodge.slow === true;
-  return withLife({ ...runFrom(o, d.plan, round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } }, o);
+  return withLife({ ...runFrom(o, elderOf1(d.plan), round, 'crypt'), ...daily, ...mobs, dodge: { shots: [], beams: [], emitters: d.emitters, nextId: 1, ...(slow ? { slow: true } : {}) } }, o);
 }
 
 /** D2 CRYPT LIFE: a run started with o.life gets the mark and floor 1's breakables (one wooden chest carved into them). */
