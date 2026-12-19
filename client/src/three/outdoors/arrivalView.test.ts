@@ -136,3 +136,27 @@ describe('L2e side-road arrival on the square', () => {
     for (const p of squareArrivalSpots()) expect(sideRoadAhead(p)).toBeNull();
   });
 });
+
+describe('TESTER 19 DEC D #2: the park / lakeside arrival is centred on you at a readable zoom', () => {
+  for (const [w, h] of [[412, 915], [360, 780], [1280, 800]] as const) {
+    it(`by the west road at ${w}x${h}: avatar in the middle band, zoom between the floor and the cap`, async () => {
+      const { createRoom, parkArrival } = await import('@pixel-hotel/shared');
+      const { frameLakeside, LAKE_ARRIVAL_MIN_ZOOM, ARRIVAL_MAX_ZOOM, LAKE_AVATAR_BAND } = await import('./arrivalView.ts');
+      const { freeArea } = await import('../core/freeArea.ts');
+      const room = createRoom(1, 'lakeside', 1, 1, 'lakeside');
+      const at = parkArrival(room);
+      expect(arrivalKeepsZoom(room)).toBe(true);
+      const rig = createCameraRig({ x: at.x / U, z: at.y / U });
+      rig.setSize(w, h);
+      const free = freeArea(w, h);
+      const z = frameLakeside(rig, room, at, free);
+      expect(z).toBeGreaterThanOrEqual(LAKE_ARRIVAL_MIN_ZOOM - 1e-6);
+      expect(z).toBeLessThanOrEqual(ARRIVAL_MAX_ZOOM + 1e-6);
+      const s = rig.toScreen(new THREE.Vector3(at.x / U, 1, at.y / U));
+      // Sideways in the middle (it sat at x 80 of 412 before), up and down inside the middle band.
+      expect(Math.abs(s.x - (free.x + free.w / 2))).toBeLessThan(free.w * 0.08);
+      expect(s.y).toBeGreaterThanOrEqual(free.y + free.h * LAKE_AVATAR_BAND - 2);
+      expect(s.y).toBeLessThanOrEqual(free.y + free.h * 0.62);
+    });
+  }
+});
