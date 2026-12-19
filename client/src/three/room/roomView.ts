@@ -18,12 +18,25 @@ import { barSteps, barStepMeshes, BAR_STEP_Y, type BarStep } from './barStep.ts'
 import { tavernLeanOn } from './shell/shellFlags.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
+import { isRugType, rugLifts } from './rugStack.ts';
 
 /** Surface height when the models do not name one (world units). */
 export const SURFACE_FALLBACK = 0.8;
 
 /** The height of a piece's top (units): the models' own number, else the data's `top.h` (FP1: shelves, cases, the mantel), else the fallback. */
 export const surfaceY = (typeId: string): number => SURFACE_Y[typeId] ?? (getFurnitureType(typeId).top ? getFurnitureType(typeId).top!.h / U : SURFACE_FALLBACK);
+
+/** RUG STACK 19 DEC: how high a rug's model rises above the floor (units), measured once per type. */
+const rugThickOf = new Map<string, number>();
+function rugThick(typeId: string): number {
+  let t = rugThickOf.get(typeId);
+  if (t === undefined) {
+    const type = getFurnitureType(typeId);
+    t = isRugType(typeId) ? Math.max(0, new THREE.Box3().setFromObject(furnitureModel(typeId, type.w, type.d)).max.y) : 0;
+    rugThickOf.set(typeId, t);
+  }
+  return t;
+}
 
 /** A hit on a wall face (FP1: any side): the run, the place along it (world px), and the height on the wall (units). */
 export interface WallHit {
@@ -182,18 +195,20 @@ export class RoomView3d {
 
   private syncModels(): void {
     const keep = new Set<number>();
+    // RUG STACK 19 DEC: a rug laid over an older rug lies on top of it (no z-fighting); its lift is part of the model key.
+    const lifts = rugLifts(this.items, this.room.id, rugThick);
     for (const item of this.items) {
       keep.add(item.uid);
       const under = item.onItemUid === null ? undefined : this.items.find((i) => i.uid === item.onItemUid);
       const rack = item.typeId === 'coat_rack' ? this.rackOutfits.get(item.uid) : undefined;
-      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}`;
+      const key = `${item.typeId}:${item.x}:${item.y}:${item.facing}:${item.onItemUid ?? ''}:${under ? `${under.x}:${under.y}:${under.facing}` : ''}:${item.rot ?? 0}:${item.wallSide ?? ''}:${item.z ?? 0}${rack ? ':' + rack.key : ''}:${lifts.get(item.uid) ?? 0}`;
       const had = this.models.get(item.uid);
       if (had?.key === key) continue;
       if (had) this.dropModel(had.model);
       const type = getFurnitureType(item.typeId);
       const model = rack ? outfitDummy3d(rack.look) : furnitureModel(item.typeId, type.w, type.d);
       const p = itemPose3d(this.room, item, type, under ? surfaceY(under.typeId) : null);
-      model.position.set(p.x, p.y, p.z);
+      model.position.set(p.x, p.y + (lifts.get(item.uid) ?? 0), p.z);
       const side = type.wall ? wallSideOf(item) : 'back';
       // TAVERN LOOK 13 DEC: the register on a bar turns its keys and window to the staff side (staffFacing.ts; look only).
       const staffYaw = type.wall ? null : staffFacingYaw(item.typeId, under);

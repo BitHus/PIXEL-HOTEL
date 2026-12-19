@@ -326,7 +326,9 @@ export function canPlace(
   if (rectsOverlap(fp, doorZoneRect(room))) return false;
   // The spots of the Inn doors stay free like the door zone (step MB-2).
   if (innDoorSpotRects(room).some((r) => rectsOverlap(fp, r))) return false;
-  if (!type.blocks) return true;
+  // RUG STACK 19 DEC (owner: nothing stands inside another thing): a rug still goes under and over furniture and other rugs (IDEAS
+  // E12), but never on a cell with a block stack or a plant, nor on the farm's fixed pieces: it would sit inside them.
+  if (!type.blocks) return ![...fixedBlockers(room), ...blockRects(room)].some((b) => rectsOverlap(fp, b));
   const blockers = roomBlockers(room, items, types);
   if (blockers.some((b) => rectsOverlap(fp, b))) return false;
   // FP1: furniture never lands on small decor that stands on the floor (move the candle first).
