@@ -26,6 +26,8 @@ export interface RareFx {
   core: PaletteName;
   /** The rank colour (halo, burst, glints). */
   rankColor: PaletteName;
+  /** the colour of the night aura, burst and glints: the rank colour, or a jewel heart's own */
+  auraColor: PaletteName;
   motes: RareMotes;
   /** Pulse speed (Hz); 0 = steady. */
   pulseHz: number;
@@ -150,7 +152,8 @@ export function rareFxOf(id: string): RareFx | null {
         emblem: row[0],
         theme: row[1],
         core: row[2],
-        rankColor: own ?? RARE_RANK_COLOR[rank],
+        rankColor: RARE_RANK_COLOR[rank],
+        auraColor: own ?? RARE_RANK_COLOR[rank],
         // rare is steady and quiet; ultra rare breathes and gives off motes; legendary breathes faster and always sparkles
         motes: hot ? (row[3] === 'none' ? 'sparks' : row[3]) : 'none',
         pulseHz: rank === 'legendary' ? 0.6 : hot ? 0.35 : 0,

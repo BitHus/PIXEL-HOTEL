@@ -180,7 +180,7 @@ export class RareBlocks3d {
   private paintAuras(t: number): void {
     for (const v of this.views) {
       if (v.aura < 0) continue;
-      this.c.set(paletteColor(v.fx.rankColor));
+      this.c.set(paletteColor(v.fx.auraColor));
       if (v.fx.rank === 'legendary') this.c.setHSL((t * 0.08 + v.spot.x * 0.05) % 1, 0.85, 0.6);
       // the aura is a light by night, a faint breath by day
       const k = (0.015 + 0.15 * this.night) * (v.fx.pulseHz > 0 ? rarePulse(v.fx, t, v.spot.x, v.spot.z) : 0.85);
@@ -193,7 +193,7 @@ export class RareBlocks3d {
   burst(x: number, y: number, z: number, id: string): void {
     const fx = rareFxOf(id);
     if (!fx) return;
-    const rank = col(fx.rankColor);
+    const rank = col(fx.auraColor);
     const theme = col(fx.theme);
     for (let i = 0; i < fx.burst; i++) {
       const a = (i / fx.burst) * Math.PI * 2 + Math.random() * 0.4;
@@ -228,7 +228,7 @@ export class RareBlocks3d {
       const kind = v.fx.motes;
       const ox = (Math.random() - 0.5) * S * 0.9;
       const oz = (Math.random() - 0.5) * S * 0.9;
-      const c = kind === 'sparks' ? (Math.random() < 0.5 ? col(v.fx.rankColor) : col('white')) : col(v.fx.theme);
+      const c = kind === 'sparks' ? (Math.random() < 0.5 ? col(v.fx.auraColor) : col('white')) : col(v.fx.theme);
       if (kind === 'embers') this.push({ x: v.spot.x + ox, y: v.spot.y + S, z: v.spot.z + oz, vx: 0, vy: 0.45 + Math.random() * 0.25, vz: 0, age: 0, life: 1.8, c, kind });
       else if (kind === 'flakes') this.push({ x: v.spot.x + ox, y: v.spot.y + S * 1.6, z: v.spot.z + oz, vx: 0.1, vy: -0.25, vz: 0, age: 0, life: 2.2, c, kind });
       else this.push({ x: v.spot.x + (Math.random() < 0.5 ? -0.5 : 0.5) * S, y: v.spot.y + S * (0.3 + Math.random() * 0.8), z: v.spot.z + (Math.random() < 0.5 ? -0.5 : 0.5) * S, vx: 0, vy: 0.05, vz: 0, age: 0, life: 0.9, c, kind });
