@@ -5,16 +5,19 @@
 // look, the caller saves it through api.setLook and answers with the look that was SAVED (a refused look comes back unchanged).
 // T15D-13 (18 Dec): the panel covered the room, so a wear / take off showed nothing. A fixed DRESSING ROW above the scrolling list:
 // a live figure (preview3d.ts, made on open, freed on close) beside the four outfit cards (2 x 2) and the line about the last piece.
+// 19 Dec: a calm SPARES view (toggle above the pieces: only pieces held more than once, the cell count = spares; nothing is sold) and
+// a MINE GEAR line (the worn forge pieces and what each does on the next mine visit; also on the tap line of such a piece).
 import './charMaker3d.css';
 import './wardrobe3d.css';
 import { CLOTHING_SETS, TIDY_ENABLED, TRAY_MAX, getClothing, lastTableProgress, type SeenMap, paletteColor, tidyLook, wornClothing, type AvatarLook, type Rank } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { mineGearLine } from '../../ui/itemCard.ts';
 import { clothingIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import { buildSlot } from '../../ui/slot.ts';
 import { rarityNameEl } from '../../ui/rarityName.ts';
 import { createLookPreview, type LookPreview } from './preview3d.ts';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, togglePiece, wardrobeGroups, wearOwnedSet, type Outfit } from './wardrobeModel3d.ts';
+import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, setLines, spareGroups, spareTotal, togglePiece, wardrobeGroups, wearOwnedSet, wornMineGear, type Outfit } from './wardrobeModel3d.ts';
 
 const RANK_WORD: Readonly<Record<Rank, string>> = { common: 'common', rare: 'rare', ultra_rare: 'ultra rare', legendary: 'legendary' };
 /** A second Save tap on a filled card within this time overwrites it. */
@@ -45,6 +48,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   const info = el('div', 'wd3d-info');
   info.setAttribute('aria-live', 'polite');
   const pieces = el('div', 'wd3d-pieces');
+  const mine = el('div', 'wd3d-info wd3d-mine');
+  const viewBar = el('div', 'wd3d-viewbar');
   const sets = el('div', 'wd3d-sets');
   const deed = el('div', 'wd3d-info');
   const coat = getClothing('last_table_waistcoat');
@@ -63,7 +68,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   const head = el('div', 'wd3d-head');
   head.append(figure, side);
   shell.frame.insertBefore(head, shell.body);
-  shell.body.append(deed, route, pieces, sets);
+  shell.body.append(deed, route, mine, viewBar, pieces, sets);
   let preview: LookPreview | null = null;
 
   let wardrobe: Readonly<Record<string, number>> = {};
@@ -71,6 +76,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
   let armed = -1;
   let armedAt = 0;
   let busy = false;
+  /** The spares view is on (reset to the full view on every open). */
+  let sparesOnly = false;
 
   const say = (text: string, node?: HTMLElement): void => {
     info.replaceChildren();
@@ -139,14 +146,50 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
     }
   };
 
+  const drawMine = (): void => {
+    mine.replaceChildren();
+    const gear = look ? wornMineGear(look) : [];
+    mine.hidden = gear.length === 0;
+    gear.forEach((g, i) => {
+      const c = getClothing(g.id);
+      const line = el('div', 'wd3d-mine-line');
+      line.append(rarityNameEl(c?.name ?? g.id, c?.rank ?? 'rare'), document.createTextNode(` · ${(mineGearLine(g.id) ?? '').replace(/^Worn in the mine: /, '')}`));
+      if (i === 0) line.prepend(el('span', 'wd3d-mine-head', 'Mine gear on: '));
+      mine.append(line);
+    });
+  };
+
+  const drawViewBar = (all: number): void => {
+    viewBar.replaceChildren();
+    if (all === 0 && !sparesOnly) return;
+    const mk = (label: string, on: boolean, spares: boolean): HTMLButtonElement => {
+      const b = el('button', `btn small wd3d-view${on ? ' on' : ''}`, label);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', String(on));
+      b.addEventListener('click', () => {
+        if (sparesOnly === spares) return;
+        sparesOnly = spares;
+        say(spares ? 'Spares: copies beyond the one you keep. They stay yours, for trading later.' : 'Tap a piece to wear it or take it off.');
+        drawPieces();
+      });
+      return b;
+    };
+    viewBar.append(mk('All', !sparesOnly, false), mk(`Spares ${all}`, sparesOnly, true));
+  };
+
   const drawPieces = (): void => {
     pieces.replaceChildren();
     if (!look) return;
-    for (const g of wardrobeGroups(wardrobe, look)) {
+    const all = wardrobeGroups(wardrobe, look);
+    const total = spareTotal(all);
+    if (total === 0) sparesOnly = false;
+    drawViewBar(total);
+    for (const g of sparesOnly ? spareGroups(all) : all) {
       const sec = el('section', 'wd3d-group');
       const grid = el('div', 'wd3d-grid');
       for (const p of g.pieces) {
-        const c = buildSlot({ cls: `wd3d-cell${p.worn ? ' worn' : ''}`, icon: clothingIconUrl(p.id), rank: p.rank, count: p.count, label: `${p.name}, ${p.count}${p.worn ? ', worn' : ''}` });
+        const shown = sparesOnly ? p.spares : p.count;
+        const c = buildSlot({ cls: `wd3d-cell${p.worn ? ' worn' : ''}`, icon: clothingIconUrl(p.id), rank: p.rank, count: shown, alwaysCount: sparesOnly, label: sparesOnly ? `${p.name}, ${p.spares} spare${p.worn ? ', worn' : ''}` : `${p.name}, ${p.count}${p.worn ? ', worn' : ''}` });
         c.title = `${p.name}: ${p.count} (${p.spares} spare)${p.worn ? ', worn' : ''}`;
         c.setAttribute('aria-pressed', String(p.worn));
         c.dataset.id = p.id;
@@ -156,7 +199,8 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
           if (!next) return;
           void put(next, (ok) => {
             const line = `${RANK_WORD[p.rank]}, ${p.count} ${p.count === 1 ? 'copy' : 'copies'}, ${p.spares} spare. `;
-            say(ok ? line + (p.worn ? 'Taken off.' : 'Wearing it.') : `${line}Cannot wear that now.`, rarityNameEl(p.name, p.rank));
+            const gear = ok && !p.worn ? mineGearLine(p.id) : null;
+            say(ok ? line + (p.worn ? 'Taken off.' : 'Wearing it.') + (gear ? ` ${gear}` : '') : `${line}Cannot wear that now.`, rarityNameEl(p.name, p.rank));
           });
         });
         grid.append(c);
@@ -213,6 +257,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
 
   const draw = (): void => {
     drawOutfits();
+    drawMine();
     drawPieces();
     drawSets();
   };
@@ -233,6 +278,7 @@ export function createWardrobePanel3d(parent: HTMLElement, d: WardrobeDeps): War
       wardrobe = w;
       look = { ...l };
       armed = -1;
+      sparesOnly = false;
       say('Tap a piece to wear it or take it off.');
       preview?.dispose();
       preview = createLookPreview('wd3d-preview', look, FIGURE_ZOOM);

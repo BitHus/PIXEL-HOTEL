@@ -5,7 +5,11 @@
 import {
   CLOTHING_SETS,
   getClothing,
+  MINE_GEAR,
+  MINE_GEAR_ENABLED,
   ownedClothing,
+  wornClothing,
+  type MineGear,
   SLOT_FIELD,
   setProgress,
   UNDERCLOTHES,
@@ -89,6 +93,32 @@ export function togglePiece(look: AvatarLook, id: string): AvatarLook | null {
   if (!c || c.slot === 'hair') return null;
   const slot = c.slot as WardrobeSlot;
   return look[fieldOf(slot)] === id ? takeOff(look, slot) : wearPiece(look, id);
+}
+
+// ---- SPARES VIEW (19 Dec): only the pieces held more than once, the spares counted (they will trade later; nothing is sold) ----
+
+/** The groups cut down to pieces with at least one spare; slots left empty are dropped. */
+export function spareGroups(groups: readonly WardrobeGroup[]): WardrobeGroup[] {
+  const out: WardrobeGroup[] = [];
+  for (const g of groups) {
+    const pieces = g.pieces.filter((p) => p.spares > 0);
+    if (pieces.length > 0) out.push({ ...g, pieces });
+  }
+  return out;
+}
+
+/** All spares in the wardrobe (copies beyond the one kept of each piece). */
+export function spareTotal(groups: readonly WardrobeGroup[]): number {
+  return groups.reduce((n, g) => n + g.pieces.reduce((m, p) => m + p.spares, 0), 0);
+}
+
+// ---- MINE GEAR WORN (19 Dec): the forge-made clothes whose effect counts on the next mine visit ----
+
+/** The mine gear pieces this look wears (data order), none when the switch is off: the same pieces mineWearOf sums at a mine start. */
+export function wornMineGear(look: AvatarLook, enabled: boolean = MINE_GEAR_ENABLED): MineGear[] {
+  if (!enabled) return [];
+  const worn = wornClothing(look);
+  return MINE_GEAR.filter((g) => worn.includes(g.id));
 }
 
 export interface SetLine {

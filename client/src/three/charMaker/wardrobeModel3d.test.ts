@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { CLOTHING_SETS, lookAllowed, ownedClothing, START_LOOK, STARTER_WARDROBE, type AvatarLook } from '@pixel-hotel/shared';
-import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece } from './wardrobeModel3d.ts';
+import fc from 'fast-check';
+import { CLOTHING_SETS, lookAllowed, mineWearOf, ownedClothing, START_LOOK, STARTER_WARDROBE, wornClothing, type AvatarLook } from '@pixel-hotel/shared';
+import { applyOutfit, captureOutfit, OUTFIT_SLOTS, outfitPieceCount, parseOutfits, setLines, spareGroups, spareTotal, storeOutfits, takeOff, togglePiece, wardrobeGroups, wearOwnedSet, wearPiece, wornMineGear } from './wardrobeModel3d.ts';
 
 const starter = (): Record<string, number> => Object.fromEntries(STARTER_WARDROBE.map((id) => [id, 1]));
 
@@ -98,5 +99,47 @@ describe('FH1 saved outfits', () => {
     expect(parseOutfits('not json')).toEqual([null, null, null, null]);
     expect(parseOutfits(null)).toHaveLength(OUTFIT_SLOTS);
     expect(parseOutfits(JSON.stringify([{ pieces: { wings: 'x' }, shirt: 1, legs: 1, shoes: 1 }]))[0]).toBeNull();
+  });
+});
+
+describe('19 Dec spares view + mine gear worn', () => {
+  it('the spares view keeps only pieces held more than once and counts every spare', () => {
+    const w = { ...starter(), tunic: 3, apron: 1, glowcap_helm: 2 };
+    const groups = wardrobeGroups(w, START_LOOK);
+    const spares = spareGroups(groups);
+    expect(spares.flatMap((g) => g.pieces).map((p) => p.id).sort()).toEqual(['glowcap_helm', 'tunic']);
+    expect(spares.every((g) => g.pieces.length > 0)).toBe(true);
+    expect(spareTotal(groups)).toBe(3);
+    expect(spareTotal(spares)).toBe(3);
+  });
+
+  it('no spares = an empty view and a total of 0', () => {
+    const groups = wardrobeGroups(starter(), START_LOOK);
+    expect(spareGroups(groups)).toEqual([]);
+    expect(spareTotal(groups)).toBe(0);
+  });
+
+  it('property: the spares view never adds a piece and keeps every spare', () => {
+    const ids = ['tunic', 'apron', 'glowcap_helm', 'padded_mine_coat', 'surefoot_boots'];
+    fc.assert(
+      fc.property(fc.array(fc.integer({ min: 0, max: 5 }), { minLength: ids.length, maxLength: ids.length }), (counts) => {
+        const w: Record<string, number> = { ...starter() };
+        ids.forEach((id, i) => { w[id] = counts[i]!; });
+        const groups = wardrobeGroups(w, START_LOOK);
+        const spares = spareGroups(groups);
+        const all = new Set(groups.flatMap((g) => g.pieces.map((p) => p.id)));
+        expect(spares.flatMap((g) => g.pieces).every((p) => all.has(p.id) && p.spares > 0)).toBe(true);
+        expect(spareTotal(spares)).toBe(spareTotal(groups));
+      }),
+    );
+  });
+
+  it('wornMineGear lists the worn forge pieces, the same set mineWearOf sums; none when off', () => {
+    const look: AvatarLook = { ...START_LOOK, hat: 'glowcap_helm', shoesStyle: 'surefoot_boots' };
+    expect(wornMineGear(look).map((g) => g.id)).toEqual(['glowcap_helm', 'surefoot_boots']);
+    const wear = mineWearOf(wornClothing(look))!;
+    expect(wear.glintPlus).toBe(wornMineGear(look).reduce((n, g) => n + (g.effect.glintPlus ?? 0), 0));
+    expect(wornMineGear(START_LOOK)).toEqual([]);
+    expect(wornMineGear(look, false)).toEqual([]);
   });
 });
