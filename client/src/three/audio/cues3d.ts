@@ -228,6 +228,30 @@ export function frogCroak(rng: Rng): CuePart[] {
   return parts;
 }
 
+/** ARTIST 18 DEC the guide frog's voice: 'happy' = a quick rising "ribbit" (two bright chirps), 'oops' = one low falling "hrm",
+ *  'hello' = a soft rising croak. Quieter than the lake frog (it sits right beside you). */
+export function frogVoice(kind: 'happy' | 'oops' | 'hello', rng: Rng): CuePart[] {
+  const hz = 210 + rng() * 30;
+  if (kind === 'happy') {
+    return [
+      { t: 'tone', wave: 'sine', f0: hz * 1.3, f1: hz * 2.1, s: 0.07, g: 0.028 },
+      { t: 'tone', wave: 'square', f0: hz * 0.65, f1: hz, s: 0.06, g: 0.006 },
+      { t: 'tone', wave: 'sine', f0: hz * 1.6, f1: hz * 2.6, s: 0.08, g: 0.026, delay: 0.1 },
+      { t: 'tone', wave: 'square', f0: hz * 0.8, f1: hz * 1.3, s: 0.06, g: 0.005, delay: 0.1 },
+    ];
+  }
+  if (kind === 'oops') {
+    return [
+      { t: 'tone', wave: 'sine', f0: hz * 0.9, f1: hz * 0.6, s: 0.16, g: 0.026 },
+      { t: 'tone', wave: 'square', f0: hz * 0.45, f1: hz * 0.3, s: 0.14, g: 0.006 },
+    ];
+  }
+  return [
+    { t: 'tone', wave: 'sine', f0: hz, f1: hz * 1.45, s: 0.11, g: 0.022 },
+    { t: 'tone', wave: 'square', f0: hz * 0.5, f1: hz * 0.72, s: 0.09, g: 0.005 },
+  ];
+}
+
 /** LW4 coast by day: one gull, a thin falling cry with a second shorter one. */
 export function gullCry(rng: Rng): CuePart[] {
   const hz = 1500 + rng() * 400;

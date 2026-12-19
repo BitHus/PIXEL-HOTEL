@@ -6,15 +6,14 @@ import {
   type BrewWait, type GuideV2State, type SquareTravelLine,
 } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
-import { pixelIcon } from '../../ui/pixelIcons.ts';
 import type { MoveMode } from '../core/moveMode.ts';
 import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
-import { HUD_ICON } from '../core/hudIcons.ts';
 import { guideDots, guideShort } from './guideDots.ts';
 import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
 import { guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
+import { createGuideFace } from './guideFace.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
 
@@ -57,8 +56,10 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   btn.setAttribute('aria-label', 'Guide: your next steps');
   const dot = el('i', 'g2-dot');
   dot.hidden = true;
-  btn.append(pixelIcon(HUD_ICON.firstSteps), dot);
   const text = el('span', 'g2-text');
+  // ARTIST 18 DEC: the disc is the guide FROG himself (guideFace.ts): he blinks, talks his lines, beams at what you do; big while he speaks.
+  const face = createGuideFace(text);
+  btn.append(face.el, dot);
   // LF6: step dots (o o o) instead of a percent; folded = a pill of 2 to 3 words beside the round button.
   const dotsRow = el('span', 'g2-dots');
   const short = el('span', 'g2-short');
@@ -139,6 +140,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const toggle = (): void => {
     open = !open;
     autoOpened = false;
+    if (open) face.hello();
     draw();
   };
   btn.addEventListener('click', toggle);
@@ -296,6 +298,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       short.textContent = cheerText;
     }
     card.classList.toggle('g2-cheer', cheerText !== null);
+    face.setBig(open || cheerText !== null);
     list.replaceChildren();
     if (open && phase === 'free') {
       for (const n of guideV2Next(state)) {
@@ -366,6 +369,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       // Slice A: the cheer and the next step sliding in are the card speaking (guideVoice.ts).
       guideSpeaksUntil(performance.now() + GUIDE_CHEER_MS + 450);
       cheerGems = 0;
+      face.cheer();
       if (last) draw();
       cheerTimer = window.setTimeout(() => {
         cheerText = null;
