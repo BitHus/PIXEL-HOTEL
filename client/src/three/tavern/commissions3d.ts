@@ -27,12 +27,19 @@ export interface Commissions3dHooks {
 
 const tz = (): number => new Date().getTimezoneOffset();
 
-/** The board prop: two posts, a plank board with a little roof and three pinned notes. Its feet at y 0, its face toward +z (the camera). */
+/** The island's grass lies this far below the tavern floor (world.ts outside group). */
+const BOARD_GROUND = 0.65;
+
+/** The board prop: two posts, a plank board with a little roof and three pinned notes. Floor level at y 0 (its feet in the grass below), its face toward +z (the camera). */
 function buildBoardProp(): THREE.Group {
   const g = new THREE.Group();
   g.name = 'commission-board';
-  box(g, 0.1, 1.15, 0.1, 'oak', -0.42, 0, 0);
-  box(g, 0.1, 1.15, 0.1, 'oak', 0.42, 0, 0);
+  // TC19-4 (artist 19 Dec): it stands outside the cut-away front wall, where the grass lies BOARD_GROUND below the floor: the posts go
+  // down into it on a flat stone each (they stopped at floor height and the board read as a floating panel).
+  for (const x of [-0.42, 0.42]) {
+    box(g, 0.1, 1.15 + BOARD_GROUND, 0.1, 'oak', x, -BOARD_GROUND, 0);
+    box(g, 0.24, 0.07, 0.24, 'tan', x, -BOARD_GROUND - 0.02, 0, 0.02);
+  }
   box(g, 0.86, 0.6, 0.06, 'walnut', 0, 0.42, 0.02);
   box(g, 1.0, 0.08, 0.22, 'rust', 0, 1.08, 0.02);
   const notes: [number, number, 'cream' | 'sand' | 'butter'][] = [

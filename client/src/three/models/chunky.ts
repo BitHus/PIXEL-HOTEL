@@ -405,18 +405,29 @@ function prepTable(g: THREE.Group, w: number, d: number): void {
 }
 
 function sink(g: THREE.Group): void {
-  rb(g, 0.84, 0.62, 0.72, 'oak', 0, 0, -0.04, 0.05);
-  rb(g, 0.62, 0.42, 0.06, 'clay', 0, 0.1, 0.3, 0.05);
-  sph(g, 0.045, brass(), 0.2, 0.36, 0.35);
-  rb(g, 0.92, 0.26, 0.8, iron('slate'), 0, 0.6, -0.04, 0.08, 2);
-  bx(g, 0.68, 0.02, 0.54, 'navy', 0, 0.845, -0.02, 0);
-  bx(g, 0.64, 0.03, 0.5, glass('sky', 0.75), 0, 0.85, -0.02, 0);
-  // A fat steel pump tap and two plates in the water.
-  cy(g, 0.07, 0.08, 0.44, iron('steel'), 0.28, 0.86, -0.32, 8);
-  rod(g, [0.28, 1.27, -0.34], [0.28, 1.27, -0.08], 0.05, iron('steel'), 8);
-  rod(g, [0.3, 1.32, -0.32], [0.08, 1.5, -0.32], 0.035, iron('steel'), 8);
-  sph(g, 0.05, 'crimson', 0.08, 1.5, -0.32);
-  for (const x of [-0.24, -0.1]) cy(g, 0.14, 0.14, 0.025, 'cream', x, 0.9, -0.08 + x * 0.3, 10).rotation.x = 0.5;
+  // TC19-5 (artist 19 Dec): the slate top, navy water and steel pump read as a plain BLUE BOX beside the garden door. Now an oak washstand
+  // with two plank doors, a carved sand-stone basin (a raised rim round a shallow pool), a walnut hand pump with a brass spout, a bucket.
+  rb(g, 0.84, 0.6, 0.72, 'oak', 0, 0, -0.04, 0.05);
+  for (const s of [-1, 1]) {
+    rb(g, 0.34, 0.42, 0.06, 'walnut', s * 0.19, 0.1, 0.3, 0.03);
+    sph(g, 0.04, brass(), s * 0.06, 0.34, 0.35);
+  }
+  rb(g, 0.92, 0.1, 0.8, 'walnut', 0, 0.58, -0.04, 0.03);
+  rb(g, 0.88, 0.12, 0.76, 'sand', 0, 0.68, -0.04, 0.04);
+  for (const z of [-0.36, 0.28]) rb(g, 0.88, 0.12, 0.12, 'sand', 0, 0.78, z, 0.04);
+  for (const s of [-1, 1]) rb(g, 0.12, 0.12, 0.6, 'sand', s * 0.38, 0.78, -0.04, 0.04);
+  bx(g, 0.64, 0.02, 0.52, 'tan', 0, 0.8, -0.04, 0);
+  bx(g, 0.62, 0.02, 0.5, glass('cyan', 0.6), 0, 0.84, -0.04, 0);
+  // The pump on the back rim: a walnut post, a brass cap and spout over the water, a walnut lever with a brass knob.
+  rb(g, 0.14, 0.5, 0.14, 'walnut', 0.24, 0.9, -0.36, 0.04);
+  rb(g, 0.18, 0.07, 0.18, brass(), 0.24, 1.4, -0.36, 0.03);
+  rod(g, [0.24, 1.24, -0.3], [0.24, 1.16, -0.1], 0.045, brass(), 8);
+  rod(g, [0.24, 1.44, -0.36], [0.02, 1.6, -0.36], 0.035, 'walnut', 8);
+  sph(g, 0.05, brass(), 0.02, 1.6, -0.36);
+  // A wooden bucket in the basin and two plates leaning on the front rim.
+  cy(g, 0.12, 0.1, 0.18, 'oak', -0.2, 0.84, -0.18, 10);
+  cy(g, 0.125, 0.125, 0.03, 'walnut', -0.2, 0.96, -0.18, 10);
+  for (const x of [-0.06, 0.08]) cy(g, 0.12, 0.12, 0.025, 'cream', x, 0.9, 0.14, 10).rotation.x = 0.5;
 }
 
 // ---------- home ----------
