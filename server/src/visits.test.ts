@@ -57,6 +57,7 @@ const ALLOWED_KEYS = new Set([
   'skin', 'hair', 'hairStyle', 'top', 'shirt', 'bottoms', 'legs', 'shoes', 'hat', 'outer',
   'kind', 'level', 'shape', 'w', 'h', 'floorStyle', 'floorCells', 'wallStyle', 'blocks', 'plants',
   'uid', 'typeId', 'x', 'y', 'facing', 'onItemUid', 'on', 'seed', 'plantedAt', 'readyAt', 'with',
+  'shown', 'rec', 'cm', 'g', // SHOWCASES FOR VISITORS (19 Dec): shelf ids + the plaque's one record
 ]);
 const CELL = /^-?\d+,-?\d+$/;
 function strayKeys(v: unknown, out: string[] = []): string[] {
@@ -198,6 +199,26 @@ describe('the room view (pure, leak tests)', () => {
     const state = hostState('Sl0t Slut');
     const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
     expect(buildRoomView(state, hotel.id, 1)!.owner.name).toBe(FALLBACK_NAME);
+  });  it('SHOWCASES FOR VISITORS: a shelf shows its checked ids, a plaque its ONE record; no other fish record, no bag count', () => {
+    const state = hostState();
+    const hotel = state.rooms.find((r) => r.kind === 'hotel')!;
+    state.player.fishRecords = { mudfin: { cm: 15, g: 120, at: 5 }, reed_minnow: { cm: 9, g: 40, at: 6 } };
+    state.items.push(
+      { uid: 90_010, typeId: 'curio_shelf', ownerId: state.player.id, roomId: hotel.id, x: 96, y: 0, facing: 'down', onItemUid: null, shown: { ids: ['pearl', '<b>', null] } },
+      { uid: 90_011, typeId: 'best_catch_plaque', ownerId: state.player.id, roomId: hotel.id, x: 200, y: 0, facing: 'down', onItemUid: null, shown: { ids: ['mudfin'] } },
+      { uid: 90_012, typeId: 'best_catch_plaque', ownerId: state.player.id, roomId: hotel.id, x: 260, y: 0, facing: 'down', onItemUid: null, shown: { ids: ['pike_nobody_caught'] } },
+    );
+    const view = buildRoomView(state, hotel.id, 1)!;
+    const by = (uid: number) => view.items.find((i) => i.uid === uid)!;
+    expect(by(90_010).shown).toEqual(['pearl', null, null]);
+    expect(by(90_010).rec).toBeUndefined();
+    expect(by(90_011).shown).toEqual(['mudfin']);
+    expect(by(90_011).rec).toEqual({ cm: 15, g: 120 });
+    expect(by(90_012).shown).toBeUndefined();
+    expect(by(90_001).shown).toBeUndefined();
+    expect(JSON.stringify(view)).not.toContain('reed_minnow');
+    expect(JSON.stringify(view)).not.toMatch(/[<>]/);
+    expectNoLeak(view);
   });
 });
 

@@ -10,7 +10,8 @@ import { doorZoneRect, getRoomShape, type Plant, type Room } from '../room.ts';
 import type { FurnitureItem, Point } from '../types.ts';
 import { parseSpaceId, type LiveSpaceId } from './live.ts';
 import { liveRoomSpace, type LiveSpaceDef } from './liveSpace.ts';
-import type { RoomView } from './protocol.ts';
+import type { RoomView, RoomViewItem } from './protocol.ts';
+import { isShowableId, showKindOf, showSlotsOf, visitShowcaseView, type ShowcaseView } from '../showcase.ts';
 
 /** The room id a visited room gets on the visitor's screen (a data room: negative, never saved; the square is -100, the carnival -101). */
 export const VISIT_ROOM_ID = -200;
@@ -37,6 +38,46 @@ const knownType = (lookup: FurnitureLookup) => (typeId: string): boolean => {
 };
 
 /** The Room and placed items of a view, ready for the room view and the nav grid; null = a kind or shape this build cannot show. */
+/**
+ * SHOWCASES FOR VISITORS (19 Dec): the shown ids of a view item, checked (a showcase type of this build, at most its slots, each id a thing
+ * that kind may show, else an empty slot); undefined when nothing is shown or the piece is no showcase.
+ */
+export function viewShown(i: Pick<RoomViewItem, 'typeId' | 'shown'>): { ids: (string | null)[] } | undefined {
+  if (!Array.isArray(i.shown)) return undefined;
+  let kind: ReturnType<typeof showKindOf> = null;
+  try {
+    kind = showKindOf(i.typeId);
+  } catch {
+    return undefined;
+  }
+  if (!kind) return undefined;
+  const ids = Array.from({ length: showSlotsOf(i.typeId) }, (_, n) => {
+    const s = i.shown?.[n];
+    return typeof s === 'string' && isShowableId(kind, s) ? s : null;
+  });
+  return ids.some((s) => s !== null) ? { ids } : undefined;
+}
+
+/** The plaque record of a view item when it is a sane one (positive, finite); else null. */
+const viewRecord = (r: RoomViewItem['rec']): { cm: number; g: number } | null =>
+  r && Number.isFinite(r.cm) && r.cm > 0 ? { cm: r.cm, g: Number.isFinite(r.g) && r.g > 0 ? r.g : 0 } : null;
+
+/** The read-only showcase views of a visited room's pieces, by uid (what the visitor's panel and the room's shelves show). */
+export function visitShowcases(view: RoomView, items: readonly FurnitureItem[]): Map<number, ShowcaseView> {
+  const recs = new Map(view.items.map((i) => [i.uid, viewRecord(i.rec)] as const));
+  const out = new Map<number, ShowcaseView>();
+  for (const item of items) {
+    let v: ShowcaseView | null = null;
+    try {
+      v = visitShowcaseView(item, recs.get(item.uid) ?? null);
+    } catch {
+      v = null;
+    }
+    if (v) out.set(item.uid, v);
+  }
+  return out;
+}
+
 export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: FurnitureLookup = getFurnitureType): { room: Room; items: FurnitureItem[] } | null {
   const v = view.room;
   if (!LIVE_ROOM_KINDS.includes(v.kind)) return null;
@@ -70,6 +111,8 @@ export function roomFromView(view: RoomView, id = VISIT_ROOM_ID, lookup: Furnitu
     uids.add(i.uid);
     const item: FurnitureItem = { uid: i.uid, typeId: i.typeId, ownerId: 0, roomId: id, x: i.x, y: i.y, facing: i.facing, onItemUid: i.onItemUid };
     if (i.on === false) item.on = false;
+    const shown = viewShown(i);
+    if (shown) item.shown = shown;
     items.push(item);
   }
   // A piece on a surface that did not come along goes too (it would float).

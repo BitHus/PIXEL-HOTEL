@@ -12,7 +12,7 @@ import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
-import type { FurnitureItem, MaterialId, Point, Rank } from './types.ts';
+import type { FishRecord, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
 
 export type ShowKind = 'items' | 'fish';
 
@@ -130,11 +130,39 @@ export interface PlaqueView {
 export function plaqueView(state: Pick<GameState, 'player'>, item: Pick<FurnitureItem, 'typeId' | 'shown'>): PlaqueView | null {
   if (showKindOf(item.typeId) !== 'fish') return null;
   const id = shownIds(item)[0];
-  const r = id ? state.player.fishRecords?.[id] : undefined;
-  const type = id ? FISH_TYPES.find((f) => f.id === id) : undefined;
-  if (!id || !r || !type) return null;
-  const g = r.g || fishWeightG(id, r.cm) || 0;
+  return id ? plaqueOf(id, state.player.fishRecords?.[id]) : null;
+}
+
+/** The plaque of one species from its record (cm, g); null for an unknown species or no record. */
+export function plaqueOf(id: string, r: Pick<FishRecord, 'cm' | 'g'> | null | undefined): PlaqueView | null {
+  const type = FISH_TYPES.find((f) => f.id === id);
+  if (!r || !type || !Number.isFinite(r.cm) || r.cm <= 0) return null;
+  const g = (Number.isFinite(r.g) && r.g > 0 ? r.g : 0) || fishWeightG(id, r.cm) || 0;
   return { id, name: type.name, rank: type.rank, cm: r.cm, g, line: `${r.cm} cm${g > 0 ? `, ${formatWeight(g)}` : ''}` };
+}
+
+/** True when `id` may stand on a showcase of this kind (a bag material on a shelf, a known species on a plaque). */
+export function isShowableId(kind: ShowKind, id: string): boolean {
+  return kind === 'items' ? isMaterialId(id) : FISH_TYPES.some((f) => f.id === id);
+}
+
+/**
+ * SHOWCASES FOR VISITORS (19 Dec): what a VISITOR sees of a host's showcase piece (a visited room, shared/src/net/visitRoom.ts). The same
+ * view as the host's, read only: no choices, `visit` true. `record` = the plaque species' record the host's room view carried. Null for a
+ * piece that is not a showcase.
+ */
+export function visitShowcaseView(item: Pick<FurnitureItem, 'uid' | 'typeId' | 'shown'>, record?: Pick<FishRecord, 'cm' | 'g'> | null): ShowcaseView | null {
+  const kind = showKindOf(item.typeId);
+  if (!kind) return null;
+  const first = shownIds(item)[0];
+  const plaque = kind === 'fish' && first ? plaqueOf(first, record) : null;
+  const slots = shownIds(item).map((id): ShownThing | null => {
+    if (id === null || !isShowableId(kind, id)) return null;
+    if (kind === 'fish') return plaque ? { id, name: plaque.name, rank: plaque.rank } : null;
+    const m = getMaterialType(id as MaterialId);
+    return { id, name: m.name, rank: m.rank };
+  });
+  return { uid: item.uid, typeId: item.typeId, kind, slots, plaque, choices: [], visit: true };
 }
 
 /** One choice in the showcase panel. */
@@ -204,6 +232,8 @@ export interface ShowcaseView {
   plaque: PlaqueView | null;
   /** What may go on it now. */
   choices: ShowChoice[];
+  /** True = someone else's piece seen on a visit: look only (visitShowcaseView). */
+  visit?: boolean;
 }
 
 export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: number): ShowcaseView | null {

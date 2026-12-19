@@ -2,7 +2,7 @@
 // never a spread), so nothing private can ride along: no wallet, inventory, bag, hotbar, ledger, tavern state, run, quests, other rooms,
 // account or player ids. Only what is needed to DRAW the room: floor, walls, placed furniture, blocks, plants, the owner's look and display name.
 
-import { cleanDisplayName, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
+import { cleanDisplayName, DISPLAY_NAME_MAX, publicNameAllowed, roomScore, showKindOf, viewShown, type AvatarLook, type Facing, type GameState, type Room, type RoomKind } from '@pixel-hotel/shared';
 
 /** Bump when the shape below changes. */
 export const ROOM_VIEW_VERSION = 1;
@@ -18,6 +18,10 @@ export interface RoomViewItem {
   facing: Facing;
   onItemUid: number | null;
   on?: boolean;
+  /** SHOWCASES FOR VISITORS (19 Dec): what a curio shelf / plaque shows (checked ids, empty slot = null). */
+  shown?: (string | null)[];
+  /** The plaque's ONE species record (cm, g); never the rest of the host's fish book. */
+  rec?: { cm: number; g: number };
 }
 
 export interface RoomViewPlant {
@@ -101,6 +105,13 @@ export function buildRoomView(state: GameState, roomId: number, savedAt: number)
     if (i.roomId !== room.id || !id(i.typeId) || !FACINGS.includes(i.facing)) continue;
     const item: RoomViewItem = { uid: num(i.uid), typeId: i.typeId, x: num(i.x), y: num(i.y), facing: i.facing, onItemUid: typeof i.onItemUid === 'number' ? i.onItemUid : null };
     if (i.on === false) item.on = false;
+    const shown = viewShown({ typeId: i.typeId, shown: Array.isArray(i.shown?.ids) ? i.shown.ids : undefined });
+    if (shown) {
+      item.shown = shown.ids;
+      const fish = shown.ids[0];
+      const r = fish && showKindOf(i.typeId) === 'fish' ? state.player.fishRecords?.[fish] : undefined;
+      if (r && num(r.cm) > 0) item.rec = { cm: num(r.cm), g: Math.max(0, num(r.g)) };
+    }
     items.push(item);
   }
   let stars = 1;
