@@ -12,6 +12,7 @@
 import { familyCell, formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import { BLOCK_LOOK_DATA } from './blockLooks.ts';
 import { GEM_RAMPS, isGemKind } from './gemLooks.ts';
+import { HEARTS, isHeartKind } from './gemHearts.ts';
 
 export type RareEmblem = 'cracks' | 'flake' | 'facets' | 'glyph' | 'rivets' | 'vein' | 'bubble' | 'moss' | 'star' | 'glint';
 export type RareMotes = 'embers' | 'flakes' | 'sparks' | 'motes' | 'none';
@@ -140,12 +141,16 @@ export function rareFxOf(id: string): RareFx | null {
       const gemRow = isGemKind(gem) ? (['glint', GEM_RAMPS[gem].light, 'white', 'sparks'] as const) : undefined;
       const row = TABLE[id] ?? gemRow ?? (work ? WORK_FX[work] : undefined) ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
       const hot = rank !== 'rare';
+      // JEWEL HEARTS 19 DEC (tester round 3 H1: the magenta rank aura turned Tarnwater violet and Stillfrost lilac at night): a jewel's night
+      // aura, burst and glints are its heart's own colour
+      const heart = BLOCK_LOOK_DATA[id]?.heart;
+      const own = isHeartKind(heart) ? HEARTS[heart].light : null;
       out = {
         rank,
         emblem: row[0],
         theme: row[1],
         core: row[2],
-        rankColor: RARE_RANK_COLOR[rank],
+        rankColor: own ?? RARE_RANK_COLOR[rank],
         // rare is steady and quiet; ultra rare breathes and gives off motes; legendary breathes faster and always sparkles
         motes: hot ? (row[3] === 'none' ? 'sparks' : row[3]) : 'none',
         pulseHz: rank === 'legendary' ? 0.6 : hot ? 0.35 : 0,

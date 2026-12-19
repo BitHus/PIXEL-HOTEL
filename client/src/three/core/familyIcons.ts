@@ -82,6 +82,8 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   // LR1 Legendary Road, R13 block renders and their seed pods.
   'sunstone', 'starcore', 'tidestone', 'hearthstar', 'moonwell',
   'sunstone_seed', 'starcore_seed', 'tidestone_seed', 'hearthstar_seed', 'moonwell_seed',
+  // JEWEL HEARTS 19 DEC (tester round 3 M5: the bag showed loose code diamonds): the six jewels' baked cube renders (block-icon-bake.mjs)
+  'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost',
   // DB-3 (15 Dec): the D7 toy blocks (keepsake charms: a door, a ball, a campfire) and their seed pods
   'toy_door', 'kick_ball', 'campfire_block', 'toy_door_seed', 'kick_ball_seed', 'campfire_block_seed',
   // D16 block shapes (e2e/tools/block-icon-bake.mjs --ids=..., blockIconBake.ts bakes the shape mesh, 15 Dec; were code placeholders)

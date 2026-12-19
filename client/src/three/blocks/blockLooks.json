@@ -124,11 +124,11 @@
   "rime": { "gem": "crystal", "pattern": "crystal", "base": "white", "detail": "cyan", "top": "white", "overlay": "rime", "shine": 0.7 },
   "cinder": { "pattern": "cobble", "base": "ink", "detail": "dusk", "top": "night", "mortar": "orange", "overlay": "embers", "glow": 0.9, "glowOnly": ["orange", "butter"], "light": true },
   "gilt": { "gem": "topaz", "pattern": "nodule", "base": "gold", "detail": "butter", "top": "butter", "mortar": "rust", "shine": 0.9 },
-  "_jewels": "RB2 / RB5 JEWEL BLOCKS (shared/src/jewels.ts): set at the carpentry bench; the gem cut of GEM_LOOKS (gemLooks.ts), Sunvault with the sunburst set in the cut",
-  "cinderheart": { "gem": "ruby", "base": "red", "detail": "rose", "top": "red", "shine": 0.85 },
-  "tarnwater": { "gem": "sapphire", "base": "navy", "detail": "cyan", "top": "navy", "shine": 0.85 },
-  "fernlight": { "gem": "emerald", "base": "green", "detail": "lime", "top": "green", "shine": 0.85 },
-  "honeyknot": { "gem": "topaz", "base": "orange", "detail": "gold", "top": "orange", "shine": 0.85 },
-  "sunvault": { "gem": "topaz", "pattern": "sunburst", "base": "gold", "detail": "butter", "top": "gold", "shine": 0.9 },
-  "stillfrost": { "gem": "crystal", "base": "silver", "detail": "cyan", "top": "silver", "shine": 0.95, "opacity": 0.74 }
+  "_jewels": "RB2 / RB5 JEWEL BLOCKS (shared/src/jewels.ts): set at the carpentry bench; the gem cut of GEM_LOOKS (gemLooks.ts), JEWEL HEARTS 19 DEC: each its own glowing heart (gemHearts.ts)",
+  "cinderheart": { "gem": "ruby", "heart": "ember", "base": "red", "detail": "rose", "top": "red", "shine": 0.85 },
+  "tarnwater": { "gem": "sapphire", "heart": "tide", "base": "navy", "detail": "cyan", "top": "navy", "shine": 0.85 },
+  "fernlight": { "gem": "emerald", "heart": "fern", "base": "green", "detail": "lime", "top": "green", "shine": 0.85 },
+  "honeyknot": { "gem": "topaz", "heart": "leaf", "base": "orange", "detail": "gold", "top": "orange", "shine": 0.85 },
+  "sunvault": { "gem": "topaz", "heart": "vault", "base": "gold", "detail": "butter", "top": "gold", "shine": 0.9 },
+  "stillfrost": { "gem": "crystal", "heart": "frost", "base": "silver", "detail": "cyan", "top": "silver", "shine": 0.95, "opacity": 0.74 }
 }
