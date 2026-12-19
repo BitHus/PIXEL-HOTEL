@@ -15,7 +15,7 @@ import '../../ui/surveyCard.css';
 import * as THREE from 'three';
 import {
   CATCH_TYPES, LAND_DOOR_TARGET, FIRST_TEN_STEPS, GEMS_GAIN_ID, GUIDE_V2_KEY, bonusGuideV2, guideV2Current, guideV2ForPlayer, guideV2Forced, guideV2Step, parseGuideV2, serializeGuideV2, skipGuideV2, skipGuideV2Forced, skipGuideV2All,
-  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, pickUpgradeCost, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
+  starterSeedsFor, tickGuideV2, replayGuideV2, guideV2Finished, brewCards, type GuideV2State, LEVEL_TOTAL_XP, MINE_UNLOCK_LEVEL, firstTenGoal, getFurnitureType, getMaterialType, rodUpgradeCost, pickUpgradeCost, mineGearCost, mineGearName, surveyUnlocked, guestsTrayCanServe, guidePointerKind,
   guideAutoEvents, guideBrewWait, brewWaitPoints, type BrewWait, guideStock, guideWaiting, newEntries, pointsFree, travelGuide, squarePointerAt, xpForNextLevel,
   barrelStateEvents, barrelStepsAside, BREW_STILL_LINE, GUIDE_COLLECT_STEP, guideV2CurrentAside, LAND_DEED_KEY, GUIDE_TURN_STEP, skipTurnStep, turnAdd, turnedEnough, turnStepLapses, guideV2CanDoNow, landDeedDue, onOwnLand, isDrinkId, isFoodId,
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
@@ -67,7 +67,7 @@ import type { Panels } from '../../ui/panels.ts';
 import { createQuestPanel } from '../../ui/questPanel.ts';
 import { createSkillsPanel } from '../../ui/skillsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { createWorkshopPanel, gearEffect, pickUpgradeEffect, pieceEffect, recipeName, rodUpgradeEffect } from '../../ui/workshopPanel.ts';
+import { createWorkshopPanel, gearEffect, mineGearEffect, pickUpgradeEffect, pieceEffect, recipeName, rodUpgradeEffect } from '../../ui/workshopPanel.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 
 export interface Progress3dHooks {
@@ -215,6 +215,19 @@ export function setupProgress3d(h: Progress3dHooks) {
         audio3d.day('fit'); // 19 DEC SOUND
       }
       toast(ok ? `${u.name}: fitted to your pickaxe.` : 'You need more for this.');
+      await after();
+    },
+    // M-E: a mine gear piece (mineGear.ts), the same GameAPI.forge call; one wardrobe copy comes in (wear it from the Wardrobe).
+    mineGear: async (g) => {
+      const name = mineGearName(g);
+      const uses = Object.entries(mineGearCost(g)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
+      if (!(await confirmBuy(ui, { name, detail: `${mineGearEffect(g)} Uses ${uses}.`, price: null, yes: 'Make' }))) return;
+      const ok = await api.forge(g.id);
+      if (ok) {
+        popups.show(ok);
+        haptic('craft');
+      }
+      toast(ok ? `${name}: in your wardrobe. Wear it in the mine.` : 'You need more for this.');
       await after();
     },
     // SH7 + GP3-3: the Bench tab; the refresh hands the panel the player with the new bench notes.

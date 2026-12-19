@@ -263,3 +263,4 @@ export * from './config/snow.ts';
 export * from './config/runTally.ts';
 export * from './config/rodUpgrades.ts';
 export * from './config/pickUpgrades.ts';
+export * from './config/mineGear.ts';

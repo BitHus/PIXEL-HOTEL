@@ -1,4 +1,4 @@
-import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, glintBlocksOf, MINE_BLOCKS, RUN_BAG_SLOTS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
+import { blockAt, digCellCenter, DUNGEON_BLOCK, getMaterialType, getMineBlock, runGlintBlocks, MINE_BLOCKS, RUN_BAG_SLOTS, type DungeonRun, type MaterialId, type RunBag } from '@pixel-hotel/shared';
 
 // Use the same non-filler nodes that glint in the mine. Several stacks of one material count once.
 const ores = new Set(MINE_BLOCKS.flatMap((b) => b.drop && !b.filler && !b.unbreakable ? [b.drop.item] : []));
@@ -67,7 +67,7 @@ export function prospectBlocked(run: DungeonRun, pair = orePair(run.bag)): strin
 export function nextProspect(run: DungeonRun, visible: ReadonlySet<number>): number | null {
   const pair = orePair(run.bag);
   if (!run.dig || pair.length === 2 || !visible.size || prospectBlocked(run, pair)) return null;
-  const reach = glintBlocksOf(run.player.skill) * DUNGEON_BLOCK;
+  const reach = runGlintBlocks(run.player) * DUNGEON_BLOCK; // M-E: the Glowcap helm too
   // The HUD polls while walking. Skip the flood fill when there is no candidate in the light.
   const candidates = new Set<number>();
   for (const cell of visible) {

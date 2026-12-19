@@ -29,6 +29,8 @@ export interface MineSimOptions {
   /** Simulated play time (ms of run time); default one hour. */
   ms?: number;
   gear?: GearId[];
+  /** M-E: worn clothing ids (the mine gear acts on them); missing = none. */
+  worn?: string[];
   /** The bot takes an ore or rare block whose dig cost from where it stands is at most this (default MINE_SIM_DETOUR). */
   detourMax?: number;
   /** RT3: every cave visit carries this seam (caveGen lays its vein on the seam depth). */
@@ -71,8 +73,8 @@ export const MINE_SIM_DETOUR = 16;
 const MINE_SIM_STALL_MS = 20_000;
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean): DungeonRun {
-  const o = { seed, xp: 0, gear, potions: 0 };
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = []): DungeonRun {
+  const o = { seed, xp: 0, gear, potions: 0, worn };
   return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}) }) : newDigRun(o);
 }
 
@@ -145,14 +147,14 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
   const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0 };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally));
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();

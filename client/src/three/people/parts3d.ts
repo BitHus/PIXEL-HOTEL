@@ -660,3 +660,6 @@ Object.assign(HATS, { candle_crown: HATS.flower_crown! });
 Object.assign(OUTER, { ember_shawl: OUTER.cloak! });
 // MI-16 faces and footwear: the old Blender body maps the mason's apron to the belt and the herald's sash to the tabard.
 Object.assign(OUTER, { mason_apron: OUTER.belt!, herald_sash: OUTER.tabard! });
+// M-E mine gear: the old Blender body maps the glowcap helm to the miner lamp cap and the padded mine coat to the tabard.
+Object.assign(HATS, { glowcap_helm: HATS.miner_lamp_cap! });
+Object.assign(OUTER, { padded_mine_coat: OUTER.tabard! });

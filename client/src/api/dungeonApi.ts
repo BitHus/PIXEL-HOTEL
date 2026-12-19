@@ -12,6 +12,10 @@ import {
   isRodUpgradeId,
   applyPickUpgrade,
   isPickUpgradeId,
+  applyMineGear,
+  isMineGearId,
+  type MineGearId,
+  wornClothing,
   smelt,
   startMine,
   noteMineDepth,
@@ -131,7 +135,7 @@ export const dungeonApi = {
     // MINE CAVES slice 2: the Debug toggle (Settings -> Debug: Start cave mine) swaps the new visit for a cave run while the live flag is off (on since slice 3).
     if (!MINE_CAVES_ENABLED && caveMineDebug()) {
       const p = h.state.player;
-      r.run = newCaveRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p) });
+      r.run = newCaveRun({ seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(h.state.look) });
     }
     h.commit({ ...h.hintDone(r.state, MINE_HINT), run: r.run });
     h.runPaused = false;
@@ -144,7 +148,14 @@ export const dungeonApi = {
     return next ? h.commitGains(next) : null;
   },
 
-  async forge(h: LocalGameAPI, piece: GearId): Promise<GainList | null> {
+  async forge(h: LocalGameAPI, piece: GearId | MineGearId): Promise<GainList | null> {
+    // M-E: a mine gear id (mineGear.json) makes one wardrobe copy of that clothing piece: a bar + mine finds through the ledger.
+    if (isMineGearId(piece)) {
+      const made = applyMineGear(h.state, piece, h.now());
+      if (!made) return null;
+      h.commit(made);
+      return [gain(piece)];
+    }
     // F-A: a rod fitting id (rodUpgrades.json) goes through the same Forge call: bars + fish + thing through the ledger.
     // M-C: a pick fitting id (pickUpgrades.json) too: bars + mine finds through the ledger.
     const fitting = isRodUpgradeId(piece) || isPickUpgradeId(piece);

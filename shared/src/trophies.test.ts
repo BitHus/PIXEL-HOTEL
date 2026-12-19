@@ -7,9 +7,10 @@ import { carnivalPool } from './carnivalPrizes.ts';
 import { CLAW_PRIZES } from './claw.ts';
 import { CLOTHING } from './clothing.ts';
 import { commissionPool } from './commissions.ts';
-import { CLAW_ENABLED, DUNGEON_ROUND, REALM_GEN, TIDY_ENABLED, TRAY_MAX, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
+import { CLAW_ENABLED, DUNGEON_ROUND, MINE_GEAR_ENABLED, REALM_GEN, TIDY_ENABLED, TRAY_MAX, TROPHIES_ENABLED, TROPHY_BARREL_STEPS } from './config.ts';
 import { RECIPES } from './crafting.ts';
 import { LOOT_TABLES } from './dungeon/loot.ts';
+import { MINE_GEAR, mineGearCost } from './mineGear.ts';
 import { FISH_TYPES } from './fish.ts';
 import { FURNITURE_TYPES, getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -93,8 +94,8 @@ describe('TP1 trophies: data', () => {
       claw: 28, // MI-9: + 12 second-shelf prizes (rule 8: a Claw trophy already earned stays)
       splice_recipes: 78, // MI-14: + the hurdy-gurdy; MI-8: + parsnip, butter squash, hedge plum, emberroot; MI-6: + the greenleaf wings; MI-3: + the bouquet; MI-1: + the Starcanopy bed; LR1: + the 5 road recipes; MORE BLOCKS 10 DEC: + 17 block recipes
       splice_seeds: 49,
-      hats: 21, // MI-15 the candle crown; Nella adds the Sailor cap; EI-A3 the jester cap
-      wardrobe: 42, // MI-15 the ember shawl; MI-16 the mason's apron + herald's sash; D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
+      hats: 22, // M-E the glowcap helm; MI-15 the candle crown; Nella adds the Sailor cap; EI-A3 the jester cap
+      wardrobe: 43, // M-E the padded mine coat; MI-15 the ember shawl; MI-16 the mason's apron + herald's sash; D24 adds the Last Table waistcoat; EI-A3 the pauldrons (the Midwinter fur mantle stays out, rule S1)
       landmarks: 7,
       lanterns: 5,
     });
@@ -213,7 +214,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), hats);
     expect(trophyState(complete, hats)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, [id]: 0 } } };
-    expect(trophyProgress(old, hats)).toEqual({ found: 20, total: 21 }); // MI-15: + the candle crown
+    expect(trophyProgress(old, hats)).toEqual({ found: 21, total: 22 }); // MI-15: + the candle crown; M-E: + the glowcap helm
     expect(trophyState(old, hats)).toBe('locked');
     expect(trophyState(takeN(old, 1, [hats]), hats)).toBe('taken');
   });
@@ -223,7 +224,7 @@ describe('TP1 trophies: state and claim', () => {
     const complete = fill(fresh(), wardrobe);
     expect(trophyState(complete, wardrobe)).toBe('ready');
     const old = { ...complete, player: { ...complete.player, wardrobe: { ...complete.player.wardrobe, last_table_waistcoat: 0 } } };
-    expect(trophyProgress(old, wardrobe)).toEqual({ found: 41, total: 42 }); // MI-15: + the ember shawl; MI-16: + apron, sash
+    expect(trophyProgress(old, wardrobe)).toEqual({ found: 42, total: 43 }); // MI-15: + the ember shawl; MI-16: + apron, sash; M-E: + the padded mine coat
     expect(trophyState(old, wardrobe)).toBe('locked');
     expect(trophyState(takeN(old, 1, [wardrobe]), wardrobe)).toBe('taken');
   });
@@ -328,6 +329,8 @@ function clothingObtainable(id: string): boolean {
   }
   if (c.source === 'tavern') return (id === 'last_table_cap' && TIDY_ENABLED) || (id === 'last_table_waistcoat' && TRAY_MAX >= 2);
   if (sourceOf(id).includes('Splicing')) return true;
+  // M-E: forge-made mine gear: reachable while the switch is on and every bar and find it uses is.
+  if (c.source === 'forge') return MINE_GEAR_ENABLED && MINE_GEAR.some((g) => g.id === id && Object.keys(mineGearCost(g)).every((k) => obtainable(k)));
   const round2 = DUNGEON_ROUND === 2;
   return c.source === 'catalog' || c.source === 'book' || c.source === 'fish' || c.source === 'sunken' || c.source === 'mine' || c.source === 'splice' || c.source === 'woods' || (c.source === 'claw' && CLAW_ENABLED) || ((c.source === 'loot' || c.source === 'boss') && round2);
 }

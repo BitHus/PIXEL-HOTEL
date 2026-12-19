@@ -1,0 +1,5 @@
+[
+  {"id": "glowcap_helm", "bars": {"copper_bar": 1}, "finds": {"crystal": 3, "quartz": 1}, "effect": {"glintPlus": 1}},
+  {"id": "padded_mine_coat", "bars": {"iron_bar": 1}, "finds": {"bone": 5, "marble": 2}, "effect": {"hazardLess": 1}},
+  {"id": "surefoot_boots", "bars": {"copper_bar": 2}, "finds": {"bone": 3, "obsidian": 2}, "effect": {"tellMs": 300}}
+]

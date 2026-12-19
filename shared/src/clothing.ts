@@ -21,7 +21,7 @@ export const OPTIONAL_SLOTS = ['hat', 'outer', 'back', 'hand', 'face', 'shoes'] 
 export type OptionalSlot = (typeof OPTIONAL_SLOTS)[number];
 
 /** Where a hat comes from (step 9g-1); the unlock events grant it through the ledger (addClothing). */
-export type HatSource = 'catalog' | 'book' | 'fish' | 'loot' | 'splice' | 'boss' | 'sunken' | 'mine' | 'tavern' | 'beach' | 'tailor' | 'pack' | 'woods' | 'event' | 'claw';
+export type HatSource = 'catalog' | 'book' | 'fish' | 'loot' | 'splice' | 'boss' | 'sunken' | 'mine' | 'tavern' | 'beach' | 'tailor' | 'pack' | 'woods' | 'event' | 'claw' | 'forge';
 
 export interface ClothingType {
   id: string;

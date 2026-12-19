@@ -57,6 +57,7 @@ import type { BagLayout, BagTab, SlotLayout, SlotRef } from './bag.ts';
 import type { DungeonInput, DungeonRun, RunBag, RunPlace } from './dungeon/run.ts';
 import type { DailyCryptView } from './dungeon/dailyRun.ts';
 import type { ShopGearId } from './gear.ts';
+import type { MineGearId } from './mineGear.ts';
 import type { GainList } from './gains.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
@@ -859,6 +860,7 @@ export interface GameAPI extends RealmGameAPI {
   mineStart(depth?: number): Promise<DungeonRun | null>;
   /** Smelts one bar (3 ore + the fee). Null without the ore or the gold. */
   smelt(bar: BarId): Promise<GainList | null>;
-  /** Makes the next gear piece at the forge (it replaces the one before). F-A: a rod fitting id (rodUpgrades.ts) fits it to the owned rod (empty list back). Null if it cannot. */
-  forge(piece: GearId): Promise<GainList | null>;
+  /** Makes the next gear piece at the forge (it replaces the one before). F-A: a rod fitting id (rodUpgrades.ts) fits it to the owned rod (empty list back).
+   *  M-E: a mine gear id (mineGear.ts) makes one copy of that clothing piece (the piece back as the gain). Null if it cannot. */
+  forge(piece: GearId | MineGearId): Promise<GainList | null>;
 }

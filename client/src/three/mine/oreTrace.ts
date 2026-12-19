@@ -1,4 +1,4 @@
-import { addToBag, blockAt, oreQtyOf, digCellCenter, DUNGEON_BLOCK, getMineBlock, glintBlocksOf, type DungeonRun, type MaterialId } from '@pixel-hotel/shared';
+import { addToBag, blockAt, oreQtyOf, digCellCenter, DUNGEON_BLOCK, getMineBlock, runGlintBlocks, type DungeonRun, type MaterialId } from '@pixel-hotel/shared';
 import { orePair, prospectBlocked } from './prospect.ts';
 
 export interface OreTrace {
@@ -23,7 +23,7 @@ export function oreTraces(run: DungeonRun, lit: ReadonlySet<number>, goal: 'pair
   const { c, r } = blockAt(player);
   const start = r * cols + c;
   if (c < 0 || r < 0 || c >= cols || r >= rows || !lit.has(start)) return [];
-  const reach = glintBlocksOf(player.skill) * DUNGEON_BLOCK;
+  const reach = runGlintBlocks(player) * DUNGEON_BLOCK; // M-E: the Glowcap helm too
   const skip = new Set<number>([map.exit.r * cols + map.exit.c]);
   for (const prop of map.decor ?? []) if (prop.solid) skip.add(prop.r * cols + prop.c);
   for (const h of dig.hazards) if (h.state === 'cracking') skip.add(h.r * cols + h.c);
