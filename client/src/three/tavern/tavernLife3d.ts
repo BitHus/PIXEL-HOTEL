@@ -922,6 +922,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         else {
           const g = store.view.guests.find((x) => x.id === e.guestId);
           if (g && Math.hypot(g.x - me.pos.x, g.y - me.pos.y) <= TALK_NEAR_PX) h.said?.(e.text, 'guest');
+          // TAVERN 19 DEC B: a regular's own line (keepsake, they notice, they point) shows in their name tag (regulars3d.ts); other guest talk stays silent.
+          if (g?.regular) regulars.say(e.guestId, e.text);
         }
         break;
       }
