@@ -60,3 +60,23 @@ All checks so far were the dev server at 412x915 and 360x780, or only tests. Not
 - Regular lines (B5 / B8) on a real busy night.
 - Elder crypt and elder names with real hands (the sim bot avoids fights).
 - FIXLIST / NOTES say "not seen" for the rest of the 19 Dec batch too; the manager's tester pass covers the phone.
+
+## 5. Added later on 19 Dec (all in bundle/19dec, no SAVE bump unless said)
+
+Numbers and names to approve (advice for each: approve as built)
+- Ranged elders (C-C D): Cinder Elder (Ash Bowman: hp x1.5, +1 arrow, rest 2200 -> 1540 ms) and Watcher Elder (Laser Sentinel: hp x1.4, +1 beam, beam and warning line 256 -> 320 px). They join floor 3's elder pick and the Elder crypt (tier value per run now about x1.07 to x1.12 in the sim, was x1.005 to x1.061). Advice: keep; the opt-in tier is harder on purpose.
+- D24 player titles (14 names and thresholds in shared/data/titles.json, shown under the name on the player card). Derived only, no gems. They show for OTHER players only after the next server deploy. Advice: approve names; look at the thresholds once.
+- Seam words (mine arrival line on today's seam floor, 'Tomorrow: an iron seam' on the result card), pier board at the park pier (one toast line), B4 table talk (two served regulars trade one opener and one reply, once per visit): words only. Advice: approve.
+
+Choices with options
+- DIGITS (the 6 reads as 8 at 14-15 px): only at device scale 1 to 1.5 (desktop at 100 / 125 %); real phones are fine. Options: (a) leave it, test on phone scale; (b) edit the font so the 6 has a 2-pixel notch (font asset change); (c) desktop-only digits at 100 % (smaller look, partial). Advice: (a) now, (b) if desktop players matter.
+- Midwinter zoomed all the way out on a phone: 61.8k triangles against a 60k plain cap (guard test cap 62.5k; play zoom is fine, 43.9k). Options: a booth seller of 1.5k tris, or fewer garland bulbs. Advice: fewer bulbs, only if a real phone stutters at that zoom.
+- Pouring water on open ground (should it run downhill like a spring?): today only a closed basin takes a pour. Advice: leave until the land is seen on a phone.
+- FV10 scarecrow needs a SAVE bump. Advice: hold, bundle it with the next SAVE change.
+- 45 old 2D-era e2e specs are skipped (kept, with a reason line). Advice: delete them; the 3D smoke and boot specs cover the start.
+
+Thin margins and known gaps (no decision, just so you know)
+- Plain castle square, zoomed out at 8:00: margin about 395 tris under 60k and 1 draw call under the cap. Any new square piece must pay for itself.
+- Town park first view shows an empty band (min zoom 0.85 is why); not changed.
+- Crypt: the first elder spawn shows a one-off shader-compile hitch (not reproduced in steady state).
+- Land budget test counts terrain only; the full land (96k to 102.6k tris) needs a browser check (e2e/tools/perf-19dec.mjs).
