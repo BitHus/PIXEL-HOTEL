@@ -15,6 +15,8 @@ import { BASE_COLORS, mix, rgb } from './realmLooks.ts';
 import { ATLAS_PAIRS, ATLAS_ROWS, PAINTED, buildPacked, COL_MAX, type LookTable, type PackedChunk, type PackedMesh, POS_Q } from './realmMeshCore.ts';
 import { CHUNK, chunkSlab, lookTable, type MeshLook, type Rgb, touchedChunks } from './realmMesher.ts';
 import { type MeshClient, meshClient } from './realmMeshPool.ts';
+import { addGemChunks, gemUniforms, type GemUniforms, isGemRow, packGemAlpha, updateGemUniforms } from './realmGems.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 
 /** The cut-away tube radius (world units) and how far in front of the avatar it starts. */
 export const CUT_RADIUS = 1.35;
@@ -74,6 +76,8 @@ function atlasTexture(): THREE.CanvasTexture {
     const y = s * (ATLAS_ROWS - 1 - Math.floor((i + 1) / ATLAS_PAIRS));
     g.drawImage(faces.top.image, pair * 2 * s, y, s, s);
     g.drawImage(faces.side.image, (pair * 2 + 1) * s, y, s, s);
+    // JEWEL HEARTS 19 DEC: a gem block's glow mask rides in its tiles' alpha (realmGems.ts; every other tile stays solid)
+    if (isGemRow(id)) packGemAlpha(g, id, pair * 2 * s, y, s);
   });
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -157,11 +161,13 @@ const snowCoverGlsl = (roof: boolean): string => `{
  * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
  * lerp toward the snow colour by uSnow, every face is multiplied by uTint. Lava passes season = false (no snow on lava); roofs pass 'roof' (full cover, MED-3).
  */
-export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' = true): void {
+export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'roof' = true, gem: GemUniforms | null = null): void {
   // MED-3: the shader text depends on `season`, so the program cache key must too (the default key is the callback's source).
-  m.customProgramCacheKey = () => `realmCut:${season}`;
+  // JEWEL HEARTS 19 DEC: and on the gem glow (only the solid atlas material has it)
+  m.customProgramCacheKey = () => `realmCut:${season}${gem ? ':gem1' : ''}`;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
+    if (gem) addGemChunks(sh, gem);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>\nvarying vec3 vWPos;${season ? '\nvarying float vUp;' : ''}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}`);
@@ -259,7 +265,9 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
   // SH4: clear and stained glass: the same atlas and vertex colours, see-through (no depth write: what lies behind always shows through;
   // three.js draws the glass after every opaque mesh, chunk by chunk from far to near). Glass casts no shadow.
   const glassMat = new THREE.MeshStandardMaterial({ vertexColors: true, map: atlas, roughness: 0.25, metalness: 0, transparent: true, opacity: REALM_GLASS_OPACITY, depthWrite: false, color: new THREE.Color(COL_MAX, COL_MAX, COL_MAX) });
-  withCut(solidMat, cut);
+  // JEWEL HEARTS 19 DEC: the gem glow + shimmer of the land (realmGems.ts: packed in the atlas alpha, no extra draw call)
+  const gemU = gemUniforms();
+  withCut(solidMat, cut, true, gemU);
   withCut(lavaMat, cut, false); // ST3-2: no snow on lava
   withCut(glassMat, cut);
   const nx = Math.ceil(realm.w / CHUNK);
@@ -478,6 +486,7 @@ export function createChunks(realm: Realm, look: MeshLook): ChunkView {
     update(t) {
       lavaTex.offset.set(Math.sin(t * 0.3) * 0.08, t * 0.03);
       lavaMat.emissiveIntensity = 1.1 + Math.sin(t * 2.1) * 0.15;
+      updateGemUniforms(gemU, t, prefersReducedMotion());
     },
     dispose() {
       disposed = true;

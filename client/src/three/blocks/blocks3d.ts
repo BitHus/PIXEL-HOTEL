@@ -14,6 +14,7 @@ import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
 import { addGemShimmer, updateGemShimmer } from './gemShimmer3d.ts';
+import { HEARTS, JEWEL_LIGHT_SHARE } from './gemHearts.ts';
 import { findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -81,7 +82,7 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
       glowMats.push(m);
     }
     // GEM BLOCKS 19 DEC: a rare+ gem look's light band (gemShimmer3d.ts; no-op for every other look)
-    addGemShimmer(m, look, lookMats.size);
+    addGemShimmer(m, look, lookMats.size, glowMap);
     return m;
   };
   const side = make(f.side, f.glowSide);
@@ -193,14 +194,18 @@ export class BlockLayer3d {
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));
-    // Point lights for the first few light blocks.
-    const lit = list.filter((b) => lookOf.get(b.id)!.light).slice(0, MAX_BLOCK_LIGHTS);
+    // Point lights for the first few light blocks; JEWEL HEARTS 19 DEC: a pool light left over goes to a jewel heart (its own colour, softer).
+    // The pool stays MAX_BLOCK_LIGHTS lights (always in the scene): a jewel never adds a light.
+    const hearted = list.filter((b) => !lookOf.get(b.id)!.light && lookOf.get(b.id)!.heart && isTopOfStack(room, b));
+    const lit = [...list.filter((b) => lookOf.get(b.id)!.light), ...hearted].slice(0, MAX_BLOCK_LIGHTS);
     this.lights.forEach((l, i) => {
       const b = lit[i];
-      l.intensity = b ? BLOCK_LIGHT * this.dusk : 0;
+      const heart = b ? lookOf.get(b.id)!.heart : null;
+      l.userData.k = heart && !lookOf.get(b!.id)!.light ? JEWEL_LIGHT_SHARE : 1;
+      l.intensity = b ? BLOCK_LIGHT * this.dusk * (l.userData.k as number) : 0;
       l.userData.fire = b?.toy === 'campfire';
       if (!b) return;
-      l.color.set(hex(lookOf.get(b.id)!.detail));
+      l.color.set(hex(heart && l.userData.k !== 1 ? HEARTS[heart].light : lookOf.get(b.id)!.detail));
       l.position.set(b.c + 0.5, blockY(b.level) + BLOCK_H * 0.6, b.r + 0.5);
     });
   }
@@ -444,7 +449,7 @@ export class BlockLayer3d {
     this.dusk = share;
     duskNow = share;
     for (const m of glowMats) m.emissiveIntensity = (m.userData.glow as number) * share;
-    for (const l of this.lights) if (l.intensity > 0) l.intensity = BLOCK_LIGHT * share;
+    for (const l of this.lights) if (l.intensity > 0) l.intensity = BLOCK_LIGHT * share * ((l.userData.k as number | undefined) ?? 1);
   }
 
   /** I2: the glow share now (tests, preview). */

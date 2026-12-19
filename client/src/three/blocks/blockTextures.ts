@@ -6,6 +6,7 @@ import { rampShade, shiftStep } from '../core/ramps.ts';
 import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
 import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
+import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
@@ -135,7 +136,7 @@ const FLEUR = [
 
 /** GEM BLOCKS 19 DEC: the TABLE of a full gem face (gemLooks.ts): the face colour, a lit L reflection on its top-left corner, the family's
  * four-point star glint, a small lower-right reflection; crystal shows inner refraction lines, the prism an opal with fire flecks. */
-function gemTable(g: G, kind: GemKind): void {
+function gemTable(g: G, kind: GemKind, heart: HeartKind | null = null): void {
   const r = GEM_RAMPS[kind];
   const px = (x: number, y: number, c: string): void => {
     if (gemZone(x, y).zone !== 'table') return;
@@ -154,6 +155,8 @@ function gemTable(g: G, kind: GemKind): void {
     const flecks: readonly [number, number][] = [[19, 10], [10, 19], [16, 17], [22, 15], [15, 22]];
     flecks.forEach(([x, y], i) => { const c = hex(PRISM_FIRE[i % PRISM_FIRE.length]!); px(x, y, c); px(x + 1, y - 1, c); });
   }
+  // JEWEL HEARTS 19 DEC: the jewel's own glowing heart (gemHearts.ts), set low-right of the glint
+  if (heart) for (const t of heartTexels(heart)) px(t.x, t.y, hex(t.c));
   // the L reflection along the table's top and left edge
   for (let i = 0; i < 7; i++) { px(9 + i, 7, hex(r.light)); px(7, 9 + i, hex(r.light)); }
   // the star glint
@@ -162,8 +165,8 @@ function gemTable(g: G, kind: GemKind): void {
   for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]] as const) px(gx + dx, gy + dy, hex(r.light));
   for (const [dx, dy] of [[0, -3], [0, 3]] as const) px(gx + dx, gy + dy, hex(r.mid));
   px(gx, gy, hex(r.glint));
-  // a small reflection low on the right
-  px(22, 21, hex(r.mid)); px(23, 20, hex(r.mid)); px(21, 22, hex(r.mid));
+  // a small reflection low on the right (a heart sits there instead)
+  if (!heart) { px(22, 21, hex(r.mid)); px(23, 20, hex(r.mid)); px(21, 22, hex(r.mid)); }
 }
 
 /** GEM BLOCKS 19 DEC: the cut round a face (rim, outer bevel, reversed inner step); the table stays as drawn. */
@@ -187,7 +190,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   switch (look.pattern) {
     case 'gem':
       // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
-      gemTable(g, look.gem ?? 'crystal');
+      gemTable(g, look.gem ?? 'crystal', look.heart);
       break;
     // LEGENDARY ROAD 9 DEC: the five precious blocks each get their own emblem face (precious blocks must look it).
     case 'sunburst': {
@@ -1981,6 +1984,23 @@ function glowMask(src: THREE.CanvasTexture, glow: readonly string[]): THREE.Canv
   });
 }
 
+/** JEWEL HEARTS 19 DEC: the emissive map of a jewel face: each texel its own colour x its glow share (gemHearts heartGlowShares: the
+ * heart bright, a soft halo round it, the rest of the gem the family's faint inner glow). Used at emissiveIntensity HEART_GLOW. */
+function heartGlow(src: THREE.CanvasTexture, heart: HeartKind): THREE.CanvasTexture {
+  const from = src.image as HTMLCanvasElement;
+  const share = heartGlowShares(heart);
+  return pixelTexture(S, (g) => {
+    const img = from.getContext('2d')!.getImageData(0, 0, S, S);
+    const d = img.data;
+    // the map is sRGB: a share k of the LIGHT is k^(1/2.2) of the stored value; drawn at emissiveIntensity HEART_GLOW
+    for (let i = 0; i < S * S; i++) {
+      const k = Math.pow(share[i]! / HEART_GLOW, 1 / 2.2);
+      for (let ch = 0; ch < 3; ch++) d[i * 4 + ch] = Math.round(d[i * 4 + ch]! * k);
+    }
+    g.putImageData(img, 0, 0);
+  });
+}
+
 /** The side and top textures of a look (made once per look key, shared by every block with that look). */
 export function lookFaces(look: BlockLook): LookFaces {
   let f = faces.get(look.key);
@@ -1990,6 +2010,9 @@ export function lookFaces(look: BlockLook): LookFaces {
       const glow = look.glowOnly.map((n) => hex(n).toLowerCase());
       f.glowSide = glowMask(f.side, glow);
       f.glowTop = glowMask(f.top, glow);
+    } else if (look.heart) {
+      f.glowSide = heartGlow(f.side, look.heart);
+      f.glowTop = heartGlow(f.top, look.heart);
     }
     faces.set(look.key, f);
   }

@@ -6,6 +6,7 @@
 import { BLOCK_TYPES, familyCell, formOf, getBlockType, isPaletteName, workChain, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
 import { gemShimmerOf, isGemKind, type GemKind, type GemShimmer } from './gemLooks.ts';
+import { isHeartKind, type HeartKind } from './gemHearts.ts';
 
 export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
   // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
@@ -46,6 +47,8 @@ export interface BlockLookEntry {
   glowOnly?: string[];
   /** GEM BLOCKS 19 DEC: the gem cut (gemLooks.ts GEM_KINDS) framing the face; alone = the full gem face. */
   gem?: string;
+  /** JEWEL HEARTS 19 DEC: the glowing heart inside the cut (gemHearts.ts HEART_KINDS; needs `gem`). */
+  heart?: string;
 }
 
 export interface BlockLook {
@@ -75,6 +78,8 @@ export interface BlockLook {
   gem: GemKind | null;
   /** GEM BLOCKS 19 DEC: the sweeping light band of a rare+ gem (prism = colour play); blocks3d.ts draws it. */
   shimmer: GemShimmer;
+  /** JEWEL HEARTS 19 DEC: the glowing heart in the gem's table (null = none; only with a gem). */
+  heart: HeartKind | null;
   /** Blocks with the same key share a texture, a material and an instanced mesh. */
   key: string;
 }
@@ -126,8 +131,9 @@ export function makeLook(id: string, name: string, colors: readonly string[], ra
   const shine = Math.min(1, (e?.shine ?? (pattern === 'metal' || pattern === 'glass' || pattern === 'crystal' ? 0.7 : 0.1)) + (rarity === 'none' ? 0 : 0.15));
   const glowOnly = (e?.glowOnly ?? []).filter(isPaletteName);
   const shimmer = gemShimmerOf(gem, rank);
-  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity, glowOnly.join('+'), gem ?? '', shimmer].join('|');
-  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, gem, shimmer, key };
+  const heart: HeartKind | null = gem && isHeartKind(e?.heart) ? e!.heart as HeartKind : null;
+  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity, glowOnly.join('+'), gem ?? '', shimmer, heart ?? ''].join('|');
+  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, gem, shimmer, heart, key };
 }
 
 // ---------- SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the look of a WORKED block is derived from its material's look ----------
