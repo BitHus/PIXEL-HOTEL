@@ -18,6 +18,7 @@ import { CAVE_GEOM } from './caveGen.ts';
 import { getMineBlock, MINE_BLOCKS, type MineBlockId } from './mineBlocks.ts';
 import { cheapestRoute, DIG_GEOM, digDistances } from './mineGen.ts';
 import { digCellCenter, digHoldReady } from './mineStep.ts';
+import { hollowLit, ringSolve } from './mineHollow.ts';
 import { emptyRunBag, newCaveRun, newDigRun, type DigState, type DungeonInput, type DungeonRun } from './run.ts';
 import { step } from './step.ts';
 
@@ -40,6 +41,9 @@ export interface MineSimOptions {
   rhythm?: boolean;
   /** MINE FLOOR TALLY: false = visits without the tally (the 'before' column); missing = the config switch. */
   tally?: boolean;
+  /** RT5 PUZZLE POCKET: false = visits without pockets (the 'before' column); missing = the config switch. The bot always solves a
+   *  pocket it meets (the upper bound of what pockets add). */
+  pocket?: boolean;
 }
 
 export interface MineSimResult {
@@ -68,16 +72,20 @@ export interface MineSimResult {
   tallyValue: number;
   /** RB2 (simulate:jewels): every item that entered the bag, by id (loot events). */
   items: Record<string, number>;
+  /** RT5: puzzle-pocket chests opened. */
+  pockets: number;
 }
 
 /** The bot's default detour: an ore block at most this dig cost away is worth it (about 4 stone blocks of digging). */
 export const MINE_SIM_DETOUR = 16;
 const MINE_SIM_STALL_MS = 20_000;
+/** RT5: lanterns and the chest are never ore goals or blocks to dig through (a lantern flips, it never breaks). */
+const PUZZLE_KINDS: ReadonlySet<MineBlockId | ''> = new Set<MineBlockId>(['lantern_dark', 'lantern_lit', 'hollow_chest']);
 const ORE_ITEMS: ReadonlySet<MaterialId> = new Set(MINE_BLOCKS.filter((b) => b.drop && !b.filler).map((b) => b.drop!.item));
 
-function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = []): DungeonRun {
+function startVisit(mode: MineSimMode, seed: number, gear: readonly GearId[], seam: DungeonRun['seam'] | null = null, tally?: boolean, worn: readonly string[] = [], pocket?: boolean): DungeonRun {
   const o = { seed, xp: 0, gear, potions: 0, worn };
-  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}) }) : newDigRun(o);
+  return mode === 'cave' ? newCaveRun({ ...o, seam, hollow: false, ...(tally === false ? { tally: false } : {}), ...(pocket === false ? { pocket: false } : {}) }) : newDigRun(o);
 }
 
 /** No fights in the probe: the depth's enemies and cave-in tiles go (D4: gas pockets too; they hold nothing). */
@@ -96,11 +104,19 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
     return null;
   }
   if (p.path.length > 0) return null;
+  // RT5: a puzzle pocket on this floor is solved first (the fewest taps, then the chest).
+  const h = d.hollow;
+  if (h?.pocket && d.kinds[h.chest] === 'hollow_chest' && !banned.has(h.chest)) {
+    const target = h.open ? h.chest : h.lanterns[ringSolve(hollowLit(d))?.[0] ?? -1];
+    if (target !== undefined) return { t: 'click_dig', c: target % cols, r: Math.floor(target / cols) };
+  }
   const g = d.cave ? CAVE_GEOM : DIG_GEOM;
   const here = blockAt(p);
   const from = here.r * cols + here.c;
-  const canBreak = (k: MineBlockId | ''): boolean => k !== '' && !getMineBlock(k).unbreakable && (!getMineBlock(k).hard || p.minesMithril);
-  const cost = digDistances(d.kinds, from, g);
+  const canBreak = (k: MineBlockId | ''): boolean => k !== '' && !PUZZLE_KINDS.has(k) && !getMineBlock(k).unbreakable && (!getMineBlock(k).hard || p.minesMithril);
+  // RT5: the bot never plans a dig through a lantern or the chest (they never break): as bedrock for its routes.
+  const kinds = h?.pocket ? d.kinds.map((k) => (PUZZLE_KINDS.has(k) ? ('bedrock' as const) : k)) : d.kinds;
+  const cost = digDistances(kinds, from, g);
   let goal = -1;
   let best = Infinity;
   d.kinds.forEach((k, cell) => {
@@ -114,7 +130,7 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
   });
   const exit = r.map.exit.r * cols + r.map.exit.c;
   if (goal < 0) goal = exit;
-  const route = cheapestRoute(d.kinds, from, goal, g);
+  const route = cheapestRoute(kinds, from, goal, g);
   if (!route) {
     banned.add(goal);
     return null;
@@ -149,15 +165,15 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const gear = o.gear ?? [];
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
-  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {} };
-  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn));
+  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {}, pockets: 0 };
+  let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn, o.pocket));
   let floor = run.floor;
   let banned = new Set<number>();
   let lastProgress = 0;
   let t = 0;
   const nextVisit = (): void => {
     out.xp += run.xpGained;
-    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn));
+    run = calm(startVisit(o.mode, o.seed + out.visits * 7919, gear, o.seam, o.tally, o.worn, o.pocket));
     out.visits += 1;
     floor = run.floor;
     banned = new Set();
@@ -197,6 +213,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
         out.oreGems += e.qty;
       } else if (e.t === 'loot' && ORE_ITEMS.has(e.item as MaterialId)) out.ore += e.qty;
       else if (e.t === 'dig_too_hard') banned.add(e.cell);
+      else if (e.t === 'hollow_chest') out.pockets += 1;
     }
     // An endless bag: what came in is counted (loot events), so the bag never fills and never pushes ore out.
     if (run.bag.slots.length > 0) run = { ...run, bag: emptyRunBag() };

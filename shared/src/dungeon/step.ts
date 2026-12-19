@@ -84,6 +84,7 @@ import { gateInput, hasWard, wardPicks } from './gateChoice.ts';
 import { moodRuleOf } from './floorMood.ts';
 import { tallyBonus, withTally } from './mineTally.ts';
 import { generateHollow, isHollowDepth } from './mineHollow.ts';
+import { withPocket } from './minePocket.ts';
 import { bagThings, cartBanksHere } from './oreCart.ts';
 import { mineCritterDrop } from './mineCritters.ts';
 import { attackTarget, isDodgeSafe, isRolling as rollingAt, rollTick, startDodge, useTarget } from './combat.ts';
@@ -798,7 +799,7 @@ function deeper(r: DungeonRun): void {
     ? r.dig.cave
       ? isHollowDepth(r.floor + 1)
         ? generateHollow(r.seed, r.floor + 1)
-        : generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null)
+        : withPocket(generateCaveFloor(r.seed, r.floor + 1, r.seam ?? null), r.seed, r.floor + 1, r.pockets === true) // RT5 puzzle pocket
       : generateDigMine(r.seed, r.floor + 1)
     : null;
   let plan = digPlan ?? generateFloor(r.seed, r.floor + 1, r.round);

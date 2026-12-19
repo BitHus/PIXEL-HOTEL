@@ -193,7 +193,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     d.kinds = t.kinds;
     d.hollow = t.hollow;
     d.rev += 1;
-    r.events.push({ t: 'hollow_lantern', cell, lit: t.lit, total: t.total });
+    r.events.push({ t: 'hollow_lantern', cell, lit: t.lit, total: t.total, ...(t.hollow.pocket ? { pocket: true as const } : {}) });
     if (t.opened) r.events.push({ t: 'hollow_open' });
     return;
   }
@@ -252,11 +252,12 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     }
   }
   const at = digCellCenter(cell, r.map.cols);
-  // BIG-MINE-1: the hollow's chest pays its sure contents (items only).
+  // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
   if (kind === 'hollow_chest') {
-    const loot = hollowChest();
+    const pocket = d.hollow?.pocket === true;
+    const loot = hollowChest(pocket);
     hooks.addLoot(loot, at);
-    r.events.push({ t: 'hollow_chest', items: loot.reduce((n, l) => n + l.qty, 0) });
+    r.events.push({ t: 'hollow_chest', items: loot.reduce((n, l) => n + l.qty, 0), ...(pocket ? { pocket: true as const } : {}) });
     return;
   }
   // BIG-MINE-1 SEAM BONUS: the last node of today's seam pays a sure bar at once (items only, never gems).

@@ -271,6 +271,22 @@ export const MINE_HOLLOW_CHEST: readonly { readonly item: string; readonly qty: 
   { item: 'crystal', qty: 1 },
   { item: 'obsidian', qty: 1 },
 ];
+/** RT5 PUZZLE POCKET (minePocket.ts, BIG-MINE-1): on a cave depth from MINE_POCKET_FROM_DEPTH to DIG_DEPTH_MAX, with this seeded chance
+ *  a 5 x 5 open nook of the caves holds a small ring of MINE_POCKET_LANTERNS cold lanterns round a miners' chest (the hollow's rule:
+ *  a tap flips a lantern and its two ring neighbours). Every lantern lit = the chest opens and pays MINE_POCKET_CHEST: SURE, items only,
+ *  never gems or gold. Kill switch MINE_POCKET_ENABLED (a visit started with it off has no pockets). PROPOSAL (OWNER OPEN). */
+export const MINE_POCKET_ENABLED = true;
+export const MINE_POCKET_FROM_DEPTH = 2;
+export const MINE_POCKET_CHANCE = 0.3;
+/** Four lanterns (never a multiple of 3, so every start solves; one fewer than the hollow's smallest ring: the pocket teaches it). */
+export const MINE_POCKET_LANTERNS = 4;
+/** No closer to the spawn than this (blocks, Manhattan), so the nook is found, not handed over. */
+export const MINE_POCKET_SPAWN_CLEAR = 6;
+export const MINE_POCKET_CHEST: readonly { readonly item: string; readonly qty: number }[] = [
+  { item: 'crystal', qty: 1 },
+  { item: 'copper_ore', qty: 1 },
+  { item: 'coal', qty: 1 },
+];
 /** M-G MINE CRITTERS (mineCritters.ts): a slime or bat killed in the mine drops, with this chance, ONE mine find (the forge's pick
  *  fittings use them). Items only, never gems or gold; no new item. Kill switch MINE_CRITTERS_ENABLED. PROPOSAL (OWNER OPEN). */
 export const MINE_CRITTERS_ENABLED = true;

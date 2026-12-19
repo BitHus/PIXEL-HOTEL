@@ -341,7 +341,7 @@ export function setupMine3d(h: Mine3dHooks) {
     // MINE 10 Dec: going down the ladder: the screen comes up out of black with the new depth's name.
     if (deeper) hud.descend(r.floor);
     // BIG-MINE-1 THE LANTERN HOLLOW: a warm word at its door, and a hint on the last depth that something waits below.
-    if (deeper && r.dig?.hollow) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
+    if (deeper && r.dig?.hollow && !r.dig.hollow.pocket) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
     else if (deeper && r.dig?.cave && r.floor === DIG_DEPTH_MAX && r.maxFloors > r.floor) toast('The last dark. Below its ladder, something warm glows...');
     // D12 M3: going down into a deep band names what its stone may hold (once per band).
     // 19 DEC C: climbing down onto today's seam says so, in the same toast as a band's word (one calm line, not two).
@@ -614,7 +614,8 @@ export function setupMine3d(h: Mine3dHooks) {
         fx.sparkle((e.cell % cols) + 0.5, 0.6, Math.floor(e.cell / cols) + 0.5, hex('butter'), 8, 0.6);
         if (!hollowRuleSaid) {
           hollowRuleSaid = true;
-          toast(`Each tap flips a lantern and its two neighbours. ${e.lit} of ${e.total} burn.`);
+          // RT5 PUZZLE POCKET: a little ring on an ordinary depth names what it guards.
+          toast(e.pocket ? `Lanterns guard a chest! A tap flips one and its two neighbours. ${e.lit} of ${e.total} burn.` : `Each tap flips a lantern and its two neighbours. ${e.lit} of ${e.total} burn.`);
         }
       } else if (e.t === 'hollow_open') {
         haptic('break');
@@ -626,7 +627,7 @@ export function setupMine3d(h: Mine3dHooks) {
         toast("The miners' chest is locked. Light every lantern first.");
       } else if (e.t === 'hollow_chest') {
         haptic('break');
-        toast(`The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
+        toast(e.pocket ? `The miners' chest: ${e.items} things for your bag.` : `The miners' chest: ${e.items} things for your bag. Rest a while, then climb home.`);
       } else if (e.t === 'cart_banked') {
         // M5 ORE CART: the bag rode up safe from the depth above; a carry-out can no longer cost any of it.
         haptic('break');
@@ -936,6 +937,8 @@ export function setupMine3d(h: Mine3dHooks) {
     },
     camera: rig.camera,
     scene,
+    /** e2e look scripts (RT5 pocket): one input sent as a tap sends it (its events reach the toasts). */
+    e2eInput: (i: DungeonInput): void => input(i),
     /** The Worlds card: the level gate, a question, then in. */
     async askEnter(): Promise<void> {
       if (active) return;

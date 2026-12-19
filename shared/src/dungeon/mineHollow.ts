@@ -5,7 +5,7 @@
 // always be solved; the start is made by flipping from all-lit, so it is never already solved. When every lantern burns the chest opens
 // (MINE_HOLLOW_CHEST_HITS hits) and pays MINE_HOLLOW_CHEST: sure, items only, never gems or gold. Pure: the seed is passed in.
 
-import { CAVE_COLS, CAVE_ROWS, DIG_DEPTH_MAX, MINE_HOLLOW_CHEST, MINE_HOLLOW_LANTERNS, MINE_HOLLOW_RADIUS } from '../config.ts';
+import { CAVE_COLS, CAVE_ROWS, DIG_DEPTH_MAX, MINE_HOLLOW_CHEST, MINE_HOLLOW_LANTERNS, MINE_HOLLOW_RADIUS, MINE_POCKET_CHEST } from '../config.ts';
 import { blockCenter } from './grid.ts';
 import { floorRng } from './layoutCommon.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -21,6 +21,10 @@ export interface MineHollow {
   note: number;
   /** Every lantern burned once: the chest is open (it stays open). */
   open?: true;
+  /** RT5 PUZZLE POCKET (minePocket.ts): this ring is a small nook on an ordinary cave depth, not the hollow floor (its own chest). */
+  pocket?: true;
+  /** RT5: a lantern of this ring was tapped (the pocket's HUD count shows only from then on). */
+  touched?: true;
 }
 
 /** How many flavour notes the client has (the seed picks one). */
@@ -57,6 +61,20 @@ export function ringSolve(lit: readonly boolean[]): number[] | null {
   return best;
 }
 
+/** A ring's start (n lanterns, n not a multiple of 3): from all-lit, flip max(2, n / 2) different lanterns; never already solved. */
+export function ringStart(n: number, rng: () => number): boolean[] {
+  let lit: boolean[] = Array.from({ length: n }, () => true);
+  const flips = Math.max(2, Math.floor(n / 2));
+  const order = Array.from({ length: n }, (_, i) => i);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [order[i], order[j]] = [order[j]!, order[i]!];
+  }
+  for (let i = 0; i < flips; i++) lit = ringFlip(lit, order[i]!);
+  if (lit.every(Boolean)) lit = ringFlip(lit, order[0]!);
+  return lit;
+}
+
 /** The lit state of the ring now (from the cell kinds). */
 export function hollowLit(dig: Pick<DigState, 'kinds' | 'hollow'>): boolean[] {
   return (dig.hollow?.lanterns ?? []).map((cell) => dig.kinds[cell] === 'lantern_lit');
@@ -65,6 +83,8 @@ export function hollowLit(dig: Pick<DigState, 'kinds' | 'hollow'>): boolean[] {
 /** The lantern count line for the HUD: 'lanterns 3/5' ('chest open' once solved; null = not the hollow). */
 export function hollowLabel(dig: Pick<DigState, 'kinds' | 'hollow'> | undefined): string | null {
   if (!dig?.hollow) return null;
+  // RT5: a pocket stays a surprise until a lantern is tapped, and gives the HUD back (the tally) once its chest is taken.
+  if (dig.hollow.pocket && (!dig.hollow.touched || dig.kinds[dig.hollow.chest] === '')) return null;
   if (dig.hollow.open) return 'chest open';
   const lit = hollowLit(dig);
   return `lanterns ${lit.filter(Boolean).length}/${lit.length}`;
@@ -83,11 +103,12 @@ export function hollowTap(dig: Pick<DigState, 'kinds' | 'hollow'>, cell: number)
   });
   const all = lit.every(Boolean);
   const opened = all && !h.open;
-  return { kinds, hollow: all || h.open ? { ...h, open: true } : h, lit: lit.filter(Boolean).length, total: lit.length, opened };
+  const touched = h.pocket ? { touched: true as const } : {};
+  return { kinds, hollow: all || h.open ? { ...h, ...touched, open: true } : { ...h, ...touched }, lit: lit.filter(Boolean).length, total: lit.length, opened };
 }
 
-/** The chest's sure contents (a copy). */
-export const hollowChest = (): { item: string; qty: number }[] => MINE_HOLLOW_CHEST.map((l) => ({ item: l.item, qty: l.qty }));
+/** The sure contents of the hollow's chest, or of a puzzle pocket's chest (a copy). */
+export const hollowChest = (pocket = false): { item: string; qty: number }[] => (pocket ? MINE_POCKET_CHEST : MINE_HOLLOW_CHEST).map((l) => ({ item: l.item, qty: l.qty }));
 
 /** The hollow floor of a seed (same seed = same hollow): a disc of floor in bedrock, the ring, the chest, the ladder clod. */
 export function generateHollow(seed: number, depth: number = DIG_DEPTH_MAX + 1): CavePlan {
@@ -119,16 +140,7 @@ export function generateHollow(seed: number, depth: number = DIG_DEPTH_MAX + 1):
     if (!lanterns.includes(cell)) lanterns.push(cell);
   }
   const chest = at(cx, cz);
-  // The start: from all-lit, flip 2 (5 lanterns) or 3 (7) different lanterns; never already solved.
-  let lit: boolean[] = lanterns.map(() => true);
-  const flips = Math.max(2, Math.floor(lanterns.length / 2));
-  const order = lanterns.map((_, i) => i);
-  for (let i = order.length - 1; i > 0; i--) {
-    const j = Math.floor(rng() * (i + 1));
-    [order[i], order[j]] = [order[j]!, order[i]!];
-  }
-  for (let i = 0; i < flips; i++) lit = ringFlip(lit, order[i]!);
-  if (lit.every(Boolean)) lit = ringFlip(lit, order[0]!);
+  const lit = ringStart(lanterns.length, rng);
   lanterns.forEach((c, i) => {
     kinds[c] = lit[i] ? 'lantern_lit' : 'lantern_dark';
   });
