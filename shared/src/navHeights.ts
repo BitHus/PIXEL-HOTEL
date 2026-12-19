@@ -8,9 +8,10 @@ import { BLOCK_STACK_RISE_PX, BUILD_CELL, LEVEL_LIFT_TAU_MS } from './config.ts'
 import { fixedBlockers } from './farmLayout.ts';
 import { getFurnitureType, itemBlockers, type FurnitureLookup } from './furniture.ts';
 import { buildNavGrid, type NavGrid } from './nav.ts';
-import { blockStack, cellRectOf, plantList, type Room } from './room.ts';
+import { blockInCell, blockList, blockStack, cellRectOf, plantList, type Room } from './room.ts';
 import { cellWalkLevel, topStair } from './stairs.ts';
 import type { FurnitureItem, Point, Rect } from './types.ts';
+import { isWildFindId } from './wildFindTypes.ts';
 
 /** The height level of a cell: the size of its block stack (0 = bare floor). */
 export function cellLevel(room: Room, c: number, r: number): number {
@@ -22,9 +23,17 @@ export function levelAtPoint(room: Room, p: Point): number {
   return cellLevel(room, Math.floor(p.x / BUILD_CELL), Math.floor(p.y / BUILD_CELL));
 }
 
-/** What blocks the PLAYER: blocking furniture, fixed things and plants (a plant on a block still blocks). Blocks do not. */
+/** LAND 19 DEC C: the cells whose TOP block is a placed wild find (a bush, reeds, a crystal ...): it stands as its model, not a cube, so
+ *  nobody steps onto it (the land's rule: realm kinds.ts isFindKind, KIND_NO_STAND). A find under another block is a plain step. */
+export function findTopCells(room: Room): Rect[] {
+  const out: Rect[] = [];
+  for (const b of blockList(room)) if (isWildFindId(b.block.id) && blockInCell(room, b.c, b.r) === b.block) out.push(cellRectOf(b.c, b.r));
+  return out;
+}
+
+/** What blocks the PLAYER: blocking furniture, fixed things, plants (a plant on a block still blocks) and a placed find on top. Other blocks do not. */
 export function walkBlockers(room: Room, items: readonly FurnitureItem[], types: FurnitureLookup = getFurnitureType): Rect[] {
-  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r))];
+  return [...itemBlockers(items, room.id, types), ...fixedBlockers(room), ...plantList(room).map((p) => cellRectOf(p.c, p.r)), ...findTopCells(room)];
 }
 
 /** The player's nav grid: blocks are walkable cells with a level (STYLE 7: a stair on top = n - 0.5 plus its facing). `extra` = more blockers (debug rects). */
