@@ -10,7 +10,7 @@ import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
 import { createTownBubbles } from '../square/townBubbles3d.ts';
 import { townLook3d } from '../square/townDress3d.ts';
-import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
+import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, parkShoreBlockers, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
 import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
 
 /** The pond's surface height (units; lakeScene WATER_Y, kept here so this file does not pull the scene in). */
@@ -110,7 +110,7 @@ export interface ParkLifeOpts {
 /** The park's life for the lakeside room (the park is on): add `group` to the place, call update every frame, dispose on leave. */
 export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {}): ParkLife3d {
   const plan = parkPlan(room.w / U, room.h / U, doorX(room) / U);
-  const grid = buildWalkGrid(room, []);
+  const grid = buildWalkGrid(room, [], parkShoreBlockers(room.w / U, room.h / U, U)); // L1: folk keep off the wet shore
   const group = new THREE.Group();
   group.name = 'park-life';
   const owner: number[] = plan.seats.map(() => NOBODY);

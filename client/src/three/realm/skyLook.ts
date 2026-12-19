@@ -28,12 +28,16 @@ export const SKY_TABLE: Readonly<Record<SkyKey, SkyRow>> = {
 
 /** MW6 SNOW LIGHT (Midwinter on the land): snow is the palest ground, so the warm rows above turn it into orange sand at golden hour and
  * dusk and into one white sheet at noon. Under snow the LIGHT parts of each row are cooler and a little softer (blue shade from the sky,
- * a peach-rose low sun, never gold); the sky colours stay the rows' own. Night is unchanged (it already reads well). */
+ * a peach-rose low sun, never gold); the sky colours stay the rows' own.
+ * TESTER 19 DEC M4 (the snowy land at evening and night read as open water): the plain night row lights everything steel-sky blue, so
+ * white snow came out the same mid blue as the ponds. Under snow the night light is a pale lilac-silver with a cream moon: snow reads
+ * grey-lilac and a touch brighter, water keeps its own deep blue (its colour is blue, the light no longer is). Dusk leans the same way. */
 export const SNOW_LIGHT: Readonly<Partial<Record<SkyKey, Omit<SkyRow, 'sky'>>>> = {
   dawn: { hemi: ['orchid', 'white', 0.6], ground: ['slate', 'steel', 0.5], hemiI: 1.55, sun: ['rose', 'white', 0.45], sunI: 1.35 },
   day: { hemi: ['sky', 'white', 0.7], ground: ['slate', 'silver', 0.5], hemiI: 1.75, sun: ['cream', 'white', 0.5], sunI: 1.95 },
   golden: { hemi: ['silver', 'cream', 0.45], ground: ['steel', 'tan', 0.35], hemiI: 1.6, sun: ['skin', 'gold', 0.3], sunI: 1.75 },
-  dusk: { hemi: ['steel', 'silver', 0.4], ground: ['slate', 'dusk', 0.5], hemiI: 1.5, sun: ['rose', 'skin', 0.4], sunI: 1.05 },
+  dusk: { hemi: ['silver', 'orchid', 0.3], ground: ['slate', 'plum', 0.4], hemiI: 1.5, sun: ['rose', 'skin', 0.4], sunI: 1.05 },
+  night: { hemi: ['silver', 'orchid', 0.3], ground: ['night', 'plum', 0.35], hemiI: 1.05, sun: ['silver', 'cream', 0.35], sunI: 0.85 },
 };
 
 /** How grey the sky turns, how much the sun weakens and how wet the ground reads at full weather (amount 1). */
