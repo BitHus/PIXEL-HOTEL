@@ -68,6 +68,18 @@
   font-size: 13px;
 }
 
+/* D24 title under the name, in its rank colour; legendary glows (rare things look rare). */
+.pc3d-ptitle {
+  --rank: var(--rank-common, #c0cbdc);
+  color: var(--rank);
+  font-size: 13px;
+  line-height: 1.3;
+}
+.pc3d-ptitle[hidden] { display: none; }
+.pc3d-ptitle[data-rank='rare'] { --rank: var(--rank-rare, #0099db); }
+.pc3d-ptitle[data-rank='ultra_rare'] { --rank: var(--rank-ultra_rare, #b55088); }
+.pc3d-ptitle[data-rank='legendary'] { --rank: var(--rank-legendary, #feae34); text-shadow: 0 0 6px var(--rank); }
+
 .pc3d-worn {
   display: flex;
   flex-wrap: wrap;

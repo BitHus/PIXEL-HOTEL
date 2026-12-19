@@ -4,10 +4,12 @@
 // look show at once (the space already knows them); the rest comes from the server's public profile ({ t: 'profile' }, a whitelist
 // built from the stored save: shared/src/net/profile.ts). No free-text bio, no gift (owner question open). No rules here.
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes pc3d-* (playerCard3d.css); worn pieces carry data-rank for the rank colours.
+// D24 TITLE (19 Dec): the best earned title (profile.title, derived by shared titles.ts) shows right under the name in its rank colour
+// (.pc3d-ptitle[data-rank]); no title = the line stays empty and takes no room.
 import './onlineCards3d.css';
 import './playerCard3d.css';
 import {
-  achievementText, parsePublicProfile, rankTitle, wornPieces, type AvatarLook, type ChatReportKind, type LiveServerMessage, type PublicProfile,
+  achievementText, parsePublicProfile, rankTitle, titleById, wornPieces, type Rank, type AvatarLook, type ChatReportKind, type LiveServerMessage, type PublicProfile,
 } from '@pixel-hotel/shared';
 import type * as THREE from 'three';
 import { el, textButton } from '../../ui/dom.ts';
@@ -51,6 +53,12 @@ export function visitLabel(p: PublicProfile | null): { text: string; enabled: bo
   return p.room ? { text: 'Visit room', enabled: true } : { text: 'Door closed', enabled: false };
 }
 
+/** D24: the card's title line (name + rank colour), or null = no title earned / unknown id. */
+export function titleLine(p: PublicProfile | null): { text: string; rank: Rank } | null {
+  const t = p?.title ? titleById(p.title) : undefined;
+  return t ? { text: t.name, rank: t.rank } : null;
+}
+
 export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   let box: HTMLElement | null = null;
   let preview: LookPreview | null = null;
@@ -61,7 +69,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   const reported = new Set<number>();
   /** The last chat line id per member (a report carries it). */
   const lastLine = new Map<number, number>();
-  let parts: { name: HTMLElement; title: HTMLElement; worn: HTMLElement; feats: HTMLElement; visit: HTMLButtonElement; mute: HTMLButtonElement; report: HTMLButtonElement; kinds: HTMLElement } | null = null;
+  let parts: { name: HTMLElement; ptitle: HTMLElement; title: HTMLElement; worn: HTMLElement; feats: HTMLElement; visit: HTMLButtonElement; mute: HTMLButtonElement; report: HTMLButtonElement; kinds: HTMLElement } | null = null;
 
   const memberOf = (sid: number): { name: string; look: AvatarLook } | null =>
     d.store.avatars(performance.now()).find((a) => a.sid === sid && !a.self) ?? null;
@@ -87,6 +95,10 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
   function fill(name: string, look: AvatarLook): void {
     if (!parts || shown === null) return;
     parts.name.textContent = name;
+    const pt = titleLine(profile);
+    parts.ptitle.textContent = pt?.text ?? '';
+    parts.ptitle.hidden = pt === null;
+    if (pt) parts.ptitle.dataset.rank = pt.rank;
     parts.title.textContent = profile ? `Renown: ${rankTitle(profile.renownRank)}` : 'Renown: ...';
     parts.worn.replaceChildren();
     for (const w of wornPieces(look)) {
@@ -148,9 +160,11 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     dollBox.append(preview.el);
     const head = el('div', 'pc3d-head');
     const name = el('div', 'pc3d-name');
+    const ptitle = el('div', 'pc3d-ptitle');
+    ptitle.hidden = true;
     const title = el('div', 'pc3d-title');
     const worn = el('div', 'pc3d-worn');
-    head.append(name, title, worn);
+    head.append(name, ptitle, title, worn);
     const x = textButton('×', () => close(), 'pc3d-close');
     x.setAttribute('aria-label', 'Close');
     const top = el('div', 'pc3d-top');
@@ -181,7 +195,7 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     // A tap inside the card never reaches the room.
     for (const ev of ['pointerdown', 'pointerup', 'click', 'wheel'] as const) box.addEventListener(ev, (e) => e.stopPropagation());
     d.ui.append(box);
-    parts = { name, title, worn, feats, visit, mute, report, kinds };
+    parts = { name, ptitle, title, worn, feats, visit, mute, report, kinds };
     window.addEventListener('keydown', onKey, true);
   }
 

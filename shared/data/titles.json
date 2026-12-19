@@ -1,0 +1,19 @@
+{
+  "_note": "D24 PLAYER TITLES (19 Dec): a title under your name on the player card, DERIVED from what the save already keeps (no field, no reward). Names and thresholds are a PROPOSAL, OWNER OPEN. The card shows the best earned: highest rank, then the first in this list.",
+  "titles": [
+    { "id": "legend_of_the_road", "name": "Legend of the Road", "rank": "legendary", "rule": { "kind": "seen", "keys": ["hearthstar", "moonwell"], "min": 1 } },
+    { "id": "elder_slayer", "name": "Elder Slayer", "rank": "ultra_rare", "rule": { "kind": "seen", "prefix": "elder:", "min": 10 } },
+    { "id": "master_of_the_house", "name": "Master of the House", "rank": "ultra_rare", "rule": { "kind": "seen", "prefix": "served:", "min": 2000 } },
+    { "id": "loremaster", "name": "Loremaster", "rank": "ultra_rare", "rule": { "kind": "book", "min": 75 } },
+    { "id": "landmark_keeper", "name": "Landmark Keeper", "rank": "ultra_rare", "rule": { "kind": "renown", "min": 6 } },
+    { "id": "kingsbane", "name": "Kingsbane", "rank": "rare", "rule": { "kind": "seen", "keys": ["enemy:bone_king"], "min": 1 } },
+    { "id": "elder_hunter", "name": "Elder Hunter", "rank": "rare", "rule": { "kind": "seen", "prefix": "elder:", "min": 1 } },
+    { "id": "barkeep", "name": "Barkeep", "rank": "rare", "rule": { "kind": "seen", "prefix": "served:", "min": 300 } },
+    { "id": "deep_delver", "name": "Deep Delver", "rank": "rare", "rule": { "kind": "mine", "min": 7 } },
+    { "id": "weigh_in_regular", "name": "Weigh-in Regular", "rank": "rare", "rule": { "kind": "weeks", "prefix": "weighin:", "min": 3 } },
+    { "id": "tapster", "name": "Tapster", "rank": "common", "rule": { "kind": "seen", "prefix": "served:", "min": 25 } },
+    { "id": "angler", "name": "Angler", "rank": "common", "rule": { "kind": "fish", "min": 25 } },
+    { "id": "woodcutter", "name": "Woodcutter", "rank": "common", "rule": { "kind": "seen", "keys": ["felled:tree"], "min": 25 } },
+    { "id": "delver", "name": "Delver", "rank": "common", "rule": { "kind": "mine", "min": 3 } }
+  ]
+}
