@@ -199,7 +199,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // F-A: a rod fitting (rodUpgrades.ts) goes through the same GameAPI.forge call; the fish and the thing are used up.
     rodUpgrade: async (u) => {
       const uses = Object.entries(rodUpgradeCost(u)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
-      if (!(await confirmBuy(ui, { name: u.name, detail: `${rodUpgradeEffect(u)} Uses ${uses}.`, price: null, yes: 'Fit' }))) return;
+      if (!(await confirmBuy(ui, { name: u.name, detail: `${rodUpgradeEffect(u)} Uses ${uses}.`, price: null, noPrice: true, yes: 'Fit' }))) return;
       const ok = await api.forge(u.id);
       if (ok) haptic('craft');
       toast(ok ? `${u.name}: fitted to your rod.` : 'You need more for this.');
@@ -208,7 +208,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // M-C: a pick fitting (pickUpgrades.ts), the same GameAPI.forge call; the mine finds are used up.
     pickUpgrade: async (u) => {
       const uses = Object.entries(pickUpgradeCost(u)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
-      if (!(await confirmBuy(ui, { name: u.name, detail: `${pickUpgradeEffect(u)} Uses ${uses}.`, price: null, yes: 'Fit' }))) return;
+      if (!(await confirmBuy(ui, { name: u.name, detail: `${pickUpgradeEffect(u)} Uses ${uses}.`, price: null, noPrice: true, yes: 'Fit' }))) return;
       const ok = await api.forge(u.id);
       if (ok) {
         haptic('craft');
@@ -221,7 +221,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     mineGear: async (g) => {
       const name = mineGearName(g);
       const uses = Object.entries(mineGearCost(g)).map(([id, n]) => `${n} ${getMaterialType(id as never).name}`).join(', ');
-      if (!(await confirmBuy(ui, { name, detail: `${mineGearEffect(g)} Uses ${uses}.`, price: null, yes: 'Make' }))) return;
+      if (!(await confirmBuy(ui, { name, detail: `${mineGearEffect(g)} Uses ${uses}.`, price: null, noPrice: true, yes: 'Make' }))) return;
       const ok = await api.forge(g.id);
       if (ok) {
         popups.show(ok);

@@ -80,6 +80,9 @@
 /* OWNER 4 DEC map rework: a road for later carries no word on the board (it slid over stall words on a 320 px phone); its dashed grey
    arrow, title and the legend say it. */
 #ui .town-map .tw-label.exit.later { display: none; }
+/* T19C-4: a stall's word is a tap target of its own (4 px reach all round). */
+#ui .town-map .tw-label.tap { pointer-events: auto; cursor: pointer; }
+#ui .town-map .tw-label.tap::after { content: ''; position: absolute; inset: -4px; }
 #ui .town-map .tw-label.tw-ruler { left: 0; top: 0; visibility: hidden; }
 
 /* TM5: houses. A clear 44 px target on every house (under the pins); its name shows on hover, focus, a long press or a tap. */

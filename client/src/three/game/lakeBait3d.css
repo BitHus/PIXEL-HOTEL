@@ -67,5 +67,6 @@
 #ui .bait-target[aria-pressed=true] { box-shadow: inset 3px 0 #feae34; }
 
 /* FISHING 10 Dec: the small second line of the fish bar (fishBar.ts note): the pond's Book tally while waiting, the kind of fight in the reel. */
-#ui .fish-note { margin-top: -4px; font: 12px/1.25 var(--font); color: var(--ui-muted, #8b9bb4); }
+/* T19C-5: the weigh-in / tally line under the hint read small and dim: 13 px, a lighter ink and a dark edge. */
+#ui .fish-note { margin-top: -4px; font: 13px/1.3 var(--font); color: #c0cbe0; text-shadow: 0 1px 0 #181425; }
 #ui .fish-bar[data-phase='reel'] .fish-note { color: #fee761; }
