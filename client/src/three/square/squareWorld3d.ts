@@ -302,7 +302,7 @@ export function buildSquareWorld(room: Room): World {
   const blockGlow: THREE.BufferGeometry[] = [];
   for (const [id, list] of townBlocks(TOWN.buildings)) {
     const bt = new THREE.Group();
-    for (const i of list) houseFacade(bt, TOWN.buildings[i]!, looks[i]!, snowy);
+    for (const i of list) houseFacade(bt, TOWN.buildings[i]!, looks[i]!, snowy, fest?.season === 'midwinter'); // BIG-TAV-3: the door wreath
     const bb = bakeParts(bt);
     freeTemplate(bt);
     if (bb.glow) blockGlow.push(bb.glow);

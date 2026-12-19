@@ -14,6 +14,7 @@ import { buildKitchenShell, HEARTH_LINTEL_Y, type KitchenLayout, kitchenLayout, 
 import { tavernWindow } from './room/shell/tavernWindows.ts';
 import { buildBackBar, openSquareHall, taproomWindow } from './room/shell/backBar.ts';
 import { buildEntryRunner } from './room/shell/entryRunner.ts';
+import { buildOuterDoor, buildOuterStep } from './room/shell/outerDoor.ts';
 import { buildHallInlay } from './room/shell/hallInlay.ts';
 import { createFloorWear } from './room/shell/floorWear.ts';
 import { hallHearth } from './room/shell/hallHearth.ts';
@@ -56,6 +57,8 @@ export interface World {
   shellKey?: string;
   /** Optional (T13C-5, artist 17 Dec): the scene's sky colour in this room over night and day (the cellar under the tavern: dark earth). */
   backdrop?: string;
+  /** Optional (BIG-TAV-3): the tavern's front door group (it lowers with the front wall); the season wreath hangs in it (tavern/doorWreath3d.ts). */
+  frontDoor?: { group: THREE.Group; x: number; z: number };
 }
 
 /** OUTDOOR kinds (farm, lakeside) build their own ground instead of the tavern building (outdoors/farmScene.ts, lakeScene.ts). */
@@ -525,7 +528,15 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // The posts lower with the front wall. The little sign beside the door stays solid.
   const front = new THREE.Group();
   // The cellar's only exit is the north stair arch.
-  if (!cellar) {
+  // BIG-TAV-3 (artist 19 Dec): the tavern's front door is one oak door with iron straps, lanterns and a stone stair (room/shell/outerDoor.ts).
+  const oakDoor = tavern && shell;
+  const doorLamps = new THREE.Group();
+  if (oakDoor) {
+    group.add(front, doorLamps);
+    buildOuterDoor(front, doorLamps, doorCx, doorZ, glass);
+    doorLamps.traverse((o) => void (o.castShadow = false));
+    buildOuterStep(stat, doorCx, doorZ);
+  } else if (!cellar) {
     group.add(front);
     for (const sx of [-1.08, 1.08]) {
       box(front, 0.2, 1.9, 0.3, trim, doorCx + sx, 0, doorZ + 0.08);
@@ -775,6 +786,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   if (!cellar) mergeStatic(front, lite);
+  if (oakDoor) mergeStatic(doorLamps, lite);
+  // Hidden until the first cutaway says the front wall stands (it starts lowered for the arrival camera on the street side).
+  doorLamps.visible = false;
+  doorLamps.traverse((o) => void (o.castShadow = false));
   for (const w of dirs.values()) mergeStatic(w.group, lite);
   // The kitchen's shelves, pans and hung food: ONE yielding mesh for both walls, made after the walls' merge (plan S3, S5).
   kitchen?.yields.finish(group);
@@ -792,12 +807,16 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     windowGlass: glass,
     shellKey: shellPlanKey(plan),
     ...(cellarShellOn ? { backdrop: hex('ink') } : {}),
+    ...(oakDoor ? { frontDoor: { group: front, x: doorCx, z: doorZ } } : {}),
     cutaway(camX, camZ, dt) {
       const len = Math.hypot(camX, camZ) || 1;
       for (const w of walls) {
         const target = (w.nx * camX + w.nz * camZ) / len > 0.18 ? LOW : 1;
         w.group.scale.y += (target - w.group.scale.y) * (settled ? Math.min(1, dt * 9) : 1);
       }
+      // BIG-TAV-3: the door's lanterns rise with the front wall and hide while it is down (no squashed lumps on the sill).
+      doorLamps.scale.y = front.scale.y;
+      doorLamps.visible = front.scale.y > 0.6;
       if (tavern) {
         const rise = (front.scale.y - LOW) / (1 - LOW);
         sign.position.y = 1.04 + 1.1 * rise;

@@ -212,7 +212,7 @@ function wallLantern(p: THREE.Object3D, x: number, y: number, z: number): void {
 /** YOUR TAVERN's front: the landmark of the town (SQ5). A stone plinth, an arched door with one leaf open on the warm room, a fanlight,
  * lanterns either side, the name plaque over the door, a hanging BARREL sign with the OPEN / CLOSED board under it, a bench and two casks
  * by the wall, flower boxes under the upper windows and a flagstone DOORSTEP (4 x 2 cells, the plaza's stone) out to the street. */
-function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number): void {
+function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number, wreath = false): void {
   const t = front + 0.03;
   const d = front + 0.05;
   const glass = mat('orange', 1.2);
@@ -224,7 +224,10 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
     plate(p, w / 2 - 0.86, 0.12, 'walnut', s * (w / 4 + 0.43), 1.3, t);
     plate(p, 0.12, wallH - 0.34, 'walnut', s * (w / 2 - 0.06), 0.34, t);
   }
-  // The door: stone jambs and a round head with a keystone, two plank leaves (the left one stands open on the lit room), a fanlight.
+  // BIG-TAV-3 (artist 19 Dec, owner 18 Dec): the SAME oak door as inside the tavern (room/shell/outerDoor.ts): walnut jambs under a round
+  // walnut head with a stone keystone, two closed oak leaves (plank seams, the meeting seam), iron strap hinges and ring pulls, a small lit
+  // grille in the head (the warm room behind it), a two-tread stone step. Midwinter: a pine wreath on a crimson ribbon (`wreath`). About the
+  // triangles of the old open-leaf door (the square's budget is thin: squareTris.test.ts).
   const head = 1.28;
   const half = (r: number, c: THREE.Material | PaletteName, z: number): THREE.Mesh => {
     const m = new THREE.Mesh(new THREE.CircleGeometry(r, 6, 0, Math.PI), typeof c === 'string' ? mat(c) : c);
@@ -232,29 +235,41 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number)
     p.add(m);
     return m;
   };
-  for (const s of [-1, 1]) plate(p, 0.16, head, 'silver', s * 0.58, 0, d);
-  half(0.66, 'silver', d - 0.004);
-  plate(p, 0.16, 0.2, 'steel', 0, head + 0.5, d + 0.004);
-  plate(p, 1.0, head - 0.06, warm, 0, 0.06, d + 0.002);
-  half(0.5, warm, d + 0.002);
-  // Through the open leaf: the far bar counter and two mugs in silhouette (the lit room is not a flat orange slab).
-  plate(p, 0.5, 0.36, 'walnut', -0.25, 0.06, d + 0.004);
-  plate(p, 0.5, 0.05, 'oak', -0.25, 0.42, d + 0.005);
-  for (const mx of [-0.38, -0.16]) plate(p, 0.08, 0.1, 'walnut', mx, 0.47, d + 0.005);
-  for (const a of [Math.PI / 3, (2 * Math.PI) / 3]) {
-    const bar = plate(p, 0.04, 0.48, 'walnut', 0, head, d + 0.006);
-    bar.geometry.translate(0, 0.24, 0);
-    bar.position.y = head;
-    bar.rotation.z = a - Math.PI / 2;
+  for (const s of [-1, 1]) plate(p, 0.14, head, 'walnut', s * 0.57, 0, d);
+  half(0.64, 'walnut', d - 0.004);
+  plate(p, 0.14, 0.18, 'tan', 0, head + 0.5, d + 0.004);
+  plate(p, 1.0, head - 0.06, 'oak', 0, 0.06, d + 0.002);
+  half(0.5, 'oak', d + 0.002);
+  // Plank seams (they stop under the round head) and the leaves' meeting seam.
+  for (const s of [-1, 1]) plate(p, 0.025, head - 0.06 + 0.42, 'walnut', s * 0.25, 0.06, d + 0.006);
+  plate(p, 0.04, head - 0.06 + 0.48, 'walnut', 0, 0.06, d + 0.007);
+  // Iron strap hinges from the jambs in to the seam, ring pulls by the seam.
+  for (const s of [-1, 1]) {
+    for (const y of [0.3, 1.0]) plate(p, 0.42, 0.06, 'night', s * 0.27, y, d + 0.01);
+    plate(p, 0.07, 0.07, 'dusk', s * 0.09, 0.5, d + 0.012);
   }
-  plate(p, 1.0, 0.05, 'walnut', 0, head - 0.03, d + 0.006);
-  plate(p, 0.5, head - 0.06, 'oak', 0.25, 0.06, d + 0.008);
-  for (const y of [0.3, 0.95]) plate(p, 0.44, 0.05, 'night', 0.25, y, d + 0.012);
-  const leaf = box(p, 0.5, head - 0.06, 0.05, 'oak', 0, 0.06, 0, 0);
-  leaf.geometry.translate(0.25, 0, 0);
-  leaf.position.set(-0.5, 0.06 + (head - 0.06) / 2, d + 0.03);
-  leaf.rotation.y = -1.05;
-  openBox(p, 1.4, 0.08, 0.34, 'silver', 0, 0, front + 0.17);
+  // The lit grille in the head: warm glass behind two iron bars.
+  plate(p, 0.24, 0.16, warm, 0, head + 0.1, d + 0.008);
+  plate(p, 0.025, 0.16, 'night', 0, head + 0.1, d + 0.012);
+  plate(p, 0.24, 0.025, 'night', 0, head + 0.165, d + 0.012);
+  // The step: a stone tread at the door and a wider one under it, out over the doorstep flags.
+  openBox(p, 1.5, 0.05, 0.5, 'tan', 0, 0, front + 0.25);
+  openBox(p, 1.2, 0.04, 0.26, 'sand', 0, 0.05, front + 0.13);
+  if (wreath) {
+    // The Midwinter wreath (forest and green sprigs: the town light is darker than the room's; cream berries, a crimson bow), on a crimson ribbon from a nail under the grille.
+    const wy = 0.86;
+    const r = 0.17;
+    const wz = d + 0.03;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const m = plate(p, r * 0.75, r * 0.5, i % 2 ? 'green' : 'forest', Math.cos(a) * r, wy + Math.sin(a) * r - r * 0.25, wz);
+      m.rotation.z = a + Math.PI / 2;
+    }
+    for (const a of [0.6, 2.4, 4.0]) plate(p, 0.05, 0.05, 'cream', Math.cos(a) * r, wy + Math.sin(a) * r - 0.025, wz + 0.006);
+    for (const k of [-1, 1]) plate(p, 0.11, 0.08, 'crimson', k * 0.065, wy - r - 0.08, wz + 0.008).rotation.z = k * 0.35;
+    for (const k of [-1, 1]) plate(p, 0.035, 0.13, 'crimson', k * 0.035, wy - r - 0.2, wz + 0.007).rotation.z = k * 0.22;
+    plate(p, 0.035, head + 0.01 - (wy + r), 'crimson', 0, wy + r, wz - 0.012);
+  }
   // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.
   for (const s of [-1, 1]) wallLantern(p, s * 0.98, 1.08, front);
   const P = TAVERN_PLAQUE;
@@ -347,7 +362,7 @@ function plainWall(face: THREE.Object3D, len: number, h: HouseDims, floors: numb
 }
 
 /** One HOUSE of the town (never entered) in its look, on its footprint, facing its street. `snow` = deep snow on the roof. */
-export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false): void {
+export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook, snow = false, wreath = false): void {
   const h = dims(b, look.jetty);
   const g = new THREE.Group();
   g.position.set(b.col + b.w / 2, 0, b.row + b.d / 2);
@@ -396,7 +411,7 @@ export function houseFacade(p: THREE.Object3D, b: TownBuilding, look: FacadeLook
   }
 
   const front = D / 2;
-  if (look.tavern) return tavernFront(g, W, wallH, front);
+  if (look.tavern) return tavernFront(g, W, wallH, front, wreath);
 
   // THE FRONT. Floor f's plane stands JETTY * f out.
   const planeOf = (f: number): number => front + (h.jut > 0 ? JETTY * f : 0) + 0.014;
