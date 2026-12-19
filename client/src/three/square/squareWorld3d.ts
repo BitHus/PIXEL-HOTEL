@@ -131,11 +131,11 @@ function seasonBanner(fest: ReturnType<typeof squareFestival>, i: number): LampB
 
 /** A raised flower bed (w x d cells, centred on x, z): a soil box, a low picket fence round it, flowers in rows (plain boxes: 24 tris a flower,
  * the square's triangle budget). */
-function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number): void {
+function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: number, seed: number, snow = false): void {
   const w = cw - 0.2;
   const d = cd - 0.2;
   box(p, w, 0.14, d, 'walnut', x, 0, z, 0);
-  box(p, w - 0.12, 0.04, d - 0.12, 'oak', x, 0.14, z, 0);
+  box(p, w - 0.12, 0.04, d - 0.12, snow ? 'white' : 'oak', x, 0.14, z, 0);
   // Low fence: rails on all four sides, pickets every 0.3.
   for (const sz of [-1, 1]) box(p, w + 0.1, 0.05, 0.04, 'cream', x, 0.3, z + sz * (d / 2 + 0.05), 0);
   for (const sx of [-1, 1]) box(p, 0.04, 0.05, d + 0.1, 'cream', x + sx * (w / 2 + 0.05), 0.3, z, 0);
@@ -154,6 +154,8 @@ function flowerBed(p: THREE.Object3D, x: number, z: number, cw: number, cd: numb
   // Flowers: a leafy tuft (a 4-sided pyramid) with a bloom on top, in the warm square colours. SQ1: was two boxes (24 triangles), now
   // 10 (the beds by the hotel door are in the phone's worst window).
   // SQ6: the blooms and the leafy tufts follow the season (townSeason3d.ts; summer = as drawn).
+  // MIDWINTER BUDGET 19 DEC: under snow the bed is a white blanket inside its fence (as the plaza tubs' foot beds already were).
+  if (snow) return;
   const blooms = seasonTint().blooms;
   const nx = Math.max(2, Math.round(w / 0.8));
   const nz = Math.max(1, Math.round(d / 0.55));
@@ -273,8 +275,8 @@ export function buildSquareWorld(room: Room): World {
       lamps.push({ x, z });
       // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
       lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? seasonBanner(fest, banners++) : null, snowy);
-    } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x));
-    else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x));
+    } else if (it.typeId === 'square_bed') flowerBed(t, it.x / U, (it.y - BUILD_CELL) / U, 3, 2, Math.round(it.x), snowy);
+    else if (it.typeId === 'square_bed_long') flowerBed(t, it.x / U, (it.y - BUILD_CELL / 2) / U, 6, 1, Math.round(it.x), snowy);
     else if (it.typeId === 'square_bench') plazaBench(t, it, squareLookup(it.typeId), snowy); // SQ1: baked, sat on through the square's tap
   }
 

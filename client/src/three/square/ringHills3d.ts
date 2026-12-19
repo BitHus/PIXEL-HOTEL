@@ -70,19 +70,25 @@ interface PeakLook {
   sz?: number;
 }
 
-function peak(b: RingBuilder, t: RingTones, rnd: () => number, x: number, z: number, r: number, h: number, o: PeakLook): void {
+function peak(b: RingBuilder, t: RingTones, rnd: () => number, x: number, z: number, r: number, h: number, o: PeakLook, snowRnd: () => number): void {
   const snowLine = t.snow ? Math.min(o.snow, o.foot > 0.45 ? 0.5 : 0.32) : o.snow;
-  const grass = t.snow ? [pal('white'), pal('silver'), pal('white'), mix('pine', 'white', 0.3)] : o.grass;
+  const snowGrass = [pal('white'), pal('silver'), pal('white'), mix('pine', 'white', 0.3)];
   const rocks = [pal('steel'), pal('steel'), pal('slate'), o.dark ? pal('dusk') : pal('steel')];
   const hz = o.hz ?? t.HAZE;
-  const pick = <T>(l: readonly T[]): T => l[Math.floor(rnd() * l.length)]!;
+  const paint = (r0: () => number, line: number, grass: readonly THREE.Color[], y: number): THREE.Color => {
+    const pick = <T>(l: readonly T[]): T => l[Math.floor(r0() * l.length)]!;
+    if (y > line) return r0() < 0.8 ? pal('white') : pal('silver');
+    if (y < o.foot) return pick(grass);
+    if (y < o.foot + (o.mix ?? 0) && r0() < 0.55) return pick(grass);
+    return pick(rocks);
+  };
   b.at(x, z);
   b.peak(x, z, r, h, o.segs ?? 8, o.rings ?? 5, rnd, (y) => {
-    let c: THREE.Color;
-    if (y > snowLine) c = rnd() < 0.8 ? pal('white') : pal('silver');
-    else if (y < o.foot) c = pick(grass);
-    else if (y < o.foot + (o.mix ?? 0) && rnd() < 0.55) c = pick(grass);
-    else c = pick(rocks);
+    // MIDWINTER BUDGET 19 DEC: the summer roll always runs on the hills' own stream, so every pine, rock and goat after a peak stands
+    // where summer has it (the lower snow line used to change how many rolls a peak took and reshuffle the whole range in Midwinter);
+    // the snow colours roll on a stream of their own.
+    let c = paint(rnd, o.snow, o.grass, y);
+    if (t.snow) c = paint(snowRnd, snowLine, snowGrass, y);
     const out = c.clone().lerp(hz, o.f);
     if (o.fog) out.lerp(t.MIST, Math.max(0, Math.min(1, 1 - y / 0.42)) * o.fog);
     return out;
@@ -107,6 +113,8 @@ function slopePines(b: RingBuilder, t: RingTones, rnd: () => number, x: number, 
 /** The mountains, mist, foothills, flank ranges, woods, rocks and goats. `w` x `h` = the town. */
 export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: number): void {
   const rnd = ringRng(7);
+  /** MIDWINTER BUDGET 19 DEC: the snow colours on the peaks (never the summer stream: see peak()). */
+  const snowRnd = ringRng(17);
   const GR = [pal('forest'), pal('green'), pal('green'), pal('pine'), pal('lime')];
   const GRfar = [pal('green'), pal('forest'), pal('pine')];
   const band = (z: number, width: number, y: number, col: THREE.Color): void => {
@@ -116,16 +124,16 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
   };
   // FAR range: pale blue, snow from half way, feet in the mist.
   for (const [x, z, r, hh] of [[-62, -58, 17, 12], [-30, -62, 19, 14], [4, -64, 20, 15], [38, -64, 20, 14.5], [72, -60, 19, 13], [106, -56, 17, 12], [-94, -52, 16, 11], [138, -50, 16, 10]] as const)
-    peak(b, t, rnd, x, z, r, hh, { f: 0.7, hz: t.BLUE, snow: 0.5, foot: 0, grass: GRfar, segs: 9, rings: 4, fog: 0.75 });
+    peak(b, t, rnd, x, z, r, hh, { f: 0.7, hz: t.BLUE, snow: 0.5, foot: 0, grass: GRfar, segs: 9, rings: 4, fog: 0.75 }, snowRnd);
   band(-49, 16, 2.0, t.MIST);
   // MIDDLE range: blue-grey, green feet, snow caps.
   for (const [x, z, r, hh] of [[-50, -42, 15, 10.5], [-18, -46, 16, 12], [16, -47, 16, 12.5], [48, -45, 16, 12], [80, -40, 15, 10.5], [-80, -36, 14, 9], [110, -34, 14, 9]] as const)
-    peak(b, t, rnd, x, z, r, hh, { f: 0.42, hz: t.BLUE, snow: 0.66, foot: 0.3, mix: 0.15, grass: GRfar, segs: 9, fog: 0.6 });
+    peak(b, t, rnd, x, z, r, hh, { f: 0.42, hz: t.BLUE, snow: 0.66, foot: 0.3, mix: 0.15, grass: GRfar, segs: 9, fog: 0.6 }, snowRnd);
   band(-32, 12, 1.6, t.MIST.clone().lerp(t.BLUE, 0.15));
   // NEAR range: green and wooded, rocky tops, no snow (Midwinter: snow tops).
   const near3 = [[-36, -26, 12, 8], [-10, -30, 13, 9], [16, -32, 13, 9.5], [40, -30, 13, 9], [64, -26, 12, 8], [88, -20, 11, 7.5], [-60, -20, 11, 7]] as const;
   for (const [x, z, r, hh] of near3) {
-    peak(b, t, rnd, x, z, r, hh, { f: 0.08, hz: t.BLUE, snow: 2, foot: 0.55, mix: 0.25, grass: GR, dark: true, fog: 0.25 });
+    peak(b, t, rnd, x, z, r, hh, { f: 0.08, hz: t.BLUE, snow: 2, foot: 0.55, mix: 0.25, grass: GR, dark: true, fog: 0.25 }, snowRnd);
     slopePines(b, t, rnd, x, z, r, hh, 10);
   }
   // Green foothills straight behind the north wall, wooded.
@@ -140,11 +148,11 @@ export function buildRingHills(b: RingBuilder, t: RingTones, w: number, h: numbe
   // FLANK ranges, green, stepping down to the rocks of the shore at both ends of the beach.
   const flanks = [[-46, -10, 12, 13], [-44, 10, 11, 11], [-40, 24, 8, 9], [-50, 36, 9, 7.5], [-60, 46, 8, 5.5], [-56, 49, 5, 3.6], [90, -6, 12, 13], [88, 12, 11, 11], [86, 28, 9, 8.5], [96, 38, 9, 6.5], [106, 47, 7, 4.6], [102, 49.6, 4.4, 3.4]] as const;
   for (const [x, z, r, hh] of flanks) {
-    peak(b, t, rnd, x, z, r, hh, { f: 0, snow: hh > 10 ? 0.85 : 2, foot: 0.5, mix: 0.25, grass: GR, dark: true, sz: 0.85 });
+    peak(b, t, rnd, x, z, r, hh, { f: 0, snow: hh > 10 ? 0.85 : 2, foot: 0.5, mix: 0.25, grass: GR, dark: true, sz: 0.85 }, snowRnd);
     slopePines(b, t, rnd, x, z, r, hh, Math.round(r * 0.9));
   }
   // The rocky knolls behind the mine and the crypt.
-  for (const [x, z, r, hh] of [[66, 0.6, 6.6, 8], [68.4, 26, 6, 7.4], [72, 13, 7, 9]] as const) peak(b, t, rnd, x, z, r, hh, { f: 0, snow: 2, foot: 0.42, mix: 0.2, grass: GR, dark: true, segs: 7, rings: 4 });
+  for (const [x, z, r, hh] of [[66, 0.6, 6.6, 8], [68.4, 26, 6, 7.4], [72, 13, 7, 9]] as const) peak(b, t, rnd, x, z, r, hh, { f: 0, snow: 2, foot: 0.42, mix: 0.2, grass: GR, dark: true, segs: 7, rings: 4 }, snowRnd);
   // WOODS: clusters of pines on the open ground both sides of the town and along the top of the beach.
   const clusters: [number, number][] = [];
   for (let i = 0; i < 64; i++) clusters.push([rnd() < 0.5 ? -52 + rnd() * 43 : 57 + rnd() * 43, -20 + rnd() * 66]);

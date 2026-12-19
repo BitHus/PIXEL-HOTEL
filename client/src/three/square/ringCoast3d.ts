@@ -85,7 +85,11 @@ function seaAndBeach(b: RingBuilder, t: RingTones, rnd: () => number): void {
   for (let x = BEACH_X0 + 1; x < BEACH_X1 - 1; x += 0.8 + rnd() * 1.4) {
     if (Math.abs(x - DOCK.x) < 2.5 || Math.abs(x - 8) < 1.6 || Math.abs(x + 14) < 1.6) continue;
     b.at(x, duneZ(x), true);
-    for (let k = 0; k < 3; k++) b.cone(0.1, 0.45 + rnd() * 0.45, 3, grass[Math.floor(rnd() * 3)]!, x + (rnd() - 0.5) * 0.6, 0.05, duneZ(x) - 0.2 + rnd() * 0.7, rnd() * 6);
+    // MIDWINTER BUDGET 19 DEC: under snow one blade of three pokes out (the rolls still run, so nothing after it moves).
+    for (let k = 0; k < 3; k++) {
+      const [hh, c, gx, gz, turn] = [0.45 + rnd() * 0.45, grass[Math.floor(rnd() * 3)]!, x + (rnd() - 0.5) * 0.6, duneZ(x) - 0.2 + rnd() * 0.7, rnd() * 6];
+      if (!t.snow || k === 0) b.cone(0.1, hh, 3, c, gx, 0.05, gz, turn);
+    }
   }
   // Rocks and sea stacks where the ranges meet the sea, both ends of the beach.
   const rockTone: PaletteName[] = ['steel', 'slate', 'steel', 'silver'];

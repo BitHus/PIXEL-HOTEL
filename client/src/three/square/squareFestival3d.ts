@@ -10,6 +10,7 @@ import { festivalSwags, fountainRect, SQUARE_BOARD_CELL, STALLS, STALL_D, STALL_
 import { box, cyl, mat } from '../kit.ts';
 import { AWNING_EDGE, AWNING_FRONT, awningSnow } from './stallAwning3d.ts';
 import { booth, COUNTER_BACK, COUNTER_H, type Booth } from './stallBooths3d.ts';
+import { bakeHide } from './squareBake.ts';
 
 let current: SquareFestival | null = null;
 
@@ -31,10 +32,11 @@ function swag(t: THREE.Object3D, f: SquareFestival, x0: number, x1: number, z: n
     const u = i / n;
     const x = x0 + (x1 - x0) * u;
     const yy = y - Math.sin(u * Math.PI) * sag;
-    box(t, step + 0.04, 0.14, 0.14, i % 2 ? f.garland[0] : f.garland[1], x, yy - 0.065, z, 0);
+    // MIDWINTER BUDGET 19 DEC: the rope piece's underside and the bulb's top (flush under the rope) and underside are never seen.
+    bakeHide(box(t, step + 0.04, 0.14, 0.14, i % 2 ? f.garland[0] : f.garland[1], x, yy - 0.065, z, 0), 'down');
     if (i % 2 === 0) {
       const bulb = f.bulbs[(i / 2 + seed) % f.bulbs.length] as PaletteName;
-      box(t, 0.08, 0.1, 0.08, mat(bulb, 1.6), x, yy - 0.18, z + 0.03, 0);
+      bakeHide(box(t, 0.08, 0.1, 0.08, mat(bulb, 1.6), x, yy - 0.18, z + 0.03, 0), 'flat');
     }
   }
 }
@@ -43,12 +45,12 @@ function swag(t: THREE.Object3D, f: SquareFestival, x0: number, x1: number, z: n
 function pine(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void {
   cyl(t, 0.07, 0.09, 0.3, 'walnut', x, 0.2, z, 6);
   const tiers: [number, number, number][] = [[0.62, 0.5, 0.42], [0.46, 0.45, 0.82], [0.3, 0.42, 1.18]];
-  tiers.forEach(([r, h, y], k) => cyl(t, 0.02, r, h, k % 2 ? f.garland[1] : f.garland[0], x, y, z, 8));
+  tiers.forEach(([r, h, y], k) => bakeHide(cyl(t, 0.02, r, h, k % 2 ? f.garland[1] : f.garland[0], x, y, z, 8), 'down'));
   for (let k = 0; k < 8; k++) {
     const a = k * 2.4;
     const y = 0.5 + (k / 8) * 0.95;
     const r = 0.5 - (k / 8) * 0.34;
-    box(t, 0.08, 0.08, 0.08, mat(f.bulbs[k % f.bulbs.length] as PaletteName, 1.6), x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0);
+    bakeHide(box(t, 0.08, 0.08, 0.08, mat(f.bulbs[k % f.bulbs.length] as PaletteName, 1.6), x + Math.cos(a) * r, y, z + Math.sin(a) * r, 0), 'down');
   }
   box(t, 0.16, 0.16, 0.06, mat('gold', 1.8), x, 1.6, z, 0);
 }
@@ -79,21 +81,22 @@ function board(t: THREE.Object3D, f: SquareFestival, x: number, z: number): void
 /** Snow caps on the tops the camera sees: the wall walk, the stall canopies, the lamp heads, the notice board roof, the fountain's rim. */
 function snowCaps(t: THREE.Object3D, w: number, wallH: number, lamps: readonly { x: number; z: number }[]): void {
   // TM3: one cap per half of the wall, so each lies inside one quadrant mesh (squareQuadrants.ts).
-  for (const s of [-1, 1]) box(t, w / 2 + 3.1, 0.05, 1.0, 'white', w / 2 + s * (w / 4 + 1.55), wallH + 0.16, -0.52, 0);
+  // MIDWINTER BUDGET 19 DEC: every cap lies on a top: its underside is never seen (and the top under it casts the shadow).
+  for (const s of [-1, 1]) bakeHide(box(t, w / 2 + 3.1, 0.05, 1.0, 'white', w / 2 + s * (w / 4 + 1.55), wallH + 0.16, -0.52, 0), 'down');
   // Stall canopies: snow on each stall's own awning shape (TM8, stallAwning3d.ts awningSnow).
   for (const s of STALLS) {
     const g = new THREE.Group();
     g.position.set(s.cell.c, 0, s.cell.r);
     awningSnow(g, STALL_W, s.dress?.awning ?? 'lean');
-    t.add(g);
+    t.add(bakeHide(g, 'down'));
   }
-  for (const l of lamps) box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0);
-  box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0);
+  for (const l of lamps) bakeHide(box(t, 0.36, 0.05, 0.36, 'white', l.x, 2.47, l.z, 0), 'down');
+  bakeHide(box(t, 1.95, 0.05, 0.46, 'white', SQUARE_BOARD_CELL.col + 1, 2.0, SQUARE_BOARD_CELL.row + 0.75, 0), 'down');
   const fr = fountainRect();
   // SQ1: snow on the wide fountain's plinth (fountain3d.ts: 2.95 of a 6 x 6 footprint) and on its sit rim.
   if (fr) {
     const s = Math.min(fr.w, fr.h) / 6;
-    cyl(t, 2.97 * s, 2.97 * s, 0.03, 'white', fr.c + fr.w / 2, 0.1, fr.r + fr.h / 2, 12);
+    bakeHide(cyl(t, 2.97 * s, 2.97 * s, 0.03, 'white', fr.c + fr.w / 2, 0.1, fr.r + fr.h / 2, 12), 'down');
     const rim = new THREE.Mesh(new THREE.RingGeometry(2.3 * s, 2.8 * s, 12, 1, Math.PI / 12).rotateX(-Math.PI / 2), mat('white'));
     rim.position.set(fr.c + fr.w / 2, 0.475, fr.r + fr.h / 2);
     t.add(rim);
@@ -115,7 +118,11 @@ function eventStall(t: THREE.Object3D, f: SquareFestival, s: FestivalStall): voi
   const g = new THREE.Group();
   g.position.set(s.col, 0, s.row);
   booth(g, EVENT_BOOTH, s.awning, false, EVENT_AWNING, 'stripe');
-  if (f.snow) awningSnow(g, STALL_W, EVENT_AWNING);
+  if (f.snow) {
+    const snow = new THREE.Group();
+    awningSnow(snow, STALL_W, EVENT_AWNING);
+    g.add(bakeHide(snow, 'down'));
+  }
   const top = COUNTER_H + 0.06;
   const z = (COUNTER_BACK + STALL_D - 0.18) / 2;
   // Three little lanterns (a glowing glass in a dark frame), pine boughs between them, two wrapped parcels with a ribbon.
