@@ -21781,3 +21781,9 @@ START-UP AUDIT (L9, 3 Dec, code reading): first load = main.ts start(): webgl ch
 - ICONS: the 11 bag icons re-baked (node e2e/tools/icon-bake.mjs --live --set=furniture --only=<id> <port>, one id per run).
 - LOOK TOOL: e2e/tools/tavern-style-20dec.mjs <port> <tag> <w> <h> (copy of tavern-clutter-19dec.mjs; env LOOKS, MOVES, ADD = [[typeId,x,y,facing]] puts extra pieces in the tavern by commit, look only). The tavern is always lit as evening (?hour does not change the indoor look), so only one set of shots.
 - OPEN: slice C glass (11 sheet-glass pieces), slice D fair prizes / stickers, slice E trophies, slice F remodels, slice H styles; slice A (garland gives way to placed pieces, wall rule) needs code and an owner answer; candy line and rank trims wait for the owner. No pixel-critic pass (the critic reads Aseprite sprites; these are 3D models).
+
+## NEW FILES 19-20 DEC NOT NAMED ABOVE (docs 20 Dec)
+- client/src/three/audio/dayCues3d.ts: sound pass 2 cues (test dayCues3d.test.ts).
+- client/src/three/blocks/gemGallery.ts: dev-only gem gallery (client/three-gems.html); gemHearts.ts: the glowing heart of each jewel block.
+- client/src/three/game/runBackTo.ts: the place name on a run result button.
+- client/src/three/realm/landXray.ts: when the own doll shows its X-ray shape on the land; realmGems.ts: gem glow and shimmer on the land.
