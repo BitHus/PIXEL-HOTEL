@@ -177,6 +177,7 @@ export * from './errands.ts';
 export * from './farmOrders.ts';
 export * from './weighIn.ts';
 export * from './weighInTalk.ts';
+export * from './weighInBoard.ts';
 export * from './bookWeighIn.ts';
 export * from './bookElders.ts';
 export * from './pairings.ts';
