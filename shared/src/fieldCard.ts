@@ -8,7 +8,7 @@ import { SEED_POUCH_SLOTS } from './config.ts';
 import { companionLine } from './farmCompanions.ts';
 import { growthStage, readyInMs, type PlantStage } from './farm.ts';
 import { ripeCount, ripeCountText } from './farmRipe.ts';
-import { getMaterialType, isSeedId } from './materials.ts';
+import { DRINK_TYPES, FIXED_FOOD_TYPES, getMaterialType, isSeedId, materialGroup } from './materials.ts';
 import type { Plant } from './room.ts';
 import { splicePreview } from './splice.ts';
 import { spliceDialogText } from './spliceAsk.ts';
@@ -57,6 +57,56 @@ export interface FieldCardInput {
   found: readonly string[];
   /** Watering is switched on (WATERING_ENABLED or the trial): only then the card says watered / thirsty. */
   watering: boolean;
+  /** FARM 19 DEC C: the craved ids that count now (cravings.ts activeCravings; empty before rank 2). */
+  craved?: readonly string[];
+  /** FARM 19 DEC C: today's errand (GameAPI getErrand), only its asker and asks are read. */
+  errand?: FieldErrand | null;
+}
+
+/** The part of today's errand the field card reads (errands.ts ErrandView fits). */
+export interface FieldErrand {
+  name: string;
+  ask: readonly { id: string; name: string; qty: number; have: number }[];
+}
+
+/** The crop a seed grows, or null when it grows something else (a block, a tree, a drink ...). */
+function cropOf(seed: SeedId): string | null {
+  try {
+    const id = seedProduct(seed);
+    return materialGroup(id) === 'crop' ? id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The simplest recipe (fewest input kinds, then data order) that uses `crop`. */
+function simplest<T extends { inputs: Partial<Record<string, number>> }>(list: readonly T[], crop: string): T | undefined {
+  let pick: T | undefined;
+  for (const r of list) if (r.inputs[crop] && (!pick || Object.keys(r.inputs).length < Object.keys(pick.inputs).length)) pick = r;
+  return pick;
+}
+
+/**
+ * FARM 19 DEC C: what this crop is for, one calm line read from the data (never a number, never a clock): a craved drink or dish of
+ * this week that uses it first ("Guests crave Potato stew this week."), else the simplest drink and dish it goes into ("For the tavern:
+ * Root ale, Roasted turnip."). Null for a seed that grows no crop or a crop no recipe uses. Event drinks and aged tiers are left out.
+ */
+export function fieldUseLine(seed: SeedId, craved: readonly string[] = []): string | null {
+  const crop = cropOf(seed);
+  if (!crop) return null;
+  const drinks = DRINK_TYPES.filter((d) => !d.event && d.tier === undefined);
+  const want = [...drinks, ...FIXED_FOOD_TYPES].find((r) => craved.includes(r.id) && (r.inputs as Partial<Record<string, number>>)[crop]);
+  if (want) return `Guests crave ${want.name} this week.`;
+  const names = [simplest(drinks, crop), simplest(FIXED_FOOD_TYPES, crop)].filter((r) => r !== undefined).map((r) => r.name);
+  return names.length > 0 ? `For the tavern: ${names.join(', ')}.` : null;
+}
+
+/** FARM 19 DEC C: today's errand asks for this crop and the bag holds too few: "Wat Malten at the square asks for 4 barley." Else null. */
+export function fieldErrandLine(seed: SeedId, errand: FieldErrand | null | undefined): string | null {
+  const crop = cropOf(seed);
+  const a = crop && errand ? errand.ask.find((x) => x.id === crop) : undefined;
+  if (!errand || !a || a.have >= a.qty) return null;
+  return `${errand.name} at the square asks for ${a.qty} ${a.name.toLowerCase()}.`;
 }
 
 export function fieldCard(i: FieldCardInput): FieldCard {
@@ -90,6 +140,13 @@ export function fieldCard(i: FieldCardInput): FieldCard {
     else if (w === 'watered') lines.push('Watered.');
   }
   if (ripe) lines.unshift(`Punch it to harvest (${ripeCountText(ripeCount(plant))}).`);
+  if (!plant.with) {
+    // FARM 19 DEC C: an errand ask goes right after the first line; what the crop is for comes last (it gives way when the card is full).
+    const ask = fieldErrandLine(plant.seed, i.errand);
+    if (ask) lines.splice(lines.length > 0 ? 1 : 0, 0, ask);
+    const use = fieldUseLine(plant.seed, i.craved);
+    if (use) lines.push(use);
+  }
   return {
     title,
     rank: seedRank(plant.with ?? plant.seed),

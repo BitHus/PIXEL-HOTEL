@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fieldCard, growLeftWords, notePouchSeed, plantName, pouchSeeds } from './fieldCard.ts';
+import { fieldCard, fieldErrandLine, fieldUseLine, growLeftWords, notePouchSeed, plantName, pouchSeeds } from './fieldCard.ts';
 import { splice } from './splice.ts';
 import { pairKey } from './spliceData.ts';
 import type { Plant } from './room.ts';
@@ -100,5 +100,44 @@ describe('FV5 seed pouch', () => {
     expect(notePouchSeed(['a_seed', 'turnip_seed'], 'turnip_seed')).toEqual(['turnip_seed', 'a_seed']);
     expect(notePouchSeed(['turnip_seed'], 'wood')).toEqual(['turnip_seed']);
     expect(notePouchSeed(['x1', 'x2', 'x3'], 'potato_seed', 2)).toEqual(['potato_seed', 'x1']);
+  });
+});
+
+describe('FARM 19 DEC C: what the crop is for + the errand ask', () => {
+  const barley = { seed: 'barley_seed' as SeedId, plantedAt: T0, readyAt: T0 + 120_000 };
+  const wat = { name: 'Wat Malten', ask: [{ id: 'barley', name: 'Barley', qty: 4, have: 1 }] };
+
+  it('names the simplest drink and dish the crop goes into', () => {
+    expect(fieldUseLine('turnip_seed' as SeedId)).toBe('For the tavern: Root ale, Roasted turnip.');
+    expect(fieldUseLine('cabbage_seed' as SeedId)).toMatch(/^For the tavern: [A-Z][^,]+\.$/); // no drink uses cabbage: the dish alone
+  });
+
+  it("this week's craving that uses the crop wins", () => {
+    expect(fieldUseLine('potato_seed' as SeedId, ['potato_stew', 'carrot_cider'])).toBe('Guests crave Potato stew this week.');
+    expect(fieldUseLine('turnip_seed' as SeedId, ['carrot_cider'])).toBe('For the tavern: Root ale, Roasted turnip.');
+  });
+
+  it('says nothing for a seed that grows no crop', () => {
+    expect(fieldUseLine('dirt_seed' as SeedId)).toBeNull();
+    expect(fieldErrandLine('dirt_seed' as SeedId, wat)).toBeNull();
+  });
+
+  it('the errand line only while the bag holds too few', () => {
+    expect(fieldErrandLine('barley_seed' as SeedId, wat)).toBe('Wat Malten at the square asks for 4 barley.');
+    expect(fieldErrandLine('barley_seed' as SeedId, { ...wat, ask: [{ ...wat.ask[0]!, have: 4 }] })).toBeNull();
+    expect(fieldErrandLine('turnip_seed' as SeedId, wat)).toBeNull();
+    expect(fieldErrandLine('barley_seed' as SeedId, null)).toBeNull();
+  });
+
+  it('on the card: the ask right after the first line, the use last, never over three lines', () => {
+    const young = fieldCard({ plant: barley, now: T0 + 10_000, found: [], watering: false, errand: wat });
+    expect(young.lines[0]).toBe('Tap it with another seed to splice.');
+    expect(young.lines[1]).toBe('Wat Malten at the square asks for 4 barley.');
+    expect(young.lines.length).toBeLessThanOrEqual(3);
+    const ripe = fieldCard({ plant: turnip(), now: T0 + 200_000, found: [], watering: false });
+    expect(ripe.lines[0]).toMatch(/^Punch it to harvest/);
+    expect(ripe.lines).toContain('For the tavern: Root ale, Roasted turnip.');
+    const spliced = fieldCard({ plant: turnip({ with: 'potato_seed' as SeedId }), now: T0 + 10_000, found: [], watering: false, craved: ['potato_stew'] });
+    expect(spliced.lines.join(' ')).not.toMatch(/tavern|crave/);
   });
 });
