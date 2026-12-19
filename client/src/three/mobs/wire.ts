@@ -32,12 +32,22 @@ export interface DyingMob {
   age: number;
 }
 
-/** The pose of a living mob from the draw state (windup 0..1 from the run, seconds since the last hit, speed in cells per second). */
-export function livePose(t: number, windup: number, sinceHit: number, speed: number): MobPose {
+/** Dazed pose eases out over the last this many ms of the run's dazedMs (draw only; the stars show while it is above 0). */
+export const MOB_DAZE_FADE_MS = 250;
+
+/** 0..1 dazed pose from the run's enemy dazedMs (Tomb Ram after a wall): 0 when not dazed, full until the last MOB_DAZE_FADE_MS. */
+export function dazedOf(dazedMs: number | undefined): number {
+  const ms = dazedMs ?? 0;
+  return ms > 0 ? Math.min(1, ms / MOB_DAZE_FADE_MS) : 0;
+}
+
+/** The pose of a living mob from the draw state (windup 0..1 from the run, seconds since the last hit, speed in cells per second, the run's dazedMs). */
+export function livePose(t: number, windup: number, sinceHit: number, speed: number, dazedMs = 0): MobPose {
   return {
     t,
     move: Math.min(1, speed / 1.2),
     windup,
     hurt: sinceHit >= 0 && sinceHit < MOB_HURT_S ? 1 - sinceHit / MOB_HURT_S : 0,
+    dazed: dazedOf(dazedMs),
   };
 }

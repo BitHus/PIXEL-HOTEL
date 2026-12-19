@@ -273,7 +273,8 @@ export class CryptMobs3d {
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (v.mob) {
         // Blocky mob: the wind-up swell, hurt squash and flashes all come from its pose (mobs/createMob.ts).
-        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed);
+        // MOB-19: a dazed Tomb Ram (run dazedMs) wobbles with the three circling stars over its head.
+        const pose = livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs);
         // D2 M2 (shared cryptLife.ts): a sleeping bat hangs wrapped in its wings until it wakes; a headless skeleton shows no head.
         if (run.life && e.kind === 'bat') {
           v.sleep += ((e.awake ? 0 : 1) - v.sleep) * Math.min(1, dtS * 6);

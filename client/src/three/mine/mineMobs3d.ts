@@ -236,7 +236,7 @@ export class MineMobs3d {
       v.tell.update(v.root.visible ? e.windupMs : 0, t);
       if (e.id === gid) this.drawGuardian(v, run.dig!.guardian!.phase, t);
       if (v.mob) {
-        v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed));
+        v.mob.update(livePose(t, windupProgressOf(run, e), t - v.hitAt, speed, e.dazedMs));
         continue;
       }
       // The wind-up flashes white (the tell to step away); a hit squashes it.
