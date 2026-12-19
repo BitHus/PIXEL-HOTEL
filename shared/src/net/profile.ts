@@ -11,6 +11,7 @@ import { getClothing, SLOT_FIELD } from '../clothing.ts';
 import { FISH_TYPES } from '../fish.ts';
 import type { GameState } from '../gameState.ts';
 import { rankInfo, renownRankOf, RENOWN_NO_RANK_NAME, RENOWN_RANKS } from '../renown.ts';
+import { bestTitle, titleById } from '../titles.ts';
 import type { Rank } from '../types.ts';
 import { parseLook } from './live.ts';
 
@@ -39,6 +40,8 @@ export interface PublicProfile {
   achievements: ProfileAchievement[];
   /** True = the owner's suite is open for this viewer (Visit room works). */
   room: boolean;
+  /** D24: the best earned title id (shared/data/titles.json, derived from the save: titles.ts bestTitle); missing = none yet. */
+  title?: string;
 }
 
 /** One worn piece for the card: slot, id, name and rank (from clothing.json, never from the save). Hair draws nothing in 3D: left out. */
@@ -91,12 +94,14 @@ export function buildPublicProfile(publicName: string, state: GameState | null, 
   const look = parseLook(liveLook) ?? parseLook(state?.look);
   if (!look) return null;
   const renown = state?.tavern?.renown;
+  const title = state ? bestTitle(state) : null;
   return {
     name: publicName,
     look,
     renownRank: typeof renown === 'number' && Number.isFinite(renown) ? renownRankOf(renown) : 0,
     achievements: state ? profileAchievements(state) : [],
     room,
+    ...(title ? { title: title.id } : {}),
   };
 }
 
@@ -152,5 +157,7 @@ export function parsePublicProfile(v: unknown): PublicProfile | null {
   if (!look || !isInt(v.renownRank, 0, RANK_MAX) || typeof v.room !== 'boolean') return null;
   const list = Array.isArray(v.achievements) ? v.achievements.slice(0, PROFILE_ACHIEVEMENTS_MAX) : [];
   const achievements = list.map(parseAchievement).filter((a): a is ProfileAchievement => a !== null);
-  return { name: v.name, look, renownRank: v.renownRank, achievements, room: v.room };
+  // D24: an unknown title id (an older or newer data file) is dropped; the card simply shows none.
+  const title = typeof v.title === 'string' && titleById(v.title) ? v.title : undefined;
+  return { name: v.name, look, renownRank: v.renownRank, achievements, room: v.room, ...(title ? { title } : {}) };
 }

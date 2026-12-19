@@ -180,6 +180,7 @@ export * from './weighInTalk.ts';
 export * from './weighInBoard.ts';
 export * from './bookWeighIn.ts';
 export * from './bookElders.ts';
+export * from './titles.ts';
 export * from './pairings.ts';
 export * from './regulars.ts';
 export * from './regularsStory.ts';

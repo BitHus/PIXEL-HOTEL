@@ -37,7 +37,8 @@ function richState(gems = 987_654, gold = 4_321): GameState {
 describe('public profile (F8 player card)', () => {
   it('carries only the whitelisted keys; nothing private (display name, tavern name, wallet, items) leaks', () => {
     const p = buildPublicProfile('Ann Pub', richState(), null, true)!;
-    expect(Object.keys(p).sort()).toEqual(['achievements', 'look', 'name', 'renownRank', 'room']);
+    expect(Object.keys(p).sort()).toEqual(['achievements', 'look', 'name', 'renownRank', 'room', 'title']);
+    expect(p.title).toBe('kingsbane'); // D24: the Bone King felled (rare) beats depth 7 (rare, later in the data)
     const json = JSON.stringify(p);
     for (const secret of [SECRET_NAME, SECRET_INN, '987654', '4321', '777', 'wallet', 'gems', 'gold', 'ledger', 'wardrobe', 'items', 'inventory']) {
       expect(json).not.toContain(secret);
@@ -104,5 +105,9 @@ describe('public profile (F8 player card)', () => {
     const odd = parsePublicProfile({ ...p, achievements: [{ kind: 'catch', fish: 'evil', cm: 3 }, { kind: 'bio', text: 'hi' }, { kind: 'king' }] })!;
     expect(odd.achievements).toEqual([{ kind: 'king' }]);
     expect(parsePublicProfile({ ...p, name: 'Åsa 2' })?.name).toBe('Åsa 2');
+    // D24: a known title id is kept, an unknown or non-string one dropped (the card shows none)
+    expect(parsePublicProfile({ ...p, title: 'nope' })?.title).toBeUndefined();
+    expect(parsePublicProfile({ ...p, title: 5 })).not.toHaveProperty('title');
+    expect(parsePublicProfile({ ...p, title: 'angler' })?.title).toBe('angler');
   });
 });

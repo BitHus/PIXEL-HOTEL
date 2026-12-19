@@ -115,7 +115,8 @@ describe('F8 player card: { t: profile, sid }', () => {
     expect(m.profile.room).toBe(false); // door closed
     const json = JSON.stringify(m);
     for (const secret of ['Annuser"', 'annuser"', 'Secret Display', 'Hidden Inn', '424242', 'wallet', 'gems', 'accountId', 'username']) expect(json).not.toContain(secret);
-    expect(Object.keys(m.profile).sort()).toEqual(['achievements', 'look', 'name', 'renownRank', 'room']);
+    expect(Object.keys(m.profile).sort()).toEqual(['achievements', 'look', 'name', 'renownRank', 'room', 'title']);
+    expect(m.profile.title).toBe('delver'); // D24: mine depth 5 (titles.json, derived from the save)
     // A member without a cloud save: name and look only.
     a.c.send({ t: 'profile', sid: b.sid });
     const n = (await a.c.next('profile')) as Extract<LiveServerMessage, { t: 'profile' }>;
