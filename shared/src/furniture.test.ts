@@ -180,6 +180,18 @@ describe('canPlace on cells', () => {
     // A blocking item can stand on a rug.
     const rug = atCell('rug', 12, 6);
     expect(can([rug], 'table', 12, 6)).toBe(true);
+    // RUG STACK 19 DEC: a rug goes over another rug (IDEAS E12).
+    expect(can([rug], 'rug', 13, 7)).toBe(true);
+  });
+
+  it('RUG STACK 19 DEC: a rug never lies on a block stack or a plant (it would sit inside them)', () => {
+    const blocky = { ...room, blocks: { '7,5': [] as never[] }, plants: {} };
+    expect(can([], 'rug', 6, 4, 'down', blocky)).toBe(false); // the rug covers columns 6..8, rows 4..5: the block at 7,5
+    expect(can([], 'rug', 6, 6, 'down', blocky)).toBe(true); // just below it: sharing an edge is fine
+    expect(can([], 'rug', 9, 4, 'down', blocky)).toBe(true);
+    const planted = { ...room, blocks: {}, plants: { '10,3': {} as never } };
+    expect(can([], 'patchwork_rug', 9, 2, 'down', planted)).toBe(false); // 2 x 2 over the plant cell
+    expect(can([], 'patchwork_rug', 11, 2, 'down', planted)).toBe(true);
   });
 
   it('refuses a footprint that is not on the cells', () => {
