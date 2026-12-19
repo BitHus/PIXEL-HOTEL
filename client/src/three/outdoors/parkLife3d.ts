@@ -102,8 +102,13 @@ function duckGeometry(body: PaletteName, head: PaletteName): THREE.BufferGeometr
   return geo;
 }
 
+export interface ParkLifeOpts {
+  /** F-C WEIGH-IN TALK: a weigh-in line for a seed (shared weighInTalk.ts), or null: every other pier line that is said uses it. */
+  weighInLine?: (seed: number) => string | null;
+}
+
 /** The park's life for the lakeside room (the park is on): add `group` to the place, call update every frame, dispose on leave. */
-export function createParkLife(room: Room, day: number): ParkLife3d {
+export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {}): ParkLife3d {
   const plan = parkPlan(room.w / U, room.h / U, doorX(room) / U);
   const grid = buildWalkGrid(room, []);
   const group = new THREE.Group();
@@ -217,7 +222,9 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
   /** Quiet while the fishing card shows: an idle bubble never sits over the bobber and the catch. */
   const quiet = (): boolean => document.querySelector('#ui .fish-bar:not([hidden])') !== null;
   const idleTalk = (f: Folk, stop: 'pier' | 'bench' | 'stroll'): void => {
-    const line = parkIdleLine(day, f.who, f.said++, stop);
+    const n = f.said++;
+    let line = parkIdleLine(day, f.who, n, stop);
+    if (line && stop === 'pier' && n % 2 === 0) line = opts.weighInLine?.(day * 31 + f.who * 7 + n) ?? line; // F-C: word of the weigh-in
     if (line && !quiet() && !bubbles.talking(f.c.root)) bubbles.say(f.c.root, line, nowMs);
   };
 

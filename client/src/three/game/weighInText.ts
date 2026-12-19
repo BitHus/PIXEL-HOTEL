@@ -11,6 +11,11 @@ export function weighInWaitText(v: WeighInView | null): string {
   return `Weigh-in: a ${v.targetName.toLowerCase()} over ${formatWeight(v.next.g)}${best}`;
 }
 
+/** Once every mark of the week is reached: next week's fish, shown ahead ('' while a mark is open or the weigh-in is off). */
+export function weighInDoneText(v: WeighInView | null): string {
+  return v && !v.next ? `Weigh-in done. Next week: a ${v.nextWeekName.toLowerCase()}` : '';
+}
+
 /** The catch card's line for this week's fish: a mark passed (with its prize) first, else a new best of the week; null = nothing new. */
 export function weighInCatchText(w: FishUpdate['weighIn']): string | null {
   if (!w) return null;

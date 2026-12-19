@@ -10,7 +10,7 @@ import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
 import {
-  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInView,
+  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -49,7 +49,7 @@ import {
   DIVE_DIP, LET_GO_NOTE, lineMix, lineStrain, pondTally, pondTallyText, redLineNote, reelNote, reelSide, REEL_SIDE, shadowDistance, shadowLength, shadowOpacity,
   shadowShimmers, tugBuzz, tugNow,
 } from './fishLook.ts';
-import { weighInCatchText, weighInWaitText } from './weighInText.ts';
+import { weighInCatchText, weighInDoneText, weighInWaitText } from './weighInText.ts';
 
 const SHAKE_MS = 220;
 const FALL_MS = 520;
@@ -325,6 +325,9 @@ export function setupLake3d(h: Lake3dHooks) {
   let tallyLine = '';
   // F-C WEEKLY WEIGH-IN: this week's fish and the next mark (the lake's wait line shows it before the Book tally while a mark is open).
   let weighLine = '';
+  let weighDone = '';
+  /** F-C WEIGH-IN TALK: the view the park strollers talk from (read with the Book). */
+  let weighView: WeighInView | null = null;
   let bestCm: Record<string, number> = {};
   let pondFound: { found: number; total: number } | null = null;
 
@@ -419,7 +422,9 @@ export function setupLake3d(h: Lake3dHooks) {
     const p = await api.getPlayer();
     pondFound = pondTally(p.seen);
     tallyLine = pondTallyText(pondFound);
-    weighLine = weighInWaitText(weighInView(p.seen, Date.now()));
+    weighView = weighInView(p.seen, Date.now());
+    weighLine = weighInWaitText(weighView);
+    weighDone = weighInDoneText(weighView);
     bestCm = {};
     for (const [id, cm] of Object.entries(p.biggest ?? {})) bestCm[id] = cm;
     for (const [id, r] of Object.entries(p.fishRecords ?? {})) bestCm[id] = Math.max(bestCm[id] ?? 0, r.cm);
@@ -472,7 +477,7 @@ export function setupLake3d(h: Lake3dHooks) {
       shadowFrom = openWaterSide();
       prevMood = undefined;
       landWord = inPond ? null : castWord(s);
-      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || tallyLine);
+      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
       castAge = 0;
     });
   }
@@ -973,7 +978,7 @@ export function setupLake3d(h: Lake3dHooks) {
       life = null;
       bench = null;
       if (h.toTown) {
-        life = createParkLife(room, Math.floor(Date.now() / 86_400_000));
+        life = createParkLife(room, Math.floor(Date.now() / 86_400_000), { weighInLine: (seed) => weighInTalkLine(weighView, seed) });
         group.add(life.group);
       }
       for (const t of trees) t.look = null;
