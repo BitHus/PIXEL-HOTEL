@@ -134,6 +134,31 @@ describe('3D mobs', () => {
     }
   });
 
+  it('PERF 19 Dec: the elite embers are ONE instanced draw of 9 bits that rise over time; the dazed stars one draw of 3', () => {
+    const mob = createMob('rattlebones', { elite: true, seed: 2 });
+    const embers = mob.root.getObjectByName('embers')!;
+    expect(embers.children).toHaveLength(1);
+    const m = embers.children[0] as THREE.InstancedMesh;
+    expect(m).toBeInstanceOf(THREE.InstancedMesh);
+    expect(m.count).toBe(9);
+    const y = (i: number): number => {
+      const a = new THREE.Matrix4();
+      m.getMatrixAt(i, a);
+      return new THREE.Vector3().setFromMatrixPosition(a).y;
+    };
+    mob.update({ t: 1 });
+    const before = [0, 1, 2].map(y);
+    mob.update({ t: 1.1 });
+    expect([0, 1, 2].map(y)).not.toEqual(before);
+    for (let i = 0; i < 9; i++) expect(y(i)).toBeGreaterThan(0);
+    const stars = mob.root.getObjectByName('stars')!;
+    expect(stars.children).toHaveLength(1);
+    expect((stars.children[0] as THREE.InstancedMesh).count).toBe(3);
+    mob.update({ t: 1, dazed: 1 });
+    expect(stars.visible).toBe(true);
+    mob.dispose();
+  });
+
   it('the small Twin Ooze is smaller; the Bone King is the biggest', () => {
     const small = createMob('twin_ooze', { small: true });
     const big = createMob('twin_ooze');

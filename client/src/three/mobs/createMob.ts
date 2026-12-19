@@ -26,18 +26,30 @@ const BUILDERS: Record<MobKind, MobBuilder> = {
 const EMBERS = 9;
 const STARS = 3;
 
-/** Glowing bits that circle or rise: one small mesh each, shared geometry and material per mob. */
-function sparks(n: number, radius: number, color: string): { group: THREE.Group; bits: THREE.Mesh[] } {
-  const geo = new THREE.OctahedronGeometry(radius, 0);
-  const material = new THREE.MeshBasicMaterial({ color });
+/** Glowing bits that circle or rise: ONE instanced mesh per mob (PERF 19 Dec: was one mesh = one draw call per bit). */
+interface Sparks {
+  group: THREE.Group;
+  mesh: THREE.InstancedMesh;
+  /** Places bit i (reused scratch object, no allocation per frame). */
+  set(i: number, x: number, y: number, z: number, scale: number, rx: number, ry: number): void;
+}
+function sparks(n: number, radius: number, color: string): Sparks {
+  const mesh = new THREE.InstancedMesh(new THREE.OctahedronGeometry(radius, 0), new THREE.MeshBasicMaterial({ color }), n);
+  mesh.raycast = () => {};
+  // The bits move around the body; the default bounding sphere is the geometry at the origin, so never cull (as the separate meshes were tiny anyway).
+  mesh.frustumCulled = false;
   const group = new THREE.Group();
-  const bits = Array.from({ length: n }, () => {
-    const m = new THREE.Mesh(geo, material);
-    m.raycast = () => {};
-    group.add(m);
-    return m;
-  });
-  return { group, bits };
+  group.add(mesh);
+  const o = new THREE.Object3D();
+  const set = (i: number, x: number, y: number, z: number, scale: number, rx: number, ry: number): void => {
+    o.position.set(x, y, z);
+    o.rotation.set(rx, ry, 0);
+    o.scale.setScalar(scale);
+    o.updateMatrix();
+    mesh.setMatrixAt(i, o.matrix);
+    mesh.instanceMatrix.needsUpdate = true;
+  };
+  return { group, mesh, set };
 }
 
 export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
@@ -115,23 +127,20 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     kit.mats.hull.opacity = (0.78 + 0.22 * Math.sin(full.t * 6)) * (1 - death);
 
     stars.group.visible = full.dazed > 0.05;
-    stars.bits.forEach((b, i) => {
-      const a = full.t * 4 + (i * Math.PI * 2) / STARS;
-      b.position.set(Math.cos(a) * 0.34, model.height + 0.06 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.34);
-      b.rotation.y = a * 2;
-      b.scale.setScalar(Math.max(0.001, full.dazed));
-    });
+    if (stars.group.visible)
+      for (let i = 0; i < STARS; i++) {
+        const a = full.t * 4 + (i * Math.PI * 2) / STARS;
+        stars.set(i, Math.cos(a) * 0.34, model.height + 0.06 + Math.sin(a * 2) * 0.03, Math.sin(a) * 0.34, Math.max(0.001, full.dazed), 0, a * 2);
+      }
     if (embers) {
       embers.group.visible = death < 0.6;
-      embers.bits.forEach((b, i) => {
+      for (let i = 0; i < EMBERS; i++) {
         // Each ember loops: born low at the edge of the body, drifting up and shrinking. Hidden things keep theirs close to the floor.
         const life = (full.t * (0.55 + (i % 3) * 0.12) + i / EMBERS) % 1;
         const a = i * 2.4 + life * 1.3;
         const r = model.radius * (0.95 - life * 0.3);
-        b.position.set(Math.cos(a) * r, 0.08 + life * model.height * (1.1 - 0.7 * full.hidden), Math.sin(a) * r);
-        b.scale.setScalar(Math.max(0.001, (1 - life) * (1 + (i % 2) * 0.4)));
-        b.rotation.set(life * 3, a, 0);
-      });
+        embers.set(i, Math.cos(a) * r, 0.08 + life * model.height * (1.1 - 0.7 * full.hidden), Math.sin(a) * r, Math.max(0.001, (1 - life) * (1 + (i % 2) * 0.4)), life * 3, a);
+      }
     }
   };
 
@@ -139,6 +148,7 @@ export function createMob(kind: MobKind, opts: MobOpts = {}): Mob {
     const seen = new Set<{ dispose(): void }>(Object.values(kit.mats));
     root.traverse((o) => {
       if (!(o instanceof THREE.Mesh)) return;
+      if (o instanceof THREE.InstancedMesh) seen.add(o);
       seen.add(o.geometry as THREE.BufferGeometry);
       seen.add(o.material as THREE.Material);
     });
