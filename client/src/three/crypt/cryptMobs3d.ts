@@ -10,7 +10,8 @@ import { GemField, type GemSpot } from '../fx/gems3d.ts';
 import { createMob, type Mob } from '../mobs/createMob.ts';
 import { BLOCKY_MOBS, livePose, MOB_DEATH_S, mobKindOf, type DyingMob } from '../mobs/wire.ts';
 import { canSee } from './cryptLayout.ts';
-import { buildDrop, buildEnemy, buildHealthBar } from './cryptModels.ts';
+import { buildDrop, buildEnemy, buildHealthBar, buildNameTag } from './cryptModels.ts';
+import { elderLabelText } from './cryptDepthText.ts';
 import { eyesInDark } from './darkEyes.ts';
 import { createWindTell, knockOffset, type WindTell } from './runFeel3d.ts';
 import { pushOut } from './tickTrail.ts';
@@ -45,6 +46,8 @@ interface MobView {
   mats: THREE.MeshStandardMaterial[];
   base: THREE.Color[];
   bar: ReturnType<typeof buildHealthBar>;
+  /** C-C 19 Dec C: an elder's name over its bar (shown while it is in sight; null = not an elder). */
+  tag: THREE.Sprite | null;
   x: number;
   z: number;
   hitAt: number;
@@ -140,6 +143,7 @@ export class CryptMobs3d {
     mesh.position.set(v.x, 0.4, v.z);
     this.group.add(mesh);
     this.poofs.push({ mesh, age: 0 });
+    v.tag?.removeFromParent(); // the name goes at once (the body still poofs)
     if (v.mob) this.dying.push({ mob: v.mob, age: 0 });
     else this.group.remove(v.root);
     this.mobs.delete(id);
@@ -226,9 +230,18 @@ export class CryptMobs3d {
         const top = top0 * (e.elder ? ELDER_SCALE : 1);
         bar.root.visible = false;
         root.add(bar.root);
+        // C-C 19 Dec C: the elder's name just over the bar, at its world size (the elder's body scale is taken back out).
+        const name = elderLabelText(e);
+        const tag = name ? buildNameTag(name) : null;
+        if (tag) {
+          tag.position.y = top0 + 0.15 + 0.17;
+          if (e.elder) tag.scale.multiplyScalar(1 / ELDER_SCALE);
+          tag.visible = false;
+          root.add(tag);
+        }
         const tell = createWindTell(body, e.kind === 'bone_king' ? 1.6 : e.kind === 'slime' ? 1 : 1.15);
         root.add(tell.ground);
-        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: run.life && e.kind === 'bat' && !e.awake ? 1 : 0 };
+        v = { root, body, wings: [body.getObjectByName('wingL'), body.getObjectByName('wingR')].filter((w): w is THREE.Object3D => !!w), mats, base: mats.map((m) => m.emissive.clone()), bar, tag, x: e.x / U, z: e.y / U, hitAt: -9, kind: e.kind, top, tell, kx: 0, kz: 0, mob, sleep: run.life && e.kind === 'bat' && !e.awake ? 1 : 0 };
         this.mobs.set(e.id, v);
         this.group.add(root);
       }
@@ -275,6 +288,7 @@ export class CryptMobs3d {
         }
         v.bar.root.visible = v.root.visible && e.hp < e.maxHp;
         v.bar.setFrac(e.hp / e.maxHp);
+        if (v.tag) v.tag.visible = v.root.visible;
         continue;
       }
       // The tell: the wind-up swells it and flashes white-hot; a hit flashes red.
@@ -303,6 +317,7 @@ export class CryptMobs3d {
       }
       v.bar.root.visible = v.root.visible && e.hp < e.maxHp;
       v.bar.setFrac(e.hp / e.maxHp);
+      if (v.tag) v.tag.visible = v.root.visible;
     }
     for (const id of [...this.mobs.keys()]) if (!alive.has(id)) this.kill(id);
     this.eyes.count = eyesShown * 2;

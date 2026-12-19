@@ -807,7 +807,7 @@ function deeper(r: DungeonRun): void {
   // 3.2b: the next floor's Wicklings and Tomb Rams (own rng; only a run started with the flag).
   if (r.mobs && !digPlan && r.place === 'crypt') plan = applyNewMobs(plan, r.seed, r.floor + 1);
   // C-C: the next floor's elders (own rng; a run started with them).
-  if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1);
+  if (r.elders && !digPlan && r.place === 'crypt') plan = applyElders(plan, r.seed, r.floor + 1, r.elderTier === true); // THE ELDER CRYPT: every one
   // D2 C3: the next floor's breakables (one wooden chest carved into them); the landmark's ward ends with the floor.
   if (r.life && !digPlan && r.place === 'crypt') {
     const s = applySmash(plan, r.seed, r.floor + 1);

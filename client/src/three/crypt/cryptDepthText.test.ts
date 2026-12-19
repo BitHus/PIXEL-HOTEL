@@ -1,6 +1,6 @@
 import { floorMoodOf, RUNE_WARD_ITEMS } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { elderFelledText, elderFloorText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
+import { elderFelledText, elderFloorText, elderLabelText, floorCardText, gatePickText, moodHudWord, runesDoneText, runesIntro, wardKeptText } from './cryptDepthText.ts';
 
 const seedFor = (id: string, floor: number): number => {
   for (let s = 1; s < 5000; s++) if (floorMoodOf(s, floor).id === id) return s;
@@ -34,5 +34,13 @@ describe('C-C elder words', () => {
     expect(elderFloorText([{ kind: 'slime' }])).toBe('');
     expect(elderFelledText('bat')).toBe('You felled the Pale Elder! It always leaves a find.');
     expect(elderFelledText('bone_king')).toBe('');
+  });
+
+  it('19 Dec C: a floor of elders counts them (felled ones left out); the label names an elder only', () => {
+    expect(elderFloorText([{ kind: 'slime', elder: true }, { kind: 'bat', elder: true }, { kind: 'skeleton', elder: true, hp: 0 }])).toBe('2 Elders walk here: every old one tougher, each worth double xp and a sure find.');
+    expect(elderFloorText([{ kind: 'slime', elder: true, hp: 0 }])).toBe('');
+    expect(elderLabelText({ kind: 'tomb_ram', elder: true })).toBe('Barrow Elder');
+    expect(elderLabelText({ kind: 'tomb_ram' })).toBeNull();
+    expect(elderLabelText({ kind: 'bone_king', elder: true })).toBeNull();
   });
 });

@@ -533,6 +533,43 @@ export function buildEnemy(kind: EnemyKind, mimic: boolean): THREE.Group {
 }
 
 /** A health bar over an enemy: two sprites (always face the camera); setFrac shrinks the red part from the right. */
+/** C-C 19 Dec C: an elder's NAME over its health bar: one sprite, its canvas material shared per name (a handful of elders, never
+ *  disposed). World height NAME_TAG_H; drawn over the walls like the bar (no depth test). */
+const NAME_TAG_H = 0.24;
+const NAME_PX = 32;
+const nameMats = new Map<string, { mat: THREE.SpriteMaterial; aspect: number }>();
+export function buildNameTag(text: string): THREE.Sprite {
+  let m = nameMats.get(text);
+  if (!m) {
+    const font = "bold 22px 'Pixelify Sans', monospace";
+    const probe = document.createElement('canvas').getContext('2d');
+    if (probe) probe.font = font;
+    const w = Math.ceil((probe?.measureText(text).width ?? text.length * 12) + 16);
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = NAME_PX;
+    const g = canvas.getContext('2d');
+    if (g) {
+      g.imageSmoothingEnabled = false;
+      g.fillStyle = 'rgba(24,20,37,0.78)';
+      g.fillRect(2, 3, w - 4, NAME_PX - 6);
+      g.font = font;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillStyle = '#feae34';
+      g.fillText(text, w / 2, NAME_PX / 2 + 1);
+    }
+    const tex = new THREE.CanvasTexture(canvas);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    m = { mat: new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, fog: false }), aspect: w / NAME_PX };
+    nameMats.set(text, m);
+  }
+  const s = new THREE.Sprite(m.mat);
+  s.scale.set(NAME_TAG_H * m.aspect, NAME_TAG_H, 1);
+  s.renderOrder = 12;
+  return s;
+}
+
 export function buildHealthBar(): { root: THREE.Group; setFrac(f: number): void } {
   const root = new THREE.Group();
   const w = 0.62;

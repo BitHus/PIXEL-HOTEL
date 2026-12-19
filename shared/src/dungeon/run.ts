@@ -592,6 +592,8 @@ export interface DungeonRun {
   moodRules?: true;
   /** C-C ELDER VERSIONS (elders.ts): deep floors turn one plain enemy into an elder (missing = none, as before). */
   elders?: true;
+  /** THE ELDER CRYPT (elders.ts elderTierOpen, a run started with elderTier and elders): every enemy with an elder type is an elder, on every floor. */
+  elderTier?: true;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
@@ -711,6 +713,8 @@ export interface NewRunOptions {
   moodRules?: boolean;
   /** C-C (crypt runs): true = deep floors hold elders (applyElders). Missing = none (tests, the simulation's old columns). */
   elders?: boolean;
+  /** THE ELDER CRYPT (with elders): every enemy with an elder type becomes one, on every floor. Missing = the normal elders. */
+  elderTier?: boolean;
 }
 
 /** A food buff (step 9b): +attack, +max hp, or a shorter attack cooldown, once per run each. */
@@ -731,8 +735,9 @@ export function newRun(o: NewRunOptions): DungeonRun {
   // 3.2b NEW MONSTERS (?mobs=1): some enemies become Wicklings / Tomb Rams (own rng; the layout's rolls stay as they are).
   const mobbed = o.mobs ? applyNewMobs(plain, o.seed, 1) : plain;
   // C-C: the floor's elders (own rng; floor 1 holds none by config, the call keeps the rule in one place).
-  const floor1 = o.elders ? applyElders(mobbed, o.seed, 1) : mobbed;
-  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}) };
+  const tier = o.elders === true && o.elderTier === true;
+  const floor1 = o.elders ? applyElders(mobbed, o.seed, 1, tier) : mobbed;
+  const mobs = { ...(o.mobs ? { mobs: true as const } : {}), ...(o.elders ? { elders: true as const } : {}), ...(tier ? { elderTier: true as const } : {}) };
   const daily = o.daily && twist ? { daily: { day: o.daily.day, twist: twist.id } } : {};
   if (!o.dodge) return withLife({ ...runFrom(o, floor1, round, 'crypt'), ...daily, ...mobs }, o);
   // L7: the same floor, then some enemies become bowmen / sentinels and one room gets wall eyes (its own rng: the layout's rolls stay as they are).
