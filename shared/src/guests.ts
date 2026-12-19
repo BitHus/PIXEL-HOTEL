@@ -117,6 +117,7 @@ import { errandRegulars } from './errands.ts';
 import { eveningArriveLine, isEvening, regularsTonight, seeYouLine, weekdayOf } from './regularEvenings.ts';
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
 import { keepsakeSeat, keepsakeSitLine, placedKeepsake, seatByKeepsake } from './keepsakeSeat.ts';
+import { regularChat } from './regularChat.ts';
 import { busyHint } from './regularHint.ts';
 import { blockRemark, wornRemark } from './regularRemark.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
@@ -916,6 +917,16 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         else if (o.id === hint.targetId) out[i] = { ...o, pointedAt: true };
       }
       events.push({ t: 'say', guestId: hint.fromId, text: hint.text });
+    } else {
+      // IDEAS B4: two served regulars here at once trade one line each by name (once per visit; never on a busy moment).
+      const chat = regularChat(out, (id) => regularVisits(s.player.seen, id));
+      if (chat) {
+        for (let i = 0; i < out.length; i++) {
+          const o = out[i]!;
+          if (o.id === chat.aId || o.id === chat.bId) out[i] = { ...o, chatted: true };
+        }
+        events.push({ t: 'say', guestId: chat.aId, text: chat.a }, { t: 'say', guestId: chat.bId, text: chat.b });
+      }
     }
   }
   s = withTavern(s, { guests: out, updatedAt: at });
