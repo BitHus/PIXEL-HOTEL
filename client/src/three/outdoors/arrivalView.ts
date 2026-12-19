@@ -87,9 +87,45 @@ export function sideRoadAhead(at: { x: number; y: number }): { x: number; z: num
   return null;
 }
 
-/** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls). */
+/** True when the arrival frame of `room` is the whole picture: no phone zoom-in to the avatar after it (the square shows its stalls;
+ *  TESTER 19 DEC D #2: the park / lakeside frames itself round you, frameLakeside). */
 export function arrivalKeepsZoom(room: Room): boolean {
-  return isSquareRoomId(room.id);
+  return isSquareRoomId(room.id) || room.kind === 'lakeside';
+}
+
+/**
+ * TESTER 19 DEC D #2 (412x915: in the park the camera sat at the phone room zoom 1.05, the avatar at the left screen edge half behind a
+ * tree and a lamp: the pond and you did not fit, so the floor search pushed you to the edge). The lakeside frame is now centred ON you:
+ * the zoom is the one that shows the pond on both sides of you (every pond point mirrored round the avatar), never above
+ * ARRIVAL_MAX_ZOOM and never below LAKE_ARRIVAL_MIN_ZOOM (the doll stays readable); the pond side faces you, the rest of the pond a
+ * step away. Returns the zoom it set.
+ */
+export const LAKE_ARRIVAL_MIN_ZOOM = 0.75;
+/** The highest the avatar's middle may slide (share of the free area's height from its top) when the floor is pulled up. */
+export const LAKE_AVATAR_BAND = 0.38;
+export function frameLakeside(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): number {
+  const pts = arrivalPoints(room, at) ?? [];
+  const ax = at.x / U;
+  const az = at.y / U;
+  const both = pts.flatMap((p) => [p, new THREE.Vector3(2 * ax - p.x, p.y, 2 * az - p.z)]);
+  const fit = rig.frame(both, free, ARRIVAL_MAX_ZOOM);
+  const z = Math.min(ARRIVAL_MAX_ZOOM, Math.max(LAKE_ARRIVAL_MIN_ZOOM, fit));
+  // The avatar's own box is symmetric round it: framing it at zoom z puts you in the middle of the free area.
+  const me: THREE.Vector3[] = [];
+  corners(me, ax - AV_PAD, az - AV_PAD, 2 * AV_PAD, AV_H);
+  rig.frame(me, free, z);
+  // Near the park's edge (the west gate) a centred view shows the void under the island: slide the picture up until the floor's near
+  // edge reaches the bottom of the free area, but never so far that you leave the middle band (LAKE_AVATAR_BAND of the height).
+  const s = { x: 0, y: 0 };
+  let floorBottom = -Infinity;
+  for (const [x, zz] of [[0, 0], [room.w / U, 0], [0, room.h / U], [room.w / U, room.h / U]] as const) {
+    rig.toScreen(new THREE.Vector3(x, 0, zz), s);
+    floorBottom = Math.max(floorBottom, s.y);
+  }
+  rig.toScreen(new THREE.Vector3(ax, AV_H / 2, az), s);
+  const up = Math.min(Math.max(0, free.y + free.h - floorBottom), Math.max(0, s.y - (free.y + free.h * LAKE_AVATAR_BAND)));
+  if (up > 0) rig.pan(0, -up, true);
+  return rig.camera.zoom;
 }
 
 /**
@@ -122,6 +158,10 @@ export function sideKeep(x: number, free: { x: number; w: number }, pad: number)
 export function frameArrival(rig: CameraRig, room: Room, at: { x: number; y: number }, free: FreeArea): boolean {
   const pts = arrivalPoints(room, at);
   if (!pts) return false;
+  if (room.kind === 'lakeside') {
+    frameLakeside(rig, room, at, free);
+    return true;
+  }
   const fit = rig.frame(pts, free, ARRIVAL_MAX_ZOOM);
   const must = fit < rig.camera.zoom - 1e-6 ? arrivalPoints(room, at, true) : null;
   if (!must) return true;

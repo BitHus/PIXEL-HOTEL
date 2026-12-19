@@ -9,6 +9,7 @@ import {
   BLOCK_HEAL_MS,
   rankOf,
   getCell,
+  isSolid,
   hopPauseOn,
   isSaplingId,
   isSeedId,
@@ -145,6 +146,7 @@ import { haptic } from '../core/haptics3d.ts';
 import { portalStep, sameTerrain } from './realmPortal.ts';
 import { gridOf, syncChunks } from './realmSync.ts';
 import { RealmWalker } from './realmWalker.ts';
+import { shallowCoverOnly } from './landXray.ts';
 import { createTavernFront, type TavernFront } from './tavernFront3d.ts';
 import { createMidwinterLanterns3d } from './midwinterLanterns3d.ts';
 import { createSnowfall3d } from './snowfall3d.ts';
@@ -1706,6 +1708,14 @@ export function setupRealm3d(h: Realm3dHooks) {
   return {
     get active(): boolean {
       return active;
+    },
+    /** TESTER 19 DEC D #1: the own doll's X-ray silhouette is wanted here (off when only a one-block rim in front covers the legs). */
+    xrayWanted(): boolean {
+      if (!active || !grid || !walker) return false;
+      const g = grid;
+      const p = cam.camera.position;
+      const c = walker.cell;
+      return !shallowCoverOnly((x, y, z) => isSolid(g, x, y, z), c, p.x - (c.x + 0.5), p.z - (c.z + 0.5));
     },
     /** The avatar moved last frame (footsteps, audio3d.frame). */
     get walking(): boolean {
