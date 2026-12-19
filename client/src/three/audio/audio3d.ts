@@ -26,7 +26,7 @@ import { footstep, placeSurface, type Surface } from './surfaces3d.ts';
 import { toastCue, watchToasts } from './uiCues3d.ts';
 import { cueMs, VoiceLimiter, type StartOpts } from './voiceLimiter.ts';
 import { TownBed } from './townBed.ts';
-import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, Ducker, emberTick, emptyTapKnock, gemTick, harvestPop, lastDrip, panClank, pickupClink, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind } from './eventCues3d.ts';
+import { barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, cropPluck, Ducker, emberTick, emptyTapKnock, gemTick, lastDrip, panClank, pickupClink, pluckSizeOf, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak, type DuckKind, type PluckSize } from './eventCues3d.ts';
 import { zoneCrowd, type IndoorZone } from './indoorZones3d.ts';
 import { RoomMusicPlayer } from './roomMusicPlayer.ts';
 import { chipLookOf } from '../fx/moneyChips.ts';
@@ -483,15 +483,17 @@ class Audio3d {
       this.blockVoice(blockMaterial(info.id), voice, info.progress ?? 0);
       return;
     }
-    if (kind === 'harvested') return this.harvest(); // H4: a row of harvests climbs in pitch
+    // H4: a row of harvests climbs in pitch; FV18: info.id = the harvested plant's SEED, a heavy crop plucks lower (pluckSizeOf)
+    if (kind === 'harvested') return this.pluck(pluckSizeOf(info?.id));
     const s = blockSfx(kind);
     if (s) this.sfx(s);
   }
 
   private readonly harvestLadder = new BurstLadder(4, 300, 1500);
-  private harvest(): void {
-    const step = this.harvestLadder.next(performance.now());
-    if (step !== null) this.cue(harvestPop(step), { key: 'harvest' });
+  /** FV18: a plant pulled out of the ground, pitched by size (a giant is one deep event, no ladder step). */
+  pluck(size: PluckSize): void {
+    const step = size === 'giant' ? 0 : this.harvestLadder.next(performance.now());
+    if (step !== null) this.cue(cropPluck(size, step), { key: 'harvest' });
   }
 
   /** GS3: one ROOM DROP flew into the bag (game/roomDrops3d.ts): a clink by rank, climbing in a quick row, at most 6 per 300 ms. */

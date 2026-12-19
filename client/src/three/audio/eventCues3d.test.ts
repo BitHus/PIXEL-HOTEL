@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, Ducker, DUCK_ATTACK_MS, DUCK_PLANS, DUCK_RELEASE_MS, duckLevel, emberTick, emptyTapKnock,
+  barrelReady, BurstLadder, buyChime, caskDrip, caskThunk, clickCue, cropPluck, Ducker, pluckSizeOf, DUCK_ATTACK_MS, DUCK_PLANS, DUCK_RELEASE_MS, duckLevel, emberTick, emptyTapKnock,
   gemTick, harvestPop, LADDER_TOP, lastDrip, panClank, pickupClink, potBurble, questDone, stationOf, stoveReady, unhappyHuff, woodCreak,
 } from './eventCues3d.ts';
 import type { CuePart } from './cues3d.ts';
@@ -20,6 +20,23 @@ describe('D19 event cues', () => {
         expect(p.s).toBeLessThan(1);
         if (p.t === 'tone') expect(p.f0).toBeGreaterThan(20);
       }
+    }
+  });
+  it('FV18 pluck by size: big crops pluck lower than small ones, a giant lowest; small is the H4 pop; all quiet and valid', () => {
+    expect(pluckSizeOf('pumpkin_seed')).toBe('big');
+    expect(pluckSizeOf('cabbage_seed')).toBe('big');
+    expect(pluckSizeOf('turnip_seed')).toBe('small');
+    expect(pluckSizeOf('stone_seed')).toBe('small');
+    expect(pluckSizeOf(null)).toBe('small');
+    expect(cropPluck('small', 2)).toEqual(harvestPop(2));
+    const low = (p: CuePart[]): number => Math.min(...p.map((x) => (x.t === 'tone' ? x.f0 : 1e9)));
+    expect(low(cropPluck('big', 0))).toBeLessThan(low(cropPluck('small', 0)));
+    expect(low(cropPluck('giant', 0))).toBeLessThan(low(cropPluck('big', 0)));
+    expect(top(cropPluck('big', 3))).toBeGreaterThan(top(cropPluck('big', 0))); // big still climbs in a row
+    for (const s of ['small', 'big', 'giant'] as const) {
+      const parts = cropPluck(s, 99);
+      expect(loud(parts)).toBeLessThanOrEqual(0.09);
+      for (const p of parts) expect(p.s).toBeLessThan(1);
     }
   });
   it('stations: stove and barrel have their own earcon, the rest the plain ding', () => {

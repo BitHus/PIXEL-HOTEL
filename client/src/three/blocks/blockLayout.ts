@@ -1,6 +1,7 @@
 // 3D blocks: where every block of Room.blocks stands (cell, level in the stack, crack stage) and the change keys that let the
 // instanced layer rewrite only the block ids whose instances changed. Pure (no three.js): tested in Node.
 import { BLOCK_HEAL_MS, blockList, crackStage, getBlockType, groundLevelAt, shapeAxis, stairFacing, type Point, type Room } from '@pixel-hotel/shared';
+import { placedFindModel } from '../realm/wildFindsPlan.ts';
 
 /** Width of a block (a hair under the cell, so neighbours read as separate blocks). */
 export const BLOCK_W = 0.96;
@@ -27,6 +28,9 @@ export interface BlockInstance {
   toy?: 'door' | 'ball' | 'campfire';
   /** D7: a toy door that stands open. */
   open?: boolean;
+  /** FARM 19 DEC B: a placed wild find (bush, reeds, ice crystal ...) with NOTHING on top: drawn as its find model (blocks/findModels3d.ts),
+   *  like on the land (BIG-LAND-4). One under another block keeps its cube (nothing floats). */
+  find?: true;
 }
 
 /** Every block of the room with its crack stage at `now`, bottom first per cell. */
@@ -34,6 +38,7 @@ export function blockInstances(room: Room, now: number): BlockInstance[] {
   return blockList(room).map(({ c, r, level, block }) => {
     const type = getBlockType(block.id);
     const b: BlockInstance = { c, r, level, id: block.id, crack: crackStage(block, type.hardness, now) };
+    if (placedFindModel(type.id) && level === (room.blocks[`${c},${r}`]?.length ?? 0) - 1) return { ...b, find: true };
     if (type.use === 'door' || type.use === 'ball' || type.use === 'campfire') return block.open === true ? { ...b, toy: type.use, open: true } : { ...b, toy: type.use };
     if (type.shape === 'fence' || type.shape === 'pane') return { ...b, shape: roomMeshKind(type.id, type.shape), facing: shapeAxis(block.facing) };
     if (type.shape === 'slab' || type.shape === 'post') return { ...b, shape: type.shape }; // S4: a post has no facing

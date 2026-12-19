@@ -13,6 +13,7 @@ import { roomTone } from './heightReads.ts';
 import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
+import { findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
@@ -40,6 +41,8 @@ const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
 const shapeSuffix = (b: BlockInstance): string => (b.stairs ? STAIRS : b.shape ? `|${b.shape}` : '');
 /** DB-3: the group key prefix of the tap toys (one instanced REAL model per toy kind, blocks/toyModels3d.ts). */
 const TOY = 'toy:';
+/** FARM 19 DEC B: the group key prefix of a placed wild find with nothing on top (one instanced find model per kind, blocks/findModels3d.ts). */
+const FIND = 'find:';
 /** DB-3: the door's hinge swing (open or shut), ms. */
 const DOOR_SWING_MS = 260;
 /** DB-3: at most this many campfire flames are drawn (one instanced mesh). */
@@ -159,10 +162,11 @@ export class BlockLayer3d {
     const lookOf = new Map<string, BlockLook>();
     for (const b of list) if (!lookOf.has(b.id)) lookOf.set(b.id, blockLook(b.id));
     this.noteDoors(room, list);
-    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : lookOf.get(b.id)!.key + shapeSuffix(b)));
+    const byLook = groupBy(list, (b) => (b.toy ? TOY + b.toy : b.find ? FIND + b.id : lookOf.get(b.id)!.key + shapeSuffix(b)));
     const looks = new Map([...lookOf.values()].map((l) => [l.key, l]));
     this.apply(this.ids, byLook, (key) => {
       if (key.startsWith(TOY)) return { geo: toyModel(key.slice(TOY.length) as ToyKind).body, mat: toyBodyMaterial(), shadow: true };
+      if (key.startsWith(FIND)) return { geo: findModel(key.slice(FIND.length)) ?? geo, mat: toyBodyMaterial(), shadow: true };
       const stairs = key.endsWith(STAIRS);
       const shaped = SHAPED.exec(key);
       if (shaped) return { geo: shapeGeometry(shaped[1] as ShapeKind), mat: materialsOf(looks.get(key.slice(0, shaped.index))!), shadow: true };
@@ -173,10 +177,10 @@ export class BlockLayer3d {
     this.sparkly = list.filter((b) => isTopOfStack(room, b) && ['twinkle', 'radiant'].includes(lookOf.get(b.id)!.rarity)).slice(0, MAX_TWINKLES);
     this.twinkle.count = this.sparkly.length;
     // DB-3: a toy is a small model, not a cube: no cube-face emblems on it (the campfire's own flame and light are its rare look).
-    this.rares.set(list.filter((b) => !b.toy).map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
+    this.rares.set(list.filter((b) => !b.toy && !b.find).map((b) => ({ id: b.id, x: b.c + 0.5, y: blockY(b.level), z: b.r + 0.5 })));
     this.fires = list.filter((b) => b.toy === 'campfire').slice(0, MAX_FLAMES);
     this.writeFlames(0);
-    this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
+    this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0 && !b.find), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
       geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,

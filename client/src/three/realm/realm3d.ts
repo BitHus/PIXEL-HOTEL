@@ -1405,7 +1405,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (active && res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
         haptic('harvest'); // HF1
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
-        h.block('broken', { id: 'thatch', progress: 1 });
+        h.block('harvested', { id: realm?.plants[realmKey(cell)]?.seed ?? '' }); // FV18: the pluck, pitched by the crop's size
         await refresh(res.changed);
         gains(res.gains);
         drops.poke();
@@ -1433,7 +1433,7 @@ export function setupRealm3d(h: Realm3dHooks) {
         for (const [dx, dz] of [[0, 0], [-1, -1], [1, -1], [-1, 1], [1, 1]] as const) fx?.burst(c.x + dx, c.y + 1.4, c.z + dz, kindColors(was).side, 6);
         for (const col of ['orange', 'gold', 'butter', 'lime', 'orchid', 'sky'] as const) fx?.burst(c.x, c.y + 1.8, c.z, rgb(col), 4);
         haptic('break');
-        h.block('broken', { id: 'thatch', progress: 1 });
+        audio3d.pluck('giant'); // FV18: one deep pluck for the whole giant
         audio3d.find('legendary');
         toast(`Giant ${giantName(res.seed)}! ${res.crops} crops.`);
         await refresh(res.changed);

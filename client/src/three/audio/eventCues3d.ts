@@ -115,6 +115,37 @@ export function harvestPop(step: number): CuePart[] {
   ];
 }
 
+/** FV18 PLUCK SIZE: how big the thing pulled out of the ground is. Small = most crops and every block seed; big = the heavy crops. */
+export type PluckSize = 'small' | 'big' | 'giant';
+/** The crops that come out of the ground heavy (a pumpkin, a melon, a head of cabbage, a squash). */
+const BIG_CROP_SEEDS: ReadonlySet<string> = new Set(['pumpkin_seed', 'sunmelon_seed', 'cabbage_seed', 'butter_squash_seed']);
+/** The pluck size of a plant by its seed id (unknown / null = small). A giant is told by the giant harvest itself, not by its seed. */
+export function pluckSizeOf(seed: string | null | undefined): PluckSize {
+  return seed && BIG_CROP_SEEDS.has(seed) ? 'big' : 'small';
+}
+
+/**
+ * FV18 PLUCK BY SIZE: the H4 harvest pop pitched by what comes up. Small = the leafy pop as before (rises `step` semitones in a row);
+ * big = a fifth lower with a soft earthy thump under it; giant = a deep thump, a low pop and a long leafy rustle (no ladder: one giant
+ * is one event). Same quiet range as every other cue.
+ */
+export function cropPluck(size: PluckSize, step: number): CuePart[] {
+  if (size === 'small') return harvestPop(step);
+  const k = semis(Math.max(0, Math.min(LADDER_TOP, step)));
+  if (size === 'big') {
+    return [
+      { t: 'tone', wave: 'sine', f0: 200 * k, f1: 410 * k, s: 0.11, g: 0.065 },
+      { t: 'tone', wave: 'sine', f0: 120, f1: 70, s: 0.09, g: 0.05 },
+      { t: 'hiss', s: 0.07, g: 0.022, filter: 'bandpass', freq: 1100 },
+    ];
+  }
+  return [
+    { t: 'tone', wave: 'sine', f0: 95, f1: 48, s: 0.22, g: 0.08 },
+    { t: 'tone', wave: 'sine', f0: 150, f1: 300, s: 0.16, g: 0.06, delay: 0.06 },
+    { t: 'hiss', s: 0.35, g: 0.03, filter: 'bandpass', freq: 900, at: 0.04 },
+  ];
+}
+
 /** The ladder never climbs above this many semitones (a fifth): it stays pleasant. */
 export const LADDER_TOP = 7;
 

@@ -342,7 +342,8 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     const res: BlockResult =
       kind === 'place' && id ? (isSeedId(id) ? await api.plantSeed(c, r, id, sweepOn()) : await api.placeBlock(c, r, id)) : wasSeed ? await hitOrSplice(c, r) : await api.hitBlock(c, r, sweepOn());
     const soundId = kind === 'place' ? id : was[was.length - 1]?.id ?? null;
-    const sound = (): void => audio3d.block(res.kind, soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
+    // FV18: a harvest passes the plant's seed (the pluck is pitched by the crop's size)
+    const sound = (): void => audio3d.block(res.kind, res.kind === 'harvested' ? { id: wasSeed ?? '' } : soundId && !wasSeed && !(id && isSeedId(id)) ? { id: soundId, progress: res.kind === 'cracked' ? res.hits / res.hardness : res.kind === 'broken' ? 1 : 0 } : undefined);
     // O20: a block hit plays the strike (tool or fist); its sound, crack and puff land on the impact.
     const struck = (res.kind === 'cracked' || res.kind === 'broken') && was.length > 0;
     if (predicted && !struck) {
