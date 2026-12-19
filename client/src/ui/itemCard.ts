@@ -1,6 +1,6 @@
 // ITEM CARD (IT 7, docs/RESEARCH-ITEMS.md): a compact card for any item: icon, name in rarity style, rank, a one-line description and
 // the three sections Made from / Used in / Found in (ui/itemLinks.ts, at most CARD_MAX_LINES each then "+N more"). Read only.
-import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
+import { GEAR_PIECES, companionLine, firstFoundText, lineageText, spliceLineage, RANK_NAMES, REALM_ISLAND_W, getClothing, getFurnitureType, getMineGear, goldPieceValue, isMaterialId, isRoofBlock, type GearId, type MaterialId } from '@pixel-hotel/shared';
 import './itemCard.css';
 import './gardenBorder.css';
 import { cropSupper } from './fishSupper.ts';
@@ -11,11 +11,19 @@ import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl, starterIconUrl } from './itemIcon.ts';
 import { starterTool } from './starterTools.ts';
 import { CARD_MAX_LINES, clipLines, fittingsFirst, itemFacts, itemLinks, type LinkLine } from './itemLinks.ts';
+import { mineGearEffect } from './workshopPanel.ts';
 import { iconBox } from './panelShell.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { moneyText } from './moneyWord.ts';
 import { tradeNote } from './itemTradeNote.ts';
 import { ticketSpendLine } from './ticketHint.ts';
+
+/** The picture of any item id, or null. */
+/** The mine effect line of the three mine gear clothes, or null. */
+export function mineGearLine(id: string): string | null {
+  const g = getMineGear(id);
+  return g ? mineGearEffect(g) || null : null;
+}
 
 /** The picture of any item id, or null. */
 export function anyItemIconUrl(id: string): string | null {
@@ -270,6 +278,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
   body.append(
     el('p', 'ic-line', f.line),
+    ...(mineGearLine(id) ? [el('p', 'ic-line ic-minegear', mineGearLine(id)!)] : []),
     ...(id === 'lantern_block' || id === 'sea_brick' || id === 'shell_tile' ? [el('p', 'ic-line ic-beacon',
       'Build a lighthouse on Your Land. Stack Sea brick, Lantern block and Terracotta edge from bottom to top. Place Shell tile against the Sea brick and a Glass block on the tile, beside the lantern.',
     ), ...(cardStock ? [beaconPlanner(cardStock)] : [])] : []),

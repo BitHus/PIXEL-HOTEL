@@ -225,13 +225,13 @@
 #ui .panel-frame > .panel-purse {
   position: absolute;
   z-index: 2;
-  top: 2px; /* centred on the close disc */
-  right: 48px;
+  top: 6px; /* centred on the close disc (44 px tall) */
+  right: 56px; /* a clear gap left of the disc */
   display: inline-flex;
   align-items: center;
   gap: 4px;
   box-sizing: border-box;
-  height: 32px;
+  height: 30px;
   padding: 0 10px 0 6px;
   border-radius: var(--r-full);
   background: var(--ui-well, #181425);
@@ -248,7 +248,7 @@
   white-space: nowrap;
 }
 /* The title never runs under the purse (phone only; on desktop the purse is not shown). */
-@media (max-width: 680px) { #ui .panel-frame:has(> .panel-purse:not([hidden])) > .panel-title { padding-right: 132px; } }
+@media (max-width: 680px) { #ui .panel-frame:has(> .panel-purse:not([hidden])) > .panel-title { padding-right: 140px; } }
 /* The Catalog's own "Your purse" box next to Search says the same: on a phone the header purse takes over, Search gets the width. */
 @media (max-width: 680px) {
   #ui .catalog-panel .panel-frame:has(> .panel-purse:not([hidden])) .purse-strip { display: none; }

@@ -326,6 +326,12 @@ export function createTownMap3d(h: TownMapHooks): TownMap3d {
         const s = el('span', `tw-label${l.id === 'tavern' || l.id === 'hotel' ? ' big' : ''}${l.id === 'here' ? ' here' : ''}${exit ? ' exit' : ''}${exit && !exit.open ? ' later' : ''}${exit?.open && isCarnivalExit(exit) ? ' fair' : ''}`, l.text);
         s.style.left = `${l.x}px`;
         s.style.top = `${l.y}px`;
+        // T19C-4: a tap on a stall's word opens that stall (the word owns its tap, so it never falls through to a neighbour's 44 px target).
+        const pinOf = pinEls.find((b) => b.classList.contains(`pin-${l.id}`));
+        if (pinOf) {
+          s.classList.add('tap');
+          s.addEventListener('click', () => pinOf.click());
+        }
         return s;
       }),
     );
