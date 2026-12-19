@@ -193,7 +193,8 @@ describe('castle square triangle budget', () => {
 
   it('BOX NPCS 9 DEC: zoomed all the way out on a phone (412 x 915, 360 x 780) the worst window stays under the caps', async () => {
     const out: Record<string, unknown> = {};
-    for (const hour of [undefined, 17.5]) {
+    // TOWN 19 DEC B: also 8:00 (the busiest plain hour zoomed out, 59.6k) and 19:30 (the most calls, on the 82 cap), as the Midwinter test below.
+    for (const hour of [undefined, 8, 17.5, 19.5]) {
       const b = await build(null, hour);
       for (const [name, sw, sh] of [['412x915', 412, 915], ['360x780', 360, 780]] as const) {
         const zoom = spanZoomFloor(squareZoomSpan(), sw, sh);

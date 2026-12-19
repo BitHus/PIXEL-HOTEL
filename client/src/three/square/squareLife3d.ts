@@ -346,7 +346,8 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       town.cue?.('chatter');
       return;
     }
-    const line = folkIdleLine(day, f.i, n);
+    // TOWN 19 DEC B: about one idle line in three fits the hour (dusk: the lamplighter; night: the guards' lanterns).
+    const line = folkIdleLine(day, f.i, n, (row ?? plazaHourAt(hourNow())).key);
     if (line) bubbles.say(f.c.root, line, now);
   }
 

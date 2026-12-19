@@ -2,8 +2,16 @@
   "version": 1,
   "note": "THE STARTING TOWN life lines (castle square; docs/PLAN-CASTLE-SQUARE.md 1.4). names = the browsing townsfolk of a day (looks only, never buy or pay). idle = a line a townsfolk says now and then at a stop. pairs = two townsfolk standing close: the first says a, the other answers b. barks = what a seller calls when you walk past their stall (any = every seller, plus a few per stall id). Plain, friendly English, at most 70 characters, no pressure: never a hurry, a price, an amount left or an end time (townLife.test.ts bans the words). Working text: the owner may change any line.",
   "names": ["Odo", "Mira", "Tamsin", "Hobb", "Elsie", "Corwin", "Nell", "Bertil", "Ysolde", "Gus", "Liesel", "Fenn", "Ada", "Rook", "Willa", "Pim the Younger"],
+  "idleAt_note": "TOWN 19 DEC B: idleAt = idle lines that fit only one part of the day (keys = the plaza hour rows of plazaHours.ts: early, morning, midday, evening, dusk, night); about one idle line in three at that hour comes from here (townLife.ts folkIdleLine). Same rules as idle.",
+  "idleAt": {
+    "early": ["Lovely morning for it.", "The sweeper beat me here again.", "Crates already? The sun is barely up."],
+    "morning": ["Lovely morning for it.", "The crier has a fine loud voice today.", "Dew on the cobbles. Mind your step."],
+    "midday": ["Lunch first, then the stalls.", "The fountain sparkles at noon.", "Warm stones, full square. Just right."],
+    "evening": ["Ah, the busker is out. My favourite part.", "My feet are done for the day.", "Supper smells drift over from the tavern."],
+    "dusk": ["There goes the lamplighter, right on cue.", "The lamps make the old stones look warm.", "Home soon, I think. One more look."],
+    "night": ["Quiet out here at night.", "The guards' lanterns are a comfort.", "Could not sleep. The stars are nice, though."]
+  },
   "idle": [
-    "Lovely morning for it.",
     "Now where did I put my list?",
     "I only came for turnips. Again.",
     "The well water tastes of pennies today.",
