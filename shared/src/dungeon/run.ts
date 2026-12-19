@@ -14,6 +14,7 @@ import {
   DUNGEON_ROUNDS,
   DIG_DEPTH_MAX,
   MINE_HOLLOW_ENABLED,
+  MINE_POCKET_ENABLED,
   MINE_LANTERN_MS,
   PLAYER_ATTACK_COOLDOWN_MS,
   PLAYER_BASE_ATTACK_MAX,
@@ -31,6 +32,7 @@ import { effective, type Bonuses } from '../stats.ts';
 import type { Rank, FoodId, GearId, MaterialId, Point } from '../types.ts';
 import { generateFloor, generateMine, type FloorPlan } from './generate.ts';
 import { generateCaveFloor } from './caveGen.ts';
+import { withPocket } from './minePocket.ts';
 import { applyDodge } from './dodgeSpawn.ts';
 import { applyElders } from './elders.ts';
 import { applyNewMobs } from './newMobs.ts';
@@ -525,10 +527,10 @@ export type RunEvent =
   | { t: 'tally_full'; item: string; qty: number }
   | { t: 'seam_cleared'; item: string; qty: number }
   /** BIG-MINE-1 LANTERN HOLLOW: a lantern tap (lit of total now), every lantern burns (the chest opens), the chest is still shut, the chest broke. */
-  | { t: 'hollow_lantern'; cell: number; lit: number; total: number }
+  | { t: 'hollow_lantern'; cell: number; lit: number; total: number; pocket?: true }
   | { t: 'hollow_open' }
   | { t: 'hollow_locked'; cell: number }
-  | { t: 'hollow_chest'; items: number }
+  | { t: 'hollow_chest'; items: number; pocket?: true }
   /** M5 ORE CART (oreCart.ts): going deeper from a cart depth sent the bag up safe (items = things moved, gems = gems moved). */
   | { t: 'cart_banked'; items: number; gems: number }
   | { t: 'iron_skin'; enemyId: number; saved: number }
@@ -599,6 +601,8 @@ export interface DungeonRun {
   elderTier?: true;
   /** RT3 TODAY'S SEAM (mineSeam.ts): the seam of the day the mine visit began (its depth's cave floor gets the vein); missing = none. */
   seam?: { day: number; depth: number; kind: MineBlockId };
+  /** RT5 PUZZLE POCKET (minePocket.ts): a cave visit started with pockets lays one on some depths (missing = none, as before). */
+  pockets?: true;
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
   pickups: GemPickup[];
   /**
@@ -781,15 +785,17 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
-  const plan = generateCaveFloor(o.seed, depth, o.seam ?? null);
+  // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
+  const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
+  const plan = withPocket(generateCaveFloor(o.seed, depth, o.seam ?? null), o.seed, depth, pockets);
   const run = runFrom(o, plan, 1, 'mine');
   // MINE FLOOR TALLY: the floor's veins (no rng); the run remembers the choice for the floors below (dig.tally present or not).
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

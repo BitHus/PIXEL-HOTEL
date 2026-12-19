@@ -37,3 +37,18 @@ for (const [label, gear, detourMax] of [['bare pickaxe', [], 16], ['bare pickaxe
   console.log(`\nMINE FLOOR TALLY, cave floors, ${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
   console.log(`  ore/h off ${off.ore} on ${on.ore} | value/h off ${off.value} on ${on.value} (ratio ${(on.value / Math.max(1, off.value)).toFixed(3)}, gate <= 1.15) | depths/h ${on.depths} | bonuses/h ${on.bonuses} worth ${on.bonusValue}`);
 }
+
+// RT5 PUZZLE POCKET (minePocket.ts): the cave floors with pockets OFF / ON on the same seeds; the bot always solves a pocket it meets
+// (the upper bound). Gate (minePocket.test.ts): value and ore per hour at most x1.05.
+for (const [label, gear, detourMax] of [['bare pickaxe', [], 16], ['bare pickaxe', [], 40], ['steel pickaxe', ['steel_pickaxe'], 40]] as [string, GearId[], number][]) {
+  const sum = (pocket: boolean) => {
+    const runs = seeds.map((seed) => simulateMine({ mode: 'cave', seed, gear, detourMax, ms: minutes * 60_000, pocket }));
+    const h = runs.reduce((a, x) => a + x.hours, 0);
+    const per = (f: (x: (typeof runs)[number]) => number): number => Math.round((runs.reduce((a, x) => a + f(x), 0) / h) * 10) / 10;
+    return { ore: per((x) => x.ore), value: per((x) => x.value), pockets: per((x) => x.pockets), depths: per((x) => x.depths), stalls: runs.reduce((a, x) => a + x.stalls, 0) };
+  };
+  const off = sum(false);
+  const on = sum(true);
+  console.log(`\nRT5 PUZZLE POCKET, cave floors, ${label}, detour ${detourMax}, ${n} seeds x ${minutes} min`);
+  console.log(`  value/h off ${off.value} on ${on.value} (x${(on.value / Math.max(1, off.value)).toFixed(3)}, gate <= 1.05) | ore/h off ${off.ore} on ${on.ore} (x${(on.ore / Math.max(1, off.ore)).toFixed(3)}) | pockets/h ${on.pockets} | depths/h ${off.depths} -> ${on.depths} | stalls ${on.stalls}`);
+}
