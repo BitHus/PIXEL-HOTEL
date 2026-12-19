@@ -4,6 +4,7 @@ import {
   DIG_CAVEIN_DAMAGE,
   DIG_CAVEIN_TELL_MS,
   DIG_GLINT_BLOCKS,
+  DUNGEON_BLOCK,
   GAS_DAMAGE,
   MINE_GEAR_FINDS_MAX,
   MINE_GEAR_FINDS_MIN,
@@ -17,7 +18,7 @@ import { startMine } from './dungeon/bank.ts';
 import { CAVE_GATE_MS, CAVE_GATE_SEEDS, simulateMine } from './dungeon/caveSim.ts';
 import { blockAt } from './dungeon/grid.ts';
 import { MINE_BLOCKS } from './dungeon/mineBlocks.ts';
-import { digHazardTick, runGlintBlocks } from './dungeon/mineStep.ts';
+import { digHazardTick, glintingCells, helmGlintCells, runGlintBlocks } from './dungeon/mineStep.ts';
 import { newCaveRun, newRun, type DungeonRun } from './dungeon/run.ts';
 import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
@@ -184,6 +185,50 @@ describe('mine gear: worn effects', () => {
     // Helm: the glint radius.
     expect(runGlintBlocks({})).toBe(DIG_GLINT_BLOCKS);
     expect(runGlintBlocks({ mineWear: { glintPlus: 1, hazardLess: 0, tellMs: 0 } })).toBe(DIG_GLINT_BLOCKS + 1);
+  });
+
+  it('the hazard events say what the worn gear did (saved / held), and only when it did something', () => {
+    const at = (wear?: MineWear, kind: 'cavein' | 'gas' = 'cavein'): DungeonRun => {
+      const r = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0 });
+      const here = blockAt(r.player);
+      return { ...r, player: { ...r.player, hp: 30, ...(wear ? { mineWear: wear } : {}) }, events: [], dig: { ...r.dig!, hazards: [{ c: here.c, r: here.r, kind, state: kind === 'gas' ? 'cracking' : 'armed', crackMs: kind === 'gas' ? 100 : 0 }] } };
+    };
+    const events = (r: DungeonRun) => {
+      for (let i = 0; i < 100 && r.dig!.hazards[0]!.state !== 'fallen'; i++) digHazardTick(r);
+      return r.events;
+    };
+    const all: MineWear = { glintPlus: 1, hazardLess: 1, tellMs: 300 };
+    const bare = events(at());
+    expect(bare.find((e) => e.t === 'cave_crack')).not.toHaveProperty('held');
+    expect(bare.find((e) => e.t === 'cave_in')).not.toHaveProperty('saved');
+    const worn = events(at(all));
+    expect(worn.find((e) => e.t === 'cave_crack')).toMatchObject({ held: 300 });
+    expect(worn.find((e) => e.t === 'cave_in')).toMatchObject({ damage: DIG_CAVEIN_DAMAGE - 1, saved: 1 });
+    expect(events(at(all, 'gas')).find((e) => e.t === 'gas_burst')).toMatchObject({ damage: GAS_DAMAGE - 1, saved: 1 });
+    expect(events(at(undefined, 'gas')).find((e) => e.t === 'gas_burst')).not.toHaveProperty('saved');
+    // A burst the player stepped away from saves nothing.
+    const away = at(all, 'gas');
+    away.player = { ...away.player, x: away.player.x + 400 };
+    expect(events(away).find((e) => e.t === 'gas_burst')).toMatchObject({ damage: 0 });
+    expect(events(away).find((e) => e.t === 'gas_burst')).not.toHaveProperty('saved');
+  });
+
+  it('helmGlintCells: only the rare cells past the bare glint radius, and none without the helm', () => {
+    const r = newCaveRun({ seed: 3, xp: 0, gear: [], potions: 0 });
+    const cols = r.map.cols;
+    const p = r.player;
+    const near = (blocks: number) => {
+      const c = Math.floor(p.x / DUNGEON_BLOCK) + blocks;
+      return Math.floor(p.y / DUNGEON_BLOCK) * cols + c;
+    };
+    const inside = near(DIG_GLINT_BLOCKS - 1);
+    const outer = near(DIG_GLINT_BLOCKS + 1);
+    const run: DungeonRun = { ...r, dig: { ...r.dig!, rare: [inside, outer] } };
+    expect(helmGlintCells(run)).toEqual([]);
+    const helm: DungeonRun = { ...run, player: { ...p, mineWear: { glintPlus: 1, hazardLess: 0, tellMs: 0 } } };
+    expect(glintingCells(helm)).toContain(inside);
+    expect(helmGlintCells(helm)).not.toContain(inside);
+    expect(helmGlintCells(helm)).toEqual(glintingCells(helm).filter((c) => c !== inside));
   });
 });
 
