@@ -75,8 +75,19 @@ export const REALM_TERRAIN_SEEDS: Readonly<Record<string, readonly { seed: strin
   // SPLICE TREE S4: wild granite (gen 2 seams and boulders) hides slate, the base of the three form seeds (tread, ledge, stake)
   't:granite': [{ seed: 'slate_seed', chance: 0.05 }],
 };
-/** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts). The balance gate counts them as starters. */
-export const WILD_SEEDS = ['granite_seed'] as const;
+/**
+ * SPLICE TREE S5 (docs/PLAN-SPLICE-TREE.md 2.2 WORKS, 2.3 SCARCITY): the three SCARCE agents come only from WILD stone or granite, each in
+ * its own place, on the SAME one roll as REALM_TERRAIN_SEEDS (their chances follow the table's, so no other roll moves): RIME (rare) on rock
+ * open to the sky (air right above it), CINDER (ultra rare) on rock beside lava, GILT (ultra rare) in the deep vein (y <= maxY). They never
+ * multiply and no pack holds them, so every rimed, ember or gilded block costs one found seed. Never gems. Numbers OWNER OPEN.
+ */
+export const REALM_AGENT_FINDS: readonly { seed: string; kinds: readonly string[]; where: 'sky' | 'lava' | 'deep'; chance: number; maxY?: number }[] = [
+  { seed: 'rime_seed', kinds: ['t:stone', 't:granite'], where: 'sky', chance: 0.012 },
+  { seed: 'cinder_seed', kinds: ['t:stone', 't:granite'], where: 'lava', chance: 0.02 },
+  { seed: 'gilt_seed', kinds: ['t:stone', 't:granite'], where: 'deep', chance: 0.006, maxY: 2 },
+];
+/** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts; S5: the three scarce agents). The balance gate counts them as starters. */
+export const WILD_SEEDS = ['granite_seed', 'rime_seed', 'cinder_seed', 'gilt_seed'] as const;
 /** LR1: PRECIOUS blocks (these ranks) have no safe pick-up once placed: breaking is the only way back (owner 9 Dec, the old diamond rooms). */
 export const PRECIOUS_RANKS = ['ultra_rare', 'legendary'] as const;
 /**

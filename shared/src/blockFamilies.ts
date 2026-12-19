@@ -31,6 +31,11 @@ export interface BlockWork {
   /** SPLICE TREE S4: a FORM (the shape is the point): the made block takes this `shape` (stairs, slab, post), its name template uses {f}
    *  (the material's short noun, formNouns), its cells sit in their own "Shapes" grid of the Book. Rank stays rank = depth. */
   form?: 'stairs' | 'slab' | 'post';
+  /** SPLICE TREE S5: a RARE WORK (rimed, ember, gilded): made with a scarce FOUND agent (rime, cinder, gilt: never multiply, in no pack);
+   *  its cells sit in their own "Rare works" grid of the Book. */
+  rare?: boolean;
+  /** S5: the least hardness of a made block (a precious work is never softer than the old blocks of its rank: ultra rare 7). */
+  minHardness?: number;
 }
 
 /** The work's colour beside a material colour (never the same colour twice). */
@@ -112,7 +117,7 @@ function expand(): BlockType[] {
     const b: BlockType = {
       id: c.id as BlockType['id'],
       name,
-      hardness: Math.min(8, m.hardness + w.hardness),
+      hardness: Math.min(8, Math.max(m.hardness + w.hardness, w.minHardness ?? 0)),
       rank,
       family: m.family,
       baseValue: m.baseValue + w.value,
@@ -224,7 +229,7 @@ export function worksGrids(seen: Readonly<Record<string, unknown>>): WorksGrid[]
   const byId = new Map<string, BlockType>([...OLD, ...FAMILY_BLOCKS].map((b) => [b.id as string, b]));
   const fams = new Map<string, { works: string[]; rows: Map<string, Map<string, WorksGridCell>> }>();
   for (const c of DATA.cells) {
-    const family = DATA.works[c.w]?.dye ? 'dyed' : DATA.works[c.w]?.form ? 'forms' : byId.get(workChain(c.id).root)?.family ?? 'stone'; // S3: the dyed blocks have their own grid
+    const family = DATA.works[c.w]?.dye ? 'dyed' : DATA.works[c.w]?.form ? 'forms' : DATA.works[c.w]?.rare ? 'rare' : byId.get(workChain(c.id).root)?.family ?? 'stone'; // S3: the dyed blocks have their own grid
     let f = fams.get(family);
     if (!f) fams.set(family, (f = { works: [], rows: new Map() }));
     if (!f.works.includes(c.w)) f.works.push(c.w);
@@ -254,8 +259,10 @@ export const WORK_LABELS: Readonly<Record<string, string>> = {
   red: 'Red', yellow: 'Yellow', blue: 'Blue', orange: 'Orange', green: 'Green', purple: 'Purple', black: 'Black',
   // S4 forms
   stairs: 'Stairs', slab: 'Slab', post: 'Post',
+  // S5 rare works
+  frosted: 'Rime', ember: 'Ember', gilded: 'Gilt',
 };
-export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass', dyed: 'Dyed', forms: 'Shapes' };
+export const FAMILY_LABELS: Readonly<Record<string, string>> = { stone: 'Stone and clay ware', soil: 'Kaolin', wood: 'Wood', metal: 'Metal', glass: 'Glass', dyed: 'Dyed', forms: 'Shapes', rare: 'Rare works' };
 
 /** S3: true for a PIGMENT work (red, yellow ... black). */
 export function isDyeWork(work: string): boolean {
@@ -267,6 +274,11 @@ export function cellParents(id: string): { material: string; agent: string } | u
   const c = CELL_BY_ID.get(id);
   if (!c || c.existing) return undefined;
   return { material: c.m, agent: DATA.works[c.w]!.agent };
+}
+
+/** S5: true for a RARE work (rimed, ember, gilded). */
+export function isRareWork(work: string): boolean {
+  return DATA.works[work]?.rare === true;
 }
 
 /** S4: true for a FORM work (stairs, slab, post). */

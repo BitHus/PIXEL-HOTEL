@@ -23,7 +23,8 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   // and the pressed dye cake of the seven pigments
   'plaster', 'painted', 'kilim', 'pantile', 'delft', 'dyecake'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
-export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered'] as const;
+// SPLICE TREE S5: the rare works' finishes: rime (hoarfrost feathers + an iced top), embers (glowing cracks), gilt (a gold frame and filigree)
+export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered', 'rime', 'embers', 'gilt'] as const;
 export type BlockOverlay = (typeof BLOCK_OVERLAY_LIST)[number];
 
 /** One line of blockLooks.json (every field optional). */
@@ -129,6 +130,11 @@ const FADED: Partial<Record<PaletteName, PaletteName>> = {
   oak: 'tan', walnut: 'oak', night: 'dusk', cream: 'silver', slate: 'steel', steel: 'silver', rose: 'skin', sand: 'cream', clay: 'sand', tan: 'sand',
   rust: 'clay', dusk: 'steel', silver: 'white', red: 'rust', orange: 'clay', plum: 'rose', white: 'silver',
 };
+/** SPLICE TREE S5: one step CHARRED (ember blocks: the fire darkened the stone; the glowing cracks are the light). */
+const SOOT: Partial<Record<PaletteName, PaletteName>> = {
+  slate: 'dusk', steel: 'slate', silver: 'steel', white: 'silver', cream: 'sand', sand: 'tan', tan: 'clay', rose: 'plum', plum: 'outline', navy: 'night',
+  red: 'crimson', crimson: 'outline', ink: 'night', dusk: 'night', clay: 'rust', rust: 'walnut', orange: 'rust',
+};
 /** Wood patterns: a work on wood takes its wooden form (parquet, panel). */
 const WOODEN: ReadonlySet<string> = new Set(['planks', 'logs', 'timber', 'dock', 'herringbone']);
 /**
@@ -177,6 +183,17 @@ export function derivedLook(m: BlockLook, work: string, root: string, over: Bloc
     // foot (round 2); wood (and parquet): 'silvered', split open grain, rusty nails weeping down the boards
     const wood = WOODEN.has(m.pattern) || m.pattern === 'parquet';
     e = { ...base, pattern: m.pattern, overlay: wood ? 'silvered' : 'weathered', base: FADED[m.base] ?? m.base, top: FADED[m.top] ?? m.top, shine: 0.05 };
+  } else if (work === 'frosted') {
+    // S5: RIMED (rare): the material stays; white hoarfrost feathers grow down from the top edge and along the joints, the top is iced
+    // white, a cold sheen
+    e = { ...base, pattern: m.pattern, overlay: 'rime', top: 'white', shine: Math.max(m.shine, 0.55) };
+  } else if (work === 'ember') {
+    // S5: EMBER (ultra rare): the stone is CHARRED a step darker and split by glowing cracks (only the orange and butter of the cracks glow:
+    // glowOnly) and it gives off a real light
+    e = { ...base, pattern: m.pattern, overlay: 'embers', base: SOOT[m.base] ?? m.base, top: SOOT[m.top] ?? m.top, detail: SOOT[m.detail] ?? m.detail, glow: 0.9, glowOnly: ['orange', 'butter'], light: true, shine: 0.1 };
+  } else if (work === 'gilded') {
+    // S5: GILDED (ultra rare): a gold frame round every face, gold corner bosses and a thin gold filigree line; the joints gold; polished
+    e = { ...base, pattern: m.pattern, overlay: 'gilt', mortar: 'gold', shine: Math.max(m.shine, 0.75) };
   } else {
     e = { ...base, pattern: m.pattern, overlay: m.overlay };
   }

@@ -1752,6 +1752,143 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         g.fillRect(x, y, 1, 1);
       }
       break;
+    case 'rime': {
+      // SPLICE TREE S5 (RIMED, rare): HOARFROST: white feathers of ice grow down from the top edge (a ragged fringe, cyan tips) and stand
+      // out of the face as small fern-like crystals; the top is iced over, cracked in sky lines with a white glint. The material shows between.
+      const ice = hex('white');
+      const tip = hex('cyan');
+      const cold = hex('sky');
+      const feather = (x0: number, y0: number, len: number, dir: 1 | -1): void => {
+        // a stem going down with side barbs every 2 px (a frost fern)
+        for (let k = 0; k < len; k++) {
+          const x = x0 + Math.round((k * dir) / 3);
+          const y = y0 + k;
+          g.fillStyle = ice;
+          g.fillRect(x, y, 1, 1);
+          if (k % 2 === 1 && k < len - 1) {
+            g.fillRect(x - 1, y - 1, 1, 1);
+            g.fillRect(x + 1, y - 1, 1, 1);
+          }
+        }
+        g.fillStyle = tip;
+        g.fillRect(x0 + Math.round(((len - 1) * dir) / 3), y0 + len - 1, 1, 1);
+      };
+      if (top) {
+        for (const [ax, ay, bx, by] of [[3, 6, 14, 12], [14, 12, 28, 8], [14, 12, 11, 27], [11, 27, 24, 24], [20, 3, 24, 9]] as const) {
+          const n = Math.max(Math.abs(bx - ax), Math.abs(by - ay));
+          for (let k = 0; k <= n; k++) {
+            g.fillStyle = cold;
+            g.fillRect(Math.round(ax + ((bx - ax) * k) / n), Math.round(ay + ((by - ay) * k) / n), 1, 1);
+          }
+        }
+        g.fillStyle = tip;
+        for (const [x, y] of [[6, 18], [23, 16], [27, 27], [5, 28]] as const) g.fillRect(x, y, 2, 1);
+        g.fillStyle = ice;
+        for (const [x, y] of [[8, 3], [25, 20], [17, 22]] as const) {
+          g.fillRect(x, y - 1, 1, 3);
+          g.fillRect(x - 1, y, 3, 1);
+        }
+      } else {
+        for (let x = 0; x < S; x++) {
+          const len = 2 + ((x * 7 + (x >> 2) * 3) % 4) + (x % 6 === 2 ? 3 : 0);
+          g.fillStyle = ice;
+          g.fillRect(x, 0, 1, len);
+          g.fillStyle = x % 3 === 0 ? tip : hex('silver');
+          g.fillRect(x, len, 1, 1);
+        }
+        feather(6, 9, 9, 1);
+        feather(20, 7, 11, -1);
+        feather(27, 16, 7, -1);
+        feather(12, 20, 8, 1);
+        g.fillStyle = tip;
+        for (const [x, y] of [[3, 24], [17, 28], [24, 27]] as const) g.fillRect(x, y, 1, 1);
+      }
+      break;
+    }
+    case 'embers': {
+      // SPLICE TREE S5 (EMBER, ultra rare): the charred stone splits in GLOWING CRACKS: an orange seam with a butter-hot heart and a black
+      // scorched lip; small coals glow in the joints. Only orange and butter glow (glowOnly), so the cracks light up and the stone stays dark.
+      const hot = hex('butter');
+      const glowC = hex('orange');
+      const scorch = hex('outline');
+      const paths = top
+        ? [[[2, 9], [9, 12], [15, 10], [22, 15], [30, 13]], [[15, 10], [17, 4]], [[9, 12], [7, 21], [12, 28]], [[22, 15], [24, 24], [20, 30]]]
+        : [[[5, 0], [7, 6], [4, 12], [8, 19], [6, 26], [9, 31]], [[8, 19], [16, 21], [22, 17]], [[24, 0], [22, 7], [26, 13], [22, 17], [25, 25], [23, 31]], [[16, 21], [14, 29]]];
+      for (const path of paths)
+        for (let i = 0; i + 1 < path.length; i++) {
+          const [ax, ay] = path[i]!;
+          const [bx, by] = path[i + 1]!;
+          const n = Math.max(Math.abs(bx! - ax!), Math.abs(by! - ay!));
+          for (let k = 0; k <= n; k++) {
+            const x = Math.round(ax! + ((bx! - ax!) * k) / n);
+            const y = Math.round(ay! + ((by! - ay!) * k) / n);
+            g.fillStyle = scorch;
+            g.fillRect(x - 1, y, 1, 1);
+            g.fillRect(x + 2, y, 1, 1);
+            g.fillStyle = glowC;
+            g.fillRect(x, y, 2, 1);
+            if (k % 3 === 1) {
+              g.fillStyle = hot;
+              g.fillRect(x, y, 1, 1);
+            }
+          }
+        }
+      // coals: a few glowing pits
+      for (const [x, y] of (top ? [[26, 26], [4, 3], [27, 4]] : [[14, 8], [28, 22], [12, 13]]) as readonly (readonly [number, number])[]) {
+        g.fillStyle = scorch;
+        g.fillRect(x - 1, y - 1, 4, 3);
+        g.fillStyle = glowC;
+        g.fillRect(x, y, 2, 1);
+        g.fillStyle = hot;
+        g.fillRect(x, y, 1, 1);
+      }
+      break;
+    }
+    case 'gilt': {
+      // SPLICE TREE S5 (GILDED, ultra rare): a GOLD FRAME round the face (butter lit on top and left, rust shade bottom and right), square
+      // gold bosses on the corners and a thin gold filigree lozenge with a rosette in the middle; the rest is the material, polished.
+      const gold = hex('gold');
+      const lit = hex('butter');
+      const deep = hex('rust');
+      // a 4 px band (it must read at bag-icon size): lit outer line, two gold rows, a rust line where it meets the material
+      g.fillStyle = gold;
+      g.fillRect(1, 1, S - 2, 4);
+      g.fillRect(1, S - 5, S - 2, 4);
+      g.fillRect(1, 1, 4, S - 2);
+      g.fillRect(S - 5, 1, 4, S - 2);
+      g.fillStyle = lit;
+      g.fillRect(1, 1, S - 2, 1);
+      g.fillRect(1, 1, 1, S - 2);
+      g.fillStyle = deep;
+      g.fillRect(5, 5, S - 10, 1);
+      g.fillRect(5, 5, 1, S - 10);
+      g.fillRect(2, S - 2, S - 3, 1);
+      g.fillRect(S - 2, 2, 1, S - 3);
+      for (const [x, y] of [[1, 1], [S - 6, 1], [1, S - 6], [S - 6, S - 6]] as const) {
+        g.fillStyle = gold;
+        g.fillRect(x, y, 5, 5);
+        g.fillStyle = lit;
+        g.fillRect(x + 1, y + 1, 2, 2);
+        g.fillStyle = deep;
+        g.fillRect(x + 3, y + 3, 2, 2);
+      }
+      // the filigree lozenge (a diamond outline) with its tips touching the frame's middles
+      for (let k = 0; k <= 10; k++) {
+        for (const [x, y] of [[16 + k, 6 + k], [15 - k, 6 + k], [16 + k, 25 - k], [15 - k, 25 - k]] as const) {
+          g.fillStyle = k % 4 === 0 ? lit : gold;
+          g.fillRect(x, y, 1, 2);
+        }
+      }
+      // the rosette
+      g.fillStyle = gold;
+      g.fillRect(14, 15, 5, 3);
+      g.fillRect(15, 14, 3, 5);
+      g.fillStyle = lit;
+      g.fillRect(15, 15, 2, 2);
+      g.fillStyle = deep;
+      g.fillRect(17, 17, 1, 1);
+      break;
+    }
     case 'none':
       break;
   }

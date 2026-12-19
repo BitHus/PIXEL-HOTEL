@@ -37,7 +37,9 @@ const KNOWN_CREAM = ['claw_sticker_star', 'crown_shard', 'echo_fang', 'fruit_gla
   // SPLICE TREE S3: painted porcelain is white glazed tile with a coloured flower (white like marble)
   'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain',
   // SPLICE TREE S4: the marble and thatch shapes wear the marble and thatch look (same reason as their material)
-  'marble_stairs', 'marble_slab', 'marble_post', 'thatch_stairs', 'thatch_slab'];
+  'marble_stairs', 'marble_slab', 'marble_post', 'thatch_stairs', 'thatch_slab',
+  // SPLICE TREE S5: rime is white hoarfrost, rimed and gilded marble stay white marble (same reason as marble)
+  'rime', 'rimed_marble', 'gilded_marble'];
 
 function measure(file: string): { dark: number; cream: number } {
   const png = PNG.sync.read(fs.readFileSync(file));

@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { BLOCK_HEAL_MS, BLOCK_HIT_COOLDOWN_MS } from '../config/blocks.ts';
 import { ledgerGems, ledgerMaterials } from '../testState.ts';
 import { decodeRealm } from './codec.ts';
-import { kindOf, R_LAVA, setCell } from './grid.ts';
+import { kindOf, R_AIR, R_LAVA, R_STONE, setCell } from './grid.ts';
 import { realmHardness } from './kinds.ts';
 import { placeRealmBlock } from './place.ts';
-import { hitRealmBlock } from './punch.ts';
+import { hitRealmBlock, terrainSpot } from './punch.ts';
 import { always, realmKit } from './testKit.ts';
 
 const CD = BLOCK_HIT_COOLDOWN_MS;
@@ -155,5 +155,21 @@ describe('realm punch (S2)', () => {
     expect(r.drops).toEqual({ materials: { red_glass: 1 }, gems: 0 });
     expect(r.state.player.wallet.gems).toBe(s.player.wallet.gems);
     expect(r.state.player.materials.red_glass).toBe(2);
+  });
+});
+
+describe('SPLICE TREE S5: the spot of a broken wild rock (terrainSpot)', () => {
+  it('reads open sky above, lava on a side or below, and the height', () => {
+    const { g, sp } = realmKit();
+    const c = { x: sp.x, y: 3, z: sp.z };
+    for (const [dx, dy, dz] of [[0, 0, 0], [0, 1, 0], [1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]] as const) setCell(g, c.x + dx, c.y + dy, c.z + dz, R_STONE);
+    expect(terrainSpot(g, c)).toEqual({ sky: false, lava: false, y: 3 });
+    setCell(g, c.x, c.y + 1, c.z, R_AIR);
+    expect(terrainSpot(g, c).sky).toBe(true);
+    setCell(g, c.x, c.y - 1, c.z, R_LAVA);
+    expect(terrainSpot(g, c).lava).toBe(true);
+    setCell(g, c.x, c.y - 1, c.z, R_STONE);
+    setCell(g, c.x + 1, c.y, c.z, R_LAVA);
+    expect(terrainSpot(g, c)).toEqual({ sky: true, lava: true, y: 3 });
   });
 });

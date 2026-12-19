@@ -4,7 +4,7 @@
 // 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
 // (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
 import { ground2, world2 } from './gen2/world.ts';
-import { BLOCK_HEAL_MS, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
+import { BLOCK_HEAL_MS, REALM_AGENT_FINDS, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
 import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
 import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
 import { getBlockType } from '../blockTypes.ts';
@@ -69,10 +69,33 @@ function firstWildSeed(state: GameState, kind: string, materials: BlockDrops['ma
   return { ...state, player: { ...p, seen: addSeen(p.seen, key, 1, at) } };
 }
 
-/** SPLICE TREE S1: a wild stone or sand break may pop one base seed of the tree (config REALM_TERRAIN_SEEDS; one rng draw, only for those kinds). */
-export function terrainSeed(kind: string, materials: BlockDrops['materials'], rng: Rng): void {
-  const finds = REALM_TERRAIN_SEEDS[kind];
-  if (!finds) return;
+/** SPLICE TREE S5: where a broken wild rock lay: open to the sky, beside lava, its height (for the scarce agents, REALM_AGENT_FINDS). */
+export interface TerrainSpot {
+  sky: boolean;
+  lava: boolean;
+  y: number;
+}
+
+/** The S5 spot of a cell: air right above it, lava on one of its four sides or below. */
+export function terrainSpot(g: RealmGrid, cell: RealmCell): TerrainSpot {
+  const { x, y, z } = cell;
+  const lava = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].some(([dx, dy, dz]) => kindOf(g, x + dx!, y + dy!, z + dz!) === 'lava');
+  return { sky: kindOf(g, x, y + 1, z) === 'air', lava, y };
+}
+
+/** The scarce agents this spot may hand out (S5), in config order. */
+function agentFinds(kind: string, spot: TerrainSpot | undefined): { seed: string; chance: number }[] {
+  if (!spot) return [];
+  return REALM_AGENT_FINDS.filter((f) => f.kinds.includes(kind) && (f.where === 'sky' ? spot.sky : f.where === 'lava' ? spot.lava : spot.y <= (f.maxY ?? 0)));
+}
+
+/**
+ * SPLICE TREE S1: a wild stone or sand break may pop one base seed of the tree (config REALM_TERRAIN_SEEDS; one rng draw, only for those
+ * kinds). S5: with a `spot` the same draw may land past the table on a scarce agent (rime / cinder / gilt), so no other roll moves.
+ */
+export function terrainSeed(kind: string, materials: BlockDrops['materials'], rng: Rng, spot?: TerrainSpot): void {
+  const finds = [...(REALM_TERRAIN_SEEDS[kind] ?? []), ...agentFinds(kind, spot)];
+  if (finds.length === 0) return;
   let x = rng();
   for (const f of finds) {
     if (x < f.chance) {
@@ -114,7 +137,7 @@ export function hitRealmBlock(state: GameState, g: RealmGrid, cell: RealmCell, a
     materials.granite = 1;
     materials.granite_seed = 1;
   }
-  terrainSeed(kind, materials, rng);
+  terrainSeed(kind, materials, rng, isTerrainKind(kind) ? terrainSpot(g, cell) : undefined);
   const gems = isTerrainKind(kind) ? REALM_TERRAIN_GEMS : 0; // K2: placed blocks never pay; terrain pays nothing in B1 (decision e)
   const counted = firstWildSeed(state, kind, materials, at);
   const drops: BlockDrops = { materials, gems };

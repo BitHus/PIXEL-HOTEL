@@ -257,6 +257,11 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'granite_brick_slab' | 'sandstone_brick_slab' | 'mossy_stone_brick_slab' | 'plank_slab' | 'birch_slab' | 'bog_oak_slab' | 'terracotta_slab' | 'thatch_slab'
   | 'slate_post' | 'stone_post' | 'cobblestone_post' | 'granite_post' | 'sandstone_post' | 'chalk_post' | 'marble_post' | 'brick_post' | 'stone_brick_post'
   | 'granite_brick_post' | 'mossy_stone_brick_post' | 'plank_post' | 'birch_post' | 'bog_oak_post' | 'terracotta_post'
+  // SPLICE TREE S5: the scarce agents (found only, never multiply, never in a pack) and the rare works rimed / ember / gilded.
+  | 'rime' | 'cinder' | 'gilt'
+  | 'rimed_stone' | 'rimed_granite' | 'rimed_slate' | 'rimed_chalk' | 'rimed_marble' | 'rimed_glass' | 'rimed_stone_bricks'
+  | 'ember_stone' | 'ember_granite' | 'ember_slate' | 'ember_flint' | 'ember_brick' | 'ember_stone_bricks'
+  | 'gilded_marble' | 'gilded_granite' | 'gilded_porcelain' | 'gilded_obsidian' | 'gilded_slate' | 'gilded_bog_oak' | 'gilded_terracotta'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

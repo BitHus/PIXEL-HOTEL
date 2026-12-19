@@ -34,7 +34,12 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   'yellow_roof_tiles', 'blue_roof_tiles', 'orange_roof_tiles', 'green_roof_tiles', 'purple_roof_tiles', 'black_roof_tiles',
   'red_porcelain', 'yellow_porcelain', 'blue_porcelain', 'orange_porcelain', 'green_porcelain', 'purple_porcelain', 'black_porcelain',
   // SPLICE TREE S4: slate and the three form agents (124 painted rows, still 2 pairs x 64 rows); the 47 shapes use their material's row (realmChunks.ts atlasId)
-  'slate', 'tread', 'ledge', 'stake'];
+  'slate', 'tread', 'ledge', 'stake',
+  // SPLICE TREE S5: the three scarce agents and the 20 rimed / ember / gilded blocks (147 painted rows: 4 pairs per row, 64 rows = 512 x 4096 px)
+  'rime', 'cinder', 'gilt',
+  'rimed_stone', 'rimed_granite', 'rimed_slate', 'rimed_chalk', 'rimed_marble', 'rimed_glass', 'rimed_stone_bricks',
+  'ember_stone', 'ember_granite', 'ember_slate', 'ember_flint', 'ember_brick', 'ember_stone_bricks',
+  'gilded_marble', 'gilded_granite', 'gilded_porcelain', 'gilded_obsidian', 'gilded_slate', 'gilded_bog_oak', 'gilded_terracotta'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row
