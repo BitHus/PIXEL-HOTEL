@@ -152,7 +152,7 @@ function cove(shore: Group, part: Part, snow: boolean) {
   for (let i = 0; i < 18; i++) tufts.push([-11 + i * 1.3 + Math.sin(i * 2.3) * 0.3, -5.95 - (i % 3) * 0.12]);
   for (const s of [-1, 1]) for (const z of [-4.6, -3.1, 1.4, 3.8]) tufts.push([s * (11.95 + (z > 0 ? 0.1 : 0.25)), z]);
   for (const [i, [x, z]] of tufts.entries()) {
-    if (Math.abs(x) < 1.9) continue;
+    if (Math.abs(x) < 1.9 || (x > 11.6 && z > 0)) continue; // the boardwalk, and the way onto the coast walk (BIG-BEACH-2)
     for (let b = -1; b <= 1; b++) {
       const blade = cyl(shore, 0, 0.055, 0.42 + ((i + b) % 3) * 0.1, snow ? (b ? 'silver' : 'white') : b ? 'green' : 'lime', x + b * 0.09, 0, z + (b % 2) * 0.05, 4);
       blade.rotation.z = b * 0.3;

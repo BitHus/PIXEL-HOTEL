@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { beachRoute, beachStep, onBeach, throughArch, tideSpots, type Spot } from './beachMove.ts';
+import { beachRoute, beachStep, EAST_COAST, onBeach, throughArch, tideSpots, type Spot } from './beachMove.ts';
 
 describe('South Beach free roam', () => {
   it('only walks back to town through the north boardwalk', () => {
@@ -26,7 +26,9 @@ describe('South Beach free roam', () => {
 
   it('routes between every interaction and both ends of the sand without cutting across water or the market', () => {
     const points: Spot[] = [[0,-4.5],[0,-5.7],...tideSpots(0),...tideSpots(59),[7,-1],
-      [-4,9.9],[-9.4,-5.3],[-11,5.7],[11,-5.7],[-3.4,6],[3.95,-1.55],[10,-5.5]];
+      [-4,9.9],[-9.4,-5.3],[-11,5.7],[11,-5.7],[-3.4,6],[3.95,-1.55],[10,-5.5],
+      // BIG-BEACH-2: the coast walk east, its corners and the lighthouse end.
+      [12,1.4],[12,5.5],[18,3],[24.6,1.4],[24.6,5.5],[24.4,3.2],[11.5,0],[11.5,5.7]];
     for (const from of points) for (const to of points) {
       const route = beachRoute(from,to);
       expect(route.at(-1)).toEqual(to);
@@ -40,6 +42,22 @@ describe('South Beach free roam', () => {
       }
     }
   });
+});
+
+it('BIG-BEACH-2: the coast walk runs east past the headland to the lighthouse point, never onto the bluff, rocks or sea', () => {
+  for (const p of [[12,3],[18,1.4],[24.6,5.5],[20,4]] as const) expect(onBeach(p)).toBe(true);
+  for (const p of [[18,1.2],[18,5.7],[25,3],[12,0],[14,-3],[20,7]] as const) expect(onBeach(p)).toBe(false);
+  // Sliding along the bluff foot and the water edge, and stopping at the point.
+  expect(beachStep([15,1.4], 0.1, -0.2)).toEqual([15.1,1.4]);
+  expect(beachStep([15,5.5], 0.1, 0.2)).toEqual([15.1,5.5]);
+  expect(beachStep([24.6,3], 0.2, 0)).toEqual([24.6,3]);
+  // The headland corner: no stepping from the sand behind it onto the walk.
+  expect(beachStep([11.6,1], 0.2, 0)).toEqual([11.6,1]);
+  expect(beachStep([11.6,2], 0.25, 0)).toEqual([11.85,2]);
+  // From behind the stall, the route goes round the counter and in through the headland gap.
+  const route = beachRoute([11,-5], [EAST_COAST.x1,3]);
+  expect(route.at(-1)).toEqual([EAST_COAST.x1,3]);
+  expect(route.length).toBeGreaterThan(1);
 });
 
 it('puts all tide finds near the surf and away from the pier at every phase', () => {
