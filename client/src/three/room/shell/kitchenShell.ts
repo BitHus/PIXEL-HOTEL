@@ -294,8 +294,8 @@ function potRail(c: THREE.Group, x0: number, x1: number): void {
   });
 }
 
-/** K5 herb bloom colours by room seed: lavender, tansy, rose hips. */
-const HERB_BLOOM: readonly PaletteName[] = ['orchid', 'butter', 'rose'];
+/** K5 herb bloom colours by room seed: lavender (plum, 20 Dec: not orchid), tansy, rose hips (crimson, not rose). */
+const HERB_BLOOM: readonly PaletteName[] = ['plum', 'gold', 'crimson'];
 
 /** K5 (west): tied herbs drying upside down over the bread oven; the middle bundle's bloom colour comes from the room seed. */
 function herbs(c: THREE.Group, ox: number, seed: number): void {

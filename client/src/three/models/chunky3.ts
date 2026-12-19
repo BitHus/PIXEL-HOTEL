@@ -143,25 +143,27 @@ function grandJellyThrone(g: THREE.Group, w: number, d: number): void {
 
 // ---------- brick oven, heartwood throne, stair set ----------
 
-/** Brick oven (2 x 1): a stone plinth, a fat brick dome with lighter brick courses, an arched glowing mouth, a chimney, a bread peel. */
+/** Brick oven (2 x 1): a stone plinth, a fat brick dome with lighter brick courses, an arched glowing mouth, a chimney, a bread peel.
+ *  BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2): warm stone plinth and slab, an oak brick dome with tan courses (one rust brick),
+ *  sand stone voussoirs round the mouth (was a rust / clay dome on cold grey slate and silver). */
 function brickOven(g: THREE.Group, w: number): void {
-  rb(g, w * 0.96, 0.5, 0.9, 'slate', 0, 0, 0, 0.06);
-  rb(g, w * 0.98, 0.1, 0.94, 'silver', 0, 0.44, 0, 0.04);
-  const dome = sph(g, 0.6, 'rust', 0, 0.54, -0.04);
+  rb(g, w * 0.96, 0.5, 0.9, 'tan', 0, 0, 0, 0.06);
+  rb(g, w * 0.98, 0.1, 0.94, 'sand', 0, 0.44, 0, 0.04);
+  const dome = sph(g, 0.6, 'oak', 0, 0.54, -0.04);
   dome.scale.set(1.42, 1.05, 0.7);
-  // Brick courses: a few fat clay bricks proud of the dome.
+  // Brick courses: a few fat tan bricks proud of the dome (one rust).
   const bricks: [number, number][] = [[-0.62, 0.72], [-0.36, 0.98], [0.02, 1.1], [0.4, 0.96], [0.64, 0.7]];
-  for (const [x, y] of bricks) rb(g, 0.24, 0.11, 0.06, 'clay', x, y, 0.36 - Math.abs(x) * 0.22 - (y > 1 ? 0.1 : 0), 0.025);
-  // The mouth: a clay arch, a dark inside and the fire glow.
-  disc(g, 0.33, 0.1, 'clay', 0, 0.62, 0.36, 14);
-  rb(g, 0.66, 0.14, 0.1, 'clay', 0, 0.52, 0.36, 0.02);
+  for (const [i, [x, y]] of bricks.entries()) rb(g, 0.24, 0.11, 0.06, i === 3 ? 'rust' : 'tan', x, y, 0.36 - Math.abs(x) * 0.22 - (y > 1 ? 0.1 : 0), 0.025);
+  // The mouth: a stone arch, a dark inside and the fire glow.
+  disc(g, 0.33, 0.1, 'sand', 0, 0.62, 0.36, 14);
+  rb(g, 0.66, 0.14, 0.1, 'sand', 0, 0.52, 0.36, 0.02);
   disc(g, 0.25, 0.1, 'night', 0, 0.62, 0.375, 14);
   rb(g, 0.4, 0.18, 0.04, glow('orange', 1.6), 0, 0.55, 0.42, 0.04);
   dot(g, 0.07, glow('butter', 1.8), 0, 0.66, 0.42).scale.set(1, 1.5, 0.4);
-  rb(g, 0.8, 0.07, 0.24, 'silver', 0, 0.47, 0.44, 0.03);
+  rb(g, 0.8, 0.06, 0.24, 'walnut', 0, 0.47, 0.44, 0.03);
   // Chimney with a cap.
-  cy(g, 0.16, 0.19, 0.6, 'rust', 0.42, 1.0, -0.2, 10);
-  cy(g, 0.21, 0.21, 0.08, 'clay', 0.42, 1.58, -0.2, 10);
+  cy(g, 0.16, 0.19, 0.6, 'oak', 0.42, 1.0, -0.2, 10);
+  cy(g, 0.21, 0.21, 0.08, 'tan', 0.42, 1.58, -0.2, 10);
   // The peel with a loaf leaning at the right.
   rod(g, [0.62, 0.54, 0.5], [0.94, 1.2, 0.36], 0.035, 'tan', 6);
   rb(g, 0.3, 0.04, 0.26, 'tan', 0.56, 0.54, 0.5, 0.015);

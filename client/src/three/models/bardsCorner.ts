@@ -20,7 +20,8 @@ const SKY_TRIM = 'sky'; // rare trim
 const cord = (): THREE.Material => matLook('sand', { rough: 0.95 });
 const skin = (): THREE.Material => matLook('cream', { rough: 0.9 });
 const velvet = (): THREE.Material => matLook('crimson', { rough: 0.95 });
-const velvetLit = (): THREE.Material => matLook('red', { rough: 0.95 });
+// BIG-TAV-0 slice D (20 Dec): the second fold tone is the madder shade plum (it was pure red, a loud big face).
+const velvetLit = (): THREE.Material => matLook('plum', { rough: 0.95 });
 
 /** A live group at (x, y, z) with its motion recipe (room/rareFindLife3d.ts). */
 function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRecipe, 'live'>): THREE.Group {

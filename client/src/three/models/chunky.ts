@@ -606,6 +606,16 @@ function grandChair(g: THREE.Group, frame: PaletteName, cushion: PaletteName, ba
   sph(g, 0.1, trim, 0, 0.5 + backH + 0.07, -0.28).scale.y = 1.3;
 }
 
+/** BIG-TAV-0 slice C (20 Dec): the gilded chair is limed oak (tan) with GILT edges (gold bands on the seat front, the arm tops and the
+ *  crest rail) and a navy cushion with one crimson enamel boss: rich by its gilt, not solid butter-yellow plastic. */
+function gildedChair(g: THREE.Group): void {
+  grandChair(g, 'tan', 'navy', 0.6, 'gold');
+  rb(g, 0.78, 0.05, 0.05, 'gold', 0, 0.36, 0.37, 0.02);
+  rb(g, 0.74, 0.05, 0.17, 'gold', 0, 0.5 + 0.6 - 0.04, -0.28, 0.02);
+  for (const s of [-1, 1]) rb(g, 0.14, 0.04, 0.6, 'gold', s * 0.32, 0.69, 0.03, 0.02);
+  sph(g, 0.055, 'crimson', 0, 0.86, -0.17).scale.z = 0.5;
+}
+
 function coatRack(g: THREE.Group): void {
   cy(g, 0.3, 0.34, 0.08, 'walnut', 0, 0, 0, 12);
   cy(g, 0.16, 0.24, 0.1, 'oak', 0, 0.07, 0, 10);
@@ -765,7 +775,7 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   round_table: (g, w) => roundTable(g, w),
   desk: (g, w, d) => desk(g, w, d, 'walnut', 'tan'),
   writing_desk: (g, w, d) => desk(g, w, d, 'walnut', 'oak', true),
-  gilded_chair: (g) => grandChair(g, 'gold', 'crimson', 0.6, 'butter'),
+  gilded_chair: gildedChair,
   lord_chair: (g) => grandChair(g, 'oak', 'crimson', 1.1),
   coat_rack: coatRack,
   banner_stand: bannerStand,

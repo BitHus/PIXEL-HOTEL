@@ -1,6 +1,6 @@
 // KITCHEN APART STEP 2 (artist 15 Dec; docs/PLAN-KITCHEN-15DEC.md, research docs/RESEARCH-KITCHEN-POLISH-15DEC.md items 1, 2, 3, 4, 8, 10):
 // the real look of the apart tavern's back (shared room.ts roomApart). Built from the ApartRooms rectangles alone, look only:
-// - THREE FLOORS (item 1): the brewhouse a dark cool cobble, the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
+// - THREE FLOORS (item 1): the brewhouse warm stone flags (20 Dec; was a dark cool cobble), the kitchen pale checker tiles, the staff strip behind the bar a worn red runner
 //   (only where the shared rule says kitchen_tiles; painted hall cells keep their paint).
 // - Open thresholds where the two floors meet the staff runner.
 // - The serving hatch owns its canopy and bell so the entire station moves with the player.
@@ -47,8 +47,9 @@ export function apartUnits(back: ApartRooms): ApartUnits {
 
 const inside = (q: UnitRect, c: number, r: number): boolean => c >= q.x0 && c < q.x1 && r >= q.z0 && r < q.z1;
 
-/** Item 1: the brewhouse's dark cool cobble, the kitchen's pale checker tile, the staff strip's worn red runner. */
-export const BREW_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['slate', 'steel', 'dusk'] };
+/** Item 1: the brewhouse's warm stone flags, the kitchen's pale checker tile, the staff strip's worn red runner.
+ *  BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2 + 7): warm stone (tan and oak flags, walnut joint); cool slate is the cellar's only. */
+export const BREW_FLOOR: StyleLook = { pattern: 'flagstones', colors: ['tan', 'oak', 'walnut'] };
 export const KITCHEN_FLOOR: StyleLook = { pattern: 'checker', colors: ['cream', 'sand', 'tan'] };
 export const RUNNER_FLOOR: StyleLook = { pattern: 'carpet', colors: ['crimson', 'rust', 'oak'] };
 

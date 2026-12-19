@@ -9,7 +9,7 @@ docs/ART-STYLE.md (MEDIEVAL DIRECTION), docs/STYLE-GUIDE-FIVE.md (R4 ramps, R5 s
 docs/ART-FURNITURE-3D.md (CH1 to CH8) and docs/PLAN-TAVERN-LOOK-10DEC.md (the room shell). Where they disagree about a TAVERN piece,
 this file wins. Colour names are the Endesga 32 names of shared/src/palette.ts; no other colour exists.
 The audit that measured today's pieces against it: docs/art-sheets/tavern-style-18dec/AUDIT.md (sheets in the same folder).
-Nothing is restyled yet: the owner looks at the sheets first.
+Nothing is restyled yet: the owner looks at the sheets first. (20 Dec: slice B and the first parts of slices C and D are restyled; AUDIT.md section 7 and docs/art-sheets/tavern-style-20dec/.)
 
 ## 1. The tavern in one sentence
 

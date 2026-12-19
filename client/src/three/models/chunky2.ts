@@ -226,10 +226,16 @@ function feastTable(g: THREE.Group, w: number, d: number): void {
   }
 }
 
+/** BIG-TAV-0 slice C (20 Dec): a honey-coloured oak table (tan top, oak apron and legs on walnut feet) with a gilt band round the top,
+ *  not a solid butter-yellow slab. The honey pot stays. */
 function honeyTable(g: THREE.Group, w: number, d: number): void {
-  rb(g, w * 0.96, 0.14, d * 0.9, 'butter', 0, 0.6, 0, 0.07, 2);
-  rb(g, w * 0.82, 0.1, d * 0.7, 'gold', 0, 0.52, 0, 0.03);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) cy(g, 0.085, 0.11, 0.56, 'gold', sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.18), 10);
+  rb(g, w * 0.96, 0.14, d * 0.9, 'tan', 0, 0.6, 0, 0.07, 2);
+  rb(g, w * 0.97, 0.04, d * 0.91, 'gold', 0, 0.62, 0, 0.02);
+  rb(g, w * 0.82, 0.1, d * 0.7, 'oak', 0, 0.52, 0, 0.03);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    cy(g, 0.085, 0.11, 0.56, 'oak', sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.18), 10);
+    cy(g, 0.12, 0.12, 0.06, 'walnut', sx * (w / 2 - 0.2), 0, sz * (d / 2 - 0.18), 10);
+  }
   // A fat honey pot with a dipper.
   cy(g, 0.15, 0.13, 0.08, 'clay', 0.4, 0.74, 0, 12);
   cy(g, 0.17, 0.15, 0.08, 'clay', 0.4, 0.81, 0, 12);
@@ -289,12 +295,13 @@ function waitingBench(g: THREE.Group, w: number): void {
   rb(g, w * 0.96, 0.14, 0.56, 'oak', 0, 0.32, 0.04, 0.06, 2);
   for (const x of [-w / 2 + 0.14, 0, w / 2 - 0.14]) rb(g, 0.16, 0.34, 0.5, 'walnut', x, 0, 0.04, 0.05);
   rb(g, w * 0.98, 0.66, 0.15, 'oak', 0, 0.5, -0.23, 0.1, 2);
-  for (let i = -1; i <= 1; i++) rb(g, w * 0.26, 0.34, 0.04, 'clay', (i * w) / 3.15, 0.66, -0.15, 0.03);
+  // BIG-TAV-0 slice D (20 Dec): madder crimson cushions on tan leather panels (were pure red on clay).
+  for (let i = -1; i <= 1; i++) rb(g, w * 0.26, 0.34, 0.04, 'tan', (i * w) / 3.15, 0.66, -0.15, 0.03);
   for (const s of [-1, 1]) {
     rb(g, 0.15, 0.38, 0.56, 'walnut', s * (w / 2 - 0.075), 0.4, 0.04, 0.06);
     sph(g, 0.08, brass(), s * (w / 2 - 0.075), 0.8, 0.28);
   }
-  for (let i = -1; i <= 1; i++) rb(g, w * 0.27, 0.08, 0.42, 'red', (i * w) / 3.15, 0.44, 0.08, 0.04);
+  for (let i = -1; i <= 1; i++) rb(g, w * 0.27, 0.08, 0.42, 'crimson', (i * w) / 3.15, 0.44, 0.08, 0.04);
 }
 
 function vineBench(g: THREE.Group, w: number): void {

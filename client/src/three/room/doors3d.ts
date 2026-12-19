@@ -93,16 +93,18 @@ function gardenArch(g: THREE.Group, w: number): void {
   const H = DOOR_H - 0.45;
   const R = w / 2 - 0.12;
   // What you see through it: sky above a hedge (a cut in the wall, so the land outside reads).
-  box(g, w - 0.36, H, 0.04, 'sky', 0, 0, 0.01, 0);
-  box(g, w - 0.36, 0.75, 0.05, 'forest', 0, 0, 0.02, 0);
-  for (const x of [-0.5, -0.17, 0.17, 0.5]) box(g, 0.34, 0.16, 0.05, 'green', x * (w / 2 - 0.2) * 2, 0.7, 0.025, 0);
+  // BIG-TAV-0 slice B (20 Dec): a calm slate evening sky (a sheet of bright sky glowed blue at night), a forest and pine hedge,
+  // ivy forest and green (lime only as a tip), flowers crimson, cream and gold (ART-TAVERN-STYLE 2 living accents).
+  box(g, w - 0.36, H, 0.04, 'slate', 0, 0, 0.01, 0);
+  box(g, w - 0.36, 0.75, 0.05, 'pine', 0, 0, 0.02, 0);
+  for (const x of [-0.5, -0.17, 0.17, 0.5]) box(g, 0.34, 0.16, 0.05, 'forest', x * (w / 2 - 0.2) * 2, 0.7, 0.025, 0);
   // Posts and the arch.
   for (const s of [-1, 1]) {
     box(g, 0.18, H, 0.16, 'oak', s * (w / 2 - 0.12), 0, 0.07, 0);
     box(g, 0.26, 0.18, 0.2, 'tan', s * (w / 2 - 0.12), 0, 0.08, 0);
   }
   archTop(g, R + 0.04, 0.14, 'oak', 0, H, 0.03, 10);
-  archTop(g, R - 0.12, 0.15, 'sky', 0, H, 0.035, 10);
+  archTop(g, R - 0.12, 0.15, 'slate', 0, H, 0.035, 10);
   // Ivy up the posts and along the arch, flowers in it.
   const leaf = (x: number, y: number, c: 'forest' | 'green' | 'lime', r = 0.6): void => {
     const m = box(g, 0.13, 0.09, 0.04, c, x, y, 0.17, 0);
@@ -113,9 +115,9 @@ function gardenArch(g: THREE.Group, w: number): void {
   }
   for (let k = 0; k <= 8; k++) {
     const a = (k / 8) * Math.PI;
-    leaf(Math.cos(a) * (R - 0.02), H + Math.sin(a) * (R - 0.02), k % 3 === 0 ? 'lime' : k % 2 ? 'forest' : 'green', a + 0.4);
+    leaf(Math.cos(a) * (R - 0.02), H + Math.sin(a) * (R - 0.02), k % 2 ? 'forest' : 'green', a + 0.4);
   }
-  for (const [x, y, c] of [[-(w / 2 - 0.14), 0.95, 'rose'], [w / 2 - 0.1, 0.6, 'butter'], [-0.42, H + 0.62, 'rose'], [0.3, H + 0.7, 'butter'], [0.62, H + 0.36, 'rose']] as const) {
+  for (const [x, y, c] of [[-(w / 2 - 0.14), 0.95, 'crimson'], [w / 2 - 0.1, 0.6, 'cream'], [-0.42, H + 0.62, 'crimson'], [0.3, H + 0.7, 'gold'], [0.62, H + 0.36, 'cream']] as const) {
     box(g, 0.08, 0.08, 0.04, c, x, y, 0.2, 0);
   }
   // The low picket gate (two leaves, a small gap in the middle), a latch.
