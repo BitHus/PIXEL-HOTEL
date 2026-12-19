@@ -1,3 +1,8 @@
+## 19 Dec (PC manager)
+STATE: LIVE = 12be9812 (SAVE 62). bundle/19dec = about 45 commits, client only, no SAVE bump, check green, NOT pushed (owner approval open). HELD: feat/splice-19dec (SAVE 66, 23 blocks), feat/hotel-19dec (server roomView showcases): ship together with a server deploy. OWNER OPEN: tavern first view A (side, fix/tavern-view-19dec-b) vs B (front, zoom min 0.3); push approval; proposal numbers in today's NEWS.
+NEXT: owner picks A or B and approves push; then merge bundle/19dec, DB backup, deploy (tools/deploy.sh); second round = splice-19dec + hotel-19dec with server first; tester pass on live; keep 3-4 workers.
+WORKTREES used 19 Dec: pb-bundle19 (+check logs), pb-book19, pb-build19, pb-crypt19, pb-crypt19b, pb-farm19, pb-farm19b, pb-fish19, pb-fix19, pb-fix19b, pb-fix19c, pb-fun19, pb-gear19, pb-hooks19, pb-hotel19, pb-items19, pb-land19, pb-life19, pb-mine19, pb-mw19, pb-sound19, pb-splice19, pb-tav19, pb-tav19b, pb-test19, pb-test19b, pb-test19c, pb-town19, pb-ui19, pb-view19, pb-view19b, pb-water3d, pb-docs19.
+
 ## 18 Dec START HERE (owner closed 17 Dec late)
 1. Build first: walk over a South Beach find to take it (top of docs/ROADMAP.md).
 2. Then: tester pass on live; open from 17 Dec: drag-place walks closer, land view rescans whole grid after each hit (docs/PERF-17DEC.md), two-maps proposal waits for the owner's yes, tavern slice B needs owner choices, bare-land second world question (PLAN-SPLICE-TREE L1).
