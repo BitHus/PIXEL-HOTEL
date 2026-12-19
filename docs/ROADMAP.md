@@ -7,6 +7,18 @@ PC: start with docs/team/PC-HANDOVER-3DEC.md. PC research queue: docs/team/PC-RE
 Line format: [~] part built / [ ] open, id(s), what, size (S under a day, M a few days, L a week or more), layer (shared / three / art / server), Q = owner question ("Q no" = nothing blocks it). Per-item detail: docs/PLAN-BUILD-ORDER.md and the PLAN-* files.
 Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off at the centre. Fold research into an existing activity. Avoid new chores, boards and currencies. See docs/IDEAS-14DEC.md (IDEAS) and docs/PLAN-DEPTH-14DEC.md (DEPTH).
 
+### RARE JEWEL BLOCKS [LAND+MINE, layer 2-3] (owner 19 Dec; docs/RESEARCH-RARE-BLOCKS-19DEC.md)
+- [ ] RB1 RARE LOOK KIT: iron-and-oak frame, facets, glowing heart, coloured light; contact sheet, artist + critic. Light cap on phones. S-M. three+art.
+- [ ] RB2 FIRST THREE JEWELS: Cinderheart, Tarnwater, Fernlight as carpentry recipes + simulate:jewels + SAVE bump. Owner answer on "comes back when broken" first. S. shared+three+server.
+- [ ] RB3 JEWEL MOMENT AND BOOK: sound, sparkle and one line when made or first placed; Book "Jewels" page with silhouettes and recipes. S. shared+three.
+- [ ] RB4 JEWEL PLINTH: tavern showpiece with a slowly turning jewel; regulars remark on it. S. shared+three.
+- [ ] RB5 THREE MORE JEWELS: Honeyknot, Sunvault, Stillfrost (gives amber, gold nugget and diamond a purpose). S. shared+three+art.
+- [ ] RB6 DOWSING LANTERN: glows brighter near rare mine nodes and rare-agent rock. M. shared+three.
+- [ ] RB7 SEVENFOLD: the one rainbow trophy, legendary, needs all six + a legendary-road block. S after RB5. shared+three+art.
+- [ ] RB8 MOVING BLOCKS: Hearth-in-a-Jar, Stormjar, Rootheart (needs block animation; check draw calls). M. three+art.
+- [ ] RB9 JEWELLER'S SAW: jewel stairs and slabs. M. shared+three.
+```
+
 ## THE BIG PLAN (owner 18 Dec: ONE game that never feels small; wins over the order of lines below, never over FIXED OWNER DECISIONS)
 
 FULL PLAN TEXT: docs/PLAN-BIG-18DEC.md (the whole idea, rules, worlds, order). MAPS: docs/PLAN-MAPS-18DEC.md. OVERVIEW FOR THE OWNER: docs/OVERZICHT.md.
