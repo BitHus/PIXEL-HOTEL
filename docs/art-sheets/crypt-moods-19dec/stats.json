@@ -1,0 +1,30 @@
+{
+ "mood-old_crypt": {
+  "calls": 72,
+  "tris": 9060
+ },
+ "mood-drowned_ossuary": {
+  "calls": 79,
+  "tris": 9432
+ },
+ "mood-glowcap_hollow": {
+  "calls": 94,
+  "tris": 10824
+ },
+ "mood-frost_vault": {
+  "calls": 71,
+  "tris": 9024
+ },
+ "mood-bone_hall": {
+  "calls": 79,
+  "tris": 10326
+ },
+ "mobs-wickling-ram-paw": {
+  "calls": 70,
+  "tris": 11958
+ },
+ "mobs-after-charge": {
+  "calls": 49,
+  "tris": 10934
+ }
+}

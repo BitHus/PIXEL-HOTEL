@@ -30,6 +30,48 @@ export interface FloorMood {
   scatter: { look: string; perMille: number } | null;
   /** BIG-CRYPT-1: the small rule of this mood (a run started with moodRules). */
   rule: MoodRuleData;
+  /** BIG-CRYPT-1 19 Dec: the wall dressing of this mood (missing = the Old Crypt's, LF18 as always). Look only. */
+  dressing?: MoodDressingData;
+}
+
+/** A mood's wall dressing as written in the data: how often chains / sconces / webs hang (1 in N spots; 0 = none) and their colours (palette names). */
+export interface MoodDressingData {
+  chainEvery?: number;
+  sconceEvery?: number;
+  webEvery?: number;
+  /** Cobweb colour (frost-rimed, mossy, ...). */
+  webTint?: string;
+  /** The small sconce candle flames. */
+  sconceFlame?: string;
+  /** The two cloth colours of the wall banners (one per banner, by cell). */
+  banners?: [string, string];
+}
+
+/** A mood's wall dressing with every value filled in. */
+export interface MoodDressing {
+  chainEvery: number;
+  sconceEvery: number;
+  webEvery: number;
+  webTint: string;
+  sconceFlame: string;
+  banners: [string, string];
+}
+
+/** LF18's dressing (the Old Crypt and any mood without a dressing entry): a chain 1 in 9, a sconce 1 in 11, a web 1 in 3. */
+export const DEFAULT_MOOD_DRESSING: Readonly<MoodDressing> = { chainEvery: 9, sconceEvery: 11, webEvery: 3, webTint: 'steel', sconceFlame: 'butter', banners: ['navy', 'crimson'] };
+
+/** The filled-in wall dressing of a mood. */
+export function moodDressing(mood: Pick<FloorMood, 'dressing'>): MoodDressing {
+  const d = mood.dressing ?? {};
+  const D = DEFAULT_MOOD_DRESSING;
+  return {
+    chainEvery: d.chainEvery ?? D.chainEvery,
+    sconceEvery: d.sconceEvery ?? D.sconceEvery,
+    webEvery: d.webEvery ?? D.webEvery,
+    webTint: d.webTint ?? D.webTint,
+    sconceFlame: d.sconceFlame ?? D.sconceFlame,
+    banners: d.banners ?? [D.banners[0], D.banners[1]],
+  };
 }
 
 /** A mood's rule as written in the data (missing numbers = no change). */

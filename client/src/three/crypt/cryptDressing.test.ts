@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from '@pixel-hotel/shared';
-import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, RIM_REACH, dressingCells, rimEdges, rimWarmth } from './cryptDressing.ts';
+import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, RIM_REACH, LF18_EVERY, dressingCells, rimEdges, rimWarmth } from './cryptDressing.ts';
+import { DEFAULT_MOOD_DRESSING, getFloorMood, moodDressing } from '@pixel-hotel/shared';
 import { torchCells, wallCells } from './cryptLayout.ts';
 
 describe('LF18 crypt dressing', () => {
@@ -70,5 +71,29 @@ describe('LF18 crypt dressing', () => {
     for (let d = 0; d < 12; d += 0.5) expect(rimWarmth(d + 0.5, reach)).toBeLessThanOrEqual(rimWarmth(d, reach));
     expect(rimWarmth(30, reach, 0.2)).toBeCloseTo(0.7);
     expect(rimWarmth(30, reach, 5)).toBe(0);
+  });
+
+  it('BIG-CRYPT-1 19 Dec: the mood sets the density; the Old Crypt = LF18 exactly, the Bone Hall hangs more chains, 0 = none', () => {
+    expect(LF18_EVERY).toEqual({ chainEvery: DEFAULT_MOOD_DRESSING.chainEvery, sconceEvery: DEFAULT_MOOD_DRESSING.sconceEvery, webEvery: DEFAULT_MOOD_DRESSING.webEvery });
+    let plain = 0;
+    let bone = 0;
+    let frostWebs = 0;
+    let plainWebs = 0;
+    for (const seed of seeds) {
+      for (const floor of [1, 2, 3]) {
+        const m = generateFloor(seed, floor, 2).map;
+        const torches = new Set(torchCells(m).map((t) => t.r * m.cols + t.c));
+        const base = dressingCells(m, torches);
+        expect(dressingCells(m, torches, moodDressing(getFloorMood('old_crypt')!))).toEqual(base);
+        plain += base.chains.length;
+        plainWebs += base.webs.length;
+        bone += dressingCells(m, torches, moodDressing(getFloorMood('bone_hall')!)).chains.length;
+        frostWebs += dressingCells(m, torches, moodDressing(getFloorMood('frost_vault')!)).webs.length;
+        const none = dressingCells(m, torches, { chainEvery: 0, sconceEvery: 0, webEvery: 0 });
+        expect(none.chains.length + none.sconces.length + none.webs.length).toBe(0);
+      }
+    }
+    expect(bone).toBeGreaterThan(plain);
+    expect(frostWebs).toBeGreaterThan(plainWebs);
   });
 });

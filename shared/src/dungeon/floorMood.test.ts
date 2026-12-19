@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateFloor } from './generate.ts';
-import { FLOOR_MOODS, floorMoodOf, getFloorMood, MOOD_SCATTER_MAX, moodLine, moodPropLook } from './floorMood.ts';
+import { DEFAULT_MOOD_DRESSING, FLOOR_MOODS, floorMoodOf, getFloorMood, MOOD_SCATTER_MAX, moodDressing, moodLine, moodPropLook } from './floorMood.ts';
+import { isPaletteName } from '../palette.ts';
 
 const HEX = /^#[0-9a-f]{6}$/;
 const MOTES = ['dust', 'drips', 'embers', 'spores', 'snow'];
@@ -72,5 +73,24 @@ describe('RT4 floor moods', () => {
     expect(moodPropLook(m, 'candles')).toBe('brazier');
     expect(moodPropLook(m, 'barrel')).toBe('barrel');
     expect(getFloorMood('nope')).toBeNull();
+  });
+
+  it('BIG-CRYPT-1 19 Dec: each mood dresses its walls from data; the Old Crypt keeps LF18 exactly; colours are palette names', () => {
+    expect(moodDressing(getFloorMood('old_crypt')!)).toEqual(DEFAULT_MOOD_DRESSING);
+    expect(DEFAULT_MOOD_DRESSING).toEqual({ chainEvery: 9, sconceEvery: 11, webEvery: 3, webTint: 'steel', sconceFlame: 'butter', banners: ['navy', 'crimson'] });
+    const seen = new Set<string>();
+    for (const m of FLOOR_MOODS) {
+      const d = moodDressing(m);
+      for (const n of [d.chainEvery, d.sconceEvery, d.webEvery]) expect(Number.isInteger(n) && n >= 0 && n <= 20).toBe(true);
+      for (const c of [d.webTint, d.sconceFlame, ...d.banners]) expect(isPaletteName(c)).toBe(true);
+      expect(d.banners).toHaveLength(2);
+      seen.add(JSON.stringify(d));
+    }
+    // Every mood looks its own on the walls.
+    expect(seen.size).toBe(FLOOR_MOODS.length);
+    const bone = moodDressing(getFloorMood('bone_hall')!);
+    expect(bone.banners).toEqual(['crimson', 'crimson']);
+    expect(bone.chainEvery).toBeLessThan(DEFAULT_MOOD_DRESSING.chainEvery);
+    expect(moodDressing(getFloorMood('frost_vault')!).webEvery).toBeLessThan(DEFAULT_MOOD_DRESSING.webEvery);
   });
 });

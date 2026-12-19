@@ -13,6 +13,15 @@ export const CHAIN_CAP = 40;
 export const SCONCE_CAP = 32;
 export const WEB_CAP = 40;
 
+/** BIG-CRYPT-1 19 Dec: how often each piece hangs (1 in N spots; 0 = none), from the floor's mood (shared moodDressing). */
+export interface DressingEvery {
+  chainEvery: number;
+  sconceEvery: number;
+  webEvery: number;
+}
+/** LF18's own density (the Old Crypt). */
+export const LF18_EVERY: Readonly<DressingEvery> = { chainEvery: 9, sconceEvery: 11, webEvery: 3 };
+
 export interface Dressing {
   /** Wall blocks (row-major cell) with a hanging chain on their south face. */
   chains: Cell[];
@@ -26,7 +35,8 @@ export interface Dressing {
  * The floor's dressing. `skip` = wall blocks that already carry something (torches, wall banners). About 1 in 9 free south faces
  * gets a chain, 1 in 11 a sconce, never two dressed walls side by side; about 1 in 3 north corners gets a web.
  */
-export function dressingCells(m: DungeonMap, skip: ReadonlySet<number>): Dressing {
+export function dressingCells(m: DungeonMap, skip: ReadonlySet<number>, every: DressingEvery = LF18_EVERY): Dressing {
+  const { chainEvery: ce, sconceEvery: se, webEvery: we } = every;
   const chains: Cell[] = [];
   const sconces: Cell[] = [];
   const webs: (Cell & { side: -1 | 1 })[] = [];
@@ -39,17 +49,17 @@ export function dressingCells(m: DungeonMap, skip: ReadonlySet<number>): Dressin
           const west = !isFloor(m, c - 1, r);
           const east = !isFloor(m, c + 1, r);
           const h = cellHash(c, r, 21);
-          if ((west || east) && h % 3 === 0) webs.push({ c, r, side: west && east ? (h % 2 ? -1 : 1) : west ? -1 : 1 });
+          if ((west || east) && we > 0 && h % we === 0) webs.push({ c, r, side: west && east ? (h % 2 ? -1 : 1) : west ? -1 : 1 });
         }
         continue;
       }
       if (!isFloor(m, c, r + 1) || skip.has(k) || dressed.has(k - 1)) continue;
       if (m.chestBlocks && !torchAllowed({ c, r: r + 1 }, m.chestBlocks)) continue;
       const h = cellHash(c, r, 17);
-      if (h % 9 === 2 && chains.length < CHAIN_CAP) {
+      if (ce > 0 && h % ce === 2 % ce && chains.length < CHAIN_CAP) {
         chains.push({ c, r });
         dressed.add(k);
-      } else if (h % 11 === 6 && sconces.length < SCONCE_CAP) {
+      } else if (se > 0 && h % se === 6 % se && sconces.length < SCONCE_CAP) {
         sconces.push({ c, r });
         dressed.add(k);
       }

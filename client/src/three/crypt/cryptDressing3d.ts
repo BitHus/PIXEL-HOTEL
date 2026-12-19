@@ -5,12 +5,17 @@
 // sconces (unlit-looking stubs with tiny flames, no light), cobwebs in north corners. Chains, sconces and webs drop with their wall
 // when it is cut low (like the torches). Placement is pure: cryptDressing.ts.
 import * as THREE from 'three';
-import type { DungeonMap } from '@pixel-hotel/shared';
+import { DEFAULT_MOOD_DRESSING, isPaletteName, type DungeonMap, type MoodDressing, type PaletteName } from '@pixel-hotel/shared';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { hex, reducedMotion } from '../kit.ts';
 import { fadeToFog, type FadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_CHAMFER, cellHash, SIDES } from './cryptLayout.ts';
 import { CHAIN_CAP, SCONCE_CAP, WEB_CAP, dressingCells, rimEdges, rimWarmth, type Dressing, type RimEdge } from './cryptDressing.ts';
+
+/** A palette name from mood data as hex (an unknown name falls back). */
+export function paletteHex(name: string, fallback: PaletteName): string {
+  return hex(isPaletteName(name) ? name : fallback);
+}
 
 const RIM_W = 0.09;
 const RIM_H = 0.05;
@@ -176,6 +181,9 @@ export class CryptDressing3d {
   private readonly sconceFlames: THREE.InstancedMesh;
   private readonly flameMat = new THREE.MeshBasicMaterial({ color: hex('butter'), fog: false });
   private readonly webs: THREE.InstancedMesh;
+  private readonly webMat: THREE.MeshBasicMaterial;
+  /** BIG-CRYPT-1 19 Dec: the mood's sconce flame colour. */
+  private flameHex = hex('butter');
   private dressing: Dressing = { chains: [], sconces: [], webs: [] };
   /** Chains shown now: index into dressing.chains (for the sway). */
   private shownChains: number[] = [];
@@ -193,7 +201,7 @@ export class CryptDressing3d {
     this.chains = instanced(chainGeo(), metal, CHAIN_CAP);
     this.sconces = instanced(sconceGeo(), metal, SCONCE_CAP);
     this.sconceFlames = instanced(sconceFlameGeo(), this.flameMat, SCONCE_CAP);
-    const webMat = new THREE.MeshBasicMaterial({ map: webTexture(), color: hex('steel'), transparent: true, opacity: 0.7, alphaTest: 0.5, side: THREE.DoubleSide, depthWrite: false });
+    const webMat = (this.webMat = new THREE.MeshBasicMaterial({ map: webTexture(), color: hex('steel'), transparent: true, opacity: 0.7, alphaTest: 0.5, side: THREE.DoubleSide, depthWrite: false }));
     fadeToFog(webMat, dim);
     this.webs = instanced(webGeo(), webMat, WEB_CAP);
     this.rims.renderOrder = 2;
@@ -204,11 +212,13 @@ export class CryptDressing3d {
 
   /**
    * A new floor: where the dressing goes (skip = wall blocks with a torch or a banner), the rim colour (the mood's fire), the torch's
-   * reach and whether this is the dark twist.
+   * reach and whether this is the dark twist. BIG-CRYPT-1 19 Dec: `look` = the floor mood's dressing (density, web tint, sconce flame).
    */
-  setFloor(m: DungeonMap, skip: ReadonlySet<number>, fire: string, reach: number, dark: boolean): void {
+  setFloor(m: DungeonMap, skip: ReadonlySet<number>, fire: string, reach: number, dark: boolean, look: MoodDressing = DEFAULT_MOOD_DRESSING): void {
     this.cols = m.cols;
-    this.dressing = dressingCells(m, skip);
+    this.dressing = dressingCells(m, skip, look);
+    this.webMat.color.set(paletteHex(look.webTint, 'steel'));
+    this.flameHex = paletteHex(look.sconceFlame, 'butter');
     this.rimColour.set(fire);
     this.rimGain = dark ? RIM_GAIN_DARK : RIM_GAIN;
     this.reach = reach;
@@ -304,6 +314,6 @@ export class CryptDressing3d {
     }
     this.chains.count = n;
     this.chains.instanceMatrix.needsUpdate = true;
-    if (this.sconceFlames.count > 0) this.flameMat.color.set(hex('butter')).multiplyScalar(still ? 1 : 0.9 + Math.sin(t * 13) * 0.1);
+    if (this.sconceFlames.count > 0) this.flameMat.color.set(this.flameHex).multiplyScalar(still ? 1 : 0.9 + Math.sin(t * 13) * 0.1);
   }
 }
