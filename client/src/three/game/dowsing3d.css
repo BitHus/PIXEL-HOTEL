@@ -1,0 +1,38 @@
+/* RB6 DOWSING LANTERN (game/dowsing3d.ts): a small hand lantern at the left edge in the mine and on the land, only while the bag holds one.
+   Display only (no tap: pointer-events none). --dowse 0..1 = how near a rare spot is; the glass glows cyan, brighter and wider when near.
+   Placeholder look by the coder (tokens only); ART HOOK for the artist: .dowse-lantern frame, .dowse-flame glass, data-what. */
+#ui .dowse-lantern {
+  --dowse: 0;
+  position: absolute;
+  left: calc(10px + env(safe-area-inset-left));
+  top: 38%;
+  width: var(--hud-small);
+  height: var(--hud-small);
+  box-sizing: border-box;
+  border-radius: var(--r-s);
+  background: var(--ui-hud);
+  box-shadow: var(--ui-surface);
+  pointer-events: none;
+  z-index: 5;
+}
+#ui .dowse-lantern[hidden] {
+  display: none;
+}
+#ui .dowse-flame {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 14px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border-radius: 6px 6px 4px 4px;
+  border: 2px solid var(--iron);
+  background: var(--iron-dk);
+  opacity: 0.85;
+}
+#ui .dowse-lantern.lit .dowse-flame {
+  background: #2ce8f5;
+  border-color: var(--iron-hi);
+  opacity: calc(0.45 + 0.55 * var(--dowse));
+  box-shadow: 0 0 calc(4px + 14px * var(--dowse)) calc(1px + 4px * var(--dowse)) rgba(44, 232, 245, calc(0.35 + 0.5 * var(--dowse)));
+}

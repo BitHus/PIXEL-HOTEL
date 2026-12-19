@@ -13,8 +13,8 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [x] RB3 (19 Dec: line + ceremony tone on set and first place; Book 'Jewels' tab) JEWEL MOMENT AND BOOK: sound, sparkle and one line when made or first placed; Book "Jewels" page with silhouettes and recipes. S. shared+three.
 - [x] RB4 (19 Dec, feat/plinth-19dec, SAVE 68; NOTES RB4 JEWEL PLINTH; regulars' own jewel remark OPEN) JEWEL PLINTH: tavern showpiece with a slowly turning jewel; regulars remark on it. S. shared+three.
 - [x] RB5 (19 Dec, rules + data + gem look; no own heart art yet) THREE MORE JEWELS: Honeyknot, Sunvault, Stillfrost (gives amber, gold nugget and diamond a purpose). S. shared+three+art.
-- [ ] RB6 DOWSING LANTERN: glows brighter near rare mine nodes and rare-agent rock. M. shared+three.
-- [ ] RB7 SEVENFOLD: the one rainbow trophy, legendary, needs all six + a legendary-road block. S after RB5. shared+three+art.
+- [x] RB6 (20 Dec, feat/sevenfold-20dec; NOTES RB7 SEVENFOLD + RB6 DOWSING; lantern art OPEN) DOWSING LANTERN: glows brighter near rare mine nodes and rare-agent rock. M. shared+three.
+- [x] RB7 (20 Dec, feat/sevenfold-20dec, SAVE 69; keen median 36 days measured) SEVENFOLD: the one rainbow trophy, legendary, needs all six + a legendary-road block. S after RB5. shared+three+art.
 - [ ] RB8 MOVING BLOCKS: Hearth-in-a-Jar, Stormjar, Rootheart (needs block animation; check draw calls). M. three+art.
 - [ ] RB9 JEWELLER'S SAW: jewel stairs and slabs. M. shared+three.
 ```

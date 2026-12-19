@@ -264,6 +264,8 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'gilded_marble' | 'gilded_granite' | 'gilded_porcelain' | 'gilded_obsidian' | 'gilded_slate' | 'gilded_bog_oak' | 'gilded_terracotta'
   // RB2 / RB5 JEWEL BLOCKS (shared/src/jewels.ts): SET at the carpentry bench from mine finds + rare works; no seed, never in a pack.
   | 'cinderheart' | 'tarnwater' | 'fernlight' | 'honeyknot' | 'sunvault' | 'stillfrost'
+  // RB7 SEVENFOLD (jewels.ts): the legendary many-colour jewel, set from all six + a Hearthstar or Moonwell block.
+  | 'sevenfold'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';
@@ -297,6 +299,11 @@ export type BaseMaterialId =
   | 'carnival_token'
   // RT2 TODAY'S CRYPT (dungeon/dailyRun.ts): the first clear of a day's crypt gives one; shards make fixed crypt decor (recipes.json).
   | 'crypt_shard'
+  // RB6 DOWSING LANTERN (dowsing.ts): carried in the bag, it glows brighter near rare mine nodes and rare-agent rock.
+  | 'dowsing_lantern'
+  // RB7 SEVENFOLD (jewels.ts): the two halves set first (the bench holds four kinds): three warm jewels, three cool jewels.
+  | 'sunward_setting'
+  | 'moonward_setting'
   // L2e S3 THE BIG CATCH (bigCatch.ts): the keepsake everyone who helped land the Old One gets once.
   | 'old_one_scale'
   // L14c: the legendary carnival prizes, tiny follower pets (bag items for now; the follower art and rig come later).

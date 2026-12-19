@@ -54,5 +54,8 @@
   {"id": "blue_dye", "name": "Blue dye", "baseValue": 68, "color": 16, "rank": "rare", "icon": {"shape": "dye", "colors": ["navy", "sky"]}},
   {"id": "purple_dye", "name": "Purple dye", "baseValue": 20, "color": 27, "rank": "common", "icon": {"shape": "dye", "colors": ["plum", "orchid"]}},
   {"id": "white_dye", "name": "White dye", "baseValue": 32, "color": 19, "rank": "common", "icon": {"shape": "dye", "colors": ["white", "silver"]}},
-  {"id": "black_dye", "name": "Black dye", "baseValue": 8, "color": 25, "rank": "common", "icon": {"shape": "dye", "colors": ["ink", "slate"]}}
+  {"id": "black_dye", "name": "Black dye", "baseValue": 8, "color": 25, "rank": "common", "icon": {"shape": "dye", "colors": ["ink", "slate"]}},
+  {"id": "sunward_setting", "name": "Sunward setting", "baseValue": 60, "color": 10, "rank": "ultra_rare", "icon": {"shape": "ring", "colors": ["gold", "red", "orange"]}},
+  {"id": "moonward_setting", "name": "Moonward setting", "baseValue": 60, "color": 17, "rank": "ultra_rare", "icon": {"shape": "ring", "colors": ["silver", "navy", "green"]}},
+  {"id": "dowsing_lantern", "name": "Dowsing lantern", "baseValue": 50, "color": 18, "rank": "rare", "icon": {"shape": "lamp", "colors": ["cyan", "walnut", "butter"]}}
 ]

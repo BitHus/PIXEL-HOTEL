@@ -22,6 +22,7 @@ import {
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
+  SEVENFOLD,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -164,7 +165,7 @@ export function setupProgress3d(h: Progress3dHooks) {
         // RB3 JEWEL MOMENT: setting a jewel gets its own line and the precious ceremony tone (the gain popup sparkles it gold).
         const jewelLine = made > 0 ? jewelMadeLine(recipe.makes) : null;
         if (jewelLine) {
-          audio3d.feel('ceremony', 'ultra_rare');
+          audio3d.feel('ceremony', recipe.makes === SEVENFOLD ? 'legendary' : 'ultra_rare'); // RB7: the Sevenfold rings legendary
           // R3 M4: said in the Workshop under the recipe (a toast waits behind the full-screen panel and is dropped).
           workshop.say(recipe.id, jewelLine);
           if (workshop.el.hidden) toast(jewelLine);

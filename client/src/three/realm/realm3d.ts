@@ -1738,6 +1738,11 @@ export function setupRealm3d(h: Realm3dHooks) {
       const c = walker.cell;
       return { gen: grid.gen, seed: grid.seed, x: c.x, z: c.z };
     },
+    /** RB6 DOWSING: the live land grid and the avatar's cell while on the land (game/dowsing3d.ts reads it, never writes), else null. */
+    dowseProbe(): { grid: RealmGrid; cell: { x: number; y: number; z: number } } | null {
+      if (!active || !grid || !walker) return null;
+      return { grid, cell: walker.cell };
+    },
     /** The block id under the avatar's feet (footsteps by surface), or null. */
     blockUnderFeet(): string | null {
       if (!active || !grid || !walker) return null;

@@ -24,6 +24,7 @@ import {
   hitsToBreak,
   newRealmTerrain,
   seededRng,
+  sevenfoldTotal,
   type Plant,
   type Rng,
   type SeedId,
@@ -36,7 +37,7 @@ import { REALM_CINDER_REACH } from '../shared/src/config/blocks.ts';
 const PLAYERS = Number(process.argv[2] ?? 400);
 const MINE_POOL = Number(process.argv[3] ?? 24);
 const LAND_POOL = Number(process.argv[4] ?? 24);
-const DAYS_MAX = 90;
+const DAYS_MAX = 120;
 const WALK_MS = 400;
 
 interface Profile {
@@ -44,10 +45,13 @@ interface Profile {
   mineMin: number;
   landMin: number;
   treeMin: number;
+  /** RB7: the day the player holds a Hearthstar or Moonwell block (the legendary road runs beside the jewels: NOTES LR1b keen Moonwell
+   *  1.2 days, Hearthstar 2.0 at 4 visits a day; 2.5 / 3.0 at 2 visits). */
+  legendaryDay: number;
 }
 const PROFILES: Profile[] = [
-  { name: 'keen (30 min mine, 20 min digging, 10 min trees a day)', mineMin: 30, landMin: 20, treeMin: 10 },
-  { name: 'casual (15 min mine, 10 min digging, 5 min trees a day)', mineMin: 15, landMin: 10, treeMin: 5 },
+  { name: 'keen (30 min mine, 20 min digging, 10 min trees a day)', mineMin: 30, landMin: 20, treeMin: 10, legendaryDay: 2 },
+  { name: 'casual (15 min mine, 10 min digging, 5 min trees a day)', mineMin: 15, landMin: 10, treeMin: 5, legendaryDay: 3 },
 ];
 
 type Bag = Record<string, number>;
@@ -179,8 +183,11 @@ const jewels = JEWEL_IDS.map((id) => {
   if (!r) throw new Error(`no recipe for ${id}`);
   return { id, inputs: r.inputs as Record<string, number> };
 });
+// RB7 SEVENFOLD: the hearthstar recipe (the moonwell one is the same but for that block); set after all six, it takes one of each.
+// Its two settings (sunward / moonward: three jewels + a mine part each) are opened up: sevenfoldTotal = all it takes in the end.
+const seven = { id: 'sevenfold', inputs: sevenfoldTotal() };
 console.log('JEWEL RECIPES');
-for (const j of jewels) console.log(`  ${j.id.padEnd(12)} ${Object.entries(j.inputs).map(([k, v]) => `${v} ${k}`).join(' + ')}`);
+for (const j of [...jewels, seven]) console.log(`  ${j.id.padEnd(12)} ${Object.entries(j.inputs).map(([k, v]) => `${v} ${k}`).join(' + ')}`);
 
 // Per-agent yield (measured once, many rolls).
 const yRng = seededRng(4242);
@@ -210,6 +217,7 @@ for (const prof of PROFILES) {
 
   const firsts: number[] = [];
   const alls: number[] = [];
+  const sevens: number[] = [];
   const perJewel: Record<string, number[]> = Object.fromEntries(JEWEL_IDS.map((id) => [id, [] as number[]]));
   for (let p = 0; p < PLAYERS; p++) {
     const rng = seededRng(1000 + p);
@@ -219,7 +227,8 @@ for (const prof of PROFILES) {
     const made = new Set<string>();
     let first = DAYS_MAX + 1;
     let all = DAYS_MAX + 1;
-    for (let day = 1; day <= DAYS_MAX && made.size < jewels.length; day++) {
+    let sevenDay = DAYS_MAX + 1;
+    for (let day = 1; day <= DAYS_MAX && sevenDay > DAYS_MAX; day++) {
       for (const [id, n] of Object.entries(mines[Math.floor(rng() * mines.length)]!)) add(bag, id, n);
       for (const [id, n] of Object.entries(lands[Math.floor(rng() * lands.length)]!)) add(agents, id, n);
       for (const [id, n] of Object.entries(treeDay(prof.treeMin, rng))) add(bag, id, n);
@@ -256,12 +265,22 @@ for (const prof of PROFILES) {
           if (made.size === jewels.length) all = day;
         }
       }
+      // RB7: once all six are set (one each, held, not placed), the Sevenfold takes them + the legendary block + its own mine part
+      if (made.size === jewels.length && day >= prof.legendaryDay) {
+        const own = Object.entries(seven.inputs).filter(([k]) => !made.has(k) && k !== 'hearthstar');
+        if (own.every(([k, n]) => (bag[k] ?? 0) >= n)) {
+          for (const [k, n] of own) bag[k]! -= n;
+          sevenDay = day;
+        }
+      }
     }
     firsts.push(first);
     alls.push(all);
+    sevens.push(sevenDay);
   }
   console.log(`  FIRST JEWEL: ${show(firsts)}  (target 3-5 keen days)`);
   console.log(`  ALL ${jewels.length}: ${show(alls)}  (target 14-21 keen days)`);
+  console.log(`  SEVENFOLD: ${show(sevens)}  (target 28-42 keen days; the legendary block from day ${prof.legendaryDay})`);
   for (const id of JEWEL_IDS) {
     const xs = perJewel[id]!;
     const missing = PLAYERS - xs.length;

@@ -41,7 +41,9 @@ export const PAINTED: readonly string[] = ['dock_planks', 'pale_gravel', 'landin
   'ember_stone', 'ember_granite', 'ember_slate', 'ember_flint', 'ember_brick', 'ember_stone_bricks',
   'gilded_marble', 'gilded_granite', 'gilded_porcelain', 'gilded_obsidian', 'gilded_slate', 'gilded_bog_oak', 'gilded_terracotta',
   // JEWEL HEARTS 19 DEC: the six jewels wear their gem cut and heart on the land too (153 painted rows, still 4 pairs x 64 rows)
-  'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost'];
+  'cinderheart', 'tarnwater', 'fernlight', 'honeyknot', 'sunvault', 'stillfrost',
+  // RB7 SEVENFOLD: the legendary jewel's prism cut on the land too (154 painted rows)
+  'sevenfold'];
 /**
  * SPLICE TREE S2: the atlas keeps at most 64 rows of 64 px (4096 px tall, inside every phone's texture limit); past 63 painted blocks it
  * puts ATLAS_PAIRS (side + top) pairs side by side in a row. Logical row r (0 = grass) sits in pair r % ATLAS_PAIRS of physical row

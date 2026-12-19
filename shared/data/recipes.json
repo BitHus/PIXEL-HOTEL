@@ -86,5 +86,10 @@
   {"id": "fernlight", "makes": "fernlight", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 24, "resin": 8, "green_porcelain": 6}},
   {"id": "honeyknot", "makes": "honeyknot", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 14, "amber": 6, "gilded_bog_oak": 4}},
   {"id": "sunvault", "makes": "sunvault", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 10, "gold_nugget": 12, "gilded_marble": 3}},
-  {"id": "stillfrost", "makes": "stillfrost", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 14, "diamond": 2, "rimed_marble": 8}}
+  {"id": "stillfrost", "makes": "stillfrost", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 14, "diamond": 2, "rimed_marble": 8}},
+  {"id": "sunward_setting", "makes": "sunward_setting", "makesKind": "material", "station": "carpentry", "inputs": {"cinderheart": 1, "honeyknot": 1, "sunvault": 1, "gold_nugget": 80}},
+  {"id": "moonward_setting", "makes": "moonward_setting", "makesKind": "material", "station": "carpentry", "inputs": {"tarnwater": 1, "fernlight": 1, "stillfrost": 1, "diamond": 4}},
+  {"id": "sevenfold", "makes": "sevenfold", "makesKind": "material", "station": "carpentry", "inputs": {"sunward_setting": 1, "moonward_setting": 1, "hearthstar": 1, "crystal": 40}},
+  {"id": "sevenfold_moonwell", "makes": "sevenfold", "makesKind": "material", "station": "carpentry", "inputs": {"sunward_setting": 1, "moonward_setting": 1, "moonwell": 1, "crystal": 40}},
+  {"id": "dowsing_lantern", "makes": "dowsing_lantern", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 3, "lantern_block": 1}}
 ]
