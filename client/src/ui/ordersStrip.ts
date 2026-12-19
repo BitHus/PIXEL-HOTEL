@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -248,7 +248,7 @@ export function createOrdersStrip(
         s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : chipShort(c);
-        if (c === next) verbText = learning ? `Next · ${verbText}` : 'Next';
+        if (c === next) verbText = learning ? (s.button.classList.contains('matching-order') ? MATCHING_NEXT : `Next · ${verbText}`) : 'Next';
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = false;
       });

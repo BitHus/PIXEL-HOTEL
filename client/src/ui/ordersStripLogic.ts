@@ -149,6 +149,9 @@ export function chipShort(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): stri
   return 'Pour';
 }
 
+/** M2: the matching card's line when it is the next to serve ('Next · Serve at ta...' was cut): short, the glow says which. */
+export const MATCHING_NEXT = 'Serve next';
+
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
 export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = []): string {
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.
@@ -157,6 +160,9 @@ export function chipVerb(c: ChipAction, name: string, visible: readonly ChipActi
     // Tester 19 Dec D (360 px: 'Table: Root ale · tap' broke over 2 lines): one short line; the glowing card itself says tap.
     if (c.state === 'waiting') return `${destination}: ${name}`;
     if (c.state === 'ready') return `Serve at ${destination.toLowerCase()}`;
+    // TESTER 19 DEC LIVE M2: the one-line card cut 'Hold anywhere to ...': short words while the pour runs.
+    if (c.state === 'pouring') return 'Hold to pour';
+    if (c.state === 'queued') return 'To the tap...';
   }
   if (c.riddle !== undefined && c.state === 'waiting') return c.usual ? 'The usual: tap here' : 'Guess the order: tap here';
   // The waiter carries a plate straight to the table after fetching it.

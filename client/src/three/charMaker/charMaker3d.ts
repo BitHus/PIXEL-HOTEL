@@ -144,7 +144,8 @@ export function runCharMaker3d(parent: HTMLElement, start: AvatarLook = START_LO
     const foot1 = el('div', 'cm3d-foot');
     foot1.append(go);
     // EI-R2: the maker GIVES the top and legs you pick (real wardrobe items); the other start pieces wait at the tailor.
-    step1.append(nameRow, tavernLine, problem, pickers.tabs, pickers.body, el('div', 'cm3d-hint', INTRO_TEXT.keepHint));
+    // TESTER 19 DEC LIVE L4 (360x780: the line under the pickers sat behind 'Open my tavern'): the keep line goes above the tabs.
+    step1.append(nameRow, tavernLine, problem, el('div', 'cm3d-hint', INTRO_TEXT.keepHint), pickers.tabs, pickers.body);
 
     stepLine.textContent = INTRO_TEXT.step1;
     root.dataset.step = '1';

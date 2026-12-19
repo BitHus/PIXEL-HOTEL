@@ -19,6 +19,9 @@
     max-height: none;
   }
   #ui:not(:has(.panel:not([hidden]))) .toast.toast-long.toast-chip .toast-text {
+    /* TESTER 19 DEC M1: the long chip line gets the full width over its button: up to four lines, never cut at two. */
+    -webkit-line-clamp: 4;
+    line-clamp: 4;
     word-spacing: 1px;
     text-wrap: balance;
   }

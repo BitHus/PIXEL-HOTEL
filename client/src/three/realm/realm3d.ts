@@ -119,7 +119,7 @@ import { arrivalSpot } from './realmArrivalPlan.ts';
 import { guideLandStep } from '../game/guideLand.ts';
 import { createLandMark3d } from './guideMark3d.ts';
 import { groundY } from './tavernFrontPlan.ts';
-import { LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
+import { isPunchMarkStep, LAND_MARK, type LandMark, landMarkSeed, landMarkStep, pickLandMark } from './guideMarkPlan.ts';
 import { createRealmFinds3d } from './realmFinds3d.ts';
 import { createWildFinds3d } from './wildFinds3d.ts';
 import { RealmToys3d } from './realmToys3d.ts';
@@ -1535,6 +1535,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     stoneHuntActive: stoneHunt.active,
     // FIRST HOUR 18 DEC: the guide's marked block is the fist's target when nothing (or a growing plant) is in front (realmInput3d guideFist).
     guideBlock: () => (landMark.mark?.shape === 'block' ? landMark.mark.cell : null),
+    guidePunch: () => (landMark.mark?.shape === 'block' && isPunchMarkStep(guideLandStep().step) ? landMark.mark.cell : null),
     // GP3-5: the cells behind a punch target the swing's line would also hit (the dotted ghost; the API decides for real).
     sweepCells: (hit, body) => (realm && grid ? realmSweepPreview(realm, grid, hit, body, tier, h.sweep(), bonus, apiNow()) : []),
     // The side hosts a wide-hoe seed tap would try (the API checks soil, reach and the bag for real).

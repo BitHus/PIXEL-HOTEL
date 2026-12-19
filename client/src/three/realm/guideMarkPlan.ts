@@ -38,6 +38,12 @@ export function landMarkSeed(stepId: string | null): SeedId | null {
   return stepId !== null && Object.hasOwn(SEED_OF, stepId) ? SEED_OF[stepId]! : null;
 }
 
+/** TESTER 19 DEC H1: true for a guide step whose block mark asks for a PUNCH (seeds in hand then punch the mark, never plant on it). */
+export function isPunchMarkStep(stepId: string | null): boolean {
+  const s = landMarkStep(stepId);
+  return s === 'punch' || s === 'pickup' || s === 'seed';
+}
+
 /** The land mark of a guide step id (guideV2.json), or null for a step that has none (land_walk: the travel hint points the way). */
 export function landMarkStep(stepId: string | null): LandMarkStep | null {
   return stepId !== null && Object.hasOwn(STEP_OF, stepId) ? STEP_OF[stepId]! : null;

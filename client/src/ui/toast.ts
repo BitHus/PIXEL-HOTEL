@@ -82,6 +82,8 @@ export interface ToastOptions {
 const AVOID = 'button, [role="button"], input:not([type="hidden"]), select, .ui-panel, .panel:not([hidden]) > .panel-frame, .hotbar, [data-toast-avoid]';
 /** Tall layers that make room for a toast at their bottom when the screen has none (#ui.toast-squeeze, ui/layers.css). */
 const SQUEEZE = '.gm3d-back';
+/** M1: a chip toast's text longer than this (characters) gets the two-row form (button under the words). */
+export const TOAST_CHIP_LONG = 26;
 /** Menus, sheets and side panels: a plain toast is never forced over one of these (it waits, then drops). */
 const PANELS = '.ui-panel, .panel:not([hidden]) > .panel-frame';
 
@@ -211,7 +213,9 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     currentParts = typeof input === 'string' || action ? null : input;
     const text = toastPlain(input);
     const kind = toastKind(text);
-    box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}`;
+    // TESTER 19 DEC M1: a chip toast with a long line ('2 x Roasted turnip in your ...' + Carry to hatch) puts its button under the words
+    // (toastLane3d.css .toast-long.toast-chip) so the line is never cut with '...'.
+    box.className = `ui-hud toast toast-${kind.tone}${action ? ' toast-chip' : ''}${action && text.length > TOAST_CHIP_LONG ? ' toast-long' : ''}`;
     const icon = kind.icon === 'gem' ? gemImg() : pixelIcon(kind.icon);
     icon.classList.add('toast-icon');
     const words = el('span', 'toast-text');

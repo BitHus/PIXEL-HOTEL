@@ -132,6 +132,8 @@ export interface RealmInputHooks {
   stoneHuntActive?(): boolean;
   /** FIRST HOUR 18 DEC: the block the guide marks for a punch step (guideMarkPlan.ts), or null. */
   guideBlock?(): RealmCell | null;
+  /** TESTER 19 DEC H1: the marked block while the guide asks for a PUNCH (not a plant step), or null; seeds in hand punch it too. */
+  guidePunch?(): RealmCell | null;
   /** The stick moved the body (report it, throttled) / stopped (report it now). */
   moved(): void;
   stopped(): void;
@@ -309,11 +311,32 @@ export function createRealmInput3d(h: RealmInputHooks) {
       bed = null;
     }
     const t = kept?.t;
+    const sp = kind === 'seed' ? seedPunch() : null;
+    if (sp) return sp;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
     if (kind === 'seed') return seedHost(g, b, w.facing);
     const front = pickTarget(g, b, w.facing, kind === 'fist' ? 'fist' : (tool as string), h.bonus());
     return kind === 'fist' ? guideFist(g, front) ?? front : front;
+  }
+
+  /**
+   * TESTER 19 DEC H1 (live: on 'Punch the marked dirt block' with turnip seeds still in hand the button read Plant and a hold on the
+   * mark tried a splice): while the guide asks for a punch, seeds in hand punch the marked block in reach (Action, tap, hold).
+   */
+  function seedPunch(): RealmTarget | null {
+    if (toolKind(tool) !== 'seed') return null;
+    const c = h.guidePunch?.();
+    const g = h.grid();
+    const f = feet();
+    if (!c || !g || !f || !breakable(g, c.x, c.y, c.z) || !inRealmReach(f, c, h.bonus())) return null;
+    return { x: c.x, y: c.y, z: c.z, kind: 'punch', n: [0, 1, 0] };
+  }
+  /** H1: `c` is the guide's punch mark while seeds are in hand. */
+  function seedPunchOn(c: RealmCell): boolean {
+    if (toolKind(tool) !== 'seed') return false;
+    const m = h.guidePunch?.();
+    return !!m && m.x === c.x && m.y === c.y && m.z === c.z;
   }
 
   /**
@@ -350,6 +373,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const near = inRealmReach(f, hit, h.bonus());
     const walk = tapWalkOn(h.moveMode());
     const plantHere = h.realm()?.plants[realmKey(hit)] !== undefined;
+    if (seedPunchOn(hit)) return near || walk ? 'punch' : 'far'; // H1: seeds in hand punch the guide's punch mark
     if (near) {
       if (kind === 'seed') return plantHere || hit.n[1] === 1 ? 'plant' : 'place';
       if (kind === 'block') return 'place';
@@ -547,7 +571,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
   function actOnTarget(repeated: boolean): void {
     lastAction = h.clock();
     const kind = toolKind(tool);
-    if (repeated && tool && isSeedId(tool) && isFoodSeed(tool)) return;
+    if (repeated && tool && isSeedId(tool) && isFoodSeed(tool) && !seedPunch()) return;
     if (handTool(kind)) {
       if (!repeated) h.water?.action();
       return;
@@ -567,7 +591,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
     }
     const b = body();
     if (b) kept = { t, x: b.x, z: b.z };
-    if (kind === 'fist') void h.act('punch', t, null, repeated);
+    if (kind === 'fist' || seedPunchOn(t)) void h.act('punch', t, null, repeated);
     else if (kind === 'seed') sow(t, repeated, !bed);
     // A place target is the free cell; the face is the block it rests on, looking into the cell.
     else void h.act('place', t, { x: t.x - t.n[0], y: t.y - t.n[1], z: t.z - t.n[2], n: t.n }, repeated);
@@ -706,7 +730,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       fx.target(null);
       return null;
     }
-    if (kind === 'fist') {
+    if (kind === 'fist' || (target.kind === 'punch' && seedPunchOn(target))) {
       // The stone route draws its own block. Keep manual targeting and Punch available.
       if (h.stoneHuntActive?.() && !held && !actionHeld && !hv) {
         fx.target(null);
@@ -956,7 +980,7 @@ export function createRealmInput3d(h: RealmInputHooks) {
       previewFacing = tool && isRoofBlock(tool) ? (t ? facingFor(t) : undefined) ?? match.facing ?? roofFacing ?? 0 : undefined;
       if (handTool(kind)) h.label(h.water?.label() ?? 'Scoop', true);
       else if (picking) h.label(t ? 'Pick' : 'Done', t !== null);
-      else h.label(kind === 'fist' ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing);
+      else h.label(kind === 'fist' || (t && seedPunchOn(t)) ? 'Punch' : kind === 'seed' ? 'Plant' : 'Place', t !== null, previewFacing);
     },
   };
 }
