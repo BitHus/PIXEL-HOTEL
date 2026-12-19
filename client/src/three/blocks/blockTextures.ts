@@ -5,6 +5,7 @@ import { hex, pixelTexture } from '../kit.ts';
 import { rampShade, shiftStep } from '../core/ramps.ts';
 import { bevelEdge } from './bevel.ts';
 import type { BlockLook } from './blockLooks.ts';
+import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
@@ -132,6 +133,50 @@ const FLEUR = [
   '...##......##...',
 ];
 
+/** GEM BLOCKS 19 DEC: the TABLE of a full gem face (gemLooks.ts): the face colour, a lit L reflection on its top-left corner, the family's
+ * four-point star glint, a small lower-right reflection; crystal shows inner refraction lines, the prism an opal with fire flecks. */
+function gemTable(g: G, kind: GemKind): void {
+  const r = GEM_RAMPS[kind];
+  const px = (x: number, y: number, c: string): void => {
+    if (gemZone(x, y).zone !== 'table') return;
+    g.fillStyle = c;
+    g.fillRect(x, y, 1, 1);
+  };
+  // the lower-right half of the table one step deeper (a flat table reflects the light on its top-left half)
+  if (kind !== 'prism') for (let y = 0; y < GEM_S; y++) for (let x = 0; x < GEM_S; x++) if (x + y > 36) px(x, y, shade(hex(r.face), -0.2));
+  if (kind === 'crystal') {
+    // inner refraction: two faint facet lines through the clear table
+    for (let i = 0; i < 12; i++) { px(13 + Math.floor(i / 3), 10 + i, hex('cyan')); px(20, 12 + i, hex('white')); }
+  }
+  if (kind === 'prism') {
+    // an opal: pale diagonal bands from the lit corner, then a few short fire flecks (anti-diagonal, the same on every prism)
+    for (let y = 0; y < GEM_S; y++) for (let x = 0; x < GEM_S; x++) px(x, y, hex(PRISM_OPAL[Math.min(PRISM_OPAL.length - 1, Math.max(0, Math.floor((x + y - 14) / 5)))]!));
+    const flecks: readonly [number, number][] = [[19, 10], [10, 19], [16, 17], [22, 15], [15, 22]];
+    flecks.forEach(([x, y], i) => { const c = hex(PRISM_FIRE[i % PRISM_FIRE.length]!); px(x, y, c); px(x + 1, y - 1, c); });
+  }
+  // the L reflection along the table's top and left edge
+  for (let i = 0; i < 7; i++) { px(9 + i, 7, hex(r.light)); px(7, 9 + i, hex(r.light)); }
+  // the star glint
+  const { x: gx, y: gy } = GLINT_AT;
+  for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) px(gx + dx, gy + dy, hex(r.glint));
+  for (const [dx, dy] of [[-2, 0], [2, 0], [0, -2], [0, 2]] as const) px(gx + dx, gy + dy, hex(r.light));
+  for (const [dx, dy] of [[0, -3], [0, 3]] as const) px(gx + dx, gy + dy, hex(r.mid));
+  px(gx, gy, hex(r.glint));
+  // a small reflection low on the right
+  px(22, 21, hex(r.mid)); px(23, 20, hex(r.mid)); px(21, 22, hex(r.mid));
+}
+
+/** GEM BLOCKS 19 DEC: the cut round a face (rim, outer bevel, reversed inner step); the table stays as drawn. */
+function gemCut(g: G, kind: GemKind): void {
+  for (let y = 0; y < GEM_S; y++)
+    for (let x = 0; x < GEM_S; x++) {
+      const c = gemCutColor(kind, x, y);
+      if (!c) continue;
+      g.fillStyle = hex(c);
+      g.fillRect(x, y, 1, 1);
+    }
+}
+
 export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boolean): void {
   const base = hex(top ? look.top : look.base);
   const detail = hex(look.detail);
@@ -140,6 +185,10 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   switch (look.pattern) {
+    case 'gem':
+      // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
+      gemTable(g, look.gem ?? 'crystal');
+      break;
     // LEGENDARY ROAD 9 DEC: the five precious blocks each get their own emblem face (precious blocks must look it).
     case 'sunburst': {
       // sunstone: a sun with 8 rays on warm glass
@@ -1891,6 +1940,11 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     }
     case 'none':
       break;
+  }
+  if (look.gem) {
+    // GEM BLOCKS 19 DEC: the gem cut replaces the plain bevel and the rarity stripe (it has its own glint)
+    gemCut(g, look.gem);
+    return;
   }
   if (look.rarity !== 'none') {
     // A diagonal glint stripe: the rarity reads even on a still picture.

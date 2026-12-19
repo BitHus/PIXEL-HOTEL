@@ -10,6 +10,8 @@
 // RANK COLOURS in the world = the UI's slot colours (lantern.css --rank-*): rare sky, ultra rare orchid, legendary gold (cycling hue).
 // RANK_COLORS (config, 2D borders) are their darker siblings navy / plum / gold. docs/NOTES.md RARE BLOCK LOOK.
 import { familyCell, formOf, getBlockType, isBlockId, type PaletteName, type Rank } from '@pixel-hotel/shared';
+import { BLOCK_LOOK_DATA } from './blockLooks.ts';
+import { GEM_RAMPS, isGemKind } from './gemLooks.ts';
 
 export type RareEmblem = 'cracks' | 'flake' | 'facets' | 'glyph' | 'rivets' | 'vein' | 'bubble' | 'moss' | 'star' | 'glint';
 export type RareMotes = 'embers' | 'flakes' | 'sparks' | 'motes' | 'none';
@@ -133,7 +135,10 @@ export function rareFxOf(id: string): RareFx | null {
       // (stone brick stairs: a common material) a butter glint
       const form = formOf(id);
       const work = familyCell(id)?.w;
-      const row = TABLE[id] ?? (work ? WORK_FX[work] : undefined) ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
+      // GEM BLOCKS 19 DEC: a gem-cut block with no line of its own wears only a glint in its gem's light colour (its face is the show)
+      const gem = BLOCK_LOOK_DATA[id]?.gem;
+      const gemRow = isGemKind(gem) ? (['glint', GEM_RAMPS[gem].light, 'white', 'sparks'] as const) : undefined;
+      const row = TABLE[id] ?? gemRow ?? (work ? WORK_FX[work] : undefined) ?? (form ? TABLE[form.material] ?? FORM_GLINT : undefined) ?? (id.endsWith('_glass') ? (['glint', 'white', 'white', 'none'] as const) : (['star', RARE_RANK_COLOR[rank], 'white', 'none'] as const));
       const hot = rank !== 'rare';
       out = {
         rank,

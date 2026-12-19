@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <title>PocketBarrel gem blocks (dev only)</title>
+  <style>
+    html, body { margin: 0; background: #262b44; color: #ead4aa; font: 12px/1.2 monospace; }
+    #wrap { position: relative; }
+    #gl canvas { display: block; image-rendering: pixelated; }
+    #ui { position: absolute; left: 0; top: 0; }
+    .lab { position: absolute; text-align: center; }
+    .lab.head { text-align: left; color: #fee761; }
+    .face { position: absolute; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+  <div id="wrap"><div id="gl"></div><div id="ui"></div></div>
+  <script type="module" src="./src/three/blocks/gemGallery.ts"></script>
+</body>
+</html>
