@@ -20,8 +20,9 @@ export const JEWEL_SUPPLY_KEEN_DAY: Readonly<Record<string, number>> = {
   amber: 1.06,
   rime_seed: 7.08,
   gilt_seed: 1.92,
-  // Live cinder: NO wild stone or granite lies beside lava on the gen 2 island (one lava cell, ringed by heath and dirt), so it is 0.
-  cinder_seed: 0,
+  // Live cinder (CINDER 19 Dec): only the rock under the vent counts (REALM_CINDER_REACH), so random digging finds 0.04 a day; digging that
+  // pocket on purpose gives about 2.8 cinder ONCE per island (it never refills). No jewel uses ember blocks.
+  cinder_seed: 0.04,
 };
 /** Work blocks per found agent seed (measured, see above): a rimed block is rare (2-3 a harvest), a gilded one ultra rare (1-2). */
 export const JEWEL_WORK_PER_AGENT: Readonly<Record<string, number>> = { rime_seed: 3.9, gilt_seed: 2.38, cinder_seed: 2.38 };

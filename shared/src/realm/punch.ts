@@ -4,7 +4,7 @@
 // 'block_break' entry (note "<kind>@realm@x,y,z"; quests count it as today); no gems for terrain (REALM_TERRAIN_GEMS 0) nor placed blocks
 // (K2). With `ground` the materials pop out as realm drops. bedrock, lava and the bottom layer never break; a plant's host waits for the harvest.
 import { ground2, world2 } from './gen2/world.ts';
-import { BLOCK_HEAL_MS, REALM_AGENT_FINDS, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
+import { BLOCK_HEAL_MS, REALM_AGENT_FINDS, REALM_CINDER_REACH, REALM_BLOCK_DROPS, REALM_TERRAIN_SEEDS } from '../config/blocks.ts';
 import { REALM_TERRAIN_GEMS } from '../config/realm.ts';
 import { blockDrops, hitsNow, type BlockDrops } from '../blocks.ts';
 import { getBlockType } from '../blockTypes.ts';
@@ -14,7 +14,7 @@ import { dropLying } from '../roomDrops.ts';
 import { addSeen, seenCount } from '../seen.ts';
 import { blockHitCooldownOf, bonusesOf } from '../skillRules.ts';
 import type { Rng } from '../types.ts';
-import { breakable, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
+import { breakable, isLava, kindOf, type RealmCell, type RealmGrid } from './grid.ts';
 import { isRoofKind, isTerrainKind, realmBlockId, realmHardness } from './kinds.ts';
 import { popRealmBreakDrops } from './drops.ts';
 import { protectedPlot } from './plots.ts';
@@ -76,15 +76,25 @@ export interface TerrainSpot {
   y: number;
 }
 
-/** The S5 spot of a cell: air right above it, lava on one of its four sides or below. */
+/**
+ * The S5 spot of a cell: air right above it; BESIDE LAVA = a lava cell in a column within REALM_CINDER_REACH (sideways, square) at the
+ * cell's height or higher, or one below it (CINDER 19 Dec: the rock round and under a lava pool. The gen 2 vent is one lava cell on top of
+ * dirt, ringed by the surface kind, so the old 'touching' rule found no wild rock there). Reads the live grid: old lands find it too.
+ */
 export function terrainSpot(g: RealmGrid, cell: RealmCell): TerrainSpot {
   const { x, y, z } = cell;
-  const lava = [[1, 0, 0], [-1, 0, 0], [0, 0, 1], [0, 0, -1], [0, -1, 0]].some(([dx, dy, dz]) => kindOf(g, x + dx!, y + dy!, z + dz!) === 'lava');
-  return { sky: kindOf(g, x, y + 1, z) === 'air', lava, y };
+  return { sky: kindOf(g, x, y + 1, z) === 'air', lava: lavaNear(g, x, y, z), y };
+}
+
+function lavaNear(g: RealmGrid, x: number, y: number, z: number): boolean {
+  const r = REALM_CINDER_REACH;
+  for (let dz = -r; dz <= r; dz++)
+    for (let dx = -r; dx <= r; dx++) for (let yy = Math.max(0, y - 1); yy < g.h; yy++) if (isLava(g, x + dx, yy, z + dz)) return true;
+  return false;
 }
 
 /** The scarce agents this spot may hand out (S5), in config order. */
-function agentFinds(kind: string, spot: TerrainSpot | undefined): { seed: string; chance: number }[] {
+export function agentFinds(kind: string, spot: TerrainSpot | undefined): { seed: string; chance: number }[] {
   if (!spot) return [];
   return REALM_AGENT_FINDS.filter((f) => f.kinds.includes(kind) && (f.where === 'sky' ? spot.sky : f.where === 'lava' ? spot.lava : spot.y <= (f.maxY ?? 0)));
 }
