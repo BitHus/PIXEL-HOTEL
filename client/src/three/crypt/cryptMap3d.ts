@@ -4,7 +4,7 @@
 // between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
 import * as THREE from 'three';
-import { moodPropLook, type DecorProp, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
+import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
 import { hex, pixelTexture, reducedMotion } from '../kit.ts';
 import { CryptPuddles3d } from './cryptPuddles3d.ts';
 import { flameInstanced } from '../fx/flame3d.ts';
@@ -15,7 +15,7 @@ import { moodOf, moodScatter } from './cryptMood.ts';
 import { buildChest, buildProp, buildStairs, gateMesh, type Fire } from './cryptModels.ts';
 import { CryptGround3d, fadeToFog, fadeUniforms } from './cryptGround3d.ts';
 import { CRYPT_LOOK, cryptLook, type CryptLook } from './cryptLook.ts';
-import { CryptDressing3d } from './cryptDressing3d.ts';
+import { CryptDressing3d, paletteHex } from './cryptDressing3d.ts';
 import { cryptCapTexture, cryptStoneFace, pillarGeometry, rockGeometry, worldScaleSides } from '../fx/wallStone3d.ts';
 
 /** RT1: dim rock silhouettes stand this tall behind the room (units); on the camera side they stay as low as a front wall. */
@@ -229,6 +229,8 @@ export class CryptMap3d {
   private readonly glows: { m: THREE.MeshStandardMaterial; base: number }[] = [];
   /** LF18: lit wall tops, the lantern circle, chains, sconces and cobwebs (cryptDressing3d.ts, 6 draw calls). */
   private readonly dressing: CryptDressing3d;
+  /** BIG-CRYPT-1 19 Dec: this floor's mood dressing (banner cloths read it in the wall pass). */
+  private moodDress: MoodDressing = moodDressing({});
 
   constructor(parent: THREE.Object3D) {
     parent.add(this.group);
@@ -377,7 +379,9 @@ export class CryptMap3d {
     this.chunks.push(...byChunk.values());
     // LF18: chains, sconces and webs keep off torch and banner walls; the wall-top rim burns in the floor's fire colour.
     const busy = new Set([...this.torches.map((t) => t.r * m.cols + t.c), ...this.wallBanners.map((b) => (b.r - 1) * m.cols + b.c)]);
-    this.dressing.setFloor(m, busy, plain ? hex('gold') : mood.fire, this.look.torchReach, this.look.dark);
+    // BIG-CRYPT-1 19 Dec: the mood's own wall dressing (how many chains / sconces / webs, web and flame colours, banner cloths).
+    this.moodDress = moodDressing(mood);
+    this.dressing.setFloor(m, busy, plain ? hex('gold') : mood.fire, this.look.torchReach, this.look.dark, this.moodDress);
     this.group.remove(this.pools);
     this.pools.dispose();
     this.pools = instanced(poolGeo, this.poolMat, this.fires.length + 1);
@@ -566,7 +570,7 @@ export class CryptMap3d {
         if (!seen.has(wb.r * cols + wb.c) || this.lowCells.has(wall) || this.pillarSet.has(wall) || !heights.has(wall)) continue;
         this.m.makeTranslation(wb.c + 0.5, 0, wb.r + 0.5);
         for (const mesh of this.bannerMeshes) mesh.setMatrixAt(b, this.m);
-        clothM.setColorAt(b, this.tint.set(hex(wb.navy ? 'navy' : 'crimson')));
+        clothM.setColorAt(b, this.tint.set(paletteHex(this.moodDress.banners[wb.navy ? 0 : 1], wb.navy ? 'navy' : 'crimson')));
         b++;
       }
       for (const mesh of [rodM, clothM, goldM]) {
