@@ -9,9 +9,9 @@ import type { GameState } from './gameState.ts';
 import { furnishInn } from './innFurnishing.ts';
 import { ovenCells, piecesInOven } from './kitchenFixtures.ts';
 import { createNewPlayer, DEFAULT_NEW_PLAYER } from './newPlayer.ts';
-import { roomAtLevel, shapesFor, type Room } from './room.ts';
+import { cellOnFloor, roomAtLevel, shapesFor, type Room } from './room.ts';
 import { readSave } from './save.ts';
-import { KITCHEN_TIDY_MARK, tidyKitchen18 } from './starterTidy.ts';
+import { FRONT_TIDY_MARK, KITCHEN_TIDY_MARK, tidyFront19, tidyKitchen18 } from './starterTidy.ts';
 import { chooseTavernLayout } from './tavernLayout.ts';
 import { openAnnexStart } from './tavernTest.ts';
 import type { FurnitureItem, Rect } from './types.ts';
@@ -133,7 +133,7 @@ describe('kitchen tidy 18 Dec (an old furnished apart tavern, once)', () => {
   });
   it('moves the untouched stove, prep table and pantry to the new poses, nothing else; once', () => {
     const old = oldKitchen();
-    const after = tidyKitchen18(old, 5);
+    const after = tidyFront19(tidyKitchen18(old, 5), 5);
     expect(clutter(after, tavernOf(after))).toEqual([]);
     const fresh = furnishInn(createNewPlayer(undefined, 0), 1);
     const sig = (st: GameState) => st.items.map((i) => [i.uid, i.typeId, i.x, i.y, i.facing].join(':')).sort();
@@ -147,5 +147,55 @@ describe('kitchen tidy 18 Dec (an old furnished apart tavern, once)', () => {
     const after = tidyKitchen18(moved, 5);
     expect(after.items).toBe(moved.items);
     expect(after.player.seen[KITCHEN_TIDY_MARK]).toBeDefined();
+  });
+});
+
+describe('front to view 19 Dec (opening pieces with a front show it in the first view)', () => {
+  // TAVERN CLUTTER 19 DEC: the first view looks from the hall's front right (the east and south walls are cut away), so a cupboard, shelf,
+  // sink, stove or prep table must face down or right AND stand with its back on a wall (the cell behind it is off the floor): no plain back
+  // turned to the camera, nothing standing free in the room.
+  const FRONTED = ['pantry', 'shelf', 'sink', 'stove', 'prep_table'];
+  it('every fronted opening piece faces the first view with its back on a wall', () => {
+    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const room = tavernOf(s);
+    const bad: string[] = [];
+    for (const i of s.items.filter((x) => x.roomId === room.id && FRONTED.includes(x.typeId))) {
+      const fp = footprintRect(i, getFurnitureType(i.typeId));
+      const c0 = fp.x / 32;
+      const r0 = fp.y / 32;
+      const behind = i.facing === 'down' ? Array.from({ length: fp.w / 32 }, (_, k) => [c0 + k, r0 - 1]) : i.facing === 'right' ? Array.from({ length: fp.h / 32 }, (_, k) => [c0 - 1, r0 + k]) : null;
+      if (!behind) bad.push(`${name(i)} turns its back to the first view`);
+      else if (behind.some(([c, r]) => cellOnFloor(room, c!, r!))) bad.push(`${name(i)} stands free (no wall behind it)`);
+    }
+    expect(bad).toEqual([]);
+  });
+  /** A furnished tavern as the opening furniture laid it out from 18 Dec: the pantry on the east wall, the shelf free in the hall. */
+  function oldFront(): GameState {
+    const s = furnishInn(createNewPlayer(undefined, 0), 1);
+    const pose = (id: string, x: number, y: number, facing: FurnitureItem['facing']) => (i: FurnitureItem) => (i.typeId === id ? { ...i, x, y, facing } : i);
+    const items = s.items.map(pose('pantry', 560, 128, 'left')).map(pose('shelf', 544, 256, 'down'));
+    return { ...s, items, player: { ...s.player, seen: Object.fromEntries(Object.entries(s.player.seen).filter(([k]) => k !== FRONT_TIDY_MARK)) } };
+  }
+  it('moves an untouched pantry and shelf to the new poses, nothing else; once', () => {
+    const after = tidyFront19(oldFront(), 5);
+    expect(clutter(after, tavernOf(after))).toEqual([]);
+    const fresh = furnishInn(createNewPlayer(undefined, 0), 1);
+    const sig = (st: GameState) => st.items.map((i) => [i.uid, i.typeId, i.x, i.y, i.facing].join(':')).sort();
+    expect(sig(after)).toEqual(sig(fresh));
+    expect(after.player.seen[FRONT_TIDY_MARK]).toBeDefined();
+    expect(tidyFront19(after, 6)).toBe(after);
+  });
+  it('a piece the player moved stays; the other untouched one still moves', () => {
+    const old = oldFront();
+    const moved = { ...old, items: old.items.map((i) => (i.typeId === 'shelf' ? { ...i, x: 544, y: 288 } : i)) };
+    const after = tidyFront19(moved, 5);
+    expect(after.items.find((i) => i.typeId === 'shelf')).toMatchObject({ x: 544, y: 288, facing: 'down' });
+    expect(after.items.find((i) => i.typeId === 'pantry')).toMatchObject({ x: 336, y: 160, facing: 'right' });
+  });
+  it('a new game gets the mark without moving anything before the opening furniture', () => {
+    const s = createNewPlayer(undefined, 0);
+    const after = tidyFront19(s, 5);
+    expect(after.items).toBe(s.items);
+    expect(after.player.seen[FRONT_TIDY_MARK]).toBeDefined();
   });
 });

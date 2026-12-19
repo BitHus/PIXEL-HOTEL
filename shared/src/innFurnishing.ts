@@ -18,12 +18,17 @@ const plan: Piece[] = [
   ['round_table', 13, 11],
   ['chair', 13, 10, 'down'], ['chair', 14, 10, 'down'],
   ['chair', 13, 13, 'up'], ['chair', 14, 13, 'up'],
-  ['plant', 17, 9], ['shelf', 16, 7],
+  ['plant', 17, 9],
   ['bench', 1, 14, 'up'], ['plant', 3, 14], ['rug', 1, 12],
   ['barrel', 4, 0], ['crate', 4, 1], ['barrel', 0, 0],
   // TAVERN CLUTTER 18 DEC (owner: the kitchen corner was full, things stood inside each other): the prep table stands beside the stove,
-  // not in front of the bread oven (kitchenFixtures.ts ovenCells), the pantry on the free east wall, not over the west wall's shelves.
-  ['sink', 17, 0], ['pantry', 17, 2, 'left'], ['prep_table', 13, 0],
+  // not in front of the bread oven (kitchenFixtures.ts ovenCells).
+  ['sink', 17, 0], ['prep_table', 13, 0],
+  // TAVERN CLUTTER 19 DEC (owner: a piece that reads as a strange block is a bug): the pantry on the east wall turned its plain back to the
+  // first view (the east wall is cut away), and the shelf stood free in the hall with its back to the serving hatch. Both now stand with their
+  // back on a SEEN wall and their front to the first view: the pantry on the kitchen's west wall under the bread oven (the wall's shelves fold
+  // away behind a floor piece, roomView shellYield), the shelf on the brewhouse's west wall below the cellar door. FRONT_TO_VIEW test.
+  ['pantry', 10, 3, 'right'], ['shelf', 0, 4, 'right'],
 ];
 
 /** Dress only an original, untouched starter room. All pieces are movable and granted once. */
