@@ -4,10 +4,11 @@
 // pure (parkLife.ts); they walk the lakeside's own walk grid (shared buildWalkGrid + findPath). Look only: no save, no rules, no network.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildWalkGrid, doorX, findPath, guestLook, type PaletteName, type Point, type Room } from '@pixel-hotel/shared';
+import { buildWalkGrid, doorX, findPath, guestLook, parkIdleLine, readingMs, type PaletteName, type Point, type Room } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { hex, U } from '../kit.ts';
 import { cullDolls } from '../square/squareQuadrants.ts';
+import { createTownBubbles } from '../square/townBubbles3d.ts';
 import { townLook3d } from '../square/townDress3d.ts';
 import { DUCK_FEED_S, DUCK_SWIM_SPEED, duckAt, duckPaddle, duckPlace, duckShore, DUCKS, PARK_FOLK, PARK_FOLK_SPEED, parkFirstLeg, parkHash, parkLeg, type Cell2, type ParkLeg, type ParkLegKind } from './parkLife.ts';
 import { PARK_SEAT_Y, parkPlan, type ParkSeat, type ParkSpot } from './parkPlan.ts';
@@ -45,7 +46,16 @@ export interface ParkLife3d {
   feed(me: () => Cell2): void;
   /** Where the ducks are now (e2e, debug). */
   ducks(): readonly Cell2[];
+  /** PARK TALK: the stroller under a ray (tap forgiveness PARK_FOLK_TAP_RADIUS round the body; hidden ones never), or null. say() turns
+   *  it to `me` (unless it sits) and shows a bubble over its head; a staying figure lingers while it talks. */
+  pickFolk(ray: THREE.Raycaster, me: Point | null): { say(text: string): void } | null;
+  /** PARK TALK (e2e): the feet of the strollers that can be tapped now (px). */
+  folkAt(): Point[];
 }
+
+/** PARK TALK: tap forgiveness round a stroller's body (units) and the heights checked along it (as the square's townsfolk). */
+const PARK_FOLK_TAP_RADIUS = 0.55;
+const PARK_FOLK_TAP_Y = [0.25, 0.85, 1.45] as const;
 
 /** The park on screen, if any (duckFeed3d.ts reaches its ducks through this). */
 let current: ParkLife3d | null = null;
@@ -62,6 +72,8 @@ interface Folk {
   seat: number;
   /** The floor point the next walk plans from (the stand cell of a seat, the gate when coming back in, else where it stands). */
   anchor: Point;
+  /** PARK TALK: stops reached so far (the idle line pick). */
+  said: number;
 }
 
 const px = (p: ParkSpot): Point => ({ x: p.x * U, y: p.z * U });
@@ -199,6 +211,16 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
   placeDucks(0);
   const duckPt = new THREE.Vector3();
 
+  // ---------- PARK TALK: speech bubbles (the square's pool), a clock that runs on under reduced motion ----------
+  const bubbles = createTownBubbles(group);
+  let nowMs = 0;
+  /** Quiet while the fishing card shows: an idle bubble never sits over the bobber and the catch. */
+  const quiet = (): boolean => document.querySelector('#ui .fish-bar:not([hidden])') !== null;
+  const idleTalk = (f: Folk, stop: 'pier' | 'bench' | 'stroll'): void => {
+    const line = parkIdleLine(day, f.who, f.said++, stop);
+    if (line && !quiet() && !bubbles.talking(f.c.root)) bubbles.say(f.c.root, line, nowMs);
+  };
+
   // ---------- Townsfolk ----------
   const route = (from: Point, to: Point): Point[] => findPath(grid, from, to) ?? [from, to];
   const freeSeat = (k: number): number => {
@@ -212,7 +234,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
     c.root.traverse((o) => void (o.castShadow = false));
     group.add(c.root);
     cullDolls(c.root);
-    const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, anchor: px(plan.gateIn) };
+    const f: Folk = { c, who, n: 1, leg: { kind: parkFirstLeg(who), wait: 0, k: who * 3 }, phase: 'stay', wait: 0, seat: NOBODY, anchor: px(plan.gateIn), said: 0 };
     // The opening picture: one already on a bench, one at the pier, the third walks in soon.
     const first = parkFirstLeg(who);
     if (first === 'bench') {
@@ -273,6 +295,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
         f.anchor = px(s.stand);
         f.phase = 'stay';
         f.wait = leg.wait;
+        idleTalk(f, 'bench');
       };
     } else if (kind === 'out') {
       path = [...route(from, px(plan.gateIn)), px(plan.outside)];
@@ -290,6 +313,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
         f.c.face(yawTo(f.c.pos, px(s.look)));
         f.phase = 'stay';
         f.wait = leg.wait;
+        idleTalk(f, kind === 'pier' ? 'pier' : 'stroll');
       };
     }
     f.phase = 'walk';
@@ -334,6 +358,38 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
       }
     },
     ducks: () => swim.map((s) => ({ x: s.x, z: s.z })),
+    folkAt: () => folk.filter((f) => f.phase !== 'hidden' && f.c.root.visible).map((f) => ({ x: f.c.pos.x, y: f.c.pos.y })),
+    pickFolk(ray, me) {
+      let best: Folk | null = null;
+      let bestD = Infinity;
+      for (const f of folk) {
+        if (f.phase === 'hidden' || !f.c.root.visible) continue;
+        f.c.root.getWorldPosition(duckPt);
+        const baseY = duckPt.y;
+        for (const y of PARK_FOLK_TAP_Y) {
+          duckPt.y = baseY + y;
+          if (ray.ray.distanceSqToPoint(duckPt) > PARK_FOLK_TAP_RADIUS * PARK_FOLK_TAP_RADIUS) continue;
+          const along = ray.ray.origin.distanceTo(duckPt);
+          if (along < bestD) {
+            bestD = along;
+            best = f;
+          }
+        }
+      }
+      if (!best) return null;
+      const f = best;
+      return {
+        say(text) {
+          if (me && !f.c.walking && !f.c.seated) {
+            const yaw = yawTo(f.c.pos, me);
+            f.c.face(yaw);
+            f.c.root.rotation.y = yaw;
+          }
+          if (f.phase === 'stay') f.wait = Math.max(f.wait, readingMs(text));
+          bubbles.say(f.c.root, text, nowMs);
+        },
+      };
+    },
     pickDuck(ray) {
       let best: { x: number; z: number } | null = null;
       let bd = 0.45 ** 2;
@@ -362,6 +418,8 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
     },
     update(dt, t, reduced) {
       if (!reduced) tAt = t;
+      nowMs += dt * 1000;
+      bubbles.update(nowMs);
       steer(tAt, Math.min(dt, 0.1));
       moveCrumbs(Math.min(dt, 0.1));
       placeDucks(tAt);
@@ -378,6 +436,7 @@ export function createParkLife(room: Room, day: number): ParkLife3d {
     },
     dispose() {
       for (const f of folk) f.c.dispose();
+      bubbles.dispose();
       for (const o of owned) o.dispose();
       group.removeFromParent();
       if (current === life) current = null;

@@ -17,6 +17,7 @@ import { maybeAskLayout } from '../tavern/layoutOffer3d.ts';
 import type { setupTavernLife3d } from '../tavern/tavernLife3d.ts';
 import type { BlockPlay3d } from './blockPlay3d.ts';
 import { addDuckFeeding } from '../outdoors/duckFeed3d.ts';
+import { addParkTalk } from '../outdoors/parkTalk3d.ts';
 import { addPondJoys } from '../outdoors/pondJoys3d.ts';
 import { setupLake3d } from './lakePlay3d.ts';
 import { REALM_DOOR_ID, type WorldMode, doorOpensRealm } from './oneWorld.ts';
@@ -151,6 +152,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   });
   addDuckFeeding(lake, { api, me, toast, afterChange: () => void h.refresh() });
   addPondJoys(lake, { api, me, toast, scene: h.scene }); // D27 skip a stone + D25 the frog (outdoors/pondJoys3d.ts)
+  addParkTalk(lake, { api, me }); // PARK TALK: tap a park stroller = one line (outdoors/parkTalk3d.ts)
   places.register(['lakeside'], lake);
   places.register(['farm'], places.seats);
   return { places, paint, roomPanel, lake };

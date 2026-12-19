@@ -279,6 +279,7 @@ export * from './parkSeats.ts';
 export * from './townLook.ts';
 export * from './townLife.ts';
 export * from './townTalk.ts';
+export * from './parkTalk.ts';
 export * from './plazaHours.ts';
 export * from './townGrade.ts';
 export * from './stallCap.ts';

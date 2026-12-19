@@ -76,5 +76,40 @@
       "The fountain keeps the beat.",
       "A tune for the evening."
     ]
+  },
+  "park": {
+    "note": "PARK TALK (19 Dec): the park's strolling townsfolk (outdoors/parkLife3d.ts). pier / bench / stroll = a line now and then on arriving at that kind of stop (shared parkTalk.ts parkIdleLine); tap = what one says when you tap them (half the time a TK1 line about you instead). Same rules as the square lines: at most 70 characters, no pressure, no money words.",
+    "pier": [
+      "Something just nibbled. Or the wind did.",
+      "The water is clear as glass this morning.",
+      "I never catch much. I come for the quiet.",
+      "Look, a fish jumped! Over by the reeds.",
+      "My grandad swore the Old One lives out there.",
+      "Smell that? Pond weed and pine."
+    ],
+    "bench": [
+      "Ah. Best seat in town.",
+      "My feet thank me already.",
+      "Listen. Only ducks and leaves.",
+      "I sit here to think. Mostly I just sit.",
+      "Those ducklings grow so quickly.",
+      "A good bench is worth a long walk."
+    ],
+    "stroll": [
+      "Fresh air does wonders.",
+      "Mind the duck. It thinks it owns the path.",
+      "Lovely trees. Somebody planted them long ago.",
+      "One lap round the pond, then home.",
+      "The frog is out again. Hello, frog."
+    ],
+    "tap": [
+      "Hello! Out for a breath of air?",
+      "Have you fed the ducks? They will follow you.",
+      "The benches are free for everyone. Sit a while.",
+      "Folk say the pier is the best spot to fish.",
+      "Shh. The ducks are napping.",
+      "Nice to see you away from the bar.",
+      "The square is just back through the south gate."
+    ]
   }
 }
