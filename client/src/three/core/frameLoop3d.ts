@@ -127,7 +127,8 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     if (realm.active) {
       stick.frame();
       audio3d.frame(dt, realm.walking, panels.open !== null); // footsteps by surface, wind and birds on the land
-      xray.update(me.c.root, me.c.root.visible && realm.xrayWanted(), true); // off in a one-block pit (no cyan ghost legs)
+      // A one-block pit: no cyan ghost legs (19 Dec D #1) and no floating head (19 Dec L3): the hidden body in its own colours, shaded.
+      xray.update(me.c.root, me.c.root.visible, true, realm.xrayPit());
       realm.frame(dt, t);
       return runTicks(now);
     }

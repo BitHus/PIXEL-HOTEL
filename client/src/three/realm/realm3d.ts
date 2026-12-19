@@ -1710,13 +1710,14 @@ export function setupRealm3d(h: Realm3dHooks) {
     get active(): boolean {
       return active;
     },
-    /** TESTER 19 DEC D #1: the own doll's X-ray silhouette is wanted here (off when only a one-block rim in front covers the legs). */
-    xrayWanted(): boolean {
+    /** TESTER 19 DEC D #1 + L3: standing in a one-block pit (only a one-block rim in front covers the body): the X-ray silhouette is not
+     *  the cyan ghost here (D #1) but the hidden body in its own colours, shaded (L3: only the head showed). Else the plain silhouette. */
+    xrayPit(): boolean {
       if (!active || !grid || !walker) return false;
       const g = grid;
       const p = cam.camera.position;
       const c = walker.cell;
-      return !shallowCoverOnly((x, y, z) => isSolid(g, x, y, z), c, p.x - (c.x + 0.5), p.z - (c.z + 0.5));
+      return shallowCoverOnly((x, y, z) => isSolid(g, x, y, z), c, p.x - (c.x + 0.5), p.z - (c.z + 0.5));
     },
     /** The avatar moved last frame (footsteps, audio3d.frame). */
     get walking(): boolean {

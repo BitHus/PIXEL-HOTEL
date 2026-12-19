@@ -256,18 +256,21 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   openBox(p, 1.5, 0.05, 0.5, 'tan', 0, 0, front + 0.25);
   openBox(p, 1.2, 0.04, 0.26, 'sand', 0, 0.05, front + 0.13);
   if (wreath) {
-    // The Midwinter wreath (forest and green sprigs: the town light is darker than the room's; cream berries, a crimson bow), on a crimson ribbon from a nail under the grille.
-    const wy = 0.86;
-    const r = 0.17;
+    // The Midwinter wreath (green and lime sprigs: the town light is darker than the room's; cream berries, a red bow), on a crimson ribbon
+    // from a nail under the grille. TESTER 19 DEC: it read as a small dark ring at play zoom, so it is a little bigger and lighter, with
+    // two tiny lit gold berries (the bake's one glow material, no extra call) that catch the eye at dusk.
+    const wy = 0.84;
+    const r = 0.22;
     const wz = d + 0.03;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const m = plate(p, r * 0.75, r * 0.5, i % 2 ? 'green' : 'forest', Math.cos(a) * r, wy + Math.sin(a) * r - r * 0.25, wz);
+      const m = plate(p, r * 0.8, r * 0.55, i % 2 ? 'lime' : 'green', Math.cos(a) * r, wy + Math.sin(a) * r - r * 0.25, wz);
       m.rotation.z = a + Math.PI / 2;
     }
-    for (const a of [0.6, 2.4, 4.0]) plate(p, 0.05, 0.05, 'cream', Math.cos(a) * r, wy + Math.sin(a) * r - 0.025, wz + 0.006);
-    for (const k of [-1, 1]) plate(p, 0.11, 0.08, 'crimson', k * 0.065, wy - r - 0.08, wz + 0.008).rotation.z = k * 0.35;
-    for (const k of [-1, 1]) plate(p, 0.035, 0.13, 'crimson', k * 0.035, wy - r - 0.2, wz + 0.007).rotation.z = k * 0.22;
+    for (const a of [0.6, 2.4, 4.0]) plate(p, 0.06, 0.06, 'cream', Math.cos(a) * r, wy + Math.sin(a) * r - 0.03, wz + 0.006);
+    for (const a of [1.5, 5.2]) plate(p, 0.045, 0.045, mat('gold', 1), Math.cos(a) * r, wy + Math.sin(a) * r - 0.03, wz + 0.007);
+    for (const k of [-1, 1]) plate(p, 0.13, 0.09, 'red', k * 0.075, wy - r - 0.08, wz + 0.008).rotation.z = k * 0.35;
+    for (const k of [-1, 1]) plate(p, 0.04, 0.15, 'crimson', k * 0.04, wy - r - 0.21, wz + 0.007).rotation.z = k * 0.22;
     plate(p, 0.035, head + 0.01 - (wy + r), 'crimson', 0, wy + r, wz - 0.012);
   }
   // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.

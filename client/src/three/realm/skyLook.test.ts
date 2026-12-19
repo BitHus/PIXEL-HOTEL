@@ -79,7 +79,7 @@ describe('LW7 sky look (3D)', () => {
     expect(skyLook({ ...night, weather: 'clear', weatherAmount: 0 }, white).sky).not.toEqual(white);
   });
 
-  it('MW6: under snow the golden hour and dusk light is cooler (less gold, more blue), the sky colour and the night stay the same', () => {
+  it('MW6: under snow the golden hour and dusk light is cooler (less gold, more blue), the sky colour stays the same; the night is lilac, not blue', () => {
     const at = (k: 'golden' | 'dusk' | 'night') => ({ phase: k, ambient: { from: k, to: k, t: 0 }, light: 0.5, sunElevationDeg: 10, sunAzimuthDeg: 250, weather: 'clear' as const, weatherAmount: 0 });
     for (const k of ['golden', 'dusk'] as const) {
       const plain = skyLook(at(k));
@@ -89,7 +89,12 @@ describe('LW7 sky look (3D)', () => {
       expect(snow.sun[2]).toBeGreaterThan(plain.sun[2]);
       expect(snow.sunI).toBeLessThanOrEqual(plain.sunI);
     }
-    expect(skyLook(at('night'), null, true)).toEqual(skyLook(at('night')));
+    // TESTER 19 DEC M4: snow at night is lit lilac-silver, no longer the plain row's blue (snow read as the ponds); the sky stays the same.
+    const nPlain = skyLook(at('night'));
+    const nSnow = skyLook(at('night'), null, true);
+    expect(nSnow.sky).toEqual(nPlain.sky);
+    expect(nSnow.hemi[2] - nSnow.hemi[0]).toBeLessThan(nPlain.hemi[2] - nPlain.hemi[0]);
+    expect(nSnow.sun[0]).toBeGreaterThan(nPlain.sun[0]);
   });
 
   it('the shadow light never jumps at sunrise or sunset and never comes from below SUN_MIN_EL', () => {

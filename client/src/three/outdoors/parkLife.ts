@@ -1,7 +1,7 @@
 // L2e TOWN PARK slice 2, the LOOK part (docs/PLAN-TOWN-PARK.md S2): what the park's townsfolk do next and where the ducks swim. Pure (no
 // three.js, no clock, no Math.random): parkLife3d.ts walks the dolls and moves the ducks with it, parkLife.test.ts checks it. Look only:
 // nothing here touches the save or a rule (the lakeside's fishing, trees and gate are unchanged).
-import { isPierCell, isWaterCell } from '@pixel-hotel/shared';
+import { isPierCell, isWater, isWaterCell } from '@pixel-hotel/shared';
 
 /** How many townsfolk stroll the park at once. */
 export const PARK_FOLK = 3;
@@ -86,6 +86,22 @@ export function duckWater(x: number, z: number, margin = 0.3): boolean {
     if (!isWaterCell(c, r) || isPierCell(c, r)) return false;
   }
   return true;
+}
+
+/**
+ * TESTER 19 DEC L1 (a stroller stood in the pond with a duck on him): the walk grid blocks only the WATER cells, but the drawn pond
+ * reaches into the shore cells round it (lakeLayout isWater: the watery part of a shore cell), and smoothed paths cut those corners.
+ * The townsfolk's grid also blocks every shore cell with any wet part (5 samples), in world px; the pier stays walkable. Look only.
+ */
+export function parkShoreBlockers(cols: number, rows: number, cell = 32): { x: number; y: number; w: number; h: number }[] {
+  const out: { x: number; y: number; w: number; h: number }[] = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      if (isWaterCell(c, r) || isPierCell(c, r)) continue;
+      const wet = [[0.2, 0.2], [0.8, 0.2], [0.2, 0.8], [0.8, 0.8], [0.5, 0.5]].some(([u, v]) => isWater({ x: (c + u!) * cell, y: (r + v!) * cell }));
+      if (wet) out.push({ x: c * cell, y: r * cell, w: cell, h: cell });
+    }
+  return out;
 }
 
 /** JOYS D5 FEEDING: how long the ducks stay with you (s), how fast they paddle up (cells/s), and how far off a duck you can throw from. */

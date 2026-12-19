@@ -31,9 +31,28 @@ export function xrayMaterial(): THREE.MeshBasicMaterial {
   });
 }
 
+/** TESTER 19 DEC L3 (only the head showed in a one-block pit, a "floating head"): in a shallow pit the hidden body is drawn in its OWN
+ *  colours, darkened as if in the pit's shade (PIT_SHADE), not as the cool silhouette (that read as a cyan ghost, 19 Dec D #1). */
+export const PIT_SHADE = 0.6;
+
+/** The doll's own materials for the hidden part: same look, darkened, depth test greater, no depth write, pulled toward the camera. */
+export function pitMaterials(src: THREE.Material | THREE.Material[]): THREE.Material[] {
+  return (Array.isArray(src) ? src : [src]).map((m) => {
+    const c = m.clone();
+    c.depthFunc = THREE.GreaterDepth;
+    c.depthWrite = false;
+    c.polygonOffset = true;
+    c.polygonOffsetFactor = -2;
+    c.polygonOffsetUnits = -4;
+    const col = (c as THREE.MeshStandardMaterial).color;
+    if (col) col.multiplyScalar(PIT_SHADE);
+    return c;
+  });
+}
+
 export interface AvatarXray {
-  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here. */
-  update(root: THREE.Object3D, on: boolean, land?: boolean): void;
+  /** Every frame: `root` = the doll's root, `on` = the silhouette is wanted here, `pit` = a shallow pit (own colours, darkened). */
+  update(root: THREE.Object3D, on: boolean, land?: boolean, pit?: boolean): void;
 }
 
 export function createAvatarXray(): AvatarXray {
@@ -41,6 +60,12 @@ export function createAvatarXray(): AvatarXray {
   let onLand = false;
   let body: THREE.SkinnedMesh | null = null;
   let ghost: THREE.SkinnedMesh | null = null;
+  let pitMats: THREE.Material[] | null = null;
+  let pitOn = false;
+  const dropPit = (): void => {
+    if (pitMats) for (const m of pitMats) m.dispose();
+    pitMats = null;
+  };
   const findBody = (root: THREE.Object3D): THREE.SkinnedMesh | null => {
     for (const c of root.children) if ((c as THREE.SkinnedMesh).isSkinnedMesh && !c.userData.xray) return c as THREE.SkinnedMesh;
     return null;
@@ -50,9 +75,10 @@ export function createAvatarXray(): AvatarXray {
     if (body) body.renderOrder = 0;
     ghost = null;
     body = null;
+    dropPit();
   };
   return {
-    update(root, on, land = false) {
+    update(root, on, land = false, pit = false) {
       if (land !== onLand) {
         onLand = land;
         material.color.setHex(land ? LAND_COLOR : XRAY_COLOR);
@@ -76,6 +102,12 @@ export function createAvatarXray(): AvatarXray {
         b.add(g);
         b.renderOrder = 2;
         ghost = g;
+        pitOn = false;
+      }
+      if (ghost && body && pit !== pitOn) {
+        pitOn = pit;
+        if (pit && !pitMats) pitMats = pitMaterials(body.material);
+        ghost.material = pit && pitMats ? (pitMats.length === 1 ? pitMats[0]! : pitMats) : material;
       }
     },
   };

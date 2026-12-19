@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildWalkGrid, createRoom, doorX, findPath, type Point } from '@pixel-hotel/shared';
-import { DUCKS, duckAt, duckWater, PARK_WAITS, parkFirstLeg, parkLeg, type ParkLegKind } from './parkLife.ts';
+import { buildWalkGrid, createRoom, doorX, findPath, isWater, type Point } from '@pixel-hotel/shared';
+import { DUCKS, duckAt, duckWater, PARK_WAITS, parkFirstLeg, parkLeg, parkShoreBlockers, type ParkLegKind } from './parkLife.ts';
 import { parkPlan } from './parkPlan.ts';
 
 const room = createRoom(1, 'lakeside', 1, 1, 'lakeside');
@@ -32,6 +32,25 @@ describe('park life (L2e slice 2, look only)', () => {
       expect(free(p), `free ${p.x},${p.z}`).toBe(true);
       expect(findPath(grid, from, px(p)), `path to ${p.x},${p.z}`).not.toBeNull();
     }
+  });
+
+  it('TESTER 19 DEC L1: with the shore blockers no stroll between stands, stops and the gate passes through drawn water, all still reachable', () => {
+    const folkGrid = buildWalkGrid(room, [], parkShoreBlockers(W, H));
+    const pts = [plan.gateIn, ...plan.seats.map((s) => s.stand), ...plan.stops];
+    let wet = 0;
+    for (const a of pts)
+      for (const b of pts) {
+        const path = findPath(folkGrid, px(a), px(b));
+        expect(path, `path ${a.x},${a.z} -> ${b.x},${b.z}`).not.toBeNull();
+        for (let i = 1; i < path!.length; i++) {
+          const p0 = path![i - 1]!;
+          const p1 = path![i]!;
+          for (let t = 0; t <= 1; t += 0.05) if (isWater({ x: p0.x + (p1.x - p0.x) * t, y: p0.y + (p1.y - p0.y) * t })) wet++;
+        }
+      }
+    expect(wet).toBe(0);
+    // Without them the old grid did cut through the shore water (the bug).
+    expect(pts.some((a) => pts.some((b) => (findPath(grid, px(a), px(b)) ?? []).some((p, i, all) => i > 0 && isWater({ x: (p.x + all[i - 1]!.x) / 2, y: (p.y + all[i - 1]!.y) / 2 }))))).toBe(true);
   });
 
   it('legs are the same every time, every kind shows up, waits stay in their range, never out twice in a row', () => {
