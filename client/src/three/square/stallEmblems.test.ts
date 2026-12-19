@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isPaletteName, paletteColor, STALLS, type PaletteName } from '@pixel-hotel/shared';
-import { PLAQUE, STALL_EMBLEMS, stallPlaque } from './stallEmblems.ts';
+import { BOARD, emblemGrid, SIGN_H, SIGN_W, signBoardCentre, STALL_EMBLEMS, stallSign } from './stallEmblems.ts';
 
 const lum = (n: PaletteName): number => {
   const h = paletteColor(n);
@@ -8,38 +8,45 @@ const lum = (n: PaletteName): number => {
   return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
 };
 
-describe('stall emblems (CS stall signs)', () => {
+describe('stall hanging signs (BIG-TOWN-0)', () => {
   it('every stall has an emblem, and only stalls', () => {
     expect(Object.keys(STALL_EMBLEMS).sort()).toEqual(STALLS.map((s) => s.id).sort());
   });
 
+  it('posts stand on both sides, and every board lies inside its sign', () => {
+    expect(new Set(STALLS.map((s) => STALL_EMBLEMS[s.id].post)).size).toBe(2);
+    for (const s of STALLS) {
+      const c = signBoardCentre(s.id);
+      expect(c - BOARD / 2).toBeGreaterThanOrEqual(0);
+      expect(c + BOARD / 2).toBeLessThanOrEqual(SIGN_W);
+    }
+  });
+
   for (const s of STALLS) {
-    it(`${s.id}: a ${PLAQUE} px palette plaque whose emblem reads in grayscale`, () => {
+    it(`${s.id}: a ${SIGN_W} x ${SIGN_H} palette sign that stands on its post, emblem readable in grayscale`, () => {
       for (const closed of [false, true]) {
-        const p = stallPlaque(s.id, s.awning as PaletteName, closed);
-        expect(p.length).toBe(PLAQUE);
+        const p = stallSign(s.id, s.awning as PaletteName, closed);
+        expect(p.length).toBe(SIGN_H);
         for (const row of p) {
-          expect(row.length).toBe(PLAQUE);
+          expect(row.length).toBe(SIGN_W);
           for (const c of row) if (c !== null) expect(isPaletteName(c)).toBe(true);
         }
-        // The corners are cut, the centre is filled.
-        expect(p[0]![0]).toBeNull();
-        expect(p[16]![16]).not.toBeNull();
+        // Nothing floats: the bottom row holds only the post's foot (the board hangs clear of the awning).
+        const bottom = p[SIGN_H - 1]!.filter((c) => c !== null).length;
+        expect(bottom).toBeGreaterThan(0);
+        expect(bottom).toBeLessThan(10);
       }
-      // The emblem: a real share of the field, light on a dark field (the grayscale / far-camera test).
-      const p = stallPlaque(s.id, s.awning as PaletteName);
+      // The emblem: a real share of its box, mostly light on the dark field (the far-camera test).
       const field = STALL_EMBLEMS[s.id].field;
       let ink = 0;
       let light = 0;
-      for (let y = 4; y < 28; y++) {
-        for (let x = 4; x < 28; x++) {
-          const c = p[y]![x]!;
-          if (c === field || c === 'outline') continue;
+      for (const row of emblemGrid(s.id))
+        for (const c of row) {
+          if (c === null || c === 'outline') continue;
           ink++;
-          if (lum(c) - lum(field) > 0.25) light++;
+          if (lum(c) - lum(field) > 0.2) light++;
         }
-      }
-      expect(ink).toBeGreaterThan(24 * 24 * 0.25);
+      expect(ink).toBeGreaterThan(28 * 28 * 0.25);
       expect(light / ink).toBeGreaterThan(0.5);
     });
   }

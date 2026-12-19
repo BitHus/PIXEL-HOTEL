@@ -1,16 +1,26 @@
-// CS STALL EMBLEMS (owner 4 Dec): the castle square stall signs show a TRADE EMBLEM instead of the stall's name, because a picture reads
-// from the far camera where words do not. Each emblem is a bold 1-2 colour silhouette on a 32 x 32 plaque (dark outline, a ring in the
-// stall's awning colour, a walnut frame, a dark field of the stall's hue). Pure pixel data (palette names, no THREE, no canvas): stalls3d.ts
-// paints it into the ONE sign atlas (no new draw call, no new triangles), the contact sheet tool reads the same data. The stall's NAME stays
-// in the stall panel title, the town map label and the seller's nameplate. Original shapes.
+// BIG-TOWN-0 STALL SIGNS (owner 18 Dec: "the small icons above the stalls are really ugly, and the whole board too"): every castle square
+// stall wears a HANGING SHOP SIGN: an iron post standing on the awning's front beam, an arm with a scroll curl and a brace, two chains,
+// and a shaped wooden board (arch, round, shield or notched corners) with a light-and-dark wood frame, a painted pinstripe in the stall's
+// awning colour, a dark field of the stall's hue and a big painted trade EMBLEM (a seed sack, a chair, a barrel, stone blocks, needle and
+// thread, an anvil and hammer, a claw prize, a parcel, a fish on a hook, a lantern, a rolled rug). Light from the top-left: every shape
+// gets a light upper-left edge, a dark lower-right edge and a 1 px dark warm outline. Pure pixel data (palette names, no THREE, no canvas):
+// stalls3d.ts paints it into the ONE sign atlas as ONE plane per stall (the same count as before: no new triangles or draw calls).
+// Original shapes. The stall's NAME stays in the stall panel, the town map label and the seller's nameplate.
 import type { PaletteName, StallId } from '@pixel-hotel/shared';
 
-/** The plaque is PLAQUE x PLAQUE art pixels; the emblem box (EMBLEM x EMBLEM) sits at EMBLEM_AT inside the field. */
-export const PLAQUE = 32;
-const EMBLEM = 24;
-const EMBLEM_AT = 4;
+/** The sign is SIGN_W x SIGN_H art pixels (post, arm, chains and board); the board is BOARD x BOARD; the emblem box EMBLEM x EMBLEM. */
+export const SIGN_W = 48;
+export const SIGN_H = 56;
+export const BOARD = 38;
+const EMBLEM = 28;
+/** The board's top-left in a sign whose post stands on the LEFT (a 'right' sign is the mirror image, the emblem is never mirrored). */
+const BOARD_X = 8;
+const BOARD_Y = 14;
+/** Frame rings: 0 outline, 1-2 wood, 3 the painted pinstripe, then the field. The emblem box sits EMBLEM_IN inside the board. */
+const EMBLEM_IN = 5;
+const ARM_Y = 6;
 
-type Fill = PaletteName | null; // null = erase (a hole)
+type Fill = PaletteName | null; // null = see-through (or, in an op, an erased hole)
 type Op =
   | { k: 'rect'; x0: number; y0: number; x1: number; y1: number; c: Fill }
   | { k: 'ell'; cx: number; cy: number; rx: number; ry: number; a?: number; p?: number; c: Fill }
@@ -18,138 +28,241 @@ type Op =
   | { k: 'line'; pts: readonly (readonly [number, number])[]; w: number; c: Fill };
 
 const rect = (x0: number, y0: number, x1: number, y1: number, c: Fill): Op => ({ k: 'rect', x0, y0, x1, y1, c });
-/** An ellipse; `a` = turn in degrees (screen: y down), `p` = 2 round, 4 = a fat barrel-like squircle. */
+/** An ellipse; `a` = turn in degrees (screen: y down), `p` = 2 round, 3-4 = a fatter, barrel-like squircle. */
 const ell = (cx: number, cy: number, rx: number, ry: number, c: Fill, a = 0, p = 2): Op => ({ k: 'ell', cx, cy, rx, ry, a, p, c });
 const poly = (pts: [number, number][], c: Fill): Op => ({ k: 'poly', pts, c });
 const line = (pts: [number, number][], w: number, c: Fill): Op => ({ k: 'line', pts, w, c });
+const px = (x: number, y: number, c: Fill): Op => rect(x, y, x + 1, y + 1, c);
+
+export type BoardShape = 'arch' | 'round' | 'shield' | 'notch';
 
 export interface StallEmblem {
   /** What the picture shows (the sheet caption, an aria hint). */
   what: string;
-  /** The plaque's field: a dark shade of the stall's hue (a light emblem on it passes the grayscale test). */
+  /** The board's field: a dark shade of the stall's hue (a light emblem on it passes the grayscale test). */
   field: PaletteName;
+  /** The board's outline shape and the side its iron post stands on. */
+  shape: BoardShape;
+  post: 'left' | 'right';
+  /** Coordinates in the 28 x 28 emblem box, half-open rects, pixel centres at +0.5; later ops paint over earlier ones. */
   ops: readonly Op[];
+  /** Hand-placed pixels painted AFTER the automatic light / shade pass (glints, eyes, seams). */
+  marks?: readonly Op[];
 }
 
-/** The emblem of every stall (stalls.json ids). Coordinates in the 24 x 24 emblem box, half-open rects, pixel centres at +0.5. */
+/** The emblem of every stall (stalls.json ids). */
 export const STALL_EMBLEMS: Record<StallId, StallEmblem> = {
   seed_barrow: {
-    what: 'a seedling',
+    what: 'a seed sack with a sprout',
     field: 'forest',
-    ops: [ell(12, 20.5, 9, 3.2, 'tan'), rect(11, 8, 13, 19, 'lime'), ell(6.5, 9.5, 6, 3.2, 'lime', -32), ell(17.5, 6.5, 6.2, 3.3, 'lime', 34)],
+    shape: 'arch',
+    post: 'left',
+    ops: [
+      // The sprout first (the sack's mouth covers its foot).
+      line([[14, 11], [14, 5]], 2, 'green'),
+      ell(9.6, 4.6, 4.6, 2.2, 'lime', 38),
+      ell(18.4, 4.6, 4.6, 2.2, 'lime', -38),
+      // The sack: a fat body, a pinched neck, a frilled open mouth.
+      ell(14, 19.6, 11, 7.6, 'sand', 0, 3),
+      poly([[9, 10], [19, 10], [17.5, 14], [10.5, 14]], 'sand'),
+      ell(14, 10.4, 6.2, 2, 'cream'),
+      ell(14, 10.4, 4, 1, 'oak'),
+      rect(10, 13, 18, 15, 'rust'), // the tie
+      line([[12, 15], [10.5, 18]], 1.4, 'rust'),
+      line([[15.5, 15], [17, 18]], 1.4, 'rust'),
+    ],
+    marks: [px(8, 3, 'butter'), px(19, 3, 'butter')],
   },
   plank_peg: {
-    what: 'a chair',
+    what: 'a ladder-back chair',
     field: 'crimson',
+    shape: 'round',
+    post: 'right',
     ops: [
-      // Seen from the front: two back posts and a top rail with one slat, the seat with a cushion, four square legs.
-      rect(5, 1, 8, 13, 'sand'), rect(16, 1, 19, 13, 'sand'), rect(4, 1, 20, 4, 'sand'), rect(11, 4, 13, 12, 'sand'),
-      rect(3, 12, 21, 16, 'sand'), rect(4, 11, 20, 14, 'cream'),
-      rect(3, 16, 6, 23, 'sand'), rect(18, 16, 21, 23, 'sand'), rect(7, 16, 9, 21, 'tan'), rect(15, 16, 17, 21, 'tan'),
+      // Back legs and the stretcher (behind), then the back posts, slats, seat, cushion and front legs.
+      rect(9, 18, 11, 24, 'oak'), rect(17, 18, 19, 24, 'oak'), rect(7, 22, 21, 23.5, 'oak'),
+      rect(6, 3, 9, 17, 'sand'), rect(19, 3, 22, 17, 'sand'),
+      ell(7.5, 2.6, 2, 1.8, 'sand'), ell(20.5, 2.6, 2, 1.8, 'sand'),
+      rect(9, 5, 19, 7.5, 'sand'), rect(9, 9.5, 19, 12, 'sand'),
+      rect(3, 15, 25, 18.5, 'sand'),
+      ell(14, 14.6, 9.5, 2.4, 'cream'),
+      rect(4, 18.5, 7.5, 27, 'tan'), rect(20.5, 18.5, 24, 27, 'tan'),
     ],
+    marks: [px(11, 16, 'sand'), px(16, 16, 'sand')],
   },
   hoop_stave: {
-    what: 'a barrel',
-    field: 'rust',
+    what: 'a hooped barrel',
+    field: 'walnut',
+    shape: 'notch',
+    post: 'left',
     ops: [
-      ell(12, 12, 9, 10.6, 'sand', 0, 4),
-      rect(2, 5, 22, 7, 'walnut'), rect(2, 16, 22, 18, 'walnut'), // the hoops
-      rect(8, 2, 9, 5, 'tan'), rect(15, 2, 16, 5, 'tan'), rect(8, 7, 9, 16, 'tan'), rect(15, 7, 16, 16, 'tan'), rect(8, 18, 9, 22, 'tan'), rect(15, 18, 16, 22, 'tan'),
+      // A bulging body with flat ends, bowed stave seams, two iron hoops and a bung.
+      ell(14, 14.5, 10.4, 14, 'sand'),
+      rect(0, 0, 28, 2, null), rect(0, 27, 28, 28, null),
+      line([[9.5, 2], [7.6, 14.5], [9.5, 27]], 1, 'tan'),
+      rect(13.5, 2, 14.5, 27, 'tan'),
+      line([[18.5, 2], [20.4, 14.5], [18.5, 27]], 1, 'tan'),
+      ell(14, 2.6, 7.2, 1.3, 'oak'), // the head seen over the rim
+      rect(5, 6.5, 23, 9, 'steel'), rect(5, 20, 23, 22.5, 'steel'),
+      ell(14, 14.5, 1.6, 1.6, 'walnut'),
     ],
+    marks: [px(6, 12, 'cream'), px(6, 13, 'cream'), px(6, 14, 'cream')],
   },
   chip_chisel: {
-    what: 'stacked stone blocks',
-    field: 'dusk',
+    what: 'stacked stone blocks and a chisel',
+    field: 'night',
+    shape: 'round',
+    post: 'right',
     ops: [
-      rect(1, 13, 11, 23, 'silver'), rect(1, 13, 11, 16, 'white'),
-      rect(12, 13, 22, 23, 'silver'), rect(12, 13, 22, 16, 'white'),
-      rect(6.5, 2, 16.5, 12, 'silver'), rect(6.5, 2, 16.5, 5, 'white'),
+      // Two blocks below, one on top; each a front face with a lighter top face (the town's blocks are seen from above).
+      rect(1.5, 16, 13, 26.5, 'silver'), rect(1.5, 13.5, 13, 16, 'white'),
+      rect(15, 16, 26.5, 26.5, 'silver'), rect(15, 13.5, 26.5, 16, 'white'),
+      rect(6.5, 5.5, 19, 13.5, 'silver'), rect(6.5, 3, 19, 5.5, 'white'),
+      // A chisel leaning on the top block: wooden handle, steel blade.
+      line([[26, 0.8], [21.8, 6.6]], 3, 'oak'),
+      line([[21.8, 6.6], [19.2, 10.2]], 2.2, 'steel'),
     ],
+    marks: [px(4, 19, 'steel'), px(5, 20, 'steel'), px(22, 22, 'steel'), px(21, 23, 'steel'), px(10, 8, 'steel'), px(11, 9, 'steel'), px(13, 14, 'outline'), px(14, 14, 'outline'), px(13, 15, 'outline'), px(14, 15, 'outline')],
   },
   loose_thread: {
-    what: 'a feathered hat',
+    what: 'a spool of thread and a needle',
     field: 'plum',
+    shape: 'notch',
+    post: 'left',
     ops: [
-      // A straight-sided crown (a round one with the feather read as a roast leg at 24 px), a flat wide brim, an upright feather.
-      line([[16.5, 13], [19.5, 1.5]], 1.6, 'cream'), ell(19.2, 5.5, 2, 4.6, 'cream', 14),
-      rect(6, 5, 17, 17, 'sand'), rect(7, 4, 16, 5, 'sand'),
-      ell(11.5, 18, 11.3, 2.7, 'sand'),
-      rect(6, 12, 17, 15, 'red'),
+      // The spool: wooden rims, rose thread wound round it.
+      rect(4.5, 3.5, 21.5, 7, 'oak'), rect(4.5, 21, 21.5, 24.5, 'oak'),
+      rect(8, 7, 18, 21, 'rose'),
+      rect(8, 9, 18, 10, 'red'), rect(8, 12, 18, 13, 'red'), rect(8, 15, 18, 16, 'red'), rect(8, 18, 18, 19, 'red'),
+      // The loose thread running out to the needle's eye.
+      line([[18, 17], [21.5, 19.5], [22.5, 23]], 1.2, 'rose'),
+      // The needle, crossing in front.
+      line([[3.5, 26.8], [24, 3]], 2.3, 'silver'),
+      ell(23.4, 3.8, 2.4, 2.4, 'silver'),
+      ell(23.4, 3.8, 0.9, 0.9, null),
     ],
+    marks: [px(7, 4, 'tan'), px(7, 21, 'tan'), px(9, 8, 'skin'), px(9, 11, 'skin')],
   },
   square_anvil: {
-    what: 'an anvil',
+    what: 'an anvil and a hammer',
     field: 'night',
+    shape: 'shield',
+    post: 'right',
     ops: [
-      poly([[0.5, 6], [6, 6], [6, 10], [3.5, 9]], 'steel'), // the horn
-      rect(5, 5, 22, 10, 'steel'), rect(5, 5, 22, 7, 'silver'),
-      rect(9, 10, 17, 15, 'steel'),
-      poly([[5, 21], [8, 15], [18, 15], [21, 21]], 'steel'),
-      rect(4, 20, 22, 23, 'steel'),
+      // The hammer, raised over the anvil: an oak handle and a steel head.
+      line([[18.5, 3.5], [25.5, 10.5]], 1.8, 'oak'),
+      line([[14.5, 5.5], [19.5, 0.8]], 3.6, 'steel'),
+      // The anvil: horn, face, waist, foot.
+      poly([[1, 13], [7, 12.5], [7, 17], [4.5, 15.5]], 'steel'),
+      rect(6, 12, 24, 17, 'steel'), rect(6, 12, 24, 13.5, 'silver'),
+      rect(10, 17, 19, 21, 'slate'),
+      poly([[6, 26], [9.5, 21], [19.5, 21], [23, 26]], 'steel'),
+      rect(5, 25, 24, 27, 'steel'),
     ],
+    marks: [px(15, 2, 'white'), px(7, 12, 'white'), px(8, 12, 'white'), px(22, 3, 'orange'), px(23, 1, 'gold'), px(3, 9, 'gold')],
   },
   odd_shelf: {
-    what: 'a claw grabber with a prize',
+    what: 'a claw holding a prize',
     field: 'pine',
+    shape: 'arch',
+    post: 'left',
     ops: [
-      rect(11, 0, 13, 6, 'silver'),
-      rect(7, 5, 17, 9, 'gold'),
-      line([[9, 9], [4.5, 14], [7.5, 20]], 2.4, 'silver'),
-      line([[15, 9], [19.5, 14], [16.5, 20]], 2.4, 'silver'),
-      ell(12, 17.5, 3.6, 3.6, 'red'),
+      rect(13, 0, 15, 6, 'silver'), // the cable
+      rect(9, 5, 19, 9.5, 'gold'), // the claw's body
+      line([[10.5, 9], [5.5, 14.5], [8.5, 21]], 2.4, 'silver'),
+      line([[17.5, 9], [22.5, 14.5], [19.5, 21]], 2.4, 'silver'),
+      ell(14, 18.4, 5.6, 5.6, 'red'), // the prize ball
+      poly([[14, 14.6], [15.2, 17.2], [18, 17.4], [15.9, 19.2], [16.5, 22], [14, 20.6], [11.5, 22], [12.1, 19.2], [10, 17.4], [12.8, 17.2]], 'butter'),
     ],
+    marks: [px(11, 15, 'rose'), px(10, 6, 'butter'), px(11, 6, 'butter')],
   },
   parcel_counter: {
-    what: 'a tied parcel',
-    field: 'walnut',
+    what: 'a tied parcel with a bow',
+    field: 'dusk',
+    shape: 'round',
+    post: 'right',
     ops: [
-      rect(2, 9, 22, 22, 'sand'), rect(2, 9, 22, 12, 'cream'),
-      rect(11, 9, 13, 22, 'red'), rect(2, 14, 22, 16, 'red'),
-      ell(8.5, 5.5, 3.2, 2.6, 'red'), ell(15.5, 5.5, 3.2, 2.6, 'red'), rect(10, 5, 14, 9, 'red'),
-      rect(8, 5, 10, 6, null), rect(14, 5, 16, 6, null),
+      // A box seen from above-front: a cream top, a sand front-left face, a tan right face.
+      poly([[2, 12], [13, 8], [26, 11.5], [15, 15.5]], 'cream'),
+      poly([[2, 12], [15, 15.5], [15, 27], [2, 23]], 'sand'),
+      poly([[15, 15.5], [26, 11.5], [26, 22.5], [15, 27]], 'tan'),
+      // The red string round it.
+      line([[8.5, 13.6], [8.5, 25]], 1.6, 'red'),
+      line([[20.5, 13.5], [20.5, 24.8]], 1.6, 'red'),
+      line([[7.6, 10], [20.5, 13.5]], 1.4, 'red'),
+      line([[19.4, 9.6], [8.5, 13.6]], 1.4, 'red'),
+      // The bow on top.
+      ell(10.2, 8.4, 3.4, 2.2, 'red', -15), ell(17.8, 8.4, 3.4, 2.2, 'red', 15), ell(14, 9.6, 1.6, 1.6, 'crimson'),
     ],
+    marks: [px(9, 7, 'rose'), px(16, 7, 'rose')],
   },
   hook_kettle: {
-    what: 'a foaming tankard',
+    what: 'a fish on a hook',
     field: 'navy',
+    shape: 'shield',
+    post: 'left',
     ops: [
-      rect(15, 9, 21, 19, 'sand'), rect(15, 11, 19, 17, null), // the handle (a hole inside)
-      rect(3, 8, 16, 22, 'sand'),
-      rect(3, 11, 16, 12, 'oak'), rect(3, 18, 16, 19, 'oak'), // the hoops
-      ell(9.5, 6.5, 7.4, 3.2, 'cream'), ell(4.5, 7.6, 2.4, 2.4, 'cream'), ell(14, 6, 2.6, 2.8, 'cream'), ell(9, 3.6, 3, 2.2, 'cream'),
+      line([[6.5, 0], [6.5, 10]], 1, 'cream'), // the line
+      // The fish: tail, fins, body, belly.
+      poly([[19, 15], [26.5, 8.5], [25, 15], [26.5, 21.5]], 'sky'),
+      poly([[9, 10.5], [14.5, 7.5], [17.5, 11]], 'sky'),
+      poly([[11, 19.5], [15, 23], [16, 19]], 'sky'),
+      ell(12.5, 15, 9.6, 5.4, 'silver'),
+      ell(11.5, 17.2, 7, 2.4, 'white'),
+      // The hook through its lip.
+      line([[6.5, 9.5], [6.5, 13], [5, 14.5], [3.6, 13.2]], 1.2, 'silver'),
     ],
+    marks: [px(8, 13, 'outline'), px(7, 13, 'white'), px(12, 12, 'steel'), px(13, 13, 'steel'), px(13, 14, 'steel'), px(12, 15, 'steel'), px(16, 12, 'sky'), px(19, 13, 'sky'), px(17, 15, 'sky'), px(4, 15, 'outline')],
   },
   tinker_rack: {
     what: 'a hanging lantern',
-    field: 'outline',
+    field: 'ink',
+    shape: 'arch',
+    post: 'right',
     ops: [
-      ell(12, 2.4, 2.4, 2.2, 'steel'), ell(12, 2.4, 1, 0.9, null),
-      poly([[6, 8], [12, 3.6], [18, 8]], 'steel'), rect(5, 7, 19, 9, 'steel'),
-      rect(7, 9, 17, 19, 'gold'),
-      ell(12, 14.5, 2.3, 3.6, 'butter'), ell(12, 15.5, 1, 1.6, 'white'),
-      rect(5, 9, 7, 19, 'steel'), rect(17, 9, 19, 19, 'steel'),
-      rect(5, 19, 19, 21, 'steel'), rect(8, 21, 16, 23, 'steel'),
+      ell(14, 2.6, 2.6, 2.4, 'steel'), ell(14, 2.6, 1.1, 1, null), // the ring
+      poly([[7, 9], [14, 4], [21, 9]], 'steel'), // the hood
+      rect(6, 8.5, 22, 10.5, 'steel'),
+      rect(8, 10.5, 20, 21.5, 'gold'), // warm glass
+      ell(14, 16.4, 3.2, 4.4, 'butter'), ell(14, 17.4, 1.5, 2.2, 'white'), // the flame
+      rect(6, 10.5, 8, 21.5, 'steel'), rect(20, 10.5, 22, 21.5, 'steel'), rect(13.5, 10.5, 14.5, 12.5, 'steel'), // the cage
+      rect(6, 21.5, 22, 23.5, 'steel'), rect(9, 23.5, 19, 25.5, 'steel'),
     ],
+    marks: [px(9, 12, 'butter'), px(9, 13, 'butter'), px(14, 14, 'cream')],
   },
   bolt_bobbin: {
-    what: 'a hanging banner',
-    field: 'orchid',
+    what: 'a rolled rug hanging open',
+    field: 'night',
+    shape: 'notch',
+    post: 'left',
     ops: [
-      poly([[5, 4], [19, 4], [19, 22.5], [12, 17], [5, 22.5]], 'cream'),
-      poly([[12, 7], [15.5, 10.5], [12, 14], [8.5, 10.5]], 'red'),
-      rect(1, 2, 23, 4.5, 'sand'),
+      // The unrolled length hanging straight down from the roll: a red rug with a gold and a cream band, a cream fringe.
+      rect(5, 11, 19, 24.5, 'red'),
+      rect(5, 18, 19, 20.5, 'cream'), rect(5, 14, 19, 15, 'gold'),
+      rect(5, 24.5, 19, 26.5, 'cream'),
+      // The roll: a fat cylinder across the top, its big spiral end on the right.
+      rect(3, 3, 20, 12, 'red'),
+      rect(3, 6.5, 20, 8, 'cream'),
+      ell(21, 7.5, 4.6, 5.2, 'rose'),
+      ell(21, 7.5, 3, 3.5, 'red'),
+      ell(21, 7.5, 1.5, 1.8, 'rose'),
     ],
+    marks: [px(7, 26, null), px(10, 26, null), px(13, 26, null), px(16, 26, null), px(5, 4, 'rose'), px(6, 4, 'rose')],
   },
 };
 
-/** Each fill's darker partner for the lower-right edge (a top-left light). */
+/** Each fill's lighter partner (the upper-left edge) and darker partner (the lower-right edge): a top-left light. */
+const LIGHT: Partial<Record<PaletteName, PaletteName>> = {
+  sand: 'cream', tan: 'sand', oak: 'tan', walnut: 'oak', steel: 'silver', slate: 'steel', silver: 'white', red: 'rose', crimson: 'red',
+  gold: 'butter', orange: 'gold', green: 'lime', lime: 'butter', sky: 'cyan', navy: 'sky', rose: 'skin', rust: 'clay',
+};
 const SHADE: Partial<Record<PaletteName, PaletteName>> = {
-  cream: 'sand', sand: 'tan', tan: 'oak', lime: 'green', silver: 'steel', steel: 'slate', red: 'crimson', gold: 'orange',
-  butter: 'gold', white: 'silver', oak: 'walnut',
+  cream: 'sand', sand: 'tan', tan: 'oak', oak: 'walnut', lime: 'green', green: 'forest', silver: 'steel', steel: 'slate', slate: 'dusk',
+  red: 'crimson', gold: 'orange', orange: 'rust', butter: 'gold', white: 'silver', sky: 'navy', cyan: 'sky', rose: 'red', rust: 'walnut',
 };
 
-/** A closed ('Setting up') stall: the same emblem in greys on a dim field (light fills silver, their shades and the rest steel). */
-const CLOSED_LIGHT: readonly PaletteName[] = ['white', 'cream', 'butter', 'silver', 'sand', 'lime', 'gold'];
+/** A closed ('Setting up') stall: the same emblem in greys on a dim field. */
+const CLOSED_LIGHT: readonly PaletteName[] = ['white', 'cream', 'butter', 'silver', 'sand', 'lime', 'gold', 'skin', 'rose', 'sky', 'cyan'];
 
 function inside(o: Op, x: number, y: number): boolean {
   switch (o.k) {
@@ -187,70 +300,172 @@ function inside(o: Op, x: number, y: number): boolean {
   }
 }
 
-/** The emblem alone: EMBLEM x EMBLEM, null = see-through (rows of columns: grid[y][x]). */
-function emblemGrid(e: StallEmblem): Fill[][] {
-  const g: Fill[][] = Array.from({ length: EMBLEM }, () => Array<Fill>(EMBLEM).fill(null));
-  for (const o of e.ops) {
-    for (let y = 0; y < EMBLEM; y++) for (let x = 0; x < EMBLEM; x++) if (inside(o, x + 0.5, y + 0.5)) g[y]![x] = o.c;
-  }
-  // Shade the lower-right edge of every shape (a pixel whose right or lower neighbour is empty or another colour group's outline).
+const grid = (w: number, h: number): Fill[][] => Array.from({ length: h }, () => Array<Fill>(w).fill(null));
+
+/** Paints ops into a w x h grid (flip = sample the ops mirrored left-right). */
+function paint(g: Fill[][], ops: readonly Op[], flip = false): void {
+  const h = g.length;
+  const w = g[0]!.length;
+  for (const o of ops) for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (inside(o, flip ? w - x - 0.5 : x + 0.5, y + 0.5)) g[y]![x] = o.c;
+}
+
+/** The top-left light: a pixel on the upper or left edge of its colour takes the lighter partner, one on the lower or right edge the darker. */
+function light(g: Fill[][]): Fill[][] {
+  const at = (x: number, y: number): Fill => g[y]?.[x] ?? null;
+  return g.map((row, y) =>
+    row.map((c, x) => {
+      if (!c) return c;
+      if (at(x + 1, y) !== c || at(x, y + 1) !== c) return SHADE[c] ?? c;
+      if (at(x - 1, y) !== c || at(x, y - 1) !== c) return LIGHT[c] ?? c;
+      return c;
+    }),
+  );
+}
+
+/** Adds a 1 px outline round every filled shape (4-neighbours that are empty). */
+function outline(g: Fill[][]): Fill[][] {
   const out = g.map((r) => r.slice());
-  for (let y = 0; y < EMBLEM; y++) {
-    for (let x = 0; x < EMBLEM; x++) {
-      const c = g[y]![x];
-      if (!c) continue;
-      const below = y + 1 < EMBLEM ? g[y + 1]![x] : null;
-      const right = x + 1 < EMBLEM ? g[y]![x + 1] : null;
-      if ((below === null || right === null) && SHADE[c]) out[y]![x] = SHADE[c]!;
+  for (let y = 0; y < g.length; y++)
+    for (let x = 0; x < g[0]!.length; x++) {
+      if (g[y]![x]) continue;
+      if ([g[y - 1]?.[x], g[y + 1]?.[x], g[y]?.[x - 1], g[y]?.[x + 1]].some((v) => v)) out[y]![x] = 'outline';
     }
-  }
   return out;
 }
 
-/**
- * The whole plaque of a stall: PLAQUE x PLAQUE palette names (null = cut away: the rounded corners). `ring` = the stall's awning colour.
- * `closed` = a covered stall (greys). The emblem gets a 1 px dark outline all round, so it reads on any field.
- */
-export function stallPlaque(id: StallId, ring: PaletteName, closed = false): Fill[][] {
+/** The emblem alone: EMBLEM x EMBLEM, lit and outlined (null = see-through). */
+export function emblemGrid(id: StallId): Fill[][] {
   const e = STALL_EMBLEMS[id];
-  const N = PLAQUE;
-  const p: Fill[][] = Array.from({ length: N }, () => Array<Fill>(N).fill(null));
-  const field: PaletteName = closed ? 'dusk' : e.field;
-  for (let y = 0; y < N; y++) {
-    for (let x = 0; x < N; x++) {
-      const d = Math.min(x, y, N - 1 - x, N - 1 - y); // ring depth
-      const corner = Math.min(x, N - 1 - x) + Math.min(y, N - 1 - y); // 0 at a corner pixel
-      if (corner < 2) continue; // rounded corners: cut
-      if (d === 0 || corner === 2) p[y]![x] = 'outline';
-      else if (d === 1 || corner === 3) p[y]![x] = closed ? 'steel' : ring;
-      else if (d === 2) p[y]![x] = x === 2 || y === 2 ? 'oak' : 'walnut';
-      else p[y]![x] = field;
+  const g = grid(EMBLEM, EMBLEM);
+  paint(g, e.ops);
+  const lit = outline(light(g));
+  if (e.marks) paint(lit, e.marks);
+  return lit;
+}
+
+/** Is board pixel (x, y) (0..BOARD-1) inside the board's shape? */
+function inBoard(shape: BoardShape, x: number, y: number): boolean {
+  const cx = x + 0.5 - BOARD / 2;
+  const cy = y + 0.5;
+  const half = BOARD / 2;
+  const corner = (r: number): boolean => {
+    const dx = Math.max(0, Math.abs(cx) - (half - r));
+    const dyTop = Math.max(0, r - cy);
+    const dyBot = Math.max(0, cy - (BOARD - r));
+    const dy = Math.max(dyTop, dyBot);
+    return dx * dx + dy * dy <= r * r;
+  };
+  switch (shape) {
+    case 'round':
+      return corner(6);
+    case 'arch': {
+      const top = 9;
+      if (cy < top) return (cx / half) ** 2 + ((top - cy) / top) ** 2 <= 1;
+      return corner(3);
+    }
+    case 'shield': {
+      const start = BOARD - 12;
+      if (cy > start) return (cx / half) ** 2 + ((cy - start) / 12) ** 2.4 <= 1;
+      return corner(3);
+    }
+    case 'notch': {
+      const r = 5;
+      const dx = half - Math.abs(cx);
+      const dy = Math.min(cy, BOARD - cy);
+      return !(dx < r && dy < r && dx * dx + dy * dy < r * r);
     }
   }
-  const g = emblemGrid(e);
-  for (let y = 0; y < EMBLEM; y++) {
-    for (let x = 0; x < EMBLEM; x++) {
-      let c = g[y]![x];
-      if (!c) continue;
-      if (closed) c = CLOSED_LIGHT.includes(c) ? 'silver' : 'steel';
-      p[y + EMBLEM_AT]![x + EMBLEM_AT] = c;
+}
+
+/** The board: BOARD x BOARD, its frame rings (wood light top-left, dark bottom-right), the pinstripe and the field. */
+function boardGrid(shape: BoardShape, field: PaletteName, ring: PaletteName): Fill[][] {
+  const g = grid(BOARD, BOARD);
+  const mask = g.map((row, y) => row.map((_, x) => inBoard(shape, x, y)));
+  // Chebyshev depth from the outside (so diagonals keep an even frame).
+  const depth = mask.map((row) => row.map((m) => (m ? 99 : 0)));
+  for (let pass = 1; pass < 6; pass++)
+    for (let y = 0; y < BOARD; y++)
+      for (let x = 0; x < BOARD; x++) {
+        if (depth[y]![x]! < pass) continue;
+        let edge = false;
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((depth[y + dy]?.[x + dx] ?? 0) < pass) edge = true;
+        if (edge) depth[y]![x] = pass;
+      }
+  for (let y = 0; y < BOARD; y++)
+    for (let x = 0; x < BOARD; x++) {
+      const d = depth[y]![x]!;
+      if (d === 0) continue;
+      const lit = x + y < BOARD - 1; // the upper-left half of the frame catches the light
+      if (d === 1) g[y]![x] = 'outline';
+      else if (d === 2) g[y]![x] = lit ? 'sand' : 'oak';
+      else if (d === 3) g[y]![x] = lit ? 'tan' : 'walnut';
+      else if (d === 4) g[y]![x] = ring;
+      else g[y]![x] = field;
+    }
+  // Two nail heads in the top frame where the chains hold.
+  for (const x of [6, BOARD - 7]) {
+    const y = [...Array(BOARD).keys()].find((yy) => depth[yy]![x]! >= 2) ?? 1;
+    g[y]![x] = 'silver';
+  }
+  return g;
+}
+
+/** The ironwork (post, arm with a scroll curl, brace, finial) of a sign whose post stands on the LEFT; flip = the mirror image. */
+const IRON: readonly Op[] = [
+  rect(2, ARM_Y, 5, SIGN_H - 3, 'steel'), // the post
+  rect(0.5, SIGN_H - 3, 7, SIGN_H - 1, 'slate'), // its foot on the awning beam
+  rect(2, ARM_Y, 42, ARM_Y + 2.5, 'steel'), // the arm
+  ell(43.4, ARM_Y + 1, 3, 3, 'steel'), ell(43.4, ARM_Y + 1, 1.3, 1.3, null), // the scroll curl
+  line([[4, 19], [12, ARM_Y + 2]], 2, 'steel'), // the brace
+  ell(3.5, 3, 2.2, 2.2, 'gold'), // a brass knob on top
+];
+
+/** One chain of 2 px links from the arm down to the board's nail. */
+function chain(g: Fill[][], x: number, toY: number): void {
+  for (let y = ARM_Y + 3; y < toY; y++) {
+    const link = (y - ARM_Y) % 2 === 0;
+    g[y]![x] = link ? 'silver' : 'steel';
+    if (link) {
+      if (g[y]![x - 1] === null) g[y]![x - 1] = 'outline';
+      if (g[y]![x + 1] === null) g[y]![x + 1] = 'outline';
     }
   }
-  // The 1 px outline round the emblem (4-neighbours of an emblem pixel that are field).
-  for (let y = 0; y < EMBLEM; y++) {
-    for (let x = 0; x < EMBLEM; x++) {
-      if (g[y]![x]) continue;
-      const n = [g[y - 1]?.[x], g[y + 1]?.[x], g[y]?.[x - 1], g[y]?.[x + 1]];
-      if (n.some((v) => v)) p[y + EMBLEM_AT]![x + EMBLEM_AT] = 'outline';
-    }
-  }
-  // Emblem pixels on the box edge still need an outline outside the box (the field ring round the 24 box).
-  for (let y = -1; y <= EMBLEM; y++) {
-    for (let x = -1; x <= EMBLEM; x++) {
-      if (x >= 0 && y >= 0 && x < EMBLEM && y < EMBLEM) continue;
-      const n = [g[y - 1]?.[x], g[y + 1]?.[x], g[y]?.[x - 1], g[y]?.[x + 1]];
-      if (n.some((v) => v)) p[y + EMBLEM_AT]![x + EMBLEM_AT] = 'outline';
-    }
-  }
-  return p;
+}
+
+/** The board's centre x in sign pixels (the plane is shifted so the BOARD hangs over the stall's middle). */
+export function signBoardCentre(id: StallId): number {
+  const left = STALL_EMBLEMS[id].post === 'left';
+  return left ? BOARD_X + BOARD / 2 : SIGN_W - BOARD_X - BOARD / 2;
+}
+
+/**
+ * The whole hanging sign of a stall: SIGN_H rows x SIGN_W palette names (null = see-through). `ring` = the stall's awning colour (the
+ * board's pinstripe). `closed` = a covered stall: a dim field, a grey pinstripe and the emblem in greys.
+ */
+export function stallSign(id: StallId, ring: PaletteName, closed = false): Fill[][] {
+  const e = STALL_EMBLEMS[id];
+  const flip = e.post === 'right';
+  const s = grid(SIGN_W, SIGN_H);
+  // Ironwork, lit and outlined on its own.
+  const iron = grid(SIGN_W, SIGN_H);
+  paint(iron, IRON, flip);
+  outline(light(iron)).forEach((row, y) => row.forEach((c, x) => void (c && (s[y]![x] = c))));
+  // The board over it.
+  const bx = flip ? SIGN_W - BOARD_X - BOARD : BOARD_X;
+  const board = boardGrid(e.shape, closed ? 'dusk' : e.field, closed ? 'steel' : ring);
+  board.forEach((row, y) => row.forEach((c, x) => void (c && (s[BOARD_Y + y]![bx + x] = c))));
+  // The emblem on the field only (a shaped board's edge is never painted over).
+  const field = closed ? 'dusk' : e.field;
+  emblemGrid(id).forEach((row, y) =>
+    row.forEach((c, x) => {
+      if (!c) return;
+      const by = EMBLEM_IN + y;
+      const bxx = EMBLEM_IN + x;
+      if (board[by]?.[bxx] !== field) return;
+      s[BOARD_Y + by]![bx + bxx] = closed && c !== 'outline' ? (CLOSED_LIGHT.includes(c) ? 'silver' : 'steel') : c;
+    }),
+  );
+  // The chains, over the arm's outline and down to the nails.
+  for (const nx of [6, BOARD - 7]) chain(s, bx + nx, BOARD_Y + board.findIndex((row) => row[nx] === 'silver'));
+  return s;
 }
