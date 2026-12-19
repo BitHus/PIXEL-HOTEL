@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, isCartDepth, DIG_DEPTH_MAX,
-  helmGlintCells, type MineGearId,
+  helmGlintCells, type MineGearId, seamArrivalLine, seamTomorrowLine,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -344,11 +344,13 @@ export function setupMine3d(h: Mine3dHooks) {
     if (deeper && r.dig?.hollow) toast(`${HOLLOW_LINES[r.dig.hollow.note % HOLLOW_LINES.length]} Light every lantern to open the miners' chest.`);
     else if (deeper && r.dig?.cave && r.floor === DIG_DEPTH_MAX && r.maxFloors > r.floor) toast('The last dark. Below its ladder, something warm glows...');
     // D12 M3: going down into a deep band names what its stone may hold (once per band).
+    // 19 DEC C: climbing down onto today's seam says so, in the same toast as a band's word (one calm line, not two).
+    const seamWords = deeper ? seamArrivalLine(r) : null;
     const band = deepBandAt(r.floor);
     if (band && deeper && !bandsSaid.has(band.block)) {
       bandsSaid.add(band.block);
-      toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.`);
-    }
+      toast(`${band.name}: the stone here may break into ${getBlockType(band.block).name.toLowerCase()}.${seamWords ? ` ${seamWords}` : ''}`);
+    } else if (seamWords) toast(seamWords);
     mobs.clear();
     trail.reset();
     renderClock.reset();
@@ -866,6 +868,9 @@ export function setupMine3d(h: Mine3dHooks) {
     if (pair) notes.push(pair);
     const hint = await forgeHint(result.banked, stageOpen('workshop'), () => api.getPlayer());
     if (hint) notes.push(hint);
+    // 19 DEC C: a cave visit's card ends with tomorrow's seam (same for everyone), a calm reason to come back.
+    const tomorrow = run?.dig?.cave && run.seam ? seamTomorrowLine(Date.now()) : null;
+    if (tomorrow) notes.push(tomorrow);
     const shown = showRunResult(h.ui, result, h.backTo(), false, notes);
     skinPanels(h.ui);
     await shown;

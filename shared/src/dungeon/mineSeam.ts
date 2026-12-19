@@ -75,3 +75,26 @@ export function seamLabel(r: Pick<DungeonRun, 'floor' | 'seam' | 'dig'>): string
   const n = seamCount(r.dig);
   return n ? `${seam.kind} seam ${n.broken}/${n.total}` : null;
 }
+
+// ---------- 19 DEC C: SEAM WORDS (arrival line + tomorrow's seam; words only, no rule, no number) ----------
+
+const BONUS_WORDS: Partial<Record<MineBlockId, string>> = { iron: 'iron bar', mithril: 'mithril bar' };
+
+/** The calm line on climbing down onto today's seam floor: "Today's iron seam runs on this floor: break all 9 of its nodes for a sure
+ *  iron bar." Null off the seam floor, outside the caves, once the bonus was paid or when no node was laid. */
+export function seamArrivalLine(r: Pick<DungeonRun, 'floor' | 'seam' | 'dig'>): string | null {
+  const seam = r.seam;
+  if (!seam || r.dig?.cave !== true || r.floor !== seam.depth || r.dig.seamPaid) return null;
+  const n = seamCount(r.dig);
+  if (!n || n.broken >= n.total) return null;
+  const bonus = seamBonusFor(seam.kind) ? BONUS_WORDS[seam.kind] : undefined;
+  const head = `Today's ${seam.kind} seam runs on this floor`;
+  return bonus ? `${head}: break all ${n.total} of its nodes for a sure ${bonus}.` : `${head}: ${n.total} nodes, follow the sparkle.`;
+}
+
+/** The seam of the NEXT UTC day, for the climb-out card: "Tomorrow: a mithril seam at depth 6." (null with the kill switch off). */
+export function seamTomorrowLine(at: number, enabled: boolean = MINE_SEAM_ENABLED): string | null {
+  const next = seamOfDay(utcDay(at) + 1, enabled);
+  if (!next) return null;
+  return `Tomorrow: ${SEAM_NAMES[next.kind] ?? `a ${next.kind}`} seam at depth ${next.depth}.`;
+}
