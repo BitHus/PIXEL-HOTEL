@@ -3,6 +3,7 @@
 import { test, expect } from '@playwright/test';
 import { kit, doorSpot } from './run6kit';
 import { watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 const zoomOut = async (page: any) => {
   if (page.viewportSize().width < 600) { await page.keyboard.press('Escape'); await page.waitForTimeout(500); await page.evaluate(() => (window as any).__ph.setCamera({ x: 0, y: 0, zoom: 0.7 }, true)); await page.waitForTimeout(800); return; }

@@ -1,6 +1,7 @@
 // Owner bug 19 Nov: 'ALL DOORS DO NOTHING'. Probe: new game, find the tavern doors, click on them like a player.
 import { test, expect, type Page } from '@playwright/test';
 import { newGame } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 async function doors(page: Page): Promise<{ id: string; x: number; y: number }[]> {
   return page.evaluate(async () => {

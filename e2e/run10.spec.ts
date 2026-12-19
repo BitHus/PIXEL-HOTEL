@@ -4,6 +4,7 @@ import { test, expect } from '@playwright/test';
 import * as fs from 'fs';
 import { kit } from './run6kit';
 import { watchErrors, openMoreMenu, openMore } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 fs.mkdirSync('r10-shots', { recursive: true });
 const phone = (page: any) => page.viewportSize().width < 600;

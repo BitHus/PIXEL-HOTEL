@@ -3,6 +3,7 @@
 //   npx playwright test -c e2e/account.config.ts   (ONE browser)
 import { test, expect } from '@playwright/test';
 import { newGame, openMore, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('account: log in, conflict dialog, keep cloud, log out; banned text', async ({ page }) => {
   const errs = watchErrors(page);

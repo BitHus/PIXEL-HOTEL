@@ -1,6 +1,7 @@
 // Farm render check (TESTER RUN 2 finding 4): soil patch and planted crops are drawn.
 import { test } from '@playwright/test';
 import { newGame, openSide, shot, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('farm draws soil and plants', async ({ page }) => {
   test.setTimeout(120000);

@@ -1,6 +1,7 @@
 // TESTER RUN 4: tap from the avatar position. Title, guide, tavern pour/serve, stove, barrel, sign, counter_ext, farm splice, stairs, wall items, hold-walk.
 import { test, expect } from '@playwright/test';
 import { debugOn, notes, openSide, poll, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run4', async ({ page }) => {
   test.setTimeout(480000);

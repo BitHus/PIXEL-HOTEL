@@ -2,6 +2,7 @@
 // hint chip never over a panel, Book splice hint, first frames after Continue (screens saved for a look).
 import { test, expect } from '@playwright/test';
 import { openSide, saveState, shot, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run5 fixes', async ({ page }) => {
   test.setTimeout(180000);

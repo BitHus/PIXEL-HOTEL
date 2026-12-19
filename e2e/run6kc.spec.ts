@@ -2,6 +2,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import * as fs from 'fs';
 import { saveState, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 const OUT = 'r6kc-shots';
 fs.mkdirSync(OUT, { recursive: true });

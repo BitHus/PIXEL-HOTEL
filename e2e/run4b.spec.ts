@@ -1,6 +1,7 @@
 // TESTER RUN 4 part 2: camera follow, counter_ext purchase + placement, stairs, wall items, farm splice, Book.
 import { test, expect } from '@playwright/test';
 import { debugOn, notes, openSide, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run4b', async ({ page }) => {
   test.setTimeout(420000);

@@ -115,3 +115,13 @@ export async function poll<T>(page: Page, fn: () => Promise<T | null | false | u
     await page.waitForTimeout(every);
   }
 }
+
+/** 3D game (the build serves it as `/`): title -> Display name -> 'Open my tavern' (as e2e/_look19.mjs on bundle/19dec). Waits for the canvas. */
+export async function newGame3d(page: Page): Promise<void> {
+  await page.addInitScript(() => localStorage.setItem('ph3d:updateLettersOff', '1'));
+  await page.goto('/?e2e');
+  await page.getByLabel('Display name').fill('Tess', { timeout: 30000 });
+  await page.getByText('Open my tavern').click();
+  await page.waitForSelector('canvas', { timeout: 30000 });
+  await page.waitForTimeout(3000);
+}

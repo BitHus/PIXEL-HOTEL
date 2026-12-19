@@ -1,6 +1,7 @@
 // TESTER RUN 3: name-only start, guide pointers, pour/serve, stove, stack blocks, farm splice dialog, Book, cat, hats.
 import { test, expect } from '@playwright/test';
 import { debugOn, notes, openSide, poll, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run3', async ({ page }) => {
   test.setTimeout(420000);

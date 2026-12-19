@@ -1,6 +1,7 @@
 // TESTER RUN 5 part 2: UI-driven checks (counter_ext, stairs by mouse, farm plant + splice dialog, Book tabs).
 import { test, expect } from '@playwright/test';
 import { notes, openSide, saveState, shot, step, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('run5b', async ({ page }) => {
   test.setTimeout(300000);

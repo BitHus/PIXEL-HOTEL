@@ -1,6 +1,7 @@
 // MG-3: the dig mine in a real browser: enter at level 3 (no lantern), see the cave, dig a block (state + picture change), leave.
 import { expect, test } from '@playwright/test';
 import { newGame, saveState, watchErrors } from './helpers';
+test.skip(true, '2D-era spec: starts via the 2D title (New game / 2D state), the build serves the 3D game as /; use e2e/tools and the _*.mjs scripts for 3D checks');
 
 test('dig mine: enter, dig, leave', async ({ page }) => {
   test.setTimeout(120_000);
