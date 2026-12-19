@@ -10,7 +10,9 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, isCartDepth, DIG_DEPTH_MAX,
+  helmGlintCells, type MineGearId,
 } from '@pixel-hotel/shared';
+import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
 import { ActionAim, actionLabel } from '../crypt/actionAim.ts';
 import { ActionRing3d } from '../crypt/actionRing3d.ts';
@@ -151,6 +153,8 @@ export function setupMine3d(h: Mine3dHooks) {
   const hazardSeen = new Map<number, string>();
   const announced = new Set<number>();
   let sightingToastAt = -Infinity;
+  /** M-E: the worn mine gear pieces already named at work this visit (mineGearWords.ts; one calm line each). */
+  const gearSaid = new Set<MineGearId>();
   const mobs = new MineMobs3d(scene);
   const rig = createCameraRig({ x: 0, z: 0 });
   // 2.26 EUI9: a picked-up gem sends a "+N" chip into the RUN money pill (.run-gems: run coins + gems, runCorner3d oneRunMoney).
@@ -376,6 +380,7 @@ export function setupMine3d(h: Mine3dHooks) {
     setPeopleRim(RIM_COOL);
     me.c.hold('pickaxe');
     me.setRunMode(true);
+    gearSaid.clear();
     newFloor(r);
     rig.setSize(innerWidth, innerHeight);
     homeStock = null;
@@ -482,6 +487,14 @@ export function setupMine3d(h: Mine3dHooks) {
 
   /** MINE FLOOR TALLY: the floor and veins cleared at the last frame (a toast once, when the last vein of a floor breaks). */
   let tallySeen = { floor: -1, cleared: 0 };
+  /** M-E: names a worn mine gear piece at work once per visit (the coat's knock, the boots' crack); true when it spoke. */
+  function gearToast(e: DungeonRun['events'][number]): boolean {
+    const m = gearMoment(e, gearSaid);
+    if (!m) return false;
+    gearSaid.add(m.id);
+    toast(m.line);
+    return true;
+  }
   function effects(r: DungeonRun): void {
     const tally = tallyCount(r.dig);
     if (tally && tally.total > 0) {
@@ -574,6 +587,7 @@ export function setupMine3d(h: Mine3dHooks) {
           flashScreen(h.ui, 160, 'hurt');
           shake = Math.max(shake, 0.2);
         }
+        gearToast(e);
       } else if (e.t === 'ladder_found') {
         map.revealLadder();
         shake = Math.max(shake, 0.1);
@@ -617,10 +631,12 @@ export function setupMine3d(h: Mine3dHooks) {
         cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
       } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
-      else if (e.t === 'cave_crack') toast('The floor cracks! Step away.');
-      else if (e.t === 'cave_in') {
+      else if (e.t === 'cave_crack') {
+        if (!gearToast(e)) toast('The floor cracks! Step away.');
+      } else if (e.t === 'cave_in') {
         shake = 0.25;
         flashScreen(h.ui, 160, 'hurt');
+        gearToast(e);
       } else if (e.t === 'enemy_hit') {
         flashScreen(h.ui, 120, 'hurt');
         haptic('hurt');
@@ -791,6 +807,11 @@ export function setupMine3d(h: Mine3dHooks) {
         toast(d.finds?.[cell]?.kind === 'geode' ? 'A geode glints! Crack it with timed taps.' : sightingLine(kind));
         haptic('hit');
       }
+    }
+    // M-E: the first rare glint only the worn Glowcap helm reaches is named once per visit (never in the same breath as a sighting).
+    if (!gearSaid.has('glowcap_helm') && performance.now() - sightingToastAt > SIGHTING_TOAST_MS && helmGlintCells(r).some((c) => fog.seen.has(c))) {
+      gearSaid.add('glowcap_helm');
+      toast(gearLine('glowcap_helm'));
     }
     for (const hz of d.hazards) if (hz.kind !== 'gas' && hz.state === 'cracking' && fog.seen.has(hz.r * cols + hz.c)) fx.drizzle(hz.c + 0.5, hz.r + 0.5, dt, DRIZZLE_RATE);
     for (const cell of fallenSince(r, hazardSeen)) {

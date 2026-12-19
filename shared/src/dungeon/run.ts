@@ -488,7 +488,8 @@ export type RunEvent =
   | { t: 'vault_open'; cell: number; cells: number[] }
   /** D4 M2: a broken gas pocket hisses (bursts at run time `at`), then bursts (damage 0 = the player had stepped away). */
   | { t: 'gas_hiss'; cell: number; at: number }
-  | { t: 'gas_burst'; cell: number; damage: number }
+  /** `saved` (M-E): hurt the worn Padded mine coat took off this burst (only when it took some). */
+  | { t: 'gas_burst'; cell: number; damage: number; saved?: number }
   | { t: 'dig_too_hard'; cell: number }
   /** MINE CAVES: the rock over the ladder broke (by a swing or a Blaster burst); the exit is open now. */
   | { t: 'ladder_found'; cell: number }
@@ -498,8 +499,10 @@ export type RunEvent =
   | { t: 'guardian_phase'; phase: 2 | 3 }
   /** GP3-8: the guardian fell; its fixed reward went to the ground. */
   | { t: 'guardian_down' }
-  | { t: 'cave_crack'; cell: number }
-  | { t: 'cave_in'; cell: number; damage: number }
+  /** `held` (M-E): ms the worn Surefoot boots added to this crack's tell. */
+  | { t: 'cave_crack'; cell: number; held?: number }
+  /** `saved` (M-E): hurt the worn Padded mine coat took off this cave-in. */
+  | { t: 'cave_in'; cell: number; damage: number; saved?: number }
   | { t: 'lantern_out' }
   /** J6 Rope up: the channel started (ends at run time endsAt), or broke (hurt, or a new walk / dig / hit). Done = the usual 'left'. */
   | { t: 'rope_start'; endsAt: number }

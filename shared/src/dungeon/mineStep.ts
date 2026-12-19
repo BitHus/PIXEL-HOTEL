@@ -309,7 +309,8 @@ export function digHazardTick(r: DungeonRun): void {
       if (h.crackMs > 0) continue;
       h.state = 'fallen';
       d.rev += 1;
-      const damage = on ? wornHazardDamage(hazardDamageOf(GAS_DAMAGE, p.skill), p.mineWear) : 0; // M-E Padded mine coat
+      const raw = on ? hazardDamageOf(GAS_DAMAGE, p.skill) : 0;
+      const damage = wornHazardDamage(raw, p.mineWear); // M-E Padded mine coat
       if (damage > 0) {
         p.hp -= damage;
         if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
@@ -318,28 +319,30 @@ export function digHazardTick(r: DungeonRun): void {
         }
         r.lastHitBy = 'gas';
       }
-      r.events.push({ t: 'gas_burst', cell: h.r * r.map.cols + h.c, damage });
+      r.events.push({ t: 'gas_burst', cell: h.r * r.map.cols + h.c, damage, ...(raw > damage ? { saved: raw - damage } : {}) });
       continue;
     }
     if (h.state === 'armed' && on) {
       h.state = 'cracking';
-      h.crackMs = caveTellMsOf(p.skill) + (p.mineWear?.tellMs ?? 0); // Sure footing, M-E Surefoot boots
+      const held = p.mineWear?.tellMs ?? 0;
+      h.crackMs = caveTellMsOf(p.skill) + held; // Sure footing, M-E Surefoot boots
       d.rev += 1;
-      r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c });
+      r.events.push({ t: 'cave_crack', cell: h.r * r.map.cols + h.c, ...(held > 0 ? { held } : {}) });
     } else if (h.state === 'cracking') {
       h.crackMs = Math.max(0, h.crackMs - DUNGEON_TICK_MS);
       if (h.crackMs > 0) continue;
       h.state = 'fallen';
       d.rev += 1;
       if (on) {
-        const damage = wornHazardDamage(hazardDamageOf(DIG_CAVEIN_DAMAGE, p.skill), p.mineWear); // M-E Padded mine coat
+        const raw = hazardDamageOf(DIG_CAVEIN_DAMAGE, p.skill);
+        const damage = wornHazardDamage(raw, p.mineWear); // M-E Padded mine coat
         p.hp -= damage;
         if (p.hp <= 0 && (p.skill?.lastStand ?? 0) > 0 && !p.lastStandUsed) {
           p.hp = 1;
           p.lastStandUsed = true;
         }
         r.lastHitBy = 'cave-in';
-        r.events.push({ t: 'cave_in', cell: h.r * r.map.cols + h.c, damage });
+        r.events.push({ t: 'cave_in', cell: h.r * r.map.cols + h.c, damage, ...(raw > damage ? { saved: raw - damage } : {}) });
       }
     }
   }
@@ -354,6 +357,13 @@ export function glintingCells(r: DungeonRun): number[] {
   if (!d) return [];
   const reach = runGlintBlocks(r.player) * DUNGEON_BLOCK;
   return d.rare.filter((cell) => dist(r.player, digCellCenter(cell, r.map.cols)) <= reach);
+}
+
+/** M-E: the glinting cells only the worn Glowcap helm reaches (farther than the bare Keen eye radius); empty without the helm. */
+export function helmGlintCells(r: DungeonRun): number[] {
+  if (!r.player.mineWear?.glintPlus) return [];
+  const bare = glintBlocksOf(r.player.skill) * DUNGEON_BLOCK;
+  return glintingCells(r).filter((cell) => dist(r.player, digCellCenter(cell, r.map.cols)) > bare);
 }
 
 /** J6: what the portal hint shows: `near` 0..1 (hum volume and arrow strength; 1 = on the portal), whether the HUD edge arrow
