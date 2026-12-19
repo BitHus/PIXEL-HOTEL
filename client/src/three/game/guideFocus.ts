@@ -225,3 +225,23 @@ export function listRow(text: string, canDoNow: boolean, isCur: boolean, aside: 
   if (aside) return { text: LIST_ASIDE_LINE, status: 'later' };
   return { text, status: isCur && canDoNow ? 'now' : canDoNow ? 'ready' : 'later' };
 }
+
+/** What can hide the guide card from the player (progress3d.ts reads the DOM, this decides). */
+export interface GuideCover {
+  panelOpen: boolean;
+  menuOpen: boolean;
+  /** The card has a layout box (false = display none). */
+  cardShown: boolean;
+  makerOpen: boolean;
+  guideOn: boolean;
+  docHidden: boolean;
+  /** GUIDE AUDIT 19 DEC: a dialog / item card is open (.confirm-shade in #ui): guideCard3d.css hides the card (visibility: hidden, so
+   *  it still has a layout box), and on a phone the order chips hide too (T19C-3). The stuck clock, the guide frog and the turn step's
+   *  20 s lapse ran on behind it. */
+  dialogOpen: boolean;
+}
+
+/** True = nothing of the guide shows, so its clocks (stuck, turn step lapse) stand still. */
+export function guideCovered(c: GuideCover): boolean {
+  return c.panelOpen || c.menuOpen || !c.cardShown || c.makerOpen || !c.guideOn || c.docHidden || c.dialogOpen;
+}
