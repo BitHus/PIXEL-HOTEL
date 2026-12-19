@@ -85,6 +85,27 @@ export function tidyKitchen18(s: GameState, now: number): GameState {
   return applyGroups(s, KITCHEN_TIDY_MARK, kitchenGroups, now);
 }
 
+/** TAVERN CLUTTER 19 DEC: the third tidy pass (its own mark, so saves tidied on 17 and 18 Dec get it too). */
+export const FRONT_TIDY_MARK = 'inn:tidy-19dec';
+
+/**
+ * TAVERN CLUTTER 19 DEC (owner: a piece that reads as a strange block is a bug): the opening pantry on the east wall showed its plain back
+ * to the first view and the opening shelf stood free in the hall behind the serving hatch. Each untouched piece moves on its own to its new
+ * pose (innFurnishing.ts plan): the pantry to the kitchen's west wall, the shelf to the brewhouse's west wall. A moved piece stays.
+ */
+function frontGroups(room: GameState['rooms'][number]): Group[] {
+  if (room.shape !== 'square_shop' || room.backRooms !== 'apart') return [];
+  return [
+    { stay: [], moves: [{ typeId: 'pantry', from: cellPose('pantry', 17, 2, 'left'), to: cellPose('pantry', 10, 3, 'right') }] },
+    { stay: [], moves: [{ typeId: 'shelf', from: cellPose('shelf', 16, 7), to: cellPose('shelf', 0, 4, 'right') }] },
+  ];
+}
+
+/** Turns an untouched opening pantry and shelf to face the first view once (frontGroups). Returns `s` itself when it already ran. */
+export function tidyFront19(s: GameState, now: number): GameState {
+  return applyGroups(s, FRONT_TIDY_MARK, frontGroups, now);
+}
+
 /** Moves every group whose pieces all still stand on their old poses (the moving pieces of a group make room for each other), once per mark. */
 function applyGroups(s: GameState, mark: string, groups: (room: GameState['rooms'][number]) => Group[], now: number): GameState {
   if (s.player.seen[mark] || s.run) return s;
