@@ -7,6 +7,7 @@
 // later). "New!" marks what was first seen since the Book was last opened.
 
 import {
+  jewelBook,
   legendaryRoad,
   workRuleCards,
   workRuleLine,
@@ -112,7 +113,7 @@ export interface BookPanelOptions {
 }
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
-type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works';
+type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels';
 
 /** LW13: one picture per land group (placeholders from the house icon set until the artist draws each entry). */
 const LAND_ICONS: Record<LandGroup, IconName> = { landmark: 'map', wild: 'sprout', find: 'shovel', critter: 'sprout', weather: 'look' };
@@ -520,6 +521,28 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     mark(tab);
   };
 
+  // ---------- RB3 THE JEWELS PAGE (shared jewels.ts jewelBook) ----------
+  /** One card per jewel from day one: the silhouette until it was ever held, the recipe ALWAYS (the bench shows the same: nothing hidden). */
+  const drawJewels = (p: Player): void => {
+    const page = jewelBook(p.seen);
+    const line = el('div', 'book-progress');
+    line.append(el('span', 'book-found', `${page.filter((e) => e.found).length} / ${page.length} set`), el('span', 'book-total', 'Set at the carpentry bench'));
+    head.replaceChildren(el('div', 'catalog-name', 'Jewels'), line, el('div', 'panel-info', 'Jewels are set, not grown: crystals and diamonds from the mine, with rimed or gilded blocks from your land. No seed, no pack: only the bench makes them.'));
+    grid.replaceChildren(
+      ...page.map((e) => {
+        const c = el('div', `book-card book-jewel${e.found ? '' : ' unseen'}`);
+        c.appendChild(icon(materialIconUrl(e.id as MaterialId), e.found));
+        const name = e.found ? rankName('div', 'book-name', e.name, e.id) : el('div', 'book-name', e.name);
+        if (e.found) setRank(name, e.id, 'ultra_rare');
+        const recipe = e.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}`).join(', ');
+        c.append(name, el('div', `${e.found ? 'book-count' : 'book-sub'} book-status`, e.found ? 'Set' : 'Not set yet'));
+        tappable(c, `jewel:${e.id}`, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.found ? 'ultra_rare' : null), factList([{ label: 'Look', value: e.look }, { label: 'Set from', value: recipe }, { label: 'Where', value: 'Carpentry bench' }])]);
+        return c;
+      }),
+    );
+    mark(tab);
+  };
+
   const drawRegulars = (p: Player): void => {
     const line = el('div', 'book-progress');
     line.append(el('span', 'book-found', `${regularsMet(p.seen)} / ${REGULARS.length} met`));
@@ -684,6 +707,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       drawWorks(p);
       return keepSheet();
     }
+    if (tab === 'jewels') {
+      drawJewels(p);
+      return keepSheet();
+    }
     if (tab === 'regulars') {
       drawRegulars(p);
       return keepSheet();
@@ -739,7 +766,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
+    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['jewels', 'gem-small', 'Jewels'] as const, ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();

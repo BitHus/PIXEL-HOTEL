@@ -19,6 +19,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   64: '850:1c86531a', // + SPLICE TREE S4: 51 blocks (slate, tread, ledge, stake, 47 stairs / slabs / posts) and their 51 seeds
   65: '865:cfa91429', // + BIG-LAND-4 WILD FINDS: 15 blocks (wild bush ... ice crystal, fairy cap), no seeds (s4 + finds)
   66: '911:746d4e8f', // + SPLICE TREE S5: 23 blocks (rime, cinder, gilt, 20 rimed / ember / gilded blocks) and their 23 seeds
+  67: '917:f218eb34', // + RB2 / RB5 JEWEL BLOCKS: 6 blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault, stillfrost), no seeds
 };
 
 describe('old client guard', () => {
@@ -188,6 +189,26 @@ describe('SPLICE TREE S5 save', () => {
     s.player.materials.gilt = 2;
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 65;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+});
+
+describe('RB2 JEWEL BLOCKS save', () => {
+  it('a SAVE 66 save loads at 67 unchanged, and the six jewel blocks survive repair (in a room, in the bag)', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    hotel.blocks['5,5'] = [{ id: 'stone', hits: 0, hitAt: 0 }, { id: 'cinderheart', hits: 0, hitAt: 0 }];
+    hotel.blocks['6,5'] = [{ id: 'stillfrost', hits: 0, hitAt: 0 }];
+    s.player.materials.tarnwater = 1;
+    s.player.materials.fernlight = 2;
+    s.player.materials.honeyknot = 1;
+    s.player.materials.sunvault = 1;
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 66;
     const r = readSave(JSON.stringify(file));
     expect(r.ok && r.dropped).toBe(0);
     expect(r.ok && r.migrated).toBe(true);

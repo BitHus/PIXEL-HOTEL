@@ -21,6 +21,7 @@ import {
   GUIDE_FIRST_SEED_KEY, GUIDE_END_TRYNEXT_MS, GUIDE_FROG_MS, GUIDE_STUCK_MS, GUIDE_V2_SEED_STEP, firstSeedPityStep, firstSeedPityUndo, isSeedId, parseFirstSeedPity, serializeFirstSeedPity,
   bookLandOn, guideTaught, landFacts, withoutHintRows,
   type FirstTenStep, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
+  jewelMadeLine,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -155,6 +156,14 @@ export function setupProgress3d(h: Progress3dHooks) {
           made++;
         }
         if (made > 0) haptic('craft'); // HF1
+        // RB3 JEWEL MOMENT: setting a jewel gets its own line and the precious ceremony tone (the gain popup sparkles it gold).
+        const jewelLine = made > 0 ? jewelMadeLine(recipe.makes) : null;
+        if (jewelLine) {
+          audio3d.feel('ceremony', 'ultra_rare');
+          toast(jewelLine);
+          await after();
+          return;
+        }
         toast(made > 0 ? `Made${made > 1 ? ` ${made} x` : ':'} ${recipeName(recipe)}.${recipe.makesKind === 'furniture' || recipe.makesKind === 'material' ? ' It is in your bag.' : ' It is yours now.'}` : 'You need more materials.');
         await after();
       })();

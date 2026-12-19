@@ -488,6 +488,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 65 -> 66 (SPLICE TREE S5, 19 Dec): no shape change. 23 blocks (the scarce agents rime, cinder, gilt and 20 rimed / ember / gilded
   // blocks) and their 23 seeds: an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
   65: (state) => state,
+  // 66 -> 67 (RB2 / RB5 JEWEL BLOCKS, 19 Dec): no shape change. Six jewel blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault,
+  // stillfrost; no seeds): an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
+  66: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

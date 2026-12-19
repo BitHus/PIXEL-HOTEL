@@ -1,0 +1,30 @@
+// RB2 JEWEL BLOCKS (docs/RESEARCH-RARE-BLOCKS-19DEC.md, shared/src/jewels.ts): the switch and the measured supply the gate test reads.
+
+/**
+ * OWNER OPEN (research 19 Dec, "one owner question"): true = a broken jewel block ALWAYS comes back whole (no gems, no seed); false = it
+ * follows the plain LR1 ultra rare break table like every precious block (7% block back in a room). Default false: the owner has not decided.
+ */
+export const JEWELS_ALWAYS_COME_BACK = false;
+
+/**
+ * The supply of ONE keen day, measured by `npm run simulate:jewels` (tools/simulate-jewels.ts, 19 Dec): 30 min of cave mine (the perfect
+ * bot, half bare / half steel pickaxe), 20 min of digging wild rock on a gen 2 island by hand, 10 min of felling lakeside trees. Work
+ * blocks per FOUND agent seed = the splice harvest + the work seed replanted until it is gone. Re-measure after a supply change.
+ */
+export const JEWEL_SUPPLY_KEEN_DAY: Readonly<Record<string, number>> = {
+  crystal: 6.79,
+  gold_nugget: 2.71,
+  diamond: 0.25,
+  coal: 401,
+  resin: 5.07,
+  amber: 1.06,
+  rime_seed: 7.08,
+  gilt_seed: 1.92,
+  // Live cinder: NO wild stone or granite lies beside lava on the gen 2 island (one lava cell, ringed by heath and dirt), so it is 0.
+  cinder_seed: 0,
+};
+/** Work blocks per found agent seed (measured, see above): a rimed block is rare (2-3 a harvest), a gilded one ultra rare (1-2). */
+export const JEWEL_WORK_PER_AGENT: Readonly<Record<string, number>> = { rime_seed: 3.9, gilt_seed: 2.38, cinder_seed: 2.38 };
+/** The research targets (keen days): the first jewel after 3 to 5, all six after 14 to 21 (2 to 3 weeks). */
+export const JEWEL_FIRST_DAYS = { min: 3, max: 5 } as const;
+export const JEWEL_ALL_DAYS = { min: 14, max: 21 } as const;

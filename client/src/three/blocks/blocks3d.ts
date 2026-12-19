@@ -13,6 +13,7 @@ import { roomTone } from './heightReads.ts';
 import { landingGeometry, stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { RareBlocks3d } from './rareBlocks3d.ts';
+import { addGemShimmer, updateGemShimmer } from './gemShimmer3d.ts';
 import { findModel } from './findModels3d.ts';
 import { doorSwing, flameFlicker, toyBodyMaterial, toyFlameMaterial, toyModel, type ToyKind } from './toyModels3d.ts';
 import { prefersReducedMotion } from '../core/drawer3d.ts';
@@ -70,7 +71,7 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
       m.opacity = look.opacity;
       // SH4: see-through glass writes no depth, so a pane behind a pane (and anything behind the glass) always shows through. One look is
       // one colour at one opacity, so the blend of its panes does not depend on their draw order.
-      if (look.pattern === 'glass') m.depthWrite = false;
+      if (look.pattern === 'glass' || look.gem) m.depthWrite = false;
     }
     if (look.glow > 0) {
       m.emissive = new THREE.Color('#ffffff');
@@ -79,6 +80,8 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
       m.userData.glow = look.glow;
       glowMats.push(m);
     }
+    // GEM BLOCKS 19 DEC: a rare+ gem look's light band (gemShimmer3d.ts; no-op for every other look)
+    addGemShimmer(m, look, lookMats.size);
     return m;
   };
   const side = make(f.side, f.glowSide);
@@ -91,6 +94,11 @@ function materialsOf(look: BlockLook): THREE.MeshStandardMaterial[] {
 
 /** I2: the dusk share the newest layer applied (new materials start at it). */
 let duskNow = 1;
+
+/** GEM BLOCKS 19 DEC: the six face materials of a look (the dev gem gallery shows looks that no block wears yet). */
+export function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
+  return materialsOf(look);
+}
 
 /** SEED TREES 9 DEC: the side material of a block id (the ripe seed tree carries small copies of its real block). */
 export function blockSideMaterial(id: string): THREE.MeshStandardMaterial {
@@ -452,6 +460,7 @@ export class BlockLayer3d {
     }
     if (this.room && this.healAt !== null && now >= this.healAt) this.set(this.room, now);
     this.rares.update(dtS, now / 1000, null, false, prefersReducedMotion());
+    updateGemShimmer(now / 1000, prefersReducedMotion());
     for (const [key, age] of this.punches) {
       const next = age + dtS * 1000;
       const [c, r] = key.split(',').map(Number) as [number, number];
