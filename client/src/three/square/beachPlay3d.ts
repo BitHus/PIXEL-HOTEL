@@ -17,11 +17,13 @@ import { roleLook } from '../people/roles3d.ts';
 import { createBeachScene, stormLight, stormPier } from './beachScene3d.ts';
 import { beachLight } from './beachDress3d.ts';
 import { openBeachTrade } from './beachTrade.ts';
-import { beachRoute, beachStep, throughArch, tideSpots, type Spot } from './beachMove.ts';
+import { beachRoute, beachStep, EAST_COAST, throughArch, tideSpots, type Spot } from './beachMove.ts';
 import { createSnowLookout, lookoutPile, lookoutStand } from './snowLookout3d.ts';
 import { townHour, townTarget } from './townNight3d.ts';
 import { beachInput } from './beachMove3d.ts';
 import { TOWN_SHORE, waveAt } from './shoreWave.ts';
+import { COAST_LIGHT, COAST_SHORE } from './beachCoast3d.ts';
+import { coastLean, KEEPER_AT, KEEPER_TALK, keeperLine, LIGHT_LOOK, lighthouseLine, onLighthouse } from './beachKeeper.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import './beachPlay.css';
 
@@ -67,7 +69,12 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
   const camera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.1, 150);
   const player = new Character(look, { x: 0, y: -4.5 * U }, speed * U);
   const nella = new Character(roleLook('fisher'), { x: 7 * U, y: -2 * U }, 0);
-  scene.add(player.root, nella.root);
+  // BIG-BEACH-2 slice 2: Hobb the lighthouse keeper, a shore regular by the stepping stones (words only: no shop, no rewards).
+  const keeper = new Character({ ...roleLook('mason'), topColor: roleLook('fisher').topColor }, { x: KEEPER_AT[0] * U, y: KEEPER_AT[1] * U }, 0);
+  const keeperRest = Math.PI * 0.3; // looking out over the water, half toward the camera
+  keeper.face(keeperRest);
+  let keeperSaid = 0, keeperWaved = false, keeperTurnBack = 0;
+  scene.add(player.root, nella.root, keeper.root);
   const deck = el('div', 'shore-deck');
   const bar = el('div', 'shore-bar');
   const title = el('div', 'shore-title');
@@ -238,10 +245,37 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       return;
     }
     if (Math.hypot(pos.x - 7, pos.z + 3) < 2.4) return visit();
+    if (ray.ray.intersectsBox(keeperBox) || Math.hypot(pos.x - KEEPER_AT[0], pos.z - KEEPER_AT[1]) < 0.9) return talkKeeper();
+    if (ray.ray.intersectsBox(lightBox) || onLighthouse(pos.x, pos.z)) return lookAtLight();
     if (Math.abs(pos.x) < 1.55 && pos.z < -5.3) return walk([0,-5.7], leave);
     if (pos.z > 5.7 && pos.z < 10.6 && Math.abs(pos.x + 4) < 1) return walk([-4, pos.z]);
     walk([pos.x, pos.z]);
   });
+  // Tap targets of the coast's end: the keeper (a body-sized box) and the lighthouse on its rocks (tower and lamp room).
+  const keeperBox = new THREE.Box3(new THREE.Vector3(KEEPER_AT[0] - 0.45, 0, KEEPER_AT[1] - 0.45), new THREE.Vector3(KEEPER_AT[0] + 0.45, 1.9, KEEPER_AT[1] + 0.45));
+  const lightBox = new THREE.Box3(new THREE.Vector3(COAST_LIGHT[0] - 1.25, 0, COAST_LIGHT[1] - 1.25), new THREE.Vector3(COAST_LIGHT[0] + 1.25, 4.7, COAST_LIGHT[1] + 1.25));
+  const toward = ([x, z]: readonly [number, number]) => Math.atan2(x - player.pos.x / U, z - player.pos.y / U);
+  function talkKeeper() {
+    const say = () => {
+      if (!live || busy || trading) return;
+      player.face(toward(KEEPER_AT));
+      keeper.face(Math.atan2(player.pos.x / U - KEEPER_AT[0], player.pos.y / U - KEEPER_AT[1]));
+      keeper.gesture('talk', 1400);
+      note.textContent = keeperLine(keeperSaid++, Math.floor(Date.now() / 86_400_000));
+      keeperTurnBack = 6;
+    };
+    if (distance(KEEPER_AT) < 1.6) { player.stop(); say(); }
+    else walk(KEEPER_TALK, say);
+  }
+  function lookAtLight() {
+    const look = () => {
+      if (!live || busy || trading) return;
+      player.face(toward(COAST_LIGHT));
+      note.textContent = lighthouseLine(night === true);
+    };
+    if (distance(LIGHT_LOOK) < 0.9) { player.stop(); look(); }
+    else walk(LIGHT_LOOK, look);
+  }
   const point = new THREE.Vector3();
   function project(b: HTMLElement, [x,z]: Spot, y: number) {
     point.set(x,y,z).project(camera);
@@ -274,14 +308,28 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     player.update(dt,t);
     if (!live) return; // A tap on the arch can close the trip on arrival.
     nella.update(dt,t);
+    // He is drawn only once you are within a phone screen of him on the coast walk (x 15.5 puts him just past the right edge): before
+    // that his body and shadow pass would cost about 3k triangles on the snow beach, which sits near the 110k phone cap.
+    keeper.root.visible = player.pos.x / U > KEEPER_AT[0] - 7.4;
+    if (keeper.root.visible) keeper.update(dt,t);
+    // Hobb waves once when you first come near, and turns back to the sea a while after he has spoken.
+    if (!keeperWaved && distance(KEEPER_AT) < 3.2) {
+      keeperWaved = true;
+      keeper.face(Math.atan2(player.pos.x / U - KEEPER_AT[0], player.pos.y / U - KEEPER_AT[1]));
+      keeper.gesture('wave', 900);
+      keeperTurnBack = 3;
+    }
+    if (keeperTurnBack > 0 && (keeperTurnBack -= dt) <= 0) keeper.face(keeperRest);
     // Keep the square camera untouched behind the beach. Only the point we follow changes.
     const town = rig.camera;
     const x = player.pos.x / U, z = player.pos.y / U;
     // Use the town projection and walking response, with a separate follow point for the beach.
     const slack = FOLLOW_DEADZONE * Math.min(1, innerWidth / innerHeight);
     target = followTarget(target, { x, z }, (town.top - town.bottom) * slack / town.zoom);
-    followX = smoothDamp(followX, target.x, FOLLOW_SMOOTH_S, dt);
-    followZ = smoothDamp(followZ, target.z, FOLLOW_SMOOTH_S, dt);
+    // BIG-BEACH-2 slice 2: at the coast's east end the view leans east so the lighthouse stays whole on a phone.
+    const lean = coastLean(x, z, rig.yaw, (town.right - town.left) / 2 / town.zoom);
+    followX = smoothDamp(followX, target.x + lean.x, FOLLOW_SMOOTH_S, dt);
+    followZ = smoothDamp(followZ, target.z + lean.z, FOLLOW_SMOOTH_S, dt);
     const offset = cameraOffset(rig.yaw);
     camera.projectionMatrix.copy(town.projectionMatrix);
     camera.projectionMatrixInverse.copy(town.projectionMatrixInverse);
@@ -302,9 +350,11 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
       if (distance(finds[i]!) >= WALK_OVER) tried.delete(i);
       else if (grabbing === null && !busy && !trading && !panel.inert && phase === 'resting' && !tried.has(i)) grab(i);
     }
-    const surf = waveAt(TOWN_SHORE, nowS, x);
+    // The surf you hear follows the shore you stand on (the coast walk has its own, slower waves).
+    const shore = x > EAST_COAST.x0 ? COAST_SHORE : TOWN_SHORE;
+    const surf = waveAt(shore, nowS, x);
     if (surf.k !== lastWave) {
-      if (lastWave !== null && !reducedMotion()) audio3d.surf(Math.max(0, 1 - Math.max(0, TOWN_SHORE.rest(x) - z) / 12));
+      if (lastWave !== null && !reducedMotion()) audio3d.surf(Math.max(0, 1 - Math.max(0, shore.rest(x) - z) / 12));
       lastWave = surf.k;
     }
     renderer.render(scene,camera);
@@ -330,6 +380,7 @@ export function playBeach(panel: HTMLElement, api: GameAPI, look: Look, leave: (
     trading?.();
     player.dispose();
     nella.dispose();
+    keeper.dispose();
     lookout?.dispose();
     snow?.dispose();
     world.dispose();
