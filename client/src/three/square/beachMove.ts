@@ -5,6 +5,11 @@ export type Spot = readonly [number, number];
 const front = -1.35, surf = 5.7;
 const west = 4, east = 10;
 const pierLeft = -4.65, pierRight = -3.35;
+/** BIG-BEACH-2 (19 Dec): the coast walk east past the headland, a straight strip of sand out to the small lighthouse on the point. */
+export const EAST_COAST = { x0: 11.6, x1: 24.6, z0: 1.4, z1: 5.5 } as const;
+const eastGate = EAST_COAST.x0 - 0.2;
+const inEast = ([x,z]: Spot) => x > EAST_COAST.x0 && x <= EAST_COAST.x1 && z >= EAST_COAST.z0 && z <= EAST_COAST.z1;
+const clampZ = (z: number) => Math.max(EAST_COAST.z0, Math.min(EAST_COAST.z1, z));
 
 /** Draw the whole tide, even after pickups. A separate seed keeps the layout independent of item order. */
 export function tideSpots(id: number): readonly Spot[] {
@@ -39,18 +44,31 @@ export function throughArch([x,z]: Spot, dx: number, dz: number): boolean {
 }
 
 export function onBeach([x,z]: Spot): boolean {
+  if (x > EAST_COAST.x0) return inEast([x,z]);
   if (z > surf) return z <= 10.5 && x >= pierLeft && x <= pierRight;
   return Math.abs(x) <= 11.6 && z >= -5.7 && (z >= front || x <= west || x >= east);
 }
 
 // The sand between the stall and surf is open. Each extension meets it along a straight edge.
-function entrance([x,z]: Spot, [other]: Spot): Spot | undefined {
+// The coast walk meets it along the headland's straight edge (x = EAST_COAST.x0).
+function entrance([x,z]: Spot, [other, otherZ]: Spot): Spot | undefined {
+  if (x > EAST_COAST.x0) return [eastGate, clampZ(otherZ)];
   if (z > surf) return [Math.max(pierLeft, Math.min(pierRight, other)), surf];
-  if (z < front) return [x <= west ? Math.min(west, other) : Math.max(east, other), front];
+  if (z < front) return [x <= west ? Math.min(west, other) : Math.min(eastGate, Math.max(east, other)), front];
 }
 
-function clear([x,z]: Spot, [u,v]: Spot): boolean {
-  if (z > v) return clear([u,v], [x,z]);
+function clear(a: Spot, b: Spot): boolean {
+  const eastA = a[0] > EAST_COAST.x0, eastB = b[0] > EAST_COAST.x0;
+  if (eastA && eastB) return true; // the strip is one rectangle
+  if (!eastA && !eastB) return clearMain(a, b);
+  // One end on the coast walk: the line must cross the headland edge inside the strip, and the rest must be clear on the main sand.
+  const [[mx,mz], [ex,ez]] = eastA ? [b, a] : [a, b];
+  const zc = mz + (ez - mz) * ((EAST_COAST.x0 - mx) / (ex - mx));
+  return zc >= EAST_COAST.z0 && zc <= EAST_COAST.z1 && clearMain([mx,mz], [EAST_COAST.x0, zc]);
+}
+
+function clearMain([x,z]: Spot, [u,v]: Spot): boolean {
+  if (z > v) return clearMain([u,v], [x,z]);
   const cross = (at: number) => x + (u - x) * ((at - z) / (v - z));
   if (z < front) {
     const end = v <= front ? u : cross(front);

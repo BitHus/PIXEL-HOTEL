@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { dressShore, driftAt, snowBeach } from './beachSnow3d.ts';
 import { dressBeach } from './beachDress3d.ts';
+import { dressCoast } from './beachCoast3d.ts';
 import { createBeachLife } from './beachLife3d.ts';
 import { createFindGlow, shoreFind } from './shoreFind3d.ts';
 import type { beachTide, PaletteName, ThingId } from '@pixel-hotel/shared';
@@ -48,12 +49,14 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
     slab(sea, i + 0.5, -0.63, (8 + far) / 2, 1, 0.22, far - 8, 'sky');
   }
   // The shallow shelf breaks into short steps around the rocks at either end.
-  for (let i = -29; i <= 29; i++) {
+  // BIG-BEACH-2: east of x 12 the coast walk's own shelf takes over (beachCoast3d), so the two never overlap.
+  for (let i = -29; i <= 23; i++) {
     const x = i * 0.5;
-    const tip = 8.52 + Math.sin(x * 0.78) * 0.23 + Math.cos(x * 1.65) * 0.11 - Math.max(0, Math.abs(x) - 12) * 0.82;
+    const tip = 8.52 + Math.sin(x * 0.78) * 0.23 + Math.cos(x * 1.65) * 0.11 - Math.max(0, -x - 12) * 0.82;
     slab(sea, x, -0.4, (tip + 4) / 2, 0.5, 0.13, tip - 4, 'cyan');
   }
   dressBeach(shore, part, snow);
+  dressCoast(shore, sea, foam, part, snow);
   if (snow) snowBeach(shore);
   else slab(shore, 0, -0.62, 0, 25.2, 0.62, 12, 'cream');
   for (let i = 0; i < 50; i++) {
@@ -183,11 +186,14 @@ export function createBeachScene(scene: THREE.Scene, snow = false) {
       const z = i * 0.95 - 6;
       const x = side * (13.55 + rand() * 0.78);
       const h = 1.21 - 0.065 * i;
+      // BIG-BEACH-2: the east headland opens toward the sea for the coast walk (its low bluff carries on in beachCoast3d).
+      if (side > 0 && z > 0.4) continue;
       stone(shore, x, 0, z, h + 0.72, i % 2 ? 'steel' : 'slate');
       stone(shore, x, h, z, h + 0.47, snow && i < 10 && i % 3 ? 'white' : i % 3 ? 'forest' : 'green');
       stone(shore, x - side * 1.08, 0.19, z, 0.58, snow && i < 9 ? 'silver' : i % 2 ? 'lime' : 'green');
     }
-    palm(side * 12.85, 0.48, 2.9, side > 0 ? 3 : 3.8);
+    if (side > 0) palm(13.2, 0.8, 0.05, 3); // on the bluff corner, over the way onto the coast walk
+    else palm(-12.85, 0.48, 2.9, 3.8);
     // LOOK 18 DEC (tester M4): the inner palms stood so close to the gate's dressed pines that their fronds hung through the trees.
     palm(side * 5.9, 0.72, -7.1, 3.3);
     for (let i = 0; i < 10; i++) {
