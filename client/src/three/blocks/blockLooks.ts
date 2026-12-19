@@ -5,6 +5,7 @@
 // Blocks with the same look share one texture, one material and one instanced mesh. Pure data, no three.js: tested in Node.
 import { BLOCK_TYPES, familyCell, formOf, getBlockType, isPaletteName, workChain, type PaletteName, type Rank } from '@pixel-hotel/shared';
 import lookData from './blockLooks.json';
+import { gemShimmerOf, isGemKind, type GemKind, type GemShimmer } from './gemLooks.ts';
 
 export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 'metal', 'leaves', 'cloth', 'glow', 'soil', 'straw', 'crystal', 'rune', 'plain', 'chime', 'cushion', 'bell', 'sunburst', 'starfield', 'tide', 'hearth', 'moon',
   // MORE BLOCKS 10 DEC (blockTextures.ts): building sets, nature, cosy and festive, glowing
@@ -21,7 +22,9 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   // SPLICE TREE S3: the dyed families each have their own face (the colour is the point, the face says what was dyed): coloured plaster
   // with a stencilled frieze, painted upright boards worn to the wood, a flat-woven kilim, round pantiles, painted porcelain tiles;
   // and the pressed dye cake of the seven pigments
-  'plaster', 'painted', 'kilim', 'pantile', 'delft', 'dyecake'] as const;
+  'plaster', 'painted', 'kilim', 'pantile', 'delft', 'dyecake',
+  // GEM BLOCKS 19 DEC (gemLooks.ts): the full gem face (a step cut with a star glint); any other pattern + `gem` = that emblem set in the cut
+  'gem'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 // SPLICE TREE S5: the rare works' finishes: rime (hoarfrost feathers + an iced top), embers (glowing cracks), gilt (a gold frame and filigree)
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered', 'rime', 'embers', 'gilt'] as const;
@@ -41,6 +44,8 @@ export interface BlockLookEntry {
   shine?: number;
   /** MORE BLOCKS 10 DEC: only these palette colours of a face glow (an emissive mask), so the lights glow and the rest stays matte. */
   glowOnly?: string[];
+  /** GEM BLOCKS 19 DEC: the gem cut (gemLooks.ts GEM_KINDS) framing the face; alone = the full gem face. */
+  gem?: string;
 }
 
 export interface BlockLook {
@@ -66,6 +71,10 @@ export interface BlockLook {
   rarity: 'none' | 'sheen' | 'twinkle' | 'radiant';
   /** MORE BLOCKS 10 DEC: the palette colours that glow (emissive mask); empty = the whole face glows by glow (as before). */
   glowOnly: PaletteName[];
+  /** GEM BLOCKS 19 DEC: the gem cut round the face (null = none). */
+  gem: GemKind | null;
+  /** GEM BLOCKS 19 DEC: the sweeping light band of a rare+ gem (prism = colour play); blocks3d.ts draws it. */
+  shimmer: GemShimmer;
   /** Blocks with the same key share a texture, a material and an instanced mesh. */
   key: string;
 }
@@ -102,7 +111,9 @@ const pal = (v: string | undefined, d: PaletteName): PaletteName => (v !== undef
 
 /** Builds a look from a data line, the block's icon colours, its rank and name (pure; also used for blocks that are not in the data yet). */
 export function makeLook(id: string, name: string, colors: readonly string[], rank: Rank, e: BlockLookEntry | undefined): BlockLook {
-  const pattern = (BLOCK_PATTERN_LIST as readonly string[]).includes(e?.pattern ?? '') ? (e!.pattern as BlockPattern) : patternFromName(id, name);
+  const gemId = e?.gem;
+  const gem: GemKind | null = isGemKind(gemId) ? gemId : null;
+  const pattern = (BLOCK_PATTERN_LIST as readonly string[]).includes(e?.pattern ?? '') ? (e!.pattern as BlockPattern) : gem ? 'gem' : patternFromName(id, name);
   const overlay = (BLOCK_OVERLAY_LIST as readonly string[]).includes(e?.overlay ?? '') ? (e!.overlay as BlockOverlay) : 'none';
   const base = pal(e?.base, pal(colors[0], 'slate'));
   const detail = pal(e?.detail, pal(colors[1], base));
@@ -114,8 +125,9 @@ export function makeLook(id: string, name: string, colors: readonly string[], ra
   const light = e?.light ?? false;
   const shine = Math.min(1, (e?.shine ?? (pattern === 'metal' || pattern === 'glass' || pattern === 'crystal' ? 0.7 : 0.1)) + (rarity === 'none' ? 0 : 0.15));
   const glowOnly = (e?.glowOnly ?? []).filter(isPaletteName);
-  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity, glowOnly.join('+')].join('|');
-  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, key };
+  const shimmer = gemShimmerOf(gem, rank);
+  const key = [pattern, overlay, base, detail, top, mortar ?? '', glow, opacity, light ? 1 : 0, shine.toFixed(2), rarity, glowOnly.join('+'), gem ?? '', shimmer].join('|');
+  return { pattern, overlay, base, detail, top, mortar, glow, opacity, light, shine, rarity, glowOnly, gem, shimmer, key };
 }
 
 // ---------- SPLICE TREE S1 (docs/PLAN-SPLICE-TREE.md 2.5): the look of a WORKED block is derived from its material's look ----------
