@@ -152,6 +152,11 @@ const TIPS: Partial<Record<HeldId, readonly [number, number, number]>> = {
 
 const templates = new Map<HeldId, THREE.Group>();
 
+/** LAND 19 DEC C (draw calls, same look): for these the BODY (the material of the first part built) alone casts the shadow. Their
+ *  other parts (hoops, rims, the bail, the water disc, the handle) sit inside or right on the body's outline, so their shadow read as
+ *  nothing, yet each cost one more draw call in every shadow pass (the bucket in hand: 4 shadow calls -> 1, the can: 3 -> 1). */
+export const BODY_SHADOW_ONLY: ReadonlySet<HeldId> = new Set<HeldId>(['bucket', 'bucket_full', 'can']);
+
 /** FISHING FEEL 17 DEC: the BENDABLE rod (heldModel('rod', true): only the angler's own rod while a line is out; every other holder
  *  keeps the cheap merged rod, so the town's draw-call budgets hold): the pole is a chain of ROD_SEGS joints (named ROD_JOINT + i, nested, each segment along its own +y) so it can
  *  BEND toward the line (Character.bendHeld); the tip marker sits at the end of the last one. The reel stays on the butt. */
@@ -199,8 +204,10 @@ export function heldModel(id: HeldId, bendable = false): THREE.Group {
   let t = templates.get(id);
   if (!t) {
     const byMat = new Map<THREE.Material, THREE.BufferGeometry[]>();
+    let body: THREE.Material | null = null;
     BUILD[id]((geo, c, x, y, z, rx = 0, rz = 0) => {
       const m = typeof c === 'string' ? mat(c) : c;
+      body ??= m;
       const g = (geo.index ? geo.toNonIndexed() : geo).clone();
       g.deleteAttribute('uv');
       g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)), new THREE.Vector3(1, 1, 1)));
@@ -209,7 +216,7 @@ export function heldModel(id: HeldId, bendable = false): THREE.Group {
     t = new THREE.Group();
     for (const [m, list] of byMat) {
       const mesh = new THREE.Mesh(mergeGeometries(list, false)!, m);
-      mesh.castShadow = true;
+      mesh.castShadow = !BODY_SHADOW_ONLY.has(id) || m === body;
       t.add(mesh);
     }
     // FISHING 14 Dec: a marker at the tip (the rod's line leaves from it: game/lakePlay3d.ts via Character.heldTip).

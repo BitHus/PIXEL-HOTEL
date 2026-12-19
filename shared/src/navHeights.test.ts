@@ -4,7 +4,7 @@ import { BLOCK_STACK_RISE_PX, BUILD_CELL, NAV_STEP_MAX } from './config.ts';
 import type { BlockCell } from './blockTypes.ts';
 import { npcGrid } from './npcNav.ts';
 import { buildNavGrid, canStep, cellCenter, findPath, isCellFree, levelOf, lineOfSight, reachableCells, type NavGrid } from './nav.ts';
-import { buildWalkGrid, cellLevel, easeLift, levelAtPoint, liftPxOfLevel } from './navHeights.ts';
+import { buildWalkGrid, cellLevel, easeLift, findTopCells, levelAtPoint, liftPxOfLevel } from './navHeights.ts';
 import { createNewPlayer } from './newPlayer.ts';
 import type { Room } from './room.ts';
 
@@ -31,6 +31,34 @@ describe('cell levels', () => {
     const g = buildWalkGrid(room, []);
     expect(isCellFree(g, 3, 3)).toBe(true);
     expect(levelOf(g, idx(g, 3, 3))).toBe(2);
+  });
+});
+
+// LAND 19 DEC C: a placed wild find on top of its stack stands as its model (like on the land): the player never steps onto it.
+describe('placed finds in rooms', () => {
+  const find: BlockCell = { id: 'wild_bush', hits: 0, hitAt: 0 };
+  it('a find on top blocks the walk grid; under another block it is a plain step', () => {
+    const room0 = base();
+    const { c, r } = spot(room0);
+    const room: Room = { ...room0, blocks: { [`${c},${r}`]: [find], [`${c + 1},${r}`]: [b, find], [`${c + 2},${r}`]: [find, b], [`${c + 3},${r}`]: [b] } };
+    expect(findTopCells(room)).toHaveLength(2);
+    const g = buildWalkGrid(room, []);
+    expect(isCellFree(g, c, r)).toBe(false);
+    expect(isCellFree(g, c + 1, r)).toBe(false);
+    expect(isCellFree(g, c + 2, r)).toBe(true);
+    expect(levelOf(g, idx(g, c + 2, r))).toBe(2);
+    expect(isCellFree(g, c + 3, r)).toBe(true);
+  });
+  it('a walk never ends on a find, and a room without finds is unchanged', () => {
+    const room0 = base();
+    const { c, r } = spot(room0);
+    const room: Room = { ...room0, blocks: { [`${c + 2},${r}`]: [find] } };
+    const g = buildWalkGrid(room, []);
+    const path = findPath(g, cellCenter(g, c, r), cellCenter(g, c + 2, r));
+    const end = path?.[path.length - 1];
+    expect(end).toBeDefined();
+    expect(end).not.toEqual(cellCenter(g, c + 2, r));
+    expect(findTopCells(withStacks(room0, { '3,3': 2 }))).toEqual([]);
   });
 });
 
