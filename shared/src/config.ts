@@ -264,3 +264,4 @@ export * from './config/runTally.ts';
 export * from './config/rodUpgrades.ts';
 export * from './config/pickUpgrades.ts';
 export * from './config/mineGear.ts';
+export * from './config/jewels.ts';

@@ -262,6 +262,8 @@ export type BlockId = 'dirt' | 'clay' | 'thatch' | 'planks' | 'stone' | 'glass' 
   | 'rimed_stone' | 'rimed_granite' | 'rimed_slate' | 'rimed_chalk' | 'rimed_marble' | 'rimed_glass' | 'rimed_stone_bricks'
   | 'ember_stone' | 'ember_granite' | 'ember_slate' | 'ember_flint' | 'ember_brick' | 'ember_stone_bricks'
   | 'gilded_marble' | 'gilded_granite' | 'gilded_porcelain' | 'gilded_obsidian' | 'gilded_slate' | 'gilded_bog_oak' | 'gilded_terracotta'
+  // RB2 / RB5 JEWEL BLOCKS (shared/src/jewels.ts): SET at the carpentry bench from mine finds + rare works; no seed, never in a pack.
+  | 'cinderheart' | 'tarnwater' | 'fernlight' | 'honeyknot' | 'sunvault' | 'stillfrost'
   | StainedGlassId;
 /** SH1 DYES: the eight palette colours a dye comes in (one dye item and one stained glass block each, crafted at the Workshop's Dye tub tab). */
 export type DyeColour = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'white' | 'black';

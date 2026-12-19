@@ -79,5 +79,11 @@
   {"id": "purple_glass", "makes": "purple_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "purple_dye": 1}},
   {"id": "white_glass", "makes": "white_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "white_dye": 1}},
   {"id": "black_glass", "makes": "black_glass", "makesKind": "material", "qty": 4, "station": "dye", "inputs": {"glass": 4, "black_dye": 1}},
-  {"id": "best_catch_plaque", "makes": "best_catch_plaque", "makesKind": "furniture", "inputs": {"wood": 3, "resin": 1}}
+  {"id": "best_catch_plaque", "makes": "best_catch_plaque", "makesKind": "furniture", "inputs": {"wood": 3, "resin": 1}},
+  {"id": "cinderheart", "makes": "cinderheart", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 24, "coal": 20, "gilded_terracotta": 3}},
+  {"id": "tarnwater", "makes": "tarnwater", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 20, "diamond": 1, "rimed_glass": 8}},
+  {"id": "fernlight", "makes": "fernlight", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 24, "resin": 8, "green_porcelain": 6}},
+  {"id": "honeyknot", "makes": "honeyknot", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 14, "amber": 6, "gilded_bog_oak": 4}},
+  {"id": "sunvault", "makes": "sunvault", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 10, "gold_nugget": 12, "gilded_marble": 3}},
+  {"id": "stillfrost", "makes": "stillfrost", "makesKind": "material", "station": "carpentry", "inputs": {"crystal": 14, "diamond": 2, "rimed_marble": 8}}
 ]

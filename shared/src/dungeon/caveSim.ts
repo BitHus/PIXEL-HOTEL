@@ -66,6 +66,8 @@ export interface MineSimResult {
   value: number;
   tallyBonuses: number;
   tallyValue: number;
+  /** RB2 (simulate:jewels): every item that entered the bag, by id (loot events). */
+  items: Record<string, number>;
 }
 
 /** The bot's default detour: an ore block at most this dig cost away is worth it (about 4 stone blocks of digging). */
@@ -132,6 +134,7 @@ function decide(r: DungeonRun, detourMax: number, banned: Set<number>, rhythm = 
 /** MINE FLOOR TALLY: the value of what entered the bag (loot events) and the tally bonuses among it. */
 function countValue(out: MineSimResult, events: DungeonRun['events']): void {
   for (const e of events) {
+    if (e.t === 'loot') out.items[e.item] = (out.items[e.item] ?? 0) + e.qty;
     if (e.t === 'loot' && isMaterialId(e.item)) out.value += getMaterialType(e.item).baseValue * e.qty;
     else if (e.t === 'tally_bonus' && isMaterialId(e.item)) {
       out.tallyBonuses += 1;
@@ -146,7 +149,7 @@ export function simulateMine(o: MineSimOptions): MineSimResult {
   const gear = o.gear ?? [];
   const detourMax = o.detourMax ?? MINE_SIM_DETOUR;
   const rng = seededRng(o.seed);
-  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0 };
+  const out: MineSimResult = { mode: o.mode, seed: o.seed, hours: ms / 3_600_000, ore: 0, gemDrops: 0, oreGems: 0, rocks: 0, oreNodes: 0, xp: 0, depths: 0, visits: 1, stalls: 0, value: 0, tallyBonuses: 0, tallyValue: 0, items: {} };
   let run = calm(startVisit(o.mode, o.seed, gear, o.seam, o.tally, o.worn));
   let floor = run.floor;
   let banned = new Set<number>();

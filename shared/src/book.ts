@@ -19,6 +19,8 @@ import { getCatchType, isCatchId, CATCH_TYPES } from './fish.ts';
 import { whenLabel } from './fishWhen.ts';
 import { ENEMY_TABLES, LOOT_TABLES, getLootTable, type EnemyTableId } from './dungeon/loot.ts';
 import { BLOCK_TYPES } from './blockTypes.ts';
+/** RB3: the jewel block ids (blocks.json `jewel`), kept off the Blocks tab. */
+const JEWEL_BLOCKS = new Set<string>(BLOCK_TYPES.filter((b) => b.jewel).map((b) => b.id));
 import { isFamilyBlock, isFamilySeed } from './blockFamilies.ts';
 import { isWildFindId } from './wildFindTypes.ts';
 import { FURNITURE_TYPES } from './furniture.ts';
@@ -139,6 +141,7 @@ export function sourceOf(id: string): string {
   const makes = rareFindMakesLine(id);
   if (makes) parts.push(makes);
   if (RECIPES.some((r) => r.station === 'dye' && r.makes === id)) parts.push('Workshop dye tub'); // SH1 + SH4
+  if (JEWEL_BLOCKS.has(id)) parts.push('Crafted at the carpentry bench'); // RB2: a jewel is set, never grown
   if (START_FURNITURE.includes(id)) parts.push('Your tavern');
   if (RENOWN_RANKS.some((k) => k.gift === id)) parts.push('Tavern renown');
   if (isClawPrize(id)) parts.push('Tavern claw');
@@ -198,7 +201,8 @@ function buildBookEntries(tab: BookTab): BookEntry[] {
   }
   // SPLICE TREE S1: the tree's blocks and seeds stay out of the old tabs, so their percentages and paid rewards never move (their own tab: S2).
   // BIG-LAND-4: the wild finds live in the Land tab (bookLand.ts), so the Blocks tab's percent and paid rewards never move either.
-  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
+  // RB3: the jewel blocks have their own Jewels page (bookPanel 'jewels', jewels.ts jewelBook), so the Blocks tab's percent never moves.
+  return MATERIAL_TYPES.filter((m) => !isFamilyBlock(m.id) && !isFamilySeed(m.id) && !isWildFindId(m.id) && !JEWEL_BLOCKS.has(m.id)).filter((m) => (tab === 'materials' ? m.group === 'material' : tab === 'blocks' ? m.group === 'block' : tab === 'food' && ['seed', 'crop', 'food', 'drink'].includes(m.group))).map((m) => ({ key: m.id, id: m.id, kind: 'material' as const, name: m.name, rank: m.rank, source: sourceOf(m.id) }));
 }
 
 /** Is this entry found (the Splice tab: a pool seed when ever owned, a recipe when its pair was spliced)? */

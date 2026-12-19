@@ -6,6 +6,7 @@
 
 import { isFamilyBlock, isFamilySeed } from './blockFamilies.ts';
 import { isWildFindId } from './wildFindTypes.ts';
+import { BLOCK_TYPES } from './blockTypes.ts';
 import data from '../data/trophies.json';
 import midwinterData from '../data/midwinter.json';
 import { bookEntries, sourceOf } from './book.ts';
@@ -105,11 +106,13 @@ export function getTrophySet(id: string): TrophySet | undefined {
 }
 
 const RIPENED = /_(aged|vintage|reserve)$/;
+const JEWEL_IDS_SET = new Set<string>(BLOCK_TYPES.filter((b) => b.jewel).map((b) => b.id));
 
 /** Rule S1: never an item whose only source is a limited event, the carnival, a retired piece, a gold piece or another trophy. */
 export function trophyExcluded(id: string): boolean {
   if (isTrophy(id) || isGoldPiece(id) || id === RETIRED_TABLE || RETIRED_BAR_TYPES.includes(id)) return true;
   if (isFamilyBlock(id) || isFamilySeed(id)) return true; // SPLICE TREE S1: the tree's blocks get their own completion (S2); old sets never move
+  if (JEWEL_IDS_SET.has(id)) return true; // RB2: the jewels get their own completion (the Book's Jewels page; RB7 Sevenfold); old sets never move
   if (isWildFindId(id)) return true; // BIG-LAND-4: the wild finds live in the Land tab (no counters on the land); old sets never move
   const src = sourceOf(id);
   if (src.includes(midwinterData.label) || /carnival/i.test(src)) return true;

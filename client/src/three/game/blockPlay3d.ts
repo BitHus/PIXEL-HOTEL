@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import {
   BLOCK_HIT_COOLDOWN_MS, HIT_QUEUE_MAX, hitDueIn, queueHit, BLOCK_REACH, BUILD_CELL, blockInCell, blockKey, blockProblem, blockReachOf, bonusesOf, blockStack, isSoil, blockTapAction, cellOf, getBlockType, getClothing, inReach, isSeedId, plantInCell, plantProblem, rankOf,
-  isPreciousBlock, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
+  isPreciousBlock, jewelPlaceLine, PRECIOUS_HOLD_MS, roomBlocksProblem, roomSweepPreview, sweepTierOf, type SweepTier, HAND_KIT, toolKitOf, type ToolKit, roomSongNote, roomToyAt, isTapToy, roomTapToyAt, TOY_BREAK_HOLD_MS, type ToyResult, splice, splicePreciousAsk, isTurnableId, placeFacingFrom, shapeOf as blockShapeOf, topTurnable, turnFacing, type BlockProblem, type BlockResult, type FurnitureItem, type GameAPI, type Point, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
 import { HoldControl, type HoldResult, type HoldTarget } from '../../input/holdControl.ts';
@@ -440,6 +440,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
         audio3d.feel('ceremony', rank);
         if (!prefersReducedMotion()) beam.start(c + 0.5, blockY(blockStack(res.room, c, r).length - 1) + BLOCK_H, r + 0.5, BLINK[rank === 'legendary' ? 'legendary' : 'ultra_rare'].color);
       }
+      // RB3 JEWEL MOMENT: the first of a jewel in this room says one line (the beam and the tone above are the precious ceremony).
+      const jewelLine = id ? jewelPlaceLine(id, before) : null;
+      if (jewelLine) toast(jewelLine);
       // W-B7: a real new block (a stair turn answers 'placed' too, but the stack did not grow) joins or starts the undo line.
       const grew = blockStack(res.room, c, r).length;
       if (id && grew > was.length) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);

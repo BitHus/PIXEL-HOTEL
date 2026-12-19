@@ -37,8 +37,8 @@ function put(s: GameState, roomId: number, c: number, r: number, id = 'dirt', ct
 
 describe('the block data', () => {
   it('has 272 blocks including the splice tree, the wild finds, the waterside, orchard and coast kits, hardness 1 to 8, with unique ids and a rank each', () => {
-    expect(BLOCK_TYPES).toHaveLength(272); // SPLICE TREE S1: + 24, S2: + 39, S3: + 40, S4: + 51; BIG-LAND-4: + 15 wild finds; S5: + 23 (shared/data/blockFamilies.json)
-    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(272);
+    expect(BLOCK_TYPES).toHaveLength(278); // SPLICE TREE S1: + 24, S2: + 39, S3: + 40, S4: + 51; BIG-LAND-4: + 15 wild finds; S5: + 23 (shared/data/blockFamilies.json); RB2/RB5: + 6 jewels (jewelBlocks.json)
+    expect(new Set(BLOCK_TYPES.map((b) => b.id)).size).toBe(278);
     expect(BLOCK_TYPES.filter((b) => b.rank === 'legendary').map((b) => b.id)).toEqual(['hearthstar', 'moonwell']);
     expect(Math.min(...BLOCK_TYPES.map((b) => b.hardness))).toBe(1);
     expect(Math.max(...BLOCK_TYPES.map((b) => b.hardness))).toBe(8);

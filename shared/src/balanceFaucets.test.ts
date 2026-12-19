@@ -353,10 +353,11 @@ describe('SH1 + SH4 dyes and stained glass: no faucet, no loop', () => {
     for (const r of itemRecipes.filter((x) => x.makes.endsWith('_glass'))) {
       for (const q of RECIPES) expect(Object.keys(q.inputs), q.id).not.toContain(r.makes);
     }
-    for (const r of itemRecipes) for (const id of Object.keys(r.inputs)) expect(id.endsWith('_glass') && id !== 'glass', `${r.id} uses ${id}`).toBe(false);
+    const stained = new Set(BLOCK_TYPES.filter((b) => b.crafted && !b.jewel).map((b) => b.id)); // RB2: rimed_glass is a land work, not stained glass
+    for (const r of itemRecipes) for (const id of Object.keys(r.inputs)) expect(stained.has(id), `${r.id} uses ${id}`).toBe(false);
   });
   it('stained glass: crafted only (no seed, no catalog, no pack), and breaking it pays no gems', () => {
-    const glass = BLOCK_TYPES.filter((b) => b.crafted);
+    const glass = BLOCK_TYPES.filter((b) => b.crafted && !b.jewel); // RB2: the jewels are crafted too (jewels.test.ts)
     expect(glass.map((b) => b.id).sort()).toEqual(['black_glass', 'blue_glass', 'green_glass', 'orange_glass', 'purple_glass', 'red_glass', 'white_glass', 'yellow_glass']);
     const packBlocks = new Set(packPool('blocks').map((i) => i.id));
     for (const b of glass) {

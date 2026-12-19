@@ -11,7 +11,7 @@
 import { innDoorSpotRects } from './innDoors.ts';
 import { blockHitCooldownOf, blockReachOf, bonusesOf } from './skillRules.ts';
 import { kitchenZone } from './kitchen.ts';
-import { GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, PRECIOUS_PICKUP_BEFORE_MS, PRECIOUS_RANKS, BLOCK_STACK_MAX, BUILD_CELL, ROOM_BLOCKS_ENABLED } from './config.ts';
+import { JEWELS_ALWAYS_COME_BACK, GUEST_SEAT_REACH_PX, BLOCK_CRACK_STAGES, BLOCK_HEAL_MS, BLOCK_DROPS, BLOCK_REACH, PRECIOUS_PICKUP_BEFORE_MS, PRECIOUS_RANKS, BLOCK_STACK_MAX, BUILD_CELL, ROOM_BLOCKS_ENABLED } from './config.ts';
 import { isSeedId } from './materials.ts';
 import { seedGrows } from './seeds.ts';
 import { getBlockType, isBlockId, type BlockCell, type BlockLookup, type BlockType } from './blockTypes.ts';
@@ -287,6 +287,8 @@ export type BreakTable = Readonly<Record<BlockType['rank'], { block: number; see
  * (BLOCK_DROPS, real amounts); the realm passes its own table and no gems.
  */
 export function blockDrops(type: BlockType, rng: Rng, opts: { table?: BreakTable; gems?: boolean } = {}): BlockDrops {
+  // RB2 OWNER OPEN: with JEWELS_ALWAYS_COME_BACK a jewel block always comes back whole (nothing else, no rng used); off = plain LR1.
+  if (JEWELS_ALWAYS_COME_BACK && type.jewel) return { materials: { [type.id]: 1 } as Partial<Record<MaterialId, number>>, gems: 0 };
   const t = (opts.table ?? BLOCK_DROPS)[type.rank];
   const materials: Partial<Record<MaterialId, number>> = {};
   const add = (id: MaterialId): void => {
