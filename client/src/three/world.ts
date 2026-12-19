@@ -88,6 +88,8 @@ interface PieceLook {
   cellar?: boolean;
   /** The piece starts at this height (the hearth below it is the shell's). */
   cutBelow?: number;
+  /** TC19-6 (artist 19 Dec): an inside partition of the apart tavern: its window spot carries an iron wall lantern instead of lit glass. */
+  lamp?: boolean;
 }
 
 /** Footing stones a little proud of a kitchen wall's stone band (width, height, x, y, colour), varied by the piece index. */
@@ -144,6 +146,7 @@ function wallPiece(p: THREE.Object3D, nx: number, nz: number, x: number, z: numb
   }
   if (look.frame) {
     framePiece(group, i, hasWindow, glass, uppers, doorway, nz === -1, look.sconce !== false, look.brace !== false);
+    if (look.lamp && !doorway) wallLamp(group, glass);
     p.add(group);
     return;
   }
@@ -195,6 +198,20 @@ function framePiece(group: THREE.Group, i: number, hasWindow: boolean, glass: TH
     if (back) taproomWindow(group, glass);
     else tavernWindow(group, i, glass, !shellLow());
   }
+}
+
+/**
+ * TC19-6 (artist 19 Dec): an iron wall lantern on an inside partition (the window spot stays reserved, so no wall decor covers it): a wall
+ * plate, an arm, a hanging lantern with dark corner bars round the windows' lit glass (shared material: no new draw call). Local +z = room.
+ */
+function wallLamp(group: THREE.Group, glass: THREE.Material): void {
+  box(group, 0.14, 0.22, 0.03, 'ink', 0, 1.44, 0.01, 0);
+  box(group, 0.04, 0.04, 0.26, 'ink', 0, 1.6, 0.13, 0);
+  box(group, 0.03, 0.08, 0.03, 'ink', 0, 1.52, 0.24, 0);
+  box(group, 0.22, 0.05, 0.22, 'ink', 0, 1.47, 0.24, 0);
+  box(group, 0.15, 0.22, 0.15, glass, 0, 1.25, 0.24, 0);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) box(group, 0.03, 0.22, 0.03, 'ink', sx * 0.085, 1.25, 0.24 + sz * 0.085, 0);
+  box(group, 0.2, 0.04, 0.2, 'ink', 0, 1.21, 0.24, 0);
 }
 
 /** Every island tree as THREE instanced meshes (trunk, pine cones, top cone); sway() bends them each frame. */
@@ -489,7 +506,13 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           // only every second piece from the third row keeps one, clear of the start barrel and crate in the corner.
           const brewWin = hasWindow && (dx !== 1 || (r - apart!.brew.z0 >= 2 && (r - apart!.brew.z0) % 2 === 0));
           wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, !alcove && brewWin, glass, uppers, trim, doorway, alcove ? { cutBelow: VAT_LINTEL_Y } : doorway ? { frame: true } : { cellar: true });
-        } else wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6), glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz) } : {});
+        } else {
+          // TC19-6 (artist 19 Dec): a hall piece that faces the yard between the back rooms is an inside partition (behind the bar, by the
+          // pass): a lit window there read as a window in an inside wall. Its window spot carries a wall lantern instead (look only).
+          const inner = tavern && shell && apart !== null && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
+          const win = hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner } : {});
+        }
         n++;
       }
     }
@@ -724,6 +747,14 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   const barrelX = signX < doorCx ? doorCx - 0.5 : doorCx;
   if (!cellarShellOn) fatBarrel(outside, barrelX - 2.2, 0, doorZ + 0.9, 1, 'oak', 'walnut', 'tan', false);
   if (!cellarShellOn) fatBarrel(outside, barrelX - 3.0, 0, doorZ + 0.8, 0.8, 'oak', 'walnut', 'tan', false);
+  // TC19-4 (artist 19 Dec): the lowered sign stands just outside the cut-away front wall with its feet at floor height (cutaway below), so
+  // it read as a panel floating over the grass. Its posts go on down into the grass on a flat stone; behind the raised wall they are hidden.
+  if (tavern) {
+    for (const x of [-0.44, 0.44]) {
+      box(outside, 0.09, 0.66, 0.12, 'walnut', signX + x, 0, doorZ + 0.62, 0);
+      box(outside, 0.24, 0.07, 0.26, 'tan', signX + x, -0.02, doorZ + 0.62, 0.02).castShadow = false;
+    }
+  }
   const sway = trees(outside, treeSpots);
 
   // FIXLIST S-14: round glow dots (a 20-facet ball read as a white hexagon speck when zoomed in).
