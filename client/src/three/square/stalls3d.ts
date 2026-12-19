@@ -21,7 +21,7 @@ import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
-import { PLAQUE, stallPlaque } from './stallEmblems.ts';
+import { SIGN_H, SIGN_W, signBoardCentre, stallSign } from './stallEmblems.ts';
 
 /** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
 const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
@@ -124,12 +124,16 @@ interface SignBoard {
   big?: boolean;
 }
 
-/** CS STALL EMBLEMS: a stall's plaque is drawn PX_PER art px per pixel in a CELL x CELL slot (a padding ring keeps mip levels apart). */
+/** BIG-TOWN-0: a stall's hanging sign is drawn PX_PER texels per art pixel in a CELL_W x CELL_H slot (a padding ring keeps mip levels apart). */
 const PX_PER = 4;
-const CELL = PLAQUE * PX_PER + 16;
+const CELL_W = SIGN_W * PX_PER + 16;
+const CELL_H = SIGN_H * PX_PER + 16;
 const EMBLEM_COLS = 4;
-/** The stall plaque's side in world units and its centre over the awning's front edge. */
-const PLAQUE_SIZE = 0.92;
+/** One sign art pixel in world units (the old plaque was 0.029), the sign's size, its lean back and the old plaque's centre (the event board). */
+const SIGN_PX = 0.036;
+const SIGN_WU = SIGN_W * SIGN_PX;
+const SIGN_HU = SIGN_H * SIGN_PX;
+const SIGN_LEAN = 0.32;
 const PLAQUE_Y = AWNING_FRONT + 0.5;
 /** A UV rectangle of the atlas (three's v: 0 = the canvas bottom). */
 interface UvRect {
@@ -146,25 +150,25 @@ interface UvRect {
  */
 function signAtlas(plaques: readonly { id: StallId; ring: PaletteName; closed: boolean }[], words: readonly SignBoard[]): { tex: THREE.CanvasTexture; plaque: UvRect[]; word: UvRect[] } {
   const rows = Math.ceil(plaques.length / EMBLEM_COLS);
-  const W = Math.max(256, EMBLEM_COLS * CELL);
+  const W = Math.max(256, EMBLEM_COLS * CELL_W);
   const H = 64;
-  const top = rows * CELL;
+  const top = rows * CELL_H;
   const c = document.createElement('canvas');
   c.width = W;
   c.height = top + H * words.length;
   const g = c.getContext('2d')!;
   const uv = (x0: number, y0: number, w: number, h: number): UvRect => ({ u0: x0 / W, u1: (x0 + w) / W, v0: 1 - (y0 + h) / c.height, v1: 1 - y0 / c.height });
   const plaque = plaques.map((p, i) => {
-    const x0 = (i % EMBLEM_COLS) * CELL + 8;
-    const y0 = Math.floor(i / EMBLEM_COLS) * CELL + 8;
-    stallPlaque(p.id, p.ring, p.closed).forEach((row, y) =>
+    const x0 = (i % EMBLEM_COLS) * CELL_W + 8;
+    const y0 = Math.floor(i / EMBLEM_COLS) * CELL_H + 8;
+    stallSign(p.id, p.ring, p.closed).forEach((row, y) =>
       row.forEach((col, x) => {
         if (!col) return;
         g.fillStyle = hex(col);
         g.fillRect(x0 + x * PX_PER, y0 + y * PX_PER, PX_PER, PX_PER);
       }),
     );
-    return uv(x0, y0, PLAQUE * PX_PER, PLAQUE * PX_PER);
+    return uv(x0, y0, SIGN_W * PX_PER, SIGN_H * PX_PER);
   });
   const font = (typeof getComputedStyle === 'function' ? getComputedStyle(document.body).getPropertyValue('--font').trim() : '') || 'monospace';
   const word = words.map((s, i) => {
@@ -337,11 +341,14 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   const signMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.7, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: atlas.tex, emissiveIntensity: 0.35 });
   owned.push(atlas.tex, signMat);
   const planes: THREE.BufferGeometry[] = [];
+  // BIG-TOWN-0 HANGING SIGNS: the plane's bottom edge (the iron post's foot) stands on the awning's front beam, it leans back a little,
+  // and it is shifted sideways so the BOARD (not the post) hangs over the stall's middle.
   STALLS.forEach((s, i) => {
-    const g = atlasPlane(PLAQUE_SIZE, PLAQUE_SIZE, atlas.plaque[i]!);
+    const g = atlasPlane(SIGN_WU, SIGN_HU, atlas.plaque[i]!);
     const p = at(s);
-    g.rotateX(-0.25);
-    g.translate(p.x + STALL_W / 2, PLAQUE_Y, p.z + AWNING_EDGE + 0.06);
+    g.translate((SIGN_W / 2 - signBoardCentre(s.id)) * SIGN_PX, SIGN_HU / 2, 0);
+    g.rotateX(-SIGN_LEAN);
+    g.translate(p.x + STALL_W / 2, AWNING_FRONT - 0.02, p.z + AWNING_EDGE + 0.06);
     planes.push(g);
   });
   if (fest) {
@@ -370,7 +377,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
   owned.push(signs.geometry);
 
   // Tap targets: the whole stall box (counter to the plaque's top).
-  const hitH = Math.max(AWNING_BACK + 0.4, PLAQUE_Y + PLAQUE_SIZE / 2 + 0.05);
+  const hitH = Math.max(AWNING_BACK + 0.4, AWNING_FRONT + SIGN_HU * Math.cos(SIGN_LEAN) + 0.05);
   for (const s of STALLS) {
     const p = at(s);
     const geo = new THREE.BoxGeometry(STALL_W, hitH, STALL_D + 0.1);
