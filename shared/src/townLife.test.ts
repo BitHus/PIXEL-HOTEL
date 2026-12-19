@@ -1,5 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
+import { PLAZA_HOURS } from './plazaHours.ts';
 import { SQUARE_FOLK_MAX, TOWN_NOTICE_COOLDOWN_MS, TOWN_NOTICE_GAP_MS, TOWN_NOTICE_RANGE_PX } from './config.ts';
 import { blockedWords } from './net/chatFilter.ts';
 import { STALL_IDS } from './square.ts';
@@ -7,6 +8,7 @@ import { barkLine, canChat, folkChat, folkIdleLine, folkName, noticeStart, notic
 
 const allLines = (): string[] => [
   ...TOWN_LINES.idle,
+  ...Object.values(TOWN_LINES.idleAt).flat(),
   ...TOWN_LINES.pairs.flat(),
   ...Object.values(TOWN_LINES.barks).flat(),
 ];
@@ -53,6 +55,31 @@ describe('townsfolk talk', () => {
     }
     expect(said).toBeGreaterThan(80);
     expect(said).toBeLessThan(200);
+  });
+
+  it('TOWN 19 DEC B: every plaza hour row has its own idle lines; with the hour, about one line in three fits it, never a line of another hour', () => {
+    const keys = new Set(PLAZA_HOURS.map((r) => r.key));
+    for (const k of keys) expect(TOWN_LINES.idleAt[k]?.length ?? 0, k).toBeGreaterThanOrEqual(2);
+    for (const k of Object.keys(TOWN_LINES.idleAt)) expect(keys.has(k as never), k).toBe(true);
+    // A morning line is never said at night (it only lives in early / morning).
+    expect(TOWN_LINES.idle).not.toContain('Lovely morning for it.');
+    for (const k of keys) {
+      const own = TOWN_LINES.idleAt[k]!;
+      let said = 0;
+      let fit = 0;
+      for (let day = 0; day < 20; day++)
+        for (let step = 0; step < 60; step++) {
+          const l = folkIdleLine(day, 1, step, k);
+          // The talk chance does not change with the hour: the same stops speak.
+          expect(l === null).toBe(folkIdleLine(day, 1, step) === null);
+          if (l === null) continue;
+          said++;
+          if (own.includes(l)) fit++;
+          else expect(TOWN_LINES.idle, `${k}: ${l}`).toContain(l);
+        }
+      expect(fit / said, k).toBeGreaterThan(0.2);
+      expect(fit / said, k).toBeLessThan(0.5);
+    }
   });
 
   it('a chat is a pair from the data, the same either way round', () => {

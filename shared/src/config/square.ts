@@ -38,6 +38,8 @@ export const SQUARE_DAY_CAP_ENABLED = false;
 export const SQUARE_CAP_SHOW_AT = 5;
 /** THE STARTING TOWN life (townLife.ts, townLines.json; looks only, no pay): a townsfolk says an idle line at this % of its stops. */
 export const TOWN_IDLE_TALK_PCT = 35;
+/** TOWN 19 DEC B: one idle line in this many fits the hour (townLines.json idleAt), when the square knows its plaza hour. */
+export const TOWN_IDLE_AT_SHARE = 3;
 /** Two townsfolk standing this close (px) may chat (one line each). */
 export const TOWN_PAIR_RANGE_PX = 80;
 /** A seller barks / a townsfolk waves when you come this close (px) after being farther away. */

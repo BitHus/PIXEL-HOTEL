@@ -5,14 +5,17 @@
 
 import data from '../data/townLines.json';
 import {
-  TOWN_IDLE_TALK_PCT, TOWN_NOTICE_COOLDOWN_MS, TOWN_NOTICE_GAP_MS, TOWN_NOTICE_RANGE_PX, TOWN_PAIR_RANGE_PX,
+  TOWN_IDLE_AT_SHARE, TOWN_IDLE_TALK_PCT, TOWN_NOTICE_COOLDOWN_MS, TOWN_NOTICE_GAP_MS, TOWN_NOTICE_RANGE_PX, TOWN_PAIR_RANGE_PX,
 } from './config.ts';
+import type { PlazaKey } from './plazaHours.ts';
 import type { StallId } from './square.ts';
 import type { Point } from './types.ts';
 
 export interface TownLines {
   names: string[];
   idle: string[];
+  /** TOWN 19 DEC B: idle lines that fit only one part of the day (the plaza hour rows). */
+  idleAt: Partial<Record<PlazaKey, string[]>>;
   pairs: [string, string][];
   barks: { any: string[] } & Partial<Record<StallId, string[]>>;
 }
@@ -35,10 +38,14 @@ export function folkName(day: number, folk: number): string {
   return names[(start + folk) % names.length]!;
 }
 
-/** What townsfolk `folk` says on arriving at its `step`-th stop of the day, or null (most stops are quiet: TOWN_IDLE_TALK_PCT). */
-export function folkIdleLine(day: number, folk: number, step: number): string | null {
+/** What townsfolk `folk` says on arriving at its `step`-th stop of the day, or null (most stops are quiet: TOWN_IDLE_TALK_PCT).
+ * TOWN 19 DEC B: `at` = the plaza hour row now (plazaHourAt(hour).key); then about one line in three (TOWN_IDLE_AT_SHARE) fits the
+ * hour (idleAt: 'There goes the lamplighter' at dusk, never 'Lovely morning' at night). No `at` = the all-day lines only. */
+export function folkIdleLine(day: number, folk: number, step: number, at?: PlazaKey): string | null {
   const h = hash(`idle|${day}|${folk}|${step}`);
   if (h % 100 >= TOWN_IDLE_TALK_PCT) return null;
+  const hourLines = at ? TOWN_LINES.idleAt[at] : undefined;
+  if (hourLines?.length && (h >>> 20) % TOWN_IDLE_AT_SHARE === 0) return hourLines[(h >>> 8) % hourLines.length]!;
   const idle = TOWN_LINES.idle;
   return idle[(h >>> 8) % idle.length]!;
 }
