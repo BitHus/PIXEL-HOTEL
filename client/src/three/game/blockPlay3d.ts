@@ -13,7 +13,7 @@ import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { spliceSuccess } from '../realm/spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
-import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { askPrecious as askPreciousPlace, PRECIOUS_LINE_TOAST } from './preciousAsk3d.ts';
 import { guideBlockEvents, guideEvent } from './guideEvents3d.ts';
 import { fieldCard3dFor } from './fieldCard3d.ts';
 import { createToolFlash, toolInHand } from './toolInHand.ts';
@@ -303,7 +303,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
     // a punch needs a LONG press (the first hit waits PRECIOUS_HOLD_MS, the hit bar shows meanwhile), so a tap never breaks one.
     if (kind === 'place' && id && !isSeedId(id) && isPreciousBlock(id)) {
       if (o.line) {
-        toast('Precious: one at a time. Tap to place.');
+        toast(PRECIOUS_LINE_TOAST);
         return 'stop';
       }
       if (!o.tries && !(await askPrecious(id))) return 'stop';
@@ -444,8 +444,9 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
       const jewelLine = id ? jewelPlaceLine(id, before) : null;
       if (jewelLine) toast(jewelLine);
       // W-B7: a real new block (a stair turn answers 'placed' too, but the stack did not grow) joins or starts the undo line.
+      // R3 L1: never a precious one (the question said it cannot be picked up again).
       const grew = blockStack(res.room, c, r).length;
-      if (id && grew > was.length) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);
+      if (id && grew > was.length && !isPreciousBlock(id)) undo.note('room', res.room.id, id, { x: c, y: grew - 1, z: r }, !!o.line);
     }
     h.roomChanged(res.room);
     h.popups.show(res.gains);
@@ -514,15 +515,7 @@ export function setupBlockPlay3d(h: BlockPlay3dHooks) {
   let pressAt = 0;
   let preciousWait = false;
   /** LR1: the one clear question before a precious block goes down. */
-  const askPrecious = async (id: string): Promise<boolean> =>
-    (await confirmBuy(h.ui, {
-      title: 'Place a precious block?',
-      name: getBlockType(id).name,
-      detail: 'Once placed you can only break it, and you will probably lose it. Precious blocks cannot be picked up again.',
-      price: null,
-      noPrice: true,
-      yes: 'Place it',
-    })) === true;
+  const askPrecious = (id: string): Promise<boolean> => askPreciousPlace(h.ui, id);
   /** Where the held press is now (press / move), for BREAK ROW; null = no press. */
   let holdAt: Screen | null = null;
   let lineCell = '';

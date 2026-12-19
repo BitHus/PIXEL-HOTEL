@@ -13,6 +13,7 @@ import {
   hopPauseOn,
   isSaplingId,
   isSeedId,
+  isPreciousBlock,
   type SeedId,
   kindOf,
   nearLava,
@@ -107,6 +108,7 @@ import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
 import { spliceSuccess } from './spliceSuccess.ts';
 import { askSplice } from '../../game/spliceDialog.ts';
+import { askPrecious } from '../game/preciousAsk3d.ts';
 import { approveRealmSplice } from './realmSplice.ts';
 import { createRealmInput3d } from './realmInput3d.ts';
 import { kindColors, meshLookOf, rgb } from './realmLooks.ts';
@@ -1306,6 +1308,12 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (!selected) return null;
         const intent = actionIntent;
         stillCurrent = () => active && intent === actionIntent && input.tool === selected;
+        // TESTER 19 DEC R3 M8: a precious block (ultra rare, legendary) asks ONCE before it goes down, the same as in a room
+        // (CLAUDE.md 5); a held repeat or slide never places one, and a walk retry (retry false) already has the answer.
+        if (!isSeedId(selected) && isPreciousBlock(selected)) {
+          if (quiet) return null; // (silent: a held press repeats every beat, a toast each beat would spam)
+          if (retry && (!(await askPrecious(h.ui, selected)) || !stillCurrent())) return null;
+        }
         if (input.airborne) await api.realmStand(walker.body);
         if (!stillCurrent()) return null;
         res = await api.realmPlace(face!, selected, input.facingFor(cell));
@@ -1325,7 +1333,8 @@ export function setupRealm3d(h: Realm3dHooks) {
       case 'placed': {
         input.clearMatch();
         // W-B7: a repeat or slide place within UNDO_LINE_GAP_S of the last one joins its line; a tap or a new press starts a new one.
-        undo.note('realm', 0, selected ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
+        // R3 L1: a precious block never joins an undo line (its question says it cannot be picked up again).
+        if (!selected || !isPreciousBlock(selected)) undo.note('realm', 0, selected ?? 'stone', { x: res.cell.x, y: res.cell.y, z: res.cell.z }, quiet && t - lastPlaceAt < UNDO_LINE_GAP_S);
         lastPlaceAt = t;
         placedStill = !input.steering && !input.airborne;
         const wasFlowing = water?.flowsAt(res.cell.x, res.cell.y, res.cell.z);

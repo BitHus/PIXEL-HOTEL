@@ -766,7 +766,8 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
 
   const mark = tabBar(
     shell.tabs,
-    [...BOOK_TABS.map((t) => [t, TAB_ICONS[t], BOOK_TAB_NAMES[t]] as const), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['jewels', 'gem-small', 'Jewels'] as const, ['regulars', 'heart', 'Regulars'] as const],
+    // TESTER 19 DEC R3 L2: Jewels right after Blocks (at the end of the row it sat far off a phone screen).
+    [...BOOK_TABS.flatMap((t): (readonly [BookView, IconName, string])[] => (t === 'blocks' ? [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]], ['jewels', 'gem-small', 'Jewels']] : [[t, TAB_ICONS[t], BOOK_TAB_NAMES[t]]])), ...(opts.land ? [['land', 'map', LAND_TAB_NAME] as const] : []), ...(opts.trophies ? [['trophies', 'level', 'Trophies'] as const] : []), ['works', 'board', 'Block works'] as const, ['regulars', 'heart', 'Regulars'] as const],
     (t) => {
       tab = t;
       closeSheet();

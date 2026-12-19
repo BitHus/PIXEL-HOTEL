@@ -133,6 +133,11 @@ const GUIDE_SQUARE_SEEN_KEY = 'pixel-hotel.guide-square-seen';
 /** Guide peek: a pointed-at target is eased into the free area (core/freeArea.ts); the arrow needs room above the target. */
 const PEEK_ARROW = 64;
 const PEEK_SIDE = 24;
+/** R3 M7: the garden door's extra side room in the peek (its frame reaches about a cell past its ring on a phone). */
+const DOOR_PEEK_PAD = 40;
+/** R3 L3: the pour step's line once the mug is poured (the guest waits for it). */
+const POUR_SERVE_LINE = 'Tap the guest to serve the mug';
+const POUR_SERVE_SHORT = 'Serve the guest';
 /** How fast the gap closes (per second, exponential ease: about 0.4 s to settle, the same at any frame rate). */
 const PEEK_RATE = 8;
 
@@ -160,7 +165,9 @@ export function setupProgress3d(h: Progress3dHooks) {
         const jewelLine = made > 0 ? jewelMadeLine(recipe.makes) : null;
         if (jewelLine) {
           audio3d.feel('ceremony', 'ultra_rare');
-          toast(jewelLine);
+          // R3 M4: said in the Workshop under the recipe (a toast waits behind the full-screen panel and is dropped).
+          workshop.say(recipe.id, jewelLine);
+          if (workshop.el.hidden) toast(jewelLine);
           await after();
           return;
         }
@@ -546,7 +553,7 @@ export function setupProgress3d(h: Progress3dHooks) {
   const meAt = new THREE.Vector3();
   /** PEEK FRAME (TESTER 4 DEC DAY #1, guidePeek.ts): the move that brings the target (screen `s`), and the avatar when both fit, inside
    *  the safe rect: under the top bar / guide card, above the bottom, PEEK_HUD_GAP left of the right HUD column. */
-  const peekRect = (cardBottom: number) => {
+  const peekRect = (cardBottom: number, pad = 0) => {
     const col = ui.querySelector<HTMLElement>('.hud3d-col');
     // CAM 13 DEC: only the column's VISIBLE buttons count (HUD REVEAL hides some with visibility: hidden during the guide).
     const hudLeft =
@@ -556,14 +563,14 @@ export function setupProgress3d(h: Progress3dHooks) {
             return { left: r.left, width: r.width, height: r.height, visible: getComputedStyle(b).visibility === 'visible' };
           }))
         : null;
-    return peekSafeRect({ free: freeArea(innerWidth, innerHeight), cardBottom, hudLeft, arrow: PEEK_ARROW, side: PEEK_SIDE });
+    return peekSafeRect({ free: freeArea(innerWidth, innerHeight), cardBottom, hudLeft, arrow: PEEK_ARROW, side: PEEK_SIDE + pad });
   };
   const avatarScreen = (): { x: number; y: number } => {
     const a = h.avatar();
     return h.toScreen(meAt.set(a.x, 0.8, a.z));
   };
-  const peekFrame = (s: { x: number; y: number }, cardBottom: number, keepAvatar = false): { dx: number; dy: number } =>
-    peekShift(s, avatarScreen(), peekRect(cardBottom), keepAvatar);
+  const peekFrame = (s: { x: number; y: number }, cardBottom: number, keepAvatar = false, pad = 0): { dx: number; dy: number } =>
+    peekShift(s, avatarScreen(), peekRect(cardBottom, pad), keepAvatar);
   let frameAt = performance.now();
   let peekOld = PEEK_IDLE;
   let peekV2 = PEEK_IDLE;
@@ -991,7 +998,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
     const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm }, h.oneWorld ?? false);
-    setGuidePin(there?.pin ?? null);
+    // TESTER 19 DEC R3 M2: the 'square' step ("Tap Worlds, then the castle square") pulses the Castle Square pin and its Go there off the square too.
+    const squarePin = step?.id === 'square' && !onSquare && !inRealm && h.runOn() === null ? 'square' : null;
+    setGuidePin(there?.pin ?? squarePin);
     // LAND MARKS: on the land the realm marks the step's block, drop or plant itself (realm/guideMarkPlan.ts), only for a step that can be done now.
     const cookPh = step?.id === 'cook' ? cookPhase(v2Cooks, Date.now(), v2Dish) : null;
     const garden = cookPh === 'start' && v2Garden && h.runOn() === null ? cookGardenHint(cookPh, v2Garden, h.roomKind() === 'shop' && !!h.landDoorSpot?.(), inRealm) : null;
@@ -1066,9 +1075,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     // A2: the barrel step leads while the ale still brews only when nothing else is left: it says so (never a false "tap the barrel").
     const stillBrewing = !v2ServeFirst && barrelStep && wait !== null && !wait.ready;
     const upstairs = !inRealm && h.runOn() === null && h.roomKind() === 'cellar' ? cellarReturn(h.room(), step?.id) : null;
+    // TESTER 19 DEC R3 L3: the pour step with a poured mug in hand (its order card says "Serve next") names the serve, not "Pour ale".
+    const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : (cookNow?.line ?? null),
-      upstairs ? 'Back upstairs' : fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : (cookNow?.short ?? null),
+      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
+      upstairs ? 'Back upstairs' : fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : mugReady ? POUR_SERVE_SHORT : (cookNow?.short ?? null),
     );
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     if (inPanel !== panelDom) {
@@ -1135,12 +1146,14 @@ export function setupProgress3d(h: Progress3dHooks) {
     const card = v2Card.el.getBoundingClientRect();
     const cardBottom = v2Card.isOpen ? card.bottom : 0;
     // SERVE 17 DEC: the garden door may take the view on its own for its one peek (the avatar comes back by FREE LOOK's ease-back).
-    const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing);
+    // TESTER 19 DEC R3 M7: the garden door is a wide frame round its ring: it keeps DOOR_PEEK_PAD more from the side edges (it sat half off the right edge).
+    const pad = landDoorRing ? DOOR_PEEK_PAD : 0;
+    const { dx, dy } = peekFrame(s, cardBottom, !landDoorRing, pad);
     // R2-2: a tavern station that cannot share the view with the avatar (the barrel at 360 after the first serve) zooms out ONCE per
     // peek key so both fit; the shift below then frames them as the zoom eases in (guidePeek.ts peekZoom).
     // CAM 13 DEC: the one second peek of a key (target fully off screen after a walk) may zoom once more too.
     const zoomKey = peekKey === null ? null : `${peekKey}#${peekV2.key === peekKey && (peekV2.done || peekV2.again === true) ? 2 : 1}`;
-    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom)) : 1;
+    const zoomF = inTavernNow && zoomKey !== null && peekZoomKey !== zoomKey && h.zoomOut ? (landDoorRing ? peekZoomDoor : peekZoom)(s, avatarScreen(), peekRect(cardBottom, pad)) : 1;
     // CAM 13 DEC: a target already in view (no shift, no zoom) does not use up its one peek (guidePeek.ts peekStep `needed`).
     const offScreen = s.x < 0 || s.y < 0 || s.x > innerWidth || s.y > innerHeight;
     const pk = peekStep(peekV2, peekKey, now, h.walking() || pressAt > 0, zoomF < 1 || Math.abs(dx) + Math.abs(dy) > 1, offScreen);

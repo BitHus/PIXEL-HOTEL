@@ -11,7 +11,7 @@
       "banner": { "cloth": ["forest", "crimson"], "band": "gold", "emblem": "white" },
       "snow": true,
       "tree": { "col": 21, "row": 1 },
-      "stall": { "event": "midwinter", "name": "Midwinter stall", "sub": "Festival pieces for tickets", "col": 35, "row": 8, "awning": "crimson", "role": "merchant" },
+      "stall": { "event": "midwinter", "name": "Midwinter stall", "sub": "Festival pieces for tickets", "col": 39, "row": 8, "awning": "crimson", "role": "merchant" },
       "line": "Midwinter Lights is on: warm drinks, lanterns and its stall by the market (see the town map)."
     }
   ]
