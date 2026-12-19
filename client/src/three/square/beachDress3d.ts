@@ -57,10 +57,18 @@ function town(shore: Group, part: Part, snow: boolean) {
   box(shore, 100, 0.6, 46, snow ? 'white' : 'green', 0, -0.6, -33, 0);
   box(shore, 3.1, 0.04, 9.6, snow ? 'silver' : 'sand', 0, 0, -15.6, 0);
   const wallZ = -21;
-  for (const [a, b] of [[-26, -2.4], [2.4, 26]] as const) {
+  // BIG-BEACH-2: the east run goes on to x 32 and ends in a corner tower, so the coast walk's camera never sees a bare cut wall end.
+  for (const [a, b] of [[-26, -2.4], [2.4, 32]] as const) {
     const w = b - a;
     box(shore, w, 2.0, 0.9, 'slate', (a + b) / 2, 0, wallZ, 0);
     box(shore, w, 0.22, 1.0, 'steel', (a + b) / 2, 2.0, wallZ, 0);
+    // BIG-BEACH-2 (19 Dec): the face reads as built stone, not a flat grey band, when only its lower part is in view: two darker
+    // course lines, a buttress every few steps and an arrow slit between them.
+    for (const y of [0.62, 1.32]) box(shore, w, 0.06, 0.04, 'outline', (a + b) / 2, y, wallZ + 0.47, 0);
+    for (let x = a + 1.6; x < b - 0.8; x += 3.4) {
+      box(shore, 0.55, 1.9, 0.32, 'steel', x, 0, wallZ + 0.58, 0);
+      box(shore, 0.14, 0.55, 0.05, 'ink', x + 1.7, 0.85, wallZ + 0.47, 0);
+    }
     for (let x = a + 0.4; x < b - 0.2; x += 1.05) box(shore, 0.55, 0.45, 1.0, snow ? 'white' : 'steel', x, 2.22, wallZ, 0);
   }
   // Gatehouse straight up the road.
@@ -71,7 +79,7 @@ function town(shore: Group, part: Part, snow: boolean) {
   box(shore, 1.3, 1.7, 0.1, 'outline', 0, 0, wallZ + 0.86, 0);
   box(shore, 1.0, 0.55, 0.08, 'crimson', 0, 2.15, wallZ + 0.86, 0);
   box(shore, 0.4, 0.24, 0.06, 'gold', 0, 2.3, wallZ + 0.9, 0);
-  for (const x of [-7, 7, -18, 18]) tower(shore, x, wallZ, 2.9, snow);
+  for (const x of [-7, 7, -18, 18, 32]) tower(shore, x, wallZ, 2.9, snow);
   // Cottages on the green, between the dunes and the wall, off the road.
   cottage(part, -11.5, -17, 2.6, 'rust', snow);
   cottage(part, -5.4, -17.6, 2.2, 'crimson', snow);
