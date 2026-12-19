@@ -491,6 +491,9 @@ export const MIGRATIONS: Record<number, (state: unknown) => unknown> = {
   // 66 -> 67 (RB2 / RB5 JEWEL BLOCKS, 19 Dec): no shape change. Six jewel blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault,
   // stillfrost; no seeds): an older build would drop them (OLD CLIENT GUARD, saveIds.test.ts).
   66: (state) => state,
+  // 67 -> 68 (RB4 JEWEL PLINTH, 19 Dec): no shape change. One furniture type (jewel_plinth, a showcase of kind 'jewel'; FurnitureItem.shown
+  // as the curio shelf): an older build would drop it (OLD CLIENT GUARD, saveIds.test.ts).
+  67: (state) => state,
   // 45 -> 46 (ROOM DROPS, owner 30 Nov): rooms keep ground items (Room.drops, roomDrops.ts). Every room starts with none.
   45: (state) => {
     if (!isObject(state) || !Array.isArray(state.rooms)) return state;

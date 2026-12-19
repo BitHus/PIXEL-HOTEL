@@ -119,7 +119,7 @@ export const FAMILY_ITEM_ICONS: readonly string[] = [
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
   'market_trade_sign', 'market_barrel_seat',
   // C5 showcase pieces (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/showcase.ts)
-  'curio_shelf', 'best_catch_plaque',
+  'curio_shelf', 'best_catch_plaque', 'jewel_plinth',
   // RG2 regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked from models/keepsakes.ts)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
   // D10 the four places' regulars' keepsakes (fx/iconBakeList.ts FURNITURE_ICONS, baked 15 Dec from models/keepsakes.ts)

@@ -4,10 +4,14 @@
 // items (FurnitureItem.shown), the plaque's live record comes from GameAPI.getShowcase (shared/src/showcase.ts).
 // - shelf: each thing = its bag icon (the baked charm picture) standing upright on a small walnut foot, in its cubby;
 // - plaque: the fish = the SAME model as the held-up catch (game/catchShow3d.ts buildFish3d), and the record ("45 cm, 1.5 kg") on the brass plate.
+// - plinth (RB4): the jewel = a small cube in the block's OWN look (blocks3d lookMaterials, the gem cut), floating and turning slowly.
 import * as THREE from 'three';
 import { getCatchType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type PlaqueView } from '@pixel-hotel/shared';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { buildFish3d } from '../game/catchShow3d.ts';
+import { blockLook } from '../blocks/blockLooks.ts';
+import { lookMaterials } from '../blocks/blocks3d.ts';
+import { reducedMotion } from '../kit.ts';
 import { PLAQUE_TEXT_SPOT, SHOWCASE_SPOTS } from '../models/showcase.ts';
 import type { RoomView3d } from './roomView.ts';
 
@@ -15,6 +19,11 @@ import type { RoomView3d } from './roomView.ts';
 const THING = 0.34;
 /** The plaque fish is scaled to about this many units long. */
 const FISH_SCALE = 0.45;
+/** RB4: the plinth jewel's cube size (units) and its slow turn (radians a second) and bob (units). */
+const JEWEL = 0.3;
+const JEWEL_TURN = 0.6;
+const JEWEL_BOB = 0.025;
+const JEWEL_BOX = new THREE.BoxGeometry(JEWEL, JEWEL, JEWEL);
 
 const loader = new THREE.TextureLoader();
 const textures = new Map<string, THREE.Texture>();
@@ -93,6 +102,27 @@ function plaqueThings(item: FurnitureItem, v: PlaqueView | null): THREE.Group {
   return g;
 }
 
+/** RB4: the jewel on a plinth, in its own block look; `userData.spin` marks the cube update() turns. */
+function plinthThings(item: FurnitureItem): THREE.Group {
+  const g = new THREE.Group();
+  const at = SHOWCASE_SPOTS[item.typeId]?.[0];
+  const id = item.shown?.ids[0];
+  if (!at || !id || !isMaterialId(id)) return g;
+  let mats: THREE.Material[];
+  try {
+    mats = lookMaterials(blockLook(id));
+  } catch {
+    return g;
+  }
+  const cube = new THREE.Mesh(JEWEL_BOX, mats);
+  cube.position.set(at.x, at.y + JEWEL / 2, at.z);
+  cube.rotation.set(0.35, 0.6, 0.25);
+  cube.castShadow = true;
+  cube.userData.spin = at.y + JEWEL / 2;
+  g.add(cube);
+  return g;
+}
+
 /** Frees what a group made for itself (the plate text); shared geometry, fish parts and icon materials stay cached. */
 function dropOwn(g: THREE.Object3D): void {
   g.traverse((o) => {
@@ -135,10 +165,10 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
       if (!kind) continue;
       keep.add(item.uid);
       const key = JSON.stringify(item.shown?.ids ?? []);
-      if (kind === 'items') {
+      if (kind === 'items' || kind === 'jewel') {
         if (pieces.get(item.uid)?.key === key) continue;
         drop(item.uid);
-        const g = shelfThings(item);
+        const g = kind === 'jewel' ? plinthThings(item) : shelfThings(item);
         g.matrixAutoUpdate = false;
         root.add(g);
         pieces.set(item.uid, { key, g });
@@ -166,8 +196,19 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
       seenItems = h.view.items;
       sync();
     }
+    const t = performance.now() / 1000;
+    const still = reducedMotion();
     for (const [uid, p] of pieces) {
       const model = h.view.model(uid);
+      // RB4: the plinth jewel turns slowly and bobs a little (parked when the player asks for less motion).
+      if (!still) {
+        for (const c of p.g.children) {
+          if (typeof c.userData.spin !== 'number') continue;
+          c.rotation.y = 0.6 + t * JEWEL_TURN;
+          c.position.y = c.userData.spin + Math.sin(t * 1.3 + uid) * JEWEL_BOB;
+          c.updateMatrix();
+        }
+      }
       p.g.visible = model?.visible === true;
       if (model && p.g.visible) {
         model.updateWorldMatrix(true, false);

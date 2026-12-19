@@ -192,7 +192,7 @@ export const FURNITURE_ICONS: readonly string[] = [
   'market_stall', 'market_price_easel', 'market_crate_stack', 'market_scales', 'market_banner_pole', 'market_lantern_sign',
   'market_trade_sign', 'market_barrel_seat',
   // C5 showcase pieces (models/showcase.ts; bake: --set=furniture --only=curio_shelf / best_catch_plaque)
-  'curio_shelf', 'best_catch_plaque',
+  'curio_shelf', 'best_catch_plaque', 'jewel_plinth',
   // RG2 regulars' keepsakes (models/keepsakes.ts; bake: --set=furniture --only=keepsake_)
   'keepsake_flour_barrel', 'keepsake_washing_basket', 'keepsake_lucky_net', 'keepsake_work_lamp', 'keepsake_mine_lantern', 'keepsake_herb_posy',
   // D10 the four places' regulars' keepsakes (models/keepsakes.ts; baked 15 Dec: --set=furniture --ids=<the 4>)

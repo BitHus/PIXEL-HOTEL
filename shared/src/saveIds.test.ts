@@ -20,6 +20,7 @@ const KNOWN_IDS_AT: Record<number, string> = {
   65: '865:cfa91429', // + BIG-LAND-4 WILD FINDS: 15 blocks (wild bush ... ice crystal, fairy cap), no seeds (s4 + finds)
   66: '911:746d4e8f', // + SPLICE TREE S5: 23 blocks (rime, cinder, gilt, 20 rimed / ember / gilded blocks) and their 23 seeds
   67: '917:f218eb34', // + RB2 / RB5 JEWEL BLOCKS: 6 blocks (cinderheart, tarnwater, fernlight, honeyknot, sunvault, stillfrost), no seeds
+  68: '918:1902055d', // + RB4 JEWEL PLINTH: 1 furniture type (jewel_plinth)
 };
 
 describe('old client guard', () => {
@@ -209,6 +210,21 @@ describe('RB2 JEWEL BLOCKS save', () => {
     s.player.materials.sunvault = 1;
     const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
     file.version = 66;
+    const r = readSave(JSON.stringify(file));
+    expect(r.ok && r.dropped).toBe(0);
+    expect(r.ok && r.migrated).toBe(true);
+    if (!r.ok) return;
+    expect(r.state).toEqual(s);
+  });
+});
+
+describe('RB4 JEWEL PLINTH save', () => {
+  it('a SAVE 67 save with a placed plinth showing a jewel loads at 68 unchanged (the piece and its jewel survive repair)', () => {
+    const s = createNewPlayer(undefined, 1_000);
+    const hotel = s.rooms.find((r) => r.id === s.player.hotelRoomId)!;
+    s.items.push({ uid: s.nextUid++, typeId: 'jewel_plinth', ownerId: s.player.id, roomId: hotel.id, x: 160, y: 160, facing: 'down', onItemUid: null, shown: { ids: ['sunvault'] } } as (typeof s.items)[number]);
+    const file = JSON.parse(toSaveText(s, 2_000)) as { version: number };
+    file.version = 67;
     const r = readSave(JSON.stringify(file));
     expect(r.ok && r.dropped).toBe(0);
     expect(r.ok && r.migrated).toBe(true);

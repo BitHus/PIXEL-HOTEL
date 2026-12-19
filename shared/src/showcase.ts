@@ -3,6 +3,8 @@
 //   the room (picked up, a room change) gives everything back first (returnOrphanShown, the tap stand pattern). Nothing is made or lost.
 // - 'fish' (the Best-Catch Plaque, 1 slot): names one species of Player.fishRecords; the length and weight are read LIVE, so the plaque
 //   updates itself when you beat the record. Nothing is held.
+// - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelId): it moves out of the bag onto the plinth
+//   (ledger 'display') and back, the same take-back and orphan return; nothing else may stand on it.
 // Pure: time comes in as `at`; no rng.
 import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL } from './config.ts';
 import { FISH_TYPES } from './fish.ts';
@@ -10,11 +12,17 @@ import { fishWeightG, formatWeight } from './fishWeight.ts';
 import { getFurnitureType } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
+import { isJewelId } from './jewels.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import type { FishRecord, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
 
-export type ShowKind = 'items' | 'fish';
+export type ShowKind = 'items' | 'fish' | 'jewel';
+
+/** True for the kinds that HOLD a bag thing (shelf, plinth): it moves out of the bag while it is on show. */
+export function holdsBagThings(kind: ShowKind | null): boolean {
+  return kind === 'items' || kind === 'jewel';
+}
 
 /** What a piece shows off, or null for every other piece. */
 export function showKindOf(typeId: string): ShowKind | null {
@@ -74,7 +82,7 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
     ids[slot] = id;
     return withShown(state, uid, ids);
   }
-  if (id !== null && (!isMaterialId(id) || (state.player.materials[id] ?? 0) < 1)) return null;
+  if (id !== null && (!isShowableId(kind, id) || (state.player.materials[id as MaterialId] ?? 0) < 1)) return null;
   const materials: Partial<Record<MaterialId, number>> = {};
   const notFound: Partial<Record<MaterialId, number>> = {};
   if (old !== null && isMaterialId(old)) {
@@ -82,7 +90,8 @@ export function setShown(state: GameState, uid: number, slot: number, id: string
     notFound[old] = 1;
   }
   if (id !== null) materials[id as MaterialId] = (materials[id as MaterialId] ?? 0) - 1;
-  const note = id === null ? `off the shelf: ${old}` : old === null ? `on the shelf: ${id}` : `shelf swap: ${old} -> ${id}`;
+  const where = kind === 'jewel' ? 'plinth' : 'shelf';
+  const note = id === null ? `off the ${where}: ${old}` : old === null ? `on the ${where}: ${id}` : `${where} swap: ${old} -> ${id}`;
   const moved = applyChange(state, { reason: 'display', materials, notFound, note }, at);
   if (!moved) return null;
   ids[slot] = id;
@@ -94,7 +103,7 @@ export function clearShown(state: GameState, uid: number, at: number): GameState
   const item = state.items.find((i) => i.uid === uid);
   if (!item?.shown) return state;
   const back: Partial<Record<MaterialId, number>> = {};
-  if (showKindOf(item.typeId) === 'items') {
+  if (holdsBagThings(showKindOf(item.typeId))) {
     for (const id of item.shown.ids) if (id !== null && isMaterialId(id)) back[id] = (back[id] ?? 0) + 1;
   }
   let next = state;
@@ -141,8 +150,9 @@ export function plaqueOf(id: string, r: Pick<FishRecord, 'cm' | 'g'> | null | un
   return { id, name: type.name, rank: type.rank, cm: r.cm, g, line: `${r.cm} cm${g > 0 ? `, ${formatWeight(g)}` : ''}` };
 }
 
-/** True when `id` may stand on a showcase of this kind (a bag material on a shelf, a known species on a plaque). */
+/** True when `id` may stand on a showcase of this kind (a bag material on a shelf, a jewel block on a plinth, a known species on a plaque). */
 export function isShowableId(kind: ShowKind, id: string): boolean {
+  if (kind === 'jewel') return isJewelId(id) && isMaterialId(id);
   return kind === 'items' ? isMaterialId(id) : FISH_TYPES.some((f) => f.id === id);
 }
 
@@ -179,9 +189,9 @@ export interface ShowChoice {
 export function showChoices(state: Pick<GameState, 'player'>, typeId: string): ShowChoice[] {
   const kind = showKindOf(typeId);
   const rankOrder: Record<Rank, number> = { legendary: 0, ultra_rare: 1, rare: 2, common: 3 };
-  if (kind === 'items') {
+  if (kind === 'items' || kind === 'jewel') {
     return (Object.entries(state.player.materials) as [MaterialId, number][])
-      .filter(([id, n]) => n > 0 && isMaterialId(id))
+      .filter(([id, n]) => n > 0 && isShowableId(kind, id))
       .map(([id, n]) => {
         const m = getMaterialType(id);
         return { id, name: m.name, rank: m.rank, count: n };
@@ -244,7 +254,7 @@ export function showcaseView(state: Pick<GameState, 'player' | 'items'>, uid: nu
   const slots = shownIds(item).map((id): ShownThing | null => {
     if (id === null) return null;
     if (kind === 'fish') return plaque ? { id, name: plaque.name, rank: plaque.rank } : null;
-    return isMaterialId(id) ? { id, name: getMaterialType(id).name, rank: getMaterialType(id).rank } : null;
+    return isShowableId(kind, id) ? { id, name: getMaterialType(id as MaterialId).name, rank: getMaterialType(id as MaterialId).rank } : null;
   });
   return { uid, typeId: item.typeId, kind, slots, plaque, choices: showChoices(state, item.typeId) };
 }

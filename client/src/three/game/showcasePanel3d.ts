@@ -71,8 +71,11 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     pressed = null;
     shell.body.replaceChildren();
     if (v.visit) return drawVisit(v);
-    if (v.kind === 'items') {
-      shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
+    if (v.kind === 'items' || v.kind === 'jewel') {
+      const jewel = v.kind === 'jewel';
+      shell.body.append(el('div', 'panel-info', jewel
+        ? 'Pick a jewel block from your bag. It turns on the plinth, out of the bag, until you take it off or pick the plinth up. It stays yours.'
+        : 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
       const row = el('div', 'showcase-slots');
       v.slots.forEach((s, i) => {
         const b = el('button', `showcase-slot${i === slot ? ' on' : ''}${s ? ` ${rankClassOf(s.rank)}` : ''}`);
@@ -92,8 +95,8 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
         off.addEventListener('click', () => set(slot, null));
         shell.body.append(off);
       }
-      shell.body.append(el('h3', '', 'From your bag'));
-      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), EMPTY_LINES.showcase));
+      shell.body.append(el('h3', '', jewel ? 'Your jewels' : 'From your bag'));
+      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), jewel ? 'No jewel blocks in your bag. Set one at the carpentry bench.' : EMPTY_LINES.showcase));
     } else {
       const p = v.plaque;
       shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'Pick a fish you hold a record of. The plaque updates itself when you beat it.'));
@@ -116,7 +119,7 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
 
   // SHOWCASES FOR VISITORS (19 Dec): someone else's shelf or plaque on a visit: what it shows, look only (no bag, no buttons).
   const drawVisit = (v: ShowcaseView): void => {
-    if (v.kind === 'items') {
+    if (v.kind === 'items' || v.kind === 'jewel') {
       const row = el('div', 'showcase-slots');
       for (const s of v.slots) {
         const b = el('div', `showcase-slot${s ? ` ${rankClassOf(s.rank)}` : ''}`);

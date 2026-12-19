@@ -11,7 +11,7 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [ ] RB1 RARE LOOK KIT: iron-and-oak frame, facets, glowing heart, coloured light; contact sheet, artist + critic. Light cap on phones. S-M. three+art.
 - [x] RB2 (19 Dec, feat/jewels-19dec, SAVE 67; recipes MEASURED, NOTES RB2 JEWEL BLOCKS) FIRST THREE JEWELS: Cinderheart, Tarnwater, Fernlight as carpentry recipes + simulate:jewels + SAVE bump. Owner answer on "comes back when broken" first. S. shared+three+server.
 - [x] RB3 (19 Dec: line + ceremony tone on set and first place; Book 'Jewels' tab) JEWEL MOMENT AND BOOK: sound, sparkle and one line when made or first placed; Book "Jewels" page with silhouettes and recipes. S. shared+three.
-- [ ] RB4 JEWEL PLINTH: tavern showpiece with a slowly turning jewel; regulars remark on it. S. shared+three.
+- [x] RB4 (19 Dec, feat/plinth-19dec, SAVE 68; NOTES RB4 JEWEL PLINTH; regulars' own jewel remark OPEN) JEWEL PLINTH: tavern showpiece with a slowly turning jewel; regulars remark on it. S. shared+three.
 - [x] RB5 (19 Dec, rules + data + gem look; no own heart art yet) THREE MORE JEWELS: Honeyknot, Sunvault, Stillfrost (gives amber, gold nugget and diamond a purpose). S. shared+three+art.
 - [ ] RB6 DOWSING LANTERN: glows brighter near rare mine nodes and rare-agent rock. M. shared+three.
 - [ ] RB7 SEVENFOLD: the one rainbow trophy, legendary, needs all six + a legendary-road block. S after RB5. shared+three+art.

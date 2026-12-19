@@ -1,4 +1,4 @@
-// C5 SHOWCASE PIECES (docs/PLAN-WAVE-C.md C5): the Curio Shelf and the Best-Catch Plaque, two wall pieces in the chunky language of
+// C5 SHOWCASE PIECES (docs/PLAN-WAVE-C.md C5): the Curio Shelf and the Best-Catch Plaque, two wall pieces (+ RB4 the Jewel Plinth, floor) in the chunky language of
 // models/chunky*.ts and market6.ts (fat rounded parts, warm woods, brass, light from the top-left, no black). The THINGS they show are not
 // part of the model: room/showcase3d.ts draws them at SHOWCASE_SPOTS (model space), so the merged room batch never has to change.
 // Footprints and heights match shared/data/furniture.json (curio_shelf 64 x 8 px, 40 high; best_catch_plaque 48 x 6 px, 34 high).
@@ -64,10 +64,32 @@ function plaque(g: THREE.Group, w: number): void {
   disc(g, 0.03, 0.03, 'steel', 0, 1.12, WALL + 0.05, 8);
 }
 
+// ---- RB4 JEWEL PLINTH (floor, 32 px, 44 high): a pale stone foot, a fluted column, a gilt-rimmed cap with a crimson cushion ----
+// The jewel itself floats above the cushion and turns slowly (room/showcase3d.ts, the block's own gem look).
+const PLINTH_TOP = 0.98;
+
+function jewelPlinth(g: THREE.Group, w: number): void {
+  const W = w * 0.8;
+  // Stepped foot (two stone slabs), a fluted column (a round shaft + four pale ribs), the cap slab with a gold rim.
+  rb(g, W, 0.12, W, 'silver', 0, 0, 0, 0.03);
+  rb(g, W * 0.82, 0.1, W * 0.82, 'cream', 0, 0.12, 0, 0.03);
+  cy(g, W * 0.24, W * 0.28, 0.56, 'cream', 0, 0.22, 0, 12);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    rb(g, 0.06, 0.52, 0.06, 'silver', Math.cos(a) * W * 0.26, 0.24, Math.sin(a) * W * 0.26, 0.02);
+  }
+  rb(g, W * 0.78, 0.1, W * 0.78, 'cream', 0, 0.78, 0, 0.03);
+  rb(g, W * 0.86, 0.04, W * 0.86, brass(), 0, 0.88, 0, 0.015);
+  // A small crimson cushion the jewel hovers over, gold buttons at its corners.
+  rb(g, W * 0.5, 0.08, W * 0.5, 'crimson', 0, 0.9, 0, 0.035);
+  for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) sph(g, 0.03, brass(), x * W * 0.22, PLINTH_TOP, z * W * 0.22);
+}
+
 /** C5: where a showcase piece's things go, in model space (x, y = bottom of the thing, z = in front of the wall). */
 export const SHOWCASE_SPOTS: Record<string, readonly { x: number; y: number; z: number }[]> = {
   curio_shelf: SHELF_X.map((x) => ({ x, y: SHELF_LEDGE + 0.03, z: 0.07 })),
   best_catch_plaque: [{ x: 0, y: PLAQUE_FISH_Y, z: WALL + 0.27 }],
+  jewel_plinth: [{ x: 0, y: PLINTH_TOP + 0.12, z: 0 }],
 };
 /** C5: the plaque's name plate middle (model space) for the record text. */
 export const PLAQUE_TEXT_SPOT = { x: 0, y: PLAQUE_TEXT_Y, z: WALL + 0.185, w: 0.56, h: 0.12 };
@@ -76,4 +98,5 @@ export const PLAQUE_TEXT_SPOT = { x: 0, y: PLAQUE_TEXT_Y, z: WALL + 0.185, w: 0.
 export const SHOWCASE_MODELS: Record<string, Build> = {
   curio_shelf: (g, w) => curioShelf(g, w),
   best_catch_plaque: (g, w) => plaque(g, w),
+  jewel_plinth: (g, w) => jewelPlinth(g, w),
 };

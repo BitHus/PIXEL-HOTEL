@@ -122,8 +122,8 @@ export interface FurnitureType {
    *  art top is only its front part of the square footprint. Missing = the footprint. Used by tableSpots.ts. */
   topFace?: { dx: number; dy: number; w: number; d: number };
   /** C5 SHOWCASE (showcase.ts): what this piece shows off. 'items' = up to showSlots things moved out of the bag (curio shelf); 'fish' = one species
-   *  of Player.fishRecords, read live (best-catch plaque). Missing = not a showcase piece. */
-  show?: 'items' | 'fish';
+   *  of Player.fishRecords, read live (best-catch plaque); 'jewel' = one jewel block moved out of the bag (RB4 jewel plinth). Missing = not a showcase piece. */
+  show?: 'items' | 'fish' | 'jewel';
   /** C5: how many things a showcase piece shows (missing = 1). */
   showSlots?: number;
   /** F1: the Tavern claw cabinet (claw.ts): a tap opens the claw panel. */
