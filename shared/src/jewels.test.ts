@@ -41,7 +41,7 @@ describe('RB2 jewel blocks: set, not grown, never bought', () => {
       expect(inputs.some((k) => MINE.has(k)), id).toBe(true);
       expect(inputs.some((k) => workAgentOf(k) !== null || k === 'resin' || k === 'amber'), id).toBe(true);
       for (const k of inputs) expect(BOUGHT.has(k), `${id}: ${k} can be bought`).toBe(false);
-      // never Live cinder works: no wild rock beside lava on the gen 2 island (simulate:jewels measures 0 cinder)
+      // never Live cinder works: its pocket under the vent is tiny and never refills (CINDER 19 Dec: about 3 cinder per island ever)
       for (const k of inputs) expect(workAgentOf(k), `${id}: ${k}`).not.toBe('cinder_seed');
     }
     // no splice makes a jewel

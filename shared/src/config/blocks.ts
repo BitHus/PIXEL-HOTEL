@@ -86,6 +86,12 @@ export const REALM_AGENT_FINDS: readonly { seed: string; kinds: readonly string[
   { seed: 'cinder_seed', kinds: ['t:stone', 't:granite'], where: 'lava', chance: 0.02 },
   { seed: 'gilt_seed', kinds: ['t:stone', 't:granite'], where: 'deep', chance: 0.006, maxY: 2 },
 ];
+/**
+ * CINDER 19 Dec: 'beside lava' for the cinder find = a lava cell in a column at most this many cells away (sideways, square) at the rock's
+ * height or higher, or one below it. Gen 2: the rock under the vent, in a 5 x 5 square (about 130 to 230 wild rocks per island, mean 147,
+ * never refilled), so one island holds about 3 live cinder ever at the 2% chance (2.79 measured, `npm run simulate:jewels`). OWNER OPEN.
+ */
+export const REALM_CINDER_REACH = 2;
 /** Seeds the wild land hands out that no pack holds (a wild granite boulder gives one: realm/punch.ts; S5: the three scarce agents). The balance gate counts them as starters. */
 export const WILD_SEEDS = ['granite_seed', 'rime_seed', 'cinder_seed', 'gilt_seed'] as const;
 /** LR1: PRECIOUS blocks (these ranks) have no safe pick-up once placed: breaking is the only way back (owner 9 Dec, the old diamond rooms). */

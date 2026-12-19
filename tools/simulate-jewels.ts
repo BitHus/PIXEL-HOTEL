@@ -31,6 +31,7 @@ import {
 import { simulateMine } from '../shared/src/dungeon/caveSim.ts';
 import { breakable, kindOf, setCell, topSolid } from '../shared/src/realm/grid.ts';
 import { terrainSeed, terrainSpot } from '../shared/src/realm/punch.ts';
+import { REALM_CINDER_REACH } from '../shared/src/config/blocks.ts';
 
 const PLAYERS = Number(process.argv[2] ?? 400);
 const MINE_POOL = Number(process.argv[3] ?? 24);
@@ -89,6 +90,44 @@ function landPool(min: number): Bag[] {
       }
     }
     out.push(got);
+  }
+  return out;
+}
+
+/**
+ * CINDER 19 Dec: a keen player who KNOWS where live cinder lies digs only the rock under the vent (REALM_CINDER_REACH columns round it),
+ * whole columns, for `min` minutes. The pocket never refills, so `ever` = every wild rock in reach (the island's whole cinder supply).
+ */
+function ventDig(min: number): { day: number; ever: number; rocks: number }[] {
+  const out: { day: number; ever: number; rocks: number }[] = [];
+  for (let i = 0; i < LAND_POOL; i++) {
+    const seed = 7 + i * 1231;
+    const g = decodeRealm(newRealmTerrain(seed, undefined, 2));
+    const rng = seededRng(seed ^ 0xc1d);
+    let vent: [number, number] | null = null;
+    for (let z = g.z0; z < g.z0 + g.size && !vent; z++) for (let x = g.x0; x < g.x0 + g.size && !vent; x++) for (let y = 0; y < g.h; y++) if (kindOf(g, x, y, z) === 'lava') vent = [x, z];
+    if (!vent) continue;
+    const got: Bag = {};
+    let ms = 0;
+    let day = 0;
+    const r = REALM_CINDER_REACH;
+    for (let dz = -r; dz <= r; dz++)
+      for (let dx = -r; dx <= r; dx++) {
+        const x = vent[0] + dx;
+        const z = vent[1] + dz;
+        for (let y = topSolid(g, x, z); y >= 1; y--) {
+          if (!breakable(g, x, y, z)) continue;
+          const k = kindOf(g, x, y, z);
+          ms += (hitsToBreak(k, {}) ?? 1) * BLOCK_HIT_COOLDOWN_MS + WALK_MS;
+          if (k === 't:stone' || k === 't:granite') {
+            add(got, 'rocks', 1);
+            terrainSeed(k, got as never, rng, terrainSpot(g, { x, y, z }));
+          }
+          setCell(g, x, y, z, 0);
+          if (ms <= min * 60_000) day = got.cinder_seed ?? 0;
+        }
+      }
+    out.push({ day, ever: got.cinder_seed ?? 0, rocks: got.rocks ?? 0 });
   }
   return out;
 }
@@ -164,6 +203,9 @@ for (const prof of PROFILES) {
   console.log(`\n${prof.name.toUpperCase()}`);
   console.log(`  mine a day: crystal ${mean(mines, 'crystal').toFixed(2)}, gold nugget ${mean(mines, 'gold_nugget').toFixed(2)}, diamond ${mean(mines, 'diamond').toFixed(3)}, coal ${mean(mines, 'coal').toFixed(0)}`);
   console.log(`  digging a day: rocks ${mean(lands, 'rocks').toFixed(0)}, rime ${mean(lands, 'rime_seed').toFixed(2)}, gilt ${mean(lands, 'gilt_seed').toFixed(2)}, cinder ${mean(lands, 'cinder_seed').toFixed(2)}`);
+  const vents = ventDig(prof.landMin);
+  const avg = (k: 'day' | 'ever' | 'rocks'): string => (vents.reduce((a, v) => a + v[k], 0) / vents.length).toFixed(2);
+  console.log(`  digging the vent pocket instead: cinder ${avg('day')} that day; the pocket holds ${avg('rocks')} rocks = ${avg('ever')} cinder ever (never refills)`);
   console.log(`  trees a day: resin ${mean(trees, 'resin').toFixed(2)}, amber ${mean(trees, 'amber').toFixed(2)}`);
 
   const firsts: number[] = [];
