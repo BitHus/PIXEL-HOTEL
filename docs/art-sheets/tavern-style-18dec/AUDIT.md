@@ -155,6 +155,7 @@ ILLOGICAL, not clipping:
   pieces and windows: either the wall rule refuses a spot over a window, or the window's shutters fold (owner / coder choice: a rule change
   touches shared/); (3) back bar, kitchen west wall, front-wall sign and boards join the give-way; (4) wall piece behind a tall floor piece:
   needs a decision (refuse in the rule, or lift / hide). Owner question below.
+- DONE 20 Dec (branch art/tavern-style-20dec, sheets docs/art-sheets/tavern-style-20dec/): slice B whole; slice C window_curtains, gilded_chair, honey_table; slice D shop_rug, waiting_bench, stage_curtain, folding_screen, patchwork_rug.
 - SLICE B, THE ROOM: brewhouse floor to warm stone; garden arch flowers; fireplace, pillar and oven to the brick swatches (oak / tan
   courses, walnut joint). Small, seen in every tavern.
 - SLICE C, GLASS AND YELLOW: the 11 sheet-glass pieces to dark leaded glass, window_curtains to the shell window look, gilded_chair and

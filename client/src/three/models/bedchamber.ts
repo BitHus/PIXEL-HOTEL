@@ -121,7 +121,8 @@ function washstand(g: THREE.Group, w: number): void {
 // ---- PATCHWORK QUILT RUG (common): nine quilted squares in four colours on a cream border, stitched seams. ----
 function patchworkRug(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.96, 0.03, d * 0.96, 'cream', 0, 0, 0, 0.012);
-  const cols = ['crimson', 'sky', 'butter', 'green', 'crimson', 'sky', 'butter', 'green', 'crimson'] as const;
+  // BIG-TAV-0 slice D (20 Dec): the three house dyes (madder, woad, forest) and undyed sand wool, not primary toy colours.
+  const cols = ['crimson', 'navy', 'sand', 'forest', 'crimson', 'navy', 'sand', 'forest', 'crimson'] as const;
   const s = (w * 0.86) / 3;
   for (let i = 0; i < 9; i++) {
     const x = ((i % 3) - 1) * s;
@@ -199,7 +200,7 @@ function foldingScreen(g: THREE.Group, w: number): void {
     bx(p, pw * 0.96, 0.04, 0.11, SKY_TRIM, 0, 0.1, 0, 0.01);
     for (const s of [-1, 1]) rb(p, 0.07, H, 0.08, 'walnut', s * (pw / 2 - 0.035), 0.1, 0, 0.025);
     rb(p, pw, 0.09, 0.09, 'walnut', 0, H + 0.04, 0, 0.03);
-    bx(p, pw - 0.12, H - 0.36, 0.03, 'red', 0, 0.3, 0, 0.01);
+    bx(p, pw - 0.12, H - 0.36, 0.03, 'crimson', 0, 0.3, 0, 0.01); // BIG-TAV-0 slice D (20 Dec): madder lacquer, not pure red
     // The painted bough (cream twig and three leaves) and, on the middle panel, a little bird.
     rod(p, [-pw * 0.3, 0.9 + i * 0.25, 0.02], [pw * 0.3, 1.3 + i * 0.2, 0.02], 0.018, 'cream', 5);
     for (const k of [0, 1, 2]) dot(p, 0.045, 'cream', -pw * 0.15 + k * pw * 0.15, 1.02 + i * 0.25 + k * 0.08, 0.025).scale.set(1.4, 0.8, 0.4);

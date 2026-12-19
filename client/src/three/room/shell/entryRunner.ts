@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { BUILD_CELL, doorX, doorY, floorStyleAt, rectInsideFloor, type PaletteName, type Room } from '@pixel-hotel/shared';
 import { mat } from '../../kit.ts';
 
+// BIG-TAV-0 (20 Dec): the lozenge yarn is rust, not pure red (madder house rug, ART-TAVERN-STYLE 2).
 // Thirteen stitches across, mirrored from the barrel's middle hoop to the other end.
-const yarn: Record<string, PaletteName> = { '.': 'crimson', r: 'red', g: 'gold', b: 'butter', w: 'walnut', o: 'clay' };
+const yarn: Record<string, PaletteName> = { '.': 'crimson', r: 'rust', g: 'gold', b: 'butter', w: 'walnut', o: 'clay' };
 const half = [
   '.............',
   '......g......',

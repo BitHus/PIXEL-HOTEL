@@ -24,19 +24,21 @@ const heartPts = (s: number): [number, number][] => {
 
 function fireplace(g: THREE.Group, w: number): void {
   // Hearth slab, two fat brick piers, a firebox, a walnut mantel and a chimney breast.
-  rb(g, w * 0.98, 0.1, 0.8, 'slate', 0, 0, -0.04, 0.04);
+  // BIG-TAV-0 slice B (20 Dec, ART-TAVERN-STYLE 2): brick = oak and tan courses (one rust brick; the rounded edges make the joint), warm
+  // stone hearth (was rust / clay / slate).
+  rb(g, w * 0.98, 0.1, 0.8, 'tan', 0, 0, -0.04, 0.04);
   for (const s of [-1, 1]) {
     const x = s * (w / 2 - 0.27);
-    for (let r = 0; r < 3; r++) rb(g, 0.5, 0.34, 0.66, r % 2 ? 'rust' : 'clay', x, 0.1 + r * 0.34, -0.1, 0.06, 2 - 1);
+    for (let r = 0; r < 3; r++) rb(g, 0.5, 0.34, 0.66, s < 0 && r === 1 ? 'rust' : r % 2 ? 'tan' : 'oak', x, 0.1 + r * 0.34, -0.1, 0.06, 2 - 1);
   }
-  rb(g, w * 0.62, 0.3, 0.62, 'rust', 0, 1.0, -0.1, 0.06);
+  rb(g, w * 0.62, 0.3, 0.62, 'oak', 0, 1.0, -0.1, 0.06);
   rb(g, w * 0.5, 0.82, 0.5, 'night', 0, 0.1, -0.1, 0.05);
-  rb(g, w * 0.6, 0.1, 0.5, 'slate', 0, 0.02, 0.28, 0.04);
+  rb(g, w * 0.6, 0.1, 0.5, 'sand', 0, 0.02, 0.28, 0.04);
   for (const x of [-0.2, 0.14]) { const l = cy(g, 0.08, 0.08, 0.5, 'walnut', x, 0.2, 0.18, 7); l.rotation.z = Math.PI / 2 + x * 0.6; }
   sph(g, 0.17, glow('orange', 1.8), 0, 0.36, 0.14).scale.set(1, 1.2, 0.8);
   sph(g, 0.1, glow('gold', 2), 0.1, 0.42, 0.18);
   rb(g, w * 1.04, 0.16, 0.92, 'walnut', 0, 1.28, -0.04, 0.06, 2);
-  for (let r = 0; r < 2; r++) rb(g, 0.74, 0.4, 0.5, r % 2 ? 'rust' : 'clay', 0, 1.44 + r * 0.4, -0.2, 0.06);
+  for (let r = 0; r < 2; r++) rb(g, 0.74, 0.4, 0.5, r % 2 ? 'oak' : 'tan', 0, 1.44 + r * 0.4, -0.2, 0.06);
   rb(g, 0.8, 0.1, 0.56, 'walnut', 0, 2.26, -0.2, 0.04);
   fatCandle(g, w / 2 - 0.16, 1.44, 0.12, 0.16, 0, 0.05);
   tankard(g, -w / 2 + 0.2, 1.44, 0.1, 'walnut', false);
@@ -44,30 +46,36 @@ function fireplace(g: THREE.Group, w: number): void {
 }
 
 function brickPillar(g: THREE.Group): void {
-  rb(g, 0.9, 0.2, 0.9, 'slate', 0, 0, 0, 0.06);
-  for (let r = 0; r < 5; r++) rb(g, 0.72, 0.4, 0.72, r % 2 ? 'red' : 'rust', 0, 0.2 + r * 0.41, 0, 0.07);
-  rb(g, 0.94, 0.22, 0.94, 'slate', 0, 2.26, 0, 0.07, 2);
+  // BIG-TAV-0 slice B (20 Dec): warm stone base and cap, oak and tan brick courses, one rust course (was pure red / rust on slate).
+  rb(g, 0.9, 0.2, 0.9, 'tan', 0, 0, 0, 0.06);
+  for (let r = 0; r < 5; r++) rb(g, 0.72, 0.4, 0.72, r === 2 ? 'rust' : r % 2 ? 'tan' : 'oak', 0, 0.2 + r * 0.41, 0, 0.07);
+  rb(g, 0.94, 0.22, 0.94, 'sand', 0, 2.26, 0, 0.07, 2);
   rb(g, 0.6, 0.62, 0.08, 'crimson', 0, 1.1, 0.38, 0.04);
   disc(g, 0.15, 0.08, brass(), 0, 1.45, 0.46, 12);
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.44);
 }
 
-/** Wall: a fat window frame with night-blue glass, a brass rod and two gathered green curtains with gold ties. */
+/** Wall: a fat window frame with a dark leaded pane, a brass rod and two gathered madder curtains with gold ties.
+ *  BIG-TAV-0 slice C (20 Dec, ART-TAVERN-STYLE 2 GLASS): thick dark navy glass, matte, no glow, a dusk lead cross and diamond and ONE
+ *  cream glint; crimson cloth with plum folds (was a glowing blue pane and bright green cloth). */
 function curtains(g: THREE.Group, w: number): void {
   const fw = w * 0.62;
   rb(g, fw, 1.28, 0.1, 'walnut', 0, 0.28, WALL + 0.05, 0.05);
-  rb(g, fw - 0.24, 1.04, 0.05, glow('navy', 0.5), 0, 0.4, WALL + 0.1, 0.02);
+  rb(g, fw - 0.24, 1.04, 0.05, 'navy', 0, 0.4, WALL + 0.1, 0.02);
   rb(g, 0.08, 1.02, 0.08, 'walnut', 0, 0.41, WALL + 0.11, 0.03); // 0.08 deep: its back sits behind the glass back (no shared plane)
   rb(g, fw - 0.2, 0.08, 0.08, 'walnut', 0, 0.9, WALL + 0.11, 0.03);
+  // Leadwork: a diamond round the cross (dusk strips just in front of the pane).
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) bx(g, 0.53, 0.03, 0.02, 'dusk', sx * 0.11, 0.925 + sy * 0.24, WALL + 0.135, 0).rotation.z = -sx * sy * 1.14;
+  bx(g, 0.07, 0.12, 0.02, 'cream', -0.3, 1.18, WALL + 0.13, 0).rotation.z = -0.6; // the glint, top-left (light from the top-left)
   rb(g, fw + 0.14, 0.1, 0.22, 'oak', 0, 0.2, WALL + 0.11, 0.04);
   cyX(g, 0.045, w * 0.98, brass(), 0, 1.68, WALL + 0.16, 8);
   for (const s of [-1, 1]) {
     sph(g, 0.07, brass(), s * w * 0.5, 1.68, WALL + 0.16);
     const x = s * w * 0.38;
     const hw = w * 0.13;
-    ex(g, [[-hw, 1.62], [hw, 1.62], [hw * 0.8, 0.62], [hw * 1.1, 0.1], [-hw * 1.1, 0.1], [-hw * 0.8, 0.62]], 0.1, 'green', x, 0, WALL + 0.1, 0.03);
+    ex(g, [[-hw, 1.62], [hw, 1.62], [hw * 0.8, 0.62], [hw * 1.1, 0.1], [-hw * 1.1, 0.1], [-hw * 0.8, 0.62]], 0.1, 'crimson', x, 0, WALL + 0.1, 0.03);
     rb(g, w * 0.3, 0.1, 0.17, 'gold', x, 0.74, WALL + 0.12, 0.04);
-    for (const f of [-1, 1]) rb(g, 0.07, 1.4, 0.06, 'forest', x + f * w * 0.05, 0.12, WALL + 0.23, 0.025);
+    for (const f of [-1, 1]) rb(g, 0.07, 1.4, 0.06, 'plum', x + f * w * 0.05, 0.12, WALL + 0.23, 0.025);
   }
 }
 
@@ -382,7 +390,8 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   glazed_table: glazedTable,
   table_for_two: tableForTwo,
   rug: (g, w, d) => rug(g, w, d, 'crimson', 'gold', 'navy', 'diamond'),
-  shop_rug: (g, w, d) => rug(g, w, d, 'green', 'gold', 'crimson', 'coin'),
+  // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).
+  shop_rug: (g, w, d) => rug(g, w, d, 'forest', 'gold', 'crimson', 'coin'),
   rug_runner: (g, w, d) => rug(g, w, d, 'forest', 'gold', 'crimson'),
   thatch_rug: thatchRug,
   swirl_rug: swirlRug,
