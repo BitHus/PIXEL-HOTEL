@@ -91,7 +91,8 @@ export async function askCryptRun(api: GameAPI, ui: HTMLElement, before?: () => 
   if (choice) extra.append(choice.el);
   if (tier) extra.append(tier.el);
   extra.append(lunch.el);
-  if (!(await confirmBuy(ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, yes: 'Enter', extra }))) return null;
+  // Tester 19 Dec D: the hang-tag price peeked out cut under the scrolled text box; the key's price is in the text and on 'Enter for 10'.
+  if (!(await confirmBuy(ui, { name: 'The crypt', detail, price: free ? null : DUNGEON_KEY_COST, noPrice: true, yes: 'Enter', extra }))) return null;
   await before?.();
   const elderTier = tier?.on() ?? false;
   const run = await api.dungeonStart(lunch.chosen() as FoodId[], { daily: !elderTier && (choice?.daily() ?? false), ...(elderTier ? { elderTier } : {}) });

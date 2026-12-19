@@ -82,6 +82,8 @@ export interface ToastOptions {
 const AVOID = 'button, [role="button"], input:not([type="hidden"]), select, .ui-panel, .panel:not([hidden]) > .panel-frame, .hotbar, [data-toast-avoid]';
 /** Tall layers that make room for a toast at their bottom when the screen has none (#ui.toast-squeeze, ui/layers.css). */
 const SQUEEZE = '.gm3d-back';
+/** Menus, sheets and side panels: a plain toast is never forced over one of these (it waits, then drops). */
+const PANELS = '.ui-panel, .panel:not([hidden]) > .panel-frame';
 
 export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: ToastOptions = {}): Toast {
   const box = el('div', 'ui-hud toast');
@@ -145,6 +147,17 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     if (a) out.push({ x0: a.x - 20, y0: a.top, x1: a.x + 20, y1: a.bottom });
     return out;
   };
+  /** Does the toast (where it stands now) cover an open menu, sheet or side panel? Those are never covered, not even when forced. */
+  const overPanel = (): boolean => {
+    const b = box.getBoundingClientRect();
+    for (const e of parent.querySelectorAll<HTMLElement>(PANELS)) {
+      const r = e.getBoundingClientRect();
+      if (r.width < 4 || r.height < 4) continue;
+      if (e.checkVisibility && !e.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+      if (Math.min(b.right, r.right) - Math.max(b.left, r.left) > 0 && Math.min(b.bottom, r.bottom) - Math.max(b.top, r.top) > 0) return true;
+    }
+    return false;
+  };
   /** Puts the toast in free space; returns the area it still covers (0 = clear). */
   const place = (): number => {
     const pe = box.style.pointerEvents;
@@ -172,7 +185,11 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   };
   // Still clear? Something opened under the toast (a menu, a drawer): move, or leave early when there is no room.
   const recheck = (): void => {
-    if (box.hidden || box.classList.contains('fading') || forced) return;
+    if (box.hidden || box.classList.contains('fading')) return;
+    if (forced) {
+      if (!box.classList.contains('toast-chip') && overPanel()) hide(); // a menu opened over a forced plain line: it leaves
+      return;
+    }
     const b = box.getBoundingClientRect();
     const me = { x0: b.left, y0: b.top, x1: b.right, y1: b.bottom };
     const covered = blockers().some((r) => Math.min(me.x1, r.x1) - Math.max(me.x0, r.x0) > 0 && Math.min(me.y1, r.y1) - Math.max(me.y0, r.y0) > 0);
@@ -253,6 +270,17 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     const tryPlace = (): void => {
       if (box.hidden) return;
       if (place() === 0) return reveal();
+      // Tester 19 Dec D (360, a bard line over the Menu tiles): never forced over an open menu or panel. Wait for it to close
+      // (up to the toast's own life after the hold), then the line is dropped rather than covering the menu.
+      if (!action && performance.now() >= waitUntil && overPanel()) {
+        if (performance.now() >= waitUntil + life) {
+          stopPlacing();
+          box.hidden = true;
+          return;
+        }
+        holdTimer = window.setTimeout(tryPlace, 250);
+        return;
+      }
       if (performance.now() >= waitUntil) {
         forced = true; // the screen stayed full: show it on top rather than lose the message
         return reveal();

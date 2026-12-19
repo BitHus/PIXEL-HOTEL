@@ -59,6 +59,12 @@ interface Bubble {
   until: number;
   /** The time fade (in and out); the zoom fade multiplies it when it is drawn. */
   alpha: number;
+  /** The words shown and where the tail is drawn (0..1 of the width), so the tail can follow the speaker. */
+  text: string;
+  tail: number;
+  /** The bubble's own size in world units (the sprite is scaled down from it when it would be wider than the screen). */
+  bw: number;
+  bh: number;
 }
 
 export interface TownBubbles {
@@ -70,26 +76,29 @@ export interface TownBubbles {
   dispose(): void;
 }
 
-function draw(b: Bubble, text: string): { w: number; h: number } {
+function draw(b: Bubble, text: string, tail = 0.5): { w: number; h: number } {
   const lines = wrapBubble(text);
   const longest = Math.max(...lines.map((l) => l.length), 4);
   const w = longest * CHAR_W + PAD * 2;
   const h = lines.length * LINE_H + PAD * 2 + TAIL;
+  b.text = text;
+  b.tail = tail;
   b.canvas.width = w;
   b.canvas.height = h;
   const g = b.canvas.getContext('2d');
   if (g) {
     g.clearRect(0, 0, w, h);
     const bh = h - TAIL;
-    // Warm parchment with a dark warm outline (Endesga 32: #ead4aa fill, #3e2731 ink), a small tail at the bottom middle.
+    // Warm parchment with a dark warm outline (Endesga 32: #ead4aa fill, #3e2731 ink), a small tail under the speaker (`tail` of the width).
+    const tx = Math.round((w * tail) / S) * S;
     g.fillStyle = '#3e2731';
     g.fillRect(S, 0, w - 2 * S, bh);
     g.fillRect(0, S, w, bh - 2 * S);
-    g.fillRect(w / 2 - 3 * S, bh - S, 6 * S, TAIL - S);
+    g.fillRect(tx - 3 * S, bh - S, 6 * S, TAIL - S);
     g.fillStyle = '#ead4aa';
     g.fillRect(2 * S, S, w - 4 * S, bh - 2 * S);
     g.fillRect(S, 2 * S, w - 2 * S, bh - 4 * S);
-    g.fillRect(w / 2 - 2 * S, bh - 2 * S, 4 * S, TAIL - S);
+    g.fillRect(tx - 2 * S, bh - 2 * S, 4 * S, TAIL - S);
     g.fillStyle = '#3e2731';
     g.font = `${10 * S}px 'Pixelify Sans', monospace`;
     g.textAlign = 'center';
@@ -115,12 +124,28 @@ export function bubbleBandAlpha(topY: number, band: number = BUBBLE_GUIDE_BAND_P
 }
 
 /** NB5: the sprite's anchor (0..1 across the bubble; 0.5 = centred over the head) that keeps a bubble `width` px wide inside a
- *  `screen` px wide view when its figure stands at `x`. A figure off the screen keeps the centred bubble; the tail stays on the bubble. */
-export function bubbleAnchorX(x: number, width: number, screen: number, margin = 6): number {
+ *  `screen` px wide view when its figure stands at `x`. A figure off the screen keeps the centred bubble (it is hidden, bubbleOnScreen).
+ *  Tester 19 Dec D: `right` = the px kept free at the right edge (the HUD column next to the bubble); when the bubble does not fit
+ *  with it, the plain margin. The anchor is exact (no clamp): the tail is drawn at bubbleTailX of it, so it points at the speaker. */
+export function bubbleAnchorX(x: number, width: number, screen: number, margin = 6, right = margin): number {
   if (!(width > 0) || x < 0 || x > screen || width + 2 * margin > screen) return 0.5;
-  const left = Math.max(margin, Math.min(screen - margin - width, x - width / 2));
-  return Math.max(0.06, Math.min(0.94, (x - left) / width));
+  const r = width + margin + right > screen ? margin : right;
+  const left = Math.max(margin, Math.min(screen - r - width, x - width / 2));
+  return (x - left) / width;
 }
+
+/** Where the tail sits on a bubble (0..1 of its width) for an anchor: under the speaker, kept on the bubble's straight bottom edge. */
+export function bubbleTailX(anchor: number): number {
+  return Math.max(0.08, Math.min(0.92, anchor));
+}
+
+/** Tester 19 Dec D: a figure off the left or right edge shows no bubble (it would be cut at the edge, its tail pointing at nothing). */
+export function bubbleOnScreen(x: number, screen: number): boolean {
+  return x >= 0 && x <= screen;
+}
+
+/** Tail positions are snapped to steps of this (0..1) so a walking figure redraws its bubble only now and then. */
+const TAIL_STEP = 0.04;
 
 /** DB-5: the top bar (player chip, coin pill, Menu; CSS px from the top) a bubble never hides under. */
 export const BUBBLE_TOP_BAR_PX = 64;
@@ -147,7 +172,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
     sprite.renderOrder = 30;
     sprite.visible = false;
     group.add(sprite);
-    const b: Bubble = { sprite, mat, tex, canvas, target: null, from: 0, until: 0, alpha: 0 };
+    const b: Bubble = { sprite, mat, tex, canvas, target: null, from: 0, until: 0, alpha: 0, text: '', tail: 0.5, bw: 0, bh: 0 };
     // SQ2: zoomed far out the text is unreadably small: the bubble fades by its text's size on screen, read from the drawing camera and
     // the canvas at draw time (no hook to wire; a perspective camera keeps it shown).
     sprite.onBeforeRender = (renderer, _s, camera) => {
@@ -172,13 +197,30 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
         topV.project(camera);
         band = bubbleBandAlpha(((1 - topV.y) / 2) * renderer.domElement.clientHeight);
       }
-      mat.opacity = b.alpha * bubbleZoomAlpha(px) * band;
-      // NB5: a bubble at the screen edge slides inward instead of being cut.
-      if (o.isOrthographicCamera) {
+      let edge = 1;
+      // NB5: a bubble at the screen edge slides inward instead of being cut; its tail moves along so it still points at the speaker
+      // (tester 19 Dec D), it keeps clear of the HUD's right column beside it, and a speaker off the screen shows none.
+      if (o.isOrthographicCamera && renderer.getRenderTarget() === null) {
         const el = renderer.domElement;
+        // Zoomed far in a bubble could be wider than the screen: it shrinks to fit (seen from the next frame on).
+        const ppu = (el.clientHeight * o.zoom) / (o.top - o.bottom);
+        const fit = b.bw > 0 ? Math.min(1, (el.clientWidth - 12) / (b.bw * ppu)) : 1;
+        if (b.bw > 0 && Math.abs(sprite.scale.x - b.bw * fit) > 1e-6) sprite.scale.set(b.bw * fit, b.bh * fit, 1);
         topV.copy(sprite.position).project(camera);
-        sprite.center.x = bubbleAnchorX(((topV.x + 1) / 2) * el.clientWidth, (sprite.scale.x * el.clientHeight * o.zoom) / (o.top - o.bottom), el.clientWidth);
+        const x = ((topV.x + 1) / 2) * el.clientWidth;
+        const hPx = (sprite.scale.y * el.clientHeight * o.zoom) / (o.top - o.bottom);
+        const anchorY = ((1 - topV.y) / 2) * el.clientHeight;
+        const top = anchorY - hPx * (1 - drop);
+        const col = document.querySelector<HTMLElement>('#ui .hud3d-col');
+        const cr = col?.getBoundingClientRect();
+        const right = cr && cr.height > 0 && cr.top < top + hPx && cr.bottom > top ? el.clientWidth - cr.left + 4 : 6;
+        const anchor = bubbleAnchorX(x, (sprite.scale.x * el.clientHeight * o.zoom) / (o.top - o.bottom), el.clientWidth, 6, right);
+        sprite.center.x = anchor;
+        if (!bubbleOnScreen(x, el.clientWidth)) edge = 0;
+        const tail = Math.round(bubbleTailX(anchor) / TAIL_STEP) * TAIL_STEP;
+        if (b.text && Math.abs(tail - b.tail) > 1e-6) draw(b, b.text, tail);
       }
+      mat.opacity = b.alpha * bubbleZoomAlpha(px) * band * edge;
     };
     pool.push(b);
   }
@@ -195,7 +237,9 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
       // The figure's own bubble first, then a free one, then the oldest.
       const b = pool.find((x) => x.target === target) ?? pool.find((x) => !x.sprite.visible) ?? [...pool].sort((x, y) => x.from - y.from)[0]!;
       const { w, h } = draw(b, text);
-      b.sprite.scale.set(w / PX_PER_UNIT, h / PX_PER_UNIT, 1);
+      b.bw = w / PX_PER_UNIT;
+      b.bh = h / PX_PER_UNIT;
+      b.sprite.scale.set(b.bw, b.bh, 1);
       b.target = target;
       b.from = now;
       b.until = now + readingMs(text);

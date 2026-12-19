@@ -71,7 +71,7 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).
     for (const n of o.notes ?? []) box.append(el('div', 'panel-info run-trip-note', n));
-    const row = el('div', 'confirm-buttons');
+    const row = el('div', 'confirm-buttons exit-buttons');
     row.append(textButton('Not yet', () => finish('stay')));
     if (deeper) row.append(textButton('Go deeper (risk it)', () => finish('deeper'), 'run-deeper'));
     const leave = textButton(o.floor < o.maxFloors ? 'Leave (keep bag)' : 'Leave', () => finish('leave'), 'confirm-yes');

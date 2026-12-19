@@ -21,6 +21,9 @@ export interface LabelBox {
 /** Half the pin dot's box (px) a word keeps clear of; and the gap between pin and word. */
 export const TRAVEL_PIN_R = 12;
 export const TRAVEL_LABEL_GAP = 2;
+/** Tester 19 Dec D ('Town park' sat right under the Castle Square pin): another pin keeps the strip just under its dot clear too (its
+ *  tip plus air, px), so a word never reads as the name of the pin above it. */
+export const TRAVEL_PIN_TAIL = 16;
 /** Free px kept between a word and the board's edge. */
 export const TRAVEL_LABEL_EDGE = 3;
 
@@ -28,7 +31,7 @@ const hit = (a: LabelBox, b: LabelBox): boolean => a.x < b.x + b.w && b.x < a.x 
 
 /** Boxes in input order; null = hidden. Earlier inputs win a shared spot (put the important ones first). */
 export function placeTravelLabels(pins: readonly LabelIn[], board: { w: number; h: number }): (LabelBox | null)[] {
-  const dots: LabelBox[] = pins.map((p) => ({ x: p.x - TRAVEL_PIN_R, y: p.y - TRAVEL_PIN_R, w: TRAVEL_PIN_R * 2, h: TRAVEL_PIN_R * 2 }));
+  const dots: LabelBox[] = pins.map((p) => ({ x: p.x - TRAVEL_PIN_R, y: p.y - TRAVEL_PIN_R, w: TRAVEL_PIN_R * 2, h: TRAVEL_PIN_R * 2 + TRAVEL_PIN_TAIL }));
   const placed: LabelBox[] = [];
   const e = TRAVEL_LABEL_EDGE;
   return pins.map((p, i) => {

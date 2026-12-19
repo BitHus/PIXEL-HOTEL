@@ -236,6 +236,12 @@
   white-space: normal;
   color: #2a160c;
 }
+/* Tester 19 Dec D: two matching cards side by side ('Table: Root ale') keep their short line on ONE line, also at 360 px. */
+#ui .orders-strip.learn .matching-order .orders-verb:not([hidden]) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 /* Going to the tap / pouring: the card calms down (nothing to tap); the hold prompt shows by the tap. */
 #ui .orders-strip.learn .orders-chip[data-state='queued'],
 #ui .orders-strip.learn .orders-chip[data-state='pouring'] { background: linear-gradient(180deg, #f4e8c8 0%, #e0c79a 100%); }
