@@ -44,6 +44,24 @@
       "move": "long_charge",
       "reachMult": 1.3,
       "line": "an old ram whose charge runs longer"
+    },
+    {
+      "kind": "ash_bowman",
+      "name": "Cinder Elder",
+      "hpMult": 1.5,
+      "hitPlus": 1,
+      "move": "quick_rest",
+      "restMult": 0.7,
+      "line": "an old bowman that nocks its next arrow sooner"
+    },
+    {
+      "kind": "laser_sentinel",
+      "name": "Watcher Elder",
+      "hpMult": 1.4,
+      "hitPlus": 1,
+      "move": "long_beam",
+      "reachMult": 1.25,
+      "line": "an old ruin eye whose beam reaches further"
     }
   ]
 }

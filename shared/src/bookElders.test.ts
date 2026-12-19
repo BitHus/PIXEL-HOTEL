@@ -6,6 +6,7 @@ import { weekStartMs } from './cravings.ts';
 import { finishRun, startRun } from './dungeon/bank.ts';
 import { ELDERS, elderTypeOf } from './dungeon/elders.ts';
 import type { DungeonRun, Enemy } from './dungeon/run.ts';
+import { newDodgeState } from './dungeon/ranged.ts';
 import { step } from './dungeon/step.ts';
 import { B, enemyAt, testRun } from './dungeon/testRun.ts';
 import { createNewPlayer } from './newPlayer.ts';
@@ -56,6 +57,22 @@ describe('BOOK ELDERS: the run remembers elders met and felled', () => {
     const { elderMet: _m, elderKills: _k, ...old } = done;
     const s2 = finishRun(state, old, 2)!;
     expect(Object.keys(s2.player.seen).some((k) => k.startsWith('elder:'))).toBe(false);
+  });
+});
+
+describe('BOOK ELDERS 19 Dec D: the Cinder Elder (bowman) and the Watcher Elder (sentinel)', () => {
+  it('a ranged elder that noticed the player is met, felled it counts for its own kind, and the Book names it', () => {
+    const at = { x: 3 * B + 16, y: 3 * B + 16 };
+    const seen = step({ ...testRun({ at, enemies: [elder(enemyAt(1, at.x + 144, at.y, 'ash_bowman', 99)), elder(enemyAt(2, at.x, at.y + 96, 'laser_sentinel', 99))] }), dodge: newDodgeState() }, [], 100, () => 0.5);
+    expect([...(seen.elderMet ?? [])].sort()).toEqual(['ash_bowman', 'laser_sentinel']);
+    expect(seen.elderKills).toBeUndefined();
+    const bow = fell(elder(enemyAt(1, 0, 0, 'ash_bowman')));
+    expect(bow.enemies).toHaveLength(0);
+    expect(bow.elderKills).toEqual({ ash_bowman: 1 });
+    let book = addSeen({}, elderKey('ash_bowman'), 2, 1);
+    book = addSeen(book, elderKey('laser_sentinel'), 0, 1);
+    if (!ELDER_ENABLED) return;
+    expect(elderBookLines(book)).toEqual(['Cinder Elder: felled 2 times.', 'Watcher Elder: met in the crypt.']);
   });
 });
 
