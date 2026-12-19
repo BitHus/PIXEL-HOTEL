@@ -132,6 +132,8 @@ export const REGULAR_SEE_YOU_EVERY = 2;
 export const REGULAR_EVENING_HOUR_UTC = 18;
 /** IDEAS B5 THEY NOTICE (regularRemark.ts): a regular from this many visits on remarks once on a worn piece of this rank or better. */
 export const REGULAR_REMARK_MIN_VISITS = 2;
+/** BIG-TAV-2 slice 1 (regularWorldAsk.ts): a place regular from this many visits on names one thing from today's world, once a UTC day. */
+export const REGULAR_WORLD_ASK_MIN_VISITS = 2;
 /** IDEAS B8 A REGULAR POINTS (regularHint.ts): on a busy night a regular who knows you (this many visits) and was already served names the
  *  most urgent order (one that already called out), once per regular per visit and once per waiting guest. A hint only: no money, no rng. */
 export const REGULAR_HINT_MIN_VISITS = 2;

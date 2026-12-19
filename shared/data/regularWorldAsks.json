@@ -1,0 +1,46 @@
+{
+  "_doc": "BIG-TAV-2 slice 1 (coder 19 Dec): the place regulars' asks tied to today's world (regularWorldAsk.ts). Fills: {ore} {depth} {item} {thing} {twist} {crop} {dish}. thanks may use {item}. gift = given ONCE per regular, on the first thing brought back.",
+  "asks": {
+    "brannoc_flint": {
+      "ask": [
+        "Today's {ore} seam runs at depth {depth}. Bring me back a lump of {item}? I like to see a good seam.",
+        "Word from the lift: {ore} at depth {depth} today. Show me a bit of {item} when you're up again?"
+      ],
+      "thanks": ["Ha! Proper {item}, that is. You read the seam like a cutter.", "Look at the shine on that {item}. The mine likes you."],
+      "already": "Oh, you've a lump of {item} on you already! Lovely.",
+      "gift": { "coal": 3 },
+      "giftLine": "Here, three lumps of coal for your stove. Miner's thanks."
+    },
+    "nell_brackwater": {
+      "ask": [
+        "The tide's washing {thing} up on South Beach today. Fetch it for me? I keep what the sea gives back.",
+        "Low tide down at South Beach, and {thing} is coming in with it. Bring it to me, love?"
+      ],
+      "thanks": ["Oh, {thing}! Still smells of the sea. Thank you, love.", "That's the one. The sea was kind to you today."],
+      "already": "Oh, you've got {thing} on you already! Lovely.",
+      "gift": { "cork_float": 2 },
+      "giftLine": "Take two spare cork floats of mine. They bob true."
+    },
+    "odo_lantry": {
+      "ask": [
+        "It's a {twist} day in the crypt. Mind yourself. Bring me back a crypt shard? They glow by my lamp.",
+        "Word from the crypt: a {twist} day. Clear it and bring me a crypt shard? I'll keep the candle lit."
+      ],
+      "thanks": ["A crypt shard, still humming. You came back whole, that's the best part.", "Ooh, it glows. Sit down, you've earned a rest."],
+      "already": "And you've a crypt shard on you already! Lovely.",
+      "gift": { "cloth": 2 },
+      "giftLine": "Old crypt cloth, washed and dry. Good for cushions."
+    },
+    "fenna_dibble": {
+      "ask": [
+        "Your {crop} plants are coming up on your land, I hear. Bring me the first {crop} when it's ripe?",
+        "Guests crave {dish} this week. Grow a {crop} on your land and bring it to me?"
+      ],
+      "thanks": ["A {crop}, fresh from your land! Look at the colour on it.", "Lovely {crop}. You've good soil out there."],
+      "already": "Oh, you've a {crop} on you already! Lovely.",
+      "gift": { "turnip_seed": 3 },
+      "giftLine": "Seeds from my own beds. They come up quick."
+    }
+  },
+  "things": { "old_boot": "an old boot", "cork_float": "a cork float", "driftwood": "a bit of driftwood", "shell": "a pretty shell" }
+}
