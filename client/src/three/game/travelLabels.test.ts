@@ -41,9 +41,9 @@ describe('placeTravelLabels', () => {
       { x: 50, y: 42, w: 80 }, // Your tavern (here: placed first)
       { x: 78, y: 12, w: 76 }, // Grand Hotel
       { x: 50, y: 18, w: 92 }, // Castle Square
-      { x: 22, y: 36, w: 66 }, // Your land
+      { x: 20, y: 58, w: 66 }, // Your land (moved while the park is on)
       { x: 78, y: 62, w: 76 }, // Mine tunnel
-      { x: 36, y: 28, w: 72 }, // Town park
+      { x: 24, y: 28, w: 72 }, // Town park
       { x: 52, y: 88, w: 66 }, // The crypt
     ];
     for (const bw of [356, 304]) {
@@ -59,6 +59,31 @@ describe('placeTravelLabels', () => {
           expect(overlap(b, { x: q.x - 12, y: q.y, w: 24, h: 12 + 16 })).toBe(false);
         });
       });
+    }
+  });
+
+  it('tester 19 Dec R3 M1: the town park word (two lines while locked) sits right under its own picture (412 and 360 px phones)', () => {
+    // travelMap3d.ts with the park on: LAYOUT + PARK_PIN (24 / 28) + Your land moved to 20 / 58; pictures PIC_R 22, no tail.
+    const pins = [
+      { x: 50, y: 42, w: 80, h: 16 }, // Your tavern (here: placed first)
+      { x: 78, y: 12, w: 76, h: 16 }, // Grand Hotel
+      { x: 50, y: 18, w: 92, h: 16 }, // Castle Square
+      { x: 20, y: 58, w: 66, h: 16 }, // Your land
+      { x: 78, y: 62, w: 110, h: 32 }, // Mine tunnel (locked)
+      { x: 24, y: 28, w: 110, h: 32 }, // Town park (locked)
+      { x: 52, y: 88, w: 110, h: 32 }, // The crypt (locked)
+    ];
+    for (const bw of [356, 304]) {
+      const bh = 430;
+      const at = pins.map((p) => ({ x: (p.x / 100) * bw, y: (p.y / 100) * bh, w: p.w, h: p.h }));
+      const out = placeTravelLabels(at, { w: bw, h: bh }, { r: 22, tail: 0, self: true });
+      const park = out[5];
+      expect(park).not.toBeNull();
+      if (!park) return;
+      const p = at[5]!;
+      expect(park.y).toBeGreaterThan(p.y);
+      expect(park.x).toBeLessThan(p.x);
+      expect(park.x + park.w).toBeGreaterThan(p.x);
     }
   });
 

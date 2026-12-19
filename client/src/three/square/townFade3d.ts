@@ -48,8 +48,10 @@ export function blockHides(was: boolean, boxes: readonly Box3u[], at: { x: numbe
 
 /** SQ2 ARCH ROOFS: while the avatar stands within this many cells of the arch arrival, ... */
 export const ARCH_FADE_AVATAR_CELLS = 3;
-/** ... every block with a house on the camera side of it within this many cells (box edge, on the ground) is see-through too. */
-export const ARCH_FADE_CELLS = 5;
+/** ... every block with a house on the camera side of it within this many cells (box edge, on the ground) is see-through too.
+ * TESTER 19 DEC R3 M6: the arrival moved 4 rows north out of the gatehouse (row 28); the guard and gate keeper's houses now stand 5.4
+ * cells away (were 1.4), so 6 keeps the same two blocks fading. */
+export const ARCH_FADE_CELLS = 6;
 
 /**
  * SQ2 (the first view looks north up Gate street): the house roofs by the arch stand between the camera and the street you arrive on

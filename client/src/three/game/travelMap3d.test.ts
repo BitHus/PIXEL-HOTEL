@@ -101,7 +101,7 @@ describe('travelRoads', () => {
   const square = { status: 'Market stalls', here: false };
   it('connects Town park to the west road of Castle Square and leaves the old lake alone', () => {
     const roads = travelRoads(travelPins(cards, true, null, square, () => true, true), true);
-    expect(roads).toContain('M50 18 L36 28');
+    expect(roads).toContain('M50 18 L24 28');
     expect(roads).toContain('M50 42 L50 18');
     expect(roads).not.toContain('M50 42 L22 72');
     expect(roads).toContain('M50 42 L20 58');

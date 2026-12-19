@@ -91,6 +91,8 @@ export interface WorkshopPanel {
   refresh(player: Player): void;
   /** Turns to a tab (CS3: The Square Anvil opens the Forge tab). */
   setTab(t: WorkshopTab): void;
+  /** TESTER 19 DEC R3 M4: a line said under the recipe just made (a jewel's own line); a toast stays hidden while the panel fills the screen. */
+  say(recipeId: string, text: string): void;
 }
 
 const SLOT_ICON: Record<GearSlot, IconName> = { weapon: 'sword', armor: 'armor', pickaxe: 'pickaxe', axe: 'axe', shovel: 'shovel', hoe: 'shovel', rod: 'rod', bucket: 'glass' };
@@ -195,6 +197,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   shell.body.append(list);
   let tab: WorkshopTab = 'crafting';
   let lanternFirst = false;
+  let said: { recipe: string; text: string } | null = null;
   let player: Player | null = null;
   const benchTry = hooks.benchTry;
   const bench = benchTry
@@ -203,6 +206,7 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
   const setTab = (next: WorkshopTab, fromCopper = false): void => {
     tab = next;
     lanternFirst = fromCopper;
+    said = null;
     draw();
     shell.body.scrollTop = 0;
   };
@@ -245,6 +249,12 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       needs.append(part);
     }
     info.append(makesStyle(r) ? el('div', 'catalog-name', recipeName(r)) : rankName('div', 'catalog-name', recipeName(r), r.makes), el('div', 'catalog-sub', kind), needs);
+    if (said?.recipe === r.id) {
+      const line = el('div', 'catalog-sub workshop-said', said.text);
+      line.setAttribute('role', 'status');
+      line.style.color = 'var(--ui-accent)';
+      info.append(line);
+    }
     // On the Forge tab this is only a link. Even a fully stocked preview never offers Craft or Max.
     if (preview) {
       row.append(iconSlot(icon), info, textButton('View recipe', preview));
@@ -253,6 +263,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
     const owned = makesStyle(r) && p.unlockedStyles.includes(styleKey(r.makesKind, r.makes));
     const b = textButton(owned ? 'Owned' : 'Craft', () => hooks.craft(r));
     b.disabled = owned || !ok;
+    // TESTER 19 DEC R3 M3: a Craft you CAN do is the lit primary button (the Lantern Dark plain button is see-through and read as
+    // disabled next to the solid dark disabled one).
+    b.classList.toggle('primary', !b.disabled);
     row.classList.toggle('missing', !owned && !ok);
     // GP3-2: Max makes every copy the bag allows in one tap (furniture only; a style is made once).
     const most = maxCrafts(r, p.materials, owned);
@@ -468,5 +481,9 @@ export function createWorkshopPanel(parent: HTMLElement, hooks: WorkshopHooks): 
       redraw();
     },
     setTab,
+    say(recipeId, text) {
+      said = { recipe: recipeId, text };
+      redraw();
+    },
   };
 }

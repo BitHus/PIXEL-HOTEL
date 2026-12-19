@@ -6,6 +6,11 @@
 
 # NOTES
 
+## TESTER 19 DEC ROUND 3 (coder fix/round3-19dec; list in docs/FIXLIST.md)
+- PRECIOUS ASK: client/src/three/game/preciousAsk3d.ts askPrecious(ui, id) + PRECIOUS_LINE_TOAST is the ONE precious question, used by the room (blockPlay3d.ts) and the land (realm3d.ts actNow place: tap = ask, quiet repeat / slide = refused silently, walk retry = no second ask). A precious place never calls undo.note.
+- WORKSHOP SAY: ui/workshopPanel.ts say(recipeId, text) shows a line under that recipe row until the tab changes (a toast is dropped behind the full-screen panel). A Craft you can do carries .primary.
+- Square arrival row 28 (stalls.json square.arrival); travel map PARK_PIN 24 / 28; guide 'square' step pins 'square' off the square (progress3d.ts squarePin); garden-door peek pad DOOR_PEEK_PAD 40; look tool e2e/tools/r3-check-19dec.mjs <port> <outdir>.
+
 17 Dec. Matching orders retain destinations during early service. The mixed result stays for three seconds unless a replay starts. The night card groups goals and best time. Mobile reward and cooking actions have a separate row. Wide bar bays reuse the existing wall batch.
 
 17 Dec, At the hatch. Empty remembered dish slots reuse hatchSupper and the real stove walk. The order tray takes priority. A successful load dispatches one pass bell via hatchStocked, including bulk stock. brewBubbles reuses the particle pool with a ceiling of eight per second and respects reduced motion. kitchenShell keeps the herbs and utensils within the existing wall batches. Desktop and mobile Chromium checked the kitchen at two angles. Audio verified through dispatched cues.
