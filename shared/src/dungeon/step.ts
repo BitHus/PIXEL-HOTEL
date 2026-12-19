@@ -142,6 +142,8 @@ function cloneRun(run: DungeonRun): DungeonRun {
     lost: { ...run.lost },
     kills: { ...run.kills },
     met: [...run.met],
+    ...(run.elderMet ? { elderMet: [...run.elderMet] } : {}),
+    ...(run.elderKills ? { elderKills: { ...run.elderKills } } : {}),
     events: [],
   };
 }
@@ -612,6 +614,12 @@ function bankBag(r: DungeonRun): void {
   r.bag = emptyRunBag();
 }
 
+/** BOOK ELDERS (19 Dec): an elder of this kind noticed the player (met) or was felled; finishRun writes it to Player.seen. */
+function noteElder(r: DungeonRun, kind: string, felled: boolean): void {
+  if (!r.elderMet?.includes(kind)) r.elderMet = [...(r.elderMet ?? []), kind];
+  if (felled) r.elderKills = { ...r.elderKills, [kind]: (r.elderKills?.[kind] ?? 0) + 1 };
+}
+
 function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   const p = r.player;
   r.enemies = r.enemies.filter((x) => x.id !== e.id);
@@ -626,6 +634,7 @@ function kill(r: DungeonRun, e: Enemy, rng: Rng): void {
   const type = enemyTypeOf(e);
   r.kills[type] = (r.kills[type] ?? 0) + 1;
   if (!r.met.includes(type)) r.met.push(type);
+  if (e.elder) noteElder(r, e.kind, true); // BOOK ELDERS: felled
   gainRunXp(r, xp);
   if (e.mimic) addLoot(r, rollLoot(getLootTable('golden_chest'), rng));
   if (e.kind === 'bone_king') addLoot(r, rollLoot(getLootTable('boss'), rng));
@@ -1053,6 +1062,7 @@ function chase(r: DungeonRun, e: Enemy, grid: NavGrid, rng: Rng): void {
   // It noticed the player: this enemy type is met (the Book, step 9e).
   const type = enemyTypeOf(e);
   if (!r.met.includes(type)) r.met.push(type);
+  if (e.elder) noteElder(r, e.kind, false); // BOOK ELDERS: met
   if (d <= ENEMY_STOP_PX) return;
   const move = (stats.speed * elderSpeedMult(e) * (mood?.enemySpeed ?? 1) * TICK) / 1000; // C-C: a Moss Elder creeps faster
   const wander = elderWander(e); // C-C: a Pale Elder never flutters off course
