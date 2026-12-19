@@ -353,7 +353,7 @@ describe('SH1 + SH4 dyes and stained glass: no faucet, no loop', () => {
     for (const r of itemRecipes.filter((x) => x.makes.endsWith('_glass'))) {
       for (const q of RECIPES) expect(Object.keys(q.inputs), q.id).not.toContain(r.makes);
     }
-    const stained = new Set(BLOCK_TYPES.filter((b) => b.crafted && !b.jewel).map((b) => b.id)); // RB2: rimed_glass is a land work, not stained glass
+    const stained = new Set<string>(BLOCK_TYPES.filter((b) => b.crafted && !b.jewel).map((b) => b.id)); // RB2: rimed_glass is a land work, not stained glass
     for (const r of itemRecipes) for (const id of Object.keys(r.inputs)) expect(stained.has(id), `${r.id} uses ${id}`).toBe(false);
   });
   it('stained glass: crafted only (no seed, no catalog, no pack), and breaking it pays no gems', () => {
