@@ -1,5 +1,5 @@
 {
-  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (worn) or a rare-or-better block placed in the tavern (block), once per regular per piece. {piece} = the clothing or block name. busy = IDEAS B8 (regularHint.ts): a served regular points at the most urgent order on a busy night, {item} = the order. Words only, no money.",
+  "_note": "IDEAS B5 THEY NOTICE (regularRemark.ts): what a regular says, sitting down, about a rare-or-better piece you wear (worn) or a rare-or-better block placed in the tavern (block), once per regular per piece. {piece} = the clothing or block name. busy = IDEAS B8 (regularHint.ts): a served regular points at the most urgent order on a busy night, {item} = the order. chat = IDEAS B4 (regularChat.ts): two served regulars in the tavern at once trade one opener and one reply per visit, {name} = the other one's call name. Words only, no money.",
   "worn": {
     "rare": [
       "Is that a {piece}? Suits you.",
@@ -38,5 +38,11 @@
     "Psst - the {item} over there has waited longest.",
     "Don't forget the {item}, friend. They've been patient.",
     "Busy night! I'd do that {item} next, if I were you."
+  ],
+  "chat": [
+    ["Evening, {name}! Same as always?", "Same as always, {name}. Some things shouldn't change."],
+    ["{name}! Didn't see you come in.", "Quiet as a mouse, me. Cheers, {name}."],
+    ["How's the work, {name}?", "Long days, good ale. Can't complain."],
+    ["Save me a bite of that, {name}.", "Not a chance, {name}. Order your own!"]
   ]
 }

@@ -245,6 +245,14 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       window.clearTimeout(gradeTimer);
       gradeTimer = window.setTimeout(() => (grade.hidden = true), GRADE_SHOW_MS);
     },
+    /** TAVERN 19 DEC C: what of the gauge is on screen now (cue pill, glass, grade word; viewport CSS px), so name tags keep clear (tagDodge.ts). */
+    screenRects(): DOMRect[] {
+      if (box.hidden) return grade.hidden ? [] : [grade.getBoundingClientRect()];
+      const out = [glass.getBoundingClientRect()];
+      if (cue.textContent) out.push(cue.getBoundingClientRect());
+      if (!grade.hidden) out.push(grade.getBoundingClientRect());
+      return out;
+    },
     /** PERFECT STREAK (look only): perfect pours in a row this session. */
     get streak(): number {
       return streak;

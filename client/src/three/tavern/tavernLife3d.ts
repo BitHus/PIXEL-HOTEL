@@ -326,7 +326,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
-  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds });
+  // TAVERN 19 DEC C: name tags keep clear of the pour gauge (`pour` is made below; avoid() runs only from update()).
+  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects() });
   // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
   const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
@@ -937,6 +938,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   return {
     store,
     pour,
+    /** TAVERN 19 DEC C: the regulars' name tags (e2e looks call say()). */
+    regulars,
     panels,
     // T14-2. The garden shortcut is a visit, never a request to collect or start a batch.
     async visitKitchen(crop: CropId) {

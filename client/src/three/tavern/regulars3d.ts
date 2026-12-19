@@ -12,6 +12,7 @@ import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
+import { type Box, tagDodgeX } from './tagDodge.ts';
 import type { TavernStore } from './tavernStore.ts';
 
 export interface Regulars3dHooks {
@@ -23,6 +24,8 @@ export interface Regulars3dHooks {
   headOf(id: number): THREE.Vector3 | null;
   /** The ids guests can order now (menu rows on and in stock). */
   menuIds(): string[];
+  /** TAVERN 19 DEC C: screen rects (viewport CSS px) a tag keeps clear of (the pour gauge); a tag slides aside or hides (tagDodge.ts). */
+  avoid?(): readonly Box[];
 }
 
 /** A tiny pixel crown (inline SVG, 7 x 5 px art, crisp), so no font glyph is needed. Class hooks for the artist: regular-tag, regular-crown, regular-name. */
@@ -52,6 +55,8 @@ const BAND_READ_MS = 500;
 const LINE_CSS = 'display:block;white-space:normal;width:max-content;max-width:min(200px,70vw);margin:0 auto 3px;font-size:12px;line-height:1.25;color:#fff;text-align:center';
 /** How long a line waits for its tag to appear (the say event can come a step before the tag is made), ms. */
 const LINE_WAIT_MS = 2000;
+/** TAVERN 19 DEC C: lines said within this many ms of each other count as one batch (one tavern step): the later one waits its turn. */
+const SAME_BATCH_MS = 250;
 const TAG_CSS = 'position:absolute;transform:translate(-50%,-100%);white-space:nowrap;font:inherit;font-size:12px;line-height:1;padding:2px 5px;border-radius:6px;background:rgba(24,20,37,0.78);color:#feae34;pointer-events:none';
 
 export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
@@ -60,7 +65,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   ui.append(layer);
   const tags = new Map<number, HTMLElement>();
   /** TAVERN 19 DEC B: per guest id, the line shown in the tag and until when (performance.now ms); `at` = when it was said. */
-  const lines = new Map<number, { text: string; at: number; until: number }>();
+  const lines = new Map<number, { text: string; at: number; said: number; until: number }>();
   /** T13B-14 (tester 13 Dec B: a regular's name tag sat over the OPEN sign): the top bar's bottom, read twice a second like the world marks. */
   let band = 0;
   let bandAt = -Infinity;
@@ -188,12 +193,23 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     /** TAVERN 19 DEC B: a regular said a line (a tavern 'say' event): it shows in their name tag, above the name, at reading pace. */
     say(guestId: number, text: string): void {
       const now = performance.now();
-      lines.set(guestId, { text, at: now, until: now + readingMs(text) });
+      // TAVERN 19 DEC C (B4 chat, friend lines): a line said in the same batch as another regular's waits for that one to be read,
+      // so an opener and its reply show one after the other (never two said lines at once).
+      let start = now;
+      for (const [id, l] of lines) if (id !== guestId && now - l.said < SAME_BATCH_MS) start = Math.max(start, l.until);
+      lines.set(guestId, { text, at: start, said: now, until: start + readingMs(text) });
     },
     /** Every frame: the tags follow the heads. */
     update(): void {
       if (waiting.length > 0) flushWaiting();
       const nowMs = performance.now();
+      // TAVERN 19 DEC C: the pour gauge's rects in layer px (read once a frame, only while the gauge shows and a tag is out).
+      const avoidRaw = tags.size > 0 ? (h.avoid?.() ?? []) : [];
+      let avoid: Box[] = [];
+      if (avoidRaw.length > 0) {
+        const o = layer.getBoundingClientRect();
+        avoid = avoidRaw.map((r) => ({ left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top }));
+      }
       for (const [id, l] of lines) if (!tags.has(id) && nowMs - l.at > LINE_WAIT_MS) lines.delete(id);
       for (const [id, tag] of tags) {
         const head = h.headOf(id);
@@ -224,10 +240,22 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         tag.style.display = '';
         const said = lines.get(id);
         if (said && said.until <= performance.now()) lines.delete(id);
-        showLine(tag, said && said.until > performance.now() ? said.text : null);
+        showLine(tag, said && said.at <= nowMs && said.until > performance.now() ? said.text : null);
         const hearts = tag.querySelector<HTMLElement>('.regular-hearts');
         if (hearts) hearts.style.display = (heartsUntil.get(id) ?? 0) > performance.now() ? '' : 'none';
-        tag.style.left = `${Math.round(tagLeft(x, tag.offsetWidth, w))}px`;
+        let cx = tagLeft(x, tag.offsetWidth, w);
+        if (avoid.length > 0) {
+          // The tag hangs from its bottom centre (translate -50%, -100%).
+          const tw = tag.offsetWidth;
+          const th = tag.offsetHeight;
+          const dx = tagDodgeX({ left: cx - tw / 2, right: cx + tw / 2, top: y - th, bottom: y }, avoid, w);
+          if (dx === null) {
+            tag.style.display = 'none';
+            continue;
+          }
+          cx += dx;
+        }
+        tag.style.left = `${Math.round(cx)}px`;
         tag.style.top = `${Math.round(y)}px`;
       }
     },

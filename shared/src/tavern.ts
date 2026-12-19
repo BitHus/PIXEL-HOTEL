@@ -138,6 +138,8 @@ export interface Guest {
   hinted?: true;
   /** IDEAS B8: a regular already named this guest's waiting order (runtime, no SAVE bump). */
   pointedAt?: true;
+  /** IDEAS B4 (regularChat.ts): this regular already chatted with another regular this visit (runtime, no SAVE bump). */
+  chatted?: true;
 }
 
 /** What a guest left on a table spot. It blocks the seat until the coins are taken and the dish is cleared. */
