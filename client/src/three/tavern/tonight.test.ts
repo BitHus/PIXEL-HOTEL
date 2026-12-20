@@ -1,6 +1,6 @@
 import { regularRows } from '@pixel-hotel/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { requestedFinds, tonightRows } from './tonight.ts';
+import { jointShortfall, requestedFinds, tonightRows } from './tonight.ts';
 
 const monday = Date.UTC(2026, 11, 21);
 const visit = { count: 1, firstSeenAt: 1 };
@@ -76,6 +76,35 @@ describe('Tonight in the Regulars fold', () => {
 describe('Request evenings', () => {
   const second = { ...visit, count: 2 };
   const returning = { 'regular:hob_wicket': second, 'regular:tam_rook': second };
+
+  it('updates the shared shortfall for Hob and Tam without spending, reserving or starting either recipe', () => {
+    const run = vi.fn();
+    const { today } = tonightRows(monday, returning, regularRows(returning, []), [], () => ({ label: 'Recipe', run }));
+    const bag = Object.freeze({ turnip: 2, potato: 2 });
+    expect(jointShortfall(today, bag)).toBe('For both recipes, add 1 Potato + 1 Turnip.');
+    expect(jointShortfall(today, { turnip: 3, potato: 2 })).toBe('For both recipes, add 1 Potato.');
+    expect(jointShortfall(today, { turnip: 2, potato: 3 })).toBe('For both recipes, add 1 Turnip.');
+    expect(jointShortfall(today, { turnip: 3, potato: 3 })).toBe('');
+    expect(jointShortfall(today, { turnip: 1, potato: 2 })).toBe('');
+    expect(jointShortfall(today, { ...bag, root_ale: 1 })).toBe('');
+    expect(run).not.toHaveBeenCalled();
+  });
+
+  it('only compares two distinct requests needing new batches, even if a skill saved all the crops', () => {
+    const bag = { turnip: 2, potato: 2 };
+    const recipe = { label: 'Recipe', run: vi.fn() };
+    const { today } = tonightRows(monday, returning, regularRows(returning, []), [], () => recipe);
+    const [hob, tam] = today;
+    expect(jointShortfall([hob!, hob!], bag)).toBe('');
+    expect(jointShortfall([...today, tam!], bag)).toBe('');
+    expect(jointShortfall([{ ...hob!, action: undefined }, tam!], bag)).toBe('');
+    for (const label of ['Check stove', 'Check barrel', 'Collect', 'Put on menu', 'To hatch', 'To taps']) {
+      expect(jointShortfall([{ ...hob!, action: { ...recipe, label } }, tam!], bag)).toBe('');
+    }
+    const mixed = { ...returning, 'regular:tam_rook': visit };
+    const one = tonightRows(monday, mixed, regularRows(mixed, []), [], () => recipe);
+    expect(jointShortfall(one.today, bag)).toBe('');
+  });
 
   it('puts a request first and keeps two guests distinct when they want the same drink', () => {
     const mixed = { ...returning, 'regular:hob_wicket': { ...visit, count: 3 } };

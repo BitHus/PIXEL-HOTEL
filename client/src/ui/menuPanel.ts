@@ -60,6 +60,9 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
     shell.tabs,
     [['serve', 'food', 'Serve'], ['menu', 'journal', 'Menu']] as const,
     (t) => {
+      // The till can reopen on Menu after a recipe trip. Re-selecting that tab
+      // should leave the player at the open Regulars list, not jump to the taps.
+      if (t === 'menu' && t === tab && shell.body.querySelector('.menu-more[open] .regulars-fold[open]')) return;
       tab = t;
       draw();
       shell.body.scrollTop = 0;

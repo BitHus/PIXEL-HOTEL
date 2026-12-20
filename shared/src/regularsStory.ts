@@ -167,8 +167,10 @@ export function usualReply(hit: boolean, n: number): string {
 const nameFill = (line: string, itemName: string): string => line.replace('{item}', itemName.charAt(0).toLowerCase() + itemName.slice(1));
 
 /** The words of a request: asked on arrival ('ask'), said when they order it ('order'), thanks when served ('thanks'). */
-export function requestLine(moment: 'ask' | 'order' | 'thanks', itemName: string, n: number): string {
-  return nameFill(pick(TALK.request[moment], n), itemName);
+export function requestLine(moment: 'ask' | 'order' | 'thanks', itemName: string, visits: number): string {
+  // Count eligible visits. Using visits directly would always pick the same line from a pair on visits 2, 4, 6.
+  const occasion = Math.max(0, Math.floor(visits / REGULAR_REQUEST_EVERY) - 1);
+  return nameFill(pick(TALK.request[moment], occasion), itemName);
 }
 
 /** Slice A: where the makings of an asked item come from, in the regular's data (askHints), or null. */

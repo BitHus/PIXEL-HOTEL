@@ -119,6 +119,19 @@ describe('friendship (Player.seen, no SAVE bump)', () => {
     expect(requestLine('ask', 'Potato stew', 0)).toBe('Could you make potato stew one day?');
   });
 
+  it('varies the words on request visits even when the same dish is still missing', () => {
+    const due = [1, 2, 3].map(n => n * REGULAR_REQUEST_EVERY);
+    for (const n of due) expect(requestDue(visits(hob.id, n), hob)).toBe('potato_stew');
+    const lines = (moment: 'ask' | 'order' | 'thanks') => due.map(n => requestLine(moment, 'Potato stew', n));
+    expect(new Set(lines('ask')).size).toBe(3);
+    for (const moment of ['order', 'thanks'] as const) {
+      const [first, second, third] = lines(moment);
+      expect(second).not.toBe(first);
+      expect(third).not.toBe(second);
+    }
+    for (const line of [...lines('ask'), ...lines('order')]) expect(line).toContain('potato stew');
+  });
+
   it('the story is told one step per heart, the last step gives the keepsake once through the ledger (no gems, no gold)', () => {
     let s: GameState = withAle();
     s = { ...s, player: { ...s.player, seen: { ...s.player.seen, ...visits('hob_wicket', 1) } } };

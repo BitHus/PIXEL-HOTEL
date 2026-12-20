@@ -11,10 +11,9 @@
 // one live group with userData.poke, moved by room/interactive3d.ts. The other moving parts are live groups (room/rareFindLife3d.ts).
 // Budget per piece (clawShelf2.test.ts): <= 10 calls, <= 2,400 triangles.
 import * as THREE from 'three';
-import { matLook } from '../kit.ts';
-import { brass, bx, cy, glass, glow, ring, rod, type Build } from './common.ts';
+import { brass, bx, cy, glow, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { cyX, disc, dot, ex, plush, starPts } from './chunky2.ts';
+import { charmHook, cyX, disc, dot, ex, plush, starPts } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
@@ -37,18 +36,23 @@ function face(p: THREE.Object3D, y: number, z: number, gap = 0.1, r = 0.036): vo
   }
 }
 
-// ---- PLUSH SLIME (common, squish on tap): a squat glossy lime drop with a curled tip, a pale belly shine, big eyes and a small smile. ----
+// ---- PLUSH SLIME (common, squish on tap): a stuffed forest wool drop with a curled tip, a stitched belly and a small smile. ----
 const plushSlime: Build = (g) => {
-  const goo = matLook('lime', { rough: 0.3 });
-  cy(g, 0.3, 0.32, 0.012, goo, 0.04, 0, 0.04, 14); // a glossy puddle it sits in (static)
+  const wool = 'forest';
+  cy(g, 0.3, 0.32, 0.012, 'pine', 0.04, 0, 0.04, 14); // rolled felt base
   const S = live(g, 0, 0.012, 0, { poke: 'squish' });
-  sph(S, 0.3, goo, 0, 0.21, 0).scale.set(1.15, 0.68, 1.05);
-  sph(S, 0.17, goo, 0, 0.38, -0.02).scale.set(1, 0.9, 1);
-  const tip = cy(S, 0.0, 0.09, 0.16, goo, 0, 0.47, -0.04, 8);
+  sph(S, 0.3, wool, 0, 0.21, 0).scale.set(1.15, 0.68, 1.05);
+  sph(S, 0.17, wool, 0, 0.38, -0.02).scale.set(1, 0.9, 1);
+  const tip = cy(S, 0.0, 0.09, 0.16, wool, 0, 0.47, -0.04, 8);
   tip.rotation.z = -0.35;
-  dot(S, 0.07, glass('white', 0.55), -0.14, 0.36, 0.16).scale.set(1.3, 0.8, 0.6); // the shine
-  face(S, 0.3, 0.27, 0.1, 0.042);
-  bx(S, 0.08, 0.02, 0.02, 'forest', 0, 0.22, 0.3, 0); // the smile
+  // The undyed felt bib makes the eyes readable on the shadow side of the hall.
+  sph(S, 0.235, 'cream', 0, 0.27, 0.21).scale.set(1, 0.59, 0.55);
+  for (const x of [-0.06, 0, 0.06]) {
+    const z = x ? 0.307 : 0.313;
+    rod(S, [x - 0.011, 0.138, z - 0.012], [x + 0.011, 0.17, z], 0.009, 'sand', 5);
+  }
+  face(S, 0.3, 0.32, 0.1, 0.042);
+  bx(S, 0.08, 0.02, 0.02, 'night', 0, 0.22, 0.33, 0); // the smile
 };
 
 // ---- PLUSH DUCK (common): a round butter duckling, an orange bill and feet, stub wings, a little curl of a tail. ----
@@ -69,7 +73,7 @@ const plushDuck: Build = (g) => {
 const toyBarrow: Build = (g) => {
   disc(g, 0.15, 0.08, 'oak', 0, 0.15, 0.3, 12);
   disc(g, 0.06, 0.1, 'walnut', 0, 0.15, 0.3, 8);
-  rb(g, 0.46, 0.2, 0.5, 'red', 0, 0.16, -0.02, 0.05);
+  rb(g, 0.46, 0.2, 0.5, 'tan', 0, 0.16, -0.02, 0.05);
   bx(g, 0.5, 0.04, 0.54, 'oak', 0, 0.35, -0.02, 0.015); // the rim
   for (const s of [-1, 1]) {
     rod(g, [s * 0.16, 0.2, 0.24], [s * 0.2, 0.3, -0.42], 0.025, 'walnut', 5); // handles
@@ -92,11 +96,12 @@ function sunPts(R: number, r: number, n: number): [number, number][] {
   });
 }
 
-// ---- SUN STICKER (common, wall): pairs with the star and the moon: a white sticker edge, orange rays, a butter face with a grin. ----
+// ---- SUN STICKER (common, wall): pairs with the star and the moon: a tin edge, copper rays and a grinning face. ----
 const stickerSun: Build = (g) => {
-  ex(g, sunPts(0.355, 0.26, 10), 0.05, 'white', 0, 0.5, WALL, 0.02);
-  ex(g, sunPts(0.3, 0.22, 10), 0.05, 'orange', 0, 0.5, WALL + 0.045, 0.02);
-  disc(g, 0.19, 0.05, 'butter', 0, 0.5, WALL + 0.12, 16);
+  charmHook(g, 0, 0.855);
+  ex(g, sunPts(0.355, 0.26, 10), 0.05, 'steel', 0, 0.5, WALL, 0.02);
+  ex(g, sunPts(0.3, 0.22, 10), 0.05, 'rust', 0, 0.5, WALL + 0.045, 0.02);
+  disc(g, 0.19, 0.05, 'gold', 0, 0.5, WALL + 0.12, 16);
   for (const s of [-1, 1]) {
     dot(g, 0.028, 'night', s * 0.07, 0.54, WALL + 0.15);
     dot(g, 0.03, 'rose', s * 0.12, 0.47, WALL + 0.145).scale.set(1, 0.6, 0.5);
@@ -161,12 +166,12 @@ const plushSkeleton: Build = (g) => {
   for (const s of [-1, 1]) cy(R, 0.0, 0.05, 0.08, 'sky', s * 0.05, 0.41, 0.22, 4).rotation.z = s * Math.PI / 2;
 };
 
-// ---- TOY WINDMILL (rare, floor, toggle): a cream tower on a green tuft, a red cap and door, four oak-and-cream sails that turn while it is
+// ---- TOY WINDMILL (rare, floor, toggle): a cream tower on a carved foot, a crimson cap and walnut door, four oak-and-cream sails that turn while it is
 // switched on (live spin about the front axis, offStill). ----
 const toyWindmill: Build = (g) => {
-  cy(g, 0.36, 0.4, 0.07, 'green', 0, 0, 0, 12);
+  cy(g, 0.36, 0.4, 0.07, 'tan', 0, 0, 0, 12);
   cy(g, 0.17, 0.26, 0.82, 'cream', 0, 0.07, 0, 10);
-  cy(g, 0.0, 0.24, 0.26, 'red', 0, 0.89, 0, 10);
+  cy(g, 0.0, 0.24, 0.26, 'crimson', 0, 0.89, 0, 10);
   rb(g, 0.13, 0.2, 0.04, 'walnut', 0, 0.07, 0.24, 0.03);
   disc(g, 0.05, 0.04, 'sky', 0, 0.5, 0.2, 8); // a round window, the rare trim
   cyX(g, 0.03, 0.2, 'walnut', 0, 0.82, 0.2, 6).rotation.set(Math.PI / 2, 0, 0); // the axle
@@ -184,11 +189,14 @@ const toyWindmill: Build = (g) => {
   }
 };
 
-// ---- FAIR BUNTING (rare, wall 64 wide): a cord between two brass hooks, sagging, with seven pointed flags in red, butter, sky and green;
+// ---- FAIR BUNTING (rare, wall 64 wide): a cord between two brass hooks, sagging, with seven felt flags on a cream and madder repeat;
 // the string sways (live). ----
 const fairBunting: Build = (g, w) => {
   const hw = w / 2 - 0.06;
-  for (const s of [-1, 1]) dot(g, 0.04, brass(), s * hw, 0.84, WALL + 0.05);
+  for (const s of [-1, 1]) {
+    dot(g, 0.04, 'gold', s * hw, 0.84, WALL + 0.05);
+    dot(g, 0.024, 'sky', s * hw, 0.84, WALL + 0.084); // rare enamel pin
+  }
   const B = live(g, 0, 0.84, WALL + 0.06, { sway: [0.025, 0.3] });
   const N = 7;
   const sag = (x: number): number => -0.14 * (1 - (x / hw) ** 2);
@@ -197,7 +205,7 @@ const fairBunting: Build = (g, w) => {
     return [x, sag(x)];
   });
   for (let i = 0; i < pts.length - 1; i++) rod(B, [pts[i]![0], pts[i]![1], 0], [pts[i + 1]![0], pts[i + 1]![1], 0], 0.012, 'walnut', 4);
-  const cols = ['red', 'butter', 'sky', 'green', 'red', 'butter', 'sky'] as const;
+  const cols = ['crimson', 'cream', 'forest', 'sand', 'forest', 'cream', 'crimson'] as const;
   for (let i = 0; i < N; i++) {
     const x = -hw + ((i + 0.5) * 2 * hw) / N;
     const y = sag(x);
@@ -205,18 +213,18 @@ const fairBunting: Build = (g, w) => {
   }
 };
 
-// ---- PLUSH BONE KING (ultra rare): the boss made soft: a white skull plush in a plum cape with a cream fur collar, glowing cyan eyes, a
+// ---- PLUSH BONE KING (ultra rare): the boss made soft: a cream skull plush in a plum cape with a cream fur collar, glowing cyan eyes, a
 // gilded crown sitting crooked (with crimson gems and a glint) and a little bone sceptre. ----
 const plushBoneKing: Build = (g) => {
   ex(g, [[-0.3, 0.55], [0.3, 0.55], [0.36, 0], [-0.36, 0]], 0.05, 'plum', 0, 0.02, -0.26, 0.02); // the cape behind
   const P = new THREE.Group();
   P.position.y = 0.009;
   g.add(P);
-  plush(P, { body: 'white', belly: 'cream', ear: 'none' });
+  plush(P, { body: 'cream', belly: 'sand', ear: 'none' });
   ring(g, 0.2, 0.05, 'cream', 0, 0.42, 0.02, 12); // the fur collar
   const eye = glow('cyan', 2.0);
   for (const s of [-1, 1]) {
-    disc(g, 0.065, 0.02, 'dusk', s * 0.1, 0.62, 0.215, 10);
+    disc(g, 0.065, 0.02, 'night', s * 0.1, 0.62, 0.215, 10);
     dot(g, 0.028, eye, s * 0.1, 0.62, 0.235);
   }
   for (let i = 0; i < 4; i++) bx(g, 0.022, 0.05, 0.012, 'cream', -0.06 + i * 0.04, 0.5, 0.235, 0);
@@ -241,7 +249,7 @@ const plushBoneKing: Build = (g) => {
 // ---- TOY TAVERN (ultra rare, floor, toggle + light): your tavern as a doll's house: cream walls with walnut timbers, a rust roof and a
 // chimney, glowing windows, a door, a little hanging sign with a gold mug; a glint crosses the roof (live). ----
 const toyTavern: Build = (g) => {
-  rb(g, 0.84, 0.06, 0.78, 'lime', 0, 0, 0, 0.03); // a bright toy lawn (reads off any floor, R6)
+  rb(g, 0.84, 0.06, 0.78, 'tan', 0, 0, 0, 0.03); // the carved wooden plinth
   rb(g, 0.64, 0.46, 0.5, 'cream', 0, 0.06, 0, 0.03);
   for (const x of [-0.3, 0.3]) bx(g, 0.04, 0.45, 0.02, 'walnut', x, 0.06, 0.255, 0); // front timbers
   bx(g, 0.64, 0.035, 0.02, 'walnut', 0, 0.29, 0.255, 0);
@@ -253,7 +261,7 @@ const toyTavern: Build = (g) => {
   rb(g, 0.1, 0.18, 0.03, 'walnut', 0.0, 0.06, 0.255, 0.015); // door
   // The roof: two slopes and a ridge.
   for (const s of [-1, 1]) {
-    const r = rb(g, 0.76, 0.05, 0.36, 'red', 0, 0, 0, 0.02); // a bright toy-red roof (R6)
+    const r = rb(g, 0.76, 0.05, 0.36, 'rust', 0, 0, 0, 0.02); // a clay-tiled roof
     r.position.set(0, 0.62, s * 0.14);
     r.rotation.x = s * 0.7;
   }

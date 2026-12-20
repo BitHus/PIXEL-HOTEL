@@ -711,14 +711,14 @@ const catPlush: Build = (g) => plush(g, { body: 'orange', belly: 'cream', ear: '
   rod(q, [0.15, 0.1, -0.2], [0.33, 0.34, -0.18], 0.045, 'orange', 6);
   dot(q, 0.055, 'cream', 0.33, 0.36, -0.18);
 } });
-const frogPlush: Build = (g) => plush(g, { body: 'green', belly: 'butter', ear: 'none', extra: (q) => {
-  for (const s of [-1, 1]) { sph(q, 0.09, 'green', s * 0.12, 0.82, 0.06); dot(q, 0.05, 'white', s * 0.12, 0.84, 0.12); dot(q, 0.028, 'night', s * 0.12, 0.845, 0.16); }
-  bx(q, 0.18, 0.018, 0.02, 'forest', 0, 0.52, 0.245, 0);
+const frogPlush: Build = (g) => plush(g, { body: 'forest', belly: 'cream', ear: 'none', extra: (q) => {
+  for (const s of [-1, 1]) { sph(q, 0.09, 'forest', s * 0.12, 0.82, 0.06); dot(q, 0.05, 'cream', s * 0.12, 0.84, 0.12); dot(q, 0.028, 'night', s * 0.12, 0.845, 0.16); }
+  bx(q, 0.18, 0.018, 0.02, 'night', 0, 0.52, 0.245, 0);
 } });
-const dragonPlush: Build = (g) => plush(g, { body: 'red', belly: 'butter', ear: 'tuft', snout: 'rose', extra: (q) => {
+const dragonPlush: Build = (g) => plush(g, { body: 'crimson', belly: 'sand', ear: 'tuft', snout: 'rose', extra: (q) => {
   for (const y of [0.86, 0.72]) cy(q, 0, 0.05, 0.1, 'gold', 0, y, y > 0.8 ? -0.02 : -0.18, 4);
-  for (const s of [-1, 1]) { const wing = ex(q, [[0, 0], [0.22, 0.16], [0.2, -0.02], [0.1, -0.08]], 0.03, 'orange', 0, 0, 0, 0.012); wing.position.set(s * 0.16, 0.3, -0.18); wing.rotation.y = s > 0 ? -0.5 : Math.PI + 0.5; }
-  rod(q, [0, 0.1, -0.2], [0.26, 0.05, -0.26], 0.05, 'red', 6);
+  for (const s of [-1, 1]) { const wing = ex(q, [[0, 0], [0.22, 0.16], [0.2, -0.02], [0.1, -0.08]], 0.03, 'rust', 0, 0, 0, 0.012); wing.position.set(s * 0.16, 0.3, -0.18); wing.rotation.y = s > 0 ? -0.5 : Math.PI + 0.5; }
+  rod(q, [0, 0.1, -0.2], [0.26, 0.05, -0.26], 0.05, 'crimson', 6);
   cy(q, 0, 0.06, 0.1, 'gold', 0.3, 0.02, -0.27, 4);
 } });
 const owlPlush: Build = (g) => plush(g, { body: 'oak', belly: 'cream', ear: 'tuft', extra: (q) => {
@@ -765,21 +765,21 @@ const toyBlocks: Build = (g) => {
     s.position.set(x + Math.sin(r) * 0.172, y + 0.17, z + Math.cos(r) * 0.172);
     s.rotation.set(Math.PI / 2, 0, -r);
   };
-  cube(-0.19, 0, 0.04, 'red', 0.25, 'butter');
-  cube(0.19, 0, -0.02, 'sky', -0.2, 'white');
-  cube(0.0, 0.34, 0.0, 'butter', 0.5, 'red');
-  sph(g, 0.13, 'green', 0.28, 0.13, 0.3);
+  cube(-0.19, 0, 0.04, 'oak', 0.25, 'gold');
+  cube(0.19, 0, -0.02, 'tan', -0.2, 'navy');
+  cube(0.0, 0.34, 0.0, 'sand', 0.5, 'crimson');
+  sph(g, 0.13, 'forest', 0.28, 0.13, 0.3);
 };
 
 const toyKnight: Build = (g) => {
-  cy(g, 0.24, 0.27, 0.07, 'forest', 0, 0, 0, 12);
+  cy(g, 0.24, 0.27, 0.07, 'tan', 0, 0, 0, 12);
   for (const s of [-1, 1]) rb(g, 0.13, 0.22, 0.15, 'steel', s * 0.085, 0.06, 0, 0.04);
-  rb(g, 0.34, 0.3, 0.24, 'sky', 0, 0.26, 0, 0.08, 2);
-  rb(g, 0.36, 0.06, 0.26, 'walnut', 0, 0.27, 0, 0.02);
-  sph(g, 0.2, iron('silver'), 0, 0.7, 0);
+  rb(g, 0.34, 0.3, 0.24, 'navy', 0, 0.26, 0, 0.08, 2);
+  rb(g, 0.36, 0.06, 0.26, 'tan', 0, 0.27, 0, 0.02);
+  sph(g, 0.2, 'steel', 0, 0.7, 0);
   bx(g, 0.22, 0.045, 0.02, 'night', 0, 0.7, 0.19, 0);
   cy(g, 0, 0.06, 0.2, 'crimson', 0, 0.88, -0.02, 5);
-  for (const s of [-1, 1]) sph(g, 0.085, 'sky', s * 0.22, 0.44, 0);
+  for (const s of [-1, 1]) sph(g, 0.085, 'navy', s * 0.22, 0.44, 0);
   // Shield and sword.
   ex(g, [[-0.12, 0.13], [0.12, 0.13], [0.12, -0.02], [0, -0.15], [-0.12, -0.02]], 0.04, 'crimson', -0.27, 0.36, 0.1, 0.012);
   rb(g, 0.045, 0.4, 0.03, iron('silver'), 0.3, 0.4, 0.06, 0.012);
@@ -787,13 +787,13 @@ const toyKnight: Build = (g) => {
 };
 
 const toyCastle: Build = (g) => {
-  rb(g, 0.84, 0.08, 0.84, 'green', 0, 0, 0, 0.03);
-  rb(g, 0.5, 0.34, 0.5, 'silver', 0, 0.07, 0, 0.04);
+  rb(g, 0.84, 0.08, 0.84, 'tan', 0, 0, 0, 0.03);
+  rb(g, 0.5, 0.34, 0.5, 'cream', 0, 0.07, 0, 0.04);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, 0.13, 0.14, 0.5, 'steel', sx * 0.26, 0.07, sz * 0.26, 10);
+    cy(g, 0.13, 0.14, 0.5, 'sand', sx * 0.26, 0.07, sz * 0.26, 10);
     cy(g, 0, 0.17, 0.22, 'crimson', sx * 0.26, 0.57, sz * 0.26, 10);
   }
-  cy(g, 0.16, 0.17, 0.62, 'silver', 0, 0.07, 0, 10);
+  cy(g, 0.16, 0.17, 0.62, 'cream', 0, 0.07, 0, 10);
   cy(g, 0, 0.21, 0.26, 'navy', 0, 0.69, 0, 10);
   rod(g, [0, 0.9, 0], [0, 1.08, 0], 0.018, 'walnut', 5);
   rb(g, 0.13, 0.08, 0.02, 'gold', 0.07, 1.0, 0, 0.008);
@@ -819,17 +819,30 @@ function pennant(stripes: readonly PaletteName[], emblem?: (g: THREE.Group) => v
   };
 }
 
+/** The three fair charms hang from the same brass nail and rolled tin eyelet. */
+export function charmHook(g: THREE.Group, x: number, tip: number): void {
+  ring(g, 0.054, 0.016, iron('steel'), x, tip + 0.036, WALL + 0.033, 10).rotation.x = 0;
+  dot(g, 0.037, 'gold', x, tip + 0.05, WALL + 0.03);
+}
+
 const stickerStar: Build = (g) => {
-  ex(g, starPts(0.4, 0.2), 0.05, 'white', 0, 0.5, WALL + 0.0, 0.02);
-  ex(g, starPts(0.31, 0.15), 0.05, 'butter', 0, 0.5, WALL + 0.045, 0.025);
-  for (const s of [-1, 1]) dot(g, 0.03, 'night', s * 0.07, 0.52, WALL + 0.12);
-  bx(g, 0.08, 0.02, 0.012, 'orange', 0, 0.44, WALL + 0.122, 0);
+  // A short hanging eye keeps the tip and nail below the upper wall timber.
+  const y = 0.36;
+  charmHook(g, 0, y + 0.31);
+  ex(g, starPts(0.31, 0.16), 0.05, 'slate', 0, y, WALL, 0.015);
+  ex(g, starPts(0.245, 0.12), 0.05, 'gold', 0, y, WALL + 0.045, 0.017);
+  for (const s of [-1, 1]) dot(g, 0.027, 'night', s * 0.055, y + 0.02, WALL + 0.11);
+  bx(g, 0.075, 0.02, 0.012, 'crimson', 0, y - 0.045, WALL + 0.113, 0);
 };
 
 const stickerMoon: Build = (g) => {
-  ex(g, moonPts(0.4), 0.05, 'white', -0.06, 0.5, WALL + 0.0, 0.02);
-  ex(g, moonPts(0.33), 0.05, 'sky', -0.05, 0.5, WALL + 0.045, 0.025);
-  dot(g, 0.03, 'night', -0.22, 0.56, WALL + 0.12);
+  charmHook(g, -0.06, 0.9);
+  ex(g, moonPts(0.4), 0.05, 'steel', -0.06, 0.5, WALL, 0.02);
+  ex(g, moonPts(0.33), 0.05, 'navy', -0.05, 0.5, WALL + 0.045, 0.025);
+  dot(g, 0.03, 'cream', -0.22, 0.56, WALL + 0.12);
+  // Keep the rare sky accent on the pin that holds the little star.
+  rod(g, [0.2, 0.78, WALL + 0.03], [0.2, 0.67, WALL + 0.03], 0.012, 'gold', 5);
+  dot(g, 0.036, 'sky', 0.2, 0.78, WALL + 0.07);
   ex(g, starPts(0.1, 0.045), 0.03, 'butter', 0.2, 0.62, WALL + 0.02, 0.01);
 };
 
@@ -1066,7 +1079,8 @@ export const CHUNKY2_MODELS: Record<string, Build> = {
   claw_toy_castle: toyCastle,
   claw_pennant: pennant(['crimson'], (g) => { ex(g, starPts(0.1, 0.045), 0.02, 'gold', 0, 0.62, WALL + 0.09, 0.008); }),
   claw_barrel_banner: pennant(['forest'], (g) => { disc(g, 0.11, 0.03, 'oak', 0, 0.62, WALL + 0.1, 12); disc(g, 0.07, 0.03, 'tan', 0, 0.62, WALL + 0.115, 12); }),
-  claw_rainbow_pennant: pennant(['red', 'orange', 'butter', 'green', 'sky', 'orchid']),
+  // Three wool dyes separated by bands of undyed linen, still six stripes.
+  claw_rainbow_pennant: pennant(['crimson', 'sand', 'cream', 'forest', 'sand', 'navy']),
   claw_sticker_star: stickerStar,
   claw_sticker_moon: stickerMoon,
   anchor,

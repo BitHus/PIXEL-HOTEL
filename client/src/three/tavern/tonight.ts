@@ -1,7 +1,7 @@
 // The bar's Regulars fold. Only the known regulars with an evening today get a preparation shortcut.
 import {
-  eveningsLabel, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
-  regularsOn, requestDue, weekdayOf, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type RegularRow, type SeenMap,
+  eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
+  regularsOn, requestDue, weekdayOf, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type MaterialId, type RegularRow, type SeenMap,
 } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
@@ -42,6 +42,36 @@ export function tonightRows(at: number, seen: SeenMap, rows: readonly RegularRow
   return { today, others };
 }
 
+/** Compare one batch of each requested recipe. Never count a possible Thrifty cook saving in advance. */
+export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], bag: Inventory['materials']): string {
+  const requests = today.filter(t => t.row.request);
+  const [a, b] = requests;
+  if (requests.length !== 2 || !a || !b || a.item === b.item) return '';
+  const totals = new Map<MaterialId, number>();
+  for (const { item, action } of requests) {
+    // Both station routes use Recipe only for a new batch, never for stock or a running batch.
+    if (action?.label !== 'Recipe' || bag[item]) return '';
+    const recipe = isFoodId(item) ? getFoodType(item) : getDrinkType(item);
+    for (const [id, count] of Object.entries(recipe.inputs) as [MaterialId, number][]) {
+      if ((bag[id] ?? 0) < count) return '';
+      totals.set(id, (totals.get(id) ?? 0) + count);
+    }
+  }
+  const missing: string[] = [];
+  for (const [id, total] of totals) {
+    const extra = total - (bag[id] ?? 0);
+    if (extra > 0) missing.push(extra + ' ' + getMaterialType(id).name);
+  }
+  return missing.length ? 'For both recipes, add ' + missing.join(' + ') + '.' : '';
+}
+
+function updateShortfall(group: HTMLElement, text: string) {
+  const line = group.querySelector('.tonight-shortfall');
+  if (!text) line?.remove();
+  else if (!line) group.append(el('div', 'catalog-sub tonight-shortfall', text));
+  else if (line.textContent !== text) line.textContent = text;
+}
+
 /** Use one shared head renderer for the open fold. Its pictures survive disposal.
  * Phones without a spare WebGL context keep the favourite icon and the name. */
 export function showTonightFaces(fold: HTMLElement): void {
@@ -68,9 +98,15 @@ export function createTonightList() {
   return (list: HTMLElement, at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare: PrepareFavourite | undefined, bag: Inventory['materials']) => {
     const { today, others } = tonightRows(at, seen, rows, menu, prepare);
     const finds = requestedFinds(seen, rows, bag);
+    const shortfall = jointShortfall(today, bag);
     latest = today;
     const next = JSON.stringify([finds, today.map(t => [t.row.id, t.row.request, t.row.onMenu, t.action?.label]), others.map(r => [r.id, r.request, r.onMenu])]);
-    if (list === drawn && next === key) return;
+    if (list === drawn && next === key) {
+      // Changing only the crop counts must not replace a button under a finger.
+      const group = list.querySelector<HTMLElement>('.regulars-tonight');
+      if (group) updateShortfall(group, shortfall);
+      return;
+    }
     drawn = list;
     key = next;
     list.style.cssText = 'display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding-bottom:8px;overflow-wrap:anywhere';
@@ -129,6 +165,7 @@ export function createTonightList() {
         }
         group.append(line);
       }
+      updateShortfall(group, shortfall);
       list.append(group);
       if (list.closest('details[open]')) showTonightFaces(group);
     }

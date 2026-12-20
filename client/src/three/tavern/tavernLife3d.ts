@@ -1172,7 +1172,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (here) tideChime.check(now);
       }
       riddle.update(t, !h.ui.classList.contains('away-from-tavern'));
-      fx.update(dt, t);
       tideChime.update(dt);
       bard.update(dt, t, room.room.id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d'));
       room.world.hearthCheer?.(guests.shown && room.room.id === store.view.roomId ? hearthTarget : 0, dt);
@@ -1184,7 +1183,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       drawMarks();
       const ps = pour.state;
       const top = ps?.pressing ? room.topOf(ps.standUid) : null;
-      fx.pourAt(ps && top ? { top, drink: ps.item, fill: ps.fill, pressing: true } : null);
+      fx.update(dt, t, ps && top ? { top, drink: ps.item, fill: ps.fill } : null);
       night.update(dt);
       moments.update(dt, t, store.view.open);
       if (!h.ui.classList.contains('away-from-tavern')) tidy.update();

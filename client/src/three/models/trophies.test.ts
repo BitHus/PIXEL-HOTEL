@@ -1,9 +1,11 @@
 import { FURNITURE_TYPES, getFurnitureType } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import { hex } from '../kit.ts';
 import { HAND_MADE, furnitureModel } from '../models.ts';
 import { modelStats } from './common.ts';
-import { TROPHY_MODELS, trophyMetal } from './trophies.ts';
+import { SoftPart, softMat } from './softBake.ts';
+import { plinth, TROPHY_MODELS, trophyMetal } from './trophies.ts';
 
 describe('TP3 + TP5 trophy art (plinth kit + 25 toppers)', () => {
   const ids = Object.keys(TROPHY_MODELS);
@@ -29,6 +31,35 @@ describe('TP3 + TP5 trophy art (plinth kit + 25 toppers)', () => {
       expect(px, id).toBeLessThanOrEqual(44);
       const mesh = g.children.find((o) => o instanceof THREE.Mesh) as THREE.Mesh;
       expect(mesh.geometry.getAttribute('color'), id).toBeDefined();
+    }
+  });
+  it('keeps every casting and wood base matte under tavern light', () => {
+    for (const id of ids) {
+      const t = getFurnitureType(id);
+      const group = furnitureModel(id, t.w, t.d);
+      const mesh = group.children.find((o) => o instanceof THREE.Mesh) as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+      expect(mesh.material.roughness, id).toBeGreaterThanOrEqual(0.8);
+      expect(mesh.material.metalness, id).toBe(0);
+      expect(mesh.material.flatShading, id).toBe(false);
+    }
+  });
+  it('keeps the rank jewel on the front plate and crimson velvet for gold alone', () => {
+    for (const [metal, jewel] of [['bronze', 'sky'], ['silver', 'orchid'], ['gold', 'red']] as const) {
+      const base = new SoftPart();
+      plinth(base, metal);
+      const { geometry } = base.mesh(softMat());
+      const pos = geometry.getAttribute('position');
+      const colors = geometry.getAttribute('color');
+      const plate = new Set<number>();
+      const top = new Set<number>();
+      for (let i = 0; i < pos.count; i++) {
+        const color = new THREE.Color(colors.getX(i), colors.getY(i), colors.getZ(i)).getHex();
+        if (pos.getZ(i) > 0.35 && Math.abs(pos.getX(i)) < 0.06) plate.add(color);
+        if (pos.getY(i) > 0.26) top.add(color);
+      }
+      geometry.dispose();
+      expect(plate.has(new THREE.Color(hex(jewel)).getHex()), metal).toBe(true);
+      expect(top.has(new THREE.Color(hex('crimson')).getHex()), metal).toBe(metal === 'gold');
     }
   });
   it('metal follows rank: rare bronze, ultra rare silver, legendary gold', () => {

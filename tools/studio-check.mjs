@@ -13,6 +13,7 @@ const steps = [
   ['Stamgasten', 'e2e/tools/tonight-play.mjs'],
   ['Vondsten', 'e2e/tools/find-play.mjs'],
   ['Wandstukken', 'e2e/tools/cabinet-play.mjs'],
+  ['Prijzen', 'e2e/tools/prize-play.mjs'],
   ['Haard', 'e2e/tools/hearth-play.mjs'],
 ];
 if (!process.env.npm_execpath) throw Error('Run npm run studio:check');

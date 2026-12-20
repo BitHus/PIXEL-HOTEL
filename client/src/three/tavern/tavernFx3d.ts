@@ -19,6 +19,8 @@ const COIN_RISE_S = 0.8;
 /** TAVERN 10 DEC KITCHEN: a cooking pan spits: tiny hot sparks that hop up and fall back (per second on a cooking stove, before the Effects level). */
 const SPIT: Preset = { count: 2.2, life: [0.25, 0.45], speed: [0.1, 0.35], rise: [0.5, 0.9], gravity: 3.2, size: [0.035, 0.02], color: [1, 0.72, 0.3], spread: 0.12 };
 
+type OpenTap = { top: THREE.Vector3; drink: string; fill: number };
+
 export class TavernFx3d {
   private readonly dishes = new KitchenDishes3d();
   private readonly bubbles = new BrewBubbles();
@@ -87,9 +89,9 @@ export class TavernFx3d {
     this.steam = out;
   }
 
-  /** AF4: called every frame while a pour waits (fill 0..1, pressing = the tap is open): amber drips and foam at the stand. Null = none. */
-  pourAt(stand: { top: THREE.Vector3; drink: string; fill: number; pressing: boolean } | null): void {
-    if (!stand || !stand.pressing) {
+  /** AF4: amber drips and foam from the open tap. Null when the finger is up. */
+  private pourAt(stand: OpenTap | null): void {
+    if (!stand) {
       this.pouring = null;
       return;
     }
@@ -132,7 +134,9 @@ export class TavernFx3d {
     L.end(dt);
   }
 
-  update(dt: number, t: number): void {
+  update(dt: number, t: number, stand: OpenTap | null): void {
+    // Sample before emitting. Otherwise release can still create a drip from the previous frame.
+    this.pourAt(stand);
     this.emit(dt);
     this.drawCoins(dt, t);
   }

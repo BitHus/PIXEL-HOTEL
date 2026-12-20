@@ -13,8 +13,8 @@
     },
     "nell_brackwater": {
       "ask": [
-        "The tide's washing {thing} up on South Beach today. Fetch it for me? I keep what the sea gives back.",
-        "Low tide down at South Beach, and {thing} is coming in with it. Bring it to me, love?"
+        "The tide's washing {thing} up on South Beach today. Show me, love? It's yours to keep.",
+        "Low tide down at South Beach, and {thing} is coming in with it. May I have a look, love?"
       ],
       "thanks": ["Oh, {thing}! Still smells of the sea. Thank you, love.", "That's the one. The sea was kind to you today."],
       "already": "Oh, you've got {thing} on you already! Lovely.",

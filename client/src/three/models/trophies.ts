@@ -1,7 +1,7 @@
 // TROPHIES ART ROUNDS 1 + 2 (TP3 + TP5, docs/PLAN-TROPHIES-4DEC.md 3): every trophy = ONE shared walnut PLINTH with a metal name plate + its OWN
 // TOPPER cast in the set's metal (rank: rare = bronze, ultra_rare = silver, legendary = gold; read from the furniture data) with ONE
 // accent colour. Built with the softBake kit (smooth primitives, a tone per triangle, baked height occlusion, one shared material):
-// plinth and topper bake into ONE mesh = one draw call, <= 260 triangles. 1 cell, about 40 px tall. Original designs (no two-handled cups).
+// plinth and topper bake into ONE mesh = one draw call, <= 290 triangles. 1 cell, about 40 px tall. Original designs (no two-handled cups).
 // Toppers are built in their own frame; `yaw` turns a topper so its side profile faces the default camera (x = screen right at pi / 4).
 import * as THREE from 'three';
 import { getFurnitureType, type PaletteName } from '@pixel-hotel/shared';
@@ -11,9 +11,9 @@ import type { Build } from './common.ts';
 export type Metal = 'bronze' | 'silver' | 'gold';
 /** Shadow / body / light / glint tones per metal; `crease` = the colour in the low undersides (verdigris on bronze). */
 const RAMPS: Record<Metal, { d: PaletteName; m: PaletteName; l: PaletteName; g: PaletteName; crease: PaletteName }> = {
-  bronze: { d: 'oak', m: 'clay', l: 'sand', g: 'cream', crease: 'green' },
-  silver: { d: 'steel', m: 'silver', l: 'white', g: 'white', crease: 'slate' },
-  gold: { d: 'orange', m: 'gold', l: 'butter', g: 'white', crease: 'orange' },
+  bronze: { d: 'oak', m: 'rust', l: 'tan', g: 'sand', crease: 'pine' },
+  silver: { d: 'slate', m: 'steel', l: 'silver', g: 'cream', crease: 'dusk' },
+  gold: { d: 'rust', m: 'gold', l: 'sand', g: 'butter', crease: 'oak' },
 };
 
 /** The metal of a trophy piece, from its rank. */
@@ -27,7 +27,6 @@ export function trophyMetal(id: string): Metal {
 export const PLINTH_TOP = 0.27;
 /** Toppers are modelled at 1 and shown this much bigger (about plinth top). */
 const TOPPER_SCALE = 1.45;
-const MAT = (): THREE.MeshStandardMaterial => softMat(0.55, 0.25);
 const SHADE = heightShade(0, 1.3, 0.74, 1.08);
 
 /** Light from the screen's top-left at the default camera, in a frame turned by `yaw`. */
@@ -35,7 +34,7 @@ function lightIn(yaw: number): THREE.Vector3 {
   return new THREE.Vector3(-0.42, 0.78, 0.42).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw);
 }
 
-/** Metal by the face: light on top, shadow facing down, the crease tone at the very bottom, a white glint facing the light. */
+/** Metal by the face: light on top, shadow facing down, the crease tone at the very bottom, a pale glint facing the light. */
 export function metalPaint(metal: Metal, yaw = 0, glint = 0.955): Paint {
   const r = RAMPS[metal];
   const L = lightIn(yaw);
@@ -69,8 +68,13 @@ export function plinth(s: SoftPart, metal: Metal): void {
   // cushion top, gold bands at lip AND foot. +8 / +16 / +24 tris.
   const legend = metal === 'gold';
   const foot = lathe([[0, 0], [0.47, 0], [0.48, 0.13], [0.43, 0.17], [0.4, 0.24], [0.37, PLINTH_TOP], [0, PLINTH_TOP]], 4).rotateY(Math.PI / 4);
-  const cushion: Paint = (_c, n) => (n.dot(lightIn(0)) > 0.75 ? 'red' : 'crimson');
-  s.add(foot, (c, n) => (n.y > 0.6 ? (c.y > 0.2 ? (legend ? call(cushion, c, n) : 'oak') : 'walnut') : n.y < -0.5 ? 'outline' : 'walnut'));
+  // A dark walnut base, raised oak shoulder and a narrow worn bevel under the top.
+  s.add(foot, (c, n) => {
+    if (c.y < 0.13) return 'walnut';
+    if (c.y < 0.24) return 'oak';
+    if (legend) return n.y > 0.6 ? 'crimson' : 'plum';
+    return n.y > 0.95 ? 'oak' : 'tan';
+  });
   // the name plate (bevel lit at its top)
   s.add(new THREE.BoxGeometry(0.34, 0.075, 0.03), metalPaint(metal, 0, 0.9), [0, 0.07, 0.335]);
   // the jewel on the plate, facing the camera
@@ -86,12 +90,40 @@ export function plinth(s: SoftPart, metal: Metal): void {
   if (legend) band(0.0, 0.03, 0.493, 0.495);
 }
 
+// SoftPart bakes one colour per triangle. Blend only the corners sharing a smooth
+// surface on the casting, keeping cut edges, the plate and rank jewels sharp.
+function softenCasting(geo: THREE.BufferGeometry): void {
+  const pos = geo.getAttribute('position'), normal = geo.getAttribute('normal'), col = geo.getAttribute('color');
+  const sums = new Map<string, THREE.Vector4>();
+  const corners: THREE.Vector4[] = [];
+  for (let i = 0; i < pos.count; i++) {
+    // Match both sides of the wrap seam despite trig rounding.
+    const key = [pos.getX(i), pos.getY(i), pos.getZ(i), normal.getX(i), normal.getY(i), normal.getZ(i)]
+      .map((v) => Math.round(v * 1e5)).join(',');
+    let sum = sums.get(key);
+    if (!sum) sums.set(key, (sum = new THREE.Vector4(0, 0, 0, 0)));
+    sum.x += col.getX(i);
+    sum.y += col.getY(i);
+    sum.z += col.getZ(i);
+    sum.w++;
+    corners.push(sum);
+  }
+  // Retain a little of the painted face so stripes and stamped details still read at 40 px.
+  corners.forEach(({ x, y, z, w }, i) => {
+    if (w > 1) col.setXYZ(i,
+      THREE.MathUtils.lerp(col.getX(i), x / w, 0.6),
+      THREE.MathUtils.lerp(col.getY(i), y / w, 0.6),
+      THREE.MathUtils.lerp(col.getZ(i), z / w, 0.6));
+  });
+}
+
 /** One topper, turned by yaw: its own SoftPart so its paint sees the light in its own frame. */
 function topper(g: THREE.Group, metal: Metal, yaw: number, build: (s: SoftPart, mp: Paint) => void, k = TOPPER_SCALE): void {
   const s = new SoftPart();
   build(s, metalPaint(metal, yaw));
   // scaled about the plinth top (designed small, shown big: the topper is the read)
-  const mesh = s.mesh(MAT(), (y) => SHADE(T + (y - T) * k));
+  const mesh = s.mesh(softMat(), (y) => SHADE(T + (y - T) * k));
+  softenCasting(mesh.geometry);
   mesh.rotation.y = yaw;
   mesh.scale.setScalar(k);
   mesh.position.y = T - T * k;
@@ -102,7 +134,7 @@ function topper(g: THREE.Group, metal: Metal, yaw: number, build: (s: SoftPart, 
 const call = (p: Paint, c: THREE.Vector3, n: THREE.Vector3): PaletteName => (typeof p === 'string' ? p : p(c, n));
 
 /** Water: a pale top and a deeper side. */
-const water: Paint = (_c, n) => (n.y > 0.45 ? 'cyan' : 'sky');
+const water: Paint = (_c, n) => (n.y > 0.45 ? 'steel' : 'navy');
 const T = PLINTH_TOP;
 
 // THE OLD KING'S CATCH (fish): a fat barbel leaping out of a splash in an arc, a small crown on its head. Built along x (head right, up).
@@ -137,7 +169,7 @@ function bootTopper(g: THREE.Group, metal: Metal): void {
     s.add(new THREE.CylinderGeometry(0.115, 0.13, 0.38, 7, 1), mp, [-0.06, T + 0.27, 0], [0, 0, -0.08]);
     s.add(new THREE.CylinderGeometry(0.145, 0.135, 0.08, 7, 1, true), mp, [-0.075, T + 0.45, 0], [0, 0, -0.08]);
     // the fish peeking out, nose up, with one eye
-    s.add(bean(0.07, 0.12, 0.065, 6, 4), (_c, n) => (n.y > 0.5 ? 'cyan' : 'sky'), [-0.09, T + 0.5, 0.01], [0, 0, 0.3]);
+    s.add(bean(0.07, 0.12, 0.065, 6, 4), water, [-0.09, T + 0.5, 0.01], [0, 0, 0.3]);
     s.add(bean(0.022, 0.022, 0.018, 4, 3), 'outline', [-0.11, T + 0.57, 0.06]);
   });
 }
@@ -195,7 +227,7 @@ function brewsTopper(g: THREE.Group, metal: Metal): void {
     s.add(new THREE.CylinderGeometry(0.15, 0.165, 0.48, 8, 1), mp, [0, T + 0.24, 0]);
     for (const y of [0.08, 0.4]) s.add(new THREE.CylinderGeometry(0.172, 0.172, 0.045, 8, 1, true), (_c, n) => (n.dot(lightIn(0)) > 0.3 ? r.m : r.d), [0, T + y, 0]);
     s.add(new THREE.TorusGeometry(0.11, 0.038, 4, 6, Math.PI), mp, [0.16, T + 0.25, 0.06], [0, Math.PI / 4, -Math.PI / 2]);
-    const foam: Paint = (_c, n) => (n.y > 0.2 ? 'white' : 'cream');
+    const foam: Paint = (_c, n) => (n.y > 0.2 ? 'cream' : 'sand');
     s.add(bean(0.1, 0.08, 0.1, 6, 4), foam, [-0.03, T + 0.53, -0.01]);
     s.add(bean(0.075, 0.06, 0.075, 6, 3), foam, [0.08, T + 0.5, 0.05]);
     s.add(bean(0.07, 0.065, 0.07, 6, 3), foam, [-0.06, T + 0.5, 0.09]);
@@ -313,9 +345,9 @@ function dyesTopper(g: THREE.Group, metal: Metal): void {
   topper(g, metal, Y, (s, mp) => {
     const r = RAMPS[metal];
     s.add(lathe([[0, 0], [0.16, 0], [0.19, 0.05], [0.205, 0.19], [0, 0.19]], 8), (c, n) => (n.y > 0.8 && c.y > T + 0.18 ? 'plum' : call(mp, c, n)), [0, T, 0]);
-    const rainbow: PaletteName[] = ['red', 'gold', 'lime', 'sky'];
+    const rainbow: PaletteName[] = ['crimson', 'gold', 'forest', 'navy'];
     s.add(new THREE.CylinderGeometry(0.22, 0.215, 0.055, 8, 1, true), (c) => rainbow[sector(c, 0, 0, 8) % 4]!, [0, T + 0.17, 0]);
-    s.add(lathe([[0, 0], [0.1, 0.02], [0.145, 0.09], [0.14, 0.17], [0.105, 0.25], [0.055, 0.33], [0.018, 0.4], [0, 0.43]], 8), (_c, n) => (n.dot(lightIn(Y)) > 0.6 ? 'white' : n.dot(lightIn(Y)) > 0 || n.y > 0.5 ? 'orchid' : 'plum'), [0, T + 0.19, 0], [0, 0, -0.12]);
+    s.add(lathe([[0, 0], [0.1, 0.02], [0.145, 0.09], [0.14, 0.17], [0.105, 0.25], [0.055, 0.33], [0.018, 0.4], [0, 0.43]], 8), (_c, n) => (n.dot(lightIn(Y)) > 0.9 ? 'cream' : n.dot(lightIn(Y)) > 0 || n.y > 0.5 ? 'plum' : 'dusk'), [0, T + 0.19, 0], [0, 0, -0.12]);
   });
 }
 
@@ -569,7 +601,7 @@ export function trophy(id: string): Build {
     const metal = trophyMetal(id);
     const s = new SoftPart();
     plinth(s, metal);
-    g.add(s.mesh(MAT(), SHADE));
+    g.add(s.mesh(softMat(), SHADE));
     TOPPERS[id]!(g, metal);
   };
 }
