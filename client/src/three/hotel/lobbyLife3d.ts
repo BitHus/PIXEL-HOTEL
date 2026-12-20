@@ -131,8 +131,8 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
   // The contact shadows of all figures: ONE instanced mesh (one draw call, not one per doll; square/dollShadows3d.ts).
   const shadows = mergeDollShadows(group, [...figures.values()].map((f) => f.c.root));
 
-  function say(f: Figure, text: string): void {
-    if (text) bubbles.say(f.c.root, text, now);
+  function say(f: Figure, text: string, direct = false): void {
+    if (text) bubbles.say(f.c.root, text, now, direct);
   }
 
   return {
@@ -145,14 +145,14 @@ export function buildLobbyLife(parent: THREE.Object3D, scene: PublicScene): Lobb
       if (!f) return;
       f.c.face(yawTo(f.c.pos, me));
       if (!reducedMotion()) f.c.gesture('wave', 900);
-      say(f, lobbyLine(f.def.lines ?? pairLines(id), f.said++));
+      say(f, lobbyLine(f.def.lines ?? pairLines(id), f.said++), true);
     },
     bell(me) {
       const k = figures.get('keeper');
       if (!k) return;
       k.c.face(yawTo(k.c.pos, me));
       if (!reducedMotion()) k.c.gesture('wave', 700);
-      say(k, k.def.bell ?? lobbyLine(k.def.lines, k.said++));
+      say(k, k.def.bell ?? lobbyLine(k.def.lines, k.said++), true);
     },
     update(dt, t, me) {
       now += dt * 1000;

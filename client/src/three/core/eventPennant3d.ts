@@ -26,8 +26,13 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpe
   const frame = (): void => {
     raf = 0;
     const reduced = mq?.matches ?? false;
-    // FIRST MINUTES 20 DEC (tester clarity #15: 'Midwinter Lights has begun' arrived during the planting lesson): while the guide teaches
-    // a hands-on step (#ui.g2-teach, progress3d.ts) a new pennant waits; it is looked at again every half second.
+    // FIRST MINUTES + CALM PLACES 20 DEC (one text at a time): a new pennant waits while the guide teaches a hands-on step
+    // (#ui.g2-teach) or the 'This land is yours' card shows; its clock starts when it is first seen.
+    if (ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
+      flag.hidden = true;
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const hold = ui.classList.contains('g2-teach');
     const v = queue.view(performance.now(), reduced, hold);
     if (!v) {

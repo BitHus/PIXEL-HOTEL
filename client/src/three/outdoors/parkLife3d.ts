@@ -393,7 +393,7 @@ export function createParkLife(room: Room, day: number, opts: ParkLifeOpts = {})
             f.c.root.rotation.y = yaw;
           }
           if (f.phase === 'stay') f.wait = Math.max(f.wait, readingMs(text));
-          bubbles.say(f.c.root, text, nowMs);
+          bubbles.say(f.c.root, text, nowMs, true); // a tap: never waits (CALM PLACES 20 DEC)
         },
       };
     },

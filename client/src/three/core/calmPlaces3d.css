@@ -1,0 +1,20 @@
+/* CALM PLACES 20 DEC (tester 20 Dec B HIGH: 'Turnip seeds x2' covered the tavern order cards, and stayed up everywhere): the held item's
+   name plate says the name when you pick it, then fades after a few seconds (ui/hotbar.ts replays it on a new pick); it never shows while
+   the order cards are up. */
+#ui .hotbar .hotbar-name.fresh {
+  animation: calm-plate-out 0.4s ease-in 2.6s forwards;
+}
+@keyframes calm-plate-out {
+  to { opacity: 0; visibility: hidden; }
+}
+body:not(.in-realm3d, .in-mine3d, .in-crypt3d) #ui:not(.away-from-tavern):has(.orders-strip:not([hidden]) .orders-chip) .hotbar .hotbar-name {
+  visibility: hidden;
+}
+@media (prefers-reduced-motion: reduce) {
+  #ui .hotbar .hotbar-name.fresh { animation-duration: 0.01s; }
+}
+
+/* The picked place is in the pick card: its list row steps out (game/travelMap3d.ts). */
+#ui .travel-map .tm-row[hidden] {
+  display: none;
+}

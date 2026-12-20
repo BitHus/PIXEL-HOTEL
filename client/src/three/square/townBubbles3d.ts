@@ -3,6 +3,7 @@
 // (shared readingMs). The oldest bubble is reused when the pool is full. No rules here (who says what is shared townLife.ts).
 import * as THREE from 'three';
 import { readingMs, SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_BUBBLES_MAX } from '@pixel-hotel/shared';
+import { LINE_HUSH_MAX_MS } from '../tavern/lineTurn.ts';
 
 /** Characters per bubble line (the lines in townLines.json are at most 70, so at most 3 lines). */
 export const BUBBLE_LINE_CHARS = 26;
@@ -49,6 +50,51 @@ export function bubbleZoomAlpha(textPx: number, min: number = SQUARE_BUBBLE_TEXT
   return Math.max(0, 1 - (min - textPx) / TEXT_FADE_PX);
 }
 
+/** CALM PLACES 20 DEC: one said line's timing (ms on the bubbles' clock). `from` > now = waiting for its turn; `direct` = a line you
+ *  asked for (a tap on a figure, a seller greeting you): it never waits. */
+export interface BubbleTurn {
+  from: number;
+  until: number;
+  said: number;
+  read: number;
+  direct: boolean;
+}
+
+/** CALM PLACES 20 DEC (owner 20 Dec "too much happens on the screen"): ONE text at a time in the town places on a phone. Every line but a
+ *  direct one waits while `hushed` (a toast shows or the guide card is open); with `one` (a phone) a line also waits while another one
+ *  is up; a direct line takes the stage (a line already up steps back and is read in full after it). A waiting line starts its full
+ *  reading time when it gets its turn; one that waited longer than LINE_HUSH_MAX_MS is dropped (null). Pure; same order as `turns`. */
+export function bubbleTurns(turns: readonly BubbleTurn[], now: number, hushed: boolean, one: boolean): (BubbleTurn | null)[] {
+  const out: (BubbleTurn | null)[] = turns.map((t) => t);
+  // Direct lines first (newest first among them), then the others oldest first: the one that has the stage keeps it.
+  const order = turns
+    .map((t, i) => i)
+    .sort((a, b) => {
+      const x = turns[a]!;
+      const y = turns[b]!;
+      if (x.direct !== y.direct) return x.direct ? -1 : 1;
+      return x.direct ? y.said - x.said : x.from - y.from || x.said - y.said;
+    });
+  let stage = false;
+  for (const i of order) {
+    const t = turns[i]!;
+    const blocked = t.direct ? one && stage : hushed || (one && stage);
+    if (blocked) {
+      if (now - t.said > LINE_HUSH_MAX_MS) {
+        out[i] = null;
+        continue;
+      }
+      if (t.from <= now) out[i] = { ...t, from: now + 1, until: now + 1 + t.read };
+      continue;
+    }
+    if (t.from <= now) stage = true;
+  }
+  return out;
+}
+
+/** CALM PLACES 20 DEC: the widest screen (CSS px) that counts as a phone for one bubble at a time (the HUD's phone width). */
+export const ONE_BUBBLE_MAX_W = 680;
+
 interface Bubble {
   sprite: THREE.Sprite;
   mat: THREE.SpriteMaterial;
@@ -59,6 +105,11 @@ interface Bubble {
   until: number;
   /** The time fade (in and out); the zoom fade multiplies it when it is drawn. */
   alpha: number;
+  /** CALM PLACES 20 DEC: a line is held (shown or waiting its turn); when it was said, its reading time, a direct line. */
+  live: boolean;
+  said: number;
+  read: number;
+  direct: boolean;
   /** The words shown and where the tail is drawn (0..1 of the width), so the tail can follow the speaker. */
   text: string;
   tail: number;
@@ -68,9 +119,10 @@ interface Bubble {
 }
 
 export interface TownBubbles {
-  /** Shows a line over a figure (its root). `now` = performance-style ms. */
-  say(target: THREE.Object3D, text: string, now: number): void;
-  /** True while this figure has a bubble up. */
+  /** Shows a line over a figure (its root). `now` = performance-style ms. `direct` = a line the player asked for (a tap): it never waits
+   *  behind a toast or another figure's line (CALM PLACES 20 DEC). */
+  say(target: THREE.Object3D, text: string, now: number, direct?: boolean): void;
+  /** True while this figure has a bubble up (or one waiting its turn). */
   talking(target: THREE.Object3D): boolean;
   update(now: number): void;
   dispose(): void;
@@ -172,7 +224,7 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
     sprite.renderOrder = 30;
     sprite.visible = false;
     group.add(sprite);
-    const b: Bubble = { sprite, mat, tex, canvas, target: null, from: 0, until: 0, alpha: 0, text: '', tail: 0.5, bw: 0, bh: 0 };
+    const b: Bubble = { sprite, mat, tex, canvas, target: null, from: 0, until: 0, alpha: 0, live: false, said: 0, read: 0, direct: false, text: '', tail: 0.5, bw: 0, bh: 0 };
     // SQ2: zoomed far out the text is unreadably small: the bubble fades by its text's size on screen, read from the drawing camera and
     // the canvas at draw time (no hook to wire; a perspective camera keeps it shown).
     sprite.onBeforeRender = (renderer, _s, camera) => {
@@ -233,30 +285,57 @@ export function createTownBubbles(parent: THREE.Object3D): TownBubbles {
   }
 
   return {
-    say(target, text, now) {
+    say(target, text, now, direct = false) {
       // The figure's own bubble first, then a free one, then the oldest.
-      const b = pool.find((x) => x.target === target) ?? pool.find((x) => !x.sprite.visible) ?? [...pool].sort((x, y) => x.from - y.from)[0]!;
+      const b = pool.find((x) => x.target === target) ?? pool.find((x) => !x.live) ?? [...pool].sort((x, y) => x.said - y.said)[0]!;
       const { w, h } = draw(b, text);
       b.bw = w / PX_PER_UNIT;
       b.bh = h / PX_PER_UNIT;
       b.sprite.scale.set(b.bw, b.bh, 1);
       b.target = target;
       b.from = now;
-      b.until = now + readingMs(text);
+      b.read = readingMs(text);
+      b.until = now + b.read;
+      b.said = now;
+      b.direct = direct;
+      b.live = true;
       b.sprite.visible = true;
       b.alpha = 0;
       b.mat.opacity = 0;
       place(b);
     },
-    talking: (target) => pool.some((b) => b.target === target && b.sprite.visible),
+    talking: (target) => pool.some((b) => b.target === target && b.live),
     update(now) {
       for (const b of pool) {
-        if (!b.sprite.visible) continue;
-        if (now >= b.until) {
+        if (b.live && now >= b.until) {
+          b.live = false;
           b.sprite.visible = false;
           b.target = null;
-          continue;
         }
+      }
+      // CALM PLACES 20 DEC: one text at a time (a toast or the open guide card first; on a phone one bubble at once).
+      const live = pool.filter((b) => b.live);
+      if (live.length > 0) {
+        const ui = document.getElementById('ui');
+        const hushed = !!ui && (ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden])') !== null);
+        const turns = bubbleTurns(live, now, hushed, innerWidth <= ONE_BUBBLE_MAX_W);
+        live.forEach((b, i) => {
+          const t = turns[i];
+          if (t === null || t === undefined) {
+            b.live = false;
+            b.sprite.visible = false;
+            b.target = null;
+          } else {
+            b.from = t.from;
+            b.until = t.until;
+          }
+        });
+      }
+      for (const b of pool) {
+        if (!b.live) continue;
+        // Waiting its turn: hidden (no draw), still held (talking() stays true, so its speaker does not start another line).
+        b.sprite.visible = b.from <= now;
+        if (!b.sprite.visible) continue;
         b.alpha = Math.min(1, (now - b.from) / FADE_MS, (b.until - now) / FADE_MS);
         place(b);
       }

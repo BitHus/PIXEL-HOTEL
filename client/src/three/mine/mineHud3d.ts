@@ -14,6 +14,7 @@ import type { CameraRig } from '../core/cameraRig.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, emptyRunButtons, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
+import { runTopFold } from '../core/runTopFold3d.ts';
 
 export interface MineHud3d {
   show(on: boolean): void;
@@ -35,6 +36,10 @@ export interface MineHud3d {
 export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): void; say?(text: string): void }): MineHud3d {
   const top = el('div', 'mine3d-top');
   const depth = el('div', 'mine3d-depth');
+  // CALM PLACES 20 DEC: the depth's name stays; its counts (veins, seam, cart) and the trip goal fold after a while (core/runTopFold3d.ts).
+  const depthName = el('span', 'mine3d-depth-name');
+  const depthMore = el('span', 'run3d-extra');
+  depth.append(depthName, depthMore);
   const hpBar = el('div', 'mine3d-hp');
   const hpFill = el('div', 'mine3d-hp-fill');
   const hpText = el('span', 'mine3d-hp-text');
@@ -43,7 +48,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const ropeFill = el('div', 'mine3d-rope-fill');
   ropeBar.append(ropeFill, el('span', 'mine3d-rope-text', 'Climbing out... stand still'));
   ropeBar.hidden = true;
-  const tripLine = el('div', 'mine3d-depth run3d-trip');
+  const tripLine = el('div', 'mine3d-depth run3d-trip run3d-extra');
   tripLine.hidden = true;
   const pairLine = el('div', 'mine3d-pair');
   pairLine.hidden = true;
@@ -230,6 +235,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   ui.append(top, arrow, veil);
   // FIXLIST CX-8: a run toast sits under the top column (Goal line), never over it.
   runTopLane(ui, top);
+  const fold = runTopFold(top, depthName);
   top.hidden = true;
   let deepestEver = 1;
   let shownFloor = 1;
@@ -245,13 +251,18 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     // D4 L1: each depth's own name (shared/data/mineDepths.json).
     const name = mineDepthLook(shownFloor).name;
     const line = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
-    depth.textContent = [line, tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
+    const more = [tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
+    if (depthName.textContent !== line) depthName.textContent = line;
+    const moreText = more ? ` · ${more}` : '';
+    if (depthMore.textContent !== moreText) depthMore.textContent = moreText;
+    fold.note([more, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
   };
 
   return {
     show(on) {
       top.hidden = !on;
       bar.setHidden(!on);
+      if (on) fold.wake();
       if (!on) { arrow.hidden = true; stopTrail(); }
       document.body.classList.toggle('in-mine3d', on);
     },
@@ -349,11 +360,13 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     trip(text) {
       tripLine.hidden = !text;
       tripLine.textContent = text ?? '';
+      depthText();
     },
     descend(n) {
       const record = n > deepestEver;
       if (record) deepestEver = n;
       depthText();
+      fold.wake();
       // D4 L1: the depth's name under its number (and the record line after it).
       veilText.textContent = `Depth ${n}`;
       veilSub.textContent = record ? `${mineDepthLook(n).name} · Deeper than ever before` : mineDepthLook(n).name;

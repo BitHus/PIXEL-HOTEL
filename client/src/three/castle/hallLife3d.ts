@@ -73,7 +73,7 @@ export function buildHallLife(parent: THREE.Object3D): HallLife3d {
       f.c.face(yawTo(f.c.pos, me));
       if (!reducedMotion()) f.c.gesture('wave', 900);
       const line = castleLine(id, f.said++);
-      if (line) bubbles.say(f.c.root, line, now);
+      if (line) bubbles.say(f.c.root, line, now, true); // a tap: never waits (CALM PLACES 20 DEC)
     },
     update(dt, t, me) {
       now += dt * 1000;
