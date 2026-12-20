@@ -7,11 +7,10 @@
 // - CHEER: a finished step gets a short happy word on the guide pill before the next step slides in.
 import { innDoorSpots, type Room, canCookWith, FOOD_TYPES, guideV2CanDoNow, slotShadowed, type GuideV2State, type GuideV2Target, type MaterialId, type StashSlot } from '@pixel-hotel/shared';
 
-export const SERVE_FIRST_LINE = 'Serve your waiting guests first';
-export const SERVE_FIRST_SHORT = 'Serve guests';
+/** FIRST MINUTES 20 DEC: every guide line is a short full sentence: what to do and with which control (the pill shows it too). */
+export const SERVE_FIRST_LINE = 'Serve your guests: tap the glowing order card';
 /** The decorate step with a wall piece already in the bag: the bag is taught here, once, in a natural moment (BAG 10 DEC tap rule). */
 export const BAG_WALL_LINE = 'Open your bag, tap the piece, then Place';
-export const BAG_WALL_SHORT = 'Open your bag';
 
 /** The tavern steps after the first serve that wait while a learning order card asks to be served. */
 const SERVE_FIRST_STEPS: readonly string[] = ['brew', 'collect_brew', 'load_tap', 'cook', 'decorate']; // owner 13 Dec: no price step (no price setting at all)
@@ -94,12 +93,12 @@ export type CookPhase = 'start' | 'cooking' | 'ready' | 'stock';
 /** Seeds stay in the bag until chosen. Only a selected seed with the drawer
  * closed is ready to plant. Never put it in a slot on the player's behalf. */
 export function turnipPrompt(bag: { count: number; held: boolean; open: boolean }, slotVisible: boolean, filtered: boolean) {
-  if (bag.count < 1) return { aim: 'none', line: 'Get turnip seeds at the Seed Barrow', short: 'Need turnip seeds' } as const;
-  if (bag.held) return bag.open ? { aim: 'bag', line: 'Close your bag to plant turnips', short: 'Close bag' } as const : null;
-  if (bag.open && filtered) return { aim: 'search', line: 'Clear search to see turnip seeds', short: 'Clear search' } as const;
-  if (bag.open) return { aim: 'cell', line: 'Tap the turnip seeds in your bag', short: 'Pick turnip seeds' } as const;
-  if (slotVisible) return { aim: 'slot', line: 'Tap the turnip seeds on your hotbar', short: 'Pick turnip seeds' } as const;
-  return { aim: 'bag', line: 'Open your bag for turnip seeds', short: 'Open bag' } as const;
+  if (bag.count < 1) return { aim: 'none', line: 'Buy turnip seeds at the Seed Barrow' } as const;
+  if (bag.held) return bag.open ? { aim: 'bag', line: 'Tap the bag button to close your bag' } as const : null;
+  if (bag.open && filtered) return { aim: 'search', line: 'Clear the search to see turnip seeds' } as const;
+  if (bag.open) return { aim: 'cell', line: 'Tap the turnip seeds in your bag' } as const;
+  if (slotVisible) return { aim: 'slot', line: 'Tap the turnip seeds on your hotbar' } as const;
+  return { aim: 'bag', line: 'Tap the bag button to find your seeds' } as const;
 }
 
 export type CookGarden = 'plant' | 'growing' | 'harvest' | null;
@@ -121,10 +120,10 @@ export function cookGardenAction(seeds: number, plants: readonly { seed: string;
 
 export function cookGardenHint(phase: CookPhase | null, action: CookGarden, atDoor: boolean, onLand: boolean) {
   if (phase !== 'start' || !action) return null;
-  if (!onLand) return atDoor ? { line: 'Use the garden door for turnips', short: 'Garden door' } : null;
-  if (action === 'harvest') return { line: 'Harvest a ripe turnip', short: 'Harvest turnip' };
-  if (action === 'growing') return { line: 'Wait for your turnips to grow', short: 'Growing' };
-  return { line: 'Plant turnip seeds on dirt or grass', short: 'Plant turnips' };
+  if (!onLand) return atDoor ? { line: 'Walk through the garden door for turnips' } : null;
+  if (action === 'harvest') return { line: 'Press Punch on your ripe turnip' };
+  if (action === 'growing') return { line: 'Wait for your turnips to grow' };
+  return { line: 'Tap dirt or grass to plant turnip seeds' };
 }
 
 export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: number, dishInBag: boolean): CookPhase {
@@ -136,27 +135,27 @@ export function cookPhase(cooks: readonly { readonly readyAt: number }[], now: n
  * The toast can precede the inventory poll or outlive the cook step. */
 export function cookPress(phase: CookPhase | null, stoveOpen: boolean, carry: boolean, closeMarked = false) {
   if (!phase) return null;
-  if (carry) return { line: 'Tap Carry to hatch', short: 'Carry to hatch' };
+  if (carry) return { line: 'Press the Carry to hatch button' };
   if (!stoveOpen) return null;
-  if (phase === 'stock') return { line: 'Close cooking to reach the serving hatch', short: 'Close cooking' };
-  if (phase === 'ready' && closeMarked) return { line: 'Close cooking to find the ready stove', short: 'Close cooking' };
-  if (phase === 'ready') return { line: 'Tap Collect to take your dish', short: 'Collect' };
+  if (phase === 'stock') return { line: 'Close the stove, then tap the serving hatch' };
+  if (phase === 'ready' && closeMarked) return { line: 'Close this panel to find the ready stove' };
+  if (phase === 'ready') return { line: 'Press Collect to take your dish' };
   return null;
 }
 
-/** The card line + pill word per cook phase (at most 8 words); `cooking` counts down the first batch's seconds. */
-export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: number }[], now: number): { line: string; short: string } {
+/** The card (and pill) line per cook phase (at most 8 words); `cooking` counts down the first batch's seconds. */
+export function cookLine(phase: CookPhase, cooks: readonly { readonly readyAt: number }[], now: number): { line: string } {
   switch (phase) {
     case 'start':
-      return { line: 'Tap the stove, then press Cook', short: 'Tap the stove' };
+      return { line: 'Tap the stove, then press Cook' };
     case 'cooking': {
       const s = Math.max(1, Math.ceil((Math.min(...cooks.map((c) => c.readyAt)) - now) / 1000));
-      return { line: `It cooks by itself: ready in ${s} s`, short: `Cooking: ${s} s` };
+      return { line: `It cooks by itself: ready in ${s} s` };
     }
     case 'ready':
-      return { line: 'Done! Tap the stove to take the dish', short: 'Take the dish' };
+      return { line: 'Done! Tap the stove to take the dish' };
     case 'stock':
-      return { line: 'Tap the serving hatch, then the dish', short: 'To the hatch' };
+      return { line: 'Tap the serving hatch, then the dish' };
   }
 }
 
@@ -204,6 +203,19 @@ export function panelMarkSelectors(stepId: string | null, wallCell: string | nul
     default:
       return [];
   }
+}
+
+/**
+ * FIRST MINUTES 20 DEC (tester clarity #1, #15; owner 20 Dec 'the screen is too busy'): the steps where the guide teaches a press with
+ * the hands (walk, turn, serve, brew, plant, punch, harvest, load, cook, decorate). While one of them can be done here and now, chatter,
+ * event pennants and 'chatter' toasts wait (#ui.g2-teach). Not while the step only waits (brewing, cooking, growing, the first guest on
+ * the way) or needs a trip (the travel line leads): then the world may talk.
+ */
+export const HANDS_ON_STEPS: readonly string[] = ['walk', 'turn', 'pour', 'brew', 'plant_turnip', 'punch', 'harvest_land', 'collect_brew', 'load_tap', 'cook', 'decorate'];
+export function guideTeaching(o: { on: boolean; stepId: string | null; canDoNow: boolean; waiting: boolean; travelling: boolean; serving: boolean }): boolean {
+  if (!o.on) return false;
+  if (o.serving) return true; // the order card is the lesson: serve first
+  return o.stepId !== null && HANDS_ON_STEPS.includes(o.stepId) && o.canDoNow && !o.waiting && !o.travelling;
 }
 
 /** A few happy words for a finished step (picked by how many are done, so a row of steps does not repeat one word). */

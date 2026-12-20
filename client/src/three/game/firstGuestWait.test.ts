@@ -6,8 +6,8 @@ const view = (guests: { phase: string; order: unknown }[], renown = 0, tray: unk
 describe('firstGuestWaiting (LS3)', () => {
   it('points to CLOSED until reopening, without hiding an order or delivery', () => {
     const closed = { ...view([]), open: false };
-    expect(firstGuestHint('pour', true, closed)).toEqual({ line: 'Tap CLOSED to let your first guest in', short: 'Tap CLOSED to open' });
-    expect(firstGuestHint('pour', true, view([]))?.short).toBe('Wait for a guest');
+    expect(firstGuestHint('pour', true, closed)).toEqual({ line: 'Tap the CLOSED sign to let guests in' });
+    expect(firstGuestHint('pour', true, view([]))?.line).toBe('Wait a moment: your first guest comes in');
     expect(firstGuestHint('pour', true, { ...closed, guests: [{ phase: 'order', order: { item: 'root_ale' } }] })).toBeNull();
     expect(firstGuestHint('pour', true, { ...closed, tray: [{}] })).toBeNull();
     expect(firstGuestHint('pour', false, closed)).toBeNull();

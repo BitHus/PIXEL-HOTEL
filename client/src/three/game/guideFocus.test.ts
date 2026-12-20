@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { addToStash, BREW_STILL_LINE, collectCook, createRoom, createNewPlayer, GUIDE_V2_NEW, GUIDE_V2_STEPS, replayGuideV2, startCook, tickGuideV2, tutorialCookSupplies } from '@pixel-hotel/shared';
-import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { DECORATE_AWAY, DECORATE_BUY, decorateLine } from './decorateTarget.ts';
+import { FIRST_GUEST_WAIT_LINE, firstGuestHint } from './firstGuestWait.ts';
+import { BAG_WALL_LINE, type CookPhase, SERVE_FIRST_LINE, cellarReturn, cheerWord, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, guideCovered, guideTeaching, HANDS_ON_STEPS, turnipPrompt, LIST_ASIDE_LINE, listRow, panelMarkSelectors, recoverCookStep, SERVE_BEFORE_LEAVING_STEPS, SERVE_FIRST_HOLD_MS, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 
 describe('tutorial 10 Dec guide focus', () => {
   it('points upstairs only for work that needs the tavern', () => {
@@ -61,16 +63,16 @@ describe('FH-B guide follows one cooked batch', () => {
     const batches = [{ stoveUid: 2, readyAt: 9000 }, { stoveUid: 3, readyAt: 5000 }];
     const phase = cookPhase(batches, 5000, false);
     expect(phase).toBe('ready');
-    expect(cookPress(phase, true, false, true)?.short).toBe('Close cooking');
+    expect(cookPress(phase, true, false, true)?.line).toBe('Close this panel to find the ready stove');
     expect(cookPress(phase, false, false)).toBeNull();
-    expect(cookPress(phase, true, false, false)?.short).toBe('Collect');
-    expect(cookPress(phase, true, true, true)?.short).toBe('Carry to hatch');
+    expect(cookPress(phase, true, false, false)?.line).toBe('Press Collect to take your dish');
+    expect(cookPress(phase, true, true, true)?.line).toBe('Press the Carry to hatch button');
   });
   it('uses the live carry button even before the next bag poll and returns to the hatch after it fades', () => {
-    expect(cookPress('ready', true, true)?.short).toBe('Carry to hatch');
-    expect(cookPress('stock', false, true)?.short).toBe('Carry to hatch');
-    expect(cookPress('ready', true, false)?.short).toBe('Collect');
-    expect(cookPress('stock', true, false)?.short).toBe('Close cooking');
+    expect(cookPress('ready', true, true)?.line).toBe('Press the Carry to hatch button');
+    expect(cookPress('stock', false, true)?.line).toBe('Press the Carry to hatch button');
+    expect(cookPress('ready', true, false)?.line).toBe('Press Collect to take your dish');
+    expect(cookPress('stock', true, false)?.line).toBe('Close the stove, then tap the serving hatch');
     expect(cookPress('stock', false, false)).toBeNull();
     expect(cookPress(null, false, true)).toBeNull();
   });
@@ -81,7 +83,7 @@ it('guides a first plant through bag, seed and closing the drawer before marking
   expect(turnipPrompt(full, false, false)?.aim).toBe('bag');
   expect(turnipPrompt({ ...full, open: true }, false, false)?.aim).toBe('cell');
   expect(turnipPrompt({ ...full, open: true }, false, true)?.aim).toBe('search');
-  expect(turnipPrompt({ ...full, open: true, held: true }, true, false)?.short).toBe('Close bag');
+  expect(turnipPrompt({ ...full, open: true, held: true }, true, false)?.line).toBe('Tap the bag button to close your bag');
   expect(turnipPrompt({ ...full, held: true }, true, false)).toBeNull();
   expect(turnipPrompt(full, true, false)?.aim).toBe('slot');
   expect(turnipPrompt({ ...full, count: 0 }, false, false)?.aim).toBe('none');
@@ -117,10 +119,10 @@ describe('OW-2 the cook step says every press', () => {
     expect(cookGardenAction(3, [growing], now)).toBe('growing');
     expect(cookGardenAction(0, [growing, ripe], now)).toBe('harvest');
     expect(cookGardenHint('start', 'growing', false, true)?.line).toContain('Wait');
-    expect(cookGardenHint('start', 'harvest', false, true)?.line).toContain('Harvest');
+    expect(cookGardenHint('start', 'harvest', false, true)?.line).toBe('Press Punch on your ripe turnip');
     expect(cookNeedsGarden({ ...bag, turnip: 1 })).toBe(false);
     expect(cookGardenHint('start', 'plant', true, false)?.line).toContain('garden door');
-    expect(cookGardenHint('start', 'plant', false, true)?.line).toContain('Plant turnip seeds');
+    expect(cookGardenHint('start', 'plant', false, true)?.line).toBe('Tap dirt or grass to plant turnip seeds');
     expect(cookGardenHint('start', 'plant', false, false)).toBeNull();
     expect(cookGardenHint('start', null, true, false)).toBeNull();
     for (const phase of ['cooking', 'ready', 'stock', null] as const) {
@@ -141,10 +143,9 @@ describe('OW-2 the cook step says every press', () => {
     for (const p of phases) {
       const l = cookLine(p, [{ readyAt: now + 12_400 }], now);
       expect(l.line.split(/\s+/).length).toBeLessThanOrEqual(8);
-      expect(l.short.length).toBeLessThanOrEqual(16);
     }
     expect(cookLine('start', [], now).line).toMatch(/stove.*Cook/);
-    expect(cookLine('cooking', [{ readyAt: now + 12_400 }], now).short).toBe('Cooking: 13 s');
+    expect(cookLine('cooking', [{ readyAt: now + 12_400 }], now).line).toBe('It cooks by itself: ready in 13 s');
     expect(cookLine('cooking', [{ readyAt: now + 10 }], now).line).toContain('1 s'); // never "0 s" while still cooking
     expect(cookLine('ready', [], now).line).toMatch(/stove/);
     expect(cookLine('stock', [], now).line).toMatch(/serving hatch/);
@@ -213,5 +214,54 @@ describe('guide audit 19 Dec: a dialog covers the guide', () => {
     expect(guideCovered({ ...open, panelOpen: true })).toBe(true);
     expect(guideCovered({ ...open, cardShown: false })).toBe(true);
     expect(guideCovered({ ...open, guideOn: false })).toBe(true);
+  });
+});
+
+describe('FIRST MINUTES 20 DEC: one clear sentence, one lesson at a time', () => {
+  /** A short full sentence that starts with what to do (an imperative verb) or says it waits, at most 8 words. */
+  const VERB = /^(Tap|Press|Walk|Twist|Right-drag|Drag|Wait|Go|Open|Close|Clear|Buy|Take|Serve|Cook|Put|Done|It cooks|Your ale)\b/;
+  const lines = (): string[] => {
+    const shown = GUIDE_V2_STEPS.filter((s) => s.available !== false && s.movedTo === undefined && !['enter_tavern'].includes(s.id));
+    const now = 1000;
+    const bag = { count: 3, open: false, held: false };
+    return [
+      ...shown.map((s) => s.text),
+      SERVE_FIRST_LINE, BAG_WALL_LINE, FIRST_GUEST_WAIT_LINE, DECORATE_AWAY.line, DECORATE_BUY.line,
+      ...(['aim', 'aim_free', 'place', 'bag', 'leave_build'] as const).map((p) => decorateLine(p)?.line ?? ''),
+      ...(['start', 'cooking', 'ready', 'stock'] as const).map((p) => cookLine(p, [{ readyAt: now + 5000 }], now).line),
+      ...[cookPress('ready', true, true), cookPress('stock', true, false), cookPress('ready', true, false, true), cookPress('ready', true, false)].map((l) => l?.line ?? ''),
+      ...(['plant', 'growing', 'harvest'] as const).map((a) => cookGardenHint('start', a, false, true)?.line ?? ''),
+      cookGardenHint('start', 'plant', true, false)?.line ?? '',
+      ...[turnipPrompt(bag, false, false), turnipPrompt(bag, true, false), turnipPrompt({ ...bag, open: true }, false, false), turnipPrompt({ ...bag, open: true }, false, true), turnipPrompt({ ...bag, open: true, held: true }, false, false), turnipPrompt({ ...bag, count: 0 }, false, false)].map((l) => l?.line ?? ''),
+      firstGuestHint('pour', true, { open: false, guests: [], tray: [], renown: { renown: 0 } })?.line ?? '',
+    ];
+  };
+  it('every guide line is a sentence of at most 8 words that starts with what to do', () => {
+    for (const l of lines()) {
+      expect(l, l).not.toBe('');
+      expect(l.split(/\s+/).length, l).toBeLessThanOrEqual(8);
+      expect(l.split(/\s+/).length, l).toBeGreaterThanOrEqual(4);
+      expect(l, l).toMatch(VERB);
+    }
+  });
+  it('the land and harvest lines name the real button (Punch), never a vague "harvest a crop"', () => {
+    const t = (id: string) => GUIDE_V2_STEPS.find((s) => s.id === id)!.text;
+    expect(t('harvest_land')).toMatch(/Punch/);
+    expect(t('punch')).toMatch(/Punch/);
+    expect(cookGardenHint('start', 'harvest', false, true)?.line).toMatch(/Punch/);
+    expect(t('land_walk')).toMatch(/garden door/);
+    expect(t('brew')).toMatch(/barrel.*Brew/);
+    expect(t('load_tap')).toMatch(/tap stand.*Load/);
+  });
+  it('teaching (chatter waits) only while a hands-on step can be done here and now', () => {
+    const base = { on: true, stepId: 'brew', canDoNow: true, waiting: false, travelling: false, serving: false };
+    expect(guideTeaching(base)).toBe(true);
+    expect(guideTeaching({ ...base, on: false })).toBe(false);
+    expect(guideTeaching({ ...base, waiting: true })).toBe(false);
+    expect(guideTeaching({ ...base, travelling: true })).toBe(false);
+    expect(guideTeaching({ ...base, canDoNow: false })).toBe(false);
+    expect(guideTeaching({ ...base, stepId: 'quests' })).toBe(false);
+    expect(guideTeaching({ ...base, stepId: null, serving: true })).toBe(true);
+    for (const id of HANDS_ON_STEPS) expect(GUIDE_V2_STEPS.some((s) => s.id === id), id).toBe(true);
   });
 });

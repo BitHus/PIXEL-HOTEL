@@ -31,8 +31,9 @@ export function wireChat3d(bus: ChatBus, popups: GainPopups, toast: Toast): Toas
     const line = rareFindText(gains, itemName);
     if (line) bus.post({ kind: 'rare', text: line });
   };
-  const mirrored: Toast = (text, action) => {
-    toast(text, action);
+  const mirrored: Toast = (text, action, source) => {
+    toast(text, action, source);
+    if (source !== undefined) return; // an echo or chatter line never reaches the chat log
     const plain = toastPlain(text);
     if (toastKind(plain).tone === 'good' && chatWorthyToast(plain)) bus.post({ kind: 'system', text: plain });
   };

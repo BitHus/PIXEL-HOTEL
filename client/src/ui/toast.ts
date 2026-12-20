@@ -9,6 +9,7 @@ import { rarityNameEl } from './rarityName.ts';
 import { gemImg } from './panelShell.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
+import { toastDropped, type ToastSource } from './toastSource.ts';
 
 /** The banner's look from its words (a pure view choice: the text is all the caller gives). good = gold edge, warn = crimson edge. */
 export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' | 'warn' | 'info' } {
@@ -48,7 +49,8 @@ export interface ToastAction {
   run: () => void;
 }
 
-export type Toast = ((text: ToastText, action?: ToastAction) => void) & {
+/** `source` (FIRST MINUTES 20 DEC, ui/toastSource.ts): an echo or chatter toast is dropped while what it repeats is on screen. */
+export type Toast = ((text: ToastText, action?: ToastAction, source?: ToastSource) => void) & {
   /** No argument clears the lane on room changes. Pass the original parts to dismiss only that message. */
   clear?: (only?: readonly ToastPart[]) => void;
 };
@@ -86,6 +88,17 @@ const SQUEEZE = '.gm3d-back';
 export const TOAST_CHIP_LONG = 26;
 /** Menus, sheets and side panels: a plain toast is never forced over one of these (it waits, then drops). */
 const PANELS = '.ui-panel, .panel:not([hidden]) > .panel-frame';
+
+/** What is on screen for a tagged toast (toastSource.ts): read from the UI layer's classes and the open order strip / pour meter. */
+function sceneOf(parent: HTMLElement) {
+  const c = parent.classList;
+  return {
+    guideShows: c.contains('g2-on'),
+    orderCard: parent.querySelector('.orders-strip:not([hidden]) .orders-chip') !== null,
+    pourMeter: parent.querySelector('.pour3d:not([hidden])') !== null,
+    teaching: c.contains('g2-teach'),
+  };
+}
 
 export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: ToastOptions = {}): Toast {
   const box = el('div', 'ui-hud toast');
@@ -209,7 +222,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     new MutationObserver(() => { if (box.hidden) stopPlacing(); }).observe(box, { attributes: true, attributeFilter: ['hidden'] });
   }
   let currentParts: readonly ToastPart[] | null = null;
-  const show: Toast = (input, action) => {
+  const show: Toast = (input, action, source) => {
+    if (source !== undefined && toastDropped(source, sceneOf(parent))) return;
     currentParts = typeof input === 'string' || action ? null : input;
     const text = toastPlain(input);
     const kind = toastKind(text);

@@ -565,7 +565,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const carried = target !== null && (await api.carryHeld(target));
     if (carried) arcTo(target);
     // The last mug may have offered a refill between the pour and tray events.
-    if (!p.refillShown) toast(pouredText(p.perfect, carried));
+    if (!p.refillShown) toast(pouredText(p.perfect, carried), undefined, 'echo');
     await store.refresh();
   }
 
@@ -779,7 +779,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (top) h.particles?.confetti(top.x, top.y + 0.25, top.z, 10, PERFECT_FLECKS);
         const gid = pour.guestId;
         if (gid !== null && autoCarry()) pouredFor = { guestId: gid, perfect: e.grade === 'perfect' };
-        else toast(pouredText(e.grade === 'perfect', false));
+        else toast(pouredText(e.grade === 'perfect', false), undefined, 'echo'); // FIRST MINUTES 20 DEC: the grade + the order card say it
         break;
       }
       case 'served':
@@ -806,7 +806,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
             const gemsNow = learn ? (await api.getPlayer()).wallet.gems : gemsBefore;
             if (sequence !== serveSequence) return;
             if (serveLine && learn && gemsNow > gemsBefore) {
-              const bonus = `Served! That coin jump is a bonus: the guest's own coins come when they finish the ${isDrinkId(e.item) ? 'drink' : 'dish'}.`;
+              // FIRST MINUTES 20 DEC (tester clarity #14: three lines of coin talk at the busiest moment): one short line.
+              const bonus = `Served! A bonus now; their coins come after the ${isDrinkId(e.item) ? 'drink' : 'dish'}.`;
               serveLine = { ...serveLine, normal: serveLine.normal.replace(learn, bonus) };
             }
             const line = serveLine;

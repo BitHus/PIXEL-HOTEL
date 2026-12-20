@@ -55,10 +55,10 @@ export function tavernPieceCount(roomKind: string, items: readonly { typeId: str
 }
 
 /** T13C-2: the line while the piece waits in the bag but the player is not in the tavern (it only goes up there). */
-export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag', short: 'Go to the tavern' } as const;
+export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag' } as const;
 
 /** FIRST HOUR 18 DEC: the 'buy' line: the Catalog's First buys tile and its cheapest piece (the candle stand, any tavern piece ticks). */
-export const DECORATE_BUY = { line: 'Tap your coins, First buys, the candle stand', short: 'Buy a candle' } as const;
+export const DECORATE_BUY = { line: 'Tap your coins, then buy the candle stand' } as const;
 
 /** True when the step's line is the 'go into the tavern' one: a piece in the bag (no ghost out) while away from the tavern. */
 export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {
@@ -67,22 +67,22 @@ export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {
 
 /** The card line + pill word per phase (at most 8 words); null = the step's own line (buy). Away from the tavern (T13C-2) a piece in
  *  the bag says go inside. */
-export function decorateLine(phase: DecoratePhase, inTavern = true): { line: string; short: string } | null {
+export function decorateLine(phase: DecoratePhase, inTavern = true): { line: string } | null {
   if (decorateAway(phase, inTavern)) return DECORATE_AWAY;
   switch (phase) {
     case 'buy':
       // FIRST HOUR 18 DEC (tester: the pill said only 'Decorate' and the player opened Build, which lists placed pieces): name the path.
       return DECORATE_BUY;
     case 'bag':
-      return { line: 'Open your bag, tap the piece, then Place', short: 'Open your bag' };
+      return { line: 'Open your bag, tap the piece, then Place' };
     case 'leave_build':
-      return { line: 'Tap Build to close it, then your bag', short: 'Close Build' };
+      return { line: 'Tap Build to close it, then your bag' };
     case 'aim':
-      return { line: 'Tap a free spot on a wall', short: 'Tap a wall' };
+      return { line: 'Tap a free spot on a wall' };
     case 'aim_free':
-      return { line: 'Tap a free spot for it', short: 'Tap a free spot' };
+      return { line: 'Tap a free spot for it' };
     case 'place':
-      return { line: 'Press Place to put it there', short: 'Press Place' };
+      return { line: 'Press Place to put it there' };
   }
 }
 

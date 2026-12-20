@@ -132,19 +132,27 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
    round the button (HI4: red dots only mean 'something to collect'). */
 #ui .g2-short { display: none; }
 #ui .g2.pinned.ui-panel {
-  max-width: min(200px, calc(100vw - 16px - 72px));
+  max-width: min(272px, calc(100vw - 16px - 72px));
   gap: 8px;
   padding: 2px 14px 2px 2px;
   border-radius: var(--r-full);
   background: var(--ui-hud);
   box-shadow: var(--ui-surface);
 }
+/* FIRST MINUTES 20 DEC (tester clarity #7): the pill says the card's short full sentence ('Walk through the garden door in the kitchen'),
+   on up to 2 lines, never a 2-word label cut with '...'. */
+#ui .g2.pinned.ui-panel { flex-wrap: nowrap; }
 #ui .g2.pinned .g2-short {
-  display: block;
+  flex: 0 1 auto;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  white-space: normal;
+  overflow-wrap: break-word;
+  padding: 3px 0;
   font-family: var(--font), sans-serif;
   font-size: 15px;
   line-height: 18px;
@@ -218,7 +226,7 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
   #ui .g2.g2-enter .g2-main { animation: none; }
   #ui .g2.g2-cheer .g2-btn::after { display: none; }
 }
-#ui .g2.g2-cheer.pinned.ui-panel { max-width: min(260px, calc(100vw - 16px - 72px)); }
+#ui .g2.g2-cheer.pinned.ui-panel { max-width: min(272px, calc(100vw - 16px - 72px)); }
 /* TURN STEP (13 Dec, game/guideCard3d.ts .g2-gesture): a small gesture hint beside the line / the folded pill, only on the turn step.
    Phone (.g2-gesture-touch): two finger dots that twist round their middle; PC: a dot running round a ring (a turning view). Never takes a tap. */
 #ui .g2-gesture { position: relative; flex: 0 0 auto; width: 22px; height: 22px; align-self: center; margin: 0 2px; pointer-events: none; border-radius: 50%; box-shadow: inset 0 0 0 2px rgba(254, 231, 97, 0.35); animation: g2-twist 1.6s ease-in-out infinite; }
@@ -232,7 +240,7 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 @media (prefers-reduced-motion: reduce) { #ui .g2-gesture { animation: none; } }
 /* T13B-3 (tester 13 Dec B, 412 + 360): the gesture is a third child of the folded pill (max 200 px), so "Twist to turn" wrapped UNDER the
    round button. On the turn step the pill stays one line (button, gesture, words) and may grow a little; the words shrink before wrapping. */
-#ui .g2.pinned.g2-turn.ui-panel { flex-wrap: nowrap; max-width: min(240px, calc(100vw - 16px - 72px)); }
+#ui .g2.pinned.g2-turn.ui-panel { flex-wrap: nowrap; max-width: min(272px, calc(100vw - 16px - 72px)); }
 #ui .g2.pinned.g2-turn .g2-short { flex: 0 1 auto; }
 #ui .g2.pinned.g2-turn .g2-gesture { margin: 0; }
 

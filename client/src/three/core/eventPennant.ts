@@ -28,8 +28,11 @@ export const PENNANT_CHIPS_MAX = 3;
 export interface PennantQueue {
   /** Adds an event; false when it was announced before (or the queue is full). */
   push(e: PennantEvent): boolean;
-  /** The pennant to draw now, or null. Moves on to the next event and files finished ones as chips. */
-  view(nowMs: number, reduced: boolean): PennantView | null;
+  /** The pennant to draw now, or null. Moves on to the next event and files finished ones as chips. `hold` (FIRST MINUTES 20 DEC: the
+   *  guide is teaching a hands-on step): a waiting event does not start yet (one already out finishes). */
+  view(nowMs: number, reduced: boolean, hold?: boolean): PennantView | null;
+  /** Events waiting their turn (not yet shown). */
+  waiting(): number;
   /** The flag chips (newest first, at most PENNANT_CHIPS_MAX). */
   chips(): readonly PennantEvent[];
   /** The player looked at the Menu: the chips go away. */
@@ -55,9 +58,10 @@ export function createPennantQueue(): PennantQueue {
       waiting.push(e);
       return true;
     },
-    view(nowMs, reduced) {
+    view(nowMs, reduced, hold = false) {
       for (let guard = 0; guard < PENNANT_QUEUE_MAX + 2; guard++) {
         if (!cur) {
+          if (hold) return null;
           const next = waiting.shift();
           if (!next) return null;
           cur = next;
@@ -73,6 +77,7 @@ export function createPennantQueue(): PennantQueue {
       }
       return null;
     },
+    waiting: () => waiting.length,
     chips: () => chips,
     clearChips() {
       chips = [];

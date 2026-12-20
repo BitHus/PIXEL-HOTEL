@@ -1,5 +1,5 @@
 // GUIDE V2 CARD (C2): the pinned Guide button of the 3D game. Folded = one round button (guide icon + a DOT when a step can be done now) and the line of the
-// current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a 2-3 word pill). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
+// current step (at most 8 words) over step dots (LF6: never a percent; folded in the free phase = the button + a pill with the same sentence, FIRST MINUTES 20 DEC). A tap opens it: the hint button, the next steps (free phase: pick one to highlight it) and Skip (forced
 // steps: a short tap skips ONE step, a 700 ms hold skips ALL forced steps). No rules here: shared/src/guideV2.ts decides everything.
 import {
   GUIDE_V2_AUTO_FOLD_MS, GUIDE_V2_SKIP_HOLD_MS, guideV2CurrentAside, guideV2Forced, guideV2HasDoable, guideV2Hint, guideV2Next, guideV2Phase, openBonus,
@@ -10,7 +10,7 @@ import type { MoveMode } from '../core/moveMode.ts';
 import { walkHint, walkLine } from './guideWalkText.ts';
 import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
-import { guideDots, guideShort } from './guideDots.ts';
+import { GO_TAVERN_LINE, guideDots, pillLine } from './guideDots.ts';
 import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
 import { guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
 import { createGuideFace } from './guideFace.ts';
@@ -106,8 +106,6 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   let square: SquareTravelLine | null = null;
   /** LS3 (live smoke 8 Dec): a line that replaces the step's own while it cannot be done yet (the first guest has not ordered). */
   let override: string | null = null;
-  /** LS3 round 3: the folded pill's short label for the override (the pill showed the step's own "Pour ale"). */
-  let overrideShort: string | null = null;
   /** TUTORIAL 10 DEC CHEER: the happy word shown for a finished step (null = none). */
   let cheerText: string | null = null;
   let cheerWordNow = '';
@@ -262,19 +260,20 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
     const tavernStep = cur?.target?.kind === 'building' && (cur.target as { building?: string }).building === 'tavern';
     // CALM UI 17 Dec (tester 17: pill "To the tavern", card "Tap the barrel"): away from the tavern the card and the pill say the same.
     const goTavern = override === null && !square && tavernStep && awayFromTavern();
-    text.textContent = goTavern ? 'To the tavern' : line;
+    text.textContent = goTavern ? GO_TAVERN_LINE : line;
     gesture.hidden = !(cur?.id === 'turn' && override === null && square === null && cheerText === null);
     gesture.classList.toggle('g2-gesture-touch', touchNow());
     card.classList.toggle('g2-turn', !gesture.hidden);
-    waitLine.hidden = wait === null;
+    // FIRST MINUTES 20 DEC: a line that already carries the brew clock ('Your ale is still brewing: 5:50') does not repeat it below.
+    waitLine.hidden = wait === null || line.includes(wait.clock);
     waitLine.textContent = wait?.line ?? '';
     waitLine.classList.toggle('ready', wait?.ready === true);
     const d = guideDots(state, cur?.id ?? null);
     dotsRow.replaceChildren(...d.dots.map((k) => el('i', `g2-d g2-d-${k}`)));
     dotsRow.setAttribute('aria-label', `Step ${d.step} of ${d.of}`);
-    short.textContent = override !== null && !square && overrideShort !== null ? overrideShort : goTavern ? 'To the tavern' : guideShort(square ? null : (cur?.id ?? null), line);
-    // TURN STEP: the folded pill names the device's gesture too (the 8-word line shows only in the open card).
-    if (!gesture.hidden) short.textContent = touchNow() ? 'Twist to turn' : 'Right-drag to turn';
+    // FIRST MINUTES 20 DEC (tester clarity 20 Dec #7: 'Open bag', 'To your land', 'To the hatch' were too short to follow): the folded
+    // pill says the card's own sentence (what to do + with which control, at most 8 words, up to 2 lines), never a 2-word label.
+    short.textContent = pillLine(goTavern, line);
     // HI4 BADGE RULE: the guide's mark is the GOLD glow round the button (a red dot means 'something to collect').
     dot.hidden = !guideV2HasDoable(state);
     card.classList.toggle('g2-ready', !dot.hidden);
@@ -350,10 +349,9 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       if (last) draw();
     },
     /** LS3: a line in place of the step's own (null = the step's line); called every frame, redraws only when it changes. */
-    setOverride(line: string | null, shortLabel: string | null = null): void {
-      if (line === override && shortLabel === overrideShort) return;
+    setOverride(line: string | null): void {
+      if (line === override) return;
       override = line;
-      overrideShort = shortLabel;
       if (last) draw();
     },
     /** TUTORIAL 10 DEC CHEER: a step was finished: the happy word shows for GUIDE_CHEER_MS, then the next step slides in. */
