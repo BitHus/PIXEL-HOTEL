@@ -5,6 +5,7 @@
 // Dishes stack in the bag, go on the menu and the stall, and into the dungeon in the lunch box.
 
 import { splitHarvest } from './splitHarvest.ts';
+import { cropWarning, showCropHint } from './showFirst.ts';
 import { cropPair } from './cropPair.ts';
 import { moneyText } from './moneyWord.ts';
 import { rankName } from './rank.ts';
@@ -158,6 +159,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   shell.body.append(top, list);
   let uid: number | null = null;
   let player: Player | null = null;
+  let warning = cropWarning(undefined, {});
   let pairings = new Map<string, string>();
   let cooks: readonly Cook[] = [];
   let qty = 1;
@@ -217,16 +219,22 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     };
     const b = textButton(n > 1 ? `Cook x${n}` : 'Cook', () => start(n), can0 ? 'primary' : '');
     b.disabled = can < 1;
+    const lastCrop = warning(f.inputs, n);
+    showCropHint(b, lastCrop);
     r.append(slot, info, b);
-    if (split) {
-      const note = 'Leaves enough for ' + getDrinkType(split.drink).name;
-      if (split.qty === n) info.append(el('div', 'catalog-sub cook-left', note));
-      else {
-        const alt = textButton('', () => start(split.qty), 'cook-split');
-        const plates = bonus ? ' (' + cookYield({ qty: split.qty, bonus }) + ' total)' : '';
-        alt.append(el('span', '', 'Cook x' + split.qty + plates), el('span', '', note));
-        r.append(alt);
-      }
+    // Reuse a smaller batch that already saves a drink. One alternative per card.
+    const saveCrop = lastCrop && n > 1;
+    const brew = split && getDrinkType(split.drink);
+    const usesLast = split && brew && warning(f.inputs, split.qty, brew.inputs);
+    const drink = brew ? 'Leaves enough for ' + brew.name + (usesLast ? ' or keep one for Fenna' : '') : '';
+    if (split?.qty === n) info.append(el('div', 'catalog-sub cook-left', drink));
+    const smaller = split && split.qty < n ? split.qty : saveCrop ? n - 1 : 0;
+    if (smaller) {
+      const alt = textButton('', () => start(smaller), 'cook-split');
+      const plates = bonus ? ' (' + cookYield({ qty: smaller, bonus }) + ' total)' : '';
+      const note = [split?.qty === smaller && drink, saveCrop && !usesLast && 'Keep one for Fenna'].filter(Boolean).join(' and ');
+      alt.append(el('span', '', 'Cook x' + smaller + plates), el('span', '', note));
+      r.append(alt);
     }
     if (can < 1) b.title = shortText(inputs); // S-6: the chips already say what is missing
     return r;
@@ -269,6 +277,8 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const againBtn = last && againN > 0 && (!crop || Object.hasOwn(getFoodType(last.food as never).inputs, crop)) ? textButton(`Again: ${againN} x ${getFoodType(last.food as never).name}`, () => uid !== null && hooks.start(uid, getFoodType(last.food as never), againN), 'primary cook-again') : null;
     // The long help is folded behind a small "?" so the recipes show first (TESTER RUN 2: 5 lines before the first recipe).
     const help = helpFold(bonus > 0 ? `Prep tables next to this stove add ${bonus} dish${bonus === 1 ? '' : 'es'} to every batch, free.` : 'A prep table next to a stove in the kitchen annex adds a dish to every batch.', `A stove cooks one batch at a time, up to ${batchMax()} dishes of one recipe. Nothing is collected for you: tap the stove when it is ready. Use crops from your bag; take dishes into the dungeon in your lunch box (up to 3), or serve them to guests.`);
+    if (againBtn && last) showCropHint(againBtn, warning(getFoodType(last.food as never).inputs, againN));
+    const gardenFocused = panel.querySelector('.cook-garden:focus');
     const prior = top.querySelector<HTMLElement>('.cook-crops');
     const scroll = prior?.scrollLeft ?? 0;
     top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
@@ -316,12 +326,19 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const cards = visible.map(food => row(food, p, requests.get(food.id), pair.get(food.id)));
     // A recipe jump can leave the garden shortcut several screens above the player.
     // Keep a single route, including after seasonal recipes refresh the grid.
-    if (walk && !crop) {
-      const index = visible.findIndex(f => f.id === targetRecipe && Object.hasOwn(f.inputs, 'turnip'));
-      const card = cards[index];
-      if (card) card.append(textButton('Walk to garden', walk, 'primary cook-garden'));
-      else top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
-    }
+    const garden = walk && !crop ? textButton('', walk, 'cook-garden') : null;
+    const placeGarden = (id: string | undefined) => {
+      if (!garden) return;
+      const food = visible.find(f => f.id === id);
+      targetRecipe = food?.id;
+      const card = food && Object.hasOwn(food.inputs, 'turnip') ? cards.find(c => c.dataset.food === id) : undefined;
+      garden.textContent = card ? 'Walk to garden' : 'Walk to garden for turnips';
+      garden.classList.toggle('primary', !!card);
+      garden.classList.toggle('recipe-jump', !card);
+      if (card) card.append(garden);
+      else top.insertBefore(garden, top.querySelector('.recipe-jump'));
+    };
+    placeGarden(targetRecipe);
     if (pair.size) {
       const catchCard = cards.find(card => card.dataset.catchRecipe);
       for (const card of cards) if (card !== catchCard) delete card.dataset.catchRecipe;
@@ -332,8 +349,9 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       // A shortcut to the first card would push its Cook button below the phone viewport.
       if (catchCard && cards[0] === catchCard) delete catchCard.dataset.catchRecipe;
     }
-    showRecipeGrid(shell.body, top, list, cards);
-    if (focused) recipeCard(focused)?.focus({ preventScroll: true });
+    showRecipeGrid(shell.body, top, list, cards, card => placeGarden(card.dataset.food));
+    if (gardenFocused && garden) garden.focus({ preventScroll: true });
+    else if (focused) recipeCard(focused)?.focus({ preventScroll: true });
   };
 
   const recipeCard = (id: string) => {
@@ -357,7 +375,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       render();
       if (ingredient) shell.body.scrollTop = 0;
     },
-    refresh(p) { player = p; pairings = recipePairingHints(p.seen); render(); },
+    refresh(p) { player = p; pairings = recipePairingHints(p.seen); warning = cropWarning(p.seen, p.materials); render(); },
     setCooks(c) { cooks = c; render(); },
     setBonus(b) { bonus = b; render(); },
     tick() { if (uid !== null && cooks.some((c) => c.stoveUid === uid)) render(); },

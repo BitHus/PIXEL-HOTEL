@@ -2,7 +2,7 @@
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
   brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
-  stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
+  hatchFill, stashCards, stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
@@ -10,7 +10,7 @@ import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
 import { grabAllSay, ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
-import { createStashPanel } from '../../ui/stashPanel.ts';
+import { createStashPanel, type HatchTarget } from '../../ui/stashPanel.ts';
 import { createTapsPanel } from '../../ui/tapsPanel.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
@@ -30,7 +30,7 @@ export interface TavernPanels {
   openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId): void;
   setGardenWalk(available: () => boolean, walk: () => void): void;
   openTaps(): void;
-  openStash(): void;
+  openStash(dish?: MaterialId): void;
   openMenu(): void;
   enableItem(id: MaterialId): void;
   collected(batch: { drink: MaterialId; mugs: number } | { food: FoodId; qty: number }): void;
@@ -81,6 +81,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   let stoveEvent = false;
   let stoveRequest = 0;
   const brewing = createBrewingPanel(ui, {
+    seen: () => store.player.seen,
     craved,
     harvestDrink: () => harvestDrink,
     skills: () => store.skills,
@@ -302,7 +303,37 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
 
   const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills), store.view.lastLoaded);
-  const drawStash = (): void => stash.update(stashPieces(h.items(), store.view.roomId).map((i) => i.uid), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu());
+  // Only a visit from Regulars offers a single plate. Opening the panel never moves food.
+  let choice: { dish: FoodId } | undefined;
+  const hatchIds = () => stashPieces(h.items(), store.view.roomId).map(i => i.uid);
+  const targetPlate = (): HatchTarget | undefined => {
+    const visit = choice;
+    if (!visit) return;
+    const { dish } = visit;
+    const plan = () => {
+      const have = store.inv.materials[dish] ?? 0;
+      if (!have || stashStockFor(store.view, dish) || hatchNeeds(store.view).some(n => n.dish === dish)) return;
+      return hatchFill(stashCards(hatchIds(), store.view.stash), dish, 1, have);
+    };
+    const fill = plan();
+    if (fill === undefined) return;
+    if (!fill) return { dish };
+    return { dish, async run() {
+      if (choice !== visit || panels.open !== 'stash') return;
+      const next = plan();
+      if (!next || next.pieceUid !== fill.pieceUid || next.slot !== fill.slot) {
+        drawStash();
+        return toast('Stock changed. Check the hatch again.');
+      }
+      choice = undefined;
+      const ok = await api.loadStash(fill.pieceUid, fill.slot, dish, 1);
+      if (ok) hatchStocked(dish);
+      await after();
+      if (panels.open === 'stash') await readHatch();
+      toast(ok ? '1 x ' + getMaterialType(dish).name + ' in the serving hatch.' : 'Stock changed. Check the hatch again.');
+    } };
+  };
+  const drawStash = (): void => stash.update(hatchIds(), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu(), targetPlate());
 
   const tp: TavernPanels = {
     enableItem(id) { void changeMenu(id, { on: true }); },
@@ -381,7 +412,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         drawTaps();
       }).catch(() => {});
     },
-    openStash() {
+    openStash(dish) {
+      choice = dish && isFoodId(dish) ? { dish } : undefined;
       hatchRows = [];
       drawStash();
       panels.show('stash');

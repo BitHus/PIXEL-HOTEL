@@ -50,6 +50,22 @@ describe('Planning for the real arrival at the table', () => {
 });
 
 describe('Finds to show', () => {
+  it.each([
+    ['fenna_dibble', 'turnip', 'Your garden'],
+    ['nell_brackwater', 'cork_float', 'South Beach'],
+    ['brannoc_flint', 'mithril_ore', 'Mine'],
+    ['odo_lantry', 'crypt_shard', "Clear today's crypt"],
+  ] as const)('shows a source and distinguishes the last item for %s', (id, item, source) => {
+    const key = 'world_ask:' + id + ':' + item;
+    const memory = { ['regular:' + id]: second, [key]: visit };
+    const rows = regularRows(memory, []);
+    const hint = (count: number) => requestedFinds(memory, rows, { [item]: count })[0]?.hint;
+    expect(hint(0)).toBe(source);
+    expect(hint(2)).toBe('');
+    expect(hint(1)).toBe('Keep one to show');
+    expect(hint(0)).toBe(source);
+    expect(requestedFinds({ ...memory, [key]: { ...visit, count: 0 } }, rows, { [item]: 1 })).toEqual([]);
+  });
   const key = 'world_ask:fenna_dibble:turnip';
   const pending = { 'regular:fenna_dibble': { ...visit, count: 3 }, [key]: visit };
 

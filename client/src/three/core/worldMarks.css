@@ -196,14 +196,11 @@
   z-index: 1;
 }
 
-/* the guide: a small gold pointer (a drop that points down at the station). */
+/* The guide points down at a station. Keep the warm ready badge distinct. */
 .wm-pointer .wm-drop {
-  fill: var(--wm-ready);
-  stroke: var(--wm-ink);
+  fill: var(--wm-guide);
+  stroke: var(--wm-guide-rim);
   stroke-linejoin: round;
-}
-.wm-pointer .wm-eye {
-  fill: var(--wm-ink);
 }
 
 /* motion: ready = ONE gentle pulse then still; guide = a slow small bob. None under reduced motion (class from markMotion + the media query). */

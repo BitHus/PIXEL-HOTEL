@@ -71,8 +71,13 @@ export const MARK = {
     /** a ring's ink rim (it reads on a bright wall) and its dim cream track (it reads on a dark one); the middle is never filled. */
     rimAlpha: 0.9,
     trackAlpha: 0.66,
-    /** ready and guide: gold. */
+    /** ready: gold. */
     ready: '#feae34',
+    /** Guide only: cyan, night, navy and white. */
+    guide: '#2ce8f5',
+    guideRim: '#262b44',
+    guideShade: '#124e89',
+    guideShine: '#ffffff',
     /** low and empty: amber. */
     warn: '#f77622',
     /** the plain disc and digits: cream. */
@@ -142,7 +147,7 @@ export function orderMark(guestId: number, item: string, served: boolean, patien
 /** SV1: the patience rim's draw step (the DOM is written only when this changes): 1/100 of the full patience. */
 export const patienceStep = (frac: number): number => Math.round(clamp01(frac) * 100);
 
-/** The guide's mark on a station: a small gold pointer. It replaces whatever the station shows. */
+/** The guide's mark on a station: a cyan arrow. It replaces whatever the station shows. */
 export function guideMark(uid: number): WorldMark {
   return { thing: markThing('item', uid), tier: 'guide', look: 'pointer', tappable: true, label: 'Next step: here' };
 }

@@ -89,7 +89,7 @@ export function createGuidePointer(parent: HTMLElement, calm: () => boolean, avo
   const ring = el('div', 'guide-ring');
   const hand = el('div', 'guide-hand');
   // A1c: the arrow is a small inline SVG (outline + fill), not CSS border triangles. R16: cream fill, tan shade on the right, stepped tip; no yellow.
-  hand.innerHTML = '<svg viewBox="-1 -1 17 20" width="16" height="20" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0H11V8H15V10H13V12H11V14H10V16H9V18H6V16H5V14H4V12H2V10H0V8H4Z" fill="#ead4aa" stroke="#181425" stroke-width="2" stroke-linejoin="miter"/><rect x="8" y="1" width="3" height="8" fill="#e4a672"/></svg>';
+  hand.innerHTML = '<svg viewBox="-1 -1 17 20" width="16" height="20" shape-rendering="crispEdges" aria-hidden="true"><path d="M4 0H11V8H15V10H13V12H11V14H10V16H9V18H6V16H5V14H4V12H2V10H0V8H4Z" fill="#2ce8f5" stroke="#262b44" stroke-width="2" stroke-linejoin="miter"/><rect x="8" y="1" width="3" height="8" fill="#ffffff"/></svg>';
   root.append(ring, hand);
   if (hit) root.append(hit);
   parent.appendChild(root);

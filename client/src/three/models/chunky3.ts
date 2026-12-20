@@ -51,12 +51,12 @@ function gumdropLamp(g: THREE.Group): void {
 
 /** A sea-glass vase on a pewter foot with three marzipan flowers. */
 function sugarglassVase(g: THREE.Group): void {
-  const bottle = sugarGlass('pine', 0.65, 0.25);
-  cy(g, 0.068, 0.08, 0.04, pewter(), 0, 0, 0, 10);
+  const bottle = sugarGlass('forest', 0.65, 0.25);
+  cy(g, 0.072, 0.1, 0.05, matLook('silver', { rough: 0.65, metal: 0.3 }), 0, 0, 0, 10);
   sph(g, 0.2, bottle, 0, 0.215, 0);
   cy(g, 0.09, 0.12, 0.14, bottle, 0, 0.36, 0, 10);
   cy(g, 0.12, 0.095, 0.045, gilt(), 0, 0.49, 0, 10);
-  const heads: [number, number, PaletteName][] = [[0.13, 0.05, 'crimson'], [-0.12, 0.07, 'cream'], [0.0, -0.12, 'tan']];
+  const heads: [number, number, PaletteName][] = [[0.13, 0.05, 'crimson'], [-0.09, 0.09, 'cream'], [0.0, -0.12, 'tan']];
   for (const [x, z, c] of heads) {
     rod(g, [0, 0.48, 0], [x, 0.74, z], 0.028, 'forest', 5);
     mid(g, 0.085, mat(c), x, 0.78, z);

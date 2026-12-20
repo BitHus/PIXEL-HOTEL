@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { actionLabel, gripLine, outcomeText, refusalText, specialLine, stageHint, triesLine } from './clawText.ts';
+import { actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine } from './clawText.ts';
 
 const land = { x: 1, z: 1 };
 
@@ -17,7 +17,17 @@ describe('claw panel texts', () => {
     expect(actionLabel('swing', { free: 1, tokens: 0 })).toBe('DROP');
     expect(stageHint('swing')).toContain('3 / 3');
     expect(stageHint('idle')).toBe('');
-    expect(gripLine(0.414, 0.62)).toBe('Grip 41% · needs 62%');
+  });
+  it('distinguishes the two STOP directions before the swing', () => {
+    expect(stageHint('x')).toMatch(/1 \/ 3.*left.*right/i);
+    expect(stageHint('z')).toMatch(/2 \/ 3.*near.*far/i);
+    expect(stageHint('swing')).toMatch(/drop.*straight/i);
+    expect(stageHint('busy')).toBe('');
+  });
+  it('names the grip threshold even when the claw applied no grip', () => {
+    expect(gripNeeded(0.55)).toBe('needs 55% grip');
+    expect(gripLine(0, 0.55)).toBe('Grip 0% · needs 55% grip');
+    expect(gripLine(0.414, 0.62)).toBe('Grip 41% · needs 62% grip');
   });
   it('outcomes and refusals', () => {
     expect(outcomeText({ kind: 'grab', slot: 0, id: 'claw_mini_mug', land, grip: 0.9, hold: 0.55, blocked: false })).toContain('Mini mug');
@@ -25,6 +35,7 @@ describe('claw panel texts', () => {
     const slip = { ...base, kind: 'nudge' as const, grip: 0.3, lifted: true, blocked: true, helped: true };
     expect(outcomeText(slip)).toContain('slipped');
     expect(outcomeText(slip)).toContain('30%');
+    expect(outcomeText(slip)).toContain('Mini mug needs 55% grip');
     expect(outcomeText(slip)).toContain('neighbour');
     expect(outcomeText(slip)).toContain('better');
     expect(outcomeText({ ...slip, lifted: false, grip: 0, blocked: false, helped: false })).toContain('prong edge');

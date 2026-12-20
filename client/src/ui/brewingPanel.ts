@@ -15,8 +15,11 @@ import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
 import { cookTimeText, needChip, recipeCraving, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
+import { cropWarning, showCropHint } from './showFirst.ts';
+import type { SeenMap } from '@pixel-hotel/shared';
 
 export interface BrewingHooks {
+  seen?(): SeenMap;
   harvestDrink?(): BrewCard['id'] | undefined;
   skills?(): Bonuses;
   craved?(drink: BrewCard['id']): boolean;
@@ -53,6 +56,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
   let requested: BrewCard['id'] | undefined;
   let focusPending = false;
   let materials: Partial<Record<MaterialId, number>> = {};
+  let warning = cropWarning(undefined, {});
   let brews: readonly Brew[] = [];
   /** GP3-2: the last drink seen brewing at each barrel, for Again. A barrel brews one fixed batch, so there is no Max. */
   const lastDrink = new Map<number, BrewCard['id']>();
@@ -128,6 +132,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     if (hint) info.append(el('div', 'catalog-sub', hint));
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
+    showCropHint(b, warning(d.inputs));
     row.append(iconBox(materialIconUrl(c.id)), info);
     if (hooks.splicesFound && gardenInputs(c).length) row.append(gardenFold(c, hooks.splicesFound));
     row.append(b);
@@ -172,6 +177,8 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       ? textButton(`Again: ${getDrinkType(lastId).name}`, () => uid !== null && hooks.start(uid, lastId), 'primary brew-again')
       : null;
     top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
+    if (harvest && suggested) showCropHint(harvest, warning(getDrinkType(suggested).inputs));
+    if (again && lastId) showCropHint(again, warning(getDrinkType(lastId).inputs));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
     const cards = brewCards(materials, eventOpen);
     const priority = (c: BrewCard) => c.id === requested ? 3 : !c.can ? 0 : c.id === suggested ? 2 : 1;
@@ -194,7 +201,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     el: shell.el,
     get barrelUid() { return uid; },
     open(u, drink) { uid = u; requested = drink; focusPending = !!drink; expanded.clear(); render(); shell.body.scrollTop = 0; },
-    refresh(m) { materials = m; render(); },
+    refresh(m) { materials = m; warning = cropWarning(hooks.seen?.(), m); render(); },
     setBrews(b) { brews = b; render(); },
     tick() { if (uid !== null && brews.some((b) => b.barrelUid === uid)) render(); },
   };

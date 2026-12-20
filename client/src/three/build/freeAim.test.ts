@@ -1,7 +1,6 @@
-// FP1: the finger offset, the hold-to-spin timing and the Snap to grid setting of 3D build mode.
+// FP1: the hold-to-spin timing and the Snap to grid setting of 3D build mode.
 import { describe, expect, it } from 'vitest';
-import { getFurnitureType } from '@pixel-hotel/shared';
-import { FINGER_LIFT_PX, ghostIntoView, liftedPoint, loadSnapGrid, parseSnapGrid, saveSnapGrid, SPIN_EVERY_MS, SPIN_HOLD_MS, spinSteps } from './freeAim.ts';
+import { ghostIntoView, loadSnapGrid, parseSnapGrid, saveSnapGrid, SPIN_EVERY_MS, SPIN_HOLD_MS, spinSteps } from './freeAim.ts';
 
 describe('MED-1 a new ghost eases into the free view', () => {
   const free = { x: 12, y: 104, w: 388, h: 500 };
@@ -24,23 +23,6 @@ describe('MED-1 a new ghost eases into the free view', () => {
   it('a ghost bigger than the view is centred on that axis', () => {
     const s = ghostIntoView({ x: 0, y: 0, w: 1000, h: 40 }, free, 24)!;
     expect(s.dx).toBe(12 + 388 / 2 - 500);
-  });
-});
-
-describe('FP1 finger offset', () => {
-  const candle = getFurnitureType('candle_stand');
-  const table = getFurnitureType('table');
-  it('a dragged candle shows above the thumb on touch; a mouse and grid furniture aim at the pointer itself', () => {
-    expect(liftedPoint({ x: 200, y: 600 }, true, candle)).toEqual({ x: 200, y: 600 - FINGER_LIFT_PX });
-    expect(liftedPoint({ x: 200, y: 600 }, false, candle)).toEqual({ x: 200, y: 600 });
-    expect(liftedPoint({ x: 200, y: 600 }, true, table)).toEqual({ x: 200, y: 600 });
-    expect(liftedPoint({ x: 200, y: 600 }, true, getFurnitureType('banner')).y).toBe(600 - FINGER_LIFT_PX);
-  });
-  it('the lift shrinks near the top edge and never leaves the screen', () => {
-    expect(liftedPoint({ x: 10, y: 0 }, true, candle).y).toBe(0);
-    const mid = liftedPoint({ x: 10, y: 60 }, true, candle).y;
-    expect(mid).toBeGreaterThan(0);
-    expect(mid).toBeLessThan(60);
   });
 });
 

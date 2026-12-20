@@ -12,7 +12,7 @@ import { guideLaneBottom } from './guideLane3d.ts';
 import { autoFoldNow, autoFoldStep } from './guideAutoFold.ts';
 import { GO_TAVERN_LINE, guideDots, pillLine } from './guideDots.ts';
 import { GUIDE_CHEER_MS, listRow } from './guideFocus.ts';
-import { guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
+import { announceGuideLine, guideSpeaksUntil, guideUnfolded } from './guideVoice.ts';
 import { createGuideFace } from './guideFace.ts';
 import './guideCard3d.css';
 import '../../ui/guideGlow.css';
@@ -48,7 +48,10 @@ function awayFromTavern(): boolean {
 
 export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const card = el('div', 'g2 ui-panel');
-  card.setAttribute('role', 'status');
+  // Only announce a changed instruction. The visible card and pill keep their live clocks.
+  const status = el('span', 'g2-sentence');
+  status.setAttribute('role', 'status');
+  status.style.cssText = 'position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap';
   card.hidden = true;
   const btn = el('button', 'g2-btn');
   btn.type = 'button';
@@ -58,7 +61,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   dot.hidden = true;
   const text = el('span', 'g2-text');
   // ARTIST 18 DEC: the disc is the guide FROG himself (guideFace.ts): he blinks, talks his lines, beams at what you do; big while he speaks.
-  const face = createGuideFace(text);
+  const face = createGuideFace(status);
   btn.append(face.el, dot);
   // LF6: step dots (o o o) instead of a percent; folded = a pill of 2 to 3 words beside the round button.
   const dotsRow = el('span', 'g2-dots');
@@ -88,7 +91,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
   const row = el('div', 'g2-row');
   row.append(hintBtn, tryBtn, skipBtn);
   more.append(row, hintLine, list);
-  card.append(btn, gesture, short, main, more);
+  card.append(btn, gesture, short, main, more, status);
   ui.appendChild(card);
 
   let open = false;
@@ -296,6 +299,7 @@ export function createGuideCard3d(ui: HTMLElement, h: GuideCard3dHooks) {
       text.textContent = cheerText;
       short.textContent = cheerText;
     }
+    announceGuideLine(status, text.textContent ?? '', !cheerText && wait?.ready && !waitLine.hidden ? wait.line : undefined);
     card.classList.toggle('g2-cheer', cheerText !== null);
     face.setBig(open || cheerText !== null);
     list.replaceChildren();

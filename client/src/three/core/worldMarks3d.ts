@@ -44,8 +44,10 @@ const INNER: Record<MarkLook, string> = {
   dot: `<span class="wm-pip"></span><span class="wm-num"></span>`,
   order: `${PAT}<img alt=""><svg class="wm-badge" width="11" height="11" viewBox="0 0 11 11"><circle class="wm-disc" cx="5.5" cy="5.5" r="4.9" stroke-width="1.2"/>${TICK(11, 1.6)}</svg>`,
   pointer:
-    `<svg width="${S}" height="${S + 4}" viewBox="0 0 20 24"><path class="wm-drop" stroke-width="${MARK.outline}" d="M10 23 L3.4 13.4 A8 8 0 1 1 16.6 13.4 Z"/>` +
-    `<circle class="wm-eye" cx="10" cy="9" r="2.6"/></svg>`,
+    `<svg width="${S}" height="${S + 4}" viewBox="0 0 20 24" aria-hidden="true">` +
+    `<path class="wm-drop" stroke-width="2" d="M5 2H15V10H19L10 22.5L1 10H5Z"/>` +
+    `<path fill="${MARK.color.guideShade}" d="M12 3H14V11H17L10 20.7V17L13 13H12Z"/>` +
+    `<path fill="${MARK.color.guideShine}" d="M6 3H12V5H8V9H6ZM4 11H9L6 13Z"/></svg>`,
 };
 
 interface Rec {
@@ -83,6 +85,8 @@ export class WorldMarks3d {
     st.setProperty('--wm-ink', MARK.color.ink);
     st.setProperty('--wm-busy', MARK.color.busy);
     st.setProperty('--wm-ready', MARK.color.ready);
+    st.setProperty('--wm-guide', MARK.color.guide);
+    st.setProperty('--wm-guide-rim', MARK.color.guideRim);
     st.setProperty('--wm-warn', MARK.color.warn);
     st.setProperty('--wm-plain', MARK.color.plain);
     st.setProperty('--wm-track-alpha', String(MARK.color.trackAlpha));

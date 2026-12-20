@@ -28,9 +28,13 @@ const nameOf = (id: string): string => {
 
 const pct = (n: number): number => Math.round(Math.max(0, Math.min(1, n)) * 100);
 
-/** "Grip 41% · needs 62%" (the meter's words). */
+/** The grip needed to lift this prize, not a chance of winning. */
+export function gripNeeded(hold: number): string {
+  return `needs ${pct(hold)}% grip`;
+}
+
 export function gripLine(grip: number, hold: number): string {
-  return `Grip ${pct(grip)}% · needs ${pct(hold)}%`;
+  return `Grip ${pct(grip)}% · ${gripNeeded(hold)}`;
 }
 
 /** The line after a try. */
@@ -42,7 +46,7 @@ export function outcomeText(o: ClawOutcome): string {
     return `${nameOf(o.id)} ${how} into the chute! It is in your bag.${crowd}`;
   }
   if (o.kind === 'nudge') {
-    const why = o.lifted ? `It slipped: grip ${pct(o.grip)}%, ${nameOf(o.id)} needs ${pct(o.hold)}%.` : `The prong edge pushed ${nameOf(o.id)}.`;
+    const why = o.lifted ? `It slipped: grip ${pct(o.grip)}%, ${nameOf(o.id)} ${gripNeeded(o.hold)}.` : `The prong edge pushed ${nameOf(o.id)}.`;
     return `${why} It slid toward the chute.${crowd}${o.helped ? ' The claw grips it a little better now.' : ''}`;
   }
   return 'The claw closed on nothing. Watch the shadow.';
@@ -71,8 +75,8 @@ export function actionLabel(stage: ClawStage, v: Pick<ClawView, 'free' | 'tokens
 
 /** The hint over the view for each stage. */
 export function stageHint(stage: ClawStage): string {
-  if (stage === 'x') return '1 / 3  Stop it over a prize';
-  if (stage === 'z') return '2 / 3  Stop it over the prize';
+  if (stage === 'x') return '1 / 3  Aim left or right';
+  if (stage === 'z') return '2 / 3  Aim near or far';
   if (stage === 'swing') return '3 / 3  Drop when it hangs straight';
   return '';
 }

@@ -2,12 +2,14 @@
 
 ## Resume here
 
-- Live c05c1bd2 includes the garden route, guide gifts, cabinet and seats. Client d523b654f9fc25eb, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. 12,330 tests twice. See tools/out/garden-rebased.log, garden-browser-cook-*.log and garden-browser-grab.log. The local claw used one free attempt on each screen. No prize won.
+- Live f10dbfa2 includes next visit, room fittings and a fix for a single tap opening Renown too. Client 6f0b87f329301666, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. 12,399 tests twice. See tools/out/visit-touch-rebased.log, trim-browser-stable-fix.log and trim-browser-find-final.log. The Game vault note on Renown has the timing and images. Check choices in Werkbank.base and compare note versions via node tools/out/research/version/check.cjs.
+- Earlier live c05c1bd2 includes the garden route, guide gifts, cabinet and seats. Client d523b654f9fc25eb, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. 12,330 tests twice. See tools/out/garden-rebased.log, garden-browser-cook-*.log and garden-browser-grab.log. The local claw used one free attempt on each screen. No prize won.
 - Earlier live a6ea348f includes shared recipe shortages, returning to Regulars and fair prizes. Client 867eeed9adb90295, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. 12,316 tests twice. See tools/out/prizes-rebased.log and prizes-browser-*.log. Local L2, L3 and cellar passed with a prepared player and a mug.
 - Earlier live 870d0325 includes wall recovery. Client 17c428ca3b4d4e8c, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. 12,307 tests twice.
 - Earlier live 4cebae4c includes requested finds. Client 051d32bfd9b9b580, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px, 12,286 tests twice. See tools/out/finds-rebased.log.
 - Earlier live 1d8a825e includes the first shift and exact requests. Client c7e9c4340441bd5e, server 81a021ac, SAVE 69. HTTP 200 and Play opened on 360px. Both checks passed 12,283 tests. See tools/out/regulars-rebased.log and regulars-browser-*.log. Local service used a ready mug.
 
+- In Game open START, then 01 Herberg or 05 Speelproeven. The guide probe is De tutorialkikker. See tools/out/frog-collision, frog-visit and drag-probe for local screenshots. The before/after comparison uses fixed starts. Keep automatic table payments distinct from garden pickups.
 - Current area is the tavern. Keep the ongoing goal through local commits. Ship completed green bundles under GPT-START.md and verify live. Start the next authorised Goal yourself immediately after the current area is complete.
 - Earlier live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. 12,260 tests, types and build passed. See tools/out/fire-verified.log, fire-dry.log, fire-tonight.log and hearth-play/. Prior full play run in tools/out/inn-verified.log.
 - First shift checked through payment. The guide grants 20, the guest pays once after drinking. Use tools/studio-play.mjs to verify the keeper stays in view after closing the bag. Seven layouts and 44 seats passed local path checks. See tools/out/inn-layouts and tools/out/next/wall-visit.mjs.

@@ -5,6 +5,18 @@
 let quietAt = 0;
 let unfolded = false;
 
+/** Leave the two live countdown formats on screen. Quantities, rewards and new instructions still speak. */
+export function guideSentence(line: string): string {
+  return line.replace(/: (?:\d+:\d{2}|ready in \d+ s)$/, '');
+}
+
+/** The mouth and live region both observe text mutations, including a rewrite with identical text. */
+export function announceGuideLine(status: Pick<HTMLElement, 'textContent'>, line: string, ready?: string): void {
+  const sentence = guideSentence(line);
+  const message = ready && ready !== sentence ? sentence + '. ' + ready : sentence;
+  if (status.textContent !== message) status.textContent = message;
+}
+
 /** The guide card speaks until `until` (performance.now ms); a later call only ever extends it. */
 export function guideSpeaksUntil(until: number): void {
   quietAt = Math.max(quietAt, until);

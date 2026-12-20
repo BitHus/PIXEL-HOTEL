@@ -304,7 +304,7 @@ function clawPrizes(m: THREE.Group): void {
     bl(m, 0.14, body, x, y + 0.25, z, 0);
     for (const s of [-1, 1]) {
       if (body === 'orange') cy(m, 0, 0.055, 0.11, body, x + s * 0.078, y + 0.32, z, 4);
-      else bl(m, 0.062, body, x + s * 0.095, y + 0.35, z, 0);
+      else bl(m, 0.062, body === 'forest' ? 'cream' : body, x + s * 0.095, y + 0.35, z, 0);
       const frog = body === 'forest';
       bl(m, 0.024, 'dusk', x + s * (frog ? 0.095 : 0.05), y + (frog ? 0.36 : 0.27), z + (frog ? 0.05 : 0.11), 0);
     }
@@ -343,7 +343,7 @@ function claw(m: THREE.Group, w: number, d: number): void {
   }
   // Glazed case, felt bed, dark chute and a candlelit canopy.
   bx(m, 1.75, 1.045, 0.64, matLook('navy', { rough: 0.82, opacity: 0.12 }), 0, 1.09, -0.09, 0);
-  bx(m, 1.76, 1.04, 0.04, 'walnut', 0, 1.07, -0.41, 0);
+  bx(m, 1.76, 1.04, 0.04, 'tan', 0, 1.07, -0.41, 0);
   bx(m, 1.72, 0.12, 0.59, 'crimson', 0, 1.06, -0.08, 0);
   cy(m, 0.16, 0.16, 0.05, gilt, -0.61, 1.18, 0.02, 10);
   cy(m, 0.13, 0.13, 0.01, 'dusk', -0.61, 1.23, 0.02, 10);
@@ -355,8 +355,9 @@ function claw(m: THREE.Group, w: number, d: number): void {
   }
   bx(m, 1.6, 0.035, 0.05, glow('butter', 1.6), 0, 2.08, 0.18, 0);
   rb(m, W, 0.13, D, 'walnut', 0, 2.12, -0.07, 0.04);
-  bx(m, W * 0.96, 0.03, D * 0.96, 'tan', 0, 2.25, -0.07, 0);
-  ex(m, starPts(0.065, 0.03), 0.018, gilt, 0, 2.18, D / 2 - 0.07, 0);
+  // Pale wood inlay faces the room camera and stays under the old 2.28 cap.
+  bx(m, W * 0.96, 0.02, D * 0.96, 'walnut', 0, 2.25, -0.07, 0);
+  ex(m, starPts(0.34, 0.16), 0.015, 'cream', 0, 2.265, -0.05, 0).rotation.x = -Math.PI / 2;
   // Fixed carriage and three hooked fingers above the mouse.
   bx(m, 1.62, 0.05, 0.07, gilt, 0, 1.99, 0.02, 0);
   bx(m, 0.16, 0.1, 0.12, 'crimson', -0.17, 1.96, 0.02, 0);

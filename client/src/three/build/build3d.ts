@@ -5,8 +5,7 @@
 // drags it (moving it), a tap selects it (item menu), a tap on the floor moves the selected item there. Taps never walk in build mode.
 // Wall items aim at the back walls; when those are cut away the room turns to a view where they show (docs/PLAN-3D-BUILD.md risk 2).
 // FP1 (owner 4 Dec): small decor (placeFree) follows the pointer freely (4 px), rises onto any top under it, wall pieces aim at ANY wall face that shows;
-// Rotate = one 15 degree step, hold = spin (holdSpin3d.ts); the Snap button (build mode) puts small decor on cell middles and quarter turns; on touch the
-// dragged piece shows above the thumb (freeAim.ts liftedPoint). Furniture on the grid behaves as before.
+// Rotate = one 15 degree step, hold = spin (holdSpin3d.ts); the Snap button (build mode) puts small decor on cell middles and quarter turns. All pointers keep the same grip.
 // D21 (IDEAS E3 + E14): after a piece from the bag goes down, an 'Another one' bar (docked where the place bar was, ANOTHER_ONE_MS) starts the
 // next bag copy right beside it with the same facing (shared nextCopySpot; the item menu's Copy does the same); a ghost that does not fit
 // slides to the nearest spot that does (placer3d.ts + shared slideGhost) and says so once.
@@ -36,7 +35,7 @@ import { SeatGlow3d } from '../tavern/seatGlow3d.ts';
 import { glowSeats } from '../tavern/seatGlowPlan.ts';
 import { askGoSquare, squareEnabled } from '../square/squareFlag.ts';
 import { SelectMark3d } from './selectMark3d.ts';
-import { ghostIntoView, liftedPoint, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
+import { ghostIntoView, grabAim, loadSnapGrid, saveSnapGrid } from './freeAim.ts';
 import { edgeArea } from '../core/freeArea.ts';
 import { holdSpin } from './holdSpin3d.ts';
 import { el } from '../../ui/dom.ts';
@@ -106,9 +105,6 @@ export function setupBuild3d(h: Build3dHooks) {
   let all: FurnitureItem[] = [];
   // TESTER 20 DEC B #4: true while the room on screen is a public data room (negative id): nothing there is the player's to edit.
   let publicHere = isPublicRoomId(view.room.id);
-  // FP1: the last pointer was a finger (the dragged piece then shows above the thumb).
-  let touch = false;
-  window.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'), { capture: true });
   // FP1 'Snap to grid' (device setting, default off): small decor goes to cell middles and turns by quarters, for people who want order.
   let snapGrid = loadSnapGrid();
   const snapBtn = el('button', 'snapgrid-btn');
@@ -429,15 +425,11 @@ export function setupBuild3d(h: Build3dHooks) {
   let autoBuild = false;
 
   /** A press: the drag that is going on (null = the press is not ours). */
-  let drag: { from: Screen; uid: number | null; moved: boolean; offset: Point; typeId: string } | null = null;
+  let drag: { from: Screen; uid: number | null; moved: boolean; aimAt: (s: Screen) => Screen; typeId: string } | null = null;
 
-  const startMoveAim = (s: Screen): Point => {
-    const c = placer.center;
-    const typeId = placer.typeId;
-    const a = typeId ? aim(s, typeId, placer.hiddenUids()) : null;
-    // FP1: the grab offset only means something on the wall the piece hangs on (a 2D point on another wall is another axis).
-    if (!c || !a || (a.wall?.side ?? null) !== placer.side) return { x: 0, y: 0 };
-    return { x: c.x - a.p.x, y: c.y - a.p.y };
+  const startMoveAim = (s: Screen) => {
+    const anchor = placer.dragAnchor;
+    return grabAim(s, anchor ? h.toScreen(anchor) : s);
   };
 
   const ghostHit = (s: Screen): boolean => {
@@ -448,14 +440,8 @@ export function setupBuild3d(h: Build3dHooks) {
 
   const followTo = (s: Screen): void => {
     if (!drag) return;
-    // FP1: on touch a small piece shows above the thumb.
-    const a = aim(liftedPoint(s, touch, getFurnitureType(drag.typeId)), drag.typeId, placer.hiddenUids());
-    if (!a) return;
-    if (a.wall) {
-      // Along a side or front wall: the offset counts only along the wall it was grabbed on.
-      const same = a.wall.side === placer.side;
-      placer.moveTo(same ? { x: a.p.x + drag.offset.x, y: a.p.y + drag.offset.y } : a.p, a.wall);
-    } else placer.moveTo({ x: a.p.x + drag.offset.x, y: a.p.y + drag.offset.y });
+    const a = aim(drag.aimAt(s), drag.typeId, placer.hiddenUids());
+    if (a) placer.moveTo(a.p, a.wall);
   };
 
   return {
@@ -502,13 +488,13 @@ export function setupBuild3d(h: Build3dHooks) {
     /** A press went down; true = it is ours (a ghost or item drag). */
     press(s: Screen): boolean {
       if (placer.active && ghostHit(s)) {
-        drag = { from: s, uid: null, moved: false, offset: startMoveAim(s), typeId: placer.typeId! };
+        drag = { from: s, uid: null, moved: false, aimAt: startMoveAim(s), typeId: placer.typeId! };
         return true;
       }
       if (build.on && !placer.active) {
         const item = view.pick(h.rayAt(s));
         if (item) {
-          drag = { from: s, uid: item.uid, moved: false, offset: { x: 0, y: 0 }, typeId: item.typeId };
+          drag = { from: s, uid: item.uid, moved: false, aimAt: (at) => at, typeId: item.typeId };
           return true;
         }
       }
@@ -521,7 +507,7 @@ export function setupBuild3d(h: Build3dHooks) {
         // Build mode: the item starts moving with the finger.
         menu.close();
         if (!placer.startMove(drag.uid)) return void (drag = null);
-        drag.offset = startMoveAim(drag.from);
+        drag.aimAt = startMoveAim(drag.from);
       }
       drag.moved = true;
       followTo(s);

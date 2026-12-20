@@ -8,7 +8,7 @@ export function jumpToRecipe(body: Pick<HTMLElement, 'scrollTop' | 'getBoundingC
 }
 
 /** Shortcuts only point to rendered recipes. Keep the ready-first order intact. */
-export function showRecipeGrid(body: HTMLElement, top: HTMLElement, list: HTMLElement, cards: HTMLElement[]): void {
+export function showRecipeGrid(body: HTMLElement, top: HTMLElement, list: HTMLElement, cards: HTMLElement[], beforeJump?: (card: HTMLElement) => void): void {
   const focused = list.querySelector('.recipe-card:focus')?.getAttribute('aria-label');
   list.replaceChildren(...cards);
   const star = list.querySelector<HTMLElement>('.crave-star');
@@ -21,7 +21,10 @@ export function showRecipeGrid(body: HTMLElement, top: HTMLElement, list: HTMLEl
     card.setAttribute('role', 'group');
     card.setAttribute('aria-label', name);
     if (focused === name) card.focus({ preventScroll: true });
-    const button = textButton('', () => jumpToRecipe(body, card), 'recipe-jump');
+    const button = textButton('', () => {
+      beforeJump?.(card); // Measure after moving any recipe-specific actions.
+      jumpToRecipe(body, card);
+    }, 'recipe-jump');
     if (favourite) {
       button.setAttribute('aria-label', "Jump to this week's favourite, " + name);
       const icon = el('span', 'recipe-jump-star', '\u2605');

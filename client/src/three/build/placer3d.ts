@@ -143,6 +143,12 @@ export class Placer3d {
     if (!s || !p?.ok) return null;
     return { uid: -1, typeId: s.typeId, ownerId: 0, roomId: this.h.room().id, x: p.x, y: p.y, facing: p.facing, onItemUid: p.onItemUid, ...(p.wallSide ? { wallSide: p.wallSide, z: p.z ?? 0 } : {}) };
   }
+  /** The visible placement point, including a slide or a tabletop. A wall piece aims at the centre of its plate. */
+  get dragAnchor(): THREE.Vector3 | null {
+    if (!this.session || !this.ghost) return null;
+    return getFurnitureType(this.session.typeId).wall ? this.plate.position : this.ghost.position;
+  }
+
   /** The ghost (for its screen rectangle), or null. */
   get object(): THREE.Object3D | null {
     return this.session ? this.group : null;

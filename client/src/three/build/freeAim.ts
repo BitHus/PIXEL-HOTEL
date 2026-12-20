@@ -1,17 +1,11 @@
-// FP1 (owner 4 Dec): the small pure helpers of free placement in 3D build mode: the finger offset on touch (the piece shows above the thumb), the
-// hold-to-spin timing of the Rotate button, and the device setting 'Snap to grid'. No three.js, no DOM (holdSpin3d.ts and build3d.ts wire them).
-import type { FurnitureType } from '@pixel-hotel/shared';
+// Small pure helpers for dragging, the Rotate button and Snap to grid.
+import type { Point } from '@pixel-hotel/shared';
 
-/** A dragged free piece shows this far above the finger (CSS px), so the thumb does not cover it. Mouse and pen: 0. */
-export const FINGER_LIFT_PX = 56;
-/** The lift is smaller near the top edge, so the piece can still reach the far wall and the back of the room. */
-export const FINGER_LIFT_TOP_PX = 120;
-
-/** The screen point a dragged piece aims at: the pointer itself, or (touch, small decor and wall pieces only) a point above the finger. */
-export function liftedPoint(s: { x: number; y: number }, touch: boolean, type: Pick<FurnitureType, 'placeFree'>): { x: number; y: number } {
-  if (!touch || type.placeFree !== true) return { x: s.x, y: s.y };
-  const lift = Math.min(FINGER_LIFT_PX, Math.max(0, (s.y / FINGER_LIFT_TOP_PX) * FINGER_LIFT_PX));
-  return { x: s.x, y: s.y - lift };
+/** Keep the grabbed part under the pointer. Project the foot (wall: hook centre) before picking a floor, tabletop or wall. */
+export function grabAim(press: Point, anchor: Point): (pointer: Point) => Point {
+  const dx = anchor.x - press.x;
+  const dy = anchor.y - press.y;
+  return (pointer) => ({ x: pointer.x + dx, y: pointer.y + dy });
 }
 
 /** Hold the Rotate button this long (ms) and the piece starts to spin; then one step every SPIN_EVERY_MS. A shorter press is one step (the click). */

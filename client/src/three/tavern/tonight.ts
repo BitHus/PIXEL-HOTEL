@@ -12,13 +12,23 @@ import { regularRowText } from './regularsText.ts';
 
 export type PrepareFavourite = (item: FoodId | DrinkId) => { label: string; run(): void } | undefined;
 
+// A pending ask can predate today's seam or tide. Name the place, not a daily prediction.
+const findPlaces: Readonly<Record<string, string>> = {
+  brannoc_flint: 'Mine',
+  nell_brackwater: 'South Beach',
+  odo_lantry: "Clear today's crypt",
+  fenna_dibble: 'Your garden',
+};
+
 /** A find stays in the bag. A later visit can replace a missing find. */
 export function requestedFinds(seen: SeenMap, rows: readonly RegularRow[], bag: Inventory['materials']) {
   return rows.flatMap(row => {
     if (!row.met || !WORLD_ASK_REGULARS.includes(row.id)) return [];
     const item = pendingAsk(seen, row.id)?.item;
     if (!item || !isMaterialId(item)) return [];
-    return [{ id: row.id, name: row.name, item, ready: (bag[item] ?? 0) > 0 }];
+    const count = bag[item] ?? 0;
+    const hint = count === 1 ? 'Keep one to show' : count > 1 ? '' : findPlaces[row.id];
+    return [{ id: row.id, name: row.name, item, ready: count > 0, hint }];
   });
 }
 
@@ -135,14 +145,14 @@ export function createTonightList() {
     if (finds.length) {
       const group = el('div', 'regulars-finds');
       group.append(el('strong', 'catalog-name', 'Finds to show'),
-        el('div', 'catalog-sub', 'Show these at a table. You keep them in your bag.'));
-      for (const { id, name, item, ready } of finds) {
+        el('div', 'catalog-sub', 'They look when they sit down. You keep the item.'));
+      for (const { id, name, item, ready, hint } of finds) {
         const line = el('div', 'catalog-row regular-row' + (ready ? ' on-menu' : ''));
         line.dataset.find = item;
         line.dataset.regular = id;
         const info = el('div', 'catalog-info');
         info.append(el('strong', 'catalog-name', name),
-          el('span', 'catalog-sub', (ready ? 'In bag · ' : 'Bring · ') + getMaterialType(item).name));
+          el('span', 'catalog-sub', (ready ? 'In bag · ' : 'Bring · ') + getMaterialType(item).name + (hint ? ' · ' + hint : '')));
         line.append(iconBox(materialIconUrl(item)), info);
         group.append(line);
       }

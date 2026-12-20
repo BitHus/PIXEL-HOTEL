@@ -32,6 +32,7 @@ import { guidePopupGains } from './guideReward.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
+import { createFrogNavigator } from './frogPath.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
 import { guideStationClaimed, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
 import { setGuidePin } from './guidePin.ts';
@@ -906,7 +907,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   const pollV2Due = everyMs(400, performance.now());
   // The mark on the current (or picked) step's target, every frame; a target out of the free area is eased in like the old guide peek.
   const hl = createHighlight3d(h.scene);
-  const frog = createGuideFrog3d(h.scene); // U15 (game/guideFrog3d.ts)
+  const navigate = createFrogNavigator();
+  const frog = createGuideFrog3d(h.scene, () => navigate(h.room(), h.roomItems())); // U15 (game/guideFrog3d.ts)
   let hlDom: HTMLElement | null = null;
   let glowDom: HTMLElement | null = null;
   /** TESTER 4 DEC DAY 2 #2: where the edge arrow points this frame (an off-screen world target of the V2 guide), null = none. */
@@ -1164,7 +1166,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     setGuideTarget(spot?.kind === 'world' && v2PointCard === null ? { x: spot.x, y: spot.y, z: spot.z, ...(spot.uid !== undefined ? { uid: spot.uid } : {}), ...(landDoorRing ? { door: true } : {}) } : null);
     // U15 THE GUIDE FROG (owner 18 Dec): stuck on a step with a thing to tap in this room for GUIDE_FROG_MS: the frog hops to it; it
     // hops away once the step moves on (the stuck clock resets) or the target goes. Rooms only (not the land, not a run).
-    frog.update(now, spot?.kind === 'world' && !inRealm && h.runOn() === null && v2StuckMs >= GUIDE_FROG_MS ? { x: spot.x, z: spot.z } : null, h.avatar(), h.avatar().y ?? 0);
+    const indoors = !inRealm && !onSquare && h.runOn() === null && !h.buildOn();
+    frog.update(now, spot?.kind === 'world' && v2StuckMs >= GUIDE_FROG_MS ? { x: spot.x, z: spot.z } : null, h.avatar(), h.avatar().y ?? 0, indoors, stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null);
     if (spot?.kind !== 'world') return hl.hide();
     if (station !== null) hl.hide();
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);

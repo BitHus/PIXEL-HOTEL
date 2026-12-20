@@ -351,7 +351,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (busy()) return toast('Finish serving first.');
         if (stocked() || plan()?.kind !== stop.kind) return toast('Stock changed. Check the menu.');
         if (stop.kind === 'taps') return panels.openTaps();
-        if (stop.kind === 'stash') return panels.openStash();
+        if (stop.kind === 'stash') return panels.openStash(item);
         h.panels.close();
         walkNear(stop.target, stop.kind === 'barrel' ? BARREL_REACH_PX : STOVE_REACH_PX, stop.kind, () => {
           const route = me.c.route;

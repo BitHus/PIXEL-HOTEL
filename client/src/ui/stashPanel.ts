@@ -23,9 +23,15 @@ export interface StashHooks {
   refillAll(): void;
 }
 
+/** A one-plate shortcut for a specific dish chosen in Regulars. Ordinary bag buttons still load a full stack. */
+export interface HatchTarget {
+  dish: MaterialId;
+  run?: () => void;
+}
+
 export interface StashPanel {
   readonly el: HTMLElement;
-  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[], offMenu?: readonly MaterialId[]): void;
+  update(pieceUids: readonly number[], stash: readonly StashSlot[], lastLoaded: Readonly<Record<string, MaterialId>> | undefined, materials: Partial<Record<MaterialId, number>>, needs?: readonly { dish: MaterialId; missing: number }[], offMenu?: readonly MaterialId[], target?: HatchTarget): void;
 }
 
 export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashPanel {
@@ -35,7 +41,7 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
   let args: Parameters<StashPanel['update']> = [[], [], undefined, {}];
 
   const draw = (): void => {
-    const [pieces, stash, memo, materials, needs = [], offMenu = []] = args;
+    const [pieces, stash, memo, materials, needs = [], offMenu = [], target] = args;
     if (pieces.length === 0) {
       list.replaceChildren(el('div', 'panel-info', 'There is no serving hatch in your tavern. Place one (Bag or Catalog, Tavern) to serve dishes.'));
       return;
@@ -108,6 +114,24 @@ export function createStashPanel(parent: HTMLElement, hooks: StashHooks): StashP
         row.append(iconBox(materialIconUrl(dish)), el('div', '', name), button);
         section.append(row);
       }
+      list.prepend(section);
+    }
+    if (target) {
+      const section = el('div', 'stash-waiting stash-target');
+      const row = el('div', 'stash-shortfall');
+      const name = getMaterialType(target.dish).name;
+      const label = el('div', '', name);
+      label.append(el('div', 'catalog-sub', `${materials[target.dish]} in bag`));
+      row.append(iconBox(materialIconUrl(target.dish)), label);
+      if (target.run) {
+        const button = textButton('Stock 1', () => {
+          button.disabled = true;
+          target.run?.();
+        }, 'primary');
+        button.setAttribute('aria-label', 'Stock 1 × ' + name);
+        row.append(button);
+      } else row.append(el('span', 'catalog-sub', 'Free a slot'));
+      section.append(row);
       list.prepend(section);
     }
     if (waiting.childElementCount) list.prepend(waiting);

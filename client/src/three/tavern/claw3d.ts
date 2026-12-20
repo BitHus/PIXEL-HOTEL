@@ -34,7 +34,7 @@ import { rb } from '../models/chunky.ts';
 import { clawSignMat } from '../models/chunky5.ts';
 import { clawHead, PILE_COLORS } from '../models/clawParts.ts';
 import './claw3d.css';
-import { CLAW_HOW, actionLabel, gripLine, outcomeText, refusalText, specialLine, stageHint, triesLine, type ClawStage } from './clawText.ts';
+import { CLAW_HOW, actionLabel, gripLine, gripNeeded, outcomeText, refusalText, specialLine, stageHint, triesLine, type ClawStage } from './clawText.ts';
 
 export interface Claw3dHooks {
   api: GameAPI;
@@ -456,7 +456,7 @@ export function setupClaw3d(ui: HTMLElement, h: Claw3dHooks) {
         tipItem(row, p.id);
         row.append(
           rarityNameEl(getFurnitureType(p.id).name, p.rank),
-          el('span', 'claw-weight', ` needs ${Math.round(p.hold * 100)}%`),
+          el('span', 'claw-weight', ` ${gripNeeded(p.hold)}`),
           el('span', 'claw-grip', p.helped ? ' grips better' : p.misses > 0 ? ` ${p.misses} miss` : ''),
         );
         return row;

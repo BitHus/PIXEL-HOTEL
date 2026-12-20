@@ -190,15 +190,20 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
 export function createHighlight3d(parent: THREE.Object3D) {
   const group = new THREE.Group();
   group.visible = false;
-  const fill = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
-  const edge = new THREE.LineBasicMaterial({ color: 0xfff6e0, transparent: true, opacity: 0.95, depthTest: false });
+  const fill = new THREE.MeshBasicMaterial({ color: 0x2ce8f5, transparent: true, opacity: 0.28, depthWrite: false, depthTest: false });
+  const edge = new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95, depthTest: false });
   const boxGeo = new THREE.BoxGeometry(1.06, BLOCK_H * 1.06, 1.06);
   const box = new THREE.Group();
   const fillMesh = new THREE.Mesh(boxGeo, fill);
   const lines = new THREE.LineSegments(new THREE.EdgesGeometry(boxGeo), edge);
   box.add(fillMesh, lines);
-  const ringMat = new THREE.MeshBasicMaterial({ color: 0xfeae34, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
+  const ringMat = new THREE.MeshBasicMaterial({ color: 0x2ce8f5, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false, depthTest: false });
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.33, 0.44, 40), ringMat);
+  // A dark silhouette stays legible against light wood and pools of candlelight.
+  const rim = new THREE.Mesh(new THREE.RingGeometry(0.275, 0.495, 40),
+    new THREE.MeshBasicMaterial({ color: 0x262b44, transparent: true, opacity: 0.96, side: THREE.DoubleSide, depthWrite: false, depthTest: false }));
+  rim.renderOrder = 19;
+  ring.add(rim);
   ring.rotation.x = -Math.PI / 2;
   ring.position.y = 0.03;
   // GUIDE PULSE (owner 9 Dec, ui/guideGlow.css): ONE signal: the breathing floor ring OR the breathing box, no bouncing arrow on top.
@@ -244,7 +249,7 @@ export function createHighlight3d(parent: THREE.Object3D) {
       // A slow breath (1.6 s, as the HUD glow); reduced motion = steady.
       const b = still ? 0.5 : 0.5 + 0.5 * Math.sin((nowMs / 1600) * Math.PI * 2);
       ring.scale.setScalar(0.94 + 0.14 * b);
-      ringMat.opacity = 0.65 + 0.3 * b;
+      ringMat.opacity = 0.86 + 0.14 * b;
       fill.opacity = 0.18 + 0.18 * b;
       group.position.y = baseY;
     },

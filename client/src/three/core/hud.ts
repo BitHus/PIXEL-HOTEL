@@ -259,20 +259,18 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     };
     step();
   };
-  // GM-1 (13 Dec): on EVERY arrival (each count-up start in showGems) the gem icon in front of the number hops; the pill's kick and the
-  // clink stay in fx/moneyFly3d.ts.
+  // Let one catch finish when several pieces land together. The number still follows each landing.
+  const gemIcon = gems.b.querySelector('.pixel-icon, img');
+  let catching: Animation | undefined;
   const hopGem = (): void => {
-    const icon = gems.b.querySelector<HTMLElement>('.pixel-icon, img');
-    if (!icon || countReduced() || typeof icon.animate !== 'function') return;
-    icon.animate(
-      [
-        { transform: 'none' },
-        { transform: 'translateY(-5px) scale(1.18) rotate(-8deg)', offset: 0.35 },
-        { transform: 'translateY(1px) scale(0.96, 1.04)', offset: 0.7 },
-        { transform: 'none' },
-      ],
-      { duration: 320, easing: 'cubic-bezier(0.34, 1.56, 0.64, 1)' },
-    );
+    if (!gemIcon || countReduced() || typeof gemIcon.animate !== 'function' || catching?.playState === 'running') return;
+    catching = gemIcon.animate([
+      { transform: 'none', filter: 'brightness(1)' },
+      { transform: 'translateY(1px) scale(1.13, .86)', filter: 'brightness(1.35)', offset: 0.13 },
+      { transform: 'translateY(-4px) scale(1.12) rotate(-8deg)', filter: 'brightness(1.55)', offset: 0.42 },
+      { transform: 'translateY(1px) scale(1.08, .93) rotate(3deg)', filter: 'brightness(1.05)', offset: 0.76 },
+      { transform: 'none', filter: 'brightness(1)' },
+    ], { duration: 340, easing: 'ease-out' });
   };
   money.onLand(showGems);
   // GM-1: a gem gain that nobody flew (a commission, a deed, a gift, a Book step, any later source) still flies into the pill: when the
