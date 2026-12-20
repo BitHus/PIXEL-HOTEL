@@ -9,9 +9,6 @@ import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
-const gloss = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.16, metal: 0.04 });
-const jelly = (c: PaletteName, opacity = 0.7, glowAmt = 0.4): THREE.Material => matLook(c, { rough: 0.08, opacity, glow: glowAmt });
-const shine = (p: THREE.Object3D, x: number, y: number, z: number, s = 0.05): void => { dot(p, s, mat('white', 0.9), x, y, z).scale.set(1.3, 0.55, 1); };
 
 /** A hanging cloth banner: fat dark pole with brass knobs, a chunky tapered cloth with a pointed tail, a gold border and an emblem. */
 function banner(g: THREE.Group, w: number, cloth: PaletteName, trim: PaletteName, emblem: 'ring' | 'crown' | 'flake'): void {
@@ -138,21 +135,20 @@ function pearlChandelier(g: THREE.Group): void {
   fire(g, 0, 1.08, 0.32, 0.05, 1.8, 3.5);
 }
 
-/** Lollipop lamp: a fat cream plinth, a fat striped stem, a big lit sugar globe with a swirl ring and a bow. */
+/** Lollipop lamp: an oak plinth, a turned stem, a big lit sugar globe with a swirl ring and a bow. */
 function lollipopLamp(g: THREE.Group): void {
-  rb(g, 0.6, 0.14, 0.6, gloss('cream'), 0, 0, 0, 0.06);
-  for (let i = 0; i < 5; i++) cy(g, 0.075, 0.075, 0.25, gloss(i % 2 ? 'rose' : 'white'), 0, 0.12 + i * 0.25, 0, 8);
-  sph(g, 0.4, jelly('rose', 0.6, 0.6), 0, 1.8, 0);
-  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.06, 5, 18), gloss('magenta'));
+  rb(g, 0.6, 0.14, 0.6, 'oak', 0, 0, 0, 0.06);
+  for (let i = 0; i < 5; i++) cy(g, 0.075, 0.075, 0.25, i % 2 ? 'walnut' : 'tan', 0, 0.12 + i * 0.25, 0, 8);
+  sph(g, 0.4, matLook('butter', { rough: 0.8, opacity: 0.6, glow: 0.6 }), 0, 1.8, 0);
+  const swirl = new THREE.Mesh(new THREE.TorusGeometry(0.417, 0.043, 5, 18), matLook('gold', { rough: 0.55, metal: 0.4 }));
   swirl.position.set(0, 1.8, 0);
   swirl.rotation.y = 0.25;
   g.add(swirl);
-  const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 5, 14), gloss('magenta'));
+  const sw2 = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.05, 5, 14), mat('walnut'));
   sw2.position.set(0, 1.8, 0.3);
   g.add(sw2);
-  for (const s of [-1, 1]) { const b = rb(g, 0.2, 0.13, 0.08, gloss('crimson'), 0, 0, 0, 0.04); b.rotation.z = s * 0.5; b.position.set(s * 0.1, 1.38, 0.06); }
-  sph(g, 0.07, gloss('crimson'), 0, 1.38, 0.08);
-  shine(g, -0.18, 2.02, 0.28, 0.07);
+  for (const s of [-1, 1]) { const b = rb(g, 0.2, 0.13, 0.08, 'crimson', 0, 0, 0, 0.04); b.rotation.z = s * 0.5; b.position.set(s * 0.1, 1.38, 0.06); }
+  dot(g, 0.07, 'forest', 0, 1.38, 0.12);
   fire(g, 0, 1.72, 0, 0.07, 1.8, 4);
 }
 

@@ -9,8 +9,6 @@ import { fatCandle, rb, sph, tankard } from './chunky.ts';
 import { cyX, disc, dot, ex, starPts } from './chunky2.ts';
 
 const WALL = -0.06;
-const gloss = (c: PaletteName): THREE.Material => matLook(c, { rough: 0.16, metal: 0.04 });
-const jelly = (c: PaletteName, opacity = 0.75, glowAmt = 0.3): THREE.Material => matLook(c, { rough: 0.08, opacity, glow: glowAmt });
 const heartPts = (s: number): [number, number][] => {
   const out: [number, number][] = [];
   for (let i = 0; i < 16; i++) {
@@ -36,8 +34,9 @@ function fireplace(g: THREE.Group, w: number): void {
   sph(g, 0.17, glow('orange', 1.8), 0, 0.36, 0.14).scale.set(1, 1.2, 0.8);
   sph(g, 0.1, glow('gold', 2), 0.1, 0.42, 0.18);
   rb(g, w * 1.04, 0.16, 0.92, 'walnut', 0, 1.28, -0.04, 0.06, 2);
-  for (let r = 0; r < 2; r++) rb(g, 0.74, 0.4, 0.5, r % 2 ? 'oak' : 'tan', 0, 1.44 + r * 0.4, -0.2, 0.06);
-  rb(g, 0.8, 0.1, 0.56, 'walnut', 0, 2.26, -0.2, 0.04);
+  const course = 0.36;
+  for (let r = 0; r < 2; r++) rb(g, 0.74, course, 0.5, r % 2 ? 'oak' : 'tan', 0, 1.44 + r * course, -0.2, 0.06);
+  rb(g, 0.8, 0.12, 0.56, 'walnut', 0, 1.44 + 2 * course, -0.2, 0.04);
   fatCandle(g, w / 2 - 0.16, 1.44, 0.12, 0.16, 0, 0.05);
   tankard(g, -w / 2 + 0.2, 1.44, 0.1, 'walnut', false);
   fire(g, 0, 0.4, 0.2, 0.15, 3, 4.5);
@@ -46,8 +45,9 @@ function fireplace(g: THREE.Group, w: number): void {
 function brickPillar(g: THREE.Group): void {
   // BIG-TAV-0 slice B (20 Dec): warm stone base and cap, oak and tan brick courses, one rust course (was pure red / rust on slate).
   rb(g, 0.9, 0.2, 0.9, 'tan', 0, 0, 0, 0.06);
-  for (let r = 0; r < 5; r++) rb(g, 0.72, 0.4, 0.72, r === 2 ? 'rust' : r % 2 ? 'tan' : 'oak', 0, 0.2 + r * 0.41, 0, 0.07);
-  rb(g, 0.94, 0.22, 0.94, 'sand', 0, 2.26, 0, 0.07, 2);
+  const course = 0.37;
+  for (let r = 0; r < 5; r++) rb(g, 0.72, course, 0.72, r === 2 ? 'rust' : r % 2 ? 'tan' : 'oak', 0, 0.2 + r * course, 0, 0.07);
+  rb(g, 0.94, 0.22, 0.94, 'sand', 0, 0.2 + 5 * course, 0, 0.07, 2);
   rb(g, 0.6, 0.62, 0.08, 'crimson', 0, 1.1, 0.38, 0.04);
   disc(g, 0.15, 0.08, brass(), 0, 1.45, 0.46, 12);
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.2, 0.84, 0.44);
@@ -112,34 +112,47 @@ function sweetheartSettle(g: THREE.Group, w: number): void {
   });
 }
 
+// Honey glaze drips over the carved skirt. Keep the oak serving surface clear.
 function glazedTable(g: THREE.Group, w: number, d: number): void {
   const W = w * 0.94, D = d * 0.88;
+  const pin = matLook('gold', { rough: 0.55, metal: 0.4 });
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
     const x = sx * (W / 2 - 0.18), z = sz * (D / 2 - 0.16);
-    cy(g, 0.1, 0.13, 0.5, gloss('cream'), x, 0.1, z, 10);
-    dot(g, 0.14, gloss('butter'), x, 0.1, z).scale.y = 0.7;
+    cy(g, 0.1, 0.13, 0.5, 'oak', x, 0.1, z, 10);
+    dot(g, 0.14, 'walnut', x, 0.1, z).scale.y = 0.1 / 0.14;
   }
-  rb(g, W, 0.14, D, gloss('cream'), 0, 0.58, 0, 0.07, 2);
-  rb(g, W * 0.96, 0.08, D * 0.94, gloss('rose'), 0, 0.7, 0, 0.04, 2);
-  for (const x of [-0.7, -0.2, 0.3, 0.75]) dot(g, 0.07, gloss('rose'), x * (W / 2), 0.62, D / 2 - 0.01).scale.set(1, 1.6, 0.8);
-  const cols: PaletteName[] = ['butter', 'lime', 'cyan', 'white', 'orchid'];
-  for (let i = 0; i < 8; i++) rb(g, 0.14, 0.012, 0.05, gloss(cols[i % 5]!), (((i * 37) % 100) / 100 - 0.5) * W * 0.8, 0.77, (((i * 53) % 100) / 100 - 0.5) * D * 0.7, 0.01).rotation.y = i * 0.9;
+  rb(g, W, 0.14, D, 'oak', 0, 0.58, 0, 0.07, 2);
+  rb(g, W * 0.96, 0.08, D * 0.94, 'tan', 0, 0.7, 0, 0.04, 2);
+  for (const s of [-1, 1]) {
+    rb(g, W * 0.9, 0.055, 0.07, 'sand', 0, 0.682, s * (D / 2 - 0.025), 0.023);
+    for (const x of [-0.62, -0.22, 0.22, 0.62]) {
+      const long = Math.abs(x) < 0.3;
+      dot(g, 0.07, 'sand', x * W / 2, 0.65, s * (D / 2 - 0.012)).scale.set(1, long ? 1.8 : 1.2, 0.8);
+    }
+    disc(g, 0.073, 0.03, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 0.65, s * D / 2, 10);
+    for (const x of [-0.79, 0, 0.79]) dot(g, 0.044, pin, x * W / 2, 0.65, s * (D / 2 + 0.014));
+  }
 }
 
 function tableForTwo(g: THREE.Group, w: number, d: number): void {
   const W = w * 0.92, D = d * 0.86;
+  const gilt = matLook('gold', { rough: 0.55, metal: 0.4 });
   for (const s of [-1, 1]) {
-    rb(g, 0.46, 0.12, 0.62, gloss('plum'), s * W * 0.28, 0, 0, 0.06, 2);
-    cy(g, 0.12, 0.16, 0.5, gloss('plum'), s * W * 0.28, 0.1, 0, 10);
+    rb(g, 0.46, 0.12, 0.62, 'walnut', s * W * 0.28, 0, 0, 0.06);
+    cy(g, 0.12, 0.16, 0.5, 'oak', s * W * 0.28, 0.1, 0, 10);
   }
-  rb(g, W, 0.15, D, gloss('crimson'), 0, 0.6, 0, 0.07, 2);
-  rb(g, 0.4, 0.04, D, gloss('cream'), 0, 0.72, 0, 0.012); // 0.01 proud of the top (a shared plane z-fights)
-  for (const s of [-1, 1]) ex(g, heartPts(0.08), 0.03, gloss('rose'), s * W * 0.27, 0.62, D / 2 - 0.005, 0.01);
-  cy(g, 0.11, 0.09, 0.08, jelly('rose', 0.75, 0.4), 0, 0.75, 0, 10);
-  fatCandle(g, 0, 0.8, 0, 0.12, 1.4, 0.04);
-  // ICONS R12: a big standing rose heart behind the candle and two plates, so it reads as a table FOR TWO at 32 px.
-  ex(g, heartPts(0.2), 0.05, gloss('rose'), 0, 0.97, -0.2, 0.02);
-  for (const s of [-1, 1]) cy(g, 0.15, 0.13, 0.03, gloss('cream'), s * W * 0.3, 0.75, 0, 12);
+  rb(g, W, 0.15, D, 'oak', 0, 0.6, 0, 0.07, 2);
+  rb(g, 0.4, 0.04, D, 'sand', 0, 0.72, 0, 0.012);
+  for (const s of [-1, 1]) ex(g, heartPts(0.08), 0.03, 'crimson', s * W * 0.27, 0.62, D / 2 - 0.005, 0.01);
+  // Candle in its turned holder. The flame keeps the original height and light.
+  cy(g, 0.11, 0.09, 0.08, 'walnut', 0, 0.75, 0, 10);
+  cy(g, 0.084, 0.096, 0.04, gilt, 0, 0.8, 0, 10);
+  cy(g, 0.04, 0.043, 0.12, 'cream', 0, 0.84, 0, 8);
+  fire(g, 0, 0.96, 0, 0.065, 1.4, 3);
+  // A gilt outline and enamel heart echo the sweetheart settle.
+  ex(g, heartPts(0.2), 0.05, gilt, 0, 0.97, -0.2, 0.02);
+  ex(g, heartPts(0.15), 0.02, 'crimson', 0, 0.97, -0.136, 0.008);
+  for (const s of [-1, 1]) cy(g, 0.15, 0.13, 0.03, 'cream', s * W * 0.3, 0.75, 0, 12);
 }
 
 // ---- rugs ----
@@ -187,12 +200,23 @@ function thatchRug(g: THREE.Group, w: number, d: number): void {
 }
 function swirlRug(g: THREE.Group, w: number, d: number): void {
   const R = Math.min(w, d) * 0.46;
-  cy(g, R, R, 0.05, gloss('cream'), 0, 0, 0, 24);
-  cy(g, R * 0.78, R * 0.78, 0.06, gloss('magenta'), 0, 0, 0, 24);
-  cy(g, R * 0.52, R * 0.52, 0.07, gloss('cream'), 0, 0, 0, 20);
-  cy(g, R * 0.3, R * 0.3, 0.08, gloss('magenta'), 0, 0, 0, 16);
-  cy(g, R * 0.14, R * 0.14, 0.09, gloss('butter'), 0, 0, 0, 12);
-  for (let i = 0; i < 10; i++) { const a = (i / 10) * Math.PI * 2; dot(g, 0.07, gloss(i % 2 ? 'butter' : 'rose'), Math.cos(a) * R, 0.035, Math.sin(a) * R).scale.y = 0.55; }
+  cy(g, R, R, 0.05, 'sand', 0, 0, 0, 24);
+  cy(g, R * 0.86, R * 0.86, 0.018, 'crimson', 0, 0.043, 0, 24);
+  // A continuous cream yarn spiral, two turns from the centre to the border.
+  const band: [number, number][] = [];
+  for (let i = 0; i <= 56; i++) {
+    const a = i * Math.PI / 14, r = (0.12 + 0.65 * i / 56) * R;
+    const x = Math.cos(a), y = Math.sin(a);
+    band.push([x * (r + 0.06), y * (r + 0.06)]);
+    band.unshift([x * (r - 0.06), y * (r - 0.06)]);
+  }
+  ex(g, band, 0.015, 'cream', 0, 0.057, 0, 0).rotation.x = -Math.PI / 2;
+  cy(g, 0.136, 0.136, 0.028, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 0.052, 0, 12);
+  cy(g, 0.086, 0.086, 0.015, matLook('gold', { rough: 0.55, metal: 0.4 }), 0, 0.075, 0, 10);
+  for (let i = 0; i < 10; i++) {
+    const a = i * Math.PI / 5;
+    dot(g, 0.07, i % 2 ? 'cream' : 'crimson', Math.cos(a) * R, 0.039, Math.sin(a) * R).scale.y = 0.55;
+  }
 }
 /**
  * FIXLIST S-17 (owner: "brass rails lie ACROSS the blue blanket like a cage"; two runners side by side read as a bed): a flat WOVEN

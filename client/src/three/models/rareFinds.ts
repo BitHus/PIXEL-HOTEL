@@ -2,8 +2,8 @@
 // of models/chunky*.ts (fat rounded parts, few tones per material, light from the top-left, no black surfaces). The STAR find is always
 // visible on the piece (the pearl floats, the ring sits on the finger, the heart beats behind glass), so a visitor can tell what it cost.
 // Rank look (owner L19: rare things must LOOK rare):
-//   rare       one gilded / glowing part + a base trim in the rank colour (world rank colours, blocks/rareBlockFx.ts: rare sky);
-//   ultra rare that + a light (FurnitureType.light, the room light path) + an orchid trim;
+//   rare       brass fittings on the harp and pan;
+//   ultra rare a light (FurnitureType.light, the room light path) and a gilt rim on the ringbearer's hand;
 //   legendary  that + a gold trim, a floor glow pool and drifting motes (room/rareFindLife3d.ts) and a tall silhouette.
 // MOVING PARTS are groups marked userData.live with a motion recipe (LiveRecipe below): common.ts bakes them on their own and keeps them
 // as dynamic children (never merged into the room batch); room/rareFindLife3d.ts moves them. Budget per piece (rareFinds.test.ts):
@@ -16,6 +16,7 @@ import { rb, sph } from './chunky.ts';
 import { cyX, disc, dot, ex } from './chunky2.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
+const brushed = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
 const m = (c: C): THREE.Material => (typeof c === 'string' ? mat(c) : c);
 
 /** How a live part moves (room/rareFindLife3d.ts reads it from userData). Periods in seconds, amplitudes in units / radians. */
@@ -138,20 +139,20 @@ function moonveilScreen(g: THREE.Group): void {
     p.rotation.y = yaw;
     g.add(p);
     for (const s of [-1, 1]) bx(p, 0.12, 0.08, 0.26, frame, s * 0.25, 0, 0, 0);
-    for (const s of [-1, 1]) rb(p, 0.08, 1.98, 0.09, frame, s * 0.25, 0.06, 0, 0.03);
+    for (const s of [-1, 1]) rb(p, 0.08, 1.82, 0.09, frame, s * 0.25, 0.06, 0, 0.03);
     bx(p, 0.44, 0.08, 0.09, frame, 0, 0.24, 0, 0);
     bx(p, 0.44, 0.035, 0.1, trim, 0, 0.17, 0, 0);
-    bx(p, 0.58, 0.1, 0.1, frame, 0, 1.96, 0, 0);
+    bx(p, 0.58, 0.1, 0.1, frame, 0, 1.8, 0, 0);
     // The rounded top arch and its silver finial.
-    ex(p, archPts(0.29, 0.2), 0.08, frame, 0, 2.05, -0.04, 0);
-    dot(p, 0.05, stud, 0, 2.38, 0);
+    ex(p, archPts(0.29, 0.2), 0.08, frame, 0, 1.89, -0.04, 0);
+    dot(p, 0.05, stud, 0, 2.22, 0);
     // The dark panes keep the silver moon visible.
-    bx(p, 0.42, 1.64, 0.02, skin, 0, 0.32, 0, 0);
+    bx(p, 0.42, 1.48, 0.02, skin, 0, 0.32, 0, 0);
     rod(p, [-0.17, 0.5, 0.025], [0.12, 1.55, 0.025], 0.009, 'dusk', 4);
     rod(p, [0.16, 0.62, 0.025], [-0.04, 1.25, 0.025], 0.008, 'dusk', 4);
-    rod(p, [0.03, 1.12, 0.025], [0.18, 1.82, 0.025], 0.008, 'dusk', 4);
+    rod(p, [0.03, 1.12, 0.025], [0.18, 1.66, 0.025], 0.008, 'dusk', 4);
     // Silver studs at the four corners.
-    for (const sx of [-1, 1]) for (const y of [0.32, 1.94]) dot(p, 0.032, stud, sx * 0.25, y, 0.05);
+    for (const sx of [-1, 1]) for (const y of [0.32, 1.78]) dot(p, 0.032, stud, sx * 0.25, y, 0.05);
     // The crescent cut in the middle panel: the light behind shows through it.
     if (i === 1) ex(p, crescentPts(0.17), 0.012, glow('silver', 1.1), -0.02, 1.36, 0.02, 0.006);
   });
@@ -164,20 +165,20 @@ function nightpearlOrrery(g: THREE.Group): void {
   cy(g, 0.36, 0.4, 0.1, 'slate', 0, 0, 0, 12);
   ring(g, 0.39, 0.024, glow('gold', 1.0), 0, 0.085, 0, 18);
   cy(g, 0.26, 0.32, 0.14, mith, 0, 0.1, 0, 12);
-  cy(g, 0.14, 0.17, 1.62, mith, 0, 0.24, 0, 8);
+  cy(g, 0.14, 0.17, 1.08, mith, 0, 0.24, 0, 8);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    rod(g, [Math.cos(a) * 0.165, 0.32, Math.sin(a) * 0.165], [Math.cos(a) * 0.145, 1.8, Math.sin(a) * 0.145], 0.018, 'white', 4);
+    rod(g, [Math.cos(a) * 0.165, 0.32, Math.sin(a) * 0.165], [Math.cos(a) * 0.145, 1.26, Math.sin(a) * 0.145], 0.018, 'white', 4);
   }
-  cy(g, 0.24, 0.16, 0.14, brass(), 0, 1.86, 0, 12);
-  cy(g, 0.11, 0.2, 0.12, mith, 0, 2.0, 0, 10);
+  cy(g, 0.24, 0.16, 0.14, brass(), 0, 1.32, 0, 12);
+  cy(g, 0.11, 0.2, 0.12, mith, 0, 1.46, 0, 10);
   // The pearl floats and turns slowly; its glint rides on it.
-  const P = live(g, 0, 2.48, 0, { bob: [0.05, 0.3], spin: 0.5, offStill: true });
+  const P = live(g, 0, 1.94, 0, { bob: [0.05, 0.3], spin: 0.5, offStill: true });
   sph(P, 0.26, glow('night', 1.0), 0, 0, 0);
   dot(P, 0.06, glow('white', 1.8), -0.1, 0.1, 0.21);
   dot(P, 0.03, glow('white', 1.8), 0.1, -0.08, 0.22);
   // Three rings round it, each with a star.
-  const R = live(g, 0, 2.48, 0, { spin: 0.32, offStill: true });
+  const R = live(g, 0, 1.94, 0, { spin: 0.32, offStill: true });
   const rings: [number, number, number][] = [[0.42, 0.45, 0], [0.37, -0.55, 1.1], [0.32, 1.15, 2.2]];
   for (const [r, tilt, turn] of rings) {
     const tg = new THREE.Group();
@@ -195,7 +196,7 @@ function nightpearlOrrery(g: THREE.Group): void {
 function ringbearerHand(g: THREE.Group): void {
   const stone = 'silver';
   cy(g, 0.3, 0.33, 0.12, 'slate', 0, 0, 0, 12);
-  ring(g, 0.325, 0.02, glow('orchid', 1.0), 0, 0.1, 0, 16);
+  ring(g, 0.325, 0.02, brushed(), 0, 0.1, 0, 16);
   cy(g, 0.2, 0.25, 0.07, 'slate', 0, 0.12, 0, 12);
   cy(g, 0.12, 0.15, 0.34, stone, 0, 0.18, 0, 10);
   // The palm: a fat slab tipped up a little toward the viewer.
@@ -210,10 +211,11 @@ function ringbearerHand(g: THREE.Group): void {
   const thumb = rb(H, 0.09, 0.22, 0.1, stone, -0.2, 0.05, 0.04, 0.043);
   thumb.rotation.z = 0.75;
   // The grave ring on the ring finger: gold band, green stone.
-  const band = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 6, 14), brass());
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.022, 6, 14), brushed());
   band.position.set(0.045, 0.3, -0.1);
   band.rotation.x = Math.PI / 2;
   H.add(band);
+  disc(H, 0.055, 0.02, brushed(), 0.045, 0.31, -0.038, 8);
   dot(H, 0.04, glow('green', 1.3), 0.045, 0.31, -0.03);
   // The candle in the palm, a drip on the palm edge and down the wrist.
   cy(H, 0.06, 0.066, 0.24, 'cream', 0.02, 0.15, 0.05, 8);
@@ -240,9 +242,9 @@ function ancestorShrine(g: THREE.Group): void {
   // The arched niche: two pillars, the arch, a dark back.
   const base = 1.02;
   const nz = -0.22;
-  for (const s of [-1, 1]) bx(g, 0.16, 1.24, 0.34, 'slate', s * 0.4, base, nz, 0);
-  ex(g, archPts(0.48, 0.32), 0.34, 'slate', 0, base + 1.24, nz - 0.17, 0);
-  bx(g, 0.66, 1.5, 0.05, 'dusk', 0, base, nz - 0.15, 0);
+  for (const s of [-1, 1]) bx(g, 0.16, 0.77, 0.34, 'slate', s * 0.4, base, nz, 0);
+  ex(g, archPts(0.48, 0.32), 0.34, 'slate', 0, base + 0.77, nz - 0.17, 0);
+  bx(g, 0.66, 1.03, 0.05, 'dusk', 0, base, nz - 0.15, 0);
   bx(g, 0.66, 0.06, 0.3, 'slate', 0, base, nz, 0);
   // Gold trim along the top step's front edge (legendary).
   bx(g, 1.0, 0.035, 0.03, brass(), 0, 0.98, 0.09, 0);
@@ -351,11 +353,12 @@ function greedyGuts(g: THREE.Group): void {
 }
 
 // ---- 7 ROYAL BONE HARP (Bone King, rare): a small standing harp: the pillar, the arched neck and the cross bar are fat butter-gold
-// royal bones; a crimson seal with the king's gold mark binds them; five pale strings; an oak sound box; a stone foot with a sky trim. ----
+// royal bones; a crimson seal with the king's gold mark binds them; five pale strings; an oak sound box; a studded stone foot. ----
 function royalBoneHarp(g: THREE.Group): void {
-  const b = royalBone();
+  const b = matLook('butter', { rough: 0.8 });
   rb(g, 0.62, 0.14, 0.44, 'slate', 0, 0, 0, 0.05);
-  rb(g, 0.64, 0.03, 0.46, glow('sky', 0.9), 0, 0.09, 0, 0.012);
+  rb(g, 0.64, 0.03, 0.46, iron('steel'), 0, 0.09, 0, 0.012);
+  for (const x of [-0.22, 0.22]) dot(g, 0.036, brushed(), x, 0.09, 0.23);
   // Pillar (left), arched neck over the top, sound box (right), cross bar.
   bone(g, [-0.3, 0.2, 0], [-0.3, 1.8, 0], 0.055, b);
   const neck = hoop(g, 0.3, 0.055, b, 0, 1.8, 0, 12, Math.PI);
@@ -370,44 +373,45 @@ function royalBoneHarp(g: THREE.Group): void {
   }
   // The crimson seal with the king's gold mark where the pillar meets the neck.
   disc(g, 0.1, 0.035, 'crimson', -0.3, 1.8, 0.07, 12);
-  dot(g, 0.035, brass(), -0.3, 1.8, 0.1);
+  dot(g, 0.035, brushed(), -0.3, 1.8, 0.1);
   dot(g, 0.06, b, 0.3, 1.82, 0);
 }
 
 // ---- 8 THE KING'S HEART BELL JAR (Bone King, legendary; the top piece of the 12): a tall glass bell jar on a stand of gilded royal
 // bones bound by the broken crown (its shards as jagged gold points round the glass foot); inside the magenta King's heart hangs in the
-// air and beats, each beat sending a ring of light up the glass; plum mist curls at the bottom. The tallest, most lit thing in a room. ----
+// air and beats, each beat sending a ring of light up the glass; plum mist curls at the bottom. ----
 function kingsHeartJar(g: THREE.Group): void {
   const b = royalBone();
   cy(g, 0.36, 0.4, 0.12, 'slate', 0, 0, 0, 14);
   ring(g, 0.385, 0.024, glow('gold', 1.0), 0, 0.1, 0, 18);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 2;
-    bone(g, [Math.cos(a) * 0.27, 0.16, Math.sin(a) * 0.27], [Math.cos(a) * 0.2, 1.06, Math.sin(a) * 0.2], 0.045, b);
+    bone(g, [Math.cos(a) * 0.27, 0.16, Math.sin(a) * 0.27], [Math.cos(a) * 0.2, 0.56, Math.sin(a) * 0.2], 0.045, b);
   }
   // The broken crown ring and its jagged shards.
-  ring(g, 0.34, 0.05, brass(), 0, 1.12, 0, 18);
+  ring(g, 0.34, 0.05, brass(), 0, 0.62, 0, 18);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     const h = 0.14 + ((i * 37) % 5) * 0.035;
-    const s = cy(g, 0, 0.055, h, brass(), Math.cos(a) * 0.35, 1.12, Math.sin(a) * 0.35, 4);
+    const s = cy(g, 0, 0.055, h, brass(), Math.cos(a) * 0.35, 0.62, Math.sin(a) * 0.35, 4);
     s.rotation.set(Math.sin(a) * 0.25, 0, -Math.cos(a) * 0.25);
   }
-  cy(g, 0.33, 0.33, 0.05, brass(), 0, 1.08, 0, 18);
+  cy(g, 0.33, 0.33, 0.05, brass(), 0, 0.58, 0, 18);
   // The glass: a tall cylinder and a dome, a brass knob.
   const gl = glass('white', 0.16);
-  cy(g, 0.3, 0.3, 1.4, gl, 0, 1.14, 0, 16);
+  cy(g, 0.3, 0.3, 1.14, gl, 0, 0.64, 0, 16);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(0.3, 16, 6, 0, Math.PI * 2, 0, Math.PI / 2), gl);
-  dome.position.set(0, 2.54, 0);
+  dome.position.set(0, 1.78, 0);
   g.add(dome);
-  cy(g, 0.05, 0.07, 0.08, brass(), 0, 2.83, 0, 8);
-  sph(g, 0.07, brass(), 0, 2.96, 0);
+  cy(g, 0.05, 0.07, 0.08, brass(), 0, 2.07, 0, 8);
+  sph(g, 0.07, brass(), 0, 2.2, 0);
   // Plum mist curling at the bottom of the jar.
-  sph(g, 0.25, glass('plum', 0.45), 0, 1.25, 0).scale.set(1, 0.32, 1);
+  sph(g, 0.25, glass('plum', 0.45), 0, 0.75, 0).scale.set(1, 0.32, 1);
   // The heart beats and floats; a ring of light rises with each beat.
-  const H = live(g, 0, 1.88, 0, { beat: 0.8, bob: [0.035, 0.22] });
-  ex(H, heartPts(0.23), 0.1, glow('magenta', 1.7), 0, 0, -0.05, 0.03);
-  const Rg = live(g, 0, 1.3, 0, { rise: [1.2, 1.25] });
+  const H = live(g, 0, 1.22, 0, { beat: 0.8, bob: [0.035, 0.22] });
+  // Keep the bevel inside the sixteen-sided glass even at the 1.16x pulse peak.
+  ex(H, heartPts(0.21), 0.1, glow('magenta', 1.7), 0, 0, -0.05, 0.03);
+  const Rg = live(g, 0, 0.8, 0, { rise: [0.96, 1.25] });
   ring(Rg, 0.27, 0.012, glow('magenta', 2.0), 0, 0, 0, 24);
 }
 
@@ -434,17 +438,18 @@ function jewelWindow(g: THREE.Group): void {
 }
 
 // ---- 10 PROSPECTOR'S LUCKY PAN (mine, rare, table-top): a tilted copper gold-pan on a little three-leg stone stand, wet gravel in it and
-// three fat gold nuggets on top that catch the light (a glint crosses them now and then); a tiny pick leans on the rim; a sky trim. ----
+// three fat gold nuggets on top that catch the light (a glint crosses them now and then); a tiny pick leans on the rim. ----
 function prospectorPan(g: THREE.Group): void {
   cy(g, 0.24, 0.28, 0.08, 'slate', 0, 0, 0, 10);
-  ring(g, 0.265, 0.02, glow('sky', 1.0), 0, 0.065, 0, 14);
+  ring(g, 0.265, 0.02, iron('steel'), 0, 0.065, 0, 14);
+  for (const x of [-0.13, 0.13]) dot(g, 0.03, brushed(), x, 0.06, 0.23);
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
     rod(g, [Math.cos(a) * 0.19, 0.08, Math.sin(a) * 0.19], [Math.cos(a) * 0.11, 0.5, Math.sin(a) * 0.11], 0.03, 'slate', 6);
   }
   cy(g, 0.15, 0.13, 0.06, 'slate', 0, 0.48, 0, 10);
   // The pan rocks once on a tap (the nuggets clink).
-  const copper = matLook('orange', { rough: 0.4, metal: 0.5 });
+  const copper = matLook('orange', { rough: 0.6, metal: 0.4 });
   const P = live(g, 0, 0.56, 0, { poke: 'rock' });
   P.rotation.x = 0.38;
   cy(P, 0.34, 0.2, 0.1, copper, 0, 0, 0, 16);
@@ -452,7 +457,7 @@ function prospectorPan(g: THREE.Group): void {
   cy(P, 0.3, 0.3, 0.02, 'sand', 0, 0.095, 0, 14);
   for (const [x, z] of [[-0.18, 0.08], [0.14, -0.12], [0.2, 0.14], [-0.06, -0.2]] as const) dot(P, 0.035, 'slate', x, 0.12, z);
   for (const [x, z, r] of [[-0.06, 0.05, 0.085], [0.1, -0.02, 0.07], [0.02, -0.14, 0.06]] as const) {
-    const n = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), brass());
+    const n = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 0), brushed());
     n.position.set(x, 0.14, z);
     n.scale.set(1.2, 0.8, 1);
     P.add(n);
@@ -472,17 +477,17 @@ function diamondPrism(g: THREE.Group): void {
   rb(g, 0.5, 0.12, 0.5, 'sand', 0, 0, 0, 0.05);
   rb(g, 0.53, 0.03, 0.53, glow('orchid', 0.9), 0, 0.07, 0, 0.012);
   rb(g, 0.42, 0.1, 0.42, 'cream', 0, 0.12, 0, 0.04);
-  cy(g, 0.12, 0.15, 1.36, 'sand', 0, 0.22, 0, 8);
-  cy(g, 0.2, 0.13, 0.12, 'cream', 0, 1.58, 0, 10);
+  cy(g, 0.12, 0.15, 1.26, 'sand', 0, 0.22, 0, 8);
+  cy(g, 0.2, 0.13, 0.12, 'cream', 0, 1.48, 0, 10);
   const mith = mithril();
-  cy(g, 0.12, 0.08, 0.08, mith, 0, 1.7, 0, 10);
+  cy(g, 0.12, 0.08, 0.08, mith, 0, 1.6, 0, 10);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    rod(g, [Math.cos(a) * 0.1, 1.76, Math.sin(a) * 0.1], [Math.cos(a) * 0.22, 1.98, Math.sin(a) * 0.22], 0.022, mith, 5);
-    dot(g, 0.035, mith, Math.cos(a) * 0.22, 1.99, Math.sin(a) * 0.22);
+    rod(g, [Math.cos(a) * 0.1, 1.66, Math.sin(a) * 0.1], [Math.cos(a) * 0.22, 1.88, Math.sin(a) * 0.22], 0.022, mith, 5);
+    dot(g, 0.035, mith, Math.cos(a) * 0.22, 1.89, Math.sin(a) * 0.22);
   }
   // The diamond: a white crown with its flat table, a long cyan pavilion; it turns (a tap on Toggle stops it).
-  const D = live(g, 0, 2.14, 0, { spin: 0.55, offStill: true });
+  const D = live(g, 0, 2.04, 0, { spin: 0.55, offStill: true });
   cy(D, 0.22, 0.38, 0.17, gem('white', 0.9), 0, 0.04, 0, 8);
   cy(D, 0.38, 0.02, 0.42, gem('cyan', 0.9), 0, -0.38, 0, 8);
 }
@@ -496,13 +501,13 @@ function goldenOak(g: THREE.Group): void {
   cy(g, 0.36, 0.34, 0.08, 'clay', 0, 0.42, 0, 12);
   ring(g, 0.36, 0.02, brass(), 0, 0.46, 0, 16);
   cy(g, 0.31, 0.31, 0.02, 'walnut', 0, 0.495, 0, 12);
-  cy(g, 0.09, 0.15, 0.95, 'oak', 0, 0.5, 0, 8);
-  rod(g, [0, 1.15, 0], [-0.24, 1.5, 0.05], 0.055, 'oak', 6);
-  rod(g, [0, 1.25, 0], [0.24, 1.6, -0.05], 0.055, 'oak', 6);
+  cy(g, 0.09, 0.15, 0.63, 'oak', 0, 0.5, 0, 8);
+  rod(g, [0, 0.83, 0], [-0.24, 1.18, 0.05], 0.055, 'oak', 6);
+  rod(g, [0, 0.93, 0], [0.24, 1.28, -0.05], 0.055, 'oak', 6);
   // The crown (a light breeze sways it; a tap shakes it).
   const leaf = matLook('gold', { rough: 0.7, glow: 0.18 });
   const leaf2 = matLook('butter', { rough: 0.7, glow: 0.18 });
-  const Cr = live(g, 0, 1.4, 0, { sway: [0.02, 0.18], poke: 'shake' });
+  const Cr = live(g, 0, 1.08, 0, { sway: [0.02, 0.18], poke: 'shake' });
   // One broad dome of gold leaves (a real oak crown, wider than tall) with three lit-side lumps.
   sph(Cr, 0.48, leaf, 0, 0.5, 0).scale.set(1, 0.8, 0.96);
   sph(Cr, 0.3, leaf2, -0.16, 0.76, 0.14);

@@ -3,7 +3,7 @@
 // centred on the footprint, floor at y = 0; wall pieces have their back on the wall plane (WALL).
 // Rank look (owner L19: rare things must LOOK rare; world rank colours as in rareFinds.ts):
 //   common     plain wood, cloth and straw, one warm accent;
-//   rare       one gilded part + a base trim in the rank colour (sky);
+//   rare       a gilded part and a base trim (pewter on the rockers and warming pan);
 //   ultra rare that + a light (data light row) + an orchid trim + MOTION: the Starcanopy's stars drift under the canopy.
 // MOVING PARTS are live groups (userData.live + a BedLive recipe): models/common.ts bakes them on their own and keeps them as dynamic
 // children (never merged into the room batch); room/bedchamberLife3d.ts moves them (the canopy stars drift, the rocking chair rocks
@@ -152,7 +152,7 @@ function blanketChest(g: THREE.Group, w: number, d: number): void {
   bx(g, w * 0.68, 0.025, 0.045, 'butter', -0.1, 0.44, d * 0.37, 0);
 }
 
-// ---- ROCKING CHAIR (rare): two curved rockers, a spindle back with a carved top rail, a crimson cushion, a gilded crest and a sky
+// ---- ROCKING CHAIR (rare): two curved rockers, a spindle back with a carved top rail, a crimson cushion, a gilded crest and a pewter
 // trim on the rockers. The whole chair is ONE live part that rocks while you sit in it (room/bedchamberLife3d.ts). ----
 function rockingChair(g: THREE.Group, w: number): void {
   // A small braided rag rug under it (static: the chair itself is all live).
@@ -165,7 +165,7 @@ function rockingChair(g: THREE.Group, w: number): void {
     arc.rotation.set(0, Math.PI / 2, Math.PI * 1.5 - 0.475);
     arc.position.set(s * w * 0.34, 0.94, 0);
     L.add(arc);
-    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.015, 3, 12, 0.6), matLook(SKY_TRIM, { rough: 0.6 }));
+    const trim = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.015, 3, 12, 0.6), iron('steel'));
     trim.rotation.set(0, Math.PI / 2, Math.PI * 1.5 - 0.3);
     trim.position.set(s * (w * 0.34 + 0.035), 0.94, 0);
     L.add(trim);
@@ -177,7 +177,7 @@ function rockingChair(g: THREE.Group, w: number): void {
   for (const s of [-1, 1]) rb(L, 0.08, 1.0, 0.08, 'oak', s * w * 0.32, 0.46, -0.3, 0.03);
   for (const x of [-0.15, -0.05, 0.05, 0.15]) cy(L, 0.022, 0.022, 0.62, 'walnut', x, 0.52, -0.31, 6);
   rb(L, w * 0.76, 0.14, 0.1, 'oak', 0, 1.14, -0.31, 0.05, 2);
-  ex(L, [[-0.1, 0], [0.1, 0], [0.06, 0.08], [0, 0.12], [-0.06, 0.08]], 0.03, brass(), 0, 1.27, -0.33, 0.01);
+  ex(L, [[-0.1, 0], [0.1, 0], [0.06, 0.08], [0, 0.12], [-0.06, 0.08]], 0.03, iron('gold'), 0, 1.27, -0.33, 0.01);
   // Arms.
   for (const s of [-1, 1]) {
     rb(L, 0.07, 0.07, w * 0.62, 'walnut', s * w * 0.35, 0.74, 0.0, 0.03);
@@ -189,7 +189,7 @@ function rockingChair(g: THREE.Group, w: number): void {
 // gilded finials, a sky trim at the feet. ----
 function foldingScreen(g: THREE.Group, w: number): void {
   const pw = w * 0.31;
-  const H = 2.3;
+  const H = 2.06; // 2.28 including the brass finials
   const panels: [number, number, number][] = [[-pw * 1.02, 0.1, 0.42], [0, -0.1, -0.42], [pw * 1.02, 0.1, 0.42]];
   panels.forEach(([x, z, turn], i) => {
     const p = new THREE.Group();
@@ -214,26 +214,27 @@ function foldingScreen(g: THREE.Group, w: number): void {
 }
 
 // ---- WARMING PAN (rare, wall): a long walnut handle, a copper pan with a pierced lid (dark holes in a star), a brass ring and hook, a
-// sky ribbon tied at the handle. ----
+// crimson ribbon pinned to the handle. ----
 function warmingPan(g: THREE.Group): void {
   const copper = matLook('orange', { rough: 0.32, metal: 0.55 });
   bx(g, 0.06, 0.08, 0.06, iron('slate'), 0, 1.3, WALL + 0.03, 0.01);
   rod(g, [0, 1.3, WALL + 0.07], [0, 1.22, WALL + 0.12], 0.015, iron('slate'));
   cy(g, 0.03, 0.03, 0.7, 'walnut', 0, 0.56, WALL + 0.14, 8);
   sph(g, 0.045, 'walnut', 0, 1.26, WALL + 0.14);
-  cy(g, 0.045, 0.045, 0.06, brass(), 0, 0.52, WALL + 0.14, 8);
+  cy(g, 0.045, 0.045, 0.06, iron('gold'), 0, 0.52, WALL + 0.14, 8);
   // The pan: a deep copper drum, a domed lid with a brass rim, pierced holes in a star.
   disc(g, 0.3, 0.1, copper, 0, 0.32, WALL + 0.15, 18);
-  disc(g, 0.31, 0.03, brass(), 0, 0.32, WALL + 0.215, 18);
+  disc(g, 0.31, 0.03, iron('gold'), 0, 0.32, WALL + 0.215, 18);
   sph(g, 0.27, copper, 0, 0.32, WALL + 0.2).scale.set(1, 1, 0.22);
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
     dot(g, 0.022, 'rust', Math.cos(a) * 0.17, 0.32 + Math.sin(a) * 0.17, WALL + 0.26);
   }
   dot(g, 0.03, 'rust', 0, 0.32, WALL + 0.265);
-  // The sky ribbon bow on the handle (rare trim).
-  for (const s of [-1, 1]) bx(g, 0.08, 0.05, 0.02, SKY_TRIM, s * 0.05, 0.98, WALL + 0.18, 0).rotation.z = s * 0.4;
-  dot(g, 0.025, SKY_TRIM, 0, 0.98, WALL + 0.19);
+  // The crimson bow is fastened with a pewter rosette and brass pin.
+  for (const s of [-1, 1]) bx(g, 0.08, 0.05, 0.02, 'crimson', s * 0.05, 0.98, WALL + 0.18, 0).rotation.z = s * 0.4;
+  disc(g, 0.046, 0.015, iron('steel'), 0, 0.98, WALL + 0.197, 8);
+  dot(g, 0.027, iron('gold'), 0, 0.98, WALL + 0.21);
 }
 
 // ---- BOX BED (rare): a carved oak cupboard bed (walnut roof and plinth): closed back, sides and roof, the two sliding doors pushed open at the front

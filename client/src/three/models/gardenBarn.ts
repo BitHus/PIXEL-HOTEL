@@ -3,7 +3,7 @@
 // Built facing +z ('down'), centred on the footprint, floor at y = 0.
 // Rank look (owner L19: rare things must LOOK rare):
 //   common     oak, walnut, cream and a crop colour (wheelbarrow, rain barrel, crop crates, hay cart, picket fence, bird bath, tool rack);
-//   rare       a gilded part + a sky trim + a small motion (bees circle the skep, the sundial's shadow creeps round, the well bucket rides
+//   rare       a gilded part and a trim + a small motion (bees circle the skep, the sundial's shadow creeps round, the well bucket rides
 //              up and down while the well is on, the scarecrow's hat nods and its carved grin glows);
 //   ultra rare the rose arch: a trellis arch heavy with roses, glowing blooms, petals that drift and a glint, a soft rose light row.
 // MOVING PARTS are live groups with a rareFinds LiveRecipe: models/common.ts keeps them dynamic, room/rareFindLife3d.ts moves them (it also
@@ -197,16 +197,16 @@ function toolRack(g: THREE.Group, w: number): void {
   dot(g, 0.04, brass(), 0.37, 0.27, 0.22);
 }
 
-// ---- BEE SKEP (rare): a coiled straw hive on a walnut stool, a gilded band, a dark door, a sky-trimmed board; bees circle it (live). ----
+// ---- BEE SKEP (rare): a coiled straw hive on a walnut stool, a gilded band, a dark door, a pewter-edged board; bees circle it (live). ----
 function beeSkep(g: THREE.Group): void {
   cy(g, 0.36, 0.3, 0.06, 'walnut', 0, 0.26, 0, 12);
   for (const a of [0, (2 * Math.PI) / 3, (4 * Math.PI) / 3]) rod(g, [Math.cos(a) * 0.22, 0.27, Math.sin(a) * 0.22], [Math.cos(a) * 0.28, 0.03, Math.sin(a) * 0.28], 0.03, 'walnut', 5);
-  bx(g, 0.5, 0.025, 0.5, SKY_TRIM, 0, 0.32, 0, 0.01);
+  bx(g, 0.5, 0.025, 0.5, iron('steel'), 0, 0.32, 0, 0.01);
   const coils = [0.32, 0.31, 0.29, 0.26, 0.21, 0.15, 0.08];
   coils.forEach((r, i) => {
     cy(g, r - 0.015, r, 0.095, i % 2 ? 'gold' : straw(), 0, 0.345 + i * 0.09, 0, 14);
   });
-  ring(g, 0.325, 0.022, brass(), 0, 0.4, 0, 14); // the gilded band
+  ring(g, 0.325, 0.022, iron('gold'), 0, 0.4, 0, 14); // the gilded band
   dot(g, 0.06, 'walnut', 0, 0.44, 0.3).scale.set(1.3, 0.8, 0.5); // the door
   sph(g, 0.05, straw(), 0, 1.0, 0);
   // Three bees circling (live spin) and a slow glint.
@@ -257,27 +257,28 @@ function gardenWell(g: THREE.Group): void {
   }
   ring(g, 0.66, 0.06, darkStone(), 0, 0.72, 0, 16);
   cy(g, 0.58, 0.58, 0.02, glass('navy', 0.85), 0, 0.56, 0, 14);
-  for (const s of [-1, 1]) rb(g, 0.12, 1.8, 0.12, 'oak', s * 0.78, 0.0, 0, 0.03);
+  const roofY = 1.88;
+  for (const s of [-1, 1]) rb(g, 0.12, roofY + 0.16, 0.12, 'oak', s * 0.78, 0.0, 0, 0.03);
   // The gable roof: two shingled slopes and a ridge beam.
   for (const s of [-1, 1]) {
     const slope = rb(g, 1.84, 0.08, 0.62, 'rust', 0, 0, 0, 0.02);
-    slope.position.set(0, 2.06, s * 0.26);
+    slope.position.set(0, roofY, s * 0.26);
     slope.rotation.x = s * 0.62;
     for (let k = 0; k < 3; k++) {
       const row = bx(g, 1.86, 0.03, 0.05, 'walnut', 0, 0, 0, 0);
-      row.position.set(0, 1.92 + k * 0.12, s * (0.44 - k * 0.15));
+      row.position.set(0, roofY - 0.07 + k * 0.107, s * (0.44 - k * 0.15));
       row.rotation.x = s * 0.62;
     }
   }
-  bx(g, 1.9, 0.08, 0.08, 'walnut', 0, 2.3, 0, 0.02);
+  bx(g, 1.9, 0.08, 0.08, 'walnut', 0, roofY + 0.15, 0, 0.02);
   // The crank: an axle across, a brass handle at the right.
   rod(g, [-0.78, 1.45, 0], [0.92, 1.45, 0], 0.045, 'walnut', 8);
   cy(g, 0.09, 0.09, 0.32, 'oak', 0, 1.29, 0, 10).rotation.z = Math.PI / 2;
   rod(g, [0.92, 1.45, 0], [0.92, 1.3, 0.16], 0.02, brass(), 5);
   dot(g, 0.04, brass(), 0.92, 1.28, 0.18);
   // A sky pennant on the ridge (the rare trim).
-  rod(g, [0.8, 2.3, 0], [0.8, 2.48, 0], 0.012, 'walnut', 4);
-  bx(g, 0.16, 0.08, 0.01, SKY_TRIM, 0.89, 2.38, 0, 0);
+  rod(g, [0.8, roofY + 0.18, 0], [0.8, roofY + 0.4, 0], 0.012, 'walnut', 4);
+  bx(g, 0.16, 0.08, 0.01, SKY_TRIM, 0.89, roofY + 0.3, 0, 0);
   // The rope and bucket ride up and down while the well is on.
   const L = live(g, 0, 0.98, 0.0, { bob: [0.18, 0.22], offStill: true });
   rod(L, [0, 0.3, 0], [0, -0.04, 0], 0.014, 'walnut', 4);
@@ -287,7 +288,7 @@ function gardenWell(g: THREE.Group): void {
 }
 
 // ---- PUMPKIN SCARECROW (rare, toggle + light): an oak post and crossbar in a patched green coat with straw cuffs, a carved pumpkin head
-// whose eyes and grin GLOW, a floppy hat with a sky band that nods (live). ----
+// whose eyes and grin GLOW, a floppy hat with a brass band that nods (live). ----
 function pumpkinScarecrow(g: THREE.Group): void {
   rb(g, 0.36, 0.08, 0.36, 'walnut', 0, 0, 0, 0.03);
   rb(g, 0.09, 1.55, 0.09, 'oak', 0, 0, 0, 0.02);
@@ -315,7 +316,7 @@ function pumpkinScarecrow(g: THREE.Group): void {
   const H = live(g, 0, 1.74, 0, { sway: [0.08, 0.3] });
   cy(H, 0.3, 0.3, 0.03, 'walnut', 0, 0, 0, 14);
   cy(H, 0.13, 0.17, 0.2, 'walnut', 0.02, 0.03, 0, 12).rotation.z = 0.15;
-  cy(H, 0.172, 0.172, 0.04, SKY_TRIM, 0.015, 0.05, 0, 12).rotation.z = 0.15;
+  cy(H, 0.172, 0.172, 0.04, iron('gold'), 0.015, 0.05, 0, 12).rotation.z = 0.15;
 }
 
 /** A rose bloom: a red ball with a rose heart (glowing when `lit`). */
@@ -335,14 +336,17 @@ function roseArch(g: THREE.Group, w: number): void {
     for (const dz of [-0.1, 0.1]) bx(g, 0.08, 1.55, 0.08, 'oak', s * hw, 0.2, dz, 0.01);
     for (let k = 0; k < 4; k++) bx(g, 0.1, 0.04, 0.26, 'oak', s * hw, 0.5 + k * 0.32, 0, 0.01);
   }
-  // The arch: a ring of short beams over the top.
-  const R = hw;
-  const cyc = 1.72;
+  // Keep the trellis tall and the opening wide. Follow a shallow arch with joined beams.
+  const spring = 1.68;
+  const rise = 0.41;
   const N = 7;
   for (let i = 0; i < N; i++) {
-    const a = (i / (N - 1)) * Math.PI;
-    const b = bx(g, 0.24, 0.07, 0.24, 'oak', Math.cos(a) * R, cyc + Math.sin(a) * R - 0.04, 0, 0.01);
-    b.rotation.z = a + Math.PI / 2;
+    const a = i * Math.PI / N;
+    const b = (i + 1) * Math.PI / N;
+    const x = hw * Math.cos(a), y = spring + rise * Math.sin(a);
+    const dx = hw * Math.cos(b) - x, dy = spring + rise * Math.sin(b) - y;
+    const beam = bx(g, Math.hypot(dx, dy), 0.07, 0.24, 'oak', x + dx / 2, y + dy / 2 - 0.035, 0, 0.01);
+    beam.rotation.z = Math.atan2(dy, dx);
   }
   // Leaves wound up the posts and over the arch.
   const lit = glow('rose', 1.6);
@@ -352,10 +356,10 @@ function roseArch(g: THREE.Group, w: number): void {
       rose(g, s * hw + (k % 2 ? -0.1 : 0.1), 0.62 + k * 0.36, 0.15, k % 2 === 0 ? 'red' : 'crimson', k === 1 ? lit : undefined);
     }
   }
-  for (let i = 0; i < 7; i++) {
-    const a = ((i + 0.5) / 7) * Math.PI;
-    const x = Math.cos(a) * R;
-    const y = cyc + Math.sin(a) * R;
+  for (let i = 0; i < N; i++) {
+    const a = ((i + 0.5) / N) * Math.PI;
+    const x = Math.cos(a) * hw;
+    const y = spring + Math.sin(a) * rise;
     sph(g, 0.15, leaf, x, y + 0.04, 0).scale.set(1.1, 0.8, 1);
     rose(g, x + 0.04, y + 0.1, 0.14, i % 3 === 0 ? 'rose' : i % 3 === 1 ? 'red' : 'crimson', i % 2 === 0 ? lit : undefined);
   }
@@ -365,7 +369,7 @@ function roseArch(g: THREE.Group, w: number): void {
     bx(P, 0.06, 0.012, 0.05, 'rose', 0, 0, 0, 0).rotation.z = 0.4;
     bx(P, 0.05, 0.012, 0.04, 'rose', 0.08, -0.1, 0.02, 0).rotation.z = -0.3;
   }
-  const A = live(g, 0, cyc + R + 0.06, 0.2, { glint: [0.6, 3.8] });
+  const A = live(g, 0, spring + rise + 0.06, 0.2, { glint: [0.6, 3.8] });
   dot(A, 0.03, glow('white', 2.2), 0, 0, 0);
 }
 

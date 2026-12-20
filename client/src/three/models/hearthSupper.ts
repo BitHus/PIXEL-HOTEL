@@ -3,7 +3,7 @@
 // Built facing +z ('down'), centred on the footprint, floor (or the surface) at y = 0; wall pieces have their back on the wall plane (WALL).
 // Rank look (owner L19: rare things must LOOK rare):
 //   common     oak, walnut, cream and one food colour (log basket, spice rack, herb swag, cheese board);
-//   rare       a gilded or copper part + a sky trim + a small motion (a glint runs over the pewter plates, steam curls from the kettle
+//   rare       a gilded or copper part and metal trim + a small motion (a glint runs over the pewter plates, steam curls from the kettle
 //              spout, the mulled wine bubbles while the cauldron is lit);
 //   ultra rare the ember punch bowl: a glass bowl on a gilded foot full of GLOWING ember punch, orange slices that turn slowly on top,
 //              two glints and a warm light row.
@@ -17,7 +17,6 @@ import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
-const SKY_TRIM = 'sky'; // rare trim
 const wicker = (): THREE.Material => matLook('sand', { rough: 0.95 });
 const copper = (): THREE.Material => matLook('orange', { rough: 0.35, metal: 0.5 });
 const pewter = (): THREE.Material => matLook('silver', { rough: 0.45, metal: 0.4 });
@@ -97,21 +96,21 @@ function cheeseBoard(g: THREE.Group): void {
   bx(g, 0.2, 0.012, 0.03, iron('steel'), -0.12, 0.06, 0.22, 0).rotation.y = 0.3;
 }
 
-// ---- PEWTER PLATE RACK (rare, wall): a walnut plate rack with a sky trim, three pewter plates standing in it (rims, a gold boss on the
+// ---- PEWTER PLATE RACK (rare, wall): a walnut plate rack with a pewter trim, three pewter plates standing in it (rims, a gold boss on the
 // middle one), two pewter tankards hanging from hooks below, a glint that runs over the plates (live). ----
 function pewterRack(g: THREE.Group, w: number): void {
   rb(g, w * 0.92, 0.7, 0.05, 'walnut', 0, 0.62, WALL + 0.03, 0.02);
-  bx(g, w * 0.94, 0.03, 0.04, SKY_TRIM, 0, 1.3, WALL + 0.05, 0.01);
+  bx(g, w * 0.94, 0.03, 0.04, iron('steel'), 0, 1.3, WALL + 0.05, 0.01);
   bx(g, w * 0.9, 0.05, 0.16, 'walnut', 0, 0.86, WALL + 0.1, 0.01); // the plate shelf
   bx(g, w * 0.9, 0.03, 0.03, 'walnut', 0, 1.02, WALL + 0.17, 0.005); // the rail that holds the plates
   for (const [i, x] of [-0.3, 0, 0.3].entries()) {
     const p = disc(g, 0.17, 0.03, pewter(), x * w, 1.08, WALL + 0.12, 14);
     p.rotation.x = Math.PI / 2 - 0.15;
     disc(g, 0.11, 0.035, 'white', x * w, 1.08, WALL + 0.145, 12).rotation.x = Math.PI / 2 - 0.15;
-    if (i === 1) dot(g, 0.035, brass(), x * w, 1.08, WALL + 0.16);
+    if (i === 1) dot(g, 0.035, iron('gold'), x * w, 1.08, WALL + 0.16);
   }
   for (const s of [-1, 1]) {
-    rod(g, [s * w * 0.22, 0.8, WALL + 0.06], [s * w * 0.22, 0.76, WALL + 0.14], 0.012, brass(), 4);
+    rod(g, [s * w * 0.22, 0.8, WALL + 0.06], [s * w * 0.22, 0.76, WALL + 0.14], 0.012, iron('gold'), 4);
     cy(g, 0.07, 0.075, 0.16, pewter(), s * w * 0.22, 0.56, WALL + 0.16, 10);
     const hd = ring(g, 0.04, 0.012, pewter(), s * w * 0.22 + s * 0.09, 0.64, WALL + 0.16, 8);
     hd.rotation.x = 0;
@@ -124,17 +123,17 @@ function pewterRack(g: THREE.Group, w: number): void {
 // ---- COPPER KETTLE (rare, on a surface): an iron trivet, a round hammered copper kettle with a brass lid knob and a curved spout,
 // an oak-wrapped handle; a puff of steam curls up from the spout (live). ----
 function copperKettle(g: THREE.Group): void {
-  ring(g, 0.2, 0.018, iron('steel'), 0, 0.05, 0, 10).rotation.x = Math.PI / 2;
+  ring(g, 0.2, 0.018, iron('steel'), 0, 0.05, 0, 8).rotation.x = Math.PI / 2;
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2;
     rod(g, [Math.cos(a) * 0.2, 0.05, Math.sin(a) * 0.2], [Math.cos(a) * 0.22, 0.016, Math.sin(a) * 0.22], 0.015, iron('steel'), 4);
   }
   const body = sph(g, 0.2, copper(), 0, 0.24, 0);
   body.scale.set(1, 0.85, 1);
-  cy(g, 0.1, 0.13, 0.05, copper(), 0, 0.38, 0, 12);
-  sph(g, 0.035, brass(), 0, 0.45, 0);
-  ring(g, 0.2, 0.012, SKY_TRIM, 0, 0.2, 0, 14).rotation.x = Math.PI / 2;
-  rod(g, [0.15, 0.22, 0], [0.3, 0.36, 0], 0.03, copper(), 6); // the spout
+  cy(g, 0.1, 0.13, 0.05, copper(), 0, 0.38, 0, 8);
+  dot(g, 0.035, iron('gold'), 0, 0.45, 0);
+  cy(g, 0.205, 0.201, 0.024, iron('gold'), 0, 0.188, 0, 10).rotation.y = Math.PI / 10;
+  rod(g, [0.15, 0.22, 0], [0.3, 0.36, 0], 0.03, copper(), 5); // the spout
   rod(g, [-0.12, 0.38, 0], [0, 0.55, 0], 0.016, iron('steel'), 4);
   rod(g, [0, 0.55, 0], [0.12, 0.38, 0], 0.016, iron('steel'), 4);
   cy(g, 0.025, 0.025, 0.12, 'oak', -0.06, 0.52, 0, 6).rotation.z = Math.PI / 2;

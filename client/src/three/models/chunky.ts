@@ -514,11 +514,21 @@ function glassLamp(g: THREE.Group): void {
   fire(g, 0, 1.28, 0, 0.05, 1.8, 3.5);
 }
 
-/** A lantern post: a stout post on a two-step stone foot, a thick iron bracket and a fat box lantern. */
-export function lanternPost(g: THREE.Group): void {
-  rb(g, 0.5, 0.12, 0.5, 'slate', 0, 0, 0, 0.04);
-  rb(g, 0.34, 0.14, 0.34, 'steel', 0, 0.1, 0, 0.04);
-  rb(g, 0.19, 2.2, 0.19, 'oak', 0, 0.2, 0, 0.05);
+/** Shorten only the shaft. Bake the whole head at its new height, including flame anchors. */
+function standTop(base: THREE.Group, drop: number): THREE.Group {
+  const top = new THREE.Group();
+  top.position.y = -drop;
+  base.add(top);
+  return top;
+}
+
+/** Midwinter adds its snow and bow to the same lowered head. */
+export function lanternPost(base: THREE.Group): THREE.Group {
+  const drop = 0.26;
+  rb(base, 0.5, 0.12, 0.5, 'slate', 0, 0, 0, 0.04);
+  rb(base, 0.34, 0.14, 0.34, 'steel', 0, 0.1, 0, 0.04);
+  rb(base, 0.19, 2.2 - drop, 0.19, 'oak', 0, 0.2, 0, 0.05);
+  const g = standTop(base, drop);
   rb(g, 0.26, 0.1, 0.26, 'walnut', 0, 2.36, 0, 0.03);
   // ICONS R12: a 1.5x box lantern (fat corner bars, a pointed roof, a foot) on a thicker bracket: at 32 px it read as a bare pole.
   rod(g, [0, 2.3, 0], [0, 2.32, 0.42], 0.055, iron('dusk'), 6);
@@ -530,6 +540,7 @@ export function lanternPost(g: THREE.Group): void {
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) bx(g, 0.05, 0.36, 0.05, iron('dusk'), sx * 0.16, 1.72, 0.4 + sz * 0.16, 0.012);
   cy(g, 0.06, 0.1, 0.1, iron('dusk'), 0, 1.58, 0.4, 6);
   fire(g, 0, 1.92, 0.4, 0.05, 2.2, 4.5);
+  return g;
 }
 
 // ---------- round 1b: the thin stands, the trestle set, desks, grand chairs, wall lights ----------
@@ -619,10 +630,12 @@ function gildedChair(g: THREE.Group): void {
   sph(g, 0.055, 'crimson', 0, 0.86, -0.17).scale.z = 0.5;
 }
 
-function coatRack(g: THREE.Group): void {
-  cy(g, 0.3, 0.34, 0.08, 'walnut', 0, 0, 0, 12);
-  cy(g, 0.16, 0.24, 0.1, 'oak', 0, 0.07, 0, 10);
-  cy(g, 0.075, 0.09, 1.86, 'oak', 0, 0.14, 0, 8);
+function coatRack(base: THREE.Group): void {
+  const drop = 0.12;
+  cy(base, 0.3, 0.34, 0.08, 'walnut', 0, 0, 0, 12);
+  cy(base, 0.16, 0.24, 0.1, 'oak', 0, 0.07, 0, 10);
+  cy(base, 0.075, 0.09, 1.86 - drop, 'oak', 0, 0.14, 0, 8);
+  const g = standTop(base, drop);
   sph(g, 0.12, 'walnut', 0, 2.04, 0);
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
@@ -643,10 +656,12 @@ function coatRack(g: THREE.Group): void {
   rb(g, 0.26, 0.24, 0.12, 'oak', -0.24, 1.38, -0.12, 0.05, 2).rotation.y = Math.PI / 4;
 }
 
-function bannerStand(g: THREE.Group): void {
-  rb(g, 0.6, 0.1, 0.34, 'walnut', 0, 0, -0.05, 0.04);
-  rb(g, 0.26, 0.12, 0.22, 'oak', 0, 0.08, -0.05, 0.04);
-  cy(g, 0.065, 0.075, 2.14, 'oak', 0, 0.16, -0.05, 8);
+function bannerStand(base: THREE.Group): void {
+  const drop = 0.2;
+  rb(base, 0.6, 0.1, 0.34, 'walnut', 0, 0, -0.05, 0.04);
+  rb(base, 0.26, 0.12, 0.22, 'oak', 0, 0.08, -0.05, 0.04);
+  cy(base, 0.065, 0.075, 2.14 - drop, 'oak', 0, 0.16, -0.05, 8);
+  const g = standTop(base, drop);
   rod(g, [-0.38, 2.16, -0.02], [0.38, 2.16, -0.02], 0.045, 'oak', 8);
   for (const s of [-1, 1]) sph(g, 0.07, brass(), s * 0.4, 2.16, -0.02);
   // ICONS R12: the cloth 1.25x wider and longer with a gold hem and a big gold crest (shield + crown points), so the flag reads at 32 px.
@@ -659,7 +674,7 @@ function bannerStand(g: THREE.Group): void {
   rb(g, 0.76, 0.07, 0.085, 'gold', 0, 1.0, 0.025, 0.03);
   const crest = sph(g, 0.22, 'gold', 0, 1.5, 0.06);
   crest.scale.set(0.9, 1.05, 0.22);
-  sph(g, 0.12, 'red', 0, 1.5, 0.1).scale.set(1, 1, 0.3);
+  sph(g, 0.12, 'red', 0, 1.5, 0.115).scale.set(1, 1, 0.3);
   for (const x of [-0.12, 0, 0.12]) cy(g, 0, 0.05, 0.14, 'gold', x, 1.72, 0.06, 4);
   sph(g, 0.09, brass(), 0, 2.36, -0.05);
 }

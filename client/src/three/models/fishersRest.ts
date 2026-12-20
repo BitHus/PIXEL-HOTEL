@@ -4,7 +4,7 @@
 // wall pieces have their back on the wall plane (WALL). The hammock lies along z like the beds (head at -z).
 // Rank look (owner L19: rare things must LOOK rare):
 //   common     driftwood, rope and tarred oak, one sea-blue or green accent; the shell chime sways;
-//   rare       a gilded part + a sky trim + a small motion (the boat's name plate glints, the hammock swings, the ship rocks, the tide hand turns);
+//   rare       a gilded part and a trim + a small motion (the boat's name plate glints, the hammock swings, the ship rocks, the tide hand turns);
 //   ultra rare that + a light (data light row) + an orchid trim + MOTION (two glints cross the mother-of-pearl top, the inlay pearl breathes).
 // MOVING PARTS are live groups with a rareFinds LiveRecipe: models/common.ts keeps them dynamic, room/rareFindLife3d.ts moves them (it also
 // takes FISHERS_REST_PIECES). Budget per piece (fishersRest.test.ts): <= 10 calls, <= 2,400 triangles.
@@ -20,7 +20,7 @@ const SKY_TRIM = 'sky'; // rare trim
 const ORCHID_TRIM = 'orchid'; // ultra rare trim
 const drift = (): THREE.Material => matLook('tan', { rough: 0.95 }); // sun-bleached driftwood
 const rope = (): THREE.Material => matLook('sand', { rough: 0.95 });
-const nacre = (): THREE.Material => matLook('white', { rough: 0.2, metal: 0.25 });
+const brushedBrass = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
 
 /** A live group at (x, y, z) with its motion recipe (room/rareFindLife3d.ts). */
 function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRecipe, 'live'>): THREE.Group {
@@ -37,8 +37,8 @@ export const FISHER_SEAT_TOP: Readonly<Record<string, number>> = { rope_stool: 0
 export const FISHER_LIE_TOP: Readonly<Record<string, number>> = { net_hammock: 0.62 };
 
 /** A small scallop shell: a flattened half ball with three ribs, facing +z. */
-function scallop(p: THREE.Object3D, r: number, c: string, x: number, y: number, z: number): void {
-  const s = sph(p, r, matLook(c as 'rose', { rough: 0.5 }), x, y, z);
+function scallop(p: THREE.Object3D, r: number, c: C, x: number, y: number, z: number): void {
+  const s = sph(p, r, c, x, y, z);
   s.scale.set(1, 0.85, 0.4);
   for (const a of [-0.45, 0, 0.45]) {
     const rib = bx(p, 0.012, r * 1.5, 0.012, 'cream', x + Math.sin(a) * r * 0.35, y - r * 0.75, z + r * 0.38, 0);
@@ -149,7 +149,7 @@ function shellChime(g: THREE.Group, w: number): void {
   const L = live(g, 0, 1.2, WALL + 0.2, { sway: [0.07, 0.45] });
   rod(L, [-w * 0.42, -0.06, 0], [w * 0.42, -0.06, 0], 0.035, drift(), 6);
   rod(L, [0, 0, 0], [0, -0.06, 0], 0.008, rope(), 4);
-  const cols = ['rose', 'cream', 'tan', 'cream', 'rose'];
+  const cols = ['rose', 'cream', 'tan', 'cream', 'rose'] as const;
   cols.forEach((c, i) => {
     const x = (i - 2) * w * 0.2;
     const len = 0.5 + (i % 2) * 0.18;
@@ -192,7 +192,7 @@ function boatShelf(g: THREE.Group, w: number, d: number): void {
   hullPart(g, halfEllipse(a - t + 0.01, b - t + 0.01), 0.05, 'tan', 0, z0 - 0.01, 0.01); // the floor
   for (const y of [0.5, 1.02]) hullPart(g, halfEllipse(a - t + 0.01, b - t + 0.01), 0.05, 'tan', y, z0 - 0.01, 0.01);
   hullPart(g, halfEllipse(a + 0.03, b + 0.03), 0.06, 'walnut', 1.6, z0 + 0.01, 0.012); // the lid: the top at 1.69 (54 px)
-  bx(g, w * 0.9, 0.04, 0.06, SKY_TRIM, 0, 0, z0 + 0.02, 0.01);
+  bx(g, w * 0.9, 0.04, 0.06, iron('steel'), 0, 0, z0 + 0.02, 0.01);
   // On the shelves: a coil of rope, a jar, a small float.
   const coil = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.03, 5, 12), rope());
   coil.rotation.x = Math.PI / 2;
@@ -202,7 +202,7 @@ function boatShelf(g: THREE.Group, w: number, d: number): void {
   sph(g, 0.08, 'red', 0.12, 1.16, -0.1);
   sph(g, 0.08, rope(), -0.2, 1.15, -0.14).scale.set(1.3, 0.7, 1);
   // The gilded name plate on the front of the floor, with a glint.
-  rb(g, w * 0.34, 0.14, 0.04, brass(), 0, 0.1, z0 + 0.02, 0.02);
+  rb(g, w * 0.34, 0.14, 0.04, brushedBrass(), 0, 0.1, z0 + 0.02, 0.02);
   const L = live(g, 0, 0.17, z0 + 0.06, { glint: [w * 0.14, 3.4] });
   dot(L, 0.03, glow('white', 2.2), 0, 0, 0);
 }
@@ -289,13 +289,13 @@ function shipInBottle(g: THREE.Group): void {
 }
 
 // ---- TIDE CLOCK (rare, wall): a navy round face ringed with rose and cream shells, a brass rim, a gilded moon on a hand that turns
-// slowly (live), a sky trim, a driftwood pendant below. ----
+// slowly (live), a pewter trim, a driftwood pendant below. ----
 function tideClock(g: THREE.Group, w: number): void {
   disc(g, w * 0.44, 0.06, 'oak', 0, 0.86, WALL + 0.04, 18);
   disc(g, w * 0.36, 0.03, 'navy', 0, 0.86, WALL + 0.08, 18);
-  const rim = ring(g, w * 0.37, 0.02, brass(), 0, 0.86, WALL + 0.1, 18);
+  const rim = ring(g, w * 0.37, 0.02, brushedBrass(), 0, 0.86, WALL + 0.1, 18);
   rim.rotation.x = 0;
-  const trim = ring(g, w * 0.44, 0.015, SKY_TRIM, 0, 0.86, WALL + 0.08, 18);
+  const trim = ring(g, w * 0.44, 0.015, iron('steel'), 0, 0.86, WALL + 0.08, 18);
   trim.rotation.x = 0;
   for (let i = 0; i < 8; i++) {
     const a = (i / 8) * Math.PI * 2;
@@ -309,12 +309,12 @@ function tideClock(g: THREE.Group, w: number): void {
   holder.rotation.x = Math.PI / 2;
   g.add(holder);
   const L = live(holder, 0, 0, 0, { spin: 0.25 });
-  bx(L, 0.02, 0.01, 0.2, brass(), 0, 0, -0.1, 0);
+  bx(L, 0.02, 0.01, 0.2, brushedBrass(), 0, 0, -0.1, 0);
   const moon = sph(L, 0.04, glow('butter', 1.3), 0, 0.01, -0.2);
   moon.scale.set(1, 0.5, 1);
-  sph(g, 0.025, brass(), 0, 0.86, WALL + 0.13);
+  sph(g, 0.025, brushedBrass(), 0, 0.86, WALL + 0.13);
   // A small driftwood pendant with a shell.
-  rod(g, [0, 0.46, WALL + 0.06], [0, 0.22, WALL + 0.06], 0.008, brass(), 4);
+  rod(g, [0, 0.46, WALL + 0.06], [0, 0.22, WALL + 0.06], 0.008, brushedBrass(), 4);
   rb(g, 0.16, 0.05, 0.04, drift(), 0, 0.17, WALL + 0.06, 0.02);
   scallop(g, 0.045, 'rose', 0, 0.1, WALL + 0.09);
 }
@@ -329,15 +329,15 @@ function pearlTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.86, 0.1, d * 0.7, 'walnut', 0, 0.7, 0, 0.03);
   bx(g, w * 0.88, 0.03, d * 0.72, ORCHID_TRIM, 0, 0.74, 0, 0.01);
   rb(g, w * 0.94, 0.06, d * 0.84, drift(), 0, 0.8, 0, 0.03);
-  // Nacre tiles in a 6 x 2 grid, three tones that read as a shifting sheen.
-  const tones = [nacre(), matLook('cyan', { rough: 0.2, metal: 0.25 }), matLook('orchid', { rough: 0.2, metal: 0.25 })];
+  // The moving pearl and its two glints carry the sheen over the matte inlay.
+  const tones = ['white', 'cyan', 'orchid'] as const;
   for (let i = 0; i < 6; i++) for (let j = 0; j < 2; j++) {
     bx(g, w * 0.13, 0.02, d * 0.33, tones[(i + j * 2) % 3]!, (i - 2.5) * w * 0.145, 0.86, (j - 0.5) * d * 0.36, 0.005);
   }
-  bx(g, w * 0.92, 0.02, 0.03, brass(), 0, 0.86, d * 0.41, 0);
-  bx(g, w * 0.92, 0.02, 0.03, brass(), 0, 0.86, -d * 0.41, 0);
+  bx(g, w * 0.92, 0.02, 0.03, brushedBrass(), 0, 0.86, d * 0.41, 0);
+  bx(g, w * 0.92, 0.02, 0.03, brushedBrass(), 0, 0.86, -d * 0.41, 0);
   // The breathing pearl in a brass cup.
-  cy(g, 0.07, 0.05, 0.03, brass(), 0, 0.88, 0, 10);
+  cy(g, 0.07, 0.05, 0.03, brushedBrass(), 0, 0.88, 0, 10);
   const P = live(g, 0, 0.94, 0, { bob: [0.012, 0.5] });
   sph(P, 0.055, glow('white', 1.4), 0, 0, 0);
   const A = live(g, 0, 0.9, d * 0.12, { glint: [w * 0.4, 3.1] });

@@ -67,7 +67,8 @@ async function play(browser, url, { name, item, viewport, touch }) {
     const serve = name.startsWith('serve-');
     const pair = name.startsWith('pair-');
     const request = name === 'request' || serve || pair;
-    await seed(page, request ? 2 : 1, pair);
+    // Absent: after one meeting the next visit is the request, after two the favourite.
+    await seed(page, request ? 1 : 2, pair);
     await page.waitForTimeout(1700);
     const menu = page.locator('.menu-panel:visible');
     const tonight = menu.locator('.regulars-tonight');
@@ -105,7 +106,13 @@ async function play(browser, url, { name, item, viewport, touch }) {
     assert.equal(await tonight.locator('.regular-row').count(), 2);
     assert.deepEqual((await tonight.locator(`[${attr}]`).evaluateAll((rows, key) => rows.map(r => r.getAttribute(key)), attr)).sort(),
       request ? ['potato_stew', 'root_ale'] : ['grilled_perch', 'root_ale']);
-    if (request) assert.match(await tonight.locator('[data-request="root_ale"]').innerText(), /Tam[\s\S]*Request[\s\S]*Root ale/i);
+    if (request) assert.match(await tonight.locator('[data-request="root_ale"]').innerText(), /Tam[\s\S]*Next visit[\s\S]*Root ale/i);
+    else {
+      const favourite = tonight.locator('[data-favourite="root_ale"]');
+      assert.match(await favourite.locator('[data-later="potato_stew"]').innerText(), /Later.*Potato stew/i);
+      assert.match(await favourite.locator('.tonight-prepare').innerText(), /Root ale/i);
+      assert.equal(await tonight.locator('[data-request]').count(), 0);
+    }
     if (pair) {
       // Tam and Hob can each start a recipe. Together they need three of each crop.
       const shortfall = tonight.locator('.tonight-shortfall');
@@ -150,7 +157,7 @@ async function play(browser, url, { name, item, viewport, touch }) {
         const { player, tavern } = window.__ph3d.api.state;
         return [player.materials.turnip ?? 0, player.materials.potato ?? 0, tavern.brews.length, tavern.cooks.length];
       });
-      assert.match(await tonight.locator('[data-request="potato_stew"]').innerText(), /Hob[\s\S]*Request[\s\S]*Potato stew/i);
+      assert.match(await tonight.locator('[data-request="potato_stew"]').innerText(), /Hob[\s\S]*Next visit[\s\S]*Potato stew/i);
       await checkShortfall();
       await shot('opened');
       // Vary only the bag with the fold still open. This also checks the menu redraw cache.
@@ -243,7 +250,9 @@ async function play(browser, url, { name, item, viewport, touch }) {
           tolerance: 2, waitMs: 0, patienceMs: 900000, warned: false, talkInMs: 90000, sipInMs: 90000,
           reaction: null, order: { item: 'root_ale', price: 5, coins: 5, request: true },
         };
-        api.commit({ ...s, tavern: { ...s.tavern, guests: [guest], nextGuestInMs: 600000,
+        const key = 'regular:tam_rook';
+        const seen = { ...s.player.seen, [key]: { ...s.player.seen[key], count: 2 } };
+        api.commit({ ...s, player: { ...s.player, seen }, tavern: { ...s.tavern, guests: [guest], nextGuestInMs: 600000,
           serveQueue: [], tray: [{ item: 'root_ale' }] } });
         await tavern.store.refresh();
       });
@@ -270,9 +279,11 @@ async function play(browser, url, { name, item, viewport, touch }) {
       }, null, { timeout: 90000 });
       await shot('served');
       await openRegulars();
-      const next = tonight.locator('[data-request="carp_stew"]');
+      const next = tonight.locator('[data-favourite="grilled_perch"]');
       await next.scrollIntoViewIfNeeded();
-      assert.match(await next.innerText(), /Tam[\s\S]*Carp stew/i);
+      assert.match(await next.innerText(), /Tam[\s\S]*Grilled perch[\s\S]*Later.*Carp stew/i);
+      assert.equal(await next.locator('[data-later="carp_stew"]').count(), 1);
+      assert.equal(await tonight.locator('[data-request="carp_stew"]').count(), 0);
       assert.equal(await tonight.locator('[data-request="root_ale"]').count(), 0);
       assert.equal(await tonight.locator('[data-request="potato_stew"]').count(), 1);
       await shot('cleared');

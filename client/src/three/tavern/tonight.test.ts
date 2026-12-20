@@ -1,14 +1,57 @@
-import { regularRows } from '@pixel-hotel/shared';
+import { createNewPlayer, meetRegular, noteRequestServed, regularOf, regularRows, requestDue, type GuestPhase } from '@pixel-hotel/shared';
 import { describe, expect, it, vi } from 'vitest';
 import { jointShortfall, requestedFinds, tonightRows } from './tonight.ts';
 
 const monday = Date.UTC(2026, 11, 21);
 const visit = { count: 1, firstSeenAt: 1 };
-const seen = { 'regular:hob_wicket': visit, 'regular:tam_rook': visit };
+const second = { ...visit, count: 2 };
+const seen = { 'regular:hob_wicket': second, 'regular:tam_rook': second };
+
+describe('Planning for the real arrival at the table', () => {
+  for (const id of ['hob_wicket', 'tam_rook']) {
+    it.each([false, true])('%s served on visit two: ' + id, served => {
+      const regular = regularOf(id)!;
+      let state = createNewPlayer(undefined, 0);
+      const plan = (phase?: GuestPhase) => {
+        const memory = state.player.seen;
+        const prepare = vi.fn();
+        const { today } = tonightRows(monday, memory, regularRows(memory, []), [], prepare, phase ? [{ regular: id, phase }] : []);
+        expect(prepare.mock.calls).toEqual(today.map(t => [t.item]));
+        return today[0];
+      };
+      expect(plan()).toBeUndefined();
+      expect(plan('enter')).toBeUndefined();
+      state = meetRegular(state, id, 1000).state;
+      for (let count = 1; count <= 3; count++) {
+        const before = structuredClone(state.player.seen);
+        const arriving = meetRegular(state, id, (count + 1) * 1000).state;
+        const due = requestDue(arriving.player.seen, regular);
+        const absent = plan();
+        expect(absent?.row.request).toBe(due);
+        expect(absent?.item).toBe(due ?? regular.favourite);
+        expect(absent?.row.timing).toBe(due ? 'Next visit' : null);
+        expect(plan('leave')?.item).toBe(absent?.item);
+        expect(state.player.seen).toEqual(before);
+        state = arriving;
+        for (const phase of ['enter', 'settle', 'order'] as const) {
+          expect(plan(phase)?.row).toMatchObject({ request: due, timing: due ? 'Request' : null });
+        }
+        if (count === 1) {
+          if (served) state = { ...state, player: { ...state.player, seen: noteRequestServed(state.player.seen, id, 2500) } };
+          const later = regular.asks![served ? 1 : 0];
+          expect(plan()?.row).toMatchObject({ request: null, later });
+          expect(plan()?.item).toBe(regular.favourite);
+          if (served) expect(plan('eat')?.row).toMatchObject({ request: null, later });
+        }
+        if (count === 3) expect(due).toBe(regular.asks![served ? 1 : 0]);
+      }
+    });
+  }
+});
 
 describe('Finds to show', () => {
   const key = 'world_ask:fenna_dibble:turnip';
-  const pending = { 'regular:fenna_dibble': { ...visit, count: 4 }, [key]: visit };
+  const pending = { 'regular:fenna_dibble': { ...visit, count: 3 }, [key]: visit };
 
   it('keeps the reminder alongside a food request until thanks, even outside her evenings', () => {
     const rows = regularRows(pending, []);
@@ -22,7 +65,7 @@ describe('Finds to show', () => {
 
   it('shows Bring again when the last carrots go into Fenna’s soup, even with the soup on the menu', () => {
     const thursday = Date.UTC(2026, 11, 24);
-    const asks = { 'regular:fenna_dibble': { ...visit, count: 4 }, 'world_ask:fenna_dibble:carrot': visit };
+    const asks = { 'regular:fenna_dibble': { ...visit, count: 3 }, 'world_ask:fenna_dibble:carrot': visit };
     const rows = regularRows(asks, []);
     expect(tonightRows(thursday, asks, rows, []).today[0]?.row.request).toBe('carrot_soup');
     expect(requestedFinds(asks, rows, { carrot: 2, potato: 1 })).toMatchObject([{ item: 'carrot', ready: true }]);
@@ -74,8 +117,7 @@ describe('Tonight in the Regulars fold', () => {
 });
 
 describe('Request evenings', () => {
-  const second = { ...visit, count: 2 };
-  const returning = { 'regular:hob_wicket': second, 'regular:tam_rook': second };
+  const returning = { 'regular:hob_wicket': visit, 'regular:tam_rook': visit };
 
   it('updates the shared shortfall for Hob and Tam without spending, reserving or starting either recipe', () => {
     const run = vi.fn();
@@ -119,13 +161,13 @@ describe('Request evenings', () => {
     for (const label of ['Check stove', 'Check barrel', 'Collect', 'Put on menu', 'To hatch', 'To taps']) {
       expect(jointShortfall([{ ...hob!, action: { ...recipe, label } }, tam!], bag)).toBe('');
     }
-    const mixed = { ...returning, 'regular:tam_rook': visit };
+    const mixed = { ...returning, 'regular:tam_rook': second };
     const one = tonightRows(monday, mixed, regularRows(mixed, []), [], () => recipe);
     expect(jointShortfall(one.today, bag)).toBe('');
   });
 
   it('puts a request first and keeps two guests distinct when they want the same drink', () => {
-    const mixed = { ...returning, 'regular:hob_wicket': { ...visit, count: 3 } };
+    const mixed = { ...returning, 'regular:hob_wicket': second };
     const menu = ['root_ale_aged'];
     const prepare = vi.fn();
     const { today } = tonightRows(monday, mixed, regularRows(mixed, menu), menu, prepare);
@@ -156,7 +198,7 @@ describe('Request evenings', () => {
 
   it('advances to the next request, then returns to the favourite after the last one', () => {
     const next = (count: number) => {
-      const progress = { 'regular:hob_wicket': second, 'regular_req:hob_wicket': { ...visit, count } };
+      const progress = { 'regular:hob_wicket': { ...visit, count: 2 * count + 1 }, 'regular_req:hob_wicket': { ...visit, count } };
       return tonightRows(monday, progress, regularRows(progress, []), []).today[0];
     };
     expect(next(1)?.item).toBe('carrot_cider');

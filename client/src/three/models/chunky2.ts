@@ -196,8 +196,9 @@ function huntersTable(g: THREE.Group, w: number, d: number): void {
   rb(g, w - 0.6, 0.1, 0.1, 'walnut', 0, 0.24, 0, 0.03);
   // A green cloth over the middle, a loaf and a tankard.
   bx(g, 0.56, 0.014, d * 0.95, 'forest', 0, 0.86, 0, 0);
-  rb(g, 0.56, 0.22, 0.04, 'forest', 0, 0.65, d * 0.47 + 0.01, 0.015);
-  bx(g, 0.6, 0.04, 0.05, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
+  // Keep the hanging cloth and its raised trim clear of a bench end in the next cell.
+  rb(g, 0.56, 0.22, 0.03, 'forest', 0, 0.65, d * 0.47 + 0.003, 0.014);
+  bx(g, 0.6, 0.04, 0.025, 'gold', 0, 0.68, d * 0.47 + 0.012, 0);
   sph(g, 0.15, 'clay', -w / 2 + 0.5, 0.95, 0).scale.set(1.2, 0.75, 0.95);
   tankard(g, w / 2 - 0.45, 0.86, 0.05);
   // ICONS R12: the hunter's trophy in the middle of the cloth: a tan stag skull plate with two BIG cream antler racks (the bag icon).
@@ -952,7 +953,7 @@ function boneThrone(g: THREE.Group, w: number, d: number): void {
   rb(g, w * 0.5, 0.1, d * 0.44, 'plum', 0, 0.54, 0.04, 0.045, 2);
   for (let i = 0; i < 5; i++) {
     const x = -w * 0.32 + (i * w * 0.64) / 4;
-    const h = 1.55 + (2 - Math.abs(i - 2)) * 0.36;
+    const h = 1.55 + (2 - Math.abs(i - 2)) * 0.235; // 2.28 including the centre finial
     cy(g, 0.085, 0.1, h, 'cream', x, 0.14, -d * 0.28, 8);
     dot(g, 0.12, 'cream', x, 0.14 + h, -d * 0.28);
   }
@@ -1019,7 +1020,8 @@ function sunkenThrone(g: THREE.Group): void {
   for (const s of [-1, 1]) {
     let prev: [number, number, number] = [s * 0.42, 0.14, -0.1];
     for (let i = 1; i <= 4; i++) {
-      const p: [number, number, number] = [s * (0.42 + (i % 2 ? 0.07 : -0.02)), 0.14 + i * 0.32, -0.1 + (i % 2) * 0.05];
+      // The frond has a radius of 0.05. Its outer bends must stay inside the half-cell.
+      const p: [number, number, number] = [s * (i % 2 ? 0.445 : 0.4), 0.14 + i * 0.32, -0.1 + (i % 2) * 0.05];
       rod(g, prev, p, 0.05, 'lime', 5);
       prev = p;
     }

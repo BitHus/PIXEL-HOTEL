@@ -38,9 +38,16 @@ describe('RF-A2 rare finds: each of the 12 pieces has its own hand-made model', 
       expect(box.max.x - box.min.x, id).toBeLessThanOrEqual(t.w / 32 + 0.001);
       if (!t.wall) expect(box.max.z - box.min.z, id).toBeLessThanOrEqual(t.d / 32 + 0.001);
       else expect(box.max.z, id).toBeLessThanOrEqual(0.5);
-      const px = box.max.y * 32;
-      expect(px, id).toBeGreaterThanOrEqual(t.height * 0.8);
-      expect(px, id).toBeLessThanOrEqual(t.height * 1.25);
+      // These three sprite heights imply minima above the tavern rail (2.30).
+      // Keep the sprites and hook rules intact. Measure their 3D silhouettes in cells.
+      if (id === 'kings_heart_jar' || id === 'nightpearl_orrery' || id === 'ancestor_shrine') {
+        expect(box.max.y, id).toBeGreaterThanOrEqual(2.2);
+        expect(box.max.y, id).toBeLessThan(2.3);
+      } else {
+        const px = box.max.y * 32;
+        expect(px, id).toBeGreaterThanOrEqual(t.height * 0.8);
+        expect(px, id).toBeLessThanOrEqual(t.height * 1.25);
+      }
     }
   });
 

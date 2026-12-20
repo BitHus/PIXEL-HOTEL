@@ -1,6 +1,7 @@
 // The bar's Regulars fold. Only the known regulars with an evening today get a preparation shortcut.
 import {
-  CROP_TYPES, eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
+  addSeen, CROP_TYPES, eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId,
+  openRequest, pendingAsk, regularKey, regularLook, regularOf, type Guest,
   regularsOn, requestDue, weekdayOf, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type MaterialId, type RegularRow, type SeenMap,
 } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
@@ -21,13 +22,21 @@ export function requestedFinds(seen: SeenMap, rows: readonly RegularRow[], bag: 
   });
 }
 
-export function tonightRows(at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare?: PrepareFavourite) {
+type Visitors = readonly Pick<Guest, 'regular' | 'phase'>[];
+
+export function tonightRows(at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare?: PrepareFavourite, guests: Visitors = []) {
   // Match guests.ts: a request needs the exact item. A favourite can be an aged variant.
   const known = rows.filter(r => r.met).map(row => {
     const guest = regularOf(row.id);
-    const ask = guest && requestDue(seen, guest);
+    // meetRegular increments visits before ordering. A diner already eating has finished
+    // this order. A last-round reorder will return to settle on the same visit.
+    const here = guests.some(g => g.regular === row.id && g.phase !== 'leave' && g.phase !== 'eat');
+    const visit = here ? seen : addSeen(seen, regularKey(row.id), 1, at);
+    const ask = guest && requestDue(visit, guest);
     const request = ask && (isDrinkId(ask) || isFoodId(ask)) ? ask : null;
-    return { ...row, request, onMenu: request ? menu.includes(request) : row.favOnMenu };
+    const timing = request ? (here ? 'Request' : 'Next visit') : null;
+    const later = guest && !request ? openRequest(seen, guest) : null;
+    return { ...row, request, timing, later, onMenu: request ? menu.includes(request) : row.favOnMenu };
   });
   const tonight = regularsOn(weekdayOf(at), seen);
   const today = tonight.flatMap(guest => {
@@ -102,12 +111,13 @@ export function createTonightList() {
   let latest: ReturnType<typeof tonightRows>['today'] = [];
   let drawn: HTMLElement | undefined;
   let key = '';
-  return (list: HTMLElement, at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare: PrepareFavourite | undefined, bag: Inventory['materials']) => {
-    const { today, others } = tonightRows(at, seen, rows, menu, prepare);
+  return (list: HTMLElement, at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare: PrepareFavourite | undefined, bag: Inventory['materials'], guests: Visitors) => {
+    const { today, others } = tonightRows(at, seen, rows, menu, prepare, guests);
     const finds = requestedFinds(seen, rows, bag);
     const shortfall = jointShortfall(today, bag);
     latest = today;
-    const next = JSON.stringify([finds, today.map(t => [t.row.id, t.row.request, t.row.onMenu, t.action?.label]), others.map(r => [r.id, r.request, r.onMenu])]);
+    const next = JSON.stringify([finds, today.map(t => [t.row.id, t.row.request, t.row.timing, t.row.later, t.row.onMenu, t.action?.label]),
+      others.map(r => [r.id, r.request, r.timing, r.onMenu])]);
     if (list === drawn && next === key) {
       // Changing only the crop counts must not replace a button under a finger.
       const group = list.querySelector<HTMLElement>('.regulars-tonight');
@@ -150,7 +160,7 @@ export function createTonightList() {
         info.style.flex = '1 1 125px';
         const name = getMaterialType(item).name;
         info.append(el('strong', 'catalog-name', row.name),
-          el('span', 'catalog-sub', row.request ? 'Request · ' + name + (row.onMenu ? ' (on the menu)' : '')
+          el('span', 'catalog-sub', row.request ? row.timing + ' · ' + name + (row.onMenu ? ' (on the menu)' : '')
             : row.onMenu ? name + ' on the menu' : 'Loves ' + name),
           el('span', 'catalog-sub', days));
         const icons = el('div');
@@ -163,12 +173,18 @@ export function createTonightList() {
         icons.append(face, iconBox(materialIconUrl(item)));
         line.append(icons, info);
         if (action) {
-          const button = textButton(action.label, () => {
+          const button = textButton(row.later ? action.label + ' · ' + name : action.label, () => {
             const current = latest.find(t => t.row.id === row.id && t.item === item)?.action;
             if (current?.label === action.label) current.run();
           }, 'tonight-prepare');
           button.setAttribute('aria-label', [action.label, name, row.name].join(', '));
           line.append(button);
+        }
+        if (row.later) {
+          const later = el('span', 'catalog-sub', 'Later · ' + getMaterialType(row.later).name);
+          later.dataset.later = row.later;
+          later.style.flexBasis = '100%';
+          line.append(later);
         }
         group.append(line);
       }
@@ -179,7 +195,7 @@ export function createTonightList() {
     if (today.length && others.length) list.append(el('strong', 'catalog-name', 'Other evenings'));
     for (const r of others) {
       const days = eveningsLabel(regularOf(r.id) ?? {});
-      const text = r.request ? r.name + ' · Request · ' + getMaterialType(r.request).name + (r.onMenu ? ' (on the menu)' : '') : regularRowText(r);
+      const text = r.request ? r.name + ' · ' + r.timing + ' · ' + getMaterialType(r.request).name + (r.onMenu ? ' (on the menu)' : '') : regularRowText(r);
       list.append(el('div', 'catalog-sub regular-row' + (r.onMenu ? ' on-menu' : ''), text + (days ? ' · ' + days : '')));
     }
   };

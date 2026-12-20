@@ -60,8 +60,8 @@ function lanternString(g: Parameters<Build>[0], w: number): void {
 
 /** ICONS R12: the Midwinter lantern post = the lantern post (was a cyan-tinted copy) + snow on the roof and post cap, a fat crimson
  *  bow on the post with gold tails. */
-function midwinterLanternPost(g: Parameters<Build>[0]): void {
-  lanternPost(g);
+function midwinterLanternPost(base: Parameters<Build>[0]): void {
+  const g = lanternPost(base);
   sph(g, 0.24, 'white', 0, 2.2, 0.4).scale.set(1, 0.32, 1);
   sph(g, 0.17, 'white', 0, 2.47, 0).scale.set(1, 0.4, 1);
   for (const s of [-1, 1]) {

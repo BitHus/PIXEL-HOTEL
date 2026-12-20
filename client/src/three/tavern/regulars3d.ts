@@ -190,7 +190,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     const menu = h.menuIds();
     const rows = regularRows(h.store.player.seen, menu);
     fold.querySelector('summary')!.textContent = regularsFoldTitle(rows);
-    drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, menu, h.prepareFavourite, h.store.inv.materials);
+    drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, menu,
+      h.prepareFavourite, h.store.inv.materials, h.store.view.guests);
   };
 
   /** TAVERN 19 DEC B: puts (or clears) the line in a guest's tag. */

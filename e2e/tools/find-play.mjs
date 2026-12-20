@@ -65,7 +65,7 @@ async function play(browser, url, device, width, height, touch) {
   const press = locator => touch ? locator.tap() : locator.click();
   const menu = page.locator('.menu-panel:visible');
   const find = menu.locator('.regulars-finds [data-regular="fenna_dibble"][data-find="turnip"]');
-  const soup = menu.locator('.regulars-tonight [data-request="carrot_soup"]');
+  const soup = menu.locator('.regulars-tonight .regular-row').filter({ hasText: /Fenna/ });
   const shot = async step => {
     const file = device + '-' + step + '.png';
     await page.screenshot({ path: out + file, scale: 'css' });
@@ -96,7 +96,7 @@ async function play(browser, url, device, width, height, touch) {
       return;
     }
     await soup.waitFor();
-    assert.match(await soup.innerText(), /Fenna[\s\S]*Carrot soup/i);
+    assert.match(await soup.innerText(), /Fenna[\s\S]*(Next visit|Later|Request).*Carrot soup/i);
   };
   const read = () => page.evaluate(async () => {
     const { api } = window.__ph3d;
@@ -122,7 +122,9 @@ async function play(browser, url, device, width, height, touch) {
         seat: { uid: seat.uid, index: 0 }, seated: false, tolerance: 2, waitMs: 0, order: null,
         patienceMs: 120000, warned: false, talkInMs: 90000, sipInMs: 0, reaction: null,
       };
-      api.commit({ ...s, tavern: { ...s.tavern, guests: [guest] } });
+      const key = 'regular:fenna_dibble';
+      const seen = { ...s.player.seen, [key]: { ...s.player.seen[key], count: s.player.seen[key].count + 1 } };
+      api.commit({ ...s, player: { ...s.player, seen }, tavern: { ...s.tavern, guests: [guest] } });
     }, id);
     await page.waitForFunction(guestId => window.__ph3d.api.state.tavern.guests.some(g => g.id === guestId && g.seated), id);
   };
@@ -144,7 +146,7 @@ async function play(browser, url, device, width, height, touch) {
       const s = api.state;
       const seen = {
         ...s.player.seen,
-        'regular:fenna_dibble': { count: 2, firstSeenAt: api.now() - 86400000 },
+        'regular:fenna_dibble': { count: 3, firstSeenAt: api.now() - 86400000 },
         'world_ask:fenna_dibble:turnip': { count: 1, firstSeenAt: api.now() - 60000 },
       };
       if (busy) {
@@ -170,6 +172,7 @@ async function play(browser, url, device, width, height, touch) {
     }
     await find.scrollIntoViewIfNeeded();
     assert.match(await find.innerText(), /Fenna[\s\S]*Bring[\s\S]*Turnip/i);
+    if (device !== 'off') assert.equal(await soup.getAttribute('data-request'), 'carrot_soup');
     await shot('missing');
     if (device === 'off') {
       assert.deepEqual(errors, []);
@@ -191,6 +194,7 @@ async function play(browser, url, device, width, height, touch) {
     await regulars();
     await find.scrollIntoViewIfNeeded();
     assert.match(await find.innerText(), /Fenna[\s\S]*In bag[\s\S]*Turnip/i);
+    assert.equal(await soup.locator('[data-later="carrot_soup"]').count(), 1);
     assert.deepEqual(await read(), { turnips: 2, pending: 1, thanks: 0 });
     await shot('in-bag');
     await sit(-942);

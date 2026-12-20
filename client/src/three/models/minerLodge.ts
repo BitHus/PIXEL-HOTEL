@@ -3,8 +3,8 @@
 // surfaces). Built facing +z ('down'), centred on the footprint, floor at y = 0; wall pieces have their back on the wall plane (WALL).
 // Rank look (owner L19: rare things must LOOK rare):
 //   common     rough timber, iron and copper, one warm accent;
-//   rare       a gilded part + a base trim in the rank colour (sky), some a small motion (ore glint, the winch drum, the canary);
-//   ultra rare that + a light (data light row) + an orchid trim + MOTION (the sampler's glint, the lantern's swing).
+//   rare       metal fittings and small motions (ore glint, the winch drum, the canary);
+//   ultra rare a light and motion (the framed sampler's glint, the lantern's swing).
 // MOVING PARTS are live groups with a rareFinds LiveRecipe (spin / bob / sway / glint, offStill for toggles): models/common.ts keeps them
 // dynamic, room/rareFindLife3d.ts moves them (it also takes MINER_LODGE_PIECES). Budget per piece (minerLodge.test.ts): <= 10 calls,
 // <= 2,400 triangles.
@@ -12,13 +12,15 @@ import * as THREE from 'three';
 import { matLook } from '../kit.ts';
 import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
-import { dot } from './chunky2.ts';
+import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
 
 const WALL = -0.06; // the wall plane (models/wall.ts W)
 const SKY_TRIM = 'sky'; // rare trim
 const ORCHID_TRIM = 'orchid'; // ultra rare trim
 const copper = (): THREE.Material => matLook('orange', { rough: 0.35, metal: 0.5 });
+const brushed = (): THREE.Material => matLook('gold', { rough: 0.55, metal: 0.4 });
+const beatenCopper = (): THREE.Material => matLook('orange', { rough: 0.6, metal: 0.4 });
 
 /** A live group at (x, y, z) with its motion recipe (room/rareFindLife3d.ts). */
 function live(p: THREE.Object3D, x: number, y: number, z: number, r: Omit<LiveRecipe, 'live'>): THREE.Group {
@@ -98,15 +100,16 @@ function coalScuttle(g: THREE.Group): void {
   bx(g, 0.1, 0.02, 0.12, iron('steel'), 0.14, 0.53, -0.08, 0);
 }
 
-// ---- ORE CART (rare): the cart on rails heaped with copper and iron ore, a few lumps that glint (live), a gilded rim and a sky trim. ----
+// ---- ORE CART (rare): copper and iron ore, a glint (live), three brass rivets on the straps. ----
 function oreCart(g: THREE.Group, w: number, d: number): void {
   railsAndWheels(g, w, d);
-  bx(g, w * 0.9, 0.04, d * 0.74, SKY_TRIM, 0, 0.19, 0, 0.01);
+  bx(g, w * 0.9, 0.04, d * 0.74, 'walnut', 0, 0.19, 0, 0.01);
   rb(g, w * 0.86, 0.46, d * 0.68, 'oak', 0, 0.22, 0, 0.05);
   for (const x of [-w * 0.3, 0, w * 0.3]) bx(g, 0.06, 0.48, d * 0.7, iron('steel'), x, 0.22, 0, 0.01);
-  bx(g, w * 0.88, 0.05, d * 0.7, brass(), 0, 0.68, 0, 0.01);
+  bx(g, w * 0.88, 0.05, d * 0.7, 'tan', 0, 0.68, 0, 0.01);
+  for (const x of [-w * 0.3, 0, w * 0.3]) dot(g, 0.042, brushed(), x, 0.6, d * 0.35);
   for (const [x, z, r, c] of [[-0.5, 0, 0.2, 'o'], [-0.15, 0.06, 0.24, 'i'], [0.2, -0.05, 0.22, 'o'], [0.52, 0.05, 0.18, 'i'], [0, -0.1, 0.18, 'o']] as const)
-    sph(g, r, c === 'o' ? copper() : iron('silver'), x, 0.72, z).scale.set(1, 0.75, 1);
+    sph(g, r, c === 'o' ? beatenCopper() : iron('silver'), x, 0.72, z).scale.set(1, 0.75, 1);
   const L = live(g, 0, 0.92, 0.18, { glint: [0.5, 3.2] });
   dot(L, 0.04, glow('butter', 2), 0, 0, 0);
 }
@@ -131,12 +134,13 @@ function potBellyStove(g: THREE.Group, w: number): void {
 
 // ---- DEEP LAMP (rare, on a surface): a copper base with a coal bed, a glass chimney with a flame, a brass cap and ring (toggles). ----
 function deepLamp(g: THREE.Group): void {
-  cy(g, 0.15, 0.17, 0.08, copper(), 0, 0, 0, 12);
-  cy(g, 0.17, 0.17, 0.02, SKY_TRIM, 0, 0.02, 0, 12);
+  cy(g, 0.15, 0.17, 0.08, beatenCopper(), 0, 0, 0, 12);
+  cy(g, 0.17, 0.17, 0.02, iron('dusk'), 0, 0.02, 0, 12);
+  for (const s of [-1, 1]) dot(g, 0.024, brushed(), s * 0.08, 0.04, 0.145);
   cy(g, 0.1, 0.13, 0.05, iron('dusk'), 0, 0.08, 0, 10);
   cy(g, 0.09, 0.11, 0.34, glass('cream', 0.35), 0, 0.13, 0, 10);
-  cy(g, 0.11, 0.08, 0.08, brass(), 0, 0.47, 0, 10);
-  const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 4, 10), brass());
+  cy(g, 0.11, 0.08, 0.08, brushed(), 0, 0.47, 0, 10);
+  const ringM = new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.015, 4, 10), brushed());
   ringM.position.set(0, 0.6, 0);
   g.add(ringM);
   fire(g, 0, 0.18, 0, 0.06, 1.2, 2.6);
@@ -147,9 +151,9 @@ function deepLamp(g: THREE.Group): void {
 function splitGeode(g: THREE.Group): void {
   cy(g, 0.2, 0.2, 0.03, 'tan', 0, 0, 0, 12);
   for (const s of [-1, 1]) {
-    const half = sph(g, 0.25, iron('steel'), s * 0.13, 0.23, 0);
+    const half = sph(g, 0.25, 'steel', s * 0.13, 0.23, 0);
     half.scale.set(0.55, 0.85, 0.9);
-    const inside = sph(g, 0.19, matLook('plum', { rough: 0.5 }), s * 0.09, 0.23, 0.05);
+    const inside = sph(g, 0.19, 'plum', s * 0.09, 0.23, 0.05);
     inside.scale.set(0.35, 0.75, 0.7);
   }
   for (const [x, y, h, c] of [[-0.06, 0.14, 0.17, 'orchid'], [0.05, 0.16, 0.15, 'cyan'], [0, 0.25, 0.12, 'orchid'], [0.08, 0.3, 0.1, 'cyan']] as const) {
@@ -165,14 +169,15 @@ function splitGeode(g: THREE.Group): void {
 // A tap plays its chirp (use 'music', tunes.json canary_chirp). ----
 function canaryCage(g: THREE.Group): void {
   cy(g, 0.2, 0.22, 0.06, 'walnut', 0, 0, 0, 12);
-  cy(g, 0.21, 0.21, 0.02, SKY_TRIM, 0, 0.06, 0, 12);
+  cy(g, 0.21, 0.21, 0.02, 'tan', 0, 0.06, 0, 12);
+  for (const s of [-1, 1]) dot(g, 0.025, brushed(), s * 0.115, 0.048, 0.17);
   for (let i = 0; i < 10; i++) {
     const a = (i / 10) * Math.PI * 2;
-    rod(g, [Math.cos(a) * 0.18, 0.06, Math.sin(a) * 0.18], [Math.cos(a) * 0.15, 0.74, Math.sin(a) * 0.15], 0.01, brass(), 4);
+    rod(g, [Math.cos(a) * 0.18, 0.06, Math.sin(a) * 0.18], [Math.cos(a) * 0.15, 0.74, Math.sin(a) * 0.15], 0.01, brushed(), 4);
   }
-  const dome = sph(g, 0.16, brass(), 0, 0.74, 0);
+  const dome = sph(g, 0.16, brushed(), 0, 0.74, 0);
   dome.scale.set(1, 0.6, 1);
-  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10), brass());
+  const hook = new THREE.Mesh(new THREE.TorusGeometry(0.05, 0.012, 4, 10), brushed());
   hook.position.set(0, 0.9, 0);
   g.add(hook);
   rod(g, [-0.15, 0.32, 0], [0.15, 0.32, 0], 0.012, 'oak', 4);
@@ -187,14 +192,15 @@ function canaryCage(g: THREE.Group): void {
 }
 
 // ---- WINCH (rare): an oak A-frame on a sill, a rope drum and an iron crank that turn slowly while it is on (live spin, offStill),
-// a gilded pin cap and a sky trim on the sill. ----
+// brass pin caps and a walnut foot. ----
 function winch(g: THREE.Group, w: number): void {
   rb(g, w * 0.9, 0.1, w * 0.7, 'oak', 0, 0, 0, 0.03);
-  bx(g, w * 0.92, 0.03, w * 0.72, SKY_TRIM, 0, 0.02, 0, 0.01);
+  bx(g, w * 0.92, 0.03, w * 0.72, 'walnut', 0, 0.02, 0, 0.01);
   for (const s of [-1, 1]) {
     rod(g, [s * w * 0.38, 0.1, -0.22], [s * w * 0.36, 1.0, 0], 0.045, 'oak');
     rod(g, [s * w * 0.38, 0.1, 0.22], [s * w * 0.36, 1.0, 0], 0.045, 'oak');
-    sph(g, 0.06, brass(), s * w * 0.37, 1.0, 0);
+    sph(g, 0.06, brushed(), s * w * 0.37, 1.0, 0);
+    dot(g, 0.04, brushed(), s * w * 0.38, 0.06, w * 0.35);
   }
   rb(g, w * 0.8, 0.08, 0.1, 'oak', 0, 1.26, 0, 0.02);
   for (const s of [-1, 1]) rod(g, [s * w * 0.36, 1.0, 0], [s * w * 0.36, 1.28, 0], 0.035, 'oak');
@@ -214,17 +220,18 @@ function winch(g: THREE.Group, w: number): void {
 }
 
 // ---- ORE SAMPLER (ultra rare, wall): a framed walnut board with five niches, every ore of the mine in one (copper, iron, mithril glowing
-// cyan, coal, a gold nugget), brass labels, an orchid trim and a glint that crosses the board (live). ----
+// cyan, coal, a gold nugget), gilt edging and a glint that crosses the board (live). ----
 function oreSampler(g: THREE.Group, w: number): void {
   rb(g, w * 0.94, 0.9, 0.08, 'walnut', 0, 0.28, WALL + 0.04, 0.03);
-  bx(g, w * 0.96, 0.04, 0.09, ORCHID_TRIM, 0, 0.28, WALL + 0.055, 0.01);
-  bx(g, w * 0.96, 0.04, 0.09, brass(), 0, 1.16, WALL + 0.055, 0.01);
-  const kinds = [copper(), iron('silver'), glow('cyan', 1.6), iron('dusk'), brass()];
+  for (const y of [0.28, 1.16]) bx(g, w * 0.96, 0.04, 0.09, brushed(), 0, y, WALL + 0.055, 0.01);
+  for (const s of [-1, 1]) bx(g, 0.04, 0.84, 0.09, brushed(), s * (w * 0.48 - 0.02), 0.32, WALL + 0.055, 0.01);
+  const kinds = [beatenCopper(), iron('silver'), glow('cyan', 1.6), iron('dusk'), brushed()];
   kinds.forEach((m, i) => {
     const x = (i - 2) * w * 0.18;
     rb(g, w * 0.15, 0.36, 0.06, 'oak', x, 0.62, WALL + 0.09, 0.02);
+    if (i === 2) disc(g, 0.13, 0.025, brushed(), x, 0.8, WALL + 0.13, 8);
     sph(g, 0.09, m, x, 0.8, WALL + 0.15).scale.set(1.1, 0.85, 0.8);
-    bx(g, w * 0.1, 0.05, 0.02, brass(), x, 0.42, WALL + 0.14, 0);
+    bx(g, w * 0.1, 0.05, 0.02, brushed(), x, 0.42, WALL + 0.14, 0);
   });
   const L = live(g, 0, 0.82, WALL + 0.24, { glint: [w * 0.4, 4] });
   dot(L, 0.035, glow('white', 2.2), 0, 0, 0);

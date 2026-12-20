@@ -1,8 +1,8 @@
 // From Studio: node e2e/tools/garden-play.mjs [touch|desktop] [--real-time]
-// A small local route based on tonight-play.mjs. Only the starting save is staged.
+// The start and Hob's seat on visit two are staged. The game makes the order and delivers the food.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
-import { fileURLToPath } from 'node:url';
+import { resolve } from 'node:path';
 import assert from 'node:assert/strict';
 
 const device = process.argv[2] ?? 'touch';
@@ -11,14 +11,14 @@ const touch = device === 'touch';
 const viewport = touch ? { width: 320, height: 740 } : { width: 1280, height: 800 };
 const realTime = process.argv.includes('--real-time');
 const server = await createServer({
-  root: fileURLToPath(new URL('../../client/', import.meta.url)), logLevel: 'warn',
+  root: resolve('client'), logLevel: 'warn',
   server: { host: '127.0.0.1', port: 0, open: false, hmr: false, watch: null },
 });
 let browser, page;
 const errors = [];
 const shot = async step => {
   console.log(device, step);
-  await page.screenshot({ path: fileURLToPath(new URL('../../tools/out/studio-garden/' + device + '-' + step + '.png', import.meta.url)), scale: 'css' });
+  await page.screenshot({ path: resolve('tools/out/studio-garden', device + '-' + step + '.png'), scale: 'css' });
 };
 const press = target => touch ? target.tap() : target.click();
 const tap = ({ x, y }) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
@@ -51,7 +51,7 @@ try {
     const { api, tavern } = window.__ph3d;
     const s = api.state;
     const materials = { ...s.player.materials, turnip: 0, turnip_seed: 3, potato: 2, potato_stew: 0 };
-    const seen = { ...s.player.seen, 'regular:hob_wicket': { count: 2, firstSeenAt: api.now() - 86400000 } };
+    const seen = { ...s.player.seen, 'regular:hob_wicket': { count: 1, firstSeenAt: api.now() - 86400000 } };
     api.commit({ ...s, player: { ...s.player, materials, seen },
       tavern: { ...s.tavern, taps: [], stash: [], brews: [], cooks: [], guests: [], serveQueue: [], tray: [], nextGuestInMs: 600000 } });
     await tavern.store.refresh();
@@ -68,7 +68,9 @@ try {
   for (const fold of ['.menu-more', '.regulars-fold']) {
     if (!(await menu.locator(fold + '[open]').count())) await press(menu.locator(fold + ' > summary'));
   }
-  await press(menu.locator('[data-request="potato_stew"] .tonight-prepare'));
+  const plan = menu.locator('[data-request="potato_stew"]');
+  assert.match(await plan.innerText(), /Hob[\s\S]*Next visit[\s\S]*Potato stew/i);
+  await press(plan.locator('.tonight-prepare'));
   const stove = page.locator('.cooking-panel:visible');
   const garden = stove.locator('.cook-garden');
   const hob = stove.locator('[data-food="potato_stew"]');
@@ -158,6 +160,94 @@ try {
   });
   assert.deepEqual(cooked, [result.turnip - 1, 0, 1]);
   await shot('07-cooking');
+  const kitchenStock = () => page.evaluate(() => {
+    const { player, tavern } = window.__ph3d.api.state;
+    const m = player.materials;
+    return {
+      turnips: m.turnip ?? 0, potatoes: m.potato ?? 0, cooking: tavern.cooks.length,
+      bag: m.potato_stew ?? 0, hatch: tavern.stash.reduce((n, s) => n + (s.dish === 'potato_stew' ? s.plates : 0), 0),
+      tray: tavern.tray.length, served: player.seen['regular_req:hob_wicket']?.count ?? 0,
+    };
+  });
+  const remaining = { turnips: result.turnip - 1, potatoes: 0, cooking: 0, bag: 0, hatch: 0, tray: 0, served: 0 };
+  const cookDelay = await page.evaluate(() => {
+    const { api } = window.__ph3d;
+    const batch = api.state.tavern.cooks[0];
+    if (batch.qty !== 1 || batch.bonus !== 1) throw Error('Expected one dish and one prep table bonus');
+    return Math.max(0, batch.readyAt - api.now()) + 750;
+  });
+  console.log(realTime ? 'Cook wait ms' : 'Cook clock advance ms', cookDelay);
+  if (realTime) await page.waitForTimeout(cookDelay);
+  else await page.clock.fastForward(cookDelay);
+  const ready = stove.locator('.cook-state.ready');
+  const collect = ready.locator('.collect-btn');
+  await collect.waitFor({ timeout: 10000 });
+  assert.match(await ready.innerText(), /2 x Potato stew/i);
+  await measure('Collect two dishes', collect);
+  await shot('08-ready');
+  await press(collect);
+  const carry = page.locator('.toast-action').filter({ hasText: /^Carry to hatch$/ });
+  await carry.waitFor({ timeout: 10000 });
+  assert.deepEqual(await kitchenStock(), { ...remaining, bag: 2 });
+  await shot('09-collected');
+  await press(carry);
+  await page.waitForFunction(() => window.__ph3d.api.state.tavern.stash.some(s => s.dish === 'potato_stew' && s.plates === 2),
+    null, { timeout: 60000 });
+  assert.deepEqual(await kitchenStock(), { ...remaining, hatch: 2 });
+  await shot('10-hatch');
+  const offered = () => page.evaluate(async () =>
+    (await window.__ph3d.api.getMenu()).find(r => r.id === 'potato_stew'));
+  if (!(await offered())?.on) await press(page.locator('.toast-action').filter({ hasText: /^Put on menu$/ }));
+  await page.waitForFunction(async () => (await window.__ph3d.api.getMenu()).some(r => r.id === 'potato_stew' && r.on && r.stock === 2));
+
+  // Skip the random choice of visitor. Apply the same visit increment as guests.ts,
+  // then seat Hob with no order and let the next tick choose from the actual menu.
+  const shared = '/@fs/' + resolve('shared/src/index.ts').replaceAll('\\', '/');
+  const guestId = await page.evaluate(async url => {
+    const { meetRegular, regularLook, regularOf, kitchenZone, tavernSeats, freeTavernSeats, requestDue } = await import(url);
+    const { api, tavern, view } = window.__ph3d;
+    const hob = regularOf('hob_wicket');
+    const { state: s, visits } = meetRegular(api.state, hob.id, api.now());
+    if (visits !== 2) throw Error('Expected the projected second visit');
+    const t = s.tavern;
+    if (requestDue(s.player.seen, hob) !== 'potato_stew' || t.guests.length || t.tray.length || t.serveQueue.length)
+      throw Error('Expected Hob’s open request and an empty dining room');
+    const seats = tavernSeats(s.items, t.roomId, kitchenZone(view.room));
+    const seat = freeTavernSeats(t, seats)[0];
+    const id = t.nextGuestId;
+    const guest = {
+      id, groupId: id, kind: 'browser', regular: hob.id, look: regularLook(hob), x: seat.x, y: seat.y,
+      facing: seat.facing, path: [], speed: 72, phase: 'settle', seated: true, seat: { uid: seat.uid, index: seat.index },
+      tolerance: 1, waitMs: 1200, patienceMs: 60000, warned: false, talkInMs: 90000, sipInMs: 0,
+      reaction: null, order: null,
+    };
+    window.hobEvents = [];
+    api.onTavern(e => {
+      if (e.guestId === id && (e.t === 'order' || e.t === 'served')) window.hobEvents.push([e.t, e.item]);
+      if (e.t === 'tray' && e.mugs.some(m => m.item === 'potato_stew')) window.hobEvents.push(['tray', 'potato_stew']);
+    });
+    api.commit({ ...s, tavern: { ...t, guests: [guest], nextGuestId: id - 1 } });
+    await tavern.store.refresh();
+    return id;
+  }, shared);
+  console.log('Staged Hob seated on visit two, before ordering', guestId);
+  const card = page.locator(`.orders-chip[data-guest="${guestId}"][data-state="waiting"]:visible`);
+  await card.waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  assert.ok(await page.evaluate(id => window.__ph3d.api.state.tavern.guests.some(g =>
+    g.id === id && g.regular === 'hob_wicket' && g.order?.item === 'potato_stew' && g.order.request), guestId));
+  assert.deepEqual(await kitchenStock(), { ...remaining, hatch: 2 });
+  await shot('11-hob-ordered');
+  // The card pulses. One tap sends the keeper to the hatch and then to the table.
+  const box = await card.boundingBox();
+  await tap({ x: box.x + box.width / 2, y: box.y + box.height / 2 });
+  await page.waitForFunction(() => window.hobEvents.some(([name]) => name === 'served'), null, { timeout: 90000 });
+  assert.deepEqual(await page.evaluate(() => window.hobEvents),
+    [['order', 'potato_stew'], ['tray', 'potato_stew'], ['served', 'potato_stew']]);
+  const finalStock = await kitchenStock();
+  console.log('After serving Hob', finalStock);
+  assert.deepEqual(finalStock, { ...remaining, hatch: 1, served: 1 });
+  await shot('12-hob-served');
   assert.deepEqual(errors, []);
 } catch (e) {
   if (page) {
