@@ -34,7 +34,8 @@ import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
 import { createFrogNavigator } from './frogPath.ts';
 import { createGuideFrog3d } from './guideFrog3d.ts';
-import { guideStationClaimed, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
+import { guideStationClaimed, placedMarkOf, setGuideStation, setGuideTarget } from '../core/worldMarkStore.ts';
+import { markThing } from '../core/worldMarks.ts';
 import { setGuidePin } from './guidePin.ts';
 import { setGuideLandStep } from './guideLand.ts';
 import { squareEnabled } from '../square/squareFlag.ts';
@@ -1173,7 +1174,10 @@ export function setupProgress3d(h: Progress3dHooks) {
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
     const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
-    if (station === null && edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
+    // The tavern still claims an off-screen station. Use the edge arrow only if its own mark is hidden.
+    const guideAction = !stillBrewing && cookPh !== 'cooking' && v2Garden !== 'growing' && fgWait === null;
+    const needsEdge = station === null || (guideAction && !placedMarkOf(markThing('item', station)));
+    if (needsEdge && edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
       v2Edge = { x: scr.x, y: scr.y };
       v2EdgeLand = target === LAND_DOOR_TARGET;
     }

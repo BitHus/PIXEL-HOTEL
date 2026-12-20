@@ -5,7 +5,7 @@
 // pour is served, and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
-import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type StageId } from '@pixel-hotel/shared';
+import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageOpen } from './stageStore.ts';
@@ -67,7 +67,10 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   const storedAt = Number(h.store.get(STAGE_CARD_AT_KEY));
   let lastAt: number | null = Number.isFinite(storedAt) && storedAt > 0 ? storedAt : null;
   let served = 0;
-  let orderWaiting = false;
+  let guestBusy = false;
+  let guestRevision = 0;
+  // Regulars speak on arrival and departure too. Other visitors need the space for their order.
+  const needsSpace = (guests: readonly Guest[]) => guests.some(g => g.regular || (g.phase === 'order' && g.order !== null));
 
   const card = el('div', 'ui-panel stage3d');
   card.hidden = true;
@@ -83,13 +86,21 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   h.ui.append(card);
   let showing: StageId | null = null;
   ok.addEventListener('click', () => {
-    if (showing === null) return;
+    if (showing === null || card.hidden) return;
     seen = [...seen, showing];
     h.store.set(STAGE_SEEN_KEY, seen.join(','));
     lastAt = clock();
     h.store.set(STAGE_CARD_AT_KEY, String(lastAt));
     showing = null;
     card.hidden = true;
+  });
+
+  // Guest events precede speech in the same update. Do not wait up to POLL_MS or mark the card as read.
+  h.api.onTavern(e => {
+    if (e.t !== 'guests') return;
+    guestRevision++;
+    guestBusy = needsSpace(e.guests);
+    if (guestBusy && showing !== null) card.hidden = true;
   });
 
   const hideTiles = (): void => {
@@ -122,8 +133,9 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       hideTiles();
       // A3: only read the tavern and the served count while a card is due or showing (cheap otherwise).
       if (showing !== null || due.some((id) => !seen.includes(id))) {
+        const revision = guestRevision;
         const [tv, p] = await Promise.all([h.api.getTavern(), h.api.getPlayer()]);
-        orderWaiting = tv.guests.some((g) => g.phase === 'order' && g.order !== null);
+        if (revision === guestRevision) guestBusy = needsSpace(tv.guests);
         served = servedTotal(p.seen ?? {});
       }
     } finally {
@@ -133,7 +145,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const canShow = (fresh = false): boolean => {
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
-    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
   };
 
   const showNext = (): void => {
