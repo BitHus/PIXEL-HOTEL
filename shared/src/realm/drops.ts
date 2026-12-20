@@ -3,8 +3,8 @@
 // column's middle in room px ((x + 0.5, z + 0.5) * BUILD_CELL) so the OB-8 physics (drops.ts) runs unchanged, and `lvl` is the stand level
 // the drop lies on. Only a body within REALM_DROP_LEVELS levels pulls it in. Life ends go through roomDrops.ts bankExpiredDrops (it covers
 // the realm). Pure: time is passed in.
-import { BUILD_CELL, ROOM_BREAK_MAGNET_PX } from '../config.ts';
-import { REALM_DROP_LEVELS } from '../config/realm.ts';
+import { BUILD_CELL } from '../config.ts';
+import { REALM_BREAK_MAGNET_PX, REALM_DROP_LEVELS } from '../config/realm.ts';
 import { stepDrops, type Drop, type DropItem } from '../drops.ts';
 import type { GameState } from '../gameState.ts';
 import { isMaterialId } from '../materials.ts';
@@ -79,7 +79,7 @@ export function stepRealmDrops(state: GameState, body: RealmBody, dtMs: number, 
       s = next;
       return true;
     };
-    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, (d) => ((d as RealmDrop).by === 'break' ? ROOM_BREAK_MAGNET_PX : 0), (d) => opts.pickup === 'rare' && d.rank === 'common');
+    const a = stepDrops(near, realmBodyPoint(body), dtMs, take, (d) => ((d as RealmDrop).by === 'break' ? REALM_BREAK_MAGNET_PX : 0), (d) => opts.pickup === 'rare' && d.rank === 'common');
     const b = stepDrops(far, { x: Infinity, y: Infinity }, dtMs, () => false);
     picked.push(...(a.picked as RealmDrop[]));
     full.push(...(a.full as RealmDrop[]));

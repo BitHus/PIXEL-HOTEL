@@ -2,11 +2,14 @@
 // in the mine or on your land, a small lantern at the left edge glows brighter the nearer a rare spot is (a rare cave node; wild rock that
 // can hide live cinder or gilt). The first time it wakes in a visit it says one line. It only shows: the rule is shared mineDowse /
 // landDowse, asked every DOWSE_EVERY_MS; the bag is asked every BAG_POLL_MS. Look only (no save, no money, nothing spent).
-// ART HOOK: the element is .dowse-lantern (the frame) with a child .dowse-flame; its brightness is the CSS variable --dowse (0..1) and
-// data-what names what it feels ('crystal', 'gold_vein', 'diamond', 'cinder_seed', 'gilt_seed'). Plain look in dowsing3d.css.
+// VERIFY 20 DEC (owner: the screen is too busy): the lantern shows ONLY while it glows (a dark lantern drew an empty HUD box all visit),
+// as the bag picture itself (sprites/icons/dowsing_lantern.png) with a cyan halo, no frame.
+// ART HOOK: the element is .dowse-lantern with a child img .dowse-flame; its brightness is the CSS variable --dowse (0..1) and
+// data-what names what it feels ('crystal', 'gold_vein', 'diamond', 'cinder_seed', 'gilt_seed'). Look in dowsing3d.css.
 import './dowsing3d.css';
-import { DOWSE_EVERY_MS, hasDowsingLantern, landDowse, mineDowse, dowseLine, type Dowse, type GameAPI, type RealmGrid } from '@pixel-hotel/shared';
+import { DOWSE_EVERY_MS, DOWSE_ITEM, hasDowsingLantern, landDowse, mineDowse, dowseLine, type Dowse, type GameAPI, type MaterialId, type RealmGrid } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 
 export interface Dowsing3dHooks {
   api: GameAPI;
@@ -29,7 +32,10 @@ const BAG_POLL_MS = 1500;
 
 export function setupDowsing3d(h: Dowsing3dHooks): Dowsing3d {
   const lamp = el('div', 'dowse-lantern');
-  lamp.appendChild(el('div', 'dowse-flame'));
+  const pic = el('img', 'dowse-flame') as HTMLImageElement;
+  pic.alt = '';
+  pic.src = materialIconUrl(DOWSE_ITEM as MaterialId);
+  lamp.appendChild(pic);
   lamp.hidden = true;
   lamp.setAttribute('aria-hidden', 'true');
   h.ui.appendChild(lamp);
@@ -44,7 +50,7 @@ export function setupDowsing3d(h: Dowsing3dHooks): Dowsing3d {
 
   const show = (d: Dowse | null): void => {
     last = d;
-    lamp.hidden = d === null;
+    lamp.hidden = d === null || d.glow <= 0;
     if (!d) return;
     lamp.style.setProperty('--dowse', d.glow.toFixed(2));
     lamp.dataset.what = d.what ?? '';

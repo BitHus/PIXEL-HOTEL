@@ -6,6 +6,15 @@
 
 # NOTES
 
+## VERIFY 20 DEC (coder fix/verify-20dec; look tool e2e/tools/verify-20dec.mjs <port> <scenario>: dowse-mine (SEED=1044 DEPTH=4), dowse-land, bench, plinth, place, pocket (SEED=1044), map, peek, harvest)
+- DOWSING HUD (game/dowsing3d.ts + .css): hidden while dark (glow 0); lit = the baked bag picture sprites/icons/dowsing_lantern.png, 32 px at the left edge, opacity + cyan drop-shadow by --dowse. window.__ph3d.dowsing.reading() for e2e.
+- ICONS: LOOT_CHARMS sunward_setting (lt_sun_setting), moonward_setting (lt_moon_setting), dowsing_lantern (lt_dowse_lantern) in fx/lootCharms3d.ts; baked with node e2e/tools/icon-bake.mjs --live --set=material --only=_setting|dowsing <port>; listed in core/familyIcons.ts.
+- WORKSHOP SUB LINES (ui/workshopPanel.ts itemSub): jewels 'Jewel block, precious', settings 'One half of the Sevenfold.', the two Sevenfold rows name their legendary, the dowsing lantern says what it does.
+- CLARITY 3 (realm/realmInput3d.ts ripeHost): seeds in hand on a GROWN plant (its host or its own cell) = the fist's harvest (pickCrop: never a punch at its soil, never a splice); the button reads Punch. Test realmInput3d.test.ts.
+- CLARITY 4: guideMarkPlan.ts harvest = a grown tutorial turnip, else (harvest_land, 'any grown plant counts') any grown plant, else the plant ready FIRST (calm); shared config REALM_BREAK_MAGNET_PX 5 cells for land break / harvest drops (reach corner 3+3 = 4.3 cells + pop spread; test realm/drops.test.ts fails on 3.5).
+- PEEK: progress3d.ts passes no peek key while serve-first holds ('Serve guests'). The garden-door peek frames the door ALONE when door and avatar do not fit (SERVE 17 DEC peekZoomDoor, by design): the avatar is off screen until the next walk.
+- SEEN FINE: Sevenfold, both settings, dowsing lantern and Jewel Plinth crafted at the bench (bag counts checked); precious ask in a room (hotel) and on the land, Sevenfold drawn with the prism look in both; World map on the 'square' step (Worlds glows, Castle Square pre-picked with a gold ring, Go there lit); mine pocket solved and opened (1 crystal, copper ore, coal), 0 page errors.
+
 ## TESTER 19 DEC ROUND 3 (coder fix/round3-19dec; list in docs/FIXLIST.md)
 - PRECIOUS ASK: client/src/three/game/preciousAsk3d.ts askPrecious(ui, id) + PRECIOUS_LINE_TOAST is the ONE precious question, used by the room (blockPlay3d.ts) and the land (realm3d.ts actNow place: tap = ask, quiet repeat / slide = refused silently, walk retry = no second ask). A precious place never calls undo.note.
 - WORKSHOP SAY: ui/workshopPanel.ts say(recipeId, text) shows a line under that recipe row until the tab changes (a toast is dropped behind the full-screen panel). A Craft you can do carries .primary.

@@ -279,3 +279,16 @@ it('TESTER 18 DEC M1: a passing sweep breaks placed blocks but leaves the natura
   for (let i = 0; i < 4; i++) dig.tick(REPEAT_MS + 1);
   expect(dig.hits).toEqual(['act 4', '4', '5']);
 });
+
+it('TESTER 20 DEC CLARITY 3: seeds in hand harvest a grown crop in front (Action and hold), a young one is still a splice', () => {
+  const ripe = controls();
+  ripe.plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  ripe.input.select('turnip_seed');
+  ripe.input.action(true);
+  expect(ripe.actions).toEqual(['pick']);
+  const young = controls();
+  young.plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 9 };
+  young.input.select('turnip_seed');
+  young.input.action(true);
+  expect(young.actions).toEqual(['plant']);
+});
