@@ -103,6 +103,8 @@ import { createRealmCamera } from './realmCamera.ts';
 import { createGroundDecals, type GroundDecals } from './groundDecals3d.ts';
 import { createChunks, type ChunkView } from './realmChunks.ts';
 import { createPlate3d, type Plate3d } from './plate3d.ts';
+import { harvestGems } from '../fx/harvestGems.ts';
+import { moneyFly } from '../fx/moneyFly3d.ts';
 import { setupRealmDrops3d } from './realmDrops3d.ts';
 import { RealmFx } from './realmFx.ts';
 import { createRealmHud3d } from './realmHud3d.ts';
@@ -431,6 +433,10 @@ export function setupRealm3d(h: Realm3dHooks) {
     wildDirt: () => { if (!hasFirstStone) stoneHunt.offer(); },
     stoneFound: () => { hasFirstStone = true; stoneHunt.seedFound(); },
     onLand: () => active,
+    gemHead: () => {
+      const me = walker!.feet;
+      return cam.toScreen(new THREE.Vector3(me.x, me.y + 0.9, me.z));
+    },
     ring: (v) => wild.ring(v ?? null), // BIG-LAND-4 THE MUSHROOM RING (wildFinds3d.ts)
   });
   // LW3 DAILY WILD FINDS: today's glint / crate / nest on the land (DAILY_FINDS_ENABLED / ?life=1); a tap digs one up (realmFinds3d.ts).
@@ -1249,6 +1255,9 @@ export function setupRealm3d(h: Realm3dHooks) {
     let res: RealmResult;
     const g = grid;
     const was = kindOf(g, cell.x, cell.y, cell.z);
+    // Capture before the request. A concurrent realm refresh may already have removed it by the time the reply lands.
+    let alreadyShown = false;
+    const hitPlant = kind === 'punch' ? realm?.plants[realmKey(cell)] : undefined;
     const toy = kind === 'punch' ? realmToyAt(g, cell.x, cell.y, cell.z) : null;
     const note = toy === 'song' ? realmSongNote(g, cell.x, cell.y, cell.z) : null;
     let predicted = false;
@@ -1278,7 +1287,13 @@ export function setupRealm3d(h: Realm3dHooks) {
           fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 3);
         }
         lastPunchAt = performance.now();
-        res = await api.realmHit(cell, h.quickBreak(), h.sweep());
+        const finish = hitPlant && !prefersReducedMotion() && !document.hidden && moneyFly().canFly()
+          ? harvestGems.beforeHit(hitPlant, moneyFly().pending()) : undefined;
+        try {
+          res = await api.realmHit(cell, h.quickBreak(), h.sweep());
+        } finally {
+          alreadyShown = finish?.() === false;
+        }
       }
       else if (kind === 'chop') res = await api.realmChop(cell); // WG2: a tap / hold on a tree (realmTrees3d)
       else if (kind === 'plant' && isSaplingId(input.tool ?? '')) res = await api.realmPlantTree(cell, input.tool as never);
@@ -1411,17 +1426,21 @@ export function setupRealm3d(h: Realm3dHooks) {
         if (res.kind === 'spliced') toast(spliceSuccess(realm?.plants[realmKey(res.cell)], (await api.getPlayer()).splicesFound ?? []));
         h.bagChanged();
         break;
-      case 'harvested':
+      case 'harvested': {
+        const rewards = alreadyShown ? harvestGems.withoutGems(res.gains) : !document.hidden && !prefersReducedMotion() && moneyFly().canFly()
+          ? harvestGems.start(cell, hitPlant, res.gains, performance.now())
+          : res.gains;
         plants.harvestFx(realmKey(cell));
         if (active && res.recipe) h.ui.dispatchEvent(new CustomEvent('new-mix', { detail: res.recipe }));
         haptic('harvest'); // HF1
         fx?.burst(cell.x, cell.y, cell.z, kindColors(was).side, 6); // FV3 dirt puff at the root (the host block's colour)
         h.block('harvested', { id: realm?.plants[realmKey(cell)]?.seed ?? '' }); // FV18: the pluck, pitched by the crop's size
         await refresh(res.changed);
-        gains(res.gains);
+        gains(rewards);
         drops.poke();
         h.bagChanged();
         break;
+      }
       case 'giant_hit': {
         // FV9: a giant takes GIANT_HITS punches: each one squashes it and knocks out a few leaves
         const hitMs = me.c.strike(BLOCK_HIT_COOLDOWN_MS, { tool: toolInHand(was, kit, me.c.heldBagTool), reduced: prefersReducedMotion() });

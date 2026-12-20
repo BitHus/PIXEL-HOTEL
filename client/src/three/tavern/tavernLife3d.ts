@@ -2,6 +2,7 @@
 // (LocalGameAPI.startClock), every action is an API call (serveGuest, pourHeld, carryHeld, startBrew/collectBrew, startCook/collectCook,
 // loadTap, addToStash...), and the view draws what comes back and what the tavern events say. A tap in the room goes through tap().
 import * as THREE from 'three';
+import { perfectPour } from '../../api/tablePayment.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
@@ -360,8 +361,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
             const fresh = plan();
             if (stocked() || !fresh || !('target' in fresh) || fresh.target.uid !== stop.target.uid
               || fresh.readyAt !== stop.readyAt) return toast('Stock changed. Check the menu.');
-            if (stop.kind === 'barrel') panels.openBrewing(stop.target.uid, stop.drink);
-            else panels.openCooking(stop.target.uid, stop.food);
+            if (stop.kind === 'barrel') panels.openBrewing(stop.target.uid, stop.drink, 'regulars');
+            else panels.openCooking(stop.target.uid, stop.food, undefined, 'regulars');
           });
         });
       } };
@@ -982,7 +983,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const note = payNotes.take(e.spot) || (paid > 0 && store.view.renown.renown < ORDERS_LEARN_RENOWN ? 'Guest paid' : '');
         fx.coinsAt(e.spot, paid > 0 ? paid : 5);
         const payer = new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U);
-        if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { track: () => h.toScreen(payer), ...(note ? { note } : {}) });
+        if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { tipped: perfectPour(e), track: () => h.toScreen(payer), ...(note ? { note } : {}) });
         const items = paid > 0 ? e.gains.filter((g) => g.itemId !== GEMS_GAIN_ID) : e.gains;
         if (items.length > 0) h.popups.show(items, paid > 0 ? undefined : note);
         void store.refresh();

@@ -1,6 +1,7 @@
 // LocalGameAPI helpers: the tavern (step 9t): serving errands and the tavern calls. Each method takes the API
 // instance first and does what the class method of the same name did (R1 split: no change in behaviour).
 
+import { tablePayment } from './tablePayment.ts';
 import {
   deliverPitcher,
   learnBardTune,
@@ -10,7 +11,6 @@ import {
   TALK_CHANCE,
   sayFrom,
   talkChance,
-  gain,
   gainsSince,
   deliverOrder,
   guessRiddle,
@@ -94,7 +94,6 @@ import {
   guestMaxOf,
   renownView,
   pourHeldClamp,
-  GEMS_GAIN_ID,
   GUEST_SERVE_REACH_PX,
   findPath,
   tavernAppeal,
@@ -171,7 +170,7 @@ export const tavernApi = {
       const r = collectCoins(s, mess.id, now);
       if (r) {
         s = r.state;
-        out.push({ t: 'collected', messId: mess.id, coins: r.coins, spot, gains: [gain(GEMS_GAIN_ID, r.coins + r.gems, 'common')] /* ECON-1: coins and the gem tip bank as gems */ });
+        out.push(tablePayment(mess, r, spot));
       }
       const cleared = clearDish(s, mess.id);
       if (cleared) {
@@ -832,7 +831,7 @@ export const tavernApi = {
         const r = collectCoins(h.state, task.messId, now);
         if (!r) return;
         h.commit(h.hintDone(r.state, 2)); // quest 3: earn gems by serving a guest
-        h.emitTavern({ t: 'collected', messId: task.messId, coins: r.coins, spot, gains: [gain(GEMS_GAIN_ID, r.coins + r.gems, 'common')] /* ECON-1: coins and the gem tip bank as gems */ });
+        h.emitTavern(tablePayment(mess, r, spot));
       } else {
         const next = clearDish(h.state, task.messId);
         if (!next) return;

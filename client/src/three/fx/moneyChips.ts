@@ -113,17 +113,10 @@ export function addMoney(inAir: ChipFlight[], amount: number, nowMs: number): { 
 }
 
 // LF3 PAY JUICE (4 Dec, owner: "show the gems arriving when a guest paid"): the beat itself (burst, sprites, count-up, anti-fatigue) is
-// fx/gemBeat.ts; here the tip mark and the "+N" pop at the payer.
+// fx/gemBeat.ts; here the "+N" pop at the payer.
 
-/** A perfect pour marks the next payment "rich" (the tip is paid on delivery, later): the mark lasts this long (ms). */
-export const TIP_MARK_MS = 90_000;
 /** How long the "+N" at the payer rises and fades (ms). */
 export const PAY_POP_MS = 760;
-
-/** True while a perfect pour's mark (`markAt`, ms, null = none) still counts at `nowMs`. */
-export function tipActive(markAt: number | null, nowMs: number): boolean {
-  return markAt !== null && nowMs >= markAt && nowMs - markAt <= TIP_MARK_MS;
-}
 
 /** The "+N" at the payer at share k (0..1) of PAY_POP_MS: pops to 1.2 and settles, rises 26 px, fades in the last third. */
 export function payPopAt(k: number): { dy: number; scale: number; opacity: number } {

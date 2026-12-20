@@ -1,14 +1,20 @@
 // LF3 PAY JUICE: the tip mark, the "+N" pop and the reused flight pose (moneyChips.ts). The beat numbers are gemBeat.test.ts.
 import { describe, expect, it } from 'vitest';
-import { chipAt, payPopAt, TIP_MARK_MS, tipActive } from './moneyChips.ts';
+import { createNewPlayer } from '@pixel-hotel/shared';
+import { tavernApi } from '../../api/tavernApi.ts';
+import { perfectPour } from '../../api/tablePayment.ts';
+import { chipAt, payPopAt } from './moneyChips.ts';
 
 describe('LF3 pay juice', () => {
-  it('the tip mark counts for TIP_MARK_MS and not before it was made', () => {
-    expect(tipActive(null, 1000)).toBe(false);
-    expect(tipActive(1000, 1000)).toBe(true);
-    expect(tipActive(1000, 1000 + TIP_MARK_MS)).toBe(true);
-    expect(tipActive(1000, 1001 + TIP_MARK_MS)).toBe(false);
-    expect(tipActive(1000, 999)).toBe(false);
+  it('links the perfect cue to its own table, even when an equally tipped guest pays first', () => {
+    const s = createNewPlayer();
+    const spot = { seatUid: 5, seatIndex: 0, x: 100, y: 120, coins: 7, tip: 1, gems: 1, dish: 'root_ale' as const };
+    s.tavern.mess = [{ ...spot, id: 1 }, { ...spot, id: 2, seatIndex: 1, x: 150, perfect: true }];
+    const { state, events } = tavernApi.autoCollect(s, 1000);
+    const payments = events.filter(e => e.t === 'collected');
+    expect(payments.map(e => [e.messId, e.spot.x, perfectPour(e), e.gains[0]?.count])).toEqual([[1, 100, false, 8], [2, 150, true, 8]]);
+    expect(state.player.wallet.gems - s.player.wallet.gems).toBe(16);
+    expect(tavernApi.autoCollect(state, 1100).events).toEqual([]);
   });
 
   it('the "+N" pops, rises and fades out by the end', () => {

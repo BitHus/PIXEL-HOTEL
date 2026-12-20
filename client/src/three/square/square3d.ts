@@ -46,6 +46,7 @@ import type { RoadTavern } from '../realm/roadFolkPlan.ts';
 import { TW_POLL_MS } from './tavernWalk.ts';
 import { boardFront, buildSquareLife, errandFront, type SquareLife3d, type TownLifeHooks } from './squareLife3d.ts';
 import { createStallPanel, type StallBuys } from './stallPanel3d.ts';
+import { tavernDoorTarget, walkFromSeeds } from './seedReturn.ts';
 import { buildStalls, type Stalls3d } from './stalls3d.ts';
 import { createTownMap3d } from './townMap3d.ts';
 import { setTownAvatar } from './townFade3d.ts';
@@ -155,6 +156,11 @@ export function setupSquare3d(h: Square3dHooks) {
     },
   });
   const panel = createStallPanel({
+    walkToTavernDoor() {
+      const here = scene;
+      if (!here) return;
+      void walkFromSeeds(api, me, () => scene === here && h.panels.open === null, () => toast('There is no way there.'));
+    },
     ui: h.ui,
     panels: h.panels,
     buys: h.buys,
@@ -321,8 +327,7 @@ export function setupSquare3d(h: Square3dHooks) {
         return true;
       }
       if (spot === 'tavern') {
-        const d = squareTavernDoorRect();
-        const on = { x: d.x + d.w / 2, y: d.y + d.h / 2 };
+        const on = tavernDoorTarget();
         if (onSquareTavernDoor(me.pos) && !me.c.walking) h.goTavern();
         else walkThen(on, () => onSquareTavernDoor(me.pos) && h.goTavern()); // a tap on the facade: walk to its door, then in
         return true;

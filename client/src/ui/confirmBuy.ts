@@ -1,7 +1,7 @@
 // "Are you sure?" before spending gems (ECON-1: the everyday money; was gold) (after step 8, owner's request): buying in the Catalog
 // (furniture, floors and walls) and upgrading a room. A small centered panel in the frame style
 // with the thing's picture, its name and the price, and two buttons: Buy and Cancel. A tap
-// outside the panel, ✗ or Escape cancels; Enter buys. Only one is open at a time.
+// outside the panel, ✗ or Escape cancels; Enter activates the focused button. Only one is open at a time.
 // UI polish step: when the player's gold is given and the price is higher, the price is red and
 // Buy is greyed out; `more` adds a second buy button (seeds: the pack of 5).
 
@@ -61,11 +61,9 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       // Ours only: no panel closing, no chat opening behind the question.
       e.preventDefault();
       e.stopImmediatePropagation();
-      if (e.key === 'Enter' && e.target instanceof HTMLButtonElement && q.extra?.contains(e.target)) {
-        if (!e.repeat) e.target.click();
-        return;
-      }
-      finish(e.key === 'Enter' && !short(q.price));
+      // Holding Enter on the opener or Review must not buy from the next sheet.
+      if (e.key === 'Escape') return finish(false);
+      if (!e.repeat && e.target instanceof HTMLButtonElement && box.contains(e.target)) e.target.click();
     };
 
     const close = el('button', 'btn panel-close', '✗');
@@ -123,6 +121,6 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     parent.appendChild(shade);
     open = finish;
     window.addEventListener('keydown', onKey, true);
-    yes.focus({ preventScroll: true });
+    (yes.disabled ? no : yes).focus({ preventScroll: true });
   });
 }

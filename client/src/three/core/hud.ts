@@ -17,6 +17,7 @@ import { clockText } from '../tavern/nightText.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { announceEvent, mountEventPennant } from './eventPennant3d.ts';
 import { weekIndexOf } from '@pixel-hotel/shared';
+import { harvestGems } from '../fx/harvestGems.ts';
 import { moneyFly } from '../fx/moneyFly3d.ts';
 import { countUpMs, countUpValue } from '../fx/gemBeat.ts';
 import './hud3d.css';
@@ -231,16 +232,17 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   // RJ1: the count starts at the FIRST landing (300 / 500 / 700 / 900 ms by size, ease-out), fixed-width digits (the pill never wobbles),
   // ends exactly on the API total with an 80 ms brightening of the digits.
   const money = moneyFly();
+  const pending = () => money.pending() + harvestGems.pending();
   gems.text.style.fontVariantNumeric = 'tabular-nums';
   let gemTarget = 0;
   let gemShown: number | null = null;
   let countRaf = 0;
   const showGems = (): void => {
-    const want = gemTarget - money.pending();
-    if (gemShown === null || (want < gemShown && money.pending() === 0) || countReduced()) {
+    const want = gemTarget - pending();
+    if (gemShown === null || (want < gemShown && pending() === 0) || countReduced()) {
       cancelAnimationFrame(countRaf);
       countRaf = 0;
-      gemShown = Math.max(0, gemTarget - (countReduced() ? 0 : money.pending()));
+      gemShown = Math.max(0, gemTarget - (countReduced() ? 0 : pending()));
       gems.text.textContent = String(gemShown);
       return;
     }
@@ -278,10 +280,29 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   // middle of the screen (where the avatar stands) and the number counts up as it lands.
   let gainTimer = 0;
   let gainSum = 0;
+  // A cancelled harvest effect never withholds an already credited balance.
+  harvestGems.onSkip(() => {
+    window.clearTimeout(gainTimer);
+    gainTimer = gainSum = 0;
+    gemShown = null;
+    showGems();
+  });
   const raiseGems = (g: number): void => {
     const rise = g - gemTarget;
     gemTarget = g;
-    if (gemShown === null || rise <= 0 || countReduced() || (money.pending() > 0 && gainTimer === 0) || !money.canFly()) {
+    if (rise > 0) harvestGems.observe(rise, money.pending());
+    // Inventory and the tavern store can report the same gain before its source effect arrives.
+    if (rise === 0 && gainTimer && !countReduced()) return;
+    if (rise < 0 && pending()) {
+      harvestGems.clear();
+      // Spending during the flight from the avatar to the counter must also be visible immediately.
+      cancelAnimationFrame(countRaf);
+      countRaf = 0;
+      gemShown = g;
+      gems.text.textContent = String(g);
+      return;
+    }
+    if (gemShown === null || rise <= 0 || countReduced() || (pending() > 0 && gainTimer === 0) || !money.canFly()) {
       showGems();
       return;
     }
@@ -289,7 +310,7 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     window.clearTimeout(gainTimer);
     gainTimer = window.setTimeout(() => {
       gainTimer = 0;
-      const unseen = Math.min(gainSum, gemTarget - (gemShown ?? gemTarget)) - money.pending();
+      const unseen = Math.min(gainSum, gemTarget - (gemShown ?? gemTarget)) - pending();
       gainSum = 0;
       if (unseen >= 1 && money.canFly()) money.fly({ x: innerWidth / 2, y: Math.round(innerHeight * 0.45) }, unseen);
       showGems();

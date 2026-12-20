@@ -20,6 +20,7 @@ import { rankName, setRank } from '../../ui/rank.ts';
 import { thumbOfLook } from '../charMaker/thumbs3d.ts';
 import { cropBoxSection, type CropBoxHooks } from './cropBox3d.ts';
 import { sellerLook } from './townDress3d.ts';
+import { seedCountIncreased } from './seedReturn.ts';
 import './stallPanel3d.css';
 
 /** The buys a stall row can use (the catalog's own flows: confirm, then one GameAPI call). */
@@ -50,6 +51,7 @@ export interface StallPanelHooks {
   wardrobe?(): Promise<{ unlocked: readonly string[]; spares: Readonly<Record<string, number>> }>;
   /** FV13: The Seed Barrow's weekly crop box (absent = no box section). */
   cropBox?: CropBoxHooks;
+  walkToTavernDoor?(): void;
 }
 
 export interface StallPanel {
@@ -94,6 +96,11 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   const shell = panelShell(h.ui, 'stall-panel', 'Stall');
   let current: StallId | null = null;
   let query = '';
+  let visit = 0;
+  // A held confirmation key must not activate the newly focused seed or return button.
+  shell.el.addEventListener('keydown', e => {
+    if (current === 'seed_barrow' && e.key === 'Enter' && e.repeat) e.preventDefault();
+  }, true);
 
   function card(r: StallRow, gems: number): HTMLElement {
     const done = r.dayLeft === 0;
@@ -112,11 +119,13 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     if (!r.have) c.appendChild(el('span', 'shop-card-buy', done ? 'Back tomorrow' : short ? 'Too dear' : 'Buy'));
     c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}`);
     c.disabled = r.have || done;
-    c.addEventListener('click', () => void buy(r));
+    if (r.kind === 'seeds') c.dataset.seed = r.id;
+    c.addEventListener('click', () => void buy(r, c));
     return c;
   }
 
-  async function buy(r: StallRow): Promise<void> {
+  async function buy(r: StallRow, source: HTMLButtonElement): Promise<void> {
+    const started = visit;
     const b = current && h.buysAt ? h.buysAt(current) : h.buys;
     if (r.kind === 'seeds') await b.buySeeds(r.id);
     else if (r.kind === 'furniture') await b.buyItem(r.id);
@@ -132,7 +141,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       if (p) await h.buys.openPack(p);
     }
     // The panel may have been closed by the buy flow (first piece -> placing); else redraw the prices and counts.
-    if (current && h.panels.open === 'stall') await draw();
+    if (started === visit && current && h.panels.open === 'stall') await draw(r, source);
   }
 
   const grid = (rows: readonly StallRow[], gems: number, cls = ''): HTMLElement => {
@@ -223,8 +232,9 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     return out;
   }
 
-  async function draw(): Promise<void> {
+  async function draw(picked?: StallRow, source?: HTMLButtonElement): Promise<void> {
     if (!current) return;
+    const started = visit;
     const v = await h.stall(current);
     if (!v) return;
     const gems = h.gems();
@@ -246,12 +256,32 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const body = v.fixed.length > 0 || v.opens !== null ? await fixedBody(v, gems) : frontTableBody(v, gems);
     // FV13: the weekly crop box sits on top of The Seed Barrow's goods.
     const box = v.id === 'seed_barrow' && h.cropBox ? await cropBoxSection(h.cropBox, () => void (current === 'seed_barrow' ? draw() : undefined)) : null;
-    if (current !== v.id) return;
+    if (current !== v.id || started !== visit) return;
+    const restore = current === 'seed_barrow' && picked?.kind === 'seeds' && source &&
+      (document.activeElement === document.body || document.activeElement === source);
+    const section = source?.closest('.stall-front') ? '.stall-front' : '.stall-all';
+    let destination: HTMLButtonElement | undefined;
+    const walk = h.walkToTavernDoor;
+    if (walk && picked && seedCountIncreased(picked, v)) {
+      const back = textButton('Walk to tavern door', () => {
+        if (visit !== started || current !== 'seed_barrow' || h.panels.open !== 'stall') return;
+        h.panels.close();
+        walk();
+      }, 'seed-return');
+      shell.strip.replaceChildren(back);
+      destination = back;
+    }
     const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
     shell.body.replaceChildren(head, purse, ...(box ? [box] : []), ...body, note);
+    if (restore) {
+      const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);
+      (destination ?? card)?.focus({ preventScroll: true });
+    }
   }
 
   h.panels.add('stall', shell.el, undefined, () => {
+    visit++;
+    shell.strip.replaceChildren();
     current = null;
     query = '';
   });
@@ -259,6 +289,8 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   return {
     el: shell.el,
     async open(id) {
+      visit++;
+      shell.strip.replaceChildren();
       current = id;
       query = '';
       shell.body.replaceChildren();

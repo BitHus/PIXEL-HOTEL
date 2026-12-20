@@ -6,7 +6,7 @@
 // first carries the "+N" and a small "+N" pops at the payer; the FIRST landing kicks the pill (1.18, big 1.25), buzzes once (Settings >
 // Effects 'Vibration') and settles the money, so core/hud.ts counts the number up from there (pending() / onLand). Repeats stay calm:
 // payments in a row join the beat in flight, one full beat per 400 ms, routine streaks get small beats (one sprite, no buzz), big beats
-// (first of the session, a big sum, a perfect-pour tip via markTip) never twice in 3 s; the clink climbs a semitone per quick payment.
+// (first of the session, a big sum, a confirmed perfect-pour payment) never twice in 3 s; the clink climbs a semitone per quick payment.
 // GS1 GEM SIZES (owner 4 Dec, docs/RESEARCH-GEM-SIZES-4DEC.md): the burst is the payment SPLIT into sized gems (gemBeat.ts beatPieces:
 // 6 = a green 5 + a blue 1), each sprite wears its own piece's look, pays its own value into the pill on landing (the pill counts up per
 // piece) and clinks at its own pitch (bigger = lower). Display only: no price or value changes.
@@ -21,7 +21,7 @@ import {
   BEAT_FLY_MAX_MS, BEAT_SPRITES_MAX, BURST_MS, type BeatKind, type BeatMemo, beatPopAt, classifyBeat, FLY_GEM_PX, joinBeat, type Ladder, ladderStep,
   landingClink, newBeatMemo, pillKick, beatSource, planBeat, POP_IN_MS, POP_LIFT_PX, POP_MS,
 } from './gemBeat.ts';
-import { chipAt, chipLookOf, chipText, flyMs, PAY_POP_MS, payPopAt, tipActive, type ChipLook, type ChipPose, type ScreenPoint } from './moneyChips.ts';
+import { chipAt, chipLookOf, chipText, flyMs, PAY_POP_MS, payPopAt, type ChipLook, type ChipPose, type ScreenPoint } from './moneyChips.ts';
 
 // GEM R3: the gems wear the SMALL baked gem of their denomination (ui/icons/gem-small.png = 1, gem-small-<5|25|100|500>.png; GS2 one
 // cut per size; fx/gemIconBake.ts). GB1: the PNG fills its 48 px box, so the box is the gem's size (gemBeat.ts FLY_GEM_PX, 22-28 px).
@@ -35,7 +35,7 @@ const smallGemUrl = (denom: number): string | undefined =>
 const PILL_LOOK = chipLookOf(1);
 
 export interface FlyOpts {
-  /** This money carries a perfect-pour tip (else the last markTip() within TIP_MARK_MS counts): a big, rich beat. */
+  /** The table spot records a perfect pour for this payment. */
   tipped?: boolean;
   /** GB1: a short line under the "+N" pop (the pay split, e.g. "(+2 menu)"). */
   note?: string;
@@ -48,8 +48,6 @@ export interface MoneyFly {
   fly(from: ScreenPoint, amount: number, delayMs?: number, opts?: FlyOpts): void;
   /** No source point (a quest reward, a panel): just kick the pill and clink. */
   pulse(amount: number): void;
-  /** LF3: a perfect pour happened; the next payment (within TIP_MARK_MS) lands as a big, rich beat. */
-  markTip(): void;
   /** LF3: gems announced by fly() that have not landed in the pill yet (the pill shows its number minus this). */
   pending(): number;
   /** LF3: called when money landed (or was settled without a flight): the pill counts up. */
@@ -73,7 +71,6 @@ interface Beat {
   /** Money of this beat not yet given to the pill (settled on the first landing, joined money on the next one). */
   unsettled: number;
   kind: BeatKind;
-  rich: boolean;
   born: number;
   ladder: number;
   landings: number;
@@ -92,6 +89,8 @@ interface Sprite {
   beat: Beat | null;
   /** GS1: the gems this sprite carries into the pill, and their look (its denomination). */
   value: number;
+  /** Belongs to this flight, even when another source joins the beat. */
+  rich: boolean;
   look: ChipLook | null;
   from: ScreenPoint;
   /** Burst offset from the source (px). */
@@ -175,7 +174,6 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
   let raf = 0;
   let pendingGems = 0;
   let lastFlyAt = 0;
-  let tipAt: number | null = null;
 
   const ensureLayer = (): HTMLElement => {
     if (layer?.isConnected) return layer;
@@ -268,7 +266,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
       Object.assign(text.style, { fontFamily: 'var(--font)', fontWeight: 'normal', lineHeight: '1', textShadow: OUTLINE_TEXT });
       node.append(gem, text);
       s = {
-        node, gem, text, beat: null, value: 0, look: null, from: { x: 0, y: 0 }, sx: 0, sy: 0, launchAt: 0, dur: 0, bend: 0, live: false,
+        node, gem, text, beat: null, value: 0, rich: false, look: null, from: { x: 0, y: 0 }, sx: 0, sy: 0, launchAt: 0, dur: 0, bend: 0, live: false,
         pose: { x: 0, y: 0, scale: 1, opacity: 1 }, start: { x: 0, y: 0 },
       };
       sprites.push(s);
@@ -291,7 +289,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
    * Sends a sprite of beat `b` carrying `value` gems, scattering by `sc` in the burst. GB1: in the gem beat (juice) no sprite carries a
    * "+N" (the beat's one pop does); run pickups (no juice) keep the labelled gem. No free sprite = the value waits on the beat.
    */
-  const sendSprite = (b: Beat, value: number, from: ScreenPoint, to: ScreenPoint, sc: { x: number; y: number }, bend: number, launchAt: number, burst: boolean): void => {
+  const sendSprite = (b: Beat, value: number, from: ScreenPoint, to: ScreenPoint, sc: { x: number; y: number }, bend: number, launchAt: number, burst: boolean, rich: boolean): void => {
     const s = takeSprite();
     if (!s) {
       b.unsettled += value;
@@ -299,6 +297,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     }
     s.beat = b;
     s.value = value;
+    s.rich = rich;
     s.look = chipLookOf(value);
     s.from.x = from.x;
     s.from.y = from.y;
@@ -337,7 +336,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     const look = juice && s.look ? s.look : chipLookOf(b.amount);
     if (juice) {
       const c = landingClink(b.ladder, b.landings);
-      if (c) audio3d.moneyIn(1, look.pitch, first && b.rich, c.semis, c.gain);
+      if (c) audio3d.moneyIn(1, look.pitch, s.rich, c.semis, c.gain);
       if (first && b.kind !== 'small') haptic(b.kind === 'big' ? 'payRich' : 'pay');
     } else if (first) audio3d.moneyIn(look.clinks, look.pitch);
     b.landings++;
@@ -445,7 +444,6 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
     if (ji >= 0 && to && !reducedMotion()) {
       const b = beats[ji]!;
       b.amount += amount;
-      b.rich ||= tipped;
       labelBeat(b);
       // GB1: ONE pop per beat: the beat's pop shows the new total (and lives on from here), never a second "+N"
       if (b.pop?.live) {
@@ -456,7 +454,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
           b.pop.note.hidden = false;
         }
       }
-      if (from) sendSprite(b, amount, from, to, { x: 0, y: 0 }, 0, now, false);
+      if (from) sendSprite(b, amount, from, to, { x: 0, y: 0 }, 0, now, false, tipped);
       else b.unsettled += amount;
       kick();
       return;
@@ -471,10 +469,10 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
         ? planBeat(kind, amount, sprites.filter((s) => s.live).length, from)
         : { sprites: [{ value: amount, sx: 0, sy: 0, launchMs: 0, bend: 0 }], pop: null };
     if (!to || !from || reducedMotion() || !plan) return instant(amount, kind, rich, step);
-    const b: Beat = { amount, unsettled: 0, kind, rich, born: now, ladder: step, landings: 0, live: 0, label: null, pop: null, track };
+    const b: Beat = { amount, unsettled: 0, kind, born: now, ladder: step, landings: 0, live: 0, label: null, pop: null, track };
     beats.push(b);
     const burst = juice && kind !== 'small';
-    for (const p of plan.sprites) sendSprite(b, p.value, from, to, { x: p.sx, y: p.sy }, p.bend, now + p.launchMs, burst);
+    for (const p of plan.sprites) sendSprite(b, p.value, from, to, { x: p.sx, y: p.sy }, p.bend, now + p.launchMs, burst, rich && b.live === 0);
     if (b.live === 0) {
       beats.pop();
       return instant(amount, kind, rich, step);
@@ -491,9 +489,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
       if (!(amount >= 1)) return;
       const n = Math.floor(amount);
       const now = performance.now();
-      // the tip mark is taken by this payment (one perfect pour = one rich landing)
-      const tipped = o?.tipped === true || tipActive(tipAt, now);
-      if (tipped) tipAt = null;
+      const tipped = o?.tipped === true;
       pendingGems += n;
       lastFlyAt = now;
       const at = { x: from.x, y: from.y };
@@ -519,9 +515,6 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
         audio3d.moneyIn(look.clinks, look.pitch);
         kickPill('full', true, look);
       }
-    },
-    markTip() {
-      tipAt = performance.now();
     },
     pending() {
       if (pendingGems > 0 && performance.now() - lastFlyAt > PENDING_STALE_MS) pendingGems = 0;

@@ -6,7 +6,7 @@
 // InstancedMesh per (geometry, material), so a drop party costs a handful of draw calls. The rank glow ring is ONE shared additive material
 // per rank; its per-drop pulse (and the legendary hue) is the instance colour (additive: colour x opacity looks the same as before).
 import * as THREE from 'three';
-import { gardenSupper } from './gardenSupper.ts';
+import { fullBagHint, gardenSupper } from './gardenSupper.ts';
 import { popHeight, SHOP_TICK_MS, type GameAPI, type Rank, type CropType, type RealmDrop, type RealmDropsView } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -14,6 +14,9 @@ import { U } from '../kit.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { InstancedParts, setInstColor } from './instancedParts.ts';
 import { FLY_IN_S, flyCurve, followK, HOP_S, hopLift, magnetLift } from '../fx/gemLook.ts';
+import { harvestGems } from '../fx/harvestGems.ts';
+import { moneyFly } from '../fx/moneyFly3d.ts';
+import { prefersReducedMotion } from '../core/drawer3d.ts';
 import { GemLayer } from '../fx/gems3d.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { createLanternHunt3d } from './lanternHunt3d.ts';
@@ -55,6 +58,7 @@ export interface RealmDrops3dHooks {
   stoneFound?(): void;
   harvestTrip?(crop: CropType): void;
   onLand(): boolean;
+  gemHead(): { x: number; y: number };
   /** BIG-LAND-4 THE MUSHROOM RING: every drops step says whether the avatar stands in it (null = not) and the gift it left, if any. */
   ring?(v: RealmDropsView['ring'] | null): void;
 }
@@ -94,6 +98,8 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   h.parent.add(group);
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
+  const gem = fx.gem.bind(fx);
+  const collect = (amount: number) => moneyFly().fly(h.gemHead(), amount);
   const parts = new InstancedParts(group);
   const hunt = createLanternHunt3d(group, h.avatar); // DC15
   const views = new Map<number, View>();
@@ -138,7 +144,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
     for (const l of v.landmarks ?? []) h.toast(`Found: ${l.name}. ${l.line}`); // WG12: a landmark, once each
     if (v.bagFull && performance.now() - lastFull > BAG_FULL_GAP_MS) {
       lastFull = performance.now();
-      h.toast('Bag full: make room, then walk over it.');
+      h.toast(fullBagHint(v.drops));
     }
   };
 
@@ -167,6 +173,10 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       const me = h.avatar();
       const k = followK(dt);
       fx.begin();
+      if (harvestGems.pending()) {
+        if (document.hidden || prefersReducedMotion() || !moneyFly().canFly()) harvestGems.clear();
+        else harvestGems.draw(performance.now(), me, gem, collect);
+      }
       for (const d of drops) {
         here.add(d.id);
         let v = views.get(d.id);
@@ -239,6 +249,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
       wait = 0;
     },
     clear(): void {
+      harvestGems.clear();
       parts.clear();
       views.clear();
       drops = [];

@@ -195,8 +195,8 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui.g2-hide-letter .letter-env,
 #ui.g2-hide-hotbar:not(.inv3d-on):not(.bag-used):not(.town-bag) .hotbar,
 #ui.g2-hide-hotbar:not(.inv3d-on):not(.bag-used):not(.town-bag) .hotbar-bag { display: none !important; }
-/* A stuck player: the off-screen edge arrow's rim turns bright gold and glows a little (OW-1: it no longer GROWS; x1.3 made a 57 px blob). */
-#ui.g2-stuck .guide-pointer.edge .guide-hand { border-color: #fee761; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.6), 0 0 9px 1px rgba(254, 231, 97, 0.7); }
+/* A stuck player: the off-screen edge arrow's rim turns pale cyan and glows a little (OW-1: it no longer GROWS; x1.3 made a 57 px blob). */
+#ui.g2-stuck .guide-pointer.edge .guide-hand { border-color: #ddffff; box-shadow: 0 1px 0 rgba(24, 20, 37, 0.6), 0 0 9px 1px rgba(44, 232, 245, 0.7); }
 /* TUTORIAL 10 DEC CHEER (guideCard3d.ts cheer, progress3d.ts v2Set): a finished step = a short happy word on the pill for GUIDE_CHEER_MS
    (guideFocus.ts), the disc pops once with a gold ring bursting out of it, then the next step slides in from the left. Once, never looping;
    reduced motion = the word only. */

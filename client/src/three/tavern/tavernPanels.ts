@@ -7,6 +7,7 @@ import {
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { cookTimeText, createCookingPanel } from '../../ui/cookingPanel.ts';
 import { createMenuPanel } from '../../ui/menuPanel.ts';
+import { textButton } from '../../ui/dom.ts';
 import { createOrdersStrip } from '../../ui/ordersStrip.ts';
 import { grabAllSay, ordersLearning } from '../../ui/ordersStripLogic.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -26,8 +27,8 @@ export interface TavernPanels {
   readonly readyGuests: readonly number[];
   readonly nextGuestId: number | null;
   panels: Panels;
-  openBrewing(barrelUid: number, drink?: DrinkId): void;
-  openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId): void;
+  openBrewing(barrelUid: number, drink?: DrinkId, from?: 'regulars'): void;
+  openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId, from?: 'regulars'): void;
   setGardenWalk(available: () => boolean, walk: () => void): void;
   openTaps(): void;
   openStash(dish?: MaterialId): void;
@@ -267,6 +268,43 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
   panels.add('menu', menu.el);
 
+  // Only a visit from Regulars gets this route. The normal till still prioritises Serve.
+  let back: HTMLButtonElement | undefined;
+  function recipeReturn(station: 'brewing' | 'cooking', from?: 'regulars'): void {
+    back?.remove();
+    back = undefined;
+    if (!from) return;
+    const panel = station === 'brewing' ? brewing.el : cooking.el;
+    const roomId = store.view.roomId;
+    const current = (): boolean => back === button && panels.open === station &&
+      h.room().id === roomId && store.view.roomId === roomId;
+    const button = textButton('Back to Regulars', () => {
+      if (!current() || button.disabled) return;
+      button.disabled = true;
+      void api.getMenu().then(rows => {
+        if (!current()) return;
+        menuRows = rows;
+        menu.setTab('menu');
+        drawMenu();
+        panels.show('menu');
+        const more = menu.el.querySelector<HTMLDetailsElement>('.menu-more');
+        const fold = menu.el.querySelector<HTMLDetailsElement>('.regulars-fold');
+        const body = menu.el.querySelector<HTMLElement>('.panel-body');
+        if (!more || !fold || !body) return;
+        more.open = fold.open = true;
+        fold.querySelector('summary')?.focus({ preventScroll: true });
+        body.scrollTop += fold.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
+      }, () => {
+        if (!current()) return;
+        button.disabled = false;
+        toast('Could not load the menu. Try again.');
+      });
+    }, 'regular-back');
+    button.style.minHeight = '44px';
+    back = button;
+    panel.querySelector('.panel-strip')?.append(button);
+  }
+
   let readyGuests: number[] = [];
   const strip = createOrdersStrip(ui, {
     onChip: (id) => h.serveTap(id),
@@ -372,7 +410,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         },
       });
     },
-    openBrewing(uid, drink) {
+    openBrewing(uid, drink, from) {
+      recipeReturn('brewing', from);
       const request = ++barrelRequest;
       eventDrinks = false;
       brewing.open(uid, drink);
@@ -385,7 +424,8 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       brewing.setBrews(store.view.brews);
       panels.show('brewing');
     },
-    openCooking(uid, recipe, ingredient) {
+    openCooking(uid, recipe, ingredient, from) {
+      recipeReturn('cooking', from);
       const request = ++stoveRequest;
       stoveEvent = false;
       cooking.setBonus(prepBonus(h.items(), h.room(), uid, store.skills));

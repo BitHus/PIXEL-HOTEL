@@ -2,29 +2,35 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { GameAPI, Guest, TavernClientEvent } from '@pixel-hotel/shared';
 import { setupStaging3d, STAGE_CARD_AT_KEY, STAGE_SEEN_KEY } from './staging3d.ts';
 import { setStageView } from './stageStore.ts';
+import { guideBlockEvents } from './guideEvents3d.ts';
 
 afterEach(() => {
   vi.unstubAllGlobals();
   setStageView(null);
 });
 
-async function fixture() {
+async function fixture(id: 'land' | 'workshop' = 'land') {
   class Node extends EventTarget {
     hidden = false;
     children: Node[] = [];
     textContent = '';
-    setAttribute() {}
+    attrs = new Map<string,string>();
+    setAttribute(k:string, v:string) { this.attrs.set(k,v); }
     append(...nodes: Node[]) { this.children.push(...nodes); }
   }
   vi.stubGlobal('document', { createElement: () => new Node() });
-  const ui = Object.assign(new Node(), { ownerDocument: { querySelector: () => null } });
+  let land = false;
+  const defaultView = new EventTarget();
+  vi.stubGlobal('window', defaultView);
+  const body = {classList:{contains:(name:string) => land && name === 'in-realm3d'}};
+  const ui = Object.assign(new Node(), { ownerDocument: { defaultView, body, querySelector: () => null } });
   const data = new Map<string,string>();
   const store = { get: (k: string) => data.get(k) ?? null, set: (k: string,v: string) => !!data.set(k,v), remove: (k: string) => { data.delete(k); } };
   let notify!: (e: TavernClientEvent) => void;
   let busy = false;
   let guests: Guest[] = [];
   const api = {
-    getStaging: async () => ({staged:true, open:['land']}),
+    getStaging: async () => ({staged:true, open:[id]}),
     getTavern: vi.fn(async () => ({guests})),
     getPlayer: async () => ({seen:{}}),
     onTavern(fn: typeof notify) { notify = fn; },
@@ -35,10 +41,15 @@ async function fixture() {
   stage.tick(1);
   const [title,ok] = [ui.children[0]!.children[1]!, ui.children[0]!.children[4]!];
   const card = ui.children[0]!;
-  expect(title.textContent).toBe('Your land');
+  if (id === 'land') expect(title.textContent).toBe('Your land');
   expect(card.hidden).toBe(false);
   return {
     api, stage, card, data, ok: () => ok.dispatchEvent(new Event('click')),
+    tips: card.children[5]!, title, how: card.children[3]!,
+    act(kind:string, onLand = true) {
+      land = onLand;
+      guideBlockEvents(kind, [], {c:1,r:2}, null);
+    },
     panel: (on:boolean) => (busy = on),
     update(...list: Partial<Guest>[]) {
       guests = list as Guest[];
@@ -46,6 +57,58 @@ async function fixture() {
     },
   };
 }
+
+it.each(['planted','harvested','broken','placed','spliced'])('folds once on %s and respects the reader afterwards', async kind => {
+  const t = await fixture();
+  const text = t.how.textContent;
+  expect(text).toContain('garden door');
+  t.act('broken',false);
+  t.act('refused');
+  expect(t.how.hidden).toBe(false);
+  t.act(kind);
+  expect(t.tips.textContent).toBe('Land tips');
+  expect(t.tips.attrs.get('aria-expanded')).toBe('false');
+  expect(t.card.children.slice(0,5).every(n => n.hidden)).toBe(true);
+  t.ok();
+  expect(t.data.size).toBe(0);
+  t.update({regular:'hob_wicket', phase:'enter'});
+  expect(t.card.hidden).toBe(true);
+  t.update();
+  t.stage.tick(2);
+  expect(t.card.hidden).toBe(false);
+  expect(t.title.hidden).toBe(true);
+  t.tips.dispatchEvent(new Event('click'));
+  t.act('harvested');
+  await t.stage.refresh();
+  t.stage.tick(3);
+  expect(t.tips.attrs.get('aria-expanded')).toBe('true');
+  expect(t.how.hidden).toBe(false);
+  expect(t.how.textContent).toBe(text);
+  t.ok();
+  expect(t.data.get(STAGE_SEEN_KEY)).toBe('land');
+});
+
+it('keeps a manual fold through panels and a manual reopen through the first action', async () => {
+  const t = await fixture();
+  t.tips.dispatchEvent(new Event('click'));
+  t.panel(true);
+  t.stage.tick(2);
+  t.panel(false);
+  t.stage.tick(3);
+  expect(t.title.hidden).toBe(true);
+  t.tips.dispatchEvent(new Event('click'));
+  t.act('planted');
+  expect(t.title.hidden).toBe(false);
+});
+
+it('leaves other New cards alone', async () => {
+  const t = await fixture('workshop');
+  t.act('harvested');
+  expect(t.title.hidden).toBe(false);
+  expect(t.tips.hidden).toBe(true);
+  t.ok();
+  expect(t.data.get(STAGE_SEEN_KEY)).toBe('workshop');
+});
 
 it('lets Hob arrive and ask before the next poll, then returns the unread card once', async () => {
   const t = await fixture();

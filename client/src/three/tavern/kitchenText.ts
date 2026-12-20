@@ -1,5 +1,9 @@
 import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel, type Player } from '@pixel-hotel/shared';
 import type { RecipeInput } from '../../ui/cookingPanel.ts';
+import { squareEnabled } from '../square/squareFlag.ts';
+
+// The square is a per-page choice. Worlds opens its stall map only after stepping outside.
+const seedStall = squareEnabled() ? getStall('seed_barrow') : null;
 
 // I2 FIRST 10 MINUTES: the stove's collect line. It names the piece the player can SEE and tap (the serving hatch; its panel is the
 // food stash) and reads right for one dish or many (it said "1 x Roasted turnip are in your bag. Put them in the food stash.").
@@ -20,8 +24,9 @@ export function ingredientHint(inputs: readonly RecipeInput[], materials?: Playe
     const seeds = materials?.[crop.seed] ?? 0;
     if (seeds > 0) return `${crop.seedName} in bag: ${seeds}. Plant on dirt or grass.`;
     if (crop.seedPrice !== null) {
-      const stall = getStall('seed_barrow');
-      if (stall) return `${crop.seedName} at ${stall.sign}.`;
+      return seedStall
+        ? `${crop.seedName} at ${seedStall.sign}. Tap Worlds outside the front door.`
+        : `${crop.seedName} in Catalog → Seeds.`;
     }
     if (crop.spliceOnly) return `Splice seeds for ${crop.name.toLowerCase()}.`;
     return `Plant a ${crop.seedName.toLowerCase()} on your land.`;

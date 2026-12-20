@@ -1,8 +1,9 @@
-import { expect, it, vi } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import type { StashSlot } from '@pixel-hotel/shared';
 import { applyChange, createNewPlayer, GUIDE_V2_NEW, getFoodType, loadStash, menuRows, setMenu, stashPieces, STASH_SLOTS, tickGuideV2, type FoodId, type Guest } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
 import { createCookingPanel } from '../../ui/cookingPanel.ts';
+import { createMenuPanel } from '../../ui/menuPanel.ts';
 import { createStashPanel } from '../../ui/stashPanel.ts';
 import { stageOpen } from '../game/stageStore.ts';
 import { audio3d } from '../audio/audio3d.ts';
@@ -14,7 +15,7 @@ vi.mock('../audio/audio3d.ts', () => ({ audio3d: { kitchenCue: vi.fn() } }));
 // Capture the real panel callbacks without mounting the DOM panels.
 vi.mock('../../ui/brewingPanel.ts', () => ({ createBrewingPanel: vi.fn(() => ({})) }));
 vi.mock('../../ui/cookingPanel.ts', () => ({ createCookingPanel: vi.fn(() => ({})), cookTimeText: (ms: number) => `${ms} ms` }));
-vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: () => ({}) }));
+vi.mock('../../ui/menuPanel.ts', () => ({ createMenuPanel: vi.fn(() => ({})) }));
 vi.mock('../../ui/ordersStrip.ts', () => ({ createOrdersStrip: () => ({}) }));
 vi.mock('../../ui/tapsPanel.ts', () => ({ createTapsPanel: () => ({}) }));
 vi.mock('../../ui/stashPanel.ts', () => ({ createStashPanel: vi.fn(() => ({})) }));
@@ -428,4 +429,93 @@ it('shows seasonal follow-ups only after the open barrel confirms the event', as
   host.openBrewing(5);
   await Promise.resolve();
   expect(barrel.eventDrinks?.()).toBe(false);
+});
+
+afterEach(() => { vi.unstubAllGlobals(); });
+
+function regularTrip() {
+  const state = createNewPlayer();
+  const buttons: HTMLButtonElement[] = [];
+  vi.stubGlobal('document', { createElement: () => {
+    const b = Object.assign(new EventTarget(), {
+      disabled: false, style: {}, remove() { buttons.splice(buttons.indexOf(b as unknown as HTMLButtonElement), 1); },
+      click() { b.dispatchEvent(new Event('click')); },
+    });
+    return b;
+  } });
+  const panels = { open: '', add: vi.fn(), show: vi.fn((name: string) => { panels.open = name; }) };
+  const stationary = () => ({
+    el: { querySelector: (s: string) => s === '.panel-strip' ? { append: (b: HTMLButtonElement) => buttons.push(b) } : null },
+    refresh: vi.fn(), setBonus: vi.fn(), setCooks: vi.fn(), setBrews: vi.fn(), open: vi.fn(), focusRecipe: vi.fn(),
+  });
+  vi.mocked(createCookingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createCookingPanel>);
+  vi.mocked(createBrewingPanel).mockReturnValueOnce(stationary() as unknown as ReturnType<typeof createBrewingPanel>);
+  const heading = { focus: vi.fn() };
+  const body = { scrollTop: 10, getBoundingClientRect: () => ({ top: 50 }) };
+  const fold = { open: false, querySelector: () => heading, getBoundingClientRect: () => ({ top: 400 }) };
+  const more = { open: false };
+  const menu = {
+    setTab: vi.fn(), update: vi.fn(),
+    el: { querySelector: (s: string) => s === '.regulars-fold' ? fold : s === '.menu-more' ? more : s === '.panel-body' ? body : null },
+  };
+  vi.mocked(createMenuPanel).mockReturnValueOnce(menu as unknown as ReturnType<typeof createMenuPanel>);
+  const api = { getMenu: vi.fn().mockResolvedValue([]), getMidwinter: vi.fn().mockResolvedValue({ open: false }),
+    startBrew: vi.fn(), startCook: vi.fn(), setMenuEntry: vi.fn() };
+  const toast = vi.fn();
+  const host = createTavernPanels({} as HTMLElement, {
+    api, panels, toast, items: () => state.items, room: () => state.rooms.find(r => r.id === state.tavern.roomId),
+    store: { view: state.tavern, inv: state.player, player: state.player },
+  } as unknown as TavernPanelHooks);
+  return { host, buttons, panels, menu, api, body, fold, more, heading, toast };
+}
+
+it.each(['cooking', 'brewing'])('returns to Regulars only after an explicit choice from %s', async station => {
+  const t = regularTrip();
+  if (station === 'cooking') t.host.openCooking(3, 'potato_stew', undefined, 'regulars');
+  else t.host.openBrewing(4, 'root_ale', 'regulars');
+  expect(t.buttons).toHaveLength(1);
+  expect(t.panels.open).toBe(station);
+  expect(t.api.getMenu).not.toHaveBeenCalled();
+  t.buttons[0]!.click();
+  t.buttons[0]!.click();
+  await Promise.resolve();
+  expect(t.api.getMenu).toHaveBeenCalledTimes(1);
+  expect(t.panels.open).toBe('menu');
+  expect(t.menu.setTab).toHaveBeenCalledWith('menu');
+  expect(t.more.open && t.fold.open).toBe(true);
+  expect(t.body.scrollTop).toBe(344);
+  expect(t.heading.focus).toHaveBeenCalledWith({ preventScroll: true });
+  expect(t.api.startBrew).not.toHaveBeenCalled();
+  expect(t.api.startCook).not.toHaveBeenCalled();
+  expect(t.api.setMenuEntry).not.toHaveBeenCalled();
+});
+
+it('leaves normal, hatch and harvest visits alone, including a delayed return after reopening', async () => {
+  const t = regularTrip();
+  t.host.openCooking(3, 'potato_stew', undefined, 'regulars');
+  t.buttons[0]!.click();
+  t.panels.open = '';
+  t.host.openCooking(3, 'potato_stew');
+  await Promise.resolve();
+  expect(t.panels.open).toBe('cooking');
+  expect(t.buttons).toHaveLength(0);
+  t.host.openBrewing(4, 'root_ale');
+  t.host.openCooking(3, undefined, 'turnip');
+  expect(t.buttons).toHaveLength(0);
+  expect(t.menu.setTab).not.toHaveBeenCalled();
+});
+
+it('allows retry and respects closing the barrel while the request is pending', async () => {
+  const t = regularTrip();
+  t.host.openBrewing(4, 'root_ale', 'regulars');
+  t.api.getMenu.mockRejectedValueOnce(new Error('offline'));
+  t.buttons[0]!.click();
+  await Promise.resolve();
+  expect(t.buttons[0]!.disabled).toBe(false);
+  expect(t.toast).toHaveBeenCalledOnce();
+  t.buttons[0]!.click();
+  t.panels.open = '';
+  await Promise.resolve();
+  expect(t.panels.open).toBe('');
+  expect(t.menu.setTab).not.toHaveBeenCalled();
 });

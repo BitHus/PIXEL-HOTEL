@@ -9,6 +9,7 @@ import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, ty
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageOpen } from './stageStore.ts';
+import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 
 export const STAGE_SEEN_KEY = 'pixel-hotel.stage-seen';
 /** A3: when the last New card was closed (Date.now ms, device storage): one card per gap, also across reloads. */
@@ -82,11 +83,36 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   const how = el('div', 'stage3d-how');
   const ok = el('button', 'btn stage3d-ok', 'Got it');
   ok.type = 'button';
-  card.append(tag, title, line, how, ok);
+  const tips = el('button', 'btn stage3d-tips');
+  tips.type = 'button';
+  card.append(tag, title, line, how, ok, tips);
   h.ui.append(card);
   let showing: StageId | null = null;
+  // Only the first successful land action folds the explanation. A manual choice
+  // lasts across actions, panels and visiting guests. Only Got it counts as read.
+  let landFolded: boolean | undefined;
+  const drawTips = (): void => {
+    const folded = showing === 'land' && landFolded === true;
+    tips.hidden = showing !== 'land';
+    tips.textContent = folded ? 'Land tips' : 'Hide tips';
+    tips.setAttribute('aria-expanded', String(!folded));
+    card.setAttribute('data-folded', String(folded));
+    for (const part of [tag, title, line, how, ok]) part.hidden = folded;
+  };
+  tips.addEventListener('click', () => {
+    if (showing !== 'land' || card.hidden) return;
+    landFolded = !landFolded;
+    drawTips();
+  });
+  h.ui.ownerDocument.defaultView?.addEventListener(GUIDE_EVENT, e => {
+    if (landFolded !== undefined || seen.includes('land') || !h.ui.ownerDocument.body.classList.contains('in-realm3d')) return;
+    const { name } = (e as CustomEvent<GuideEventDetail>).detail;
+    if (!['block_punched', 'block_placed', 'plant_planted', 'splice_done', 'plant_harvested'].includes(name)) return;
+    landFolded = true;
+    if (showing === 'land') drawTips();
+  });
   ok.addEventListener('click', () => {
-    if (showing === null || card.hidden) return;
+    if (showing === null || card.hidden || ok.hidden) return;
     seen = [...seen, showing];
     h.store.set(STAGE_SEEN_KEY, seen.join(','));
     lastAt = clock();
@@ -124,6 +150,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       setStageView(v);
       // A fresh staged game (nothing open yet) starts the shown list again (a tester's second new game on this device).
       if (v.staged && v.open.length === 0 && seen.length > 0) {
+        landFolded = undefined;
         seen = [];
         h.store.set(STAGE_SEEN_KEY, '');
         lastAt = null;
@@ -165,6 +192,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     title.textContent = s.title;
     line.textContent = s.line;
     how.textContent = s.how;
+    drawTips();
     card.hidden = false;
   };
 

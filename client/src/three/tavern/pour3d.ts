@@ -13,7 +13,6 @@ import { createPourControl } from '../../game/pourControl.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { itemColor } from '../core/itemColor.ts';
 import { haptic } from '../core/haptics3d.ts';
-import { moneyFly } from '../fx/moneyFly3d.ts';
 import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
 import { pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
@@ -229,8 +228,6 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       if (g === 'perfect') {
         haptic('perfect');
         feelBlink('perfect'); // D18 T10: a warm flash and a blink of slow motion
-        // LF3: the tip is paid on delivery; the next payment's coins land rich (a coin shower, a longer pill bump).
-        moneyFly().markTip();
       }
       // LF3 POUR MOMENT: the gauge holds RESULT_MS on its last spot: the glass squashes and settles, foam flecks fly from the rim.
       resultUntil = performance.now() + RESULT_MS;

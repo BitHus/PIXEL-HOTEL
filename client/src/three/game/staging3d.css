@@ -57,3 +57,22 @@
 }
 /* T13B-8 (tester 13 Dec B): while the guide shows, its pill (56 + 44 px) lay over the card's top-left: the card starts under the pill. */
 #ui.g2-on .stage3d.ui-panel { top: calc(56px + 44px + 10px + env(safe-area-inset-top)); }
+
+/* Keep the middle of the screen and the route to the gem counter clear. */
+#ui .stage3d > [hidden] { display: none; }
+#ui .stage3d-tips.btn {
+  min-height: 44px;
+  margin: 10px 0 0 8px;
+  padding-inline: 10px;
+  font: 14px var(--font), sans-serif;
+}
+#ui .stage3d.ui-panel[data-folded="true"] {
+  left: calc(10px + env(safe-area-inset-left));
+  transform: none;
+  width: max-content;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+}
+#ui .stage3d[data-folded="true"] .stage3d-tips.btn { margin: 0; }
