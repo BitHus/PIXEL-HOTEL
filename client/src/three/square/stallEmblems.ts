@@ -382,7 +382,7 @@ function boardGrid(shape: BoardShape, field: PaletteName, ring: PaletteName): Fi
   const g = grid(BOARD, BOARD);
   const mask = g.map((row, y) => row.map((_, x) => inBoard(shape, x, y)));
   // Chebyshev depth from the outside (so diagonals keep an even frame).
-  const depth = mask.map((row) => row.map((m) => (m ? 99 : 0)));
+  const depth: number[][] = mask.map((row) => row.map((m) => (m ? 99 : 0)));
   for (let pass = 1; pass < 6; pass++)
     for (let y = 0; y < BOARD; y++)
       for (let x = 0; x < BOARD; x++) {
