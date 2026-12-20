@@ -14,7 +14,7 @@ import { prepPreview } from './prepPreview.ts';
 import { U } from '../kit.ts';
 import * as THREE from 'three';
 import {
-  ANOTHER_ONE_MS, canPickUp, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
+  ANOTHER_ONE_MS, canPickUp, isPublicRoomId, countInInventory, fitsRoomKind, getFurnitureType, nextCopySpot, nextInventoryUid, sidePoint, WALL_BAND, wallStartSpot,
   type Bonuses, type FurnitureItem, type ItemsResult, type PlacingSession, type Point, type Room, type SideWall,
 } from '@pixel-hotel/shared';
 import { createBuildMode } from '../../ui/buildMode.ts';
@@ -104,6 +104,8 @@ export function bagItemsStale(known: readonly FurnitureItem[], bag: readonly Fur
 export function setupBuild3d(h: Build3dHooks) {
   const { api, view, toast } = h;
   let all: FurnitureItem[] = [];
+  // TESTER 20 DEC B #4: true while the room on screen is a public data room (negative id): nothing there is the player's to edit.
+  let publicHere = isPublicRoomId(view.room.id);
   // FP1: the last pointer was a finger (the dragged piece then shows above the thumb).
   let touch = false;
   window.addEventListener('pointerdown', (e) => (touch = e.pointerType === 'touch'), { capture: true });
@@ -249,6 +251,8 @@ export function setupBuild3d(h: Build3dHooks) {
 
   const build = createBuildMode(h.ui, {
     onChange: (on) => {
+      // TESTER 20 DEC B #4: a public room (the Grand Hotel lobby, a landing: negative ids) has no build mode, not even by the B key.
+      if (on && publicHere) return void build.set(false);
       if (!on) {
         autoBuild = false;
         placer.cancel();
@@ -368,7 +372,7 @@ export function setupBuild3d(h: Build3dHooks) {
   /** Starts placing a bag item of this type (from the hotbar, the bag or a first purchase). D21: `ready` = a ghost already planned (Another one). */
   const startPlacing = (typeId: string, ready?: PlacingSession): boolean => {
     const type = getFurnitureType(typeId);
-    if (h.away?.()) {
+    if (h.away?.() || publicHere) {
       toast(`${type.name} goes in your tavern or room.`);
       return false;
     }
@@ -479,6 +483,11 @@ export function setupBuild3d(h: Build3dHooks) {
       pieces.close();
       focus = null;
       grid.setRoom(room);
+      // TESTER 20 DEC B #4: the public pieces are not the player's: no Build button there (inline display, so the square's own
+      // button.hidden switch in main.ts stays independent).
+      publicHere = isPublicRoomId(room.id);
+      if (publicHere) build.set(false);
+      build.button.style.display = publicHere ? 'none' : '';
     },
     /** True while taps and presses belong to building (no walking). */
     get busy(): boolean {

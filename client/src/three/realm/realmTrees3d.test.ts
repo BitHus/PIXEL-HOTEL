@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { REALM_CHUNK, realmLandmarks, type RealmTreeView } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
 import { treeVariation } from '../models/trees.ts';
-import { CHOP_REPEAT_MS, choppingTool, fallEase, fallMatrix, giantTreeKey, jiggleLean, markGiant, lookKeyOf, treeChunkBoxes, treeRayHit, treeSignature, treesByLook, trunkCellsOf, VIEW_CULL_PAD } from './realmTrees3d.ts';
+import { CHOP_REPEAT_MS, choppingTool, cropsNear, treesCovering, fallEase, fallMatrix, giantTreeKey, jiggleLean, markGiant, lookKeyOf, treeChunkBoxes, treeRayHit, treeSignature, treesByLook, trunkCellsOf, VIEW_CULL_PAD } from './realmTrees3d.ts';
 
 const tree = (x: number, z: number, kind = 'oak', stage: RealmTreeView['stage'] = 'grown', y = 4): RealmTreeView => ({
   key: `${x},${y},${z}`,
@@ -91,6 +91,27 @@ describe('realm trees 3D (WG2)', () => {
     expect(hit!.t).toBeLessThan(30 - 5); // the crown is hit above the host's top
     const past = new THREE.Ray(new THREE.Vector3(20.5, 30, 20.5), new THREE.Vector3(0, -1, 0));
     expect(treeRayHit(past, [t])).toBeNull();
+  });
+
+  it('TESTER 20 DEC B #5: a tree between the camera and a crop is found; one beside it or behind it is not', () => {
+    // The crop on (10, 4, 10) (plant middle 10.5, 5.3, 10.5), like the trees; the camera south and a little above.
+    const cam = new THREE.Vector3(10.5, 9, 24);
+    const crop = { x: 10.5, y: 5.3, z: 10.5 };
+    const front = tree(10, 14); // on the line from the camera to the crop
+    const beside = tree(20, 14);
+    const behind = tree(10, 6);
+    const hid = treesCovering(cam, [crop], [front, beside, behind]);
+    expect(hid.has(front.key)).toBe(true);
+    expect(hid.has(beside.key)).toBe(false);
+    expect(hid.has(behind.key)).toBe(false);
+    expect(treesCovering(cam, [], [front]).size).toBe(0);
+  });
+
+  it('TESTER 20 DEC B #5: cropsNear keeps the plants near the avatar, nearest first, as plant middles', () => {
+    const plants = { '3,4,3': {}, '1,4,1': {}, '40,4,40': {} };
+    const pts = cropsNear(plants, { x: 0, y: 5, z: 0 });
+    expect(pts).toEqual([{ x: 1.5, y: 5.3, z: 1.5 }, { x: 3.5, y: 5.3, z: 3.5 }]);
+    expect(cropsNear(plants, null)).toEqual([]);
   });
 
   it('the empty hand (or an axe) chops; blocks and seeds do not', () => {

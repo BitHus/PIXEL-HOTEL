@@ -12,6 +12,7 @@ import {
   REALM_CHUNK,
   realmKey,
   realmLandmarks,
+  parseRealmKey,
   setRealmTrunks,
   withFrontWall,
   type BlockResult,
@@ -188,6 +189,55 @@ export function treeRayHit(ray: THREE.Ray, trees: readonly RealmTreeView[]): { t
   return best;
 }
 
+/** TESTER 20 DEC B #5: a tree between the camera and a crop near the avatar is drawn see-through this much (look only). */
+export const SEE_THROUGH_OPACITY = 0.28;
+/** The crop point counts as covered only when the tree is hit this far (units) before it (the crop's own leaves never count). */
+const COVER_MARGIN = 0.3;
+
+/**
+ * TESTER 20 DEC B #5 (a ripe crop hid behind a tree): the keys of the trees whose trunk or crown lies between the camera and any of
+ * `points` (world units). Pure on its inputs.
+ */
+export function treesCovering(cam: THREE.Vector3, points: readonly { x: number; y: number; z: number }[], trees: readonly RealmTreeView[]): Set<string> {
+  const out = new Set<string>();
+  if (points.length === 0 || trees.length === 0) return out;
+  const r = new THREE.Ray();
+  const to = new THREE.Vector3();
+  for (const p of points) {
+    to.set(p.x, p.y, p.z).sub(cam);
+    const dist = to.length();
+    if (dist < 1e-3) continue;
+    r.set(cam, to.divideScalar(dist));
+    for (const tr of trees) {
+      if (out.has(tr.key)) continue;
+      // A cheap skip: a tree farther along the ray than the point (or behind the camera) can never cover it.
+      const along = (tr.x + 0.5 - cam.x) * r.direction.x + (tr.y + 1 - cam.y) * r.direction.y + (tr.z + 0.5 - cam.z) * r.direction.z;
+      if (along < -4 || along > dist + 4) continue;
+      const hit = treeRayHit(r, [tr]);
+      if (hit && hit.t < dist - COVER_MARGIN) out.add(tr.key);
+    }
+  }
+  return out;
+}
+
+/** TESTER 20 DEC B #5: crops this near the avatar (blocks, flat distance) are kept seen; at most CROPS_SEEN_MAX, the nearest first. */
+export const CROPS_SEEN_RADIUS = 8;
+const CROPS_SEEN_MAX = 24;
+
+/** The middle of each plant (world units) within CROPS_SEEN_RADIUS of the avatar's cell, the nearest first. Pure. */
+export function cropsNear(plants: Readonly<Record<string, unknown>>, at: RealmCell | null): { x: number; y: number; z: number }[] {
+  if (!at) return [];
+  const out: { x: number; y: number; z: number; d: number }[] = [];
+  for (const k of Object.keys(plants)) {
+    const c = parseRealmKey(k);
+    if (!c) continue;
+    const d = Math.hypot(c.x - at.x, c.z - at.z);
+    if (d <= CROPS_SEEN_RADIUS) out.push({ x: c.x + 0.5, y: c.y + 1.3, z: c.z + 0.5, d });
+  }
+  out.sort((a, b) => a.d - b.d);
+  return out.slice(0, CROPS_SEEN_MAX).map(({ x, y, z }) => ({ x, y, z }));
+}
+
 export interface RealmTrees3dHooks {
   api: GameAPI;
   scene: THREE.Scene;
@@ -212,6 +262,8 @@ export interface RealmTrees3dHooks {
   reducedMotion(): boolean;
   /** G2-1: the realm's shared view test (realmCull.ts RealmView.needs); absent = the old frustum-only chunk test. */
   view?(): ((box: THREE.Box3, casts: boolean) => boolean) | null;
+  /** TESTER 20 DEC B #5: the crop points (world units) that must stay seen; a tree in front of one is drawn see-through. Optional. */
+  keepSeen?(): readonly { x: number; y: number; z: number }[];
 }
 
 interface Placed {
@@ -238,6 +290,12 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   group.name = 'realmTrees';
   h.scene.add(group);
   const meshes = new Map<string, THREE.InstancedMesh>();
+  // TESTER 20 DEC B #5: the see-through trees (in front of a crop near the avatar), one InstancedMesh per look with a faded copy of the
+  // shared tree material (same sway shader). They are left out of the solid meshes and out of the tap test.
+  const fadedMeshes = new Map<string, THREE.InstancedMesh>();
+  let faded = new Set<string>();
+  let fadedSig = '';
+  let fadedMat: THREE.MeshStandardMaterial | null = null;
   const placed = new Map<string, Placed>();
   const jiggles = new Map<string, number>();
   const falls: Fall[] = [];
@@ -278,6 +336,39 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
     return m;
   }
 
+  function fadedMaterial(): THREE.MeshStandardMaterial {
+    if (fadedMat) return fadedMat;
+    const base = treeMaterial();
+    const m = base.clone();
+    m.onBeforeCompile = base.onBeforeCompile; // the sway (clone() does not carry it)
+    m.customProgramCacheKey = () => 'tree-sway-faded-1';
+    m.transparent = true;
+    m.opacity = SEE_THROUGH_OPACITY;
+    m.depthWrite = false;
+    fadedMat = m;
+    return m;
+  }
+
+  function fadedMeshFor(key: string, look: TreeLookKey, n: number): THREE.InstancedMesh {
+    let m = fadedMeshes.get(key);
+    if (m && m.instanceMatrix.count >= n) return m;
+    if (m) {
+      group.remove(m);
+      m.dispose();
+    }
+    let cap = 4;
+    while (cap < n) cap *= 2;
+    m = new THREE.InstancedMesh(treeGeometry(look.kind, look.stage, look.fruit), fadedMaterial(), cap);
+    m.name = `treesFaded:${key}`;
+    m.castShadow = true; // the shadow stays: only the look of the tree in front changes
+    m.frustumCulled = false;
+    m.renderOrder = 2;
+    m.count = 0;
+    fadedMeshes.set(key, m);
+    group.add(m);
+    return m;
+  }
+
   function matrixOf(p: { tree: RealmTreeView; v: TreeVariation }, out: THREE.Matrix4, extra = 0, fall = 0): THREE.Matrix4 {
     const v = extra === 0 ? p.v : { ...p.v, lean: p.v.lean + extra };
     return treeMatrix(p.tree.x + 0.5, p.tree.y + 1, p.tree.z + 0.5, v, out, fall);
@@ -312,6 +403,25 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
   function rebuild(visible: (cx: number, cz: number) => boolean): void {
     placed.clear();
     const groups = treesByLook(trees, visible);
+    // TESTER 20 DEC B #5: the see-through ones go into their own meshes.
+    if (faded.size > 0) for (const g of groups.values()) g.trees = g.trees.filter((t) => !faded.has(t.key));
+    const fadedGroups = faded.size > 0 ? treesByLook(trees.filter((t) => faded.has(t.key)), visible) : new Map<string, { look: TreeLookKey; trees: RealmTreeView[] }>();
+    for (const [key, m] of fadedMeshes) if (!fadedGroups.has(key)) {
+      m.count = 0;
+      m.visible = false;
+    }
+    for (const [key, { look, trees: list }] of fadedGroups) {
+      const m = fadedMeshFor(key, look, list.length);
+      list.forEach((tree, i) => {
+        const v = treeVariation(tree.x, tree.z);
+        m.setMatrixAt(i, matrixOf({ tree, v }, mat4));
+        m.setColorAt(i, v.tint);
+      });
+      m.count = list.length;
+      m.visible = list.length > 0;
+      m.instanceMatrix.needsUpdate = true;
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    }
     for (const [key, m] of meshes) if (!groups.has(key)) {
       m.count = 0;
       m.visible = false;
@@ -429,14 +539,14 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
       return trees;
     },
     /** The looks drawn now (= the tree draw calls, shadows aside) and the instances (e2e, ?stats). */
-    stats(): { trees: number; looks: number; instances: number } {
+    stats(): { trees: number; looks: number; instances: number; faded: number } {
       let looks = 0;
       let instances = 0;
       for (const m of meshes.values()) if (m.visible && m.count > 0) {
         looks++;
         instances += m.count;
       }
-      return { trees: trees.length, looks, instances };
+      return { trees: trees.length, looks, instances, faded: faded.size }; // faded: TESTER 20 DEC B #5 see-through trees
     },
 
     /**
@@ -447,7 +557,8 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
       held = null;
       if (h.fishing() || !choppingTool(h.tool()) || trees.length === 0) return false;
       ray.setFromCamera(new THREE.Vector2((at.x / innerWidth) * 2 - 1, -(at.y / innerHeight) * 2 + 1), h.camera());
-      const hit = treeRayHit(ray.ray, trees);
+      // TESTER 20 DEC B #5: a see-through tree never takes the tap (the crop behind it does).
+      const hit = treeRayHit(ray.ray, faded.size > 0 ? trees.filter((t) => !faded.has(t.key)) : trees);
       if (!hit) return false;
       if (blockHit) {
         const c = new THREE.Vector3(blockHit.x + 0.5, blockHit.y + 0.5, blockHit.z + 0.5);
@@ -515,7 +626,16 @@ export function createRealmTrees3d(h: RealmTrees3dHooks) {
       if (now - lastView >= VIEW_EVERY_MS) {
         lastView = now;
         const v = chunksInView();
-        if (v.key !== viewSig) {
+        // TESTER 20 DEC B #5: which trees stand in front of a crop near the avatar (reduced motion too: this is a look, not a motion).
+        const pts = h.keepSeen?.() ?? [];
+        const cover = pts.length > 0 ? treesCovering(h.camera().position, pts, trees) : new Set<string>();
+        const fs = [...cover].sort().join('|');
+        const fadedChanged = fs !== fadedSig;
+        if (fadedChanged) {
+          fadedSig = fs;
+          faded = cover;
+        }
+        if (v.key !== viewSig || fadedChanged) {
           viewSig = v.key;
           rebuild(v.visible);
         }
