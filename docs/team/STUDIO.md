@@ -2,11 +2,13 @@
 
 ## Start and resume
 
+Local verification on 20 Dec passed all 12,257 tests, typecheck, build and four browser scripts. See tools/out/inn-verified.log. The studio runner limits Vitest concurrency to six. The phone captures cover emulated input. No real handset or online account was used. Next review the optional hearth response from tools/out/next/hearth.patch and cheerLift sources against current code. The local Herberg-luisteren.html uses the existing sound layers. The owner still needs to listen before shipping a change to that mix.
+
 On the GPT PC use tools/out/studio in the GPT workspace. Keep its parent Git storage in tools/out/inn60. Run commands below at the studio root. The outer working tree and the other manager's folders have independent work. Never clean them. Check git status -sb, git worktree list, git fetch origin, git branch -r --sort=-committerdate and git log -3 --oneline origin/main. Inspect the outer repository's branch tips read-only too. Check which changes actually reached main before starting a roadmap item.
 
 20 Dec baseline 81a021ac, SAVE 69. Local bundle setup/studio-20dec. The owner wants one combined release later. The other manager's Show Me (6b370f01) and jewel case (72a32a14, SAVE 70) are separate work. Recheck at sync. Give the guest's pending request and thanks priority over admiring a jewel. Retest both display types if the case lands.
 
-Current work is RB4 and BIG-TAV-0 glass. Follow with service in the first shift, kitchen clarity and the remaining room audit. See [the roadmap](../ROADMAP.md). Stay in the tavern until its work is complete, then fishing, mining, crypt, blocks, items and clothing in that order. Record the last green commit, evidence, remaining risks and next player action at each handoff.
+Local c4a8e604 passed 12,239 tests plus service and plinth checks. The next batch combines a dry tap with preparing a favourite for tonight and clearance for the stove. Follow with the first shift through payment, kitchen clarity and the remaining room audit. See [the roadmap](../ROADMAP.md). Stay in the tavern until its work is complete, then fishing, mining, crypt, blocks, items and clothing in that order. Record the last green commit, evidence, remaining risks and next player action at each handoff.
 
 ## One game
 
@@ -22,10 +24,14 @@ Start with [the five studies and play checks](../COMBO-COVERAGE.md), [tavern fee
 
 For a new place, compare the doorway and return trip side by side. Walk there via the square and back on desktop and touch. Keep doll scale, camera angle, lighting logic, movement, bag, hotbar and controls. Turn, open and close the bag and use the destination. Avoid a separate interface for the same action.
 
+## Team view
+
+Run node tools/team-code.mjs for six local source panes. Keys 1 to 6 expand, brackets switch files, arrows scroll, 0 returns, Q exits. Green marks saved edits observed since startup. The status line is the last report by role. Keep file assignments in tools/team-code.mjs current as tasks move. From the studio root use node tools/team.mjs ROLE bezig "short task" and replace bezig with klaar, wacht or fout when the status changes. Roles are manager, art, release (gameplay), motion, ui and tester. The viewer reads local files. It has no access to private conversations. Run only one browser suite at a time on this PC.
+
 ## Checks and release
 
 - Install with npm ci in a clean checkout and install Playwright Chromium if missing. npm run dev serves the game at /three.html.
-- Run npm run studio:check for the full check and both browser scripts in series. Inspect tools/out/studio-play and the plinth captures. Phone emulation still needs a real device pass for performance.
+- Run npm run studio:check for the full check and four browser scripts in series. Inspect tools/out/studio-play, studio-plinth, studio-dry and studio-tonight. The disposable brew fixture advances a timer after the player starts brewing. The evening fixture uses Monday UTC to verify known guests and filtered favourites. Phone emulation still needs a real device pass for performance.
 - Run node tools/studio-live.mjs to check public HTTP, client metadata, health and SAVE before release. During a release compare the actual asset hash with --client and the server commit with --server only when the server was deployed.
 - On release, stage only reviewed paths. Check git diff --cached --check and the complete diff against origin/main. Exclude scratch output and other teams' work. No server, SAVE or API changes in this client bundle.
 - Run npm run check before and after a clean fetch and rebase on origin/main. Repeat affected browser checks. If main moved review the delta again. Stop on failure or conflicts. Never force push. Push the reviewed commit to main and back up cloud/gpt-1 only by fast forward.

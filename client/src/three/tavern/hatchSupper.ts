@@ -1,6 +1,6 @@
 import {
   cookOf, cookReady, getFurnitureType, isFoodId, recalled, stashFor, stashSlotOf,
-  type FurnitureItem, type Inventory, type TavernClientEvent, type TavernView,
+  type FoodId, type FurnitureItem, type Inventory, type TavernClientEvent, type TavernView,
 } from '@pixel-hotel/shared';
 import { stoveRecipes } from '../../ui/fishSupper.ts';
 
@@ -16,6 +16,10 @@ export function hatchSupper(
   if (dry.kind !== 'stash' || !isFoodId(item) || bag[item] || stashFor(view.stash, item)
     || stashSlotOf(view.stash, uid, slot) || recalled(view.lastLoaded, 'stash', uid, slot) !== item
     || !items.some(i => i.roomId === view.roomId && i.uid === uid && getFurnitureType(i.typeId).stash)) return null;
+  return stoveVisit(item, items, view, bag, now);
+}
+
+export function stoveVisit(item: FoodId, items: readonly FurnitureItem[], view: Pick<TavernView, 'roomId' | 'cooks'>, bag: Inventory['materials'], now: number) {
   const stoves = items.filter(i => i.roomId === view.roomId && getFurnitureType(i.typeId).cooks);
   const batch = view.cooks.filter(c => c.food === item && stoves.some(s => s.uid === c.stoveUid))
     .sort((a, b) => a.readyAt - b.readyAt)[0];

@@ -26,12 +26,13 @@ export interface TavernPanels {
   readonly readyGuests: readonly number[];
   readonly nextGuestId: number | null;
   panels: Panels;
-  openBrewing(barrelUid: number): void;
+  openBrewing(barrelUid: number, drink?: DrinkId): void;
   openCooking(stoveUid: number, recipe?: FoodId, ingredient?: MaterialId): void;
   setGardenWalk(available: () => boolean, walk: () => void): void;
   openTaps(): void;
   openStash(): void;
   openMenu(): void;
+  enableItem(id: MaterialId): void;
   collected(batch: { drink: MaterialId; mugs: number } | { food: FoodId; qty: number }): void;
   /** Redraw what is open and the orders strip (`pouringId`: the guest the avatar waits to pour for). */
   sync(pouringId: number | null): void;
@@ -40,6 +41,7 @@ export interface TavernPanels {
 }
 
 export interface TavernPanelHooks {
+  collectBrew: GameAPI['collectBrew'];
   api: GameAPI;
   store: TavernStore;
   room: () => Room;
@@ -49,6 +51,7 @@ export interface TavernPanelHooks {
   /** The same as tapping that guest (pour or carry). */
   serveTap(guestId: number): void;
   emptyDish?: import('../../ui/stashPanel.ts').StashHooks['emptyDish'];
+  emptyTap?(uid: number, slot: number, item: MaterialId, seasonal: boolean): { label: string; run(): void } | undefined;
   brewTrip?(drink: DrinkId, seasonal: boolean): (() => void) | undefined;
   carryBatch(item: FoodId | DrinkId, qty: number): void;
   /** The page's one set of panels (one open at a time). */
@@ -92,7 +95,7 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         await after();
       }),
     collect: (barrelUid) =>
-      void api.collectBrew(barrelUid).then(async (r) => {
+      void h.collectBrew(barrelUid).then(async (r) => {
         if (r) tp.collected(r);
         // GP3-2: the panel stays open so Again can repeat the brew in one tap.
         await after();
@@ -143,7 +146,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   });
   panels.add('cooking', cooking.el);
 
+  let tapEvent = false;
+  let tapRequest = 0;
   const taps = createTapsPanel(ui, {
+    emptyTap: (uid, slot, item) => h.emptyTap?.(uid, slot, item, tapEvent),
     load: (standUid, slot, drink, qty) =>
       void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {
         if (ok) guideEvent('tap_loaded'); // FIRST HOUR A2: the guide's "Put the mugs on the tap" step
@@ -291,10 +297,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
   });
 
-  const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills));
+  const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills), store.view.lastLoaded);
   const drawStash = (): void => stash.update(stashPieces(h.items(), store.view.roomId).map((i) => i.uid), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu());
 
   const tp: TavernPanels = {
+    enableItem(id) { void changeMenu(id, { on: true }); },
     setGardenWalk(available, walk) { garden = { available, walk }; },
     get readyGuests() { return readyGuests; },
     get nextGuestId() { return strip.nextGuestId; },
@@ -330,10 +337,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         },
       });
     },
-    openBrewing(uid) {
+    openBrewing(uid, drink) {
       const request = ++barrelRequest;
       eventDrinks = false;
-      brewing.open(uid);
+      brewing.open(uid, drink);
       brewing.refresh(store.inv.materials);
       void api.getMidwinter().then((v) => {
         if (request !== barrelRequest || !v.open || panels.open !== 'brewing' || brewing.barrelUid !== uid) return;
@@ -360,8 +367,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }).catch(() => {});
     },
     openTaps() {
+      const request = ++tapRequest;
+      tapEvent = false;
       drawTaps();
       panels.show('taps');
+      void api.getMidwinter().then(v => {
+        if (!v.open || request !== tapRequest || panels.open !== 'taps') return;
+        tapEvent = true;
+        drawTaps();
+      }).catch(() => {});
     },
     openStash() {
       hatchRows = [];

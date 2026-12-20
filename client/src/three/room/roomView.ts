@@ -15,6 +15,7 @@ import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, prepTableHides
 import { staffFacingYaw } from './staffFacing.ts';
 import { barFront } from './barFront.ts';
 import { barSteps, barStepMeshes, BAR_STEP_Y, type BarStep } from './barStep.ts';
+import type { YieldBox } from './shell/shellKit.ts';
 import { tavernLeanOn } from './shell/shellFlags.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
@@ -96,6 +97,8 @@ function occluderPartsOf(model: THREE.Object3D): Box3u[] {
 export class RoomView3d {
   readonly group = new THREE.Group();
   world: World;
+  /** Reuse the shell's world-space model bounds for seasonal dressing. */
+  shellBoxes: readonly YieldBox[] = [];
   doors: THREE.Group;
   /** `tall` = a fade candidate (a floor piece with a part that can hide the avatar); `parts` = those parts' boxes, measured once when the model is built. */
   private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; side: WallSide; typeId: string; tall: boolean; parts: Box3u[] }>();
@@ -254,6 +257,7 @@ export class RoomView3d {
       this.group.add(this.world.group);
       this.onWorldRebuilt?.();
     }
+    this.shellBoxes = items;
     this.world.shellYield?.(items);
   }
 

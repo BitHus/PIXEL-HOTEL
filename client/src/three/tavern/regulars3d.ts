@@ -6,13 +6,14 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { guideSpeaking } from '../game/guideVoice.ts';
 import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { eveningsLabel, HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, riddleOpen, storyTold, tonightLine } from '@pixel-hotel/shared';
+import { HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, riddleOpen, storyTold } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { hushLine } from './lineTurn.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
-import { heartsUpText, keepsakeText, regularArrivalText, regularRowEveningText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
+import { heartsUpText, keepsakeText, regularArrivalText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
+import { createTonightList, showTonightFaces, type PrepareFavourite } from './tonight.ts';
 import { type Box, tagDodgeX } from './tagDodge.ts';
 import type { TavernStore } from './tavernStore.ts';
 
@@ -25,6 +26,7 @@ export interface Regulars3dHooks {
   headOf(id: number): THREE.Vector3 | null;
   /** The ids guests can order now (menu rows on and in stock). */
   menuIds(): string[];
+  prepareFavourite?: PrepareFavourite;
   /** TAVERN 19 DEC C: screen rects (viewport CSS px) a tag keeps clear of (the pour gauge); a tag slides aside or hides (tagDodge.ts). */
   avoid?(): readonly Box[];
 }
@@ -155,6 +157,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   h.store.onChange(sync);
   sync();
 
+  const drawRegulars = createTonightList();
   /** The "Regulars" fold in the bar's Menu panel (menuGroups3d puts it after the renown row). */
   const decorateMenu = (panel: HTMLElement): void => {
     const list = panel.querySelector('.catalog-list');
@@ -164,14 +167,25 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       fold = document.createElement('details');
       fold.className = 'menu-fold regulars-fold';
       fold.append(document.createElement('summary'), el('div', 'regulars-list'));
+      // Only a newly opened fold moves the menu. Leave the player's scroll alone on later refreshes.
+      const details = fold;
+      details.addEventListener('toggle', () => {
+        if (!details.open) return;
+        showTonightFaces(details);
+        const tonight = details.querySelector('.regulars-tonight');
+        const body = details.closest<HTMLElement>('.panel-body');
+        if (!tonight || !body || !body.clientHeight) return;
+        const panel = body.getBoundingClientRect();
+        // Keep both the heading and actions outside the 16px scroll fades.
+        if (tonight.getBoundingClientRect().bottom > panel.bottom - 16) {
+          body.scrollTop += details.getBoundingClientRect().top - panel.top - 16;
+        }
+      });
       list.parentElement.insertBefore(fold, list);
     }
     const rows = regularRows(h.store.player.seen, h.menuIds());
     fold.querySelector('summary')!.textContent = regularsFoldTitle(rows);
-    // Slice B: who comes tonight (met regulars only; the rules clock is UTC, the client passes its own time) and each met regular's evenings.
-    const tonight = tonightLine(Date.now(), h.store.player.seen);
-    const items = rows.map((r) => el('div', `catalog-sub regular-row${r.met ? '' : ' unmet'}${r.favOnMenu ? ' on-menu' : ''}`, regularRowEveningText(r, eveningsLabel(regularOf(r.id) ?? {}))));
-    fold.querySelector('.regulars-list')!.replaceChildren(...(tonight ? [el('div', 'catalog-sub regulars-tonight', tonight)] : []), ...items);
+    drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, h.prepareFavourite);
   };
 
   /** TAVERN 19 DEC B: puts (or clears) the line in a guest's tag. */

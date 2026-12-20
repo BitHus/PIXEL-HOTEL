@@ -8,7 +8,7 @@ import { hex, mat } from '../kit.ts';
 import { innDoorCells } from '../room/doorCells.ts';
 import { backBarBays } from '../room/shell/backBar.ts';
 import { shellOn } from '../room/shell/shellFlags.ts';
-import { SHELL_DEPTH } from '../room/shell/shellKit.ts';
+import { overlaps, SHELL_DEPTH, type YieldBox } from '../room/shell/shellKit.ts';
 import { shellPlan, type ShellPlan } from '../world.ts';
 
 /** Pine beads per wall cell and the swag shape (world units; the wall top is 2.3, its trim starts at 2.18). */
@@ -28,17 +28,25 @@ const LOWER_DOT = 0.18;
  * vanished into the hood's side; now it ends at the chimney breast on each side. `hearth` = the columns the world really built the hearth in
  * (it gives way to wall items and the stove: the world's shellKey); absent = the plan for the bare room. Pure.
  */
-export function garlandCells(room: Room, hearth?: readonly number[]): { c: number; r: number }[] {
+export function garlandCells(room: Room, hearth?: readonly number[], boxes: readonly YieldBox[] = []) {
   const on = (c: number, r: number): boolean => rectInsideFloor(room, { x: c * BUILD_CELL, y: r * BUILD_CELL, w: BUILD_CELL, h: BUILD_CELL });
   const doors = innDoorCells(room);
   const kitchen = kitchenRoomRect(room);
   const fire = !kitchen || !shellOn() ? [] : (hearth ?? shellPlan(room).kitchen?.hearth ?? []);
   for (const c of fire) doors.add(`${c},${kitchen!.y / BUILD_CELL}`);
-  const out: { c: number; r: number }[] = [];
+  const bays = shellOn() ? backBarBays(room) : [];
+  const out: { c: number; r: number; cabinet: boolean }[] = [];
   const cols = Math.ceil(room.w / BUILD_CELL);
   const rows = Math.ceil(room.h / BUILD_CELL);
   for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
-    if (on(c, r) && !on(c, r - 1) && !doors.has(`${c},${r}`)) out.push({ c, r });
+    if (!on(c, r) || on(c, r - 1) || doors.has(`${c},${r}`)) continue;
+    const cabinet = bays.some(bay => bay.z === r && Math.abs(c + 0.5 - bay.x) <= (bay.wide ? 0.5 : 0));
+    // Keep a complete loop or none. Include the pine tips, hanging bulbs and the bend up to a cabinet.
+    const span = {
+      minX: c - 0.08, maxX: c + 1.08, minY: cabinet ? 1.98 : TOP_Y - SAG - 0.12, maxY: cabinet ? 2.3 : TOP_Y + 0.1,
+      minZ: r + OFF_Z - 0.1, maxZ: r + (cabinet ? CABINET_Z : OFF_Z) + 0.1,
+    };
+    if (!boxes.some(b => overlaps(b, span))) out.push({ c, r, cabinet });
   }
   return out;
 }
@@ -53,6 +61,8 @@ const BULB_COLORS = [hex('gold'), hex('crimson'), hex('butter')];
 export class WinterGarland3d {
   private readonly group = new THREE.Group();
   private key = '';
+  private boxes?: readonly YieldBox[];
+  private runs = '';
   private on = false;
   private shown = true;
 
@@ -79,36 +89,43 @@ export class WinterGarland3d {
   }
 
   private clear(): void {
-    for (const o of this.group.children) (o as THREE.InstancedMesh).geometry?.dispose();
+    for (const child of this.group.children) {
+      const mesh = child as THREE.InstancedMesh;
+      mesh.dispose();
+      mesh.geometry.dispose();
+      if (mesh.material instanceof THREE.MeshBasicMaterial) mesh.material.dispose();
+    }
+    this.boxes = undefined;
+    this.runs = '';
     this.group.clear();
     this.key = '';
   }
 
-  /** Rebuilds when the tavern's shape or level changed. */
-  sync(): void {
+  /** The room replaces its bounds on edits. Rebuild only when the visible loops change. */
+  sync(boxes?: readonly YieldBox[]): void {
     if (!this.on) return;
     const room = this.room();
     if (room.kind !== 'shop') return this.clear();
     const hearth = this.hearth?.();
     const key = `${room.id}:${room.shape}:${room.level}:${room.w}x${room.h}:${!!room.backRooms}:${!!room.annexAbove}:${hearth?.join() ?? ''}`;
-    if (key === this.key) return;
-    this.clear();
+    if (key === this.key && this.boxes === boxes) return;
+    const run = garlandCells(room, hearth, boxes);
+    const signature = run.map(({ c, r, cabinet }) => `${c},${r},${+cabinet}`).join(';');
+    const changed = this.runs !== signature;
+    if (changed) this.clear();
     this.key = key;
-    const cells = garlandCells(room, hearth);
-    if (!cells.length) return;
-    const bays = shellOn() ? backBarBays(room) : [];
-    const run = cells.map(({ c, r }) => ({
-      c, r, cabinet: bays.some(bay => bay.z === r && Math.abs(c + 0.5 - bay.x) <= (bay.wide ? 0.5 : 0)),
-    }));
+    this.boxes = boxes;
+    this.runs = signature;
+    if (!changed || !run.length) return;
     // At a shared edge only, curve the strand forward through the gap beside the cabinet.
     // Never bridge an open doorway. Keep the two original instanced draws.
     const bends = run.filter(({ c, r, cabinet }, i) => {
       const prev = run[i - 1];
       return prev && prev.r === r && prev.c + 1 === c && prev.cabinet !== cabinet;
     });
-    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), cells.length * BEADS + bends.length * 2);
+    const beads = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.075, 0), mat('pine'), run.length * BEADS + bends.length * 2);
     const bulbMat = new THREE.MeshBasicMaterial({ color: 0xffffff }); // unlit: each bulb glows in its own instance colour
-    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), bulbMat, cells.length * 2);
+    const bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 6, 4), bulbMat, run.length * 2);
     const m4 = new THREE.Matrix4();
     const q = new THREE.Quaternion();
     const e = new THREE.Euler();

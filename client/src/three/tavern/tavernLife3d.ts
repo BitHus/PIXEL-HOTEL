@@ -18,7 +18,10 @@ import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
+import { brewFoam } from './brewBubbles.ts';
 import { brewWalk } from './brewWalk.ts';
+import { tapBrew } from './tapBrew.ts';
+import { favouriteStop } from './prepareFavourite.ts';
 import { carryMenuAction } from './carryMenu.ts';
 import { quickRefill } from './quickRefill.ts';
 import { hatchSupper, type DrySlot } from './hatchSupper.ts';
@@ -258,7 +261,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   wreath.setSeason(season !== null);
   // D26 TAVERN MOMENTS: closing dims the room, opening lights the candles one by one; the tip jar on the bar (moments3d.ts).
   const moments = new TavernMoments3d({ scene: h.scene, room, ui: h.ui });
-  let menuRows: MenuRowView[] = [];
+  let menuRows: readonly MenuRowView[] = [];
   const looks = (): void => {
     const hatches = stashPieces(room.items, store.view.roomId).map((i) => i.uid);
     lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches);
@@ -267,7 +270,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     tags.setTags(lastTags);
     barLooks.sync(store.view, menuRows);
     candles.sync();
-    garland.sync();
+    garland.sync(room.shellBoxes);
   };
 
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
@@ -331,7 +334,41 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   const cravings = setupCravings3d({ api, store });
   // G4 REGULARS: name tags over the six locals, a toast when one walks in, the Regulars fold in the Menu panel.
   // TAVERN 19 DEC C: name tags keep clear of the pour gauge (`pour` is made below; avoid() runs only from update()).
-  const regulars = setupRegulars3d(h.ui, { store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects() });
+  const regulars = setupRegulars3d(h.ui, {
+    store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id), menuIds, avoid: () => pour.screenRects(),
+    prepareFavourite(item) {
+      const roomId = store.view.roomId, trip = carryTrip;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      const stocked = () => menuRows.some(r => r.id === item && r.stock > 0);
+      if (stocked()) return { label: 'Put on menu', run() {
+        if (here() && h.panels.open === 'menu' && stocked()) panels.enableItem(item);
+      } };
+      const plan = () => favouriteStop(item, room.items, store.view, store.inv.materials, Date.now(), me.pos);
+      const stop = plan();
+      if (!stop) return;
+      const busy = () => store.view.tray.length || store.view.serveQueue.length || store.view.toTap || pour.control.waiting;
+      return { label: stop.label, run() {
+        if (!here() || h.panels.open !== 'menu') return;
+        if (busy()) return toast('Finish serving first.');
+        if (stocked() || plan()?.kind !== stop.kind) return toast('Stock changed. Check the menu.');
+        if (stop.kind === 'taps') return panels.openTaps();
+        if (stop.kind === 'stash') return panels.openStash();
+        h.panels.close();
+        walkNear(stop.target, stop.kind === 'barrel' ? BARREL_REACH_PX : STOVE_REACH_PX, stop.kind, () => {
+          const route = me.c.route;
+          void store.refresh().then(() => {
+            if (!here() || h.panels.open || me.c.walking || route !== me.c.route || busy()) return;
+            const fresh = plan();
+            if (stocked() || !fresh || !('target' in fresh) || fresh.target.uid !== stop.target.uid
+              || fresh.readyAt !== stop.readyAt) return toast('Stock changed. Check the menu.');
+            if (stop.kind === 'barrel') panels.openBrewing(stop.target.uid, stop.drink);
+            else panels.openCooking(stop.target.uid, stop.food);
+          });
+        });
+      } };
+    },
+  });
   // C6 / GT9 / FH3: star name tags over named visitors, the Join / Hush song chip, leave toasts, the Visitors fold in the Menu panel.
   const visitors = setupVisitors3d(h.ui, { api, store, toast, toScreen: h.toScreen, headOf: (id) => guests.headOf(id) });
   const house = setupOnTheHouse3d({ api, store, toast, guests, particles: h.particles });
@@ -388,6 +425,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   });
   registerMinigame('claw', claw.open);
   const decorateMenu = (p: HTMLElement, rows: readonly MenuRowView[]): void => {
+    menuRows = rows;
     night.decorateMenu(p);
     mugTower.decorateMenu(p);
     bowling.decorateMenu(p);
@@ -402,7 +440,25 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     groupMenu(p); // UI PASS 1 Dec + Slice A: Bell, Renown, Regulars, Cravings, Tavern fun in the More fold
   };
   let carryTrip = 0;
+  // The recipe list covers the barrel on phones. Pop the foam as the panel slides away.
+  let pendingFoam: { uid: number; roomId: number } | null = null;
+  h.panels.onChange(() => {
+    const pending = pendingFoam;
+    pendingFoam = null;
+    if (!pending || h.panels.open || roomNow().id !== pending.roomId || brewOf(store.view.brews, pending.uid)) return;
+    brewFoam(room, pending.roomId, pending.uid, h.particles);
+  });
+  const collectBrew = async (uid: number) => {
+    const trip = carryTrip, roomId = roomNow().id;
+    const batch = await api.collectBrew(uid);
+    if (batch && trip === carryTrip && roomNow().id === roomId && !h.ui.classList.contains('away-from-tavern')) {
+      if (h.panels.open === 'brewing') pendingFoam = { uid, roomId };
+      else if (!h.panels.open) brewFoam(room, roomId, uid, h.particles);
+    }
+    return batch;
+  };
   const panels = createTavernPanels(h.ui, {
+    collectBrew,
     api,
     store,
     room: roomNow,
@@ -423,6 +479,32 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         if (!fresh || plan.stove.uid !== fresh.stove.uid || plan.readyAt !== fresh.readyAt) return toast('Kitchen stock changed.');
         h.panels.close();
         visitStove(plan.stove, undefined, { dry, readyAt: plan.readyAt, here });
+      } };
+    },
+    emptyTap(uid, slot, item, seasonal) {
+      const trip = carryTrip, roomId = store.view.roomId;
+      const here = () => trip === carryTrip && roomNow().id === roomId && store.view.roomId === roomId
+        && !h.ui.classList.contains('away-from-tavern');
+      const plan = () => here() && !pour.control.waiting
+        ? tapBrew({ uid, slot, item }, room.items, store.view, store.inv.materials, Date.now(), me.pos, seasonal, tapCapOf(store.skills)) : null;
+      const visit = plan();
+      if (!visit) return;
+      const sameBatch = () => {
+        const fresh = plan();
+        return fresh?.barrel.uid === visit.barrel.uid && fresh.readyAt === visit.readyAt;
+      };
+      return { label: visit.label, run() {
+        if (!here() || h.panels.open !== 'taps') return;
+        if (!sameBatch()) return toast('Check the tap and barrel again.');
+        h.panels.close();
+        walkNear(visit.barrel, BARREL_REACH_PX, 'barrel', () => {
+          const route = me.c.route;
+          void store.refresh().then(() => {
+            if (!here() || h.panels.open || me.c.walking || route !== me.c.route) return;
+            if (!sameBatch()) return toast('Check the tap and barrel again.');
+            panels.openBrewing(visit.barrel.uid, visit.drink);
+          });
+        });
       } };
     },
     brewTrip(drink, seasonal) {
@@ -696,7 +778,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     await store.refresh();
     const brew = brewOf(store.view.brews, uid);
     if (brew && brewReady(brew, Date.now())) {
-      const r = await api.collectBrew(uid);
+      const r = await collectBrew(uid);
       if (r) {
         audio3d.sfx('collect');
         panels.collected(r);
@@ -1019,6 +1101,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     },
     leave(): void {
       lastPlate = undefined;
+      pendingFoam = null;
       carryTrip++;
       casks.rememberBar();
       h.ui.classList.add('away-from-tavern');

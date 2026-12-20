@@ -2,7 +2,7 @@ import { Group } from 'three';
 import { afterEach, expect, it, vi } from 'vitest';
 import { machineStates, type FurnitureItem } from '@pixel-hotel/shared';
 import type { Particles3d } from '../core/particles3d.ts';
-import { BrewBubbles } from './brewBubbles.ts';
+import { BrewBubbles, brewFoam } from './brewBubbles.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
@@ -58,4 +58,24 @@ it('skips decorative bubbles with reduced motion', () => {
   sync(1);
   second();
   expect(one).not.toHaveBeenCalled();
+});
+
+it('puffs at the turned sample mug only for the visible barrel in this room', () => {
+  const { room } = setup(2);
+  const model = room.model(1)!;
+  model.rotation.y = Math.PI / 2;
+  const burst = vi.fn<Particles3d['burst']>();
+  const collect = (uid = 1, roomId = 1) => brewFoam(room, roomId, uid, { burst });
+  collect();
+  expect(burst).toHaveBeenCalledExactlyOnceWith('foam', 1.18, 1.31, 5.15, 7, [1, 0.78, 0.44]);
+  burst.mockClear();
+  collect(1, 2);
+  collect(5);
+  brewFoam({ ...room, model: () => undefined }, 1, 1, { burst });
+  model.visible = false;
+  collect();
+  model.visible = true;
+  vi.stubGlobal('matchMedia', () => ({ matches: true }));
+  collect();
+  expect(burst).not.toHaveBeenCalled();
 });

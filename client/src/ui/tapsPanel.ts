@@ -2,7 +2,9 @@
 // (of TAP_CAP) and a level bar. Load moves mugs of ONE drink from the bag onto the tap (a number with - / + or Fill); Unload gives
 // them back. A drink is on the menu only while a tap holds it. The numbers come from shared/src/taps.ts (tapCards, tested).
 
-import { TAP_CAP, getMaterialType, tapCards, type MaterialId, type Tap, type TapCard } from '@pixel-hotel/shared';
+import { guardPanelPress } from './panelPress.ts';
+import { TAP_CAP, getMaterialType, isDrinkId, recalled, tapCards, type MaterialId, type Tap, type TapCard, type TavernView } from '@pixel-hotel/shared';
+import './tapBrew.css';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
@@ -30,27 +32,38 @@ export interface TapsHooks {
   unload(standUid: number, slot: number, qty: number | 'all'): void;
   /** 3e REFILL LOOP: tops up every tap that holds (or held) a drink from the bag. Missing = no button. */
   refillAll?(): void;
+  emptyTap?(uid: number, slot: number, item: MaterialId): { label: string; run(): void } | undefined;
 }
 
 export interface TapsPanel {
   readonly el: HTMLElement;
   /** The stands on the bar, the taps and the bag (call when any of them changed). */
-  update(standUids: readonly number[], taps: readonly Tap[], materials: Partial<Record<MaterialId, number>>, capMax?: number): void;
+  update(standUids: readonly number[], taps: readonly Tap[], materials: Partial<Record<MaterialId, number>>, capMax?: number, lastLoaded?: TavernView['lastLoaded']): void;
 }
 
 export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPanel {
   const shell = panelShell(parent, 'workshop-panel taps-panel', 'Taps');
+  guardPanelPress(shell.el);
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   let stands: readonly number[] = [];
   let taps: readonly Tap[] = [];
   let materials: Partial<Record<MaterialId, number>> = {};
   let tapCap: number = TAP_CAP;
+  let memo: TavernView['lastLoaded'] | undefined;
+  const remembered = (c: TapCard) => {
+    const id = !c.drink && recalled(memo, 'tap', c.standUid, c.slot);
+    return id && isDrinkId(id) ? id : undefined;
+  };
   /** What the player picked per tap: the drink and the number to load. */
   const picked = new Map<string, { drink: MaterialId; qty: number }>();
+  const actions = new Map<string, { label: string; run(): void }>();
+  let drawn = '';
 
   const card = (c: TapCard, n: number): HTMLElement => {
     const key = `${c.standUid}:${c.slot}`;
+    const last = remembered(c);
+    const brew = actions.get(key);
     // The artist's classes (ui.css, ART-T1): .tap-row (+ .empty) > slot, .tap-head (.tap-name, .tap-count), .tap-level (+ .low) > .tap-fill (--fill-pct), .tap-actions.
     const row = el('div', `tap-row tap-card${c.mugs === 0 ? ' empty' : ''}`);
     const head = el('div', 'tap-head');
@@ -60,9 +73,11 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
     level.classList.add('tap-level-gauge');
 
     const controls = el('div', 'tap-controls tap-actions');
-    controls.append(el('p', 'tap-hint', c.mugs > 0 ? `${c.mugs} of ${tapCap} mugs left.` : `${TAP_EMPTY_TEXT}. A guest who wants this drink waits until you load it.`));
+    if (brew && last) {
+      controls.append(textButton(`${brew.label} · ${getMaterialType(last).name}`, () => actions.get(key)?.run(), 'primary tap-brew'));
+    } else if (last) controls.append(el('p', 'tap-hint', `Last served: ${getMaterialType(last).name}`));
     // Load: the drink (an empty tap lets you choose), a number and the buttons.
-    const opt = c.options.find((o) => o.drink === picked.get(key)?.drink) ?? c.options[0];
+    const opt = c.options.find((o) => o.drink === picked.get(key)?.drink) ?? c.options.find(o => o.drink === last) ?? c.options[0];
     if (opt) {
       const pick = picked.get(key);
       const qty = Math.min(opt.fits, Math.max(1, pick && pick.drink === opt.drink ? pick.qty : opt.fits));
@@ -76,7 +91,7 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
           chips.append(chip);
         }
         controls.append(chips);
-      }
+      } else if (!c.drink) controls.append(el('p', 'tap-hint', `In bag: ${getMaterialType(opt.drink).name} (${opt.inBag})`));
       const minus = textButton('-', () => { picked.set(key, { drink: opt.drink, qty: qty - 1 }); draw(); }, 'cook-step');
       const plus = textButton('+', () => { picked.set(key, { drink: opt.drink, qty: qty + 1 }); draw(); }, 'cook-step');
       minus.disabled = qty <= 1;
@@ -86,26 +101,37 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
       const load = textButton(`Load ${qty}`, () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, qty); }, 'primary tap-load');
       const fillBtn = textButton('Fill', () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, opt.fits); });
       controls.append(step, load, fillBtn);
-    } else if (c.mugs < tapCap) {
+    } else if (!brew && c.mugs < tapCap) {
       controls.append(el('div', 'catalog-sub', c.mugs === 0 ? 'No brewed drink in your bag. Brew one at a barrel and collect it.' : 'None left in your bag.'));
     }
     if (c.mugs > 0) {
       controls.append(textButton('Unload 1', () => hooks.unload(c.standUid, c.slot, 1)), textButton('Unload all', () => hooks.unload(c.standUid, c.slot, 'all')));
     }
-    row.append(iconBox(c.drink ? materialIconUrl(c.drink) : materialIconUrl('root_ale'), c.drink ? '' : 'dim'), head, level, controls);
+    row.append(iconBox(materialIconUrl(c.drink ?? last ?? 'root_ale'), c.drink ? '' : 'dim'), head, level, controls);
     return row;
   };
 
   const draw = (): void => {
     const cards = tapCards(stands, taps, materials, tapCap);
+    // Keep the live route fresh without removing a pressed button when stock is unchanged.
+    actions.clear();
+    const routes = cards.map(c => {
+      const last = remembered(c);
+      const action = last ? hooks.emptyTap?.(c.standUid, c.slot, last) : undefined;
+      if (action) actions.set(`${c.standUid}:${c.slot}`, action);
+      return [last, action?.label];
+    });
+    const key = JSON.stringify([cards, routes, [...picked]]);
+    if (key === drawn) return;
+    drawn = key;
     if (cards.length === 0) {
       list.replaceChildren(el('div', 'panel-info', 'There is no tap stand on your bar. Buy one in the catalog (Tavern) and put it on the bar.'));
       return;
     }
     const perStand = new Map<number, number>();
-    // 3e: Refill all shows while a loaded tap has room and its drink is in the bag.
+    // Refill all also covers taps that ran dry. A tap emptied by hand has no memory.
     const refill = hooks.refillAll ? textButton('Refill all', () => hooks.refillAll?.(), 'primary tap-refill') : null;
-    if (refill) refill.hidden = !cards.some((c) => c.drink !== null && c.mugs < tapCap && c.options.some((o) => o.drink === c.drink && o.fits > 0));
+    if (refill) refill.hidden = !cards.some(c => c.options.some(o => o.drink === (c.drink ?? remembered(c))));
     list.replaceChildren(
       helpFold(TAPS_HINT),
       ...(refill ? [refill] : []),
@@ -120,6 +146,6 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
   draw();
   return {
     el: shell.el,
-    update(s, t, m, capMax = TAP_CAP) { stands = s; taps = t; materials = m; tapCap = capMax; draw(); },
+    update(s, t, m, capMax = TAP_CAP, lastLoaded) { stands = s; taps = t; materials = m; tapCap = capMax; memo = lastLoaded; draw(); },
   };
 }

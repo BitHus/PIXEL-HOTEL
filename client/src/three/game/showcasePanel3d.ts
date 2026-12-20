@@ -2,6 +2,7 @@
 // Shelf: three slots on top (tap one to pick it), the bag things below (tap = put ONE on that slot; a thing already there goes back).
 // Plaque: the record it shows, then your records (completed round first, then heaviest). One tap each way, one GameAPI call per tap
 // (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
+import { guardPanelPress } from '../../ui/panelPress.ts';
 import type * as THREE from 'three';
 import { getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
@@ -46,29 +47,14 @@ function icon(id: string): HTMLElement {
 
 export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
   const shell = panelShell(h.ui, 'showcase-panel', 'Showcase');
+  guardPanelPress(shell.el);
   h.panels.add('showcase', shell.el);
   let uid: number | null = null;
   let slot = 0;
   let busy = false;
 
-  // A touch opening the panel may send its delayed click to a newly drawn button.
-  // Pointer clicks must start here. Keyboard and assistive activation have detail 0.
-  let pressed: Element | null = null;
-  const buttonAt = (e: Event) => e.target instanceof Element ? e.target.closest('button') : null;
-  shell.body.addEventListener('pointerdown', e => { pressed = buttonAt(e); }, true);
-  shell.body.addEventListener('pointercancel', () => { pressed = null; }, true);
-  shell.body.addEventListener('click', e => {
-    const button = buttonAt(e);
-    if (e.detail && button && pressed !== button) {
-      e.preventDefault();
-      e.stopPropagation();
-    }
-    pressed = null;
-  }, true);
-
   const draw = (v: ShowcaseView): void => {
     shell.title.textContent = getFurnitureType(v.typeId).name;
-    pressed = null;
     shell.body.replaceChildren();
     if (v.visit) return drawVisit(v);
     if (v.kind === 'items' || v.kind === 'jewel') {

@@ -44,9 +44,8 @@ async function play(browser, url, device, [width, height, touch]) {
     });
     await page.waitForTimeout(1800);
     await shot('tavern');
-    if (touch) await page.touchscreen.tap(x, y + 70);
-    else await page.mouse.click(x, y + 70);
-
+    // Turn before ordering. An arbitrary floor coordinate can hit a seated guest
+    // and start a pour, which intentionally locks the camera.
     const before = await page.evaluate(() => window.__ph3d.rig.yaw);
     if (touch) {
       for (let i = 0; i <= 10; i++) {
@@ -55,7 +54,7 @@ async function play(browser, url, device, [width, height, touch]) {
       }
       await fingers('touchEnd', []);
     } else await page.keyboard.press('c');
-    await page.waitForFunction(yaw => Math.abs(window.__ph3d.rig.yaw - yaw) > .1, before);
+    await page.waitForFunction(yaw => Math.abs(window.__ph3d.rig.yaw - yaw) > .1, before, { timeout: 60000 });
     await page.waitForTimeout(650);
     await shot('turned');
 

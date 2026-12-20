@@ -19,7 +19,7 @@
     "e2e:online": "playwright test -c playwright.online.config.ts",
     "lint": "biome lint",
     "check": "npm test && npm run typecheck && npm run build",
-    "studio:check": "npm run check && node tools/studio-play.mjs && node e2e/tools/studio-plinth.mjs",
+    "studio:check": "node tools/studio-check.mjs",
     "simulate:dungeon": "tsx tools/simulate-dungeon.ts",
     "simulate:legendary": "tsx tools/simulate-legendary.ts",
     "simulate:jewels": "tsx tools/simulate-jewels.ts",

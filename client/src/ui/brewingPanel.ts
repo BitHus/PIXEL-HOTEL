@@ -3,10 +3,11 @@
 // time, mugs, value of one mug) and a Brew button. Brewing: the drink, a progress bar and the time left. Ready: Collect (the
 // mugs never reach the bag by themselves). More barrels = more brews at once.
 
+import { guardPanelPress } from './panelPress.ts';
 import { brewCards, brewMs, brewMugsOf, brewReadyInMs, getDrinkType, getMaterialType, canBrewAgain, type Bonuses, type Brew, type BrewCard, type MaterialId } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { showRecipeGrid } from './recipeJump.ts';
+import { jumpToRecipe, showRecipeGrid } from './recipeJump.ts';
 import './recipeGrid.css';
 import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
@@ -32,7 +33,7 @@ export interface BrewingHooks {
 export interface BrewingPanel {
   readonly el: HTMLElement;
   /** The barrel the panel is about (set before showing it). */
-  open(barrelUid: number): void;
+  open(barrelUid: number, drink?: BrewCard['id']): void;
   readonly barrelUid: number | null;
   /** What the player owns (call after the bag changed). */
   refresh(materials: Partial<Record<MaterialId, number>>): void;
@@ -44,10 +45,13 @@ export interface BrewingPanel {
 
 export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now: () => number = Date.now): BrewingPanel {
   const shell = panelShell(parent, 'workshop-panel brewing-panel', 'Brewing barrel');
+  guardPanelPress(shell.el);
   const top = el('div', 'cook-top');
   const list = el('div', 'catalog-list recipe-grid');
   shell.body.append(top, list);
   let uid: number | null = null;
+  let requested: BrewCard['id'] | undefined;
+  let focusPending = false;
   let materials: Partial<Record<MaterialId, number>> = {};
   let brews: readonly Brew[] = [];
   /** GP3-2: the last drink seen brewing at each barrel, for Again. A barrel brews one fixed batch, so there is no Max. */
@@ -104,6 +108,12 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const d = getDrinkType(c.id);
     const skills = hooks.skills?.();
     const row = el('div', `catalog-row recipe-card${c.can ? ' ready' : ' cant'}`);
+    if (c.id === requested) {
+      row.dataset.tapRecipe = c.id;
+      row.tabIndex = -1;
+      row.setAttribute('role', 'group');
+      row.setAttribute('aria-label', d.name);
+    }
     const needs = el('div', 'recipe-needs');
     for (const i of c.inputs) needs.append(needChip(i.id, i.have, i.need));
     const info = el('div', 'catalog-info');
@@ -125,15 +135,22 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     return row;
   };
 
+  // Keep the Collect button under a finger through ticks and inventory refreshes.
+  let readyKey: string | undefined;
   const render = (): void => {
     const mine = uid === null ? undefined : brews.find((b) => b.barrelUid === uid);
     if (mine) {
+      focusPending = false;
       lastDrink.set(mine.barrelUid, mine.drink);
       const d = getDrinkType(mine.drink);
       const skills = hooks.skills?.();
       const left = brewReadyInMs(mine, now());
+      const mugs = brewMugsOf(d.mugs, skills);
+      const key = left > 0 ? undefined : `${mine.barrelUid}:${mine.drink}:${mine.readyAt}:${mugs}`;
+      if (key && key === readyKey) return;
+      readyKey = key;
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
-      box.append(el('div', 'catalog-name', `${brewMugsOf(d.mugs, skills)} mugs of ${d.name}`));
+      box.append(el('div', 'catalog-name', `${mugs} mugs of ${d.name}`));
       if (left > 0) {
         box.append(vesselBar('tankard', (1 - left / brewMs(mine.drink, skills)) * 100, iconBox(materialIconUrl(mine.drink))), el('div', 'catalog-sub', `Brewing: ready in ${cookTimeText(left)}. It brews while the game is closed too.`));
       } else {
@@ -143,6 +160,7 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
       list.replaceChildren();
       return;
     }
+    readyKey = undefined;
     const lastId = uid === null ? undefined : lastDrink.get(uid);
     // The barrel still owns the start action. Recheck the crops and season at every redraw.
     const suggested = hooks.harvestDrink?.();
@@ -156,15 +174,26 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     top.replaceChildren(...(harvest ? [harvest] : []), ...(again ? [again] : []), helpFold('A barrel brews one drink at a time. Nothing is collected for you: tap the barrel when it is ready. More barrels brew more at once. Put the mugs on the menu (tap the bar) so guests can order them.'));
     // VS 8: cookable first (stable sort keeps the data order inside each group).
     const cards = brewCards(materials, eventOpen);
-    const priority = (c: BrewCard) => !c.can ? 0 : c.id === suggested ? 2 : 1;
+    const priority = (c: BrewCard) => c.id === requested ? 3 : !c.can ? 0 : c.id === suggested ? 2 : 1;
     cards.sort((a, b) => priority(b) - priority(a));
+    const focused = list.querySelector('[data-tap-recipe]:focus') !== null;
     showRecipeGrid(shell.body, top, list, cards.map(card));
+    if (!requested) return;
+    const recipe = list.querySelector<HTMLElement>('[data-tap-recipe]');
+    if (!recipe) return;
+    if (focused) recipe.focus({ preventScroll: true });
+    // The panel is still hidden during open(). Later refreshes can also reveal a seasonal recipe.
+    if (focusPending) requestAnimationFrame(() => {
+      if (!list.contains(recipe) || shell.el.hidden || !focusPending) return;
+      focusPending = false;
+      jumpToRecipe(shell.body, recipe);
+    });
   };
 
   return {
     el: shell.el,
     get barrelUid() { return uid; },
-    open(u) { uid = u; expanded.clear(); render(); shell.body.scrollTop = 0; },
+    open(u, drink) { uid = u; requested = drink; focusPending = !!drink; expanded.clear(); render(); shell.body.scrollTop = 0; },
     refresh(m) { materials = m; render(); },
     setBrews(b) { brews = b; render(); },
     tick() { if (uid !== null && brews.some((b) => b.barrelUid === uid)) render(); },
