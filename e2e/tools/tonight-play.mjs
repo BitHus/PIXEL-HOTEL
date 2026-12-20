@@ -25,7 +25,7 @@ async function seed(page) {
       ...state,
       player: { ...state.player, materials, seen: { ...state.player.seen, ...seen } },
       tavern: {
-        ...state.tavern, open: false, taps: [], stash: [], brews: [],
+        ...state.tavern, taps: [], stash: [], brews: [],
         cooks: [{ stoveUid, food: 'grilled_perch', qty: 1, readyAt: api.now() - 1 }],
       },
     });

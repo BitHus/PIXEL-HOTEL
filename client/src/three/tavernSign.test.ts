@@ -1,7 +1,8 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { Box3, Mesh, Vector3 } from 'three';
+import { Box3, InstancedMesh, Mesh, Vector3 } from 'three';
 import { createNewPlayer, doorRect, wallPieces } from '@pixel-hotel/shared';
 import { U } from './kit.ts';
+import * as kit from './kit.ts';
 import { buildWorld } from './world.ts';
 import { drawCalls } from './tavern/carryModels3d.ts';
 
@@ -67,4 +68,35 @@ it('gives the inside wall to a player decoration and restores the sign on remova
   world.shellYield!([]);
   bounds(-1);
   expect(sign.visible).toBe(true);
+});
+
+it('raises only the hall flames as cheer grows and respects cutaways and reduced motion', () => {
+  const { world } = entrance();
+  const fire = world.group.children.find((o): o is InstancedMesh => o instanceof InstancedMesh && o.geometry.hasAttribute('aEmber'))!;
+  const heights = () => {
+    world.animate(1);
+    return Array.from({ length: fire.count }, (_, i) => fire.instanceMatrix.array[i * 16 + 5]!);
+  };
+  const still = vi.spyOn(kit, 'reducedMotion').mockReturnValue(false);
+  try {
+    const base = heights();
+    expect(base.length).toBeGreaterThan(3);
+    world.hearthCheer!(1, 0.1);
+    const rising = heights();
+    world.hearthCheer!(1, 5);
+    const full = heights();
+    for (let i = 0; i < 3; i++) {
+      expect(rising[i]).toBeGreaterThan(base[i]!);
+      expect(rising[i]).toBeLessThan(full[i]!);
+      expect(full[i]! / base[i]!).toBeCloseTo(1.18, 3);
+    }
+    expect(full.slice(3)).toEqual(base.slice(3));
+    still.mockReturnValue(true);
+    const steady = heights();
+    world.hearthCheer!(0, 5);
+    expect(heights()).toEqual(steady);
+    still.mockReturnValue(false);
+    world.cutaway(-1, 0, 1);
+    expect(heights().slice(0, 3)).toEqual([0, 0, 0]);
+  } finally { still.mockRestore(); }
 });

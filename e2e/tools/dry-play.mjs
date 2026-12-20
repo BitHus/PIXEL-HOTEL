@@ -37,7 +37,7 @@ async function play(test, width, height, touch) {
       const barrel = view.items.filter(i => i.typeId === 'brewing_barrel').at(-1).uid;
       api.commit({ ...s,
         player: { ...s.player, materials: { ...s.player.materials, root_ale: 0, turnip: 2, potato: 1 } },
-        tavern: { ...s.tavern, open: false, taps: [], lastLoaded: { ['tap:' + uid + ':1']: 'root_ale' },
+        tavern: { ...s.tavern, taps: [], lastLoaded: { ['tap:' + uid + ':1']: 'root_ale' },
           brews: test === 'idle' ? [] : [{ barrelUid: barrel, drink: 'root_ale', readyAt: api.now() + (test === 'ready' ? -1 : 480000) }] }
       });
       await tavern.store.refresh();

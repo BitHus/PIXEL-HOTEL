@@ -44,6 +44,8 @@ export interface World {
   /** Lowers the walls that stand between the camera and the room. */
   cutaway(camX: number, camZ: number, dt: number): void;
   animate(t: number): void;
+  /** Tavern only. Ease the height of the hall fire from quiet to roaring (0..1). */
+  hearthCheer?(lift: number, dt: number): void;
   windowGlass: THREE.MeshStandardMaterial;
   /** Optional: night (true) or day changed (outdoor fireflies, lanterns). */
   night?(on: boolean): void;
@@ -627,6 +629,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
     for (const f of kitchen.flames) fireSpots.push({ ...f, kitchen: true });
   }
   /** Every hearth flame in one instanced mesh (the flame shader sways each; animate() breathes them; kitchen ones hide with their wall). */
+  let hearthLift = 0;
   const FIRE_BASE = 0.2;
   const fires = fireSpots.length ? flameInstanced(FIRE_BASE, fireSpots.length) : null;
   if (fires) {
@@ -851,6 +854,10 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
       vault?.yields.yieldTo(items);
       vault?.tips.yieldTo(items);
     },
+    hearthCheer(lift, dt) {
+      if (hearthLift === lift) return;
+      hearthLift = Math.abs(lift - hearthLift) < 0.001 ? lift : THREE.MathUtils.damp(hearthLift, lift, 1.8, dt);
+    },
     animate(t) {
       if (fires) {
         // The kitchen fire hides while its wall is cut away (the hearth folds down with it).
@@ -860,7 +867,9 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           const hidden = f.kitchen ? !kitchenUp : (hearthWall?.scale.y ?? 1) < 0.5;
           const k = hidden ? 0 : (f.s / FIRE_BASE) * flameFactor(i * 1.7 + 0.4, t, still);
           puffAt.set(f.x, f.y, f.z);
-          puffSize.set(f.s / FIRE_BASE, k * 1.08, f.s / FIRE_BASE);
+          // Raise the existing tongues under the pot. Leave the lamps and the kitchen fire alone.
+          const height = still || f.kitchen ? 1 : 1 + 0.18 * hearthLift;
+          puffSize.set(f.s / FIRE_BASE, k * 1.08 * height, f.s / FIRE_BASE);
           if (k === 0) puffSize.setScalar(0);
           fires.setMatrixAt(i, m4.compose(puffAt, puffTurn, puffSize));
         });

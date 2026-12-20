@@ -58,6 +58,7 @@ import { createTavernPanels } from './tavernPanels.ts';
 import { createTavernStore } from './tavernStore.ts';
 import { setupNight3d } from './night3d.ts';
 import { setupRenown3d } from './renown3d.ts';
+import { cheerLift } from './cheerLift.ts';
 import { setupHouseCheer3d } from './houseCheer3d.ts';
 import { setupTidy3d } from './tidy3d.ts';
 import { setupSignature3d } from './signature3d.ts';
@@ -674,7 +675,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   if (lantern) h.addSignButton?.(lantern.button);
   lantern?.setActive(room.room.kind === 'shop');
 
+  let hearthTarget = 0;
   const redraw = (): void => {
+    hearthTarget = store.view.open && store.view.guests.some(g => g.seated) ? cheerLift(store.view.house?.cheer) : 0;
     payNotes.observe(store.view.guests);
     // D6 A15: the waiting posture counts patience down only while the game does (not while the first guests are still patient, CR7).
     guests.patienceRuns = !firstGuestsPatient(store.player.seen, store.view.renown.renown);
@@ -1186,6 +1189,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.update(dt, t);
       tideChime.update(dt);
       bard.update(dt, t, room.room.id === store.view.roomId && !h.ui.classList.contains('away-from-tavern') && !document.body.classList.contains('in-realm3d'));
+      room.world.hearthCheer?.(guests.shown && room.room.id === store.view.roomId ? hearthTarget : 0, dt);
       garland.update(cameraYaw);
       wreath.update();
       tags.update(t, innerWidth, innerHeight);
