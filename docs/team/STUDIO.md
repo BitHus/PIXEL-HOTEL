@@ -2,12 +2,12 @@
 
 ## Resume here
 
-- Owner resumed development on 20 Dec. Regulars follows d24dbaa5. Local check passed 12,283 tests, types and build. See tools/out/regulars-check.log and tools/out/studio-tonight/ for Tam's handoff on desktop and emulated touch.
+- Live 1d8a825e includes the first shift and exact requests. Client c7e9c4340441bd5e, server 81a021ac, SAVE 69. HTTP 200 and Play opened on 360px. Both checks passed 12,283 tests. See tools/out/regulars-rebased.log and regulars-browser-*.log. Local service used a ready mug.
 
 - Current area is the tavern. Keep the ongoing goal through local commits. Ship completed green bundles under GPT-START.md and verify live. Start the next authorised Goal yourself immediately after the current area is complete.
-- Verified live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. 12,260 tests, types and build passed. See tools/out/fire-verified.log, fire-dry.log, fire-tonight.log and hearth-play/. Prior full play run in tools/out/inn-verified.log.
+- Earlier live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. 12,260 tests, types and build passed. See tools/out/fire-verified.log, fire-dry.log, fire-tonight.log and hearth-play/. Prior full play run in tools/out/inn-verified.log.
 - First shift checked through payment. The guide grants 20, the guest pays once after drinking. Use tools/studio-play.mjs to verify the keeper stays in view after closing the bag. Seven layouts and 44 seats passed local path checks. See tools/out/inn-layouts and tools/out/next/wall-visit.mjs.
-- Next, show a requested find in Regulars. Have it in the bag when the guest sits down, hear the thanks and keep the find. Check concurrent Show Me and Caller work. Then check tall cabinets, fair prizes, stickers and trophies.
+- Local finds passed on desktop and emulated touch. Two staged visits with the introduction skipped. See tools/out/studio-find/touch.webm. Check concurrent Show Me and Caller work before changing dialogue. Next compare a tall cabinet over an existing hook with a new placement, then fair prizes, stickers and trophies.
 
 ## Start and resume
 
@@ -44,7 +44,7 @@ Run node tools/team-code.mjs for six local source panes. Keys 1 to 6 expand, bra
 ## Checks and release
 
 - Install with npm ci in a clean checkout and install Playwright Chromium if missing. npm run dev serves the game at /three.html.
-- Run npm run studio:check for the full check and four browser scripts in series. Inspect tools/out/studio-play, studio-plinth, studio-dry, studio-tonight and hearth-play. The disposable brew fixture advances a timer after the player starts brewing. The evening fixture uses Monday UTC to verify known guests and filtered favourites. Phone emulation still needs a real device pass for performance.
+- Run npm run studio:check for the full check and six browser scripts in series. Inspect tools/out/studio-play, studio-plinth, studio-dry, studio-tonight, studio-find and hearth-play. The disposable brew fixture advances a timer after the player starts brewing. The evening fixture uses Monday UTC to verify known guests and filtered favourites. Phone emulation still needs a real device pass for performance.
 - Run node tools/studio-live.mjs to check public HTTP, client metadata, health and SAVE before release. During a release compare the actual asset hash with --client and the server commit with --server only when the server was deployed.
 - On release, stage only reviewed paths. Check git diff --cached --check and the complete diff against origin/main. Exclude scratch output and other teams' work. No server, SAVE or API changes in this client bundle.
 - Run npm run check before and after a clean fetch and rebase on origin/main. Repeat affected browser checks. If main moved review the delta again. Stop on failure or conflicts. Never force push. Push the reviewed commit to main and back up cloud/gpt-1 only by fast forward.

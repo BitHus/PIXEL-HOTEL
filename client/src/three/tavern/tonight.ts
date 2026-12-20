@@ -1,5 +1,8 @@
 // The bar's Regulars fold. Only the known regulars with an evening today get a preparation shortcut.
-import { eveningsLabel, getMaterialType, isDrinkId, isFoodId, regularLook, regularOf, regularsOn, requestDue, weekdayOf, type DrinkId, type FoodId, type RegularRow, type SeenMap } from '@pixel-hotel/shared';
+import {
+  eveningsLabel, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
+  regularsOn, requestDue, weekdayOf, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type RegularRow, type SeenMap,
+} from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { iconBox } from '../../ui/panelShell.ts';
@@ -7,6 +10,16 @@ import { disposeThumbs, thumbOf } from '../charMaker/thumbs3d.ts';
 import { regularRowText } from './regularsText.ts';
 
 export type PrepareFavourite = (item: FoodId | DrinkId) => { label: string; run(): void } | undefined;
+
+/** A find stays in the bag. A later visit can replace a missing find. */
+export function requestedFinds(seen: SeenMap, rows: readonly RegularRow[], bag: Inventory['materials']) {
+  return rows.flatMap(row => {
+    if (!row.met || !WORLD_ASK_REGULARS.includes(row.id)) return [];
+    const item = pendingAsk(seen, row.id)?.item;
+    if (!item || !isMaterialId(item)) return [];
+    return [{ id: row.id, name: row.name, item, ready: (bag[item] ?? 0) > 0 }];
+  });
+}
 
 export function tonightRows(at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare?: PrepareFavourite) {
   // Match guests.ts: a request needs the exact item. A favourite can be an aged variant.
@@ -52,10 +65,11 @@ export function createTonightList() {
   let latest: ReturnType<typeof tonightRows>['today'] = [];
   let drawn: HTMLElement | undefined;
   let key = '';
-  return (list: HTMLElement, at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare?: PrepareFavourite) => {
+  return (list: HTMLElement, at: number, seen: SeenMap, rows: readonly RegularRow[], menu: readonly string[], prepare: PrepareFavourite | undefined, bag: Inventory['materials']) => {
     const { today, others } = tonightRows(at, seen, rows, menu, prepare);
+    const finds = requestedFinds(seen, rows, bag);
     latest = today;
-    const next = JSON.stringify([today.map(t => [t.row.id, t.row.request, t.row.onMenu, t.action?.label]), others.map(r => [r.id, r.request, r.onMenu])]);
+    const next = JSON.stringify([finds, today.map(t => [t.row.id, t.row.request, t.row.onMenu, t.action?.label]), others.map(r => [r.id, r.request, r.onMenu])]);
     if (list === drawn && next === key) return;
     drawn = list;
     key = next;
@@ -64,6 +78,22 @@ export function createTonightList() {
     if (!today.length && !others.length) {
       list.append(el('div', 'catalog-sub', 'Meet regulars here to learn their favourite dishes and drinks.'));
       return;
+    }
+    if (finds.length) {
+      const group = el('div', 'regulars-finds');
+      group.append(el('strong', 'catalog-name', 'Finds to show'),
+        el('div', 'catalog-sub', 'Show these at a table. You keep them in your bag.'));
+      for (const { id, name, item, ready } of finds) {
+        const line = el('div', 'catalog-row regular-row' + (ready ? ' on-menu' : ''));
+        line.dataset.find = item;
+        line.dataset.regular = id;
+        const info = el('div', 'catalog-info');
+        info.append(el('strong', 'catalog-name', name),
+          el('span', 'catalog-sub', (ready ? 'In bag · ' : 'Bring · ') + getMaterialType(item).name));
+        line.append(iconBox(materialIconUrl(item)), info);
+        group.append(line);
+      }
+      list.append(group);
     }
     if (today.length) {
       const group = el('div', 'regulars-tonight');

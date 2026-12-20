@@ -25,3 +25,5 @@ For team sessions delegate independent work within one game area to subagents. S
 Plan a complete player action with an observable result. Inspect the existing game in play before designing it. Use docs/team/STUDIO-STYLE.md for visual review. Compare before and after on desktop and a narrow touch screen. Verify rules with Vitest and the interaction with real browser input. Report what remains untested.
 
 The manager integrates, checks the combined build, records the next playable step, and handles releases under the owner's instructions. Use the existing deployment rules. Keep local bundles separate from released builds. Respond to this owner in short, plain Dutch.
+
+When the local Obsidian Game vault is available, use START, Team and your own handoff. Give each worker a relevant note and an observable player action. Compare the current build with the previous evidence. Each round the manager updates the matching play check and Codex handoff, keeping raw logs in the project. Verify links and record local and live results separately.

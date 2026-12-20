@@ -1,10 +1,45 @@
 import { regularRows } from '@pixel-hotel/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { tonightRows } from './tonight.ts';
+import { requestedFinds, tonightRows } from './tonight.ts';
 
 const monday = Date.UTC(2026, 11, 21);
 const visit = { count: 1, firstSeenAt: 1 };
 const seen = { 'regular:hob_wicket': visit, 'regular:tam_rook': visit };
+
+describe('Finds to show', () => {
+  const key = 'world_ask:fenna_dibble:turnip';
+  const pending = { 'regular:fenna_dibble': { ...visit, count: 4 }, [key]: visit };
+
+  it('keeps the reminder alongside a food request until thanks, even outside her evenings', () => {
+    const rows = regularRows(pending, []);
+    expect(tonightRows(monday, pending, rows, []).others[0]?.request).toBe('carrot_soup');
+    expect(requestedFinds(pending, rows, {})).toMatchObject([{ id: 'fenna_dibble', item: 'turnip', ready: false }]);
+    const bag = Object.freeze({ turnip: 1 });
+    expect(requestedFinds(pending, rows, bag)).toMatchObject([{ item: 'turnip', ready: true }]);
+    expect(requestedFinds({ ...pending, [key]: { ...visit, count: 0 } }, rows, bag)).toEqual([]);
+    expect(bag.turnip).toBe(1);
+  });
+
+  it('shows Bring again when the last carrots go into Fenna’s soup, even with the soup on the menu', () => {
+    const thursday = Date.UTC(2026, 11, 24);
+    const asks = { 'regular:fenna_dibble': { ...visit, count: 4 }, 'world_ask:fenna_dibble:carrot': visit };
+    const rows = regularRows(asks, []);
+    expect(tonightRows(thursday, asks, rows, []).today[0]?.row.request).toBe('carrot_soup');
+    expect(requestedFinds(asks, rows, { carrot: 2, potato: 1 })).toMatchObject([{ item: 'carrot', ready: true }]);
+
+    // After using both carrots and stocking the hatch, neither request has been answered yet.
+    const menu = ['carrot_soup'];
+    const stocked = regularRows(asks, menu);
+    expect(requestedFinds(asks, stocked, { carrot: 0 })).toMatchObject([{ item: 'carrot', ready: false }]);
+    expect(tonightRows(thursday, asks, stocked, menu).today[0]?.row).toMatchObject({ request: 'carrot_soup', onMenu: true });
+  });
+
+  it('does not reveal unmet guests or render a stale item identifier', () => {
+    expect(requestedFinds(pending, regularRows({}, []), {})).toEqual([]);
+    const stale = { 'world_ask:fenna_dibble:missing_crop': visit };
+    expect(requestedFinds(stale, regularRows(pending, []), {})).toEqual([]);
+  });
+});
 
 describe('Tonight in the Regulars fold', () => {
   it('only offers favourites for met guests, and hides the group until the first meeting', () => {

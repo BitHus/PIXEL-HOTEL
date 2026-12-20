@@ -11,6 +11,7 @@ const steps = [
   ['Juwelen', 'e2e/tools/studio-plinth.mjs'],
   ['Brouwen', 'e2e/tools/dry-play.mjs'],
   ['Stamgasten', 'e2e/tools/tonight-play.mjs'],
+  ['Vondsten', 'e2e/tools/find-play.mjs'],
   ['Haard', 'e2e/tools/hearth-play.mjs'],
 ];
 if (!process.env.npm_execpath) throw Error('Run npm run studio:check');
@@ -41,4 +42,4 @@ for (const [label,...args] of steps) {
     break;
   }
 }
-if (!process.exitCode) report('Build en vijf speeltests OK');
+if (!process.exitCode) report('Build en zes speeltests OK');

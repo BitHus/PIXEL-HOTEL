@@ -931,7 +931,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // Owner 4 Dec: nothing to serve = nobody comes (shared serveReady.ts); once per quiet spell. T14-2 (tester 14 Dec): with nothing
         // left to brew or cook either, the toast says where the crops come from (shared supplyHint.ts) and opens Try next.
         void supplyLine().then((line) =>
-          line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Nothing to serve: load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
+          line !== null ? toast(line, TRY_NEXT_ACTION) : toast('Restock for new guests. Load a tap or cook.', { label: 'Taps', run: () => panels.openTaps() }),
         );
         break;
       case 'ran_dry': {

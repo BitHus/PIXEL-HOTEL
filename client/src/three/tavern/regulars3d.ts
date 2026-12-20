@@ -6,7 +6,7 @@ import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
 import { guideSpeaking } from '../game/guideVoice.ts';
 import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
-import { getMaterialType, HEARTS_MAX, isDrinkId, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, requestDue, riddleOpen, storyTold } from '@pixel-hotel/shared';
+import { HEARTS_MAX, isDrinkId, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, requestDue, riddleOpen, storyTold } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
 import { hushLine } from './lineTurn.ts';
 import { el } from '../../ui/dom.ts';
@@ -137,11 +137,9 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         // Slice A: a FIRST meeting is always told (the first regular comes right after the teaching serves), once the guide card is quiet.
         const visits = regularVisits(h.store.player.seen, r.id);
         if (!first && visits <= 1) waiting.push(regularArrivalText(r, visits));
-        else if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN) {
-          // A request takes precedence over the favourite. Bar stools only serve drinks.
-          const ask = requestDue(h.store.player.seen, r);
-          if (g.kind2 === 'bar' && !isDrinkId(ask ?? r.favourite)) h.toast(`${r.name} is back at the bar.`);
-          else if (ask) h.toast(`${r.name} is back. Request · ${getMaterialType(ask).name}`);
+        // Guests voice their own request. Don't repeat it or suggest a different favourite.
+        else if (!first && h.store.view.renown.renown >= ORDERS_LEARN_RENOWN && !requestDue(h.store.player.seen, r)) {
+          if (g.kind2 === 'bar' && !isDrinkId(r.favourite)) h.toast(`${r.name} is back at the bar.`);
           else h.toast(regularArrivalText(r, visits));
         }
       }
@@ -178,13 +176,13 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       details.addEventListener('toggle', () => {
         if (!details.open) return;
         showTonightFaces(details);
-        const content = details.querySelector('.regulars-tonight') ?? details.querySelector('.regulars-list');
         const body = details.closest<HTMLElement>('.panel-body');
-        if (!content || !body || !body.clientHeight) return;
+        if (!body || !body.clientHeight) return;
         const panel = body.getBoundingClientRect();
-        // Keep both the heading and actions outside the 16px scroll fades.
-        if (content.getBoundingClientRect().bottom > panel.bottom - 16) {
-          body.scrollTop += details.getBoundingClientRect().top - panel.top - 16;
+        // Start at the heading so finds stay visible even when there's no Tonight section.
+        const bounds = details.getBoundingClientRect();
+        if (bounds.top < panel.top + 16 || bounds.bottom > panel.bottom - 16) {
+          body.scrollTop += bounds.top - panel.top - 16;
         }
       });
       list.parentElement.insertBefore(fold, list);
@@ -192,7 +190,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     const menu = h.menuIds();
     const rows = regularRows(h.store.player.seen, menu);
     fold.querySelector('summary')!.textContent = regularsFoldTitle(rows);
-    drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, menu, h.prepareFavourite);
+    drawRegulars(fold.querySelector<HTMLElement>('.regulars-list')!, Date.now(), h.store.player.seen, rows, menu, h.prepareFavourite, h.store.inv.materials);
   };
 
   /** TAVERN 19 DEC B: puts (or clears) the line in a guest's tag. */
