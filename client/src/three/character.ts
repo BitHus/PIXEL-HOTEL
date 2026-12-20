@@ -22,6 +22,7 @@ import { BLOCKY_CHARACTERS } from './people/blocky/flag.ts';
 import { DEFAULT_BED_Y, DEFAULT_SEAT_Y } from './people/blocky/seatDefaults.ts';
 import { headTopAt, lieHip, sitHipLift } from './people/blocky/heights.ts';
 import { BLOCKY } from './people/blocky/proportions.ts';
+import { seatLegs } from './people/blocky/seatLegs.ts';
 import { contactShadow, placeShadow } from './people/contactShadow.ts';
 
 export type { Look } from './people/look3d.ts';
@@ -338,6 +339,9 @@ export class Character {
 
     const lute = BLOCKY_CHARACTERS && this.look.hand === 'lute' && !this.heldId && !moving && !prefersReducedMotion();
     const target = poseFor({ state: this.state, gesture: this.gest, carry: this.carrying, phase: this.phase, t, gt: t - this.gestAt, seed: this.seed, walkMix: this.walkMix, tool: this.heldId !== null && STRIKE_TOOLS.includes(this.heldId), sword: this.heldId === 'sword', lute, gdur: Number.isFinite(this.gestUntil) ? this.gestUntil - this.gestAt : undefined, amp: this.gestAmp, air: this.air });
+    if (BLOCKY_CHARACTERS && BLOCKY.id === 'dA') {
+      seatLegs(target.rot, this.state === 'sit', this.look.shoesStyle, k, this.bone('thighL'), this.bone('thighR'));
+    }
     if (glanceYaw) {
       target.rot.head.y = glanceYaw * 0.8;
       target.rot.head.x -= 0.13;

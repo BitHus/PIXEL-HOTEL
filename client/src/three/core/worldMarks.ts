@@ -19,6 +19,8 @@ export interface WorldMark {
   thing: string;
   tier: MarkTier;
   look: MarkLook;
+  /** Kitchen ticks keep their check and use the vessel as their silhouette. */
+  vessel?: 'pot' | 'mug';
   /** ring: 0..1, clockwise from the top. */
   fill?: number;
   /** dot: true = hollow (empty), false = filled (low or plain). */

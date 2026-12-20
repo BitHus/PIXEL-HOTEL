@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { MaterialId, TavernView } from '@pixel-hotel/shared';
 import { tapStandMugs, tavernMarks, type TavernMarkInput } from './tavernMarks.ts';
 import { serviceTags, type ServiceTag } from './tavernLooks.ts';
-import { markSize } from '../core/worldMarks.ts';
+import { markMotion, markSize } from '../core/worldMarks.ts';
+import { stationRings } from './stationTimer.ts';
 
 const ALE = 'root_ale' as MaterialId;
 const tap = (standUid: number, slot: number, mugs: number) => ({ standUid, slot, drink: ALE, mugs }) as unknown as TavernView['taps'][number];
@@ -19,6 +20,25 @@ describe('tapStandMugs', () => {
 });
 
 describe('tavernMarks', () => {
+  it('distinguishes a ready drink and meal with the same single tappable tick, even during the guide', () => {
+    const view = {
+      brews: [{ barrelUid: 5, drink: 'root_ale' as const, readyAt: 100 }],
+      cooks: [{ stoveUid: 6, food: 'potato_stew' as const, qty: 2, readyAt: 100 }],
+    };
+    const marks = (now: number) => tavernMarks(input({ rings: stationRings(view, now), guideUid: 6,
+      tags: now < 100 ? [] : [tag(6, 'stove', 'ready', 2)] }));
+    expect(marks(99).map(m => [m.look, m.vessel])).toEqual([['ring', undefined], ['ring', undefined]]);
+    const ready = marks(100);
+    expect(ready.map(m => [m.look, m.vessel])).toEqual([['tick', 'mug'], ['tick', 'pot']]);
+    expect(marks(5000)).toEqual(ready);
+    for (const m of ready) {
+      expect(m.tappable).toBe(true);
+      expect(markSize(m)).toEqual({ w: 20, h: 20 });
+      expect(markMotion(m, true)).toBe('none');
+      expect(markMotion(m, false)).toBe('pulse-once');
+    }
+    expect(tavernMarks(input({ tags: [tag(6, 'stove', 'ready', 2)] }))[0]?.vessel).toBe('pot');
+  });
   it('a quiet tavern floats nothing', () => {
     expect(tavernMarks(input({ taps: [tap(5, 0, 7)], tapStands: [5] }))).toEqual([]);
   });

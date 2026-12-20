@@ -30,6 +30,8 @@ export interface Night3dHooks {
   scene: THREE.Scene;
   bagChanged(): void;
   menuIds(): readonly MaterialId[];
+  planGuest(): { id: string; label: string } | null | undefined;
+  openRegulars(guestId: string, button: HTMLButtonElement): void;
   /** The HUD chip under the OPEN sign (null = no night). */
   setChip(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
 }
@@ -118,6 +120,16 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     const card = store.view.nightCard;
     if (!card) return;
     const goals = NIGHT_GOALS_ENABLED ? nightGoals(card) : [];
+    const plan = here && inTavern() ? h.planGuest() : null;
+    shell.strip.replaceChildren(close);
+    if (plan) {
+      const b = el('button', 'btn night-plan', plan.label);
+      b.type = 'button';
+      b.addEventListener('click', () => {
+        if (here && inTavern() && panels.open === 'night' && !b.disabled) h.openRegulars(plan.id, b);
+      });
+      shell.strip.append(b);
+    }
     const achieved = goals.filter(({ count, target }) => count >= target).length;
     end.textContent = nightEndText(card);
     // Keep the result above the scrolling breakdown, even after an unsuccessful retry.

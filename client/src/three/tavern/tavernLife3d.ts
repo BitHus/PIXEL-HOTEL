@@ -19,6 +19,7 @@ import { catchSupper } from '../game/catchSupper.ts';
 import { guideEvent } from '../game/guideEvents3d.ts';
 import { tapFill } from './tapCarry.ts';
 import { carryFill } from './hatchCarry.ts';
+import { servePlate } from './servePlate.ts';
 import { brewFoam } from './brewBubbles.ts';
 import { brewWalk } from './brewWalk.ts';
 import { tapBrew } from './tapBrew.ts';
@@ -274,6 +275,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // A second chosen stop joins the current walk. Only the first tap starts a new path.
   let servingWalk = 0;
+  let serveIntent = 0;
   let showedSecondStop = false;
   function tapGuest(id: number, fromDisc: boolean): boolean {
     const guest = store.view.guests.find(g => g.id === id);
@@ -288,6 +290,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     return true;
   }
   async function serveTap(guestId: number): Promise<void> {
+    serveIntent++;
     // 2.13: a riddle nobody guessed yet opens the guess sheet first (the guess then queues the order like this tap).
     if (riddle.isRiddle(guestId)) {
       if (!(await riddle.open(guestId))) toast('Nothing on the menu to guess from.');
@@ -325,7 +328,9 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
 
   // K1 slice 3 THE TAVERN NIGHT: the bell, the chip, the warm light and the night card.
   const menuIds = () => menuRows.filter(r => r.on && r.stock > 0).map(r => r.id);
-  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds, bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
+  const night = setupNight3d(h.ui, { api, store, panels: h.panels, toast, room, scene: h.scene, menuIds,
+    planGuest: () => regulars.nightPlan(), openRegulars: (id, button) => panels.openRegulars(id, button),
+    bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
   const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
@@ -565,6 +570,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const have = store.inv.materials[item] ?? 0;
         const fill = plan(have, { uid: target.uid, pos: me.pos });
         if (!fill) return toast('Stock changed. Check the ' + station + ' again.', action);
+        const intent = serveIntent;
         const ok = drink
           ? await api.loadTap(fill.uid, fill.slot, item, fill.qty)
           : await api.loadStash(fill.uid, fill.slot, item, fill.qty);
@@ -580,7 +586,11 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         const result = fill.qty + ' × ' + getMaterialType(item).name + where + (remaining ? ' ' + remaining + ' in bag.' : '');
         if (!ok) return toast('Stock changed. Check the ' + station + ' again.', action);
         const enable = await carryMenuAction(api, item, here, () => store.refresh(), toast);
-        if (here()) toast(enable ? result + ' Off menu.' : result, enable ?? action);
+        if (!here()) return;
+        const ready = () => here() && intent === serveIntent && me.c.route === route && !me.c.walking
+          && !h.panels.open && guests.shown && !pour.control.waiting ? store.view : null;
+        const plate = !enable && !drink && fill.qty === 1 ? servePlate(item, ready, id => tapGuest(id, true)) : undefined;
+        toast(enable ? result + ' Off menu.' : result, enable ?? plate ?? action);
       }, true, item);
     },
     panels: h.panels,

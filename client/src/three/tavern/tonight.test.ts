@@ -1,11 +1,37 @@
 import { createNewPlayer, meetRegular, noteRequestServed, regularOf, regularRows, requestDue, type GuestPhase } from '@pixel-hotel/shared';
 import { describe, expect, it, vi } from 'vitest';
-import { jointShortfall, requestedFinds, tonightRows } from './tonight.ts';
+import { jointShortfall, nightPlan, requestedFinds, tonightRows } from './tonight.ts';
 
 const monday = Date.UTC(2026, 11, 21);
 const visit = { count: 1, firstSeenAt: 1 };
 const second = { ...visit, count: 2 };
 const seen = { 'regular:hob_wicket': second, 'regular:tam_rook': second };
+
+describe('Choosing a regular from the night card', () => {
+  const hob = 'hob_wicket';
+  const first = { 'regular:hob_wicket': visit, 'regular:tam_rook': second };
+  const done = { ended: 'done' as const, regulars: [hob] };
+  it('links the visitor to his next request without running it or changing his visit count', () => {
+    const run = vi.fn();
+    const before = structuredClone(first);
+    const prepare = vi.fn(() => ({ label: 'Recipe', run }));
+    expect(nightPlan(done, monday, first, [], prepare, [])).toEqual({id:hob, label:'Plan for Hob'});
+    expect(prepare).toHaveBeenCalledWith('potato_stew');
+    expect(run).not.toHaveBeenCalled();
+    expect(first).toEqual(before);
+  });
+  it('omits an early close, a missing recipe, a stocked request, or a guest who never visited', () => {
+    const prep = () => ({label:'Recipe',run:vi.fn()});
+    for (const ended of ['left','closed'] as const) {
+      expect(nightPlan({...done,ended}, monday, first, [], prep, [])).toBeUndefined();
+    }
+    expect(nightPlan(done, monday, first, [], () => undefined, [])).toBeUndefined();
+    expect(nightPlan(done, monday, first, ['potato_stew'], prep, [])).toBeUndefined();
+    expect(nightPlan(done, monday, {}, [], prep, [])).toBeUndefined();
+    expect(nightPlan({...done,regulars:[]}, monday, first, [], prep, [])).toBeUndefined();
+    expect(nightPlan(done, monday, seen, [], prep, [{regular:hob,phase:'order'}])).toBeUndefined();
+  });
+});
 
 describe('Planning for the real arrival at the table', () => {
   for (const id of ['hob_wicket', 'tam_rook']) {

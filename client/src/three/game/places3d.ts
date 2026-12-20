@@ -9,7 +9,7 @@ import { FISHER_LIE_TOP, FISHER_SEAT_TOP } from '../models/fishersRest.ts';
 import * as THREE from 'three';
 import {
   CELLAR_BUILD_COST, farmPlaceShown, parkArrival, CELLAR_RACK_MAX_BY_LEVEL, CELLAR_UNLOCK_LEVEL, doorTapAt, doorWalkPoint, getFurnitureType, innDoorHint, innDoorWalkSpot, isPublicRoomId,
-  suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
+  isMaterialId, suiteArrival, type AvatarLook, type FurnitureItem, type GameAPI, type Inventory, type Point, type PublicScene, type Room, type RoomKind, type RoomState, type StallId,
 } from '@pixel-hotel/shared';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -135,6 +135,7 @@ export function setupPlaces3d(h: Places3dHooks) {
   const placeOf = (kind: RoomKind): Place3d => places.get(kind) ?? (kind === 'hotel' && hotel ? hotel.suite : seats);
   /** CS1 THE CASTLE SQUARE (square/square3d.ts): set up below when its flag is on. */
   let square: Square3d | null = null;
+  let seedArrival: { id: string; route: readonly Point[] } | null = null;
   /** L2c THE CARNIVAL GROUNDS (carnival/carnival3d.ts): set up below when its flag and the square are on. */
   let carnival: Carnival3d | null = null;
   /** SQ10 THE CASTLE GREAT HALL (castle/castle3d.ts): set up below when its flag and the square are on. */
@@ -164,6 +165,8 @@ export function setupPlaces3d(h: Places3dHooks) {
 
   /** Opens a room: the view, the avatar where the API put it, the place's enter. */
   async function open(roomId: number, arrived?: RoomState, at?: Point): Promise<void> {
+    const seed = square?.seedAtDoor();
+    seedArrival = null;
     // Out of a Grand Hotel public room first: its props go and the api is the real one again (before the api is asked anything).
     exitDataPlaces();
     const state = arrived ?? (await api.enterRoom(roomId));
@@ -181,6 +184,7 @@ export function setupPlaces3d(h: Places3dHooks) {
       me.c.pos = { ...at };
     }
     current().enter?.(state.room);
+    if (seed && state.room.kind === 'shop') seedArrival = { id: seed, route: me.c.route };
     await h.opened(state, items);
     if (arrived && !hinted) {
       const hint = innDoorHint(state.room);
@@ -515,6 +519,11 @@ export function setupPlaces3d(h: Places3dHooks) {
       visit = v;
     },
     backToTavern,
+    /** One deliberate next step. Walking elsewhere replaces the route and cancels this offer. */
+    seedAtEntrance(bag: Inventory['materials']): boolean {
+      if (!seedArrival || busy || away() || dataPlaceIn() || seedArrival.route !== me.c.route) return false;
+      return isMaterialId(seedArrival.id) && (bag[seedArrival.id] ?? 0) > 0;
+    },
     /** P1: the place beat (dusk fade + name ribbon) every switch uses; runs3d shows the ribbon of a run or the land with it. */
     beat,
     /** P1: the ribbon words of the place the view shows now. */

@@ -22,3 +22,8 @@
 #ui .supply3d.ui-panel[hidden] {
   display: none;
 }
+#ui .supply3d.ui-panel.supply-garden {
+  color: var(--ui-accent);
+  font-size: var(--fs-md);
+  border: 1px solid currentColor;
+}

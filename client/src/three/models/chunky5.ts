@@ -37,6 +37,14 @@ function fireplace(g: THREE.Group, w: number): void {
   const course = 0.36;
   for (let r = 0; r < 2; r++) rb(g, 0.74, course, 0.5, r % 2 ? 'oak' : 'tan', 0, 1.44 + r * course, -0.2, 0.06);
   rb(g, 0.8, 0.12, 0.56, 'walnut', 0, 1.44 + 2 * course, -0.2, 0.04);
+  // A pale ear of grain on a walnut shield between mug and candle.
+  ex(g, [[-0.27, 0.274], [0.27, 0.274], [0.27, -0.085], [0.194, -0.203], [0, -0.302],
+    [-0.194, -0.203], [-0.27, -0.085]], 0.046, 'walnut', 0, 1.81, 0.043, 0.017);
+  ex(g, [[0, 0.23], [0.062, 0.13], [0, 0.046], [-0.062, 0.13]], 0.023, 'sand', 0, 1.81, 0.102, 0);
+  for (const s of [-1, 1]) for (const y of [1.804, 1.671]) {
+    ex(g, [[s * 0.015, 0.023], [s * 0.174, 0.11], [s * 0.16, 0.004], [s * 0.015, -0.076]],
+      0.023, 'sand', 0, y, 0.102, 0);
+  }
   fatCandle(g, w / 2 - 0.16, 1.44, 0.12, 0.16, 0, 0.05);
   tankard(g, -w / 2 + 0.2, 1.44, 0.1, 'walnut', false);
   fire(g, 0, 0.4, 0.2, 0.15, 3, 4.5);

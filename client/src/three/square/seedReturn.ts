@@ -13,10 +13,11 @@ export function tavernDoorTarget() {
 }
 
 // Stop on the mat. The existing door button owns the separate choice to enter.
-export async function walkFromSeeds(api: Pick<GameAPI, 'walk'>, me: OwnAvatar3d, active: () => boolean, blocked: () => void) {
+export async function walkFromSeeds(api: Pick<GameAPI, 'walk'>, me: OwnAvatar3d, active: () => boolean, blocked: () => void, arrived?: () => void) {
   const route = me.c.route;
   const path = await api.walk(tavernDoorTarget());
   if (!active() || me.c.route !== route) return;
   if (!path) return blocked();
-  if (path.length > 1) me.follow(path, null, true);
+  if (path.length > 1) me.follow(path, () => { if (active()) arrived?.(); }, true);
+  else arrived?.();
 }

@@ -33,6 +33,7 @@ export interface TavernPanels {
   openTaps(): void;
   openStash(dish?: MaterialId): void;
   openMenu(): void;
+  openRegulars(guestId: string, button: HTMLButtonElement): void;
   enableItem(id: MaterialId): void;
   collected(batch: { drink: MaterialId; mugs: number } | { food: FoodId; qty: number }): void;
   /** Redraw what is open and the orders strip (`pouringId`: the guest the avatar waits to pour for). */
@@ -278,7 +279,13 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
     const roomId = store.view.roomId;
     const current = (): boolean => back === button && panels.open === station &&
       h.room().id === roomId && store.view.roomId === roomId;
-    const button = textButton('Back to Regulars', () => {
+    const button = textButton('Back to Regulars', () => loadRegulars(button, current), 'regular-back');
+    button.style.minHeight = '44px';
+    back = button;
+    panel.querySelector('.panel-strip')?.append(button);
+  }
+
+  function loadRegulars(button: HTMLButtonElement, current: () => boolean, guestId?: string): void {
       if (!current() || button.disabled) return;
       button.disabled = true;
       void api.getMenu().then(rows => {
@@ -292,6 +299,15 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         const body = menu.el.querySelector<HTMLElement>('.panel-body');
         if (!more || !fold || !body) return;
         more.open = fold.open = true;
+        const row = guestId && [...fold.querySelectorAll<HTMLImageElement>('.tonight-face')]
+          .find(face => face.dataset.regular === guestId)?.closest<HTMLElement>('.regular-row');
+        if (row) {
+          // Keep the action a separate intentional click, even when Enter is held down.
+          row.tabIndex = -1;
+          row.focus({ preventScroll: true });
+          body.scrollTop += row.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
+          return;
+        }
         fold.querySelector('summary')?.focus({ preventScroll: true });
         body.scrollTop += fold.getBoundingClientRect().top - body.getBoundingClientRect().top - 16;
       }, () => {
@@ -299,10 +315,6 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
         button.disabled = false;
         toast('Could not load the menu. Try again.');
       });
-    }, 'regular-back');
-    button.style.minHeight = '44px';
-    back = button;
-    panel.querySelector('.panel-strip')?.append(button);
   }
 
   let readyGuests: number[] = [];
@@ -458,6 +470,11 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       drawStash();
       panels.show('stash');
       void readHatch();
+    },
+    openRegulars(id, button) {
+      const roomId = store.view.roomId;
+      loadRegulars(button, () => panels.open === 'night' && button.isConnected &&
+        h.room().id === roomId && store.view.roomId === roomId, id);
     },
     openMenu() {
       menu.setTab(openOrders().length > 0 ? 'serve' : 'menu');

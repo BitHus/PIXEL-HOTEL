@@ -51,7 +51,7 @@ export interface StallPanelHooks {
   wardrobe?(): Promise<{ unlocked: readonly string[]; spares: Readonly<Record<string, number>> }>;
   /** FV13: The Seed Barrow's weekly crop box (absent = no box section). */
   cropBox?: CropBoxHooks;
-  walkToTavernDoor?(): void;
+  walkToTavernDoor?(seed: string): void;
 }
 
 export interface StallPanel {
@@ -266,7 +266,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       const back = textButton('Walk to tavern door', () => {
         if (visit !== started || current !== 'seed_barrow' || h.panels.open !== 'stall') return;
         h.panels.close();
-        walk();
+        walk(picked.id);
       }, 'seed-return');
       shell.strip.replaceChildren(back);
       destination = back;

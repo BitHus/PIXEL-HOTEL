@@ -54,11 +54,13 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
       && !i.tags.some(t => t.uid === guide && t.kind === 'stove')) out.push(guideMark(guide));
   for (const r of i.rings) {
     const m = stationMark(r.uid, r.state, r.fill);
+    if (m?.look === 'tick' && r.vessel) m.vessel = r.vessel;
     if (m) out.push(m);
   }
   for (const t of i.tags) {
     if (t.kind === 'stove') {
       const m = stationMark(t.uid, 'ready', 1);
+      if (m) m.vessel = 'pot';
       if (m) out.push(m);
       continue;
     }

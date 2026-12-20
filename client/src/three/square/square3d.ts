@@ -117,6 +117,7 @@ export function setupSquare3d(h: Square3dHooks) {
     });
   }
   let scene: SquareScene | null = null;
+  let seedsAtDoor: { id: string; route: readonly Point[] } | null = null;
   /** DOORS D1: the light mats of the square's doors (your tavern, the Grand Hotel, the south arch): one mesh while on the square. */
   let doorMats: THREE.Mesh | null = null;
   let stalls: Stalls3d | null = null;
@@ -156,10 +157,13 @@ export function setupSquare3d(h: Square3dHooks) {
     },
   });
   const panel = createStallPanel({
-    walkToTavernDoor() {
+    walkToTavernDoor(id) {
       const here = scene;
       if (!here) return;
-      void walkFromSeeds(api, me, () => scene === here && h.panels.open === null, () => toast('There is no way there.'));
+      seedsAtDoor = null;
+      void walkFromSeeds(api, me, () => scene === here && h.panels.open === null, () => toast('There is no way there.'), () => {
+        seedsAtDoor = { id, route: me.c.route };
+      });
     },
     ui: h.ui,
     panels: h.panels,
@@ -423,6 +427,7 @@ export function setupSquare3d(h: Square3dHooks) {
       }
     },
     leave() {
+      seedsAtDoor = null;
       doorWatch.reset();
       wish.stop();
       clock.reset();
@@ -568,6 +573,7 @@ export function setupSquare3d(h: Square3dHooks) {
     get inSquare(): boolean {
       return scene !== null;
     },
+    seedAtDoor: () => scene && seedsAtDoor?.route === me.c.route && onSquareTavernDoor(me.pos) ? seedsAtDoor.id : null,
     enter,
     /** Walk to a stall and talk (the same as a tap on it). */
     talk,

@@ -50,6 +50,12 @@ const INNER: Record<MarkLook, string> = {
     `<path fill="${MARK.color.guideShine}" d="M6 3H12V5H8V9H6ZM4 11H9L6 13Z"/></svg>`,
 };
 
+// Same ink, gold and check as the ordinary ready tick. Only the outside shape changes.
+const kitchenTicks = {
+  pot: `<svg width="${S}" height="${S}" viewBox="0 0 20 20"><path class="wm-disc" stroke-width="${MARK.outline}" stroke-linejoin="round" d="M8 4V2H12V4L17 5V7H19V10H17V14Q17 18 13 18H7Q3 18 3 14V10H1V7H3V5Z"/><g transform="translate(1.5 2.5)">${TICK(17, 2.2)}</g></svg>`,
+  mug: `<svg width="${S}" height="${S}" viewBox="0 0 20 20"><path class="wm-disc" stroke-width="${MARK.outline}" stroke-linejoin="round" fill-rule="evenodd" d="M1 2H14V5H17Q19 5 19 7V13Q19 15 17 15H14V18H1ZM13.5 8V12H16.5V8Z"/><g transform="translate(-1 1.5)">${TICK(17, 2.2)}</g></svg>`,
+};
+
 interface Rec {
   el: HTMLElement;
   inner: HTMLElement;
@@ -130,7 +136,7 @@ export class WorldMarks3d {
     const el = document.createElement('div');
     const inner = document.createElement('div');
     inner.className = 'wm-in';
-    inner.innerHTML = INNER[look];
+    if (look !== 'tick') inner.innerHTML = INNER[look];
     el.appendChild(inner);
     el.setAttribute('role', 'img');
     this.layer.appendChild(el);
@@ -140,11 +146,12 @@ export class WorldMarks3d {
   /** Writes the mark's look into its element (only what changed). */
   private write(r: Rec, m: WorldMark, now: number): void {
     const pat = m.patience === undefined ? null : patienceStep(m.patience);
-    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? ''}|${m.served ? 1 : 0}|${m.next ? 1 : 0}|${pat ?? ''}`;
+    const key = `${m.look}|${m.fill === undefined ? '' : Math.round(m.fill * 200)}|${m.hollow ? 1 : 0}|${m.warn ? 1 : 0}|${m.count ?? ''}|${m.icon ?? m.vessel ?? ''}|${m.served ? 1 : 0}|${m.next ? 1 : 0}|${pat ?? ''}`;
     if (key !== r.key) {
       r.key = key;
       r.el.className = `wm wm-${m.look}${m.hollow ? ' wm-hollow' : ''}${m.warn ? ' wm-warn' : ''}${m.served ? ' wm-served' : ''}${m.next ? ' wm-next' : ''}${pat === null ? '' : ' wm-pat-on'}${r.motion !== 'none' ? ` wm-${r.motion}` : ''}`;
       if (m.look === 'ring') r.inner.querySelector('.wm-arc')!.setAttribute('stroke-dasharray', `${((m.fill ?? 0) * C).toFixed(2)} ${C.toFixed(2)}`);
+      else if (m.look === 'tick') r.inner.innerHTML = m.vessel ? kitchenTicks[m.vessel] : INNER.tick;
       else if (m.look === 'dot') {
         r.inner.querySelector('.wm-num')!.textContent = m.count === null || m.count === undefined ? '' : String(m.count);
         const pip = r.inner.querySelector<HTMLElement>('.wm-pip')!;

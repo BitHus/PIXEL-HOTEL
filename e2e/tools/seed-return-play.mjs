@@ -1,4 +1,5 @@
-﻿// From studio run node e2e/tools/seed-return-play.mjs [short|desktop] [--walk] [--brew] [--real-time].
+// From studio run node e2e/tools/seed-return-play.mjs [short|desktop] [--walk] [--brew] [--direct] [--real-time].
+// --direct includes --brew and uses the offer at the entrance. Without it, --brew keeps the stove route on touch.
 // --brew includes --walk. One potato is staged. Buy one seed, grow it, harvest and start Root ale.
 // Only growth uses a clock advance unless --real-time is set. No square, return or hint code is injected.
 // With --walk the empty tap, inventory and quiet room are staged. All travel uses player input.
@@ -8,7 +9,8 @@ import { createServer } from 'vite';
 import assert from 'node:assert/strict';
 import { resolve } from 'node:path';
 
-const brew = process.argv.includes('--brew');
+const direct = process.argv.includes('--direct');
+const brew = direct || process.argv.includes('--brew');
 const realTime = process.argv.includes('--real-time');
 const walk = brew || process.argv.includes('--walk');
 const modeName = process.argv.slice(2).find(arg => !arg.startsWith('--'));
@@ -18,9 +20,24 @@ const server = await createServer({ root: resolve('client'), logLevel: 'warn', s
 
 async function play(browser, mode, width, height, touch) {
   const page = await browser.newPage({ viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block' });
-  const shot = step => page.screenshot({ path: resolve('tools/out/studio-seed-return', (brew ? 'brew-' : walk ? 'walk-' : '') + mode + '-' + step + '.png'), scale: 'css' });
+  const shot = step => page.screenshot({ path: resolve('tools/out/studio-seed-return', (direct ? 'direct-' : brew ? 'brew-' : walk ? 'walk-' : '') + mode + '-' + step + '.png'), scale: 'css' });
   const press = locator => touch ? locator.tap() : locator.click();
   const tap = ({ x, y }) => touch ? page.touchscreen.tap(x, y) : page.mouse.click(x, y);
+  const gardenOffer = page.locator('button.supply3d').filter({ hasText: /^Walk to garden$/ });
+  const gardenHit = async () => {
+    await gardenOffer.waitFor({ state: 'visible', timeout: 10000 });
+    assert.equal(await page.locator('.supply3d:visible').count(), 1);
+    const target = await gardenOffer.evaluate(b => {
+      const r = b.getBoundingClientRect();
+      const x = r.left + r.width / 2, y = r.top + r.height / 2;
+      return { x, y, height: r.height, hit: b.contains(document.elementFromPoint(x, y)),
+        fits: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight &&
+          b.scrollWidth <= b.clientWidth + 1 && b.scrollHeight <= b.clientHeight + 1 };
+    });
+    console.log(mode, 'Walk to garden', target);
+    assert.ok(target.hit && target.fits && target.height >= 44);
+    return target;
+  };
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -224,10 +241,12 @@ async function play(browser, mode, width, height, touch) {
     await enter.waitFor({ timeout: 90000 });
     await page.waitForTimeout(600);
     assert.ok(await page.evaluate(() => window.__ph3d.places.square().inSquare && !window.__ph3d.me.c.walking));
+    if (direct) assert.equal(await gardenOffer.isVisible(), false);
     await shot('mat');
     await press(enter);
     await page.waitForFunction(() => !window.__ph3d.places.square().inSquare && window.__ph3d.view.room.kind === 'shop');
     assert.deepEqual(await bag(), after);
+    if (direct) await gardenHit();
     await shot('returned');
     if (brew) {
       await page.waitForTimeout(1600);
@@ -241,6 +260,7 @@ async function play(browser, mode, width, height, touch) {
       const drawer = page.locator('.hotbar-bag:visible');
       await press(drawer);
       await page.waitForFunction(() => window.__ph3d.invDrawer.isOpen);
+      if (direct) await gardenOffer.waitFor({ state: 'hidden', timeout: 3000 });
       await shot('bag');
       await press(drawer);
       await page.waitForFunction(() => !window.__ph3d.invDrawer.isOpen);
@@ -249,7 +269,13 @@ async function play(browser, mode, width, height, touch) {
       const afterBag = await camera();
       console.log(mode, { beforeBag, afterBag });
       assert.ok(beforeBag.every((v, i) => Math.abs(v - afterBag[i]) < .02), 'Camera moved after bag toggle');
-      if (touch) {
+      if (direct) {
+        const target = await gardenHit();
+        await shot('offer-restored');
+        await tap(target);
+        await gardenOffer.waitFor({ state: 'hidden', timeout: 3000 });
+        assert.deepEqual(await bag(), after);
+      } else if (touch) {
         // Choose the visible stove. Turn with two fingers if the counter blocks it.
         let stoveHit;
         for(let n=0;n<6;n++){
@@ -291,6 +317,10 @@ async function play(browser, mode, width, height, touch) {
       } else await approach('garden');
       await page.waitForFunction(() => window.__ph3d.realm.active && !window.__ph3d.doorPush.busy, null, { timeout: 90000 });
       await page.waitForTimeout(1300);
+      if (direct) {
+        assert.equal(await gardenOffer.isVisible(), false);
+        assert.deepEqual(await bag(), after);
+      }
       await shot('garden');
       const slot = page.locator('.hotbar-slot[data-tip-item="turnip_seed"]:visible');
       if (await slot.count()) await press(slot);
@@ -352,6 +382,7 @@ async function play(browser, mode, width, height, touch) {
       }, null, { timeout: 90000 });
       await page.waitForTimeout(1300);
       assert.deepEqual(await bag(), harvest);
+      if (direct) assert.equal(await gardenOffer.isVisible(), false);
       await approach('tap');
       const root = await openBarrel(true);
       const start = root.getByRole('button', { name: 'Brew', exact: true });

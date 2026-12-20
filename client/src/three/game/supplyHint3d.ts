@@ -15,6 +15,8 @@ export interface SupplyHint3dHooks {
   inTavern(): boolean;
   /** True while a panel or the menu is open or a run is on. */
   busy(): boolean;
+  /** After walking back from the seed stall. No travel until the player chooses it. */
+  seedWalk?(): (() => void) | null;
   /** Optional: true while the first-steps guide runs (else the guide card on screen counts). */
   guideOn?(): boolean;
 }
@@ -51,9 +53,21 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   let dismissed: string | null = null;
   let at = -Infinity;
   let asking = false;
+  let garden = false;
+  let walked = false;
   /** When the line now on screen first showed (ms, tick clock), null = none. */
   let shownSince: number | null = null;
   line.addEventListener('click', () => {
+    if (line.hidden || quiet()) return;
+    if (garden) {
+      const walk = h.seedWalk?.();
+      if (!walk || walked) return;
+      walked = true;
+      if (hint) dismissed = keyOf(hint);
+      line.hidden = true;
+      walk();
+      return;
+    }
     if (hint) dismissed = keyOf(hint);
     line.hidden = true;
   });
@@ -81,6 +95,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   return {
     tick(now: number): void {
       if (!h.inTavern()) {
+        walked = false;
         line.hidden = true;
         shownSince = null;
         dismissed = null; // back in the tavern the line may speak once more
@@ -90,7 +105,14 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
         at = now;
         void ask();
       }
-      const text = quiet() ? null : supplyLineOf(hint, dismissed);
+      // Reuse the same 44px slot as the shortage. Looking in the bag only pauses the offer.
+      const hidden = quiet();
+      const offer = !hidden && !walked && !!h.seedWalk?.();
+      if (garden !== offer) {
+        garden = offer;
+        line.classList.toggle('supply-garden', garden);
+      }
+      const text = hidden ? null : garden ? 'Walk to garden' : supplyLineOf(hint, dismissed);
       if (text === null) {
         line.hidden = true;
         shownSince = null;
@@ -103,7 +125,7 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
       shownSince ??= now;
       // OP-2 (owner 17 Dec: "Out of turnips" stayed on screen in three shots): the line shows for its reading time, then goes away
       // like a tap would; the same shortage speaks again only after the stock changed or the next time you walk into the tavern.
-      if (hint && now - shownSince >= supplyLineMs(text)) {
+      if (!garden && hint && now - shownSince >= supplyLineMs(text)) {
         dismissed = keyOf(hint);
         line.hidden = true;
         shownSince = null;

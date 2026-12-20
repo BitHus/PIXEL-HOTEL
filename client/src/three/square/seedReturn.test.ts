@@ -43,8 +43,11 @@ describe('Walk back after buying seeds', () => {
     const api = {} as GameAPI;
     const guard = createPublicGuard(api);
     guard.enter(square, () => me.pos, { lookup: squareLookup, viewItems: squareViewItems(square), anchor: squareTavernArrival() });
-    await walkFromSeeds(api, me, () => true, vi.fn());
+    const arrived = vi.fn();
+    await walkFromSeeds(api, me, () => true, vi.fn(), arrived);
+    expect(arrived).not.toHaveBeenCalled();
     advance(me);
+    expect(arrived).toHaveBeenCalledOnce();
     guard.exit();
     expect(onSquareTavernDoor(me.pos)).toBe(true);
     const still = { leaning: false, dtMs: 16, walking: false };
@@ -56,7 +59,8 @@ describe('Walk back after buying seeds', () => {
     for (const pending of [true, false]) {
       const me = keeper();
       const path = squarePath(square, start, tavernDoorTarget())!;
-      const trip = walkFromSeeds({ walk: async () => path }, me, () => true, vi.fn());
+      const arrived = vi.fn();
+      const trip = walkFromSeeds({ walk: async () => path }, me, () => true, vi.fn(), arrived);
       if (!pending) {
         await trip;
         me.update(.1, 0);
@@ -67,6 +71,7 @@ describe('Walk back after buying seeds', () => {
       await trip;
       advance(me);
       expect(me.pos).toEqual(other);
+      expect(arrived).not.toHaveBeenCalled();
       expect(onSquareTavernDoor(me.pos)).toBe(false);
     }
   });

@@ -10,6 +10,7 @@ export type StationRingState = 'working' | 'ready' | 'needs';
 export interface StationRing {
   uid: number;
   state: StationRingState;
+  vessel?: 'pot' | 'mug';
   /** 0..1, clockwise from the top. */
   fill: number;
 }
@@ -26,10 +27,11 @@ export function stationFill(readyAt: number, totalMs: number, now: number): numb
 }
 
 /** The ring of one batch now (null = idle: no batch). */
-export function stationRing(uid: number, batch: { readyAt: number; totalMs: number } | null, now: number): StationRing | null {
+export function stationRing(uid: number, batch: { readyAt: number; totalMs: number } | null, now: number, vessel?: StationRing['vessel']): StationRing | null {
   if (!batch) return null;
   const fill = stationFill(batch.readyAt, batch.totalMs, now);
-  return { uid, state: now >= batch.readyAt ? 'ready' : 'working', fill };
+  if (now < batch.readyAt) return { uid, state: 'working', fill };
+  return { uid, state: 'ready', fill, vessel };
 }
 
 /** The full length of a brew or a stove batch with the player's skills now (the save keeps only readyAt; a skill change mid-batch only shifts the ring a little). */
@@ -43,7 +45,7 @@ export function cookTotalMs(cook: Cook, skills?: Bonuses): number {
 /** Every station ring to draw now: one per running or ready brew and stove batch, idle stations are left out. */
 export function stationRings(view: { brews: readonly Brew[]; cooks: readonly Cook[] }, now: number, skills?: Bonuses): StationRing[] {
   const out: StationRing[] = [];
-  for (const b of view.brews) out.push(stationRing(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) }, now)!);
-  for (const c of view.cooks) out.push(stationRing(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) }, now)!);
+  for (const b of view.brews) out.push(stationRing(b.barrelUid, { readyAt: b.readyAt, totalMs: brewTotalMs(b, skills) }, now, 'mug')!);
+  for (const c of view.cooks) out.push(stationRing(c.stoveUid, { readyAt: c.readyAt, totalMs: cookTotalMs(c, skills) }, now, 'pot')!);
   return out;
 }

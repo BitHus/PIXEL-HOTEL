@@ -38,7 +38,7 @@ describe('stationRings', () => {
     expect(rings).toHaveLength(2);
     expect(rings[0]).toMatchObject({ uid: 7, state: 'working' });
     expect(rings[0]!.fill).toBeCloseTo(0.5);
-    expect(rings[1]).toEqual({ uid: 9, state: 'ready', fill: 1 });
+    expect(rings[1]).toEqual({ uid: 9, state: 'ready', fill: 1, vessel: 'pot' });
     expect(cook).toBeGreaterThan(0);
   });
   it('no batches = no rings (idle stations hide)', () => expect(stationRings({ brews: [], cooks: [] }, 0)).toEqual([]));

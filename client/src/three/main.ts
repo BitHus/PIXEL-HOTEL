@@ -525,7 +525,12 @@ async function start(): Promise<void> {
   if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });
 
   // A4 OUT OF SUPPLY LINE (game/supplyHint3d.ts): one line in the tavern when nothing can be served ("Out of turnips: grow more on your land").
-  const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
+  const supply = setupSupplyHint3d({ api, ui,
+    inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false),
+    busy: () => panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active,
+    seedWalk: () => places.seedAtEntrance(inventory.inventory.materials) && places.realmDoorSpot() !== null ? walkToGarden : null,
+  });
+  function walkToGarden(): void { places.walkToDoor(REALM_DOOR_ID); }
   // RB6 DOWSING LANTERN (game/dowsing3d.ts): a small lantern at the left edge in the mine and on the land while the bag holds one.
   const dowsing = setupDowsing3d({ api, ui, inMine: () => mine.active, land: () => realm.dowseProbe(), toast });
   if ((window as { __ph3d?: object }).__ph3d) Object.assign((window as unknown as { __ph3d: object }).__ph3d, { dowsing });

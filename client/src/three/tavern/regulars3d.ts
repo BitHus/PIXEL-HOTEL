@@ -13,7 +13,7 @@ import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
 import { heartsUpText, keepsakeText, regularArrivalText, regularsFoldTitle, regularTagText, storyStepText, tagLeft } from './regularsText.ts';
-import { createTonightList, showTonightFaces, type PrepareFavourite } from './tonight.ts';
+import { createTonightList, nightPlan, showTonightFaces, type PrepareFavourite } from './tonight.ts';
 import { type Box, tagDodgeX } from './tagDodge.ts';
 import type { TavernStore } from './tavernStore.ts';
 
@@ -176,6 +176,7 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       details.addEventListener('toggle', () => {
         if (!details.open) return;
         showTonightFaces(details);
+        if (details.querySelector('.regular-row:focus')) return;
         const body = details.closest<HTMLElement>('.panel-body');
         if (!body || !body.clientHeight) return;
         const panel = body.getBoundingClientRect();
@@ -211,6 +212,10 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
 
   return {
     decorateMenu,
+    nightPlan() {
+      const { nightCard, guests } = h.store.view;
+      return nightCard && nightPlan(nightCard, Date.now(), h.store.player.seen, h.menuIds(), h.prepareFavourite, guests);
+    },
     /** TAVERN 19 DEC B: a regular said a line (a tavern 'say' event): it shows in their name tag, above the name, at reading pace. */
     say(guestId: number, text: string): void {
       const now = performance.now();
