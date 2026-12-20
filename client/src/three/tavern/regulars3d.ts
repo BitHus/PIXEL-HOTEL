@@ -8,6 +8,7 @@ import { MARK, MARK_HUD_PAD, markThing } from '../core/worldMarks.ts';
 import type * as THREE from 'three';
 import { eveningsLabel, HEARTS_MAX, keepsakeGiven, REGULARS, regularHearts, regularOf, regularRows, readingMs, regularVisits, riddleOpen, storyTold, tonightLine } from '@pixel-hotel/shared';
 import { RIDDLE_MARK_TOP } from './riddle3d.ts';
+import { hushLine } from './lineTurn.ts';
 import { el } from '../../ui/dom.ts';
 import { heartRow } from '../../ui/regularHearts.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -211,6 +212,16 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
         avoid = avoidRaw.map((r) => ({ left: r.left - o.left, right: r.right - o.left, top: r.top - o.top, bottom: r.bottom - o.top }));
       }
       for (const [id, l] of lines) if (!tags.has(id) && nowMs - l.at > LINE_WAIT_MS) lines.delete(id);
+      // CALM SCREEN 20 DEC: one text at a time: while a toast shows, the guide card is open or the pour meter is up, a said line waits its
+      // turn (lineTurn.ts).
+      if (lines.size > 0) {
+        const hushed = ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden]), .pour3d:not([hidden])') !== null;
+        for (const [id, l] of lines) {
+          const next = hushLine(l, nowMs, hushed, readingMs(l.text));
+          if (next === null) lines.delete(id);
+          else if (next !== l) lines.set(id, next);
+        }
+      }
       for (const [id, tag] of tags) {
         const head = h.headOf(id);
         if (!head) {

@@ -157,9 +157,14 @@ export function oneMarkPerThing(marks: readonly WorldMark[]): WorldMark[] {
   return [...best.values()];
 }
 
-/** How strong a mark draws: a busy ring is at MARK_FAR_OPACITY when the avatar is far (`distPx` world px; null = unknown, full). */
-export function markOpacity(m: Pick<WorldMark, 'tier'>, distPx: number | null): number {
-  return m.tier === 'busy' && distPx !== null && distPx > MARK_FAR_PX ? MARK_FAR_OPACITY : 1;
+/**
+ * How strong a mark draws: a busy ring is at MARK_FAR_OPACITY when the avatar is far (`distPx` world px; null = unknown, full).
+ * CALM SCREEN 20 DEC (owner phone shot: too many badges): a far info DOT (a low or empty tap or hatch, a prep table's +1) is as quiet;
+ * guest orders, ready ticks and the guide's pointer stay full.
+ */
+export function markOpacity(m: Pick<WorldMark, 'tier'> & { look?: MarkLook }, distPx: number | null): number {
+  const quiet = m.tier === 'busy' || (m.tier === 'info' && m.look === 'dot');
+  return quiet && distPx !== null && distPx > MARK_FAR_PX ? MARK_FAR_OPACITY : 1;
 }
 
 /** The mark's motion: ready = ONE pulse then still, guide = a slow small bob, the rest none. Reduced motion = none at all. */

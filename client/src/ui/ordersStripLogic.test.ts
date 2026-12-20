@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
@@ -161,6 +161,21 @@ describe('chipShort (serve 17 Dec)', () => {
   });
   it('fits the 50 px card (at most 5 letters)', () => {
     for (const st of ['waiting', 'queued', 'pouring', 'ready'] as const) expect(chipShort(chip(1, 'root_ale', st)).length).toBeLessThanOrEqual(5);
+  });
+});
+describe('chipLeadWord + leadChip (CALM SCREEN 20 DEC: one card speaks, and says what a tap does)', () => {
+  it('the lead card says the action', () => {
+    expect(chipLeadWord(chip(1, 'root_ale', 'waiting'))).toBe('Tap to pour');
+    expect(chipLeadWord(chip(1, 'root_ale', 'ready'))).toBe('Tap to serve');
+    expect(chipLeadWord(chip(1, 'root_ale', 'pouring'))).toBe('Hold to pour');
+    expect(chipLeadWord(chip(1, 'root_ale', 'queued'))).toBe('');
+    expect(chipLeadWord(chip(1, 'roasted_turnip', 'waiting'))).toBe('Tap to fetch');
+    expect(chipLeadWord({ ...chip(1, 'root_ale', 'waiting'), riddle: '?' })).toBe('Tap to guess');
+  });
+  it('the lead is the next card, else the first', () => {
+    expect(leadChip(['a', 'b'], 'b')).toBe('b');
+    expect(leadChip(['a', 'b'], null)).toBe('a');
+    expect(leadChip([], null)).toBeNull();
   });
 });
 describe('grabAllSay (serve 17 Dec)', () => {

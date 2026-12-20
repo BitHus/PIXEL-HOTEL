@@ -600,3 +600,20 @@
     margin-bottom: 0;
   }
 }
+
+/* CALM SCREEN 20 DEC (owner phone shot + tester clarity test 20 Dec: about ten badges on a busy bar): an everyday card is the mug, its
+   patience ring, its state colour and where it goes (stool / table). The guest's face (the ring already says how patient they are), the
+   plain ready tick (the green card says it) and the hurry '!' (the red card says it) are gone; a perfect pour keeps its gold star. ONE card
+   speaks (ordersStripLogic chipLeadWord): its word hangs over it in gold and may be wider than the card ('Tap to pour'). */
+#ui .orders-strip.ev .orders-face { display: none; }
+#ui .orders-strip.ev .orders-chip:not(.perfect)[data-state='ready'] .orders-mark,
+#ui .orders-strip.ev .orders-chip.urgent:not([data-state='ready']) .orders-mark { display: none; }
+#ui .orders-strip.ev .orders-chip.lead:not(.leaving) .orders-verb:not([hidden]) {
+  inset-inline: auto;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0 8px;
+  overflow: visible;
+  background: #ffd37a;
+  z-index: 3;
+}

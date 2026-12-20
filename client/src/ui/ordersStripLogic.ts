@@ -149,6 +149,25 @@ export function chipShort(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): stri
   return 'Pour';
 }
 
+/**
+ * CALM SCREEN 20 DEC (owner phone shot + tester clarity test 20 Dec: 'Next / Hold / Going / Serve' read like states, not actions): in the
+ * everyday row only ONE card speaks, the lead one, and it says what a tap does; the other cards wear no word (the mug, the patience ring
+ * and the state colour stay). '' = no word (a mug already on its way to the tap).
+ */
+export function chipLeadWord(c: Pick<OrderChip, 'item' | 'state' | 'riddle'>): string {
+  if (c.riddle !== undefined && c.state === 'waiting') return 'Tap to guess';
+  if (c.state === 'ready') return 'Tap to serve';
+  if (c.state === 'pouring') return 'Hold to pour';
+  if (c.state === 'queued') return '';
+  if (isFoodId(c.item)) return 'Tap to fetch';
+  return 'Tap to pour';
+}
+
+/** CALM SCREEN 20 DEC: the card that speaks: the next one to serve, else the first card (the least patient). */
+export function leadChip<T>(chips: readonly T[], next: T | null): T | null {
+  return next ?? chips[0] ?? null;
+}
+
 /** M2: the matching card's line when it is the next to serve ('Next · Serve at ta...' was cut): short, the glow says which. */
 export const MATCHING_NEXT = 'Serve next';
 

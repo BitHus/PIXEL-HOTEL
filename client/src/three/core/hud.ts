@@ -129,8 +129,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     if (!press) return;
     cancelPress();
     if (signBtn.hidden || signWrap.hidden) return;
-    if (signOpen) h.ringBell();
-    else toast('Tap CLOSED to open the tavern first.');
+    if (signOpen) {
+      h.ringBell();
+      learnBell();
+    } else toast('Tap CLOSED to open the tavern first.');
   };
   signBtn.addEventListener('pointerdown', (e) => {
     if (!e.isPrimary || e.button !== 0) return;
@@ -214,13 +216,14 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
   // LF6 (Menu 14 -> 10): no Worlds tile; the corner stack's Worlds disc is the one door.
 
-  // The right column: Worlds, Catalog (Shop), Build (HUD CUT, owner 2 Dec: "too many icons on the right"; the compass sits alone under
-  // the top bar, the emote wheel is a Menu tile, T and the chat drawer's wheel button, main.ts).
+  // The right column: Worlds, Build (HUD CUT, owner 2 Dec: "too many icons on the right"; the compass sits alone under the top bar, the
+  // emote wheel is a Menu tile, T and the chat drawer's wheel button, main.ts). CALM SCREEN 20 DEC (owner phone shot): the Catalog disc
+  // left the column; the catalog opens from the gem pill (as it always did) and from a Catalog tile in the Menu.
   const col = el('div', 'side-buttons hud3d-col');
   const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
-  const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);
   const slot = el('span', 'hud3d-slot');
-  col.append(worlds, catalog, slot);
+  col.append(worlds, slot);
+  menu.addTile('shop', 'Catalog', 'Catalog: furniture, styles and packs', h.catalog);
   ui.append(info, top, col);
   setupHudBadges(ui); // HI4: red dot = collect, gold glow = guide, at most 2 dots, counts cap 9+
 
@@ -305,6 +308,26 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   board.append(el('span', 'hang-chain hang-chain-l'), el('span', 'hang-chain hang-chain-r'), word);
   const bellHint = el('span', 'hang-bell-hint', 'Hold for bell');
   signBtn.append(board, bellHint);
+  // CALM SCREEN 20 DEC (owner phone shot: too much on screen): 'Hold for bell' shows only until the player has rung the bell once (a device
+  // pref); the sign's title and aria label keep saying it.
+  const BELL_KEY = 'bell-learned';
+  let bellLearned = false;
+  try {
+    bellLearned = prefixedStorage(browserStorage()).get(BELL_KEY) === '1';
+  } catch {
+    /* no storage: the hint stays */
+  }
+  bellHint.classList.toggle('learned', bellLearned);
+  function learnBell(): void {
+    if (bellLearned) return;
+    bellLearned = true;
+    bellHint.classList.add('learned');
+    try {
+      prefixedStorage(browserStorage()).set(BELL_KEY, '1');
+    } catch {
+      /* no storage: hidden for this session */
+    }
+  }
   let signOpen: boolean | null = null;
   const labelSign = (): void => {
     signBtn.title = !signOpen ? 'The tavern is CLOSED: tap to open'

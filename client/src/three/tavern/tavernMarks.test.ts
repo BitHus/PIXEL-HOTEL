@@ -48,12 +48,12 @@ describe('tavernMarks', () => {
     expect(markSize(mark).w).toBeGreaterThan(markSize({ look: 'dot', count: 1 }).w);
     expect(looks(input({ tags, taps, guideUid: 5 }))).toEqual(['item:5:pointer']);
   });
-  it('uses the first slot on a tie nearby and preserves plain dots for one drink, hidden counts and dry taps', () => {
+  it('CALM SCREEN 20 DEC: a fine stand shows nothing, near or not; plain dots for one drink, hidden counts and dry taps', () => {
     const taps = [{ ...tap(5, 1, 5), drink: 'carrot_cider' as const }, tap(5, 0, 5)];
     const near = { taps, tapStands: [5], near: () => true };
-    expect(tavernMarks(input(near))[0]).toMatchObject({ icon: ALE, count: 5, label: 'Tap, Root ale, 5 left' });
+    expect(tavernMarks(input(near))).toEqual([]);
     expect(tavernMarks(input({ taps, tapStands: [5] }))).toEqual([]);
-    expect(tavernMarks(input({ ...near, taps: [tap(5, 0, 5), tap(5, 1, 3)] }))[0]!.icon).toBeUndefined();
+    expect(tavernMarks(input({ ...near, taps: [tap(5, 0, 5), tap(5, 1, 3)] }))).toEqual([]);
     expect(tavernMarks(input({ taps, tags: [tag(5, 'tap', 'low', 3)] }))[0]!.icon).toBeUndefined();
     const dry = tavernMarks(input({ ...near, taps: [tap(5, 0, 5)], tags: [{ ...tag(5, 'tap', 'empty', 0), item: 'carrot_cider' }] }))[0]!;
     expect(dry.icon).toBeUndefined();
@@ -78,10 +78,10 @@ describe('tavernMarks', () => {
   it('the guide on a low tap stand replaces its dot', () => {
     expect(looks(input({ tags: [tag(5, 'tap', 'low', 1)], tapStands: [5], guideUid: 5 }))).toEqual(['item:5:pointer']);
   });
-  it('a fine tap shows its count only while the avatar stands at the taps', () => {
+  it('CALM SCREEN 20 DEC: a fine tap shows no count, also while the avatar stands at the taps', () => {
     const base = { taps: [tap(5, 0, 7)], tapStands: [5] };
     expect(tavernMarks(input(base))).toEqual([]);
-    expect(tavernMarks(input({ ...base, near: (uid) => uid === 5 }))[0]).toMatchObject({ look: 'dot', warn: false, count: 7 });
+    expect(tavernMarks(input({ ...base, near: (uid) => uid === 5 }))).toEqual([]);
   });
   it('an empty tap = the hollow dot (no number), an empty hatch too', () => {
     const out = tavernMarks(input({ tags: [tag(5, 'tap', 'empty', 0), tag(8, 'hatch', 'empty', 0)], tapStands: [5] }));

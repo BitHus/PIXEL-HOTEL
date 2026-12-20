@@ -1170,6 +1170,18 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
   width: var(--hud-corner);
   height: var(--hud-corner);
 }
+/* CALM SCREEN 20 DEC (owner phone shot: three big discs over the room and the stove): on a phone the corner stack is two discs (Worlds,
+   Build; the Catalog opens from the coins pill and a Menu tile) of 46 px (touch box at least 44), 4 px apart, icons 32 px. */
+@media (max-width: 680px) {
+  #ui .hud3d-col:not(.run3d-corner) {
+    --hud-corner: 46px;
+    gap: 4px;
+  }
+  #ui .hud3d-col:not(.run3d-corner) .icon-btn > .pixel-icon.px-render {
+    width: 32px;
+    height: 32px;
+  }
+}
 /* HUD CENTRE R1 (owner 3 Dec, shot 6): every round HUD disc centres its glyph on the disc. The corner discs were display block with the
    .btn padding 2 / 8 px (glyph 4 px left at 56) and their disc drawn 2 px low; the bag cell kept the same padding; an order chip's mug
    stood on the text baseline (1.5 px high). Now: grid, centred, no padding, the disc at the box centre. Measured by
@@ -1211,6 +1223,14 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
    ring still says "free". */
 #ui .hotbar .slot.is-empty:not(.selected) {
   background: rgba(24, 20, 37, 0.92);
+}
+/* CALM SCREEN 20 DEC (owner phone shot: a row of dashed empty boxes): while the bag is shut an empty cell is a quiet dark well, no dashed
+   ring and no frame, smaller to the eye than a filled one (the touch box stays the cell). With the bag open (inv3d-on: you are choosing
+   what goes on the hotbar) the dashed ring says "free" again. */
+#ui:not(.inv3d-on) .hotbar .slot.is-empty:not(.selected) {
+  outline: none;
+  box-shadow: none;
+  background: radial-gradient(circle closest-side, rgba(24, 20, 37, 0.55) 0 62%, transparent 64%);
 }
 /* The name plate: a pill 24 / 26 tall over the chosen slot. NEVER over a panel, the Menu, the bag sheet or a toast (owner shots 88 3 + 45363):
    while one of them shows, the plate steps aside. */

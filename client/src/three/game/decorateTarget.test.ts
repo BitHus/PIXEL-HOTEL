@@ -8,15 +8,15 @@ import { panelMarkSelectors } from './guideFocus.ts';
 const wall = { kind: 'building', building: 'tavern', object: 'back_wall' } as const;
 
 describe('decorateTarget (cold reader round 3: the wall step marked the register)', () => {
-  it('no wall piece in the bag: the Catalog button; one in the bag: the Bag', () => {
-    expect(decorateTarget('decorate', wall, 'buy')).toEqual({ kind: 'hudButton', button: 'catalog' });
+  it('no wall piece in the bag: the coins pill (CALM SCREEN 20 DEC: it opens the catalog); one in the bag: the Bag', () => {
+    expect(decorateTarget('decorate', wall, 'buy')).toEqual({ kind: 'hudButton', button: 'gems' });
     expect(decorateTarget('decorate', wall, 'bag')).toEqual({ kind: 'hudButton', button: 'hotbar' });
   });
   it('T13C-2: away from the tavern a piece in the bag says go inside, marks no HUD button, and the Catalog Buy stops glowing', () => {
     expect(decorateLine('bag', false)?.short).toBe('Go to the tavern');
     expect(decorateLine('leave_build', false)?.line).toMatch(/tavern/);
     expect(decorateTarget('decorate', wall, 'bag', false)).toBeNull();
-    expect(decorateTarget('decorate', wall, 'buy', false)).toEqual({ kind: 'hudButton', button: 'catalog' });
+    expect(decorateTarget('decorate', wall, 'buy', false)).toEqual({ kind: 'hudButton', button: 'gems' });
     // In the tavern nothing changes.
     expect(decorateLine('bag', true)?.short).toBe('Open your bag');
     expect(decorateTarget('decorate', wall, 'bag', true)).toEqual({ kind: 'hudButton', button: 'hotbar' });
@@ -58,7 +58,7 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
     expect(v(false, false, null)).toBe('buy');
     expect(v(false, true, null)).toBe('buy');
     // FIRST HOUR 18 DEC: the buy phase names the Catalog path (the pill said only 'Decorate'), and the candle is in First buys.
-    expect(decorateLine('buy')?.line).toMatch(/Catalog.*First buys.*candle/);
+    expect(decorateLine('buy')?.line).toMatch(/coins.*First buys.*candle/);
     expect(hub.featured.keys).toContain('furniture:lamp');
     expect(v(false, true, { wall: false, valid: true })).toBe('place');
     expect(v(false, true, { wall: false, valid: false })).toBe('aim_free');
