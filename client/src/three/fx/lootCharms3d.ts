@@ -455,6 +455,34 @@ function dyeVial(k: Ramp): Part[] {
   ];
 }
 
+/** VERIFY 20 DEC (RB7): a jewel SETTING = an upright band (k.m, a k.l shine) with a dark crown plate (k.d) holding three cut stones: the
+ *  middle one the accent, the two side ones the setting's other jewels (`side`), so the Sunward and Moonward halves read apart. */
+function setting(side: readonly [string, string]): (k: Ramp) => Part[] {
+  return (k) => [
+    { geo: to(0.5, 0.14), c: k.m, p: [0, -0.3, 0], r: [0.3, 0, 0] },
+    { geo: to(0.5, 0.06, PI * 0.5), c: k.l, p: [0, -0.3, 0.1], r: [0.3, 0, PI * 0.55] },
+    { geo: cy(0.5, 0.36, 0.18, 8), c: k.d, p: [0, 0.32, -0.08] },
+    { geo: facet(0.2), c: side[0], p: [-0.32, 0.52, -0.02], flat: true },
+    { geo: facet(0.2), c: side[1], p: [0.32, 0.52, -0.02], flat: true },
+    { geo: facet(0.26), c: k.a ?? C.red, p: [0, 0.6, 0.04], flat: true },
+    { geo: sp(0.06), c: C.white, p: [-0.08, 0.72, 0.22] },
+  ];
+}
+/** VERIFY 20 DEC (RB6): the DOWSING LANTERN = a small hand lantern: walnut foot and cap (k.d), oak posts and roof (k.m), a glowing cyan
+ *  glass (accent) with a sand shine, a ring handle on top (k.l). */
+function dowseLantern(k: Ramp): Part[] {
+  const out: Part[] = [
+    { geo: cy(0.4, 0.44, 0.16, 8), c: k.d, p: [0, -0.66, 0] },
+    { geo: cy(0.3, 0.3, 0.72, 8), c: k.a ?? C.cyan, p: [0, -0.2, 0], flat: true },
+    { geo: rb(0.07, 0.5, 0.04), c: k.l, p: [-0.12, -0.16, 0.29] },
+    { geo: co(0.46, 0.34, 8), c: k.m, p: [0, 0.34, 0] },
+    { geo: cy(0.12, 0.12, 0.12, 8), c: k.d, p: [0, 0.55, 0] },
+    { geo: to(0.18, 0.055), c: k.l, p: [0, 0.76, 0] },
+  ];
+  for (const [x, z] of [[-0.27, -0.27], [0.27, -0.27], [-0.27, 0.27], [0.27, 0.27]] as const) out.push({ geo: rb(0.1, 0.78, 0.1), c: k.m, p: [x, -0.2, z] });
+  return out;
+}
+
 export const LOOT_SHAPES: Record<string, Shape> = {
   lt_bone: { pose: 'face', roll: -PI / 4, parts: bone },
   lt_royal_bone: { pose: 'face', roll: -PI / 4, parts: royalBone },
@@ -484,4 +512,7 @@ export const LOOT_SHAPES: Record<string, Shape> = {
   lt_gold: { pose: 'stand', parts: goldStack },
   lt_potion: { pose: 'stand', turn: 0.5, parts: potion },
   lt_dye: { pose: 'stand', turn: 0.5, parts: dyeVial },
+  lt_sun_setting: { pose: 'stand', turn: 0.35, parts: setting([C.orange, C.butter]) },
+  lt_moon_setting: { pose: 'stand', turn: 0.35, parts: setting([C.green, C.white]) },
+  lt_dowse_lantern: { pose: 'stand', turn: 0.4, parts: dowseLantern },
 };

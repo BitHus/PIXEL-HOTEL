@@ -527,6 +527,7 @@ async function start(): Promise<void> {
   const supply = setupSupplyHint3d({ api, ui, inTavern: () => view.room.kind === 'shop' && runOn() === null && !(places.square()?.inSquare ?? false), busy: () => panels.open !== null || hud.menu.isOpen });
   // RB6 DOWSING LANTERN (game/dowsing3d.ts): a small lantern at the left edge in the mine and on the land while the bag holds one.
   const dowsing = setupDowsing3d({ api, ui, inMine: () => mine.active, land: () => realm.dowseProbe(), toast });
+  if ((window as { __ph3d?: object }).__ph3d) Object.assign((window as unknown as { __ph3d: object }).__ph3d, { dowsing });
   // THE ONE FRAME LOOP (core/frameLoop3d.ts): the guides tick in it too (no extra animation loops or intervals).
   const bagLift = bagLiftTick(ui, rig, () => me.c.root.position); // T15-6: the avatar stays above the hotbar while the bag is open
   startFrameLoop3d({

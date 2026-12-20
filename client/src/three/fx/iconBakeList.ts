@@ -106,6 +106,10 @@ export const LOOT_CHARMS: Readonly<Record<string, readonly [string, Ramp]>> = {
   purple_dye: ['lt_dye', { d: C.plum, m: C.orchid, l: C.rose, a: C.oak }],
   white_dye: ['lt_dye', { d: C.steel, m: C.silver, l: C.white, a: C.oak }],
   black_dye: ['lt_dye', { d: C.black, m: C.dusk, l: C.steel, a: C.oak }],
+  // VERIFY 20 DEC: the Sevenfold's two settings and the dowsing lantern had plain code icons (bake --set=material --only=setting / dowsing)
+  sunward_setting: ['lt_sun_setting', { d: C.clay, m: C.amber, l: C.butter, a: C.red }],
+  moonward_setting: ['lt_moon_setting', { d: C.slate, m: C.silver, l: C.white, a: C.sky }],
+  dowsing_lantern: ['lt_dowse_lantern', { d: C.walnut, m: C.oak, l: C.sand, a: C.cyan }],
 };
 /** ICON AUDIT KEEPSAKE CHARMS R3 (fx/keepsakeCharms3d.ts): the last pixel / CODE bag things outside clothes: the 3 forged armors,
  *  the carnival ticket + prize token, the 3 pets, the 6 water things and the Midwinter ticket / stamp / pine bough. Same rules as

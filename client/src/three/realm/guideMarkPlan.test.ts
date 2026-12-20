@@ -151,7 +151,10 @@ describe('land mark: harvest', () => {
     expect(pickLandMark('harvest_turnip', w)).toMatchObject({ cell: { x: 14 }, calm: true });
     expect(pickLandMark('harvest_turnip', { ...w, now: 5000 })).toMatchObject({ cell: { x: 14 }, calm: false });
     expect(pickLandMark('harvest_turnip', { ...w, plants: others })).toBeNull();
-    expect(pickLandMark('harvest', w)).toMatchObject({ cell: { x: 14 }, calm: true });
+    // TESTER 20 DEC CLARITY 4: 'any grown plant counts': with the turnip still growing, a grown plant is marked (lively)
+    expect(pickLandMark('harvest', w)).toMatchObject({ calm: false });
+    expect([11, 12]).toContain(pickLandMark('harvest', w)?.cell.x);
+    expect(pickLandMark('harvest', { ...w, now: 100 })).toMatchObject({ cell: { x: 14 }, calm: true });
     expect(pickLandMark('harvest', { ...w, plants: others })?.cell.x).toBe(11);
   });
   it('marks the nearest grown plant, lively', () => {
@@ -160,9 +163,9 @@ describe('land mark: harvest', () => {
     expect(m?.shape).toBe('plant');
     expect(m?.calm).toBe(false);
   });
-  it('none grown: the youngest plant, calm', () => {
+  it('none grown: the plant ready first, calm (CLARITY 4: never the newest unripe one)', () => {
     const m = pickLandMark('harvest', world({ plants, now: 300 }));
-    expect(m?.cell).toEqual({ x: 12, y: 4, z: 10 });
+    expect(m?.cell).toEqual({ x: 30, y: 4, z: 10 });
     expect(m?.calm).toBe(true);
   });
   it('same age: the nearest, then x; null without plants', () => {

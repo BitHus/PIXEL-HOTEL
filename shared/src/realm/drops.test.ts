@@ -56,4 +56,13 @@ describe('realm drops (S2)', () => {
     const other = addRealmDrops(st, { ...ground, y: ground.y + 3 }, [{ item: 'stone', qty: 1 }], { by: 'break', from: 'block_break', now: 5 });
     expect(other.overflow).toEqual([{ item: 'stone', qty: 1 }]);
   });
+
+  it('TESTER 20 DEC CLARITY 4: a harvest punched from the corner of reach (3 + 3 columns away) still flies into the bag', () => {
+    const { s, body, ground } = realmKit();
+    const cell = { x: Math.floor(body.x) + 3, y: ground.y, z: Math.floor(body.z) + 3 };
+    let cur = popRealmBreakDrops(s, cell, { turnip: 2 }, 'harvest', 0);
+    for (let t = 100; t <= DROP_PICKUP_DELAY_MS + 4000; t += 100) cur = stepRealmDrops(cur, { ...body, y: ground.y + 1 }, 100, t).state;
+    expect(cur.realm.drops).toEqual([]);
+    expect(cur.player.materials.turnip ?? 0).toBe((s.player.materials.turnip ?? 0) + 2);
+  });
 });

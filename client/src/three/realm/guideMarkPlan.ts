@@ -1,7 +1,7 @@
 // LAND MARKS, the PURE part (guide chapter "Your land", NOTES GUIDE V2 YOUR LAND): WHAT the 3D guide mark stands on while a land step is
 // the current doable step and the avatar is in the realm. punch = the nearest punchable dirt block (else stone), pickup = the nearest
 // drop (no drop on the ground: the next block to punch), first seed = the nearest dirt block, plant = the nearest free block top in reach (only with a seed in the bag), harvest = the
-// nearest grown plant, else the youngest plant in a CALM "growing" state. Nearest by distance from the feet, ties by x then z (no rng),
+// nearest grown plant (a grown turnip first), else the plant ready first in a CALM "growing" state. Nearest by distance from the feet, ties by x then z (no rng),
 // a little hysteresis so the mark does not hop between two blocks while walking, null when there is nothing to mark.
 // No THREE here: plain numbers, tested in guideMarkPlan.test.ts. Draw side: guideMark3d.ts; the step comes from game/guideLand.ts.
 import { realmBlockId, type SeedId } from '@pixel-hotel/shared';
@@ -194,14 +194,18 @@ export function pickLandMark(step: LandMarkStep, w: LandMarkWorld, prev: LandMar
     if (near) return { shape: 'drop', cell: { x: Math.floor(near.x), y: near.lvl, z: Math.floor(near.z) }, at: { x: near.x, y: near.lvl + 0.3, z: near.z }, calm: false };
     return pickLandMark('punch', w, prev); // nothing popped out (a break may drop nothing): the next block to punch
   }
-  // harvest: the nearest grown plant; none grown = the youngest plant (the one just planted), calm.
+  // harvest: the nearest grown plant; none grown = the plant ready first, calm.
   const dist = (p: { x: number; z: number }): number => (p.x + 0.5 - w.feet.x) ** 2 + (p.z + 0.5 - w.feet.z) ** 2;
   const order = (a: { x: number; z: number }, b: { x: number; z: number }): number => dist(a) - dist(b) || a.x - b.x || a.z - b.z;
   // The first harvest points back to the tutorial crop. Any harvest still counts if it was spliced or lost.
   const turnips = w.plants.filter((p) => p.seed === 'turnip_seed' && !p.with);
   const plants = step === 'harvest_turnip' || turnips.length ? turnips : w.plants;
-  const ripe = plants.filter((p) => w.now >= p.readyAt).sort(order);
-  const young = ripe.length > 0 ? [] : [...plants].sort((a, b) => b.plantedAt - a.plantedAt || order(a, b));
+  // TESTER 20 DEC CLARITY 4: 'Any grown plant counts' (harvest_land): with no grown tutorial turnip, any grown plant is marked (the mark
+  // sat on the newest, unripe turnip while a grown plant waited); none grown = the plant that is ready FIRST (calm), not the newest.
+  const grown = (list: typeof plants) => list.filter((p) => w.now >= p.readyAt).sort(order);
+  let ripe = grown(plants);
+  if (ripe.length === 0 && step === 'harvest' && plants !== w.plants) ripe = grown(w.plants);
+  const young = ripe.length > 0 ? [] : [...plants].sort((a, b) => a.readyAt - b.readyAt || order(a, b));
   const p = ripe[0] ?? young[0];
   return p ? { shape: 'plant', cell: { x: p.x, y: p.y, z: p.z }, at: { x: p.x + 0.5, y: p.y + 1.45, z: p.z + 0.5 }, calm: ripe.length === 0 } : null;
 }

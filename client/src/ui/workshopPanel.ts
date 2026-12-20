@@ -58,6 +58,8 @@ import {
   mineGearCost,
   mineGearName,
   type MineGear,
+  SEVENFOLD,
+  isJewelId,
 } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, furnitureIconUrl, gearIconUrl, materialIconUrl, potionIconUrl } from './itemIcon.ts';
@@ -112,6 +114,11 @@ const START_PIECE: Record<GearSlot, [string, string]> = {
 /** How to use the crafted item, or the batch size for dyes and stained glass. */
 function itemSub(r: Recipe): string {
   if (r.makes === 'lantern_block') return 'Place on your land for a warm glow.';
+  // VERIFY 20 DEC: the bench's jewel lines said 'See-through block' / 'Dye for stained glass' (the dye tub's words).
+  if (r.makes === 'dowsing_lantern') return 'Keep it in your bag: it glows near rare spots.';
+  if (r.makes === 'sunward_setting' || r.makes === 'moonward_setting') return 'One half of the Sevenfold.';
+  if (r.makes === SEVENFOLD) return `Legendary jewel, precious (with a ${'moonwell' in r.inputs ? 'Moonwell' : 'Hearthstar'})`;
+  if (isJewelId(r.makes)) return 'Jewel block, precious';
   const n = recipeQty(r);
   const block = getMaterialType(r.makes as MaterialId).group === 'block';
   return block ? `See-through block, ${n} per craft` : n > 1 ? `Dye, ${n} per craft` : 'Dye for stained glass';

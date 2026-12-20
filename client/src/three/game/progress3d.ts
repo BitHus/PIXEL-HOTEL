@@ -1140,7 +1140,9 @@ export function setupProgress3d(h: Progress3dHooks) {
     }
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.
-    const explicit = there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null;
+    // VERIFY 20 DEC: while guests wait to be served first (the pill says 'Serve guests') nothing peeks: the garden door took the view and
+    // left the avatar off screen with two guests waiting.
+    const explicit = v2ServeFirst ? null : (there?.target ?? decorateTarget(step?.id ?? null, own, decPh ?? 'buy', inTavernDeco) ?? null);
     // OW-2: each cook phase is a fresh peek (the dish turning ready brings the stove back into view once, then the hatch).
     const peekKey = explicit ? `${step?.id ?? ''}:${cookPh ?? ''}:${JSON.stringify(explicit)}` : null;
     const s = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));

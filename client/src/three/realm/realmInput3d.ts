@@ -329,14 +329,33 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const c = h.guidePunch?.();
     const g = h.grid();
     const f = feet();
-    if (!c || !g || !f || !breakable(g, c.x, c.y, c.z) || !inRealmReach(f, c, h.bonus())) return null;
-    return { x: c.x, y: c.y, z: c.z, kind: 'punch', n: [0, 1, 0] };
+    if (c && g && f && breakable(g, c.x, c.y, c.z) && inRealmReach(f, c, h.bonus())) return { x: c.x, y: c.y, z: c.z, kind: 'punch', n: [0, 1, 0] };
+    // TESTER 20 DEC CLARITY 3: a RIPE plant in front is harvested with seeds in hand too (a splice only takes a young plant: the button read
+    // Plant and the press said 'Nothing happens' on the first harvest). The fist's own front pick decides which plant is in front.
+    const b = body();
+    const w = h.walker();
+    if (!g || !b || !w) return null;
+    const front = pickTarget(g, b, w.facing, 'fist', h.bonus());
+    const host = front ? ripeHost(front) : null;
+    return host ? { ...front!, ...host, kind: 'punch' } : null;
   }
-  /** H1: `c` is the guide's punch mark while seeds are in hand. */
+  /** CLARITY 3: the host block of the grown plant `c` is (its host or its own cell), else null. */
+  function ripeHost(c: RealmCell): RealmCell | null {
+    const plants = h.realm()?.plants;
+    const at = h.harvest?.now();
+    if (!plants || at == null) return null;
+    for (const host of [{ x: c.x, y: c.y, z: c.z }, { x: c.x, y: c.y - 1, z: c.z }]) {
+      const plant = plants[realmKey(host)];
+      if (plant) return isRipe(plant, at) ? host : null;
+    }
+    return null;
+  }
+  const ripePlantOn = (c: RealmCell): boolean => ripeHost(c) !== null;
+  /** H1: `c` is the guide's punch mark while seeds are in hand; CLARITY 3: or a grown plant (harvest, never a splice). */
   function seedPunchOn(c: RealmCell): boolean {
     if (toolKind(tool) !== 'seed') return false;
     const m = h.guidePunch?.();
-    return !!m && m.x === c.x && m.y === c.y && m.z === c.z;
+    return (!!m && m.x === c.x && m.y === c.y && m.z === c.z) || ripePlantOn(c);
   }
 
   /**
@@ -585,6 +604,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
     const t = aim();
     if (kind === 'fist' && picking && (!t || repeated)) { actionHeld = false; return; }
     if (kind === 'fist' && t && (repeated ? stopAtPlant(t) : pickCrop(t, false))) return;
+    // CLARITY 3: seeds in hand on a grown plant harvest it the same way (never a punch at its soil, never a splice)
+    const ripeT = kind === 'seed' && t ? ripeHost(t) : null;
+    if (ripeT && (repeated ? stopAtPlant(ripeT) : pickCrop(ripeT, false))) return;
     if (!t) {
       if (!repeated) h.toast(kind === 'fist' ? 'Nothing to punch in front.' : kind === 'seed' ? 'No block top in front to plant on.' : 'No free spot in front.');
       return;
