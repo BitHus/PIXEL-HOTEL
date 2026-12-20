@@ -6,13 +6,16 @@
 // HOOK (artist / ui): Lantern Dark .ui-panel + classes pc3d-* (playerCard3d.css); worn pieces carry data-rank for the rank colours.
 // D24 TITLE (19 Dec): the best earned title (profile.title, derived by shared titles.ts) shows right under the name in its rank colour
 // (.pc3d-ptitle[data-rank]); no title = the line stays empty and takes no room.
+// RB11 TREASURE (20 Dec): the one treasure the player picked in the Book (profile.treasure) is the first achievement line, 'Treasure:
+// <name>' in its rank colour (.pc3d-treasure, .pc3d-treasure-name.rank-name); none = no line.
 import './onlineCards3d.css';
 import './playerCard3d.css';
 import {
-  achievementText, parsePublicProfile, rankTitle, titleById, wornPieces, type Rank, type AvatarLook, type ChatReportKind, type LiveServerMessage, type PublicProfile,
+  achievementText, parsePublicProfile, rankTitle, titleById, treasureInfo, wornPieces, type Rank, type AvatarLook, type ChatReportKind, type LiveServerMessage, type PublicProfile,
 } from '@pixel-hotel/shared';
 import type * as THREE from 'three';
 import { el, textButton } from '../../ui/dom.ts';
+import { rankName } from '../../ui/rank.ts';
 import { createLookPreview, type LookPreview } from '../charMaker/preview3d.ts';
 import { REPORT_KINDS, REPORT_LABELS } from './liveChatModel.ts';
 import type { LiveSocket } from './liveSocket.ts';
@@ -57,6 +60,11 @@ export function visitLabel(p: PublicProfile | null): { text: string; enabled: bo
 export function titleLine(p: PublicProfile | null): { text: string; rank: Rank } | null {
   const t = p?.title ? titleById(p.title) : undefined;
   return t ? { text: t.name, rank: t.rank } : null;
+}
+
+/** RB11: the card's treasure (id, name, rank from block data), or null = none picked / not held / unknown id. */
+export function treasureLine(p: PublicProfile | null): { id: string; name: string; rank: Rank } | null {
+  return p?.treasure ? treasureInfo(p.treasure) : null;
 }
 
 export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
@@ -108,7 +116,14 @@ export function createPlayerCard3d(d: PlayerCardDeps): PlayerCard3d {
     }
     parts.feats.replaceChildren();
     if (profile) {
-      if (profile.achievements.length === 0) parts.feats.append(el('li', 'pc3d-feat pc3d-none', 'Just starting out'));
+      // RB11: the one treasure first, its name in its rank colour (a legendary one sparkles like everywhere else: rankName).
+      const t = treasureLine(profile);
+      if (t) {
+        const li = el('li', 'pc3d-feat pc3d-treasure', 'Treasure: ');
+        li.append(rankName('span', 'pc3d-treasure-name', t.name, t.id));
+        parts.feats.append(li);
+      }
+      if (profile.achievements.length === 0 && !t) parts.feats.append(el('li', 'pc3d-feat pc3d-none', 'Just starting out'));
       for (const a of profile.achievements) parts.feats.append(el('li', 'pc3d-feat', achievementText(a)));
     }
     const v = visitLabel(profile);

@@ -55,6 +55,12 @@ import {
   landFoundFirst,
   getTrophySet,
   trophyMissing,
+  chaseParts,
+  chasePartLine,
+  chaseStatus,
+  isChaseable,
+  isTreasureId,
+  type ChasePart,
   weighInBookLine,
   weighInNextLine,
   elderBookLines,
@@ -110,7 +116,15 @@ export interface BookPanelOptions {
   land?: boolean;
   /** TP2 TROPHIES: show the Trophies tab (trophiesOn()); take = the row's Take button (set id or barrel trophy id). */
   trophies?: { take(id: string): void };
+  /**
+   * RB10 CHASE + RB11 TREASURE (3D): a sheet of a thing a recipe makes gets 'Chase this' (have / need per part while chased; the chase is
+   * device data: three/game/chase3d.ts); a treasure ever found gets 'Show on my card' (GameAPI setTreasure; false = refused).
+   */
+  collect?: { chase(): string | null; setChase(id: string | null): void; setTreasure(id: string | null): Promise<boolean> };
 }
+
+/** RB11: the sheet line when the card refuses a treasure (it left the bag, the plinth and every room). */
+const TREASURE_REFUSED = 'Only a treasure you still have (in the bag, on a plinth or in a room) can go on your card.';
 
 /** G4 REGULARS: an extra Book view (no rewards, not in the Book percent): the six locals, met or not. */
 type BookView = BookTab | 'regulars' | 'land' | 'trophies' | 'works' | 'jewels';
@@ -286,6 +300,48 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     for (const f of facts) dl.append(el('dt', '', f.label), el('dd', '', f.value));
     return dl;
   };
+  // ---------- RB10 CHASE ONE THING + RB11 SHOW THE TREASURE (shared chase.ts, treasure.ts) ----------
+  /** The chased thing's parts (null = not chased or nothing makes it). */
+  const chasedParts = (id: string, p: Player): ChasePart[] | null => (opts.collect?.chase() === id ? chaseParts(id, p.materials) : null);
+  /** The card's status line: 'Chasing: 2 of 5 parts in' while chased, else `plain`. */
+  const chaseOr = (id: string, p: Player, plain: string): string => {
+    const parts = chasedParts(id, p);
+    return parts ? chaseStatus(parts) : plain;
+  };
+  /** The sheet's part: have / need rows while chased, then 'Chase this' / 'Stop chasing' and 'Show on my card' / 'Take off my card'. */
+  const collectBox = (id: string, p: Player): HTMLElement[] => {
+    const c = opts.collect;
+    if (!c) return [];
+    const out: HTMLElement[] = [];
+    const parts = chasedParts(id, p);
+    if (parts) {
+      const box = el('div', 'panel-info book-chase');
+      box.append(el('div', 'book-chase-title', chaseStatus(parts)));
+      for (const part of parts) box.append(el('div', `book-chase-part${part.have >= part.need ? ' done' : ''}`, chasePartLine(part)));
+      out.push(box);
+    }
+    const acts = el('div', 'book-collect-acts');
+    // The redraw waits a tick: a click on a node that was replaced mid-click reads as a tap outside the panel (see the trophy rows).
+    const later = (f: () => void): void => void setTimeout(f, 0);
+    if (isChaseable(id)) {
+      const chased = parts !== null;
+      acts.append(textButton(chased ? 'Stop chasing' : 'Chase this', () => later(() => {
+        c.setChase(chased ? null : id);
+        draw();
+      }), 'book-chase-btn'));
+    }
+    if (isTreasureId(id) && p.seen[id] !== undefined) {
+      const on = p.treasure === id;
+      acts.append(textButton(on ? 'Take off my card' : 'Show on my card', () => {
+        void c.setTreasure(on ? null : id).then((ok) => {
+          if (!ok && openKey && !sheet.querySelector('.book-treasure-note')) sheet.append(el('div', 'panel-info book-treasure-note', TREASURE_REFUSED));
+        });
+      }, 'book-treasure-btn'));
+    }
+    if (acts.childElementCount > 0) out.push(acts);
+    return out;
+  };
+
   const dropsList = (ids: readonly string[], p: Player): HTMLElement => {
     const drops = el('div', 'book-drops');
     for (const id of ids) {
@@ -353,7 +409,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     setRank(c, e.id, e.rank);
     const name = rankName('div', 'book-name', e.name, e.id);
     setRank(name, e.id, e.rank);
-    c.append(name, el('div', 'book-count book-status', bookCardStatus(p.seen, e)));
+    c.append(name, el('div', 'book-count book-status', chaseOr(e.id, p, bookCardStatus(p.seen, e))));
     if (e.kind === 'spliceSeed') c.classList.add('book-recipe');
     // D-TR11: the cosmetic stamp stays on the card as a small seal in the corner (no text); its name is in the sheet.
     const tier = bookStamp(p.seen, e);
@@ -369,6 +425,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
       const out = [sheetHead(iconUrl(e), e.name, e.id, e.rank), factList(bookCardFacts(p, e))];
       if (e.drops && e.drops.length > 0) out.push(dropsList(e.drops, p));
       if (e.kind === 'spliceSeed') out.push(...mixPath(e, p));
+      if (e.kind === 'material' || e.kind === 'furniture') out.push(...collectBox(e.id, p));
       return out;
     });
     return c;
@@ -537,8 +594,10 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
         // RB7: the Sevenfold's Hearthstar may be a Moonwell (`or`); its two settings are set first, each named with what it takes
         const recipe = e.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}${x.or ? ` or ${nameOfItem(x.or)}` : ''}`).join(', ');
         const settings = (e.settings ?? []).map((st) => ({ label: nameOfItem(st.id), value: st.inputs.map((x) => `${x.qty} ${nameOfItem(x.id)}`).join(', ') }));
-        c.append(name, el('div', `${e.found ? 'book-count' : 'book-sub'} book-status`, e.found ? 'Set' : 'Not set yet'));
-        tappable(c, `jewel:${e.id}`, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.found ? e.rank : null), factList([{ label: 'Look', value: e.look }, { label: 'Set from', value: recipe }, ...settings, { label: 'Where', value: 'Carpentry bench' }])]);
+        // RB10: a chased jewel's card says how many parts are in (also before it was ever set: the chase is the way there).
+        c.append(name, el('div', `${e.found ? 'book-count' : 'book-sub'} book-status`, chaseOr(e.id, p, e.found ? 'Set' : 'Not set yet')));
+        if (opts.collect?.chase() === e.id) c.classList.add('book-chased');
+        tappable(c, `jewel:${e.id}`, () => [sheetHead(materialIconUrl(e.id as MaterialId), e.name, e.id, e.found ? e.rank : null), factList([{ label: 'Look', value: e.look }, { label: 'Set from', value: recipe }, ...settings, { label: 'Where', value: 'Carpentry bench' }]), ...collectBox(e.id, p)]);
         return c;
       }),
     );

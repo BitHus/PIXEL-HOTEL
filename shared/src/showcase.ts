@@ -3,7 +3,7 @@
 //   the room (picked up, a room change) gives everything back first (returnOrphanShown, the tap stand pattern). Nothing is made or lost.
 // - 'fish' (the Best-Catch Plaque, 1 slot): names one species of Player.fishRecords; the length and weight are read LIVE, so the plaque
 //   updates itself when you beat the record. Nothing is held.
-// - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelId): it moves out of the bag onto the plinth
+// - 'jewel' (RB4 the Jewel Plinth, 1 slot): the shelf rule for ONE jewel block (jewels.ts isJewelBlock, RB11: the Sevenfold too): it moves out of the bag onto the plinth
 //   (ledger 'display') and back, the same take-back and orphan return; nothing else may stand on it.
 // Pure: time comes in as `at`; no rng.
 import { BUILD_CELL, SHOWCASE_APPEAL_MAX, SHOWCASE_FILLED_APPEAL } from './config.ts';
@@ -12,7 +12,7 @@ import { fishWeightG, formatWeight } from './fishWeight.ts';
 import { getFurnitureType } from './furniture.ts';
 import { footprintCenter } from './placing.ts';
 import type { GameState } from './gameState.ts';
-import { isJewelId } from './jewels.ts';
+import { isJewelBlock } from './jewels.ts';
 import { applyChange } from './ledger.ts';
 import { getMaterialType, isMaterialId } from './materials.ts';
 import type { FishRecord, FurnitureItem, MaterialId, Point, Rank } from './types.ts';
@@ -152,7 +152,8 @@ export function plaqueOf(id: string, r: Pick<FishRecord, 'cm' | 'g'> | null | un
 
 /** True when `id` may stand on a showcase of this kind (a bag material on a shelf, a jewel block on a plinth, a known species on a plaque). */
 export function isShowableId(kind: ShowKind, id: string): boolean {
-  if (kind === 'jewel') return isJewelId(id) && isMaterialId(id);
+  // RB11: the Sevenfold may stand on the plinth too (isJewelBlock = the six + the Sevenfold).
+  if (kind === 'jewel') return isJewelBlock(id) && isMaterialId(id);
   return kind === 'items' ? isMaterialId(id) : FISH_TYPES.some((f) => f.id === id);
 }
 

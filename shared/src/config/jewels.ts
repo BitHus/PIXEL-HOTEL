@@ -35,3 +35,9 @@ export const JEWEL_ALL_DAYS = { min: 14, max: 21 } as const;
  * nugget + 40 crystal). The supply estimate (sevenfoldDays) must land inside this range too (jewels.test.ts gate).
  */
 export const SEVENFOLD_DAYS = { min: 28, max: 42 } as const;
+
+/**
+ * RB10 CHASE ONE THING (docs/RESEARCH-COLLECT-20DEC.md step 1): the chase line ("Crystal 14 of 24") is said at most once in this time;
+ * gains inside it wait and are said together with the newest count (a mine trip of crystals = one line, never a toast per crystal).
+ */
+export const CHASE_LINE_GAP_MS = 60_000;

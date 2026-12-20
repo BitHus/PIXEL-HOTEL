@@ -820,6 +820,9 @@ export interface GameAPI extends RealmGameAPI {
   // ---------- Step 9e: the collection book (what was found is Player.seen) ----------
   /** The Book was opened: nothing is "New!" any more. */
   bookOpened(): Promise<void>;
+  /** RB11 SHOW THE TREASURE: names one held treasure (a jewel, the Sevenfold, a legendary block) for the player card; null = none.
+   *  False = refused (not a treasure, or not in the bag, on a showcase or in a room). treasure.ts. */
+  setTreasure(id: string | null): Promise<boolean>;
   /** Takes a Book reward that is ready: its gems (ECON-1), or null if it is not ready. */
   claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null>;
   /** TP1 TROPHIES (trophies.ts): the Book's Trophies rows (sets, then the 3 Pocket Barrels). Empty while the kill switch is off (TROPHIES_ENABLED / ?trophies=1). */

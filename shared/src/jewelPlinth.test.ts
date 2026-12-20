@@ -37,9 +37,25 @@ describe('RB4 jewel plinth data', () => {
     expect(r.inputs).toEqual({ marble: 4, gold_nugget: 2, crystal: 1 });
   });
 
-  it('only the six jewel blocks are showable on it', () => {
-    for (const id of JEWEL_IDS) expect(isShowableId('jewel', id)).toBe(true);
-    for (const id of ['crystal', 'pearl', 'hearthstar', 'stone', 'mudfin', 'nope']) expect(isShowableId('jewel', id)).toBe(false);
+  it('only the six jewel blocks and (RB11) the Sevenfold are showable on it', () => {
+    for (const id of [...JEWEL_IDS, 'sevenfold']) expect(isShowableId('jewel', id)).toBe(true);
+    for (const id of ['crystal', 'pearl', 'hearthstar', 'moonwell', 'sunward_setting', 'stone', 'mudfin', 'nope']) expect(isShowableId('jewel', id)).toBe(false);
+  });
+});
+
+describe('RB11 the Sevenfold on the plinth', () => {
+  it('moves out of the bag onto the plinth and back, and a visitor sees it', () => {
+    const start = setup();
+    const uid = start.plinth;
+    const s = applyChange(start.s, { reason: 'debug', materials: { sevenfold: 1 } }, 1)!;
+    expect(showChoices(s, 'jewel_plinth')[0]!.id).toBe('sevenfold'); // legendary first
+    const on = setShown(s, uid, 0, 'sevenfold', 2)!;
+    expect(on).not.toBeNull();
+    expect(on.player.materials.sevenfold ?? 0).toBe(0);
+    expect(shownIds(item(on, uid))).toEqual(['sevenfold']);
+    expect(viewShown({ typeId: 'jewel_plinth', shown: ['sevenfold'] })).toEqual({ ids: ['sevenfold'] });
+    const back = setShown(on, uid, 0, null, 3)!;
+    expect(back.player.materials.sevenfold).toBe(1);
   });
 });
 

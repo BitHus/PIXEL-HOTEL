@@ -2,6 +2,7 @@
 // space. Built by the server from the stored cloud save by a WHITELIST: the public name, the look (the live one when given), the renown
 // rank, up to PROFILE_ACHIEVEMENTS_MAX derived achievements and whether the suite is open for a visit. Never the username, the
 // character's display name, the tavern name, gems, gold, items, inventory, ledger or anything else of the save. No free-text bio (v1).
+// RB11: plus the ONE treasure the player picked (an id checked against block data and the save: treasure.ts), never the bag itself.
 // Achievements are structured data (no text from the save); the client words them with achievementText. Pure.
 
 import type { AvatarLook } from '../avatar.ts';
@@ -12,6 +13,7 @@ import { FISH_TYPES } from '../fish.ts';
 import type { GameState } from '../gameState.ts';
 import { rankInfo, renownRankOf, RENOWN_NO_RANK_NAME, RENOWN_RANKS } from '../renown.ts';
 import { bestTitle, titleById } from '../titles.ts';
+import { cardTreasure, isTreasureId } from '../treasure.ts';
 import type { Rank } from '../types.ts';
 import { parseLook } from './live.ts';
 
@@ -42,6 +44,9 @@ export interface PublicProfile {
   room: boolean;
   /** D24: the best earned title id (shared/data/titles.json, derived from the save: titles.ts bestTitle); missing = none yet. */
   title?: string;
+  /** RB11 SHOW THE TREASURE: the one treasure the player picked (treasure.ts cardTreasure: a jewel, the Sevenfold or a legendary block the
+   *  save still holds); missing = none. Looks only, never a ranking (the client owns the bag). Older clients drop the key. */
+  treasure?: string;
 }
 
 /** One worn piece for the card: slot, id, name and rank (from clothing.json, never from the save). Hair draws nothing in 3D: left out. */
@@ -95,6 +100,7 @@ export function buildPublicProfile(publicName: string, state: GameState | null, 
   if (!look) return null;
   const renown = state?.tavern?.renown;
   const title = state ? bestTitle(state) : null;
+  const treasure = state ? cardTreasure(state) : null;
   return {
     name: publicName,
     look,
@@ -102,6 +108,7 @@ export function buildPublicProfile(publicName: string, state: GameState | null, 
     achievements: state ? profileAchievements(state) : [],
     room,
     ...(title ? { title: title.id } : {}),
+    ...(treasure ? { treasure } : {}),
   };
 }
 
@@ -159,5 +166,7 @@ export function parsePublicProfile(v: unknown): PublicProfile | null {
   const achievements = list.map(parseAchievement).filter((a): a is ProfileAchievement => a !== null);
   // D24: an unknown title id (an older or newer data file) is dropped; the card simply shows none.
   const title = typeof v.title === 'string' && titleById(v.title) ? v.title : undefined;
-  return { name: v.name, look, renownRank: v.renownRank, achievements, room: v.room, ...(title ? { title } : {}) };
+  // RB11: an id that is no treasure of this build is dropped (the card simply shows none).
+  const treasure = isTreasureId(v.treasure) ? v.treasure : undefined;
+  return { name: v.name, look, renownRank: v.renownRank, achievements, room: v.room, ...(title ? { title } : {}), ...(treasure ? { treasure } : {}) };
 }

@@ -521,6 +521,7 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async fishStep(inputs: readonly FishInput[], dtMs: number): Promise<FishUpdate | null> { return lakesideApi.fishStep(this, inputs, dtMs); }
   async fishStop(): Promise<void> { return lakesideApi.fishStop(this); }
   async bookOpened(): Promise<void> { return progressApi.bookOpened(this); }
+  async setTreasure(id: string | null): Promise<boolean> { return progressApi.setTreasure(this, id); }
   async claimBookReward(tab: BookTab, percent: number): Promise<BookClaim | null> { return progressApi.claimBookReward(this, tab, percent); }
   async getTrophies(): Promise<TrophyRow[]> { return progressApi.getTrophies(this); }
   async claimTrophy(id: string): Promise<{ ok: true; typeId: string } | null> { return progressApi.claimTrophy(this, id); }

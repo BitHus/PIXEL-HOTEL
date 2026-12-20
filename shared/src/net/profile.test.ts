@@ -109,5 +109,21 @@ describe('public profile (F8 player card)', () => {
     expect(parsePublicProfile({ ...p, title: 'nope' })?.title).toBeUndefined();
     expect(parsePublicProfile({ ...p, title: 5 })).not.toHaveProperty('title');
     expect(parsePublicProfile({ ...p, title: 'angler' })?.title).toBe('angler');
+    // RB11: a treasure id is kept only when it is a treasure of this build
+    expect(parsePublicProfile({ ...p, treasure: 'sevenfold' })?.treasure).toBe('sevenfold');
+    expect(parsePublicProfile({ ...p, treasure: 'wood' })).not.toHaveProperty('treasure');
+    expect(parsePublicProfile({ ...p, treasure: 7 })).not.toHaveProperty('treasure');
+  });
+});
+
+describe('RB11 the treasure on the card', () => {
+  it('is the picked treasure while the save holds it, never the bag around it', () => {
+    const s = richState();
+    const held = { ...s, player: { ...s.player, treasure: 'moonwell', materials: { ...s.player.materials, moonwell: 1 } } };
+    const p = buildPublicProfile('Ann Pub', held, null, false)!;
+    expect(p.treasure).toBe('moonwell');
+    expect(JSON.stringify(p)).not.toContain('materials');
+    expect(buildPublicProfile('Ann Pub', { ...s, player: { ...s.player, treasure: 'moonwell' } }, null, false)).not.toHaveProperty('treasure');
+    expect(buildPublicProfile('Ann Pub', null, START_LOOK, false)).not.toHaveProperty('treasure');
   });
 });

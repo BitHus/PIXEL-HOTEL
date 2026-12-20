@@ -48,8 +48,8 @@ Priorities follow docs/KEUZE-14DEC.md. Keep the tavern, building and showing off
 - [x] RB7 (20 Dec, feat/sevenfold-20dec, SAVE 69; keen median 36 days measured) SEVENFOLD: the one rainbow trophy, legendary, needs all six + a legendary-road block. S after RB5. shared+three+art.
 - [ ] RB8 MOVING BLOCKS: Hearth-in-a-Jar, Stormjar, Rootheart (needs block animation; check draw calls). M. three+art.
 - [ ] RB9 JEWELLER'S SAW: jewel stairs and slabs. M. shared+three. Collect study 20 Dec: build before RB8; cut pieces must join back into one jewel (docs/RESEARCH-COLLECT-20DEC.md 4).
-- [ ] RB10 CHASE ONE THING (small form of the old 3.18 / PW11 pinned wish): 'Chase this' on a Book card, have / need per part, one line when a part comes in (never more than the one text slot, no pin or bar), Try next puts it first. Device pref, no SAVE, no reward. S-M. shared+three. Q no. (docs/RESEARCH-COLLECT-20DEC.md 1)
-- [ ] RB11 SHOW THE TREASURE: the Sevenfold may stand on the plinth; one chosen treasure as a look-only line on the player card (server first; never a ranking). S-M. shared+three+server. Q no. (docs/RESEARCH-COLLECT-20DEC.md 2)
+- [x] RB10 CHASE ONE THING (small form of the old 3.18 / PW11 pinned wish): 'Chase this' on a Book card, have / need per part, one line when a part comes in (never more than the one text slot, no pin or bar), Try next puts it first. Device pref, no SAVE, no reward. S-M. shared+three. Q no. (docs/RESEARCH-COLLECT-20DEC.md 1) BUILT 20 Dec (feat/chase-20dec, NOTES RB10): Book + one toast a minute; OPEN: Try next does not list it yet.
+- [x] RB11 SHOW THE TREASURE (BUILT 20 Dec, feat/chase-20dec; server deploy first): the Sevenfold may stand on the plinth; one chosen treasure as a look-only line on the player card (server first; never a ranking). S-M. shared+three+server. Q no. (docs/RESEARCH-COLLECT-20DEC.md 2)
 
 ## THE BIG PLAN (owner 18 Dec: ONE game that never feels small; wins over the order of lines below, never over FIXED OWNER DECISIONS)
 

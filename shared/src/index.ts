@@ -106,6 +106,8 @@ export * from './spliceAsk.ts';
 export * from './spliceClue.ts';
 export * from './legendaryRoad.ts';
 export * from './jewels.ts';
+export * from './chase.ts';
+export * from './treasure.ts';
 export * from './dowsing.ts';
 export * from './farm.ts';
 export * from './farmCompanions.ts';

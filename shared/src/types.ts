@@ -666,6 +666,9 @@ export interface Player {
   /** L2c THE CARNIVAL PET THAT FOLLOWS YOU (companion.ts): the carnival pet (CARNIVAL_PET_IDS) walking with you; it stays a bag item.
    *  Missing = nobody out. Optional, no SAVE bump. */
   companion?: string;
+  /** RB11 SHOW THE TREASURE (treasure.ts): the one treasure (jewel, Sevenfold, legendary block) named on the player card while it is held.
+   *  Missing = none. Optional, no SAVE bump (the server reads it when it builds the card: net/profile.ts). */
+  treasure?: string;
 }
 
 export interface SeenEntry {

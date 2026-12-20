@@ -31,6 +31,7 @@ import {
   isMaterialId,
   type QuestBoard,
   openBook,
+  chooseTreasure,
   type BookClaim,
   type GainList,
   type BookTab,
@@ -63,6 +64,14 @@ const poolOf = (h: LocalGameAPI, day: DayInfo) => {
 export const progressApi = {
   async bookOpened(h: LocalGameAPI): Promise<void> {
     h.commit(openBook(h.state, h.now()));
+  },
+
+  /** RB11: the treasure on the player card (shared treasure.ts chooseTreasure); false = refused (not a treasure, or not held). */
+  async setTreasure(h: LocalGameAPI, id: string | null): Promise<boolean> {
+    const next = chooseTreasure(h.state, id);
+    if (!next) return false;
+    if (next !== h.state) h.commit(next);
+    return true;
   },
 
   async claimBookReward(h: LocalGameAPI, tab: BookTab, percent: number): Promise<BookClaim | null> {

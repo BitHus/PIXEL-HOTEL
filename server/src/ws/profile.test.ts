@@ -30,14 +30,14 @@ afterEach(async () => {
 });
 
 /** A tester with public name '<name> Pub'; `save` = a stored cloud save with private things in it. */
-async function player(name: string, save: boolean): Promise<{ token: string; id: number }> {
+async function player(name: string, save: boolean, extra: Record<string, unknown> = {}): Promise<{ token: string; id: number }> {
   const r = await registerAccount(db, { username: name, password: 'correct horse', age13: true }, 4, now);
   if (!r.ok) throw new Error(r.error);
   setTester(db, name, true);
   claimPublicName(db, r.accountId, `${name} Pub`);
   if (save) {
     const s = createNewPlayer(undefined, 0);
-    const st = { ...s, playerCreated: true, player: { ...s.player, name: 'Secret Display', innName: 'Hidden Inn', wallet: { gold: 0, gems: 424_242 }, mineDeepest: 5, wardrobe: { ...s.player.wardrobe, jerkin: 1 } }, tavern: { ...s.tavern, renown: 1600 } };
+    const st = { ...s, playerCreated: true, player: { ...s.player, name: 'Secret Display', innName: 'Hidden Inn', wallet: { gold: 0, gems: 424_242 }, mineDeepest: 5, wardrobe: { ...s.player.wardrobe, jerkin: 1 }, ...extra }, tavern: { ...s.tavern, renown: 1600 } };
     const put = putSave(db, r.accountId, toSaveText(st, now), now, 3);
     if (!put.ok) throw new Error(put.error);
   }
@@ -158,5 +158,27 @@ describe('F8 player card: { t: profile, sid }', () => {
     now += 200;
     a.c.send({ t: 'profile', sid: a.sid });
     expect(await errorOf(a.c)).toBe('busy');
+  });
+});
+
+describe('RB11 the treasure on the player card', () => {
+  it('names the picked treasure while the save holds it; a treasure not held or no treasure id is left out', async () => {
+    await start();
+    const s = createNewPlayer(undefined, 0);
+    const ann = await player('Annuser', true, { treasure: 'sevenfold', materials: { ...s.player.materials, sevenfold: 1 } });
+    const bob = await player('Bobuser', true, { treasure: 'sevenfold' }); // picked, but no Sevenfold in the save
+    const cid = await player('Ciduser', true, { treasure: 'wood' }); // not a treasure
+    const a = await inSpace(ann.token, 'square');
+    const b = await inSpace(bob.token, 'square');
+    const c = await inSpace(cid.token, 'square');
+    b.c.send({ t: 'profile', sid: a.sid });
+    const m = (await b.c.next('profile')) as Extract<LiveServerMessage, { t: 'profile' }>;
+    expect(m.profile.treasure).toBe('sevenfold');
+    expect(Object.keys(m.profile).sort()).toEqual(['achievements', 'look', 'name', 'renownRank', 'room', 'title', 'treasure']);
+    expect(JSON.stringify(m)).not.toContain('materials');
+    a.c.send({ t: 'profile', sid: b.sid });
+    expect(((await a.c.next('profile')) as Extract<LiveServerMessage, { t: 'profile' }>).profile).not.toHaveProperty('treasure');
+    a.c.send({ t: 'profile', sid: c.sid });
+    expect(((await a.c.next('profile')) as Extract<LiveServerMessage, { t: 'profile' }>).profile).not.toHaveProperty('treasure');
   });
 });
