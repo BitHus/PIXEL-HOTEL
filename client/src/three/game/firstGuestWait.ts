@@ -2,9 +2,8 @@
 // pinned stand opened the Taps loading panel instead of a pour. Until the very first order shows (and nothing was served yet) the pour
 // step says to wait for the first guest and points at nothing. Pure.
 
-export const FIRST_GUEST_WAIT_LINE = 'Wait for your first guest: they come in and order in a moment';
-/** The folded guide pill's short label while the first guest has not ordered (round 3: the pill kept saying 'Pour ale'). */
-export const FIRST_GUEST_WAIT_SHORT = 'Wait for a guest';
+/** FIRST MINUTES 20 DEC: one short sentence (the pill shows it too; was 13 words + a 4-word pill label). */
+export const FIRST_GUEST_WAIT_LINE = 'Wait a moment: your first guest comes in';
 
 export interface FirstGuestView {
   open: boolean;
@@ -13,8 +12,8 @@ export interface FirstGuestView {
   renown: { renown: number };
 }
 
-const reopen = { line: 'Tap CLOSED to let your first guest in', short: 'Tap CLOSED to open' };
-const wait = { line: FIRST_GUEST_WAIT_LINE, short: FIRST_GUEST_WAIT_SHORT };
+const reopen = { line: 'Tap the CLOSED sign to let guests in' };
+const wait = { line: FIRST_GUEST_WAIT_LINE };
 
 export function firstGuestHint(stepId: string | null, inTavern: boolean, view: FirstGuestView | null) {
   if (!view || !firstGuestWaiting(stepId, inTavern, view)) return null;

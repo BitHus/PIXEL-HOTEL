@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GUIDE_V2_LEGACY_DONE, GUIDE_V2_NEW, GUIDE_V2_STEPS } from '@pixel-hotel/shared';
-import { GUIDE_DOTS_PER_CHAPTER, guideDots, guideShort } from './guideDots.ts';
+import { GO_TAVERN_LINE, GUIDE_DOTS_PER_CHAPTER, guideDots, pillLine } from './guideDots.ts';
 
 const shown = GUIDE_V2_STEPS.filter((s) => s.available !== false && s.movedTo === undefined); // the steps the card shows (cut steps moved to New cards)
 
@@ -25,15 +25,15 @@ describe('guideDots (LF6: dots, never a percent)', () => {
   });
 });
 
-describe('guideShort (folded pill)', () => {
-  it('every shown step has at most 3 words', () => {
-    for (const s of shown) expect(guideShort(s.id, s.text).split(' ').length).toBeLessThanOrEqual(3);
+describe('pillLine (FIRST MINUTES 20 DEC: the folded pill says the card sentence)', () => {
+  it('the pill is the card line itself, never a 2-word label', () => {
+    for (const s of shown) expect(pillLine(false, s.text)).toBe(s.text);
   });
-  it('unknown step: first three words', () => {
-    expect(guideShort('zzz', 'Stack three red blocks')).toBe('Stack three red');
-    expect(guideShort(null, 'Climb up to the roof')).toBe('Climb up');
-    expect(guideShort(null, "Walk to your tavern's lit door")).toBe('To the tavern');
-    // FIRST HOUR 18 DEC: the land door line never folds to 'Go out' (it read like a pantry door).
-    expect(guideShort(null, 'Through the garden door to your land')).toBe('To your land');
+  it('away from the tavern a tavern step says go back, as a sentence', () => {
+    expect(pillLine(true, 'Tap the barrel, then press Brew')).toBe(GO_TAVERN_LINE);
+    expect(GO_TAVERN_LINE.split(' ').length).toBeGreaterThan(3);
+  });
+  it('a blank line never leaves an empty pill', () => {
+    expect(pillLine(false, '  ')).toBe('Guide');
   });
 });

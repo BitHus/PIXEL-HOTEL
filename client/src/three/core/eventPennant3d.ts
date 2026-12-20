@@ -26,10 +26,14 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpe
   const frame = (): void => {
     raf = 0;
     const reduced = mq?.matches ?? false;
-    const v = queue.view(performance.now(), reduced);
+    // FIRST MINUTES 20 DEC (tester clarity #15: 'Midwinter Lights has begun' arrived during the planting lesson): while the guide teaches
+    // a hands-on step (#ui.g2-teach, progress3d.ts) a new pennant waits; it is looked at again every half second.
+    const hold = ui.classList.contains('g2-teach');
+    const v = queue.view(performance.now(), reduced, hold);
     if (!v) {
       flag.hidden = true;
       drawChips();
+      if (hold && queue.waiting() > 0) window.setTimeout(() => wake?.(), 500);
       return;
     }
     if (flag.textContent !== v.event.text) flag.textContent = v.event.text;

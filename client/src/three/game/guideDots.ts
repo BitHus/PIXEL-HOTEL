@@ -27,54 +27,14 @@ export function guideDots(s: GuideV2State, curId: string | null): GuideDots {
   return { dots, step: at - start + 1, of: chapter.length };
 }
 
-/** The folded pill's 2 to 3 words per step (the card line is up to 8 words). */
-const SHORT: Readonly<Record<string, string>> = {
-  walk: 'Walk around',
-  turn: 'Turn the view',
-  land_walk: 'To your land',
-  punch: 'Punch a block',
-  pickup_place: 'Pick it up',
-  first_seed: 'Find a seed',
-  plant_dirt: 'Plant the seed',
-  plant_turnip: 'Plant turnips',
-  harvest_land: 'Harvest a crop',
-  stone_seed: 'Punch stone',
-  splice_first: 'Splice seeds',
-  harvest_clay: 'Harvest clay',
-  splice_rich_soil: 'Splice seeds',
-  splice_turnip: 'Splice seeds',
-  splice_sapling: 'Splice seeds',
-  splice_planks: 'Splice seeds',
-  enter_tavern: 'Enter the tavern',
-  pour: 'Pour ale',
-  brew: 'Brew ale',
-  collect_brew: 'Tap the barrel',
-  load_tap: 'Load the tap',
-  cook: 'Cook a dish',
-  fishing: 'Catch a fish',
-  home: 'Build a home',
-  spend_gems: 'Buy a piece',
-  decorate: 'Decorate',
-  square: 'To the square',
-  cellar: 'Dig the cellar',
-  mine_shaft: 'Visit the mine',
-  crypt: 'Visit the crypt',
-  quests: 'Open Quests',
-  board: 'Read the board',
-  craving: 'Weekly craving',
-  land: 'Buy land',
-};
+/** A tavern step while the player is away from the tavern rooms (land, square, lake, a run): the card and the pill say this. */
+export const GO_TAVERN_LINE = 'Go back to your tavern';
 
-/** Words a pill never ends on ('Walk to your' reads cut off). */
-const FILLER = new Set(['to', 'the', 'your', 'a', 'an', 'at', 'on', 'of', 'and', 'for', 'in']);
-
-/** 2 to 3 words for the folded pill; an unknown step uses the first three words of its line. */
-export function guideShort(stepId: string | null, line: string): string {
-  if (stepId && SHORT[stepId]) return SHORT[stepId];
-  // FIRST HOUR 18 DEC: 'Go out' (the first words of the garden door line) read like a pantry door: the pill names where it leads.
-  if (/\bgarden door\b/i.test(line)) return 'To your land';
-  if (/\btavern\b/i.test(line) && /\b(walk|go|door|enter)\b/i.test(line)) return 'To the tavern';
-  const words = line.split(/\s+/).filter(Boolean).slice(0, 3).map((w) => w.replace(/[:,.!]$/, ''));
-  while (words.length > 1 && FILLER.has((words[words.length - 1] ?? '').toLowerCase())) words.pop();
-  return words.join(' ') || 'Guide';
+/**
+ * FIRST MINUTES 20 DEC (tester clarity 20 Dec #7: the pill's 2-word labels 'Open bag', 'To your land', 'To the hatch', 'Punch a block'
+ * were too short to follow): the folded pill says the same short full sentence as the card (what to do and with which control, at most
+ * 8 words; guideV2.json and the override lines). One sentence, one source: the pill and the card never disagree.
+ */
+export function pillLine(goTavern: boolean, line: string): string {
+  return goTavern ? GO_TAVERN_LINE : line.trim() || 'Guide';
 }

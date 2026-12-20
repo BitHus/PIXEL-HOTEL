@@ -13,12 +13,12 @@ describe('decorateTarget (cold reader round 3: the wall step marked the register
     expect(decorateTarget('decorate', wall, 'bag')).toEqual({ kind: 'hudButton', button: 'hotbar' });
   });
   it('T13C-2: away from the tavern a piece in the bag says go inside, marks no HUD button, and the Catalog Buy stops glowing', () => {
-    expect(decorateLine('bag', false)?.short).toBe('Go to the tavern');
+    expect(decorateLine('bag', false)?.line).toBe('Go into your tavern, then open your bag');
     expect(decorateLine('leave_build', false)?.line).toMatch(/tavern/);
     expect(decorateTarget('decorate', wall, 'bag', false)).toBeNull();
     expect(decorateTarget('decorate', wall, 'buy', false)).toEqual({ kind: 'hudButton', button: 'gems' });
     // In the tavern nothing changes.
-    expect(decorateLine('bag', true)?.short).toBe('Open your bag');
+    expect(decorateLine('bag', true)?.line).toBe('Open your bag, tap the piece, then Place');
     expect(decorateTarget('decorate', wall, 'bag', true)).toEqual({ kind: 'hudButton', button: 'hotbar' });
     // The Catalog marks (Buy, a wall card, the tiles) only while no wall piece is in the bag: the glow asked for a second banner.
     const buy = '.ui-panel:has(.hub-card[data-wall].on) .hub-info-act:not(:disabled)';
@@ -41,7 +41,7 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
     // the bag holds the piece while its ghost is out
     expect(v(true, true, { wall: true, valid: false })).toBe('aim');
     expect(v(true, true, { wall: true, valid: true })).toBe('place');
-    for (const ph of ['aim', 'place'] as const) expect(decorateLine(ph)?.short).not.toMatch(/bag/i);
+    for (const ph of ['aim', 'place'] as const) expect(decorateLine(ph)?.line).not.toMatch(/bag/i);
     expect(decorateLine('aim')?.line).toMatch(/wall/i);
     expect(decorateLine('place')?.line).toMatch(/Place/);
     // the ghost is the thing: no HUD mark competes
@@ -50,7 +50,7 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
   });
   it('after Cancel: the bag (build closed) or first close Build (build left on)', () => {
     expect(v(true, false, null)).toBe('bag');
-    expect(decorateLine('bag')?.short).toBe('Open your bag');
+    expect(decorateLine('bag')?.line).toBe('Open your bag, tap the piece, then Place');
     expect(v(true, true, null)).toBe('leave_build');
     expect(decorateTarget('decorate', wall, 'leave_build')).toEqual({ kind: 'hudButton', button: 'build' });
   });
@@ -58,7 +58,7 @@ describe('T13B-1 the decorate step says the right thing in every sub-state', () 
     expect(v(false, false, null)).toBe('buy');
     expect(v(false, true, null)).toBe('buy');
     // FIRST HOUR 18 DEC: the buy phase names the Catalog path (the pill said only 'Decorate'), and the candle is in First buys.
-    expect(decorateLine('buy')?.line).toMatch(/coins.*First buys.*candle/);
+    expect(decorateLine('buy')?.line).toMatch(/coins.*candle stand/);
     expect(hub.featured.keys).toContain('furniture:lamp');
     expect(v(false, true, { wall: false, valid: true })).toBe('place');
     expect(v(false, true, { wall: false, valid: false })).toBe('aim_free');

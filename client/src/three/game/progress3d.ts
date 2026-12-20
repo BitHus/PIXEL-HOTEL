@@ -43,7 +43,7 @@ import { freeArea } from '../core/freeArea.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import { decorateAway, decorateLine, decoratePhase, decorateTarget, decorPieceInBag, tavernPieceCount } from './decorateTarget.ts';
-import { SERVE_FIRST_LINE, SERVE_FIRST_SHORT, cellarReturn, cheerWord, guideCovered, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
+import { SERVE_FIRST_LINE, cellarReturn, cheerWord, guideCovered, guideTeaching, type CookGarden, cookGardenAction, cookGardenHint, cookNeedsGarden, cookLine, cookPhase, cookPress, cookTarget, turnipPrompt, type CookPhase, panelMarkSelectors, recoverCookStep, serveBeforeLeaving, servableDrinkWaiting, servableOrderWaiting, serveFirstHeld, serveFirstNow } from './guideFocus.ts';
 import { hudColumnLeft, PEEK_IDLE, peekEase, peekSafeRect, peekShift, peekStep, peekZoom, peekZoomDoor } from './guidePeek.ts';
 import { type FirstGuestView, firstGuestHint } from './firstGuestWait.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
@@ -136,9 +136,9 @@ const PEEK_ARROW = 64;
 const PEEK_SIDE = 24;
 /** R3 M7: the garden door's extra side room in the peek (its frame reaches about a cell past its ring on a phone). */
 const DOOR_PEEK_PAD = 40;
-/** R3 L3: the pour step's line once the mug is poured (the guest waits for it). */
-const POUR_SERVE_LINE = 'Tap the guest to serve the mug';
-const POUR_SERVE_SHORT = 'Serve the guest';
+/** R3 L3: the pour step's line once the mug is poured (the guest waits for it). FIRST MINUTES 20 DEC: it names the glowing card (the
+ *  guide's mark), not the guest. */
+const POUR_SERVE_LINE = 'Tap the glowing order card to serve';
 /** How fast the gap closes (per second, exponential ease: about 0.4 s to settle, the same at any frame rate). */
 const PEEK_RATE = 8;
 
@@ -897,7 +897,11 @@ export function setupProgress3d(h: Progress3dHooks) {
     // wears the pointer (class g2-point, ordersStrip.css) and no world mark or edge arrow competes; after the tap the pointer moves on.
     // TUTORIAL 10 DEC: also on a later tavern step while a learning order card waits (SERVE FIRST, guideFocus.ts).
     // Off the floor the order strip can remain mounted but hidden. Preserve the exit marker.
-    const card = v2On() && h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null && ((v2Picked ?? guideV2Current(v2)?.id) === 'pour' || v2ServeFirst) ? pointCard() : null;
+    // FIRST MINUTES 20 DEC: the serve-first line says 'tap the glowing order card': in the everyday strip (no learning card, no urgent
+    // drink) the first card glows, so the mark is the thing the sentence names.
+    const card = v2On() && h.roomKind() === 'shop' && !h.inRealm?.() && h.runOn() === null && ((v2Picked ?? guideV2Current(v2)?.id) === 'pour' || v2ServeFirst)
+      ? (pointCard() ?? (v2ServeFirst ? ui.querySelector<HTMLElement>('.orders-strip:not([hidden]) .orders-chip') : null))
+      : null;
     if (card !== v2PointCard) {
       v2PointCard?.classList.remove('g2-point');
       card?.classList.add('g2-point');
@@ -1078,10 +1082,20 @@ export function setupProgress3d(h: Progress3dHooks) {
     const upstairs = !inRealm && h.runOn() === null && h.roomKind() === 'cellar' ? cellarReturn(h.room(), step?.id) : null;
     // TESTER 19 DEC R3 L3: the pour step with a poured mug in hand (its order card says "Serve next") names the serve, not "Pour ale".
     const mugReady = step?.id === 'pour' && inTavernNow && ui.querySelector('.orders-strip:not([hidden]) .orders-chip[data-state="ready"]') !== null;
+    // FIRST MINUTES 20 DEC: ONE sentence for the card and the pill (the brew wait keeps its clock in the sentence).
     v2Card.setOverride(
-      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? BREW_STILL_LINE : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
-      upstairs ? 'Back upstairs' : fgWait ? fgWait.short : v2ServeFirst ? SERVE_FIRST_SHORT : decNow ? decNow.short : stillBrewing ? `Ale: ${wait.clock}` : mugReady ? POUR_SERVE_SHORT : (cookNow?.short ?? null),
+      upstairs ? 'Take the stairs back to the tavern' : fgWait ? fgWait.line : v2ServeFirst ? SERVE_FIRST_LINE : decNow ? decNow.line : stillBrewing ? `${BREW_STILL_LINE}: ${wait.clock}` : mugReady ? POUR_SERVE_LINE : (cookNow?.line ?? null),
     );
+    // FIRST MINUTES 20 DEC: while the guide teaches a hands-on step here and now, chatter, banners and 'chatter' toasts wait (#ui.g2-teach:
+    // regulars3d.ts, eventPennant3d.ts, ui/toastSource.ts).
+    ui.classList.toggle('g2-teach', guideTeaching({
+      on: v2On() && h.runOn() === null,
+      stepId: step?.id ?? null,
+      canDoNow: step !== null && guideV2CanDoNow(v2, step.id),
+      waiting: stillBrewing || cookPh === 'cooking' || v2Garden === 'growing' || fgWait !== null,
+      travelling: there !== null || upstairs !== null,
+      serving: v2ServeFirst,
+    }));
     // PANEL MARKS: inside the panel (or the bag drawer) the step opened, the control to press glows (guideGlow.css .g2-hl).
     if (inPanel !== panelDom) {
       panelDom?.classList.remove('g2-hl');

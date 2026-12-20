@@ -215,7 +215,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       // CALM SCREEN 20 DEC: one text at a time: while a toast shows, the guide card is open or the pour meter is up, a said line waits its
       // turn (lineTurn.ts).
       if (lines.size > 0) {
-        const hushed = ui.classList.contains('toast-lane') || ui.querySelector('.g2.open:not([hidden]), .pour3d:not([hidden])') !== null;
+        // FIRST MINUTES 20 DEC: also while the guide teaches a hands-on step (#ui.g2-teach, progress3d.ts guideTeaching).
+        const hushed = ui.classList.contains('toast-lane') || ui.classList.contains('g2-teach') || ui.querySelector('.g2.open:not([hidden]), .pour3d:not([hidden])') !== null;
         for (const [id, l] of lines) {
           const next = hushLine(l, nowMs, hushed, readingMs(l.text));
           if (next === null) lines.delete(id);

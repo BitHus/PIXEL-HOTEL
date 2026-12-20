@@ -49,7 +49,8 @@ describe('guide highlight rule', () => {
   it('one signal: the pointed order card has no arrow, the guide disc rim does not pulse, the pointer has no square brackets', () => {
     for (const f of cssFiles) for (const r of rules(read(f))) expect(/\.g2-point[^,{]*::?(before|after)/.test(r.sel), `${f}: ${r.sel}`).toBe(false);
     // Only the card the guide points at breathes (never a second card while the guide marks another control).
-    for (const r of rules(read('ui/ordersStrip.css'))) if (/orders-learn-glow/.test(r.body)) expect(r.sel).toBe('#ui .orders-strip.learn .orders-chip.g2-point');
+    // FIRST MINUTES 20 DEC: the everyday strip's pointed card (serve-first) breathes the same way; still only a .g2-point card.
+    for (const r of rules(read('ui/ordersStrip.css'))) if (/orders-learn-glow/.test(r.body)) expect(['#ui .orders-strip.learn .orders-chip.g2-point', '#ui .orders-strip:not(.learn) .orders-chip.g2-point']).toContain(r.sel);
     const dot = rules(read('three/game/guideCard3d.css')).filter((r) => r.sel === '#ui .g2-dot');
     expect(dot.at(-1)?.body).toMatch(/animation:\s*none/);
     const pointer = read('ui/guidePointer.ts');

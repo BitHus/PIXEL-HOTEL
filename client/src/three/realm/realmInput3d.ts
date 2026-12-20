@@ -66,6 +66,7 @@ import {
 } from '@pixel-hotel/shared';
 import type { Toast } from '../../ui/toast.ts';
 import { ripeBed } from './ripeBed.ts';
+import { ripeBeside } from './ripeBeside.ts';
 import { nextBedCell } from './cropBed.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
 import { Ghost3d, GhostTag, REFUSAL_TAGS } from '../blocks/ghost3d.ts';
@@ -337,7 +338,12 @@ export function createRealmInput3d(h: RealmInputHooks) {
     if (!g || !b || !w) return null;
     const front = pickTarget(g, b, w.facing, 'fist', h.bonus());
     const host = front ? ripeHost(front) : null;
-    return host ? { ...front!, ...host, kind: 'punch' } : null;
+    if (host) return { ...front!, ...host, kind: 'punch' };
+    // TESTER 20 DEC B (HIGH): a ripe crop right BESIDE the player (not in front) is harvested too: the button read Plant and planted again.
+    const plants = h.realm()?.plants;
+    const at = h.harvest?.now();
+    const side = plants && f && at != null ? ripeBeside(plants, f, at) : null;
+    return side && breakable(g, side.x, side.y, side.z) ? { ...side, kind: 'punch', n: [0, 1, 0] } : null;
   }
   /** CLARITY 3: the host block of the grown plant `c` is (its host or its own cell), else null. */
   function ripeHost(c: RealmCell): RealmCell | null {

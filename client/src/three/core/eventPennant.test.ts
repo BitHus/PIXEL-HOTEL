@@ -14,6 +14,17 @@ describe('event pennant queue', () => {
     expect(q.view(PENNANT_UNFURL_MS + PENNANT_HOLD_MS + PENNANT_FOLD_MS + 1, false)).toBeNull();
     expect(q.chips().map((c) => c.key)).toEqual(['a']);
   });
+  it('FIRST MINUTES 20 DEC: a hold (the guide teaching) keeps a new event waiting, then it shows in full', () => {
+    const q = createPennantQueue();
+    q.push(ev('mw', 'season'));
+    expect(q.view(0, false, true)).toBeNull();
+    expect(q.waiting()).toBe(1);
+    expect(q.view(60_000, false, true)).toBeNull();
+    expect(q.view(70_000, false)?.phase).toBe('unfurl');
+    expect(q.waiting()).toBe(0);
+    // one already out finishes even when a hold starts
+    expect(q.view(70_000 + PENNANT_UNFURL_MS + 10, false, true)?.phase).toBe('hold');
+  });
   it('reduced motion has no unfurl or fold', () => {
     const q = createPennantQueue();
     q.push(ev('a'));

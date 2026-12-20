@@ -170,7 +170,9 @@ export function createRealmArrival3d(h: RealmArrivalHooks) {
     shot = null;
     if (birds && !birds.still) birds.lift = performance.now();
     else birds = null; // reduced motion: the cut ends the perched birds too
-    h.toast(sign ? DONE_LINE : NO_SIGN_LINE); // TESTER 10 DEC L4: the plate has no signpost: never name one that is not there
+    // TESTER 10 DEC L4: the plate has no signpost: never name one that is not there. FIRST MINUTES 20 DEC: a welcome line is chatter (it
+    // waits out the guide's planting lesson, ui/toastSource.ts).
+    h.toast(sign ? DONE_LINE : NO_SIGN_LINE, undefined, 'chatter');
   }
 
   function setCard(arms: readonly SignArm[]): void {
