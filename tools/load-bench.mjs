@@ -1,0 +1,150 @@
+// FIRST LOAD BENCH (coder 20 Dec): how heavy and how slow the 3D game's first load is on a phone, against a local PRODUCTION build.
+//   npm run build && node tools/load-bench.mjs [--runs 3] [--cpu 1] [--down 1638] [--rtt 150] [--dist client/dist]
+// Serves the dist folder like the live nginx (gzip for js/css/json/svg/html/manifest, /assets/ cached immutable), opens it in a cold
+// Chromium phone context (412x915, touch) with network throttling (default = Lighthouse's mobile 'slow 4G': 1.6 Mbit/s down, 150 ms RTT,
+// 675 kbit/s up) and measures, per run, in page time (ms from navigation start):
+//   title  = the title's Play button is on screen (bytes + requests finished by then = what the title costs);
+//   maker  = NEW player: Play tapped at once, the character maker's name field is on screen;
+//   tavern = RETURNING player (a save made in a setup run): Play tapped at once, the HUD top bar is on screen and one frame drawn;
+//   all    = bytes + requests in total 4 s after the tavern (the lazy pictures and chunks of the start).
+// The service worker is blocked (it is off on the live game, PWA_WORKER_ON false). Results: median over the runs, printed as a table.
+import { createServer } from 'node:http';
+import { readFileSync, existsSync, statSync } from 'node:fs';
+import { extname, join, normalize, resolve } from 'node:path';
+import { gzipSync } from 'node:zlib';
+import { chromium } from '@playwright/test';
+
+const arg = (name, def) => {
+  const i = process.argv.indexOf(`--${name}`);
+  return i >= 0 ? process.argv[i + 1] : def;
+};
+const RUNS = Number(arg('runs', '3'));
+const CPU = Number(arg('cpu', '1'));
+const DOWN_KBIT = Number(arg('down', '1638'));
+const UP_KBIT = Number(arg('up', '675'));
+const RTT = Number(arg('rtt', '150'));
+const DIST = resolve(arg('dist', 'client/dist'));
+if (!existsSync(join(DIST, 'index.html'))) throw new Error(`no build in ${DIST}: run npm run build first`);
+
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.gif': 'image/gif', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.woff2': 'font/woff2', '.woff': 'font/woff', '.ttf': 'font/ttf', '.ogg': 'audio/ogg', '.mp3': 'audio/mpeg', '.wav': 'audio/wav', '.glb': 'model/gltf-binary' };
+const GZIP = new Set(['.html', '.js', '.css', '.json', '.svg', '.webmanifest']);
+const gzCache = new Map();
+const server = createServer((req, res) => {
+  let path = decodeURIComponent(new URL(req.url ?? '/', 'http://x').pathname);
+  if (path.endsWith('/')) path += 'index.html';
+  const file = normalize(join(DIST, path));
+  if (!file.startsWith(DIST) || !existsSync(file) || !statSync(file).isFile()) {
+    res.writeHead(404).end();
+    return;
+  }
+  const ext = extname(file).toLowerCase();
+  const head = { 'Content-Type': TYPES[ext] ?? 'application/octet-stream', 'Cache-Control': path.startsWith('/assets/') ? 'public, max-age=31536000, immutable' : 'no-cache' };
+  let body = readFileSync(file);
+  if (GZIP.has(ext) && /\bgzip\b/.test(req.headers['accept-encoding'] ?? '')) {
+    if (!gzCache.has(file)) gzCache.set(file, gzipSync(body, { level: 6 }));
+    body = gzCache.get(file);
+    head['Content-Encoding'] = 'gzip';
+    head.Vary = 'Accept-Encoding';
+  }
+  res.writeHead(200, head).end(body);
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const URL0 = `http://127.0.0.1:${server.address().port}/`;
+
+const browser = await chromium.launch({ args: ['--use-gl=angle', '--ignore-gpu-blocklist'] });
+const PHONE = { viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, serviceWorkers: 'block' };
+
+/** In page: resource timing big enough, and the moments the title, the maker and the HUD first show. */
+const MARKS = () => {
+  performance.setResourceTimingBufferSize(10000);
+  const w = window;
+  w.__lb = {};
+  const look = () => {
+    const now = performance.now();
+    if (w.__lb.title === undefined && document.querySelector('.title3d-play')) w.__lb.title = now;
+    if (w.__lb.maker === undefined && document.querySelector('[aria-label="Display name"]')) w.__lb.maker = now;
+    if (w.__lb.hud === undefined && document.querySelector('.hud3d-top')) requestAnimationFrame(() => requestAnimationFrame(() => { w.__lb.hud ??= performance.now(); }));
+  };
+  new MutationObserver(look).observe(document, { childList: true, subtree: true });
+};
+/** In page: bytes (transfer, compressed) and requests finished by time t (the page itself included). */
+const COST = (t) => {
+  const all = [...performance.getEntriesByType('navigation'), ...performance.getEntriesByType('resource')].filter((e) => t === null || e.responseEnd <= t);
+  return { bytes: all.reduce((s, e) => s + (e.transferSize || e.encodedBodySize || 0), 0), requests: all.length };
+};
+
+async function throttled(context, page) {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.setCacheDisabled', { cacheDisabled: false });
+  await cdp.send('Network.emulateNetworkConditions', { offline: false, latency: RTT, downloadThroughput: (DOWN_KBIT * 1024) / 8, uploadThroughput: (UP_KBIT * 1024) / 8 });
+  if (CPU > 1) await cdp.send('Emulation.setCPUThrottlingRate', { rate: CPU });
+}
+
+const mark = (page, key, timeout) => page.waitForFunction((k) => window.__lb?.[k] !== undefined, key, { timeout, polling: 50 }).then(() => page.evaluate((k) => window.__lb[k], key));
+const pressPlay = async (page) => {
+  const play = page.locator('.title3d-play');
+  await play.waitFor({ timeout: 120_000 });
+  await play.click({ force: true });
+};
+
+// SETUP: one unthrottled new game through the character maker, to get a returning player's save.
+const setupCtx = await browser.newContext(PHONE);
+const setup = await setupCtx.newPage();
+await setup.goto(URL0);
+await pressPlay(setup);
+await setup.getByLabel('Display name').fill('Bench');
+await setup.getByText('Open my tavern').click();
+await setup.locator('.hud3d-top').waitFor({ timeout: 60_000 });
+await setup.waitForTimeout(3000);
+const saved = await setupCtx.storageState();
+await setupCtx.close();
+
+const rows = [];
+for (let r = 0; r < RUNS; r++) {
+  // NEW player: title, then the character maker.
+  {
+    const context = await browser.newContext(PHONE);
+    const page = await context.newPage();
+    await page.addInitScript(MARKS);
+    await throttled(context, page);
+    await page.goto(URL0, { waitUntil: 'commit' });
+    const title = await mark(page, 'title', 180_000);
+    const atTitle = await page.evaluate(COST, title);
+    await pressPlay(page);
+    const maker = await mark(page, 'maker', 180_000);
+    rows.push({ kind: 'new', title, maker, titleKB: atTitle.bytes / 1024, titleReq: atTitle.requests });
+    await context.close();
+  }
+  // RETURNING player: title, then the tavern.
+  {
+    const context = await browser.newContext({ ...PHONE, storageState: saved });
+    const page = await context.newPage();
+    await page.addInitScript(MARKS);
+    await throttled(context, page);
+    await page.goto(URL0, { waitUntil: 'commit' });
+    const title = await mark(page, 'title', 180_000);
+    const atTitle = await page.evaluate(COST, title);
+    await pressPlay(page);
+    const hud = await mark(page, 'hud', 240_000);
+    const atHud = await page.evaluate(COST, hud);
+    await page.waitForTimeout(4000);
+    const all = await page.evaluate(COST, null);
+    rows.push({ kind: 'back', title, tavern: hud, titleKB: atTitle.bytes / 1024, titleReq: atTitle.requests, tavernKB: atHud.bytes / 1024, tavernReq: atHud.requests, allKB: all.bytes / 1024, allReq: all.requests });
+    await context.close();
+  }
+  console.log(`run ${r + 1}/${RUNS}`, JSON.stringify(rows.slice(-2).map((x) => Object.fromEntries(Object.entries(x).map(([k, v]) => [k, typeof v === 'number' ? Math.round(v) : v])))));
+}
+await browser.close();
+server.close();
+
+const med = (xs) => {
+  const s = xs.filter((x) => typeof x === 'number').sort((a, b) => a - b);
+  return s.length ? Math.round(s[Math.floor(s.length / 2)]) : null;
+};
+const pick = (kind, key) => med(rows.filter((x) => x.kind === kind).map((x) => x[key]));
+console.log(`\nFIRST LOAD (${RUNS} runs, median; ${DOWN_KBIT} kbit/s down, ${RTT} ms RTT, CPU x${CPU}; gzip like nginx; no service worker)`);
+console.table({
+  'new player': { 'title ms': pick('new', 'title'), 'title KB': pick('new', 'titleKB'), 'title req': pick('new', 'titleReq'), 'maker ms': pick('new', 'maker') },
+  'returning player': { 'title ms': pick('back', 'title'), 'title KB': pick('back', 'titleKB'), 'title req': pick('back', 'titleReq'), 'tavern ms': pick('back', 'tavern'), 'tavern KB': pick('back', 'tavernKB'), 'tavern req': pick('back', 'tavernReq'), 'all KB (+4 s)': pick('back', 'allKB'), 'all req': pick('back', 'allReq') },
+});
