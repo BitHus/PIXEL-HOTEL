@@ -98,6 +98,38 @@ export function roomCover(floor: readonly Pt[], fill: Rect, dx: number, dy: numb
   return lowWeight > 0 ? all + lowWeight * floorCoverage(floor, lowThird(fill), dx, dy) : all;
 }
 
+/**
+ * The empty ENDS of `fill` with the room moved by (dx, dy): the share of sample rows above the first row the room touches (`top`) and
+ * below the last (`bottom`); both 0.5 when the room touches no row.
+ */
+export function emptyEnds(floor: readonly Pt[], fill: Rect, dx: number, dy: number, n = COVER_SAMPLES): { top: number; bottom: number } {
+  let first = -1;
+  let last = -1;
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const p = { x: fill.x + ((i + 0.5) / n) * fill.w - dx, y: fill.y + ((j + 0.5) / n) * fill.h - dy };
+      if (!insideConvex(floor, p)) continue;
+      if (first < 0) first = j;
+      last = j;
+      break;
+    }
+  }
+  if (first < 0) return { top: 0.5, bottom: 0.5 };
+  return { top: first / n, bottom: (n - 1 - last) / n };
+}
+
+/**
+ * PHONE VIEW 20 DEC (owner phone, tester 20 Dec #8 + #9: after a walk to the back of the tavern the room sat in the lower half under an
+ * empty dark band 200 to 250 px tall): the score of a SETTLE (core/viewSettle.ts): the floor's coverage of `fill` plus BALANCE_WEIGHT for
+ * an even split of the empty space above and below the room. A room shorter than the screen (on a phone the tavern is a wide slab) comes
+ * to rest in the MIDDLE of the band, not under a band of sky; one taller than the screen is unchanged (no empty ends).
+ */
+export const BALANCE_WEIGHT = 1;
+export function balancedCover(floor: readonly Pt[], fill: Rect, dx: number, dy: number): number {
+  const e = emptyEnds(floor, fill, dx, dy);
+  return floorCoverage(floor, fill, dx, dy) + BALANCE_WEIGHT * (1 - Math.abs(e.top - e.bottom));
+}
+
 /** Candidate steps per axis in the shift search. */
 const SEARCH_STEPS = 20;
 
@@ -115,7 +147,16 @@ function avatarRange(f0: number, f1: number, a0: number, a1: number): [number, n
  * coverage is measured on: on a phone it runs down to the hotbar (the corner stack only holds the bottom-right), so no void band shows
  * there either, while the avatar and the interest keep to the free area. `lowWeight` (LOW_THIRD_WEIGHT) favours floor in the lowest third.
  */
-export function arrivalShift(free: Rect, floor: readonly Pt[], interest: readonly Pt[], avatar: ScreenBox, fill: Rect = free, lowWeight = 0): { dx: number; dy: number } {
+export function arrivalShift(
+  free: Rect,
+  floor: readonly Pt[],
+  interest: readonly Pt[],
+  avatar: ScreenBox,
+  fill: Rect = free,
+  lowWeight = 0,
+  /** PHONE VIEW 20 DEC: the settle's floor score (balancedCover) in place of roomCover. */
+  cover: ((dx: number, dy: number) => number) | null = null,
+): { dx: number; dy: number } {
   const ib = screenBox(interest) ?? avatar;
   const cx = free.x + free.w / 2 - (ib.x0 + ib.x1) / 2;
   const cy = free.y + free.h / 2 - (ib.y0 + ib.y1) / 2;
@@ -125,7 +166,7 @@ export function arrivalShift(free: Rect, floor: readonly Pt[], interest: readonl
   const clampY = Math.min(yh, Math.max(yl, cy));
   const diag = Math.hypot(free.w, free.h);
   const score = (dx: number, dy: number): number =>
-    roomCover(floor, fill, dx, dy, lowWeight) + interestShare(interest, free, dx, dy) - (1e-3 * Math.hypot(dx - clampX, dy - clampY)) / diag;
+    (cover ? cover(dx, dy) : roomCover(floor, fill, dx, dy, lowWeight)) + interestShare(interest, free, dx, dy) - (1e-3 * Math.hypot(dx - clampX, dy - clampY)) / diag;
   let best = { dx: clampX, dy: clampY };
   let bestScore = score(clampX, clampY);
   for (let j = 0; j <= SEARCH_STEPS; j++) {
