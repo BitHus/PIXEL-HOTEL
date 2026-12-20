@@ -41,7 +41,7 @@ const DOLL_SCALE = 1.75;
 const GREET_EVERY_S = 4.2;
 export const BARREL_AT = new THREE.Vector3(-1.05, 0.06, -0.35);
 export const BARREL_S = 1.05;
-const FROG_SIZE = 1.9;
+const FROG_SIZE = 2.2;
 
 export interface IntroCast {
   readonly doll: Character;
@@ -78,7 +78,7 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
   const frog = createFrogModel(frogStyle);
   frog.root.scale.setScalar(FROG_SIZE);
   frog.root.position.set(BARREL_AT.x, BARREL_AT.y + 0.92 * BARREL_S, BARREL_AT.z);
-  frog.root.rotation.y = 0.35; // toward the camera and the doll
+  frog.root.rotation.y = 0.12; // toward the camera and the doll
   frog.sac.scale.setScalar(0.35);
   scene.add(frog.root);
 
@@ -103,8 +103,12 @@ export function createIntroCast(scene: THREE.Scene, take: IntroTake, frogStyle: 
       const ms = t * 1000;
       if (!still) frog.sac.scale.setScalar(0.35 + (throatPuff(ms - 900) - 1) * 1.3);
       frog.lift.scale.y = 1 + (still ? 0 : 0.025 * Math.sin(t * 2.4));
-      const glance = Math.sin(t * 0.55) > 0.6 ? 1 : 0;
-      frog.face(t, glance, 0, !still && blinkClosed(ms, 11));
+      // Follow the keeper's greeting, then turn back to the player. Feet stay on the barrel.
+      const beat = (t - 1.4) % GREET_EVERY_S;
+      const glance = !still && beat > 0 && beat < 1.8 ? Math.sin(Math.PI * beat / 1.8) ** 2 : 0;
+      frog.root.rotation.y = 0.12 + glance * 0.26;
+      frog.lift.rotation.z = -glance * 0.07;
+      frog.face(t, glance, 0.35 + glance * 0.4, !still && blinkClosed(ms, 11));
       if (joyAt >= 0) {
         const k = Math.min(1, (t - joyAt) / 0.9);
         frog.lift.position.y = Math.max(0, Math.sin(Math.min(1, k / 0.7) * Math.PI)) * 0.3;

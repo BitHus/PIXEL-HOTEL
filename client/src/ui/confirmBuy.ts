@@ -7,6 +7,7 @@
 
 import { el, textButton } from './dom.ts';
 import { iconBox, priceTag, gemImg } from './panelShell.ts';
+import { moneyWords } from './moneyWord.ts';
 import { pixelIcon } from './pixelIcons.ts';
 
 export interface BuyQuestion {
@@ -77,11 +78,11 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     box.classList.toggle('confirm-gems', currency === 'gems');
     if (q.image) what.appendChild(iconBox(q.image, 'confirm-icon'));
     const info = el('div', 'confirm-info');
-    const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, currency);
+    const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, currency, 'payGem');
     price.classList.add('hang-tag');
     info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
     if (!q.noPrice) info.append(price);
-    if (short(q.price)) info.append(el('div', 'confirm-short price-short', `Not enough ${currency}.`));
+    if (short(q.price)) info.append(el('div', 'confirm-short price-short', `Not enough ${currency === 'gems' ? moneyWords() : currency}.`));
     what.appendChild(info);
 
     // The shop slip: your purse, the price, a dashed rule and what is left (only when we know what the player has).
@@ -90,7 +91,7 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       const line = (label: string, n: number, cls = ''): HTMLElement => {
         const r = el('div', `slip-row ${cls}`.trim());
         const amount = el('span', 'slip-amount');
-        amount.append(currency === 'gems' ? gemImg() : pixelIcon('coin'), el('span', '', String(n)));
+        amount.append(currency === 'gems' ? gemImg('payGem') : pixelIcon('coin'), el('span', '', String(n)));
         r.append(el('span', 'slip-label', label), el('span', 'slip-dots'), amount);
         return r;
       };

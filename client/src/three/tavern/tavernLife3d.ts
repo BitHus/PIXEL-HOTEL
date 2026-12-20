@@ -50,7 +50,6 @@ import { LivingTables3d } from './livingTables3d.ts';
 import { setupCasks3d } from './casks3d.ts';
 import { createPour3d } from './pour3d.ts';
 import { PayNoteMemo } from './payNote3d.ts';
-import { ServiceTags3d } from './serviceTags3d.ts';
 import { TavernFx3d } from './tavernFx3d.ts';
 import { setupTideChime } from './tideChime3d.ts';
 import { serviceTags } from './tavernLooks.ts';
@@ -183,8 +182,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   // WORLD MARK FAMILY (owner 4 Dec): ONE small mark per thing (station timers, tap dots, guest orders, the guide's station mark).
   const marks = new WorldMarks3d(h.ui, h.toScreen);
   claimGuideStation(room.room.kind === 'shop');
-  // K1 looks: an arrow disc at the screen edge for a station that needs you and is off screen, tap levels and the bottle row on the bar (tavernLooks.ts decides, no rules).
-  const tags = new ServiceTags3d(marks.layer, h.toScreen, (uid) => room.topOf(uid));
+  // Station status stays above the furniture, with no duplicate screen-edge icons.
   /** Where each marked piece's top is (world units) and where it stands (world px); cleared when the items move. */
   const markTops = new Map<number, { top: THREE.Vector3; x: number; y: number } | null>();
   const markTop = (uid: number) => {
@@ -268,7 +266,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     lastTags = serviceTags(store.view, Date.now(), bagDishes(store.player.materials).length > 0, hatches);
     tapStands = room.items.filter((i) => getFurnitureType(i.typeId)?.taps).map((i) => i.uid);
     prep = readPrep();
-    tags.setTags(lastTags);
     barLooks.sync(store.view, menuRows);
     candles.sync();
     garland.sync(room.shellBoxes);
@@ -877,24 +874,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
           // MW2: a serve that pays Midwinter tickets or ticks the warm task says so in the same toast (reading pace by the toast itself).
           const mixed = night.served(e.guestId, e.item) ?? '';
           const mw = e.midwinter ? midwinterServeLine(e.midwinter) : '';
-          const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! The coins come when they finish the drink.' : 'Served! The coins come when they finish the dish.') : '';
+          const learn = store.view.renown.renown < ORDERS_LEARN_RENOWN ? (isDrinkId(e.item) ? 'Served! Your guest pays after the drink.' : 'Served! Your guest pays after the dish.') : '';
           const supper = catchSupper.served(e.item) ? 'Catch supper complete!' : '';
           const say = [mixed, supper, (mixed || supper) && learn ? 'Coins after dining.' : learn, mw].filter((s) => s !== '').join(' ');
           // Pitcher deliveries share a refresh. Keep the last nonempty line and show a single toast.
           if (say) serveLine = { normal: say, reward: [mixed, supper, learn ? 'Coins after dining.' : '', mw].filter(Boolean).join(' ') };
           const sequence = ++serveSequence;
-          // T15D-8 (tester 15 Dec D: 'the coins come when they finish' while the pill had just jumped +20): a guest pays later, so a rise
-          // right at the serve is a bonus (the guide's gift, a tip): the line says so instead of denying the jump.
-          // The guide's gift lands in the same event round (progress3d), maybe after this refresh read the player: read the wallet again.
-          const gemsBefore = store.player.wallet.gems;
-          void store.refresh().then(async () => {
-            const gemsNow = learn ? (await api.getPlayer()).wallet.gems : gemsBefore;
+          // The guide labels its own gift. A simultaneous payment can belong to another table.
+          void store.refresh().then(() => {
             if (sequence !== serveSequence) return;
-            if (serveLine && learn && gemsNow > gemsBefore) {
-              // FIRST MINUTES 20 DEC (tester clarity #14: three lines of coin talk at the busiest moment): one short line.
-              const bonus = `Served! A bonus now; their coins come after the ${isDrinkId(e.item) ? 'drink' : 'dish'}.`;
-              serveLine = { ...serveLine, normal: serveLine.normal.replace(learn, bonus) };
-            }
             const line = serveLine;
             serveLine = undefined;
             const dry = lastPlate?.item === e.item ? lastPlate : undefined;
@@ -991,7 +979,7 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         // GB1 (tester 4 Dec day #3): the beat's ONE "+N" pop at the table says the money (with the pay note); the head popups show only
         // items now, so no boxed "+N" chips stack over the avatar.
         const paid = e.gains.reduce((n, g) => n + (g.itemId === GEMS_GAIN_ID ? g.count : 0), 0);
-        const note = payNotes.take(e.spot);
+        const note = payNotes.take(e.spot) || (paid > 0 && store.view.renown.renown < ORDERS_LEARN_RENOWN ? 'Guest paid' : '');
         fx.coinsAt(e.spot, paid > 0 ? paid : 5);
         const payer = new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U);
         if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { track: () => h.toScreen(payer), ...(note ? { note } : {}) });
@@ -1088,7 +1076,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       tidy.setVisible(true);
       guests.snapToState(store.view.guests);
       fx.setVisible(true);
-      tags.setVisible(true);
       marks.setVisible(true);
       markTops.clear();
       claimGuideStation(true);
@@ -1116,7 +1103,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       fx.setVisible(false);
       tideChime.clear();
       bard.leave();
-      tags.setVisible(false);
       marks.setVisible(false);
       claimGuideStation(false);
       lantern?.setActive(false);
@@ -1192,7 +1178,6 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
       room.world.hearthCheer?.(guests.shown && room.room.id === store.view.roomId ? hearthTarget : 0, dt);
       garland.update(cameraYaw);
       wreath.update();
-      tags.update(t, innerWidth, innerHeight);
       lantern?.update(t, innerWidth, innerHeight);
       armPour();
       pour.update();

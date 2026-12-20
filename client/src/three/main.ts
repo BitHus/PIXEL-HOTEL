@@ -33,7 +33,7 @@ import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
 import { freeArea } from './core/freeArea.ts';
-import { bagLiftTick } from './core/bagLift3d.ts';
+import { bagLiftTick, bagOwnsView } from './core/bagLift3d.ts';
 import type { Screen } from './core/input.ts';
 import { createMoveModes3d, setupInputRouter3d } from './core/inputRouter3d.ts';
 import { createStickHint3d } from './core/stickHint3d.ts';
@@ -418,6 +418,7 @@ async function start(): Promise<void> {
     roomItems: () => view.items,
     itemTop: (uid) => view.topOf(uid),
     nudge: (dx, dy) => rig.pan(dx, dy, true),
+    bagOwnsView: () => bagOwnsView(ui, rig),
     yaw: () => rig.yaw, // TURN STEP (13 Dec): the guide ticks a real turn of the view
     zoomOut: (f) => rig.zoomEased(f),
     guestTop: () => tavern.guideGuest(),

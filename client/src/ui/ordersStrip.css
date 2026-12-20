@@ -207,11 +207,11 @@
 #ui .orders-strip.learn .orders-where { display: none; }
 /* Matching orders keep their existing icon column. The guest's shirt stays visible
    under the drink or plate even when two table guests swap patience order. */
-#ui .orders-strip.learn .matching-order:has(.has-look) > img {
+#ui .orders-strip.learn :is(.matching-order, .next-guest):has(.has-look) > img {
   height: 22px;
   top: -8px;
 }
-#ui .orders-strip.learn .matching-order .orders-face.has-look {
+#ui .orders-strip.learn :is(.matching-order, .next-guest) .orders-face.has-look {
   display: block;
   position: absolute;
   left: 12px;
@@ -235,6 +235,9 @@
   text-align: left;
   white-space: normal;
   color: #2a160c;
+}
+#ui .orders-strip.learn .next-guest .orders-verb:not([hidden]) {
+  white-space: pre-line;
 }
 /* Tester 19 Dec D: two matching cards side by side ('Table: Root ale') keep their short line on ONE line, also at 360 px. */
 #ui .orders-strip.learn .matching-order .orders-verb:not([hidden]) {

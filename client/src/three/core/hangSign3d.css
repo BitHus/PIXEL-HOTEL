@@ -31,6 +31,11 @@
 
 #ui .hang-board {
   --chain: calc(16px + env(safe-area-inset-top));
+  --face: #733e39;
+  --grain: #b86f50;
+  --rim: #e4a672;
+  --edge: #3e2731;
+  --halo: transparent;
   position: relative;
   display: flex;
   align-items: center;
@@ -38,59 +43,82 @@
   box-sizing: border-box;
   height: 26px;
   min-width: 76px; /* as wide as CLOSED, so the top bar never jumps when the sign turns */
-  padding: 0 9px;
-  border-radius: 5px;
-  background: #b86f50;
-  /* lit top edge, a darker lower plank line, the ink ring and a 2 px ink drop (D6) */
-  box-shadow:
-    inset 0 2px 0 #e4a672,
-    inset 0 -3px 0 #733e39,
-    0 0 0 1.5px #3e2731,
-    0 2px 0 1px rgba(24, 20, 37, 0.55);
+  padding: 0 8px;
+  border-radius: 3px;
+  background: #3e2731;
+  box-shadow: 0 0 0 1px #181425, 0 2px 0 1px #181425, 0 0 10px 2px var(--halo);
   transform-origin: 50% calc(-1 * var(--chain));
+}
+/* Stepped corners and short cuts along the grain. Leave the letter bed clear. */
+#ui .hang-board::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 1px;
+  clip-path: polygon(3px 0, calc(100% - 3px) 0, calc(100% - 3px) 2px, 100% 2px, 100% calc(100% - 2px),
+    calc(100% - 3px) calc(100% - 2px), calc(100% - 3px) 100%, 3px 100%, 3px calc(100% - 2px), 0 calc(100% - 2px), 0 2px, 3px 2px);
+  background:
+    linear-gradient(var(--rim) 0 0) 30% 3px / 17% 1px,
+    linear-gradient(var(--edge) 0 0) 78% 3px / 14% 1px,
+    linear-gradient(var(--edge) 0 0) 15% calc(100% - 3px) / 22% 1px,
+    linear-gradient(var(--rim) 0 0) 68% calc(100% - 3px) / 10% 1px,
+    linear-gradient(to right, var(--grain) 2px, transparent 2px calc(100% - 2px), var(--grain) 0),
+    linear-gradient(var(--rim) 2px, var(--grain) 2px 4px, var(--face) 4px calc(100% - 4px), var(--grain) 0 calc(100% - 2px), var(--edge) 0);
+  background-repeat: no-repeat;
 }
 #ui .hang-word {
   position: relative;
-  font-family: var(--font), sans-serif;
-  font-size: 15px;
-  line-height: 1;
+  font: 700 15px/1 var(--font), sans-serif;
   letter-spacing: 1px;
   white-space: nowrap;
   color: #fee761;
-  text-shadow: 0 1px 0 #3e2731, 0 -1px 0 rgba(62, 39, 49, 0.5);
+  text-shadow: 0 1px #3e2731, 0 2px #3e2731;
 }
 #ui .hud3d-sign:not(.on) .hang-board {
-  background: #a22633;
-  box-shadow:
-    inset 0 2px 0 #e43b44,
-    inset 0 -3px 0 #68386c,
-    0 0 0 1.5px #3e2731,
-    0 2px 0 1px rgba(24, 20, 37, 0.55);
+  --face: #a22633;
+  --grain: #be4a2f;
+  --rim: #c28569;
 }
 #ui .hud3d-sign:not(.on) .hang-word { color: #ead4aa; }
 
-/* The chains: little iron links from the board's top corners straight up past the screen edge, a brass ring where they meet the board. */
+/* Two brass diamonds flank OPEN, leaving the full width for CLOSED. */
+#ui .hud3d-sign.on .hang-word::before,
+#ui .hud3d-sign.on .hang-word::after {
+  content: '';
+  position: absolute;
+  top: calc(50% - 1px);
+  width: 2px;
+  height: 2px;
+  background: #fee761;
+  box-shadow: -2px 0 #feae34, 2px 0 #feae34, 0 -2px #fee761, 0 2px #feae34, 0 3px #3e2731;
+}
+#ui .hang-word::before { left: -9px; }
+#ui .hang-word::after { right: -9px; }
+
+/* Alternating iron links and a brass eyelet over the board's upper edge. */
 #ui .hang-chain {
   position: absolute;
-  bottom: calc(100% - 3px);
-  width: 3px;
+  bottom: calc(100% - 2px);
+  width: 5px;
   height: calc(var(--chain) + 6px);
-  background: repeating-linear-gradient(to bottom, #c0cbdc 0 3px, #5a6988 3px 4px, #8b9bb4 4px 7px, #262b44 7px 8px);
-  box-shadow: 0 0 0 1px rgba(24, 20, 37, 0.7);
+  background:
+    linear-gradient(#c0cbdc 0 2px, #5a6988 2px 4px, transparent 4px) center bottom / 3px 8px repeat-y,
+    linear-gradient(#181425 0 3px, #8b9bb4 3px 5px, transparent 5px 7px, #5a6988 7px) center bottom / 100% 8px repeat-y,
+    linear-gradient(to right, #c0cbdc 1px, #181425 1px 4px, #5a6988 4px);
+  box-shadow: 0 0 0 1px #181425;
   pointer-events: none;
 }
-#ui .hang-chain-l { left: 9px; }
-#ui .hang-chain-r { right: 9px; }
+#ui .hang-chain-l { left: 8px; }
+#ui .hang-chain-r { right: 8px; }
 #ui .hang-chain::after {
   content: '';
   position: absolute;
-  left: -2px;
-  bottom: -1px;
+  bottom: -2px;
   width: 5px;
   height: 5px;
-  border-radius: 50%;
-  background: #feae34;
-  box-shadow: 0 0 0 1px #3e2731;
+  left: 0;
+  background: #3e2731;
+  box-shadow: inset 0 1px #fee761, inset 0 0 0 2px #feae34, 0 0 0 1px #3e2731;
+  border-radius: 2px;
 }
 
 /* Feedback: the board dips a pixel under the finger; a turn swings it on its chains. */
@@ -108,21 +136,16 @@
 #ui .hud3d-sign.hang-sign:focus-visible .hang-board { outline: 2px solid #feae34; outline-offset: 2px; }
 
 /* HOUSE ROARING (houseCheer3d.ts): the calm warm glow sits on the board now. */
-body.house-roaring #ui .hud3d-sign.on .hang-board {
-  box-shadow:
-    inset 0 2px 0 #e4a672,
-    inset 0 -3px 0 #733e39,
-    0 0 0 1.5px #3e2731,
-    0 2px 0 1px rgba(24, 20, 37, 0.55),
-    0 0 10px 2px rgba(254, 174, 52, 0.55);
-}
+body.house-roaring #ui .hud3d-sign.on .hang-board { --halo: rgba(254, 174, 52, 0.55); }
 
 /* A narrow phone: a slightly smaller board so the gem pill and the Menu disc keep their room. */
 @media (max-width: 380px) {
-  #ui .hang-board { height: 24px; min-width: 62px; padding: 0 7px; }
+  #ui .hang-board { height: 24px; min-width: 62px; padding: 0 6px; }
   #ui .hang-word { font-size: 13px; letter-spacing: 0.5px; }
-  #ui .hang-chain-l { left: 7px; }
-  #ui .hang-chain-r { right: 7px; }
+  #ui .hang-chain-l { left: 6px; }
+  #ui .hang-chain-r { right: 6px; }
+  #ui .hang-word::before { left: -8px; }
+  #ui .hang-word::after { right: -8px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -79,22 +79,23 @@ export function faceGrid(mood: FaceMood, look: -1 | 0 | 1 = 0, style: FrogStyle 
   const put = (x: number, y: number, c: string): void => {
     g[y + top]![x] = c;
   };
-  for (const ex of [3, 15]) {
-    if (mood === 'blink') for (let x = ex; x < ex + 4; x++) put(x, 4, 'o');
-    else if (mood === 'happy') for (const [x, y] of [[0, 4], [1, 3], [2, 3], [3, 4]] as const) put(ex + x, y, 'o');
+  // The eye domes sit in front of the brim, even when glancing towards the knot.
+  hat.forEach((row, y) => [...row].forEach((c, x) => {
+    if (c !== '.') g[y]![x] = c;
+  }));
+  for (const ex of [3, 14]) {
+    if (mood === 'blink') for (let x = ex; x < ex + 5; x++) put(x, 4, 'D');
+    else if (mood === 'happy') for (let x = 0; x < 5; x++) put(ex + x, x === 0 || x === 4 ? 5 : 4, 'D');
     else {
-      for (let y = 2; y < 6; y++) for (let x = 0; x < 4; x++) if (!((x === 0 || x === 3) && (y === 2 || y === 5))) put(ex + x, y, 'W');
+      for (let y = 2; y <= 6; y++) for (let x = 0; x < 5; x++) if (!((x === 0 || x === 4) && (y === 2 || y === 6))) put(ex + x, y, 'W');
       if (mood === 'oops') {
         // Small startled pupils, looking at each other.
-        const px = ex + (ex === 3 ? 2 : 1);
+        const px = ex + (ex === 3 ? 3 : 1);
         put(px, 3, 'K');
         put(px, 4, 'K');
       } else {
         const px = ex + 1 + look;
-        for (const x of [px, px + 1]) {
-          put(x, 3, 'K');
-          put(x, 4, 'K');
-        }
+        for (let y = 3; y <= 5; y++) for (let x = px; x < px + 3; x++) put(x, y, 'K');
         put(px, 3, 'W'); // the glint
       }
     }
@@ -133,9 +134,12 @@ export function faceGrid(mood: FaceMood, look: -1 | 0 | 1 = 0, style: FrogStyle 
   } else {
     for (const [x, y, c] of [[10, 10, 'o'], [11, 10, 'o'], [9, 11, 'o'], [12, 11, 'o'], [10, 12, 'o'], [11, 12, 'o'], [10, 11, 'M'], [11, 11, 'M'], [19, 6, 'W'], [19, 7, 'S'], [20, 7, 'S'], [19, 8, 'S']] as const) put(x, y, c);
   }
-  hat.forEach((row, y) => [...row].forEach((c, x) => {
-    if (c !== '.') g[y]![x] = c;
-  }));
+  // The lamplighter's folded red scarf and brass clasp fit below the chin.
+  if (style === 'lamp') {
+    g[top + 13] = [...'..oGGBBBBBBBBBGYYEEo..'];
+    g[top + 14] = [...'...oCEEEECCCCCCYYCEo..'];
+    g[top + 15] = [...'....ooooooooooooooo...'];
+  }
   return g.map((r) => r.join(''));
 }
 

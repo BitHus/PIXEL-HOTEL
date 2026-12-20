@@ -59,16 +59,20 @@ function bodyGeometry(style: FrogStyle): THREE.BufferGeometry {
     box(0.08, 0.045, 0.1, 0.018, 0.13, 0.022, 0.16, 'green'),
   ];
   if (style === 'lamp') {
-    // An acorn cap on the crown, its little stalk leaning back; a crooked oak stick in the right hand with a lantern hanging off it.
+    // An acorn cap on the crown, its little stalk leaning back; a crooked oak stick on the free side of the barrel with a lantern hanging off it.
     parts.push(
+      // A folded neckerchief with a brass clasp, in the keeper's colours.
+      box(0.395, 0.045, 0.38, 0.022, 0, 0.211, -0.005, 'crimson'),
+      coloured(new RoundedBoxGeometry(0.055, 0.105, 0.025, 2, 0.01).rotateZ(0.45).translate(0.123, 0.17, 0.19), 'red'),
+      ball(0.027, 0.102, 0.21, 0.196, 'gold'),
       ball(0.105, 0, 0.5, -0.01, 'oak', 0.55, 1),
       ball(0.095, 0, 0.525, -0.01, 'walnut', 0.45, 0.95),
       box(0.025, 0.07, 0.025, 0.01, 0.01, 0.59, -0.03, 'walnut'),
-      box(0.03, 0.46, 0.03, 0.012, 0.2, 0.23, 0.17, 'oak'),
-      box(0.13, 0.03, 0.03, 0.012, 0.25, 0.46, 0.17, 'oak'),
-      box(0.012, 0.06, 0.012, 0.004, 0.3, 0.42, 0.17, 'outline'),
-      box(0.1, 0.022, 0.1, 0.008, 0.3, 0.38, 0.17, 'walnut'),
-      box(0.1, 0.022, 0.1, 0.008, 0.3, 0.27, 0.17, 'walnut'),
+      box(0.03, 0.46, 0.03, 0.012, -0.2, 0.23, 0.17, 'oak'),
+      box(0.13, 0.03, 0.03, 0.012, -0.25, 0.46, 0.17, 'oak'),
+      box(0.012, 0.06, 0.012, 0.004, -0.3, 0.42, 0.17, 'outline'),
+      box(0.1, 0.022, 0.1, 0.008, -0.3, 0.38, 0.17, 'walnut'),
+      box(0.1, 0.022, 0.1, 0.008, -0.3, 0.27, 0.17, 'walnut'),
     );
   } else if (style === 'wizard') {
     // A plum pointed hat with a gold band (the star is on it), a short cape over the back.
@@ -110,10 +114,10 @@ function eyesGeometry(): THREE.BufferGeometry {
 /** Pupils with a white glint (both), a little in front of the whites; moving the mesh = looking about. */
 function pupilsGeometry(): THREE.BufferGeometry {
   const parts = [
-    ball(0.042, -EYE_X, 0, EYE_Z + 0.06, 'ink', 1.15, 0.5),
-    ball(0.042, EYE_X, 0, EYE_Z + 0.06, 'ink', 1.15, 0.5),
-    ball(0.013, -EYE_X - 0.015, 0.02, EYE_Z + 0.085, 'white'),
-    ball(0.013, EYE_X - 0.015, 0.02, EYE_Z + 0.085, 'white'),
+    ball(0.044, -EYE_X, 0, EYE_Z + 0.084, 'ink', 1.08, 0.43),
+    ball(0.044, EYE_X, 0, EYE_Z + 0.084, 'ink', 1.08, 0.43),
+    ball(0.011, -EYE_X - 0.015, 0.018, EYE_Z + 0.102, 'white'),
+    ball(0.011, EYE_X - 0.015, 0.018, EYE_Z + 0.102, 'white'),
   ];
   const g = mergeGeometries(parts)!;
   for (const p of parts) p.dispose();
@@ -168,7 +172,9 @@ export interface FrogModel {
 export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, metalness: 0 });
   const body = new THREE.Mesh(bodyGeometry(style), mat);
-  const eyeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35, metalness: 0 });
+  // The front of the white is at EYE_Z + 0.085. Keep the pupil and its glint in front even in a sideways glance.
+  const eyeMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+  const lid = new THREE.MeshBasicMaterial({ color: hex('forest') });
   const eyes = new THREE.Mesh(eyesGeometry(), eyeMat);
   eyes.position.y = EYE_Y;
   const pupils = new THREE.Mesh(pupilsGeometry(), eyeMat);
@@ -183,7 +189,7 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
   if (style === 'lamp') {
     glowMat = new THREE.MeshBasicMaterial({ color: hex('gold') });
     glow = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.09, 0.075), glowMat);
-    glow.position.set(0.3, 0.325, 0.17);
+    glow.position.set(-0.3, 0.325, 0.17);
     lift.add(glow);
   }
   const textures = new Map<FrogEmote, THREE.CanvasTexture>();
@@ -205,10 +211,11 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
     sac,
     glow,
     face(_t, look, up, blinkNow) {
-      eyes.scale.y = blinkNow ? 0.12 : 1;
+      eyes.material = blinkNow ? lid : eyeMat;
+      eyes.scale.y = blinkNow ? 0.14 : 1;
       pupils.visible = !blinkNow;
-      pupils.position.x = look * 0.025;
-      pupils.position.y = EYE_Y + up * 0.018;
+      pupils.position.x = look * 0.016;
+      pupils.position.y = EYE_Y + up * 0.012;
     },
     emote(kind, ms = 1400) {
       if (!kind) {
@@ -249,6 +256,7 @@ export function createFrogModel(style: FrogStyle = FROG_STYLE): FrogModel {
       glow?.geometry.dispose();
       mat.dispose();
       eyeMat.dispose();
+      lid.dispose();
       sacMat.dispose();
       glowMat?.dispose();
       spriteMat.dispose();

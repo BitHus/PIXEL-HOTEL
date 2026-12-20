@@ -1,12 +1,19 @@
 # PocketBarrel team handoff
 
+## Resume here
+
+- Current area is the tavern. Keep the ongoing goal through local commits. Ship completed green bundles under GPT-START.md and verify live. Start the next authorised Goal yourself immediately after the current area is complete.
+- Verified live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. 12,260 tests, types and build passed. See tools/out/fire-verified.log, fire-dry.log, fire-tonight.log and hearth-play/. Prior full play run in tools/out/inn-verified.log.
+- First shift checked through payment. The guide grants 20, the guest pays once after drinking. Use tools/studio-play.mjs to verify the keeper stays in view after closing the bag. Seven layouts and 44 seats passed local path checks. See tools/out/inn-layouts and tools/out/next/wall-visit.mjs.
+- Next play goal is to open Regulars, find a met guest?s active request, bring it and see the reminder clear. Inspect concurrent Show Me and Caller work before editing. Remaining style work includes fair prizes, stickers, trophy trim and full-height cabinet occlusion.
+
 ## Start and resume
 
 Local verification on 20 Dec passed all 12,257 tests, typecheck, build and five browser scripts. See tools/out/inn-verified.log. The studio runner limits Vitest concurrency to six. The phone captures cover emulated input. No real handset or online account was used. The hearth pass adds three tests and a separate browser check. Run node tools/studio-listen.mjs for the offline audio preview. The local Herberg-luisteren.html uses the existing sound layers. The owner still needs to listen before shipping a change to that mix.
 
 On the GPT PC use tools/out/studio in the GPT workspace. Keep its parent Git storage in tools/out/inn60. Run commands below at the studio root. The outer working tree and the other manager's folders have independent work. Never clean them. Check git status -sb, git worktree list, git fetch origin, git branch -r --sort=-committerdate and git log -3 --oneline origin/main. Inspect the outer repository's branch tips read-only too. Check which changes actually reached main before starting a roadmap item.
 
-20 Dec baseline 81a021ac, SAVE 69. Local bundle setup/studio-20dec. The owner wants one combined release later. The other manager's Show Me (6b370f01) and jewel case (72a32a14, SAVE 70) are separate work. Recheck at sync. Give the guest's pending request and thanks priority over admiring a jewel. Retest both display types if the case lands.
+20 Dec baseline 81a021ac, SAVE 69. Local bundle setup/studio-20dec. The other manager's Show Me (6b370f01) and jewel case (72a32a14, SAVE 70) are separate work. Recheck at sync. Give the guest's pending request and thanks priority over admiring a jewel. Retest both display types if the case lands.
 
 Local c4a8e604 passed 12,239 tests plus service and plinth checks. The next batch combines a dry tap with preparing a favourite for tonight and clearance for the stove. Follow with the first shift through payment, kitchen clarity and the remaining room audit. See [the roadmap](../ROADMAP.md). Stay in the tavern until its work is complete, then fishing, mining, crypt, blocks, items and clothing in that order. Record the last green commit, evidence, remaining risks and next player action at each handoff.
 

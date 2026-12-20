@@ -3,6 +3,7 @@ import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
 import { mkdir } from 'node:fs/promises';
+import assert from 'node:assert/strict';
 import { VIEWPORTS } from './shots/states.mjs';
 
 const out = fileURLToPath(new URL('./out/studio-play/', import.meta.url));
@@ -39,8 +40,12 @@ async function play(browser, url, device, [width, height, touch]) {
     await press(page.getByText('Open my tavern', { exact: true }));
     await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 60000 });
     await page.evaluate(() => {
-      window.served = [];
-      window.__ph3d.api.onTavern(e => { if (e.t === 'served') window.served.push(e.guestId); });
+      const { api } = window.__ph3d;
+      window.startWallet = { gems: api.state.player.wallet.gems, lastId: api.state.ledger.at(-1)?.id ?? 0 };
+      window.service = [];
+      api.onTavern(e => {
+        if (['served', 'coins', 'collected', 'cleared', 'pour_ready'].includes(e.t)) window.service.push(e);
+      });
     });
     await page.waitForTimeout(1800);
     await shot('tavern');
@@ -71,7 +76,7 @@ async function play(browser, url, device, [width, height, touch]) {
     if (touch) await fingers('touchEnd', []);
     else await page.mouse.up();
     await pressCard(page.locator(`.orders-chip[data-guest="${guest}"][data-state="ready"]`));
-    await page.waitForFunction(id => window.served.includes(id), guest);
+    await page.waitForFunction(id => window.service.some(e => e.t === 'served' && e.guestId === id), guest, { timeout: 90000 });
     await shot('served');
 
     const bag = page.locator('.hotbar-bag:visible');
@@ -82,6 +87,55 @@ async function play(browser, url, device, [width, height, touch]) {
     await press(bag);
     await page.waitForFunction(() => !window.__ph3d.invDrawer.isOpen);
     await page.waitForTimeout(500);
+
+    // The guide grants gems on serving. The customer's own bill follows the drink.
+    await page.waitForFunction(id => {
+      const bill = window.service.find(e => e.t === 'coins' && e.guestId === id);
+      return bill && window.service.some(e => e.t === 'cleared' && e.messId === bill.mess.id);
+    }, guest, { timeout: 120000 });
+    const receipt = await page.evaluate(id => {
+      const { api } = window.__ph3d;
+      const events = window.service;
+      const served = events.findIndex(e => e.t === 'served' && e.guestId === id);
+      const bill = events.findIndex(e => e.t === 'coins' && e.guestId === id);
+      const pile = events[bill].mess;
+      const payments = events.filter(e => e.t === 'collected' && e.messId === pile.id);
+      const paid = payments.flatMap(e => e.gains).reduce((n, g) => n + (g.itemId === 'gems' ? g.count : 0), 0);
+      const changes = api.state.ledger.filter(e => e.id > window.startWallet.lastId && e.gemsDelta);
+      const total = rows => rows.reduce((n, row) => n + row.gemsDelta, 0);
+      return {
+        ordered: served < bill && bill < events.indexOf(payments[0]),
+        payments: payments.length, expected: pile.coins + (pile.gems ?? 0), paid,
+        guide: total(changes.filter(e => e.reason === 'guide')),
+        tavern: total(changes.filter(e => e.reason === 'tavern')),
+        delta: api.state.player.wallet.gems - window.startWallet.gems, ledger: total(changes),
+      };
+    }, guest);
+    console.log(device, 'receipt', receipt);
+    assert.ok(receipt.ordered && receipt.guide > 0 && receipt.paid > 0);
+    assert.equal(receipt.payments, 1);
+    assert.equal(receipt.paid, receipt.expected);
+    assert.equal(receipt.tavern, receipt.paid);
+    assert.equal(receipt.delta, receipt.ledger);
+    // The HUD counts up only after the flying gems land.
+    await page.waitForFunction(() =>
+      Number(document.querySelector('.hud3d-gems .hud3d-pill-n')?.textContent) === window.__ph3d.api.state.player.wallet.gems);
+    await shot('paid');
+    const feet = await page.evaluate(() => {
+      const { rig, me } = window.__ph3d;
+      return rig.toScreen(me.c.root.position);
+    });
+    assert.ok(feet.x > 0 && feet.x < width && feet.y > 0 && feet.y < height,
+      'After closing the bag the innkeeper must remain in view at payment');
+
+    const next = page.locator(`.orders-strip:not([hidden]) .orders-chip:visible[data-state="waiting"]:not([data-guest="${guest}"])`).first();
+    await next.waitFor({ timeout: 120000 });
+    await shot('next-order');
+    const second = Number(await next.getAttribute('data-guest'));
+    await pressCard(page.locator(`.orders-chip[data-guest="${second}"][data-state="waiting"]`));
+    await page.waitForFunction(id => window.service.some(e => e.t === 'pour_ready' && e.guestId === id), second, { timeout: 90000 });
+    await page.locator('.pour3d:visible').waitFor();
+    await shot('next');
     if (errors.length) throw new Error(errors.join('\n'));
   } catch (e) {
     console.error(device, errors);

@@ -46,10 +46,12 @@ function identifyDrink(mark: WorldMark, drink: MaterialId | undefined): void {
   mark.label = `Tap${mark.warn ? ' low' : ''}, ${getMaterialType(drink).name}, ${mark.count} left`;
 }
 
-/** The marks to draw now, one per thing at most (guide > ready > busy > info). */
+/** The marks to draw now, one per thing at most (a batch keeps its timer or tick even during the guide). */
 export function tavernMarks(i: TavernMarkInput): WorldMark[] {
   const out: WorldMark[] = [];
-  if (i.guideUid !== null) out.push(guideMark(i.guideUid));
+  const guide = i.guideUid;
+  if (guide !== null && !i.rings.some(r => r.uid === guide && r.state !== 'needs')
+      && !i.tags.some(t => t.uid === guide && t.kind === 'stove')) out.push(guideMark(guide));
   for (const r of i.rings) {
     const m = stationMark(r.uid, r.state, r.fill);
     if (m) out.push(m);

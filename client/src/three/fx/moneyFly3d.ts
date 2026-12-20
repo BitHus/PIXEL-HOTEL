@@ -13,6 +13,8 @@
 // Reduced motion: no flight and no kick: the "+N" fades in beside the pill, the number changes at once, the clink and buzz stay.
 // One fixed layer, no pointer events (never eats a tap); pooled sprite nodes; one rAF loop only while something moves.
 import { audio3d } from '../audio/audio3d.ts';
+import { pixelIconUrl } from '../../ui/pixelIcons.ts';
+import { HUD_ICON } from '../core/hudIcons.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { PALETTE, PALETTE_NAMES } from '@pixel-hotel/shared';
 import {
@@ -27,10 +29,8 @@ const SMALL_GEMS = import.meta.glob('../../assets/ui/icons/gem-small*.png', { ea
 const smallGemUrl = (denom: number): string | undefined =>
   Object.entries(SMALL_GEMS).find(([p]) => p.endsWith(denom === 1 ? '/gem-small.png' : `/gem-small-${denom}.png`))?.[1];
 // T13B-14 (tester 13 Dec B: "the flying money (a 5) is a green bar, not the blue gem of the pill"): the gems of the pay beat fly as the
-// pill's OWN gem (ui/icons/gem.png, core/hudIcons HUD_ICON.gems), so what lands is what the pill shows; the sprite size still grows with
+// pill's OWN gem (core/hudIcons HUD_ICON.gems), so what lands is what the pill shows; the sprite size still grows with
 // the piece (FLY_GEM_PX) and the clink keeps its pitch. Run pickups (no juice) keep their denomination gem.
-const PILL_GEM = import.meta.glob('../../assets/ui/icons/gem.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
-const pillGemUrl = (): string | undefined => Object.values(PILL_GEM)[0];
 /** The look of the pill's gem (the blue 1): the pill's glow on a landing of the pay beat. */
 const PILL_LOOK = chipLookOf(1);
 
@@ -137,7 +137,8 @@ const POP_SHADOW = `${OUTLINE_TEXT}, 0 0 8px ${hex('cyan')}99`;
 /** Paints a gem box in a look at `px` CSS px (default: the look's own fly size). */
 function paintGem(gem: HTMLElement, look: ChipLook, px = FLY_GEM_PX[look.denom], pill = false): void {
   const g = gem.style;
-  const url = pill ? (pillGemUrl() ?? smallGemUrl(1)) : smallGemUrl(look.denom);
+  const url = pill ? pixelIconUrl(HUD_ICON.gems) : smallGemUrl(look.denom);
+  g.imageRendering = pill ? 'pixelated' : 'auto';
   g.width = g.height = `${Math.round(px)}px`;
   // the baked gem; without the PNG (tests) the R1 fallback: lit table on top, then the pavilion lit left / shaded right
   g.background = url

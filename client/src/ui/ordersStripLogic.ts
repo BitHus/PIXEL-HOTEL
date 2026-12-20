@@ -171,6 +171,20 @@ export function leadChip<T>(chips: readonly T[], next: T | null): T | null {
 /** M2: the matching card's line when it is the next to serve ('Next · Serve at ta...' was cut): short, the glow says which. */
 export const MATCHING_NEXT = 'Serve next';
 
+/** A confirmed handover can precede the refreshed order list. Stick to one new guest until their first action. */
+export type Delivery = { guestId: number; item: MaterialId; nextId?: number };
+
+export function followingGuest(delivery: Delivery | null, orders: readonly OrderChip[]): Delivery | null {
+  if (!delivery) return null;
+  // The old ticket may still be on screen, or the next guest may not have sat down yet.
+  if (delivery.nextId === undefined && (!orders.length || orders.some(c => c.guestId === delivery.guestId))) return delivery;
+  const first = orders[0];
+  if (!first || first.item !== delivery.item || first.guestId === delivery.guestId || first.riddle !== undefined ||
+      first.state !== 'waiting' || orders.some(c => c.state !== 'waiting')) return null;
+  if (delivery.nextId !== undefined) return delivery.nextId === first.guestId ? delivery : null;
+  return { ...delivery, nextId: first.guestId };
+}
+
 /** The chip card's verb line: what the order is and the ONE thing to do now. `name` = the item's name ("Root ale"). */
 export function chipVerb(c: ChipAction, name: string, visible: readonly ChipAction[] = []): string {
   // Learning cards hide the usual destination badges. Never reveal a riddle by matching its item.

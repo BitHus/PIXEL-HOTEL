@@ -1,9 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import type { OrderChip } from '@pixel-hotel/shared';
-import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
+import { CARD_PITCH, MORE_BADGE_W, ORDERS_LEARN_RENOWN, trayBlockWidth, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipShort, leadChip, grabAllSay, chipTitle, followingGuest, matchingOrder, perfectReady, chipVerb, ordersLearning, showGrabAll, showServeAll, visibleOrders } from './ordersStripLogic.ts';
 
 const chip = (guestId: number, item: string, state: OrderChip['state'], where: OrderChip['where'] = 'table'): OrderChip =>
   ({ guestId, item: item as OrderChip['item'], patience: 0.5, urgent: false, state, where });
+
+describe('the next guest after a handover', () => {
+  const first = chip(-1, 'root_ale', 'ready');
+  const second = chip(-2, 'root_ale', 'waiting');
+  const served = { guestId: first.guestId, item: first.item };
+
+  it('distinguishes a new order from the old ready ticket even across delayed refreshes', () => {
+    expect(followingGuest(served, [first, second])).toEqual(served);
+    expect(followingGuest(served, [])).toEqual(served);
+    const active = followingGuest(served, [second]);
+    expect(active?.nextId).toBe(-2);
+    expect(followingGuest(active, [{ ...second }])).toBe(active);
+    expect(followingGuest(active, [{ ...second, state: 'queued' }])).toBeNull();
+    expect(followingGuest(active, [chip(-3, 'root_ale', 'waiting')])).toBeNull();
+    expect(followingGuest(active, [])).toBeNull();
+  });
+
+  it('never signals a cancellation, a different drink, a hidden riddle or an order already being served', () => {
+    expect(followingGuest(null, [second])).toBeNull();
+    expect(followingGuest(served, [chip(-2, 'carrot_cider', 'waiting')])).toBeNull();
+    expect(followingGuest(served, [{ ...second, riddle: 'Which?' }])).toBeNull();
+    expect(followingGuest(served, [second, chip(-3, 'root_ale', 'pouring')])).toBeNull();
+    expect(followingGuest(served, [{ ...second, state: 'ready' }])).toBeNull();
+  });
+
+  it('also points to the next plate without changing its action', () => {
+    const plate = chip(-3, 'grilled_perch', 'waiting');
+    expect(followingGuest({ ...served, item: plate.item }, [plate])?.nextId).toBe(-3);
+    expect(chipLeadWord(plate)).toBe('Tap to fetch');
+    expect(chipLeadWord(second)).toBe('Tap to pour');
+  });
+});
 
 describe('orders cards 9 Dec (look only)', () => {
   it('keeps both Mixed round cards on a phone, then frees one slot for the oldest order', () => {

@@ -36,6 +36,28 @@ function cluster(): string[] {
 }
 
 export const CURRENCY_ICONS = {
+  // One blue chip. The balance and the flying tavern payment share these facets and the same glint.
+  payGem: {
+    rows: [
+      '................',
+      '....oooooooo....',
+      '...owwcccccmo...',
+      '..owcmccccmcmo..',
+      '.ocwwmccccmcmdo.',
+      'ocwwwwmccmccmmdo',
+      'occwwmccccmmcmmo',
+      'owmccmccccmmdddo',
+      '.ocmmcmccmcmddo.',
+      '..ocmmccccmddo..',
+      '...omdccccddo...',
+      '....omdccddo....',
+      '.....omccdo.....',
+      '......omdo......',
+      '.......oo.......',
+      '................',
+    ],
+    colors: CYAN,
+  },
   coins: {
     rows: [
       '................',

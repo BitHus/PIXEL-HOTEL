@@ -1,3 +1,4 @@
+2026-12-20 [Tavern] Watch the frog follow the innkeeper?s wave. Tap the next guest?s order while the first finishes drinking. Check the small ring or tick above a stove or barrel. Build, Catalog and Worlds sit below Menu.
 2026-12-20 [Tavern, local bundle] Seat your guests and keep them happy. Watch the hall fire grow as the room warms up. The kitchen fire stays steady.
 2026-12-20 [Tavern, local bundle] Open Regulars at the bar to prepare a familiar guest's favourite for tonight. Follow an empty tap back to its recipe, check an active brew or collect a fresh batch and carry it back to the bar. Winter greenery now leaves room for tall furniture.
 2026-12-20 [Tavern, local bundle] Swap a jewel on the plinth or send it back to your bag. Close the panel to see it rise. A regular may recognise it next time they sit down. Look for leaded glass and warm lamplight.

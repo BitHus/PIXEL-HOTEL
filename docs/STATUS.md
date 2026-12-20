@@ -1,3 +1,4 @@
+20 Dec studio. Live c8ee3d60, client bc176ba01584d6f7, health 200, server 81a021ac, SAVE 69. Next bundle covers first service, the frog, station marks, right column, wall pieces and rugs.
 20 Dec studio. Local hall fire and listening preview. 12,260 tests plus typecheck and build passed. No deployment. See docs/team/STUDIO.md for the combined batch.
 20 Dec studio LOCAL only. 12,257 tests, types, build and the four desktop and emulated touch runs passed. Tonight, T14-2 empty taps, delayed brew foam and winter garland clearance. See docs/team/STUDIO.md.
 20 Dec studio, LOCAL bundle only. Live baseline checked on 20 Dec was client 1bae94c48eee43bf and server 81a021ac, SAVE 69. See docs/team/STUDIO.md for handoff and release checks.

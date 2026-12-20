@@ -71,9 +71,11 @@ describe('tavernMarks', () => {
     const i = input({ rings: [{ uid: 2, state: 'ready', fill: 1 }], tags: [tag(2, 'stove', 'ready', 3)] });
     expect(looks(i)).toEqual(['item:2:tick']);
   });
-  it('the guide mark replaces the station mark (no stacking)', () => {
+  it('the guide keeps one progress ring or ready tick on a batch', () => {
     const i = input({ rings: [{ uid: 2, state: 'ready', fill: 1 }, { uid: 1, state: 'working', fill: 0.5 }], tags: [tag(2, 'stove', 'ready', 1)], guideUid: 2 });
-    expect(looks(i)).toEqual(['item:2:pointer', 'item:1:ring']);
+    expect(looks(i)).toEqual(['item:2:tick', 'item:1:ring']);
+    expect(looks({ ...i, guideUid: 1 })).toEqual(['item:2:tick', 'item:1:ring']);
+    expect(looks(input({ guideUid: 1 }))).toEqual(['item:1:pointer']);
   });
   it('the guide on a low tap stand replaces its dot', () => {
     expect(looks(input({ tags: [tag(5, 'tap', 'low', 1)], tapStands: [5], guideUid: 5 }))).toEqual(['item:5:pointer']);

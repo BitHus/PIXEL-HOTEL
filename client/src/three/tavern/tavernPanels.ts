@@ -297,6 +297,10 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
       }),
   });
 
+  api.onTavern?.(event => {
+    if (event.t === 'served') strip.served(event.guestId, event.item);
+  });
+
   const drawTaps = (): void => taps.update(tapStands(h.items(), store.view.roomId).map((i) => i.uid), store.view.taps, store.inv.materials, tapCapOf(store.skills), store.view.lastLoaded);
   const drawStash = (): void => stash.update(stashPieces(h.items(), store.view.roomId).map((i) => i.uid), store.view.stash, store.view.lastLoaded, store.inv.materials, hatchNeeds(store.view), offMenu());
 

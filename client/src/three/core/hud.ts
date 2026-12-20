@@ -1,7 +1,7 @@
 // 3D HUD (PLAN-3D-UI; no frames on the permanent HUD: frameless outline text, round dark buttons). TOP BAR: left the player chip (your
 // own 3D head in an xp ring + "Lv N"; tap = Avatar), right the OPEN / SHUT sign (tavern only), the gem pill (tap = Shop), the rare gold
 // pill (only when there is gold) and the Menu button (THE ONE MENU, gameMenu3d.ts: tiles + Settings with Day / Night and Pixel look).
-// The right column holds Worlds, Catalog and Build (added by the caller). The buttons only call their hooks. Icons by name: hudIcons.ts.
+// The right column holds Build (added by the caller), Catalog and Worlds. The buttons only call their hooks. Icons by name: hudIcons.ts.
 import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -63,7 +63,7 @@ export interface Hud {
   setNight(leftMs: number | null, lastRound: boolean, rush?: string | null): void;
   /** D-TR9: a small button beside the OPEN sign (shown with it, tavern only). */
   addSignButton(b: HTMLElement): void;
-  /** Puts a button (Build) into the column after Catalog. */
+  /** Puts a button (Build) into the column before Catalog. */
   addButton(b: HTMLElement): void;
   /** A labelled tile in the one menu (Quests, Skills, Book, Packs, Workshop, Avatar, First steps); returns it (for its dot). */
   addToMenu(icon: HudIcon, label: string, title: string, on: () => void): HTMLButtonElement;
@@ -216,13 +216,12 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   }, 'Rare and better: common drops are only taken when you walk onto them', 'Controls');
   // LF6 (Menu 14 -> 10): no Worlds tile; the corner stack's Worlds disc is the one door.
 
-  // The right column: Worlds, Build (HUD CUT, owner 2 Dec: "too many icons on the right"; the compass sits alone under the top bar, the
-  // emote wheel is a Menu tile, T and the chat drawer's wheel button, main.ts). CALM SCREEN 20 DEC (owner phone shot): the Catalog disc
-  // left the column; the catalog opens from the gem pill (as it always did) and from a Catalog tile in the Menu.
+  // Keep the DOM and keyboard order in sync with the stack below Menu.
   const col = el('div', 'side-buttons hud3d-col');
   const worlds = iconButton(HUD_ICON.worlds, 'Worlds: travel', h.worlds);
   const slot = el('span', 'hud3d-slot');
-  col.append(worlds, slot);
+  const catalog = iconButton(HUD_ICON.shop, 'Catalog', h.catalog);
+  col.append(slot, catalog, worlds);
   menu.addTile('shop', 'Catalog', 'Catalog: furniture, styles and packs', h.catalog);
   ui.append(info, top, col);
   setupHudBadges(ui); // HI4: red dot = collect, gold glow = guide, at most 2 dots, counts cap 9+

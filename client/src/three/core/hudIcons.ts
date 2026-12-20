@@ -20,7 +20,7 @@ export const HUD_ICON = {
   firstSteps: 'firststeps',
   account: 'account',
   settings: 'settings',
-  gems: 'gem',
+  gems: 'payGem',
   gold: 'gold',
   lantern: 'lantern',
   open: 'sign_open',

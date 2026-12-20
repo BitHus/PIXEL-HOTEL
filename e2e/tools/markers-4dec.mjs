@@ -47,7 +47,7 @@ await page.waitForTimeout(1500);
 
 const marks = () => page.evaluate(() => {
   const r = (e) => { const b = e.getBoundingClientRect(); return `${e.className} ${Math.round(b.x)},${Math.round(b.y)} ${Math.round(b.width)}x${Math.round(b.height)} ${e.getAttribute('aria-label') ?? ''}`; };
-  return { marks: [...document.querySelectorAll('.wm, .wm-edge')].filter((e) => e.offsetParent !== null).map(r), hud: ['.hud3d-top', '.hud3d-col', '.rot3d-compass'].map((q) => r(document.querySelector(q))) };
+  return { marks: [...document.querySelectorAll('.wm')].filter((e) => e.offsetParent !== null).map(r), hud: ['.hud3d-top', '.hud3d-col', '.rot3d-compass'].map((q) => r(document.querySelector(q))) };
 });
 // Stand in front of the bar so the barrel, the taps and the stove are all in view (like the owner's phone shot), zoomed in.
 const walkBy = (type, dx, dy) => page.evaluate(async ([type, dx, dy]) => {

@@ -31,7 +31,7 @@ export function freeArea(width: number, height: number): FreeArea {
 /** The rotate control (core/rotateControl3d.ts, 44 px discs at the right edge under the top bar) plus a gap. */
 export const ROTATE_W = 56;
 
-/** OWNER PHONE 2 DEC #4: where OFF-SCREEN chips may sit (tavern/edgeChips3d.ts): the free area with the right edge kept clear of the
+/** OWNER PHONE 2 DEC #4: the free area with the right edge kept clear of the
  *  rotate control and the corner stack on every screen size (on a phone the free area runs to the right edge). */
 export function edgeArea(width: number, height: number): FreeArea {
   const a = freeArea(width, height);

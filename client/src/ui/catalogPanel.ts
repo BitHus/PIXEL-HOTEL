@@ -194,7 +194,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     icon.src = img;
     icon.alt = '';
     icon.draggable = false;
-    c.append(icon, rankId === null ? el('span', 'shop-card-name', name) : rankName('span', 'shop-card-name', name, rankId), owned ? el('span', 'shop-card-owned', 'Owned') : priceTag(price, gold));
+    c.append(icon, rankId === null ? el('span', 'shop-card-name', name) : rankName('span', 'shop-card-name', name, rankId), owned ? el('span', 'shop-card-owned', 'Owned') : priceTag(price, gold, 'gems', 'payGem'));
     if (!owned && gold < price) c.appendChild(el('span', 'shop-card-short', `Need ${price - gold} more`));
     if (own > 0 && !owned) c.appendChild(el('span', 'shop-card-own', `Own ${own}`));
     if (!owned) c.appendChild(el('span', 'shop-card-buy', gold < price ? 'Too dear' : 'Buy'));
@@ -243,7 +243,7 @@ export function createCatalogPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     list.replaceChildren();
     made = [];
     // The purse: what you can spend here (ECON-1: gems everywhere), so a price is easy to judge.
-    purse.replaceChildren(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(tab === 'packs' ? packsData.gems : gold)));
+    purse.replaceChildren(el('span', 'purse-label', 'Your purse'), gemImg('payGem'), el('span', 'purse-amount', String(tab === 'packs' ? packsData.gems : gold)));
     sortBar.hidden = tab === 'packs';
     searchRow.hidden = tab === 'packs';
     for (const b of sortBar.children) b.classList.toggle('on', (b as HTMLElement).dataset.sort === sort);

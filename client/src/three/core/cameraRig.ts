@@ -164,8 +164,8 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
   const frustum = (): void => {
     const hh = ISO_VIEW_H / 2;
     const hw = hh * (w / h);
-    // T15-6: a lift moves the look point up the screen by `lift` CSS px (the frustum slides down under it; before the zoom divide).
-    const o = (lift / h) * ISO_VIEW_H;
+    // Three scales the frustum height around its centre. Shift that centre by exactly lift CSS px at any zoom.
+    const o = (lift / h) * (ISO_VIEW_H / zoom);
     Object.assign(camera, { left: -hw, right: hw, top: hh - o, bottom: -hh - o });
     camera.zoom = zoom;
     camera.updateProjectionMatrix();

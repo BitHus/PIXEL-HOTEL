@@ -8,13 +8,15 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, leadChip, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, followingGuest, leadChip, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders, type Delivery } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
 export interface OrdersStrip {
   /** Guest wearing the visible Next label, if any. */
   readonly nextGuestId: number | null;
+  /** Only a real handover starts the next-guest cue. A cancelled order never does. */
+  served(guestId: number, item: MaterialId): void;
   /** Draws these chips and the tray; an empty list with an empty tray hides the strip. */
   sync(chips: readonly OrderChip[], tray: readonly MaterialId[], learn?: OrdersLearn, trayPerfect?: readonly boolean[], /** D22: the tray's size now (big tray); absent = TRAY_MAX. */ trayMax?: number, mixedTickets?: readonly Pick<OrderChip, 'guestId' | 'item'>[]): void;
   /** Hides the strip (not in the tavern). */
@@ -104,6 +106,7 @@ export function createOrdersStrip(
   let lastChips: readonly OrderChip[] = [];
   let nextGuestId: number | null = null;
   let wasLearning = false;
+  let delivery: Delivery | null = null;
   let trim = 0; // cards taken off after the row was measured past a screen edge (phone)
   let trimFor = -1; // the number of orders that trim was measured for
   // A tap on a tray icon = hand it to the best open order of that item (the least patient).
@@ -116,11 +119,15 @@ export function createOrdersStrip(
   });
   return {
     get nextGuestId() { return nextGuestId; },
+    served(guestId, item) {
+      delivery = wasLearning ? { guestId, item } : null;
+    },
     sync(allChips, tray, learn, trayPerfect, trayMaxNow, mixedTickets) {
       const max = trayMaxNow ?? TRAY_MAX; // D22: the big tray draws BIG_TRAY_MAX sockets
       // CR8 (cold reader 8 Dec): the wide learn cards never shrink to chips UNDER the thumb: the switch waits until no order shows.
       const learning = learn?.on === true || (wasLearning && allChips.length > 0);
       wasLearning = learning;
+      delivery = learning ? followingGuest(delivery, allChips) : null;
       root.classList.toggle('learn', learning);
       lastChips = allChips;
       root.hidden = allChips.length === 0 && tray.length === 0;
@@ -244,13 +251,20 @@ export function createOrdersStrip(
         s.button.dataset.where = c.where;
         s.badge.textContent = c.where === 'bar' ? 'B' : 'T';
         s.button.classList.toggle('mixed-target', targets.has(c));
-        s.button.classList.toggle('matching-order', learning && matchingOrder(c, chips));
+        const matching = learning && matchingOrder(c, chips);
+        const following = !matching && delivery?.nextId === c.guestId;
+        s.button.classList.toggle('matching-order', matching);
+        s.button.classList.toggle('next-guest', following);
         s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
         // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
         // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
         let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : c === leadChip(chips, next) ? chipLeadWord(c) : '';
-        if (learning && c === next) verbText = s.button.classList.contains('matching-order') ? MATCHING_NEXT : `Next · ${verbText}`;
+        if (learning && c === next) verbText = matching ? MATCHING_NEXT : `Next · ${verbText}`;
+        if (following && learn) {
+          const who = chips.length === 1 ? `Next guest · ${learn.name(c.item)}` : 'Next guest';
+          verbText = `${who}\n${chipLeadWord(c)}`;
+        }
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
         s.verb.hidden = verbText === '';
         s.button.classList.toggle('lead', !learning && verbText !== '');
@@ -292,6 +306,7 @@ export function createOrdersStrip(
       }
     },
     hide() {
+      delivery = null;
       nextGuestId = null;
       root.hidden = true;
       setH();

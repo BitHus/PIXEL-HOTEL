@@ -224,7 +224,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
 
   const coverPictures = (keys: readonly string[], season: string | null): HubPicture[] =>
     keys.flatMap((k): HubPicture[] => {
-      if (k === 'glyph:gem') return [{ url: pixelIconUrl('gem-small'), shape: 'glyph' }];
+      if (k === 'glyph:gem') return [{ url: pixelIconUrl('payGem'), shape: 'glyph' }];
       if (k === 'glyph:event') return [{ url: (season ? anyItemIconUrl(`${season}_ticket`) : null) ?? pixelIconUrl('packs'), shape: 'glyph' }];
       if (k.startsWith('glyph:')) return [{ url: pixelIconUrl(k.slice(6) as Parameters<typeof pixelIconUrl>[0]), shape: 'glyph' }];
       const g = byKey.get(k);
@@ -253,7 +253,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     hubTile({
       // On the Packs page the word Pack is said by the page: the tile keeps the short name.
       name: g.name.replace(/ Pack$/, ''),
-      sub: priceTag(g.price, packsData.gems, 'gems'),
+      sub: priceTag(g.price, packsData.gems, 'gems', 'payGem'),
       tint: `pack-${g.id}`,
       pictures: [goodPicture(g)],
       corner: { mark: '?', label: `${g.name}: what is inside and the odds`, run: () => pick(g) },
@@ -279,7 +279,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     icon.src = goodPicture(g).url;
     icon.alt = '';
     icon.draggable = false;
-    c.append(icon, g.rank === null ? el('span', 'shop-card-name', g.name) : rankName('span', 'shop-card-name', g.name, g.id), has ? el('span', 'shop-card-owned', 'Owned') : priceTag(g.price, purse(g)));
+    c.append(icon, g.rank === null ? el('span', 'shop-card-name', g.name) : rankName('span', 'shop-card-name', g.name, g.id), has ? el('span', 'shop-card-owned', 'Owned') : priceTag(g.price, purse(g), 'gems', 'payGem'));
     const n = ownCount(g);
     if (n > 0) c.appendChild(el('span', 'shop-card-own', `Own ${n}`));
     c.setAttribute('aria-label', has ? `${g.name}, owned` : `${g.name}, ${g.price}`);
@@ -298,7 +298,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     for (const w of SHOP_HUB.earn) {
       const row = el('div', 'hub-earn-row');
       const img = el('img', 'hub-earn-icon');
-      img.src = anyItemIconUrl(w.icon) ?? pixelIconUrl('gem-small');
+      img.src = anyItemIconUrl(w.icon) ?? pixelIconUrl('payGem');
       img.alt = '';
       img.draggable = false;
       const words = el('div', 'hub-earn-words');
@@ -356,7 +356,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const has = isOwned(g);
       const short = g.price - purse(g);
       const n = ownCount(g);
-      const meta: HTMLElement[] = [has ? el('span', 'hub-owned', 'Owned') : priceTag(g.price, purse(g))];
+      const meta: HTMLElement[] = [has ? el('span', 'hub-owned', 'Owned') : priceTag(g.price, purse(g), 'gems', 'payGem')];
       if (n > 0) meta.push(el('span', 'hub-own', `Own ${n}`));
       if (!has && short > 0) meta.push(el('span', 'hub-short price-short', `Need ${moneyText(short)} more`));
       bar.set({

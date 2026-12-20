@@ -15,6 +15,12 @@ export function bagLiftPx(feetY: number, hotbarTop: number): number {
   return Math.max(0, Math.round(feetY - want));
 }
 
+/** A guide pan toward the barrel would undo the drawer lift and trigger another lift on the next frame.
+ * Keep the guide off the camera from the opening frame until the last pixel has eased back. */
+export function bagOwnsView(ui: Pick<HTMLElement, 'classList'>, rig: Pick<CameraRig, 'lift'>): boolean {
+  return ui.classList.contains('inv3d-on') || rig.lift > 0;
+}
+
 /** A frame tick: reads the hotbar while the bag is open (class inv3d-on on #ui) and sets the rig's lift; one DOM read a frame only then. */
 export function bagLiftTick(ui: HTMLElement, rig: CameraRig, feet: () => THREE.Vector3): () => void {
   let on = false;

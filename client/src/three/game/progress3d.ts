@@ -104,6 +104,8 @@ export interface Progress3dHooks {
   toScreen(p: THREE.Vector3): { x: number; y: number };
   /** GUIDE PEEK (RUN 3D-1 #4): moves the view by (dx, dy) CSS px like a finger drag, so a hidden guide target comes into the free area. */
   nudge(dx: number, dy: number): void;
+  /** Automatic pans and zooms wait until the inventory drawer has released the camera. */
+  bagOwnsView(): boolean;
   /** R2-2: eases the zoom goal by factor f (below 1 = zoom out); a tavern station peek uses it once so the avatar and the target fit. */
   zoomOut?(f: number): void;
   /** TURN STEP (13 Dec): the room camera's yaw now (radians); missing = the turn step only lapses. */
@@ -610,6 +612,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     top.copy(v);
     const s = h.toScreen(top);
     pointer.place({ x: s.x, y: s.y - 6 });
+    if (h.bagOwnsView()) return;
     // GUIDE PEEK (RUN 3D-1 #4): while the avatar stands and nothing is pressed, a target under the guide card, the top bar, the corner stack
     // or the hotbar eases into the free area (a share of the gap per frame; the next walk's follow takes the view back).
     // PEEK ONCE (guidePeek.ts): one target eases the view once; it never pulls the view back after a walk, press or turn.
@@ -679,7 +682,8 @@ export function setupProgress3d(h: Progress3dHooks) {
     // TUTORIAL 10 DEC CHEER: a finished step (not a skip) gets its happy beat on the guide pill; the gift joins it below.
     const cheered = next.active && !guideV2Finished(next) && next.done.length > before.done.length;
     if (cheered) {
-      v2Card.cheer(cheerWord(next.done.length));
+      const firstServe = next.done.includes('pour') && !before.done.includes('pour');
+      v2Card.cheer(firstServe && gems > 0 ? 'Guide bonus' : cheerWord(next.done.length));
       haptic('craft');
     }
     const seeds = starterSeedsFor(before, next);
@@ -1162,9 +1166,14 @@ export function setupProgress3d(h: Progress3dHooks) {
     else hl.place(spot.x, spot.y, spot.z, spot.box, 'frame' in spot ? spot.frame : undefined);
     const scr = h.toScreen(top.set(spot.x, spot.y + 0.6, spot.z));
     // SQ2: also under the top bar or the bottom HUD band (guidePointer edgeOff), where the 3D mark is hidden by the HUD.
-    if (edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
+    if (station === null && edgeOff(scr, ui.clientWidth || innerWidth, ui.clientHeight || innerHeight)) {
       v2Edge = { x: scr.x, y: scr.y };
       v2EdgeLand = target === LAND_DOOR_TARGET;
+    }
+    // Keep the marks, but never pan against the bag lift or spend a station's peek while it is covered.
+    if (h.bagOwnsView()) {
+      v2At = now;
+      return;
     }
     // PEEK ONCE (guidePeek.ts, owner bug 4 Dec): only an explicit step target may ease the view, once; the brew-wait barrel (a passive
     // ready mark, waitStep) never does, so a filled barrel or any ready station can no longer lock the camera.

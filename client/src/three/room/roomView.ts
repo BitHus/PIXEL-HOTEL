@@ -20,6 +20,7 @@ import { tavernLeanOn } from './shell/shellFlags.ts';
 import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 import { isRugType, rugLifts } from './rugStack.ts';
+import { liftWallDecor } from './wallLift.ts';
 
 /** Surface height when the models do not name one (world units). */
 export const SURFACE_FALLBACK = 0.8;
@@ -101,7 +102,7 @@ export class RoomView3d {
   shellBoxes: readonly YieldBox[] = [];
   doors: THREE.Group;
   /** `tall` = a fade candidate (a floor piece with a part that can hide the avatar); `parts` = those parts' boxes, measured once when the model is built. */
-  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; side: WallSide; typeId: string; tall: boolean; parts: Box3u[] }>();
+  private readonly models = new Map<number, { model: THREE.Group; key: string; wall: boolean; placedY: number; side: WallSide; typeId: string; tall: boolean; parts: Box3u[] }>();
   /** NOTHING HIDES YOU: items between the camera and the avatar, drawn see-through (own meshes, shared faded material copies) instead of in the batch. */
   private fading = new Set<number>();
   private fadeAt = -Infinity;
@@ -221,7 +222,7 @@ export class RoomView3d {
       if (hasOnOff(type)) markGlowParts(model);
       this.group.add(model);
       const parts = type.wall === true ? [] : occluderPartsOf(model);
-      this.models.set(item.uid, { model, key, wall: type.wall === true, side, typeId: item.typeId, tall: parts.length > 0, parts });
+      this.models.set(item.uid, { model, key, wall: type.wall === true, placedY: model.position.y, side, typeId: item.typeId, tall: parts.length > 0, parts });
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
@@ -232,22 +233,25 @@ export class RoomView3d {
     }
     this.behindBarZones = this.room.kind === 'shop' ? [...staffZones(this.items, this.room.id), ...[kitchenZone(this.room)].filter((z): z is Rect => z !== null)] : [];
     this.fadeLast.x = Number.NaN;
+    this.shellYield();
     this.rebuildBatch();
     this.applyVisibility();
-    this.shellYield();
     this.world.shellPools?.(lightPoolPlan(this.items, this.room.id));
   }
 
   /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
   private shellYield(): void {
     if (!this.world.shellYield && this.world.shellKey === undefined) return;
+    // A previous fit was temporary. Recheck the player's chosen height before merging the wall batch.
+    for (const m of this.models.values()) if (m.wall) m.model.position.y = m.placedY;
     this.group.updateMatrixWorld(true);
     // KITCHEN APART (owner 15 Dec): a stove stands with its back to the kitchen's back wall, so the fixed hearth gives way to it like to a
     // wall item (wallSpans only counts boxes within WALL_REACH of the wall; a stove further in the room changes nothing).
     const yieldsTo = (m: { wall: boolean; typeId: string }): boolean => m.wall || (this.room.kind === 'shop' && getFurnitureType(m.typeId).cooks === true);
     // TAVERN CLUTTER 18 DEC (owner: things stood inside each other): every other FLOOR piece counts too, tagged floor: the shelves, pegs, pans
     // and hung food fold away behind it and the bread oven gives way, so no built-in prop stands inside a placed piece.
-    const boxes = [...this.models.values()].map((m) => ({ b: new THREE.Box3().setFromObject(m.model, true), floor: !yieldsTo(m) }));
+    const boxes = [...this.models.values()].map((m) => ({ b: new THREE.Box3().setFromObject(m.model, true), floor: !yieldsTo(m), wall: m.wall, model: m.model }));
+    if (this.room.kind === 'shop') liftWallDecor(boxes);
     const items = boxes.filter(({ b }) => !b.isEmpty()).map(({ b, floor }) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z, ...(floor ? { floor: true } : {}) }));
     // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
     if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {

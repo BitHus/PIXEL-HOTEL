@@ -99,9 +99,9 @@ export function reasonLine(text: string): HTMLElement {
 
 /** A price with the gem icon (or the coin for 'gold'); red when `gold` (what the player has) is too little. */
 // ECON-1: everyday prices are gems (the default); 'gold' is the rare trade money.
-export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems' = 'gems'): HTMLElement {
+export function priceTag(price: number, gold?: number, currency: 'gold' | 'gems' = 'gems', icon: 'gem-small' | 'payGem' = 'gem-small'): HTMLElement {
   const p = el('span', `catalog-price${gold !== undefined && gold < price ? ' price-short' : ''}`);
-  p.append(currency === 'gems' ? gemImg() : pixelIcon('coin'), el('span', '', String(price)));
+  p.append(currency === 'gems' ? gemImg(icon) : pixelIcon('coin'), el('span', '', String(price)));
   return p;
 }
 
@@ -119,7 +119,7 @@ export function panelPurse(frame: HTMLElement): HTMLElement {
   const purse = el('div', 'panel-purse');
   purse.setAttribute('aria-label', 'Your coins');
   purse.hidden = true;
-  purse.append(gemImg(), el('span', 'panel-purse-n'));
+  purse.append(gemImg(frame.closest('.shop3d') ? 'payGem' : 'gem-small'), el('span', 'panel-purse-n'));
   frame.insertBefore(purse, frame.querySelector('.panel-body'));
   return purse;
 }
@@ -151,9 +151,9 @@ export function syncPurses(root: ParentNode = document): void {
 }
 
 /** The small gem picture (the second currency) next to a gem price. */
-export function gemImg(): HTMLElement {
+export function gemImg(icon: 'gem-small' | 'payGem' = 'gem-small'): HTMLElement {
   const img = el('img', 'gem-img');
-  img.src = pixelIconUrl('gem-small');
+  img.src = pixelIconUrl(icon);
   img.alt = 'coins';
   img.draggable = false;
   return img;
