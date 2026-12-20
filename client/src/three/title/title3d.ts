@@ -26,8 +26,17 @@ export function titleSkipped(): boolean {
   return q.has('notitle') || q.has('e2e');
 }
 
+/** FIRST LOAD (coder 20 Dec): the title runs ONCE per page. The small start script (boot3d.ts) shows it while the game's code still loads;
+ *  main.ts's own call then gets the same promise. */
+let shown: Promise<void> | null = null;
+
 /** Shows the title until Play (or a skip) and its play-out; resolves when the game may boot. */
 export function runTitle3d(parent: HTMLElement = document.body): Promise<void> {
+  shown ??= showTitle3d(parent);
+  return shown;
+}
+
+function showTitle3d(parent: HTMLElement): Promise<void> {
   // L9 (b): the boot splash of three.html (night blue + candle dots while the code loads) goes as the title takes over.
   const splash = document.getElementById('boot-splash');
   if (titleSkipped()) {
