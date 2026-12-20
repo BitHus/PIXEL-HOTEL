@@ -1,6 +1,6 @@
 import { SQUARE_BUBBLE_TEXT_PX_MIN, TOWN_LINES } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
+import { bubbleTurns, BUBBLE_GUIDE_BAND_PX, BUBBLE_LINE_CHARS, BUBBLE_TOP_BAR_PX, bubbleAnchorX, bubbleBandAlpha, bubbleOnScreen, bubbleTailX, bubbleDrop, BUBBLE_TEXT_UNITS, bubbleTextPx, bubbleZoomAlpha, wrapBubble } from './townBubbles3d.ts';
 
 describe('NB5 a bubble at the screen edge slides inward', () => {
   it('stays centred in the open and slides in at both edges', () => {
@@ -92,5 +92,28 @@ describe('DB-5: a bubble never hides under the top bar', () => {
     expect(bubbleDrop(BUBBLE_TOP_BAR_PX - 30, 60)).toBeCloseTo(0.5);
     expect(bubbleDrop(-500, 60)).toBe(1);
     expect(bubbleDrop(10, 0)).toBe(0);
+  });
+});
+
+describe('CALM PLACES 20 DEC one bubble at a time', () => {
+  const line = (said: number, direct = false) => ({ from: said, until: said + 3000, said, read: 3000, direct });
+  it('on a phone a second line waits until the first is read, then gets its full time', () => {
+    const [a, b] = bubbleTurns([line(0), line(500)], 600, false, true);
+    expect(a).toEqual(line(0));
+    expect(b!.from).toBeGreaterThan(600);
+    expect(b!.until - b!.from).toBe(3000);
+    // Wider than a phone: both show.
+    expect(bubbleTurns([line(0), line(500)], 600, false, false)[1]).toEqual(line(500));
+  });
+  it('a toast or the open guide card hushes every line but a direct one; a line kept too long is dropped', () => {
+    const [a, d] = bubbleTurns([line(0), line(100, true)], 200, true, false);
+    expect(a!.from).toBeGreaterThan(200);
+    expect(d).toEqual(line(100, true));
+    expect(bubbleTurns([line(0)], 13_000, true, true)[0]).toBeNull();
+  });
+  it('a direct line (a tap) takes the stage from a line already up', () => {
+    const [a, d] = bubbleTurns([line(0), line(800, true)], 900, false, true);
+    expect(d).toEqual(line(800, true));
+    expect(a!.from).toBeGreaterThan(900);
   });
 });

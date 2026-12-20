@@ -1,0 +1,29 @@
+/* CALM PLACES 20 DEC (core/runTopFold3d.ts): on a phone the run HUD's top column (mine, crypt) folds its second-tier lines (floor counts,
+   today's twist, the trip goal) a few seconds after they last changed; the title line is the tap that opens or folds them. */
+@media (max-width: 680px) {
+  #ui .run3d-fold:not(.awake) .run3d-extra {
+    display: none !important;
+  }
+  #ui .run3d-fold-head {
+    position: relative;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+  /* The tap reaches 44 px high round the one-line title (the line itself stays its size). */
+  #ui .run3d-fold-head::before {
+    content: '';
+    position: absolute;
+    inset: -13px -6px;
+  }
+  /* Folded with something to show: a small quiet '+' after the title says there is more. */
+  #ui .run3d-fold.has-more:not(.awake) .run3d-fold-head::after {
+    content: ' +';
+    color: #c0cbdc;
+    opacity: 0.8;
+  }
+  /* An empty potion or lunch box disc is greyed already: no '0' badge on it (one counter fewer; a tap still says where to get them). */
+  #ui .run3d-empty .btn-badge {
+    display: none;
+  }
+}
+

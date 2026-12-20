@@ -8,6 +8,7 @@ import { el } from '../../ui/dom.ts';
 import { createRunBar } from '../../ui/runBar.ts';
 import { dockRunButtons, edgeArrow, emptyRunButtons, lootClear, oneRunMoney } from '../core/runCorner3d.ts';
 import { runTopLane } from '../core/runTopLane3d.ts';
+import { runTopFold } from '../core/runTopFold3d.ts';
 
 export type FloatKind = 'dmg' | 'hurt' | 'heal' | 'miss' | 'xp';
 
@@ -55,6 +56,10 @@ const FLOAT_LINE_PX = 24;
 export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): void; abandon(): void }): CryptHud3d {
   const top = el('div', 'crypt3d-top');
   const floor = el('div', 'crypt3d-floor');
+  // CALM PLACES 20 DEC: the floor title stays; its counts (runes, caches), today's twist and the trip goal fold after a while.
+  const floorHead = el('span', 'crypt3d-floor-head');
+  const floorCounts = el('span', 'crypt3d-floor-counts run3d-extra');
+  floor.append(floorHead, floorCounts);
   const hpBar = el('div', 'crypt3d-hp');
   const hpFill = el('div', 'crypt3d-hp-fill');
   const hpText = el('span', 'crypt3d-hp-text');
@@ -74,11 +79,11 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   const veilTitle = el('div', 'crypt3d-veil-title');
   const veilLine = el('div', 'crypt3d-veil-line');
   veilEl.append(veilTitle, veilLine);
-  const tripLine = el('div', 'crypt3d-floor run3d-trip');
+  const tripLine = el('div', 'crypt3d-floor run3d-trip run3d-extra');
   tripLine.hidden = true;
   const lootLine = el('div', 'crypt3d-haul');
   lootLine.hidden = true;
-  const twistChip = el('div', 'crypt3d-twist');
+  const twistChip = el('div', 'crypt3d-twist run3d-extra');
   const twistText = el('span', 'crypt3d-twist-text');
   twistChip.append(el('span', 'crypt3d-twist-mark'), twistText);
   twistChip.hidden = true;
@@ -94,6 +99,9 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
   top.hidden = true;
   const layer = el('div', 'crypt3d-floats');
   ui.append(top, layer, veilEl);
+  const fold = runTopFold(top, floorHead);
+  let lastFloor = -1;
+  const noteFold = (): void => fold.note([floorCounts.textContent, twistChip.hidden ? '' : twistText.textContent, tripLine.hidden ? '' : tripLine.textContent].filter(Boolean).join('|'));
   runTopLane(ui, top); // FIXLIST CX-8: a run toast sits under this column, never over the Goal line or the twist chip
   const bar = createRunBar(ui, h.potion, h.eat, () => {}, h.abandon);
   // PLAN-3D-UI slice 6: Potion, Food and Abandon as corner discs bottom-right (core/runCorner3d.ts).
@@ -120,6 +128,7 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     show(on) {
       top.hidden = !on;
       layer.hidden = !on;
+      if (on) fold.wake();
       bar.setHidden(!on);
       if (!on) arrowEl.hidden = true;
       document.body.classList.toggle('in-crypt3d', on);
@@ -146,7 +155,14 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
       const keep = (s: string): string => s.replace(/ /g, '\u00a0');
       const counts = [runes, caches].filter(Boolean).map((s) => keep(s as string)).join(' · ');
       const head = mood ? `${keep(where)} · ${keep(mood)}` : keep(where);
-      floor.textContent = counts ? `${head}\n${counts}` : head;
+      if (floorHead.textContent !== head) floorHead.textContent = head;
+      const countsLine = counts ? `\n${counts}` : '';
+      if (floorCounts.textContent !== countsLine) floorCounts.textContent = countsLine;
+      if (run.floor !== lastFloor) {
+        lastFloor = run.floor;
+        fold.wake();
+      }
+      noteFold();
       const share = Math.max(0, Math.min(1, p.hp / p.maxHp));
       hpFill.style.width = `${share * 100}%`;
       if (share < hpShare) {
@@ -200,10 +216,12 @@ export function createCryptHud3d(ui: HTMLElement, h: { potion(): void; eat(): vo
     twist(text) {
       twistChip.hidden = !text;
       twistText.textContent = text ?? '';
+      noteFold();
     },
     trip(text) {
       tripLine.hidden = !text;
       tripLine.textContent = text ?? '';
+      noteFold();
     },
     float(text, kind, at) {
       const node = el('div', `crypt3d-float ${kind}`, text);

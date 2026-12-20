@@ -44,6 +44,13 @@ export function createHotbar(parent: HTMLElement, hooks: HotbarHooks): Hotbar {
   plate.style.transform = 'translateX(-50%)';
   const showName = (): void => {
     const n = selected === null ? '' : (names[selected] ?? '');
+    // CALM PLACES 20 DEC: a new name replays the plate's show (3D CSS fades it out after a few seconds: hud3d calm rules).
+    if (plate.textContent !== n || plate.dataset.slot !== String(selected)) {
+      plate.classList.remove('fresh');
+      void plate.offsetWidth;
+      plate.classList.add('fresh');
+    }
+    plate.dataset.slot = String(selected);
     plate.textContent = n;
     plate.hidden = n === '';
     // Centred over the chosen slot (the bar is the plate's offset parent).

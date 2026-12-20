@@ -280,9 +280,12 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     const go = el('button', 'btn primary tm-go', 'Go there');
     go.type = 'button';
     pick.append(pickPic, pickText, go);
+    // CALM PLACES 20 DEC (tester 20 Dec B: the picked place showed twice, in the pick card and in the list): its row steps out of the list.
+    const rowEls: HTMLElement[] = [];
     const showPick = (note?: string): void => {
       const p = pins.find((x) => x.id === sel);
       for (const b of pinEls) b.classList.toggle('sel', b.dataset.pin === sel);
+      for (const r of rowEls) r.hidden = r.dataset.pin === sel;
       if (!p) {
         pickPic.replaceChildren(mapArtImg('compass', ART_SCALE));
         pickName.textContent = here ? `You are at ${here.name}` : 'Where to?';
@@ -401,6 +404,9 @@ export function createTravelMap(parent: HTMLElement, opts: TravelMapOptions): Tr
     for (const p of pins) {
       const r = el('button', `tm-row${p.here ? ' here' : ''}${p.locked ? ' locked' : ''}`);
       r.type = 'button';
+      r.dataset.pin = p.id;
+      r.hidden = p.id === sel;
+      rowEls.push(r);
       r.append(mapArtImg(p.locked ? 'cloud' : p.id === 'lakeside' && park ? 'park' : PIC[p.id], 1, 'tm-row-pic'));
       const t = el('span', 'tm-row-text');
       t.append(el('span', 'tm-row-name', p.name), el('span', 'tm-row-sub', p.locked ?? (p.here ? 'You are here' : p.status)));

@@ -26,6 +26,13 @@ export function mountEventPennant(ui: HTMLElement, flags: HTMLElement, onMenuOpe
   const frame = (): void => {
     raf = 0;
     const reduced = mq?.matches ?? false;
+    // CALM PLACES 20 DEC (tester 20 Dec B: the 'has begun' pennant was drawn behind the 'This land is yours' card): one text at a time,
+    // the pennant waits while the deed card shows (its clock starts when it is first seen).
+    if (ui.querySelector('.deed3d.deed3d-on:not([hidden])')) {
+      flag.hidden = true;
+      raf = requestAnimationFrame(frame);
+      return;
+    }
     const v = queue.view(performance.now(), reduced);
     if (!v) {
       flag.hidden = true;

@@ -504,7 +504,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
       const s = (town.sellers?.() ?? []).find((x) => x.id === id);
       if (!s) return;
       town.greet?.(id);
-      bubbles.say(s.root, text, now);
+      bubbles.say(s.root, text, now, true); // CALM PLACES 20 DEC: a greeting to you never waits
     },
     folkAt() {
       return talkers.filter((t) => !t.f?.gone && shown(t.c.root)).map((t) => ({ ...t.c.pos }));
@@ -539,7 +539,7 @@ export function buildSquareLife(parent: THREE.Object3D, scene: SquareScene, day:
           // A standing walker lingers while it talks; an idler waits before its next look round (a pair keeps its own rhythm).
           if (t.f && !t.f.c.walking) t.f.wait = Math.max(t.f.wait, readingMs(text));
           if (t.st && !t.st.mate) t.st.wait = Math.max(t.st.wait, readingMs(text));
-          bubbles.say(t.c.root, text, now);
+          bubbles.say(t.c.root, text, now, true); // a tap: never waits (CALM PLACES 20 DEC)
         },
       };
     },

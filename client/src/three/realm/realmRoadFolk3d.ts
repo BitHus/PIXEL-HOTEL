@@ -320,7 +320,7 @@ export class RealmRoadFolk3d {
     const lines = NPC_LINES[ROAD_FOLK_LINES[kind]];
     const now = this.now();
     const line = lines[roadFolkLineIndex(this.grid?.seed ?? 0, kind, Math.floor(Date.now() / 86_400_000), this.taps[kind]++, lines.length)]!;
-    this.bubbles.say(anchor, line, now);
+    this.bubbles.say(anchor, line, now, true); // a tap: never waits (CALM PLACES 20 DEC)
     this.said++;
     // He turns to you while he talks (reduced motion: at once, then back; it is one turn, not a loop).
     this.talkYaw[kind] = { yaw: Math.atan2(feet.x - best.x, feet.z - best.z), until: now + 2500 };
