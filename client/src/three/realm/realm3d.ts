@@ -130,7 +130,7 @@ import { courseHand, createLandCourse3d } from './landCourse3d.ts';
 import { RareBlocks3d, type RareSpot } from '../blocks/rareBlocks3d.ts';
 import { realmRareSpots, realmRareSpotsChanged } from './realmRares.ts';
 import { audio3d } from '../audio/audio3d.ts';
-import { createRealmTrees3d } from './realmTrees3d.ts';
+import { createRealmTrees3d, cropsNear } from './realmTrees3d.ts';
 import { RealmLife3d } from './realmLife3d.ts';
 import { RealmCritters3d } from './realmCritters3d.ts';
 import { RealmRoadFolk3d, ROAD_TAVERN_POLL_MS } from './realmRoadFolk3d.ts';
@@ -1677,6 +1677,8 @@ export function setupRealm3d(h: Realm3dHooks) {
     holdAxe: (on) => me.c.hold(on ? 'axe' : null),
     reducedMotion: prefersReducedMotion,
     view: () => view.needs,
+    // TESTER 20 DEC B #5: the crops near the avatar stay seen (a tree in front of one turns see-through; look only).
+    keepSeen: () => cropsNear(realm?.plants ?? {}, walker?.cell ?? null),
   });
 
   // EV3-1 MIDWINTER LIGHTS: three lanterns near the doorstep while the event runs (walk up, tap).
