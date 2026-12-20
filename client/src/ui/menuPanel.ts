@@ -45,6 +45,18 @@ function miniIcon(url: string): HTMLElement {
 
 export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPanel {
   const shell = panelShell(parent, 'workshop-panel menu-panel tabs-named', 'Bar');
+  // A tap on the 3D register opens the bar on pointerup. Its delayed click can
+  // land on a newly visible control, including Renown or a menu switch.
+  let pressedInside = false;
+  shell.el.addEventListener('pointerdown', () => { pressedInside = true; }, true);
+  shell.el.addEventListener('pointercancel', () => { pressedInside = false; }, true);
+  shell.el.addEventListener('click', e => {
+    if (e.detail > 0 && !pressedInside) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    pressedInside = false;
+  }, true);
   const list = el('div', 'catalog-list');
   shell.body.append(list);
   attachItemTip(list, parent);
@@ -169,7 +181,7 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
   draw();
   return {
     el: shell.el,
-    setTab(t) { tab = t; draw(); },
+    setTab(t) { pressedInside = false; tab = t; draw(); },
     update(o, r, q, t, c = []) { orders = o; rows = r; queued = q; chips = c; if (t) taps = t; draw(); },
   };
 }

@@ -209,6 +209,14 @@ async function play(browser, url, device, width, height, touch) {
     assert.deepEqual(result, { turnips: 2, pending: 0, thanks: 1 });
     console.log(device, result);
     await shot('cleared');
+    // Touching the register must leave the bar open, even with Renown under the finger.
+    // A deliberate second press (or keyboard activation) should still work.
+    const rank = menu.locator('button.renown-row');
+    await rank.scrollIntoViewIfNeeded();
+    if (touch) await press(rank);
+    else await rank.press('Enter');
+    await page.locator('.renown-panel:visible').waitFor();
+    await shot('renown');
     assert.deepEqual(errors, []);
   } catch (e) {
     console.error(device, await read().catch(() => null), errors);
