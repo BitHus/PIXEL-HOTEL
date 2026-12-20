@@ -1,4 +1,4 @@
-// After integration, from Studio: node tools/out/seed-keys/e2e/tools/seed-keys-play.mjs [desktop|short]
+// From studio run node e2e/tools/seed-keys-play.mjs [desktop|short]
 // Reuse seed-return's quiet local start. Only keyboard input from the stall onwards.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';

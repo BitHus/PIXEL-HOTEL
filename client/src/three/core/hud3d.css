@@ -821,6 +821,27 @@ body.house-roaring #ui .hud3d-sign.on > .pixel-icon {
   display: none;
 }
 
+/* Identical orders. Let the guest and place stand out from the repeated dish.
+   Keep the whole status readable, including a request that is also urgent. */
+#ui .menu-tab-serve .catalog-info[id^="serve-for-"] > .catalog-name + .catalog-sub {
+  font-weight: 700;
+}
+@media (max-width: 380px), (max-height: 600px) {
+  #ui .menu-tab-serve .catalog-info[id^="serve-for-"] {
+    gap: 1px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #ui .menu-tab-serve .catalog-info[id^="serve-for-"] > .catalog-sub:last-child {
+    font-size: var(--fs-sm);
+  }
+  #ui .menu-tab-serve .btn[aria-describedby^="serve-for-"] {
+    min-height: 44px;
+    padding-inline: 5px;
+    font-size: var(--fs-md);
+  }
+}
+
 /* UI PASS 1 Dec: the bar Menu panel folds ("Tavern fun": bell, Mug Tower, bowling; "Cravings this week"), menuGroups3d.ts. */
 #ui details.menu-fold {
   margin: 0 0 6px;

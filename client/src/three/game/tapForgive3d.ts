@@ -8,7 +8,7 @@
 // (the caller skips aim while a block or seed is selected); build mode stays exact (build.tap runs first).
 
 import * as THREE from 'three';
-import { bigTapsOn, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
+import { bigTapsOn, getFurnitureType, GUIDE_DOOR_TAP_PX, guestsTrayCanServe, interactPriority, machineStates, onMainDoor, tapOptions, type FurnitureItem, type Point, type TavernView } from '@pixel-hotel/shared';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { U } from '../kit.ts';
@@ -29,7 +29,7 @@ const GUEST_TOP = HEIGHTS.pickTop;
 const GUEST_AIM_Y = HEIGHTS.aim;
 
 export interface TapForgive3dHooks {
-  view: Pick<RoomView3d, 'items' | 'model' | 'pick' | 'pickDoor'>;
+  view: Pick<RoomView3d, 'items' | 'model' | 'pick' | 'pickDoor' | 'room' | 'groundPoint'>;
   rayAt(s: Point): THREE.Raycaster;
   toScreen(p: THREE.Vector3): Point;
   /** The tavern's last view while the player is in the tavern (guests, machines), else null. */
@@ -172,6 +172,12 @@ export function setupTapForgive3d(h: TapForgive3dHooks) {
       const onDoor = !hit && h.view.pickDoor(ray) !== null;
       const all = candidates();
       const choice = chooseTap3d(exact, forgivePick(at, all, opts()), onDoor);
+      // On a narrow phone the enlarged chair target reaches across the front mat.
+      // Leave clear mat taps to the existing walk / second-tap exit handler.
+      if (!hit && choice && choice !== 'exact' && choice.cand.state.kind === 'seat' && h.view.room.kind === 'shop') {
+        const p = h.view.groundPoint(ray);
+        if (p && onMainDoor(h.view.room, p)) return null;
+      }
       // T15B-6: during a walk the camera can carry the stand off the finger. A missed ray may
       // select a neighbouring bar section. Only redirect a direct hit on the stand's own counter.
       if (!walking || !tv || !touch() || onDoor) return choice;

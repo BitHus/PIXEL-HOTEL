@@ -67,7 +67,7 @@ export function createHarvestGems() {
       chips.add({ at, amount, born: now, timeout });
       return gains.filter(g => g.itemId !== GEMS_GAIN_ID);
     },
-    draw(now: number, me: Position, gem: (amount: number, x: number, y: number, z: number, spin: number, scale: number) => void,
+    draw(now: number, me: Position, gem: (amount: number, x: number, y: number, z: number, spin: number, scale: number, sparkle: number) => void,
       fly: (amount: number) => void) {
       for (const chip of chips) {
         const age = Math.max(0, now - chip.born);
@@ -80,11 +80,13 @@ export function createHarvestGems() {
         }
         // Match the material pop, settle beside it for one tick, then follow the moving avatar.
         const k = Math.min(1, age / DROP_POP_MS);
-        const x = chip.at.x + 0.5 + 0.36 * k, z = chip.at.z + 0.5;
+        const x = chip.at.x + 0.5 + 0.52 * k, z = chip.at.z + 0.5;
         const y = chip.at.y + 1 + 4 * k * (1 - k) * DROP_POP_HEIGHT_PX / BUILD_CELL;
         const c = flyCurve((age - DROP_POP_MS - SHOP_TICK_MS) / (1000 * FLY_IN_S));
+        // Give the small crop gem room and one glint on the ground, fade both before it crosses the face.
+        const ground = k * Math.max(0, 1 - c.p * 2);
         gem(chip.amount, x + (me.x - x) * c.p, y + (me.y + 0.9 - y) * c.p + c.lift,
-          z + (me.z - z) * c.p, age / 115, 1.55 * c.scale);
+          z + (me.z - z) * c.p, age / 115, (1.55 + 0.5 * ground) * c.scale, 0.9 * ground);
       }
     },
   };

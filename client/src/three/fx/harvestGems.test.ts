@@ -11,6 +11,21 @@ const plant: Plant = { seed: 'turnip_seed', plantedAt: 0, readyAt: 1000 };
 const gem = gain(GEMS_GAIN_ID, 3, 'common');
 afterEach(() => vi.useRealTimers());
 
+it('gives the landed gem a single glint and returns to normal size before pickup', () => {
+  const chips = createHarvestGems();
+  const draw = vi.fn(), fly = vi.fn();
+  chips.start(cell, plant, [gem], 0);
+  for (const ms of [0, DROP_POP_MS, CATCH_MS - 85, CATCH_MS]) chips.draw(ms, me, draw, fly);
+  expect(draw).toHaveBeenCalledTimes(3);
+  const [start, ground, approaching] = draw.mock.calls;
+  expect(ground![1] - start![1]).toBeGreaterThan(0.5);
+  expect(ground![5]).toBeGreaterThan(start![5] * 1.3);
+  expect(ground![6]).toBeGreaterThan(0);
+  expect(approaching![6]).toBe(0);
+  expect(approaching![5]).toBeCloseTo(start![5]);
+  expect(fly.mock.calls).toEqual([[3]]);
+});
+
 it('shows a real crop payment once, beside the crop, without paying for the same harvest again on pickup', () => {
   const s = createNewPlayer();
   s.realm.plants[realmKey(cell)] = plant;

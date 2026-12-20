@@ -240,12 +240,17 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     return r;
   };
 
+  // Keep the pressed Collect button and keyboard focus through clock and bag refreshes.
+  let readyKey: string | undefined;
   const render = (): void => {
     const mine = uid === null ? undefined : cooks.find((c) => c.stoveUid === uid);
     if (mine) {
       lastBatch.set(mine.stoveUid, { food: mine.food, qty: mine.qty });
       const food = getFoodType(mine.food);
       const left = cookReadyInMs(mine, Date.now());
+      const key = left > 0 ? undefined : `${mine.stoveUid}:${mine.food}:${mine.readyAt}:${mine.qty}:${mine.bonus ?? 0}`;
+      if (key && key === readyKey) return;
+      readyKey = key;
       const box = el('div', `panel-info cook-state${left > 0 ? '' : ' ready'}`);
       box.append(el('div', 'catalog-name', `${cookYield(mine)} x ${food.name}`));
       if ((mine.bonus ?? 0) > 0) box.append(el('div', 'catalog-sub', `${mine.qty} from the crops and ${mine.bonus} from the prep table${mine.bonus === 1 ? '' : 's'}.`));
@@ -253,12 +258,15 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
         const total = cookMs(food, player ? bonusesOf(player) : undefined);
         box.append(vesselBar('pot', (1 - left / total) * 100, iconBox(materialIconUrl(food.id))), el('div', 'catalog-sub', `Cooking: ready in ${cookTimeText(left)}. It cooks while the game is closed too.`));
       } else {
-        box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => uid !== null && hooks.collect(uid), 'primary collect-btn'));
+        box.append(el('div', 'catalog-sub ready-text', 'Ready!'), textButton('Collect', () => {
+          if (key && key === readyKey) hooks.collect(mine.stoveUid);
+        }, 'primary collect-btn'));
       }
       top.replaceChildren(box);
       list.replaceChildren();
       return;
     }
+    readyKey = undefined;
     const recipes = stoveRecipes(player?.materials ?? {});
     const crops = player ? heldStoveCrops(player.materials, recipes) : [];
     if (crop && !crops.includes(crop)) crop = undefined;

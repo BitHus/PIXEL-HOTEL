@@ -1,5 +1,5 @@
 // The Menu panel (step 9t part C): opened by tapping the bar in play mode (when no guest or mess is on it). Two tabs:
-//   Serve: the open orders (a guest's name-less row with the item's icon); a tap serves it (the existing serveGuest).
+//   Serve: one row per order. Matching orders show who and where. A tap serves that guest.
 //   (The Sell tab of the trader is gone since 18 Nov: nothing is sold; gold comes from guests and the dungeon.)
 //   Menu: every drink and dish the player owns or has set, each with an On/Off switch, a price stepper (- / +) and the stock;
 //         out of stock = off the menu. The price hint (one of the four faces and a short line) sits under the price; the last
@@ -15,6 +15,7 @@ import { pixelIcon } from './pixelIcons.ts';
 import { rankName } from './rank.ts';
 import { TAPS_HINT, mugGauge } from './tapsPanel.ts';
 import { moneyWords } from './moneyWord.ts';
+import { serveChoice } from './serveChoice.ts';
 
 export type MenuTab = 'serve' | 'menu';
 
@@ -101,10 +102,17 @@ export function createMenuPanel(parent: HTMLElement, hooks: MenuHooks): MenuPane
       ? (bar ? 'Mug ready at the bar.' : isDrinkId(item) ? 'Mug ready for the table.' : 'Plate ready for the table.')
       : taken ? 'Queued for service.' : waiting;
     const info = el('div', 'catalog-info');
-    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item), el('div', 'catalog-sub', (ready || taken) && g.warned ? status + ' ' + waiting : status));
-    const action = taken ? 'On the way' : ready ? (bar ? 'Hand over' : 'Deliver') : 'Serve';
+    info.append(rankName('div', 'catalog-name', getMaterialType(item).name, item));
+    const choice = serveChoice(g, orders, chips, queued);
+    const blocked = taken && !choice?.canRedirect;
+    const action = blocked ? (choice ? 'Queued' : 'On the way') : ready ? (bar ? 'Hand over' : 'Deliver') : 'Serve';
     const b = textButton(action, () => hooks.serve(g.id));
-    b.disabled = taken;
+    if (choice) {
+      info.id = 'serve-for-' + g.id;
+      info.append(el('div', 'catalog-sub', choice.who), el('div', 'catalog-sub', choice.status));
+      b.setAttribute('aria-describedby', info.id);
+    } else info.append(el('div', 'catalog-sub', (ready || taken) && g.warned ? status + ' ' + waiting : status));
+    b.disabled = blocked;
     tipItem(row, item);
     row.append(iconBox(materialIconUrl(item)), info, b);
     return row;

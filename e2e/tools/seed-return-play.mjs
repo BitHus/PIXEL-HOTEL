@@ -1,4 +1,4 @@
-// From studio after integration, run node tools/out/seed-return/e2e/tools/seed-return-play.mjs [short|desktop] [--walk] [--brew] [--real-time].
+﻿// From studio run node e2e/tools/seed-return-play.mjs [short|desktop] [--walk] [--brew] [--real-time].
 // --brew includes --walk. One potato is staged. Buy one seed, grow it, harvest and start Root ale.
 // Only growth uses a clock advance unless --real-time is set. No square, return or hint code is injected.
 // With --walk the empty tap, inventory and quiet room are staged. All travel uses player input.
@@ -73,12 +73,36 @@ async function play(browser, mode, width, height, touch) {
       for (let n = 0; n < 12; n++) {
         if (goal === 'exit' && await exit.isVisible()) return;
         if (goal === 'garden' && await page.evaluate(() => window.__ph3d.realm.active || window.__ph3d.doorPush.busy)) return;
-        const target = await page.evaluate(async ({ shared, goal }) => {
+        const target = await page.evaluate(async ({ shared, goal, n }) => {
           const { api, me, rig, view } = window.__ph3d;
           const { doorZoneRect } = await import(shared + '/room.ts');
           const { findPath } = await import(shared + '/nav.ts');
           const mat = doorZoneRect(view.room);
           let end = { x: mat.x + mat.w / 2, y: mat.y + mat.h / 2 };
+          if (goal === 'exit') {
+            // A corner of the 2x2 mat may be visible when the centre is off
+            // the phone. Try the centre, then the edge beside the runner. Stay
+            // inside the mat so the door still requires a separate press.
+            const spots = [[.5,.5],[.72,.23],[.5,.24],[.25,.25],[.75,.65],[.84,.85],[.5,.85],[.15,.85],[.84,.5],[.15,.5]];
+            const blocked=[];
+            for (let j = 0; j < spots.length; j++) {
+              const [u,v] = spots[(n+j) % spots.length];
+              const x = mat.x+mat.w*u, y = mat.y+mat.h*v;
+              const pt = rig.toScreen(me.c.root.position.clone().set(x / 32, 0, y / 32));
+              const hit = document.elementFromPoint(pt.x,pt.y);
+              if (pt.x < 5 || pt.x > innerWidth-5 || pt.y < 75 || pt.y > innerHeight-55 || hit?.tagName !== 'CANVAS') continue;
+              const {forgive}=window.__ph3d;
+              const point={x:Math.round(pt.x),y:Math.round(pt.y)};
+              const choice=forgive.choose(point);
+              if (choice) {
+                const ref=choice==='exact'?null:choice.cand.ref;
+                blocked.push({point,choice:ref?.item?.typeId??'exact',aim:forgive.aim(point)});
+                continue;
+              }
+              return { ...point, floor:{x,y}, before:{...me.pos}, hit:hit.tagName, mat, blocked };
+            }
+            if (blocked.length) return {turn:true,blocked};
+          }
           if (goal === 'garden') end = window.__ph3d.places.realmDoorSpot();
           if (goal === 'tap') {
             const p = view.topOf(view.items.find(i => i.typeId === 'tap_stand').uid).clone();
@@ -91,6 +115,7 @@ async function play(browser, mode, width, height, touch) {
           if (!end) throw new Error('Missing ' + goal);
           const route = findPath(api.grid, me.pos, end);
           if (!route) throw new Error('No walk to ' + goal);
+          const blocked = [];
           for (let i = route.length - 1; i > 0; i--) {
             const a = route[i - 1], b = route[i];
             const steps = Math.max(1, Math.ceil(Math.hypot(a.x - b.x, a.y - b.y) / 16));
@@ -98,18 +123,47 @@ async function play(browser, mode, width, height, touch) {
               const x = a.x + (b.x - a.x) * k / steps, y = a.y + (b.y - a.y) * k / steps;
               const pt = rig.toScreen(me.c.root.position.clone().set(x / 32, 0, y / 32));
               if (pt.x < 14 || pt.x > innerWidth - 14 || pt.y < 75 || pt.y > innerHeight - 55) continue;
-              if (document.elementFromPoint(pt.x, pt.y)?.closest('button, .panel, .hotbar')) continue;
-              return pt;
+              const point = {x:Math.round(pt.x),y:Math.round(pt.y)};
+              const hit = document.elementFromPoint(point.x,point.y);
+              if (hit?.tagName !== 'CANVAS') continue;
+              // Near the counter, a clear-looking floor tap can select the bar.
+              // Walk only on free floor and turn if all reachable points are covered.
+              const choice = window.__ph3d.forgive.choose(point);
+              if (choice) {
+                blocked.push({point,choice:choice==='exact'?'exact':choice.cand.ref.item?.typeId});
+                continue;
+              }
+              if (Math.hypot(me.pos.x-x,me.pos.y-y)<20 && i<route.length-1) continue;
+              return { ...point, floor:{x,y}, before:{...me.pos}, hit:hit.tagName, mat, blocked };
             }
           }
-          return null;
-        }, { shared, goal });
+          return blocked.length ? {turn:true,blocked} : null;
+        }, { shared, goal, n });
         assert.ok(target, 'No visible floor on the route to ' + goal);
         if (target.inView) return;
+        if (target.turn) {
+          console.log('obstructed', goal, JSON.stringify(target.blocked));
+          assert.ok(n<8,'No open path to '+goal+' after turning');
+          if (touch) {
+            const session=await page.context().newCDPSession(page);
+            for(let i=0;i<=12;i++){
+              const a=i*Math.PI/24;
+              const touchPoints=[-1,1].map((s,id)=>({id:id+1,x:width*.62+s*68*Math.cos(a),y:height*.45+s*68*Math.sin(a)}));
+              await session.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints});
+              await page.waitForTimeout(35);
+            }
+            await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+            await session.detach();
+          } else await page.keyboard.press('c');
+          await page.waitForTimeout(900);
+          continue;
+        }
+        if(target.blocked?.length) console.log('avoided object',goal,JSON.stringify(target.blocked));
         await tap(target);
         await page.waitForTimeout(350);
         await page.waitForFunction(() => !window.__ph3d.me.c.walking, null, { timeout: 30000 });
         await page.waitForTimeout(500);
+        console.log('approach',goal,n,target,'after',await page.evaluate(() => ({...window.__ph3d.me.pos})));
       }
       throw new Error('Could not reach ' + goal);
     };
@@ -177,6 +231,8 @@ async function play(browser, mode, width, height, touch) {
     await shot('returned');
     if (brew) {
       await page.waitForTimeout(1600);
+        const compass = page.locator('.rot3d:not(.rot3d-home) .rot3d-compass:visible');
+        if (await compass.isVisible()) { await press(compass); await page.waitForTimeout(1100); }
       const camera = () => page.evaluate(() => {
         const c = window.__ph3d.rig.camera;
         return [...c.position.toArray(), ...c.quaternion.toArray(), c.zoom];
@@ -193,7 +249,46 @@ async function play(browser, mode, width, height, touch) {
       const afterBag = await camera();
       console.log(mode, { beforeBag, afterBag });
       assert.ok(beforeBag.every((v, i) => Math.abs(v - afterBag[i]) < .02), 'Camera moved after bag toggle');
-      await approach('garden');
+      if (touch) {
+        // Choose the visible stove. Turn with two fingers if the counter blocks it.
+        let stoveHit;
+        for(let n=0;n<6;n++){
+          stoveHit=await page.evaluate(()=>{
+            const {view,rig,forgive}=window.__ph3d;
+            const item=view.items.find(i=>i.typeId==='stove');
+            for(const d of [.23,.4,.12,.02,.57]) {
+              const p=view.topOf(item.uid).clone();
+              p.y-=d;
+              const pt=rig.toScreen(p), q={x:Math.round(pt.x),y:Math.round(pt.y)};
+              if(document.elementFromPoint(q.x,q.y)?.tagName!=='CANVAS')continue;
+              const hit=forgive.choose(q);
+              if(hit==='exact'||hit?.cand?.ref?.item?.typeId==='stove')return q;
+            }
+            return null;
+          });
+          if(stoveHit)break;
+          assert.ok(touch,'No stove in view');
+          const cdp=await page.context().newCDPSession(page);
+          for(let i=0;i<=12;i++){
+            const a=i*Math.PI/28, radius=n===0?100-i*5:62;
+            const touchPoints=[-1,1].map((s,id)=>({id:id+1,x:width*.50+s*radius*Math.cos(a),y:height*.45+s*radius*Math.sin(a)}));
+            await cdp.send('Input.dispatchTouchEvent',{type:i?'touchMove':'touchStart',touchPoints});
+            await page.waitForTimeout(35);
+          }
+          await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+          await cdp.detach();
+          await page.waitForTimeout(900);
+        }
+        console.log('stove',stoveHit);
+        assert.ok(stoveHit);
+        await shot('stove-aim');
+        await tap(stoveHit);
+        const walkGarden=page.locator('.cooking-panel:visible .cook-garden');
+        await walkGarden.waitFor({timeout:25000});
+        assert.equal(await walkGarden.innerText(),'Walk to garden for turnips');
+        await shot('stove-walk');
+        await press(walkGarden);
+      } else await approach('garden');
       await page.waitForFunction(() => window.__ph3d.realm.active && !window.__ph3d.doorPush.busy, null, { timeout: 90000 });
       await page.waitForTimeout(1300);
       await shot('garden');

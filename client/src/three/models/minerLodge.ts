@@ -10,7 +10,7 @@
 // <= 2,400 triangles.
 import * as THREE from 'three';
 import { matLook } from '../kit.ts';
-import { brass, bx, cy, fire, glass, glow, iron, rod, type Build } from './common.ts';
+import { brass, bx, cy, fire, glass, glow, iron, ring, rod, type Build } from './common.ts';
 import { rb, sph } from './chunky.ts';
 import { disc, dot } from './chunky2.ts';
 import type { LiveRecipe } from './rareFinds.ts';
@@ -114,21 +114,31 @@ function oreCart(g: THREE.Group, w: number, d: number): void {
   dot(L, 0.04, glow('butter', 2), 0, 0, 0);
 }
 
-// ---- POT-BELLY STOVE (rare): iron feet, a round iron belly with a glowing grate door, a top plate and a tall pipe, a gilded knob and a
-// sky band; a real fire (use 'fire'). ----
+// POT-BELLY STOVE: a fired-clay stove on a stone plinth. The brass hoop and fired lozenge
+// remain visible when the grate is banked. No pan or worktop like the cooking station.
 function potBellyStove(g: THREE.Group, w: number): void {
-  for (const a of [0.6, 2.2, 3.8, 5.4]) cy(g, 0.04, 0.05, 0.14, iron('slate'), Math.cos(a) * w * 0.28, 0, Math.sin(a) * w * 0.28, 6);
-  cy(g, w * 0.3, w * 0.32, 0.08, iron('slate'), 0, 0.12, 0, 14);
-  sph(g, w * 0.36, iron('slate'), 0, 0.6, 0).scale.set(1, 1.15, 1);
-  cy(g, w * 0.37, w * 0.37, 0.05, SKY_TRIM, 0, 0.5, 0, 14);
-  cy(g, w * 0.3, w * 0.3, 0.08, iron('steel'), 0, 1.0, 0, 14);
-  cy(g, 0.08, 0.08, 1.15, iron('slate'), 0, 1.08, -0.06, 8);
-  cy(g, 0.1, 0.1, 0.07, iron('steel'), 0, 2.18, -0.06, 8);
-  // The grate door, glowing behind its bars.
-  rb(g, 0.3, 0.24, 0.05, iron('dusk'), 0, 0.42, w * 0.34, 0.02);
-  bx(g, 0.22, 0.16, 0.02, glow('orange', 1.8), 0, 0.46, w * 0.37, 0);
-  for (const x of [-0.06, 0, 0.06]) bx(g, 0.02, 0.17, 0.03, iron('slate'), x, 0.455, w * 0.38, 0);
-  sph(g, 0.035, brass(), 0.13, 0.54, w * 0.38);
+  rb(g, w * 0.86, 0.16, 0.81, 'walnut', 0, 0, 0, 0.055);
+  cy(g, 0.343, 0.362, 0.12, 'oak', 0, 0.15, 0, 12);
+  sph(g, w * 0.407, 'tan', 0, 0.64, -0.024).scale.set(1, 1.19, 1);
+  ring(g, 0.38, 0.039, brushed(), 0, 0.797, -0.024, 16);
+  // Splayed shoulders carry a short stack of buff chimney tiles.
+  cy(g, 0.265, 0.352, 0.24, 'sand', 0, 0.924, -0.024, 12);
+  cy(g, 0.287, 0.296, 0.12, 'oak', 0, 1.1, -0.024, 12);
+  rb(g, 0.367, 0.91, 0.351, 'sand', 0, 1.185, -0.045, 0.05);
+  rb(g, 0.422, 0.123, 0.4, 'oak', 0, 1.696, -0.045, 0.03);
+  rb(g, 0.488, 0.168, 0.466, 'oak', 0, 2.07, -0.045, 0.048);
+  cy(g, 0.143, 0.143, 0.024, 'dusk', 0, 2.226, -0.045, 10);
+  for (const s of [-1, 1]) {
+    bx(g, 0.148, 0.148, 0.023, 'walnut', 0, 1.368, -0.045 + s * 0.18, 0).rotation.z = Math.PI / 4;
+    bx(g, 0.071, 0.071, 0.021, brushed(), 0, 1.4065, -0.045 + s * 0.196, 0).rotation.z = Math.PI / 4;
+  }
+  // A dark unlit coal bed keeps its shape after snuffing. The glow fades per instance.
+  const coals = matLook('dusk', { glow: 1.8 }).clone();
+  coals.emissive.set(matLook('orange', {}).color);
+  rb(g, 0.43, 0.39, 0.135, iron('dusk'), 0, 0.33, 0.341, 0.065);
+  rb(g, 0.319, 0.253, 0.035, coals, 0, 0.393, 0.416, 0.016);
+  for (const x of [-0.055, 0.055]) bx(g, 0.027, 0.277, 0.038, iron('dusk'), x, 0.38, 0.43, 0);
+  disc(g, 0.048, 0.057, brushed(), 0.186, 0.53, 0.425, 8);
   fire(g, 0, 0.5, 0.1, 0.07, 1.2, 3);
 }
 

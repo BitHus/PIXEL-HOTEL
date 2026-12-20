@@ -1,5 +1,5 @@
 // 3D tap forgiveness (gap 3): the pure choosing (tapForgivePick.ts) and the module on a real orthographic camera with box models.
-import { GUIDE_TAP_PRIORITY, INTERACT_PRIORITY, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
+import { GUIDE_TAP_PRIORITY, INTERACT_PRIORITY, createNewPlayer, doorZoneRect, getFurnitureType, tapOptions, type FurnitureItem, type Guest, type TavernView } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { U } from '../kit.ts';
@@ -98,10 +98,19 @@ describe('forgivePick and chooseTap3d', () => {
 // ---------- The module on a real camera: boxes as models, a view that picks with the ray ----------
 const W = 400;
 const H = 400;
-function scene(items: FurnitureItem[], tv: TavernView | null = null) {
+const shop = createNewPlayer().rooms.find(r => r.kind === 'shop')!;
+function scene(items: FurnitureItem[], tv: TavernView | null = null, portrait = false) {
   const cam = new THREE.OrthographicCamera(-W / 2 / U, W / 2 / U, H / 2 / U, -H / 2 / U, 0.1, 100);
   cam.position.set(0, 20, 0.001);
   cam.lookAt(0, 0, 0);
+  if (portrait) {
+    const z = doorZoneRect(shop);
+    const focus = new THREE.Vector3((z.x + z.w / 2) / U, 0, (z.y + z.h / 2) / U);
+    cam.position.copy(focus).add(new THREE.Vector3(10, 7.7, 10));
+    cam.lookAt(focus);
+    cam.zoom = 0.845; // 320px portrait recording: one cell projects to ~19px across and ~9px down.
+    cam.updateProjectionMatrix();
+  }
   cam.updateMatrixWorld();
   const models = new Map<number, THREE.Group>();
   for (const it of items) {
@@ -123,6 +132,11 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null) {
     return { x: ((v.x + 1) / 2) * W, y: ((1 - v.y) / 2) * H };
   };
   const view = {
+    room: shop,
+    groundPoint(r: THREE.Raycaster) {
+      const p = r.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0)), new THREE.Vector3());
+      return p && { x: p.x * U, y: p.z * U };
+    },
     items,
     model: (uid: number) => models.get(uid),
     pick: (r: THREE.Raycaster) => {
@@ -132,12 +146,29 @@ function scene(items: FurnitureItem[], tv: TavernView | null = null) {
     },
     pickDoor: () => null,
   };
-  const f = setupTapForgive3d({ view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => false, now: () => 0 });
+  const f = setupTapForgive3d({ view: view as never, rayAt, toScreen, tavern: () => tv, touch: () => true, bigTaps: () => portrait, now: () => 0 });
   return { f, view, rayAt, toScreen };
 }
 const item = (uid: number, typeId: string, x: number, y: number): FurnitureItem => ({ uid, typeId, roomId: 1, x, y, facing: 'down', onItemUid: null }) as FurnitureItem;
 
 describe('setupTapForgive3d', () => {
+  it('keeps clear front mat taps on the floor, even in reach of a seat on a narrow phone', () => {
+    const z = doorZoneRect(shop);
+    const chair = item(1, 'chair', z.x - 16, z.y - 80);
+    const s = scene([chair], null, true);
+    const point = (x: number, y: number) => s.toScreen(new THREE.Vector3(x / U, 0, y / U));
+    let near = 0;
+    for (const [u, v] of [[.72, .23], [.5, .24], [.5, .5], [.25, .25], [.75, .65]] as const) {
+      const at = point(z.x + z.w * u, z.y + z.h * v);
+      expect(s.view.pick(s.rayAt(at))).toBeNull();
+      if (forgivePick(at, s.f.candidates(), s.f.options())) near++;
+      expect(s.f.aim(at)).toEqual(at);
+    }
+    expect(near).toBeGreaterThan(0);
+    expect(s.f.choose(point(chair.x, chair.y))).toBe('exact');
+    const outside = point(z.x + 12, z.y - 8);
+    expect(s.view.pick(s.rayAt(s.f.aim(outside)))?.uid).toBe(chair.uid);
+  });
   // Screen centre (200, 200) = world (0, 0); 1 unit = 32 px on screen; a 1-unit box = 32 px.
   it('a near miss beside the stove aims at the stove (the ray at the aim point picks it)', () => {
     const s = scene([item(1, 'stove', 0, 0)]);
