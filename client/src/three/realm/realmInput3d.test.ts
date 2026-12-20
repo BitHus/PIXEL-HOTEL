@@ -6,7 +6,7 @@ import { createRealmInput3d, REPEAT_MS, type RealmInputHooks } from './realmInpu
 vi.mock('../blocks/ghost3d.ts', () => ({ Ghost3d: class {}, GhostTag: class {} }));
 afterEach(() => { vi.unstubAllGlobals(); });
 
-function controls() {
+function controls(planted: { kind: 'planted' } | null = null) {
   vi.stubGlobal('addEventListener', vi.fn());
   vi.stubGlobal('innerWidth', 360);
   vi.stubGlobal('innerHeight', 640);
@@ -15,7 +15,7 @@ function controls() {
   camera.rotation.x = -Math.PI / 2;
   camera.updateMatrixWorld();
   const grid = newGrid(1, 1, REALM_MAX);
-  for (const x of [4, 5]) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt'));
+  for (const x of [4, 5]) setCell(grid, x, 3, 4, kindIndex(grid, 'dirt')); if (planted) for (let x = 3; x <= 6; x++) for (let z = 3; z <= 5; z++) setCell(grid, x, 3, z, kindIndex(grid, 'dirt'));
   const walker = {
     body: { x: 4.5, y: 4, z: 4.5 }, facing: { x: 1, z: 0 },
     feet: { x: 4, y: 4, z: 4 }, standFree() {}, setAir() {}, stop() {},
@@ -29,7 +29,7 @@ function controls() {
     moveMode: () => 'both', harvest: { now: () => 5, pick: async () => { actions.push('pick'); } },
     stick: () => ({ x: 0, y: 0, m: 0 }), camera: { camera, toCamera: () => new Vector3(0, 1, 0) },
     busy: () => false, hopPaused: () => false, moved() {}, stopped() {}, label() {},
-    act: async (kind: string) => { actions.push(kind); return null; },
+    act: async (kind: string) => { actions.push(kind); return kind === 'plant' ? planted : null; },
   } as unknown as RealmInputHooks);
   const tick = (ms: number) => { time += ms / 1000; input.frame(ms / 1000); };
   return { input, actions, tick, plants };
@@ -291,4 +291,20 @@ it('TESTER 20 DEC CLARITY 3: seeds in hand harvest a grown crop in front (Action
   young.input.select('turnip_seed');
   young.input.action(true);
   expect(young.actions).toEqual(['plant']);
+});
+
+it('TESTER 20 DEC C: the crop you just planted is harvested once ripe, not a second seed beside it', async () => {
+  const { input, actions, plants, tick } = controls({ kind: 'planted' });
+  input.select('turnip_seed');
+  tick(1); // the land is live (the bed is only remembered while it is)
+  input.action(true);
+  input.action(false);
+  await new Promise(r => setTimeout(r, 0));
+  // the planted seed stands under way: the bed remembers it
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 9 };
+  tick(1);
+  expect(actions).toEqual(['plant']);
+  plants['5,3,4'] = { seed: 'turnip_seed', plantedAt: 1, readyAt: 4 };
+  input.action(true);
+  expect(actions).toEqual(['plant', 'pick']);
 });

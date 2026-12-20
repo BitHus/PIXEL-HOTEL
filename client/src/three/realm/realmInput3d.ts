@@ -304,6 +304,9 @@ export function createRealmInput3d(h: RealmInputHooks) {
       }
       picking = null;
     }
+    // TESTER 20 DEC C: before the bed below: the crop just planted, ripe beside you, is harvested (the next bed cell kept saying Plant).
+    const sp = kind === 'seed' ? seedPunch() : null;
+    if (sp) return sp;
     if (bed) {
       const realm = h.realm();
       const side = realm && tool === bed.seed && Math.hypot(b.x - bed.x, b.z - bed.z) < KEEP_MOVE
@@ -312,8 +315,6 @@ export function createRealmInput3d(h: RealmInputHooks) {
       bed = null;
     }
     const t = kept?.t;
-    const sp = kind === 'seed' ? seedPunch() : null;
-    if (sp) return sp;
     if (t && kept && Math.hypot(b.x - kept.x, b.z - kept.z) < KEEP_MOVE && (kind === 'seed' ? breakable(g, t.x, t.y, t.z) : (t.kind === 'punch') === (kind === 'fist') && stillValid(g, b, t, h.bonus()))) return t;
     kept = null;
     if (kind === 'seed') return seedHost(g, b, w.facing);
