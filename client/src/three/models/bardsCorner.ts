@@ -43,23 +43,26 @@ function stageBoards(g: THREE.Group, w: number, d: number): void {
   for (const x of [-0.42, 0.42]) for (const z of [-0.6, 0, 0.6]) dot(g, 0.014, iron('steel'), x * w, 0.118, z * d * 0.5);
 }
 
-// ---- SONG STAND (common): a walnut tripod and pole, a tilted reading desk with a lip, two cream sheets of music with ink staves. ----
+// ---- SONG STAND (common): an oak tripod, oak stem and tilted music desk with a raised lip. ----
 function songStand(g: THREE.Group): void {
   for (let i = 0; i < 3; i++) {
     const a = (i / 3) * Math.PI * 2 + Math.PI / 6;
-    rod(g, [0, 0.42, 0], [Math.cos(a) * 0.3, 0.02, Math.sin(a) * 0.3], 0.022, 'oak', 5);
+    const x = Math.cos(a) * 0.24, z = Math.sin(a) * 0.24;
+    cy(g, 0.071, 0.078, 0.075, 'oak', x, 0, z, 8);
+    rod(g, [x, 0.055, z], [0, 0.39, 0], 0.07, 'oak', 8);
   }
-  cy(g, 0.03, 0.035, 1.08, 'oak', 0, 0.02, 0, 8);
-  sph(g, 0.045, brass(), 0, 0.42, 0);
+  cy(g, 0.07, 0.08, 0.76, 'oak', 0, 0.37, 0, 10);
+  cy(g, 0.09, 0.1, 0.07, 'gold', 0, 0.37, 0, 10);
   const desk = new THREE.Group();
   desk.position.set(0, 1.12, 0.02);
   desk.rotation.x = -0.5;
   g.add(desk);
-  rb(desk, 0.6, 0.42, 0.04, 'tan', 0, 0, 0, 0.015);
-  bx(desk, 0.62, 0.05, 0.08, 'walnut', 0, -0.03, 0.04, 0.01); // the lip
+  // Thicken the back while keeping the original face and reading height.
+  rb(desk, 0.6, 0.42, 0.12, 'tan', 0, 0, -0.04, 0.015);
+  bx(desk, 0.62, 0.065, 0.12, 'walnut', 0, -0.04, 0.02, 0.018);
   for (const x of [-0.14, 0.14]) {
     bx(desk, 0.26, 0.34, 0.01, skin(), x, 0.03, 0.025, 0);
-    for (let k = 0; k < 4; k++) bx(desk, 0.2, 0.012, 0.005, 'ink', x, 0.1 + k * 0.06, 0.032, 0);
+    for (let k = 0; k < 4; k++) bx(desk, 0.2, 0.012, 0.005, 'walnut', x, 0.1 + k * 0.06, 0.032, 0);
   }
 }
 

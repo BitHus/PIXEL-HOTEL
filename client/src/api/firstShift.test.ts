@@ -50,6 +50,7 @@ it('banks guide gifts at handover and the first table bill only after dining, wh
   const finished = events.find(e => e.t === 'coins')!;
   expect(finished.guestId).toBe(first);
   expect(finished.mess.id).toBe(bill.messId);
+  expect(bill.spot).toEqual({ x: finished.mess.x, y: finished.mess.y });
   expect(events.indexOf(finished)).toBeLessThan(events.indexOf(bill));
   const paid = bill.gains.find(g => g.itemId === GEMS_GAIN_ID)!.count;
   expect(paid).toBe(bill.coins + finished.mess.gems);

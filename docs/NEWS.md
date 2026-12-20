@@ -1,3 +1,4 @@
+2026-12-20 [Tavern] Open a turnip recipe from Regulars with seeds and no turnips to walk to the garden. Tap To stove after the harvest. Look for the new pot rim, oak music stand, smoke rack, matte seats and shorter claw cabinet. Room upgrades now name the room.
 2026-12-20 [Tavern] Open Regulars to see what you still need when two requests share ingredients. Try the new wooden toys, framed trophies and hanging sun, moon and star. Watch the tap stop dripping when you let go.
 2026-12-20 [Tavern] Open Build > Pieces to find curtains behind tall furniture. Pick up the cupboard and the curtains return. Tap the bag after picking something up to choose another piece.
 2026-12-20 [Tavern] Open Regulars to see which finds to bring. Keep them in your bag for a visit at a table. Your guest can still order supper.

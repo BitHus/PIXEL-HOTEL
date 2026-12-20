@@ -1,6 +1,6 @@
 // The bar's Regulars fold. Only the known regulars with an evening today get a preparation shortcut.
 import {
-  eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
+  CROP_TYPES, eveningsLabel, getDrinkType, getFoodType, getMaterialType, isDrinkId, isFoodId, isMaterialId, pendingAsk, regularLook, regularOf,
   regularsOn, requestDue, weekdayOf, WORLD_ASK_REGULARS, type DrinkId, type FoodId, type Inventory, type MaterialId, type RegularRow, type SeenMap,
 } from '@pixel-hotel/shared';
 import { el, textButton } from '../../ui/dom.ts';
@@ -58,11 +58,18 @@ export function jointShortfall(today: ReturnType<typeof tonightRows>['today'], b
     }
   }
   const missing: string[] = [];
+  const seeds: string[] = [];
   for (const [id, total] of totals) {
     const extra = total - (bag[id] ?? 0);
-    if (extra > 0) missing.push(extra + ' ' + getMaterialType(id).name);
+    if (extra <= 0) continue;
+    missing.push(extra + ' ' + getMaterialType(id).name);
+    const crop = CROP_TYPES.find(c => c.id === id);
+    if (crop && (bag[crop.seed] ?? 0) > 0) seeds.push(crop.seedName);
   }
-  return missing.length ? 'For both recipes, add ' + missing.join(' + ') + '.' : '';
+  if (!missing.length) return '';
+  const hint = missing.length === 2 && seeds.length === 2 ? ' Seeds for both in bag.'
+    : seeds.length ? ' ' + seeds[0] + ' in bag.' : '';
+  return 'For both recipes, add ' + missing.join(' + ') + '.' + hint;
 }
 
 function updateShortfall(group: HTMLElement, text: string) {

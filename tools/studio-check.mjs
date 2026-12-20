@@ -14,6 +14,9 @@ const steps = [
   ['Vondsten', 'e2e/tools/find-play.mjs'],
   ['Wandstukken', 'e2e/tools/cabinet-play.mjs'],
   ['Prijzen', 'e2e/tools/prize-play.mjs'],
+  ['Uitbreiden', 'e2e/tools/levels-play.mjs'],
+  ['Tuin op touch', 'e2e/tools/garden-play.mjs', 'touch'],
+  ['Tuin op desktop', 'e2e/tools/garden-play.mjs', 'desktop'],
   ['Haard', 'e2e/tools/hearth-play.mjs'],
 ];
 if (!process.env.npm_execpath) throw Error('Run npm run studio:check');
@@ -44,4 +47,4 @@ for (const [label,...args] of steps) {
     break;
   }
 }
-if (!process.exitCode) report('Build en zeven speeltests OK');
+if (!process.exitCode) report('Build en ' + (steps.length - 1) + ' speeltests OK');

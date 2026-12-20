@@ -156,20 +156,24 @@ function lollipopLamp(g: THREE.Group): void {
   fire(g, 0, 1.72, 0, 0.07, 1.8, 4);
 }
 
-/** Gumball chair: a fat cyan seat on four gumball feet, a big round dotted back on two fat posts (seat top about 0.55). */
+/** Confectioner's chair: five boiled sweets on a round oak back, a wool cushion and brass pins. */
 function gumballChair(g: THREE.Group): void {
-  rb(g, 0.64, 0.16, 0.62, gloss('cyan'), 0, 0.36, 0.02, 0.08, 2);
-  rb(g, 0.5, 0.07, 0.48, jelly('sky', 0.85, 0.1), 0, 0.5, 0.04, 0.03);
+  const pin = matLook('gold', { rough: 0.55, metal: 0.4 });
+  rb(g, 0.64, 0.16, 0.62, 'oak', 0, 0.36, 0.02, 0.08);
+  rb(g, 0.5, 0.07, 0.48, 'forest', 0, 0.5, 0.04, 0.03);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
-    cy(g, 0.075, 0.075, 0.3, gloss('sky'), sx * 0.24, 0.1, sz * 0.22, 8);
-    sph(g, 0.11, gloss(sz > 0 ? 'butter' : 'magenta'), sx * 0.24, 0.1, sz * 0.22);
+    cy(g, 0.075, 0.075, 0.3, 'tan', sx * 0.24, 0.1, sz * 0.22, 8);
+    dot(g, 0.11, 'walnut', sx * 0.24, 0.11, sz * 0.22);
   }
-  for (const sx of [-1, 1]) cy(g, 0.06, 0.06, 0.4, gloss('sky'), sx * 0.17, 0.5, -0.26, 8);
-  disc(g, 0.34, 0.14, gloss('cyan'), 0, 1.06, -0.26, 20);
-  // ICONS R12: gumballs 1.25x so the dotted back reads as a gumball machine at 32 px.
-  const dots: [number, number, PaletteName][] = [[-0.15, 0.1, 'magenta'], [0.1, 0.15, 'butter'], [0.16, -0.08, 'lime'], [-0.1, -0.13, 'orange'], [0, 0, 'rose']];
-  for (const [x, y, c] of dots) sph(g, 0.1, gloss(c), x, 1.06 + y, -0.17).scale.z = 0.6;
-  shine(g, -0.17, 1.28, -0.16, 0.05);
+  for (const sx of [-1, 1]) {
+    cy(g, 0.06, 0.06, 0.4, 'walnut', sx * 0.17, 0.5, -0.26, 8);
+    dot(g, 0.04, pin, sx * 0.21, 0.44, 0.32);
+  }
+  disc(g, 0.34, 0.14, 'oak', 0, 1.06, -0.26, 20);
+  const dots: [number, number, PaletteName][] = [[-0.15, 0.1, 'crimson'], [0.1, 0.15, 'cream'], [0.16, -0.08, 'forest'], [-0.1, -0.13, 'cream']];
+  for (const [x, y, c] of dots) sph(g, 0.095, c, x, 1.06 + y, -0.17).scale.z = 0.6;
+  disc(g, 0.11, 0.035, matLook('steel', { rough: 0.65, metal: 0.3 }), 0, 1.06, -0.16, 12);
+  sph(g, 0.085, pin, 0, 1.06, -0.117).scale.z = 0.6;
 }
 
 /** Skull trophy: a fat slate plinth with a steel cap, a big skull with two thick horns. */

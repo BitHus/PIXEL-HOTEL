@@ -310,35 +310,37 @@ function barrelTable(g: THREE.Group): void {
 function stove(g: THREE.Group, w: number): void {
   // A riveted copper jacket surrounds the dark iron firebox. Keep the pot and hearth at their working heights.
   legs(g, w * 0.9, 0.8, 0.12, 0.2, iron('outline'), 0);
-  rb(g, w * 0.94, 0.76, 0.84, iron('clay'), 0, 0.1, 0, 0.09, 2);
-  rb(g, w * 0.99, 0.1, 0.92, iron('walnut'), 0, 0.84, 0, 0.04);
-  rod(g, [-w * 0.47, 0.78, 0.5], [w * 0.47, 0.78, 0.5], 0.035, brass(), 8);
+  rb(g, w * 0.94, 0.76, 0.84, iron('clay'), 0, 0.1, 0, 0.09);
+  // The steel plate separates the dark pan and copper pot from the adjoining prep table.
+  rb(g, w * 0.99, 0.1, 0.92, iron('slate'), 0, 0.84, 0, 0.04);
+  bx(g, w * 0.94, 0.04, 0.024, iron('silver'), 0, 0.882, 0.46, 0);
+  rod(g, [-w * 0.47, 0.78, 0.5], [w * 0.47, 0.78, 0.5], 0.035, iron('gold'), 8);
   // Firebox (left): a dark arch, the glow and three fat bars.
-  rb(g, 0.76, 0.46, 0.08, 'outline', -0.4, 0.2, 0.41, 0.12, 2);
+  rb(g, 0.76, 0.46, 0.08, iron('outline'), -0.4, 0.2, 0.41, 0.12);
   rb(g, 0.64, 0.34, 0.05, glow('orange', 1.9), -0.4, 0.24, 0.45, 0.08);
-  for (let i = 0; i < 3; i++) rb(g, 0.055, 0.34, 0.05, iron('outline'), -0.57 + i * 0.17, 0.24, 0.47, 0.02);
+  for (let i = 0; i < 3; i++) bx(g, 0.055, 0.34, 0.05, iron('outline'), -0.57 + i * 0.17, 0.24, 0.47, 0);
   // Oven door (right) with a brass bar handle.
   rb(g, 0.5, 0.42, 0.06, iron('outline'), 0.45, 0.2, 0.41, 0.05);
-  rod(g, [0.26, 0.52, 0.48], [0.64, 0.52, 0.48], 0.035, brass(), 8);
-  for (const x of [0.3, 0.6]) rb(g, 0.05, 0.05, 0.07, brass(), x, 0.495, 0.44, 0.015);
+  rod(g, [0.26, 0.52, 0.48], [0.64, 0.52, 0.48], 0.035, iron('gold'), 8);
+  for (const x of [0.3, 0.6]) bx(g, 0.05, 0.05, 0.07, iron('gold'), x, 0.495, 0.44, 0);
   for (const x of [-w * 0.435, w * 0.435]) {
     bx(g, 0.055, 0.63, 0.04, iron('rust'), x, 0.16, 0.416, 0);
-    for (const y of [0.24, 0.64]) bx(g, 0.046, 0.046, 0.025, brass(), x, y, 0.445, 0);
+    for (const y of [0.24, 0.64]) bx(g, 0.046, 0.046, 0.025, iron('gold'), x, y, 0.445, 0);
   }
   // Pot with a stew and a ladle, and a pan.
   cy(g, 0.27, 0.23, 0.3, iron('clay'), 0.45, 0.94, 0.06, 14);
-  cy(g, 0.29, 0.29, 0.045, brass(), 0.45, 1.2, 0.06, 14);
-  cy(g, 0.22, 0.22, 0.02, 'red', 0.45, 1.235, 0.06, 12);
+  cy(g, 0.30, 0.30, 0.065, iron('silver'), 0.45, 1.18, 0.06, 14);
+  cy(g, 0.21, 0.21, 0.02, 'crimson', 0.45, 1.235, 0.06, 12);
   rod(g, [0.55, 1.22, 0.06], [0.84, 1.36, 0.14], 0.03, 'tan', 8);
   cy(g, 0.2, 0.17, 0.07, iron('outline'), -0.3, 0.94, 0.12, 12);
-  rod(g, [-0.3, 0.99, 0.28], [-0.3, 1.0, 0.56], 0.032, 'walnut', 8);
+  rod(g, [-0.3, 0.99, 0.28], [-0.3, 1.0, 0.56], 0.032, 'tan', 8);
   // Copper flue with brass bands. OP-3 (owner 17 Dec: "the chimney looks loose and floating"): the flue no longer runs up to 2.6 and stops
   // in mid-air under no ceiling; a shorter stovepipe ends in a brass collar and a conical rain cap, a finished top from every side.
   rb(g, 0.34, 0.96, 0.34, iron('rust'), -0.66, 0.94, -0.26, 0.06);
-  rb(g, 0.42, 0.1, 0.42, brass(), -0.66, 1.34, -0.26, 0.03);
-  rb(g, 0.44, 0.12, 0.44, brass(), -0.66, 1.86, -0.26, 0.04);
+  rb(g, 0.42, 0.1, 0.42, iron('gold'), -0.66, 1.34, -0.26, 0.03);
+  rb(g, 0.44, 0.12, 0.44, iron('gold'), -0.66, 1.86, -0.26, 0.04);
   cy(g, 0.04, 0.32, 0.22, iron('rust'), -0.66, 1.98, -0.26, 10);
-  sph(g, 0.05, brass(), -0.66, 2.21, -0.26);
+  sph(g, 0.05, iron('gold'), -0.66, 2.21, -0.26);
   fire(g, -0.4, 0.22, 0.48, 0.1, 2.5, 3.2);
 }
 

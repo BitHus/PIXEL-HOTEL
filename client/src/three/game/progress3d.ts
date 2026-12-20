@@ -28,6 +28,7 @@ import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
 import { GUIDE_EVENT, type GuideEventDetail } from './guideEvents3d.ts';
 import { createGuideCard3d } from './guideCard3d.ts';
+import { guidePopupGains } from './guideReward.ts';
 import { createDeedCard3d } from './deedCard3d.ts';
 import { createRareFindWatch } from './rareFindWatch3d.ts';
 import { createHighlight3d, findTarget, hudButtonEl } from './highlight3d.ts';
@@ -691,9 +692,12 @@ export function setupProgress3d(h: Progress3dHooks) {
     // toast stays).
     if (gems > 0 || seeds) {
       void api.grantGuide(gems, seeds ?? undefined).then(async (gains) => {
-        if (gains) popups.show(gains);
-        // The gift joins the cheer on the pill (also a bonus that lands with the step, the thirsty traveller); else the old toast.
-        if (gems > 0 && !(gains && v2Card.cheerGift(gems, moneyWords()))) toast(`Guide: +${gems} ${moneyWords()}.`);
+        const shown = gems > 0 && !!gains && v2Card.cheerGift(gems, moneyWords());
+        if (gains) {
+          const extra = guidePopupGains(before, next, gains, shown);
+          if (extra.length) popups.show(extra);
+        }
+        if (gems > 0 && !shown) toast(`Guide: +${gems} ${moneyWords()}.`);
         if (seeds) toast('Starter seeds: dirt and stone. Plant them!');
         await h.refresh();
       });

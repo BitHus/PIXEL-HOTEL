@@ -52,7 +52,8 @@ export function setupRoom3d(h: Room3dHooks): Room3d {
       if (!(await confirmBuy(h.ui, { name: 'Room upgrade', detail, price: cost, yes: 'Upgrade', gold: gems }))) return;
       const next = await api.upgradeRoom(roomId);
       if (!next) return toast(`Not enough ${moneyWords()}.`);
-      toast(`Upgraded to level ${next.level}!`);
+      const upgrade = next.kind === 'shop' || next.kind === 'cellar' ? `${ROOM_NAMES[next.kind]} upgraded` : 'Upgraded';
+      toast(`${upgrade} to level ${next.level}!`);
       panels.close();
       await h.openRoom(next.id);
       await h.refresh();

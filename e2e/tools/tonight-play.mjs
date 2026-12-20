@@ -28,7 +28,7 @@ async function seed(page, visits, pair) {
       ['regular:' + id, { count, firstSeenAt: api.now() - 86400000 }]));
     const stoveUid = view.items.find(i => i.typeId === 'stove').uid;
     const materials = { ...state.player.materials, root_ale: 0, grilled_perch: 0, turnip: 2, potato: 1 };
-    if (pair) Object.assign(materials, { potato_stew: 0, potato: 2 });
+    if (pair) Object.assign(materials, { potato_stew: 0, potato: 2, turnip_seed: 3, potato_seed: 0 });
     api.commit({
       ...state,
       player: { ...state.player, materials, seen: { ...state.player.seen, ...seen } },
@@ -128,10 +128,19 @@ async function play(browser, url, { name, item, viewport, touch }) {
           assert.ok(b.width > 0 && b.height > 0 && b.above >= 0 && b.below >= 0, step + ' ' + JSON.stringify(bounds));
         }
       };
-      const checkShortfall = async () => {
+      const checkShortfall = async (hint = ' Turnip seeds in bag.') => {
         await shortfall.waitFor({ timeout: 10000 });
-        assert.match(await shortfall.innerText(), /^For both recipes, add 1 Potato \+ 1 Turnip\.$/i);
-        assert.ok(await shortfall.evaluate(el => el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight));
+        assert.equal(await shortfall.innerText(), 'For both recipes, add 1 Potato + 1 Turnip.' + hint);
+        assert.ok(await shortfall.evaluate(el => {
+          const box = el.getBoundingClientRect();
+          const body = el.closest('.panel-body');
+          const panel = body.getBoundingClientRect();
+          const css = getComputedStyle(el);
+          const line = parseFloat(css.lineHeight) || parseFloat(css.fontSize) * parseFloat(css.getPropertyValue('--lh'));
+          return el.scrollWidth <= el.clientWidth && el.scrollHeight <= el.clientHeight
+            && el.clientHeight > 0 && el.clientHeight <= Math.ceil(2 * line)
+            && box.top >= panel.top && box.bottom <= panel.bottom - (body.classList.contains('fade-bottom') ? 16 : 0);
+        }), 'The shortfall and seed hint must fit in two visible lines');
         for (const id of ['root_ale', 'potato_stew']) {
           assert.equal(await recipe(id).innerText(), 'Recipe');
           assert.ok(await recipe(id).isEnabled());
@@ -146,17 +155,24 @@ async function play(browser, url, { name, item, viewport, touch }) {
       await shot('opened');
       // Vary only the bag with the fold still open. This also checks the menu redraw cache.
       const original = await recipe(item).elementHandle();
-      for (const qty of [3, 2]) {
-        await page.evaluate(async qty => {
+      for (const [qty, turnip_seed, potato_seed, hint] of [
+        [2, 0, 0, ''], [2, 0, 1, ' Potato seeds in bag.'], [2, 3, 1, ' Seeds for both in bag.'],
+        [3, 3, 1], [2, 3, 0],
+      ]) {
+        await page.evaluate(async ({ qty, turnip_seed, potato_seed }) => {
           const { api, tavern } = window.__ph3d;
           const s = api.state;
-          api.commit({ ...s, player: { ...s.player, materials: { ...s.player.materials, turnip: qty, potato: qty } } });
+          const materials = { ...s.player.materials, turnip: qty, potato: qty, turnip_seed, potato_seed };
+          api.commit({ ...s, player: { ...s.player, materials } });
           await tavern.store.refresh();
-        }, qty);
+        }, { qty, turnip_seed, potato_seed });
         if (qty === 3) {
           await shortfall.waitFor({ state: 'detached', timeout: 10000 });
           await shot('enough');
-        } else await checkShortfall();
+        } else {
+          await checkShortfall(hint);
+          if (turnip_seed && potato_seed) await shot('both-seeds');
+        }
         assert.ok(await original.evaluate(button => button.isConnected), 'Changing stock replaced a recipe button');
       }
       const brew = item === 'root_ale';

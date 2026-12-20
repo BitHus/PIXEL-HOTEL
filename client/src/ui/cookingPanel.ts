@@ -162,6 +162,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   let cooks: readonly Cook[] = [];
   let qty = 1;
   let crop: MaterialId | undefined;
+  let targetRecipe: FoodType['id'] | undefined;
   let bonus = 0;
   /** GP3-2: the last batch seen on each stove (food + dishes from the crops), so Again can repeat it. */
   const lastBatch = new Map<number, { food: string; qty: number }>();
@@ -272,7 +273,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const scroll = prior?.scrollLeft ?? 0;
     top.replaceChildren(...(againBtn ? [againBtn] : []), step, help);
     const walk = hooks.gardenWalk?.();
-    if (walk && !crop) top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
+
     const p = player;
     if (!p) return showRecipeGrid(shell.body, top, list, []);
     if (crops.length) {
@@ -281,6 +282,7 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
       strip.setAttribute('aria-label', 'Cook with');
       strip.append(el('span', 'cook-with', 'Cook with'));
       const select = (id?: MaterialId): void => {
+        targetRecipe = undefined;
         crop = id;
         render();
         shell.body.scrollTop = 0;
@@ -312,6 +314,14 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
     const focused = list.querySelector<HTMLElement>('.recipe-card:focus')?.dataset.food;
     // Choose the catch shortcut in the original ready-first order before promoting a requested dish.
     const cards = visible.map(food => row(food, p, requests.get(food.id), pair.get(food.id)));
+    // A recipe jump can leave the garden shortcut several screens above the player.
+    // Keep a single route, including after seasonal recipes refresh the grid.
+    if (walk && !crop) {
+      const index = visible.findIndex(f => f.id === targetRecipe && Object.hasOwn(f.inputs, 'turnip'));
+      const card = cards[index];
+      if (card) card.append(textButton('Walk to garden', walk, 'primary cook-garden'));
+      else top.append(textButton('Walk to garden for turnips', walk, 'recipe-jump cook-garden'));
+    }
     if (pair.size) {
       const catchCard = cards.find(card => card.dataset.catchRecipe);
       for (const card of cards) if (card !== catchCard) delete card.dataset.catchRecipe;
@@ -334,11 +344,14 @@ export function createCookingPanel(parent: HTMLElement, hooks: CookingHooks): Co
   return {
     el: panel,
     focusRecipe(id) {
+      targetRecipe = id;
+      if (hooks.gardenWalk?.()) render();
       const card = recipeCard(id);
       if (card) jumpToRecipe(shell.body, card);
     },
     get stoveUid() { return uid; },
     open(u, ingredient) {
+      targetRecipe = undefined;
       crop = ingredient;
       uid = u;
       render();

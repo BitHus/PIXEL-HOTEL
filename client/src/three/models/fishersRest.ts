@@ -121,24 +121,24 @@ function baitBarrel(g: THREE.Group, w: number): void {
   rod(g, [-w * 0.18, 0.7, -0.05], [-w * 0.3, 1.05, -0.12], 0.02, 'walnut', 5);
 }
 
-// ---- SMOKE RACK (common): a driftwood A-frame on two feet, a top bar and two cross bars hung with gold smoked fish, a smoulder pan under. ----
+// ---- SMOKE RACK (common): two oak trestles carrying two rows of smoked fish over an ember pan. ----
 function smokeRack(g: THREE.Group, w: number, d: number): void {
   for (const s of [-1, 1]) {
-    rb(g, 0.14, 0.08, d * 0.86, drift(), s * w * 0.42, 0, 0, 0.03);
-    rod(g, [s * w * 0.42, 0.06, -d * 0.36], [s * w * 0.42, 1.72, 0], 0.045, 'oak');
-    rod(g, [s * w * 0.42, 0.06, d * 0.36], [s * w * 0.42, 1.72, 0], 0.045, 'oak');
+    const x = s * w * 0.42;
+    rb(g, 0.16, 0.12, d * 0.86, 'walnut', x, 0, 0, 0.035);
+    for (const end of [-1, 1]) rod(g, [x, 0.08, end * d * 0.34], [x, 1.71, 0], 0.07, 'oak', 8);
+    // The lower hanging rail rests on a brace between the two splayed legs.
+    rod(g, [x, 1.055, -d * 0.16], [x, 1.055, d * 0.16], 0.06, 'walnut', 8);
   }
-  for (const y of [1.66, 1.12]) rod(g, [-w * 0.46, y, 0], [w * 0.46, y, 0], 0.03, 'walnut', 6);
-  const fish = (x: number, y: number, c: 'gold' | 'orange'): void => {
-    rod(g, [x, y, 0], [x, y - 0.08, 0], 0.006, rope(), 4);
-    const b = sph(g, 0.07, matLook(c, { rough: 0.6 }), x, y - 0.22, 0);
-    b.scale.set(0.7, 1.9, 0.45);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), matLook('rust', { rough: 0.7 }));
-    tail.position.set(x, y - 0.1, 0);
-    g.add(tail);
-  };
-  for (let i = 0; i < 5; i++) fish((i - 2) * w * 0.17, 1.64, i % 2 === 0 ? 'gold' : 'orange');
-  for (let i = 0; i < 4; i++) fish((i - 1.5) * w * 0.2, 1.1, i % 2 === 0 ? 'orange' : 'gold');
+  for (const [y, count, spacing] of [[1.67, 5, 0.17], [1.15, 4, 0.2]] as const) {
+    rod(g, [-w * 0.46, y, 0], [w * 0.46, y, 0], 0.06, drift(), 8);
+    for (let i = 0; i < count; i++) {
+      const x = (i - (count - 1) / 2) * w * spacing;
+      rod(g, [x, y - 0.04, 0], [x, y - 0.13, 0], 0.012, rope(), 4);
+      cy(g, 0, 0.05, 0.1, 'rust', x, y - 0.2, 0, 4);
+      sph(g, 0.07, (count + i) % 2 ? 'gold' : 'orange', x, y - 0.27, 0).scale.set(0.7, 1.9, 0.45);
+    }
+  }
   cy(g, 0.22, 0.16, 0.1, iron('slate'), 0, 0, 0, 10);
   sph(g, 0.08, glow('orange', 1.2), 0, 0.1, 0).scale.set(1.4, 0.4, 1.4);
 }

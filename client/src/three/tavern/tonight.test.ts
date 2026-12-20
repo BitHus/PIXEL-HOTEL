@@ -90,6 +90,24 @@ describe('Request evenings', () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it('only mentions seeds in the bag for crops still short across both recipes', () => {
+    const run = vi.fn();
+    const { today } = tonightRows(monday, returning, regularRows(returning, []), [], () => ({ label: 'Recipe', run }));
+    const crops = { potato: 2, turnip: 2 };
+    const bag = Object.freeze({ ...crops, turnip_seed: 3, potato_seed: 1 });
+    const line = 'For both recipes, add 1 Potato + 1 Turnip.';
+    expect(jointShortfall(today, { ...crops, carrot_seed: 4, potato_seed: 0 })).toBe(line);
+    expect(jointShortfall(today, { ...bag, potato_seed: 0 })).toBe(line + ' Turnip seeds in bag.');
+    expect(jointShortfall(today, { ...bag, turnip_seed: 0 })).toBe(line + ' Potato seeds in bag.');
+    expect(jointShortfall(today, bag)).toBe(line + ' Seeds for both in bag.');
+    expect(jointShortfall(today, { ...bag, turnip: 3 })).toBe('For both recipes, add 1 Potato. Potato seeds in bag.');
+    expect(jointShortfall(today, { ...bag, turnip: 3, potato_seed: 0 })).toBe('For both recipes, add 1 Potato.');
+    expect(jointShortfall(today, { ...bag, turnip: 3, potato: 3 })).toBe('');
+    expect(jointShortfall(today, { ...bag, turnip: 1 })).toBe('');
+    expect(jointShortfall(today, { ...bag, root_ale: 1 })).toBe('');
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it('only compares two distinct requests needing new batches, even if a skill saved all the crops', () => {
     const bag = { turnip: 2, potato: 2 };
     const recipe = { label: 'Recipe', run: vi.fn() };
