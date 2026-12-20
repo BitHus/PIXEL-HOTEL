@@ -19,11 +19,14 @@ import { mineRockFace, mineRockTop, rockGeometry, timberFrameGeometry, worldScal
 import { CUT_H, ROCK_H, caveFloorCells, cellHash, cutsView, isCaveRun, kindCounts, ladderOpen, nodeCells, nodeCounts, nodeLook, rimCells, rockFace, rockHeight, rockTimber, seenCells, WALL_H } from './mineLayout.ts';
 import { ladderHintAfterGuardian, lodeGlowCells, seamGlintCells } from './mineGuardian.ts';
 import { caveLightLook, mineBlockLook } from './mineLooks.ts';
+import { isPocketProp, pocketGeometry, pocketMaterials, pocketPropH } from './pocketModels.ts';
 
 /** Real point lights for the caves near the avatar (always in the scene, unused at 0: no shader recompiles). */
 const CAVE_LIGHTS = 3;
 const MAX_GLINTS = 32;
 const MAX_LODE_GLOW = 20;
+/** MINE LANTERN 20 DEC: room for the ring's burning lanterns' pools after the lode glows. */
+const MAX_RING_GLOW = 12;
 const MAX_HAZARDS = 64;
 
 const blockGeo = new THREE.BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
@@ -190,7 +193,7 @@ export class MineMap3d {
     this.glints = instanced(glintGeo, new THREE.MeshBasicMaterial({ color: 0xfff4c8, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }), MAX_GLINTS);
     this.tells = instanced(tellGeo, new THREE.MeshBasicMaterial({ color: hex('orange'), transparent: true, opacity: 0.55, depthWrite: false }), MAX_HAZARDS);
     this.rubble = instanced(rubbleGeo, mat('slate'), MAX_HAZARDS * 3);
-    this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW);
+    this.lodes = instanced(lodeGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, map: glowTexture(), transparent: true, opacity: 0.6, depthWrite: false, blending: THREE.AdditiveBlending }), MAX_LODE_GLOW + MAX_RING_GLOW);
     this.group.add(this.glints, this.tells, this.rubble, this.lodes);
     for (let i = 0; i < CAVE_LIGHTS; i++) {
       const l = new THREE.PointLight(0xffffff, 0, 8, 1.4);
@@ -250,9 +253,18 @@ export class MineMap3d {
     this.lingering.clear();
     this.pending.clear();
     this.punches.clear();
-    for (const [id, n] of this.cave ? nodeCounts(run) : kindCounts(run)) {
+    const counts = this.cave ? nodeCounts(run) : kindCounts(run);
+    // MINE LANTERN 20 DEC: a tap flips lanterns between dark and lit, so both kinds get room for the whole ring from the start
+    // (sized by the floor's first counts, a kind missing at the start had no mesh and a lit lantern never showed).
+    const ring = run.dig?.hollow?.lanterns.length ?? 0;
+    if (ring > 0) for (const id of ['lantern_dark', 'lantern_lit'] as const) counts.set(id, ring);
+    for (const [id, n] of counts) {
       const look = mineBlockLook(id);
-      const mesh = this.cave ? instanced(nodeGeometry(id, look), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
+      // MINE LANTERN 20 DEC: the lantern ring's lanterns and chest are models (pocketModels.ts), not rocks.
+      const prop = this.cave && isPocketProp(id);
+      const mesh = prop
+        ? instanced(pocketGeometry(id, run.dig?.hollow?.open === true), pocketMaterials(id), n)
+        : this.cave ? instanced(nodeGeometry(id, look), nodeMaterial(id, look), n) : instanced(blockGeo, lookMaterials(look), n);
       for (let i = 0; i < n; i++) mesh.setColorAt(i, this.white);
       mesh.userData.kind = id;
       this.kinds.set(id, { mesh, cells: [] });
@@ -294,6 +306,9 @@ export class MineMap3d {
         if (!list) nodes.set(id, (list = []));
         list.push(cell);
       }
+      // MINE LANTERN 20 DEC: the miners' chest throws its lid back once every lantern burned.
+      const chest = this.kinds.get('hollow_chest');
+      if (chest) chest.mesh.geometry = pocketGeometry('hollow_chest', run.dig?.hollow?.open === true);
       for (const [id, k] of this.kinds) {
         k.cells = nodes.get(id) ?? [];
         k.cells.forEach((cell, i) => this.placeNode(k.mesh, i, cell, cols, 1));
@@ -415,6 +430,16 @@ export class MineMap3d {
 
   /** A node: hashed yaw and scale, hashed rock height (nodeLook); sq squashes it (the punch); crystals are taller (their geometry). */
   private placeNode(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number, sq: number): void {
+    if (isPocketProp(mesh.userData.kind as string)) {
+      // MINE LANTERN 20 DEC: a model stands true (no hashed stretch); the chest faces south, a lantern turns a little per cell.
+      this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
+      this.q.setFromAxisAngle(UP, mesh.userData.kind === 'hollow_chest' ? 0 : (cellHash(cell, 1) - 0.5) * 0.8);
+      const wide = 1 + (1 - sq) * 0.4;
+      this.m.compose(this.v, this.q, this.s.set(wide, sq, wide));
+      mesh.setMatrixAt(i, this.m);
+      this.q.identity();
+      return;
+    }
     const n = nodeLook(cell);
     this.v.set((cell % cols) + 0.5, 0, Math.floor(cell / cols) + 0.5);
     this.q.setFromAxisAngle(UP, n.yaw);
@@ -429,6 +454,8 @@ export class MineMap3d {
 
   /** A crack overlay over a node: the box scaled to the rock. */
   private placeCrack(mesh: THREE.InstancedMesh, i: number, cell: number, cols: number): void {
+    const kind = this.run?.dig?.kinds[cell] || this.lingering.get(cell);
+    if (kind && isPocketProp(kind)) return this.place(mesh, i, cell, cols, pocketPropH(kind) * 1.05, kind === 'hollow_chest' ? 0.8 : 0.5);
     const n = nodeLook(cell);
     this.place(mesh, i, cell, cols, n.h * 1.1, 0.86);
   }
@@ -480,6 +507,8 @@ export class MineMap3d {
 
   /** The look height of a node (world units; for effects on its top). */
   nodeTop(cell: number): number {
+    const kind = this.run?.dig?.kinds[cell];
+    if (this.cave && kind && isPocketProp(kind)) return pocketPropH(kind);
     return this.cave ? nodeLook(cell).h : WALL_H;
   }
 
@@ -546,6 +575,8 @@ export class MineMap3d {
     this.glints.instanceMatrix.needsUpdate = true;
     // GP3-8: the lode veins glow softly in their ore colour (a slow pulse, only nodes still standing and seen).
     const lode = this.cave ? lodeGlowCells(run, this.seen, MAX_LODE_GLOW) : [];
+    // MINE LANTERN 20 DEC: a burning lantern of the ring throws the same warm pool on the floor round its foot (butter, its look's top).
+    if (this.cave) for (const cell of this.kinds.get('lantern_lit')?.cells ?? []) if (lode.length < MAX_LODE_GLOW + MAX_RING_GLOW) lode.push(cell);
     lode.forEach((cell, i) => {
       this.v.set((cell % cols) + 0.5, 0.025, Math.floor(cell / cols) + 0.5);
       this.s.setScalar(0.9 + 0.1 * Math.sin(t * 2 + cell));
