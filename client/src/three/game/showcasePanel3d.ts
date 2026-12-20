@@ -4,7 +4,7 @@
 // (getShowcase / setShown); the panel redraws from what comes back. No rules here (shared/src/showcase.ts).
 import type * as THREE from 'three';
 import { getFurnitureType, isMaterialId, showKindOf, type FurnitureItem, type GameAPI, type ShowChoice, type ShowcaseView } from '@pixel-hotel/shared';
-import { el } from '../../ui/dom.ts';
+import { el, textButton } from '../../ui/dom.ts';
 import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -72,10 +72,8 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     shell.body.replaceChildren();
     if (v.visit) return drawVisit(v);
     if (v.kind === 'items' || v.kind === 'jewel') {
-      const jewel = v.kind === 'jewel';
-      shell.body.append(el('div', 'panel-info', jewel
-        ? 'Pick a jewel block from your bag. It turns on the plinth, out of the bag, until you take it off or pick the plinth up. It stays yours.'
-        : 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
+      if (v.kind === 'jewel') return drawPlinth(v);
+      shell.body.append(el('div', 'panel-info', 'Pick a ledge, then a thing from your bag. It waits here, out of the bag, until you take it off or pick the shelf up.'));
       const row = el('div', 'showcase-slots');
       v.slots.forEach((s, i) => {
         const b = el('button', `showcase-slot${i === slot ? ' on' : ''}${s ? ` ${rankClassOf(s.rank)}` : ''}`);
@@ -95,8 +93,8 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
         off.addEventListener('click', () => set(slot, null));
         shell.body.append(off);
       }
-      shell.body.append(el('h3', '', jewel ? 'Your jewels' : 'From your bag'));
-      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), jewel ? 'No jewel blocks in your bag. Set one at the carpentry bench.' : EMPTY_LINES.showcase));
+      shell.body.append(el('h3', '', 'From your bag'));
+      shell.body.append(choiceList(v.choices, (c) => set(slot, c.id), EMPTY_LINES.showcase));
     } else {
       const p = v.plaque;
       shell.body.append(p ? el('div', `showcase-record ${rankClassOf(p.rank)}`, `${p.name}: ${p.line}`) : el('div', 'panel-info', 'Pick a fish you hold a record of. The plaque updates itself when you beat it.'));
@@ -135,13 +133,37 @@ export function setupShowcasePanel3d(h: ShowcasePanelHooks): ShowcasePanel3d {
     shell.body.append(el('div', 'panel-info', 'On show in this room. Look only.'));
   };
 
-  const choiceList = (choices: readonly ShowChoice[], pick: (c: ShowChoice) => void, empty: string): HTMLElement => {
+  // A single socket needs no slot picker. Swapping the same kind would be refused, even with spares in the bag.
+  const drawPlinth = (v: ShowcaseView): void => {
+    const shown = v.slots[0];
+    const choices = v.choices.filter(c => c.id !== shown?.id);
+    const row = el('div', 'plinth-display');
+    row.setAttribute('role', 'status');
+    row.append(shown ? icon(shown.id) : el('span', 'showcase-icon empty'));
+    const label = el('div', 'plinth-label');
+    label.append(el('span', 'showcase-count', 'On display'), el('strong', shown ? rankClassOf(shown.rank) : '', shown?.name ?? 'Empty'));
+    row.append(label);
+    if (shown) row.append(textButton('To bag', () => set(0, null), 'showcase-off'));
+    shell.body.append(row);
+    if (shown && !choices.length) return;
+    shell.body.append(el('div', 'panel-info', shown
+      ? `Swap jewels to send ${shown.name} back to your bag.`
+      : 'Your jewel stays yours. Take it back any time.'));
+    if (!choices.length) {
+      shell.body.append(el('div', 'panel-info', 'Make a jewel block at the carpentry bench.'));
+      return;
+    }
+    shell.body.append(el('h3', '', 'From your bag'), choiceList(choices, c => set(0, c.id), '', shown ? 'Swap' : 'Display'));
+  };
+
+  const choiceList = (choices: readonly ShowChoice[], pick: (c: ShowChoice) => void, empty: string, action?: string): HTMLElement => {
     if (choices.length === 0) return el('div', 'panel-info', empty);
     const list = el('div', 'showcase-choices');
     for (const c of choices) {
       const b = el('button', `showcase-choice ${rankClassOf(c.rank)}`);
       b.type = 'button';
       b.append(icon(c.id), el('span', 'showcase-name', c.name), el('span', 'showcase-count', c.line ?? (c.count !== undefined ? `x${c.count}` : '')));
+      if (action) b.append(el('span', 'plinth-action', action));
       b.addEventListener('click', () => pick(c));
       list.append(b);
     }

@@ -6,8 +6,11 @@ import data from '../data/regularRemarks.json';
 import { getBlockType, isBlockId } from './blockTypes.ts';
 import { getClothing, STARTER_WARDROBE } from './clothing.ts';
 import { REGULAR_REMARK_MIN_VISITS } from './config.ts';
+import type { GameState } from './gameState.ts';
+import { isJewelBlock } from './jewels.ts';
 import type { Regular } from './regulars.ts';
 import { addSeen } from './seen.ts';
+import { showKindOf } from './showcase.ts';
 import type { AvatarLook } from './avatar.ts';
 import type { Room } from './room.ts';
 import type { Rank, SeenMap } from './types.ts';
@@ -59,6 +62,22 @@ export function fillPiece(line: string, name: string): string {
 
 export function blockNotedKey(regularId: string, blockId: string): string {
   return `block_noted:${regularId}:${blockId}`;
+}
+
+/** RB4. The plinth and the same jewel placed as a block share a single B5 memory. */
+export function plinthRemark(state: GameState, regularId: string, visits: number, at: number): { state: GameState; text: string } | null {
+  if (visits < REGULAR_REMARK_MIN_VISITS) return null;
+  for (const item of state.items) {
+    if (item.roomId !== state.tavern.roomId || !item.shown || showKindOf(item.typeId) !== 'jewel') continue;
+    const id = item.shown.ids[0];
+    if (!id || !isJewelBlock(id)) continue;
+    const key = blockNotedKey(regularId, id);
+    if (state.player.seen[key]) continue;
+    const seen = addSeen(state.player.seen, key, 1, at);
+    const text = fillPiece(data.plinth[id], getBlockType(id).name);
+    return { state: { ...state, player: { ...state.player, seen } }, text };
+  }
+  return null;
 }
 
 /** The block types placed in the room (any level of a stack) this regular has not remarked on yet, rare or better, rarest first, then by id. */

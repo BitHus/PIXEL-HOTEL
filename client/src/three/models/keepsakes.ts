@@ -358,29 +358,32 @@ function bottleBoat(g: THREE.Group): void {
   rb(g, 0.6, 0.05, 0.2, 'walnut', 0, 0, 0, 0.02);
   bx(g, 0.62, 0.02, 0.21, brass(), 0, 0.05, 0, 0.005);
   const by = 0.31;
-  const bottle = cy(g, 0.17, 0.17, 0.62, glass('cyan', 0.28), 0, 0, 0, 12);
+  const pane = glass('pine', 0.23);
+  const bottle = cy(g, 0.17, 0.17, 0.62, pane, 0, 0, 0, 12);
   bottle.rotation.z = Math.PI / 2;
   bottle.position.set(-0.04, by, 0);
-  const neck = cy(g, 0.05, 0.13, 0.13, glass('cyan', 0.28), 0, 0, 0, 10);
+  const neck = cy(g, 0.05, 0.13, 0.13, pane, 0, 0, 0, 10);
   neck.rotation.z = -Math.PI / 2;
   neck.position.set(0.335, by, 0);
+  ring(g, 0.17, 0.012, 'dusk', 0.27, 0.31, 0, 12).rotation.set(0, Math.PI / 2, 0);
+  bx(g, 0.12, 0.014, 0.014, 'cream', -0.22, 0.395, 0.147, 0);
   const cork = cy(g, 0.045, 0.045, 0.07, 'oak', 0, 0, 0, 8);
   cork.rotation.z = Math.PI / 2;
   cork.position.set(0.43, by, 0);
   // The sea, the boat (hull, two masts, a white and a patched sail, a red pennant) and the pike's fin.
-  bx(g, 0.54, 0.05, 0.2, 'sky', -0.04, 0.17, 0, 0.012);
+  bx(g, 0.54, 0.05, 0.2, 'navy', -0.04, 0.17, 0, 0.012);
   rb(g, 0.26, 0.06, 0.09, 'oak', -0.06, 0.21, 0, 0.025);
   rod(g, [-0.1, 0.26, 0], [-0.1, 0.44, 0], 0.008, 'walnut', 4);
   rod(g, [0.0, 0.26, 0], [0.0, 0.4, 0], 0.008, 'walnut', 4);
-  bx(g, 0.08, 0.13, 0.01, 'white', -0.1, 0.29, 0.012, 0);
-  bx(g, 0.07, 0.1, 0.01, 'white', 0.0, 0.28, 0.012, 0);
-  bx(g, 0.03, 0.03, 0.012, 'sky', 0.01, 0.31, 0.02, 0);
-  bx(g, 0.03, 0.018, 0.01, 'red', -0.085, 0.43, 0.01, 0);
+  bx(g, 0.08, 0.13, 0.01, 'cream', -0.1, 0.29, 0.012, 0);
+  bx(g, 0.07, 0.1, 0.01, 'cream', 0.0, 0.28, 0.012, 0);
+  bx(g, 0.03, 0.03, 0.012, 'navy', 0.01, 0.31, 0.02, 0);
+  bx(g, 0.03, 0.018, 0.01, 'crimson', -0.085, 0.43, 0.01, 0);
   ex(g, [[0, 0], [0.05, 0.07], [0.08, 0]], 0.012, 'forest', 0.08, 0.215, 0.04, 0.005);
   // The float on a twine from the neck: red top, white bottom.
   rod(g, [0.34, by - 0.05, 0.06], [0.36, 0.17, 0.14], 0.006, 'oak', 3);
-  ball(g, 0.04, 'red', 0.36, 0.15, 0.15).scale.set(1, 0.7, 1);
-  ball(g, 0.04, 'white', 0.36, 0.11, 0.15).scale.set(1, 0.7, 1);
+  ball(g, 0.04, 'crimson', 0.36, 0.15, 0.15).scale.set(1, 0.7, 1);
+  ball(g, 0.04, 'cream', 0.36, 0.11, 0.15).scale.set(1, 0.7, 1);
   // The keepsake heart on the cradle front.
   keepHeart(g, -0.2, 0.09, 0.17, 0.045);
 }

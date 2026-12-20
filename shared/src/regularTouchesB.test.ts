@@ -2,15 +2,18 @@
 // on a busy night a served regular names the order that waited most). Words only: no money, no rng.
 import { describe, expect, it } from 'vitest';
 import remarks from '../data/regularRemarks.json';
-import { BLOCK_TYPES } from './blockTypes.ts';
+import { BLOCK_TYPES, getBlockType } from './blockTypes.ts';
 import { FIRST_GUESTS_PATIENT, REGULAR_HINT_MIN_VISITS, REGULAR_HINT_MIN_WAITING, REGULAR_REMARK_MIN_VISITS, SHOP_TICK_MS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { stepTavern, type TavernEvent } from './guests.ts';
+import { JEWEL_IDS, SEVENFOLD } from './jewels.ts';
 import { applyChange } from './ledger.ts';
 import { busyHint, busyLine } from './regularHint.ts';
-import { blockNotedKey, blockRemark, fillPiece, remarkableBlocks } from './regularRemark.ts';
+import { blockNotedKey, blockRemark, fillPiece, plinthRemark, remarkableBlocks } from './regularRemark.ts';
 import { regularKey } from './regulars.ts';
+import { pendingAsk, worldAskStep } from './regularWorldAsk.ts';
 import { seededRng } from './rng.ts';
+import { STAGE_IDS } from './staging.ts';
 import type { Guest } from './tavern.ts';
 import { refillTaps, serveAll, tavernWorld, tidy, withAle, withLongTable } from './tavernTest.ts';
 
@@ -77,6 +80,64 @@ function regularSits(s: GameState, ms = 240_000): { state: GameState; said: stri
   }
   return { state: s, said, sat: false };
 }
+
+describe('RB4 jewel remarks', () => {
+  function display(id: string | null, kind = 'jewel_plinth', hotel = false): GameState {
+    const s = applyChange(knownSave(), { reason: 'debug', addFurniture: [kind] }, 1)!;
+    const roomId = hotel ? s.player.hotelRoomId : s.tavern.roomId;
+    return { ...s, items: s.items.map(i => i.typeId === kind ? { ...i, roomId, x: 96, y: 160, shown: { ids: [id] } } : i) };
+  }
+
+  it('names each jewel once per regular, without taking it or repeating a block remark', () => {
+    for (const id of [...JEWEL_IDS, SEVENFOLD]) {
+      const s = display(id);
+      const r = plinthRemark(s, 'hob_wicket', REGULAR_REMARK_MIN_VISITS, 3)!;
+      expect(r.text).toContain(getBlockType(id).name);
+      expect(r.text.length).toBeLessThanOrEqual(80);
+      expect(r.state.items).toBe(s.items);
+      expect(r.state.player.wallet).toBe(s.player.wallet);
+      expect(plinthRemark(r.state, 'hob_wicket', 6, 4)).toBeNull();
+      expect(plinthRemark(r.state, 'tam_rook', 6, 4)?.text).toBe(r.text);
+      expect(blockRemark({ id: 'hob_wicket' }, { blocks: { '0,0': [cell(id)] } }, r.state.player.seen, 6, 4)).toBeNull();
+    }
+  });
+
+  it('skips first visits, hotel displays, empty plinths, shelves and invalid jewels', () => {
+    expect(plinthRemark(display('sunvault'), 'hob_wicket', REGULAR_REMARK_MIN_VISITS - 1, 2)).toBeNull();
+    for (const s of [display('sunvault', 'jewel_plinth', true), display(null), display('sunvault', 'curio_shelf'), display('crystal')]) {
+      expect(plinthRemark(s, 'hob_wicket', 5, 2)).toBeNull();
+    }
+  });
+
+  it('lets requests and thanks go first, then notices the jewel on the next visit', () => {
+    const s = display('sunvault');
+    const reg = { id: 'nell_brackwater' };
+    const seen = { ...s.player.seen, [regularKey(reg.id)]: { count: 6, firstSeenAt: 1 } };
+    const ask = worldAskStep({ ...s, player: { ...s.player, seen } }, reg, 2, STAGE_IDS)!;
+    const item = pendingAsk(ask.state.player.seen, reg.id)!.item;
+    const given = applyChange(ask.state, { reason: 'debug', materials: { [item]: 1 } }, 3)!;
+    const thanks = worldAskStep(given, reg, 4, STAGE_IDS)!;
+    expect(pendingAsk(thanks.state.player.seen, reg.id)).toBeNull();
+    expect(thanks.state.player.seen[blockNotedKey(reg.id, 'sunvault')]).toBeUndefined();
+    expect(plinthRemark(thanks.state, reg.id, 6, 5)?.text).toContain('Sunvault');
+  });
+
+  it('speaks when Hob sits unless a rare placed block already got his attention', () => {
+    const s = display('sunvault');
+    const first = regularSits(s);
+    expect(first.said.filter(line => line.includes('Sunvault'))).toHaveLength(1);
+    const key = blockNotedKey('hob_wicket', 'sunvault');
+    expect(first.state.player.seen[key]?.count).toBe(1);
+    // Replay the same seating with Hob's memory carried over.
+    const repeat = regularSits({ ...s, player: { ...s.player, seen: first.state.player.seen } });
+    expect(repeat.state.tavern.guests.some(g => g.regular === 'hob_wicket' && g.seated)).toBe(true);
+    expect(repeat.said.some(line => line.includes('Sunvault'))).toBe(false);
+    const rare = BLOCK_TYPES.find(b => b.rank === 'rare')!;
+    const busy = regularSits(withBlock(s, rare.id));
+    expect(busy.said.some(line => line.includes(rare.name))).toBe(true);
+    expect(busy.state.player.seen[key]).toBeUndefined();
+  });
+});
 
 describe('B5 block remark in the live tavern', () => {
   it('a regular who knows you notices a rare block placed in the tavern when sitting down; the wallet is the same', () => {

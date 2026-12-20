@@ -241,19 +241,21 @@ function netHammock(g: THREE.Group, w: number, d: number): void {
 export const beaconBottle: Build = (g) => {
   cy(g, 0.32, 0.34, 0.07, 'walnut', 0, 0, 0, 12);
   ring(g, 0.31, 0.018, brass(), 0, 0.072, 0, 12);
-  cy(g, 0.275, 0.28, 0.07, 'sky', 0, 0.08, 0, 12);
+  cy(g, 0.275, 0.28, 0.07, 'dusk', 0, 0.08, 0, 12);
   cy(g, 0.155, 0.21, 0.065, 'sand', 0, 0.15, 0, 9);
   for (let i = 0; i < 3; i++) {
-    cy(g, 0.132 - i * 0.016, 0.148 - i * 0.016, 0.105, i === 1 ? 'red' : 'cream', 0, 0.215 + i * 0.105, 0, 8);
+    cy(g, 0.132 - i * 0.016, 0.148 - i * 0.016, 0.105, i === 1 ? 'crimson' : 'cream', 0, 0.215 + i * 0.105, 0, 8);
   }
   bx(g, 0.052, 0.083, 0.024, 'walnut', 0, 0.215, 0.133, 0);
   cy(g, 0.146, 0.15, 0.035, 'dusk', 0, 0.53, 0, 8);
   cy(g, 0.087, 0.087, 0.125, glow('butter', 1.8), 0, 0.565, 0, 8);
-  cy(g, 0.024, 0.152, 0.092, 'red', 0, 0.68, 0, 8);
-  const jar = glass('cyan', 0.18);
+  cy(g, 0.024, 0.152, 0.092, 'crimson', 0, 0.68, 0, 8);
+  const jar = glass('dusk', 0.24);
   cy(g, 0.3, 0.3, 0.6, jar, 0, 0.08, 0, 12);
   cy(g, 0.135, 0.3, 0.145, jar, 0, 0.68, 0, 12);
   cy(g, 0.135, 0.135, 0.09, jar, 0, 0.825, 0, 12);
+  ring(g, 0.3, 0.012, 'dusk', 0, 0.68, 0, 12);
+  bx(g, 0.022, 0.15, 0.012, 'cream', -0.15, 0.43, 0.26, 0);
   ring(g, 0.14, 0.018, brass(), 0, 0.912, 0, 12);
   cy(g, 0.124, 0.113, 0.08, 'tan', 0, 0.92, 0, 10);
 };
@@ -264,23 +266,26 @@ function shipInBottle(g: THREE.Group): void {
   for (const x of [-0.18, 0.18]) rb(g, 0.08, 0.2, 0.24, 'walnut', x, 0, 0, 0.03);
   rb(g, 0.5, 0.04, 0.16, 'walnut', 0, 0, 0, 0.02);
   bx(g, 0.52, 0.02, 0.17, brass(), 0, 0.04, 0, 0.005);
-  const bottle = cy(g, 0.15, 0.15, 0.62, glass('cyan', 0.28), 0, 0, 0, 12);
+  const pane = glass('pine', 0.23);
+  const bottle = cy(g, 0.15, 0.15, 0.62, pane, 0, 0, 0, 12);
   bottle.rotation.z = Math.PI / 2;
   bottle.position.set(-0.02, 0.36, 0);
-  const neck = cy(g, 0.05, 0.12, 0.14, glass('cyan', 0.28), 0, 0, 0, 10);
+  const neck = cy(g, 0.05, 0.12, 0.14, pane, 0, 0, 0, 10);
   neck.rotation.z = -Math.PI / 2;
   neck.position.set(0.36, 0.36, 0);
+  ring(g, 0.15, 0.012, 'dusk', 0.29, 0.36, 0, 12).rotation.set(0, Math.PI / 2, 0);
+  bx(g, 0.12, 0.014, 0.014, 'cream', -0.22, 0.435, 0.130, 0);
   const cork = cy(g, 0.045, 0.045, 0.06, 'tan', 0, 0, 0, 8);
   cork.rotation.z = Math.PI / 2;
   cork.position.set(0.46, 0.36, 0);
-  bx(g, 0.5, 0.04, 0.18, 'sky', -0.02, 0.23, 0, 0.01); // the sea
+  bx(g, 0.5, 0.04, 0.18, 'dusk', -0.02, 0.23, 0, 0.01); // the sea
   const L = live(g, -0.02, 0.27, 0, { sway: [0.08, 0.35] });
   rb(L, 0.26, 0.05, 0.08, 'oak', 0, 0, 0, 0.02);
   rod(L, [-0.04, 0.04, 0], [-0.04, 0.22, 0], 0.008, 'walnut', 4);
   rod(L, [0.06, 0.04, 0], [0.06, 0.18, 0], 0.008, 'walnut', 4);
-  bx(L, 0.08, 0.12, 0.01, 'white', -0.04, 0.08, 0.01, 0);
+  bx(L, 0.08, 0.12, 0.01, 'cream', -0.04, 0.08, 0.01, 0);
   bx(L, 0.07, 0.09, 0.01, 'cream', 0.06, 0.07, 0.01, 0);
-  bx(L, 0.02, 0.02, 0.01, 'red', -0.04, 0.21, 0.01, 0);
+  bx(L, 0.02, 0.02, 0.01, 'crimson', -0.04, 0.21, 0.01, 0);
 }
 
 // ---- TIDE CLOCK (rare, wall): a navy round face ringed with rose and cream shells, a brass rim, a gilded moon on a hand that turns

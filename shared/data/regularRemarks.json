@@ -34,6 +34,15 @@
       "Stars above, a {piece}. Mind nobody pockets it."
     ]
   },
+  "plinth": {
+    "cinderheart": "That {piece} on the cushion... who keeps the coal lit?",
+    "tarnwater": "I can see the lake in that {piece}. I miss my old boat.",
+    "fernlight": "Come spring, will that {piece} grow right off the plinth?",
+    "honeyknot": "That little leaf in the {piece} is older than this inn, I bet.",
+    "sunvault": "The {piece} caught the light. Thought my ale was gold!",
+    "stillfrost": "How does that {piece} keep its frost so close to the fire?",
+    "sevenfold": "I've counted six colours in the {piece}... there's the seventh!"
+  },
   "busy": [
     "Psst - the {item} over there has waited longest.",
     "Don't forget the {item}, friend. They've been patient.",

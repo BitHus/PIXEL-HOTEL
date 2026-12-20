@@ -142,9 +142,10 @@ const birdNest: Build = (g) => {
 
 // ---- FEATHER JAR (common, surface): a short glass jar with a cord at the neck and three feathers (white, rust, sky) standing in it. ----
 const featherJar: Build = (g) => {
-  cy(g, 0.13, 0.15, 0.3, glass('sky', 0.45), 0, 0, 0, 12);
+  cy(g, 0.13, 0.15, 0.3, glass('pine', 0.5), 0, 0, 0, 12);
   ring(g, 0.12, 0.02, 'tan', 0, 0.26, 0, 12);
-  cy(g, 0.11, 0.13, 0.04, glass('sky', 0.5), 0, 0.3, 0, 12);
+  bx(g, 0.014, 0.075, 0.012, 'cream', -0.07, 0.14, 0.12, 0);
+  cy(g, 0.11, 0.13, 0.04, 'dusk', 0, 0.3, 0, 12);
   for (const [a, c, x, z] of [[-0.25, 'white', -0.04, -0.03], [0.05, 'rust', 0.0, 0.0], [0.3, 'sky', 0.04, 0.03]] as const) {
     const F = new THREE.Group();
     F.position.set(x, 0.06, z);

@@ -18,6 +18,7 @@ import type { GameState } from './gameState.ts';
 import { applyChange } from './ledger.ts';
 import { FIXED_FOOD_TYPES, getMaterialType, materialGroup } from './materials.ts';
 import { utcDay } from './realm/dailyFinds.ts';
+import { plinthRemark } from './regularRemark.ts';
 import { regularVisits, type Regular } from './regulars.ts';
 import { addSeen } from './seen.ts';
 import { seedProduct } from './seeds.ts';
@@ -151,15 +152,20 @@ function thank(state: GameState, reg: Pick<Regular, 'id'>, item: MaterialId, lea
   return { state: s, text: [lead, warm, giftLine].filter(Boolean).join(' ') };
 }
 
+/** Last chance to speak at the table. A request or thanks has priority over the jewel on display. */
+export function worldAskStep(state: GameState, reg: Pick<Regular, 'id'>, at: number, open: readonly StageId[] = unlocked(state)): { state: GameState; text: string } | null {
+  const visits = regularVisits(state.player.seen, reg.id);
+  return askOrThank(state, reg, at, open, visits) ?? plinthRemark(state, reg.id, visits, at);
+}
+
 /**
  * The world-ask moment of a place regular sitting down (call only while the player is here). In order: a thing asked for earlier is in
  * the bag = the warm line (nothing leaves the bag); else, once per UTC day from REGULAR_WORLD_ASK_MIN_VISITS visits, today's ask (it
  * replaces an older open one); when the bag already holds today's thing, the ask and the warm line together. Null = nothing to say.
  */
-export function worldAskStep(state: GameState, reg: Pick<Regular, 'id'>, at: number, open: readonly StageId[] = unlocked(state)): { state: GameState; text: string } | null {
+function askOrThank(state: GameState, reg: Pick<Regular, 'id'>, at: number, open: readonly StageId[], visits: number): { state: GameState; text: string } | null {
   if (!D.asks[reg.id]) return null;
   const seen = state.player.seen;
-  const visits = regularVisits(seen, reg.id);
   if (visits < REGULAR_WORLD_ASK_MIN_VISITS) return null;
   const has = (item: MaterialId): boolean => (state.player.materials[item] ?? 0) > 0;
   const last = lastAsk(seen, reg.id);

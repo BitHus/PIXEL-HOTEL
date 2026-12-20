@@ -153,11 +153,13 @@ function wineRack(g: THREE.Group, w: number): void {
 function displayCase(g: THREE.Group, w: number): void {
   rb(g, w * 0.94, 0.86, 0.72, 'oak', 0, 0, -0.04, 0.05);
   for (const x of [-w / 4, w / 4]) {
-    rb(g, w * 0.4, 0.58, 0.08, 'clay', x, 0.14, 0.29, 0.05);
+    rb(g, w * 0.4, 0.58, 0.08, 'tan', x, 0.14, 0.29, 0.05);
     dot(g, 0.04, brass(), x, 0.44, 0.35);
   }
-  rb(g, w * 0.98, 0.1, 0.78, 'clay', 0, 0.84, -0.04, 0.045, 2);
-  bx(g, w * 0.9, 0.7, 0.64, glass('sky', 0.26), 0, 0.94, -0.04, 0);
+  rb(g, w * 0.98, 0.1, 0.78, 'tan', 0, 0.84, -0.04, 0.045, 2);
+  bx(g, w * 0.9, 0.7, 0.64, glass('dusk', 0.3), 0, 0.94, -0.04, 0);
+  for (const z of [-0.36, 0.28]) for (const x of [-0.25, 0.25]) bx(g, 0.026, 0.69, 0.026, 'dusk', x, 0.94, z, 0);
+  bx(g, 0.024, 0.14, 0.01, 'cream', -0.75, 1.43, 0.286, 0).rotation.z = -0.45;
   for (const s of [-1, 1]) for (const z of [-0.35, 0.27]) rb(g, 0.08, 0.72, 0.08, brass(), s * w * 0.45, 0.93, z, 0.02);
   rb(g, w * 0.98, 0.11, 0.78, 'oak', 0, 1.63, -0.04, 0.05, 2);
   // Three fat treasures: a red gem ball, a brass cup, a blue box with a pearl.
@@ -165,18 +167,22 @@ function displayCase(g: THREE.Group, w: number): void {
   cy(g, 0.13, 0.07, 0.2, brass(), 0, 1.06, -0.04, 10);
   cy(g, 0.1, 0.12, 0.12, brass(), 0, 0.94, -0.04, 10);
   rb(g, 0.3, 0.2, 0.26, 'navy', 0.48, 0.94, -0.04, 0.05);
-  sph(g, 0.09, 'cyan', 0.48, 1.2, -0.04);
+  sph(g, 0.09, 'cream', 0.48, 1.2, -0.04);
 }
 
 function glassCabinet(g: THREE.Group, w: number, d: number): void {
   // 1 x 2 cells: the long side runs along z.
   rb(g, w * 0.94, 0.32, d * 0.92, 'oak', 0, 0, 0, 0.06);
-  bx(g, w * 0.84, 1.56, d * 0.84, glass('cyan', 0.24), 0, 0.32, 0, 0);
+  bx(g, w * 0.84, 1.56, d * 0.84, glass('pine', 0.21), 0, 0.32, 0, 0);
+  bx(g, 0.012, 0.15, 0.025, 'cream', w * 0.42 + 0.007, 1.64, 0.59, 0).rotation.x = 0.45;
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) rb(g, 0.11, 1.6, 0.11, 'oak', sx * w * 0.42, 0.3, sz * d * 0.43, 0.035);
-  for (const y of [0.84, 1.34]) bx(g, w * 0.82, 0.04, d * 0.82, glass('cyan', 0.5), 0, y, 0, 0);
-  rb(g, w * 0.98, 0.14, d * 0.96, 'clay', 0, 1.88, 0, 0.06, 2);
+  for (const y of [0.84, 1.34]) {
+    bx(g, w * 0.82, 0.04, d * 0.82, glass('pine', 0.21), 0, y, 0, 0);
+    for (const s of [-1, 1]) bx(g, 0.03, 0.045, d * 0.85, 'dusk', s * w * 0.42, y - 0.002, 0, 0);
+  }
+  rb(g, w * 0.98, 0.14, d * 0.96, 'tan', 0, 1.88, 0, 0.06, 2);
   rb(g, w * 0.6, 0.12, d * 0.3, 'oak', 0, 2.0, 0, 0.05);
-  for (const [y, z, c] of [[0.32, -0.42, 'crimson'], [0.32, 0.38, 'gold'], [0.88, 0, 'cyan'], [1.38, -0.32, 'plum'], [1.38, 0.32, 'cream']] as const) {
+  for (const [y, z, c] of [[0.32, -0.42, 'crimson'], [0.32, 0.38, 'gold'], [0.88, 0, 'sand'], [1.38, -0.32, 'plum'], [1.38, 0.32, 'cream']] as const) {
     cy(g, 0.11, 0.13, 0.26, c, 0, y, z, 10);
     sph(g, 0.07, c, 0, y + 0.3, z);
   }
@@ -425,10 +431,11 @@ function shellLamp(g: THREE.Group): void {
 }
 
 function slimeJar(g: THREE.Group): void {
-  cy(g, 0.22, 0.2, 0.4, glass('cyan', 0.35), 0, 0, 0, 12);
-  sph(g, 0.17, glow('lime', 0.9), 0, 0.15, 0).scale.y = 0.82;
+  cy(g, 0.22, 0.2, 0.4, glass('pine', 0.5), 0, 0, 0, 12);
+  bx(g, 0.018, 0.08, 0.012, 'cream', -0.107, 0.28, 0.187, 0);
+  sph(g, 0.17, glow('green', 0.65), 0, 0.15, 0).scale.y = 0.82;
   for (const s of [-1, 1]) dot(g, 0.04, 'night', s * 0.065, 0.2, 0.145);
-  cy(g, 0.24, 0.24, 0.05, 'green', 0, 0.4, 0, 12);
+  cy(g, 0.24, 0.24, 0.05, 'dusk', 0, 0.4, 0, 12);
   cy(g, 0.15, 0.17, 0.08, 'walnut', 0, 0.44, 0, 10);
 }
 
@@ -444,10 +451,12 @@ function clayJug(g: THREE.Group): void {
 
 function fishTank(g: THREE.Group): void {
   rb(g, 0.84, 0.09, 0.56, 'oak', 0, 0, 0, 0.035);
-  bx(g, 0.74, 0.46, 0.46, glass('sky', 0.35), 0, 0.08, 0, 0);
+  bx(g, 0.74, 0.46, 0.46, glass('navy', 0.22), 0, 0.08, 0, 0);
+  for (const z of [-0.23, 0.23]) bx(g, 0.73, 0.022, 0.018, 'dusk', 0, 0.455, z, 0);
+  bx(g, 0.018, 0.075, 0.01, 'cream', -0.27, 0.345, 0.235, 0).rotation.z = -0.45;
   bx(g, 0.72, 0.05, 0.44, 'sand', 0, 0.085, 0, 0);
   for (const s of [-1, 1]) for (const z of [-1, 1]) rb(g, 0.07, 0.48, 0.07, 'oak', s * 0.375, 0.08, z * 0.235, 0.02);
-  rb(g, 0.84, 0.07, 0.56, 'clay', 0, 0.54, 0, 0.03);
+  rb(g, 0.84, 0.07, 0.56, 'tan', 0, 0.54, 0, 0.03);
   const f = sph(g, 0.08, 'orange', 0.08, 0.34, 0.05);
   f.scale.set(1.5, 1, 0.6);
   const tail = cy(g, 0, 0.06, 0.09, 'orange', 0, 0, 0, 4);
@@ -587,9 +596,9 @@ function wallClock(g: THREE.Group): void {
 function wallMirror(g: THREE.Group): void {
   const frame = disc(g, 0.46, 0.08, brass(), 0, 0.85, WALL + 0.05, 20);
   frame.scale.set(0.85, 1, 1.15);
-  const face = disc(g, 0.38, 0.03, iron('sky'), 0, 0.85, WALL + 0.09, 20);
+  const face = disc(g, 0.38, 0.03, iron('slate'), 0, 0.85, WALL + 0.09, 20);
   face.scale.set(0.85, 1, 1.15);
-  const glint = bx(g, 0.07, 0.34, 0.012, 'white', -0.1, 0.78, WALL + 0.108, 0);
+  const glint = bx(g, 0.07, 0.34, 0.012, 'cream', -0.1, 0.78, WALL + 0.108, 0);
   glint.rotation.z = -0.5;
   sph(g, 0.09, brass(), 0, 1.41, WALL + 0.06);
 }

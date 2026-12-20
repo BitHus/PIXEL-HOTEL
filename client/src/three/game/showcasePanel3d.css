@@ -29,6 +29,34 @@
 .showcase-slot.on {
   border-color: var(--accent, #f09f42);
 }
+.showcase-slot:only-child {
+  grid-column: 1 / -1;
+}
+.plinth-display {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  padding: 8px;
+  border: 2px solid var(--accent, #f09f42);
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.25);
+}
+.plinth-label {
+  flex: 1;
+  display: grid;
+  overflow-wrap: anywhere;
+}
+.plinth-display .showcase-off {
+  margin: 0;
+}
+.plinth-action {
+  color: var(--accent, #f09f42);
+}
+.showcase-choice:has(.plinth-action) .showcase-name {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
 .showcase-icon {
   width: 32px;
   height: 32px;

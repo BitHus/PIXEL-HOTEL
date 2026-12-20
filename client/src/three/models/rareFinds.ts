@@ -124,12 +124,12 @@ function bone(g: THREE.Object3D, a: [number, number, number], b: [number, number
 }
 
 // ---- 1 MOONVEIL SCREEN (bat, ultra rare): a three-panel folding screen, warm rounded oak with silver studs; the panels are thin
-// see-through silver-blue moon membrane stretched like a drum skin (pale light behind them shows the veins), a crescent cut in the
-// middle one glowing white, an orchid trim on each foot rail. ----
+// navy panes with dusk lead lines and a silver crescent in the
+// middle one, a dark trim on each foot rail. ----
 function moonveilScreen(g: THREE.Group): void {
-  const skin = matLook('sky', { opacity: 0.62, glow: 0.7, rough: 0.3 });
+  const skin = matLook('navy', { opacity: 0.62, rough: 0.8 });
   const stud = mithril();
-  const trim = glow('orchid', 0.9);
+  const trim = 'dusk';
   const frame = 'oak'; // warm oak: walnut sank into the dark tavern floor (threeValues.test.ts R6)
   const panels: [number, number, number][] = [[-0.6, -0.05, 0.34], [0, 0.07, 0], [0.6, -0.05, -0.34]];
   panels.forEach(([x, z, yaw], i) => {
@@ -145,15 +145,15 @@ function moonveilScreen(g: THREE.Group): void {
     // The rounded top arch and its silver finial.
     ex(p, archPts(0.29, 0.2), 0.08, frame, 0, 2.05, -0.04, 0);
     dot(p, 0.05, stud, 0, 2.38, 0);
-    // The membrane: glowing, see-through; two darker veins across it.
+    // The dark panes keep the silver moon visible.
     bx(p, 0.42, 1.64, 0.02, skin, 0, 0.32, 0, 0);
-    rod(p, [-0.17, 0.5, 0.025], [0.12, 1.55, 0.025], 0.009, 'steel', 4);
-    rod(p, [0.16, 0.62, 0.025], [-0.04, 1.25, 0.025], 0.008, 'steel', 4);
-    rod(p, [0.03, 1.12, 0.025], [0.18, 1.82, 0.025], 0.008, 'steel', 4);
+    rod(p, [-0.17, 0.5, 0.025], [0.12, 1.55, 0.025], 0.009, 'dusk', 4);
+    rod(p, [0.16, 0.62, 0.025], [-0.04, 1.25, 0.025], 0.008, 'dusk', 4);
+    rod(p, [0.03, 1.12, 0.025], [0.18, 1.82, 0.025], 0.008, 'dusk', 4);
     // Silver studs at the four corners.
     for (const sx of [-1, 1]) for (const y of [0.32, 1.94]) dot(p, 0.032, stud, sx * 0.25, y, 0.05);
     // The crescent cut in the middle panel: the light behind shows through it.
-    if (i === 1) ex(p, crescentPts(0.17), 0.012, glow('white', 1.4), -0.02, 1.36, 0.02, 0.006);
+    if (i === 1) ex(p, crescentPts(0.17), 0.012, glow('silver', 1.1), -0.02, 1.36, 0.02, 0.006);
   });
 }
 

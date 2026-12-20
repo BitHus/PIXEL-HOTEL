@@ -388,7 +388,7 @@ async function start(): Promise<void> {
   // D9 FURNITURE THAT DOES THINGS + D5 A SHORT NIGHT (room/interactive3d.ts; look and sound only, table shared/data/interactiveFurniture.json).
   const interactive = setupInteractive3d({ scene: stage.scene, view, ui, sfx: (n) => audio3d.sfx(n), tune: (n) => audio3d.tune(n), toggleLight: (uid) => usables.toggleLook(uid), hour: () => new Date().getHours(), lying: () => me.c.lying });
   // C5 SHOWCASE PIECES: what a curio shelf / best-catch plaque shows (room/showcase3d.ts) and its panel (game/showcasePanel3d.ts).
-  const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api });
+  const showcaseThings = setupShowcase3d({ scene: stage.scene, view, api, picking: () => panels.open === 'showcase' });
   // RF-A3: the moving parts of the 12 rare-find pieces (room/rareFindLife3d.ts; look only).
   const rareFindLife = setupRareFindLife3d({ view });
   // D14: a fish tank shows the fish YOU caught, swimming (outdoors/fishShowTank3d.ts; look only).

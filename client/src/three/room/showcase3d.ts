@@ -23,6 +23,7 @@ const FISH_SCALE = 0.45;
 const JEWEL = 0.3;
 const JEWEL_TURN = 0.6;
 const JEWEL_BOB = 0.025;
+const JEWEL_LIFT_S = 0.85;
 const JEWEL_BOX = new THREE.BoxGeometry(JEWEL, JEWEL, JEWEL);
 
 const loader = new THREE.TextureLoader();
@@ -142,16 +143,32 @@ export interface Showcase3d {
   update(): void;
 }
 
-export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: GameAPI }): Showcase3d {
+export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: GameAPI; picking: () => boolean }): Showcase3d {
   const root = new THREE.Group();
   root.name = 'showcase-things';
   h.scene.add(root);
   const pieces = new Map<number, { key: string; g: THREE.Group }>();
+  // Only a changed display gets a lift. Loading a furnished room leaves its jewels at rest.
+  let lift: { uid: number; start?: number } | null = null;
   let gen = 0;
+
+  // On phones the picker covers the plinth. Start when it slides away, then finish even if reopened.
+  const reveal = (t: number, still: boolean): number => {
+    if (!lift) return 0;
+    if (lift.start === undefined && h.picking() && !still) return 0;
+    lift.start ??= t;
+    const phase = (t - lift.start) / JEWEL_LIFT_S;
+    if (still || phase >= 1) {
+      lift = null;
+      return 0;
+    }
+    return Math.sin(Math.PI * phase) ** 2;
+  };
 
   const drop = (uid: number): void => {
     const p = pieces.get(uid);
     if (!p) return;
+    if (lift?.uid === uid) lift = null;
     root.remove(p.g);
     dropOwn(p.g);
     pieces.delete(uid);
@@ -172,6 +189,7 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
         g.matrixAutoUpdate = false;
         root.add(g);
         pieces.set(item.uid, { key, g });
+        if (kind === 'jewel' && g.children.length && h.picking() && !reducedMotion()) lift = { uid: item.uid };
       } else {
         // The plaque: its record is read live (a better catch changes it), so it asks every sync.
         void h.api.getShowcase(item.uid).then((v) => {
@@ -201,11 +219,16 @@ export function setupShowcase3d(h: { scene: THREE.Scene; view: RoomView3d; api: 
     for (const [uid, p] of pieces) {
       const model = h.view.model(uid);
       // RB4: the plinth jewel turns slowly and bobs a little (parked when the player asks for less motion).
-      if (!still) {
+      if (!still || lift?.uid === uid) {
         for (const c of p.g.children) {
           if (typeof c.userData.spin !== 'number') continue;
           c.rotation.y = 0.6 + t * JEWEL_TURN;
           c.position.y = c.userData.spin + Math.sin(t * 1.3 + uid) * JEWEL_BOB;
+          if (lift?.uid === uid) {
+            const rise = reveal(t, still);
+            c.position.y += rise * JEWEL * 0.55;
+            c.rotation.y += rise * 0.5;
+          }
           c.updateMatrix();
         }
       }
