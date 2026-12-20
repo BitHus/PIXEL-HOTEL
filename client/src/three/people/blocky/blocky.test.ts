@@ -99,19 +99,22 @@ describe('blocky avatar', () => {
   });
 
   it('stays under the cap in the heaviest mix of pieces', () => {
-    const cost = (slot: Slot, id: string, extra: Partial<Look> = {}): number => tris({ ...base(), ...extra, [FIELD[slot]]: id } as Look);
-    const worst = (slot: Slot, extra: Partial<Look> = {}): string[] => [...idsOf(slot)].sort((a, b) => cost(slot, b, extra) - cost(slot, a, extra)).slice(0, 3);
+    const worst = (slot: Slot) => [...idsOf(slot)]
+      .map(id => ({ id, cost: tris({ ...base(), [FIELD[slot]]: id } as Look) }))
+      .sort((a, b) => b.cost - a.cost).slice(0, 3).map(piece => piece.id);
+    const extras = { back: worst('back')[0], hand: worst('hand')[0], face: worst('face')[0], shoesStyle: worst('shoes')[0] };
+    const heaviestBottoms = worst('bottoms');
     let max = 0;
     let at = '';
     // The three heaviest of every slot in every combination (no hair since 3 Dec late: it draws nothing).
     const hats = [undefined, ...worst('hat')];
     const outers = [undefined, ...worst('outer')];
     for (const top of worst('top')) {
-      for (const bottoms of worst('bottoms')) {
+      for (const bottoms of heaviestBottoms) {
         for (const hat of hats) {
           for (const outer of outers) {
             // EI-R2: plus the heaviest back, hand, face and shoe piece.
-            const n = tris({ ...base(), top, bottoms, hat, outer, apron: true, back: worst('back')[0], hand: worst('hand')[0], face: worst('face')[0], shoesStyle: worst('shoes')[0] });
+            const n = tris({ ...base(), top, bottoms, hat, outer, apron: true, ...extras });
             if (n > max) {
               max = n;
               at = [top, bottoms, hat, outer].join('+');

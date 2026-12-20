@@ -2,10 +2,12 @@
 
 ## Resume here
 
+- Owner resumed development on 20 Dec. Regulars follows d24dbaa5. Local check passed 12,283 tests, types and build. See tools/out/regulars-check.log and tools/out/studio-tonight/ for Tam's handoff on desktop and emulated touch.
+
 - Current area is the tavern. Keep the ongoing goal through local commits. Ship completed green bundles under GPT-START.md and verify live. Start the next authorised Goal yourself immediately after the current area is complete.
 - Verified live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. 12,260 tests, types and build passed. See tools/out/fire-verified.log, fire-dry.log, fire-tonight.log and hearth-play/. Prior full play run in tools/out/inn-verified.log.
 - First shift checked through payment. The guide grants 20, the guest pays once after drinking. Use tools/studio-play.mjs to verify the keeper stays in view after closing the bag. Seven layouts and 44 seats passed local path checks. See tools/out/inn-layouts and tools/out/next/wall-visit.mjs.
-- Next play goal is to open Regulars, find a met guest?s active request, bring it and see the reminder clear. Inspect concurrent Show Me and Caller work before editing. Remaining style work includes fair prizes, stickers, trophy trim and full-height cabinet occlusion.
+- Next, show a requested find in Regulars. Have it in the bag when the guest sits down, hear the thanks and keep the find. Check concurrent Show Me and Caller work. Then check tall cabinets, fair prizes, stickers and trophies.
 
 ## Start and resume
 

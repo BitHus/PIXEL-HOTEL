@@ -1,4 +1,4 @@
-// node e2e/tools/tonight-play.mjs [drink|food]. Fresh saves, local Vite, real menu actions.
+// node e2e/tools/tonight-play.mjs [drink|food|request|serve]. Fresh saves, local Vite, real menu actions.
 import { chromium } from '@playwright/test';
 import { createServer } from 'vite';
 import { fileURLToPath } from 'node:url';
@@ -8,17 +8,20 @@ const out = fileURLToPath(new URL('../../tools/out/studio-tonight/', import.meta
 const cases = [
   { name: 'drink', item: 'root_ale', viewport: { width: 360, height: 780 }, touch: true },
   { name: 'food', item: 'grilled_perch', viewport: { width: 1280, height: 800 }, touch: false },
+  { name: 'request', item: 'root_ale', viewport: { width: 320, height: 740 }, touch: true },
+  { name: 'serve-touch', item: 'root_ale', viewport: { width: 360, height: 780 }, touch: true },
+  { name: 'serve-desktop', item: 'root_ale', viewport: { width: 1280, height: 800 }, touch: false },
 ];
-const selected = cases.filter(c => !process.argv[2] || c.name === process.argv[2]);
-assert.ok(selected.length, 'Expected drink or food');
+const selected = cases.filter(c => !process.argv[2] || c.name === process.argv[2] || (process.argv[2] === 'serve' && c.name.startsWith('serve-')));
+assert.ok(selected.length, 'Expected drink, food, request or serve');
 
-async function seed(page) {
-  await page.evaluate(async () => {
+async function seed(page, visits) {
+  await page.evaluate(async count => {
     const { api, tavern, view } = window.__ph3d;
     const state = api.state;
     // Monday. Hob and Tam are met, Bess is not. Maudie is met but visits on Tue/Sat.
     const seen = Object.fromEntries(['hob_wicket', 'tam_rook', 'maudie_fenn'].map(id =>
-      ['regular:' + id, { count: 2, firstSeenAt: api.now() - 86400000 }]));
+      ['regular:' + id, { count, firstSeenAt: api.now() - 86400000 }]));
     const stoveUid = view.items.find(i => i.typeId === 'stove').uid;
     const materials = { ...state.player.materials, root_ale: 0, grilled_perch: 0, turnip: 2, potato: 1 };
     api.commit({
@@ -30,7 +33,7 @@ async function seed(page) {
       },
     });
     await tavern.store.refresh();
-  });
+  }, visits);
 }
 
 async function play(browser, url, { name, item, viewport, touch }) {
@@ -55,23 +58,29 @@ async function play(browser, url, { name, item, viewport, touch }) {
     await page.getByLabel('Display name').fill('Tess', { timeout: 60000 });
     await press(page.getByText('Open my tavern', { exact: true }));
     await page.waitForFunction(() => window.__ph3d?.view.room.kind === 'shop', null, { timeout: 90000 });
-    await seed(page);
+    const serve = name.startsWith('serve-');
+    const request = name === 'request' || serve;
+    await seed(page, request ? 2 : 1);
     await page.waitForTimeout(1700);
-    const register = await page.evaluate(() => {
-      const { view, rig } = window.__ph3d;
-      const till = view.items.find(i => i.typeId === 'register');
-      const p = view.topOf(till.uid).clone();
-      p.y -= .2;
-      return rig.toScreen(p);
-    });
-    if (touch) await page.touchscreen.tap(register.x, register.y);
-    else await page.mouse.click(register.x, register.y);
     const menu = page.locator('.menu-panel:visible');
-    await press(menu.locator('.tab-btn[aria-label="Menu"]'));
-    await press(menu.locator('.menu-more > summary'));
-    await press(menu.locator('.regulars-fold > summary'));
     const tonight = menu.locator('.regulars-tonight');
-    await tonight.waitFor();
+    const openRegulars = async () => {
+      const register = await page.evaluate(() => {
+        const { view, rig } = window.__ph3d;
+        const till = view.items.find(i => i.typeId === 'register');
+        const p = view.topOf(till.uid).clone();
+        p.y -= .2;
+        return rig.toScreen(p);
+      });
+      if (touch) await page.touchscreen.tap(register.x, register.y);
+      else await page.mouse.click(register.x, register.y);
+      await press(menu.locator('.tab-btn[aria-label="Menu"]'));
+      for (const fold of ['.menu-more', '.regulars-fold']) {
+        if (!(await menu.locator(fold + '[open]').count())) await press(menu.locator(fold + ' > summary'));
+      }
+      await tonight.waitFor();
+    };
+    await openRegulars();
     await page.waitForFunction(() => {
       const faces = document.querySelectorAll('.regulars-tonight .tonight-face');
       return faces.length === 2 && [...faces].every(face => face.naturalWidth > 0);
@@ -80,19 +89,62 @@ async function play(browser, url, { name, item, viewport, touch }) {
     assert.match(text, /Hob/);
     assert.match(text, /Tam/);
     assert.doesNotMatch(text, /Bess|Maudie/);
-    assert.deepEqual((await tonight.locator('[data-favourite]').evaluateAll(rows => rows.map(r => r.dataset.favourite))).sort(),
-      ['grilled_perch', 'root_ale']);
-    const action = tonight.locator(`[data-favourite="${item}"] .tonight-prepare`);
+    const attr = request ? 'data-request' : 'data-favourite';
+    assert.equal(await tonight.locator('.regular-row').count(), 2);
+    assert.deepEqual((await tonight.locator(`[${attr}]`).evaluateAll((rows, key) => rows.map(r => r.getAttribute(key)), attr)).sort(),
+      request ? ['potato_stew', 'root_ale'] : ['grilled_perch', 'root_ale']);
+    if (request) assert.match(await tonight.locator('[data-request="root_ale"]').innerText(), /Tam[\s\S]*Request[\s\S]*Root ale/i);
+    const action = tonight.locator(`[${attr}="${item}"] .tonight-prepare`);
     await action.scrollIntoViewIfNeeded();
     await shot('menu');
+    if (serve) {
+      await press(menu.locator('.panel-close'));
+      // Skip brewing and the random arrival. Only the player's handover can mark this request served.
+      await page.evaluate(async () => {
+        const { api, tavern } = window.__ph3d;
+        const s = api.state;
+        const seat = s.items.find(i => i.roomId === s.tavern.roomId && /chair|stool|bench/.test(i.typeId));
+        const guest = {
+          id: -931, groupId: -931, kind: 'browser', regular: 'tam_rook', look: s.look, x: seat.x, y: seat.y,
+          facing: 'up', path: [], speed: 72, phase: 'order', seated: true, seat: { uid: seat.uid, index: 0 },
+          tolerance: 2, waitMs: 0, patienceMs: 900000, warned: false, talkInMs: 90000, sipInMs: 90000,
+          reaction: null, order: { item: 'root_ale', price: 5, coins: 5, request: true },
+        };
+        api.commit({ ...s, tavern: { ...s.tavern, guests: [guest], nextGuestInMs: 600000,
+          serveQueue: [], tray: [{ item: 'root_ale' }] } });
+        await tavern.store.refresh();
+      });
+      const card = page.locator('.orders-chip[data-guest="-931"][data-state="ready"]:visible');
+      await card.waitFor();
+      await shot('ready');
+      // Cards pulse continuously, so click their centre after the entrance.
+      const box = await card.boundingBox();
+      const x = box.x + box.width / 2, y = box.y + box.height / 2;
+      if (touch) await page.touchscreen.tap(x, y);
+      else await page.mouse.click(x, y);
+      await page.waitForFunction(() => {
+        const { player, tavern } = window.__ph3d.api.state;
+        return player.seen['regular_req:tam_rook']?.count === 1 && !tavern.tray.length;
+      }, null, { timeout: 90000 });
+      await shot('served');
+      await openRegulars();
+      const next = tonight.locator('[data-request="carp_stew"]');
+      await next.scrollIntoViewIfNeeded();
+      assert.match(await next.innerText(), /Tam[\s\S]*Carp stew/i);
+      assert.equal(await tonight.locator('[data-request="root_ale"]').count(), 0);
+      assert.equal(await tonight.locator('[data-request="potato_stew"]').count(), 1);
+      await shot('cleared');
+      assert.deepEqual(errors, []);
+      return;
+    }
     const before = await page.evaluate(() => ({ ...window.__ph3d.me.pos }));
     await press(action);
-    const target = name === 'drink'
+    const target = item === 'root_ale'
       ? page.locator('.brewing-panel:visible [data-tap-recipe="root_ale"]')
       : page.locator('.cooking-panel:visible .cook-state.ready');
     await target.waitFor({ timeout: 90000 });
     assert.notDeepEqual(await page.evaluate(() => ({ ...window.__ph3d.me.pos })), before);
-    if (name === 'drink') {
+    if (item === 'root_ale') {
       await page.waitForFunction(() => document.activeElement?.dataset.tapRecipe === 'root_ale');
       assert.ok(await target.getByRole('button', { name: 'Brew', exact: true }).isEnabled());
     } else {

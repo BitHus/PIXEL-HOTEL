@@ -4,7 +4,7 @@
 
 **NOW**
 - [Studio handoff](team/STUDIO.md). Ship each verified bundle. Live c8ee3d60, client bc176ba01584d6f7, server 81a021ac, SAVE 69. The Sevenfold and mine pocket are already in the base.
-- Tavern first. RB4 and the eleven BIG-TAV-0 glass pieces passed local checks in c4a8e604. Tonight, the kitchen, the bar and the winter garland are in 8df25165. Next give met regulars a reminder of their requests. Check the other team?s Show Me work before touching the Caller.
+- Tavern first. RB4 and the eleven BIG-TAV-0 glass pieces passed local checks in c4a8e604. Tonight, the kitchen, the bar and the winter garland are in 8df25165. Food and drink requests now appear before favourites. Next show pending world finds. Check concurrent Show Me before touching the Caller.
 - [x] T14-2 dry tap. Open a remembered drink, walk to a matching barrel or its recipe, collect and carry the mugs back to the expected tap. An intentional unload clears the suggestion.
 - [x] PLAN-TAVERN-FEEL B preparation. Bar > Menu > More > Regulars. Prep a known guest's favourite for tonight. A meeting is never guaranteed.
 - [x] BIG-TAV-0 A garland clearance. Moving tall furniture clears and restores winter greenery. Wall decorations now lift over short obstructions and return. Full-height cabinets still need a clear wall.
