@@ -1,3 +1,4 @@
+2026-12-20 [Tavern] Open Build > Pieces to find curtains behind tall furniture. Pick up the cupboard and the curtains return. Tap the bag after picking something up to choose another piece.
 2026-12-20 [Tavern] Open Regulars to see which finds to bring. Keep them in your bag for a visit at a table. Your guest can still order supper.
 2026-12-20 [Tavern] Open Bar > Menu > More > Regulars to prepare a guest's request. Serve it and look again to see what they want next.
 2026-12-20 [Tavern] Watch the frog follow the innkeeper?s wave. Tap the next guest?s order while the first finishes drinking. Check the small ring or tick above a stove or barrel. Build, Catalog and Worlds sit below Menu.

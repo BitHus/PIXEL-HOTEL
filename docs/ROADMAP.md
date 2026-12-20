@@ -3,11 +3,11 @@
 ## NOW / NEXT / LATER / OWNER QUESTIONS (20 Dec; open items only, details below)
 
 **NOW**
-- [Studio handoff](team/STUDIO.md). Ship each verified bundle. Live 1d8a825e, client c7e9c4340441bd5e, server 81a021ac, SAVE 69. The Sevenfold and mine pocket are already in the base.
-- Tavern first. RB4 and the eleven BIG-TAV-0 glass pieces passed local checks in c4a8e604. Tonight, the kitchen, the bar and the winter garland are in 8df25165. Food and drink requests now appear before favourites. Next check cabinet clearance in current and old layouts. Check concurrent Show Me before touching the Caller.
+- [Studio handoff](team/STUDIO.md). Ship each verified bundle. Live 4cebae4c, client 051d32bfd9b9b580, server 81a021ac, SAVE 69. The Sevenfold and mine pocket are already in the base.
+- Tavern first. RB4 and the eleven BIG-TAV-0 glass pieces passed local checks in c4a8e604. Tonight, the kitchen, the bar and the winter garland are in 8df25165. Food and drink requests now appear before favourites. Next compare the fair prizes and trophies in the room. Check concurrent Show Me before touching the Caller.
 - [x] T14-2 dry tap. Open a remembered drink, walk to a matching barrel or its recipe, collect and carry the mugs back to the expected tap. An intentional unload clears the suggestion.
 - [x] PLAN-TAVERN-FEEL B preparation. Bar > Menu > More > Regulars. Prep a known guest's favourite for tonight. A meeting is never guaranteed.
-- [x] BIG-TAV-0 A garland clearance. Moving tall furniture clears and restores winter greenery. Wall decorations now lift over short obstructions and return. Full-height cabinets still need a clear wall.
+- [x] BIG-TAV-0 A garland clearance. Moving tall furniture clears and restores winter greenery. Wall decorations now lift over short obstructions and return. New hooks behind tall furniture are refused. Existing blocked decorations remain available in Pieces.
 - [x] First shift. Guide gift, next guest and table payment are distinct. Closing the bag no longer pulls the view away from the bar.
 - [x] BIG-TAV-1. Checked furniture and routes in seven layouts. All 44 seats reachable. Runner and rug fringes fit inside their tiles.
 - [x] Quiet kitchen. Keep working rings and ready ticks above stations. No arrows to offscreen stations. Build, Catalog and Worlds run down the right side. The bell sign keeps its touch area. One blue gem design connects incoming payments, the purse, catalog prices and the purchase slip. Keep the Q87 name and price rules.

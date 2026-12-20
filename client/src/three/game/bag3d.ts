@@ -32,7 +32,7 @@ export interface Bag3dHooks {
   gold(): number;
   /** ROOM DROPS: something was dropped (the drops view steps at once). */
   dropped(): void;
-  canOpenDrawer(): boolean;
+  canOpenDrawer(bag: boolean): boolean;
   /** The player came back from the GameAPI: level and wallet first, then the catalog refreshes, then onPlayer (the guides). */
   wallet(p: Player): void;
   onPlayer(p: Player): void;
@@ -79,7 +79,8 @@ export async function setupBag3d(h: Bag3dHooks) {
     pickTool: (id) => h.realm()?.select(id),
     ...(h.companion ? { companion: h.companion } : {}),
     dropped: h.dropped,
-    canOpenDrawer: h.canOpenDrawer,
+    canOpenDrawer: () => h.canOpenDrawer(true),
+    drawerOpened: () => { if (build.idleInTavern) build.build.set(false); },
     onPlayer: (p) => {
       h.wallet(p);
       const owned: Record<string, number> = {};
@@ -90,7 +91,7 @@ export async function setupBag3d(h: Bag3dHooks) {
     },
   });
   catalog = setupCatalog3d({
-    canUseHere: () => !h.realm()?.active && h.canOpenDrawer(),
+    canUseHere: () => !h.realm()?.active && h.canOpenDrawer(false),
     pinPurchase: id => inventory.pinPurchase(id),
     bagOutfit: h.bagOutfit,
     api, ui, panels, toast,

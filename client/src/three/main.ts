@@ -251,7 +251,7 @@ async function start(): Promise<void> {
     realm: () => realmRef,
     gold: () => gold,
     dropped: () => roomDrops.poke(),
-    canOpenDrawer: () => !mine.active && !crypt.active && !build.busy && !paint.active,
+    canOpenDrawer: (bag) => !mine.active && !crypt.active && (!build.busy || (bag && build.idleInTavern)) && !paint.active,
     wallet: (p) => {
       level = p.level;
       gold = p.wallet.gems;

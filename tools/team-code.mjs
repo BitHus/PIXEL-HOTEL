@@ -7,12 +7,12 @@ import { stdout, stdin } from 'node:process';
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)));
 const assignments = [
-  ['manager','Manager','client/src/three/tavern/tavernLife3d.ts','client/src/three/tavern/tavernPanels.ts','client/src/three/tavern/prepareFavourite.ts','tools/studio-check.mjs','tools/team-code.mjs','tools/team.mjs'],
-  ['release','Spelregels','shared/src/regularRemark.ts','shared/src/regularTouchesB.test.ts','client/src/three/tavern/tapBrew.ts','client/src/three/tavern/tapBrew.test.ts','client/src/three/tavern/garland.test.ts','client/src/three/tavern/prepareFavourite.test.ts'],
-  ['art','Vormgeving','client/src/three/tavern/winterGarland3d.ts','client/src/three/room/roomView.ts',...['bloomsCurios','chunky','chunky2','fishersRest','keepsakes','rareFinds'].map(s=>'client/src/three/models/'+s+'.ts')],
-  ['motion','Animatie','client/src/three/room/showcase3d.ts','client/src/three/room/plinthLift.test.ts','client/src/three/tavern/brewBubbles.ts','client/src/three/tavern/brewBubbles.test.ts'],
-  ['ui','Bediening','client/src/three/game/showcasePanel3d.ts','client/src/three/game/showcasePanel3d.css','client/src/ui/tapsPanel.ts','client/src/ui/brewingPanel.ts','client/src/ui/tapBrew.css','client/src/three/tavern/regulars3d.ts','client/src/three/tavern/tonight.ts','client/src/ui/panelPress.ts'],
-  ['tester','Speltests','tools/studio-play.mjs','e2e/tools/studio-plinth.mjs','e2e/tools/dry-play.mjs','e2e/tools/tonight-play.mjs'],
+  ['manager','Manager','client/src/three/room/roomView.ts','client/src/three/tavern/tavernLife3d.ts','client/src/three/tavern/tavernPanels.ts','client/src/three/tavern/prepareFavourite.ts','tools/studio-check.mjs','tools/team-code.mjs','tools/team.mjs'],
+  ['release','Spelregels','shared/src/placing.ts','shared/src/wallHook.test.ts','shared/src/regularRemark.ts','shared/src/regularTouchesB.test.ts','client/src/three/tavern/tapBrew.ts','client/src/three/tavern/tapBrew.test.ts','client/src/three/tavern/garland.test.ts','client/src/three/tavern/prepareFavourite.test.ts'],
+  ['art','Vormgeving','client/src/three/models/trophies.ts','client/src/three/models/clawShelf2.ts','client/src/three/tavern/winterGarland3d.ts','client/src/three/room/roomView.ts',...['bloomsCurios','chunky','chunky2','fishersRest','keepsakes','rareFinds'].map(s=>'client/src/three/models/'+s+'.ts')],
+  ['motion','Animatie','client/src/three/room/wallLift.test.ts','client/src/three/room/showcase3d.ts','client/src/three/room/plinthLift.test.ts','client/src/three/tavern/brewBubbles.ts','client/src/three/tavern/brewBubbles.test.ts'],
+  ['ui','Bediening','client/src/three/build/piecesList3d.ts','client/src/three/build/build3d.ts','client/src/three/game/showcasePanel3d.ts','client/src/three/game/showcasePanel3d.css','client/src/ui/tapsPanel.ts','client/src/ui/brewingPanel.ts','client/src/ui/tapBrew.css','client/src/three/tavern/regulars3d.ts','client/src/three/tavern/tonight.ts','client/src/ui/panelPress.ts'],
+  ['tester','Speltests','e2e/tools/cabinet-play.mjs','e2e/tools/find-play.mjs','tools/studio-play.mjs','e2e/tools/studio-plinth.mjs','e2e/tools/dry-play.mjs','e2e/tools/tonight-play.mjs'],
 ];
 const live = stdout.isTTY && stdin.isTTY && !process.argv.includes('--once');
 const cache = new Map();

@@ -185,6 +185,7 @@ export function setupBuild3d(h: Build3dHooks) {
       : {}),
     room: () => view.room,
     items: () => all,
+    wallCovered: (uid) => view.wallCovered(uid),
     select: (uid) => {
       if (!view.item(uid)) return;
       placer.cancel();
@@ -323,6 +324,8 @@ export function setupBuild3d(h: Build3dHooks) {
   function showActions(uid: number): void {
     const it = view.item(uid);
     if (!it) return;
+    const hint = view.wallCovered(uid) ? 'Hidden. Tap a clear wall or pick up.' : null;
+    menu.open(it.uid, getFurnitureType(it.typeId), canPickUp(it, all), hint);
     menu.setActions({ duplicate: nextInventoryUid(all, it.typeId) === null ? 'dim' : 'on', align: getFurnitureType(it.typeId).wall === true && !it.wallSide });
   }
 
@@ -330,7 +333,6 @@ export function setupBuild3d(h: Build3dHooks) {
   function selectItem(uid: number): void {
     const item = view.item(uid);
     if (!item) return;
-    menu.open(item.uid, getFurnitureType(item.typeId), canPickUp(item, all));
     showActions(uid);
     const seatLine = seatLineFor(view.room, all, item.uid); // K1: "Cosy: 9. Lovely at 16"
     if (seatLine) toast(seatLine);
@@ -492,6 +494,10 @@ export function setupBuild3d(h: Build3dHooks) {
     /** True while taps and presses belong to building (no walking). */
     get busy(): boolean {
       return build.on || placer.active;
+    },
+    /** The bag may take over idle tavern building after picking up a piece. */
+    get idleInTavern(): boolean {
+      return view.room.kind === 'shop' && build.on && !drag && !placer.active && menu.uid === null && !pieces.open;
     },
     /** A press went down; true = it is ours (a ghost or item drag). */
     press(s: Screen): boolean {

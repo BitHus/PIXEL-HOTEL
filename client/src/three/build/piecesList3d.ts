@@ -12,6 +12,7 @@ import { EMPTY_LINES } from '../../ui/emptyLines.ts';
 export interface PiecesListHooks {
   room(): Room;
   items(): readonly FurnitureItem[];
+  wallCovered(uid: number): boolean;
   /** Eases the camera to the piece and selects it. */
   select(uid: number): void;
   /** CS4: leave build mode and go to the castle square (absent = no link: the square is off). */
@@ -32,7 +33,8 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
   const button = el('button', 'pieces-btn');
   button.type = 'button';
   button.hidden = true;
-  button.append(el('span', 'pieces-glyph', '☰'), el('span', 'pieces-word', 'Pieces'));
+  const word = el('span', 'pieces-word', 'Pieces');
+  button.append(el('span', 'pieces-glyph', '☰'), word);
   button.setAttribute('aria-label', 'Pieces: every piece in this room');
   const box = el('div', 'pieces-list ui-panel');
   box.hidden = true;
@@ -49,9 +51,25 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
   let isOpen = false;
   /** The piece last jumped to, per type (the cycle). */
   const last = new Map<string, number>();
+  const covered = new Set<number>();
+
+  const updateCovered = () => {
+    const room = hooks.room().id;
+    const previous = new Set(covered);
+    covered.clear();
+    for (const piece of hooks.items()) {
+      if (piece.roomId !== room || !hooks.wallCovered(piece.uid)) continue;
+      covered.add(piece.uid);
+      if (!previous.has(piece.uid)) last.delete(piece.typeId);
+    }
+    const label = covered.size ? `Pieces · ${covered.size} hidden` : 'Pieces';
+    if (word.textContent === label) return;
+    word.textContent = label;
+    button.setAttribute('aria-label', covered.size ? label : 'Pieces: every piece in this room');
+  };
 
   const draw = (): void => {
-    const groups = groupPieces(hooks.items(), hooks.room().id);
+    const groups = groupPieces(hooks.items(), hooks.room().id, covered);
     title.textContent = `Pieces in this room (${groups.reduce((n, g) => n + g.uids.length, 0)})`;
     body.replaceChildren();
     if (groups.length === 0) body.append(el('div', 'pieces-empty', EMPTY_LINES.pieces));
@@ -64,7 +82,12 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
       const at = last.get(g.typeId);
       const idx = at === undefined ? -1 : g.uids.indexOf(at);
       const count = g.uids.length > 1 ? (idx >= 0 ? `${idx + 1}/${g.uids.length}` : `×${g.uids.length}`) : '';
-      row.append(img, el('span', 'pieces-name', g.name), el('span', 'pieces-count', count));
+      const badge = el('span', 'pieces-count', count);
+      if (g.hidden) {
+        if (count) badge.append(el('br'));
+        badge.append(`${g.hidden} hidden`);
+      }
+      row.append(img, el('span', 'pieces-name', g.name), badge);
       row.addEventListener('click', () => {
         const uid = nextPiece(g, at ?? null);
         last.set(g.typeId, uid);
@@ -89,7 +112,11 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
     box.hidden = !on;
     button.classList.toggle('on', on);
     button.setAttribute('aria-expanded', String(on));
-    if (on) draw();
+    if (on) {
+      updateCovered();
+      draw();
+      if (covered.size) body.scrollTop = 0;
+    }
   };
   button.addEventListener('click', () => setOpen(!isOpen));
   x.addEventListener('click', () => setOpen(false));
@@ -107,9 +134,13 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
     },
     setBuild(on) {
       button.hidden = !on;
-      if (!on) setOpen(false);
+      if (on) updateCovered();
+      else setOpen(false);
     },
     close: () => setOpen(false),
-    refresh: () => isOpen && draw(),
+    refresh() {
+      if (!button.hidden) updateCovered();
+      if (isOpen) draw();
+    },
   };
 }

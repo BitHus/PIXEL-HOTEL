@@ -1,3 +1,4 @@
+20 Dec studio. Live 4cebae4c with requested finds, client 051d32bfd9b9b580, server 81a021ac, SAVE 69. HTTP 200 and Play on 360px. Local desktop and touch tested with staged visits.
 20 Dec studio. Live 1d8a825e, client c7e9c4340441bd5e, server 81a021ac, SAVE 69. First payment and exact orders passed locally on desktop and emulated touch. Live Play reached character creation.
 20 Dec studio. Live c8ee3d60, client bc176ba01584d6f7, health 200, server 81a021ac, SAVE 69. Next bundle covers first service, the frog, station marks, right column, wall pieces and rugs.
 20 Dec studio. Local hall fire and listening preview. 12,260 tests plus typecheck and build passed. No deployment. See docs/team/STUDIO.md for the combined batch.

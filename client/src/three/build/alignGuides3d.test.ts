@@ -61,4 +61,13 @@ describe('groupPieces', () => {
     expect(nextPiece(g, 2)).toBe(3);
     expect(nextPiece(g, 3)).toBe(2);
   });
+  it('finds a covered hook first and still cycles through visible copies', () => {
+    const walls = [...items, item(10, 'wall_torch', 0, 0), item(11, 'wall_torch', 0, 0)];
+    const groups = groupPieces(walls, 1, new Set([11, 8, 9]));
+    expect(groups[0]).toMatchObject({ typeId: 'wall_torch', hidden: 1, uids: [11, 10] });
+    expect(groups.reduce((sum, group) => sum + group.hidden, 0)).toBe(1);
+    expect(nextPiece(groups[0]!, null)).toBe(11);
+    expect(nextPiece(groups[0]!, 11)).toBe(10);
+    expect(groupPieces(walls, 1).find(g => g.typeId === 'wall_torch')).toMatchObject({ hidden: 0, uids: [10, 11] });
+  });
 });

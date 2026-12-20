@@ -2,7 +2,7 @@
 // Any room kind uses it (tavern, hotel, cellar; farm and lake later): setRoom swaps the whole room in place. Picking: which item, floor
 // point, surface top or back-wall point is under a ray. Wall items hide with their wall when it is cut away. No rules here.
 import * as THREE from 'three';
-import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
+import { getFurnitureType, hasOnOff, inStaffZone, isPublicRoomId, kitchenZone, staffZones, topRect, wallHookBlocked, wallRuns, WALL_SIDES, type AvatarLook, type FurnitureItem, type Point, type Rect, type Room, type WallRun, type WallSide } from '@pixel-hotel/shared';
 import { dropFlames, U } from '../kit.ts';
 import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
@@ -128,6 +128,8 @@ export class RoomView3d {
   }
   private readonly avatarPx = { x: 0, y: 0 };
   private hidden = new Set<number>();
+  /** Covered decorations stay in Build > Pieces even when the cupboard takes the tap. */
+  private coveredWall = new Set<THREE.Group>();
   private wallsShow = true;
   /** FP1: which wall sides show now (not cut away); wall pieces hide with their own wall. */
   private readonly sideShows: Record<WallSide, boolean> = { back: true, front: false, left: true, right: true };
@@ -241,6 +243,7 @@ export class RoomView3d {
 
   /** TAVERN LOOK 13 DEC (plan S3): the room shell's shelves and pans step aside for every placed wall item (its model's box). */
   private shellYield(): void {
+    this.coveredWall.clear();
     if (!this.world.shellYield && this.world.shellKey === undefined) return;
     // A previous fit was temporary. Recheck the player's chosen height before merging the wall batch.
     for (const m of this.models.values()) if (m.wall) m.model.position.y = m.placedY;
@@ -251,7 +254,14 @@ export class RoomView3d {
     // TAVERN CLUTTER 18 DEC (owner: things stood inside each other): every other FLOOR piece counts too, tagged floor: the shelves, pegs, pans
     // and hung food fold away behind it and the bread oven gives way, so no built-in prop stands inside a placed piece.
     const boxes = [...this.models.values()].map((m) => ({ b: new THREE.Box3().setFromObject(m.model, true), floor: !yieldsTo(m), wall: m.wall, model: m.model }));
-    if (this.room.kind === 'shop') liftWallDecor(boxes);
+    if (this.room.kind === 'shop') {
+      liftWallDecor(boxes);
+      // A low barrel may overlap a curtain's bounding box. Only hide hooks the placement rule would refuse.
+      for (const item of this.items) {
+        const m = this.models.get(item.uid);
+        if (m?.wall && wallHookBlocked(this.room, this.items, item, m.typeId)) this.coveredWall.add(m.model);
+      }
+    }
     const items = boxes.filter(({ b }) => !b.isEmpty()).map(({ b, floor }) => ({ minX: b.min.x, maxX: b.max.x, minY: b.min.y, maxY: b.max.y, minZ: b.min.z, maxZ: b.max.z, ...(floor ? { floor: true } : {}) }));
     // T13C-1: the fixed shell parts (kitchen hearth, cellar ribs and casks) are laid out round the wall items: rebuild when that changes.
     if (this.world.shellKey !== undefined && shellPlanKey(shellPlan(this.room, items)) !== this.world.shellKey) {
@@ -305,8 +315,14 @@ export class RoomView3d {
     return this.sideShows[side];
   }
 
+  /** Build > Pieces can explain a blocked hook independently of camera rotation and dragging. */
+  wallCovered(uid: number): boolean {
+    const piece = this.models.get(uid);
+    return !!piece?.wall && this.coveredWall.has(piece.model);
+  }
+
   private applyVisibility(): void {
-    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || this.sideShows[m.side]);
+    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || (this.sideShows[m.side] && !this.coveredWall.has(m.model)));
     // KITCHEN APART step 2: a door hides with its own wall (a west-wall door: userData.wallSide 'left', doors3d.ts), else with the back walls.
     // DOORS D1: the light mats lie on the floor (userData.onFloor) and always show.
     for (const d of this.doors.children) d.visible = d.userData.onFloor ? true : d.userData.wallSide ?this.sideShows[d.userData.wallSide as WallSide] : this.wallsShow;
@@ -352,7 +368,7 @@ export class RoomView3d {
         // A piece that was a fade candidate before a tilt: merge its solid look, never a see-through copy.
         if (mesh.userData.solidMat) mesh.material = mesh.userData.solidMat as THREE.Material;
       }
-      if (!this.hidden.has(uid)) (m.wall ? wall[m.side] : floor).push(...meshes);
+      if (!this.hidden.has(uid) && !this.coveredWall.has(m.model)) (m.wall ? wall[m.side] : floor).push(...meshes);
     }
     const lite = this.lite();
     mergeInto(floor, this.batchFloor, lite);

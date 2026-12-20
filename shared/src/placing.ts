@@ -8,6 +8,7 @@
 // Pure functions on plain data.
 
 import {
+  footprintRect,
   footprintSize,
   getFurnitureType,
   moveItem,
@@ -23,12 +24,12 @@ import {
   type MoveTo,
   type Placement,
 } from './furniture.ts';
-import { WALL_BAND } from './config.ts';
+import { BUILD_CELL, WALL_BAND } from './config.ts';
 import { planSideWall, snapFreeCentre, snapTo, type SideWall, type SnapMode } from './freePlace.ts';
 import { nextRot, normRot } from './placeFreeRule.ts';
-import { wallHeightOf } from './wallFaces.ts';
+import { wallHeightOf, wallSpanOf } from './wallFaces.ts';
 import type { Room } from './room.ts';
-import type { Facing, FurnitureItem, Point } from './types.ts';
+import type { Facing, FurnitureItem, FurnitureType, Point } from './types.ts';
 
 export interface PlacingSession {
   typeId: string;
@@ -80,6 +81,48 @@ export function moveGhost(s: PlacingSession, center: Point): PlacingSession {
   return { ...s, center };
 }
 
+// The sprite height includes the floor. Use the actual top of shelving, plus pieces
+// reaching 1.8 cells or more above the floor without a high usable top (18 Dec tavern audit).
+const tallSilhouettes = new Set([
+  'stall_table', 'bone_throne', 'sunken_throne', 'stove', 'heartwood_throne', 'bonbon_shelf',
+  'lollipop_lamp', 'grand_jelly_throne', 'shard_obelisk', 'folding_screen', 'stone_fireplace',
+  'lantern_post', 'glass_cabinet', 'brick_pillar', 'claw_cabinet', 'midwinter_lantern_post',
+  'garden_well', 'pumpkin_scarecrow', 'rose_arch', 'pot_belly_stove', 'moonveil_screen',
+  'nightpearl_orrery', 'ancestor_shrine', 'royal_bone_harp', 'kings_heart_jar', 'diamond_prism',
+  'golden_oak', 'banner_stand', 'hunters_table', 'coat_rack', 'lord_chair',
+]);
+
+/** A tall floor piece against a tavern wall needs a clear strip behind it. */
+export function blocksWallHook(type: FurnitureType): boolean {
+  return type.blocks && !type.wall && ((type.top?.h ?? 0) >= 1.6 * BUILD_CELL || tallSilhouettes.has(type.id));
+}
+
+/** Check only new hooks in the tavern. Loading, cancelling and keeping an old hook stay valid. */
+function checkWallHook(room: Room, items: readonly FurnitureItem[], s: PlacingSession, plan: Placement, types: FurnitureLookup): Placement {
+  if (!plan.ok || room.kind !== 'shop') return plan;
+  const old = s.origin;
+  if (s.uid !== null && old?.roomId === room.id && old.x === plan.x && old.y === plan.y && old.wallSide === plan.wallSide && (old.z ?? 0) === (plan.z ?? 0)) return plan;
+  return wallHookBlocked(room, items, plan, s.typeId, types) ? { ...plan, ok: false } : plan;
+}
+
+/** Use the same footprint for the preview and an existing decoration in an old room. */
+export function wallHookBlocked(room: Room, items: readonly FurnitureItem[], hook: Pick<FurnitureItem, 'x' | 'y' | 'wallSide' | 'z'>, typeId: string, types: FurnitureLookup = getFurnitureType): boolean {
+  if (room.kind !== 'shop') return false;
+  const span = wallSpanOf(room, hook, types(typeId));
+  if (!span) return false;
+  const across = span.side === 'back' || span.side === 'front';
+  for (const item of items) {
+    if (item.roomId !== room.id || item.onItemUid !== null) continue;
+    const type = types(item.typeId);
+    if (!blocksWallHook(type)) continue;
+    const r = footprintRect(item, type);
+    const edge = span.side === 'back' ? r.y : span.side === 'front' ? r.y + r.h : span.side === 'left' ? r.x : r.x + r.w;
+    const from = across ? r.x : r.y;
+    if (edge === span.line && from < span.to && from + (across ? r.w : r.h) > span.from) return true;
+  }
+  return false;
+}
+
 /** The ghost turns to the next facing (it may become invalid: then it shows red). FP1: a placeFree piece turns one 15 degree step (a quarter turn with `quarter`: Snap to grid). */
 export function rotateGhost(s: PlacingSession, types: FurnitureLookup = getFurnitureType, quarter = false): PlacingSession {
   const t = types(s.typeId);
@@ -96,10 +139,17 @@ export function planGhost(room: Room, items: readonly FurnitureItem[], s: Placin
   const type = types(s.typeId);
   const fd = footprintSize(type, s.facing).d;
   const others = items.filter((i) => i.uid !== s.uid);
+  // Picking up a hook set with Shift must not move it to the current grid.
+  // Preserve pixel precision only while the ghost still targets its original hook.
+  const old = s.origin;
+  if (type.wall && room.kind === 'shop' && s.uid !== null && old?.roomId === room.id && s.side === old.wallSide) {
+    const center = footprintCenter(old, s.typeId, types);
+    if (s.center.x === center.x && s.center.y === center.y && (!s.side || s.mid === (old.z ?? 0) + wallHeightOf(type) / 2)) snap = false;
+  }
   if (type.wall && s.side) {
     // FP1: a side or front wall.
     const p = planSideWall(room, others, type, s.side, s.center, s.mid ?? wallHeightOf(type) / 2, snap, types);
-    return { x: p.x, y: p.y, facing: s.facing, onItemUid: null, ok: p.ok, wallSide: p.wallSide, z: p.z };
+    return checkWallHook(room, others, s, { ...p, facing: s.facing, onItemUid: null }, types);
   }
   if (type.placeFree && !type.wall) {
     // FP1 small decor: the ghost follows the pointer freely (4 px snap, 1 px with Shift, cell middles with Snap to grid): onto the top under it, else the floor.
@@ -113,7 +163,8 @@ export function planGhost(room: Room, items: readonly FurnitureItem[], s: Placin
   // OA-10: a wall item's centre follows the pointer, so its anchor (bottom) is half its height lower.
   const y = cell ? cell.y : snapTo(s.center.y + (type.wall ? Math.min(type.height, WALL_BAND) : fd) / 2, snap);
   const carrying = s.origin !== null && s.uid !== null && ridersOf(items, s.uid).length > 0;
-  return planPlacement(room, others, type, x, y, s.facing, carrying, types, snap !== false);
+  const plan = planPlacement(room, others, type, x, y, s.facing, carrying, types, snap !== false);
+  return type.wall ? checkWallHook(room, others, s, plan, types) : plan;
 }
 
 /**

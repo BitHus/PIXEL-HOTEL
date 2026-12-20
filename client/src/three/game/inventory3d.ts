@@ -47,6 +47,7 @@ export interface Inventory3dHooks {
   dropped?(): void;
   /** May the inventory drawer open now (no run owns the screen, not placing or painting)? Default yes. */
   canOpenDrawer?(): boolean;
+  drawerOpened?(): void;
   /** THE BLOCK REALM: true while every block and seed works where the player is (no room kind greys them out). */
   anywhere?(): boolean;
   /**
@@ -392,6 +393,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       && !(browsing() && h.ui.querySelector('dialog[open], .confirm-shade')),
     changed: (open) => {
       if (!open) return;
+      h.drawerOpened?.();
       h.ui.classList.add('bag-used');
       if (panels.open !== 'beach') panels.close();
       // Collect can change dishes and mugs without a wallet change or a successful carry.
