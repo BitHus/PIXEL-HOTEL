@@ -1,3 +1,8 @@
+## CALM SCREEN 20 DEC (ui ui/calm-screen-20dec; owner shot owner-photos-20dec/tavern-clutter.jpeg + TESTER-20DEC-CLARITY.md; NOTES CALM SCREEN 20 DEC)
+- [x] Owner: too much on screen. One text at a time (speech waits for toast / guide card / pour), pour focus mode, compass only when turned, bell hint until learned, corner stack Worlds + Build 46 px (Catalog via coins + Menu), empty tray hidden, quiet empty hotbar cells, no fine-tap count, far info dots fade.
+- [x] Tester 1, 2 (partly), 5, 13: busy bar badges; one speaking order card ('Tap to pour' / 'Tap to serve'), no face / tick / '!'; the '6' over the taps gone.
+- [ ] Tester 8 camera closer on phones (empty top band): camera owner. Tester 9 land door sign: 3D art. Toasts that repeat the guide or meter: needs tagging per source.
+
 ## TESTER 19 DEC ROUND 3 (coder fix/round3-19dec; notes C:/Users/ajren/pixel-hotel-team/TESTER-19DEC-ROUND3.md; H1 + M5 jewel looks/icons by the art worker)
 - [x] M1 (game/travelMap3d.ts PARK_PIN 36/28 -> 24/28; travelLabels.test.ts) CAUSE: the park word had no room under its cloud (the tavern picture) or over it (the castle), so it went to the side over the castle's road. FIX: the pin moved west; its word fits right under it at 412 and 360 (test).
 - [x] M2 (game/progress3d.ts squarePin) CAUSE: travelGuide only pins land steps off the square; the 'square' step (target = the Worlds button) set no pin, so the map glowed nothing. FIX: the 'square' step pins 'square' off the square (Castle Square pin + Go there pulse).

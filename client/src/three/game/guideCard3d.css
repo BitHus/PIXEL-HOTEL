@@ -235,3 +235,9 @@ body.in-crypt3d #ui .g2.ui-panel, body.in-mine3d #ui .g2.ui-panel { display: non
 #ui .g2.pinned.g2-turn.ui-panel { flex-wrap: nowrap; max-width: min(240px, calc(100vw - 16px - 72px)); }
 #ui .g2.pinned.g2-turn .g2-short { flex: 0 1 auto; }
 #ui .g2.pinned.g2-turn .g2-gesture { margin: 0; }
+
+/* CALM SCREEN 20 DEC (owner phone shot: guide pill, toast and a speech line all at once): ONE text has the floor. While a toast shows
+   (#ui.toast-lane) the folded guide pill's words step back (dimmed, nothing moves; the frog disc stays) and come back when the toast is
+   gone; a regular's speech line waits meanwhile (tavern/lineTurn.ts). A guide pill that glows (the guide needs it now) stays full. */
+#ui .g2.pinned .g2-short { transition: opacity 0.25s ease-out; }
+#ui.toast-lane .g2.pinned:not(.g2-glow) .g2-short { opacity: 0.35; }

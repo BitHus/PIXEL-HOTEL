@@ -26,6 +26,8 @@
   white-space: nowrap;
 }
 #ui .hud3d-sign:not(.on) .hang-bell-hint { display: none; }
+/* CALM SCREEN 20 DEC: once the bell was rung on this device the hint is learned (hud.ts learnBell). */
+#ui .hang-bell-hint.learned { display: none; }
 
 #ui .hang-board {
   --chain: calc(16px + env(safe-area-inset-top));

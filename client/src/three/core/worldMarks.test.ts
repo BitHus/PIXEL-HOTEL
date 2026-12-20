@@ -111,11 +111,17 @@ describe('motion and opacity', () => {
   it('reduced motion = nothing moves', () => {
     for (const tier of ['guide', 'ready', 'busy', 'info'] as const) expect(markMotion({ tier, look: 'tick' }, true)).toBe('none');
   });
-  it('only a busy ring fades when the avatar is far', () => {
+  it('a busy ring fades when the avatar is far', () => {
     expect(markOpacity({ tier: 'busy' }, MARK_FAR_PX + 1)).toBe(MARK_FAR_OPACITY);
     expect(markOpacity({ tier: 'busy' }, MARK_FAR_PX)).toBe(1);
     expect(markOpacity({ tier: 'busy' }, null)).toBe(1);
     expect(markOpacity({ tier: 'ready' }, 9999)).toBe(1);
+  });
+  it('CALM SCREEN 20 DEC: a far info dot fades too; orders and the guide stay full', () => {
+    expect(markOpacity({ tier: 'info', look: 'dot' }, MARK_FAR_PX + 1)).toBe(MARK_FAR_OPACITY);
+    expect(markOpacity({ tier: 'info', look: 'dot' }, MARK_FAR_PX)).toBe(1);
+    expect(markOpacity({ tier: 'info', look: 'order' }, 9999)).toBe(1);
+    expect(markOpacity({ tier: 'guide', look: 'pointer' }, 9999)).toBe(1);
   });
 });
 

@@ -5,7 +5,8 @@
 // your bag". The step now has a phase per sub-state (decoratePhase) with its own words and mark, right again after Cancel.
 import type { GuideV2Target } from '@pixel-hotel/shared';
 
-const CATALOG: GuideV2Target = { kind: 'hudButton', button: 'catalog' };
+// CALM SCREEN 20 DEC: the Catalog disc left the right column; the gem pill (coins) opens the catalog, so the buy phase marks it.
+const CATALOG: GuideV2Target = { kind: 'hudButton', button: 'gems' };
 const BAG: GuideV2Target = { kind: 'hudButton', button: 'hotbar' };
 const BUILD: GuideV2Target = { kind: 'hudButton', button: 'build' };
 
@@ -57,7 +58,7 @@ export function tavernPieceCount(roomKind: string, items: readonly { typeId: str
 export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag', short: 'Go to the tavern' } as const;
 
 /** FIRST HOUR 18 DEC: the 'buy' line: the Catalog's First buys tile and its cheapest piece (the candle stand, any tavern piece ticks). */
-export const DECORATE_BUY = { line: 'Tap Catalog, First buys, then the candle stand', short: 'Buy a candle' } as const;
+export const DECORATE_BUY = { line: 'Tap your coins, First buys, the candle stand', short: 'Buy a candle' } as const;
 
 /** True when the step's line is the 'go into the tavern' one: a piece in the bag (no ghost out) while away from the tavern. */
 export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {

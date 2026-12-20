@@ -28,6 +28,8 @@ export interface CameraRig {
   readonly freeLooking: boolean;
   /** The yaw now (the compass reads it). */
   readonly yaw: number;
+  /** CALM SCREEN 20 DEC: the first view's yaw (what resetYaw turns back to); the compass shows only while the view is turned off it. */
+  readonly homeYaw?: number;
   /** The Settings 'Camera: Snap to quarters' just turned on: settle on a quarter. */
   snapNow(): void;
   /** The pointer drags the room sideways by dx CSS px: it turns with it until dragEnd. */
@@ -273,6 +275,9 @@ export function createCameraRig(start: { x: number; z: number }): CameraRig {
       ownYaw = null;
       yawCtl.snapNow();
       keep();
+    },
+    get homeYaw() {
+      return homeYaw ?? ISO_YAW0;
     },
     get yaw() {
       return yawCtl.yaw;

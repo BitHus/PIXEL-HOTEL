@@ -54,14 +54,12 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     const m = stationMark(r.uid, r.state, r.fill);
     if (m) out.push(m);
   }
-  const tagged = new Set<number>();
   for (const t of i.tags) {
     if (t.kind === 'stove') {
       const m = stationMark(t.uid, 'ready', 1);
       if (m) out.push(m);
       continue;
     }
-    tagged.add(t.uid);
     const m = stockMark({ uid: t.uid, level: t.level === 'empty' ? 'empty' : 'low', count: t.count, near: i.near(t.uid), name: t.kind === 'tap' ? 'Tap' : 'Hatch' });
     // The count belongs to the lowest slot. An empty tag can remember a previous dish.
     if (m && t.kind === 'hatch' && t.level === 'low' && t.item && m.count) {
@@ -71,16 +69,8 @@ export function tavernMarks(i: TavernMarkInput): WorldMark[] {
     if (m && t.kind === 'tap' && m.count) identifyDrink(m, tapStock(i.taps, t.uid).icon);
     if (m) out.push(m);
   }
-  // A tap stand that is fine shows its count only while the avatar stands at the taps.
-  for (const uid of i.tapStands) {
-    if (tagged.has(uid) || !i.near(uid)) continue;
-    const stock = tapStock(i.taps, uid);
-    const m = stockMark({ uid, level: 'ok', count: stock.count, near: true, name: 'Tap' });
-    if (m) {
-      identifyDrink(m, stock.icon);
-      out.push(m);
-    }
-  }
+  // CALM SCREEN 20 DEC (owner phone shot: a '6' floated over the taps): a tap stand that is fine shows NOTHING, also while the avatar
+  // stands there (the tap card and the bar panel keep the counts); low and empty still say so above.
   for (const o of i.orders) out.push(orderMark(o.guestId, o.item, o.served, o.patience));
   return oneMarkPerThing(out);
 }

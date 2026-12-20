@@ -98,3 +98,13 @@ body.in-mine3d #ui .rot3d {
 #ui:has(.pieces-btn:not([hidden])) .rot3d {
   visibility: hidden;
 }
+
+/* CALM SCREEN 20 DEC (owner phone shot): at the first view the compass has nothing to do, so it fades away (rotateControl3d.ts
+   rot3d-home); it fades back in as soon as the view is turned. The guide can still mark it (g2-glow / g2-hl keep it). */
+#ui .rot3d .rot3d-compass {
+  transition: opacity 0.25s ease-out;
+}
+#ui .rot3d.rot3d-home .rot3d-compass:not(.g2-glow):not(.g2-hl) {
+  opacity: 0;
+  pointer-events: none;
+}

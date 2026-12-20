@@ -321,3 +321,20 @@
     animation: none;
   }
 }
+
+/* CALM SCREEN 20 DEC (tester clarity test 20 Dec, 55-57-pour: about ten things at once while pouring): POURING IS A FOCUS MODE. While the
+   pour meter shows, only the meter, the tray and the order cards stay: the folded guide pill, the corner stack, the compass and plain
+   good / info toasts step away (a toast with a button and a refusal still show; nothing moves, they fade back after); a regular's speech
+   line waits (tavern/lineTurn.ts via regulars3d.ts). */
+#ui .g2.pinned.ui-panel,
+#ui .hud3d-col:not(.run3d-corner),
+#ui .rot3d {
+  transition: opacity 0.2s ease-out;
+}
+#ui:has(.pour3d:not([hidden])) .g2.pinned.ui-panel:not(.g2-glow),
+#ui:has(.pour3d:not([hidden])) .hud3d-col:not(.run3d-corner),
+#ui:has(.pour3d:not([hidden])) .rot3d,
+#ui:has(.pour3d:not([hidden])) .toast.ui-hud:not(.toast-chip):not(.toast-warn) {
+  opacity: 0;
+  pointer-events: none;
+}

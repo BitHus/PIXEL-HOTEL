@@ -8,7 +8,7 @@
 import { TRAY_MAX, type MaterialId, type OrderChip } from '@pixel-hotel/shared';
 import { el } from './dom.ts';
 import { materialIconUrl } from './itemIcon.ts';
-import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipMood, chipShort, chipTitle, chipVerb, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
+import { MATCHING_NEXT, ORDERS_LEARN_CAP, bestGuestForTrayItem, cardsThatFit, chipLeadWord, chipMood, chipTitle, chipVerb, leadChip, matchingOrder, perfectReady, showGrabAll, showServeAll, trayBlockWidth, visibleOrders } from './ordersStripLogic.ts';
 import './ordersStrip.css';
 import './ordersCards.css';
 
@@ -247,10 +247,13 @@ export function createOrdersStrip(
         s.button.classList.toggle('matching-order', learning && matchingOrder(c, chips));
         s.button.title = (targets.has(c) ? 'Mixed round · ' : '') + (c === next ? 'Serve next · ' : '') + chipTitle(c);
         // SERVE 17 DEC: the everyday cards wear one short state word each (Pour / Going / Hold / Serve), the next ready one 'Next'.
-        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : chipShort(c);
-        if (c === next) verbText = learning ? (s.button.classList.contains('matching-order') ? MATCHING_NEXT : `Next · ${verbText}`) : 'Next';
+        // CALM SCREEN 20 DEC: the everyday row has ONE speaking card (the next to serve, else the first) saying what a tap does
+        // ('Tap to pour' / 'Tap to serve' / 'Hold to pour'); the other cards wear no word.
+        let verbText = learning && learn ? chipVerb(c, learn.name(c.item), chips) : c === leadChip(chips, next) ? chipLeadWord(c) : '';
+        if (learning && c === next) verbText = s.button.classList.contains('matching-order') ? MATCHING_NEXT : `Next · ${verbText}`;
         if (s.verb.textContent !== verbText) s.verb.textContent = verbText;
-        s.verb.hidden = false;
+        s.verb.hidden = verbText === '';
+        s.button.classList.toggle('lead', !learning && verbText !== '');
       });
       // ORDERS UI 9 DEC: the tray is a wooden tray with TRAY_MAX sockets: the mugs on it (a tap hands one over), the empty sockets show the
       // room left; a mug that just landed drops in; a perfect pour wears a gold star (it tips). In the everyday row the tray always shows
@@ -274,7 +277,9 @@ export function createOrdersStrip(
         for (let i = tray.length; i < max; i++) trayIcons.appendChild(el('span', 'orders-socket'));
       }
       root.classList.toggle('ev', !learning);
-      trayEl.hidden = tray.length === 0 && (learning || allChips.length === 0);
+      // CALM SCREEN 20 DEC (owner phone shot: a big EMPTY tray box): the tray shows only while a mug or plate is on it (its room is still
+      // kept in the row's width sum above, so the cards do not need to fit again when the first mug lands).
+      trayEl.hidden = tray.length === 0;
       trayEl.classList.toggle('empty', tray.length === 0);
       trayEl.classList.toggle('full', tray.length >= max);
       putBack.hidden = tray.length === 0;
