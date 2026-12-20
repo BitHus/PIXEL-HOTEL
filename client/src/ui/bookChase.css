@@ -1,0 +1,70 @@
+/* RB10 CHASE + RB11 TREASURE in the Book (bookPanel.ts collectBox): Lantern Dark. One dark well with a line per part (round box, name,
+   count on the right); a finished part has a green ticked box and steps back, so the open ones stand out. Buttons 44 px, side by side
+   or stacked. The chased card wears a gold ring and a small pennant. */
+#ui .book-panel .book-sheet .book-chase {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 10px -42px 0 0; /* past the close disc's column: the sheet's right padding is only for the disc */
+  padding: 8px 8px 6px;
+  border-radius: var(--r-s, 8px);
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-lit, #3a4466);
+  font-size: 13px;
+  line-height: 1.3;
+  text-align: left;
+}
+#ui .book-panel .book-chase-title { margin-bottom: 4px; color: var(--ui-accent, #feae34); font-size: 14px; }
+#ui .book-panel .book-chase-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 24px;
+  padding: 2px 4px;
+  border-radius: 4px;
+  color: var(--ui-text, #ead4aa);
+}
+#ui .book-panel .book-chase-part:nth-child(odd) { background: rgba(58, 68, 102, 0.35); }
+#ui .book-panel .book-chase-part::before {
+  content: '';
+  flex: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--ui-muted, #8b9bb4);
+}
+#ui .book-panel .book-chase-name { flex: 1; min-width: 0; overflow-wrap: break-word; }
+#ui .book-panel .book-chase-count { flex: none; min-width: 52px; text-align: right; white-space: nowrap; color: #ffffff; font-variant-numeric: tabular-nums; }
+#ui .book-panel .book-chase-part.done { color: var(--ui-muted, #8b9bb4); }
+#ui .book-panel .book-chase-part.done::before {
+  content: '\2713';
+  display: grid;
+  place-items: center;
+  background: #3e8948;
+  box-shadow: inset 0 0 0 1px #63c74d;
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 1;
+}
+#ui .book-panel .book-chase-part.done .book-chase-count { color: #63c74d; }
+
+#ui .book-panel .book-collect-acts { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px -42px 0 0; }
+#ui .book-panel .book-collect-acts .btn { flex: 1 1 130px; min-height: 44px; margin: 0; padding: 6px 10px; line-height: 1.2; white-space: normal; }
+#ui .book-panel .book-collect-acts .book-chase-btn { box-shadow: inset 0 0 0 2px var(--ui-accent, #feae34); color: var(--ui-accent, #feae34); }
+#ui .book-panel .book-treasure-note { margin-top: 6px; color: #f6757a; font-size: 13px; text-align: left; }
+
+#ui .book-panel .book-card.book-chased { position: relative; box-shadow: 0 0 0 2px var(--ui-accent, #feae34), 0 0 8px rgba(254, 174, 52, 0.45); }
+#ui .book-panel .book-card.book-chased::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: 8px;
+  width: 10px;
+  height: 16px;
+  background: #e43b44;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 68%, 0 100%);
+  pointer-events: none;
+}
+/* 'Chasing: 2 of 10 parts in' is longer than a card is wide: it wraps instead of ending in dots. */
+#ui .book-panel .book-card.book-chased .book-status { white-space: normal; overflow: visible; line-height: 1.25; }

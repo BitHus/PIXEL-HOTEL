@@ -139,3 +139,31 @@
   color: var(--ui-muted, #8b9bb4);
   font-size: var(--fs-xs);
 }
+
+/* RB11 the one treasure: its own plaque above the feats, a cut jewel instead of the star, the name in its rank colour
+   (rarity.css gives rare and better their sparkle). */
+.pc3d-feat.pc3d-treasure {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: 6px;
+  margin: 0 0 4px;
+  padding: 5px 8px;
+  border-radius: var(--r-s, 8px);
+  background: var(--ui-cell, #181425);
+  box-shadow: inset 0 0 0 1px var(--ui-accent, #feae34), inset 0 1px 6px rgba(254, 174, 52, 0.25);
+  color: var(--ui-muted, #8b9bb4);
+}
+.pc3d-feat.pc3d-treasure:last-child { margin-bottom: 0; }
+.pc3d-feat.pc3d-treasure::before {
+  content: '';
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin: 0;
+  background: linear-gradient(135deg, #ffffff 0 30%, #2ce8f5 30% 62%, #0099db 62%);
+  clip-path: polygon(22% 8%, 78% 8%, 100% 38%, 50% 96%, 0 38%);
+}
+.pc3d-treasure-name { font-size: 15px; }
+/* The shadow of .rank-name.rank-legendary (ui.css) would show through rarity.css's clear fill and turn the rainbow black. */
+.pc3d-feat .pc3d-treasure-name.rk-name { text-shadow: none; }

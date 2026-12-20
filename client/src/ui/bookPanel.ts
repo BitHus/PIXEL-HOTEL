@@ -89,6 +89,7 @@ import {
 import './bookTrophies.css';
 import './bookSilhouette.css';
 import { discoverySheet, knownMixes, mixChecklist, relatedMixes } from './bookMixes.ts';
+import './bookChase.css';
 import './bookMixes.css';
 import { landCardFacts, landCardStatus } from './bookLandText.ts';
 import { el, textButton } from './dom.ts';
@@ -317,7 +318,13 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     if (parts) {
       const box = el('div', 'panel-info book-chase');
       box.append(el('div', 'book-chase-title', chaseStatus(parts)));
-      for (const part of parts) box.append(el('div', `book-chase-part${part.have >= part.need ? ' done' : ''}`, chasePartLine(part)));
+      for (const part of parts) {
+        // the name and the count apart, so the counts line up on the right (bookChase.css)
+        const text = chasePartLine(part), count = `${part.have} / ${part.need}`;
+        const row = el('div', `book-chase-part${part.have >= part.need ? ' done' : ''}`);
+        row.append(el('span', 'book-chase-name', text.slice(0, -count.length).trim()), ' ', el('span', 'book-chase-count', count));
+        box.append(row);
+      }
       out.push(box);
     }
     const acts = el('div', 'book-collect-acts');
