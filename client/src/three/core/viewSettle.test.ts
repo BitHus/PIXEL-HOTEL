@@ -1,7 +1,7 @@
 // T18-1 + fix/first-view 18 Dec: after a turn, a compass reset or a stop in a small room the view slides to show the most floor, the
 // avatar kept in the middle of the free area; no clear gain = no move.
 import { describe, expect, it } from 'vitest';
-import { arrivalShift, floorCoverage, LOW_THIRD_WEIGHT, lowThird, roomCover } from './arrivalFrame.ts';
+import { arrivalShift, balancedCover, emptyEnds, floorCoverage, LOW_THIRD_WEIGHT, lowThird, roomCover } from './arrivalFrame.ts';
 import { convexHull, SETTLE_MIN_GAIN, SETTLE_SIDE_SHARE, SETTLE_TOP_SHARE, settleApplies, settleShift } from './viewSettle.ts';
 
 // A 412 x 915 phone: free area under the top bar, above hotbar + corner stack; fill runs down to the hotbar.
@@ -40,7 +40,7 @@ describe('settleShift', () => {
     for (const [cx, cy] of [[206, 420], [220, 470], [190, 400], [240, 500]] as const) {
       const floor = diamond(cx, cy, 600, 420);
       const s = settleShift(free, fill, floor, box(206, 420));
-      if (s) expect(roomCover(floor, fill, s.dx, s.dy, LOW_THIRD_WEIGHT) - roomCover(floor, fill, 0, 0, LOW_THIRD_WEIGHT)).toBeGreaterThanOrEqual(SETTLE_MIN_GAIN);
+      if (s) expect(balancedCover(floor, fill, s.dx, s.dy) - balancedCover(floor, fill, 0, 0)).toBeGreaterThanOrEqual(SETTLE_MIN_GAIN);
     }
   });
   it('brings an avatar left at the screen edge by a turn back into the middle', () => {
@@ -51,6 +51,36 @@ describe('settleShift', () => {
   });
   it('needs a floor polygon', () => {
     expect(settleShift(free, fill, [], box(200, 400))).toBeNull();
+  });
+  it('PHONE VIEW 20 DEC: a wide tavern slab pushed low under empty sky (avatar at the back) comes up to the middle of the band', () => {
+    // The 412 x 915 picture after a walk to the brewing barrel: the room wider than the screen, its visible band from about y 495 down
+    // past the fill's bottom, the avatar just under the back wall.
+    const floor = [{ x: -214, y: 607 }, { x: 164, y: 419 }, { x: 588, y: 631 }, { x: 588, y: 689 }, { x: 211, y: 878 }, { x: -214, y: 665 }];
+    const av = { x0: 136, y0: 458, x1: 203, y1: 549 };
+    const before = emptyEnds(floor, fill, 0, 0);
+    expect(before.top).toBeGreaterThan(0.4);
+    const s = settleShift(free, fill, floor, av);
+    expect(s).not.toBeNull();
+    const after = emptyEnds(floor, fill, s?.dx ?? 0, s?.dy ?? 0);
+    expect(s?.dy ?? 0).toBeLessThan(-80);
+    expect(Math.abs(after.top - after.bottom)).toBeLessThan(Math.abs(before.top - before.bottom) - 0.2);
+    // The avatar stays in the middle part of the free area.
+    expect(av.y0 + (s?.dy ?? 0)).toBeGreaterThanOrEqual(free.y + free.h * SETTLE_TOP_SHARE - 1e-6);
+  });
+});
+
+describe('emptyEnds (PHONE VIEW 20 DEC)', () => {
+  it('measures the empty rows above and below the room', () => {
+    const slab = [{ x: -50, y: 400 }, { x: 500, y: 400 }, { x: 500, y: 600 }, { x: -50, y: 600 }];
+    const e = emptyEnds(slab, fill, 0, 0);
+    expect(e.top).toBeCloseTo((400 - fill.y) / fill.h, 1);
+    expect(e.bottom).toBeCloseTo((fill.y + fill.h - 600) / fill.h, 1);
+    expect(emptyEnds([], fill, 0, 0)).toEqual({ top: 0.5, bottom: 0.5 });
+  });
+  it('a centred slab scores higher than the same slab pushed down', () => {
+    const slab = [{ x: -50, y: 0 }, { x: 500, y: 0 }, { x: 500, y: 300 }, { x: -50, y: 300 }];
+    const mid = fill.y + fill.h / 2 - 150;
+    expect(balancedCover(slab, fill, 0, mid)).toBeGreaterThan(balancedCover(slab, fill, 0, fill.y + fill.h - 300));
   });
 });
 

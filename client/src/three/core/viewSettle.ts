@@ -3,7 +3,7 @@
 // so the room's floor covers more of the screen, with the own avatar kept in the middle part of the free area (the camera still follows
 // it). Only a clear gain moves the view, so a stop in a well-framed room never drifts. Pure screen-space math (CSS px) on top of
 // arrivalFrame.ts; cameraRig.ts projects the points and eases to the result.
-import { arrivalShift, LOW_THIRD_WEIGHT, type Pt, type Rect, roomCover, type ScreenBox } from './arrivalFrame.ts';
+import { arrivalShift, balancedCover, type Pt, type Rect, type ScreenBox } from './arrivalFrame.ts';
 
 /** The avatar stays inside the middle of the free area: this share of its width (each side) and height (each side) is kept clear. */
 export const SETTLE_SIDE_SHARE = 0.18;
@@ -50,10 +50,13 @@ export function settleShift(free: Rect, fill: Rect, floor: readonly Pt[], avatar
   const px = free.w * SETTLE_SIDE_SHARE;
   const py = free.h * SETTLE_TOP_SHARE;
   const kept = { x0: avatar.x0 - px, x1: avatar.x1 + px, y0: avatar.y0 - py, y1: avatar.y1 + py };
-  const s = arrivalShift(free, floor, [], kept, fill, LOW_THIRD_WEIGHT);
+  // PHONE VIEW 20 DEC: the score is the floor's coverage plus an even split of the empty space above and below (balancedCover); the
+  // lowest-third weight (fix/first-view 18 Dec) pushed a room shorter than the screen down under a band of empty sky.
+  const cover = (dx: number, dy: number): number => balancedCover(floor, fill, dx, dy);
+  const s = arrivalShift(free, floor, [], kept, fill, 0, cover);
   if (Math.abs(s.dx) < 1 && Math.abs(s.dy) < 1) return null;
   const outside = kept.x0 < free.x - 0.5 || kept.x1 > free.x + free.w + 0.5 || kept.y0 < free.y - 0.5 || kept.y1 > free.y + free.h + 0.5;
   if (outside) return s;
-  const gain = roomCover(floor, fill, s.dx, s.dy, LOW_THIRD_WEIGHT) - roomCover(floor, fill, 0, 0, LOW_THIRD_WEIGHT);
+  const gain = cover(s.dx, s.dy) - cover(0, 0);
   return gain >= SETTLE_MIN_GAIN ? s : null;
 }

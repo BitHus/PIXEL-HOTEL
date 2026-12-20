@@ -130,6 +130,45 @@ function gardenArch(g: THREE.Group, w: number): void {
   box(g, 0.1, 0.04, 0.04, 'dusk', 0, 0.5, 0.15, 0);
   // A worn plank step: the spot you walk onto (the light mat lies over it).
   box(g, w - 0.3, 0.03, 0.12, 'walnut', 0, 0, 0.12, 0);
+  landSign(g, w, H);
+}
+
+/**
+ * PHONE VIEW 20 DEC: the lantern glass AND the sign's face of the garden arch share ONE lit material (a warm butter glow), so the land door
+ * adds a single draw call (the tavern's phone budget, tavernBudget.test.ts); everything else on the sign uses the arch's own colours.
+ */
+export const LAND_LANTERN_GLOW = 0.7;
+
+/**
+ * PHONE VIEW 20 DEC (tester 20 Dec #9, owner "the phone screen is unclear": the land door was a faint frame at the kitchen's far edge, no
+ * label, and the two big front doors looked like the way out): the garden arch says what it is without HUD text. A SPROUT SIGN (an oak
+ * board with a green seedling on a soil mound, the land's picture) hangs on two chains from the arch crown, and a LIT LANTERN sits on
+ * each post, so the doorway glows in the dark kitchen corner. Everything stays inside the door's width and within 0.35 of the wall face.
+ */
+export function landSign(g: THREE.Group, w: number, H: number): void {
+  const y = H + 0.06;
+  const lit = mat('butter', LAND_LANTERN_GLOW);
+  // Chains from the crown, the board (walnut rim, a lit face, so it reads in the dark kitchen corner).
+  for (const s of [-1, 1]) box(g, 0.025, 0.3, 0.025, 'dusk', s * 0.3, y + 0.44, 0.2, 0);
+  box(g, 0.88, 0.48, 0.05, 'walnut', 0, y, 0.2, 0);
+  box(g, 0.8, 0.4, 0.02, lit, 0, y + 0.04, 0.23, 0);
+  // The picture: a soil mound with a seedling (stem and two leaves) and a sun-gold seed beside it.
+  box(g, 0.42, 0.08, 0.03, 'walnut', 0, y + 0.07, 0.245, 0.02);
+  box(g, 0.24, 0.06, 0.03, 'walnut', 0, y + 0.14, 0.245, 0.02);
+  box(g, 0.05, 0.17, 0.03, 'forest', 0, y + 0.18, 0.25, 0);
+  for (const s of [-1, 1]) {
+    const leaf = box(g, 0.19, 0.09, 0.03, s < 0 ? 'forest' : 'green', s * 0.1, y + 0.29, 0.25, 0.02);
+    leaf.rotation.z = s * 0.45;
+  }
+  box(g, 0.07, 0.07, 0.03, 'gold', 0.27, y + 0.1, 0.25, 0.01);
+  // A lit lantern on each post: an iron bracket out of the post, a cap, glowing glass, a base.
+  for (const s of [-1, 1]) {
+    const x = s * (w / 2 - 0.12);
+    box(g, 0.04, 0.04, 0.16, 'dusk', x, 1.28, 0.22, 0);
+    box(g, 0.17, 0.04, 0.17, 'dusk', x, 1.24, 0.26, 0);
+    box(g, 0.13, 0.18, 0.13, lit, x, 1.06, 0.26, 0);
+    box(g, 0.16, 0.03, 0.16, 'dusk', x, 1.03, 0.26, 0);
+  }
 }
 
 /**
