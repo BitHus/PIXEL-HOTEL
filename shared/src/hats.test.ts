@@ -11,6 +11,7 @@ import { BOOK_REWARDS } from './book.ts';
 import { PACK_TYPES, packOdds, packPool } from './packs.ts';
 import { RANKS } from './ranks.ts';
 import { clothingCount, ownedClothing, wardrobeSpares } from './wardrobe.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
 const HAT_SOURCES = ['catalog', 'book', 'fish', 'loot', 'splice', 'boss', 'sunken', 'mine', 'tavern', 'beach', 'pack', 'tailor', 'woods', 'event', 'claw', 'forge'];
 /** EI-R2: the pointed hat is a pack prize (the Rare Clothes pack; plan 5.7); MI-10 adds the woodsman's cap and the plumed beret
@@ -50,7 +51,7 @@ describe('hat data', () => {
     expect(cap?.unlock).toContain('freshly wiped seat');
     expect(cap?.tailor).not.toBe(true);
     expect(hatCatalogPrice(id)).toBeNull();
-    const s = createNewPlayer(undefined, 0);
+    const s = giveBasicTools(createNewPlayer(undefined, 0));
     const look = { ...s.look, hat: id };
     const owned = ownedClothing(s.player);
     expect(lookAllowed(look, owned)).toBe(false);
@@ -66,7 +67,7 @@ describe('hat data', () => {
 });
 
 describe('wearing and buying hats', () => {
-  const state = createNewPlayer(undefined, 0);
+  const state = giveBasicTools(createNewPlayer(undefined, 0));
   it('a locked hat is not wearable, an owned one is', () => {
     const owned = ownedClothing(state.player);
     expect(lookAllowed({ ...state.look, hat: 'straw_hat' }, owned)).toBe(false);
@@ -98,7 +99,7 @@ describe('wearing and buying hats', () => {
 });
 
 describe('event hats', () => {
-  const base = createNewPlayer(undefined, 0);
+  const base = giveBasicTools(createNewPlayer(undefined, 0));
   const withSeen = (f: (m: typeof base.player.seen) => typeof base.player.seen) => ({ ...base, player: { ...base.player, seen: f(base.player.seen) } });
 
   it('a new player has earned none', () => {
@@ -142,7 +143,7 @@ describe('event hats', () => {
 });
 
 describe('MI-10 + EI-A3 deeds (18 Dec): woodsman, greenfinger, crypt knight, claw', () => {
-  const base = createNewPlayer(undefined, 0);
+  const base = giveBasicTools(createNewPlayer(undefined, 0));
   const seenWith = (id: string, n: number) => ({ ...base.player, seen: addSeen(base.player.seen, id, n, 1) });
   it('trees felled earn the woodsman cap (15) and the hatchet (50)', () => {
     expect(earnedHats(seenWith(FELLED_KEY, WOODSMAN_CAP_TREES - 1))).toEqual([]);

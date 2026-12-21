@@ -4,12 +4,13 @@ import { DIG_DEPTH_MAX, GEMS, GEM_DROP_MULT, MINE_HINT, MINE_HOLLOW_ENABLED, PIC
 import { ledgerGems, ledgerMaterials } from '../../../shared/src/testState.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
+import { giveBasicTools } from '@pixel-hotel/shared';
 
 let t = 1000;
 const clock = (): number => t;
 
 function player(level: number, extra: Partial<GameState> = {}): GameState {
-  const s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', gems: 400 }, 0)!;
+  const s = applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', gems: 400 }, 0)!;
   return { ...s, playerCreated: true, player: { ...s.player, level, xp: level >= 3 ? 40 : 0 }, ...extra };
 }
 
@@ -74,7 +75,7 @@ describe('the mine through the GameAPI', () => {
     expect(await forge.smelt('copper_bar')).toBeNull();
     expect(await forge.forge('iron_sword')).toBeNull(); // needs the copper sword first
     expect(await forge.forge('copper_sword')).toEqual([{ itemId: 'copper_sword', count: 1, rank: 'common' }]);
-    expect((await forge.getPlayer()).gear).toEqual(['copper_sword']);
+    expect((await forge.getPlayer()).gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe', 'copper_sword']);
     const dungeon = await forge.dungeonStart();
     expect(dungeon?.player).toMatchObject({ attackMin: 5 + 1, attackMax: 7 + 1 }); // level 3: +1 from level 2
     const end2 = forge.snapshot();

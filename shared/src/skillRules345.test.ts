@@ -29,10 +29,11 @@ import { packLunch } from './dungeon/bank.ts';
 import { combatStats } from './dungeon/run.ts';
 import { kitchenRoomIds } from './workRooms.ts';
 import type { MaterialId } from './types.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
 const rng0 = (): number => 0;
 const withRanks = (s: GameState, ranks: Record<string, number>): GameState => ({ ...s, player: { ...s.player, skills: { ranks, respecs: 0, tree: 2 } as never } });
-const fresh = (): GameState => createNewPlayer(undefined, 1000);
+const fresh = (): GameState => giveBasicTools(createNewPlayer(undefined, 1000));
 const give = (s: GameState, m: Partial<Record<MaterialId, number>>): GameState => applyChange(s, { reason: 'debug', materials: m }, 1000)!;
 
 describe('SK-3..5: nothing owned = the plain number, exactly', () => {

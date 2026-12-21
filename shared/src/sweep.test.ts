@@ -13,6 +13,7 @@ import { blockInCell, type Room } from './room.ts';
 import { axeEffect, pickaxeEffect, sweepLength, sweepLine2, sweepLine3, sweepTierOf, swingDir2, toolHardness } from './sweep.ts';
 import { roomSweepPreview, sweepHitBlock } from './sweepHit.ts';
 import type { Rng } from './types.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
 const free: BlockContext = { standing: [], from: null };
 const zero: Rng = () => 0;
@@ -20,13 +21,14 @@ const zero: Rng = () => 0;
 describe('tool sweep tiers (GP3-5)', () => {
   it('the forge chain is copper -> iron -> steel pickaxe; each sets its tier', () => {
     expect(sweepTierOf([])).toBe('hand');
-    expect(nextPiece([], 'pickaxe')?.id).toBe('copper_pickaxe');
+    expect(nextPiece([], 'pickaxe')?.id).toBe('basic_pickaxe'); // TOOLS 21 DEC: the free first tier
+    expect(nextPiece(['basic_pickaxe'], 'pickaxe')?.id).toBe('copper_pickaxe');
     expect(nextPiece(['copper_pickaxe'], 'pickaxe')?.id).toBe('iron_pickaxe');
     expect(nextPiece(['iron_pickaxe'], 'pickaxe')?.id).toBe('steel_pickaxe');
     expect(sweepTierOf(['copper_pickaxe'])).toBe('copper');
     expect(sweepTierOf(['iron_pickaxe'])).toBe('iron');
     expect(sweepTierOf(['steel_pickaxe'])).toBe('steel');
-    let s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { copper_bar: 9, iron_bar: 9 } }, 0)!;
+    let s = applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', materials: { copper_bar: 9, iron_bar: 9 } }, 0)!;
     s = forgePiece(s, 'copper_pickaxe', 1)!;
     s = forgePiece(s, 'iron_pickaxe', 2)!;
     expect(s.player.gear.filter((g) => g.endsWith('pickaxe'))).toEqual(['iron_pickaxe']);
@@ -67,7 +69,7 @@ describe('tool sweep tiers (GP3-5)', () => {
 });
 
 describe('room sweeps (sweepHitBlock)', () => {
-  const rich = (): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { dirt: 30, dirt_seed: 3 } }, 0)!;
+  const rich = (): GameState => applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', materials: { dirt: 30, dirt_seed: 3 } }, 0)!;
   const hotelId = (s: GameState): number => s.player.hotelRoomId;
   const room = (s: GameState): Room => s.rooms.find((r) => r.id === hotelId(s))!;
   const put = (s: GameState, c: number, r: number): GameState => {
@@ -107,7 +109,7 @@ describe('room sweeps (sweepHitBlock)', () => {
 
   it('a hard block cracks per swing; each tier needs fewer swings than the one before (stone)', () => {
     const swingsToBreak = (tier: 'hand' | 'copper' | 'iron' | 'steel'): number => {
-      let s = applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { stone: 2 } }, 0)!;
+      let s = applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', materials: { stone: 2 } }, 0)!;
       const p = placeBlock(s, hotelId(s), 3, 3, 'stone', 10, free);
       if (!p.ok) throw new Error(p.problem);
       s = p.state;

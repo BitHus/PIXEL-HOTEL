@@ -9,6 +9,7 @@ import type { GameState } from './gameState.ts';
 import { getFurnitureType } from './furniture.ts';
 import { STARTER_WARDROBE } from './clothing.ts';
 import { isTrophy } from './trophyIds.ts';
+import { isBasicTool } from './toolNeed.ts';
 
 /** Always open, never a card. */
 export const ALWAYS_OPEN = ['tavern', 'square', 'hotel', 'online'] as const;
@@ -98,7 +99,7 @@ export function stageFacts(state: GameState): StageFacts {
     if (st) used.push(st);
   }
   if (p.cellarRoomId !== undefined && p.cellarRoomId !== null) used.push('cellar');
-  if ((p.gear ?? []).length > 0) used.push('workshop');
+  if ((p.gear ?? []).some((g) => !isBasicTool(g))) used.push('workshop'); // TOOLS 21 DEC: a basic rod, axe or pickaxe is taken on the spot, not at the workshop
   if ((p.benchFound ?? []).length > 0) used.push('workshop', 'bench');
   // TP1: a trophy already taken (Player.seen holds its id) = trophies are in use.
   if (Object.keys(p.seen ?? {}).some(isTrophy)) used.push('trophies');

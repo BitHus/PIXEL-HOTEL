@@ -13,6 +13,7 @@ import { compassWord, landJobTargets, landJobWhere } from './landJobs.ts';
 import { newRealm } from './state.ts';
 import { always, realmKit } from './testKit.ts';
 import { chopRealmTree, wildTreesOf } from './trees.ts';
+import { giveBasicTools } from '../toolNeed.ts';
 
 const LAND = QUEST_DATA.daily.filter((q) => q.area === 'land');
 const byId = (id: string) => QUEST_DATA.daily.find((q) => q.id === id)!;
@@ -84,7 +85,8 @@ describe('each land job ticks from its own ledger entries', () => {
     expect(questProgress(s, q, day.startMs)).toBe(3);
   });
   it('fell: a realm tree felled counts, a lakeside tree does not', () => {
-    const { s: s0, g } = realmKit();
+    const { s: s1, g } = realmKit();
+    const s0 = giveBasicTools(s1); // TOOLS 21 DEC: chopping needs an axe
     const q = byId('d_land_fell');
     let s = applyChange(s0, { reason: 'chop', materials: { wood: 2 }, note: 'felled tree 0' }, t0)!;
     expect(questProgress(s, q, day.startMs)).toBe(0);

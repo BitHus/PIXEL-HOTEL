@@ -57,6 +57,8 @@ export type RealmProblem =
   | 'not_stocked'
   | 'tree' // a tree stands on this block or fills this cell (chop it first)
   | 'no_tree' // no tree on this block
+  | 'no_axe' // TOOLS 21 DEC: chopping needs an axe (toolNeed.ts)
+  | 'no_rod' // TOOLS 21 DEC: fishing needs a rod (toolNeed.ts)
   | 'regrowing' // a stump: the wild tree grows back (leftMs)
   | 'growing' // a planted tree that is not grown yet (leftMs)
   | 'tree_space' // another trunk is too close (REALM_TREE_SPACING)
