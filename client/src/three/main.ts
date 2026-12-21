@@ -29,6 +29,8 @@ import { createCameraRig } from './core/cameraRig.ts';
 import { createChatBus } from './core/chatBus.ts';
 import { setupChatEmotes3d } from './core/chatWire3d.ts';
 import { installFamilyIcons } from './core/familyIcons.ts';
+import { installSmoothIcons } from '../ui/smoothIcons.ts';
+import '../ui/smoothIcons.css';
 import { installThumbs3d } from './thumbs/installThumbs3d.ts';
 import { setupFirstView3d } from './core/firstView3d.ts';
 import { startFrameLoop3d } from './core/frameLoop3d.ts';
@@ -99,6 +101,7 @@ async function start(): Promise<void> {
   if (!host || !ui) throw new Error('#game or #ui element missing');
   if (!webglAvailable()) return showNoWebgl();
   installButtonSpring(); // D18 T7: every button springs the same, with a short buzz
+  installSmoothIcons(); // B0: baked 96 px block icons are shown smooth, pixel icons crisp
   installFamilyIcons(); // item pictures: only the approved family PNGs (the 2D sprite set is never loaded here)
   installThumbs3d(); // THUMBS 3D (flag off; ?thumbs3d=1): furniture pictures rendered from the real 3D models
   audio3d.start(); // sound wakes on the first tap (audio/audio3d.ts)
