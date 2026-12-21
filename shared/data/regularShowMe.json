@@ -1,0 +1,84 @@
+{
+  "_doc": "BIG-TAV-2 SHOW ME (coder 20 Dec, docs/RESEARCH-COLLECT-20DEC.md 5; regularShowMe.ts). Per place regular: place = the stage that must be open; shelf = the finds of their world, easiest first (the lead names the FIRST one never found); leads = where it is found (Nell's fish use fish.json hint, Fenna's crops are worked out from the seed stall and splice.json). Fills: {have} {missing} {where}. Words only: nothing leaves the bag, no money, no timer.",
+  "regulars": {
+    "brannoc_flint": {
+      "place": "mine",
+      "wants": "a find from the mine",
+      "ask": "Found anything good down the mine? Show me next time I'm in. I love a good lump.",
+      "look": ["Let's have a look... {have}! Now that's a find.", "Ooh, {have}. You've a cutter's eye."],
+      "lead": "Still no {missing}? {where}",
+      "allFound": "You've found every stone I know of. I'll have to dig deeper myself.",
+      "book": "There, I've signed your guest book.",
+      "shelf": ["coal", "copper_ore", "iron_ore", "crystal", "gold_nugget", "mithril_ore", "diamond"],
+      "leads": {
+        "coal": "Black seams, from the first depth on.",
+        "copper_ore": "Orange veins, all through the first depths.",
+        "iron_ore": "Grey veins. They get thicker the deeper you go.",
+        "crystal": "Pale glints, from the second depth down.",
+        "gold_nugget": "Gold veins start at the third depth. Rare, mind.",
+        "mithril_ore": "Blue veins, second depth down. You'll want a steel pickaxe.",
+        "diamond": "Third depth and deeper. Twelve good swings, and worth every one."
+      }
+    },
+    "nell_brackwater": {
+      "place": "lake",
+      "wants": "a fish you caught",
+      "ask": "Caught anything nice lately? Show me next time, love. I know every fish by name.",
+      "look": ["Let me see... {have}! Oh, a lovely one.", "{have}! Look at those scales."],
+      "lead": "No {missing} yet? {where}",
+      "allFound": "You've caught every fish I know of. The water's yours now.",
+      "book": "I'll sign your guest book, love.",
+      "shelf": [
+        "mudfin", "silver_dace", "drizzle_darter", "bark_chub", "grotto_blindfish", "icebell_minnow", "dune_goby", "sunspot_bream", "ember_shiner",
+        "lantern_carp", "copper_trout", "clover_tench", "mistveil_roach", "fernback_trout", "flint_bass", "frostfin_char", "sandglass_carp", "glowgill",
+        "moonscale_eel", "stormwhisker", "lodestone_gar", "mirage_koi", "northlight_char"
+      ],
+      "leads": {}
+    },
+    "odo_lantry": {
+      "place": "crypt",
+      "wants": "a find from the crypt",
+      "ask": "Brought anything up from the crypt? Show me next time. I'll hold it to my lamp.",
+      "look": ["Let me see... {have}. Still cold from down there.", "Ooh, {have}! You came back whole with it, too."],
+      "lead": "No {missing} yet? {where}",
+      "allFound": "You've brought up all the crypt has, I think. Even the King's bits.",
+      "book": "I'll sign your guest book. Neat letters.",
+      "shelf": [
+        "slime_gel", "bat_wing", "bone_dust", "chest_hinge", "sticky_core", "echo_fang", "rusty_buckle", "mimic_tongue", "king_seal",
+        "royal_jelly", "grave_ring", "gilded_lock", "crown_shard", "night_pearl", "ancient_skull", "kings_heart"
+      ],
+      "leads": {
+        "slime_gel": "Slimes drop it. They're in the first rooms.",
+        "bat_wing": "Bats carry them. Listen for the flapping.",
+        "bone_dust": "Skeletons shed it when they fall.",
+        "rusty_buckle": "Off the old skeletons' belts.",
+        "sticky_core": "The heart of a slime. Not every slime has one.",
+        "echo_fang": "A bat's fang. They hold on tight.",
+        "chest_hinge": "Off a chest that bites back. Mind the mimics.",
+        "grave_ring": "Some skeletons still wear their rings.",
+        "mimic_tongue": "A mimic's tongue. Yes, really.",
+        "royal_jelly": "A rare slime treat. Keep at the slimes.",
+        "night_pearl": "Bats hoard them. Very rarely one falls.",
+        "ancient_skull": "The oldest skeletons leave one now and then.",
+        "gilded_lock": "Off the best mimics. They guard it.",
+        "crown_shard": "The Bone King, on the last floor. Beat him.",
+        "king_seal": "The Bone King keeps his seal close.",
+        "kings_heart": "The Bone King's own heart. Few have seen one."
+      }
+    },
+    "fenna_dibble": {
+      "place": "land",
+      "wants": "a crop you grew",
+      "ask": "What's growing on your land? Show me a crop next time, love.",
+      "look": ["Let me see... {have}! Good colour on it.", "{have}! You've the knack, you have."],
+      "lead": "No {missing} yet? {where}",
+      "allFound": "You've grown every crop I know of. I'll come to you for seeds now.",
+      "book": "There, I've signed your guest book.",
+      "shelf": [
+        "turnip", "potato", "carrot", "beet", "leek", "onion", "barley", "cabbage", "parsnip",
+        "pumpkin", "pepper", "berry", "brown_cap", "butter_squash", "hedge_plum", "glowcap", "sunmelon", "honey_root", "emberroot"
+      ],
+      "leads": {}
+    }
+  }
+}
