@@ -193,6 +193,10 @@ const A2: [string, keyof Look][] = [
   ['starstep_boots', 'shoesStyle'], ['mason_apron', 'outer'], ['herald_sash', 'outer'], ['mason_trowel', 'hand'],
   // M-E mine gear (19 Dec): forge-made pieces
   ['glowcap_helm', 'hat'], ['padded_mine_coat', 'outer'], ['surefoot_boots', 'shoesStyle'],
+  // SURPRISE LADDER V6 (22 Dec): the set pieces of Old Mooring, Lodestar and Gravewarden (setPieces.ts + three hats)
+  ['mooring_net', 'hand'], ['oilskin_slicker', 'outer'], ['wader_boots', 'shoesStyle'], ['lanternfish_hood', 'hat'], ['pearlscale_mantle', 'back'],
+  ['grit_kerchief', 'face'], ['candle_brim_helm', 'hat'], ['ore_sling_pack', 'back'], ['geode_pauldrons', 'outer'], ['starseam_lantern', 'hand'],
+  ['tallow_lantern', 'hand'], ['wardens_cowl', 'hat'], ['ashcloth_wraps', 'shoesStyle'], ['hollow_mask', 'face'], ['vigil_cloak', 'back'],
 ];
 /** Face pieces that lie inside the head's outline (rims, patch, monocle, kerchief): they read by colour, not by shape. */
 const INSIDE_HEAD = new Set(['spectacles', 'eye_patch', 'kerchief_mask', 'monocle']);
@@ -224,5 +228,19 @@ describe('EI-A2 new slot pieces on the rarity ladder', () => {
       // commons too: readable on a phone means the black shape changes somewhere (a face piece lies inside the head)
       if (!INSIDE_HEAD.has(id)) expect(o.far, id).toBeGreaterThan(0.03);
     }
+  });
+  it('SURPRISE LADDER V6: every set piece inside its slot budget (hat 300, outer 160, back 280, hand 140, face 80, shoes 80 over the plain boots; a diamond piece may spend 1.5x)', () => {
+    const BUDGET: Record<string, number> = { hat: 300, outer: 160, back: 280, hand: 140, face: 80, shoesStyle: 80 };
+    const n = (L: Look): number => built(L).pieces.reduce((s, p) => s + p.geo.getAttribute('position').count / 3, 0);
+    const rows: string[] = [];
+    const over: string[] = [];
+    for (const [id, field] of A2.slice(-15)) {
+      // what the piece adds to the plain doll (a shoe piece replaces the plain boots, so it may read a little low)
+      const t = n(on(id, field)) - n(plain());
+      rows.push(`${id} ${t}`);
+      if (t > BUDGET[field as string]! * (pieceRarity(id) === 'radiant' ? 1.5 : 1)) over.push(`${id} ${t}`);
+    }
+    console.info(`[V6 tris] ${rows.join(' | ')}`);
+    expect(over).toEqual([]);
   });
 });

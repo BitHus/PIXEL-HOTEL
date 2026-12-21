@@ -63,11 +63,16 @@ describe('surprise ladder data', () => {
     expect(allSetPieces()).toHaveLength(30);
   });
 
-  it('set piece ids are new (no clash with clothing, materials, furniture, crops, seeds or fish)', () => {
-    const taken = new Set([...CLOTHING.map((c) => c.id), ...MATERIAL_TYPES.map((m) => m.id), ...FURNITURE_TYPES.map((f) => f.id), ...CROP_TYPES.flatMap((c) => [c.id, c.seed]), ...CATCH_TYPES.map((c) => c.id)]);
+  it('set piece ids clash with no material, furniture, crop, seed or fish; a piece that is clothing (V6) is ONE row on its own slot', () => {
+    const taken = new Set([...MATERIAL_TYPES.map((m) => m.id), ...FURNITURE_TYPES.map((f) => f.id), ...CROP_TYPES.flatMap((c) => [c.id, c.seed]), ...CATCH_TYPES.map((c) => c.id)]);
     const ids = allSetPieces().map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
     for (const id of ids) expect(taken.has(id), id).toBe(false);
+    for (const p of allSetPieces()) {
+      const rows = CLOTHING.filter((c) => c.id === p.id);
+      expect(rows.length, p.id).toBeLessThanOrEqual(1);
+      if (rows[0]) expect(rows[0].slot, p.id).toBe(p.slot);
+    }
   });
 
   it('no ladder table, set or source holds gems, gold, tickets or tokens', () => {

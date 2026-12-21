@@ -17,6 +17,7 @@ import { BACK_MI6 } from './backPieces.ts';
 import { addDrape } from './drape.ts';
 import { curve, flatPoly, oval, ring } from './shapes.ts';
 import { buildLanternWings } from './wings.ts';
+import { SET_BACK, SET_FACE, SET_HAND, SET_SHOES } from './setPieces.ts';
 
 type F = BlockyBuilder;
 type Piece = (f: F, a: PaletteName, b: PaletteName) => void;
@@ -72,12 +73,16 @@ export const BACK: Record<string, Piece> = {
   moth_wings: (f) => buildLanternWings(f),
   // MI-6 ON YOUR BACK (backPieces.ts): seed basket, quiver, fish basket, ore hod, buckler, pilgrim's cape, greenleaf + dusk wings
   ...BACK_MI6,
+  // SURPRISE LADDER V6 (setPieces.ts): pearlscale mantle, ore-sling pack, vigil cloak
+  ...SET_BACK,
 };
 
 // ---------- HAND ----------
 /** HAND: held in the LEFT hand (hand bone space: the hand hangs down along -y, the figure faces +z; the fist is at y -0.03). The
  *  piece sits OUTSIDE the fist (-x), so it hangs clear of the body. */
 export const HAND: Record<string, Piece> = {
+  // SURPRISE LADDER V6 (setPieces.ts): mooring net, starseam lantern, tallow lantern
+  ...SET_HAND,
   // common (oak + cream): a big oak tankard held by its handle: two steel hoops, a foam head spilling over the rim.
   tankard: (f, a, b) => {
     const x = -0.15;
@@ -195,6 +200,8 @@ export const HAND: Record<string, Piece> = {
 // ---------- FACE ----------
 /** FACE: on the head bone, just in front of the face; big shapes only (a doll head is about 40 px on a phone). */
 export const FACE: Record<string, Piece> = {
+  // SURPRISE LADDER V6 (setPieces.ts): grit kerchief, hollow mask
+  ...SET_FACE,
   // common (gold + sky): round brass rims AROUND the eyes (the eyes show through), a bridge and a sky glint on each rim; no temple
   // arms (on the rounded doll head they floated outside its outline).
   spectacles: (f, a, b) => {
@@ -254,6 +261,8 @@ export const FACE: Record<string, Piece> = {
 // ---------- SHOES ----------
 /** SHOES: a shoe piece REPLACES the plain coloured boots (look.shoes stays the colour of those). */
 export const SHOES: Record<string, Piece> = {
+  // SURPRISE LADDER V6 (setPieces.ts): wader boots, ashcloth wraps
+  ...SET_SHOES,
   // common (oak + tan): chunky wooden clogs, longer than the foot with a raised round toe, a tan strap over the instep and a dark
   // heel sole.
   clogs: (f, a, b) => {

@@ -20,9 +20,9 @@ const PACK_HATS = ['pointed_hat', 'plumed_beret', 'candle_crown']; // MI-15: the
 
 describe('hat data', () => {
   // MI-10: 14 -> 17 (woodsman's cap, plumed beret, peddler's hat at the tailor).
-  it('has 22 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
-    expect(HATS.length).toBe(22); // MI-15: + the candle crown; M-E: + the glowcap helm
-    expect(new Set(HATS.map((h) => h.id)).size).toBe(22);
+  it('has 25 unique hats with a rank, a source and an unlock hint, none free, only the PACK_HATS in packs', () => {
+    expect(HATS.length).toBe(25); // MI-15: + the candle crown; M-E: + the glowcap helm; V6: + the lanternfish hood, candle-brim helm and warden's cowl
+    expect(new Set(HATS.map((h) => h.id)).size).toBe(25);
     for (const h of HATS) {
       expect(h.free).toBe(false);
       expect(h.pack !== false).toBe(PACK_HATS.includes(h.id));

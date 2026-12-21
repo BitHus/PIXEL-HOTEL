@@ -12,6 +12,9 @@
     { "id": "market_peddler", "name": "Market Peddler", "color": "butter", "loop": "square", "pieces": ["peddler_hat", "patch_coat", "coin_purse", "peddler_pack"] },
     { "id": "greenfinger", "name": "Greenfinger", "color": "green", "loop": "splicing", "pieces": ["flower_crown", "leaf_jerkin", "vine_wrap", "greenleaf_wings"] },
     { "id": "hearth_host", "name": "Hearth Host", "color": "orange", "loop": "tavern", "pieces": ["candle_crown", "ember_shawl", "felt_boots", "toasting_fork"] },
-    { "id": "master_builder", "name": "Master Builder", "color": "steel", "loop": "land", "pieces": ["dust_goggles", "mason_apron", "hobnail_boots", "mason_trowel"] }
+    { "id": "master_builder", "name": "Master Builder", "color": "steel", "loop": "land", "pieces": ["dust_goggles", "mason_apron", "hobnail_boots", "mason_trowel"] },
+    { "id": "old_mooring", "name": "Old Mooring", "color": "cyan", "loop": "lake", "pieces": ["lanternfish_hood", "oilskin_slicker", "pearlscale_mantle", "mooring_net", "wader_boots"] },
+    { "id": "lodestar", "name": "Lodestar", "color": "magenta", "loop": "mine", "pieces": ["candle_brim_helm", "geode_pauldrons", "ore_sling_pack", "starseam_lantern", "grit_kerchief"] },
+    { "id": "gravewarden", "name": "Gravewarden", "color": "white", "loop": "crypt", "pieces": ["wardens_cowl", "vigil_cloak", "tallow_lantern", "hollow_mask", "ashcloth_wraps"] }
   ]
 }
