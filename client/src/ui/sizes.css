@@ -62,7 +62,6 @@
 .bubble,
 .quest-text,
 .first-ten-text,
-.splice-note,
 .title-note,
 .room-star-tip,
 .hat-hint,
@@ -82,10 +81,7 @@
   padding: var(--pad);
 }
 
-.travel-list,
-.catalog-grid,
-.recipe-list,
-.menu-list {
+.travel-list{
   gap: var(--row-gap);
 }
 

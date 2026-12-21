@@ -33,8 +33,7 @@
 
 .panel-frame.ui-panel .recipe-grid .recipe-card.ready { box-shadow: inset 0 3px 0 #3f9b5c; border-bottom: 1px solid var(--ui-lit); }
 
-.recipe-grid .recipe-card > .slot,
-.recipe-grid .recipe-card > .icon-box { align-self: flex-start; }
+.recipe-grid .recipe-card > .slot{ align-self: flex-start; }
 
 /* R21-PW-A: the dish and its time on one row; under it each ingredient picture with have / need below it, then what is still missing. */
 .recipe-card .recipe-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }

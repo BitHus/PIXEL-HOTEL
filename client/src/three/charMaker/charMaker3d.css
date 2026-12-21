@@ -339,19 +339,7 @@
 }
 
 /* Step 2: the room shapes. */
-.cm3d-h2 {
-  margin: 0 0 4px;
-  font-family: var(--font);
-  font-size: 20px;
-  font-weight: 400;
-  color: #fee761;
-}
 
-.cm3d-sub {
-  font-size: 14px;
-  color: var(--ui-muted, #8b9bb4);
-  margin-bottom: 10px;
-}
 
 .cm3d-shapes {
   display: grid;

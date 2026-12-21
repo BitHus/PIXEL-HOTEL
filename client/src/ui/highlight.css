@@ -47,14 +47,7 @@
   background-position: 0 0, 0 0, 100% 0, 100% 0, 0 100%, 0 100%, 100% 100%, 100% 100%;
 }
 /* breathing: the brackets step out 3 px and back, two whole-pixel steps (not a smooth scale: that would smear the pixels) */
-.pk-hl-pulse::before { animation: pk-hl-out 1000ms steps(1, end) infinite; }
-.pk-hl-pulse::after { animation: pk-hl-in 1000ms steps(1, end) infinite; }
 @keyframes pk-hl-out { 0%, 100% { inset: 0; } 50% { inset: -3px; } }
 @keyframes pk-hl-in { 0%, 100% { inset: 1px; } 50% { inset: -2px; } }
-.pk-hl-calm.pk-hl-pulse::before,
-.pk-hl-calm.pk-hl-pulse::after,
-.calm .pk-hl-pulse::before,
-.calm .pk-hl-pulse::after { animation: none; }
 @media (prefers-reduced-motion: reduce) {
-  .pk-hl-pulse::before, .pk-hl-pulse::after { animation: none; }
 }

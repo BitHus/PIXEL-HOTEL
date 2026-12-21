@@ -1,4 +1,0 @@
-walk frames 31, max offset of avatar from screen centre 171.8 px, avg 36.0
-still drag pan: camera moved -84.0, -63.2 (expect nonzero)
-ease back: worst camera step per frame 35.4 world px, first frame centred at never ms
-drag while walking: 27 moving frames, max centre offset 30.5 px

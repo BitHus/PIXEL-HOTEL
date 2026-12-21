@@ -105,9 +105,6 @@
   opacity: 0.85;
   font-size: 13px;
 }
-.rl3d-sign-today {
-  color: #feae34;
-}
 /* An open side panel (Book, Bag, Catalog ...) covers the world: the world cards (this card and the signpost card) step out of its way. */
 body:has(#ui .panel:not([hidden]):not(.panel-leaving)) :is(.rl3d-today, .rl3d-sign) {
   visibility: hidden;

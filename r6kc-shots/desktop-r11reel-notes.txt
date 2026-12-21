@@ -1,3 +1,0 @@
-attempt 0 cast true
-phases ["wait","bite","reel","done"]
-errors []

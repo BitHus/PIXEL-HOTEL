@@ -572,8 +572,7 @@
   border-bottom: 0;
 }
 
-.panel-frame.ui-panel .catalog-list,
-.panel-frame.ui-panel .menu-list {
+.panel-frame.ui-panel .catalog-list{
   gap: 0;
 }
 

@@ -60,9 +60,8 @@
 .skill-locked-tag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 999px; font-size: var(--fs-2xs); font-weight: normal; vertical-align: 1px; color: #c0cbdc; background: rgba(58, 68, 102, 0.45); box-shadow: 0 0 0 1px #5a6988; }
 .skill-card .skill-action:empty { display: none; }
 .skill-pips { letter-spacing: 2px; margin-left: 6px; }
-.skill-text, .skill-lock, .skill-note { font-size: var(--fs-sm); margin-top: 2px; }
+.skill-text, .skill-lock{ font-size: var(--fs-sm); margin-top: 2px; }
 .skill-lock { color: var(--danger, #be4a2f); }
-.skill-note { opacity: 0.75; font-style: italic; }
 .skill-card .btn { min-width: 44px; min-height: 44px; }
 .skills-strip { display: flex; align-items: center; gap: 8px; padding: 4px 6px; font-family: var(--font); color: var(--text); }
 .skills-strip .btn { min-height: 44px; }
