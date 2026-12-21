@@ -31,6 +31,39 @@ function handRun(patch: Partial<DungeonRun> = {}): DungeonRun {
 
 const totalMaterials = (m: Record<string, number | undefined>): number => Object.values(m).reduce<number>((a, n) => a + (n ?? 0), 0);
 
+describe('mine pouches (surprise ladder V3)', () => {
+  const mineWith = (dx: number, status: DungeonRun['status'] = 'active'): GameState => {
+    const run = newCaveRun({ seed: 4, xp: 0, gear: [], potions: 0, pouches: { first: false } });
+    const ground = [{ id: 1, tier: 'silver' as const, x: run.player.x + dx, y: run.player.y, bornMs: 0 }];
+    return stateWith(100, { run: { ...run, status, enemies: [], pouches: { ...run.pouches!, ground, made: 1, popped: 1 } } });
+  };
+
+  it('a pouch walked onto is paid home at once, saved with the run, and reported once', async () => {
+    const { api, storage } = open(mineWith(0));
+    await api.dungeonResume();
+    const u = (await api.dungeonAdvance(200))!;
+    const later = (await api.dungeonAdvance(400))!;
+    const got = [...(u.surprises ?? []), ...(later.surprises ?? [])];
+    expect(got).toHaveLength(1);
+    expect(got[0]).toMatchObject({ source: 'mine_pouch', tier: 'silver', depth: 1, first: false });
+    expect((await api.dungeonAdvance(200))!.surprises).toBeUndefined();
+    const mats = (await api.getPlayer()).materials;
+    for (const l of got[0]!.loot.filter((x) => x.kind === 'floor')) expect(mats[l.item as keyof typeof mats]).toBeGreaterThanOrEqual(l.qty);
+    expect((await api.getPlayer()).wallet.gems).toBe(100);
+    const again = LocalGameAPI.open(storage, clock, seededRng(9)).api;
+    expect((await again.getRun())!.run.pouches!.ground).toHaveLength(0);
+    expect((await again.getPlayer()).materials).toEqual(mats);
+  });
+
+  it('leaving with one on the floor still pays it', async () => {
+    const { api } = open(mineWith(300));
+    await api.dungeonResume();
+    const u = (await api.dungeonInput({ t: 'leave' }))!;
+    expect(u.result?.status).toBe('left');
+    expect(u.surprises?.[0]).toMatchObject({ tier: 'silver', left: true });
+  });
+});
+
 describe('dungeonStart', () => {
   it('takes exactly 10 gold with 10 or more, through the ledger', async () => {
     const { api } = open(stateWith(10));

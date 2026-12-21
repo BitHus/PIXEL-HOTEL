@@ -4,8 +4,8 @@
 // pick at gold and diamond, then ONE theme roll (SURPRISE_THEME_ROLL). The odds sheet is computed from the SAME data,
 // so it cannot drift from the roll. Never gems, gold, tickets or tokens. Every trigger returns null and draws no
 // random number while the kill switch (SURPRISES_ENABLED or the source's switch) is off.
-// V1: nothing in play calls these yet; the wiring packages (V3 mine, V4 crypt, V5 fishing, V8 tavern, V9 land) do,
-// and grant the loot through the ledger with an existing reason.
+// In play: V3 mine pouches (dungeon/minePouch.ts); V4 crypt, V5 fishing, V8 tavern and V9 land follow. surpriseGrant.ts
+// pays the loot through the ledger with an existing reason.
 
 import lootData from '../data/loot.json';
 import surpriseData from '../data/surprises.json';
@@ -214,14 +214,13 @@ export const BURIED_CHEST_SALT = 9000;
 /**
  * Mine pouches of one floor, laid out with their OWN seeded rng (like rockFinds.ts), so the floor's nodes, ladder and
  * mobs stay exactly the same: per node index the tier of the pouch it holds. Ore 1 in 28, stone 1 in 40, fill never;
- * at most capPerFloor (2) a floor.
+ * at most `cap` a floor (capPerFloor, 2; dungeon/minePouch.ts lays them without it and caps the ones that pop).
  */
-export function placeMinePouches(seed: number, depth: number, nodes: readonly MineNodeKind[], master?: boolean): Map<number, SurpriseTier> {
+export function placeMinePouches(seed: number, depth: number, nodes: readonly MineNodeKind[], master?: boolean, cap: number = getSurpriseSource('mine_pouch').trigger.capPerFloor as number): Map<number, SurpriseTier> {
   const out = new Map<number, SurpriseTier>();
   if (!surpriseOn('mine_pouch', master)) return out;
   const s = getSurpriseSource('mine_pouch');
   const rng = floorRng(seed, MINE_POUCH_SALT + depth);
-  const cap = s.trigger.capPerFloor as number;
   for (let i = 0; i < nodes.length && out.size < cap; i++) {
     const k = nodes[i];
     if (k === 'fill') continue;

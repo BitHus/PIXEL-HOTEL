@@ -1,0 +1,80 @@
+// SURPRISE LADDER V3: the closed loot pouches lying in the mine (rules: shared dungeon/minePouch.ts). One carrier model per pouch
+// (fx/surpriseCarrier3d.ts, its tier look): it waits inside the rock until the pickaxe lands, hops out like the ore (fx/lootPop.ts) and
+// lies there with its glint. An opened one disappears here; the shared opening (fx/surpriseOpen3d.ts) takes over on the same spot.
+import * as THREE from 'three';
+import { DUNGEON_BLOCK, SURPRISE_TIER_RANK, type DungeonRun, type GroundPouch } from '@pixel-hotel/shared';
+import { TIER_LOOK } from '../fx/surpriseOpen.ts';
+import { lootPop } from '../fx/lootPop.ts';
+import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
+
+const U = DUNGEON_BLOCK;
+
+interface View {
+  carrier: Carrier3d;
+  /** s, the mine's clock. */
+  born: number;
+  fromH: number;
+}
+
+export class MinePouches3d {
+  private readonly views = new Map<number, View>();
+  private readonly held = new Map<number, { until: number; fromH: number }>();
+
+  constructor(private readonly parent: THREE.Object3D) {}
+
+  /** Pouch `id` stays in its rock until `until` (s), then hops out from `fromH` units high. */
+  hold(id: number, until: number, fromH: number): void {
+    this.held.set(id, { until, fromH });
+  }
+
+  clear(): void {
+    for (const v of this.views.values()) v.carrier.dispose();
+    this.views.clear();
+    this.held.clear();
+  }
+
+  /** The closed pouch drawn nearest a screen point within `px` (CSS px), or null. */
+  at(run: DungeonRun, toScreen: (p: THREE.Vector3) => { x: number; y: number }, at: { x: number; y: number }, px: number): GroundPouch | null {
+    let best: GroundPouch | null = null;
+    let bestD = px;
+    for (const p of run.pouches?.ground ?? []) {
+      if (!this.views.get(p.id)?.carrier.root.visible) continue;
+      const s = toScreen(new THREE.Vector3(p.x / U, 0.25, p.y / U));
+      const d = Math.hypot(s.x - at.x, s.y - at.y);
+      if (d < bestD) {
+        bestD = d;
+        best = p;
+      }
+    }
+    return best;
+  }
+
+  /** Per frame; `t` in s, `seen` = the cells the player has seen. */
+  update(run: DungeonRun, t: number, seen: ReadonlySet<number>, reduced: boolean): void {
+    const ground = run.pouches?.ground ?? [];
+    for (const [id, v] of this.views) {
+      if (ground.some((p) => p.id === id)) continue;
+      v.carrier.dispose();
+      this.views.delete(id);
+    }
+    for (const p of ground) {
+      let v = this.views.get(p.id);
+      if (!v) {
+        const hold = this.held.get(p.id);
+        this.held.delete(p.id);
+        // No hold = a saved visit that came back: it just lies there.
+        v = { carrier: createCarrier3d('pouch', p.tier), born: hold?.until ?? -Infinity, fromH: hold?.fromH ?? 0 };
+        this.views.set(p.id, v);
+        this.parent.add(v.carrier.root);
+      }
+      const age = t - v.born;
+      const root = v.carrier.root;
+      root.visible = age >= 0 && seen.has(Math.floor(p.y / U) * run.map.cols + Math.floor(p.x / U));
+      if (!root.visible) continue;
+      const pop = lootPop(age, SURPRISE_TIER_RANK[p.tier], v.fromH, reduced);
+      root.position.set(p.x / U, pop.lift, p.y / U);
+      root.scale.setScalar(TIER_LOOK[p.tier].scale * pop.scale);
+      v.carrier.lie(t * 1000, reduced);
+    }
+  }
+}

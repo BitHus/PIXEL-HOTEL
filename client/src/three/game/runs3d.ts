@@ -13,6 +13,7 @@ import { audio3d } from '../audio/audio3d.ts';
 import type { CameraRig } from '../core/cameraRig.ts';
 import { NO_STICK, type MoveMode, type StickVec } from '../core/moveMode.ts';
 import type { Stage } from '../core/stage.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { setupCrypt3d } from '../crypt/crypt3d.ts';
 import { reducedMotion, U } from '../kit.ts';
 import { setupMine3d } from '../mine/mine3d.ts';
@@ -58,6 +59,8 @@ export interface Runs3dHooks {
   sweep(): boolean;
   /** ONE WORLD trial: the realm's door back to the tavern. */
   oneWorld: boolean;
+  /** SURPRISE LADDER V3: shows an opened pouch or chest of a run (fx/surpriseOpen3d.ts). */
+  surprise(r: OpenRequest): void;
   /** W6 POND: the lakeside module (rooms3d); the realm fishes its pond with it. */
   lake?: Lake3d;
 }
@@ -90,6 +93,7 @@ export function setupRuns3d(h: Runs3dHooks) {
     placeControls: () => h.runStick(),
     thumbs,
     ping,
+    surprise: h.surprise,
     entered: () => {
       audio3d.setPlace('mine');
       places.beat.arrive(placeTitle('mine'));

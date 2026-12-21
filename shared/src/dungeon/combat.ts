@@ -10,6 +10,7 @@ import { ACTION_CONE_DEG, ACTION_USE_REACH, ATTACK_AUTO_REACH, DODGE_COOLDOWN_MS
 import { cellAt, isCellFree, type NavGrid } from '../nav.ts';
 import type { Point } from '../types.ts';
 import { blockCenter, isFloorBlock } from './grid.ts';
+import { type GroundPouch, pouchInReach } from './minePouch.ts';
 import type { Chest, DungeonRun, Enemy, RunPlayer } from './run.ts';
 
 const dist = (a: Point, b: Point): number => Math.hypot(a.x - b.x, a.y - b.y);
@@ -139,10 +140,10 @@ export function actionTarget(r: Pick<DungeonRun, 'player' | 'enemies'>, facing: 
   return best(near.filter(inCone)) ?? best(near);
 }
 
-/** What ACTION 'Use' reaches: an unopened chest within ACTION_USE_REACH (the nearest), else the open exit (ladder / stairs) within it. */
-export type UseTarget = { kind: 'chest'; chest: Chest } | { kind: 'exit' } | null;
+/** What ACTION 'Use' reaches: an unopened chest within ACTION_USE_REACH (the nearest), else a closed pouch (minePouch.ts), else the open exit (ladder / stairs) within it. */
+export type UseTarget = { kind: 'chest'; chest: Chest } | { kind: 'pouch'; pouch: GroundPouch } | { kind: 'exit' } | null;
 
-export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map'>): UseTarget {
+export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map' | 'pouches'>): UseTarget {
   const p = r.player;
   let chest: Chest | null = null;
   for (const c of r.chests) {
@@ -150,6 +151,8 @@ export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map'>): Use
     if (!chest || dist(c, p) < dist(chest, p)) chest = c;
   }
   if (chest) return { kind: 'chest', chest };
+  const pouch = pouchInReach(r);
+  if (pouch) return { kind: 'pouch', pouch };
   const ex = r.map.exit;
   if (isFloorBlock(r.map, ex.c, ex.r) && dist(blockCenter(ex.c, ex.r), p) <= ACTION_USE_REACH) return { kind: 'exit' };
   return null;
@@ -158,10 +161,10 @@ export function useTarget(r: Pick<DungeonRun, 'player' | 'chests' | 'map'>): Use
 /** What the ACTION button means now (its label): an enemy within ATTACK_AUTO_REACH first, then Use (chest), then Down (the exit). */
 export type ActionMeaning = 'attack' | 'use' | 'down' | 'none';
 
-export function actionMeaning(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map'>): ActionMeaning {
+export function actionMeaning(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map' | 'pouches'>): ActionMeaning {
   if (r.enemies.some((e) => e.hp > 0 && dist(e, r.player) <= ATTACK_AUTO_REACH)) return 'attack';
   const u = useTarget(r);
-  return u === null ? 'none' : u.kind === 'chest' ? 'use' : 'down';
+  return u === null ? 'none' : u.kind === 'exit' ? 'down' : 'use';
 }
 
 /** The attack button's target: enemy `id` when it is there, else the nearest within ATTACK_AUTO_REACH (null = none). */

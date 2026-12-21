@@ -1,0 +1,71 @@
+// SURPRISE LADDER V3: opening a container FOR a player (vault 03 Ontwerp/Verrassingsladder.md 2 rules 6 to 8). Rolls it (surprise.ts) and
+// puts everything straight in the bag at home through the ledger (reason 'pickup', note 'surprise <source> <tier>'), so no loss rule of a
+// run touches it. The first container of a mode has fixed contents; Player.seen 'surprise:<mode>' counts the opened ones (no Book entry
+// of its own, like 'served:'). Returns what the player had BEFORE it, for the card's NEW and Spare. Pure: rng and time come in.
+
+import type { SurpriseTier } from './config/surprise.ts';
+import { applyChange } from './ledger.ts';
+import type { GameState } from './gameState.ts';
+import { addSeen, isSeen, seenCount } from './seen.ts';
+import { firstSurprise, getSurpriseSource, openSurprise, SURPRISE_THEMES, type SurpriseLoot, type SurpriseMode, type SurpriseSourceId } from './surprise.ts';
+import type { MaterialId, Rng, SeenMap } from './types.ts';
+import type { DungeonRun } from './dungeon/run.ts';
+
+export const surpriseSeenKey = (mode: SurpriseMode): string => `surprise:${mode}`;
+
+/** True while the player never opened a container of this mode. */
+export const firstSurprisePending = (seen: SeenMap, mode: SurpriseMode): boolean => seenCount(seen, surpriseSeenKey(mode)) === 0;
+
+/** An opened and paid container, as the client shows it. */
+export interface GrantedSurprise {
+  source: SurpriseSourceId;
+  tier: SurpriseTier;
+  first: boolean;
+  loot: SurpriseLoot[];
+  /** Of the loot: the ids ever found before. */
+  seenBefore: string[];
+  /** Of the theme's set: the pieces owned before. */
+  ownedBefore: string[];
+}
+
+export function grantSurprise(state: GameState, s: { source: SurpriseSourceId; tier: SurpriseTier; first?: boolean }, rng: Rng, at: number): { state: GameState; opened: GrantedSurprise } {
+  const src = getSurpriseSource(s.source);
+  const p = state.player;
+  const first = s.first === true && firstSurprisePending(p.seen, src.mode);
+  const ownedBefore = (SURPRISE_THEMES[src.theme]?.pieces ?? []).map((x) => x.id).filter((id) => (p.wardrobe[id] ?? 0) > 0);
+  const loot = first ? firstSurprise(src.mode).loot : openSurprise({ mode: src.mode, tier: s.tier }, rng, { owned: new Set(ownedBefore) });
+  const materials: Partial<Record<MaterialId, number>> = {};
+  const addClothing: string[] = [];
+  const addFurniture: string[] = [];
+  for (const l of loot) {
+    if (l.kind === 'floor') materials[l.item as MaterialId] = (materials[l.item as MaterialId] ?? 0) + l.qty;
+    else for (let i = 0; i < l.qty; i++) (l.kind === 'set' ? addClothing : addFurniture).push(l.item);
+  }
+  const paid =
+    applyChange(state, { reason: 'pickup', materials, ...(addClothing.length > 0 ? { addClothing } : {}), ...(addFurniture.length > 0 ? { addFurniture } : {}), note: `surprise ${s.source} ${s.tier}` }, at) ?? state;
+  const next = { ...paid, player: { ...paid.player, seen: addSeen(paid.player.seen, surpriseSeenKey(src.mode), 1, at) } };
+  return { state: next, opened: { source: s.source, tier: s.tier, first, loot, seenBefore: loot.map((l) => l.item).filter((id) => isSeen(p.seen, id)), ownedBefore } };
+}
+
+/** A pouch a run just opened; x, y = where it lay (world px), `left` = its floor is gone (show it beside the avatar). */
+export interface RunSurprise extends GrantedSurprise {
+  depth: number;
+  x: number;
+  y: number;
+  left?: true;
+}
+
+/** Pays every pouch the last step opened (its 'pouch_open' events), in order. No such event = the same state and no rng drawn. */
+export function grantRunSurprises(state: GameState, run: Pick<DungeonRun, 'events' | 'floor'>, rng: Rng, at: number): { state: GameState; opened: RunSurprise[] } {
+  const opened: RunSurprise[] = [];
+  let s = state;
+  for (const e of run.events) {
+    if (e.t !== 'pouch_open') continue;
+    const g = grantSurprise(s, { source: 'mine_pouch', tier: e.tier, ...(e.first ? { first: true } : {}) }, rng, at);
+    s = g.state;
+    // Swept on the way down: it came from the floor above, whose odds the card shows.
+    const swept = run.events.some((x) => x.t === 'stairs') && e.left === true;
+    opened.push({ ...g.opened, depth: run.floor - (swept ? 1 : 0), x: e.x, y: e.y, ...(e.left ? { left: true as const } : {}) });
+  }
+  return { state: s, opened };
+}

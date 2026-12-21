@@ -3,7 +3,7 @@
 // further. Words and rows: surpriseCardText.ts (pure); odds: the shared oddsSheet (the same data as the roll). No rules here, nothing is
 // granted here. It takes no focus and blocks nothing beside itself; it leaves by itself unless the player touches it or opens the odds.
 import './surpriseCard.css';
-import { containerSheet, oddsSheet, type SurpriseCarrier, type SurpriseLoot, type SurpriseMode, type SurpriseTier, type TierOdds } from '@pixel-hotel/shared';
+import { containerSheet, getClothing, oddsSheet, type SurpriseCarrier, type SurpriseLoot, type SurpriseMode, type SurpriseTier, type TierOdds } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { rarityNameEl } from './rarityName.ts';
 import { cardLane, cardLines, cardStayMs, containerTitle, contentRows, type HadBefore, type LaneBox, mergeLoot, setLine, sheetTiers, TIER_WORD, tierRows } from './surpriseCardText.ts';
@@ -32,6 +32,8 @@ export interface SurpriseCardHooks {
   nameOf(id: string): string;
   /** A picture url, or null (a set piece without a model yet shows its first letter). */
   iconOf(id: string): string | null;
+  /** In a run: one title line and a row of icons, so the card never covers the avatar (Odds opens the full card). */
+  compact?(): boolean;
 }
 
 export interface SurpriseCard {
@@ -44,7 +46,7 @@ export interface SurpriseCard {
 }
 
 /** Everything the card must not cover (measured, so a new row height never needs a number here). */
-const AROUND = '.hotbar, .orders-strip, .orders-strip button, .door-offer3d, .undo-chip3d, .toast, .fb3d button, .hud3d-col button, .hud3d-info, .hud3d-top button, .run-bar, .g2, .supply3d';
+const AROUND = '.mine3d-top, .hotbar, .orders-strip, .orders-strip button, .door-offer3d, .undo-chip3d, .toast, .fb3d button, .hud3d-col button, .hud3d-info, .hud3d-top button, .run-bar, .g2, .supply3d';
 const MEASURE_MS = 250;
 
 export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
@@ -74,12 +76,16 @@ export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
       const row = el('li', 'sc-row');
       row.style.setProperty('--rank', l.color);
       row.dataset.rank = l.rank;
+      row.dataset.kind = l.kind;
+      row.title = l.name;
       row.append(icon(l.id, l.name), rarityNameEl(l.name, l.rank));
       if (l.isNew) row.append(el('span', 'sc-tag sc-new', 'NEW'));
       else if (l.spare) row.append(el('span', 'sc-tag', 'Spare'));
       row.append(el('span', 'sc-qty', `x${l.qty}`));
       list.append(row);
     }
+    // V6 adds the set pieces to clothing.json; until then a found one waits in the wardrobe and says so.
+    if (loot.some((l) => l.kind === 'set' && !getClothing(l.item))) list.append(el('li', 'sc-note', 'Kept safe for you. Wearing it comes in a later update.'));
     const foot = el('div', 'sc-foot');
     foot.append(el('span', 'sc-set', setLine(main.theme, (id) => main.had.owned(id), loot) ?? ''), textButton('Odds', odds, 'sc-btn'));
     return [list, foot];
@@ -160,8 +166,14 @@ export function createSurpriseCard(h: SurpriseCardHooks): SurpriseCard {
       const x = textButton('✗', close, 'panel-close');
       x.setAttribute('aria-label', 'Close');
       const body = el('div', 'sc-body');
-      const loot = (): void => body.replaceChildren(...lootView(all, odds));
-      const odds = (): void => body.replaceChildren(...oddsView(all, loot));
+      const small = h.compact?.() ?? false;
+      const view = (parts: HTMLElement[], compact: boolean): void => {
+        b.classList.toggle('sc-compact', compact);
+        body.replaceChildren(...parts);
+        measured = -Infinity;
+      };
+      const loot = (): void => view(lootView(all, odds), small);
+      const odds = (): void => view(oddsView(all, loot), false);
       loot();
       b.append(head, x, body);
       b.addEventListener('pointerdown', () => (pinned = true));

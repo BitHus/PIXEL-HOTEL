@@ -10,7 +10,7 @@ import {
   ATTACK_AUTO_REACH, DIG_REACH_PX, DUNGEON_BLOCK, DUNGEON_NAV_CELL, DUNGEON_TICK_MS, MINE_CAVES_ENABLED, MINE_UNLOCK_LEVEL, getMineBlock, ROPE_UP_MS, digHoldReady, digLightPxOf, liftDepths, runLadderHint, steerCellChange,
   dungeonNavGrid, type DungeonInput, type DungeonRun, type GameAPI, type MineBlockId, type Player, type RunResult, type RunUpdate,
   PICKAXE_COOLDOWN_MS, useTarget, deepBandAt, getBlockType, tallyCount, PALETTE, RANK_COLORS, cartBanksHere, isCartDepth, DIG_DEPTH_MAX,
-  helmGlintCells, type MineGearId, seamArrivalLine, seamTomorrowLine,
+  helmGlintCells, bandOdds, getSurpriseSource, pouchInReach, type RunSurprise, type MineGearId, seamArrivalLine, seamTomorrowLine,
 } from '@pixel-hotel/shared';
 import { gearLine, gearMoment } from './mineGearWords.ts';
 import { chipCount } from './digFeel.ts';
@@ -58,6 +58,8 @@ import { MineFx3d } from './mineFx3d.ts';
 import { CaveDress3d } from './caveDress3d.ts';
 import { OreCart3d } from './oreCart3d.ts';
 import { MineFinds3d } from './mineFinds3d.ts';
+import { MinePouches3d } from './minePouches3d.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import { createMineDepth3d } from './mineDepth3d.ts';
 import { canProspect, prospectNote } from './prospect.ts';
 import { barLeadNote, forgeHint } from './forgeHint.ts';
@@ -73,6 +75,8 @@ import { needsTool } from '../game/toolTake3d.ts';
 const U = DUNGEON_BLOCK;
 /** Finger slack for tapping an enemy (CSS px). */
 const ENEMY_TAP_PX = 40;
+/** Finger slack for tapping a pouch (CSS px): small, so the rocks beside it stay easy to hit. */
+const POUCH_TAP_PX = 26;
 /** The mine's start zoom (a little closer than the rooms: the cave is dark, the blocks near). */
 const MINE_ZOOM = 1.25;
 /** MINE CAVES: the cave floors are wider and lit by pools, so the view sits at the default zoom (about 1.0). */
@@ -118,6 +122,8 @@ export interface Mine3dHooks {
   thumbs?(): boolean;
   /** TWO THUMBS: the cell ping (core/tapPing3d.ts); far = red with a shake. */
   ping?(at: Screen, far: boolean): void;
+  /** SURPRISE LADDER V3: shows an opened pouch (the shared opening; its contents are paid already). */
+  surprise?(r: OpenRequest): void;
   /** The visit started (the mine music). */
   entered?(): void;
   /** The visit ended (banked or carried out): the caller refreshes the bag and the room HUD. */
@@ -147,6 +153,8 @@ export function setupMine3d(h: Mine3dHooks) {
   // D4 M2 + L1: the find markers and gas clouds, and each depth's own colours and name sign.
   const finds = new MineFinds3d(scene);
   const depthLook = createMineDepth3d(scene, hemi);
+  // SURPRISE LADDER V3: the closed pouches lying on the floor.
+  const pouches = new MinePouches3d(scene);
   /** D4: the geode hint and the first timed-hit line are said once per visit. */
   let geodeHintSaid = false;
   let rhythmSaid = false;
@@ -337,6 +345,7 @@ export function setupMine3d(h: Mine3dHooks) {
     cart.setFloor();
     fx.clear();
     finds.clear();
+    pouches.clear();
     depthLook.set(r.floor, { x: r.map.spawn.x / U, z: r.map.spawn.y / U });
     hazardSeen.clear();
     announced.clear();
@@ -456,12 +465,26 @@ export function setupMine3d(h: Mine3dHooks) {
     else sample(u.run);
     h.popups.show(u.gains);
     effects(u.run);
+    for (const s of u.surprises ?? []) showPouch(s, u.run);
     judgeDig(u.run);
     hud.refresh(u.run);
     fight.refresh(u.run);
     trip?.hudUpdate(cryptTripBag(u.run), hud.trip);
     if (u.result) void finish(u.result);
     else checkStatus();
+  }
+
+  /** SURPRISE LADDER V3: an opened pouch goes to the shared opening, on its spot or (its floor is gone) beside the avatar. */
+  function showPouch(s: RunSurprise, r: DungeonRun): void {
+    const src = getSurpriseSource(s.source);
+    const { seed, n } = r.map;
+    h.surprise?.({
+      mode: src.mode, tier: s.tier, carrier: src.carrier, theme: src.theme, loot: s.loot, odds: bandOdds(src, s.depth), first: s.first,
+      had: { seen: (id) => s.seenBefore.includes(id), owned: (id) => s.ownedBefore.includes(id) },
+      owned: new Set(s.ownedBefore),
+      at: s.left ? null : { x: s.x / U, y: 0, z: s.y / U },
+      here: () => active && run?.map.n === n && run.map.seed === seed,
+    });
   }
 
   // VS 14: name + hit bar over the block being dug (run.dig.hits / the kind's hits).
@@ -539,6 +562,8 @@ export function setupMine3d(h: Mine3dHooks) {
           const cols = r.map.cols;
           mobs.holdDrops((e.cell % cols) + 0.5, Math.floor(e.cell / cols) + 0.5, clockS + hitMs / 1000, Math.max(0.3, map.nodeTop(e.cell)));
         }
+        const pouch = r.events.find((x) => x.t === 'pouch_drop' && x.cell === e.cell);
+        if (pouch?.t === 'pouch_drop') pouches.hold(pouch.id, clockS + hitMs / 1000, Math.max(0.3, map.nodeTop(e.cell)));
         const floorN = r.map.n;
         void waitImpact(hitMs).then(() => {
           map.unlinger(e.cell);
@@ -892,6 +917,7 @@ export function setupMine3d(h: Mine3dHooks) {
     rollAt = -1;
     me.c.root.scale.set(1, 1, 1);
     mobs.clear();
+    pouches.clear();
     label.hide();
     fx.clear();
     me.c.hold(null);
@@ -979,6 +1005,16 @@ export function setupMine3d(h: Mine3dHooks) {
           return true;
         }
         press = { kind: 'enemy', cell: null, enemy: enemy.id, at, aimAt: at, via: null };
+        return true;
+      }
+      // SURPRISE LADDER V3: a tap on a closed pouch in the pickaxe's reach opens it; a farther one is walked to (walking onto it opens it).
+      const pouch = pouches.at(r, (v) => rig.toScreen(v), at, POUCH_TAP_PX);
+      if (pouch) {
+        digWant = null;
+        press = null;
+        if (pouchInReach(r)?.id === pouch.id) input({ t: 'use' });
+        else if (thumbs) tooFar(at);
+        else input({ t: 'click_point', x: pouch.x, y: pouch.y });
         return true;
       }
       const cell = blockUnder(at);
@@ -1134,6 +1170,7 @@ export function setupMine3d(h: Mine3dHooks) {
       caveMoments(r, dt, ax, az);
       finds.refresh(r, fog.seen, (cell) => map.nodeTop(cell));
       finds.update(dt, t, reduced);
+      pouches.update(r, t, fog.seen, reduced);
       depthLook.face(rig.camera);
       fx.setView(rig.camera.quaternion);
       fx.update(dt, t, { x: ax, z: az });

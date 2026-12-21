@@ -10,7 +10,7 @@ import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
 import { createGainPopups } from '../ui/gainPopups.ts';
 import { moneyFly } from './fx/moneyFly3d.ts';
-import { setupSurprise3d } from './fx/surpriseOpen3d.ts';
+import { type OpenRequest, setupSurprise3d } from './fx/surpriseOpen3d.ts';
 import { foeNear } from './fx/surpriseOpen.ts';
 import { createSurpriseCard } from '../ui/surpriseCard.ts';
 import { anyItemIconUrl } from '../ui/itemCard.ts';
@@ -332,7 +332,11 @@ async function start(): Promise<void> {
     leftHand: () => modes.leftHand,
     inActZone: (at) => zoneOf(at.x, at.y, modes.thumbCtx('run')) === 'act',
   });
+  // SURPRISE LADDER V3: the opening is made near the end of start(); a pouch opened before that waits here.
+  let showSurprise: ((r: OpenRequest) => void) | null = null;
+  const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
+    surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
     api, ui, stage, me, toast, popups, view, rig, places, blocks,
     refresh: () => inventory.refresh(),
     visitKitchen: crop => void tavern.visitKitchen(crop),
@@ -552,8 +556,10 @@ async function start(): Promise<void> {
       foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
     reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
     sound: (t) => audio3d.surprise(t),
-    card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl }),
+    card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl, compact: () => mine.active || crypt.active }),
   });
+  showSurprise = surprise.open;
+  earlySurprises.forEach(surprise.open);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).
   if (new URLSearchParams(pageSearch()).has('e2e')) Object.assign(window, { __ph3d: { toast, surprise, particles, startBar, emotes, api, roomDrops, tavern, rig, me, build, inventory, places, view, blocks, lake, stage, mine, crypt, realm, doorPush: runs.push, cat, usables, interactive, showcase, paint, roomPanel, forgive, stick, stickWalk, chatBus, chatDrawer: chat, invDrawer: inventory.drawer, bigCatch, companion } });

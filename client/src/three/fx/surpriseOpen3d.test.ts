@@ -43,6 +43,12 @@ describe('surprise opening 3D', () => {
     expect(scene.children).toHaveLength(0);
   });
 
+  it('a container whose place is gone opens beside the avatar', () => {
+    s.open({ ...req('bronze'), here: () => false });
+    s.update(1000);
+    expect(scene.children[0]!.position.x).toBeCloseTo(0.7);
+  });
+
   it('a tap skips to the flight, with one sound', () => {
     s.open(req('diamond'));
     run(1000, 1050);
