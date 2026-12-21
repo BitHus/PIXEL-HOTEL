@@ -5,7 +5,7 @@ import type { Plant } from './room.ts';
 import { allSeedIds } from './seeds.ts';
 import { pairKey, splicePreview, SPLICE_RECIPES } from './splice.ts';
 import { spliceDialogText } from './spliceAsk.ts';
-import { bookRecipeSilhouette, clueRung, couldTryPairs, glowingSeeds, markGlowed, seedTries } from './spliceClue.ts';
+import { bookRecipeSilhouette, clueRung, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed, seedTries } from './spliceClue.ts';
 import { isSpecialPair, spliceResult } from './spliceRule.ts';
 import type { SeedId } from './types.ts';
 
@@ -100,5 +100,12 @@ describe('GP3-4 could-try glow', () => {
       }),
       { numRuns: 60 },
     );
+  });
+});
+
+describe('couldTryPartners', () => {
+  it('names the other seed of each could-try pair, sorted, never the seed itself', () => {
+    expect(couldTryPartners('turnip_seed' as never, ['potato_seed+turnip_seed', 'carrot_seed+turnip_seed'])).toEqual(['carrot_seed', 'potato_seed']);
+    expect(couldTryPartners('turnip_seed' as never, [])).toEqual([]);
   });
 });

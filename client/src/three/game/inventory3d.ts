@@ -8,7 +8,7 @@ import type { BagOutfit } from '../charMaker/avatar3d.ts';
 import {
   chainLine, countInInventory, fitsRoomKind, getBlockType, getFurnitureType, getMaterialType, hotbarAutoFill, hotbarBare, hotbarPutSlot, HOTBAR_SLOTS, isBlockId, isMaterialId, isSeedId, rankOf,
   roomDropsHere, type GameAPI, type Inventory, type MaterialId, type Player, type Room,
-  GEAR_PIECES, getClothing, isCompanionPet,
+  GEAR_PIECES, getClothing, isCompanionPet, couldTryPairs, couldTryPartners, glowingSeeds, markGlowed,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
@@ -331,7 +331,14 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if ((inv.materials[id] ?? 0) === 0) return toast(['No ', { name, rank: rankOf(id) }, ' left.']);
         if (!h.selectMaterial(id)) return toast([{ name, rank: rankOf(id) }, ': blocks and seeds are not in the 3D rooms yet.']);
         takeMaterial(id);
-        return select(index);
+        const tryKeys = couldTry().get(id as never) ?? [];
+        if (glowingSeeds(new Map([[id as never, tryKeys]]), glowed).length) {
+          glowed = markGlowed(glowed, tryKeys);
+          const mates = couldTryPartners(id as never, tryKeys).map(s => getMaterialType(s).name);
+          toast([{ name, rank: rankOf(id) }, ` has not met ${mates.slice(0, 2).join(' or ')} yet. Tap a young plant with it.`]);
+        }
+        select(index);
+        return paintBar();
       }
       putAway();
       if (countInInventory(inv.furniture, id) === 0) return toast(['No ', { name: getFurnitureType(id).name, rank: rankOf(id) }, ' left in the bag.']);
@@ -367,6 +374,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   // GP3-6 / GP3-12: the gear owned, read on every refresh, so a bar's loop line names the next forge piece.
   let gearNow: readonly string[] = [];
   let foundMixes: readonly string[] = [];
+  /** SPLICE READY (GP3-4 COULD TRY): seeds in the bag that make something with another bag seed in a pair never found glow until you pick them up once (this visit only). */
+  let glowed: string[] = [];
+  const couldTry = () => couldTryPairs(Object.keys(inv.materials).filter(k => isSeedId(k) && (inv.materials[k as MaterialId] ?? 0) > 0) as never, foundMixes);
   const drawer = createInventoryDrawer({
     furnitureMix: id => furnitureMix(id, foundMixes, inv.materials),
     next: (id) => chainLine({ materials: inv.materials as Record<string, number | undefined>, gear: gearNow }, id),
@@ -583,8 +593,10 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return { typeId: e.id, icon: bagIcon(e), count: e.count, usable, name: e.name };
     }));
     hotbar.el.classList.toggle('hotbar-bare', hotbarBare(inv) && slots.every(s => !s));
+    const ready = new Set(glowingSeeds(couldTry(), glowed));
     hotbar.el.querySelectorAll<HTMLElement>('.hotbar-slot').forEach((slot, i) => {
       const e = slots[i];
+      slot.classList.toggle('splice-ready', !!e && ready.has(e.id as never) && selected !== i);
       slot.classList.toggle('tool-slot', e?.id === 'bucket');
       slot.classList.toggle('tool-full', tools.some(t => t.id === at.get(i) && t.full));
       if (e) tipItem(slot, e.id);
