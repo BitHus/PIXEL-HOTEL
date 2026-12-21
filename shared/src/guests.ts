@@ -982,7 +982,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
 
 /**
  * GUEST RAMP C (spec 21 Dec 'Binnenkomen zonder rij'): the player steps into the tavern. Guests who were still walking up OUTSIDE sit down at once
- * on their seat (the same maths as the catch-up) and order after the usual wait; one without a seat is gone. The guest clock gets at least
+ * on their seat (the same maths as the catch-up) and order after the usual wait. A table guest without a seat takes a free one; a bar guest
+ * or one who finds no free seat is never dropped: they keep walking in (to the bar or the line inside). The guest clock gets at least
  * GUEST_LEAD_MS, so the next guest is seen walking up a moment later. Nothing waits in a row outside. Pure.
  */
 export function settleOnEnter(state: GameState, w: TavernWorld, rng: Rng): GameState {
@@ -990,16 +991,23 @@ export function settleOnEnter(state: GameState, w: TavernWorld, rng: Rng): GameS
   const outside = state.tavern.guests.filter((c) => c.phase === 'enter' && isOutside(w.room, c));
   if (outside.length === 0) return state;
   const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
+  const taken = new Set(state.tavern.guests.flatMap((c) => (c.seat && seats.some((k) => seatKey(k) === seatKey(c.seat!)) ? [seatKey(c.seat)] : [])));
   const guests: Guest[] = [];
   for (const c of state.tavern.guests) {
     if (!outside.includes(c)) {
       guests.push(c);
       continue;
     }
-    const seat = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
-    if (!seat) continue; // no seat for them: they turned round before the door
+    // A table guest whose seat is gone (or who had none) takes a free seat; a bar guest or one who finds none walks on in.
+    const own = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
+    const seat = own ?? (c.barSpot ? undefined : seats.find((k) => !taken.has(seatKey(k))));
+    if (!seat) {
+      guests.push(c);
+      continue;
+    }
+    taken.add(seatKey(seat));
     const wait = state.tavern.renown === 0 && c.id === CUSTOMER_FIRST_ID ? FIRST_ORDER_AFTER_MS : between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS);
-    guests.push({ ...c, x: seat.x, y: seat.y, facing: seat.facing, path: [], seated: true, phase: 'settle', waitMs: wait + (isDawdler(c, state.tavern.renown ?? 0, true) ? dawdleMs(c.id) : 0) });
+    guests.push({ ...c, seat: { uid: seat.uid, index: seat.index }, x: seat.x, y: seat.y, facing: seat.facing, path: [], seated: true, phase: 'settle', waitMs: wait + (isDawdler(c, state.tavern.renown ?? 0, true) ? dawdleMs(c.id) : 0) });
   }
   return withTavern(state, { guests, nextGuestInMs: Math.max(state.tavern.nextGuestInMs, GUEST_LEAD_MS) });
 }

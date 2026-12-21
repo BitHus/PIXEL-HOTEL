@@ -6,7 +6,7 @@
 // A reached rank stays PENDING until the player collects it (claimRank): the rank-up toast with Collect. No gems, no gold. Pure.
 
 import renownData from '../data/renown.json';
-import { CLAW_TOKENS_RANK, COMFORT_GEMS, RENOWN_BACKFILL_MAX, RENOWN_BACKFILL_PER, RENOWN_BASE, RENOWN_PER_SEAT_TIER, RENOWN_PERFECT } from './config.ts';
+import { CLAW_TOKENS_RANK, COMFORT_GEMS, GUEST_RAMP_ENABLED, GUEST_RAMP_START, RENOWN_BACKFILL_MAX, RENOWN_BACKFILL_PER, RENOWN_BASE, RENOWN_PER_SEAT_TIER, RENOWN_PERFECT } from './config.ts';
 import { getClothing } from './clothing.ts';
 import { getFurnitureType } from './furniture.ts';
 import type { GameState } from './gameState.ts';
@@ -77,14 +77,25 @@ export function rankGuestSteps(renown: number): number {
   return RENOWN_RANKS.filter((k) => renown >= k.renown).reduce((a, k) => a + (k.seats ?? 0) + (k.guestStep ?? 0), 0);
 }
 
-/** The named unlocks of a rank, e.g. ["Guest limit 9", "Gift: Regulars' tally board"]. */
-export function unlockLines(rank: number, guestMaxBefore = 8): string[] {
+/** The guests one rank adds to the limit: `seats`, plus `guestStep` while the guest ramp is on. */
+const rankAdds = (k: RenownRank, on: boolean): number => (k.seats ?? 0) + (on ? (k.guestStep ?? 0) : 0);
+
+/** The extra guests the reached ranks add to the limit now: rankGuestSteps with the guest ramp on, rankSeats with it off. */
+export const rankGuestAdds = (renown: number, on = GUEST_RAMP_ENABLED): number => (on ? rankGuestSteps(renown) : rankSeats(renown));
+
+/**
+ * The named unlocks of a rank, e.g. ["Guest limit 9", "Gift: Regulars' tally board"]. guestMaxBefore = the limit without any rank
+ * (RenownView.guestBase). GUEST RAMP: ranks 1, 2 and 4 add their guestStep too, and the base is at least GUEST_RAMP_START (the first
+ * three guests come one at a time, a rank card always speaks of the limit after them).
+ */
+export function unlockLines(rank: number, guestMaxBefore = 8, on = GUEST_RAMP_ENABLED): string[] {
   const k = rankInfo(rank);
   if (!k) return [];
   const lines: string[] = [];
-  if (k.seats) {
-    const before = RENOWN_RANKS.filter((x) => x.rank < rank).reduce((a, x) => a + (x.seats ?? 0), 0);
-    lines.push(`Guest limit ${guestMaxBefore + before + k.seats}`);
+  const add = rankAdds(k, on);
+  if (add > 0) {
+    const before = RENOWN_RANKS.filter((x) => x.rank < rank).reduce((a, x) => a + rankAdds(x, on), 0);
+    lines.push(`Guest limit ${(on ? Math.max(guestMaxBefore, GUEST_RAMP_START) : guestMaxBefore) + before + add}`);
   }
   if (k.gift) lines.push(`Gift: ${getFurnitureType(k.gift).name}`);
   if (k.wear) lines.push(`Gift: ${getClothing(k.wear)?.name ?? k.wear}`);
@@ -157,14 +168,14 @@ export interface RenownView {
   /** The next (up to) 3 ranks with their named unlocks. */
   upcoming: { rank: number; name: string; renown: number; unlocks: string[] }[];
   pending: number[];
-  /** The guest limit without rank seats (level allowance + skills), for the unlock texts. */
+  /** The guest limit without what the ranks add (ramp or level allowance + skills), for the unlock texts. */
   guestBase: number;
 }
 
 export const RENOWN_NO_RANK_NAME = 'New tavern';
 
-export function guestLimitOf(v: Pick<RenownView, 'guestBase' | 'renown'>): number {
-  return v.guestBase + rankSeats(v.renown);
+export function guestLimitOf(v: Pick<RenownView, 'guestBase' | 'renown'>, on = GUEST_RAMP_ENABLED): number {
+  return v.guestBase + rankGuestAdds(v.renown, on);
 }
 
 export function renownView(t: Pick<TavernState, 'renown' | 'renownClaimed'>, guestMaxBase = 8): RenownView {

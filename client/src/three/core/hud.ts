@@ -37,8 +37,8 @@ export interface HudHooks {
   togglePickup(): 'all' | 'rare';
   /** Flips the OPEN sign; resolves to the new state. */
   toggleOpen(): Promise<boolean>;
-  /** Hold OPEN to ring the bell or retry a rush when available. */
-  ringBell(): void;
+  /** Hold OPEN to ring the bell or retry a rush when available; resolves false when the ring was refused. */
+  ringBell(): Promise<boolean> | void;
   worlds(): void;
   catalog(): void;
   /** The player chip: the Avatar panel. */
@@ -132,8 +132,10 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
     cancelPress();
     if (signBtn.hidden || signWrap.hidden) return;
     if (signOpen) {
-      h.ringBell();
-      learnBell();
+      // GUEST RAMP: a refused ring (bell before rank 1, resting) does not mark 'Hold for bell' learned.
+      void Promise.resolve(h.ringBell()).then((ok) => {
+        if (ok !== false) learnBell();
+      });
     } else toast('Tap CLOSED to open the tavern first.');
   };
   signBtn.addEventListener('pointerdown', (e) => {

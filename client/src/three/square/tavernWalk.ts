@@ -19,6 +19,15 @@ export const TW_WALK_MAX_MS = 30_000;
 export const TW_LATE_MAX_MS = 4_000;
 /** At most this many guests of one group walk on the square (a group of 3 shows two; the third is 'already inside'). */
 export const TW_WALKERS_MAX = 2;
+/** GUEST RAMP D: a walker whose timer is shorter than its walk starts part way along (it still reaches the door as the guest goes in); under this many ms left nobody is shown. */
+export const TW_SHOW_MIN_MS = 2_500;
+/** GUEST RAMP D: at most this many tavern figures on the square at once (arrivals, leavers and the passer-by together); TW_OUTSIDE_MAX_PHONE on a narrow screen. */
+export const TW_OUTSIDE_MAX = 4;
+export const TW_OUTSIDE_MAX_PHONE = 3;
+/** A screen this wide or narrower (CSS px) counts as a phone for TW_OUTSIDE_MAX_PHONE. */
+export const TW_PHONE_MAX_W = 600;
+/** GUEST RAMP D: a guest who leaves your tavern walks out on the square for at most this long (ms), then is gone. */
+export const TW_LEAVE_MAX_MS = 12_000;
 /** The members of a group start this far apart (ms of walking). */
 export const TW_GROUP_GAP_MS = 900;
 /** A passer-by comes by the closed door after this long on the square, then again after the next gap (ms, picked per visit and count). */
@@ -36,12 +45,16 @@ export interface GuestWalk {
   ids: number[];
   /** Start this many ms after now (each member; the first is 0 or more). */
   delays: number[];
+  /** GUEST RAMP D: ms of the walk already behind them (they start that far along the way, 0 = at the way in). */
+  skipMs: number;
 }
 
 /**
  * Whether the group the tavern timer is about to let in walks the square now. `walkMs` = the walk from the way in to the door; `sentId`
  * = the first id of the last group already sent (never twice). The group starts when the timer is down to the walk's length (the last
- * member reaches the door about when the rule lets them in); a timer already shorter than walkMs - TW_LATE_MAX_MS = nobody walks.
+ * member reaches the door about when the rule lets them in). GUEST RAMP D: a timer already shorter than walkMs - TW_LATE_MAX_MS (the
+ * clock restarted at GUEST_LEAD_MS after waiting at 0) starts the walkers part way along (skipMs); under TW_SHOW_MIN_MS nobody walks
+ * (a clock parked at 0 never shows anyone).
  */
 export function guestWalkNow(seed: number, t: RoadTavern | null, walkMs: number, sentId: number | null): GuestWalk | null {
   if (!t || !t.open || !t.arrival || t.room <= 0) return null;
@@ -52,14 +65,49 @@ export function guestWalkNow(seed: number, t: RoadTavern | null, walkMs: number,
   const n = Math.min(roadGroupLook(seed, nextId), Math.floor(t.room), TW_WALKERS_MAX);
   const spread = (n - 1) * TW_GROUP_GAP_MS;
   if (inMs > walkMs + spread) return null;
-  if (inMs < walkMs - TW_LATE_MAX_MS) return null;
+  if (inMs < TW_SHOW_MIN_MS) return null;
+  const skipMs = Math.max(0, Math.round(walkMs - TW_LATE_MAX_MS - inMs));
   const ids: number[] = [];
   const delays: number[] = [];
   for (let k = 0; k < n; k++) {
     ids.push(nextId - k);
     delays.push(k * TW_GROUP_GAP_MS);
   }
-  return { ids, delays };
+  return { ids, delays, skipMs };
+}
+
+/** GUEST RAMP D: the guests who stepped out of your tavern since the last reading (on their way out before, gone from that list now). */
+export function leaversOf(before: readonly number[], now: readonly number[]): number[] {
+  const still = new Set(now);
+  return before.filter((id) => !still.has(id));
+}
+
+/** GUEST RAMP D: how many tavern figures the square may show at once on a screen this wide. */
+export const outsideMaxFor = (width: number): number => (width <= TW_PHONE_MAX_W ? TW_OUTSIDE_MAX_PHONE : TW_OUTSIDE_MAX);
+
+/** The part of a path between fromMs and toMs of walking (px points; the cut points are on the path). */
+export function pathSlice(path: readonly { x: number; y: number }[], fromMs: number, toMs = Infinity, speed = TW_WALK_PX_S): { x: number; y: number }[] {
+  const a = (Math.max(0, fromMs) / 1000) * speed;
+  const b = (toMs / 1000) * speed;
+  const out: { x: number; y: number }[] = [];
+  let d = 0;
+  for (let i = 1; i < path.length; i++) {
+    const p = path[i - 1]!;
+    const q = path[i]!;
+    const len = Math.hypot(q.x - p.x, q.y - p.y);
+    const at = (s: number) => ({ x: p.x + ((q.x - p.x) * (s - d)) / (len || 1), y: p.y + ((q.y - p.y) * (s - d)) / (len || 1) });
+    if (out.length === 0 && a <= d + len) out.push(a <= d ? { ...p } : at(a));
+    if (out.length > 0) {
+      if (b <= d + len) {
+        out.push(at(Math.max(b, a)));
+        return out;
+      }
+      out.push({ ...q });
+    }
+    d += len;
+  }
+  if (out.length === 0 && path.length > 0) out.push({ ...path[path.length - 1]! });
+  return out;
 }
 
 const between = (r: readonly [number, number], u: number): number => Math.round(r[0] + (r[1] - r[0]) * u);

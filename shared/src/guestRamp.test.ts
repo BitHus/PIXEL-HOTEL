@@ -116,7 +116,7 @@ describe('guest ramp in the tavern', () => {
     }
     expect(seen).toBe(true);
   });
-  it('settleOnEnter: guests still walking up outside sit down at once, a guest without a seat is gone, the clock gets the lead time', () => {
+  it('settleOnEnter: guests still walking up outside sit down at once, the clock gets the lead time', () => {
     let s = withRenown(withLongTable(withAle()), 600);
     s = { ...s, tavern: { ...s.tavern, nextGuestInMs: 0 } };
     const rng = seededRng(5);
@@ -130,6 +130,26 @@ describe('guest ramp in the tavern', () => {
     // Nothing to do when nobody is outside; and nothing with the kill switch off.
     expect(settleOnEnter(inside, w, seededRng(2))).toBe(inside);
     expect(settleOnEnter(s, { ...w, guestRamp: false }, seededRng(2))).toBe(s);
+  });
+  it('settleOnEnter never drops a walker: one without a seat takes a free seat, one who finds none walks on in', () => {
+    let s = withRenown(withLongTable(withAle()), 600);
+    s = { ...s, tavern: { ...s.tavern, nextGuestInMs: 0 } };
+    const rng = seededRng(5);
+    for (let t = SHOP_TICK_MS; s.tavern.guests.length === 0; t += SHOP_TICK_MS) s = stepTavern(s, world(s, false), SHOP_TICK_MS, rng, t).state;
+    const w = world(s);
+    const walker = s.tavern.guests.find((g) => g.phase === 'enter' && isOutside(w.room, g) && !g.barSpot)!;
+    expect(walker).toBeDefined();
+    const seatless = { ...s, tavern: { ...s.tavern, guests: s.tavern.guests.map((g) => (g.id === walker.id ? { ...g, seat: null } : g)) } };
+    const sat = settleOnEnter(seatless, w, seededRng(2)).tavern.guests.find((g) => g.id === walker.id)!;
+    expect(sat.seated).toBe(true);
+    expect(sat.seat).not.toBeNull();
+    expect(new Set(settleOnEnter(seatless, w, seededRng(2)).tavern.guests.flatMap((g) => (g.seat ? [`${g.seat.uid}:${g.seat.index}`] : []))).size)
+      .toBe(settleOnEnter(seatless, w, seededRng(2)).tavern.guests.filter((g) => g.seat).length); // no two guests on one seat
+    // No seats at all: the walker is kept and keeps walking in.
+    const noSeats = { ...w, items: w.items.filter((i) => !s.tavern.guests.some((g) => g.seat?.uid === i.uid) && !/stool|chair|bench/.test(i.typeId)) };
+    const kept = settleOnEnter(seatless, noSeats, seededRng(2)).tavern.guests.find((g) => g.id === walker.id);
+    expect(kept).toBeDefined();
+    expect(kept!.path.length).toBeGreaterThan(0);
   });
 });
 
