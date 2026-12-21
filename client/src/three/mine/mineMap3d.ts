@@ -116,7 +116,7 @@ function lookMaterials(look: BlockLook): THREE.MeshStandardMaterial[] {
   };
   const side = make(f.side);
   // Side faces a step darker than the top: the top catches the light, so the block edge reads (RUN 3D-3 #4).
-  side.color.setScalar(0.72);
+  side.color.setScalar(0.66);
   const top = make(rimTop(look, f.top));
   return [side, side, top, side, side, side];
 }
@@ -338,7 +338,9 @@ export class MineMap3d {
       if (c < cols - 1 && wallAt(cell + 1)) walls++;
       if (wallAt(cell - cols)) walls++;
       if (wallAt(cell + cols)) walls++;
-      this.floor.setColorAt(i, this.tint.setScalar((0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.13)));
+      // LOOK 21 DEC point 10: the floor a step lighter and warmer than the walls, a darker foot where it meets a wall (walk area readable without a lantern)
+      const fl = (0.95 + ((cell * 7) % 5) * 0.025) * (1 - walls * 0.2) * 1.06;
+      this.floor.setColorAt(i, this.tint.setRGB(fl * 1.1, fl, fl * 0.88));
     });
     if (this.floor.instanceColor) this.floor.instanceColor.needsUpdate = true;
     this.floor.count = open.length;

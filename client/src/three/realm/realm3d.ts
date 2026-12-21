@@ -169,6 +169,8 @@ import { setupBlockUndo3d } from '../game/blockUndo3d.ts';
 import { lifeFlags } from '../../api/lifeFlags.ts';
 import { createRainfall3d } from './rainfall3d.ts';
 import { setRealmSkyNow } from './realmSkyNow.ts';
+import { createSkyBackdrop } from '../fx/skyDome3d.ts';
+import { setLandPaths } from './landPath.ts';
 import { hexRgb, hourOverrideFrom, precipOf, type SkyLook, skyLook, sunOffset, WET_DARKEN, weatherOverrideFrom } from './skyLook.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { duskGlow } from '../fx/duskGlow.ts';
@@ -286,6 +288,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   sun.shadow.bias = -0.0008;
   sun.shadow.normalBias = 0.04;
   scene.add(hemi, sun, sun.target);
+  createSkyBackdrop(scene, -22); // LOOK 21 DEC point 3: sky gradient, mist sea and night stars behind the land (1 triangle, colour from scene.background)
   const lavaLights: THREE.PointLight[] = [];
   /** ST3-1: the outdoor season look of this visit (null = plain); api.getSeason() on entering and preloading. */
   let season: SeasonLook | null = null;
@@ -845,6 +848,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     grid = gridOf(r);
     gridFrom = r;
     chunks = createChunks(grid, looks);
+    setLandPaths(chunks.cut, grid); // LOOK 21 DEC point 2: the trampled path from the door
     if (plate) {
       scene.remove(plate.group);
       plate.dispose();

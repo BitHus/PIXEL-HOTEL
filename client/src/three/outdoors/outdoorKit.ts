@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { ball, box, cyl, hex, mat } from '../kit.ts';
 import { mergeStatic } from '../room/mergeStatic.ts';
+import { createSkyBackdrop } from '../fx/skyDome3d.ts';
 
 
 /** A stable 0..1 hash of two integers (the same cell always gets the same tuft, flower, lily pad). */
@@ -207,6 +208,7 @@ export function islandAround(p: THREE.Object3D, w: number, h: number, top = -0.0
   const cx = w / 2;
   const cz = h / 2;
   const radius = Math.hypot(cx, cz) + extra;
+  createSkyBackdrop(p, top - 9); // LOOK 21 DEC point 3: a sky gradient + mist sea under the island instead of one flat colour (1 triangle)
   const shape = new THREE.Shape();
   shape.absarc(cx, -cz, radius, 0, Math.PI * 2, false);
   const hole = new THREE.Path();

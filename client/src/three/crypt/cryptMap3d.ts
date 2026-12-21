@@ -3,6 +3,7 @@
 // down and the chests (lids open on the 'chest' event). Only seen blocks are drawn (FogMemory.seen); the rest stays black. Walls
 // between the avatar and the camera drop to a stub (cryptLayout.wallCut). A small pool of warm point lights goes to the fires nearest
 // the avatar (fixed count: no shader recompiles). Draws only: the rules are in shared/.
+import { calmTint, MOOD_FLOOR_KEEP, MOOD_WALL_KEEP } from './moodCalm.ts';
 import * as THREE from 'three';
 import { moodDressing, moodPropLook, type DecorProp, type MoodDressing, type DungeonRun, type FloorMood } from '@pixel-hotel/shared';
 import { hex, pixelTexture, reducedMotion } from '../kit.ts';
@@ -434,7 +435,7 @@ export class CryptMap3d {
         this.floor.setMatrixAt(n, this.m);
         const h = 0.82 + (cellHash(f.c, f.r, 2) % 5) * 0.05;
         const tone = FLOOR_TONES[cellHash(Math.floor(f.c / 3), Math.floor(f.r / 3), 9) % FLOOR_TONES.length]!;
-        const ft = this.mood?.floorTint ?? [1, 1, 1];
+        const ft = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_FLOOR_KEEP);
         // WALLS 17 DEC round 2: a contact shadow at the foot of walls and pillars (walls and floor read apart, blocks sit ON the floor).
         const bl = run.map.blocks;
         let sides = 0;
@@ -493,7 +494,7 @@ export class CryptMap3d {
       }
       // FIXLIST CX-9: a low run broken by one or two full blocks drops low as one piece (one continuous cap per run).
       const heights = evenLowRuns(raw, cols);
-      const wt = this.mood?.floorTint ?? [1, 1, 1];
+      const wt = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_WALL_KEEP);
       let pn = 0;
       let sn = 0;
       for (const [k, h] of heights) {
@@ -543,7 +544,7 @@ export class CryptMap3d {
         const h = GHOST_H + (cellHash(c, r, 4) % 3) * 0.05;
         this.m.compose(this.v.set(x, 0, z), this.q, this.s.set(1, h, 1));
         this.ghosts.setMatrixAt(gn, this.m);
-        const gt = this.mood?.floorTint ?? [1, 1, 1];
+        const gt = calmTint(this.mood?.floorTint ?? [1, 1, 1], MOOD_WALL_KEEP);
         const gs = 0.8 + (cellHash(c, r, 6) % 4) * 0.06;
         this.ghosts.setColorAt(gn++, this.tint.setRGB(gs * gt[0], gs * gt[1], gs * gt[2]));
       }

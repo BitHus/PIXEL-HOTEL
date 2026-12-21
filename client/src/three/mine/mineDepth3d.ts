@@ -6,7 +6,7 @@ import { mineDepthLook, type MineDepthLook } from '@pixel-hotel/shared';
 import { hex } from '../kit.ts';
 
 /** How strongly the depth's tint colours the sky light (0 = the old blue-grey, 1 = all tint). */
-const TINT_MIX = 0.45;
+const TINT_MIX = 0.7; // LOOK 21 DEC point 10: each depth reads as its own place (was 0.45)
 /** How bright the far dark is (share of the depth's deep colour; the rest is black). */
 const DEEP_BRIGHT = 0.16;
 const BASE_SKY = new THREE.Color('#5a5f8a');
