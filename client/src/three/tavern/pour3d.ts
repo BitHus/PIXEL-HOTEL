@@ -15,7 +15,7 @@ import { itemColor } from '../core/itemColor.ts';
 import { haptic } from '../core/haptics3d.ts';
 import { placedMarkOf } from '../core/worldMarkStore.ts';
 import { markThing } from '../core/worldMarks.ts';
-import { cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
+import { besideStand, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase, type PourPhase } from './pourLook.ts';
 import { nextStreak, streakLabel } from './serveLoop.ts';
 import type { TavernStore } from './tavernStore.ts';
 import { feelBlink } from '../fx/feelBlink3d.ts';
@@ -266,11 +266,13 @@ export function createPour3d(ui: HTMLElement, h: Pour3dHooks) {
       setPhase(pourPhase(fill, control.pressing, pourRangeOf(h.store.skills)));
       // TESTER 21 DEC: the order card already says 'Hold anywhere to pour': say it once (the cue pill hides, the glass stays).
       const lines = [...document.querySelectorAll('.orders-verb:not([hidden])')].map((n) => n.textContent ?? '');
-      cue.hidden = phase === 'idle' && cueRepeatsCard(cue.textContent ?? '', lines);
+      // LOOK 21 DEC: ONE pill, never two, and it goes the moment the hand holds (the glass is the signal then).
+      cue.hidden = phase !== 'idle' || cueRepeatsCard(cue.textContent ?? '', lines);
       level.style.height = `${Math.min(1, fill / POUR_MAX_FILL) * 100}%`;
       if (size.half === 0) size = { half: box.offsetWidth / 2, height: box.offsetHeight };
       const stock = placedMarkOf(markThing('item', waitFor.standUid));
-      const a = pourAnchor(s, stock, innerWidth, innerHeight, size.half, size.height, Math.max(POUR_TOP_CLEAR, guideBottom()));
+      const top = Math.max(POUR_TOP_CLEAR, guideBottom());
+      const a = besideStand(pourAnchor(s, stock, innerWidth, innerHeight, size.half, size.height, top), s, innerWidth, innerHeight, size.half, size.height, top);
       lastAnchor = { x: a.x, y: a.y - size.height };
       box.style.left = `${a.x}px`;
       box.style.top = `${a.y}px`;

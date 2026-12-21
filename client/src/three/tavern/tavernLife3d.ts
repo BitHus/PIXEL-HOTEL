@@ -217,6 +217,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     const can = panels.readyGuests;
     const orders = [];
     for (const g of view.guests) {
+      // LOOK 21 DEC: while the pour gauge is up, the guest you pour for loses the mark (the gauge is the signal).
+      if (pour.state && g.id === panels.nextGuestId) continue;
       const item = wantedItem(g);
       if (item) orders.push({ guestId: g.id, item, served: can.includes(g.id), patience: guestPatience(g), distance: Math.hypot(g.x - me.pos.x, g.y - me.pos.y) });
     }

@@ -6,6 +6,7 @@ import { rankName } from './rank.ts';
 import { getClothing, getFurnitureType, getMaterialType, type RunBag, type RunResult } from '@pixel-hotel/shared';
 import { el, textButton } from './dom.ts';
 import { clothingIconUrl, gemIconUrl } from './itemIcon.ts';
+import { appendNotes } from './hintLine.ts';
 import { moneyText, moneyWords } from './moneyWord.ts';
 
 function modal(parent: HTMLElement, title: string, cls = ''): { shade: HTMLElement; box: HTMLElement } {
@@ -70,7 +71,7 @@ export function showExitChoice(parent: HTMLElement, o: { place?: 'mine' | 'crypt
       ...(o.bagLines ?? [bag]).map(line => el('div', 'panel-info', line)),
     );
     // 3.1 TRIP LINE + HAUL VALUE: what this trip is for and what the bag is worth (three/core/tripCard3d.ts).
-    for (const n of o.notes ?? []) box.append(el('div', 'panel-info run-trip-note', n));
+    appendNotes(box, o.notes ?? [], (n) => el('div', 'panel-info run-trip-note', n));
     const row = el('div', 'confirm-buttons exit-buttons');
     row.append(textButton('Not yet', () => finish('stay')));
     if (deeper) row.append(textButton('Go deeper (risk it)', () => finish('deeper'), 'run-deeper'));
@@ -190,7 +191,7 @@ export function showRunResult(parent: HTMLElement, r: RunResult, backTo: string,
       row.append(info);
       if (names.length) box.append(row);
     }
-    for (const n of notes) box.append(el('div', 'panel-info run-trip-note', n));
+    appendNotes(box, notes, (n) => el('div', 'panel-info run-trip-note', n));
     const xp = el('div', 'run-xp');
     const up = r.levelAfter > r.levelBefore ? ` (up from ${r.levelBefore}!)` : '';
     xp.textContent = `+${r.xpGained} xp. Level ${r.levelAfter}${up}`;

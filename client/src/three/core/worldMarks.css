@@ -115,8 +115,9 @@
   justify-content: center;
 }
 .wm-order img {
-  width: 16px;
-  height: 16px;
+  /* LOOK 21 DEC: the icon fills 70% of the 28 px disc. */
+  width: 20px;
+  height: 20px;
   image-rendering: pixelated;
 }
 .wm-order .wm-badge {

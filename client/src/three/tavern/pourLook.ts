@@ -65,3 +65,9 @@ export function cueRepeatsCard(cue: string, cardLines: readonly string[]): boole
   const word = cue.trim().toLowerCase();
   return word !== '' && cardLines.some((line) => line.toLowerCase().includes(word));
 }
+
+/** LOOK 21 DEC: the gauge stands BESIDE the tap stand (28 px clear), on the side with the most room, never over the head or the stock count. */
+export function besideStand(at: { x: number; y: number }, stand: { x: number; y: number }, w: number, h: number, half: number, height: number, top: number): { x: number; y: number } {
+  const side = stand.x < w / 2 ? 1 : -1;
+  return clampAnchor(stand.x + side * (28 + half), at.y, w, h, half, height, top);
+}

@@ -10,7 +10,7 @@ describe('barLead', () => {
     const lead = barLead(P({ copper_bar: 1 }), 'copper_bar')!;
     expect(lead.where).toBeTruthy();
     expect(Object.keys(lead.missing)).not.toContain('copper_bar');
-    expect(barLeadLine('copper_bar', lead)).toMatch(/^Copper bar → .+: (still needs|you have everything)/);
+    expect(barLeadLine('copper_bar', lead)).toMatch(/^Copper bar: for .+, (still needs|you have everything)/);
   });
   it('never offers a piece already in the wardrobe', () => {
     const full = { copper_bar: 9, crystal: 9, quartz: 9, bone: 9, obsidian: 9, glass: 9, coal: 9 };

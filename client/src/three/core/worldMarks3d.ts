@@ -226,7 +226,7 @@ export class WorldMarks3d {
         // A neighbouring stool may now need a small nudge in the same direction.
         for (const other of placed) {
           if (!other.thing.startsWith('guest:')) continue;
-          const gap = size.w + 2;
+          const gap = size.w + 6;
           if (Math.hypot(at.x - other.x, at.y - other.y) >= gap) continue;
           const dx = Math.sqrt(gap ** 2 - (at.y - other.y) ** 2) * (at.x < other.x ? -1 : 1);
           for (const x of [other.x + dx, other.x - dx]) {

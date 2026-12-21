@@ -31,7 +31,7 @@ it('skips locked workshops and non-smeltable hauls and tolerates a failed read',
 
 it('names what the bar of the haul is for, from the bag, and stays quiet when locked', async () => {
   const read = async () => ({ materials: { copper_bar: 1 }, gear: [], wardrobe: {} });
-  expect(await barLeadNote(haul('copper_ore'), true, read)).toMatch(/^Copper bar → .+ \((Forge|Carpentry)\): /);
+  expect(await barLeadNote(haul('copper_ore'), true, read)).toMatch(/^Copper bar: for .+ \((Forge|Carpentry)\), /);
   expect(await barLeadNote(haul('copper_ore'), false, read)).toBeNull();
   expect(await barLeadNote(haul('coal'), true, read)).toBeNull();
 });

@@ -60,9 +60,9 @@ export function barLead(
   return best;
 }
 
-/** One short line, e.g. 'Copper bar → Glowcap helm (Forge): still needs 3 crystal.'; ready = 'ready to make'. */
+/** One short line, e.g. 'Copper bar: for Glowcap helm (Forge), still needs 3 crystal.'; ready = 'ready to make'. */
 export function barLeadLine(bar: BarId, lead: BarLead): string {
   const bits = Object.entries(lead.missing).map(([id, n]) => `${n} ${getMaterialType(id as MaterialId).name.toLowerCase()}`);
   const tail = bits.length ? `still needs ${bits.join(', ')}` : 'you have everything for it';
-  return `${getMaterialType(bar).name} → ${lead.name} (${lead.where}): ${tail}.`;
+  return `${getMaterialType(bar).name}: for ${lead.name} (${lead.where}), ${tail}.`;
 }

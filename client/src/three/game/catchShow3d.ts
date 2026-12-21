@@ -8,6 +8,7 @@ import { PALETTE, PALETTE_NAMES, RANK_COLORS, RANK_NAMES, fishWeightG, formatWei
 import { C as CHARM, withCharmDetail } from '../fx/charmGeo.ts';
 import { fishCharmParts } from '../fx/fishCharms3d.ts';
 import { starText } from '../outdoors/fishShowCatch3d.ts';
+import { hintLine } from '../../ui/hintLine.ts';
 import './catchShow3d.css';
 
 export interface CatchInfo {
@@ -181,10 +182,15 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       // Inventory arrives after the catch. Never attach the line to a later catch.
       return (recipe, lead = 'Cook now: ') => {
         if (card !== el || age >= life - 250) return;
-        const supper = document.createElement('div');
-        supper.className = 'catch-supper';
-        supper.textContent = lead + recipe;
-        el.append(supper);
+        // LOOK 21 DEC: the 'Almost' line takes the shared pointer-line form; 'Cook now' stays the green supper line.
+        if (lead.startsWith('Almost')) {
+          el.append(hintLine(lead + recipe));
+        } else {
+          const supper = document.createElement('div');
+          supper.className = 'catch-supper';
+          supper.textContent = lead + recipe;
+          el.append(supper);
+        }
         life += 650;
       };
     },
