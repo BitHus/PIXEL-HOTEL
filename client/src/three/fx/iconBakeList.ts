@@ -9,7 +9,7 @@
 import { BRANCH_RAMPS, C, METALS, type Ramp } from './iconCharms3d.ts';
 import { drinkShapeId } from './drinkCharms3d.ts';
 import { FISH_CHARMS, fishShapeId } from './fishCharms3d.ts';
-import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES } from '@pixel-hotel/shared';
+import { CLOTHING, FOOD_TYPES, MATERIAL_TYPES, SURPRISE_TIERS, type SurpriseCarrier } from '@pixel-hotel/shared';
 
 export interface BakeItem {
   /** Path under client/src/assets, e.g. 'ui/icons/pickaxe.png'. */
@@ -356,6 +356,12 @@ export function furnitureReview(ids: readonly string[]): BakeItem[] {
   return ids.map((id) => ({ out: `review/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' as const }));
 }
 
+const SURPRISE_CARRIERS: readonly SurpriseCarrier[] = ['pouch', 'chest', 'geode'];
+/** SURPRISE LADDER V0 (dev only: three-icons.html?set=surpriseopen, art-src only): the twelve carriers open, for the sheet. */
+export function surpriseOpenReview(): BakeItem[] {
+  return SURPRISE_CARRIERS.flatMap((c) => SURPRISE_TIERS.map((t) => ({ out: `review/surprise_${c}_${t}_open.png`, shape: 'obj', obj: `surprise:${c}:${t}:open`, ramp: NO_RAMP, size: 96, group: 'object' as const })));
+}
+
 /** Tools are drawn with a ramp of their own; as a skill charm the WHOLE tool takes the branch ramp (no oak handle). */
 export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem[] {
   const out: BakeItem[] = [];
@@ -388,6 +394,8 @@ export function bakeList(nodeBranch: Readonly<Record<string, string>>): BakeItem
   for (const id of FURNITURE_ICONS) out.push({ out: `sprites/icons/${id}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture', ...(ICON_OBJ[id] ? { obj: ICON_OBJ[id] } : {}) });
   for (const [where, id] of Object.entries(WHERE_BADGES)) out.push({ out: `ui/icons/where_${where}.png`, shape: 'model', model: id, ramp: NO_RAMP, size: 32, group: 'furniture' });
   for (const [name, [shape, ramp]] of Object.entries(ACTION_ICONS)) out.push({ out: `ui/icons/${name}.png`, shape, ramp, size: 64, group: 'action' });
+  // SURPRISE LADDER V0: pouch, chest and geode in four tiers, 96 px (pixelIcon 'surprise_<carrier>_<tier>')
+  for (const c of SURPRISE_CARRIERS) for (const t of SURPRISE_TIERS) out.push({ out: `ui/icons/surprise_${c}_${t}.png`, shape: 'obj', obj: `surprise:${c}:${t}`, ramp: NO_RAMP, size: 96, group: 'object' });
   for (const s of FAVICON_SIZES) {
     out.push({ out: s === 180 ? 'favicon/apple-touch-icon.png' : `favicon/favicon-${s}.png`, shape: 'model', model: FAVICON_MODEL, ramp: NO_RAMP, size: s, group: 'site' });
   }

@@ -1,4 +1,4 @@
-import { firstSurprise, openSurprise, SURPRISE_TIERS, type SurpriseTier } from '@pixel-hotel/shared';
+import { firstSurprise, openSurprise, PALETTE, SURPRISE_TIERS, type SurpriseTier } from '@pixel-hotel/shared';
 import * as THREE from 'three';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { OpenedSurprise } from '../../ui/surpriseCard.ts';
@@ -99,7 +99,9 @@ describe('surprise opening 3D', () => {
     expect(cards).toHaveLength(1);
   });
 
-  it('every placeholder has its lid, grows per tier and stays light', () => {
+  it('every model has its lid, stands on the floor, grows per tier, uses palette colours and keeps the triangle budget of the spec', () => {
+    const BUDGET = { pouch: [220, 260, 320, 380], chest: [320, 380, 460, 560], geode: [180, 220, 260, 320] } as const;
+    const PAL = new Set(PALETTE.map((c) => new THREE.Color(c).getHexString()));
     for (const kind of ['pouch', 'chest', 'geode'] as const) {
       let size = 0;
       for (const t of SURPRISE_TIERS) {
@@ -108,9 +110,15 @@ describe('surprise opening 3D', () => {
         expect(!!c.root.getObjectByName('star')).toBe(t === 'diamond');
         expect(c.root.scale.x).toBeGreaterThan(size);
         size = c.root.scale.x;
+        c.root.updateMatrixWorld(true);
+        expect(new THREE.Box3().setFromObject(c.root).min.y).toBeCloseTo(0, 2);
+        c.root.traverse((o) => {
+          const col = (o as THREE.Mesh).geometry?.attributes.color as THREE.BufferAttribute | undefined;
+          for (let i = 0; col && i < col.count; i++) expect(PAL.has(new THREE.Color().fromBufferAttribute(col, i).getHexString())).toBe(true);
+        });
         let tris = 0;
         c.root.traverse((o) => { const g = (o as THREE.Mesh).geometry; if (g) tris += (g.index?.count ?? g.attributes.position!.count) / 3; });
-        expect(tris, `${kind} ${t}`).toBeLessThanOrEqual(560);
+        expect(tris, `${kind} ${t}`).toBeLessThanOrEqual(BUDGET[kind][SURPRISE_TIERS.indexOf(t)]!);
         c.dispose();
       }
     }
