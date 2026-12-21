@@ -205,3 +205,9 @@
   outline: 2px solid var(--ui-accent, #feae34);
   outline-offset: 2px;
 }
+
+/* TESTER 21 DEC (360x780): while the Pieces list is open the guest's order card waits out of sight (hidden, not removed: the order stays) so the list stands alone. */
+#ui:has(.pieces-list:not([hidden])) .orders-strip {
+  visibility: hidden;
+  pointer-events: none;
+}

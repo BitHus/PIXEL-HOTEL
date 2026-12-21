@@ -59,3 +59,9 @@ export function pourAnchor(stand: { x: number; y: number }, mark: { x: number; y
   const side = mark.x < w / 2 ? 1 : -1;
   return clampAnchor(mark.x + side * 48, normal.y, w, h, half, height, top);
 }
+
+/** TESTER 21 DEC: the idle cue and an order card can say the same words ("Hold anywhere to pour"); then the card says it and the gauge keeps only the glass. */
+export function cueRepeatsCard(cue: string, cardLines: readonly string[]): boolean {
+  const word = cue.trim().toLowerCase();
+  return word !== '' && cardLines.some((line) => line.toLowerCase().includes(word));
+}
