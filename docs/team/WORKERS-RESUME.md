@@ -1,3 +1,8 @@
+## 21 Dec current handoff (PC manager; supersedes the older dated handoffs below)
+RUNNING: No subagents or tester; the owner asked to stop all agents and will start Claude. One manager only after that explicit handoff.
+STATE: Active Goal remains tavern completion. Live client 4e21c624ba5d9596 from code commit 1915b15a; server 81a021ac; SAVE 69. Local tests/typecheck/build all passed (1,152 files, 12,603 tests). Touch and desktop final route passed; live Play opened at 360px. Evidence: tools/out/stage-visit/final/{touch,desktop}. The PC published 1915b15a to main and cloud/gpt-1.
+NEXT: Claude audits current ROADMAP tavern open items and existing evidence, then chooses one concrete, high-value tavern player action. Verify before editing so shipped work is not repeated. Keep one tester; stay within tavern. Cloud must use its assigned branch, never push main or deploy; report the tested branch/commit for PC review and shipment.
+OWNER OPEN: None blocking the next tavern slice. The owner will start Claude; wait for that handoff rather than start another manager.
 ## 19 Dec (PC manager)
 STATE: LIVE = 12be9812 (SAVE 62). bundle/19dec = about 45 commits, client only, no SAVE bump, check green, NOT pushed (owner approval open). HELD: feat/splice-19dec (SAVE 66, 23 blocks), feat/hotel-19dec (server roomView showcases): ship together with a server deploy. OWNER OPEN: tavern first view A (side, fix/tavern-view-19dec-b) vs B (front, zoom min 0.3); push approval; proposal numbers in today's NEWS.
 NEXT: owner picks A or B and approves push; then merge bundle/19dec, DB backup, deploy (tools/deploy.sh); second round = splice-19dec + hotel-19dec with server first; tester pass on live; keep 3-4 workers.

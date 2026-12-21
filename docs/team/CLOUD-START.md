@@ -2,10 +2,13 @@
 
 ## Current project handoff · 21 Dec 2026
 
-PocketBarrel is now played in its Three.js 3D build. Last live client `4d003d1a` (`8548991ed65effe6`), server `81a021ac`, SAVE 69. The active area is the tavern. Finish it before fishing, mining, crypt, blocks, items and clothing. Start by checking `AGENTS.md`, the current Goal, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, `docs/NEWS.md` top and the active part of `docs/ROADMAP.md`.
+The live Three.js client is `4e21c624ba5d9596`, released from code commit `1915b15a`; server `81a021ac`, SAVE 69. The full check passed (1,152 files, 12,603 tests, typecheck and production build). Live HTTP 200 and Play opened on a 360px touch viewport. Code commit `1915b15a` is on main and cloud/gpt-1. The active Goal remains tavern completion before fishing, mining, crypt, blocks, items and clothing.
 
-The PC has integrated a local vase/cheese-board service fix that passed touch and desktop, including the board's centre, top and handle. Early pillar gates are locally 10/20/30/40 renown; mine also needs level 3. Full check and actual unlock route are pending; nothing is live. Check Git branches and the current handoff before choosing an independent task. The Game vault is `%USERPROFILE%\VST-Studio\Obsidian\Game`: start with `START.md`, `Team.md`, `Overdracht.md` and `Werkbank.base`. Vault research supports the project; `GPT-START.md` and repo instructions remain authoritative. Cloud-only push/deploy limits below still apply to cloud work.
+The shipped player changes: serve two meals, clear the tables and the cheese board returns; renown gates are 10/20/30/40, mine also requires level 3; everyday currency reads gems; crypt costs 10 gems or is free below 10. Final local touch/desktop evidence: `tools/out/stage-visit/final/{touch,desktop}`. Do not redo this bundle.
 
+Owner will start Claude. Until that handoff, the PC session has stopped its other agents; no other manager or tester is currently running. On Claude startup, first inspect the active Goal, this file, `docs/team/WORKERS-RESUME.md`, `docs/team/STUDIO.md`, top of NEWS/STATUS and the current Git branch/remotes. Then select one next unfinished playable tavern task from the roadmap, verify the existing implementation/evidence, and work only inside tavern scope. Do not start fishing or any later area. Use one tester, split independent tasks, and make the next task concrete with an observable player action. The manager must keep this Goal active.
+
+Cloud rules below still apply: work on the branch Claude is given, never push main or deploy from cloud. Run `npm run check` before committing and list any branch commit for the PC manager to review and ship. The local PC handoff commit `a0c1a53a` contains a docs-only live-status update based on code commit `1915b15a`.
 You are the manager of the PocketBarrel team, running in a CLOUD session (claude.ai/code), not on the owner's PC.
 The owner works from the phone (often at work): reply short, in the owner's language.
 
