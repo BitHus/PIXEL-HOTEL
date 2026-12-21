@@ -5,13 +5,14 @@ import {
   isPreciousBlock, blockPrice, catalogPrice, findAtSquare, CROP_TYPES, SEED_YIELD, BLOCK_PACK, fitsRoomKind, getBlockType, getClothing, getFurnitureType, getMaterialType, getStyle,
   GEAR_TYPES, hatCatalogPrice, isPublicRoomId, tailorPrice, SEED_PACK, stylePrice, type GainList, type MaterialId, type GameAPI, type PackType, type Player, type Room, type ShopGearId,
   seasonAt, seasonForceFrom, shopHubOn, SHOP_HUB_ENABLED, type StallId, type StyleKind,
-  ownedClothing, PREP_BONUS,
+  clothingCount, ownedClothing, PREP_BONUS,
   wardrobeSpares,
 } from '@pixel-hotel/shared';
 import { createCatalogPanel, growText, WHERE } from '../../ui/catalogPanel.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { seedPlans } from './seedPlans.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { haveText, kindLine, type BuyFacts } from '../../ui/buyFacts.ts';
 import { itemFacts } from '../../ui/itemLinks.ts';
 import { createShopHubPanel } from '../../ui/shopHubPanel.ts';
 import { createGainPopups } from '../../ui/gainPopups.ts';
@@ -161,6 +162,20 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     };
   };
 
+  /** R21-GT-3: how many you have, in the bag and standing in your rooms. */
+  const haveOf = async (id: string): Promise<string> => {
+    const [inv, placed] = await Promise.all([api.getInventory(), api.getPlacedCounts()]);
+    const bag = (inv.materials[id as MaterialId] ?? 0) + inv.furniture.filter((f) => f.typeId === id).length;
+    return haveText(bag, placed[id] ?? 0);
+  };
+  /** A hat or a piece of clothing: every copy counts, the worn one too. */
+  const wearFacts = async (id: string, kind: string): Promise<BuyFacts> => ({
+    id,
+    kind: kindLine(id, kind),
+    where: 'Goes into your wardrobe. Double-tap it in your bag to wear it.',
+    have: haveText(clothingCount(await api.getPlayer(), id)),
+  });
+
   // The buy flows (CS1: the castle square's stalls use the same ones: same confirm, same prices and ledger reasons; CS4: through buyAtStall).
   const makeBuys = (raw: BuyCalls) => {
     const call = buzzing(raw);
@@ -168,11 +183,10 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     buyItem: async (typeId: string): Promise<void> => {
       const t = getFurnitureType(typeId);
       const detail = typeId === 'prep_table'
-        ? `Goes into your bag. For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
-        : typeId === 'song_stand'
-          ? itemFacts(typeId).line
-          : `Goes into your bag. For ${WHERE[t.placeIn]}.`;
-      const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet' });
+        ? `For +${PREP_BONUS.perTable} free dish per batch, place the table and stove fully inside your tavern kitchen so they share an edge.`
+        : itemFacts(typeId).line;
+      const facts: BuyFacts = { id: typeId, kind: kindLine(typeId, 'Furniture'), where: `Goes into your bag. For ${WHERE[t.placeIn]}.`, have: await haveOf(typeId) };
+      const sure = await confirmBuy(ui, { name: t.name, detail, price: catalogPrice(typeId), image: furnitureIconUrl(typeId), gold: h.gold(), cls: 'buy-sheet', facts });
       if (!sure) return;
       const r = await call.catalog(typeId);
       if (!r) return toast(`Not enough ${moneyWords()}.`);
@@ -201,9 +215,15 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const { materials } = await api.getInventory();
       const stock = materials[crop.id] ?? 0;
       const seeds = materials[seed] ?? 0;
-      const detail = `Punch after ${growText(crop)} for at least ${SEED_YIELD[crop.rank].min} per plant. In bag: ${crop.name} x${stock}, seeds x${seeds}.`;
+      const detail = `Punch after ${growText(crop)} for at least ${SEED_YIELD[crop.rank].min} per plant.`;
+      const facts: BuyFacts = {
+        id: seed,
+        kind: kindLine(seed, 'Seed'),
+        where: 'Goes into your bag. Sow it in farm soil.',
+        have: `${haveText(seeds)}${stock > 0 ? ` · ${crop.name} x${stock}` : ''}`,
+      };
       const extra = el('div', 'seed-plans');
-      const question = { name: m.name, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet seed-sheet' };
+      const question = { name: m.name, image: materialIconUrl(seed), gold: h.gold(), cls: 'buy-sheet seed-sheet', facts };
       let chosen: Promise<number> | undefined;
       for (const plan of seedPlans(crop, materials)) {
         const label = plan.name + ' (' + plan.output + ')';
@@ -241,8 +261,10 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const b = getBlockType(id);
       const price = blockPrice(id);
       const tip = roomShapeTips[b.shape ?? 'full'];
+      const facts: BuyFacts = { id, kind: kindLine(id, 'Block'), where: 'Goes into your bag. Build with it in your rooms and on your land.', have: await haveOf(id) };
       const sure = await confirmBuy(ui, {
         name: b.name,
+        facts,
         detail: isPreciousBlock(id)
           ? 'Once placed in a room, this block cannot be picked up whole. Breaking it may destroy it.'
           : `${tip ? `${tip} Use` : 'In a room, use'} Build to pick this block up whole. Breaking it may destroy it.`,
@@ -265,7 +287,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = hatCatalogPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'A hat: one more copy in your wardrobe. Double-tap it in your bag to wear it.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'One more copy, yours to keep.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet', facts: await wearFacts(id, 'Hat') }))) return;
       const ok = await call.hat(id);
       await h.refresh();
       if (ok) offerWear(id, c.name);
@@ -276,7 +298,7 @@ export function setupCatalog3d(h: Catalog3dHooks) {
       const c = getClothing(id);
       const price = tailorPrice(id);
       if (!c || price === null) return;
-      if (!(await confirmBuy(ui, { name: c.name, detail: 'Clothes: one more copy in your wardrobe. Double-tap it in your bag to wear it.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet' }))) return;
+      if (!(await confirmBuy(ui, { name: c.name, detail: 'One more copy, yours to keep.', price, image: clothingIconUrl(id), gold: h.gold(), cls: 'buy-sheet', facts: await wearFacts(id, 'Clothes') }))) return;
       const ok = await call.clothes(id);
       await h.refresh();
       if (ok) offerWear(id, c.name);
@@ -284,7 +306,12 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     },
     buyStyle: async (kind: StyleKind, id: string): Promise<void> => {
       const s = getStyle(kind, id);
-      const sure = await confirmBuy(ui, { name: s.name, detail: `${kind === 'floor' ? 'Floor' : 'Wall'}: yours forever, put on this room now.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet' });
+      const facts: BuyFacts = {
+        kind: `${kind === 'floor' ? 'Floor' : 'Wall'} · Stays with you`,
+        where: isPublicRoomId(h.room().id) ? 'Put it on a room of yours: Menu, Room.' : 'Goes on this room now.',
+        have: 'Not yours yet',
+      };
+      const sure = await confirmBuy(ui, { name: s.name, detail: `Buy it once: this ${kind} is yours forever.`, price: stylePrice(s), image: stylePreviewUrl(kind, id), gold: h.gold(), cls: 'buy-sheet', facts });
       if (!sure) return;
       if (!(await call.style(kind, id))) return toast(`Not enough ${moneyWords()}.`);
       // CS3: bought at a stall on the castle square (a public room): it is yours; it goes on a room of yours from the Room panel.
@@ -301,7 +328,12 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     buyPotion: async (id: string): Promise<void> => {
       const g = GEAR_TYPES.find((x) => x.id === id);
       if (!g) return;
-      if (!(await confirmBuy(ui, { name: g.name, detail: gearEffect(g), price: g.price, image: potionIconUrl(g.id), gold: h.gold() }))) return;
+      const facts: BuyFacts = {
+        kind: 'Potion · Stays with you',
+        where: 'Goes on your belt for the crypt and the mine.',
+        have: haveText((await api.getPlayer()).potions),
+      };
+      if (!(await confirmBuy(ui, { name: g.name, detail: gearEffect(g), price: g.price, image: potionIconUrl(g.id), gold: h.gold(), cls: 'buy-sheet', facts }))) return;
       const ok = await call.gear(g.id);
       if (ok) popups.show(ok);
       toast(ok ? `${g.name}: yours.` : `Not enough ${moneyWords()}, or your potion belt is full.`);
@@ -345,6 +377,9 @@ export function setupCatalog3d(h: Catalog3dHooks) {
   // Opening the catalog reads the live wallet (RUN 3D-2 #1), so the purse and the prices never show an old number.
   panels.add('catalog', catalog.el, () => void h.refresh());
 
+  /** What stands in your rooms (R21-GT-3): read when the open catalog redraws, then drawn once more if it changed. */
+  let placed: Record<string, number> = {};
+  let placedTurn = 0;
   return {
     catalog,
     buys,
@@ -352,7 +387,16 @@ export function setupCatalog3d(h: Catalog3dHooks) {
     stallBuys: (stall: StallId) => makeBuys(atStall(stall)),
     /** Redraws prices, tags and the purse (call after any wallet or room change). */
     refresh(p: Player, owned: Record<string, number>) {
-      catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned });
+      const draw = (): void =>
+        catalog.refresh(p.wallet.gems, p.unlockedStyles, h.room(), { gems: p.wallet.gems, unlocked: ownedClothing(p), spares: wardrobeSpares(p), owned, placed });
+      draw();
+      if (catalog.el.hidden) return;
+      const turn = ++placedTurn;
+      void api.getPlacedCounts().then((now) => {
+        if (turn !== placedTurn || JSON.stringify(now) === JSON.stringify(placed)) return;
+        placed = now;
+        draw();
+      });
     },
   };
 }

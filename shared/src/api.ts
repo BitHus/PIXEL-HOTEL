@@ -462,6 +462,8 @@ export interface GameAPI extends RealmGameAPI {
   sit(uid: number, tap?: Point): Promise<SitResult | null>;
   /** The current room's items and the inventory furniture (see ItemsResult). */
   getItems(): Promise<FurnitureItem[]>;
+  /** R21-GT-3 (read only): how many of each furniture type and block stand in ALL your rooms, by id (the buy card's 'You have 4 (1 placed)'). */
+  getPlacedCounts(): Promise<Record<string, number>>;
   /** Place an inventory item in the current room. */
   placeItem(uid: number, at: PlaceAt): Promise<ItemsResult>;
   /** Move a placed item (items standing on it come along). */

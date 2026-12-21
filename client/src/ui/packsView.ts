@@ -20,6 +20,8 @@ export interface PacksData {
   spares: Readonly<Record<string, number>>;
   /** How many of each thing the player holds in the bag (the catalog's "Own N" badge). */
   owned?: Readonly<Record<string, number>>;
+  /** R21-GT-3: how many of each thing stand in the player's rooms. */
+  placed?: Readonly<Record<string, number>>;
 }
 
 export interface PacksHooks {
@@ -48,15 +50,28 @@ function chip(i: PackItem, owned: boolean): HTMLElement {
   return c;
 }
 
+/** 'Common to Legendary': the ranks a pack can give. */
+function rankBand(pack: PackType): string {
+  const rows = packOdds(pack).filter((r) => r.percent > 0);
+  const [first, last] = [rows[0], rows[rows.length - 1]];
+  if (!first || !last) return '';
+  return first === last ? RANK_NAMES[first.rank] : `${RANK_NAMES[first.rank]} to ${RANK_NAMES[last.rank].toLowerCase()}`;
+}
+
 /** One pack's full card: cover, price, Buy, everything inside with the rank odds (the tile hub shows it as the pack's own page). */
 export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLElement {
   const card = el('div', `pack-card inset ${pack.id === 'common_clothes' || pack.id === 'rare_clothes' ? 'pack-leather' : 'pack-crate'}`);
   const head = el('div', 'pack-head');
   const info = el('div', 'pack-info');
+  // R21-GT-3 ONE CARD ORDER: picture, name, ranks, what it is, where it goes, price, what you have, button; then the odds.
+  const have = piecesMissing(d.unlocked, pack);
   info.append(
     el('div', 'catalog-name', pack.name),
+    el('div', 'buy-rank', rankBand(pack)),
     el('div', 'catalog-sub', pack.pool === 'seeds' ? `${pack.rolls} random block seeds` : pack.pool === 'blocks' ? `${pack.rolls} random blocks` : `${pack.rolls} things per pack`),
+    el('div', 'buy-where', pack.pool === 'seeds' || pack.pool === 'blocks' ? 'For your bag' : 'For your wardrobe'),
     priceTag(pack.gemPrice, d.gems, 'gems'),
+    el('div', 'buy-have', have.total > 0 ? `You have ${have.total - have.missing} of ${have.total} pieces` : 'Repeats stack'),
   );
   const priceLine = samePriceLine(pack, moneyText);
   if (priceLine) info.append(el('div', 'catalog-sub pack-price-line', priceLine));

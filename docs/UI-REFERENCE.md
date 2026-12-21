@@ -367,10 +367,14 @@ For any list that keeps growing (catalog, stalls, event goods, menus): open on a
 - NEW RIBBON: a diagonal corner ribbon from data (`since` day, shared hubIsNew: HUB_NEW_DAYS, gone once the player opened the tile). A marker of what was added; never a countdown, never 'limited'.
 - CORNER BUTTON: a 28 px disc (44 px hit) laid over the tile's corner as a SIBLING button (never a button inside a button). Packs use '?' = what is inside and the odds, before any buying.
 - SUB-PAGE: a sticky row with the Back chip (40 px pill, 44 hit) and the path ('Catalog > Furniture > Seats'; earlier steps are buttons), then sub-tiles or the item cards.
-- INFO BAR at the panel's foot: a tap on a thing only PICKS it (candle ring); the bar shows its picture, name in rank colour, ONE line, price pill, 'Own N' / 'Need N more', with Back and the ONE primary action (Buy) beside it (under the words on a phone, beside them from 520 px). Buy still opens confirmBuy. With nothing picked the bar names where you are and has no buttons.
+- INFO BAR at the panel's foot: a tap on a thing only PICKS it (candle ring); the bar shows its picture, name in rank colour, ONE line, price pill, 'You have N (M placed)' / 'Need N more', with Back and the ONE primary action (Buy) beside it (under the words on a phone, beside them from 520 px). Buy still opens confirmBuy. With nothing picked the bar names where you are and has no buttons.
 - KEYS: Escape = one step back (picked thing, then one level; at the first page the panel closes). The last open category is kept per session (sessionStorage). Reduced motion = no slide.
 - DATA: the tree is data (shared/data/shopHub.json), built by a pure module (shared/src/shopHub.ts): every thing in exactly one leaf (first match in tree order, an automatic 'More' tile catches the rest), empty tiles hide, counts per tile.
 - Class names: `hub-*` / `tile-hub` (a class string with the word "shop" and a space fails texts.test).
+## The buying card (22 Dec, R21-GT-3)
+- ONE ORDER everywhere: picture, name (rank colour), rank + kind + bound or tradeable, what it is, where it goes, price, what you have, button. A new thing to buy passes `facts` (ui/buyFacts.ts: kindLine, haveText) and `cls: 'buy-sheet'` to confirmBuy; another price than money = `otherPrice`.
+- TILES keep the short form in the same places: picture, name, price, 'Have N (M placed)', button. What you have is never a badge over the picture.
+- WHAT YOU HAVE = bag + your rooms (GameAPI.getPlacedCounts); blocks laid on Your land are not counted.
 ## World marker family (4 Dec, owner: "rommelig, te groot of lelijk"; three.html; rules core/worldMarks.ts, look core/worldMarks.css)
 Everything that floats over a thing in the 3D world is ONE family. Picture: docs/art-sheets/markers-4dec-family-sheet.png.
 - ONE mark per thing, the highest tier wins: guide > ready > busy > info. The guide mark REPLACES a station's mark; nothing is ever stacked.

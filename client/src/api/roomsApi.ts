@@ -126,6 +126,13 @@ export const roomsApi = {
     return h.visibleItems();
   },
 
+  async getPlacedCounts(h: LocalGameAPI): Promise<Record<string, number>> {
+    const n: Record<string, number> = {};
+    for (const i of h.state.items) if (i.roomId !== null && i.ownerId === h.state.player.id) n[i.typeId] = (n[i.typeId] ?? 0) + 1;
+    for (const r of h.state.rooms) for (const stack of Object.values(r.blocks ?? {})) for (const b of stack) n[b.id] = (n[b.id] ?? 0) + 1;
+    return n;
+  },
+
   async placeItem(h: LocalGameAPI, uid: number, at: PlaceAt): Promise<ItemsResult> {
     const item = h.state.items.find((i) => i.uid === uid && i.roomId === null);
     if (!item || !h.validAt(item.typeId, at)) return null;

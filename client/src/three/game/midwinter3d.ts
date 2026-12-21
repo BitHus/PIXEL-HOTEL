@@ -5,6 +5,7 @@
 import { announceEvent } from '../core/eventPennant3d.ts';
 import {
   MIDWINTER_STREAK_BONUS, MIDWINTER_STREAK_EVERY, MIDWINTER_STREAK_GAP_MS,
+  clothingCount,
   getDrinkType,
   getFurnitureType,
   getMaterialType,
@@ -14,7 +15,9 @@ import {
   type MidwinterTask,
   type MidwinterView,
 } from '@pixel-hotel/shared';
+import { haveShort, haveText, kindLine } from '../../ui/buyFacts.ts';
 import { confirmBuy } from '../../ui/confirmBuy.ts';
+import { WHERE } from '../../ui/catalogPanel.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -166,6 +169,13 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
   };
 
+  /** R21-GT-3: what you have of a stall piece, in the bag (or wardrobe) and standing in your rooms. */
+  let haveOf: (id: string, kind: 'furniture' | 'clothing') => [number, number] = () => [0, 0];
+  const readHave = async (): Promise<void> => {
+    const [inv, placed, p] = await Promise.all([api.getInventory(), api.getPlacedCounts(), api.getPlayer()]);
+    haveOf = (id, kind) => (kind === 'clothing' ? [clothingCount(p, id), 0] : [inv.furniture.filter((f) => f.typeId === id).length, placed[id] ?? 0]);
+  };
+
   let goalId: string | undefined;
   const drawStall = (s: MidwinterStallView): void => {
     showDecor.hidden = true;
@@ -194,12 +204,17 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       icon.src = r.kind === 'clothing' ? clothingIconUrl(r.id) : furnitureIconUrl(r.id, r.rank);
       const label = el('span', 'mw-text', r.name);
       label.append(el('span', 'mw-count', `${r.left} left`));
+      const have = haveShort(...haveOf(r.id, r.kind === 'clothing' ? 'clothing' : 'furniture'));
+      if (have) label.append(el('span', 'mw-have', have));
       pick.append(icon, label);
       pick.addEventListener('click', () => { audio3d.day('stall'); select(r.id); });
-      const buy = el('button', 'btn mw-stall-buy', r.left === 0 ? 'Taken' : `${r.price} tickets`);
+      // The price first, the action under it: the same right column as a stall row (R21-GT-3).
+      const buy = el('button', 'btn mw-stall-buy');
+      if (r.left === 0) buy.textContent = 'Taken';
+      else buy.append(el('span', 'mw-price', `${r.price} tickets`), el('span', 'mw-do', 'Trade'));
       buy.type = 'button';
       buy.disabled = !r.canBuy;
-      buy.setAttribute('aria-label', r.name + ', ' + buy.textContent);
+      buy.setAttribute('aria-label', `${r.name}, ${r.left === 0 ? 'taken' : `${r.price} tickets`}${have ? `, ${have.toLowerCase()}` : ''}`);
       buy.addEventListener('click', () => void buyRow(r.id, r.name, r.price, r.kind));
       row.append(pick, buy);
       return { id: r.id, row, pick };
@@ -247,7 +262,22 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   };
 
   async function buyRow(id: string, name: string, price: number, kind: 'furniture' | 'clothing' = 'furniture'): Promise<void> {
-    const ok = await confirmBuy(h.ui, { name, detail: `${price} Midwinter tickets. A limited festival piece.`, price: null, noPrice: true, yes: 'Trade' });
+    const wear = kind === 'clothing';
+    const ok = await confirmBuy(h.ui, {
+      name,
+      detail: 'A limited festival piece, for Midwinter tickets.',
+      price: null,
+      otherPrice: `${price} tickets`,
+      image: wear ? clothingIconUrl(id) : furnitureIconUrl(id),
+      yes: 'Trade',
+      cls: 'buy-sheet',
+      facts: {
+        id,
+        kind: kindLine(id, wear ? 'Clothes' : 'Furniture'),
+        where: wear ? 'Goes into your wardrobe. Double-tap it in your bag to wear it.' : `Goes into your bag. For ${WHERE[getFurnitureType(id).placeIn]}.`,
+        have: haveText(...haveOf(id, kind)),
+      },
+    });
     if (ok !== true) return;
     const r = await api.buyMidwinterStall(id);
     if (r.ok) {
@@ -258,7 +288,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   }
 
   async function refresh(): Promise<MidwinterView> {
-    const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall()]);
+    const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall(), readHave()]);
     draw(v);
     drawStall(s);
     const days = v.ended || !s.open ? 0 : eventDaysLeft(v.endMs, Date.now());

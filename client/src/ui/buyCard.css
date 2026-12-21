@@ -1,0 +1,44 @@
+/* R21-GT-3 ONE CARD ORDER (ui/confirmBuy.ts `facts`, ui/buyFacts.ts): on every buying card the same places:
+   picture | name, rank + kind; what it is; where it goes; the band (price left, what you have beside it); then the slip and the buttons. */
+.confirm-panel .confirm-what.buy-card {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+  padding: 8px;
+}
+.confirm-what.buy-card > :not(.confirm-icon):not(.confirm-info) { grid-column: 1 / -1; }
+/* No picture (none today): the name takes the row. */
+.confirm-what.buy-card > .confirm-info:first-child { grid-column: 1 / -1; }
+.confirm-what.buy-card .confirm-info { gap: 4px; }
+.confirm-what.buy-card .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; overflow-wrap: anywhere; }
+.confirm-what.buy-card .catalog-sub { font-size: var(--fs-sm, 13px); line-height: 1.35; }
+.buy-rank,
+.buy-where,
+.buy-have { font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); line-height: 1.35; overflow-wrap: anywhere; }
+.buy-rank { color: var(--ui-muted, #8b9bb4); }
+.buy-where { color: var(--ui-muted, #c0cbdc); }
+.buy-have { color: var(--ui-text, #ead4aa); }
+/* The price band: always the last line of the card, the price at the left, what you have beside it. */
+.buy-band {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+  padding-top: 6px;
+  border-top: 1px solid var(--ui-lit, #3a4466);
+}
+.buy-band .hang-tag { align-self: center; margin-top: 0; }
+.buy-band .buy-have { flex: 1 1 120px; }
+
+/* Tiles: what you have is a plain line in the card's own column, never a badge over the picture. */
+#ui .tile-hub .shop-card.hub-card .shop-card-own {
+  position: static;
+  min-height: 1.3em;
+  padding: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--fs-xs, 11px);
+  line-height: 1.3;
+  color: var(--ui-cream, #ead4aa);
+}
