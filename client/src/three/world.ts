@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { suiteLanterns } from './room/doors3d.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex } from '@pixel-hotel/shared';
+import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
@@ -367,6 +367,8 @@ export interface ShellPlan {
   /** KITCHEN APART step 2: the first row of the brewhouse's vat alcove (room/shell/apartShell.ts vatAlcove), absent / null = none. */
   vat?: number | null;
   hallFire?: boolean;
+  /** Columns of the staff wall where a placed piece covers a fixed iron lamp. */
+  coveredLamps?: number[];
 }
 
 /**
@@ -391,7 +393,14 @@ export function shellPlan(room: Room, boxes: readonly YieldBox[] = []): ShellPla
     const hz = doorY(room) / U - 2.6;
     const hallFire = (!!u || openSquareHall(room)) && !wallSpans(wallItems, 'west', 0, hz - 1.2, hz + 1.2).length
       && !innDoorSpots(room).some(d => d.side === 'west' && d.spot.y / U < hz + 1.2 && (d.spot.y + d.spot.h) / U > hz - 1.2);
-    return { hallFire, kitchen: kitchenLayout(a, doorCols, wallSpans(boxes, 'north', a.z0, a.x0, a.x1), wallSpans(boxes, 'west', a.x0, a.z0, a.z1)), cellar: null, ...vat };
+    // The back wall accepts old hooks even in a window bay. Omit the lamp with its glowing glass
+    // while occupied. The shell key changes only when the set of occupied lamps changes.
+    const z = u?.staff.z0 ?? 0;
+    const atBar = u && boxes.filter(b => b.maxY > 1.21 && b.minY < 1.68 && b.minZ < z + 0.35 && b.maxZ > z
+      && b.maxX > u.brew.x1 && b.minX < u.kitchen.x0);
+    const coveredLamps = atBar?.length ? wallPieces(room).filter(p => p.side === 'back' && p.r === z && p.window
+      && atBar.some(b => b.minX < p.c + 0.61 && b.maxX > p.c + 0.39)).map(p => p.c) : [];
+    return { hallFire, ...(coveredLamps.length ? { coveredLamps } : {}), kitchen: kitchenLayout(a, doorCols, wallSpans(boxes, 'north', a.z0, a.x0, a.x1), wallSpans(boxes, 'west', a.x0, a.z0, a.z1)), cellar: null, ...vat };
   }
   if (room.kind === 'cellar') {
     const cols = Math.ceil(room.w / U);
@@ -516,7 +525,7 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
           // pass): a lit window there read as a window in an inside wall. Its window spot carries a wall lantern instead (look only).
           const inner = tavern && shell && apart !== null && c + dx >= apart.brew.x1 && c + dx < apart.kitchen.x0 && r + dz >= 0 && r + dz <= apart.thresholdRow;
           const win = hasWindow && !(plan.hallFire && dx === -1 && x === 0 && Math.abs(z - hz) < 1.6);
-          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner } : {});
+          wallPiece(dirGroup(dx, dz), dx, dz, x, z, piece, win && !inner, glass, uppers, trim, doorway, cellarShellOn && !doorway ? { cellar: true } : tavern && shell ? { frame: true, sconce: sconceFits(things, x, z, dx, dz), brace: braceFits(things, x, z, dx, dz), lamp: win && inner && !(dz === -1 && plan.coveredLamps?.includes(c)) } : {});
         }
         n++;
       }

@@ -51,6 +51,34 @@ describe('T13C-1 the room shell gives way to wall items', () => {
     }
   });
 
+  it('folds the complete back-bar lamp behind the winter sprigs and restores it when they move', () => {
+    const s = createNewPlayer();
+    const room = s.rooms.find(r => r.id === s.player.shopRoomId)!;
+    const view = new RoomView3d(new THREE.Scene(), room, s.items);
+    const sprigs = { ...wallItem(90_009, 'midwinter_pine_sprigs', room.id, 240), y: 192 };
+    const lamp = new THREE.Box3(new THREE.Vector3(7.385, 1.205, 6.12), new THREE.Vector3(7.615, 1.685, 6.36));
+    function lampVertices() {
+      let count = 0;
+      const v = new THREE.Vector3();
+      view.group.updateMatrixWorld(true);
+      view.world.group.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const pos = o.geometry.getAttribute('position');
+        for (let i = 0; i < pos.count; i++) {
+          if (lamp.containsPoint(v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld))) count++;
+        }
+      });
+      return count;
+    }
+    const before = lampVertices();
+    expect(before).toBeGreaterThan(0);
+    view.setItems([...s.items, sprigs]);
+    expect(boxOf(view, sprigs.uid).intersectsBox(lamp)).toBe(true);
+    expect(lampVertices()).toBe(0);
+    view.setItems([...s.items, { ...sprigs, x: 208 }]);
+    expect(lampVertices()).toBe(before);
+  });
+
   it('a wall item elsewhere does not rebuild the building', () => {
     const state = createNewPlayer();
     const room = state.rooms.find((r) => r.id === state.player.shopRoomId)!;

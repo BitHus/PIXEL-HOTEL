@@ -4,7 +4,9 @@
 // first-steps guide card or a New card is on screen. A tap, or its reading time running out (OP-2), hides that same line until the missing
 // thing changes or you walk into the tavern again. No save, no money.
 import './supplyHint3d.css';
-import { readingMs, supplyHint, type GameAPI, type SupplyHint } from '@pixel-hotel/shared';
+import { CROP_TYPES, readingMs, supplyGoal, supplyHint, type GameAPI, type Plant, type Player, type SupplyHint } from '@pixel-hotel/shared';
+import { squareEnabled } from '../square/squareFlag.ts';
+import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
 import { stageOpen } from './stageStore.ts';
 
@@ -28,6 +30,20 @@ export interface SupplyHint3d {
 }
 
 const POLL_MS = 2000;
+
+/** Adjust planting advice only. Brewing and cooking still require real stock. */
+export function plantingLine(base: SupplyHint, bag: Player['materials'], plants: readonly Pick<Plant, 'seed' | 'with'>[]): SupplyHint | null {
+  if (!base.item || (base.kind !== 'grow' && base.kind !== 'plant')) return base;
+  const plan = afterHarvest(bag, plants);
+  if (plan[base.item] === bag[base.item]) return base;
+  const next = supplyGoal(plan, true);
+  if (!next) return null;
+  const crop = CROP_TYPES.find(c => c.id === next.crop);
+  if (!crop) return base;
+  if (next.go === 'land') return { kind: 'plant', item: crop.id, line: `Plant ${crop.seedName.toLowerCase()} on your land` };
+  const where = squareEnabled() ? 'at the Seed Barrow' : 'in Catalog → Seeds';
+  return { kind: 'buy', item: crop.id, line: `${crop.seedName} ${where}` };
+}
 
 /** The line to show for a hint, or null: a tapped-away hint stays away until its kind or item changes. */
 export function supplyLineOf(h: SupplyHint | null, dismissed: string | null): string | null {
@@ -53,6 +69,8 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   let dismissed: string | null = null;
   let at = -Infinity;
   let asking = false;
+  // Planting and harvesting require leaving the inn. Read the garden at most once per visit.
+  let visit: { plants?: Plant[] } | null = null;
   let garden = false;
   let walked = false;
   /** When the line now on screen first showed (ms, tick clock), null = none. */
@@ -79,11 +97,23 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   const quiet = (): boolean => !h.inTavern() || h.busy() || (h.guideOn ? h.guideOn() : visible('.g2.ui-panel')) || visible('.stage3d.ui-panel');
 
   async function ask(): Promise<void> {
-    if (asking) return;
+    if (asking || !visit) return;
+    const here = visit;
     asking = true;
     try {
       const [p, tv] = await Promise.all([h.api.getPlayer(), h.api.getTavern()]);
-      hint = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      if (here !== visit) return;
+      const base = supplyHint({ materials: p.materials, tavern: tv, landOpen: stageOpen('land') });
+      if (base?.kind === 'grow' || base?.kind === 'plant') {
+        if (!here.plants) {
+          here.plants = [];
+          const { land } = await h.api.getFarm();
+          if (here !== visit) return;
+          if (land?.growing || land?.ripe) here.plants = Object.values((await h.api.getRealm()).realm.plants);
+        }
+        if (here !== visit) return;
+        hint = plantingLine(base, p.materials, here.plants);
+      } else hint = base;
       if (hint === null) dismissed = null; // stock came back: the next shortage may speak again
     } catch {
       hint = null;
@@ -95,13 +125,17 @@ export function setupSupplyHint3d(h: SupplyHint3dHooks): SupplyHint3d {
   return {
     tick(now: number): void {
       if (!h.inTavern()) {
+        visit = null;
+        hint = null;
+        at = -Infinity;
         walked = false;
         line.hidden = true;
         shownSince = null;
         dismissed = null; // back in the tavern the line may speak once more
         return;
       }
-      if (now - at >= POLL_MS) {
+      visit ??= {};
+      if (!asking && now - at >= POLL_MS) {
         at = now;
         void ask();
       }

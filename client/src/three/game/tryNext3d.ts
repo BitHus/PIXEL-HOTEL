@@ -3,6 +3,7 @@
 // tavern. The ranking is shared/src/tryNext.ts (pure); this file only reads the GameAPI views and draws.
 import { bookFacts, gearFacts, supplyGoal, tryNext, type GameAPI, type MaterialId, type StageView, type TryNextFacts, type TryNextGoal } from '@pixel-hotel/shared';
 import { stageOpen } from './stageStore.ts';
+import { afterHarvest } from './plantedSupply.ts';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -101,12 +102,22 @@ export function setupTryNext3d(h: TryNext3dHooks) {
   async function refresh(): Promise<void> {
     const tz = new Date().getTimezoneOffset();
     const [p, inv, t, farm, board, quests, stage] = await Promise.all([api.getPlayer(), api.getInventory(), api.getTavern(), api.getFarm(), api.getCommissionBoard(tz), api.getQuestBoard(tz), api.getStaging()]);
+    const landGoals = nextLandGoals(farm, inv.materials, stage, h.oneWorld, farm.land);
+    const doorTitle = landGoals.supply?.title;
+    let planning = inv.materials;
+    if (landGoals.supply && landGoals.land && (landGoals.land.growing || landGoals.land.ripe)) {
+      const realm = await api.getRealm().catch(() => null);
+      if (realm) {
+        planning = afterHarvest(inv.materials, Object.values(realm.realm.plants));
+        landGoals.supply = supplyGoal(planning, true);
+      }
+    }
     const goals = tryNext({
       now: t.at,
       commissions: board,
       brews: t.brews,
       cooks: t.cooks,
-      ...nextLandGoals(farm, inv.materials, stage, h.oneWorld, farm.land),
+      ...landGoals,
       quests: [...quests.daily, ...(quests.event?.rows ?? [])],
       book: bookFacts(p),
       gear: gearFacts(p.gear, inv.materials as Record<string, number | undefined>),
@@ -129,8 +140,9 @@ export function setupTryNext3d(h: TryNext3dHooks) {
         text.append(title, el('div', 'tn-why', g.why));
         const directions = g.go === 'tavern' || g.go === 'square' || (g.go === 'land' && landDoor());
         const supply = g.go === 'square' && g.loop === 'supply';
-        const seeds = supply ? seedBarrowRoute(inv.materials) : undefined;
-        const walk = seeds ?? (supply ? h.seedWalk?.(g.title) : undefined);
+        const seeds = supply ? seedBarrowRoute(planning) : undefined;
+        // The door rechecks the actual bag; only the shopping list includes plants on the land.
+        const walk = seeds ?? (supply && doorTitle ? h.seedWalk?.(doorTitle) : undefined);
         const label = seeds ? 'Walk to seeds' : walk ? 'Walk to door' : supply && worldsPanel() === 'townMap' ? 'Map' : directions ? 'Where?' : g.go === 'travel' || g.go === 'land' ? 'Map' : 'Open';
         const b = el('button', 'btn small tn-go', label);
         b.type = 'button';

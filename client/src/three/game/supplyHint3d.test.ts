@@ -1,11 +1,11 @@
 // A4: the tapped-away supply line stays away until the missing thing changes.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameAPI, SupplyHint } from '@pixel-hotel/shared';
-import { keyOf, setupSupplyHint3d, supplyLineMs, supplyLineOf } from './supplyHint3d.ts';
+import { keyOf, plantingLine, setupSupplyHint3d, supplyLineMs, supplyLineOf } from './supplyHint3d.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
-function seedReturn() {
+function seedReturn(overrides = {}) {
   const walk = vi.fn();
   const line = Object.assign(new EventTarget(), {
     classList: { toggle: vi.fn() }, hidden: true, textContent: '', setAttribute: vi.fn(),
@@ -13,12 +13,52 @@ function seedReturn() {
   vi.stubGlobal('document', {createElement: () => line});
   const ui = {append:vi.fn(), querySelector:()=>null};
   let busy = false, here = true, available = true;
-  const api = {getPlayer:async()=>({materials:{}}), getTavern:async()=>({})} as unknown as GameAPI;
+  const api = {getPlayer:async()=>({materials:{}}), getTavern:async()=>({}), ...overrides} as unknown as GameAPI;
   const supply = setupSupplyHint3d({ui:ui as unknown as HTMLElement, api, inTavern:()=>here,
     busy:()=>busy, seedWalk:()=>available ? walk : null});
   return {walk, ui, ...supply, tap:()=>line.dispatchEvent(new Event('click')),
     panel:(v:boolean)=>busy=v, room:(v:boolean)=>here=v, ready:(v:boolean)=>available=v};
 }
+
+it('keeps the original advice for an empty garden and splices, uses potato seeds already owned', () => {
+  const base: SupplyHint = {kind:'plant', item:'turnip', line:'Out of turnips: plant seeds on your land'};
+  expect(plantingLine(base, {turnip_seed:3}, [])).toBe(base);
+  expect(plantingLine(base, {}, [{seed:'turnip_seed', with:'potato_seed'}])).toBe(base);
+  expect(plantingLine(base, {potato_seed:1}, [{seed:'turnip_seed'}])).toMatchObject({
+    kind:'plant', item:'potato', line:'Plant potato seeds on your land',
+  });
+});
+
+it('only checks standing crops once per short visit and waits quietly for both crops', async () => {
+  let mugs = 1;
+  const plants = [{seed:'turnip_seed'}];
+  const getRealm = vi.fn(async () => ({realm:{plants}}));
+  const getFarm = vi.fn(async () => ({land:{growing:plants.length}}));
+  const s = seedReturn({getRealm, getFarm, getTavern:async()=>({brews:[], cooks:[], taps:[{mugs}], stash:[]})});
+  s.ready(false);
+  const poll = async (ms: number) => {
+    s.tick(ms);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    s.tick(ms + 1);
+  };
+  await poll(0);
+  expect(getFarm).not.toHaveBeenCalled();
+  mugs = 0;
+  await poll(2000);
+  await poll(4000);
+  expect(s.shown()).toBe('Potato seeds at the Seed Barrow');
+  expect(getRealm).toHaveBeenCalledOnce();
+  expect(getFarm).toHaveBeenCalledOnce();
+  s.room(false);
+  s.tick(4100);
+  plants.push({seed:'potato_seed'});
+  s.room(true);
+  s.tick(4200);
+  expect(s.shown()).toBeNull();
+  await poll(4300);
+  expect(getRealm).toHaveBeenCalledTimes(2);
+  expect(s.shown()).toBeNull();
+});
 
 it('reuses one supply button, waits while looking in the bag and never auto-walks', () => {
   const s = seedReturn();
