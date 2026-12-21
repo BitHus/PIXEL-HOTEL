@@ -111,3 +111,13 @@ export function nextUp<T>(q: OpenQueue<T>, busy: boolean, showing: boolean): { i
   if (rest.length === 0) return { item: item!, extra: q.folded, q: { waiting: [], folded: [] } };
   return { item: item!, extra: [], q: { waiting: rest, folded: q.folded } };
 }
+
+// ---------- calm: never during a fight ----------
+
+/** World px: an enemy this near counts as a fight (the crypt's chase range). */
+export const FIGHT_NEAR_PX = 192;
+
+/** True while a living enemy stands within `reach` of the player: the opening and the card wait. */
+export function foeNear(run: { player: { x: number; y: number }; enemies: readonly { x: number; y: number; hp: number }[] } | null, reach = FIGHT_NEAR_PX): boolean {
+  return run?.enemies.some((e) => e.hp > 0 && Math.hypot(e.x - run.player.x, e.y - run.player.y) <= reach) ?? false;
+}

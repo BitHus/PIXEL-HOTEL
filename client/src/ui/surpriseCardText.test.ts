@@ -1,6 +1,6 @@
 import { containerSheet, oddsSheet, rarityStyle } from '@pixel-hotel/shared';
 import { describe, expect, it } from 'vitest';
-import { cardLines, containerTitle, contentRows, lootRank, pct, setLine, sheetTiers, tierRows } from './surpriseCardText.ts';
+import { cardLane, cardLines, cardStayMs, containerTitle, contentRows, lootRank, mergeLoot, pct, setLine, sheetTiers, tierRows } from './surpriseCardText.ts';
 
 const nameOf = (id: string): string => id.replace(/_/g, ' ');
 const none = { seen: () => false, owned: () => false };
@@ -67,5 +67,27 @@ describe('surprise card text', () => {
   it('never a money word on the card', () => {
     const all = [...contentRows(containerSheet('tavern', 'diamond'), nameOf), ...cardLines([{ item: 'bar_towel', qty: 1, kind: 'set' }], none, nameOf)];
     for (const r of all) expect(r.name.toLowerCase()).not.toMatch(/\b(gems?|gold|coins?|tickets?|tokens?)\b/);
+  });
+});
+
+describe('several containers and the free lane', () => {
+  it('the same item becomes one row; the input stays untouched', () => {
+    const a = [{ item: 'coal', qty: 2, kind: 'floor' as const }];
+    expect(mergeLoot([a, [{ item: 'coal', qty: 3, kind: 'floor' }, { item: 'wood', qty: 1, kind: 'floor' }]])).toEqual([{ item: 'coal', qty: 5, kind: 'floor' }, { item: 'wood', qty: 1, kind: 'floor' }]);
+    expect(a[0]!.qty).toBe(2);
+  });
+
+  it('stands above the highest thing in its way and under the top bar; things beside it do not count', () => {
+    const card = { left: 12, right: 348 };
+    const hotbar = { left: 10, right: 350, top: 720, bottom: 772 };
+    const orders = { left: 60, right: 300, top: 640, bottom: 710 };
+    const bar = { left: 0, right: 200, top: 4, bottom: 52 };
+    expect(cardLane(780, card, [hotbar, orders, bar])).toEqual({ bottom: 148, maxH: 572 });
+    expect(cardLane(780, { left: 310, right: 348 }, [hotbar, orders, bar]).bottom).toBe(68);
+    expect(cardLane(780, card, [{ left: 0, right: 0, top: 500, bottom: 500 }]).bottom).toBe(8);
+  });
+
+  it('more rows stay longer', () => {
+    expect(cardStayMs(6)).toBeGreaterThan(cardStayMs(2));
   });
 });

@@ -120,3 +120,42 @@ export function sheetTiers(sheet: OddsSheet | null, fixed: SurpriseTier): Surpri
   if (!sheet) return [fixed];
   return SURPRISE_TIERS.filter((t) => (sheet.tiers.find((r) => r.tier === t)?.p ?? 0) > 0);
 }
+
+// ---------- several containers on one card, and where the card stands ----------
+
+/** One list of loot out of several containers (the folded ones of the queue): the same item is one row with the summed count. */
+export function mergeLoot(lists: readonly (readonly SurpriseLoot[])[]): SurpriseLoot[] {
+  const out: SurpriseLoot[] = [];
+  for (const l of lists.flat()) {
+    const had = out.find((o) => o.item === l.item);
+    if (had) had.qty += l.qty;
+    else out.push({ ...l });
+  }
+  return out;
+}
+
+/** How long the card stays by itself (ms): long enough to read every row; opening the odds or touching the card keeps it. */
+export function cardStayMs(rows: number): number {
+  return 4000 + Math.max(0, rows) * 700;
+}
+
+export interface LaneBox { left: number; right: number; top: number; bottom: number }
+/** Room between the card and the things around it. */
+export const LANE_GAP = 8;
+/** The card never gets smaller than this (a tiny screen then scrolls inside the card). */
+export const LANE_MIN_H = 170;
+
+/**
+ * The free lane for the card (screen px): it stands at the bottom, ABOVE everything in the lower half that shares its width (hotbar,
+ * orders, door button, run buttons) and below everything in the upper half (top bar, guide line).
+ */
+export function cardLane(viewH: number, card: { left: number; right: number }, boxes: readonly LaneBox[]): { bottom: number; maxH: number } {
+  let floor = viewH;
+  let roof = 0;
+  for (const b of boxes) {
+    if (b.right <= b.left || b.bottom <= b.top || b.right <= card.left || b.left >= card.right) continue;
+    if ((b.top + b.bottom) / 2 > viewH / 2) floor = Math.min(floor, b.top);
+    else roof = Math.max(roof, b.bottom);
+  }
+  return { bottom: viewH - floor + LANE_GAP, maxH: Math.max(LANE_MIN_H, floor - roof - 2 * LANE_GAP) };
+}

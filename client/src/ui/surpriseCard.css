@@ -1,0 +1,71 @@
+/* SURPRISE LADDER card (ui/surpriseCard.ts). One Lantern Dark panel at the bottom; --sc-bottom and --sc-max are measured there so it never
+   covers the hotbar, the orders, the run buttons or the guide line. Tokens only (skin.css); rank edge = the shared rank colours. */
+#ui .surprise-card.ui-panel {
+  position: absolute;
+  left: 50%;
+  bottom: var(--sc-bottom, 160px);
+  transform: translateX(-50%);
+  z-index: 7;
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  width: min(340px, calc(100vw - 24px));
+  max-height: var(--sc-max, 60dvh);
+  padding: 10px 12px;
+  border-radius: var(--r-m);
+  box-shadow: var(--ui-surface);
+  font-family: var(--font), sans-serif;
+  color: var(--ui-text);
+  pointer-events: auto;
+  animation: sc-in 160ms ease-out both;
+}
+#ui .surprise-card.ui-panel[hidden] { display: none; }
+@keyframes sc-in { from { opacity: 0; transform: translate(-50%, 8px); } }
+#ui .surprise-card .sc-title { flex: none; padding-right: 36px; font-size: 16px; line-height: 24px; color: var(--ui-accent); }
+#ui .surprise-card .sc-more { font-size: 13px; color: var(--ui-text); }
+#ui .surprise-card .sc-body { display: flex; flex-direction: column; min-height: 0; margin-top: 6px; }
+#ui .surprise-card :is(.sc-list, .sc-odds) { margin: 0; padding: 0; list-style: none; }
+#ui .surprise-card .sc-list { min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; }
+#ui .surprise-card .sc-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 4px;
+  padding: 0 8px 0 6px;
+  border-radius: var(--r-s);
+  background: rgba(24, 20, 37, 0.55);
+  box-shadow: inset 3px 0 0 var(--rank);
+  font-size: 14px;
+  line-height: 18px;
+}
+#ui .surprise-card .sc-row[data-rank='common'] { box-shadow: none; }
+#ui .surprise-card .sc-row .rk-name { min-width: 0; margin-right: auto; }
+#ui .surprise-card .sc-icon { flex: none; display: grid; place-items: center; width: 30px; height: 30px; color: var(--ui-text); }
+#ui .surprise-card .sc-icon img { width: 28px; height: 28px; object-fit: contain; }
+#ui .surprise-card :is(.sc-qty, .sc-many, .sc-tag) { flex: none; }
+#ui .surprise-card .sc-many { font-size: 12px; opacity: 0.8; }
+#ui .surprise-card .sc-tag { font-size: 12px; }
+#ui .surprise-card .sc-new { color: var(--ui-accent); }
+#ui .surprise-card .sc-new::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 4px; border-radius: 50%; background: currentColor; }
+#ui .surprise-card .sc-foot { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 4px; }
+#ui .surprise-card .sc-set { font-size: 13px; }
+#ui .surprise-card .btn:is(.sc-btn, .sc-tier) {
+  min-height: 44px;
+  border: 0;
+  border-image: none;
+  border-radius: var(--r-s);
+  background: var(--ui-lit);
+  box-shadow: 0 0 0 1px var(--ui-line);
+  color: var(--ui-text);
+  font-family: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+#ui .surprise-card .btn.sc-btn { min-width: 72px; padding: 0 14px; }
+#ui .surprise-card .sc-tiers { display: flex; gap: 4px; padding: 2px 1px; margin-bottom: 6px; }
+#ui .surprise-card .btn.sc-tier { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2px; font-size: 13px; line-height: 17px; }
+#ui .surprise-card .btn.sc-tier[aria-pressed='true'] { box-shadow: inset 0 3px 0 var(--ui-accent), 0 0 0 1px var(--ui-line); }
+#ui .surprise-card .sc-chance { font-size: 12px; opacity: 0.85; }
+#ui .surprise-card .sc-note { margin: 2px 0 6px; font-size: 13px; line-height: 17px; }
+@media (prefers-reduced-motion: reduce) { #ui .surprise-card.ui-panel { animation: none; } }

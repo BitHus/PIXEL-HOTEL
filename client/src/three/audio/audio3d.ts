@@ -3,7 +3,7 @@
 // (mapping: audioMap3d.ts, pure + tested). The audio context starts on the first tap or key (browser autoplay rules) and sleeps in a hidden tab.
 // Settings: the device prefs of the 2D game (api/prefs.ts: sound, volume, musicVolume), shown in the 3D More menu (mountSettings).
 // HOOK FOR MINE / CRYPT: audio3d.setPlace('mine') / audio3d.setPlace('crypt') when that place opens; audio3d.sfx(...) for events.
-import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type Rank, type TavernClientEvent } from '@pixel-hotel/shared';
+import { AMBIENCE_DEFAULT_VOLUME, noteHz, type BlockResult, type Rank, type SurpriseTier, type TavernClientEvent } from '@pixel-hotel/shared';
 import { loadPrefs, savePrefs, type Prefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { reelTickPitch, reelTickStep } from '../../lakeside/lakeFeel.ts';
@@ -19,6 +19,7 @@ import { lifeFlags } from '../../api/lifeFlags.ts';
 import { realmSkyNow } from '../realm/realmSkyNow.ts';
 import { soundZoneAt, ZoneHold, areaLandOf, type SoundZone } from './soundZone3d.ts';
 import { ceremonyTone, drumRoll, rankBangCue } from './feelCues3d.ts';
+import { surpriseCue } from './surpriseCues3d.ts';
 import { DAY_GAP_MS, dayParts, type DayCue } from './dayCues3d.ts';
 import { bubble, crowCaw, frogVoice, sizzle, toastClink, frogCroak, gullCry, millCreak, stoneHum, birdChirp, callBellDing, ripeChime, songChime, springBoing, toyDoor, ballKick, cheer, partyCheer, chatter, cricket, errorBuzz, fanfare, fireCrackle, coinShower, kaChing, laugh, mugClink, nightBell, pillClink, pourGurgle, toastChime, uiTick, whoosh, windGust, type CuePart } from './cues3d.ts';
 import { fishSplash, landedFlourish, lineZing, nibblePlip, rodCreak, strikeZing } from './fishCues3d.ts';
@@ -525,6 +526,12 @@ class Audio3d {
     this.cue(gemTick(0, 5).map((p) => ('g' in p && typeof p.g === 'number' ? { ...p, g: p.g / 2 } : p)), { key: 'gemmerge' });
   }
   private gemMergeAt = -Infinity;
+
+  /** SURPRISE LADDER V2: a pouch or chest opens (wood and bell, never coins); follows the 'Gem tinks' switch. */
+  surprise(tier: SurpriseTier): void {
+    if (this.prefs?.gemTink === false) return;
+    this.cue(surpriseCue(tier), { key: 'surprise' });
+  }
 
   /** D19 kitchen one-shots for the kitchen build: the pass bell, a swing gate, a cask thunk on a collected brew, a pan clank on a batch start. */
   kitchenCue(kind: 'passBell' | 'gate' | 'cask' | 'pan'): void {
