@@ -71,8 +71,9 @@
   overflow: hidden;
   border-radius: 6px 6px 10px 10px;
   background: var(--ui-well);
-  box-shadow: inset 0 0 0 2px #ead4aa, var(--ui-ring), var(--ui-drop);
-  transition: transform 120ms ease-out, box-shadow 120ms ease-out;
+  /* LOOK 21 DEC: a cream rim of 2 px on a dark well, and an ink line round it so the column stands off a dark wall. */
+  box-shadow: inset 0 0 0 2px #ead4aa, 0 0 0 2px #181425, var(--ui-drop);
+  transition: box-shadow 120ms ease-out;
 }
 /* A missed release leaves a small gold notch on the rim for the next attempt. */
 #ui .pour3d-previous:not([hidden]) {
@@ -88,8 +89,8 @@
   position: absolute;
   left: 2px;
   right: 2px;
-  background: rgba(99, 199, 77, 0.38);
-  box-shadow: inset 0 2px 0 #63c74d, inset 0 -2px 0 #63c74d;
+  background: rgba(99, 199, 77, 0.5);
+  box-shadow: inset 0 1px 0 #fee761, inset 0 -1px 0 #fee761;
 }
 /* The drink: its own colour (--drink from the item), a cream foam cap and a lighter left side (light from the top-left). */
 #ui .pour3d-level {
@@ -104,11 +105,11 @@
   border-radius: 0 0 8px 8px;
 }
 #ui .pour3d[data-phase='window'] .pour3d-glass {
-  transform: scale(1.08);
-  box-shadow: inset 0 0 0 2px #63c74d, 0 0 0 2px #63c74d, 0 0 12px 2px rgba(99, 199, 77, 0.7), var(--ui-drop);
+  /* only the rim lights, not the whole box */
+  box-shadow: inset 0 0 0 2px #63c74d, 0 0 0 2px #181425, var(--ui-drop);
 }
 #ui .pour3d[data-phase='over'] .pour3d-glass {
-  box-shadow: inset 0 0 0 2px #f6757a, var(--ui-ring), var(--ui-drop);
+  box-shadow: inset 0 0 0 2px #f6757a, 0 0 0 2px #181425, var(--ui-drop);
 }
 #ui .pour3d[data-phase='over'] .pour3d-level {
   box-shadow: inset 0 4px 0 #f6e8c8, 0 -3px 0 #f6e8c8;

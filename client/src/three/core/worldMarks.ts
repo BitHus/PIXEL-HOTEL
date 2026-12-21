@@ -48,9 +48,9 @@ export const MARK = {
   /** The badge size (ring, tick, pointer width): about 60% of the 3 Dec ring (34 px on the owner's phone). */
   size: 20,
   /** The order disc (it holds a 16 px item icon). */
-  order: 22,
+  order: 28,
   /** SV1: the order disc with its patience rim round it (the rim sits ON the disc edge, so the mark stays small). */
-  orderRim: 24,
+  orderRim: 30,
   /** SV1: the patience rim's stroke. */
   rimStroke: 2.5,
   /** The low / empty dot. */
@@ -58,11 +58,11 @@ export const MARK = {
   /** The invisible touch box of a tappable mark. */
   touch: 44,
   /** The gap between the top of the thing and the mark's bottom edge. */
-  gap: 6,
+  gap: 10,
   /** Ring: the progress stroke and the dim track under it. */
   stroke: 3,
   /** The ink outline of every mark. */
-  outline: 1.5,
+  outline: 2,
   /** The one ready pulse and the guide bob (ms). */
   pulseMs: 520,
   bobMs: 1400,

@@ -2,7 +2,7 @@
 // this room: icon, name and count, grouped by type (piecesGroup.ts). A tap on a row eases the camera to the piece and selects it (build3d.ts
 // does both: `select`); a type with several pieces cycles through them on every tap ("2/3"). Find the lost lantern.
 // CS4 (castle square on): one quiet link at the bottom, "More at the square" (Travel to the stalls; re-order from here is owner CQ1).
-import type { FurnitureItem, Room } from '@pixel-hotel/shared';
+import { getFurnitureType, type FurnitureItem, type Room } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { furnitureIconUrl } from '../../ui/itemIcon.ts';
 import { groupPieces, nextPiece } from './piecesGroup.ts';
@@ -76,6 +76,9 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
     for (const g of groups) {
       const row = el('button', 'pieces-row');
       row.type = 'button';
+      // LOOK 21 DEC: a stripe in the rank colour, only from rare up, so a special piece stands out in the list.
+      const rank = getFurnitureType(g.typeId).rank;
+      if (rank !== 'common') row.classList.add('pieces-rank', `rank-${rank}`);
       const img = el('img', 'pieces-icon');
       img.src = furnitureIconUrl(g.typeId);
       img.alt = '';
@@ -87,7 +90,9 @@ export function createPiecesList(parent: HTMLElement, hooks: PiecesListHooks): P
         if (count) badge.append(el('br'));
         badge.append(`${g.hidden} hidden`);
       }
-      row.append(img, el('span', 'pieces-name', g.name), badge);
+      const iconBox = el('span', 'pieces-iconbox');
+      iconBox.append(img);
+      row.append(iconBox, el('span', 'pieces-name', g.name), badge);
       row.addEventListener('click', () => {
         const uid = nextPiece(g, at ?? null);
         last.set(g.typeId, uid);

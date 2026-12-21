@@ -154,9 +154,15 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         return row;
       }),
       // 2.7 WHY LINES: one sentence each, with a one-tap fix where there is one.
-      ...nightWhyRows(card).map((line) => {
+      ...nightWhyRows(card).slice(0, 3).map((line) => {
         const row = el('div', `night-why night-why-${line.kind}`);
-        row.append(el('span', 'night-why-text', line.text));
+        // LOOK 21 DEC: a reason line reads count (tabular), reason, tip on its own muted line; the rest stays one sentence.
+        const m = /^(\d+) guests? (.*?\.) Tip: (.*)$/.exec(line.text);
+        if (m) {
+          const text = el('span', 'night-why-text');
+          text.append(el('span', 'night-why-n', m[1]!), el('span', 'night-why-reason', ' ' + (Number(m[1]) === 1 ? 'guest ' : 'guests ') + m[2]!), el('span', 'night-why-tip', m[3]!));
+          row.append(text);
+        } else row.append(el('span', 'night-why-text', line.text));
         if (line.fix) {
           const fix = line.fix;
           const b = el('button', 'btn small night-why-fix', whyFixLabel(fix));

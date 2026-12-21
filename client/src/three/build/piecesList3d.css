@@ -48,9 +48,11 @@
   display: none;
 }
 
+/* LOOK 21 DEC: open = the plain dark button with a gold rim (the orange one was the brightest thing on screen while the list is up). */
 #ui .pieces-btn.on {
-  background: var(--ui-accent, #feae34);
-  color: var(--ui-line, #181425);
+  background: var(--ui-bg-solid, #262b44);
+  color: var(--ui-text, #f4e9d0);
+  border-color: var(--ui-accent, #feae34);
 }
 
 #ui .pieces-glyph {
@@ -64,6 +66,7 @@
   top: 162px;
   left: calc(8px + env(safe-area-inset-left));
   width: min(300px, calc(100vw - 16px));
+  background: var(--ui-bg-solid, #262b44); /* closed panel: no room shining through the rows */
   max-height: calc(100vh - 162px - 150px);
   display: flex;
   flex-direction: column;
@@ -103,7 +106,9 @@
   min-height: 48px;
   padding: 4px 8px;
   border: 0;
-  border-radius: 8px;
+  border-bottom: 1px solid rgba(244, 233, 208, 0.12);
+  border-left: 3px solid transparent;
+  border-radius: 0;
   background: none;
   color: var(--ui-text, #f4e9d0);
   font-family: var(--font), sans-serif;
@@ -116,22 +121,41 @@
   background: rgba(255, 255, 255, 0.1);
 }
 
-#ui .pieces-icon {
-  width: 32px;
-  height: 32px;
-  image-rendering: pixelated;
+#ui .pieces-row.pieces-rank.rank-rare { border-left-color: var(--rank-rare); }
+#ui .pieces-row.pieces-rank.rank-ultra_rare { border-left-color: var(--rank-ultra_rare); }
+#ui .pieces-row.pieces-rank.rank-legendary { border-left-color: var(--rank-legendary); }
+
+/* One 40 px box for every icon, all on the same baseline. */
+#ui .pieces-iconbox {
   flex: none;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+#ui .pieces-icon {
+  max-width: 40px;
+  max-height: 40px;
+  width: auto;
+  height: auto;
+  image-rendering: pixelated;
 }
 
 #ui .pieces-name {
-  flex: 1;
+  flex: 0 1 auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+/* The count hugs the name as a small tag; a spacer pushes nothing, rows stay compact. */
 #ui .pieces-count {
+  flex: none;
+  margin-right: auto;
   color: var(--ui-accent, #fee761);
+  font-size: 11px;
 }
 
 #ui .pieces-empty {

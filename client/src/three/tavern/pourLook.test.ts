@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { POUR_MAX_FILL, POUR_PERFECT_RANGE } from '@pixel-hotel/shared';
-import { clampAnchor, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
+import { besideStand, clampAnchor, cueRepeatsCard, pourAnchor, pourBand, pourCue, pourGradePop, pourPhase } from './pourLook.ts';
 
 const R = POUR_PERFECT_RANGE;
 
@@ -61,5 +61,12 @@ describe('cueRepeatsCard', () => {
     expect(cueRepeatsCard('Hold anywhere to pour', ['Wants Root ale: tap here', 'Hold anywhere to pour'])).toBe(true);
     expect(cueRepeatsCard('Hold anywhere to pour', ['Tap here to carry it'])).toBe(false);
     expect(cueRepeatsCard('', ['x'])).toBe(false);
+  });
+});
+
+describe('besideStand', () => {
+  it('LOOK 21 DEC: the glass stands 28 px beside the stand on the roomier side', () => {
+    expect(besideStand({ x: 100, y: 300 }, { x: 100, y: 300 }, 360, 640, 15, 96, 60).x).toBe(143);
+    expect(besideStand({ x: 300, y: 300 }, { x: 300, y: 300 }, 360, 640, 15, 96, 60).x).toBe(257);
   });
 });

@@ -27,7 +27,7 @@ describe('tokens', () => {
   it('the badge is about 60% of the old 34 px ring and the touch box is 44 px', () => {
     expect(MARK.size / 34).toBeGreaterThan(0.5);
     expect(MARK.size / 34).toBeLessThan(0.7);
-    expect(MARK.order).toBeLessThanOrEqual(24);
+    expect(MARK.order).toBeGreaterThanOrEqual(28); // LOOK 21 DEC: the order disc is at least 28 px
     expect(MARK.touch).toBe(44);
   });
 });
@@ -126,13 +126,13 @@ describe('motion and opacity', () => {
 });
 
 describe('markSize', () => {
-  it('no visible mark is larger than 24 px high; digits widen a dot', () => {
-    for (const look of ['ring', 'tick', 'dot', 'order', 'pointer'] as const) expect(markSize({ look, count: null }).h).toBeLessThanOrEqual(24);
+  it('no visible mark is larger than 30 px high; digits widen a dot', () => {
+    for (const look of ['ring', 'tick', 'dot', 'order', 'pointer'] as const) expect(markSize({ look, count: null }).h).toBeLessThanOrEqual(30);
     expect(markSize({ look: 'dot', count: 2 }).w).toBeGreaterThan(markSize({ look: 'dot', count: null }).w);
   });
-  it('SV1 the patience rim keeps the order mark within 24 px (the rim sits on the disc edge)', () => {
+  it('SV1 the patience rim keeps the order mark within 30 px (the rim sits on the disc edge)', () => {
     const s = markSize({ look: 'order', count: null, patience: 0.3 });
-    expect(s.h).toBeLessThanOrEqual(24);
+    expect(s.h).toBeLessThanOrEqual(30);
     expect(s.w).toBe(MARK.orderRim);
     expect(MARK.orderRim).toBeGreaterThanOrEqual(MARK.order);
   });
