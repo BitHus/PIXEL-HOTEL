@@ -192,6 +192,16 @@ function bench(g: THREE.Group, w: number, top: PaletteName = 'oak', leg: Palette
   }
 }
 
+/** 21 Dec salon look: the plain bench is a warm oak bench with slab ends, two back posts, a low back rail and one red seat pad (same footprint, seat top 0.46 as before). */
+function plainBench(g: THREE.Group, w: number): void {
+  rb(g, w * 0.96, 0.13, 0.52, 'oak', 0, 0.27, 0.02, 0.06, 2);
+  for (const x of [-w / 2 + 0.22, w / 2 - 0.22]) rb(g, 0.15, 0.3, 0.44, 'walnut', x, 0, 0.02, 0.05);
+  rb(g, w - 0.5, 0.08, 0.08, 'walnut', 0, 0.1, 0.02, 0.03);
+  for (const x of [-w / 2 + 0.16, w / 2 - 0.16]) rb(g, 0.12, 0.5, 0.12, 'walnut', x, 0.34, -0.2, 0.05);
+  rb(g, w * 0.94, 0.3, 0.1, 'oak', 0, 0.58, -0.2, 0.05, 2);
+  rb(g, w * 0.74, 0.06, 0.4, 'crimson', 0, 0.4, 0.05, 0.03, 2);
+}
+
 /** ICONS R12: the plank bench = THREE loose boards with gaps and iron nail heads on walnut slab ends (the plain bench is one sand slab). Top 0.46. */
 function plankBench(g: THREE.Group, w: number): void {
   const bd = 0.17;
@@ -762,7 +772,7 @@ export const CHUNKY_MODELS: Record<string, Build> = {
   plank_stool: plankStool,
   bard_stool: bardStool,
   sofa: (g, w) => settle(g, w),
-  bench: (g, w) => bench(g, w, 'sand', 'oak'),
+  bench: (g, w) => plainBench(g, w),
   plank_bench: (g, w) => plankBench(g, w),
   cushion_bench: (g, w) => bench(g, w, 'oak', 'walnut', 'crimson'),
   register,
