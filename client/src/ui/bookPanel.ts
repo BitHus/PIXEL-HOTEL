@@ -23,6 +23,7 @@ import {
   REGULARS,
   HEARTS_MAX,
   friendView,
+  showMeFacts,
   regularsMet,
   regularVisits,
   RANK_NAMES,
@@ -532,7 +533,7 @@ export function createBookPanel(parent: HTMLElement, claim: (tab: BookTab, perce
     c.append(el('div', 'book-name', r.name), status);
     tappable(c, `regular:${r.id}`, () => [
       sheetHead(url, r.name, r.id, null),
-      factList([{ label: 'Who', value: r.role }, { label: 'Visits', value: String(visits) }, loves, { label: 'Also likes', value: r.tastes.map(nameOfItem).join(', ') }, ...friendFacts(f)]),
+      factList([{ label: 'Who', value: r.role }, { label: 'Visits', value: String(visits) }, loves, { label: 'Also likes', value: r.tastes.map(nameOfItem).join(', ') }, ...friendFacts(f), ...showMeFacts(p.seen, r.id)]),
       ...storyLines(f).map((line) => el('div', 'panel-info regular-story', line)),
     ]);
     return c;

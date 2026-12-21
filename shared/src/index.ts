@@ -189,6 +189,7 @@ export * from './pairings.ts';
 export * from './regulars.ts';
 export * from './regularsStory.ts';
 export { pendingAsk, WORLD_ASK_REGULARS } from './regularWorldAsk.ts';
+export { showMeFacts } from './regularShowMe.ts';
 export * from './keepsakeSeat.ts';
 export * from './regularEvenings.ts';
 export * from './song.ts';

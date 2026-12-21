@@ -134,6 +134,8 @@ export const REGULAR_EVENING_HOUR_UTC = 18;
 export const REGULAR_REMARK_MIN_VISITS = 2;
 /** BIG-TAV-2 slice 1 (regularWorldAsk.ts): a place regular from this many visits on names one thing from today's world, once a UTC day. */
 export const REGULAR_WORLD_ASK_MIN_VISITS = 2;
+/** BIG-TAV-2 SHOW ME (regularShowMe.ts): a place regular from this many visits on asks to see a find of their world (words only). */
+export const REGULAR_SHOW_ME_MIN_VISITS = 3;
 /** IDEAS B8 A REGULAR POINTS (regularHint.ts): on a busy night a regular who knows you (this many visits) and was already served names the
  *  most urgent order (one that already called out), once per regular per visit and once per waiting guest. A hint only: no money, no rng. */
 export const REGULAR_HINT_MIN_VISITS = 2;

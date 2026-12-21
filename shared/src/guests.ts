@@ -121,6 +121,7 @@ import { regularChat } from './regularChat.ts';
 import { busyHint } from './regularHint.ts';
 import { blockRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
+import { showMeStep } from './regularShowMe.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
 import { isRiddleGuest, makeRiddle, riddleOpen } from './riddle.ts';
@@ -730,7 +731,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       // BIG-TAV-2 slice 1: else a place regular names one thing from today's world to bring back, or smiles at the thing you brought.
       if (sitReg && !sitSaid) {
-        const asked = worldAskStep(s, sitReg, at);
+        const asked = worldAskStep(s, sitReg, at) ?? showMeStep(s, sitReg, at); // BIG-TAV-2 SHOW ME: else "show me a find" + a lead
         if (asked) {
           s = asked.state;
           events.push({ t: 'say', guestId: c.id, text: asked.text });
