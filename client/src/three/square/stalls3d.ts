@@ -7,9 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { BUILD_CELL, STALLS, STALL_D, STALL_W, TOWN, tavernFrontWords, type PaletteName, type Point, type StallDef, type StallId, type SquareView } from '@pixel-hotel/shared';
 import { Character } from '../character.ts';
 import { YAW } from '../core/facing.ts';
-import { ball, box, cyl, hex, mat, U } from '../kit.ts';
-import { furnitureModel } from '../models.ts';
-import { hash2 } from '../outdoors/outdoorKit.ts';
+import { box, cyl, hex, U } from '../kit.ts';
 import { sellerLook } from './townDress3d.ts';
 import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
@@ -17,22 +15,13 @@ import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
 import { stallHero } from './stallHero3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
-import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
+import { stallShelf } from './stallGoods3d.ts';
+import { stallWares } from './stallWares3d.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
 import { booth, BOOTHS, COUNTER_H, PLAIN_BOOTH, SELLER_Z } from './stallBooths3d.ts';
 import { stallRug, stallYardClutter } from './stallClutter3d.ts';
 import { plate, tavernBoardPose } from './townHouses3d.ts';
 import { SIGN_H, SIGN_W, signBoardCentre, stallSign } from './stallEmblems.ts';
-
-/** CS3: the goods of the other stock stalls (stallGoods3d.ts). */
-const GOODS: Partial<Record<StallId, (t: THREE.Object3D) => void>> = {
-  hoop_stave: cooperGoods,
-  chip_chisel: masonGoods,
-  loose_thread: weaverGoods,
-  square_anvil: smithGoods,
-  parcel_counter: parcelGoods,
-  odd_shelf: curioGoods,
-};
 
 export { COUNTER_BACK, COUNTER_FRONT, SELLER_Z, SHELF_FRONT } from './stallBooths3d.ts';
 
@@ -64,57 +53,6 @@ function coveredTemplate(): THREE.Group {
   }
   cyl(t, 0.25, 0.22, 0.6, 'oak', 2.2, 0, 0.75, 10);
   return t;
-}
-
-/** The Seed Barrow's goods: open seed sacks in four colours, a crate of turnips and potatoes, a carrot bundle, a little barrow. */
-function seedGoods(t: THREE.Object3D): void {
-  const top = COUNTER_H;
-  const seeds: [PaletteName, PaletteName][] = [['sand', 'butter'], ['tan', 'clay'], ['sand', 'orange'], ['tan', 'gold']];
-  seeds.forEach(([sack, seed], i) => {
-    const x = 0.45 + i * 0.7;
-    cyl(t, 0.2, 0.24, 0.34, sack, x, top, STALL_D - 0.5, 9);
-    cyl(t, 0.22, 0.2, 0.06, sack, x, top + 0.32, STALL_D - 0.5, 9);
-    cyl(t, 0.17, 0.17, 0.04, seed, x, top + 0.36, STALL_D - 0.5, 9);
-  });
-  // Shelf produce.
-  // 21 Dec: the small wares go back to half (the hero sack is the sign's answer, stallHero3d.ts)
-  for (let i = 0; i < 3; i++) ball(t, 0.11, i % 2 ? 'cream' : 'rose', 0.4 + i * 0.5, 1.17, 0.24, 0);
-  for (let i = 0; i < 3; i++) ball(t, 0.1, i % 3 ? 'tan' : 'clay', 1.65 + i * 0.4, 1.16, 0.24, 0);
-  for (let i = 0; i < 5; i++) {
-    const c = cyl(t, 0.05, 0.01, 0.34, 'orange', 0.5 + i * 0.12, 0.62, 0.28, 6);
-    c.rotation.z = Math.PI / 2;
-  }
-  box(t, 0.12, 0.12, 0.12, 'lime', 0.28, 0.64, 0.28, 0);
-  // The barrow beside the counter (inside the footprint, at the left).
-  box(t, 0.6, 0.28, 0.42, 'oak', 0.45, 0.26, 0.8, 0.02);
-  cyl(t, 0.16, 0.16, 0.06, 'walnut', 0.45, 0.12, 1.02, 10).rotation.x = Math.PI / 2;
-  for (let i = 0; i < 4; i++) ball(t, 0.11, 'orange', 0.34 + (i % 2) * 0.22, 0.6, 0.72 + Math.floor(i / 2) * 0.16, 0);
-  // Leafy tops on the counter.
-  for (let i = 0; i < 3; i++) ball(t, 0.08, 'green', 2.5 + i * 0.12, top + 0.08, STALL_D - 0.25, 0);
-}
-
-/** Plank & Peg's goods: the real chair, stool and lamp models (small), plank stacks, a saw and a mallet on the shelf. */
-function carpenterGoods(t: THREE.Object3D): void {
-  const top = COUNTER_H;
-  const show = (typeId: string, w: number, d: number, x: number, y: number, z: number, s: number, yaw = 0): void => {
-    const m = furnitureModel(typeId, w, d);
-    m.scale.setScalar(s);
-    m.position.set(x, y, z);
-    m.rotation.y = yaw;
-    t.add(m);
-  };
-  show('chair', 32, 32, 0.55, top, STALL_D - 0.5, 0.55, 0.4);
-  show('bar_stool', 32, 32, 1.45, top, STALL_D - 0.5, 0.55);
-  show('lamp', 32, 32, 2.4, top, STALL_D - 0.5, 0.5);
-  show('crate', 32, 32, 2.6, 0, 0.78, 0.6);
-  // Planks on the shelf, a saw and a mallet hanging on the back.
-  for (let i = 0; i < 4; i++) box(t, 1.1, 0.05, 0.16, i % 2 ? 'oak' : 'tan', 0.85, 1.12 + i * 0.05, 0.26, 0);
-  box(t, 0.6, 0.16, 0.02, 'silver', 2.05, 1.25, 0.24, 0);
-  box(t, 0.18, 0.12, 0.04, 'walnut', 2.4, 1.27, 0.24, 0);
-  box(t, 0.05, 0.36, 0.04, 'walnut', 1.7, 0.6, 0.24, 0);
-  box(t, 0.18, 0.12, 0.1, 'oak', 1.7, 0.9, 0.24, 0);
-  // A finished bench-end and shavings at the foot.
-  for (let i = 0; i < 5; i++) ball(t, 0.05, 'sand', 0.3 + hash2(i, 1, 4) * 0.8, 0.03, 0.7 + hash2(i, 2, 4) * 0.4, 0);
 }
 
 /** One WORD board of the sign atlas (CS7's festival board): its words, the colour band under them, and a small second line. */
@@ -266,10 +204,11 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     // TM8: the rug under the stall and the clutter in its side yard (stallClutter3d.ts).
     if (s.dress?.rug) stallRug(tpl, s.dress.rug as PaletteName);
     stallYardClutter(tpl, s);
-    if (s.id === 'seed_barrow') seedGoods(tpl);
-    else if (s.id === 'plank_peg') carpenterGoods(tpl);
-    else GOODS[s.id]?.(tpl);
-    stallHero(tpl, s.id); // 21 Dec: ONE oversized ware (the sign's emblem as an object)
+    // 22 Dec: ONE counter layout for every stall (stallWares3d.ts): the range on the left cloth, the hero ware (the sign's emblem as an
+    // object) on the right cloth, both with a drop in the awning colour; a few plain goods on the back shelf.
+    stallShelf(tpl, s.id);
+    stallWares(tpl, s.id, s.awning as PaletteName);
+    stallHero(tpl, s.id);
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).

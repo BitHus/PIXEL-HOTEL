@@ -66,6 +66,14 @@
 /* BIG-ALL-6: the festival's own stall (festive green, apart from the gold trade stalls while the event runs). */
 #ui .town-map .tw-pin.kind-event .tw-dot { background: #63c74d; }
 #ui .town-map .tw-pin:not(:disabled):active .tw-dot { transform: rotate(-45deg) scale(0.9); }
+/* R21-TR-3: a stall's pin is a round badge with its sign's emblem (the field and the awning-colour ring are set per stall in townMap3d.ts);
+   a dark outer line keeps it apart from the parchment. */
+#ui .town-map .tw-pin .tw-dot.tw-emblem {
+  width: calc(24px * var(--tw-pin, 1)); height: calc(24px * var(--tw-pin, 1)); border-radius: 50%; transform: none;
+  background-repeat: no-repeat; background-position: center; background-size: 82% 82%;
+  box-shadow: 0 0 0 1.5px #181425, 0 2px 0 1.5px rgba(24, 20, 37, 0.5);
+}
+#ui .town-map .tw-pin:not(:disabled):active .tw-dot.tw-emblem { transform: scale(0.9); }
 #ui .town-map .tw-pin:focus-visible, #ui .town-map .tw-exit:focus-visible { outline: 2px solid var(--ui-accent, #feae34); outline-offset: 2px; border-radius: 6px; }
 /* TM5: sign words are placed by the pure label rule (shared townBoardLayout): px boxes that never overlap and never leave the board.
    The sizes here match MAP_PX in shared/src/townMap.ts (dots 16 / 20, arrow 24). TOWN MAP ZOOM: the words and pins follow the zoom
