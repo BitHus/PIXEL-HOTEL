@@ -19,6 +19,7 @@ export { digCellCenter, digHitProgress, digHoldReady, glintingCells, glintingChe
 export { seamArrivalLine, seamAt, seamBonus, seamBonusFor, seamCount, seamLabel, seamLine, seamOfDay, seamTomorrowLine, type MineSeam } from './mineSeam.ts';
 export { generateHollow, hollowChest, hollowLabel, hollowLit, hollowTap, isHollowDepth, ringFlip, ringSolve, ringStart, HOLLOW_NOTES, type MineHollow } from './mineHollow.ts';
 export { planPocket, pocketDepth, withPocket } from './minePocket.ts';
+export { type GroundPouch, type PouchState, pouchInReach } from './minePouch.ts';
 export { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 export { findHits, placeRockFinds, type FindsInput } from './rockFinds.ts';
 export { bandRoll, deepBandAt, deepBlockDrop, planVault, vaultLoot, vaultWallHits, type DeepBand, type VaultPlan } from './mineBands.ts';

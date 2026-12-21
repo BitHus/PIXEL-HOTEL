@@ -46,6 +46,8 @@ import { runeFloorOf, type GatePick, type GateState } from './gateChoice.ts';
 import { floorRunes, noRunes, type RuneState } from './runeGate.ts';
 import { withTally, type MineTally } from './mineTally.ts';
 import type { MineHollow } from './mineHollow.ts';
+import { startPouches, type PouchState } from './minePouch.ts';
+import type { SurpriseTier } from '../config/surprise.ts';
 import { applyTwist, getDailyTwist } from './dailyTwists.ts';
 import { generateDigMine, type DigPlan } from './mineGen.ts';
 import type { MineBlockId } from './mineBlocks.ts';
@@ -546,6 +548,10 @@ export type RunEvent =
   /** BIG-CRYPT-1: the rune gate's gift was taken (healed hp for 'mend'); on death the ward kept these many finds. */
   | { t: 'gate_pick'; pick: GatePick; healed: number }
   | { t: 'ward_kept'; items: number }
+  /** SURPRISE LADDER V3 (minePouch.ts): a closed pouch popped out of the node at `cell`; one opened (surpriseGrant.ts pays it; left = its
+   *  floor was left with the pouch still lying there). */
+  | { t: 'pouch_drop'; id: number; tier: SurpriseTier; cell: number }
+  | { t: 'pouch_open'; id: number; tier: SurpriseTier; x: number; y: number; first?: true; left?: true }
   | { t: 'died' }
   | { t: 'left' };
 
@@ -603,6 +609,8 @@ export interface DungeonRun {
   seam?: { day: number; depth: number; kind: MineBlockId };
   /** RT5 PUZZLE POCKET (minePocket.ts): a cave visit started with pockets lays one on some depths (missing = none, as before). */
   pockets?: true;
+  /** SURPRISE LADDER V3 (minePouch.ts): the loot pouches of a mine visit started with them (missing = none, as before). */
+  pouches?: PouchState;
   /** Gems on the floor of this floor (step BG4); gone when the floor is left. */
   pickups: GemPickup[];
   /**
@@ -785,7 +793,7 @@ export function newDigRun(o: NewRunOptions): DungeonRun {
 }
 
 /** MINE CAVES: a new cave visit at `depth` (default 1; the lift of slice 4 starts deeper): cave floors down to DIG_DEPTH_MAX. */
-export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean }): DungeonRun {
+export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRun['seam'] | null; hollow?: boolean; pocket?: boolean; pouches?: { first: boolean } }): DungeonRun {
   const depth = Math.max(1, Math.min(DIG_DEPTH_MAX, Math.floor(o.depth ?? 1)));
   // RT5 PUZZLE POCKET (minePocket.ts): laid after the floor is made (own rng); the run remembers it for the floors below.
   const pockets = MINE_POCKET_ENABLED && o.pocket !== false;
@@ -795,7 +803,7 @@ export function newCaveRun(o: NewRunOptions & { depth?: number; seam?: DungeonRu
   const dig = MINE_TALLY_ENABLED && o.tally !== false ? withTally(plan.dig, plan.map.cols, run.player.minesMithril) : plan.dig;
   // BIG-MINE-1 THE LANTERN HOLLOW (mineHollow.ts): a visit started with it has one floor past DIG_DEPTH_MAX (step.ts deeper builds it).
   const maxFloors = MINE_HOLLOW_ENABLED && o.hollow !== false ? DIG_DEPTH_MAX + 1 : DIG_DEPTH_MAX;
-  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}) };
+  return { ...run, floor: depth, maxFloors, lanternEndsAt: null, dig, ...(o.seam ? { seam: o.seam } : {}), ...(pockets ? { pockets: true as const } : {}), ...(o.pouches ? { pouches: startPouches(o.seed, depth, dig, o.pouches.first) } : {}) };
 }
 
 /** A new mine visit (step 9c): a fresh small layout from the seed; `visit` is its number (1 = first). */

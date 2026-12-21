@@ -59,6 +59,7 @@ import type { DailyCryptView } from './dungeon/dailyRun.ts';
 import type { ShopGearId } from './gear.ts';
 import type { MineGearId } from './mineGear.ts';
 import type { GainList } from './gains.ts';
+import type { RunSurprise } from './surpriseGrant.ts';
 import type { PackFind } from './packs.ts';
 import type { BlockProblem } from './blocks.ts';
 import type { UndoCell } from './blockUndo.ts';
@@ -323,6 +324,8 @@ export interface RunUpdate {
   result: RunResult | null;
   /** What this call put in the run bag (chest, kill drop, mimic, rock), not what did not fit (step BG3). */
   gains: GainList;
+  /** SURPRISE LADDER V3: the pouches this call opened; their contents are in the bag at home already. Missing = none. */
+  surprises?: RunSurprise[];
 }
 
 /** The farm as the client sees it (step BG6): counts for the Map card. The plants themselves are in Room.plants. */

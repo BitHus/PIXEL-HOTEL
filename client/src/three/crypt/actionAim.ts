@@ -22,7 +22,7 @@ export function nextFacing(prev: Vec, from: Vec, to: Vec, stick: Vec | null): Ve
 /** The ACTION button's label: the run's meaning, with 'dig' when a mine block lies ahead and nothing else is there. */
 export type ActionLabel = ActionMeaning | 'dig' | 'stairs' | 'exit';
 
-export function actionLabel(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map' | 'floor' | 'maxFloors' | 'place'>, digAhead: boolean): ActionLabel {
+export function actionLabel(r: Pick<DungeonRun, 'player' | 'enemies' | 'chests' | 'map' | 'floor' | 'maxFloors' | 'place' | 'pouches'>, digAhead: boolean): ActionLabel {
   const m = actionMeaning(r);
   if (m === 'down') {
     if (r.floor >= r.maxFloors) return 'exit';

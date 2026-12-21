@@ -68,4 +68,16 @@
 #ui .surprise-card .btn.sc-tier[aria-pressed='true'] { box-shadow: inset 0 3px 0 var(--ui-accent), 0 0 0 1px var(--ui-line); }
 #ui .surprise-card .sc-chance { font-size: 12px; opacity: 0.85; }
 #ui .surprise-card .sc-note { margin: 2px 0 6px; font-size: 13px; line-height: 17px; }
+/* In a run (V3): title, set line and Odds on one line, the loot as a row of icons; only set pieces and decor keep their name. */
+#ui .surprise-card.sc-compact.ui-panel { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 8px; padding: 6px 48px 8px 10px; }
+#ui .surprise-card.sc-compact.ui-panel[hidden] { display: none; }
+#ui .surprise-card.sc-compact .sc-body { display: contents; }
+#ui .surprise-card.sc-compact .sc-title { padding-right: 0; font-size: 14px; line-height: 18px; }
+#ui .surprise-card.sc-compact .sc-foot { grid-row: 1; grid-column: 2; margin: 0; }
+#ui .surprise-card.sc-compact .sc-set { font-size: 12px; white-space: nowrap; }
+#ui .surprise-card.sc-compact .btn.sc-btn { min-width: 52px; padding: 0 8px; }
+#ui .surprise-card.sc-compact .sc-list { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; margin-right: -38px; }
+#ui .surprise-card.sc-compact .sc-row { position: relative; gap: 4px; min-height: 32px; margin: 0; padding: 0 6px 0 4px; font-size: 13px; }
+#ui .surprise-card.sc-compact .sc-row[data-kind='floor'] .rk-name { display: none; }
+#ui .surprise-card.sc-compact .sc-note { flex-basis: 100%; margin: 0; font-size: 12px; line-height: 15px; }
 @media (prefers-reduced-motion: reduce) { #ui .surprise-card.ui-panel { animation: none; } }

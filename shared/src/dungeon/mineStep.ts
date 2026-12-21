@@ -34,6 +34,7 @@ import { rhythmMash, rhythmMult, rhythmTimed } from './pickRhythm.ts';
 import { findHits, geodeSwing, openFind } from './rockFinds.ts';
 import { deepBlockDrop } from './mineBands.ts';
 import { hollowChest, hollowTap } from './mineHollow.ts';
+import { pouchOnBreak } from './minePouch.ts';
 import { seamBonus } from './mineSeam.ts';
 import { tallyBonus } from './mineTally.ts';
 import { wornHazardDamage } from '../mineGear.ts';
@@ -252,6 +253,7 @@ function swing(r: DungeonRun, cell: number, now: number, rng: Rng, hooks: DigHoo
     }
   }
   const at = digCellCenter(cell, r.map.cols);
+  pouchOnBreak(r, cell, kind, at); // SURPRISE LADDER V3 (its own rng: the drops below roll as before)
   // BIG-MINE-1: the hollow's chest (or an RT5 puzzle pocket's) pays its sure contents (items only).
   if (kind === 'hollow_chest') {
     const pocket = d.hollow?.pocket === true;

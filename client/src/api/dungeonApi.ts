@@ -4,6 +4,7 @@
 import {
   gain,
   gainsFromRunEvents,
+  grantRunSurprises,
   DUNGEON_HINT,
   RECIPES,
   RUN_SAVE_EVERY_MS,
@@ -175,8 +176,12 @@ export const dungeonApi = {
    * something happened, and at least every RUN_SAVE_EVERY_MS of run time.
    */
   applyRun(h: LocalGameAPI, next: DungeonRun): RunUpdate {
+    // SURPRISE LADDER V3: opened pouches are paid first, straight into the bag at home (the commit below keeps them with the run).
+    const before = h.state.player; // before the pouches: a new Book entry of theirs may give the level-up the result shows
+    const pouches = grantRunSurprises(h.state, next, h.rng, h.now());
+    h.state = pouches.state;
+    const surprises = pouches.opened.length > 0 ? { surprises: pouches.opened } : {};
     if (next.status === 'left' || next.status === 'dead') {
-      const before = h.state.player;
       const banked0 = finishRun({ ...h.state, run: null }, next, h.now()) ?? { ...h.state, run: null };
       // RT2 TODAY'S CRYPT: the day's first clear pays the crypt shards (ledger 'daily_crypt').
       const daily = claimDailyShards(banked0, next, h.now());
@@ -196,7 +201,7 @@ export const dungeonApi = {
         ...(daily.shards > 0 ? { shards: daily.shards } : {}),
       };
       const shardGain = daily.shards > 0 ? [gain(CRYPT_SHARD, daily.shards)] : [];
-      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain] };
+      return { run: next, result, gains: [...gainsFromRunEvents(next.events), ...shardGain], ...surprises };
     }
     const worth = next.events.some((e) => e.t !== 'windup') || next.status !== h.state.run?.status;
     // MINE LIFT: arriving at a new mine depth is remembered at once (Player.mineDeepest), not only when the visit ends.
@@ -207,6 +212,6 @@ export const dungeonApi = {
     } else {
       h.state = { ...h.state, run: next };
     }
-    return { run: next, result: null, gains: gainsFromRunEvents(next.events) };
+    return { run: next, result: null, gains: gainsFromRunEvents(next.events), ...surprises };
   },
 };

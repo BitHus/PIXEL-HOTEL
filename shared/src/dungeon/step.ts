@@ -48,6 +48,7 @@ import {
   DROP_CAP_PER_ROOM,
   DROP_POP_MS,
 } from '../config.ts';
+import { nextFloorPouches, openPouch, sweepPouches, tickPouches } from './minePouch.ts';
 import { dropsLoot, inMagnet, magnetStep, nextDropId, scatterArc, spawnDrops, stepDrops, type Drop } from '../drops.ts';
 import { gemStacks } from '../gemStacks.ts';
 import { POTION } from '../gear.ts';
@@ -318,6 +319,10 @@ function useInput(r: DungeonRun, rng: Rng): void {
   const p = r.player;
   if (u.kind === 'chest') {
     openChest(r, u.chest, rng);
+    return;
+  }
+  if (u.kind === 'pouch') {
+    openPouch(r, u.pouch);
     return;
   }
   p.path = [];
@@ -595,6 +600,7 @@ function tickDrops(r: DungeonRun): void {
 
 /** Leaving the floor (exit, deeper, leave): every drop still lying there goes in the bag; what does not fit is left behind (filler is just left). */
 function sweepDrops(r: DungeonRun): void {
+  sweepPouches(r); // SURPRISE LADDER V3: a pouch is never left behind
   const all = r.drops ?? [];
   if (all.length === 0) return;
   r.drops = [];
@@ -841,6 +847,7 @@ function deeper(r: DungeonRun): void {
     const tally = r.dig?.tally !== undefined; // MINE FLOOR TALLY: a visit started with it counts every floor
     r.dig = { ...digPlan.dig, enteredMs: r.timeMs }; // J6: the portal pity timer starts with the depth
     if (tally) r.dig = withTally(r.dig, plan.map.cols, r.player.minesMithril);
+    nextFloorPouches(r);
   }
   const p = r.player;
   r.floor += 1;
@@ -946,6 +953,7 @@ function tick(r: DungeonRun, rng: Rng): void {
   // Gem piles are picked up by walking close (step BG4).
   collectGems(r);
   tickDrops(r);
+  tickPouches(r); // SURPRISE LADDER V3
   if (r.runes) runeTick(r); // C5 RUNE GATE: walking over a key takes it
 
   // Chests open (or wake as a mimic) when walked onto.

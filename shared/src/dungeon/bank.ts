@@ -20,6 +20,8 @@ import { leaveNow } from './step.ts';
 import { seamAt } from './mineSeam.ts';
 import { elderTierOpen } from './elders.ts';
 import { hasTool } from '../toolNeed.ts';
+import { surpriseOn } from '../surprise.ts';
+import { firstSurprisePending } from '../surpriseGrant.ts';
 
 /** True if the next run is free (the player has less gold than the key costs). */
 export function runIsFree(state: GameState): boolean {
@@ -96,7 +98,7 @@ export function startMine(state: GameState, seed: number, depth = 1, at?: number
   const visit = p.mineVisits + 1;
   const opts = { seed, xp: p.xp, gear: p.gear, potions: p.potions, skills: bonusesOf(p), worn: wornClothing(state.look) }; // M-E: worn mine gear
   const seam = at === undefined ? null : seamAt(at);
-  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
+  const run = MINE_CAVES_ENABLED ? newCaveRun({ ...opts, depth, seam, ...(surpriseOn('mine_pouch') ? { pouches: { first: firstSurprisePending(p.seen, 'mine') } } : {}) }) : newDigRun(opts); // MINE CAVES: on since slice 3 (kill switch)
   return { state: grantEarnedHats({ ...state, player: { ...p, potions: 0, mineVisits: visit } }, at ?? 0), run };
 }
 

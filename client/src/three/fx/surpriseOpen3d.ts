@@ -15,8 +15,10 @@ import { type Carrier3d, createCarrier3d } from './surpriseCarrier3d.ts';
 import { emptyQueue, enqueue, FLY_MS, flyDelay, nextUp, type OpenQueue, phaseAt, TIER_LOOK } from './surpriseOpen.ts';
 
 export interface OpenRequest extends OpenedSurprise {
-  /** World point of the container's foot. */
-  at: { x: number; y: number; z: number };
+  /** World point of the container's foot; null = beside the avatar. */
+  at: { x: number; y: number; z: number } | null;
+  /** False once its place is gone (a run's next floor): it then opens beside the avatar. Missing = still there. */
+  here?(): boolean;
 }
 
 export interface Surprise3dHooks {
@@ -38,6 +40,7 @@ const ORDER: Record<Rank, number> = { common: 0, rare: 1, ultra_rare: 2, legenda
 
 interface Show {
   all: OpenRequest[];
+  at: { x: number; y: number; z: number };
   carrier: Carrier3d;
   scene: THREE.Object3D;
   start: number;
@@ -74,10 +77,12 @@ export function setupSurprise3d(h: Surprise3dHooks) {
   const begin = (all: OpenRequest[], now: number): void => {
     const main = all[0]!;
     const carrier = createCarrier3d(main.carrier, main.tier);
-    carrier.root.position.set(main.at.x, main.at.y, main.at.z);
+    const me = h.avatar();
+    const at = main.at && (main.here?.() ?? true) ? main.at : { x: me.x + 0.7, y: me.y, z: me.z + 0.3 };
+    carrier.root.position.set(at.x, at.y, at.z);
     const scene = h.scene();
     scene.add(carrier.root);
-    show = { all, carrier, scene, start: now, opened: false, carded: false, sparkAt: 0, loot: [] };
+    show = { all, at, carrier, scene, start: now, opened: false, carded: false, sparkAt: 0, loot: [] };
   };
 
   const openLid = (s: Show, now: number, reduced: boolean): void => {
@@ -108,7 +113,7 @@ export function setupSurprise3d(h: Surprise3dHooks) {
       sparks.visible = false;
       return;
     }
-    const { x, y, z } = s.all[0]!.at;
+    const { x, y, z } = s.at;
     for (let i = 0; i < sparks.count; i++) {
       const a = (i / sparks.count) * Math.PI * 2 + (i % 3);
       const r = (0.25 + (i % 4) * 0.13) * (1 - (1 - k) ** 2);
@@ -120,7 +125,7 @@ export function setupSurprise3d(h: Surprise3dHooks) {
   };
 
   const drawFlight = (s: Show, ms: number): void => {
-    const from = s.all[0]!.at;
+    const from = s.at;
     const to = h.avatar();
     const span = FLY_MS * 0.6;
     s.loot.forEach(({ obj }, i) => {
