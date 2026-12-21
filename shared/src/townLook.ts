@@ -77,6 +77,8 @@ export const ROOF_TILES: Readonly<Record<string, { tiles: [PaletteName, PaletteN
   crimson: { tiles: ['crimson', 'red'], ridge: 'plum' },
   red: { tiles: ['red', 'rust'], ridge: 'crimson' },
   rust: { tiles: ['rust', 'clay'], ridge: 'walnut' },
+  // 21 Dec brand: your tavern's plum roof (title, land, square, map).
+  plum: { tiles: ['plum', 'night'], ridge: 'outline' },
   slate: { tiles: ['slate', 'steel'], ridge: 'night' },
   // TM10 critic pass (roofs were all red tile or slate): straw THATCH on barns and stables, brown wood SHINGLES on sheds and
   // workshops, dark blue-grey DUSK slate on the watch and gate houses.

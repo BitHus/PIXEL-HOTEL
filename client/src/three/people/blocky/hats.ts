@@ -111,7 +111,8 @@ export const HATS: Record<string, HatDef> = {
   } },
   tavern_keeper_hat: { hides: 'front', fallback: ['walnut', 'gold'], build: (f, a, b) => {
     const y = seat(f) + 0.035;
-    brim(f, a, 0.095, 0.05, -0.13);
+    brim(f, a, 0.12, 0.05, -0.13); // 21 Dec set silhouette (Brewmaster): a wider brim and ONE tall gold feather out of the band
+    f.box('head', 0.045, 0.34, 0.07, b, dims(f).hw + 0.01, y + 0.2, -0.02, { r: 0.02, s: 1, rz: -0.42 });
     slab(f, a, -0.025, y, y + 0.22, { r: 0.14, top: 0.075, taperTop: 0.9 }, -0.015);
     slab(f, b, -0.012, y + 0.028, y + 0.082, { kind: 'metal', taperTop: 0.98 }, -0.015);
     f.box('head', 0.085, 0.08, 0.03, 'butter', 0, y + 0.055, dims(f).hd - 0.02, { r: 0.014, s: 1, kind: 'metal' });
@@ -164,12 +165,14 @@ export const HATS: Record<string, HatDef> = {
     f.box('head', hw * 1.5, 0.12, 0.03, b, 0, 0.245 * k, front - 0.008, { r: 0.014, s: 1, kind: 'metal' });
     f.box('head', hw * 1.25, 0.042, 0.02, 'ink', 0, 0.245 * k, front + 0.008, { s: 0 });
     f.box('head', 0.036, 0.15, 0.02, 'ink', 0, 0.12 * k, front + 0.002, { s: 0 });
-    f.box('head', 0.07, 0.11, hd * 1.7, b, 0, t + 0.055, -0.02, { r: 0.035, s: 1, kind: 'metal' }); // EI-A2: s1 (budget room)
+    f.box('head', 0.07, 0.11, hd * 1.7, b, 0, t + 0.055, -0.02, { r: 0.035, s: 0, kind: 'metal' }); // EI-A2: s1; 21 Dec s0 (budget room for the horns)
     for (const sx of [-1, 1]) {
       f.ball('head', 0.034, b, sx * (hw + 0.045), 0.245 * k, 0.07, 0.7, 1, 1, 1, { kind: 'metal' });
       f.add('head', oval(0.022, 0.022, 6), 'ink', sx * 0.09, 0.1 * k, front + 0.006);
     }
-    f.box('head', 0.09, 0.22, 0.1, 'crimson', 0, t + 0.1, -hd * 0.85, { r: 0.044, s: 1, rx: -0.75, taperTop: 0.6 });
+    f.box('head', 0.09, 0.3, 0.1, 'crimson', 0, t + 0.12, -hd * 0.85, { r: 0.044, s: 1, rx: -0.75, taperTop: 0.6 });
+    // 21 Dec set silhouette (Crypt Knight): two swept horns
+    for (const sx of [-1, 1]) f.spike('head', 0.07, 0.2, 0.07, b, sx * (hw + 0.04), 0.31 * k, 0.0, { rz: -sx * 0.95, kind: 'metal' });
   } },
   gold_crown: { hides: 'front', low: crownLow, fallback: ['gold', 'butter'], build: (f, a, b) => {
     const { hw, hd, t } = dims(f);
@@ -202,7 +205,8 @@ export const HATS: Record<string, HatDef> = {
     slab(f, a, 0.03, y, y + 0.215, { r: dims(f).r + 0.03, top: 0.16, bot: 0.016, s: 2 }, -0.012);
     slab(f, a, 0.07, y - 0.004, y + 0.036, {}, -0.002);
     slab(f, 'walnut', 0.04, y + 0.045, y + 0.085, {}, -0.012);
-    f.box('head', 0.16, 0.13, 0.085, 'slate', 0, y + 0.095, hd + 0.045, { r: 0.035, flat: true, kind: 'metal' });
+    f.box('head', 0.055, 0.05, hd * 1.75, 'walnut', 0, y + 0.215, -0.01, { r: 0.02, s: 1 }); // 21 Dec set silhouette (Deep Miner): a ridge rib over the crown
+    f.box('head', 0.2, 0.16, 0.11, 'slate', 0, y + 0.095, hd + 0.06, { r: 0.04, flat: true, kind: 'metal' });
     f.add('head', oval(0.11, 0.1, 10), b, 0, y + 0.095, hd + 0.09, { kind: 'glow' });
     f.add('head', oval(0.045, 0.042, 6), 'white', -0.012, y + 0.105, hd + 0.093, { kind: 'glow' });
   } },

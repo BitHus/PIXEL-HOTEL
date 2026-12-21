@@ -34,7 +34,7 @@ export function cooperGoods(t: THREE.Object3D): void {
   // Shelf: stacked staves (bent planks) and hoops.
   for (let i = 0; i < 5; i++) box(t, 0.09, 0.42, 0.05, i % 2 ? 'oak' : 'tan', 0.32 + i * 0.12, SHELF[0], 0.26, 0);
   for (let i = 0; i < 3; i++) cyl(t, 0.17 - i * 0.02, 0.17 - i * 0.02, 0.03, 'steel', 1.55 + i * 0.36, SHELF[0], 0.26, 8);
-  for (let i = 0; i < 3; i++) barrel(t, 0.55 + i * 0.4, SHELF[1], 0.26, 0.12, 0.24, i === 1 ? 'tan' : 'oak');
+  for (let i = 0; i < 2; i++) barrel(t, 0.55 + i * 0.8, SHELF[1], 0.26, 0.12, 0.24, i === 1 ? 'tan' : 'oak'); // 21 Dec: small wares back to half (hero cask)
   box(t, 0.5, 0.12, 0.1, 'oak', 2.3, SHELF[1], 0.26, 0);
   // A big cask on its stand beside the counter (left, inside the footprint).
   box(t, 0.6, 0.12, 0.36, 'walnut', 2.6, 0, 0.82, 0);

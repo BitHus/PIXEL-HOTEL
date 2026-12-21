@@ -1206,7 +1206,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       // rounded cobbles of many sizes in dark joints, each lit top-left and shaded bottom-right
       g.fillStyle = mortar;
       g.fillRect(0, 0, S, S);
-      const stones = [[1, 1, 9, 7], [11, 1, 8, 6], [20, 1, 11, 8], [1, 9, 7, 8], [9, 8, 10, 9], [20, 10, 11, 7], [1, 18, 10, 7], [12, 18, 8, 6], [21, 18, 10, 8], [1, 26, 6, 5], [8, 25, 12, 6], [21, 27, 10, 4]] as const;
+      // 21 Dec: SIX big round stones (was twelve) so the one feature that survives at 32 px is 'three big keien'
+      const stones = [[1, 1, 14, 12], [16, 1, 15, 10], [1, 14, 11, 12], [13, 12, 18, 11], [1, 27, 14, 5], [16, 24, 15, 7]] as const;
       for (const [x, y, w, h] of stones) {
         const c = shade(base, (rnd() - 0.5) * 0.3);
         g.fillStyle = c;
@@ -1223,7 +1224,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       // castle stone: three courses of big dressed blocks, each with a chiselled margin (light top-left, dark bottom-right)
       g.fillStyle = mortar;
       g.fillRect(0, 0, S, S);
-      const rows = [[0, 10, [13, 19]], [10, 11, [8, 14, 10]], [21, 11, [17, 15]]] as const;
+      // 21 Dec: TWO courses with one broad joint in half-bond (was three): survives at 32 px
+      const rows = [[0, 16, [20, 12]], [16, 16, [8, 24]]] as const;
       for (const [y, h, widths] of rows) {
         let x = 0;
         for (const w of widths) {

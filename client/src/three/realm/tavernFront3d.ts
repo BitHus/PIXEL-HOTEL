@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { RealmGrid } from '@pixel-hotel/shared';
 import { rampHex } from '../core/ramps.ts';
+import { hex } from '../kit.ts';
 import { matsMesh } from '../room/doorMats3d.ts';
 import { frontMat } from './realmDoorMats.ts';
 import { withCut, type CutUniforms } from './realmChunks.ts';
@@ -17,6 +18,8 @@ import { footingHeight, roofOpacity, windowOffsets, type FrontPlan } from './tav
 const STONE = rampHex('stone');
 const WOOD = rampHex('wood');
 const BRICK = rampHex('brick');
+const PLUM = [hex('orchid'), hex('plum'), hex('night')]; // the tavern's brand roof (title, square, map)
+const CRIMSON = [hex('red'), hex('crimson')];
 const EMBER = rampHex('ember');
 
 /** Heights (cells) above the base level. */
@@ -160,7 +163,7 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
   const rise = RIDGE - WALL_TOP;
   const run = Math.hypot(half, rise);
   const ang = Math.atan2(rise, half);
-  for (const s of [-1, 1]) slab(roof, W + 0.8, 0.2, run, 0, y0 + WALL_TOP + rise / 2 + 0.05, s * (half / 2), s * ang, s > 0 ? BRICK[1]! : BRICK[0]!);
+  for (const s of [-1, 1]) slab(roof, W + 0.8, 0.2, run, 0, y0 + WALL_TOP + rise / 2 + 0.05, s * (half / 2), s * ang, s > 0 ? PLUM[1]! : PLUM[2]!);
   box(roof, W + 0.9, 0.18, 0.28, 0, y0 + RIDGE + 0.08, 0, WOOD[1]!);
   for (const sx of [-1, 1]) {
     const t = triangle(hd - 0.2, y0 + WALL_TOP, y0 + RIDGE - 0.1, 0, WOOD[4]!);
@@ -189,6 +192,10 @@ export function createTavernFront(g: RealmGrid, plan: FrontPlan, name: string, c
     box(solid, 0.08, 0.84, 0.05, x, y0 + 2.15, fz + 0.15, WOOD[1]!);
     for (const s of [-1, 1]) box(solid, 0.34, 1.0, 0.07, x + s * 0.8, y0 + 2.15, fz + 0.06, BRICK[2]!);
   }
+  // 21 Dec BRAND: the ONE crimson banner with a gold hem beside the door (as on the title, the square and the map).
+  box(solid, 0.4, 1.0, 0.05, dx + 1.75, y0 + 1.55, fz + 0.1, CRIMSON[1]!);
+  box(solid, 0.4, 0.08, 0.06, dx + 1.75, y0 + 1.1, fz + 0.1, EMBER[3]!);
+  box(solid, 0.5, 0.06, 0.07, dx + 1.75, y0 + 2.08, fz + 0.1, WOOD[1]!);
   // Lantern posts beside the door.
   for (const s of [-1, 1]) {
     box(solid, 0.1, 1.4, 0.1, dx + s * 1.3, y0 + 1.0, hd + 0.5, WOOD[1]!);
