@@ -62,7 +62,7 @@ export const TAP_MIN_SIZE_PX = { touch: 44, mouse: 28 } as const;
 /** MISCLICK-PROOF (owner 19 Nov): the Settings toggle 'Big tap targets' (on by default on touch): a finger radius of 40 px and at least a 56 px box. */
 export const TAP_BIG_PX = { tolerance: 40, minSize: 56 } as const;
 /** Priority when targets overlap (higher first): ready/urgent (a guest with an order, a ready stove or barrel, the taps while a pour waits), machines, seats, other. */
-export const INTERACT_PRIORITY = { urgent: 3, machine: 2, seat: 1, other: 0 } as const;
+export const INTERACT_PRIORITY = { urgent: 3, machine: 2, counter: 1.5, seat: 1, other: 0 } as const;
 /** SERVE 17 DEC (tester 17 Dec): the piece the tutorial guide marks now beats every other target under the same tap (3D tapForgive3d.ts). */
 export const GUIDE_TAP_PRIORITY = INTERACT_PRIORITY.urgent + 1;
 /** SERVE 17 DEC: a tap within this many screen px of the guide's doorstep ring (the garden door) walks through that door, whatever stands beside it. */
