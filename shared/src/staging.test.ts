@@ -82,6 +82,8 @@ describe('staged discovery: a NEW player', () => {
     // FH-B: a thing the guide teaches itself (the land chapter) gets no card
     expect(stageCardsDue(true, ['crypt', 'land'], [], ['land'])).toEqual(['crypt']);
     expect(stageCardsDue(false, [...STAGE_IDS], [], ['land'])).toEqual([]);
+    // tester 22 Dec: a place already used gets no card; a feature opened by its own evidence (a bench find) still does
+    expect(stageCardsDue(true, ['lake', 'crypt', 'bench'], [], [], ['lake', 'bench'])).toEqual(['crypt', 'bench']);
     expect(parseStageSeen('land,nope,crypt')).toEqual(['land', 'crypt']);
     expect(parseStageSeen(null)).toEqual([]);
   });
@@ -98,6 +100,7 @@ describe('staged discovery: a NEW player', () => {
     expect(v.staged).toBe(true);
     expect(v.open).toEqual([]);
     expect(v.next?.id).toBe('land');
+    expect(v.used).toEqual([]);
     expect(stagingOnOf('0', true)).toBe(false);
     expect(stagingOnOf('1', false)).toBe(true);
     expect(stagingOnOf(null, true)).toBe(true);

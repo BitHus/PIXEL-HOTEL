@@ -105,14 +105,16 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
 
   // SHOP VIEW 21 DEC (owner phone feedback): Midwinter was easy to miss. While the festival runs (and its stall is open) ONE glowing pill hangs
   // under the top bar at the right, in the tavern, the square and the rest of the town; a tap opens the card with the stall first.
-  // Not a new HUD column: it hides under a panel, a pennant, and in the realm, the mine and the crypt (midwinter3d.css).
+  // TESTER 22 DEC #1: it lay over the column's first button and took no taps (#ui children are pointer-events none). It now hangs UNDER the
+  // corner stack (Build, Catalog, Worlds), as its last child and out of its flow, so it leaves with it and covers no button.
+  // It hides under a panel, a pennant or a New card, and in the realm, the mine and the crypt (midwinter3d.css).
   const pill = el('button', 'mw-pill');
   pill.type = 'button';
   pill.hidden = true;
   const pillDays = el('span', 'mw-pill-days');
   pill.append(el('span', 'mw-pill-icon'), el('span', 'mw-pill-words', 'Midwinter'), pillDays);
   pill.addEventListener('click', () => open());
-  h.ui.append(pill);
+  (h.ui.querySelector('.hud3d-col') ?? h.ui).append(pill);
 
   let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView): void => {

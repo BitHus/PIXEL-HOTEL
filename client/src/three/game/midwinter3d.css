@@ -204,13 +204,15 @@
   box-shadow: none;
 }
 
-/* SHOP VIEW 21 DEC: the Midwinter pill (game/midwinter3d.ts): one glowing gold-rimmed pill under the top bar at the right, 44 px high.
+/* SHOP VIEW 21 DEC: the Midwinter pill (game/midwinter3d.ts): one glowing gold-rimmed pill, 44 px high, under the corner stack at the right (it is
+   the stack's child, absolute: the stack's own box and places do not change).
    It gives way to a panel, the pennant and the realm / mine / crypt, so nothing overlaps. */
 #ui .mw-pill {
   position: absolute;
-  top: calc(60px + env(safe-area-inset-top));
-  right: calc(8px + env(safe-area-inset-right));
-  z-index: 29;
+  top: calc(100% + 8px);
+  right: 0;
+  width: max-content;
+  pointer-events: auto;
   display: grid;
   grid-template-columns: 24px auto;
   grid-template-rows: auto auto;
@@ -239,15 +241,17 @@
 }
 @media (prefers-reduced-motion: reduce) { #ui .mw-pill { animation: none; } }
 #ui:has(.panel:not([hidden]), .gm3d-back:not([hidden]), .evp3d:not([hidden])) .mw-pill,
+#ui:has(.stage3d:not([hidden]):not([data-folded='true'])) .mw-pill,
 body.in-realm3d #ui .mw-pill, body.in-mine3d #ui .mw-pill, body.in-crypt3d #ui .mw-pill { opacity: 0; pointer-events: none; }
 
 /* TESTER 21 DEC #2 (360 px: the pill lay over the guide's words): it waits until the first guest is served (#ui.g2-focus, one thing at a
-   time); after that, while the guide pill shows on a phone, it is only its ticket on a 44 px disc (the guide keeps 72 px free there). */
+   time). */
 #ui.g2-focus .mw-pill { display: none; }
-@media (max-width: 600px) {
-  #ui:has(.g2:not([hidden])) .mw-pill { grid-template-columns: 24px; grid-template-rows: 24px; justify-content: center; align-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; }
-  #ui:has(.g2:not([hidden])) .mw-pill-icon { grid-row: 1; }
-  #ui:has(.g2:not([hidden])) .mw-pill-words, #ui:has(.g2:not([hidden])) .mw-pill-days { display: none; }
+/* TESTER 22 DEC #1: on a phone it is always that disc, as wide as the stack above it: the catch card and the guide end left of it. */
+@media (max-width: 680px) {
+  #ui .mw-pill { grid-template-columns: 24px; grid-template-rows: 24px; justify-content: center; align-content: center; box-sizing: border-box; width: 46px; height: 46px; padding: 0; }
+  #ui .mw-pill-icon { grid-row: 1; }
+  #ui .mw-pill-words, #ui .mw-pill-days { display: none; }
 }
 
 /* SHOP VIEW 21 DEC: the stall block is compact: seller + tickets on one row, rows with the count beside the name, the Trade button 44 px. */

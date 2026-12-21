@@ -11,6 +11,7 @@ import { gemCrystalUrl } from './gemCrystal.ts';
 import { moneyWords } from './moneyWord.ts';
 import { pixelIcon, type IconName } from './pixelIcons.ts';
 import { TOAST_HOLD_MS, TOAST_RECHECK_MS, placeClear, type Rect } from './layers.ts';
+import { guardOver, heldNow, watchHeld } from './pressGuard.ts';
 import { toastDropped, type ToastSource } from './toastSource.ts';
 
 /** The banner's look from its words (a pure view choice: the text is all the caller gives). good = gold edge, warn = crimson edge. */
@@ -50,6 +51,8 @@ export function toastNodes(text: ToastText): (string | HTMLElement)[] {
 export interface ToastAction {
   label: string;
   keepDuringDoubleTap?: boolean;
+  /** The button shows where a finger may still be holding or tapping (the reel): dead until that finger is up and quiet (pressGuard.ts). */
+  guarded?: boolean;
   /** Optional guide target. Keep the selector independent of translated button text. */
   guideTarget?: 'carry-hatch';
   run: () => void;
@@ -129,6 +132,22 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   let holdTimer = 0;
   let recheckTimer = 0;
   let forced = false;
+  // A guarded button (pressGuard.ts): since when it shows (null = none waiting) and its wake-up timer.
+  let guardAt: number | null = null;
+  let guardTimer = 0;
+  watchHeld();
+  const wakeGuard = (): void => {
+    window.clearTimeout(guardTimer);
+    if (guardAt === null) return;
+    if (!guardOver(heldNow(), guardAt, performance.now())) {
+      guardTimer = window.setTimeout(wakeGuard, 50);
+      return;
+    }
+    guardAt = null;
+    const b = box.querySelector('.toast-action');
+    b?.classList.remove('toast-wait');
+    b?.removeAttribute('aria-disabled');
+  };
   const placing = opts.place === true && typeof document !== 'undefined' && typeof document.elementFromPoint === 'function';
   const stopPlacing = (): void => {
     window.clearTimeout(holdTimer);
@@ -219,6 +238,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   box.addEventListener('pointerdown', (e) => {
     // A tap on the action button is a click on it, not "hide".
     if (e.target instanceof HTMLElement && e.target.closest('.toast-action')) return;
+    if (guardAt !== null) return; // still the reeling finger, not a "hide"
     window.clearTimeout(showTimer);
     window.clearTimeout(hideTimer);
     if (placing) stopPlacing();
@@ -231,6 +251,8 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
   const show: Toast = (input, action, source) => {
     if (source !== undefined && toastDropped(source, sceneOf(parent))) return;
     currentParts = typeof input === 'string' || action ? null : input;
+    window.clearTimeout(guardTimer);
+    guardAt = null;
     const text = toastPlain(input);
     const kind = toastKind(text);
     // TESTER 19 DEC M1: a chip toast with a long line ('2 x Roasted turnip in your ...' + Carry to hatch) puts its button under the words
@@ -246,7 +268,15 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
       const b = el('button', 'btn toast-action', action.label);
       if (action.guideTarget) b.dataset.guideTarget = action.guideTarget;
       b.type = 'button';
-      b.addEventListener('click', () => {
+      let pressOk = !action.guarded;
+      if (action.guarded) {
+        guardAt = Number.POSITIVE_INFINITY; // counts from the moment the toast is visible (below)
+        b.classList.add('toast-wait');
+        b.setAttribute('aria-disabled', 'true');
+        b.addEventListener('pointerdown', () => (pressOk = guardAt === null));
+      }
+      b.addEventListener('click', (e) => {
+        if (guardAt !== null || (!pressOk && e.detail !== 0)) return; // detail 0 = the keyboard
         window.clearTimeout(showTimer);
         window.clearTimeout(hideTimer);
         // Keep the pressed button over the floor for a second touch. A new message
@@ -273,7 +303,13 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     window.clearTimeout(showTimer);
     window.clearTimeout(hideTimer);
     const life = action ? readingMs(text) : shortTextMs(text);
+    const startGuard = (): void => {
+      if (guardAt === null) return;
+      guardAt = performance.now();
+      wakeGuard();
+    };
     if (!placing) {
+      startGuard();
       showTimer = window.setTimeout(hide, life);
       return;
     }
@@ -288,6 +324,7 @@ export function createToast(parent: HTMLElement, avoid?: ToastAvoid, opts: Toast
     const reveal = (): void => {
       box.style.visibility = '';
       box.style.animation = '';
+      startGuard();
       showTimer = window.setTimeout(hide, life);
       recheckTimer = window.setInterval(recheck, TOAST_RECHECK_MS);
     };

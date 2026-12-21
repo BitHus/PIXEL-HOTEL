@@ -8,6 +8,8 @@
   background-clip: text;
   -webkit-background-clip: text;
   font-weight: bold;
+  /* TESTER 22 DEC #4: the HUD's inherited outline (--ui-hud-text-shadow, toasts) printed over the clear fill: a dark smear, no name. */
+  text-shadow: none;
   /* dark outline for dark panels: drop-shadow follows the glyphs (text-shadow would show through the clear fill) */
   filter: drop-shadow(0 1px 0 rgba(10, 8, 20, 0.95)) drop-shadow(1px 0 0 rgba(10, 8, 20, 0.7)) drop-shadow(-1px 0 0 rgba(10, 8, 20, 0.7));
 }
