@@ -100,6 +100,8 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
     return { hearts: regularHearts(seen, id), told: storyTold(seen, r), keepsake: keepsakeGiven(seen, r) };
   };
   const known = new Map(REGULARS.map((r) => [r.id, knowNow(r.id)] as const));
+  /** GUEST OF THE EVENING: per regular, the story step and keepsake its card already told: no toast repeats them. */
+  const onCard = new Map<string, { step: number; keepsake: boolean }>();
   const showHearts = (guestId: number, regId: string): void => {
     const tag = tags.get(guestId);
     if (!tag) return;
@@ -154,8 +156,9 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
       if (now.hearts === was.hearts && now.told === was.told && now.keepsake === was.keepsake) continue;
       known.set(r.id, now);
       if (now.hearts > was.hearts && now.hearts > 1) h.toast(heartsUpText(r, now.hearts));
-      if (now.told > was.told) h.toast(storyStepText(r, now.told, r.story?.length ?? 0));
-      if (now.keepsake && !was.keepsake && r.keepsake) h.toast(keepsakeText(r, r.keepsake));
+      const card = onCard.get(r.id);
+      if (now.told > was.told && now.told > (card?.step ?? 0)) h.toast(storyStepText(r, now.told, r.story?.length ?? 0));
+      if (now.keepsake && !was.keepsake && r.keepsake && !card?.keepsake) h.toast(keepsakeText(r, r.keepsake));
       for (const g of here) if (g.regular === r.id) showHearts(g.id, r.id);
     }
     first = false;
@@ -165,7 +168,10 @@ export function setupRegulars3d(ui: HTMLElement, h: Regulars3dHooks) {
   sync();
 
   const drawRegulars = createTonightList();
-  const evening = h.evening ? createEveningCard({ ...h.evening, toast: h.toast, faces: showTonightFaces }) : null;
+  const evening = h.evening ? createEveningCard({
+    ...h.evening, toast: h.toast, faces: showTonightFaces,
+    told: (g) => { if (g.step !== null) onCard.set(g.regularId, { step: g.step, keepsake: g.keepsake !== null }); },
+  }) : null;
   /** The "Regulars" fold in the bar's Menu panel (menuGroups3d puts it after the renown row). */
   const decorateMenu = (panel: HTMLElement): void => {
     const list = panel.querySelector('.catalog-list');

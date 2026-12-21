@@ -4,11 +4,15 @@
 // STORY is told at once when one is due (regularsStory.ts tellStory; the last step gives their keepsake, once); otherwise a small memory
 // of theirs (data/eveningGuest.json). Built ON the regulars: the same hearts, story and keepsake; no second friendship, no second keepsake.
 // Never gems, gold, renown or items back: no new income, the balance gates are untouched.
-// Calm: one wish a day, no timer, no streak; a wish not handed over simply gives way to the next day's. A kind only comes up when its place
-// is open (staging.ts: lake / mine / land), and only regulars met EVENING_GUEST_MIN_VISITS times can be the guest.
+// Calm: one wish a day, no timer, no streak. ONE MISSED WISH STAYS (22 Dec): a wish the player heard (at the table, on the card, on the
+// Worlds screen) and did not hand over stays open under the card, 'No hurry'. Never more than one: the oldest stays until it is handed over
+// (that was the promise), a later one simply gives way. While that regular is the guest again, their open wish IS the day's wish.
+// Every wish is worth its friendship once. A kind only comes up when its place is open (staging.ts: lake / mine / land), and only
+// regulars met EVENING_GUEST_MIN_VISITS times can be the guest.
 // State = Player.seen only (no SAVE bump): 'evening_wish:done' (count = wishes ever handed over, firstSeenAt = the last time),
 // 'evening_wish:told' (firstSeenAt = when the guest last said the wish at the table), 'regular_evening:<id>' (count = wishes handed to
-// that regular). Pure: the time is passed in, no rng (the day number picks).
+// that regular), 'evening_open:<id>:<kind>:<item>' (a wish the player heard: count 1 = open, 0 = handed over, firstSeenAt = when; at most
+// today's and the missed one). Pure: the time is passed in, no rng (the day number picks).
 import data from '../data/eveningGuest.json';
 import { EVENING_GUEST_ENABLED, EVENING_GUEST_MIN_VISITS, EVENING_WISH_QTY } from './config.ts';
 import { seamAt } from './dungeon/mineSeam.ts';
@@ -30,12 +34,14 @@ interface Lines {
   wish: Record<EveningWishKind, string[]>;
   thanks: Record<EveningWishKind, string[]>;
   where: Record<EveningWishKind, string>;
+  noHurry: Record<EveningWishKind, string>;
   memory: Record<string, string[]>;
 }
 const D = data as unknown as Lines;
 
 export const EVENING_DONE_KEY = 'evening_wish:done';
 export const EVENING_TOLD_KEY = 'evening_wish:told';
+export const EVENING_OPEN_PREFIX = 'evening_open:';
 
 /** The stage a wish kind needs (the place its thing comes from). */
 export const EVENING_KIND_STAGE: Readonly<Record<EveningWishKind, StageId>> = { fish_dish: 'lake', mine: 'mine', crop: 'land' };
@@ -78,6 +84,34 @@ function wishItem(state: Pick<GameState, 'realm'>, r: Regular, kind: EveningWish
   return gardenCrop(state, at).crop;
 }
 
+/** A wish the player heard, read back from Player.seen. */
+interface Note {
+  key: string;
+  regular: Regular;
+  kind: EveningWishKind;
+  item: MaterialId;
+  at: number;
+  open: boolean;
+}
+
+const noteKey = (id: string, kind: EveningWishKind, item: string): string => `${EVENING_OPEN_PREFIX}${id}:${kind}:${item}`;
+
+function notesOf(seen: SeenMap): Note[] {
+  const out: Note[] = [];
+  for (const [key, e] of Object.entries(seen)) {
+    if (!key.startsWith(EVENING_OPEN_PREFIX)) continue;
+    const [id, kind, item] = key.slice(EVENING_OPEN_PREFIX.length).split(':');
+    const regular = REGULARS.find((r) => r.id === id);
+    if (!regular || !KINDS.includes(kind as EveningWishKind) || !item || !isMaterialId(item)) continue;
+    out.push({ key, regular, kind: kind as EveningWishKind, item, at: e.firstSeenAt, open: e.count > 0 });
+  }
+  return out;
+}
+
+/** The missed wish of an earlier day that stays open: the oldest one, or null. */
+const missedOf = (notes: readonly Note[], at: number): Note | null =>
+  notes.filter((n) => n.open && utcDay(n.at) < utcDay(at)).sort((a, b) => a.at - b.at || a.key.localeCompare(b.key))[0] ?? null;
+
 export interface EveningGuest {
   regular: Regular;
   kind: EveningWishKind;
@@ -109,14 +143,48 @@ export function eveningGuest(
   const known = REGULARS.filter((r) => (r.story?.length ?? 0) > 0 && regularVisits(seen, r.id) >= EVENING_GUEST_MIN_VISITS && kindsOf(r, open).length > 0);
   if (known.length === 0) return null;
   const day = utcDay(at);
+  const done = eveningDone(seen, at);
+  const wishOf = (r: Regular, k: EveningWishKind, thing: MaterialId, said: number): EveningGuest => {
+    const n = EVENING_WISH_QTY[k];
+    return { regular: r, kind: k, item: thing, qty: n, text: fillIn(pick(D.wish[k], said), { item: lower(thing), qty: String(n) }), where: D.where[k], done };
+  };
+  // What the player heard today stays the wish today, whatever ripens or whoever is met meanwhile.
+  const notes = notesOf(seen);
+  const heard = notes.find((n) => utcDay(n.at) === day);
+  if (heard) return wishOf(heard.regular, heard.kind, heard.item, day);
   const weekday = weekdayOf(at);
   const tonight = known.filter((r) => eveningsOf(r).includes(weekday));
   const regular = pick(tonight.length > 0 ? tonight : known, day);
+  // One regular never has two wishes: while theirs is still open, that is the wish.
+  const missed = missedOf(notes, at);
+  if (missed?.regular.id === regular.id) return wishOf(regular, missed.kind, missed.item, utcDay(missed.at));
   const kind = pick(kindsOf(regular, open), day + REGULARS.indexOf(regular));
-  const item = wishItem(state, regular, kind, at);
-  const qty = EVENING_WISH_QTY[kind];
-  const fill = { item: lower(item), qty: String(qty) };
-  return { regular, kind, item, qty, text: fillIn(pick(D.wish[kind], day), fill), where: D.where[kind], done: eveningDone(seen, at) };
+  return wishOf(regular, kind, wishItem(state, regular, kind, at), day);
+}
+
+/** The ONE missed wish that stays open next to the day's wish (null = none, or its regular is today's guest and asks it again). */
+export function missedEveningWish(state: Parameters<typeof eveningGuest>[0], at: number, open: readonly StageId[] = unlocked(state as GameState)): EveningGuest | null {
+  const today = eveningGuest(state, at, open);
+  const m = missedOf(notesOf(state.player.seen), at);
+  if (!today || !m || m.regular.id === today.regular.id) return null;
+  const qty = EVENING_WISH_QTY[m.kind];
+  return { regular: m.regular, kind: m.kind, item: m.item, qty, text: fillIn(D.noHurry[m.kind], { item: lower(m.item), qty: String(qty) }), where: D.where[m.kind], done: false };
+}
+
+/** The player hears the day's wish (table, card, Worlds): it is noted, so it can stay open. At most ONE older open wish is kept. Same state = nothing new. */
+export function noteEveningWish(state: GameState, at: number, open: readonly StageId[] = unlocked(state)): GameState {
+  const g = eveningGuest(state, at, open);
+  if (!g || g.done) return state;
+  const notes = notesOf(state.player.seen);
+  if (notes.some((n) => utcDay(n.at) === utcDay(at))) return state;
+  const keep = missedOf(notes, at);
+  const again = keep?.regular.id === g.regular.id;
+  const drop = notes.filter((n) => n.key !== keep?.key);
+  if (again && drop.length === 0) return state;
+  const seen: SeenMap = { ...state.player.seen };
+  for (const n of drop) delete seen[n.key];
+  if (!again) seen[noteKey(g.regular.id, g.kind, g.item)] = { count: 1, firstSeenAt: at };
+  return { ...state, player: { ...state.player, seen } };
 }
 
 /**
@@ -128,11 +196,14 @@ export function eveningWishLine(state: GameState, reg: Pick<Regular, 'id'>, at: 
   if (told && utcDay(told.firstSeenAt) === utcDay(at)) return null;
   const g = eveningGuest(state, at, open);
   if (!g || g.done || g.regular.id !== reg.id) return null;
-  const seen: SeenMap = { ...state.player.seen, [EVENING_TOLD_KEY]: { count: (told?.count ?? 0) + 1, firstSeenAt: at } };
-  return { state: { ...state, player: { ...state.player, seen } }, text: g.text };
+  const s = noteEveningWish(state, at, open);
+  const seen: SeenMap = { ...s.player.seen, [EVENING_TOLD_KEY]: { count: (told?.count ?? 0) + 1, firstSeenAt: at } };
+  return { state: { ...s, player: { ...s.player, seen } }, text: g.text };
 }
 
 export type EveningRefusal = 'none' | 'done' | 'short';
+/** Which wish: the day's, or the one missed wish that stayed open. */
+export type EveningWhich = 'today' | 'missed';
 
 export interface EveningGift {
   regularId: string;
@@ -149,24 +220,35 @@ export interface EveningGift {
 }
 
 /** Why the wish cannot be handed over now (null = it can). */
-export function eveningRefusal(state: GameState, at: number, open: readonly StageId[] = unlocked(state)): EveningRefusal | null {
-  const g = eveningGuest(state, at, open);
+export function eveningRefusal(state: GameState, at: number, open: readonly StageId[] = unlocked(state), which: EveningWhich = 'today'): EveningRefusal | null {
+  const g = which === 'missed' ? missedEveningWish(state, at, open) : eveningGuest(state, at, open);
   if (!g) return 'none';
   if (g.done) return 'done';
   return (state.player.materials[g.item] ?? 0) < g.qty ? 'short' : null;
 }
 
 /** Hands the wish over from the bag: the things leave (ledger 'keepsake'), friendship grows, a story step or a memory is told. */
-export function giveEveningWish(state: GameState, at: number, open: readonly StageId[] = unlocked(state)): ({ state: GameState } & EveningGift) | { refused: EveningRefusal } {
-  const why = eveningRefusal(state, at, open);
+export function giveEveningWish(
+  state: GameState, at: number, open: readonly StageId[] = unlocked(state), which: EveningWhich = 'today',
+): ({ state: GameState } & EveningGift) | { refused: EveningRefusal } {
+  const why = eveningRefusal(state, at, open, which);
   if (why) return { refused: why };
-  const g = eveningGuest(state, at, open)!;
+  state = noteEveningWish(state, at, open);
+  const missed = which === 'missed';
+  const g = missed ? missedEveningWish(state, at, open)! : eveningGuest(state, at, open)!;
   const id = g.regular.id;
   const paid = applyChange(state, { reason: 'keepsake', materials: { [g.item]: -g.qty }, note: `evening_wish ${id} ${g.qty} ${g.item}` }, at);
   if (!paid) return { refused: 'short' };
   const before = eveningWishes(paid.player.seen, id);
-  const total = paid.player.seen[EVENING_DONE_KEY]?.count ?? 0;
-  const seen: SeenMap = { ...addSeen(paid.player.seen, eveningKey(id), 1, at), [EVENING_DONE_KEY]: { count: total + 1, firstSeenAt: at } };
+  const last = paid.player.seen[EVENING_DONE_KEY];
+  const key = noteKey(id, g.kind, g.item);
+  // A missed wish belongs to its own day: the day's wish stays open.
+  const saidAt = missed ? paid.player.seen[key]!.firstSeenAt : at;
+  const seen: SeenMap = {
+    ...addSeen(paid.player.seen, eveningKey(id), 1, at),
+    [key]: { count: 0, firstSeenAt: saidAt },
+    [EVENING_DONE_KEY]: { count: (last?.count ?? 0) + 1, firstSeenAt: missed ? (last?.firstSeenAt ?? saidAt) : at },
+  };
   let s: GameState = { ...paid, player: { ...paid.player, seen } };
   const thanks = fillIn(pick(D.thanks[g.kind], before), { item: lower(g.item), qty: String(g.qty) });
   const told = tellStory(s, g.regular, at);
@@ -175,8 +257,8 @@ export function giveEveningWish(state: GameState, at: number, open: readonly Sta
   return { state: s, regularId: id, item: g.item, qty: g.qty, thanks, story, step: told ? told.step : null, keepsake: told ? told.keepsake : null };
 }
 
-/** What the card shows. */
-export interface EveningGuestView {
+/** What the card shows of one wish. */
+export interface EveningWishView {
   regularId: string;
   name: string;
   kind: EveningWishKind;
@@ -189,8 +271,24 @@ export interface EveningGuestView {
   done: boolean;
 }
 
+/** What the card shows: the day's wish, and the one missed wish that stayed open (its text = the 'No hurry' line). */
+export interface EveningGuestView extends EveningWishView {
+  missed: EveningWishView | null;
+}
+
+const viewOf = (state: GameState, g: EveningGuest): EveningWishView =>
+  ({ regularId: g.regular.id, name: g.regular.name, kind: g.kind, item: g.item, qty: g.qty, have: state.player.materials[g.item] ?? 0, text: g.text, where: g.where, done: g.done });
+
+/** The wishes worth a trip: open and not in the bag yet, at most ONE per place (the day's first). For the Worlds screen. */
+export function eveningErrands(v: EveningGuestView | null): EveningWishView[] {
+  const out: EveningWishView[] = [];
+  for (const w of v ? [v, v.missed] : []) if (w && !w.done && w.have < w.qty && !out.some((o) => o.kind === w.kind)) out.push(w);
+  return out;
+}
+
 export function eveningGuestView(state: GameState, at: number, open: readonly StageId[] = unlocked(state)): EveningGuestView | null {
   const g = eveningGuest(state, at, open);
   if (!g) return null;
-  return { regularId: g.regular.id, name: g.regular.name, kind: g.kind, item: g.item, qty: g.qty, have: state.player.materials[g.item] ?? 0, text: g.text, where: g.where, done: g.done };
+  const missed = missedEveningWish(state, at, open);
+  return { ...viewOf(state, g), missed: missed ? viewOf(state, missed) : null };
 }

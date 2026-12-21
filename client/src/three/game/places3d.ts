@@ -16,6 +16,7 @@ import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
 import type { Place, PlaceCard } from '../../ui/travelPanel.ts';
 import { createTravelMap } from './travelMap3d.ts';
+import { eveningPlaceLines } from '../tavern/eveningGuestText.ts';
 import { placeTitle, type PlaceKey } from '../core/placeBeat.ts';
 import { createPlaceBeat, type PlaceBeat } from '../core/placeBeat3d.ts';
 import { YAW } from '../core/facing.ts';
@@ -329,6 +330,8 @@ export function setupPlaces3d(h: Places3dHooks) {
   if (h.square) globalThis.addEventListener?.(SQUARE_GO_EVENT, (e) => goSquareFrom(squareGoFrom(e)));
   /** BIG-LAND-6: the old farm room still has plants (its Travel pin shows); false for every new save. */
   let farmInUse = false;
+  /** GUEST OF THE EVENING: the last known wish line per place (read when the sheet opens). */
+  let wishLines: Partial<Record<Place, string>> = {};
   const travel = createTravelMap(h.ui, {
     oneWorld: h.oneWorld ?? false,
     park: parkOn(),
@@ -351,6 +354,7 @@ export function setupPlaces3d(h: Places3dHooks) {
     grand: { status: () => hotel?.status() ?? '', here: () => (hotel?.inHotel ?? false) && away() === null, go: goGrand },
     ...(h.square ? { square: { status: () => square?.status() ?? '', here: () => (square?.inSquare ?? false) && away() === null, go: goSquare } } : {}),
     // P4 ONE TRAVEL SHEET: on the square the Town tab swaps to the town map (square/worldsRoute.ts says where the player stands).
+    wishes: () => wishLines,
     town: { here: () => worldsPanel() === 'townMap', open: () => panels.show('townMap') },
   });
   bindReception(() => { if (panels.open === 'travel') travel.refreshVisits(); });
@@ -362,6 +366,12 @@ export function setupPlaces3d(h: Places3dHooks) {
       const shown = farmPlaceShown(f);
       if (shown === farmInUse) return;
       farmInUse = shown;
+      if (panels.open === 'travel') travel.refresh(cards());
+    });
+    void api.getEveningGuest().then((v) => {
+      const next = eveningPlaceLines(v);
+      if (JSON.stringify(next) === JSON.stringify(wishLines)) return;
+      wishLines = next;
       if (panels.open === 'travel') travel.refresh(cards());
     });
   });
