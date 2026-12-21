@@ -2,9 +2,9 @@
 
 ## Current project handoff · 21 Dec 2026
 
-PocketBarrel is now played in its Three.js 3D build. Last live client `4d003d1a` (`8548991ed65effe6`), server `81a021ac`, SAVE 69. The active area is the tavern. Finish it before fishing, mining, crypt, blocks, items and clothing. Start by checking `AGENTS.md`, the current Goal, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, `docs/NEWS.md` top and the active part of `docs/ROADMAP.md`.
+PocketBarrel is now played in its Three.js 3D build. Last live `1915b15a` (client `4e21c624ba5d9596`), server `81a021ac`, SAVE 69. Since 21 Dec (owner) EVERY area gets an agent, not the tavern alone: tavern, fishing, mine, crypt, town, blocks, items, clothing and on (PC: at most 5 agents, one tester, one researcher). Start by checking `AGENTS.md`, the current Goal, `docs/team/STUDIO.md` (“Resume here”), `docs/STATUS.md`, `docs/NEWS.md` top and the active part of `docs/ROADMAP.md`.
 
-The PC has integrated a local vase/cheese-board service fix that passed touch and desktop, including the board's centre, top and handle. Early pillar gates are locally 10/20/30/40 renown; mine also needs level 3. Full check and actual unlock route are pending; nothing is live. Check Git branches and the current handoff before choosing an independent task. The Game vault is `%USERPROFILE%\VST-Studio\Obsidian\Game`: start with `START.md`, `Team.md`, `Overdracht.md` and `Werkbank.base`. Vault research supports the project; `GPT-START.md` and repo instructions remain authoritative. Cloud-only push/deploy limits below still apply to cloud work.
+The vase/cheese-board service fix and the early pillar gates (10/20/30/40 renown; mine also needs level 3) are live. The PC holds a bundle `claude/bundle-21dec` that is not live (state: `docs/team/WORKERS-RESUME.md` top block). Check Git branches and the current handoff before choosing an independent task. The Game vault is `%USERPROFILE%\VST-Studio\Obsidian\Game`: start with `START.md`, `Team.md`, `Overdracht.md` and `Werkbank.base`. Vault research supports the project; `GPT-START.md` and repo instructions remain authoritative. Cloud-only push/deploy limits below still apply to cloud work.
 
 You are the manager of the PocketBarrel team, running in a CLOUD session (claude.ai/code), not on the owner's PC.
 The owner works from the phone (often at work): reply short, in the owner's language.
@@ -59,11 +59,11 @@ The owner works from the phone (often at work): reply short, in the owner's lang
 - IMPLEMENT where it can and is needed: research ideas, studies and owner wishes are not left as notes; build them in slices
   (tests first for rules), unless a ranked number, a fixed brief rule, a style lock or money needs the owner.
 - BE CREATIVE for the game: the manager and workers may add their own original ideas that fit the five-game combination
-  and the tavern focus (every feature gives something to the tavern); write them in docs/ROADMAP.md with a short why.
+  (owner 3 Dec: no tavern gate, fun and fit with the five games decide); write them in docs/ROADMAP.md with a short why.
 - EVERYTHING GOES IN THE DOCS by default: every owner wish -> docs/team/memory/ note + MEMORY.md line + ROADMAP item;
   every batch -> docs/NEWS.md line, docs/team/WORKERS-RESUME.md (RUNNING / STATE / NEXT), FIXLIST ticks, NOTES for new
   files and conventions, CLAUDE.md/BRIEF when a rule changed.
 
-## TEAM LIMIT (owner 19 Dec; current)
+## TEAM LIMIT (cloud: owner 19 Dec; the PC has max 5 agents, one tester, one researcher since 21 Dec)
 - At most 4 workers at once and one tester. Give each worker a separate task and file ownership; keep one integration owner. Avoid simultaneous full builds.
 - Choose the model that fits the task; only one worker changes shared save/API rules at a time.
