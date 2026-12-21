@@ -291,6 +291,7 @@ async function start(): Promise<void> {
     guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)), // V5: the chest on the fishing line
+    castStarted: () => closeSurpriseCard?.(),
     refresh: () => inventory.refresh(),
     placeTool: (kind, quiet) => {
       const held = inventory.placeTool(kind === 'lakeside' ? 'rod' : null);
@@ -335,6 +336,7 @@ async function start(): Promise<void> {
   });
   // SURPRISE LADDER V3: the opening is made near the end of start(); a pouch opened before that waits here.
   let showSurprise: ((r: OpenRequest) => void) | null = null;
+  let closeSurpriseCard: (() => void) | null = null;
   const earlySurprises: OpenRequest[] = [];
   const runs = setupRuns3d({
     surprise: (r) => (showSurprise ? showSurprise(r) : void earlySurprises.push(r)),
@@ -553,13 +555,14 @@ async function start(): Promise<void> {
   const surprise = setupSurprise3d({
     scene: () => me.c.root.parent ?? stage.scene,
     avatar: () => me.c.root.position,
-    busy: () => tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen ||
+    busy: () => tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen || lake.fishing ||
       foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
     reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
     sound: (t) => audio3d.surprise(t),
     card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl, compact: () => mine.active || crypt.active }),
   });
   showSurprise = surprise.open;
+  closeSurpriseCard = surprise.closeCard;
   earlySurprises.forEach(surprise.open);
 
   // A test hook for the console and later end-to-end checks (only with ?e2e in the address).

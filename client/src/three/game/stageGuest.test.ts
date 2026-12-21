@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import type { GameAPI, Guest, TavernClientEvent } from '@pixel-hotel/shared';
+import type { GameAPI, Guest, StageId, TavernClientEvent } from '@pixel-hotel/shared';
 import { setupStaging3d, STAGE_CARD_AT_KEY, STAGE_SEEN_KEY } from './staging3d.ts';
 import { setStageView } from './stageStore.ts';
 import { guideBlockEvents } from './guideEvents3d.ts';
@@ -9,7 +9,7 @@ afterEach(() => {
   setStageView(null);
 });
 
-async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false) {
+async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = false, extra: { used?: StageId[]; placeNow?: () => StageId | null; guideOn?: () => boolean; guideStepActive?: () => boolean } = {}) {
   class Node extends EventTarget {
     hidden = false;
     children: Node[] = [];
@@ -30,19 +30,19 @@ async function fixture(id: 'land' | 'workshop' | 'lake' = 'land', inGarden = fal
   let busy = false;
   let guests: Guest[] = [];
   const api = {
-    getStaging: async () => ({staged:true, open:[id]}),
+    getStaging: async () => ({staged:true, open:[id], used: extra.used ?? []}),
     getTavern: vi.fn(async () => ({guests})),
     getPlayer: async () => ({seen:{}}),
     onTavern(fn: typeof notify) { notify = fn; },
   };
-  const stage = setupStaging3d({api:api as unknown as GameAPI, ui:ui as unknown as HTMLElement, store, busy:()=>busy, clock:()=>42_000});
+  const stage = setupStaging3d({api:api as unknown as GameAPI, ui:ui as unknown as HTMLElement, store, busy:()=>busy, clock:()=>42_000, ...extra});
   stage.tick(0);
   await new Promise(resolve => setTimeout(resolve, 0)); // allow the first tick's poll to finish
   stage.tick(1);
   const [title,ok] = [ui.children[0]!.children[1]!, ui.children[0]!.children[4]!];
   const card = ui.children[0]!;
   if (id === 'land') expect(title.textContent).toBe('Your land');
-  expect(card.hidden).toBe(inGarden && id !== 'land');
+  if (Object.keys(extra).length === 0) expect(card.hidden).toBe(inGarden && id !== 'land');
   return {
     api, stage, card, data, ok: () => ok.dispatchEvent(new Event('click')),
     tips: card.children[5]!, title, how: card.children[3]!,
@@ -172,4 +172,22 @@ it('keeps quiet during a live order even if an earlier empty poll completes late
   t.update({phase:'eat'});
   t.stage.tick(200);
   expect(t.card.hidden).toBe(false);
+});
+
+it('tester 22 Dec: a used place gets no card, now or later', async () => {
+  const t = await fixture('lake', false, { used: ['lake'] });
+  expect(t.card.hidden).toBe(true);
+});
+
+it('tester 22 Dec: standing in the place counts as seen; a card waiting for it is dropped', async () => {
+  let here: StageId | null = null;
+  const t = await fixture('lake', false, { placeNow: () => here });
+  expect(t.card.hidden).toBe(false);
+  here = 'lake';
+  t.stage.tick(2);
+  expect(t.card.hidden).toBe(true);
+  expect(t.data.get(STAGE_SEEN_KEY)).toBe('lake');
+  here = null;
+  t.stage.tick(3);
+  expect(t.card.hidden).toBe(true);
 });

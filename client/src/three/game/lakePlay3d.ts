@@ -93,6 +93,8 @@ export interface Lake3dHooks {
   toTavern?(): void;
   /** SURPRISE LADDER V5: a chest landed from the line goes to the shared opening (fx/surpriseOpen3d.ts). */
   surprise?(r: OpenRequest): void;
+  /** TESTER 22 DEC #3: a line goes out: the card of the last chest makes room for the fishing bar. */
+  castStarted?(): void;
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
@@ -368,6 +370,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const cast = gen, place = inPond ? pondScene : parkRoom;
     return {
       label: 'Retry',
+      guarded: true,
       run() {
         if (cast !== gen || casting || session) return;
         if (inPond ? !realmOn || place !== pondScene : !active || place !== parkRoom) return;
@@ -469,6 +472,7 @@ export function setupLake3d(h: Lake3dHooks) {
     const my = ++gen;
     target = spot;
     casting = true;
+    h.castStarted?.();
     bar.show(true);
     bar.set('wait', 'common');
     me.c.hold('rod', true); // FISHING FEEL 17 DEC: the bendable rod
@@ -723,6 +727,7 @@ export function setupLake3d(h: Lake3dHooks) {
       const lakeRoom = parkRoom;
       const action = active && !inPond && type.kind === 'fish' && h.toTavern ? {
         label: 'To tavern',
+        guarded: true, // TESTER 22 DEC #2: it shows where the thumb was reeling
         run: () => {
           if (active && !inPond && parkRoom === lakeRoom && cast === gen && !casting && !session) h.toTavern?.();
         },

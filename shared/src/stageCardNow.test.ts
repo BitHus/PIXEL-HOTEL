@@ -58,4 +58,10 @@ describe('T13B-8 a New card never lands on a fresh guide step', () => {
     expect(stageCardNow(g)).toBe(true); // no age known = as before
     expect(stageCardNow({ ...calm, guideStepAgeMs: 0 })).toBe(true); // the guide off: no hold
   });
+  it('tester 22 Dec: never while a guide step is active, however old; between steps and after the guide it comes', () => {
+    const g = { ...calm, guideOn: true, served: 3, guideStepAgeMs: 10 * STAGE_CARD_GUIDE_QUIET_MS };
+    expect(stageCardNow({ ...g, guideStepActive: true })).toBe(false);
+    expect(stageCardNow({ ...g, guideStepActive: false })).toBe(true);
+    expect(stageCardNow({ ...g, guideOn: false, guideStepActive: true })).toBe(true);
+  });
 });

@@ -128,13 +128,18 @@ export function isUnlocked(open: readonly StageId[], id: StageId | AlwaysOpenId)
   return (ALWAYS_OPEN as readonly string[]).includes(id) || open.includes(id as StageId);
 }
 
+/** TESTER 22 DEC #5: the staged things you GO to. Once used (stageFacts `used`) a New card for one is old news; a feature (a bench find,
+ *  a won hat) keeps its card, there the evidence is what opened it. */
+export const PLACE_STAGES: readonly StageId[] = ['land', 'lake', 'crypt', 'mine', 'cellar', 'castle', 'carnival'];
+
 /**
  * The New cards still to show, in ladder order: open things not seen before. A save that is not staged shows none (nothing is new to it).
  * FH-B: `taught` = things the first-steps guide teaches itself (guideV2.ts guideTaught: the land chapter): no card for them.
+ * `used` = things already used: a used PLACE gets no card (PLACE_STAGES).
  */
-export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[], taught: readonly StageId[] = []): StageId[] {
+export function stageCardsDue(staged: boolean, open: readonly StageId[], seen: readonly string[], taught: readonly StageId[] = [], used: readonly StageId[] = []): StageId[] {
   if (!staged) return [];
-  return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id) && !taught.includes(id));
+  return STAGE_IDS.filter((id) => open.includes(id) && !seen.includes(id) && !taught.includes(id) && !(PLACE_STAGES.includes(id) && used.includes(id)));
 }
 
 /** What the New-card timing reads (plain data; the client fills it each frame). */
@@ -155,16 +160,20 @@ export interface StageCardMoment {
   busy: boolean;
   /** T13B-8: how long the guide's current step has been on the card (played ms); absent = unknown (no hold). */
   guideStepAgeMs?: number;
+  /** Tester 22 Dec #5: the guide asks for something right now (a step is on its card); the client gives it for a NEW card only. */
+  guideStepActive?: boolean;
 }
 
 /**
  * A3 NEW CARDS NEVER STARVE, NEVER FLOOD (docs/PLAN-FIRST-HOUR-13DEC.md): may a New card show now? Never while a panel / menu / run is on or
- * an order waits; the guide holds cards back only until the first shift is done (STAGE_CARD_AFTER_SERVED served, nobody at a table), not for the whole guide; and
+ * an order waits; the guide holds cards back until the first shift is done (STAGE_CARD_AFTER_SERVED served, nobody at a table) and, for a
+ * new card, while one of its steps is active (tester 22 Dec); between steps (a brew wait) and after the guide they come; and
  * at most one card per STAGE_CARD_GAP_MS since the last one was closed. Also true for a card already showing (false = it hides and waits).
  */
 export function stageCardNow(m: StageCardMoment, gapMs: number = STAGE_CARD_GAP_MS): boolean {
   if (m.busy || m.orderWaiting) return false;
   if (m.guideOn && (m.served < STAGE_CARD_AFTER_SERVED || m.guestsSeated)) return false;
+  if (m.guideOn && m.guideStepActive) return false;
   if (m.guideOn && m.guideStepAgeMs !== undefined && m.guideStepAgeMs < STAGE_CARD_GUIDE_QUIET_MS) return false;
   if (m.lastAt !== null && m.now >= m.lastAt && m.now - m.lastAt < gapMs) return false;
   return true;
@@ -212,12 +221,15 @@ export interface StageView {
   staged: boolean;
   open: StageId[];
   next: { id: StageId; renownLeft: number; level: number } | null;
+  /** The things this staged save has already used (stageFacts); absent = not staged. */
+  used?: StageId[];
 }
 
 /** The view of a save for the client. */
 export function stageView(state: GameState, enabled: boolean = STAGING_ENABLED): StageView {
   const f = stageFacts(state);
-  return { staged: f.staged && enabled, open: unlockedFrom(f, enabled), next: nextStage(f, enabled) };
+  const staged = f.staged && enabled;
+  return { staged, open: unlockedFrom(f, enabled), next: nextStage(f, enabled), ...(staged ? { used: f.used } : {}) };
 }
 
 /** The page switch: the config kill switch, or ?stage=0 (everything open) / ?stage=1 (staged) in the address. */

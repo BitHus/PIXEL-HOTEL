@@ -23,6 +23,7 @@ import {
   type FirstTenStep, type GainList, type SurpriseTier, type FurnitureItem, type GameAPI, type GuideStock, type Player, type Room, type RoomKind, type TavernView,
   jewelMadeLine,
   SEVENFOLD,
+  CARNIVAL_ROOM_ID, CASTLE_ROOM_ID, type StageId,
 } from '@pixel-hotel/shared';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { everyMs } from './frameClock.ts';
@@ -1000,6 +1001,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // collect_brew (an earlier step) took the card mid-placing. While a piece's ghost is out in the tavern the open decorate step keeps it.
     const placingDecor = v2On() && h.placing?.() != null && h.roomKind() === 'shop' && !h.inRealm?.() && guideV2CanDoNow(v2, 'decorate');
     const step = v2On() ? ((v2Picked ? guideV2Step(v2Picked) : null) ?? guideV2Forced(v2) ?? (placingDecor ? guideV2Step('decorate') : null) ?? guideV2CurrentAside(v2, aside)) : null;
+    v2StepOn = step !== null;
     // STUCK (owner 8 Dec: new players did not see where to tap): no guide progress for GUIDE_STUCK_MS = a stronger mark (#ui.g2-stuck in
     // guideCard3d.css: a bigger, faster glow on the target button) and the card unfolds once with its line, unless a panel is open.
     // A new room is a fresh start for the stuck clock (walking into the tavern is progress, not being stuck).
@@ -1248,6 +1250,8 @@ export function setupProgress3d(h: Progress3dHooks) {
   let peekZoomKey: string | null = null;
   let v2StuckKey = '';
   let v2StuckMs = 0;
+  /** TESTER 22 DEC #5: a guide step is on the card this frame (false between steps, a brew wait): New cards wait for it. */
+  let v2StepOn = false;
   let v2StuckLast = performance.now();
   v2Card.update(v2, null);
 
@@ -1255,8 +1259,19 @@ export function setupProgress3d(h: Progress3dHooks) {
   void refreshHint();
   const questsDue = everyMs(5000, performance.now());
   // STAGED DISCOVERY (game/staging3d.ts): hides the Menu tiles of things not open yet; a New card only when the guide is done and nothing is open.
+  /** TESTER 22 DEC #5: the staged place on screen now; being there means no New card for it later. */
+  const stagePlaceNow = (): StageId | null => {
+    const run = h.runOn();
+    if (run) return run;
+    if (h.inRealm?.()) return 'land';
+    const id = h.room().id;
+    if (id === CASTLE_ROOM_ID) return 'castle';
+    if (id === CARNIVAL_ROOM_ID) return 'carnival';
+    const kind = h.roomKind();
+    return kind === 'lakeside' ? 'lake' : kind === 'cellar' ? 'cellar' : null;
+  };
   // FH-B: the guide's land chapter teaches the land itself: no "Your land" New card while it runs or once its land_walk step was done.
-  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
+  const staging = setupStaging3d({ api, ui, store: v2Store, busy: () => panels.open !== null || h.menuOpen() || h.runOn() !== null || deed.shown, guideOn: () => v2On(), guideStepAgeMs: () => v2StuckMs, guideStepActive: () => v2StepOn, placeNow: stagePlaceNow, worldsShown: () => !ui.classList.contains('g2-hide-worlds'), taught: () => guideTaught(v2) }); // T14-3
   /**
    * One step of the guides, called by the one frame loop (core/frameLoop3d.ts) every frame, also during a run (code health 8: was two
    * permanent requestAnimationFrame loops and three setIntervals): the pointer + peek, the V2 mark, the polls at 250 / 400 / 5000 ms.

@@ -198,7 +198,9 @@ export function setupPlaces3d(h: Places3dHooks) {
     if (level < CELLAR_UNLOCK_LEVEL) return toast(`No cellar yet: level ${CELLAR_UNLOCK_LEVEL}, then ${CELLAR_BUILD_COST} ${moneyWords()}.`);
     const detail = `There is no cellar behind this door yet. Build one: a cool room under the tavern with a keg rack, where mugs you leave ripen and sell for more. Up to ${CELLAR_RACK_MAX_BY_LEVEL[0]} racks at first.`;
     if (!(await confirmBuy(h.ui, { name: 'The cellar', detail, price: CELLAR_BUILD_COST, yes: 'Build', gold: h.gold() }))) return;
-    toast((await api.buildCellar()) ? 'Your cellar is built. Step through the door again.' : 'The cellar cannot be built yet.');
+    const built = await api.buildCellar();
+    if (built) h.bagChanged(); // TESTER 22 DEC #6: the gem pill kept the old total until the next room change
+    toast(built ? 'Your cellar is built. Step through the door again.' : 'The cellar cannot be built yet.');
   }
 
   /** Steps through an Inn door: fade out, the other room opens on the matching door, fade in. */

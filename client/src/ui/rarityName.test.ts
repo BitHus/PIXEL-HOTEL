@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { BIG_FIND_GAP_MS, bigFindAllowed, bigFindText, isBigFind, rarityClasses } from './rarityName.ts';
 
@@ -20,4 +21,10 @@ describe('rarityName', () => {
     expect(bigFindAllowed('legendary', BIG_FIND_GAP_MS - 1, 0)).toBe(false);
     expect(bigFindAllowed('rare', 99999, 0)).toBe(false);
   });
+});
+
+it('tester 22 Dec: a clear-filled rarity name never takes the HUD text-shadow (it printed over the letters in toasts)', () => {
+  const css = readFileSync(new URL('./rarity.css', import.meta.url), 'utf8');
+  const shared = /\.rk-name\.rk-legendary \{[^}]*color: transparent;[^}]*\}/.exec(css)?.[0] ?? '';
+  expect(shared).toContain('text-shadow: none');
 });

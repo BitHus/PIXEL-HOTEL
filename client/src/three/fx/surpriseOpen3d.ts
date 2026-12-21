@@ -195,6 +195,8 @@ export function setupSurprise3d(h: Surprise3dHooks) {
 
   return {
     open,
+    /** The player went on (a new cast): the card on screen leaves; what it told is in the bag already. */
+    closeCard: (): void => h.card.close(),
     update,
     skip,
     get showing(): boolean {

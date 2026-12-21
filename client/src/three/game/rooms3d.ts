@@ -64,6 +64,8 @@ export interface Rooms3dHooks {
   refresh(): Promise<void>;
   /** SURPRISE LADDER V5: shows a chest landed from the fishing line (fx/surpriseOpen3d.ts). */
   surprise?(r: OpenRequest): void;
+  /** A fishing line goes out (any water): an open surprise card leaves. */
+  castStarted?(): void;
   /** Painting hides the hotbar like placing. */
   setPlacing(on: boolean): void;
   /** CS1 THE CASTLE SQUARE (flag on): its stall buys and the HUD switch. */
@@ -156,6 +158,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const lake = setupLake3d({
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}),
     ...(h.surprise ? { surprise: h.surprise } : {}),
+    ...(h.castStarted ? { castStarted: h.castStarted } : {}),
     toolTaken: async (slot) => {
       await h.refresh();
       if (slot === 'rod' && view.room.kind === 'lakeside') h.placeTool?.('lakeside', true); // the new rod goes straight into the hand

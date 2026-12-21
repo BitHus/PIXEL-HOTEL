@@ -1,11 +1,12 @@
 // STAGED DISCOVERY in the 3D client (owner 8 Dec "fewer things but more fun"; rules shared/src/staging.ts, ladder shared/data/staging.json).
 // No rules here: it asks api.getStaging() now and then, keeps the answer in stageStore.ts (the Travel map reads it), hides the Menu tiles of
 // things that are not open yet, and shows ONE "New" card at a time for a thing that just opened (title, one line, what to do first, Got it).
-// A New card waits while a panel or the menu is open, a run is on or an order waits; the first-steps guide holds it back only until the first
+// A New card waits while a panel or the menu is open, a run is on or an order waits, and while a guide step is active; a place the player
+// has already been to or used gets no card (tester 22 Dec); the first-steps guide also holds cards back until the first
 // shift is done (three guests served and nobody at a table), and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
-import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId } from '@pixel-hotel/shared';
+import { parseStageSeen, PLACE_STAGES, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId } from '@pixel-hotel/shared';
 import type { SaveStorage } from '../../api/saveStorage.ts';
 import { el } from '../../ui/dom.ts';
 import { setStageView, stageOpen } from './stageStore.ts';
@@ -30,6 +31,10 @@ export interface Staging3dHooks {
   /** T13B-8: how long the guide's current step has been on the card (played ms): a NEW card waits STAGE_CARD_GUIDE_QUIET_MS after a step change
    *  (one task at a time); a card already up stays. Absent = no hold. */
   guideStepAgeMs?(): number;
+  /** TESTER 22 DEC #5: true while the guide has a step on its card (not while it waits for a brew): a NEW card waits. Absent = false. */
+  guideStepActive?(): boolean;
+  /** TESTER 22 DEC #5: the staged place the player stands in now (null = none): being there counts as seen, no New card for it. */
+  placeNow?(): StageId | null;
   /** T14-3: false while the first-steps guide still hides the Worlds disc (hudReveal.ts): a card that says "Open Worlds" waits. Absent = shown. */
   worldsShown?(): boolean;
   /** FH-B: staged things the first-steps guide teaches itself (shared guideTaught: the land chapter): no New card for them. Absent = none. */
@@ -62,6 +67,7 @@ export function waitsForWorlds(how: string, worldsShown: boolean): boolean {
 export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let seen: StageId[] = parseStageSeen(h.store.get(STAGE_SEEN_KEY));
   let due: StageId[] = [];
+  let used: readonly StageId[] = [];
   let at = -Infinity;
   let asking = false;
   const clock = h.clock ?? (() => Date.now());
@@ -125,6 +131,17 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     card.hidden = true;
   });
 
+  /** A place already used or visited: no card, also not one still waiting off screen. The land card on screen stays: its tips are for there. */
+  const markPlace = (id: StageId): void => {
+    if (seen.includes(id) || (showing === id && id === 'land')) return;
+    seen = [...seen, id];
+    h.store.set(STAGE_SEEN_KEY, seen.join(','));
+    if (showing === id) {
+      showing = null;
+      card.hidden = true;
+    }
+  };
+
   // Guest events precede speech in the same update. Do not wait up to POLL_MS or mark the card as read.
   h.api.onTavern(e => {
     if (e.t !== 'guests') return;
@@ -161,7 +178,9 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
         lastAt = null;
         h.store.set(STAGE_CARD_AT_KEY, '');
       }
-      due = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? []);
+      used = v.used ?? [];
+      if (showing !== null && PLACE_STAGES.includes(showing) && used.includes(showing)) markPlace(showing);
+      due = stageCardsDue(v.staged, v.open, seen, h.taught?.() ?? [], used);
       hideTiles();
       // A3: only read the tavern and the served count while a card is due or showing (cheap otherwise).
       if (showing !== null || due.some((id) => !seen.includes(id))) {
@@ -180,7 +199,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const canShow = (fresh = false): boolean => {
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
-    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, guestsSeated: fresh && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, guestsSeated: fresh && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}), ...(fresh ? { guideStepActive: h.guideStepActive?.() ?? false } : {}) });
   };
 
   // Leave the beds tappable during a garden visit. Keep other discoveries unread until the player returns.
@@ -212,6 +231,8 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
         at = now;
         void refresh();
       }
+      const here = h.placeNow?.() ?? null;
+      if (here !== null) markPlace(here);
       showNext();
     },
     refresh,
