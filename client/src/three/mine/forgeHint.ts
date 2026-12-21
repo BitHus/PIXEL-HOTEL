@@ -1,4 +1,4 @@
-import { bagMaterials, FORGE, getMaterialType, maxSmelts, type Player, type RunBag } from '@pixel-hotel/shared';
+import { bagMaterials, barLead, barLeadLine, FORGE, getMaterialType, maxSmelts, type Player, type RunBag } from '@pixel-hotel/shared';
 import { moneyText } from '../../ui/moneyWord.ts';
 
 /** The result is already banked. Use it to filter recipes, never to add to the player's totals. */
@@ -23,4 +23,18 @@ export async function forgeHint(banked: RunBag, workshopOpen: boolean, readPlaye
   if (missing > 0) return `Workshop → Forge · ${bar} needs ${missing} more ${ore}. Smelting costs ${cost}.`;
   if (!ready) return `Workshop → Forge · ${bar} costs ${cost}. You need ${moneyText(recipe.fee - wallet.gems)} more.`;
   return `Workshop → Forge · ${bar} ready to smelt for ${FORGE.orePerBar} ${ore} and ${cost}.`;
+}
+
+/** BAR LEAD: what the bar of the best-stocked smeltable haul is FOR (one more card line; reads the bag, changes nothing). */
+export async function barLeadNote(banked: RunBag, workshopOpen: boolean, readPlayer: () => Promise<Pick<Player, 'materials' | 'gear' | 'wardrobe'>>): Promise<string | null> {
+  if (!workshopOpen) return null;
+  const brought = bagMaterials(banked);
+  const recipe = FORGE.smelting.filter(r => (brought[r.ore] ?? 0) > 0).sort((a, b) => (brought[b.ore] ?? 0) - (brought[a.ore] ?? 0))[0];
+  if (!recipe) return null;
+  try {
+    const lead = barLead(await readPlayer(), recipe.bar);
+    return lead ? barLeadLine(recipe.bar, lead) : null;
+  } catch {
+    return null;
+  }
 }

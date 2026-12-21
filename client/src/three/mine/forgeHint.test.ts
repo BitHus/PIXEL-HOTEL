@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest';
 import type { MaterialId, Player, RunBag } from '@pixel-hotel/shared';
-import { forgeHint } from './forgeHint.ts';
+import { barLeadNote, forgeHint } from './forgeHint.ts';
 
 const haul = (...ids: MaterialId[]): RunBag => ({
   slots: ids.map(id => ({ kind: 'material', id, qty: 1 })), gold: 0, gems: 0,
@@ -27,4 +27,11 @@ it('skips locked workshops and non-smeltable hauls and tolerates a failed read',
   expect(await forgeHint(haul('coal'), true, read)).toBeNull();
   expect(read).not.toHaveBeenCalled();
   expect(await forgeHint(haul('iron_ore'), true, read)).toBeNull();
+});
+
+it('names what the bar of the haul is for, from the bag, and stays quiet when locked', async () => {
+  const read = async () => ({ materials: { copper_bar: 1 }, gear: [], wardrobe: {} });
+  expect(await barLeadNote(haul('copper_ore'), true, read)).toMatch(/^Copper bar → .+ \((Forge|Carpentry)\): /);
+  expect(await barLeadNote(haul('copper_ore'), false, read)).toBeNull();
+  expect(await barLeadNote(haul('coal'), true, read)).toBeNull();
 });
