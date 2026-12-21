@@ -16,6 +16,7 @@ import {
   goldShares,
   guestGoldPerHour,
   guestStageCap,
+  STAGE_RENOWN,
   guestsPerHour,
   houseExtraPerSale,
   runGoldPerHour,
@@ -241,10 +242,11 @@ describe('the first hour of a new game (S3)', () => {
     expect(g).toBeGreaterThanOrEqual(BALANCE_TARGETS.firstHourGold.min);
     expect(g).toBeLessThanOrEqual(BALANCE_TARGETS.firstHourGold.max);
   });
-  it('clips groups of three to two for a new keeper and still sells starter stock', () => {
-    expect(STAGES.map(guestStageCap)).toEqual([2, 4, 8]);
-    expect(guestsPerHour(10, guestStageCap('new'))).toBeCloseTo(136);
-    expect(guestsPerHour(10, guestStageCap('level3'))).toBeCloseTo(152);
+  it('GUEST RAMP: the stage caps are 2 / 3 / 6 and the arrivals follow the renown rank (66, 122 and 152 per hour at appeal 10)', () => {
+    expect(STAGES.map(guestStageCap)).toEqual([2, 3, 6]);
+    expect(guestsPerHour(10, guestStageCap('new'), STAGE_RENOWN.new)).toBeCloseTo(66, 0);
+    expect(guestsPerHour(10, guestStageCap('level3'), STAGE_RENOWN.level3)).toBeCloseTo(122, 0);
+    expect(guestsPerHour(10, guestStageCap('level8'), STAGE_RENOWN.level8)).toBeCloseTo(152, 0);
     expect(guestGoldPerHour('new').limit).toBe('supply');
   });
   it('gold only grows with time, and guests are never the limit (the supply of mugs and dishes is)', () => {
@@ -252,7 +254,8 @@ describe('the first hour of a new game (S3)', () => {
     for (let m = 0; m <= 60; m += 5) {
       const x = firstHourGold(m);
       expect(x.gold).toBeGreaterThanOrEqual(last);
-      expect(x.mugs + x.dishes).toBeLessThanOrEqual(x.guests);
+      // GUEST RAMP (21 Dec): in the first minutes the slow arrivals are the limit by design (one guest at a time); from minute 10 the supply is again.
+      if (m >= 10) expect(x.mugs + x.dishes).toBeLessThanOrEqual(x.guests);
       last = x.gold;
     }
   });

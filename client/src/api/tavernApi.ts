@@ -38,6 +38,7 @@ import {
   setTavernOpen,
   tavernOpen,
   startNight,
+  bellKnown,
   menuOffers,
   nightActive,
   lastRound,
@@ -91,7 +92,9 @@ import {
   type CommissionBoard,
   type CommissionRefusal,
   type WeekCravings,
-  guestMaxOf,
+  rampGuestLimit,
+  settleOnEnter,
+  rankSeats,
   renownView,
   pourHeldClamp,
   GUEST_SERVE_REACH_PX,
@@ -184,7 +187,7 @@ export const tavernApi = {
   async getTavern(h: LocalGameAPI): Promise<TavernView> {
     const t = h.state.tavern;
     const room = h.roomById(t.roomId);
-    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, guestMaxOf(bonusesOf(h.state.player), 0, h.state.player.level)), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
+    return structuredClone({ roomId: t.roomId, workRooms: tavernWorkRoomIds(h.state), ...(h.state.player.cellarRoomId !== undefined ? { cellarRoomId: h.state.player.cellarRoomId } : {}), guests: t.guests, mess: t.mess, serveQueue: t.serveQueue, toTap: tavernApi.toTap(h), tray: t.tray, trayMax: trayMaxFor(h.state), brews: t.brews, cooks: t.cooks, taps: t.taps, stash: t.stash, lastLoaded: t.lastLoaded ?? {}, lowStock: lowStockMarks(h.state), casks: t.casks, caskCaps: Object.fromEntries(h.state.items.filter((i) => getFurnitureType(i.typeId).casks === true).map((i) => [i.uid, rackTierCap(h.state, i.uid)])), appeal: room ? tavernAppeal(room, h.state.items, attachedRooms(h.state), undefined, gardenAppeal(h.state.realm)) : 0, garden: pondCharmOf(h.state.realm), at: h.now(), introSeen: t.introSeen, open: tavernOpen(t), arrival: { inMs: t.nextGuestInMs, nextId: t.nextGuestId }, night: nightActive(t) ? { leftMs: t.night!.leftMs, lastRound: lastRound(t) } : null, nightCard: nightCard(t), nightRestMs: nightRestLeft(t, h.now()), renown: renownView(t, rampGuestLimit({ seen: h.state.player.seen, renown: t.renown ?? 0, level: h.state.player.level, bonuses: bonusesOf(h.state.player) }) - rankSeats(t.renown ?? 0)), craved: activeCravings(t.renown, h.now()), house: houseView(t), crumbs: liveCrumbs(t.tidy, h.now()), signature: signatureView(h.state) });
   },
 
   /** CR5: the avatar walks to the taps for a queued DRINK (the errand to the bar; nextServe pours the first open queued order). */
@@ -203,7 +206,7 @@ export const tavernApi = {
     h.tavernGrid ??= buildNavGrid(room, roomBlockers(room, state.items));
     // The own avatar's seat in the tavern (guests do not sit there).
     const seated = state.currentRoomId === room.id ? h.walkState.seated : null;
-    return { room, items: state.items, attached: attachedRooms(state), grid: h.tavernGrid, playerHere: state.currentRoomId === room.id, seatsTaken: seated ? [seated] : [], barGuests: h.barGuests };
+    return { room, items: state.items, attached: attachedRooms(state), grid: h.tavernGrid, playerHere: state.currentRoomId === room.id, seatsTaken: seated ? [seated] : [], barGuests: h.barGuests, guestRamp: h.guestRamp };
   },
 
   onTavern(h: LocalGameAPI, listener: (e: TavernClientEvent) => void): () => void {
@@ -349,6 +352,13 @@ export const tavernApi = {
     return h.roomById(next.tavern.roomId);
   },
 
+  /** GUEST RAMP C: the player steps into the tavern: guests still walking up outside sit down at once (guests.ts settleOnEnter); never a row at the door. */
+  settleOnEnter(h: LocalGameAPI, roomId: number): void {
+    if (roomId !== h.state.player.shopRoomId) return;
+    const next = settleOnEnter(h.state, tavernApi.tavernWorld(h, h.state), h.rng);
+    if (next !== h.state) h.commit(next);
+  },
+
   async setTavernOpen(h: LocalGameAPI, open: boolean): Promise<boolean> {
     h.commit(setTavernOpen(h.state, open));
     return tavernOpen(h.state.tavern);
@@ -359,6 +369,7 @@ export const tavernApi = {
     const now = h.now();
     const restMs = nightRestLeft(h.state.tavern, now);
     if (!h.inTavern()) return { ok: false, reason: 'away', restMs };
+    if (!bellKnown(h.state.tavern)) return { ok: false, reason: 'unknown', restMs }; // GUEST RAMP: the bell from renown rank 1
     const r = startNight(h.state, now, menuOffers(h.state).length);
     if ('refused' in r) return { ok: false, reason: r.refused, restMs };
     h.commit(r.state);

@@ -19,6 +19,7 @@ export * from './config/home.ts';
 export * from './config/drops.ts';
 export * from './config/guideV2.ts';
 export * from './config/tavernDeep.ts';
+export * from './config/guestRamp.ts';
 export * from './config/houseCheer.ts';
 export * from './config/tavernTidy.ts';
 export * from './config/realm.ts';

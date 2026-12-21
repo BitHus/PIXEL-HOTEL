@@ -21,8 +21,8 @@ export function tavernWorld(s: GameState, playerHere = true): TavernWorld {
   const room = s.rooms.find((r) => r.id === s.tavern.roomId)!;
   if (gridFor?.items !== s.items) gridFor = { items: s.items, grid: buildNavGrid(room, itemBlockers(s.items, room.id)) };
   // TF: the rules tests of table guests run with bar guests off (guestsBar.test.ts turns them on itself); G4: and without regulars (regulars.test.ts turns them on).
-  // D-TR1: and without the door line (queue.test.ts turns it on).
-  return { room, items: s.items, grid: gridFor.grid, playerHere, barGuests: false, regulars: false, doorLine: false, riddles: false, visitors: false, oddGuests: false };
+  // D-TR1: and without the door line (queue.test.ts turns it on). GUEST RAMP: and without the ramp (guestRamp.test.ts turns it on).
+  return { room, items: s.items, grid: gridFor.grid, playerHere, barGuests: false, regulars: false, doorLine: false, riddles: false, visitors: false, oddGuests: false, guestRamp: false };
 }
 
 /**

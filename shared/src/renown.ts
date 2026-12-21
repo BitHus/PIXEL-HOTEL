@@ -25,6 +25,8 @@ export interface RenownRank {
   name: string;
   /** Extra guests allowed in the tavern from this rank on (added up). */
   seats?: number;
+  /** GUEST RAMP (spec 21 Dec): the one extra guest this rank adds to the ramp limit (guestRamp.ts; ranks 3 and 5 add theirs through `seats`). */
+  guestStep?: number;
   /** The gift: a furniture type id, given once when the rank is collected. */
   gift?: string;
   /** EI-A3 piece 19 (18 Dec): a clothing id given once per account when the rank is collected (one wardrobe copy, same ledger line). */
@@ -68,6 +70,11 @@ export function rankInfo(rank: number): RenownRank | undefined {
 /** The extra guests the reached ranks allow (guestMaxOf adds it). */
 export function rankSeats(renown: number): number {
   return RENOWN_RANKS.filter((k) => renown >= k.renown).reduce((a, k) => a + (k.seats ?? 0), 0);
+}
+
+/** GUEST RAMP: the extra guests the reached ranks add (the `seats` of ranks 3 and 5 plus the `guestStep` of ranks 1, 2 and 4). */
+export function rankGuestSteps(renown: number): number {
+  return RENOWN_RANKS.filter((k) => renown >= k.renown).reduce((a, k) => a + (k.seats ?? 0) + (k.guestStep ?? 0), 0);
 }
 
 /** The named unlocks of a rank, e.g. ["Guest limit 9", "Gift: Regulars' tally board"]. */

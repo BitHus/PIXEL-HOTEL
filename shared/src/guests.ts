@@ -24,6 +24,10 @@ import { stepPacked, type PackedEvent } from './packedHouse.ts';
 import { PACKED_HOUSE_ENABLED } from './config/houseCheer.ts';
 import {
   TIDY_ENABLED,
+  GUEST_APPROACH_PX,
+  GUEST_DAWDLE_LINE,
+  GUEST_LEAD_MS,
+  GUEST_RAMP_ENABLED,
   BAR_GUESTS_ENABLED,
   BAR_PATIENCE_MS,
   BAR_PATIENCE_WARN_MS,
@@ -71,7 +75,8 @@ import { lineCap, lineGivesUp, lineSpots, lineWaitStep, type LineSpot } from './
 import { barSpotFor, barSpotIndex, barSpots, barTopPoint, chooseSpot, freeBarSpots, type BarSpot } from './barSpots.ts';
 import { pourTip } from './pour.ts';
 import type { Bonuses } from './stats.ts';
-import { awayOrdersMaxOf, bonusesOf, guestIntervalScaled, guestMaxOf, guestPatienceOf, offlineMaxMsOf } from './skillRules.ts';
+import { awayOrdersMaxOf, bonusesOf, guestIntervalScaled, guestPatienceOf, offlineMaxMsOf } from './skillRules.ts';
+import { dawdleMs, rampGuestLimit, isDawdler, openGuests, rampAwayMax, rampGroupMax, rampIntervalBase, rampLearning, rampOpenMax } from './guestRamp.ts';
 import { returnTray, takeMug } from './tray.ts';
 import { guestLook, rollGuestKind, rollTolerance } from './guestLook.ts';
 import { kitchenZone } from './kitchen.ts';
@@ -110,9 +115,9 @@ import {
 } from './tavern.ts';
 import { activeCravings, cravingBonus, cravingOffers, isCraved } from './cravings.ts';
 import { orderHouseBonus } from './houseBonus.ts';
-import { endNight, lastRound, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
+import { endNight, lastRound, nightActive, nightInterval, noteNightServed, noteNightUnhappy, stepNight } from './tavernNight.ts';
 import { seatGems } from './seatComfort.ts';
-import { addRenown, orderRenownBonus, rankSeats, renownFor } from './renown.ts';
+import { addRenown, orderRenownBonus, renownFor } from './renown.ts';
 import { errandRegulars } from './errands.ts';
 import { eveningArriveLine, isEvening, regularsTonight, seeYouLine, weekdayOf } from './regularEvenings.ts';
 import { firstRegular, friendLine, meetRegular, pickRegular, regularGems, regularLine, regularOf, regularVisits, regularWish, wishOffers } from './regulars.ts';
@@ -153,6 +158,8 @@ export interface TavernWorld {
   doorLine?: boolean;
   /** Owner 4 Dec: guests wait for something to serve, on or off for this step (default config GUESTS_WAIT_FOR_MENU; serveReady.ts). */
   waitForMenu?: boolean;
+  /** GUEST RAMP (guestRamp.ts): false = the rules of before (tests); default GUEST_RAMP_ENABLED. */
+  guestRamp?: boolean;
   /** C6 / GT9 / FH3: named visitors on or off for this step (default config VISITORS_ENABLED). */
   visitors?: boolean;
   /** NC-1: odd guests on or off for this step (default config ODD_GUESTS_ENABLED). */
@@ -189,6 +196,9 @@ export function guestAvatar(g: Guest, roomId: number): Avatar {
   const state = g.path.length > 0 ? 'walk' : g.seated ? 'sit' : 'idle';
   return { id: g.id, name: 'Guest', look: g.look, roomId, x: g.x, y: g.y, facing: g.facing, state };
 }
+
+/** The ramp's inputs from a state (guestRamp.ts). */
+const rampOf = (s: GameState): { seen: GameState['player']['seen']; renown: number; level: number; bonuses: ReturnType<typeof bonusesOf> } => ({ seen: s.player.seen, renown: s.tavern.renown ?? 0, level: s.player.level, bonuses: bonusesOf(s.player) });
 
 /** 1, 2 or 3 by GUEST_GROUP_WEIGHTS. */
 export function rollGroupSize(rng: Rng): number {
@@ -454,22 +464,32 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
 
   // The guest timer.
   let left = s.tavern.nextGuestInMs - dtMs;
+  const ramp = rampOf(s);
+  const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
+  const night = nightActive(s.tavern);
+  // GUEST RAMP C (breather): no new group while too many guests have not started eating yet (guestRamp.ts rampOpenMax).
+  const openFull = openGuests(s.tavern.guests) >= rampOpenMax(ramp, night, rampOn);
   // Owner 4 Dec: nothing to serve now or soon = nobody comes; the clock waits at 0, so a restock brings ONE group (serveReady.ts).
   // The closed sign keeps its own rule (the timer runs, nobody comes). No rng is used here.
-  const waitsForMenu = left <= 0 && s.tavern.closed !== true && (w.waitForMenu ?? GUESTS_WAIT_FOR_MENU) && !canServeSoon(s);
+  const waitsForMenu = left <= 0 && s.tavern.closed !== true && ((w.waitForMenu ?? GUESTS_WAIT_FOR_MENU) && !canServeSoon(s) || openFull);
   if (waitsForMenu) {
-    if (s.tavern.nextGuestInMs > 0 && w.playerHere) events.push({ t: 'quiet' });
+    if (s.tavern.nextGuestInMs > 0 && w.playerHere && !openFull) events.push({ t: 'quiet' });
     left = 0;
+  } else if (left <= 0 && rampOn && s.tavern.nextGuestInMs <= 0 && dtMs > 0 && s.tavern.closed !== true) {
+    // GUEST RAMP: the clock was waiting at 0: the next guest comes after a short walk-up time, so the square can show them coming.
+    left = GUEST_LEAD_MS;
   } else if (left <= 0) {
-    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm))), bonusesOf(s.player)));
+    left += nightInterval(s.tavern, guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(s.player), gardenAppeal(s.realm)), rampIntervalBase(ramp.renown, rampOn)), bonusesOf(s.player)));
     const here = s.tavern.guests;
     // OA-14: the CLOSED sign: the timer runs, nobody comes.
     const barOn = w.barGuests ?? BAR_GUESTS_ENABLED;
     const spots = barOn ? freeBarSpots(barSpots(w.items, w.room, g), here, s.tavern.mess) : [];
     // K1 slice 3: the last round of a night: no new groups.
-    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(rollGroupSize(rng), Math.min(guestMaxOf(bonusesOf(s.player), rankSeats(s.tavern.renown), s.player.level), seats.length + spots.length + lineMax()) - here.length);
+    let n = s.tavern.closed === true || lastRound(s.tavern) ? 0 : Math.min(Math.min(rollGroupSize(rng), rampGroupMax(ramp.renown, rampLearning(ramp), rampOn)), Math.min(rampGuestLimit(ramp, rampOn), seats.length + spots.length + lineMax()) - here.length);
+    // GUEST RAMP C: a group never pushes the open guests (not eating yet) over the breather (a pair at 1 open of 2 is cut to one).
+    n = Math.min(n, rampOpenMax(ramp, night, rampOn) - openGuests(here));
     // Away: only while fewer than AWAY_ORDERS_MAX sit (or will sit) with an open order.
-    if (!w.playerHere) n = Math.min(n, awayOrdersMaxOf(bonusesOf(s.player)) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
+    if (!w.playerHere) n = Math.min(n, rampAwayMax(awayOrdersMaxOf(bonusesOf(s.player)), ramp, rampOn) - here.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length);
     // PLAN-TAVERN-FEEL Slice A: a new save that served its first guests and never met a regular gets the `first` regular as this arrival
     // (a group of ONE in place of the rolled group: same timer, same cap; only while the player is here and their favourite is on offer).
     const firstReg =
@@ -498,12 +518,17 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       let id = s.tavern.nextGuestId;
       const first = id;
       const group: Guest[] = [];
-      // GW-1: the group waits OUTSIDE in a column below the door's in-lane, a body apart (behind anyone still waiting there), and each walks
-      // in when their turn comes (the enter step below): never two on one spot at the door.
-      // (the column goes in front first: doorFree)
+      // GUEST RAMP C (spec 21 Dec 'Gasten komen uit de stad'): nobody waits in a column outside. A new group starts GUEST_APPROACH_PX below the door
+      // (a body apart behind each other) and walks in at once (a member who is not first of the group holds back by the spacing rule at the door).
+      const approach = waitOutside(w.room, 0).y + (rampOn ? GUEST_APPROACH_PX : 0);
       const back = here.filter((o) => o.phase === 'enter' && isOutside(w.room, o)).reduce((m, o) => Math.max(m, o.y), -Infinity);
       const from = back === -Infinity ? 0 : Math.round((back - waitOutside(w.room, 0).y) / GUEST_GROUP_GAP_PX) + 1;
       for (let k = 0; k < n; k++) {
+        if (rampOn) {
+          const c = newGuest(id--, first, rng, { x: waitOutside(w.room, 0).x, y: Math.max(approach, back === -Infinity ? 0 : back + GUEST_GROUP_GAP_PX) + k * GUEST_GROUP_GAP_PX * 2 }, picks?.[k] ?? null, barPicks?.[k]);
+          group.push({ ...c, path: [{ x: enterSpot(w.room).x, y: enterSpot(w.room).y }], waitMs: CUSTOMER_ENTER_PAUSE_MS });
+          continue;
+        }
         const c = newGuest(id--, first, rng, waitOutside(w.room, from + k), picks?.[k] ?? null, barPicks?.[k]);
         const turn = CUSTOMER_ENTER_PAUSE_MS + k * GUEST_GROUP_STAGGER_MS;
         group.push({ ...c, path: [], waitMs: turn });
@@ -565,7 +590,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   const learning = firstGuestsPatient(s.player.seen, s.tavern.renown);
   // LS3 (live smoke 8 Dec): the very first guest of a new tavern (renown 0: nothing served yet) orders FIRST_ORDER_AFTER_MS after sitting down
   // (the rng roll stays, so the streams do not shift).
-  const orderAfter = (c: Guest, rolled: number): number => (c.id === CUSTOMER_FIRST_ID && s.tavern.renown === 0 ? Math.min(rolled, FIRST_ORDER_AFTER_MS) : rolled);
+  // GUEST RAMP: a dawdler (tolerance under 1.0, who used to refuse the price) orders GUEST_DAWDLE_MS later (by id: no rng) and always orders.
+  const orderAfter = (c: Guest, rolled: number): number => (c.id === CUSTOMER_FIRST_ID && s.tavern.renown === 0 ? Math.min(rolled, FIRST_ORDER_AFTER_MS) : rolled + (isDawdler(c, s.tavern.renown ?? 0, rampOn) ? dawdleMs(c.id) : 0));
   // GW-1: who follows, holds or steps aside this step (guestSpacing.ts; from the positions at the step's start, so the order of the list does not matter).
   const bodies = all.map(bodyOf);
   const spacing = walkSpacing(bodies);
@@ -699,6 +725,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
     } else if (c.phase === 'to_seat' && seat) {
       c = { ...c, x: seat.x, y: seat.y, facing: seat.facing, seated: true, phase: 'settle', waitMs: orderAfter(c, between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS)) };
       changed = true;
+      if (w.playerHere && isDawdler(c, s.tavern.renown ?? 0, rampOn)) events.push({ t: 'say', guestId: c.id, text: GUEST_DAWDLE_LINE });
       // B13: a regular sitting down by their own keepsake says so (the first time always, then now and then; no rng).
       const sitReg = w.playerHere ? regularOf(c.regular) : null;
       const kept = sitReg ? placedKeepsake(sitReg, w.items, w.room.id) : null;
@@ -763,7 +790,7 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
         if (wishLine) events.push({ t: 'say', guestId: c.id, text: wishLine });
         // LS3 (live smoke 8 Dec): before the first serve (renown 0) nobody refuses a price the Menu panel shows as fine (the first guest
         // used to shrug at root ale and walk out, so a new player waited half a minute for an order).
-        const tol = s.tavern.renown === 0 ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance;
+        const tol = s.tavern.renown === 0 || rampOn ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance;
         const wishChoice = wished.length > 0 ? chooseOrder(wished, tol, rng) : null;
         const choice = wishChoice?.order ? wishChoice : chooseCraved(tasteOffers(pool, rng, bonusesOf(s.player)), craved, tol, rng);
         const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
@@ -953,6 +980,30 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
   return { state: s, events };
 }
 
+/**
+ * GUEST RAMP C (spec 21 Dec 'Binnenkomen zonder rij'): the player steps into the tavern. Guests who were still walking up OUTSIDE sit down at once
+ * on their seat (the same maths as the catch-up) and order after the usual wait; one without a seat is gone. The guest clock gets at least
+ * GUEST_LEAD_MS, so the next guest is seen walking up a moment later. Nothing waits in a row outside. Pure.
+ */
+export function settleOnEnter(state: GameState, w: TavernWorld, rng: Rng): GameState {
+  if (!(w.guestRamp ?? GUEST_RAMP_ENABLED)) return state;
+  const outside = state.tavern.guests.filter((c) => c.phase === 'enter' && isOutside(w.room, c));
+  if (outside.length === 0) return state;
+  const seats = tavernSeats(w.items, w.room.id, kitchenZone(w.room));
+  const guests: Guest[] = [];
+  for (const c of state.tavern.guests) {
+    if (!outside.includes(c)) {
+      guests.push(c);
+      continue;
+    }
+    const seat = c.seat ? seats.find((k) => seatKey(k) === seatKey(c.seat!)) : undefined;
+    if (!seat) continue; // no seat for them: they turned round before the door
+    const wait = state.tavern.renown === 0 && c.id === CUSTOMER_FIRST_ID ? FIRST_ORDER_AFTER_MS : between(rng, GUEST_ORDER_AFTER_MIN_MS, GUEST_ORDER_AFTER_MAX_MS);
+    guests.push({ ...c, x: seat.x, y: seat.y, facing: seat.facing, path: [], seated: true, phase: 'settle', waitMs: wait + (isDawdler(c, state.tavern.renown ?? 0, true) ? dawdleMs(c.id) : 0) });
+  }
+  return withTavern(state, { guests, nextGuestInMs: Math.max(state.tavern.nextGuestInMs, GUEST_LEAD_MS) });
+}
+
 /** Walking guests get a new path to where they were going (the furniture changed). */
 export function repathGuests(state: GameState, w: TavernWorld): GameState {
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
@@ -1002,8 +1053,11 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
   s = withTavern(s, { guests: kept });
   const gap = Math.max(0, at - state.tavern.updatedAt);
   const span = state.tavern.closed === true ? 0 : Math.min(gap, offlineMaxMsOf(bonusesOf(state.player))); // OA-14: closed = nobody came while away
-  const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player), gardenAppeal(state.realm))), bonusesOf(state.player));
-  const cap = Math.min(guestMaxOf(bonusesOf(state.player), rankSeats(state.tavern.renown), state.player.level), seats.length);
+  const ramp = rampOf(state);
+  const rampOn = w.guestRamp ?? GUEST_RAMP_ENABLED;
+  const interval = guestIntervalScaled(guestIntervalMs(tavernAppeal(w.room, w.items, w.attached, bonusesOf(state.player), gardenAppeal(state.realm)), rampIntervalBase(ramp.renown, rampOn)), bonusesOf(state.player));
+  const cap = Math.min(rampGuestLimit(ramp, rampOn), seats.length);
+  const openMax = rampAwayMax(awayOrdersMaxOf(bonusesOf(state.player)), ramp, rampOn);
   const g = npcGrid(w.grid, guestZones(w.items, w.room));
   const usable = reachable(g, doorPoint(w.room), seats);
   const comfortOf = comfortGemsOf(w, bonusesOf(state.player));
@@ -1021,16 +1075,16 @@ export function catchUpTavern(state: GameState, w: TavernWorld, at: number, rng:
     }
     t += wait;
     wait = interval;
-    const room = Math.min(cap - s.tavern.guests.length, awayOrdersMaxOf(bonusesOf(state.player)) - openOrders(s.tavern).length);
+    const room = Math.min(cap - s.tavern.guests.length, openMax - openOrders(s.tavern).length);
     if (room <= 0) continue;
-    const n = Math.min(rollGroupSize(rng), room);
+    const n = Math.min(rollGroupSize(rng), rampGroupMax(ramp.renown, rampLearning(ramp), rampOn), room);
     const picks = pickSeats(freeTavernSeats(s.tavern, usable, w.seatsTaken), n, rng, comfortOf);
     const first = id;
     for (const seat of picks ?? []) {
       const c = newGuest(id--, first, rng, seat, seat);
       const offered = menuOffers(s);
       const craved = activeCravings(s.tavern.renown, state.tavern.updatedAt + t); // the week the guest came in
-      const choice = chooseCraved(tasteOffers(offered, rng, bonusesOf(s.player)), craved, c.tolerance, rng);
+      const choice = chooseCraved(tasteOffers(offered, rng, bonusesOf(s.player)), craved, rampOn ? Math.max(c.tolerance, MENU_FACE_TOLERANCE) : c.tolerance, rng);
       const taken = choice?.order ? reserve(s, choice.order.id, at) : null;
       if (!choice?.order || !taken) continue;
       const o = choice.order;

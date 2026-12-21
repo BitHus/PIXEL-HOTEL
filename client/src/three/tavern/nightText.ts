@@ -27,6 +27,8 @@ export function bellRefusedText(reason: NightRefusal | 'away', restMs: number): 
       return 'Nothing to order: load a tap or the food stash first.';
     case 'rest':
       return `The bell rests a while: ring again in ${Math.max(1, Math.ceil(restMs / 60_000))} min.`;
+    case 'unknown':
+      return 'Your tavern is not known yet. Serve a few more guests.';
     case 'running':
       return 'The tavern night is already on!';
     case 'away':
