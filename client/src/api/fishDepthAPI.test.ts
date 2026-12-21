@@ -8,7 +8,7 @@ import {
   FISH_WAIT_MAX_MS,
   FISH_WAIT_MIN_MS,
   FISH_SPOT_WAIT_MULT,
-  createNewPlayer,
+  createNewPlayer, giveBasicTools,
   saveKey,
   seededRng,
   toSaveText,
@@ -26,7 +26,7 @@ const clock = (): number => t;
 
 async function lake(seed = 4): Promise<LocalGameAPI> {
   const state: GameState = { ...createNewPlayer(undefined, 0), playerCreated: true };
-  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(state, 0) }), clock, seededRng(seed)).api;
+  const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) }), clock, seededRng(seed)).api;
   await api.enterRoom((await api.getPlayer()).lakesideRoomId);
   return api;
 }
@@ -112,7 +112,7 @@ describe('F2 streak through the GameAPI', () => {
 describe('BAIT KEPT through the GameAPI', () => {
   async function baited(seed: number): Promise<LocalGameAPI> {
     const state: GameState = { ...applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { roasted_turnip: 1 } }, 0)!, playerCreated: true };
-    const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(state, 0) }), clock, seededRng(seed)).api;
+    const api = LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) }), clock, seededRng(seed)).api;
     await api.enterRoom((await api.getPlayer()).lakesideRoomId);
     return api;
   }

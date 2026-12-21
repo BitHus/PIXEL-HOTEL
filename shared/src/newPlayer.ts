@@ -196,6 +196,8 @@ export function createNewPlayer(config: NewPlayerConfig = DEFAULT_NEW_PLAYER, at
       pet: null,
       // STAGED DISCOVERY (staging.ts): a new save shows the tavern + square first; older saves (no field) keep everything open.
       staged: true,
+      // TOOLS 21 DEC: this player takes the free tools in play (no old-save grant, toolNeed.ts grantLegacyTools).
+      toolsInPlay: true,
     },
     look: { ...config.look },
     rooms: [

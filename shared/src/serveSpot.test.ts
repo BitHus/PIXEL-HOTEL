@@ -35,6 +35,14 @@ describe('CR3: the carry never ends wedged between the chairs', () => {
     expect(Math.hypot(p!.x - at(2, 2).x, p!.y - at(2, 2).y)).toBeLessThanOrEqual(48);
   });
 
+  it('on open floor the avatar stands beside the guest on screen, never on the view line behind or before them (tester 21 Dec)', () => {
+    const open = gridOf(Array.from({ length: 7 }, (_, r) => (r === 3 ? '...#...' : '.......')));
+    for (const from of [at(0, 0), at(6, 6), at(6, 0), at(0, 6)]) {
+      const p = serveStandPoint(open, at(3, 3), from)!;
+      expect((p.x - at(3, 3).x) * (p.y - at(3, 3).y)).toBeLessThan(0);
+    }
+  });
+
   it('from the stand point a walk to anywhere free is possible (never stuck)', () => {
     const p = serveStandPoint(g, at(2, 4), at(6, 6))!;
     for (const goal of [at(6, 0), at(0, 6), at(5, 3)]) expect(findPath(g, p, goal)).not.toBeNull();

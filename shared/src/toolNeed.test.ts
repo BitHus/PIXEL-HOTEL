@@ -14,6 +14,8 @@ import type { GameState } from './gameState.ts';
 import type { GearId } from './types.ts';
 
 const made = (): GameState => ({ ...createNewPlayer(), playerCreated: true });
+/** A save from before the tools release: it lacks the toolsInPlay mark. */
+const old = (s: GameState = made()): GameState => ({ ...s, player: { ...s.player, toolsInPlay: undefined } });
 const withGear = (s: GameState, gear: GearId[]): GameState => ({ ...s, player: { ...s.player, gear } });
 
 describe('basic tool tiers (forge.json)', () => {
@@ -94,24 +96,30 @@ describe('rules refuse without the tool', () => {
 
 describe('old saves keep their tools (grantLegacyTools)', () => {
   it('a save from before the release gets the three basic tiers; a better piece stays; twice = the same', () => {
-    const s = withGear(made(), ['steel_pickaxe']);
+    const s = withGear(old(), ['steel_pickaxe']);
     const once = grantLegacyTools(s, TOOLS_RELEASE_AT - 1);
     expect(once.player.gear).toEqual(['steel_pickaxe', 'basic_rod', 'basic_axe']);
     expect(grantLegacyTools(once, TOOLS_RELEASE_AT - 1)).toBe(once);
     expect(grantLegacyTools(s, undefined).player.gear).toEqual(['steel_pickaxe', 'basic_rod', 'basic_axe']);
   });
   it('a save written after the release and a character not made yet get nothing', () => {
-    const s = made();
+    const s = old();
     expect(grantLegacyTools(s, TOOLS_RELEASE_AT)).toBe(s);
     const fresh = { ...s, playerCreated: false };
     expect(grantLegacyTools(fresh, 0)).toBe(fresh);
   });
   it('readSave applies it by the file savedAt', () => {
-    const s = made();
-    const old = readSave(toSaveText(s, TOOLS_RELEASE_AT - 60_000));
+    const s = old();
+    const before = readSave(toSaveText(s, TOOLS_RELEASE_AT - 60_000));
     const now = readSave(toSaveText(s, TOOLS_RELEASE_AT + 60_000));
-    expect(old.ok && old.state.player.gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe']);
+    expect(before.ok && before.state.player.gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe']);
     expect(now.ok && now.state.player.gear).toEqual([]);
+  });
+  it('a brand-new player gets nothing after a reload inside the window, and the mark survives it (tester 21 Dec)', () => {
+    const r = readSave(toSaveText(made(), TOOLS_RELEASE_AT - 60_000));
+    expect(r.ok && r.state.player.gear).toEqual([]);
+    const again = r.ok ? readSave(toSaveText(r.state, TOOLS_RELEASE_AT - 30_000)) : r;
+    expect(again.ok && again.state.player.gear).toEqual([]);
   });
 });
 

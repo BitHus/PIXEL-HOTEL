@@ -13,9 +13,13 @@ export function openness(grid: NavGrid, c: number, r: number): number {
   return n;
 }
 
+/** Tester 21 Dec (your head sat inside the guest's after serving): the diagonal cell straight behind or before the seat in the first view
+ *  hides one doll behind the other; the cells beside the seat on screen (dx and dy of opposite sign) count this many free neighbours extra. */
+const BESIDE_BONUS = 2;
+
 /**
  * Where the avatar stands to hand `seat` its mug: a free cell the avatar can reach (from `from`) whose centre is within
- * GUEST_SERVE_REACH_PX of the seat, the most open first, then the nearest to the avatar. null = no such cell (the caller keeps the seat).
+ * GUEST_SERVE_REACH_PX of the seat, the most open first (beside the guest on screen before behind them), then the nearest to the avatar. null = no such cell (the caller keeps the seat).
  */
 export function serveStandPoint(grid: NavGrid, seat: Point, from: Point, reach = GUEST_SERVE_REACH_PX): Point | null {
   const sc = cellAt(grid, from);
@@ -28,7 +32,7 @@ export function serveStandPoint(grid: NavGrid, seat: Point, from: Point, reach =
       if (!isCellFree(grid, c, r) || !reachable[r * grid.cols + c]) continue;
       const p = cellCenter(grid, c, r);
       if (Math.hypot(p.x - seat.x, p.y - seat.y) > reach) continue;
-      const open = openness(grid, c, r);
+      const open = openness(grid, c, r) + ((p.x - seat.x) * (p.y - seat.y) < 0 ? BESIDE_BONUS : 0);
       const d = Math.hypot(p.x - from.x, p.y - from.y);
       if (!best || open > best.open || (open === best.open && d < best.d)) best = { p, open, d };
     }

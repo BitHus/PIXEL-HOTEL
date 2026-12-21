@@ -661,6 +661,9 @@ export interface Player {
    * and side features open one at a time. Missing = an older save: everything stays open.
    */
   staged?: boolean;
+  /** TOOLS 21 DEC (optional, no SAVE bump; toolNeed.ts): true = this save started after the tools release (createNewPlayer sets it), so it never
+   *  gets the old-save tool grant. Missing = an older save. */
+  toolsInPlay?: boolean;
   /** F5-10 OLD-HAND START: set when a new staged save chose 'skip the guide, open what I had' (staged then false); only such a save may turn staging back on (Settings). Optional, no SAVE bump. */
   oldHand?: boolean;
   /** L2c THE CARNIVAL PET THAT FOLLOWS YOU (companion.ts): the carnival pet (CARNIVAL_PET_IDS) walking with you; it stays a bag item.

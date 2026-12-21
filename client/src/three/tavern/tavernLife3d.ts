@@ -95,6 +95,8 @@ import { KitchenMock3d } from './kitchenMock3d.ts';
 
 /** 2.26 EUI9: the pay chip starts at this height over the table spot (world units) once the rising gems are up (ms). */
 const PAY_CHIP_Y = 1.4;
+/** G4: the paid gems vanish at your chest (world units above the floor). */
+const PAY_TO_Y = 0.8;
 const PAY_CHIP_DELAY_MS = 420;
 /** SERVING LOOP 4 DEC: the gold flecks of a perfect pour (butter, candle, cream) and the height of the served foam puff (world units). */
 const PERFECT_FLECKS: [number, number, number][] = [[0.99, 0.91, 0.38], [0.98, 0.68, 0.2], [0.96, 0.92, 0.8]];
@@ -1011,14 +1013,15 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
         break;
       }
       case 'collected': {
-        // 2.26 GX7 + EUI9: the paid gems rise at the table as denomination gems, then a "+N" chip flies into the gem pill.
+        // 2.26 GX7 + EUI9: the paid gems rise at the table as denomination gems, then fly to YOU and vanish there (G4:
+        // nothing flies to the HUD, no floor drop); at that moment the gem pill turns the stone and counts up.
         // GB1 (tester 4 Dec day #3): the beat's ONE "+N" pop at the table says the money (with the pay note); the head popups show only
         // items now, so no boxed "+N" chips stack over the avatar.
         const paid = e.gains.reduce((n, g) => n + (g.itemId === GEMS_GAIN_ID ? g.count : 0), 0);
         const note = payNotes.take(e.spot) || (paid > 0 && store.view.renown.renown < ORDERS_LEARN_RENOWN ? 'Guest paid' : '');
         fx.coinsAt(e.spot, paid);
         const payer = new THREE.Vector3(e.spot.x / U, PAY_CHIP_Y, e.spot.y / U);
-        if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { tipped: perfectPour(e), track: () => h.toScreen(payer), ...(note ? { note } : {}) });
+        if (paid > 0) moneyFly().fly(h.toScreen(payer), paid, PAY_CHIP_DELAY_MS, { tipped: perfectPour(e), track: () => h.toScreen(payer), to: () => h.toScreen(new THREE.Vector3(me.pos.x / U, PAY_TO_Y, me.pos.y / U)), ...(note ? { note } : {}) });
         const items = paid > 0 ? e.gains.filter((g) => g.itemId !== GEMS_GAIN_ID) : e.gains;
         if (items.length > 0) h.popups.show(items, paid > 0 ? undefined : note);
         void store.refresh();

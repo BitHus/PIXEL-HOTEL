@@ -1,6 +1,6 @@
 // WG1 TREES through the GameAPI: getRealmTrees, realmChop (walks closer, swings, fells, stump), a punch on a tree host chops, saplings plant.
 import { describe, expect, it } from 'vitest';
-import { AXE_COOLDOWN_MS, applyChange, createNewPlayer, saveKey, seededRng, toSaveText, type GameState, type RealmResult } from '@pixel-hotel/shared';
+import { AXE_COOLDOWN_MS, applyChange, createNewPlayer, giveBasicTools, saveKey, seededRng, toSaveText, type GameState, type RealmResult } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -10,7 +10,7 @@ const clock = (): number => t;
 function open() {
   const s0 = createNewPlayer(undefined, 0);
   const s: GameState = { ...applyChange(s0, { reason: 'debug', materials: { oak_sapling: 3 } }, 0)!, playerCreated: true };
-  return LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(s, 0) }), clock, seededRng(7)).api;
+  return LocalGameAPI.open(memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s), 0) }), clock, seededRng(7)).api;
 }
 
 describe('realm trees through the GameAPI', () => {

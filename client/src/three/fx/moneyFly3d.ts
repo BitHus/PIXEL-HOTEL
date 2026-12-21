@@ -31,6 +31,9 @@ export interface FlyOpts {
   note?: string;
   /** GB1: the payer's screen point NOW (the camera moves): the burst and the "+N" pop stay on the payer, not on the old screen spot. */
   track?: () => ScreenPoint | null;
+  /** G4 (owner 21 Dec: gems never fly to the HUD): the CHARACTER's screen point now. The gems fly there and vanish; the pill then turns the
+   *  stone and counts up. Unset = the target pill (a run's own pill, tests). */
+  to?: () => ScreenPoint | null;
 }
 
 export interface MoneyFly {
@@ -76,6 +79,8 @@ interface Beat {
   /** GB1: the beat's ONE "+N" pop (joined money updates its number). */
   pop: Pop | null;
   track: (() => ScreenPoint | null) | null;
+  /** G4: where its gems go (the character); null = the target pill. */
+  to: (() => ScreenPoint | null) | null;
 }
 
 /** A pooled gem sprite (the first of a beat carries the "+N"). */
@@ -343,10 +348,11 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
   const frame = (): void => {
     raf = 0;
     const now = performance.now();
-    const to = pillPoint();
+    const pillAt = pillPoint();
     let busy = false;
     for (const s of sprites) {
       if (!s.live) continue;
+      const to = s.beat?.to ? s.beat.to() : pillAt;
       if (!to) {
         landSprite(s);
         continue;
@@ -433,10 +439,10 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
   /** GB1: the source as the beat uses it: the juice beat pulls a payer just off screen in to the edge; null = no flight. */
   const sourceOf = (p: ScreenPoint): ScreenPoint | null => (juice ? beatSource(p, innerWidth, innerHeight) : onScreen(p) ? p : null);
 
-  const launch = (from: ScreenPoint | null, amount: number, tipped: boolean, note: string, track: (() => ScreenPoint | null) | null, singlePiece: boolean): void => {
+  const launch = (from: ScreenPoint | null, amount: number, tipped: boolean, note: string, track: (() => ScreenPoint | null) | null, singlePiece: boolean, dest: (() => ScreenPoint | null) | null): void => {
     const now = performance.now();
     if (document.hidden) return settle(amount);
-    const to = pillPoint();
+    const to = dest ? dest() : pillPoint();
     // money in a row joins the beat in flight: its count grows, one more sprite, no new burst
     const side = singlePiece && from && to ? (from.x < 76 ? 1 : from.x > innerWidth - 76 ? -1 : to.x >= from.x ? 1 : -1) : 0;
     const ji = juice ? joinBeat(beats.map((b) => b.born), now) : -1;
@@ -468,7 +474,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
         ? planBeat(singlePiece ? 'small' : kind, amount, sprites.filter((s) => s.live).length, from)
         : { sprites: [{ value: amount, sx: 0, sy: 0, launchMs: 0, bend: 0 }], pop: null };
     if (!to || !from || reducedMotion() || !plan) return instant(amount, kind, rich, step);
-    const b: Beat = { amount, unsettled: 0, kind, born: now, ladder: step, landings: 0, live: 0, label: null, pop: null, track };
+    const b: Beat = { amount, unsettled: 0, kind, born: now, ladder: step, landings: 0, live: 0, label: null, pop: null, track, to: dest };
     beats.push(b);
     const burst = juice && !singlePiece && kind !== 'small';
     for (const p of plan.sprites) sendSprite(b, p.value, from, to, { x: p.sx, y: p.sy }, p.bend, now + p.launchMs, burst, rich && b.live === 0, side);
@@ -505,7 +511,7 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
             return c ? sourceOf(c) : null;
           }
         : null;
-      const go = (): void => launch(sourceOf(raw?.() ?? at), n, tipped, note, track, o?.singlePiece === true);
+      const go = (): void => launch(sourceOf(raw?.() ?? at), n, tipped, note, track, o?.singlePiece === true, o?.to ?? null);
       if (delayMs > 0) window.setTimeout(go, delayMs);
       else go();
       // safety: a lost flight never keeps the pill low (pending() forgets it after PENDING_STALE_MS; the pill then catches up)

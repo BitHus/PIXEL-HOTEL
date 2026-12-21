@@ -2,7 +2,7 @@
 // No rules here: it asks api.getStaging() now and then, keeps the answer in stageStore.ts (the Travel map reads it), hides the Menu tiles of
 // things that are not open yet, and shows ONE "New" card at a time for a thing that just opened (title, one line, what to do first, Got it).
 // A New card waits while a panel or the menu is open, a run is on or an order waits; the first-steps guide holds it back only until the first
-// pour is served, and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
+// shift is done (three guests served and nobody at a table), and at most one card shows per STAGE_CARD_GAP_MS (A3, shared/src/staging.ts stageCardNow; the last Got it = device storage).
 // The cards already shown are device storage (no save change); a fresh staged game (nothing open yet) starts the list again.
 import './staging3d.css';
 import { parseStageSeen, servedTotal, stageCardNow, stageCardsDue, stageStep, type GameAPI, type Guest, type StageId } from '@pixel-hotel/shared';
@@ -25,7 +25,7 @@ export interface Staging3dHooks {
   store: SaveStorage;
   /** True while a panel or the menu is open or a run is on (older wiring also counts the guide here): no card then. */
   busy(): boolean;
-  /** A3: true while the first-steps guide runs; it holds cards back only until the first pour is served. Absent = false. */
+  /** A3: true while the first-steps guide runs; it holds cards back only until the first shift is done. Absent = false. */
   guideOn?(): boolean;
   /** T13B-8: how long the guide's current step has been on the card (played ms): a NEW card waits STAGE_CARD_GUIDE_QUIET_MS after a step change
    *  (one task at a time); a card already up stays. Absent = no hold. */
@@ -69,9 +69,13 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
   let lastAt: number | null = Number.isFinite(storedAt) && storedAt > 0 ? storedAt : null;
   let served = 0;
   let guestBusy = false;
+  let guestsIn = false;
   let guestRevision = 0;
   // Regulars speak on arrival and departure too. Other visitors need the space for their order.
   const needsSpace = (guests: readonly Guest[]) => guests.some(g => g.regular || (g.phase === 'order' && g.order !== null));
+
+  // TESTER 21 DEC #3: somebody sits at a table (settling, ordering, drinking until they pay).
+  const atTable = (guests: readonly Guest[]) => guests.some(g => g.phase === 'settle' || g.phase === 'order' || g.phase === 'eat');
 
   const card = el('div', 'ui-panel stage3d');
   card.hidden = true;
@@ -126,6 +130,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
     if (e.t !== 'guests') return;
     guestRevision++;
     guestBusy = needsSpace(e.guests);
+    guestsIn = atTable(e.guests);
     if (guestBusy && showing !== null) card.hidden = true;
   });
 
@@ -162,7 +167,10 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
       if (showing !== null || due.some((id) => !seen.includes(id))) {
         const revision = guestRevision;
         const [tv, p] = await Promise.all([h.api.getTavern(), h.api.getPlayer()]);
-        if (revision === guestRevision) guestBusy = needsSpace(tv.guests);
+        if (revision === guestRevision) {
+          guestBusy = needsSpace(tv.guests);
+          guestsIn = atTable(tv.guests);
+        }
         served = servedTotal(p.seen ?? {});
       }
     } finally {
@@ -172,7 +180,7 @@ export function setupStaging3d(h: Staging3dHooks): Staging3d {
 
   const canShow = (fresh = false): boolean => {
     const age = fresh ? h.guideStepAgeMs?.() : undefined;
-    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
+    return stageCardNow({ now: clock(), lastAt, guideOn: h.guideOn?.() ?? false, served, orderWaiting: guestBusy, guestsSeated: fresh && guestsIn, busy: h.busy(), ...(age !== undefined ? { guideStepAgeMs: age } : {}) });
   };
 
   // Leave the beds tappable during a garden visit. Keep other discoveries unread until the player returns.

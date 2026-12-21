@@ -15,7 +15,7 @@ import {
   TREE_HITS,
   addSeen,
   applyChange,
-  createNewPlayer,
+  createNewPlayer, giveBasicTools,
   enemyKey,
   newRun,
   saveKey,
@@ -44,7 +44,7 @@ function fresh(extra: Partial<GameState> = {}): GameState {
 }
 
 function open(state: GameState, rng: Rng = low) {
-  const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) });
   return LocalGameAPI.open(storage, clock, rng).api;
 }
 

@@ -1027,7 +1027,7 @@ export function setupProgress3d(h: Progress3dHooks) {
     // W8 "YOUR LAND": the same travel hint off the square: indoors a land step points at the tavern's garden door (FH-B; without the land
     // door: Worlds and the Your land pin), never in a run.
     const inRealm = h.inRealm?.() ?? false;
-    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm }, h.oneWorld ?? false);
+    const there = h.runOn() !== null ? null : travelGuide(step ?? waitStep, { onSquare, inRealm, inPark: h.roomKind() === 'lakeside' }, h.oneWorld ?? false);
     // TESTER 19 DEC R3 M2: the 'square' step ("Tap Worlds, then the castle square") pulses the Castle Square pin and its Go there off the square too.
     const squarePin = step?.id === 'square' && !onSquare && !inRealm && h.runOn() === null ? 'square' : null;
     setGuidePin(there?.pin ?? squarePin);

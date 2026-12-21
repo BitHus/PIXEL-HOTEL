@@ -8,8 +8,9 @@ export const STAGING_ENABLED = true;
 /** A3 (docs/PLAN-FIRST-HOUR-13DEC.md): at most ONE New card per this many ms (counted from the last card's Got it), so cards never flood
  * (it was up to 4 in 5 minutes). Device clock; staging.ts stageCardNow. OWNER OPEN: the length ("every few minutes"). */
 export const STAGE_CARD_GAP_MS = 3 * 60_000;
-/** A3: the first-steps guide holds New cards back only until this many orders were served (the first pour); after that they never starve. */
-export const STAGE_CARD_AFTER_SERVED = 1;
+/** A3: the first-steps guide holds New cards back only until the first shift is done: this many orders served (= FIRST_GUESTS_PATIENT, the
+ *  learning guests; tester 21 Dec: 'Town park' came in the middle of the first session at 1) and nobody at a table; after that they never starve. */
+export const STAGE_CARD_AFTER_SERVED = 3;
 /** T13B-8 (tester 13 Dec B): while the guide runs, a New card waits until the guide's current step has been on the card this long (played
  *  time), so a card never lands on the moment a step asks for a tap ("Your land" came with "Tap the barrel"). OWNER OPEN. */
 export const STAGE_CARD_GUIDE_QUIET_MS = 20_000;

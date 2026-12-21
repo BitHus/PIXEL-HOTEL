@@ -139,12 +139,14 @@ export function squarePointerAt(g: SquareGuide | null, openPanel: string | null)
 export interface GuideHere {
   onSquare: boolean;
   inRealm: boolean;
+  /** In the town park (the lakeside room): the garden door is not here. */
+  inPark?: boolean;
 }
 
-function loadLandDoor(raw: unknown): SquareTravelLine {
+function loadLandLine(raw: unknown, key: string): SquareTravelLine {
   const l = raw as Record<string, unknown> | null | undefined;
   const text = typeof l?.text === 'string' ? l.text.trim() : '';
-  if (text === '' || text.split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS || typeof l?.hint !== 'string' || l.hint.trim() === '') throw new Error('guideV2.json landDoor: text (short) and hint needed');
+  if (text === '' || text.split(/\s+/).length > GUIDE_V2_TEXT_MAX_WORDS || typeof l?.hint !== 'string' || l.hint.trim() === '') throw new Error(`guideV2.json ${key}: text (short) and hint needed`);
   return { text, hint: l.hint };
 }
 
@@ -155,7 +157,9 @@ function loadLandDoor(raw: unknown): SquareTravelLine {
 export const LAND_DOOR_TARGET: GuideV2Target = { kind: 'cell', where: 'land_door' };
 
 /** Land-door mode (the garden door opens the land): the card line of a land step while the player is indoors (guideV2.json landDoor). */
-export const LAND_DOOR_LINE: SquareTravelLine = loadLandDoor((guideV2Data as { landDoor?: unknown }).landDoor);
+export const LAND_DOOR_LINE: SquareTravelLine = loadLandLine((guideV2Data as { landDoor?: unknown }).landDoor, 'landDoor');
+/** The same for a player in the town park: the way back to the tavern first (guideV2.json landPark). */
+export const LAND_PARK_LINE: SquareTravelLine = loadLandLine((guideV2Data as { landPark?: unknown }).landPark, 'landPark');
 
 /** True for a step whose target lives on the land (the realm): its blocks, cells, plants and plots. */
 export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
@@ -167,12 +171,13 @@ export function isLandStep(step: Pick<GuideV2Step, 'target'>): boolean {
  * - On the square: squareGuide (every step that lives elsewhere names Worlds and its pin).
  * - In the realm: null (land steps are done right here; the step as it is).
  * - Anywhere else (the tavern, a room, the lake): a LAND step points at the Worlds button, pulses the Your land pin and says "Open Worlds
- *   and travel to your land"; with the land door (FH-B: for everyone) the card names the garden door and the mark stands on it. Other steps: null.
+ *   and travel to your land"; with the land door (FH-B: for everyone) the card names the garden door and the mark stands on it (in the town park: the way back to the tavern). Other steps: null.
  */
 export function travelGuide(step: Pick<GuideV2Step, 'target'> | null, here: GuideHere, oneWorld: boolean): SquareGuide | null {
   if (!step) return null;
   if (here.onSquare) return squareGuide(step, true, oneWorld);
   if (here.inRealm || !isLandStep(step)) return null;
+  if (oneWorld && here.inPark) return { target: WORLDS_TARGET, pin: 'tavern', line: LAND_PARK_LINE };
   if (oneWorld) return { target: LAND_DOOR_TARGET, pin: null, line: LAND_DOOR_LINE };
   return { target: WORLDS_TARGET, pin: 'realm', line: SQUARE_TRAVEL.realm };
 }

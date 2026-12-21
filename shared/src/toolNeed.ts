@@ -41,10 +41,11 @@ export function withBasicTools(gear: readonly GearId[]): GearId[] {
 /**
  * A save from before the tools release (`savedAt` before TOOLS_RELEASE_AT, or unknown) keeps fishing, chopping and mining: every empty
  * rod, axe and pickaxe slot gets its basic tier. A made character only; a better piece already owned stays. Running it twice changes
- * nothing. A save written after the release is returned as it is (a new player takes the tools in play).
+ * nothing. A save written after the release is returned as it is, and so is a save STARTED with the tools (Player.toolsInPlay, set by
+ * createNewPlayer; tester 21 Dec: a brand-new player got all three after a reload): that player takes the tools in play.
  */
 export function grantLegacyTools(state: GameState, savedAt: number | undefined, releaseAt: number = TOOLS_RELEASE_AT): GameState {
-  if (!state.playerCreated) return state;
+  if (!state.playerCreated || state.player.toolsInPlay) return state;
   if (typeof savedAt === 'number' && savedAt >= releaseAt) return state;
   const gear = state.player.gear ?? [];
   const next = withBasicTools(gear);

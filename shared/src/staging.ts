@@ -149,6 +149,8 @@ export interface StageCardMoment {
   served: number;
   /** A seated guest's order waits to be served. */
   orderWaiting: boolean;
+  /** Tester 21 Dec: a guest sits at a table (settling, ordering, drinking until they pay); the client gives it for a NEW card only. */
+  guestsSeated?: boolean;
   /** A panel or the menu is open, or a run is on. */
   busy: boolean;
   /** T13B-8: how long the guide's current step has been on the card (played ms); absent = unknown (no hold). */
@@ -157,12 +159,12 @@ export interface StageCardMoment {
 
 /**
  * A3 NEW CARDS NEVER STARVE, NEVER FLOOD (docs/PLAN-FIRST-HOUR-13DEC.md): may a New card show now? Never while a panel / menu / run is on or
- * an order waits; the guide holds cards back only until the first pour is served (STAGE_CARD_AFTER_SERVED), not for the whole guide; and
+ * an order waits; the guide holds cards back only until the first shift is done (STAGE_CARD_AFTER_SERVED served, nobody at a table), not for the whole guide; and
  * at most one card per STAGE_CARD_GAP_MS since the last one was closed. Also true for a card already showing (false = it hides and waits).
  */
 export function stageCardNow(m: StageCardMoment, gapMs: number = STAGE_CARD_GAP_MS): boolean {
   if (m.busy || m.orderWaiting) return false;
-  if (m.guideOn && m.served < STAGE_CARD_AFTER_SERVED) return false;
+  if (m.guideOn && (m.served < STAGE_CARD_AFTER_SERVED || m.guestsSeated)) return false;
   if (m.guideOn && m.guideStepAgeMs !== undefined && m.guideStepAgeMs < STAGE_CARD_GUIDE_QUIET_MS) return false;
   if (m.lastAt !== null && m.now >= m.lastAt && m.now - m.lastAt < gapMs) return false;
   return true;

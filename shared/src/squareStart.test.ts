@@ -6,7 +6,7 @@ import { BUILD_CELL } from './config.ts';
 import { onSquareTavernDoor } from './square.ts';
 import { festivalStallFront, festivalStallRect, SQUARE_FESTIVALS } from './squareFestival.ts';
 import {
-  doorstepTapWins, isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
+  doorstepTapWins, isLandStep, LAND_DOOR_LINE, LAND_DOOR_TARGET, LAND_PARK_LINE, SQUARE_TAVERN_DOOR_TARGET, SQUARE_TRAVEL, squareGuide, squareGuideTarget, squarePointerAt, squareTavernDoorSpot, startsOnSquare, travelGuide, validateSquareTravel, WORLDS_TARGET,
 } from './squareStart.ts';
 
 describe('START IN THE TOWN (square start)', () => {
@@ -144,6 +144,13 @@ describe('START IN THE TOWN (square start)', () => {
       expect(travelGuide(st, { onSquare: false, inRealm: true }, true), st.id).toBeNull();
       if (!isLandStep(st)) expect(travelGuide(st, { onSquare: false, inRealm: false }, false), st.id).toBeNull();
     }
+  });
+
+  it('in the town park a land step names the way back to the tavern, never the garden door that is not there (tester 21 Dec)', () => {
+    const g = travelGuide(guideV2Step('land_walk')!, { onSquare: false, inRealm: false, inPark: true }, true);
+    expect(g).toEqual({ target: WORLDS_TARGET, pin: 'tavern', line: LAND_PARK_LINE });
+    expect(squarePointerAt(g, null)).toBe('worlds');
+    expect(LAND_PARK_LINE.text).not.toMatch(/garden door/i);
   });
 
   it('W8 + FH-B travelGuide: with the land door indoors the card names the garden door and the mark stands on it (no Worlds glow)', () => {
