@@ -1,5 +1,4 @@
-import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel, type Player } from '@pixel-hotel/shared';
-import type { RecipeInput } from '../../ui/cookingPanel.ts';
+import { CATCH_TYPES, CROP_TYPES, getStall, sourceOf, whenLabel, type MaterialId, type Player } from '@pixel-hotel/shared';
 import { squareEnabled } from '../square/squareFlag.ts';
 
 // The square is a per-page choice. Worlds opens its stall map only after stepping outside.
@@ -15,27 +14,22 @@ export function dishCollectedText(qty: number, name: string): string {
     : `${qty} x ${name} are in your bag. Tap the serving hatch and put them out for guests.`;
 }
 
-/** One short clue for the first red chip. Keep splice pairs and undiscovered destinations private. */
-export function ingredientHint(inputs: readonly RecipeInput[], materials?: Player['materials']): string | null {
-  const missing = inputs.find((i) => i.have < i.need);
-  if (!missing) return null;
-  const crop = CROP_TYPES.find((c) => c.id === missing.id);
+/** Where a missing ingredient comes from. Keep splice pairs and undiscovered destinations private. */
+export function ingredientHint(id: MaterialId, materials: Player['materials'] = {}, landOpen = true): string | null {
+  const crop = CROP_TYPES.find((c) => c.id === id);
   if (crop) {
-    const seeds = materials?.[crop.seed] ?? 0;
-    if (seeds > 0) return `${crop.seedName} in bag: ${seeds}. Plant on dirt or grass.`;
-    if (crop.seedPrice !== null) {
-      return seedStall
-        ? `${crop.seedName} at ${seedStall.sign}. Tap Worlds outside the front door.`
-        : `${crop.seedName} in Catalog → Seeds.`;
+    const seeds = materials[crop.seed] ?? 0;
+    if (seeds > 0) {
+      return `${crop.seedName} in bag: ${seeds}. ${landOpen ? 'Plant on your land, out the garden door.' : 'Serve guests to open your land.'}`;
     }
-    if (crop.spliceOnly) return `Splice seeds for ${crop.name.toLowerCase()}.`;
-    return `Plant a ${crop.seedName.toLowerCase()} on your land.`;
+    if (crop.seedPrice !== null) return seedStall ? `Buy seeds at ${seedStall.sign}, castle square.` : 'Buy seeds in Catalog → Seeds.';
+    if (crop.spliceOnly) return 'Splice seeds on your land.';
+    return `Grow a ${crop.seedName.toLowerCase()} from a crypt chest.`; // never sold, not splice-only: only the glowcap
   }
-  const fish = CATCH_TYPES.find((c) => c.id === missing.id);
+  const fish = CATCH_TYPES.find((c) => c.id === id);
   if (fish) {
-    const where = fish.only ? whenLabel(fish.when) : null;
-    return `${fish.name} · ${fish.only ? 'land water' : 'pond fishing'}${where ? ', ' + where : ''}`;
+    const when = fish.only ? whenLabel(fish.when) : null;
+    return `Fish ${fish.only ? 'on your land' : 'in the park pond'}${when ? `, ${when}` : ''}.`;
   }
-  if (missing.id === 'pine_bough') return `Pine bough · ${sourceOf(missing.id)}`;
-  return null;
+  return sourceOf(id) || null;
 }

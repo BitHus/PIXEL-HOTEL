@@ -254,14 +254,14 @@ it('shows seeds in hand at the stove and barrel, then falls back when the last s
   } as unknown as TavernPanelHooks);
   const stove = vi.mocked(createCookingPanel).mock.calls.at(-1)![1].ingredientHint!;
   const barrel = vi.mocked(createBrewingPanel).mock.calls.at(-1)![1].ingredientHint!;
-  const turnip = { id: 'turnip', have: 1, need: 2 } as const;
-  const beet = { id: 'beet', have: 0, need: 1 } as const;
-  expect(stove([turnip, beet])).toBe('Turnip seeds in bag: 2. Plant on dirt or grass.');
-  expect(barrel([{ ...turnip, have: 2 }, beet])).toBe('Beet seeds in bag: 1. Plant on dirt or grass.');
-  expect(stove([{ ...turnip, have: 2 }])).toBeNull();
+  vi.mocked(stageOpen).mockReturnValue(true);
+  expect(stove('turnip')).toBe('Turnip seeds in bag: 2. Plant on your land, out the garden door.');
+  expect(barrel('beet')).toBe('Beet seeds in bag: 1. Plant on your land, out the garden door.');
+  vi.mocked(stageOpen).mockReturnValue(false);
+  expect(stove('turnip')).toContain('Serve guests to open your land.');
   store.inv = store.player = { materials: { turnip_seed: 0, beet_seed: 0 } };
-  expect(stove([turnip])).toContain('The Seed Barrow');
-  expect(barrel([beet])).toBe('Splice seeds for beet.');
+  expect(stove('turnip')).toContain('The Seed Barrow');
+  expect(barrel('beet')).toBe('Splice seeds on your land.');
 });
 
 it('offers a garden walk only for missing turnips with seeds and a reachable garden door', () => {

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { addSeen, getFoodType, noteRequestServed, recordPairing, regularKey } from '@pixel-hotel/shared';
-import { batchShortage, hasFishIngredient, recipePairingHints, recipeRequestHints } from './cookingPanel.ts';
+import { batchShortage, hasFishIngredient, recipePairingHints, recipeRequestHints, shortages } from './cookingPanel.ts';
 import { stoveRecipes } from './fishSupper.ts';
 
 it('shows only the current open dish for a met regular and skips drinks and completed requests', () => {
@@ -68,4 +68,14 @@ it('shows the gap for the requested stove batch even if a smaller batch is ready
   expect(batchShortage(dish, { turnip: 2 }, 4)).toBe('For 4 portions, add 2 x Turnip');
   expect(batchShortage(dish, { turnip: 4 }, 4)).toBe('');
   expect(batchShortage(getFoodType('potato_stew'), { turnip: 1, potato: 1 }, 1)).toBe('Need 1 more potato');
+});
+
+it('names every missing ingredient with its source and shares one line per place', () => {
+  const where = (id: string) => (id === 'pebble_perch' ? 'Fish in the park pond.' : 'Buy seeds.');
+  const inputs = [{ id: 'turnip', have: 1, need: 2 }, { id: 'pebble_perch', have: 0, need: 1 }, { id: 'potato', have: 0, need: 2 }, { id: 'carrot', have: 3, need: 1 }] as const;
+  expect(shortages(inputs, where)).toEqual([
+    { need: 'Need 1 \u00d7 turnip, 2 \u00d7 potato', from: 'Buy seeds.' },
+    { need: 'Need 1 \u00d7 pebble perch', from: 'Fish in the park pond.' },
+  ]);
+  expect(shortages([{ id: 'turnip', have: 2, need: 2 }], where)).toEqual([]);
 });

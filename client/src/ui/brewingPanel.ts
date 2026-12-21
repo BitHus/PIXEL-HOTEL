@@ -13,7 +13,7 @@ import { brewGarden, gardenInputs } from './brewGarden.ts';
 import './brewGarden.css';
 import { helpFold, iconBox, panelShell } from './panelShell.ts';
 import { rankName } from './rank.ts';
-import { cookTimeText, needChip, recipeCraving, shortText, vesselBar, type RecipeInput } from './cookingPanel.ts';
+import { cookTimeText, needChip, recipeCraving, recipeHead, shortageLines, shortText, vesselBar } from './cookingPanel.ts';
 import { moneyWords } from './moneyWord.ts';
 import { cropWarning, showCropHint } from './showFirst.ts';
 import type { SeenMap } from '@pixel-hotel/shared';
@@ -24,7 +24,7 @@ export interface BrewingHooks {
   skills?(): Bonuses;
   craved?(drink: BrewCard['id']): boolean;
   splicesFound?(): readonly string[];
-  ingredientHint?(inputs: readonly RecipeInput[]): string | null;
+  ingredientHint?(id: MaterialId): string | null;
   /** Start a brew of `drink` in the open barrel. */
   start(barrelUid: number, drink: BrewCard['id']): void;
   /** Collect the finished brew of the open barrel. */
@@ -123,17 +123,15 @@ export function createBrewingPanel(parent: HTMLElement, hooks: BrewingHooks, now
     const info = el('div', 'catalog-info');
     const owned = materials[c.id] ?? 0;
     info.append(rankName('div', 'catalog-name', owned > 0 ? `${d.name} (${owned})` : d.name, c.id));
+    info.append(needs, ...shortageLines(c.inputs, hooks.ingredientHint));
     if (hooks.craved?.(c.id)) info.append(recipeCraving(d.name));
     info.append(
-      el('div', 'catalog-sub', `${brewMugsOf(c.mugs, skills)} mugs, ${cookTimeText(brewMs(c.id, skills))}. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
-      needs,
+      el('div', 'catalog-sub', `${brewMugsOf(c.mugs, skills)} mugs. One mug is worth ${c.value} ${moneyWords()}.${d.tip > 0 ? ' Guests tip extra.' : ''}`),
     );
-    const hint = !c.can && hooks.ingredientHint?.(c.inputs);
-    if (hint) info.append(el('div', 'catalog-sub', hint));
     const b = textButton('Brew', () => uid !== null && hooks.start(uid, c.id), c.can ? 'primary' : '');
     b.disabled = !c.can;
     showCropHint(b, warning(d.inputs));
-    row.append(iconBox(materialIconUrl(c.id)), info);
+    row.append(recipeHead(c.id, brewMs(c.id, skills)), info);
     if (hooks.splicesFound && gardenInputs(c).length) row.append(gardenFold(c, hooks.splicesFound));
     row.append(b);
     if (!c.can) b.title = shortText(c.inputs); // S-6
