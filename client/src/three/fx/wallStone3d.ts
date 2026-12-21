@@ -44,9 +44,11 @@ function stone(g: CanvasRenderingContext2D, x: number, y: number, w: number, h: 
 /** Crypt masonry (wall sides): two courses per unit of big rounded blocks in the cool crypt blues, deep mortar, a few chips. */
 export function cryptStoneFace(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#181425';
+    // CAVES LOOK 22 DEC (R21-LOOK-W9): calm grey-blue stone, a soft lit edge and a shallower joint (the old bright rim on every block
+    // made a wall read as a blue grid); the mood's colour sits in the light, not in the stone.
+    g.fillStyle = '#1e1d2e';
     g.fillRect(0, 0, 32, 32);
-    const bodies = ['#46527a', '#404b72', '#4a5680', '#435078'];
+    const bodies = ['#474c64', '#43475e', '#4a4f68', '#454a62'];
     const courses: [number, number[]][] = [
       [0, [0, 13, 21]],
       [16, [6, 17, 27]],
@@ -55,34 +57,29 @@ export function cryptStoneFace(): THREE.CanvasTexture {
       for (let i = 0; i < cuts.length; i++) {
         const x0 = cuts[i]!;
         const x1 = i + 1 < cuts.length ? cuts[i + 1]! : cuts[0]! + 32;
-        stone(g, x0 + 1, y + 1, x1 - x0 - 1, 15, bodies[(i + y / 16) % bodies.length]!, '#6a7898', '#2c3350', '#181425', 32);
+        stone(g, x0 + 1, y + 1, x1 - x0 - 1, 15, bodies[(i + y / 16) % bodies.length]!, '#585e78', '#33364c', '#1e1d2e', 32);
       }
     }
-    g.fillStyle = '#2c3350';
-    for (let i = 0; i < 14; i++) g.fillRect(2 + Math.floor(rnd() * 28), 3 + Math.floor(rnd() * 26), 2, 1);
+    g.fillStyle = '#33364c';
+    for (let i = 0; i < 8; i++) g.fillRect(2 + Math.floor(rnd() * 28), 3 + Math.floor(rnd() * 26), 2, 1);
   });
 }
 
 /** Crypt wall cap: seamless rough flagstones seen from above (no cell rim), lighter than the sides (top-lit) but matte, never a glowing tile. */
 export function cryptCapTexture(): THREE.CanvasTexture {
   return pixelTexture(32, (g, rnd) => {
-    g.fillStyle = '#434e72';
+    // CAVES LOOK 22 DEC (R21-LOOK-W9): one step lighter than the side and greyer; two short worn joints instead of a full cross of
+    // seams with a lit lip (that cross repeated per cell and drew a grid over every wall run).
+    g.fillStyle = '#5a6079';
     g.fillRect(0, 0, 32, 32);
-    // Mottled stone, then a few seams that run across the cell edges (never an outline round the cell, so a run reads as one top).
-    g.fillStyle = '#3e4870';
-    for (let i = 0; i < 30; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2));
-    g.fillStyle = '#4c5880';
-    for (let i = 0; i < 16; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2, 1);
-    g.fillStyle = '#323a5c';
-    g.fillRect(0, 14, 32, 1);
-    g.fillRect(19, 0, 1, 14);
-    g.fillRect(8, 15, 1, 17);
-    // The seams' lit lip (top-left light): one pixel below and right of each seam.
-    g.fillStyle = '#505c84';
-    g.fillRect(0, 15, 8, 1);
-    g.fillRect(9, 15, 23, 1);
-    g.fillRect(20, 0, 1, 14);
-    g.fillRect(9, 16, 1, 16);
+    g.fillStyle = '#545a72';
+    for (let i = 0; i < 22; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2 + Math.floor(rnd() * 3), 1 + Math.floor(rnd() * 2));
+    g.fillStyle = '#626983';
+    for (let i = 0; i < 12; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), 2, 1);
+    g.fillStyle = '#4a4f68';
+    g.fillRect(3, 14, 12, 1);
+    g.fillRect(21, 4, 1, 9);
+    g.fillRect(24, 24, 5, 1);
   });
 }
 
@@ -122,8 +119,8 @@ export function mineRockFace(): THREE.CanvasTexture {
       }
     });
     // A thin warm earth seam and grit.
-    for (let x = 0; x < 32; x++) if (rnd() < 0.5) px(x, 19 + Math.round(Math.sin(x / 5) * 1.5), '#733e39');
-    for (let i = 0; i < 18; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), '#3e2731');
+    for (let x = 0; x < 32; x++) if (rnd() < 0.3) px(x, 19 + Math.round(Math.sin(x / 5) * 1.5), '#5a3a3c');
+    for (let i = 0; i < 8; i++) px(Math.floor(rnd() * 32), Math.floor(rnd() * 32), '#3e2731');
   });
 }
 
@@ -136,11 +133,11 @@ export function mineRockTop(): THREE.CanvasTexture {
       g.fillStyle = c;
       for (let i = 0; i < n; i++) g.fillRect(Math.floor(rnd() * 32), Math.floor(rnd() * 32), w, h);
     };
-    dots('#4a4050', 40, 3, 2);
-    dots('#7a6872', 26, 2, 1);
-    dots('#3e2731', 22, 1, 1);
-    dots('#3e5a3a', 8, 2, 1);
-    dots('#265c42', 5, 1, 1);
+    // CAVES LOOK 22 DEC (R21-LOOK-W10): fewer, broader marks (the cap was a salt-and-pepper of 100 dots); moss stays as a rare accent.
+    dots('#524656', 16, 4, 2);
+    dots('#6a5c68', 12, 2, 1);
+    dots('#463c4a', 8, 1, 1);
+    dots('#3e5a3a', 4, 2, 1);
   });
 }
 

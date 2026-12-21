@@ -142,7 +142,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
     count = pair.length;
     checkAfter = 0;
     pairLine.classList.toggle('done', count === 2);
-    fallback = blocked ?? (count === 2 ? 'Pair packed. Climb out' : count ? 'Find a different ore' : 'Try collecting 2 ore types');
+    fallback = blocked ?? (count === 2 ? 'Pair packed. Climb out' : count ? 'Find a different ore' : 'Find 2 ores');
     pairText.textContent = fallback;
     bearing.hidden = true;
     pairLine.replaceChildren(pairText, bearing);
@@ -250,8 +250,9 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
   const depthText = (): void => {
     // D4 L1: each depth's own name (shared/data/mineDepths.json).
     const name = mineDepthLook(shownFloor).name;
-    const line = deepestEver > shownFloor ? `Depth ${shownFloor}: ${name} · Deepest: ${deepestEver}` : `Depth ${shownFloor}: ${name}`;
-    const more = [tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
+    // CAVES LOOK 22 DEC (R21-LOOK-W10): the title is the depth and its name only; 'Deepest' folds with the counts (the lift card has it too).
+    const line = `Depth ${shownFloor}: ${name}`;
+    const more = [deepestEver > shownFloor ? `Deepest: ${deepestEver}` : null, tally, seam?.startsWith('seam at') && cart ? null : seam, cart].filter(Boolean).join(' · ');
     if (depthName.textContent !== line) depthName.textContent = line;
     const moreText = more ? ` · ${more}` : '';
     if (depthMore.textContent !== moreText) depthMore.textContent = moreText;
@@ -304,7 +305,7 @@ export function createMineHud3d(ui: HTMLElement, h: { potion(): void; ropeUp(): 
       }
       const text = active?.haul
         ? (active.haul.space === 'stack' ? 'Stack ' : 'Slot ') + getMaterialType(active.item).name + ' (' + active.steps.length + ')'
-        : active ? 'Trace ' + getMineBlock(kind).name + ' (' + active.steps.length + ')' : `Ore pair ${count}/2 · Dig ${getMineBlock(kind).name}`;
+        : active ? 'Trace ' + getMineBlock(kind).name + ' (' + active.steps.length + ')' : `Dig ${getMineBlock(kind).name}`;
       if (pairText.textContent !== text) pairText.textContent = text;
       // Project at the same height as the player so the arrow follows camera rotation.
       const cols = run.map.cols;
