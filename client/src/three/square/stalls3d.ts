@@ -15,6 +15,7 @@ import { bake, bakedGlow, bakedSolid, freeTemplate } from './squareBake.ts';
 import { cullDolls } from './squareQuadrants.ts';
 import { townCull } from './squareCull.ts';
 import { mergeDollShadows } from './dollShadows3d.ts';
+import { stallHero } from './stallHero3d.ts';
 import { festivalSignPose } from './squareFestival3d.ts';
 import { cooperGoods, curioGoods, masonGoods, parcelGoods, smithGoods, weaverGoods } from './stallGoods3d.ts';
 import { AWNING_BACK, AWNING_EDGE, AWNING_FRONT } from './stallAwning3d.ts';
@@ -76,8 +77,9 @@ function seedGoods(t: THREE.Object3D): void {
     cyl(t, 0.17, 0.17, 0.04, seed, x, top + 0.36, STALL_D - 0.5, 9);
   });
   // Shelf produce.
-  for (let i = 0; i < 6; i++) ball(t, 0.11, i % 2 ? 'cream' : 'rose', 0.4 + i * 0.25, 1.17, 0.24, 0);
-  for (let i = 0; i < 6; i++) ball(t, 0.1, i % 3 ? 'tan' : 'clay', 1.65 + i * 0.2, 1.16, 0.24, 0);
+  // 21 Dec: the small wares go back to half (the hero sack is the sign's answer, stallHero3d.ts)
+  for (let i = 0; i < 3; i++) ball(t, 0.11, i % 2 ? 'cream' : 'rose', 0.4 + i * 0.5, 1.17, 0.24, 0);
+  for (let i = 0; i < 3; i++) ball(t, 0.1, i % 3 ? 'tan' : 'clay', 1.65 + i * 0.4, 1.16, 0.24, 0);
   for (let i = 0; i < 5; i++) {
     const c = cyl(t, 0.05, 0.01, 0.34, 'orange', 0.5 + i * 0.12, 0.62, 0.28, 6);
     c.rotation.z = Math.PI / 2;
@@ -130,7 +132,7 @@ const CELL_W = SIGN_W * PX_PER + 16;
 const CELL_H = SIGN_H * PX_PER + 16;
 const EMBLEM_COLS = 4;
 /** One sign art pixel in world units (the old plaque was 0.029), the sign's size, its lean back and the old plaque's centre (the event board). */
-const SIGN_PX = 0.036;
+const SIGN_PX = 0.047; // 21 Dec: 1.3 x the old 0.036 (the board read at 30 px on the arrival zoom)
 const SIGN_WU = SIGN_W * SIGN_PX;
 const SIGN_HU = SIGN_H * SIGN_PX;
 const SIGN_LEAN = 0.32;
@@ -267,6 +269,7 @@ export function buildStalls(parent: THREE.Object3D, view: SquareView): Stalls3d 
     if (s.id === 'seed_barrow') seedGoods(tpl);
     else if (s.id === 'plank_peg') carpenterGoods(tpl);
     else GOODS[s.id]?.(tpl);
+    stallHero(tpl, s.id); // 21 Dec: ONE oversized ware (the sign's emblem as an object)
     const b = bake(tpl);
     // BOX NPCS 9 DEC: one bake, every good always (the old far bake made goods pop in and out as you walked; the camera is orthographic,
     // so a stall far from you is no smaller on screen).

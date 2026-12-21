@@ -18,6 +18,7 @@ import { castleBraziers } from './castleFront3d.ts';
 import { bakedGlow } from './squareBake.ts';
 import { outskirtHouses } from './townOutskirts.ts';
 import { ringOn } from './outerRing3d.ts';
+import { keptLamps } from './lampKeep.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { lampLevel, lampOrder, stepLampRound, type LampRound } from './joys2.ts';
 
@@ -82,9 +83,11 @@ export function housePools(b: { col: number; row: number; w: number; d: number; 
 /** Every pool of the town (pure, no randomness): lamps, windows, stalls, the fountain, the two big doors. */
 export function nightPools(scene: SquareScene): Pool[] {
   const out: Pool[] = [];
+  const lit = keptLamps(scene);
   for (const it of scene.items) {
-    if (it.typeId === 'square_lamp') out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 0.15, w: 5.4, d: 5.4, rgb: LAMP, k: 0.85 });
-    else if (it.typeId === 'square_stall') out.push({ kind: 'stall', x: it.x / U, z: it.y / U + 0.7, w: 4.2, d: 2.8, rgb: HEARTH, k: 0.62 });
+    if (it.typeId === 'square_lamp') {
+      if (lit.has(it)) out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 0.15, w: 5.4, d: 5.4, rgb: LAMP, k: 0.85 });
+    } else if (it.typeId === 'square_stall') out.push({ kind: 'stall', x: it.x / U, z: it.y / U + 0.7, w: 4.2, d: 2.8, rgb: HEARTH, k: 0.62 });
   }
   TOWN.buildings.forEach((b, i) => out.push(...housePools(b, i)));
   const f = fountainRect();
@@ -158,7 +161,8 @@ export function puddlePools(scene: SquareScene, free: (c: number, r: number) => 
     if (!free(c, r) || !free(c + 1, r) || !free(c, r + 1)) continue;
     out.push({ kind: 'lamp', x: c + 0.5 + hash(tries, 9) * 0.6, z: r + 0.5 + hash(tries, 11) * 0.6, w: 1.5 + hash(tries, 13) * 1.1, d: 0.9 + hash(tries, 17) * 0.6, rgb: [0.55, 0.7, 0.95], k: 0.5 });
   }
-  for (const it of scene.items) if (it.typeId === 'square_lamp') out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 1.4, w: 0.7, d: 2.6, rgb: LAMP, k: 0.9 });
+  const litLamps = keptLamps(scene);
+  for (const it of scene.items) if (it.typeId === 'square_lamp' && litLamps.has(it)) out.push({ kind: 'lamp', x: it.x / U, z: (it.y - BUILD_CELL / 2) / U + 1.4, w: 0.7, d: 2.6, rgb: LAMP, k: 0.9 });
   return out;
 }
 

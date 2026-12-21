@@ -91,16 +91,29 @@ export function awning(t: THREE.Object3D, W: number, shape: AwningShape, cloth: 
   }
 }
 
-/** Midwinter: the snow lying on a canopy of this shape (a white panel a little above the cloth, back half only on the steep shapes). */
+/** Midwinter: the snow on a canopy is a NARROW RIM along the ridge / back edge (21 Dec, look 4c): at most about a third of the cloth, so the stripes
+ * and the awning colour stay the way to know a stall. */
 export function awningSnow(t: THREE.Object3D, W: number, shape: AwningShape): void {
+  const lerp = (a: [number, number], b: [number, number], k: number): [number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  const rim = (a: [number, number], b: [number, number], k0: number, k1: number, x0 = 0.03, x1 = W - 0.03): void => {
+    const p0 = lerp(a, b, k0);
+    const p1 = lerp(a, b, k1);
+    panel(t, x0, x1, p0[0], p0[1], p1[0], p1[1], 'white', 0.05);
+  };
   if (shape === 'sail') {
     for (let i = 0; i < 6; i += 2) {
       const [a, b] = awningProfile('sail', i + 0.5, 6) as [[number, number], [number, number]];
-      panel(t, (W / 6) * i + 0.03, (W / 6) * (i + 2) - 0.03, a[0], a[1], (a[0] + b[0]) * 0.6, a[1] + (b[1] - a[1]) * 0.6, 'white', 0.05);
+      rim(a, b, 0, 0.3, (W / 6) * i + 0.03, (W / 6) * (i + 2) - 0.03);
     }
     return;
   }
   const pts = awningProfile(shape, 0, 6);
-  const last = shape === 'lean' ? pts.length - 1 : pts.length - 2;
-  for (let k = shape === 'tilt' ? 1 : 0; k < last; k++) panel(t, 0.03, W - 0.03, pts[k]![0], pts[k]![1], pts[k + 1]![0], pts[k + 1]![1], 'white', 0.05);
+  if (shape === 'lean') rim(pts[0]!, pts[1]!, 0, 0.3);
+  else if (shape === 'gable') {
+    rim(pts[0]!, pts[1]!, 0.6, 1);
+    rim(pts[1]!, pts[2]!, 0, 0.4);
+  } else {
+    rim(pts[1]!, pts[2]!, 0.4, 1);
+    rim(pts[2]!, pts[3]!, 0, 0.6);
+  }
 }

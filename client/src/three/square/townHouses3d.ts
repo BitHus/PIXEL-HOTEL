@@ -250,7 +250,6 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   }
   // The lit grille in the head: warm glass behind two iron bars.
   plate(p, 0.24, 0.16, warm, 0, head + 0.1, d + 0.008);
-  plate(p, 0.025, 0.16, 'night', 0, head + 0.1, d + 0.012);
   plate(p, 0.24, 0.025, 'night', 0, head + 0.165, d + 0.012);
   // The step: a stone tread at the door and a wider one under it, out over the doorstep flags.
   openBox(p, 1.5, 0.05, 0.5, 'tan', 0, 0, front + 0.25);
@@ -275,6 +274,8 @@ function tavernFront(p: THREE.Object3D, w: number, wallH: number, front: number,
   }
   // Lanterns either side of the door, the name plaque over it on a walnut board with gold corner studs.
   for (const s of [-1, 1]) wallLantern(p, s * 0.98, 1.08, front);
+  // 21 Dec BRAND (one tavern front through the chain): the ONE crimson banner beside the door, as on the title, the land and the map.
+  plate(p, 0.4, 0.9, 'crimson', 1.5, 0.28, front + 0.06);
   const P = TAVERN_PLAQUE;
   shell(p, P.w + 0.14, P.h + 0.14, 0.06, 'walnut', P.x, P.y - P.h / 2 - 0.07, front + P.out - 0.035);
   for (const s of [-1, 1]) {

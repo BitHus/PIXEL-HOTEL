@@ -16,6 +16,7 @@
 // SQ1 PLAZA DRESS (docs/PLAN-SQUARE-POLISH.md): the fountain is the wide two-tier one with a sit rim (fountain3d.ts); the lamp posts are
 // 4-sided (open post and glass, a pyramid roof: half the triangles) in dusk iron, and only the 8 PLAZA lamps carry a banner; the flower
 // beds' flowers are plates. Paid for inside the slice: the phone's worst window stays within +0.3k (squareTris.test.ts).
+import { keptLamps } from './lampKeep.ts';
 import * as THREE from 'three';
 import {
   BUILD_CELL, canalCells, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
@@ -119,6 +120,12 @@ function lampPost(p: THREE.Object3D, x: number, z: number, banner: LampBanner | 
   tube(p, 0.12, 0.1, 0.27, mat('gold', 1.6), x, 2.13, z, 4);
   cone(p, 0.22, 0.2, 'dusk', x, 2.4, z, 4);
   cone(p, 0.05, 0.1, 'dusk', x, 2.58, z, 4);
+}
+
+/** An unlit lamp post: the stone foot and a short iron post (keeps the blocked cell readable, 2 small solids). */
+function stubPost(p: THREE.Object3D, x: number, z: number): void {
+  shell(p, 0.32, 0.16, 0.32, 'slate', x, 0, z);
+  tube(p, 0.07, 0.08, 0.7, 'dusk', x, 0.16, z, 4);
 }
 
 /** SQ6: a plaza lamp's banner: a festival hangs its own; the plain town's cloth follows the season. */
@@ -268,10 +275,15 @@ export function buildSquareWorld(room: Room): World {
   // SH14 dressing: flower beds with low fences and lamp posts (with a banner on the ring-road ones) where the square data puts them.
   const lamps: { x: number; z: number }[] = [];
   let banners = 0;
+  const lit = keptLamps(scene);
   for (const it of scene.items) {
     if (it.typeId === 'square_lamp') {
       const x = it.x / U;
       const z = (it.y - BUILD_CELL / 2) / U;
+      if (!lit.has(it)) {
+        stubPost(t, x, z); // 21 Dec: half of the posts stay as a short unlit stone post (lampKeep.ts)
+        continue;
+      }
       lamps.push({ x, z });
       // SQ1: only the plaza's lamps carry a banner (they frame the fountain); the street lamps stay plain.
       lampPost(t, x, z, onPlaza(Math.floor(x), Math.floor(z)) ? seasonBanner(fest, banners++) : null, snowy);

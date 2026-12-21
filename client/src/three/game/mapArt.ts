@@ -8,7 +8,7 @@ import { PALETTE } from '@pixel-hotel/shared';
 const P = (i: number): string => PALETTE[i] ?? '#ff00ff';
 /** Endesga 32 by role (indexes into the shared PALETTE). */
 const E = {
-  red1: P(0), orange1: P(1), parch: P(2), tan: P(3), brown1: P(4), brown2: P(5), ink: P(6), wine: P(7), red: P(8), orange: P(9), gold: P(10),
+  red1: P(0), plum: P(27), plum1: P(24), orange1: P(1), parch: P(2), tan: P(3), brown1: P(4), brown2: P(5), ink: P(6), wine: P(7), red: P(8), orange: P(9), gold: P(10),
   yellow: P(11), green: P(12), green2: P(13), green3: P(14), blue2: P(16), blue: P(17), cyan: P(18), white: P(19), grey1: P(20), grey2: P(21),
   grey3: P(22), grey4: P(23), black: P(25), rose: P(29), skin: P(30), skin2: P(31),
 };
@@ -63,8 +63,8 @@ function sprite(w: number, h: number, draw: (x: Ctx) => void, lined = true): HTM
 const DRAW: Record<MapArt, () => HTMLCanvasElement | null> = {
   tavern: () => sprite(22, 20, (x) => {
     R(x, 14, 0, 3, 5, E.grey3); R(x, 14, 0, 1, 5, E.grey2);
-    for (let i = 0; i < 8; i++) R(x, 7 - i, 2 + i, 8 + 2 * i, 1, i < 3 ? E.red : E.red1);
-    R(x, 0, 10, 22, 1, E.wine);
+    for (let i = 0; i < 8; i++) R(x, 7 - i, 2 + i, 8 + 2 * i, 1, i < 3 ? E.plum : E.plum1);
+    R(x, 0, 10, 22, 1, E.ink); R(x, 20, 11, 1, 6, E.red);
     R(x, 2, 11, 18, 9, E.brown1); R(x, 2, 11, 2, 9, E.orange1); R(x, 2, 14, 18, 1, E.brown2); R(x, 2, 17, 18, 1, E.brown2);
     R(x, 9, 15, 4, 5, E.brown2); R(x, 4, 12, 4, 3, E.gold); R(x, 14, 12, 4, 3, E.gold); R(x, 4, 12, 1, 1, E.yellow); R(x, 14, 12, 1, 1, E.yellow);
   }),
