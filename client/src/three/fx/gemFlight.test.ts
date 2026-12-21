@@ -12,10 +12,11 @@ afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
 function setup(reduced = false, payJuice = true) {
   vi.useFakeTimers();
   const chips: { background?: string; imageRendering?: string }[] = [];
+  const sprites: { className?: string; style: { transform?: string } }[] = [];
   function element(tag: string) {
     const style = {};
     if (tag === 'i') chips.push(style);
-    return { style, isConnected: true, appendChild() {}, append() {} };
+    return { style, isConnected: true, appendChild(n: { className?: string; style: object }) { if (n.className === 'money-chip') sprites.push(n); }, append() {} };
   }
   vi.stubGlobal('document', { hidden: false, createElement: element, body: element('body') });
   vi.stubGlobal('window', globalThis);
@@ -28,7 +29,7 @@ function setup(reduced = false, payJuice = true) {
   const image = { setAttribute: vi.fn() }, hop = vi.fn(), amounts: number[] = [];
   fly.onLand(gemLanding(image, () => {}, hop, () => reduced));
   fly.onLand(n => { if (n) amounts.push(n); });
-  return { fly, image, hop, chips, amounts };
+  return { fly, image, hop, chips, amounts, sprites };
 }
 const head = { x: 150, y: 380 };
 
@@ -106,4 +107,22 @@ it('G4 arrive: a gem that reached the character pops the pill at once: no sprite
   expect(image.setAttribute).toHaveBeenLastCalledWith('href', gemCrystalUrl(1));
   fly.arrive(0.5);
   expect(amounts).toEqual([50]);
+});
+
+it('G4: a guest payment flies to the character, never up to the pill; the pill counts when it gets there', () => {
+  const { fly, sprites, amounts, hop } = setup();
+  const me = { x: 60, y: 600 };
+  fly.fly(head, 10, 0, { to: () => me });
+  let last = { x: 0, y: 0 };
+  for (let t = 0; t < 1500; t += 16) {
+    vi.advanceTimersByTime(16);
+    if (!fly.spritesInAir()) break;
+    const [, x, y] = /translate\((-?\d+)px, (-?\d+)px\)/.exec(sprites[0]!.style.transform!)!;
+    last = { x: Number(x), y: Number(y) };
+    expect(last.y).toBeGreaterThan(250); // the pill is at y 28
+  }
+  expect(Math.hypot(last.x - me.x, last.y - me.y)).toBeLessThan(20);
+  expect(amounts).toEqual([10]);
+  expect(hop).toHaveBeenCalledWith(10);
+  expect(fly.pending()).toBe(0);
 });

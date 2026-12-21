@@ -76,3 +76,5 @@
   box-shadow: none;
 }
 #ui .stage3d[data-folded="true"] .stage3d-tips.btn { margin: 0; }
+/* TESTER 21 DEC #3: a guest's '+10 Guest paid' (fx/moneyFly3d.ts, a layer over the page) never prints over a New card; the pill still counts up. */
+body:has(.stage3d:not([hidden]):not([data-folded='true'])) .money-fly-layer { visibility: hidden; }

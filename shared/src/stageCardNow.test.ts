@@ -2,14 +2,15 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import { STAGE_CARD_AFTER_SERVED, STAGE_CARD_GAP_MS, STAGE_CARD_GUIDE_QUIET_MS } from './config/staging.ts';
+import { FIRST_GUESTS_PATIENT } from './config.ts';
 import { type StageCardMoment, stageCardNow } from './staging.ts';
 
 const calm: StageCardMoment = { now: 1_000_000, lastAt: null, guideOn: false, served: 5, orderWaiting: false, busy: false };
 
 describe('stageCardNow', () => {
-  it('the gap is a few minutes and the guide only holds cards until the first pour', () => {
+  it('the gap is a few minutes and the guide only holds cards until the first shift is done', () => {
     expect(STAGE_CARD_GAP_MS).toBeGreaterThanOrEqual(60_000);
-    expect(STAGE_CARD_AFTER_SERVED).toBe(1);
+    expect(STAGE_CARD_AFTER_SERVED).toBe(FIRST_GUESTS_PATIENT);
   });
   it('shows the first card when nothing is going on', () => {
     expect(stageCardNow(calm)).toBe(true);
@@ -18,9 +19,12 @@ describe('stageCardNow', () => {
     expect(stageCardNow({ ...calm, orderWaiting: true })).toBe(false);
     expect(stageCardNow({ ...calm, busy: true })).toBe(false);
   });
-  it('the guide holds cards back only until the first pour is served (never starve)', () => {
+  it('the guide holds cards back only until the first shift is done: three served, nobody at a table (never starve)', () => {
     expect(stageCardNow({ ...calm, guideOn: true, served: 0 })).toBe(false);
-    expect(stageCardNow({ ...calm, guideOn: true, served: 1 })).toBe(true);
+    expect(stageCardNow({ ...calm, guideOn: true, served: 2 })).toBe(false);
+    expect(stageCardNow({ ...calm, guideOn: true, served: 3 })).toBe(true);
+    expect(stageCardNow({ ...calm, guideOn: true, served: 3, guestsSeated: true })).toBe(false);
+    expect(stageCardNow({ ...calm, guestsSeated: true })).toBe(true); // the guide is over: a full tavern never blocks cards for good
     expect(stageCardNow({ ...calm, guideOn: false, served: 0 })).toBe(true);
   });
   it('one card per gap, counted from the last Got it (never flood)', () => {

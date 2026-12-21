@@ -1,6 +1,6 @@
 // W6 POND through the GameAPI: fishStart in the realm only from the pond's bank, with the pond's longer bite wait; the lake rules otherwise.
 import { describe, expect, it } from 'vitest';
-import { createNewPlayer, decodeRealm, FISH_WAIT_MAX_MS, nearestPondCast, pondOf, REALM_POND_WAIT_MULT, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
+import { createNewPlayer, giveBasicTools, decodeRealm, FISH_WAIT_MAX_MS, nearestPondCast, pondOf, REALM_POND_WAIT_MULT, saveKey, seededRng, toSaveText, type GameState } from '@pixel-hotel/shared';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 
@@ -9,7 +9,7 @@ const clock = (): number => t;
 
 function open() {
   const s: GameState = { ...createNewPlayer(undefined, 0), playerCreated: true };
-  const storage = memoryStorage({ [saveKey()]: toSaveText(s, 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(s), 0) });
   return LocalGameAPI.open(storage, clock, seededRng(3)).api;
 }
 

@@ -8,7 +8,7 @@ import {
   TREE_HITS,
   TREE_REGROW_MS,
   applyChange,
-  createNewPlayer,
+  createNewPlayer, giveBasicTools,
   nearestCastSpot,
   saveKey,
   seededRng,
@@ -34,7 +34,7 @@ function fresh(extra: Partial<GameState> = {}): GameState {
 }
 
 function open(state: GameState, seed = 4) {
-  const storage = memoryStorage({ [saveKey()]: toSaveText(state, 0) });
+  const storage = memoryStorage({ [saveKey()]: toSaveText(giveBasicTools(state), 0) });
   return { storage, api: LocalGameAPI.open(storage, clock, seededRng(seed)).api };
 }
 

@@ -10,6 +10,8 @@
   },
   "_landDoor": "W8 YOUR LAND + FH-B LAND CHAPTER (15 Dec): the land is reached by the tavern's garden door (in the kitchen's back wall; for everyone while LAND_DOOR_ENABLED): the card line + hint of a land step while the player is indoors (the guide mark stands on that door). text at most 8 words.",
   "landDoor": {"text":"Walk through the garden door in the kitchen","hint":"The garden door is the glowing ring in the kitchen's back wall: walk through it, your land is right outside. Your ale brews meanwhile."},
+  "_landPark": "TESTER 21 DEC: a land step while the player stands in the town park (no garden door there). text at most 8 words.",
+  "landPark": {"text":"Go back to the square, then your tavern","hint":"Walk out by the south gate and into your tavern, or tap Worlds and pick Your tavern. The garden door to your land is in its kitchen."},
   "steps": [
     {"id":"walk","text":"Tap the floor to walk","target":{"kind":"cell","where":"near_avatar"},"force":true,"skippable":true,"percent":2,"gift":null,"hint":"Tap free floor: you walk there.","needs":[],"event":"walk"},
     {"id":"turn","text":"Twist two fingers to turn the view","target":{"kind":"cell","where":"near_avatar"},"force":false,"skippable":true,"percent":2.5,"gift":null,"hint":"Turn the room to see every corner.","needs":["walk"],"event":"view_turned"},

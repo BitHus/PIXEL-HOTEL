@@ -241,6 +241,15 @@
 #ui:has(.panel:not([hidden]), .gm3d-back:not([hidden]), .evp3d:not([hidden])) .mw-pill,
 body.in-realm3d #ui .mw-pill, body.in-mine3d #ui .mw-pill, body.in-crypt3d #ui .mw-pill { opacity: 0; pointer-events: none; }
 
+/* TESTER 21 DEC #2 (360 px: the pill lay over the guide's words): it waits until the first guest is served (#ui.g2-focus, one thing at a
+   time); after that, while the guide pill shows on a phone, it is only its ticket on a 44 px disc (the guide keeps 72 px free there). */
+#ui.g2-focus .mw-pill { display: none; }
+@media (max-width: 600px) {
+  #ui:has(.g2:not([hidden])) .mw-pill { grid-template-columns: 24px; grid-template-rows: 24px; justify-content: center; align-content: center; box-sizing: border-box; width: 44px; height: 44px; padding: 0; }
+  #ui:has(.g2:not([hidden])) .mw-pill-icon { grid-row: 1; }
+  #ui:has(.g2:not([hidden])) .mw-pill-words, #ui:has(.g2:not([hidden])) .mw-pill-days { display: none; }
+}
+
 /* SHOP VIEW 21 DEC: the stall block is compact: seller + tickets on one row, rows with the count beside the name, the Trade button 44 px. */
 #ui .midwinter-panel .mw-stall { margin: 8px 0 4px; padding: 8px; gap: 4px; }
 #ui .midwinter-panel .mw-stall-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
