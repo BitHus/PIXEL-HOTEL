@@ -2,6 +2,7 @@
 // paint mode, the Room panel and the lakeside. The tavern, the cellar, the lakeside and the farm register their place here. No rules here.
 import type * as THREE from 'three';
 import type { GameAPI, Room } from '@pixel-hotel/shared';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -61,6 +62,8 @@ export interface Rooms3dHooks {
   enterRealm(): Promise<boolean>;
   /** The bag, wallet and HUD follow (inventory3d refresh). */
   refresh(): Promise<void>;
+  /** SURPRISE LADDER V5: shows a chest landed from the fishing line (fx/surpriseOpen3d.ts). */
+  surprise?(r: OpenRequest): void;
   /** Painting hides the hotbar like placing. */
   setPlacing(on: boolean): void;
   /** CS1 THE CASTLE SQUARE (flag on): its stall buys and the HUD switch. */
@@ -152,6 +155,7 @@ export function setupRooms3d(h: Rooms3dHooks) {
   const toTown = places.leavePark();
   const lake = setupLake3d({
     api, ui, scene: h.scene, me, toast, popups: h.popups, afterChange: () => void h.refresh(), ...(toTown ? { toTown } : {}),
+    ...(h.surprise ? { surprise: h.surprise } : {}),
     toolTaken: async (slot) => {
       await h.refresh();
       if (slot === 'rod' && view.room.kind === 'lakeside') h.placeTool?.('lakeside', true); // the new rod goes straight into the hand

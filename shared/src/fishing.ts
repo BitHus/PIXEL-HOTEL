@@ -27,6 +27,7 @@ import {
   FISH_BOX_MAX_SPEED,
   FISH_EARLY_LOCK_MS,
   FISH_FIGHT,
+  FISH_FIGHT_ENABLED,
   FISH_GRAVITY,
   FISH_REEL,
   FISH_REEL_FULL,
@@ -44,6 +45,7 @@ import {
   FISH_WAIT_MAX_MS,
   FISH_WAIT_MIN_MS,
 } from './config.ts';
+import type { SurpriseTier } from './config/surprise.ts';
 import { fishWeightG } from './fishWeight.ts';
 import { type FightStyle, sessionFightStyle, slackDrain, tensionStep, tensionTap } from './fishFight.ts';
 import { BASE_CATCH_TYPES, getCatchType, type CatchType } from './fish.ts';
@@ -71,7 +73,8 @@ export type FishEvent =
   | { t: 'bite' }
   /** Hooked in time: the reel starts. F2: `perfect` = hooked within the session's perfectMs of the dip (the bar starts higher). */
   | { t: 'hooked'; perfect?: true }
-  | { t: 'caught'; id: string; rank: Rank; cm: number | null }
+  /** `chest` (fishChest.ts): not the catch but a ladder chest of this tier came up; `id` is then not banked. */
+  | { t: 'caught'; id: string; rank: Rank; cm: number | null; chest?: SurpriseTier }
   /** D3: `snapped` = the line tension reached full (held through a strain move). */
   | { t: 'escaped'; snapped?: true }
   | { t: 'missed' }
@@ -134,6 +137,10 @@ export interface FishSession {
    *  (1 = the line snaps). */
   fight?: FightStyle;
   tension?: number;
+  /** SURPRISE LADDER V5 (fishChest.ts, set by the API at the cast): a chest of this tier is on the line INSTEAD of the catch (`rank` is
+   *  then the chest's reel rank, `cm` null); `chestFirst` = the player's first fishing chest (fixed contents). */
+  chest?: SurpriseTier;
+  chestFirst?: true;
   /** ms in the reel (a reel over FISH_REEL_MAX_MS is lost). */
   reelMs: number;
   timeMs: number;
@@ -241,7 +248,8 @@ function hook(s: FishSession): void {
   s.fishMood = 'swim';
   s.fishVel = 0;
   // D3: the fight style of what is on the line (the catch is known here, also when a caller set catchId after the cast).
-  const fight = sessionFightStyle(s.catchId);
+  // V5: a chest never darts or dives: it is a dead weight (the HEAVY pull).
+  const fight = s.chest ? (FISH_FIGHT_ENABLED ? 'heavy' : undefined) : sessionFightStyle(s.catchId);
   if (fight) {
     s.fight = fight;
     s.tension = 0;
@@ -467,7 +475,7 @@ function tick(s: FishSession, rng: Rng): void {
       finish(s, 'escaped', { t: 'escaped', snapped: true });
     } else if (s.fill >= FISH_REEL_FULL) {
       s.fill = FISH_REEL_FULL;
-      finish(s, 'caught', { t: 'caught', id: s.catchId, rank: s.rank, cm: s.cm });
+      finish(s, 'caught', { t: 'caught', id: s.catchId, rank: s.rank, cm: s.cm, ...(s.chest ? { chest: s.chest } : {}) });
     } else if (s.fill <= 0) {
       s.fill = 0;
       finish(s, 'escaped', { t: 'escaped' });
@@ -532,7 +540,7 @@ export type CatchRecord = 'first' | 'record' | null;
 
 /** bankCatch plus whether it set a record (FISH RECORDS). Records are display only: no payout reads them. */
 export function bankCatchResult(state: GameState, s: FishSession, at: number, rng: Rng, opts: { noGems?: boolean; realm?: boolean } = {}): { state: GameState; record: CatchRecord } | null {
-  if (s.outcome !== 'caught') return null;
+  if (s.outcome !== 'caught' || s.chest) return null; // V5: a chest on the line is paid by fishChest.ts landFishChest, never as a fish
   const type = getCatchType(s.catchId);
   // Gems (step BG4): by the rank of the catch.
   // LW2: a catch in realm water (opts.realm) carries ' @realm' in its note (the land fishing job counts those).

@@ -11,7 +11,7 @@ import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './ba
 import * as THREE from 'three';
 import type { NeededTool } from '@pixel-hotel/shared';
 import {
-  AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
+  AXE_COOLDOWN_MS, bandOdds, getSurpriseSource, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
 } from '@pixel-hotel/shared';
 import { audio3d } from '../audio/audio3d.ts';
@@ -40,6 +40,9 @@ import { PARK_SEAT_Y, type ParkSeat } from '../outdoors/parkPlan.ts';
 import { onlineLinks } from '../online/onlineLinks.ts';
 import { reelFeedback } from '../../lakeside/lakeFeel.ts';
 import { createFishWater, createSplash } from './fishWater3d.ts';
+import type { OpenRequest } from '../fx/surpriseOpen3d.ts';
+import { type Carrier3d, createCarrier3d } from '../fx/surpriseCarrier3d.ts';
+import { CHEST_BEHIND, CHEST_DIP, CHEST_REEL_NOTE, CHEST_SHADOW, CHEST_SUNK, CHEST_WAIT_NOTE, chestColor, chestLostText, chestRank, chestReelText } from './fishChestLook.ts';
 import { createBiteMark } from './biteMark3d.ts';
 import { createFishLeap } from './fishLeap3d.ts';
 import { createFishLine } from './fishLine3d.ts';
@@ -88,6 +91,8 @@ export interface Lake3dHooks {
   toTown?(): void;
   /** Same destination as the tavern pin on the travel map. */
   toTavern?(): void;
+  /** SURPRISE LADDER V5: a chest landed from the line goes to the shared opening (fx/surpriseOpen3d.ts). */
+  surprise?(r: OpenRequest): void;
 }
 
 const yawTo = (from: Point, to: Point): number => Math.atan2(to.x - from.x, to.y - from.y);
@@ -279,6 +284,15 @@ export function setupLake3d(h: Lake3dHooks) {
   const leap = createFishLeap();
   fishGroup.add(leap.group);
   let rod: RodSpring = { x: 0, v: 0 };
+  // SURPRISE LADDER V5: the chest on this line, riding under the bobber in the reel (its tier shows before it opens).
+  let chest3d: Carrier3d | null = null;
+  let chestAge = 0;
+  const dropChest = (): void => {
+    if (!chest3d) return;
+    fishGroup.remove(chest3d.root);
+    chest3d.dispose();
+    chest3d = null;
+  };
   let lastLeapAt = -1e9;
   let wakeMs = 0;
   const RING_WHITE = new THREE.Color(0xffffff);
@@ -389,6 +403,8 @@ export function setupLake3d(h: Lake3dHooks) {
     redNote = false;
     diveDip = 0;
     bead.visible = false;
+    dropChest();
+    bar.chest(null);
     me.c.bendHeld(null, 0);
     rod = { x: 0, v: 0 };
     me.c.hold(null);
@@ -490,11 +506,14 @@ export function setupLake3d(h: Lake3dHooks) {
       bar.set('wait', s.rank);
       // FISHING 10 Dec: the fish that will come (its shadow's size and shimmer) and the pond's Book tally (the lake only: realm water
       // has its own table and its own hint).
-      water.castLook(shadowLength(s.cm), shadowShimmers(s.rank) ? (PALETTE[RANK_COLORS[s.rank]] ?? null) : null);
+      if (s.chest) water.castLook(CHEST_SHADOW[s.chest], chestColor(s.chest), true); // V5: a square shadow, in the tier colour above Bronze
+      else water.castLook(shadowLength(s.cm), shadowShimmers(s.rank) ? (PALETTE[RANK_COLORS[s.rank]] ?? null) : null);
+      dropChest();
+      bar.chest(s.chest ?? null, s.chest ? chestReelText(s.chest) : '');
       shadowFrom = openWaterSide();
       prevMood = undefined;
       landWord = inPond ? null : castWord(s);
-      bar.note(roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
+      bar.note(s.chest ? CHEST_WAIT_NOTE : roundLine ? threeCastWait(roundLine) : inPond ? '' : weighLine || (weighDone && gen % 2 === 1 ? weighDone : tallyLine)); // F-C: next week's fish every other cast once done
       castAge = 0;
       nibbled = false;
       nibbleAge = 1e9;
@@ -570,7 +589,23 @@ export function setupLake3d(h: Lake3dHooks) {
     return { fishPos: mix(p.fishPos, c.fishPos), boxPos: mix(p.boxPos, c.boxPos), boxSize: c.boxSize, fill: mix(p.fill, c.fill) };
   };
 
-  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn']): void => {
+  /** SURPRISE LADDER V5: a landed chest opens beside the angler with the shared opening and card (the rules already paid it). */
+  const openChest = (g: NonNullable<FishUpdate['surprise']>): void => {
+    const src = getSurpriseSource(g.source);
+    me.c.gesture('cheer', 900);
+    haptic('catch');
+    h.surprise?.({
+      mode: src.mode, tier: g.tier, carrier: src.carrier, theme: src.theme, loot: g.loot, odds: bandOdds(src), first: g.first,
+      had: { seen: (id) => g.seenBefore.includes(id), owned: (id) => g.ownedBefore.includes(id) },
+      owned: new Set(g.ownedBefore),
+      at: null,
+    });
+    if (!h.surprise) toast(`${chestReelText(g.tier).split('!')[0]} landed!`);
+    void readBook();
+    h.afterChange();
+  };
+
+  const apply = (s: FishSession, caught: FishUpdate['caught'], baitBack?: string, weighIn?: FishUpdate['weighIn'], chestLeft = 0): void => {
     session = s.phase === 'done' ? null : s;
     const round = s.phase === 'done' ? finishRound(caught) : null;
     const progress = round ? ' · ' + threeCastText(round) : '';
@@ -581,7 +616,7 @@ export function setupLake3d(h: Lake3dHooks) {
       curAt = performance.now();
       audio3d.reel(s.fill);
     }
-    if (s.phase !== 'reel') bar.set(s.phase, s.rank);
+    if (s.phase !== 'reel') bar.set(s.phase, s.chest ? chestRank(s.chest) : s.rank);
     // FISHING 10 Dec: a new burst in the reel is a tug on the line (a light buzz).
     if (s.phase === 'reel') {
       // D3: every strain move buzzes in its own weight (a dash a tick, a heavy pull longer, a dive the hardest).
@@ -637,7 +672,13 @@ export function setupLake3d(h: Lake3dHooks) {
           word.show('perfect', at); // F2
           feelBlink('strike'); // D18 T10: a cool flash and a blink of slow motion on a perfect strike
         }
-        reelLine = reelNote(s.rank, s.fishPower ?? 1, s.fight);
+        reelLine = s.chest ? CHEST_REEL_NOTE : reelNote(s.rank, s.fishPower ?? 1, s.fight);
+        if (s.chest && !chest3d) {
+          // V5: the chest comes up under the bobber, in its tier's own shape.
+          chest3d = createCarrier3d('chest', s.chest);
+          chestAge = 0;
+          fishGroup.add(chest3d.root);
+        }
         bar.note(reelLine);
         haptic('tug');
       } else if (e.t === 'nibble') {
@@ -653,19 +694,20 @@ export function setupLake3d(h: Lake3dHooks) {
         splash.burst(at, 1.4);
         ringAge = 0;
         ringKind = 'wide';
-        (ring.material as THREE.MeshBasicMaterial).color.set(e.rank === 'common' ? '#ffffff' : (PALETTE[RANK_COLORS[e.rank]] ?? '#ffffff'));
+        (ring.material as THREE.MeshBasicMaterial).color.set(e.chest ? (chestColor(e.chest) ?? '#ffffff') : e.rank === 'common' ? '#ffffff' : (PALETTE[RANK_COLORS[e.rank]] ?? '#ffffff'));
         fishGroup.updateWorldMatrix(true, false);
         const hand = fishGroup.worldToLocal(me.c.root.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.7, 0)));
         if (e.cm !== null) leap.landed({ x: at.x, y: target?.y ?? at.y, z: at.z }, hand, shadowLength(e.cm), e.rank);
-        audio3d.fishCue('landed', 0, e.rank);
+        audio3d.fishCue('landed', 0, e.chest ? chestRank(e.chest) : e.rank);
       } else if (e.t === 'escaped') {
         rod.v += rodKick('escaped');
         splash.burst(at, e.snapped ? 1 : 0.6);
         if (e.snapped) haptic('hurt');
-        toast(escapeText(s, e.snapped === true, baitBack !== undefined) + progress, retryAction(round)); // F-E: the one that got away; BAIT KEPT
+        if (s.chest) toast(chestLostText(s.chest, e.snapped ? 'snapped' : 'escaped', chestLeft) + progress, retryAction(round)); // V5: nothing lost
+        else toast(escapeText(s, e.snapped === true, baitBack !== undefined) + progress, retryAction(round)); // F-E: the one that got away; BAIT KEPT
       } else if (e.t === 'missed') {
         mark.show(false);
-        toast('Too slow: the bobber came back up.' + progress, retryAction(round));
+        toast((s.chest ? chestLostText(s.chest, 'missed', chestLeft) : 'Too slow: the bobber came back up.') + progress, retryAction(round));
       }
       else if (e.t === 'early') {
         toast((nibbled ? 'Only a nibble! Wait until the bobber is gone.' : 'Too early! Wait until the bobber goes under.') + progress, retryAction(round));
@@ -788,6 +830,7 @@ export function setupLake3d(h: Lake3dHooks) {
     let y = wy + Math.sin(t * 2.2) * 0.012;
     const pose = bobberPose(st.look, nibbleAge, st.underFrac, reducedMotion());
     y -= pose.drop * BOBBER_SCALE;
+    if (s.chest && st.look === 'under') y -= CHEST_DIP; // V5: a chest pulls the bobber deeper
     let dx = 0;
     let dz = 0;
     let strain = 0;
@@ -806,7 +849,7 @@ export function setupLake3d(h: Lake3dHooks) {
       // D3: a diver yanks the bobber under (eased in ~0.1 s, out slower: no snap in the picture).
       diveDip += ((s.fishMood === 'dive' ? DIVE_DIP : 0) - diveDip) * Math.min(1, dtMs / (s.fishMood === 'dive' ? 90 : 250));
       y -= diveDip;
-      bar.set('reel', s.rank, r, fb);
+      bar.set('reel', s.chest ? chestRank(s.chest) : s.rank, r, fb);
       // FISHING FEEL 17 DEC: a fish on the move leaves a little wake at the bobber (faster = more often and bigger).
       wakeMs -= dtMs;
       const speed = Math.abs(s.fishVel) / Math.max(1, fishTopSpeed(s.rank, s.fishPower ?? 1));
@@ -837,6 +880,15 @@ export function setupLake3d(h: Lake3dHooks) {
         landWord = null;
       }
     } else bobber.position.set(spot.x + dx, y, spot.z + dz);
+    if (chest3d) {
+      // V5: the chest rides just behind the bobber, low in the water, rocking with the pull.
+      chestAge += dtMs;
+      const cr = chest3d.root;
+      cr.visible = st.look === 'reel';
+      cr.position.set(bobber.position.x + ox * CHEST_BEHIND, wy - CHEST_SUNK + Math.sin(t * 2.6) * 0.02, bobber.position.z + oz * CHEST_BEHIND);
+      cr.rotation.set(reducedMotion() ? 0 : Math.sin(t * 5) * 0.08 * (1 + strain), Math.atan2(-ox, -oz), reducedMotion() ? 0 : Math.cos(t * 4) * 0.06);
+      chest3d.lie(chestAge, reducedMotion());
+    }
     // The mark hangs over the WATER, not over the sunken bobber.
     mark.update(dtMs, MARK_AT.set(bobber.position.x, Math.max(wy, bobber.position.y), bobber.position.z), st.underFrac, t);
     // THE fish's shadow (fishWater3d): it closes in while the line waits, darts at a nibble, sits under the bobber at the bite and
@@ -865,10 +917,11 @@ export function setupLake3d(h: Lake3dHooks) {
       if (my !== gen) return;
       stepping = false;
       if (!u) return endFishing();
-      if (u.gains.length > 0) h.popups.show(u.gains);
+      if (u.gains.length > 0 && !u.surprise) h.popups.show(u.gains); // V5: a chest's loot flies out of the opening itself
       const ew = endWord(u.streak, FISH_STREAK_N); // F2: this catch filled the streak: the next bite comes quick
       if (ew) word.show(ew, bobber.position.clone());
-      apply(u.session, u.caught, u.baitBack, u.weighIn);
+      apply(u.session, u.caught, u.baitBack, u.weighIn, u.chestLeft);
+      if (u.surprise) openChest(u.surprise);
       if (u.pondRenown) toast(u.pondRenown.text); // WG8b: a record from your own pond
     });
   };
@@ -929,7 +982,7 @@ export function setupLake3d(h: Lake3dHooks) {
     /** FISHING 10 Dec: while a lake line is out, the point between the angler and the bobber (the view frames both); else null. */
     focus(): { x: number; z: number } | null;
     /** e2e / debug: the line's phase and the bobber (world) while a session runs; null otherwise. */
-    fishDebug(): { phase: string; x: number; y: number; z: number; waitMs: number; fight?: string; tension?: number; mood?: string; catchId: string; biteMs: number; nibbleMs: number; markOn: boolean } | null;
+    fishDebug(): { phase: string; x: number; y: number; z: number; waitMs: number; fight?: string; tension?: number; mood?: string; catchId: string; chest: string | null; biteMs: number; nibbleMs: number; markOn: boolean } | null;
     /** W6 POND: the realm's hook (see the header). */
     readonly pond: {
       /** A line is out or on its way from a pond bank. */
@@ -981,7 +1034,7 @@ export function setupLake3d(h: Lake3dHooks) {
       return session !== null || casting;
     },
     parkSeatOwners: () => life?.owners() ?? null,
-    fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId, biteMs: session.biteMs, nibbleMs: session.nibbleMs, markOn: mark.sprite.visible } : null),
+    fishDebug: () => (session && target ? { phase: session.phase, x: bobber.position.x, y: bobber.position.y, z: bobber.position.z, waitMs: session.waitMs, fight: session.fight, tension: session.tension, mood: session.fishMood, catchId: session.catchId, chest: session.chest ?? null, biteMs: session.biteMs, nibbleMs: session.nibbleMs, markOn: mark.sprite.visible } : null),
     focus() {
       if (!active || inPond || !session || !target) return null;
       const p = me.c.root.position;

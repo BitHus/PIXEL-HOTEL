@@ -3,7 +3,7 @@
 // always gives its FLOOR (fixed rolls on useful materials of its mode) and then ONE theme roll (a set piece or decor).
 // The ladder never pays gems, gold, tickets or tokens. Sources and odds: shared/data/surprises.json; loot tables:
 // shared/data/loot.json (ids ladder_<mode>_<tier>, field "ladder": true). Rules: shared/src/surprise.ts.
-// In play: the mine pouches (V3), the crypt run chest (V4). Still to wire: V5 fishing, V8 tavern, V9 land.
+// In play: the mine pouches (V3), the crypt run chest (V4), the chest on the fishing line (V5). Still to wire: V8 tavern, V9 land.
 
 /** The four tiers, lowest first. Player text: Bronze, Silver, Gold, Diamond. */
 export const SURPRISE_TIERS = ['bronze', 'silver', 'gold', 'diamond'] as const;
@@ -56,6 +56,19 @@ export const SURPRISE_VALUE_GUIDE: Record<SurpriseTier, number> = { bronze: 18, 
  * chests) give at most `maxFiniteDayMinutes` minutes of the mixed gem-hour a day.
  */
 export const SURPRISE_GATES = { maxPerMixedHour: 5, maxValueShare: 0.35, maxPerFocusedHour: 8, maxFiniteDayMinutes: 10 } as const;
+
+/**
+ * V5 THE CHEST ON THE LINE (shared/src/fishChest.ts; the chance per cast and the tier odds are surprises.json 'fish_chest').
+ * `memoryCasts`: a chest that got away (missed or escaped) waits on the line of the next casts at that water this many times.
+ * `gravity`: the catch box falls back this much harder than with a fish (a heavier box). `reelRank`: the rank whose bite
+ * window and reel numbers (FISH_BITE_MS, FISH_REEL) the chest uses; it never darts, it pulls like a HEAVY fish (FISH_FIGHT).
+ * Start numbers (manager choice 3: adjustable).
+ */
+export const FISH_CHEST = {
+  memoryCasts: 3,
+  gravity: 1.25,
+  reelRank: { bronze: 'common', silver: 'rare', gold: 'ultra_rare', diamond: 'ultra_rare' },
+} as const;
 
 /** Client (V2): at most this many closed containers wait for the opening card; the rest open straight into the card. */
 export const SURPRISE_QUEUE_MAX = 3;
