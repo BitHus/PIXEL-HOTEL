@@ -26,6 +26,7 @@ import { goodOpen, unlocked } from './staging.ts';
 import type { Facing, FurnitureItem, FurnitureType, Point, Rank, Rect } from './types.ts';
 import { clothingCount } from './wardrobe.ts';
 import { TAILOR_GOODS, tailorPrice } from './tailorStall.ts';
+import { bigRoadIds, bigSquareSize, roadCells } from './townRoads.ts';
 
 export type StallId = 'seed_barrow' | 'plank_peg' | 'hoop_stave' | 'chip_chisel' | 'loose_thread' | 'square_anvil' | 'odd_shelf' | 'parcel_counter' | 'hook_kettle' | 'tinker_rack' | 'bolt_bobbin';
 /** What a stall row is: the GameAPI buy it goes through follows from it (seeds = buySeeds, furniture = buyCatalog, ...). */
@@ -629,27 +630,35 @@ export function weeklyPick(id: StallId, week = 0): string | null {
 
 export const isSquareRoomId = (id: number): boolean => id === SQUARE_ROOM_ID;
 
+/** W1a: the big world's shape id (the town + the walked roads out of its gates, townRoads.ts); dev word ?world=big only. */
+export const BIG_SQUARE_SHAPE = 'castle_square_big';
+
 /** The square's shape joins ROOM_SHAPES the first time it is built (kind 'public': shapesFor never offers it to a player). */
-function ensureShape(): void {
-  if (ROOM_SHAPES.some((s) => s.id === 'castle_square')) return;
-  const level = { rects: [{ x: 0, y: 0, w: SQUARE_W, h: SQUARE_H }], door: { x: data.square.door } };
-  const shape: RoomShape = { id: 'castle_square', name: 'Castle Square', kind: 'public' as unknown as RoomKind, levels: [level, level, level] };
+function ensureShape(big = false): void {
+  const id = big ? BIG_SQUARE_SHAPE : 'castle_square';
+  if (ROOM_SHAPES.some((s) => s.id === id)) return;
+  // W1a: the big shape = the town's rectangle + one cell rectangle per walked road cell (the gate's gap in the wall is the only way out).
+  const roads = big ? bigRoadIds().flatMap((r) => roadCells(r).map(([x, y]) => ({ x, y, w: 1, h: 1 }))) : [];
+  const level = { rects: [{ x: 0, y: 0, w: SQUARE_W, h: SQUARE_H }, ...roads], door: { x: data.square.door } };
+  const shape: RoomShape = { id, name: 'Castle Square', kind: 'public' as unknown as RoomKind, levels: [level, level, level] };
   ROOM_SHAPES.push(shape);
 }
 
-/** The square room (kind 'hotel' like the other public rooms; nothing of yours lives there). */
-export function squareRoom(): Room {
-  ensureShape();
+/** The square room (kind 'hotel' like the other public rooms; nothing of yours lives there). W1a `big`: the room also holds the walked
+ *  roads (its w / h grow to bigSquareSize; the town itself stays 0..SQUARE_W x 0..SQUARE_H, every town cell and helper unchanged). */
+export function squareRoom(big = false): Room {
+  ensureShape(big);
   const d = data.square;
-  return { id: SQUARE_ROOM_ID, kind: 'hotel', level: 1, shape: 'castle_square', w: SQUARE_W * BUILD_CELL, h: SQUARE_H * BUILD_CELL, floorStyle: d.floorStyle, wallStyle: d.wallStyle, blocks: {}, plants: {}, drops: [], ownerId: 0, private: false };
+  const size = big ? bigSquareSize() : { cols: SQUARE_W, rows: SQUARE_H };
+  return { id: SQUARE_ROOM_ID, kind: 'hotel', level: 1, shape: big ? BIG_SQUARE_SHAPE : 'castle_square', w: size.cols * BUILD_CELL, h: size.rows * BUILD_CELL, floorStyle: d.floorStyle, wallStyle: d.wallStyle, blocks: {}, plants: {}, drops: [], ownerId: 0, private: false };
 }
 
 /** The stall piece uid of a stall (stable, negative). */
 export const stallUid = (id: StallId): number => -3000 - STALL_IDS.indexOf(id);
 
 /** The square scene: one stall piece per stall (3 x 2 cells), then the fountain, the board, the benches, beds, lamps and the house facades. */
-export function squareScene(): SquareScene {
-  const room = squareRoom();
+export function squareScene(big = false): SquareScene {
+  const room = squareRoom(big);
   const items: FurnitureItem[] = [];
   const add = (uid: number, typeId: string, col: number, row: number, facing: Facing): void => {
     const p = poseAtCell(squareLookup(typeId), facing, col, row);
