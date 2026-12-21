@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { BIG_SQUARE_SHAPE, LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -130,6 +130,7 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerWorld(['lakeside'], buildLakeWorld);
+  registerShapeWorld(BIG_SQUARE_SHAPE, buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
   registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
