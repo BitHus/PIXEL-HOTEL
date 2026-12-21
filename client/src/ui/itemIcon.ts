@@ -5,6 +5,7 @@
 
 import { COIN_ICON, GEM_ICON, type Icon, KEY_ICON, getClothing, getFurnitureType, getMaterialType, isMaterialId, getPiece, getGear, type GearId, type MaterialId, type Rank, type ShopGearId } from '@pixel-hotel/shared';
 import { iconDataUrl } from '../render/iconCanvas.ts';
+import { gemCrystalUrl } from './gemCrystal.ts';
 // AD2: PixiJS-free lookups; the 2D sprite store registers itself there (the 3D page never loads it).
 import { spriteImageOf, spriteUrlOf as spriteUrl } from '../render/spriteLookup.ts';
 import { fitInSlot, trimBounds } from '../render/iconTrim.ts';
@@ -117,7 +118,7 @@ export function keyIconUrl(): string {
 
 /** The gem (the second currency). */
 export function gemIconUrl(): string {
-  return spriteIcon('gems', 'icons') ?? iconDataUrl(GEM_ICON);
+  return gemCrystalUrl();
 }
 
 /** A gem piece of one tier (1 green, 5 blue, 10 red): the colours come from GEM_TIERS. */

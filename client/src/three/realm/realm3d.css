@@ -184,6 +184,24 @@ body.thumbs-on.hand-left #ui .rl3d .rl3d-jump {
     max-width: calc(100vw - 8px - 160px - env(safe-area-inset-left) - env(safe-area-inset-right));
   }
 }
+/* On narrow land screens the thumb controls leave only 152px at 320px.
+   Keep the crop name beside its icon and give the action its own touch row. */
+@media (max-width: 399px) {
+  body.in-realm3d #ui:not(:has(.panel:not([hidden]))) .toast.toast-chip:not(.toast-long):not([hidden]) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    height: max-content;
+    max-height: none;
+  }
+  body.in-realm3d #ui:not(:has(.panel:not([hidden]))) .toast.toast-chip:not(.toast-long) .toast-text {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  body.in-realm3d #ui:not(:has(.panel:not([hidden]))) .toast.toast-chip:not(.toast-long) .toast-action {
+    grid-column: 1 / -1;
+    margin-left: 0;
+  }
+}
 @media (max-width: 680px) {
   /* Leave room for Jump in the two-thumb layout, then 44px for Undo and an 8px gap. */
   body.in-realm3d #ui .undo-chip3d {

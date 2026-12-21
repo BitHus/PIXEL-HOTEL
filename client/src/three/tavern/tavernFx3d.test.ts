@@ -6,6 +6,19 @@ import { TavernFx3d } from './tavernFx3d.ts';
 
 afterEach(() => { vi.unstubAllGlobals(); });
 
+it('draws no coin for an item-only collection and uses the actual cuts for six gems', () => {
+  const scene = new Scene();
+  const fx = new TavernFx3d(scene, {} as RoomView3d);
+  const at = { x: 120, y: 80 };
+  fx.coinsAt(at, 0);
+  fx.update(.1, .1, null);
+  expect(scene.getObjectByName('gems')).toBeUndefined();
+  fx.coinsAt(at, 6);
+  fx.update(.1, .2, null);
+  expect(scene.getObjectByName('gem5')).toMatchObject({ count: 1 });
+  expect(scene.getObjectByName('gem1')).toMatchObject({ count: 1 });
+});
+
 describe('tap drips follow the current press', () => {
   it.each([
     { fps: 30, reduce: false },

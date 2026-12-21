@@ -103,10 +103,9 @@ export class TavernFx3d {
    * 2.26 GX7: what a guest paid pops up at the table spot (world px) as the denomination gems of `gems` (EC14 gemStacks, at most
    * COIN_PIECES_MAX pieces, the last one carries the rest), one after the other, each bursting into its colour at the top.
    */
-  coinsAt(spot: Point, gems = 5): void {
+  coinsAt(spot: Point, gems: number): void {
     if (!this.shown) return;
-    const pieces = gemStacks(gems, COIN_PIECES_MAX);
-    const list = pieces.length > 0 ? pieces : [{ value: 1 }];
+    const list = gemStacks(gems, COIN_PIECES_MAX);
     list.forEach((p, i) => {
       this.coins.push({ value: p.value, x: spot.x / U + (i - (list.length - 1) / 2) * 0.17, z: spot.y / U, age: -i * 0.06, seed: this.coinSeq++ });
     });

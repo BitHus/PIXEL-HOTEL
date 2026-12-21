@@ -99,7 +99,7 @@ export function setupRealmDrops3d(h: RealmDrops3dHooks) {
   /** The collect pop (instanced, pooled particles; fx/gems3d.ts). */
   const fx = new GemLayer(group, 48);
   const gem = fx.gem.bind(fx);
-  const collect = (amount: number) => moneyFly().fly(h.gemHead(), amount);
+  const collect = (amount: number) => moneyFly().fly(h.gemHead(), amount, 0, { singlePiece: true });
   const parts = new InstancedParts(group);
   const hunt = createLanternHunt3d(group, h.avatar); // DC15
   const views = new Map<number, View>();

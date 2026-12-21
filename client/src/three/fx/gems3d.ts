@@ -60,10 +60,14 @@ export class GemLayer {
       const material = new THREE.MeshStandardMaterial({
         vertexColors: true,
         flatShading: true,
-        roughness: 0.28,
+        roughness: 0.21,
         metalness: 0.15,
         emissive: new THREE.Color(hexOf(look.ramp[1])),
-        emissiveIntensity: 0.32,
+        emissiveIntensity: 0.18,
+        transparent: true,
+        // Match the front and back facets of the baked icon in a single front-face pass.
+        opacity: 0.8,
+        depthWrite: false,
       });
       const geo = gemGeometry(d);
       const box = geo.boundingBox!;

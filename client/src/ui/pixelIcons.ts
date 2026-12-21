@@ -5,13 +5,16 @@ import { PALETTE } from '@pixel-hotel/shared';
 import { MEDIEVAL_ICONS } from './pixelIconsMedieval.ts';
 import { CURRENCY_ICONS } from './pixelIconsCurrency.ts';
 import { UI_ICONS } from './pixelIconsUi.ts';
+import { gemCrystalUrl } from './gemCrystal.ts';
 
 // PixelLab 32 x 32 icons (docs/PLAN-PIXELLAB-ART.md, owner 19 Nov): client/src/assets/ui/icons/<icon name>.png wins over the code map of the same name.
 const ART_URLS = import.meta.glob('../assets/ui/icons/*.png', { eager: true, query: '?url', import: 'default' }) as Record<string, string>;
 const ART: Record<string, string> = {};
 for (const [path, url] of Object.entries(ART_URLS)) ART[path.slice(path.lastIndexOf('/') + 1, -4)] = url;
+const currencyGems = ['gem-small', 'payGem', 'gem', 'gems'];
+for (const name of currencyGems) ART[name] = gemCrystalUrl();
 /** ICON CHARMS R1 (3 Dec): these ui/icons PNGs are smooth 3D renders (fx/iconBakeList.ts TOOL_UI; HUD ICONS R13: the corner stack, fx/hudCharms3d.ts), drawn without pixelation. */
-const RENDERED: ReadonlySet<string> = new Set(['pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build',
+const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'pickaxe', 'axe', 'sword', 'hammer', 'rod', 'shovel', 'worlds', 'catalog', 'build',
   // HUD ICONS R14: the hotbar bag, the guide disc, Settings, Account and four Menu tiles (fx/hudCharms3d.ts)
   'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house',
   // HUD ICONS R15: the rest of the HUD, Menu, run and action glyphs and the emote wheel (fx/hudCharmsMenu3d.ts; 128 px bakes)
@@ -768,7 +771,9 @@ export function pixelIcon(name: IconName): SVGSVGElement {
     const ns = 'http://www.w3.org/2000/svg';
     const svg = document.createElementNS(ns, 'svg');
     svg.setAttribute('viewBox', '0 0 32 32');
-    svg.setAttribute('shape-rendering', 'crispEdges');
+    const crystal = currencyGems.includes(name);
+    svg.setAttribute('shape-rendering', crystal ? 'auto' : 'crispEdges');
+    if (crystal) svg.setAttribute('style', 'image-rendering:auto');
     svg.setAttribute('aria-hidden', 'true');
     svg.classList.add('pixel-icon', 'px16', 'px-art');
     const smooth = RENDERED.has(name);

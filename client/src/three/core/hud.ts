@@ -6,6 +6,7 @@ import { el, iconButton } from '../../ui/dom.ts';
 import { createToast, type Toast } from '../../ui/toast.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { pixelIcon } from '../../ui/pixelIcons.ts';
+import { gemLanding } from '../../ui/gemCrystal.ts';
 import { loadPrefs } from '../../api/prefs.ts';
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from './storage3d.ts';
@@ -249,7 +250,6 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
       return;
     }
     if (want <= gemShown) return; // money still in the air: hold the number, it counts up on landing
-    hopGem();
     cancelAnimationFrame(countRaf);
     const from = gemShown;
     const start = performance.now();
@@ -265,18 +265,18 @@ export function createHud(ui: HTMLElement, panels: Panels, h: HudHooks): Hud {
   };
   // Let one catch finish when several pieces land together. The number still follows each landing.
   const gemIcon = gems.b.querySelector('.pixel-icon, img');
+  const crystal = gemIcon?.querySelector('image');
   let catching: Animation | undefined;
   const hopGem = (): void => {
     if (!gemIcon || countReduced() || typeof gemIcon.animate !== 'function' || catching?.playState === 'running') return;
     catching = gemIcon.animate([
       { transform: 'none', filter: 'brightness(1)' },
-      { transform: 'translateY(1px) scale(1.13, .86)', filter: 'brightness(1.35)', offset: 0.13 },
-      { transform: 'translateY(-4px) scale(1.12) rotate(-8deg)', filter: 'brightness(1.55)', offset: 0.42 },
-      { transform: 'translateY(1px) scale(1.08, .93) rotate(3deg)', filter: 'brightness(1.05)', offset: 0.76 },
+      { transform: 'translateY(1px) scale(1.06, .94)', filter: 'brightness(1.12)', offset: 0.18 },
+      { transform: 'translateY(-2px) scale(1.06)', filter: 'brightness(1.18)', offset: 0.48 },
       { transform: 'none', filter: 'brightness(1)' },
-    ], { duration: 340, easing: 'ease-out' });
+    ], { duration: 240, easing: 'ease-out' });
   };
-  money.onLand(showGems);
+  money.onLand(gemLanding(crystal, showGems, hopGem, countReduced));
   // GM-1: a gem gain that nobody flew (a commission, a deed, a gift, a Book step, any later source) still flies into the pill: when the
   // total rises with nothing in the air, wait GAIN_WAIT_MS for the source's own fly(); whatever is still unflown then flies from the
   // middle of the screen (where the avatar stands) and the number counts up as it lands.

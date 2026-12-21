@@ -9,8 +9,8 @@
   right: 2px;
   width: 16px;
   height: 16px;
-  background: url('../assets/ui/icons/gem-small.png') center / 16px 16px no-repeat;
-  image-rendering: pixelated;
+  background: url('../assets/ui/icons/gem-crystal-1.png') center / 16px 16px no-repeat;
+  image-rendering: auto;
   pointer-events: none;
 }
 .more-item.packs-btn,
