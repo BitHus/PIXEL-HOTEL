@@ -6,10 +6,14 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { getMaterialType, isBlockId, isDrinkId, isFoodId, isMaterialId, isSeedId, paletteColor } from '@pixel-hotel/shared';
+import { BLOCK_W } from '../blocks/blockLayout.ts';
 import { blockLook } from '../blocks/blockLooks.ts';
+import { gemShapeGeometry, gemShapeOf } from '../blocks/gemShapes.ts';
 import { cropProduce, isCropModelId } from '../blocks/cropModels3d.ts';
 import { readableColor } from '../core/itemColor.ts';
 import { hex } from '../kit.ts';
+import { SEED_LOOK_ROWS, derivedSeedRow, seedLook } from './seedLooks.ts';
+import { patternTexture, pipGeometry } from './seedPip3d.ts';
 
 /** A drop material: the old chunk's look (a little metal, a soft own glow so it reads at night). */
 function dm(color: string, glow = 0.35): THREE.MeshStandardMaterial {
@@ -82,6 +86,58 @@ function cropDropMat(): THREE.MeshStandardMaterial {
   return (cropMat = m);
 }
 
+/** B6: the mini block of an ULTRA RARE or LEGENDARY block is a cut stone: the room's chamfered cube (blocks/gemShapes.ts 'bevel') in
+ *  small, one shared geometry (drawn in one colour: a plain material ignores the six face groups). */
+export const DROP_BLOCK_W = 0.26;
+let cutGeo: THREE.BufferGeometry | null = null;
+function cutBlockGeo(): THREE.BufferGeometry {
+  if (cutGeo) return cutGeo;
+  const g = gemShapeGeometry('bevel');
+  const s = DROP_BLOCK_W / BLOCK_W;
+  g.scale(s, s, s).translate(0, DROP_BLOCK_W / 2 + 0.01, 0);
+  g.clearGroups();
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return (cutGeo = g);
+}
+let capGeo: THREE.BufferGeometry | null = null;
+/** The cut stone's table: a low four-sided cap with sloped sides in the block's top colour. */
+function cutCapGeo(): THREE.BufferGeometry {
+  if (capGeo) return capGeo;
+  const g = new THREE.CylinderGeometry(0.09, 0.125, 0.035, 4);
+  g.rotateY(Math.PI / 4);
+  return (capGeo = g);
+}
+
+/** B6: a fallen block / splice seed IS its pip (fx/seedPip3d.ts): the same egg in the seed's two colours and pattern as the bag icon and
+ *  the field. Geometry shared; one material per seed look (cached), with the old drops' soft own glow in the pattern's colours. */
+export const DROP_PIP_H = 0.27;
+let pipGeo: THREE.BufferGeometry | null = null;
+function dropPipGeo(): THREE.BufferGeometry {
+  if (pipGeo) return pipGeo;
+  const g = pipGeometry(12, 8);
+  const s = DROP_PIP_H / 1.06;
+  g.scale(s, s, s).translate(0, DROP_PIP_H / 2, 0);
+  g.computeBoundingBox();
+  g.computeBoundingSphere();
+  return (pipGeo = g);
+}
+const pipMats = new Map<string, THREE.MeshStandardMaterial>();
+function dropPipMat(id: string): THREE.MeshStandardMaterial {
+  const look = seedLook(id);
+  let m = pipMats.get(look.key);
+  if (!m) {
+    const map = patternTexture(look);
+    m = new THREE.MeshStandardMaterial({ map, roughness: 0.45, metalness: 0.05, emissive: new THREE.Color('#ffffff'), emissiveMap: map, emissiveIntensity: 0.3 });
+    pipMats.set(look.key, m);
+  }
+  return m;
+}
+/** True for a seed that is drawn as a pip (a data line or a derived splice tree row); food seeds keep the plain seed. */
+export function isPipSeed(id: string): boolean {
+  return !!(SEED_LOOK_ROWS[id] ?? derivedSeedRow(id));
+}
+
 /** The item's second icon colour (the accent), or `fallback`. */
 function accent(item: string, fallback: string): string {
   if (!isMaterialId(item)) return fallback;
@@ -100,11 +156,23 @@ export function dropChunk(item: string, color: string): THREE.Group {
       const look = isBlockId(item) ? blockLook(item) : null;
       const side = look ? readableColor(hex(look.base)) : color;
       const top = look ? readableColor(hex(look.top)) : color;
+      if (isBlockId(item) && gemShapeOf(item, false) === 'bevel') {
+        add(g, cutBlockGeo(), dm(side, 0.4));
+        add(g, cutCapGeo(), dm(top, 0.5), 0, DROP_BLOCK_W + 0.02, 0);
+        break;
+      }
       add(g, new RoundedBoxGeometry(0.24, 0.2, 0.24, 1, 0.03), dm(side), 0, 0.12, 0);
       add(g, new RoundedBoxGeometry(0.25, 0.07, 0.25, 1, 0.03), dm(top), 0, 0.235, 0);
       break;
     }
     case 'seed': {
+      if (isPipSeed(item)) {
+        add(g, dropPipGeo(), dropPipMat(item));
+        const leaf = add(g, new THREE.SphereGeometry(0.05, 6, 4), dm(hex('lime')), 0.04, DROP_PIP_H + 0.015, 0);
+        leaf.scale.set(1.2, 0.5, 0.7);
+        leaf.rotation.z = 0.6;
+        break;
+      }
       const s = add(g, new THREE.SphereGeometry(0.1, 8, 6), main, 0, 0.12, 0);
       s.scale.set(0.85, 1.15, 0.85);
       const leaf = add(g, new THREE.SphereGeometry(0.06, 6, 4), dm(hex('lime')), 0.05, 0.27, 0);

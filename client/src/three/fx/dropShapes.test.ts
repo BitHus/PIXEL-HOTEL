@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { DROP_CROP_LONG, DROP_CROP_SIZE, dropChunk, dropShapeOf } from './dropShapes.ts';
+import { DROP_BLOCK_W, DROP_CROP_LONG, DROP_CROP_SIZE, DROP_PIP_H, dropChunk, dropShapeOf, isPipSeed } from './dropShapes.ts';
 import { CROP_MODEL_IDS } from '../blocks/cropModels3d.ts';
 
 describe('drop shapes (what a ground drop looks like)', () => {
@@ -27,6 +27,44 @@ describe('drop shapes (what a ground drop looks like)', () => {
       expect(b.max.y, id).toBeLessThan(0.45);
       expect(b.max.x - b.min.x, id).toBeLessThan(0.5);
     }
+  });
+  it('B6: an ultra rare or legendary block drops as a cut stone (the chamfered cube in small), a common or rare one as the rounded mini block', () => {
+    const geos = (id: string): THREE.BufferGeometry[] => {
+      const out: THREE.BufferGeometry[] = [];
+      dropChunk(id, '#c0a060').traverse((o) => { if (o instanceof THREE.Mesh) out.push(o.geometry as THREE.BufferGeometry); });
+      return out;
+    };
+    for (const id of ['sunstone', 'obsidian', 'hearthstar', 'moonwell']) {
+      const [body, cap] = geos(id);
+      expect((body!.getIndex()?.count ?? 0) / 3, id).toBe(44);
+      expect(body, id).toBe(geos('cinder_block')[0]);
+      expect(cap, id).toBeDefined();
+      const b = new THREE.Box3().setFromObject(dropChunk(id, '#c0a060'));
+      expect(b.min.y, id).toBeGreaterThanOrEqual(0);
+      expect(b.max.y, id).toBeLessThan(0.45);
+      expect(b.max.x - b.min.x, id).toBeCloseTo(DROP_BLOCK_W, 3);
+    }
+    for (const id of ['dirt', 'glass', 'amber_block']) expect(geos(id)[0], id).not.toBe(geos('sunstone')[0]);
+  });
+  it('B6: a fallen block seed is its pip in the seed look (shared geometry, one material per look); a food seed keeps the plain seed', () => {
+    const first = (id: string): THREE.Mesh => {
+      let m: THREE.Mesh | null = null;
+      dropChunk(id, '#c0a060').traverse((o) => { if (!m && o instanceof THREE.Mesh) m = o; });
+      return m!;
+    };
+    expect(isPipSeed('dirt_seed')).toBe(true);
+    expect(isPipSeed('stone_bricks_seed')).toBe(true);
+    expect(isPipSeed('turnip_seed')).toBe(false);
+    const [dirt, brick] = [first('dirt_seed'), first('brick_seed')];
+    expect(dirt.geometry).toBe(brick.geometry);
+    expect(dirt.material).not.toBe(brick.material);
+    expect(first('dirt_seed').material).toBe(dirt.material);
+    expect((dirt.material as THREE.MeshStandardMaterial).map).toBeTruthy();
+    expect(first('turnip_seed').geometry).not.toBe(dirt.geometry);
+    const b = new THREE.Box3().setFromObject(dropChunk('brick_seed', '#c0a060'));
+    expect(b.min.y).toBeGreaterThanOrEqual(-0.001);
+    expect(b.max.y).toBeLessThan(0.45);
+    expect(b.max.y).toBeGreaterThan(DROP_PIP_H);
   });
   it('FV3: a crop drops as its harvested model in small, one cached mesh per crop', () => {
     for (const id of CROP_MODEL_IDS) {

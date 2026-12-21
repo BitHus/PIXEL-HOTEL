@@ -9,6 +9,7 @@ import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZon
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
 import { drawB1Face } from './b1Faces.ts';
 import { B2_PATTERNS, b2Edge, drawB2Face, fireflyLights, goldVein, mossCap } from './b2Faces.ts';
+import { B5_PATTERNS, drawB5Face } from './b5Faces.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
@@ -41,6 +42,12 @@ function bevel(g: G, face: string): void {
     }
 }
 
+/** B4 (22 Dec): shade() for a course, but WHITE never steps up into cyan (its ramp's next step): marble bricks had cyan bricks. */
+function paleTone(base: string, k: number): string {
+  const c = shade(base, k);
+  return base.toLowerCase() === hex('white').toLowerCase() && c.toLowerCase() === hex('cyan').toLowerCase() ? base : c;
+}
+
 /** Courses of bricks or stones: rows per face, half-offset every other row. */
 function courses(g: G, rnd: () => number, base: string, mortar: string, rows: number, perRow: number, jitter: number): void {
   g.fillStyle = mortar;
@@ -50,9 +57,9 @@ function courses(g: G, rnd: () => number, base: string, mortar: string, rows: nu
   for (let row = 0; row < rows; row++) {
     const off = row % 2 ? w / 2 : 0;
     for (let x = -off; x < S; x += w) {
-      g.fillStyle = shade(base, (rnd() - 0.5) * jitter);
+      g.fillStyle = paleTone(base, (rnd() - 0.5) * jitter);
       g.fillRect(Math.round(x) + 1, row * h + 1, w - 2, h - 2);
-      g.fillStyle = shade(base, 0.16);
+      g.fillStyle = paleTone(base, 0.16);
       g.fillRect(Math.round(x) + 1, row * h + 1, w - 2, 1);
     }
   }
@@ -191,7 +198,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   g.fillRect(0, 0, S, S);
   // B1 (21 Dec): the ultra rare and legendary emblem faces and amber live in b1Faces.ts
   // B2 + B3 (21 Dec): the first-hour commons and the rare blocks live in b2Faces.ts
-  if (!drawB1Face(g, look, top) && !drawB2Face(g, look, top)) switch (look.pattern) {
+  if (!drawB1Face(g, look, top) && !drawB2Face(g, look, top) && !drawB5Face(g, look, top)) switch (look.pattern) {
     case 'gem':
       // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
       gemTable(g, look.gem ?? 'crystal', look.heart);
@@ -1540,7 +1547,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     gemCut(g, look.gem);
     return;
   }
-  if (look.rarity !== 'none' && (!B2_PATTERNS.has(look.pattern) || look.overlay === 'rime')) {
+  if (look.rarity !== 'none' && !B5_PATTERNS.has(look.pattern) && (!B2_PATTERNS.has(look.pattern) || look.overlay === 'rime')) {
     // A diagonal glint stripe: the rarity reads even on a still picture.
     g.fillStyle = shiftStep(base, 2);
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
