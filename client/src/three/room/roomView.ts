@@ -21,6 +21,7 @@ import { lightPoolPlan } from './shell/lightPoolPlan.ts';
 import { backWallsShow, freeYaw, itemPose3d, WALL_FACE, WALL_YAW, wallShows, wallSideOf } from './itemPose.ts';
 import { isRugType, rugLifts } from './rugStack.ts';
 import { liftWallDecor } from './wallLift.ts';
+import { isTableVase, vaseOffsets } from '../tavern/vaseMotion.ts';
 
 /** Surface height when the models do not name one (world units). */
 export const SURFACE_FALLBACK = 0.8;
@@ -112,6 +113,41 @@ export class RoomView3d {
   /** The staff zones behind the bar and the kitchen annex (world px): the working bar pieces never fade while the avatar stands there. */
   private behindBarZones: Rect[] = [];
   private steps: BarStep[] = [];
+  // Only a tabletop vase moves. Its original position is also the exact Build and picking anchor.
+  private readonly vases = new Map<number, { model: THREE.Group; home: THREE.Vector3; tucked: boolean }>();
+  private shifts: ReturnType<typeof vaseOffsets> = new Map();
+  private settingKey?: string;
+
+  setTableware(settings: Parameters<typeof vaseOffsets>[1]): void {
+    if (!this.vases.size) return;
+    // Patience ticks do not move dishes. Repeat the search only for changed places or furniture.
+    const dishes = Array.from(settings);
+    const key = dishes.map(d => `${d.item}:${d.x},${d.z}`).join('|');
+    if (key === this.settingKey) return;
+    this.settingKey = key;
+    this.shifts = vaseOffsets(this.items, dishes);
+  }
+
+  updateVases(dt: number, building: boolean, still: boolean): void {
+    if (!this.vases.size) return;
+    const blend = building || still ? 1 : 1 - Math.exp(-dt * 17);
+    for (const [uid, vase] of this.vases) {
+      const shift = building ? undefined : this.shifts.get(uid);
+      const { model } = vase;
+      vase.tucked = !!shift?.hidden;
+      model.visible = !this.hidden.has(uid) && !vase.tucked;
+      const x = vase.home.x + (shift?.x ?? 0), y = vase.home.y + (shift?.dy ?? 0), z = vase.home.z + (shift?.z ?? 0);
+      const p = model.position;
+      if (p.x === x && p.y === y && p.z === z) continue;
+      if (blend === 1 || vase.tucked || Math.abs(p.x - x) + Math.abs(p.y - y) + Math.abs(p.z - z) < 0.0005) p.set(x, y, z);
+      else {
+        p.x += (x - p.x) * blend;
+        p.y += (y - p.y) * blend;
+        p.z += (z - p.z) * blend;
+      }
+      model.updateMatrixWorld(true);
+    }
+  }
 
   /** Visual lift only, in world units. The building and navigation floor stay flat. */
   barStepY(p: Point): number {
@@ -180,6 +216,8 @@ export class RoomView3d {
     this.clearBatch();
     for (const m of this.models.values()) this.dropModel(m.model);
     this.models.clear();
+    this.vases.clear();
+    this.shifts.clear();
     this.rackOutfits.clear();
     this.fading = new Set();
     this.fadePending = false;
@@ -200,6 +238,7 @@ export class RoomView3d {
   }
 
   private syncModels(): void {
+    this.settingKey = undefined;
     const keep = new Set<number>();
     // RUG STACK 19 DEC: a rug laid over an older rug lies on top of it (no z-fighting); its lift is part of the model key.
     const lifts = rugLifts(this.items, this.room.id, rugThick);
@@ -223,13 +262,19 @@ export class RoomView3d {
       // Lamps and fires: their lit glass and embers stay out of the batch so itemUse3d can dim them when off.
       if (hasOnOff(type)) markGlowParts(model);
       this.group.add(model);
-      const parts = type.wall === true ? [] : occluderPartsOf(model);
+      this.vases.delete(item.uid);
+      this.shifts.delete(item.uid);
+      const movable = this.room.kind === 'shop' && isTableVase(item);
+      if (movable) this.vases.set(item.uid, { model, home: model.position.clone(), tucked: false });
+      const parts = type.wall === true || movable ? [] : occluderPartsOf(model);
       this.models.set(item.uid, { model, key, wall: type.wall === true, placedY: model.position.y, side, typeId: item.typeId, tall: parts.length > 0, parts });
     }
     for (const [uid, m] of this.models) {
       if (keep.has(uid)) continue;
       this.dropModel(m.model);
       this.models.delete(uid);
+      this.vases.delete(uid);
+      this.shifts.delete(uid);
       this.rackOutfits.delete(uid);
       this.fading.delete(uid);
     }
@@ -322,7 +367,7 @@ export class RoomView3d {
   }
 
   private applyVisibility(): void {
-    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && (!m.wall || (this.sideShows[m.side] && !this.coveredWall.has(m.model)));
+    for (const [uid, m] of this.models) m.model.visible = !this.hidden.has(uid) && !this.vases.get(uid)?.tucked && (!m.wall || (this.sideShows[m.side] && !this.coveredWall.has(m.model)));
     // KITCHEN APART step 2: a door hides with its own wall (a west-wall door: userData.wallSide 'left', doors3d.ts), else with the back walls.
     // DOORS D1: the light mats lie on the floor (userData.onFloor) and always show.
     for (const d of this.doors.children) d.visible = d.userData.onFloor ? true : d.userData.wallSide ?this.sideShows[d.userData.wallSide as WallSide] : this.wallsShow;
@@ -361,7 +406,7 @@ export class RoomView3d {
     const floor = barStepMeshes(this.steps);
     const wall: Record<WallSide, THREE.Mesh[]> = { back: [], front: [], left: [], right: [] };
     for (const [uid, m] of this.models) {
-      if (m.tall) continue;
+      if (m.tall || this.vases.has(uid)) continue;
       const meshes = staticMeshes(m.model);
       for (const mesh of meshes) {
         mesh.visible = false;

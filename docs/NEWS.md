@@ -1,3 +1,4 @@
+2026-12-21 [Tavern] Hotbar slots now match the inventory, even when empty. A coral ring marks a crowded place setting in Build. Watch the Sugarglass vase move aside for supper and return when the table is cleared.
 2026-12-21 [Tavern] Open Menu > Regulars to walk to the garden when two recipes need the same crops. New discoveries wait until you leave the beds. When the last mug is gone, tap a waiting drink order or choose Taps in Serve to refill.
 2026-12-21 [Tavern] Try next takes your growing crops into account. If turnips are growing for Root ale, look for the missing potato seeds at the stall. Hang a pine sprig or shelf behind the bar. The lamp returns when you move it away.
 2026-12-21 [Tavern] Out of seeds for Root ale? Try next can take you to the door. On the square use Walk to seeds to find the right row. Cancel a trade to check your bag before buying. The guide and commissions now show the gem for the amount you earned.

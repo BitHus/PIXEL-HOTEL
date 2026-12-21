@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
-import { createNewPlayer, kitchenZone, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
+import { createNewPlayer, kitchenZone, planGhost, startNewPlacing, tavernSeats, type FurnitureItem } from '@pixel-hotel/shared';
 import { servedPose } from '../tavern/livingTables3d.ts';
 import { TablePreview3d } from './tablePreview.ts';
 
@@ -25,6 +25,42 @@ function positions(mesh: THREE.InstancedMesh): THREE.Vector3[] {
 }
 
 describe('F-TR5 table preview', () => {
+  it('marks just the covered plate and restores its ring after sliding or replacing the vase', () => {
+    const { state, room, items, ghost, preview, scene, mesh } = fixture();
+    const before = JSON.stringify(state);
+    const place = (x: number, y: number) => {
+      const typeId = 'sugarglass_vase';
+      const placed = planGhost(room, items, startNewPlacing(typeId, { x, y }, null), true);
+      expect(placed.ok).toBe(true);
+      expect(placed.onItemUid).toBe(ghost.onItemUid);
+      return { ...ghost, typeId, x: placed.x, y: placed.y };
+    };
+    const vase = place(168, 368);
+    preview.set(room, items, vase, null);
+    const batch = mesh();
+    const rings = () => positions(batch).map((_, i) => {
+      const m = new THREE.Matrix4(), c = new THREE.Color();
+      batch.getMatrixAt(i, m);
+      batch.getColorAt(i, c);
+      return [c.getHex(), m.elements[0], m.elements[10]];
+    });
+    const free = [0xfff1cc, 1, 1], covered = [0xff6566, 1.5, 1.5];
+    expect(rings()).toEqual([covered, free, free, free]);
+    expect(batch.renderOrder).toBeGreaterThan(5);
+    preview.set(room, items, place(180, 376), null);
+    expect(rings()).toEqual([free, free, free, free]);
+    expect(batch.renderOrder).toBe(2);
+    preview.set(room, items, { ...place(216, 368), rot: 135 }, null);
+    expect(rings()).toEqual([free, covered, free, free]);
+    preview.set(room, items, { ...vase, typeId: 'lamp' }, null);
+    expect(rings()).toEqual([free, free, free, free]);
+    preview.set(room, items, vase, null);
+    preview.set(room, items, null, null);
+    expect(batch.visible).toBe(false);
+    expect(scene.children).toEqual([batch]);
+    expect(JSON.stringify(state)).toBe(before);
+  });
+
   // OP-1 (17 Dec): the start table's fourth chair sits behind it beside the third (no pinwheel), so both back places are at z 11.275.
   it('uses the four actual served positions, with one unpickable mesh and no gameplay changes', () => {
     const { state, items, room, ghost, scene, preview, mesh } = fixture();

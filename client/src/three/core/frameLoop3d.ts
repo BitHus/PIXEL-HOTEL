@@ -168,6 +168,7 @@ export function startFrameLoop3d(h: FrameLoop3dHooks): void {
     popups.update(head);
     emotes.update(head);
     const still = reducedMotion();
+    view.updateVases(dt, build.busy, still);
     for (const f of flames) {
       const k = flameFactor(f.phase, t, still);
       f.mesh.scale.set(1, k * 1.08, 1);

@@ -77,7 +77,11 @@ export class LivingTables3d {
   /** TAVERN 10 DEC: guests whose mug is up in the hand for a toast (their table mug is hidden meanwhile). */
   private readonly lifted = new Set<number>();
 
-  constructor(scene: THREE.Scene, private readonly layout?: { room: Room; items: readonly FurnitureItem[] }) {
+  constructor(scene: THREE.Scene, private readonly layout?: {
+    room: Room;
+    items: readonly FurnitureItem[];
+    setTableware?(settings: Iterable<Want>): void;
+  }) {
     this.root.add(this.batch);
     scene.add(this.root);
   }
@@ -103,6 +107,7 @@ export class LivingTables3d {
 
   setVisible(on: boolean): void {
     this.root.visible = on;
+    if (!on) this.layout?.setTableware?.([]);
   }
 
   /** The empty look: the drink, the food and the steam are hidden (setCarryEmpty). */
@@ -168,6 +173,8 @@ export class LivingTables3d {
         x: pose?.x ?? m.x / U, y: pose?.y ?? surfaceY(bar ? 'bar' : 'table'), z: pose?.z ?? m.y / U,
       });
     }
+    // Reserve the same space through a toast and the empty-plate phase.
+    if (this.root.visible) layout?.setTableware?.(want.values());
     for (const [k, s] of this.shown) {
       const w = want.get(k);
       if (w && poolKey(w.item, w.empty) === s.key) continue;

@@ -1236,23 +1236,7 @@ body:is(.in-realm3d, .in-mine3d, .in-crypt3d) #ui .regular-tags,
     height: var(--slot);
   }
 }
-#ui .hotbar .slot,
-#ui .hotbar .hotbar-bag {
-  border-radius: var(--r-s);
-}
-/* CALM UI 17 Dec (tester 17: empty hotbar cells were see-through over the land): an empty cell is as solid as a full one, the dashed
-   ring still says "free". */
-#ui .hotbar .slot.is-empty:not(.selected) {
-  background: rgba(24, 20, 37, 0.92);
-}
-/* CALM SCREEN 20 DEC (owner phone shot: a row of dashed empty boxes): while the bag is shut an empty cell is a quiet dark well, no dashed
-   ring and no frame, smaller to the eye than a filled one (the touch box stays the cell). With the bag open (inv3d-on: you are choosing
-   what goes on the hotbar) the dashed ring says "free" again. */
-#ui:not(.inv3d-on) .hotbar .slot.is-empty:not(.selected) {
-  outline: none;
-  box-shadow: none;
-  background: radial-gradient(circle closest-side, rgba(24, 20, 37, 0.55) 0 62%, transparent 64%);
-}
+/* Hotbar cell surfaces follow the bag grid in inventoryDrawer3d.css. */
 /* The name plate: a pill 24 / 26 tall over the chosen slot. NEVER over a panel, the Menu, the bag sheet or a toast (owner shots 88 3 + 45363):
    while one of them shows, the plate steps aside. */
 #ui .hotbar .hotbar-name {

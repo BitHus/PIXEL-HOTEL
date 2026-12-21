@@ -400,17 +400,27 @@
   #ui .inv3d-grid { grid-template-columns: repeat(7, 48px); justify-content: space-between; gap: 6px 0; }
 }
 #ui .inv3d-grid .slot.inv3d-cell {
-  --rank-lip: transparent;
   width: 48px;
   height: 48px;
+}
+/* Same wells and selection on the 3D hotbar with the drawer open or closed.
+   The responsive slot widths and touch targets stay in hotbarFit3d.css. */
+#ui .hotbar .slot.is-empty:not(:focus-visible) { outline: none; }
+#ui .hotbar .slot.hotbar-slot,
+#ui .hotbar .hotbar-bag,
+#ui .inv3d-grid .slot.inv3d-cell {
+  --rank-lip: transparent;
   border-radius: var(--r-s);
   background: var(--ui-well);
   box-shadow: var(--ui-edge), var(--ui-ring), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
 }
+#ui .hotbar .slot.hotbar-slot:is(.rank-rare, .rank-ultra_rare, .rank-legendary),
 #ui .inv3d-grid .slot.inv3d-cell:is(.rank-rare, .rank-ultra_rare, .rank-legendary) {
   --rank-lip: var(--rank);
   box-shadow: 0 0 0 1px var(--rank), inset 0 3px 0 var(--rank-lip), var(--ui-drop);
 }
+#ui .hotbar .slot.hotbar-slot.selected,
+#ui .hotbar .hotbar-bag.on,
 #ui .inv3d-grid .slot.inv3d-cell.picked {
   background: rgba(58, 68, 102, 0.85);
   box-shadow: inset 0 0 0 2px var(--ui-accent), inset 0 3px 0 var(--rank-lip), var(--ui-ring), var(--ui-drop);
