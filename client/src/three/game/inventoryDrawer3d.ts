@@ -229,6 +229,23 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     saveMeta();
   };
 
+  /** A ribbon goes once its item was in view with the bag open: cells in the grid's window are noted, and counted as seen on close. */
+  const viewed = new Set<string>();
+  const noteViewed = (): void => {
+    const box = grid.getBoundingClientRect();
+    for (const c of grid.querySelectorAll<HTMLElement>('.inv3d-cell.is-new')) {
+      const r = c.getBoundingClientRect();
+      const mid = (r.top + r.bottom) / 2;
+      if (c.dataset.id && mid > box.top && mid < box.bottom) viewed.add(c.dataset.id);
+    }
+  };
+  grid.addEventListener('scroll', noteViewed, { passive: true });
+  // The info box grows when an item is picked (more on a phone): the picked cell stays in the grid's window.
+  if (typeof ResizeObserver !== 'undefined')
+    new ResizeObserver(() => {
+      if (d.isOpen && picked !== null) grid.querySelector('.inv3d-cell.picked')?.scrollIntoView({ block: 'nearest' });
+    }).observe(info);
+
   const button = (label: string, title: string, on: () => void, cls = ''): HTMLButtonElement => {
     const b = el('button', `btn small inv3d-act ${cls}`.trim(), label);
     b.type = 'button';
@@ -458,6 +475,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       h.bagButton.classList.toggle('on', open);
       lastTap = null;
       if (!open) {
+        noteViewed();
+        for (const e of entries) if (viewed.has(e.id)) looked(e);
+        viewed.clear();
         fishing = false;
         query = find.value = '';
         find.blur();

@@ -45,4 +45,6 @@
 }
 
 .catch-supper { margin-top: 4px; font-size: 0.8em; color: #b6f5bd; }
-.catch-show:has(.catch-supper) { width: max-content; box-sizing: border-box; }
+.catch-show:is(:has(.catch-supper), :has(.hint-line)) { width: max-content; box-sizing: border-box; }
+/* The 'Almost' line is the point of this card: every word shows (the shared line stops at two rows). */
+.catch-show .hint-line .hint-words { display: block; overflow: visible; }

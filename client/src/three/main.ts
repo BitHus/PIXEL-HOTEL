@@ -555,6 +555,7 @@ async function start(): Promise<void> {
     avatar: () => me.c.root.position,
     busy: () => tavern.pour.waiting || panels.open !== null || hud.menu.isOpen || inventory.drawer.isOpen || build.busy || paint.active || chat.isOpen ||
       foeNear(mine.active ? mine.run : crypt.active ? crypt.run : null) || ui.querySelector('.confirm-shade') !== null,
+    run: () => { const r = mine.active ? mine.run : crypt.active ? crypt.run : null; return r && `${mine.active ? 'mine' : 'crypt'}:${r.seed}`; },
     reduced: () => reducedMotion() || loadPrefs(storage3d).reduceEffects,
     sound: (t) => audio3d.surprise(t),
     card: createSurpriseCard({ ui, nameOf: itemName, iconOf: anyItemIconUrl, compact: () => mine.active || crypt.active }),

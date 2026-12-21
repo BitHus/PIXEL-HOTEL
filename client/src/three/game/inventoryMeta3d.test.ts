@@ -9,35 +9,33 @@ describe('new badges', () => {
     const m = applyGains(emptyMeta(), [e('dirt', 5)], true);
     expect(isNew(m, e('dirt', 5))).toBe(false);
   });
-  it('a new item and a bigger stack are new until looked at', () => {
+  it('only a kind never held before is new, until looked at; a bigger stack is not', () => {
     let m = applyGains(emptyMeta(), [e('dirt', 5)], true);
     m = applyGains(m, [e('dirt', 8), e('wood', 2)]);
-    expect(isNew(m, e('dirt', 8))).toBe(true);
-    expect(isNew(m, e('wood', 2))).toBe(true);
-    m = markSeen(m, e('dirt', 8));
     expect(isNew(m, e('dirt', 8))).toBe(false);
     expect(isNew(m, e('wood', 2))).toBe(true);
     // a refresh without a gain keeps the state
     m = applyGains(m, [e('dirt', 8), e('wood', 2)]);
     expect(isNew(m, e('dirt', 8))).toBe(false);
     expect(isNew(m, e('wood', 2))).toBe(true);
+    m = markSeen(m, e('wood', 2));
+    expect(isNew(applyGains(m, [e('dirt', 8), e('wood', 9)]), e('wood', 9))).toBe(false);
   });
-  it('spending lowers the mark so gaining again shows new', () => {
+  it('spending and gaining again shows no ribbon', () => {
     let m = applyGains(emptyMeta(), [e('dirt', 5)], true);
     m = applyGains(m, [e('dirt', 2)]);
     expect(isNew(m, e('dirt', 2))).toBe(false);
     m = applyGains(m, [e('dirt', 3)]);
-    expect(isNew(m, e('dirt', 3))).toBe(true);
+    expect(isNew(m, e('dirt', 3))).toBe(false);
   });
-  it('marks a smaller stack NEW and sorts it first after the original stack disappeared', () => {
+  it('sorts a returned stack first, without a ribbon, after the original stack disappeared', () => {
     let m = applyGains(emptyMeta(), [e('dirt', 5)], true);
     const stone = e('stone', 2);
     m = applyGains(m, [stone]);
     const dirt = e('dirt', 1);
     m = applyGains(m, [stone, dirt]);
-    expect(isNew(m, dirt)).toBe(true);
+    expect(isNew(m, dirt)).toBe(false);
     expect(sortEntries([stone, dirt], 'newest', m)).toEqual([dirt, stone]);
-    expect(isNew(markSeen(m, dirt), dirt)).toBe(false);
   });
   it('a gain does not restamp on every refresh', () => {
     let m = applyGains(emptyMeta(), [e('a', 1)], true);

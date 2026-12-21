@@ -1,4 +1,4 @@
-// GP3-12 LOOP ARROWS (docs/RESEARCH-GAMEPLAY-3DEC.md): when a loop ends, one line says where its output goes ("6 ore: the forge"), only while
+// GP3-12 LOOP ARROWS (docs/RESEARCH-GAMEPLAY-3DEC.md): when a loop ends, one line says where its output goes ("6 ore to smelt at the forge."), only while
 // the bag still holds that unspent output. Pure: the bag in, one line (or null) out. No reward, no timer, no new faucet.
 import { FORGE } from './forge.ts';
 import { getMaterialType, materialGroup } from './materials.ts';
@@ -21,7 +21,6 @@ function stationOf(id: string): LoopStation | null {
 const WHICH: Record<LoopEnd, readonly LoopStation[]> = {
   mine: ['forge'], farm: ['stove'], lake: ['stove'], dungeon: ['forge', 'stove'], tavern: ['taps'],
 };
-const NAME: Record<LoopStation, string> = { forge: 'the forge', stove: 'the stove', taps: 'the taps', barrel: 'the barrel' };
 
 /** The line for a loop that just ended, from the bag ({ id: qty }); null when the bag holds nothing that goes on. */
 export function loopArrow(ended: LoopEnd, bag: Readonly<Record<string, number>>): LoopArrow | null {
@@ -39,8 +38,10 @@ export function loopArrow(ended: LoopEnd, bag: Readonly<Record<string, number>>)
     const t = totals.get(st);
     if (!t || t.n <= bestN) continue;
     bestN = t.n;
-    const what = st === 'forge' ? `${t.n} ore` : st === 'taps' ? `${t.n} ${t.n === 1 ? 'mug' : 'mugs'}` : t.name && t.n === 1 ? t.name.toLowerCase() : `${t.n} to cook`;
-    best = { station: st, line: `${what}: ${NAME[st]}` };
+    const line = st === 'forge' ? `${t.n} ore in your bag: smelt it at the forge.`
+      : st === 'taps' ? `${t.n} ${t.n === 1 ? 'mug' : 'mugs'} in your bag: load ${t.n === 1 ? 'it' : 'them'} on a tap.`
+        : `${t.n} ${t.name && t.n === 1 ? t.name.toLowerCase() : t.n === 1 ? 'ingredient' : 'ingredients'} in your bag: cook ${t.n === 1 ? 'it' : 'them'} at the tavern stove.`;
+    best = { station: st, line };
   }
   return best;
 }

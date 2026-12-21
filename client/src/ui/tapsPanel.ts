@@ -32,6 +32,8 @@ export interface TapsHooks {
   unload(standUid: number, slot: number, qty: number | 'all'): void;
   /** 3e REFILL LOOP: tops up every tap that holds (or held) a drink from the bag. Missing = no button. */
   refillAll?(): void;
+  /** What stands or brews at the barrels: a finished batch is collected, not brewed again. Missing = the plain line. */
+  barrel?(): { drink: MaterialId; ready: boolean } | null;
   emptyTap?(uid: number, slot: number, item: MaterialId): { label: string; run(): void } | undefined;
 }
 
@@ -39,6 +41,13 @@ export interface TapsPanel {
   readonly el: HTMLElement;
   /** The stands on the bar, the taps and the bag (call when any of them changed). */
   update(standUids: readonly number[], taps: readonly Tap[], materials: Partial<Record<MaterialId, number>>, capMax?: number, lastLoaded?: TavernView['lastLoaded']): void;
+}
+
+/** What an empty tap says when the bag holds no brewed drink. */
+export function noDrinkText(barrel: { drink: MaterialId; ready: boolean } | null): string {
+  if (!barrel) return 'No brewed drink in your bag. Brew one at a barrel and collect it.';
+  const name = getMaterialType(barrel.drink).name;
+  return barrel.ready ? `${name} is ready at the barrel. Collect it there, then load it here.` : `${name} is still brewing at the barrel. Collect it when it is done.`;
 }
 
 export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPanel {
@@ -102,7 +111,7 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
       const fillBtn = textButton('Fill', () => { picked.delete(key); hooks.load(c.standUid, c.slot, opt.drink, opt.fits); });
       controls.append(step, load, fillBtn);
     } else if (!brew && c.mugs < tapCap) {
-      controls.append(el('div', 'catalog-sub', c.mugs === 0 ? 'No brewed drink in your bag. Brew one at a barrel and collect it.' : 'None left in your bag.'));
+      controls.append(el('div', 'catalog-sub', c.mugs === 0 ? noDrinkText(hooks.barrel?.() ?? null) : 'None left in your bag.'));
     }
     if (c.mugs > 0) {
       controls.append(textButton('Unload 1', () => hooks.unload(c.standUid, c.slot, 1)), textButton('Unload all', () => hooks.unload(c.standUid, c.slot, 'all')));
@@ -121,7 +130,7 @@ export function createTapsPanel(parent: HTMLElement, hooks: TapsHooks): TapsPane
       if (action) actions.set(`${c.standUid}:${c.slot}`, action);
       return [last, action?.label];
     });
-    const key = JSON.stringify([cards, routes, [...picked]]);
+    const key = JSON.stringify([cards, routes, [...picked], hooks.barrel?.() ?? null]);
     if (key === drawn) return;
     drawn = key;
     if (cards.length === 0) {

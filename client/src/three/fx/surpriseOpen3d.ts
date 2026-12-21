@@ -19,6 +19,8 @@ export interface OpenRequest extends OpenedSurprise {
   at: { x: number; y: number; z: number } | null;
   /** False once its place is gone (a run's next floor): it then opens beside the avatar. Missing = still there. */
   here?(): boolean;
+  /** Left behind in a run (its floor or visit is gone): never during a run; all of them open as ONE card once the player is out. */
+  later?: boolean;
 }
 
 export interface Surprise3dHooks {
@@ -27,6 +29,8 @@ export interface Surprise3dHooks {
   /** The avatar's feet, world. */
   avatar(): { x: number; y: number; z: number };
   busy(): boolean;
+  /** The run the player is in (mine or crypt visit), or null outside. A container only shows in the run it was opened in, or outside every run. */
+  run?(): string | null;
   reduced(): boolean;
   sound(tier: SurpriseTier): void;
   card: SurpriseCard;
@@ -36,6 +40,7 @@ const SPARK_CAP = 18;
 const SPARK_MS = 600;
 /** Reduced motion: the open container stays this long under the card. */
 const STILL_MS = 1200;
+const TIER_ORDER: readonly SurpriseTier[] = ['bronze', 'silver', 'gold', 'diamond'];
 const ORDER: Record<Rank, number> = { common: 0, rare: 1, ultra_rare: 2, legendary: 3 };
 
 interface Show {
@@ -52,6 +57,12 @@ interface Show {
 
 export function setupSurprise3d(h: Surprise3dHooks) {
   let queue: OpenQueue<OpenRequest> = emptyQueue();
+  /** Waiting for the player to be out of every run: left behind, or opened in another place than the run going on now. */
+  let home: OpenRequest[] = [];
+  const openedIn = new WeakMap<OpenRequest, string | null>();
+  /** The run the opening or card on screen belongs to. */
+  let shownIn: string | null = null;
+  const inRun = (): string | null => h.run?.() ?? null;
   let show: Show | null = null;
   let row: Carrier3d[] = [];
   let clock = 0;
@@ -82,6 +93,7 @@ export function setupSurprise3d(h: Surprise3dHooks) {
     carrier.root.position.set(at.x, at.y, at.z);
     const scene = h.scene();
     scene.add(carrier.root);
+    shownIn = openedIn.get(main) ?? null;
     show = { all, at, carrier, scene, start: now, opened: false, carded: false, sparkAt: 0, loot: [] };
   };
 
@@ -143,13 +155,29 @@ export function setupSurprise3d(h: Surprise3dHooks) {
   const update = (now: number): void => {
     clock = now;
     for (const c of row) c.lie(now, h.reduced());
-    if (!show && queue.waiting.length === 0 && !h.card.shown) return;
-    const busy = h.busy();
+    if (!show && queue.waiting.length === 0 && home.length === 0 && !h.card.shown) return;
+    const run = inRun();
+    if (run !== null) {
+      const away = (r: OpenRequest): boolean => (openedIn.get(r) ?? null) !== run;
+      const all = [...queue.waiting, ...queue.folded];
+      if (all.some(away)) {
+        home.push(...all.filter(away));
+        queue = all.filter((r) => !away(r)).reduce(enqueue<OpenRequest>, emptyQueue<OpenRequest>());
+      }
+    }
+    // A card of another place hides and keeps its time until this run is over.
+    const busy = h.busy() || (run !== null && (show !== null || h.card.shown) && shownIn !== run);
     h.card.update(now, busy);
     if (!show) {
       const up = nextUp(queue, busy, h.card.shown);
       queue = up.q;
       if (up.item) begin([up.item, ...up.extra], now);
+      else if (run === null && home.length > 0 && !busy && !h.card.shown) {
+        // The best one gives the show, the others come along on its card.
+        const all = home.sort((a, b) => TIER_ORDER.indexOf(b.tier) - TIER_ORDER.indexOf(a.tier));
+        home = [];
+        begin(all, now);
+      }
       if (!show) return;
     }
     const s: Show = show;
@@ -190,7 +218,9 @@ export function setupSurprise3d(h: Surprise3dHooks) {
   if (typeof window !== 'undefined') window.addEventListener('pointerdown', skip, { capture: true, passive: true });
 
   const open = (r: OpenRequest): void => {
-    queue = enqueue(queue, r);
+    openedIn.set(r, inRun());
+    if (r.later) home.push(r);
+    else queue = enqueue(queue, r);
   };
 
   return {
@@ -201,7 +231,7 @@ export function setupSurprise3d(h: Surprise3dHooks) {
       return show !== null || h.card.shown;
     },
     get waiting(): number {
-      return queue.waiting.length + queue.folded.length;
+      return queue.waiting.length + queue.folded.length + home.length;
     },
     /** DEV HOOK (__ph3d.surprise.test, dev server and local hosts only): opens a made-up container beside the avatar. Look only: nothing is granted. */
     test(tier: SurpriseTier = 'gold', source: SurpriseSourceId = 'mine_pouch', first = false): void {
@@ -233,6 +263,7 @@ export function setupSurprise3d(h: Surprise3dHooks) {
       row.forEach((c) => c.dispose());
       row = [];
       queue = emptyQueue();
+      home = [];
       h.card.close();
       if (typeof window !== 'undefined') window.removeEventListener('pointerdown', skip, true);
       sparks.geometry.dispose();

@@ -20,6 +20,7 @@ export function toastKind(text: string): { icon: IconName | 'gem'; tone: 'good' 
   if (/no enemy|enemy in reach/.test(t)) return { icon: 'sword', tone: 'info' }; // S-19: a miss in a fight is not a book
   // T15-3: a cheer is never an error ("House mark: Full House! +10 xp" matched 'full' and showed the red X).
   if (/full house|house mark|cheers|\+\d+ xp/.test(t)) return { icon: 'star', tone: 'good' };
+  if (/it is free/.test(t)) return { icon: 'bag', tone: 'good' }; // a free tool on offer (toolTake3d.ts) is a gift, not a refusal
   if (/not enough|cannot|can't|nothing|refused|too |no .* left|need more|you need|full|blocked|not grown|opens at/.test(t)) return { icon: 'refused', tone: 'warn' };
   // Only these five reward messages report a gem grant. Gold, sale and price notices keep their own icons.
   const grant = /^(?:book reward|quest done|job done|commission done|guide): \+([1-9]\d*) (\w+)\b/.exec(t);

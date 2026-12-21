@@ -34,10 +34,10 @@ it('explains the paid bonus within the total, separate from the warm task and gu
   const s = shift();
   const wallet = { ...s.state().player.wallet };
   for (let i = 1; i < 5; i++) expect(s.serve()).toBe('+2 Midwinter tickets, warm serves ' + i + ' of 5.');
-  expect(s.serve()).toBe('+4 Midwinter tickets (2 for 5 in a row). Warm 5/5!');
+  expect(s.serve()).toBe('+4 Midwinter tickets: 2 extra for 5 quick serves in a row. Warm orders served: 5 of 5, done!');
   expect(s.state().player.materials[MIDWINTER_TICKET]).toBe(12);
   for (let i = 6; i < 10; i++) expect(s.serve()).toBe('+2 Midwinter tickets.');
-  expect(s.serve()).toBe('+4 Midwinter tickets (2 for 10 in a row).');
+  expect(s.serve()).toBe('+4 Midwinter tickets: 2 extra for 10 quick serves in a row.');
   expect(s.state().player.materials[MIDWINTER_TICKET]).toBe(24);
   expect(s.state().player.wallet).toEqual(wallet);
 });
@@ -52,7 +52,7 @@ it('does not imply a streak when the fifth hot plate arrives just too late', () 
 it('credits a plain drink on the fifth handoff and keeps the early land gate quiet', () => {
   const s = shift(), early = shift(true);
   for (let i = 0; i < 4; i++) s.serve();
-  expect(s.serve('root_ale')).toBe('+3 Midwinter tickets (2 for 5 in a row).');
+  expect(s.serve('root_ale')).toBe('+3 Midwinter tickets: 2 extra for 5 quick serves in a row.');
   expect(s.serve()).toBe('+2 Midwinter tickets, warm serves 5 of 5, done!');
   for (let i = 0; i < 5; i++) expect(early.serve()).toBeUndefined();
   expect(early.state().player.materials[MIDWINTER_TICKET]).toBe(12);

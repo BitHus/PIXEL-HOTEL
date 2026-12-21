@@ -18,7 +18,7 @@
 #ui .stash-slot > .slot,
 #ui .stash-shortfall > .slot { min-width: 0; min-height: 0; }
 .stash-slot > :first-child { grid-row: 1 / span 2; width: 36px; height: 36px; }
-.stash-slot .stash-name { grid-column: 2; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--fs-sm, 13px); }
+.stash-slot .stash-name { grid-column: 2; min-width: 0; white-space: normal; overflow-wrap: break-word; line-height: 1.2; font-size: var(--fs-sm, 13px); }
 .stash-slot .stash-count { grid-column: 2; font-size: var(--fs-xs, 11px); color: var(--ui-accent, #fee761); }
 .stash-slot.low .stash-count { color: #f6757a; }
 .stash-refill { min-height: 44px; }

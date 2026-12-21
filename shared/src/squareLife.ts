@@ -188,7 +188,10 @@ export function squareView(state: GameState, atMs = 0, seasonForce: string | nul
     if (!open || s.id !== 'odd_shelf') return base;
     // CS5 THE ODD SHELF: this week's shelf of other stalls' goods (each row names its home stall) + next week's names.
     const shelf = oddShelf(week);
-    const odd = goodsRows(shelf, state, atMs).map((r, i): OddRow => ({ ...r, from: shelf[i]!.from, fromSign: getStall(shelf[i]!.from)?.sign ?? '' }));
+    const odd = goodsRows(shelf, state, atMs).map((r): OddRow => {
+      const from = shelf.find((g) => g.kind === r.kind && g.id === r.id)!.from; // by id: a staged save's rows may miss some
+      return { ...r, from, fromSign: getStall(from)?.sign ?? '' };
+    });
     const nextOdd = goodsRows(oddShelf(week + 1), state, atMs).map((r) => r.name);
     return { ...base, odd, nextOdd };
   });
