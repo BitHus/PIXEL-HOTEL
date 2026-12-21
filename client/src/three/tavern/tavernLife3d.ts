@@ -7,9 +7,10 @@ import { ticketLine } from '../../api/midwinterServe.ts';
 import { tableStops } from '../../api/tableStops.ts';
 import { queueMaxOf, showTray } from './pitcher3d.ts';
 import { ORDERS_LEARN_RENOWN } from '../../ui/ordersStripLogic.ts';
+import { RAMP_START_TOAST } from './renownText.ts';
 import {
   BARREL_REACH_PX, stoves, type CropId, bagDishes, brewOf, brewReady, cookOf, cookReady, getFurnitureType, getMaterialType, canTreat, guestPatience, guestsTrayCanServe, SERVE_QUEUE_MAX, STOVE_REACH_PX,
-  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
+  tapCapOf, stashPieces, supplyGoal, supplyHint, LANTERN_EYE_BUTTON_ENABLED, GEMS_GAIN_ID, isDrinkId, firstGuestsPatient, tavernSeats, kitchenZone, type FurnitureItem, type GameAPI, type MaterialId, type MenuRowView, type Point, type Room,
 } from '@pixel-hotel/shared';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -336,7 +337,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     planGuest: () => regulars.nightPlan(), openRegulars: (id, button) => panels.openRegulars(id, button),
     bagChanged: () => h.bagChanged?.(), setChip: (ms, last, rush) => h.nightChip?.(ms, last, rush) });
   // K1 slice 4 THE RENOWN LADDER: the renown row in the bar's Menu panel, the Renown panel and the rank-up toast with Collect.
-  const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.() });
+  const renown = setupRenown3d(h.ui, { api, store, panels: h.panels, toast, bagChanged: () => h.bagChanged?.(),
+    seats: () => tavernSeats(room.items, room.room.id, kitchenZone(room.room)).length });
   // K1 slices 5 + 6: the commission board (prop by the door, panel, Menu tile) and the cravings chalkboard + stars.
   const commissions = setupCommissions3d(h.ui, { api, store, panels: h.panels, toast, scene: h.scene, bagChanged: () => h.bagChanged?.() });
   const cravings = setupCravings3d({ api, store });
@@ -714,6 +716,20 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
   };
   store.onChange(redraw);
   redraw();
+  // GUEST RAMP (visible steps): the first guests are served, two may come at once now. Said once, when it happens in this session,
+  // and only when nobody is walking in or choosing (the first regular sits first: one thing at a time).
+  let rampLearning = firstGuestsPatient(store.player.seen, store.view.renown.renown);
+  let rampToast = false;
+  store.onChange(() => {
+    if (rampLearning && !firstGuestsPatient(store.player.seen, store.view.renown.renown)) {
+      rampLearning = false;
+      rampToast = true;
+    }
+    if (rampToast && !store.view.guests.some((g) => g.phase === 'enter' || g.phase === 'to_seat' || g.phase === 'settle' || g.phase === 'line')) {
+      rampToast = false;
+      toast(RAMP_START_TOAST);
+    }
+  });
   // D6 A2: a guest notices a newly placed piece and says so, once per piece (guestNotice3d.ts; the watermark is a device key).
   const notice = setupGuestNotice3d({
     storage: h.storage,
@@ -1114,6 +1130,8 @@ export async function setupTavernLife3d(h: TavernLifeHooks) {
     react: (from: { x: number; y: number }, count: number, g: 'cheer' | 'wave') => guests.react(from, count, g),
     /** F1: opens the Tavern claw close-up. */
     openClaw: () => claw.open(),
+    /** K1 slice 4: opens the Renown panel (e2e looks; the player opens it from the Menu panel's renown row). */
+    openRenown: () => renown.open(),
     /** K1 slice 3: rings the bell (the HUD's held OPEN sign). */
     ringBell: night.ring,
     tapOrderDisc(id: number): void {

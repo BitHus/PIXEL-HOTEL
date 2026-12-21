@@ -1,7 +1,7 @@
 // K1 slice 4 THE RENOWN LADDER (3D): a renown row in the bar's Menu panel (rank name + thin bar; tap = the Renown panel), the Renown panel
 // (rank, bar, the next 3 unlocks: stacked on a phone, three cards in a row on PC) and the rank-up toast with Collect.
 // Every number comes from the GameAPI (TavernView.renown, claimRenownRank); the rules are shared/src/renown.ts.
-import { clawPouchFullText, getClothing, getFurnitureType, RENOWN_RANKS, type GameAPI, type RenownView } from '@pixel-hotel/shared';
+import { clawPouchFullText, firstGuestsPatient, getClothing, getFurnitureType, RENOWN_RANKS, type GameAPI, type RenownView } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
@@ -16,6 +16,8 @@ export interface Renown3dHooks {
   toast: Toast;
   /** The bag changed (a gift went in). */
   bagChanged?(): void;
+  /** GUEST RAMP: the tavern's guest seats now (the guest line says when the seats are the limit). */
+  seats?(): number;
 }
 
 const bar = (v: RenownView): HTMLElement => {
@@ -52,7 +54,7 @@ export function setupRenown3d(ui: HTMLElement, h: Renown3dHooks) {
   const draw = (): void => {
     const v = store.view.renown;
     const title = el('div', 'catalog-name', renownTitle(v));
-    head.replaceChildren(title, bar(v), el('div', 'catalog-sub', renownBarLine(v)), el('div', 'catalog-sub', guestLimitLine(v, store.player.level)));
+    head.replaceChildren(title, bar(v), el('div', 'catalog-sub', renownBarLine(v)), el('div', 'catalog-sub', guestLimitLine(v, store.player.level, h.seats?.(), firstGuestsPatient(store.player.seen, v.renown))));
     for (const rank of v.pending) {
       const row = el('div', 'renown-pending');
       const b = el('button', 'btn small', 'Collect');

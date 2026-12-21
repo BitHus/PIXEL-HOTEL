@@ -2,6 +2,8 @@
 // layout of what lies round the castle square's walls: the shore line, the beach, the dock, the falls, the roads out of the three gates and
 // the bins the baked meshes are cut in. World units = cells; the town spans x 0..w, z 0..h (48 x 36). No three.js, no rules, nothing walked.
 
+import { townRoad } from '@pixel-hotel/shared';
+
 export type Pt = readonly [number, number];
 
 /** A small seeded random (mulberry32): the ring is the same on every visit and in every test. */
@@ -80,12 +82,18 @@ export function tideZ(x: number): number {
   return shoreZ(x) - 2.4;
 }
 
-/** The roads out of the gates (the gate first), each ends at a place's picture. Widths in cells. */
+/** The roads out of the gates (the gate first), each ends at a place's picture. Widths in cells. W1a: the three gate roads (south, west,
+ *  east) are DATA (stalls.json square.town.roads, shared townRoads.ts), the same lines the big world (?world=big) walks; the rest stay here. */
+const gateRoad = (id: string): { id: string; pts: readonly Pt[]; w: number } => {
+  const r = townRoad(id);
+  if (!r) throw new Error(`stalls.json town.roads has no '${id}'`);
+  return { id, pts: r.pts, w: r.w };
+};
 export const ROADS: readonly { id: string; pts: readonly Pt[]; w: number }[] = [
-  { id: 'south', pts: [[24, 36.6], [24, 40], [25.6, 43], [28, 46], [30, 49.6], [30, 51]], w: 2.2 },
-  { id: 'west', pts: [[-0.4, 22], [-5, 22], [-8.4, 25], [-10.6, 28.4], [-11.6, 30]], w: 2 },
+  gateRoad('south'),
+  gateRoad('west'),
   { id: 'mill', pts: [[-12.4, 27.4], [-8.4, 31], [-6.4, 36], [-3.6, 41]], w: 1.3 },
-  { id: 'east', pts: [[48.4, 15], [56, 15], [60, 14.4]], w: 2 },
+  gateRoad('east'),
   { id: 'mine', pts: [[60, 14.4], [63, 11], [64.6, 7.4]], w: 1.6 },
   { id: 'crypt', pts: [[60, 14.4], [61.4, 19], [61, 25], [62.6, 30.6]], w: 1.6 },
 ];

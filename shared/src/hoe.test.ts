@@ -18,13 +18,15 @@ import { plantRealmRow, realmRowPreview } from './realm/hoeRow.ts';
 import { realmKit } from './realm/testKit.ts';
 import { getCell, R_AIR } from './realm/grid.ts';
 import { realmKey } from './realm/state.ts';
+import { giveBasicTools } from './toolNeed.ts';
 
-const rich = (mats: Parameters<typeof applyChange>[1]['materials'] = {}): GameState => applyChange(createNewPlayer(undefined, 0), { reason: 'debug', materials: { copper_bar: 9, iron_bar: 9, turnip_seed: 9, ...mats } }, 0)!;
+const rich = (mats: Parameters<typeof applyChange>[1]['materials'] = {}): GameState => applyChange(giveBasicTools(createNewPlayer(undefined, 0)), { reason: 'debug', materials: { copper_bar: 9, iron_bar: 9, turnip_seed: 9, ...mats } }, 0)!;
 
 describe('axe tiers', () => {
   it('the forge chain is copper -> iron -> steel axe; each sets its tier', () => {
     expect(axeTierOf([])).toBe('hand');
-    expect(nextPiece([], 'axe')?.id).toBe('copper_axe');
+    expect(nextPiece([], 'axe')?.id).toBe('basic_axe'); // TOOLS 21 DEC: the free first tier
+    expect(nextPiece(['basic_axe'], 'axe')?.id).toBe('copper_axe');
     expect(nextPiece(['copper_axe'], 'axe')?.id).toBe('iron_axe');
     expect(nextPiece(['iron_axe'], 'axe')?.id).toBe('steel_axe');
     let s = rich();
@@ -50,7 +52,7 @@ describe('axe tiers', () => {
       }
       throw new Error('never felled');
     };
-    const hand = swings([]);
+    const hand = swings(['basic_axe']);
     const copper = swings(['copper_axe']);
     const iron = swings(['iron_axe']);
     const steel = swings(['steel_axe']);

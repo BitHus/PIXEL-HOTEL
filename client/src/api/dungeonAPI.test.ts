@@ -6,12 +6,13 @@ import { enemyAt, openMap } from '../../../shared/src/dungeon/testRun.ts';
 import { LocalGameAPI } from './localGameAPI.ts';
 import { memoryStorage } from './saveStorage.ts';
 import { newCryptWearables, skullTrophyHint } from '../three/crypt/cryptRewards.ts';
+import { giveBasicTools } from '@pixel-hotel/shared';
 
 let t = 1000;
 const clock = (): number => t;
 
 function stateWith(gold: number, extra: Partial<GameState> = {}): GameState {
-  const s = createNewPlayer(undefined, 0);
+  const s = giveBasicTools(createNewPlayer(undefined, 0));
   return { ...s, playerCreated: true, player: { ...s.player, wallet: { ...s.player.wallet, gems: gold } }, ...extra };
 }
 
@@ -66,7 +67,7 @@ describe('the Blacksmith and crafting', () => {
     expect(await api.buyGear('health_potion')).toEqual([{ itemId: 'health_potion', count: 1, rank: 'common' }]);
     expect((await api.getPlayer()).wallet.gems).toBe(9);
     expect(await api.buyGear('health_potion')).toBeNull(); // 9 gold left
-    expect((await api.getPlayer()).gear).toEqual([]);
+    expect((await api.getPlayer()).gear).toEqual(['basic_rod', 'basic_axe', 'basic_pickaxe']); // TOOLS 21 DEC: no potion is gear
   });
 
   it('crafts into the bag and fails without the materials', async () => {

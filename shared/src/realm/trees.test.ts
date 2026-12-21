@@ -18,10 +18,11 @@ import { protectedPlot, tavernPlot } from './plots.ts';
 import { hitRealmBlock } from './punch.ts';
 import { groundAt } from './terrain.ts';
 import { always, realmKit } from './testKit.ts';
+import { giveBasicTools } from '../toolNeed.ts';
 import { chopRealmTree, plantRealmTree, plantedTreeCount, realmTreeAt, realmTrees, realmTreeTrunkAt, wildTreesOf } from './trees.ts';
 
 const swing = (s: GameState, g: Parameters<typeof chopRealmTree>[1], host: { x: number; y: number; z: number }, at: number, rng: Rng = always(0.5)) =>
-  chopRealmTree(s, g, host, at, at - AXE_COOLDOWN_MS, rng, null, false);
+  chopRealmTree(giveBasicTools(s), g, host, at, at - AXE_COOLDOWN_MS, rng, null, false); // TOOLS 21 DEC: chopping needs an axe
 
 /** Fells the tree on `host` with the fist (TREE_HITS swings). */
 function fell(s: GameState, g: Parameters<typeof chopRealmTree>[1], host: { x: number; y: number; z: number }, at: number, rng: Rng = always(0.5)) {
@@ -113,7 +114,7 @@ describe('chop (the lakeside woodcut numbers, no gems)', () => {
   it('ground (default): the loot pops as realm drops at the trunk, not in the bag', () => {
     const { s, g } = realmKit();
     const t = wildTreesOf(s.realm)[0]!;
-    let st = s;
+    let st = giveBasicTools(s);
     let at = 1000;
     let last: ReturnType<typeof chopRealmTree> | null = null;
     for (let i = 0; i < TREE_HITS; i++, at += AXE_COOLDOWN_MS) {

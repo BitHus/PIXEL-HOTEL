@@ -7,15 +7,16 @@ import { MIGRATIONS, readSave } from '../save.ts';
 import { finishRun, liftDepths, noteMineDepth, startMine } from './bank.ts';
 import { seededRng } from '../rng.ts';
 import { step } from './step.ts';
+import { giveBasicTools } from '../toolNeed.ts';
 
 function level3(deepest = 1): GameState {
-  const s = createNewPlayer(undefined, 1000);
+  const s = giveBasicTools(createNewPlayer(undefined, 1000));
   return { ...s, player: { ...s.player, level: 3, xp: 200, mineDeepest: deepest } };
 }
 
 /** A save text of `version` without mineDeepest (as written before SAVE 53). */
 function oldText(version: number, mineVisits: number): string {
-  const s = createNewPlayer(undefined, 5);
+  const s = giveBasicTools(createNewPlayer(undefined, 5));
   const { mineDeepest: _d, ...player } = s.player;
   return JSON.stringify({ version, savedAt: 5, state: { ...s, player: { ...player, mineVisits } } });
 }
@@ -27,7 +28,7 @@ describe('SAVE 53 (52 -> 53, the mine lift)', () => {
   });
 
   it('a new game starts at deepest 1', () => {
-    expect(createNewPlayer(undefined, 0).player.mineDeepest).toBe(1);
+    expect(giveBasicTools(createNewPlayer(undefined, 0)).player.mineDeepest).toBe(1);
   });
 
   it('backfills 4 for veterans (10+ visits), else 1; nothing else changes', () => {

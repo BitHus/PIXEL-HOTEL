@@ -52,7 +52,7 @@ export function boxLookOf(L: Look): BoxFigureLook {
 export function roadTavernOf(v: Pick<TavernView, 'open' | 'arrival' | 'guests' | 'night' | 'renown'>): RoadTavern {
   const waiting = v.guests.filter((c) => c.phase !== 'eat' && c.phase !== 'leave').length;
   const room = Math.min(AWAY_ORDERS_MAX - waiting, guestLimitOf(v.renown) - v.guests.length);
-  return { open: v.open && !v.night?.lastRound, arrival: v.arrival ?? null, room: Math.max(0, room) };
+  return { open: v.open && !v.night?.lastRound, arrival: v.arrival ?? null, room: Math.max(0, room), leaving: v.guests.filter((c) => c.phase === 'leave').map((c) => c.id) };
 }
 
 interface Fig {

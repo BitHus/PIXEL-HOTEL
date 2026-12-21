@@ -96,7 +96,7 @@ export function tripCandidates(p: TripPlayer, place: TripPlace): TripGoal[] {
     const out: TripGoal[] = [];
     for (const slot of FORGE_SLOTS) {
       const piece = nextPiece(p.gear, slot);
-      if (piece) out.push({ kind: 'forge', id: piece.id, name: piece.name, needs: piece.bars as Partial<Record<MaterialId, number>>, unit: 'bars' });
+      if (piece && Object.keys(piece.bars).length > 0) out.push({ kind: 'forge', id: piece.id, name: piece.name, needs: piece.bars as Partial<Record<MaterialId, number>>, unit: 'bars' });
     }
     return out;
   }

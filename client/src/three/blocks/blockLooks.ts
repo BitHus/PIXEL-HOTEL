@@ -25,7 +25,9 @@ export const BLOCK_PATTERN_LIST = ['planks', 'brick', 'stone', 'tile', 'glass', 
   // and the pressed dye cake of the seven pigments
   'plaster', 'painted', 'kilim', 'pantile', 'delft', 'dyecake',
   // GEM BLOCKS 19 DEC (gemLooks.ts): the full gem face (a step cut with a star glint); any other pattern + `gem` = that emblem set in the cut
-  'gem'] as const;
+  'gem',
+  // B1 (21 Dec, b1Faces.ts): cinder Y crack, lava waves, quartz point, obsidian shell fracture, amber honey with a leaf
+  'cinder', 'lava', 'quartz', 'conch', 'honey'] as const;
 export type BlockPattern = (typeof BLOCK_PATTERN_LIST)[number];
 // SPLICE TREE S5: the rare works' finishes: rime (hoarfrost feathers + an iced top), embers (glowing cracks), gilt (a gold frame and filigree)
 export const BLOCK_OVERLAY_LIST = ['none', 'moss', 'speckle', 'veins', 'frost', 'bands', 'fireflies', 'lichen', 'overgrown', 'weathered', 'silvered', 'rime', 'embers', 'gilt'] as const;

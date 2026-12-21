@@ -30,6 +30,7 @@ import { matsMesh } from '../room/doorMats3d.ts';
 import { RING_OUT, RING_STONE_R, RING_STONES, shaftMats } from './realmDoorMats.ts';
 import { pageSearch } from '../../api/pageQuery.ts';
 import { stageOpen } from '../game/stageStore.ts';
+import { needsTool } from '../game/toolTake3d.ts';
 
 const STONE = rampHex('stone');
 const WOOD = rampHex('wood');
@@ -393,6 +394,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
       : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
     const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
     const aim = tripEntryLine(p, 'mine');
+    if (await needsTool({ api: h.api, toast: h.toast }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
     if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
     await h.leaveRealm();
     const r = await h.api.mineStart(lift.depth());

@@ -41,7 +41,7 @@ describe('nightWhyLines', () => {
       { kind: 'unhappy', text: '1 guest waited too long. Tip: serve the longest wait first.' },
     ]);
     expect(nightWhyLines({ leftUnhappy: { stock: 2 } })[0]).toMatchObject({ fix: 'refill_taps', text: '2 guests found nothing in stock. Tip: refill taps and stash.' });
-    expect(nightWhyLines({ leftUnhappy: { price: 2 } })[0]).toMatchObject({ fix: 'menu' });
+    expect(nightWhyLines({ leftUnhappy: { price: 2 } })[0]).not.toHaveProperty('fix'); // GUEST RAMP: no price to fix (L21, option A)
     expect(nightWhyLines({ leftUnhappy: { wait: 0 } })).toEqual([]);
   });
 

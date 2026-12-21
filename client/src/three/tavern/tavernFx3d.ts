@@ -129,6 +129,8 @@ export class TavernFx3d {
         continue;
       }
       L.gem(c.value, c.x, y, c.z, t * 7 + c.seed, Math.min(1, c.age / 0.12) * 1.35);
+      // G3: a coloured light spot where it rose from, for the first half of the rise (none on low quality)
+      if (k < 0.5) L.spot(c.value, c.x, 0.93, c.z, 1.35 * (1 - k));
     }
     L.end(dt);
   }

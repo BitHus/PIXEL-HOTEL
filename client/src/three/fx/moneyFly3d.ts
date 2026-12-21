@@ -38,6 +38,13 @@ export interface MoneyFly {
   fly(from: ScreenPoint, amount: number, delayMs?: number, opts?: FlyOpts): void;
   /** No source point (a quest reward, a panel): just kick the pill and clink. */
   pulse(amount: number): void;
+  /**
+   * G4 GEM FLIGHT CLARIFIED (owner 21 Dec): gems worth `amount` reached the CHARACTER and vanished there (nothing flies to the HUD).
+   * The pill reacts at once: onLand(amount, piece) (the main pill turns the stone, pops by its size and counts up; core/hud.ts), a run
+   * pill kicks. The money is already in the total (never counted in pending()). `clink` = the landing clink too (a gain with no gem in
+   * the world: a quest, a block break); a world gem's tink is the scene's (fx/gems3d.ts GemField).
+   */
+  arrive(amount: number, opts?: { clink?: boolean }): void;
   /** LF3: gems announced by fly() that have not landed in the pill yet (the pill shows its number minus this). */
   pending(): number;
   /** Amount settled, and the visible piece for the pill. Zero only asks the HUD to resync after a timeout. */
@@ -512,6 +519,14 @@ export function createMoneyFly(target: () => HTMLElement | null = findPill, opts
         audio3d.moneyIn(look.clinks, look.pitch);
         kickPill('full', true, look);
       }
+    },
+    arrive(amount, o) {
+      if (!(amount >= 1)) return;
+      const n = Math.floor(amount);
+      const look = chipLookOf(n);
+      if (o?.clink && !document.hidden) audio3d.moneyIn(look.clinks, look.pitch);
+      if (!juice && !document.hidden) kickPill('full', true, look);
+      for (const cb of landCbs) cb(n, n);
     },
     pending() {
       if (pendingGems > 0 && performance.now() - lastFlyAt > PENDING_STALE_MS) pendingGems = 0;

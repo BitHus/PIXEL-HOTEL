@@ -334,14 +334,15 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       : bellLine(n ? { leftMs: left ?? n.leftMs, lastRound: n.lastRound } : null, rest);
   };
 
-  async function ring(): Promise<void> {
+  async function ring(): Promise<boolean> {
     const r = await api.ringBell();
     if (!r.ok) {
       toast(bellRefusedText(r.reason, r.restMs));
-      return;
+      return false;
     }
     toast(`Opening rush! Serve ${RUSH_TARGET} orders in ${RUSH_MS / 1000} seconds. Guests arrive twice as often.`);
     await store.refresh();
+    return true;
   }
 
   store.onChange(() => {
@@ -355,10 +356,12 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
 
   return {
     mixedTickets: () => mixed?.phase === 'active' ? mixed.tickets : undefined,
-    ring(): void {
-      if (!store.view.night) void ring();
-      else if (mixed?.phase === 'active') toast('Mixed round - serve ' + targets(mixed));
+    /** Resolves false when the bell was refused (GUEST RAMP: the HUD learns 'Hold for bell' only on a real ring). */
+    async ring(): Promise<boolean> {
+      if (!store.view.night) return ring();
+      if (mixed?.phase === 'active') toast('Mixed round - serve ' + targets(mixed));
       else if (!retry()) toast('The tavern night is already on!');
+      return true;
     },
     served(guestId: number, item: MaterialId): string | undefined {
       const left = leftNow();

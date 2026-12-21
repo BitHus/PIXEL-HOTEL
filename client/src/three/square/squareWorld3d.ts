@@ -19,7 +19,7 @@
 import { keptLamps } from './lampKeep.ts';
 import * as THREE from 'three';
 import {
-  BUILD_CELL, canalCells, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
+  BUILD_CELL, SQUARE_H, SQUARE_W, canalCells, fountainRect, lampBanner, onPlaza, SQUARE_ARCH_COL, SQUARE_BOARD_CELL, SQUARE_HOTEL_DOOR, squareLookup, squareScene, TOWN, townFacades, type LampBanner, type PaletteName, type Room,
 } from '@pixel-hotel/shared';
 import { box, cyl, hex, mat, reducedMotion, U } from '../kit.ts';
 import { hash2 } from '../outdoors/outdoorKit.ts';
@@ -209,10 +209,12 @@ function hotelSign(): THREE.Mesh {
 
 export function buildSquareWorld(room: Room): World {
   const group = new THREE.Group();
-  const cols = Math.round(room.w / BUILD_CELL);
-  const rows = Math.round(room.h / BUILD_CELL);
-  const w = room.w / U;
-  const h = room.h / U;
+  // W1a BIG WORLD (?world=big): the big room also holds the walked roads (shared townRoads.ts); the town itself is always SQUARE_W x
+  // SQUARE_H cells, the roads are the outer ring's own (ringPlan.ts ROADS), so the town is built at its own size.
+  const cols = Math.min(SQUARE_W, Math.round(room.w / BUILD_CELL));
+  const rows = Math.min(SQUARE_H, Math.round(room.h / BUILD_CELL));
+  const w = (cols * BUILD_CELL) / U;
+  const h = (rows * BUILD_CELL) / U;
   const midX = w / 2;
   const scene = squareScene();
 

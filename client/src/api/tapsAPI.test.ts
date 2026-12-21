@@ -28,6 +28,7 @@ async function openTavern(seed = 7, storage = memoryStorage(), start = 1_000_000
   let now = start;
   const { api } = LocalGameAPI.open(storage, () => now, seeded(seed));
   api.barGuests = false;
+  api.guestRamp = false; // these tests are about taps and carrying, not the guest ramp (guestRamp.test.ts)
   const p = await api.getPlayer();
   await api.enterRoom(p.shopRoomId);
   const events: { e: TavernClientEvent; at: number }[] = [];

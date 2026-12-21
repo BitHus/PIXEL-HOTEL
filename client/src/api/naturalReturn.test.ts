@@ -54,6 +54,7 @@ async function serveReturningHob() {
   const open = async (text: string, seed: number) => {
     const { api } = LocalGameAPI.open(memoryStorage({ [saveKey()]: text }), () => now, seededRng(seed));
     prepareInn(api);
+    api.guestRamp = false; // about a regular's return and payment, not the guest ramp
     await api.enterRoom(api.state.player.shopRoomId);
     return api;
   };

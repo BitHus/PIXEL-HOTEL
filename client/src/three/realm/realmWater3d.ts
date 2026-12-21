@@ -30,6 +30,7 @@ import type { Lake3d } from '../game/lakePlay3d.ts';
 import type { RealmFx } from './realmFx.ts';
 import type { RealmWalker } from './realmWalker.ts';
 import { WATER_TOP, type Water3d } from './water3d.ts';
+import { offerTool } from '../game/toolTake3d.ts';
 
 /** The realm tool id of the bucket (never an item id: the realm input's tool string while the bucket is in hand). */
 export const BUCKET_TOOL = '@bucket';
@@ -96,6 +97,7 @@ export function createRealmWater3d(h: RealmWater3dHooks) {
   }
 
   function say(problem: string): void {
+    if (problem === 'no_rod') return offerTool({ api: h.api, toast: h.toast, afterTake: () => h.bagChanged() }, 'rod'); // TOOLS 21 DEC
     const text = WATER_REFUSALS[problem];
     if (text === undefined) h.toast('That does not work here.');
     else if (text) h.toast(text);

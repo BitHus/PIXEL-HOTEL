@@ -6,10 +6,11 @@
 // ledger's 'tavern' entries of the night). NO extra money and no card reward (owner). The clock runs only while the player is in the tavern;
 // leaving the tavern, closing the sign or an offline catch-up ends the night early (the card still shows). The bell rests NIGHT_REST_MS from the start.
 
-import { CLAW_TOKENS_NIGHT, NIGHT_ARRIVAL_MULT, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
+import { CLAW_TOKENS_NIGHT, GUEST_RAMP_ENABLED, NIGHT_ARRIVAL_MULT, NIGHT_MIN_RANK, NIGHT_LAST_ROUND_MS, NIGHT_MS, NIGHT_REST_MS } from './config.ts';
 import { addClawTokens, clawTokensOver } from './claw.ts';
 import { HOUSE_CHEER_ENABLED } from './config/houseCheer.ts';
 import { cheerOf } from './houseCheer.ts';
+import { renownRankOf } from './renown.ts';
 import type { GameState } from './gameState.ts';
 import type { TavernState } from './tavern.ts';
 
@@ -71,7 +72,7 @@ export interface NightRanOut {
 /** The arrival multiplier (a config of 0 or less never divides by zero). */
 const arrivalMult = (): number => (NIGHT_ARRIVAL_MULT > 0 ? NIGHT_ARRIVAL_MULT : 1);
 
-export type NightRefusal = 'closed' | 'nothing' | 'rest' | 'running';
+export type NightRefusal = 'closed' | 'nothing' | 'rest' | 'running' | 'unknown';
 
 /** True while a night runs (rung and not over). */
 export function nightActive(t: Pick<TavernState, 'night'>): boolean {
@@ -87,6 +88,12 @@ export function lastRound(t: Pick<TavernState, 'night'>): boolean {
 export function nightRestLeft(t: Pick<TavernState, 'nightRestUntil'>, at: number): number {
   return Math.max(0, (t.nightRestUntil ?? 0) - at);
 }
+
+/**
+ * GUEST RAMP: the bell rings only once the tavern is known (renown rank NIGHT_MIN_RANK): before that a night would change almost nothing.
+ * Checked by the caller (tavernApi.ringBell) before startNight, which stays as it was.
+ */
+export const bellKnown = (t: Pick<TavernState, 'renown'>, on = GUEST_RAMP_ENABLED): boolean => !on || renownRankOf(t.renown ?? 0) >= NIGHT_MIN_RANK;
 
 /**
  * Rings the bell: a night starts at `at`. Refused when the tavern is closed, nothing can be ordered (`orderable` = menuOffers(state).length,

@@ -21,6 +21,7 @@ describe('on the house in the 3D tavern', () => {
     let now = 1_000_000;
     const g = await openGame3d(prefixedStorage(memoryStorage()), () => now, seeded(5));
     const { api } = g;
+    api.guestRamp = false; // about the treat, not the guest ramp
     const events: TavernClientEvent[] = [];
     api.onTavern((e) => events.push(e));
     const until = async (done: () => Promise<boolean> | boolean, maxMs = 900_000): Promise<boolean> => {

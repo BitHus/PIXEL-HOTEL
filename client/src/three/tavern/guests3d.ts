@@ -26,6 +26,10 @@ export const GUEST_BODY_GAP_PX = 18;
 const GAP_RATE = 10;
 /** GW-1: how fast a figure eases to the pace the spacing rule asks (per second): holding, following and walking on stay smooth. */
 const PACE_RATE = 8;
+/** GUEST RAMP C (21 Dec): a guest walking up from the town grows in over this (s), so nobody pops up out of nothing by the door. */
+export const GUEST_GROW_IN_S = 0.5;
+/** The figure's scale `sinceS` after it appeared (eased 0 -> 1; never exactly 0, so the skeleton stays valid). */
+export const growInScale = (sinceS: number): number => { const k = Math.max(0, Math.min(1, sinceS / GUEST_GROW_IN_S)); return Math.max(0.001, k * k * (3 - 2 * k)); };
 
 /** The draw offset (world px) that keeps a guest at `pos` GUEST_BODY_GAP_PX from the avatar; zero when far enough or seated. */
 export function guestGapOffset(pos: { x: number; y: number }, avatar: { x: number; y: number } | null, seated: boolean): { x: number; y: number } {
@@ -41,6 +45,8 @@ export function guestGapOffset(pos: { x: number; y: number }, avatar: { x: numbe
 }
 
 interface GuestView {
+  /** GUEST RAMP C: when a walking-up guest appeared (s); cleared once fully grown. */
+  bornAt?: number;
   /** The eased draw offset (world px) of RUN 3D-5 #12. */
   off: { x: number; y: number };
   c: Character;
@@ -196,6 +202,11 @@ export class GuestViews3d {
         this.views.set(g.id, v);
         // TAVERN 10 DEC: a hello wave from the door.
         if (g.phase === 'enter' || g.phase === 'line') this.momentOf(v, 'wave', HELLO_WAVE_MS);
+        // GUEST RAMP C: a new arrival walking in grows in (seated guests put down on entering show at once).
+        if (g.phase === 'enter' && !reducedMotion()) {
+          v.bornAt = this.now;
+          c.root.scale.setScalar(growInScale(0));
+        }
       }
       // Play the farewell once, even if the exit path changes.
       if (g.phase === 'leave' && v.phase !== 'leave') {
@@ -280,6 +291,11 @@ export class GuestViews3d {
       }
       v.c.update(dt, t, glance);
       const r = v.c.root;
+      if (v.bornAt !== undefined) {
+        const k = growInScale(t - v.bornAt);
+        r.scale.setScalar(k);
+        if (k >= 1) v.bornAt = undefined;
+      }
       // RUN 3D-5 #12: never drawn inside the avatar (the guest's game position is unchanged).
       const goal = guestGapOffset(v.c.pos, avatar, v.c.seated);
       v.off.x += (goal.x - v.off.x) * ease;

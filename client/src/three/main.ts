@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { BIG_SQUARE_SHAPE, LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -63,6 +63,7 @@ import { REALM_DOOR_ID, WORLD_MODE_KEY, landDoorOn, worldModeOf } from './game/o
 import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
+import { placeToolNote } from './game/toolTake3d.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
@@ -130,6 +131,7 @@ async function start(): Promise<void> {
   // Outdoor kinds build their own ground (no tavern building): the farm and the lakeside.
   registerWorld(['farm'], buildFarmWorld);
   registerWorld(['lakeside'], buildLakeWorld);
+  registerShapeWorld(BIG_SQUARE_SHAPE, buildSquareWorld); // W1a BIG WORLD (?world=big): the same town, its room also holds the walked roads
   registerShapeWorld('castle_square', buildSquareWorld); // CS1 THE CASTLE SQUARE (a data room, shown only while its flag is on)
   const view = new RoomView3d(stage.scene, room, items);
   /** Window glass and the world's own night pieces follow night and day (also after every room redraw). */
@@ -153,12 +155,12 @@ async function start(): Promise<void> {
   if (game.fresh) void api.getPlayer().then((p) => playArrival3d(rig, ui, p.innName)); // INTRO POLISH (title/arrival3d.ts): a new game only
 
   const panels = createPanels();
-  // GB1: gems from quests, the guide and finds fly as the gem beat from your head into the pill (one "+N"), not as boxed chips; in a run
-  // (its own pill) they stay chips.
+  // GB1 + G4 GEM FLIGHT CLARIFIED (owner 21 Dec): gems from quests, the guide and finds reach YOU: the pill turns the stone, clinks and
+  // counts up at once (nothing flies up to the HUD), not boxed chips; in a run (its own pill) they stay chips.
   const popups = createGainPopups(ui, true, (n, head) => {
     const at = head();
     if (!at || mine.active || crypt.active || !moneyFly().canFly()) return false;
-    moneyFly().fly(at, n, 0, { track: head });
+    moneyFly().arrive(n, { clink: true });
     return true;
   });
   // 2.19 THE CHAT BUS (core/chatBus.ts): the chat drawer's lines (your phrases and typed lines, guests near you, important system lines).
@@ -276,6 +278,10 @@ async function start(): Promise<void> {
     gold: () => gold,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
+    placeTool: (kind) => {
+      const note = placeToolNote(storage3d, inventory.placeTool(kind === 'lakeside' ? 'rod' : null));
+      if (note) toast(note);
+    },
     setPlacing: (on) => invRef?.setPlacing(on),
     // CS1 THE CASTLE SQUARE (flag off by default; ?square=1 or Settings > Debug): its stalls buy through the catalog's own flows.
     ...(squareEnabled()

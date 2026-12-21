@@ -1,6 +1,6 @@
 // GEM LOOKS + PICKUP CURVES (owner 2 Dec): pure numbers for the 3D gems (fx/gems3d.ts) and every ground-drop fly-in. No three.js here.
-// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue round chip, 5 green baguette, 10 violet tall kite, 50 amber and 100 crimson wide
-// brilliant (GS2 cuts in fx/gemShapes.ts; G2 gives 10 and 50 their own new shapes), each a bit bigger.
+// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue round chip, 5 green baguette, 10 violet tall kite, 50 amber double
+// point, 100 crimson crown stone (cuts in fx/gemShapes.ts, G2 21 Dec), each a bit bigger.
 // The curves are functions of time only (never of frames), so 30 and 144 fps look the same.
 import { DROP_MAGNET_PX, gemDenomOf, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
 
@@ -12,6 +12,8 @@ export interface GemLook {
   scale: number;
   /** GEM LIGHT FIX 4 DEC: the deepest underside tone (bottom-right, away from the top-left key): always a COLOURED step, never black. */
   deep: PaletteName;
+  /** G2: how square a facet must face the key to take the light step (default 0.62); the 50 keeps its gold to a sixth of the stone. */
+  lightCut?: number;
 }
 
 /** Radius of the base gem (the 100), in world units (1 unit = 32 px = one cell or block). */
@@ -21,12 +23,40 @@ export const GEM_LOOKS: Record<GemDenom, GemLook> = {
   1: { denom: 1, ramp: ['navy', 'sky', 'cyan'], scale: 0.55, deep: 'navy' },
   5: { denom: 5, ramp: ['forest', 'green', 'lime'], scale: 0.65, deep: 'pine' },
   10: { denom: 10, ramp: ['plum', 'orchid', 'rose'], scale: 0.8, deep: 'plum' },
-  50: { denom: 50, ramp: ['rust', 'orange', 'gold'], scale: 1, deep: 'walnut' },
+  50: { denom: 50, ramp: ['rust', 'orange', 'gold'], scale: 1, deep: 'walnut', lightCut: 0.72 },
   100: { denom: 100, ramp: ['plum', 'crimson', 'red'], scale: 1.2, deep: 'plum' },
 };
 
 /** The look of a gem piece worth `value` (a merged piece over the cap looks like its largest denomination). */
 export const gemLookOf = (value: number): GemLook => GEM_LOOKS[gemDenomOf(value)];
+
+/** G2 (vault spec): a crown stone carrying more than 100 (the last piece of a capped drop) grows with its value, up to 1.2 x at 500 or more. */
+export const gemValueScale = (value: number): number => (value <= 100 ? 1 : 1 + 0.2 * Math.min(1, (value - 100) / 400));
+
+/** G2 FAKE GLASS (vault spec 'Materiaal: nepglas'): numbers for the shared gem material in fx/gems3d.ts. */
+export const GEM_GLASS = {
+  /** Front facets: opacity in the middle of a facet seen face-on, and at the rim (fresnel). */
+  centreAlpha: 0.55,
+  rimAlpha: 0.95,
+  /** Low quality: front facets only, one fixed opacity (no inner layer, no light spot, no sweep). */
+  lowAlpha: 0.8,
+  /** The core glow: the facet tone as self-light, so a gem keeps its colour in the dark crypt. */
+  core: 0.25,
+  /** Back facets (the inside seen through the front): their opacity. */
+  backAlpha: 0.9,
+  /** The white sweep band: crosses the gem in sweepS once every periodS (shared clock, own phase per gem). */
+  sweepS: 0.3,
+  periodS: 2.4,
+  /** The light spot under a lying gem: radius against the gem's own radius, opacity (additive). */
+  spotRadius: 1.3,
+  spotAlpha: 0.35,
+} as const;
+
+/** The sweep band's place across the gem at clock t (s) and phase (s): 0..1 while it crosses, -1 the rest of the period. */
+export function sweepAt(t: number, phase: number): number {
+  const c = (((t + phase) % GEM_GLASS.periodS) + GEM_GLASS.periodS) % GEM_GLASS.periodS;
+  return c < GEM_GLASS.sweepS ? c / GEM_GLASS.sweepS : -1;
+}
 
 /** Frame-rate independent follow: the share of the gap to close this frame (1 - e^(-rate * dt)). */
 export const followK = (dtS: number, rate = 18): number => 1 - Math.exp(-rate * Math.max(0, dtS));
