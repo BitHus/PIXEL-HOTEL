@@ -27,7 +27,9 @@ function bed(g: THREE.Group, w: number, d: number): void {
 function shelfUnit(g: THREE.Group, w: number, h: number, shelves: number, wood: PaletteName, fill: (y: number, i: number) => void): void {
   for (const s of [-1, 1]) bx(g, 0.08, h, 0.6, wood, s * (w / 2 - 0.04), 0, -0.1, 0.02);
   bx(g, w, 0.04, 0.6, 'walnut', 0, 0.06, -0.1, 0);
-  bx(g, w * 0.94, h, 0.04, 'walnut', 0, 0, -0.38, 0);
+  // TESTER 21 DEC #6: a free-standing shelf seen from behind: oak back with plank seams, not one dark slab.
+  bx(g, w * 0.94, h, 0.04, 'oak', 0, 0, -0.38, 0);
+  for (let i = 1; i < 5; i++) bx(g, 0.02, h - 0.12, 0.02, 'walnut', -w * 0.47 + i * w * 0.188, 0.06, -0.41, 0);
   bx(g, w + 0.06, 0.08, 0.66, wood, 0, h, -0.1, 0.02);
   bx(g, w, 0.08, 0.1, wood, 0, 0, 0.17, 0);
   const step = (h - 0.12) / shelves;

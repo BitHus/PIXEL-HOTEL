@@ -82,7 +82,9 @@ function jar(p: THREE.Object3D, x: number, y: number, z: number, fill: PaletteNa
 /** A chunky open shelf unit: fat sides, a dark back, a light cap. fill(y, i) dresses shelf i (bottom first). Front edge at z = 0.2. */
 function unit(g: THREE.Group, w: number, h: number, shelves: number, wood: PaletteName, cap: PaletteName, fill: (y: number, i: number) => void): void {
   rb(g, w - 0.02, 0.12, 0.64, 'walnut', 0, 0, -0.1, 0.03);
-  rb(g, w * 0.92, h - 0.1, 0.06, 'walnut', 0, 0.06, -0.37, 0.02);
+  // TESTER 21 DEC #6: seen from behind (the shelf stands free in the hall) the dark walnut back was one black slab: oak planks with seams.
+  rb(g, w * 0.92, h - 0.1, 0.06, 'oak', 0, 0.06, -0.37, 0.02);
+  for (let i = 1; i < 5; i++) bx(g, 0.02, h - 0.22, 0.02, 'walnut', -w * 0.46 + i * w * 0.184, 0.12, -0.41, 0);
   for (const s of [-1, 1]) rb(g, 0.14, h, 0.62, wood, s * (w / 2 - 0.07), 0, -0.1, 0.05);
   rb(g, w + 0.08, 0.13, 0.7, cap, 0, h - 0.02, -0.1, 0.055, 2);
   const step = (h - 0.14) / shelves;

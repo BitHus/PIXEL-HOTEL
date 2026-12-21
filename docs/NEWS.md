@@ -1,3 +1,4 @@
+2026-12-21 [Tavern] Walk behind a free-standing shelf: its back is now oak with plank seams, no longer one black slab. The phone start view is width-bound (the room is wider than 360 px at the must-see zoom), so a half-cut hearth at the left stays a zoom choice for the owner.
 2026-12-21 [Fishing] Catch a fish with no dish ready and the card now says what is missing, e.g. "Almost: Grilled perch needs 1 more turnip". Walk to the stove and cook it when you have it.
 2026-12-21 [Tavern] The plain bench by the hearth is now a warm oak bench with a back rail and a red seat pad, like the red chairs. Same size and seats.
 2026-12-21 [Tavern] Brannoc, Nell, Odo and Fenna now ask to see a find of their world after three visits. Keep one in your bag. When they sit again they look at your newest, point to one you have never found and sign your guest book in Regulars. No timer, no money, nothing leaves your bag.
