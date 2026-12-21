@@ -72,6 +72,11 @@
 #ui .stall-panel .shop-card-buy { min-height: 0; height: auto; line-height: 1.3; padding: 2px 14px; align-self: start; }
 #ui .stall-panel .shop-card .catalog-price { align-self: end; }
 
+/* R21-PACK-1: the packs of the mason and the seed barrow: one row each, the open one lights up; its card (odds + Buy) sits under the rows. */
+#ui .stall-panel .stall-pack .shop-card-icon { padding: 0; image-rendering: auto; }
+#ui .stall-panel .stall-pack.on { outline: 2px solid var(--ui-accent, #feae34); outline-offset: -2px; }
+#ui .stall-panel .stall-packs[hidden] { display: none; }
+
 /* Parcels: the piece lists fold under a 44 px summary; the odds rows stay. */
 #ui .stall-panel .pack-more { margin: 2px 0 6px; }
 #ui .stall-panel .pack-more-sum { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-accent, #feae34); }

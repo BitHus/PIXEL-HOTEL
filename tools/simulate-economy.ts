@@ -149,6 +149,8 @@ console.log(pad('pack', 22) + pad('gems', 7) + pad('rolls', 7) + STAGES.map((s) 
 const TARGET_TEXT: Record<string, string> = {
   basic_seeds: `first pack: at most ${BALANCE_TARGETS.firstPackMaxMin} min`,
   random_blocks: `first pack: at most ${BALANCE_TARGETS.firstPackMaxMin} min`,
+  rare_blocks: `at most ${BALANCE_TARGETS.rareMaterialPackMaxHours} h (new player)`,
+  rare_seeds: `at most ${BALANCE_TARGETS.rareMaterialPackMaxHours} h (new player)`,
   common_clothes: `about ${BALANCE_TARGETS.commonClothesHours} h`,
   rare_clothes: `about ${BALANCE_TARGETS.rareClothesHours} h`,
 };

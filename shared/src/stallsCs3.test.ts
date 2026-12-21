@@ -24,7 +24,7 @@ describe('CS3 stalls: what each sells', () => {
   it('the cooper sells the working tavern pieces, the mason blocks and styles, the weaver hats, the smith potions, the counter packs', () => {
     expect(stallGoods('hoop_stave').every((g) => g.kind === 'furniture')).toBe(true);
     for (const id of ['bar', 'tap_stand', 'brewing_barrel', 'stove', 'prep_table']) expect(stallOfItem('furniture', id)).toBe('hoop_stave');
-    expect(new Set(stallGoods('chip_chisel').map((g) => g.kind))).toEqual(new Set(['blocks', 'styles']));
+    expect(new Set(stallGoods('chip_chisel').map((g) => g.kind))).toEqual(new Set(['blocks', 'styles', 'packs']));
     // EI-R2: the weaver is the tailor too: hats + clothes (tailorStall.ts).
     expect(new Set(stallGoods('loose_thread').map((g) => g.kind))).toEqual(new Set(['hats', 'clothes']));
     expect(stallGoods('square_anvil').map((g) => g.id)).toEqual(['health_potion']);
@@ -35,7 +35,7 @@ describe('CS3 stalls: what each sells', () => {
 
   it('every thing for sale is sold by exactly one stall, and the CS3 stalls together sell every block, style, hat, potion and pack', () => {
     for (const g of everythingForSale()) expect(STALL_IDS.filter((s) => stallGoods(s).some((x) => x.kind === g.kind && x.id === g.id)), `${g.kind}:${g.id}`).toHaveLength(1);
-    for (const g of everythingForSale().filter((x) => ['blocks', 'styles', 'hats', 'gear', 'packs'].includes(x.kind))) expect(CS3).toContain(stallOfItem(g.kind, g.id));
+    for (const g of everythingForSale().filter((x) => ['blocks', 'styles', 'hats', 'gear', 'packs'].includes(x.kind))) expect([...CS3, 'seed_barrow']).toContain(stallOfItem(g.kind, g.id)); // R21-PACK-1: seed packs at the seed barrow
   });
 });
 
@@ -63,7 +63,7 @@ describe('CS3 fixed rows + one weekly row (Q4)', () => {
 
   it('the weekly row rotates over the other goods: every one comes once per cycle, the same for everyone, never a fixed row', () => {
     for (const id of CS3) {
-      const rest = stallGoods(id).map((g) => g.id).filter((x) => !fixedGoods(id).includes(x));
+      const rest = stallGoods(id).filter((g) => g.kind !== 'packs').map((g) => g.id).filter((x) => !fixedGoods(id).includes(x));
       if (rest.length === 0) {
         expect(weeklyPick(id, 2900)).toBeNull();
         continue;

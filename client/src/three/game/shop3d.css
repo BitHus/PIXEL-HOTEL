@@ -206,6 +206,8 @@
 .catalog-panel.shop3d .pack-card.has-cover .pack-info .catalog-name { font-size: var(--fs-md, 14px); line-height: 1.25; }
 /* Pack covers keep one plain colour wash per pack; the soft glow and ground shadow are baked into the cover (PACK COVERS R2). */
 .catalog-panel.shop3d .pack-cover-random_blocks { --cover-bg: linear-gradient(180deg, #733e39 0%, #3e2731 100%); }
+.catalog-panel.shop3d .pack-cover-rare_blocks { --cover-bg: linear-gradient(180deg, #5a6988 0%, #262b44 100%); }
+.catalog-panel.shop3d .pack-cover-rare_seeds { --cover-bg: linear-gradient(180deg, #3a4466 0%, #193c3e 100%); }
 .catalog-panel.shop3d .pack-cover-basic_seeds { --cover-bg: linear-gradient(180deg, #265c42 0%, #193c3e 100%); }
 .catalog-panel.shop3d .pack-cover-common_clothes { --cover-bg: linear-gradient(180deg, #124e89 0%, #262b44 100%); }
 .catalog-panel.shop3d .pack-cover-rare_clothes { --cover-bg: linear-gradient(180deg, #68386c 0%, #262b44 100%); }

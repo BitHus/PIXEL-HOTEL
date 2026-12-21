@@ -31,8 +31,9 @@ const withGems = (n: number): GameState => applyChange(createNewPlayer(undefined
 const ledgerGems = (s: GameState): number => s.ledger.reduce((a, e) => a + (e.gemsDelta ?? 0), 0);
 
 describe('the pack data', () => {
-  it('has the four packs of v1 with a price, rolls, a pool and a valid icon', () => {
-    expect(PACK_TYPES.map((p) => p.id)).toEqual(['random_blocks', 'basic_seeds', 'common_clothes', 'rare_clothes']);
+  it('has the six packs with a price, rolls, a pool and a valid icon (the four old ids still there)', () => {
+    expect(PACK_TYPES.map((p) => p.id)).toEqual(['random_blocks', 'rare_blocks', 'basic_seeds', 'rare_seeds', 'common_clothes', 'rare_clothes']);
+    expect(PACK_TYPES.slice(0, 4).map((p) => p.name)).toEqual(['Common Blocks pack', 'Rare Blocks pack', 'Common Seeds pack', 'Rare Seeds pack']);
     for (const p of PACK_TYPES) {
       expect(p.gemPrice).toBe(PACKS[p.id].gemPrice);
       expect(p.gemPrice).toBeGreaterThan(0);
@@ -113,7 +114,7 @@ describe('the pack data', () => {
       }
     }
   });
-  it('LR1: the Random Blocks Pack rolls a legendary block 0.2% a roll (Hearthstar or Moonwell, half each), about 1 pack in 100; the cores never', () => {
+  it('LR1: the Common Blocks pack (id random_blocks) rolls a legendary block 0.2% a roll (Hearthstar or Moonwell, half each), about 1 pack in 100; the cores never', () => {
     const p = PACK_TYPES.find((x) => x.id === 'random_blocks')!;
     const leg = packOdds(p).find((r) => r.rank === 'legendary')!;
     expect(leg.percent).toBeCloseTo(0.2, 2);
@@ -121,6 +122,35 @@ describe('the pack data', () => {
     expect(1 - (1 - leg.percent / 100) ** p.rolls).toBeCloseTo(0.01, 3);
     expect(packPool('blocks').some((i) => ['sunstone', 'starcore', 'tidestone'].includes(i.id))).toBe(false);
     expect(packPool('seeds').some((i) => i.rank === 'legendary')).toBe(false);
+  });
+});
+
+describe('R21-PACK-1: the rare blocks and rare seeds packs', () => {
+  const pct = (id: string) => Object.fromEntries(packOdds(getPack(id)!).map((r) => [r.rank, Number(r.percent.toFixed(2))]));
+  it('cost three times the common pack, 3 rolls, and never roll a common thing', () => {
+    expect(PACKS.rare_blocks).toEqual({ gemPrice: 960, rolls: 3 });
+    expect(PACKS.rare_seeds).toEqual({ gemPrice: 720, rolls: 3 });
+    expect(PACKS.rare_blocks.gemPrice).toBe(3 * PACKS.random_blocks.gemPrice);
+    expect(PACKS.rare_seeds.gemPrice).toBe(3 * PACKS.basic_seeds.gemPrice);
+    expect(pct('rare_blocks')).toEqual({ rare: 74.2, ultra_rare: 25, legendary: 0.8 });
+    expect(pct('rare_seeds')).toEqual({ rare: 75, ultra_rare: 25 });
+    for (const id of ['rare_blocks', 'rare_seeds']) for (let n = 0; n < 50; n++) for (const f of openPack(withGems(2000), id, seededRng(n), 2)!.finds) expect(f.rank).not.toBe('common');
+  });
+  it('a legendary block costs MORE gems on average than in the common pack (the rare pack does not inflate them)', () => {
+    const gemsPer = (id: string) => {
+      const p = getPack(id)!;
+      return p.gemPrice / (p.rolls * (packOdds(p).find((r) => r.rank === 'legendary')!.percent / 100));
+    };
+    expect(gemsPer('rare_blocks')).toBeGreaterThan(gemsPer('random_blocks'));
+  });
+  it('a save that opened the old packs keeps its counts and counts a new pack next to them, without a new save version', () => {
+    const old = openPack(openPack(withGems(5000), 'random_blocks', seededRng(1), 2)!.state, 'basic_seeds', seededRng(1), 3)!.state;
+    const r = readSave(toSaveText(old, 5));
+    if (!r.ok) throw new Error('load');
+    const next = openPack(r.state, 'rare_blocks', seededRng(2), 6)!.state;
+    expect(next.player.packsOpened).toEqual({ random_blocks: 1, basic_seeds: 1, rare_blocks: 1 });
+    const again = readSave(toSaveText(next, 7));
+    expect(again.ok && again.state.player.packsOpened).toEqual({ random_blocks: 1, basic_seeds: 1, rare_blocks: 1 });
   });
 });
 
@@ -182,9 +212,9 @@ describe('openPack: the odds over many packs', () => {
     expect(seeds.finds.every((f) => seedFamily(f.id) === 'block')).toBe(true);
   });
 
-  it('the seeds pack (id basic_seeds, owner 9 Dec) is the Block Seeds Pack: only block seeds, never a food seed, no splice-only seed', () => {
+  it('the seeds pack (id basic_seeds, owner 9 Dec) is the Common Seeds pack: only block seeds, never a food seed, no splice-only seed', () => {
     const pack = getPack('basic_seeds')!;
-    expect(pack.name).toBe('Block Seeds Pack');
+    expect(pack.name).toBe('Common Seeds pack');
     const pool = packPool(pack.pool);
     expect(pool.length).toBeGreaterThan(0);
     for (const i of pool) expect(seedFamily(i.id), i.id).toBe('block');

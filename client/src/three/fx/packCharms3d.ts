@@ -102,6 +102,35 @@ function cube(x: number, y: number, z: number, c: string, top: string | null, ry
   if (top) out.push({ geo: rb(s + 0.03, s * 0.32, s + 0.03, 0.06), c: top, p: [x, y + s * 0.36, z], r: [0, ry, 0] });
   return out;
 }
+/** Rare packs share the silver trim: a red wax seal with a star on the front, and two sparkles. */
+function rareSeal(y: number, z: number): Part[] {
+  return [
+    { geo: cy(0.2, 0.2, 0.07, 24), c: C.wine, p: [0, y, z], r: [Math.PI / 2, 0, 0] },
+    { geo: ext(star(5, 0.12, 0.055), 0.03, 0.012), c: C.rose, p: [0, y, z + 0.05] },
+    { geo: ext(star(4, 0.17, 0.05), 0.05, 0.02), c: C.white, p: [0.92, 0.6, 0.2] },
+    { geo: ext(star(4, 0.11, 0.035), 0.04, 0.015), c: C.white, p: [-0.9, 0.36, 0.2] },
+  ];
+}
+// ---- RARE BLOCKS (R21-PACK-1): the same crate in dark wood with silver bands, a wax seal, and only rare-looking blocks in the heap ----
+function rareBlocks(): Part[] {
+  const out: Part[] = [
+    { geo: rb(1.56, 0.82, 1.12, 0.1), c: C.walnut, p: [0, -0.56, 0] },
+    { geo: rb(1.36, 0.05, 0.92, 0.02), c: C.black, p: [0, -0.15, 0] },
+  ];
+  for (const y of [-0.84, -0.26]) out.push({ geo: rb(1.62, 0.14, 1.18, 0.05), c: C.silver, p: [0, y, 0] });
+  for (const x of [-0.74, 0.74]) out.push({ geo: rb(0.18, 0.9, 0.18, 0.05), c: C.steel, p: [x, -0.56, 0.52] });
+  for (const x of [-0.74, 0.74]) for (const y of [-0.84, -0.26]) out.push({ geo: sp(0.05), c: C.white, p: [x, y, 0.64] });
+  out.push(
+    // the heap: marble, frost brick, mossy stone, lantern, quartz
+    ...cube(-0.42, 0.06, 0.1, C.white, null, 0.2),
+    ...cube(0.06, 0.02, 0.22, C.sky, C.cyan, -0.15),
+    ...cube(0.48, 0.08, 0.05, C.slate, C.green, 0.3),
+    ...cube(-0.16, 0.42, -0.08, C.amber, C.butter, -0.35),
+    ...cube(0.3, 0.46, -0.12, C.orchid, C.rose, 0.15),
+    ...rareSeal(-0.55, 0.58),
+  );
+  return out;
+}
 function randomBlocks(): Part[] {
   const out: Part[] = [
     { geo: rb(1.56, 0.82, 1.12, 0.1), c: C.oak, p: [0, -0.56, 0] },
@@ -127,20 +156,22 @@ function randomBlocks(): Part[] {
 // in its own two colours and pattern, one pip spilled in front. The bowl is plain parts; the pips are real pip models (PACK_EXTRAS),
 // so the cover shows exactly the seeds the pack gives. ----
 const BOWL: readonly [number, number][] = [[0, -0.62], [0.52, -0.62], [0.74, -0.52], [0.88, -0.3], [0.94, -0.1], [0.9, -0.06], [0.82, -0.24], [0.66, -0.44], [0, -0.5]];
-function blockSeeds(): Part[] {
+function blockSeeds(rare = false): Part[] {
+  const [bowl, rim, hoop] = rare ? [C.slate, C.silver, C.silver] : [C.oak, C.walnut, C.sand];
   const out: Part[] = [
-    { geo: new THREE.LatheGeometry(BOWL.map(([r, y]) => new THREE.Vector2(r, y)), 32), c: C.oak, p: [0, -0.3, 0] },
+    { geo: new THREE.LatheGeometry(BOWL.map(([r, y]) => new THREE.Vector2(r, y)), 32), c: bowl, p: [0, -0.3, 0] },
     // the rim band and the dark inside under the heap
-    { geo: to(0.9, 0.05), c: C.walnut, p: [0, -0.38, 0], r: [Math.PI / 2, 0, 0] },
+    { geo: to(0.9, 0.05), c: rim, p: [0, -0.38, 0], r: [Math.PI / 2, 0, 0] },
     { geo: cy(0.82, 0.82, 0.04, 32), c: C.walnut, p: [0, -0.42, 0] },
     // two wood grain hoops on the front of the bowl
-    { geo: to(0.86, 0.018, Math.PI), c: C.sand, p: [0, -0.56, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
-    { geo: to(0.7, 0.018, Math.PI), c: C.sand, p: [0, -0.76, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
+    { geo: to(0.86, 0.018, Math.PI), c: hoop, p: [0, -0.56, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
+    { geo: to(0.7, 0.018, Math.PI), c: hoop, p: [0, -0.76, 0.0], r: [Math.PI / 2 + 0.02, 0, 0] },
     // three little feet
     ...[0.6, 2.7, 4.8].map((a): Part => ({ geo: sp(0.1), c: C.walnut, p: [Math.cos(a) * 0.4, -0.94, Math.sin(a) * 0.4], s: [1, 0.6, 1] })),
     // soil crumbs and a dropped leaf on the ground in front
     ...([[0.72, 0.68], [0.56, 0.86], [0.92, 0.5]] as const).map(([x, z]): Part => ({ geo: sp(0.06), c: C.walnut, p: [x, -0.96, z], s: [1.2, 0.6, 1] })),
     { geo: sp(0.12), c: C.lime, p: [-0.7, -0.98, 0.62], s: [1, 0.25, 0.55], r: [0, 0.6, 0] },
+    ...(rare ? rareSeal(-0.68, 0.88) : []),
   ];
   return out;
 }
@@ -155,9 +186,19 @@ const PIPS: readonly [string, Rank, number, number, number, number, number][] = 
   ['quartz_seed', 'common', -0.02, 0.32, -0.08, 0.5, -0.05],
   ['planks_seed', 'common', 0.86, -0.86, 0.66, 0.4, -1.1],
 ];
-function blockSeedsPips(turn: number): THREE.Object3D {
+/** R21-PACK-1 the Rare Seeds pack: only the seeds it can give (three rare, one ultra rare on top). */
+const RARE_PIPS: typeof PIPS = [
+  ['glass_seed', 'rare', -0.42, -0.06, -0.28, 0.46, 0.25],
+  ['mossy_stone_seed', 'rare', 0.06, 0.0, -0.42, 0.46, -0.1],
+  ['lantern_block_seed', 'rare', 0.48, -0.06, -0.24, 0.46, -0.3],
+  ['lantern_block_seed', 'rare', -0.56, -0.18, 0.28, 0.46, 0.35],
+  ['glass_seed', 'rare', -0.1, -0.14, 0.32, 0.48, 0.05],
+  ['mossy_stone_seed', 'rare', 0.42, -0.18, 0.34, 0.46, -0.35],
+  ['cinder_block_seed', 'ultra_rare', -0.02, 0.34, -0.08, 0.56, -0.05],
+];
+function blockSeedsPips(turn: number, pips: typeof PIPS = PIPS): THREE.Object3D {
   const g = new THREE.Group();
-  for (const [id, rank, x, y, z, s, roll] of PIPS) {
+  for (const [id, rank, x, y, z, s, roll] of pips) {
     const pip = seedPipModel(id, rank);
     pip.scale.setScalar(s);
     pip.position.set(x, y, z);
@@ -173,17 +214,22 @@ export const PACK_SHAPES: Readonly<Record<string, Shape>> = {
   pk_rare_clothes: { pose: 'stand', turn: 0.8, parts: () => rareClothes() },
   pk_common_clothes: { pose: 'stand', turn: 0.8, parts: () => commonClothes() },
   pk_random_blocks: { pose: 'stand', turn: 0.5, parts: () => randomBlocks() },
+  pk_rare_blocks: { pose: 'stand', turn: 0.5, parts: () => rareBlocks() },
+  pk_rare_seeds: { pose: 'stand', turn: 0.5, parts: () => blockSeeds(true) },
   pk_basic_seeds: { pose: 'stand', turn: 0.5, parts: () => blockSeeds() },
 };
 
 /** Real models added to a cover's parts by the bake (fx/iconBake.ts), given the subject's turn: the Block Seeds pack's pips. */
-export const PACK_EXTRAS: Readonly<Record<string, (turn: number) => THREE.Object3D>> = { pk_basic_seeds: (turn) => blockSeedsPips(turn - 0.12) };
+export const PACK_EXTRAS: Readonly<Record<string, (turn: number) => THREE.Object3D>> = {
+  pk_basic_seeds: (turn) => blockSeedsPips(turn - 0.12),
+  pk_rare_seeds: (turn) => blockSeedsPips(turn - 0.12, RARE_PIPS),
+};
 
 /** Square subject bake size (px): baked a bit bigger than the cover, then trimmed and fitted DOWN (never up) by pack-cover-compose.mjs. */
 export const PACK_SUBJECT_SIZE = 320;
 const NONE = { d: C.walnut, m: C.oak, l: C.sand };
 /** The bake list of ?set=packs (art-src only; pack-cover-compose.mjs ships the covers). */
-export const PACK_BAKE: readonly BakeItem[] = (['random_blocks', 'basic_seeds', 'common_clothes', 'rare_clothes'] as const).map((id) => ({
+export const PACK_BAKE: readonly BakeItem[] = (['random_blocks', 'rare_blocks', 'basic_seeds', 'rare_seeds', 'common_clothes', 'rare_clothes'] as const).map((id) => ({
   out: `ui/shop/pack_${id}.png`,
   shape: `pk_${id}`,
   ramp: NONE,

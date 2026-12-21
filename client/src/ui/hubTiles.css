@@ -77,6 +77,8 @@
 #ui .hub-tint-plum { --hub-a: #68386c; --hub-b: #262b44; }
 #ui .hub-tint-frost { --hub-a: #0099db; --hub-b: #124e89; }
 #ui .hub-tint-pack-random_blocks { --hub-a: #733e39; --hub-b: #3e2731; }
+#ui .hub-tint-pack-rare_blocks { --hub-a: #5a6988; --hub-b: #262b44; }
+#ui .hub-tint-pack-rare_seeds { --hub-a: #3a4466; --hub-b: #193c3e; }
 #ui .hub-tint-pack-basic_seeds { --hub-a: #265c42; --hub-b: #193c3e; }
 #ui .hub-tint-pack-common_clothes { --hub-a: #124e89; --hub-b: #262b44; }
 #ui .hub-tint-pack-rare_clothes { --hub-a: #68386c; --hub-b: #262b44; }
