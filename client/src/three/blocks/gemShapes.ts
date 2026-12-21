@@ -10,17 +10,26 @@
 // B3 (21 Dec): two RARE blocks have a shape of their own as well (small budgets, no cut):
 //   bow     gift box: the plain cube + a ribbon bow (two loops, two tails, a knot) = 46 triangles.
 //   hood    toadstool: a round-shouldered cap over a narrower stem, the cap hangs over it on all sides = 30 triangles.
+// B5 (22 Dec): three blocks are a small turned MODEL (8 sides, flat colours from fixed texels of their side face, b5Faces.ts TOY_TEXELS):
+//   bell     call bell: a brass bell (flared lip, waist, shoulder, knob) on a wooden foot = 118 triangles. Only on the top of a stack.
+//   cushion  spring cushion: a plump pillow with one gold button and four tassels over a wooden spring box = 136 triangles. Top of a stack.
+//   bollard  rope post: a round mooring post with two rope wraps and a wider head = 182 triangles. Always (things may stand on its head).
 // Pure maths + three.js geometry (tested in Node: gemShapes.test.ts). No new material, no new draw call (same six groups).
 import * as THREE from 'three';
 import { getBlockType, isBlockId } from '@pixel-hotel/shared';
 import { BLOCK_H, BLOCK_W } from './blockLayout.ts';
 import { TOPPER_TEXELS } from './b1Faces.ts';
+import { TOY_TEXELS } from './b5Faces.ts';
 
 /** The texture coordinate of the centre of texel (x, y) of a 32 face (y down): toppers take their colour from the top face's design. */
 const tx = (p: readonly [number, number]): UV => [(p[0] + 0.5) / 32, 1 - (p[1] + 0.5) / 32];
 
-export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood';
-export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood'];
+export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood' | 'bell' | 'cushion' | 'bollard';
+export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood', 'bell', 'cushion', 'bollard'];
+/** B5: the kinds that are a whole small model (no cube under them): no cube-face emblems, their own triangle budget. */
+export const TOY_SHAPE_KINDS: ReadonlySet<GemShapeKind> = new Set(['bell', 'cushion', 'bollard']);
+/** B5: triangles a toy shape may cost (the guide: a toy model under 300). */
+export const TOY_SHAPE_TRI_BUDGET = 300;
 export function isGemShapeKind(v: unknown): v is GemShapeKind {
   return typeof v === 'string' && (GEM_SHAPE_KINDS as readonly string[]).includes(v);
 }
@@ -28,9 +37,9 @@ export function isGemShapeKind(v: unknown): v is GemShapeKind {
 /** The chamfer of the cut cube (world units, about 2 texels of the 32 texel face). */
 export const GEM_CHAMFER = 0.07;
 /** Triangle budgets (the guide: bevel 44, a topper at most 40 extra, a legendary at most 120 in all). */
-export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30 };
+export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30, bell: 112, cushion: 136, bollard: 182 };
 /** How far a topper rises above the top of the cube (world units): the icon frame needs it. */
-export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0 };
+export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0, bell: 0, cushion: 0, bollard: 0 };
 
 type V3 = readonly [number, number, number];
 type UV = readonly [number, number];
@@ -53,7 +62,8 @@ class Builder {
   readonly byMat: number[][] = [[], [], [], [], [], []];
   tris = 0;
 
-  constructor(private readonly w: number, private readonly h: number) {}
+  /** `projected` = every face takes projected texture coordinates, the given flat ones are ignored (the crack overlay of a toy shape). */
+  constructor(private readonly w: number, private readonly h: number, private readonly projected = false) {}
 
   /** The texture coordinates of a point as seen on face `mat` (projected along the face normal). */
   project(mat: number, p: V3): UV {
@@ -67,6 +77,7 @@ class Builder {
     const e2: V3 = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let n: V3 = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]];
     let pts: V3[] = [a, b, c];
+    if (this.projected) ua = ub = uc = undefined;
     let uvs: UV[] = [ua ?? this.project(mat, a), ub ?? this.project(mat, b), uc ?? this.project(mat, c)];
     if (dot(n, out) < 0) {
       pts = [a, c, b];
@@ -312,13 +323,131 @@ function addHood(m: Builder, w: number, h: number): void {
   m.quad(3, [0, -1, 0], s0[0]!, s0[1]!, s0[2]!, s0[3]!);
 }
 
+/** B5: one ring of a turned shape: 8 corners round the y axis at height y, flat sides facing the four axes. `sq` 0 = a regular octagon,
+ *  toward 1 = a square with small cut corners (the pillow). */
+function ring8(r: number, y: number, sq = 0): V3[] {
+  const k = r * (Math.SQRT2 - 1 + sq * (2 - Math.SQRT2));
+  return [[r, y, -k], [r, y, k], [k, y, r], [-k, y, r], [-r, y, k], [-r, y, -k], [-k, y, -r], [k, y, -r]];
+}
+/** B5: a turned shape from a profile (bottom to top): between two rings 8 quads in the flat colour `c` of the lower ring (a function
+ *  gives a colour per side: the rope's twist). Rings at the same height make a flat shelf. All on the +z side material (the side face). */
+function addTurned(m: Builder, profile: readonly { r: number; y: number; sq?: number; c: UV | ((side: number) => UV) }[]): void {
+  for (let s = 0; s + 1 < profile.length; s++) {
+    const [lo, hi] = [profile[s]!, profile[s + 1]!];
+    const [a, b] = [ring8(lo.r, lo.y, lo.sq), ring8(hi.r, hi.y, hi.sq)];
+    for (let i = 0; i < 8; i++) {
+      const j = (i + 1) % 8;
+      const rad: V3 = [a[i]![0] + a[j]![0], 0, a[i]![2] + a[j]![2]];
+      const len = Math.hypot(rad[0], rad[2]) || 1;
+      const dy = hi.y - lo.y;
+      const out: V3 = [(rad[0] / len) * dy, lo.r - hi.r, (rad[2] / len) * dy];
+      const c = typeof lo.c === 'function' ? lo.c(i) : lo.c;
+      m.quad(4, out, a[i]!, a[j]!, b[j]!, b[i]!, [c, c, c, c]);
+    }
+  }
+}
+/** B5: the flat lid of a ring (6 triangles), in a flat colour of the side face, or (no colour) showing the middle of the TOP face. */
+function addLid(m: Builder, r: number, y: number, sq: number, c?: UV): void {
+  const p = ring8(r, y, sq);
+  for (let i = 1; i + 1 < 8; i++) {
+    if (c) m.tri(4, [0, 1, 0], p[0]!, p[i]!, p[i + 1]!, c, c, c);
+    else m.tri(2, [0, 1, 0], p[0]!, p[i]!, p[i + 1]!);
+  }
+}
+/** A box from y0 to y1 with its top (10 triangles) in two flat colours of the side face. */
+function addSlab(m: Builder, y0: number, y1: number, half: number, side: UV, top: UV): void {
+  const c = [[-half, -half], [half, -half], [half, half], [-half, half]] as const;
+  for (let i = 0; i < 4; i++) {
+    const [x0, z0] = c[i]!;
+    const [x1, z1] = c[(i + 1) % 4]!;
+    m.quad(4, [(x0 + x1) / 2, 0, (z0 + z1) / 2], [x0, y0, z0], [x1, y0, z1], [x1, y1, z1], [x0, y1, z0], [side, side, side, side]);
+  }
+  m.quad(4, [0, 1, 0], [-half, y1, -half], [half, y1, -half], [half, y1, half], [-half, y1, half], [top, top, top, top]);
+}
+
+/** Call bell: a wooden foot, the brass bell on it (lip, waist, shoulder), a knob. The lit and shaded brass tones fall on its west and east. */
+function addBell(m: Builder, h: number): void {
+  const T = TOY_TEXELS.bell;
+  const y = (t: number): number => -h / 2 + t * h;
+  addSlab(m, y(0), y(0.17), 0.4, tx(T.wood), tx(T.edge)); // 10
+  const brass = (side: number): UV => tx(side === 4 || side === 5 ? T.lit : side === 0 || side === 1 ? T.shade : T.brass);
+  addTurned(m, [
+    { r: 0.37, y: y(0.17), c: tx(T.lip) },
+    { r: 0.37, y: y(0.24), c: brass },
+    { r: 0.27, y: y(0.42), c: brass },
+    { r: 0.25, y: y(0.68), c: brass },
+    { r: 0.15, y: y(0.84), c: tx(T.lit) },
+    { r: 0.06, y: y(0.87), c: tx(T.knob) },
+  ]); // 80
+  addTurned(m, [{ r: 0.075, y: y(0.87), c: tx(T.shade) }, { r: 0.075, y: y(1), c: tx(T.shade) }]); // 16
+  addLid(m, 0.075, y(1), 0, tx(T.lit)); // 6
+}
+
+/** Spring cushion: a wooden spring box, a plump pillow (square with cut corners) that bulges over it, one gold button, four tassels. */
+function addCushion(m: Builder, w: number, h: number): void {
+  const T = TOY_TEXELS.cushion;
+  const y = (t: number): number => -h / 2 + t * h;
+  const r = w / 2;
+  addSlab(m, y(0), y(0.3), r - 0.06, tx(T.wood), tx(T.seam)); // 10
+  addTurned(m, [
+    { r: r - 0.05, y: y(0.3), sq: 0.7, c: tx(T.seam) },
+    { r, y: y(0.48), sq: 0.55, c: tx(T.red) },
+    { r, y: y(0.72), sq: 0.55, c: tx(T.red) },
+    { r: r - 0.1, y: y(0.93), sq: 0.5, c: tx(T.lit) },
+    { r: 0.1, y: y(0.88), sq: 0, c: tx(T.gold) },
+  ]); // 64: the last band is the top, sinking to the button
+  addTurned(m, [{ r: 0.085, y: y(0.88), c: tx(T.gold) }, { r: 0.085, y: y(0.93), c: tx(T.gold) }]); // 16
+  addLid(m, 0.085, y(0.93), 0, tx(T.gold)); // 6
+  // a gold tassel hanging at each cut corner (a slim box)
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    const cx = sx * (r - 0.07);
+    const cz = sz * (r - 0.07);
+    const q = 0.045;
+    const [y0, y1] = [y(0.36), y(0.58)];
+    const c: V3[] = [[cx - q, 0, cz - q], [cx + q, 0, cz - q], [cx + q, 0, cz + q], [cx - q, 0, cz + q]];
+    const g = tx(T.gold);
+    for (let i = 0; i < 4; i++) {
+      const [a, b] = [c[i]!, c[(i + 1) % 4]!];
+      m.quad(4, [(a[0] + b[0]) / 2 - cx, 0, (a[2] + b[2]) / 2 - cz], [a[0], y0, a[2]], [b[0], y0, b[2]], [b[0], y1, b[2]], [a[0], y1, a[2]], [g, g, g, g]);
+    }
+    m.quad(4, [0, 1, 0], [c[0]![0], y1, c[0]![2]], [c[1]![0], y1, c[1]![2]], [c[2]![0], y1, c[2]![2]], [c[3]![0], y1, c[3]![2]], [g, g, g, g]);
+  } // 40
+}
+
+/** Rope post: a round post with two rope wraps that stand proud of it and a wider head; the head shows the end grain of the top face. */
+function addBollard(m: Builder, h: number): void {
+  const T = TOY_TEXELS.bollard;
+  const y = (t: number): number => -h / 2 + t * h;
+  const post = (side: number): UV => tx(side === 4 || side === 5 ? T.lit : side % 2 === 0 ? T.wood : T.seam);
+  const rope = (side: number): UV => tx(side % 2 === 0 ? T.rope : T.twist);
+  const [P, R, H] = [0.27, 0.34, 0.33];
+  addTurned(m, [
+    { r: P, y: y(0), c: post },
+    { r: P, y: y(0.22), c: tx(T.seam) },
+    { r: R, y: y(0.22), c: rope },
+    { r: R, y: y(0.38), c: tx(T.rope) },
+    { r: P, y: y(0.38), c: post },
+    { r: P, y: y(0.58), c: tx(T.seam) },
+    { r: R, y: y(0.58), c: rope },
+    { r: R, y: y(0.74), c: tx(T.rope) },
+    { r: P, y: y(0.74), c: post },
+    { r: P, y: y(0.86), c: tx(T.head) },
+    { r: H, y: y(0.86), c: tx(T.head) },
+    { r: H, y: y(1), c: tx(T.head) },
+  ]); // 176
+  addLid(m, H, y(1), 0); // 6
+}
+
 /** The geometry of a gem shape (block-centred, `grow` widens the cube like shapeGeo's crack overlay). */
-export function gemShapeGeometry(kind: GemShapeKind, grow = 0): THREE.BufferGeometry {
+export function gemShapeGeometry(kind: GemShapeKind, grow = 0, projected = false): THREE.BufferGeometry {
   const w = BLOCK_W + grow;
   const h = BLOCK_H + grow;
-  const m = new Builder(w, h);
+  const m = new Builder(w, h, projected);
   const top = h / 2;
-  if (kind === 'hood') addHood(m, w, h);
+  if (kind === 'bell') addBell(m, h);
+  else if (kind === 'cushion') addCushion(m, w, h);
+  else if (kind === 'bollard') addBollard(m, h);
+  else if (kind === 'hood') addHood(m, w, h);
   else if (kind === 'bow') {
     addCube(m, w, h);
     addBow(m, top);
@@ -342,9 +471,10 @@ export function gemShapeTriangles(kind: GemShapeKind): number {
  *  nothing stands on them (a block on top hides the topper: then the plain chamfered cube). Stairs, slabs and other shapes keep theirs. */
 const TOPPERS: Readonly<Record<string, GemShapeKind>> = { hearthstar: 'crown', moonwell: 'bowl', quartz: 'spires', glowshroom: 'caps' };
 /** B3: the two rare blocks with a shape of their own; with a block on top they are the plain cube (null). */
-const RARE_SHAPES: Readonly<Record<string, GemShapeKind>> = { gift_box: 'bow', toadstool: 'hood' };
+const RARE_SHAPES: Readonly<Record<string, GemShapeKind>> = { gift_box: 'bow', toadstool: 'hood', call_bell: 'bell', spring_cushion: 'cushion' };
 export function gemShapeOf(id: string, open = true): GemShapeKind | null {
   if (!isBlockId(id)) return null;
+  if (id === 'rope_post') return 'bollard'; // B5: a post is a post, also with something standing on its head
   if (RARE_SHAPES[id]) return open ? RARE_SHAPES[id]! : null;
   const rank = getBlockType(id).rank;
   if (rank !== 'ultra_rare' && rank !== 'legendary') return null;
@@ -354,9 +484,9 @@ export function gemShapeOf(id: string, open = true): GemShapeKind | null {
 
 const shapeCache = new Map<string, THREE.BufferGeometry>();
 /** The shared geometry of a gem shape (cached per kind and grow). */
-export function gemShapeCached(kind: GemShapeKind, grow = 0): THREE.BufferGeometry {
-  const key = `${kind}:${grow}`;
+export function gemShapeCached(kind: GemShapeKind, grow = 0, projected = false): THREE.BufferGeometry {
+  const key = `${kind}:${grow}:${projected}`;
   let g = shapeCache.get(key);
-  if (!g) shapeCache.set(key, (g = gemShapeGeometry(kind, grow)));
+  if (!g) shapeCache.set(key, (g = gemShapeGeometry(kind, grow, projected)));
   return g;
 }
