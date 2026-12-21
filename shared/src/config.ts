@@ -268,3 +268,4 @@ export * from './config/mineGear.ts';
 export * from './config/jewels.ts';
 export * from './config/dowsing.ts';
 export * from './config/tools.ts';
+export * from './config/surprise.ts';

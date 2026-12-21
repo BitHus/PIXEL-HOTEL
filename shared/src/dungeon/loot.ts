@@ -32,7 +32,8 @@ export const ENEMY_TABLES = ['slime', 'bat', 'skeleton', 'mimic', 'bone_king'] a
 export type EnemyTableId = (typeof ENEMY_TABLES)[number];
 export type LootTableId = 'wooden_chest' | 'golden_chest' | 'boss' | EnemyTableId;
 
-export const LOOT_TABLES = lootData as LootTable[];
+/** The crypt tables only: the surprise ladder's tables (field "ladder", shared/src/surprise.ts) live in the same file. */
+export const LOOT_TABLES = (lootData as unknown as (LootTable & { ladder?: boolean })[]).filter((t) => !t.ladder) as LootTable[];
 
 export function getLootTable(id: LootTableId): LootTable {
   const t = LOOT_TABLES.find((x) => x.id === id);
