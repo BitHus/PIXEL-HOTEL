@@ -1,3 +1,4 @@
+2026-12-21 [Tavern] The plain bench by the hearth is now a warm oak bench with a back rail and a red seat pad, like the red chairs. Same size and seats.
 2026-12-21 [Tavern] Brannoc, Nell, Odo and Fenna now ask to see a find of their world after three visits. Keep one in your bag. When they sit again they look at your newest, point to one you have never found and sign your guest book in Regulars. No timer, no money, nothing leaves your bag.
 2026-12-21 [Tavern] The night card now gives one line per reason a guest left unhappy, with the count and one tip (serve the longest wait first, add a table or stools, refill taps and stash, check the menu). Watch it after a busy night: the biggest group comes first.
 2026-12-21 [Tavern] The night card now gives one line per reason a guest left unhappy, with the count and one tip (serve the longest wait first, add a table or stools, refill taps and stash, check the menu). Watch it after a busy night: the biggest group comes first.
