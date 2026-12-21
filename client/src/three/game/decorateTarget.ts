@@ -58,7 +58,7 @@ export function tavernPieceCount(roomKind: string, items: readonly { typeId: str
 export const DECORATE_AWAY = { line: 'Go into your tavern, then open your bag' } as const;
 
 /** FIRST HOUR 18 DEC: the 'buy' line: the Catalog's First buys tile and its cheapest piece (the candle stand, any tavern piece ticks). */
-export const DECORATE_BUY = { line: 'Tap your coins, then buy the candle stand' } as const;
+export const DECORATE_BUY = { line: 'Tap your gems, then buy the candle stand' } as const;
 
 /** True when the step's line is the 'go into the tavern' one: a piece in the bag (no ghost out) while away from the tavern. */
 export function decorateAway(phase: DecoratePhase, inTavern: boolean): boolean {

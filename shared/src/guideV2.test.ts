@@ -610,3 +610,11 @@ describe('I2d guide card hold-open', () => {
   });
 });
 
+
+describe('FH-B 21 Dec: the guide names the money the HUD shows', () => {
+  it('no step text or hint says coin(s): the pill and every price word say gems', () => {
+    for (const st of GUIDE_V2_STEPS) {
+      expect(`${st.text} ${st.hint}`, st.id).not.toMatch(/\bcoins?\b/i);
+    }
+  });
+});
