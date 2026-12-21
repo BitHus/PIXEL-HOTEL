@@ -25,7 +25,7 @@ export const DROP_MAGNET_SPEED = 96;
 export const DROP_MAGNET_ACCEL = 1600;
 export const DROP_MAGNET_MAX_SPEED = 560;
 /** GEM STACKS (owner 2 Dec, shared/src/gemStacks.ts): one gem drop shows as at most this many denomination gems (1 / 5 / 25 / 100 / 500). */
-export const GEM_STACK_MAX_PIECES = 12;
+export const GEM_STACK_MAX_PIECES = 8;
 /** Gold and gems curve in: the sideways share of the speed at the edge of the radius (0 = straight). */
 export const DROP_MAGNET_CURVE = 0.5;
 /** At most this many drops lie on one floor or room; past it new loot goes straight to the bag. */

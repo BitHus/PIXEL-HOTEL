@@ -1,6 +1,6 @@
 // GEM LOOKS + PICKUP CURVES (owner 2 Dec): pure numbers for the 3D gems (fx/gems3d.ts) and every ground-drop fly-in. No three.js here.
-// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue round chip, 5 green baguette, 25 violet tall kite, 100 amber wide
-// brilliant, 500 crimson heart (GS2 cuts in fx/gemShapes.ts), each a bit bigger.
+// A gem's look follows its DENOMINATION (shared/src/gemStacks.ts): 1 blue round chip, 5 green baguette, 10 violet tall kite, 50 amber and 100 crimson wide
+// brilliant (GS2 cuts in fx/gemShapes.ts; G2 gives 10 and 50 their own new shapes), each a bit bigger.
 // The curves are functions of time only (never of frames), so 30 and 144 fps look the same.
 import { DROP_MAGNET_PX, gemDenomOf, type GemDenom, type PaletteName } from '@pixel-hotel/shared';
 
@@ -20,9 +20,9 @@ export const GEM_BASE_RADIUS = 0.2;
 export const GEM_LOOKS: Record<GemDenom, GemLook> = {
   1: { denom: 1, ramp: ['navy', 'sky', 'cyan'], scale: 0.55, deep: 'navy' },
   5: { denom: 5, ramp: ['forest', 'green', 'lime'], scale: 0.65, deep: 'pine' },
-  25: { denom: 25, ramp: ['plum', 'orchid', 'rose'], scale: 0.8, deep: 'plum' },
-  100: { denom: 100, ramp: ['rust', 'orange', 'gold'], scale: 1, deep: 'walnut' },
-  500: { denom: 500, ramp: ['plum', 'crimson', 'red'], scale: 1.25, deep: 'plum' },
+  10: { denom: 10, ramp: ['plum', 'orchid', 'rose'], scale: 0.8, deep: 'plum' },
+  50: { denom: 50, ramp: ['rust', 'orange', 'gold'], scale: 1, deep: 'walnut' },
+  100: { denom: 100, ramp: ['plum', 'crimson', 'red'], scale: 1.2, deep: 'plum' },
 };
 
 /** The look of a gem piece worth `value` (a merged piece over the cap looks like its largest denomination). */

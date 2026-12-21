@@ -7,9 +7,9 @@ import { FLY_IN_S, flyCurve, followK, GEM_LOOKS, gemLookOf, magnetLift, sparkleO
 import { GemField, GemLayer, gemGeometry } from './gems3d.ts';
 
 describe('gem looks (owner 2 Dec)', () => {
-  it('five looks, each its own colour family, growing with value (0.55 .. 1.25 of the base)', () => {
+  it('five looks, each its own colour family, growing with value (0.55 .. 1.2 of the base)', () => {
     const scales = GEM_DENOMS.map((d) => GEM_LOOKS[d].scale);
-    expect(scales).toEqual([1.25, 1, 0.8, 0.65, 0.55]);
+    expect(scales).toEqual([1.2, 1, 0.8, 0.65, 0.55]);
     const mids = new Set(GEM_DENOMS.map((d) => GEM_LOOKS[d].ramp[1]));
     expect(mids.size).toBe(5);
     expect(GEM_LOOKS[1].ramp[1]).toBe('sky');
@@ -66,7 +66,7 @@ describe('gem looks (owner 2 Dec)', () => {
     expect(facetTone(new THREE.Vector3(0, -1, 0), key, true)).toBe('mid'); // the table never takes the underside rule
   });
 
-  it('GS2: five silhouettes by proportion: round chip ~1:1, baguette long, kite tall, brilliant wide, heart upright', () => {
+  it('GS2: five silhouettes by proportion: round chip ~1:1, baguette long, kite tall, brilliant wide', () => {
     const size = (d: (typeof GEM_DENOMS)[number]): THREE.Vector3 => {
       const g = gemGeometry(d);
       const s = new THREE.Vector3();
@@ -74,13 +74,12 @@ describe('gem looks (owner 2 Dec)', () => {
       g.dispose();
       return s;
     };
-    const one = size(1), five = size(5), kite = size(25), wide = size(100), heart = size(500);
+    const one = size(1), five = size(5), kite = size(10), wide = size(50);
     expect(one.x / one.y).toBeGreaterThan(1.1);
     expect(one.x / one.y).toBeLessThan(1.45);
     expect(five.x / five.z).toBeGreaterThan(2.2); // the long gem
     expect(kite.y / kite.x).toBeGreaterThan(1.8); // tall
     expect(wide.x / wide.y).toBeGreaterThan(1.6); // wide
-    expect(heart.z / heart.x).toBeLessThan(0.5); // a standing heart: flat front, thin side
   });
 });
 

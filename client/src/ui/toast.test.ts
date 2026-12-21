@@ -48,7 +48,7 @@ describe('toastKind', () => {
     ['Book reward: +500 gems.', 500, 500],
     ['Quest done: +25 gems, +1 carnival ticket.', 25, 25],
     ['Job done: +100 gems, +1 Turnip.', 100, 100],
-    [handInToast(22,16,1), 22, 5],
+    [handInToast(22,16,1), 22, 10],
     ['Guide: +1 gems.', 1, 1],
   ] as const)('shows the received gem for %s', (text, reward, tier) => {
     const kind = toastKind(text);

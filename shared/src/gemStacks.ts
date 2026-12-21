@@ -1,5 +1,5 @@
-// GEM STACKS (owner 2 Dec): how a gem amount LIES on the ground. A total is split into denomination gems (1 blue, 5 green, 25 violet,
-// 100 amber, 500 crimson; each bigger than the one before) by a greedy split, so a boss never scatters 120 loose gems: 120 = 100 + 4 x 5.
+// GEM STACKS (owner 2 Dec): how a gem amount LIES on the ground. A total is split into denomination gems (1 blue, 5 green, 10 violet,
+// 50 amber, 100 crimson; each bigger than the one before; G1 21 Dec: the 25 and the 500 heart are gone) by a greedy split, so a boss never scatters 120 loose gems: 120 = 100 + 2 x 10.
 // The total is always kept exactly; at most GEM_STACK_MAX_PIECES pieces per drop event (the larger ones first, the last piece carries
 // the rest). Display and pickup only: each piece pays its own value when picked up; the gem amounts and the ledger do not change.
 // Pure: no rng, no clock. Used by the crypt, the mine (dungeon/step.ts dropGems, drops.ts spawnDrops for 'gem' loot) and the 3D gem
@@ -8,7 +8,7 @@
 import { GEM_STACK_MAX_PIECES } from './config.ts';
 
 /** The gem denominations, largest first. */
-export const GEM_DENOMS = [500, 100, 25, 5, 1] as const;
+export const GEM_DENOMS = [100, 50, 10, 5, 1] as const;
 export type GemDenom = (typeof GEM_DENOMS)[number];
 
 /** One gem on the ground: what it pays (`value`) and how it looks (`denom`, the largest denomination not above the value). */
@@ -24,7 +24,7 @@ export function gemDenomOf(value: number): GemDenom {
 }
 
 /**
- * Splits a gem total into denomination pieces, largest first (greedy: the fewest pieces for 1/5/25/100/500). Totals under 1 give no
+ * Splits a gem total into denomination pieces, largest first (greedy: the fewest pieces for 1/5/10/50/100). Totals under 1 give no
  * pieces; a fraction is dropped (gem amounts are whole). When the split would need more than `maxPieces`, the first maxPieces - 1 pieces
  * stay and the LAST piece carries the rest (its look = gemDenomOf of that rest), so the sum is always the total.
  */

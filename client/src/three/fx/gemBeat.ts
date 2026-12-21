@@ -32,7 +32,7 @@ export type BeatKind = 'big' | 'full' | 'small';
 
 /**
  * GS1 GEM SIZES IN THE BEAT (owner 4 Dec, docs/RESEARCH-GEM-SIZES-4DEC.md): the gems that come OUT OF THE GUEST are the payment split
- * into the ground denominations (shared/src/gemStacks.ts: 1 blue, 5 green, 25 violet, 100 amber, 500 crimson), largest first, so
+ * into the ground denominations (shared/src/gemStacks.ts: 1 blue, 5 green, 10 violet, 50 amber, 100 crimson), largest first, so
  * 6 = one 5 + one 1 and 120 = 100 + 4 x 5. The pieces always add up to the amount exactly (gemStacks merges the rest into the last piece
  * when the cap is hit). A small beat sends ONE piece (the whole amount, in the look of its largest denomination); at most
  * BEAT_SPRITES_MAX a beat and BEAT_SPRITES_MAX * 2 in the air (a full air = no pieces: the caller settles at once). Display only: the
@@ -147,7 +147,7 @@ export const bendOf = (i: number): number => (i === 0 ? 0 : (i % 2 ? 1 : -1) * (
 // BEAT_CLEAN_MS after the burst starts.
 
 /** CSS px of a flying gem per denomination (bigger gem = bigger sprite; the baked PNG fills its box). */
-export const FLY_GEM_PX: Readonly<Record<GemStackPiece['denom'], number>> = { 1: 22, 5: 23, 25: 25, 100: 27, 500: 28 };
+export const FLY_GEM_PX: Readonly<Record<GemStackPiece['denom'], number>> = { 1: 22, 5: 23, 10: 25, 50: 27, 100: 28 };
 /** The "+N" pop's whole life (ms): in over POP_IN_MS, hold, then fades out over POP_FADE_MS. */
 export const POP_MS = 1000;
 export const POP_IN_MS = 120;

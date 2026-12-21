@@ -16,21 +16,21 @@ describe('GS1 gem sizes: the payment split into sized gems', () => {
     expect(vals('full', 1)).toEqual([1]);
     expect(vals('full', 3)).toEqual([1, 1, 1]);
     expect(vals('full', 6)).toEqual([5, 1]);
-    expect(vals('full', 12)).toEqual([5, 5, 1, 1]);
-    expect(vals('full', 30)).toEqual([25, 5]);
-    expect(vals('big', 120)).toEqual([100, 5, 5, 5, 5]);
+    expect(vals('full', 12)).toEqual([10, 1, 1]);
+    expect(vals('full', 30)).toEqual([10, 10, 10]);
+    expect(vals('big', 120)).toEqual([100, 10, 10]);
     expect(beatPieces('full', 6, 0).map((p) => p.denom)).toEqual([5, 1]);
   });
   it('a long split is capped at 8 pieces, the last one carries the rest', () => {
     const p = beatPieces('full', 24, 0);
-    expect(p.map((x) => x.value)).toEqual([5, 5, 5, 5, 1, 1, 1, 1]);
+    expect(p.map((x) => x.value)).toEqual([10, 10, 1, 1, 1, 1]);
     const q = beatPieces('full', 49, 0);
     expect(q).toHaveLength(8);
-    expect(q.slice(0, 7).map((x) => x.value)).toEqual([25, 5, 5, 5, 5, 1, 1]);
+    expect(q.slice(0, 7).map((x) => x.value)).toEqual([10, 10, 10, 10, 5, 1, 1]);
     expect(q[7]).toEqual({ value: 2, denom: 1 });
   });
   it('a small beat sends one piece in the look of its largest denomination', () => {
-    expect(beatPieces('small', 50, 0)).toEqual([{ value: 50, denom: 25 }]);
+    expect(beatPieces('small', 50, 0)).toEqual([{ value: 50, denom: 50 }]);
   });
   it('pieces always add up to the amount; the air never holds more than 16 sprites', () => {
     fc.assert(
@@ -139,14 +139,14 @@ describe('RJ2 anti-fatigue', () => {
 describe('GB1 the gem beat reads (tester 4 Dec day #3)', () => {
   const from = { x: 120, y: 400 };
   it('every flying gem is 22-28 px and wears its own size (bigger gem, bigger sprite)', () => {
-    const plan = planBeat('big', 631, 0, from)!;
-    expect(plan.sprites.map((s) => s.denom)).toEqual([500, 100, 25, 5, 1]);
+    const plan = planBeat('big', 166, 0, from)!;
+    expect(plan.sprites.map((s) => s.denom)).toEqual([100, 50, 10, 5, 1]);
     for (const s of plan.sprites) {
       expect(s.px).toBe(FLY_GEM_PX[s.denom]);
       expect(s.px).toBeGreaterThanOrEqual(22);
       expect(s.px).toBeLessThanOrEqual(28);
     }
-    const px = [1, 5, 25, 100, 500].map((d) => FLY_GEM_PX[d as 1]);
+    const px = [1, 5, 10, 50, 100].map((d) => FLY_GEM_PX[d as 1]);
     expect([...px].sort((a, b) => a - b)).toEqual(px);
   });
 
@@ -162,7 +162,7 @@ describe('GB1 the gem beat reads (tester 4 Dec day #3)', () => {
   });
 
   it('the burst scatters round the payer and launches in stagger; a small beat has no burst', () => {
-    const plan = planBeat('full', 12, 0, from)!;
+    const plan = planBeat('full', 17, 0, from)!;
     expect(plan.sprites.map((s) => s.launchMs)).toEqual([120, 160, 200, 240]);
     for (const s of plan.sprites) expect(Math.hypot(s.sx, s.sy)).toBeGreaterThanOrEqual(15);
     const small = planBeat('small', 12, 0, from)!;

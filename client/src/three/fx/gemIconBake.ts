@@ -2,7 +2,7 @@
 // its denomination's OWN CUT from fx/gemShapes.ts (the same drawing as the 3D drops):
 //   one  = the 1-gem ROUND CHIP (HUD pill; owner rule: pill, prices, shop, quests and rewards only ever show the 1-gem), pile = three
 //          round chips, at 32 / 48 / 64 / 128 px;
-//   small = one per denomination (1 round chip, 5 baguette, 25 tall kite, 100 wide brilliant, 500 heart), 24 / 48 / 128 px; the 5..500
+//   small = one per denomination (1 round chip, 5 baguette, 10 tall kite, 50 + 100 wide brilliant), 24 / 48 / 128 px; the 5..500
 //          appear only in drops / payouts / pickups (fx/moneyFly3d.ts);
 //   pink = the gem MATERIAL (plum / orchid / rose, the old R3 brilliant of fx/gemIcon3d.ts), 32 / 128 px;
 //   drops = the five 3D drop gems (GemLayer) in a row, for the GS2 sheet.
@@ -45,15 +45,15 @@ const viewAxis = new THREE.Vector3(off.x, off.y, off.z).normalize(); // turning 
 type Kind = 'one' | 'pile' | 'small' | 'pink';
 
 /** GS2: icon turn per cut (degrees about Y, on top of facing the camera): enough to show a side facet, the silhouette stays clear. */
-const CUT_TURN: Record<GemDenom, number> = { 1: 11, 5: 14, 25: 15, 100: 9, 500: -16 };
+const CUT_TURN: Record<GemDenom, number> = { 1: 11, 5: 14, 10: 15, 50: 9, 100: 9 };
 /** Tip the top AWAY from the camera (degrees) so the pavilion shows (a brilliant seen only from above reads as a coin), and a roll in
  *  the picture plane (the baguette lies on a rising diagonal: bigger in the square, never a thin stick). */
-const CUT_TILT: Record<GemDenom, number> = { 1: 4, 5: -8, 25: 4, 100: 8, 500: 0 };
-const CUT_ROLL: Record<GemDenom, number> = { 1: 0, 5: 22, 25: -8, 100: 0, 500: 0 };
+const CUT_TILT: Record<GemDenom, number> = { 1: 4, 5: -8, 10: 4, 50: 8, 100: 8 };
+const CUT_ROLL: Record<GemDenom, number> = { 1: 0, 5: 22, 10: -8, 50: 0, 100: 0 };
 
 /** GEM LOOK 4 DEC: the brilliants (1, 100) turn their right-hand crown facets to the dark step (more facet contrast, a deeper body);
  *  the violet and crimson cuts keep few dark facets (their dark step is plum: more of it reads muddy). */
-const CUT_MID: Record<GemDenom, number> = { 1: 0.3, 5: 0.1, 25: 0.02, 100: 0.3, 500: 0.02 };
+const CUT_MID: Record<GemDenom, number> = { 1: 0.3, 5: 0.1, 10: 0.02, 50: 0.3, 100: 0.3 };
 
 /** GS2: one currency gem of its own cut (fx/gemShapes.ts), the front facing the camera, lit from the top-left; matte like GEM R3. */
 function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
@@ -65,7 +65,7 @@ function cutModel(denom: GemDenom, turn: number, glint: boolean): THREE.Group {
     .multiply(new THREE.Matrix4().makeRotationY(yaw + CUT_TURN[denom] * rad + turn));
   const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.4, metalness: 0, specularIntensity: 0.2, flatShading: true });
   grp.add(new THREE.Mesh(gemShapeGeometry(denom, GEM_LOOKS[denom].ramp, keyPos, { orient, lightCut: 0.6, midCut: CUT_MID[denom], deep: GEM_LOOKS[denom].deep }), mat));
-  if (glint) grp.add(gemShapeGlint(denom, orient, denom === 500 ? 1.1 : 1.45));
+  if (glint) grp.add(gemShapeGlint(denom, orient, 1.45));
   return grp;
 }
 

@@ -26,16 +26,16 @@ export interface ChipLook {
 
 const hexOf = (n: PaletteName): string => PALETTE[PALETTE_NAMES.indexOf(n)]!;
 
-/** Per denomination: gem px, font px, clinks, pitch, pulse scale, pulse ms (index = order of 1, 5, 25, 100, 500). */
+/** Per denomination: gem px, font px, clinks, pitch, pulse scale, pulse ms (index = order of 1, 5, 10, 50, 100). */
 const TIERS: Record<GemDenom, readonly [number, number, number, number, number, number]> = {
   1: [12, 13, 1, 0.15, 1.1, 260],
   5: [14, 14, 1, 0.3, 1.13, 300],
-  25: [17, 15, 2, 0.45, 1.16, 340],
-  100: [20, 17, 3, 0.6, 1.2, 400],
-  500: [24, 19, 4, 0.8, 1.26, 480],
+  10: [17, 15, 2, 0.45, 1.16, 340],
+  50: [20, 17, 3, 0.6, 1.2, 400],
+  100: [24, 19, 4, 0.8, 1.26, 480],
 };
 
-/** The chip's look for a paid amount: the largest denomination not above it (so 120 = the amber 100 chip). */
+/** The chip's look for a paid amount: the largest denomination not above it (so 120 = the amber 50 chip). */
 export function chipLookOf(amount: number): ChipLook {
   const denom = gemDenomOf(amount);
   const ramp = GEM_LOOKS[denom].ramp;

@@ -5,7 +5,7 @@ import violet from '../assets/ui/icons/gem-crystal-25.png?url';
 import amber from '../assets/ui/icons/gem-crystal-100.png?url';
 import crimson from '../assets/ui/icons/gem-crystal-500.png?url';
 
-const cuts = { 1: blue, 5: green, 25: violet, 100: amber, 500: crimson };
+const cuts = { 1: blue, 5: green, 10: violet, 50: amber, 100: crimson };
 
 /** Match the incoming piece, never the wallet balance. Prices and resting counters use blue. */
 export function gemCrystalUrl(amount = 1): string {

@@ -2,9 +2,9 @@
 // apart by SHAPE (phone, grayscale, colour-blind), not only by colour and size:
 //   1   ROUND CHIP   blue    a small round brilliant, as wide as tall (also the price / pill icon: the ONLY gem on prices)
 //   5   BAGUETTE     green   the 'long gem': a step-cut bar lying flat, about 2.6 x as long as deep
-//   25  TALL KITE    violet  an upright 6-sided crystal, short crown, long point down (taller than wide)
-//   100 WIDE BRILLIANT amber a low, wide 10-sided brilliant with a big table (wider than tall)
-//   500 HEART        crimson a puffy faceted heart standing up, heart-shaped table on the front
+//   10  TALL KITE    violet  an upright 6-sided crystal, short crown, long point down (taller than wide)
+//   50  WIDE BRILLIANT amber a low, wide 10-sided brilliant with a big table (wider than tall)
+//   100 (crimson) shares the wide brilliant until G2 (21 Dec) draws the new 10 / 50 / 100 shapes; the 500 heart is gone
 // Flat facets coloured from ONE Endesga ramp (dark, mid, light) by how much each facet faces the key light (top-left); the table stays
 // mid so the light step stays a few small facets. Used by the instanced 3D drops (fx/gems3d.ts) AND the baked icons (fx/gemIconBake.ts),
 // so the icon and the ground gem are the same drawing (GEM LOOK 4 DEC: brilliant star + girdle facets on 1 and 100; GEM LIGHT FIX: ONE top-left light, the underside lifted to mid on the key side and deepest bottom-right, never a glow on the shadow side). Cheap: 48 .. 112 triangles a gem (instanced, one draw call per denomination).
@@ -109,7 +109,7 @@ function baguette(): GemFacet[] {
   return f;
 }
 
-/** 25: the tall kite, an upright 6-sided crystal: width 1.44, height 2.65 (short crown, long point down). */
+/** 10: the tall kite, an upright 6-sided crystal: width 1.44, height 2.65 (short crown, long point down). */
 function tallKite(): GemFacet[] {
   const f: GemFacet[] = [];
   const table = ring(6, 0.32, 1.1, 0.5);
@@ -135,35 +135,9 @@ function wideBrilliant(): GemFacet[] {
   return f;
 }
 
-/** The heart outline in the XY plane (front = +Z), `n` points from the top notch round, width about 2.3, height about 2.1, centred. */
-function heartOutline(n: number, s: number, z: number): THREE.Vector3[] {
-  const pts: THREE.Vector3[] = [];
-  for (let i = 0; i < n; i++) {
-    const t = (i / n) * Math.PI * 2;
-    const x = 16 * Math.sin(t) ** 3;
-    const y = 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t);
-    pts.push(V((x / 14) * s, ((y + 2.5) / 14) * s, z));
-  }
-  return pts;
-}
+const BUILDERS: Record<GemDenom, () => GemFacet[]> = { 1: roundChip, 5: baguette, 10: tallKite, 50: wideBrilliant, 100: wideBrilliant };
 
-/** 500: a puffy faceted heart standing up (front +Z): heart-shaped table, crown band, side band, a faceted back to one point. */
-function heart(): GemFacet[] {
-  const f: GemFacet[] = [];
-  const N = 16;
-  const table = heartOutline(N, 0.5, 0.42);
-  const front = heartOutline(N, 1, 0.16);
-  const back = heartOutline(N, 1, -0.16);
-  fan(table, V(0, (2.5 / 14) * 0.5 + 0.02, 0.42), f, true);
-  band(table, front, f);
-  band(front, back, f);
-  fan(back, V(0, 0.15, -0.46), f);
-  return f;
-}
-
-const BUILDERS: Record<GemDenom, () => GemFacet[]> = { 1: roundChip, 5: baguette, 25: tallKite, 100: wideBrilliant, 500: heart };
-
-/** The facets of a denomination's gem in its own space (y up; the heart's front faces +Z, the baguette lies along X). */
+/** The facets of a denomination's gem in its own space (y up; the baguette lies along X). */
 export const gemFacets = (denom: GemDenom): GemFacet[] => BUILDERS[denom]();
 
 /** Outward unit normal of a planar facet (the gem's centre is near the origin). */
@@ -247,13 +221,13 @@ export function gemShapeGeometry(denom: GemDenom, ramp: readonly [PaletteName, P
   return g;
 }
 
-/** Where the icon glint lies, per cut (own space): on the table toward the top-left; 'y' = a top table, 'z' = the heart's front table. */
+/** Where the icon glint lies, per cut (own space): on the table toward the top-left; 'y' = a top table, 'z' unused since the heart went. */
 const GLINT_AT: Record<GemDenom, { at: [number, number, number]; normal: 'y' | 'z' }> = {
   1: { at: [-0.2, 0.63, -0.16], normal: 'y' },
   5: { at: [-0.55, 0.59, -0.06], normal: 'y' },
-  25: { at: [-0.08, 1.11, -0.06], normal: 'y' },
+  10: { at: [-0.08, 1.11, -0.06], normal: 'y' },
+  50: { at: [-0.28, 0.51, -0.2], normal: 'y' },
   100: { at: [-0.28, 0.51, -0.2], normal: 'y' },
-  500: { at: [-0.3, 0.36, 0.43], normal: 'z' },
 };
 
 /** The icon glint: a small slanted white chip lying on the table near its top-left (unlit), placed per cut, then turned by orient. */

@@ -149,7 +149,7 @@ describe('drops (OB-8)', () => {
 describe('gem stacks and the one magnet radius (owner 2 Dec)', () => {
   it('a gem amount spawns as denomination gems that add up to it', () => {
     const { drops } = spawnDrops({ x: 0, y: 0 }, [{ item: 'gem', qty: 120 }, { item: 'stone', qty: 2 }], 1);
-    expect(drops.filter((d) => d.item === 'gem').map((d) => d.qty)).toEqual([100, 5, 5, 5, 5]);
+    expect(drops.filter((d) => d.item === 'gem').map((d) => d.qty)).toEqual([100, 10, 10]);
     expect(drops.filter((d) => d.item === 'stone').map((d) => d.qty)).toEqual([2]);
   });
 

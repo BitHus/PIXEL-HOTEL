@@ -5,13 +5,14 @@ import { addMoney, chipAt, chipLookOf, chipText, CHIPS_IN_AIR_MAX, CHIP_MERGE_MS
 import { GEM_LOOKS } from './gemLook.ts';
 
 describe('2.26 coin chips by size (GX7)', () => {
-  it('the chip of an amount wears the ground gem of its denomination (EC14 1/5/25/100/500)', () => {
+  it('the chip of an amount wears the ground gem of its denomination (EC14 1/5/10/50/100)', () => {
     expect(chipLookOf(1).denom).toBe(1);
     expect(chipLookOf(4).denom).toBe(1);
     expect(chipLookOf(9).denom).toBe(5);
-    expect(chipLookOf(30).denom).toBe(25);
+    expect(chipLookOf(30).denom).toBe(10);
+    expect(chipLookOf(60).denom).toBe(50);
     expect(chipLookOf(120).denom).toBe(100);
-    expect(chipLookOf(5000).denom).toBe(500);
+    expect(chipLookOf(5000).denom).toBe(100);
     for (const d of GEM_DENOMS) {
       const l = chipLookOf(d);
       expect(PALETTE).toContain(l.mid);

@@ -113,7 +113,7 @@ describe('gem pickups', () => {
     // A big hand-made amount: every piece flies in and the bag gets exactly the total.
     const total = 137;
     const pieces = gemStacks(total);
-    expect(pieces.map((p) => p.value)).toEqual([100, 25, 5, 5, 1, 1]);
+    expect(pieces.map((p) => p.value)).toEqual([100, 10, 10, 10, 5, 1, 1]);
     let s: DungeonRun = { ...testRun({ at: start }), pickups: pieces.map((p, i) => ({ id: i + 1, x: start.x + 40 + i * 6, y: start.y, qty: p.value, bornMs: 0 })) };
     for (let i = 0; i < 20 && s.pickups.length > 0; i++) s = step(s, [], 100, low);
     expect(s.bag.gems).toBe(total);
