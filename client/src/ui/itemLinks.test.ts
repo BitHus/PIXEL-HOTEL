@@ -89,9 +89,9 @@ describe('itemLinks', () => {
   });
   it('only lists clothing packs with a chance of rolling the piece', () => {
     const packs = (id: string) => itemLinks(id).foundIn.filter(l => l.note === 'Pack').map(l => l.text);
-    expect(packs('lute')).toEqual(['Common Clothes Pack', 'Rare Clothes Pack']);
-    expect(packs('apron')).toEqual(['Common Clothes Pack']);
-    expect(packs('moonweave')).toEqual(['Rare Clothes Pack']);
+    expect(packs('lute')).toEqual(['Common Clothes pack', 'Rare Clothes pack']);
+    expect(packs('apron')).toEqual(['Common Clothes pack']);
+    expect(packs('moonweave')).toEqual(['Rare Clothes pack']);
   });
   it('explains manual land tools, automatic gear and the forge upgrade path', () => {
     for (const piece of GEAR_PIECES) expect(itemFacts(piece.id).line, piece.id).not.toBe('An item.');

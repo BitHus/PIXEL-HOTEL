@@ -2,7 +2,7 @@ import { expect, it, vi } from 'vitest';
 import type { RoomHooks } from '../../ui/roomPanel.ts';
 import { toastKind } from '../../ui/toast.ts';
 import { toastCue } from '../audio/uiCues3d.ts';
-import { setupRoom3d, type Room3dHooks } from './room3d.ts';
+import { cellarBuiltLine, setupRoom3d, type Room3dHooks } from './room3d.ts';
 
 let panel: RoomHooks;
 vi.mock('../../ui/roomPanel.ts', () => ({
@@ -32,4 +32,11 @@ it.each([
   expect(toast).toHaveBeenCalledExactlyOnceWith(text);
   expect(toastKind(text)).toEqual({ icon: 'level', tone: 'good' });
   expect(toastCue(text)).toBe('fanfare');
+});
+
+it('the cellar toast names the door this tavern really has', () => {
+  const base = { kind: 'shop', shape: 'square_shop', level: 1, annexAbove: true } as const;
+  expect(cellarBuiltLine({ ...base, backRooms: 'apart', planV: 2 })).toContain('behind the bar');
+  expect(cellarBuiltLine({ ...base, backRooms: 'apart' })).toContain('side wall of the brewhouse');
+  expect(cellarBuiltLine(base)).toContain('back wall of the kitchen');
 });

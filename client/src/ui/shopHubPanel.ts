@@ -252,7 +252,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   const packTile = (g: HubGood): HTMLElement =>
     hubTile({
       // On the Packs page the word Pack is said by the page: the tile keeps the short name.
-      name: g.name.replace(/ Pack$/, ''),
+      name: g.name.replace(/ pack$/i, ''),
       sub: priceTag(g.price, packsData.gems, 'gems', 'payGem'),
       tint: `pack-${g.id}`,
       pictures: [goodPicture(g)],

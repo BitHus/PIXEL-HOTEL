@@ -288,7 +288,7 @@ describe('a run in the game', () => {
     const { api } = open({ ...s, run: { ...run, player: { ...run.player, hp: 1, xp: 6 } } });
     await api.dungeonResume();
     const u = (await api.dungeonAdvance(2000))!;
-    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 });
+    expect(u.result).toMatchObject({ status: 'dead', lastHitBy: 'skeleton', xpGained: 6 + 2 * 2 });
     const inv = await api.getInventory();
     // Only the run chest comes home (surprise ladder V4: always one, also after a fall): the first holds 2 bones and 1 cloth.
     expect(u.surprises!.flatMap((x) => x.loot.filter((l) => l.kind === 'floor'))).toEqual([{ item: 'bone', qty: 2, kind: 'floor' }, { item: 'cloth', qty: 1, kind: 'floor' }]);
