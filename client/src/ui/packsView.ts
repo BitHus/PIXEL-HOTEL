@@ -51,11 +51,21 @@ function chip(i: PackItem, owned: boolean): HTMLElement {
 }
 
 /** 'Common to Legendary': the ranks a pack can give. */
-function rankBand(pack: PackType): string {
+export function rankBand(pack: PackType): string {
   const rows = packOdds(pack).filter((r) => r.percent > 0);
   const [first, last] = [rows[0], rows[rows.length - 1]];
   if (!first || !last) return '';
   return first === last ? RANK_NAMES[first.rank] : `${RANK_NAMES[first.rank]} to ${RANK_NAMES[last.rank].toLowerCase()}`;
+}
+
+/** R21-GT-3: a pack's facts of the one card order (rank band, where it goes, what you have), the same on its card and its confirm card. */
+export function packFacts(pack: PackType, unlocked: readonly string[]): { kind: string; where: string; have: string } {
+  const have = piecesMissing(unlocked, pack);
+  return {
+    kind: rankBand(pack),
+    where: pack.pool === 'seeds' || pack.pool === 'blocks' ? 'For your bag' : 'For your wardrobe',
+    have: have.total > 0 ? `You have ${have.total - have.missing} of ${have.total} pieces` : 'Repeats stack',
+  };
 }
 
 /** One pack's full card: cover, price, Buy, everything inside with the rank odds (the tile hub shows it as the pack's own page). */
@@ -64,14 +74,14 @@ export function packCard(pack: PackType, d: PacksData, hooks: PacksHooks): HTMLE
   const head = el('div', 'pack-head');
   const info = el('div', 'pack-info');
   // R21-GT-3 ONE CARD ORDER: picture, name, ranks, what it is, where it goes, price, what you have, button; then the odds.
-  const have = piecesMissing(d.unlocked, pack);
+  const facts = packFacts(pack, d.unlocked);
   info.append(
     el('div', 'catalog-name', pack.name),
-    el('div', 'buy-rank', rankBand(pack)),
+    el('div', 'buy-rank', facts.kind),
     el('div', 'catalog-sub', pack.pool === 'seeds' ? `${pack.rolls} random block seeds` : pack.pool === 'blocks' ? `${pack.rolls} random blocks` : `${pack.rolls} things per pack`),
-    el('div', 'buy-where', pack.pool === 'seeds' || pack.pool === 'blocks' ? 'For your bag' : 'For your wardrobe'),
+    el('div', 'buy-where', facts.where),
     priceTag(pack.gemPrice, d.gems, 'gems'),
-    el('div', 'buy-have', have.total > 0 ? `You have ${have.total - have.missing} of ${have.total} pieces` : 'Repeats stack'),
+    el('div', 'buy-have', facts.have),
   );
   const priceLine = samePriceLine(pack, moneyText);
   if (priceLine) info.append(el('div', 'catalog-sub pack-price-line', priceLine));

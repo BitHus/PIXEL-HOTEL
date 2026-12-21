@@ -10,7 +10,7 @@
 
 import data from '../data/regulars.json';
 import type { AvatarLook } from './avatar.ts';
-import { REGULAR_HEART_STEPS, REGULAR_REQUEST_EVERY, REGULAR_REQUEST_POINTS, REGULAR_USUAL_HEARTS } from './config.ts';
+import { EVENING_WISH_POINTS, REGULAR_HEART_STEPS, REGULAR_REQUEST_EVERY, REGULAR_REQUEST_POINTS, REGULAR_USUAL_HEARTS } from './config.ts';
 import type { GameState } from './gameState.ts';
 import { guestLook } from './guestLook.ts';
 import { menuFamily } from './houseBonus.ts';
@@ -48,6 +48,8 @@ export const HEARTS_MAX = REGULAR_HEART_STEPS.length;
 export const requestKey = (id: string): string => `regular_req:${id}`;
 export const usualKey = (id: string): string => `regular_usual:${id}`;
 export const storyKey = (id: string): string => `regular_story:${id}`;
+/** GUEST OF THE EVENING (eveningGuest.ts): count = wishes handed to this regular. */
+export const eveningKey = (id: string): string => `regular_evening:${id}`;
 
 const count = (seen: SeenMap, key: string): number => seen[key]?.count ?? 0;
 const pick = (list: readonly string[], n: number): string => list[Math.abs(Math.floor(n)) % Math.max(1, list.length)] ?? '';
@@ -63,9 +65,9 @@ export function regularLook(r: Regular): AvatarLook {
   return out;
 }
 
-/** Friendship points: visits + requests served x REGULAR_REQUEST_POINTS + usuals poured right. */
+/** Friendship points: visits + requests served x REGULAR_REQUEST_POINTS + usuals poured right + evening wishes x EVENING_WISH_POINTS. */
 export function friendPoints(seen: SeenMap, id: string): number {
-  return regularVisits(seen, id) + count(seen, requestKey(id)) * REGULAR_REQUEST_POINTS + count(seen, usualKey(id));
+  return regularVisits(seen, id) + count(seen, requestKey(id)) * REGULAR_REQUEST_POINTS + count(seen, usualKey(id)) + count(seen, eveningKey(id)) * EVENING_WISH_POINTS;
 }
 
 /** Hearts (0..HEARTS_MAX) for a number of points. */

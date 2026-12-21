@@ -1,0 +1,78 @@
+{
+  "_doc": "GUEST OF THE EVENING (shared/src/eveningGuest.ts, owner 22 Dec). wish / thanks = lines by wish kind, fills {item} (the thing, lower case), {qty}. where = the card's short hint. memory = a small extra bit of the regular's story, said when a wish is handed over and no story step is due.",
+  "wish": {
+    "fish_dish": [
+      "I've had the smell of {item} in my nose all day. Made with a fish you caught yourself, mind.",
+      "Tonight I'd walk a mile for {item}. Fresh from your own line, if you can."
+    ],
+    "mine": [
+      "Could you bring me {qty} {item} up from the mine? I've a small job waiting at home.",
+      "I need {qty} {item} for a mend. You go down the mine more than I do these days."
+    ],
+    "crop": [
+      "Have you {qty} {item} from your own land to spare? Bought ones never taste the same.",
+      "I'd love {qty} {item} you grew yourself. I can always tell."
+    ]
+  },
+  "thanks": {
+    "fish_dish": [
+      "Oh, that's the one. You can taste the lake in it.",
+      "Now that is {item}. Sit a moment, I'll tell you something."
+    ],
+    "mine": [
+      "Good and heavy. That'll do the job nicely.",
+      "Proper {item}, still dusty. Thank you."
+    ],
+    "crop": [
+      "Still smells of the earth. Lovely.",
+      "You grew these well. Thank you."
+    ]
+  },
+  "where": {
+    "fish_dish": "Catch the fish, cook it at your stove",
+    "mine": "From the mine",
+    "crop": "Grow it on your land"
+  },
+  "memory": {
+    "hob_wicket": [
+      "When the wheel stops at night the whole mill sighs. I sleep better for it.",
+      "Dad marked my height on the mill door every harvest. The marks are still there."
+    ],
+    "maudie_fenn": [
+      "You learn a lot from a shirt. Who works, who worries, who spilled the gravy.",
+      "My mother washed at the same stone. It has a dip where her knees went."
+    ],
+    "tam_rook": [
+      "I know every boat by the sound of its rope. Never told the skippers that.",
+      "First thing I ever caught was my own hat. I kept it."
+    ],
+    "bess_cobble": [
+      "A boot tells you how a person walks through life. Most of us lean a little.",
+      "I made my first pair too small on purpose. They were for me, and I was nine."
+    ],
+    "old_gorran": [
+      "Down there you learn to love a small light. Up here there's almost too much of it.",
+      "We sang on the way down, never on the way up. Too tired, and too glad."
+    ],
+    "linnet_ash": [
+      "Nettles only sting the timid. Grab them like you mean it.",
+      "My gran named every hedge on the hill. I still say good morning to them."
+    ],
+    "brannoc_flint": [
+      "Stone has a grain, same as wood. Cut against it and it sulks.",
+      "The canary's called Pip. She's never once been wrong."
+    ],
+    "nell_brackwater": [
+      "There's an old pike under the pier who knows my boots. We leave each other be.",
+      "I put a wish in every bottle boat. None have come back, so they must be working."
+    ],
+    "odo_lantry": [
+      "The crypt's quiet, but it isn't lonely. I read to them on Sundays.",
+      "I lose at dice to myself most evenings. Keeps me humble."
+    ],
+    "fenna_dibble": [
+      "I talk to my turnips. The roses think it's beneath them.",
+      "One year I grew a marrow so big we sat on it for supper."
+    ]
+  }
+}

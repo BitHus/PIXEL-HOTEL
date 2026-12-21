@@ -126,6 +126,7 @@ import { regularChat } from './regularChat.ts';
 import { busyHint } from './regularHint.ts';
 import { blockRemark, wornRemark } from './regularRemark.ts';
 import { worldAskStep } from './regularWorldAsk.ts';
+import { eveningWishLine } from './eveningGuest.ts';
 import { showMeStep } from './regularShowMe.ts';
 import { askHint, favouriteSeat, noteRequestServed, regularLook, requestDue, requestLine, tellStory, usualDue, usualRiddle } from './regularsStory.ts';
 import type { FurnitureItem, MaterialId, Player, Point, Reaction, Rng, SeenMap } from './types.ts';
@@ -758,7 +759,8 @@ export function stepTavern(state: GameState, w: TavernWorld, dtMs: number, rng: 
       }
       // BIG-TAV-2 slice 1: else a place regular names one thing from today's world to bring back, or smiles at the thing you brought.
       if (sitReg && !sitSaid) {
-        const asked = worldAskStep(s, sitReg, at) ?? showMeStep(s, sitReg, at); // BIG-TAV-2 SHOW ME: else "show me a find" + a lead
+        // GUEST OF THE EVENING: last of all, tonight's guest says the wish (once a day; eveningGuest.ts). The older lines keep their turn.
+        const asked = worldAskStep(s, sitReg, at) ?? showMeStep(s, sitReg, at) ?? eveningWishLine(s, sitReg, at); // BIG-TAV-2 SHOW ME: else "show me a find" + a lead
         if (asked) {
           s = asked.state;
           events.push({ t: 'say', guestId: c.id, text: asked.text });

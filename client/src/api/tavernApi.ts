@@ -91,6 +91,11 @@ import {
   refreshBoard,
   type CommissionBoard,
   type CommissionRefusal,
+  eveningGuestView,
+  giveEveningWish,
+  type EveningGift,
+  type EveningGuestView,
+  type EveningRefusal,
   type WeekCravings,
   rampGuestLimit,
   settleOnEnter,
@@ -401,6 +406,20 @@ export const tavernApi = {
     const lost = clawTokensLostBy(h.state, r.state, CLAW_TOKENS_COMMISSION); // AD7 #9
     h.commit(r.state);
     return { gems: r.gems, renown: r.renown, ...(r.tickets > 0 ? { tickets: r.tickets } : {}), ...(lost > 0 ? { tokensLost: lost } : {}) };
+  },
+
+  /** GUEST OF THE EVENING (eveningGuest.ts): today's guest and wish (read only). */
+  async getEveningGuest(h: LocalGameAPI): Promise<EveningGuestView | null> {
+    return structuredClone(eveningGuestView(h.state, h.now()));
+  },
+
+  /** GUEST OF THE EVENING: the wish leaves the bag (ledger 'keepsake'); friendship, a story step or a memory, maybe the keepsake. */
+  async giveEveningWish(h: LocalGameAPI): Promise<EveningGift | { refused: EveningRefusal }> {
+    const r = giveEveningWish(h.state, h.now());
+    if ('refused' in r) return r;
+    const { state, ...gift } = r;
+    h.commit(state);
+    return gift;
   },
 
   async handInAllCommissions(h: LocalGameAPI, tzOffsetMin: number): Promise<{ gems: number; renown: number; slots: number[]; tickets?: number; tokensLost?: number }> {

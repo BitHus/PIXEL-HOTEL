@@ -3,12 +3,13 @@
 // sparkle) and say in a toast what is new ("New!" with a Wear it button) and what is a spare ("Spare x2"). Rendering and wiring
 // only; the rules and the numbers come from the API.
 
-import { RANKS, getClothing, isMaterialId, type MaterialId, type GameAPI, type PackFind, type PackType, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
+import { RANKS, getClothing, isMaterialId, ownedClothing, type MaterialId, type GameAPI, type PackFind, type PackType, type Rank, type SurpriseTier } from '@pixel-hotel/shared';
 import { confirmBuy } from './confirmBuy.ts';
 import type { GainPopups } from './gainPopups.ts';
 import { pixelIconUrl } from './pixelIcons.ts';
 import { gainIconUrl } from './itemIcon.ts';
 import { openPackBoxes } from './packBoxes.ts';
+import { packFacts } from './packsView.ts';
 import { packCoverUrl } from './shopArt.ts';
 import type { Toast } from './toast.ts';
 import { moneyWords } from './moneyWord.ts';
@@ -62,7 +63,8 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
   return {
     async open(pack) {
       if (busy) return;
-      const gems = (await d.api.getPlayer()).wallet.gems;
+      const player = await d.api.getPlayer();
+      const gems = player.wallet.gems;
       const sure = await confirmBuy(d.ui, {
         name: pack.name,
         detail: pack.pool === 'seeds'
@@ -74,6 +76,8 @@ export function createPackFlow(d: PackFlowDeps): { open(pack: PackType): Promise
         cls: 'buy-sheet buy-sheet-pack',
         gold: gems,
         currency: 'gems',
+        // R21-GT-3: the same facts as the pack's own card (rank band, where it goes, what you have).
+        facts: packFacts(pack, ownedClothing(player)),
         title: 'Open this pack?',
         yes: 'Open',
       });
