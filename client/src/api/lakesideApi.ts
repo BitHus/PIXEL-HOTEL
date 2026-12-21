@@ -51,11 +51,9 @@ import {
   landFishChest,
 } from '@pixel-hotel/shared';
 import { finitePoint } from './apiShared.ts';
+import { chestPlace, takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 import { realmWaterApi } from './realmWaterApi.ts';
-
-/** The water a chest that got away waits in (fishChest.ts): the park lake or the land. */
-const chestPlace = (h: LocalGameAPI): string => (h.inRealm ? 'realm' : 'lake');
 
 export const lakesideApi = {
   async getLakeside(h: LocalGameAPI): Promise<LakesideView> {
@@ -90,7 +88,7 @@ export const lakesideApi = {
     if (!spot) return null;
     const path = findPath(h.grid, avatar, spot);
     if (!path) return null;
-    h.fish = null;
+    takeLineIn(h);
     const bobber = bobberPoint(spot, target);
     h.fishCastAt = bobber; // F1: the depth and the hot spot of this cast
     h.walkState = { avatar: { ...avatar, state: path.length > 1 ? 'walk' : 'idle' }, path: path.slice(1), at: h.now(), sitOn: null, seated: null };
@@ -197,7 +195,7 @@ export const lakesideApi = {
   },
 
   async fishStop(h: LocalGameAPI): Promise<void> {
-    h.fish = null; // F2: a line taken in (walked away, Escape) keeps the streak
+    takeLineIn(h); // F2: a line taken in (walked away, Escape) keeps the streak, V5: and a chest on it
   },
 
   lakesideView(h: LocalGameAPI): LakesideView {

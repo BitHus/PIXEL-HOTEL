@@ -74,6 +74,7 @@ import {
   ownedClothing,
 } from '@pixel-hotel/shared';
 import { eventsApi } from './eventsApi.ts';
+import { takeLineIn } from './fishLine.ts';
 import type { LocalGameAPI } from './localGameAPI.ts';
 
 const sameCell = (a: RealmCell, b: RealmCell): boolean => a.x === b.x && a.y === b.y && a.z === b.z;
@@ -147,6 +148,7 @@ export const realmApi = {
       h.realmGrid = g;
       h.realmGridChunks = h.state.realm.chunks;
     }
+    takeLineIn(h);
     h.inRealm = true;
     h.realmBody = settle(g, middle(spawn));
     h.realmStandAt = h.now();
@@ -155,6 +157,7 @@ export const realmApi = {
 
   async leaveRealm(h: LocalGameAPI): Promise<boolean> {
     const was = h.inRealm;
+    if (was) takeLineIn(h);
     h.inRealm = false;
     return was;
   },
