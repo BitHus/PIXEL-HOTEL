@@ -8,6 +8,7 @@ import type { BlockLook } from './blockLooks.ts';
 import { GEM_RAMPS, GEM_S, GLINT_AT, PRISM_FIRE, PRISM_OPAL, gemCutColor, gemZone, type GemKind } from './gemLooks.ts';
 import { HEART_GLOW, heartGlowShares, heartTexels, type HeartKind } from './gemHearts.ts';
 import { drawB1Face } from './b1Faces.ts';
+import { B2_PATTERNS, b2Edge, drawB2Face, fireflyLights, goldVein, mossCap } from './b2Faces.ts';
 
 const S = 32;
 type G = CanvasRenderingContext2D;
@@ -27,7 +28,7 @@ function dim(color: string): string {
 
 /** The bevel colours of a face colour: one step lighter (top, left) and one step darker (bottom, right). */
 export function bevelColors(face: string): { light: string; dark: string } {
-  return { light: shiftStep(face, 1), dark: shiftStep(face, -1) };
+  return { light: shiftStep(face, 1), dark: dim(face) };
 }
 
 /** R7 bevel: 1 texel, lit top + left, shaded bottom + right (bevel.ts). */
@@ -189,7 +190,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   g.fillStyle = base;
   g.fillRect(0, 0, S, S);
   // B1 (21 Dec): the ultra rare and legendary emblem faces and amber live in b1Faces.ts
-  if (!drawB1Face(g, look, top)) switch (look.pattern) {
+  // B2 + B3 (21 Dec): the first-hour commons and the rare blocks live in b2Faces.ts
+  if (!drawB1Face(g, look, top) && !drawB2Face(g, look, top)) switch (look.pattern) {
     case 'gem':
       // GEM BLOCKS 19 DEC: the table of a full gem face (the cut follows below)
       gemTable(g, look.gem ?? 'crystal', look.heart);
@@ -382,30 +384,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     }
-    case 'planks':
-      for (let row = 0; row < 4; row++) {
-        g.fillStyle = shade(base, (rnd() - 0.5) * 0.22);
-        g.fillRect(0, row * 8, S, 8);
-        g.fillStyle = dark;
-        g.fillRect(0, row * 8, S, 1);
-        g.fillRect((row * 11 + 5) % S, row * 8, 1, 8);
-        // one soft highlight line under the seam (3 tones: seam, board, light), no speckle
-        g.fillStyle = shade(base, 0.16);
-        g.fillRect(0, row * 8 + 1, S, 1);
-      }
-      // two knots
-      g.fillStyle = dark;
-      g.fillRect(8, 11, 2, 2);
-      g.fillRect(22, 27, 2, 2);
-      break;
     case 'brick':
       courses(g, rnd, base, mortar, 4, 2, 0.3);
-      break;
-    case 'stone':
-      courses(g, rnd, base, mortar, 2, 2, 0.25);
-      // three designed chips instead of random speckle
-      g.fillStyle = shade(base, -0.2);
-      for (const [x, y] of [[6, 9], [22, 5], [12, 24]] as const) g.fillRect(x, y, 3, 2);
       break;
     case 'tile':
       courses(g, rnd, base, mortar, 2, 2, 0.08);
@@ -936,38 +916,18 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(15, 13, 1, 9);
       break;
     }
-    case 'glass':
     case 'crystal':
-      if (look.pattern === 'glass' && look.mortar) {
-        // SH4 stained glass: lead came (the mortar colour) round the face and a cross, four panes; the shine stays in the top-left pane.
-        g.fillStyle = mortar;
-        g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2); g.fillRect(0, 0, 2, S); g.fillRect(S - 2, 0, 2, S);
-        g.fillRect(S / 2 - 1, 0, 2, S); g.fillRect(0, S / 2 - 1, S, 2);
-        g.fillStyle = shade(detail, 0.1);
-        g.fillRect(S / 2 + 3, 4, 9, 9); g.fillRect(4, S / 2 + 3, 9, 9);
-      }
       g.fillStyle = shade(base, 0.35);
       g.fillRect(4, 4, 3, 12);
       g.fillRect(4, 4, 10, 3);
       g.fillStyle = shade(detail, 0.1);
       g.fillRect(20, 22, 6, 2);
-      if (look.pattern === 'crystal') {
-        g.strokeStyle = shade(detail, 0.2);
-        g.beginPath();
-        g.moveTo(2, S - 2);
-        g.lineTo(S / 2, 6);
-        g.lineTo(S - 3, S - 4);
-        g.stroke();
-      }
-      break;
-    case 'metal':
-      g.fillStyle = shade(base, -0.15);
-      g.fillRect(0, S / 2 - 1, S, 2);
-      g.fillRect(S / 2 - 1, 0, 2, S);
-      g.fillStyle = shade(base, 0.3);
-      g.fillRect(3, 3, 10, 1);
-      g.fillStyle = detail;
-      for (const [x, y] of [[4, 4], [S - 6, 4], [4, S - 6], [S - 6, S - 6]] as const) g.fillRect(x, y, 2, 2);
+      g.strokeStyle = shade(detail, 0.2);
+      g.beginPath();
+      g.moveTo(2, S - 2);
+      g.lineTo(S / 2, 6);
+      g.lineTo(S - 3, S - 4);
+      g.stroke();
       break;
     case 'leaves':
       for (let i = 0; i < 26; i++) {
@@ -992,14 +952,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillRect(S / 2 - 1, 0, 2, S);
       g.fillRect(0, S / 2 - 1, S, 2);
       break;
-    case 'soil':
-      // Calm soil: a few dark clods and light pebbles in fixed spots (no noise), one darker band at the foot of a side.
-      g.fillStyle = shade(base, -0.22);
-      for (const [x, y] of [[4, 6], [19, 4], [11, 15], [25, 18], [6, 24], [17, 26]] as const) g.fillRect(x, y, 4, 2);
-      g.fillStyle = shade(base, 0.18);
-      for (const [x, y] of [[13, 8], [26, 10], [4, 17], [21, 23]] as const) g.fillRect(x, y, 2, 2);
-      if (!top) { g.fillStyle = shade(base, -0.14); g.fillRect(0, S - 6, S, 6); }
-      break;
     case 'straw':
       // fewer, calmer straws (was 70 with a wide shade jitter: it read as noise at phone size)
       for (let i = 0; i < 26; i++) {
@@ -1010,47 +962,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         else g.fillRect(x, y, 1, 4);
       }
       break;
-    case 'rune':
-      courses(g, rnd, base, mortar, 2, 2, 0.15);
-      g.fillStyle = hex('orchid');
-      g.fillRect(14, 6, 3, 20);
-      g.fillRect(9, 11, 13, 3);
-      g.fillRect(10, 20, 4, 3);
-      break;
     // ---- C3 toy blocks ----
-    case 'chime':
-      if (top) {
-        // Xylophone keys across the top: four notes of the scale on two dark rails.
-        g.fillStyle = shade(detail, -0.2);
-        g.fillRect(0, 6, S, 2);
-        g.fillRect(0, S - 8, S, 2);
-        ['red', 'gold', 'lime', 'sky'].forEach((n, i) => {
-          const c = hex(n as 'red');
-          g.fillStyle = c;
-          g.fillRect(3 + i * 7, 3 + i, 5, S - 6 - i * 2);
-          g.fillStyle = shade(c, 0.2);
-          g.fillRect(3 + i * 7, 3 + i, 5, 1);
-          g.fillStyle = hex('steel');
-          g.fillRect(5 + i * 7, 7, 1, 1);
-          g.fillRect(5 + i * 7, S - 8, 1, 1);
-        });
-      } else {
-        // Wood with a band and a gold note on each side.
-        g.fillStyle = shade(base, 0.12);
-        g.fillRect(0, 1, S, 2);
-        g.fillStyle = detail;
-        g.fillRect(0, S - 5, S, 2);
-        const note = hex('gold');
-        g.fillStyle = note;
-        g.fillRect(11, 17, 6, 5);
-        g.fillRect(10, 18, 8, 3);
-        g.fillRect(16, 7, 2, 12);
-        g.fillRect(17, 7, 5, 2);
-        g.fillRect(20, 9, 2, 3);
-        g.fillStyle = shade(note, 0.25);
-        g.fillRect(11, 18, 2, 1);
-      }
-      break;
     case 'cushion':
       if (top) {
         // A quilted cushion: diagonal stitching, four buttons, a soft light corner.
@@ -1172,59 +1084,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       }
       break;
     }
-    case 'timber':
-      // rough lime plaster (a few dents) between dark oak beams
-      g.fillStyle = shade(base, -0.1);
-      for (const [x, y] of [[6, 6], [23, 8], [8, 22], [25, 24], [16, 26], [14, 5]] as const) g.fillRect(x, y, 2, 1);
-      g.fillStyle = detail;
-      if (top) {
-        // seen from above: the wall plate (one beam along the middle) and its two cross ties
-        g.fillRect(0, 13, S, 6);
-        g.fillRect(4, 0, 4, S);
-        g.fillRect(24, 0, 4, S);
-        g.fillStyle = shade(detail, 0.15);
-        g.fillRect(0, 13, S, 1);
-      } else {
-        // a half-timbered wall: sill and head beams, four posts, a middle rail, and a brace in each lower corner panel
-        g.fillRect(0, 0, S, 3); g.fillRect(0, S - 3, S, 3);
-        for (const x of [0, 10, 19, 29]) g.fillRect(x, 0, 3, S);
-        g.fillRect(0, 14, S, 3);
-        for (let i = 0; i < 7; i++) {
-          g.fillRect(3 + i, S - 4 - i, 2, 1);
-          g.fillRect(S - 5 - i, S - 4 - i, 2, 1);
-        }
-        g.fillStyle = shade(detail, 0.15);
-        g.fillRect(0, 0, S, 1);
-        g.fillRect(0, 14, S, 1);
-      }
-      break;
-    case 'logs':
-      if (top) {
-        // the cut end: bark rim and growth rings round a dark heart
-        g.fillStyle = hex(look.base);
-        g.fillRect(0, 0, S, S);
-        for (let y = 0; y < S; y++)
-          for (let x = 0; x < S; x++) {
-            const r = Math.hypot(x - 15.5, y - 15.5);
-            if (r > 14.2) continue;
-            g.fillStyle = r < 1.6 ? shade(base, -0.4) : Math.round(r) % 4 === 0 ? shade(base, -0.2) : base;
-            g.fillRect(x, y, 1, 1);
-          }
-      } else {
-        // bark: long ridges with dark grooves that wander a little
-        for (let x = 0; x < S; x += 5) {
-          for (let y = 0; y < S; y++) {
-            const gx = x + (Math.floor(y / 6 + x) % 3 === 0 ? 1 : 0);
-            g.fillStyle = dark;
-            g.fillRect(gx, y, 1, 1);
-            g.fillStyle = shade(base, 0.14);
-            g.fillRect(gx + 2, y, 1, 1);
-          }
-        }
-        g.fillStyle = dark;
-        g.fillRect(9, 13, 3, 3);
-      }
-      break;
     case 'herringbone':
       // short boards set in a zigzag (two columns per face), a seam every four rows
       for (let y = 0; y < S; y++)
@@ -1253,44 +1112,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillStyle = base;
       g.fillRect(0, 0, S, 2); g.fillRect(0, S - 2, S, 2); g.fillRect(0, 0, 2, S); g.fillRect(S - 2, 0, 2, S);
       break;
-    case 'window':
-      // a wooden frame with a cross, four leaded panes (thin diamond lead), a shine in each pane
-      g.fillStyle = detail;
-      g.fillRect(0, 0, S, S);
-      if (!top) {
-        for (const [px, py] of [[3, 3], [17, 3], [3, 17], [17, 17]] as const) {
-          g.fillStyle = base;
-          g.fillRect(px, py, 12, 12);
-          g.fillStyle = shade(base, -0.28);
-          for (let y = 0; y < 12; y++) for (let x = 0; x < 12; x++) if ((x + y) % 6 === 0 || (x - y + 12) % 6 === 0) g.fillRect(px + x, py + y, 1, 1);
-          g.fillStyle = shade(base, 0.35);
-          g.fillRect(px + 2, py + 2, 2, 1);
-          g.fillRect(px + 2, py + 3, 1, 1);
-        }
-      } else {
-        g.fillStyle = shade(detail, 0.15);
-        g.fillRect(2, 2, S - 4, 1);
-        g.fillStyle = shade(detail, -0.2);
-        g.fillRect(2, S / 2, S - 4, 1);
-      }
-      break;
     // ---- nature ----
-    case 'hedge':
-      // clipped hedge: a grid of leaf tufts (lit top-left, dark under) with a few deep pockets
-      g.fillStyle = shade(base, -0.18);
-      g.fillRect(0, 0, S, S);
-      for (let ty = 0; ty < 8; ty++)
-        for (let tx = 0; tx < 8; tx++) {
-          const x = tx * 4 + (ty % 2 ? 2 : 0);
-          const y = ty * 4;
-          g.fillStyle = shade(base, (rnd() - 0.5) * 0.16);
-          g.fillRect(x, y, 3, 3);
-          g.fillStyle = shade(base, 0.2);
-          g.fillRect(x, y, 2, 1);
-        }
-      g.fillStyle = detail;
-      for (const [x, y] of [[5, 6], [20, 3], [12, 17], [27, 14], [3, 25], [18, 27]] as const) g.fillRect(x, y, 3, 2);
-      break;
     case 'snow':
       // packed snow: silver-blue shadows in soft drifts (top: wind ripples; sides: layers under a lumpy white cap), cyan glints
       if (top) {
@@ -1328,92 +1150,7 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       g.fillStyle = detail;
       for (const [x, y] of [[13, 11], [2, 18], [21, 25], [29, 14]] as const) g.fillRect(x, y, 2, 2);
       break;
-    case 'flowers': {
-      // a bed of small flowers (rose, butter, white, orchid) in leaves; the sides show the soil under them
-      const flower = (x: number, y: number, c: string): void => {
-        g.fillStyle = c;
-        g.fillRect(x - 1, y, 3, 1);
-        g.fillRect(x, y - 1, 1, 3);
-        g.fillStyle = hex('gold');
-        g.fillRect(x, y, 1, 1);
-      };
-      g.fillStyle = shade(base, -0.15);
-      for (let i = 0; i < 18; i++) g.fillRect(Math.floor(rnd() * S), Math.floor(rnd() * S), 3, 2);
-      const colours = [detail, hex('butter'), hex('white'), hex('orchid')];
-      const spots = top
-        ? [[5, 5], [14, 4], [24, 6], [9, 12], [19, 13], [28, 14], [4, 20], [14, 21], [24, 22], [8, 28], [19, 28], [28, 27]]
-        : [[4, 4], [12, 6], [20, 3], [27, 6], [8, 12], [17, 13], [25, 12]];
-      spots.forEach(([x, y], i) => flower(x!, y!, colours[i % 4]!));
-      if (!top) {
-        g.fillStyle = hex('walnut');
-        g.fillRect(0, 19, S, S - 19);
-        g.fillStyle = hex('oak');
-        for (const [x, y] of [[4, 23], [15, 26], [24, 22], [9, 29]] as const) g.fillRect(x, y, 3, 2);
-        g.fillStyle = shade(base, -0.15);
-        for (let x = 0; x < S; x += 3) g.fillRect(x, 19, 2, 1);
-      }
-      break;
-    }
-    case 'toadstool': {
-      // a red cap with white spots; the sides show the cap's rim over a cream stem
-      const spots = top ? [[6, 6, 3], [19, 5, 2], [25, 15, 3], [12, 16, 3], [5, 24, 2], [19, 25, 3]] : [[5, 4, 2], [16, 6, 3], [26, 3, 2]];
-      if (!top) {
-        g.fillStyle = hex('cream');
-        g.fillRect(0, 13, S, S - 13);
-        g.fillStyle = shade(hex('cream'), -0.15);
-        for (let x = 2; x < S; x += 4) g.fillRect(x, 16, 1, S - 16);
-        g.fillStyle = shade(base, -0.35);
-        g.fillRect(0, 12, S, 2);
-      }
-      g.fillStyle = detail;
-      for (const [cx, cy, r] of spots)
-        for (let y = cy! - r!; y <= cy! + r!; y++) for (let x = cx! - r!; x <= cx! + r!; x++) if (Math.hypot(x - cx!, y - cy!) <= r! - 0.2) g.fillRect(x, y, 1, 1);
-      break;
-    }
     // ---- cosy and festive ----
-    case 'gift': {
-      // wrapping paper with a fine diagonal stripe, a ribbon cross on every face, a bow on top
-      g.fillStyle = shade(base, 0.08);
-      for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) if ((x + y) % 6 === 0) g.fillRect(x, y, 1, 1);
-      g.fillStyle = detail;
-      g.fillRect(14, 0, 4, S);
-      g.fillRect(0, 14, S, 4);
-      g.fillStyle = shade(detail, -0.25);
-      g.fillRect(17, 0, 1, S);
-      g.fillRect(0, 17, S, 1);
-      if (top) {
-        g.fillStyle = detail;
-        for (const [x, y] of [[9, 9], [19, 9], [9, 19], [19, 19]] as const) g.fillRect(x, y, 4, 4);
-        g.fillStyle = shade(detail, 0.25);
-        g.fillRect(14, 14, 4, 4);
-      }
-      break;
-    }
-    case 'banner':
-      if (top) {
-        // the pole seen from above: a wooden rod over the cloth
-        g.fillStyle = hex('oak');
-        g.fillRect(0, 13, S, 6);
-        g.fillStyle = shade(hex('oak'), 0.18);
-        g.fillRect(0, 13, S, 1);
-        g.fillStyle = detail;
-        g.fillRect(2, 15, 2, 2); g.fillRect(S - 4, 15, 2, 2);
-      } else {
-        // a cloth hung from a pole: gold edge, a gold chevron and a small star, a fringe at the foot
-        g.fillStyle = hex('oak');
-        g.fillRect(0, 0, S, 3);
-        g.fillStyle = detail;
-        g.fillRect(2, 3, 1, 24); g.fillRect(S - 3, 3, 1, 24);
-        for (let i = 0; i < 10; i++) {
-          g.fillRect(6 + i, 12 + i, 2, 2);
-          g.fillRect(S - 8 - i, 12 + i, 2, 2);
-        }
-        g.fillRect(15, 5, 2, 5); g.fillRect(13, 7, 6, 1);
-        for (let x = 2; x < S - 2; x += 2) g.fillRect(x, 27, 1, 3 + (x % 4 ? 1 : 0));
-        g.fillStyle = shade(base, -0.3);
-        g.fillRect(0, 27, S, 1);
-      }
-      break;
     case 'rug':
       // a woven rug: two border bands, a diamond medallion with a gold heart, a fine weave
       g.fillStyle = shade(base, -0.06);
@@ -1450,27 +1187,6 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
         g.fillRect(x, y, 1, 1);
       }
       break;
-    case 'starlight': {
-      // a Midwinter lantern: night glass, iron corner brackets, one big glowing star and three small ones (only the stars glow: glowOnly)
-      g.fillStyle = shade(base, 0.12);
-      g.fillRect(3, 3, S - 6, S - 6);
-      g.fillStyle = hex('ink');
-      for (const [x, y] of [[0, 0], [S - 6, 0], [0, S - 6], [S - 6, S - 6]] as const) {
-        g.fillRect(x, y + (y ? 4 : 0), 6, 2);
-        g.fillRect(x + (x ? 4 : 0), y, 2, 6);
-      }
-      for (let y = 0; y < S; y++)
-        for (let x = 0; x < S; x++) {
-          const dx = x - 15.5, dy = y - 16;
-          const r = Math.hypot(dx, dy);
-          const a = Math.atan2(dy, dx) + Math.PI / 2;
-          const edge = 4 + 5.5 * Math.pow(Math.abs(Math.cos((a * 5) / 2)), 3);
-          if (r < edge) { g.fillStyle = r < 2.5 ? hex('white') : detail; g.fillRect(x, y, 1, 1); }
-        }
-      g.fillStyle = detail;
-      for (const [x, y] of [[7, 7], [24, 9], [9, 25]] as const) { g.fillRect(x, y - 1, 1, 3); g.fillRect(x - 1, y, 3, 1); }
-      break;
-    }
     case 'plain':
       // a clean face: one light band on top, one shade band at the foot of a side
       g.fillStyle = shade(base, 0.12);
@@ -1480,20 +1196,14 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
   }
   switch (look.overlay) {
     case 'moss':
-      // moss grows from the top edge and in two patches, not as noise
-      g.fillStyle = detail;
-      g.fillRect(0, 0, S, 3);
-      for (const [x, y, w] of [[3, 3, 7], [18, 3, 9], [8, 16, 6], [22, 20, 5]] as const) g.fillRect(x, y, w, 3);
+      // B3: a 6-texel cap with two drips (b2Faces.ts), a full green top
+      mossCap(g, top);
       break;
     case 'speckle':
-      speckle(g, rnd, shade(detail, 0.1), 6, 2);
+      if (look.pattern !== 'fleck') speckle(g, rnd, shade(detail, 0.1), 6, 2); // granite draws its own six coarse crystals
       break;
     case 'veins':
-      g.strokeStyle = shade(detail, -0.1);
-      g.beginPath();
-      g.moveTo(0, 8);
-      g.bezierCurveTo(10, 14, 18, 2, S, 20);
-      g.stroke();
+      if (look.pattern !== 'marble') goldVein(g); // worked marble keeps marble's one gold vein
       break;
     case 'frost':
       speckle(g, rnd, hex('white'), 7);
@@ -1682,13 +1392,8 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
       break;
     }
     case 'fireflies':
-      // MORE BLOCKS 10 DEC: fireflies resting in a hedge (butter with a white heart; they glow through glowOnly)
-      for (const [x, y] of [[6, 8], [19, 5], [27, 16], [11, 21], [22, 26], [4, 28], [15, 13]] as const) {
-        g.fillStyle = hex('butter');
-        g.fillRect(x, y, 2, 2);
-        g.fillStyle = hex('white');
-        g.fillRect(x, y, 1, 1);
-      }
+      // B3: three lights a face, big enough for 32 px
+      fireflyLights(g);
       break;
     case 'rime': {
       // SPLICE TREE S5 (RIMED, rare): HOARFROST: white feathers of ice grow down from the top edge (a ragged fringe, cyan tips) and stand
@@ -1835,12 +1540,12 @@ export function drawPattern(g: G, rnd: () => number, look: BlockLook, top: boole
     gemCut(g, look.gem);
     return;
   }
-  if (look.rarity !== 'none') {
+  if (look.rarity !== 'none' && (!B2_PATTERNS.has(look.pattern) || look.overlay === 'rime')) {
     // A diagonal glint stripe: the rarity reads even on a still picture.
     g.fillStyle = shiftStep(base, 2);
     for (let i = 0; i < 6; i++) g.fillRect(20 + i, 2 + i, 2, 1);
   }
-  bevel(g, base);
+  bevel(g, b2Edge(look, top) ?? base);
 }
 
 /** The face textures of a look; glowSide / glowTop = the emissive masks of a look with glowOnly colours (absent: the whole face glows). */

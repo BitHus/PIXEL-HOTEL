@@ -15,6 +15,7 @@ import { cameraOffset, ISO_PITCH, ISO_YAW0 } from '../core/isoCamera.ts';
 import { BLOCK_H, BLOCK_W, roomMeshKind } from './blockLayout.ts';
 import { blockLook, type BlockLook } from './blockLooks.ts';
 import { drawPattern, shade } from './blockTextures.ts';
+import { B2_PATTERNS } from './b2Faces.ts';
 import { stairGeometry } from './stairGeo.ts';
 import { shapeGeometry, type ShapeKind } from './shapeGeo.ts';
 import { GEM_TOPPER_H, gemShapeCached, gemShapeOf, type GemShapeKind } from './gemShapes.ts';
@@ -71,6 +72,7 @@ const DARK = 0.02;
 /** ICON HINTS: patterns whose game detail is 1 texel wide (straw, crystal facets) vanish when a face is 14 px; the icon gets the same idea
  * drawn bolder (2-3 texel strokes, big facets), so thatch is not a plain yellow cube and amber not a yellow glass block. */
 function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S: number): void {
+  if (B2_PATTERNS.has(look.pattern) || look.pattern === 'brick') return; // B2 / B3: the face itself is bold enough at 96 px
   const base = hex(top ? look.top : look.base);
   if (look.pattern === 'straw') {
     g.fillStyle = hex(look.overlay === 'bands' ? 'orange' : 'gold');
@@ -92,38 +94,6 @@ function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S:
     g.fillRect(0, 8, S, 4);
     g.fillRect(0, 21, S, 4);
   }
-  if (look.pattern === 'planks') {
-    // board seams 2 texels, so planks read as boards (not dirt) at 32 px; R11: softer seams on a calmer face (3 boards, not 4)
-    g.fillStyle = shade(base, -0.3);
-    for (let y = 10; y < S; y += 11) g.fillRect(0, y, S, 2);
-  } else if (look.pattern === 'brick' && !top && look.glow === 0) {
-    // R11: brick = 4 clean courses with staggered joints in a light tone of the brick on the calmed face (the game's mottled bricks were noise at 14 px)
-    g.fillStyle = shade(base, 0.22); // a lighter tone of the brick itself, not a cream grid
-    for (let y = 7; y < S; y += 8) g.fillRect(0, y, S, 2);
-    for (let row = 0; row < 4; row++) for (let x = row % 2 ? 7 : 15; x < S; x += 16) g.fillRect(x, row * 8, 2, 7);
-  } else if (look.pattern === 'metal') {
-    // a bright sheen band across the upper-left: metal, not clay
-    g.fillStyle = shade(base, 0.45);
-    g.beginPath(); g.moveTo(0, 10); g.lineTo(10, 0); g.lineTo(17, 0); g.lineTo(0, 17); g.closePath(); g.fill();
-  } else if (look.pattern === 'glass') {
-    // one bright diagonal highlight on every face: clear glass
-    g.fillStyle = look.mortar ? hex(look.top) : hex('white'); // stained glass: a light tint of its own colour, not grey
-    g.beginPath(); g.moveTo(3, 15); g.lineTo(15, 3); g.lineTo(20, 3); g.lineTo(3, 20); g.closePath(); g.fill();
-  } else if (look.pattern === 'rune') {
-    g.fillStyle = shade(hex('orchid'), 0.3);
-    g.fillRect(13, 5, 5, 22);
-    g.fillRect(8, 10, 15, 4);
-  } else if (look.pattern === 'soil' && luma(hex(look.base)) < 0.06) {
-    // rich soil (a dark pine look): earth-brown sides and dark tilled rows on the green top, so it reads as soil, not a teal cube
-    if (top) { g.fillStyle = hex('forest'); g.fillRect(0, 0, S, S); g.fillStyle = hex(look.detail); for (let y = 4; y < S; y += 8) g.fillRect(0, y, S, 3); }
-    else { g.fillStyle = hex(look.detail); g.fillRect(0, 0, S, S); g.fillStyle = shade(hex(look.detail), 0.3); for (const [x, y] of [[5, 6], [20, 10], [10, 20], [24, 24]] as const) g.fillRect(x, y, 4, 3); }
-  }
-  if (look.overlay === 'moss') {
-    // the moss top back: a green crown and a green lip down the sides
-    g.fillStyle = hex('green');
-    if (top) { g.globalAlpha = 0.75; g.fillRect(0, 0, S, S); g.globalAlpha = 1; }
-    else g.fillRect(0, 0, S, 6);
-  }
   if (look.pattern === 'crystal' && look.glow > 0 && look.opacity >= 0.85) {
     // amber: honey orange, not yellow-green
     g.globalAlpha = 0.45; g.fillStyle = hex('orange'); g.fillRect(0, 0, S, S); g.globalAlpha = 1;
@@ -139,9 +109,8 @@ function iconHint(g: CanvasRenderingContext2D, look: BlockLook, top: boolean, S:
  *  iconHint redraws their structure as a few clean, regular lines (brick courses, board seams). Other looks keep SOFT. */
 function calmOf(look: BlockLook): number {
   if (SOFT === 0) return 0;
-  if (look.gem) return Math.min(SOFT, 0.12);
-  if (look.pattern === 'brick' || look.overlay === 'frost') return Math.max(SOFT, 0.72);
-  if (look.pattern === 'planks') return Math.max(SOFT, 0.62);
+  if (look.gem || B2_PATTERNS.has(look.pattern) || look.pattern === 'brick') return Math.min(SOFT, 0.12);
+  if (look.overlay === 'frost') return Math.max(SOFT, 0.72);
   return SOFT;
 }
 
@@ -160,7 +129,7 @@ function iconTexture(look: BlockLook, top: boolean): THREE.CanvasTexture {
   if (SOFT > 0 || dark) {
     // a dark look (ink: obsidian, cinder, black glass) is lifted a little toward steel and gets a lit 2-texel edge on the top and left of
     // every face: it stays a DARK block but its cube edges read on the dark bag wells (D6 value test)
-    g.globalAlpha = dark ? (top ? 0.6 : 0.42) : look.pattern === 'glass' && look.mortar ? 0.6 : calmOf(look); // stained glass: the lead grid calmed (it read as tiles)
+    g.globalAlpha = dark ? (top ? 0.6 : 0.42) : calmOf(look);
     g.fillStyle = dark ? hex(look.pattern === 'stone' ? 'dusk' : 'steel') : face; // obsidian: a violet lift (glassy black stone)
     g.fillRect(0, 0, S, S);
     g.globalAlpha = 1;
@@ -223,11 +192,11 @@ function blockMesh(id: string, shape: string | undefined): THREE.Group {
   const mats = TINT.map((t, i) => {
     // a gem shape is shaded per vertex (gemIconGeo); the glow lift stays per material
     const k = gem ? Math.min(1.08, 1 + lift * 0.4) : Math.min(1.08, t + lift * (1 - t) * 2);
-    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(0.64, look.opacity) : 1, depthWrite: !glass });
+    return new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(k, k, k), vertexColors: gem !== null, transparent: glass, opacity: glass ? Math.max(look.mortar === 'ink' ? 0.92 : 0.64, look.opacity) : 1, depthWrite: !glass });
   });
   const geo = gem ? gemIconGeo(gem) : geoOf(roomMeshKind(id, shape));
   const g = new THREE.Group();
-  if (glass) {
+  if (glass && look.mortar !== 'ink') { // stained glass: the far lead lines behind the near ones read as mud
     // the far inner walls of the glass, darker: the pane reads as a clear box, not a flat tile
     const back = TINT.map((t, i) => new THREE.MeshBasicMaterial({ map: i === 2 ? top : side, color: new THREE.Color(t * 0.62, t * 0.62, t * 0.62), side: THREE.BackSide, transparent: true, opacity: 0.8, depthWrite: false }));
     const b = new THREE.Mesh(geo, back);
@@ -328,7 +297,7 @@ function bake(id: string, shape: string | undefined): Record<number, string> {
   const gem = gemOf(id, shape);
   frameFor(geoOf(mk), isCube, gem ? GEM_TOPPER_H[gem] : 0);
   // B1: a gem-cut block shows its own emblem in the face; the small world emblems (under 6 px at 32) stay out of its icon
-  rares.set(!shape && !gem && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
+  rares.set(!shape && !gem && rareFxOf(id) && rareFxOf(id)!.emblem !== 'glint' ? [{ id, x: 0, y: 0, z: 0 }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {

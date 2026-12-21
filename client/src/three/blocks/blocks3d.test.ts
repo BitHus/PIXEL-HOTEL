@@ -61,7 +61,7 @@ describe('3D block looks (data-driven)', () => {
     }
     expect(blockLook('stone_brick_stairs').rarity).toBe('sheen'); // a second work: rare, though stone bricks are common
     expect(rareFxOf('stone_brick_stairs')!.emblem).toBe('glint');
-    expect(rareFxOf('marble_post')!.emblem).toBe('vein'); // marble's own gold vein
+    expect(rareFxOf('marble_post')!.emblem).toBe('glint'); // B3: marble's gold vein is in its face
     expect(blockLook('granite_slab').key).toBe(blockLook('granite').key);
   });
 
