@@ -39,6 +39,8 @@ export interface SurpriseSource {
   /** Run chest: odds per run outcome (fell_1, left_1, left_2, boss). */
   outcomes?: Record<string, TierOdds>;
   fixedTier?: SurpriseTier;
+  /** V7: its name and place on the Book's Finds page (bookFinds.ts); missing = not in play yet, not in the Book. */
+  book?: { name: string; where: string };
 }
 
 export interface SetPiece {

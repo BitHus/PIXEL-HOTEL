@@ -19,7 +19,9 @@ const RENDERED: ReadonlySet<string> = new Set([...currencyGems, 'pickaxe', 'axe'
   'bag', 'firststeps', 'settings', 'account', 'quest', 'journal', 'workshop', 'house',
   // HUD ICONS R15: the rest of the HUD, Menu, run and action glyphs and the emote wheel (fx/hudCharmsMenu3d.ts; 128 px bakes)
   'packs', 'glass', 'fish', 'run_potion', 'run_food', 'run_leave', 'avatar', 'camera', 'smile', 'big_smile', 'sleep', 'heart', 'board',
-  'lantern', 'sign_open', 'sign_shut', 'skills', 'punch', 'jump', 'dodge', 'more']);
+  'lantern', 'sign_open', 'sign_shut', 'skills', 'punch', 'jump', 'dodge', 'more',
+  // SURPRISE LADDER V7: the Book's Finds tab
+  'surprise_chest_gold']);
 
 type PixelMap = { rows: string[]; colors: Record<string, string> };
 
@@ -762,7 +764,9 @@ export type IconName =
   // GEM R3 (3 Dec): the small gem bake for prices and chips at 24 px or less (gem.png / gems.png from 28 px).
   | 'gem-small'
   // ICON CHARMS R1 (3 Dec): the rendered shovel (art only, ui/icons/shovel.png).
-  | 'shovel';
+  | 'shovel'
+  // SURPRISE LADDER: the baked containers (ui/icons/surprise_<carrier>_<tier>.png).
+  | `surprise_${'pouch' | 'chest' | 'geode'}_${'bronze' | 'silver' | 'gold' | 'diamond'}`;
 
 /** An inline SVG element for the icon (crisp edges, scaled by CSS). */
 export function pixelIcon(name: IconName): SVGSVGElement {
