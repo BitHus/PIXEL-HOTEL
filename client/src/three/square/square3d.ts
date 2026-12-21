@@ -183,6 +183,7 @@ export function setupSquare3d(h: Square3dHooks) {
       const p = await api.getPlayer();
       return { unlocked: ownedClothing(p), spares: wardrobeSpares(p) };
     },
+    placed: () => api.getPlacedCounts(),
     cropBox: { cropBox: () => api.getCropBox(), handInCropBox: () => api.handInCropBox(), toast: (t) => h.toast(t) },
   });
 

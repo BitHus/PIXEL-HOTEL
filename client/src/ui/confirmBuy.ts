@@ -8,6 +8,9 @@
 import { el, textButton } from './dom.ts';
 import { iconBox, priceTag, gemImg } from './panelShell.ts';
 import { moneyWords } from './moneyWord.ts';
+import type { BuyFacts } from './buyFacts.ts';
+import { rankName } from './rank.ts';
+import './buyCard.css';
 import { pixelIcon } from './pixelIcons.ts';
 
 export interface BuyQuestion {
@@ -35,6 +38,10 @@ export interface BuyQuestion {
   more?: { label: string; price: number };
   /** An extra class on the panel (the 3D shop skin: 'buy-sheet', three/game/shop3d.css). */
   cls?: string;
+  /** R21-GT-3: the facts of the one card order (ui/buyFacts.ts): rank and kind, where it goes, what you have. */
+  facts?: BuyFacts;
+  /** A price in something else than money ("20 Midwinter tickets"), shown in the price's place. */
+  otherPrice?: string;
 }
 
 let open: ((ok: boolean | 'more') => void) | null = null;
@@ -71,17 +78,31 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
     close.setAttribute('aria-label', 'Cancel');
     close.addEventListener('click', () => finish(false));
 
-    const what = el('div', 'confirm-what inset');
+    // R21-GT-3 ONE CARD ORDER: picture, name, rank and kind, what it is, where it goes, price, what you have, then the buttons.
+    const ordered = q.facts !== undefined || (q.cls ?? '').split(' ').includes('buy-sheet');
+    const what = el('div', `confirm-what inset${ordered ? ' buy-card' : ''}`);
     const currency = q.currency ?? 'gems';
     box.classList.toggle('confirm-gems', currency === 'gems');
     if (q.image) what.appendChild(iconBox(q.image, 'confirm-icon'));
     const info = el('div', 'confirm-info');
     const price = q.price === null ? el('div', 'catalog-price', 'Free') : priceTag(q.price, q.gold, currency, 'payGem');
     price.classList.add('hang-tag');
-    info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
-    if (!q.noPrice) info.append(price);
-    if (short(q.price)) info.append(el('div', 'confirm-short price-short', `Not enough ${currency === 'gems' ? moneyWords() : currency}.`));
-    what.appendChild(info);
+    const missing = short(q.price) ? [el('div', 'confirm-short price-short', `Not enough ${currency === 'gems' ? moneyWords() : currency}.`)] : [];
+    if (ordered) {
+      const f = q.facts;
+      info.append(f?.id ? rankName('div', 'catalog-name', q.name, f.id) : el('div', 'catalog-name', q.name));
+      if (f) info.append(el('div', 'buy-rank', f.kind));
+      const band = el('div', 'buy-band');
+      if (q.otherPrice) band.append(el('div', 'catalog-price hang-tag', q.otherPrice));
+      else if (!q.noPrice) band.append(price);
+      if (f) band.append(el('div', 'buy-have', f.have));
+      what.append(info, el('div', 'catalog-sub', q.detail), ...(f ? [el('div', 'buy-where', f.where)] : []), band, ...missing);
+    } else {
+      info.append(el('div', 'catalog-name', q.name), el('div', 'catalog-sub', q.detail));
+      if (!q.noPrice) info.append(price);
+      info.append(...missing);
+      what.appendChild(info);
+    }
 
     // The shop slip: your purse, the price, a dashed rule and what is left (only when we know what the player has).
     const slip = el('div', 'slip');
@@ -95,7 +116,8 @@ export function confirmBuy(parent: HTMLElement, q: BuyQuestion): Promise<boolean
       };
       // RUN 3D-2 #6: short of money, the last line says how much is missing (not "Left 0").
       const last = short(q.price) ? line('Missing', q.price - q.gold, 'price-short') : line('Left', q.gold - q.price, 'slip-total');
-      slip.append(line('Your purse', q.gold), line('Price', q.price), el('div', 'slip-rule'), last);
+      // The ordered card has the price in its own band right above: the slip then only says purse and left.
+      slip.append(line('Your purse', q.gold), ...(ordered ? [] : [line('Price', q.price)]), el('div', 'slip-rule'), last);
     }
 
     const yes = textButton(q.price === null ? (q.yes ?? 'Buy') : `${q.yes ?? 'Buy'} for ${q.price}`, () => finish(true));

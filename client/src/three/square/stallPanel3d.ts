@@ -10,6 +10,7 @@
 // other stalls' goods (each card names its home stall; normal prices) + next week's names.
 import { DUNGEON_KEY_COST, PACK_TYPES, SQUARE_CAP_SHOW_AT, stallWares, type OddRow, type PackType, type StallId, type StallRow, type StallView, type StyleKind } from '@pixel-hotel/shared';
 import { stylePreviewUrl } from '../../render/stylePaint.ts';
+import { haveShort } from '../../ui/buyFacts.ts';
 import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
@@ -50,6 +51,8 @@ export interface StallPanelHooks {
   gems(): number;
   /** CS3: hats and clothes you have (the pack cards tick owned pieces). */
   wardrobe?(): Promise<{ unlocked: readonly string[]; spares: Readonly<Record<string, number>> }>;
+  /** R21-GT-3: what stands in your rooms, by id (absent = only the bag counts). */
+  placed?(): Promise<Record<string, number>>;
   /** FV13: The Seed Barrow's weekly crop box (absent = no box section). */
   cropBox?: CropBoxHooks;
   walkToTavernDoor?(seed: string): void;
@@ -101,11 +104,13 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
   let query = '';
   let openPackId: string | null = null; // R21-PACK-1: the pack row whose card (odds + Buy) is unfolded
   let visit = 0;
+  let placed: Record<string, number> = {};
   // A held confirmation key must not activate the newly focused seed or return button.
   shell.el.addEventListener('keydown', e => {
     if (current === 'seed_barrow' && e.key === 'Enter' && e.repeat) e.preventDefault();
   }, true);
 
+  /** One ware in the one order (R21-GT-3): picture, name, price, what you have, Buy. */
   function card(r: StallRow, gems: number): HTMLElement {
     const done = r.dayLeft === 0;
     const short = !r.have && !done && gems < r.price;
@@ -118,10 +123,11 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     icon.draggable = false;
     c.append(icon, rankName('span', 'shop-card-name', r.name, r.id), r.have ? el('span', 'shop-card-owned', 'Owned') : priceTag(r.price, gems));
     if (short) c.appendChild(el('span', 'shop-card-short', `Need ${r.price - gems} more`));
-    if (r.owned > 0 && !r.have) c.appendChild(el('span', 'shop-card-own', `Own ${r.owned}`));
+    const have = r.have ? '' : haveShort(r.owned, r.kind === 'furniture' || r.kind === 'blocks' ? (placed[r.id] ?? 0) : 0);
+    if (have) c.appendChild(el('span', 'shop-card-own', have));
     if (r.dayLeft !== null && r.dayLeft > 0 && r.dayLeft <= SQUARE_CAP_SHOW_AT) c.appendChild(el('span', 'shop-card-short stall-left', `${r.dayLeft} more today`));
     if (!r.have) c.appendChild(el('span', 'shop-card-buy', done ? 'Back tomorrow' : short ? 'Too dear' : 'Buy'));
-    c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}`);
+    c.setAttribute('aria-label', r.have ? `${r.name}, owned` : done ? `${r.name}, back tomorrow` : `${r.name}, ${r.price} ${moneyWords()}${have ? `, ${have.toLowerCase()}` : ''}`);
     c.disabled = r.have || done;
     if (r.kind === 'seeds') c.dataset.seed = r.id;
     c.addEventListener('click', () => void buy(r, c));
@@ -293,6 +299,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const started = visit;
     const all = await h.stall(current);
     if (!all) return;
+    placed = (await h.placed?.()) ?? {};
     const gems = h.gems();
     // R21-PACK-1: packs have their own rows; the loose goods lists never hold them (the parcel counter shows only packs).
     const v = all.opens === 'packs' ? all : { ...all, rows: all.rows.filter((r) => r.kind !== 'packs') };

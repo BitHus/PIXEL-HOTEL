@@ -8,10 +8,11 @@
 // The old tab view stays the fallback (?shophub=0) until the tester has seen this one; both give a CatalogPanel.
 import { drawWhenShown, PANEL_SHOW_EVENT } from './lazyDraw.ts';
 import {
-  BLOCK_PACK, PACK_TYPES, SEED_PACK, SHOP_HUB, buildHub, fitsRoomKind, getBlockType, getFurnitureType, hubBack, hubColumns, hubCountText, hubIsNew,
+  BLOCK_PACK, PACK_TYPES, RANK_NAMES, SEED_PACK, SHOP_HUB, buildHub, fitsRoomKind, getBlockType, getFurnitureType, hubBack, hubColumns, hubCountText, hubIsNew,
   hubResolve, hubSearch, shopGoods, styleKey, HUB_TAB_PATHS, CROP_TYPES,
   type HubGood, type HubTile, type Room, type SeedId, type StyleKind,
 } from '@pixel-hotel/shared';
+import { haveShort, haveText } from './buyFacts.ts';
 import { growText, WHERE, type CatalogHooks, type CatalogOptions, type CatalogPanel } from './catalogPanel.ts';
 import { el } from './dom.ts';
 import { BUILD_STYLES } from './buildStyles.ts';
@@ -96,6 +97,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   let buildStyle: typeof BUILD_STYLES[number] | null = null;
   let packsData: PacksData = { gems: 0, unlocked: [], spares: {} };
   let owned: Readonly<Record<string, number>> = {};
+  let placed: Readonly<Record<string, number>> = {};
 
   const search = el('input', 'catalog-search-input hub-search-input');
   search.type = 'search';
@@ -114,6 +116,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
   // AU-6: a hat is a counted wardrobe copy (never 'Owned'; the card shows how many you hold).
   const ownCount = (g: HubGood): number =>
     g.kind === 'furniture' || g.kind === 'block' || g.kind === 'seed' ? (owned[g.id] ?? 0) : g.kind === 'hat' && packsData.unlocked.includes(g.id) ? 1 + (packsData.spares[g.id] ?? 0) : 0;
+  const placedCount = (g: HubGood): number => (g.kind === 'furniture' || g.kind === 'block' ? (placed[g.id] ?? 0) : 0);
   const purse = (g: HubGood): number => (g.kind === 'pack' ? packsData.gems : gems);
 
   /** ONE line that explains the thing. */
@@ -260,7 +263,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       onPick: () => pick(g),
     });
 
-  /** One thing as a card: picture, name, price (or Owned). A tap picks it; Buy is in the info bar. */
+  /** One thing as a card, in the one order (R21-GT-3): picture, name, price (or Owned), what you have. A tap picks it; Buy is in the info bar. */
   const goodCard = (g: HubGood): HTMLElement => {
     const has = isOwned(g);
     const poor = !has && purse(g) < g.price;
@@ -280,9 +283,10 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
     icon.alt = '';
     icon.draggable = false;
     c.append(icon, g.rank === null ? el('span', 'shop-card-name', g.name) : rankName('span', 'shop-card-name', g.name, g.id), has ? el('span', 'shop-card-owned', 'Owned') : priceTag(g.price, purse(g), 'gems', 'payGem'));
-    const n = ownCount(g);
-    if (n > 0) c.appendChild(el('span', 'shop-card-own', `Own ${n}`));
-    c.setAttribute('aria-label', has ? `${g.name}, owned` : `${g.name}, ${g.price}`);
+    // The line is always there (empty at zero), so the price sits at the same height on every card of a row.
+    const n = has ? '' : haveShort(ownCount(g), placedCount(g));
+    c.appendChild(el('span', 'shop-card-own', n));
+    c.setAttribute('aria-label', has ? `${g.name}, owned` : `${g.name}, ${g.price}${n ? `, ${n.toLowerCase()}` : ''}`);
     c.addEventListener('click', () => pick(g));
     return c;
   };
@@ -355,14 +359,13 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       const g = picked;
       const has = isOwned(g);
       const short = g.price - purse(g);
-      const n = ownCount(g);
       const meta: HTMLElement[] = [has ? el('span', 'hub-owned', 'Owned') : priceTag(g.price, purse(g), 'gems', 'payGem')];
-      if (n > 0) meta.push(el('span', 'hub-own', `Own ${n}`));
+      if (!has && g.kind !== 'pack') meta.push(el('span', 'hub-own', g.kind === 'style' ? 'Not yours yet' : haveText(ownCount(g), placedCount(g))));
       if (!has && short > 0) meta.push(el('span', 'hub-short price-short', `Need ${moneyText(short)} more`));
       bar.set({
         picture: goodPicture(g),
         name: g.rank === null ? g.name : rankName('span', '', g.name, g.id),
-        line: lineOf(g),
+        line: `${g.rank === null ? '' : `${RANK_NAMES[g.rank]}. `}${lineOf(g)}`,
         meta,
         back: goBack,
         action: has ? { label: 'Owned', run: () => undefined, off: true } : { label: 'Buy', run: () => buy(g), off: short > 0 },
@@ -481,6 +484,7 @@ export function createShopHubPanel(parent: HTMLElement, hooks: CatalogHooks, opt
       if (packs) {
         packsData = packs;
         owned = packs.owned ?? owned;
+        placed = packs.placed ?? placed;
       }
       gems = g;
       unlocked = u;

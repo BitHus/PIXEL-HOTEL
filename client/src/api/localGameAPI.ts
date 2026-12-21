@@ -312,6 +312,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async serve(uid: number): Promise<ServeResult | null> { return walkApi.serve(this, uid); }
 
   async getItems(): Promise<FurnitureItem[]> { return roomsApi.getItems(this); }
+
+  async getPlacedCounts(): Promise<Record<string, number>> { return roomsApi.getPlacedCounts(this); }
   async placeItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.placeItem(this, uid, at); }
   async moveItem(uid: number, at: PlaceAt): Promise<ItemsResult> { return roomsApi.moveItem(this, uid, at); }
   async rotateItem(uid: number, quarter?: boolean): Promise<ItemsResult> { return roomsApi.rotateItem(this, uid, quarter); }
