@@ -40,7 +40,7 @@ describe('itemTapState', () => {
     expect(itemTapState(T('tap_stand'))).toEqual({ kind: 'taps' });
     expect(itemTapState(T('tap_stand'), { pourWaiting: true })).toEqual({ kind: 'pour' });
     // SERVE 17 DEC: open orders no longer make the bar urgent (its box swallowed taps on the stand and the barrel behind it).
-    expect(itemTapState(T('register'))).toEqual({ kind: 'bar' });
+    expect(itemTapState(T('register'))).toEqual({ kind: 'register' });
     expect(itemTapState(T('bar'))?.kind).toBe('bar');
     expect(itemTapState(T('keg_rack'))?.kind).toBe('cask');
     expect(itemTapState(T('serving_hatch'))?.kind).toBe('stash');
@@ -293,5 +293,26 @@ describe('serve 17 Dec: taps land on the thing the player means', () => {
     expect(s.f.choose(at)).toBeNull();
     expect(s.f.guideDoorAt(at)).not.toBeNull();
     expect(s.f.guideDoorAt({ x: 380, y: 380 })).toBeNull();
+  });
+});
+
+describe('MISCLICK 21 DEC: refilling a tap must not hit the register', () => {
+  const box = { x: 0, y: 0, w: 60, h: 60 };
+  const cand = (state: ReturnType<typeof itemTapState>): TapCandidate<string> => ({ ref: 'x', bounds: box, depth: 0, state: state! });
+  it('the register and bar rank below a tap stand, a dry stand ranks urgent', () => {
+    const reg = candPriority(cand(itemTapState(T('register'))));
+    const taps = candPriority(cand(itemTapState(T('tap_stand'))));
+    const dry = candPriority(cand(itemTapState(T('tap_stand'), { needsLoad: true })));
+    expect(taps).toBeGreaterThan(reg);
+    expect(dry).toBeGreaterThan(taps);
+    expect(reg).toBeGreaterThan(INTERACT_PRIORITY.seat);
+  });
+  it('a finger on the exact register inside the stand box uses the stand', () => {
+    const stand = forgivePick({ x: 30, y: 30 }, [cand(itemTapState(T('tap_stand')))], tapOptions(true, true))!;
+    const reg = { priority: candPriority(cand(itemTapState(T('register')))) };
+    expect(chooseTap3d(reg, stand, false)).toBe(stand);
+  });
+  it('the register alone still answers its exact hit', () => {
+    expect(chooseTap3d({ priority: candPriority(cand(itemTapState(T('register')))) }, null, false)).toBe('exact');
   });
 });

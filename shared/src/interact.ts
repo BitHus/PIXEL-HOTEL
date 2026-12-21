@@ -8,7 +8,7 @@ import { distanceToRect } from './tapPick.ts';
 import type { Point, Rect } from './types.ts';
 
 /** What a usable thing is, for its priority and its action label. */
-export type InteractKind = 'guest' | 'pour' | 'taps' | 'stash' | 'stove' | 'barrel' | 'cask' | 'bar' | 'seat' | 'use';
+export type InteractKind = 'guest' | 'pour' | 'taps' | 'stash' | 'stove' | 'barrel' | 'cask' | 'bar' | 'register' | 'seat' | 'use';
 
 export interface InteractState {
   kind: InteractKind;
@@ -27,6 +27,9 @@ export function interactPriority(s: InteractState): number {
     case 'stash':
     case 'bar':
       return INTERACT_PRIORITY.machine;
+    // MISCLICK 21 DEC (owner: refilling a tap kept hitting the register): the register ranks below the taps and machines beside it.
+    case 'register':
+      return INTERACT_PRIORITY.counter;
     case 'seat':
       return INTERACT_PRIORITY.seat;
     default:
@@ -53,6 +56,8 @@ export function interactLabel(s: InteractState): string {
       return 'Kegs';
     case 'bar':
       return s.ready ? 'Serve' : 'Menu';
+    case 'register':
+      return 'Menu';
     case 'seat':
       return 'Sit';
     default:

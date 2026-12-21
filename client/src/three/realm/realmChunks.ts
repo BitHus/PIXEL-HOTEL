@@ -117,11 +117,14 @@ export interface CutUniforms {
   uSnowCol: { value: THREE.Color };
   /** ST3-1: a multiply on the outdoor blocks (1, 1, 1 = none). */
   uTint: { value: THREE.Vector3 };
+  /** LOOK 21 DEC point 2: two trampled-path segments on the ground (x0, z0, x1, z1 in world units; all zero = none). Shader only. */
+  uPathA: { value: THREE.Vector4 };
+  uPathB: { value: THREE.Vector4 };
 }
 
 /** The season uniforms at rest (no cover, no tint): a mix by 0 and a multiply by 1 leave every colour exactly as it was. */
-export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint'> {
-  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) } };
+export function plainSeasonUniforms(): Pick<CutUniforms, 'uSnow' | 'uSnowCol' | 'uTint' | 'uPathA' | 'uPathB'> {
+  return { uSnow: { value: 0 }, uSnowCol: { value: new THREE.Color(1, 1, 1) }, uTint: { value: new THREE.Vector3(1, 1, 1) }, uPathA: { value: new THREE.Vector4() }, uPathB: { value: new THREE.Vector4() } };
 }
 
 /**
@@ -149,13 +152,45 @@ export function snowCover(c: readonly [number, number, number], snow: readonly [
 }
 
 /** `roof` = a roof or wall top (tavern front, shaft house): it takes the full cover whatever its colour. */
+const PATH_COL = new THREE.Color(PALETTE[PALETTE_NAMES.indexOf('sand')]!);
+/** LOOK 21 DEC point 2 (ground, shader only, no geometry): snow lies in PATCHES (a quarter of the 3-cell patches let the grass show through, the
+ * rest has two calm tones by cell), summer grass gets the same two-tone patches, and a trampled path (uPathA / uPathB) runs from the door.
+ * The patch hash reads the world column, so it never changes with the camera. `roof` = a roof or wall top: full cover, no patches. */
 const snowCoverGlsl = (roof: boolean): string => `{
     vec3 c0 = diffuseColor.rgb;
     float sBlue = smoothstep(0.02, 0.1, c0.b - max(c0.r, c0.g));
     float sGreen = smoothstep(0.0, 0.05, c0.g - max(c0.r, c0.b));
     float sK = ${roof ? '1.0' : `(${SNOW_BARE.toFixed(3)} + ${(1 - SNOW_BARE).toFixed(3)} * sGreen) * (1.0 - ${(1 - SNOW_WATER_KEEP).toFixed(3)} * sBlue)`};
-    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)}, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
+    float tone = 1.0;
+    ${
+      roof
+        ? ''
+        : `vec2 pc = floor(vWPos.xz);
+    float h1 = fract(sin(dot(pc, vec2(12.9898, 78.233))) * 43758.5453);
+    float h2 = fract(sin(dot(floor(vWPos.xz * 0.34), vec2(39.346, 11.135))) * 43758.5453);
+    float up = smoothstep(0.55, 0.8, vUp);
+    float bare = step(0.76, h2) * sGreen;
+    sK *= 1.0 - 0.5 * bare;
+    tone = 1.0 - 0.07 * step(0.5, h1);
+    float pk = pathK(vWPos.xz, h1) * up * (1.0 - sBlue);
+    sK *= 1.0 - 0.75 * pk;
+    c0 = mix(c0, c0 * (1.0 + sGreen * 0.09 * (step(0.5, fract(h2 * 7.0)) - 0.5) * 2.0), up);
+    c0 = mix(c0, vec3(${PATH_COL.r.toFixed(3)}, ${PATH_COL.g.toFixed(3)}, ${PATH_COL.b.toFixed(3)}) * 1.05, pk * 0.62);`
+    }
+    diffuseColor.rgb = mix(c0, uSnowCol * ${SNOW_GAIN.toFixed(3)} * tone, uSnow * smoothstep(0.55, 0.8, vUp) * sK) * uTint;
   }`;
+const PATH_FN = `uniform vec4 uPathA;
+uniform vec4 uPathB;
+float segD(vec2 p, vec4 s) {
+  vec2 a = s.xy; vec2 d = s.zw - a;
+  float l = dot(d, d);
+  if (l < 0.0001) return 99.0;
+  return length(p - a - d * clamp(dot(p - a, d) / l, 0.0, 1.0));
+}
+float pathK(vec2 p, float h) {
+  float d = min(segD(p, uPathA), segD(p, uPathB));
+  return 1.0 - smoothstep(0.3, 0.55, d + (h - 0.5) * 0.5);
+}`;
 
 /**
  * The cut-away tube + depth haze on a realm material, and (season = true, the default) the season cover: top faces (world normal up)
@@ -173,7 +208,7 @@ export function withCut(m: THREE.Material, u: CutUniforms, season: boolean | 'ro
       .replace('#include <begin_vertex>', `#include <begin_vertex>\nvWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;${season ? '\nvUp = normalize(mat3(modelMatrix) * normal).y;' : ''}`);
     if (season) {
       sh.fragmentShader = sh.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying float vUp;\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
+        .replace('#include <common>', '#include <common>\nvarying float vUp;\n' + PATH_FN + '\nuniform float uSnow;\nuniform vec3 uSnowCol;\nuniform vec3 uTint;')
         .replace(
           '#include <color_fragment>',
           `#include <color_fragment>

@@ -22,10 +22,14 @@ import { RareBlocks3d } from './rareBlocks3d.ts';
 
 const q = new URLSearchParams(location.search);
 const SOFT = Math.min(0.9, Math.max(0, Number(q.get('soft') ?? 0.35)));
-const SIZES = [32, 48, 64, 128] as const;
+const SIZES = [32, 48, 64, 96, 128] as const;
 /** Face tints of the one studio light (top-left key): BoxGeometry groups +x (screen right), -x, +y (top), -y, +z (screen left), -z. */
 const TINT = [0.6, 0.6, 1.06, 0.5, 0.82, 0.82];
 const FILL = 0.84;
+/** B0 (21 Dec): every non-cube shape (fence, pane, post, slab, trellis, stairs) fills at least this share of the frame (its larger side), standing on the cube's foot line. */
+const SHAPE_FILL = 0.74;
+/** B0: the lit rim on the two front top edges of a cube, drawn in final device px (alpha of white). */
+const RIM = 0.5;
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
 renderer.setPixelRatio(1);
@@ -219,16 +223,74 @@ function halve(src: CanvasImageSource, size: number): HTMLCanvasElement {
 const rares = new RareBlocks3d(scene, BLOCK_W);
 rares.showAura = false;
 
+const CUBE_FRAME = { left: camera.left, right: camera.right, top: camera.top, bottom: camera.bottom };
+const proj = new THREE.Vector3();
+/** Screen position (-1..1 in the ortho frame, y up) of a world point. */
+function toFrame(x: number, y: number, z: number): [number, number] {
+  proj.set(x, y, z).applyMatrix4(camera.matrixWorldInverse);
+  return [proj.x, proj.y];
+}
+/** B0: the frame of one block: the cube frame, or for a smaller shape the same foot line with the shape scaled up until its larger side is SHAPE_FILL. */
+function frameFor(geo: THREE.BufferGeometry, isCube: boolean): void {
+  Object.assign(camera, CUBE_FRAME);
+  if (!isCube) {
+    geo.computeBoundingBox();
+    const bb = geo.boundingBox!;
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const x of [bb.min.x, bb.max.x]) for (const y of [bb.min.y, bb.max.y]) for (const z of [bb.min.z, bb.max.z]) {
+      const [px, py] = toFrame(x, y, z);
+      x0 = Math.min(x0, px); x1 = Math.max(x1, px); y0 = Math.min(y0, py); y1 = Math.max(y1, py);
+    }
+    const span = CUBE_FRAME.right - CUBE_FRAME.left;
+    const big = Math.max(x1 - x0, y1 - y0);
+    const k = Math.min(2.6, Math.max(1, (SHAPE_FILL * span) / big));
+    const cx = (x0 + x1) / 2;
+    const foot = CUBE_FRAME.bottom + ((1 - FILL) / 2) * span; // the cube's foot line (frame y)
+    const ns = span / k;
+    // the shape's own lowest point sits on the foot line
+    Object.assign(camera, { left: cx - ns / 2, right: cx + ns / 2, bottom: y0 - ((1 - FILL) / 2) * ns, top: y0 - ((1 - FILL) / 2) * ns + ns });
+    void foot;
+  }
+  camera.updateProjectionMatrix();
+}
+/** B0 rim: one pale device-px line on the two front top edges (from the front top corner to the left and right corner), 1 px inside the edge. */
+function rimLines(g2: CanvasRenderingContext2D, size2: number): void {
+  const half = BLOCK_W / 2;
+  const corners = ([[-half, -half], [half, -half], [half, half], [-half, half]] as const).map(([x, z]) => ({ x, z, s: toFrame(x, BLOCK_H, z) }));
+  const front = corners.reduce((a, b) => (b.s[1] < a.s[1] ? b : a));
+  const w = camera.right - camera.left;
+  const px = (s: [number, number]): [number, number] => [((s[0] - camera.left) / w) * size2, ((camera.top - s[1]) / w) * size2];
+  const f = px(front.s);
+  const others = corners.filter((c) => c !== front && (Math.abs(c.x - front.x) < 0.01 || Math.abs(c.z - front.z) < 0.01));
+  g2.save();
+  g2.strokeStyle = `rgba(255,255,255,${RIM})`;
+  g2.lineWidth = 2; // 2 px at the half-size stage = 1 device px in the final icon
+  g2.lineCap = 'butt';
+  for (const o of others) {
+    const e = px(o.s);
+    g2.beginPath();
+    g2.moveTo(f[0], f[1] + 1.5);
+    g2.lineTo(e[0] + (e[0] < f[0] ? 1.5 : -1.5), e[1] + 1.5);
+    g2.stroke();
+  }
+  g2.restore();
+}
+
 function bake(id: string, shape: string | undefined): Record<number, string> {
   const g = blockMesh(id, shape);
   scene.add(g);
+  const mk = roomMeshKind(id, shape);
+  const isCube = !mk || mk === 'cube';
+  frameFor(geoOf(mk), isCube);
   rares.set(!shape && rareFxOf(id) ? [{ id, x: 0, y: 0, z: 0 }] : []);
   rares.update(0, 0, null, false, true);
   const out: Record<number, string> = {};
   for (const size of SIZES) {
     renderer.setSize(size * 4, size * 4, false);
     renderer.render(scene, camera);
-    out[size] = halve(halve(renderer.domElement, size * 2), size).toDataURL('image/png');
+    const half = halve(renderer.domElement, size * 2);
+    if (isCube) rimLines(half.getContext('2d')!, size * 2);
+    out[size] = halve(half, size).toDataURL('image/png');
   }
   scene.remove(g);
   return out;
