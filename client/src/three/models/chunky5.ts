@@ -414,7 +414,8 @@ export const CHUNKY5_MODELS: Record<string, Build> = {
   sweetheart_settle: (g, w) => sweetheartSettle(g, w),
   glazed_table: glazedTable,
   table_for_two: tableForTwo,
-  rug: (g, w, d) => rug(g, w, d, 'crimson', 'gold', 'navy', 'diamond'),
+  // 21 Dec look round (point 7): the hearth rug is the runner's weave in a second dye: a muted navy field, crimson centre, gold edge.
+  rug: (g, w, d) => rug(g, w, d, 'navy', 'gold', 'crimson', 'diamond'),
   // BIG-TAV-0 slice D (20 Dec): the tavern rug's field is forest wool, not bright green (madder centre, gold border and coin stay).
   shop_rug: (g, w, d) => rug(g, w, d, 'forest', 'gold', 'crimson', 'coin'),
   rug_runner: rugRunner,

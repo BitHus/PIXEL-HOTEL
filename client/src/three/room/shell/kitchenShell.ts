@@ -215,10 +215,12 @@ function hearth(f: THREE.Group, cx: number, glass: THREE.Material, y: YieldBatch
   // wall top), sits on a stone collar as wide as the wall is deep, and stops lower (a squat stack with a cap, no tall box in the air).
   slab(f, 1.6, 0.1, 1.2, 'tan', cx, 2.28, -0.36);
   slab(f, 1.3, 0.78, 0.95, 'oak', cx, 2.1, -0.32);
-  slab(f, 1.5, 0.12, 1.1, 'tan', cx, 2.88, -0.32);
+  slab(f, 1.5, 0.12, 1.1, 'sand', cx, 2.88, -0.32);
+  // 21 Dec look round (point 8): running bond in two close brick tints with dark mortar joints, a stone cap on top.
+  for (const y of [2.3, 2.5, 2.7]) slab(f, 1.32, 0.02, 0.97, 'walnut', cx, y, -0.32);
   // Two full bricks alternate with a centred brick and two half bricks inside the 1.3-wide flue.
-  for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'tan', cx + dx, 2.44, 0.16);
-  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'tan', cx + dx, 2.66, 0.16);
+  for (const dx of [-0.3, 0.3]) slab(f, 0.5, 0.12, 0.02, 'sand', cx + dx, 2.44, 0.16);
+  for (const dx of [-0.45, 0, 0.45]) slab(f, dx === 0 ? 0.5 : 0.22, 0.12, 0.02, 'sand', cx + dx, 2.66, 0.16);
   return [
     { x: cx - 0.2, y: 0.1, z: -0.4, s: 0.3 },
     { x: cx + 0.35, y: 0.1, z: -0.45, s: 0.22 },
