@@ -17,3 +17,8 @@
 .ic-lineage,.ic-first{color:var(--muted,#c9b99a)}
 
 .item-card .ic-supper { color: var(--ui-accent, #feae34); opacity: 1; }
+/* TOOLS 21 DEC: the tiers of a tool, the owned ones lit, the one you have framed. */
+.item-card .ic-tiers { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 0; }
+.item-card .ic-tier { padding: 2px 6px; font-size: var(--fs-xs); border: 1px solid transparent; border-radius: 4px; background: rgba(0, 0, 0, 0.25); opacity: 0.6; }
+.item-card .ic-tier.owned { opacity: 1; }
+.item-card .ic-tier.now { border-color: var(--ui-accent, #feae34); color: var(--ui-accent, #feae34); }

@@ -13,7 +13,8 @@ import {
 import { browserStorage } from '../../api/saveStorage.ts';
 import { prefixedStorage } from '../core/storage3d.ts';
 import { askDrop } from '../../ui/dropDialog.ts';
-import { openItemCard, setItemCardLineage, setItemCardStock } from '../../ui/itemCard.ts';
+import { openItemCard, setItemCardLineage, setItemCardStock, setItemCardTool, type ToolCardAction } from '../../ui/itemCard.ts';
+import { toolCard, toolReadyText, toolSlotOf, toolUse, toolWorksAt, type ToolHome, type ToolSpot } from '../../ui/toolCard.ts';
 import { attachItemTip, TIP_ATTR, tipItem } from '../../ui/itemTip.ts';
 import { gearIconUrl, materialIconUrl } from '../../ui/itemIcon.ts';
 import { starterTool, starterTools } from '../../ui/starterTools.ts';
@@ -30,6 +31,10 @@ import { cardPair } from './knownPair.ts';
 import { inventoryEntries, type InvEntry } from './inventoryModel3d.ts';
 
 export interface Inventory3dHooks {
+  /** TOOLS 21 DEC: the way to a tool's own place (the card's 'Go there'), or null while that place is not open yet. */
+  travel?(home: ToolHome): (() => void) | null;
+  /** TOOLS 21 DEC: opens the forge, or null while the workshop is not open yet. */
+  forge?(): (() => void) | null;
   holdTool(id: import('../people/look3d.ts').HeldId | null): void;
   api: GameAPI;
   bagOutfit: BagOutfit;
@@ -119,6 +124,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   // Called only once the room or land has accepted the block or seed.
   function takeMaterial(id: string): void {
     material = id;
+    beforeTool = null;
     if (putAwayNotice?.id === id) {
       toast.clear?.(putAwayNotice.text);
       putAwayNotice = null;
@@ -129,6 +135,11 @@ export async function setupInventory3d(h: Inventory3dHooks) {
   let toolHeld: string | null = null;
   /** TOOLS 21 DEC: the tool the PLACE put in the hand (placeTool), kept in the hand even when it is not on the hotbar; null = none. */
   let autoHeld: string | null = null;
+  /** The empty hotbar slot that shows the auto tool while it is in the hand (never saved, no stack moves); null = the hand only. */
+  let autoSlot: number | null = null;
+  /** The block or seed the place's tool took over from (placeTool): back in the hand on leaving. */
+  let beforeTool: string | null = null;
+  const spot = (): ToolSpot => (h.anywhere?.() === true ? 'land' : town ? 'town' : h.room().kind);
   const dropTool = (): void => {
     if (toolHeld === null) return;
     toolHeld = null;
@@ -197,8 +208,9 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     if (e.kind === 'clothes' && getClothing(e.id)?.slot !== 'hair') return equipped(e.id) ? 'Take off' : 'Wear';
     if (h.companion && isCompanionPet(e.id) && !browsing()) return h.companion.out() === e.id ? 'Put away' : 'Let out';
     if (e.kind !== 'tool' || browsing()) return null;
-    if (handTool(e.id) || e.id === 'bucket' || e.id === 'watering_can') return equipped(e.id) ? 'Put away' : 'Equip';
-    return null;
+    if (!handTool(e.id) && e.id !== 'bucket' && e.id !== 'watering_can') return null;
+    if (equipped(e.id)) return 'Put away';
+    return toolWorksAt(e.id, spot()) ? 'Equip' : null; // TOOLS 21 DEC: elsewhere a double-tap opens its card ('Go there')
   };
   async function equip(e: InvEntry): Promise<void> {
     if (reserving) await reserving;
@@ -224,12 +236,15 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       return;
     }
     const key = toolKey(e.id);
-    if (quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
+    // The auto tool already shows in a free slot: it stays there as the shortcut. Putting a hand-only tool away moves no stack.
+    if (toolHeld === key && autoHeld === key) { if (autoSlot !== null) setQuick(e.id); }
+    else if (quickId !== e.id && ![...toolAt.values()].includes(key)) await pinQuick(e.id);
     // Pinning may have awaited an inventory refresh that replaced this starter with an upgrade.
     if (!stacks.some(s => s.id === e.id)) return;
     if (toolHeld === key) {
       dropTool();
       select(null);
+      paintBar();
     } else {
       const water = key === '@bucket' || key === '@can';
       if (water && !h.toolSlots?.().some(t => t.id === key)) return toast('Use this tool on your land.');
@@ -240,8 +255,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       if (water) h.pickTool?.(key);
       else if (tool) {
         h.holdTool(tool.model);
-        if (tool.punch) toast(e.name + ' ready. Tap a matching block to break it.');
-        else toast(e.name + ' in hand.');
+        toast(toolReadyText(e.id, e.name, spot()));
       }
       paintBar();
       select([...toolAt].find(([, v]) => v === key)?.[0] ?? quickSlot);
@@ -289,6 +303,23 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         });
     } });
   }
+  // TOOLS 21 DEC: a tool's card shows its tiers and what comes next, with the one or two things you can do with it now.
+  setItemCardTool((id) => {
+    const card = toolCard(id, gearNow as Player['gear'], (m) => inv.materials[m] ?? 0);
+    const use = toolUse(id);
+    if (!use) return null;
+    const actions: ToolCardAction[] = [];
+    const e = stacks.find((s) => s.id === id && s.kind === 'tool');
+    const act = e ? action(e) : null;
+    if (e && act) actions.push({ label: act, run: () => void equip(e) });
+    else if (e && !toolWorksAt(id, spot())) {
+      const go = h.travel?.(use.home);
+      if (go) actions.push({ label: 'Go there', run: () => { drawer.close(); go(); } });
+    }
+    const forge = card?.ready ? h.forge?.() : null;
+    if (forge) actions.push({ label: 'Forge', run: () => { drawer.close(); forge(); } });
+    return { tiers: card?.tiers ?? [], lines: [use.where, ...(card ? [card.next] : [])], actions };
+  });
   const toolTap = hotbarToolTaps();
   const hotbar = createHotbar(h.ui, {
     onTap: (index) => {
@@ -298,7 +329,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         if (entry && !h.ui.querySelector('dialog[open]')) showCard(entry.id);
         return;
       }
-      const shortcut = index === quickSlot ? quickId : toolAt.get(index);
+      const shortcut = index === quickSlot ? quickId : index === autoSlot ? autoHeld : toolAt.get(index);
       const accept = toolTap(rendered[index]?.kind === 'tool' ? shortcut ?? null : null, performance.now());
       if (shortcut) {
         const e = stacks.find(s => s.id === gearId(shortcut));
@@ -312,6 +343,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
         return;
       }
       const id = rendered[index]?.id;
+      beforeTool = null;
       dropTool();
       if (!id) {
         putAway();
@@ -389,6 +421,7 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     storage,
     equipped,
     action,
+    toolNote: e => toolUse(e.id)?.where ?? null,
     equip: e => void equip(e),
     quick: e => pinQuick(e.id),
     slotAt: i => rendered[i] ?? null,
@@ -536,7 +569,16 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     drawer.refresh(stacks);
   }
 
+  /** The place's tool leaves the hand (and the hotbar). */
+  function releaseAuto(): void {
+    const had = autoHeld !== null && toolHeld === autoHeld;
+    if (had) dropTool();
+    autoHeld = null;
+    if (had) { select(null); paintBar(); }
+  }
+
   async function refresh(): Promise<void> {
+    if (h.anywhere?.() === true) releaseAuto(); // on your land the target picks the tool, tap by tap
     applyMode(); // Realm entry and exit can change the mode even when the square remains mounted.
     inv = await api.getInventory();
     await h.bagItems?.(inv.furniture);
@@ -581,6 +623,13 @@ export async function setupInventory3d(h: Inventory3dHooks) {
       const free = slots.slice(0, visibleSlots()).indexOf(null);
       if (free >= 0) { slots[free] = quick; quickSlot = free; }
       else quickId = null;
+    }
+    // TOOLS 21 DEC: the place's tool shows in a free slot while it is in the hand; a full bar stays as it is (the hand only).
+    autoSlot = null;
+    if (autoHeld !== null && toolHeld === autoHeld && !slots.some(e => e && toolKey(e.id) === autoHeld)) {
+      const tool = stacks.find(e => toolKey(e.id) === autoHeld);
+      const free = slots.slice(0, visibleSlots()).indexOf(null);
+      if (tool && free >= 0) { slots[free] = tool; autoSlot = free; }
     }
     if (toolHeld !== null) {
       const slot = slots.findIndex(e => e && toolKey(e.id) === toolHeld);
@@ -673,29 +722,41 @@ export async function setupInventory3d(h: Inventory3dHooks) {
     /**
      * TOOLS 21 DEC (spec R5 'slimme hand'): entering a place puts its tool in the hand (the park: the rod), never through pinQuick: no
      * stack moves to the bag and nothing is written to the save; the hotbar slot is selected only when the tool already shows there.
-     * A block, seed or tool the player holds wins. null (leaving the place) puts an auto tool away again.
+     * A tool the player holds wins; a block or seed (no use at that place) waits and comes back on leaving. null (leaving the place) puts
+     * an auto tool away again, and so does any tool that has no use in the new place.
      */
     placeTool(slot: 'rod' | 'axe' | 'pickaxe' | null): boolean {
+      releaseAuto();
+      if (toolHeld !== null && !toolWorksAt(gearId(toolHeld), spot())) { dropTool(); select(null); }
       if (slot === null) {
-        if (autoHeld !== null && toolHeld === autoHeld) { dropTool(); select(null); }
-        autoHeld = null;
+        const back = beforeTool;
+        beforeTool = null;
+        if (back && !browsing() && material === null && toolHeld === null && (inv.materials[back as MaterialId] ?? 0) > 0 && h.selectMaterial(back)) {
+          takeMaterial(back);
+          const i = inv.hotbar.indexOf(back);
+          select(i >= 0 ? i : null);
+        }
         return false;
       }
-      if (browsing() || material !== null || toolHeld !== null) return false;
-      const e = stacks.find(s => s.kind === 'tool' && (starterTool(s.id)?.slot ?? GEAR_PIECES.find(g => g.id === s.id)?.slot) === slot);
+      if (browsing() || toolHeld !== null) return false;
+      const e = stacks.find(s => s.kind === 'tool' && toolSlotOf(s.id) === slot);
       const tool = e ? handTool(e.id) : null;
       if (!e || !tool) return false;
+      if (material !== null) {
+        const held = material;
+        putAway();
+        beforeTool = held;
+      }
       toolHeld = toolKey(e.id);
       autoHeld = toolHeld;
       h.holdTool(tool.model);
-      const shown = [...toolAt].find(([, v]) => v === toolHeld)?.[0] ?? (quickId === e.id ? quickSlot : null);
-      const onBar = rendered.findIndex(r => r?.id === e.id);
-      select(shown ?? (onBar >= 0 ? onBar : null));
+      paintBar(); // shows it in a free slot and picks that slot
       drawer.refresh(stacks);
       return true;
     },
     /** Square, beach, castle and carnival share the public inventory. */
     setSquare(on: boolean) {
+      if (on) releaseAuto();
       town = on;
       applyMode();
     },

@@ -52,6 +52,8 @@ export interface InventoryDrawerHooks {
   slotAt(index: number): InvEntry | null;
   clearQuick(e: InvEntry): void;
   action(e: InvEntry): string | null;
+  /** TOOLS 21 DEC: where a tool that has no use here works, or null. */
+  toolNote?(e: InvEntry): string | null;
   /** Put a stack (from the bag or another hotbar slot) into hotbar slot `slot` (0-based). */
   toHotbar(e: InvEntry, slot: number): void;
   /** BAG 10 DEC: a hold or right-click opened an item card (the one-time hint goes). */
@@ -260,7 +262,7 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
     const where = e.hotbar !== null ? (h.equipped(e.id) && e.kind === 'material' ? `, in your hand (slot ${e.hotbar + 1})` : `, hotbar slot ${e.hotbar + 1}`) : '';
     const family = eligibleBaitFamily(e);
     const action = h.action(e);
-    const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
+    const sub = action ? (h.equipped(e.id) ? 'In use' : 'Double-tap to equip') : e.kind === 'tool' ? h.toolNote?.(e) ?? e.description ?? 'Automatic' : `x${e.count}${e.kind === 'material' ? `, worth ${moneyText(getMaterialType(e.id as MaterialId).baseValue)} each` : ''}${where}`;
     words.append(rarityNameEl(e.name, e.rank), el('span', 'inv3d-info-sub', sub));
     // GP3-6 / GP3-12: one calm line with where this goes next in the loop (shared chainLine), only when the data has one.
     const next = e.kind === 'material' ? h.next?.(e.id) : e.kind === 'furniture' ? h.furnitureMix?.(e.id) : null;
@@ -339,7 +341,9 @@ export function createInventoryDrawer(h: InventoryDrawerHooks): InventoryDrawer 
       c.classList.toggle('picked', e.id === picked);
       c.addEventListener('click', () => {
         const at = performance.now();
-        const equip = lastTap?.id === e.id && at - lastTap.at <= 380 && !!h.action(e);
+        const twice = lastTap?.id === e.id && at - lastTap.at <= 380;
+        const equip = twice && !!h.action(e);
+        if (twice && !equip && e.kind === 'tool') return inspect(e.id); // TOOLS 21 DEC: no use here = its card says where
         lastTap = equip ? null : { id: e.id, at };
         picked = e.id;
         looked(e);

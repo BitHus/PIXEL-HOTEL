@@ -4,7 +4,7 @@
 import '../api/previewStorageInstall.ts';
 import './styles3d.ts';
 import * as THREE from 'three';
-import { BIG_SQUARE_SHAPE, LANTERN_GLASS_ENABLED, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
+import { BIG_SQUARE_SHAPE, LANTERN_GLASS_ENABLED, MINE_UNLOCK_LEVEL, startsOnSquare, type FurnitureItem, type StallId } from '@pixel-hotel/shared';
 import type { LocalGameAPI } from '../api/localGameAPI.ts';
 import { loadPrefs } from '../api/prefs.ts';
 import { browserStorage } from '../api/saveStorage.ts';
@@ -69,6 +69,7 @@ import { setupProgress3d, type Progress3d } from './game/progress3d.ts';
 import { setupRoomDrops3d } from './game/roomDrops3d.ts';
 import { setupRooms3d } from './game/rooms3d.ts';
 import { placeToolNote } from './game/toolTake3d.ts';
+import { stageOpen } from './game/stageStore.ts';
 import { resumeRun3d, setupRuns3d } from './game/runs3d.ts';
 import { setupSoundWire3d } from './game/soundWire3d.ts';
 import { apartZoneAt } from './tavern/apartZones3d.ts';
@@ -256,6 +257,11 @@ async function start(): Promise<void> {
   // THE BAG AND THE CATALOG (game/bag3d.ts): hotbar, bag drawer, catalog.
   const { inventory, catalog } = await setupBag3d({
     holdTool: id => me.c.equipTool(id),
+    travel: (home) => {
+      const open = home === 'mine' ? stageOpen('mine') && level >= MINE_UNLOCK_LEVEL : stageOpen(home === 'lakeside' ? 'lake' : 'land');
+      return open ? () => places.goPlace(home) : null;
+    },
+    forge: () => (stageOpen('workshop') ? () => progress?.openForge() : null),
     bagOutfit,
     api, ui, panels, toast, info: hud.info, view, build, blocks,
     realm: () => realmRef,
@@ -285,8 +291,9 @@ async function start(): Promise<void> {
     guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
-    placeTool: (kind) => {
-      const note = placeToolNote(storage3d, inventory.placeTool(kind === 'lakeside' ? 'rod' : null));
+    placeTool: (kind, quiet) => {
+      const held = inventory.placeTool(kind === 'lakeside' ? 'rod' : null);
+      const note = quiet ? null : placeToolNote(storage3d, held);
       if (note) toast(note);
     },
     setPlacing: (on) => invRef?.setPlacing(on),
