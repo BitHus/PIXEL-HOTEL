@@ -59,3 +59,22 @@ export function fishSupper(id: string, materials: Partial<Record<MaterialId, num
   if (!isBaseFish(id)) return null;
   return stoveRecipes(materials).ready.find(food => Object.hasOwn(food.inputs, id))?.name ?? null;
 }
+
+/** No ready dish for this catch: name the fixed recipe that is closest, e.g. "Grilled perch needs 1 more turnip". Null if a dish is ready or none uses the fish. */
+export function fishNeed(id: string, materials: Partial<Record<MaterialId, number>>): string | null {
+  if (!isBaseFish(id) || (materials[id as MaterialId] ?? 0) < 1) return null;
+  const { ready, missing } = stoveRecipes(materials);
+  if (ready.some(food => Object.hasOwn(food.inputs, id))) return null;
+  let best: { name: string; short: string[]; total: number } | null = null;
+  for (const dish of missing) {
+    if (!Object.hasOwn(dish.inputs, id)) continue;
+    const short: string[] = [];
+    let total = 0;
+    for (const [key, need] of Object.entries(dish.inputs) as [MaterialId, number][]) {
+      const count = need - (materials[key] ?? 0);
+      if (count > 0) { short.push(`${count} more ${getMaterialType(key).name.toLowerCase()}`); total += count; }
+    }
+    if (total > 0 && (!best || total < best.total)) best = { name: dish.name, short, total };
+  }
+  return best ? `${best.name} needs ${best.short.join(' and ')}` : null;
+}

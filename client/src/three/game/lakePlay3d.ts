@@ -16,7 +16,7 @@ import {
 import { audio3d } from '../audio/audio3d.ts';
 import { topMark } from '../audio/dayCues3d.ts';
 import { HoldControl } from '../../input/holdControl.ts';
-import { fishSupper } from '../../ui/fishSupper.ts';
+import { fishNeed, fishSupper } from '../../ui/fishSupper.ts';
 import { createFishBar, type ReelView } from '../../ui/fishBar.ts';
 import type { GainPopups } from '../../ui/gainPopups.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -334,7 +334,7 @@ export function setupLake3d(h: Lake3dHooks) {
   function push(t: 'press' | 'release' | 'tap'): void {
     if (session) queue.push({ t });
   }
-  type SupperCard = { id: string; add: (recipe: string) => void };
+  type SupperCard = { id: string; add: (recipe: string, lead?: string) => void };
   function retryAction(round: ThreeCastRound | null) {
     if (!round?.done) return undefined;
     const cast = gen, place = inPond ? pondScene : parkRoom;
@@ -412,7 +412,9 @@ export function setupLake3d(h: Lake3dHooks) {
     if (!active && !realmOn) return;
     if (card && cast === gen) {
       const recipe = fishSupper(card.id, inv.materials);
+      const need = recipe ? null : fishNeed(card.id, inv.materials);
       if (recipe) card.add(recipe);
+      else if (need) card.add(need, 'Almost: ');
     }
     refreshBagBait(inv.materials);
     void readBook();

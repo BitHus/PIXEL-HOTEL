@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { cropSupper, fishSupper, heldStoveCrops, stoveRecipes } from './fishSupper.ts';
+import { cropSupper, fishNeed, fishSupper, heldStoveCrops, stoveRecipes } from './fishSupper.ts';
 
 it('matches the first cookable dish for the crop, including available variants', () => {
   const stock = (id: string) => id === 'turnip' || id === 'potato' ? 1 : 0;
@@ -70,4 +70,11 @@ it('keeps fixed recipes visible and hides shadowed or unaffordable variants', ()
   expect(visible).not.toContain('fish_pie_mudfin');
   expect(visible).not.toContain('fish_pie_lantern_carp');
   expect(visible).not.toContain('fish_pie_pebble_perch');
+});
+
+it('names the missing item when the catch has no ready dish', () => {
+  expect(fishNeed('pebble_perch', { pebble_perch: 1 })).toBe('Grilled perch needs 1 more turnip');
+  expect(fishNeed('pebble_perch', { pebble_perch: 1, turnip: 1 })).toBeNull();
+  expect(fishNeed('pebble_perch', {})).toBeNull();
+  expect(fishNeed('turnip', { turnip: 1 })).toBeNull();
 });

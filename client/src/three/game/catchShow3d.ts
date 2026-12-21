@@ -102,7 +102,7 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
   window.addEventListener('pointerdown', onTap, { capture: true, passive: true });
 
   return {
-    show(c: CatchInfo): (recipe: string) => void {
+    show(c: CatchInfo): (recipe: string, lead?: string) => void {
       clear();
       const type = getCatchType(c.id);
       const big = c.rank === 'legendary';
@@ -179,11 +179,11 @@ export function setupCatchShow3d(h: { scene: THREE.Object3D; ui: HTMLElement; an
       burst = nSparks > 0 ? 1 : 0;
       root.visible = true;
       // Inventory arrives after the catch. Never attach the line to a later catch.
-      return (recipe) => {
+      return (recipe, lead = 'Cook now: ') => {
         if (card !== el || age >= life - 250) return;
         const supper = document.createElement('div');
         supper.className = 'catch-supper';
-        supper.textContent = 'Cook now: ' + recipe;
+        supper.textContent = lead + recipe;
         el.append(supper);
         life += 650;
       };
