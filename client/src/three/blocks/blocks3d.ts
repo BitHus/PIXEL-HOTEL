@@ -42,7 +42,7 @@ const STAIRS = '|stairs';
 /** D16: the group key suffix of a fence, slab or pane ('|fence' ...): one instanced mesh per look + shape, like the stairs. */
 const SHAPED = /\|(fence|trellis|slab|pane|post)$/;
 /** B1 (21 Dec): the group key suffix of an ultra rare / legendary cube: its gem shape (gemShapes.ts; a topper only on the top of a stack). */
-const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps)$/;
+const GEM_SHAPED = /\|gem-(bevel|crown|bowl|spires|caps|bow|hood)$/;
 const shapeSuffix = (b: BlockInstance, open = true): string => {
   if (b.stairs) return STAIRS;
   if (b.shape) return `|${b.shape}`;
@@ -200,7 +200,7 @@ export class BlockLayer3d {
     this.fires = list.filter((b) => b.toy === 'campfire').slice(0, MAX_FLAMES);
     this.writeFlames(0);
     this.apply(this.crackMeshes, groupBy(list.filter((b) => b.crack > 0 && !b.find), (b) => `${b.crack}${shapeSuffix(b)}`), (key) => ({
-      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : GEM_SHAPED.test(key) ? gemShapeCached('bevel', 0.012) : crackGeo,
+      geo: key.endsWith(STAIRS) ? stairCrackGeo : SHAPED.test(key) ? shapeGeometry(SHAPED.exec(key)![1] as ShapeKind, 0.012) : GEM_SHAPED.test(key) && !/bow$/.test(key) ? gemShapeCached(/hood$/.test(key) ? 'hood' : 'bevel', 0.012) : crackGeo,
       mat: new THREE.MeshBasicMaterial({ map: crackTexture(Math.min(BLOCK_CRACK_STAGES - 1, parseInt(key, 10))), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }),
       shadow: false,
     }));

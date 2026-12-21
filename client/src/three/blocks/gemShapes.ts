@@ -7,6 +7,9 @@
 //   bowl    moonwell: the bevel cube + a raised stone rim round a sunk water mirror (the moon shows in the water) = 70 triangles.
 //   spires  quartz: the bevel cube + three crystal points that break the top edge = 80 triangles.
 //   caps    glowshroom: the bevel cube + three small glowing mushrooms on top = 80 triangles.
+// B3 (21 Dec): two RARE blocks have a shape of their own as well (small budgets, no cut):
+//   bow     gift box: the plain cube + a ribbon bow (two loops, two tails, a knot) = 46 triangles.
+//   hood    toadstool: a round-shouldered cap over a narrower stem, the cap hangs over it on all sides = 30 triangles.
 // Pure maths + three.js geometry (tested in Node: gemShapes.test.ts). No new material, no new draw call (same six groups).
 import * as THREE from 'three';
 import { getBlockType, isBlockId } from '@pixel-hotel/shared';
@@ -16,8 +19,8 @@ import { TOPPER_TEXELS } from './b1Faces.ts';
 /** The texture coordinate of the centre of texel (x, y) of a 32 face (y down): toppers take their colour from the top face's design. */
 const tx = (p: readonly [number, number]): UV => [(p[0] + 0.5) / 32, 1 - (p[1] + 0.5) / 32];
 
-export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps';
-export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps'];
+export type GemShapeKind = 'bevel' | 'crown' | 'bowl' | 'spires' | 'caps' | 'bow' | 'hood';
+export const GEM_SHAPE_KINDS: readonly GemShapeKind[] = ['bevel', 'crown', 'bowl', 'spires', 'caps', 'bow', 'hood'];
 export function isGemShapeKind(v: unknown): v is GemShapeKind {
   return typeof v === 'string' && (GEM_SHAPE_KINDS as readonly string[]).includes(v);
 }
@@ -25,9 +28,9 @@ export function isGemShapeKind(v: unknown): v is GemShapeKind {
 /** The chamfer of the cut cube (world units, about 2 texels of the 32 texel face). */
 export const GEM_CHAMFER = 0.07;
 /** Triangle budgets (the guide: bevel 44, a topper at most 40 extra, a legendary at most 120 in all). */
-export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80 };
+export const GEM_SHAPE_TRIS: Readonly<Record<GemShapeKind, number>> = { bevel: 44, crown: 92, bowl: 70, spires: 80, caps: 80, bow: 46, hood: 30 };
 /** How far a topper rises above the top of the cube (world units): the icon frame needs it. */
-export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22 };
+export const GEM_TOPPER_H: Readonly<Record<GemShapeKind, number>> = { bevel: 0, crown: 0.36, bowl: 0.1, spires: 0.32, caps: 0.22, bow: 0.2, hood: 0 };
 
 type V3 = readonly [number, number, number];
 type UV = readonly [number, number];
@@ -251,13 +254,75 @@ function addCaps(m: Builder, top: number): void {
   }
 }
 
+/** The plain cube (12 triangles), the gift box under its bow. */
+function addCube(m: Builder, w: number, h: number): void {
+  for (const f of FACES) {
+    const at = (a: number, b: number): V3 => [0, 1, 2].map((i) => (f.n[i]! + f.u[i]! * a + f.v[i]! * b) * (i === 1 ? h : w) / 2) as unknown as V3;
+    m.quad(f.mat, f.n, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1));
+  }
+}
+
+/** Gift box: two upright loops (a fat wedge with a dark mouth) and two flat tails round a knot, along the two diagonals of the top. */
+function addBow(m: Builder, top: number): void {
+  const lit = tx([15, 3]); // ribbon butter
+  const dark = tx([18, 3]); // its gold shaded edge
+  const at = (dir: number, along: number, side: number, y: number): V3 => {
+    const c = Math.SQRT1_2;
+    // loops lie across the screen (the view looks along x = z), so both show from the front
+    return [(along * dir + side) * c, top + y, (-along * dir + side) * c];
+  };
+  for (const dir of [-1, 1]) {
+    // a loop: narrow and low at the knot, wide and high at its outer end (4 sides + the end = 10 triangles)
+    const n = [at(dir, 0.03, -0.05, 0.02), at(dir, 0.03, 0.05, 0.02), at(dir, 0.03, 0.05, 0.12), at(dir, 0.03, -0.05, 0.12)];
+    const f = [at(dir, 0.32, -0.12, 0.01), at(dir, 0.32, 0.12, 0.01), at(dir, 0.27, 0.11, 0.19), at(dir, 0.27, -0.11, 0.19)];
+    const mid = at(dir, 0.17, 0, 0.08);
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      const out: V3 = [(n[i]![0] + n[j]![0] + f[i]![0] + f[j]![0]) / 4 - mid[0], (n[i]![1] + n[j]![1] + f[i]![1] + f[j]![1]) / 4 - mid[1], (n[i]![2] + n[j]![2] + f[i]![2] + f[j]![2]) / 4 - mid[2]];
+      const c = i === 2 ? lit : dark;
+      m.quad(2, out, n[i]!, n[j]!, f[j]!, f[i]!, [c, c, c, c]);
+    }
+    m.quad(2, at(dir, 1, 0, -top), f[0]!, f[1]!, f[2]!, f[3]!, [dark, dark, dark, dark]);
+    // a tail toward the viewer (one flat strip, 2 triangles, a hair above the top)
+    const t: V3[] = [at(dir, 0, 0.04, 0.03), at(dir, 0.1, 0.02, 0.03), at(dir, 0.22, 0.3, 0.012), at(dir, 0.08, 0.34, 0.012)];
+    m.quad(2, [0, 1, 0], t[0]!, t[1]!, t[2]!, t[3]!, [lit, lit, lit, lit]);
+  }
+  // the knot
+  addPlinth(m, 2, top, top + 0.16, 0.075, lit);
+}
+
+/** Toadstool: the cap (sloped shoulders, a full-width rim) over a narrower stem. The side texture's cap half and stem half fall on them. */
+function addHood(m: Builder, w: number, h: number): void {
+  const r = w / 2;
+  const inTop = r - 0.13;
+  const stem = r - 0.15;
+  const y = [-h / 2, h / 2 - (15 / 32) * h, h / 2 - 0.13, h / 2] as const;
+  const ring = (s: number, yy: number): V3[] => [[-s, yy, -s], [s, yy, -s], [s, yy, s], [-s, yy, s]];
+  const mats = [5, 0, 4, 1]; // the sides between ring corners: -z, +x, +z, -x
+  const [s0, s1, u, c0, c1, t] = [ring(stem, y[0]), ring(stem, y[1]), ring(r, y[1]), ring(r, y[1]), ring(r, y[2]), ring(inTop, y[3])];
+  for (let i = 0; i < 4; i++) {
+    const j = (i + 1) % 4;
+    const n = FACES[mats[i]!]!.n;
+    m.quad(mats[i]!, n, s0[i]!, s0[j]!, s1[j]!, s1[i]!); // stem
+    m.quad(mats[i]!, n, c0[i]!, c0[j]!, c1[j]!, c1[i]!); // rim
+    m.quad(2, [n[0], 1, n[2]], c1[i]!, c1[j]!, t[j]!, t[i]!); // shoulder
+  }
+  m.quad(2, [0, 1, 0], t[0]!, t[1]!, t[2]!, t[3]!);
+  m.quad(3, [0, -1, 0], u[0]!, u[1]!, u[2]!, u[3]!); // the gills
+  m.quad(3, [0, -1, 0], s0[0]!, s0[1]!, s0[2]!, s0[3]!);
+}
+
 /** The geometry of a gem shape (block-centred, `grow` widens the cube like shapeGeo's crack overlay). */
 export function gemShapeGeometry(kind: GemShapeKind, grow = 0): THREE.BufferGeometry {
   const w = BLOCK_W + grow;
   const h = BLOCK_H + grow;
   const m = new Builder(w, h);
-  addBevel(m, w, h, GEM_CHAMFER);
   const top = h / 2;
+  if (kind === 'hood') addHood(m, w, h);
+  else if (kind === 'bow') {
+    addCube(m, w, h);
+    addBow(m, top);
+  } else addBevel(m, w, h, GEM_CHAMFER);
   if (kind === 'crown') addCrown(m, top);
   else if (kind === 'bowl') addBowl(m, w, top);
   else if (kind === 'spires') addSpires(m, top);
@@ -276,8 +341,11 @@ export function gemShapeTriangles(kind: GemShapeKind): number {
 /** Which blocks wear a gem shape: every ULTRA RARE and LEGENDARY cube (the chamfered cut); four of them a topper, but only while
  *  nothing stands on them (a block on top hides the topper: then the plain chamfered cube). Stairs, slabs and other shapes keep theirs. */
 const TOPPERS: Readonly<Record<string, GemShapeKind>> = { hearthstar: 'crown', moonwell: 'bowl', quartz: 'spires', glowshroom: 'caps' };
+/** B3: the two rare blocks with a shape of their own; with a block on top they are the plain cube (null). */
+const RARE_SHAPES: Readonly<Record<string, GemShapeKind>> = { gift_box: 'bow', toadstool: 'hood' };
 export function gemShapeOf(id: string, open = true): GemShapeKind | null {
   if (!isBlockId(id)) return null;
+  if (RARE_SHAPES[id]) return open ? RARE_SHAPES[id]! : null;
   const rank = getBlockType(id).rank;
   if (rank !== 'ultra_rare' && rank !== 'legendary') return null;
   const topper = TOPPERS[id];

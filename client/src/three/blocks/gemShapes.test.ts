@@ -9,6 +9,7 @@ describe('B1 gem shapes', () => {
       const n = gemShapeTriangles(k);
       expect(n, k).toBe(GEM_SHAPE_TRIS[k]);
       expect(n, k).toBeLessThanOrEqual(120);
+      if (k === 'bow' || k === 'hood') expect(n, k).toBeLessThanOrEqual(52); // B3: the plain cube 12 + at most 40
       if (k === 'spires' || k === 'caps') expect(n - 44, k).toBeLessThanOrEqual(40);
     }
   });
@@ -43,6 +44,8 @@ describe('B1 gem shapes', () => {
     expect(gemShapeOf('cinder_block')).toBe('bevel');
     expect(gemShapeOf('amber_block')).toBeNull(); // rare: the painted bevel only
     expect(gemShapeOf('planks')).toBeNull();
+    expect([gemShapeOf('gift_box'), gemShapeOf('gift_box', false)]).toEqual(['bow', null]);
+    expect([gemShapeOf('toadstool'), gemShapeOf('toadstool', false)]).toEqual(['hood', null]);
     expect(gemShapeOf('not_a_block')).toBeNull();
   });
 });
