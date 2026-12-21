@@ -99,6 +99,29 @@ export function setItemCardStock(stock: typeof cardStock): void {
   cardStock = stock;
 }
 
+/** TOOLS 21 DEC: a tool's tiers, its lines and its buttons, supplied by the 3D bag (three/game/inventory3d.ts); null = not a tool. */
+export interface ToolCardAction {
+  label: string;
+  run(): void;
+}
+export interface ToolCardPart {
+  tiers: readonly { name: string; owned: boolean }[];
+  lines: readonly string[];
+  actions: readonly ToolCardAction[];
+}
+let toolPart: ((id: string) => ToolCardPart | null) | null = null;
+export function setItemCardTool(f: typeof toolPart): void {
+  toolPart = f;
+}
+
+function tierRow(tiers: ToolCardPart['tiers']): HTMLElement {
+  const row = el('div', 'ic-tiers');
+  const best = tiers.filter((t) => t.owned).length - 1;
+  row.setAttribute('aria-label', `Tier ${best + 1} of ${tiers.length}`);
+  tiers.forEach((t, i) => row.append(el('span', `ic-tier${t.owned ? ' owned' : ''}${i === best ? ' now' : ''}`, t.name)));
+  return row;
+}
+
 function beaconPlanner(stock: (id: MaterialId) => number): HTMLElement {
   const fold = el('details', 'garden-border ic-beacon-plan');
   const summary = el('summary');
@@ -276,8 +299,11 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
   const firstText = (lin ? firstFoundText(lin) : null) ?? (pd ? provenanceText(pd.seen, id) : null); // R21-ITEM-2: every item says since when it is yours
   const supper = cardStock && cropSupper(id, cardStock);
   const companion = companionLine(id, (x) => itemFacts(x).name.replace(/ seeds?$/i, ''));
+  const tool = toolPart?.(id) ?? null;
   body.append(
     el('p', 'ic-line', f.line),
+    ...(tool?.tiers.length ? [tierRow(tool.tiers)] : []),
+    ...(tool?.lines ?? []).map((line) => el('p', 'ic-line', line)),
     ...(mineGearLine(id) ? [el('p', 'ic-line ic-minegear', mineGearLine(id)!)] : []),
     ...(id === 'lantern_block' || id === 'sea_brick' || id === 'shell_tile' ? [el('p', 'ic-line ic-beacon',
       'Build a lighthouse on Your Land. Stack Sea brick, Lantern block and Terracotta edge from bottom to top. Place Shell tile against the Sea brick and a Glass block on the tile, beside the lantern.',
@@ -303,6 +329,7 @@ export function buildItemCard(id: string, close: () => void, pair?: PairAction):
     button.setAttribute('aria-label', label + ' ' + names(pair.a) + ' and ' + names(pair.b));
     actions.append(button);
   }
+  tool?.actions.forEach((a, i) => actions.append(textButton(a.label, () => { close(); a.run(); }, i === 0 ? 'primary' : '')));
   const more = extra?.(id, close);
   if (more) actions.append(more);
   actions.append(textButton('Close', close, 'quiet'));

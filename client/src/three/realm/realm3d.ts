@@ -32,6 +32,7 @@ import {
   BUILD_CELL,
   hitsToBreak,
   HAND_KIT,
+  hasTool,
   toolKitOf,
   type ToolKit,
   realmSweepPreview,
@@ -585,6 +586,7 @@ export function setupRealm3d(h: Realm3dHooks) {
   let tier: SweepTier = 'hand';
   /** WG10: the owned tools (pickaxe, axe, shovel tiers): the crack bar's hits and the tool shown in the hand. */
   let kit: ToolKit = HAND_KIT;
+  let ownsRod = false;
   const flashTool = createToolFlash(() => me.c);
   /** GP3-5 hoe ghost: cells one seed tap plants (1 = no wide hoe or Sweep off). */
   let hoeLen = 1;
@@ -942,6 +944,7 @@ export function setupRealm3d(h: Realm3dHooks) {
     bonus = realmReachBonus(player);
     tier = sweepTierOf(player.gear);
     kit = toolKitOf(player.gear);
+    ownsRod = hasTool(player.gear, 'rod');
     hoeLen = hoeRowLength(player.gear);
     await waterPlay.sync();
     await watering.sync(); // FV7: the watering can (watering on + forged)
@@ -1638,8 +1641,13 @@ export function setupRealm3d(h: Realm3dHooks) {
 
   // REALM WATER 3D: the bucket (scoop / pour) and fishing any water (realmWater3d.ts).
   const waterPlay = createRealmWater3d({
-    gaugeCast: post => active && grid && realm && me.c.heldBagTool === 'rod'
-      ? gaugeCast(grid, realm, post, water?.flowsAt) : null,
+    // TOOLS 21 DEC: a bare hand casts at a gauge beside fishable water too (the rod is picked for you); a dry gauge is an ordinary block then.
+    gaugeCast: post => {
+      const rodHeld = me.c.heldBagTool === 'rod';
+      if (!active || !grid || !realm || !(rodHeld || (ownsRod && me.c.heldBagTool === null))) return null;
+      const target = gaugeCast(grid, realm, post, water?.flowsAt);
+      return typeof target === 'string' && !rodHeld ? null : target;
+    },
     api,
     toast,
     scene,

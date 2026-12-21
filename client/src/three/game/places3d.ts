@@ -511,6 +511,8 @@ export function setupPlaces3d(h: Places3dHooks) {
     },
     open,
     openKind,
+    /** TOOLS 21 DEC: travel like a Worlds card does (its own gates, runs and away places included). */
+    goPlace,
     openSuite,
     /** Shows a data room (no api room switch); ONLINE S2 visits use it. False = busy. */
     showData,

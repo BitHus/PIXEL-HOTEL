@@ -394,7 +394,7 @@ export function createShaftHouseSlot(h: ShaftHouseHooks): ShaftHouseSlot {
       : 'Free. Dig through the rock with your pickaxe: tap a block, or hold to keep digging. Find the glowing portal to go deeper, mind the cracking floor, and tap Climb out any time to leave with everything.';
     const lift = liftPicker(liftDepths(p), p.mineDeepest ?? 1);
     const aim = tripEntryLine(p, 'mine');
-    if (await needsTool({ api: h.api, toast: h.toast }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
+    if (await needsTool({ api: h.api, toast: h.toast, afterTake: () => void goMine() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it')
     if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
     await h.leaveRealm();
     const r = await h.api.mineStart(lift.depth());

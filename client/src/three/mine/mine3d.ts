@@ -635,7 +635,7 @@ export function setupMine3d(h: Mine3dHooks) {
         haptic('break');
         cart.depart(r, r.map.spawn.x / U, r.map.spawn.y / U, prefersReducedMotion());
         toast(e.items > 0 ? `Ore cart: ${e.items} ${e.items === 1 ? 'thing rides' : 'things ride'} up safe. Your bag is empty again.` : 'Ore cart: your gems ride up safe.');
-      } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs the steel pickaxe (forge it at the Blacksmith).');
+      } else if (e.t === 'dig_too_hard') toast('Too hard: mithril needs a steel pickaxe. Bram forges one at The Square Anvil.');
       else if (e.t === 'cave_crack') {
         if (!gearToast(e)) toast('The floor cracks! Step away.');
       } else if (e.t === 'cave_in') {
@@ -944,7 +944,7 @@ export function setupMine3d(h: Mine3dHooks) {
     /** e2e look scripts (RT5 pocket): one input sent as a tap sends it (its events reach the toasts). */
     e2eInput: (i: DungeonInput): void => input(i),
     /** The Worlds card: the level gate, a question, then in. */
-    async askEnter(): Promise<void> {
+    askEnter: async function askEnter(): Promise<void> {
       if (active) return;
       const p = await api.getPlayer();
       if (p.level < MINE_UNLOCK_LEVEL) return toast(`The mine opens at level ${MINE_UNLOCK_LEVEL}.`);
@@ -955,7 +955,7 @@ export function setupMine3d(h: Mine3dHooks) {
       const deepest = p.mineDeepest ?? 1;
       const lift = liftPicker(liftDepths(p), deepest);
       const aim = tripEntryLine(p, 'mine');
-      if (await needsTool({ api, toast }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then Enter again
+      if (await needsTool({ api, toast, afterTake: () => void askEnter() }, 'pickaxe')) return; // TOOLS 21 DEC: the free pickaxe first ('Take it'), then this question
       if (!(await confirmBuy(h.ui, { name: 'The mine', detail: `${detail} ${MINE_FINDS_LINE}${aim ? ` ${aim}` : ''}`, price: null, yes: 'Enter', extra: lift.el }))) return;
       const r = await api.mineStart(lift.depth());
       if (!r) return toast('The mine cannot be entered now.');

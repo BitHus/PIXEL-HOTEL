@@ -9,6 +9,7 @@ import './lakeBait3d.css';
 import { createDoorWatch, matMiddle, OUT_DOWN, tapsDoorway, type DoorHere } from './doorIntent.ts';
 import { bagBait, recordBagCatch, refreshBagBait, setBagFishRecords } from './bagBait.ts';
 import * as THREE from 'three';
+import type { NeededTool } from '@pixel-hotel/shared';
 import {
   AXE_COOLDOWN_MS, escapeText, BASE_CATCH_TYPES, bobberState, fishTopSpeed, FISH_STREAK_N, CHOP_REACH_PX, FISH_NIBBLE_PULSE_MS, FISH_TICK_MS, PALETTE, RANK_COLORS, fishRecastReady, getCatchType, getMaterialType, isWater, RANK_NAMES, TREE_COUNT, TREE_REGROW_MS, weighInTalkLine, weighInView, type WeighInView,
   isPaletteName, nearestPondCast, onParkGate, paletteColor, pondBobberCell, pondOf, REALM_POND_WATER_TOP, treeAnchor, treeAt, treeStand, type FishInput, type FishUpdate, type FishBait, type FishSession, type GameAPI, type LakesideView, type MaterialId, type Point, type RealmCell, type RealmGrid, type Room,
@@ -73,6 +74,8 @@ interface Tree3d {
 }
 
 export interface Lake3dHooks {
+  /** TOOLS 21 DEC: a free tool was taken here (the rod goes into the hand). */
+  toolTaken?(slot: NeededTool): Promise<void>;
   api: GameAPI;
   ui: HTMLElement;
   scene: THREE.Object3D;
@@ -106,7 +109,7 @@ export interface PondCast {
 
 export function setupLake3d(h: Lake3dHooks) {
   const { api, me, toast } = h;
-  const takeHooks = { api, toast, afterTake: () => h.afterChange() };
+  const takeHooks = { api, toast, afterTake: (slot: NeededTool) => void (h.toolTaken ? h.toolTaken(slot) : h.afterChange()) };
   const group = new THREE.Group();
   const show = setupCatchShow3d({ scene: h.scene, ui: h.ui, anchor: () => me.c.root.position });
   let lake: LakesideView | null = null;
