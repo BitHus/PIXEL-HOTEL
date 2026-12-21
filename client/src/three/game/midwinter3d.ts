@@ -22,7 +22,7 @@ import type { Toast } from '../../ui/toast.ts';
 import { audio3d } from '../audio/audio3d.ts';
 import type { HudIcon } from '../core/hudIcons.ts';
 import { clothingIconUrl, furnitureIconUrl } from '../../ui/itemIcon.ts';
-import { eventTopLine, setEventTopLine } from './eventTop.ts';
+import { eventDaysLeft, eventTopLine, setEventTopLine } from './eventTop.ts';
 import { firstWinterDecor, midwinterGoal } from './midwinterGoal.ts';
 import { warmTaskOpen } from '../tavern/warmRecipe.ts';
 import './midwinter3d.css';
@@ -92,10 +92,24 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
   const showDecor = el('button', 'btn mw-show-decor');
   showDecor.type = 'button';
   showDecor.hidden = true;
-  shell.body.append(top, showDecor, reward, take, stall, land, tasks, recipe, intro);
+  // SHOP VIEW 21 DEC: the stall (prices and Trade buttons) comes right after the top line so no scroll is needed on a phone; the reward
+  // card goes first only while it is ready to take. The tasks, the recipe and the intro follow.
+  const layout = (ready: boolean): void => shell.body.append(...[top, showDecor, ...(ready ? [reward, take] : []), stall, ...(ready ? [] : [reward, take]), land, tasks, recipe, intro]);
+  layout(false);
   panels.add('midwinter', shell.el, () => { if (!showDecor.hidden) shell.body.scrollTop = 0; });
   const tile = h.addToMenu('midwinter', 'Midwinter', 'Midwinter Lights: the winter festival card', () => open());
   tile.style.display = 'none';
+
+  // SHOP VIEW 21 DEC (owner phone feedback): Midwinter was easy to miss. While the festival runs (and its stall is open) ONE glowing pill hangs
+  // under the top bar at the right, in the tavern, the square and the rest of the town; a tap opens the card with the stall first.
+  // Not a new HUD column: it hides under a panel, a pennant, and in the realm, the mine and the crypt (midwinter3d.css).
+  const pill = el('button', 'mw-pill');
+  pill.type = 'button';
+  pill.hidden = true;
+  const pillDays = el('span', 'mw-pill-days');
+  pill.append(el('span', 'mw-pill-icon'), el('span', 'mw-pill-words', 'Midwinter'), pillDays);
+  pill.addEventListener('click', () => open());
+  h.ui.append(pill);
 
   let wasOpen: boolean | null = null;
   const draw = (v: MidwinterView): void => {
@@ -147,6 +161,7 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
       el('div', 'catalog-name', `Reward: ${names.join(' + ')}`),
       el('div', 'renown-unlock', `${v.label}: limited pieces, earned in play only and never sold. They stay in your bag.`),
     );
+    layout(v.canClaim);
     take.disabled = !v.canClaim;
     take.textContent = v.claimed ? 'Reward taken' : v.done ? 'Take the reward' : 'Finish the three tasks first';
   };
@@ -158,9 +173,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     stall.style.display = s.open ? '' : 'none';
     if (!s.open) return;
     const head = el('div', 'catalog-name', `${s.seller.name}'s ${s.seller.role.toLowerCase()}`);
+    // The long how-to-earn words sit UNDER the rows now (the rows are what you came for).
     const line = el('div', 'catalog-sub mw-stall-line', `"${s.seller.line}" Every order earns a ticket. Warm orders earn more. Serve ${MIDWINTER_STREAK_EVERY} in a row for ${MIDWINTER_STREAK_BONUS} extra tickets. Leave at most ${MIDWINTER_STREAK_GAP_MS / 1000}s between orders.`);
     const have = el('div', 'catalog-sub mw-stall-tickets', `Midwinter tickets: ${s.tickets}`);
-    const hint = el('div', 'catalog-sub mw-stall-line', 'Tap a picture or name to choose your goal.');
+    const hint = el('div', 'catalog-sub mw-stall-line mw-stall-hint', 'Tap a piece to set your goal.');
     const note = el('div', 'mw-goal-note');
     note.setAttribute('role', 'status');
     const fill = el('span', 'mw-goal-fill');
@@ -218,7 +234,9 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
         target.row.scrollIntoView({ block: 'center' });
       };
     }
-    stall.replaceChildren(head, line, have, hint, ...rows.map(item => item.row), el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
+    const headRow = el('div', 'mw-stall-headrow');
+    headRow.append(head, have);
+    stall.replaceChildren(headRow, hint, ...rows.map(item => item.row), line, el('div', 'renown-unlock', `${s.label}: limited pieces for tickets only, never for coins or money.`));
   };
 
   const STALL_SAYS: Record<MidwinterStallProblem, string> = {
@@ -243,6 +261,10 @@ export function setupMidwinter3d(h: Midwinter3dHooks) {
     const [v, s] = await Promise.all([api.getMidwinter(), api.getMidwinterStall()]);
     draw(v);
     drawStall(s);
+    const days = v.ended || !s.open ? 0 : eventDaysLeft(v.endMs, Date.now());
+    pill.hidden = days === 0;
+    pillDays.textContent = days === 1 ? 'last day' : `${days} days`;
+    pill.setAttribute('aria-label', `Midwinter Lights: ${days === 1 ? 'last day' : `${days} days left`}. Open the stall and the card`);
     const line = v.ended ? '' : eventTopLine({ open: s.open, endMs: v.endMs, tickets: s.tickets, rows: s.rows }, Date.now());
     top.textContent = line;
     top.style.display = line ? '' : 'none';

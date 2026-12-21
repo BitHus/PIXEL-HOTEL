@@ -14,7 +14,7 @@ import { el, textButton } from '../../ui/dom.ts';
 import { clothingIconUrl, furnitureIconUrl, materialIconUrl, potionIconUrl } from '../../ui/itemIcon.ts';
 import { moneyWords } from '../../ui/moneyWord.ts';
 import { drawPacks } from '../../ui/packsView.ts';
-import { gemImg, panelShell, priceTag } from '../../ui/panelShell.ts';
+import { panelShell, priceTag } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import { rankName, setRank } from '../../ui/rank.ts';
 import { thumbOfLook } from '../charMaker/thumbs3d.ts';
@@ -203,6 +203,15 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       const box = el('div', 'stall-packs');
       const w = (await h.wardrobe?.()) ?? { unlocked: [], spares: {} };
       drawPacks(box, { gems, unlocked: w.unlocked, spares: w.spares }, { open: (p) => void h.buys.openPack(p).then(() => (current === v.id && h.panels.open === 'stall' ? draw() : undefined)) });
+      // SHOP VIEW 21 DEC: the rank odds stay on the card (the fairness rule); the long lists of every possible piece fold under one tap per rank,
+      // so a phone sees more than one parcel's price and Buy before it scrolls.
+      for (const row of box.querySelectorAll<HTMLElement>('.pack-odds-row')) {
+        const chips = row.querySelector<HTMLElement>('.pack-chips');
+        if (!chips) continue;
+        const more = el('details', 'pack-more');
+        more.append(el('summary', 'pack-more-sum', 'Show every piece'), ...Array.from(row.querySelectorAll<HTMLElement>(':scope > .pack-note')), chips);
+        row.append(more);
+      }
       out.push(el('h3', 'stall-sub', 'Parcels'), box);
       return out;
     }
@@ -249,10 +258,11 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       portrait.hidden = true;
     }
     const who = el('div', 'stall-who');
-    who.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)), el('q', 'stall-line', v.seller.line));
+    // SHOP VIEW 21 DEC: the purse is the header pill (no second purse row); name + wares share one line, the quote is one clamped line.
+    const nameRow = el('span', 'stall-namerow');
+    nameRow.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)));
+    who.append(nameRow, el('q', 'stall-line', v.seller.line));
     head.append(portrait, who);
-    const purse = el('div', 'purse-strip');
-    purse.append(el('span', 'purse-label', 'Your purse'), gemImg(), el('span', 'purse-amount', String(gems)));
     const body = v.fixed.length > 0 || v.opens !== null ? await fixedBody(v, gems) : frontTableBody(v, gems);
     // FV13: the weekly crop box sits on top of The Seed Barrow's goods.
     const box = v.id === 'seed_barrow' && h.cropBox ? await cropBoxSection(h.cropBox, () => void (current === 'seed_barrow' ? draw() : undefined)) : null;
@@ -272,7 +282,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       destination = back;
     }
     const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
-    shell.body.replaceChildren(head, purse, ...(box ? [box] : []), ...body, note);
+    shell.body.replaceChildren(head, ...(box ? [box] : []), ...body, note);
     if (restore) {
       const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);
       (destination ?? card)?.focus({ preventScroll: true });

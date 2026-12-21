@@ -34,3 +34,46 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* SHOP VIEW 21 DEC (owner phone feedback): price and Buy in the FIRST screen, no scroll for the main list. Every card is ONE compact row
+   (44 px picture, name, price pill, Buy chip; 56 px high), one column; the head is one slim row (the purse is the header pill). */
+#ui .stall-panel .panel-body { gap: 6px; }
+#ui .stall-panel .stall-head { gap: 8px; }
+#ui .stall-panel .stall-portrait { width: 40px; height: 40px; box-shadow: inset 0 1px 0 var(--ui-lit, #3a4466), 0 0 0 2px var(--ui-accent, #feae34); }
+#ui .stall-panel .stall-namerow { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+#ui .stall-panel .stall-line {
+  display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden;
+  font-size: var(--fs-xs, 11px); color: var(--ui-muted, #8b9bb4);
+}
+#ui .stall-panel .stall-sub { margin: 2px 0 0; }
+#ui .stall-panel .card-grid { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+#ui .stall-panel .shop-card {
+  display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; column-gap: 10px; row-gap: 0; align-items: center; justify-items: start;
+  min-height: 56px; padding: 6px 8px; text-align: left; border-radius: var(--r-m, 10px);
+  background: var(--ui-card, #3a2a33); box-shadow: var(--ui-ring, 0 0 0 1px #181425), inset 3px 0 0 var(--rank-lip, rgba(234, 212, 170, 0.14));
+}
+#ui .stall-panel .shop-card.rank-rare { --rank-lip: var(--rank-rare); }
+#ui .stall-panel .shop-card.rank-ultra_rare { --rank-lip: var(--rank-ultra_rare); }
+#ui .stall-panel .shop-card.rank-legendary { --rank-lip: var(--rank-legendary); }
+#ui .stall-panel .shop-card-icon { grid-column: 1; grid-row: 1 / span 3; width: 44px; height: 44px; max-width: none; padding: 2px; box-sizing: border-box; object-fit: contain; border-radius: var(--r-s, 6px); }
+#ui .stall-panel .shop-card[data-kind='style'] .shop-card-icon { object-fit: cover; padding: 0; }
+#ui .stall-panel .shop-card-name { grid-column: 2; grid-row: 1; min-height: 0; margin: 0; display: block; text-align: left; line-height: 1.2; overflow-wrap: anywhere; font-size: var(--fs-sm, 13px); }
+#ui .stall-panel .shop-card .catalog-price { grid-column: 3; grid-row: 1; justify-self: end; margin: 0; padding: 2px 8px 3px; border-radius: 999px; background: rgba(24, 20, 37, 0.7); white-space: nowrap; }
+#ui .stall-panel .shop-card .shop-card-owned { grid-column: 3; grid-row: 1; justify-self: end; margin: 0; }
+#ui .stall-panel .shop-card-buy {
+  display: block; grid-column: 3; grid-row: 2; justify-self: end; margin-top: 2px; padding: 3px 14px; border-radius: 999px;
+  font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-ink, #181425); background: var(--ui-accent, #feae34); text-align: center;
+}
+#ui .stall-panel .shop-card.poor .shop-card-buy { background: var(--ui-lit, #3a4466); color: var(--ui-muted, #8b9bb4); }
+#ui .stall-panel .shop-card-short, #ui .stall-panel .shop-card-own, #ui .stall-panel .stall-from {
+  grid-column: 2; position: static; margin: 0; padding: 0; background: none; font-size: var(--fs-xs, 11px); line-height: 1.3; text-align: left;
+}
+
+#ui .stall-panel .shop-card-buy { min-height: 0; height: auto; line-height: 1.3; padding: 2px 14px; align-self: start; }
+#ui .stall-panel .shop-card .catalog-price { align-self: end; }
+
+/* Parcels: the piece lists fold under a 44 px summary; the odds rows stay. */
+#ui .stall-panel .pack-more { margin: 2px 0 6px; }
+#ui .stall-panel .pack-more-sum { display: flex; align-items: center; min-height: 44px; cursor: pointer; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); color: var(--ui-accent, #feae34); }
+#ui .stall-panel .pack-odds-row { margin-bottom: 0; }
+#ui .stall-panel .pack-more { margin: 0; }
