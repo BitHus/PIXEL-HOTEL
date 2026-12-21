@@ -40,11 +40,11 @@ describe('tavern night texts', () => {
     expect(nightEndText(card)).toContain('6:00');
     expect(nightEndText({ ...card, ended: 'left', playedMs: 90_000 })).toContain('left the tavern');
   });
-  it('2.7 why lines: no regulars duplicate, fix labels, refill toasts', () => {
+  it('2.7 why lines: no regulars or best seller duplicate, fix labels, refill toasts', () => {
     expect(nightWhyRows(card)).toEqual([]);
     const rows = nightWhyRows({ ...card, regulars: ['hob_wicket'], sold: { root_ale: 4 }, ranOut: [{ item: 'root_ale', where: 'tap' }], leftUnhappy: { seat: 2 } });
-    expect(rows.map((r) => r.kind)).toEqual(['best', 'ran_out', 'unhappy']);
-    expect(rows.map((r) => r.fix)).toEqual([undefined, 'refill_taps', 'add_seats']);
+    expect(rows.map((r) => r.kind)).toEqual(['ran_out', 'unhappy']);
+    expect(rows.map((r) => r.fix)).toEqual(['refill_taps', 'add_seats']);
     expect(whyFixLabel('refill_stash')).toBe('Refill stash');
     expect(whyRefillText('refill_taps', 3)).toBe('Refilled the taps: 3 mugs.');
     expect(whyRefillText('refill_stash', 1)).toBe('Refilled the food stash: 1 plate.');

@@ -58,3 +58,10 @@
 #ui .night-card .night-why-n { font-variant-numeric: tabular-nums; font-weight: 700; color: #fee761; }
 #ui .night-card .night-why-tip { display: block; color: rgba(255, 242, 214, 0.65); font-size: var(--fs-xs, 11px); }
 #ui .night-card .night-why .night-why-fix { min-width: 44px; min-height: 44px; flex: 0 0 auto; }
+
+/* R21-TR-4 BEST SOLD TONIGHT: a small serving shelf, one plank line under up to four pictures with their count (4 fit 360 px). */
+#ui .night-card .night-sold { padding: 4px 2px 8px; }
+#ui .night-card .night-sold-items { display: flex; justify-content: flex-start; gap: 6px; margin-top: 4px; padding: 0 4px; border-bottom: 3px solid #b87946; }
+#ui .night-card .night-sold-item { display: flex; flex: 0 1 25%; min-width: 0; align-items: flex-end; justify-content: center; gap: 2px; padding-bottom: 2px; }
+#ui .night-card .night-sold-icon { width: 32px; height: 32px; object-fit: contain; image-rendering: pixelated; }
+#ui .night-card .night-sold-n { color: #fee761; font-size: var(--fs-md); font-variant-numeric: tabular-nums; line-height: 1.2; }

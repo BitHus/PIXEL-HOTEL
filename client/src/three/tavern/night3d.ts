@@ -2,8 +2,9 @@
 // "Last round!", a warm light that swells over the tavern while the night runs, and the NIGHT CARD (one panelShell panel) at the end.
 // Every number comes from the GameAPI (TavernView.night / nightCard / nightRestMs); the rules are shared/src/tavernNight.ts.
 import * as THREE from 'three';
-import { getMaterialType, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
+import { getMaterialType, nightBestSold, type MaterialId, MIXED_ROUND_ENABLED, NIGHT_GOALS_ENABLED, NIGHT_LAST_ROUND_MS, NIGHT_MS, RUSH_REMATCH_ENABLED, RUSH_MS, RUSH_TARGET, canReplayRush, openingRush, replayRush, serveRushRound, type RushRound, type GameAPI, type NightFix } from '@pixel-hotel/shared';
 import { el } from '../../ui/dom.ts';
+import { materialIconUrl } from '../../ui/itemIcon.ts';
 import { panelShell } from '../../ui/panelShell.ts';
 import type { Panels } from '../../ui/panels.ts';
 import type { Toast } from '../../ui/toast.ts';
@@ -116,6 +117,26 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
     cardWanted = false;
     void api.closeNightCard().then(() => store.refresh());
   });
+  /** R21-TR-4 BEST SOLD TONIGHT: one row, at most four pictures with their count; null on a night that sold nothing. */
+  const bestSoldRow = (sold: Record<string, number> | undefined): HTMLElement | null => {
+    const best = nightBestSold(sold);
+    if (best.length === 0) return null;
+    const row = el('div', 'night-sold');
+    const items = el('div', 'night-sold-items');
+    for (const { item, count } of best) {
+      const name = getMaterialType(item).name;
+      const cell = el('span', 'night-sold-item');
+      cell.title = `${name}: ${count} sold`;
+      const img = el('img', 'night-sold-icon');
+      img.src = materialIconUrl(item);
+      img.alt = name;
+      img.draggable = false;
+      cell.append(img, el('span', 'night-sold-n', `×${count}`));
+      items.append(cell);
+    }
+    row.append(el('div', 'night-k', 'Best sold tonight'), items);
+    return row;
+  };
   const showCard = (): void => {
     const card = store.view.nightCard;
     if (!card) return;
@@ -139,6 +160,7 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
       score.append(el('span', '', 'Night goals'), el('strong', '', `${achieved}/${goals.length}`));
       summary.append(score);
     }
+    const bestSold = bestSoldRow(card.sold);
     // PLAN-TAVERN-FEEL Slice A (quiet shift): no rush, mixed-round or signature rows on the card; three lines and the why lines.
     list.replaceChildren(
       summary,
@@ -153,8 +175,9 @@ export function setupNight3d(ui: HTMLElement, h: Night3dHooks) {
         row.append(el('span', k.startsWith('of it') ? 'night-k sub' : 'night-k', k), el('span', 'night-v', v));
         return row;
       }),
+      ...(bestSold ? [bestSold] : []),
       // 2.7 WHY LINES: one sentence each, with a one-tap fix where there is one.
-      ...nightWhyRows(card).slice(0, 3).map((line) => {
+      ...nightWhyRows(card).slice(0, bestSold ? 2 : 3).map((line) => {
         const row = el('div', `night-why night-why-${line.kind}`);
         // LOOK 21 DEC: a reason line reads count (tabular), reason, tip on its own muted line; the rest stays one sentence.
         const m = /^(\d+) guests? (.*?\.) Tip: (.*)$/.exec(line.text);
