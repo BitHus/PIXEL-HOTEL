@@ -15,6 +15,7 @@ describe('surprise opening 3D', () => {
   let scene: THREE.Scene;
   let busy = false;
   let reduced = false;
+  let inRun: string | null = null;
   let cards: (readonly OpenedSurprise[])[] = [];
   let shown = false;
   let sounds: SurpriseTier[] = [];
@@ -22,10 +23,11 @@ describe('surprise opening 3D', () => {
   beforeEach(() => {
     scene = new THREE.Scene();
     busy = reduced = shown = false;
+    inRun = null;
     cards = [];
     sounds = [];
     s = setupSurprise3d({
-      scene: () => scene, avatar: () => ({ x: 0, y: 0, z: 0 }), busy: () => busy, reduced: () => reduced, sound: (t) => sounds.push(t),
+      scene: () => scene, avatar: () => ({ x: 0, y: 0, z: 0 }), busy: () => busy, run: () => inRun, reduced: () => reduced, sound: (t) => sounds.push(t),
       card: { show: (a) => { cards.push(a); shown = true; }, update: () => {}, close: () => { shown = false; }, get shown() { return shown; } },
     });
   });
@@ -81,6 +83,38 @@ describe('surprise opening 3D', () => {
     busy = false;
     s.update(6016);
     expect(cards).toHaveLength(1);
+  });
+
+  it('left in the mine: nothing over the mine or a later crypt run, then ONE card outside, the best first', () => {
+    inRun = 'mine:1';
+    s.open({ ...req('bronze'), later: true });
+    s.open({ ...req('gold'), later: true });
+    run(1000, 3000);
+    inRun = 'crypt:2';
+    run(3016, 6000);
+    expect(scene.children).toHaveLength(0);
+    expect(cards).toHaveLength(0);
+    inRun = null;
+    run(6016, 9000);
+    expect(cards).toHaveLength(1);
+    expect(cards[0]!.map((o) => o.tier)).toEqual(['gold', 'bronze']);
+  });
+
+  it('one opened on the lake waits for the end of a run; the run\'s own still opens in it', () => {
+    busy = true;
+    s.open(req('silver'));
+    s.update(1000);
+    busy = false;
+    inRun = 'mine:1';
+    s.open(req('bronze'));
+    run(1016, 4000);
+    expect(cards.map((c) => c.map((o) => o.tier))).toEqual([['bronze']]);
+    shown = false;
+    run(4016, 7000);
+    expect(cards).toHaveLength(1);
+    inRun = null;
+    run(7016, 9000);
+    expect(cards[1]!.map((o) => o.tier)).toEqual(['silver']);
   });
 
   it('one at a time; the sixth and seventh come along on the last card', () => {

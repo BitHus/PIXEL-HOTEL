@@ -8,7 +8,7 @@ export const SORT_MODES: readonly SortMode[] = ['slot', 'kind', 'rank', 'count',
 export const SORT_LABEL: Readonly<Record<SortMode, string>> = { slot: 'Bag', kind: 'Kind', rank: 'Rank', count: 'Count', newest: 'Newest' };
 
 export interface BagMeta {
-  /** The count of each item when it was last looked at (an item above it is NEW). */
+  /** The count of each item when it was last looked at; 0 = found but not looked at yet (NEW). */
   seen: Record<string, number>;
   /** The count of each item at the last refresh (a rise = a gain). */
   last: Record<string, number>;
@@ -50,9 +50,9 @@ export function parseMeta(raw: string | null): BagMeta {
 }
 
 /**
- * New stacks arrived: a stack above its last count is a gain (fresh stamp) and stays NEW until it is looked at. `first` = this device has
- * no stored state yet: everything in the bag counts as seen (no ribbon storm on the first open). A count that fell lowers the seen count,
- * so getting the item again shows NEW.
+ * New stacks arrived: a stack above its last count is a gain (fresh stamp for the Newest sort). NEW is only for a KIND of item this bag
+ * never held before (tester 22 Dec: a ribbon on every refilled stack said nothing), until it is looked at. `first` = this device has no
+ * stored state yet: everything in the bag counts as seen (no ribbon storm on the first open).
  */
 export function applyGains(meta: BagMeta, entries: readonly InvEntry[], first = false): BagMeta {
   const seen = { ...meta.seen };
@@ -63,18 +63,16 @@ export function applyGains(meta: BagMeta, entries: readonly InvEntry[], first = 
   for (const e of entries) {
     const had = meta.last[e.id];
     if (had === undefined) {
-      seen[e.id] = first ? e.count : 0;
+      seen[e.id] ??= first ? e.count : 0;
       if (!first && e.count > 0) stamp[e.id] = ++seq;
     } else if (e.count > had) stamp[e.id] = ++seq;
-    else if (e.count < had) seen[e.id] = Math.min(seen[e.id] ?? e.count, e.count);
     last[e.id] = e.count;
   }
   return { ...meta, seen, last, stamp, seq };
 }
 
 export function isNew(meta: Pick<BagMeta, 'seen'>, e: Pick<InvEntry, 'id' | 'count'>): boolean {
-  const had = meta.seen[e.id];
-  return e.count > 0 && had !== undefined && e.count > had;
+  return e.count > 0 && meta.seen[e.id] === 0;
 }
 
 /** The item was looked at: it is no longer new. */

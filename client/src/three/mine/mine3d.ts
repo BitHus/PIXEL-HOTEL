@@ -485,6 +485,7 @@ export function setupMine3d(h: Mine3dHooks) {
       owned: new Set(s.ownedBefore),
       ...(s.extraFloorRoll ? { extraFloorRoll: true } : {}), // the mine chest: its odds sheet counts the extra roll
       at: s.left ? null : { x: s.x / U, y: 0, z: s.y / U },
+      ...(s.left ? { later: true } : {}), // left behind: one card once you are out, never over a run
       here: () => active && run?.map.n === n && run.map.seed === seed,
     });
   }

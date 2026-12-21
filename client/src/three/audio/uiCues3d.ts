@@ -14,6 +14,7 @@ export function toastCue(text: string): ToastCue {
   const t = text.toLowerCase().trim();
   if (UP.test(t)) return 'fanfare';
   if (QUEST.test(t)) return 'quest';
+  if (/it is free/.test(t)) return 'good'; // the free tool on offer (as ui/toast.ts toastKind)
   if (WARN.test(t)) return 'error';
   if (GOOD.test(t)) return 'good';
   return 'info';

@@ -1,7 +1,7 @@
 // 3D tavern panels: the 2D game's HTML panels (they are plain DOM, no Pixi) mounted over the 3D canvas: Brewing, Cooking, Taps,
 // Food stash, the bar's Menu (Serve / Menu) and the orders strip with the tray. Every button goes through the GameAPI.
 import {
-  brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
+  barrels, brewOf, brewReady, brewMs, brewMugsOf, cookMs, cookOf, cookYield, getDrinkType, getMaterialType, hatchNeeds, isFoodId, isDrinkId, isCraved, ordersStrip, paletteColor, prepBonus, stashPieces, tapCapOf, tapStands,
   hatchFill, stashCards, stashStockFor, type DrinkId, type FoodId, type FurnitureItem, type GameAPI, type Guest, type MaterialId, type MenuRowView, type Room,
 } from '@pixel-hotel/shared';
 import { createBrewingPanel } from '../../ui/brewingPanel.ts';
@@ -154,6 +154,12 @@ export function createTavernPanels(ui: HTMLElement, h: TavernPanelHooks): Tavern
   let tapEvent = false;
   let tapRequest = 0;
   const taps = createTapsPanel(ui, {
+    barrel: () => {
+      const now = Date.now();
+      const brews = barrels(h.items(), store.view.roomId).flatMap((b) => brewOf(store.view.brews, b.uid) ?? []);
+      const b = brews.find((x) => brewReady(x, now)) ?? brews[0];
+      return b ? { drink: b.drink, ready: brewReady(b, now) } : null;
+    },
     emptyTap: (uid, slot, item) => h.emptyTap?.(uid, slot, item, tapEvent),
     load: (standUid, slot, drink, qty) =>
       void api.loadTap(standUid, slot, drink as DrinkId, qty).then(async (ok) => {

@@ -64,6 +64,19 @@ describe('CS5 the Odd Shelf', () => {
   });
 });
 
+describe('the Odd Shelf of a new player (staged, no claw yet)', () => {
+  it('has goods to show every week, each with its real home stall', () => {
+    const fresh = createNewPlayer(undefined, 0);
+    const state = { ...fresh, player: { ...fresh.player, staged: true } };
+    for (let w = 0; w < 30; w++) {
+      const odd = squareView(state, w * 7 * 86_400_000).stalls.find((x) => x.id === 'odd_shelf')!;
+      expect(odd.fixed).toEqual([]);
+      expect(odd.odd!.length).toBeGreaterThan(0);
+      for (const r of odd.odd!) expect(r.from).toBe(stallOfItem(r.kind, r.id));
+    }
+  });
+});
+
 describe('CS4 stallSellsNow + Find it', () => {
   it('a stall sells its own goods every week, and no one else\'s; the Odd Shelf also this week\'s shelf', () => {
     for (const g of everythingForSale()) {

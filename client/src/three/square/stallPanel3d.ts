@@ -98,6 +98,9 @@ const NOTE: Record<StallId, string> = {
   bolt_bobbin: 'Goes into your bag. Rugs, banners and curtains: place them from Build mode at home.',
 };
 
+/** The Odd Shelf before the claw step of the ladder (staging.json 'claw'). */
+const NOTE_NO_CLAW = 'Goes into your bag. The claw machine comes to this stall when your tavern is better known.';
+
 export function createStallPanel(h: StallPanelHooks): StallPanel {
   const shell = panelShell(h.ui, 'stall-panel', 'Stall');
   let current: StallId | null = null;
@@ -268,7 +271,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       out.push(el('h3', 'stall-sub', 'Parcels'), box);
       return out;
     }
-    out.push(el('h3', 'stall-sub', v.opens === 'forge' ? 'Run supplies' : 'Always here'), grid(v.fixed, gems, 'stall-fixed'));
+    if (v.fixed.length > 0) out.push(el('h3', 'stall-sub', v.opens === 'forge' ? 'Run supplies' : 'Always here'), grid(v.fixed, gems, 'stall-fixed'));
     if (v.odd && v.odd.length > 0) out.push(...oddBody(v.odd, v.nextOdd ?? [], gems));
     if (v.opens === 'forge') out.push(el('p', 'stall-next', `The crypt key costs ${DUNGEON_KEY_COST} ${moneyWords()}, paid at the crypt door (free when you have less).`));
     if (v.weekly) {
@@ -292,6 +295,13 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     const out: HTMLElement[] = [el('h3', 'stall-sub', 'On the odd shelf this week'), g, el('p', 'stall-next', 'Borrowed from the other stalls: the same price, and they always sell it too.')];
     if (next.length > 0) out.push(el('p', 'stall-next', `Next week: ${next.join(', ')}.`));
     return out;
+  }
+
+  /** Nothing to sell right now: say so and when to come back, never an empty list. */
+  function closedBody(v: StallView): HTMLElement[] {
+    const next = v.nextOdd ?? [];
+    return [el('h3', 'stall-sub', 'Closed for now'),
+      el('p', 'stall-next', next.length > 0 ? `Next pick on Monday: ${next.join(', ')}.` : 'Nothing on the counter this week. New goods come on Monday.')];
   }
 
   async function draw(picked?: StallRow, source?: HTMLButtonElement): Promise<void> {
@@ -320,7 +330,10 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
     nameRow.append(el('span', 'stall-seller', v.seller.name), el('span', 'stall-wares', stallWares(v.id)));
     who.append(nameRow, el('q', 'stall-line', v.seller.line));
     head.append(portrait, who);
-    const body = v.fixed.length > 0 || v.opens !== null ? await fixedBody(v, gems) : frontTableBody(v, gems);
+    // STAGED: a new player's Odd Shelf has no claw cabinet yet, but this week's shelf is there; with nothing at all it says so.
+    const odd = v.odd?.length ?? 0;
+    const body = v.fixed.length > 0 || v.opens !== null || odd > 0 ? await fixedBody(v, gems)
+      : v.rows.length === 0 && packs.length === 0 ? closedBody(v) : frontTableBody(v, gems);
     // FV13: the weekly crop box sits on top of The Seed Barrow's goods.
     const box = v.id === 'seed_barrow' && h.cropBox ? await cropBoxSection(h.cropBox, () => void (current === 'seed_barrow' ? draw() : undefined)) : null;
     if (current !== v.id || started !== visit) return;
@@ -338,7 +351,7 @@ export function createStallPanel(h: StallPanelHooks): StallPanel {
       shell.strip.replaceChildren(back);
       destination = back;
     }
-    const note = el('p', 'panel-info stall-note', `${NOTE[v.id]} Prices are the same for everyone.`);
+    const note = el('p', 'panel-info stall-note', `${v.id === 'odd_shelf' && v.fixed.length === 0 ? NOTE_NO_CLAW : NOTE[v.id]} Prices are the same for everyone.`);
     shell.body.replaceChildren(head, ...packs, ...(box ? [box] : []), ...body, note);
     if (restore) {
       const card = shell.body.querySelector<HTMLButtonElement>(`${section} [data-seed="${picked.id}"]`);
