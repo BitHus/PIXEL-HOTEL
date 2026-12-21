@@ -443,8 +443,8 @@ export class LocalGameAPI implements GameAPI, LocalSaves {
   async getMenu(): Promise<MenuRowView[]> { return tavernApi.getMenu(this); }
   async setMenuEntry(id: string, change: { on?: boolean }): Promise<MenuRowView[] | null> { return tavernApi.setMenuEntry(this, id, change); }
   async setTavernOpen(open: boolean): Promise<boolean> { return tavernApi.setTavernOpen(this, open); }
-  async tavernLayoutOffer(): Promise<boolean> { return tavernApi.tavernLayoutOffer(this); }
-  async chooseTavernLayout(mode: 'rearrange' | 'keep'): Promise<Room | null> { return tavernApi.chooseTavernLayout(this, mode); }
+  async tavernLayoutOffer(): Promise<'apart' | 'stairs' | false> { return tavernApi.tavernLayoutOffer(this); }
+  async chooseTavernLayout(mode: 'rearrange' | 'keep' | 'stairs' | 'sidedoor'): Promise<Room | null> { return tavernApi.chooseTavernLayout(this, mode); }
   async ringBell(): Promise<{ ok: true } | { ok: false; reason: NightRefusal | 'away'; restMs: number }> { return tavernApi.ringBell(this); }
   async closeNightCard(): Promise<void> { return tavernApi.closeNightCard(this); }
   async claimRenownRank(rank: number): Promise<{ gift: string | null; wear?: string; tokensLost?: number } | null> { return tavernApi.claimRenownRank(this, rank); }

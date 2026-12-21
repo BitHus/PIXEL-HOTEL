@@ -22,7 +22,7 @@ import { ovenCells } from './kitchenFixtures.ts';
 import { canPlace, footprintRect, getFurnitureType, nearestValidPlacement, pickUpItem, poseAtCell, ridersOf, snapToWallSpot } from './furniture.ts';
 import type { GameState } from './gameState.ts';
 import { clearDoorSpots } from './innDoorClear.ts';
-import { innDoorSpotRects } from './innDoors.ts';
+import { innDoorSpotRects, innDoorwayRects } from './innDoors.ts';
 import { edgeAdjacent } from './kitchen.ts';
 import { returnOrphanBrews } from './brewing.ts';
 import { returnOrphanCasks } from './casks.ts';
@@ -32,7 +32,56 @@ import { returnOrphanTaps } from './taps.ts';
 import { cellOnFloor, doorZoneRect, rectInsideFloor, rectsOverlap, roomAnnex, roomApart, roomAtLevel, shapeHasApart, startSpotsOf, type Room } from './room.ts';
 import type { FurnitureItem, FurnitureType, Point, Rect } from './types.ts';
 
-export type LayoutChoice = 'rearrange' | 'keep';
+/** 'rearrange' / 'keep' answer the KITCHEN APART card; 'stairs' / 'sidedoor' answer the cellar stairs card (R21-LAYOUT-1a). */
+export type LayoutChoice = 'rearrange' | 'keep' | 'stairs' | 'sidedoor';
+
+/** Which card the tavern waits for: the apart layout first, then (an apart tavern that never answered it) the cellar stairs. */
+export function tavernOfferKind(state: Pick<GameState, 'rooms' | 'tavern'>): 'apart' | 'stairs' | null {
+  if (layoutOfferRoom(state)) return 'apart';
+  return stairsOfferRoom(state) ? 'stairs' : null;
+}
+
+/** R21-LAYOUT-1a: an apart tavern without a plan version (made before the stairs) waits for 'Move the stairs / Keep the side door'. */
+export function stairsOfferRoom(state: Pick<GameState, 'rooms' | 'tavern'>): Room | null {
+  const room = state.rooms.find((r) => r.id === state.tavern.roomId);
+  return room && roomApart(room) && room.planV === undefined ? room : null;
+}
+
+/**
+ * R21-LAYOUT-1a, the answer on the stairs card. 'sidedoor' = planV 1 (the old door stays, nothing moves). 'stairs' = planV 2: the cellar
+ * door becomes the stair arch behind the bar; a floor piece on the stair foot goes to the nearest free spot (else the bag), a wall piece over
+ * the arch to the nearest free wall spot (else the bag), blocks and plants there come back through the ledger ('door_spot'). Machines keep
+ * what they hold (brews, dishes and casks hang on the uid); one that had to go to the bag hands it back (returnOrphan*). The old door
+ * cell becomes plain brewhouse floor. Repeatable: a tavern that already has a plan version is returned unchanged. Null = no apart tavern.
+ */
+export function chooseCellarStairs(state: GameState, mode: 'stairs' | 'sidedoor', at: number): GameState | null {
+  const old = state.rooms.find((r) => r.id === state.tavern.roomId);
+  if (!old || !roomApart(old)) return null;
+  if (old.planV !== undefined) return state;
+  const room: Room = { ...old, planV: mode === 'stairs' ? 2 : 1 };
+  const id = room.id;
+  let items = state.items.slice();
+  if (mode === 'stairs') {
+    const spots = innDoorSpotRects(room);
+    for (const it of items.filter((i) => i.roomId === id && i.onItemUid === null)) {
+      const t = getFurnitureType(it.typeId);
+      const fp = footprintRect(it, t);
+      const rest = items.filter((o) => o.uid !== it.uid && o.onItemUid !== it.uid);
+      if (t.wall) {
+        if (it.wallSide || !innDoorwayRects(room).some((d) => rectsOverlap(d, fp))) continue;
+        const p = snapToWallSpot(room, t, it.x, it.y);
+        items = p && canPlace(room, rest, t, p.x, p.y, it.facing) ? moveTo(items, it, { x: p.x, y: p.y, facing: it.facing }) : pickUpItem(items, it.uid);
+        continue;
+      }
+      if (!spots.some((s) => rectsOverlap(s, fp))) continue;
+      const pose = nearestValidPlacement(room, rest, t, it.facing, { x: it.x, y: it.y });
+      items = pose ? moveTo(items, it, pose) : toBag(room, items, it);
+    }
+  }
+  let next: GameState = { ...state, items, rooms: state.rooms.map((r) => (r.id === id ? room : r)) };
+  if (mode === 'stairs') next = clearDoorSpots(next, id, at).state;
+  return returnOrphanStash(returnOrphanTaps(returnOrphanCasks(returnOrphanCooks(returnOrphanBrews(next, at), at), at), at), at);
+}
 
 /** Migration 55 -> 56: every old tavern (open annex) on a shape that has back rooms waits for the player's choice. Nothing moves. */
 export function markApartOffer(rooms: readonly Room[]): Room[] {
@@ -263,10 +312,12 @@ function keepStation(room: Room, back: NonNullable<ReturnType<typeof roomApart>>
  * `at` = the game clock (ledger entries, machines handing back their contents).
  */
 export function chooseTavernLayout(state: GameState, mode: LayoutChoice, at: number): GameState | null {
+  if (mode === 'stairs' || mode === 'sidedoor') return stairsOfferRoom(state) ? chooseCellarStairs(state, mode, at) : null;
   const old = layoutOfferRoom(state);
   if (!old) return null;
   const { apartOffer: _offer, ...plain } = old;
-  const room: Room = roomAtLevel({ ...plain, backRooms: 'apart' }, old.level);
+  // R21-LAYOUT-1a: an old open-kitchen tavern moves straight into the plan with the stairs behind the bar (no second card).
+  const room: Room = roomAtLevel({ ...plain, backRooms: 'apart', planV: 2 }, old.level);
   const back = roomApart(room);
   if (!back) return null;
   const id = room.id;

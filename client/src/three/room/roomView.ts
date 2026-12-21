@@ -8,7 +8,7 @@ import { furnitureModel, SURFACE_Y } from '../models.ts';
 import { outfitDummy3d } from '../people/outfitDummy3d.ts';
 import { YAW } from '../core/facing.ts';
 import { buildWorld, shellPlan, shellPlanKey, type World } from '../world.ts';
-import { buildDoors } from './doors3d.ts';
+import { buildDoors, pickDoorId } from './doors3d.ts';
 import { type MergeOptions, mergeInto, ROOM_CHUNK, staticMeshes } from './mergeStatic.ts';
 import { disposeGlowParts, markGlowParts } from './glowParts.ts';
 import { FADE_REBUILD_MS, fadeKept, fadeScanDue, fadeWantedParts, prepTableHidesBody, occluderBoxes, type Box3u } from '../core/occlusion.ts';
@@ -541,11 +541,7 @@ export class RoomView3d {
 
   /** The Inn door whose picture the ray hits, or null. */
   pickDoor(ray: THREE.Raycaster): string | null {
-    const shown = this.doors.children.filter((d) => d.visible);
-    if (!this.doors.visible || !shown.length) return null;
-    let o: THREE.Object3D | null = ray.intersectObjects(shown, true)[0]?.object ?? null;
-    while (o && o.userData.doorId === undefined) o = o.parent;
-    return o ? (o.userData.doorId as string) : null;
+    return pickDoorId(this.doors, ray);
   }
 
   /** The floor point under the ray, in world px (null = not on the floor). */

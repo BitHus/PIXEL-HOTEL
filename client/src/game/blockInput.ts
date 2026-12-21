@@ -32,6 +32,7 @@ export async function setupBlockInput(g: G14) {
     already_spliced: 'This cell already holds two seeds.',
     needs_soil: 'This seed needs soil or a block that holds soil (dirt, rich soil).',
     too_many_plants: 'This room cannot hold more plants.',
+    too_dark: 'Too dark for this seed. Mushrooms like it here.',
     stack_full: 'The stack is as high as it goes.',
     stairs: 'Nothing fits on top of stairs.',
     stacked: 'A plant needs a single block, not a stack.',

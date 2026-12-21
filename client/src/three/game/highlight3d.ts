@@ -160,6 +160,14 @@ export function findTarget(t: GuideV2Target, ctx: HighlightCtx): HighlightSpot |
         const d = squareTavernDoorSpot();
         return { kind: 'world', x: d.x, y: cellTop(ctx.room, Math.floor(d.x), Math.floor(d.z)), z: d.z, box: false };
       }
+      if (t.where === 'cellar_stairs') {
+        // R21-LAYOUT-1a: the cellar door of this room (the stair arch behind the bar; the side door on a tavern that kept it): a ring on its foot.
+        const d = innDoorSpots(ctx.room).find((s) => s.id === 'tavern_to_cellar');
+        if (!d) return null;
+        const x = (d.spot.x + d.spot.w / 2) / BUILD_CELL;
+        const z = (d.spot.y + d.spot.h / 2) / BUILD_CELL;
+        return { kind: 'world', x, y: cellTop(ctx.room, Math.floor(x), Math.floor(z)), z, box: false };
+      }
       if (t.where === LAND_DOOR_WHERE) {
         // FH-B LAND CHAPTER: the tavern's garden door (the way to your land): a ring on its doorstep, none in a room without it.
         const d = ctx.landDoor;

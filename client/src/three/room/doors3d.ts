@@ -11,6 +11,22 @@ import { buildDoorMats } from './doorMats3d.ts';
 
 export const DOOR_H = 1.75;
 
+/** The stair foot (the worn step in front of the arch) lies below this height: a tap there is a floor tap, never the door. */
+export const STAIR_FOOT_TOP = 0.06;
+
+/** The Inn door whose picture the ray hits, or null. A stairs door answers only above its foot slab (shared doorTapAt: only the arch travels). */
+export function pickDoorId(doors: THREE.Group, ray: THREE.Raycaster): string | null {
+  const shown = doors.children.filter((d) => d.visible);
+  if (!doors.visible || !shown.length) return null;
+  for (const hit of ray.intersectObjects(shown, true)) {
+    let o: THREE.Object3D | null = hit.object;
+    while (o && o.userData.doorId === undefined) o = o.parent;
+    if (o?.userData.stairs && hit.point.y <= STAIR_FOOT_TOP) continue;
+    return o ? (o.userData.doorId as string) : null;
+  }
+  return null;
+}
+
 export function buildDoors(room: Room): THREE.Group {
   const group = new THREE.Group();
   // L5: a door is static, so its dozen parts merge (picking walks up to userData.doorId); the tavern and shared rooms merge lite.
@@ -29,7 +45,12 @@ export function buildDoors(room: Room): THREE.Group {
     g.userData.doorId = d.id;
     // CELLAR 13 DEC (plan A5): the cellar stair door (both sides) is a low stone arch with an iron-banded door and a hanging key.
     if (shellOn() && d.id.includes('cellar')) {
-      cellarDoor(g, w);
+      if (d.stairs) {
+        g.userData.stairs = true; // pickDoorId: its foot slab is floor
+        stairsArch(g, w);
+        // R21-LAYOUT-1a: flush in the wall behind the bar it casts nothing worth a shadow-pass call (tavern budget: 120 calls).
+        g.traverse((o) => (o.castShadow = false));
+      } else cellarDoor(g, w);
       mergeStatic(g, lite);
       group.add(g);
       continue;
@@ -217,6 +238,34 @@ function cellarDoor(g: THREE.Group, w: number): void {
   box(g, 0.025, 0.12, 0.015, 'gold', w / 2 + 0.12, 0.84, 0.08, 0);
   // A worn stone step: the spot you walk onto.
   box(g, w - 0.3, 0.04, 0.6, 'slate', 0, 0, 0.45, 0.02);
+}
+
+/**
+ * R21-LAYOUT-1a: the cellar STAIRS behind the bar (planV 2): the same low stone arch, but open: a dark stairwell with four stone treads going
+ * down into the wall, the oak hatch folded back against the wall on the left, an iron hook with a small lantern on the right. Placeholder geometry
+ * (the artist's package 4 replaces it); one merged group like every door, four materials only (tavern draw-call budget).
+ */
+function stairsArch(g: THREE.Group, w: number): void {
+  const H = DOOR_H - 0.45;
+  const R = w / 2 - 0.16;
+  for (const s of [-1, 1]) {
+    box(g, 0.22, H, 0.16, 'tan', s * (w / 2 - 0.13), 0, 0.06, 0);
+    for (const y of [0.3, 0.85]) box(g, 0.26, 0.2, 0.17, 'sand', s * (w / 2 - 0.13), y, 0.065, 0);
+  }
+  archTop(g, R + 0.2, 0.12, 'tan', 0, H, 0.03, 10);
+  archTop(g, R, 0.03, 'ink', 0, H, 0.02, 10);
+  // The dark stairwell, and four treads stepping down and back into it.
+  box(g, w - 0.44, H, 0.04, 'ink', 0, 0, -0.02, 0);
+  for (let i = 0; i < 4; i++) box(g, w - 0.5, 0.06, 0.16, i % 2 ? 'tan' : 'sand', 0, 0.36 - i * 0.1, 0.05 - i * 0.02, 0);
+  // The oak hatch, folded open against the wall left of the arch.
+  box(g, 0.08, H - 0.2, 0.05, 'walnut', -w / 2 - 0.12, 0.05, 0.06, 0);
+  box(g, 0.1, 0.06, 0.06, 'ink', -w / 2 - 0.12, 0.4, 0.09, 0);
+  box(g, 0.1, 0.06, 0.06, 'ink', -w / 2 - 0.12, 0.9, 0.09, 0);
+  // The iron hook and a small lantern on the right.
+  box(g, 0.03, 0.03, 0.12, 'ink', w / 2 + 0.12, 1.12, 0.06, 0);
+  box(g, 0.09, 0.12, 0.09, 'sand', w / 2 + 0.12, 0.96, 0.12, 0);
+  // A worn stone step at the foot: the spot you stand on (never a pick target: its top stays under STAIR_FOOT_TOP).
+  box(g, w - 0.3, 0.04, 0.6, 'tan', 0, 0, 0.45, 0.02);
 }
 
 /**

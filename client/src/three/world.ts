@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { innDoorCells } from './room/doorCells.ts';
 import { suiteLanterns } from './room/doors3d.ts';
-import { BUILD_CELL, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
+import { BUILD_CELL, cellarLoamCells, doorX, doorY, floorStyleAt, innDoorSpots, isPublicRoomId, kitchenRoomRect, type PaletteName, rectInsideFloor, type Room, type RoomKind, roomApart, wallPieceHasWindow, wallPieceIndex, wallPieces } from '@pixel-hotel/shared';
 import { apartFloorLook, apartUnits, buildApartShell, VAT_LINTEL_Y, vatAlcove, YARD_VAT } from './room/shell/apartShell.ts';
 import { ball, box, cyl, flame, flameFactor, hex, mat, reducedMotion, U } from './kit.ts';
 import { flameInstanced } from './fx/flame3d.ts';
@@ -795,6 +795,12 @@ export function buildWorld(room: Room, wallItems: readonly YieldBox[] = []): Wor
   // HOTEL 10 DEC: the player's own hotel room too (its walls alone were ~60k triangles in two passes).
   // CELLAR 13 DEC: the tavern merges LEAN too (hidden and down-facing faces gone, part shadows; same picture), untiled (draw calls are short).
   const lite = isPublicRoomId(room.id) || tavern || room.kind === 'hotel' || cellarShellOn ? { lite: true, chunk: ROOM_CHUNK, lean: room.shape.startsWith('grand_') || ((tavern || cellarShellOn) && tavernLeanOn()), untiled: tavern || cellarShellOn } : { lite: false };
+  // R21-CELLAR-1a: the loam beds (farm.ts cellarLoamCells): dark damp earth a hair above the stone, a low oak rim round each cell. Placeholder
+  // geometry in the room's static batch (walnut and oak are already there: no new call); the artist's package 4 makes the real bed.
+  for (const { c, r } of cellarLoamCells(room)) {
+    box(stat, 0.92, 0.05, 0.92, 'walnut', c + 0.5, 0, r + 0.5, 0.01);
+    for (const [dx, dz, w, d] of [[0, -0.46, 1, 0.08], [0, 0.46, 1, 0.08], [-0.46, 0, 0.08, 1], [0.46, 0, 0.08, 1]] as const) box(stat, w, 0.09, d, 'oak', c + 0.5 + dx, 0, r + 0.5 + dz, 0.01);
+  }
   mergeStatic(stat, lite);
   mergeStatic(floorGroup);
   if (!cellar) mergeStatic(front, lite);

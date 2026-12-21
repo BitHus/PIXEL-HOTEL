@@ -102,7 +102,7 @@ describe('plants on any block (step SG4)', () => {
   });
 
   it('PLANTS_ROOM_CAP: hotel 16, tavern 8, farm 80; the next plant is refused with too_many_plants', () => {
-    expect(PLANTS_ROOM_CAP).toEqual({ farm: 80, hotel: 16, shop: 8 });
+    expect(PLANTS_ROOM_CAP).toEqual({ farm: 80, hotel: 16, shop: 8, cellar: 8 });
     const fill = (s: GameState, roomId: number, n: number): GameState => {
       const plants: Record<string, Plant> = {};
       for (let i = 0; i < n; i++) plants[`${i},0`] = { seed: 'dirt_seed', plantedAt: 0, readyAt: 1 };

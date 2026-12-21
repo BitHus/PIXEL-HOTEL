@@ -2,7 +2,7 @@
 // class method of the same name did (R1 split: no change in behaviour; the class delegates here).
 
 import {
-  furnishInn, furnishCellar, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
+  furnishInn, furnishCellar, plantCellarSprouts, tidyStarterInn, tidyKitchen18, tidyFront19, grantRankWear,
   emoteAllowed,
   emoteAfterState,
   emoteAt,
@@ -76,7 +76,7 @@ export function prepareInn(h: LocalGameAPI): void {
   const at = h.now();
   // OP-1: an old untouched starter layout is tidied first (starterTidy.ts), so a new-pose start table can still be furnished.
   // EI-A3 piece 19: a save that collected renown rank 2 before it had the keg pack gets it once (renown.ts grantRankWear).
-  const next = grantRankWear(furnishCellar(furnishInn(tidyFront19(tidyKitchen18(tidyStarterInn(h.state, at), at), at), at), at), at);
+  const next = grantRankWear(plantCellarSprouts(furnishCellar(furnishInn(tidyFront19(tidyKitchen18(tidyStarterInn(h.state, at), at), at), at), at), at), at);
   if (next === h.state) return;
   h.commit(next);
   h.tavernGrid = null;
@@ -261,7 +261,7 @@ export const roomsApi = {
   async buildCellar(h: LocalGameAPI): Promise<Room | null> {
     const next = buildCellar(h.state, h.now());
     if (!next) return null;
-    h.commit(furnishCellar(next, h.now()));
+    h.commit(plantCellarSprouts(furnishCellar(next, h.now()), h.now())); // R21-CELLAR-1a: the first visit is not empty
     h.tavernGrid = null;
     return h.roomById(next.player.cellarRoomId!);
   },

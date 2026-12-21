@@ -281,6 +281,8 @@ async function start(): Promise<void> {
   const { places, paint, roomPanel, lake } = setupRooms3d({
     api, ui, panels, toast, popups, scene: stage.scene, view, me, first, build, blocks, roomDrops, tavern, hud, worldMode, rayAt, lightRoom,
     gold: () => gold,
+    storage: storage3d,
+    guideOn: () => progress?.guideOn() ?? true,
     enterRealm: async () => (realmRef ? realmRef.enter() : false),
     refresh: () => inventory.refresh(),
     placeTool: (kind) => {

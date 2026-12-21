@@ -57,6 +57,7 @@ export type BlockProblem =
   | 'needs_soil' // a food crop needs soil or a block with soilHost (step SG4)
   | 'planted' // the block carries a plant: it cannot be punched (step SG4)
   | 'too_many_plants' // PLANTS_ROOM_CAP of the room is reached (step SG4)
+  | 'too_dark' // R21-CELLAR-1a: only dark crops (crops.json `dark`) grow on the cellar's loam
   | 'no_plant' // nothing planted there to harvest
   | 'unripe' // the plant is not fully grown yet
   | 'nothing_happens' // splicing: this pair makes nothing (or the same seed twice); the seeds stay in the bag

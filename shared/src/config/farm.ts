@@ -92,8 +92,20 @@ export const GLOWCAP_SPORE_CHANCE = 0.05;
  * Plants (step SG4, owner 16 Nov): a seed goes on a soil cell (food crops) or on any BLOCK cell (every seed; the block stays,
  * the plant sits on its top face) in these room kinds. At most PLANTS_ROOM_CAP plants per room kind (so a hotel or tavern stays usable).
  */
-export const PLANT_ROOMS = ['hotel', 'shop', 'farm'] as const;
-export const PLANTS_ROOM_CAP = { farm: 80, hotel: 16, shop: 8 } as const;
+export const PLANT_ROOMS = ['hotel', 'shop', 'farm', 'cellar'] as const;
+export const PLANTS_ROOM_CAP = { farm: 80, hotel: 16, shop: 8, cellar: 8 } as const;
+/**
+ * R21-CELLAR-1a GROWING IN THE DARK: the cellar's fixed LOAM bed cells per cellar level ([col, row], level 1 first; each level keeps the ones
+ * before): along the damp west wall and the south wall, clear of the stair foot and the start stores (cellarFurnishing.ts). Only DARK crops
+ * (crops.json `dark`) grow there; no blocks, no splicing in the cellar.
+ */
+export const CELLAR_LOAM_CELLS: readonly (readonly (readonly [number, number])[])[] = [
+  [[0, 2], [0, 3], [0, 4], [1, 4]],
+  [[0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4]],
+  [[0, 2], [0, 3], [0, 4], [1, 4], [2, 4], [3, 4], [0, 5], [0, 6]],
+];
+/** R21-CELLAR-1a: the first visit to a cellar plants these (one ripe, one young) and gives these spores, once per save (cellarSprouts.ts). */
+export const CELLAR_FIRST_SPORES = 3;
 
 /** FV5 SEED POUCH: how many seeds the pouch chip shows (the last used you still own, then the most owned). UI only. */
 export const SEED_POUCH_SLOTS = 4;
@@ -103,6 +115,7 @@ export const PLANT_REFUSALS = {
   needs_soil: 'Food crops need soil or a dirt block.',
   planted: 'A plant grows on this block. Harvest it first.',
   too_many_plants: 'This room cannot hold more plants.',
+  too_dark: 'Too dark for this seed. Mushrooms like it here.',
 } as const;
 /**
  * The GENERAL SPLICE RULE (step SG1, shared/src/spliceRule.ts): a pure hash of the sorted pair key picks the result. FROZEN once the content ships

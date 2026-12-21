@@ -121,7 +121,7 @@ describe('first-hour key list', () => {
   const src = (p: string): string => readFileSync(new URL(p, import.meta.url), 'utf8');
   const all = [
     src('../three/game/progress3d.ts'), src('../three/game/staging3d.ts'), src('../three/game/stepTimings3d.ts'), src('../three/game/welcomeBack3d.ts'),
-    src('../three/game/oldHand3d.ts'), src('../three/tavern/guestNotice3d.ts'), src('../three/game/hotelShapePicker3d.ts'),
+    src('../three/game/oldHand3d.ts'), src('../three/tavern/guestNotice3d.ts'), src('../three/tavern/layoutOffer3d.ts'), src('../three/game/hotelShapePicker3d.ts'),
     src('../three/realm/realmArrivalPlan.ts'), src('../three/realm/realmArrival3d.ts'), src('../three/realm/landTodayCard3d.ts'),
   ].join('\n');
   it.each([...FIRST_HOUR_KEYS.filter((k) => !k.startsWith('pixel-hotel.guide-v2') && !k.startsWith('pixel-hotel.first-ten') && !k.includes('guide-first-seed') && !k.includes('land-deed') && !k.includes('start-trial')), ...RAW_FIRST_HOUR_KEYS])('%s is used in the 3D code', (k) => {
