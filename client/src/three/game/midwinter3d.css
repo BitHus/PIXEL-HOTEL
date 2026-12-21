@@ -203,3 +203,51 @@
   background: rgba(24, 20, 37, 0.5);
   box-shadow: none;
 }
+
+/* SHOP VIEW 21 DEC: the Midwinter pill (game/midwinter3d.ts): one glowing gold-rimmed pill under the top bar at the right, 44 px high.
+   It gives way to a panel, the pennant and the realm / mine / crypt, so nothing overlaps. */
+#ui .mw-pill {
+  position: absolute;
+  top: calc(60px + env(safe-area-inset-top));
+  right: calc(8px + env(safe-area-inset-right));
+  z-index: 29;
+  display: grid;
+  grid-template-columns: 24px auto;
+  grid-template-rows: auto auto;
+  column-gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  padding: 3px 14px 3px 8px;
+  border: 2px solid #feae34;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #4a2c3a, #2c1f33);
+  color: #fee761;
+  font-family: var(--font), sans-serif;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: 0 0 10px 2px rgba(254, 174, 52, 0.55), inset 0 1px 0 rgba(254, 231, 97, 0.4);
+  animation: mw-pill-glow 2.6s ease-in-out infinite;
+}
+#ui .mw-pill[hidden] { display: none; }
+#ui .mw-pill-icon { grid-row: 1 / span 2; width: 24px; height: 24px; background: url('../../assets/sprites/icons/midwinter_ticket.png') no-repeat 50% 50% / 22px 22px; image-rendering: pixelated; }
+#ui .mw-pill-words { font-size: var(--fs-sm, 13px); line-height: 1.1; }
+#ui .mw-pill-days { font-size: var(--fs-xs, 11px); line-height: 1.1; color: #ead4aa; }
+#ui .mw-pill:active { transform: translateY(1px); }
+@keyframes mw-pill-glow {
+  0%, 100% { box-shadow: 0 0 6px 1px rgba(254, 174, 52, 0.4), inset 0 1px 0 rgba(254, 231, 97, 0.4); }
+  50% { box-shadow: 0 0 14px 4px rgba(254, 174, 52, 0.75), inset 0 1px 0 rgba(254, 231, 97, 0.4); }
+}
+@media (prefers-reduced-motion: reduce) { #ui .mw-pill { animation: none; } }
+#ui:has(.panel:not([hidden]), .gm3d-back:not([hidden]), .evp3d:not([hidden])) .mw-pill,
+body.in-realm3d #ui .mw-pill, body.in-mine3d #ui .mw-pill, body.in-crypt3d #ui .mw-pill { opacity: 0; pointer-events: none; }
+
+/* SHOP VIEW 21 DEC: the stall block is compact: seller + tickets on one row, rows with the count beside the name, the Trade button 44 px. */
+#ui .midwinter-panel .mw-stall { margin: 8px 0 4px; padding: 8px; gap: 4px; }
+#ui .midwinter-panel .mw-stall-headrow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+#ui .midwinter-panel .mw-stall-headrow .catalog-name { flex: 1 1 140px; min-width: 0; }
+#ui .midwinter-panel .mw-stall-hint { font-size: var(--fs-xs, 11px); }
+#ui .midwinter-panel .mw-stall-row { padding: 2px 6px; gap: 6px; row-gap: 2px; }
+#ui .midwinter-panel .mw-goal-pick { flex: 1 1 0; min-width: 120px; }
+#ui .midwinter-panel .mw-goal-pick .mw-count { display: inline; margin-left: 6px; font-size: var(--fs-xs, 11px); }
+#ui .midwinter-panel .mw-stall-buy { min-width: 84px; padding: 0 8px; }
+#ui .midwinter-panel .mw-top { padding: 4px 8px; }
