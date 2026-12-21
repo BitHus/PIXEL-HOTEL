@@ -10,7 +10,7 @@ import { allOpen } from './staging.ts';
 import { rectInsideFloor } from './room.ts';
 import {
   everythingForSale, frontTable, getStall, goodsPrice, isSquareRoomId, onSquareArch, squareArchRect, squareArrival, squareArrivalFor, squareArrivalSpots, squareGrid, squarePath, squareScene,
-  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, STALLS,
+  onSquareTavernDoor, squareLookup, squareTavernArrival, squareViewItems, STALL_D, STALL_IDS, STALL_W, stallFront, stallGoods, stallOfItem, stallOpen, stallRect, stallStock, stallWares, STALLS,
 } from './square.ts';
 import { folkStops, squareView } from './squareLife.ts';
 import { planSit, seatSpots } from './seats.ts';
@@ -292,5 +292,17 @@ describe('castle square room (CS1)', () => {
       }
     // The townsfolk stops beside the fountain stay on free floor (they were worked out for the old 4 x 4 fountain).
     for (const s of folkStops()) expect(grid.blocked[Math.floor(s.at.y / BUILD_CELL) * grid.cols + Math.floor(s.at.x / BUILD_CELL)], `${s.at.x},${s.at.y}`).toBeFalsy();
+  });
+});
+
+describe('stall wares line (town 21 Dec)', () => {
+  it('every stall says in one short, distinct line what it sells', () => {
+    const lines = STALLS.map((s) => stallWares(s.id));
+    for (const l of lines) {
+      expect(l.length).toBeGreaterThan(5);
+      expect(l.length).toBeLessThanOrEqual(32);
+    }
+    expect(new Set(lines).size).toBe(STALLS.length);
+    expect(stallWares('nope')).toBe('');
   });
 });

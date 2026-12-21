@@ -7,6 +7,7 @@
 }
 #ui .stall-panel .stall-who { display: flex; flex-direction: column; gap: 2px; min-width: 0; font-family: var(--font), sans-serif; }
 #ui .stall-panel .stall-seller { color: var(--ui-accent, #feae34); font-size: var(--fs-md, 15px); }
+#ui .stall-panel .stall-wares { color: var(--ui-gold, #e8c46a); font-size: var(--fs-sm, 13px); }
 #ui .stall-panel .stall-line { color: var(--ui-text, #ead4aa); font-size: var(--fs-sm, 13px); font-style: italic; }
 #ui .stall-panel .stall-sub {
   margin: 4px 0 0; font-family: var(--font), sans-serif; font-size: var(--fs-sm, 13px); font-weight: normal;
